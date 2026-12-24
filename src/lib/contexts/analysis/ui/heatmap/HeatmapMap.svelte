@@ -2,9 +2,9 @@
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import { onMount } from 'svelte';
-	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
+	import { cssChannels, cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { routeLinesLayer } from './route-lines-layer';
-	import { type HeatColours, type HeatmapTileRenderer, type Rgb } from '../../application/dto';
+	import { type HeatColours, type HeatmapTileRenderer } from '../../application/dto';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 
 	/**
@@ -31,22 +31,12 @@
 	let tileLayer: import('leaflet').TileLayer | undefined;
 	let tilesFailed = $state(false);
 
-	/** Canvas normalises any CSS colour to a six-digit hex, which reads back as numbers. */
-	function channels(color: string): Rgb {
-		const probe = document.createElement('canvas').getContext('2d');
-		if (!probe) return [0, 0, 0];
-		probe.fillStyle = color;
-		const hex = String(probe.fillStyle);
-		const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16) || 0;
-		return [channel(1), channel(3), channel(5)];
-	}
-
 	function colours(): HeatColours {
 		const read = cssColors(container, {
 			low: '--color-route-heat-low',
 			high: '--color-route-heat-high'
 		});
-		return { low: channels(read.low), high: channels(read.high) };
+		return { low: cssChannels(read.low), high: cssChannels(read.high) };
 	}
 
 	/** Swap the basemap under the lines; offline, failed tiles leave the grid visible. */

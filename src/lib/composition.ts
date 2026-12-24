@@ -16,6 +16,7 @@ import type {
 	SegmentRepository,
 	HeatmapRepository,
 	HeatmapLineRepository,
+	HeatmapOverviewRepository,
 	AnalysisJobRepository,
 	RecordingAnalysisWriter,
 	RecordingSamplesReader
@@ -151,6 +152,11 @@ import {
 	GetHeatmapLines,
 	ShowHeatmapLines
 } from './contexts/analysis/application/use-cases/terrain/GetHeatmapLines';
+import {
+	BuildHeatmapOverview,
+	GetHeatmapOverview
+} from './contexts/analysis/application/use-cases/terrain/GetHeatmapOverview';
+import { openHeatmapGrowInWorker } from './contexts/analysis/infrastructure/heatmap-grow-in-worker';
 import { openHeatmapTilesInWorker } from './contexts/analysis/infrastructure/heatmap-tiles-in-worker';
 import { RefreshHeatmaps } from './contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { CoachingAutomation } from './contexts/coaching/application/use-cases/CoachingAutomation';
@@ -159,7 +165,10 @@ import { UnlinkSessionMatch } from './contexts/coaching/application/use-cases/Un
 import { InferMissedSessions } from './contexts/coaching/application/use-cases/InferMissedSessions';
 import { ScheduleHeatmapRefresh } from './contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { terrainInWorker } from './contexts/analysis/infrastructure/terrain-in-worker';
-import { buildHeatmapLinesInWorker } from './contexts/analysis/infrastructure/heatmap-in-worker';
+import {
+	buildHeatmapLinesInWorker,
+	buildHeatmapOverviewInWorker
+} from './contexts/analysis/infrastructure/heatmap-in-worker';
 import { httpNamedClimbCatalog } from './contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
 import { namedClimbsInWorker } from './contexts/analysis/infrastructure/named-climbs-in-worker';
 import { MatchNamedClimbs } from './contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
@@ -185,7 +194,7 @@ import { trackStartReader } from './contexts/persistence/infrastructure/reposito
 import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track-processor';
 import type { OutdoorApp } from './contexts/outdoor/module';
 import type { IntegrationsApp } from './contexts/integrations/module';
-import { err, ok, type ID } from './shared-kernel/types';
+import { err, ok, type ID, type Result } from './shared-kernel/types';
 /** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
 export const selectedSport = { id: defaultSport };
 /** One-shot route check; binding the gateway does not request location permission. */
@@ -264,9 +273,12 @@ export type TerrainRepositories = Readonly<{
 	segments: SegmentRepository;
 	heatmap: HeatmapRepository;
 	heatmapLines: HeatmapLineRepository;
+	heatmapOverviews: HeatmapOverviewRepository;
 }>;
 /** Shared across lazy entry points so cockpit events reach the already registered review listener. */
 export const bus = new EventBus();
+/** Start the heatmap page's drawing worker; needs no data, so the page opens it first of all. */
+export const openHeatmapGrow = openHeatmapGrowInWorker;
 /** A background step after a committed change failed; the shell shows it apart from offline support. */
 const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
 /** The wall clock every context is given here; it reads `Date.now` on each call, not at import. */
@@ -743,6 +755,9 @@ async function compose() {
 		readTracks: readTrackLines,
 		cache: terrain.heatmapLines,
 		compute: buildHeatmapLinesInWorker,
+		trackStarts: trackStartReader(),
+		overviews: terrain.heatmapOverviews,
+		computeOverview: buildHeatmapOverviewInWorker,
 		clock: container.clock
 	});
 	/** One refresh at a time, never during a ride or an import; a page visit waits for it. */
@@ -756,6 +771,18 @@ async function compose() {
 		await heatmapRefresh.settled();
 		return showHeatmapLines(sport);
 	};
+	/** The page's roads by month: the stored ones at once, never waiting for a refresh. */
+	const getHeatmapOverview = GetHeatmapOverview({
+		overviews: terrain.heatmapOverviews,
+		settled: heatmapRefresh.settled,
+		readTracks: readTrackLines,
+		trackStarts: trackStartReader(),
+		build: BuildHeatmapOverview({
+			overviews: terrain.heatmapOverviews,
+			compute: buildHeatmapOverviewInWorker,
+			clock: container.clock
+		})
+	});
 	const { wellness, coverage, effort, thresholds, morning } = bindings.athleteInputs;
 	const recordWellness = RecordWellnessCheckIn(wellness, container.clock, bus);
 	const recordMorning = RecordMorningReadings(morning, container.clock, bus);
@@ -834,16 +861,18 @@ async function compose() {
 	/** Report a rejected background step instead of leaving an unhandled rejection. */
 	const reportFailure = (prefix: string) => (error: unknown) =>
 		backgroundFailure(`${prefix}: ${error instanceof Error ? error.message : String(error)}`);
+	/** Drop everything derived from the tracks for the heatmap: cells, line index, overviews. */
+	const clearHeatmaps = async (): Promise<Result<void>> => {
+		for (const cache of [terrain.heatmap, terrain.heatmapLines, terrain.heatmapOverviews]) {
+			const cleared = await cache.clear();
+			if (!cleared.ok) return cleared;
+		}
+		return ok(undefined);
+	};
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		segments: terrain.segments,
-		// Dropping the heatmap drops both caches: the cells and the line index.
-		heatmap: {
-			clear: async () => {
-				const cells = await terrain.heatmap.clear();
-				return cells.ok ? terrain.heatmapLines.clear() : cells;
-			}
-		},
+		heatmap: { clear: clearHeatmaps },
 		estimateFtp: async () => {
 			const estimated = await estimateFtp();
 			return estimated.ok
@@ -855,6 +884,18 @@ async function compose() {
 	// New tracks: prepare the heatmap now, so its page only reads. It needs the stored
 	// tracks only, not their terrain analysis, so it does not wait for the queue.
 	bus.on('TrackSaved', heatmapRefresh.request);
+	// The restore dropped the heatmaps of the replaced tracks. A refresh that was reading those
+	// tracks can still store one afterwards, so wait for it and drop them again before starting.
+	bus.on('TrainingDataRestored', () => {
+		void heatmapRefresh
+			.settled()
+			.then(clearHeatmaps)
+			.then((cleared) => {
+				if (!cleared.ok) backgroundFailure(`Cannot refresh the heatmap: ${cleared.error}`);
+				heatmapRefresh.request();
+			})
+			.catch(reportFailure('Cannot refresh the heatmap'));
+	});
 	// The cockpit analyzed the recording while saving; only its track still needs terrain.
 	bus.on('SessionSaved', ({ id }) => {
 		void analysisQueue
@@ -970,14 +1011,14 @@ async function compose() {
 		);
 	});
 	// Existing history and anything left from a closed tab start once the app is idle.
-	// Once the queue settles, an empty heatmap cache (first run after an update, or after a
+	// Once the queue settles, a missing heatmap cache (first run after an update, or after a
 	// recalculation dropped it) is prepared in the background instead of on the page.
 	const startup = () => {
 		void analysisQueue
 			.kick()
-			.then(() => terrain.heatmapLines.hasAny())
-			.then((cached) => {
-				if (cached.ok && !cached.value) heatmapRefresh.request();
+			.then(() => Promise.all([terrain.heatmapLines.hasAny(), terrain.heatmapOverviews.hasAny()]))
+			.then((caches) => {
+				if (caches.some((cached) => cached.ok && !cached.value)) heatmapRefresh.request();
 			})
 			.catch(reportFailure('Cannot prepare the heatmap'));
 	};
@@ -1115,7 +1156,7 @@ async function compose() {
 		createGoalPlan: (input: GoalPlanFormInput) =>
 			coaching.serialize(() => goalCoaching.createGoal(input)),
 		/**
-		 * Goal-warnings evaluation from the coach page. The automatic recheck on a
+		 * Goal-warnings evaluation from the coach page and Home. The automatic recheck on a
 		 * page visit is keyed on the plan revision and local day, so an unchanged
 		 * plan on an unchanged day appends no new audit row; only the explicit
 		 * recheck button passes `manual` and keeps a fresh random audit id.
@@ -1132,7 +1173,7 @@ async function compose() {
 						: {
 								planId,
 								automatic: true,
-								explanation: 'Coach evaluated goal guardrails on the coach page.'
+								explanation: 'Coach evaluated goal guardrails for the day.'
 							}
 				)
 			),
@@ -1184,6 +1225,10 @@ async function compose() {
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** All saved tracks of one sport as heat cells, computed off the main thread. */
 		getHeatmapLines,
+		/** One sport's roads by month, small enough to open the heatmap page with. */
+		getHeatmapOverview,
+		/** The sports that have such an overview, and so a map of their own; also `ALL_SPORTS`. */
+		listHeatmapSports: () => terrain.heatmapOverviews.sports(),
 		/** Draw heatmap tiles of one index in a worker; the index's buffers move there. */
 		openHeatmapTiles: openHeatmapTilesInWorker,
 		/** One sport's dated thresholds from Settings, newest first. */

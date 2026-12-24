@@ -76,6 +76,11 @@ describe('readLibrary', () => {
 		expect(rows[0]).toMatchObject({ minutes: 10, outline: '600@50', load: null, own: true });
 	});
 
+	it('gives built-ins and old rows the sport ID the page filters on', async () => {
+		const { local: rows } = await read([], [...builtins, local({ id: 'old', sport: 'Run' })]);
+		expect(rows.map(({ sport }) => sport)).toEqual(['ride', 'ride', 'run', 'run']);
+	});
+
 	it('still lists opened library workouts when the library cannot load, and says why', async () => {
 		const {
 			local: rows,

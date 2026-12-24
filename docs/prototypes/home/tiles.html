@@ -1,0 +1,124 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tiles: every situation</title>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			/* A board of the chosen page: every situation and every color scheme at once. */
+			body {
+				padding: 1.5rem;
+				background: #e9ecef;
+			}
+			header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+			}
+			h1 {
+				font-size: 1.75rem;
+			}
+			h2 {
+				margin: 2rem 0 1rem;
+				font-size: 1.375rem;
+			}
+			select {
+				min-height: 44px;
+				padding: 0 0.75rem;
+				border: 1px solid #5f6b76;
+				border-radius: 12px;
+				background: #fff;
+				color: inherit;
+				font: inherit;
+			}
+			.board {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(234px, 1fr));
+				gap: 1.5rem 1rem;
+			}
+			figure {
+				margin: 0;
+			}
+			figcaption {
+				margin-bottom: 0.4rem;
+				font-weight: 650;
+			}
+			.phone {
+				width: 234px;
+				height: 506px;
+				overflow: hidden;
+				border-radius: 26px;
+				background: #fff;
+			}
+			iframe {
+				width: 390px;
+				height: 844px;
+				border: 0;
+				transform: scale(0.6);
+				transform-origin: 0 0;
+			}
+			.app-nav {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>Tiles</h1>
+			<label
+				>Colors
+				<select id="scheme"></select
+			></label>
+		</header>
+		<h2>Situations</h2>
+		<div class="board" id="states"></div>
+		<h2>Color schemes</h2>
+		<div class="board" id="schemes"></div>
+		<script>
+			{
+				const STATES = {
+					ready: 'Before your ride',
+					warn: 'A check asks for care',
+					held: 'Held back by the coach',
+					done: 'After your ride',
+					rest: 'Rest day',
+					missed: 'Missed, or not recorded',
+					goal: 'Goal day',
+					bare: 'Rides, but no plan',
+					new: 'First visit'
+				};
+				const SCHEMES = {
+					brand: 'Brand',
+					sage: 'Sage light',
+					paper: 'Warm paper',
+					slate: 'Slate night',
+					charcoal: 'Charcoal',
+					dusk: 'Dusk',
+					volt: 'Volt',
+					graphite: 'Graphite',
+					plum: 'Plum'
+				};
+				const pick = document.getElementById('scheme');
+				pick.innerHTML = Object.entries(SCHEMES)
+					.map(([id, name]) => `<option value="${id}">${name}</option>`)
+					.join('');
+				pick.value = matchMedia('(prefers-color-scheme: dark)').matches ? 'slate' : 'sage';
+				const phone = (name, state, scheme) =>
+					`<figure><figcaption>${name}</figcaption><div class="phone"><iframe loading="lazy" title="${name}" src="10-tiles.html?state=${state}&scheme=${scheme}"></iframe></div></figure>`;
+				const states = () =>
+					(document.getElementById('states').innerHTML = Object.entries(STATES)
+						.map(([id, name]) => phone(name, id, pick.value))
+						.join(''));
+				pick.onchange = states;
+				states();
+				document.getElementById('schemes').innerHTML = Object.entries(SCHEMES)
+					.map(([id, name]) => phone(name, 'ready', id))
+					.join('');
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,294 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Places you know</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Barlow Semi Condensed';
+				--bg: #dbe8c9;
+				--text: #1a2414;
+				--muted: #55614c;
+				--soft: #edf2e4;
+				--accent: #1a2414;
+				--here: #2f6b1f;
+				--focus: #c8102e;
+				--shape: #c8102e;
+			}
+			body {
+				font-size: 17px;
+			}
+			.panel {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				display: flex;
+				flex-direction: column;
+				height: 54%;
+				border-radius: 24px 24px 0 0;
+				background: #ffffff;
+				transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			.panel.tall {
+				height: calc(100% - 4.5rem);
+			}
+			.panel header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 0.9rem var(--pad) 0.6rem;
+			}
+			.panel h1 {
+				font-size: 1.75rem;
+				font-weight: 700;
+			}
+			.panel .seg {
+				margin: 0 var(--pad) 0.4rem;
+			}
+			.panel ul {
+				flex: 1;
+				overflow-y: auto;
+				padding: 0 var(--pad) 1rem;
+			}
+			.place {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				gap: 1rem;
+				width: 100%;
+				min-height: 66px;
+			}
+			li + li .place {
+				border-top: 1px solid var(--line);
+			}
+			.sign {
+				justify-self: start;
+				padding: 0.2rem 0.7rem 0.25rem;
+				border: 3px solid #1a2414;
+				border-radius: 7px;
+				background: #ffffff;
+				font-size: 1.25rem;
+				font-weight: 700;
+				line-height: 1.2;
+			}
+			[aria-pressed='true'] .sign {
+				border-color: #c8102e;
+				background: #c8102e;
+				color: #ffffff;
+			}
+			.place > span:last-child {
+				text-align: right;
+				line-height: 1.2;
+			}
+			.place b {
+				display: block;
+				font-size: 1.25rem;
+				font-weight: 700;
+			}
+			.place small {
+				color: var(--muted);
+				font-size: 1rem;
+			}
+			@media (min-width: 900px) {
+				.panel,
+				.panel.tall {
+					inset: 0 auto 0 0;
+					width: 26rem;
+					height: auto;
+					border-radius: 0;
+				}
+				.panel header .round {
+					display: none;
+				}
+				.panel h1 {
+					font-size: 2.5rem;
+				}
+				.panel header {
+					padding-top: 1.5rem;
+				}
+				.tools {
+					left: 27.25rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.panel {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<section class="panel" data-over>
+				<header>
+					<h1 id="known" aria-live="polite"></h1>
+					<button
+						type="button"
+						class="round"
+						id="tall"
+						aria-label="More room"
+						aria-expanded="false"
+					></button>
+				</header>
+				<div class="seg" role="group" aria-label="Order"></div>
+				<ul></ul>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, last } = H;
+			if (!last) H.empty('Every place you ride through');
+			else {
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				$('#tall').innerHTML = H.icon('up');
+				const ORDER = [
+					['most', 'Most'],
+					['last', 'Latest'],
+					['old', 'Long ago'],
+					['new', 'New']
+				];
+				let order = 'last';
+				let spot = null;
+				let n;
+				let seen = new Map();
+				$('.seg').innerHTML = ORDER.map(
+					([k, t]) =>
+						`<button type="button" data-order="${k}" aria-pressed="${k === order}">${t}</button>`
+				).join('');
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [64, 0, map?.h * 0.54 || 0, 0] : [0, 0, 0, 416]),
+					paint(pen, map) {
+						H.ground(pen, map, '#dbe8c9', '#a9d3e0', 6);
+						const s = H.scale(map);
+						const on = new Set(spot ? H.visits(spot).flatMap((r) => r.on) : []);
+						H.strokes(pen, map, (id) => {
+							if (!n[id]) return null;
+							if (spot) return on.has(id) ? [2, '#c8102e', 2.6 * s] : [1, '#b4c79d', 1.4 * s];
+							return n[id] > 20
+								? [3, '#1a2414', 3.4 * s]
+								: n[id] > 3
+									? [2, '#4c6139', 2.2 * s]
+									: [1, '#8ea376', 1.4 * s];
+						});
+						const keep = [H.homeDot(pen, map, '#1a2414', '#ffffff')];
+						if (spot) {
+							const [x, y] = map.at(spot.x, spot.y);
+							pen.font = '700 19px Barlow Semi Condensed';
+							const w = pen.measureText(spot.name).width / 2 + 11;
+							pen.fillStyle = '#ffffff';
+							pen.strokeStyle = '#1a2414';
+							pen.lineWidth = 3;
+							pen.beginPath();
+							pen.roundRect(x - w, y - 17, 2 * w, 34, 7);
+							pen.fill();
+							pen.stroke();
+							pen.fillStyle = '#1a2414';
+							pen.textAlign = 'center';
+							pen.textBaseline = 'middle';
+							pen.fillText(spot.name, x, y + 1);
+							keep.push([x - w - 4, y - 20, x + w + 4, y + 20]);
+						}
+						H.labels(pen, map, {
+							font: 'Barlow Semi Condensed',
+							size: 16,
+							color: '#1a2414',
+							halo: '#dbe8c9',
+							keep,
+							most: 16
+						});
+					},
+					tap(x, y) {
+						const p = H.places
+							.filter(
+								(q) => Math.hypot(...map.at(q.x, q.y).map((v, i) => v - map.at(x, y)[i])) < 40
+							)
+							.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+						if (p) choose(p);
+					}
+				});
+				const here = () =>
+					H.places.filter(
+						(p) => p.region === H.filter.region && (p.region !== H.HOME || p.km > 1.5)
+					);
+				function load(moved) {
+					n = H.count();
+					seen = new Map(here().map((p) => [p, H.visits(p)]));
+					if (moved) spot = null;
+					show();
+					if (moved) map.fit(H.focus());
+				}
+				function show() {
+					const known = here().filter((p) => seen.get(p).length);
+					$('#known').textContent = `${known.length} ${known.length === 1 ? 'place' : 'places'}`;
+					const day = (p) => seen.get(p)[0].day;
+					const list = {
+						most: () => known.sort((a, b) => seen.get(b).length - seen.get(a).length),
+						last: () => known.sort((a, b) => day(b) - day(a) || b.rank - a.rank || b.km - a.km),
+						old: () => known.sort((a, b) => day(a) - day(b)),
+						new: () =>
+							here()
+								.filter((p) => !seen.get(p).length)
+								.sort((a, b) => a.km - b.km)
+								.slice(0, 40)
+					}[order]();
+					$('.panel ul').innerHTML = list
+						.map((p) => {
+							const v = seen.get(p);
+							return `<li><button type="button" class="place" data-spot="${p.id}" aria-pressed="${p === spot}"><span class="sign">${H.esc(p.name)}</span><span><b>${v.length ? H.times(v.length) : `${Math.round(p.km)} km`}</b><small>${v.length ? H.when(v[0].day) : H.side(p.x, p.y)}</small></span></button></li>`;
+						})
+						.join('');
+					for (const b of $$('[data-order]')) b.ariaPressed = String(b.dataset.order === order);
+					map.draw();
+				}
+				function choose(p) {
+					// The first tap shows it on the map, the second opens it.
+					if (spot === p) return H.openPlace(p);
+					if (p.region !== H.filter.region) H.setFilter({ region: p.region });
+					spot = p;
+					for (const b of $$('[data-spot]')) b.ariaPressed = String(+b.dataset.spot === p.id);
+					$('.panel').classList.remove('tall');
+					$(`[data-spot="${p.id}"]`)?.scrollIntoView({ block: 'nearest' });
+					const v = H.visits(p);
+					const r = 5e-5;
+					map.fit(
+						v.length
+							? H.boxOf(v.slice(0, 3).flatMap((q) => q.on.map((id) => H.roads[id].line)))
+							: [p.x - r, p.y - r, p.x + r, p.y + r]
+					);
+					map.draw();
+				}
+				H.choose = H.openPlace;
+				$('.panel').addEventListener('click', (e) => {
+					const at = e.target.closest('[data-spot]');
+					const by = e.target.closest('[data-order]');
+					if (at) choose(H.places[+at.dataset.spot]);
+					if (by) {
+						order = by.dataset.order;
+						show();
+						$('.panel ul').scrollTop = 0;
+					}
+				});
+				$('#tall').onclick = () => {
+					const tall = $('.panel').classList.toggle('tall');
+					$('#tall').ariaExpanded = String(tall);
+					$('#tall svg').style.rotate = tall ? '180deg' : '';
+				};
+				H.onFilter(load);
+				H.useZoom(map);
+				load();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>

@@ -13,9 +13,39 @@
 				--bg: var(--color-bg);
 				--surface: var(--color-surface);
 				--text: var(--color-text);
-				--here: var(--action);
-				--focus: var(--action);
+				--nav: var(--color-sidebar);
+				--on-nav: var(--color-sidebar-link);
+				--here: var(--color-sidebar-active-text);
+				--focus: var(--color-focus);
 				--gap: 0.625rem;
+				--nav-h: 57px;
+				--top: 58px;
+			}
+			.app-nav {
+				border-top: 1px solid var(--color-sidebar-line);
+			}
+			/* The app's top bar on phones: 58 px that the tiles do not get. */
+			.app-top {
+				display: flex;
+				align-items: center;
+				height: 58px;
+				padding: 0 4%;
+				border-bottom: 1px solid var(--color-sidebar-line);
+				background: var(--color-sidebar);
+			}
+			.app-top img {
+				border-radius: 9px;
+			}
+			.sheet {
+				--text: var(--color-text);
+				--muted: var(--color-muted);
+				--line: var(--color-border);
+				--soft: var(--color-surface-sunken);
+				--surface: var(--color-surface);
+				--accent: var(--action);
+				--on-accent: var(--color-on-action);
+				--quiet: var(--color-surface-sunken);
+				--on-quiet: var(--color-text);
 			}
 			main {
 				display: grid;
@@ -25,8 +55,8 @@
 					'form goal' 8.75rem
 					'form last' 8.25rem / 1fr 1fr;
 				gap: var(--gap);
-				height: var(--full);
-				min-height: 42rem;
+				height: calc(var(--full) - var(--top));
+				min-height: 41rem;
 				padding: 0.625rem;
 			}
 			.t {
@@ -83,6 +113,12 @@
 				font-size: 1.0625rem;
 				font-weight: 500;
 				font-variant-numeric: tabular-nums;
+			}
+			.hero .care {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				font-weight: 650;
 			}
 			.act {
 				display: grid;
@@ -160,6 +196,32 @@
 				background: var(--action);
 				color: var(--color-on-action);
 			}
+			/* Said to be missed, or nothing recorded: the same ring as done, but empty. */
+			.day.missed i,
+			.day.open i {
+				width: 26px;
+				height: 26px;
+				border-radius: 50%;
+				background: none;
+				box-shadow: inset 0 0 0 1.5px var(--color-control-border);
+				font-weight: 700;
+				line-height: 1;
+			}
+			.day.missed {
+				color: var(--color-muted);
+			}
+			/* Held back by the coach. */
+			.day.held i {
+				background: none;
+				box-shadow: inset 0 0 0 1.5px var(--color-control-border);
+			}
+			.day .flag,
+			.day.off .flag {
+				width: auto;
+				height: auto;
+				background: none;
+				color: var(--action);
+			}
 			.day.off {
 				color: var(--color-muted);
 				box-shadow: none;
@@ -234,6 +296,16 @@
 				font-size: 0.9375rem;
 			}
 
+			/* No route: the sport on plain ground. */
+			.last .plain {
+				flex: 1;
+				display: grid;
+				place-content: center;
+				min-height: 0;
+				padding-bottom: 0.6rem;
+				color: var(--color-sheet-muted);
+			}
+
 			/* First visit: the Library's four effort buttons, an empty bottle and a poster. */
 			.feel {
 				display: grid;
@@ -272,9 +344,10 @@
 			@media (max-width: 899px) and (max-height: 700px) {
 				main {
 					--gap: 0.4rem;
-					min-height: 0;
+					height: auto;
+					min-height: calc(var(--full) - var(--top));
 					padding: 0.4rem;
-					grid-template-rows: minmax(0, 1fr) auto 6.5rem 6rem;
+					grid-template-rows: minmax(min-content, 1fr) auto 6rem 5.5rem;
 				}
 				.hero {
 					padding: 0.75rem;
@@ -288,6 +361,10 @@
 				}
 				.hero p {
 					margin-top: 0.2rem;
+				}
+				/* The landscape keeps its room; the page scrolls a little instead. */
+				.act {
+					padding-top: 2.75rem;
 				}
 				.act .go {
 					min-height: 48px;
@@ -311,6 +388,13 @@
 				}
 			}
 			@media (min-width: 900px) {
+				:root {
+					--nav-h: 0px;
+					--top: 0px;
+				}
+				.app-top {
+					display: none;
+				}
 				main {
 					--gap: 1rem;
 					grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -361,7 +445,7 @@
 					padding: 0.7rem 0;
 					font-size: 1rem;
 				}
-				.day:not(.did) i {
+				.day:not(.did, .missed, .open) i {
 					width: 20px;
 					height: calc(var(--h) * 1.9);
 				}
@@ -386,6 +470,9 @@
 				.new .goal {
 					grid-row-end: auto;
 				}
+				.app-nav {
+					border: 0;
+				}
 				.feel {
 					flex: 1;
 					gap: 1rem;
@@ -399,12 +486,22 @@
 		</style>
 	</head>
 	<body>
+		<div class="app-top" aria-hidden="true">
+			<img src="app-icon.webp" width="32" height="32" alt="" />
+		</div>
 		<main id="main"></main>
 		<script src="core.js"></script>
 		<script src="app.js"></script>
 		<script>
 			{
 				const { $, hm, icon } = H;
+				// The app's own choice: Sage on a light device, Slate on a dark one, or ?scheme=.
+				const wanted = new URLSearchParams(location.search).get('scheme');
+				const night = matchMedia('(prefers-color-scheme: dark)');
+				const dress = () =>
+					(document.documentElement.dataset.colorScheme =
+						wanted ?? (night.matches ? 'slate' : 'sage'));
+				dress();
 				const day = (min) =>
 					min < 60 ? min : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
@@ -457,7 +554,7 @@
 					const wide = innerWidth > 899;
 					const foot = h - (wide ? 112 : h < 260 ? 60 : 78);
 					// The hills and the road stay below the words.
-					const words = svg.parentElement.querySelector('p');
+					const words = [...svg.parentElement.querySelectorAll('p')].at(-1);
 					const top =
 						words.offsetTop + words.offsetHeight + (h < 260 ? 6 : wide && w < 520 ? 44 : 14);
 					const rise = Math.min(foot - 12 - top, w * 0.42);
@@ -465,12 +562,15 @@
 						w,
 						h,
 						u: H.clamp(rise / 105, 0.5, 1.7),
-						far: top + rise * 0.3,
+						// The forest's trees reach high above its horizon.
+						far: top + rise * (id === 'medium' ? 0.75 : 0.3),
 						pad: wide ? 42 : 24,
 						low: foot - 12,
 						rise,
 						foot,
-						top
+						top,
+						// Too low for a flag beside the words.
+						thin: rise < 40
 					};
 					const at = App.place(App.profile(id), box);
 					const list = [
@@ -520,7 +620,7 @@
 						land: App.land(points.filter((_, i) => i % 2 === 0))
 					};
 				};
-				const trip = H.last && route(H.last);
+				const trip = H.last?.km && route(H.last);
 				const map = (canvas) => {
 					const [width, height] = [canvas.clientWidth, canvas.clientHeight];
 					const sharp = devicePixelRatio || 1;
@@ -598,33 +698,45 @@
 					const [phase, s, week, next, last] = [H.phase(), H.session(), H.week(), H.next(), H.last];
 					const go = (attr, text, start) =>
 						`<button type="button" class="go" ${attr}>${start ? icon.play() : ''}${text}</button>`;
-					const swap = (text) =>
-						`<button type="button" class="go quiet" data-change>${text}</button>`;
+					const also = (text, page = 'Library') =>
+						`<button type="button" class="go quiet" data-go="${page}">${text}</button>`;
+					const planned = (d) => `${d.s.title.toLowerCase()}, ${hm(d.s.min)}`;
+					const { state } = H;
+					const now = ['held', 'goal'].includes(state) ? state : state === 'bare' ? 'bare' : phase;
 					const [title, line, act] = {
 						train: () => [
 							s.title,
 							`${hm(s.min)}, ${s.detail.toLowerCase()}`,
-							go('data-start', 'Start', true) + swap('Change')
+							go('data-start', 'Start', true) + also('Change')
 						],
 						done: () => [
 							'Done',
 							`${hm(last.min)}, ${last.line}`,
-							go('data-last', 'See the ride') + swap('Again')
+							go('data-go="Activity"', 'See the ride')
 						],
 						rest: () => [
 							'Rest day',
-							next ? `${H.when(next)}: ${next.s.title.toLowerCase()}, ${hm(next.s.min)}` : '',
-							go('data-go="Coach"', 'See your plan') + swap('Ride anyway')
+							next ? `${H.when(next)}: ${planned(next)}` : '',
+							also('Ride anyway')
 						],
+						held: () => [
+							'Not today',
+							'Soreness 6 of 7: keep it easy',
+							go('data-go="Library"', 'Ride easy') + also('Why', 'Coach')
+						],
+						goal: () => ['Goal day', H.goal.name, go('data-start', 'Ride now', true)],
+						bare: () => ['Free day', '', go('data-start', 'Ride now', true) + also('Pick one')],
 						new: () => [
 							'Your first ride',
 							'No plan needed',
-							go('data-start', 'Ride now', true) + swap('Pick one')
+							go('data-start', 'Ride now', true) + also('Pick one')
 						]
-					}[phase]();
+					}[now]();
 					scene = {
-						id: phase === 'done' ? H.today().s.effort : (s?.effort ?? 'easy'),
-						road: phase !== 'rest'
+						id:
+							{ held: 'easy', goal: 'hard', bare: 'medium' }[now] ??
+							(phase === 'done' ? H.today().s.effort : (s?.effort ?? 'easy')),
+						road: now !== 'rest'
 					};
 					const world = COLORS[scene.id];
 					const form = H.form;
@@ -636,23 +748,42 @@
 					const strip = days
 						.map((d) => {
 							const min = d.did?.min ?? d.s?.min;
+							const open = d.s && !d.did && !d.missed && d.i < H.T;
+							const held = now === 'held' && d.i === H.T;
 							const kind = [
 								'day',
 								d.did && 'did',
+								d.missed && 'missed',
+								open && 'open',
+								held && 'held',
 								!min && 'off',
 								d.i === H.T && 'now',
 								d.s && (d.s.effort === 'hard' || d.s.min >= 120) && 'full'
 							]
 								.filter(Boolean)
 								.join(' ');
-							return `<button type="button" class="${kind}" data-day="${d.i}"><b>${d.short}</b>${min ? `<i style="--h:${Math.round(12 + 34 * ((d.s?.min ?? min) / top))}px">${d.did ? icon.check(16) : ''}</i><span>${day(min)}</span>` : '<i hidden></i><span style="grid-row:3">Rest</span>'}</button>`;
+							const mark = d.did
+								? icon.check(16)
+								: d.missed
+									? H.line('<path d="M7 7l10 10M17 7 7 17"/>', 16, 3)
+									: open
+										? '?'
+										: '';
+							const say = d.missed
+								? ', missed'
+								: open
+									? ', nothing recorded'
+									: held
+										? ', held back'
+										: '';
+							return `<button type="button" class="${kind}" ${open ? `data-ask="${d.i}"` : `data-go="${d.did ? 'Activity' : d.s && !d.missed ? 'Workout' : 'Calendar'}"`}><b>${d.short}</b>${min ? `<i style="--h:${Math.round(12 + 34 * ((d.s?.min ?? min) / top))}px">${mark}</i><span>${open ? '--' : day(min)}</span>` : now === 'goal' && d.i === H.T ? `<i class="flag">${icon.flag(24)}</i><span>Goal</span>` : `<i hidden></i><span style="grid-row:3">${H.goal ? 'Rest' : ''}</span>`}${say ? `<em class="sr">${say}</em>` : ''}</button>`;
 						})
 						.join('');
 					$('#main').className = H.known ? '' : 'new';
 					$('#main').innerHTML =
-						`<section class="t hero" style="--ink:var(--poster-${world}-ink);--ground:var(--poster-${world}-ground-3)"><svg class="scene" aria-hidden="true"></svg><h1>${H.known ? 'Today' : 'Welcome'}</h1><h2>${title}</h2><p>${line}</p><div class="act">${act}</div></section>` +
+						`<section class="t hero" style="--ink:var(--poster-${world}-ink);--ground:var(--poster-${world}-ground-3)"><svg class="scene" aria-hidden="true"></svg><h1>${H.known ? 'Today' : 'Welcome'}</h1><h2>${title}</h2><p>${line}</p>${state === 'warn' ? `<p class="care">${H.line('<path d="M12 4 2.500 20h19z"/><path d="M12 10v4M12 17v.01"/>', 20, 2.2)}Soreness 6 of 7: keep today easy.</p>` : ''}<div class="act">${act}</div></section>` +
 						(H.known
-							? `<section class="t week"><p class="head"><b>This week</b><span>${hm(week.done)} of ${hm(week.plan)}</span></p><div class="days">${strip}</div></section>`
+							? `<section class="t week"><p class="head"><b>This week</b><span>${H.goal ? `${hm(week.done)} of ${hm(week.plan)}` : hm(week.done)}</span></p><div class="days">${strip}</div></section>`
 							: `<section class="t week"><p class="head"><b>Workouts</b></p><div class="feel">${[
 									['easy', 'Easy'],
 									['medium', 'Medium'],
@@ -664,14 +795,25 @@
 											`<button type="button" data-go="Library"><svg class="scene" data-id="${id}" aria-hidden="true"></svg><span>${text}</span></button>`
 									)
 									.join('')}</div></section>`) +
-						`<button type="button" class="t form" ${form ? 'data-form' : 'data-go="Import"'}><svg class="scene" aria-hidden="true"></svg><b>${status.word}</b><small>${form ? `Form ${H.minus(form.form)}` : 'Import rides'}</small>${bottle(form)}</button>` +
-						`<button type="button" class="t goal" data-go="Coach">${poster}<b>${H.known ? H.goal.name : 'Got a goal?'}</b><small>${H.known ? `${H.goal.days} days` : 'Make a plan'}</small></button>` +
+						`<button type="button" class="t form" data-go="${form ? 'Athlete' : 'Import'}"><svg class="scene" aria-hidden="true"></svg><b>${status.word}</b><small>${form ? `Form ${H.minus(form.form)}` : 'Import rides'}</small>${bottle(form)}</button>` +
+						`<button type="button" class="t goal" data-go="Coach">${poster}<b>${H.goal ? H.goal.name : 'Got a goal?'}</b><small>${H.goal ? (H.goal.days ? `${H.goal.days} days` : 'Today') : 'Make a plan'}</small></button>` +
 						(last
-							? `<button type="button" class="t last" data-last><canvas aria-hidden="true"></canvas><span class="foot"><b>${last.word}</b><span>${last.km} km</span></span></button>`
+							? `<button type="button" class="t last" data-go="Activity">${trip ? '<canvas aria-hidden="true"></canvas>' : `<span class="plain">${icon.ride(56)}</span>`}<span class="foot"><b>${last.word}</b><span>${last.km ? `${last.km} km` : hm(last.min)}</span></span></button>`
 							: '');
 					draw();
 				});
+				/** A past day without a recording: it proves nothing, so ask. */
+				document.addEventListener('click', (e) => {
+					const b = e.target.closest?.('[data-ask]');
+					if (!b) return;
+					const d = H.days[b.dataset.ask];
+					H.sheet(
+						d.name,
+						`${H.bars(d.s, 64, 2, () => 'color-mix(in srgb, var(--color-muted) 45%, transparent)')}<p class="what"><span>${d.s.title}</span><span>${hm(d.s.min)}</span></p><p class="note">Nothing recorded</p><button type="button" class="go" data-go="Import">Import the ride</button><button type="button" class="go quiet" data-go="Coach">I missed it</button>`
+					);
+				});
 				addEventListener('resize', draw);
+				night.addEventListener('change', () => (dress(), draw()));
 			}
 		</script>
 	</body>

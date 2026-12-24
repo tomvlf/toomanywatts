@@ -48,9 +48,34 @@ export type RoadDay = Readonly<{
 	today: boolean;
 	goal: boolean;
 	session: RoadDaySession | null;
+	/** Whether any real activity was recorded that day, planned or not. */
+	ridden: boolean;
 	/** Ridden time of the day across all sports, when known. */
 	riddenMinutes: number | null;
+	/** What the week strip draws for the day; null is a day with nothing on it. */
+	mark: RoadDayMark | null;
 }>;
+
+/**
+ * A day in the week strip. `open` is a past session without a recording: that proves nothing, so
+ * it is not `missed`, which only the athlete or the coach's own rule says.
+ */
+export type RoadDayMark = 'done' | 'planned' | 'open' | 'missed' | 'held' | 'goal';
+
+/** The mark of one day; `offered` is whether the coach offers a session today. */
+export function dayMark(
+	day: Pick<RoadDay, 'date' | 'goal' | 'session' | 'ridden'>,
+	{ today, offered }: Readonly<{ today: string; offered: boolean }>
+): RoadDayMark | null {
+	const { session, ridden } = day;
+	if (!session) return ridden ? 'done' : day.goal ? 'goal' : null;
+	if (session.status === 'completed') return 'done';
+	if (session.status === 'missed') return 'missed';
+	// Something else was recorded that day. Today it may still be paired with the session.
+	if (ridden && day.date < today) return 'done';
+	if (session.status === 'withheld' || (day.date === today && !offered)) return 'held';
+	return day.date < today ? 'open' : 'planned';
+}
 
 export type RoadWeek = Readonly<{
 	/** 1-based week number. */
@@ -220,14 +245,18 @@ export function buildRoadOverview(input: {
 					recordingId: done?.completedBy?.recordingId ?? null
 				};
 			}
-			const riddenMinutes = riddenByDate.has(date) ? riddenByDate.get(date)! : null;
-			days.push({
+			const own = {
 				date,
-				d,
-				today: date === today,
 				goal: plan.goal.date === date,
 				session,
-				riddenMinutes
+				ridden: riddenByDate.has(date)
+			};
+			days.push({
+				...own,
+				d,
+				today: date === today,
+				riddenMinutes: riddenByDate.get(date) ?? null,
+				mark: dayMark(own, { today, offered: decision.session !== null })
 			});
 		}
 		// Every activity of the week counts, planned or not; unmeasured ones alone stay unknown.

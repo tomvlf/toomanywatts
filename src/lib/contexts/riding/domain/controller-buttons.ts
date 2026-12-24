@@ -42,9 +42,10 @@ const NO_TARGET = 'Harder and easier work on a course or during a workout.';
 
 /**
  * Map one controller press to a cockpit action (decision D6): shift buttons and Gear Set move
- * virtual gears; difficulty changes a course's difficulty or a workout's intensity; skip, back,
- * pause and resume steer a workout. Gear Set is 1-based and clamped to the table, as the
- * protocol asks. Null for a button riding does not use.
+ * virtual gears; difficulty changes a course's difficulty or a workout's intensity; skip and
+ * back steer a workout; pause and resume stop and restart the whole ride, workout or not.
+ * Gear Set is 1-based and clamped to the table, as the protocol asks. Null for a button
+ * riding does not use.
  */
 export function controllerAction(
 	button: number,
@@ -77,9 +78,8 @@ export function controllerAction(
 			return ride.workout ? { kind: 'back' } : { kind: 'unavailable', notice: NO_WORKOUT };
 		case B.pause:
 		case B.resume:
-			return ride.workout
-				? { kind: 'pause', paused: button === B.pause }
-				: { kind: 'unavailable', notice: NO_WORKOUT };
+			// Pause and resume act on every ride, through the session, not only on a workout.
+			return { kind: 'pause', paused: button === B.pause };
 		default:
 			return null;
 	}

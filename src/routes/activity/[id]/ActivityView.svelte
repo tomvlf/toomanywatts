@@ -21,7 +21,8 @@
 	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
-	import { loadActivity, loadLand, type ActivityPicture } from './load-activity';
+	import { loadLand } from '../route-picture';
+	import { loadActivity, type ActivityPicture } from './load-activity';
 
 	/** One saved activity on the map and sheet, with what the app can do with it. */
 	let { detail }: { detail: ActivityDetailDto } = $props();

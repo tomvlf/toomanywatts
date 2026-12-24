@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * The start shelf: the records on offer, in the owner's order, each with the name and one line
+ * it shows and what its play button starts. The loading is injected, so the assembly is unit
+ * tested without a browser; a failed read costs only its own record and says why in one line.
+ */
+import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
+import { GPS_UNAVAILABLE } from '$lib/contexts/app-shell/ui/permission-help';
+import type { CourseProfile, CourseSource, WorkoutPlan } from '$lib/activity';
+import type { SportDescriptor } from '$lib/shared-kernel/sports';
+import { sportId } from '$lib/shared-kernel/sports';
+import type { Result } from '$lib/shared-kernel/types';
+import { courseDisc, workoutDisc, type RideDisc } from '$lib/contexts/riding/ui/record/ride-pieces';
+
+/** The planned-session link the page was opened with. */
+export type PlannedLink = Readonly<{ planId: string; plannedSessionId: string }>;
+
+/** One course the shelf and the options sheet offer. */
+export type CourseOption = Readonly<{
+	source: CourseSource;
+	name: string;
+	lengthM: number | null;
+}>;
+
+/** One record on the shelf: what it is called, what it shows, what its play button starts. */
+export type ShelfRecord = Readonly<{
+	id: string;
+	kind: 'workout' | 'course' | 'free' | 'outside';
+	/** The name on the record; the play button's accessible name is `Start ${name}`. */
+	name: string;
+	/** The one line under the name. */
+	line: string;
+	/** The sport this record starts. */
+	sport: string;
+	mode: 'indoor' | 'outdoor';
+	/** The workout to run, with the planned-session link when it came from one. */
+	workoutId?: string;
+	plannedSession?: PlannedLink;
+	/** The prescription this record was built from, for the change check at start. */
+	prescription?: CoachDecision['session'];
+	/** The course to follow. */
+	course?: CourseSource;
+	/** The disc drawn at rest; null draws the plain vinyl. */
+	disc: RideDisc | null;
+	/** A course disc's tones are the road's steepness, not the power zones. */
+	road?: boolean;
+	/** Why this record cannot start; its play button is disabled while it stands. */
+	reason?: string;
+}>;
+
+/** `route:<id>` or `climb:<id>` from the options select; '' and anything else ride free. */
+export function courseFrom(choice: string): CourseSource | null {
+	const at = choice.indexOf(':');
+	const kind = choice.slice(0, at);
+	const id = choice.slice(at + 1);
+	if (at <= 0 || !id) return null;
+	return kind === 'route' || kind === 'climb' ? { kind, id } : null;
+}
+
+/** The total seconds of a plan's steps. */
+export function planSeconds(plan: WorkoutPlan): number {
+	return plan.steps.reduce((sum, step) => sum + step.seconds, 0);
+}
+
+/** The disc of a workout record at rest. */
+function planDisc(plan: WorkoutPlan, ftp: number | null): RideDisc {
+	return workoutDisc(
+		plan.steps,
+		plan.steps.map((step) => step.seconds),
+		ftp,
+		null
+	);
+}
+
+/** The first record: the opened workout, or the planned session the page came with. */
+export function openedRecord(input: {
+	workoutId: string;
+	name: string;
+	sport: string;
+	plan: WorkoutPlan;
+	ftp: number | null;
+	link?: PlannedLink;
+	prescription?: CoachDecision['session'];
+}): ShelfRecord {
+	return {
+		id: `opened-${input.workoutId}`,
+		kind: 'workout',
+		name: input.name || input.workoutId,
+		line: input.prescription
+			? `${input.prescription.minutes} min`
+			: `${Math.round(planSeconds(input.plan) / 60)} min`,
+		sport: input.sport,
+		mode: 'indoor',
+		workoutId: input.workoutId,
+		plannedSession: input.link,
+		prescription: input.prescription,
+		disc: planDisc(input.plan, input.ftp)
+	};
+}
+
+/** Today's planned session, when the coach recommends one with a workout. */
+export function todayRecord(input: {
+	decision: CoachDecision;
+	name: string;
+	plan: WorkoutPlan;
+	ftp: number | null;
+}): ShelfRecord | null {
+	const session = input.decision.session;
+	if (!session?.workoutId) return null;
+	return {
+		id: `today-${session.id}`,
+		kind: 'workout',
+		name: input.name || session.workoutId,
+		line: `Today, ${session.minutes} min`,
+		sport: sportId(session.sport),
+		mode: 'indoor',
+		workoutId: session.workoutId,
+		plannedSession: {
+			planId: input.decision.planId,
+			plannedSessionId: session.id
+		},
+		prescription: session,
+		disc: planDisc(input.plan, input.ftp)
+	};
+}
+
+/**
+ * A planned session whose workout cannot be read: still offered, as an empty record. The ride
+ * records without steps, says so, and completes the session.
+ */
+export function unreadRecord(
+	planned: NonNullable<CoachDecision['session']>,
+	link: PlannedLink,
+	descriptor: SportDescriptor,
+	line: string
+): ShelfRecord {
+	return {
+		id: `planned-${planned.id}`,
+		kind: 'workout',
+		name: `Planned ${descriptor.label.toLowerCase()}`,
+		line,
+		sport: sportId(planned.sport),
+		mode: 'indoor',
+		workoutId: planned.workoutId ?? undefined,
+		plannedSession: link,
+		prescription: planned,
+		disc: null
+	};
+}
+
+/** The average gradient of a course as the shelf says it: "8.4 km at 6.7%". */
+export function courseLine(profile: CourseProfile): string {
+	const km = (profile.lengthM / 1000).toFixed(1);
+	let gain = 0;
+	for (let i = 1; i < profile.points.length; i++) {
+		gain += Math.max(0, profile.points[i].alt - profile.points[i - 1].alt);
+	}
+	const grade = profile.lengthM > 0 ? ((gain / profile.lengthM) * 100).toFixed(1) : '0.0';
+	return `${km} km at ${grade}%`;
+}
+
+/** The course record: the one chosen in the options, else the first listed. */
+export function courseRecord(input: {
+	option: CourseOption;
+	profile: CourseProfile;
+	sport: string;
+}): ShelfRecord {
+	return {
+		id: `course-${input.option.source.kind}-${input.option.source.id}`,
+		kind: 'course',
+		name: input.option.name,
+		line: courseLine(input.profile),
+		sport: input.sport,
+		mode: 'indoor',
+		course: input.option.source,
+		disc: courseDisc(input.profile.points, input.profile.lengthM, null),
+		road: true
+	};
+}
+
+/** The free record: always on offer, an empty record, no plan. */
+export function freeRecord(sport: string, descriptor: SportDescriptor): ShelfRecord {
+	return {
+		id: `free-${sport}`,
+		kind: 'free',
+		name: `Free ${descriptor.label.toLowerCase()}`,
+		line: 'Indoor',
+		sport,
+		mode: 'indoor',
+		disc: null
+	};
+}
+
+/** The outside record: when the sport has GPS; without location support it stays, disabled. */
+export function outsideRecord(
+	sport: string,
+	descriptor: SportDescriptor,
+	gpsAvailable: boolean
+): ShelfRecord | null {
+	if (!descriptor.outdoorSensors.includes('gps')) return null;
+	return {
+		id: `outside-${sport}`,
+		kind: 'outside',
+		name: 'Outside',
+		line: 'GPS on',
+		sport,
+		mode: 'outdoor',
+		disc: null,
+		reason: gpsAvailable ? undefined : GPS_UNAVAILABLE
+	};
+}
+
+/**
+ * The shelf in the owner's order: the opened workout, today's planned session (unless it is
+ * the first record already), the course, the free ride or run, and outside.
+ */
+export function shelfRecords(input: {
+	opened: ShelfRecord | null;
+	today: ShelfRecord | null;
+	course: ShelfRecord | null;
+	free: ShelfRecord;
+	outside: ShelfRecord | null;
+}): ShelfRecord[] {
+	const records: ShelfRecord[] = [];
+	if (input.opened) records.push(input.opened);
+	// Today's session is skipped when the opened record already is that workout.
+	if (input.today && input.today.workoutId !== input.opened?.workoutId) records.push(input.today);
+	if (input.course) records.push(input.course);
+	records.push(input.free);
+	if (input.outside) records.push(input.outside);
+	return records;
+}
+
+/** What the shelf loads, injected so the assembly is tested without a browser. */
+export type ShelfDeps = Readonly<{
+	getWorkout: (id: string) => Promise<Result<{ name: string; sport: string }>>;
+	loadPlan: (id: string, ftp: number | null) => Promise<Result<WorkoutPlan>>;
+	listCourses: () => Promise<Result<readonly CourseOption[]>>;
+	loadCourse: (source: CourseSource) => Promise<Result<CourseProfile>>;
+	coachOverview: () => Promise<Result<{ decision: CoachDecision } | null>>;
+}>;
+
+/** What the shelf is assembled from, all chosen on the start screen. */
+export type ShelfInput = Readonly<{
+	workoutLink?: string;
+	link?: PlannedLink;
+	sport: string;
+	descriptor: SportDescriptor;
+	/** The threshold field, parsed per record sport for the discs' heights. */
+	threshold: string;
+	courseChoice: string;
+	gpsAvailable: boolean;
+}>;
+
+/** The loaded shelf, and the plan state the page shows above it. */
+export type ShelfState = Readonly<{
+	records: ShelfRecord[];
+	courses: readonly CourseOption[];
+	decision: CoachDecision | null;
+	/** The planned session the link names, once checked against today's recommendation. */
+	prescription: CoachDecision['session'];
+	planError: string;
+	/** One line per read that failed; each costs only its own record. */
+	notices: readonly string[];
+	/**
+	 * The sport of what the rider came for: the opened workout, else today's planned session.
+	 * The Ride/Run radios start on it, because the thresholds beside them belong to one sport.
+	 */
+	leadSport: string | null;
+}>;
+
+/** The threshold field parsed as FTP watts for a watts sport, else null. */
+function ftpFor(threshold: string, descriptor: SportDescriptor): number | null {
+	if (descriptor.unit === 'pace') return null;
+	const value = Number(threshold);
+	return threshold && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Load and assemble the shelf. A failed read omits only its own record and adds one notice
+ * line; the link is checked against today's recommendation, as the start form did.
+ */
+export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<ShelfState> {
+	const notices: string[] = [];
+	const overview = await deps.coachOverview().catch(() => null);
+	if (!overview?.ok && overview !== null) notices.push(overview.error);
+	else if (overview === null) notices.push('Cannot read your planned session.');
+	const decision = overview?.ok ? (overview.value?.decision ?? null) : null;
+
+	// The link names a planned session; it must still be today's recommendation.
+	let prescription: CoachDecision['session'] = null;
+	let planError = '';
+	if (input.link) {
+		if (!decision) planError = 'Cannot read your planned session.';
+		else if (
+			decision.planId !== input.link.planId ||
+			decision.session?.id !== input.link.plannedSessionId
+		)
+			planError = 'This session is no longer today’s recommendation.';
+		else prescription = decision.session;
+	}
+
+	// The first record: the planned session the page came with, else the opened workout.
+	const firstId = input.link ? prescription?.workoutId : input.workoutLink;
+	let opened: ShelfRecord | null = null;
+	let leadSport: string | null = null;
+	if (firstId) {
+		const ftp = ftpFor(input.threshold, input.descriptor);
+		const meta = await deps.getWorkout(firstId).catch(() => null);
+		if (!meta?.ok) {
+			notices.push(meta ? meta.error : 'Cannot read the workout.');
+		} else {
+			leadSport = sportId(meta.value.sport);
+			// Under the other sport's radio its thresholds would be read as watts, or as pace.
+			const plan =
+				leadSport === input.sport ? await deps.loadPlan(firstId, ftp).catch(() => null) : undefined;
+			if (plan === undefined) opened = null;
+			else if (!plan?.ok) notices.push(plan ? plan.error : 'Cannot load the workout.');
+			else
+				opened = openedRecord({
+					workoutId: firstId,
+					name: meta.value.name,
+					sport: leadSport,
+					plan: plan.value,
+					ftp,
+					link: input.link,
+					prescription
+				});
+		}
+	}
+
+	if (!opened && input.link && prescription?.workoutId) {
+		leadSport ??= sportId(prescription.sport);
+		if (sportId(prescription.sport) === input.sport)
+			opened = unreadRecord(
+				prescription,
+				input.link,
+				input.descriptor,
+				`${prescription.minutes} min`
+			);
+	}
+
+	// Today's planned session, unless the first record already is that workout.
+	let today: ShelfRecord | null = null;
+	const session = decision?.session;
+	if (session) leadSport ??= sportId(session.sport);
+	if (
+		decision &&
+		session?.workoutId &&
+		session.workoutId !== firstId &&
+		sportId(session.sport) === input.sport
+	) {
+		const ftp = ftpFor(input.threshold, input.descriptor);
+		const meta = await deps.getWorkout(session.workoutId).catch(() => null);
+		if (!meta?.ok) {
+			notices.push(meta ? meta.error : 'Cannot read the workout.');
+		} else {
+			const plan = await deps.loadPlan(session.workoutId, ftp).catch(() => null);
+			if (!plan?.ok) notices.push(plan ? plan.error : 'Cannot load the workout.');
+			else
+				today = todayRecord({
+					decision,
+					name: meta.value.name,
+					plan: plan.value,
+					ftp
+				});
+		}
+		if (!today)
+			today = unreadRecord(
+				session,
+				{ planId: decision.planId, plannedSessionId: session.id },
+				input.descriptor,
+				`Today, ${session.minutes} min`
+			);
+	}
+
+	// The course: the one chosen in the options, else the first listed; only with a slope.
+	let course: ShelfRecord | null = null;
+	let courses: readonly CourseOption[] = [];
+	if (input.descriptor.indoorControl.includes('slope')) {
+		const listed = await deps.listCourses().catch(() => null);
+		if (!listed?.ok) {
+			notices.push(listed ? listed.error : 'Cannot list courses.');
+		} else {
+			courses = listed.value;
+			const chosen = courseFrom(input.courseChoice) ?? courses[0]?.source;
+			const option = chosen
+				? courses.find((c) => c.source.kind === chosen.kind && c.source.id === chosen.id)
+				: undefined;
+			if (chosen && option) {
+				const profile = await deps.loadCourse(chosen).catch(() => null);
+				if (!profile?.ok) notices.push(profile ? profile.error : 'Cannot load the course.');
+				else course = courseRecord({ option, profile: profile.value, sport: input.sport });
+			}
+		}
+	}
+
+	return {
+		records: shelfRecords({
+			opened,
+			today,
+			course,
+			free: freeRecord(input.sport, input.descriptor),
+			outside: outsideRecord(input.sport, input.descriptor, input.gpsAvailable)
+		}),
+		courses,
+		decision,
+		prescription,
+		planError,
+		notices,
+		leadSport
+	};
+}

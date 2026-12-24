@@ -3,6 +3,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Result } from '$lib/shared-kernel/types';
 import { encodePolyline } from '$lib/formats/polyline';
 import type { HeatmapLineIndex, HeatmapLinesRequest } from '../../domain/terrain/heatmap-lines';
+import type {
+	HeatmapOverview,
+	HeatmapOverviewRequest
+} from '../../domain/terrain/heatmap-overview';
 
 /** Fresh module state per test: the worker keeps the active line build between messages. */
 async function loadWorker() {
@@ -16,10 +20,10 @@ function replies(scope: Replies) {
 	return scope.postMessage.mock.calls.map(([value]) => value as Result<HeatmapLineIndex>);
 }
 
-function send(payload: HeatmapLinesRequest) {
+function send(payload: HeatmapLinesRequest | HeatmapOverviewRequest) {
 	(
 		self as unknown as {
-			onmessage: (event: MessageEvent<HeatmapLinesRequest>) => void;
+			onmessage: (event: MessageEvent<HeatmapLinesRequest | HeatmapOverviewRequest>) => void;
 		}
 	).onmessage(new MessageEvent('message', { data: payload }));
 }
@@ -78,4 +82,47 @@ it('refuses to finish a build that never began instead of faking an empty map', 
 	send({ kind: 'lines-add', tracks: [[street(5)]] });
 	send({ kind: 'lines-end' });
 	expect(replies(scope)).toEqual([{ ok: false, error: 'No line index build to finish.' }]);
+});
+
+const overviewReplies = () =>
+	(self as unknown as Replies).postMessage.mock.calls.map(
+		([value]) => value as Result<HeatmapOverview>
+	);
+
+it('builds an overview from dated tracks and skips a track with a corrupt line whole', async () => {
+	await loadWorker();
+	send({ kind: 'overview-begin', sport: 'ride' });
+	send({ kind: 'overview-add', tracks: [{ month: 24_288, segments: [street(200)] }] });
+	send({
+		kind: 'overview-add',
+		tracks: [
+			{ month: 24_289, segments: [street(100, 50.9), '!!!'] },
+			{ month: 24_290, segments: [street(200), street(100, 50.95)] }
+		]
+	});
+	expect(overviewReplies()).toEqual([]);
+	send({ kind: 'overview-end' });
+	const [reply] = overviewReplies();
+	if (!reply.ok) throw Error(reply.error);
+	expect(reply.value).toMatchObject({ firstMonth: 24_288, months: 3 });
+	expect([...reply.value.fresh]).toEqual([1, 0, 1]);
+	const transfer = (
+		(self as unknown as Replies).postMessage.mock.calls[0][1] as { transfer: ArrayBuffer[] }
+	).transfer;
+	expect(transfer).toHaveLength(5);
+});
+
+it('reports a refused overview once at the end, then starts clean', async () => {
+	await loadWorker();
+	const one = (month: number) => ({ month, segments: [street(200)] });
+	send({ kind: 'overview-begin', sport: 'ride' });
+	send({ kind: 'overview-add', tracks: [one(24_290), one(24_288), one(24_291)] });
+	send({ kind: 'overview-add', tracks: [one(24_292)] });
+	send({ kind: 'overview-end' });
+	send({ kind: 'overview-end' });
+	send({ kind: 'overview-begin', sport: 'swim' });
+	send({ kind: 'overview-end' });
+	send({ kind: 'overview-begin', sport: 'ride' });
+	send({ kind: 'overview-end' });
+	expect(overviewReplies().map((reply) => reply.ok)).toEqual([false, false, false, true]);
 });

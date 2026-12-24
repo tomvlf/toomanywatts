@@ -177,6 +177,7 @@ export function RunWorkout(
 			return ok(undefined);
 		},
 		snapshot,
+		steps: () => plan.steps,
 		targetWatts: () => (run.done ? null : view(run).target.watts),
 		stepIndex: () => (run.done ? null : run.index),
 		record: (targetWatts, steps) => recordOf(run, targetWatts, steps),
@@ -203,6 +204,8 @@ export type WorkoutController = {
 	pause(paused: boolean): Result<void>;
 	erg(on: boolean): Result<void>;
 	snapshot(): WorkoutSnapshot;
+	/** The prescription this controller runs, for the finish screen's review and disc. */
+	steps(): readonly RunStep[];
 	/** The prescribed watts right now, with intensity applied; null after the end or without watts. */
 	targetWatts(): number | null;
 	/** The step being ridden right now, also while paused; null after the end. */

@@ -8,7 +8,9 @@
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { PmcPoint } from '../../application/queries/progress';
 	import Bottle from './Bottle.svelte';
+	import SportIcon from './SportIcon.svelte';
 	import {
+		SCENE_TOKENS,
 		bottleFill,
 		bottleSize,
 		fittestEnd,
@@ -113,23 +115,6 @@
 	const heroBg = $derived(world ? `var(--athlete-hero-${world})` : 'var(--color-surface)');
 	const ink = $derived(world ? 'var(--athlete-ink)' : 'var(--color-text)');
 
-	const sceneTokens: Record<string, Record<string, string>> = {
-		ride: {
-			hill: '--athlete-ride-hill',
-			far: '--athlete-ride-far',
-			ground: '--athlete-ride-ground',
-			road: '--athlete-ride-road',
-			marking: '--athlete-marking',
-			trunk: '--athlete-ride-trunk',
-			near: '--athlete-ride-near'
-		},
-		run: {
-			sky: '--athlete-run-sky',
-			ground: '--athlete-run-ground',
-			track: '--athlete-run-track',
-			lane: '--athlete-marking'
-		}
-	};
 	const sceneParts = $derived(
 		world && sceneW > 0 && sceneH > 0
 			? world === 'ride'
@@ -138,7 +123,7 @@
 			: []
 	);
 	const sceneFill = (part: ScenePart) =>
-		world ? `var(${sceneTokens[world]![part.role]})` : 'none';
+		world ? `var(${SCENE_TOKENS[world][part.role]})` : 'none';
 
 	/* ---- the shelf as one slider ---- */
 	const step = $derived(ends.length ? shelfW / ends.length : 0);
@@ -216,41 +201,7 @@
 							aria-label={option.label}
 						/>
 						<span>
-							{#if option.id === 'ride'}
-								<svg
-									viewBox="0 0 24 24"
-									width="22"
-									height="22"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<circle cx="5.5" cy="16.5" r="3.5" /><circle cx="18.5" cy="16.5" r="3.5" /><path
-										d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9"
-									/>
-								</svg>
-							{:else if option.id === 'run'}
-								<svg
-									viewBox="0 0 24 24"
-									width="22"
-									height="22"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<circle cx="14.5" cy="4.5" r="1.8" /><path
-										d="M8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5"
-									/>
-								</svg>
-							{:else}
-								{option.label}
-							{/if}
+							<SportIcon sport={option.id} label={option.label} />
 						</span>
 					</label>
 				{/each}

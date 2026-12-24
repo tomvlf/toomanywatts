@@ -33,6 +33,10 @@ import { bikeWeight } from './contexts/riding/module';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import type { Cockpit } from './ride-capture';
 
+/** The plan and course shapes the start screen draws and hands over to a start. */
+export type { WorkoutPlan } from './contexts/riding/application/use-cases/RunWorkout';
+export type { CourseProfile, CourseSource } from './contexts/riding/domain/course-ride';
+
 /**
  * Resolve a workout into the steps the cockpit runs. Percent targets become watts only with the
  * FTP the rider confirmed on the start form; without it the plan keeps percentages and no ERG.

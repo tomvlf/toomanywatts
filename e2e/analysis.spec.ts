@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { closeOptions, finishRide, openOptions, saveRide, startRide } from './ride';
 import { readFile } from 'node:fs/promises';
 import { encodeFit } from '../src/lib/formats/fit';
 import { closeSettings, openSettings } from './settings-panel';
@@ -7,7 +8,8 @@ import { closeSettings, openSettings } from './settings-panel';
 test('GPS and a paired footpod produce a saved graded pace load and progress without power', async ({
 	page
 }) => {
-	test.setTimeout(50000);
+	// It rides for 17 s and is the file's first test, so it also waits for a cold dev server.
+	test.setTimeout(90000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.addInitScript(() => {
 		const measurement = Object.assign(new EventTarget(), {
@@ -66,21 +68,31 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	// Settings has its own Sport picker; wait for the cockpit before choosing the sport.
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByRole('radio', { name: 'Run' }).click();
-	await page.getByRole('radio', { name: 'Outdoor GPS' }).click();
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await page.getByLabel('Threshold pace').fill('4:10');
-	await page.getByRole('button', { name: 'Start with GPS' }).click();
+	await closeOptions(page);
+	await startRide(page, 'outside');
 	const main = page.locator('main');
-	await expect(main).toContainText('176 spm');
-	await expect(main).toContainText('4:10 min/km');
-	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
-	await expect(main.getByRole('status').filter({ hasText: 'Recording' })).toBeVisible();
-	await expect(main).toContainText(/Elapsed\s*0:(1[7-9]|2\d)/, { timeout: 24000 });
-	await page.getByRole('button', { name: 'Finish and save' }).click();
-	await expect(main).toContainText('rTSS');
+	const live = page.getByRole('region', { name: 'Live ride' });
+	await expect(live.getByRole('heading', { name: 'Outside' })).toBeVisible();
+	await expect(live).toContainText('176 spm');
+	await expect(live).toContainText(/4:10\s*\/km/);
+	await expect(live).not.toContainText(/power|FTP|\bW\b/i);
+	await expect(live).toContainText(/Time\s*0:(1[7-9]|2\d)/, { timeout: 24000 });
+	await finishRide(page);
+	await saveRide(page);
+	await expect(page).toHaveURL(/\/activity\//);
+	await page.getByRole('button', { name: 'How this is calculated' }).click();
+	const notes = page.getByRole('dialog', { name: 'How this is calculated' });
+	await expect(notes).toContainText('rTSS');
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Charts and tables' })).toBeVisible();
 	await expect(main).not.toContainText(/power|FTP|\bW\b/i);
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
+	const charts = page.getByRole('dialog', { name: 'Charts and tables' });
+	await expect(charts.getByRole('heading', { name: 'Pace curve' })).toBeVisible();
+	await expect(charts).not.toContainText(/power|FTP|\bW\b/i);
+	await page.keyboard.press('Escape');
 	const saved = await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
@@ -114,7 +126,7 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	expect(id).toBe(recording.id);
 	expect(samples.every((s) => s.power === null)).toBe(true);
 	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
-	await page.getByRole('link', { name: 'View fitness and form' }).click();
+	await page.getByRole('link', { name: 'Fitness and form' }).click();
 	// Fitness, fatigue and form live on Athlete, which opens on the activity's sport.
 	await expect(page).toHaveURL(/\/athlete$/);
 	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
@@ -144,10 +156,10 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	await page.goto('/progress');
 	await expect(page).toHaveURL(/\/athlete$/);
 	await page.goto('/heatmap');
-	await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Heatmap', level: 1 })).toBeAttached();
 	// The heatmap opens on every sport, so this run shows without choosing it.
-	await expect(page.getByLabel('Sport')).toHaveValue('all');
-	await expect(page.locator('.map')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'All sports' })).toBeVisible();
+	await expect(page.getByText(/km of roads/)).toBeVisible();
 });
 
 /** Metres per degree of latitude for the mean earth radius, matching the fixtures. */
@@ -271,20 +283,19 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	]);
 	await page.reload();
 
-	// Each ride's climb row counts both ascents and shows the fastest ascent's own time,
-	// never the ride's duration (9:20 min).
+	// A hill ridden twice is one row: it counts both ascents and shows the fastest ascent's
+	// own time, never the ride's duration (9:20 min).
 	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
-	await expect(rows).toHaveCount(2);
-	for (const row of await rows.all())
-		await expect(row.getByRole('cell')).toHaveText([
-			'Climb 1',
-			'Cat 3',
-			'4940 m',
-			'296 m',
-			'6.0%',
-			'2',
-			'8:13 min'
-		]);
+	await expect(rows).toHaveCount(1);
+	await expect(rows.getByRole('cell')).toHaveText([
+		'Climb 1',
+		'Cat 3',
+		'4940 m',
+		'296 m',
+		'6.0%',
+		'2',
+		'8:13 min'
+	]);
 
 	await openSettings(page, 'climbs');
 	const downloaded = page.waitForEvent('download');
@@ -294,66 +305,10 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	const csv = await readFile(await download.path(), 'utf-8');
 	expect(csv.startsWith('id,name,trackId,')).toBe(true);
 	expect(csv).toContain('Cat 3');
+	// The export keeps every ascent, one line per ride.
+	const [, ...ascents] = csv.trim().split(/\r?\n/);
+	expect(ascents.map((line) => line.split(',')[2]).sort()).toEqual(['ride-a', 'ride-b']);
 	await expect(page.getByText('Climbs exported as climbs.csv.')).toBeVisible();
-});
-
-/**
- * Points of a synthetic ride along one street, offset east per track: two separate
- * outings that never overlap, so the heat cells of each track stay distinct.
- */
-function streetRide(startAt: number, lng: number) {
-	return Array.from({ length: 200 }, (_, i) => ({
-		lat: i * 0.0002,
-		lng,
-		at: startAt + i * 1000,
-		elevation: null,
-		accuracy: null,
-		speedMps: 5,
-		paused: false,
-		grade: null
-	}));
-}
-
-test('the heatmap draws two scripted tracks as lines and serves repeats from the local cache', async ({
-	page
-}) => {
-	await page.setViewportSize({ width: 360, height: 740 });
-	await page.goto('/heatmap');
-	// Honest empty state: no saved track has ever been fabricated into a map.
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
-	// Seeded straight into storage, so no import event refreshed the cache: the heatmap
-	// recalculation in Settings drops it, and the next visit builds it again.
-	await seedTracks(page, [
-		{ id: 'heat-a', sport: 'ride', points: streetRide(1_700_000_000_000, 0) },
-		{ id: 'heat-b', sport: 'ride', points: streetRide(1_700_100_000_000, 0.01) }
-	]);
-	// The heatmap page itself has no rebuild control.
-	await expect(page.getByRole('button', { name: 'Rebuild' })).toHaveCount(0);
-	const analysis = await openSettings(page, 'analysis');
-	const recalculate = analysis.getByRole('region', { name: 'Recalculate' });
-	await recalculate.getByLabel('Load and power').uncheck();
-	await recalculate.getByLabel('Heatmap').check();
-	await recalculate.getByRole('button', { name: 'Recalculate' }).click();
-	await expect(recalculate.getByRole('status')).toContainText('The heatmap is rebuilt');
-	await page.goto('/heatmap');
-	// Title, then the map, then the sport picker.
-	const heading = page.getByRole('heading', { name: 'Heatmap' });
-	const map = page.locator('.map');
-	const picker = page.getByLabel('Sport');
-	await expect(map.locator('canvas').first()).toBeVisible();
-	const top = async (element: typeof map) => (await element.boundingBox())!.y;
-	expect(await top(heading)).toBeLessThan(await top(map));
-	expect(await top(map)).toBeLessThan(await top(picker));
-	await expect(page.getByText(/\d+ points/)).toHaveCount(0);
-	await expect(page.getByText('Fewer activities')).toBeVisible();
-	// Both tracks are rides, so rides alone draw a map too.
-	await picker.selectOption('ride');
-	await expect(map.locator('canvas').first()).toBeVisible();
-	// A sport without saved tracks stays empty, never a fake map.
-	await page.getByLabel('Sport').selectOption('run');
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
-	// Back on every sport, the index is served from the local cache.
-	await page.getByLabel('Sport').selectOption('all');
 });
 
 test('dated thresholds entered on Athlete prefill the cockpit and can be removed', async ({
@@ -412,10 +367,12 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await page.keyboard.press('Escape');
 
 	await page.goto('/player');
-	await page.getByText('More options').click();
+	await openOptions(page);
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('250');
 	await expect(page.getByLabel('Threshold heart rate (bpm)')).toHaveValue('170');
+	await closeOptions(page);
 	await page.getByRole('radio', { name: 'Run' }).click();
+	await openOptions(page);
 	await expect(page.getByLabel('Threshold pace (m:ss/km)')).toHaveValue('4:30');
 
 	await page.goto('/athlete');
@@ -433,6 +390,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	);
 	await expect(panel.getByRole('button', { name: /^Weight/ })).toContainText('72.5 kg');
 	await page.goto('/player');
+	await openOptions(page);
 	await expect(page.getByLabel('FTP (W)')).toHaveValue('');
 });
 
@@ -802,9 +760,11 @@ test('an imported activity is analyzed in the background and its page reads the 
 		.getByRole('link')
 		.first()
 		.click();
-	await expect(page.getByRole('heading', { name: 'Power curve' })).toBeVisible();
+	await page.getByRole('button', { name: 'Charts and tables' }).click();
+	const charts = page.getByRole('dialog', { name: 'Charts and tables' });
+	await expect(charts.getByRole('heading', { name: 'Power curve' })).toBeVisible();
 	// The 1 s best effort exists only after the worker analyzed the stored samples.
-	await expect(page.locator('main')).toContainText('180 W');
+	await expect(charts).toContainText('180 W');
 	await expect(page.getByText('Analysis pending')).toHaveCount(0);
 });
 

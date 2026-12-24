@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Shared by the ten home page prototypes: one sample athlete in week 7 of a gran fondo plan, the
 // workout of today that can be changed, and the second level (change, day, last ride, form).
-// Options in the address: ?state=ready|done|rest|new.
+// Options in the address: ?state=ready|done|rest|new, and for the chosen page, Tiles, also
+// warn (a check asks for care), missed (days without a recording), held (the coach holds today back), goal (the day itself) and
+// bare (rides but no plan).
 globalThis.H = (() => {
 	const wanted = new URLSearchParams(location.search).get('state');
-	const state = ['ready', 'done', 'rest', 'new'].includes(wanted) ? wanted : 'ready';
+	const state = ['ready', 'done', 'rest', 'new', 'missed', 'held', 'goal', 'bare', 'warn'].includes(
+		wanted
+	)
+		? wanted
+		: 'ready';
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const $ = (selector, root = document) => root.querySelector(selector);
 	const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -77,7 +83,7 @@ globalThis.H = (() => {
 
 	/* ---- the plan: this week and the next, Monday first ---- */
 	const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-	const T = state === 'rest' ? 4 : 3;
+	const T = state === 'rest' ? 4 : state === 'goal' ? 6 : 3;
 	const START = Date.UTC(2026, 11, 21);
 	const day = (i, s, did) => {
 		const d = new Date(START + i * 86_400_000);
@@ -113,10 +119,40 @@ globalThis.H = (() => {
 			line: '3 × 12 min, all three held'
 		}
 	};
-	const over = state === 'done' || state === 'rest';
+	if (state === 'goal')
+		RIDES.sat = {
+			title: 'Easy ride',
+			min: 31,
+			km: 13.1,
+			up: 60,
+			load: 19,
+			word: 'Yesterday',
+			line: 'Easy, as planned'
+		};
+	if (state === 'missed')
+		RIDES.tue = {
+			title: 'Long ride',
+			min: 128,
+			km: 54.2,
+			up: 420,
+			load: 88,
+			word: 'Sunday',
+			line: 'Easy, as planned'
+		};
+	if (state === 'bare')
+		RIDES.tue = {
+			title: 'Indoor ride',
+			min: 45,
+			km: null,
+			up: null,
+			load: 41,
+			word: 'Tuesday',
+			line: 'Indoors'
+		};
+	const over = state === 'done' || state === 'rest' || state === 'goal';
 	const days = [
-		day(0),
-		day(1, build('ride', 'easy', 60), RIDES.tue),
+		state === 'missed' ? day(0, build('run', 'easy', 45)) : day(0),
+		day(1, build('ride', 'easy', 60), state === 'missed' ? undefined : RIDES.tue),
 		day(2),
 		day(3, hard, over ? RIDES.thu : undefined),
 		day(4),
@@ -130,8 +166,13 @@ globalThis.H = (() => {
 		day(12, build('ride', 'easy', 165)),
 		day(13, build('run', 'easy', 60))
 	];
+	// Said by the athlete; Tuesday only has nothing recorded, which proves nothing.
+	if (state === 'missed') days[0].missed = true;
+	if (state === 'goal')
+		days.splice(4, 3, day(4), day(5, build('ride', 'easy', 30), RIDES.sat), day(6));
+	if (state === 'bare') for (const d of days) d.s = undefined;
 	const known = state !== 'new';
-	const last = known ? (over ? RIDES.thu : RIDES.tue) : null;
+	const last = known ? (RIDES.sat ?? (over ? RIDES.thu : RIDES.tue)) : null;
 	const form = !known
 		? null
 		: {
@@ -149,6 +190,41 @@ globalThis.H = (() => {
 					word: 'Training well',
 					line: 'Tired, and getting fitter'
 				},
+				warn: {
+					fitness: 50,
+					fatigue: 64,
+					form: -14,
+					word: 'Training well',
+					line: 'Tired, and getting fitter'
+				},
+				missed: {
+					fitness: 47,
+					fatigue: 45,
+					form: 2,
+					word: 'In balance',
+					line: 'Room for more'
+				},
+				held: {
+					fitness: 50,
+					fatigue: 66,
+					form: -16,
+					word: 'Very tired',
+					line: 'Rest first'
+				},
+				goal: {
+					fitness: 53,
+					fatigue: 45,
+					form: 8,
+					word: 'Fresh',
+					line: 'A good day to go hard'
+				},
+				bare: {
+					fitness: 22,
+					fatigue: 20,
+					form: 2,
+					word: 'In balance',
+					line: 'Room for more'
+				},
 				rest: {
 					fitness: 50,
 					fatigue: 53,
@@ -157,9 +233,16 @@ globalThis.H = (() => {
 					line: 'Rest makes you fresher'
 				}
 			}[state];
-	const goal = known
-		? { name: 'Gran fondo', days: 76 - T, date: 'Sunday 7 March', week: 7, weeks: 17 }
-		: null;
+	const goal =
+		known && state !== 'bare'
+			? {
+					name: 'Gran fondo',
+					days: state === 'goal' ? 0 : 76 - T,
+					date: 'Sunday 7 March',
+					week: 7,
+					weeks: 17
+				}
+			: null;
 	const week = () => {
 		const list = days.slice(0, 7);
 		return {
@@ -401,6 +484,7 @@ globalThis.H = (() => {
 		icon,
 		trace,
 		toast,
+		sheet,
 		start,
 		change: openChange
 	};

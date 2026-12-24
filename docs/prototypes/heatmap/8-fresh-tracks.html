@@ -1,0 +1,243 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Fresh tracks</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Albert Sans';
+				--bg: #f3f7fb;
+				--text: #14263d;
+				--muted: #4f6076;
+				--soft: #e8eff6;
+				--accent: #14263d;
+				--here: #b4232f;
+				--focus: #b4232f;
+				--shape: #14263d;
+			}
+			.says {
+				position: absolute;
+				z-index: 1;
+				top: 4.4rem;
+				left: var(--pad);
+				pointer-events: none;
+			}
+			.says h1 {
+				font-size: 2.75rem;
+				font-weight: 750;
+				line-height: 0.95;
+				letter-spacing: -0.045em;
+			}
+			.says p {
+				margin-top: 0.4rem;
+				font-size: 1.125rem;
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				padding: 0.75rem var(--pad) 0.5rem;
+				border-radius: 26px 26px 0 0;
+				background: #ffffff;
+			}
+			.spans {
+				display: flex;
+				background: var(--soft);
+				border-radius: 99px;
+				padding: 4px;
+			}
+			.spans button {
+				flex: 1;
+				border-radius: 99px;
+				font-weight: 650;
+				text-align: center;
+			}
+			.spans [aria-pressed='true'] {
+				background: var(--accent);
+				color: #ffffff;
+			}
+			.card h2 {
+				margin: 1rem 0 0;
+				font-size: 1.125rem;
+				font-weight: 700;
+			}
+			.card .row {
+				grid-template-columns: 1fr auto;
+				min-height: 52px;
+			}
+			.card .row b {
+				font-size: 1rem;
+				color: var(--muted);
+				font-weight: 600;
+			}
+			.card [aria-pressed='true'] strong {
+				color: #b4232f;
+			}
+			@media (min-width: 900px) {
+				.says {
+					top: 5.5rem;
+				}
+				.says h1 {
+					font-size: 4.75rem;
+				}
+				.says p {
+					font-size: 1.375rem;
+				}
+				.card {
+					inset: auto auto 1.5rem 1.5rem;
+					width: 25rem;
+					border-radius: 26px;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<div class="says">
+				<h1 id="span"></h1>
+				<p id="long"></p>
+			</div>
+			<section class="card">
+				<div class="spans" role="group" aria-label="How far back"></div>
+				<div id="gone"></div>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, last, roads } = H;
+			if (!last) H.empty('No tracks in the snow yet');
+			else {
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				const SPANS = [
+					['Week', 7, 'Last 7 days'],
+					['Month', 31, 'Last month'],
+					['Season', 92, 'Last 3 months'],
+					['Year', 365, 'Last year']
+				];
+				let span = 2;
+				let recent; // the last day on each road
+				let n;
+				let goal = null;
+				const age = H.ramp('#0f2f57', '#3f6996', '#86a5c4');
+				$('.spans').innerHTML = SPANS.map(
+					([t], k) =>
+						`<button type="button" data-span="${k}" aria-pressed="${k === span}">${t}</button>`
+				).join('');
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [150, 0, $('.card').offsetHeight, 0] : [0, 0, 0, 260]),
+					paint(pen, map) {
+						H.ground(pen, map, '#f3f7fb', '#dce9f3', 5);
+						const s = H.scale(map);
+						const days = SPANS[span][1];
+						const past = (id) => (H.TODAY - recent[id]) / H.DAY;
+						// Tracks under the snow, then a soft groove, then the track itself.
+						H.strokes(pen, map, (id) =>
+							n[id] && past(id) > days ? [0, '#dde6ef', 2.2 * s] : null
+						);
+						H.strokes(pen, map, (id) => (n[id] && past(id) <= days ? [0, '#ccd9e6', 8 * s] : null));
+						H.strokes(pen, map, (id) => {
+							if (!n[id] || past(id) > days) return null;
+							const t = Math.round((past(id) / days) * 6) / 6;
+							return [1 - t, age(t), 3 * s];
+						});
+						const keep = [H.homeDot(pen, map, '#b4232f', '#ffffff')];
+						if (goal) {
+							const on = new Set(H.visits(goal)[0]?.on);
+							H.strokes(pen, map, (id) => (on.has(id) ? [0, '#b4232f', 3.2 * s] : null));
+							const [x, y] = map.at(goal.x, goal.y);
+							pen.beginPath();
+							pen.arc(x, y, 13, 0, 7);
+							pen.strokeStyle = '#b4232f';
+							pen.lineWidth = 4;
+							pen.stroke();
+						}
+						H.labels(pen, map, {
+							font: 'Albert Sans',
+							color: '#33475f',
+							halo: '#f3f7fb',
+							keep,
+							most: 18
+						});
+					},
+					tap(x, y) {
+						const near = H.roadsAt(x, y, 26 / map.k / H.perMetre(y)).filter((r) => n[r.id]);
+						if (near.length)
+							H.passes(
+								`Near ${H.nearestPlace(x, y).name}`,
+								H.ridesOn(
+									near
+										.sort((a, b) => H.gap(a.line, x, y) - H.gap(b.line, x, y))
+										.slice(0, 1)
+										.map((r) => r.id)
+								)
+							);
+					}
+				});
+				function load(moved) {
+					const list = H.filtered(H.filter.region);
+					n = H.count(list);
+					recent = new Float64Array(roads.length);
+					for (const r of list) for (const id of r.on) recent[id] = Math.max(recent[id], r.day);
+					goal = null;
+					show();
+					if (moved) map.fit(H.focus());
+				}
+				function show() {
+					const [, days, title] = SPANS[span];
+					$('#span').textContent = title;
+					$('#long').textContent =
+						`${Math.round(roads.reduce((sum, r) => sum + (n[r.id] && (H.TODAY - recent[r.id]) / H.DAY <= days ? r.km : 0), 0)).toLocaleString('en-US')} km of roads`;
+					for (const b of $$('.spans button')) b.ariaPressed = String(+b.dataset.span === span);
+					// Places you used to visit, longest under the snow; not two next to each other.
+					const old = [];
+					for (const [p, v] of H.places
+						.filter((p) => p.region === H.filter.region)
+						.map((p) => [p, H.visits(p)])
+						.filter(([, v]) => v.length > 2 && (H.TODAY - v[0].day) / H.DAY > Math.max(days, 60))
+						.sort((a, b) => a[1][0].day - b[1][0].day)) {
+						if (
+							old.length < 3 &&
+							old.every(([q]) => Math.hypot(p.x - q.x, p.y - q.y) / H.perMetre(p.y) > 5000)
+						)
+							old.push([p, v]);
+					}
+					$('#gone').innerHTML = old.length
+						? `<h2>Under the snow</h2><ul class="rows">${old.map(([p, v]) => `<li><button type="button" class="row" data-old="${p.id}" aria-pressed="${goal === p}"><span><strong>${H.esc(p.name)}</strong></span><b>${H.since(v[0].day)}</b></button></li>`).join('')}</ul>`
+						: '';
+					for (const b of $$('[data-old]'))
+						b.onclick = () => {
+							const p = H.places[+b.dataset.old];
+							// The first tap shows it on the map, the second opens it.
+							if (goal === p) return H.openPlace(p);
+							goal = p;
+							for (const o of $$('[data-old]')) o.ariaPressed = String(o === b);
+							map.fit(H.boxOf([...H.visits(p)[0].on.map((id) => roads[id].line)]));
+							map.draw();
+						};
+					map.draw();
+				}
+				$('.spans').onclick = (e) => {
+					const b = e.target.closest('[data-span]');
+					if (!b) return;
+					span = +b.dataset.span;
+					goal = null;
+					show();
+				};
+				H.onFilter(load);
+				H.useZoom(map);
+				load();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>

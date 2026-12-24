@@ -63,7 +63,9 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 		Reflect.deleteProperty(window, 'showOpenFilePicker');
 	});
 	await page.goto('/library');
+	await page.getByRole('button', { name: 'Yours' }).click();
 	await expect(page.getByText('Cadence ladder')).toBeVisible();
+	await page.getByRole('button', { name: 'Close' }).click();
 	await page.getByRole('link', { name: 'Settings' }).click();
 	const picker = await openSettings(page, 'devices');
 	await picker.getByText('Choose type').click();

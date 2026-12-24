@@ -25,6 +25,9 @@ async function readState(page: Page) {
 test('goal guardrails warn without changing the plan and recheck from the keyboard', async ({
 	page
 }) => {
+	// Longer than the default: the flow reloads, seeds IndexedDB, walks two sheets and
+	// polls the audit log, so a slow CI runner exceeds the 30 s default near the last steps.
+	test.setTimeout(120000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.addInitScript(() => {
 		Date.now = () => Date.UTC(2026, 11, 21, 12);

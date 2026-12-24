@@ -1,0 +1,314 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Watch it grow</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Sora:wght@400..700&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Sora';
+				--bg: #241636;
+				--surface: #ffffff;
+				--text: #241636;
+				--muted: #63576f;
+				--soft: #f1eef4;
+				--accent: #4a2a6b;
+				--nav: #1b0f2a;
+				--on-nav: #b9abc9;
+				--here: #ffcf7a;
+				--focus: #ffcf7a;
+				--shape: #4a2a6b;
+				--tool: #3b2852;
+				--on-tool: #fff4e0;
+			}
+			.sheet {
+				--focus: #4a2a6b;
+			}
+			.says {
+				position: absolute;
+				z-index: 1;
+				top: 4.4rem;
+				left: var(--pad);
+				color: #fff4e0;
+				pointer-events: none;
+			}
+			.says h1 {
+				font-size: 2.5rem;
+				font-weight: 650;
+				letter-spacing: -0.045em;
+				line-height: 1;
+			}
+			.says p {
+				margin-top: 0.5rem;
+				font-size: 1.0625rem;
+			}
+			.says .new {
+				color: #7df0dc;
+			}
+			.time {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				display: grid;
+				grid-template-columns: auto 1fr;
+				align-items: end;
+				gap: 1rem;
+				padding: 0.75rem var(--pad) 1.1rem;
+				background: rgb(27 15 42 / 0.86);
+				color: #fff4e0;
+			}
+			.play {
+				display: grid;
+				place-items: center;
+				width: 60px;
+				height: 60px;
+				border-radius: 50%;
+				background: #ffcf7a;
+				color: #241636;
+			}
+			.rail {
+				position: relative;
+				height: 104px;
+			}
+			.bars {
+				position: absolute;
+				inset: 0 0 26px;
+				display: flex;
+				align-items: end;
+				gap: 2px;
+			}
+			.bars i {
+				flex: 1;
+				height: max(3px, var(--h));
+				border-radius: 3px 3px 0 0;
+				background: #7a6396;
+			}
+			.bars .on {
+				background: #ffcf7a;
+			}
+			.bars .now {
+				background: #7df0dc;
+			}
+			.rail span {
+				position: absolute;
+				bottom: 0;
+				font-size: 0.875rem;
+				color: #d3c7df;
+			}
+			.rail input {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				opacity: 0;
+				cursor: ew-resize;
+			}
+			.rail:has(:focus-visible) {
+				outline: 3px solid var(--focus);
+				outline-offset: 4px;
+				border-radius: 4px;
+			}
+			.credit {
+				position: absolute;
+				z-index: 2;
+				right: 0;
+				bottom: 135px;
+				padding: 0.25rem 0.5rem;
+				background: rgb(27 15 42 / 0.8);
+				color: #fff4e0;
+				font-size: 0.75rem;
+			}
+			.credit a {
+				color: inherit;
+			}
+			.empty {
+				color: #fff4e0;
+				--accent: #ffcf7a;
+				--on-accent: #241636;
+				--soft: #3b2852;
+				--text: #fff4e0;
+			}
+			@media (min-width: 900px) {
+				.says {
+					top: 6rem;
+				}
+				.says h1 {
+					font-size: 4.5rem;
+				}
+				.says p {
+					font-size: 1.375rem;
+				}
+				.time {
+					padding: 1rem 2rem 1.75rem;
+					gap: 1.75rem;
+				}
+				.play {
+					width: 76px;
+					height: 76px;
+				}
+				.rail {
+					height: 128px;
+				}
+				.credit {
+					bottom: 172px;
+				}
+				.zoom {
+					top: 0.75rem;
+					bottom: auto;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<canvas class="map"></canvas>
+			<div class="over"></div>
+			<div class="says">
+				<h1 id="month"></h1>
+				<p id="total"></p>
+				<p class="new" id="new"></p>
+			</div>
+			<p class="credit" id="credit" hidden>
+				<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+					>© OpenStreetMap contributors</a
+				><span id="gone" hidden> Tiles unavailable</span>
+			</p>
+			<div class="time">
+				<button type="button" class="play" id="play" aria-label="Play"></button>
+				<div class="rail">
+					<div class="bars" aria-hidden="true"></div>
+					<input type="range" id="at" min="0" aria-label="Month" />
+				</div>
+			</div>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script src="ground.js"></script>
+		<script>
+			const { $, $$, last, rides, roads } = H;
+			if (!last) H.empty('Every ride lights up a road');
+			else {
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				const glow = H.ramp('#c8709c', '#dc7a70', '#ffb45e', '#fff0c4');
+				const start = new Date(rides[0].day);
+				// At least this whole year, so a new rider does not get one giant bar.
+				const zero = Math.min(start.getUTCFullYear() * 12 + start.getUTCMonth(), 2026 * 12);
+				const monthOf = (day) =>
+					new Date(day).getUTCFullYear() * 12 + new Date(day).getUTCMonth() - zero;
+				const months = monthOf(H.TODAY) + 1;
+				const at = $('#at');
+				at.max = months - 1;
+				at.value = months - 1;
+				let list, n, fresh, gain, sum;
+				const ground = groundUnder(['#241636', '#2a1b3f', '#302047', '#35264c'], () => map.draw());
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [170, 0, 130, 0] : [40, 0, 150, 260]),
+					paint(pen, map) {
+						ground.paint(pen, map);
+						$('#credit').hidden = !['osm', 'failed'].includes(ground.mode);
+						$('#gone').hidden = !ground.failed;
+						const s = H.scale(map);
+						const most = 60;
+						H.strokes(pen, map, (id) => {
+							if (!n[id]) return null;
+							if (fresh.has(id)) return [9, '#7df0dc', 3.2 * s];
+							const t = Math.min(1, H.level(n[id], most));
+							return [t, glow(t), (1.2 + t * 1.8) * s];
+						});
+						const dot = H.homeDot(pen, map, '#fff4e0', '#241636');
+						// Tiles carry their own names; without them the app has none.
+						if (ground.mode) return;
+						H.labels(pen, map, {
+							font: 'Sora',
+							color: '#cbbcdb',
+							halo: '#241636',
+							size: 13,
+							keep: [dot],
+							most: 18
+						});
+					}
+				});
+				/** How much new road every month brought, with this filter. */
+				function load(moved) {
+					list = H.filtered(H.filter.region);
+					const had = new Set();
+					gain = Array.from({ length: months }, () => 0);
+					sum = [];
+					for (const r of list)
+						for (const id of r.on)
+							if (!had.has(id)) {
+								had.add(id);
+								gain[monthOf(r.day)] += roads[id].km;
+							}
+					gain.reduce((a, v, i) => (sum[i] = a + v), 0);
+					const top = Math.max(...gain, 1);
+					$('.bars').innerHTML = gain
+						.map((v) => `<i style="--h: ${(100 * v) / top}%"></i>`)
+						.join('');
+					for (const old of $$('.rail span')) old.remove();
+					for (let y = 2024; y <= 2026; y++) {
+						const k = y * 12 - zero;
+						if (k >= 0 && k < months)
+							$('.rail').insertAdjacentHTML(
+								'beforeend',
+								`<span style="left: ${(100 * k) / months}%">${y}</span>`
+							);
+					}
+					show();
+					if (moved) map.fit(H.focus());
+				}
+				function show() {
+					const k = +at.value;
+					n = H.count(list.filter((r) => monthOf(r.day) <= k));
+					const before = H.count(list.filter((r) => monthOf(r.day) < k));
+					fresh = new Set(roads.filter((r) => n[r.id] && !before[r.id]).map((r) => r.id));
+					const name = `${H.MONTHS[(zero + k) % 12]} ${Math.floor((zero + k) / 12)}`;
+					$('#month').textContent = name;
+					$('#total').textContent = `${Math.round(sum[k]).toLocaleString('en-US')} km of roads`;
+					$('#new').textContent = gain[k] >= 0.5 ? `${Math.round(gain[k])} km new` : 'Nothing new';
+					at.setAttribute('aria-valuetext', `${name}, ${Math.round(sum[k])} km of roads`);
+					$$('.bars i').forEach((b, i) => (b.className = i === k ? 'now' : i < k ? 'on' : ''));
+					map.draw();
+				}
+				let run = 0;
+				const button = (on) => {
+					$('#play').innerHTML = H.icon(on ? 'pause' : 'play', 30);
+					$('#play').ariaLabel = on ? 'Pause' : 'Play';
+				};
+				const stop = () => {
+					clearInterval(run);
+					run = 0;
+					button(false);
+				};
+				$('#play').onclick = () => {
+					if (run) return stop();
+					if (+at.value === months - 1) at.value = 0;
+					show();
+					button(true);
+					run = setInterval(() => {
+						at.value = +at.value + 1;
+						show();
+						if (+at.value >= months - 1) stop();
+					}, 260);
+				};
+				at.oninput = () => {
+					stop();
+					show();
+				};
+				H.onFilter(load);
+				H.choose = (p) => H.openPlace(p);
+				H.useZoom(map);
+				button(false);
+				load();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>

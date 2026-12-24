@@ -106,6 +106,8 @@ export type RunView = Readonly<{
 	stepSeconds: number;
 	elapsed: number;
 	total: number;
+	/** Every step's seconds with its extensions, so the cockpit can place the ride on its disc. */
+	durations: readonly number[];
 	target: ResolvedTarget;
 	cadence: number | null;
 	next: Readonly<{ seconds: number; target: ResolvedTarget; cadence: number | null }> | null;
@@ -299,6 +301,7 @@ export function view(run: WorkoutRun): RunView {
 		stepSeconds,
 		elapsed: run.before + run.inStep,
 		total,
+		durations: steps.map((_, index) => duration(run, index)),
 		target: resolve(run, run.index, run.inStep),
 		cadence: steps[run.index]!.cadence,
 		next: upcoming

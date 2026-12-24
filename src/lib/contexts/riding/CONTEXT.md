@@ -22,18 +22,19 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   times difficulty (whole percent 0-100, default 50, steps of 10), rounded to 0.1 % and limited
   to the trainer's ±40 %. A slope change of at least 0.3 % is sent at once, a smaller one after
   5 s, and a refusal is retried no sooner than 3 s later. A course never runs beside a workout.
-  The start form offers a course indoors, without a workout, on a sport whose trainer takes a
+  The sheet offers a course indoors, without a workout, on a sport whose trainer takes a
   slope: stored routes (a GPX file can be imported there) and the athlete's own climbs. A course
-  that cannot load stops the start with its reason. In the cockpit `CourseCard` replaces the
-  manual target: grade, distance, a Canvas profile thinned to 500 points with a position marker
-  (redrawn once per snapshot) and difficulty − / + (also the − and + keys).
+  that cannot load stops the start with its reason. On the record the course replaces the
+  manual target: the grade under the rider is the title, the distance left is the large figure,
+  the road is drawn around the disc's rim and the "Slope felt" slider sets the difficulty
+  (also the − and + keys).
   A saved course ride stores `course: {kind, id}` on its session (validated: indoor, non-empty ID,
   never with a workout), adds it to `SessionSaved`, and names the recording after the course.
   `readSessionCourse` gives the activity page "Indoor on <name>". The recorded streams are the
   sensors' own; nothing of the course is stored as a reading. A recovered ride saves without it.
 - `RunWorkout` runs a structured workout beside the recorder (indoor only). `planFromProfile`
   turns the workouts `GetWorkoutProfile` segments into steps; percentages become watts only with
-  the FTP confirmed on the start form, otherwise targets stay in % and ERG is unavailable. The pure
+  the FTP confirmed in the sheet, otherwise targets stay in % and ERG is unavailable. The pure
   `domain/workout-run` engine advances by real clock time, interpolates ramps (an extension holds
   the end value) and logs each step. Rider controls: pause (the workout clock only; recording
   continues), skip (refused in a step's last 3 s), back (restart, or previous step within 3 s),
@@ -44,7 +45,7 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   it keeps the last accepted command and the last refusal; each controller decides what to
   send and when. Cadence
   bailout: under 40 rpm for 3 s → resistance 10% until 60 rpm for 2 s; with no cadence reading it
-  stays off and says so. Countdown beeps are opt-in on the start form and remembered on the
+  stays off and says so. Countdown beeps are opt-in in the sheet and remembered on the
   device (`tmw.cockpit.beep` in localStorage, outside backups, cleared by erase). Keeping the
   screen on is opt-in the same way (`tmw.cockpit.wake`, off by default, uses more battery): the
   cockpit takes the Screen Wake Lock after a successful start, takes it again when the page
@@ -69,10 +70,10 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
   `target` on a course; the course then sends no slope (`RideCourse(..., controlTrainer = false)`)
   and still moves on the trainer's speed. Without cadence the last target holds and reads `--`;
   the cadence bailout drops to the light resistance as in a workout. A shift is sent at once;
-  refusals are reported in the cockpit. The start form asks for a body weight once when none was
+  refusals are reported in the cockpit. The sheet asks for a body weight once when none was
   entered and saves it as today's threshold entry, keeping that day's thresholds.
-  The cockpit's Gear card (`ui/GearCard.svelte`) shows `12/24`, the target (`--` without
-  cadence) and two 48 px shift buttons; ArrowUp/ArrowDown shift (`shiftKey`), while − and + stay
+  On the record the Gear figure shows `12/24` beside the 48 px "Easier gear" and "Harder gear"
+  buttons; ArrowUp/ArrowDown shift (`shiftKey`), while − and + stay
   on course difficulty (D11). The end of the table and a bailout are said in words.
 - Controller buttons (`domain/controller-buttons.ts`, `HandleControllerButton`): riding listens
   to devices' `ControllerButton` events during a ride and maps the OpenBikeControl IDs (D6):
@@ -101,9 +102,11 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
   closing or reloading the tab gets the browser's leave prompt. A committed save opens its
   activity without asking. `ui/ride-session.svelte.ts` (`RideSession`) holds one ride on the
   cockpit, from start to save or discard: what runs on it, manual control, GPS hold and this
-  leave guard. On the cockpit page (`routes/player`), `RideStartForm` prepares the start and
-  `RideCockpit` renders the ride; the start choices and unsaved rides live with the page, so a
-  discarded ride returns to the same form. A failed start releases
+  leave guard. On the cockpit page (`routes/player`), `prepare-ride.ts` prepares the start,
+  `StartShelf.svelte` offers the records and `RideOptions.svelte` is the sensors and options
+  sheet; `ui/record/` renders the ride (`LiveRecord`, `PausePanel`, `RideFinish`). The start
+  choices and unsaved rides live with the page, so a discarded ride returns to the same shelf.
+  A failed start releases
   everything it acquired, the background-analysis hold (`RideStarted`/`RideEnded`) included.
 - `CheckpointRide` keeps a recovery copy of a ride while it records: about once a minute, and
   whenever the page is hidden, it appends the seconds and GPS points recorded since the last
@@ -111,7 +114,7 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
   time off the 1 Hz path. A refused write keeps its seconds for the next try and is reported
   once. The slices are dropped after a committed save or a discard, and kept when the tab is
   closed or killed. Each recording tab holds a Web Lock (`tmw:ride:<session id>`, `LiveRides`),
-  so `readInterruptedRides` offers only rides no tab is recording. The start form then offers
+  so `readInterruptedRides` offers only rides no tab is recording. The start screen then offers
   "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
   a two-tap discard.
 - Events: RideStarted RideModeSelected IntervalCompleted SessionSaved (consumes ControllerButton)

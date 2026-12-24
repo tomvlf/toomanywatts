@@ -22,8 +22,8 @@ so fitness and fatigue decay through breaks. A day with an unscored activity is 
 starts a new 42/7-day estimate. An
 all-sports PMC (readCombinedProgress) adds every load-scoring sport and method per day under
 the same rules and names the sports and methods it added; it is a rougher estimate. Athlete
-offers it beside the per-sport series; the Coach summary and Home read its newest point
-(readCombinedForm), because fatigue carries across sports.
+offers it beside the per-sport series; Coach reads its newest point
+(readCombinedForm) and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
 
 ## Feature reference
 
@@ -39,11 +39,11 @@ not read the whole file.
   ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmapLines ShowHeatmapLines RefreshHeatmaps RecordThresholdEntry EditThreshold RecordEstimatedPace
+  RateSessionEffort GetHeatmapLines ShowHeatmapLines BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps RecordThresholdEntry EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort
 
 ## Do not
 

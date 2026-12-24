@@ -1,0 +1,306 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Then and now</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Schibsted Grotesk';
+				--bg: #ffe3d6;
+				--text: #2a1a16;
+				--muted: #6a534b;
+				--soft: #f5efec;
+				--accent: #2a1a16;
+				--here: #a92f0c;
+				--focus: #0b57d0;
+				--shape: #c8401a;
+			}
+			main {
+				--cut: 50%;
+			}
+			.side {
+				position: absolute;
+				z-index: 2;
+				top: 4.25rem;
+				display: grid;
+				justify-items: start;
+				padding: 0 var(--pad);
+			}
+			.side.then {
+				--rim: #cfe9e4;
+			}
+			.side.now {
+				right: 0;
+				justify-items: end;
+			}
+			.side select {
+				min-height: 48px;
+				padding: 0;
+				border-radius: 6px;
+				background: none;
+				appearance: none;
+				font-size: 2.75rem;
+				font-weight: 850;
+				line-height: 1;
+				letter-spacing: -0.05em;
+				cursor: pointer;
+			}
+			.side p {
+				font-size: 1.0625rem;
+			}
+			.then select {
+				color: #0b5a5a;
+			}
+			.now select {
+				color: #b8350f;
+			}
+			.bar {
+				position: absolute;
+				z-index: 1;
+				top: 0;
+				bottom: 0;
+				left: var(--cut);
+				width: 4px;
+				margin-left: -2px;
+				background: #2a1a16;
+				pointer-events: none;
+			}
+			.bar span {
+				position: absolute;
+				top: 50%;
+				left: 50%;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				width: 60px;
+				height: 44px;
+				translate: -50% -50%;
+				border-radius: 99px;
+				background: #2a1a16;
+				color: #ffffff;
+			}
+			.bar span svg + svg {
+				margin-left: -4px;
+			}
+			#cut {
+				position: absolute;
+				z-index: 3;
+				top: calc(50% - 30px);
+				left: 0;
+				width: 100%;
+				height: 60px;
+				margin: 0;
+				opacity: 0;
+				pointer-events: none;
+			}
+			#cut::-webkit-slider-thumb {
+				appearance: none;
+				width: 64px;
+				height: 60px;
+				pointer-events: auto;
+				cursor: ew-resize;
+			}
+			#cut::-moz-range-thumb {
+				width: 64px;
+				height: 60px;
+				pointer-events: auto;
+			}
+			main:has(#cut:focus-visible) .bar span {
+				outline: 3px solid var(--focus);
+				outline-offset: 3px;
+			}
+			.stage {
+				position: absolute;
+				inset: 0 0 var(--foot, 128px);
+			}
+			.card {
+				position: absolute;
+				z-index: 2;
+				inset: auto 0 0;
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				background: #ffffff;
+			}
+			.card div {
+				padding: 0.8rem var(--pad) 1rem;
+			}
+			.card div + div {
+				border-left: 1px solid var(--line);
+			}
+			.card h2 {
+				margin-bottom: 0.15rem;
+				font-size: 1.0625rem;
+				font-weight: 750;
+			}
+			.card button {
+				display: block;
+				width: 100%;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				font-size: 1.0625rem;
+			}
+			@media (min-width: 900px) {
+				.side select {
+					font-size: 5rem;
+					min-height: 84px;
+				}
+				.side p {
+					font-size: 1.375rem;
+				}
+				.zoom {
+					top: 0.75rem;
+					bottom: auto;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<h1 class="sr">Two years side by side</h1>
+			<div class="stage">
+				<canvas class="map"></canvas>
+				<div class="side then" data-over></div>
+				<div class="side now" data-over></div>
+				<div class="bar" aria-hidden="true"><span></span></div>
+				<input type="range" id="cut" min="0" max="100" value="50" aria-label="Divider" />
+			</div>
+			<div class="over"></div>
+			<section class="card"></section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, last, roads } = H;
+			if (!last) H.empty('Next year you can look back');
+			else {
+				$('.over').innerHTML = H.tools() + H.zoomer;
+				$('.bar span').innerHTML = H.icon('back', 22) + H.icon('next', 22);
+				const cut = $('#cut');
+				const all = H.years.length > 1 ? H.years : [2026, 2025];
+				const year = [all[1], all[0]];
+				let n;
+				let spot = null;
+				const map = H.chart($('.map'), {
+					pad: () => (innerWidth < 900 ? [150, 0, 0, 0] : [40, 0, 0, 0]),
+					paint(pen, map) {
+						const x = (map.w * cut.value) / 100;
+						const s = H.scale(map);
+						[
+							['#cfe9e4', '#a5d3dc', '#0b5a5a', '#5fa39c'],
+							['#ffe3d6', '#c9dbe0', '#b8350f', '#ee9470']
+						].forEach(([land, water, dark, light], k) => {
+							pen.save();
+							pen.beginPath();
+							pen.rect(k ? x : 0, 0, k ? map.w - x : x, map.h);
+							pen.clip();
+							H.ground(pen, map, land, water, 5);
+							H.strokes(pen, map, (id) => {
+								const c = n[k][id];
+								return c
+									? [c > 5 ? 2 : 1, c > 1 ? dark : light, (c > 5 ? 3.4 : c > 1 ? 2.2 : 1.6) * s]
+									: null;
+							});
+							pen.restore();
+						});
+						const keep = [
+							H.homeDot(pen, map, '#2a1a16', '#ffffff'),
+							[x - 6, 0, x + 6, map.h],
+							[x - 34, map.h / 2 - 26, x + 34, map.h / 2 + 26]
+						];
+						if (spot) {
+							const [px, py] = map.at(spot.x, spot.y);
+							pen.beginPath();
+							pen.arc(px, py, 14, 0, 7);
+							pen.strokeStyle = '#2a1a16';
+							pen.lineWidth = 4;
+							pen.stroke();
+						}
+						H.labels(pen, map, { font: 'Schibsted Grotesk', color: '#2a1a16', keep, most: 16 });
+					}
+				});
+				const lists = () =>
+					year.map((y) =>
+						H.rides.filter(
+							(r) =>
+								r.year === y &&
+								r.region === H.filter.region &&
+								(H.filter.sport === 'all' || r.sport === H.filter.sport)
+						)
+					);
+				function load(moved) {
+					const [a, b] = lists();
+					n = [H.count(a), H.count(b)];
+					['then', 'now'].forEach((side, k) => {
+						const length = roads.reduce((sum, r) => sum + (n[k][r.id] ? r.km : 0), 0);
+						$(`.${side}`).innerHTML =
+							`<select aria-label="${k ? 'Right' : 'Left'} year">${all.map((y) => `<option ${y === year[k] ? 'selected' : ''}>${y}</option>`).join('')}</select><p>${Math.round(length)} km of roads</p>`;
+						$(`.${side} select`).onchange = (e) => {
+							year[k] = +e.target.value;
+							load();
+						};
+					});
+					// Places on one side of the line only; bigger places first, not next to each other.
+					const only = (k) => {
+						const found = [];
+						for (const p of H.places
+							.filter((p) => p.region === H.filter.region)
+							.filter(
+								(p) =>
+									H.through(p).some((id) => n[k][id]) && !H.through(p).some((id) => n[1 - k][id])
+							)
+							.sort((p, q) => q.rank - p.rank || q.km - p.km))
+							if (
+								found.length < 2 &&
+								found.every((q) => Math.hypot(p.x - q.x, p.y - q.y) / H.perMetre(p.y) > 4000)
+							)
+								found.push(p);
+						return found;
+					};
+					$('.card').innerHTML = [0, 1]
+						.map(
+							(k) =>
+								`<div><h2>Only in ${year[k]}</h2>${
+									only(k)
+										.map(
+											(p) => `<button type="button" data-spot="${p.id}">${H.esc(p.name)}</button>`
+										)
+										.join('') || '<p class="none">Nothing</p>'
+								}</div>`
+						)
+						.join('');
+					$('main').style.setProperty('--foot', `${$('.card').offsetHeight}px`);
+					for (const b of H.$$('[data-spot]'))
+						b.onclick = () => {
+							spot = H.places[+b.dataset.spot];
+							const r = 4.2e-5;
+							map.fit([spot.x - r, spot.y - r, spot.x + r, spot.y + r]);
+							map.draw();
+						};
+					map.draw();
+					if (moved) map.fit(H.focus());
+				}
+				cut.oninput = () => {
+					$('main').style.setProperty('--cut', `${cut.value}%`);
+					cut.setAttribute('aria-valuetext', `${cut.value}% ${year[0]}`);
+					map.draw();
+				};
+				H.onFilter((moved) => {
+					if (H.filter.year) year[1] = H.filter.year;
+					if (year[1] === year[0]) year[0] = all.find((y) => y !== year[1]);
+					load(moved);
+				});
+				H.useZoom(map);
+				load();
+				map.fit(H.focus(), true);
+			}
+		</script>
+	</body>
+</html>
