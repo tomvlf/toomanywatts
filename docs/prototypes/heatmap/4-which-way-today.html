@@ -1,0 +1,279 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Which way today</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Archivo';
+				--bg: #ffd84a;
+				--text: #1c1a10;
+				--muted: #55503a;
+				--soft: #f4f1e4;
+				--accent: #1c1a10;
+				--nav: #1c1a10;
+				--on-nav: #cfc9b0;
+				--here: #ffd84a;
+				--focus: #0b57d0;
+				--shape: #c2410c;
+			}
+			main {
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				gap: 0.5rem;
+			}
+			.tools {
+				position: static;
+				padding: 0.75rem var(--pad) 0;
+			}
+			.dial {
+				position: relative;
+				display: grid;
+				place-items: center;
+				min-height: 0;
+				container-type: size;
+			}
+			.dial canvas {
+				width: min(100cqw - 1.5rem, 100cqh);
+				height: min(100cqw - 1.5rem, 100cqh);
+				border-radius: 50%;
+				cursor: pointer;
+			}
+			.answer {
+				padding: 0 var(--pad) 1.1rem;
+			}
+			.answer h1 {
+				font-size: 3rem;
+				font-weight: 780;
+				font-stretch: 85%;
+				letter-spacing: -0.035em;
+				line-height: 0.95;
+			}
+			.answer p {
+				margin: 0.35rem 0 0.9rem;
+				font-size: 1.125rem;
+			}
+			.idea {
+				display: grid;
+				grid-template-columns: 52px 1fr auto;
+				align-items: center;
+				gap: 0.9rem;
+				width: 100%;
+				min-height: 78px;
+				padding: 0.6rem 1.1rem 0.6rem 0.9rem;
+				border-radius: 22px;
+				background: #ffffff;
+			}
+			.idea strong {
+				display: block;
+				font-size: 1.125rem;
+				line-height: 1.2;
+			}
+			.idea small {
+				color: var(--muted);
+			}
+			.idea b {
+				font-size: 1.1875rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template: auto 1fr / 1fr 26rem;
+				}
+				.tools {
+					grid-column: 1 / -1;
+				}
+				.answer {
+					align-self: center;
+					padding: 0 2rem 3rem 0;
+				}
+				.answer h1 {
+					font-size: 5rem;
+				}
+				.answer p {
+					margin: 1rem 0 2rem;
+					font-size: 1.375rem;
+				}
+				.dial {
+					padding-bottom: 1rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<div class="over" style="display: contents"></div>
+			<div class="dial"><canvas></canvas></div>
+			<section class="answer">
+				<div aria-live="polite">
+					<h1 id="way"></h1>
+					<p id="ago"></p>
+				</div>
+				<div id="idea"></div>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, last, home, COMPASS } = H;
+			if (!last) H.empty('Which way will you go first?');
+			else {
+				$('.over').innerHTML = H.tools();
+				const SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+				const box = $('.dial canvas');
+				let n;
+				let ways = [];
+				let way = 0;
+				let touched = false;
+				/** The direction of a ride is the direction of its farthest point. */
+				const wayOf = (r) => {
+					if (r.way !== undefined) return r.way;
+					let [far, dir] = [0, 0];
+					for (const id of r.on) {
+						const l = H.roads[id].line;
+						const d = Math.hypot(l[0] - home[0], l[1] - home[1]);
+						if (d > far) [far, dir] = [d, Math.atan2(l[0] - home[0], home[1] - l[1])];
+					}
+					return (r.way = Math.round((dir / (2 * Math.PI)) * 8 + 8) % 8);
+				};
+				const slice = (pen, r0, r1, k, gap = 0) => {
+					const a = ((k - 2) / 8) * 2 * Math.PI;
+					const half = Math.PI / 8 - gap;
+					pen.beginPath();
+					pen.arc(0, 0, r1, a - half, a + half);
+					pen.arc(0, 0, r0, a + half, a - half, true);
+					pen.closePath();
+				};
+				const map = H.chart(box, {
+					fixed: true,
+					min: 1,
+					label: 'Direction',
+					paint(pen, map) {
+						const R = map.w / 2;
+						const edge = R - Math.max(38, R * 0.17);
+						H.ground(pen, map, '#ffffff', '#cfe3ea', 5);
+						const s = H.clamp(R / 200, 0.8, 1.5);
+						H.strokes(pen, map, (id) => (n[id] ? [1, '#b9b39a', 1.3 * s] : null));
+						// The chosen direction in full strength.
+						pen.save();
+						pen.translate(R, R);
+						slice(pen, 0, edge, way);
+						pen.clip();
+						pen.setTransform(box.width / map.w, 0, 0, box.width / map.w, 0, 0);
+						H.ground(pen, map, '#ffeeb0', '#a9d0df', 5);
+						H.strokes(pen, map, (id) =>
+							n[id]
+								? [
+										n[id] > 9 ? 3 : n[id] > 2 ? 2 : 1,
+										n[id] > 9 ? '#7c2d12' : n[id] > 2 ? '#c2410c' : '#ea7a35',
+										(n[id] > 9 ? 3.4 : n[id] > 2 ? 2.4 : 1.8) * s
+									]
+								: null
+						);
+						pen.restore();
+						H.labels(pen, map, {
+							font: 'Archivo',
+							color: '#3b3727',
+							halo: '#ffffffd0',
+							size: 13,
+							most: 14,
+							only: (p) => Math.hypot(...map.at(p.x, p.y).map((v) => v - R)) < edge - 34,
+							keep: [H.homeDot(pen, map, '#1c1a10', '#ffffff')]
+						});
+						pen.save();
+						pen.translate(R, R);
+						for (let k = 0; k < 8; k++) {
+							slice(pen, edge, R, k, 0.012);
+							pen.fillStyle = k === way ? '#1c1a10' : '#f0bf1f';
+							pen.fill();
+							const a = ((k - 2) / 8) * 2 * Math.PI;
+							const r = (R + edge) / 2;
+							pen.fillStyle = k === way ? '#ffd84a' : '#1c1a10';
+							pen.textAlign = 'center';
+							pen.textBaseline = 'middle';
+							pen.font = `750 ${Math.max(17, R * 0.08)}px Archivo`;
+							pen.fillText(SHORT[k], Math.cos(a) * r, Math.sin(a) * r);
+						}
+						pen.restore();
+					}
+				});
+				function load() {
+					n = H.count();
+					const list = H.filtered().filter((r) => r.region === H.HOME);
+					ways = COMPASS.map((_, k) => H.newest(list.filter((r) => wayOf(r) === k)));
+					// Start with the direction you left alone longest.
+					if (!touched)
+						way = ways
+							.map((l, k) => [l.length ? l[0].day : Infinity, k])
+							.sort((a, b) => a[0] - b[0])[0][1];
+					show();
+				}
+				function show() {
+					const list = ways[way];
+					const name = COMPASS[way];
+					$('#way').textContent = name[0].toUpperCase() + name.slice(1);
+					$('#ago').textContent = list.length
+						? H.TODAY - list[0].day < 7 * H.DAY
+							? `You went there ${H.whenIn(list[0].day)}`
+							: `You haven’t been there for ${H.since(list[0].day)}`
+						: 'You have never gone this way';
+					// The loop you rode most often in this direction.
+					const often = Object.values(Object.groupBy(list, (r) => r.name)).sort(
+						(a, b) => (b[0].sport === 'ride') - (a[0].sport === 'ride') || b.length - a.length
+					)[0];
+					const spot = H.places
+						.filter(
+							(p) => p.region === H.HOME && p.km > 4 && p.km < 16 && H.side(p.x, p.y) === name
+						)
+						.sort((a, b) => b.rank - a.rank || a.km - b.km)[0];
+					$('#idea').innerHTML = often
+						? `<button type="button" class="idea" data-ride="${often[0].id}">${H.shape(often[0])}<span><strong>${H.esc(often[0].name)}</strong><small>${H.times(often.length)}</small></span><b>${H.km(often[0].km)} km</b></button>`
+						: spot
+							? `<button type="button" class="idea" data-go="${spot.id}"><span></span><span><strong>${H.esc(spot.name)}</strong><small>New for you</small></span><b>${Math.round(spot.km)} km</b></button>`
+							: '';
+					const go = $('[data-go]');
+					if (go) go.onclick = () => H.openPlace(H.places[+go.dataset.go]);
+					box.setAttribute('aria-valuenow', way);
+					box.setAttribute('aria-valuetext', $('#way').textContent);
+					map.draw();
+				}
+				const turn = (k) => {
+					touched = true;
+					way = (k + 8) % 8;
+					show();
+				};
+				box.setAttribute('role', 'slider');
+				box.setAttribute('aria-valuemin', 0);
+				box.setAttribute('aria-valuemax', 7);
+				box.style.touchAction = 'none';
+				const aim = (e) =>
+					turn(
+						Math.round(
+							(Math.atan2(e.offsetX - map.w / 2, map.h / 2 - e.offsetY) / (2 * Math.PI)) * 8 + 8
+						) % 8
+					);
+				box.onpointerdown = (e) => {
+					box.setPointerCapture(e.pointerId);
+					aim(e);
+				};
+				box.onpointermove = (e) => e.buttons && aim(e);
+				box.onkeydown = (e) => {
+					const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+					if (!by) return;
+					e.preventDefault();
+					turn(way + by);
+				};
+				H.onFilter(load);
+				load();
+				const r = 19500 * H.perMetre(home[1]);
+				map.fit([home[0] - r, home[1] - r, home[0] + r, home[1] + r], true);
+			}
+		</script>
+	</body>
+</html>

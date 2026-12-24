@@ -1,0 +1,346 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Your lines</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Red Hat Display';
+				--bg: #ffffff;
+				--text: #15191d;
+				--muted: #59636c;
+				--soft: #f0f2f3;
+				--accent: #15191d;
+				--focus: #1a5fd0;
+				--tool: #f0f2f3;
+			}
+			main {
+				display: grid;
+				grid-template-rows: 1fr auto;
+			}
+			.net {
+				min-height: 0;
+				padding: 3.75rem 0.25rem 0;
+			}
+			.net svg {
+				width: 100%;
+				height: 100%;
+			}
+			.net text {
+				font: 600 0.36px var(--font);
+				fill: #4c555d;
+				stroke: #ffffff;
+				stroke-width: 0.14px;
+				stroke-linejoin: round;
+				paint-order: stroke;
+			}
+			.net .mine {
+				font-size: 0.43px;
+				font-weight: 800;
+				fill: #15191d;
+			}
+			.net g {
+				cursor: pointer;
+			}
+			.card {
+				padding: 0.9rem 0 1.1rem;
+				border-radius: 26px 26px 0 0;
+				background: #f0f2f3;
+			}
+			.pickers {
+				display: flex;
+				justify-content: space-between;
+				padding: 3px var(--pad) 0.8rem;
+			}
+			.pickers button {
+				display: grid;
+				place-items: center;
+				width: 44px;
+				height: 44px;
+				border-radius: 50%;
+				background: var(--c);
+				color: var(--on);
+				font-size: 1.125rem;
+				font-weight: 850;
+			}
+			.pickers [aria-pressed='true'] {
+				box-shadow:
+					0 0 0 3px #f0f2f3,
+					0 0 0 6px var(--c);
+			}
+			.line {
+				padding: 0 var(--pad);
+			}
+			.line h1 {
+				font-size: 1.75rem;
+				font-weight: 800;
+			}
+			.line p {
+				margin: 0.2rem 0 0.9rem;
+				color: var(--muted);
+				font-size: 1.0625rem;
+			}
+			.line .facts {
+				margin: 0 0 1rem;
+			}
+			.line .go {
+				width: 100%;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template: 1fr / 1fr 26rem;
+				}
+				.net {
+					padding: 3.5rem 1rem 1rem;
+				}
+				.card {
+					display: grid;
+					align-content: center;
+					padding: 2rem 0;
+					border-radius: 0;
+				}
+				.pickers {
+					padding-bottom: 2.5rem;
+				}
+				.line h1 {
+					font-size: 3rem;
+				}
+				.line p {
+					margin: 0.75rem 0 2rem;
+					font-size: 1.25rem;
+				}
+				.line .facts {
+					margin-bottom: 2rem;
+				}
+				.facts dd {
+					font-size: 1.75rem;
+				}
+			}
+		</style>
+	</head>
+	<body class="full">
+		<main>
+			<div class="over" style="display: contents"></div>
+			<div class="net"></div>
+			<section class="card">
+				<div class="pickers" role="group" aria-label="Lines"></div>
+				<div class="line" aria-live="polite"></div>
+			</section>
+		</main>
+		<script src="data.js"></script>
+		<script src="core.js"></script>
+		<script>
+			const { $, $$, last } = H;
+			// Drawn by hand on a grid with lines at 45 degrees. A point is x, y, and a name if riders stop there.
+			const LINES = [
+				[
+					'Kwaremont loop',
+					'#d6322c',
+					'#fff',
+					[
+						[-1, 0],
+						[-1, 2, 'Leupegem', 'l'],
+						[-1, 5, 'Etikhove', 'l'],
+						[-2, 6, 'Kwaremont', 'b'],
+						[-3.5, 4.5, 'Berchem', 'r'],
+						[-3.5, 3, 'Melden', 'r'],
+						[-2, 1.5],
+						[-2, 0]
+					]
+				],
+				[
+					'Schelde to Gavere',
+					'#1a5fd0',
+					'#fff',
+					[
+						[1, 0],
+						[1, -2, 'Eine', 'r'],
+						[2, -3],
+						[2, -4, 'Zingem', 'r'],
+						[2, -5],
+						[1, -6, 'Gavere', 't'],
+						[0, -5],
+						[0, -4, 'Asper', 'r'],
+						[0, -2.8, 'Heurne', 'r'],
+						[0, 0]
+					]
+				],
+				[
+					'Koppenberg and Taaienberg',
+					'#f2a900',
+					'#15191d',
+					[
+						[1, 0],
+						[1, 1],
+						[2, 2, 'Mater', 'r'],
+						[1, 3],
+						[1, 5, 'Schorisse', 'l'],
+						[0, 6, 'Nukerke', 'b'],
+						[-1, 5, 'Etikhove', 'l'],
+						[0, 4],
+						[0, 0]
+					]
+				],
+				[
+					'Zwalm valley',
+					'#0a7d4f',
+					'#fff',
+					[
+						[2, 0],
+						[2, -1, 'Ename', 'r'],
+						[4, -3, 'Welden', 't'],
+						[5, -2],
+						[5, -1.5, 'Munkzwalm', 'l'],
+						[5, -1],
+						[4, 0, 'Horebeke', 'b'],
+						[2, 0]
+					]
+				],
+				[
+					'Schelde to Avelgem',
+					'#5a2382',
+					'#fff',
+					[
+						[-2, 0],
+						[-4, 0, 'Petegem', 't'],
+						[-5, 1, 'Kerkhove', 'r'],
+						[-5, 3, 'Avelgem', 'b'],
+						[-3, 1],
+						[-2, 0]
+					]
+				],
+				[
+					'Brakel loop',
+					'#58bfe6',
+					'#15191d',
+					[
+						[2, 0],
+						[2, 0.6],
+						[3, 1.6, 'Volkegem', 'r'],
+						[3.6, 2.2],
+						[3.6, 3, 'Rozebeke', 'r'],
+						[3.6, 4.4, 'Michelbeke', 'r'],
+						[3, 5, 'Brakel', 'b'],
+						[2, 4],
+						[2, 2, 'Mater', 'r'],
+						[2, 0]
+					]
+				],
+				[
+					'Leie to Deinze',
+					'#15191d',
+					'#fff',
+					[
+						[-2, 0],
+						[-2, -2, 'Kruishoutem', 'l'],
+						[-4, -4, 'Zulte', 'r'],
+						[-4, -6, 'Deinze', 'r'],
+						[-3.2, -6.8],
+						[-2, -5.6, 'Nazareth', 'r'],
+						[-1, -4.6, 'Eke', 'l'],
+						[-1, 0]
+					]
+				]
+			];
+			let list = [];
+			let on = 0;
+			const data = () =>
+				LINES.map(([name, colour, ink, stops], k) => {
+					const rides = H.newest(H.filtered().filter((r) => r.name === name));
+					return { k, name, colour, ink, stops, rides };
+				}).filter((l) => l.rides.length > 1);
+			/** A path with round corners through the points. */
+			function path(pts) {
+				let d = `M${pts[0].slice(0, 2).join(' ')}`;
+				for (let i = 1; i < pts.length - 1; i++) {
+					const [p, q, r] = [pts[i - 1], pts[i], pts[i + 1]];
+					const cut = (a) => {
+						const m = Math.hypot(a[0] - q[0], a[1] - q[1]);
+						return [H.mix(q[0], a[0], 0.35 / m), H.mix(q[1], a[1], 0.35 / m)]
+							.map((v) => v.toFixed(2))
+							.join(' ');
+					};
+					d += `L${cut(p)}Q${q[0]} ${q[1]} ${cut(r)}`;
+				}
+				return `${d}L${pts.at(-1).slice(0, 2).join(' ')}`;
+			}
+			function drawNet() {
+				const wide = innerWidth >= 900;
+				const chosen = list[on];
+				const TEXT = {
+					l: [-0.36, 0.15, 'end'],
+					r: [0.36, 0.15, 'start'],
+					t: [0, -0.4, 'middle'],
+					b: [0, 0.72, 'middle']
+				};
+				const order = [...list.filter((l) => l !== chosen), chosen];
+				const stops = new Map();
+				for (const l of order)
+					for (const [x, y, name, side] of l.stops)
+						if (name) stops.set(name, { x, y, name, side, mine: l === chosen });
+				// On a phone only the chosen line has names: seven lines of them do not fit.
+				$('.net').innerHTML =
+					`<svg viewBox="-6.1 -7.3 12.7 14.4" role="img" aria-label="Your loops as lines from Oudenaarde">${order
+						.map(
+							(l) =>
+								`<g data-line="${l.k}"><path d="${path(l.stops)}" fill="none" stroke="transparent" stroke-width="0.9"/><path d="${path(l.stops)}" fill="none" stroke="${l.colour}" stroke-width="${l === chosen ? 0.4 : 0.2}" stroke-linecap="round"/></g>`
+						)
+						.join('')}${[...stops.values()]
+						.map(({ x, y, name, side, mine }) => {
+							const [dx, dy, anchor] = TEXT[side];
+							return `<circle cx="${x}" cy="${y}" r="${mine ? 0.22 : 0.13}" fill="#fff" stroke="#15191d" stroke-width="${mine ? 0.1 : 0.07}"/>${mine || wide ? `<text x="${x + dx}" y="${y + dy}" text-anchor="${anchor}" class="${mine ? 'mine' : ''}">${name}</text>` : ''}`;
+						})
+						.join(
+							''
+						)}<rect x="-2.35" y="-0.42" width="4.7" height="0.84" rx="0.42" fill="#fff" stroke="#15191d" stroke-width="0.11"/><text x="0" y="0.17" text-anchor="middle" class="mine" style="font-size: 0.48px">Oudenaarde</text></svg>`;
+			}
+			function show() {
+				const l = list[on];
+				for (const b of $$('.pickers button')) b.ariaPressed = String(+b.dataset.line === l.k);
+				const mid = (key) => [...l.rides].sort((a, b) => a[key] - b[key])[l.rides.length >> 1][key];
+				$('.line').innerHTML =
+					`<h1>${l.name}</h1><p>${H.times(l.rides.length)}, last time ${H.whenIn(l.rides[0].day)}</p><dl class="facts"><div><dt>Distance</dt><dd>${H.km(mid('km'))} km</dd></div><div><dt>Usual time</dt><dd>${H.time(mid('s'))}</dd></div><div><dt>This year</dt><dd>${H.times(l.rides.filter((r) => r.year === 2026).length).replace('0 times', 'Not yet')}</dd></div></dl><button type="button" class="go" data-all>Show rides</button>`;
+				$('[data-all]').onclick = () => H.passes(l.name, l.rides);
+				drawNet();
+			}
+			function load() {
+				list = data();
+				if (!list.length) {
+					$('.net').innerHTML = '';
+					$('.pickers').innerHTML = '';
+					$('.line').innerHTML =
+						`<h1>Ride a loop twice</h1><p>Then it becomes a line.</p>${H.rows(H.newest(H.filtered()), 5)}`;
+					return;
+				}
+				$('.pickers').innerHTML = list
+					.map(
+						(l) =>
+							`<button type="button" data-line="${l.k}" style="--c: ${l.colour}; --on: ${l.ink}" aria-label="${l.name}">${l.k + 1}</button>`
+					)
+					.join('');
+				// The loop you left alone longest is the one to think of today.
+				on = list.reduce((a, l, i) => (l.rides[0].day < list[a].rides[0].day ? i : a), 0);
+				show();
+			}
+			if (!last) H.empty('Your loops become lines');
+			else {
+				$('.over').innerHTML = H.tools();
+				document.addEventListener('click', (e) => {
+					const hit = e.target.closest('main [data-line]');
+					if (!hit) return;
+					on = list.findIndex((l) => l.k === +hit.dataset.line);
+					show();
+				});
+				H.onFilter(load);
+				load();
+			}
+		</script>
+	</body>
+</html>
