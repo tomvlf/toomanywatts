@@ -20,7 +20,8 @@ import type {
 	PlanningHistoryReader,
 	PlanRepository,
 	RecordingReader,
-	WorkoutCatalog
+	WorkoutCatalog,
+	WorkoutTitleReader
 } from './ports';
 
 /** Repository fake that isolates stored snapshots from callers and performs writes without yielding. */
@@ -187,5 +188,14 @@ export const memoryDoneActivityReader = (
 ): DoneActivityReader => ({
 	async list() {
 		return 'error' in items ? err(items.error) : ok(structuredClone(items));
+	}
+});
+
+/** Stand in for the Workouts catalog with fixed titles or a read failure. */
+export const memoryWorkoutTitleReader = (
+	titles: ReadonlyMap<ID, string> | Readonly<{ error: string }>
+): WorkoutTitleReader => ({
+	async list() {
+		return 'error' in titles ? err(titles.error) : ok(new Map(titles));
 	}
 });

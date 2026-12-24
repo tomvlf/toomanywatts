@@ -3,7 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
 	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
-	import { hours } from '../../application/queries/coach-road';
+	import { hours } from '../../application/queries/duration';
 	import { WORLDS, finishShapes } from '../posters/worlds';
 	import { paint } from '$lib/ui/poster/shapes';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
@@ -27,6 +27,7 @@
 		sport = 'ride',
 		rideToken = '',
 		cardHeight = 0,
+		wide = false,
 		onWeekChange,
 		onStopTap,
 		onPlan
@@ -42,6 +43,8 @@
 		sport?: string;
 		/** Height of today's card: on narrow it sets the road's floor (plan section 13). */
 		cardHeight?: number;
+		/** The page shows the panel beside the road (its own width, not the window's or the road's). */
+		wide?: boolean;
 		/** Plan id and revision; the opening ride runs once per token. */
 		rideToken?: string;
 		onWeekChange?: (week: number) => void;
@@ -58,8 +61,6 @@
 	let headHeight = $state(0);
 	let pullWidth = $state(0);
 	let pullHeight = $state(0);
-	// The breakpoint follows the page's own width (plan section 3), not the window's.
-	const wide = $derived(pullWidth >= 692);
 
 	const goal = $derived(goalPlace(season));
 	const now = $derived(season.now);
@@ -103,10 +104,18 @@
 		}
 	}
 
+	/**
+	 * The road got taller or shorter and is not measured yet. The browser has already clamped
+	 * the scroll position to the new height, so until then it says nothing about the bike.
+	 */
+	const unmeasured = () => !size || pull.clientHeight !== size.h;
+
 	let rafId = 0;
 	function redraw() {
 		cancelAnimationFrame(rafId);
-		rafId = requestAnimationFrame(draw);
+		rafId = requestAnimationFrame(() => {
+			if (!unmeasured()) draw();
+		});
 	}
 
 	// Scroll handling: draw at most once per frame; settle when the scroll ends.
@@ -167,7 +176,9 @@
 	}
 
 	function settle() {
-		if (grip || run > 0 || !size) return;
+		if (grip || run > 0 || !size || unmeasured()) return;
+		// The road stands still: the next arrow counts from here, not from an older aim.
+		aim = null;
 		const rests = roadRests(season);
 		const at = place();
 		const rest = rests.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
@@ -219,15 +230,35 @@
 	// Resize handling. Only the pull's own size re-runs this: measure() writes a new
 	// size object and draw() writes the frame, so reading them here would loop.
 	$effect(() => {
-		if (pullWidth > 0 && pullHeight > 0 && cardHeight >= 0) {
+		// Everything measure() reads from the page; `size` and `at` it writes, so they stay out.
+		const known = [pullWidth, pullHeight, cardHeight, headHeight, wide] as const;
+		if (known[0] > 0 && known[1] > 0) {
 			untrack(() => {
-				// First measure: put the bike at today. Later runs keep the raw place.
-				const at = size ? place() + run : now;
+				// First measure: put the bike at today. Later runs keep the place last drawn.
+				const stood = size ? at + run : now;
 				measure();
-				goTo(at, false);
+				goTo(stood, false);
 				draw();
 			});
 		}
+	});
+
+	// A replan can change the weeks under a mounted road, and with them its length. A bike
+	// at today stays at today; one elsewhere keeps its week.
+	let drawn: { now: number; season: RoadSeason } | null = null;
+	$effect(() => {
+		const next = { now, season };
+		untrack(() => {
+			if (drawn && drawn.season !== season && size) {
+				const stood = at + run;
+				const target = Math.abs(stood - drawn.now) < 0.5 ? now : Math.min(goal, stood);
+				aim = null;
+				measure();
+				goTo(target, false);
+				draw();
+			}
+			drawn = next;
+		});
 	});
 
 	const world = $derived(WORLDS[art]);
@@ -302,8 +333,9 @@
 							style:--size="{stop.size}px"
 							style:--s={stop.scale}
 							style:z-index={stop.here ? 1 : 0}
+							aria-current={stop.here ? 'true' : undefined}
 							onclick={() => onStopClick(stop.index)}
-							aria-label="Week {stop.index + 1}{stop.here ? ', this week' : ''}, {weeks[stop.index]
+							aria-label="Week {stop.index + 1}{stop.index === currentWeek ? ', this week' : ''}, {weeks[stop.index]
 								?.phase ?? ''}, {hours(weeks[stop.index]?.done ?? null)} of {hours(
 								weeks[stop.index]?.minutes ?? null
 							)}"

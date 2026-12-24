@@ -223,13 +223,9 @@ const sheet = (page: Page, title: string | RegExp) =>
 /** Today's card on the road page. */
 const todayCard = (page: Page) => page.getByRole('region', { name: 'Today', exact: true });
 
-/** Open the "Your plan" sheet from the round button on the road. No other sheet may be open.
- *  On a wide page the side panel overlaps the road's right edge and covers the button
- *  (app bug), so it is activated from the keyboard, which focus still reaches. */
+/** Open the "Your plan" sheet from the round button on the road. No other sheet may be open. */
 async function openYourPlan(page: Page) {
-	const button = page.getByRole('button', { name: 'Your plan' });
-	await button.focus();
-	await page.keyboard.press('Enter');
+	await page.getByRole('button', { name: 'Your plan' }).click();
 	const plan = sheet(page, 'Your plan');
 	await expect(plan).toBeVisible();
 	return plan;
@@ -265,20 +261,11 @@ async function showPlan(page: Page) {
 /** The audit history inside the weeks sheet. */
 const historyOf = (weeks: Locator) => weeks.getByRole('region', { name: 'History' });
 
-/** On a phone the week details sit in a popup opened from a road stop. Two app bugs make
- *  that stop hard to reach: the road can load parked at the goal (the "Back to today" pill
- *  rolls it back), and the stop under the bike can sit behind the Today card, so it is
- *  activated from the keyboard, which a pointer cannot reach but focus can. */
+/** On a phone the week details sit in a popup opened from the stop under the bike. */
 async function openCurrentWeekPopup(page: Page) {
-	const pill = page.getByRole('button', { name: 'Back to today' });
-	if (await pill.isVisible().catch(() => false)) {
-		await pill.click();
-		await page.waitForTimeout(400);
-	}
 	const stop = page.getByRole('button', { name: /^Week \d+, this week/ });
 	await expect(stop).toBeVisible();
-	await stop.focus();
-	await page.keyboard.press('Enter');
+	await stop.click();
 	const popup = page
 		.locator('dialog[open]')
 		.filter({ has: page.getByRole('button', { name: 'Week before' }) });
@@ -761,6 +748,9 @@ test('records the recommended session and shows completion with its review after
 	await expect(weeks.getByText('Ride · easy · completed')).toBeVisible();
 	await expect(historyOf(weeks).getByText('Session reviewed', { exact: true })).toBeVisible();
 	await expect(historyOf(weeks).getByRole('table', { name: 'Planned vs. recorded' })).toBeVisible();
+	await closeSheets(page);
+	await todayCard(page).getByRole('button', { name: 'See the ride' }).click();
+	await expect(page).toHaveURL(/\/activity\/[^/?]+$/);
 });
 
 test('local evidence changes today’s guidance and a saved ride automatically rechecks the plan', async ({
@@ -777,6 +767,10 @@ test('local evidence changes today’s guidance and a saved ride automatically r
 	// note says why (the old page showed heading "Rest" with the rule id instead).
 	await expect(card.getByRole('heading', { name: 'Not today' })).toBeVisible();
 	await expect(card).toContainText('No rides recorded yet, so no hard ride today.');
+	await card.getByRole('button', { name: 'Open the workout' }).click();
+	await expect(page).toHaveURL(/\/workout\//);
+	await page.goBack();
+	await expect(card.getByRole('heading', { name: 'Not today' })).toBeVisible();
 	let weeks = await showPlan(page);
 	await expect(weeks.getByText('Ride · hard · planned')).toBeVisible();
 	await expect(historyOf(weeks)).toContainText('conservative-session');
@@ -860,13 +854,13 @@ test("today's card prescribes a calibrated library workout and opens it", async 
 
 	// The card names the calibrated library workout it prescribes.
 	const card = todayCard(page);
-	await expect(card).toContainText('Endurance (45min)');
+	await expect(card).toContainText('Endurance rolling');
 	// The plan sheet links the session to the workout, and the workout opens.
 	const weeks = await showPlan(page);
 	const workout = weeks.locator('a[href*="/workout/library"]').first();
 	await expect(workout).toBeVisible();
 	await workout.click();
-	await expect(page.getByRole('heading', { name: 'Endurance (45min)' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Endurance rolling' })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -1216,7 +1210,7 @@ test('Coach shows heart rate against your usual and long-ride decoupling, for in
 	await expect(heart.getByText('+6 bpm')).toBeVisible();
 	await expect(heart.getByText('Last 3 at least 5 bpm above')).toBeVisible();
 	await expect(heart.getByText('Ride decoupling')).toBeVisible();
-	await expect(heart.getByText('2026-11-30 · 2 h 00 · under 5%')).toBeVisible();
+	await expect(heart.getByText('2026-11-30 · 2 h · under 5%')).toBeVisible();
 });
 
 test('Coach links to Athlete when a threshold estimate moved, without saving it', async ({
@@ -1264,7 +1258,7 @@ test('Coach links to Athlete when a threshold estimate moved, without saving it'
 	await expect(link).toBeVisible();
 	await link.click();
 	await expect(page).toHaveURL(/\/athlete$/);
-	await expect(page.getByRole('region', { name: 'Ride thresholds today' })).toContainText('280 W');
+	await expect(page.getByRole('region', { name: 'Training thresholds' })).toContainText('280 W');
 });
 
 /**

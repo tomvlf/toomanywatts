@@ -4,14 +4,13 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { CoachDecision, DoneActivity, PlannedSession, Plan, PlanWeek } from '../../domain/model';
 import {
 	buildRoadOverview,
-	clock,
-	hours,
 	isLongSession,
 	dayKind,
 	kindLabel,
 	roadHeading,
 	toRoadSeason
 } from './coach-road';
+import { recordedByDay } from './read-coach-road';
 
 const sportLabel = (s: string) => (s === 'run' ? 'Run' : 'Ride');
 
@@ -87,25 +86,6 @@ function makeDecision(overrides: Partial<CoachDecision> = {}): CoachDecision {
 		...overrides
 	};
 }
-
-describe('hours', () => {
-	it('formats minutes the prototype way', () => {
-		expect(hours(null)).toBe('--');
-		expect(hours(45)).toBe('45 min');
-		expect(hours(60)).toBe('1 h');
-		expect(hours(75)).toBe('1 h 15');
-		expect(hours(120)).toBe('2 h');
-	});
-});
-
-describe('clock', () => {
-	it('formats minutes as a clock', () => {
-		expect(clock(null)).toBe('--');
-		expect(clock(45)).toBe('45');
-		expect(clock(75)).toBe('1:15');
-		expect(clock(120)).toBe('2:00');
-	});
-});
 
 describe('isLongSession', () => {
 	it('requires 1.25x the next longest session', () => {
@@ -203,7 +183,7 @@ describe('buildRoadOverview', () => {
 		expect(overview.card.title).toBe('Hard ride');
 		expect(overview.card.big).toBe('1 h 15');
 		expect(overview.card.sub).toBe('Sweet spot 3 × 12 min');
-		expect(overview.card.button).toBe('start');
+		expect(overview.card).toMatchObject({ button: 'start', sessionId: 's1' });
 	});
 
 	it('card shows rest when no session today', () => {
@@ -366,6 +346,109 @@ describe('buildRoadOverview', () => {
 		});
 		expect(overview.card.state).toBe('goal-day');
 		expect(overview.card.title).toBe('Goal day');
+	});
+});
+
+describe('the card and the week', () => {
+	const build = (
+		sessions: PlannedSession[],
+		input: { session?: PlannedSession; activities?: DoneActivity[]; date?: string } = {}
+	) =>
+		buildRoadOverview({
+			plan: makePlan({ weeks: [makeWeek({ sessions })] }),
+			decision: makeDecision({
+				session: input.session ?? null,
+				...(input.date ? { date: input.date } : {})
+			}),
+			activities: input.activities ?? [],
+			riddenByDate: recordedByDay(input.activities ?? []),
+			titles: new Map([['w2' as ID, 'Endurance']]),
+			sportLabel
+		});
+	const activity = (over: Partial<DoneActivity>): DoneActivity => ({
+		id: 'a1' as ID,
+		sport: 'ride',
+		day: '2027-02-04',
+		durationMinutes: 60,
+		tss: 50,
+		simulated: false,
+		...over
+	});
+
+	it('describes the offered session, not the harder one of the day', () => {
+		const hard = makeSession({ status: 'withheld' });
+		const easy = makeSession({
+			id: 's2' as ID,
+			workoutId: 'w2' as ID,
+			minutes: 45,
+			intensity: 'easy'
+		});
+		expect(build([hard, easy], { session: easy }).card).toMatchObject({
+			state: 'ride',
+			title: 'Easy ride',
+			big: '45 min',
+			sub: 'Endurance',
+			sessionId: 's2'
+		});
+	});
+
+	it('opens the ride that completed the session, and offers nothing when it is unknown', () => {
+		const done = makeSession({
+			status: 'completed',
+			completedBy: { recordingId: 'a1' as ID, match: 'linked' }
+		});
+		expect(build([done], { activities: [activity({ tss: null })] })).toMatchObject({
+			card: { state: 'done', button: 'ride', recordingId: 'a1' }
+		});
+		// The measured load is missing: the estimate must not take its place.
+		expect(
+			build([done], { activities: [activity({ tss: null })] }).weeks[0].days[3].session?.load
+		).toBeNull();
+		expect(build([makeSession({ status: 'completed' })]).card).toMatchObject({
+			state: 'done',
+			big: '--',
+			button: null
+		});
+	});
+
+	it('opens the workout of a held session', () => {
+		expect(build([makeSession({ status: 'withheld' })]).card).toMatchObject({
+			state: 'held',
+			button: 'open',
+			workoutId: 'w1'
+		});
+	});
+
+	it('announces only a session still to do', () => {
+		const card = build([
+			makeSession({ id: 'gone' as ID, date: '2027-02-05', status: 'withheld' }),
+			makeSession({ id: 'next' as ID, date: '2027-02-06', intensity: 'easy', minutes: 60 })
+		]).card;
+		expect(card.sub).toBe('Next: Saturday, easy ride, 1 h');
+	});
+
+	it('names the first day in words before the start', () => {
+		const { card } = build([makeSession({ date: '2027-02-02' })], { date: '2027-01-30' });
+		expect(card.sub).toBe('First: Tuesday, hard ride, 1 h 15');
+	});
+
+	it('counts every activity of the week, beside or instead of the planned ones', () => {
+		const done = makeSession({
+			status: 'completed',
+			completedBy: { recordingId: 'a1' as ID, match: 'linked' }
+		});
+		const open = makeSession({ id: 's2' as ID, date: '2027-02-05' });
+		const week = (activities: DoneActivity[]) => build([done, open], { activities }).weeks[0].done;
+		expect(
+			week([
+				activity({}),
+				activity({ id: 'a2' as ID, sport: 'run', durationMinutes: 30 }),
+				activity({ id: 'a3' as ID, day: '2027-02-05', durationMinutes: 40 }),
+				activity({ id: 'a4' as ID, day: '2027-02-06', durationMinutes: 500, simulated: true })
+			])
+		).toBe(130);
+		expect(week([activity({ durationMinutes: null })])).toBeNull();
+		expect(build([open]).weeks[0].done).toBe(0);
 	});
 });
 

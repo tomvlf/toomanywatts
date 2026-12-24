@@ -7,8 +7,9 @@ Detail for the coaching context. The context map, glossary and invariants live i
 
 `RevisePlan` is the AI advisor's bound write command: it substitutes planned sessions with
 catalog workouts, appends a revision atomically with an audit entry naming the model and
-tool call (`source`), refuses stale expected revisions, and returns the earlier audit on a
-replayed tool call. Composition serializes it with the automatic coaching writes.
+tool call (`source`) and every coach rule the change goes past (`overriddenRules`), refuses
+stale expected revisions and past days, and returns the earlier audit on a replayed tool call.
+Later automatic replans keep a planned session the advisor changed (`advisorRevised`). Composition serializes it with the automatic coaching writes.
 
 - Pure `phase-policy` and `season-planner` services; injected clock, catalog and
   repository; real shared EventBus. The clock is read once for a successful new
@@ -439,11 +440,11 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   maintained or reduced. Foster monotony over 14 daily loads shares the 15%
   next-microcycle reduction with the weekly-load-spike rule when both fire,
   as does the Foster strain index (weekly load x monotony over the same
-  fourteen-day per-sport series, above a 2000-unit engineering heuristic with
+  fourteen-day per-sport series, above a 1000-unit engineering heuristic with
   no validated source threshold). Strain is not evaluated for constant daily
   load, where the monotony breach already fires; its evidence gaps are the
-  monotony rule's. Each known sport budget is reduced once, even when
-  several sports trigger.
+  monotony rule's. Each known sport budget is reduced once per plan week, even when
+  several sports trigger or the same recordings are checked again.
 - Saves the new plan revision and audit atomically using an expected revision;
   emits `PlanAdapted` only after a successful save. Repeated identical requests
   are idempotent. Production composition supplies the public Analysis evidence
@@ -529,16 +530,19 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   `InferMissedSessions`, `RefreshPlanEvidence`) refuse goal-directed plans with an
   error pointing to `AdaptGoalPlan`; the repository and memory backstops allow
   `plan-adapted` writes on goal plans, so the guard lives at the use-case level.
-- Explicitly confirmed missed sessions can be passed as `missedSessionIds` for the
-  audit; absence of a recording is never taken as confirmation.
+- Weeks and session roles always come from the plan's own seven-day weeks, so replanning
+  halfway a week keeps the roles of the days that are left. Sessions that are no longer
+  open, and open ones the AI advisor changed, stay as saved. A changed confidence alone
+  also saves a revision, because it decides whether hard days carry a warning.
 
 ### Planning-mode dispatch in coaching automation
 
 - `CoachingAutomation.onLatest(prefix, { legacy, goal })` dispatches each automatic
   trigger by the newest plan's `planningMode`: the `legacy` step runs for legacy
-  plans, the `goal` step for goal-directed plans. All composition triggers
-  (missed-session inference, review subscriber, evidence recheck, replan, session
-  matching) are wired with both steps.
+  plans, the `goal` step for goal-directed plans. An omitted step means nothing to do:
+  missed-session inference, evidence refresh and replanning are legacy-only, because the
+  evidence recheck already recalculates a goal plan before its warnings. Opening the app
+  recalculates a goal plan at most once per local day.
 - Goal-mode steps replan via `AdaptGoalPlan` and re-evaluate warnings via
   `EvaluateGoalWarnings`; legacy-mode steps keep their existing behavior unchanged.
 - Automatic writes share one queue, so adaptation, warnings and matching never

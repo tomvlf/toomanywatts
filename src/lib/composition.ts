@@ -115,6 +115,7 @@ import { analysisPlanningHistoryReader } from './contexts/coaching/infrastructur
 import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/acl/analysis-goal-history-reader';
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
+import { workoutTitleReader } from './contexts/coaching/infrastructure/acl/workout-title-reader';
 import { composeGoalCoaching } from './composition/goal-coaching';
 import type { GoalPlanFormInput } from './contexts/coaching/application/dto';
 import { createPlanFromAi } from './composition/ai-plan-command';
@@ -134,6 +135,7 @@ import {
 	readActivityCalendar
 } from './contexts/analysis/application/queries/activity-calendar';
 import { GetPlanCalendar } from './contexts/coaching/application/queries/plan-calendar';
+import { ReadCoachRoad } from './contexts/coaching/application/queries/read-coach-road';
 import { SuggestAvailability } from './contexts/coaching/application/queries/suggest-availability';
 import { analysisActivityReader } from './contexts/coaching/infrastructure/acl/analysis-activity-reader';
 import {
@@ -462,10 +464,14 @@ async function compose() {
 		plans: bindings.planRepository,
 		report: backgroundFailure
 	});
+	const doneActivities = analysisActivityReader(
+		readActivityCalendar(bindings.recordingRepository),
+		localDay
+	);
 	// Imported activities close the planned session of their day and sport.
 	const matchActivities = MatchActivitiesToPlan(
 		bindings.planRepository,
-		analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+		doneActivities,
 		analysisRecordingReader(
 			bindings.analysisRecordingQueries.readRecordingForCoaching(bindings.recordingRepository)
 		),
@@ -615,7 +621,8 @@ async function compose() {
 					{ planId },
 					{ id: `evidence:${evidenceId}`, explanation }
 				);
-				if (!adapted.ok) return adapted;
+				// The new evidence still changes the warnings when the weeks cannot be recalculated.
+				if (!adapted.ok) backgroundFailure(`Goal adaptation failed: ${adapted.error}`);
 				return runGoalWarnings({ planId, evaluationId: evidenceId, explanation });
 			}
 		});
@@ -1074,8 +1081,13 @@ async function compose() {
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(
 			bindings.planRepository,
-			analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+			doneActivities,
 			container.clock
+		),
+		/** The road, today's card and the activities behind them, for one loaded overview. */
+		coachRoad: ReadCoachRoad(
+			doneActivities,
+			workoutTitleReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary))
 		),
 		/**
 		 * Read the athlete's saved history at submit time, so a stale page can never
@@ -1135,7 +1147,7 @@ async function compose() {
 		readPlanningEvidence: () => planningHistory.get(),
 		/** Usual training days from the last eight full weeks, for a first plan's form. */
 		suggestAvailability: SuggestAvailability(
-			analysisActivityReader(readActivityCalendar(bindings.recordingRepository), localDay),
+			doneActivities,
 			container.clock,
 			localDay
 		),

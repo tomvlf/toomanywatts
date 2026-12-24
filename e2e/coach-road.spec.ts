@@ -43,15 +43,7 @@ async function expectAtToday(page: Page): Promise<void> {
 	await expect(backPill(page)).toBeHidden();
 }
 
-/**
- * Put the bike at today before a test whose subject is a different behaviour.
- *
- * The app currently opens with the bike at the goal instead of today (the resize
- * effect in RoadScene.svelte re-targets the current scroll position once `size`
- * exists, so the first goTo(now) is lost); the pill then shows at load. Tests that
- * need the bike at today return it via the pill, which the "Back to today" test
- * covers on its own. Once the opening position is fixed this helper is a no-op.
- */
+/** Bring the bike to today, if the opening ride has not already, and wait until it stands still. */
 async function backToToday(page: Page): Promise<void> {
 	await expect
 		.poll(
@@ -141,27 +133,18 @@ async function pickStopWeek(page: Page): Promise<number> {
 		const label = (await stop.getAttribute('aria-label')) ?? '';
 		const opacity = await stop.evaluate((el) => Number(getComputedStyle(el).opacity));
 		const match = /^Week (\d+),/.exec(label);
-		if (match && !label.includes('this week') && opacity > 0.5) return Number(match[1]);
+		if (match && (await stop.getAttribute('aria-current')) === null && opacity > 0.5) return Number(match[1]);
 	}
 	throw new Error('no tappable week stop on the road');
 }
 
 /** Open the week popup for the week under the bike (narrow), via its stop. */
 async function openWeekPopup(page: Page): Promise<void> {
-	// The Today card currently covers the here stop (cardHeight is never measured in
-	// RoadScene.svelte, so the road's floor ignores the card), so activate the stop
-	// from the keyboard, which no overlap can block.
-	await hereStop(page).focus();
-	await page.keyboard.press('Enter');
+	await hereStop(page).click();
 	await expect(page.locator('dialog[open]')).toHaveCount(1);
 }
 
-/**
- * Open the Your plan sheet from the keyboard. A real click on the round button is
- * covered by its own test: on wide viewports the side panel currently overlaps the
- * road header and intercepts the click (content-box sizing makes the panel
- * 27rem + 2 x 1.75rem padding wide while the road only reserves right: 27rem).
- */
+/** Open the Your plan sheet from the keyboard; a real click has its own test. */
 async function openPlanSheet(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Your plan' }).focus();
 	await page.keyboard.press('Enter');
@@ -255,12 +238,12 @@ test.describe('touch pull', () => {
 		await expect(backPill(page)).toBeVisible();
 		await expect
 			.poll(async () => hereLabel(page), { timeout: 10_000 })
-			.toMatch(/^Week \d+, this week/);
+			.toMatch(/^Week \d+, /);
 		const label = await hereLabel(page);
 		expect(label).not.toMatch(/^Week 7,/);
 		// It settled on a week stop, not between weeks.
 		await page.waitForTimeout(1500);
-		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week \d+, this week/);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week \d+, /);
 	});
 });
 
@@ -277,7 +260,7 @@ test.describe('keyboard', () => {
 			for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
 
 			// Week 7 + 4 weeks = week 11; scroll rounding may cost a fraction of a week.
-			await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 1[01], this week/, {
+			await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 1[01], /, {
 				timeout: 10_000
 			});
 			await expect(backPill(page)).toBeVisible();
@@ -296,7 +279,7 @@ test.describe('mouse drag', () => {
 		await expect(backPill(page)).toBeVisible();
 		await expect
 			.poll(async () => hereLabel(page), { timeout: 10_000 })
-			.toMatch(/^Week \d+, this week/);
+			.toMatch(/^Week \d+, /);
 		expect(await hereLabel(page)).not.toMatch(/^Week 7,/);
 	});
 
@@ -328,7 +311,7 @@ test.describe('week stops', () => {
 			// The road rolled to that week.
 			await expect(hereStop(page)).toHaveAttribute(
 				'aria-label',
-				new RegExp(`^Week ${week}, this week`),
+				new RegExp(`^Week ${week}, `),
 				{ timeout: 10_000 }
 			);
 			await expect(backPill(page)).toBeVisible();
@@ -361,7 +344,7 @@ test.describe('week stops', () => {
 		await expect(dialog.locator('h2').first()).toHaveText(`Week ${week + 1}`);
 		await expect(hereStop(page)).toHaveAttribute(
 			'aria-label',
-			new RegExp(`^Week ${week + 1}, this week`),
+			new RegExp(`^Week ${week + 1}, `),
 			{ timeout: 10_000 }
 		);
 	});
@@ -375,7 +358,7 @@ test.describe('week stops', () => {
 		await sidePanel(page).getByRole('button', { name: 'Week after' }).click();
 
 		await expect(sidePanel(page).getByRole('heading').first()).toHaveText('Week 8');
-		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, this week/, { timeout: 10_000 });
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, /, { timeout: 10_000 });
 	});
 });
 
@@ -505,7 +488,7 @@ test.describe('reduced motion', () => {
 
 		await pull(page).focus();
 		await page.keyboard.press('ArrowUp');
-		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, this week/, { timeout: 10_000 });
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, /, { timeout: 10_000 });
 		await expect(backPill(page)).toBeVisible();
 		await backPill(page).click();
 		await expectAtToday(page);

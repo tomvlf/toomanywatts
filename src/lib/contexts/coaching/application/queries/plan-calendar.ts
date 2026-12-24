@@ -2,6 +2,7 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { DoneActivity, GoalEvent, PlannedSession, Plan } from '../../domain/model';
+import { planDay } from '../../domain/services/plan-day';
 import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/ports';
 
 /** One planned session as the calendar shows it; the workout itself stays a stable ID. */
@@ -64,7 +65,7 @@ export type PlanCalendarWeek = Readonly<{
 export type PlanCalendarDto = Readonly<{
 	planId: ID | null;
 	goal: GoalEvent | null;
-	/** The coach's UTC day, the same day its recommendation uses. */
+	/** The plan's own day, the same day its recommendation uses. */
 	today: string;
 	weeks: readonly PlanCalendarWeek[];
 }>;
@@ -185,7 +186,10 @@ export const GetPlanCalendar =
 		if (!latest.ok) return err(`Cannot load the latest coaching plan: ${latest.error}`);
 		const done = await activities.list();
 		if (!done.ok) return err(`Cannot read your saved activities: ${done.error}`);
-		const today = toDay(clock.now());
+		// A plan with an unreadable time zone must not hide the activities, only move the marker.
+		const now = clock.now();
+		const day = latest.value && planDay(latest.value, now);
+		const today = day?.ok ? day.value : toDay(now);
 		return ok({
 			planId: latest.value?.id ?? null,
 			goal: latest.value?.goal ?? null,

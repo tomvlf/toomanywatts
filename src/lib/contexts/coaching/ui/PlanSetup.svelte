@@ -22,7 +22,7 @@
 	import PlanOptions from './PlanOptions.svelte';
 	import SeasonDetails from './SeasonDetails.svelte';
 	import WeekPicker from './WeekPicker.svelte';
-	import { hours } from './duration';
+	import { hours } from '../application/queries/duration';
 	import { planSportOptions } from './plan-sports';
 	import PosterScene from './posters/PosterScene.svelte';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';

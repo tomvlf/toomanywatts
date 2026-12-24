@@ -65,11 +65,13 @@ it('prefers fired over unavailable when a check has both', () => {
 	expect(report.checks[0]!.state).toBe('fired');
 });
 
-it('ignores evidence refreshes and replans, which run no guardrails', () => {
+it('ignores writes that run no guardrails', () => {
 	const report = roadReport([
 		adapted(10, ['guardrail-high-zone-time']),
 		adapted(30, ['evidence-refreshed']),
-		adapted(40, ['plan-replanned', 'replan-start'])
+		adapted(40, ['plan-replanned', 'replan-start']),
+		adapted(50, ['ai-revision']),
+		adapted(60, ['match-undone'])
 	]);
 	expect(report.checkedAt).toBe(10);
 	expect(report.checks.find((check) => check.id === 'high-zone')!.state).toBe('fired');

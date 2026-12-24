@@ -88,8 +88,13 @@ export const ROAD_CHECKS: readonly Readonly<{
 	}
 ];
 
-/** Evidence refreshes and replans also save adaptation entries, without running guardrails. */
-const NOT_A_GUARDRAIL_RUN = new Set(['evidence-refreshed', 'plan-replanned']);
+/** These writes also save adaptation entries, without running guardrails. */
+const NOT_A_GUARDRAIL_RUN = new Set([
+	'evidence-refreshed',
+	'plan-replanned',
+	'match-undone',
+	'ai-revision'
+]);
 
 const isGuardrailRun = (entry: AuditEntry): entry is PlanAdaptedAuditEntry =>
 	entry.kind === 'plan-adapted' &&
