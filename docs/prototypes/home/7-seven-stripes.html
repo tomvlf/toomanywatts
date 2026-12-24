@@ -1,0 +1,319 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Seven stripes</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Onest';
+				--bg: #ffffff;
+				--text: #14212b;
+				--muted: #4d5a64;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: var(--full);
+				min-height: 32rem;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 0.75rem var(--pad);
+			}
+			header h1 {
+				font-size: 1.625rem;
+				font-weight: 800;
+			}
+			header button {
+				font-weight: 600;
+				color: var(--muted);
+			}
+			.day {
+				flex: var(--grow) 1 44px;
+				display: flex;
+				flex-direction: column;
+				min-height: 44px;
+				background: var(--c);
+				color: var(--i, #14212b);
+				transition: flex-grow 0.28s ease;
+				overflow: hidden;
+			}
+			.name {
+				display: grid;
+				grid-template-columns: 3.25rem 1fr auto;
+				align-items: center;
+				width: 100%;
+				flex: 1;
+				min-height: 44px;
+				padding: 0 var(--pad);
+				font-weight: 600;
+			}
+			.name b {
+				font-weight: 700;
+			}
+			.name span:nth-child(2) {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+			}
+			.open {
+				padding-bottom: 1.1rem;
+			}
+			.open .name {
+				flex: none;
+				min-height: 48px;
+			}
+			.more {
+				flex: 1;
+				display: grid;
+				align-content: end;
+				gap: 0.35rem;
+				padding: 0 var(--pad);
+			}
+			.more h2 {
+				font-size: clamp(2.2rem, 11vw, 3rem);
+				font-weight: 800;
+			}
+			.more p {
+				font-size: 1.0625rem;
+				font-weight: 500;
+			}
+			.act {
+				display: flex;
+				gap: 0.6rem;
+				margin-top: 0.6rem;
+			}
+			.act .go {
+				--accent: #14212b;
+				flex: 1;
+			}
+			.act .quiet {
+				--quiet: rgb(255 255 255 / 0.55);
+				--on-quiet: #14212b;
+				flex: none;
+			}
+			footer {
+				display: grid;
+				grid-template-columns: repeat(3, auto);
+				justify-content: space-between;
+				padding: 0.4rem var(--pad);
+			}
+			footer button {
+				display: grid;
+				align-content: center;
+				min-height: 50px;
+				font-size: 0.9375rem;
+				color: var(--muted);
+			}
+			footer b {
+				font-size: 1.0625rem;
+				font-weight: 700;
+				color: var(--text);
+			}
+			@media (min-width: 900px) {
+				header {
+					padding: 1.5rem 2.5rem;
+				}
+				header h1 {
+					font-size: 2.25rem;
+				}
+				header button {
+					font-size: 1.125rem;
+				}
+				#days {
+					display: flex;
+					flex: 1;
+				}
+				.day {
+					flex-basis: 5.5rem;
+				}
+				.name {
+					display: flex;
+					flex-direction: column;
+					align-items: flex-start;
+					justify-content: flex-start;
+					gap: 0.25rem;
+					padding: 1.5rem 1.25rem;
+					font-size: 1.0625rem;
+				}
+				.open {
+					padding-bottom: 2rem;
+				}
+				.more {
+					padding: 0 1.25rem;
+					min-width: 22rem;
+				}
+				.more h2 {
+					font-size: 3.5rem;
+				}
+				.more p {
+					font-size: 1.25rem;
+				}
+				footer {
+					justify-content: start;
+					gap: 4rem;
+					padding: 1rem 2.5rem;
+				}
+				footer b {
+					font-size: 1.375rem;
+				}
+			}
+			@media (max-width: 899px) {
+				#days {
+					flex: 1;
+					display: flex;
+					flex-direction: column;
+					min-height: 0;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.day {
+					transition: none;
+				}
+			}
+			@media (max-width: 899px) and (max-height: 760px) {
+				header {
+					padding-block: 0;
+				}
+				header h1 {
+					font-size: 1.375rem;
+				}
+				.more h2 {
+					line-height: 1;
+				}
+				.act {
+					margin-top: 0.25rem;
+				}
+				.day {
+					flex-basis: 44px;
+					min-height: 44px;
+				}
+				.open .name {
+					min-height: 44px;
+				}
+				.day.open {
+					flex: none;
+					padding-bottom: 0.75rem;
+				}
+				.more .bars {
+					display: none;
+				}
+				.more h2 {
+					font-size: 2rem;
+				}
+				footer {
+					padding-block: 0;
+				}
+			}
+			@media (min-width: 900px) {
+				.more .bars {
+					height: 110px;
+					margin-block: 0.75rem;
+				}
+				.more {
+					gap: 0.6rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<header id="top"></header>
+			<div id="days"></div>
+			<footer id="foot"></footer>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, hm, icon } = H;
+				const COLOR = {
+					easy: '#8fd0f5',
+					medium: '#7ed9a3',
+					hard: '#ff8a5c',
+					long: '#ffd04d',
+					run: '#c9b2ff'
+				};
+				let open = H.T;
+				const draw = () => {
+					const [phase, week] = [H.phase(), H.week()];
+					$('#top').innerHTML =
+						`<h1>${H.known ? 'This week' : 'Your week'}</h1>${H.known ? `<button type="button" data-go="Calendar">${hm(week.done)} of ${hm(week.plan)}</button>` : ''}`;
+					$('#days').innerHTML = H.days
+						.slice(0, 7)
+						.map((d) => {
+							const now = d.i === H.T;
+							const s = now ? (H.session() ?? null) : H.known ? d.s : null;
+							const kind = !s
+								? null
+								: s.sport === 'run'
+									? 'run'
+									: s.min >= 120 && s.effort === 'easy'
+										? 'long'
+										: s.effort;
+							const min = d.did?.min ?? s?.min;
+							const is = open === d.i;
+							const color = kind ? COLOR[kind] : now ? '#ffd9e4' : d.i % 2 ? '#e6ecef' : '#eef2f4';
+							const fade = d.i < H.T && !is ? `color-mix(in srgb, ${color} 55%, white)` : color;
+							const label = d.did
+								? `${icon.check(18)}${d.did.title}`
+								: s
+									? s.title
+									: now && phase === 'new'
+										? 'Start here'
+										: H.known
+											? 'Rest'
+											: '';
+							const act = d.did
+								? `<button type="button" class="go" data-day="${d.i}">See your ride</button>${now ? '<button type="button" class="go quiet" data-change>Again</button>' : ''}`
+								: now && s
+									? `<button type="button" class="go" data-start>${icon.play()}Start</button><button type="button" class="go quiet" data-change>Change</button>`
+									: now && phase === 'new'
+										? `<button type="button" class="go" data-start>${icon.play()}Ride now</button><button type="button" class="go quiet" data-go="Coach">Make a plan</button>`
+										: now
+											? '<button type="button" class="go quiet" data-change>Ride anyway</button>'
+											: s
+												? `<button type="button" class="go" data-day="${d.i}">See workout</button>`
+												: '<button type="button" class="go quiet" data-go="Library">Add a workout</button>';
+							const title = d.did
+								? 'Done'
+								: s
+									? s.title
+									: now && phase === 'new'
+										? 'Your first ride'
+										: 'Rest';
+							const sub = d.did
+								? `${d.did.title}, ${d.did.km} km`
+								: s
+									? s.detail
+									: now && phase === 'new'
+										? 'Any day is a good day'
+										: 'Nothing planned';
+							return `<section class="day ${is ? 'open' : ''}" style="--c:${fade};--grow:${is ? 9 : min ? 0.4 + min / 90 : 0.2}"><button type="button" class="name" data-open="${d.i}" aria-expanded="${is}"><span>${now ? 'Today' : d.short}</span><span>${is ? '' : label}</span><b>${min ? hm(min) : ''}</b></button>${is ? `<div class="more"><h2>${title}</h2><p>${sub}</p>${s && !d.did ? H.bars(s, 44, 2, () => '#14212b') : ''}<div class="act">${act}</div></div>` : ''}</section>`;
+						})
+						.join('');
+					$('#foot').innerHTML = H.known
+						? `<button type="button" data-form><b>${H.form.word}</b>Form</button><button type="button" data-last><b>${H.last.km} km</b>${H.last.word}</button><button type="button" data-go="Coach"><b>${H.goal.days} days</b>${H.goal.name}</button>`
+						: `<button type="button" data-go="Import"><b>Import</b>Old rides</button><button type="button" data-go="Library"><b>Library</b>Browse</button>`;
+				};
+				H.draw(() => ((open = H.T), draw()));
+				$('#days').addEventListener('click', (e) => {
+					const b = e.target.closest('[data-open]');
+					if (!b) return;
+					open = +b.dataset.open;
+					draw();
+					$(`[data-open="${open}"]`).focus({ preventScroll: true });
+				});
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,258 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Say it</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Familjen Grotesk';
+				--bg: #ffb9d6;
+				--text: #3d0a26;
+				--nav: #ffb9d6;
+				--on-nav: #6d2a4d;
+				--here: #3d0a26;
+				--accent: #3d0a26;
+				--focus: #3d0a26;
+				--chip: #ffd9e8;
+			}
+			main {
+				display: grid;
+				align-content: space-between;
+				gap: 1.5rem;
+				min-height: var(--full);
+				padding: 1.5rem var(--pad) 1rem;
+			}
+			h1,
+			.also {
+				font-weight: 600;
+				letter-spacing: -0.035em;
+				line-height: 1.16;
+				text-wrap: pretty;
+			}
+			h1 {
+				font-size: clamp(2.6rem, 12.6vw, 3.4rem);
+			}
+			.also {
+				margin-top: 1.1rem;
+				font-size: clamp(1.45rem, 7.4vw, 2.05rem);
+				line-height: 1.35;
+				font-weight: 500;
+				letter-spacing: -0.02em;
+			}
+			.word {
+				display: inline;
+				min-height: 0;
+				padding: 0 0.12em 0.04em;
+				margin-inline: -0.04em;
+				border-radius: 0.22em;
+				background: var(--chip);
+				font-weight: inherit;
+			}
+			.word[aria-expanded='true'] {
+				background: var(--text);
+				color: var(--bg);
+			}
+			.also .word {
+				padding-block: max(0.22em, 0.4rem);
+			}
+			.pick {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+				margin-top: 1rem;
+			}
+			.pick button {
+				min-height: 48px;
+				padding: 0 1.15rem;
+				border-radius: 99px;
+				background: var(--chip);
+				font-size: 1.125rem;
+				font-weight: 600;
+			}
+			.pick [aria-pressed='true'] {
+				background: var(--text);
+				color: var(--bg);
+			}
+			.pick input {
+				width: 100%;
+				height: 48px;
+				accent-color: var(--text);
+			}
+			.foot {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				gap: 0.6rem;
+			}
+			.foot .go {
+				min-height: 64px;
+				font-size: 1.25rem;
+			}
+			.go {
+				--on-accent: var(--bg);
+				--quiet: var(--chip);
+				--on-quiet: var(--text);
+			}
+			.sheet .go {
+				--on-accent: #fff;
+			}
+			@media (min-width: 900px) {
+				main {
+					padding: 4rem 5rem 3rem;
+				}
+				h1 {
+					font-size: clamp(4rem, 7.6vw, 7.5rem);
+					line-height: 1.12;
+					max-width: 12ch;
+					max-width: 15ch;
+				}
+				.also {
+					font-size: 2.1rem;
+					max-width: 32ch;
+				}
+				.foot {
+					grid-template-columns: 18rem auto;
+					justify-content: start;
+				}
+				.pick input {
+					max-width: 34rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				h1 {
+					font-size: 2.35rem;
+				}
+				.also {
+					font-size: 1.375rem;
+					line-height: 1.55;
+					margin-top: 0.75rem;
+				}
+				main {
+					padding-top: 1rem;
+				}
+			}
+			@media (min-width: 900px) {
+				h1 .word {
+					padding-block: 0.06em;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<div id="text"></div>
+			<div class="foot" id="foot"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, $$, hm, icon } = H;
+				const PAINT = {
+					hard: ['#ffb9d6', '#3d0a26', '#ffd9e8', '#6d2a4d'],
+					medium: ['#ffd15c', '#3a2600', '#ffe6a3', '#5f4205'],
+					easy: ['#a9dcff', '#06283f', '#d3eeff', '#1f4a66'],
+					rest: ['#cfc6ff', '#1f1552', '#e6e1ff', '#43387c'],
+					done: ['#a8e6b8', '#06331b', '#d2f5db', '#1d5636'],
+					new: ['#ffd15c', '#3a2600', '#ffe6a3', '#5f4205']
+				};
+				let open = '';
+				const word = (id, text) =>
+					`<button type="button" class="word" ${id.startsWith('data') ? id : `data-word="${id}" aria-expanded="${open === id}"`}>${text}</button>`;
+				const draw = () => {
+					const [phase, s, next, last, week] = [H.phase(), H.session(), H.next(), H.last, H.week()];
+					const [bg, ink, chip, dim] = PAINT[phase === 'train' ? s.effort : phase];
+					for (const [k, v] of Object.entries({
+						bg,
+						text: ink,
+						chip,
+						nav: bg,
+						here: ink,
+						'on-nav': dim,
+						accent: ink,
+						focus: ink
+					}))
+						document.documentElement.style.setProperty(`--${k}`, v);
+					const verb = { easy: 'easy', medium: 'steady', hard: 'hard' };
+					const pick = {
+						effort: () =>
+							['easy', 'medium', 'hard']
+								.map(
+									(e) =>
+										`<button type="button" data-effort="${e}" aria-pressed="${s.effort === e}">${verb[e]}</button>`
+								)
+								.join('') + '<button type="button" data-rest>not today</button>',
+						sport: () =>
+							[
+								['ride', 'Ride'],
+								['run', 'Run']
+							]
+								.map(
+									([v, t]) =>
+										`<button type="button" data-sport="${v}" aria-pressed="${s.sport === v}">${t}</button>`
+								)
+								.join(''),
+						min: () =>
+							`<input type="range" min="20" max="180" step="5" value="${s.min}" aria-label="Minutes" />`
+					};
+					const first = {
+						train: () =>
+							`${word('sport', s.sport === 'run' ? 'Run' : 'Ride')} ${word('effort', verb[s.effort])} for ${word('min', hm(s.min))} today.`,
+						done: () => `You did it. ${word('data-last', `${hm(last.min)}, ${last.km} km`)}`,
+						rest: () =>
+							`Rest today. ${next ? `${H.when(next)} you ${next.s.sport === 'run' ? 'run' : 'ride'} ${word(`data-day="${next.i}"`, hm(next.s.min))}.` : ''}`,
+						new: () => 'Hello. Go for a ride, or make a plan first.'
+					}[phase]();
+					$('#text').innerHTML =
+						`<h1>${first}</h1>${phase === 'train' && open ? `<div class="pick">${pick[open]()}</div>` : ''}${
+							H.known
+								? `<p class="also">${phase === 'train' ? `${s.detail}. ` : ''}${word('data-form', H.form.word)}${phase === 'rest' ? '' : ': tired, and getting fitter'}. ${word('data-go="Calendar"', `${hm(week.done)} of ${hm(week.plan)}`)} this week. ${word('data-go="Coach"', H.goal.name)} in ${H.goal.days} days.${phase === 'train' ? ` You last went out ${word('data-last', last.word === 'Today' ? 'today' : `on ${last.word}`.replace('on Yesterday', 'yesterday'))}.` : ''}</p>`
+								: `<p class="also">Rode before? ${word('data-go="Import"', 'Bring your rides')}.</p>`
+						}`;
+					$('#foot').innerHTML = {
+						train: `<button type="button" class="go" data-start>${icon.play(22)}Start</button>`,
+						done: `<button type="button" class="go" data-last>See your ride</button>`,
+						rest: `<button type="button" class="go quiet" data-change>Ride anyway</button>`,
+						new: `<button type="button" class="go" data-start>${icon.play(22)}Ride</button><button type="button" class="go quiet" data-go="Coach">Make a plan</button>`
+					}[phase];
+					const slide = $('.pick input');
+					if (slide)
+						slide.oninput = () => {
+							const { sport, effort } = H.session();
+							const now = H.build(sport, effort, +slide.value);
+							$('[data-word="min"]').textContent = hm(now.min);
+						};
+					if (slide)
+						slide.onchange = () => {
+							const { sport, effort } = H.session();
+							H.use(H.build(sport, effort, +slide.value), true);
+							$('.pick input')?.focus();
+						};
+				};
+				H.draw(draw);
+				$('#text').addEventListener('click', (e) => {
+					const b = e.target.closest('button');
+					if (!b) return;
+					const { word: w, effort, sport, rest } = b.dataset;
+					const s = H.session();
+					if (w) {
+						open = open === w ? '' : w;
+						draw();
+						$(`[data-word="${w}"]`).focus();
+					} else if (effort || sport) {
+						H.use(H.build(sport ?? s.sport, effort ?? s.effort, s.min), true);
+						$(`.pick [aria-pressed="true"]`)?.focus();
+					} else if (rest !== undefined) {
+						open = '';
+						H.skip();
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

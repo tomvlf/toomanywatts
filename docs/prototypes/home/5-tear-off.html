@@ -1,0 +1,301 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tear-off</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Archivo';
+				--bg: #b9c6ff;
+				--nav: #b9c6ff;
+				--on-nav: #3b4680;
+				--here: #131a45;
+				--text: #131a45;
+				--red: #d62b2b;
+				--focus: #131a45;
+			}
+			main {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				gap: 0.75rem;
+				height: var(--full);
+				min-height: 34rem;
+				padding: 1.25rem var(--pad) 0.5rem;
+			}
+			.block {
+				position: relative;
+			}
+			.block::before {
+				content: '';
+				position: absolute;
+				z-index: 5;
+				inset: 0 0 auto;
+				height: 24px;
+				border-radius: 10px 10px 0 0;
+				background: var(--red);
+			}
+			.page {
+				position: absolute;
+				inset: 0;
+				display: grid;
+				grid-template-rows: auto auto 1fr auto;
+				justify-items: center;
+				padding: 2.4rem 1.25rem 1.1rem;
+				border-radius: 10px 10px 4px 4px;
+				background: #fff;
+				box-shadow:
+					0 1px 0 #cfd4e6,
+					0 5px 0 #fff,
+					0 6px 0 #cfd4e6,
+					0 10px 0 #fff,
+					0 11px 0 #cfd4e6;
+				transform-origin: 30% 0;
+				touch-action: pan-y;
+			}
+			.page > p:first-child {
+				font-size: 1.125rem;
+				font-weight: 600;
+			}
+			.num {
+				font-size: min(56vw, 15rem, calc(var(--full) * 0.31));
+				font-weight: 900;
+				font-stretch: 112%;
+				line-height: 0.86;
+				letter-spacing: -0.06em;
+				color: var(--text);
+				margin-block: 0.4rem 0.5rem;
+				padding-right: 0.06em;
+			}
+			.rest .num,
+			.sunday .num {
+				color: var(--red);
+			}
+			.do {
+				align-self: center;
+				width: 100%;
+				text-align: center;
+			}
+			.do h1 {
+				font-size: 2rem;
+				font-weight: 800;
+			}
+			.do p {
+				margin-block: 0.35rem 0.8rem;
+				font-weight: 500;
+			}
+			.act {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: 1fr;
+				gap: 0.6rem;
+				width: 100%;
+			}
+			.act .go {
+				--accent: var(--red);
+				padding: 0 0.5rem;
+			}
+			.turn {
+				position: absolute;
+				z-index: 6;
+				top: 40%;
+			}
+			.turn button {
+				width: 48px;
+				height: 48px;
+				background: transparent;
+			}
+			.turn button:disabled {
+				opacity: 0.25;
+			}
+			.back {
+				left: 0.25rem;
+			}
+			.fwd {
+				right: 0.25rem;
+			}
+			.off {
+				z-index: 4;
+				animation: tear 0.45s ease-in forwards;
+				pointer-events: none;
+			}
+			@keyframes tear {
+				30% {
+					transform: rotate(5deg) translate(3%, 3%);
+				}
+				to {
+					transform: rotate(24deg) translate(40%, 130%);
+					opacity: 0;
+				}
+			}
+			.foot {
+				display: grid;
+				grid-template-columns: repeat(3, auto);
+				justify-content: space-between;
+				margin-top: 0.75rem;
+			}
+			.foot button {
+				display: grid;
+				align-content: center;
+				min-height: 52px;
+				font-size: 0.9375rem;
+				color: #333d75;
+			}
+			.foot b {
+				font-size: 1.125rem;
+				font-weight: 800;
+				color: var(--text);
+			}
+			@media (min-width: 900px) {
+				main {
+					padding: 3rem 4rem 1.5rem;
+					grid-template-rows: 1fr;
+					grid-template-columns: minmax(0, 34rem) 1fr;
+					gap: 5rem;
+					align-items: center;
+				}
+				.block {
+					height: min(100%, 44rem);
+				}
+				.num {
+					font-size: min(18rem, 36vh);
+				}
+				.do h1 {
+					font-size: 2.6rem;
+				}
+				.foot {
+					grid-template-columns: 1fr;
+					gap: 1.5rem;
+				}
+				.foot button {
+					font-size: 1.25rem;
+				}
+				.foot b {
+					font-size: clamp(2rem, 3.6vw, 3.25rem);
+					line-height: 1.05;
+					letter-spacing: -0.03em;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.off {
+					display: none;
+				}
+			}
+			@media (min-width: 900px) {
+				.num {
+					font-size: min(18rem, 36vh);
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<section class="block" id="block" aria-label="Calendar"></section>
+			<section class="foot" id="foot"></section>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, hm, icon } = H;
+				let at = H.T;
+				const page = (i) => {
+					const d = H.days[i];
+					const [phase, now] = [H.phase(), i === H.T];
+					const s = now ? H.session() : H.known ? d.s : null;
+					const button = (attr, text, quiet) =>
+						`<button type="button" class="go${quiet ? ' quiet' : ''}" ${attr}>${text}</button>`;
+					const [title, line, art, act] = d.did
+						? [
+								'Done',
+								`${d.did.title}, ${hm(d.did.min)}, ${d.did.km} km`,
+								'',
+								button(`data-day="${i}"`, 'See your ride')
+							]
+						: s
+							? [
+									s.title,
+									`${hm(s.min)}, ${s.sets || s.target}`,
+									H.bars(s, 44),
+									now
+										? button('data-start', `${icon.play()}Start`) +
+											button('data-change', 'Change', 1)
+										: button(`data-day="${i}"`, 'See workout', 1)
+								]
+							: now && phase === 'new'
+								? [
+										'Your first day',
+										'Ride now, or make a plan',
+										'',
+										button('data-start', `${icon.play()}Ride`) +
+											button('data-go="Coach"', 'Make a plan', 1)
+									]
+								: [
+										'Rest',
+										now ? 'Nothing to do today' : 'Nothing planned',
+										'',
+										now
+											? button('data-change', 'Ride anyway', 1)
+											: button('data-go="Library"', 'Add a workout', 1)
+									];
+					return `<article class="page ${s || d.did || !H.known ? '' : 'rest'} ${d.name === 'Sunday' ? 'sunday' : ''}"><p>${now ? 'Today, ' : ''}${d.name}</p><p class="num">${d.date}</p><div class="do"><h1>${title}</h1><p>${line}</p>${art}</div><div class="act">${act}</div></article>`;
+				};
+				const show = (tear) => {
+					const old = tear && $('.page');
+					$('#block').innerHTML =
+						`${page(at)}<div class="turn back"><button type="button" class="round" data-turn="-1" aria-label="Day before" ${at ? '' : 'disabled'}>${icon.back(28)}</button></div><div class="turn fwd"><button type="button" class="round" data-turn="1" aria-label="Next day" ${at === 13 ? 'disabled' : ''}>${icon.next(28)}</button></div>`;
+					if (old && !H.still) {
+						old.classList.add('off');
+						old.inert = true;
+						old.setAttribute('aria-hidden', 'true');
+						$('#block').append(old);
+						old.onanimationend = () => old.remove();
+					}
+				};
+				const turn = (by) => {
+					const to = H.clamp(at + by, 0, 13);
+					if (to === at) return;
+					at = to;
+					show(by > 0);
+				};
+				H.draw(() => {
+					show();
+					const week = H.week();
+					$('#foot').innerHTML = H.known
+						? `<button type="button" data-go="Calendar"><b>${hm(week.done)}</b>of ${hm(week.plan)}</button><button type="button" data-form><b>${H.form.word}</b>Form</button><button type="button" data-go="Coach"><b>${H.goal.days} days</b>${H.goal.name}</button>`
+						: `<button type="button" data-go="Import"><b>Import</b>Old rides</button><button type="button" data-go="Library"><b>Library</b>Browse</button>`;
+				});
+				$('#block').addEventListener('click', (e) => {
+					const b = e.target.closest('[data-turn]');
+					if (b) {
+						turn(+b.dataset.turn);
+						($(`[data-turn="${b.dataset.turn}"]:enabled`) ?? $('[data-turn]:enabled')).focus();
+					}
+				});
+				let from = null;
+				$('#block').addEventListener('pointerdown', (e) => {
+					from = e.target.closest('button') ? null : e.clientX;
+				});
+				addEventListener('pointermove', (e) => {
+					const p = $('.page:not(.off)');
+					if (from !== null && p) p.style.transform = `rotate(${(e.clientX - from) / -40}deg)`;
+				});
+				const drop = (e) => {
+					if (from === null) return;
+					const by = e.clientX - from;
+					from = null;
+					if (e.type === 'pointerup' && Math.abs(by) > 50) turn(by < 0 ? 1 : -1);
+					const p = $('.page:not(.off)');
+					if (p) p.style.transform = '';
+				};
+				addEventListener('pointerup', drop);
+				addEventListener('pointercancel', drop);
+			}
+		</script>
+	</body>
+</html>

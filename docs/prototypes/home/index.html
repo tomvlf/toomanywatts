@@ -1,0 +1,820 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Home page: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for the home page of a cycling and running training app: today's workout, start button, this week, form, last ride and goal. Pick one, try it live in a phone or desktop frame, and switch between before a ride, after a ride, a rest day and a first visit. Includes a recommendation, a comparison table, research findings and sources."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#cfc8f3, #2a2545);
+				--accent: light-dark(#5a3fb0, #bcacff);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Instrument Sans',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 3):nth-child(-n + 5) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten ways to open the app</h1>
+			<p>
+				All ten work: tap, drag, turn, and change today’s workout. The rider and the numbers are
+				samples, not yours.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="state" aria-label="Situation">
+						<option value="ready">Before your ride</option>
+						<option value="done">After your ride</option>
+						<option value="rest">Rest day</option>
+						<option value="new">First visit</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Today’s road</h2>
+					<p>
+						The hills are today’s workout: three hard blocks, three climbs. You see how tough the
+						day is before you read a word, and you can drag the rider along to see what each part
+						asks. Start is right below, then your week and four short lines.
+					</p>
+					<p>
+						It changes with the day. Easy, medium and hard each have their own landscape, a rest day
+						has a tent, and after your ride you stand at the flag. It is also closest to the coach
+						and library designs you already picked.
+					</p>
+					<p>
+						Its weak spot: on a hard day it looks a lot like your coach page. And the four lines at
+						the bottom are useful, not exciting.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>The one people will remember: The bike room</h3>
+						Your bike, waiting. Everything on the wall is a button, and the room changes when you
+						have ridden.
+					</li>
+					<li>
+						<h3>Most useful for planning: Seven stripes</h3>
+						The whole week at once, and any day opens in place.
+					</li>
+					<li>
+						<h3>Best when time is short: Kitchen timer</h3>
+						One turn makes the workout fit. It is the only one where that takes a single move.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps to start</th>
+								<th>Moves to make it 45 min</th>
+								<th>Taps to your last ride</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted these on a phone; one turn or slide counts as one move. Form, this week
+					and the goal are on the first screen in all ten, without scrolling. No people have tested
+					these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s page</h2>
+				<div class="finds four">
+					<div>
+						<h3>The first thing is a banner</h3>
+						<p>
+							It says “Today”, explains the page and links to the library. It never says what today
+							is.
+						</p>
+					</div>
+					<div>
+						<h3>Start is not first</h3>
+						<p>
+							The button sits in the second of five equal cards, below the banner and the form ring.
+						</p>
+					</div>
+					<div>
+						<h3>It speaks in codes</h3>
+						<p>A ring with “TSB”. You need to know the term to know if you are fresh.</p>
+					</div>
+					<div>
+						<h3>It forgets your ride</h3>
+						<p>
+							Come home, open the app, and your ride is not there. You also can’t make today
+							shorter.
+						</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Lead with today</h3>
+						<p>
+							JOIN rebuilt its home screen because the training plan “could feel a bit hidden”. Now
+							readiness, today’s workout and the week come first. All ten do this.
+							<a href="https://join.cc/cycling-tips/join-home-screen-just-got-a-major-upgrade"
+								>JOIN</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>No scrolling, no swiping</h3>
+						<p>
+							“Now have to scroll to find things” and “too much swiping to see data” are typical
+							complaints about Garmin’s new home page. Here everything fits one screen.
+							<a
+								href="https://forums.garmin.com/apps-software/mobile-apps-web/f/garmin-connect-mobile-ios/369396/garmin-connect-mobile-updated-home-page"
+								>Garmin forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Know when it is done</h3>
+						<p>
+							Zwift riders complained that a finished workout still showed as “Next Up” a day later.
+							So every page here has an after-your-ride version.
+							<a
+								href="https://forums.zwift.com/t/personalized-recommendations-beta-november-2025/659224"
+								>Zwift forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Let me make it easier</h3>
+						<p>
+							The same riders want “harder” and “easier”, not only longer or shorter. Time and
+							effort can both be changed here.
+							<a
+								href="https://forums.zwift.com/t/personalized-recommendations-beta-november-2025/659224"
+								>Zwift forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Fewer numbers, more meaning</h3>
+						<p>
+							Oura cut five tabs to three because members had to sift through too many data points.
+							It compares its Today tab to a front page.
+							<a href="https://ouraring.com/blog/new-oura-app-experience/">Oura</a>
+						</p>
+					</div>
+					<div>
+						<h3>Length beats dials</h3>
+						<p>
+							People see length and position without thinking about it. Bars and hills use that;
+							none of the ten has a gauge for form.
+							<a href="https://www.nngroup.com/articles/dashboards-preattentive/">NN/g</a>
+						</p>
+					</div>
+					<div>
+						<h3>Show the next step</h3>
+						<p>
+							A design critique praises Citymapper because the next action is visible: “Get me home”
+							is one button. Every page here has one big button.
+							<a href="https://ixd.prattsi.org/2026/09/design-critique-citymapper/"
+								>Pratt Institute</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Rest is part of it</h3>
+						<p>
+							Gentler Streak won an Apple Design Award in 2024 with rest built into its streak. So a
+							rest day here is a real page, not an empty one.
+							<a href="https://developer.apple.com/news/?id=3m0ht22s">Apple Developer</a>
+						</p>
+					</div>
+					<div>
+						<h3>One screen can hold a lot</h3>
+						<p>
+							CARROT Weather’s main goal was all important details on one screen, and a reviewer
+							found it did not feel crowded.
+							<a href="https://www.macstories.net/reviews/carrot-weather-40-simply-delightful/"
+								>MacStories</a
+							>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					Forum posts show what bothers some riders, not how many. For Gentler Streak, Citymapper,
+					CARROT and NN/g I read search summaries, not the full articles.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<ul class="needs four">
+					<li>
+						<h3>Ready in the app</h3>
+						<p>
+							The next session, this week against the plan, form over all sports, the goal and your
+							activities.
+						</p>
+					</li>
+					<li>
+						<h3>Changing today is new</h3>
+						<p>
+							Only the AI advisor can swap a planned session now. You need a button for it that does
+							the same, with undo.
+						</p>
+					</li>
+					<li>
+						<h3>Two ideas need more</h3>
+						<p>
+							The bike room’s “Outside” needs a direct way into an outside ride. Two doors needs a
+							run suggestion on days without one.
+						</p>
+					</li>
+					<li>
+						<h3>Left out or still to do</h3>
+						<p>
+							Your streak is on none of the ten. Dark mode, the nine colour schemes and a missed
+							workout are not designed.
+						</p>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="state" aria-label="Situation">
+					<option value="ready">Before your ride</option>
+					<option value="done">After your ride</option>
+					<option value="rest">Rest day</option>
+					<option value="new">First visit</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'todays-road',
+						'Today’s road',
+						'Today’s workout is the road ahead; drag the rider',
+						'Your coach posters',
+						'1',
+						'3',
+						'1',
+						'Seeing how hard today is, at a glance',
+						'Close to the coach page on a hard day'
+					],
+					[
+						'say-it',
+						'Say it',
+						'One plain sentence; tap a word to change it',
+						'Talking to a friend',
+						'1',
+						'2',
+						'1',
+						'Understanding everything without any chart',
+						'No picture of the workout'
+					],
+					[
+						'traffic-light',
+						'Traffic light',
+						'Green is go, amber is easy, red is rest',
+						'The street',
+						'1',
+						'3',
+						'1',
+						'Deciding whether to train at all',
+						'Green for “hard” can feel pushy'
+					],
+					[
+						'the-bike-room',
+						'The bike room',
+						'Your bike is ready; the wall holds the rest',
+						'Your own garage',
+						'1',
+						'3',
+						'1',
+						'Charm; people will show it to others',
+						'A picture you see every day must stay fresh'
+					],
+					[
+						'tear-off',
+						'Tear-off',
+						'A paper calendar; swipe to the next day',
+						'The kitchen wall',
+						'1',
+						'3',
+						'3',
+						'Being instantly familiar',
+						'Shows one day at a time'
+					],
+					[
+						'kitchen-timer',
+						'Kitchen timer',
+						'Turn the dial to the time you have',
+						'A kitchen timer',
+						'1',
+						'1',
+						'Via calendar',
+						'Days when your plans change',
+						'Asks a question before it gives an answer'
+					],
+					[
+						'seven-stripes',
+						'Seven stripes',
+						'The week in colour; the open stripe is today',
+						'Paul Smith stripes',
+						'1',
+						'3',
+						'1',
+						'Seeing and opening the whole week',
+						'Bright; seven colours are a lot'
+					],
+					[
+						'departures',
+						'Departures',
+						'What leaves next, all the way to your goal',
+						'Train stations',
+						'1',
+						'3',
+						'1',
+						'Looking ahead to what is coming',
+						'More text than picture'
+					],
+					[
+						'two-doors',
+						'Two doors',
+						'Ride or run; tap a half to open it',
+						'Your bottle page colours',
+						'1',
+						'3',
+						'Via calendar',
+						'People who do both sports',
+						'Half a screen wasted if you never run'
+					],
+					[
+						'tiles',
+						'Tiles',
+						'One big tile for today, four small ones',
+						'Apple widgets',
+						'1',
+						'3',
+						'1',
+						'Everything visible; easy to extend',
+						'Looks the most like other apps'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'ready' };
+				const address = () => `${file(at)}?state=${picked.state}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>
