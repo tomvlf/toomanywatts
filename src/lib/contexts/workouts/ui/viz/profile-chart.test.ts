@@ -5,7 +5,7 @@ import type {
 	WorkoutProfileDto,
 	Zone
 } from '../../application/queries/workout-profile';
-import { axisRange, formatValue, hoverText, nearestSample, targetSeries } from './profile-chart';
+import { formatValue, nearestSample } from './profile-chart';
 
 const sample = (t: number, value: number | null, zone: Zone | null = null): ProfileSample => ({
 	t,
@@ -58,37 +58,6 @@ const ride: WorkoutProfileDto = {
 	]
 };
 
-const longProfile = (seconds: number, value: number | null): WorkoutProfileDto => ({
-	...ride,
-	seconds,
-	samples: Array.from({ length: seconds }, (_, t) => sample(t, value, value === null ? null : 4))
-});
-
-it('holds the last target to the full duration so the final block visibly ends', () => {
-	const series = targetSeries(ride);
-	expect(series.capped).toBe(false);
-	expect(series.t.at(-1)).toBe(300);
-	expect(series.value.at(-1)).toBe(100);
-	expect(series.t).toHaveLength(301);
-});
-
-it('downsamples long workouts with LTTB and always reaches the end', () => {
-	const series = targetSeries(longProfile(5000, 80), 500);
-	expect(series.capped).toBe(true);
-	expect(series.t.length).toBeLessThanOrEqual(501);
-	expect(series.t.at(-1)).toBe(5000);
-	// The cap never invents values: every point is an original sampled second.
-	for (const t of series.t) expect(t % 1).toBe(0);
-});
-
-it('falls back to a uniform stride when there is no shape to preserve', () => {
-	const series = targetSeries(longProfile(4000, null), 500);
-	expect(series.capped).toBe(true);
-	expect(series.t.length).toBeLessThanOrEqual(501);
-	expect(series.t.at(-1)).toBe(4000);
-	expect(series.value.every((value) => value === null)).toBe(true);
-});
-
 it('formats values per axis', () => {
 	expect(formatValue(ride, 100)).toBe('100%');
 	const paceRun = { ...ride, axis: 'pace' as const, sport: 'run' };
@@ -99,36 +68,11 @@ it('formats values per axis', () => {
 	expect(formatValue(hrRun, 160)).toBe('160 bpm');
 });
 
-it('resolves the fixed y range', () => {
-	// Percent rides leave headroom above the Z7 floor; the range top matches the band edge.
-	const range = axisRange(ride);
-	expect(range[0]).toBe(0);
-	expect(range[1]).toBeCloseTo(151 * 1.15, 6);
-	// Paces invert: the slowest pace sits at the bottom, the fastest on top.
-	const pace = {
-		...ride,
-		axis: 'pace' as const,
-		bands: [],
-		samples: [sample(0, 240), sample(1, 300)]
-	};
-	const paceRange = axisRange(pace);
-	expect(paceRange[0]).toBeCloseTo(324, 6);
-	expect(paceRange[1]).toBeCloseTo(220.8, 6);
-	// Empty profiles keep a sane, honest range instead of NaN; bands still place the top.
-	const empty = axisRange({ ...ride, samples: [] });
-	expect(empty[0]).toBe(0);
-	expect(empty[1]).toBeCloseTo(151 * 1.15, 6);
-	expect(axisRange({ ...pace, samples: [] })).toEqual([600, 240]);
-});
-
 it('finds the nearest prescribed second for the hover readout', () => {
 	const found = nearestSample(ride, 125);
 	expect(found).toMatchObject({ t: 125, value: 100, zone: 4 });
 	expect(nearestSample(ride, 0)).toMatchObject({ t: 0, value: 50, zone: 1 });
-	expect(hoverText(ride, found)).toBe('2:05 · 100% · Z4');
-	expect(hoverText(ride, null)).toBe('');
 	const gap = { ...ride, samples: [sample(0, null), sample(10, 60)] };
-	expect(hoverText(gap, nearestSample(gap, 0))).toBe('0:00 · --');
 	// Equidistant seconds read the earlier one.
 	expect(nearestSample(gap, 5)).toMatchObject({ t: 0 });
 	expect(nearestSample({ ...ride, samples: [] }, 5)).toBeNull();

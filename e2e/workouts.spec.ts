@@ -31,9 +31,13 @@ test('create a run on mobile, correct the pace and reopen both targets', async (
 	await page.getByLabel('Minutes').fill('10');
 	await page.getByLabel('Fastest').fill('6:15');
 	await page.getByLabel('Slowest').fill('5:00');
+	// The picture has only complete steps; the wrong pace is not one.
+	const picture = page.getByRole('img', { name: 'The workout so far' });
+	await expect(picture.locator('path')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page.locator('form').getByRole('alert')).toContainText('fastest first');
 	await page.getByLabel('Fastest').fill('4:30');
+	await expect(picture.locator('path')).toHaveCount(1);
 	await page.getByRole('button', { name: 'Add step' }).click();
 	const second = page.getByRole('group', { name: 'Step 2' });
 	await second.getByLabel('Minutes').fill('3');
@@ -52,7 +56,7 @@ test('create a run on mobile, correct the pace and reopen both targets', async (
 	await expect(page).toHaveURL(/\/workout\/[^/]+$/);
 	await expect(page.getByRole('heading', { name: 'Lakeside loops' })).toBeVisible();
 	await page.reload();
-	await expect(page.getByText('Run · 13 min')).toBeVisible();
+	await expect(page.getByRole('main')).toContainText(/Run\s*Time\s*13 min/);
 	await expect(page.getByRole('main').getByRole('listitem')).toHaveText([
 		/10 min.*4:30–5:00 min\/km/,
 		/3 min.*115–130 bpm/
@@ -166,8 +170,7 @@ test('library search reads effort, time and load, and works by keyboard on mobil
 	await field.fill('load 60');
 	await field.press('Enter');
 	await expect(page).toHaveURL(/\/workout\/library/);
-	const load = page.getByRole('region', { name: 'Training load' });
-	await expect(load).toContainText(/TSS at threshold\s*(5[5-9]|6[0-5])\b/);
+	await expect(page.getByRole('main')).toContainText(/Load\s*(5[5-9]|6[0-5])\b/);
 });
 
 test('workout detail shows the target profile chart and calibrated load', async ({ page }) => {
@@ -178,18 +181,16 @@ test('workout detail shows the target profile chart and calibrated load', async 
 	const pick = page.getByRole('region', { name: 'Workouts' }).getByRole('link').first();
 	const pickedLoad = /(\d+) load/.exec(await pick.innerText())![1]!;
 	await pick.click();
-	await expect(page.getByRole('region', { name: 'Power profile' })).toBeVisible();
-	await expect(page.locator('canvas').first()).toBeVisible();
+	const chart = page.getByRole('slider', { name: /target profile/ });
+	await expect(chart.locator('svg')).toBeVisible();
 
-	const load = page.getByRole('region', { name: 'Training load' });
-	await expect(load).toContainText(new RegExp(`TSS at threshold\\s*${pickedLoad}\\b`));
-	await expect(load.getByText('Intensity factor')).toBeVisible();
-	// The structure stages carry the chart's text alternative: zones named, not only coloured.
-	const steps = page.getByRole('region', { name: 'Workout structure' });
+	await expect(page.getByRole('main')).toContainText(new RegExp(`Load\\s*${pickedLoad}\\b`));
+	await expect(page.getByText('Intensity factor')).toBeVisible();
+	// The steps carry the chart's text alternative: zones named, not only coloured.
+	const steps = page.getByRole('region', { name: 'Steps' });
 	await expect(steps.getByRole('listitem').first()).toContainText(/\d+:\d{2}.*Z\d \w/);
 	await expect(page.getByRole('table')).toHaveCount(0);
 	// The readout works from the keyboard as a slider over the workout's time.
-	const chart = page.getByRole('slider', { name: /target profile/ });
 	await chart.focus();
 	await chart.press('ArrowRight');
 	await expect(chart).toHaveAttribute('aria-valuetext', /^0:00 · .+ · Z\d$/);
@@ -202,14 +203,15 @@ test('cached workouts still render when the library chunks are unreachable', asy
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/library');
 	await page.getByRole('region', { name: 'Workouts' }).getByRole('link').first().click();
-	await expect(page.locator('canvas').first()).toBeVisible();
+	const shape = page.getByRole('slider', { name: /target profile/ }).locator('svg');
+	await expect(shape).toBeVisible();
 	const opened = page.url();
 
 	await page.route('**/workouts/*.json.gz', (route) => route.abort());
 	await page.reload();
-	await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
-	await expect(page.locator('canvas').first()).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Workout structure' })).toContainText(/Z\d \w/);
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(shape).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Steps' })).toContainText(/Z\d \w/);
 
 	// The library says what is missing and still lists what is on the device.
 	await page.goto('/library');
@@ -218,7 +220,7 @@ test('cached workouts still render when the library chunks are unreachable', asy
 	await expect(answer.getByRole('link', { name: /Tempo repeats/ })).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	await answer.locator(`a[href="${new URL(opened).pathname}"]`).click();
-	await expect(page.locator('canvas').first()).toBeVisible();
+	await expect(page.getByRole('slider', { name: /target profile/ }).locator('svg')).toBeVisible();
 
 	// Reachable again: trying again brings the library back without a reload.
 	await page.goBack();
@@ -243,7 +245,7 @@ test('workouts pages stay within their 200 KB gzip payload budget', async ({ pag
 	});
 	await page.goto('/workouts');
 	await page.locator('main ul li a').first().click();
-	await expect(page.locator('canvas').first()).toBeVisible();
+	await expect(page.getByRole('slider', { name: /target profile/ }).locator('svg')).toBeVisible();
 
 	const gzip = await import('node:zlib').then((z) => z.gzipSync);
 	const total = bodies.reduce((sum, body) => sum + gzip(body).length, 0);

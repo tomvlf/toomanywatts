@@ -1,7 +1,7 @@
 # Handover: phase 4, the older pages
 
 Written 2026-12-25 for the agent that takes this over. Phases 0 to 3 of [README.md](README.md) are done. Of
-phase 4, Activities and Climbs are done.
+phase 4, everything but Chat is done.
 
 ## State
 
@@ -9,7 +9,7 @@ phase 4, Activities and Climbs are done.
 | ----------------------------- | --------------------------------------------------------------- |
 | Activities, "Blocks and rail" | Done, on the shared frame                                       |
 | Climbs, "Map and list"        | Done at `/climbs`, except the last hill shapes                  |
-| Workout, editor, privacy      | Not started: still the older look                               |
+| Workout, editor, privacy      | Done on `workouts/workout-page`                                 |
 | Chat                          | Waits for the owner to pick one of the five AI coach prototypes |
 
 The plan for Climbs is [climbs-map-and-list](../climbs-map-and-list/README.md); its section 12 has the progress.
@@ -45,7 +45,8 @@ and the second look at the page (dark, 320 px, a phone on its side, offline, no 
    `npm run climbs:index`, and commit `data/climb-heights.json`. The service allows 1,000 requests a day and one a
    second; 2026-12-25 is used up. It resumes from the cache folder. It sends catalog roads only; never send a ridden
    track.
-2. Workout, editor and privacy on the frame. Then photograph all pages side by side in a light and a dark scheme.
+2. The privacy text says the browser talks to Intervals.icu "only when you ask". With a saved key it also syncs by
+   itself (`startIntervalsSync`, every 15 minutes), as AGENTS.md rule 3 allows. The owner decides the wording.
 3. Optional and last: "Want to ride" (plan phase 7). It needs a database change and so a coordinated PR.
 
 ## What was checked
@@ -56,6 +57,9 @@ and the second look at the page (dark, 320 px, a phone on its side, offline, no 
 | One page instead of two: unit tests, `test:agentic`, build, PWA    | Pass                                                                    |
 | One page instead of two: browser tests of climbs, history and menu | 43 passed; 2 failed on the first page load and passed 4 of 4 when rerun |
 | Speed, production build, processor slowed 6 times                  | Moving the map: no task over 50 ms. Opening: up to 113 ms               |
+
+All pages were photographed side by side with those three done, 390 px light and 1392 px dark: only Chat still has the
+older look.
 
 Not tried anywhere: a real phone, Safari, Firefox, the owner's own data. Not looked at: OpenStreetMap tiles on.
 

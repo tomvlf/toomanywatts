@@ -4,7 +4,9 @@
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import { defaultSport } from '$lib/shared-kernel/sports';
-	import { editorSports, draftStep, type DraftStep } from '../application/editor';
+	import BackButton from '$lib/ui/BackButton.svelte';
+	import { draftDrawing, draftStep, editorSports, type DraftStep } from '../application/editor';
+	import WorkoutPicture from './WorkoutPicture.svelte';
 
 	const sports = editorSports();
 	const labels = { pace: 'Pace', hr: 'Heart rate', power: 'Power' };
@@ -15,6 +17,22 @@
 	let steps = $state<DraftStep[]>([{ kind: initial.kinds[0], from: '', to: '' }]);
 	let error = $state('');
 	let saving = $state(false);
+	let ftp = $state<number | null>(null);
+
+	$effect(() => {
+		const { id } = sport;
+		let active = true;
+		void (async () => {
+			const read = await (await application()).readCurrentThresholds(id);
+			if (active) ftp = read.ok ? (read.value.thresholds.ftp ?? null) : null;
+		})();
+		return () => {
+			active = false;
+		};
+	});
+
+	/** The workout so far; a step joins the picture once it is complete. */
+	const drawing = $derived(draftDrawing(sport.id, steps, ftp));
 
 	/** Keep duration but clear values that would change meaning under a different target or sport. */
 	function resetTarget(step: DraftStep, kind: DraftStep['kind']) {
@@ -51,134 +69,207 @@
 	}
 </script>
 
-<form onsubmit={save}>
-	<fieldset disabled={saving}>
-		<div class="row">
-			<label>Workout name <input required bind:value={name} /></label>
-			<label>
-				Sport
-				<select
-					value={sport.id}
-					onchange={(event) => {
-						sport = sports[event.currentTarget.selectedIndex];
-						for (const step of steps)
-							if (!sport.kinds.includes(step.kind)) resetTarget(step, sport.kinds[0]);
-					}}
-				>
-					{#each sports as option (option.id)}
-						<option value={option.id}>{option.label}</option>
-					{/each}
-				</select>
-			</label>
-		</div>
-		{#each steps as step, index (step)}
-			<fieldset>
-				<legend>Step {index + 1}</legend>
-				<div class="row">
-					<label>
-						Minutes
-						<input
-							type="number"
-							min="0"
-							step="any"
-							inputmode="decimal"
-							required
-							bind:value={step.minutes}
-						/>
-					</label>
-					<label>
-						Target
-						<select
-							value={step.kind}
-							onchange={(event) =>
-								resetTarget(step, sport.kinds[event.currentTarget.selectedIndex])}
-						>
-							{#each sport.kinds as kind (kind)}
-								<option value={kind}>{labels[kind]}</option>
-							{/each}
-						</select>
-					</label>
-					{#if step.kind === 'pace'}
-						<label>Fastest (m:ss/km) <input required bind:value={step.from} /></label>
-						<label>Slowest (m:ss/km) <input required bind:value={step.to} /></label>
-					{:else if step.kind === 'hr'}
+<div class="editor-page">
+	<div class="picture">
+		<div class="tools"><BackButton href={resolve('/library')} /></div>
+		<WorkoutPicture
+			{drawing}
+			label="The workout so far"
+			threshold={sport.id === 'ride' && ftp ? `FTP ${Math.round(ftp)} W` : 'Threshold'}
+		/>
+	</div>
+	<form onsubmit={save}>
+		<h1>Workout editor</h1>
+		<fieldset disabled={saving}>
+			<div class="row">
+				<label>Workout name <input required bind:value={name} /></label>
+				<label>
+					Sport
+					<select
+						value={sport.id}
+						onchange={(event) => {
+							sport = sports[event.currentTarget.selectedIndex];
+							for (const step of steps)
+								if (!sport.kinds.includes(step.kind)) resetTarget(step, sport.kinds[0]);
+						}}
+					>
+						{#each sports as option (option.id)}
+							<option value={option.id}>{option.label}</option>
+						{/each}
+					</select>
+				</label>
+			</div>
+			{#each steps as step, index (step)}
+				<fieldset class="step">
+					<legend>Step {index + 1}</legend>
+					<div class="row">
 						<label>
-							Minimum (bpm) <input required inputmode="numeric" bind:value={step.from} />
+							Minutes
+							<input
+								type="number"
+								min="0"
+								step="any"
+								inputmode="decimal"
+								required
+								bind:value={step.minutes}
+							/>
 						</label>
-						<label>Maximum (bpm) <input required inputmode="numeric" bind:value={step.to} /></label>
-					{:else}
-						<label>Power (W) <input required inputmode="numeric" bind:value={step.from} /></label>
+						<label>
+							Target
+							<select
+								value={step.kind}
+								onchange={(event) =>
+									resetTarget(step, sport.kinds[event.currentTarget.selectedIndex])}
+							>
+								{#each sport.kinds as kind (kind)}
+									<option value={kind}>{labels[kind]}</option>
+								{/each}
+							</select>
+						</label>
+						{#if step.kind === 'pace'}
+							<label>Fastest (m:ss/km) <input required bind:value={step.from} /></label>
+							<label>Slowest (m:ss/km) <input required bind:value={step.to} /></label>
+						{:else if step.kind === 'hr'}
+							<label>
+								Minimum (bpm) <input required inputmode="numeric" bind:value={step.from} />
+							</label>
+							<label>
+								Maximum (bpm) <input required inputmode="numeric" bind:value={step.to} />
+							</label>
+						{:else}
+							<label>Power (W) <input required inputmode="numeric" bind:value={step.from} /></label>
+						{/if}
+					</div>
+					{#if steps.length > 1}
+						<button type="button" class="remove" onclick={() => steps.splice(index, 1)}>
+							Remove step {index + 1}
+						</button>
 					{/if}
-				</div>
-				{#if steps.length > 1}
-					<button type="button" class="secondary" onclick={() => steps.splice(index, 1)}>
-						Remove step {index + 1}
-					</button>
-				{/if}
-			</fieldset>
-		{/each}
-		{#if error}<p role="alert">{error}</p>{/if}
-		<div class="actions">
-			<button
-				type="button"
-				class="secondary"
-				onclick={() => steps.push({ kind: sport.kinds[0], from: '', to: '' })}
-			>
-				Add step
-			</button>
-			<button type="submit">{saving ? 'Saving…' : 'Save workout'}</button>
-		</div>
-	</fieldset>
-</form>
+				</fieldset>
+			{/each}
+			{#if error}<p role="alert">{error}</p>{/if}
+			<div class="actions">
+				<button
+					type="button"
+					class="go quiet"
+					onclick={() => steps.push({ kind: sport.kinds[0], from: '', to: '' })}
+				>
+					Add step
+				</button>
+				<button type="submit" class="go">{saving ? 'Saving…' : 'Save workout'}</button>
+			</div>
+		</fieldset>
+	</form>
+</div>
 
 <style>
+	.editor-page {
+		flex: 1 0 auto;
+		display: flex;
+		flex-direction: column;
+		margin-inline: 0;
+		background: var(--color-surface);
+	}
+	.picture {
+		position: relative;
+		flex: none;
+		height: clamp(11rem, 30dvh, 20rem);
+	}
+	.tools {
+		position: absolute;
+		z-index: 1;
+		inset: 0.75rem auto auto 1rem;
+	}
+	form {
+		padding: 1.25rem 1.25rem 2rem;
+	}
+	h1 {
+		margin: 0 0 1rem;
+		font-size: 1.625rem;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+		line-height: 1.2;
+	}
 	fieldset {
 		min-inline-size: 0;
-		border: 0;
 		margin: 0;
 		padding: 0;
+		border: 0;
 	}
-	fieldset fieldset {
+	.step {
 		margin-top: 1.5rem;
-		border-top: 1px solid var(--color-border-soft);
-		padding-top: 0.5rem;
 	}
 	legend {
+		margin-bottom: 0.5rem;
+		padding: 0;
+		font-size: 1.0625rem;
 		font-weight: 700;
-		padding-right: 1rem;
 	}
 	.row {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.75rem;
 	}
 	label {
 		display: grid;
 		gap: 0.25rem;
 		min-width: 0;
-	}
-	select {
-		font: inherit;
-		padding: 0.6rem 0.9rem;
-		border-radius: 0.75rem;
-		border: 1px solid var(--color-control-border);
-		background: var(--color-surface);
-		color: inherit;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
 	}
 	input,
 	select {
-		min-width: 0;
+		box-sizing: border-box;
 		width: 100%;
+		min-width: 0;
+		min-height: 48px;
+		color: var(--color-text);
+		font-size: 1rem;
 	}
-	.secondary {
-		background: transparent;
-		color: var(--action);
+	select {
+		padding: 0.6rem 0.9rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+		font-family: inherit;
+	}
+	.remove {
+		min-height: 44px;
+		margin-top: 0.25rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-muted);
+		font: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	.actions {
-		margin-top: 1.5rem;
-		display: flex;
-		justify-content: space-between;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 		gap: 0.75rem;
+		margin-top: 1.5rem;
+	}
+	.actions .go {
+		padding-inline: 0.75rem;
+	}
+	@media (min-width: 900px) {
+		.editor-page {
+			flex: 1;
+			flex-direction: row;
+			min-height: 0;
+		}
+		.picture {
+			flex: 1;
+			height: auto;
+			min-width: 0;
+		}
+		form {
+			flex: 0 0 26rem;
+			box-sizing: border-box;
+			overflow-y: auto;
+			padding: 1.75rem 1.75rem 2rem;
+		}
 	}
 </style>

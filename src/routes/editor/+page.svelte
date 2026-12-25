@@ -1,10 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import BackButton from '$lib/ui/BackButton.svelte';
-	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
+	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import WorkoutEditor from '$lib/contexts/workouts/ui/WorkoutEditor.svelte';
+
+	onMount(() => {
+		setBleed(true);
+		return () => setBleed(false);
+	});
 </script>
 
-<BackButton href={resolve('/library')} />
-<h1 class="visually-hidden">Workout editor</h1>
 <WorkoutEditor />

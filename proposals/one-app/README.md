@@ -70,7 +70,7 @@ Checks in `tests/agentic/`: no `font-family` and no `@fontsource` import outside
 3. **Thread** (built): activity to its climbs, its planned ride and its week; climb to its rides; heatmap to the rides on a
    road; after Save ride, the week's total beside the result. Also a done workout in the calendar to its ride.
 4. **Older pages**: Activities as `activities-blocks-and-rail` (built; its ride and run colors stay, they name a sport),
-   then `climbs-map-and-list` (built). Open work: [handover](handover-phase-4.md). Then workout, chat (after the pick), editor, privacy.
+   then `climbs-map-and-list` (built). Open work: [handover](handover-phase-4.md). Workout, editor and privacy (built). Chat waits for the pick.
 
 Each phase: photograph all pages side by side, not only the changed one, in a light and a dark scheme.
 

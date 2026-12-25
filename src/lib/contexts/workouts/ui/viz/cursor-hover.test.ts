@@ -5,7 +5,7 @@ import type {
 	WorkoutProfileDto,
 	Zone
 } from '../../application/queries/workout-profile';
-import { cursorHover } from './chart-config';
+import { cursorHover } from './profile-chart';
 
 const sample = (t: number, value: number | null, zone: Zone | null = null): ProfileSample => ({
 	t,
@@ -48,7 +48,6 @@ const ride = profile([
 describe('cursorHover', () => {
 	it('is empty without a cursor time', () => {
 		expect(cursorHover(ride, null)).toBe('');
-		expect(cursorHover(ride, undefined)).toBe('');
 	});
 
 	it('is empty when the profile has no samples', () => {

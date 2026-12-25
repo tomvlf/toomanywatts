@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
+import { SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { StepTarget, WorkoutStep } from './dto';
+import { sampleWorkoutProfile } from '../domain/services/profile';
 import { targetKinds } from '../domain/services/targets';
+import { drawingOf, type WorkoutDrawing } from './queries/profile-blocks';
 
 /** Project the same target rules used at save time into the editor's sport and target menus. */
 export function editorSports(registry: SportRegistry = SPORTS) {
@@ -43,4 +45,22 @@ export function draftStep({ minutes, kind, from, to }: DraftStep): WorkoutStep {
 				? { kind, min: integer(from), max: integer(to) }
 				: { kind, watts: integer(from) };
 	return { minutes: minutes ?? NaN, target };
+}
+
+/**
+ * The draft as it can be drawn now. A step appears once its minutes and target are complete;
+ * until then it is left out, never guessed.
+ */
+export function draftDrawing(
+	sportId: SportId,
+	drafts: readonly DraftStep[],
+	ftp: number | null,
+	registry: SportRegistry = SPORTS
+): WorkoutDrawing {
+	const sport = registry[sportId];
+	const sample = (steps: readonly WorkoutStep[]) =>
+		sampleWorkoutProfile({ id: 'draft', name: 'Draft', sport: sportId, steps }, sport, { ftp });
+	const ready = drafts.map(draftStep).filter((step) => sample([step]).ok);
+	const profile = sample(ready);
+	return profile.ok ? drawingOf(profile.value, ftp) : { blocks: [], ofThreshold: false };
 }

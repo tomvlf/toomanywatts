@@ -7,6 +7,9 @@ import type { EffortBlock } from '$lib/shared-kernel/effort';
 const lift = (percent: number) =>
 	percent <= 120 ? (percent / 120) * 0.8 : 0.8 + 0.2 * Math.min(1, (percent - 120) / 100);
 
+/** Where threshold lies, as a share of the drawing's height. */
+export const THRESHOLD_HEIGHT = lift(100);
+
 const round = (value: number) => Math.round(value * 10) / 10;
 
 export const zoneFill = (zone: number | null) =>

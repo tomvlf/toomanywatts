@@ -57,14 +57,14 @@ publishes `WorkoutAdded` only after verifying the stored row.
   per-step segments for tiles. Zones use the calibrated floors (%FTP for rides, % of threshold
   speed for runs). Missing athlete FTP keeps rides on the % threshold axis; runs with pace
   targets invert the axis (faster up) and never invent watts or paces. Invalid or uninterpretable
-  steps fail the profile instead of being smoothed. The detail page renders profiles as a
-  dependency-free Canvas 2D stepped target area with zone bands (LTTB-capped points, honest axis);
-  the calendar uses compact block tiles (`WorkoutTile`).
-- Workout detail pages use the reference workout-layout: a hero metrics row, one large
-  session-shape profile, and coach/structure cards. Ride profiles render zone-colored interval
-  bars whose width follows duration and height follows target intensity; prescribed cadence
-  appears as a separate stacked metric chart and in structure stages. Cadence is optional
-  metadata from ZWO/SWF sources; missing cadence stays null and `Self-selected`, never zero.
+  steps fail the profile instead of being smoothed. The calendar uses
+  compact block tiles (`WorkoutTile`).
+- The workout page (`ui/WorkoutDetailPage.svelte`) draws the profile large with `WorkoutPicture`, the same
+  drawing the lists show small (`drawingOf`): heights are a share of threshold, or of the workout's
+  hardest step when there is no threshold. The picture is a keyboard slider over the time, and the step
+  under it stands out in the list. `stepRows` folds repeats and even staircases into one row. The editor
+  draws the complete steps of the draft the same way (`draftDrawing`). Cadence is optional metadata from
+  ZWO/SWF sources; without it nothing is shown, never zero.
 - `/library` (`ui/library/`) asks for a length and an effort and answers with one pick and more rows
   (`pickWorkouts`); search and Yours (recent, saved, own, basics) are dialogs. `ReadLibrary` serves
   it and turns the stored `Ride`/`Run` labels into sport IDs, because the page filters on those.
