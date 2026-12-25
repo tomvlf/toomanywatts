@@ -2,14 +2,8 @@
 import { err, ok } from '$lib/shared-kernel/types';
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { StoredTrack, Track } from '../../domain/model';
-import type {
-	TrackCensus,
-	TrackCensusReader,
-	TrackLines,
-	TrackLinesReader,
-	TrackRepository
-} from '../../domain/ports';
-import { encodeTrack, trackCensusOf, trackLinesOf, upgradeTrackRow } from '../acl/polyline';
+import type { TrackLines, TrackLinesReader, TrackRepository } from '../../domain/ports';
+import { encodeTrack, trackLinesOf, upgradeTrackRow } from '../acl/polyline';
 
 /**
  * Rows per page of the lines read. A stored hour at 1 Hz deserializes in about 3 ms on a
@@ -65,34 +59,6 @@ export function trackLinesReader(store: RecordStorePort<StoredTrack>): TrackLine
 				for (const row of rows) lines.push(trackLinesOf(row));
 				if (rows.length < TRACK_LINES_PAGE_ROWS) return lines;
 				after = rows[rows.length - 1].id;
-			}
-		}
-	};
-}
-
-/**
- * The saved tracks' census, page by page in ID order like the lines read. Nothing is
- * decoded, and the read stops at the first saved track with a measured altitude, so only
- * a history without any altitude is read to its end.
- */
-export function trackCensusReader(store: RecordStorePort<StoredTrack>): TrackCensusReader {
-	return {
-		async census() {
-			try {
-				let census: TrackCensus = 'none';
-				let after: string | null = null;
-				for (;;) {
-					const rows = await store.listAfter(after, TRACK_LINES_PAGE_ROWS);
-					for (const row of rows) {
-						const share = trackCensusOf(row);
-						if (share === 'measured') return ok(share);
-						if (share === 'unmeasured') census = share;
-					}
-					if (rows.length < TRACK_LINES_PAGE_ROWS) return ok(census);
-					after = rows[rows.length - 1].id;
-				}
-			} catch (error) {
-				return err(`Cannot read the saved tracks: ${String(error)}`);
 			}
 		}
 	};

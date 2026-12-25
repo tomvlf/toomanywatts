@@ -32,7 +32,6 @@ const PAGES: readonly (readonly [path: string, reads: HistoryReads])[] = [
 	['/time-machine', { summaries: 1, 'activities in full': 1 }],
 	['/climbs', { 'climb outlines': 1 }],
 	['/climbs/track-year-0:16-73', once],
-	['/named-climbs', {}],
 	['/heatmap', {}],
 	['/library', {}],
 	['/player', { 'climb outlines': 1 }],

@@ -13,9 +13,7 @@ serves map overviews (the analysis heatmap): every track's stored polylines and 
 read four rows per page and never decoded, so the consumer decodes off the main thread; a
 legacy decoded row is encoded on read. TrackStartReader serves every track's start time from
 the `identity` index keys alone, never a row (named-climb pass dates); a track missing from
-the index has no entry and is read whole by the caller. TrackCensusReader tells empty states
-whether any saved track exists and whether one carries altitude, from the same four-row pages
-without decoding a point, stopping at the first saved track with altitude. Start one tracking
+the index has no entry and is read whole by the caller. Start one tracking
 accumulator per session. The stream supplies timestamped GeoFixes; the
 worker drops kinematically impossible fixes (spikes), marks a persistent displacement as a
 teleport split instead of bridging it, downsamples bursts to ~1 Hz and never assumes missing

@@ -10,7 +10,7 @@ import {
 import { MemoryRecordingRepository } from '../../domain/memory';
 import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../domain/ports';
 import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
-import { getNamedClimb, getNamedClimbs } from './named-climbs';
+import { getNamedClimb } from './named-climbs';
 
 const entry: ClimbCatalogEntry = {
 	id: 'osm:test',
@@ -97,22 +97,24 @@ describe('named-climb projections', () => {
 				coverage: 1
 			}
 		]);
-		const query = getNamedClimbs({
+		const query = getNamedClimb({
 			catalog: memoryNamedClimbCatalog([entry]),
 			attempts,
-			...tracksOf([track])
+			...tracksOf([track]),
+			recordings
 		});
-		expect(await query()).toMatchObject({
+		expect(await query('osm:test')).toMatchObject({
 			ok: true,
-			value: [
-				{
+			value: {
+				catalog: {
 					id: 'osm:test',
 					name: 'Test climb',
+					published: { gainM: 90 },
 					timesRidden: 1,
 					bestTimeMs: 300_000,
 					lastRiddenMs: 50_000
 				}
-			]
+			}
 		});
 	});
 
@@ -139,10 +141,6 @@ describe('named-climb projections', () => {
 			null
 		]);
 		expect(detail.ok && detail.value?.catalog.lastRiddenMs).toBe(70_000);
-		expect(await getNamedClimbs(deps)()).toMatchObject({
-			ok: true,
-			value: [{ lastRiddenMs: 70_000 }]
-		});
 		expect(read).toEqual([]);
 	});
 
@@ -196,7 +194,6 @@ describe('named-climb projections', () => {
 		};
 		const failure = { ok: false, error: 'Reading the track start times failed.' };
 		expect(await getNamedClimb({ ...deps, recordings })('osm:test')).toEqual(failure);
-		expect(await getNamedClimbs(deps)()).toEqual(failure);
 	});
 
 	it('reports an unridden catalog climb and returns a detail without invented attempts', async () => {
@@ -205,13 +202,12 @@ describe('named-climb projections', () => {
 			attempts: memoryNamedClimbAttemptRepository(),
 			...tracksOf([])
 		};
-		expect(await getNamedClimbs(deps)()).toMatchObject({
-			ok: true,
-			value: [{ timesRidden: 0, bestTimeMs: null, lastRiddenMs: null }]
-		});
 		expect(await getNamedClimb({ ...deps, recordings })('osm:test')).toMatchObject({
 			ok: true,
-			value: { catalog: { timesRidden: 0 }, attempts: [] }
+			value: {
+				catalog: { timesRidden: 0, bestTimeMs: null, lastRiddenMs: null },
+				attempts: []
+			}
 		});
 	});
 
@@ -225,11 +221,12 @@ describe('named-climb projections', () => {
 			}
 		};
 		expect(
-			await getNamedClimbs({
+			await getNamedClimb({
 				catalog,
 				attempts: memoryNamedClimbAttemptRepository(),
-				...tracksOf([])
-			})()
+				...tracksOf([]),
+				recordings
+			})('osm:test')
 		).toEqual({ ok: false, error: 'Named-climb catalog unavailable offline.' });
 	});
 
@@ -262,29 +259,28 @@ describe('named-climb projections', () => {
 			attempts,
 			...tracksOf([track])
 		};
-		expect(await getNamedClimbs(deps)()).toMatchObject({
-			ok: true,
-			value: [{ timesRidden: 2, bestTimeMs: 300_000 }]
-		});
 		const detail = await getNamedClimb({ ...deps, recordings })('osm:test');
+		expect(detail.ok && detail.value?.catalog).toMatchObject({
+			timesRidden: 2,
+			bestTimeMs: 300_000
+		});
 		expect(detail.ok && detail.value?.attempts.map(({ joinedM }) => joinedM).sort()).toEqual([
 			0, 200
 		]);
 	});
 
 	it('marks a climb the athlete named, so its length is not called published', async () => {
-		const query = getNamedClimbs({
+		const query = getNamedClimb({
 			catalog: memoryNamedClimbCatalog([
 				entry,
 				{ ...entry, id: 'athlete:g', name: 'Kerkhofstraat', source: 'athlete', licence: null }
 			]),
 			attempts: memoryNamedClimbAttemptRepository(),
-			...tracksOf([])
+			...tracksOf([]),
+			recordings
 		});
-		const result = await query();
-		expect(result.ok && result.value.map(({ name, own }) => ({ name, own }))).toEqual([
-			{ name: 'Kerkhofstraat', own: true },
-			{ name: 'Test climb', own: false }
-		]);
+		const [own, published] = [await query('athlete:g'), await query('osm:test')];
+		expect(own.ok && own.value?.catalog.own).toBe(true);
+		expect(published.ok && published.value?.catalog.own).toBe(false);
 	});
 });

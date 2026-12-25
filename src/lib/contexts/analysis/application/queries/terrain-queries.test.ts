@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	getClimb,
-	getClimbAttempts,
-	getClimbOverview,
-	getClimbs,
-	getRideClimbs,
-	readClimbs
-} from './climbs';
+import { getClimb, getClimbAttempts, getClimbs, getRideClimbs, readClimbs } from './climbs';
 import { readSegmentHistory, readSegments } from './segments';
 import { exportClimbsCsv } from './export-climbs-csv';
 import {
@@ -19,12 +12,7 @@ import {
 	type StoredNamedClimbAttempt
 } from '../../domain/ports';
 import type { StoredClimb } from '../../domain/terrain/rows';
-import {
-	memoryTrackCensus,
-	memoryTrackRepository,
-	type Track,
-	type TrackCensusReader
-} from '$lib/contexts/outdoor/domain/ports';
+import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
 import { err, ok } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository, memoryRecordingSamples } from '../../domain/memory';
 
@@ -268,73 +256,8 @@ it('returns climb detail context and the overview rows', async () => {
 	expect(detail.ok && detail.value?.profile?.runs).toHaveLength(1);
 	expect(detail.ok && detail.value?.profile?.bands.length).toBeGreaterThan(0);
 	expect(detail.ok && detail.value && 'surroundingTracks' in detail.value).toBe(false);
-	const overview = await getClimbOverview({ climbs, census: memoryTrackCensus() })();
-	expect(overview.ok && overview.value.climbs).toHaveLength(1);
-});
-
-/** A census that fails the test when read: climbs alone must answer the page. */
-const unreadCensus: TrackCensusReader = {
-	census: async () => {
-		throw new Error('read the tracks although climbs exist');
-	}
-};
-
-describe('climb overview', () => {
-	it('answers table, map and empty state from the climbs without reading tracks', async () => {
-		const rows = [
-			{ ...climb('short', 'track-1'), lengthM: 400 },
-			{ ...climb('long', 'track-1'), startIdx: 60, endIdx: 90, lengthM: 2_000 },
-			{ ...climb('mid', 'track-2'), lengthM: 900 }
-		];
-		const overview = await getClimbOverview({
-			climbs: memoryClimbRepository(rows),
-			census: unreadCensus
-		})({ minDistanceM: 500 });
-		expect(overview).toEqual(
-			ok(
-				expect.objectContaining({
-					total: 3,
-					totalGainM: 60,
-					tracks: 'measured'
-				})
-			)
-		);
-		if (!overview.ok) return;
-		// The table and the map show the same filtered rows, longest first.
-		expect(overview.value.climbs.map((row) => row.id)).toEqual(['long', 'mid']);
-		expect(overview.value.climbs.find((row) => row.id === 'long')?.name).toBe('Climb 2');
-	});
-
-	it('returns every filtered climb, without a cap', async () => {
-		const rows = Array.from({ length: 250 }, (_, index) => climb(`c${index}`, 'track-1'));
-		const overview = await getClimbOverview({
-			climbs: memoryClimbRepository(rows),
-			census: unreadCensus
-		})();
-		expect(overview.ok && overview.value.climbs).toHaveLength(250);
-		expect(overview.ok && overview.value.totalGainM).toBe(250 * 30);
-		expect(overview.ok && 'map' in overview.value).toBe(false);
-	});
-
-	it.each([
-		['none', [] as Track[]],
-		['unmeasured', [{ ...trackFixture('flat'), segments: [] }]],
-		['measured', [trackFixture('hilly')]]
-	] as const)('takes the tracks census only without climbs: %s', async (expected, tracks) => {
-		const overview = await getClimbOverview({
-			climbs: memoryClimbRepository(),
-			census: memoryTrackCensus(tracks)
-		})();
-		expect(overview).toEqual(ok({ climbs: [], total: 0, totalGainM: 0, tracks: expected }));
-	});
-
-	it('reports a failed census instead of claiming no tracks', async () => {
-		const overview = await getClimbOverview({
-			climbs: memoryClimbRepository(),
-			census: { census: async () => err('Cannot read the saved tracks: blocked') }
-		})();
-		expect(overview).toEqual(err('Cannot read the saved tracks: blocked'));
-	});
+	const list = await getClimbs({ climbs })();
+	expect(list.ok && list.value).toHaveLength(1);
 });
 
 describe('climb group collapse', () => {
@@ -378,25 +301,16 @@ describe('climb group collapse', () => {
 		expect(backward.ok && backward.value[0]?.id).toBe('t1:0-50');
 	});
 
-	it('counts groups in total and sums every listed ascent gain in totalGainM', async () => {
+	it('filters on the representative, so a group stays or goes as a whole', async () => {
 		const rows = [
 			ascent('t1:0-50', 't1', 'g1', 800, 63, 180_000),
 			ascent('t2:0-50', 't2', 'g1', 700, 59, null),
 			ascent('t3:0-50', 't3', 'g2', 1200, 120, 300_000)
 		];
-		const overview = await getClimbOverview({
-			climbs: memoryClimbRepository(rows),
-			census: unreadCensus
-		})();
-		expect(overview).toEqual(ok(expect.objectContaining({ total: 2, totalGainM: 63 + 59 + 120 })));
-		// The distance filter drops group g1 (representative 700 m), not just one ascent.
-		const filtered = await getClimbOverview({
-			climbs: memoryClimbRepository(rows),
-			census: unreadCensus
-		})({ minDistanceM: 1000 });
-		expect(filtered).toEqual(ok(expect.objectContaining({ total: 2, totalGainM: 120 })));
-		if (!filtered.ok) return;
-		expect(filtered.value.climbs.map((row) => row.groupId)).toEqual(['g2']);
+		const filtered = await getClimbs({ climbs: memoryClimbRepository(rows) })({
+			minDistanceM: 1000
+		});
+		expect(filtered.ok && filtered.value.map((row) => row.groupId)).toEqual(['g2']);
 	});
 });
 

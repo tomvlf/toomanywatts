@@ -17,10 +17,7 @@ import { namedClimbsInWorker } from '../contexts/analysis/infrastructure/named-c
 import { roadSearchInWorker } from '../contexts/analysis/infrastructure/roads-in-worker';
 import { terrainInWorker } from '../contexts/analysis/infrastructure/terrain-in-worker';
 import { GetTrack } from '../contexts/outdoor/application/use-cases/GetTrack';
-import {
-	trackCensusReader,
-	trackLinesReader
-} from '../contexts/outdoor/infrastructure/repositories/tracks.idb';
+import { trackLinesReader } from '../contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { trackStartReader } from '../contexts/persistence/infrastructure/repositories/track-starts.idb';
 import { type Result, ok } from '../shared-kernel/types';
@@ -70,13 +67,6 @@ export function composeTerrain(bindings: Bindings) {
 		recordings: bindings.recordingRepository,
 		samples: bindings.analysisJobs.samples
 	});
-	// The climbs page reads the climbs once; the tracks only when there is no climb at all.
-	const getClimbOverview = bindings.analysisTerrainQueries.getClimbOverview({
-		climbs: terrain.climbs,
-		namedAttempts: terrain.namedAttempts,
-		athleteClimbs: terrain.athleteClimbs,
-		census: trackCensusReader(recordStore('outdoor.tracks'))
-	});
 	// The activity page's climbs; earlier rides are dated from the tracks' index alone.
 	const getRideClimbs = bindings.analysisTerrainQueries.getRideClimbs({
 		climbs: terrain.climbs,
@@ -103,15 +93,11 @@ export function composeTerrain(bindings: Bindings) {
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
-	const namedDependencies = {
+	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb({
 		catalog: namedCatalog,
 		attempts: terrain.namedAttempts,
 		trackStarts: trackStartReader(),
-		tracks
-	};
-	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
-	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb({
-		...namedDependencies,
+		tracks,
 		recordings: bindings.recordingRepository
 	});
 	// The heatmap reads the saved tracks' stored lines through Outdoor's paged reader, builds
@@ -180,13 +166,11 @@ export function composeTerrain(bindings: Bindings) {
 		/** One of the athlete's own climbs as an indoor course; catalog climbs have no altitude. */
 		getClimbRideProfile,
 		getClimbAttempts,
-		getClimbOverview,
 		climbAtlas,
 		/** The climbs of one ride, each beside the last ascent on an earlier ride. */
 		getRideClimbs,
 		readSegments,
 		readSegmentHistory,
-		getNamedClimbs,
 		getNamedClimb,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** One sport's roads by month, small enough to open the heatmap page with. */

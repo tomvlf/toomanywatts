@@ -127,25 +127,28 @@ section for the feature you are changing.
   stored results back the read-only climb, segment, history and CSV projections
   exposed to the pages, AI and Coaching alike. Its idempotence keeps a rerun from ever
   double-counting a ride.
-- Climb pages consume read-only projections only: `GetClimbs` applies local search,
-  category and distance filters plus sorting; `GetClimb` resolves the profile, and the detail
-  map draws the climb alone with its start and top; `GetClimbAttempts` aggregates measured power, speed and HR for each
-  recurring ride; `GetClimbOverview` returns one entry per climb group, filtered and
-  sorted, that the table and map share (a hill ridden on many rides is listed once, with
-  the group's times climbed and best time beside the representative ascent's stats).
-  Missing samples and
-  unmeasured fields stay null and never become zero. The overview/detail projections do
-  not query a climb catalog, elevation service or remote provider.
+- Climb pages consume read-only projections only: `GetClimbs` lists one entry per climb group, filtered and sorted (a
+  hill ridden on many rides is listed once, with the group's times climbed and best time beside the
+  representative ascent's stats); riding's course picker uses it. `GetClimb` resolves the profile, and the detail
+  map draws the climb alone with its start and top; `GetClimbAttempts` aggregates measured power, speed and HR
+  for each recurring ride. Missing samples and unmeasured fields stay null and never become zero. No projection
+  asks an elevation service or remote provider.
 - `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own
   ride, from its foot to its top, resampled on the shared 10 m grid (`shared-kernel/elevation-profile`).
   Distance accrues only between consecutive fixes. It is refused when the climb, its track or two
   measured altitudes are missing; catalog climbs carry no altitude and are never offered.
-- The `/climbs` overview uses only application projections for list and map data. Its
-  search/category/distance controls live in one modal customize drawer; the map draws
-  every filtered climb as lazy Leaflet circle markers on one shared canvas (no marker cap,
-  48 px pointer targets through the hit tolerance), and the adjacent table, the keyboard
-  path to each climb, sorts the same result locally. Category markers and grade bands carry named text; OSM is opt-in,
-  and the blank grid remains usable offline.
+- The `/climbs` page reads the climb atlas (`application/queries/climb-atlas.ts`, `app.climbAtlas`): `GetClimbAtlas`
+  joins every catalog climb with the athlete's groups (`domain/terrain/atlas.ts`), so a hill the catalog knows is one
+  climb and a hill it does not know is listed as the athlete's own. Each climb gets a riding area
+  (`domain/terrain/areas.ts`); areas ridden in come first. It reads the climb outlines once and no track.
+  `GetClimbTimes` lists the times up one climb with the activity of each, late joins marked and never the best.
+  `GetClimbHeights` reads the heights of one ascent from its own track; `GetClimbGround` gives the land.
+  Without the catalog files (first visit offline) the athlete's own climbs still show, with the reason.
+- The atlas files are static and same-origin: `scripts/build-climb-catalog.mjs` (`npm run climbs:index`) writes
+  `static/climbs/map-*.json.gz` and `ground-*.json.gz`, named by `manifest.json`; the format is
+  `src/lib/formats/climb-map.ts`, unpacked in `climb-atlas.codec.worker.ts`. `data/climb-heights.json` holds hill
+  shapes from Copernicus EU-DEM, sampled by `scripts/sample-climb-heights.mjs` along catalog roads only, never along
+  a ridden track. A shape too far from the published gain is refused, and its climb shows its road from above.
 - A climb detail combines the stored elevation profile and selected climb bracket,
   exact FIETS/category/steepest-window stats and a lazy Leaflet map of the climb alone.
   Repeated rides add a sortable attempt table;

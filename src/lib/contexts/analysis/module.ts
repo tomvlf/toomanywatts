@@ -5,7 +5,6 @@ import { readRecordingForCoaching } from './application/queries/recording-review
 import {
 	getClimb,
 	getClimbAttempts,
-	getClimbOverview,
 	getClimbs,
 	getRideClimbs,
 	readClimbs
@@ -18,7 +17,7 @@ import {
 } from './application/queries/climb-atlas';
 import { getClimbRideProfile } from './application/queries/climb-ride-profile';
 import { readSegmentHistory, readSegments } from './application/queries/segments';
-import { getNamedClimb, getNamedClimbs } from './application/queries/named-climbs';
+import { getNamedClimb } from './application/queries/named-climbs';
 
 export type AnalysisRecordingQueries = Readonly<{
 	readRecordingForCoaching: typeof readRecordingForCoaching;
@@ -33,7 +32,6 @@ export type AnalysisTerrainQueries = Readonly<{
 	getClimb: typeof getClimb;
 	getClimbRideProfile: typeof getClimbRideProfile;
 	getClimbAttempts: typeof getClimbAttempts;
-	getClimbOverview: typeof getClimbOverview;
 	getRideClimbs: typeof getRideClimbs;
 	getClimbAtlas: typeof getClimbAtlas;
 	getClimbGround: typeof getClimbGround;
@@ -41,7 +39,6 @@ export type AnalysisTerrainQueries = Readonly<{
 	getClimbTimes: typeof getClimbTimes;
 	readSegments: typeof readSegments;
 	readSegmentHistory: typeof readSegmentHistory;
-	getNamedClimbs: typeof getNamedClimbs;
 	getNamedClimb: typeof getNamedClimb;
 }>;
 
@@ -64,7 +61,6 @@ export function register(container: AnalysisRegistrar): void {
 		getClimb,
 		getClimbRideProfile,
 		getClimbAttempts,
-		getClimbOverview,
 		getRideClimbs,
 		getClimbAtlas,
 		getClimbGround,
@@ -72,7 +68,6 @@ export function register(container: AnalysisRegistrar): void {
 		getClimbTimes,
 		readSegments,
 		readSegmentHistory,
-		getNamedClimbs,
 		getNamedClimb
 	});
 }

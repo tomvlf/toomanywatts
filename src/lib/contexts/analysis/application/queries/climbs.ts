@@ -2,13 +2,7 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { extent } from '$lib/shared-kernel/arrays';
-import type {
-	Track,
-	TrackCensus,
-	TrackCensusReader,
-	TrackRepository,
-	TrackStartReader
-} from '$lib/contexts/outdoor/domain/ports';
+import type { Track, TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	AthleteClimbRepository,
 	AthleteNamedClimb,
@@ -35,7 +29,7 @@ import { readClimbBandProfile, type ClimbBandProfile } from './track-profile';
 /** Narrow the stored climbs to one track; absent lists them all. */
 export type ClimbFilter = Readonly<{ trackId?: ID }>;
 
-/** Stable options for the overview's customize drawer and sortable table. */
+/** Which climbs a list holds. */
 export type ClimbListFilter = Readonly<{
 	search?: string;
 	category?: ClimbCategory | 'all' | null;
@@ -44,18 +38,18 @@ export type ClimbListFilter = Readonly<{
 	named?: boolean;
 }>;
 
-/** Every overview column that the list can sort by. */
+/** Everything a climb list can sort by. */
 export type ClimbSortKey =
 	'name' | 'category' | 'distance' | 'gain' | 'avgGrade' | 'timesClimbed' | 'bestTime';
 
-/** Sort the climb overview by one column, ascending unless asked otherwise. */
+/** Sort a climb list by one value, ascending unless asked otherwise. */
 export type ClimbSort = Readonly<{ key: ClimbSortKey; direction?: 'asc' | 'desc' }>;
 
-/** One climb group's row for the overview table and map marker projections. */
+/** One climb group as a list shows it. */
 export type ClimbSummaryDto = Readonly<{
 	id: ID;
 	trackId: ID;
-	/** The group this entry represents; the overview lists one entry per group. */
+	/** The group this entry represents; a list holds one entry per group. */
 	groupId: ID;
 	name: string;
 	category: ClimbCategory;
@@ -545,52 +539,6 @@ export const getClimbs =
 	): Promise<Result<readonly ClimbSummaryDto[]>> => {
 		try {
 			return ok(listClimbs(await readClimbList(deps), filter, sort).climbs);
-		} catch (error) {
-			return err(`Cannot read climb list: ${String(error)}`);
-		}
-	};
-
-/**
- * The climbs page in one read: the filtered, sorted group entries the table and the map
- * both show, the listed groups' summed gain, and what the saved tracks hold. Tracks are
- * only consulted without any stored climb, because a climb already shows that a saved
- * track has altitude.
- */
-export type ClimbOverviewDto = Readonly<{
-	climbs: readonly ClimbSummaryDto[];
-	/** Distinct climb groups before any filter. */
-	total: number;
-	/** Summed gain of every stored ascent of the listed groups, filters applied. */
-	totalGainM: number;
-	tracks: TrackCensus;
-}>;
-
-/** What the climbs page reads: the climb list's stores and the saved tracks' census. */
-export type ClimbOverviewDependencies = ClimbListDependencies &
-	Readonly<{ census: TrackCensusReader }>;
-
-/** Read the climbs page's table, map and empty state from one read of the stored climbs. */
-export const getClimbOverview =
-	(deps: ClimbOverviewDependencies) =>
-	async (
-		filter: ClimbListFilter = {},
-		sort: ClimbSort = { key: 'distance', direction: 'desc' }
-	): Promise<Result<ClimbOverviewDto>> => {
-		try {
-			const read = await readClimbList(deps);
-			let tracks: TrackCensus = 'measured';
-			if (!read.rows.length) {
-				const census = await deps.census.census();
-				if (!census.ok) return census;
-				tracks = census.value;
-			}
-			const { climbs, total, totalGainM } = listClimbs(read, filter, sort);
-			return ok({
-				climbs,
-				total,
-				totalGainM,
-				tracks
-			});
 		} catch (error) {
 			return err(`Cannot read climb list: ${String(error)}`);
 		}

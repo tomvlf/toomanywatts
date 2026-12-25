@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
 
-test('named-climb catalog shows unridden states and a detail page', async ({ page }) => {
+test('a named climb never ridden is found by name and has a page of its own', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
+	// The old list's address still works: the climbs page holds that list now.
 	await page.goto('/named-climbs');
-	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
-	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
-	// The catalog pages 30 rows at a time; filter to reach a climb deep in the alphabet.
-	await page.getByLabel('Filter by name').fill('Muur');
-	await page.getByRole('link', { name: /Muur van Geraardsbergen Upper/ }).click();
+	await expect(page).toHaveURL(/\/climbs$/);
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const sheet = page.getByRole('dialog');
+	await sheet.getByRole('searchbox', { name: 'Search climbs' }).fill('Muur van Geraardsbergen');
+	await sheet
+		.getByRole('button', { name: /Muur van Geraardsbergen.*Upper/ })
+		.first()
+		.click();
+	await sheet.getByRole('link', { name: 'All numbers' }).click();
 	await expect(page.getByRole('heading', { name: 'Muur van Geraardsbergen' })).toBeVisible();
 	await expect(page.getByText('Not ridden yet')).toBeVisible();
 	await expect(page.getByText(/Published distance/)).toBeVisible();
 	await expect(page.getByText(/Climb data © OpenStreetMap contributors/)).toBeVisible();
+	await page.getByRole('link', { name: 'Back' }).click();
+	await expect(page).toHaveURL(/\/climbs$/);
 });
 
 /** Seed saved tracks up one 5 km hill at 6% after the app opened tmw. */
@@ -87,14 +95,10 @@ test('names a local climb, matches it on every ride and removes the name', async
 	await page.goto('/climbs');
 	await expect(rows).toHaveCount(1);
 	await expect(rows).toContainText('Testberg');
-	await page.goto('/named-climbs');
-	await page.getByLabel('Filter by name').fill('Testberg');
-	const listed = page.getByRole('listitem').filter({ hasText: 'Testberg' });
-	await expect(listed).toContainText(/Ridden\s*2/, { timeout: 30000 });
 
 	// The climb's own sheet renames it and takes the name away again.
-	await page.goBack();
 	await rows.click();
+	await expect(sheet.getByRole('listitem')).toHaveCount(2, { timeout: 30000 });
 	await sheet.getByLabel('Name').fill('Proefberg');
 	await sheet.getByRole('button', { name: 'Save name' }).click();
 	await expect(page.getByRole('dialog', { name: 'Proefberg' })).toBeVisible();

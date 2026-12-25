@@ -43,7 +43,8 @@ not read the whole file.
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
   ThresholdsChanged PastWeightsRecorded FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
-  GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
+  GetClimbAttempts GetClimbAtlas GetClimbTimes GetClimbHeights GetClimbGround GetNamedClimb
+  RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps FindActivitiesOnRoad RecordThresholdEntry RecordPastWeights EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue

@@ -17,7 +17,6 @@ export const PAGE_TITLES: Readonly<Record<string, string>> = {
 	'/editor': 'Workout editor',
 	'/heatmap': 'Heatmap',
 	'/library': 'Library',
-	'/named-climbs': 'Named climbs',
 	'/named-climbs/[id]': 'Named climb',
 	'/player': 'Train',
 	'/privacy': 'Privacy',

@@ -53,7 +53,7 @@
 </script>
 
 <div class="named-climb-detail">
-	<BackButton href={resolve('/named-climbs')} />
+	<BackButton href={resolve('/climbs')} />
 	{#if detail === null}
 		<p role="status">Loading named climb...</p>
 	{:else if !detail.ok}

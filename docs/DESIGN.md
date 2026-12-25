@@ -271,8 +271,8 @@ than a row of figures. The table is not an extra: it is the accessible alternati
 - Push the answer or the button below the first screen.
 - Draw more than four or five lines on one chart. Split it or let the user pick series.
 
-Pages with the older look (`/climbs` and others) keep their stats strip, chart and
-table until they are redesigned. New pages do not copy it.
+Pages with the older look (`/workout/[id]`, `/editor`, `/privacy`, `/climbs/[id]` and others) keep their layout
+until they are redesigned. New pages do not copy it.
 
 ## 2. Progressive disclosure
 
@@ -292,8 +292,8 @@ deep. Advanced features live on secondary screens.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
-- On pages with filters or many series (Climbs), keep those in the one customize drawer, and show
-  active filters as removable chips next to its button, so a filtered view never looks like missing data.
+- Keep filters in the sheet that searches, where the list shows what they do (Activities, Climbs). A filter that
+  still works after its sheet closes stays visible on the page, so a filtered view never looks like missing data.
 - Move rarely used tools (CSV export, re-analysis, import of a single file) to a secondary screen or
   the end of the page.
 
@@ -667,6 +667,40 @@ everything: the totals, the blocks, the list position and the rail agree on the 
 - The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.
 - Back from an activity returns to the same period and place in the list; Back closes a sheet.
 
+## Map and list: the climbs page
+
+`/climbs` follows prototype 2 of `docs/prototypes/climbs/` ("Map and list"), chosen by the owner from ten. The plan is
+`proposals/climbs-map-and-list/README.md`. Where it and the rest of this document disagree, this section wins, for
+this page only.
+
+**Layout.** The page answers one question: which climbs are here, and which have I ridden? One full-bleed map holds
+every climb of the catalog and the athlete's own hills; a hill in both is one climb. The list holds the climbs in the
+free part of the map and says how many are ridden. On phones it lies over the map from below, in three heights,
+dragged or stepped by its button. From 900 px of page width it is a column of 23 rem on the left. On top stand search
+and the places: the areas the athlete rides in come first, and the map opens on the first of them. Tapping a dot, a
+road or a row opens the climb's sheet: the hill as a slider, its numbers, a name if it has none, and every time up it.
+
+**What differs from the rules above**
+
+- The look: there is no main button. The page is for looking around, and every row is a way on.
+- Rule 1: the list follows the map instead of sorting by columns. "All climbs", behind the search button, holds the
+  whole list with search, three tabs and an order.
+- Color: the map has its own `--color-climbs-*` in base.css, with a dark set in schemes.css. Coral is ridden, white is
+  not yet. The steepness of a hill uses the app's `--color-grade-*`. Surfaces, text and buttons are the scheme's.
+- The map keeps every climb but not every name: with little room a climb is a speck, then a dot, then a dot with its
+  road and its name. Ridden climbs always get a full dot. From far away areas have names and climbs have none.
+
+**What stays the same**
+
+- The list, its rows and the sheets are the way for keyboard and screen reader; the canvas repeats them.
+- Land, rivers and towns come from the app itself, so the map works offline and asks nobody. With OpenStreetMap on
+  (Settings), tiles take their place.
+- A height read from a height grid says "about"; one measured on the athlete's ride replaces it. A climb without
+  heights shows its road from above, and an unknown number is `--`. No hill shape is invented.
+- Every sheet is a step for Back. Leaving for an activity and coming back returns the same map, place and list. The
+  place looked at stays in memory only: never stored, never in the address.
+- "All numbers" opens the climb's own page, `/climbs/[id]` or `/named-climbs/[id]`. `/named-climbs` leads here.
+
 ## The record: the ride cockpit
 
 `/player` follows prototype 7 of `docs/prototypes/ride/` ("Record"), chosen by the owner, the way
@@ -760,16 +794,16 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 
 ## Rules by context
 
-| Context                | Surfaces                                                                                                                                                             | Rules that matter most                                                                                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                                                 | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
-| riding (via app-shell) | `/player` (The record)                                                                                                                                               | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                    | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
-| analysis               | `/activities` (Blocks and rail), `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
-| coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                       | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
-| ai-chat                | `/chat`, advisor panels                                                                                                                                              | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
-| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                            | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
+| Context                | Surfaces                                                                                                                                                                            | Rules that matter most                                                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                                                                | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
+| riding (via app-shell) | `/player` (The record)                                                                                                                                                              | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
+| analysis               | `/activities` (Blocks and rail), `/climbs` (Map and list), `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
+| coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                                      | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
+| ai-chat                | `/chat`, advisor panels                                                                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
+| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                                           | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.
@@ -786,7 +820,7 @@ does not apply.
 - [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own picture in the shared frame, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
 - [ ] Getting around (new page, link or sheet): in a tab or marked under one (`nav.ts`), has a page title; Back closes the sheet, then returns to the same place; checked at 390, 844 and 1392 px wide
 - [ ] 1 Anatomy: one question, answered in words and at most three numbers on the first screen; list or table with the same data behind it
-- [ ] 2 Disclosure: the rest in rows and sheets (filters in the customize drawer); nothing critical more than one level deep
+- [ ] 2 Disclosure: the rest in rows and sheets (filters in the search sheet); nothing critical more than one level deep
 - [ ] 3 Offline: stale/offline/syncing/error states shown in text; `--` for missing values; no zero-fill or premature success
 - [ ] 4 Workout-time (if a ride screen): one screen, ≥48 px targets, ≥16 px rem text, the ride palette, one primary action, only a changing reading moves
 - [ ] 5 Permissions: requested from a gesture with a plain reason; refusal and unsupported paths still useful

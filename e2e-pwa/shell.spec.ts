@@ -70,13 +70,13 @@ test('named-climb packs stay available after they were fetched online', async ({
 }) => {
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
-	await page.goto('/named-climbs');
-	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
-	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
+	await page.goto('/climbs');
+	const count = page.getByText(/^0 of [\d,]+ ridden$/);
+	await expect(count).toBeVisible();
+	const online = await count.textContent();
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Named climbs' })).toBeVisible();
-	await expect(page.getByText('Not ridden yet').first()).toBeVisible();
+	await expect(count).toHaveText(online ?? '');
 });
 test('cockpit stays within the 50 ms steady-state task budget', async ({ page }) => {
 	await page.goto('/player');

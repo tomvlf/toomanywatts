@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	NamedClimbAttemptRepository,
@@ -27,7 +27,7 @@ export type NamedClimbAttemptDto = Readonly<{
 	joinedM: number;
 }>;
 
-/** A named climb from the catalog, as the overview lists it. */
+/** A named climb from the catalog, with what the athlete's rides add to it. */
 export type NamedClimbSummaryDto = Readonly<{
 	id: ID;
 	name: string;
@@ -104,44 +104,6 @@ const best = (rows: readonly StoredNamedClimbAttempt[]) => {
 	const values = timed(rows);
 	return values.length ? Math.min(...values) : null;
 };
-
-/** Catalog and attempt summary: no catalog entry is invented when the pack is unavailable. */
-export const getNamedClimbs =
-	(deps: NamedClimbDependencies) => async (): Promise<Result<readonly NamedClimbSummaryDto[]>> => {
-		try {
-			const catalog = await deps.catalog.list();
-			if (!catalog.ok) return catalog;
-			const attempts = await deps.attempts.list();
-			const dates = await rideDates(
-				deps,
-				attempts.map((attempt) => attempt.trackId)
-			);
-			if (!dates.ok) return dates;
-			const summaries: NamedClimbSummaryDto[] = [];
-			for (const entry of catalog.value) {
-				const rides = attempts.filter((attempt) => attempt.namedClimbId === entry.id);
-				const lastRiddenMs = latest(rides.map((ride) => dates.value.get(ride.trackId) ?? null));
-				summaries.push({
-					id: entry.id,
-					name: entry.name,
-					aliases: entry.aliases,
-					variant: entry.variant ?? null,
-					country: entry.country,
-					licence: entry.licence,
-					own: entry.source === 'athlete',
-					published: entry.published,
-					lengthM: entry.lengthM,
-					timesRidden: rides.length,
-					bestTimeMs: best(rides),
-					lastRiddenMs
-				});
-			}
-			summaries.sort((a, b) => a.name.localeCompare(b.name));
-			return ok(summaries);
-		} catch (error) {
-			return err(`Cannot read named climbs: ${String(error)}`);
-		}
-	};
 
 /** One catalog climb and all of its stored passes, newest first and undated ones last. */
 export const getNamedClimb =

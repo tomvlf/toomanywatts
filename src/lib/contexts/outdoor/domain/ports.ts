@@ -102,34 +102,6 @@ export function memoryTrackStarts(tracks: readonly Track[] = []): TrackStartRead
 	};
 }
 
-/**
- * What the saved tracks hold, for empty states: `none` without a saved track, `measured`
- * when one carries any altitude reading, else `unmeasured`.
- */
-export type TrackCensus = 'none' | 'measured' | 'unmeasured';
-
-/**
- * Takes the saved tracks' census in small pages, decoding no point, and stops at the first
- * saved track with a measured altitude.
- */
-export interface TrackCensusReader {
-	census(): Promise<Result<TrackCensus>>;
-}
-
-/** The census of the given tracks, in memory for tests and offline flows. */
-export function memoryTrackCensus(tracks: readonly Track[] = []): TrackCensusReader {
-	return {
-		census: async () => {
-			const saved = tracks.filter((track) => track.status === 'saved');
-			if (!saved.length) return ok('none');
-			const measured = saved.some((track) =>
-				track.segments.some((segment) => segment.points.some((point) => point.elevation != null))
-			);
-			return ok(measured ? 'measured' : 'unmeasured');
-		}
-	};
-}
-
 /** Persisted routes with their segment gaps preserved. */
 export interface RouteRepository extends Reader<Route> {
 	/** Insert or replace one route. */
