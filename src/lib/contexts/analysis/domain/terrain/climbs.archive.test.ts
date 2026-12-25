@@ -24,8 +24,8 @@ const archive = process.env.TMW_STRAVA_ARCHIVE;
 /** The point stream as the import builds it, null where the fix is lost. */
 function pointsOf(file: StravaActivityFile): (TerrainPoint | null)[] {
 	if (file.kind === 'fit')
-		return file.activity.samples.map(({ lat, lng, alt }) =>
-			lat === null || lng === null ? null : { lat, lng, elevation: alt }
+		return file.activity.samples.map(({ lat, lng, alt, at }) =>
+			lat === null || lng === null ? null : { lat, lng, elevation: alt, at }
 		);
 	return file.route.segments.flatMap((segment, index) => [
 		...(index ? [null] : []),

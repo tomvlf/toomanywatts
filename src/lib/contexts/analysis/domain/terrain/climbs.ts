@@ -4,8 +4,11 @@ import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { haversineMetres } from './geo';
 import { climbStatistics, type ClimbCategory, type SteepestWindow } from './stats';
 
-/** A track fix with its own smoothed altitude; a missing altitude never becomes a climb. */
-export type TerrainPoint = LatLng & { elevation?: number | null };
+/**
+ * A track fix with its own smoothed altitude; a missing altitude never becomes a climb.
+ * `at` is the fix's time in Unix ms, when it has one.
+ */
+export type TerrainPoint = LatLng & { elevation?: number | null; at?: number };
 
 /**
  * Detection thresholds. The defaults port gpx-climb-analyzer's pipeline with this app's
@@ -35,6 +38,15 @@ export type ClimbOptions = Readonly<{
 	 * many metres of the last measured one; a wider jump splits the profile.
 	 */
 	maxGapM: number;
+	/**
+	 * An altimeter drifts, or is corrected, while the recording stands still. After a stop
+	 * of `resetStopMs` a step of `resetStepM` metres or more, steeper than `resetGrade`
+	 * percent, is such a reset and splits the profile. Drift below that step is ordinary
+	 * (11 m in a real climb), and the climb stays whole.
+	 */
+	resetStopMs: number;
+	resetStepM: number;
+	resetGrade: number;
 	/** Gain and length floors of a faint climb, as a share of `minGain` and `minLength`. */
 	faintShare: number;
 }>;
@@ -51,6 +63,9 @@ export const CLIMB_DEFAULTS: Readonly<Required<ClimbOptions>> = Object.freeze({
 	tailGrade: 2,
 	trimM: 2,
 	maxGapM: 50,
+	resetStopMs: 60_000,
+	resetStepM: 15,
+	resetGrade: 30,
 	faintShare: 0.65
 });
 
@@ -92,11 +107,21 @@ export type Climb = Readonly<{
  * Runs of points to read as one profile. Points without a position or altitude are never
  * filled in: a run goes on past them only when the next measured point lies within
  * `maxGapM` of the last one, as after a pause or a short dropout, and splits otherwise.
+ * It also splits where the altimeter was reset during a stop, as nobody climbed that step.
  */
 function elevationSpans(
 	points: readonly (TerrainPoint | null)[],
-	maxGapM: number
+	options: ClimbOptions
 ): { start: number; end: number }[] {
+	const splits = (last: TerrainPoint, point: TerrainPoint, adjacent: boolean): boolean => {
+		const stopMs = (point.at ?? NaN) - (last.at ?? NaN);
+		const stepM = Math.abs((point.elevation ?? 0) - (last.elevation ?? 0));
+		const maybeReset = stopMs >= options.resetStopMs && stepM >= options.resetStepM;
+		if (adjacent && !maybeReset) return false;
+		const metres = haversineMetres(last, point);
+		if (!adjacent && metres > options.maxGapM) return true;
+		return maybeReset && stepM > (options.resetGrade / 100) * metres;
+	};
 	const spans: { start: number; end: number }[] = [];
 	let start = 0;
 	let end = -1;
@@ -104,7 +129,7 @@ function elevationSpans(
 		if (!point || point.elevation == null) return;
 		const last = end >= 0 ? points[end] : null;
 		if (!last) start = i;
-		else if (i > end + 1 && haversineMetres(last, point) > maxGapM) {
+		else if (splits(last, point, i === end + 1)) {
 			spans.push({ start, end });
 			start = i;
 		}
@@ -390,7 +415,7 @@ export function detectClimbs(
 	const faintGain = options.minGain * options.faintShare;
 	const faintLength = options.minLength * options.faintShare;
 	const climbs: Climb[] = [];
-	for (const { start, end } of elevationSpans(points, options.maxGapM)) {
+	for (const { start, end } of elevationSpans(points, options)) {
 		const raw = buildRawProfile(points, start, end);
 		if (raw.index.length < 2 || raw.total < faintLength) continue;
 		const count = Math.max(2, Math.floor(raw.total / options.step) + 1);
