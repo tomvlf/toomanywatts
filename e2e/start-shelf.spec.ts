@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 /** Open a library workout the way a rider does. */
 async function openWorkout(page: Page, id: string) {
 	await page.goto(`/workout/${id}`);
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
 }
 

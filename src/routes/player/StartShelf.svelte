@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import '@fontsource-variable/gabarito';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
@@ -165,7 +164,6 @@
 		overflow-y: auto;
 		background: var(--color-record-bg);
 		color: var(--color-record-ink);
-		font-family: 'Gabarito Variable', system-ui, sans-serif;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.5;
 		/* The app's own components read these tokens; the record repaints them for itself. */

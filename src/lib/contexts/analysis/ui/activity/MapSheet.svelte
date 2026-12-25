@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import BackButton from '$lib/ui/BackButton.svelte';
-	import '@fontsource-variable/albert-sans';
 	import { resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -403,20 +402,6 @@
 
 <style>
 	.page {
-		/* The app's own parts inside this page (dialogs, tables) take its palette too. */
-		--color-text: var(--color-sheet-ink);
-		--color-text-strong: var(--color-sheet-ink);
-		--color-muted: var(--color-sheet-muted);
-		--color-chart-ink: var(--color-sheet-muted);
-		--color-surface: var(--color-sheet-surface);
-		--color-surface-sunken: var(--color-sheet-soft);
-		--color-surface-raised: var(--color-sheet-surface);
-		--color-border: var(--color-sheet-line);
-		--color-border-soft: var(--color-sheet-line);
-		--color-rule: var(--color-sheet-line);
-		--action: var(--color-sheet-ink);
-		--color-on-action: var(--color-sheet-surface);
-		--color-focus: var(--color-sheet-ink);
 		position: relative;
 		flex: 1;
 		min-height: 0;
@@ -425,16 +410,13 @@
 		isolation: isolate;
 		container: sheet-page / inline-size;
 		background: var(--color-sheet-land-1);
-		color: var(--color-sheet-ink);
-		font:
-			16px/1.5 'Albert Sans Variable',
-			system-ui,
-			sans-serif;
+		color: var(--color-text);
+		line-height: 1.5;
 		font-variant-numeric: tabular-nums;
 		-webkit-font-smoothing: antialiased;
 	}
 	.page :global(:focus-visible) {
-		outline: 3px solid var(--color-sheet-ink);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 		border-radius: 6px;
 	}
@@ -449,14 +431,14 @@
 		inset: 0;
 	}
 	.flat {
-		background: var(--color-sheet-stage);
+		background: var(--color-bg);
 	}
 	.nothing {
 		position: absolute;
 		inset: 30% 0 auto;
 		margin: 0;
 		max-width: none;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		text-align: center;
 	}
 	.wide .nothing {
@@ -472,7 +454,7 @@
 		height: var(--height);
 		padding-top: 10px;
 		border-radius: 20px 20px 0 0;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 		box-shadow: 0 6px 32px var(--color-sheet-shadow);
 	}
 	.wide .sheet {
@@ -510,7 +492,7 @@
 		height: 5px;
 		margin: 0 auto;
 		border-radius: 3px;
-		background: var(--color-sheet-grab);
+		background: var(--color-control-border);
 	}
 	.grab:focus-visible {
 		outline-offset: -3px;
@@ -537,7 +519,7 @@
 	}
 	.when {
 		margin: 0.2rem 0 0;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 15px;
 	}
 	.walk {
@@ -557,7 +539,7 @@
 		color: inherit;
 	}
 	.walk a:hover {
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 	}
 	.walk button:disabled {
 		opacity: 0.35;
@@ -590,13 +572,13 @@
 		letter-spacing: -0.02em;
 	}
 	.three dt {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.strip {
 		flex: none;
 		padding: 0.35rem 1.25rem 0;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 	}
 	.wide > .strip {
 		position: absolute;
@@ -626,7 +608,7 @@
 		display: flex;
 		padding: 4px;
 		border-radius: 99px;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 		box-shadow: 0 2px 12px var(--color-sheet-shadow);
 	}
 	.color button {
@@ -642,8 +624,8 @@
 		white-space: nowrap;
 	}
 	.color button[aria-pressed='true'] {
-		background: var(--color-sheet-ink);
-		color: var(--color-sheet-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.wide .color {
 		left: auto;
@@ -721,13 +703,13 @@
 		padding: 0 1rem;
 		border: 0;
 		border-radius: 99px;
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 		color: inherit;
 		font: inherit;
 		font-weight: 500;
 		text-decoration: none;
 	}
 	.links :global(:is(a, button).pill:hover) {
-		background: var(--color-sheet-line);
+		background: var(--color-border);
 	}
 </style>

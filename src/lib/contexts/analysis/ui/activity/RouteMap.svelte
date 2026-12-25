@@ -383,8 +383,7 @@
 			gesture = 'none';
 			panning = false;
 			panStart = null;
-			if (host!.hasPointerCapture(event.pointerId))
-				host!.releasePointerCapture(event.pointerId);
+			if (host!.hasPointerCapture(event.pointerId)) host!.releasePointerCapture(event.pointerId);
 		} else if (event.pointerType === 'touch') {
 			if (gesture === 'panzoom' && pointers.size < 2) {
 				gesture = 'none';
@@ -465,7 +464,7 @@
 		height: 19px;
 		border: 2.5px solid var(--color-sheet-casing);
 		border-radius: 50%;
-		background: var(--color-sheet-ink);
+		background: var(--color-text);
 		pointer-events: none;
 	}
 	.credit {
@@ -478,7 +477,7 @@
 		box-sizing: border-box;
 		border-radius: 6px;
 		background: var(--color-sheet-veil);
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 13px;
 		line-height: 18px;
 	}

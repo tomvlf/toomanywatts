@@ -58,7 +58,8 @@
 			<details class="warning-details">
 				<summary>
 					<span class="closed-label">
-						Show {view.warnings.length} {view.warnings.length === 1 ? 'warning' : 'warnings'}
+						Show {view.warnings.length}
+						{view.warnings.length === 1 ? 'warning' : 'warnings'}
 					</span>
 					<span class="open-label">Hide warnings</span>
 				</summary>
@@ -109,7 +110,7 @@
 		min-height: 44px;
 		padding: 0.55rem 0.8rem;
 		border: 1px solid var(--color-control-border);
-		border-radius: 8px;
+		border-radius: 99px;
 		background: var(--color-surface);
 		color: var(--color-text-strong);
 		font: inherit;
@@ -143,7 +144,7 @@
 		min-height: 44px;
 		padding: 0.55rem 0.8rem;
 		border: 1px solid var(--color-control-border);
-		border-radius: 8px;
+		border-radius: 99px;
 		background: var(--color-surface);
 		color: var(--color-text-strong);
 		font-weight: 650;

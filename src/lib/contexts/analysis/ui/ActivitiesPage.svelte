@@ -503,9 +503,9 @@
 	}
 	.views button[aria-pressed='true'],
 	.metrics button[aria-pressed='true'] {
-		background: var(--action);
-		color: var(--color-on-action);
-		border-color: var(--action);
+		background: var(--color-text);
+		color: var(--color-surface);
+		border-color: var(--color-text);
 	}
 	.chart-head h2 {
 		margin: 0;

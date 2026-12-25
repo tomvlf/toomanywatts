@@ -51,7 +51,7 @@
 		padding: 0 0.75rem;
 		border: 0;
 		border-radius: 99px;
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 		color: inherit;
 		font-size: 14px;
 		font-weight: 400;
@@ -71,7 +71,7 @@
 		font-weight: 400;
 	}
 	small {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.power {

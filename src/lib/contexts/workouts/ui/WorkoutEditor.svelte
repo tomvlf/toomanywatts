@@ -160,7 +160,7 @@
 	select {
 		font: inherit;
 		padding: 0.6rem 0.9rem;
-		border-radius: 0.45rem;
+		border-radius: 0.75rem;
 		border: 1px solid var(--color-control-border);
 		background: var(--color-surface);
 		color: inherit;

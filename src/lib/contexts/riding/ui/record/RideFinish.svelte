@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import '@fontsource-variable/gabarito';
 	import { formatMetres, formatPace } from '$lib/shared-kernel/units';
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
@@ -227,7 +226,6 @@
 		overflow: hidden;
 		background: var(--color-record-panel);
 		color: var(--color-record-ink);
-		font-family: 'Gabarito Variable', system-ui, sans-serif;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.5;
 		--color-text: var(--color-record-ink);

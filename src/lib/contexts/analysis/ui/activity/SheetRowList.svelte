@@ -90,7 +90,7 @@
 	}
 	.head {
 		min-height: 32px;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.name {
@@ -100,7 +100,7 @@
 		font-weight: 600;
 	}
 	small {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.name small {
@@ -110,17 +110,17 @@
 		white-space: nowrap;
 	}
 	button:hover {
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 	}
 	.good {
-		color: var(--color-sheet-good);
+		color: var(--color-ok-strong);
 	}
 	.bad {
-		color: var(--color-sheet-bad);
+		color: var(--color-danger);
 	}
 	button[aria-pressed='true'] {
-		background: var(--color-sheet-ink);
-		color: var(--color-sheet-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	button[aria-pressed='true'] :is(small, .good, .bad) {
 		color: inherit;

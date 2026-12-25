@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import '@fontsource-variable/rethink-sans';
 	import './library.css';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';

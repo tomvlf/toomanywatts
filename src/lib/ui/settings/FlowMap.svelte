@@ -149,8 +149,8 @@
 		min-width: 0;
 		padding: 1.5rem;
 		border-radius: 2rem;
-		background: var(--color-brand-bg);
-		color: var(--color-brand-text);
+		background: var(--color-surface);
+		color: var(--color-text);
 	}
 	@container (min-width: 56rem) {
 		.map {

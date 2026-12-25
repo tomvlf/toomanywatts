@@ -57,7 +57,7 @@ const labelOf = (sport: SportId) => {
 };
 const rideNow = (sport: SportId): HomeAction => ({
 	kind: 'ride',
-	label: `${labelOf(sport)} now`,
+	label: 'Start',
 	sport
 });
 const library = (

@@ -1,17 +1,32 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// One sheet for a page's second level (DESIGN.md rule 2): a real <dialog> with showModal(), a
-	// bottom sheet on phones and a side panel from 900 px. Title focused on opening, Escape and a
-	// tap beside it close it, and the browser returns focus to where it came from.
-	import type { Snippet } from 'svelte';
+	// The app's one panel (DESIGN.md "Shapes"): a real <dialog> with showModal(), a bottom sheet on
+	// phones and a side panel from 900 px. Title focused on opening, Escape and a tap beside it
+	// close it, and the browser returns focus to where it came from.
+	import { onMount, type Snippet } from 'svelte';
 
 	let {
 		title,
 		open = $bindable(false),
+		large = false,
+		night = false,
+		inAddress = false,
+		first,
+		onclose,
 		children
 	}: {
 		title: string;
 		open?: boolean;
+		/** Room for tables and search results: the whole phone, most of a wide screen. */
+		large?: boolean;
+		/** The ride's dark palette, in every scheme. */
+		night?: boolean;
+		/** The page's address opens it, so the router closes it on Back (ui/back.ts). */
+		inAddress?: boolean;
+		/** What takes the focus on opening instead of the title. */
+		first?: () => HTMLElement | undefined;
+		/** Called after it closed. */
+		onclose?: () => void;
 		children: Snippet;
 	} = $props();
 
@@ -22,9 +37,11 @@
 		if (!dialog || dialog.open === open) return;
 		if (open) {
 			dialog.showModal();
-			heading?.focus();
+			(first?.() ?? heading)?.focus();
 		} else dialog.close();
 	});
+	// A sheet that is taken away while open still gives the focus back.
+	onMount(() => () => dialog?.close());
 
 	/** Whether a pointer event fell on the backdrop: the dialog's own padding is not beside it. */
 	function beside(event: MouseEvent) {
@@ -40,12 +57,27 @@
 <dialog
 	bind:this={dialog}
 	class="sheet"
+	class:large
+	class:night
+	data-in-address={inAddress || undefined}
 	aria-label={title}
 	onpointerdown={(event) => (pressedBeside = beside(event))}
 	onclick={(event) => {
 		if (pressedBeside && beside(event)) open = false;
 	}}
-	onclose={() => (open = false)}
+	oncancel={(event) => {
+		// Closed through `open`, in this task, so a tap that opens it again right after Escape is
+		// not lost to the browser's own later close. A file field's cancel also arrives here.
+		if (event.target !== dialog) return;
+		event.preventDefault();
+		open = false;
+	}}
+	onclose={() => {
+		// This event comes after the close: a sheet opened again by then stays open.
+		if (dialog?.open) return;
+		if (open) open = false;
+		onclose?.();
+	}}
 >
 	<div class="sheet-top">
 		<h2 bind:this={heading} tabindex="-1">{title}</h2>
@@ -76,7 +108,9 @@
 		max-width: 100%;
 		max-height: 92dvh;
 		margin: auto 0 0;
-		padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+		--sheet-head: 4.5rem;
+		--sheet-pad: 1.25rem;
+		padding: 0 var(--sheet-pad) max(1.25rem, env(safe-area-inset-bottom));
 		border: 0;
 		border-radius: 24px 24px 0 0;
 		background: var(--color-surface);
@@ -92,12 +126,19 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-		margin-bottom: 1rem;
+		position: sticky;
+		z-index: 3;
+		top: 0;
+		box-sizing: border-box;
+		height: var(--sheet-head);
+		margin-bottom: 0.25rem;
+		background: inherit;
 	}
 	.sheet-top h2 {
 		margin: 0;
 		font-size: 1.75rem;
 		font-weight: 700;
+		line-height: 1.1;
 	}
 	.sheet-top h2:focus-visible {
 		outline: none;
@@ -118,6 +159,24 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
+	.large {
+		height: 100dvh;
+		max-height: none;
+		border-radius: 0;
+	}
+	.night {
+		--color-surface: var(--color-record-panel);
+		--color-surface-sunken: var(--color-record-key);
+		--color-text: var(--color-record-ink);
+		--color-text-strong: var(--color-record-ink);
+		--color-muted: var(--color-record-muted);
+		--color-border: var(--color-record-soft);
+		--color-border-soft: var(--color-record-soft);
+		--color-danger: var(--color-record-bad);
+		--action: var(--color-record-ink);
+		--color-on-action: var(--color-record-bg);
+		--color-focus: var(--color-record-mark);
+	}
 	@media (min-width: 900px) {
 		.sheet {
 			width: 30rem;
@@ -125,7 +184,11 @@
 			max-height: none;
 			margin: 0 0 0 auto;
 			border-radius: 24px 0 0 24px;
-			padding: 1.5rem;
+			--sheet-head: 5rem;
+			--sheet-pad: 1.75rem;
+		}
+		.sheet.large {
+			width: min(75rem, 100vw - 6rem);
 		}
 	}
 	/* In from its own edge and back out: up on phones, sideways as a side panel. */
