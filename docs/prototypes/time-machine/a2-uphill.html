@@ -1,0 +1,154 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Uphill</title>
+		<link rel="stylesheet" href="tm.css" />
+		<link rel="stylesheet" href="athlete.css" />
+		<style>
+			:root {
+				--share: 0.6;
+				--on-art: #ffffff;
+			}
+			.art {
+				background: #2b62b8;
+			}
+			.says h1 small {
+				font-size: 0.5em;
+				letter-spacing: -0.02em;
+			}
+			.grip {
+				position: absolute;
+				inset: 0;
+				cursor: ew-resize;
+			}
+			.split {
+				display: flex;
+				gap: 3px;
+				height: 34px;
+			}
+			.split i {
+				border-radius: 8px;
+				background: var(--c);
+			}
+			.parts {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+				gap: 0.5rem;
+			}
+			.parts dt {
+				display: flex;
+				align-items: center;
+				gap: 0.35rem;
+				font-size: 0.9375rem;
+			}
+			.parts dt::before {
+				content: '';
+				width: 10px;
+				height: 10px;
+				border-radius: 3px;
+				background: var(--c);
+			}
+			.parts dd {
+				font-size: 1.1875rem;
+				font-weight: 700;
+			}
+		</style>
+	</head>
+	<body data-page="Athlete">
+		<main>
+			<section class="art">
+				<svg id="scene" aria-hidden="true"></svg>
+				<div class="grip"></div>
+				<div class="says" aria-live="polite"></div>
+			</section>
+			<section class="panel">
+				<div class="quick" id="steep"></div>
+				<div id="where"></div>
+				<div id="rows"></div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="tm.js"></script>
+		<script src="athlete.js"></script>
+		<script>
+			{
+				const { $, n1, clock, clamp } = A;
+				const [svg, says] = ['#scene', '.says'].map((s) => $(s));
+				/** The slope in half percents, 0 to 15%. */
+				let step = 16;
+				const PARTS = [
+					['up', 'Climbing', '#2f77d0'],
+					['air', 'Air', '#d5691c'],
+					['tyres', 'Tyres', '#37935a'],
+					['chain', 'Chain', '#7788a1']
+				];
+				const speed = (s) => (!s ? '--' : P.ride() ? (s.v * 3.6).toFixed(1) : clock(1000 / s.v));
+				const unit = () => (P.ride() ? 'km/h' : '/km');
+				const steep = () => (step ? `${step / 2}%` : 'Flat');
+				const scene = () => {
+					const [w, h] = [svg.clientWidth, svg.clientHeight];
+					const wide = w > 700;
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					// Three times as steep as it is, or 8% would look flat.
+					const tilt = Math.atan(step / 200) * 3;
+					const [cx, cy] = [w * 0.44, h * (wide ? 0.76 : 0.8)];
+					const y = (x) => cy - (x - cx) * Math.tan(tilt);
+					const far = (px, top, half, snow) => {
+						const base = h;
+						const k = (base - top) / half;
+						const s = half * 0.2;
+						return `<path d="M${n1(px - half)} ${base}L${n1(px)} ${n1(top)}L${n1(px + half)} ${base}z" fill="${snow ? '#7b9fd3' : '#4a76b5'}"/>${snow ? `<path d="M${n1(px)} ${n1(top)}L${n1(px - s)} ${n1(top + s * k)}l${n1(s * 0.5)} ${n1(-s * 0.35)} ${n1(s * 0.5)} ${n1(s * 0.6)} ${n1(s * 0.5)} ${n1(-s * 0.6)}L${n1(px + s)} ${n1(top + s * k)}z" fill="#fff"/>` : ''}`;
+					};
+					const z = wide ? h / 520 : h / 480;
+					const band = (from, to, color) =>
+						`<path d="M0 ${n1(y(0) + from)}L${w} ${n1(y(w) + from)}V${n1(to === null ? h : y(w) + to)}L0 ${n1(to === null ? h : y(0) + to)}z" fill="${color}"/>`;
+					const deg = (-tilt * 180) / Math.PI;
+					const sx = w * 0.84;
+					const sign = `<g transform="translate(${n1(sx)} ${n1(y(sx) + 2)}) scale(${z})"><path d="M0 0V-52" stroke="#fff" stroke-width="5"/><path d="M0 -112L38 -48H-38z" fill="#fff" stroke="#e4342b" stroke-width="8" stroke-linejoin="round"/><text y="-58" text-anchor="middle" font-size="20" font-weight="800" fill="#17212b">${step / 2}%</text></g>`;
+					const trees = [0.06, 0.2, 0.68, 0.95]
+						.map((p, i) =>
+							W.pine(w * p, y(w * p) + 4, (56 + ((i * 37) % 30)) * z, i % 2 ? '#2f775d' : '#3f8d6c')
+						)
+						.join('');
+					svg.innerHTML = `${far(w * 0.12, h * 0.5, w * 0.4, true)}${far(w * 0.9, h * 0.34, w * 0.5, true)}${far(w * 0.5, h * 0.62, w * 0.5)}${trees}${band(-2, null, '#2f775d')}${band(0, 16 * z, '#ffe08a')}${band(46 * z, null, '#1f5a4a')}${band(100 * z, null, '#184a43')}${sign}<g transform="translate(${n1(cx)} ${n1(cy + 5 * z)}) rotate(${n1(deg)}) scale(${n1(z * 100) / 100})">${P.athlete({ kit: '#ff7a2f', skin: '#fff3e2', bike: '#ffffff', dark: '#0f2347' })}</g>`;
+				};
+				const draw = () => {
+					const s = P.slope(step / 200);
+					const main = P.main();
+					says.innerHTML = `<p class="line">${step ? `${steep()} uphill` : 'On the flat'}</p><h1>${speed(s)}${s ? ` <small>${unit()}</small>` : ''}</h1><p class="more">${s ? `At ${main.value} ${main.unit}, estimate` : `Add your ${P.ride() ? 'FTP' : 'pace'}`}</p>`;
+					$('#steep').innerHTML = [0, 8, 16, 24]
+						.map(
+							(v) =>
+								`<button type="button" data-v="${v}" aria-pressed="${v === step}">${v ? `${v / 2}%` : 'Flat'}</button>`
+						)
+						.join('');
+					$('#where').innerHTML =
+						s?.up === undefined
+							? ''
+							: `<div class="split" aria-hidden="true">${PARTS.map(([id, , c]) => `<i style="--c:${c};flex:${Math.max(0, s[id])} 0 0"></i>`).join('')}</div><dl class="parts" style="margin-top:.6rem">${PARTS.map(([id, name, c]) => `<div style="--c:${c}"><dt>${name}</dt><dd>${Math.round(s[id])} W</dd></div>`).join('')}</dl>`;
+					$('#rows').innerHTML = P.rows(['main', 'kg', 'hr', 'zones']);
+					$('#where').hidden = s?.up === undefined;
+					scene();
+				};
+				A.slide($('.grip'), {
+					count: 31,
+					get: () => step,
+					set: (v) => ((step = v), draw()),
+					label: 'Slope',
+					text: () => `${steep()}: ${speed(P.slope(step / 200))} ${unit()}`
+				});
+				$('#steep').onclick = ({ target }) => {
+					if (!target.dataset.v) return;
+					step = clamp(+target.dataset.v, 0, 30);
+					draw();
+					$(`[data-v="${step}"]`).focus();
+				};
+				P.start(draw);
+			}
+		</script>
+	</body>
+</html>

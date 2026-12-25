@@ -111,44 +111,7 @@
 				const { $, T, days, at, n1, clamp } = A;
 				const S = W.state;
 				const [svg, says, duo, shelf] = ['#scene', '.says', '.duo', '.shelf'].map((s) => $(s));
-				const INK = {
-					glass: '#ffffff',
-					drink: '#1477d4',
-					foam: '#5db1ff',
-					shade: '#14323f',
-					stripe: '#ffffff',
-					tick: '#14323f',
-					cap: '#14323f',
-					'cap-soft': '#285566'
-				};
-				const SCENE = {
-					ride: {
-						hill: '#bfdc7c',
-						far: '#8fc46f',
-						ground: '#a6d078',
-						road: '#8b9ba1',
-						marking: '#ffffff',
-						trunk: '#8a6a45',
-						near: '#74b164'
-					},
-					run: { sky: '#9fd8b4', ground: '#7cc79a', track: '#b7a6f0', lane: '#ffffff' }
-				};
-				let ids = 0;
-				const bottle = (fill, wave) => {
-					const id = `b${ids++}`;
-					return `<clipPath id="${id}"><path d="${Bottle.BOTTLE_BODY}"/></clipPath>${Bottle.bottleParts(
-						fill,
-						wave
-					)
-						.map(
-							(p) =>
-								`<path d="${p.d}" ${p.stroke ? `fill="none" stroke="${INK[p.role]}" stroke-width="${p.stroke}" stroke-linecap="round"` : `fill="${INK[p.role]}"`} opacity="${p.opacity ?? 1}" ${p.clipped ? `clip-path="url(#${id})"` : ''}/>`
-						)
-						.join('')}`;
-				};
-				const high = Math.max(...days.map((d) => d.fitness));
-				const tall = (d) => d.fitness / high;
-				const full = (d) => clamp(0.5 + ((d.form / d.fitness) * 100) / 95, 0.05, 0.96);
+				const { bottle, tall, full } = W;
 				/** The last day of each of the past twelve months; the newest is today. */
 				const ends = days
 					.filter((d) => d.i === T || A.dateOf(d.i + 1).getUTCDate() === 1)
@@ -156,11 +119,8 @@
 				const place = () => {
 					const [w, h] = [svg.clientWidth, svg.clientHeight - 28];
 					svg.setAttribute('viewBox', `0 0 ${w} ${h + 28}`);
-					const world = A.sport();
-					$('.art').classList.toggle('run', world === 'run');
-					svg.innerHTML = (world === 'ride' ? Bottle.forestScene : Bottle.trackScene)(w, h)
-						.map((p) => `<path d="${p.d}" fill="${SCENE[world][p.role]}"/>`)
-						.join('');
+					$('.art').classList.toggle('run', !W.ride());
+					svg.innerHTML = W.scenery(w, h);
 				};
 				const two = () => {
 					const [w, h] = [duo.clientWidth, duo.clientHeight];

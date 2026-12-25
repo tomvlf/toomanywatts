@@ -8,6 +8,8 @@ globalThis.W = (() => {
 	if (new URLSearchParams(location.search).has('dark')) root.classList.add('dark');
 
 	/* ---- the app around the page, with the app's own line icons ---- */
+	/** Which of the two pages this is. */
+	const page = document.body.dataset.page ?? 'Time machine';
 	const NAV = {
 		Home: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
 		Coach: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z',
@@ -26,7 +28,7 @@ globalThis.W = (() => {
 		`<span class="${on ? 'on' : ''} ${more}">${icon(name)}${more === 'train' ? '' : name}</span>`;
 	document.body.insertAdjacentHTML(
 		'afterbegin',
-		`<div class="switch" aria-hidden="true"><div><span>Athlete</span><span class="on">Time machine</span></div><span>${icon('Settings')}</span></div>`
+		`<div class="switch" aria-hidden="true"><div>${['Athlete', 'Time machine'].map((name) => `<span class="${name === page ? 'on' : ''}">${name}</span>`).join('')}</div><span>${icon('Settings')}</span></div>`
 	);
 	document.body.insertAdjacentHTML(
 		'beforeend',
@@ -35,7 +37,7 @@ globalThis.W = (() => {
 			.map((name) =>
 				item(
 					name,
-					name === 'Time machine',
+					name === page,
 					['Coach', 'Train', 'Activities', 'Athlete', 'Settings'].includes(name) ? 'gap' : ''
 				)
 			)
@@ -212,6 +214,15 @@ globalThis.W = (() => {
 							? 'As fast'
 							: `${clock(Math.abs(gap))} ${gap > 0 ? 'faster' : 'slower'}`,
 				more: placeText(place())
+			};
+		}
+		if (tab === 'bottles') {
+			const [a, b] = [at(T), at(state.k)];
+			const by = Math.round(a.fitness) - Math.round(b.fitness);
+			return {
+				line: `Today or ${than()}`,
+				big: !by ? 'As fit' : by > 0 ? 'Fitter now' : 'Fitter then',
+				more: `Fitness ${round(a.fitness)}, was ${round(b.fitness)}<br>Form ${round(a.form)}, was ${round(b.form)}`
 			};
 		}
 		const e = effort();
@@ -457,18 +468,68 @@ globalThis.W = (() => {
 		});
 		listeners.push(draw);
 	};
+	/* ---- the bottle from Athlete: taller is fitter, fuller is fresher (needs bottle.js) ---- */
+	const INK = {
+		glass: '#ffffff',
+		drink: '#1477d4',
+		foam: '#5db1ff',
+		shade: '#14323f',
+		stripe: '#ffffff',
+		tick: '#14323f',
+		cap: '#14323f',
+		'cap-soft': '#285566'
+	};
+	const bottle = (fill, wave) => {
+		const id = `b${ids++}`;
+		return `<clipPath id="${id}"><path d="${Bottle.BOTTLE_BODY}"/></clipPath>${Bottle.bottleParts(
+			fill,
+			wave
+		)
+			.map(
+				(p) =>
+					`<path d="${p.d}" ${p.stroke ? `fill="none" stroke="${INK[p.role]}" stroke-width="${p.stroke}" stroke-linecap="round"` : `fill="${INK[p.role]}"`} opacity="${p.opacity ?? 1}" ${p.clipped ? `clip-path="url(#${id})"` : ''}/>`
+			)
+			.join('')}`;
+	};
+	const most = days[top].fitness;
+	const tall = (d) => d.fitness / most;
+	const full = (d) => clamp(0.5 + ((d.form / d.fitness) * 100) / 95, 0.05, 0.96);
+	/** A bottle standing with its foot at x, y; `size` is the height of the fittest day's bottle. */
+	const stand = (d, x, y, size, wave = true) => {
+		const s = (size / 232) * tall(d);
+		return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(50 * s)}" ry="${n1(4 * s)}" fill="#17212b" opacity=".25"/><g transform="translate(${n1(x - 60 * s)} ${n1(y - 232 * s)}) scale(${s})">${bottle(full(d), wave)}</g>`;
+	};
+	const SCENE = {
+		ride: {
+			hill: '#bfdc7c',
+			far: '#8fc46f',
+			ground: '#a6d078',
+			road: '#8b9ba1',
+			marking: '#ffffff',
+			trunk: '#8a6a45',
+			near: '#74b164'
+		},
+		run: { sky: '#9fd8b4', ground: '#7cc79a', track: '#b7a6f0', lane: '#ffffff' }
+	};
+	/** Where Athlete's bottle stands: a forest road for a ride, a track for a run. */
+	const scenery = (w, h) =>
+		(ride() ? Bottle.forestScene : Bottle.trackScene)(w, h)
+			.map((p) => `<path d="${p.d}" fill="${SCENE[A.sport()][p.role]}"/>`)
+			.join('');
+
 	const TABS = () => [
 		['numbers', 'Numbers'],
 		['places', ride() ? 'Climbs' : 'Races'],
 		['long', 'How long']
 	];
 	/** One word pill, the same as Power and Heart rate on Athlete. */
-	const tabs = (host) => {
+	const tabs = (host, more = []) => {
 		host.className = 'seg';
 		host.setAttribute('role', 'tablist');
 		host.setAttribute('aria-label', 'Compare');
+		const list = () => [...TABS(), ...more];
 		const draw = () =>
-			(host.innerHTML = TABS()
+			(host.innerHTML = list()
 				.map(
 					([id, name]) =>
 						`<button type="button" role="tab" data-tab="${id}" aria-selected="${id === state.tab}" tabindex="${id === state.tab ? 0 : -1}">${name}</button>`
@@ -481,11 +542,11 @@ globalThis.W = (() => {
 		};
 		host.onclick = ({ target }) => target.dataset.tab && choose(target.dataset.tab);
 		host.onkeydown = (event) => {
-			const by = { ArrowLeft: 2, ArrowRight: 1 }[event.key];
+			const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
 			if (!by) return;
 			event.preventDefault();
-			const ids = TABS().map(([id]) => id);
-			choose(ids[(ids.indexOf(state.tab) + by) % 3]);
+			const ids = list().map(([id]) => id);
+			choose(ids[(ids.indexOf(state.tab) + by + ids.length) % ids.length]);
 		};
 		draw();
 		listeners.push(draw);
@@ -556,6 +617,11 @@ globalThis.W = (() => {
 		(host.innerHTML = `<p class="line">${line}</p><h1>${big}</h1><p class="more">${more}</p>`);
 
 	return {
+		bottle,
+		tall,
+		full,
+		stand,
+		scenery,
 		C,
 		fill,
 		dune,

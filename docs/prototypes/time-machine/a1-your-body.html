@@ -1,0 +1,196 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Your body</title>
+		<link rel="stylesheet" href="tm.css" />
+		<link rel="stylesheet" href="athlete.css" />
+		<style>
+			:root {
+				--share: 0.74;
+				--on-art: #24164f;
+			}
+			.art {
+				min-height: 440px;
+				background: #dcd5f8;
+			}
+			.says h1 {
+				max-width: 62%;
+			}
+			.says .more {
+				max-width: 9rem;
+			}
+			.part {
+				position: absolute;
+				display: grid;
+				align-content: center;
+				min-width: 7rem;
+				min-height: 60px;
+				padding: 0.4rem 0.9rem;
+				border-radius: 18px;
+				background: #fff;
+				color: #24164f;
+				text-align: left;
+				line-height: 1.2;
+				box-shadow: 0 6px 18px rgb(36 22 79 / 0.16);
+			}
+			.part b {
+				font-size: 1.5rem;
+				font-weight: 750;
+				letter-spacing: -0.03em;
+				white-space: nowrap;
+			}
+			.part small {
+				font-size: 0.875rem;
+			}
+			.part mark {
+				margin-left: 0.4rem;
+				padding: 0.05rem 0.5rem;
+				border-radius: 99px;
+				background: var(--mark);
+				color: #15191d;
+				font-size: 0.9375rem;
+				font-weight: 650;
+				letter-spacing: 0;
+				vertical-align: middle;
+			}
+			@media (min-width: 1000px) {
+				.part {
+					padding: 0.7rem 1.2rem;
+					border-radius: 22px;
+				}
+				.part b {
+					font-size: 2.25rem;
+				}
+				.part small {
+					font-size: 1rem;
+				}
+				.says .more {
+					max-width: none;
+				}
+			}
+		</style>
+	</head>
+	<body data-page="Athlete">
+		<main>
+			<section class="art">
+				<svg id="scene" aria-hidden="true"></svg>
+				<div class="says"></div>
+				<div id="parts"></div>
+			</section>
+			<section class="panel"></section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="tm.js"></script>
+		<script src="athlete.js"></script>
+		<script>
+			{
+				const { $, n1 } = A;
+				const [svg, says, parts] = ['#scene', '.says', '#parts'].map((s) => $(s));
+				const C = {
+					floor: '#b8acef',
+					far: '#cbc1f4',
+					ink: '#24164f',
+					kit: '#6a56c8',
+					kit2: '#46319d',
+					body: '#fff3e2',
+					full: '#fbb13c',
+					heart: '#f0533f'
+				};
+				/** One leg, hip to ankle, in a body 200 wide and 440 high. */
+				const LEG =
+					'M62 214H99C100 250 98 280 96 304C98 330 94 356 91 392H72C70 360 62 340 66 306C62 280 58 250 62 214z';
+				/** You, standing on the scales. The legs fill up when you are fresh. */
+				const body = () => {
+					const full = P.fresh();
+					const level = 392 - (full ?? 0) * (392 - 262);
+					const mirror = (inner) =>
+						`${inner}<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
+					const kg = A.held()?.kg ?? null;
+					const turn = kg === null ? 0 : ((kg - 70) / 50) * 90;
+					return `<clipPath id="legs"><path d="${LEG}"/></clipPath>
+						<ellipse cx="100" cy="428" rx="92" ry="9" fill="${C.ink}" opacity=".18"/>
+						<path d="M40 404H160Q170 404 170 414V420Q170 428 160 428H40Q30 428 30 420V414Q30 404 40 404z" fill="${C.ink}"/>
+						<path d="M76 416a24 24 0 0 1 48 0z" fill="#fff"/><path d="M100 416V398" stroke="${C.heart}" stroke-width="3" stroke-linecap="round" transform="rotate(${n1(turn)} 100 416)"/>
+						${mirror(`<path d="${LEG}" fill="${C.body}"/><g clip-path="url(#legs)"><path d="M50 ${n1(level)}H110V400H50z" fill="${C.full}"/></g><path d="M66 390H93Q96 390 96 394V404H56Q56 394 66 390z" fill="${C.heart}"/>${P.limb('M60 104L44 150L50 196', C.body, 17)}${P.limb('M62 100L50 134', C.kit, 25)}`)}
+						<path d="M60 196H140L142 262Q122 268 103 262L100 232L97 262Q78 268 58 262z" fill="${C.kit2}"/>
+						<path d="M90 56H110V84H90z" fill="${C.body}"/>
+						<path d="M84 76Q100 88 116 76Q142 80 148 100L140 132V204H60V132L52 100Q58 80 84 76z" fill="${C.kit}"/>
+						<path d="M60 158H140V174H60z" fill="#fff" opacity=".9"/>
+						<circle cx="100" cy="40" r="23" fill="${C.body}"/>
+						<path d="M74 38C72 6 128 6 126 38Q100 28 74 38z" fill="${C.kit2}"/><path d="M89 13L86 31M100 11V29M111 13L114 31" stroke="${C.floor}" stroke-width="4" stroke-linecap="round"/>
+						<path d="M118 132C106 124 103 118 103 112A8 8 0 0 1 118 109A8 8 0 0 1 133 112C133 118 130 124 118 132z" fill="${C.heart}"/>`;
+				};
+				const draw = () => {
+					const [w, h] = [svg.clientWidth, svg.clientHeight];
+					const wide = w > 700;
+					const main = P.main();
+					const s = P.status();
+					W.say(says, { line: 'Today', big: s.word, more: s.line });
+					const high = wide ? h * 0.8 : Math.min(h - 100, 420);
+					const z = high / 440;
+					const [cx, top] = [w * (wide ? 0.54 : 0.5), h - high - (wide ? 24 : 10)];
+					const x = (v) => cx + (v - 100) * z;
+					const y = (v) => top + v * z;
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					const ground = y(404);
+					svg.innerHTML = `<circle cx="${n1(cx)}" cy="${n1(y(190))}" r="${n1(high * 0.46)}" fill="${C.far}"/><path d="M0 ${n1(ground)}H${w}V${h}H0z" fill="${C.floor}"/><g transform="translate(${n1(cx - 100 * z)} ${n1(top)}) scale(${z})">${body()}</g><g stroke="${C.ink}" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 6" id="lines"></g>`;
+					const { rest, max } = P.heart;
+					const LIST = [
+						{
+							field: 'hr',
+							name: 'Threshold heart rate',
+							big: `${A.value('hr')}${A.has ? ' bpm' : ''}`,
+							small: `${rest ?? '--'} rest, ${max ?? '--'} highest`,
+							at: wide ? [130, 118] : [122, 134],
+							side: 1,
+							y: wide ? 100 : 176
+						},
+						{
+							field: 'main',
+							name: main.name,
+							big: `${main.value}${A.has ? ` ${main.unit}` : ''}${P.hint()}`,
+							small: P.perKg() ? `FTP, ${P.perKg()} W per kg` : main.name,
+							at: [66, 250],
+							side: -1,
+							y: 246
+						},
+						{
+							field: 'kg',
+							name: 'Weight',
+							big: `${A.value('kg')}${A.has ? ' kg' : ''}`,
+							small: 'Weight',
+							at: [150, 414],
+							side: 1,
+							y: 368
+						}
+					];
+					parts.innerHTML = LIST.map(
+						(p) =>
+							`<button type="button" class="part" data-field="${p.field}"><small class="sr">${p.name}</small><b>${p.big}</b><small>${p.small}</small></button>`
+					).join('');
+					let lines = '';
+					[...parts.children].forEach((el, i) => {
+						const p = LIST[i];
+						const [pw, ph] = [el.offsetWidth, el.offsetHeight];
+						const gap = wide ? 90 : 0;
+						const left =
+							p.side > 0
+								? Math.min(w - pw - (wide ? 24 : 12), x(150) + gap)
+								: Math.max(wide ? 24 : 12, x(50) - gap - pw);
+						const mid = Math.min(y(p.y), h - ph / 2 - 10);
+						el.style.left = `${n1(left)}px`;
+						el.style.top = `${n1(mid - ph / 2)}px`;
+						lines += `<path d="M${n1(x(p.at[0]))} ${n1(y(p.at[1]))}L${n1(p.side > 0 ? left : left + pw)} ${n1(mid)}"/>`;
+					});
+					$('#lines').innerHTML = lines;
+					$('.panel').innerHTML = P.zoneTable();
+				};
+				P.start(draw);
+			}
+		</script>
+	</body>
+</html>
