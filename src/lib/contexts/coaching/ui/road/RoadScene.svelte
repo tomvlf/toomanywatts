@@ -125,11 +125,18 @@
 		});
 	}
 
+	/** Where the road is rolling to; null once it stands still or a hand takes over. */
+	let bound: number | null = null;
+	/** The place to keep when the road is measured again: where it is going, else where it stands. */
+	const kept = () => bound ?? at + run;
+
 	// Scroll handling: draw at most once per frame; settle when the scroll ends.
-	// Browsers with scrollend get the event; the 120 ms timer is the fallback.
+	// The 120 ms timer is only for browsers without scrollend: on a slow device two steps of one
+	// roll can be further apart, and settling between them would stop it halfway.
 	let scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
 	function onScroll() {
 		redraw();
+		if ('onscrollend' in window) return;
 		if (scrollEndTimer) clearTimeout(scrollEndTimer);
 		scrollEndTimer = setTimeout(() => settle(), 120);
 	}
@@ -160,15 +167,15 @@
 
 	function goTo(at: number, smooth = true) {
 		if (!size || !pull) return;
-		pull.scrollTo({
-			top: (goal - at) * size.step,
-			behavior: smooth && !calm ? 'smooth' : 'instant'
-		});
+		const rolls = smooth && !calm;
+		bound = rolls ? at : null;
+		pull.scrollTo({ top: (goal - at) * size.step, behavior: rolls ? 'smooth' : 'instant' });
 	}
 
 	// Mouse drag
 	let grip: { y: number; top: number } | null = null;
 	function onPointerDown(event: PointerEvent) {
+		if (!(event.target as Element).closest('button')) bound = null;
 		if (event.pointerType === 'mouse' && !(event.target as Element).closest('button')) {
 			grip = { y: event.clientY, top: pull.scrollTop };
 		}
@@ -186,6 +193,7 @@
 		if (grip || run > 0 || !size || unmeasured()) return;
 		// The road stands still: the next arrow counts from here, not from an older aim.
 		aim = null;
+		bound = null;
 		const rests = roadRests(season);
 		const at = place();
 		const rest = rests.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
@@ -246,7 +254,7 @@
 		if (known[0] > 0 && known[1] > 0) {
 			untrack(() => {
 				// First measure: put the bike at today. Later runs keep the place last drawn.
-				const stood = size ? at + run : now;
+				const stood = size ? kept() : now;
 				measure();
 				goTo(stood, false);
 				draw();
@@ -255,13 +263,13 @@
 	});
 
 	// A replan can change the weeks under a mounted road, and with them its length. A bike
-	// at today stays at today; one elsewhere keeps its week.
+	// at today stays at today; one elsewhere, or on its way there, keeps its week.
 	let drawn: { now: number; season: RoadSeason } | null = null;
 	$effect(() => {
 		const next = { now, season };
 		untrack(() => {
 			if (drawn && drawn.season !== season && size) {
-				const stood = at + run;
+				const stood = kept();
 				const target = Math.abs(stood - drawn.now) < 0.5 ? now : Math.min(goal, stood);
 				aim = null;
 				measure();

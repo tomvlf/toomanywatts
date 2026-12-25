@@ -358,6 +358,25 @@ test.describe('week stops', () => {
 		await expect(sidePanel(page).getByRole('heading').first()).toHaveText('Week 8');
 		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, /, { timeout: 10_000 });
 	});
+
+	test('a plan recalculated while the road rolls does not take it back to today', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1392, height: 850 });
+		await seed(page);
+		await backToToday(page);
+		// The road starts rolling, and before it has left today the page reads the plan again.
+		await page.evaluate(async () => {
+			const { bus } = await import(/* @vite-ignore */ '/src/lib/composition/shared.ts' as string);
+			document.querySelector<HTMLButtonElement>('aside [aria-label="Week after"]')!.click();
+			bus.emit('PlanReplanned', { id: 'e', planId: 'p', revision: 1, auditId: 'a' });
+		});
+		await expect(sidePanel(page).getByRole('heading').first()).toHaveText('Week 8');
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, /, { timeout: 10_000 });
+		// And it stays there once everything stands still.
+		await page.waitForTimeout(600);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 8, /);
+	});
 });
 
 test.describe('check-in', () => {
