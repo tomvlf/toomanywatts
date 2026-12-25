@@ -1,77 +1,133 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// The Athlete page's second level (docs/prototypes/athlete/9-the-bottle.html): rows for the
-	// sport's thresholds, its zones and the athlete's weight, each opening a sheet. On wide
-	// screens the zones also stand inline under the rows. Shows what the page read; every
-	// write happens in the sheets.
-	import { onMount } from 'svelte';
-	import { getSport, type SportId } from '$lib/shared-kernel/sports';
-	import { formatPace } from '$lib/shared-kernel/units';
+	// The Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): what the
+	// athlete's body can do today and nothing about the past. The picture stands first with the
+	// day's form in words; the three labels on the figure are the buttons that open the threshold
+	// sheets, and the panel under it on a phone and to its right on a wide screen holds the zones
+	// table. The figure's switch changes the drawing and nothing else.
+	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
+	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
+	import type { HeartLimits } from '../../application/queries/heart-limits';
+	import type { CombinedFormDto } from '../../application/queries/progress';
 	import type { SportZones, ThresholdOverview } from '../../application/dto';
-	import ZonesView, { type ZoneKind } from './ZonesView.svelte';
+	import { formStatus } from './bottle';
+	import type { Body } from './body';
+	import type { LabelField } from './body-layout';
+	import BodyScene from './BodyScene.svelte';
+	import SportIcon from './SportIcon.svelte';
+	import ZonesBoth from './ZonesBoth.svelte';
 
 	let {
+		sports,
 		sport,
+		onSport,
+		who,
+		onWho,
+		form,
+		limits,
 		overview,
 		zones,
 		weight,
-		onField,
-		onZones
+		onField
 	}: {
+		sports: readonly Sport[];
 		sport: SportId;
-		/** Null while the page still reads them, like the next two. */
+		onSport: (id: SportId) => void;
+		/** The chosen figure; the route defaults to the man until one is chosen. */
+		who: Body;
+		onWho: (who: Body) => void;
+		/** Null while the page still reads them, like the next four. */
+		form: Result<CombinedFormDto | null> | null;
+		limits: Result<HeartLimits> | null;
 		overview: Result<ThresholdOverview> | null;
 		zones: Result<SportZones> | null;
 		weight: Result<number | null> | null;
-		/** Open the sheet for one field: the main threshold, heart rate or weight. */
-		onField: (field: 'main' | 'hr' | 'kg') => void;
-		onZones: () => void;
+		/** Open the sheet for one label: the main threshold, heart rate or weight. */
+		onField: (field: LabelField) => void;
 	} = $props();
 
 	const descriptor = $derived(getSport(sport));
-	const pace = $derived(descriptor.ok && descriptor.value.unit === 'pace');
+	const ride = $derived(descriptor.ok && descriptor.value.unit === 'watts');
 	const usesHr = $derived(descriptor.ok && descriptor.value.outdoorSensors.includes('hr'));
 
-	const view = $derived(overview?.ok ? overview.value : null);
-	/** `--` says a value is missing; until the read is done nothing is known to be missing. */
-	const missing = $derived(overview ? '--' : '');
-	const showMain = (value: number) => (pace ? formatPace(value) : `${value} W`);
-	const showHr = (value: number) => `${value} bpm`;
-
-	/** A suggestion worth reviewing marks the row; it only ever fills the sheet's form. */
-	const mainMark = $derived(
-		view?.suggestion && view.suggestion.comparison !== 'similar'
-			? `${showMain(view.suggestion.value)}?`
-			: null
-	);
-	const hrMark = $derived(
-		view?.hrSuggestion && view.hrSuggestion.comparison !== 'similar'
-			? `${showHr(view.hrSuggestion.value)}?`
-			: null
+	/** Today's form in words; null while the read is still running. */
+	const status = $derived(
+		form === null
+			? null
+			: form.ok
+				? formStatus(form.value)
+				: { word: '--', line: '' }
 	);
 	const kg = $derived(weight?.ok ? weight.value : null);
 
-	/* ---- the zones inline on wide screens ---- */
-	let kind = $state<ZoneKind>();
-	let wide = $state(false);
-	onMount(() => {
-		const mq = matchMedia('(min-width: 900px)');
-		const onChange = () => (wide = mq.matches);
-		mq.addEventListener('change', onChange);
-		onChange();
-		return () => mq.removeEventListener('change', onChange);
+	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
+	const mainName = $derived(ride ? 'FTP' : 'Threshold pace');
+	/** A suggestion worth reviewing marks the label; it only ever fills the sheet's form. */
+	const mark = (suggestion: { value: number; comparison: string | null } | null, show: (v: number) => string) =>
+		suggestion && suggestion.comparison !== 'similar' ? `${show(suggestion.value)}?` : null;
+
+	/**
+	 * The three labels' text. A value stays empty while its read runs; `--` means the read is
+	 * done and the value is missing. A sport without a heart rate sensor has no heart label.
+	 */
+	const labels = $derived.by(() => {
+		const view = overview?.ok ? overview.value : null;
+		const primary = view?.primary ?? null;
+		const perKg = ride && primary && kg !== null ? (primary.value / kg).toFixed(2) : null;
+		return {
+			...(usesHr
+				? {
+						hr: {
+							name: 'Threshold heart rate',
+							big:
+								overview === null
+									? ''
+									: view?.hr
+										? `${view.hr.value} bpm`
+										: '--',
+							small:
+								limits === null
+									? ''
+									: limits.ok
+										? `${limits.value.resting ?? '--'} rest, ${limits.value.highest ?? '--'} highest`
+										: '--',
+							mark: view ? mark(view.hrSuggestion, (v) => `${v} bpm`) : null
+						}
+					}
+				: {}),
+			main: {
+				name: mainName,
+				big: overview === null ? '' : primary ? showMain(primary.value) : '--',
+				small: overview === null ? '' : perKg ? `FTP, ${perKg} W per kg` : mainName,
+				mark: view ? mark(view.suggestion, showMain) : null
+			},
+			kg: {
+				name: 'Weight',
+				big:
+					weight === null ? '' : weight.ok && weight.value !== null ? `${weight.value.toFixed(1)} kg` : '--',
+				small: 'Weight',
+				mark: null
+			}
+		};
 	});
+
+	const iconSport = $derived(descriptor.ok ? sport : 'ride');
+	/** The prototype's icons for the figure switch. */
+	const WHO = {
+		woman: 'M17.5 8.5a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0M12 14v7.5M8.5 18h7',
+		man: 'M15.5 14a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0M14 10l6-6M15 4h5v5'
+	} as const;
 </script>
 
-{#snippet icon(d: string, width = 2.2)}
+{#snippet switchIcon(d: string)}
 	<svg
 		viewBox="0 0 24 24"
 		width="22"
 		height="22"
 		fill="none"
 		stroke="currentColor"
-		stroke-width={width}
+		stroke-width="2"
 		stroke-linecap="round"
 		stroke-linejoin="round"
 		aria-hidden="true"
@@ -80,144 +136,226 @@
 	</svg>
 {/snippet}
 
-<section class="panel" aria-label="Training thresholds">
-	{#if overview && !overview.ok}
-		<p role="alert">{overview.error}</p>
-	{:else}
-		<ul class="rows">
-			<li>
-				<button type="button" class="row" onclick={() => onField('main')}>
-					{@render icon('M13 3 5 14h6l-1 7 8-11h-6z')}
-					<span>{pace ? 'Threshold pace' : 'FTP'}</span>
-					{#if mainMark}<mark>{mainMark}</mark>{/if}
-					<b>{view?.primary ? showMain(view.primary.value) : missing}</b>
-					{@render icon('m9 5 7 7-7 7', 2.5)}
-				</button>
-			</li>
-			{#if usesHr}
-				<li>
-					<button type="button" class="row" onclick={() => onField('hr')}>
-						{@render icon(
-							'M12 20C5 15.5 3.5 12 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.5-8.5 11z'
-						)}
-						<span>Threshold heart rate</span>
-						{#if hrMark}<mark>{hrMark}</mark>{/if}
-						<b>{view?.hr ? showHr(view.hr.value) : missing}</b>
-						{@render icon('m9 5 7 7-7 7', 2.5)}
-					</button>
-				</li>
-			{/if}
-			<li>
-				<button type="button" class="row" onclick={onZones}>
-					{@render icon('M5 19V9M12 19V5M19 19v-7', 3)}
-					<span>Zones</span>
-					<span class="strip" aria-hidden="true">
-						{#each [1, 2, 3, 4, 5, 6, 7] as z (z)}<i style:background="var(--color-zone-{z})"
-							></i>{/each}
-					</span>
-					{@render icon('m9 5 7 7-7 7', 2.5)}
-				</button>
-			</li>
-			<li>
-				<button type="button" class="row" onclick={() => onField('kg')}>
-					{@render icon('M5 5h14l1.5 14h-17zM12 9v4M8.5 9.5a5 5 0 0 1 7 0', 2)}
-					<span>Weight</span>
-					<b>{kg === null ? missing : `${kg.toFixed(1)} kg`}</b>
-					{@render icon('m9 5 7 7-7 7', 2.5)}
-				</button>
-			</li>
-		</ul>
-		{#if wide && zones?.ok}
-			<section class="inline-zones" aria-label="Training zones">
-				<ZonesView {sport} zones={zones.value} bind:kind />
-			</section>
-		{:else if wide && zones && !zones.ok}
-			<p role="alert">{zones.error}</p>
-		{/if}
-	{/if}
-</section>
+<div class="athlete">
+	<div class="frame">
+		<div
+			class="art"
+			data-body={who}
+			style:color="var(--body-ink)"
+			style:background="var(--body-sky)"
+		>
+			<div class="says">
+				<p class="line">Today</p>
+				{#if status}
+					<h1><span class="visually-hidden">Athlete: </span>{status.word}</h1>
+					<p class="more">{status.line}</p>
+				{:else}
+					<p class="more" role="status">Loading…</p>
+				{/if}
+			</div>
+			<fieldset class="switch sport">
+				<legend class="visually-hidden">Sport</legend>
+				{#each sports as option (option.id)}
+					<label>
+						<input
+							type="radio"
+							name="athlete-sport"
+							value={option.id}
+							checked={sport === option.id}
+							onchange={() => onSport(option.id)}
+							aria-label={option.label}
+						/>
+						<span><SportIcon sport={iconSport} label={option.label} /></span>
+					</label>
+				{/each}
+			</fieldset>
+			<fieldset class="switch who">
+				<legend class="visually-hidden">Body</legend>
+				{#each Object.entries(WHO) as [id, d] (id)}
+					<label>
+						<input
+							type="radio"
+							name="athlete-body"
+							value={id}
+							checked={who === id}
+							onchange={() => onWho(id as Body)}
+							aria-label={id === 'woman' ? 'Woman' : 'Man'}
+						/>
+						<span>{@render switchIcon(d)}</span>
+					</label>
+				{/each}
+			</fieldset>
+			<BodyScene {who} {ride} {kg} {labels} onLabel={onField} />
+		</div>
+		<div class="panel">
+			{#if form && !form.ok}<p role="alert">{form.error}</p>{/if}
+			{#if limits && !limits.ok}<p role="alert">{limits.error}</p>{/if}
+			{#if overview && !overview.ok}<p role="alert">{overview.error}</p>{/if}
+			{#if weight && !weight.ok}<p role="alert">{weight.error}</p>{/if}
+			<ZonesBoth {sport} {zones} {usesHr} />
+		</div>
+	</div>
+</div>
 
 <style>
-	.panel {
-		padding: 0.25rem 1.25rem 1rem;
+	.athlete {
+		--pad: 1.25rem;
+		container: athlete / inline-size;
+		flex: 1 0 auto;
+		display: flex;
+		flex-direction: column;
+		margin-inline: 0;
 		background: var(--color-bg);
 		color: var(--color-text);
+		line-height: 1.4;
 	}
-	.rows {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.row {
+	.athlete,
+	.athlete :global(*) {
 		box-sizing: border-box;
+		min-width: 0;
+	}
+	.athlete :global(button) {
+		touch-action: manipulation;
+	}
+	.frame {
+		flex: 1;
+		display: grid;
+		grid-template: 'art auto' 'panel auto' / minmax(0, 1fr);
+	}
+	.art {
+		grid-area: art;
+		position: relative;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		/* A share of the height between the page switch and the tab bar, at least 440px. */
+		height: max(440px, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
+	}
+	.says {
+		position: relative;
+		z-index: 1;
+		padding: 0.6rem var(--pad) 0;
+		pointer-events: none;
+	}
+	.says .line {
 		display: flex;
 		align-items: center;
-		gap: 0.8rem;
-		width: 100%;
-		min-height: 60px;
-		padding: 0;
-		border: 0;
-		border-top: 1px solid var(--color-border);
-		border-radius: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
+		min-height: 44px;
+		padding-right: 100px;
+		font-size: 1.125rem;
+		font-weight: 600;
+		line-height: 1.2;
 	}
-	.rows li:first-child .row {
-		border-top: 0;
+	.says h1 {
+		max-width: 62%;
+		font-size: clamp(2.1rem, 11cqw, 2.75rem);
+		font-weight: 750;
+		line-height: 1;
+		letter-spacing: -0.04em;
+		text-wrap: balance;
 	}
-	.row:focus-visible {
-		outline: 3px solid var(--color-focus);
-		outline-offset: -3px;
+	.says .more {
+		max-width: 9rem;
+		margin-top: 0.4rem;
+		font-size: 1.0625rem;
 	}
-	.row > span:not(.strip) {
-		flex: 1;
-		font-weight: 550;
-	}
-	.row b {
-		font-size: 1.1875rem;
-		font-weight: 700;
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
-	}
-	.row mark {
-		padding: 0.15rem 0.6rem;
-		border-radius: 99px;
-		background: var(--color-warn-soft);
-		color: var(--color-warn-text);
-		font-weight: 650;
-		font-variant-numeric: tabular-nums;
-	}
-	.row > :global(svg) {
-		flex: none;
-	}
-	.row > :global(svg:last-child) {
-		margin-inline: -6px -4px;
-		color: var(--color-muted);
-	}
-	.strip {
-		flex: none;
+	.switch {
+		position: absolute;
+		z-index: 2;
+		right: var(--pad);
 		display: flex;
 		gap: 2px;
-		width: 116px;
-		height: 14px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 99px;
+		background: color-mix(in srgb, var(--poster-paper) 60%, transparent);
 	}
-	.strip i {
-		flex: 1;
-		border-radius: 3px;
+	.sport {
+		top: 0.6rem;
 	}
-	.inline-zones {
-		margin-top: 1.5rem;
-		padding-top: 1.25rem;
-		border-top: 1px solid var(--color-border);
+	.who {
+		/* Directly under the sport switch. */
+		top: calc(0.6rem + 52px);
 	}
-	@media (min-width: 900px) {
+	.switch label {
+		position: relative;
+		display: flex;
+	}
+	.switch input {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.switch span {
+		display: grid;
+		place-items: center;
+		min-width: 44px;
+		height: 44px;
+		padding: 0 0.6rem;
+		border-radius: 99px;
+		color: var(--body-ink);
+		font-weight: 600;
+	}
+	.switch input:checked + span {
+		background: var(--body-ink);
+		color: var(--poster-paper);
+	}
+	.switch input:focus-visible + span {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	.panel {
+		grid-area: panel;
+		display: grid;
+		align-content: start;
+		gap: 0.9rem;
+		padding: 0.9rem var(--pad) 1.25rem;
+	}
+	@container athlete (min-width: 43.25rem) {
+		.frame {
+			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
+		}
+		.art {
+			height: auto;
+			min-height: 440px;
+		}
 		.panel {
-			padding: 1.5rem;
+			max-height: 100dvh;
 			overflow-y: auto;
-			border-left: 1px solid var(--color-border);
+			padding: 1.5rem 1.5rem 2rem;
+			gap: 1.25rem;
+		}
+		.says {
+			padding: 1.5rem 2rem 0;
+		}
+		.says h1 {
+			/* Wrap left of the centered figure, so the words never cross its head. */
+			max-width: 50%;
+			font-size: clamp(3rem, 5.2vw, 4.5rem);
+		}
+		.says .more {
+			max-width: none;
+			font-size: 1.375rem;
+		}
+		.sport {
+			top: 1.5rem;
+			right: 2rem;
+		}
+		.who {
+			top: calc(1.5rem + 52px);
+			right: 2rem;
+		}
+	}
+	/* Low landscape phones: the picture keeps its minimum height and the page scrolls. */
+	@media (max-height: 480px) {
+		.art {
+			height: 440px;
+		}
+		.says h1 {
+			font-size: 2rem;
 		}
 	}
 </style>

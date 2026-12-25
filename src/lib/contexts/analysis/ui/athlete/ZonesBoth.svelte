@@ -1,0 +1,113 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	// The zones table of Your body: seven rows, zone, Watts or Min/km and Heart together, each
+	// range as the prototype writes it. A missing threshold shows `--` in its own column; a sport
+	// without a heart rate sensor has no Heart column. "Not medical advice" stays under it.
+	import { getSport, type SportId } from '$lib/shared-kernel/sports';
+	import type { Result } from '$lib/shared-kernel/types';
+	import type { SportZones } from '../../application/dto';
+	import { zoneName } from '../zone-names';
+	import { zoneRangeShort } from './zones-text';
+
+	let {
+		sport,
+		zones,
+		usesHr
+	}: {
+		sport: SportId;
+		/** Null while the page still reads them. */
+		zones: Result<SportZones> | null;
+		/** Whether the sport has a heart rate sensor. */
+		usesHr: boolean;
+	} = $props();
+
+	const descriptor = $derived(getSport(sport));
+	const ride = $derived(descriptor.ok && descriptor.value.unit === 'watts');
+	const main = $derived(zones?.ok ? (ride ? zones.value.power : zones.value.pace) : null);
+	const heart = $derived(zones?.ok && usesHr ? zones.value.heartRate : null);
+	const rows = $derived(
+		Array.from({ length: 7 }, (_, index) => ({
+			name: zoneName(index),
+			main: main ? zoneRangeShort(ride ? 'power' : 'pace', main.zones[index]!) : '--',
+			bpm: heart ? zoneRangeShort('heartRate', heart.zones[index]!) : '--'
+		}))
+	);
+</script>
+
+<section aria-label="Training zones">
+	{#if zones && !zones.ok}
+		<p role="alert">{zones.error}</p>
+	{:else}
+		<table>
+			<caption class="visually-hidden">{ride ? 'Bike zones' : 'Run zones'}</caption>
+			<thead>
+				<tr>
+					<th><span class="visually-hidden">Zone</span></th>
+					<th>{ride ? 'Watts' : 'Min/km'}</th>
+					{#if usesHr}<th>Heart</th>{/if}
+				</tr>
+			</thead>
+			<tbody>
+				{#each rows as row, index (index)}
+					<tr>
+						<th scope="row">
+							<i aria-hidden="true" style:background="var(--color-zone-{index + 1})"></i>
+							{row.name}
+						</th>
+						<td>{row.main}</td>
+						{#if usesHr}<td>{row.bpm}</td>{/if}
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+		<p class="note">Not medical advice</p>
+	{/if}
+</section>
+
+<style>
+	section {
+		padding: 0 1.25rem;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	th,
+	td {
+		height: 44px;
+		padding: 0 0.4rem;
+		border-bottom: 1px solid var(--color-border);
+		text-align: right;
+		font-weight: 500;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+	th:first-child {
+		text-align: left;
+		font-weight: 550;
+	}
+	thead th {
+		height: 36px;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+	tr:last-child > * {
+		border-bottom: 0;
+	}
+	th i {
+		display: inline-block;
+		width: 12px;
+		height: 12px;
+		margin-right: 0.5rem;
+		border-radius: 3px;
+		vertical-align: baseline;
+	}
+	td {
+		color: var(--color-muted);
+	}
+	.note {
+		margin: 0.6rem 0 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+</style>

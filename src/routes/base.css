@@ -456,6 +456,31 @@
 	--athlete-run-ground: #7cc79a;
 	--athlete-run-track: #b7a6f0;
 	/*
+	 * Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): the man and the
+	 * woman each have their own sky, circle, floor, ink and clothes; skin, shoes, heart and watch
+	 * are shared. Fixed in every scheme, like the posters. The picture sets data-body, and the
+	 * rules below it rename one figure's tokens to the role names the components use.
+	 */
+	--body-man-sky: #d3ebe7;
+	--body-man-far: #b7dcd7;
+	--body-man-floor: #99cbc5;
+	--body-man-ink: #0d3338;
+	--body-man-kit: #1d8388;
+	--body-man-kit-dark: #0f565f;
+	--body-man-hair: #3a2e2a;
+	--body-woman-sky: #dcd5f8;
+	--body-woman-far: #cbc1f4;
+	--body-woman-floor: #b8acef;
+	--body-woman-ink: #24164f;
+	--body-woman-kit: #6a56c8;
+	--body-woman-kit-dark: #46319d;
+	--body-woman-hair: #3b2a4a;
+	--body-skin: #fbdcc0;
+	--body-skin-shade: #f5cfb1;
+	--body-skin-line: #cf9672;
+	--body-accent: #fbb13c;
+	--body-heart: #f0533f;
+	/*
 	 * Heatmap page "Watch it grow" (docs/prototypes/heatmap/3-watch-it-grow.html): a map at night,
 	 * the same in every scheme. Land is four close tones without a meaning; heat runs from ridden
 	 * once to ridden often; new is road never ridden before the shown month. Ink and year are
@@ -536,6 +561,25 @@
 	--color-record-road-2: #f3c04a;
 	--color-record-road-3: #ff9350;
 	--color-record-road-4: #ff5a6e;
+}
+/* Your body: the picture's data-body picks one figure's palette under the shared role names. */
+[data-body='man'] {
+	--body-sky: var(--body-man-sky);
+	--body-far: var(--body-man-far);
+	--body-floor: var(--body-man-floor);
+	--body-ink: var(--body-man-ink);
+	--body-kit: var(--body-man-kit);
+	--body-kit-dark: var(--body-man-kit-dark);
+	--body-hair: var(--body-man-hair);
+}
+[data-body='woman'] {
+	--body-sky: var(--body-woman-sky);
+	--body-far: var(--body-woman-far);
+	--body-floor: var(--body-woman-floor);
+	--body-ink: var(--body-woman-ink);
+	--body-kit: var(--body-woman-kit);
+	--body-kit-dark: var(--body-woman-kit-dark);
+	--body-hair: var(--body-woman-hair);
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {

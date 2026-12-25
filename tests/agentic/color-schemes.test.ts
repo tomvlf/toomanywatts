@@ -159,6 +159,15 @@ const pairs: [string, string, number][] = [
 	['--time-road', '--time-fold', TEXT],
 	['--time-ink', '--poster-paper', TEXT],
 	['--poster-paper', '--time-ink', TEXT],
+	// Your body: each figure's ink on its sky, circle and floor, and on the white labels.
+	['--body-man-ink', '--body-man-sky', TEXT],
+	['--body-man-ink', '--body-man-far', TEXT],
+	['--body-man-ink', '--body-man-floor', TEXT],
+	['--body-woman-ink', '--body-woman-sky', TEXT],
+	['--body-woman-ink', '--body-woman-far', TEXT],
+	['--body-woman-ink', '--body-woman-floor', TEXT],
+	['--body-man-ink', '--poster-paper', TEXT],
+	['--body-woman-ink', '--poster-paper', TEXT],
 	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
 	['--color-activities-ride', '--color-surface', MARK],
 	['--color-activities-run', '--color-surface', MARK],

@@ -1,31 +1,35 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// The Athlete page, reimplemented as prototype 9 of docs/prototypes/athlete/ ("The bottle":
-	// hero with the bottle and the month shelf, panel rows opening sheets). Fitness, fatigue and
-	// form count every sport's load; thresholds, zones and weight follow the sport switch.
+	// The Athlete page "Your body": what the athlete's body can do today and nothing about the
+	// past. Fitness and form count every sport's load; thresholds, zones, weight and the measured
+	// heart limits follow the sport switch and the figure switch. Every write goes through the
+	// threshold sheet; the figure choice is kept on this device only.
 	import { onMount, tick } from 'svelte';
 	import { application, bus, selectedSport } from '$lib/composition';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
+	import type { HeartLimits } from '$lib/contexts/analysis/application/queries/heart-limits';
+	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type {
 		SportZones,
 		ThresholdEditInput,
 		ThresholdEntryInput,
 		ThresholdOverview
 	} from '$lib/contexts/analysis/application/dto';
-	import type { PmcPoint } from '$lib/contexts/analysis/application/queries/progress';
+	import type { Body } from '$lib/contexts/analysis/ui/athlete/body';
+	import type { LabelField } from '$lib/contexts/analysis/ui/athlete/body-layout';
 	import AthletePanel from '$lib/contexts/analysis/ui/athlete/AthletePanel.svelte';
-	import BottleHero from '$lib/contexts/analysis/ui/athlete/BottleHero.svelte';
 	import ThresholdSheet from '$lib/contexts/analysis/ui/athlete/ThresholdSheet.svelte';
-	import ZonesSheet from '$lib/contexts/analysis/ui/athlete/ZonesSheet.svelte';
 	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import { err, type Result } from '$lib/shared-kernel/types';
 
 	const sports = Object.values(SPORTS);
 	/**
-	 * The sport drives the scene, the thresholds and the zones; the bottle always counts every
+	 * The sport drives the scene, the thresholds and the zones; the form always counts every
 	 * sport's load. It starts on the sport chosen last, if this app knows it.
 	 */
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
+	/** The figure: the man until the page reads a choice made before. */
+	let who = $state<Body>('man');
 	const utcDay = () => Math.floor(Date.now() / 86_400_000);
 	let today = $state(utcDay());
 	const todayIso = $derived(new Date(today * 86_400_000).toISOString().slice(0, 10));
@@ -40,19 +44,23 @@
 		}
 	}
 
-	/* ---- the bottle: every sport's load ---- */
-	let days = $state.raw<readonly PmcPoint[] | null>(null);
-	let loadError = $state<string | null>(null);
-	let loadTicket = 0;
-	async function readLoad() {
-		const mine = ++loadTicket;
-		const result = await ask((app) => app.combinedProgress());
-		if (mine !== loadTicket) return;
-		loadError = result.ok ? null : result.error;
-		if (result.ok) days = result.value.pmc[0]?.days ?? [];
+	/* ---- today: every sport's form and the measured heart limits ---- */
+	let form = $state.raw<Result<CombinedFormDto | null> | null>(null);
+	let limits = $state.raw<Result<HeartLimits> | null>(null);
+	let todayTicket = 0;
+	/** What shows now stays until the new values are in. */
+	async function readToday() {
+		const mine = ++todayTicket;
+		const [nextForm, nextLimits] = await Promise.all([
+			ask((app) => app.combinedForm()),
+			ask((app) => app.readHeartLimits())
+		]);
+		if (mine !== todayTicket) return;
+		form = nextForm;
+		limits = nextLimits;
 	}
 
-	/* ---- one sport's thresholds, read once for the panel and both sheets ---- */
+	/* ---- one sport's thresholds, read once for the labels, the table and the sheet ---- */
 	type SportView = Readonly<{
 		overview: Result<ThresholdOverview>;
 		zones: Result<SportZones>;
@@ -75,25 +83,30 @@
 	}
 
 	onMount(() => {
-		// The bottle page fills the space beside the navigation, like the Coach road.
+		// The page fills the space beside the navigation, like the Coach road.
 		setBleed(true);
-		void readLoad();
+		void readToday();
 		void readView();
+		// The figure choice is local; an unreadable store leaves the man chosen for now.
+		void ask((app) => Promise.resolve(app.bodyChoice.read())).then((result) => {
+			if (result.ok && result.value) who = result.value;
+		});
 		/** An installed app stays open overnight: "Today" follows the date when it returns. */
 		const onVisible = () => {
 			if (document.hidden || utcDay() === today) return;
 			today = utcDay();
-			void readLoad();
+			void readToday();
 			void readView();
 		};
 		document.addEventListener('visibilitychange', onVisible);
 		const stop = [
 			bus.on('ThresholdsChanged', () => void readView()),
 			bus.on('PastWeightsRecorded', () => void readView()),
+			bus.on('MorningReadingsRecorded', () => void readToday()),
 			// Imports and changed thresholds are scored in the background; follow the result.
 			bus.on('AnalysisQueueDrained', ({ recordings }) => {
 				if (!recordings) return;
-				void readLoad();
+				void readToday();
 				void readView();
 			})
 		];
@@ -106,33 +119,37 @@
 
 	/* ---- the second level: one sheet at a time ---- */
 	let fieldOpen = $state(false);
-	let zonesOpen = $state(false);
-	let field = $state<'main' | 'hr' | 'kg'>('main');
+	let field = $state<LabelField>('main');
 
 	function chooseSport(id: SportId) {
 		sport = selectedSport.id = id;
 		void readView();
 	}
-	async function openField(next: 'main' | 'hr' | 'kg') {
-		// Close the zones first: focus is back on the page then, where this sheet returns it.
-		zonesOpen = false;
+	/** The figure changes the drawing only; a failed write leaves the choice until the page closes. */
+	function chooseWho(next: Body) {
+		who = next;
+		void ask((app) => Promise.resolve(app.bodyChoice.write(next)));
+	}
+	async function openField(next: LabelField) {
 		await tick();
 		field = next;
 		fieldOpen = true;
 	}
 </script>
 
-<div class="athlete">
-	<BottleHero {days} {today} {sport} {sports} onSport={chooseSport} error={loadError} />
-	<AthletePanel
-		{sport}
-		overview={view?.overview ?? null}
-		zones={view?.zones ?? null}
-		weight={view?.weight ?? null}
-		onField={openField}
-		onZones={() => (zonesOpen = true)}
-	/>
-</div>
+<AthletePanel
+	{sports}
+	{sport}
+	onSport={chooseSport}
+	{who}
+	onWho={chooseWho}
+	{form}
+	{limits}
+	overview={view?.overview ?? null}
+	zones={view?.zones ?? null}
+	weight={view?.weight ?? null}
+	onField={openField}
+/>
 
 <!-- Thresholds are dated here only; the cockpit's per-session values never edit them. -->
 <ThresholdSheet
@@ -151,22 +168,3 @@
 	estimateHr={(id) => ask((app) => app.readHrEstimates(id))}
 	recordHr={(input) => ask((app) => app.recordEstimatedHr(input))}
 />
-<ZonesSheet bind:open={zonesOpen} {sport} zones={view?.zones ?? null} onField={openField} />
-
-<style>
-	.athlete {
-		flex: 1;
-		min-height: 0;
-		margin-inline: 0;
-		overflow-y: auto;
-		scroll-behavior: smooth;
-	}
-	@media (min-width: 900px) {
-		.athlete {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) 24rem;
-			grid-template-rows: minmax(0, 1fr);
-			overflow: hidden;
-		}
-	}
-</style>

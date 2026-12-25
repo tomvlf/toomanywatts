@@ -396,10 +396,7 @@ test('FTP and weight arrive as dated thresholds with the first sync, then read a
 	);
 	// The older weights came along on their own days, and today's stays the current one.
 	await page.goto('/athlete');
-	await page
-		.getByRole('button', { name: /Body weight|kg/ })
-		.first()
-		.click();
+	await page.getByRole('button', { name: /^Weight/ }).first().click();
 	const sheet = page.getByRole('dialog', { name: 'Body weight' });
 	await expect(sheet.getByRole('textbox', { name: 'Body weight' })).toHaveValue('70.4');
 	await expect(sheet.getByRole('listitem').filter({ hasText: '74.0 kg' })).not.toHaveCount(0);
