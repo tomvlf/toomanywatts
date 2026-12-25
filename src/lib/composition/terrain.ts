@@ -5,6 +5,7 @@ import {
 	BuildHeatmapOverview,
 	GetHeatmapOverview
 } from '../contexts/analysis/application/use-cases/terrain/GetHeatmapOverview';
+import { FindActivitiesOnRoad } from '../contexts/analysis/application/use-cases/terrain/FindActivitiesOnRoad';
 import { MatchNamedClimbs } from '../contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
 import { RefreshHeatmaps } from '../contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { ScheduleHeatmapRefresh } from '../contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
@@ -12,6 +13,7 @@ import { withAthleteClimbs } from '../contexts/analysis/infrastructure/gateways/
 import { httpNamedClimbCatalog } from '../contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
 import { buildHeatmapOverviewInWorker } from '../contexts/analysis/infrastructure/heatmap-in-worker';
 import { namedClimbsInWorker } from '../contexts/analysis/infrastructure/named-climbs-in-worker';
+import { roadSearchInWorker } from '../contexts/analysis/infrastructure/roads-in-worker';
 import { terrainInWorker } from '../contexts/analysis/infrastructure/terrain-in-worker';
 import { GetTrack } from '../contexts/outdoor/application/use-cases/GetTrack';
 import {
@@ -91,7 +93,10 @@ export function composeTerrain(bindings: Bindings) {
 		tracks
 	};
 	const getNamedClimbs = bindings.analysisTerrainQueries.getNamedClimbs(namedDependencies);
-	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb(namedDependencies);
+	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb({
+		...namedDependencies,
+		recordings: bindings.recordingRepository
+	});
 	// The heatmap reads the saved tracks' stored lines through Outdoor's paged reader, builds
 	// each sport's overview and street detail in the heatmap worker and keeps them on this
 	// device; a changed track set invalidates through the hash.
@@ -120,6 +125,12 @@ export function composeTerrain(bindings: Bindings) {
 			compute: buildHeatmapOverviewInWorker,
 			clock
 		})
+	});
+	const activitiesOnRoad = FindActivitiesOnRoad({
+		readTracks: readTrackLines,
+		trackStarts: trackStartReader(),
+		recordings: bindings.recordingRepository,
+		search: roadSearchInWorker()
 	});
 	/** Drop everything derived from the tracks for the heatmap, the stores of old versions too. */
 	const clearHeatmaps = async (): Promise<Result<void>> => {
@@ -164,6 +175,8 @@ export function composeTerrain(bindings: Bindings) {
 		getHeatmapOverview,
 		/** One piece of the street detail that belongs to an overview, for a map zoomed in. */
 		getHeatmapDetail: terrain.heatmapOverviews.detail,
+		/** The activities that used a road tapped on the map; `close` when the map closes. */
+		activitiesOnRoad,
 		/** The sports that have such an overview, and so a map of their own; also `ALL_SPORTS`. */
 		listHeatmapSports: () => terrain.heatmapOverviews.sports()
 	};

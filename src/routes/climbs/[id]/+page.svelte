@@ -124,8 +124,8 @@
 				<p role="status">Loading attempt history...</p>
 			{:else if !attempts.ok}
 				<p role="alert">Couldn't load attempt history. {attempts.error}</p>
-			{:else if attempts.value.length <= 1}
-				<p role="status">Ridden once</p>
+			{:else if attempts.value.length === 0}
+				<p role="status">No attempts</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts.value} />
 			{/if}

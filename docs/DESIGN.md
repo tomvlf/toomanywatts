@@ -225,6 +225,11 @@ tab makes them start again from Home.
 - Use one name for a page in the menu, the browser title and links to it. Every menu item has its name in
   words. A round button has an icon only, so it needs an `aria-label`.
 - Use real links for pages and buttons for actions, so a page can open in a new tab.
+- Link a thing to the things it belongs to, both ways: an activity to its planned workout, its week and its climbs
+  (`SheetLinks.svelte`), a climb's attempts and a road on the heatmap to their activities, a done workout in the
+  calendar to its activity. A thing with nothing to link to shows no row.
+- Keep a place on the map the rider looked at in memory only, never in a `snapshot`: the browser stores those
+  (see `HeatmapPage.svelte`).
 - Keep fixed and sticky parts clear of the menu: use `--sidebar-width` and `--switch-height` from base.css.
 
 **Don't**

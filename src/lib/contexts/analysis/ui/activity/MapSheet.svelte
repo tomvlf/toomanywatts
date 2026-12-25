@@ -51,8 +51,10 @@
 		summarize,
 		nothing,
 		notices,
+		belongs,
 		rating,
-		links
+		links,
+		climbHref
 	}: {
 		title: string;
 		when: string;
@@ -83,9 +85,12 @@
 		summarize: (span: TimeSpan) => Promise<Result<RangeSummary>>;
 		/** Why there is nothing to draw, once that is known. */
 		nothing: string | null;
+		/** The pages this activity belongs to: its planned workout and its week. */
+		belongs: Snippet;
 		notices: Snippet;
 		rating: Snippet;
 		links: Snippet;
+		climbHref: (climbId: string) => string;
 	} = $props();
 
 	/** From this width the sheet stands beside the route instead of over it. */
@@ -380,6 +385,7 @@
 					</div>
 				{/each}
 			</dl>
+			{@render belongs()}
 			{@render notices()}
 			{@render rating()}
 			{#if rows?.rows.length}
@@ -389,6 +395,7 @@
 					channelLabel={channelName(main, pace)}
 					{pace}
 					{focus}
+					{climbHref}
 				/>
 			{/if}
 			{#if zones.length}<SheetZones {zones} />{/if}

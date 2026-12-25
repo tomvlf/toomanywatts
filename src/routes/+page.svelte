@@ -13,7 +13,6 @@
 		homeToday,
 		homeWeek,
 		lastActivity,
-		weekTime,
 		whenWord,
 		type HomeAction
 	} from '$lib/contexts/app-shell/application/queries/home';
@@ -29,6 +28,7 @@
 	import RideTile from '$lib/contexts/analysis/ui/activity/RideTile.svelte';
 	import FormTile from '$lib/contexts/analysis/ui/athlete/FormTile.svelte';
 	import type { RoadDay } from '$lib/contexts/coaching/application/queries/coach-road';
+	import { weekTime } from '$lib/contexts/coaching/application/queries/plan-calendar';
 	import {
 		shiftDay,
 		type PlanCalendarWeek

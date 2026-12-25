@@ -448,6 +448,7 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 	})('climb-a');
 	expect(attempts.ok).toBe(true);
 	const attempt = attempts.ok ? attempts.value[0] : undefined;
+	expect(attempt?.activityId).toBe('recording-1');
 	expect(attempt?.durationMs).toBe(60_000);
 	expect(attempt?.avgPowerW).toBe(250);
 	expect(attempt?.maxPowerW).toBe(300);
@@ -469,9 +470,9 @@ it('leaves an attempt without a saved track or dated recording undated, listed l
 		recordings,
 		samples: memoryRecordingSamples(recordings)
 	})('climb-a');
-	expect(attempts.ok && attempts.value.map(({ id, dateMs }) => [id, dateMs])).toEqual([
-		['climb-a', trackFixture('track-1').startedAt],
-		['climb-gone', null]
+	expect(attempts.ok && attempts.value.map((a) => [a.id, a.dateMs, a.activityId])).toEqual([
+		['climb-a', trackFixture('track-1').startedAt, null],
+		['climb-gone', null, null]
 	]);
 });
 

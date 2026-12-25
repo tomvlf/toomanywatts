@@ -177,7 +177,11 @@
 									</svg>
 								</span>
 							{/if}
-							<a href={resolve('/workout/[id]', { id: item.session.workoutId })}>{item.name}</a>
+							{#if item.activityId}
+								<a href={resolve('/activity/[id]', { id: item.activityId })}>{item.name}</a>
+							{:else}
+								<a href={resolve('/workout/[id]', { id: item.session.workoutId })}>{item.name}</a>
+							{/if}
 						</h2>
 						<b>{hours(item.minutes)}</b>
 					</div>

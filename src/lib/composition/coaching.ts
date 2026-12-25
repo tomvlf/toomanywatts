@@ -10,6 +10,7 @@ import type {
 	GoalPlanFormInput,
 	PlanningEvidence
 } from '../contexts/coaching/application/dto';
+import { ReadActivityWeek } from '../contexts/coaching/application/queries/activity-week';
 import type { ElsewhereItem } from '../contexts/coaching/application/queries/calendar-month';
 import { readGoalWarnings as readGoalWarningAudit } from '../contexts/coaching/application/queries/goal-warnings';
 import { MoveDays } from '../contexts/coaching/application/queries/move-days';
@@ -98,6 +99,7 @@ export function composeCoaching(bindings: Bindings) {
 		readActivityCalendar(bindings.recordingRepository),
 		localDay
 	);
+	const planCalendar = GetPlanCalendar(bindings.planRepository, doneActivities, clock);
 	// The calendar's Move sheet and Add sheet reads.
 	const moveDaysQuery = MoveDays(bindings.planRepository, doneActivities, clock);
 	const quickWorkoutsQuery = QuickWorkouts(workoutCatalog);
@@ -343,7 +345,9 @@ export function composeCoaching(bindings: Bindings) {
 	const operations = {
 		coachOverview: bindings.coachOverview(bindings.planRepository, clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
-		planCalendar: GetPlanCalendar(bindings.planRepository, doneActivities, clock),
+		planCalendar,
+		/** The week one activity belongs to and the planned session it completed. */
+		activityWeek: ReadActivityWeek(planCalendar, localDay),
 		/** The road, today's card and the activities behind them, for one loaded overview. */
 		coachRoad: ReadCoachRoad(
 			doneActivities,

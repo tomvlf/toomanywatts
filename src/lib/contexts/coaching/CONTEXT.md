@@ -32,6 +32,7 @@ The implemented use cases and queries are specified in [REFERENCE.md](./REFERENC
 GeneratePlan (with the AI advisor's bound `RevisePlan` write), ChangePlanByHand,
 SuggestAvailability,
 PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCalendar,
+ReadActivityWeek (the week and planned session of one activity),
 the coach road and road report queries, GetCoachOverview, ResetCoachingPlan,
 ReviewSession, MatchActivitiesToPlan, UnlinkSessionMatch, InferMissedSessions,
 AdaptAfterMissedSessions, EvaluateGoalWarnings and EstimateCapacity, plus the

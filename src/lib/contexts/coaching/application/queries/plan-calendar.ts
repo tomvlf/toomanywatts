@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { hours } from '$lib/shared-kernel/format';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { DoneActivity, GoalEvent, PlannedSession, Plan, PlanWeek } from '../../domain/model';
 import { addedByAthlete, skippedByAthlete } from '../../domain/services/athlete-change';
@@ -127,6 +128,12 @@ const toSession = (session: PlannedSession, week: PlanWeek): PlanCalendarSession
 	skipped: skippedByAthlete(session),
 	added: addedByAthlete(session)
 });
+
+/** A week's time in words: done, and of how much when something was planned. */
+export function weekTime(week: PlanCalendarWeek): string {
+	const done = hours(week.done.count ? week.done.minutes : 0);
+	return week.planned.count ? `${done} of ${hours(week.planned.minutes)}` : done;
+}
 
 /** Lay out whole Monday-to-Sunday weeks from one plan and the saved activities. Pure. */
 export function buildPlanCalendar(

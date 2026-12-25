@@ -91,6 +91,8 @@ export type ClimbDetailDto = Readonly<{
 /** One ride over a climb; unmeasured channels stay null. */
 export type ClimbAttemptDto = Readonly<{
 	id: ID;
+	/** The activity it was ridden in; null when only the track or the climb is left. */
+	activityId: ID | null;
 	/** When the ride started; null without a saved track or dated recording. */
 	dateMs: number | null;
 	durationMs: number | null;
@@ -726,6 +728,7 @@ export const getClimbAttempts =
 					durationMs != null && durationMs > 0 ? candidate.gain / (durationMs / 3_600_000) : null;
 				attempts.push({
 					id: candidate.id,
+					activityId: recording?.id ?? null,
 					dateMs,
 					durationMs,
 					avgPowerW: mean(powers),

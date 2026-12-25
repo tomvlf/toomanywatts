@@ -37,6 +37,7 @@
 	function attempts(value: NamedClimbDetailDto): readonly ClimbAttemptDto[] {
 		return value.attempts.map((attempt) => ({
 			id: attempt.id,
+			activityId: attempt.activityId,
 			dateMs: attempt.dateMs,
 			durationMs: attempt.elapsedMs,
 			avgPowerW: null,

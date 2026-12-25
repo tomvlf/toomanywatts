@@ -12,13 +12,16 @@
 		channel,
 		channelLabel,
 		pace,
-		focus
+		focus,
+		climbHref
 	}: {
 		list: SheetRows;
 		channel: SheetChannel;
 		channelLabel: string;
 		pace: boolean;
 		focus: SheetFocus;
+		/** The page of a climb row; the chosen climb offers it. */
+		climbHref: (climbId: string) => string;
 	} = $props();
 
 	const same = (row: SheetRow) => !row.delta || row.delta.better === null;
@@ -62,6 +65,10 @@
 			>
 				{@render cells(row)}
 			</button>
+			{#if row.kind === 'climb' && focus.picked?.id === row.id}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
+				<a class="open" href={climbHref(row.id)}>Open climb</a>
+			{/if}
 		{:else}
 			<div class="row">{@render cells(row)}</div>
 		{/if}
@@ -108,6 +115,13 @@
 	}
 	.row > :last-child {
 		white-space: nowrap;
+	}
+	.open {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 0 0.25rem;
+		font-weight: 600;
 	}
 	button:hover {
 		background: var(--color-surface-sunken);
