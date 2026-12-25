@@ -300,7 +300,7 @@
 		.page {
 			flex: 1;
 			display: grid;
-			grid-template-columns: minmax(24rem, 5fr) 7fr;
+			grid-template-columns: minmax(26rem, 5fr) 7fr;
 		}
 		.answer {
 			margin: 0;

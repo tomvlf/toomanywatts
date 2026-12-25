@@ -485,6 +485,7 @@
 		max-width: none;
 		margin: 0;
 		padding-block: 0.4rem 0.2rem;
+		color: var(--color-text);
 		text-align: center;
 		font-size: 0.875rem;
 		font-weight: 500;
