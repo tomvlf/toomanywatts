@@ -13,10 +13,10 @@ import { backgroundFailure, bus, loadOnce } from './composition/shared';
  * together they are the only code outside a context that binds its infrastructure.
  */
 export { application } from './composition/application';
-export { advisor, ai, ask } from './composition/advisor';
+export { advisor, ai, ask, chats, previewPlanFromAi } from './composition/advisor';
 export { integrations, startIntervalsSync } from './composition/integrations';
 export { outdoor } from './composition/outdoor';
-export { bus, loadOnce } from './composition/shared';
+export { bus, loadOnce, rideInProgress } from './composition/shared';
 export type {
 	AnalysisJobRepositories,
 	AthleteInputRepositories,

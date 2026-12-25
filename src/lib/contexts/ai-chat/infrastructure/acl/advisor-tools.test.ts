@@ -10,15 +10,17 @@ const run = (handler: ToolHandler, args: string) =>
 
 const inspect: InspectDeps = {
 	planCalendar: async (from, to) => ok({ from, to, weeks: [] }),
-	workoutCatalog: async (sport) => ok({ sport, items: [] }),
+	workouts: async (sport, wish) => ok({ sport, wish }),
+	goalTemplates: async () => ok([{ id: 'gran-fondo' }]),
 	activityDetail: async (id) => ok({ id, sport: 'ride' }),
 	planningHistory: async () => ok([{ week: '2026-W01' }])
 };
 
-it('names four read-only tools, none of them writes', () => {
+it('names five read-only tools, none of them writes', () => {
 	expect(INSPECT_TOOL_SCHEMAS.map((tool) => tool.name)).toEqual([
 		'get_plan_calendar',
 		'list_workouts',
+		'list_goal_templates',
 		'get_activity_summary',
 		'get_planning_history'
 	]);
@@ -31,18 +33,31 @@ it('serializes results as JSON without truncation', () => {
 	expect(big).toBe(`{"text":"${'x'.repeat(20_000)}"}`);
 });
 
-it('runs each inspect handler and serializes what goes back', async () => {
+it('runs each inspect handler, serializes what goes back and names what was sent', async () => {
 	const handlers = inspectHandlers(inspect);
-	expect(await run(handlers.get_plan_calendar, '{"from":"2026-01-01","to":"2026-01-07"}')).toEqual(
-		ok('{"from":"2026-01-01","to":"2026-01-07","weeks":[]}')
+	expect(await run(handlers.get_plan_calendar!, '{"from":"2026-01-01","to":"2026-01-07"}')).toEqual(
+		ok({
+			content: '{"from":"2026-01-01","to":"2026-01-07","weeks":[]}',
+			sent: { name: 'Your calendar', detail: '1 Jan to 7 Jan' }
+		})
 	);
-	expect(await run(handlers.list_workouts, '{"sport":"ride"}')).toEqual(
-		ok('{"sport":"ride","items":[]}')
+	expect(
+		await run(handlers.list_workouts!, '{"sport":"ride","minutes":45,"effort":"easy"}')
+	).toEqual(
+		ok({
+			content: '{"sport":"ride","wish":{"minutes":45,"effort":"easy"}}',
+			sent: { name: 'The Library', detail: 'A few workouts' }
+		})
 	);
-	expect(await run(handlers.get_activity_summary, '{"activityId":"a1"}')).toEqual(
-		ok('{"id":"a1","sport":"ride"}')
+	expect(await run(handlers.list_goal_templates!, '{}')).toMatchObject(
+		ok({ content: '[{"id":"gran-fondo"}]' })
 	);
-	expect(await run(handlers.get_planning_history, '{}')).toEqual(ok('[{"week":"2026-W01"}]'));
+	expect(await run(handlers.get_activity_summary!, '{"activityId":"a1"}')).toMatchObject(
+		ok({ content: '{"id":"a1","sport":"ride"}', sent: { name: 'One activity' } })
+	);
+	expect(await run(handlers.get_planning_history!, '{}')).toMatchObject(
+		ok({ content: '[{"week":"2026-W01"}]', sent: { name: 'Your training' } })
+	);
 });
 
 it('validates arguments before calling any reader', async () => {
@@ -51,6 +66,8 @@ it('validates arguments before calling any reader', async () => {
 	expect((await run(handlers.get_plan_calendar, '{"from":"2026-01-01"}')).ok).toBe(false);
 	expect((await run(handlers.list_workouts, '{"sport":"teleport"}')).ok).toBe(false);
 	expect(await run(handlers.list_workouts, '{"sport":"teleport"}')).toEqual(err('Unknown sport.'));
+	expect((await run(handlers.list_workouts!, '{"sport":"ride","minutes":-5}')).ok).toBe(false);
+	expect((await run(handlers.list_workouts!, '{"sport":"ride","effort":"brutal"}')).ok).toBe(false);
 	expect((await run(handlers.get_activity_summary, '{}')).ok).toBe(false);
 });
 

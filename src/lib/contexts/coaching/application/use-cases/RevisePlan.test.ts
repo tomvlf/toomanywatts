@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { err, fixedClock } from '$lib/shared-kernel/types';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { MemoryPlanRepository, memoryWorkoutCatalog } from '../../domain/memory';
 import type { GeneratePlanInput, Plan, PlanningEvidence, PlannedSession } from '../../domain/model';
 import { GeneratePlan } from './GeneratePlan';
@@ -202,7 +202,7 @@ it('returns the earlier audit on a replayed tool call without writing twice', as
 	const first = await revise(command(plan));
 	expect(first.ok).toBe(true);
 	const replay = await revise(command(plan));
-	expect(replay).toEqual(first);
+	expect(first.ok && replay).toEqual(first.ok && ok({ ...first.value, undo: null }));
 	const saved = await repo.get(plan.id);
 	expect(saved.ok && saved.value?.revision).toBe(plan.revision + 1);
 	const audit = await repo.listAudit(plan.id);

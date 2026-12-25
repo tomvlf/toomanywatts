@@ -58,6 +58,7 @@
 				<li>Athlete settings such as FTP, heart-rate thresholds, zones and body weight.</li>
 				<li>Coach results, analysis and climb data calculated from the above.</li>
 				<li>Preferences such as color scheme, map choice and cockpit layout.</li>
+				<li>Your chats, if you use Chat. They are part of a backup.</li>
 				<li>If you connect Intervals.icu, your API key and athlete ID.</li>
 				<li>Map tiles you viewed, if you turned tiles on.</li>
 			</ul>
@@ -131,11 +132,12 @@
 			<p>
 				AI requests are optional and off until you add your own Mistral API key in Settings. The key
 				is stored only in this browser and is sent only to https://api.mistral.ai. One request
-				contains your question, the sports you pick and at most one attached workout, plan or
-				activity, plus the selected conversation — never your history by default. When the advisor
-				uses its tools, it may also read your plan, workout catalog and activity summaries, and
-				those readings are sent with the request. You see a disclosure of exactly what will be sent
-				before anything leaves this device, and no AI request is made during a ride.
+				contains your question, the open chat and at most one attached workout, plan or activity —
+				never your history by default. When the advisor uses its tools, it may also read your plan,
+				workout catalog, training totals and activity summaries, and those readings are sent with
+				the request. The page says what a request can contain before you send one, and each answer
+				lists what was sent. The advisor can only suggest a change to your plan; nothing is saved
+				until you press the button. No AI request is made during a ride.
 			</p>
 		</div>
 	</section>

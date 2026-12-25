@@ -10,6 +10,11 @@ describe('AI_REQUEST_DISCLOSURE', () => {
 		expect(AI_REQUEST_DISCLOSURE).toContain('never backed up');
 	});
 
+	it('says that a plan changes only with the button, and where chats stay', () => {
+		expect(AI_REQUEST_DISCLOSURE).toContain('nothing is saved until you press the button');
+		expect(AI_REQUEST_DISCLOSURE).toContain('Your chats stay on this device');
+	});
+
 	it('describes what a chat request contains and that writes are audited', () => {
 		expect(AI_REQUEST_DISCLOSURE).toContain('your question');
 		expect(AI_REQUEST_DISCLOSURE).toContain('one attached item');

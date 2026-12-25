@@ -18,6 +18,7 @@ import { GetPlanCalendar } from '../contexts/coaching/application/queries/plan-c
 import { withPlanningEvidence } from '../contexts/coaching/application/queries/planning-history';
 import { QuickWorkouts } from '../contexts/coaching/application/queries/quick-workouts';
 import { ReadCoachRoad } from '../contexts/coaching/application/queries/read-coach-road';
+import { PreviewRevision } from '../contexts/coaching/application/queries/revision-preview';
 import { SuggestAvailability } from '../contexts/coaching/application/queries/suggest-availability';
 import { AdaptGoalPlan } from '../contexts/coaching/application/use-cases/AdaptGoalPlan';
 import {
@@ -29,8 +30,10 @@ import { InferMissedSessions } from '../contexts/coaching/application/use-cases/
 import { MatchActivitiesToPlan } from '../contexts/coaching/application/use-cases/MatchActivitiesToPlan';
 import {
 	RevisePlan,
-	type RevisePlanInput
+	type RevisePlanInput,
+	type RevisionUndo
 } from '../contexts/coaching/application/use-cases/RevisePlan';
+import { UndoRevision } from '../contexts/coaching/application/use-cases/UndoRevision';
 import { UnlinkSessionMatch } from '../contexts/coaching/application/use-cases/UnlinkSessionMatch';
 import { analysisActivityReader } from '../contexts/coaching/infrastructure/acl/analysis-activity-reader';
 import { analysisAdaptationEvidenceReader } from '../contexts/coaching/infrastructure/acl/analysis-adaptation-evidence-reader';
@@ -86,6 +89,7 @@ export function composeCoaching(bindings: Bindings) {
 	// The AI advisor's bound write command: same repository, same audit contract, and the
 	// same serialized queue as the automatic coaching writes so revisions never race.
 	const revise = RevisePlan(bindings.planRepository, workoutCatalog, clock, bus);
+	const undoRevision = UndoRevision(bindings.planRepository, clock, bus);
 	// One change the athlete makes on the calendar, in the same serialized queue as every
 	// other coach write, so a change by hand and a recalculation never race for a revision.
 	const changeByHand = ChangePlanByHand(bindings.planRepository, workoutCatalog, clock, bus);
@@ -369,6 +373,15 @@ export function composeCoaching(bindings: Bindings) {
 		 * Every revision appends an audit entry naming the model and tool call.
 		 */
 		revisePlanByAi: (input: RevisePlanInput) => coaching.serialize(() => revise(input)),
+		/** What a revision would do to the weeks it touches; the same rules, and nothing saved. */
+		previewRevision: PreviewRevision(
+			bindings.planRepository,
+			workoutCatalog,
+			doneActivities,
+			clock
+		),
+		/** Take back one accepted AI revision, only while its sessions still stand as it left them. */
+		undoRevision: (undo: RevisionUndo) => coaching.serialize(() => undoRevision(undo)),
 		/** One change the athlete makes on the calendar: move, swap, skip, put back, add or remove. */
 		changePlanByHand: (planId: ID, change: HandChange) =>
 			coaching.serialize(() =>

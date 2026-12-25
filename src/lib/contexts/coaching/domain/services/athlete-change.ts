@@ -88,7 +88,10 @@ function onDay(plan: Plan, session: PlannedSession, date: string): PlannedSessio
 }
 
 /** Put sessions back in the weeks their dates fall in, and rebuild the totals of those weeks. */
-function rebuild(plan: Plan, sessions: readonly PlannedSession[]): readonly PlanWeek[] {
+export function rebuildWeeks(
+	plan: Pick<Plan, 'weeks'>,
+	sessions: readonly PlannedSession[]
+): readonly PlanWeek[] {
 	return plan.weeks.map((week) => {
 		const own = sessions
 			.filter((item) => item.date >= week.startDate && item.date <= week.endDate)
@@ -119,7 +122,7 @@ export function applyAthleteChange(
 		undo: AthleteChange,
 		swappedWith: PlannedSession | null = null
 	): Result<AthleteChangeResult> => {
-		const weeks = rebuild(plan, sessions);
+		const weeks = rebuildWeeks(plan, sessions);
 		return ok({
 			weeks,
 			changedSessionIds,

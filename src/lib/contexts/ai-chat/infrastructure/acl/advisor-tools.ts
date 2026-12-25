@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { EFFORT_NAMES, type Effort } from '$lib/shared-kernel/effort';
+import { formatDate } from '$lib/shared-kernel/format';
 import { getSport, sportId, SPORTS } from '$lib/shared-kernel/sports';
-import type { AttachmentRef, ToolSchema } from '../../domain/model';
+import type { AttachmentRef, Sent, ToolSchema } from '../../domain/model';
 import type {
 	AttachmentDeps,
 	AttachmentReader,
 	InspectDeps,
-	ToolHandler
+	ToolHandler,
+	WorkoutWish
 } from '../../domain/ports';
 
 /** Serialize a DTO as JSON for the model; request size is bounded only by the provider. */
@@ -32,7 +35,7 @@ function parseArgs(args: string, required: readonly string[]): Result<Record<str
 	return ok(row as Record<string, string>);
 }
 
-/** The read-only tools the advisor may call; write tools join in phase 3. */
+/** The read-only tools the advisor may call. */
 export const INSPECT_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	{
 		name: 'get_plan_calendar',
@@ -48,13 +51,23 @@ export const INSPECT_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	{
 		name: 'list_workouts',
 		description:
-			'List the workout catalog for one sport (for example ride or run): stable workout IDs with names and durations.',
+			'List up to 12 workouts of one sport (for example ride or run) closest to the length and effort you ask for: stable workout IDs with titles, minutes and load.',
 		parameters: {
 			type: 'object',
-			properties: { sport: { type: 'string' } },
+			properties: {
+				sport: { type: 'string' },
+				minutes: { type: 'number', minimum: 1 },
+				effort: { type: 'string', enum: Object.keys(EFFORT_NAMES) }
+			},
 			required: ['sport'],
 			additionalProperties: false
 		}
+	},
+	{
+		name: 'list_goal_templates',
+		description:
+			'List the goal templates a goal-directed plan can be made from: template IDs with names and sports.',
+		parameters: { type: 'object', properties: {}, additionalProperties: false }
 	},
 	{
 		name: 'get_activity_summary',
@@ -74,31 +87,59 @@ export const INSPECT_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	}
 ];
 
-/** Handlers for the inspect tools; every result is serialized before it goes back to the model. */
+const day = (value: string) =>
+	/^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value, 'day') : value;
+
+/**
+ * Handlers for the inspect tools; every result is serialized before it goes back to the model,
+ * and names in the athlete's words what was sent.
+ */
 export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, ToolHandler>> {
-	const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
+	const answer = async (read: Promise<Result<unknown>>, sent: Sent): ReturnType<ToolHandler> => {
 		const result = await read;
-		return result.ok ? ok(serialize(result.value)) : result;
+		return result.ok ? ok({ content: serialize(result.value), sent }) : result;
 	};
 	return {
 		get_plan_calendar: async (args) => {
 			const parsed = parseArgs(args, ['from', 'to']);
 			if (!parsed.ok) return parsed;
-			return answer(deps.planCalendar(parsed.value.from, parsed.value.to));
+			const { from, to } = parsed.value;
+			return answer(deps.planCalendar(from!, to!), {
+				name: 'Your calendar',
+				detail: `${day(from!)} to ${day(to!)}`
+			});
 		},
 		list_workouts: async (args) => {
 			const parsed = parseArgs(args, ['sport']);
 			if (!parsed.ok) return parsed;
 			const sport = getSport(sportId(parsed.value.sport), SPORTS);
 			if (!sport.ok) return err('Unknown sport.');
-			return answer(deps.workoutCatalog(sport.value.id));
+			const { minutes, effort } = parsed.value as { minutes?: unknown; effort?: unknown };
+			if (minutes !== undefined && (typeof minutes !== 'number' || !(minutes > 0)))
+				return err('Tool argument minutes must be a positive number.');
+			if (effort !== undefined && !(typeof effort === 'string' && effort in EFFORT_NAMES))
+				return err(`Tool argument effort must be one of ${Object.keys(EFFORT_NAMES).join(', ')}.`);
+			const wish: WorkoutWish = {
+				...(minutes !== undefined && { minutes }),
+				...(effort !== undefined && { effort: effort as Effort })
+			};
+			return answer(deps.workouts(sport.value.id, wish), {
+				name: 'The Library',
+				detail: 'A few workouts'
+			});
 		},
+		list_goal_templates: () =>
+			answer(deps.goalTemplates(), { name: 'The Library', detail: 'The kinds of goal' }),
 		get_activity_summary: async (args) => {
 			const parsed = parseArgs(args, ['activityId']);
 			if (!parsed.ok) return parsed;
-			return answer(deps.activityDetail(parsed.value.activityId));
+			return answer(deps.activityDetail(parsed.value.activityId!), {
+				name: 'One activity',
+				detail: 'Its numbers, without the map'
+			});
 		},
-		get_planning_history: () => answer(deps.planningHistory())
+		get_planning_history: () =>
+			answer(deps.planningHistory(), { name: 'Your training', detail: 'The last weeks in numbers' })
 	};
 }
 

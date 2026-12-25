@@ -73,6 +73,7 @@ const dtoWith = (days: PlanCalendarDay[], over: Partial<PlanCalendarDto> = {}): 
 	}
 	return {
 		planId: 'plan',
+		revision: 1,
 		goal: null,
 		today: '2026-12-16',
 		firstDay: '2026-12-14',

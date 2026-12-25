@@ -269,3 +269,29 @@ it('never sends a request while offline, even for a direct call', async () => {
 	expect(await request(deps, 'k', '/models')).toEqual(err('Mistral is unavailable offline.'));
 	expect(deps.calls).toHaveLength(0);
 });
+
+it('ends the request when the athlete stops the answer', async () => {
+	const stop = new AbortController();
+	const calls: Call[] = [];
+	const deps = scripted(sseResponse([chunk({ content: 'Hi' }), 'data: [DONE]\n\n']), calls);
+	for await (const part of mistralToolGateway(connection, deps).stream(messages, [], stop.signal))
+		expect(part.ok).toBe(true);
+	const { signal } = calls[0]!.init;
+	expect(signal!.aborted).toBe(false);
+	stop.abort();
+	expect(signal!.aborted).toBe(true);
+});
+
+it('stops downloading an answer nobody reads any more', async () => {
+	let cancelled = false;
+	const body = new ReadableStream({
+		pull: (controller) => controller.enqueue(new TextEncoder().encode(chunk({ content: 'word ' }))),
+		cancel: () => void (cancelled = true)
+	});
+	const gateway = mistralToolGateway(connection, scripted(new Response(body)));
+	for await (const part of gateway.stream(messages, [])) {
+		expect(part.ok).toBe(true);
+		break;
+	}
+	expect(cancelled).toBe(true);
+});

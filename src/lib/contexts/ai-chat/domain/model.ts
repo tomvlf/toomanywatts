@@ -1,11 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
-import type { SportId } from '$lib/shared-kernel/sports';
 
-/** Advisory messages carry text, not executable changes to plans or workout targets. */
-export type Message = Readonly<{ text: string; role: 'user' | 'assistant' }>;
+/** What came of a change the advisor suggested. Only the athlete's own button sets it. */
+export type ProposalOutcome = 'open' | 'changed' | 'refused' | 'undone';
+
+/** Something that was read on this device and sent for an answer: "Your calendar", "21 Dec to 3 Jan". */
+export type Sent = Readonly<{ name: string; detail?: string }>;
+
+/** One message of a chat. The extra fields are absent on messages saved before they existed. */
+export type Message = Readonly<{
+	text: string;
+	role: 'user' | 'assistant';
+	/** The name of the item the athlete attached to the question. */
+	about?: string;
+	/** What was sent for this answer besides the chat itself. */
+	used?: readonly Sent[];
+	/** The change this answer suggested, in words, and what the athlete did with it. */
+	proposed?: Readonly<{ summary: string; outcome: ProposalOutcome }>;
+}>;
 /** One chat with the AI advisor: its messages in order. */
-export type Conversation = Readonly<{ id: string; messages: readonly Message[] }>;
+export type Conversation = Readonly<{
+	id: string;
+	messages: readonly Message[];
+	/** Epoch ms of the last message. */
+	updatedAt?: number;
+}>;
 
 /**
  * The only AI origin this context contacts. The production CSP (`scripts/finalize.mjs`)
@@ -69,18 +88,32 @@ export type ToolSchema = Readonly<{
 	write?: boolean;
 }>;
 
-/** One item of the advisor's answer: streamed text or a tool-activity marker. */
+/**
+ * A plan or a plan change the advisor suggests. Nothing is saved until the athlete accepts it;
+ * `id` is the tool call and `model` who made it, both for the audit.
+ */
+export type Proposal = Readonly<{ id: ID; model: string }> &
+	(
+		| Readonly<{ kind: 'revise'; command: RevisePlanCommand }>
+		| Readonly<{ kind: 'create'; command: CreatePlanCommand }>
+	);
+
+/** One item of the advisor's answer: streamed text, a tool-activity marker or a suggestion. */
 export type AdvisorPart =
-	Readonly<{ kind: 'text'; text: string }> | Readonly<{ kind: 'tool'; name: string; ok: boolean }>;
+	| Readonly<{ kind: 'text'; text: string }>
+	| Readonly<{ kind: 'tool'; name: string; ok: boolean; sent?: Sent }>
+	| Readonly<{ kind: 'proposal'; proposal: Proposal }>;
 
 /** One explicitly attached item; never history by default. */
 export type AttachmentRef = Readonly<{ kind: 'workout' | 'plan' | 'activity'; id: ID }>;
 
 /** What one ask may carry besides the question. */
 export type AskOptions = Readonly<{
-	sports?: readonly SportId[];
 	attachment?: AttachmentRef;
+	/** The earlier messages of this chat, never of another one. */
 	history?: readonly ChatMessage[];
+	/** Stops the answer: the request ends and nothing more is read or sent. */
+	signal?: AbortSignal;
 }>;
 
 /**
@@ -122,10 +155,19 @@ export type GoalDirectedCreatePlanCommand = Readonly<{
 /** The advisor's request to create a plan; composition maps it to Coaching's input. */
 export type CreatePlanCommand = LegacyCreatePlanCommand | GoalDirectedCreatePlanCommand;
 
-/** The advisor's request to substitute planned sessions in an existing plan. */
+/** One change to a planned session: another workout, another day, both, or leaving it out. */
+export type RevisePlanChange = Readonly<{
+	sessionId: string;
+	workoutId?: string;
+	/** ISO day. */
+	to?: string;
+	skip?: boolean;
+}>;
+
+/** The advisor's request to change planned sessions in an existing plan. */
 export type RevisePlanCommand = Readonly<{
 	planId: string;
 	expectedRevision: number;
-	changes: readonly Readonly<{ sessionId: string; workoutId: string }>[];
+	changes: readonly RevisePlanChange[];
 	reason: string;
 }>;

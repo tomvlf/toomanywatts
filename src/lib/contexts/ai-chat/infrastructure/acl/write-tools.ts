@@ -5,6 +5,8 @@ import type {
 	CreatePlanCommand,
 	GoalDirectedCreatePlanCommand,
 	LegacyCreatePlanCommand,
+	Proposal,
+	RevisePlanChange,
 	RevisePlanCommand,
 	ToolSchema
 } from '../../domain/model';
@@ -12,16 +14,16 @@ import type { AiCommandDeps, ToolHandler } from '../../domain/ports';
 import { serialize } from './advisor-tools';
 
 /**
- * The write tools the advisor may call once composition binds the Coaching commands.
- * Every write is audited on the Coaching side with the model and tool call; these
- * handlers only validate the shape and pass the command through.
+ * The plan tools the advisor may call once composition binds the Coaching commands. They only
+ * suggest: a handler checks the command with a preview and hands it to the athlete. The write
+ * follows their own button and is audited on the Coaching side with the model and tool call.
  */
 export const WRITE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	{
 		name: 'create_plan',
 		write: true,
 		description:
-			'Create a new training plan for a goal event. Use only when the athlete explicitly asks for a new plan. Availability weekdays: 0 = Sunday. planningMode is required and comes from the athlete\'s explicit choice, never guessed from the goal name: "legacy" plans from availability minutes plus a periodization template; "goal-directed" plans from an owner-approved goal template (templateId) and weekdays only — no minutes, periodization or weeklyMinutes.',
+			'Suggest a new training plan for a goal event; the athlete sees it and decides. Use only when the athlete explicitly asks for a new plan. Availability weekdays: 0 = Sunday. planningMode is required and comes from the athlete\'s explicit choice, never guessed from the goal name: "legacy" plans from availability minutes plus a periodization template; "goal-directed" plans from an owner-approved goal template (templateId) and weekdays only — no minutes, periodization or weeklyMinutes.',
 		parameters: {
 			type: 'object',
 			properties: {
@@ -89,28 +91,27 @@ export const WRITE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 		name: 'revise_plan',
 		write: true,
 		description:
-			'Substitute the workout of planned sessions in an existing plan. Read the plan calendar first for session IDs, workout IDs and the current revision. Only planned sessions can change; every revision is audited.',
+			'Suggest a change to planned sessions; the athlete sees it and decides. Read the plan calendar first for planId, revision, session IDs and workout IDs. Only planned sessions from today on can change. Per session give workoutId (another workout), to (another day), both, or skip. If a workout is already planned on the new day, the two trade days by themselves. Put everything in one call.',
 		parameters: {
 			type: 'object',
 			properties: {
 				planId: { type: 'string' },
-				expectedRevision: {
-					type: 'integer',
-					description: 'The plan revision you read; a newer saved revision refuses the write'
-				},
+				expectedRevision: { type: 'integer', description: 'The plan revision you read' },
 				changes: {
 					type: 'array',
 					items: {
 						type: 'object',
 						properties: {
 							sessionId: { type: 'string' },
-							workoutId: { type: 'string', description: 'A catalog workout ID' }
+							workoutId: { type: 'string', description: 'A workout ID from list_workouts' },
+							to: { type: 'string', description: 'The new day, ISO date YYYY-MM-DD' },
+							skip: { type: 'boolean', description: 'true leaves this session out' }
 						},
-						required: ['sessionId', 'workoutId'],
+						required: ['sessionId'],
 						additionalProperties: false
 					}
 				},
-				reason: { type: 'string', description: 'Why the change is being made' }
+				reason: { type: 'string', description: 'Why, in one short sentence' }
 			},
 			required: ['planId', 'expectedRevision', 'changes', 'reason'],
 			additionalProperties: false
@@ -141,7 +142,7 @@ function text(row: Record<string, unknown>, field: string): Result<string> {
 		: err(`Tool argument ${field} is missing.`);
 }
 
-/** Validate and pass a create_plan command to the bound Coaching command. */
+/** Read a create_plan command from the model's arguments. */
 function createPlanCommand(row: Record<string, unknown>): Result<CreatePlanCommand> {
 	const mode = text(row, 'planningMode');
 	if (!mode.ok) return mode;
@@ -234,7 +235,7 @@ function createPlanCommand(row: Record<string, unknown>): Result<CreatePlanComma
 	return ok(command);
 }
 
-/** Validate and pass a revise_plan command to the bound Coaching command. */
+/** Read a revise_plan command from the model's arguments. */
 function revisePlanCommand(row: Record<string, unknown>): Result<RevisePlanCommand> {
 	const planId = text(row, 'planId');
 	if (!planId.ok) return planId;
@@ -248,16 +249,30 @@ function revisePlanCommand(row: Record<string, unknown>): Result<RevisePlanComma
 	const reason = text(row, 'reason');
 	if (!reason.ok) return reason;
 	if (!Array.isArray(row.changes) || !row.changes.length)
-		return err('Tool argument changes needs at least one substitution.');
-	const changes = [];
+		return err('Tool argument changes needs at least one change.');
+	const changes: RevisePlanChange[] = [];
 	for (const change of row.changes) {
 		if (!change || typeof change !== 'object' || Array.isArray(change))
 			return err('Tool argument changes rows must be objects.');
-		const sessionId = text(change as Record<string, unknown>, 'sessionId');
+		const fields = change as Record<string, unknown>;
+		const sessionId = text(fields, 'sessionId');
 		if (!sessionId.ok) return sessionId;
-		const workoutId = text(change as Record<string, unknown>, 'workoutId');
-		if (!workoutId.ok) return workoutId;
-		changes.push({ sessionId: sessionId.value, workoutId: workoutId.value });
+		// Models fill in optional fields with null, an empty string or false; those mean "not this".
+		const { workoutId, to, skip } = fields;
+		if (workoutId != null && typeof workoutId !== 'string')
+			return err('Tool argument workoutId must be a string.');
+		if (to != null && to !== '' && !(typeof to === 'string' && DAY.test(to)))
+			return err('Tool argument to must be an ISO day.');
+		if (skip != null && typeof skip !== 'boolean')
+			return err('Tool argument skip must be true or false.');
+		if (!workoutId && !to && !skip)
+			return err('Every change needs a workoutId, a day (to) or skip.');
+		changes.push({
+			sessionId: sessionId.value,
+			...(workoutId && { workoutId }),
+			...(to ? { to: to as string } : {}),
+			...(skip && { skip })
+		});
 	}
 	return ok({
 		planId: planId.value,
@@ -267,16 +282,26 @@ function revisePlanCommand(row: Record<string, unknown>): Result<RevisePlanComma
 	});
 }
 
+/** What the model hears back, so it never tells the athlete that something was changed. */
+const SUGGESTED =
+	'Suggested, not saved. The athlete now sees this change with a button to accept or refuse it.';
+
 /**
- * Handlers for the write tools. The tool call id travels into the Coaching audit, so a
- * replayed call is idempotent there; the model name comes from the saved connection.
+ * Handlers for the plan tools. The preview runs the coach's own rules, so an impossible change
+ * comes back to the model as an error instead of reaching the athlete. The tool call id travels
+ * on in the suggestion, which makes accepting it twice harmless.
  */
 export function writeHandlers(
-	deps: AiCommandDeps & Readonly<{ model: () => string }>
+	deps: Pick<AiCommandDeps, 'previewCreate' | 'previewRevise'> & Readonly<{ model: () => string }>
 ): Readonly<Record<string, ToolHandler>> {
-	const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
-		const result = await read;
-		return result.ok ? ok(serialize(result.value)) : result;
+	const suggest = async (
+		preview: Promise<Result<unknown>>,
+		proposal: Proposal
+	): ReturnType<ToolHandler> => {
+		const result = await preview;
+		return result.ok
+			? ok({ content: serialize({ status: SUGGESTED, preview: result.value }), proposal })
+			: result;
 	};
 	return {
 		create_plan: async (args, call) => {
@@ -284,14 +309,24 @@ export function writeHandlers(
 			if (!row.ok) return row;
 			const command = createPlanCommand(row.value);
 			if (!command.ok) return command;
-			return answer(deps.createPlan(command.value, call.id, deps.model()));
+			return suggest(deps.previewCreate(command.value), {
+				kind: 'create',
+				id: call.id,
+				model: deps.model(),
+				command: command.value
+			});
 		},
 		revise_plan: async (args, call) => {
 			const row = parseObject(args);
 			if (!row.ok) return row;
 			const command = revisePlanCommand(row.value);
 			if (!command.ok) return command;
-			return answer(deps.revisePlan(command.value, call.id, deps.model()));
+			return suggest(deps.previewRevise(command.value), {
+				kind: 'revise',
+				id: call.id,
+				model: deps.model(),
+				command: command.value
+			});
 		}
 	};
 }

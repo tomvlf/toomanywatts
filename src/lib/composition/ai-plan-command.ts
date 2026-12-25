@@ -14,15 +14,15 @@ import type { GoalPlanFormInput } from '../contexts/coaching/application/dto';
  * unknown id. Every AI write records its source (model and tool call) in the
  * Coaching audit.
  */
-export function createPlanFromAi(
+export function createPlanFromAi<A, B>(
 	command: CreatePlanCommand,
 	toolCallId: string,
 	model: string,
 	deps: Readonly<{
-		generatePlan: (input: GeneratePlanInput) => Promise<Result<unknown>>;
-		createGoalPlan: (input: GoalPlanFormInput) => Promise<Result<unknown>>;
+		generatePlan: (input: GeneratePlanInput) => Promise<Result<A>>;
+		createGoalPlan: (input: GoalPlanFormInput) => Promise<Result<B>>;
 	}>
-): Promise<Result<unknown>> {
+): Promise<Result<A | B>> {
 	const source = { kind: 'ai' as const, model, toolCallId };
 	if (command.planningMode === 'goal-directed') {
 		const template = getGoalTemplate(command.templateId);

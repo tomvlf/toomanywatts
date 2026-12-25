@@ -3,13 +3,18 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { Plan, PlanAdaptedAuditEntry, PlannedSession } from '../../domain/model';
 import type { Clock, PlanRepository, WorkoutCatalog } from '../../domain/ports';
-import { recalculateWeek } from '../../domain/services/adaptive';
-import { overriddenRules } from '../../domain/services/advisor-overrides';
+import {
+	applyAdvisorChanges,
+	checkAdvisorChanges,
+	type AdvisorChange
+} from '../../domain/services/advisor-change';
 import { planDay } from '../../domain/services/plan-day';
 import '../../domain/events';
 
-/** One substitution the advisor asks for: a planned session takes a different catalog workout. */
-export type ReviseChange = Readonly<{ sessionId: ID; workoutId: ID }>;
+export { MAX_REVISE_CHANGES } from '../../domain/services/advisor-change';
+
+/** One change the advisor asks for: another workout, another day, or a skip. */
+export type ReviseChange = AdvisorChange;
 
 /**
  * What the AI advisor may ask Coaching to change. Only planned sessions can be revised;
@@ -26,13 +31,29 @@ export type RevisePlanInput = Readonly<{
 	source: Readonly<{ kind: 'ai'; model: string; toolCallId: string }>;
 }>;
 
+/** The changed sessions as they were and as they were saved; the undo needs both. */
+export type RevisionUndo = Readonly<{
+	planId: ID;
+	auditId: ID;
+	before: readonly PlannedSession[];
+	after: readonly PlannedSession[];
+}>;
+
+/** What was saved. */
 export type RevisePlanResult = Readonly<{
 	planRevision: number;
 	audit: PlanAdaptedAuditEntry;
+	/** Null for a replayed call: the sessions before it are no longer known. */
+	undo: RevisionUndo | null;
 }>;
 
-/** At most this many substitutions in one revision, so one tool call cannot rewrite a season. */
-export const MAX_REVISE_CHANGES = 10;
+/** The sessions of a plan with these IDs, in plan order. */
+const pick = (weeks: Plan['weeks'], ids: readonly ID[]) =>
+	weeks.flatMap((week) => week.sessions).filter((session) => ids.includes(session.id));
+
+/** Every workout the weeks use, once and sorted, as a plan stores it. */
+export const workoutIdsOf = (weeks: Plan['weeks']): readonly ID[] =>
+	[...new Set(weeks.flatMap((week) => week.sessions.map((session) => session.workoutId)))].sort();
 
 /**
  * Revise a saved plan through the AI advisor's bound command port. Every change appends a
@@ -45,15 +66,11 @@ export const RevisePlan =
 	async (input: RevisePlanInput): Promise<Result<RevisePlanResult>> => {
 		if (!input.planId.trim()) return err('Plan ID is required.');
 		if (!Number.isFinite(input.expectedRevision)) return err('Expected revision is required.');
-		if (!input.changes.length) return err('A revision needs at least one change.');
-		if (input.changes.length > MAX_REVISE_CHANGES)
-			return err(`At most ${MAX_REVISE_CHANGES} changes per revision.`);
+		const valid = checkAdvisorChanges(input.changes);
+		if (!valid.ok) return valid;
 		if (!input.reason.trim()) return err('A revision needs a reason.');
 		if (!input.source.model.trim() || !input.source.toolCallId.trim())
 			return err('An AI revision needs its model and tool call.');
-		const sessionIds = input.changes.map((change) => change.sessionId);
-		if (new Set(sessionIds).size !== sessionIds.length)
-			return err('One session can appear only once per revision.');
 
 		const at = clock.now();
 		const planResult = await repo.get(input.planId);
@@ -69,7 +86,7 @@ export const RevisePlan =
 			(entry): entry is PlanAdaptedAuditEntry =>
 				entry.kind === 'plan-adapted' && entry.id === auditId
 		);
-		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
+		if (previous) return ok({ planRevision: previous.toRevision, audit: previous, undo: null });
 
 		if (plan.revision !== input.expectedRevision)
 			return err('The plan changed since it was read; read it again before revising.');
@@ -79,59 +96,16 @@ export const RevisePlan =
 
 		const references = await catalog.list();
 		if (!references.ok) return err(`Cannot load workout references: ${references.error}`);
-		const byId = new Map(references.value.map((reference) => [reference.id, reference]));
-
-		const weeks = plan.weeks.map((week) => ({ ...week, sessions: [...week.sessions] }));
-		const touchedWeeks = new Set<number>();
-		const changedSessionIds: ID[] = [];
-		const lines: string[] = [];
-		for (const change of input.changes) {
-			let located = false;
-			for (const [weekIndex, week] of weeks.entries()) {
-				const index = week.sessions.findIndex((session) => session.id === change.sessionId);
-				if (index < 0) continue;
-				located = true;
-				touchedWeeks.add(weekIndex);
-				const session = week.sessions[index];
-				if (session.status !== 'planned')
-					return err(
-						`Session ${session.id} is ${session.status}; only planned sessions can be revised.`
-					);
-				if (session.date < today.value)
-					return err(`Session ${session.id} is in the past; only today and later can be revised.`);
-				if (session.workoutId === change.workoutId)
-					return err(`Session ${session.id} already uses workout ${change.workoutId}.`);
-				const reference = byId.get(change.workoutId);
-				if (!reference) return err(`Workout ${change.workoutId} is not in the catalog.`);
-				const swapped: PlannedSession = {
-					...session,
-					workoutId: reference.id,
-					minutes: reference.minutes,
-					intensity: reference.intensity,
-					estimatedTss: reference.estimatedTss,
-					sport: reference.sport,
-					loadMethod: reference.loadMethod,
-					appliedRules: [
-						...session.appliedRules,
-						{
-							id: 'ai-revision',
-							explanation: `${input.reason} (model ${input.source.model})`
-						}
-					]
-				};
-				week.sessions[index] = swapped;
-				changedSessionIds.push(session.id);
-				lines.push(
-					`${session.date}: ${session.workoutId} became ${reference.id} (${reference.intensity}, ${reference.minutes} min).`
-				);
-				break;
-			}
-			if (!located) return err(`Session ${change.sessionId} was not found in plan ${plan.id}.`);
-		}
-
-		const revisedWeeks = weeks.map((week, index) =>
-			touchedWeeks.has(index) ? recalculateWeek(week, week.sessions) : week
+		const changed = applyAdvisorChanges(
+			plan,
+			input.changes,
+			today.value,
+			references.value,
+			`${input.reason} (model ${input.source.model})`
 		);
+		if (!changed.ok) return changed;
+		const { weeks, changedSessionIds, lines, overridden } = changed.value;
+
 		const rule = {
 			id: 'ai-revision',
 			explanation: `${input.reason} (model ${input.source.model}, tool ${input.source.toolCallId})`
@@ -139,13 +113,10 @@ export const RevisePlan =
 		const revised: Plan = {
 			...plan,
 			revision: plan.revision + 1,
-			weeks: revisedWeeks,
-			workoutIds: [
-				...new Set(revisedWeeks.flatMap((week) => week.sessions.map((s) => s.workoutId)))
-			].sort(),
+			weeks,
+			workoutIds: workoutIdsOf(weeks),
 			appliedRules: [...plan.appliedRules, rule]
 		};
-		const overridden = overriddenRules(plan, revisedWeeks, changedSessionIds);
 		const audit: PlanAdaptedAuditEntry = {
 			id: auditId,
 			planId: plan.id,
@@ -153,7 +124,7 @@ export const RevisePlan =
 			kind: 'plan-adapted',
 			fromRevision: plan.revision,
 			toRevision: revised.revision,
-			missedSessionIds: [],
+			missedSessionIds: input.changes.filter((item) => item.skip).map((item) => item.sessionId),
 			changedSessionIds,
 			explanation: [
 				input.reason,
@@ -178,5 +149,14 @@ export const RevisePlan =
 				auditId: audit.id,
 				source: 'ai'
 			});
-		return ok({ planRevision: revised.revision, audit });
+		return ok({
+			planRevision: revised.revision,
+			audit,
+			undo: {
+				planId: plan.id,
+				auditId,
+				before: pick(plan.weeks, changedSessionIds),
+				after: pick(weeks, changedSessionIds)
+			}
+		});
 	};

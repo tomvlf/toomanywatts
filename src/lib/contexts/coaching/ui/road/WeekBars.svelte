@@ -1,0 +1,117 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { WeekBars } from '../../application/queries/week-bars';
+	import { formatDate, hours, shortHours } from '$lib/shared-kernel/format';
+
+	/**
+	 * WeekBars: a week as seven bars, one height for one length of time. It only shows; the day
+	 * buttons are WeekStrip's. A dashed outline is a day a workout would leave.
+	 */
+	let {
+		week,
+		top,
+		label
+	}: {
+		week: WeekBars;
+		/** Minutes of the highest bar, shared by the weeks that stand beside each other. */
+		top: number;
+		label: string;
+	} = $props();
+
+	const said = $derived(
+		week.days
+			.flatMap((day) => {
+				const name = formatDate(day.date, 'weekday');
+				return [
+					...day.bars.map(
+						(bar) =>
+							`${name} ${bar.kind === 'other' ? 'activity' : bar.kind} ${hours(bar.minutes)}${bar.done ? ', done' : ''}`
+					),
+					...(day.left !== null && !day.bars.length ? [`${name} free`] : []),
+					...(day.goal ? [`${name} goal`] : [])
+				];
+			})
+			.join('; ')
+	);
+	const height = (minutes: number | null) => (minutes ?? 0) / top;
+</script>
+
+<div class="strip" role="img" aria-label="{label}: {said || 'nothing planned'}">
+	{#each week.days as day (day.date)}
+		<div class="day" class:now={day.today}>
+			<span class="col">
+				{#if day.left !== null && !day.bars.length}
+					<i class="ghost" style:--h={height(day.left)}></i>
+				{/if}
+				{#each day.bars as bar (bar.id)}
+					<i class:done={bar.done} data-kind={bar.kind} style:--h={height(bar.minutes)}></i>
+				{/each}
+			</span>
+			<b>{formatDate(day.date, 'weekdayShort')}</b>
+			<small>
+				{#if day.bars.length}{shortHours(day.minutes)}{:else if day.goal}Goal{/if}
+			</small>
+		</div>
+	{/each}
+</div>
+
+<style>
+	.strip {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		gap: var(--bars-gap, 6px);
+		text-align: center;
+	}
+	.day {
+		display: grid;
+		grid-template-rows: 1fr auto auto;
+		gap: 2px;
+	}
+	.col {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		height: var(--bars-height, 92px);
+	}
+	i {
+		flex: 1 1 100%;
+		min-width: 0;
+		height: max(14px, calc(var(--h) * 100%));
+		border-radius: var(--bars-radius, 8px);
+		background: var(--color-effort-other);
+	}
+	i[data-kind='easy'] {
+		background: var(--color-effort-easy);
+	}
+	i[data-kind='long'] {
+		background: var(--color-effort-long);
+	}
+	i[data-kind='hard'] {
+		background: var(--color-effort-hard);
+	}
+	.done {
+		opacity: 0.45;
+	}
+	.ghost {
+		box-sizing: border-box;
+		border: 2px dashed var(--color-muted);
+		background: none;
+	}
+	b {
+		font-size: var(--bars-text, 0.875rem);
+		font-weight: 600;
+		line-height: 1.35;
+	}
+	.now b {
+		font-weight: 800;
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 4px;
+	}
+	small {
+		min-height: 1.35em;
+		font-size: var(--bars-text, 0.875rem);
+		line-height: 1.35;
+	}
+</style>

@@ -33,16 +33,18 @@ const validRevise = JSON.stringify({
 	reason: 'Swap Tuesday for a hard session.'
 });
 
-function deps(overrides: Partial<AiCommandDeps> = {}) {
+type Previews = Pick<AiCommandDeps, 'previewCreate' | 'previewRevise'>;
+
+function deps(overrides: Partial<Previews> = {}) {
 	const calls: { kind: string; args: unknown[] }[] = [];
-	const commands: AiCommandDeps & { model: () => string } = {
-		createPlan: async (command, toolCallId, model) => {
-			calls.push({ kind: 'create', args: [command, toolCallId, model] });
-			return ok({ planId: 'ai-plan-call-1', revision: 1 });
+	const commands: Previews & { model: () => string } = {
+		previewCreate: async (command) => {
+			calls.push({ kind: 'create', args: [command] });
+			return ok({ weeks: 13 });
 		},
-		revisePlan: async (command, toolCallId, model) => {
-			calls.push({ kind: 'revise', args: [command, toolCallId, model] });
-			return ok({ planRevision: 4 });
+		previewRevise: async (command) => {
+			calls.push({ kind: 'revise', args: [command] });
+			return ok({ overridden: [] });
 		},
 		model: () => 'mistral-large-latest',
 		...overrides
@@ -50,12 +52,12 @@ function deps(overrides: Partial<AiCommandDeps> = {}) {
 	return { calls, commands };
 }
 
-it('names two write tools, both marked as writes', () => {
+it('names two plan tools, both marked as writes', () => {
 	expect(WRITE_TOOL_SCHEMAS.map((tool) => tool.name)).toEqual(['create_plan', 'revise_plan']);
 	expect(WRITE_TOOL_SCHEMAS.every((tool) => tool.write)).toBe(true);
 });
 
-it('passes a valid create_plan command through with the tool call id', async () => {
+it('turns a valid create_plan call into a suggestion with its call id and model', async () => {
 	const { calls, commands } = deps();
 	const result = await writeHandlers(commands).create_plan(validCreate, {
 		...call,
@@ -64,8 +66,13 @@ it('passes a valid create_plan command through with the tool call id', async () 
 	expect(result.ok).toBe(true);
 	expect(calls).toHaveLength(1);
 	expect(calls[0].kind).toBe('create');
-	expect(calls[0].args[1]).toBe('call-1');
-	expect(calls[0].args[2]).toBe('mistral-large-latest');
+	expect(result.ok && result.value.proposal).toMatchObject({
+		kind: 'create',
+		id: 'call-1',
+		model: 'mistral-large-latest'
+	});
+	// The model must not tell the athlete that a plan was made.
+	expect(result.ok && result.value.content).toContain('Suggested, not saved');
 	const command = calls[0].args[0] as Record<string, unknown>;
 	expect(command.goal).toEqual({ name: 'Gran fondo', date: '2026-09-01', priority: 'B' });
 	expect(command.reason).toBe('The athlete asked for a plan.');
@@ -135,20 +142,49 @@ it('requires templateId and a known timeZone in goal-directed mode', async () =>
 	expect(calls).toHaveLength(0);
 });
 
-it('passes a valid revise_plan command through with tool call id and model', async () => {
+it('turns a valid revise_plan call into a suggestion, after a preview', async () => {
 	const { calls, commands } = deps();
-	const result = await writeHandlers(commands).revise_plan(validRevise, call);
-	expect(result.ok).toBe(true);
-	expect(calls[0].args).toEqual([
-		{
-			planId: 'plan-1',
-			expectedRevision: 3,
-			changes: [{ sessionId: 's1', workoutId: 'easy-45' }],
-			reason: 'Swap Tuesday for a hard session.'
-		},
-		'call-1',
-		'mistral-large-latest'
+	const result = await writeHandlers(commands).revise_plan!(validRevise, call);
+	const command = {
+		planId: 'plan-1',
+		expectedRevision: 3,
+		changes: [{ sessionId: 's1', workoutId: 'easy-45' }],
+		reason: 'Swap Tuesday for a hard session.'
+	};
+	expect(calls).toEqual([{ kind: 'revise', args: [command] }]);
+	expect(result.ok && result.value.proposal).toEqual({
+		kind: 'revise',
+		id: 'call-1',
+		model: 'mistral-large-latest',
+		command
+	});
+});
+
+it('reads a move, a skip and both kinds of change together, and drops empty fields', async () => {
+	const { calls, commands } = deps();
+	const revise = (changes: unknown[]) =>
+		writeHandlers(commands).revise_plan!(
+			JSON.stringify({ planId: 'p', expectedRevision: 1, changes, reason: 'r' }),
+			call
+		);
+	await revise([
+		{ sessionId: 'a', to: '2026-12-27', workoutId: '', skip: false },
+		{ sessionId: 'b', skip: true, to: null },
+		{ sessionId: 'c', to: '2026-12-28', workoutId: 'easy-45' }
 	]);
+	expect((calls[0]!.args[0] as { changes: unknown }).changes).toEqual([
+		{ sessionId: 'a', to: '2026-12-27' },
+		{ sessionId: 'b', skip: true },
+		{ sessionId: 'c', workoutId: 'easy-45', to: '2026-12-28' }
+	]);
+	for (const bad of [
+		{ sessionId: 'a' },
+		{ sessionId: 'a', to: 'Sunday' },
+		{ sessionId: 'a', skip: 'yes' },
+		{ sessionId: 'a', workoutId: 5 }
+	])
+		expect((await revise([bad])).ok).toBe(false);
+	expect(calls).toHaveLength(1);
 });
 
 it('validates arguments before calling any command', async () => {
@@ -198,9 +234,9 @@ it('validates arguments before calling any command', async () => {
 	expect(calls).toHaveLength(0);
 });
 
-it('propagates a command failure instead of guessing', async () => {
+it('gives an impossible change back to the model, not to the athlete', async () => {
 	const { commands } = deps({
-		revisePlan: async () =>
+		previewRevise: async () =>
 			err('The plan changed since it was read; read it again before revising.')
 	});
 	expect(await writeHandlers(commands).revise_plan(validRevise, call)).toEqual(
