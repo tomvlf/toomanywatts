@@ -281,6 +281,7 @@
 		<StartShelf
 			records={shelf?.records ?? []}
 			busy={session.busy}
+			loading={shelfLoading}
 			bind:sport={
 				() => sport,
 				(next) => {
@@ -303,7 +304,9 @@
 					onsave={(id) => void unsaved.save(id)}
 					ondiscard={(id) => void unsaved.discard(id)}
 				/>
-				{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
+				{#if shelfLoading}
+					<p role="status">{link ? 'Checking your planned session...' : 'Loading your rides...'}</p>
+				{/if}
 				{#if session.error}<p class="error" role="alert">{session.error}</p>
 					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
 				{#if planError}

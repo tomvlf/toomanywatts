@@ -1126,7 +1126,11 @@ async function compose() {
 		),
 		/** Summaries of every saved activity for the list, week, month and year views. */
 		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
-		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
+		/** Today's plan decision, cached briefly: the Train sheet, shelf and start check all read it. */
+		coachOverview: cacheTTL(
+			bindings.coachOverview(bindings.planRepository, container.clock, bus),
+			5_000
+		),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(bindings.planRepository, doneActivities, container.clock),
 		/** The road, today's card and the activities behind them, for one loaded overview. */
@@ -1354,6 +1358,30 @@ export function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
 			pending = undefined;
 			throw error;
 		}));
+}
+/**
+ * Cache a successful result for `ttlMs` milliseconds. A rejection is never cached, so a
+ * transient failure (a storage error) is retried by the next caller. Concurrent callers
+ * share the in-flight promise.
+ */
+export function cacheTTL<T>(load: () => Promise<T>, ttlMs: number): () => Promise<T> {
+	let cached: { value: T; at: number } | undefined;
+	let pending: Promise<T> | undefined;
+	return () => {
+		const now = Date.now();
+		if (cached && now - cached.at < ttlMs) return Promise.resolve(cached.value);
+		pending ??= load()
+			.then((value) => {
+				cached = { value, at: Date.now() };
+				pending = undefined;
+				return value;
+			})
+			.catch((error: unknown) => {
+				pending = undefined;
+				throw error;
+			});
+		return pending;
+	};
 }
 /** Resolve the page-facing operations once per loaded SPA. */
 export const application = loadOnce(compose);

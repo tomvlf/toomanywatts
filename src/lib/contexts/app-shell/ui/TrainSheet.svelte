@@ -30,6 +30,7 @@
 	let today = $state.raw<Result<TrainToday | null> | null>(null);
 	$effect(() => {
 		if (!open) return;
+		today = null;
 		let live = true;
 		void readToday()
 			.catch((cause: unknown) => ({ ok: false as const, error: String(cause) }))
@@ -63,7 +64,13 @@
 		<p role="alert">Couldn't read your plan. {today.error}</p>
 	{/if}
 	<ul>
-		{#if today?.ok && today.value}
+		{#if today === null}
+			<li aria-busy="true">
+				<span class="row-loading">
+					{@render row('calendar', 'Today', '…')}
+				</span>
+			</li>
+		{:else if today.ok && today.value}
 			{@const { line, planId, plannedSessionId } = today.value}
 			<li>
 				<a
@@ -99,13 +106,18 @@
 	li + li {
 		border-top: 1px solid var(--color-border-soft);
 	}
-	a {
+	a,
+	.row-loading {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
 		min-height: 60px;
 		color: var(--color-text);
 		text-decoration: none;
+	}
+	.row-loading {
+		opacity: 0.5;
+		cursor: default;
 	}
 	a:hover {
 		text-decoration: none;
