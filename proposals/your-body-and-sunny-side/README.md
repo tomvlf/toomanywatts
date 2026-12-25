@@ -1,6 +1,7 @@
 # Build "Your body" as the Athlete page and "Sunny side" as the Time machine
 
-Status: **planned, not built**. Written on 2026-12-25 against `main` at d7d33e9f.
+Status: **built** on branch `analysis/your-body-and-sunny-side` (commits 2c702789, 9fa191e0,
+ddcc3972, e5b6b865, 6730cef1). Written on 2026-12-25 against `main` at d7d33e9f.
 Related contexts: `analysis` (almost all of it), `app-shell` (one Home link, docs).
 
 The owner asked for both pages:
