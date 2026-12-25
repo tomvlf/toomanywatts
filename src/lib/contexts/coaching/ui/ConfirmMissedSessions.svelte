@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import type {
 		AdaptAfterMissedSessionsInput,
 		AdaptAfterMissedSessionsResult
@@ -110,10 +111,10 @@
 								/>
 								<span>
 									<strong>
-										{session.date} · {sportLabel(session.sport)}
+										{formatDate(session.date, 'weekdayDay')} · {sportLabel(session.sport)}
 										{session.intensity}
 									</strong>
-									<small>{session.minutes} min</small>
+									<small>{hours(session.minutes)}</small>
 								</span>
 							</label>
 						</li>

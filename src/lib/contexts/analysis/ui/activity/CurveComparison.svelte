@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import { formatSpan } from '$lib/shared-kernel/units';
 	import type { CurveRow } from '../../application/queries/activity-detail';
-	import { formatDay } from './when';
 	import { curveTakeaway, ofBest } from './curve';
 
 	/**
@@ -74,7 +74,7 @@
 							{#if row.best === null || row.bestId === null}--{:else}
 								{Math.round(row.best)} W
 								<a class="when" href={resolve('/activity/[id]', { id: row.bestId })}>
-									{row.bestAt === null ? 'that ride' : formatDay(row.bestAt)}
+									{row.bestAt === null ? 'that ride' : formatDate(row.bestAt)}
 								</a>
 							{/if}
 						</td>

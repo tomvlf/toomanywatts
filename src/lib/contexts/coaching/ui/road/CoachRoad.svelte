@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
+	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import type { RoadOverview } from '../../application/queries/coach-road';
 	import { toRoadSeason } from '../../application/queries/coach-road';
 	import type { CoachNote } from '../../application/queries/coach-note';
@@ -38,7 +40,7 @@
 		form?: CombinedFormDto | null;
 		readWorkout?: (id: string) => Promise<{
 			title: string | null;
-			blocks: { minutes: number; from: number; to: number }[] | null;
+			blocks: readonly EffortBlock[] | null;
 		}>;
 		onStart?: () => void;
 		onSeeRide?: () => void;
@@ -141,7 +143,7 @@
 		{art}
 		{season}
 		goalName={overview.goal.name}
-		goalLabel={overview.goal.date}
+		goalLabel={formatDate(overview.goal.date)}
 		goalDays={overview.daysToGoal}
 		weeks={overview.weeks}
 		currentWeek={overview.current}
@@ -162,7 +164,7 @@
 				week={currentRoadWeek}
 				isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}
 				goalName={overview.goal.name}
-				goalLabel={overview.goal.date}
+				goalLabel={formatDate(overview.goal.date)}
 				facts={overview.facts}
 				{art}
 				weeks={overview.weeks}
@@ -187,7 +189,7 @@
 			week={currentRoadWeek}
 			isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}
 			goalName={overview.goal.name}
-			goalLabel={overview.goal.date}
+			goalLabel={formatDate(overview.goal.date)}
 			facts={overview.facts}
 			{art}
 			weeks={overview.weeks}

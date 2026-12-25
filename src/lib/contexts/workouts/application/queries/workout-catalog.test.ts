@@ -227,9 +227,7 @@ it('projects authored specificity metadata and scalable duration variants', asyn
 
 /** Malformed metadata fails the query; Coaching never receives invented specificity. */
 it('rejects malformed specificity metadata instead of projecting it', async () => {
-	const badSurface = readWorkoutCatalog(
-		memoryReader([{ ...easyRide, surface: 'trail' as never }])
-	);
+	const badSurface = readWorkoutCatalog(memoryReader([{ ...easyRide, surface: 'trail' as never }]));
 	expect(await badSurface()).toEqual({
 		ok: false,
 		error: 'Workout easy-ride has an invalid surface metadata value.'
@@ -249,9 +247,7 @@ it('rejects malformed specificity metadata instead of projecting it', async () =
 		error: 'Workout easy-ride has an invalid elevationM metadata value.'
 	});
 
-	const badVariants = readWorkoutCatalog(
-		memoryReader([{ ...easyRide, scalableMinutes: [60, 0] }])
-	);
+	const badVariants = readWorkoutCatalog(memoryReader([{ ...easyRide, scalableMinutes: [60, 0] }]));
 	expect(await badVariants()).toEqual({
 		ok: false,
 		error: 'Workout easy-ride has an invalid scalableMinutes variant.'

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	// The heatmap, "Watch it grow": every road on one map, and a timeline to play or slide
 	// through the months it took. It opens from a small stored overview that a background
 	// refresh keeps current; the plan is proposals/heatmap-watch-it-grow.
@@ -172,7 +173,7 @@
 		else if (shown?.all) map?.goTo(shown.all);
 	}
 	const counted = (count: number, one: string, more: string) =>
-		`${count.toLocaleString()} ${count === 1 ? one : more}`;
+		`${formatNumber(count)} ${count === 1 ? one : more}`;
 </script>
 
 {#snippet icon(d: string)}

@@ -29,8 +29,8 @@ describe('dayName', () => {
 	it('adds the year only beyond 200 days away', () => {
 		// 14 July 2027 is exactly 200 days after 26 December 2026.
 		expect(dayName('2027-07-14', '2026-12-26')).toBe('Wed 14 Jul');
-		expect(dayName('2027-07-15', '2026-12-26')).toBe('Thu, 15 Jul 2027');
-		expect(dayName('2026-06-01', '2026-12-26')).toBe('Mon, 1 Jun 2026');
+		expect(dayName('2027-07-15', '2026-12-26')).toBe('Thu 15 Jul 2027');
+		expect(dayName('2026-06-01', '2026-12-26')).toBe('Mon 1 Jun 2026');
 	});
 });
 
@@ -43,7 +43,7 @@ describe('shortDay', () => {
 
 describe('longDate', () => {
 	it('names the full date for the aria-label', () => {
-		expect(longDate('2026-12-26')).toBe('Saturday, 26 December 2026');
+		expect(longDate('2026-12-26')).toBe('Saturday 26 December 2026');
 	});
 });
 

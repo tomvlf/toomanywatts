@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
 	import SportIcon from './SportIcon.svelte';
@@ -67,20 +68,6 @@
 		};
 	}
 
-	// One formatter for all rows: making one costs far more than using it.
-	const shortDate = new Intl.DateTimeFormat(undefined, {
-		day: '2-digit',
-		month: '2-digit',
-		year: '2-digit'
-	});
-	const longDate = new Intl.DateTimeFormat(undefined, {
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit'
-	});
 	const numeric = (column: Column, item: ActivityListItemDto) => {
 		const value = column.value(item);
 		return formatCell(column.key, typeof value === 'number' ? value : null);
@@ -127,9 +114,9 @@
 									{:else}
 										<time
 											datetime={new Date(item.recordedAt).toISOString()}
-											aria-label={longDate.format(item.recordedAt)}
+											aria-label={formatDateTime(item.recordedAt, 'weekdayDateLong')}
 										>
-											{shortDate.format(item.recordedAt)}
+											{formatDate(item.recordedAt)}
 										</time>
 									{/if}
 								</td>

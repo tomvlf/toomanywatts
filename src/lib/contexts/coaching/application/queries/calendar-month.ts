@@ -5,7 +5,7 @@ import type { DoneActivity } from '../../domain/model';
 import { isLongAmong } from '../../domain/services/session-kind';
 import { sportLabel } from '../dto';
 import { kindLabel } from './coach-road';
-import { hours } from './duration';
+import { formatDate, hours } from '$lib/shared-kernel/format';
 import {
 	mondayOf,
 	shiftDay,
@@ -112,9 +112,7 @@ const sessionName = (session: PlanCalendarSession) =>
 /** An activity's own name, else its effort with the sport; an unknown effort just the sport. */
 const activityName = (activity: DoneActivity, effort: CalendarItem['effort']) =>
 	activity.name ??
-	(effort === 'other'
-		? sportLabel(activity.sport)
-		: kindLabel(effort, activity.sport, sportLabel));
+	(effort === 'other' ? sportLabel(activity.sport) : kindLabel(effort, activity.sport, sportLabel));
 
 /** The items of one day, before ordering and the bar cap. */
 function dayItems(
@@ -138,10 +136,7 @@ function dayItems(
 			: undefined;
 		if (!activity)
 			activity = day.activities
-				.filter(
-					(item) =>
-						!item.simulated && !consumed.has(item.id) && item.sport === session.sport
-				)
+				.filter((item) => !item.simulated && !consumed.has(item.id) && item.sport === session.sport)
 				.sort((a, b) => (b.durationMinutes ?? -1) - (a.durationMinutes ?? -1))[0];
 		if (activity) consumed.add(activity.id);
 		items.push({
@@ -241,13 +236,7 @@ function dayItems(
 /** A side of the week's line: "--" when nothing is known, else the hours. */
 const side = (known: number | null): string => (known == null ? '--' : hours(known));
 
-const longDate = (date: string) =>
-	new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long',
-		timeZone: 'UTC'
-	});
+const longDate = (date: string) => formatDate(date, 'weekdayDayLong');
 
 /** The name of the week line: "This week", "Next week", "Last week", else "Week of 1 Mar". */
 export function weekLineName(start: string, today: string): string {
@@ -255,8 +244,7 @@ export function weekLineName(start: string, today: string): string {
 	if (start === monday) return 'This week';
 	if (start === shiftDay(monday, 7)) return 'Next week';
 	if (start === shiftDay(monday, -7)) return 'Last week';
-	const date = new Date(`${start}T00:00:00Z`);
-	return `Week of ${date.getUTCDate()} ${date.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
+	return `Week of ${formatDate(start, 'day')}`;
 }
 
 /**
@@ -290,9 +278,7 @@ export function calendarMonth(input: {
 
 	const weeks: CalendarWeekView[] = [];
 	for (let start = mondayOf(first); start <= last; start = shiftDay(start, 7)) {
-		const model: PlanCalendarWeek | undefined = calendar.weeks.find(
-			(week) => week.start === start
-		);
+		const model: PlanCalendarWeek | undefined = calendar.weeks.find((week) => week.start === start);
 		const weekActivities = (model?.days ?? []).flatMap((day) => day.activities);
 		const realMinutes = (self: DoneActivity) =>
 			weekActivities
@@ -344,7 +330,10 @@ export function calendarMonth(input: {
 			(item) => item.session != null && item.state !== 'skipped' && item.state !== 'held'
 		);
 		const done = all.filter((item) => item.state === 'done' && !item.simulated);
-		const total = (items: readonly CalendarItem[], minutes: (item: CalendarItem) => number | null) => {
+		const total = (
+			items: readonly CalendarItem[],
+			minutes: (item: CalendarItem) => number | null
+		) => {
 			let known: number | null = null;
 			let unknown = 0;
 			for (const item of items) {

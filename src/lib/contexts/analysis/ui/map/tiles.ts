@@ -52,7 +52,10 @@ export function tileCover(
 export function tileUrl(template: string, tile: MapTile): string {
 	const wrap = 2 ** tile.z;
 	const x = ((tile.x % wrap) + wrap) % wrap;
-	return template.replace('{z}', String(tile.z)).replace('{x}', String(x)).replace('{y}', String(tile.y));
+	return template
+		.replace('{z}', String(tile.z))
+		.replace('{x}', String(x))
+		.replace('{y}', String(tile.y));
 }
 
 /** Loaded tiles kept in memory after they left the view; the oldest go first. */

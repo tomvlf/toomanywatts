@@ -88,7 +88,17 @@ export type GoalPlanInput = Readonly<{
  * 5. Report empty slots and gaps instead of hiding them.
  */
 export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
-	const { goal, days, startDay, goalDay, timeZone, demonstrated, required, workouts, stages = 1 } = input;
+	const {
+		goal,
+		days,
+		startDay,
+		goalDay,
+		timeZone,
+		demonstrated,
+		required,
+		workouts,
+		stages = 1
+	} = input;
 
 	// Step 1: expand slots.
 	const requested = expandGoalSlots(days, startDay, goalDay, timeZone);
@@ -224,9 +234,7 @@ function matchWorkout(
 
 	// Prefer workouts within ±30% of the prescribed duration.
 	const tolerance = Math.max(15, prescription.minutes * 0.3);
-	const fitting = candidates.filter(
-		(w) => Math.abs(w.minutes - prescription.minutes) <= tolerance
-	);
+	const fitting = candidates.filter((w) => Math.abs(w.minutes - prescription.minutes) <= tolerance);
 
 	if (fitting.length === 0) {
 		// No workout within tolerance — check scalable variants.

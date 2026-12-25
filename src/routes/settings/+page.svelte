@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -257,7 +258,6 @@
 	// confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
 
-	const count = new Intl.NumberFormat();
 	const intervalsState = $derived(intervalsCard(intervals, sync));
 	const aiState = $derived(aiCard(assistant));
 	const tilesState = $derived(tilesCard(tiles));
@@ -340,7 +340,7 @@
 
 	{#snippet here()}
 		<p class="total">
-			<span class="number">{activities === null ? '--' : count.format(activities)}</span>
+			<span class="number">{activities === null ? '--' : formatNumber(activities)}</span>
 			{activities === 1 ? 'activity' : 'activities'}
 		</p>
 		<ul class="rows">
@@ -369,7 +369,7 @@
 		/>
 		<FlowCard
 			icon="ai"
-			title="AI assistant"
+			title="Chat"
 			panel="ai"
 			state={aiState}
 			action={assistant?.ok && assistant.value ? 'Open' : 'Connect'}
@@ -467,14 +467,14 @@
 		readSyncStatus={async () => (await integrations()).syncStatus()}
 	/>
 </SettingsPanel>
-<SettingsPanel id="ai" title="AI assistant" {current} onclose={close}>
+<SettingsPanel id="ai" title="Chat" {current} onclose={close}>
 	<AiSettings
 		readConnection={async () => (await ai()).connection()}
 		connect={thenRead(async (key, model) => (await ai()).connect(key, model), read.assistant)}
 		chooseModel={async (model) => (await ai()).chooseModel(model)}
 		disconnect={thenRead(async () => (await ai()).disconnect(), read.assistant)}
 	/>
-	<p class="links"><a href={resolve('/chat')}>Chat</a></p>
+	<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
 </SettingsPanel>
 <SettingsPanel id="map" title="Map background" {current} onclose={close}>
 	<BasemapSettings readBasemap={basemap()} chooseBasemap={thenRead(chooseBasemap(), read.tiles)} />

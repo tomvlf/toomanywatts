@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { IntervalsConnection, UploadOutcome, UploadRecord } from '../application/dto';
 
@@ -57,16 +58,13 @@
 			? 'Uploaded to Intervals.icu.'
 			: 'Intervals.icu already had this activity; nothing was duplicated.';
 	}
-
-	const formatWhen = (at: number) =>
-		new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
 {#if connected}
 	<section class="upload" aria-labelledby="intervals-upload-heading">
 		<h2 id="intervals-upload-heading">Intervals.icu</h2>
 		<p id="intervals-upload-disclosure">Sends samples and GPS track to intervals.icu</p>
-		{#if uploaded}<p>Uploaded {formatWhen(uploaded.uploadedAt)}</p>{/if}
+		{#if uploaded}<p>Uploaded {formatDateTime(uploaded.uploadedAt)}</p>{/if}
 		<button
 			type="button"
 			onclick={send}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -119,7 +120,7 @@
 		{/if}
 		<span class="n" role="status">
 			{#if asked}
-				{result.hits.length.toLocaleString('en-GB')}<span class="visually-hidden">
+				{formatNumber(result.hits.length)}<span class="visually-hidden">
 					{result.hits.length === 1 ? 'workout' : 'workouts'}
 				</span>
 			{/if}

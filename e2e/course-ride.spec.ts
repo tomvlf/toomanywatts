@@ -30,7 +30,7 @@ async function weigh(page: import('@playwright/test').Page) {
 	await weight.getByRole('textbox', { name: 'Body weight' }).fill('72');
 	await weight.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await weight.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(weight.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(weight.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 }
 

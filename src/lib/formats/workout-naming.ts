@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Names a workout from its own steps, because library titles repeat and are often wrong.
 // Ported from docs/prototypes/library/data.build.mjs (flatten, fold, describe, code).
+import { EMPHASIS_NAMES, type Emphasis } from '$lib/shared-kernel/effort';
 import { flattenSwf, percentOf, type SwfWorkout } from './swf';
 
 /** What a library workout mainly trains, from its calibration. */
-export type Emphasis =
-	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
+export type { Emphasis };
 
 /** What the main part looks like. */
 export type WorkoutShape =
-	| 'steady'
-	| 'long'
-	| 'mid'
-	| 'short'
-	| 'burst'
-	| 'wave'
-	| 'ladder'
-	| 'mixed'
-	| 'test';
+	'steady' | 'long' | 'mid' | 'short' | 'burst' | 'wave' | 'ladder' | 'mixed' | 'test';
 
 /** One flattened step: seconds, from % of threshold, to % of threshold, phase. */
 export type FlatStep = readonly [seconds: number, from: number, to: number, phase: string | null];
@@ -58,13 +50,7 @@ export function flatten(workout: SwfWorkout): FlatStep[] {
 		}
 		const phase = step.phase;
 		const last = out.at(-1);
-		if (
-			last &&
-			last[1] === last[2] &&
-			from === to &&
-			last[2] === from &&
-			last[3] === phase
-		)
+		if (last && last[1] === last[2] && from === to && last[2] === from && last[3] === phase)
 			last[0] += seconds;
 		else out.push([seconds, round(from), round(to), phase]);
 	}
@@ -79,15 +65,13 @@ export function fold(
 	eq: (a: FlatStep, b: FlatStep) => boolean = same
 ): (FlatStep | [number, FlatStep[]])[] {
 	const out: (FlatStep | [number, FlatStep[]])[] = [];
-	for (let i = 0; i < list.length; ) {
+	for (let i = 0; i < list.length;) {
 		let best: { size: number; count: number; saved: number } | null = null;
 		for (let size = 1; size <= 10 && i + size * 2 <= list.length; size++) {
 			let count = 1;
 			while (
 				i + size * (count + 1) <= list.length &&
-				list
-					.slice(i, i + size)
-					.every((item, k) => eq(item, list[i + size * count + k]))
+				list.slice(i, i + size).every((item, k) => eq(item, list[i + size * count + k]))
 			)
 				count++;
 			const saved = size * (count - 1);
@@ -171,15 +155,9 @@ export function describeWorkout(
 	};
 	let hard = sum(efforts);
 	if (item.emphasis === 'test') {
-		const rising =
-			steps.length > 7 && steps.every((s, i) => !i || pct(s) >= pct(steps[i - 1]) - 1);
+		const rising = steps.length > 7 && steps.every((s, i) => !i || pct(s) >= pct(steps[i - 1]) - 1);
 		const longest = [...efforts].sort((a, b) => b.s - a.s)[0];
-		return [
-			rising ? 'Ramp test' : longest ? `${say(longest.s)} test` : 'Test',
-			'test',
-			0,
-			0
-		];
+		return [rising ? 'Ramp test' : longest ? `${say(longest.s)} test` : 'Test', 'test', 0, 0];
 	}
 	const easy = item.emphasis === 'recovery' || item.emphasis === 'endurance';
 	if (!efforts.length || hard < 90 || (easy && hard < total * 0.3)) {
@@ -266,9 +244,7 @@ export function describeWorkout(
 export function code(list: (FlatStep | [number, FlatStep[]])[]): string {
 	return list
 		.map((x) =>
-			isSet(x)
-				? `${x[0]}(${code(x[1])})`
-				: `${x[0]}@${x[1]}${x[2] === x[1] ? '' : `~${x[2]}`}`
+			isSet(x) ? `${x[0]}(${code(x[1])})` : `${x[0]}@${x[1]}${x[2] === x[1] ? '' : `~${x[2]}`}`
 		)
 		.join(' ');
 }
@@ -300,25 +276,11 @@ export function shortName(
 }
 
 /** The complete title, built from the short name (D2). */
-export function fullTitle(
-	name: string,
-	sport: 'ride' | 'run',
-	emphasis: Emphasis | null
-): string {
+export function fullTitle(name: string, sport: 'ride' | 'run', emphasis: Emphasis | null): string {
 	// Runs and tests: the short name itself.
 	if (sport === 'run' || emphasis === 'test') return name;
 	// All others: the emphasis label, then the short name with its first letter lowercased.
-	const labels: Record<Emphasis, string> = {
-		recovery: 'Recovery',
-		endurance: 'Endurance',
-		tempo: 'Tempo',
-		sweetspot: 'Sweet spot',
-		threshold: 'Threshold',
-		vo2: 'VO2 max',
-		anaerobic: 'Anaerobic',
-		test: 'Fitness test'
-	};
-	const label = emphasis ? labels[emphasis] : '';
+	const label = emphasis ? EMPHASIS_NAMES[emphasis] : '';
 	const lowered = name.charAt(0).toLowerCase() + name.slice(1);
 	return label ? `${label} ${lowered}` : name;
 }

@@ -126,8 +126,22 @@ it('reports declared coverage and every wellness check-in inside the window', as
 		ok({
 			recordings: [],
 			wellness: [
-				{ at: start + day, day: localDay(start + day), sleep: 3, fatigue: null, stress: 3, soreness: 2 },
-				{ at: start + 2 * day, day: localDay(start + 2 * day), sleep: 3, fatigue: null, stress: 3, soreness: 6 }
+				{
+					at: start + day,
+					day: localDay(start + day),
+					sleep: 3,
+					fatigue: null,
+					stress: 3,
+					soreness: 2
+				},
+				{
+					at: start + 2 * day,
+					day: localDay(start + 2 * day),
+					sleep: 3,
+					fatigue: null,
+					stress: 3,
+					soreness: 6
+				}
 			],
 			recordingsComplete: false,
 			recordingsCompleteFrom: since,

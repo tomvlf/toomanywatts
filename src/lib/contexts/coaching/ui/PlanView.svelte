@@ -1,9 +1,19 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatNumber, hours } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 
-	let { plan, audit }: { plan: PlanDto; audit: readonly AuditEntry[] } = $props();
+	let {
+		plan,
+		audit,
+		titles = null
+	}: {
+		plan: PlanDto;
+		audit: readonly AuditEntry[];
+		/** Workout titles by ID; null while they are read. */
+		titles?: ReadonlyMap<string, string> | null;
+	} = $props();
 	// The history arrives oldest first. Reverse only the visible tail, never the source.
 	let recentAudit = $derived([...audit].slice(-20).reverse());
 	// The change that produced the revision on screen, when it was a recalculation.
@@ -22,9 +32,8 @@
 	const isReplan = (entry: AuditEntry) =>
 		entry.kind === 'plan-adapted' &&
 		entry.appliedRules.some((rule) => rule.id === 'plan-replanned');
-	const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 	const measure = (value: number | null, unit = '') =>
-		value === null ? '--' : `${format.format(value)}${unit}`;
+		value === null ? '--' : `${formatNumber(value, 2)}${unit}`;
 
 	/** Label each audit kind for the history list without rewriting its saved explanation. */
 	function auditLabel(entry: AuditEntry): string {
@@ -55,25 +64,28 @@
 			<h2 id="plan-heading">{plan.goal.name}</h2>
 		</div>
 		<p class="goal-date">
-			<time datetime={plan.goal.date}>{plan.goal.date}</time>
+			<time datetime={plan.goal.date}>{formatDate(plan.goal.date)}</time>
 		</p>
 	</div>
 
 	{#if replanned && isReplan(replanned)}
 		<p class="replanned" role="status">
 			Replanned <time datetime={new Date(replanned.at).toISOString()}>
-				{new Date(replanned.at).toISOString().slice(0, 10)}
+				{formatDate(replanned.at)}
 			</time>
 			· <a href="#audit-heading">{changeSummary(replanned.changes?.length ?? 0)}</a>
 		</p>
 	{/if}
 
 	{#each plan.weeks as week (week.id)}
-		<section class="week" aria-label="Week {week.startDate} to {week.endDate}">
+		<section
+			class="week"
+			aria-label="Week {formatDate(week.startDate)} to {formatDate(week.endDate)}"
+		>
 			<header class="week-heading">
-				<h3>{week.startDate} - {week.endDate}</h3>
+				<h3>{formatDate(week.startDate, 'day')} – {formatDate(week.endDate)}</h3>
 				<p>{week.phase}</p>
-				<p>{week.scheduledMinutes}/{week.targetMinutes} min</p>
+				<p>{hours(week.scheduledMinutes)} of {hours(week.targetMinutes)}</p>
 				{#if week.sportLoads?.length}
 					<div>
 						{#each week.sportLoads as load (load.sport)}
@@ -91,18 +103,18 @@
 				<ul class="sessions">
 					{#each week.sessions as session (session.id)}
 						<li data-intensity={session.intensity} data-status={session.status}>
-							<time datetime={session.date}>{session.date}</time>
+							<time datetime={session.date}>{formatDate(session.date, 'weekdayDay')}</time>
 							<span class="session-label">
 								<strong>
 									{sportLabel(session.sport)} · {session.intensity} · {session.status}
 								</strong>
 								<small>
 									<a href={resolve('/workout/[id]', { id: session.workoutId })}>
-										Workout {session.workoutId.replace(/^library:/, '')}
+										{titles?.get(session.workoutId) ?? 'Workout'}
 									</a>
 								</small>
 							</span>
-							<span class="minutes">{session.minutes} min</span>
+							<span class="minutes">{hours(session.minutes)}</span>
 							<span class="load">
 								{loadLabel(session.loadMethod)}
 								{session.estimatedTss ?? '--'}
@@ -128,7 +140,7 @@
 					<div class="audit-heading">
 						<strong>{auditLabel(entry)}</strong>
 						<time datetime={new Date(entry.at).toISOString()}>
-							{new Date(entry.at).toISOString().slice(0, 10)}
+							{formatDate(entry.at)}
 						</time>
 					</div>
 					{#if entry.kind === 'session-reviewed'}

@@ -8,8 +8,7 @@ import {
 	formatLoad,
 	formatMinutes,
 	heatInk,
-	legend,
-	longDate
+	legend
 } from './heat';
 
 const totals = (extra: Partial<Omit<DayTotals, 'day'>> = {}): Omit<DayTotals, 'day'> => ({
@@ -128,27 +127,5 @@ describe('legend', () => {
 			expect(entries.at(-1)).toEqual({ level: 'unknown', label: 'Not measured' });
 			expect(entries[0]).toEqual({ level: 0, label: 'None' });
 		}
-	});
-});
-
-describe('longDate', () => {
-	it('reads the day at local noon so the zone cannot shift it', () => {
-		const expected = new Date('2026-03-05T12:00:00').toLocaleDateString(undefined, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric'
-		});
-		expect(longDate('2026-03-05')).toBe(expected);
-	});
-
-	it('honours option overrides', () => {
-		const expected = new Date('2026-03-05T12:00:00').toLocaleDateString(undefined, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: '2-digit'
-		});
-		expect(longDate('2026-03-05', { year: '2-digit' })).toBe(expected);
 	});
 });

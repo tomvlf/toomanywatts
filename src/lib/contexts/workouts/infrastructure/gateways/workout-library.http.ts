@@ -26,7 +26,11 @@ async function readJson(response: Response): Promise<unknown> {
  */
 export function httpWorkoutLibrary(
 	fetchFile: Fetch = (url) =>
-		fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+		fetch(url, {
+			redirect: 'error',
+			cache: 'no-store',
+			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+		}),
 	base = '/workouts/'
 ): WorkoutLibrary {
 	let index: Promise<Result<readonly CatalogEntry[]>> | null = null;

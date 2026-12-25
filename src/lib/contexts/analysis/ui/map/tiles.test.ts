@@ -148,7 +148,11 @@ describe('tileStore', () => {
 	it('starts only missing tiles and is harmless when called twice', async () => {
 		const { load, requests } = fakeLoad();
 		let changed = 0;
-		const store = tileStore('https://tile.openstreetmap.org/{z}/{x}/{y}.png', load, () => changed++);
+		const store = tileStore(
+			'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+			load,
+			() => changed++
+		);
 		const cover = [tile(0, 0), tile(1, 0)];
 		store.show(cover);
 		store.show(cover);
@@ -173,7 +177,7 @@ describe('tileStore', () => {
 		store.close();
 	});
 
-	it('keeps the previous view\'s tiles until the new view settles', async () => {
+	it("keeps the previous view's tiles until the new view settles", async () => {
 		const { load } = fakeLoad();
 		const store = tileStore('https://tile.openstreetmap.org/{z}/{x}/{y}.png', load, () => {});
 		store.show([tile(0, 0)]);
@@ -222,7 +226,11 @@ describe('tileStore', () => {
 	it('is silent after close', async () => {
 		const { load } = fakeLoad();
 		let changed = 0;
-		const store = tileStore('https://tile.openstreetmap.org/{z}/{x}/{y}.png', load, () => changed++);
+		const store = tileStore(
+			'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+			load,
+			() => changed++
+		);
 		store.show([tile(0, 0)]);
 		store.close();
 		const before = changed;
@@ -265,7 +273,10 @@ describe('browserTile', () => {
 			crossOrigin: 'anonymous' as const
 		};
 		const load = browserTile(layer);
-		const image = await load('https://tile.openstreetmap.org/3/4/2.png', new AbortController().signal);
+		const image = await load(
+			'https://tile.openstreetmap.org/3/4/2.png',
+			new AbortController().signal
+		);
 		expect(image).toBeInstanceOf(FakeImage);
 		// CORS and referrer were set before src, and decode ran after src.
 		expect(events).toEqual([

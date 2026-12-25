@@ -57,7 +57,9 @@ test('an unreadable attachment is reported, never replaced with a guess', async 
 	await expect(page.getByRole('status')).not.toContainText('should not arrive');
 });
 
-test('a tool call runs locally and shows as an activity line before the answer', async ({ page }) => {
+test('a tool call runs locally and shows as an activity line before the answer', async ({
+	page
+}) => {
 	await page.route(
 		'**/gateways/provider.ts*',
 		mockGateway(
@@ -71,7 +73,9 @@ test('a tool call runs locally and shows as an activity line before the answer',
 	await expect(page.getByRole('status')).toContainText('Steady week.');
 });
 
-test('a refused plan write is reported as a failed tool line, never as success', async ({ page }) => {
+test('a refused plan write is reported as a failed tool line, never as success', async ({
+	page
+}) => {
 	await page.route(
 		'**/gateways/provider.ts*',
 		mockGateway(

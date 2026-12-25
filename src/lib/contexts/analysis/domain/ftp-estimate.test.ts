@@ -174,7 +174,7 @@ describe('ftpEstimateChanges', () => {
 		expect(changes.from).toBe(day('2023-11-01'));
 	});
 
-	it('keeps body weight and the other values\' origins when it rewrites an entry', () => {
+	it("keeps body weight and the other values' origins when it rewrites an entry", () => {
 		const marked = { paceOrigin: 'estimate', hrOrigin: 'estimate', weightKg: 71 } as const;
 		const changes = ftpEstimateChanges(
 			'ride',

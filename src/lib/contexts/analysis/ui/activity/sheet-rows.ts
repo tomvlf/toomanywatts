@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatDate } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
 import { stepRoles } from '../../../riding/application/queries/workout-steps';
 import type { RunStep, WorkoutLap } from '../../../riding/application/dto';
@@ -10,7 +11,7 @@ import type {
 } from '../../application/queries/activity-streams';
 import type { DistanceSpan, PlacedClimb } from '../../application/queries/route-spans';
 import { previousPower, targetLabel, type PreviousLaps } from './laps';
-import { shortDay, signed, tenths, whole, type SheetChannel } from './sheet-format';
+import { signed, tenths, whole, type SheetChannel } from './sheet-format';
 
 /** The comparison at the end of a row; `better` is null when there is no difference to judge. */
 export type RowDelta = Readonly<{ text: string; better: boolean | null; at: number | null }>;
@@ -51,9 +52,9 @@ export function averageOf(
 const minus = (seconds: number) => `${seconds < 0 ? '−' : '+'}${formatClock(Math.abs(seconds))}`;
 
 /** One date for the whole column when every row compares with the same day. */
-function versus(deltas: readonly (RowDelta | null)[], locale?: string): string | null {
+function versus(deltas: readonly (RowDelta | null)[]): string | null {
 	const days = new Set(
-		deltas.flatMap((delta) => (delta?.at == null ? [] : [shortDay(delta.at, locale)]))
+		deltas.flatMap((delta) => (delta?.at == null ? [] : [formatDate(delta.at, 'day')]))
 	);
 	if (!deltas.some((delta) => delta)) return null;
 	return days.size === 1 ? `vs ${[...days][0]}` : 'vs last';
@@ -63,8 +64,7 @@ function versus(deltas: readonly (RowDelta | null)[], locale?: string): string |
 export function climbRows(
 	climbs: readonly PlacedClimb[],
 	summaries: readonly RangeSummary[],
-	channel: SheetChannel,
-	locale?: string
+	channel: SheetChannel
 ): SheetRows {
 	const rows = climbs.map((climb, i): SheetRow => {
 		const seconds = climb.durationMs === null ? null : climb.durationMs / 1000;
@@ -90,10 +90,7 @@ export function climbRows(
 	});
 	return {
 		title: 'Climbs',
-		versus: versus(
-			rows.map(({ delta }) => delta),
-			locale
-		),
+		versus: versus(rows.map(({ delta }) => delta)),
 		rows
 	};
 }
@@ -189,8 +186,7 @@ export function intervalRows(
 		ftp: number | null;
 		previous: (PreviousLaps & Readonly<{ recordedAt: number }>) | null;
 	}>,
-	runs: Timeline['laps'],
-	locale?: string
+	runs: Timeline['laps']
 ): SheetRows {
 	const { laps, steps, stats, ftp, previous } = workout;
 	const spans = lapSpans(laps, runs);
@@ -238,10 +234,7 @@ export function intervalRows(
 	});
 	return {
 		title: 'Intervals',
-		versus: versus(
-			rows.map(({ delta }) => delta),
-			locale
-		),
+		versus: versus(rows.map(({ delta }) => delta)),
 		rows
 	};
 }

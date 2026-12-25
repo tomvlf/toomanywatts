@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type {
@@ -11,7 +12,7 @@ import type {
 } from '../../domain/model';
 import { dayKind, isLongSession, type SessionKind } from '../../domain/services/session-kind';
 import { daysUntil } from './coach-summary';
-import { hours } from './duration';
+import { formatDate, hours } from '$lib/shared-kernel/format';
 import { shiftDay } from './plan-calendar';
 
 // The kind rule lives in the domain so the plan calendar can use it too; existing
@@ -96,14 +97,7 @@ export type RoadWeek = Readonly<{
 	days: readonly RoadDay[];
 }>;
 
-export type RoadCardState =
-	| 'not-started'
-	| 'goal-day'
-	| 'over'
-	| 'ride'
-	| 'done'
-	| 'held'
-	| 'rest';
+export type RoadCardState = 'not-started' | 'goal-day' | 'over' | 'ride' | 'done' | 'held' | 'rest';
 
 export type RoadCard = Readonly<{
 	state: RoadCardState;
@@ -165,12 +159,13 @@ export type NextSession = Readonly<{
 	sport: SportId;
 }>;
 
-const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
-
 /** Kind label with the sport's label in lower case: "Hard ride", "Long run". */
-export function kindLabel(kind: RoadDayKind, sport: SportId, sportLabel: (s: SportId) => string): string {
-	const labels = { hard: 'Hard', long: 'Long', easy: 'Easy' };
-	return `${labels[kind]} ${sportLabel(sport).toLowerCase()}`;
+export function kindLabel(
+	kind: RoadDayKind,
+	sport: SportId,
+	sportLabel: (s: SportId) => string
+): string {
+	return `${kind === 'long' ? 'Long' : EFFORT_NAMES[kind]} ${sportLabel(sport).toLowerCase()}`;
 }
 
 /** Build the road overview from a plan, decision, activities and the day's sessions. */
@@ -210,9 +205,7 @@ export function buildRoadOverview(input: {
 				const kind = dayKind(hardest, week);
 				const done = sessions.find((s) => s.status === 'completed');
 				const activity = done && activities.find((a) => a.id === done.completedBy?.recordingId);
-				const ridden = done
-					? (activity?.durationMinutes ?? riddenByDate.get(date) ?? null)
-					: null;
+				const ridden = done ? (activity?.durationMinutes ?? riddenByDate.get(date) ?? null) : null;
 				// A done session without a measured load shows none, never the estimate.
 				const load = done ? (activity?.tss ?? null) : hardest.estimatedTss;
 				session = {
@@ -344,7 +337,7 @@ function buildCard(input: {
 	const named = (kind: RoadDayKind, sport: SportId, minutes: number) =>
 		`${kindLabel(kind, sport, sportLabel).toLowerCase()}, ${hours(minutes)}`;
 	const nextLine = next && `${next.when}, ${named(next.kind, next.sport, next.minutes)}`;
-	const thenLine = `Next: ${nextLine ?? `${plan.goal.name}, ${formatDate(goalDate)}`}`;
+	const thenLine = `Next: ${nextLine ?? `${plan.goal.name}, ${formatDate(goalDate, 'weekdayDayLong')}`}`;
 
 	if (firstDay && today < firstDay) {
 		const days = daysUntil(firstDay, today);
@@ -363,7 +356,7 @@ function buildCard(input: {
 			state: 'over',
 			title: 'Season done',
 			big: '',
-			sub: `Goal was ${formatDate(goalDate)}`,
+			sub: `Goal was ${formatDate(goalDate, 'weekdayDayLong')}`,
 			...NO_TARGET,
 			button: 'new-goal'
 		};
@@ -418,23 +411,16 @@ function findNextSession(weeks: readonly RoadWeek[], today: string): NextSession
 	const { kind, minutes, sport } = next.session;
 	return {
 		date: next.date,
-		when: days === 1 ? 'tomorrow' : days <= 6 ? weekday(next.date) : formatDate(next.date),
+		when:
+			days === 1
+				? 'tomorrow'
+				: days <= 6
+					? formatDate(next.date, 'weekday')
+					: formatDate(next.date, 'weekdayDayLong'),
 		kind,
 		minutes,
 		sport
 	};
-}
-
-const weekday = (date: string) =>
-	new Date(parseDay(date)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
-
-function formatDate(date: string): string {
-	return new Date(parseDay(date)).toLocaleDateString('en-GB', {
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long',
-		timeZone: 'UTC'
-	});
 }
 
 /** Build the RoadSeason for road.ts from the overview. */

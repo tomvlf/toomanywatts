@@ -6,7 +6,11 @@ import { readSignals } from './signals';
 type App = Parameters<typeof readSignals>[0];
 type Plan = Parameters<typeof readSignals>[1];
 
-const plan = { evidence: { sport: 'ride' }, availability: [], weeks: [] } as unknown as Plan;
+const plan = {
+	evidence: { sport: 'ride' },
+	availability: [{ day: 'monday', minutes: 60, sport: 'ride' }],
+	weeks: []
+} as unknown as Plan;
 const form = { day: '2026-12-25', ctl: 50, atl: 60, tsb: -10 };
 const app = (parts: object) =>
 	({

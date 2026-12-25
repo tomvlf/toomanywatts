@@ -116,8 +116,7 @@ export function RunWorkout(
 			if (last?.command.mode === 'resistance') handoff = false;
 			else {
 				const next: TrainerCommand = { mode: 'resistance', value: MANUAL_RESISTANCE };
-				if (rider || shouldSend(next, last, trainer.failedAt(), clock.now()))
-					trainer.send(next);
+				if (rider || shouldSend(next, last, trainer.failedAt(), clock.now())) trainer.send(next);
 				return;
 			}
 		}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { hours } from '$lib/shared-kernel/format';
 	import './library.css';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -14,12 +15,12 @@
 		type LibraryPreset
 	} from '../../application/dto';
 	import { effortLabel } from '../emphasis';
-	import { hoursMinutes } from './length';
 	import LibraryIcon, { sportIcon } from './LibraryIcon.svelte';
 	import LibrarySearch from './LibrarySearch.svelte';
 	import TimeAndEffort from './TimeAndEffort.svelte';
 	import WorkoutRow from './WorkoutRow.svelte';
-	import WorkoutShape from './WorkoutShape.svelte';
+	import EffortShape from '$lib/ui/effort/EffortShape.svelte';
+	import { blocksOf } from '../viz/outline';
 	import YoursSheet from './YoursSheet.svelte';
 
 	/** What the page is asked. */
@@ -62,7 +63,7 @@
 	function another() {
 		turn++;
 		const next = picks[turn % picks.length];
-		if (next) said = `${next.name}, ${effortLabel(next)}, ${hoursMinutes(next.minutes)}`;
+		if (next) said = `${next.name}, ${effortLabel(next)}, ${hours(next.minutes)}`;
 	}
 
 	async function start() {
@@ -132,15 +133,15 @@
 					<a
 						class="hero"
 						href={resolve('/workout/[id]', { id: current.id })}
-						aria-label="{current.name}, {effortLabel(current)}, {hoursMinutes(
+						aria-label="{current.name}, {effortLabel(current)}, {hours(
 							current.minutes
 						)}, {current.load ?? '--'} load"
 					>
 						<span class="shape">
-							<WorkoutShape item={current} width={600} height={120} gap={2} />
+							<EffortShape blocks={blocksOf(current)} width={600} height={120} gap={2} />
 						</span>
 						<b>{current.name}</b>
-						<em>{hoursMinutes(current.minutes)}</em>
+						<em>{hours(current.minutes)}</em>
 						<small>{effortLabel(current)}</small>
 						<small>{current.load ?? '--'} load</small>
 					</a>

@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import { bar, circle, ellipse, path, pine, poplar, rect, row, type Shape } from '$lib/ui/poster/shapes';
+import {
+	bar,
+	circle,
+	ellipse,
+	path,
+	pine,
+	poplar,
+	rect,
+	row,
+	type Shape
+} from '$lib/ui/poster/shapes';
 import type { PosterId } from './poster';
 
 /** Every poster is drawn in this box and cropped to its button. */

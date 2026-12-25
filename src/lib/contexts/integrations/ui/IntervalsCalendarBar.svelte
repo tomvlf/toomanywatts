@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 
 	/**
@@ -23,16 +24,7 @@
 	let busy = $state(false);
 	let error = $state('');
 
-	const when = $derived(
-		fetchedAt == null
-			? '--'
-			: new Date(fetchedAt).toLocaleString(undefined, {
-					day: 'numeric',
-					month: 'short',
-					hour: '2-digit',
-					minute: '2-digit'
-				})
-	);
+	const when = $derived(fetchedAt == null ? '--' : formatDateTime(fetchedAt, 'day'));
 
 	async function run() {
 		busy = true;
@@ -45,13 +37,7 @@
 
 <div class="line">
 	<p>Intervals.icu, {when}</p>
-	<button
-		type="button"
-		class="round"
-		aria-label="Refresh"
-		onclick={run}
-		disabled={busy || !online}
-	>
+	<button type="button" class="round" aria-label="Refresh" onclick={run} disabled={busy || !online}>
 		<svg
 			width="20"
 			height="20"

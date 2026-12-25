@@ -347,7 +347,15 @@
 				<div class="pillbox" id="pills"></div>
 			</div>
 			<section class="results">
-				<div class="sort"><span id="n" aria-live="polite"></span><select id="sort" aria-label="Sort by"><option value="min">Shortest first</option><option value="-min">Longest first</option><option value="load">Lowest load</option><option value="-load">Highest load</option></select><button type="button" class="open" id="open"></button></div>
+				<div class="sort">
+					<span id="n" aria-live="polite"></span
+					><select id="sort" aria-label="Sort by">
+						<option value="min">Shortest first</option>
+						<option value="-min">Longest first</option>
+						<option value="load">Lowest load</option>
+						<option value="-load">Highest load</option></select
+					><button type="button" class="open" id="open"></button>
+				</div>
 				<table>
 					<thead>
 						<tr id="heads"></tr>
@@ -363,7 +371,10 @@
 			if (!L.offline()) {
 				const { $, $$, icon } = L;
 				const wide = matchMedia('(min-width: 900px)');
-				const RANGE = { min: { name: 'Time', low: 15, high: 180, step: 5, say: (v) => L.hm(v) }, load: { name: 'Load', low: 0, high: 160, step: 5, say: (v) => `${v}` } };
+				const RANGE = {
+					min: { name: 'Time', low: 15, high: 180, step: 5, say: (v) => L.hm(v) },
+					load: { name: 'Load', low: 0, high: 160, step: 5, say: (v) => `${v}` }
+				};
 				const KINDS = [
 					['steady', 'Steady'],
 					['long', 'Long blocks'],
@@ -402,12 +413,19 @@
 				const passes = (item, skip) =>
 					(skip === 'focus' || !on.focus.size || on.focus.has(item.focus.id)) &&
 					(skip === 'kind' || !on.kind.size || on.kind.has(item.shape)) &&
-					['min', 'load'].every((key) => skip === key || ((on[key][0] === RANGE[key].low || item[key] >= on[key][0]) && (on[key][1] === RANGE[key].high || item[key] <= on[key][1])));
+					['min', 'load'].every(
+						(key) =>
+							skip === key ||
+							((on[key][0] === RANGE[key].low || item[key] >= on[key][0]) &&
+								(on[key][1] === RANGE[key].high || item[key] <= on[key][1]))
+					);
 				const bars = (key) => {
 					const { low, high, step } = RANGE[key];
 					const n = (high - low) / step + 1;
 					const counts = Array(n).fill(0);
-					for (const item of all()) if (passes(item, key)) counts[Math.min(n - 1, Math.max(0, Math.round((item[key] - low) / step)))]++;
+					for (const item of all())
+						if (passes(item, key))
+							counts[Math.min(n - 1, Math.max(0, Math.round((item[key] - low) / step)))]++;
 					const top = Math.max(1, ...counts);
 					return counts
 						.map((count, i) => {
@@ -422,19 +440,42 @@
 					const [a, b] = on[key];
 					return `<div class="cap"><span>${name}</span><output data-say="${key}"></output></div><div class="two"><svg data-bars="${key}" viewBox="0 0 ${((high - low) / step + 1) * 10} 60" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" data-range="${key}" data-end="0" min="${low}" max="${high}" step="${step}" value="${a}" aria-label="${name} from" /><input type="range" data-range="${key}" data-end="1" min="${low}" max="${high}" step="${step}" value="${b}" aria-label="${name} to" /></div>`;
 				};
-				const ticks = (group, rows) => rows.map(([id, name, color]) => `<label class="tick"><input type="checkbox" data-group="${group}" value="${id}"${on[group].has(id) ? ' checked' : ''} /><i style="--c:${color ?? 'transparent'}"></i><span>${name}</span><small data-count="${group}/${id}"></small></label>`).join('');
-				const panel = () => `<fieldset><legend>Effort</legend>${ticks('focus', L.FOCUS.map((f) => [f.id, f.name, f.color]))}</fieldset>${range('min')}${range('load')}<fieldset><legend>Shape</legend>${ticks('kind', KINDS)}</fieldset>`;
+				const ticks = (group, rows) =>
+					rows
+						.map(
+							([id, name, color]) =>
+								`<label class="tick"><input type="checkbox" data-group="${group}" value="${id}"${on[group].has(id) ? ' checked' : ''} /><i style="--c:${color ?? 'transparent'}"></i><span>${name}</span><small data-count="${group}/${id}"></small></label>`
+						)
+						.join('');
+				const panel = () =>
+					`<fieldset><legend>Effort</legend>${ticks(
+						'focus',
+						L.FOCUS.map((f) => [f.id, f.name, f.color])
+					)}</fieldset>${range('min')}${range('load')}<fieldset><legend>Shape</legend>${ticks('kind', KINDS)}</fieldset>`;
 				const say = (key) => {
 					const { low, high, say: word } = RANGE[key];
 					const [a, b] = on[key];
-					return a === low && b === high ? 'Any' : a === low ? `Up to ${word(b)}` : b === high ? `${word(a)} and more` : key === 'min' && b <= 90 ? `${a} to ${b} min` : `${word(a)} to ${word(b)}`;
+					return a === low && b === high
+						? 'Any'
+						: a === low
+							? `Up to ${word(b)}`
+							: b === high
+								? `${word(a)} and more`
+								: key === 'min' && b <= 90
+									? `${a} to ${b} min`
+									: `${word(a)} to ${word(b)}`;
 				};
 				/** Counts, bars and labels, wherever the filters are shown. */
 				const tally = () => {
-					const pools = { focus: all().filter((i) => passes(i, 'focus')), kind: all().filter((i) => passes(i, 'kind')) };
+					const pools = {
+						focus: all().filter((i) => passes(i, 'focus')),
+						kind: all().filter((i) => passes(i, 'kind'))
+					};
 					$$('[data-count]').forEach((el) => {
 						const [group, id] = el.dataset.count.split('/');
-						el.textContent = L.count(pools[group].filter((i) => (group === 'focus' ? i.focus.id : i.shape) === id).length);
+						el.textContent = L.count(
+							pools[group].filter((i) => (group === 'focus' ? i.focus.id : i.shape) === id).length
+						);
 					});
 					$$('[data-bars]').forEach((el) => (el.innerHTML = bars(el.dataset.bars)));
 					$$('[data-say]').forEach((el) => (el.textContent = say(el.dataset.say)));
@@ -460,7 +501,9 @@
 				const pills = () => {
 					const out = [];
 					for (const id of on.focus) out.push(['focus', id, L.FOCUS.find((f) => f.id === id).name]);
-					for (const key of ['min', 'load']) if (say(key) !== 'Any') out.push([key, '', key === 'load' ? `Load ${say(key).toLowerCase()}` : say(key)]);
+					for (const key of ['min', 'load'])
+						if (say(key) !== 'Any')
+							out.push([key, '', key === 'load' ? `Load ${say(key).toLowerCase()}` : say(key)]);
 					for (const id of on.kind) out.push(['kind', id, KINDS.find((k) => k[0] === id)[1]]);
 					$('#pills').innerHTML = out.length
 						? `${out.map(([group, id, name]) => `<button type="button" data-off="${group}/${id}" aria-label="Remove ${name}">${name}${icon.close(16)}</button>`).join('')}${out.length > 1 ? '<button type="button" data-off="all" style="background:none">Clear</button>' : ''}`
@@ -470,21 +513,32 @@
 					const [key, way] = sort[0] === '-' ? [sort.slice(1), -1] : [sort, 1];
 					list = all()
 						.filter((item) => passes(item))
-						.sort((a, b) => (key === 'name' ? a.name.localeCompare(b.name, 'en', { numeric: true }) : a[key] - b[key]) * way || L.plain(a) - L.plain(b));
-					$('#n').textContent = `${L.count(list.length)} ${list.length === 1 ? 'workout' : 'workouts'}`;
+						.sort(
+							(a, b) =>
+								(key === 'name'
+									? a.name.localeCompare(b.name, 'en', { numeric: true })
+									: a[key] - b[key]) * way || L.plain(a) - L.plain(b)
+						);
+					$('#n').textContent =
+						`${L.count(list.length)} ${list.length === 1 ? 'workout' : 'workouts'}`;
 					$('#open').innerHTML = `${icon.filter()}Filter`;
 					$('#heads').innerHTML = HEADS.map(([id, name]) =>
-						!id ? '<th></th>' : `<th${id === key ? ` aria-sort="${way > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${id}">${name}${id === key ? (way > 0 ? icon.up(14) : icon.down(14)) : ''}</button></th>`
+						!id
+							? '<th></th>'
+							: `<th${id === key ? ` aria-sort="${way > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${id}">${name}${id === key ? (way > 0 ? icon.up(14) : icon.down(14)) : ''}</button></th>`
 					).join('');
 					$('#sort').value = sort;
 					if (!list.includes(chosen)) chosen = list[0] ?? null;
 					if (list.length) lazy();
-					else $('#list').innerHTML = '<tr><td colspan="6" style="height:auto;grid-column:1/-1">Nothing matches. Remove a filter.</td></tr>';
+					else
+						$('#list').innerHTML =
+							'<tr><td colspan="6" style="height:auto;grid-column:1/-1">Nothing matches. Remove a filter.</td></tr>';
 					pills();
 					tally();
 					preview();
 					const apply = $('#apply');
-					if (apply) apply.textContent = `Show ${L.count(list.length)} ${list.length === 1 ? 'workout' : 'workouts'}`;
+					if (apply)
+						apply.textContent = `Show ${L.count(list.length)} ${list.length === 1 ? 'workout' : 'workouts'}`;
 				};
 				let shown = 0;
 				let watch;
@@ -497,7 +551,13 @@
 						(entries) => {
 							if (!entries[0].isIntersecting) return;
 							watch.disconnect();
-							body.insertAdjacentHTML('beforeend', list.slice(shown, (shown += 40)).map(row).join(''));
+							body.insertAdjacentHTML(
+								'beforeend',
+								list
+									.slice(shown, (shown += 40))
+									.map(row)
+									.join('')
+							);
 							if (shown < list.length) watch.observe(body.lastElementChild);
 						},
 						{ rootMargin: '600px' }
@@ -538,17 +598,23 @@
 					draw();
 				};
 				$('#open').onclick = () =>
-					L.sheet('Filter', `<div id="filters" class="side">${panel()}<div class="foot"><button type="button" class="go quiet" id="clear">Clear</button><button type="button" class="go" id="apply"></button></div></div>`, (box) => {
-						listen(box);
-						$('#apply', box).onclick = () => box.close();
-						$('#clear', box).onclick = () => {
-							on = blank();
-							$$('[data-group]', box).forEach((el) => (el.checked = false));
-							$$('[data-range]', box).forEach((el) => (el.value = on[el.dataset.range][el.dataset.end]));
+					L.sheet(
+						'Filter',
+						`<div id="filters" class="side">${panel()}<div class="foot"><button type="button" class="go quiet" id="clear">Clear</button><button type="button" class="go" id="apply"></button></div></div>`,
+						(box) => {
+							listen(box);
+							$('#apply', box).onclick = () => box.close();
+							$('#clear', box).onclick = () => {
+								on = blank();
+								$$('[data-group]', box).forEach((el) => (el.checked = false));
+								$$('[data-range]', box).forEach(
+									(el) => (el.value = on[el.dataset.range][el.dataset.end])
+								);
+								draw();
+							};
 							draw();
-						};
-						draw();
-					});
+						}
+					);
 				listen($('#side'));
 				wide.addEventListener('change', () => (side(), draw()));
 				L.change((what) => {

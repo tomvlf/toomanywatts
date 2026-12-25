@@ -6,13 +6,26 @@
 	let { form }: { form: CombinedFormDto | null } = $props();
 
 	const whole = (value: number | null | undefined) =>
-		value == null ? '--' : String(Math.round(value)).replace(/^-(?!0$)/, '−').replace(/^-0$/, '0');
+		value == null
+			? '--'
+			: String(Math.round(value))
+					.replace(/^-(?!0$)/, '−')
+					.replace(/^-0$/, '0');
 </script>
 
 <dl class="facts">
-	<div><dt>Fitness</dt><dd>{whole(form?.ctl)}</dd></div>
-	<div><dt>Fatigue</dt><dd>{whole(form?.atl)}</dd></div>
-	<div><dt>Form</dt><dd>{whole(form?.tsb)}</dd></div>
+	<div>
+		<dt>Fitness</dt>
+		<dd>{whole(form?.ctl)}</dd>
+	</div>
+	<div>
+		<dt>Fatigue</dt>
+		<dd>{whole(form?.atl)}</dd>
+	</div>
+	<div>
+		<dt>Form</dt>
+		<dd>{whole(form?.tsb)}</dd>
+	</div>
 </dl>
 
 <style>

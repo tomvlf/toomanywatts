@@ -94,7 +94,9 @@ export const RevisePlan =
 				touchedWeeks.add(weekIndex);
 				const session = week.sessions[index];
 				if (session.status !== 'planned')
-					return err(`Session ${session.id} is ${session.status}; only planned sessions can be revised.`);
+					return err(
+						`Session ${session.id} is ${session.status}; only planned sessions can be revised.`
+					);
 				if (session.date < today.value)
 					return err(`Session ${session.id} is in the past; only today and later can be revised.`);
 				if (session.workoutId === change.workoutId)

@@ -42,7 +42,7 @@
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import { planArt } from '$lib/contexts/coaching/ui/posters/poster';
 	import { NO_SIGNALS, readSignals, type PlanSignals } from './signals';
-	import { workoutBlockReader } from './workout-blocks';
+	import { plannedWorkoutReader, workoutTitles } from '$lib/planned-workout';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -146,7 +146,7 @@
 	$: whyReasons = day ? dayReasons(day) : [];
 
 	// Opening a planned workout also stores a library copy, so it can be ridden offline later.
-	const readWorkout = workoutBlockReader(application);
+	const readWorkout = plannedWorkoutReader();
 
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
@@ -607,7 +607,14 @@
 				open={true}
 				onclose={() => (planSheet = null)}
 			>
-				<PlanView plan={overview.plan} audit={overview.audit} />
+				{@const ids = overview.plan.weeks.flatMap(({ sessions }) =>
+					sessions.map(({ workoutId }) => workoutId)
+				)}
+				{#await workoutTitles(ids).catch(() => null)}
+					<PlanView plan={overview.plan} audit={overview.audit} />
+				{:then titles}
+					<PlanView plan={overview.plan} audit={overview.audit} {titles} />
+				{/await}
 			</Sheet>
 		{:else if planSheet === 'checks' && overview}
 			<Sheet title="Checks" open={true} onclose={() => (planSheet = null)}>

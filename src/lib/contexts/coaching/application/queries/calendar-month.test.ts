@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { GoalEvent } from '../../domain/model';
 import type { DoneActivity } from '../../domain/model';
 import { mondayOf } from './plan-calendar';
-import type { PlanCalendarDay, PlanCalendarDto, PlanCalendarSession, PlanCalendarWeek } from './plan-calendar';
+import type {
+	PlanCalendarDay,
+	PlanCalendarDto,
+	PlanCalendarSession,
+	PlanCalendarWeek
+} from './plan-calendar';
 import { calendarMonth, weekLineName, type ElsewhereItem } from './calendar-month';
 
 const TOT = { count: 0, minutes: null, minutesMissing: 0, tss: null, tssMissing: 0 };
@@ -38,7 +43,11 @@ const activity = (over: Partial<DoneActivity> & { id: string }): DoneActivity =>
 
 const day = (
 	date: string,
-	over: { sessions?: PlanCalendarSession[]; activities?: DoneActivity[]; goal?: GoalEvent | null } = {}
+	over: {
+		sessions?: PlanCalendarSession[];
+		activities?: DoneActivity[];
+		goal?: GoalEvent | null;
+	} = {}
 ): PlanCalendarDay => ({
 	date,
 	today: false,
@@ -73,8 +82,11 @@ const dtoWith = (days: PlanCalendarDay[], over: Partial<PlanCalendarDto> = {}): 
 	};
 };
 
-const month = (calendar: PlanCalendarDto, value = '2026-12', elsewhere: readonly ElsewhereItem[] = []) =>
-	calendarMonth({ calendar, month: value, elsewhere });
+const month = (
+	calendar: PlanCalendarDto,
+	value = '2026-12',
+	elsewhere: readonly ElsewhereItem[] = []
+) => calendarMonth({ calendar, month: value, elsewhere });
 
 const weekOf = (weeks: ReturnType<typeof month>, start: string) => {
 	const found = weeks.find((item) => item.start === start);
@@ -145,7 +157,9 @@ describe('a done session and its activity are one item', () => {
 					sessions: [
 						session({ id: 's1', status: 'completed', kind: 'long', recordingId: 'a1', minutes: 90 })
 					],
-					activities: [activity({ id: 'a1', day: '2026-12-16', durationMinutes: 75, name: 'Morning' })]
+					activities: [
+						activity({ id: 'a1', day: '2026-12-16', durationMinutes: 75, name: 'Morning' })
+					]
 				})
 			])
 		);
@@ -177,7 +191,10 @@ describe('a done session and its activity are one item', () => {
 			])
 		);
 		const items = dayOf(weeks, '2026-12-16').items;
-		expect(items.find((item) => item.key === 's1')).toMatchObject({ activityId: 'a2', minutes: 80 });
+		expect(items.find((item) => item.key === 's1')).toMatchObject({
+			activityId: 'a2',
+			minutes: 80
+		});
 		// The other activities stand on their own.
 		expect(items.map((item) => item.key).sort()).toEqual(['a1', 'a3', 's1']);
 	});
@@ -228,8 +245,10 @@ describe('activities on their own', () => {
 			])
 		);
 		const effort = (id: string) =>
-			weeks.flatMap((item) => item.days).flatMap((item) => item.items).find((item) => item.key === id)
-				?.effort;
+			weeks
+				.flatMap((item) => item.days)
+				.flatMap((item) => item.items)
+				.find((item) => item.key === id)?.effort;
 		expect(effort('hard')).toBe('hard');
 		expect(effort('long')).toBe('long');
 		expect(effort('easy')).toBe('easy');
@@ -347,11 +366,9 @@ describe('ordering and the bar cap', () => {
 
 describe('Intervals.icu listings', () => {
 	it('shows them as elsewhere, never counted in a sum', () => {
-		const weeks = month(
-			dtoWith([day('2026-12-16')]),
-			'2026-12',
-			[{ id: 'x', day: '2026-12-16', name: 'Tempo', type: 'Ride', minutes: 45, load: null }]
-		);
+		const weeks = month(dtoWith([day('2026-12-16')]), '2026-12', [
+			{ id: 'x', day: '2026-12-16', name: 'Tempo', type: 'Ride', minutes: 45, load: null }
+		]);
 		const item = dayOf(weeks, '2026-12-16').items[0]!;
 		expect(item).toMatchObject({
 			key: 'intervals:x',
@@ -436,8 +453,12 @@ describe('the week line', () => {
 	it('follows a swap across two weeks', () => {
 		const weeks = month(
 			dtoWith([
-				day('2026-12-15', { sessions: [session({ id: 's1', minutes: 60, movedFrom: '2026-12-22' })] }),
-				day('2026-12-22', { sessions: [session({ id: 's2', minutes: 90, movedFrom: '2026-12-15' })] })
+				day('2026-12-15', {
+					sessions: [session({ id: 's1', minutes: 60, movedFrom: '2026-12-22' })]
+				}),
+				day('2026-12-22', {
+					sessions: [session({ id: 's2', minutes: 90, movedFrom: '2026-12-15' })]
+				})
 			])
 		);
 		expect(dayOf(weeks, '2026-12-15').items[0]).toMatchObject({ key: 's1' });
@@ -467,7 +488,10 @@ describe('the spoken day', () => {
 	it('says rest inside the plan, nothing planned outside it, nothing recorded in the past', () => {
 		const weeks = month(
 			dtoWith(
-				[day('2026-12-10', { sessions: [session({ id: 's1' })] }), day('2026-12-20', { sessions: [session({ id: 's2' })] })],
+				[
+					day('2026-12-10', { sessions: [session({ id: 's1' })] }),
+					day('2026-12-20', { sessions: [session({ id: 's2' })] })
+				],
 				{ today: '2026-12-16' }
 			)
 		);

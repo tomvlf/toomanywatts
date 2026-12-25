@@ -9,7 +9,7 @@ import {
 	type RoadDay,
 	type RoadOverview
 } from '$lib/contexts/coaching/application/queries/coach-road';
-import { hours } from '$lib/contexts/coaching/application/queries/duration';
+import { formatDate, hours } from '$lib/shared-kernel/format';
 import type {
 	PlanCalendarDay,
 	PlanCalendarWeek
@@ -242,9 +242,7 @@ export function whenWord(day: string, today: string): string {
 	const ago = daysApart(day, today);
 	if (ago === 0) return 'Today';
 	if (ago === 1) return 'Yesterday';
-	const name = (options: Intl.DateTimeFormatOptions) =>
-		new Date(parseDay(day)).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
-	return ago > 1 && ago <= 6 ? name({ weekday: 'long' }) : name({ day: 'numeric', month: 'short' });
+	return formatDate(day, ago > 1 && ago <= 6 ? 'weekday' : 'day');
 }
 
 /** An activity in one number: its distance, else its time, else `--`. */

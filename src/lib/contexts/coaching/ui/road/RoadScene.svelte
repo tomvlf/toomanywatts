@@ -3,7 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
 	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
-	import { hours } from '../../application/queries/duration';
+	import { hours } from '$lib/shared-kernel/format';
 	import { WORLDS, finishShapes } from '../posters/worlds';
 	import { paint } from '$lib/ui/poster/shapes';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';

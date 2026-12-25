@@ -49,7 +49,10 @@ export function overriddenRules(
 				otherHard.some((item) => item.phase === 'taper'))
 		)
 			found.push(
-				rule('taper-integrity', `${next.date}: the taper already has its hard session, or the goal is too close for one.`)
+				rule(
+					'taper-integrity',
+					`${next.date}: the taper already has its hard session, or the goal is too close for one.`
+				)
 			);
 		if (hard && next.phase === 'recovery')
 			found.push(rule('recovery-week', `${next.date}: a hard session in a recovery week.`));
@@ -88,7 +91,10 @@ export function overriddenRules(
 			week.scheduledMinutes > week.targetMinutes && week.scheduledMinutes > old.scheduledMinutes;
 		if (overLoad || overTime) {
 			found.push(
-				rule('ramp-rate', `Week of ${week.startDate}: more is scheduled than the week's target allows.`)
+				rule(
+					'ramp-rate',
+					`Week of ${week.startDate}: more is scheduled than the week's target allows.`
+				)
 			);
 			const cut = week.appliedRules.find(({ id }) => id === 'guardrail-weekly-load-reduction');
 			if (cut) found.push(cut);

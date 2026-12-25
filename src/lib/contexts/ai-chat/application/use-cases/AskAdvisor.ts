@@ -58,12 +58,8 @@ type Deps = Readonly<{
  * to the panel, tool calls execute through the bound handlers and their results go
  * back to the model. Every request is user-initiated; a ride blocks it before any I/O.
  */
-export const AskAdvisor =
-	(deps: Deps) =>
-	async function* (
-		question: string,
-		options: AskOptions = {}
-	): AsyncIterable<Result<AdvisorPart>> {
+export const AskAdvisor = (deps: Deps) =>
+	async function* (question: string, options: AskOptions = {}): AsyncIterable<Result<AdvisorPart>> {
 		if (deps.riding()) {
 			yield err('AI is unavailable during a ride.');
 			return;
@@ -91,9 +87,7 @@ export const AskAdvisor =
 		}
 		const maxRounds = deps.maxRounds ?? MAX_TOOL_ROUNDS;
 		const maxWrites = deps.maxWrites ?? MAX_WRITES;
-		const writeTools = new Set(
-			deps.tools.filter((tool) => tool.write).map((tool) => tool.name)
-		);
+		const writeTools = new Set(deps.tools.filter((tool) => tool.write).map((tool) => tool.name));
 		let writes = 0;
 		for (let round = 1; ; round++) {
 			if (round > maxRounds) {

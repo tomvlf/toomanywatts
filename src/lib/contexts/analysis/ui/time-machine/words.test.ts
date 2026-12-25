@@ -4,7 +4,6 @@ import type { Figure } from '../../application/queries/time-machine';
 import {
 	bandName,
 	bandText,
-	clock,
 	dateText,
 	effortAt,
 	gapText,
@@ -26,7 +25,7 @@ it('names the other day', () => {
 });
 
 it('writes times', () => {
-	expect([5, 65, 3599.6, 5649].map(clock)).toEqual(['0:05', '1:05', '1:00:00', '1:34:09']);
+	expect([5, 65, 3599.6, 5649].map(timeText)).toEqual(['0:05', '1:05', '1:00:00', '1:34:09']);
 	expect(timeText(null)).toBe('--');
 });
 

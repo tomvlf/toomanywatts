@@ -12,9 +12,15 @@ import {
 
 describe('validateTimeZone', () => {
 	it('accepts valid IANA names', () => {
-		expect(validateTimeZone('Europe/Amsterdam')).toEqual({ ok: true, timeZone: 'Europe/Amsterdam' });
+		expect(validateTimeZone('Europe/Amsterdam')).toEqual({
+			ok: true,
+			timeZone: 'Europe/Amsterdam'
+		});
 		expect(validateTimeZone('UTC')).toEqual({ ok: true, timeZone: 'UTC' });
-		expect(validateTimeZone('America/New_York')).toEqual({ ok: true, timeZone: 'America/New_York' });
+		expect(validateTimeZone('America/New_York')).toEqual({
+			ok: true,
+			timeZone: 'America/New_York'
+		});
 	});
 
 	it('rejects missing or empty zones', () => {

@@ -2,12 +2,7 @@
 import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
-import {
-	outlineOf,
-	shortName,
-	fullTitle,
-	type WorkoutShape
-} from './workout-naming';
+import { outlineOf, shortName, fullTitle, type WorkoutShape } from './workout-naming';
 
 /** The categories the workout library is grouped and loaded by, in display order. */
 export const INDEX_CATEGORIES = [

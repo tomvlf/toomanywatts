@@ -2,7 +2,7 @@
 <script lang="ts">
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { kindLabel, type RoadDay } from '../../application/queries/coach-road';
-	import { hours } from '../../application/queries/duration';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import { sportLabel } from '../../application/dto';
 
 	/** A past day whose session has no recording: import it, or say it was missed. */
@@ -24,14 +24,7 @@
 		if (day) shown = day;
 	});
 	const session = $derived(shown?.session ?? null);
-	const weekday = $derived(
-		shown
-			? new Date(`${shown.date}T00:00:00Z`).toLocaleDateString('en-GB', {
-					weekday: 'long',
-					timeZone: 'UTC'
-				})
-			: ''
-	);
+	const weekday = $derived(shown ? formatDate(shown.date, 'weekday') : '');
 </script>
 
 <Sheet title={weekday} bind:open={() => day !== null, (open) => !open && (day = null)}>

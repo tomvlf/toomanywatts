@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { GuardrailWarning } from '../../domain/goal-model';
-import { hours } from './duration';
+import { formatDate, hours } from '$lib/shared-kernel/format';
 
 /**
  * Pure: the one line under today's card, and the reasons in "Why this day".
@@ -208,7 +208,8 @@ export function whyThisDay(input: {
 				(held.ruleId && HELD_REASONS[held.ruleId]) || `A check held this ${sport} back.`
 			);
 		else {
-			if (input.lastDate) reasons.push(`No ${sport} recorded since ${shortDate(input.lastDate)}.`);
+			if (input.lastDate)
+				reasons.push(`No ${sport} recorded since ${formatDate(input.lastDate, 'dayLong')}.`);
 			reasons.push(`Without enough recent ${sport}s the coach gives no hard ones.`);
 		}
 		if (!input.planChanged) reasons.push('The rest of your plan has not changed.');
@@ -217,10 +218,3 @@ export function whyThisDay(input: {
 
 	return reasons.map((text) => ({ text }));
 }
-
-const shortDate = (date: string) =>
-	new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-		day: 'numeric',
-		month: 'long',
-		timeZone: 'UTC'
-	});

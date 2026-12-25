@@ -180,7 +180,9 @@
 			<div class="now">
 				<button type="button" class="name" id="name"></button>
 				<div id="fig">
-					<svg preserveAspectRatio="none" viewBox="0 0 240 100" aria-hidden="true"><path fill="var(--deep)" /></svg>
+					<svg preserveAspectRatio="none" viewBox="0 0 240 100" aria-hidden="true">
+						<path fill="var(--deep)" />
+					</svg>
 					<button type="button" class="side" id="shorter"></button>
 					<button type="button" class="side" id="longer"></button>
 				</div>
@@ -209,7 +211,11 @@
 				/** Workouts for one effort and one length, plainest first. */
 				let cells;
 				const fill = () => {
-					cells = L.FOCUS.slice(0, 7).map((focus) => LENGTHS.map((m) => L.varied(L.find({ focus: [focus.id], min: m - 7, max: m + 7, near: m }), 40)));
+					cells = L.FOCUS.slice(0, 7).map((focus) =>
+						LENGTHS.map((m) =>
+							L.varied(L.find({ focus: [focus.id], min: m - 7, max: m + 7, near: m }), 40)
+						)
+					);
 				};
 				const has = (a, b) => cells[a]?.[b]?.length > 0;
 				const go = (a, b) => {
@@ -219,10 +225,17 @@
 				};
 				/** The next filled cell in one direction, so no arrow leads nowhere. */
 				const next = (df, dl) => {
-					for (let [a, b] = [f + df, l + dl]; cells[a] && b >= 0 && b < LENGTHS.length; a += df, b += dl) if (has(a, b)) return [a, b];
+					for (
+						let [a, b] = [f + df, l + dl];
+						cells[a] && b >= 0 && b < LENGTHS.length;
+						a += df, b += dl
+					)
+						if (has(a, b)) return [a, b];
 					if (df)
 						for (let a = f + df; cells[a]; a += df) {
-							const b = LENGTHS.map((_, i) => i).filter((i) => has(a, i)).sort((x, y) => Math.abs(x - l) - Math.abs(y - l))[0];
+							const b = LENGTHS.map((_, i) => i)
+								.filter((i) => has(a, i))
+								.sort((x, y) => Math.abs(x - l) - Math.abs(y - l))[0];
 							if (b !== undefined) return [a, b];
 						}
 					return null;
@@ -265,8 +278,16 @@
 					if (!to) return;
 					const focus = L.FOCUS[to[0]];
 					const time = L.hm(LENGTHS[to[1]]);
-					button.innerHTML = { harder: `${icon.up()}<span>${focus.name}</span>`, easier: `<span>${focus.name}</span>${icon.down()}`, shorter: `${icon.back()}${time}`, longer: `${time}${icon.next()}` }[id];
-					button.setAttribute('aria-label', `${id[0].toUpperCase()}${id.slice(1)}: ${id === 'harder' || id === 'easier' ? focus.name : time}`);
+					button.innerHTML = {
+						harder: `${icon.up()}<span>${focus.name}</span>`,
+						easier: `<span>${focus.name}</span>${icon.down()}`,
+						shorter: `${icon.back()}${time}`,
+						longer: `${time}${icon.next()}`
+					}[id];
+					button.setAttribute(
+						'aria-label',
+						`${id[0].toUpperCase()}${id.slice(1)}: ${id === 'harder' || id === 'easier' ? focus.name : time}`
+					);
 				};
 				const draw = () => {
 					const cell = cells[f][l];
@@ -280,8 +301,13 @@
 					$('#field').innerHTML = `${cells
 						.map((row, a) => ({ a, row }))
 						.reverse()
-						.map(({ a, row }) => `<div><span>${L.FOCUS[a].name}</span>${row.map((c, b) => (c.length ? `<button type="button" data-a="${a}" data-b="${b}" aria-pressed="${a === f && b === l}" aria-label="${L.FOCUS[a].name}, ${L.hm(LENGTHS[b])}"><i style="width:${5 + Math.sqrt(c.length) * 2}px;height:${5 + Math.sqrt(c.length) * 2}px"></i></button>` : '<span></span>')).join('')}</div>`)
-						.join('')}<div><span></span>${LENGTHS.map((m) => `<span>${m === 30 ? '30' : m % 60 ? '' : L.hm(m)}</span>`).join('')}</div>`;
+						.map(
+							({ a, row }) =>
+								`<div><span>${L.FOCUS[a].name}</span>${row.map((c, b) => (c.length ? `<button type="button" data-a="${a}" data-b="${b}" aria-pressed="${a === f && b === l}" aria-label="${L.FOCUS[a].name}, ${L.hm(LENGTHS[b])}"><i style="width:${5 + Math.sqrt(c.length) * 2}px;height:${5 + Math.sqrt(c.length) * 2}px"></i></button>` : '<span></span>')).join('')}</div>`
+						)
+						.join(
+							''
+						)}<div><span></span>${LENGTHS.map((m) => `<span>${m === 30 ? '30' : m % 60 ? '' : L.hm(m)}</span>`).join('')}</div>`;
 					morph(item);
 				};
 				for (const [id, way] of Object.entries(steer))
@@ -301,25 +327,47 @@
 					$(`[data-a="${a}"][data-b="${b}"]`).focus();
 				};
 				document.addEventListener('keydown', (event) => {
-					const id = { ArrowUp: 'harder', ArrowDown: 'easier', ArrowLeft: 'shorter', ArrowRight: 'longer' }[event.key];
+					const id = {
+						ArrowUp: 'harder',
+						ArrowDown: 'easier',
+						ArrowLeft: 'shorter',
+						ArrowRight: 'longer'
+					}[event.key];
 					if (!id || $('dialog[open]')) return;
 					event.preventDefault();
 					$(`#${id}`).click();
 				});
 				let from = null;
-				$('.now').addEventListener('pointerdown', (e) => (from = e.target.closest('.side') ? null : [e.clientX, e.clientY]));
+				$('.now').addEventListener(
+					'pointerdown',
+					(e) => (from = e.target.closest('.side') ? null : [e.clientX, e.clientY])
+				);
 				addEventListener('pointerup', (e) => {
 					if (!from) return;
 					const [dx, dy] = [e.clientX - from[0], e.clientY - from[1]];
 					from = null;
 					if (Math.hypot(dx, dy) < 36) return;
 					// Pull the next one in: a swipe left brings the longer ride.
-					$(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '#longer' : '#shorter') : dy < 0 ? '#easier' : '#harder').click();
+					$(
+						Math.abs(dx) > Math.abs(dy)
+							? dx < 0
+								? '#longer'
+								: '#shorter'
+							: dy < 0
+								? '#easier'
+								: '#harder'
+					).click();
 				});
 				const restart = () => {
 					fill();
 					if (!has(f, l)) {
-						const spot = cells.flatMap((row, a) => row.map((c, b) => [a, b, c.length])).filter((c) => c[2]).sort((x, y) => Math.abs(x[0] - f) + Math.abs(x[1] - l) - Math.abs(y[0] - f) - Math.abs(y[1] - l))[0];
+						const spot = cells
+							.flatMap((row, a) => row.map((c, b) => [a, b, c.length]))
+							.filter((c) => c[2])
+							.sort(
+								(x, y) =>
+									Math.abs(x[0] - f) + Math.abs(x[1] - l) - Math.abs(y[0] - f) - Math.abs(y[1] - l)
+							)[0];
 						[f, l] = spot;
 					}
 					turn = 0;

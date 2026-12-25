@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatNumber } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
 
 /** The measured channels the map-and-sheet page names, colours and reads out. */
@@ -13,7 +14,7 @@ const known = (value: number | null | undefined): value is number =>
 
 /** Whole number with thousands separated: "1,046". */
 export const whole = (value: number | null | undefined) =>
-	known(value) ? Math.round(value).toLocaleString('en-GB') : '--';
+	known(value) ? formatNumber(value) : '--';
 
 /** A proper minus sign, and never "-0.0". */
 const minus = (text: string) => text.replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−');
@@ -75,7 +76,3 @@ export const channelName = (channel: SheetChannel, pace: boolean) =>
 		cadence: 'Cadence',
 		elevation: 'Elevation'
 	})[channel];
-
-/** A date without its year, for a column heading: "3 Oct". */
-export const shortDay = (time: number, locale?: string, timeZone?: string) =>
-	new Date(time).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone });

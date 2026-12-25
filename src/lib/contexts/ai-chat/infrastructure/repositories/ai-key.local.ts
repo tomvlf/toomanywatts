@@ -35,9 +35,7 @@ function parseConnection(raw: unknown): StoredAiConnection | null {
  * The Mistral key and link in localStorage: outside IndexedDB, so never in a backup,
  * and cleared by the local erase. A malformed entry reads as not connected.
  */
-export function localAiKeyStore(
-	storage: () => Storage | undefined = browserStorage
-): AiKeyStore {
+export function localAiKeyStore(storage: () => Storage | undefined = browserStorage): AiKeyStore {
 	function read(): Result<StoredAiConnection | null> {
 		try {
 			const local = storage();

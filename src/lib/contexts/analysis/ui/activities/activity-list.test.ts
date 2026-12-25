@@ -7,7 +7,6 @@ import {
 	PAGE_ROWS,
 	activeFilterCount,
 	activityTitle,
-	clock,
 	columnTotals,
 	drawMore,
 	filterActivities,
@@ -165,36 +164,33 @@ describe('formatting', () => {
 	});
 
 	it('keeps more precision for short distances than long ones and totals', () => {
-		expect(formatCell('distance', 46_420).value).toBe((46.42).toLocaleString());
-		expect(formatCell('distance', 346_000).value).toBe((346).toLocaleString());
-		expect(formatCell('distance', 46_420, true).value).toBe((46).toLocaleString());
+		expect(formatCell('distance', 46_420).value).toBe((46.42).toLocaleString('en-GB'));
+		expect(formatCell('distance', 346_000).value).toBe((346).toLocaleString('en-GB'));
+		expect(formatCell('distance', 46_420, true).value).toBe((46).toLocaleString('en-GB'));
 	});
 
 	it('writes moving time as a clock, and hours in totals', () => {
-		expect(clock(1201)).toBe('20:01');
-		expect(clock(48_740)).toBe('13:32:20');
+		expect(formatCell('moving', 1201)).toEqual({ value: '20:01', unit: '' });
+		expect(formatCell('moving', 48_740)).toEqual({ value: '13:32:20', unit: '' });
 		expect(formatCell('moving', 7200, true)).toEqual({ value: '2', unit: 'h' });
 	});
 
 	it('formats every remaining column with its unit', () => {
-		expect(formatCell('elevation', 1097)).toEqual({ value: (1097).toLocaleString(), unit: 'm' });
+		expect(formatCell('elevation', 1097)).toEqual({
+			value: (1097).toLocaleString('en-GB'),
+			unit: 'm'
+		});
 		expect(formatCell('speed', 32.4)).toEqual({
-			value: (32.4).toLocaleString(undefined, {
-				minimumFractionDigits: 1,
-				maximumFractionDigits: 1
-			}),
+			value: (32.4).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
 			unit: 'km/h'
 		});
-		expect(formatCell('hr', 150)).toEqual({ value: (150).toLocaleString(), unit: 'bpm' });
-		expect(formatCell('work', 1234)).toEqual({ value: (1234).toLocaleString(), unit: 'kJ' });
+		expect(formatCell('hr', 150)).toEqual({ value: (150).toLocaleString('en-GB'), unit: 'bpm' });
+		expect(formatCell('work', 1234)).toEqual({ value: (1234).toLocaleString('en-GB'), unit: 'kJ' });
 		expect(formatCell('best5sKg', 4.5)).toEqual({
-			value: (4.5).toLocaleString(undefined, {
-				minimumFractionDigits: 2,
-				maximumFractionDigits: 2
-			}),
+			value: (4.5).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
 			unit: 'W/kg'
 		});
-		expect(formatCell('load', 82)).toEqual({ value: (82).toLocaleString(), unit: '' });
+		expect(formatCell('load', 82)).toEqual({ value: (82).toLocaleString('en-GB'), unit: '' });
 		// Date and title are not numeric cells: the raw value as text.
 		expect(formatCell('date', 42)).toEqual({ value: '42', unit: '' });
 		expect(formatCell('title', 42)).toEqual({ value: '42', unit: '' });

@@ -441,7 +441,7 @@ test('a sore wellness check-in withholds today’s hard session and the history 
 	).toBeChecked();
 	await closeSheets(page);
 	const coverageAgain = await openPlanRow(page, 'Recording coverage', 'Recording coverage');
-	await expect(coverageAgain.getByText('2026-12-01')).toBeVisible();
+	await expect(coverageAgain.getByText('1 Dec 2026')).toBeVisible();
 	await closeSheets(page);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
@@ -473,8 +473,9 @@ test('creates a conservative cycling plan without seeded history', async ({ page
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	let weeks = await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Winter fondo', level: 1 })).toBeVisible();
-	const prescribed = weeks.getByRole('link', { name: /^Workout / }).first();
-	await expect(prescribed).toBeVisible();
+	const prescribed = weeks.locator('.sessions a').first();
+	// Named as the library names it, never by its ID.
+	await expect(prescribed).toHaveText(/^\s*Endurance[^_:]*$/);
 	expect(await prescribed.getAttribute('href')).toMatch(/^\/workout\/library(:|%3A)/);
 	await expect(historyOf(weeks).getByText('Plan created', { exact: true })).toBeVisible();
 	await closeSheets(page);
@@ -555,7 +556,7 @@ test('generates a plan from saved riding history instead of assuming none', asyn
 	const weeks = await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'History fondo', level: 1 })).toBeVisible();
 	// The first week starts at the measured weekly volume, not the 90-minute no-history ceiling.
-	await expect(weeks.getByText(/\d+\/113 min/)).toBeVisible();
+	await expect(weeks.getByText(/ of 1 h 53$/)).toBeVisible();
 	// Calibrated history projects a known TSS budget; without it both values stay `--`.
 	await expect(weeks.getByText(/Ride · powerTSS\s*[\d.]+\/[\d.]+/).first()).toBeVisible();
 	// Supported evidence permits hard sessions in the build phase.
@@ -605,7 +606,7 @@ test('creates a plan capped by its days with the selected periodization and goal
 	// Priority A starts the taper fourteen days before the goal, a week earlier than B.
 	await expect(
 		weeks
-			.getByRole('region', { name: 'Week 2027-02-15 to 2027-02-21' })
+			.getByRole('region', { name: 'Week 15 Feb 2027 to 21 Feb 2027' })
 			.getByText('taper', { exact: true })
 	).toBeVisible();
 	await closeSheets(page);
@@ -917,8 +918,8 @@ test('a saved session recalculates the weeks after today from measured training'
 	await page.getByRole('button', { name: 'Create plan' }).click();
 	let weeks = await showPlan(page);
 	await expect(page.getByRole('heading', { name: 'Adaptive fondo', level: 1 })).toBeVisible();
-	const firstFullWeek = weeks.getByRole('region', { name: 'Week 2026-12-19 to 2026-12-25' });
-	const before = await firstFullWeek.getByText(/\d+\/\d+ min/).textContent();
+	const firstFullWeek = weeks.getByRole('region', { name: 'Week 19 Dec 2026 to 25 Dec 2026' });
+	const before = await firstFullWeek.getByText(/^\d.* of \d/).textContent();
 	await closeSheets(page);
 
 	await seedExtraRides(page);
@@ -940,7 +941,7 @@ test('a saved session recalculates the weeks after today from measured training'
 	await page.getByRole('link', { name: 'Coach', exact: true }).click();
 	weeks = await showPlan(page);
 	const notice = weeks.getByRole('status').filter({ hasText: 'Replanned' });
-	await expect(notice).toContainText('2026-12-12');
+	await expect(notice).toContainText('12 Dec 2026');
 	await expect(notice).toContainText(/\d+ changes? after today/);
 	const history = historyOf(weeks);
 	const recalculated = history
@@ -951,7 +952,7 @@ test('a saved session recalculates the weeks after today from measured training'
 		recalculated.getByRole('list', { name: 'Changes' }).getByText(/^Week of 2026-12-19: target/)
 	).toBeVisible();
 	await expect(recalculated).toContainText('replan-start:');
-	await expect(firstFullWeek.getByText(/\d+\/\d+ min/)).not.toHaveText(before!);
+	await expect(firstFullWeek.getByText(/^\d.* of \d/)).not.toHaveText(before!);
 	await closeSheets(page);
 
 	await page.reload();
@@ -1036,11 +1037,14 @@ test('creates a running plan from saved runs within the 30-day longest run', asy
 	await expect(weeks.getByText(/Run · hard/)).toHaveCount(0);
 	// No run is longer than 110% of the 60-minute longest run.
 	const minutes = await weeks
-		.getByRole('region', { name: 'Week 2026-12-14 to 2026-12-20' })
+		.getByRole('region', { name: 'Week 14 Dec 2026 to 20 Dec 2026' })
 		.locator('.minutes')
 		.allTextContents();
 	expect(minutes.length).toBeGreaterThan(0);
-	for (const value of minutes) expect(Number.parseInt(value)).toBeLessThanOrEqual(66);
+	for (const value of minutes) {
+		const [, h, m] = /^(?:(\d+) h ?)?(?:(\d+)(?: min)?)?$/.exec(value.trim())!;
+		expect(Number(h ?? 0) * 60 + Number(m ?? 0)).toBeLessThanOrEqual(66);
+	}
 	await expect(
 		weeks.getByText(/110% of the longest run of the prior 30 days/).first()
 	).toBeVisible();
@@ -1225,7 +1229,7 @@ test('Coach shows heart rate against your usual and long-ride decoupling, for in
 	await expect(heart.getByText('+6 bpm')).toBeVisible();
 	await expect(heart.getByText('Last 3 at least 5 bpm above')).toBeVisible();
 	await expect(heart.getByText('Ride decoupling')).toBeVisible();
-	await expect(heart.getByText('2026-11-30 · 2 h · under 5%')).toBeVisible();
+	await expect(heart.getByText('30 Nov 2026 · 2 h · under 5%')).toBeVisible();
 });
 
 test('Coach links to Athlete when a threshold estimate moved, without saving it', async ({

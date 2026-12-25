@@ -4,6 +4,7 @@
  * it shows and what its play button starts. The loading is injected, so the assembly is unit
  * tested without a browser; a failed read costs only its own record and says why in one line.
  */
+import { hours } from '$lib/shared-kernel/format';
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { GPS_UNAVAILABLE } from '$lib/contexts/app-shell/ui/permission-help';
 import type { CourseProfile, CourseSource, WorkoutPlan } from '$lib/activity';
@@ -87,8 +88,8 @@ export function openedRecord(input: {
 		kind: 'workout',
 		name: input.name || input.workoutId,
 		line: input.prescription
-			? `${input.prescription.minutes} min`
-			: `${Math.round(planSeconds(input.plan) / 60)} min`,
+			? hours(input.prescription.minutes)
+			: hours(planSeconds(input.plan) / 60),
 		sport: input.sport,
 		mode: 'indoor',
 		workoutId: input.workoutId,
@@ -111,7 +112,7 @@ export function todayRecord(input: {
 		id: `today-${session.id}`,
 		kind: 'workout',
 		name: input.name || session.workoutId,
-		line: `Today, ${session.minutes} min`,
+		line: `Today, ${hours(session.minutes)}`,
 		sport: sportId(session.sport),
 		mode: 'indoor',
 		workoutId: session.workoutId,
@@ -373,7 +374,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 				session,
 				{ planId: decision.planId, plannedSessionId: session.id },
 				input.descriptor,
-				`Today, ${session.minutes} min`
+				`Today, ${hours(session.minutes)}`
 			);
 	};
 
@@ -408,7 +409,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 				prescription,
 				input.link,
 				input.descriptor,
-				`${prescription.minutes} min`
+				hours(prescription.minutes)
 			);
 	}
 	if (session) leadSport ??= sportId(session.sport);

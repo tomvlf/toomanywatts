@@ -621,7 +621,10 @@ const PNG = Buffer.from(
 	'base64'
 );
 
-test('the activity map draws OSM tiles only when the athlete opted in', async ({ page, context }) => {
+test('the activity map draws OSM tiles only when the athlete opted in', async ({
+	page,
+	context
+}) => {
 	const tileHost = 'https://tile.openstreetmap.org';
 	const addresses: string[] = [];
 	let tileHostUp = true;
@@ -650,7 +653,13 @@ test('the activity map draws OSM tiles only when the athlete opted in', async ({
 	}));
 	await seed(page, {
 		'analysis.recordings': [
-			{ id: 'osm-ride', sport: 'ride', recordedAt: at('2026-12-10'), durationMinutes: 2, trackId: 'osm-track' }
+			{
+				id: 'osm-ride',
+				sport: 'ride',
+				recordedAt: at('2026-12-10'),
+				durationMinutes: 2,
+				trackId: 'osm-track'
+			}
 		],
 		'analysis.samples': [{ id: 'osm-ride', samples }],
 		'outdoor.tracks': [

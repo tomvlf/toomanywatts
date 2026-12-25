@@ -113,7 +113,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.light {
-		color: var(--time-band-ink-light);
+		color: var(--time-band-on-hardest);
 	}
 	b {
 		font-weight: 700;

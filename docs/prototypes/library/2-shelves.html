@@ -191,11 +191,23 @@
 							items: L.recent.filter((r) => mine(r.item)).map((r) => r.item),
 							note: (item) => L.recent.find((r) => r.item === item).when
 						},
-						{ id: 'short', name: 'Half an hour', items: L.mix(L.find({ min: 25, max: 35, near: 30 })) },
+						{
+							id: 'short',
+							name: 'Half an hour',
+							items: L.mix(L.find({ min: 25, max: 35, near: 30 }))
+						},
 						{ id: 'hour', name: 'An hour', items: L.mix(L.find({ min: 55, max: 65, near: 60 })) },
-						{ id: 'easy', name: 'Easy legs', items: L.mix(L.find({ focus: ['recovery', 'endurance'] })) },
+						{
+							id: 'easy',
+							name: 'Easy legs',
+							items: L.mix(L.find({ focus: ['recovery', 'endurance'] }))
+						},
 						{ id: 'blocks', name: 'Long blocks', items: L.mix(L.find({ shapes: ['long'] })) },
-						{ id: 'bursts', name: 'Short and sharp', items: L.mix(L.find({ shapes: ['burst', 'short'] })) },
+						{
+							id: 'bursts',
+							name: 'Short and sharp',
+							items: L.mix(L.find({ shapes: ['burst', 'short'] }))
+						},
 						{ id: 'waves', name: 'Over-unders', items: L.mix(L.find({ shapes: ['wave'] })) },
 						{ id: 'long', name: 'Two hours and more', items: L.mix(L.find({ min: 115 })) },
 						{ id: 'tests', name: 'Fitness tests', items: L.find({ focus: ['test'] }) },
@@ -210,7 +222,10 @@
 					}${shelves()
 						.map(
 							(shelf) =>
-								`<section><h2><button type="button" class="see" data-shelf="${shelf.id}">${shelf.name}${L.icon.next(18)}</button></h2><ul class="shelf">${(shelf.note ? shelf.items : L.varied(shelf.items, 10))
+								`<section><h2><button type="button" class="see" data-shelf="${shelf.id}">${shelf.name}${L.icon.next(18)}</button></h2><ul class="shelf">${(shelf.note
+									? shelf.items
+									: L.varied(shelf.items, 10)
+								)
 									.map((item) => cover(item, shelf.note?.(item)))
 									.join('')}</ul></section>`
 						)
@@ -227,7 +242,7 @@
 				];
 				const shelfPage = () => {
 					const shelf = shelves().find((s) => s.id === inside);
-					if (!shelf) return (inside = null), home();
+					if (!shelf) return ((inside = null), home());
 					const fits = (m) => shelf.items.filter((i) => !m || Math.abs(i.min - m) < 8);
 					const steps = STEPS.filter(([m]) => fits(m).length);
 					if (!steps.some(([m]) => m === length)) length = 0;

@@ -40,7 +40,7 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 /** Repeats folded together: a step, or [count, [steps]], once inside another at most. */
 function fold(list, eq = same) {
 	const out = [];
-	for (let i = 0; i < list.length; ) {
+	for (let i = 0; i < list.length;) {
 		let best = null;
 		for (let size = 1; size <= 10 && i + size * 2 <= list.length; size++) {
 			let count = 1;
@@ -64,7 +64,11 @@ const eqDeep = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const say = (long) => {
 	// 48:05 reads as 48 min; short efforts keep their seconds.
 	const s = long >= 600 ? Math.round(long / 60) * 60 : long;
-	return s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`;
+	return s < 60
+		? `${s} s`
+		: s % 60
+			? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+			: `${s / 60} min`;
 };
 const pct = (seg) => (seg[1] + seg[2]) / 2;
 
@@ -128,7 +132,11 @@ function describe(all, item) {
 		const s = waves[0].s;
 		const equal = waves.every((e) => Math.abs(e.s - s) < 45);
 		return [
-			waves.length === 1 ? `Over-unders ${say(s)}` : equal ? `Over-unders ${waves.length} × ${say(s)}` : `Over-unders × ${waves.length}`,
+			waves.length === 1
+				? `Over-unders ${say(s)}`
+				: equal
+					? `Over-unders ${waves.length} × ${say(s)}`
+					: `Over-unders × ${waves.length}`,
 			'wave',
 			s,
 			waves.length
@@ -152,10 +160,20 @@ function describe(all, item) {
 		const down = order.every((s, i) => !i || s <= order[i - 1]);
 		const up = order.every((s, i) => !i || s >= order[i - 1]);
 		const peak = order.indexOf(Math.max(...order));
-		const pyramid = peak > 0 && peak < order.length - 1 && order.every((s, i) => !i || (i <= peak ? s >= order[i - 1] : s <= order[i - 1]));
+		const pyramid =
+			peak > 0 &&
+			peak < order.length - 1 &&
+			order.every((s, i) => !i || (i <= peak ? s >= order[i - 1] : s <= order[i - 1]));
 		if (order.length > 2 && order.length < 9 && (down || up || pyramid)) {
-			const text = order.every((s) => s % 60 === 0) ? `${order.map((s) => s / 60).join('-')} min` : `${order.length} efforts`;
-			return [`${pyramid ? 'Pyramid' : 'Ladder'} ${text}`, 'ladder', Math.max(...order), order.length];
+			const text = order.every((s) => s % 60 === 0)
+				? `${order.map((s) => s / 60).join('-')} min`
+				: `${order.length} efforts`;
+			return [
+				`${pyramid ? 'Pyramid' : 'Ladder'} ${text}`,
+				'ladder',
+				Math.max(...order),
+				order.length
+			];
 		}
 		return [`Mixed, ${efforts.length} efforts`, 'mixed', Math.max(...lengths), efforts.length];
 	}
@@ -167,13 +185,27 @@ function describe(all, item) {
 		for (const r of top.list.slice(0, -1).map((e) => e.rest)) if (r > rest * 2.5) groups++;
 		const each = top.n / groups;
 		const count = groups > 1 && Number.isInteger(each) ? `${groups} × ${each}` : `${top.n}`;
-		const unit = rest <= 120 && (top.s < 60 || rest < 60) ? (rest < 60 || top.s < 60 && rest === 60 ? `${top.s}/${rest} s` : `${top.s} s`) : say(top.s);
+		const unit =
+			rest <= 120 && (top.s < 60 || rest < 60)
+				? rest < 60 || (top.s < 60 && rest === 60)
+					? `${top.s}/${rest} s`
+					: `${top.s} s`
+				: say(top.s);
 		return [`${count} × ${unit}`, 'burst', top.s, top.n];
 	}
 	return [`${top.n} × ${say(top.s)}`, shape(top.s), top.s, top.n];
 }
 
-const FOCUS = ['recovery', 'endurance', 'tempo', 'sweetspot', 'threshold', 'vo2', 'anaerobic', 'test'];
+const FOCUS = [
+	'recovery',
+	'endurance',
+	'tempo',
+	'sweetspot',
+	'threshold',
+	'vo2',
+	'anaerobic',
+	'test'
+];
 const SHAPES = ['steady', 'long', 'mid', 'short', 'burst', 'wave', 'ladder', 'mixed', 'test'];
 const seen = new Map();
 const rows = [];
@@ -188,9 +220,7 @@ for (const item of index) {
 	const code = (list) =>
 		list
 			.map((x) =>
-				isSet(x)
-					? `${x[0]}(${code(x[1])})`
-					: `${x[0]}@${x[1]}${x[2] === x[1] ? '' : `~${x[2]}`}`
+				isSet(x) ? `${x[0]}(${code(x[1])})` : `${x[0]}@${x[1]}${x[2] === x[1] ? '' : `~${x[2]}`}`
 			)
 			.join(' ');
 	rows.push([
@@ -216,12 +246,33 @@ ${rows.map((row) => JSON.stringify(row.slice(0, 11))).join(',\n')}
 ];
 `;
 if (report) {
-	const count = (list) => Object.entries(list.reduce((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
+	const count = (list) =>
+		Object.entries(list.reduce((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {})).sort(
+			(a, b) => b[1] - a[1]
+		);
 	console.log(rows.length, 'workouts', (text.length / 1024) | 0, 'KB');
 	console.log(count(rows.map((r) => SHAPES[r[4]])).join(' | '));
-	console.log(FOCUS.map((f, i) => `${f}: ${count(rows.filter((r) => r[3] === i).map((r) => SHAPES[r[4]])).join(' ')}`).join('\n'));
-	console.log(count(rows.map((r) => r[2])).slice(0, 60).join(' | '));
+	console.log(
+		FOCUS.map(
+			(f, i) => `${f}: ${count(rows.filter((r) => r[3] === i).map((r) => SHAPES[r[4]])).join(' ')}`
+		).join('\n')
+	);
+	console.log(
+		count(rows.map((r) => r[2]))
+			.slice(0, 60)
+			.join(' | ')
+	);
 	const names = new Set(rows.map((r) => [r[2], r[3], r[5]].join()));
 	console.log('distinct name+focus+minutes', names.size);
-	for (let i = 7; i < rows.length; i += 90) console.log(rows[i][2], '|', FOCUS[rows[i][3]], rows[i][5], '|', rows[i][11], '|', rows[i][10].slice(0, 110));
+	for (let i = 7; i < rows.length; i += 90)
+		console.log(
+			rows[i][2],
+			'|',
+			FOCUS[rows[i][3]],
+			rows[i][5],
+			'|',
+			rows[i][11],
+			'|',
+			rows[i][10].slice(0, 110)
+		);
 } else writeFileSync(new URL('data.js', import.meta.url), text);

@@ -15,7 +15,7 @@ export const PANELS = {
 	licenses: 'Licenses & credits',
 	erase: 'Erase local data',
 	intervals: 'Intervals.icu',
-	ai: 'AI assistant',
+	ai: 'Chat',
 	map: 'Map background',
 	backups: 'Backups',
 	climbs: 'Climbs'

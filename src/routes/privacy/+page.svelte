@@ -3,10 +3,10 @@
 <p class="updated">Last updated 22 December 2026</p>
 
 <p>
-	This app runs in your browser. There is no account, no server-side database, no analytics,
-	no advertising and no tracking. Your training data stays on this device unless you choose to send
-	it somewhere. This notice explains what that means in detail, for readers in the European Union,
-	the EEA, the United Kingdom, the United States and elsewhere.
+	This app runs in your browser. There is no account, no server-side database, no analytics, no
+	advertising and no tracking. Your training data stays on this device unless you choose to send it
+	somewhere. This notice explains what that means in detail, for readers in the European Union, the
+	EEA, the United Kingdom, the United States and elsewhere.
 </p>
 
 <h2>In short</h2>
@@ -19,16 +19,16 @@
 	<li>No cookies, analytics, ads, fingerprinting or third-party scripts.</li>
 	<li>We do not sell or share personal information, and we never have.</li>
 	<li>
-		Only three optional features contact other servers: OpenStreetMap map tiles, Intervals.icu
-		and the AI assistant (api.mistral.ai). Each is off until you turn it on.
+		Only three optional features contact other servers: OpenStreetMap map tiles, Intervals.icu and
+		Chat (api.mistral.ai). Each is off until you turn it on.
 	</li>
 </ul>
 
 <h2>Who is responsible</h2>
 <p>
-	This notice covers the site you are using, run by its operator ("we"). The app is
-	open-source software that anyone can host; if you reached it through someone else's address, that
-	host is responsible for its own server. Because your data never reaches our server, you control it
+	This notice covers the site you are using, run by its operator ("we"). The app is open-source
+	software that anyone can host; if you reached it through someone else's address, that host is
+	responsible for its own server. Because your data never reaches our server, you control it
 	yourself and you, not we, decide how it is used. For questions about this notice, see
 	<a href="#contact">Contact</a>.
 </p>
@@ -102,15 +102,15 @@
 	this browser and keeps what you imported; erasing local data removes both.
 </p>
 
-<h3>AI assistant</h3>
+<h3>Chat</h3>
 <p>
 	AI requests are optional and off until you add your own Mistral API key in Settings. The key is
 	stored only in this browser and is sent only to https://api.mistral.ai. One request contains your
 	question, the sports you pick and at most one attached workout, plan or activity, plus the
 	selected conversation — never your history by default. When the advisor uses its tools, it may
-	also read your plan, workout catalog and activity summaries, and those readings are sent with
-	the request. You see a disclosure of exactly what will be sent before anything leaves this
-	device, and no AI request is made during a ride.
+	also read your plan, workout catalog and activity summaries, and those readings are sent with the
+	request. You see a disclosure of exactly what will be sent before anything leaves this device, and
+	no AI request is made during a ride.
 </p>
 
 <h2>No cookies, no tracking</h2>

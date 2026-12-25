@@ -153,10 +153,7 @@ function navigation(type: BeforeNavigate['type'], url: string | null) {
 	return { cancel, nav: { cancel, type, to } as unknown as BeforeNavigate };
 }
 
-async function started(
-	overrides: Partial<RideRequest> = {},
-	rigOverrides: RigOverrides = {}
-) {
+async function started(overrides: Partial<RideRequest> = {}, rigOverrides: RigOverrides = {}) {
 	cockpit = fakeCockpit();
 	const ride = rig(undefined, rigOverrides);
 	await ride.session.start(async () => request(overrides));
@@ -474,7 +471,10 @@ describe('RideSession', () => {
 
 	it('rides a course and changes its difficulty with - and +', async () => {
 		const course = fakeCourse();
-		const { session } = await started({ course: courseProfile }, { capture: { rideCourse: () => ok(course) } });
+		const { session } = await started(
+			{ course: courseProfile },
+			{ capture: { rideCourse: () => ok(course) } }
+		);
 		expect(session.course).toBe(course);
 		expect(session.coursePoints).toBe(courseProfile.points);
 
@@ -520,7 +520,10 @@ describe('RideSession', () => {
 
 	it('shifts without a course only on the arrow keys', async () => {
 		const shifting = fakeShifting();
-		const { session } = await started({ mass: 80 }, { capture: { rideShifting: () => ok(shifting) } });
+		const { session } = await started(
+			{ mass: 80 },
+			{ capture: { rideShifting: () => ok(shifting) } }
+		);
 		session.key(press('-'));
 		expect(shifting.shift).not.toHaveBeenCalled();
 	});

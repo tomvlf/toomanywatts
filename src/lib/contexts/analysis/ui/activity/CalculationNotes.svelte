@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type { ActivityDetailDto, UsedThreshold } from '../../application/queries/activity-detail';
-	import { formatDay, formatWhen } from './when';
 
 	/**
 	 * What the stored numbers rest on, behind "How this is calculated" (DESIGN.md rules 2 and 7):
@@ -27,7 +27,7 @@
 		if (used.value === null) return '';
 		const estimated = used.estimated ? ', estimated from your rides' : '';
 		if (used.effectiveFrom === null) return ` (typed for this session${estimated})`;
-		return ` (Athlete history from ${formatDay(used.effectiveFrom, undefined, 'UTC')}${estimated})`;
+		return ` (Athlete history from ${formatDate(used.effectiveFrom, 'date', 'UTC')}${estimated})`;
 	}
 </script>
 
@@ -37,7 +37,7 @@
 	{:else if notes}
 		{#if notes.analysis}
 			<p>
-				{formatWhen(notes.analysis.analyzedAt)} · v{notes.analysis.version}
+				{formatDateTime(notes.analysis.analyzedAt, 'weekdayDate')} · v{notes.analysis.version}
 			</p>
 			<dl>
 				{#if !pace}

@@ -84,12 +84,7 @@ describe('planeFrame', () => {
 	});
 
 	it('agrees with routePlane: the frame produces the same plane', () => {
-		const positions = [
-			{ lat: 50, lng: 4 },
-			null,
-			{ lat: 50.1, lng: 4 },
-			{ lat: 50.1, lng: 4.05 }
-		];
+		const positions = [{ lat: 50, lng: 4 }, null, { lat: 50.1, lng: 4 }, { lat: 50.1, lng: 4.05 }];
 		const frame = planeFrame(positions)!;
 		expect(routePlane(positions, frame)).toEqual(routePlane(positions));
 	});

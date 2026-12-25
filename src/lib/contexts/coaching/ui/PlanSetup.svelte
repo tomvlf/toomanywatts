@@ -22,7 +22,7 @@
 	import PlanOptions from './PlanOptions.svelte';
 	import SeasonDetails from './SeasonDetails.svelte';
 	import WeekPicker from './WeekPicker.svelte';
-	import { hours } from '../application/queries/duration';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import { planSportOptions } from './plan-sports';
 	import PosterScene from './posters/PosterScene.svelte';
 	import PosterTile from './posters/PosterTile.svelte';
@@ -403,12 +403,7 @@
 		}
 	}
 
-	const shortDate = (day: string) =>
-		new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			timeZone: 'UTC'
-		});
+	const shortDate = (day: string) => formatDate(day, 'day');
 </script>
 
 <div
