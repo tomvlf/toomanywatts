@@ -493,6 +493,18 @@
 	--color-activities-other: #0a90a4;
 	--color-activities-ink: #14181c;
 	/*
+	 * Climbs page "Map and list" (docs/prototypes/climbs/2-map-and-list.html): the map under the
+	 * climbs. Ridden and open are the marks on land and the best times in the list; ridden ones
+	 * are also filled, so the color is never the only cue. Town is text on land.
+	 */
+	--color-climbs-ridden: #c22f4e;
+	--color-climbs-open: #5d7480;
+	--color-climbs-sea: #c5dfe6;
+	--color-climbs-land: #f4f6ee;
+	--color-climbs-border: #b9c6bd;
+	--color-climbs-river: #b4d5de;
+	--color-climbs-town: #5b6d66;
+	/*
 	 * The record: the ride cockpit (docs/prototypes/ride, prototype 7). One dark palette in
 	 * every scheme, like the goal posters: the rider does not pick a scheme for the pain cave.
 	 * Ink is the text on bg, panel, soft, key and the label colors; muted is the quiet text;

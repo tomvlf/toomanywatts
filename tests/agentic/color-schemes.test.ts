@@ -172,6 +172,12 @@ const pairs: [string, string, number][] = [
 	['--color-activities-ink', '--color-activities-run', TEXT],
 	['--color-activities-ink', '--color-activities-other', TEXT],
 	['--color-surface', '--color-text-strong', TEXT],
+	// The climbs map: marks and names on land, and best times in the list.
+	['--color-climbs-ridden', '--color-surface', TEXT],
+	['--color-climbs-ridden', '--color-climbs-land', TEXT],
+	['--color-climbs-open', '--color-climbs-land', MARK],
+	['--color-climbs-town', '--color-climbs-land', TEXT],
+	['--color-text', '--color-climbs-land', TEXT],
 	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
 	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
 		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],

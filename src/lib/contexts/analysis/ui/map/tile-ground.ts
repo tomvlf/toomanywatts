@@ -56,7 +56,8 @@ export function sheetPlace({ z, x, y }: TileSheet, view: MapView, size: MapSize)
 export function tileGround(
 	canvas: HTMLCanvasElement,
 	layer: TileLayerDto,
-	colours: NightColours,
+	/** Night colours, or null for the tiles as they are. */
+	colours: NightColours | null,
 	/** The canvas changed; `failed` when a tile of the view could not be loaded. */
 	changed: (state: Readonly<{ drawn: number; failed: boolean }>) => void
 ) {
@@ -64,7 +65,8 @@ export function tileGround(
 	let sheet: TileSheet | null = null;
 	let painted: TileSheet | null = null;
 	let queued = 0;
-	const store = tileStore(layer.url, nightTiles(browserTile(layer), colours), () => {
+	const load = browserTile(layer);
+	const store = tileStore(layer.url, colours ? nightTiles(load, colours) : load, () => {
 		// Many tiles can arrive together: copy them in once per screen frame.
 		queued ||= requestAnimationFrame(paint);
 	});

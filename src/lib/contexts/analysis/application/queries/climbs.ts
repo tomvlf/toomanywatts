@@ -179,7 +179,6 @@ function bestPass(
 ): NamedPass | null {
 	let best: NamedPass | null = null;
 	for (const attempt of attempts) {
-		if (attempt.trackId !== climb.trackId) continue;
 		const overlap =
 			Math.min(climb.endIdx, attempt.endIdx) - Math.max(climb.startIdx, attempt.startIdx) + 1;
 		const attemptLength = attempt.endIdx - attempt.startIdx + 1;
@@ -194,12 +193,31 @@ function bestPass(
 export const namedFor = (
 	climb: ClimbOutline,
 	attempts: readonly StoredNamedClimbAttempt[]
-): StoredNamedClimbAttempt | null => bestPass(climb, attempts)?.attempt ?? null;
+): StoredNamedClimbAttempt | null =>
+	bestPass(
+		climb,
+		attempts.filter((attempt) => attempt.trackId === climb.trackId)
+	)?.attempt ?? null;
+
+/** Named passes by the track they were ridden on: only those can lie on a climb of it. */
+type Passes = ReadonlyMap<ID, readonly StoredNamedClimbAttempt[]>;
+function byTrack(attempts: readonly StoredNamedClimbAttempt[]): Passes {
+	const passes = new Map<ID, StoredNamedClimbAttempt[]>();
+	for (const attempt of attempts) {
+		const same = passes.get(attempt.trackId);
+		if (same) same.push(attempt);
+		else passes.set(attempt.trackId, [attempt]);
+	}
+	return passes;
+}
+/** The pass among them that fits the climb best, or null. */
+const passOver = (climb: ClimbOutline, passes: Passes) =>
+	bestPass(climb, passes.get(climb.trackId) ?? []);
 
 /** Named passes and the athlete's own names, read once per projection. */
 type Naming = Readonly<{
-	catalog: readonly StoredNamedClimbAttempt[];
-	athlete: readonly StoredNamedClimbAttempt[];
+	catalog: Passes;
+	athlete: Passes;
 	/** Current athlete names by ID and by the climb group they name. */
 	athleteById: ReadonlyMap<ID, AthleteNamedClimb>;
 	athleteByGroup: ReadonlyMap<ID, AthleteNamedClimb>;
@@ -214,9 +232,9 @@ function naming(
 ): Naming {
 	const athleteById = new Map(athleteClimbs.map((climb) => [climb.id, climb]));
 	return {
-		catalog: attempts.filter((attempt) => !isAthleteClimbId(attempt.namedClimbId)),
+		catalog: byTrack(attempts.filter((attempt) => !isAthleteClimbId(attempt.namedClimbId))),
 		// A pass over a name since removed waits for its rerun; it no longer names anything.
-		athlete: attempts.filter((attempt) => athleteById.has(attempt.namedClimbId)),
+		athlete: byTrack(attempts.filter((attempt) => athleteById.has(attempt.namedClimbId))),
 		athleteById,
 		athleteByGroup: new Map(athleteClimbs.map((climb) => [climb.groupId, climb])),
 		positions: climbPositions(rows)
@@ -229,6 +247,7 @@ const catalogName = (pass: StoredNamedClimbAttempt) =>
 		name: pass.name,
 		nameSource: 'catalog',
 		namedVariant: pass.variant,
+		namedClimbId: pass.namedClimbId,
 		aliases: pass.aliases
 	}) as const;
 
@@ -244,18 +263,28 @@ function resolveName(
 	name: string;
 	nameSource: ClimbNameSource;
 	namedVariant: string | null;
+	/** The catalog climb that gave the name, or null. */
+	namedClimbId: ID | null;
 	aliases: readonly string[];
 }> {
-	const catalog = namedFor(climb, names.catalog);
+	const catalog = passOver(climb, names.catalog)?.attempt;
 	if (catalog) return catalogName(catalog);
 	const own =
 		names.athleteByGroup.get(groupOf(climb)) ??
-		names.athleteById.get(namedFor(climb, names.athlete)?.namedClimbId ?? '');
-	if (own) return { name: own.name, nameSource: 'athlete', namedVariant: null, aliases: [] };
+		names.athleteById.get(passOver(climb, names.athlete)?.attempt.namedClimbId ?? '');
+	if (own)
+		return {
+			name: own.name,
+			nameSource: 'athlete',
+			namedVariant: null,
+			namedClimbId: null,
+			aliases: []
+		};
 	return {
 		name: climbName(climb, names.positions),
 		nameSource: 'auto',
 		namedVariant: null,
+		namedClimbId: null,
 		aliases: []
 	};
 }
@@ -295,7 +324,7 @@ async function readGroups(
 const COMPARABLE_LENGTH = 0.8;
 
 /** Whether an ascent covers at least nearly as much road as the one it is timed against. */
-const coversRoadOf = (ascent: ClimbOutline, reference: ClimbOutline): boolean =>
+export const coversRoadOf = (ascent: ClimbOutline, reference: ClimbOutline): boolean =>
 	ascent.lengthM >= COMPARABLE_LENGTH * reference.lengthM;
 
 /**
@@ -323,7 +352,7 @@ function resolveGroupName(
 	const ordered = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
 	let catalog: NamedPass | null = null;
 	for (const member of ordered) {
-		const pass = bestPass(member, names.catalog);
+		const pass = passOver(member, names.catalog);
 		if (pass && (!catalog || pass.fit > catalog.fit)) catalog = pass;
 	}
 	if (catalog) return catalogName(catalog.attempt);
@@ -370,7 +399,7 @@ function summarizeGroup(
 }
 
 /** The stored line as points; empty when the climb has no path. */
-const path = (line: Float64Array = new Float64Array()): LatLng[] =>
+export const path = (line: Float64Array = new Float64Array()): LatLng[] =>
 	Array.from({ length: line.length / 2 }, (_, i) => ({ lat: line[2 * i], lng: line[2 * i + 1] }));
 
 /** The public DTO, without the search-only aliases and the summed gain. */
@@ -391,19 +420,39 @@ const finiteFilterValue = (value: number | undefined) =>
 	value != null && Number.isFinite(value) ? value : undefined;
 
 /** Every climb with what names it, read once per projection. */
-type ClimbRead = Readonly<{
+export type ClimbRead = Readonly<{
 	rows: readonly ClimbOutline[];
 	namedAttempts: readonly StoredNamedClimbAttempt[];
 	athleteClimbs: readonly AthleteNamedClimb[];
 }>;
 
-async function readClimbList(deps: ClimbListDependencies): Promise<ClimbRead> {
+export async function readClimbList(
+	deps: Omit<ClimbListDependencies, 'tracks'>
+): Promise<ClimbRead> {
 	const [rows, namedAttempts, athleteClimbs] = await Promise.all([
 		deps.climbs.outlines(),
 		deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
 		readAthleteClimbs(deps.athleteClimbs)
 	]);
 	return { rows, namedAttempts, athleteClimbs };
+}
+
+/** One climb group with its name, its representative ascent and its best comparable time. */
+export type ClimbHill = ReturnType<typeof resolveName> &
+	Readonly<{ own: ClimbOutline; members: readonly ClimbOutline[]; bestMs: number | null }>;
+
+/** Every climb group of one read, named; the climbs page joins them with the catalog. */
+export function climbHills({ rows, namedAttempts, athleteClimbs }: ClimbRead): ClimbHill[] {
+	const names = naming(rows, namedAttempts, athleteClimbs);
+	return [...groupClimbs(rows).values()].map((members) => {
+		const own = representative(members);
+		return {
+			...resolveGroupName(members, names, own),
+			own,
+			members,
+			bestMs: bestTime(members, own)
+		};
+	});
 }
 
 /** Filter and sort one read of the climbs; null numeric values always sort last. */

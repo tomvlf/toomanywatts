@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: Apache-2.0
+import { ok, type ID, type Result } from '$lib/shared-kernel/types';
+import type { LatLng } from '$lib/shared-kernel/value-objects';
+import { areaOf, type Area } from './areas';
+import type { WorldBox } from './heatmap-overview';
+import { mercator } from './mercator';
+import { climbCategory, type ClimbCategory } from './stats';
+
+/** What every climb on the climbs page has, wherever it comes from. */
+type ClimbShape = Readonly<{
+	/** Catalog ID, or `group:<groupId>` for a climb only the athlete has. */
+	id: ID;
+	/** Null for a detected climb nobody named. */
+	name: string | null;
+	/** "from Bédoin", "north side", or null. */
+	side: string | null;
+	area: Area | null;
+	category: ClimbCategory;
+	lengthM: number;
+	gainM: number | null;
+	/** True when the gain is ours from a height grid, not published or ridden. */
+	gainSampled: boolean;
+	/** Percent; null without a gain. */
+	avgGrade: number | null;
+	maxGrade: number | null;
+	/** Heights in decimetres at equal distances, foot to top; null when unknown. */
+	heights: Int16Array | null;
+	/** Foot to top on the Web Mercator world square: x and y in turn. */
+	road: Float64Array;
+	box: WorldBox;
+	/** Lower case without accents: name, side, aliases, area and category. */
+	words: string;
+}>;
+
+/** One catalog climb, prepared in the worker. */
+export type CatalogClimb = ClimbShape & Readonly<{ name: string }>;
+
+/** One climb of the page: a catalog climb with the athlete's rides on it, or one of their own. */
+export type AtlasClimb = ClimbShape &
+	Readonly<{
+		rides: number;
+		bestMs: number | null;
+		/** When it was last ridden, in Unix ms; null when never or undated. */
+		lastMs: number | null;
+		/** The stored ascent for naming and the detail page; null if it was never detected. */
+		climbId: ID | null;
+		/** True when the athlete named it or may name it: no catalog knows this hill. */
+		own: boolean;
+	}>;
+
+/** The ground of the map on the world square: x and y in turn. */
+export type AtlasGround = Readonly<{
+	land: readonly Float64Array[];
+	rivers: readonly Float64Array[];
+	towns: readonly Readonly<{ name: string; x: number; y: number; big: boolean }>[];
+}>;
+
+/** The published climbs and the ground under them, read without the athlete's data. */
+export interface ClimbAtlasPort {
+	climbs(): Promise<Result<readonly CatalogClimb[]>>;
+	ground(): Promise<Result<AtlasGround>>;
+}
+
+/** In-memory atlas for tests; an empty one has no climbs and only sea. */
+export const memoryClimbAtlas = (
+	climbs: Result<readonly CatalogClimb[]> = ok([]),
+	ground: Result<AtlasGround> = ok({ land: [], rivers: [], towns: [] })
+): ClimbAtlasPort => ({ climbs: async () => climbs, ground: async () => ground });
+
+/** Text to search in: lower case, without accents and apostrophes. */
+export const plainWords = (text: string) =>
+	text
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f’']/g, '')
+		.toLowerCase();
+
+/** A road on the world square, foot to top. */
+export function worldRoad(points: readonly LatLng[]): Float64Array {
+	const road = new Float64Array(points.length * 2);
+	points.forEach(({ lat, lng }, i) => road.set(mercator(lat, lng), 2 * i));
+	return road;
+}
+
+function boxOf(road: Float64Array): WorldBox {
+	let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
+	for (let i = 0; i < road.length; i += 2) {
+		west = Math.min(west, road[i]);
+		east = Math.max(east, road[i]);
+		north = Math.min(north, road[i + 1]);
+		south = Math.max(south, road[i + 1]);
+	}
+	return { west, north, east, south };
+}
+
+/** A climb's own facts, before its area, box, grade and search words are worked out. */
+export type ClimbFacts<Name extends string | null = string | null> = Readonly<{
+	id: ID;
+	name: Name;
+	side: string | null;
+	aliases: readonly string[];
+	/** The published category; null works it out from length and grade. */
+	category: ClimbCategory;
+	lengthM: number;
+	gainM: number | null;
+	gainSampled: boolean;
+	maxGrade: number | null;
+	heights: Int16Array | null;
+	road: readonly LatLng[];
+}>;
+
+/** Complete a climb's facts. An unknown gain gives no grade and no category, never a zero. */
+export function shapeClimb<Name extends string | null>({
+	aliases,
+	road: points,
+	category: published,
+	...facts
+}: ClimbFacts<Name>): ClimbShape & Readonly<{ name: Name }> {
+	const { name, side, lengthM, gainM } = facts;
+	const top = points.at(-1);
+	const area = top ? areaOf(top) : null;
+	const avgGrade = gainM === null ? null : (gainM / lengthM) * 100;
+	const category = published ?? (avgGrade === null ? null : climbCategory(lengthM, avgGrade));
+	const road = worldRoad(points);
+	return {
+		...facts,
+		area,
+		category,
+		avgGrade,
+		road,
+		box: boxOf(road),
+		words: plainWords([name, side, ...aliases, area?.name, category].filter(Boolean).join(' '))
+	};
+}
+
+/** The rides a catalog climb gets: how many, the best full ascent and the last. */
+export type ClimbRides = Pick<AtlasClimb, 'rides' | 'bestMs' | 'lastMs'>;
+
+/** A hill the athlete's rides found: its own climb, or the detected form of a catalog one. */
+export type DetectedHill = ClimbRides &
+	Readonly<{
+		climbId: ID;
+		/** The catalog climb that names it, if any. */
+		namedClimbId: ID | null;
+		facts: ClimbFacts;
+	}>;
+
+const NEVER: ClimbRides = { rides: 0, bestMs: null, lastMs: null };
+
+/**
+ * One list of climbs: every catalog climb once, with the rides over it, and every hill of the
+ * athlete's own that no catalog climb names. A detected hill that a catalog climb names lends
+ * it its ascent instead of standing beside it; its most ridden one, if several do.
+ */
+export function joinAtlas(
+	catalog: readonly CatalogClimb[],
+	ridden: ReadonlyMap<ID, ClimbRides>,
+	hills: readonly DetectedHill[]
+): AtlasClimb[] {
+	const known = new Set(catalog.map(({ id }) => id));
+	const lent = new Map<ID, DetectedHill>();
+	const own: AtlasClimb[] = [];
+	for (const hill of hills) {
+		const { climbId, namedClimbId, facts, rides, bestMs, lastMs } = hill;
+		if (namedClimbId !== null && known.has(namedClimbId)) {
+			const before = lent.get(namedClimbId);
+			if (!before || rides > before.rides) lent.set(namedClimbId, hill);
+		} else
+			own.push({
+				...shapeClimb(facts),
+				rides,
+				bestMs,
+				lastMs,
+				climbId,
+				own: namedClimbId === null
+			});
+	}
+	return [
+		...catalog.map((climb) => ({
+			...climb,
+			...(ridden.get(climb.id) ?? NEVER),
+			climbId: lent.get(climb.id)?.climbId ?? null,
+			own: false
+		})),
+		...own
+	];
+}
+
+/** An area with how many climbs it has and how often the athlete rode one of them. */
+export type AtlasArea = Area & Readonly<{ climbs: number; rides: number }>;
+
+/** The areas ridden in, most rides first, then the others, most climbs first. */
+export function atlasAreas(climbs: readonly AtlasClimb[]): AtlasArea[] {
+	const areas = new Map<string, { id: string; name: string; climbs: number; rides: number }>();
+	for (const { area, rides } of climbs) {
+		if (!area) continue;
+		const found = areas.get(area.id) ?? { ...area, climbs: 0, rides: 0 };
+		found.climbs++;
+		found.rides += rides;
+		areas.set(area.id, found);
+	}
+	return [...areas.values()].sort((a, b) => b.rides - a.rides || b.climbs - a.climbs);
+}

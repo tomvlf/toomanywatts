@@ -124,6 +124,7 @@
 	const bleed = $derived(
 		page.route.id === '/activity/[id]' ||
 			page.route.id === '/activities' ||
+			page.route.id === '/climbs' ||
 			page.route.id === '/player' ||
 			page.route.id === '/library' ||
 			coachBleed.on

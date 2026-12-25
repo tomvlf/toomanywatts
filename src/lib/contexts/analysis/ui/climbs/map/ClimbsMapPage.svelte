@@ -1,0 +1,370 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts" module>
+	import type { MapView } from '../../map/viewport';
+	import type { Find } from './all-climbs';
+	import type { PanelSize } from './ClimbPanel.svelte';
+
+	/**
+	 * How the page was left, so Back returns to the same map and list. In memory only: a place
+	 * the athlete looked at is never stored and never in the address.
+	 */
+	let left: Readonly<{
+		view: MapView | null;
+		place: string | null;
+		size: PanelSize;
+		find: Find | null;
+	}> | null = null;
+</script>
+
+<script lang="ts">
+	// Climbs, "Map and list" (DESIGN.md): the whole catalog and the athlete's own hills on one map,
+	// and the ones in view as a list over it. The plan is proposals/climbs-map-and-list.
+	import { onMount } from 'svelte';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { application, bus } from '$lib/composition';
+	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
+	import { formatNumber } from '$lib/shared-kernel/format';
+	import Sheet from '$lib/ui/Sheet.svelte';
+	import type { AtlasClimb, AtlasGround, ClimbAtlas } from '../../../application/dto';
+	import type { MapSize } from '../../map/viewport';
+	import { sortClimbs } from './all-climbs';
+	import AllClimbs from './AllClimbs.svelte';
+	import ClimbPanel from './ClimbPanel.svelte';
+	import ClimbRows from './ClimbRows.svelte';
+	import ClimbSheet from './ClimbSheet.svelte';
+	import ClimbsCanvas from './ClimbsCanvas.svelte';
+	import { climbsIn, type Free } from './marks';
+	import PlaceBar from './PlaceBar.svelte';
+	import { countHere, riddenOf } from './words';
+
+	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
+
+	const EVERYWHERE = 'everywhere';
+	const PLACES = 8;
+
+	let atlas = $state.raw<ClimbAtlas | null>(null);
+	let ground = $state.raw<AtlasGround | null>(null);
+	let error = $state('');
+	let analyzing = $state(false);
+	let map = $state<ReturnType<typeof ClimbsCanvas>>();
+	let width = $state(0);
+	const wide = $derived(width >= 900);
+
+	/** The pressed place; null after the map was moved. */
+	let place = $state<string | null>(null);
+	/** An area chosen under "More places" joins the row. */
+	let extra = $state<string | null>(null);
+	let size = $state<PanelSize>('half');
+	let panelHeight = $state(0);
+	let resume = $state.raw<MapView | null>(null);
+	/** Where the map rests; the list follows it. */
+	let looking = $state.raw<{ view: MapView; size: MapSize } | null>(null);
+	let pointed = $state<string | null>(null);
+	let find = $state.raw<Find | null>(null);
+
+	const climbs = $derived(atlas?.climbs ?? []);
+	const areas = $derived(atlas?.areas ?? []);
+	const places = $derived.by(() => {
+		const first = areas.slice(0, PLACES);
+		const more = areas.find(({ id }) => id === extra);
+		return more && !first.includes(more) ? [more, ...first] : first;
+	});
+	const area = $derived(areas.find(({ id }) => id === place));
+
+	/** What the panel, the buttons and the names need of the map. */
+	const free = ({ width, height }: MapSize): Free =>
+		width >= 900
+			? { left: 420, top: 130, right: width - 190, bottom: height - 60 }
+			: {
+					left: 34,
+					top: 90,
+					right: width - 158,
+					bottom: height - Math.min(panelHeight, height * 0.5) - 20
+				};
+	const listed = $derived.by(() => {
+		if (area)
+			return sortClimbs(
+				climbs.filter((climb) => climb.area?.id === area.id),
+				'often'
+			);
+		if (place === EVERYWHERE) return sortClimbs(climbs, 'often');
+		if (!looking) return [];
+		const { left, top, right, bottom } = free(looking.size);
+		// A top just outside still has its name or road in view.
+		const around = { left: left - 25, top: top - 30, right: right + 130, bottom: bottom + 25 };
+		return sortClimbs(climbsIn(climbs, looking.view, looking.size, around), 'often');
+	});
+	const title = $derived(
+		!atlas
+			? 'Climbs'
+			: (area?.name ?? (place === EVERYWHERE ? 'Everywhere' : countHere(listed.length)))
+	);
+	const line = $derived.by(() => {
+		if (!atlas) return error ? '' : 'Loading…';
+		if (analyzing) return 'Analyzing your rides…';
+		return listed.length ? riddenOf(listed) : 'Zoom out or pick a place';
+	});
+
+	function boxOf(list: readonly AtlasClimb[]): AtlasClimb['box'] | null {
+		if (!list.length) return null;
+		return {
+			west: Math.min(...list.map(({ box }) => box.west)),
+			north: Math.min(...list.map(({ box }) => box.north)),
+			east: Math.max(...list.map(({ box }) => box.east)),
+			south: Math.max(...list.map(({ box }) => box.south))
+		};
+	}
+	function go(to: string) {
+		place = to;
+		if (!areas.slice(0, PLACES).some(({ id }) => id === to) && to !== EVERYWHERE) extra = to;
+		const box = boxOf(to === EVERYWHERE ? climbs : climbs.filter((climb) => climb.area?.id === to));
+		if (box) map?.show(box);
+	}
+	/** Where the athlete rides; else on their climbs outside every area; else everything. */
+	function openHome() {
+		const ridden = climbs.filter(({ rides }) => rides > 0);
+		if (areas[0]?.rides) return go(areas[0].id);
+		const box = boxOf(ridden);
+		if (box) map?.show(box);
+		else go(EVERYWHERE);
+	}
+
+	let ticket = 0;
+	async function load() {
+		const mine = ++ticket;
+		try {
+			const app = await application();
+			const read = await app.climbAtlas.read();
+			if (mine !== ticket) return;
+			if (!read.ok) {
+				error = read.error;
+				return;
+			}
+			const first = !atlas;
+			error = '';
+			atlas = read.value;
+			find ??= {
+				text: '',
+				tab: read.value.climbs.some(({ rides }) => rides > 0) ? 'yours' : 'all',
+				sort: read.value.climbs.some(({ rides }) => rides > 0) ? 'recent' : 'high'
+			};
+			if (first && !resume) openHome();
+			if (!ground) {
+				const land = await app.climbAtlas.ground();
+				if (mine === ticket && land.ok) ground = land.value;
+			}
+			const queue = await app.analysisStatus();
+			if (mine === ticket) analyzing = queue.ok && queue.value.pending > 0;
+		} catch (cause) {
+			if (mine === ticket) error = String(cause);
+		}
+	}
+
+	let started = false;
+	afterNavigate(({ type }) => {
+		if (started) return;
+		started = true;
+		if (type === 'popstate' && left) {
+			({ place, size, find } = left);
+			resume = left.view;
+		}
+		left = null;
+		void load();
+	});
+	beforeNavigate(({ to }) => {
+		if (to && to.route.id !== '/climbs') left = { view: looking?.view ?? null, place, size, find };
+	});
+	onMount(() => {
+		const off = bus.on('AnalysisQueueDrained', () => void load());
+		return () => {
+			ticket++;
+			off();
+		};
+	});
+
+	/* ---- sheets, each one step for Back ---- */
+	const sheet = $derived(page.state.climbsSheet);
+	const opened = $derived(climbs.find(({ id }) => id === page.state.climb));
+	const step = (state: App.PageState) =>
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
+		void goto('', { shallow: true, state });
+	const openClimb = ({ id }: AtlasClimb) => step({ climbsSheet: sheet, climb: id });
+	const back = () => history.back();
+</script>
+
+<div
+	class="climbs-page"
+	bind:clientWidth={width}
+	style:--map-foot={wide ? '0px' : `${panelHeight}px`}
+>
+	<h1 class="visually-hidden">Climbs</h1>
+	<ClimbsCanvas
+		bind:this={map}
+		{climbs}
+		{areas}
+		{ground}
+		{tiles}
+		{resume}
+		{free}
+		chosen={opened?.id ?? pointed}
+		onmove={() => (place = null)}
+		onrest={(view, of) => (looking = { view, size: of })}
+		ontap={openClimb}
+	/>
+	{#if atlas}
+		<PlaceBar
+			{places}
+			{place}
+			{wide}
+			onsearch={() => step({ climbsSheet: 'all' })}
+			onplace={go}
+			onmore={areas.length > PLACES ? () => step({ climbsSheet: 'places' }) : null}
+		/>
+		<div class="zoom" class:wide>
+			{#each [['Zoom in', 'M12 5v14M5 12h14'], ['Zoom out', 'M5 12h14']] as [name, d], i (name)}
+				<button
+					type="button"
+					aria-label={name}
+					onclick={() => (i ? map?.zoomOut() : map?.zoomIn())}
+				>
+					<svg
+						viewBox="0 0 24 24"
+						width="22"
+						height="22"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path {d} />
+					</svg>
+				</button>
+			{/each}
+		</div>
+	{/if}
+	<ClimbPanel {title} {line} {wide} bind:size bind:height={panelHeight}>
+		{#if error}
+			<div class="notice" role="alert">
+				<p>{error}</p>
+				<button type="button" class="go" onclick={load}>Try again</button>
+			</div>
+		{:else if atlas?.catalogError}
+			<div class="notice" role="status">
+				<p>Connect once to load all climbs</p>
+				<button type="button" class="go quiet" onclick={load}>Try again</button>
+			</div>
+		{/if}
+		<ClimbRows
+			climbs={listed}
+			label="Climbs on the map"
+			onopen={openClimb}
+			onpoint={(climb) => (pointed = climb?.id ?? null)}
+		/>
+	</ClimbPanel>
+</div>
+
+{#if sheet === 'all' && find}
+	<AllClimbs
+		{climbs}
+		bind:find
+		onopen={openClimb}
+		onclose={() => page.state.climbsSheet && back()}
+	/>
+{:else if sheet === 'places'}
+	<Sheet title="Places" open inAddress onclose={() => page.state.climbsSheet && back()}>
+		<ul class="all-places">
+			{#each areas as { id, name, climbs: count } (id)}
+				<li>
+					<button
+						type="button"
+						onclick={() => {
+							back();
+							go(id);
+						}}
+					>
+						{name}<span>{formatNumber(count)}</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	</Sheet>
+{/if}
+{#if opened}
+	{#key opened.id}
+		<ClimbSheet climb={opened} onclose={() => page.state.climb && back()} onnamed={load} />
+	{/key}
+{/if}
+
+<style>
+	.climbs-page {
+		position: relative;
+		flex: 1;
+		min-height: 24rem;
+		margin-inline: 0;
+		overflow: hidden;
+		isolation: isolate;
+	}
+	.zoom {
+		position: absolute;
+		top: 4.75rem;
+		right: 0.75rem;
+		display: grid;
+		border-radius: 22px;
+		background: var(--color-surface);
+	}
+	.zoom.wide {
+		top: auto;
+		right: 1.25rem;
+		bottom: 2.25rem;
+	}
+	.zoom button {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: var(--color-text);
+	}
+	.zoom button:focus-visible {
+		outline-offset: -4px;
+	}
+	.notice {
+		display: grid;
+		gap: 0.75rem;
+		padding-block: 0.5rem 1rem;
+	}
+	.notice p {
+		margin: 0;
+	}
+	.all-places {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.all-places button {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		width: 100%;
+		min-height: 56px;
+		padding: 0;
+		border: 0;
+		border-bottom: 1px solid var(--color-border);
+		border-radius: 0;
+		background: none;
+		color: var(--color-text);
+		font-size: 1.0625rem;
+		font-weight: 600;
+		text-align: start;
+	}
+	.all-places span {
+		color: var(--color-muted);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

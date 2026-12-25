@@ -66,11 +66,14 @@ export type ClimbCatalogBBox = Readonly<{
 	east: number;
 }>;
 
-/** The catalog index: its version and the per-country packs. */
+/** The catalog index: its version, the climbs page's two files and the per-country packs. */
 export type ClimbCatalogManifest = Readonly<{
 	format: 1;
 	version: string;
 	count: number;
+	/** File names of the climbs page's data (`climb-map.ts`). */
+	map: string;
+	ground: string;
 	packs: readonly Readonly<{
 		country: string;
 		file: string;

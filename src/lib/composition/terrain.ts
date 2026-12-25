@@ -10,6 +10,7 @@ import { MatchNamedClimbs } from '../contexts/analysis/application/use-cases/ter
 import { RefreshHeatmaps } from '../contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
 import { ScheduleHeatmapRefresh } from '../contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { withAthleteClimbs } from '../contexts/analysis/infrastructure/gateways/athlete-named-catalog';
+import { httpClimbAtlas } from '../contexts/analysis/infrastructure/gateways/climb-atlas.http';
 import { httpNamedClimbCatalog } from '../contexts/analysis/infrastructure/gateways/named-climb-catalog.http';
 import { buildHeatmapOverviewInWorker } from '../contexts/analysis/infrastructure/heatmap-in-worker';
 import { namedClimbsInWorker } from '../contexts/analysis/infrastructure/named-climbs-in-worker';
@@ -83,6 +84,22 @@ export function composeTerrain(bindings: Bindings) {
 		athleteClimbs: terrain.athleteClimbs,
 		trackStarts: trackStartReader()
 	});
+	/** The climbs page: the catalog and the athlete's own hills as one list, and one climb of it. */
+	const atlasDependencies = {
+		atlas: httpClimbAtlas(),
+		climbs: terrain.climbs,
+		namedAttempts: terrain.namedAttempts,
+		athleteClimbs: terrain.athleteClimbs,
+		trackStarts: trackStartReader(),
+		recordings: bindings.recordingRepository,
+		tracks
+	};
+	const climbAtlas = {
+		read: bindings.analysisTerrainQueries.getClimbAtlas(atlasDependencies),
+		ground: bindings.analysisTerrainQueries.getClimbGround(atlasDependencies.atlas),
+		times: bindings.analysisTerrainQueries.getClimbTimes(atlasDependencies),
+		heights: bindings.analysisTerrainQueries.getClimbHeights(atlasDependencies)
+	};
 	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
 	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
@@ -164,6 +181,7 @@ export function composeTerrain(bindings: Bindings) {
 		getClimbRideProfile,
 		getClimbAttempts,
 		getClimbOverview,
+		climbAtlas,
 		/** The climbs of one ride, each beside the last ascent on an earlier ride. */
 		getRideClimbs,
 		readSegments,
