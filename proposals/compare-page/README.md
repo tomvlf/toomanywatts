@@ -156,11 +156,12 @@ becomes "4 h +" or "5 min +", `under` becomes "< 5 s".
 | No fitness and no known sport at all | "Ride for a month, then meet yourself here", with a link to `/activities`; no tabs                                                         |
 | Chosen sport not known on any day    | Numbers still shows fitness and hours; the other tabs show `--` and the link "Add your FTP" (run: "Add your threshold pace") to `/athlete` |
 | Sport unknown on the chosen day      | `--` on that side; that rider is not drawn; no gap                                                                                         |
-| No weight on that day                | `--` for rides on that side. If today has none: link "Add your weight" to `/athlete`                                                       |
+| No weight on that day                | Today's weight, and the page says so. If today has none: link "Add your weight" to `/athlete`                                              |
 | A quick button's day is unknown      | the button is disabled                                                                                                                     |
 | The read fails                       | the error text in the stage, nothing else                                                                                                  |
 
-Never use today's weight or threshold for an older day.
+Never use today's threshold for an older day. The owner decided on 2026-12-25 that a day without a known weight
+uses today's; the page says so.
 
 ## 5. Frame, colours, type
 
