@@ -193,6 +193,7 @@ test('the sidebar lists every page and marks the current one', async ({ page }) 
 		'Climbs',
 		'Heatmap',
 		'Athlete',
+		'Time machine',
 		'Settings',
 		'Privacy'
 	]);
@@ -235,6 +236,9 @@ for (const [name, size] of [
 
 		// Settings stands behind Athlete, and holds Privacy.
 		await nav.getByRole('link', { name: 'Athlete' }).click();
+		await expect(
+			page.getByRole('navigation', { name: 'Athlete pages' }).getByRole('listitem')
+		).toHaveText(['Athlete', 'Time machine']);
 		await page.getByRole('link', { name: 'Settings', exact: true }).click();
 		await expect(page).toHaveURL(/\/settings$/);
 		const inner = page.getByRole('navigation', { name: 'Settings pages' });

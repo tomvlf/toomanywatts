@@ -56,6 +56,7 @@ const METHOD_FILES = [
 	'src/lib/contexts/analysis/domain/rpe-estimate.ts',
 	'src/lib/contexts/analysis/domain/aerobic-signals.ts',
 	'src/lib/contexts/analysis/domain/morning.ts',
+	'src/lib/contexts/analysis/domain/compare.ts',
 	'src/lib/contexts/coaching/domain/services/hrv-baseline.ts',
 	'src/lib/contexts/coaching/domain/services/inferred-miss.ts',
 	'src/lib/contexts/coaching/domain/services/availability-suggestion.ts',

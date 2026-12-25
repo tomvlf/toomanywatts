@@ -522,6 +522,39 @@ training zones.
   hero, suggestions never save by themselves, and removing a dated value asks first and
   leaves the date's other values.
 
+## The Time machine: you against you
+
+`/time-machine` follows prototype 11 of `docs/prototypes/athlete/` (`11-compare.html`), chosen by the
+owner; the build plan is `proposals/compare-page/README.md`, where the page is still called "Compare".
+Where it and the rest of this document disagree, this section wins, for this page only.
+
+**Layout.** The page answers one question: am I better than I was? Today is always coral and on the
+left, the other day always teal and on the right. Three tabs give the answer in three ways, each with a
+large score on top: **Numbers** (a tug of war, where a better number pulls the edge its way), **Climbs**
+or **Races** (both of you on a known road, the faster one at the flag, the other where they would be
+then) and **How long** (today's zones as seven bands and an effort you drag). Below them the past year's
+fitness is a slider for the other day, with Year ago, Best and Month ago at one tap. On wide screens the
+choices stand in a 23 rem column on the left and the picture fills the rest.
+
+**What differs from the rules above**
+
+- The look: the picture stands on the right on wide screens, and there is no main button. The page
+  only looks back.
+- Type: Rethink Sans, the typeface of the library page.
+- Movement: a race of 1.4 s after choosing a tab, place, sport or quick button. A drag moves both riders
+  at once, and with reduced motion there is no race.
+- Rule 6: the pictures are illustrations and hidden from screen readers. The score is a definition list,
+  the numbers are a table, the winner is also said in words, and both sliders speak their value.
+
+**What stays the same**
+
+- Color: the two sides (`--time-*`) and the nine places (`--poster-<place>-*`) are fixed tokens; the tabs
+  and the day picker take the scheme's own. AA pairs are in `tests/agentic/color-schemes.test.ts`.
+- Climb times, race times and How long are estimates and say so. Their method and every constant are in
+  `docs/coach-evidence.md`. Nothing on this page feeds the coach, a plan or a target.
+- A value the app does not know on a day shows `--` and its rider is not drawn: a later threshold or
+  weight is never used for an earlier day. What today lacks is one link away, on Athlete.
+
 ## The record: the ride cockpit
 
 `/player` follows prototype 7 of `docs/prototypes/ride/` ("Record"), chosen by the owner, the way
@@ -568,16 +601,16 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 
 ## Rules by context
 
-| Context                | Surfaces                                                                                         | Rules that matter most                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                             | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                         |
-| riding (via app-shell) | `/player` (The record)                                                                           | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                               |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                       |
-| analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                           |
-| coaching               | `/coach` (Pull the road), plan and session review                                                | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                                               |
-| ai-chat                | `/chat`, advisor panels                                                                          | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                  |
-| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                        | the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
+| Context                | Surfaces                                                                                                                            | Rules that matter most                                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                         |
+| riding (via app-shell) | `/player` (The record)                                                                                                              | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                               |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                       |
+| analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                           |
+| coaching               | `/coach` (Pull the road), plan and session review                                                                                   | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                                               |
+| ai-chat                | `/chat`, advisor panels                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                  |
+| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                           | the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.

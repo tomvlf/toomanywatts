@@ -29,7 +29,7 @@ offers it beside the per-sport series; Coach reads its newest point
 
 Terrain detection and the segment ledger, the background analysis queue, climb
 detection and grouping, named climbs and catalog packs, athlete-named climbs, the
-activities pages and the activity detail streams, the heatmaps, threshold history and
+activities pages and the activity detail streams, the heatmaps, the Time machine, threshold history and
 the FTP/pace/HR estimators, athlete inputs (wellness, recording coverage, session RPE,
 morning readings) and the aerobic signals are specified in
 [REFERENCE.md](./REFERENCE.md). Read the section for the feature you are changing; do

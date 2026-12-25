@@ -1,0 +1,415 @@
+// SPDX-License-Identifier: Apache-2.0
+import { speedFromPower } from '$lib/shared-kernel/road-model';
+import {
+	getSport,
+	sportId,
+	SPORTS,
+	type SportDescriptor,
+	type SportId,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import {
+	BEST_WINDOW_DAYS,
+	bestsOn,
+	CARRY_ON_FROM_SECONDS,
+	dayOf,
+	eventSeconds,
+	holdCurve,
+	SHORTEST_EFFORT_SECONDS,
+	type DatedEfforts,
+	type HoldCurve,
+	type HoldPoint
+} from '../../domain/compare';
+import type { Recording } from '../../domain/model';
+import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
+import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
+import type { TrainingZone } from '../../domain/zones';
+import { readCombinedProgress } from './progress';
+import { zonesFor } from './zones';
+
+export { holdTime, type Hold } from '../../domain/compare';
+
+/*
+ * The Time machine page: the athlete today beside the athlete of an earlier day. One read
+ * gathers a year of saved summaries and dated thresholds; every day after that is worked out
+ * from memory, so dragging along the year never touches storage.
+ */
+
+/** How far back the page goes. */
+const YEAR_DAYS = 365;
+const MONTH_DAYS = 30;
+/** Hours a week are the mean of this many days. */
+const HOURS_DAYS = 28;
+
+/** Fitness and training time of one UTC day. */
+export type DayTotals = Readonly<{
+	day: number;
+	/** All-sports fitness (CTL); null before the first scored activity. */
+	fitness: number | null;
+	/** Minutes of every sport; null if an activity of that day has no duration. */
+	minutes: number | null;
+}>;
+type Dated = Readonly<{ day: number; value: number }>;
+
+/**
+ * One sport's measured bests and entered thresholds. Output is watts for a watts sport and
+ * metres per second for a pace sport, so more is always better.
+ */
+export type SportPast = Readonly<{
+	sport: SportId;
+	unit: SportDescriptor['unit'];
+	efforts: readonly DatedEfforts[];
+	/** Newest first. */
+	thresholds: readonly Dated[];
+}>;
+
+export type TimeMachine = Readonly<{
+	today: number;
+	/** The first day to go back to; `today` when there is no earlier day. */
+	from: number;
+	/** One entry per day up to today, starting 27 days before `from` where history allows. */
+	days: readonly DayTotals[];
+	sports: Readonly<Record<SportId, SportPast>>;
+	/** Body weight in kg, newest first. */
+	weights: readonly Dated[];
+}>;
+
+/** The part of a repository one query reads twice, answered from one list. */
+const held = (rows: Recording[]): RecordingRepository => ({
+	list: async () => rows,
+	get: async (id) => rows.find((row) => row.id === id)
+});
+
+function effortsOf(record: Recording, unit: SportDescriptor['unit']): HoldPoint[] {
+	const curve = unit === 'watts' ? record.performance?.powerCurve : record.performance?.paceCurve;
+	return (curve ?? [])
+		.filter(({ seconds, value }) => seconds >= SHORTEST_EFFORT_SECONDS[unit] && value > 0)
+		.map(({ seconds, value }) => ({ seconds, output: unit === 'watts' ? value : 1000 / value }));
+}
+
+function thresholdsOf(
+	entries: readonly ThresholdEntry[],
+	{ id, unit }: SportDescriptor
+): readonly Dated[] {
+	return entries
+		.filter((entry) => sportId(entry.sport) === id)
+		.sort((a, b) => b.effectiveFrom - a.effectiveFrom)
+		.flatMap((entry) => {
+			const value = unit === 'watts' ? entry.ftp : entry.paceSeconds;
+			if (value === null || !(value > 0)) return [];
+			return [{ day: dayOf(entry.effectiveFrom), value: unit === 'watts' ? value : 1000 / value }];
+		});
+}
+
+/** Read what every day of the last year needs, from summaries and dated thresholds only. */
+export const readTimeMachine =
+	(
+		recordings: RecordingRepository,
+		thresholds: ThresholdHistoryRepository,
+		clock: ClockPort,
+		registry: SportRegistry = SPORTS
+	) =>
+	async (): Promise<Result<TimeMachine>> => {
+		try {
+			const [rows, entries] = await Promise.all([recordings.list(), thresholds.list()]);
+			const progress = await readCombinedProgress(held(rows), clock, registry)();
+			if (!progress.ok) return progress;
+			const today = dayOf(clock.now());
+			const yearAgo = today - YEAR_DAYS;
+
+			const fitness = new Map(
+				(progress.value.pmc[0]?.days ?? []).map(({ day, ctl }) => [day, ctl])
+			);
+			const real = rows
+				.filter((row) => !row.simulated && row.recordedAt != null)
+				.map((row) => ({ row, day: dayOf(row.recordedAt!) }))
+				.filter(({ day }) => day <= today);
+			const minutes = new Map<number, number | null>();
+			for (const { row, day } of real) {
+				const before = minutes.get(day) ?? (minutes.has(day) ? null : 0);
+				const own = row.durationMinutes ?? null;
+				minutes.set(day, before === null || own === null ? null : before + own);
+			}
+
+			const weights = weighedEntries(entries).map((entry) => ({
+				day: dayOf(entry.effectiveFrom),
+				value: entry.weightKg!
+			}));
+			const sports: Record<SportId, SportPast> = {};
+			for (const descriptor of Object.values(registry)) {
+				const { id, unit } = descriptor;
+				sports[id] = {
+					sport: id,
+					unit,
+					thresholds: thresholdsOf(entries, descriptor),
+					efforts: real
+						.filter(({ row, day }) => sportId(row.sport) === id && day > yearAgo - BEST_WINDOW_DAYS)
+						.map(({ row, day }) => ({ day, points: effortsOf(row, unit) }))
+						.filter(({ points }) => points.length > 0)
+				};
+			}
+
+			// The year starts at the first fitness; without any, at the first known sport.
+			const fit = [...fitness.keys()];
+			const known = Object.values(sports).flatMap((past) => [
+				...past.thresholds.map(({ day }) => day),
+				...past.efforts.filter(proves).map(({ day }) => day)
+			]);
+			const start = fit.length ? Math.min(...fit) : Math.min(today, ...known);
+			const from = Math.min(today, Math.max(yearAgo, start));
+
+			const first = Math.min(from, ...real.map(({ day }) => day));
+			const days: DayTotals[] = [];
+			for (let day = Math.max(first, from - HOURS_DAYS + 1); day <= today; day++)
+				days.push({
+					day,
+					fitness: fitness.get(day) ?? null,
+					minutes: minutes.has(day) ? minutes.get(day)! : 0
+				});
+			return ok({ today, from, days, sports, weights });
+		} catch (error) {
+			return err(`Cannot read your past: ${String(error)}`);
+		}
+	};
+
+/* ---- one day ---- */
+
+/** Whether these efforts say anything about long efforts, and so stand in for a threshold. */
+function proves({ points }: DatedEfforts): boolean {
+	return points.some(({ seconds }) => seconds >= CARRY_ON_FROM_SECONDS);
+}
+
+const inEffect = (entries: readonly Dated[], day: number) =>
+	entries.find((entry) => entry.day <= day)?.value ?? null;
+
+/** The athlete in one sport on one day. Null is unknown: never a later or a guessed value. */
+export type Side = Readonly<{
+	day: number;
+	threshold: number | null;
+	weightKg: number | null;
+	/** Best measured output per duration over the 90 days up to this day. */
+	bests: readonly HoldPoint[];
+	/** Null when the sport is not known on this day. */
+	curve: HoldCurve | null;
+}>;
+
+/** A sport is known on a day with a threshold in effect or a measured best of 20 minutes or more. */
+export function knownOn(past: SportPast, day: number): boolean {
+	return (
+		past.thresholds.some((entry) => entry.day <= day) ||
+		past.efforts.some(
+			(effort) => effort.day <= day && effort.day > day - BEST_WINDOW_DAYS && proves(effort)
+		)
+	);
+}
+
+export function sideOn(data: TimeMachine, sport: SportId, day: number): Side {
+	const past = data.sports[sport]!;
+	const threshold = inEffect(past.thresholds, day);
+	const bests = bestsOn(past.efforts, day);
+	return {
+		day,
+		threshold,
+		weightKg: inEffect(data.weights, day),
+		bests,
+		curve: knownOn(past, day) ? holdCurve(bests, threshold) : null
+	};
+}
+
+const totals = (data: TimeMachine, day: number): DayTotals | undefined =>
+	data.days[day - (data.days[0]?.day ?? 0)];
+export const fitnessOn = (data: TimeMachine, day: number) => totals(data, day)?.fitness ?? null;
+
+/** Mean hours a week over the 28 days up to `day`; null unless all of them are in the history. */
+export function hoursOn(data: TimeMachine, day: number): number | null {
+	let sum = 0;
+	for (let back = 0; back < HOURS_DAYS; back++) {
+		const minutes = totals(data, day - back)?.minutes ?? null;
+		if (minutes === null) return null;
+		sum += minutes;
+	}
+	return sum / 60 / (HOURS_DAYS / 7);
+}
+
+/** What the Numbers compare, top to bottom. More is better for each of them. */
+export type Figure = Readonly<
+	| { kind: 'fitness' | 'hours' | 'threshold' | 'perKg'; value: number | null }
+	| { kind: 'best'; seconds: number; value: number | null }
+>;
+const BEST_SECONDS = { watts: [5, 60, 300], pace: [60, 300, 1200] } as const;
+
+export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure[] {
+	const { unit } = data.sports[sport]!;
+	const { threshold, weightKg, day } = side;
+	return [
+		{ kind: 'fitness', value: fitnessOn(data, day) },
+		{ kind: 'hours', value: hoursOn(data, day) },
+		{ kind: 'threshold', value: threshold },
+		...(unit === 'watts'
+			? [
+					{
+						kind: 'perKg',
+						value: threshold === null || weightKg === null ? null : threshold / weightKg
+					} as const
+				]
+			: []),
+		...BEST_SECONDS[unit].map((seconds) => ({
+			kind: 'best' as const,
+			seconds,
+			value: side.bests.find((best) => best.seconds === seconds)?.output ?? null
+		}))
+	];
+}
+
+/* ---- which days ---- */
+
+/** The first day to go back to on which this sport is known; null if there is none. */
+export function firstKnownDay(data: TimeMachine, sport: SportId): number | null {
+	const past = data.sports[sport]!;
+	const starts = [
+		...past.thresholds.map(({ day }) => day),
+		...past.efforts
+			.filter((effort) => proves(effort) && effort.day + BEST_WINDOW_DAYS > data.from)
+			.map(({ day }) => day)
+	];
+	const first = Math.max(data.from, Math.min(...starts));
+	return first < data.today ? first : null;
+}
+
+/** The days the three buttons go to; null when the history does not reach that far. */
+export type QuickDays = Readonly<{
+	yearAgo: number | null;
+	/** The fittest day, at least a month ago so it is never last week. */
+	best: number | null;
+	monthAgo: number | null;
+}>;
+export function quickDays(data: TimeMachine): QuickDays {
+	const within = (day: number) => (day >= data.from ? day : null);
+	const monthAgo = within(data.today - MONTH_DAYS);
+	let best: DayTotals | null = null;
+	for (const day of data.days) {
+		if (day.day < data.from || monthAgo === null || day.day > monthAgo) continue;
+		if (day.fitness !== null && day.fitness > (best?.fitness ?? 0)) best = day;
+	}
+	return { yearAgo: within(data.today - YEAR_DAYS), best: best?.day ?? null, monthAgo };
+}
+
+/* ---- climbs and races ---- */
+
+/** A known road. `up` is null for a flat one. */
+export type Place = Readonly<{
+	id: string;
+	name: string;
+	metres: number;
+	up: number | null;
+	/** The climb catalogue's entry the length and gain are from. */
+	climbId?: string;
+}>;
+
+/** A bike with bottles and tools. */
+const BIKE_KG = 9;
+const TYRES = 0.005;
+/** Drag area: hands on the tops uphill, on the drops on the flat. */
+const DRAG = { climb: 0.36, flat: 0.3 };
+
+const PLACES: Readonly<Record<SportId, readonly Place[]>> = {
+	ride: [
+		{
+			id: 'ventoux',
+			name: 'Mont Ventoux',
+			metres: 21000,
+			up: 1569,
+			climbId: 'cycletrip:mont-ventoux:from-b-doin'
+		},
+		{
+			id: 'alpe',
+			name: "Alpe d'Huez",
+			metres: 14400,
+			up: 1103,
+			climbId: 'cycletrip:alpe-dhuez:from-le-bourg-d-oisans'
+		},
+		{
+			id: 'galibier',
+			name: 'Col du Galibier',
+			metres: 17000,
+			up: 1168,
+			climbId: 'cycletrip:col-du-galibier:from-valloire'
+		},
+		{ id: 'huy', name: 'Mur de Huy', metres: 1391, up: 128, climbId: 'tmw:ardennes:mur-de-huy' },
+		{ id: 'flat', name: '40 km flat', metres: 40000, up: null }
+	],
+	run: [
+		{ id: 'five', name: '5 km', metres: 5000, up: null },
+		{ id: 'ten', name: '10 km', metres: 10000, up: null },
+		{ id: 'halfway', name: 'Half marathon', metres: 21097.5, up: null },
+		{ id: 'city', name: 'Marathon', metres: 42195, up: null }
+	]
+};
+
+/** The roads of a sport; none for a sport nobody chose roads for. */
+export const placesFor = (sport: SportId): readonly Place[] =>
+	Object.hasOwn(PLACES, sport) ? PLACES[sport]! : [];
+
+/** Estimated seconds for a place at the hardest even effort; null when a value is missing. */
+export function placeSeconds(past: SportPast, side: Side, place: Place): number | null {
+	const { curve, weightKg } = side;
+	if (!curve) return null;
+	if (past.unit === 'pace') return eventSeconds(curve, place.metres, (speed) => speed);
+	if (weightKg === null) return null;
+	const { metres, up } = place;
+	const grade = up === null ? 0 : (100 * up) / Math.sqrt(metres * metres - up * up);
+	const road = {
+		massKg: weightKg + BIKE_KG,
+		crr: TYRES,
+		cdA: up === null ? DRAG.flat : DRAG.climb
+	};
+	return eventSeconds(curve, metres, (watts) => {
+		const speed = speedFromPower(watts, grade, road);
+		return speed.ok ? speed.value / 3.6 : null;
+	});
+}
+
+/* ---- how long ---- */
+
+/** The ends of the effort scale as shares of threshold: FTP, and threshold pace per km. */
+const RIDE_ENDS = { low: 0.28, high: 2 };
+const RUN_ENDS = { slow: 1.65, fast: 0.58 };
+
+/** Today's zones as a scale of outputs, easiest first: one more edge than there are zones. */
+export type EffortScale = Readonly<{
+	zones: readonly TrainingZone[];
+	edges: readonly number[];
+}>;
+
+/** Whether the app has a zone table to put on this sport's scale. */
+export function hasEffortScale(past: SportPast, registry: SportRegistry = SPORTS): boolean {
+	const descriptor = getSport(past.sport, registry);
+	if (!descriptor.ok) return false;
+	const { tables } = zonesFor(descriptor.value, {});
+	return past.unit === 'watts' ? tables.power : tables.pace;
+}
+
+/** The scale of today; null without a threshold today or without a zone table for the sport. */
+export function effortScale(
+	past: SportPast,
+	now: Side,
+	registry: SportRegistry = SPORTS
+): EffortScale | null {
+	const descriptor = getSport(past.sport, registry);
+	const { threshold } = now;
+	if (!descriptor.ok || threshold === null) return null;
+	const watts = past.unit === 'watts';
+	const sets = zonesFor(
+		descriptor.value,
+		watts ? { ftp: threshold } : { paceSeconds: 1000 / threshold }
+	);
+	const zones = (watts ? sets.power : sets.pace)?.zones;
+	if (!zones) return null;
+	const inner = zones.slice(1).map(({ low }) => (watts ? low! : 1000 / low!));
+	if (!watts)
+		return { zones, edges: [threshold / RUN_ENDS.slow, ...inner, threshold / RUN_ENDS.fast] };
+	const sprint = now.bests.find(({ seconds }) => seconds === SHORTEST_EFFORT_SECONDS.watts);
+	const top = Math.max(sprint?.output ?? 0, RIDE_ENDS.high * threshold);
+	return { zones, edges: [RIDE_ENDS.low * threshold, ...inner, top] };
+}

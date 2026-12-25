@@ -60,6 +60,7 @@ import {
 	readThresholdsInEffect,
 	readWeightHistory
 } from './contexts/analysis/application/queries/thresholds';
+import { readTimeMachine } from './contexts/analysis/application/queries/time-machine';
 import { readCurrentZones } from './contexts/analysis/application/queries/zones';
 import { readAerobicSignals } from './contexts/analysis/application/queries/aerobic-signals';
 import {
@@ -1104,6 +1105,8 @@ async function compose() {
 		progress: readProgress(bindings.recordingRepository, container.clock),
 		/** Fitness, fatigue and form from every sport's load added up per day, for the Athlete page. */
 		combinedProgress: readCombinedProgress(bindings.recordingRepository, container.clock),
+		/** A year of days, bests and thresholds, for the Time machine page. */
+		timeMachine: readTimeMachine(bindings.recordingRepository, thresholds, container.clock),
 		/** Latest all-sports fitness, fatigue and form for the Coach summary and Home. */
 		combinedForm: readCombinedForm(bindings.recordingRepository, container.clock),
 		activity: readActivity(bindings.recordingRepository),

@@ -1,6 +1,8 @@
 # Build "Compare": you against you
 
-Status: **planned** on 2026-12-24 against `main` at `b0ff17b`. Nothing in the app is built yet.
+Status: **built** on 2026-12-25 as the "Time machine" (`/time-machine`), the owner's name for it. The code is in
+`analysis/domain/compare.ts`, `analysis/application/queries/time-machine.ts` and `analysis/ui/time-machine/`; where this plan
+says "Compare" on screen, the app says "Time machine". Planned on 2026-12-24 against `main` at `b0ff17b`.
 Related contexts: `analysis` (almost all of the work), `app-shell` (one menu item).
 
 The owner asked for one page that joins three ideas: yourself in the past, a known climb or race, and how
