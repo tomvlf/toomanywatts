@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
@@ -218,7 +219,7 @@
 </script>
 
 <div class="workout-detail-page">
-	<a class="back" href={resolve('/library')}>Library</a>
+	<BackButton href={resolve('/library')} />
 	{#if workout === null}
 		<p role="status">Opening workout...</p>
 	{:else if !workout.ok}
@@ -424,9 +425,6 @@
 <style>
 	.workout-detail-page {
 		min-width: 0;
-	}
-	.back {
-		margin-bottom: 0.5rem;
 	}
 	.eyebrow {
 		margin: 0 0 0.35rem;

@@ -39,6 +39,18 @@ describe('main navigation', () => {
 		expect(isCurrent('/climbsx', '/climbs')).toBe(false);
 	});
 
+	it('marks the link a detail page belongs to', () => {
+		const owner = (pathname: string) =>
+			all.filter((item) => isCurrent(pathname, item.href)).map((item) => item.label);
+		expect(owner('/activity/abc')).toEqual(['Activities']);
+		expect(owner('/tracks/abc')).toEqual(['Activities']);
+		expect(owner('/workout/library:abc')).toEqual(['Library']);
+		expect(owner('/editor')).toEqual(['Library']);
+		expect(owner('/named-climbs/abc')).toEqual(['Climbs']);
+		expect(owner('/chat')).toEqual(['Settings']);
+		expect(isMoreCurrent('/named-climbs')).toBe(true);
+	});
+
 	it('marks More current only for pages that live in the More sheet', () => {
 		expect(isMoreCurrent('/athlete')).toBe(true);
 		expect(isMoreCurrent('/settings')).toBe(true);

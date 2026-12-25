@@ -206,6 +206,8 @@ deep. Advanced features live on secondary screens.
   the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
   returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this. Use it instead of writing
   another one.
+- Give a page that is not in the navigation `src/lib/ui/BackButton.svelte`, top left, and nothing else that
+  leads back. A sheet needs no code for Back: the layout closes it.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
@@ -569,7 +571,7 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 | Context                | Surfaces                                                                                         | Rules that matter most                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                             | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                         |
-| riding (via app-shell) | `/player` (The record)                                                                 | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect) |
+| riding (via app-shell) | `/player` (The record)                                                                           | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                            | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                       |
 | analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                           |

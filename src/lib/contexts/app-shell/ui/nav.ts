@@ -45,9 +45,21 @@ export const MORE_ITEMS: readonly NavItem[] = [
 	...NAV_FOOTER
 ];
 
-/** Home matches only itself; every other link also owns its sub-pages. */
+/** Pages outside the navigation, under the link they belong to. */
+const BELONGS: Readonly<Record<string, readonly string[]>> = {
+	'/library': ['/workout', '/editor'],
+	'/activities': ['/activity', '/tracks'],
+	'/climbs': ['/named-climbs'],
+	'/settings': ['/chat']
+};
+const within = (pathname: string, href: string) =>
+	pathname === href || pathname.startsWith(`${href}/`);
+
+/** Home matches only itself; every other link also owns its sub-pages and the pages under it. */
 export const isCurrent = (pathname: string, href: string) =>
-	href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+	href === '/'
+		? pathname === '/'
+		: [href, ...(BELONGS[href] ?? [])].some((owned) => within(pathname, owned));
 
 /** The More tab is current when the page lives in the More sheet. */
 export const isMoreCurrent = (pathname: string) =>

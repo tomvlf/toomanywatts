@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import '@fontsource-variable/albert-sans';
+	import { resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock } from '$lib/shared-kernel/units';
@@ -275,10 +277,17 @@
 	{@const word = rel === 'prev' ? 'Older' : 'Newer'}
 	{@const icon = rel === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
 	{#if link}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve (resolved by the page) -->
-		<a href={link.href} {rel} aria-label={`${word}: ${link.label}`} title={link.label}>
+		<!-- eslint-disable svelte/no-navigation-without-resolve (resolved by the page) -->
+		<a
+			href={link.href}
+			{rel}
+			data-sveltekit-replacestate
+			aria-label={`${word}: ${link.label}`}
+			title={link.label}
+		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{:else}
 		<button type="button" disabled aria-label={`No ${word.toLowerCase()} activity`}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
@@ -319,6 +328,7 @@
 			<p class="nothing">{nothing}</p>
 		{/if}
 	</div>
+	<div class="back"><BackButton href={resolve('/activities')} /></div>
 	{#if colors.length}
 		<div class="color" role="group" aria-label="Color the route by">
 			{#each colors as [name, label] (name)}
@@ -598,10 +608,20 @@
 	.strip p {
 		margin: 0 0 0.35rem;
 	}
-	.color {
+	.back {
 		position: absolute;
 		z-index: 2;
 		left: 10px;
+		top: 14px;
+	}
+	.wide .back {
+		left: 450px;
+		top: 22px;
+	}
+	.color {
+		position: absolute;
+		z-index: 2;
+		left: 62px;
 		top: 10px;
 		display: flex;
 		padding: 4px;
@@ -611,7 +631,7 @@
 	}
 	.color button {
 		min-height: 44px;
-		padding: 0 0.75rem;
+		padding: 0 0.5rem;
 		border: 0;
 		border-radius: 99px;
 		background: none;
@@ -672,6 +692,10 @@
 	}
 	/* The narrowest phones: the key stays on one line, clear of the route. */
 	@container sheet-page (max-width: 345px) {
+		.color button {
+			padding: 0 0.3rem;
+			font-size: 13px;
+		}
 		.key {
 			gap: 0 0.35rem;
 			padding: 0.3rem 0.5rem;

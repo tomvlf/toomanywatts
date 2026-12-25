@@ -44,6 +44,7 @@
 
 <dialog
 	class="panel"
+	data-in-address
 	aria-labelledby="{id}-panel-title"
 	closedby="any"
 	bind:this={dialog}

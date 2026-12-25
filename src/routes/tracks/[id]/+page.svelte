@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
@@ -36,6 +38,7 @@
 	let totals = $derived(track ? readTrackTotals(track) : null);
 </script>
 
+<BackButton href={resolve('/activities')} />
 <h1 class="visually-hidden">Track</h1>
 {#if missing}
 	<p role="alert">{missing}</p>
