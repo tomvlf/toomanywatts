@@ -11,6 +11,7 @@
 	import CalculationNotes from '$lib/contexts/analysis/ui/activity/CalculationNotes.svelte';
 	import MapSheet from '$lib/contexts/analysis/ui/activity/MapSheet.svelte';
 	import SheetDialog from '$lib/contexts/analysis/ui/activity/SheetDialog.svelte';
+	import SheetLinks, { type SheetLink } from '$lib/contexts/analysis/ui/activity/SheetLinks.svelte';
 	import SheetEffortRating from '$lib/contexts/analysis/ui/activity/SheetEffortRating.svelte';
 	import {
 		effortRows,
@@ -18,7 +19,9 @@
 		numberGroups,
 		sheetTotals
 	} from '$lib/contexts/analysis/ui/activity/sheet-numbers';
-	import { formatDateTime } from '$lib/shared-kernel/format';
+	import { formatDateTime, hours } from '$lib/shared-kernel/format';
+	import { formatClock } from '$lib/shared-kernel/units';
+	import { workoutTitles } from '$lib/planned-workout';
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { loadLand } from '../route-picture';
@@ -37,14 +40,45 @@
 	let picture = $state.raw<ActivityPicture | null>(null);
 	let land = $state.raw<Land | null>(null);
 	let failure = $state('');
+	let weekFailure = $state('');
 	/** Where an indoor ride took place on screen: "indoor on Mur du Loup". */
 	let course = $state('');
 	/** Uploading needs a connected account; without one there is nothing to press. */
 	let connected = $state(false);
 	let job = $state<Readonly<{ state: string; error: string | null }> | null>(null);
 
+	/** The planned workout this activity did and its week. A simulated one counts in neither. */
+	let belongsTo = $state.raw<readonly SheetLink[]>([]);
+	async function readBelongsTo(): Promise<readonly SheetLink[]> {
+		if (record.simulated || record.recordedAt == null) return [];
+		const week = await (await application()).activityWeek(record.id, record.recordedAt);
+		if (!week.ok) throw Error(week.error);
+		const { day, name, time, planned } = week.value;
+		const title = planned && (await workoutTitles([planned.workoutId])).get(planned.workoutId);
+		return [
+			...(planned && title
+				? [
+						{
+							name: `Planned: ${title}`,
+							value: hours(planned.minutes),
+							href: resolve('/workout/[id]', { id: planned.workoutId })
+						}
+					]
+				: []),
+			{ name, value: time, href: `${resolve('/calendar')}?day=${day}` }
+		];
+	}
+
 	$effect(() => {
 		let live = true;
+		void readBelongsTo().then(
+			(links) => {
+				if (live) belongsTo = links;
+			},
+			(error: unknown) => {
+				if (live) weekFailure = `Couldn’t read the week: ${String(error)}`;
+			}
+		);
 		void (async () => {
 			try {
 				const loaded = await loadActivity(detail);
@@ -112,6 +146,16 @@
 				: null
 		);
 	});
+	/** The climbs of an activity whose list shows its intervals or kilometres instead. */
+	const climbsApart = $derived(
+		picture?.rows?.rows.some(({ kind }) => kind === 'climb')
+			? []
+			: (picture?.climbs ?? []).map(({ id, name, durationMs }) => ({
+					name,
+					value: formatClock(durationMs === null ? null : durationMs / 1000),
+					href: resolve('/climbs/[id]', { id })
+				}))
+	);
 	const nothing = $derived(picture && !picture.series ? 'No samples' : null);
 </script>
 
@@ -146,7 +190,11 @@
 		return answer.ok ? { ok: true, value: answer.value[0] } : answer;
 	}}
 	{nothing}
+	climbHref={(id) => resolve('/climbs/[id]', { id })}
 >
+	{#snippet belongs()}
+		{#if belongsTo.length}<SheetLinks label="Belongs to" links={belongsTo} />{/if}
+	{/snippet}
 	{#snippet notices()}
 		{#if job?.state === 'failed'}
 			<p role="alert">
@@ -156,7 +204,7 @@
 		{:else if job}
 			<p role="status">Analyzing…</p>
 		{/if}
-		{#each [failure, ...(picture?.problems ?? [])].filter(Boolean) as problem (problem)}
+		{#each [failure, weekFailure, ...(picture?.problems ?? [])].filter(Boolean) as problem (problem)}
 			<p role="alert">{problem}</p>
 		{/each}
 	{/snippet}
@@ -179,6 +227,9 @@
 					upload={async (id) => (await integrations()).upload(id)}
 				/>
 			</SheetDialog>
+		{/if}
+		{#if climbsApart.length}
+			<SheetDialog label="Climbs"><SheetLinks label="Climbs" links={climbsApart} /></SheetDialog>
 		{/if}
 		{#if record.trackId}
 			<a class="pill" href={resolve('/tracks/[id]', { id: record.trackId })}>Open GPS track</a>

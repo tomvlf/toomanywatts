@@ -6,6 +6,7 @@ import { buildRoadOverview } from '$lib/contexts/coaching/application/queries/co
 import { buildPlanCalendar } from '$lib/contexts/coaching/application/queries/plan-calendar';
 import { recordedByDay } from '$lib/contexts/coaching/application/queries/read-coach-road';
 import { sportLabel, type CoachOverviewDto } from '$lib/contexts/coaching/application/dto';
+import { weekTime } from '$lib/contexts/coaching/application/queries/plan-calendar';
 import {
 	activitySize,
 	dayTarget,
@@ -13,7 +14,6 @@ import {
 	homeToday,
 	homeWeek,
 	lastActivity,
-	weekTime,
 	whenWord
 } from './home';
 

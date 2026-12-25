@@ -141,7 +141,14 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.locator('path.tmw-climb-start')).toHaveCount(1);
 	await expect(page.locator('path.tmw-climb-top')).toHaveCount(1);
 	await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(3);
-	await expect(page.getByText('Ridden once')).toBeVisible();
+	// Its one attempt opens the ride, whose climb leads back here.
+	const history = page.getByRole('table', { name: 'Climb attempts, newest first' });
+	await history.getByRole('link').click();
+	await expect(page).toHaveURL(/\/activity\/recording-a$/);
+	const climbRow = page.getByRole('group', { name: 'Climbs' }).getByRole('button');
+	await climbRow.click();
+	await page.getByRole('link', { name: 'Open climb' }).click();
+	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 
 	await seedClimbRides(page, [
 		{ id: 'climb-ride-b', recordingId: 'recording-b', startAt: 1_700_100_000_000, power: 220 }

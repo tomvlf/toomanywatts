@@ -172,6 +172,74 @@ test('the heatmap narrows to a sport and finds its way back after moving', async
 	await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
 });
 
+test('a tap on a road lists its rides, and Back from one returns to that road', async ({
+	page
+}) => {
+	await openEmpty(page);
+	await seedTracks(page, [
+		{ id: 'a', lng: 3.6, on: new Date(lastYear, 2, 10, 10) },
+		{ id: 'b', lng: 3.6, on: new Date(lastYear, 4, 5, 10) },
+		{ id: 'c', sport: 'run', lng: 3.6, on: new Date(lastYear, 5, 5, 10) }
+	]);
+	await page.evaluate(
+		async (at) => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction('analysis.recordings', 'readwrite');
+				tx.objectStore('analysis.recordings').put({
+					id: 'ride-b',
+					trackId: 'b',
+					sport: 'ride',
+					name: 'Evening loop',
+					recordedAt: at,
+					durationMinutes: 15
+				});
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		new Date(lastYear, 4, 5, 10).getTime()
+	);
+	await page.reload();
+	await expect.poll(() => drawn(page)).toBeGreaterThan(100);
+	// The street opens in the middle of the map beside the words.
+	const map = page.getByRole('application', { name: 'Map of your roads' });
+	const box = (await map.boundingBox())!;
+	const street = { x: (Math.min(380, box.width * 0.3) + box.width - 32) / 2, y: box.height / 2 };
+	const road = page.getByRole('dialog', { name: 'On this road' });
+	await map.click({ position: street });
+	const rows = road.getByRole('link');
+	await expect(rows).toHaveCount(3);
+	await expect(rows.nth(0)).toContainText('Run');
+	await expect(rows.nth(1)).toContainText('Evening loop');
+	await expect(road.getByText('3 activities')).toBeVisible();
+	await rows.nth(1).click();
+	await expect(page).toHaveURL(/\/activity\/ride-b$/);
+	await page.goBack();
+	await expect(rows).toHaveCount(3);
+	await page.keyboard.press('Escape');
+	await expect(road).toBeHidden();
+
+	// Beside every road there is nothing; in the first month only its own ride.
+	await map.click({ position: { x: street.x + 200, y: street.y } });
+	await expect(road.getByText('No activities here')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByRole('slider').press('Home');
+	await map.click({ position: street });
+	await expect(rows).toHaveCount(1);
+	await page.keyboard.press('Escape');
+
+	// The keyboard asks about the middle of the map.
+	await map.focus();
+	await page.keyboard.press('Enter');
+	await expect(road).toBeVisible();
+});
+
 /** How many pixels wide the drawn roads are, from the most western to the most eastern one. */
 async function spread(page: Page) {
 	const photo = await page.locator('.map').screenshot({

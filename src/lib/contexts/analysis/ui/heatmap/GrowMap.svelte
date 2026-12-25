@@ -33,6 +33,9 @@
 		home,
 		tiles = null,
 		moved = $bindable(false),
+		resume = null,
+		mark = null,
+		ontap,
 		onfail
 	}: {
 		/** Null when it could not start; the page closes it. */
@@ -52,6 +55,12 @@
 		tiles?: TileLayerDto | null;
 		/** Whether the athlete moved the map away from where it opened. */
 		moved?: boolean;
+		/** Where the athlete left the map; it opens there instead of at home. */
+		resume?: MapView | null;
+		/** The road asked about, on the world square. */
+		mark?: Readonly<{ x: number; y: number }> | null;
+		/** A press on the map, on the world square, with a finger's width there. */
+		ontap?: (x: number, y: number, reach: number) => void;
 		onfail: (reason: string) => void;
 	} = $props();
 
@@ -66,6 +75,8 @@
 	/** Rest between two pictures while the map moves. */
 	const PAUSE_MS = 60;
 	const FLIGHT_MS = 420;
+	/** How far beside a road a finger may land, in CSS pixels. */
+	const FINGER_PX = 14;
 	/** The map asks for tiles once it stood still this long. */
 	const REST_MS = 150;
 
@@ -73,6 +84,7 @@
 	let landCanvas: HTMLCanvasElement;
 	let tilesCanvas = $state<HTMLCanvasElement>();
 	let linesCanvas: HTMLCanvasElement;
+	let ring = $state<HTMLElement>();
 	let size: MapSize = { width: 0, height: 0 };
 	let view: MapView | null = null;
 	let square: HTMLCanvasElement | null = null;
@@ -111,6 +123,10 @@
 			paintQueued = 0;
 			if (!view || !size.width) return;
 			place(landCanvas, landPlace(view, size));
+			if (ring && mark) {
+				const [x, y] = [(mark.x - view.x) * view.scale, (mark.y - view.y) * view.scale];
+				ring.style.transform = `translate(${x + size.width / 2}px, ${y + size.height / 2}px)`;
+			}
 			const under = ground?.place(view, size);
 			if (under && tilesCanvas) place(tilesCanvas, under);
 			if (!drawn) return;
@@ -196,7 +212,16 @@
 	const moves = {
 		pan: (dx: number, dy: number) => byHand((now) => panBy(now, dx, dy, size, MAX_SCALE)),
 		zoom: (factor: number, point = { x: size.width / 2, y: size.height / 2 }) =>
-			byHand((now) => zoomAt(now, factor, point, size, MAX_SCALE))
+			byHand((now) => zoomAt(now, factor, point, size, MAX_SCALE)),
+		tap: (point = { x: size.width / 2, y: size.height / 2 }) => {
+			if (!view || !home) return;
+			const { x, y, scale } = view;
+			ontap?.(
+				x + (point.x - size.width / 2) / scale,
+				y + (point.y - size.height / 2) / scale,
+				FINGER_PX / scale
+			);
+		}
 	};
 	export const zoomIn = () => moves.zoom(ZOOM_STEP);
 	export const zoomOut = () => moves.zoom(1 / ZOOM_STEP);
@@ -215,7 +240,10 @@
 	function open() {
 		if (home === undefined || !size.width) return;
 		if (home === null) look(NOWHERE);
-		else if (!moved || !view) show(home, true);
+		else if (resume && !view) {
+			moved = true;
+			look(clampView(resume, size, MAX_SCALE));
+		} else if (!moved || !view) show(home, true);
 		else look(clampView(view, size, MAX_SCALE));
 	}
 
@@ -275,6 +303,10 @@
 		open();
 	});
 	$effect(() => {
+		void [mark, ring];
+		paint();
+	});
+	$effect(() => {
 		void [roads, details, known, shown];
 		void draw();
 	});
@@ -287,12 +319,14 @@
 	bind:this={frame}
 	role="application"
 	aria-label="Map of your roads"
+	aria-keyshortcuts="Enter"
 	tabindex={home ? 0 : -1}
 	data-tiles={tilesDrawn}
 >
 	<canvas bind:this={landCanvas} aria-hidden="true"></canvas>
 	{#if tiles}<canvas bind:this={tilesCanvas} aria-hidden="true"></canvas>{/if}
 	<canvas class="lines" bind:this={linesCanvas} hidden={!home} aria-hidden="true"></canvas>
+	{#if mark}<i class="ring" bind:this={ring}></i>{/if}
 </div>
 {#if tiles && home}
 	<p class="credit">
@@ -324,6 +358,18 @@
 		left: 0;
 		transform-origin: 0 0;
 		visibility: hidden;
+		pointer-events: none;
+	}
+	.ring {
+		position: absolute;
+		top: -14px;
+		left: -14px;
+		box-sizing: border-box;
+		width: 28px;
+		height: 28px;
+		border: 4px solid var(--heatmap-ink);
+		border-radius: 50%;
+		box-shadow: 0 0 0 2px var(--heatmap-land-1);
 		pointer-events: none;
 	}
 	.lines[hidden] {

@@ -80,6 +80,9 @@ export type {
 export { DETAIL_SCALE, piecesIn } from '../domain/terrain/heatmap-detail';
 /** Drawing those roads as they were at one month, in a worker. */
 export type { GrowColours, GrowRenderer } from '../domain/terrain/heatmap-grow';
+/** The spot on the map a tap asks about, and the activities found there. */
+export { spotAt, type RoadSpot } from '../domain/terrain/roads-nearby';
+export type { ActivityOnRoad } from './use-cases/terrain/FindActivitiesOnRoad';
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{

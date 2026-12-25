@@ -4,7 +4,8 @@ import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/do
 import type {
 	NamedClimbAttemptRepository,
 	NamedClimbCatalogPort,
-	NamedClimbCatalogEntry
+	NamedClimbCatalogEntry,
+	RecordingRepository
 } from '../../domain/ports';
 import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 
@@ -12,6 +13,8 @@ import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 export type NamedClimbAttemptDto = Readonly<{
 	id: ID;
 	trackId: ID;
+	/** The activity it was ridden in; null when only the track is left. */
+	activityId: ID | null;
 	/** When the ride started; null when its track is gone or never had a start time. */
 	dateMs: number | null;
 	startIdx: number;
@@ -57,6 +60,10 @@ export type NamedClimbDependencies = Readonly<{
 	trackStarts: TrackStartReader;
 	tracks: TrackRepository;
 }>;
+
+/** One named climb's page also reads which activity each track belongs to. */
+export type NamedClimbDetailDependencies = NamedClimbDependencies &
+	Readonly<{ recordings: Pick<RecordingRepository, 'summaries'> }>;
 
 /**
  * The start of every given track, from one read of the start times; only a track missing
@@ -138,7 +145,7 @@ export const getNamedClimbs =
 
 /** One catalog climb and all of its stored passes, newest first and undated ones last. */
 export const getNamedClimb =
-	(deps: NamedClimbDependencies) =>
+	(deps: NamedClimbDetailDependencies) =>
 	async (id: ID): Promise<Result<NamedClimbDetailDto | null>> => {
 		const catalog = await deps.catalog.list();
 		if (!catalog.ok) return catalog;
@@ -153,9 +160,15 @@ export const getNamedClimb =
 			rides.map((ride) => ride.trackId)
 		);
 		if (!dates.ok) return dates;
+		const activities = new Map(
+			(await deps.recordings.summaries()).flatMap((row) =>
+				row.trackId ? [[row.trackId, row.id] as const] : []
+			)
+		);
 		const details: NamedClimbAttemptDto[] = rides.map((ride) => ({
 			id: ride.id,
 			trackId: ride.trackId,
+			activityId: activities.get(ride.trackId) ?? null,
 			dateMs: dates.value.get(ride.trackId) ?? null,
 			startIdx: ride.startIdx,
 			endIdx: ride.endIdx,

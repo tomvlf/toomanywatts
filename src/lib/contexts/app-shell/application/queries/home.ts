@@ -199,12 +199,6 @@ export const homeWeek = (week: PlanCalendarWeek, road: RoadOverview | null): rea
 	});
 };
 
-/** The week's time: done, and of how much when something was planned. */
-export function weekTime(week: PlanCalendarWeek): string {
-	const done = hours(week.done.count ? week.done.minutes : 0);
-	return week.planned.count ? `${done} of ${hours(week.planned.minutes)}` : done;
-}
-
 /** What a tap on a day opens; `ask` is a day whose planned session has no recording. */
 export type HomeDayTarget =
 	| Readonly<{ kind: 'activity' | 'workout'; id: ID }>

@@ -76,8 +76,39 @@ describe('listenToMoves', () => {
 
 	it('leaves other keys and browser shortcuts alone', () => {
 		expect(send(node, 'keydown', { key: 'a' }).defaultPrevented).toBe(false);
+		expect(send(node, 'keydown', { key: 'Enter' }).defaultPrevented).toBe(false);
 		expect(send(node, 'keydown', { key: '+', ctrlKey: true }).defaultPrevented).toBe(false);
 		expect(zoom).not.toHaveBeenCalled();
+	});
+
+	it('taps where a finger went down and up in place, a little tremble included', () => {
+		const tap = vi.fn();
+		stop();
+		listenToMoves(node as unknown as HTMLElement, { pan, zoom, tap });
+		send(node, 'pointerdown', at(1, 10, 10));
+		send(node, 'pointermove', at(1, 12, 13));
+		send(node, 'pointerup', at(1, 12, 13));
+		expect(tap.mock.calls).toEqual([[{ x: 10, y: 10 }]]);
+		expect(pan).not.toHaveBeenCalled();
+		send(node, 'keydown', { key: 'Enter' });
+		expect(tap.mock.calls[1]).toEqual([]);
+	});
+
+	it('does not tap after a drag, a pinch or a cancelled press', () => {
+		const tap = vi.fn();
+		stop();
+		listenToMoves(node as unknown as HTMLElement, { pan, zoom, tap });
+		send(node, 'pointerdown', at(1, 10, 10));
+		send(node, 'pointermove', at(1, 40, 10));
+		send(node, 'pointermove', at(1, 10, 10));
+		send(node, 'pointerup', at(1, 10, 10));
+		send(node, 'pointerdown', at(1, 10, 10));
+		send(node, 'pointerdown', at(2, 60, 10));
+		send(node, 'pointerup', at(2, 60, 10));
+		send(node, 'pointerup', at(1, 10, 10));
+		send(node, 'pointerdown', at(1, 10, 10));
+		send(node, 'pointercancel', at(1, 10, 10));
+		expect(tap).not.toHaveBeenCalled();
 	});
 
 	it('stops listening', () => {

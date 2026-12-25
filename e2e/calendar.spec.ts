@@ -282,6 +282,50 @@ test('the keyboard moves one tab stop, and Enter chooses', async ({ page }) => {
 });
 
 // Unlink arrives with phase 4 (changing the plan); the case stays, skipped until then.
+test('a done workout opens its ride, which leads to the workout and back to its week', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await openSeeded(page);
+	// The seeded sessions name no workout of the library; this one has to lead somewhere.
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('tmw');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const tx = db.transaction('coaching.plan', 'readwrite');
+		const plans = tx.objectStore('coaching.plan');
+		const read = plans.get('cal-plan');
+		read.onsuccess = () => {
+			for (const session of read.result.weeks[0].sessions)
+				if (session.completedBy?.recordingId === 'cal-ride')
+					session.workoutId = 'library:sweet_spot_3x12min-3min_90pct_60min';
+			plans.put(read.result);
+		};
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	await day(page, 'Monday 14 December: Easy ride, 55 min, done').click();
+	await page
+		.getByRole('region', { name: /Monday,? 14 December 2026/ })
+		.getByRole('link', { name: 'Easy ride' })
+		.click();
+	await expect(page).toHaveURL(/\/activity\/cal-ride$/);
+	const belongs = page.getByRole('list', { name: 'Belongs to' });
+	await expect(belongs.getByRole('link', { name: /^Planned: / })).toHaveAttribute(
+		'href',
+		/\/workout\//
+	);
+	await belongs.getByRole('link', { name: /^This week .+ of / }).click();
+	await expect(page).toHaveURL(/\/calendar\?day=2026-12-14$/);
+	await expect(page.getByRole('region', { name: /Monday,? 14 December 2026/ })).toBeVisible();
+});
+
 test('a session the coach paired by day can be unlinked and reopens', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await openSeeded(page);
