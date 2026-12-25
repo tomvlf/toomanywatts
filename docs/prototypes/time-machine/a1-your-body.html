@@ -22,6 +22,9 @@
 			.says .more {
 				max-width: 9rem;
 			}
+			.sport.who {
+				top: calc(0.6rem + 52px);
+			}
 			.part {
 				position: absolute;
 				display: grid;
@@ -57,6 +60,9 @@
 				vertical-align: middle;
 			}
 			@media (min-width: 1000px) {
+				.sport.who {
+					top: calc(1.5rem + 52px);
+				}
 				.part {
 					padding: 0.7rem 1.2rem;
 					border-radius: 22px;
@@ -97,37 +103,43 @@
 					kit: '#6a56c8',
 					kit2: '#46319d',
 					body: '#fbdcc0',
-					shade: '#f0c3a1',
+					shade: '#f5cfb1',
 					shade2: '#cf9672',
-					muscle: '#f3cba9',
 					hair: '#3b2a4a',
 					full: '#fbb13c',
 					heart: '#f0533f'
 				};
 				/** Half a body, the viewer's left, in a drawing 200 wide and 440 high. */
-				const LEG =
-					'M64 200C55 226 57 262 67 298C69 306 67 312 66 320C60 342 67 366 75 392H88C90 370 98 346 92 322C90 314 91 306 92 299C97 275 100 245 99.5 212z';
-				const ARM =
-					'M66 84C52 84 46 95 45 110C44 124 40 136 39 150C35 163 34 178 36 196H45C49 181 54 168 54 153C58 141 62 130 66 118z';
-				const TORSO =
-					'M88 72C80 78 70 81 62 85L61 118C62 138 69 152 68.5 170C68 184 63 192 62 206H138C137 192 132 184 131.5 170C131 152 138 138 139 118L138 85C130 81 120 78 112 72Q100 82 88 72z';
-				/** The muscles of a leg: thigh, then calf and shin. */
-				const MUSCLES = [
-					'M80 206C69 230 69 268 78 292C88 268 91 230 80 206z',
-					'M65 206C57 234 60 270 70 297C75 288 73 272 69 258C66 242 66 222 65 206z',
-					'M93 250C85 260 82 278 84 292C87 301 94 297 95 288C97 274 96 260 93 250z',
-					'M97 216C89 228 90 240 95 250C99 240 100 228 97 216z',
-					'M90 320C84 334 86 352 90 366C97 350 97 334 90 320z',
-					'M68 321C61 336 64 354 71 369C74 352 73 336 68 321z',
-					'M78 322C73 338 75 360 81 380C84 360 83 338 78 322z'
-				];
+				const SHAPES = {
+					man: {
+						leg: 'M64 200C55 226 57 262 67 298C69 306 67 312 66 320C60 342 67 366 75 392H88C90 370 98 346 92 322C90 314 91 306 92 299C97 275 100 245 99.5 212z',
+						arm: 'M66 84C52 84 46 95 45 110C44 124 40 136 39 150C35 163 34 178 36 196H45C49 181 54 168 54 153C58 141 62 130 66 118z',
+						torso:
+							'M88 72C80 78 70 81 62 85L61 118C62 138 69 152 68.5 170C68 184 63 192 62 206H138C137 192 132 184 131.5 170C131 152 138 138 139 118L138 85C130 81 120 78 112 72Q100 82 88 72z',
+						chest: 'M69 123C76 132 91 131 97 124M131 123C124 132 109 131 103 124',
+						face: 'M81 26C80 44 82 52 89 59Q100 68 111 59C118 52 120 44 119 26z',
+						hip: 62.5,
+						hand: 0
+					},
+					woman: {
+						leg: 'M61 200C51 226 57 264 69 298C71 306 69 312 68 320C63 342 70 366 77 392H88C90 370 97 346 92 322C90 314 91 306 92 299C97 275 100 245 99.5 212z',
+						arm: 'M72 86C58 85 52 95 51 110C50 124 46 136 45 150C42 163 40 178 41 196H49C52 181 56 168 57 153C60 141 65 130 70 118z',
+						torso:
+							'M89 72C82 78 74 82 67 86L66 116C67 138 75 150 74 166C72 182 62 192 60 206H140C138 192 128 182 126 166C125 150 133 138 134 116L133 86C126 82 118 78 111 72Q100 82 89 72z',
+						chest: 'M69 118C70 134 92 136 98 122M131 118C130 134 108 136 102 122',
+						face: 'M82 26C81 43 84 52 91 60Q100 67.5 109 60C116 52 119 43 118 26z',
+						hip: 59,
+						hand: 4.5
+					}
+				};
+				let who = new URLSearchParams(location.search).get('body') === 'woman' ? 'woman' : 'man';
 				const line = (d, color, width, opacity = 1) =>
 					`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
 				const fill = (d, color, more = '') => `<path d="${d}" fill="${color}" ${more}/>`;
 				const mirror = (inner) =>
 					`${inner}<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
 				const leg = (ride) => {
-					const muscles = MUSCLES.map((d) => `<path d="${d}"/>`).join('');
+					const { leg: LEG, hip } = SHAPES[who];
 					const hem = ride ? 250 : 236;
 					const sock = ride ? 358 : 374;
 					const shoe = ride
@@ -139,19 +151,18 @@
 							line('M75 388L87 391M87 388L74 392M72 395L88 396M89 392L70 397', '#fff', 1.5);
 					return `${fill(LEG, C.body)}<g clip-path="url(#leg)">
 						${line('M99 206C99 250 95 280 92 299C90 312 92 318 93 324C97 346 90 372 88 392', C.shade, 9)}
-						<g fill="${C.muscle}">${muscles}</g>
-						${line('M76 214C71 232 71 262 76 282M65 222C61 240 63 262 68 280M92 260C88 268 87 280 88 288M90 328C88 338 88 346 90 354M68 330C66 338 67 346 69 354', '#fff', 1.5, 0.55)}
-						<ellipse cx="79" cy="307" rx="8.5" ry="9.5" fill="${C.body}"/>${line('M72 303C73 313 85 313 87 303M75 317Q79 320 84 317', C.shade2, 1.8)}
+						${line('M73 309Q79 315 86 309', C.shade2, 1.6)}
 						<path d="M50 ${sock}H110V400H50z" fill="#fff"/><path d="M50 ${sock}H110V${sock + 5}H50z" fill="${C.kit}"/>
 						${line(`M92 ${sock + 8}C91 380 89 386 88 392`, C.floor, 5, 0.6)}
 						${
 							ride
-								? `<path d="M50 190H110V${hem}H50z" fill="${C.kit2}"/>${line('M78 212C72 224 71 234 72 244M66 214C62 226 61 234 61 244M96 226C91 234 90 238 91 244', C.kit, 2, 0.8)}<path d="M50 ${hem - 9}H110V${hem}H50z" fill="${C.kit}"/>`
+								? `<path d="M50 190H110V${hem}H50z" fill="${C.kit2}"/><path d="M50 ${hem - 9}H110V${hem}H50z" fill="${C.kit}"/>`
 								: ''
-						}</g>${ride ? '' : fill(`M62.5 204H100V222L98 ${hem}Q76 ${hem + 5} 54 ${hem - 2}z`, C.kit2) + line(`M63 210L57 ${hem - 3}`, '#fff', 3, 0.9)}${shoe}`;
+						}</g>${ride ? '' : fill(`M${hip} 204H100V222L98 ${hem}Q76 ${hem + 5} ${hip - 8.5} ${hem - 2}z`, C.kit2) + line(`M${hip + 0.5} 210L${hip - 5.5} ${hem - 3}`, '#fff', 3, 0.9)}${shoe}`;
 				};
 				const arm = (ride) => {
-					const cuff = ride ? 138 : 0;
+					const { arm: ARM, hand: dx } = SHAPES[who];
+					const cuff = 138;
 					const fingers = 'M36.5 206L35 218M39.5 208L38.5 222M42.5 208L42 221M45.5 206L45.5 217';
 					const hand =
 						line(fingers, C.body, 3.6) +
@@ -160,25 +171,24 @@
 							'M36 192H45C48 198 48 204 47 209H35C33 204 34 198 36 192z',
 							ride ? C.kit2 : C.body
 						);
-					return `${hand}${fill(ARM, C.body)}<g clip-path="url(#arm)">
-						${line('M66 112C60 132 55 146 54 156C53 170 48 184 45 198', C.shade, 7)}
-						${line('M48 118C45 130 46 140 50 146M44 156C40 166 39 176 40 184M41 150Q46 154 52 150', C.shade2, 1.8)}
+					return `<g transform="translate(${dx} 0)">${hand}</g>${fill(ARM, C.body)}<g clip-path="url(#arm)">
+						${line('M66 112C60 132 55 146 54 156C53 170 48 184 45 198', C.shade, 7 + dx / 2)}
+						${line('M43 152Q47 155 51 152', C.shade2, 1.6)}
 						${
 							ride
 								? `<path d="M30 80H70V${cuff}H30z" fill="${C.kit}"/>${line('M66 92C59 104 59 116 59 128', C.kit2, 6, 0.4)}<path d="M30 ${cuff - 8}H70V${cuff}H30z" fill="#fff"/>`
-								: line('M50 92C46 104 50 116 56 118', C.shade2, 1.8)
+								: ''
 						}</g>`;
 				};
 				const head = (ride) => `
-					${fill('M89 50H111V70C114 76 122 79 130 82H70C78 79 86 76 89 70z', C.body)}
+					${fill('M89 50H111V70C112 75 116 78 120 82H80C84 78 88 75 89 70z', C.body)}
 					${fill('M89 56C94 66 106 66 111 56V66C106 72 94 72 89 66z', C.shade)}
-					${line('M92 66L97 77M108 66L103 77', C.shade2, 1.8)}
 					${mirror(`<ellipse cx="80" cy="41" rx="4" ry="6.5" fill="${C.body}"/>${line('M79 38Q82 41 80 45', C.shade2, 1.5)}`)}
-					${fill('M81 26C80 44 82 52 89 59Q100 68 111 59C118 52 120 44 119 26z', C.body)}
-					${fill('M111 59C118 52 120 44 119 26H114C115 44 112 54 102 63.5Q107 63 111 59z', C.shade)}
-					${line('M87 36Q91 33.5 95 35.5M105 35.5Q109 33.5 113 36', C.ink, 2)}
-					<circle cx="91.5" cy="41" r="2" fill="${C.ink}"/><circle cx="108.5" cy="41" r="2" fill="${C.ink}"/>
-					${line('M101 41L103 49Q100 51 98 49.5', C.shade2, 1.8)}${line('M94.5 55Q100 59 105.5 55', C.heart, 2)}
+					${fill(SHAPES[who].face, C.body)}
+					
+					${who === 'woman' ? line('M87.5 35Q91 32 95 34M105 34Q109 32 112.5 35', C.ink, 1.4) : line('M87 36Q91 33.5 95 35.5M105 35.5Q109 33.5 113 36', C.ink, 2)}
+					<circle cx="91.5" cy="41" r="2" fill="${C.ink}"/><circle cx="108.5" cy="41" r="2" fill="${C.ink}"/>${who === 'woman' ? line('M88 41Q89 38.3 92 38.4M112 41Q111 38.3 108 38.4M88 41L86.8 40M112 41L113.2 40', C.ink, 1.3) : ''}
+					${line('M101 41L103 49Q100 51 98 49.5', C.shade2, 1.8)}${line('M94.5 55Q100 59 105.5 55', C.heart, who === 'woman' ? 2.8 : 2)}
 					${
 						ride
 							? `${line('M82 32C82 46 88 56 96 64M118 32C118 46 112 56 104 64', C.ink, 1.3)}
@@ -189,12 +199,17 @@
 							: `${fill('M79 38C74 4 126 4 121 38C119 32 118 28 115 25Q100 30 85 25C82 28 81 32 79 38z', C.hair)}
 								${line('M80 28Q100 19 120 28', C.full, 5)}`
 					}`;
+				/** Her ponytail, over the shoulder. */
+				const tail = () =>
+					who === 'woman'
+						? fill('M85 56C73 64 69 84 74 110C84 102 90 84 91 67z', C.hair) +
+							line('M84.5 63L91 67', C.full, 3.5)
+						: '';
 				const torso = (ride) => `
 					<g clip-path="url(#torso)">
-						${fill(TORSO, C.kit)}
+						${fill(SHAPES[who].torso, C.kit)}
 						${line('M139 112C138 138 130 152 131 170C131 184 137 192 138 206', C.kit2, 12, 0.45)}
-						${line('M67 122C74 134 92 132 98 124M133 122C126 134 108 132 102 124', C.kit2, 2.2, 0.55)}
-						${line('M68 140L75 144M69 149L76 153M132 140L125 144M131 149L124 153M84 142C82 152 82 160 84 166M116 142C118 152 118 160 116 166', C.kit2, 2, 0.45)}
+						${line(SHAPES[who].chest, C.kit2, 2, 0.45)}
 						<path d="M50 172Q100 180 150 172V186Q100 194 50 186z" fill="#fff" opacity=".92"/>
 						${ride ? '<path d="M50 200Q100 208 150 200V210H50z" fill="' + C.kit2 + '"/>' : ''}
 						${ride ? line('M100 78V202', C.kit2, 2) : ''}
@@ -208,6 +223,7 @@
 				/** You, standing on the scales, dressed for the sport. */
 				const body = () => {
 					const ride = P.ride();
+					const { leg: LEG, arm: ARM, torso: TORSO, hip, hand } = SHAPES[who];
 					const kg = A.held()?.kg ?? null;
 					const turn = kg === null ? 0 : ((kg - 70) / 50) * 90;
 					const ticks = [-60, -30, 0, 30, 60]
@@ -220,10 +236,11 @@
 						<path d="M79 426a21 21 0 0 1 42 0z" fill="#fff"/><g transform="translate(0 9)" stroke="${C.ink}" stroke-width="1.5">${ticks}</g>
 						<path d="M100 425V410" stroke="${C.heart}" stroke-width="2.5" stroke-linecap="round" transform="rotate(${n1(turn)} 100 425)"/>
 						${mirror(leg(ride))}
-						${ride ? fill('M64 202H136V214Q116 214 100 226Q84 214 64 214z', C.kit2) : ''}
+						${ride ? fill(`M${hip + 1} 202H${199 - hip}V214Q116 214 100 226Q84 214 ${hip + 1} 214z`, C.kit2) : ''}
 						${head(ride)}
 						${ride ? mirror(arm(ride)) + torso(ride) : torso(ride) + mirror(arm(ride))}
-						<path d="M153 186H166V193H153z" fill="${C.ink}"/><rect x="154" y="184" width="10" height="11" rx="3" fill="${C.ink}"/><rect x="156" y="186.5" width="6" height="6" rx="1.5" fill="${C.full}"/>
+						${tail()}
+						<g transform="translate(${-hand} 0)"><path d="M153 186H166V193H153z" fill="${C.ink}"/><rect x="154" y="184" width="10" height="11" rx="3" fill="${C.ink}"/><rect x="156" y="186.5" width="6" height="6" rx="1.5" fill="${C.full}"/></g>
 						${fill('M118 128C106 120 103 114 103 108A8 8 0 0 1 118 105A8 8 0 0 1 133 108C133 114 130 120 118 128z', C.heart)}${line('M108 108Q108 104 112 103.5', '#fff', 2, 0.8)}`;
 				};
 				const draw = () => {
@@ -290,6 +307,28 @@
 					});
 					$('#lines').innerHTML = lines;
 					$('.panel').innerHTML = P.zoneTable();
+				};
+				const icon = (d) =>
+					`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+				const WHO = {
+					woman: ['Woman', 'M17.5 8.5a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0M12 14v7.5M8.5 18h7'],
+					man: ['Man', 'M15.5 14a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0M14 10l6-6M15 4h5v5']
+				};
+				$('.art').insertAdjacentHTML(
+					'beforeend',
+					`<div class="sport who" role="group" aria-label="Body">${Object.entries(WHO)
+						.map(
+							([id, [name, d]]) =>
+								`<button type="button" data-who="${id}" aria-label="${name}" aria-pressed="${id === who}">${icon(d)}</button>`
+						)
+						.join('')}</div>`
+				);
+				$('.who').onclick = ({ target }) => {
+					const b = target.closest('[data-who]');
+					if (!b) return;
+					who = b.dataset.who;
+					[...$('.who').children].forEach((x) => x.setAttribute('aria-pressed', x === b));
+					draw();
 				};
 				P.start(draw);
 			}
