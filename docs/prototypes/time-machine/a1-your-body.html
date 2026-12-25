@@ -10,11 +10,12 @@
 		<style>
 			:root {
 				--share: 0.74;
-				--on-art: #24164f;
+				--on-art: #0d3338;
+				--art: #d3ebe7;
 			}
 			.art {
 				min-height: 440px;
-				background: #dcd5f8;
+				background: var(--art);
 			}
 			.says h1 {
 				max-width: 62%;
@@ -34,10 +35,10 @@
 				padding: 0.4rem 0.9rem;
 				border-radius: 18px;
 				background: #fff;
-				color: #24164f;
+				color: var(--on-art);
 				text-align: left;
 				line-height: 1.2;
-				box-shadow: 0 6px 18px rgb(36 22 79 / 0.16);
+				box-shadow: 0 6px 18px rgb(16 24 40 / 0.16);
 			}
 			.part b {
 				font-size: 1.5rem;
@@ -96,16 +97,31 @@
 			{
 				const { $, n1 } = A;
 				const [svg, says, parts] = ['#scene', '.says', '#parts'].map((s) => $(s));
+				/** Each has a picture and clothes of their own; skin, shoes, heart and watch are shared. */
+				const LOOKS = {
+					man: {
+						sky: '#d3ebe7',
+						far: '#b7dcd7',
+						floor: '#99cbc5',
+						ink: '#0d3338',
+						kit: '#1d8388',
+						kit2: '#0f565f',
+						hair: '#3a2e2a'
+					},
+					woman: {
+						sky: '#dcd5f8',
+						far: '#cbc1f4',
+						floor: '#b8acef',
+						ink: '#24164f',
+						kit: '#6a56c8',
+						kit2: '#46319d',
+						hair: '#3b2a4a'
+					}
+				};
 				const C = {
-					floor: '#b8acef',
-					far: '#cbc1f4',
-					ink: '#24164f',
-					kit: '#6a56c8',
-					kit2: '#46319d',
 					body: '#fbdcc0',
 					shade: '#f5cfb1',
 					shade2: '#cf9672',
-					hair: '#3b2a4a',
 					full: '#fbb13c',
 					heart: '#f0533f'
 				};
@@ -244,6 +260,9 @@
 						${fill('M118 128C106 120 103 114 103 108A8 8 0 0 1 118 105A8 8 0 0 1 133 108C133 114 130 120 118 128z', C.heart)}${line('M108 108Q108 104 112 103.5', '#fff', 2, 0.8)}`;
 				};
 				const draw = () => {
+					Object.assign(C, LOOKS[who]);
+					document.documentElement.style.setProperty('--art', C.sky);
+					document.documentElement.style.setProperty('--on-art', C.ink);
 					const [w, h] = [svg.clientWidth, svg.clientHeight];
 					const wide = w > 700;
 					const main = P.main();
