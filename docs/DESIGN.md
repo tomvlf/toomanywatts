@@ -661,8 +661,8 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 ## Month and day: the calendar page
 
 `/calendar` follows prototype 1, "Month and day", of `docs/prototypes/calendar/`
-(`1-month-and-day.html`), chosen by the owner from ten; the build plan is
-`proposals/calendar-month-and-day/README.md`. Where it and the rest of this document disagree,
+(`1-month-and-day.html`), chosen by the owner from ten; how it was built and checked is recorded in
+`proposals/calendar-month-and-day/HAND-OVER.md`. Where it and the rest of this document disagree,
 this section wins, for this page only.
 
 **Layout.** The page answers one question: what does this month ask of me? One month as a grid of
