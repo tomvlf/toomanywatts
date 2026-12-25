@@ -1,0 +1,215 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Your year</title>
+		<link rel="stylesheet" href="tm.css" />
+		<style>
+			:root {
+				--share: 0.6;
+				--on-art: #17313f;
+			}
+			.art {
+				background: #cfe6ee;
+			}
+			.drag {
+				position: absolute;
+				inset: 38% 0 0;
+				cursor: ew-resize;
+			}
+			.months {
+				position: absolute;
+				inset: auto 0 0;
+				padding: 0.35rem 0;
+				background: #17313f;
+				color: #dcebf0;
+				font-size: 0.875rem;
+				font-weight: 500;
+				text-align: center;
+				pointer-events: none;
+			}
+			.months p {
+				display: grid;
+				grid-template-columns: repeat(12, 1fr);
+			}
+			.months .on {
+				color: #fff;
+				font-weight: 800;
+				text-decoration: underline;
+				text-decoration-thickness: 3px;
+				text-underline-offset: 4px;
+			}
+			.pin {
+				position: absolute;
+				padding: 0 0.7rem;
+				border-radius: 99px;
+				background: #17212b;
+				color: #fff;
+				font-weight: 700;
+				line-height: 30px;
+				white-space: nowrap;
+				pointer-events: none;
+			}
+			td svg,
+			th svg {
+				display: inline-block;
+				width: 52px;
+				height: 38px;
+				margin-right: 0.7rem;
+				border-radius: 9px;
+				vertical-align: middle;
+			}
+			.hold {
+				margin-top: 0.25rem;
+			}
+			@media (min-width: 1000px) {
+				.months {
+					font-size: 1rem;
+					padding: 0.5rem 0;
+				}
+				.art {
+					--share: 1;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="art">
+				<svg id="scene" aria-hidden="true"></svg>
+				<div class="says" aria-live="polite"></div>
+				<div class="drag"></div>
+				<span class="pin" aria-hidden="true"></span>
+				<div class="months" aria-hidden="true"></div>
+			</section>
+			<section class="panel">
+				<div id="quick"></div>
+				<div id="tabs"></div>
+				<div id="effort"></div>
+				<div id="rows"></div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="tm.js"></script>
+		<script>
+			{
+				const { $, T, days, at, n1, clamp, round } = A;
+				const S = W.state;
+				const [svg, says, pin] = ['#scene', '.says', '.pin'].map((s) => $(s));
+				/** The land wears the season you trained it in: [until day, land, tree]. */
+				const LAND = [
+					[78, '#eef4f5', '#5c8a86'],
+					[171, '#8cc56a', '#3f8a52'],
+					[272, '#f2c744', '#5f9a4a'],
+					[T, '#e08a4a', '#a8452e']
+				];
+				/** Fitness, smoothed over two weeks so the ridge is a hill and not a saw. */
+				const soft = days.map((_, i) => {
+					const part = days.slice(Math.max(0, i - 7), i + 8);
+					return part.reduce((s, d) => s + d.fitness, 0) / part.length;
+				});
+				const high = Math.max(...soft);
+				let draw;
+				const scene = () => {
+					const [w, h] = [svg.clientWidth, svg.clientHeight];
+					const u = w > 700 ? 1.6 : 1;
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					const foot = h - (w > 700 ? 40 : 30);
+					const top = Math.max(says.offsetTop + says.offsetHeight + 44 * u, h * 0.4);
+					const x = (i) => (i / T) * w;
+					const y = (i) => foot - (soft[clamp(Math.round(i), 0, T)] / high) * (foot - top);
+					const ridge = (a, b, by, lift) => {
+						const line = [];
+						for (let i = a; i <= b; i += 2) line.push(`${n1(x(i))} ${n1(by(i) - lift)}`);
+						line.push(`${n1(x(b) + 0.6)} ${n1(by(b) - lift)}`);
+						return line.join('L');
+					};
+					let from = 0;
+					let [land, far, trees] = ['', '', ''];
+					const by = (i) =>
+						foot - (foot - top) * (0.62 + 0.3 * Math.sin(i / 34 + 1) + 0.08 * Math.sin(i / 11));
+					far = `<path fill="#b5d5de" d="M0 ${foot}L${ridge(0, T, by, 0)}V${foot}z"/>`;
+					LAND.forEach(([to, near, tree], s) => {
+						// Seasons meet on a slope, never on a straight wall.
+						const [x0, y0] = [x(from), y(from)];
+						const lean = from ? 70 * u : 0;
+						land += `<path fill="${near}" d="M${n1(x0 - lean)} ${foot}C${n1(x0 + lean * 0.3)} ${n1(foot - (foot - y0) * 0.35)} ${n1(x0 - lean * 0.5)} ${n1(foot - (foot - y0) * 0.6)} ${n1(x0)} ${n1(y0)}L${ridge(from, to, y, 0)}V${foot}z"/>`;
+						for (let i = from + 9; i < to - 4; i += 13) {
+							const m = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+							const ground = y(i) + (foot - y(i)) * (0.35 + m * 0.5);
+							const tall = (16 + m * 12) * u;
+							trees +=
+								s < 2
+									? W.pine(x(i), ground, tall, tree)
+									: `<path fill="#6b4a35" d="M${n1(x(i) - u)} ${n1(ground)}v${n1(-tall * 0.5)}h${2 * u}v${n1(tall * 0.5)}z"/><circle cx="${n1(x(i))}" cy="${n1(ground - tall * 0.65)}" r="${n1(tall * 0.34)}" fill="${tree}"/>`;
+						}
+						from = to;
+					});
+					const way = `M${ridge(0, T, y, 0)}`;
+					svg.innerHTML = `<circle cx="${n1(w * 0.86)}" cy="${n1(h * 0.3)}" r="${26 * u}" fill="#fff8d6"/>${far}${land}${trees}<path d="${way}" fill="none" stroke="#7a6a58" stroke-width="${7.5 * u}"/><path d="${way}" fill="none" stroke="#fff6df" stroke-width="${5 * u}"/><path id="level" stroke="#17313f" stroke-width="${2 * u}" stroke-dasharray="1 ${6 * u}" stroke-linecap="round"/><g id="two"></g>`;
+					draw = () => {
+						const r = 16 * Math.min(u, 1.4);
+						const px = clamp(x(S.k), r + 4, w - r - 4);
+						const [a, b] = [y(T - ((r + 4) / w) * T), y((px / w) * T)];
+						$('#level').setAttribute('d', `M${n1(px)} ${n1(a - r)}H${n1(w - r)}`);
+						$('#two').innerHTML =
+							`${W.rider('then', px, b - r, r * 0.9)}${W.rider('now', w - r - 4, a - r, r)}`;
+						pin.textContent = W.dayText();
+						pin.style.left = `${n1(clamp(px - pin.offsetWidth / 2, 8, w - pin.offsetWidth - 8))}px`;
+						pin.style.top = `${n1(b + 10 * u)}px`;
+						$('.months').innerHTML = W.months();
+					};
+				};
+				const words = () => {
+					const [a, b] = [at(T).fitness, at(S.k).fitness].map(Math.round);
+					W.say(says, {
+						line: `Fitness ${a}, was ${b}`,
+						big: a === b ? 'As fit' : a > b ? 'Fitter now' : 'Fitter then',
+						more: `Today or ${W.than()}`
+					});
+				};
+				let drawEffort;
+				const rows = () => {
+					$('#effort').hidden = S.tab !== 'long';
+					drawEffort();
+					const e = W.effort();
+					$('#rows').innerHTML =
+						S.tab === 'numbers'
+							? W.numberTable()
+							: S.tab === 'places'
+								? W.table(
+										W.placeRows().map(([name, ...more]) => [
+											`${W.thumb(name)}${name.replace('Col du ', '').replace('Mont ', '')}`,
+											...more
+										])
+									)
+								: W.table([['You hold it', W.long(e.now), W.long(e.then), W.pair(e.now, e.then)]]);
+				};
+				if (A.has) {
+					W.tabs($('#tabs'));
+					W.quick($('#quick'));
+					drawEffort = W.range($('#effort'));
+					A.slide($('.drag'), {
+						count: T,
+						get: () => S.k,
+						set: (v) => W.setDay(v),
+						label: 'Compare with',
+						text: W.dayText
+					});
+				} else {
+					pin.hidden = true;
+					$('.months').hidden = true;
+				}
+				W.start((what) => {
+					words();
+					if (['start', 'size', 'sport'].includes(what)) scene();
+					draw();
+					rows();
+				});
+			}
+		</script>
+	</body>
+</html>

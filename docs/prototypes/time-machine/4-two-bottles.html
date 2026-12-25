@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Two bottles</title>
+		<link rel="stylesheet" href="tm.css" />
+		<style>
+			:root {
+				--share: 0.68;
+				--on-art: #14323f;
+			}
+			.art {
+				background: #d6ea86;
+			}
+			.art.run {
+				background: #dbe8ff;
+			}
+			.says {
+				max-width: none;
+			}
+			.duo {
+				position: absolute;
+				inset: 0 var(--pad) var(--shelf);
+				pointer-events: none;
+			}
+			.duo svg {
+				width: 100%;
+				height: 100%;
+				overflow: visible;
+			}
+			.shelf {
+				position: absolute;
+				inset: auto 0 0;
+				height: var(--shelf);
+				padding: 0 0.75rem;
+				cursor: ew-resize;
+			}
+			.shelf svg {
+				width: 100%;
+				height: calc(100% - 28px);
+				overflow: visible;
+			}
+			.shelf p {
+				display: grid;
+				grid-template-columns: repeat(12, 1fr);
+				margin: 0 -0.75rem;
+				padding: 0 0.75rem;
+				background: var(--bg);
+				color: var(--text);
+				font-size: 0.875rem;
+				font-weight: 500;
+				line-height: 28px;
+				text-align: center;
+			}
+			.shelf .on {
+				font-weight: 750;
+				text-decoration: underline;
+				text-decoration-thickness: 3px;
+				text-underline-offset: 4px;
+				text-decoration-color: #1477d4;
+			}
+			.art {
+				--shelf: 96px;
+			}
+			th svg {
+				display: inline-block;
+				width: 52px;
+				height: 38px;
+				margin-right: 0.7rem;
+				border-radius: 9px;
+				vertical-align: middle;
+			}
+			@media (min-width: 1000px) {
+				.art {
+					--shelf: 148px;
+				}
+				.shelf p {
+					font-size: 1rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 999px) {
+				.art {
+					--shelf: 78px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="art">
+				<svg id="scene" aria-hidden="true" preserveAspectRatio="none"></svg>
+				<div class="says" aria-live="polite"></div>
+				<div class="duo" aria-hidden="true"></div>
+				<div class="shelf"></div>
+			</section>
+			<section class="panel">
+				<div id="quick"></div>
+				<div id="tabs"></div>
+				<div id="effort"></div>
+				<div id="rows"></div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="bottle.js"></script>
+		<script src="tm.js"></script>
+		<script>
+			{
+				const { $, T, days, at, n1, clamp } = A;
+				const S = W.state;
+				const [svg, says, duo, shelf] = ['#scene', '.says', '.duo', '.shelf'].map((s) => $(s));
+				const { bottle, tall, full } = W;
+				/** The last day of each of the past twelve months; the newest is today. */
+				const ends = days
+					.filter((d) => d.i === T || A.dateOf(d.i + 1).getUTCDate() === 1)
+					.slice(-12);
+				const place = () => {
+					const [w, h] = [svg.clientWidth, svg.clientHeight - 28];
+					svg.setAttribute('viewBox', `0 0 ${w} ${h + 28}`);
+					$('.art').classList.toggle('run', !W.ride());
+					svg.innerHTML = W.scenery(w, h);
+				};
+				const two = () => {
+					const [w, h] = [duo.clientWidth, duo.clientHeight];
+					const room = h - says.offsetTop - says.offsetHeight + (w > 700 ? 120 : 6);
+					const big = Math.min(room / 234, (w * 0.4) / 120);
+					const stand = (d, x, name, who) => {
+						const s = big * Math.max(0.3, tall(d));
+						const y = h - 34;
+						return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(52 * s)}" ry="${n1(4 * s)}" fill="#14323f" opacity=".2"/><g transform="translate(${n1(x - 60 * s)} ${n1(y - 232 * s)}) scale(${s})">${bottle(full(d), true)}</g><g transform="translate(${n1(x)} ${h - 14})">${`<rect x="${-name.length * 4.6 - 14}" y="-15" width="${name.length * 9.2 + 28}" height="30" rx="15" fill="${who === 'now' ? '#fff' : '#17212b'}"/><text text-anchor="middle" y="5.5" font-size="16" font-weight="700" fill="${who === 'now' ? '#17212b' : '#fff'}">${name}</text>`}</g>`;
+					};
+					const wide = w > 700;
+					duo.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${stand(at(S.k), w * (wide ? 0.42 : 0.27), W.then(), 'then')}${stand(at(T), w * (wide ? 0.76 : 0.74), 'Today', 'now')}</svg>`;
+				};
+				const row = () => {
+					const [w, h] = [shelf.clientWidth - 24, shelf.clientHeight - 28];
+					const step = w / 12;
+					const s = Math.min((h - 4) / 232, step / 78);
+					const near = ends.reduce((a, d) => (Math.abs(d.i - S.k) < Math.abs(a.i - S.k) ? d : a));
+					shelf.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${ends
+						.map((d, i) => {
+							const z = s * tall(d);
+							return `<g transform="translate(${n1(step * (i + 0.5) - 60 * z)} ${n1(h - 232 * z)}) scale(${z})">${bottle(full(d), false)}</g>`;
+						})
+						.join(
+							''
+						)}</svg><p aria-hidden="true">${ends.map((d) => `<span${d === near ? ' class="on"' : ''}>${A.MONTHS[A.dateOf(d.i).getUTCMonth()].slice(0, w > 700 ? 3 : 1)}</span>`).join('')}</p>`;
+				};
+				let drawEffort;
+				const rows = () => {
+					$('#effort').hidden = S.tab !== 'long';
+					drawEffort();
+					const e = W.effort();
+					$('#rows').innerHTML =
+						S.tab === 'numbers'
+							? W.numberTable()
+							: S.tab === 'places'
+								? W.table(
+										W.placeRows().map(([name, ...more]) => [
+											`${W.thumb(name)}${name.replace('Col du ', '').replace('Mont ', '')}`,
+											...more
+										])
+									)
+								: W.table([['You hold it', W.long(e.now), W.long(e.then), W.pair(e.now, e.then)]]);
+				};
+				if (A.has) {
+					W.tabs($('#tabs'));
+					W.quick($('#quick'));
+					drawEffort = W.range($('#effort'));
+					A.slide(shelf, {
+						count: 12,
+						get: () =>
+							ends.indexOf(
+								ends.reduce((a, d) => (Math.abs(d.i - S.k) < Math.abs(a.i - S.k) ? d : a))
+							),
+						set: (v) => W.setDay(ends[v].i),
+						label: 'Compare with',
+						text: W.dayText
+					});
+				} else place();
+				W.start(() => {
+					const [a, b] = [at(T).fitness, at(S.k).fitness].map(Math.round);
+					W.say(says, {
+						line: `Fitness ${a}, was ${b}`,
+						big: a === b ? 'As fit' : a > b ? 'Fitter now' : 'Fitter then',
+						more: ''
+					});
+					place();
+					two();
+					row();
+					rows();
+				});
+			}
+		</script>
+	</body>
+</html>

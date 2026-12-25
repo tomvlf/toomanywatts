@@ -1,0 +1,291 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sunny side</title>
+		<link rel="stylesheet" href="tm.css" />
+		<style>
+			/* The Gran fondo poster's own colors: sunlit dunes for today, their shade for then. */
+			:root {
+				--share: 0.62;
+				--on-art: #3a1f0b;
+				--hill: #f0955c;
+			}
+			.art {
+				min-height: 430px;
+				background: #ffd08a;
+			}
+			.pull {
+				position: absolute;
+				inset: var(--from) 0 0;
+				display: grid;
+				grid-auto-rows: 1fr;
+			}
+			.pull li {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 var(--pad);
+				font-size: 1.1875rem;
+				font-weight: 500;
+			}
+			.pull span:last-child {
+				color: #ffe9c9;
+			}
+			.pull .won {
+				font-size: 1.625rem;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+			}
+			.pull b {
+				position: absolute;
+				left: calc(50% + var(--x) * 1%);
+				translate: -50%;
+				padding: 0.1rem 0.7rem;
+				border-radius: 99px;
+				background: #fff;
+				color: #17212b;
+				font-size: 0.9375rem;
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			.who {
+				position: absolute;
+				inset: calc(var(--from) - 2.1rem) var(--pad) auto;
+				display: flex;
+				justify-content: space-between;
+				font-weight: 650;
+			}
+			.who > span {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+			}
+			.name {
+				bottom: 0.9rem;
+				translate: -50%;
+			}
+			.grip {
+				position: absolute;
+				inset: var(--from) 0 0;
+				cursor: ns-resize;
+			}
+			.spots {
+				display: flex;
+				gap: 0.5rem;
+				margin-inline: calc(var(--pad) * -1);
+				padding: 3px var(--pad);
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+			.spots button {
+				flex: none;
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: var(--surface);
+				font-weight: 600;
+			}
+			.spots svg,
+			.spots b {
+				display: none;
+			}
+			.spots [aria-pressed='true'] {
+				background: var(--text);
+				color: var(--surface);
+			}
+			@media (min-width: 1000px) {
+				:root {
+					--pad: 2rem;
+				}
+				.panel {
+					--pad: 1.5rem;
+					--tall: 190;
+				}
+				.pull li {
+					font-size: 1.75rem;
+				}
+				.pull .won {
+					font-size: 2.5rem;
+				}
+				.pull b {
+					font-size: 1.125rem;
+				}
+				.who {
+					font-size: 1.25rem;
+				}
+				.spots {
+					display: grid;
+					gap: 0;
+				}
+				.spots button {
+					display: flex;
+					align-items: center;
+					gap: 0.8rem;
+					min-height: 64px;
+					padding: 0 0.75rem;
+					border-radius: 18px;
+					background: none;
+					text-align: left;
+				}
+				.spots svg,
+				.spots b {
+					display: block;
+				}
+				.spots svg {
+					width: 60px;
+					height: 44px;
+					border-radius: 10px;
+				}
+				.spots span {
+					flex: 1;
+				}
+				.spots b {
+					font-size: 1.1875rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 999px) {
+				.pull .won {
+					font-size: 1.375rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<section class="art" id="stage" role="tabpanel">
+				<svg id="scene" aria-hidden="true"></svg>
+				<div class="says" aria-live="polite"></div>
+				<div id="over"></div>
+			</section>
+			<section class="panel">
+				<div id="tabs"></div>
+				<div id="extra"></div>
+				<div id="year"></div>
+				<div id="quick"></div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="bottle.js"></script>
+		<script src="tm.js"></script>
+		<script>
+			{
+				const { $, T, clamp, n1, clock } = A;
+				const S = W.state;
+				const [svg, says, over, extra] = ['#scene', '.says', '#over', '#extra'].map((s) => $(s));
+				const { C, fill, dune } = W;
+				const box = () => {
+					const [w, h] = [svg.clientWidth, svg.clientHeight];
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					return [w, h, says.offsetTop + says.offsetHeight, w > 700 ? 1.7 : 1];
+				};
+				/** A smooth line through points, as many small steps. */
+				const flow = (points) =>
+					points
+						.slice(0, -1)
+						.flatMap(([x, y], i) => {
+							const [x2, y2] = points[i + 1];
+							return Array.from({ length: 16 }, (_, s) => {
+								const t = s / 16;
+								return [x + (x2 - x) * t * t * (3 - 2 * t), y + (y2 - y) * t];
+							});
+						})
+						.concat([points.at(-1)]);
+
+				/* The road runs between sun and shade, and every number pushes it its own way. */
+				const numbers = () => {
+					const [w, h, low, u] = box();
+					const from = low + 56 * u;
+					const list = W.numbers();
+					const row = (h - from) / list.length;
+					const x = (l) => w * (0.5 + (l.by * 0.8) / 100);
+					const way = flow([
+						[w * 0.5, from - 24 * u],
+						...list.map((l, i) => [x(l), from + row * (i + 0.5)]),
+						[x(list.at(-1)), h + 4]
+					]);
+					const wide = (y) => (3 + (11 * (y - from + 24 * u)) / (h - from + 24 * u)) * u;
+					const side = (more) =>
+						`M${way.map(([a, y]) => `${n1(a - wide(y) / 2 - more)} ${n1(y)}`).join('L')}L${[...way]
+							.reverse()
+							.map(([a, y]) => `${n1(a + wide(y) / 2 + more)} ${n1(y)}`)
+							.join('L')}z`;
+					const top = from - 24 * u;
+					const shade = `M${w * 0.5} ${n1(top)}C${n1(w * 0.68)} ${n1(top - 26 * u)} ${n1(w * 0.82)} ${n1(top - 4 * u)} ${w} ${n1(top - 20 * u)}V${h}H${n1(way.at(-1)[0])}L${[
+						...way
+					]
+						.reverse()
+						.map(([a, y]) => `${n1(a)} ${n1(y)}`)
+						.join('L')}z`;
+					svg.innerHTML = `${fill(`M0 0H${w}V${h}H0z`, C.sky)}<circle cx="${n1(w * 0.8)}" cy="${n1(low - 6 * u)}" r="${n1(38 * u)}" fill="${C.sun}"/>${dune(w, h, from - 14 * u, 34 * u, 2.2, C.far)}${dune(w, h, from - 18 * u, 14 * u, 4.4, C.near)}<clipPath id="lit"><path d="${shade}"/></clipPath>${dune(w, h, from + row * 2.6, row * 0.9, 0.4, C.dune)}${dune(w, h, from + row * 3.3, row * 0.9, 1, C.near)}${dune(w, h, from + row * 5.6, row * 0.9, 3, C.dune)}${dune(w, h, from + row * 6.2, row * 0.8, 3.4, C.near)}<g clip-path="url(#lit)">${fill(`M0 0H${w}V${h}H0z`, C.shade)}${dune(w, h, from + row * 1.9, row, 5, C.fold)}${dune(w, h, from + row * 2.6, row, 5.5, C.shade)}${dune(w, h, from + row * 5, row, 2, C.fold)}${dune(w, h, from + row * 5.7, row, 2.6, C.shade)}</g>${fill(side(1.6 * u), C.edge)}${fill(side(0), C.road)}`;
+					over.style.setProperty('--from', `${n1(from)}px`);
+					over.innerHTML = `<div class="who" aria-hidden="true"><span>${W.badge('now')}Today</span><span style="color:#ffe9c9">${W.then()}${W.badge('then')}</span></div><ul class="pull">${list.map((l) => `<li><span${l.win > 0 ? ' class="won"' : ''}>${l.now}</span><b style="--x:${clamp(l.by * 0.8, -15, 15)}">${l.name}</b><span${l.win < 0 ? ' class="won"' : ''}>${l.then}</span></li>`).join('')}</ul>`;
+				};
+
+				/* Athlete's bottle twice, in its own place: taller is fitter, fuller is fresher. */
+				const bottles = () => {
+					const [w, h, low, u] = box();
+					$('.art').style.color = '#14323f';
+					const foot = h - 58 * Math.min(u, 1.3);
+					const size = Math.min(foot - low + (w > 700 ? 60 : -4), ((w * 0.36) / 80) * 232);
+					const [left, right] = [w * (w > 700 ? 0.36 : 0.27), w * (w > 700 ? 0.72 : 0.74)];
+					svg.innerHTML = `<path d="M0 0H${w}V${h}H0z" fill="${W.ride() ? '#d6ea86' : '#dbe8ff'}"/>${W.scenery(w, h)}${W.stand(A.at(T), left, foot, size)}${W.stand(A.at(S.k), right, foot, size)}`;
+					over.innerHTML = `<span class="pin name" style="left:${n1(left)}px" aria-hidden="true">Today</span><span class="pin then name" style="left:${n1(right)}px" aria-hidden="true">${W.then()}</span>`;
+				};
+				const places = (run) => {
+					over.innerHTML = '';
+					const scene = W.race(
+						svg,
+						W.place()[0],
+						W.takes(W.place(), T),
+						W.takes(W.place(), S.k),
+						run,
+						says.offsetTop + says.offsetHeight - 14
+					);
+					$('.art').style.color = scene.ink;
+				};
+				/** The places: a strip on a phone, rows with both times beside the picture. */
+				const spots = () => {
+					const rows = W.placeRows();
+					extra.innerHTML = `<div class="spots" role="group" aria-label="Where">${rows
+						.map(
+							([name, now, then, win], i) =>
+								`<button type="button" data-n="${i}" aria-pressed="${i === S.place[A.sport()]}">${W.thumb(name)}<span>${name}</span><b>${win < 0 ? then : now}</b></button>`
+						)
+						.join('')}</div>`;
+				};
+				extra.onclick = ({ target }) => {
+					const n = target.closest('[data-n]')?.dataset.n;
+					if (!n) return;
+					S.place[A.sport()] = +n;
+					W.tell('place');
+					$(`[data-n="${n}"]`).focus();
+				};
+				W.tabs($('#tabs'), [['bottles', 'Bottles']]);
+				if (A.has) {
+					W.year($('#year'));
+					W.quick($('#quick'));
+				}
+				W.start((what) => {
+					$('.art').style.color = '';
+					const words = W.answer();
+					W.say(says, words);
+					if (S.tab === 'places') {
+						const keep = $('.spots')?.scrollLeft;
+						spots();
+						$('.spots').scrollLeft = keep ?? 0;
+					} else extra.innerHTML = '';
+					({
+						numbers,
+						places,
+						bottles,
+						long: () => W.hills(svg, over, says.offsetTop + says.offsetHeight)
+					})[S.tab](!['drag', 'size'].includes(what));
+				});
+			}
+		</script>
+	</body>
+</html>

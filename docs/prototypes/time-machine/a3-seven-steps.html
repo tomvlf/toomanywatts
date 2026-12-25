@@ -1,0 +1,131 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Seven steps</title>
+		<link rel="stylesheet" href="tm.css" />
+		<link rel="stylesheet" href="athlete.css" />
+		<style>
+			:root {
+				--share: 0.62;
+				--on-art: #17313f;
+			}
+			.art {
+				min-height: 400px;
+				background: #cfe6ee;
+			}
+			.says {
+				z-index: 1;
+			}
+			.says h1 {
+				max-width: 55%;
+			}
+			.says .more {
+				font-size: 1.1875rem;
+				font-weight: 700;
+			}
+			.says .last {
+				font-size: 1rem;
+			}
+			.grip {
+				position: absolute;
+				inset: 0;
+				z-index: 1;
+				cursor: ew-resize;
+			}
+			@media (min-width: 1000px) {
+				.says .more {
+					font-size: 1.75rem;
+				}
+				.says .last {
+					font-size: 1.25rem;
+				}
+			}
+		</style>
+	</head>
+	<body data-page="Athlete">
+		<main>
+			<section class="art">
+				<svg id="scene" aria-hidden="true"></svg>
+				<div class="grip"></div>
+				<div class="says" aria-live="polite"></div>
+			</section>
+			<section class="panel"></section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="tm.js"></script>
+		<script src="athlete.js"></script>
+		<script>
+			{
+				const { $, T, n1 } = A;
+				const [svg, says] = ['#scene', '.says'].map((s) => $(s));
+				let on = 3;
+				/** Watts or metres per second at the top of a zone; the last one has no top. */
+				const tops = (list) => {
+					const v = list.map((z) => (P.ride() ? z.high : z.high && 1000 / z.high));
+					v[6] = v[5] * (P.ride() ? 1.18 : 1.08);
+					return v;
+				};
+				const scene = (list) => {
+					const [w, h] = [svg.clientWidth, svg.clientHeight];
+					const wide = w > 700;
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					const foot = h;
+					const high = h - (wide ? 210 : 116);
+					const v = A.held() ? tops(list) : list.map(() => 1);
+					const base = P.ride() ? 0 : v[0] * 0.75;
+					// Without a threshold there are no zones, so the ground is flat.
+					const y = (i) =>
+						foot - 26 - (A.held() ? (v[i] - base) / (v[6] - base) : 0.2) * (high - 26);
+					const x = (i) => (i / 7) * w;
+					const u = wide ? 1.7 : 1;
+					const steps = list
+						.map(
+							(z, i) =>
+								`<path d="M${n1(x(i))} ${n1(y(i))}H${w}V${foot}H${n1(x(i))}z" fill="${z.color}"/><path d="M${n1(x(i))} ${n1(y(i))}h${n1(w / 7)}v${n1(7 * u)}h${n1(-w / 7)}z" fill="#fff6df"/>`
+						)
+						.join('');
+					const marks = list
+						.map((z, i) => {
+							const top = i === 6 ? '' : P.ride() ? (z.high ?? '') : z.high ? A.clock(z.high) : '';
+							return `<text x="${n1(x(i + 1) - 6 * u)}" y="${n1(y(i) + 26 * u)}" text-anchor="end" font-size="${n1(14 * (wide ? 1.5 : 1))}" font-weight="700" fill="${i > 4 || i === 0 ? '#ffffff' : '#0b1620'}">${top}</text>`;
+						})
+						.join('');
+					const r = wide ? h / 700 : 0.5;
+					const px = Math.min(w - 40 * r - 8, Math.max(92 * r, x(on) + w / 14));
+					svg.innerHTML = `<circle cx="${n1(w * 0.66)}" cy="${n1(h * (wide ? 0.2 : 0.3))}" r="${28 * u}" fill="#fff8d6"/><path d="M0 ${h}V${n1(h * 0.72)}Q${n1(w * 0.2)} ${n1(h * 0.6)} ${n1(w * 0.42)} ${n1(h * 0.66)}T${w} ${n1(h * 0.4)}V${h}z" fill="#b5d5de"/>${steps}${marks}<g transform="translate(${n1(px)} ${n1(y(on))})">${W.rider('now', 0, -20 * u, 17 * u)}</g>`;
+				};
+				const draw = () => {
+					const list = P.zones();
+					const z = list[on];
+					const e = A.held();
+					const unit = P.ride() ? 'W' : '/km';
+					let last = '';
+					if (e) {
+						const v = tops(list);
+						const mid = on ? (v[on - 1] + v[on]) / 2 : v[0] * 0.9;
+						const long = W.long(W.holds(mid, T));
+						last = `${long.includes('+') || long.includes('<') ? '' : 'About '}${long}, estimate`;
+					}
+					says.innerHTML = `<p class="line">Zone ${on + 1}</p><h1>${z.name}</h1><p class="more">${e ? `${P.short(z.main)} ${unit}<br>${P.short(z.bpm)} bpm` : '--'}</p><p class="more last" style="font-weight:500">${last}</p>`;
+					$('.panel').innerHTML = `${P.rows(['main', 'hr', 'kg'])}${P.zoneTable()}`;
+					scene(list);
+				};
+				A.slide($('.grip'), {
+					count: 7,
+					get: () => on,
+					set: (v) => ((on = v), draw()),
+					label: 'Zone',
+					text: () => {
+						const z = P.zones()[on];
+						return `${z.name}, ${z.main}, ${z.bpm} bpm`;
+					}
+				});
+				P.start(draw);
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,290 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Time machine and Athlete, new looks</title>
+		<meta
+			name="claude:search"
+			content="A gallery of clickable redesigns of two pages of a cycling and running training app, beside the pages as they are now: four for the Time machine, which compares today with an earlier day, and three for Athlete, which shows what the body can do today. Pick one by name and use it on a phone and a desktop screen, for a ride or a run, light or dark."
+		/>
+		<style>
+			@font-face {
+				font-family: Figtree;
+				src: url(figtree.woff2) format('woff2');
+				font-weight: 300 900;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
+				background: #eef1ec;
+				color: #25301f;
+				font:
+					16px/1.45 Figtree,
+					system-ui,
+					sans-serif;
+			}
+			h1 {
+				margin: 0 0 1.25rem;
+				font-size: clamp(2rem, 5vw, 3.25rem);
+				line-height: 1;
+				letter-spacing: -0.04em;
+			}
+			.names {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: 1fr;
+				gap: 0.5rem;
+			}
+			.groups {
+				display: grid;
+				grid-template-columns: 5fr 4fr;
+				gap: 1.5rem;
+			}
+			h2 {
+				margin: 0 0 0.6rem;
+				font-size: 1.25rem;
+			}
+			button {
+				min-height: 44px;
+				padding: 0;
+				border: 0;
+				border-radius: 18px;
+				background: #f9fbf8;
+				color: inherit;
+				font: inherit;
+				font-weight: 700;
+				text-align: left;
+				cursor: pointer;
+				overflow: hidden;
+			}
+			.names img {
+				display: block;
+				width: 100%;
+				aspect-ratio: 1.5;
+				object-fit: cover;
+				object-position: 0 18%;
+			}
+			.names span {
+				display: block;
+				padding: 0.6rem 0.8rem;
+			}
+			[aria-pressed='true'] {
+				background: #25301f;
+				color: #f9fbf8;
+			}
+			:focus-visible {
+				outline: 3px solid #aa4200;
+				outline-offset: 2px;
+			}
+			.about {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem 2rem;
+				margin: 1.5rem 0;
+			}
+			.about p {
+				flex: 1 1 28rem;
+				max-width: 46rem;
+				margin: 0;
+				font-size: 1.1875rem;
+			}
+			.set {
+				display: flex;
+				gap: 0.5rem;
+			}
+			.set button {
+				padding: 0 1.1rem;
+				border-radius: 99px;
+			}
+			.screens {
+				display: flex;
+				align-items: flex-start;
+				gap: 1.5rem;
+			}
+			.screen {
+				flex: none;
+				position: relative;
+				overflow: hidden;
+				border-radius: 28px;
+				background: #fff;
+				box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+			}
+			.screen > * {
+				position: absolute;
+				inset: 0 auto auto 0;
+				border: 0;
+				transform-origin: 0 0;
+			}
+			small {
+				display: block;
+				margin-top: 1.5rem;
+				font-size: 0.875rem;
+			}
+			@media (max-width: 800px) {
+				.groups {
+					grid-template-columns: minmax(0, 1fr);
+					gap: 1rem;
+				}
+				.names {
+					display: flex;
+					margin-inline: -1rem;
+					padding: 3px 1rem;
+					overflow-x: auto;
+				}
+				.names button {
+					flex: 0 0 9rem;
+				}
+				.desk {
+					display: none;
+				}
+				.screens {
+					justify-content: center;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Time machine and Athlete</h1>
+		<div class="groups">
+			<section>
+				<h2>Time machine</h2>
+				<div class="names" role="group" aria-label="Time machine"></div>
+			</section>
+			<section>
+				<h2>Athlete</h2>
+				<div class="names" role="group" aria-label="Athlete"></div>
+			</section>
+		</div>
+		<div class="about">
+			<p id="text" aria-live="polite"></p>
+			<div class="set" role="group" aria-label="Show">
+				<button type="button" data-set="run" aria-pressed="false">Run</button>
+				<button type="button" data-set="dark" aria-pressed="false">Dark</button>
+			</div>
+		</div>
+		<div class="screens">
+			<div class="screen phone" data-w="390" data-h="844"></div>
+			<div class="screen desk" data-w="1392" data-h="850"></div>
+		</div>
+		<small>Sample athlete, made-up numbers.</small>
+		<script>
+			{
+				const LIST = [
+					[
+						'now',
+						'Now',
+						'The page today: two-color icons, coral and teal halves, zone bands, and the controls left of the picture.'
+					],
+					[
+						'1-sunny-side',
+						'1 Sunny side',
+						'My pick. The tug of war stays, as a road between sunlit and shaded land. Climbs keep their posters, and How long becomes two hills you drag a line across. Bottles is an extra, fourth tab.'
+					],
+					[
+						'2-one-road',
+						'2 One road',
+						'Every comparison starts from a climb or a race, chosen from small posters as in the Library. The numbers are always in the list.'
+					],
+					[
+						'3-your-year',
+						'3 Your year',
+						'Your fitness is the land, through the seasons. Drag the rider to another day; the comparisons are in the list.'
+					],
+					[
+						'4-two-bottles',
+						'4 Two bottles',
+						'The bottle from Athlete, with an earlier one beside it. Closest to Athlete, and also the most alike.'
+					],
+					[
+						'now-athlete',
+						'Now',
+						'Athlete today: the bottle and its twelve months, which now live in the Time machine.'
+					],
+					[
+						'a1-your-body',
+						'A1 Your body',
+						'My pick. You, on the scales. Every number stands where it belongs: heart, legs, weight. Tap one to change it.'
+					],
+					[
+						'a2-uphill',
+						'A2 Uphill',
+						'Tilt the road and see how fast you ride it now, and where your watts go: climbing, air, tyres, chain.'
+					],
+					[
+						'a3-seven-steps',
+						'A3 Seven steps',
+						'Your zones as steps, as high as their watts. Slide to one for its power, heart rate and how long you hold it.'
+					]
+				];
+				const on = { run: false, dark: false };
+				let at = 6;
+				const now = () => LIST[at][0].startsWith('now');
+				/** The first design of the second page. */
+				const SECOND = 5;
+				const $ = (s) => document.querySelector(s);
+				const address = () =>
+					`${LIST[at][0]}.html?${[on.run && 'sport=run', on.dark && 'dark'].filter(Boolean).join('&')}`;
+				const fit = () => {
+					const room = $('.screens').clientWidth;
+					const wide = innerWidth > 800;
+					// Both screens get the same height and fill the row together.
+					const high = wide
+						? Math.min(760, (room - 24) / (390 / 844 + 1392 / 850))
+						: Math.min(844, (room * 844) / 390);
+					document.querySelectorAll('.screen').forEach((el) => {
+						const scale = high / el.dataset.h;
+						el.style.cssText = `width:${el.dataset.w * scale}px;height:${high}px`;
+						if (el.firstChild) el.firstChild.style.transform = `scale(${scale})`;
+					});
+				};
+				const show = () => {
+					document
+						.querySelectorAll('.names button')
+						.forEach((b, i) => b.setAttribute('aria-pressed', i === at));
+					document.querySelectorAll('[data-set]').forEach((b) => {
+						b.setAttribute('aria-pressed', on[b.dataset.set]);
+						b.hidden = now();
+					});
+					$('#text').textContent = LIST[at][2];
+					document.querySelectorAll('.screen').forEach((el) => {
+						const size = el.classList.contains('phone') ? 'phone' : 'desktop';
+						const child = document.createElement(now() ? 'img' : 'iframe');
+						child.width = el.dataset.w;
+						child.height = el.dataset.h;
+						child.src = now() ? `thumbs/${LIST[at][0]}-${size}.webp` : address();
+						if (now()) child.alt = `The page now, ${size}`;
+						else child.title = `${LIST[at][1]}, ${size}`;
+						el.replaceChildren(child);
+					});
+					fit();
+				};
+				document.querySelectorAll('.names').forEach((host, group) => {
+					host.innerHTML = LIST.map(([id, name], i) =>
+						i >= SECOND === (group === 1)
+							? `<button type="button" data-i="${i}"><img src="thumbs/${id.startsWith('now') ? `${id}-phone` : id}.webp" alt="" /><span>${name}</span></button>`
+							: ''
+					).join('');
+					host.onclick = (event) => {
+						const b = event.target.closest('[data-i]');
+						if (!b) return;
+						at = +b.dataset.i;
+						show();
+					};
+				});
+				$('.set').onclick = ({ target }) => {
+					if (target.dataset.set) ((on[target.dataset.set] = !on[target.dataset.set]), show());
+				};
+				addEventListener('resize', fit);
+				show();
+			}
+		</script>
+	</body>
+</html>
