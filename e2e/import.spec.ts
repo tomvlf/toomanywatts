@@ -8,6 +8,9 @@ const fixture = (name: string) => readFile(`src/lib/formats/__fixtures__/${name}
 const reasons = (page: Page) =>
 	page.locator('section[aria-labelledby="import-heading"]').getByRole('list');
 
+/** The rows of the activities page. */
+const rows = (page: Page) => page.getByRole('region', { name: 'Activities' }).getByRole('link');
+
 test('imports a Strava bulk export, lists the activities and skips re-imports', async ({
 	page
 }) => {
@@ -21,7 +24,7 @@ test('imports a Strava bulk export, lists the activities and skips re-imports', 
 	await expect(reasons(page)).toContainText('Unsupported activity type: Swim');
 	await page.getByRole('link', { name: 'View', exact: true }).click();
 	// Activities lists both imported sports together.
-	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await expect(rows(page)).toHaveCount(2);
 
 	// Re-importing the same archive detects both stored activities as duplicates.
 	await openSettings(page, 'import');
@@ -43,9 +46,11 @@ test('imports one single FIT file through the same path', async ({ page }) => {
 	await expect(panel.getByText('1 imported')).toBeVisible();
 	await page.getByRole('link', { name: 'View', exact: true }).click();
 	// A FIT file carries no title: the row is named by its sport and dated.
-	const row = page.getByRole('region', { name: 'Activities' }).locator('tbody tr');
-	await expect(row.getByRole('link', { name: 'Ride' })).toBeVisible();
-	await expect(row.locator('time')).toHaveAttribute('datetime', /^2026-/);
+	await expect(rows(page)).toHaveCount(1);
+	await expect(rows(page).first()).toContainText('Ride');
+	await expect(page.getByRole('region', { name: 'Activities' }).getByText('No date')).toHaveCount(
+		0
+	);
 });
 
 test('reports a corrupt archive honestly instead of an empty summary', async ({ page }) => {
@@ -71,5 +76,5 @@ test('imports a localized (Dutch) Strava export', async ({ page }) => {
 	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
 	await expect(reasons(page)).toContainText('Unsupported activity type: Wandelen');
 	await page.getByRole('link', { name: 'View', exact: true }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await expect(rows(page)).toHaveCount(2);
 });

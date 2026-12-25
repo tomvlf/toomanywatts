@@ -164,6 +164,14 @@ const pairs: [string, string, number][] = [
 	]),
 	['--time-band-ink', '--time-band-ink-light', TEXT],
 	['--time-band-ink', '--poster-paper', TEXT],
+	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
+	['--color-activities-ride', '--color-surface', MARK],
+	['--color-activities-run', '--color-surface', MARK],
+	['--color-activities-other', '--color-surface', MARK],
+	['--color-activities-ink', '--color-activities-ride', TEXT],
+	['--color-activities-ink', '--color-activities-run', TEXT],
+	['--color-activities-ink', '--color-activities-other', TEXT],
+	['--color-surface', '--color-text-strong', TEXT],
 	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
 	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
 		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],

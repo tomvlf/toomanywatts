@@ -4,10 +4,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Activities page: ten prototypes</title>
+		<title>Activities page: prototypes</title>
 		<meta
 			name="claude:search"
-			content="A gallery of ten clickable prototypes for the activities page of a cycling and running training app, meant as its first page: newest activity, week, month and year totals, and every past ride and run. Pick one, try it live in a phone or desktop frame, and switch between a normal week, an empty week and a first visit. Includes a recommendation, a comparison table with taps counted, research findings and sources."
+			content="A gallery of eleven clickable prototypes for the activities page of a cycling and running training app, meant as its first page: newest activity, week, month and year totals, and every past ride and run. Pick one, try it live in a phone or desktop frame, and switch between a normal week, an empty week and a first visit. Includes a recommendation, a comparison table with taps counted, research findings and sources."
 		/>
 		<link
 			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
@@ -366,10 +366,10 @@
 	</head>
 	<body>
 		<header class="wrap">
-			<h1>Ten ways to open your training</h1>
+			<h1>Eleven ways to open your training</h1>
 			<p>
-				All ten work: tap, drag, search, step back in time. Every one keeps week, month and year.
-				The activities are samples, not yours.
+				The first one is new: it combines Blocks and Time rail. All of them work, and every one
+				keeps week, month and year. The activities are samples, not yours.
 			</p>
 		</header>
 		<div class="viewer">
@@ -392,35 +392,31 @@
 		<main class="wrap">
 			<section class="pick">
 				<div>
-					<h2>My pick is Latest first</h2>
+					<h2>New: Blocks and rail</h2>
 					<p>
-						You open the app and see the ride you just did, drawn large. Right under it: this week,
-						this month and this year, each with its own small chart. Then the rest, week by week.
+						The three totals at the top are the switch. Tap week, month or year and the blocks below
+						show it. Under them is one long list of everything you did.
 					</p>
 					<p>
-						It answers the three things people open this page for without a single tap: what did I
-						do, how is it going, and where is that other ride. There is nothing to learn, and it
-						works for a run or a swim as well.
+						Scroll the list or drag the rail, and the totals and blocks go with you. The dark line
+						under the blocks shows which days you are looking at. Tap a block to get closer: a year
+						opens a month, a month opens a week, a day opens its activity.
 					</p>
 					<p>
-						Its weak spot: after a week off, the top of the page is still an old ride. I would also
-						borrow the moving blocks from number 2 for when you tap a week, month or year.
+						It is now my pick. It needs no route drawings, so it can be built with what the app
+						already knows. Its weak spot: your last ride gets no big picture, as it does in Latest
+						first.
 					</p>
 				</div>
 				<ul>
 					<li>
+						<h3>Best opening screen: Latest first</h3>
+						Your last ride drawn large, then week, month and year. My pick of the first ten.
+					</li>
+					<li>
 						<h3>Best match with what you chose: Map and sheet</h3>
 						The same look as your page for one activity, now with every route of the week, month or
 						year on the map.
-					</li>
-					<li>
-						<h3>Best for week, month and year: Blocks</h3>
-						Each activity is one block. Switch to month or year and the same blocks move into place.
-					</li>
-					<li>
-						<h3>Best for finding an old ride: Time rail</h3>
-						Drag along three years. The totals at the top follow you, and on a desktop it keeps the
-						columns of today’s table.
 					</li>
 				</ul>
 			</section>
@@ -747,15 +743,27 @@
 						'1',
 						'Seeing your rhythm and your rest days',
 						'You have to tap a circle to see its name'
+					],
+					[
+						'blocks-and-rail',
+						'Blocks and rail',
+						'The blocks on top, three years of activities below',
+						'Numbers 2 and 9 together',
+						'0',
+						'0',
+						'2',
+						'2',
+						'Zooming and finding in one page',
+						'No picture of your last ride'
 					]
 				];
 				const $ = (id) => document.getElementById(id);
 				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
 				const small = matchMedia('(max-width: 899px)');
-				const ORDER = [...LIST.keys()];
+				const ORDER = [10, ...LIST.keys()].slice(0, LIST.length);
 				const picked = { state: 'normal' };
 				const address = () => `${file(at)}?state=${picked.state}`;
-				let at = 0,
+				let at = 10,
 					size = 'phone';
 				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
 					.map(

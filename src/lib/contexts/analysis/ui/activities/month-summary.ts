@@ -1,32 +1,50 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatNumber } from '$lib/shared-kernel/format';
-import type { ActivityListItemDto, CalendarDay } from '../../application/queries/activity-calendar';
+import { formatTime } from './labels';
+import {
+	activityMinutes,
+	type ActivityListItemDto,
+	type CalendarDay,
+	type Period
+} from '../../application/queries/activity-calendar';
 
 /**
- * A year of activities as month rows: distance, moving time, climbing and load per month,
- * which days had an activity, and a split by kind (Ride, Indoor ride...). Pure, so the
- * month list only renders. Simulations are left out as in every other total; a value an
- * activity lacks is counted as missing, never as zero.
+ * Totals of any period (week, month, year): distance, time, climbing and load, which days
+ * had an activity, and a split by kind (Ride, Indoor ride...). Pure, so the page only
+ * renders. Simulations are left out as in every other total; a value an activity lacks is
+ * counted as missing, never as zero. Time follows D2: moving time, else whole duration.
+ * Distance and climbing are only missing for a ride or run that is not indoor, because an
+ * indoor workout has none to miss.
  */
 
 /** A sum over the activities that have the value, and how many lack it; null when none has it. */
 export type Measured = Readonly<{ sum: number | null; missing: number }>;
 
-/** Measured totals of a month or year; a total no activity measured stays null. */
+/** Measured totals of a period; a total no activity measured stays null. */
 export type PeriodTotals = Readonly<{
 	activities: number;
 	distanceM: Measured;
+	/** Time in seconds, from D2: moving time, else whole duration. */
 	movingSeconds: Measured;
 	elevationGainM: Measured;
 	tss: Measured;
 }>;
 
-/** The totals of one kind of activity in a month, and its share of the time. */
+/** The totals of one kind of activity in a period, and its share of the time. */
 export type KindSummary = Readonly<{
 	label: string;
 	totals: PeriodTotals;
-	/** Share of the month's measured moving time, 0 to 1; null when the month has none. */
+	/** Share of the period's measured time, 0 to 1; null when the period has none. */
 	share: number | null;
+}>;
+
+/** The summary of any period: totals, active days and kinds. */
+export type PeriodSummary = Readonly<{
+	totals: PeriodTotals;
+	/** Days in the period that hold a counted activity. */
+	activeDays: ReadonlySet<CalendarDay>;
+	/** Kinds by time, then count, largest first. */
+	kinds: readonly KindSummary[];
 }>;
 
 /** One month on the Activities page: totals, active days and kinds. */
@@ -37,7 +55,7 @@ export type MonthSummary = Readonly<{
 	/** One entry per calendar day of the month: true when it holds an activity. */
 	activeDays: readonly boolean[];
 	activeCount: number;
-	/** Kinds by moving time, then count, largest first. */
+	/** Kinds by time, then count, largest first. */
 	kinds: readonly KindSummary[];
 }>;
 
@@ -71,16 +89,87 @@ function add(into: Sum, value: number | null) {
 	else into.sum = (into.sum ?? 0) + value;
 }
 
+/**
+ * Add a value that is only expected of some activities. Present values always sum; the
+ * missing count only grows when the activity was expected to have the value.
+ */
+function addExpected(into: Sum, value: number | null, expected: boolean) {
+	if (value === null || !Number.isFinite(value)) {
+		if (expected) into.missing++;
+	} else {
+		into.sum = (into.sum ?? 0) + value;
+	}
+}
+
+/** Time in seconds from D2: moving time, else whole duration; null when neither was measured. */
+const timeSeconds = (item: ActivityListItemDto): number | null => {
+	const minutes = activityMinutes(item);
+	return minutes === null ? null : minutes * 60;
+};
+
+/**
+ * Whether distance and climbing are expected of an activity. An indoor ride or run has
+ * none to miss; every other ride or run is outdoor and should have them. Other sports are
+ * not expected to have distance or climbing either.
+ */
+const expectsDistance = (item: ActivityListItemDto): boolean =>
+	(item.sport === 'ride' || item.sport === 'run') && item.kind !== 'indoor';
+
 function count(into: Running, item: ActivityListItemDto) {
 	into.activities++;
-	add(into.distanceM, item.distanceM);
-	add(into.movingSeconds, item.movingSeconds);
-	add(into.elevationGainM, item.elevationGainM);
+	const expected = expectsDistance(item);
+	addExpected(into.distanceM, item.distanceM, expected);
+	addExpected(into.elevationGainM, item.elevationGainM, expected);
+	add(into.movingSeconds, timeSeconds(item));
 	add(into.tss, item.tss);
 }
 
+/** Sort kinds by measured time, then activity count, then label. */
+const byTimeThenCount = (a: KindSummary, b: KindSummary) =>
+	(b.totals.movingSeconds.sum ?? 0) - (a.totals.movingSeconds.sum ?? 0) ||
+	b.totals.activities - a.totals.activities ||
+	a.label.localeCompare(b.label);
+
+const toKindSummaries = (kinds: ReadonlyMap<string, Running>, time: number | null): KindSummary[] =>
+	[...kinds]
+		.map(([label, kindTotals]) => ({
+			label,
+			totals: kindTotals,
+			share: time ? (kindTotals.movingSeconds.sum ?? 0) / time : null
+		}))
+		.sort(byTimeThenCount);
+
 const daysIn = (year: number, month: number) => new Date(year, month, 0).getDate();
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Summarize any period (week, month, year). Simulations and undated activities are left
+ * out. `dayOf` turns a timestamp into the athlete's local calendar day.
+ */
+export function periodSummary(
+	items: readonly ActivityListItemDto[],
+	period: Period,
+	dayOf: (time: number) => CalendarDay
+): PeriodSummary {
+	const total = empty();
+	const days = new Set<CalendarDay>();
+	const kinds = new Map<string, Running>();
+	for (const item of items) {
+		if (item.simulated || item.recordedAt === null) continue;
+		const day = dayOf(item.recordedAt);
+		if (day < period.from || day > period.to) continue;
+		count(total, item);
+		days.add(day);
+		const kind = kinds.get(item.kindLabel) ?? empty();
+		count(kind, item);
+		kinds.set(item.kindLabel, kind);
+	}
+	return {
+		totals: total,
+		activeDays: days,
+		kinds: toKindSummaries(kinds, total.movingSeconds.sum)
+	};
+}
 
 /** Summarize one calendar year; `today` caps the current year at its month. */
 export function yearSummary(
@@ -114,24 +203,12 @@ export function yearSummary(
 	for (let index = lastMonth - 1; index >= 0; index--) {
 		const { totals, days, kinds } = months[index];
 		const length = daysIn(year, index + 1);
-		const time = totals.movingSeconds.sum;
 		summaries.push({
 			first: `${year}-${pad(index + 1)}-01`,
 			totals,
 			activeDays: Array.from({ length }, (_, day) => days.has(day + 1)),
 			activeCount: days.size,
-			kinds: [...kinds]
-				.map(([label, kindTotals]) => ({
-					label,
-					totals: kindTotals,
-					share: time ? (kindTotals.movingSeconds.sum ?? 0) / time : null
-				}))
-				.sort(
-					(a, b) =>
-						(b.totals.movingSeconds.sum ?? 0) - (a.totals.movingSeconds.sum ?? 0) ||
-						b.totals.activities - a.totals.activities ||
-						a.label.localeCompare(b.label)
-				)
+			kinds: toKindSummaries(kinds, totals.movingSeconds.sum)
 		});
 	}
 	return { year, totals: total, months: summaries };
@@ -145,13 +222,6 @@ export const formatKm = (metres: number | null) => (metres === null ? '--' : who
 /** Whole metres of climbing, or `--`. */
 export const formatClimb = (metres: number | null) => (metres === null ? '--' : whole(metres));
 
-/** Days, hours and minutes ("1d 9h 37m", "22h 2m"), or `--` when no time was measured. */
-export function formatSpan(seconds: number | null): string {
-	if (seconds === null) return '--';
-	const minutes = Math.round(seconds / 60);
-	const d = Math.floor(minutes / 1440);
-	const h = Math.floor((minutes % 1440) / 60);
-	const m = minutes % 60;
-	if (d) return `${d}d ${h}h ${m}m`;
-	return h ? `${h}h ${m}m` : `${m}m`;
-}
+/** A time in seconds as the page writes it, or `--` when no time was measured. */
+export const formatSpan = (seconds: number | null) =>
+	formatTime(seconds === null ? null : seconds / 60);

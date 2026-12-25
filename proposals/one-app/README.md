@@ -69,8 +69,8 @@ Checks in `tests/agentic/`: no `font-family` and no `@fontsource` import outside
 2. **One ride** (built): rules 6 to 9.
 3. **Thread** (built): activity to its climbs, its planned ride and its week; climb to its rides; heatmap to the rides on a
    road; after Save ride, the week's total beside the result. Also a done workout in the calendar to its ride.
-4. **Older pages**: merge `analysis/activities-blocks-and-rail` (built; already Figtree, but with its own ride and run
-   colors) and build `climbs-map-and-list`, both on the new frame. Then workout, chat (after the pick), editor, privacy.
+4. **Older pages**: Activities as `activities-blocks-and-rail` (built; its ride and run colors stay, they name a sport),
+   then build `climbs-map-and-list` on the new frame. Then workout, chat (after the pick), editor, privacy.
 
 Each phase: photograph all pages side by side, not only the changed one, in a light and a dark scheme.
 

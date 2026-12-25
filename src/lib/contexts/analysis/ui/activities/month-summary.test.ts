@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
-import { formatClimb, formatKm, formatSpan, yearSummary } from './month-summary';
+import { periodAt, type ActivityListItemDto } from '../../application/queries/activity-calendar';
+import { formatClimb, formatKm, formatSpan, periodSummary, yearSummary } from './month-summary';
 
 const item = (
 	id: string,
@@ -92,6 +92,101 @@ describe('yearSummary', () => {
 	});
 });
 
+describe('periodSummary', () => {
+	it('sums a week over New Year, leaving simulations and undated activities out', () => {
+		const week = periodAt('week', '2027-01-01'); // 2026-12-28 to 2027-01-03
+		const items = [
+			item('a', '2026-12-30', { movingSeconds: 3600, distanceM: 30_000, tss: 40 }),
+			item('b', '2027-01-02', { durationMinutes: 45, distanceM: 20_000 }),
+			item('sim', '2026-12-31', { movingSeconds: 7200, simulated: true }),
+			item('undated', '2026-12-29', { movingSeconds: 1800, recordedAt: null }),
+			item('outside', '2026-12-20', { movingSeconds: 9999 })
+		];
+		const summary = periodSummary(items, week, dayOf);
+		expect(summary.totals.activities).toBe(2);
+		// D2: item a uses movingSeconds (60 min), item b uses durationMinutes (45 min)
+		expect(summary.totals.movingSeconds).toEqual({ sum: (60 + 45) * 60, missing: 0 });
+		expect(summary.totals.distanceM).toEqual({ sum: 50_000, missing: 0 });
+		expect(summary.totals.tss).toEqual({ sum: 40, missing: 1 });
+		expect(summary.activeDays.size).toBe(2);
+		expect(summary.activeDays.has('2026-12-30')).toBe(true);
+		expect(summary.activeDays.has('2027-01-02')).toBe(true);
+	});
+
+	it('counts distance as missing for an outdoor ride but not for an indoor one', () => {
+		const month = periodAt('month', '2026-06-15');
+		const items = [
+			item('outdoor', '2026-06-10', { sport: 'ride', kind: null, distanceM: null }),
+			item('indoor', '2026-06-11', { sport: 'ride', kind: 'indoor', distanceM: null }),
+			item('run', '2026-06-12', { sport: 'run', kind: null, distanceM: null })
+		];
+		const summary = periodSummary(items, month, dayOf);
+		// Outdoor ride and run expect distance; indoor ride does not.
+		expect(summary.totals.distanceM).toEqual({ sum: null, missing: 2 });
+		expect(summary.totals.elevationGainM).toEqual({ sum: null, missing: 2 });
+	});
+
+	it('sums a present distance even for an indoor activity', () => {
+		const month = periodAt('month', '2026-06-15');
+		const items = [
+			item('indoor', '2026-06-10', {
+				sport: 'ride',
+				kind: 'indoor',
+				distanceM: 25_000,
+				elevationGainM: 0
+			})
+		];
+		const summary = periodSummary(items, month, dayOf);
+		expect(summary.totals.distanceM).toEqual({ sum: 25_000, missing: 0 });
+		expect(summary.totals.elevationGainM).toEqual({ sum: 0, missing: 0 });
+	});
+
+	it('returns null, not 0, when nothing was measured', () => {
+		const week = periodAt('week', '2026-06-15');
+		const items = [
+			item('x', '2026-06-16', {
+				distanceM: null,
+				movingSeconds: null,
+				durationMinutes: null,
+				tss: null
+			})
+		];
+		const summary = periodSummary(items, week, dayOf);
+		expect(summary.totals.activities).toBe(1);
+		expect(summary.totals.distanceM.sum).toBeNull();
+		expect(summary.totals.movingSeconds.sum).toBeNull();
+		expect(summary.totals.elevationGainM.sum).toBeNull();
+		expect(summary.totals.tss.sum).toBeNull();
+	});
+
+	it('splits by kind with shares of the D2 time', () => {
+		const month = periodAt('month', '2026-06-15');
+		const items = [
+			item('a', '2026-06-10', { kindLabel: 'Ride', movingSeconds: 3600 }),
+			item('b', '2026-06-11', { kindLabel: 'Indoor ride', kind: 'indoor', durationMinutes: 90 }),
+			item('c', '2026-06-12', { kindLabel: 'Ride', movingSeconds: 1800 })
+		];
+		const summary = periodSummary(items, month, dayOf);
+		// Total time: 60 + 90 + 30 = 180 min = 10800 s
+		expect(summary.totals.movingSeconds.sum).toBe(10_800);
+		// Ride: 60+30=90 min over 2 activities; Indoor ride: 90 min over 1. Equal time,
+		// so the tiebreak is activity count: Ride first.
+		expect(summary.kinds.map((k) => [k.label, k.share])).toEqual([
+			['Ride', 90 / 180],
+			['Indoor ride', 90 / 180]
+		]);
+	});
+
+	it('returns empty totals for a period with no activities', () => {
+		const year = periodAt('year', '2020-06-15');
+		const summary = periodSummary([], year, dayOf);
+		expect(summary.totals.activities).toBe(0);
+		expect(summary.totals.movingSeconds.sum).toBeNull();
+		expect(summary.activeDays.size).toBe(0);
+		expect(summary.kinds).toEqual([]);
+	});
+});
+
 describe('formatting', () => {
 	it('writes missing values as --', () => {
 		expect(formatKm(null)).toBe('--');
@@ -99,10 +194,10 @@ describe('formatting', () => {
 		expect(formatSpan(null)).toBe('--');
 	});
 
-	it('writes spans in days, hours and minutes', () => {
-		expect(formatSpan(45 * 60)).toBe('45m');
-		expect(formatSpan(22 * 3600 + 2 * 60)).toBe('22h 2m');
-		expect(formatSpan(33 * 3600 + 37 * 60)).toBe('1d 9h 37m');
+	it('writes a time in hours and minutes', () => {
+		expect(formatSpan(45 * 60)).toBe('45 min');
+		expect(formatSpan(22 * 3600 + 2 * 60)).toBe('22 h 02');
+		expect(formatSpan(33 * 3600 + 37 * 60)).toBe('33 h 37');
 		expect(formatKm(737_400)).toBe('737');
 	});
 });
