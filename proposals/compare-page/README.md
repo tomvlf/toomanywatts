@@ -37,16 +37,18 @@ hand-over as a question.
 `/compare` already exists as a route, but it only says "This view is not available yet" and nothing links to it. The
 new page takes its place, so no address changes.
 
-In `src/lib/contexts/app-shell/ui/nav.ts`, group **Analyse**, right after Athlete:
+In `src/lib/contexts/app-shell/ui/nav.ts`, add the page and put it in the Athlete group; its line in `BELONGS` goes:
 
 ```ts
-{ href: '/compare', label: 'Compare', icon: 'compare', tab: false },
+compare: { href: '/compare', label: 'Compare' },
+{ pages: ['athlete', 'compare'], side: ['settings'] }
 ```
 
-- Desktop: Activities, Athlete, **Compare**, Climbs, Heatmap. Phone: in the More sheet; the tab bar keeps its five tabs.
+- From 1100 px: in the sidebar, right after Athlete. Below: in the switch above the Athlete page; the tab bar keeps its
+  five tabs.
 - `NavIcon.svelte` gets `compare`: `M9 4v16M15 4v16M9 8H4v12h5M15 4h5v16h-5`. Look at it at 22 px beside the others
   and adjust it if it reads as a chart.
-- Tests that list the menu: `nav.test.ts` (`MORE_ITEMS`) and `e2e/app-shell.spec.ts` (sidebar list and More sheet).
+- Tests that list the menu: `nav.test.ts` and `e2e/app-shell.spec.ts` (sidebar list and page switch).
 - `.github/agents/routes/analysis.json`: add `"compare"`.
 
 ## 3. Files
@@ -248,13 +250,13 @@ One commit per phase; only the impacted tests per step.
 5. **Finish.** Browser tests, DESIGN.md section "Compare: you against you" (modelled on "The bottle", wins over the seven rules
    for this page only) and its table row, CONTEXT.md and REFERENCE.md, full checks.
 
-New `e2e/compare.spec.ts`, at 390 x 844, 360 x 640 and 1392 x 850: open it from the menu (phone: through More); choose each
+New `e2e/compare.spec.ts`, at 390 x 844, 360 x 640 and 1392 x 850: open it from the menu (phone: Athlete, then the switch); choose each
 tab by mouse and by keys; the day stays when changing tab; a disabled Year ago; drag the day; a ride without weight shows `--` and
 the link; an empty app; reduced motion; no sideways overflow; 44 px targets.
 
 ## 10. Done when
 
-- [ ] Compare stands in the Analyse group on desktop and in More on phones, and the old placeholder is gone.
+- [ ] Compare stands beside Athlete in the sidebar, and in the switch above Athlete below 1100 px, and the old placeholder is gone.
 - [ ] Every picture of `shots.mjs` was compared by eye with the app at the same page size. Only section 8 explains differences.
 - [ ] Each row of 4.5 has a test.
 - [ ] Looked at in every colour scheme, light and dark, with AA contrast for all text.

@@ -64,7 +64,11 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 		'Connected'
 	);
 	await closeSettings(page);
-	await page.getByRole('link', { name: 'Train', exact: true }).click();
+	await page.getByRole('button', { name: 'Train', exact: true }).click();
+	await page
+		.getByRole('dialog', { name: 'Train' })
+		.getByRole('link', { name: 'Free ride' })
+		.click();
 	// Settings has its own Sport picker; wait for the cockpit before choosing the sport.
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await page.getByRole('radio', { name: 'Run' }).click();

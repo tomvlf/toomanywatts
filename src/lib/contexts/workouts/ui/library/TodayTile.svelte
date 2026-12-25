@@ -198,7 +198,7 @@
 		outline-offset: 3px;
 	}
 	.wide .act {
-		grid-template-columns: 14rem;
+		grid-template-columns: minmax(0, 14rem);
 		justify-content: start;
 	}
 </style>

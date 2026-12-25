@@ -645,21 +645,18 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	/* Desktop: the view switch, year stepper and Customize share one row (with the title
-	   from 1100 px); the toolbar's children join the page grid. */
+	/* Wide: the view switch, year stepper and Customize share the first row; the toolbar's
+	   children join the page grid. The hidden title takes no row. */
 	@media (min-width: 720px) {
 		.activities-page {
 			display: grid;
 			grid-template-columns: auto 1fr auto;
-			grid-template-areas: 'title title title' 'views period customize';
+			grid-template-areas: 'views period customize';
 			gap: 0 1.5rem;
 			align-items: center;
 		}
 		.activities-page > * {
 			grid-column: 1 / -1;
-		}
-		.activities-page > h1 {
-			grid-area: title;
 		}
 		.activities-page > .toolbar {
 			display: contents;
@@ -679,15 +676,6 @@
 		}
 		.activities-page > .chips {
 			margin-top: 1rem;
-		}
-	}
-	@media (min-width: 1100px) {
-		.activities-page {
-			grid-template-columns: auto auto 1fr auto;
-			grid-template-areas: 'title views period customize';
-		}
-		.activities-page > h1 {
-			margin: 0;
 		}
 	}
 	@media (min-width: 720px) and (pointer: fine) {

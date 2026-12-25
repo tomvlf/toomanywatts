@@ -25,6 +25,7 @@
 	import { UnsavedRides } from './unsaved-rides.svelte';
 	import { loadShelf, type ShelfRecord, type ShelfState } from './shelf';
 	import { prepareRide } from './prepare-ride';
+	import { namedWorkout } from './named-workout';
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
@@ -68,6 +69,11 @@
 	 * A page that sends a sport has let the rider choose it already.
 	 */
 	let sportChosen = page.state.sport !== undefined;
+	/** The Train sheet also opens this page while it is on screen: the same choice, made again. */
+	$effect(() => {
+		if (page.state.sport) sport = sportId(page.state.sport);
+		if (page.state.sport || page.state.plannedSession) sportChosen = !!page.state.sport;
+	});
 	let selected = $derived(getSport(sport));
 	/** The sport the ride on screen runs, once one has started; the radios' before that. */
 	let riding = $derived(getSport(session.sport || sport));
@@ -127,18 +133,6 @@
 		choices.prefill(selected.value);
 	});
 
-	/** A workout under the title the library gives it; a stored one keeps its own name. */
-	async function namedWorkout(id: string) {
-		const app = await application();
-		const found = await app.get(id);
-		if (!found.ok) return found;
-		const catalog = await app.listCatalog({ sport: found.value.sport }).catch(() => null);
-		const entry = catalog?.ok
-			? catalog.value.items.find((item) => item.id === id && item.source === 'library')
-			: undefined;
-		return ok({ name: entry?.title ?? found.value.name, sport: found.value.sport });
-	}
-
 	/** The shelf on offer, loaded from the page's link, the radios and the sheet's choices. */
 	let shelf = $state.raw<ShelfState | null>(null);
 	let shelfLoading = $state(false);
@@ -154,7 +148,8 @@
 			descriptor: descriptor.value,
 			threshold: choices.threshold,
 			courseChoice: choices.courseChoice,
-			gpsAvailable
+			gpsAvailable,
+			freeFirst: page.state.free
 		};
 		const gen = ++loadGen;
 		shelfLoading = true;

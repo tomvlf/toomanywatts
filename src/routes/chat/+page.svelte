@@ -8,7 +8,7 @@
 	import { ask } from '$lib/composition';
 </script>
 
-<BackButton href={resolve('/settings')} />
+<BackButton href={resolve('/coach')} />
 <h1 class="visually-hidden">Chat</h1>
 {#if page.url.hash.startsWith('#workoutId=')}<p>Attachments not available yet</p>{/if}
 <ChatPanel {ask} />

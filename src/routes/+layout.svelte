@@ -3,7 +3,8 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { bus } from '$lib/composition';
+	import { bus, selectedSport } from '$lib/composition';
+	import { getSport } from '$lib/shared-kernel/sports';
 	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
@@ -20,6 +21,7 @@
 		applyColorScheme,
 		onDeviceSchemeChange
 	} from '$lib/contexts/app-shell/ui/color-scheme-dom';
+	import { readToday } from './player/read-today';
 	import './base.css';
 	import './schemes.css';
 	let { children } = $props();
@@ -109,6 +111,14 @@
 			stopScroll = scrollWhenHighEnough(returnTo, main);
 		returnTo = null;
 	});
+	/** A ride without a session, in the sport last looked at. */
+	function freeRide() {
+		const sport = getSport(selectedSport.id);
+		return {
+			label: `Free ${sport.ok ? sport.value.label.toLowerCase() : 'ride'}`,
+			sport: selectedSport.id
+		};
+	}
 	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
 	const bleed = $derived(
 		page.route.id === '/activity/[id]' ||
@@ -135,7 +145,7 @@
 <svelte:window onbeforeinstallprompt={offer} />
 <a class="skip-link" href="#main-content">Skip to content</a>
 <Backdrop hidden={bleed || page.url.pathname.startsWith('/player')} />
-{#if !rideFocus.on}<AppNav pathname={page.url.pathname} />{/if}
+{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
 <main id="main-content" class="wrap" class:bleed tabindex="-1">
 	<ConnectionStatus />
 	{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
