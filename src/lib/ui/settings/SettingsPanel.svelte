@@ -53,7 +53,8 @@
 		onclose();
 	}}
 	onclose={() => {
-		if (open) onclose();
+		// This event arrives after the close; a panel opened again by then stays open.
+		if (open && !dialog.open) onclose();
 	}}
 >
 	<div class="head">

@@ -64,8 +64,11 @@ test('names a local climb, matches it on every ride and removes the name', async
 		{ id: 'hill-ride-b', startAt: 1_700_100_000_000 }
 	]);
 	await page.reload();
-	await expect(page.locator('tbody tr')).toHaveCount(2, { timeout: 30000 });
-	await page.getByRole('link', { name: 'Climb 1' }).first().click();
+	// One row per hill, however many rides went up it.
+	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
+	await expect(rows).toHaveCount(1, { timeout: 30000 });
+	await expect(rows.getByRole('cell').nth(5)).toHaveText('2', { timeout: 30000 });
+	await page.getByRole('link', { name: 'Climb 1' }).click();
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 
 	const form = page.getByRole('region', { name: 'Name this climb' });
@@ -78,16 +81,17 @@ test('names a local climb, matches it on every ride and removes the name', async
 	await expect(own.getByRole('button', { name: 'Rename' })).toBeDisabled();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
-	// Both rides' ascents carry the name, and the named job matched it on both.
+	// The hill's row carries the name, and the named job matched it on both rides.
 	await page.goto('/climbs');
-	await expect(page.getByRole('link', { name: 'Testberg' })).toHaveCount(2);
+	await expect(rows).toHaveCount(1);
+	await expect(rows.getByRole('link', { name: 'Testberg' })).toBeVisible();
 	await page.goto('/named-climbs');
 	await page.getByLabel('Filter by name').fill('Testberg');
 	const listed = page.getByRole('listitem').filter({ hasText: 'Testberg' });
 	await expect(listed).toContainText(/Ridden\s*2/, { timeout: 30000 });
 
 	await page.goBack();
-	await page.getByRole('link', { name: 'Testberg' }).first().click();
+	await page.getByRole('link', { name: 'Testberg' }).click();
 	await page.getByRole('button', { name: 'Remove name' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Climb 1' })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Name this climb' })).toBeVisible();
