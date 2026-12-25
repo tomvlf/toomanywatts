@@ -1,0 +1,102 @@
+{
+  "base": "http://localhost:5192",
+  "cpuSlowdown": 6,
+  "viewport": "390x844",
+  "phases": {
+    "open": {
+      "longestMs": 158,
+      "over50ms": 8,
+      "totalBlockingMs": 763
+    },
+    "months": [
+      {
+        "button": "Next month",
+        "expected": "January 2027",
+        "longestMs": 216,
+        "over50ms": 1,
+        "totalBlockingMs": 216
+      },
+      {
+        "button": "Next month",
+        "expected": "February 2027",
+        "longestMs": 164,
+        "over50ms": 1,
+        "totalBlockingMs": 164
+      },
+      {
+        "button": "Next month",
+        "expected": "March 2027",
+        "longestMs": 172,
+        "over50ms": 1,
+        "totalBlockingMs": 172
+      },
+      {
+        "button": "Previous month",
+        "expected": "February 2027",
+        "longestMs": 190,
+        "over50ms": 1,
+        "totalBlockingMs": 190
+      },
+      {
+        "button": "Previous month",
+        "expected": "January 2027",
+        "longestMs": 109,
+        "over50ms": 1,
+        "totalBlockingMs": 109
+      },
+      {
+        "button": "Previous month",
+        "expected": "December",
+        "longestMs": 277,
+        "over50ms": 2,
+        "totalBlockingMs": 367
+      }
+    ],
+    "dragGesture": {
+      "longestMs": 204,
+      "over50ms": 2,
+      "totalBlockingMs": 256
+    },
+    "dragDropAndSave": {
+      "longestMs": 321,
+      "over50ms": 7,
+      "totalBlockingMs": 951
+    }
+  },
+  "keyboard": {
+    "stops": 34,
+    "gridStop": {
+      "tag": "BUTTON",
+      "label": "Wednesday 16 December: Easy ride, 30 min, planned",
+      "text": "30 16",
+      "day": "2026-12-16"
+    },
+    "arrowRight": {
+      "tag": "BUTTON",
+      "label": "Thursday 17 December: Hard ride, 45 min, planned",
+      "text": "45 17",
+      "day": "2026-12-17"
+    },
+    "arrowLeft": {
+      "tag": "BUTTON",
+      "label": "Wednesday 16 December: Easy ride, 30 min, planned",
+      "text": "30 16",
+      "day": "2026-12-16"
+    },
+    "moveButton": {
+      "tag": "BUTTON",
+      "label": "Move easy ride",
+      "text": "Move",
+      "day": null
+    },
+    "sheetFocusInside": true,
+    "tabStaysInside": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "focusReturned": true
+  },
+  "a11yTreeLines": 55
+}

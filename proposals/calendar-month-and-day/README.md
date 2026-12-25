@@ -1,7 +1,7 @@
 # Build "Month and day": the calendar page
 
 Status: **all 5 phases done** on 2026-12-25, built on `main` at `bd71073a` in branch `coaching/calendar-page`.
-The hand-over checks of section 9 are not run yet.
+The hand-over checks of section 9 are run; their results and open questions are in `HAND-OVER.md`.
 Contexts: `coaching` (almost everything), `integrations` (its two calendar components), `app-shell` (Home listens to one
 more event). Branch: `coaching/calendar-page`.
 
