@@ -1,0 +1,641 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>It asks you</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Gabarito';
+				--bg: #ffc83d;
+				--text: #2b1700;
+				--muted: #5a3c0c;
+				--dim: #5a3c0c;
+				--line: #e2a91d;
+				--soft: #ffd96f;
+				--accent: #2b1700;
+				--on-accent: #fff;
+				--quiet: #ffdf8a;
+				--on-quiet: #2b1700;
+				--tool: #ffdf8a;
+				--on-tool: #2b1700;
+				--focus: #2b1700;
+				--lift: 88px;
+				--nav: #ffc83d;
+				--on-nav: #5a3c0c;
+				--here: #2b1700;
+				--field: #fff;
+				--p1: #2b1700;
+				--p2: #ffdf8a;
+				--p3: #e2432a;
+				--on-p3: #fff;
+				--easy: #2f7fd1;
+				--hard: #e2432a;
+				--long: #2b1700;
+				--run: #1d8a63;
+			}
+			body {
+				font-size: 17px;
+				transition: background 0.35s;
+			}
+			.calm {
+				--bg: #bfe3ff;
+				--muted: #2c4a66;
+				--dim: #2c4a66;
+				--line: #93c6ec;
+				--soft: #d8eeff;
+				--quiet: #e3f3ff;
+				--tool: #e3f3ff;
+				--nav: #bfe3ff;
+				--on-nav: #2c4a66;
+				--text: #06243f;
+				--here: #06243f;
+				--accent: #06243f;
+				--on-quiet: #06243f;
+				--on-tool: #06243f;
+				--focus: #06243f;
+				--p1: #06243f;
+				--p2: #e3f3ff;
+				--long: #06243f;
+				--easy: #2f7fd1;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+				padding: 0.75rem var(--pad) 1rem;
+				overflow-y: auto;
+			}
+			.bar {
+				display: flex;
+				align-items: center;
+				min-height: 44px;
+			}
+			h1:focus {
+				outline: 0;
+			}
+			h1 {
+				margin: 0.35rem 0 1.25rem;
+				font-size: 3.1rem;
+				font-weight: 800;
+			}
+			.lead {
+				margin: -0.6rem 0 1rem;
+				font-size: 1.1875rem;
+				line-height: 1.35;
+			}
+			.opts {
+				flex: 1;
+				display: grid;
+				gap: 10px;
+				grid-template-columns: 1fr 1fr;
+				grid-auto-rows: minmax(84px, 1fr);
+				max-height: 34rem;
+			}
+			.opts button {
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				align-items: flex-start;
+				padding: 1rem 1.1rem;
+				border-radius: 26px;
+				background: var(--quiet);
+				font-size: 1.375rem;
+				font-weight: 700;
+				line-height: 1.1;
+				transition: transform 0.12s;
+			}
+			.opts button:active {
+				transform: scale(0.96);
+			}
+			.opts.list {
+				grid-template-columns: 1fr;
+			}
+			.opts.list button {
+				flex-direction: row;
+				align-items: center;
+				justify-content: flex-start;
+				gap: 1rem;
+				font-size: 1.625rem;
+			}
+			.opts svg {
+				width: 34px;
+				height: 34px;
+			}
+			.lvl {
+				display: flex;
+				align-items: flex-end;
+				gap: 4px;
+				width: 46px;
+			}
+			.lvl i {
+				flex: 1;
+				height: 34px;
+				border-radius: 5px;
+				border: 3px solid currentColor;
+			}
+			.lvl i.f {
+				background: currentColor;
+			}
+			.foot {
+				margin-top: 1rem;
+			}
+			.foot > button + .acts {
+				margin-top: 0.5rem;
+			}
+			.foot > button:not(.go) {
+				display: block;
+				width: 100%;
+				text-align: center;
+				font-weight: 650;
+				text-decoration: underline;
+				text-underline-offset: 5px;
+				text-decoration-thickness: 2px;
+			}
+			.dial {
+				flex: 1;
+				display: grid;
+				align-content: center;
+				gap: 1.5rem;
+				--profile: 150px;
+			}
+			.dial output {
+				font-size: 6.5rem;
+				font-weight: 800;
+				letter-spacing: -0.05em;
+				line-height: 0.9;
+			}
+			.dial output small {
+				font-size: 2.25rem;
+				letter-spacing: -0.02em;
+				font-weight: 700;
+			}
+			.dial .profile {
+				transition: width 0.2s;
+			}
+			.dial .profile i {
+				border-radius: 8px;
+			}
+			input[type='range'] {
+				appearance: none;
+				width: 100%;
+				height: 48px;
+				margin: 0;
+				background: none;
+			}
+			input[type='range']::-webkit-slider-runnable-track {
+				height: 16px;
+				border-radius: 99px;
+				background: var(--quiet);
+			}
+			input[type='range']::-webkit-slider-thumb {
+				appearance: none;
+				width: 48px;
+				height: 48px;
+				margin-top: -16px;
+				border-radius: 50%;
+				background: var(--accent);
+			}
+			input[type='range']::-moz-range-track {
+				height: 16px;
+				border-radius: 99px;
+				background: var(--quiet);
+			}
+			input[type='range']::-moz-range-thumb {
+				width: 48px;
+				height: 48px;
+				border: 0;
+				border-radius: 50%;
+				background: var(--accent);
+			}
+			.days {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				gap: 6px;
+				flex: 1;
+			}
+			.days button {
+				display: flex;
+				flex-direction: column;
+				justify-content: flex-end;
+				padding: 6px;
+				border-radius: 18px;
+				background: var(--quiet);
+				text-align: center;
+				font-weight: 700;
+			}
+			.days button i {
+				flex: none;
+				margin-bottom: 0.5rem;
+				border-radius: 12px;
+				background: var(--kind);
+				height: calc(var(--h) * 60%);
+			}
+			.days button[aria-pressed='true'] {
+				background: var(--accent);
+				color: #fff;
+			}
+			.days button[aria-pressed='true'] i {
+				opacity: 0.35;
+				background: #fff;
+			}
+			.days button:disabled {
+				opacity: 0.45;
+				cursor: default;
+			}
+			.res {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				gap: 1rem;
+				--strip: clamp(90px, 22vh, 220px);
+			}
+			.res h1 {
+				margin: 0;
+			}
+			.res p {
+				font-size: 1.125rem;
+				line-height: 1.4;
+			}
+			.res .check {
+				display: flex;
+				gap: 0.4rem;
+				align-items: center;
+				font-weight: 650;
+			}
+			.res .usedline {
+				font-size: 1rem;
+			}
+			.think {
+				flex: 1;
+				display: grid;
+				align-content: center;
+				gap: 1.5rem;
+			}
+			.think h1 {
+				margin: 0;
+			}
+			.dots {
+				display: flex;
+				gap: 12px;
+			}
+			.dots i {
+				width: 26px;
+				height: 26px;
+				border-radius: 50%;
+				background: var(--accent);
+				animation: hop 0.45s ease-in-out infinite alternate;
+			}
+			.dots i:nth-child(2) {
+				animation-delay: 0.15s;
+			}
+			.dots i:nth-child(3) {
+				animation-delay: 0.3s;
+			}
+			@keyframes hop {
+				to {
+					transform: translateY(-16px);
+				}
+			}
+			@media (min-width: 900px) {
+				main {
+					padding: 2.5rem 5vw 2.5rem;
+				}
+				h1 {
+					font-size: 5rem;
+					margin-bottom: 2rem;
+				}
+				.opts {
+					grid-template-columns: repeat(3, 1fr);
+					gap: 16px;
+					max-height: none;
+				}
+				.opts.list {
+					grid-template-columns: repeat(3, 1fr);
+				}
+				.opts.list button {
+					flex-direction: column;
+					align-items: flex-start;
+					justify-content: space-between;
+				}
+				.opts button {
+					padding: 1.75rem;
+					font-size: 2rem;
+					border-radius: 34px;
+				}
+				.opts svg {
+					width: 56px;
+					height: 56px;
+				}
+				.days {
+					max-height: none;
+					gap: 14px;
+				}
+				.days button {
+					font-size: 1.25rem;
+					padding: 14px;
+				}
+				.res {
+					display: grid;
+					grid-template-columns: 1fr 1.1fr;
+					column-gap: 5vw;
+					align-content: center;
+					--strip: 46vh;
+				}
+				.res > .strip,
+				.res > .pic,
+				.res > .profile {
+					grid-column: 2;
+					grid-row: 1 / 7;
+					align-self: center;
+				}
+				.res > :not(.strip, .pic, .profile) {
+					grid-column: 1;
+				}
+				.res .usedline {
+					justify-self: start;
+				}
+				.foot {
+					max-width: 34rem;
+				}
+				.foot > button + .acts {
+					margin-top: 0.5rem;
+				}
+				.foot > button:not(.go) {
+					width: auto;
+				}
+				.dial {
+					--profile: 30vh;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				h1 {
+					font-size: 2.4rem;
+					margin-bottom: 0.9rem;
+				}
+				.opts button {
+					font-size: 1.2rem;
+					padding: 0.7rem 0.9rem;
+					border-radius: 20px;
+				}
+				.opts svg {
+					width: 26px;
+					height: 26px;
+				}
+				.dial output {
+					font-size: 5rem;
+				}
+				.dial {
+					--profile: 90px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main" aria-live="polite"></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, html, esc, icon } = A;
+				const main = $('#main');
+				let path = [];
+				const go = (step) => {
+					path.push(step);
+					show();
+				};
+				const back = () => {
+					path.pop();
+					show();
+				};
+				function page(title, body, foot = '', calm) {
+					document.body.className = calm ? 'calm' : '';
+					main.innerHTML = `<div class="bar">${path.length ? `<button type="button" class="round" data-back aria-label="Back">${icon('back')}</button>` : '<b>Thursday 24 December</b>'}</div>${title ? `<h1 tabindex="-1">${esc(title)}</h1>` : ''}${body}<div class="foot">${foot}</div>`;
+					main.scrollTop = 0;
+					if (path.length) $('h1')?.focus({ preventScroll: true });
+				}
+				const level = (n) =>
+					`<span class="lvl" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</span>`;
+				const opts = (list, cls = '') =>
+					`<div class="opts ${cls}">${list.map(([to, name, pic]) => `<button type="button" data-to="${to}">${pic ?? ''}<span>${name}</span></button>`).join('')}</div>`;
+				const STEPS = {
+					start() {
+						const stop = A.blocked(show);
+						page(
+							'How are you today?',
+							opts([
+								['fine', 'Good', icon('sun')],
+								['tired', 'Tired', icon('legs')],
+								['time', 'Short on time', icon('clock')],
+								['away', 'Away', icon('bag')],
+								['ill', 'Ill', icon('ill')],
+								['hurts', 'Something hurts', icon('hurt')]
+							]),
+							stop ? '' : '<button type="button" data-to="type">Ask something else</button>'
+						);
+						if (stop) $('.foot').append(stop);
+					},
+					fine() {
+						const now = A.week.find((w) => w.day === A.TODAY);
+						page(
+							'',
+							`<div class="res"><h1>${now ? `${now.name}, ${A.time(now.min)}` : 'Rest day'}</h1>${now ? A.profile(now.bars) : ''}<p>${now ? (now.detail ?? '') : 'Nothing planned today.'}</p></div>`,
+							`<div class="acts"><button type="button" class="go" data-home>${now ? 'Start' : 'Done'}</button><button type="button" class="go quiet" data-ask="great">I want more</button></div>`
+						);
+					},
+					tired: () =>
+						page(
+							'How tired?',
+							opts(
+								[
+									['ask:great', 'A little', level(2)],
+									['ask:tired', 'Heavy legs', level(1)],
+									['ask:ill', 'Completely empty', level(0)]
+								].map(([to, n, p]) => [
+									to === 'ask:great' ? 'little' : to === 'ask:ill' ? 'empty' : to,
+									n,
+									p
+								]),
+								'list'
+							)
+						),
+					little: () =>
+						ask({
+							...A.get('form'),
+							ask: 'I’m a little tired',
+							word: 'Go',
+							short: 'Ride as planned.',
+							next: []
+						}),
+					empty: () =>
+						ask({
+							...A.get('tired'),
+							ask: 'I’m completely empty',
+							short: 'Take today off.',
+							text: 'Then ride long on Saturday if your legs are back. Still empty on Sunday? Rest again.',
+							change: { hard: { gone: true } }
+						}),
+					ill: () =>
+						page(
+							'Fever, or is it in your chest?',
+							opts(
+								[
+									['ask:ill', 'Yes', icon('ill')],
+									['cold', 'No, just a cold', icon('sun')]
+								],
+								'list'
+							)
+						),
+					cold: () =>
+						ask({
+							...A.get('tired'),
+							ask: 'I have a cold, no fever',
+							text: 'Stop if you feel worse on the bike. Fever, or trouble breathing? Then don’t ride, and call a doctor.',
+							used: [
+								['Today’s workout', '1 h 15'],
+								['This week', '4 workouts']
+							]
+						}),
+					hurts: () =>
+						page(
+							'Where?',
+							opts([
+								['ask:hurts', 'Knee'],
+								['ask:hurts', 'Back'],
+								['ask:hurts', 'Neck'],
+								['ask:hurts', 'Hands'],
+								['ask:hurts', 'Feet'],
+								['ask:hurts', 'Somewhere else']
+							])
+						),
+					time() {
+						const draw = (n) => {
+							const a = A.minutes(+n);
+							$('output').innerHTML = `${n}<small> min</small>`;
+							$('#shape').style.width = `${Math.max(25, (n / 75) * 100)}%`;
+							$('#shape').innerHTML = A.profile(
+								a.change?.hard?.bars ?? A.week.find((w) => w.id === 'hard')?.bars ?? []
+							);
+						};
+						page(
+							'How long have you got?',
+							'<div class="dial"><output for="n"></output><div id="shape"></div><input type="range" id="n" min="15" max="75" step="5" value="45" aria-label="Minutes" /></div>',
+							'<button type="button" class="go wide" data-min>That’s it</button>'
+						);
+						$('#n').oninput = (e) => draw(e.target.value);
+						draw(45);
+						$('[data-min]').onclick = () => {
+							const a = A.minutes(+$('#n').value);
+							path.push('time');
+							ask(a);
+						};
+					},
+					away() {
+						page(
+							'Which days?',
+							`<div class="days">${A.DAYS.map((d, i) => {
+								const w = A.week.find((x) => x.day === i);
+								return `<button type="button" aria-pressed="false" aria-label="${d}" data-d="${i}" ${i < A.TODAY ? 'disabled' : ''}>${w ? `<i class="k-${w.kind}" style="--h:${w.min / 150}"></i>` : ''}${d.slice(0, 3)}</button>`;
+							}).join('')}</div>`,
+							'<button type="button" class="go wide" data-days disabled>That’s it</button>'
+						);
+						main.querySelectorAll('[data-d]').forEach((b) => {
+							b.onclick = () => {
+								b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+								$('[data-days]').disabled = !$('[data-d][aria-pressed="true"]');
+							};
+						});
+						$('[data-days]').onclick = () => {
+							const a = A.away(
+								[...main.querySelectorAll('[data-d][aria-pressed="true"]')].map((b) => +b.dataset.d)
+							);
+							path.push('away');
+							ask(a);
+						};
+					},
+					type() {
+						page(
+							'What do you want to know?',
+							opts(
+								[
+									['ask:ready', A.label('ready')],
+									['ask:fade', A.label('fade')],
+									['ask:eat', A.label('eat')]
+								],
+								'list'
+							),
+							`<form class="box"><input id="q" aria-label="Your question" placeholder="Type it" autocomplete="off" maxlength="300"><button class="round" aria-label="Send">${icon('send')}</button></form>`
+						);
+					}
+				};
+				const show = () => STEPS[path.at(-1) ?? 'start']();
+				async function ask(a) {
+					if (!A.ready(() => ask(a))) return;
+					const mine = path.length;
+					page(
+						'',
+						'<div class="think"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><h1>Reading</h1></div>',
+						'',
+						true
+					);
+					try {
+						await A.ask(a, (n) => $('.think h1') && ($('.think h1').textContent = n || 'Thinking'));
+					} catch {
+						page(
+							'',
+							'<div class="res"><h1>Mistral didn’t answer</h1><p>Your week is unchanged.</p></div>',
+							'<button type="button" class="go wide" data-again>Try again</button>',
+							true
+						);
+						$('[data-again]').onclick = () => ask(a);
+						return;
+					}
+					if (mine !== path.length || !$('.think')) return;
+					page(
+						'',
+						`<div class="res"><h1 tabindex="-1">${a.short}</h1>${a.change ? `${A.strip(A.after(a.change))}<p class="check">${icon('check', 22, 3)}${a.check}</p>` : A.pic(a.pic)}<p>${a.text}</p>${a.unsure ? `<p>${a.unsure}</p>` : ''}${A.usedLine(a)}</div>`,
+						a.change
+							? '<div class="acts"><button type="button" class="go" data-keep>Yes, do that</button><button type="button" class="go quiet" data-home>No</button></div>'
+							: `${a.next.length ? `<button type="button" data-ask="${a.next[0]}">${A.label(a.next[0])}</button>` : ''}<div class="acts"><button type="button" class="go" data-home>Thanks</button></div>`,
+						true
+					);
+					$('[data-used]')?.addEventListener('click', () => A.usedSheet(a));
+					$('[data-keep]')?.addEventListener('click', () => {
+						A.keep(a);
+						path = [];
+						show();
+						A.toast('Week changed', 'Undo', () => (A.undo(), show()));
+					});
+				}
+				main.addEventListener('click', (e) => {
+					const hit = (s) => e.target.closest(s);
+					const to = hit('[data-to]')?.dataset.to;
+					if (hit('[data-back]')) back();
+					else if (hit('[data-home]')) {
+						path = [];
+						show();
+					} else if (hit('[data-ask]')) ask(A.get(hit('[data-ask]').dataset.ask));
+					else if (to?.startsWith('ask:')) {
+						path.push(path.at(-1));
+						ask(A.get(to.slice(4)));
+					} else if (to) go(to);
+				});
+				document.addEventListener('submit', (e) => {
+					e.preventDefault();
+					const a = A.understand($('#q').value);
+					if (!a.ask) return;
+					path.push('type');
+					ask(a);
+				});
+				A.nav('home');
+				show();
+			}
+		</script>
+	</body>
+</html>

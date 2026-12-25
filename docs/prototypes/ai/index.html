@@ -1,0 +1,744 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>AI coach: five prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of five clickable prototypes for the AI coach in a cycling and running app: a chat, a week that rearranges itself, pointing at a chart, a coach that asks you, and answers as posters. Try each live in a phone or desktop frame and switch between situations such as no connection. Includes a recommendation, a comparison table with taps counted, research findings and sources."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#d3f26a, #2c3a10);
+				--accent: light-dark(#1f49c9, #a9c0ff);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Instrument Sans',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 3):nth-child(-n + 7) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Five ways to ask your AI coach</h1>
+			<p>
+				All five work. Say you can’t train on Saturday, ask why the last ride went wrong, or type
+				your own question. The rider is made up and the answers are written by hand; no AI is
+				connected.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="state" aria-label="Situation">
+						<option value="normal">Connected</option>
+						<option value="new">First visit</option>
+						<option value="offline">No connection</option>
+						<option value="fail">AI doesn’t answer</option>
+						<option value="ride">During a ride</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Point at it</h2>
+					<p>
+						You are already looking at the thing you wonder about: a dip in your power, a climb,
+						Saturday’s ride. Press Ask, tap it, and pick one of three questions that fit. You never
+						face an empty box, and you never explain which ride you mean.
+					</p>
+					<p>
+						It also adds no page to the app. Coach, Activities and Athlete stay as you chose them,
+						and get one button each. On the power line you can drag over a part and ask about just
+						that.
+					</p>
+					<p>
+						Its weak spot is changing your week: five taps, where It moves needs two. If you like
+						both, let It moves be what happens on the Coach page.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>If you want one simple page: It asks you</h3>
+						Anyone gets it in a second. Tired, ill, away or short on time, and your week is fixed in
+						four taps.
+					</li>
+					<li>
+						<h3>Best for changing plans: It moves</h3>
+						You see the workouts slide to their new day before you say yes.
+					</li>
+					<li>
+						<h3>Safest: Chat</h3>
+						Everybody knows how it works, and it is the only one made for a long talk.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps to free your Saturday</th>
+								<th>Taps to “why did I fade?”</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted these on a phone, from the first screen to saved or answered. All five
+					show what was sent, save nothing before your yes, and can undo it. No people have tested
+					these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s chat</h2>
+				<div class="finds four">
+					<div>
+						<h3>You type an ID to attach a ride</h3>
+						<p>The form asks for a “workout ID” or “activity ID”. Nobody knows those.</p>
+					</div>
+					<div>
+						<h3>It forgets</h3>
+						<p>Every question starts from zero. “And on Sunday?” means nothing to it.</p>
+					</div>
+					<div>
+						<h3>It changes your plan without showing it first</h3>
+						<p>
+							If you ask for a change, it is saved straight away. You see “Revised the plan.” and no
+							undo.
+						</p>
+					</div>
+					<div>
+						<h3>It can’t do the obvious thing</h3>
+						<p>
+							It can make a plan or swap a workout. It can’t move or skip one, though you can do
+							that yourself on the calendar.
+						</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What other apps taught me</h2>
+				<div class="finds three">
+					<div>
+						<h3>Don’t start with an empty box</h3>
+						<p>
+							People can’t say what they need; one said “You don’t know what you don’t know.” Offer
+							questions, and buttons to answer with.
+							<a href="https://www.nngroup.com/articles/ai-information-seeking-keyword-foraging/"
+								>Nielsen Norman Group</a
+							>,
+							<a href="https://www.nngroup.com/articles/genui-buttons-and-checkboxes/"
+								>on buttons</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Put AI where the question comes up</h3>
+						<p>
+							Act on the thing on screen, and let people point at a part of it.
+							<a href="https://www.elpassion.com/blog/generative-ui-patterns">EL Passion</a>,
+							<a href="https://www.smashingmagazine.com/2025/07/design-patterns-ai-interfaces/"
+								>Smashing Magazine</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Show the change, then ask</h3>
+						<p>
+							Several training apps now show a change and wait for your yes. The maker of one
+							stopped it from “quietly restructuring your week”.
+							<a href="https://lecoach.app/best-ai-cycling-coach">LeCoach’s comparison</a>,
+							<a
+								href="https://forum.intervals.icu/t/your-ai-coach-messages-you-first-intervals-icu-garmin-whoop-oura/126280?page=3"
+								>athletedata</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Don’t talk when nobody asked</h3>
+						<p>
+							Strava is replacing its automatic ride summaries with an Ask button. Google’s health
+							app was called “a disorganized, talkative mess”.
+							<a
+								href="https://www.t3.com/active/strava-athlete-intelligence-replacement-conversational-ai-1226"
+								>T3</a
+							>,
+							<a href="https://www.dcrainmaker.com/2026/05/fitbit-review-vs-whoop.html"
+								>DC Rainmaker</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Say what you don’t know</h3>
+						<p>
+							WHOOP users complain about made-up details and advice to train while ill. The writer’s
+							advice: stick to recorded data, and say when there isn’t enough.
+							<a href="https://gadgetsandwearables.com/2026/11/22/whoop-ai-coach-getting-worse/"
+								>Gadgets &amp; Wearables</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Always a way back</h3>
+						<p>
+							“Undo matters more than all of them.” Change nothing until the user approves, and show
+							what changed.
+							<a href="https://www.elpassion.com/blog/generative-ui-patterns">EL Passion</a>,
+							<a href="https://www.telerik.com/blogs/why-chat-not-future-ai-ux">Telerik</a>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					Forum posts and reviews show what bothers some people, not how many. LeCoach compares
+					itself with its rivals, so read that one with care.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<div class="finds four">
+					<div>
+						<h3>Ready in the app</h3>
+						<p>
+							Reading your plan, workouts, rides and history. Streaming answers. A history of every
+							AI change. Moving, skipping and undoing workouts, but only by hand.
+						</p>
+					</div>
+					<div>
+						<h3>New for all five</h3>
+						<p>
+							Let AI move and skip too, with a preview that waits for your yes. A line that says
+							what was used. Pictures drawn by the app from your own data, so a number in a chart
+							never comes from the model.
+						</p>
+					</div>
+					<div>
+						<h3>New for one of them</h3>
+						<p>
+							Chat needs saved conversations. Point at it needs every page to mark what you can ask
+							about. It asks you needs its question tree. One big answer needs a one-word answer
+							that is always right.
+						</p>
+					</div>
+					<div>
+						<h3>Still to design</h3>
+						<p>
+							Dark mode and your nine colour schemes. Talking instead of typing: Mistral sells
+							speech to text, but I have not checked it works from a browser.
+						</p>
+					</div>
+				</div>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="state" aria-label="Situation">
+					<option value="normal">Connected</option>
+					<option value="new">First visit</option>
+					<option value="offline">No connection</option>
+					<option value="fail">AI doesn’t answer</option>
+					<option value="ride">During a ride</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'chat',
+						'Chat',
+						'A messenger that shows, not only tells',
+						'Messengers, Claude, ChatGPT',
+						'2',
+						'1',
+						'Any question, and long talks',
+						'You still have to think of a question'
+					],
+					[
+						'it-moves',
+						'It moves',
+						'Say what changed and your week rearranges',
+						'A week planner',
+						'2',
+						'Type it',
+						'Changing plans',
+						'Questions that aren’t about your week feel like guests'
+					],
+					[
+						'point-at-it',
+						'Point at it',
+						'No AI page: tap the thing you mean',
+						'Google Lens, inline AI in editors',
+						'5',
+						'3',
+						'Asking about what you’re looking at',
+						'More taps to change your week'
+					],
+					[
+						'it-asks-you',
+						'It asks you',
+						'Six big buttons, almost no typing',
+						'A good coach at the door',
+						'4',
+						'2',
+						'Days when training doesn’t go as planned',
+						'Not made for deep questions'
+					],
+					[
+						'one-big-answer',
+						'One big answer',
+						'Every question becomes a poster',
+						'Race posters',
+						'2',
+						'1',
+						'Quick, memorable answers',
+						'A long back-and-forth doesn’t fit'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'normal' };
+				const address = () => `${file(at)}?state=${picked.state}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.filter((i) => LIST[i].length > 3)
+					.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>

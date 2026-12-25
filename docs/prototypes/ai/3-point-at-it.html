@@ -1,0 +1,595 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Point at it</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Instrument Sans';
+				--bg: #fff;
+				--text: #10261d;
+				--muted: #52665d;
+				--line: #dfe7e2;
+				--soft: #eff4f0;
+				--accent: #ff6b2c;
+				--on-accent: #1d0a00;
+				--focus: #10261d;
+				--here: #10261d;
+				--p1: #1c6b4a;
+				--p2: #d5e6da;
+				--p3: #ff6b2c;
+				--on-p3: #1d0a00;
+				--easy: #8ac7a2;
+				--hard: #ff6b2c;
+				--long: #1c6b4a;
+				--run: #3f8fb5;
+				--lift: 88px;
+			}
+			main {
+				padding-bottom: 6rem;
+			}
+			.map {
+				position: relative;
+				height: 210px;
+				background: #cfe3c6;
+				overflow: hidden;
+			}
+			.map svg {
+				width: 100%;
+				height: 100%;
+			}
+			.body {
+				display: grid;
+				gap: 0.5rem;
+				padding: 1.1rem var(--pad) 0;
+			}
+			h1 {
+				font-size: 2.25rem;
+				font-weight: 700;
+			}
+			.sub {
+				color: var(--muted);
+			}
+			.on {
+				display: block;
+				width: 100%;
+				padding: 0.75rem;
+				margin-inline: -0.75rem;
+				width: calc(100% + 1.5rem);
+				border-radius: 20px;
+				text-align: left;
+				transition:
+					background 0.2s,
+					box-shadow 0.2s,
+					opacity 0.2s;
+			}
+			.on h2 {
+				font-size: 1.125rem;
+				font-weight: 700;
+				margin-bottom: 0.5rem;
+			}
+			.nums {
+				display: grid;
+				grid-template-columns: repeat(3, auto);
+				justify-content: space-between;
+				gap: 1rem;
+			}
+			.nums b {
+				display: block;
+				font-size: 1.6rem;
+				font-weight: 700;
+				letter-spacing: -0.02em;
+				line-height: 1.15;
+			}
+			.nums small,
+			.row small {
+				color: var(--muted);
+				font-size: 0.9375rem;
+			}
+			.row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				min-height: 60px;
+			}
+			.row b {
+				font-size: 1.375rem;
+				font-weight: 700;
+			}
+			.row span {
+				font-weight: 550;
+				font-size: 1.0625rem;
+			}
+			.graph {
+				position: relative;
+				touch-action: pan-y;
+				user-select: none;
+				-webkit-user-select: none;
+				cursor: crosshair;
+			}
+			.graph .brush {
+				position: absolute;
+				inset: 0 auto 0 0;
+				border-radius: 10px;
+				background: rgb(255 107 44 / 0.22);
+				border: 2px solid var(--accent);
+				pointer-events: none;
+			}
+			#ask {
+				position: fixed;
+				z-index: 15;
+				right: 1.1rem;
+				bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px);
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				min-height: 60px;
+				padding: 0 1.5rem 0 1.25rem;
+				border-radius: 99px;
+				background: var(--accent);
+				color: var(--on-accent);
+				font-size: 1.125rem;
+				font-weight: 700;
+				box-shadow: 0 8px 22px rgb(16 38 29 / 0.28);
+			}
+			body {
+				transition: background 0.2s;
+			}
+			.asking {
+				--bg: #10261d;
+				--nav: #10261d;
+				--on-nav: #a9bdb2;
+				--here: #a9bdb2;
+			}
+			.asking .dimmed {
+				visibility: hidden;
+			}
+			.asking .map {
+				opacity: 0.22;
+			}
+			.asking .on {
+				background: #fff;
+				box-shadow: 0 0 0 3px var(--accent);
+				margin-block: 0.4rem;
+			}
+			.asking.picked .on:not(.lit) {
+				opacity: 0.22;
+				box-shadow: none;
+			}
+			.hint {
+				position: fixed;
+				z-index: 16;
+				inset: 0 0 auto;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				padding: 0.6rem var(--pad);
+				background: #10261d;
+				color: #fff;
+				font-size: 1.25rem;
+				font-weight: 700;
+				--tool: #2b4639;
+				--on-tool: #fff;
+			}
+			.card {
+				position: fixed;
+				z-index: 30;
+				inset: auto 0 0;
+				max-height: 72dvh;
+				overflow-y: auto;
+				overscroll-behavior: contain;
+				padding: 1.1rem var(--pad) max(1.1rem, env(safe-area-inset-bottom));
+				border-radius: 26px 26px 0 0;
+				background: #fff;
+				box-shadow: 0 -10px 40px rgb(16 38 29 / 0.35);
+				animation: rise 0.28s ease-out;
+			}
+			@keyframes rise {
+				from {
+					transform: translateY(40px);
+					opacity: 0;
+				}
+			}
+			.card-top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+			}
+			.card-top b {
+				font-size: 1.0625rem;
+				font-weight: 650;
+			}
+			.card h2 {
+				margin: 0.5rem 0 0.75rem;
+				font-size: 1.75rem;
+				font-weight: 700;
+			}
+			.card p {
+				margin: 0.6rem 0;
+			}
+			.card .unsure {
+				color: var(--muted);
+			}
+			.qs {
+				margin: 0.35rem 0 0.75rem;
+			}
+			.qs button {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1rem;
+				width: 100%;
+				min-height: 58px;
+				border-top: 1px solid var(--line);
+				font-size: 1.0625rem;
+				font-weight: 600;
+			}
+			.qs li:first-child button {
+				border: 0;
+			}
+			.card .check {
+				display: flex;
+				gap: 0.4rem;
+				align-items: center;
+				font-weight: 600;
+				font-size: 0.9375rem;
+				color: #1c6b4a;
+			}
+			.card .acts {
+				margin-top: 1rem;
+			}
+			.reading {
+				color: var(--muted);
+				font-weight: 600;
+				min-height: 3.5rem;
+			}
+			.bar {
+				height: 5px;
+				border-radius: 9px;
+				background: var(--soft);
+				overflow: hidden;
+				margin: 1rem 0 0.75rem;
+			}
+			.bar i {
+				display: block;
+				height: 100%;
+				width: 40%;
+				border-radius: 9px;
+				background: var(--accent);
+				animation: slide 0.9s ease-in-out infinite alternate;
+			}
+			@keyframes slide {
+				to {
+					transform: translateX(150%);
+				}
+			}
+			.big {
+				--strip: 170px;
+				padding-top: 0.5rem;
+			}
+			@media (min-width: 900px) {
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+					min-height: 100dvh;
+					padding: 0;
+				}
+				.map {
+					height: 100dvh;
+					position: sticky;
+					top: 0;
+				}
+				.body {
+					align-content: center;
+					gap: 1rem;
+					padding: 2rem 3rem;
+				}
+				main.one {
+					grid-template-columns: 1fr;
+				}
+				main.one .body {
+					grid-template-columns: 1.4fr 1fr;
+					column-gap: 3rem;
+					align-content: start;
+					padding-top: 3rem;
+				}
+				main.one .body > .head,
+				main.one .body > .tall {
+					grid-column: 1;
+				}
+				main.one .tall {
+					grid-row: 2 / 6;
+				}
+				main.one .tall .big {
+					--strip: 50vh;
+				}
+				.card.left {
+					right: auto;
+					left: calc(var(--side) + 2rem);
+				}
+				main.one .body > .on:not(.tall) {
+					grid-column: 2;
+				}
+				h1 {
+					font-size: 3.25rem;
+				}
+				#ask {
+					right: 2rem;
+					bottom: 2rem;
+				}
+				.card {
+					inset: auto 2rem 2rem auto;
+					width: 27rem;
+					max-height: calc(100dvh - 7rem);
+					border-radius: 26px;
+				}
+				.hint {
+					left: var(--side);
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main"></main>
+		<button type="button" id="ask"></button>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, html, esc, icon } = A;
+				const on = (id, name, body, cls = '') =>
+					`<div class="on ${cls}" data-on="${id}" data-name="${name}">${body}</div>`;
+				const QS = {
+					ride: ['toohard', 'next', 'form'],
+					power: ['fade', 'toohard', 'next'],
+					climb: ['climb', 'next'],
+					week: ['away', 'great', 'ill'],
+					today: ['today', 'short', 'tired'],
+					sat: ['away', 'eat'],
+					goal: ['ready', 'eat'],
+					fit: ['fitter', 'ready'],
+					form: ['form', 'tired'],
+					ftp: ['ftp', 'today']
+				};
+				const MAP = `<svg viewBox="0 0 390 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0-160h390v160H0z" fill="#c5deba"/><path d="M-10-40C90-90 200-10 400-70M150 210l30 180M60 210L20 390M0 300l390-40M260 210l40 180M90 0L60-160M300 0l20-160" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/><path d="M0 0h150l40 70-80 60L0 110z" fill="#bcd8b0"/><path d="M390 210H200l30-70 90-30 70 20z" fill="#b2d1a5"/><path d="M-10 170c80-50 130 20 200-30s120-60 220-40" fill="none" stroke="#8fc4dd" stroke-width="9"/><path d="M0 60 390 20M90 0l60 210M300 0l-40 210M0 140l390 50" stroke="#fff" stroke-width="3" opacity=".7"/><path d="M118 158c-30-20-40-60-10-82s60 6 92-16 60-34 92-12 26 52 8 72-60 10-88 28-60 34-94 10z" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><path d="M118 158c-30-20-40-60-10-82s60 6 92-16 60-34 92-12 26 52 8 72-60 10-88 28-60 34-94 10z" fill="none" stroke="#10261d" stroke-width="5" stroke-linejoin="round"/><circle cx="118" cy="158" r="8" fill="#ff6b2c" stroke="#fff" stroke-width="3"/></svg>`;
+				const VIEWS = {
+					rides: () =>
+						`<div class="map">${MAP}</div><div class="body"><div class="dimmed head"><h1>Long ride</h1><p class="sub">Saturday 19 December</p></div>` +
+						on(
+							'ride',
+							'The whole ride',
+							'<div class="nums"><span><b>2 h 15</b><small>Time</small></span><span><b>61.4 km</b><small>Distance</small></span><span><b>183 W</b><small>Average</small></span></div>'
+						) +
+						on(
+							'power',
+							'Power',
+							`<h2>Power</h2><div class="graph" id="graph">${A.pic('fade')}</div>`
+						) +
+						on(
+							'climb',
+							'The climb',
+							'<div class="row"><span>The climb<br><small>3.2 km at 5%</small></span><b>11:40</b></div>'
+						) +
+						'</div>',
+					coach: () => {
+						const now = A.week.find((w) => w.day === A.TODAY);
+						return (
+							`<div class="body"><div class="dimmed head"><h1>${A.time(A.total(A.week))}</h1><p class="sub">This week</p></div>` +
+							on('week', 'This week', `<div class="big">${A.strip(A.week)}</div>`, 'tall') +
+							(now
+								? on(
+										'today',
+										'Today’s workout',
+										`<h2>${now.name}, ${A.time(now.min)}</h2>${A.profile(now.bars)}`
+									)
+								: '') +
+							on(
+								'goal',
+								'Your goal',
+								'<div class="row"><span>Gran fondo<br><small>7 March</small></span><b>73 days</b></div>'
+							) +
+							'</div>'
+						);
+					},
+					me: () =>
+						`<div class="body"><div class="dimmed head"><h1>Training well</h1><p class="sub">Tired, and getting fitter</p></div>` +
+						on(
+							'fit',
+							'Fitness',
+							`<div class="row"><span>Fitness</span><b>50</b></div>${A.pic('fitter')}`,
+							'tall'
+						) +
+						on('form', 'Form', '<div class="row"><span>Form</span><b>−8</b></div>') +
+						on('ftp', 'FTP', '<div class="row"><span>FTP</span><b>255 W</b></div>') +
+						'</div>'
+				};
+				let view = 'rides',
+					run = 0;
+				$('#ask').innerHTML = `${icon('ask')}Ask`;
+				const wide = matchMedia('(min-width: 900px)');
+				function draw() {
+					$('#main').className = view === 'rides' ? '' : 'one';
+					$('#main').innerHTML = VIEWS[view]();
+					if (wide.matches) $('.map svg')?.setAttribute('viewBox', '82 -80 250 380');
+					A.nav(
+						view,
+						Object.fromEntries(
+							Object.keys(VIEWS).map((v) => [v, () => (stop(), (view = v), draw(), scrollTo(0, 0))])
+						)
+					);
+				}
+				function stop() {
+					run++;
+					document.body.classList.remove('asking', 'picked');
+					$('.hint')?.remove();
+					$('.card')?.remove();
+					$('.brush')?.remove();
+					document
+						.querySelectorAll('.on')
+						.forEach(
+							(el) =>
+								['tabindex', 'role', 'aria-label'].forEach((a) => el.removeAttribute(a)) ??
+								el.classList.remove('lit')
+						);
+					$('#ask').hidden = false;
+				}
+				function start() {
+					if (!A.ready(start)) return;
+					stop();
+					document.body.classList.add('asking');
+					$('#ask').hidden = true;
+					document.body.append(
+						html(
+							`<div class="hint" role="status">Tap what you mean<button type="button" class="round" data-stop aria-label="Stop asking">${icon('close')}</button></div>`
+						)
+					);
+					document.querySelectorAll('.on').forEach((el) => {
+						el.tabIndex = 0;
+						el.setAttribute('role', 'button');
+						el.setAttribute('aria-label', `Ask about ${el.dataset.name}`);
+					});
+					$('.on').focus({ preventScroll: true });
+				}
+				function card(body, name) {
+					$('.card')?.remove();
+					const c = html(
+						`<section class="card${left ? ' left' : ''}" aria-label="${name}" tabindex="-1"><div class="card-top"><b>${name}</b><button type="button" class="round" data-stop aria-label="Close">${icon('close')}</button></div>${body}</section>`
+					);
+					document.body.append(c);
+					c.focus({ preventScroll: true });
+					return c;
+				}
+				let left = false;
+				function pick(el, name = el.dataset.name, ids = QS[el.dataset.on]) {
+					if (!A.ready(() => pick(el, name, ids))) return;
+					document.body.classList.add('asking', 'picked');
+					$('.hint')?.remove();
+					$('#ask').hidden = true;
+					document.querySelectorAll('.on').forEach((x) => x.classList.toggle('lit', x === el));
+					// The card stands on the other half, so the thing you mean stays in sight.
+					const at = el.getBoundingClientRect();
+					left = wide.matches && at.left + at.width / 2 > innerWidth / 2;
+					const c = card(
+						`<ul class="qs">${ids.map((id) => `<li><button type="button" data-q="${id}">${A.label(id)}${icon('right', 20)}</button></li>`).join('')}</ul><form class="box"><input id="q" aria-label="Your question" placeholder="Something else" autocomplete="off" maxlength="300"><button class="round" aria-label="Send">${icon('send')}</button></form>`,
+						name
+					);
+					c.dataset.name = name;
+					const y = el.getBoundingClientRect().top + scrollY - 24;
+					scrollTo({ top: Math.max(0, y), behavior: A.still ? 'auto' : 'smooth' });
+				}
+				async function send(a, name) {
+					const mine = ++run;
+					card(
+						`<h2>${esc(a.ask)}</h2><div class="bar"><i></i></div><p class="reading" role="status">Reading</p>`,
+						name
+					);
+					try {
+						await A.ask(
+							a,
+							(n) =>
+								mine === run && ($('.reading').textContent = n ? `Reading ${A.low(n)}` : 'Thinking')
+						);
+					} catch {
+						const c = card(
+							'<h2>Mistral didn’t answer</h2><button type="button" class="go wide" data-again>Try again</button>',
+							name
+						);
+						$('[data-again]', c).onclick = () => send(a, name);
+						return;
+					}
+					if (mine !== run) return;
+					const c = card(
+						`<h2></h2>${a.change ? `${A.strip(A.after(a.change))}<p class="check">${icon('check', 20, 3)}${a.check}</p>` : A.pic(a.pic)}<p class="txt"></p>${a.unsure ? `<p class="unsure">${a.unsure}</p>` : ''}${A.usedLine(a)}${
+							a.change
+								? '<div class="acts"><button type="button" class="go" data-keep>Change my week</button><button type="button" class="go quiet" data-stop>No</button></div>'
+								: `<ul class="qs">${a.next
+										.slice(0, 2)
+										.map(
+											(id) =>
+												`<li><button type="button" data-q="${id}">${A.label(id)}${icon('right', 20)}</button></li>`
+										)
+										.join('')}</ul>`
+						}`,
+						name
+					);
+					c.dataset.name = name;
+					$('[data-used]', c)?.addEventListener('click', () => A.usedSheet(a));
+					$('[data-keep]', c)?.addEventListener('click', () => {
+						A.keep(a);
+						stop();
+						draw();
+						A.toast('Week changed', 'Undo', () => (A.undo(), draw()));
+					});
+					$('h2', c).textContent = a.short;
+					A.type($('.txt', c), a.text);
+				}
+				/* Drag over the power line to ask about that part. */
+				let from = null;
+				const part = (e) => {
+					const box = $('#graph').getBoundingClientRect();
+					return Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+				};
+				document.addEventListener('pointerdown', (e) => {
+					if (e.target.closest('#graph') && !document.body.classList.contains('asking'))
+						from = part(e);
+				});
+				document.addEventListener('pointermove', (e) => {
+					if (from === null || Math.abs(part(e) - from) < 0.04) return;
+					const [a, b] = [from, part(e)].sort((x, y) => x - y);
+					if (!$('.brush')) $('#graph').append(html('<i class="brush"></i>'));
+					Object.assign($('.brush').style, { left: `${a * 100}%`, width: `${(b - a) * 100}%` });
+				});
+				document.addEventListener('pointerup', (e) => {
+					if (from !== null && $('.brush')) {
+						const [a, b] = [from, part(e)].sort((x, y) => x - y);
+						const some = A.POWER.slice(Math.floor(a * 26), Math.ceil(b * 26) + 1);
+						const clock = (x) =>
+							`${Math.floor((x * 135) / 60)}:${String(Math.round(x * 135) % 60).padStart(2, '0')}`;
+						pick(
+							$('[data-on="power"]'),
+							`${clock(a)} to ${clock(b)}, ${Math.round(some.reduce((s, w) => s + w, 0) / some.length)} W`
+						);
+					}
+					from = null;
+				});
+				document.addEventListener('pointercancel', () => ((from = null), $('.brush')?.remove()));
+				const tap = (e) => {
+					const hit = (s) => e.target.closest(s);
+					if (hit('#ask')) start();
+					else if (hit('[data-stop]')) stop();
+					else if (hit('[data-q]'))
+						send(A.get(hit('[data-q]').dataset.q), hit('.card').dataset.name);
+					else if (
+						hit('.on') &&
+						document.body.classList.contains('asking') &&
+						!document.body.classList.contains('picked')
+					)
+						pick(hit('.on'));
+				};
+				document.addEventListener('click', tap);
+				document.addEventListener('keydown', (e) => {
+					if (e.key === 'Escape' && !$('dialog[open]')) stop();
+					if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.on[tabindex]')) {
+						e.preventDefault();
+						tap(e);
+					}
+				});
+				document.addEventListener('submit', (e) => {
+					e.preventDefault();
+					const c = e.target.closest('.card');
+					if ($('#q').value.trim()) send(A.understand($('#q').value), c.dataset.name);
+				});
+				draw();
+			}
+		</script>
+	</body>
+</html>
