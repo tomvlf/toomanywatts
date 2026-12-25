@@ -1,0 +1,343 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Wall planner</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Manrope';
+				--bg: #1d3fd8;
+				--nav: #1d3fd8;
+				--on-nav: #d3dcff;
+				--here: #fff;
+				--text: #fff;
+				--muted: #d3dcff;
+				--tool: #3f5ee6;
+				--on-tool: #fff;
+				--focus: #ffe14d;
+				--title: 1.5rem;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				min-height: calc(100dvh - var(--nav-h));
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				min-height: 60px;
+				padding: 0.5rem 1rem 0;
+			}
+			header h1 {
+				font-size: 1.625rem;
+				font-weight: 800;
+			}
+			.year {
+				flex: 1;
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				align-content: space-evenly;
+				gap: 0.5rem 0.9rem;
+				padding: 0.25rem 1rem 0.5rem;
+			}
+			.m {
+				display: grid;
+				gap: 4px;
+				align-content: start;
+				border-radius: 8px;
+			}
+			.m > b {
+				font-size: 0.9375rem;
+				font-weight: 750;
+			}
+			.m.now > b {
+				color: #ffe14d;
+			}
+			.dots {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+			}
+			.dots i {
+				display: grid;
+				place-items: center;
+				aspect-ratio: 1;
+			}
+			.dots i::before {
+				content: '';
+				width: calc(var(--s) * 1%);
+				aspect-ratio: 1;
+				border-radius: 50%;
+				background: #6f88f2;
+			}
+			.dots .done::before {
+				background: #fff;
+			}
+			.dots .rest::before {
+				width: 14%;
+				background: #6f88f2;
+			}
+			.dots .missed::before {
+				width: 40%;
+				background: none;
+				border: 1px solid #9fb1ff;
+			}
+			.dots .today::before {
+				width: 100%;
+				background: #ffe14d;
+			}
+			.dots .goal::before {
+				width: 100%;
+				background: #ff6a4d;
+				border-radius: 3px;
+				rotate: 45deg;
+				scale: 0.8;
+			}
+			.big {
+				flex: 1;
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				grid-template-rows: 1.5rem;
+				grid-auto-rows: minmax(46px, 1fr);
+				padding: 0.25rem 0.75rem 0.5rem;
+			}
+			.big > span {
+				color: var(--muted);
+				font-size: 0.9375rem;
+				font-weight: 700;
+				text-align: center;
+			}
+			.big button {
+				position: relative;
+				display: grid;
+				place-items: center;
+				font-weight: 750;
+				border-radius: 12px;
+			}
+			.big button::before {
+				content: '';
+				grid-area: 1 / 1;
+				width: calc(32px + var(--s) * 0.24px);
+				aspect-ratio: 1;
+				border-radius: 50%;
+				background: #4a68ea;
+			}
+			.big b {
+				grid-area: 1 / 1;
+				position: relative;
+			}
+			.big .done::before {
+				background: #fff;
+			}
+			.big .done b {
+				color: #1d3fd8;
+			}
+			.big .rest::before {
+				width: 0;
+			}
+			.big .missed::before {
+				background: none;
+				border: 2px dashed #9fb1ff;
+			}
+			.big .off {
+				opacity: 0.8;
+			}
+			.big .today::before {
+				background: #ffe14d;
+			}
+			.big .today b {
+				color: #14181c;
+			}
+			.big .goal::before {
+				width: 48px;
+				background: #c4182a;
+				border-radius: 10px;
+			}
+			.big .sel {
+				box-shadow: inset 0 0 0 2.5px #fff;
+			}
+			.panel {
+				padding: 1rem var(--pad) 1.1rem;
+				border-radius: 26px 26px 0 0;
+				background: #fff;
+				color: #14181c;
+				--dim: #58616a;
+				--accent: #1d3fd8;
+				--tool: #e8ecff;
+				--on-tool: #14298c;
+				--bars: #1d3fd8;
+			}
+			.panel .wk {
+				display: flex;
+				justify-content: space-between;
+				margin-bottom: 0.4rem;
+				font-weight: 700;
+			}
+			.panel .wk button {
+				min-height: 44px;
+				margin-block: -12px;
+				font-weight: 700;
+			}
+			.panel .profile {
+				display: none;
+			}
+			@media (max-height: 700px) {
+				.panel .when,
+				.panel .item p {
+					display: none;
+				}
+				.panel {
+					padding-block: 0.7rem;
+				}
+				.panel .acts {
+					margin-top: 0.5rem;
+				}
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 2.25rem;
+					--profile: 110px;
+				}
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 25rem;
+					grid-template-rows: auto 1fr;
+					height: 100dvh;
+				}
+				header {
+					padding: 1.5rem 2rem 0;
+				}
+				header h1 {
+					font-size: 2.75rem;
+				}
+				.year {
+					grid-template-columns: repeat(4, minmax(0, 12.5rem));
+					justify-content: space-between;
+					gap: 0.5rem 2rem;
+					padding: 1rem 2rem 1.5rem;
+				}
+				.m > b {
+					font-size: 1.125rem;
+				}
+				.big {
+					padding: 0.5rem 2rem 1.5rem;
+					font-size: 1.25rem;
+				}
+				.big button::before {
+					width: calc(44px + var(--s) * 0.5px);
+				}
+				.big .goal::before {
+					width: 70px;
+				}
+				.panel {
+					grid-column: 2;
+					grid-row: 1 / 3;
+					display: flex;
+					flex-direction: column;
+					justify-content: center;
+					padding: 2rem;
+					border-radius: 0;
+				}
+				.panel .wk {
+					margin-bottom: 2.5rem;
+					font-size: 1.125rem;
+				}
+				.panel .profile {
+					display: flex;
+				}
+				.panel .acts {
+					margin-top: 1.75rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				header {
+					min-height: 48px;
+				}
+				.year {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+					gap: 0.25rem 0.75rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let sel = C.TODAY;
+				let open = null;
+				let last = C.goal ? '2027-03' : '2026-12';
+				const months = () => Array.from({ length: 12 }, (_, i) => C.shiftMonth(last, i - 11));
+				const look = (d) => {
+					const l = C.on(d);
+					return [
+						`${l[0]?.status ?? 'rest'}${d === C.TODAY ? ' today' : ''}${C.isGoal(d) ? ' goal' : ''}`,
+						Math.min(100, 34 + l.reduce((s, i) => s + C.minutes(i), 0) * 0.4)
+					];
+				};
+				const small = (m) =>
+					`<button class="m${m === C.TODAY.slice(0, 7) ? ' now' : ''}" data-month="${m}" aria-label="${C.monthName(m)}, ${C.time(C.total(C.between(m + '-01', m + '-31')).all)}"><b style="view-transition-name:m${m}">${C.say(m + '-01', { month: 'short' })}</b><span class="dots">${'<span></span>'.repeat(C.dow(m + '-01'))}${C.range(
+						m + '-01',
+						C.gap(m + '-01', C.shiftMonth(m, 1) + '-01')
+					)
+						.map((d) => {
+							const [c, s] = look(d);
+							return `<i class="${c}" style="--s:${s}"></i>`;
+						})
+						.join('')}</span></button>`;
+				const cell = (d) => {
+					const [c, s] = look(d);
+					const i = C.on(d)[0];
+					return `<button class="${c}${d.slice(0, 7) === open ? '' : ' off'}${d === sel ? ' sel' : ''}" data-day="${d}" aria-label="${C.spoken(d)}" aria-pressed="${d === sel}" ${i ? C.drag(i) : ''} style="--s:${s}"><b>${+d.slice(8)}</b></button>`;
+				};
+				const draw = () => {
+					const w = C.week(C.monday(sel));
+					const list = months();
+					main.innerHTML = `<header><h1 aria-live="polite" ${open ? `style="view-transition-name:m${open}"` : ''}>${open ? C.monthName(open) : C.goalText || `${C.say(list[0] + '-01', { month: 'short' })} – ${C.say(last + '-01', { month: 'short', year: 'numeric' })}`}</h1>${open ? `<div class="steps"><button class="now" data-year>Year</button><button class="round" data-step="-1" aria-label="Previous month">${C.icon('left')}</button><button class="round" data-step="1" aria-label="Next month">${C.icon('right')}</button></div>` : ''}</header>
+			${
+				open
+					? `<div class="big">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span aria-hidden="true">${x}</span>`).join('')}${C.weeksOf(
+							open
+						)
+							.flatMap((m) => C.range(m, 7))
+							.map(cell)
+							.join('')}</div>`
+					: `<div class="year">${list.map(small).join('')}</div>`
+			}
+			<section class="panel"><p class="wk"><span>${C.weekName(w.from)}</span><b>${C.weekText(w)}</b></p><div class="card" aria-live="polite">${C.card(sel)}</div></section>`;
+				};
+				const zoom = (m) => {
+					open = m;
+					if (!m) sel = C.TODAY;
+					C.smooth(draw);
+				};
+				document.addEventListener('click', (e) => {
+					const m = e.target.closest('[data-month]');
+					if (m) zoom(m.dataset.month);
+					else if (e.target.closest('[data-year]')) zoom(null);
+				});
+				C.start({
+					draw,
+					pick(d) {
+						sel = d;
+						if (open) open = d.slice(0, 7);
+						draw();
+						main.querySelector(`[data-day="${d}"]`)?.focus({ preventScroll: true });
+					},
+					step(n) {
+						zoom(C.shiftMonth(open, n));
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

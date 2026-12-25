@@ -1,0 +1,333 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Seven cards</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Outfit';
+				--bg: #0d6b52;
+				--nav: #0a5642;
+				--on-nav: #c4e6da;
+				--here: #fff;
+				--text: #fff;
+				--muted: #d4eee5;
+				--tool: #2a8169;
+				--on-tool: #fff;
+				--focus: #ffe14d;
+				--red: #b80f28;
+				--black: #14181c;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 540px;
+				overflow: clip;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.7rem 1rem 0;
+			}
+			header h1 {
+				font-size: 1.625rem;
+				font-weight: 700;
+			}
+			.sum {
+				align-items: center;
+				display: flex;
+				justify-content: space-between;
+				padding: 0.2rem 1rem 0;
+				font-weight: 600;
+			}
+			.table {
+				flex: 1;
+				min-height: 0;
+				display: grid;
+				place-items: center;
+				padding: 0.75rem 0;
+				container-type: size;
+			}
+			.face {
+				position: relative;
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				overflow: hidden;
+				border-radius: 18px;
+				background: #fff;
+				color: var(--black);
+				--bars: currentColor;
+				--faint: 0.35;
+				text-align: left;
+				box-shadow: 0 2px 4px #03261c59;
+			}
+			.face.red {
+				color: var(--red);
+			}
+			.face .c {
+				display: grid;
+				justify-items: start;
+				gap: 2px;
+				font-weight: 750;
+				line-height: 1;
+			}
+			.face .mid {
+				display: grid;
+				align-content: center;
+			}
+			.face .c.end {
+				rotate: 180deg;
+			}
+			.face.off {
+				background: #e4ebe8;
+			}
+			.top.face {
+				height: min(100cqh, 380px);
+				aspect-ratio: 0.72;
+				padding: 1.1rem;
+			}
+			.top .c b {
+				font-size: 2.25rem;
+				letter-spacing: -0.03em;
+			}
+			.top .mid h2 {
+				font-size: 1.875rem;
+				font-weight: 750;
+			}
+			.top .mid p {
+				color: #48535b;
+			}
+			.top .profile {
+				height: 26cqh;
+				max-height: 96px;
+			}
+			.top .mid small {
+				color: #48535b;
+				font-weight: 550;
+			}
+			.stamp {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.3rem;
+				font-weight: 750;
+				font-size: 1.0625rem;
+			}
+			.top .art {
+				justify-self: center;
+				opacity: 0.9;
+			}
+			.acts {
+				justify-content: center;
+				margin: 0;
+				padding: 0 1rem 0.5rem;
+				min-height: 60px;
+				--accent: #fff;
+				--on-accent: #0a3b2e;
+			}
+			.acts .go {
+				flex: 0 1 auto !important;
+			}
+			.ask {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.75rem;
+				min-height: 60px;
+				font-weight: 700;
+				font-size: 1.125rem;
+			}
+			.hand {
+				position: relative;
+				flex: none;
+				height: 158px;
+			}
+			.hand .face {
+				position: absolute;
+				left: 50%;
+				top: 16px;
+				width: 86px;
+				height: 168px;
+				margin-left: -43px;
+				padding: 0.45rem 0.4rem;
+				border-radius: 12px;
+				transform-origin: 50% 330%;
+				rotate: calc(var(--k) * 5.2deg);
+				translate: 0 var(--y, 0);
+				transition:
+					translate 0.2s,
+					rotate 0.2s;
+			}
+			.hand .face .c {
+				gap: 3px;
+				font-size: 1.0625rem;
+			}
+			.hand .face .c b {
+				font-size: 1.125rem;
+				letter-spacing: -0.03em;
+			}
+			.hand .face .c small {
+				color: #48535b;
+				font-size: 0.875rem;
+				font-weight: 700;
+			}
+			.hand .face.sel {
+				--y: -14px;
+			}
+			.hand .face.now {
+				background: #ffe14d;
+			}
+			.hand .face.can {
+				--y: -8px;
+			}
+			.hand .face:disabled {
+				opacity: 1;
+				background: #b4c9c1;
+			}
+			@media (max-height: 700px) {
+				.hand {
+					height: 116px;
+				}
+				.top .mid p {
+					display: none;
+				}
+				.top .c b {
+					font-size: 1.5rem;
+				}
+				.top.face {
+					padding: 0.7rem 0.8rem;
+				}
+				.top .mid h2 {
+					font-size: 1.375rem;
+				}
+				.top .end {
+					display: none;
+				}
+			}
+			@media (min-width: 900px) {
+				header {
+					padding: 1.5rem 2rem 0;
+				}
+				header h1 {
+					font-size: 2.5rem;
+				}
+				.sum {
+					padding: 0.25rem 2rem 0;
+					font-size: 1.25rem;
+				}
+				.top.face {
+					height: min(100cqh, 440px);
+				}
+				.hand {
+					height: 236px;
+				}
+				.hand .face {
+					width: 150px;
+					height: 230px;
+					margin-left: -75px;
+					padding: 0.8rem;
+					transform-origin: 50% 700%;
+					rotate: calc(var(--k) * 4.6deg);
+				}
+				.hand .face .c b {
+					font-size: 1.75rem;
+				}
+				.hand .face .c small {
+					font-size: 1.0625rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.hand .face {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				let sel = C.TODAY;
+				let swap = null;
+				/** Hard is red and the rest is black, like any deck. The number is the time, the suit is the sport. */
+				const red = (d) => (C.on(d)[0]?.effort === 'hard' || C.isGoal(d) ? ' red' : '');
+				const corner = (d, big, end = '') => {
+					const i = C.on(d)[0];
+					const s = big ? 34 : 24;
+					return `<span class="c ${end}">${big ? '' : `<small>${C.say(d, { weekday: 'short' })}</small>`}${i ? `<b>${C.clock(C.minutes(i))}</b>${C.icon(i.sport, s, 2.2)}` : C.isGoal(d) ? C.icon('flag', s, 2.4) : big ? '' : '<b>–</b>'}</span>`;
+				};
+				const top = (d) => {
+					const list = C.on(d);
+					const i = list[0];
+					return `<article class="top face${red(d)}" aria-live="polite">${corner(d, true)}<div class="mid"><small>${C.dayName(d)}</small>${list.map((x) => `<h2>${x.name}</h2><p>${x.detail}</p>`).join('') || `<h2>${C.isGoal(d) ? C.goal.name : C.goal || d < C.TODAY ? 'Rest' : 'Nothing planned'}</h2>`}${C.isGoal(d) ? `<p>${C.daysLeft} days</p>` : ''}${i && i.status !== 'missed' ? C.profile(i) : ''}${i?.status === 'done' ? `<span class="stamp">${C.icon('check', 22, 3)}Done</span>` : i?.status === 'missed' ? '<span class="stamp">Not done</span>' : ''}</div>${corner(d, true, 'end')}</article>`;
+				};
+				const draw = () => {
+					const w = C.week(C.monday(sel));
+					const it = C.on(sel).find((i) => i.status === 'planned');
+					const acts = [];
+					if (it && sel === C.TODAY)
+						acts.push(`<button class="go" data-start>${C.play}Start</button>`);
+					if (it)
+						acts.push(
+							`<button class="go ${acts.length ? 'quiet' : ''}" data-swap="${it.id}">Swap</button><button class="go quiet" data-skip="${it.id}">Skip</button>`
+						);
+					else if (sel >= C.TODAY && !C.on(sel).length && !C.isGoal(sel))
+						acts.push(
+							`<button class="go quiet" data-add="${sel}">${C.icon('plus', 20, 2.6)}Add</button>`
+						);
+					main.innerHTML = `<header><h1>${C.weekName(w.from)}</h1>${C.steps('week')}</header><p class="sum"><span>${C.weekText(w)}</span>${C.flag(C.goalText)}</p>
+			<div class="table">${top(sel)}</div>
+			${swap ? '<p class="ask">Swap with which day?<button class="go quiet" data-cancel>Cancel</button></p>' : `<div class="acts">${acts.join('')}</div>`}
+			<div class="hand" role="group" aria-label="${C.weekName(w.from)}">${w.days.map((d, k) => `<button class="face${red(d)}${d === sel ? ' sel' : ''}${d === C.TODAY ? ' now' : ''}${swap && d !== sel && d >= C.TODAY ? ' can' : ''}${d < C.TODAY ? ' off' : ''}" ${swap && (d < C.TODAY || d === sel || C.isGoal(d)) ? 'disabled' : ''} data-day="${d}" aria-label="${C.spoken(d)}" aria-pressed="${d === sel}" ${C.on(d)[0] ? C.drag(C.on(d)[0]) : ''} style="--k:${k - 3};${C.on(d)[0] ? `view-transition-name:${C.on(d)[0].id}` : ''}">${corner(d, false)}</button>`).join('')}</div>`;
+				};
+				document.addEventListener('click', (e) => {
+					const el = e.target.closest('[data-swap]');
+					if (el) swap = el.dataset.swap;
+					else if (e.target.closest('[data-cancel]')) swap = null;
+					else return;
+					draw();
+				});
+				C.start({
+					draw,
+					pick(d) {
+						if (swap) {
+							const id = swap;
+							swap = null;
+							const from = sel;
+							sel = d;
+							if (!C.move(id, d)) {
+								sel = from;
+								draw();
+							}
+							return;
+						}
+						sel = d;
+						draw();
+						main.querySelector(`[data-day="${d}"]`).focus();
+					},
+					step(n) {
+						swap = null;
+						const m = C.add(C.monday(sel), 7 * n);
+						sel =
+							!n || m === C.monday(C.TODAY)
+								? C.TODAY
+								: (C.range(m, 7).find((d) => C.isGoal(d)) ??
+									C.range(m, 7).find((d) => C.on(d).length) ??
+									m);
+						C.smooth(draw);
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,302 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>28 spokes</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Lexend';
+				--bg: #ff9f1c;
+				--nav: #ff9f1c;
+				--on-nav: #5a3300;
+				--here: #1d1205;
+				--text: #1d1205;
+				--muted: #5a3300;
+				--tool: #ffc573;
+				--on-tool: #1d1205;
+				--title: 1.625rem;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 560px;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.75rem var(--pad) 0;
+			}
+			header h1 {
+				font-size: 1.5rem;
+				font-weight: 700;
+			}
+			header p {
+				font-weight: 500;
+			}
+			.top .flag {
+				margin-block: -8px;
+			}
+			.stage {
+				grid-template-rows: minmax(0, 1fr);
+				flex: 1;
+				min-height: 0;
+				position: relative;
+				display: grid;
+				place-items: center;
+				touch-action: none;
+				cursor: grab;
+				border-radius: 20px;
+			}
+			.wheel {
+				width: 100%;
+				height: 100%;
+				max-width: 860px;
+				overflow: visible;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+			.turn {
+				transition: rotate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+			}
+			.held .turn {
+				transition: none;
+			}
+			.tyre {
+				fill: none;
+				stroke: #1d1205;
+				stroke-width: 13;
+			}
+			.rim {
+				fill: none;
+				stroke: #fff;
+				stroke-width: 4;
+			}
+			.wire {
+				stroke: #1d1205;
+				stroke-width: 1;
+				opacity: 0.45;
+			}
+			.sp {
+				stroke-width: 10;
+				stroke-linecap: round;
+				stroke: #fff;
+			}
+			.sp.hard {
+				stroke: #c4182a;
+			}
+			.sp.done {
+				stroke: #1d1205;
+			}
+			.sp.missed {
+				stroke: #1d1205;
+				stroke-width: 2;
+				stroke-dasharray: 1 5;
+			}
+			.hub {
+				fill: #1d1205;
+			}
+			.hubtext {
+				fill: #fff;
+				text-anchor: middle;
+				font-weight: 700;
+			}
+			.hubtext.day {
+				font-size: 34px;
+				letter-spacing: -0.03em;
+			}
+			.hubtext.wd {
+				font-size: 13px;
+				font-weight: 500;
+			}
+			.lab {
+				fill: #1d1205;
+				font-size: 11.5px;
+				font-weight: 600;
+				text-anchor: middle;
+			}
+			.valve {
+				fill: #1d1205;
+			}
+			.flagpole path {
+				stroke: #c4182a;
+			}
+			.mark {
+				fill: #1d1205;
+			}
+			.panel {
+				padding: 1rem var(--pad) 1.1rem;
+				border-radius: 26px 26px 0 0;
+				background: #fff;
+				--accent: #1d1205;
+				--tool: #ffe9cc;
+				--bars: #1d1205;
+				--dim: #5c5148;
+			}
+			.top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 0.25rem;
+			}
+			.top b {
+				font-weight: 600;
+			}
+			.panel .profile {
+				display: none;
+			}
+			@media (max-height: 700px) {
+				.panel .item p {
+					display: none;
+				}
+				.panel {
+					padding-block: 0.6rem;
+				}
+				.panel .acts {
+					margin-top: 0.5rem;
+				}
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 2.25rem;
+					--profile: 110px;
+				}
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 26rem;
+					grid-template-rows: auto minmax(0, 1fr);
+					height: 100dvh;
+				}
+				header {
+					padding-top: 1.5rem;
+				}
+				header h1 {
+					font-size: 2.25rem;
+				}
+				header p {
+					font-size: 1.25rem;
+				}
+				.panel {
+					grid-column: 2;
+					grid-row: 1 / 3;
+					display: flex;
+					flex-direction: column;
+					justify-content: center;
+					padding: 2rem;
+					border-radius: 0;
+				}
+				.panel .profile {
+					display: flex;
+				}
+				.panel .acts {
+					margin-top: 1.75rem;
+				}
+				.stage {
+					padding: 0.5rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.turn {
+					transition: none;
+				}
+			}
+			.stage:focus-visible {
+				outline-offset: -4px;
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				const STEP = 360 / 28;
+				let sel = C.TODAY;
+				/** Day zero sits at the top; the wheel keeps turning, so its angle counts days without end. */
+				const at = (d) => C.gap(C.TODAY, d);
+				const spoke = (d) => {
+					const list = C.on(d);
+					const sum = list.reduce((s, i) => s + C.minutes(i), 0);
+					const i = list[0];
+					const first = d.slice(8) === '01';
+					return `<g transform="rotate(${at(d) * STEP})"><path class="wire" d="M0-46V-158"/>${i ? `<path class="sp ${i.effort} ${i.status}" d="M0-52V${-(58 + Math.min(94, i.status === 'missed' ? 60 : sum * 0.44))}"/>` : ''}${C.isGoal(d) ? `<g class="flagpole" transform="translate(-11 -152)">${C.icon('flag', 34, 3)}</g>` : ''}${d === C.TODAY ? '<path class="valve" d="M-3-164h6v14l2 4v8h-10v-8l2-4z"/>' : ''}${C.dow(d) === 0 || first ? `<text class="lab" y="-181">${first ? C.say(d, { month: 'short' }) : +d.slice(8)}</text>` : ''}</g>`;
+				};
+				const draw = () => {
+					const w = C.week(C.monday(sel));
+					main.innerHTML = `<header><h1>${C.monthName(sel.slice(0, 7))}</h1>${C.steps('day')}</header>
+			<div class="stage" tabindex="0" role="slider" aria-label="Day" aria-valuemin="-357" aria-valuemax="${C.daysLeft}" aria-valuenow="${at(sel)}" aria-valuetext="${C.spoken(sel)}"><svg class="wheel" viewBox="-200 -204 400 404" aria-hidden="true"><path class="mark" d="M0-191l-8-12h16z"/><g class="turn" style="rotate:${-at(sel) * STEP}deg"><circle class="rim" r="161"/><circle class="tyre" r="169"/>${C.range(C.add(sel, -13), 28).map(spoke).join('')}</g><circle class="hub" r="47"/><text class="hubtext wd" y="-14">${C.say(sel, { weekday: 'short' })}</text><text class="hubtext day" y="19">${+sel.slice(8)}</text></svg></div>
+			<section class="panel"><div class="top"><b>${C.weekName(w.from)}: ${C.weekText(w)}</b>${C.flag()}</div><div class="card" aria-live="polite">${C.card(sel)}</div></section>`;
+				};
+				/** Turn from the old angle, so that the wheel is seen to move. */
+				const go = (d) => {
+					const old = -at(sel) * STEP;
+					sel = d < '2026-01-01' ? '2026-01-01' : C.goal && d > C.GOAL ? C.GOAL : d;
+					draw();
+					const g = main.querySelector('.turn');
+					const to = g.style.rotate;
+					g.style.rotate = `${old}deg`;
+					g.getBoundingClientRect();
+					g.style.rotate = to;
+				};
+				const angle = (e) => {
+					const b = main.querySelector('.wheel').getBoundingClientRect();
+					return (
+						(Math.atan2(e.clientX - b.x - b.width / 2, -(e.clientY - b.y - b.height / 2)) * 180) /
+						Math.PI
+					);
+				};
+				let held = null;
+				main.addEventListener('pointerdown', (e) => {
+					if (e.target.closest('.stage')) {
+						held = { a: angle(e), from: angle(e), sel, sum: 0 };
+						main.setPointerCapture(e.pointerId);
+					}
+				});
+				main.addEventListener('pointermove', (e) => {
+					if (!held) return;
+					const now = angle(e);
+					held.sum += ((now - held.a + 540) % 360) - 180;
+					held.a = now;
+					const d = C.add(held.sel, -Math.round(held.sum / STEP));
+					if (d !== sel) go(d);
+				});
+				main.addEventListener('pointerup', () => {
+					if (held && Math.abs(held.sum) < 3) go(C.add(sel, Math.round(held.from / STEP)));
+					held = null;
+				});
+				main.addEventListener('pointercancel', () => (held = null));
+				main.addEventListener('keydown', (e) => {
+					const n = {
+						ArrowRight: 1,
+						ArrowDown: 1,
+						ArrowLeft: -1,
+						ArrowUp: -1,
+						PageDown: 7,
+						PageUp: -7
+					}[e.key];
+					if (!n || !e.target.closest('.stage')) return;
+					e.preventDefault();
+					go(C.add(sel, n));
+					main.querySelector('.stage').focus();
+				});
+				C.start({
+					draw,
+					goal: () => go(C.GOAL),
+					step(n) {
+						go(n ? C.add(sel, n) : C.TODAY);
+						main.querySelector(`[data-step="${n}"]`).focus();
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

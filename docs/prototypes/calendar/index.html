@@ -1,0 +1,856 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Calendar page: ten prototypes</title>
+		<meta
+			name="claude:search"
+			content="A gallery of ten clickable prototypes for the training calendar of a cycling and running app, meant as its first page: today's workout, this week, the month ahead and the days left to a goal. Pick one, try it live in a phone or desktop frame, drag a workout to another day, and switch between situations such as a rest day or no plan. Includes a recommendation, a comparison table with taps counted, research findings and sources."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191f);
+				--ink: light-dark(#14252e, #eaf2f5);
+				--soft: light-dark(#51636d, #a5b8c1);
+				--line: light-dark(#d9e2e6, #2b3a43);
+				--tint: light-dark(#eef4f6, #1a2830);
+				--stage: light-dark(#ffe08a, #3d3315);
+				--accent: light-dark(#1f49c9, #a9c0ff);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3.25rem);
+				font-weight: 700;
+			}
+			h2 {
+				font-size: clamp(1.6rem, 3vw, 2.1rem);
+				margin-bottom: 1rem;
+			}
+			h3 {
+				font-size: 1.125rem;
+				margin-bottom: 0.35rem;
+			}
+			p {
+				max-width: 68ch;
+			}
+			a {
+				color: var(--accent);
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: clamp(1rem, 4vw, 4rem);
+			}
+			header {
+				padding-block: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.75rem;
+				color: var(--soft);
+				font-size: 1.125rem;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			.names {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1rem clamp(1rem, 4vw, 4rem);
+				display: grid;
+				align-content: start;
+				gap: 2px;
+			}
+			.names button {
+				display: grid;
+				grid-template-columns: 1.75rem 1fr;
+				width: 100%;
+				padding: 0.7rem 0.9rem;
+				border-radius: 14px;
+				text-align: left;
+			}
+			.names img {
+				display: none;
+			}
+			.names b {
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.3;
+			}
+			.names span {
+				grid-column: 2;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.names i {
+				font-style: normal;
+				color: var(--soft);
+				font-variant-numeric: tabular-nums;
+			}
+			.names button:hover {
+				background: var(--tint);
+			}
+			.names [aria-current='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.names [aria-current='true'] :is(span, i) {
+				color: inherit;
+			}
+			.stage {
+				display: grid;
+				grid-template-rows: auto 1fr;
+				justify-items: center;
+				gap: 1rem;
+				padding: 1.25rem;
+			}
+			.sizes {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			.sizes button {
+				padding: 0 1.25rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			.sizes [aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.75rem;
+			}
+			select {
+				min-height: 52px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					600 1rem/1.2 'Instrument Sans',
+					system-ui,
+					sans-serif;
+			}
+			.over select {
+				min-height: 44px;
+				background: var(--tint);
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+				height: 780px;
+			}
+			.frame {
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				border-radius: 44px;
+				box-shadow: 0 0 0 10px #14252e;
+			}
+			section {
+				padding-block: clamp(2.5rem, 6vw, 5rem) 0;
+			}
+			.pick {
+				display: grid;
+				grid-template-columns: 1.2fr 1fr;
+				gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+			}
+			.pick p + p {
+				margin-top: 0.9rem;
+			}
+			.pick ul,
+			.needs {
+				list-style: none;
+				display: grid;
+				gap: 1rem;
+				align-content: start;
+			}
+			.needs {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.four.four {
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+			}
+			@media (min-width: 1200px) {
+				.four.four {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+			.scroll {
+				overflow-x: auto;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				min-width: 64rem;
+			}
+			th,
+			td {
+				padding: 0.8rem 1rem 0.8rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				color: var(--soft);
+				font-weight: 500;
+				font-size: 0.9375rem;
+			}
+			td:first-child {
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			td:nth-child(n + 3):nth-child(-n + 7) {
+				font-variant-numeric: tabular-nums;
+			}
+			.finds {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1.5rem, 4vw, 4rem);
+			}
+			.finds p {
+				color: var(--soft);
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0 0.5rem 0 1.25rem;
+				border-bottom: 1px solid var(--line);
+			}
+			.over div button {
+				padding: 0 1rem;
+				font-weight: 650;
+				color: var(--accent);
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					display: block;
+					background: none;
+				}
+				.stage {
+					display: none;
+				}
+				.names {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.5rem 1rem;
+					padding: 0 1rem;
+				}
+				.names button {
+					display: block;
+					padding: 0;
+					border-radius: 0;
+				}
+				.names button:hover,
+				.names [aria-current='true'] {
+					background: none;
+					color: inherit;
+				}
+				.names [aria-current='true'] :is(span, i) {
+					color: var(--soft);
+				}
+				.names img {
+					display: block;
+					width: 100%;
+					height: auto;
+					border-radius: 18px;
+					border: 1px solid var(--line);
+					margin-bottom: 0.6rem;
+				}
+				.names i {
+					margin-right: 0.35rem;
+				}
+				.names span {
+					display: block;
+					margin-top: 0.15rem;
+				}
+				.pick {
+					grid-template-columns: 1fr;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Ten calendars that show you today</h1>
+			<p>
+				All ten work: tap a day, move a workout, undo it. Drag with a mouse, or press and hold on a
+				phone. The training is made up, not yours.
+			</p>
+		</header>
+		<div class="viewer">
+			<ol class="names" id="names"></ol>
+			<div class="stage">
+				<div class="tools">
+					<div class="sizes" role="group" aria-label="Screen size">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button
+						><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+					</div>
+					<select data-pick="state" aria-label="Situation">
+						<option value="normal">Before today’s ride</option>
+						<option value="done">After today’s ride</option>
+						<option value="rest">Rest day</option>
+						<option value="noplan">No plan</option>
+						<option value="new">First visit</option>
+					</select>
+				</div>
+				<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+			</div>
+		</div>
+		<main class="wrap">
+			<section class="pick">
+				<div>
+					<h2>My pick is Month and day</h2>
+					<p>
+						It is the calendar everyone already knows, but each day is a bar: taller is longer, and
+						the colour says how hard. Solid is done, pale is still to come. You see your month
+						without reading it.
+					</p>
+					<p>
+						Under it sits today’s workout with one big Start button. Tap another day and the same
+						card shows that day. There is nothing to learn, and it answers the four things you open
+						a calendar for: what do I do today, how is my week going, what is coming, and how long
+						until the goal.
+					</p>
+					<p>
+						Its weak spot: it is the least surprising of the ten. In bloom and Lights on use the
+						same month grid, so if you want more character, you can have it without making the page
+						harder.
+					</p>
+				</div>
+				<ul>
+					<li>
+						<h3>Nicest to look at: In bloom</h3>
+						Every workout you finish is a flower. A bud is still to come. A missed day is a small
+						sprout, not a red mark.
+					</li>
+					<li>
+						<h3>Best for changing plans: Fridge door</h3>
+						Two weeks side by side. Pull a workout to another day and it sticks there.
+					</li>
+					<li>
+						<h3>Best for the road to your goal: Long weeks</h3>
+						All 17 weeks on one screen. You can see the easy weeks and the last quiet weeks before
+						the event.
+					</li>
+				</ul>
+			</section>
+			<section>
+				<h2>Side by side</h2>
+				<div class="scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Prototype</th>
+								<th>Idea comes from</th>
+								<th>Taps to Saturday’s ride</th>
+								<th>Taps to the goal</th>
+								<th>Taps to 14 November</th>
+								<th>Taps to move a ride</th>
+								<th>Drag</th>
+								<th>Good at</th>
+								<th>Watch out for</th>
+							</tr>
+						</thead>
+						<tbody id="rows"></tbody>
+					</table>
+				</div>
+				<p class="small">
+					A script counted these on a phone. Today’s workout, Start and this week’s hours are on the
+					first screen of all ten, without a tap. No people have tested these yet.
+				</p>
+			</section>
+			<section>
+				<h2>What is wrong with today’s page</h2>
+				<div class="finds four">
+					<div>
+						<h3>A month of dots on your phone</h3>
+						<p>
+							On a small screen each day shows only coloured dots. You have to open a week to learn
+							what they are.
+						</p>
+					</div>
+					<div>
+						<h3>You can’t start from the month</h3>
+						<p>
+							The month opens first, but the button to ride today’s workout is only in the week
+							view.
+						</p>
+					</div>
+					<div>
+						<h3>You can’t change anything</h3>
+						<p>
+							Life gets in the way on Saturday? There is no way to move or skip a workout on the
+							page.
+						</p>
+					</div>
+					<div>
+						<h3>The goal is out of sight</h3>
+						<p>It shows only when you browse to the month it is in.</p>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>What the research says</h2>
+				<div class="finds">
+					<div>
+						<h3>Swapping two days should be one step</h3>
+						<p>
+							In Runna a workout can’t land on a day that already has one. To swap two, you first
+							need an empty day and move three times. Here they simply trade places.
+							<a
+								href="https://support.runna.com/en/articles/18483746-how-to-use-your-training-calendar"
+								>Runna help</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>People want to do it on their phone</h3>
+						<p>
+							A TrainerRoad user asked to “drag/drop workouts to different days from within the
+							mobile app”. When its new calendar came out in 2024, it did not support most phones.
+							<a
+								href="https://www.trainerroad.com/forum/t/calendar-overhaul-feature-ideas/82360.md?page=2"
+								>Feature ideas</a
+							>,
+							<a
+								href="https://www.trainerroad.com/forum/t/announcing-the-new-and-improved-calendar/96041"
+								>announcement</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Dragging alone is not enough</h3>
+						<p>
+							Accessibility rules ask for a way without dragging. So every page also has a Move
+							button with a list of days.
+							<a href="https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements">WCAG 2.2</a>
+						</p>
+					</div>
+					<div>
+						<h3>Don’t paint a missed day red</h3>
+						<p>
+							TrainingPeaks toned its missed workouts down after writing about the guilt of seeing
+							one. Here a missed day is quiet.
+							<a href="https://www.trainingpeaks.com/coach-blog/trainingpeaks-calendar-refresh/"
+								>TrainingPeaks</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Grids and lists each win at something</h3>
+						<p>
+							In one study, people found a weekday faster in a grid, and a date faster in a list.
+							Nine pages here use some form of grid or picture; What’s next is the pure list.
+							<a href="https://discovery.ucl.ac.uk/id/eprint/1408077/1/Revised%20Aug%202013.pdf"
+								>UCL study</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Dots hide too much</h3>
+						<p>
+							iPhone users complain that the month shows dots you must tap to read. So a day here
+							shows its length and effort straight away.
+							<a href="https://discussions-cn-prz.apple.com/thread/253968222">Apple forum</a>
+						</p>
+					</div>
+					<div>
+						<h3>Keep plan and result apart</h3>
+						<p>
+							Intervals.icu once let the planned time change with what you did, and called that a
+							mistake. So a finished ride here shows both.
+							<a href="https://forum.intervals.icu/t/calendar-and-week-info-update/109142?page=2"
+								>Intervals.icu forum</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Show the weeks as a shape</h3>
+						<p>
+							TrainerRoad put a chart of weekly load above its calendar; press a week to jump there.
+							Long weeks makes that chart the whole page.
+							<a
+								href="https://www.trainerroad.com/forum/t/announcing-the-new-and-improved-calendar/96041"
+								>TrainerRoad</a
+							>
+						</p>
+					</div>
+					<div>
+						<h3>Hold back</h3>
+						<p>
+							Notion rebuilt its calendar around a calm grid and restraint, because calendars fill
+							up so easily.
+							<a href="https://www.notion.com/en-gb/blog/rebuilding-notion-calendar-for-ios"
+								>Notion</a
+							>
+						</p>
+					</div>
+				</div>
+				<p class="small">
+					Forum posts show what bothers some people, not how many. The UCL, Apple and WCAG pages I
+					only saw as search results.
+				</p>
+			</section>
+			<section>
+				<h2>What it takes to build one</h2>
+				<ul class="needs four">
+					<li>
+						<h3>Ready in the app</h3>
+						<p>
+							Planned and finished workouts, their status, totals per week, the shape of each
+							workout, and the goal with its date.
+						</p>
+					</li>
+					<li>
+						<h3>Moving, skipping and adding is new</h3>
+						<p>
+							Today only the coach and the AI advisor change a plan; you can’t move a workout
+							yourself. A move by you needs its own step, saved in the plan’s history, with the
+							coach’s safety rules. The warning for two hard days in a row is only a simple version
+							of those.
+						</p>
+					</li>
+					<li>
+						<h3>To carry over from today</h3>
+						<p>
+							Workouts planned in Intervals.icu, sessions the coach holds back, unlinking a wrong
+							match, and load per week next to hours.
+						</p>
+					</li>
+					<li>
+						<h3>Still to design</h3>
+						<p>
+							Dark mode and your nine colour schemes. And if this becomes the first page, what Home
+							is for.
+						</p>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="state" aria-label="Situation">
+					<option value="normal">Before today’s ride</option>
+					<option value="done">After today’s ride</option>
+					<option value="rest">Rest day</option>
+					<option value="noplan">No plan</option>
+					<option value="new">First visit</option></select
+				><button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					[
+						'month-and-day',
+						'Month and day',
+						'Your month as bars, today underneath',
+						'Phone calendars',
+						'1',
+						'1',
+						'2',
+						'3',
+						'Yes',
+						'Everything at a glance, nothing to learn',
+						'The least surprising of the ten'
+					],
+					[
+						'whats-next',
+						'What’s next',
+						'One list, today in yellow',
+						'Agenda apps',
+						'0',
+						'1',
+						'2',
+						'3',
+						'Yes',
+						'Reading what is coming, in words',
+						'You don’t see the shape of a month on a phone'
+					],
+					[
+						'fridge-door',
+						'Fridge door',
+						'Pull magnets from day to day',
+						'The kitchen',
+						'1',
+						'1',
+						'7',
+						'3',
+						'Yes',
+						'Shuffling this week and next',
+						'Looking far back or ahead takes many taps'
+					],
+					[
+						'mosaic',
+						'Mosaic',
+						'A longer ride is a bigger tile; done fills with colour',
+						'Patchwork',
+						'0',
+						'1',
+						'1',
+						'3',
+						'Yes',
+						'Showing how your hours are divided',
+						'Days don’t sit in fixed columns'
+					],
+					[
+						'long-weeks',
+						'Long weeks',
+						'All 17 weeks to your goal on one screen',
+						'Bar charts',
+						'1',
+						'1',
+						'1',
+						'3',
+						'Yes',
+						'Seeing the whole road to the goal',
+						'No month grid'
+					],
+					[
+						'28-spokes',
+						'28 spokes',
+						'Four weeks as a wheel you turn',
+						'A bicycle wheel',
+						'2',
+						'1',
+						'2 turns',
+						'4',
+						'No',
+						'Turning through your days, one by one',
+						'Weekdays are harder to find'
+					],
+					[
+						'in-bloom',
+						'In bloom',
+						'Finished workouts flower',
+						'Window boxes',
+						'1',
+						'1',
+						'2',
+						'3',
+						'Yes',
+						'Making you want to fill the row',
+						'You learn which flower is which'
+					],
+					[
+						'lights-on',
+						'Lights on',
+						'A window lights up for each workout done',
+						'A street at night',
+						'1',
+						'1',
+						'2',
+						'3',
+						'Yes',
+						'A real month grid with a clear done or not',
+						'How hard a day is shows only in its card'
+					],
+					[
+						'wall-planner',
+						'Wall planner',
+						'A year of dots; tap a month to open it',
+						'The planner on the wall',
+						'2',
+						'2',
+						'2',
+						'4',
+						'In a month',
+						'Twelve months in one look',
+						'Days are too small to tap until you open a month'
+					],
+					[
+						'seven-cards',
+						'Seven cards',
+						'Your week as a hand of cards; tap two to swap',
+						'A card game',
+						'1',
+						'1',
+						'7',
+						'3',
+						'Yes',
+						'Swapping two days',
+						'Only one week at a time'
+					]
+				];
+				const $ = (id) => document.getElementById(id);
+				const file = (i) => `${i + 1}-${LIST[i][0]}.html`;
+				const small = matchMedia('(max-width: 899px)');
+				const ORDER = [...LIST.keys()];
+				const picked = { state: 'normal' };
+				const address = () => `${file(at)}?state=${picked.state}`;
+				let at = 0,
+					size = 'phone';
+				$('names').innerHTML = ORDER.map((i) => [LIST[i], i])
+					.map(
+						([[id, name, line], i]) =>
+							`<li><button type="button" data-i="${i}"><img src="thumbs/${i + 1}-${id}.webp" width="390" height="844" alt="" loading="lazy"><i>${i + 1}</i><b>${name}</b><span>${line}</span></button></li>`
+					)
+					.join('');
+				$('rows').innerHTML = ORDER.filter((i) => LIST[i].length > 3)
+					.map((i) => [LIST[i], i])
+					.map(
+						([[, name, , ...cells], i]) =>
+							`<tr><td>${i + 1}. ${name}</td>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+					)
+					.join('');
+				function fit() {
+					const [w, h] = size === 'phone' ? [390, 844] : [1360, 850];
+					const box = $('fit'),
+						scale = Math.min((box.clientWidth - 24) / w, 740 / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					box.style.height = `${h * scale + 30}px`;
+				}
+				function show(i, open) {
+					at = i;
+					document
+						.querySelectorAll('[data-i]')
+						.forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === at)));
+					if (!small.matches) {
+						if ($('frame').getAttribute('src') !== address()) $('frame').src = address();
+						$('frame').title = `Prototype: ${LIST[at][1]}`;
+						fit();
+					} else if (open) {
+						$('over-name').textContent = LIST[at][1];
+						$('over-frame').src = address();
+						$('over').showModal();
+					}
+				}
+				const fromHash = () => LIST.findIndex(([id]) => `#${id}` === location.hash);
+				$('names').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at][0]}`);
+				};
+				document.querySelectorAll('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						document
+							.querySelectorAll(`[data-pick="${box.dataset.pick}"]`)
+							.forEach((other) => (other.value = box.value));
+						$(small.matches ? 'over-frame' : 'frame').src = address();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				document.querySelector('.sizes').onclick = (e) => {
+					const b = e.target.closest('[data-size]');
+					if (!b) return;
+					size = b.dataset.size;
+					document
+						.querySelectorAll('[data-size]')
+						.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+					fit();
+				};
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				show(fromHash() >= 0 ? fromHash() : at, fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>
