@@ -447,7 +447,11 @@ const FLAG_RISE = 40;
  * The landscape behind a tile's words: hills and road lie between the words and the buttons.
  * `road` off is a day without a session: the same land with nothing to ride on it.
  */
-export function behindWords(id: string, { w, h, top, right, foot, wide }: WordsBox, road = true): Shape[] {
+export function behindWords(
+	id: string,
+	{ w, h, top, right, foot, wide }: WordsBox,
+	road = true
+): Shape[] {
 	const low = h < 260;
 	const ground = foot - (wide ? 30 : low ? 0 : 8);
 	const sky = top + (low ? 6 : wide && w < 520 ? 44 : 14);

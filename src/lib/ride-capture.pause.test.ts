@@ -27,7 +27,10 @@ import {
 } from './activity';
 import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
 import type { CourseProfile } from './contexts/riding/domain/course-ride';
-import type { WorkoutPlan, WorkoutSnapshot } from './contexts/riding/application/use-cases/RunWorkout';
+import type {
+	WorkoutPlan,
+	WorkoutSnapshot
+} from './contexts/riding/application/use-cases/RunWorkout';
 import type { CourseSnapshot } from './contexts/riding/application/use-cases/RideCourse';
 
 const clock = browserClock as DeviceClock & { advance(ms: number): Promise<void> };

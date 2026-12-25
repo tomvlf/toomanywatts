@@ -70,8 +70,7 @@ export class MemoryPlanRepository implements PlanRepository {
 			return err('Goal warnings must match the stored goal-directed plan revision.');
 		if (
 			audit.warnings.some(
-				(warning) =>
-					warning.planId !== audit.planId || warning.planRevision !== audit.planRevision
+				(warning) => warning.planId !== audit.planId || warning.planRevision !== audit.planRevision
 			)
 		)
 			return err('Goal warnings must belong to the audited plan revision.');

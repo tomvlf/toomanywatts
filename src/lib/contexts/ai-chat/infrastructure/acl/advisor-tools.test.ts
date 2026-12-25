@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import {
-	INSPECT_TOOL_SCHEMAS,
-	inspectHandlers,
-	readAttachment,
-	serialize
-} from './advisor-tools';
+import { INSPECT_TOOL_SCHEMAS, inspectHandlers, readAttachment, serialize } from './advisor-tools';
 import type { AttachmentDeps, InspectDeps, ToolHandler } from '../../domain/ports';
 
 /** Inspect handlers ignore the call; the runner satisfies the two-argument contract. */

@@ -123,7 +123,7 @@
 							</span>
 						</td>
 						<td>{climb.timesClimbed}</td>
-						<td>{climb.bestTimeMs === null ? '--' : clock(climb.bestTimeMs)}</td>
+						<td>{clock(climb.bestTimeMs)}</td>
 					</tr>
 				{/each}
 			</tbody>

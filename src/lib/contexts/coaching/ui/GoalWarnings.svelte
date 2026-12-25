@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { GoalWarningsDto } from '../application/queries/goal-warnings';
 
 	let {
@@ -14,16 +15,7 @@
 		recheck: () => void;
 	} = $props();
 
-	const when = $derived(
-		view
-			? new Date(view.checkedAt).toLocaleString(undefined, {
-					day: 'numeric',
-					month: 'short',
-					hour: '2-digit',
-					minute: '2-digit'
-				})
-			: null
-	);
+	const when = $derived(view ? formatDateTime(view.checkedAt, 'day') : null);
 </script>
 
 <section class="warnings" aria-labelledby="goal-warnings-heading">

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { MISTRAL_API, type ChatMessage, type StoredAiConnection, type ToolSchema } from '../../domain/model';
+import {
+	MISTRAL_API,
+	type ChatMessage,
+	type StoredAiConnection,
+	type ToolSchema
+} from '../../domain/model';
 import {
 	failure,
 	MAX_OUTPUT_TOKENS,
@@ -97,13 +102,15 @@ it('splits lines across chunk boundaries', async () => {
 it('accumulates streamed tool-call fragments and flushes them at finish_reason', async () => {
 	const deps = scripted(
 		sseResponse([
-			chunk({ tool_calls: [{ index: 0, id: 'c1', function: { name: 'get_plan_calendar', arguments: '' } }] }),
+			chunk({
+				tool_calls: [{ index: 0, id: 'c1', function: { name: 'get_plan_calendar', arguments: '' } }]
+			}),
 			chunk({ tool_calls: [{ index: 0, function: { arguments: '{"from":"2026-01-01",' } }] }),
 			chunk({ tool_calls: [{ index: 0, function: { arguments: '"to":"2026-01-07"}' } }] }),
 			chunk({}, 'tool_calls')
 		])
 	);
-	expect(await collect(mistralToolGateway(connection, deps, ), messages, tools)).toEqual([
+	expect(await collect(mistralToolGateway(connection, deps), messages, tools)).toEqual([
 		ok({
 			kind: 'tool',
 			call: {
@@ -199,7 +206,12 @@ it('reports an unreadable reply instead of treating it as empty', async () => {
 });
 
 it('reports a tool call missing its id or name', async () => {
-	const deps = scripted(sseResponse([chunk({ tool_calls: [{ index: 0, function: { arguments: '{}' } }] }), chunk({}, 'tool_calls')]));
+	const deps = scripted(
+		sseResponse([
+			chunk({ tool_calls: [{ index: 0, function: { arguments: '{}' } }] }),
+			chunk({}, 'tool_calls')
+		])
+	);
 	expect(await collect(mistralToolGateway(connection, deps))).toEqual([
 		err('Mistral sent a tool call this app cannot read.')
 	]);

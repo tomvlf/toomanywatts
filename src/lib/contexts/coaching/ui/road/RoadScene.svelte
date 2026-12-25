@@ -3,7 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
 	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
-	import { hours } from '../../application/queries/duration';
+	import { hours } from '$lib/shared-kernel/format';
 	import { WORLDS, finishShapes } from '../posters/worlds';
 	import { paint } from '$lib/ui/poster/shapes';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
@@ -37,7 +37,13 @@
 		goalName: string;
 		goalLabel: string;
 		goalDays: number;
-		weeks: readonly { n: number; minutes: number; done: number | null; current: boolean; phase: string }[];
+		weeks: readonly {
+			n: number;
+			minutes: number;
+			done: number | null;
+			current: boolean;
+			phase: string;
+		}[];
 		currentWeek: number | null;
 		/** The plan's first sport: the rider and the stop under the bike show it. */
 		sport?: string;
@@ -318,7 +324,8 @@
 						/>
 					{/each}
 					<g
-						transform="translate({frame.flag.x} {frame.flag.y - frame.flag.lift}) scale({frame.flag.scale}) translate({-frame.flag.x} {-frame.flag.y})"
+						transform="translate({frame.flag.x} {frame.flag.y - frame.flag.lift}) scale({frame.flag
+							.scale}) translate({-frame.flag.x} {-frame.flag.y})"
 					>
 						<Shapes shapes={finishShapes(world, frame.flag.x, frame.flag.y)} />
 					</g>
@@ -338,10 +345,11 @@
 							style:z-index={stop.here ? 1 : 0}
 							aria-current={stop.here ? 'true' : undefined}
 							onclick={() => onStopClick(stop.index)}
-							aria-label="Week {stop.index + 1}{stop.index === currentWeek ? ', this week' : ''}, {weeks[stop.index]
-								?.phase ?? ''}, {hours(weeks[stop.index]?.done ?? null)} of {hours(
-								weeks[stop.index]?.minutes ?? null
-							)}"
+							aria-label="Week {stop.index + 1}{stop.index === currentWeek
+								? ', this week'
+								: ''}, {weeks[stop.index]?.phase ?? ''}, {hours(
+								weeks[stop.index]?.done ?? null
+							)} of {hours(weeks[stop.index]?.minutes ?? null)}"
 						>
 							<i>
 								{#if stop.here}
@@ -369,7 +377,11 @@
 				{/if}
 			</div>
 			{#if frame?.end}
-				<p class="stop left here" id="end" style:transform="translate({frame.end.x}px, {frame.end.y}px)">
+				<p
+					class="stop left here"
+					id="end"
+					style:transform="translate({frame.end.x}px, {frame.end.y}px)"
+				>
 					<span><b>{goalName}</b>{goalLabel}</span>
 				</p>
 			{/if}
@@ -377,7 +389,9 @@
 				<span
 					class="rider"
 					id="rider"
-					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm ? 0 : frame.rider.turn}deg)"
+					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm
+						? 0
+						: frame.rider.turn}deg)"
 				>
 					<SportGlyph {sport} size={34} />
 				</span>

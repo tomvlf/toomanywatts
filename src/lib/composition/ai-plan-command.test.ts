@@ -43,7 +43,11 @@ describe('createPlanFromAi', () => {
 		expect(generatePlan).toHaveBeenCalledOnce();
 		const input = generatePlan.mock.calls[0]![0];
 		expect(input.id).toBe('ai-plan-call-1');
-		expect(input.source).toEqual({ kind: 'ai', model: 'mistral-small-latest', toolCallId: 'call-1' });
+		expect(input.source).toEqual({
+			kind: 'ai',
+			model: 'mistral-small-latest',
+			toolCallId: 'call-1'
+		});
 		expect(input.availability).toEqual([{ weekday: 2, minutes: 90, sport: 'ride' }]);
 		expect(input.periodization).toBe('linear');
 	});
@@ -65,7 +69,11 @@ describe('createPlanFromAi', () => {
 		expect(input.goalDate).toBe('2026-09-01');
 		expect(input.timeZone).toBe('Europe/Paris');
 		expect(input.days).toEqual([{ weekday: 2, sport: 'ride' }, { weekday: 4 }]);
-		expect(input.source).toEqual({ kind: 'ai', model: 'mistral-small-latest', toolCallId: 'call-2' });
+		expect(input.source).toEqual({
+			kind: 'ai',
+			model: 'mistral-small-latest',
+			toolCallId: 'call-2'
+		});
 	});
 
 	it('fails an unknown template with goal-template-unavailable and writes nothing', async () => {

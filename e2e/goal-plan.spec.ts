@@ -30,7 +30,8 @@ const noon = () => {
 /** Open the check-in from the current week: the panel's row, or the week popup on a phone. */
 async function openCheckIn(page: Page) {
 	const feel = page.getByRole('button', { name: 'How do you feel?' });
-	if (!(await feel.isVisible())) await page.getByRole('button', { name: /^Week \d+, this week/ }).click();
+	if (!(await feel.isVisible()))
+		await page.getByRole('button', { name: /^Week \d+, this week/ }).click();
 	await feel.click();
 	await expect(page.getByRole('group', { name: 'How sore are your muscles?' })).toBeVisible();
 }

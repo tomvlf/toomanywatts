@@ -165,9 +165,7 @@ describe('EvaluateGoalWarnings', () => {
 		expect(revised.ok && revised.value?.recorded).toBe(true);
 		audit = await repo.listAudit(plan.id);
 		if (!audit.ok) throw Error(audit.error);
-		expect(
-			audit.value.filter((entry) => entry.kind === 'goal-warnings')
-		).toHaveLength(3);
+		expect(audit.value.filter((entry) => entry.kind === 'goal-warnings')).toHaveLength(3);
 	});
 
 	it('requires a trigger id unless the recheck is automatic', async () => {
@@ -184,7 +182,11 @@ describe('EvaluateGoalWarnings', () => {
 		const failing: AdaptationEvidenceReader = {
 			get: () => Promise.reject(new Error('evidence evaluator failed'))
 		};
-		const result = await EvaluateGoalWarnings(repo, failing, fixedClock(NOW))({
+		const result = await EvaluateGoalWarnings(
+			repo,
+			failing,
+			fixedClock(NOW)
+		)({
 			evaluationId: 'broken'
 		});
 		expect(result.ok).toBe(false);
@@ -208,7 +210,11 @@ describe('EvaluateGoalWarnings', () => {
 				return ok(structuredClone(noEvidence));
 			}
 		};
-		const result = await EvaluateGoalWarnings(repo, reader, fixedClock(at))({
+		const result = await EvaluateGoalWarnings(
+			repo,
+			reader,
+			fixedClock(at)
+		)({
 			evaluationId: 'auckland:1',
 			planId: aucklandPlan.id
 		});
@@ -239,7 +245,8 @@ describe('EvaluateGoalWarnings', () => {
 		const audit = await repo.listAudit(plan.id);
 		if (!audit.ok) throw Error(audit.error);
 		const warningAudit = audit.value[1];
-		if (!warningAudit || warningAudit.kind !== 'goal-warnings') throw Error('warning audit missing');
+		if (!warningAudit || warningAudit.kind !== 'goal-warnings')
+			throw Error('warning audit missing');
 		expect(
 			await repo.recordGoalWarnings({
 				...warningAudit,
@@ -271,6 +278,6 @@ describe('EvaluateGoalWarnings', () => {
 			ok: true,
 			value: true
 		});
-		expect((await repo.get(plan.id))).toEqual(ok({ ...plan, revision: 2 }));
+		expect(await repo.get(plan.id)).toEqual(ok({ ...plan, revision: 2 }));
 	});
 });

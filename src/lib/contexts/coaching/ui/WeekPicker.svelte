@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
 	import type { SetupDay } from '../application/dto';
-	import { hours, shortHours } from '../application/queries/duration';
+	import { hours, shortHours } from '$lib/shared-kernel/format';
 	import { WEEK } from './weekdays';
 
 	/**
@@ -19,7 +20,7 @@
 		toggle: (weekday: number) => void;
 	} = $props();
 
-	const KIND = { long: 'Long', hard: 'Hard', easy: 'Easy' } as const;
+	const KIND = { ...EFFORT_NAMES, long: 'Long' } as const;
 	const top = $derived(Math.max(1, ...planned.map((day) => day.minutes)));
 </script>
 

@@ -39,7 +39,9 @@ export function selectExportSnapshots(
 		bytes += row.bytes.length;
 	}
 	if (newest.length && !kept.length)
-		throw new Error('Recovery snapshots exceed the export budget; erase old copies in Settings first.');
+		throw new Error(
+			'Recovery snapshots exceed the export budget; erase old copies in Settings first.'
+		);
 	return kept;
 }
 import { replaceTrainingData } from './restore';
@@ -60,7 +62,10 @@ export async function readBackupSource(
 		const tx = db.transaction(backupStores);
 		const [data, snapshots, migrations] = await Promise.all([
 			readAggregateRows(aggregateStores, (name) => tx.objectStore(name).getAll()),
-			tx.objectStore(snapshotsStore).getAll().then((rows) => selectExportSnapshots(rows)),
+			tx
+				.objectStore(snapshotsStore)
+				.getAll()
+				.then((rows) => selectExportSnapshots(rows)),
 			tx.objectStore(migrationsStore).getAll(),
 			tx.done
 		]);

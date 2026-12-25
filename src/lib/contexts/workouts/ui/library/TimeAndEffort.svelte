@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { hours } from '$lib/shared-kernel/format';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
@@ -17,7 +18,7 @@
 		type SceneBox
 	} from './scenes';
 	import LibraryIcon, { sportIcon } from './LibraryIcon.svelte';
-	import { bigLength, hoursMinutes } from './length';
+	import { bigLength } from './length';
 
 	/**
 	 * How long and how hard, asked by one landscape: the road is the time slider, as steep as the
@@ -214,7 +215,7 @@
 		step="5"
 		bind:value={minutes}
 		aria-label="How long"
-		aria-valuetext={minutes >= 180 ? '3 h or more' : hoursMinutes(minutes)}
+		aria-valuetext={minutes >= 180 ? '3 h or more' : hours(minutes)}
 		style:height={box ? `${box.foot + 6 - SLIDER_TOP}px` : null}
 	/>
 	<span class="rider" aria-hidden="true" style:transform={rider}>

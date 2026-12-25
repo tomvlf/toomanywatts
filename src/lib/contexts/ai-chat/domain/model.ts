@@ -71,8 +71,7 @@ export type ToolSchema = Readonly<{
 
 /** One item of the advisor's answer: streamed text or a tool-activity marker. */
 export type AdvisorPart =
-	| Readonly<{ kind: 'text'; text: string }>
-	| Readonly<{ kind: 'tool'; name: string; ok: boolean }>;
+	Readonly<{ kind: 'text'; text: string }> | Readonly<{ kind: 'tool'; name: string; ok: boolean }>;
 
 /** One explicitly attached item; never history by default. */
 export type AttachmentRef = Readonly<{ kind: 'workout' | 'plan' | 'activity'; id: ID }>;

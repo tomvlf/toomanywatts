@@ -1,7 +1,7 @@
 # One app: make the pages one whole
 
-Status: **approved** on 2026-12-25; the owner's answers are in section 5. **Phases 0 and 1 are
-built** (branches `app-shell/ux-check` and `app-shell/one-frame`); phases 2 to 4 are not. Checked against `main` at `57a050a8`.
+Status: **approved** on 2026-12-25; the owner's answers are in section 5. **Phases 0 to 2 are
+built** (branches `app-shell/ux-check`, `app-shell/one-frame` and `app-shell/one-ride`); phases 3 and 4 are not. Checked against `main` at `57a050a8`.
 
 Method: 21 screens at 390 x 844 and 1392 x 850, in the light and dark default scheme, with one seeded rider (351
 activities, 42 GPS rides, a goal plan) and with an empty app, plus the walk Home, Start, ride, save, Back. Not checked:
@@ -66,7 +66,7 @@ Checks in `tests/agentic/`: no `font-family` and no `@fontsource` import outside
 ## 4. Phases
 
 1. **Frame** (built): rules 1 to 5. Most is tokens and deleting CSS. Update the "exactly like the prototype" sections.
-2. **One ride**: rules 6 to 9.
+2. **One ride** (built): rules 6 to 9.
 3. **Thread**: activity to its climbs, its planned ride and its week; climb to its rides; heatmap to the rides on a
    road; after Save ride, the week's total beside the result.
 4. **Older pages**: merge `analysis/activities-blocks-and-rail` (built; already Figtree, but with its own ride and run

@@ -34,7 +34,9 @@ describe('steadyHrPower', () => {
 	it('finds disjoint stretches and skips surges, gaps, coasting and sensor errors', () => {
 		const steady = Array.from({ length: 600 }, (_, i) => second(i, 180, 140));
 		expect(steadyHrPower(steady)).toHaveLength(2);
-		const surge = steady.slice(0, 300).map((s, i) => (i >= 100 && i < 130 ? { ...s, power: 400 } : s));
+		const surge = steady
+			.slice(0, 300)
+			.map((s, i) => (i >= 100 && i < 130 ? { ...s, power: 400 } : s));
 		expect(steadyHrPower(surge)).toEqual([]);
 		const gap = steady.slice(0, 300).map((s, i) => (i >= 150 ? { ...s, at: s.at + 5000 } : s));
 		expect(steadyHrPower(gap)).toEqual([]);
@@ -83,7 +85,11 @@ describe('estimateHrAtFtp', () => {
 	it('explains why there is no estimate', () => {
 		const few = estimateHrAtFtp([ride('a', '2026-12-01', [200, 250])], 280, now);
 		expect(few).toMatchObject({ ok: false, error: expect.stringContaining('found 2') });
-		const easy = estimateHrAtFtp([ride('a', '2026-12-01', [120, 130, 140, 150, 160, 170, 180, 190])], 280, now);
+		const easy = estimateHrAtFtp(
+			[ride('a', '2026-12-01', [120, 130, 140, 150, 160, 170, 180, 190])],
+			280,
+			now
+		);
 		expect(easy).toMatchObject({ ok: false, error: expect.stringContaining('190 W') });
 		const flat = estimateHrAtFtp([ride('a', '2026-12-01', Array(8).fill(250))], 280, now);
 		expect(flat).toMatchObject({ ok: false, error: expect.stringContaining('same effort') });
@@ -110,12 +116,23 @@ describe('steadyHrSpeed', () => {
 			speedMps: 3.5,
 			grade: 0
 		}));
-		const adjusted = (s: Observation) => (s.speedMps === null || s.grade === null ? null : s.speedMps * (1 + s.grade * 5));
+		const adjusted = (s: Observation) =>
+			s.speedMps === null || s.grade === null ? null : s.speedMps * (1 + s.grade * 5);
 		expect(steadyHrSpeed(level, adjusted)).toEqual([{ mps: 3.5, hr: 160 }]);
 		const uphill = level.map((s) => ({ ...s, speedMps: 3, grade: 0.05 }));
 		expect(steadyHrSpeed(uphill, adjusted)).toEqual([{ mps: 3.75, hr: 160 }]);
-		expect(steadyHrSpeed(level.map((s, i) => (i === 10 ? { ...s, grade: null } : s)), adjusted)).toEqual([]);
-		expect(steadyHrSpeed(level.map((s) => ({ ...s, speedMps: 1.2 })), adjusted)).toEqual([]);
+		expect(
+			steadyHrSpeed(
+				level.map((s, i) => (i === 10 ? { ...s, grade: null } : s)),
+				adjusted
+			)
+		).toEqual([]);
+		expect(
+			steadyHrSpeed(
+				level.map((s) => ({ ...s, speedMps: 1.2 })),
+				adjusted
+			)
+		).toEqual([]);
 		// GPS noise up to 20% on a 30-second mean still counts as steady.
 		const noisy = level.map((s, i) => ({ ...s, speedMps: Math.floor(i / 30) % 2 ? 3.9 : 3.1 }));
 		expect(steadyHrSpeed(noisy, adjusted)).toHaveLength(1);
@@ -171,7 +188,11 @@ describe('estimateFromBestHr', () => {
 	it('takes 95% of the best 20-minute heart rate of the last 90 days, dated on that ride', () => {
 		expect(
 			estimateFromBestHr(
-				[curve('a', '2026-11-01', 168), curve('b', '2026-12-05', 174.6), curve('old', '2026-06-01', 190)],
+				[
+					curve('a', '2026-11-01', 168),
+					curve('b', '2026-12-05', 174.6),
+					curve('old', '2026-06-01', 190)
+				],
 				now
 			)
 		).toEqual({

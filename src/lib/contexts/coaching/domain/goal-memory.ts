@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ok, type Result } from '$lib/shared-kernel/types';
-import type { GoalHistoryEntry, GoalHistoryReader, GoalWorkoutCatalog, GoalWorkoutReference } from './goal-ports';
+import type {
+	GoalHistoryEntry,
+	GoalHistoryReader,
+	GoalWorkoutCatalog,
+	GoalWorkoutReference
+} from './goal-ports';
 
 /**
  * In-memory fakes for goal-based coaching ports (GB 1.1).

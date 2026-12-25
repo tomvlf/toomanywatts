@@ -157,20 +157,33 @@
 				let dots = [];
 				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
 				// Most rides last 30 to 90 minutes, so the long end is squeezed.
-				const part = (m) => (Math.log(Math.min(240, Math.max(14, m)) + 25) - Math.log(39)) / (Math.log(265) - Math.log(39));
+				const part = (m) =>
+					(Math.log(Math.min(240, Math.max(14, m)) + 25) - Math.log(39)) /
+					(Math.log(265) - Math.log(39));
 				const pad = () => [innerWidth < 900 ? 108 : 150, innerWidth < 900 ? 16 : 32];
 				const px = (m) => pad()[0] + part(m) * (w - pad()[0] - pad()[1]);
-				const mins = (x) => Math.exp(((x - pad()[0]) / (w - pad()[0] - pad()[1])) * (Math.log(265) - Math.log(39)) + Math.log(39)) - 25;
+				const mins = (x) =>
+					Math.exp(
+						((x - pad()[0]) / (w - pad()[0] - pad()[1])) * (Math.log(265) - Math.log(39)) +
+							Math.log(39)
+					) - 25;
 				const foot = 26;
 				const tall = () => (h - foot) / lanes.length;
 				const mid = (l) => (lanes.length - 1 - l + 0.5) * tall();
 				/** Dots sit in their lane, the harder ones higher. */
 				const place = () => {
 					dots = lanes.flatMap((focus, l) => {
-						const own = L.all().filter((item) => item.focus === focus).sort((a, b) => a.intensity - b.intensity || a.id - b.id);
+						const own = L.all()
+							.filter((item) => item.focus === focus)
+							.sort((a, b) => a.intensity - b.intensity || a.id - b.id);
 						return own.map((item, i) => {
 							const jitter = ((item.id * 7919) % 97) / 97 - 0.5;
-							return { item, l, x: px(item.min + jitter * 3), y: mid(l) + (0.5 - (i + 0.5) / own.length) * tall() * 0.78 };
+							return {
+								item,
+								l,
+								x: px(item.min + jitter * 3),
+								y: mid(l) + (0.5 - (i + 0.5) / own.length) * tall() * 0.78
+							};
 						});
 					});
 				};
@@ -184,7 +197,9 @@
 					const css = getComputedStyle(document.documentElement);
 					const probe = document.createElement('i');
 					document.body.append(probe);
-					const ink = lanes.map((focus) => ((probe.style.color = focus.color), getComputedStyle(probe).color));
+					const ink = lanes.map(
+						(focus) => ((probe.style.color = focus.color), getComputedStyle(probe).color)
+					);
 					probe.remove();
 					const few = dots.length < 100;
 					const r = few ? 6 : innerWidth < 900 ? 1.7 : 2.6;
@@ -203,8 +218,13 @@
 					$$('.lane, .tick', map).forEach((el) => el.remove());
 					map.insertAdjacentHTML(
 						'beforeend',
-						lanes.map((f, l) => `<span class="lane" style="top:${mid(l)}px">${f.name}</span>`).join('') +
-							TICKS.map((m) => `<span class="tick" style="left:${Math.min(px(m), w - 28)}px">${L.hm(m)}</span>`).join('')
+						lanes
+							.map((f, l) => `<span class="lane" style="top:${mid(l)}px">${f.name}</span>`)
+							.join('') +
+							TICKS.map(
+								(m) =>
+									`<span class="tick" style="left:${Math.min(px(m), w - 28)}px">${L.hm(m)}</span>`
+							).join('')
 					);
 					place();
 					draw();
@@ -212,16 +232,36 @@
 				let waiting;
 				const draw = () => {
 					const [a, b] = [px(min - span()), px(min + span())];
-					Object.assign(lens.style, { left: `${a}px`, width: `${Math.max(44, b - a)}px`, top: `${mid(lane) - tall() / 2}px`, height: `${tall()}px` });
-					lens.setAttribute('aria-label', `${lanes[lane].name}, around ${L.hm(Math.round(min))}. Move with the arrow keys`);
+					Object.assign(lens.style, {
+						left: `${a}px`,
+						width: `${Math.max(44, b - a)}px`,
+						top: `${mid(lane) - tall() / 2}px`,
+						height: `${tall()}px`
+					});
+					lens.setAttribute(
+						'aria-label',
+						`${lanes[lane].name}, around ${L.hm(Math.round(min))}. Move with the arrow keys`
+					);
 					paint();
 					cancelAnimationFrame(waiting);
 					waiting = requestAnimationFrame(() => {
-						const list = L.distinct(dots.filter(inside).map((dot) => dot.item).sort((x, y) => L.plain(x) + Math.abs(x.min - min) * 3 - L.plain(y) - Math.abs(y.min - min) * 3));
+						const list = L.distinct(
+							dots
+								.filter(inside)
+								.map((dot) => dot.item)
+								.sort(
+									(x, y) =>
+										L.plain(x) + Math.abs(x.min - min) * 3 - L.plain(y) - Math.abs(y.min - min) * 3
+								)
+						);
 						const from = Math.max(5, Math.round(min - span()));
-						$('#where').innerHTML = `${lanes[lane].name}<small>${from} to ${Math.round(min + span())} min, ${L.count(list.length)}</small>`;
-						if (list.length) L.lazy($('#list'), list, (item) => L.row(item, `${item.load} load`), 12);
-						else $('#list').innerHTML = '<li class="row" style="display:block;padding-top:1rem">No workouts here.</li>';
+						$('#where').innerHTML =
+							`${lanes[lane].name}<small>${from} to ${Math.round(min + span())} min, ${L.count(list.length)}</small>`;
+						if (list.length)
+							L.lazy($('#list'), list, (item) => L.row(item, `${item.load} load`), 12);
+						else
+							$('#list').innerHTML =
+								'<li class="row" style="display:block;padding-top:1rem">No workouts here.</li>';
 					});
 				};
 				const aim = (x, y) => {
@@ -243,7 +283,12 @@
 				map.addEventListener('pointerup', () => (held = false));
 				map.addEventListener('pointercancel', () => (held = false));
 				lens.addEventListener('keydown', (event) => {
-					const move = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
+					const move = {
+						ArrowLeft: [-5, 0],
+						ArrowRight: [5, 0],
+						ArrowUp: [0, 1],
+						ArrowDown: [0, -1]
+					}[event.key];
 					if (!move) return;
 					event.preventDefault();
 					min = Math.min(200, Math.max(20, min + move[0]));

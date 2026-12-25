@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	GRADE_CLASSES,
-	categoryColor,
-	clock,
-	gradeColor,
-	km,
-	metres,
-	percent
-} from './palette';
+import { GRADE_CLASSES, categoryColor, clock, gradeColor, km, metres, percent } from './palette';
 
 describe('GRADE_CLASSES', () => {
 	it('ascends through six bands ending open-ended', () => {
@@ -62,8 +54,8 @@ describe('value formatting', () => {
 	});
 
 	it('elapsed time as minutes and seconds', () => {
-		expect(clock(90_000)).toBe('1:30 min');
-		expect(clock(0)).toBe('0:00 min');
-		expect(clock(59_500)).toBe('1:00 min');
+		expect(clock(90_000)).toBe('1:30');
+		expect(clock(0)).toBe('0:00');
+		expect(clock(59_500)).toBe('1:00');
 	});
 });

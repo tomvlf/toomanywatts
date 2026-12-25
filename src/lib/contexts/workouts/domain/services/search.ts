@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Search the library by typed words. Ported from proposals/library-time-and-legs/reference.mjs.
 // Each rule takes its words away from the ones below it; order matters.
+import { hours } from '$lib/shared-kernel/format';
+import { EFFORT_KINDS, EFFORT_NAMES } from '$lib/shared-kernel/effort';
 import type { Emphasis } from '../model';
 import { rank, type PickableItem } from './picks';
 
@@ -18,13 +20,6 @@ export interface SearchResult<T extends PickableItem> {
 	readonly hits: readonly T[];
 }
 
-const length = (minutes: number) =>
-	minutes < 60
-		? `${minutes} min`
-		: minutes % 60
-			? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
-			: `${minutes / 60} h`;
-
 const clock = (s: number) =>
 	s < 60
 		? `${s} s`
@@ -36,18 +31,18 @@ const total = (h: string, m?: string) =>
 	Math.round(parseFloat(h.replace(',', '.')) * 60) + Number(m ?? 0);
 
 const near = (minutes: number) => ({
-	label: length(minutes),
+	label: hours(minutes),
 	near: minutes,
 	test: (item: PickableItem) => Math.abs(item.minutes - minutes) <= Math.max(5, minutes * 0.08)
 });
 
 const under = (minutes: number) => ({
-	label: `Under ${length(minutes)}`,
+	label: `Under ${hours(minutes)}`,
 	test: (item: PickableItem) => item.minutes <= minutes
 });
 
 const over = (minutes: number) => ({
-	label: `Over ${length(minutes)}`,
+	label: `Over ${hours(minutes)}`,
 	near: minutes,
 	test: (item: PickableItem) => item.minutes >= minutes
 });
@@ -122,17 +117,17 @@ const RULES: readonly Rule[] = [
 	],
 	[/\bsweet ?spot\b|\bss\b/, effort('Sweet spot', 'sweetspot')],
 	[/\bvery easy\b|\brecovery\b|\bspin\b|\bzone ?1\b|\bz1\b/, effort('Recovery', 'recovery')],
-	[/\beasy\b/, effort('Easy', 'recovery', 'endurance')],
+	[/\beasy\b/, effort(EFFORT_NAMES.easy, ...EFFORT_KINDS.easy)],
 	[/\bendurance\b|\bzone ?2\b|\bz2\b/, effort('Endurance', 'endurance')],
 	[/\btempo\b|\bzone ?3\b|\bz3\b/, effort('Tempo', 'tempo')],
-	[/\bmedium\b/, effort('Medium', 'tempo')],
+	[/\bmedium\b/, effort(EFFORT_NAMES.medium, ...EFFORT_KINDS.medium)],
 	[/\bthreshold\b|\bftp\b|\bzone ?4\b|\bz4\b/, effort('Threshold', 'threshold')],
 	[/\bvo2 ?(?:max)?\b|\bzone ?5\b|\bz5\b/, effort('VO2 max', 'vo2')],
 	[
 		/\banaerobic\b|\bsprints?\b|\ball[- ]out\b|\bzone ?6\b|\bz6\b/,
 		effort('Anaerobic', 'anaerobic')
 	],
-	[/\bhard\b/, effort('Hard', 'sweetspot', 'threshold', 'vo2')],
+	[/\bhard\b/, effort(EFFORT_NAMES.hard, ...EFFORT_KINDS.hard)],
 	[
 		/\bsteady\b/,
 		() => ({ label: 'Steady', test: (item: PickableItem) => item.name.startsWith('Steady') })

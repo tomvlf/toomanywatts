@@ -135,9 +135,9 @@ describe('goal warning evaluation', () => {
 				recording('duplicate', firstAt, { measuredHighZone: span })
 			]
 		});
-		expect(
-			overlapping.some((warning) => warning.ruleId === 'guardrail-high-zone-time')
-		).toBe(false);
+		expect(overlapping.some((warning) => warning.ruleId === 'guardrail-high-zone-time')).toBe(
+			false
+		);
 		expect(
 			overlapping.some((warning) => warning.ruleId === 'guardrail-high-zone-time-unavailable')
 		).toBe(false);
@@ -502,8 +502,6 @@ describe('goal warning evaluation', () => {
 				})
 			])
 		);
-		expect(
-			warnings.some((warning) => warning.ruleId === 'guardrail-hrv-unavailable')
-		).toBe(false);
+		expect(warnings.some((warning) => warning.ruleId === 'guardrail-hrv-unavailable')).toBe(false);
 	});
 });

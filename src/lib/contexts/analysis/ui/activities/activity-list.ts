@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatClock } from '$lib/shared-kernel/units';
+import { formatNumber } from '$lib/shared-kernel/format';
 import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
 
 /**
@@ -288,17 +290,7 @@ export function columnTotals(
 export type Formatted = Readonly<{ value: string; unit: string }>;
 
 const MISSING: Formatted = { value: '--', unit: '' };
-const number = (value: number, digits = 0) =>
-	value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-
-/** h:mm:ss, or m:ss under an hour. */
-export function clock(seconds: number): string {
-	const whole = Math.round(seconds);
-	const h = Math.floor(whole / 3600);
-	const m = Math.floor((whole % 3600) / 60);
-	const s = String(whole % 60).padStart(2, '0');
-	return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
+const number = (value: number, digits = 0) => formatNumber(value, digits, true);
 
 /** One cell's display; totals use whole units because their precision is not the rows'. */
 export function formatCell(key: ColumnKey, value: number | null, total = false): Formatted {
@@ -311,7 +303,9 @@ export function formatCell(key: ColumnKey, value: number | null, total = false):
 		case 'elevation':
 			return { value: number(value), unit: 'm' };
 		case 'moving':
-			return total ? { value: number(value / 3600), unit: 'h' } : { value: clock(value), unit: '' };
+			return total
+				? { value: number(value / 3600), unit: 'h' }
+				: { value: formatClock(value), unit: '' };
 		case 'speed':
 			return { value: number(value, 1), unit: 'km/h' };
 		case 'hr':

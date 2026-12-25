@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import type { StorageQuota } from '../application/dto';
 	import type { GetStorageQuota } from '../application/use-cases/GetStorageQuota';
@@ -10,7 +11,6 @@
 	// A passive read and an explicit persistence request have different progress messages.
 	let pending = $state<'read' | 'request' | null>('read');
 	let error = $state('');
-	const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 	/**
 	 * The app asks for protection at launch; Settings shows the outcome and offers a manual
@@ -43,7 +43,7 @@
 			{#if quota.persistent}
 				<p>Persistent</p>
 			{:else if quota.lastRequest && !quota.lastRequest.granted}
-				<p>Not persistent (denied {day.format(quota.lastRequest.at)})</p>
+				<p>Not persistent (denied {formatDate(quota.lastRequest.at)})</p>
 			{:else}
 				<p>Not persistent</p>
 			{/if}

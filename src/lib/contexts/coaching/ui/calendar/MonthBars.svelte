@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { CalendarWeekView } from '$lib/contexts/coaching/application/queries/calendar-month';
-	import { shortHours } from '$lib/contexts/coaching/application/queries/duration';
+	import { shortHours } from '$lib/shared-kernel/format';
 	import { addMonths, monthOf, moveDay } from '../month-grid';
 	import { dragBars, type DragHandlers } from './drag.svelte';
 
@@ -237,7 +237,7 @@
 	}
 	.day .slot .flag {
 		margin: auto;
-		color: var(--color-calendar-hard);
+		color: var(--color-effort-hard);
 	}
 	.day .bar {
 		flex: 1;
@@ -304,20 +304,20 @@
 		animation-duration: 0.32s;
 	}
 	.k-easy {
-		--kind: var(--color-calendar-easy);
+		--kind: var(--color-effort-easy);
 	}
 	.k-long {
-		--kind: var(--color-calendar-long);
+		--kind: var(--color-effort-long);
 	}
 	.k-hard {
-		--kind: var(--color-calendar-hard);
+		--kind: var(--color-effort-hard);
 	}
 	.k-other {
-		--kind: var(--color-calendar-other);
+		--kind: var(--color-effort-other);
 	}
 	/* Days of other months: muted number, bars mixed back towards the surface. */
 	.day.off .bar.done {
-		background: color-mix(in srgb, var(--kind) 45%, var(--color-bg));
+		background: color-mix(in srgb, var(--kind) 38%, var(--color-bg));
 	}
 	.day.off .bar.planned {
 		background: color-mix(in srgb, var(--kind) 14%, var(--color-bg));
@@ -367,10 +367,10 @@
 			padding: 0 5.5px;
 		}
 		.day .bar.done em {
-			color: var(--color-calendar-on-bar);
+			color: var(--color-effort-on);
 		}
 		.day .bar.done.k-long em {
-			color: var(--color-calendar-on-long);
+			color: var(--color-effort-on-long);
 		}
 		.day .bar.held em,
 		.day .bar.open em,

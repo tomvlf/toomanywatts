@@ -160,14 +160,18 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['TAPER_HARD_FREE_DAYS', 'src/lib/contexts/coaching/domain/services/phase-policy.ts'],
 		['GOAL_HISTORY_DAYS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
 		['GRAN_FONDO_WEEKLY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
-		['GRAN_FONDO_LONGEST_SESSION_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
+		[
+			'GRAN_FONDO_LONGEST_SESSION_MINUTES',
+			'src/lib/contexts/coaching/domain/services/goal-templates.ts'
+		],
 		['GRAN_FONDO_INTENSITY_MINUTES', 'src/lib/contexts/coaching/domain/services/goal-templates.ts'],
-		['GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS', 'src/lib/contexts/coaching/domain/services/goal-templates.ts']
+		[
+			'GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS',
+			'src/lib/contexts/coaching/domain/services/goal-templates.ts'
+		]
 	];
 	for (const [name, file] of numeric) {
-		const match = readFileSync(file, 'utf8').match(
-			new RegExp(`export const ${name} = ([\\d.]+)`)
-		);
+		const match = readFileSync(file, 'utf8').match(new RegExp(`export const ${name} = ([\\d.]+)`));
 		expect(match, `${name} is exported from ${file}`).not.toBeNull();
 		expect(row(name).cells[0], `${name} documented value`).toBe(match![1]!);
 	}

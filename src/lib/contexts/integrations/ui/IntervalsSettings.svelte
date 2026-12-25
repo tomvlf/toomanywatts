@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type {
 		HistoryImport,
@@ -96,15 +97,7 @@
 		status = 'Disconnected. The key is gone from this browser; your activities stay.';
 	}
 
-	const formatTime = (at: number) =>
-		new Date(at).toLocaleString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	const formatDate = (at: number) =>
-		new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+	const formatTime = (at: number) => formatDateTime(at, 'day');
 </script>
 
 <div class="intervals">

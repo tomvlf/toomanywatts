@@ -28,10 +28,7 @@ async function rideThenCrash(
 	session: { mode: 'indoor' | 'outdoor'; trackId?: string } = { mode: 'indoor' }
 ) {
 	const clock = manualClock();
-	const active = StartSession(
-		{ id, recordingId: `rec-${id}`, sport: 'ride', ...session },
-		clock
-	);
+	const active = StartSession({ id, recordingId: `rec-${id}`, sport: 'ride', ...session }, clock);
 	if (!active.ok) throw Error(active.error);
 	const checkpoints = CheckpointRide(
 		rideCheckpointStore(),
@@ -96,9 +93,7 @@ it('recovers an outdoor ride that never received a GPS fix and saves it without 
 	});
 	await withTrainingDB(async (db) => {
 		expect(await db.get('riding.sessions', 'ride-gps-less')).not.toHaveProperty('trackId');
-		expect(await db.get('analysis.recordings', 'rec-ride-gps-less')).not.toHaveProperty(
-			'trackId'
-		);
+		expect(await db.get('analysis.recordings', 'rec-ride-gps-less')).not.toHaveProperty('trackId');
 		expect(await db.getAll('outdoor.tracks')).toEqual([]);
 	});
 	// Saved rides are no longer offered.

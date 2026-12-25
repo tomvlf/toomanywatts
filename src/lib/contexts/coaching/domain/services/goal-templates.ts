@@ -245,7 +245,10 @@ export const GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS = 4;
  * logic lives in the goal domain services (fase 1+).
  */
 export const GOAL_RULE_IDS = [
-	{ id: 'goal-template-match', explanation: "Applies the goal template the athlete explicitly chose" },
+	{
+		id: 'goal-template-match',
+		explanation: 'Applies the goal template the athlete explicitly chose'
+	},
 	{
 		id: 'goal-template-unavailable',
 		explanation: 'No approved template with the chosen id; no constants invented'
@@ -256,11 +259,15 @@ export const GOAL_RULE_IDS = [
 		explanation: 'Too few selected weekdays to reach the required weekly volume'
 	},
 	{ id: 'goal-trajectory', explanation: 'Interpolates capacity toward required checkpoints' },
-	{ id: 'goal-session-prescription', explanation: 'Assigns deterministic session roles per weekday' },
+	{
+		id: 'goal-session-prescription',
+		explanation: 'Assigns deterministic session roles per weekday'
+	},
 	{ id: 'goal-taper', explanation: 'Shortens the last days before the goal and keeps them easy' },
 	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' },
 	{
 		id: 'multi-day-stages',
-		explanation: 'Multi-day goals schedule hard sessions on consecutive selected days to train back-to-back stage load'
+		explanation:
+			'Multi-day goals schedule hard sessions on consecutive selected days to train back-to-back stage load'
 	}
 ] as const;

@@ -139,7 +139,9 @@
 				];
 				let length = 60;
 				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
-				$('#fit').innerHTML = LENGTHS.map((m) => `<button type="button" data-m="${m}">${m < 60 ? m : L.hm(m)}</button>`).join('');
+				$('#fit').innerHTML = LENGTHS.map(
+					(m) => `<button type="button" data-m="${m}">${m < 60 ? m : L.hm(m)}</button>`
+				).join('');
 				/** One tile per kind of workout, whatever its length. */
 				const title = (item) => {
 					if (item.sport === 'run') return item.name;

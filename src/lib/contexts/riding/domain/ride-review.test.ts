@@ -23,7 +23,13 @@ const rode = (stepIndex: number, seconds: number, power: number, watts: number):
 	Array.from({ length: seconds }, () => ({ power, target: watts, step: stepIndex }));
 
 describe('reviewWorkout', () => {
-	const steps = [step(60, 100, 'warmup'), step(300, 250), step(120, 130), step(300, 250), step(60, 100, 'cooldown')];
+	const steps = [
+		step(60, 100, 'warmup'),
+		step(300, 250),
+		step(120, 130),
+		step(300, 250),
+		step(60, 100, 'cooldown')
+	];
 	const durations = steps.map((s) => s.seconds);
 
 	it('rows the work intervals in prescription order, with their averages and targets', () => {
@@ -69,7 +75,11 @@ describe('reviewWorkout', () => {
 
 	it('gives an interval ridden twice two rows, and marks one cut short', () => {
 		// Interval 1 ridden, then the easy step, then interval 1 again; interval 2 never ridden.
-		const seconds = [...rode(1, 100, 240, 250), ...rode(2, 120, 130, 130), ...rode(1, 300, 250, 250)];
+		const seconds = [
+			...rode(1, 100, 240, 250),
+			...rode(2, 120, 130, 130),
+			...rode(1, 300, 250, 250)
+		];
 		const review = reviewWorkout(seconds, steps, durations);
 		expect(review.rows.map((row) => [row.interval, row.seconds, row.cutShort])).toEqual([
 			[1, 100, true],
@@ -100,7 +110,12 @@ describe('reviewWorkout', () => {
 	it('never fills a missing reading with zero, and reports no target without watts', () => {
 		const seconds = Array.from({ length: 300 }, () => ({ power: null, target: null, step: 1 }));
 		const review = reviewWorkout(seconds, [steps[0]!, steps[1]!], [60, 300]);
-		expect(review.rows[0]).toMatchObject({ average: null, target: null, gap: null, onTarget: null });
+		expect(review.rows[0]).toMatchObject({
+			average: null,
+			target: null,
+			gap: null,
+			onTarget: null
+		});
 		expect(review.onTarget).toBeNull();
 	});
 });

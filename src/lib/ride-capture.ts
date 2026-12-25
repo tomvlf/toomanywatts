@@ -29,10 +29,7 @@ import {
 	type WorkoutRecord,
 	type RunStep
 } from './contexts/riding/application/use-cases/RunWorkout';
-import {
-	reviewWorkout,
-	type WorkoutReview
-} from './contexts/riding/domain/ride-review';
+import { reviewWorkout, type WorkoutReview } from './contexts/riding/domain/ride-review';
 import { normalizedPower } from './shared-kernel/load-math';
 import { type CourseController } from './contexts/riding/application/use-cases/RideCourse';
 import { type PressFeedback } from './contexts/riding/application/use-cases/HandleControllerButton';
@@ -623,99 +620,99 @@ export async function beginActivity(
 				if (saved.ok) forget();
 				return saved;
 			},
-		pause: async () => {
-			if (paused) return ok(undefined);
-			paused = true;
-			// The workout clock stops with the ride; the trainer keeps its last target.
-			workout?.pause(true);
-			if (tracking) {
-				const heldResult = await tracking.hold();
-				if (heldResult.ok) held = true;
-				else {
-					// The ride stays paused; the failed hold is reported, not undone.
-					await checkpoints.flush();
-					return heldResult;
+			pause: async () => {
+				if (paused) return ok(undefined);
+				paused = true;
+				// The workout clock stops with the ride; the trainer keeps its last target.
+				workout?.pause(true);
+				if (tracking) {
+					const heldResult = await tracking.hold();
+					if (heldResult.ok) held = true;
+					else {
+						// The ride stays paused; the failed hold is reported, not undone.
+						await checkpoints.flush();
+						return heldResult;
+					}
 				}
+				// A rider may well close the tab here: the recovery copy gets the last seconds.
+				await checkpoints.flush();
+				return ok(undefined);
+			},
+			proceed: async () => {
+				if (!paused) return ok(undefined);
+				if (tracking && held) {
+					const resumed = await tracking.resume();
+					if (!resumed.ok) return resumed;
+					held = false;
+				}
+				// Reset every clock that measures since its own last tick while still paused,
+				// so the next tick counts only the time since the resume.
+				workout?.tick(null);
+				course?.tick(null);
+				shifting?.tick(null);
+				workout?.pause(false);
+				paused = false;
+				return ok(undefined);
+			},
+			/** Check session eligibility before dispatching to a simulator or a capable live device. */
+			control: (mode, value) =>
+				active.control(mode, value, async (key, amount) => {
+					if (simulator) return simulator[commands[key]](amount);
+					const device = hardware.status
+						.list()
+						.find(
+							(row) =>
+								row.protocol !== 'simulator' && row.state === 'connected' && row.capabilities?.[key]
+						);
+					if (!device) return err('Connect a compatible device in Settings first.');
+					return hardware.setMode(key, amount, device.protocol);
+				}),
+			hold: async () => {
+				if (!tracking) return err('No GPS session to pause.');
+				const result = await tracking.hold();
+				if (result.ok) held = true;
+				return result;
+			},
+			resume: async () => {
+				if (!tracking) return err('No GPS session to resume.');
+				const result = await tracking.resume();
+				if (result.ok) held = false;
+				return result;
+			},
+			path: () => livePath(active.points),
+			where: () => {
+				const last = active.points.at(-1);
+				return last ? { lat: last.lat, lng: last.lng } : null;
+			},
+			followCourse: (next) => {
+				if (outdoor) return err('A course is ridden indoors only.');
+				if (workout) return err('A course cannot run beside a workout.');
+				course = next;
+				return ok(undefined);
+			},
+			onControllerButton: (listener) => {
+				const off = bus.on('ControllerButton', ({ button, value }) => listener(button, value));
+				cleanup.push(off);
+				return off;
+			},
+			buzz: (pattern) => hardware.haptic(pattern),
+			followShifting: (next) => {
+				if (outdoor) return err('Virtual shifting works indoors only.');
+				if (workout) return err('Virtual shifting cannot run beside a workout.');
+				shifting = next;
+				return ok(undefined);
+			},
+			follow: (next) => {
+				if (outdoor) return err('A workout is ridden indoors only.');
+				if (course) return err('A workout cannot run beside a course.');
+				if (shifting) return err('A workout cannot run beside virtual shifting.');
+				workout = next;
+				// Seconds recorded before the workout started had no prescription.
+				targets.length = steps.length = active.samples.length;
+				targets.fill(null);
+				steps.fill(null);
+				return ok(undefined);
 			}
-			// A rider may well close the tab here: the recovery copy gets the last seconds.
-			await checkpoints.flush();
-			return ok(undefined);
-		},
-		proceed: async () => {
-			if (!paused) return ok(undefined);
-			if (tracking && held) {
-				const resumed = await tracking.resume();
-				if (!resumed.ok) return resumed;
-				held = false;
-			}
-			// Reset every clock that measures since its own last tick while still paused,
-			// so the next tick counts only the time since the resume.
-			workout?.tick(null);
-			course?.tick(null);
-			shifting?.tick(null);
-			workout?.pause(false);
-			paused = false;
-			return ok(undefined);
-		},
-		/** Check session eligibility before dispatching to a simulator or a capable live device. */
-		control: (mode, value) =>
-			active.control(mode, value, async (key, amount) => {
-				if (simulator) return simulator[commands[key]](amount);
-				const device = hardware.status
-					.list()
-					.find(
-						(row) =>
-							row.protocol !== 'simulator' && row.state === 'connected' && row.capabilities?.[key]
-					);
-				if (!device) return err('Connect a compatible device in Settings first.');
-				return hardware.setMode(key, amount, device.protocol);
-			}),
-		hold: async () => {
-			if (!tracking) return err('No GPS session to pause.');
-			const result = await tracking.hold();
-			if (result.ok) held = true;
-			return result;
-		},
-		resume: async () => {
-			if (!tracking) return err('No GPS session to resume.');
-			const result = await tracking.resume();
-			if (result.ok) held = false;
-			return result;
-		},
-		path: () => livePath(active.points),
-		where: () => {
-			const last = active.points.at(-1);
-			return last ? { lat: last.lat, lng: last.lng } : null;
-		},
-		followCourse: (next) => {
-			if (outdoor) return err('A course is ridden indoors only.');
-			if (workout) return err('A course cannot run beside a workout.');
-			course = next;
-			return ok(undefined);
-		},
-		onControllerButton: (listener) => {
-			const off = bus.on('ControllerButton', ({ button, value }) => listener(button, value));
-			cleanup.push(off);
-			return off;
-		},
-		buzz: (pattern) => hardware.haptic(pattern),
-		followShifting: (next) => {
-			if (outdoor) return err('Virtual shifting works indoors only.');
-			if (workout) return err('Virtual shifting cannot run beside a workout.');
-			shifting = next;
-			return ok(undefined);
-		},
-		follow: (next) => {
-			if (outdoor) return err('A workout is ridden indoors only.');
-			if (course) return err('A workout cannot run beside a course.');
-			if (shifting) return err('A workout cannot run beside virtual shifting.');
-			workout = next;
-			// Seconds recorded before the workout started had no prescription.
-			targets.length = steps.length = active.samples.length;
-			targets.fill(null);
-			steps.fill(null);
-			return ok(undefined);
-		}
 		});
 	}
 }

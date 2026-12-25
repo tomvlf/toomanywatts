@@ -11,7 +11,7 @@
 	import { daysUntil } from '$lib/contexts/coaching/application/queries/coach-summary';
 	import type { MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
 	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
-	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
+	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import { addMonths } from '../month-grid';
 	import AddSheet from './AddSheet.svelte';
 	import DayCard from './DayCard.svelte';
@@ -95,7 +95,9 @@
 		connected: boolean;
 		/** The Intervals.icu line, rendered under the grid or on the card; see 6.4. */
 		intervalsLine: Snippet;
-		workout: (id: string) => Promise<{ title: string | null; profile: WorkoutProfileDto | null }>;
+		workout: (
+			id: string
+		) => Promise<{ title: string | null; blocks: readonly EffortBlock[] | null }>;
 		/** A save is in flight; every change button stays disabled until it ends. */
 		saving: boolean;
 		/** The chosen day falls inside the plan's own first and last day. */
@@ -147,9 +149,7 @@
 	 *  stands on that day's card instead of under the grid. */
 	const monthHasElsewhere = $derived(
 		weeks.some((week) =>
-			week.days.some(
-				(day) => day.inMonth && day.items.some((item) => item.state === 'elsewhere')
-			)
+			week.days.some((day) => day.inMonth && day.items.some((item) => item.state === 'elsewhere'))
 		)
 	);
 	/** The week line names the chosen day's week, else the shown month's first. */

@@ -7,7 +7,6 @@ import {
 	PAGE_ROWS,
 	activeFilterCount,
 	activityTitle,
-	clock,
 	columnTotals,
 	filterActivities,
 	formatCell,
@@ -80,9 +79,7 @@ describe('filterActivities', () => {
 
 	it('excludes an undated activity from a day range', () => {
 		const undated = item('undated', { recordedAt: null });
-		expect(
-			filterActivities([undated], { ...NO_FILTERS, from: '2026-05-02' }, dayOf)
-		).toEqual([]);
+		expect(filterActivities([undated], { ...NO_FILTERS, from: '2026-05-02' }, dayOf)).toEqual([]);
 	});
 
 	it('excludes an activity whose filtered value is unknown', () => {
@@ -119,9 +116,23 @@ describe('sortActivities', () => {
 
 	it('sorts every numeric column, missing values last', () => {
 		const rows = [
-			item('a', { recordedAt: 2000, avgSpeedKmh: 30, avgHr: 150, avgPower: 200, best5sWatts: 900, best5sWattsPerKg: 4.5 }),
+			item('a', {
+				recordedAt: 2000,
+				avgSpeedKmh: 30,
+				avgHr: 150,
+				avgPower: 200,
+				best5sWatts: 900,
+				best5sWattsPerKg: 4.5
+			}),
 			item('b'),
-			item('c', { recordedAt: 1000, avgSpeedKmh: 20, avgHr: 130, avgPower: 150, best5sWatts: 700, best5sWattsPerKg: 3.5 })
+			item('c', {
+				recordedAt: 1000,
+				avgSpeedKmh: 20,
+				avgHr: 130,
+				avgPower: 150,
+				best5sWatts: 700,
+				best5sWattsPerKg: 3.5
+			})
 		];
 		const ids = (key: Parameters<typeof sortActivities>[1]) =>
 			sortActivities(rows, key, false).map((row) => row.id);
@@ -153,24 +164,33 @@ describe('formatting', () => {
 	});
 
 	it('keeps more precision for short distances than long ones and totals', () => {
-		expect(formatCell('distance', 46_420).value).toBe((46.42).toLocaleString());
-		expect(formatCell('distance', 346_000).value).toBe((346).toLocaleString());
-		expect(formatCell('distance', 46_420, true).value).toBe((46).toLocaleString());
+		expect(formatCell('distance', 46_420).value).toBe((46.42).toLocaleString('en-GB'));
+		expect(formatCell('distance', 346_000).value).toBe((346).toLocaleString('en-GB'));
+		expect(formatCell('distance', 46_420, true).value).toBe((46).toLocaleString('en-GB'));
 	});
 
 	it('writes moving time as a clock, and hours in totals', () => {
-		expect(clock(1201)).toBe('20:01');
-		expect(clock(48_740)).toBe('13:32:20');
+		expect(formatCell('moving', 1201)).toEqual({ value: '20:01', unit: '' });
+		expect(formatCell('moving', 48_740)).toEqual({ value: '13:32:20', unit: '' });
 		expect(formatCell('moving', 7200, true)).toEqual({ value: '2', unit: 'h' });
 	});
 
 	it('formats every remaining column with its unit', () => {
-		expect(formatCell('elevation', 1097)).toEqual({ value: (1097).toLocaleString(), unit: 'm' });
-		expect(formatCell('speed', 32.4)).toEqual({ value: (32.4).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), unit: 'km/h' });
-		expect(formatCell('hr', 150)).toEqual({ value: (150).toLocaleString(), unit: 'bpm' });
-		expect(formatCell('work', 1234)).toEqual({ value: (1234).toLocaleString(), unit: 'kJ' });
-		expect(formatCell('best5sKg', 4.5)).toEqual({ value: (4.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: 'W/kg' });
-		expect(formatCell('load', 82)).toEqual({ value: (82).toLocaleString(), unit: '' });
+		expect(formatCell('elevation', 1097)).toEqual({
+			value: (1097).toLocaleString('en-GB'),
+			unit: 'm'
+		});
+		expect(formatCell('speed', 32.4)).toEqual({
+			value: (32.4).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+			unit: 'km/h'
+		});
+		expect(formatCell('hr', 150)).toEqual({ value: (150).toLocaleString('en-GB'), unit: 'bpm' });
+		expect(formatCell('work', 1234)).toEqual({ value: (1234).toLocaleString('en-GB'), unit: 'kJ' });
+		expect(formatCell('best5sKg', 4.5)).toEqual({
+			value: (4.5).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+			unit: 'W/kg'
+		});
+		expect(formatCell('load', 82)).toEqual({ value: (82).toLocaleString('en-GB'), unit: '' });
 		// Date and title are not numeric cells: the raw value as text.
 		expect(formatCell('date', 42)).toEqual({ value: '42', unit: '' });
 		expect(formatCell('title', 42)).toEqual({ value: '42', unit: '' });

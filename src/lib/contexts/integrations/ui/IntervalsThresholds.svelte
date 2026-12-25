@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ThresholdChange, ThresholdImport } from '../application/dto';
 
@@ -12,17 +13,9 @@
 	let busy = $state(false);
 	let outcome = $state<ThresholdImport | null>(null);
 	let error = $state('');
-
-	const formatDay = (day: string) =>
-		new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			timeZone: 'UTC'
-		});
 	const line = (label: string, unit: string, change: ThresholdChange) =>
 		change.kind === 'saved'
-			? `${label} ${change.value} ${unit} saved from ${formatDay(change.day)}.`
+			? `${label} ${change.value} ${unit} saved from ${formatDate(change.day)}.`
 			: change.kind === 'unchanged'
 				? `${label} ${change.value} ${unit} is already in your thresholds.`
 				: `Intervals.icu has no ${label.toLowerCase()}.`;

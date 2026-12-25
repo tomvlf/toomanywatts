@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import { formatClock } from '$lib/shared-kernel/units';
-	import { formatDay } from './when';
 	import type { SheetFocus } from './sheet-focus.svelte';
 	import { show, type SheetChannel } from './sheet-format';
 	import type { SheetRow, SheetRows } from './sheet-rows';
@@ -37,7 +37,7 @@
 		<span
 			class:good={!same(row) && row.delta?.better}
 			class:bad={!same(row) && !row.delta?.better}
-			title={row.delta?.at ? formatDay(row.delta.at) : undefined}
+			title={row.delta?.at ? formatDate(row.delta.at) : undefined}
 		>
 			{row.delta?.text ?? '--'}
 		</span>

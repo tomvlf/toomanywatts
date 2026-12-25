@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { SegmentSummary } from '../../application/dto';
 	import { clock, km } from './palette';
 
@@ -72,7 +73,7 @@
 							.filter((ride) => ride.elapsedMs != null)
 							.slice(0, 3) as ride (ride.trackId)}
 							<dd>
-								{clock(ride.elapsedMs ?? 0)} on {new Date(ride.startedAt).toLocaleDateString()}
+								{clock(ride.elapsedMs ?? 0)} on {formatDate(ride.startedAt)}
 							</dd>
 						{:else}
 							<dd>No timed completions yet.</dd>

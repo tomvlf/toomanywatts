@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { plannedWorkoutReader } from '$lib/planned-workout';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -19,7 +20,10 @@
 		shiftDay,
 		type PlanCalendarDto
 	} from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import { ruleWords, type MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
+	import {
+		ruleWords,
+		type MoveDayView
+	} from '$lib/contexts/coaching/application/queries/move-days';
 	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
 	import { sportLabel } from '$lib/contexts/coaching/application/dto';
 	import type {
@@ -31,8 +35,6 @@
 	import type { DragHandlers } from '$lib/contexts/coaching/ui/calendar/drag.svelte';
 	import { weekdayLong } from '$lib/contexts/coaching/ui/calendar/format';
 	import { monthOf } from '$lib/contexts/coaching/ui/month-grid';
-	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
-	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { readPlan, type TodayPlan } from '../today';
 
@@ -159,30 +161,11 @@
 	});
 	const notice = $derived([decisionError, launchError].filter(Boolean).join(' ') || null);
 
-	/** Title and blocks of a planned workout, read once per workout by stable ID. */
-	const workouts: Record<
-		string,
-		Promise<{ title: string | null; profile: WorkoutProfileDto | null }>
-	> = {};
-	function workout(id: string) {
-		const cached = workouts[id];
-		if (cached) return cached;
-		const read = (async () => {
-			const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
-			const found = await app.get(id);
-			return {
-				title: found.ok ? found.value.name : null,
-				profile: profile.ok ? profile.value : null
-			};
-		})().catch(() => ({ title: null, profile: null }));
-		workouts[id] = read;
-		return read;
-	}
+	const workout = plannedWorkoutReader();
 
 	function writeAddress() {
 		if (month == null) return;
-		const query =
-			chosen != null && monthOf(chosen) === month ? `day=${chosen}` : `month=${month}`;
+		const query = chosen != null && monthOf(chosen) === month ? `day=${chosen}` : `month=${month}`;
 		void goto(resolve(`/calendar?${query}`), { replace: true, shallow: true });
 	}
 
@@ -430,8 +413,7 @@
 
 	/** Reload inside one view transition when bars glide; with reduced motion, just draw. */
 	async function reloadSmooth() {
-		const reduced =
-			globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+		const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 		if (glide.length === 0 || reduced || !document.startViewTransition) {
 			await load();
 			await readToday();
@@ -574,7 +556,11 @@
 	async function onundo() {
 		const undo = message?.undo;
 		if (!undo) return;
-		await apply(undo, () => ({ text: 'Undone', undo: false }), undo.kind === 'move' ? undo.to : undefined);
+		await apply(
+			undo,
+			() => ({ text: 'Undone', undo: false }),
+			undo.kind === 'move' ? undo.to : undefined
+		);
 	}
 
 	/** Dragging planned bars: targets are days from today on, inside the plan, not the goal day. */
@@ -627,7 +613,7 @@
 	{coachOffers}
 	{note}
 	{notice}
-	loadError={loadError}
+	{loadError}
 	{empty}
 	{connected}
 	{intervalsLine}
@@ -640,11 +626,11 @@
 	{glide}
 	{drag}
 	bind:moveOpen
-	moveTitle={moveTitle}
+	{moveTitle}
 	moveDays={moveDaysView}
 	bind:addOpen
 	{addDay}
-	addRows={addRows}
+	{addRows}
 	{onpick}
 	{onmonth}
 	{ontoday}

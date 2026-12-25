@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import type { AdaptationEvidence, GeneratePlanInput, Plan, PlannedSession, WorkoutReference } from '../model';
+import type {
+	AdaptationEvidence,
+	GeneratePlanInput,
+	Plan,
+	PlannedSession,
+	WorkoutReference
+} from '../model';
 import { buildSeasonPlan } from './season-planner';
 import { adaptPlan } from './adaptive';
 
@@ -827,9 +833,7 @@ describe('adaptive regression tests (coach plan review)', () => {
 			...base,
 			weeks: base.weeks.map((week) => ({
 				...week,
-				sessions: dates
-					.filter((date) => date >= week.startDate && date <= week.endDate)
-					.map(hardOn)
+				sessions: dates.filter((date) => date >= week.startDate && date <= week.endDate).map(hardOn)
 			}))
 		};
 	};
@@ -940,7 +944,9 @@ describe('adaptive regression tests (coach plan review)', () => {
 		expect(result.value.unavailableRules.map((item) => item.id)).toContain(
 			'guardrail-high-zone-time-unavailable'
 		);
-		expect(result.value.appliedRules.map((item) => item.id)).not.toContain('guardrail-high-zone-time');
+		expect(result.value.appliedRules.map((item) => item.id)).not.toContain(
+			'guardrail-high-zone-time'
+		);
 	});
 
 	it('reduces a later week with a known budget when the next week has none', () => {
@@ -1009,9 +1015,7 @@ describe('adaptive regression tests (coach plan review)', () => {
 			confirmedMissedSessionIds: [],
 			evidence: {
 				...noEvidence,
-				wellness: [
-					{ at, sleep: null, fatigue: null, stress: null, soreness: 6 }
-				]
+				wellness: [{ at, sleep: null, fatigue: null, stress: null, soreness: 6 }]
 			},
 			workouts
 		});

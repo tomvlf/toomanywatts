@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { RecordingCoverage } from '../application/dto';
 
@@ -47,7 +48,7 @@
 	<h2 id="coverage-heading">Complete recording history</h2>
 	<p class="current" role="status">
 		{#if declared}
-			Since <strong>{isoDate(declared.since)}</strong>
+			Since <strong>{formatDate(declared.since, 'date', 'UTC')}</strong>
 		{:else}
 			--
 		{/if}

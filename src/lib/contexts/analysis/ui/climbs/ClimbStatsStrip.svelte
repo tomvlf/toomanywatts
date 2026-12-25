@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { ClimbDetailDto } from '../../application/dto';
-	import { categoryColor, km, metres, percent } from './palette';
+	import { categoryColor, clock, km, metres, percent } from './palette';
 
 	/**
 	 * Exact climb summary strip for the detail page. It carries distance, gain, average
@@ -9,12 +9,6 @@
 	 * in the separate steepest table rather than being fabricated here.
 	 */
 	let { detail }: { detail: ClimbDetailDto } = $props();
-
-	const clock = (ms: number | null) => {
-		if (ms == null) return '--';
-		const seconds = Math.round(ms / 1000);
-		return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
-	};
 </script>
 
 <dl class="training-stats" aria-label="Climb summary">

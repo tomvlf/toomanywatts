@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatClock } from '$lib/shared-kernel/units';
 import type { StoredClimb } from '../../application/dto';
 
 /**
@@ -38,8 +39,5 @@ export const metres = (value: number) => `${Math.round(value)} m`;
 /** One decimal of percent for grades and FIETS-style indices. */
 export const percent = (value: number) => `${value.toFixed(1)}%`;
 
-/** Elapsed time as minutes and seconds; the best efforts read like clock times. */
-export const clock = (ms: number) => {
-	const seconds = Math.round(ms / 1000);
-	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
-};
+/** Elapsed time as the app's clock: "1:30", "--" when unknown. */
+export const clock = (ms: number | null) => formatClock(ms === null ? null : ms / 1000);

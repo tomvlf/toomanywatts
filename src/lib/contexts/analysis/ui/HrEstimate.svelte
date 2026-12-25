@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
@@ -33,8 +34,6 @@
 	let errorMessage = $state('');
 	let successMessage = $state('');
 
-	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
-
 	async function find() {
 		if (reading || busy) return;
 		errorMessage = successMessage = '';
@@ -55,7 +54,7 @@
 			errorMessage = result.error;
 			return;
 		}
-		const date = isoDate(item.effectiveFrom);
+		const date = formatDate(item.effectiveFrom, 'date', 'UTC');
 		successMessage = result.value.saved
 			? `Saved ${label} ${item.hr} bpm · ${date}`
 			: `Kept your ${date} value`;
@@ -102,7 +101,9 @@
 		<h4>Best 20 minutes</h4>
 		{#if estimates.bestTwenty.ok}
 			{@const item = estimates.bestTwenty.value}
-			<p>{item.hr} bpm · 95% of {item.bestHr} bpm · {isoDate(item.effectiveFrom)}</p>
+			<p>
+				{item.hr} bpm · 95% of {item.bestHr} bpm · {formatDate(item.effectiveFrom, 'date', 'UTC')}
+			</p>
 			<button type="button" disabled={busy} onclick={() => keep(item)}>
 				Save {item.hr} bpm
 			</button>

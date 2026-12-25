@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
-import { hours } from '$lib/contexts/coaching/application/queries/duration';
+import { hours } from '$lib/shared-kernel/format';
 import type { ID } from '$lib/shared-kernel/types';
 
 /** Today's session as the Train sheet offers it. */

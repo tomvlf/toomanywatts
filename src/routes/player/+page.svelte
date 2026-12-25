@@ -25,7 +25,6 @@
 	import { UnsavedRides } from './unsaved-rides.svelte';
 	import { loadShelf, type ShelfRecord, type ShelfState } from './shelf';
 	import { prepareRide } from './prepare-ride';
-	import { namedWorkout } from './named-workout';
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
@@ -156,7 +155,7 @@
 		const gen = ++loadGen;
 		shelfLoading = true;
 		void loadShelf(input, {
-			getWorkout: namedWorkout,
+			getWorkout: async (id) => (await application()).get(id),
 			loadPlan: (id, ftp) => import('$lib/activity').then((m) => m.loadWorkoutPlan(id, ftp)),
 			listCourses: () => import('$lib/activity').then((m) => m.listCourses()),
 			loadCourse: (source) => import('$lib/activity').then((m) => m.loadCourse(source)),

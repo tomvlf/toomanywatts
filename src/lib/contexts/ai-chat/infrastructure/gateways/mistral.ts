@@ -89,7 +89,11 @@ function toWire(message: ChatMessage): Record<string, unknown> {
 }
 
 /** One SSE `data:` payload as streamed deltas, or null when the chunk carries nothing. */
-type Delta = { text?: string; toolFragments?: { index: number; id?: string; name?: string; arguments?: string }[]; finish?: string };
+type Delta = {
+	text?: string;
+	toolFragments?: { index: number; id?: string; name?: string; arguments?: string }[];
+	finish?: string;
+};
 
 function parseDelta(data: string): Result<Delta | null> {
 	let parsed: unknown;
@@ -98,8 +102,9 @@ function parseDelta(data: string): Result<Delta | null> {
 	} catch {
 		return err('Mistral sent a reply this app cannot read.');
 	}
-	const choice = (parsed as { choices?: { delta?: Record<string, unknown>; finish_reason?: unknown }[] })
-		.choices?.[0];
+	const choice = (
+		parsed as { choices?: { delta?: Record<string, unknown>; finish_reason?: unknown }[] }
+	).choices?.[0];
 	if (!choice) return ok(null);
 	const delta = choice.delta ?? {};
 	const out: Delta = {};

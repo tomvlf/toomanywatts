@@ -125,7 +125,7 @@ test('a connected OpenBikeControl controller shifts gears and buzzes once per sh
 	await weight.getByRole('textbox', { name: 'Body weight' }).fill('72');
 	await weight.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await weight.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(weight.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(weight.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	await page.goto('/player');

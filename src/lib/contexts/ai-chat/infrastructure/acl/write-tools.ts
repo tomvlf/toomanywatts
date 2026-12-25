@@ -29,7 +29,7 @@ export const WRITE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 					type: 'string',
 					enum: ['legacy', 'goal-directed'],
 					description:
-						'Required. The athlete\'s explicit planning mode; never infer it from the goal name.'
+						"Required. The athlete's explicit planning mode; never infer it from the goal name."
 				},
 				goal: {
 					type: 'object',
@@ -136,7 +136,9 @@ function parseObject(args: string): Result<Record<string, unknown>> {
 
 function text(row: Record<string, unknown>, field: string): Result<string> {
 	const value = row[field];
-	return typeof value === 'string' && value.trim() ? ok(value) : err(`Tool argument ${field} is missing.`);
+	return typeof value === 'string' && value.trim()
+		? ok(value)
+		: err(`Tool argument ${field} is missing.`);
 }
 
 /** Validate and pass a create_plan command to the bound Coaching command. */
@@ -237,7 +239,11 @@ function revisePlanCommand(row: Record<string, unknown>): Result<RevisePlanComma
 	const planId = text(row, 'planId');
 	if (!planId.ok) return planId;
 	const expectedRevision = row.expectedRevision;
-	if (typeof expectedRevision !== 'number' || !Number.isInteger(expectedRevision) || expectedRevision < 0)
+	if (
+		typeof expectedRevision !== 'number' ||
+		!Number.isInteger(expectedRevision) ||
+		expectedRevision < 0
+	)
 		return err('Tool argument expectedRevision must be a non-negative integer.');
 	const reason = text(row, 'reason');
 	if (!reason.ok) return reason;

@@ -127,7 +127,7 @@
 								? `${row.gap < 0 ? '−' : '+'}${Math.abs(row.gap)} W`
 								: '--';
 			return {
-				color: `var(--color-record-zone-${zone ?? 0})`,
+				color: `var(--night-zone-${zone || 'none'})`,
 				prescription: `${asked === null ? `Interval ${row.interval}` : `${Math.round(asked)} W`} for ${stepLength(step?.seconds ?? row.seconds)}`,
 				average: row.average === null ? '--' : `${Math.round(row.average)} W`,
 				judgement,

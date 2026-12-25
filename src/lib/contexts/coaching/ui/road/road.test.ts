@@ -51,9 +51,7 @@ function pack(frame: Record<string, unknown>) {
 		...Object.fromEntries(
 			['flag', 'beads', 'stops', 'end', 'rider', 'far'].map((key) => [
 				key,
-				JSON.parse(
-					JSON.stringify(frame[key], (_, v) => (typeof v === 'number' ? round(v) : v))
-				)
+				JSON.parse(JSON.stringify(frame[key], (_, v) => (typeof v === 'number' ? round(v) : v)))
 			])
 		)
 	};

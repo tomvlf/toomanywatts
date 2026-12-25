@@ -103,18 +103,15 @@ it('plays calmly, and never longer than ten seconds', () => {
 
 it('puts a month in words, and does not call GPS noise new', () => {
 	const line = { first: month(2025, 3), gain: [40.2, 0.3], total: [1812.4, 1812.7] };
-	const name = new Date(2025, 2, 1).toLocaleDateString(undefined, {
-		month: 'long',
-		year: 'numeric'
-	});
+	const name = 'March 2025';
 	expect(wordsAt(line, 0)).toEqual({
 		name,
-		roads: `${(1812).toLocaleString()} km of roads`,
+		roads: '1,812 km of roads',
 		isNew: true,
 		news: '40 km new',
-		spoken: `${name}, ${(1812).toLocaleString()} km of roads, 40 km new`
+		spoken: `${name}, 1,812 km of roads, 40 km new`
 	});
 	expect(wordsAt(line, 1)).toMatchObject({ isNew: false, news: 'Nothing new' });
-	expect(kilometres(4.44)).toBe((4.4).toLocaleString());
+	expect(kilometres(4.44)).toBe('4.4');
 	expect(monthName(monthOf(new Date(2025, 2, 31)))).toBe(name);
 });

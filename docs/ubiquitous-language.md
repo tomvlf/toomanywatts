@@ -30,7 +30,7 @@
 | Dominant training purpose: recovery, endurance, tempo, sweetspot, threshold, vo2, anaerobic or test                              | workouts      | Emphasis                  |
 | Read model of local and library workouts the planner may prescribe, filterable by sport, difficulty, emphasis, duration and TSS  | workouts      | Catalog                   |
 | Workout profile: the workout's steps sampled to a 1 s target series with a zone per sample                                       | workouts      | GetWorkoutProfile         |
-| Compact block picture of a profile: step duration is width, intensity is height                                                  | workouts      | WorkoutTile               |
+| The one drawing of a workout: step duration is width, effort is height, zone is color                                            | workouts      | EffortShape               |
 | One page's settings (filters, display choices) gathered in a modal drawer instead of on the page                                 | workouts      | Customize drawer          |
 | Observed path                                                                                                                    | outdoor       | Track                     |
 | One timestamped GPS position; missing altitude or speed stays null                                                               | outdoor       | GeoFix                    |

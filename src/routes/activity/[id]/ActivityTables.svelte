@@ -12,7 +12,7 @@
 	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
 	import PowerBandsTable from '$lib/contexts/analysis/ui/activity/PowerBandsTable.svelte';
 	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
-	import { formatDay } from '$lib/contexts/analysis/ui/activity/when';
+	import { formatDate } from '$lib/shared-kernel/format';
 	import SavedEffortFtpPreview from '$lib/contexts/coaching/ui/SavedEffortFtpPreview.svelte';
 	import ActivityExplorer from './ActivityExplorer.svelte';
 	import type { ActivityPicture } from './load-activity';
@@ -49,7 +49,7 @@
 		ftp={picture.workout.record.ftp}
 		stats={picture.lapStats}
 		problem={picture.workout.problem}
-		previous={previous && { ...previous, when: formatDay(previous.recordedAt) }}
+		previous={previous && { ...previous, when: formatDate(previous.recordedAt) }}
 	/>
 	{#if picture.earlier}
 		<EarlierRides

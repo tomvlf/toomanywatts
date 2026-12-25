@@ -10,7 +10,12 @@ import {
 } from '../domain/memory';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../domain/goal-memory';
 import type { GoalHistoryEntry } from '../domain/goal-ports';
-import type { AdaptationRecording, Plan, PlanningEvidence, WorkoutReference } from '../domain/model';
+import type {
+	AdaptationRecording,
+	Plan,
+	PlanningEvidence,
+	WorkoutReference
+} from '../domain/model';
 import { adaptPlan } from '../domain/services/adaptive';
 import { GRAN_FONDO_TEMPLATE } from '../domain/services/goal-templates';
 import { buildSeasonPlan } from '../domain/services/season-planner';
@@ -60,7 +65,12 @@ const evening = (day: string) => fixedClock(Date.parse(`${day}T18:00:00Z`));
 const source = { kind: 'ai', model: 'model', toolCallId: 'call' } as const;
 const sessionsOf = (plan: Plan) => plan.weeks.flatMap((week) => week.sessions);
 const shape = (plan: Plan) =>
-	sessionsOf(plan).map(({ id, date, workoutId, intensity }) => ({ id, date, workoutId, intensity }));
+	sessionsOf(plan).map(({ id, date, workoutId, intensity }) => ({
+		id,
+		date,
+		workoutId,
+		intensity
+	}));
 
 async function load(repo: MemoryPlanRepository, id: string): Promise<Plan> {
 	const saved = await repo.get(id);
@@ -159,7 +169,12 @@ it('gives goal sessions the load method of their workout', async () => {
 it('keeps an AI revision when a goal plan is recalculated', async () => {
 	const { repo, plan } = await goalPlan();
 	const target = plan.weeks[1]!.sessions[1]!;
-	const revised = await RevisePlan(repo, catalog, evening('2027-01-04'), new EventBus())({
+	const revised = await RevisePlan(
+		repo,
+		catalog,
+		evening('2027-01-04'),
+		new EventBus()
+	)({
 		planId: 'goal',
 		expectedRevision: plan.revision,
 		changes: [{ sessionId: target.id, workoutId: 'easy-20' }],
@@ -187,7 +202,12 @@ it.each(['easy-20', 'hard-60'])(
 	'keeps the AI revision to %s when a season plan is replanned',
 	async (workoutId) => {
 		const repo = new MemoryPlanRepository();
-		const created = await GeneratePlan(repo, catalog, evening('2026-01-05'), new EventBus())({
+		const created = await GeneratePlan(
+			repo,
+			catalog,
+			evening('2026-01-05'),
+			new EventBus()
+		)({
 			id: 'season',
 			goal: { id: 'goal', name: 'Fitness', date: '2026-03-15', priority: 'B' },
 			startDate: '2026-01-05',
@@ -197,7 +217,12 @@ it.each(['easy-20', 'hard-60'])(
 		});
 		if (!created.ok) throw Error(created.error);
 		const target = created.value.weeks[1]!.sessions[1]!;
-		const revised = await RevisePlan(repo, catalog, evening('2026-01-06'), new EventBus())({
+		const revised = await RevisePlan(
+			repo,
+			catalog,
+			evening('2026-01-06'),
+			new EventBus()
+		)({
 			planId: 'season',
 			expectedRevision: 1,
 			changes: [{ sessionId: target.id, workoutId }],
@@ -222,9 +247,9 @@ it.each(['easy-20', 'hard-60'])(
 		const hard = sessionsOf(after).filter(({ intensity }) => intensity === 'hard');
 		for (const [index, session] of hard.entries())
 			if (index)
-				expect(
-					Date.parse(session.date) - Date.parse(hard[index - 1]!.date)
-				).toBeGreaterThanOrEqual(2 * 86_400_000);
+				expect(Date.parse(session.date) - Date.parse(hard[index - 1]!.date)).toBeGreaterThanOrEqual(
+					2 * 86_400_000
+				);
 	}
 );
 

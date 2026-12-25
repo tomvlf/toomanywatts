@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import { tick, untrack } from 'svelte';
 	import { addMonths, monthGrid, monthOf, moveDay } from './month-grid';
 
@@ -24,8 +25,6 @@
 	} = $props();
 
 	const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-	const say = (day: string, options: Intl.DateTimeFormatOptions) =>
-		new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 
 	const latest = (a: string, b: string) => (a > b ? a : b);
 	/** The day the keyboard is on; its month is the one shown. */
@@ -60,7 +59,7 @@
 		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
 		</button>
-		<strong aria-live="polite">{say(focused, { month: 'long', year: 'numeric' })}</strong>
+		<strong aria-live="polite">{formatDate(focused, 'monthYear')}</strong>
 		<button type="button" class="turn" aria-label="Next month" onclick={() => turn(1)}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
 		</button>
@@ -82,12 +81,7 @@
 									class="day"
 									tabindex={day === focused ? 0 : -1}
 									aria-pressed={day === value}
-									aria-label={say(day, {
-										weekday: 'long',
-										day: 'numeric',
-										month: 'long',
-										year: 'numeric'
-									})}
+									aria-label={formatDate(day, 'weekdayDateLong')}
 									disabled={day < min}
 									{onkeydown}
 									onclick={() => {

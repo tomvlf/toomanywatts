@@ -26,7 +26,7 @@ test('shows what comes in, stays and goes out on a 360 px phone, each one tap fr
 	]);
 	await expect(names('Goes out')).toHaveText([
 		/^\s*Intervals\.icu\s*Off/,
-		/^\s*AI assistant\s*Off/,
+		/^\s*Chat\s*Off/,
 		/^\s*Map background\s*Off/,
 		/^\s*Backups/,
 		/^\s*Climbs/

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
 	import SportIcon from './SportIcon.svelte';
@@ -53,21 +54,6 @@
 		place = { ...place, sortKey: key, descending: key === sortKey ? !descending : key !== 'title' };
 	}
 
-	const shortDate = (time: number) =>
-		new Date(time).toLocaleDateString(undefined, {
-			day: '2-digit',
-			month: '2-digit',
-			year: '2-digit'
-		});
-	const longDate = (time: number) =>
-		new Date(time).toLocaleString(undefined, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
 	const numeric = (column: Column, item: ActivityListItemDto) => {
 		const value = column.value(item);
 		return formatCell(column.key, typeof value === 'number' ? value : null);
@@ -114,9 +100,9 @@
 									{:else}
 										<time
 											datetime={new Date(item.recordedAt).toISOString()}
-											aria-label={longDate(item.recordedAt)}
+											aria-label={formatDateTime(item.recordedAt, 'weekdayDateLong')}
 										>
-											{shortDate(item.recordedAt)}
+											{formatDate(item.recordedAt)}
 										</time>
 									{/if}
 								</td>

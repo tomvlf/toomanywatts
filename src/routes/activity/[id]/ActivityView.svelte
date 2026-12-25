@@ -18,7 +18,7 @@
 		numberGroups,
 		sheetTotals
 	} from '$lib/contexts/analysis/ui/activity/sheet-numbers';
-	import { formatWhen } from '$lib/contexts/analysis/ui/activity/when';
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { loadLand } from '../route-picture';
@@ -82,7 +82,10 @@
 		`${record.name ?? picture?.workout?.name ?? sportLabel}${record.simulated ? ' (simulated)' : ''}`
 	);
 	const when = $derived(
-		[record.recordedAt == null ? null : formatWhen(record.recordedAt), course || null]
+		[
+			record.recordedAt == null ? null : formatDateTime(record.recordedAt, 'weekdayDate'),
+			course || null
+		]
 			.filter(Boolean)
 			.join(', ')
 	);
@@ -91,7 +94,7 @@
 		const sport = getSport(sportId(other.sport));
 		return {
 			href: resolve('/activity/[id]', { id: other.id }),
-			label: `${sport.ok ? sport.value.label : other.sport}, ${formatWhen(other.recordedAt)}`
+			label: `${sport.ok ? sport.value.label : other.sport}, ${formatDateTime(other.recordedAt, 'weekdayDate')}`
 		};
 	};
 

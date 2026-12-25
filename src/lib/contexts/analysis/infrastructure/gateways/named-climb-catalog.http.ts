@@ -16,7 +16,11 @@ type FetchFile = (url: string) => Promise<Response>;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
 const REQUEST_TIMEOUT_MS = 60_000;
 const fetchStatic = (url: string) =>
-	fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+	fetch(url, {
+		redirect: 'error',
+		cache: 'no-store',
+		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+	});
 const MAX_PACK_BYTES = 67_108_864;
 
 async function readJson(response: Response): Promise<unknown> {

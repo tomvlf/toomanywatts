@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatClock } from '$lib/shared-kernel/units';
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { ClimbAttemptDto } from '../../application/dto';
 
 	/**
@@ -20,15 +22,7 @@
 	let sortKey = $state<SortKey>('date');
 	let descending = $state(true);
 
-	/** Date and duration strings are calculated once per render, never during sensor polling. */
-	function date(ms: number | null) {
-		return ms === null ? '--' : new Date(ms).toLocaleDateString();
-	}
-	function duration(ms: number | null) {
-		if (ms == null) return '--';
-		const seconds = Math.round(ms / 1000);
-		return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-	}
+	const duration = (ms: number | null) => formatClock(ms === null ? null : ms / 1000);
 	function power(attempt: ClimbAttemptDto) {
 		if (attempt.avgPowerW == null && attempt.maxPowerW == null) return '--';
 		const avg = attempt.avgPowerW == null ? '--' : `${Math.round(attempt.avgPowerW)} W`;
@@ -103,7 +97,7 @@
 		<tbody>
 			{#each rows as attempt (attempt.id)}
 				<tr>
-					<td>{date(attempt.dateMs)}</td>
+					<td>{formatDate(attempt.dateMs)}</td>
 					<td>{duration(attempt.durationMs)}</td>
 					<td>{power(attempt)}</td>
 					<td>{speed(attempt.avgSpeedMps)}</td>

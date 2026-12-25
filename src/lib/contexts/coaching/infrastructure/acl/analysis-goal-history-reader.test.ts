@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import type { ReadGoalHistory, GoalHistoryDto } from '$lib/contexts/analysis/application/queries/goal-history';
+import type {
+	ReadGoalHistory,
+	GoalHistoryDto
+} from '$lib/contexts/analysis/application/queries/goal-history';
 import { analysisGoalHistoryReader } from './analysis-goal-history-reader';
 
 describe('analysisGoalHistoryReader', () => {
