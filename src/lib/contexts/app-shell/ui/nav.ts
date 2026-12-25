@@ -1,66 +1,69 @@
 // SPDX-License-Identifier: Apache-2.0
 
-/** Main navigation: grouped for the desktop sidebar; `tab` items form the phone tab bar. */
+/** Every page the navigation links to, under the name and icon it has everywhere. */
+export const PAGES = {
+	home: { href: '/', label: 'Home' },
+	coach: { href: '/coach', label: 'Coach' },
+	calendar: { href: '/calendar', label: 'Calendar' },
+	chat: { href: '/chat', label: 'Chat' },
+	train: { href: '/player', label: 'Train' },
+	library: { href: '/library', label: 'Library' },
+	activities: { href: '/activities', label: 'Activities' },
+	climbs: { href: '/climbs', label: 'Climbs' },
+	heatmap: { href: '/heatmap', label: 'Heatmap' },
+	athlete: { href: '/athlete', label: 'Athlete' },
+	settings: { href: '/settings', label: 'Settings' },
+	privacy: { href: '/privacy', label: 'Privacy' }
+} as const;
+export type PageId = keyof typeof PAGES;
+
+/**
+ * One tab of the tab bar, one block of the sidebar. The first page is the one the tab opens; a
+ * switch above the page leads to the others, with a round button for each page in `side`.
+ */
+export type NavGroup = Readonly<{ pages: readonly PageId[]; side: readonly PageId[] }>;
+
+/** The five tabs in order. Train has no switch: its button opens a sheet with both its pages. */
 export const NAV_GROUPS = [
-	{
-		label: 'Train',
-		items: [
-			{ href: '/', label: 'Home', icon: 'home', tab: true },
-			{ href: '/player', label: 'Train', icon: 'train', tab: true },
-			{ href: '/library', label: 'Library', icon: 'library', tab: true }
-		]
-	},
-	{
-		label: 'Plan',
-		items: [
-			{ href: '/coach', label: 'Coach', icon: 'coach', tab: true },
-			{ href: '/calendar', label: 'Calendar', icon: 'calendar', tab: false }
-		]
-	},
-	{
-		label: 'Analyse',
-		items: [
-			{ href: '/activities', label: 'Activities', icon: 'activities', tab: true },
-			{ href: '/athlete', label: 'Athlete', icon: 'athlete', tab: false },
-			{ href: '/climbs', label: 'Climbs', icon: 'climbs', tab: false },
-			{ href: '/heatmap', label: 'Heatmap', icon: 'heatmap', tab: false }
-		]
-	}
-] as const;
+	{ pages: ['home'], side: [] },
+	{ pages: ['coach', 'calendar'], side: ['chat'] },
+	{ pages: ['train', 'library'], side: [] },
+	{ pages: ['activities', 'climbs', 'heatmap'], side: [] },
+	{ pages: ['athlete'], side: ['settings'] }
+] as const satisfies readonly NavGroup[];
 
-/** Pinned to the bottom of the sidebar; on phones they live in the More sheet. */
-export const NAV_FOOTER = [
-	{ href: '/settings', label: 'Settings', icon: 'settings', tab: false },
-	{ href: '/privacy', label: 'Privacy', icon: 'privacy', tab: false }
-] as const;
+/** Pinned to the bottom of the sidebar; on phones Settings holds Privacy. */
+export const NAV_FOOTER = ['settings', 'privacy'] as const satisfies readonly PageId[];
 
-/** One navigation link. */
-export type NavItem = (typeof NAV_GROUPS)[number]['items'][number] | (typeof NAV_FOOTER)[number];
-/** The icon names navigation links use. */
-export type NavIcon = NavItem['icon'];
-
-/** Links that do not fit the phone tab bar, in sidebar order. */
-export const MORE_ITEMS: readonly NavItem[] = [
-	...NAV_GROUPS.flatMap((group) => group.items.filter((item) => !item.tab)),
-	...NAV_FOOTER
-];
-
-/** Pages outside the navigation, under the link they belong to. */
-const BELONGS: Readonly<Record<string, readonly string[]>> = {
-	'/library': ['/workout', '/editor'],
-	'/activities': ['/activity', '/tracks'],
-	'/climbs': ['/named-climbs'],
-	'/settings': ['/chat']
+/** Pages outside the navigation, under the page they belong to. */
+const BELONGS: Partial<Record<PageId, readonly string[]>> = {
+	library: ['/workout', '/editor'],
+	activities: ['/activity', '/tracks'],
+	climbs: ['/named-climbs'],
+	athlete: ['/compare']
 };
 const within = (pathname: string, href: string) =>
 	pathname === href || pathname.startsWith(`${href}/`);
 
-/** Home matches only itself; every other link also owns its sub-pages and the pages under it. */
-export const isCurrent = (pathname: string, href: string) =>
-	href === '/'
+/** Home matches only itself; every other page also owns its sub-pages and the pages under it. */
+export const isCurrent = (pathname: string, id: PageId) =>
+	id === 'home'
 		? pathname === '/'
-		: [href, ...(BELONGS[href] ?? [])].some((owned) => within(pathname, owned));
+		: [PAGES[id].href, ...(BELONGS[id] ?? [])].some((owned) => within(pathname, owned));
 
-/** The More tab is current when the page lives in the More sheet. */
-export const isMoreCurrent = (pathname: string) =>
-	MORE_ITEMS.some((item) => isCurrent(pathname, item.href));
+/** Whether a tab holds the page on screen. Privacy is reached through Settings. */
+export const holds = ({ pages, side }: NavGroup, pathname: string) =>
+	[...pages, ...side].some((id) => isCurrent(pathname, id)) ||
+	(side.includes('settings') && isCurrent(pathname, 'privacy'));
+
+/**
+ * The group whose switch stands above this page: null on a page of its own, on a page under
+ * another (those have a Back button) and on Train's pages.
+ */
+export function switchFor(pathname: string): NavGroup | null {
+	const group = NAV_GROUPS.find(({ pages }: NavGroup) =>
+		pages.some((id) => PAGES[id].href === pathname)
+	);
+	if (!group || group.pages[0] === 'train') return null;
+	return group.pages.length > 1 || group.side.length ? group : null;
+}

@@ -389,7 +389,24 @@ h2 {
 	padding-inline: clamp(1rem, 3vw, 2.5rem);
 }
 :root {
-	--sidebar-width: 15rem;
+	/* The rail with the five tabs; the full sidebar from 1100 px (AppNav.svelte). */
+	--sidebar-width: calc(4.5rem + env(safe-area-inset-left));
+	/* The switch above a page (PageSwitch.svelte), where there is one. */
+	--switch-height: 0rem;
+}
+@media (min-width: 1100px) {
+	:root {
+		--sidebar-width: 15rem;
+	}
+}
+@media (max-width: 1099px) {
+	:root:has(.page-switch) {
+		--switch-height: 3.25rem;
+		scroll-padding-top: var(--switch-height);
+	}
+	.page-switch + main.wrap:not(.bleed) {
+		padding-top: 0.75rem;
+	}
 }
 .skip-link {
 	position: absolute;
@@ -515,7 +532,7 @@ main.wrap:focus {
 	padding-block: 0.5rem 1rem;
 }
 /*
- * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar, or
+ * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar or rail, or
  * above the tab bar on phones. App notices keep their own height above it; when they
  * leave less than the page needs, it scrolls.
  */

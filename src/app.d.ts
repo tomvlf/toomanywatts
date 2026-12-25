@@ -11,6 +11,8 @@ declare global {
 			workoutId?: string;
 			/** The sport `/player` starts on, when no workout decides it. */
 			sport?: import('$lib/shared-kernel/sports').SportId;
+			/** `/player` opens on the free ride or run, before today's session. */
+			free?: boolean;
 			/** What the Library opens on. */
 			library?: import('$lib/contexts/workouts/application/dto').LibraryPreset;
 			/** The sheet Coach opens on. */

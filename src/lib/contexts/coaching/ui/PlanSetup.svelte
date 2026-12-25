@@ -596,7 +596,7 @@
 	/* As tall as leaves room for a month below it. */
 	.scene {
 		position: relative;
-		height: clamp(17rem, calc(100dvh - 30.5rem), 24rem);
+		height: clamp(17rem, calc(100dvh - 30.5rem - var(--switch-height)), 24rem);
 		background: var(--sky);
 		color: var(--on-sky);
 	}

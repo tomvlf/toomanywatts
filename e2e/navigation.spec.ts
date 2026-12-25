@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
+import { installCoachClock, seedCoachSeason } from './fixtures/coach-season';
 import { openSettings } from './settings-panel';
 
 /** Import short GPX rides, a day apart, so the list is longer than a phone's screen. */
@@ -28,13 +29,15 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 test('Back closes an open sheet and keeps the page', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto('/');
-	await nav(page).getByRole('link', { name: 'Library' }).click();
+	const train = nav(page).getByRole('button', { name: 'Train' });
+	await train.click();
+	await page.getByRole('dialog', { name: 'Train' }).getByRole('link', { name: 'Library' }).click();
 	await expect(page).toHaveURL(/\/library$/);
 
-	await nav(page).getByRole('button', { name: 'More' }).click();
-	await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+	await train.click();
+	await expect(page.getByRole('dialog', { name: 'Train' })).toBeVisible();
 	await page.goBack();
-	await expect(page.getByRole('dialog', { name: 'More' })).toBeHidden();
+	await expect(page.getByRole('dialog', { name: 'Train' })).toBeHidden();
 	await expect(page).toHaveURL(/\/library$/);
 
 	await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -64,7 +67,7 @@ test('Back from an activity returns to the same place in the list', async ({ pag
 	await expect(page).toHaveTitle('Activity');
 	await expect(nav(page).getByRole('link', { name: 'Activities' })).toHaveAttribute(
 		'aria-current',
-		'page'
+		'true'
 	);
 	// Walking through activities adds no steps on the way back.
 	await page.getByRole('link', { name: /^Older/ }).click();
@@ -90,4 +93,34 @@ test('a detail page opened from outside the app goes back to the page it belongs
 	await page.getByRole('link', { name: 'Back', exact: true }).click();
 	await expect(page).toHaveURL(/\/library$/);
 	await expect(page).toHaveTitle('Library');
+});
+
+test('the Train sheet starts today’s session, or puts the free ride first', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await installCoachClock(page, '2027-02-04');
+	await seedCoachSeason(page);
+	await page.goto('/');
+	const train = nav(page).getByRole('button', { name: 'Train' });
+	const sheet = page.getByRole('dialog', { name: 'Train' });
+	const records = page.getByRole('button', { name: /^Start / });
+	await train.click();
+	await sheet.getByRole('link', { name: /^Today Sweet spot .* 1\sh\s15$/ }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await expect(records.first()).toHaveAccessibleName(/Sweet spot/i);
+
+	// The same choice again, with the start screen already open.
+	await train.click();
+	await sheet.getByRole('link', { name: 'Free ride' }).click();
+	await expect(sheet).toBeHidden();
+	await expect(records.first()).toHaveAccessibleName(/^Start free ride$/i);
+	await expect(records.nth(1)).toHaveAccessibleName(/Sweet spot/i);
+});
+
+test('on a phone on its side the buttons of Activities stand above the list', async ({ page }) => {
+	await page.setViewportSize({ width: 844, height: 390 });
+	await importRides(page, 2);
+	await page.goto('/activities');
+	const views = await page.getByRole('group', { name: 'Activities view' }).boundingBox();
+	const list = await page.getByRole('region', { name: 'Activities', exact: true }).boundingBox();
+	expect(views!.y).toBeLessThan(list!.y);
 });

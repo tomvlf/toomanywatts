@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { NavIcon } from './nav';
+	import type { PageId } from './nav';
 
 	/** Simple 24 px stroke icons; decorative, so the link text carries the name. */
-	let { name }: { name: NavIcon | 'more' } = $props();
-	const paths: Record<NavIcon | 'more', string> = {
+	let { name }: { name: PageId | 'free' } = $props();
+	const paths: Record<PageId | 'free', string> = {
 		home: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
 		train: 'M13 2L4 14h7l-1 8 9-12h-7z',
 		library: 'M4 5h4v15H4zM10 5h4v15h-4zM16.5 5.5l3.8-1 3.2 14-3.8 1z',
@@ -16,7 +16,8 @@
 		heatmap: 'M3 7h18M3 12h18M3 17h18M7 3v18M12 3v18M17 3v18',
 		settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
 		privacy: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
-		more: 'M4 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM10.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM17 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0z'
+		chat: 'M4 5h16v11H10l-5 4v-4H4z',
+		free: 'M7 4l13 8-13 8z'
 	};
 </script>
 

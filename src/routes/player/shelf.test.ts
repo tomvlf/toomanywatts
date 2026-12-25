@@ -116,6 +116,16 @@ describe('shelfRecords', () => {
 			shelfRecords({ opened, today: other, course: null, free, outside: null }).map((r) => r.id)
 		).toEqual(['opened-w1', 'today-s2', 'free-ride']);
 	});
+
+	it('puts the free ride first for a rider who came for it', () => {
+		const free = freeRecord('ride', ride);
+		const today = { ...free, id: 'today-s1', kind: 'workout' as const, workoutId: 'w1' };
+		expect(
+			shelfRecords({ opened: null, today, course: null, free, outside: null, freeFirst: true }).map(
+				(r) => r.id
+			)
+		).toEqual(['free-ride', 'today-s1']);
+	});
 });
 
 describe('loadShelf', () => {

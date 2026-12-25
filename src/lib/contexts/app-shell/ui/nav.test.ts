@@ -1,60 +1,51 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { MORE_ITEMS, NAV_FOOTER, NAV_GROUPS, isCurrent, isMoreCurrent, type NavItem } from './nav';
+import { NAV_FOOTER, NAV_GROUPS, PAGES, holds, isCurrent, switchFor, type PageId } from './nav';
+
+const ids = Object.keys(PAGES) as PageId[];
+/** The first page of each tab that lights up. */
+const lit = (pathname: string) =>
+	NAV_GROUPS.filter((group) => holds(group, pathname)).map(({ pages }) => pages[0]);
 
 describe('main navigation', () => {
-	const all: readonly NavItem[] = [
-		...NAV_GROUPS.flatMap((group): readonly NavItem[] => group.items),
-		...NAV_FOOTER
-	];
-
-	it('lists every page once and keeps the phone tab bar to five tabs plus More', () => {
-		expect(new Set(all.map((item) => item.href)).size).toBe(all.length);
-		expect(all.filter((item) => item.tab).map((item) => item.label)).toEqual([
+	it('has five tabs, and every page in one of them or under Settings', () => {
+		expect(NAV_GROUPS.map(({ pages }) => PAGES[pages[0]].label)).toEqual([
 			'Home',
-			'Train',
-			'Library',
 			'Coach',
-			'Activities'
+			'Train',
+			'Activities',
+			'Athlete'
 		]);
-		expect(MORE_ITEMS.map((item) => item.label)).toEqual([
-			'Calendar',
-			'Athlete',
-			'Climbs',
-			'Heatmap',
-			'Settings',
-			'Privacy'
-		]);
+		const linked = [...NAV_GROUPS.flatMap(({ pages, side }) => [...pages, ...side]), ...NAV_FOOTER];
+		expect([...new Set(linked)].sort()).toEqual([...ids].sort());
 	});
 
-	it('groups planning pages under Plan', () => {
-		const plan = NAV_GROUPS.find((group) => group.label === 'Plan');
-		expect(plan?.items.map((item) => item.href)).toEqual(['/coach', '/calendar']);
+	it('lights exactly one tab on every page of the navigation', () => {
+		for (const id of ids) expect(lit(PAGES[id].href), id).toHaveLength(1);
+		expect(lit('/calendar')).toEqual(['coach']);
+		expect(lit('/chat')).toEqual(['coach']);
+		expect(lit('/library')).toEqual(['train']);
+		expect(lit('/heatmap')).toEqual(['activities']);
+		expect(lit('/privacy')).toEqual(['athlete']);
 	});
 
-	it('marks home only on the root and other links on their sub-pages too', () => {
-		expect(isCurrent('/', '/')).toBe(true);
-		expect(isCurrent('/library', '/')).toBe(false);
-		expect(isCurrent('/climbs/abc', '/climbs')).toBe(true);
-		expect(isCurrent('/climbsx', '/climbs')).toBe(false);
+	it('marks the page a detail page belongs to', () => {
+		const owner = (pathname: string) => ids.filter((id) => isCurrent(pathname, id));
+		expect(owner('/activity/abc')).toEqual(['activities']);
+		expect(owner('/tracks/abc')).toEqual(['activities']);
+		expect(owner('/workout/library:abc')).toEqual(['library']);
+		expect(owner('/editor')).toEqual(['library']);
+		expect(owner('/climbs/abc')).toEqual(['climbs']);
+		expect(owner('/named-climbs/abc')).toEqual(['climbs']);
+		expect(owner('/climbsx')).toEqual([]);
+		expect(owner('/')).toEqual(['home']);
 	});
 
-	it('marks the link a detail page belongs to', () => {
-		const owner = (pathname: string) =>
-			all.filter((item) => isCurrent(pathname, item.href)).map((item) => item.label);
-		expect(owner('/activity/abc')).toEqual(['Activities']);
-		expect(owner('/tracks/abc')).toEqual(['Activities']);
-		expect(owner('/workout/library:abc')).toEqual(['Library']);
-		expect(owner('/editor')).toEqual(['Library']);
-		expect(owner('/named-climbs/abc')).toEqual(['Climbs']);
-		expect(owner('/chat')).toEqual(['Settings']);
-		expect(isMoreCurrent('/named-climbs')).toBe(true);
-	});
-
-	it('marks More current only for pages that live in the More sheet', () => {
-		expect(isMoreCurrent('/athlete')).toBe(true);
-		expect(isMoreCurrent('/settings')).toBe(true);
-		expect(isMoreCurrent('/coach')).toBe(false);
-		expect(isMoreCurrent('/')).toBe(false);
+	it('puts a switch above pages with company, not above detail pages or Train', () => {
+		expect(switchFor('/calendar')?.pages).toEqual(['coach', 'calendar']);
+		expect(switchFor('/climbs')?.pages).toEqual(['activities', 'climbs', 'heatmap']);
+		expect(switchFor('/athlete')?.side).toEqual(['settings']);
+		for (const alone of ['/', '/player', '/library', '/climbs/abc', '/activity/abc', '/chat'])
+			expect(switchFor(alone), alone).toBeNull();
 	});
 });

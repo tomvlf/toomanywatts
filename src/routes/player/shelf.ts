@@ -212,7 +212,8 @@ export function outsideRecord(
 
 /**
  * The shelf in the owner's order: the opened workout, today's planned session (unless it is
- * the first record already), the course, the free ride or run, and outside.
+ * the first record already), the course, the free ride or run, and outside. A rider who came for
+ * the free one gets that first.
  */
 export function shelfRecords(input: {
 	opened: ShelfRecord | null;
@@ -220,13 +221,16 @@ export function shelfRecords(input: {
 	course: ShelfRecord | null;
 	free: ShelfRecord;
 	outside: ShelfRecord | null;
+	/** The rider came for the free ride or run, so it stands first. */
+	freeFirst?: boolean;
 }): ShelfRecord[] {
 	const records: ShelfRecord[] = [];
+	if (input.freeFirst) records.push(input.free);
 	if (input.opened) records.push(input.opened);
 	// Today's session is skipped when the opened record already is that workout.
 	if (input.today && input.today.workoutId !== input.opened?.workoutId) records.push(input.today);
 	if (input.course) records.push(input.course);
-	records.push(input.free);
+	if (!input.freeFirst) records.push(input.free);
 	if (input.outside) records.push(input.outside);
 	return records;
 }
@@ -250,6 +254,7 @@ export type ShelfInput = Readonly<{
 	threshold: string;
 	courseChoice: string;
 	gpsAvailable: boolean;
+	freeFirst?: boolean;
 }>;
 
 /** The loaded shelf, and the plan state the page shows above it. */
@@ -397,6 +402,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 
 	return {
 		records: shelfRecords({
+			freeFirst: input.freeFirst,
 			opened,
 			today,
 			course,
