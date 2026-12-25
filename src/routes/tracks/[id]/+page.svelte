@@ -9,7 +9,7 @@
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import { readTrackTotals } from '$lib/contexts/outdoor/application/queries/track-totals';
 	import { outdoor } from '$lib/composition';
-	import { reading } from '$lib/shared-kernel/units';
+	import { formatClock, reading } from '$lib/shared-kernel/units';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
@@ -52,15 +52,15 @@
 		<dl class="training-stats">
 			<div>
 				<dt>Distance</dt>
-				<dd>{reading(totals.distance / 1000, 'km')}</dd>
+				<dd>{reading(Math.round(totals.distance / 100) / 10, 'km')}</dd>
 			</div>
 			<div>
 				<dt>Elevation gain</dt>
-				<dd>{reading(totals.elevationGain, 'm')}</dd>
+				<dd>{reading(totals.hasElevation ? Math.round(totals.elevationGain) : null, 'm')}</dd>
 			</div>
 			<div>
 				<dt>Moving time</dt>
-				<dd>{reading(totals.movingTime / 60, 'min')}</dd>
+				<dd>{formatClock(totals.movingTime / 1000)}</dd>
 			</div>
 		</dl>
 	{/if}

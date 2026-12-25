@@ -7,6 +7,7 @@ import {
 	installCoachClock,
 	seedCoachSeason
 } from './fixtures/coach-season';
+import { finishRide, saveRide } from './ride';
 
 /** Home, "Tiles": proposals/home-tiles/README.md, on the season of e2e/fixtures/coach-season.ts. */
 test.use({ timezoneId: 'UTC' });
@@ -63,6 +64,29 @@ test('Change opens the Library on the effort and length of today', async ({ page
 	await expect(
 		page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Hard' })
 	).toHaveAttribute('aria-pressed', 'true');
+	// Today is a sweet spot ride: the first answer is one of the same kind.
+	await expect(
+		page.getByRole('region', { name: 'Workouts' }).getByRole('link').first()
+	).toHaveAccessibleName(/, Sweet spot, /);
+});
+
+test('Back after saving the planned ride returns to Home', async ({ page }) => {
+	await home(page);
+	// The season's clock stands still; a ride needs seconds.
+	await page.evaluate(() => {
+		const [day, from] = [Date.now(), performance.now()];
+		Date.now = () => day + Math.round(performance.now() - from);
+	});
+	await today(page).getByRole('button', { name: 'Start' }).click();
+	await page.getByRole('button', { name: /Sweet spot 2 × 20 min/ }).click();
+	await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 20_000 });
+	await page.waitForTimeout(2500);
+	await finishRide(page);
+	await saveRide(page);
+	await expect(page).toHaveURL(/\/activity\//);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(today(page).getByRole('heading', { level: 2 })).toBeVisible();
 });
 
 test('a new day is checked on Home, without a visit to Coach', async ({ page }) => {

@@ -1,7 +1,7 @@
 # One app: make the pages one whole
 
-Status: **proposed** on 2026-12-25 against `main` at `57a050a8`. Nothing in the app is changed. The owner still has
-to answer the three questions in section 5; phase 0 does not depend on them.
+Status: **approved** on 2026-12-25; the owner's answers are in section 5. **Phase 0 is built** on branch
+`app-shell/ux-check`; phases 1 to 4 are not. Checked against `main` at `57a050a8`.
 
 Method: 21 screens at 390 x 844 and 1392 x 850, in the light and dark default scheme, with one seeded rider (351
 activities, 42 GPS rides, a goal plan) and with an empty app, plus the walk Home, Start, ride, save, Back. Not checked:
@@ -26,20 +26,19 @@ applied to type, buttons and surfaces as well.
 | Zones            | Two tables of limits and two sets of names                                                                   |
 | Older look       | activities, climbs, climb, named climbs (2), workout, editor, chat, track, privacy                           |
 
-## 2. Phase 0: faults
+## 2. Phase 0: faults (built)
 
-Each with a regression test.
+| Fault                                                                                                | Fix                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Back after Save ride opened the start screen with "This session is no longer today's recommendation" | The saved ride replaces the cockpit in the history, so Back goes to the page before the ride                               |
+| GPS track page: raw decimals, and moving time in ms divided by 60                                    | One decimal for km, whole metres, a clock for the time; `--` without altitude                                              |
+| Customize on Activities: 404 px of content in 390 px, no close button                                | `Sheet.svelte`. If `analysis/activities-blocks-and-rail` conflicts here, take that branch's version                        |
+| Empty calendar: buttons ended at 404 px on a 390 px screen                                           | `box-sizing: border-box`                                                                                                   |
+| Athlete and activity used different zone limits                                                      | One table, `POWER_LIMITS` in `analysis/domain/zones.ts`, with the limits of the stored zone minutes: no re-analysis needed |
+| Change on Home offered threshold and VO2 max for a planned sweet spot ride                           | Sweet spot is Hard in the Library and its search                                                                           |
+| The sport chosen on Athlete, Time machine, Library or Train was not kept                             | Each choice writes `selectedSport`; the next page starts on it. A planned session or a sport in the link still goes first  |
 
-| Fault                                                                                               | Where                                                                      | Fix                                                                                               |
-| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Back after Save ride opens the start screen with "This session is no longer today's recommendation" | `openActivity` in `src/routes/player/+page.svelte:34`                      | `goto(..., { replace: true })`, so Back leaves the cockpit                                        |
-| Raw decimals; moving time in ms divided by 60                                                       | `src/routes/tracks/[id]/+page.svelte`                                      | Round; divide by 60,000. Better: drop the page and link to the activity's map                     |
-| Customize panel: 404 px of content in 390 px (phone) and 352 px (desktop), no close button          | `analysis/ui/ActivitiesPage.svelte`                                        | Use `Sheet.svelte`. First check whether the blocks-and-rail branch already replaces it            |
-| Empty calendar: buttons end at 404 px on a 390 px screen                                            | `.empty` in `coaching/ui/calendar/CalendarPage.svelte:439`                 | `box-sizing: border-box`                                                                          |
-| Zone limits 55/76/91/106/121/151 % on Athlete, 55/75/90/105/120/150 % on an activity                | `analysis/domain/zones.ts`, `analysis/domain/activity-streams/measured.ts` | One table in the domain. This can move stored minutes between zones: decide whether to re-analyze |
-| Change on Home offers threshold and VO2 max for a planned sweet spot ride                           | `FEELS` in `workouts/domain/services/picks.ts`                             | Question 3                                                                                        |
-| `/named-climbs` and `/named-climbs/[id]` have no link from the rest of the app                      |                                                                            | `proposals/climbs-map-and-list` merges them                                                       |
-| The sport chosen on Athlete, Time machine or Library is not kept                                    | `selectedSport` in `src/lib/composition.ts` is read there, never written   | Write it on every choice; read it in Library too                                                  |
+Left for phase 4: `/named-climbs` has no link from the rest of the app; `proposals/climbs-map-and-list` merges it.
 
 ## 3. The rules to add to DESIGN.md
 
@@ -75,10 +74,9 @@ Checks in `tests/agentic/`: no `font-family` and no `@fontsource` import outside
 
 Each phase: photograph all pages side by side, not only the changed one, in a light and a dark scheme.
 
-## 5. Questions for the owner
+## 5. Decided by the owner, 2026-12-25
 
-1. May the shared frame replace the letters, buttons and panel colors of pages that were chosen "exactly like the
-   prototype"? Pictures and layouts stay exact.
-2. Figtree everywhere, the ride included? One latin file of 20 kB replaces four of 122 kB together.
-3. Is sweet spot Hard, as the Coach plans it, or Medium, as the Library files it? Proposal: Hard. The Library then has
-   333 tempo rides under Medium and 2,103 rides under Hard.
+1. The shared frame may replace the letters, buttons and panel colors of pages that were chosen "exactly like the
+   prototype". Pictures and layouts stay exact.
+2. Figtree everywhere, the ride included. One latin file of 20 kB replaces four of 122 kB together.
+3. Sweet spot is Hard, as the Coach plans it. The Library has 333 tempo rides under Medium and 2,103 rides under Hard.

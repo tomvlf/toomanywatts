@@ -143,6 +143,19 @@ async function openSeeded(page: Page) {
 
 const day = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+test('the empty calendar fits a small phone', async ({ page }) => {
+	for (const width of [390, 360, 320]) {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto('/calendar');
+		await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+		for (const link of await page.locator('.empty .go').all()) {
+			const box = (await link.boundingBox())!;
+			expect(box.x).toBeGreaterThanOrEqual(0);
+			expect(box.x + box.width).toBeLessThanOrEqual(width);
+		}
+	}
+});
+
 test('the month shows every status, the chosen week line and the flag', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await openSeeded(page);
@@ -279,9 +292,9 @@ test('a session the coach paired by day can be unlinked and reopens', async ({ p
 	// The ride stays on its day; only the pairing is undone, and stays undone after a reload.
 	await expect(card.getByRole('button', { name: /Unlink/ })).toHaveCount(0);
 	await page.reload();
-	await expect(
-		page.getByRole('region', { name: /Monday,? 14 December 2026/ })
-	).not.toContainText('Unlink');
+	await expect(page.getByRole('region', { name: /Monday,? 14 December 2026/ })).not.toContainText(
+		'Unlink'
+	);
 });
 
 /** A plan with room to change it: hard rides to warn about, a free day, a second week. */
@@ -351,19 +364,76 @@ async function seedChanges(page: Page) {
 			confidence: 'low',
 			weeks: [
 				week('cal-week-1', '2026-12-14', '2026-12-20', [
-					session('mon', '2026-12-14', 'completed', 60, 'easy', 'library:endurance_steady_57pct_55min', {
-						completedBy: { recordingId: 'cal-ride', match: 'same-day' }
-					}),
-					session('wed', '2026-12-16', 'planned', 30, 'easy', 'library:endurance_steady_59pct_28min'),
-					session('thu', '2026-12-17', 'planned', 45, 'hard', 'library:ftp_test_2x10min-10min_95pct_43min'),
-					session('sat', '2026-12-19', 'planned', 60, 'hard', 'library:anaerobic_2x30s_150pct_58min')
+					session(
+						'mon',
+						'2026-12-14',
+						'completed',
+						60,
+						'easy',
+						'library:endurance_steady_57pct_55min',
+						{
+							completedBy: { recordingId: 'cal-ride', match: 'same-day' }
+						}
+					),
+					session(
+						'wed',
+						'2026-12-16',
+						'planned',
+						30,
+						'easy',
+						'library:endurance_steady_59pct_28min'
+					),
+					session(
+						'thu',
+						'2026-12-17',
+						'planned',
+						45,
+						'hard',
+						'library:ftp_test_2x10min-10min_95pct_43min'
+					),
+					session(
+						'sat',
+						'2026-12-19',
+						'planned',
+						60,
+						'hard',
+						'library:anaerobic_2x30s_150pct_58min'
+					)
 				]),
 				week('cal-week-2', '2026-12-21', '2026-12-27', [
-					session('tue2', '2026-12-22', 'planned', 40, 'easy', 'library:endurance_steady_59pct_38min'),
+					session(
+						'tue2',
+						'2026-12-22',
+						'planned',
+						40,
+						'easy',
+						'library:endurance_steady_59pct_38min'
+					),
 					// A day with much on it: its card makes the page scroll on a small phone.
-					session('fri2a', '2026-12-25', 'planned', 30, 'easy', 'library:endurance_steady_59pct_28min'),
-					session('fri2b', '2026-12-25', 'planned', 45, 'hard', 'library:ftp_test_2x10min-10min_95pct_43min'),
-					session('fri2c', '2026-12-25', 'planned', 60, 'easy', 'library:endurance_steady_57pct_55min')
+					session(
+						'fri2a',
+						'2026-12-25',
+						'planned',
+						30,
+						'easy',
+						'library:endurance_steady_59pct_28min'
+					),
+					session(
+						'fri2b',
+						'2026-12-25',
+						'planned',
+						45,
+						'hard',
+						'library:ftp_test_2x10min-10min_95pct_43min'
+					),
+					session(
+						'fri2c',
+						'2026-12-25',
+						'planned',
+						60,
+						'easy',
+						'library:endurance_steady_57pct_55min'
+					)
 				])
 			],
 			workoutIds: [
@@ -459,9 +529,7 @@ test('a planned workout moves with the sheet, swaps, and undoes', async ({ page 
 	const thursday = card(page, /Thursday,? 17 December 2026/);
 	await expect(thursday).toContainText('Easy ride');
 	await expect(thursday).toContainText('Moved from Wed 16 Dec');
-	await expect(
-		day(page, 'Wednesday 16 December: Hard ride, 45 min, planned')
-	).toBeVisible();
+	await expect(day(page, 'Wednesday 16 December: Hard ride, 45 min, planned')).toBeVisible();
 	await expect(thursday.getByRole('button', { name: 'Move easy ride' })).toBeVisible();
 
 	// Undo takes the swap back.
@@ -535,9 +603,7 @@ test('a free day adds a workout, and an added workout removes', async ({ page })
 	await expect(friday.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 });
 
-test('dragging with a mouse moves and swaps, and bad drops change nothing', async ({
-	page
-}) => {
+test('dragging with a mouse moves and swaps, and bad drops change nothing', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await openChanges(page);
 
@@ -586,10 +652,7 @@ test('dragging with a mouse moves and swaps, and bad drops change nothing', asyn
 	await expect(day(page, 'Friday 18 December: Easy ride, 30 min, planned')).toBeVisible();
 
 	// Escape cancels a live drag.
-	const source = await bar(
-		page,
-		'Thursday 17 December: Hard ride, 1 h, planned'
-	).boundingBox();
+	const source = await bar(page, 'Thursday 17 December: Hard ride, 1 h, planned').boundingBox();
 	const target = await day(page, 'Friday 18 December: Easy ride, 30 min, planned').boundingBox();
 	if (!source || !target) throw new Error('escape: a box is missing');
 	await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
@@ -656,10 +719,7 @@ test.describe('a finger on a bar', () => {
 		await page.evaluate(() => {
 			document.getElementById('main-content')!.scrollTop = 0;
 		});
-		const bar2 = await bar(
-			page,
-			'Thursday 17 December: Hard ride, 45 min, planned'
-		).boundingBox();
+		const bar2 = await bar(page, 'Thursday 17 December: Hard ride, 45 min, planned').boundingBox();
 		if (!bar2) throw new Error('swipe: no bar box');
 		const start = { x: bar2.x + bar2.width / 2, y: bar2.y + bar2.height / 2 };
 		await touch(cdp, 'touchStart', start.x, start.y);
@@ -673,9 +733,7 @@ test.describe('a finger on a bar', () => {
 			.poll(() => page.evaluate(() => document.getElementById('main-content')!.scrollTop))
 			.toBeGreaterThan(0);
 		await expect(page).toHaveURL(/\/calendar\?day=2026-12-25$/);
-		await expect(
-			day(page, 'Thursday 17 December: Hard ride, 45 min, planned')
-		).toBeVisible();
+		await expect(day(page, 'Thursday 17 December: Hard ride, 45 min, planned')).toBeVisible();
 	});
 });
 
@@ -700,9 +758,14 @@ test('a moved workout survives the coach recalculating and a reload', async ({ p
 
 	// Today's Start still offers the coach's session; ride it and save.
 	await day(page, 'Wednesday 16 December: Easy ride, 30 min, planned').click();
-	await card(page, /Wednesday,? 16 December 2026/).getByRole('button', { name: 'Start' }).click();
+	await card(page, /Wednesday,? 16 December 2026/)
+		.getByRole('button', { name: 'Start' })
+		.click();
 	await expect(page).toHaveURL(/\/player$/);
-	await page.getByRole('button', { name: /^Start (?!free |outside)/i }).first().click();
+	await page
+		.getByRole('button', { name: /^Start (?!free |outside)/i })
+		.first()
+		.click();
 	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
 	// The recorder captures its start on the first tick; move the clock only after it.
 	await page.clock.setFixedTime(new Date(NOW + 60_000));

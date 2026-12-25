@@ -17,6 +17,7 @@
 		type CalendarDay,
 		type HeatMetric
 	} from '../application/queries/activity-calendar';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import ActivityTable from './activities/ActivityTable.svelte';
 	import {
 		COLUMNS,
@@ -81,7 +82,7 @@
 	let items = $state<ActivityListItemDto[]>([]);
 	let status = $state('Reading activities...');
 	let error = $state('');
-	let drawer = $state<HTMLDialogElement>();
+	let customizing = $state(false);
 	let root = $state<HTMLElement>();
 
 	const filtered = $derived(sport === 'all' ? items : items.filter((item) => item.sport === sport));
@@ -196,7 +197,7 @@
 			type="button"
 			class="customize"
 			aria-haspopup="dialog"
-			onclick={() => drawer?.showModal()}
+			onclick={() => (customizing = true)}
 		>
 			Customize{customized ? ` (${customized})` : ''}
 		</button>
@@ -227,14 +228,8 @@
 		</ul>
 	{/if}
 
-	<dialog
-		class="drawer"
-		aria-labelledby="activities-drawer-heading"
-		closedby="any"
-		bind:this={drawer}
-	>
+	<Sheet title="Customize activities" bind:open={customizing}>
 		<form method="dialog" class="filters">
-			<h2 id="activities-drawer-heading">Customize activities</h2>
 			<label>
 				Sport
 				<select bind:value={sport}>
@@ -334,7 +329,7 @@
 			</fieldset>
 			<div class="actions"><button>Done</button></div>
 		</form>
-	</dialog>
+	</Sheet>
 
 	{#if status}<p role="status">{status}</p>
 	{:else if error}<p role="alert">{error}</p>
@@ -577,20 +572,6 @@
 		text-decoration: underline;
 		min-height: 44px;
 	}
-	.drawer {
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 100%;
-		max-height: 90dvh;
-		overflow-y: auto;
-		margin: auto 0 0;
-		padding: 1.25rem;
-		border: 0;
-		border-radius: 1rem 1rem 0 0;
-	}
-	.drawer::backdrop {
-		background: var(--color-shadow);
-	}
 	.filters {
 		display: grid;
 		gap: 1rem;
@@ -608,6 +589,7 @@
 		justify-content: end;
 	}
 	fieldset {
+		min-width: 0;
 		display: grid;
 		gap: 0.75rem;
 		border: 1px solid var(--color-border);
@@ -621,7 +603,7 @@
 	}
 	.pair {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
 		gap: 0.75rem;
 	}
 	input:not([type='checkbox']) {
@@ -696,15 +678,6 @@
 		.toolbar button,
 		.period button {
 			min-height: 2.5rem;
-		}
-	}
-	@media (min-width: 720px) {
-		.drawer {
-			width: 22rem;
-			max-height: none;
-			height: 100%;
-			margin: 0 0 0 auto;
-			border-radius: 1rem 0 0 1rem;
 		}
 	}
 </style>

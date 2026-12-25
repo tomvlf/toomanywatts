@@ -8,7 +8,7 @@
 	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import { err, type Result } from '$lib/shared-kernel/types';
 
-	/** It starts on the sport handed over by an activity page, if this app knows it. */
+	/** It starts on the sport chosen last, if this app knows it. */
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
 	let result = $state.raw<Result<TimeMachine> | null>(null);
 	let ticket = 0;
@@ -52,4 +52,9 @@
 	});
 </script>
 
-<TimeMachinePage {result} sports={Object.values(SPORTS)} {sport} onSport={(id) => (sport = id)} />
+<TimeMachinePage
+	{result}
+	sports={Object.values(SPORTS)}
+	{sport}
+	onSport={(id) => (sport = selectedSport.id = id)}
+/>

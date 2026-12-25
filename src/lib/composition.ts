@@ -200,7 +200,7 @@ import { trackProcessor } from './contexts/outdoor/infrastructure/gateways/track
 import type { OutdoorApp } from './contexts/outdoor/module';
 import type { IntegrationsApp } from './contexts/integrations/module';
 import { err, ok, type ID, type Result } from './shared-kernel/types';
-/** Navigation hand-off between cockpit, activity, progress and heatmap, not a saved preference. */
+/** The sport the rider chose last, on any page: the next page starts on it. Not a saved preference. */
 export const selectedSport = { id: defaultSport };
 /** One-shot route check; binding the gateway does not request location permission. */
 export const locate = CheckLocation(locationGateway);
