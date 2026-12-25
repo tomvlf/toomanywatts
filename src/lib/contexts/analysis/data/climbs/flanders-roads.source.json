@@ -1,0 +1,4154 @@
+{
+	"about": "Named climbs in and around Flanders. Each record gives the source of the name, the road as OpenStreetMap ways in riding order, and its foot and top as [latitude, longitude]. scripts/import-flanders-climbs.mjs turns the records into be.json entries.",
+	"roadLicense": "ODbL-1.0",
+	"roadAttribution": "OpenStreetMap contributors",
+	"roadsRead": "2026-12-25",
+	"heightSource": "Digitaal Hoogtemodel Vlaanderen II, DTM 1 m (Digitaal Vlaanderen), modellicentie voor gratis hergebruik Vlaanderen v1.0. Climbs with an end outside the model have no heights.",
+	"proof": {
+		"figures": "Length and gain, and the summit height where one is published, agree with the published figures: length and gain within 12% (gain at least 6 m), summit within 6 m.",
+		"street": "The road carries the name of the climb.",
+		"article": "The source of the name points out this road, by map link or in words."
+	},
+	"publishedFigures": "Used to check the road only. They are never shipped as facts about the climb.",
+	"climbs": [
+		{
+			"id": "osm:abeelstraat",
+			"name": "Abeelstraat",
+			"wikidata": "Q4986537",
+			"nameSource": "https://nl.wikipedia.org/wiki/Abeelstraat",
+			"foot": [50.8468834, 3.6741314],
+			"top": [50.8447057, 3.6798938],
+			"ways": [160528210],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 41,
+				"gradePct": 8.2,
+				"topM": 79
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.5,
+				"topM": 79.8
+			}
+		},
+		{
+			"id": "osm:achterberg",
+			"name": "Achterberg",
+			"wikidata": "Q947158",
+			"nameSource": "https://nl.wikipedia.org/wiki/Achterberg_%28helling%29",
+			"foot": [50.8347717, 3.6079233],
+			"top": [50.8312182, 3.624313],
+			"ways": [25751180, 86504421, 443186837, 74070104, 370942832],
+			"publishedFigures": {
+				"lengthM": 1300,
+				"gainM": 62.5,
+				"gradePct": 4.3,
+				"topM": 80
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 15,
+				"topM": 80.2
+			}
+		},
+		{
+			"id": "osm:allerheiligenberg",
+			"name": "Allerheiligenberg",
+			"aliases": ["Citadel van Diest"],
+			"nameSource": "https://d3g42de5vbfx19.cloudfront.net/races/roadbooks/2023_Dwars%20_Dor_Het_Hageland.pdf",
+			"foot": [50.9839469, 5.0501797],
+			"top": [50.9834934, 5.0475354],
+			"ways": [148009877, 289090819, 148054329, 624131625, 167582896, 1443504346],
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 25.3,
+				"topM": 47.3
+			}
+		},
+		{
+			"id": "osm:armekleie",
+			"name": "Armekleie",
+			"wikidata": "Q1864400",
+			"nameSource": "https://nl.wikipedia.org/wiki/Armekleie",
+			"foot": [50.840007, 3.7161451],
+			"top": [50.8405596, 3.7236697],
+			"ways": [188410453, 489968461, 1373160797, 114971877],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 45,
+				"gradePct": 8.2,
+				"topM": 82
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.5,
+				"topM": 82.4
+			}
+		},
+		{
+			"id": "osm:balei",
+			"name": "Balei",
+			"aliases": ["Baleiberg"],
+			"wikidata": "Q104792607",
+			"nameSource": "https://nl.wikipedia.org/wiki/Balei",
+			"foot": [50.920475, 3.8663543],
+			"top": [50.9166958, 3.8784749],
+			"ways": [71404984, 71404989, 688054452, 688054451, 688054445, 129446627],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 27,
+				"gradePct": 2.4,
+				"topM": 77
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 45.8,
+				"topM": 77.1
+			}
+		},
+		{
+			"id": "osm:baneberg",
+			"name": "Baneberg",
+			"aliases": ["Gildestraat"],
+			"wikidata": "Q2153707",
+			"nameSource": "https://nl.wikipedia.org/wiki/Baneberg",
+			"foot": [50.7810936, 2.7644963],
+			"top": [50.7821897, 2.755056],
+			"ways": [178034433, 371799487, 1116471204, 44803255, 34947588, 744474575],
+			"publishedFigures": {
+				"topM": 140
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 87.9,
+				"topM": 118.9
+			}
+		},
+		{
+			"id": "osm:beiaardhelling",
+			"name": "Beiaardhelling",
+			"wikidata": "Q1859422",
+			"nameSource": "https://nl.wikipedia.org/wiki/Beiaardhelling",
+			"foot": [50.769867, 3.3141345],
+			"top": [50.7682713, 3.3097766],
+			"ways": [37560644, 596619543],
+			"publishedFigures": {
+				"lengthM": 350,
+				"gradePct": 4.1
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 50.6,
+				"topM": 66
+			}
+		},
+		{
+			"id": "osm:bekestraat",
+			"name": "Bekestraat",
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.7981026, 4.5484506],
+			"top": [50.8010278, 4.5451965],
+			"ways": [135228855, 389234986, 35573490],
+			"publishedFigures": {
+				"lengthM": 439,
+				"gainM": 33.6,
+				"gradePct": 7.7
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 65.7,
+				"topM": 101.2
+			}
+		},
+		{
+			"id": "osm:berg-ten-houte",
+			"name": "Berg ten Houte",
+			"wikidata": "Q2649809",
+			"nameSource": "https://nl.wikipedia.org/wiki/Berg_ten_Houte",
+			"foot": [50.7842869, 3.6554285],
+			"top": [50.7759449, 3.6639143],
+			"ways": [629250475, 80945763, 376069839, 86504435, 376055724, 1408667638],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 69,
+				"gradePct": 6.3,
+				"topM": 117
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 48.3,
+				"topM": 116.4
+			}
+		},
+		{
+			"id": "osm:berg-ten-stene",
+			"name": "Berg ten Stene",
+			"wikidata": "Q5801336",
+			"nameSource": "https://nl.wikipedia.org/wiki/Berg_ten_Stene",
+			"foot": [50.8130525, 3.67985],
+			"top": [50.8234332, 3.6859417],
+			"ways": [121507800, 121507799, 371782337],
+			"publishedFigures": {
+				"lengthM": 1300,
+				"gainM": 68,
+				"gradePct": 5.2,
+				"topM": 100
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 32.2,
+				"topM": 97.8
+			}
+		},
+		{
+			"id": "osm:biesestraat",
+			"name": "Biesestraat",
+			"wikidata": "Q110728177",
+			"nameSource": "https://nl.wikipedia.org/wiki/Biesestraat",
+			"foot": [50.8397514, 3.7154023],
+			"top": [50.8392249, 3.7049199],
+			"ways": [38716157],
+			"publishedFigures": {
+				"lengthM": 820,
+				"gradePct": 3.8
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.7,
+				"topM": 70.6
+			}
+		},
+		{
+			"id": "osm:boelarebos",
+			"name": "Boelarebos",
+			"wikidata": "Q3003985",
+			"nameSource": "https://nl.wikipedia.org/wiki/Boelarebos",
+			"foot": [50.757965, 3.8687419],
+			"top": [50.7546707, 3.8758165],
+			"ways": [147156205, 147156204, 499810802],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 48,
+				"gradePct": 8,
+				"topM": 72
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 17.7,
+				"topM": 67.4
+			}
+		},
+		{
+			"id": "osm:boigneberg",
+			"name": "Boigneberg",
+			"wikidata": "Q2284651",
+			"nameSource": "https://nl.wikipedia.org/wiki/Boigneberg",
+			"foot": [50.8190057, 3.6637574],
+			"top": [50.8263287, 3.6592917],
+			"ways": [32861382, 86504441, 372364471, 372364472, 86504427],
+			"publishedFigures": {
+				"lengthM": 1050.3,
+				"gainM": 53.2,
+				"gradePct": 5.2,
+				"topM": 83
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 28.8,
+				"topM": 82.9
+			}
+		},
+		{
+			"id": "osm:bollenberg",
+			"name": "Bollenberg",
+			"wikidata": "Q134127657",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bollenberg_%28helling%29",
+			"foot": [50.79077, 5.3449001],
+			"top": [50.7906762, 5.3527111],
+			"ways": [217597298, 30184161, 810301943, 217620803],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 36,
+				"gradePct": 5.7,
+				"topM": 119
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 90.1,
+				"topM": 121.5
+			}
+		},
+		{
+			"id": "osm:bontestraat",
+			"name": "Bontestraat",
+			"aliases": ["Bonte"],
+			"wikidata": "Q130312684",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bontestraat",
+			"foot": [50.8110025, 3.7977445],
+			"top": [50.8168326, 3.8003253],
+			"ways": [163475409, 893919755, 86503719],
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 55,
+				"topM": 82.7
+			}
+		},
+		{
+			"id": "osm:bosberg:geraardsbergen",
+			"name": "Bosberg",
+			"variant": "Geraardsbergen",
+			"wikidata": "Q894357",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bosberg_%28Geraardsbergen%29",
+			"foot": [50.7677686, 3.926316],
+			"top": [50.7688163, 3.9405069],
+			"ways": [100460659, 412695598, 348370495, 398262618, 348370496, 100460667],
+			"publishedFigures": {
+				"lengthM": 986.4,
+				"gainM": 56.9,
+				"gradePct": 5.8,
+				"topM": 105
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 48.8,
+				"topM": 104.6
+			}
+		},
+		{
+			"id": "osm:bosgat",
+			"name": "Bosgat",
+			"aliases": ["Kaperij"],
+			"wikidata": "Q2236676",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bosgat",
+			"foot": [50.7952747, 3.6804151],
+			"top": [50.784156, 3.6944204],
+			"ways": [
+				591386771, 49159188, 1492428543, 375107206, 1492428542, 86503725, 86503710, 1492428538,
+				1492428539, 49157537
+			],
+			"publishedFigures": {
+				"lengthM": 1250,
+				"gainM": 63,
+				"gradePct": 5,
+				"topM": 103
+			},
+			"proof": "street",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 46.7,
+				"topM": 114.3
+			}
+		},
+		{
+			"id": "osm:bosweg:meise",
+			"name": "Bosweg",
+			"variant": "Meise",
+			"wikidata": "Q13569319",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bosweg_%28Meise%29",
+			"foot": [50.9251504, 4.3204238],
+			"top": [50.9286008, 4.3180355],
+			"ways": [672215876, 27342140],
+			"publishedFigures": {
+				"lengthM": 420,
+				"gainM": 16,
+				"gradePct": 3.7,
+				"topM": 52
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 34.4,
+				"topM": 50.9
+			}
+		},
+		{
+			"id": "osm:bovenstraat-kouterberg",
+			"name": "Bovenstraat/Kouterberg",
+			"wikidata": "Q2176557",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bovenstraat/Kouterberg",
+			"foot": [50.7995892, 3.6558712],
+			"top": [50.8010342, 3.6406991],
+			"ways": [228856896, 228856953, 86504425],
+			"publishedFigures": {
+				"lengthM": 1525,
+				"gainM": 52,
+				"gradePct": 3.4,
+				"topM": 100
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 45.7,
+				"topM": 98.3
+			}
+		},
+		{
+			"id": "osm:braambrugstraat",
+			"name": "Braambrugstraat",
+			"wikidata": "Q13443109",
+			"nameSource": "https://nl.wikipedia.org/wiki/Braambrugstraat",
+			"foot": [50.8603341, 3.6451008],
+			"top": [50.8564098, 3.6525426],
+			"ways": [39175411, 489894270],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 47,
+				"gradePct": 5.9,
+				"topM": 62
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 15.8,
+				"topM": 59.8
+			}
+		},
+		{
+			"id": "osm:broeke",
+			"name": "Broeke",
+			"wikidata": "Q13445383",
+			"nameSource": "https://nl.wikipedia.org/wiki/Broeke_%28helling%29",
+			"foot": [50.7572458, 3.6009353],
+			"top": [50.7669607, 3.601007],
+			"ways": [14808832, 1461940668, 37130646],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 65,
+				"gradePct": 4.6,
+				"topM": 105
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.8,
+				"topM": 99.5
+			}
+		},
+		{
+			"id": "osm:bruine-put",
+			"name": "Bruine Put",
+			"wikidata": "Q2278923",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bruine_Put",
+			"foot": [50.7359412, 4.2964312],
+			"top": [50.7431635, 4.2937208],
+			"ways": [23192020, 39445631, 901624684],
+			"publishedFigures": {
+				"topM": 116
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 46.3,
+				"topM": 106.3
+			}
+		},
+		{
+			"id": "osm:bruul",
+			"name": "Bruul",
+			"wikidata": "Q51431755",
+			"nameSource": "https://nl.wikipedia.org/wiki/Bruul_%28helling%29",
+			"foot": [50.8545146, 3.6717074],
+			"top": [50.8554, 3.6758368],
+			"ways": [166897915, 121515569],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 25,
+				"gradePct": 6.9,
+				"topM": 56
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 29.9,
+				"topM": 56.1
+			}
+		},
+		{
+			"id": "osm:caildenberg",
+			"name": "Caildenberg",
+			"wikidata": "Q122459892",
+			"nameSource": "https://nl.wikipedia.org/wiki/Caildenberg",
+			"foot": [50.8547567, 3.7043703],
+			"top": [50.8580337, 3.7046511],
+			"ways": [114971869, 114971875],
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 29.3,
+				"topM": 54.6
+			}
+		},
+		{
+			"id": "osm:cannerberg",
+			"name": "Cannerberg",
+			"aliases": ["Muizenberg"],
+			"wikidata": "Q2193459",
+			"nameSource": "https://nl.wikipedia.org/wiki/Cannerberg",
+			"foot": [50.815877, 5.6683278],
+			"top": [50.8183827, 5.6590773],
+			"ways": [5123600, 5075499, 38496539, 5075500, 1429988507, 38496530, 385049911, 1179892558],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 25,
+				"gradePct": 4.7
+			},
+			"proof": "street",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 60.3,
+				"topM": 110.8
+			}
+		},
+		{
+			"id": "osm:congoberg:congobergstraat",
+			"name": "Congoberg",
+			"variant": "Congobergstraat",
+			"wikidata": "Q1848612",
+			"nameSource": "https://nl.wikipedia.org/wiki/Congoberg",
+			"foot": [50.7739985, 3.9933674],
+			"top": [50.7682755, 4.0058348],
+			"ways": [100455246, 1092797216, 1092797219, 127720147, 128827558, 127720149],
+			"publishedFigures": {
+				"lengthM": 1150,
+				"gainM": 62,
+				"gradePct": 5.4,
+				"topM": 100
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 37.2,
+				"topM": 96.3
+			}
+		},
+		{
+			"id": "osm:congoberg:repingestraat",
+			"name": "Congoberg",
+			"variant": "Repingestraat",
+			"wikidata": "Q1848612",
+			"nameSource": "https://nl.wikipedia.org/wiki/Congoberg",
+			"foot": [50.7727819, 4.0105919],
+			"top": [50.7681913, 4.0086902],
+			"ways": [128280266, 123354422],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 42,
+				"gradePct": 5,
+				"topM": 100
+			},
+			"proof": "article",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 57.1,
+				"topM": 88.7
+			}
+		},
+		{
+			"id": "osm:de-kampel",
+			"name": "De Kampel",
+			"wikidata": "Q1884149",
+			"nameSource": "https://nl.wikipedia.org/wiki/De_Kampel",
+			"foot": [51.1869834, 3.4649138],
+			"top": [51.1891601, 3.4686519],
+			"ways": [157176141, 560546904, 163035236],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 12,
+				"gradePct": 2.7,
+				"topM": 28
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 15.4,
+				"topM": 26
+			}
+		},
+		{
+			"id": "osm:de-vlamme",
+			"name": "De Vlamme",
+			"wikidata": "Q2088869",
+			"nameSource": "https://nl.wikipedia.org/wiki/De_Vlamme",
+			"foot": [50.8512693, 3.7974078],
+			"top": [50.8527319, 3.8019609],
+			"ways": [509298662, 69975160],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 40,
+				"gradePct": 5,
+				"topM": 80
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 45.2,
+				"topM": 70.2
+			}
+		},
+		{
+			"id": "osm:de-walletjes",
+			"name": "De Walletjes",
+			"aliases": ["Korte Mooiaardstraat"],
+			"wikidata": "Q2049456",
+			"nameSource": "https://nl.wikipedia.org/wiki/De_Walletjes",
+			"foot": [50.7469935, 2.8145371],
+			"top": [50.7424148, 2.8161129],
+			"ways": [116187623, 1297384600, 822576530],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 37,
+				"gradePct": 6.7,
+				"topM": 80
+			},
+			"proof": "article",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 51.3,
+				"topM": 79.7
+			}
+		},
+		{
+			"id": "osm:decouxlaan",
+			"name": "Decouxlaan",
+			"aliases": ["Leopold Decouxlaan"],
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.9004642, 4.7002991],
+			"top": [50.8928105, 4.6962263],
+			"ways": [1488941466, 10155186, 925357724, 17414466],
+			"publishedFigures": {
+				"lengthM": 975,
+				"gainM": 24.4,
+				"gradePct": 2.5
+			},
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 21.2,
+				"topM": 52.1
+			}
+		},
+		{
+			"id": "osm:den-ast",
+			"name": "Den Ast",
+			"aliases": ["Korte Ast", "Korten Ast"],
+			"wikidata": "Q2200082",
+			"nameSource": "https://nl.wikipedia.org/wiki/Den_Ast",
+			"foot": [50.8968033, 3.6052329],
+			"top": [50.8991114, 3.6057737],
+			"ways": [60438000],
+			"publishedFigures": {
+				"lengthM": 350,
+				"gainM": 20,
+				"gradePct": 5.5,
+				"topM": 40
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 19.5,
+				"topM": 39.7
+			}
+		},
+		{
+			"id": "osm:denderoordstraat",
+			"name": "Denderoordstraat",
+			"aliases": ["Denderoordberg", "Sanatoriumberg"],
+			"wikidata": "Q108545710",
+			"nameSource": "https://nl.wikipedia.org/wiki/Denderoordstraat",
+			"foot": [50.7551243, 3.8672054],
+			"top": [50.7517013, 3.8739585],
+			"ways": [162950683, 501679707, 226829583, 97414603, 226829601],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 48,
+				"gradePct": 7.5,
+				"topM": 71
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 20.4,
+				"topM": 73.5
+			}
+		},
+		{
+			"id": "osm:dikke-meer",
+			"name": "Dikke Meer",
+			"wikidata": "Q3407307",
+			"nameSource": "https://nl.wikipedia.org/wiki/Dikke_Meer",
+			"foot": [50.7310099, 4.3002047],
+			"top": [50.7420109, 4.3122223],
+			"ways": [
+				39445529, 1110488529, 23191985, 940857789, 110262590, 940776439, 110262578, 110262586,
+				449237849
+			],
+			"publishedFigures": {
+				"lengthM": 3000,
+				"gainM": 80,
+				"gradePct": 6.5,
+				"topM": 126
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 41.7,
+				"topM": 115.9
+			}
+		},
+		{
+			"id": "osm:dorrebeekstraat",
+			"name": "Dorrebeekstraat",
+			"wikidata": "Q2160320",
+			"nameSource": "https://nl.wikipedia.org/wiki/Dorrebeekstraat",
+			"foot": [50.8295037, 3.7549854],
+			"top": [50.8332362, 3.7485703],
+			"ways": [28545102, 28545129, 121771039],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gradePct": 4
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 38.6,
+				"topM": 80.4
+			}
+		},
+		{
+			"id": "osm:duivelsberg:maasmechelen",
+			"name": "Duivelsberg",
+			"aliases": ["Weg naar Zutendaal"],
+			"variant": "Maasmechelen",
+			"wikidata": "Q67210823",
+			"nameSource": "https://nl.wikipedia.org/wiki/Duivelsberg_%28Maasmechelen%29",
+			"foot": [50.9516539, 5.6512215],
+			"top": [50.9509771, 5.6374484],
+			"ways": [277655591],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 45,
+				"gradePct": 4.5
+			},
+			"proof": "article",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 54.9,
+				"topM": 91.3
+			}
+		},
+		{
+			"id": "osm:edelareberg",
+			"name": "Edelareberg",
+			"wikidata": "Q1977608",
+			"nameSource": "https://nl.wikipedia.org/wiki/Edelareberg",
+			"foot": [50.835503, 3.609805],
+			"top": [50.832671, 3.62692],
+			"ways": [948301472, 121507013, 370940268, 228868551],
+			"publishedFigures": {
+				"lengthM": 1525,
+				"gainM": 64,
+				"gradePct": 4.2,
+				"topM": 80
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 18,
+				"topM": 77.6
+			}
+		},
+		{
+			"id": "osm:eikenberg",
+			"name": "Eikenberg",
+			"wikidata": "Q2392674",
+			"nameSource": "https://nl.wikipedia.org/wiki/Eikenberg",
+			"foot": [50.8189901, 3.6404583],
+			"top": [50.8281376, 3.6358086],
+			"ways": [364502376, 86504414, 797569889, 797569888, 86504408, 228862406],
+			"publishedFigures": {
+				"lengthM": 1252.8,
+				"gainM": 67.7,
+				"gradePct": 5.8,
+				"topM": 82
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 22.5,
+				"topM": 82.7
+			}
+		},
+		{
+			"id": "osm:eikenmolen",
+			"name": "Eikenmolen",
+			"wikidata": "Q2193492",
+			"nameSource": "https://nl.wikipedia.org/wiki/Eikenmolen",
+			"foot": [50.8101691, 3.8107565],
+			"top": [50.81452, 3.807626],
+			"ways": [486181008, 486940499, 29324490],
+			"publishedFigures": {
+				"lengthM": 610,
+				"gainM": 36,
+				"gradePct": 5.9,
+				"topM": 91
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 55.7,
+				"topM": 90.5
+			}
+		},
+		{
+			"id": "osm:ellestraat",
+			"name": "Ellestraat",
+			"wikidata": "Q2397141",
+			"nameSource": "https://nl.wikipedia.org/wiki/Ellestraat",
+			"foot": [50.8172188, 3.6396591],
+			"top": [50.8055457, 3.6390424],
+			"ways": [80952000, 80952001, 228862402, 80952003],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 70,
+				"gradePct": 4.4,
+				"topM": 100
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 24.9,
+				"topM": 89.3
+			}
+		},
+		{
+			"id": "osm:elverenberg-vossenhol",
+			"name": "Elverenberg-Vossenhol",
+			"wikidata": "Q2974064",
+			"nameSource": "https://nl.wikipedia.org/wiki/Elverenberg-Vossenhol",
+			"foot": [50.8247657, 3.7793941],
+			"top": [50.8217665, 3.7945445],
+			"ways": [86503718, 229138409, 484913702, 31828218, 523369970],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 51,
+				"gradePct": 3.6
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 37.9,
+				"topM": 88
+			}
+		},
+		{
+			"id": "osm:fabriekstraat",
+			"name": "Fabriekstraat",
+			"wikidata": "Q124657334",
+			"nameSource": "https://nl.wikipedia.org/wiki/Fabriekstraat",
+			"foot": [50.8506615, 3.5577865],
+			"top": [50.8549327, 3.5542316],
+			"ways": [167198424, 112156356],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 29,
+				"gradePct": 5.2,
+				"topM": 51
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 25.4,
+				"topM": 55.9
+			}
+		},
+		{
+			"id": "osm:fayte",
+			"name": "Fayte",
+			"wikidata": "Q4300489",
+			"nameSource": "https://nl.wikipedia.org/wiki/Fayte",
+			"foot": [50.7852276, 3.7884049],
+			"top": [50.7765987, 3.7873429],
+			"ways": [226960638, 30284398, 28895505],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 45,
+				"gradePct": 5,
+				"topM": 95
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 46.3,
+				"topM": 94.9
+			}
+		},
+		{
+			"id": "osm:fiertelmeers",
+			"name": "Fiertelmeers",
+			"wikidata": "Q2662120",
+			"nameSource": "https://nl.wikipedia.org/wiki/Fiertelmeers",
+			"foot": [50.754617, 3.585176],
+			"top": [50.7576817, 3.5781806],
+			"ways": [377184509, 37130456],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 60,
+				"gradePct": 12,
+				"topM": 105
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 42.9,
+				"topM": 103.8
+			}
+		},
+		{
+			"id": "osm:flierendries",
+			"name": "Flierendries",
+			"wikidata": "Q13636565",
+			"nameSource": "https://nl.wikipedia.org/wiki/Flierendries",
+			"foot": [50.8084762, 3.989157],
+			"top": [50.8110445, 3.998529],
+			"ways": [348156193, 97799133, 100451860, 347992429],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 28,
+				"gradePct": 5.6,
+				"topM": 58
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 33,
+				"topM": 61.7
+			}
+		},
+		{
+			"id": "osm:fortuinberg",
+			"name": "Fortuinberg",
+			"wikidata": "Q2566137",
+			"nameSource": "https://nl.wikipedia.org/wiki/Fortuinberg",
+			"foot": [50.7567601, 3.6459455],
+			"top": [50.7652344, 3.6453507],
+			"ways": [40032209, 369900287, 37901416],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 81,
+				"gradePct": 7.4,
+				"topM": 133
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 47.7,
+				"topM": 133.1
+			}
+		},
+		{
+			"id": "osm:frunte",
+			"name": "Frunte",
+			"wikidata": "Q16069127",
+			"nameSource": "https://nl.wikipedia.org/wiki/Frunte",
+			"foot": [50.8139427, 3.6808286],
+			"top": [50.8199434, 3.6893888],
+			"ways": [121507800, 29120762, 371631318, 29120462],
+			"publishedFigures": {
+				"lengthM": 1700,
+				"gainM": 70,
+				"gradePct": 3,
+				"topM": 105
+			},
+			"proof": "article",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 33.3,
+				"topM": 95.4
+			}
+		},
+		{
+			"id": "osm:ganzenberg",
+			"name": "Ganzenberg",
+			"wikidata": "Q2510787",
+			"nameSource": "https://nl.wikipedia.org/wiki/Ganzenberg",
+			"foot": [50.8059408, 3.6964618],
+			"top": [50.8014101, 3.6995492],
+			"ways": [121508798, 29058566, 371769615],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gainM": 70,
+				"gradePct": 5.8,
+				"topM": 105
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 54.6,
+				"topM": 104.7
+			}
+		},
+		{
+			"id": "osm:gitsberg",
+			"name": "Gitsberg",
+			"wikidata": "Q28807499",
+			"nameSource": "https://nl.wikipedia.org/wiki/Gitsberg",
+			"foot": [50.9929553, 3.1012806],
+			"top": [50.9886322, 3.1070607],
+			"ways": [77864143, 156921171, 156921169, 156921170, 156597919],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 29,
+				"gradePct": 2.6,
+				"topM": 47
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 28.6,
+				"topM": 46.6
+			}
+		},
+		{
+			"id": "osm:goeberg",
+			"name": "Goeberg",
+			"wikidata": "Q2438327",
+			"nameSource": "https://nl.wikipedia.org/wiki/Goeberg",
+			"foot": [50.8061012, 2.7707833],
+			"top": [50.7909621, 2.7723591],
+			"ways": [
+				761435914, 71260412, 44803290, 372754930, 1085703552, 1112455129, 372754927, 44737974
+			],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 33,
+				"gradePct": 2.2,
+				"topM": 83
+			},
+			"proof": "street",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 53.5,
+				"topM": 90.2
+			}
+		},
+		{
+			"id": "osm:gotegemberg",
+			"name": "Gotegemberg",
+			"wikidata": "Q1854559",
+			"nameSource": "https://nl.wikipedia.org/wiki/Gotegemberg",
+			"foot": [50.9024066, 3.9628165],
+			"top": [50.9031871, 3.975917],
+			"ways": [
+				73033500, 1482531712, 73033495, 1563867065, 73031617, 1469098682, 1469098681, 97768869
+			],
+			"publishedFigures": {
+				"lengthM": 1560,
+				"gainM": 35,
+				"gradePct": 2.2,
+				"topM": 64
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 27.8,
+				"topM": 62.2
+			}
+		},
+		{
+			"id": "osm:grasbos",
+			"name": "Grasbos",
+			"wikidata": "Q26757443",
+			"nameSource": "https://nl.wikipedia.org/wiki/Grasbos",
+			"foot": [50.9918444, 5.0165174],
+			"top": [50.9928577, 5.0196772],
+			"ways": [409308487, 39487766, 246885796, 409308490, 148105456],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 39,
+				"gradePct": 8.1
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 20,
+				"topM": 57.1
+			}
+		},
+		{
+			"id": "osm:grotenberge",
+			"name": "Grotenberge",
+			"wikidata": "Q1849919",
+			"nameSource": "https://nl.wikipedia.org/wiki/Grotenberge_%28helling%29",
+			"foot": [50.8719439, 3.8224523],
+			"top": [50.8730169, 3.8334638],
+			"ways": [227233422, 116022686, 984764679, 229140450, 116022683, 218025354],
+			"publishedFigures": {
+				"lengthM": 875,
+				"gainM": 33,
+				"gradePct": 3.8,
+				"topM": 88
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 57.6,
+				"topM": 87.7
+			}
+		},
+		{
+			"id": "osm:guilleminlaan",
+			"name": "Guilleminlaan",
+			"wikidata": "Q2917831",
+			"nameSource": "https://nl.wikipedia.org/wiki/Guilleminlaan",
+			"foot": [50.7659307, 3.8799644],
+			"top": [50.7702534, 3.8911484],
+			"ways": [
+				1005022009, 1453375457, 226829599, 499867803, 226833118, 499867804, 226833119, 410354731,
+				117058836, 410354729
+			],
+			"publishedFigures": {
+				"lengthM": 2600,
+				"gainM": 90,
+				"gradePct": 3,
+				"topM": 110
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 17.6,
+				"topM": 86.8
+			}
+		},
+		{
+			"id": "osm:hagaard",
+			"name": "Hagaard",
+			"wikidata": "Q124477753",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hagaard",
+			"foot": [50.7681733, 4.5198169],
+			"top": [50.764708, 4.5196257],
+			"ways": [39521603],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 38,
+				"gradePct": 9.9,
+				"topM": 101
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 62.6,
+				"topM": 99.3
+			}
+		},
+		{
+			"id": "osm:heide",
+			"name": "Heide",
+			"wikidata": "Q2270161",
+			"nameSource": "https://nl.wikipedia.org/wiki/Heide_%28helling%29",
+			"foot": [50.7979335, 3.6753361],
+			"top": [50.7997814, 3.6830203],
+			"ways": [80957790, 372469198, 364480888, 141863126],
+			"publishedFigures": {
+				"lengthM": 740,
+				"gainM": 32,
+				"gradePct": 4.1,
+				"topM": 75
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 48.4,
+				"topM": 75
+			}
+		},
+		{
+			"id": "osm:hellestraat:tiegem",
+			"name": "Hellestraat",
+			"variant": "Tiegem",
+			"wikidata": "Q19839360",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hellestraat_%28Tiegem%29",
+			"foot": [50.8078317, 3.4537221],
+			"top": [50.8127881, 3.457534],
+			"ways": [143208266, 265032214, 517940306, 265034170],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 40,
+				"gradePct": 5,
+				"topM": 82
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 30.9,
+				"topM": 63.5
+			}
+		},
+		{
+			"id": "osm:helling-van-geluveld",
+			"name": "Helling van Geluveld",
+			"wikidata": "Q13723978",
+			"nameSource": "https://nl.wikipedia.org/wiki/Helling_van_Geluveld",
+			"foot": [50.8261197, 2.9874693],
+			"top": [50.8320007, 2.9916074],
+			"ways": [1490769992, 1490769991, 273461307, 273461308],
+			"publishedFigures": {
+				"lengthM": 750,
+				"gainM": 17,
+				"gradePct": 2.2,
+				"topM": 55
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 33.2,
+				"topM": 54.2
+			}
+		},
+		{
+			"id": "osm:helling-van-heist-op-den-berg",
+			"name": "Helling van Heist-op-den-Berg",
+			"wikidata": "Q1986382",
+			"nameSource": "https://nl.wikipedia.org/wiki/Helling_van_Heist-op-den-Berg",
+			"foot": [51.0794103, 4.7298589],
+			"top": [51.076285, 4.7297062],
+			"ways": [22819737, 228128569, 38152041, 560928100],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 29,
+				"gradePct": 5.8,
+				"topM": 45
+			},
+			"proof": "article",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 24.4,
+				"topM": 46.6
+			}
+		},
+		{
+			"id": "osm:helling-van-kraai",
+			"name": "Helling van Kraai",
+			"aliases": ["Lait Battu", "Karnemelkbeek"],
+			"wikidata": "Q2969527",
+			"nameSource": "https://nl.wikipedia.org/wiki/Helling_van_Kraai",
+			"foot": [50.7542143, 3.5414476],
+			"top": [50.7623099, 3.5403269],
+			"ways": [1539196415, 1539196414, 33926170, 1004156685],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 58,
+				"gradePct": 5.8,
+				"topM": 125
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 60,
+				"topM": 122.9
+			}
+		},
+		{
+			"id": "osm:helling-van-mesen",
+			"name": "Helling van Mesen",
+			"aliases": ["Mesenberg"],
+			"wikidata": "Q2355914",
+			"nameSource": "https://nl.wikipedia.org/wiki/Helling_van_Mesen",
+			"foot": [50.7632213, 2.8839828],
+			"top": [50.765764, 2.8931387],
+			"ways": [30126047, 497491363, 1204026232, 1039835564, 101788141],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 35,
+				"gradePct": 3.2,
+				"topM": 65
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 34.1,
+				"topM": 63.3
+			}
+		},
+		{
+			"id": "osm:helling-van-nieuwkerke",
+			"name": "Helling van Nieuwkerke",
+			"wikidata": "Q2776833",
+			"nameSource": "https://nl.wikipedia.org/wiki/Helling_van_Nieuwkerke",
+			"foot": [50.7514272, 2.8364389],
+			"top": [50.7483285, 2.8312751],
+			"ways": [306221591, 1409815461, 306221590],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 22,
+				"gradePct": 4.4,
+				"topM": 65
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 47.1,
+				"topM": 63.1
+			}
+		},
+		{
+			"id": "osm:hemelberg",
+			"name": "Hemelberg",
+			"aliases": ["Hogerlucht"],
+			"wikidata": "Q2620010",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hemelberg",
+			"foot": [50.7549118, 3.6051705],
+			"top": [50.7661623, 3.6043694],
+			"ways": [86502135, 1446920531, 121772353, 390856820, 1056804824],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 52,
+				"gradePct": 3.7
+			},
+			"proof": "article",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 44.1,
+				"topM": 107.6
+			}
+		},
+		{
+			"id": "osm:hertstraat:overijse",
+			"name": "Hertstraat",
+			"variant": "Overijse",
+			"wikidata": "Q124477751",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hertstraat_%28Overijse%29",
+			"foot": [50.7693428, 4.5413279],
+			"top": [50.764602, 4.5474311],
+			"ways": [222474778, 141736342, 649709738, 95046657, 141733939, 1376764642, 35412979],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 36,
+				"gradePct": 5,
+				"topM": 97
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 57.8,
+				"topM": 91.4
+			}
+		},
+		{
+			"id": "osm:het-foreest",
+			"name": "Het Foreest",
+			"wikidata": "Q2070356",
+			"nameSource": "https://nl.wikipedia.org/wiki/Het_Foreest",
+			"foot": [50.8053636, 3.6854291],
+			"top": [50.8017441, 3.6911525],
+			"ways": [340753677, 49159192, 163400107],
+			"publishedFigures": {
+				"lengthM": 685.3,
+				"gainM": 51.0,
+				"gradePct": 8.4,
+				"topM": 91
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 47,
+				"topM": 94.7
+			}
+		},
+		{
+			"id": "osm:holstheide",
+			"name": "Holstheide",
+			"wikidata": "Q124477755",
+			"nameSource": "https://nl.wikipedia.org/wiki/Holstheide",
+			"foot": [50.7743702, 4.6127087],
+			"top": [50.7804498, 4.6027552],
+			"ways": [966417422, 124891140, 199540997],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 52,
+				"gradePct": 5.4,
+				"topM": 90
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 35.7,
+				"topM": 90.2
+			}
+		},
+		{
+			"id": "osm:holstraat:anzegem",
+			"name": "Holstraat",
+			"variant": "Anzegem",
+			"wikidata": "Q2365116",
+			"nameSource": "https://nl.wikipedia.org/wiki/Holstraat_%28Anzegem%29",
+			"foot": [50.8272609, 3.493253],
+			"top": [50.8350614, 3.5000551],
+			"ways": [112136357, 530565564, 138400898, 530570222],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 52,
+				"gradePct": 5.2,
+				"topM": 82
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 35.1,
+				"topM": 81.8
+			}
+		},
+		{
+			"id": "osm:holstraat:nokere",
+			"name": "Holstraat",
+			"variant": "Nokere",
+			"wikidata": "Q2499552",
+			"nameSource": "https://nl.wikipedia.org/wiki/Holstraat_%28Nokere%29",
+			"foot": [50.8890742, 3.5046357],
+			"top": [50.8871284, 3.5072242],
+			"ways": [668416820],
+			"publishedFigures": {
+				"lengthM": 300,
+				"gainM": 20,
+				"gradePct": 5.7,
+				"topM": 60
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.7,
+				"topM": 60.1
+			}
+		},
+		{
+			"id": "osm:hoogberg-hotond",
+			"name": "Hoogberg-Hotond",
+			"wikidata": "Q2546429",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hoogberg-Hotond",
+			"foot": [50.7796642, 3.5706999],
+			"top": [50.7591035, 3.5729754],
+			"ways": [
+				97446611, 374534809, 1462620374, 226152475, 79747163, 943220400, 1462620375, 377195967,
+				138223725, 377193742, 934269787, 805435979, 1571660495
+			],
+			"publishedFigures": {
+				"lengthM": 2975,
+				"gainM": 105,
+				"gradePct": 3.5,
+				"topM": 145
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 49.8,
+				"topM": 148.6
+			}
+		},
+		{
+			"id": "osm:hoogbos",
+			"name": "Hoogbos",
+			"wikidata": "Q16069827",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hoogbos_%28helling%29",
+			"foot": [50.7870615, 3.7782043],
+			"top": [50.7799386, 3.7665195],
+			"ways": [103441327, 886987008, 486448016, 1422476165, 28895297],
+			"publishedFigures": {
+				"lengthM": 1250,
+				"gainM": 45,
+				"gradePct": 3,
+				"topM": 100
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 56,
+				"topM": 99.6
+			}
+		},
+		{
+			"id": "osm:hoogledeberg",
+			"name": "Hoogledeberg",
+			"wikidata": "Q28807458",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hoogledeberg",
+			"foot": [50.9746885, 3.0849851],
+			"top": [50.9787082, 3.0810852],
+			"ways": [
+				156597920, 1096294196, 250784776, 8043156, 1417407245, 305975454, 1417407248, 1417407249,
+				26756627, 559115526, 250784759, 250784762
+			],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 14,
+				"gradePct": 2,
+				"topM": 44
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 30.8,
+				"topM": 49
+			}
+		},
+		{
+			"id": "osm:horenberg",
+			"name": "Horenberg",
+			"wikidata": "Q124477756",
+			"nameSource": "https://nl.wikipedia.org/wiki/Horenberg",
+			"foot": [50.800534, 4.5506251],
+			"top": [50.7989836, 4.5542344],
+			"ways": [35574366, 35323574, 137309127, 137309126],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 31,
+				"gradePct": 7.9,
+				"topM": 99
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 69.5,
+				"topM": 99.3
+			}
+		},
+		{
+			"id": "osm:hotondberg",
+			"name": "Hotondberg",
+			"wikidata": "Q2844171",
+			"nameSource": "https://nl.wikipedia.org/wiki/Hotondberg",
+			"foot": [50.7487556, 3.579781],
+			"top": [50.7598263, 3.5721963],
+			"ways": [
+				1065870889, 86502119, 403116851, 121761976, 939320432, 121771036, 121761983, 141860160,
+				545692138, 60688050, 793936270, 934269787
+			],
+			"publishedFigures": {
+				"lengthM": 2700,
+				"gainM": 110,
+				"gradePct": 4,
+				"topM": 150
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 38.9,
+				"topM": 148.6
+			}
+		},
+		{
+			"id": "osm:houwaartseberg",
+			"name": "Houwaartseberg",
+			"aliases": ["Houwaartberg", "Houwaartse Berg"],
+			"nameSource": "https://bikeclimbs.com/climb/belgium/flemish-brabant/leuven/tielt-winge/houwaartsebergwegfull-jh",
+			"foot": [50.9408566, 4.8720812],
+			"top": [50.9438828, 4.8647008],
+			"ways": [379155851, 38762733, 38762730, 379148300],
+			"publishedFigures": {
+				"lengthM": 830,
+				"gainM": 37.4,
+				"gradePct": 4.5,
+				"topM": 63
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 28.3,
+				"topM": 63.2
+			}
+		},
+		{
+			"id": "osm:ijskelderlaan",
+			"name": "IJskelderlaan",
+			"wikidata": "Q124477752",
+			"nameSource": "https://nl.wikipedia.org/wiki/IJskelderlaan",
+			"foot": [50.7736585, 4.5433513],
+			"top": [50.7756861, 4.5381521],
+			"ways": [95046655, 35940948, 35324013],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 48,
+				"gradePct": 6.5,
+				"topM": 101
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 54.5,
+				"topM": 93.8
+			}
+		},
+		{
+			"id": "osm:kalkhoveberg",
+			"name": "Kalkhoveberg",
+			"aliases": ["Rampe"],
+			"wikidata": "Q2271595",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kalkhoveberg",
+			"foot": [50.7727715, 3.5438287],
+			"top": [50.7729472, 3.5455406],
+			"ways": [368774372, 1191374515],
+			"publishedFigures": {
+				"lengthM": 250,
+				"gainM": 69,
+				"gradePct": 13.6,
+				"topM": 81
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 64.4,
+				"topM": 82.8
+			}
+		},
+		{
+			"id": "osm:kanarieberg",
+			"name": "Kanarieberg",
+			"wikidata": "Q1816408",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kanarieberg",
+			"foot": [50.7568876, 3.654885],
+			"top": [50.7657514, 3.6486367],
+			"ways": [86502145, 184230479, 793269992, 583118844, 86502116],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 77,
+				"gradePct": 7.7,
+				"topM": 131
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 50.8,
+				"topM": 130.5
+			}
+		},
+		{
+			"id": "osm:kapelberg:zulzeke",
+			"name": "Kapelberg",
+			"aliases": ["Kalverstraat"],
+			"variant": "Zulzeke",
+			"wikidata": "Q2914210",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kapelberg_%28Zulzeke%29",
+			"foot": [50.7821336, 3.5639431],
+			"top": [50.781504, 3.5542014],
+			"ways": [97446603, 37842848],
+			"publishedFigures": {
+				"lengthM": 750,
+				"gradePct": 7.1
+			},
+			"proof": "article",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 42.7,
+				"topM": 84.5
+			}
+		},
+		{
+			"id": "osm:kapelleberg",
+			"name": "Kapelleberg",
+			"wikidata": "Q3176596",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kapelleberg",
+			"foot": [50.8196662, 3.6585107],
+			"top": [50.8265984, 3.6525598],
+			"ways": [86504413, 1384344883, 76237419, 86504436],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 68,
+				"gradePct": 6.2,
+				"topM": 97
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 30.4,
+				"topM": 95.1
+			}
+		},
+		{
+			"id": "osm:kasteeldreef:brakel",
+			"name": "Kasteeldreef",
+			"variant": "Brakel",
+			"wikidata": "Q1924461",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kasteeldreef_%28Brakel%29",
+			"foot": [50.8244411, 3.7772397],
+			"top": [50.8309961, 3.7842569],
+			"ways": [184898346, 229138412, 1557281681],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 52,
+				"gradePct": 6.5,
+				"topM": 90
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 35.1,
+				"topM": 86.7
+			}
+		},
+		{
+			"id": "osm:kattenberg:oudenaarde",
+			"name": "Kattenberg",
+			"variant": "Oudenaarde",
+			"wikidata": "Q2554485",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kattenberg_%28Oudenaarde%29",
+			"foot": [50.8532829, 3.6384657],
+			"top": [50.8485939, 3.6426912],
+			"ways": [490481231, 1070145144, 1534269326, 490486973, 490486975, 115399536],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 40,
+				"gradePct": 6.7,
+				"topM": 60
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 18.5,
+				"topM": 59.7
+			}
+		},
+		{
+			"id": "osm:keiberg",
+			"name": "Keiberg",
+			"wikidata": "Q18286031",
+			"nameSource": "https://nl.wikipedia.org/wiki/Keiberg_%28heuvel%29",
+			"foot": [51.0933198, 3.0209817],
+			"top": [51.0899379, 3.0263369],
+			"ways": [55464198, 357317463],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 14,
+				"gradePct": 2.5,
+				"topM": 35
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 21.5,
+				"topM": 35.2
+			}
+		},
+		{
+			"id": "osm:keiweg-leberg",
+			"name": "Keiweg-Leberg",
+			"wikidata": "Q2523575",
+			"nameSource": "https://nl.wikipedia.org/wiki/Keiweg-Leberg",
+			"foot": [50.8279636, 3.7167598],
+			"top": [50.8295814, 3.725652],
+			"ways": [86503766, 86503800, 370226740],
+			"publishedFigures": {
+				"lengthM": 975,
+				"gainM": 49,
+				"gradePct": 5,
+				"topM": 99
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 50.4,
+				"topM": 97.3
+			}
+		},
+		{
+			"id": "osm:keizersberg",
+			"name": "Keizersberg",
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.8870894, 4.6963198],
+			"top": [50.8892421, 4.6947553],
+			"ways": [293787287, 1571144063, 3871574, 1536557406, 1536557408, 294365637],
+			"publishedFigures": {
+				"lengthM": 290,
+				"gainM": 19.1,
+				"gradePct": 6.6
+			},
+			"proof": "article",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 22.6,
+				"topM": 48.7
+			}
+		},
+		{
+			"id": "osm:kemmelberg:from-kemmel-over-the-belvedere",
+			"name": "Kemmelberg",
+			"aliases": ["Mont Kemmel", "Belvedère", "Kemmelberg-Oost"],
+			"variant": "From Kemmel over the Belvedère",
+			"wikidata": "Q209541",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kemmelberg",
+			"foot": [50.783168, 2.8265863],
+			"top": [50.7790581, 2.8137539],
+			"ways": [
+				372752105, 136001014, 23628523, 116950676, 109067993, 305261321, 305132750, 30014202,
+				30013325, 136001019, 116950677
+			],
+			"publishedFigures": {
+				"lengthM": 3000,
+				"gainM": 122,
+				"gradePct": 4,
+				"topM": 154
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 60.1,
+				"topM": 152.2
+			}
+		},
+		{
+			"id": "osm:kemmelberg:from-the-west-past-the-ossuary",
+			"name": "Kemmelberg",
+			"aliases": ["Mont Kemmel", "Kemmelberg Ossuaire", "Kemmelberg-West"],
+			"variant": "From the west, past the ossuary",
+			"wikidata": "Q209541",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kemmelberg",
+			"foot": [50.7811124, 2.7991714],
+			"top": [50.7783414, 2.8109478],
+			"ways": [38820181, 98698635, 136001018, 1094426090, 587931550],
+			"publishedFigures": {
+				"lengthM": 2500,
+				"gainM": 109,
+				"gradePct": 4.4,
+				"topM": 154
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 78.4,
+				"topM": 151
+			}
+		},
+		{
+			"id": "osm:kemmelberg:klokhofweg-from-the-south",
+			"name": "Kemmelberg",
+			"aliases": ["Mont Kemmel", "Kemmelberg-Zuid"],
+			"variant": "Klokhofweg from the south",
+			"wikidata": "Q209541",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kemmelberg",
+			"foot": [50.7710685, 2.8193339],
+			"top": [50.7782259, 2.8110426],
+			"ways": [136001013, 52174091, 158036178, 69990819],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 109,
+				"gradePct": 7.8,
+				"topM": 154
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 56.1,
+				"topM": 149.1
+			}
+		},
+		{
+			"id": "osm:keperenberg",
+			"name": "Keperenberg",
+			"wikidata": "Q2651586",
+			"nameSource": "https://nl.wikipedia.org/wiki/Keperenberg",
+			"foot": [50.8321044, 4.2416265],
+			"top": [50.8361577, 4.2490891],
+			"ways": [24558661, 61595927],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 41,
+				"gradePct": 5.9,
+				"topM": 79
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 36.3,
+				"topM": 76.7
+			}
+		},
+		{
+			"id": "osm:kesterbeekbos",
+			"name": "Kesterbeekbos",
+			"wikidata": "Q3121860",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kesterbeekbos",
+			"foot": [50.7236573, 4.2846686],
+			"top": [50.7254768, 4.2745582],
+			"ways": [27933992, 23148915, 482068528, 426285716, 579469608],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 63,
+				"gradePct": 7.9,
+				"topM": 96
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 52.4,
+				"topM": 108.1
+			}
+		},
+		{
+			"id": "osm:keuzelingsstraat",
+			"name": "Keuzelingsstraat",
+			"wikidata": "Q141512667",
+			"nameSource": "https://nl.wikipedia.org/wiki/Keuzelingsstraat",
+			"foot": [50.7857115, 3.5395959],
+			"top": [50.7767803, 3.527856],
+			"ways": [
+				121761989, 169091289, 169091288, 1051370049, 1051370050, 97446707, 86501837, 86501840,
+				191266477
+			],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 62,
+				"gradePct": 4.2,
+				"topM": 83
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 20.4,
+				"topM": 84.3
+			}
+		},
+		{
+			"id": "osm:kleiberg",
+			"name": "Kleiberg",
+			"wikidata": "Q13744097",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kleiberg",
+			"foot": [50.8049439, 3.7507444],
+			"top": [50.8112189, 3.7365064],
+			"ways": [917321867, 26756633, 370573979, 370573980, 314292779, 350202900, 314292775],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 58,
+				"gradePct": 4.1,
+				"topM": 105
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 45.1,
+				"topM": 105.3
+			}
+		},
+		{
+			"id": "osm:kleistraat",
+			"name": "Kleistraat",
+			"wikidata": "Q2655040",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kleistraat",
+			"foot": [50.8729958, 3.5073369],
+			"top": [50.8716578, 3.5151747],
+			"ways": [166076510],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 30,
+				"gradePct": 5,
+				"topM": 60
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 32.2,
+				"topM": 62.4
+			}
+		},
+		{
+			"id": "osm:klemhoutstraat",
+			"name": "Klemhoutstraat",
+			"wikidata": "Q18286061",
+			"nameSource": "https://nl.wikipedia.org/wiki/Klemhoutstraat",
+			"foot": [50.8290308, 3.8267368],
+			"top": [50.8389451, 3.8212391],
+			"ways": [28193338, 1258211055, 73908986],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gainM": 45,
+				"gradePct": 3.8,
+				"topM": 92
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 50.5,
+				"topM": 91.3
+			}
+		},
+		{
+			"id": "osm:kloosterbosstraat",
+			"name": "Kloosterbosstraat",
+			"wikidata": "Q1998394",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kloosterbosstraat",
+			"foot": [50.8186625, 3.7941765],
+			"top": [50.8217207, 3.7958989],
+			"ways": [486935981, 486935978],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 51,
+				"gradePct": 5.1
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 55.1,
+				"topM": 89.1
+			}
+		},
+		{
+			"id": "osm:kloosterstraat:geraardsbergen",
+			"name": "Kloosterstraat",
+			"variant": "Geraardsbergen",
+			"wikidata": "Q2086950",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kloosterstraat_%28Geraardsbergen%29",
+			"foot": [50.773516, 3.8814423],
+			"top": [50.7742176, 3.8917925],
+			"ways": [226829615, 140833952, 553770309, 501029306, 31295118, 503092262],
+			"publishedFigures": {
+				"lengthM": 825,
+				"gainM": 77,
+				"gradePct": 9.3,
+				"topM": 95
+			},
+			"proof": "article",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 23.6,
+				"topM": 89.3
+			}
+		},
+		{
+			"id": "osm:kluisberg:bergstraat-from-ruien",
+			"name": "Kluisberg",
+			"aliases": ["Mont de l'Enclus"],
+			"variant": "Bergstraat from Ruien",
+			"wikidata": "Q2842559",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kluisberg_%28Vlaamse_Ardennen%29",
+			"foot": [50.767883, 3.4848293],
+			"top": [50.7590386, 3.483795],
+			"ways": [
+				409576987, 409577871, 758181365, 758181186, 1471811849, 238860725, 136888688, 1471811850,
+				169088579, 758181033, 758180711
+			],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 66,
+				"gradePct": 6,
+				"topM": 93
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 26.2,
+				"topM": 91.8
+			}
+		},
+		{
+			"id": "osm:kluisberg:boskouter-from-ruien",
+			"name": "Kluisberg",
+			"aliases": ["Mont de l'Enclus", "Kluisberg-Boskouter"],
+			"variant": "Boskouter from Ruien",
+			"wikidata": "Q2842559",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kluisberg_%28Vlaamse_Ardennen%29",
+			"foot": [50.766722, 3.4842153],
+			"top": [50.7590243, 3.4836977],
+			"ways": [
+				169088954, 409577871, 758181365, 758181186, 1471811849, 238860725, 59161825, 238860724,
+				238860723, 59161820, 114416621, 243750488, 805302252, 805302251, 121761967
+			],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 66,
+				"gradePct": 6,
+				"topM": 93
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 28,
+				"topM": 91.8
+			}
+		},
+		{
+			"id": "osm:kluisberg:chemin-du-renard-from-amougies",
+			"name": "Kluisberg",
+			"aliases": ["Mont de l'Enclus", "Kluisberg-Renard"],
+			"variant": "Chemin du Renard from Amougies",
+			"wikidata": "Q2842559",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kluisberg_%28Vlaamse_Ardennen%29",
+			"foot": [50.7462641, 3.4895849],
+			"top": [50.7588279, 3.4852977],
+			"ways": [184265671, 1161662148, 505121918, 606610936, 505121917, 184265672, 48257809],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 73,
+				"gradePct": 4.7,
+				"topM": 98
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 25,
+				"topM": 93.5
+			}
+		},
+		{
+			"id": "osm:kluisberg:from-orroir",
+			"name": "Kluisberg",
+			"aliases": ["Mont de l'Enclus"],
+			"variant": "From Orroir",
+			"wikidata": "Q2842559",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kluisberg_%28Vlaamse_Ardennen%29",
+			"foot": [50.7487631, 3.4795146],
+			"top": [50.7588906, 3.4828955],
+			"ways": [59107009, 61119510, 61119511, 184266129, 79622303],
+			"publishedFigures": {
+				"lengthM": 1025,
+				"gainM": 63,
+				"gradePct": 6.1,
+				"topM": 93
+			},
+			"proof": "article",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 24.5,
+				"topM": 92
+			}
+		},
+		{
+			"id": "osm:knokteberg",
+			"name": "Knokteberg",
+			"aliases": ["Côte de Trieu"],
+			"wikidata": "Q1881040",
+			"nameSource": "https://nl.wikipedia.org/wiki/Knokteberg",
+			"foot": [50.7542772, 3.5288148],
+			"top": [50.7646096, 3.5283078],
+			"ways": [51451092, 348371151, 79622301],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 88,
+				"gradePct": 8,
+				"topM": 123
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 32.1,
+				"topM": 121.5
+			}
+		},
+		{
+			"id": "osm:kokerelle",
+			"name": "Kokerelle",
+			"wikidata": "Q47472604",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kokerelle",
+			"foot": [50.8191668, 3.652679],
+			"top": [50.8238303, 3.6463009],
+			"ways": [364130166, 121507006],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gradePct": 6,
+				"topM": 82
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 27.1,
+				"topM": 71.8
+			}
+		},
+		{
+			"id": "osm:kolmontberg",
+			"name": "Kolmontberg",
+			"nameSource": "https://mycols.app/en/climb/kolmontberg",
+			"foot": [50.7984948, 5.4198799],
+			"top": [50.8029436, 5.4230105],
+			"ways": [860416017, 290767269, 236673333, 290767483],
+			"publishedFigures": {
+				"lengthM": 867,
+				"gainM": 41,
+				"gradePct": 4.6
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 66.3,
+				"topM": 106.1
+			}
+		},
+		{
+			"id": "osm:konkelstraat",
+			"name": "Konkelstraat",
+			"wikidata": "Q108602789",
+			"nameSource": "https://nl.wikipedia.org/wiki/Konkelstraat",
+			"foot": [50.86228, 3.6976531],
+			"top": [50.8614619, 3.70245],
+			"ways": [143205368, 497419505, 497419506],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 33,
+				"gradePct": 8,
+				"topM": 53
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 22.5,
+				"topM": 54
+			}
+		},
+		{
+			"id": "osm:korsele",
+			"name": "Korsele",
+			"wikidata": "Q52007689",
+			"nameSource": "https://nl.wikipedia.org/wiki/Korsele_%28helling%29",
+			"foot": [50.8567077, 3.7002281],
+			"top": [50.8374545, 3.6873263],
+			"ways": [491635298, 491635297, 491641331, 165487335, 32862146, 37714680],
+			"publishedFigures": {
+				"lengthM": 3300,
+				"gainM": 55,
+				"gradePct": 2.2,
+				"topM": 100
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 27.8,
+				"topM": 89.7
+			}
+		},
+		{
+			"id": "osm:kortekeer",
+			"name": "Kortekeer",
+			"wikidata": "Q2017882",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kortekeer",
+			"foot": [50.8005841, 3.5793744],
+			"top": [50.7956376, 3.5884754],
+			"ways": [1212471902, 31290963, 86501809],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 64,
+				"gradePct": 6.4,
+				"topM": 88
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 27.4,
+				"topM": 87.1
+			}
+		},
+		{
+			"id": "osm:kouterberg",
+			"name": "Kouterberg",
+			"aliases": ["Doolstraat"],
+			"wikidata": "Q2227560",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kouterberg",
+			"foot": [50.8084632, 3.648545],
+			"top": [50.8054849, 3.6408901],
+			"ways": [121508828, 76237426],
+			"publishedFigures": {
+				"lengthM": 1175,
+				"gainM": 53,
+				"gradePct": 4.5,
+				"topM": 93
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 56.8,
+				"topM": 92.4
+			}
+		},
+		{
+			"id": "osm:kraaiberg",
+			"name": "Kraaiberg",
+			"wikidata": "Q4529645",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kraaiberg",
+			"foot": [50.7582202, 2.861335],
+			"top": [50.7591013, 2.8654641],
+			"ways": [383266042],
+			"publishedFigures": {
+				"lengthM": 300,
+				"gainM": 10,
+				"gradePct": 3.3,
+				"topM": 50
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 35.6,
+				"topM": 49.1
+			}
+		},
+		{
+			"id": "osm:krekelenberg",
+			"name": "Krekelenberg",
+			"wikidata": "Q1923770",
+			"nameSource": "https://nl.wikipedia.org/wiki/Krekelenberg",
+			"foot": [50.7087639, 4.2364106],
+			"top": [50.7055451, 4.2567857],
+			"ways": [
+				978519411, 121661709, 492835805, 573190859, 432993932, 432993927, 492835806, 23147701,
+				84404033, 84403906, 84403165, 84405442
+			],
+			"publishedFigures": {
+				"lengthM": 1700,
+				"gainM": 86,
+				"gradePct": 5,
+				"topM": 122
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 38.2,
+				"topM": 123.7
+			}
+		},
+		{
+			"id": "osm:kruisberg:ronse",
+			"name": "Kruisberg",
+			"variant": "Ronse",
+			"wikidata": "Q2211474",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kruisberg_%28Ronse%29",
+			"foot": [50.7503299, 3.5967064],
+			"top": [50.7655974, 3.5877403],
+			"ways": [
+				1451910972, 411451083, 86502134, 28123748, 11838300, 1144176633, 11838447, 1462620376,
+				363353619, 313842908, 377178941, 377178942, 138223727, 313857552, 313842943, 313842913
+			],
+			"publishedFigures": {
+				"lengthM": 1875,
+				"gainM": 90,
+				"gradePct": 4.8,
+				"topM": 122
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 32.2,
+				"topM": 123.7
+			}
+		},
+		{
+			"id": "osm:kuithol",
+			"name": "Kuithol",
+			"wikidata": "Q2431782",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kuithol",
+			"foot": [50.7744459, 3.5830259],
+			"top": [50.7763134, 3.5892893],
+			"ways": [169172897],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 46,
+				"gradePct": 9.2,
+				"topM": 103
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 59.5,
+				"topM": 97.5
+			}
+		},
+		{
+			"id": "osm:kwaremont",
+			"name": "Kwaremont",
+			"wikidata": "Q2739503",
+			"nameSource": "https://nl.wikipedia.org/wiki/Kwaremont_%28helling%29",
+			"foot": [50.783045, 3.516389],
+			"top": [50.7692048, 3.5292481],
+			"ways": [
+				61120125, 313513674, 1051373781, 1051373782, 313513675, 313513673, 313601757, 313601756,
+				1051379368, 313601766, 313601765, 313601758, 313601762
+			],
+			"publishedFigures": {
+				"lengthM": 2550,
+				"gainM": 106,
+				"gradePct": 4.2,
+				"topM": 118
+			},
+			"proof": "article",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 17.6,
+				"topM": 105.9
+			}
+		},
+		{
+			"id": "osm:ladeuze",
+			"name": "Ladeuze",
+			"wikidata": "Q1949690",
+			"nameSource": "https://nl.wikipedia.org/wiki/Ladeuze_%28helling%29",
+			"foot": [50.8182004, 3.6239398],
+			"top": [50.8269662, 3.629516],
+			"ways": [364512619, 86504424, 86504418, 219620351, 219620350, 39174986, 372359709],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 63,
+				"gradePct": 6.3,
+				"topM": 83
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 18.6,
+				"topM": 83.5
+			}
+		},
+		{
+			"id": "osm:lange-ast",
+			"name": "Lange Ast",
+			"wikidata": "Q52007414",
+			"nameSource": "https://nl.wikipedia.org/wiki/Lange_Ast",
+			"foot": [50.8989221, 3.6129159],
+			"top": [50.9000065, 3.6074026],
+			"ways": [386809206],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 21,
+				"gradePct": 5.2,
+				"topM": 40
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 23.9,
+				"topM": 40.3
+			}
+		},
+		{
+			"id": "osm:langemunte",
+			"name": "Langemunte",
+			"wikidata": "Q13747864",
+			"nameSource": "https://nl.wikipedia.org/wiki/Langemunte",
+			"foot": [50.8907775, 3.7004441],
+			"top": [50.8905415, 3.7098181],
+			"ways": [121885030, 44387258, 115708375, 494951738, 314359390],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gradePct": 4
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 17.7,
+				"topM": 47.2
+			}
+		},
+		{
+			"id": "osm:langendries",
+			"name": "Langendries",
+			"aliases": ["Hostellerie", "Berg Hostellerie"],
+			"wikidata": "Q2324849",
+			"nameSource": "https://nl.wikipedia.org/wiki/Langendries",
+			"foot": [50.844958, 3.7635409],
+			"top": [50.8473558, 3.7789295],
+			"ways": [
+				485695710, 485695711, 485696499, 485696501, 485696495, 188935621, 86503802, 509392675,
+				509392677, 121771033, 229138413, 69975131
+			],
+			"publishedFigures": {
+				"lengthM": 1275,
+				"gainM": 65,
+				"gradePct": 5.1,
+				"topM": 93
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 29.1,
+				"topM": 90.7
+			}
+		},
+		{
+			"id": "osm:le-horlitin",
+			"name": "Le Horlitin",
+			"wikidata": "Q2561889",
+			"nameSource": "https://nl.wikipedia.org/wiki/Le_Horlitin",
+			"foot": [50.7477795, 3.5129367],
+			"top": [50.7550735, 3.509978],
+			"ways": [60687329, 498400184],
+			"publishedFigures": {
+				"lengthM": 950,
+				"gainM": 72,
+				"gradePct": 7.6,
+				"topM": 100
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 29.8,
+				"topM": 96.7
+			}
+		},
+		{
+			"id": "osm:leberg",
+			"name": "Leberg",
+			"wikidata": "Q2077392",
+			"nameSource": "https://nl.wikipedia.org/wiki/Leberg",
+			"foot": [50.8233261, 3.7190462],
+			"top": [50.8295814, 3.725652],
+			"ways": [28545256, 86503812, 136086165, 86503800, 370226740],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 45,
+				"gradePct": 6.1,
+				"topM": 99
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 58.8,
+				"topM": 97.3
+			}
+		},
+		{
+			"id": "osm:lepelstraat",
+			"name": "Lepelstraat",
+			"wikidata": "Q124376476",
+			"nameSource": "https://nl.wikipedia.org/wiki/Lepelstraat_%28helling%29",
+			"foot": [50.8333, 3.762927],
+			"top": [50.8314516, 3.7398615],
+			"ways": [225977068, 229138411, 121789496, 639650956, 27609913, 129728832, 86503730],
+			"publishedFigures": {
+				"lengthM": 2100,
+				"gainM": 72,
+				"gradePct": 3.4,
+				"topM": 101
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 32.3,
+				"topM": 92.6
+			}
+		},
+		{
+			"id": "osm:lettenberg",
+			"name": "Lettenberg",
+			"aliases": ["Calvarieberg"],
+			"wikidata": "Q2099395",
+			"nameSource": "https://nl.wikipedia.org/wiki/Lettenberg",
+			"foot": [50.7830649, 2.8233201],
+			"top": [50.7823417, 2.8129128],
+			"ways": [38820143, 38820146, 1490985251, 154466685],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 48,
+				"gradePct": 3.4,
+				"topM": 95
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 61.5,
+				"topM": 97.8
+			}
+		},
+		{
+			"id": "osm:lindenberg:sint-genesius-rode",
+			"name": "Lindenberg",
+			"variant": "Sint-Genesius-Rode",
+			"wikidata": "Q2862200",
+			"nameSource": "https://nl.wikipedia.org/wiki/Lindenberg_%28Sint-Genesius-Rode%29",
+			"foot": [50.742498, 4.3467708],
+			"top": [50.7397952, 4.3533197],
+			"ways": [149149101, 110262579, 110262573, 314181168],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gradePct": 4.3
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 74,
+				"topM": 101.9
+			}
+		},
+		{
+			"id": "osm:lookhuisstraat",
+			"name": "Lookhuisstraat",
+			"wikidata": "Q118874109",
+			"nameSource": "https://nl.wikipedia.org/wiki/Lookhuisstraat",
+			"foot": [51.0937055, 3.0292572],
+			"top": [51.0879837, 3.0300729],
+			"ways": [54432414, 357317463],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 25,
+				"gradePct": 1.8,
+				"topM": 44
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 21.9,
+				"topM": 39.5
+			}
+		},
+		{
+			"id": "osm:makkegem",
+			"name": "Makkegem",
+			"wikidata": "Q13809462",
+			"nameSource": "https://nl.wikipedia.org/wiki/Makkegem",
+			"foot": [50.873686, 3.7136967],
+			"top": [50.8681688, 3.7161465],
+			"ways": [44392794, 111427396, 439978348, 44868638],
+			"publishedFigures": {
+				"lengthM": 816,
+				"gainM": 25,
+				"gradePct": 2.5,
+				"topM": 50
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 27.4,
+				"topM": 51.6
+			}
+		},
+		{
+			"id": "osm:marlboroughstraat",
+			"name": "Marlboroughstraat",
+			"wikidata": "Q106380544",
+			"nameSource": "https://nl.wikipedia.org/wiki/Marlboroughstraat",
+			"foot": [50.8492007, 3.7209116],
+			"top": [50.8367283, 3.7275816],
+			"ways": [66055498, 489971282, 489971283, 1159139947, 103452407],
+			"publishedFigures": {
+				"lengthM": 2040,
+				"gainM": 42,
+				"gradePct": 3,
+				"topM": 79
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 42.9,
+				"topM": 95.9
+			}
+		},
+		{
+			"id": "osm:meersestraat",
+			"name": "Meersestraat",
+			"wikidata": "Q16069921",
+			"nameSource": "https://nl.wikipedia.org/wiki/Meersestraat",
+			"foot": [50.8489091, 3.7114421],
+			"top": [50.8398782, 3.7054524],
+			"ways": [121515583, 1219611032],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 36,
+				"gradePct": 3.7,
+				"topM": 69
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 32.8,
+				"topM": 69.2
+			}
+		},
+		{
+			"id": "osm:molenberg:zwalm",
+			"name": "Molenberg",
+			"variant": "Zwalm",
+			"wikidata": "Q2433317",
+			"nameSource": "https://nl.wikipedia.org/wiki/Molenberg_%28Zwalm%29",
+			"foot": [50.8580622, 3.6999691],
+			"top": [50.8607292, 3.7045216],
+			"ways": [562510988, 370262557, 370262562, 489939403, 440285202, 503851708],
+			"publishedFigures": {
+				"lengthM": 463,
+				"gainM": 32,
+				"gradePct": 7,
+				"topM": 56
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 26.2,
+				"topM": 58.4
+			}
+		},
+		{
+			"id": "osm:monteberg",
+			"name": "Monteberg",
+			"aliases": ["Lettingstraat"],
+			"wikidata": "Q2981023",
+			"nameSource": "https://nl.wikipedia.org/wiki/Monteberg",
+			"foot": [50.7700512, 2.7929406],
+			"top": [50.7731091, 2.8057527],
+			"ways": [124914372, 109067996, 109067977, 434904281],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 73,
+				"gradePct": 7.3,
+				"topM": 115
+			},
+			"proof": "article",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 48.2,
+				"topM": 106
+			}
+		},
+		{
+			"id": "osm:moskesstraat",
+			"name": "Moskesstraat",
+			"wikidata": "Q108661420",
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.7679836, 4.6031546],
+			"top": [50.7699798, 4.5950812],
+			"ways": [889484676, 810286511, 40607391, 456210946, 72078010],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 43.9
+			},
+			"proof": "street",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 36.6,
+				"topM": 87.6
+			}
+		},
+		{
+			"id": "osm:muziekberg",
+			"name": "Muziekberg",
+			"wikidata": "Q2035380",
+			"nameSource": "https://nl.wikipedia.org/wiki/Muziekberg",
+			"foot": [50.7699965, 3.6410143],
+			"top": [50.7654181, 3.6454687],
+			"ways": [121772371, 583088213, 86502132, 34006540, 86502109],
+			"publishedFigures": {
+				"lengthM": 625,
+				"gainM": 33,
+				"gradePct": 5.3,
+				"topM": 133
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 99.8,
+				"topM": 133
+			}
+		},
+		{
+			"id": "osm:muziekbosberg",
+			"name": "Muziekbosberg",
+			"wikidata": "Q2337917",
+			"nameSource": "https://nl.wikipedia.org/wiki/Muziekbosberg",
+			"foot": [50.7588433, 3.6261448],
+			"top": [50.7617215, 3.6346319],
+			"ways": [40029769, 184231333, 944544050, 184231332, 795871787],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 60,
+				"gradePct": 8.5,
+				"topM": 102
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 41.2,
+				"topM": 99.9
+			}
+		},
+		{
+			"id": "osm:nellekensberg",
+			"name": "Nellekensberg",
+			"wikidata": "Q2783804",
+			"nameSource": "https://nl.wikipedia.org/wiki/Nellekensberg",
+			"foot": [50.821286, 4.0681542],
+			"top": [50.8148808, 4.081482],
+			"ways": [97723831, 574185038, 136989764, 61843079, 136989769, 128275852],
+			"publishedFigures": {
+				"lengthM": 1350,
+				"gainM": 55,
+				"gradePct": 4.1,
+				"topM": 90
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 35,
+				"topM": 93.5
+			}
+		},
+		{
+			"id": "osm:nokere",
+			"name": "Nokere",
+			"aliases": ["Waregemsestraat"],
+			"wikidata": "Q115474213",
+			"nameSource": "https://nl.wikipedia.org/wiki/Nokere_%28helling%29",
+			"foot": [50.8848372, 3.4922237],
+			"top": [50.8857876, 3.5060239],
+			"ways": [106941382, 69979487, 1108395736, 668416821],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 38,
+				"gradePct": 3.5,
+				"topM": 59
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 22.4,
+				"topM": 60.4
+			}
+		},
+		{
+			"id": "osm:nokereberg",
+			"name": "Nokereberg",
+			"wikidata": "Q2496633",
+			"nameSource": "https://nl.wikipedia.org/wiki/Nokereberg",
+			"foot": [50.8838142, 3.5114925],
+			"top": [50.8862969, 3.5086107],
+			"ways": [135273512, 668416823, 668416820],
+			"publishedFigures": {
+				"lengthM": 350,
+				"gainM": 20,
+				"gradePct": 5.7,
+				"topM": 60
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.8,
+				"topM": 60.4
+			}
+		},
+		{
+			"id": "osm:oedelemberg",
+			"name": "Oedelemberg",
+			"wikidata": "Q122459860",
+			"nameSource": "https://nl.wikipedia.org/wiki/Oedelemberg",
+			"foot": [51.1850662, 3.3174084],
+			"top": [51.1814793, 3.3211622],
+			"ways": [187549858, 588764350, 161613564, 1155004082, 88412071],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 15,
+				"gradePct": 3.2,
+				"topM": 20
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 8.6,
+				"topM": 19.9
+			}
+		},
+		{
+			"id": "osm:onderbossenaarstraat",
+			"name": "Onderbossenaarstraat",
+			"aliases": ["Onderbossenaar"],
+			"wikidata": "Q2111108",
+			"nameSource": "https://nl.wikipedia.org/wiki/Onderbossenaarstraat",
+			"foot": [50.8092815, 3.6267908],
+			"top": [50.8012774, 3.6389194],
+			"ways": [28928144, 28928081, 372444216],
+			"publishedFigures": {
+				"lengthM": 1300,
+				"gainM": 73,
+				"gradePct": 5.6,
+				"topM": 100
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 25.8,
+				"topM": 98.3
+			}
+		},
+		{
+			"id": "osm:onkerzele-berg",
+			"name": "Onkerzele Berg",
+			"wikidata": "Q28807240",
+			"nameSource": "https://nl.wikipedia.org/wiki/Onkerzele_Berg",
+			"foot": [50.7856241, 3.9168474],
+			"top": [50.7750256, 3.8977708],
+			"ways": [
+				83019444, 33700777, 128488038, 128488039, 371512874, 372968903, 371512869, 147154154
+			],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 68,
+				"gradePct": 4,
+				"topM": 90
+			},
+			"proof": "street",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 23.9,
+				"topM": 92.4
+			}
+		},
+		{
+			"id": "osm:oude-kruisens",
+			"name": "Oude Kruisens",
+			"aliases": ["Oude Kruisberg"],
+			"wikidata": "Q2586724",
+			"nameSource": "https://nl.wikipedia.org/wiki/Oude_Kruisens",
+			"foot": [50.7549947, 3.5925854],
+			"top": [50.7626951, 3.5870549],
+			"ways": [11838447, 1462620376, 363353619, 313842908],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 90,
+				"gradePct": 6,
+				"topM": 122
+			},
+			"proof": "article",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 53.2,
+				"topM": 114.1
+			}
+		},
+		{
+			"id": "osm:overberg",
+			"name": "Overberg",
+			"aliases": ["Voskensstraat"],
+			"wikidata": "Q2463250",
+			"nameSource": "https://nl.wikipedia.org/wiki/Overberg_%28helling%29",
+			"foot": [50.7621232, 3.8775719],
+			"top": [50.7577186, 3.8797309],
+			"ways": [31968328, 35283787],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 48,
+				"gradePct": 8,
+				"topM": 72
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 19.7,
+				"topM": 69.6
+			}
+		},
+		{
+			"id": "osm:parikeberg",
+			"name": "Parikeberg",
+			"wikidata": "Q2443463",
+			"nameSource": "https://nl.wikipedia.org/wiki/Parikeberg",
+			"foot": [50.7831056, 3.8005276],
+			"top": [50.7786472, 3.8044138],
+			"ways": [
+				413572232, 486211742, 419617524, 1493525809, 1493151810, 121791858, 247764248, 141864802
+			],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 35,
+				"gradePct": 5.8,
+				"topM": 85
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 54,
+				"topM": 85.2
+			}
+		},
+		{
+			"id": "osm:petegemberg",
+			"name": "Petegemberg",
+			"wikidata": "Q118743621",
+			"nameSource": "https://nl.wikipedia.org/wiki/Petegemberg",
+			"foot": [50.8362424, 3.5371422],
+			"top": [50.840778, 3.5337939],
+			"ways": [142750493],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 39,
+				"gradePct": 6.7,
+				"topM": 62
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 25.3,
+				"topM": 64.8
+			}
+		},
+		{
+			"id": "osm:pijpketel",
+			"name": "Pijpketel",
+			"wikidata": "Q2210722",
+			"nameSource": "https://nl.wikipedia.org/wiki/Pijpketel",
+			"foot": [50.8529545, 3.8517434],
+			"top": [50.8524992, 3.8562481],
+			"ways": [75916805],
+			"publishedFigures": {
+				"lengthM": 450,
+				"gainM": 27,
+				"gradePct": 6,
+				"topM": 87
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 65.6,
+				"topM": 84.3
+			}
+		},
+		{
+			"id": "osm:pikkelstraat",
+			"name": "Pikkelstraat",
+			"wikidata": "Q14102311",
+			"nameSource": "https://nl.wikipedia.org/wiki/Pikkelstraat",
+			"foot": [50.8293249, 3.5007314],
+			"top": [50.8345717, 3.5002078],
+			"ways": [138400915, 138400862],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gradePct": 7,
+				"topM": 105
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published top is farther along or is the hilltop beside the road.",
+			"heights": {
+				"footM": 42,
+				"topM": 82.4
+			}
+		},
+		{
+			"id": "osm:poelberg:tielt",
+			"name": "Poelberg",
+			"variant": "Tielt",
+			"wikidata": "Q2689336",
+			"nameSource": "https://nl.wikipedia.org/wiki/Poelberg_%28Tielt%29",
+			"foot": [50.977547, 3.362778],
+			"top": [50.9802777, 3.3601621],
+			"ways": [90358243, 72868765, 1175760635],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 19,
+				"gradePct": 4.5,
+				"topM": 45
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 25.9,
+				"topM": 43.8
+			}
+		},
+		{
+			"id": "osm:pollareberg",
+			"name": "Pollareberg",
+			"wikidata": "Q2029637",
+			"nameSource": "https://nl.wikipedia.org/wiki/Pollareberg",
+			"foot": [50.8222336, 4.0066777],
+			"top": [50.8159181, 4.0055491],
+			"ways": [347992433, 347992432, 123651612, 100451863, 128327658],
+			"publishedFigures": {
+				"lengthM": 725,
+				"gainM": 40,
+				"gradePct": 5.6,
+				"topM": 60
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 22,
+				"topM": 60.3
+			}
+		},
+		{
+			"id": "osm:pottenberg",
+			"name": "Pottenberg",
+			"wikidata": "Q2460720",
+			"nameSource": "https://nl.wikipedia.org/wiki/Pottenberg_%28helling%29",
+			"foot": [50.8338273, 3.7143785],
+			"top": [50.8299705, 3.7275222],
+			"ways": [135049280, 194260113, 184233035, 86503695, 28545343],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gradePct": 3.4,
+				"topM": 99
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 43.7,
+				"topM": 99.4
+			}
+		},
+		{
+			"id": "osm:puttenberg",
+			"name": "Puttenberg",
+			"wikidata": "Q2252072",
+			"nameSource": "https://nl.wikipedia.org/wiki/Puttenberg",
+			"foot": [50.8511934, 4.083652],
+			"top": [50.8444453, 4.0859973],
+			"ways": [1567019408, 1567019407, 1567019411, 1567019410, 123631289, 905177748, 122923106],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 41,
+				"gradePct": 5.1,
+				"topM": 75
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 34.1,
+				"topM": 74.8
+			}
+		},
+		{
+			"id": "osm:rekelberg",
+			"name": "Rekelberg",
+			"wikidata": "Q2174736",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rekelberg",
+			"foot": [50.8408504, 3.74733],
+			"top": [50.8470357, 3.7384086],
+			"ways": [229060722, 487189236, 86503716, 570749349, 76281472, 487408975, 86503736],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 32,
+				"gradePct": 4,
+				"topM": 97
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 64,
+				"topM": 97.4
+			}
+		},
+		{
+			"id": "osm:rodeberg:from-loker",
+			"name": "Rodeberg",
+			"aliases": ["Mont Rouge", "Rodeberg-Oost", "Rode Berg"],
+			"variant": "From Loker",
+			"wikidata": "Q2519213",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rodeberg_%28Belgi%C3%AB%29",
+			"foot": [50.7875889, 2.769345],
+			"top": [50.7854339, 2.7611856],
+			"ways": [955890365, 955890364, 266903573],
+			"publishedFigures": {
+				"lengthM": 1700,
+				"gainM": 81,
+				"gradePct": 4.8,
+				"topM": 136
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 96.9,
+				"topM": 135.5
+			}
+		},
+		{
+			"id": "osm:rodeberg:schomminkelstraat-from-westouter",
+			"name": "Rodeberg",
+			"aliases": ["Mont Rouge", "Schomminkelberg", "Schomminkel", "Rodeberg-West", "Rode Berg"],
+			"variant": "Schomminkelstraat from Westouter",
+			"wikidata": "Q2519213",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rodeberg_%28Belgi%C3%AB%29",
+			"foot": [50.7970457, 2.7464636],
+			"top": [50.7849433, 2.7594631],
+			"ways": [
+				55400023, 1447784652, 44803271, 955050988, 101788148, 82913146, 82913147, 122976028,
+				372755606, 955883054, 393471019, 305134109, 519417357, 305134108, 266903573
+			],
+			"publishedFigures": {
+				"lengthM": 2000,
+				"gainM": 88,
+				"gradePct": 4.4,
+				"topM": 138
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 48.3,
+				"topM": 136.7
+			}
+		},
+		{
+			"id": "osm:roeselberg",
+			"name": "Roeselberg",
+			"nameSource": "https://climbfinder.com/en/climbs/roeselberg-houwaart",
+			"foot": [50.9221288, 4.8544114],
+			"top": [50.9206677, 4.8595621],
+			"ways": [404124989, 379184262, 115713085, 379184263, 315201089],
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 47,
+				"topM": 72.2
+			},
+			"publishedFigures": {
+				"gradePct": 4
+			}
+		},
+		{
+			"id": "osm:rotelenberg",
+			"name": "Rotelenberg",
+			"wikidata": "Q15991900",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rotelenberg",
+			"foot": [50.8106293, 3.5725437],
+			"top": [50.8086459, 3.5793218],
+			"ways": [121762003, 370300360],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 30,
+				"gradePct": 5,
+				"topM": 48
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 18.4,
+				"topM": 48.2
+			}
+		},
+		{
+			"id": "osm:rotse",
+			"name": "Rotse",
+			"wikidata": "Q1868945",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rotse",
+			"foot": [50.9184507, 3.6762508],
+			"top": [50.9198363, 3.6792396],
+			"ways": [166652743, 76704006],
+			"publishedFigures": {
+				"lengthM": 350,
+				"gainM": 25,
+				"gradePct": 7
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 15.8,
+				"topM": 36.5
+			}
+		},
+		{
+			"id": "osm:rovorst",
+			"name": "Rovorst",
+			"wikidata": "Q1920912",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rovorst",
+			"foot": [50.7908698, 3.728469],
+			"top": [50.7952528, 3.7157299],
+			"ways": [141864191, 26576913, 26756333, 371668091],
+			"publishedFigures": {
+				"lengthM": 1750,
+				"gainM": 77,
+				"gradePct": 4.3,
+				"topM": 112
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 58.5,
+				"topM": 110.4
+			}
+		},
+		{
+			"id": "osm:ruidenberg",
+			"name": "Ruidenberg",
+			"wikidata": "Q2180670",
+			"nameSource": "https://nl.wikipedia.org/wiki/Ruidenberg",
+			"foot": [51.068097, 3.0095689],
+			"top": [51.0725461, 3.0183334],
+			"ways": [101600193, 54076465, 189707142],
+			"publishedFigures": {
+				"lengthM": 1250,
+				"gainM": 27,
+				"gradePct": 2.1,
+				"topM": 43
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 30.4,
+				"topM": 49
+			}
+		},
+		{
+			"id": "osm:s-bocht-overijse",
+			"name": "S-Bocht Overijse",
+			"aliases": ["Taymansstraat"],
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.7724044, 4.5363815],
+			"top": [50.7782126, 4.5358667],
+			"ways": [331869975, 33912801, 1315868361, 659430224, 95046608, 55696831, 135228864],
+			"publishedFigures": {
+				"lengthM": 738,
+				"gainM": 40.8,
+				"gradePct": 5.5
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 64.5,
+				"topM": 101.4
+			}
+		},
+		{
+			"id": "osm:schapenberg",
+			"name": "Schapenberg",
+			"aliases": ["Scherpenberg"],
+			"wikidata": "Q2422715",
+			"nameSource": "https://nl.wikipedia.org/wiki/Schapenberg",
+			"foot": [50.7497707, 3.5684778],
+			"top": [50.7611221, 3.5693376],
+			"ways": [121771036, 121761983, 141860160, 545692138, 60688050, 79747186],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 106,
+				"gradePct": 7,
+				"topM": 145
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 36.9,
+				"topM": 143
+			}
+		},
+		{
+			"id": "osm:schavei",
+			"name": "Schavei",
+			"wikidata": "Q124477754",
+			"nameSource": "https://nl.wikipedia.org/wiki/Schavei",
+			"foot": [50.772552, 4.5350864],
+			"top": [50.7764779, 4.5277043],
+			"ways": [659430218, 33832045],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 49,
+				"gradePct": 5.4,
+				"topM": 106
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 64.3,
+				"topM": 107.4
+			}
+		},
+		{
+			"id": "osm:semmerzake",
+			"name": "Semmerzake",
+			"wikidata": "Q2037735",
+			"nameSource": "https://nl.wikipedia.org/wiki/Semmerzake_%28helling%29",
+			"foot": [50.9351816, 3.6588373],
+			"top": [50.9403476, 3.6622375],
+			"ways": [29245760],
+			"publishedFigures": {
+				"lengthM": 625,
+				"gainM": 23,
+				"gradePct": 3.7,
+				"topM": 35
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 13.1,
+				"topM": 34.5
+			}
+		},
+		{
+			"id": "osm:sint-antoniusberg",
+			"name": "Sint-Antoniusberg",
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.8762233, 4.6971276],
+			"top": [50.8763144, 4.70033],
+			"ways": [8302412, 1526808426, 3752568],
+			"publishedFigures": {
+				"lengthM": 230,
+				"gainM": 12.6,
+				"gradePct": 5.5
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 22.4,
+				"topM": 36.6
+			}
+		},
+		{
+			"id": "osm:slijpstraat-kortendries",
+			"name": "Slijpstraat-Kortendries",
+			"aliases": ["Kortendries"],
+			"wikidata": "Q4449012",
+			"nameSource": "https://nl.wikipedia.org/wiki/Slijpstraat-Kortendries",
+			"foot": [50.8616284, 3.7697593],
+			"top": [50.8489513, 3.7815881],
+			"ways": [
+				24798509, 121515597, 24735303, 35008118, 103961536, 184225350, 24937923, 114467380,
+				509398734
+			],
+			"publishedFigures": {
+				"lengthM": 2200,
+				"gainM": 65,
+				"gradePct": 3,
+				"topM": 90
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 24.4,
+				"topM": 92.9
+			}
+		},
+		{
+			"id": "osm:smeysberg",
+			"name": "Smeysberg",
+			"wikidata": "Q2564255",
+			"nameSource": "https://nl.wikipedia.org/wiki/Smeysberg",
+			"foot": [50.7897698, 4.5934959],
+			"top": [50.7853558, 4.5983101],
+			"ways": [87557011, 135729843],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 50,
+				"gradePct": 8.3,
+				"topM": 95
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 43.9,
+				"topM": 93.8
+			}
+		},
+		{
+			"id": "osm:spinessenberg",
+			"name": "Spinessenberg",
+			"wikidata": "Q2402160",
+			"nameSource": "https://nl.wikipedia.org/wiki/Spinessenberg",
+			"foot": [50.7493333, 3.5859184],
+			"top": [50.7576812, 3.5782552],
+			"ways": [
+				319960342, 1464219109, 141860159, 462316525, 121771030, 1051774598, 462316526, 1464219110,
+				25711651, 1066913474, 934650733, 37130456
+			],
+			"publishedFigures": {
+				"lengthM": 1250,
+				"gainM": 73,
+				"gradePct": 5.8,
+				"topM": 105
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 31.3,
+				"topM": 103.9
+			}
+		},
+		{
+			"id": "osm:stadenberg",
+			"name": "Stadenberg",
+			"wikidata": "Q5471879",
+			"nameSource": "https://nl.wikipedia.org/wiki/Stadenberg",
+			"foot": [50.9554855, 2.9902678],
+			"top": [50.9618965, 2.9984745],
+			"ways": [83468325, 130578160, 80129210, 4943517],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 21,
+				"gradePct": 2,
+				"topM": 45
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 26.1,
+				"topM": 45
+			}
+		},
+		{
+			"id": "osm:statieberg",
+			"name": "Statieberg",
+			"wikidata": "Q2354558",
+			"nameSource": "https://nl.wikipedia.org/wiki/Statieberg",
+			"foot": [50.7601128, 3.6259062],
+			"top": [50.7704842, 3.6335056],
+			"ways": [369900881, 369900882, 361696710, 1462952003, 1462952004, 157211440, 28162765],
+			"publishedFigures": {
+				"lengthM": 1400,
+				"gainM": 52,
+				"gradePct": 3.7,
+				"topM": 92
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 43,
+				"topM": 91.9
+			}
+		},
+		{
+			"id": "osm:stationsberg",
+			"name": "Stationsberg",
+			"wikidata": "Q3337708",
+			"nameSource": "https://nl.wikipedia.org/wiki/Stationsberg",
+			"foot": [50.8006793, 3.6213327],
+			"top": [50.8023497, 3.6134311],
+			"ways": [121508805, 373795309, 1159145289, 1159145290, 41119926],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 65,
+				"gradePct": 7.2,
+				"topM": 69
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 35.8,
+				"topM": 67
+			}
+		},
+		{
+			"id": "osm:steenbeekberg:north-west-to-stokstraat",
+			"name": "Steenbeekberg",
+			"variant": "North-west to Stokstraat",
+			"wikidata": "Q2978166",
+			"nameSource": "https://nl.wikipedia.org/wiki/Steenbeekberg",
+			"foot": [50.7960846, 3.6901679],
+			"top": [50.7984251, 3.6876218],
+			"ways": [86503811, 49159189],
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 65.8,
+				"topM": 89.7
+			}
+		},
+		{
+			"id": "osm:steenbeekberg:south-east-to-breeweg",
+			"name": "Steenbeekberg",
+			"variant": "South-east to Breeweg",
+			"wikidata": "Q2978166",
+			"nameSource": "https://nl.wikipedia.org/wiki/Steenbeekberg",
+			"foot": [50.7960846, 3.6901679],
+			"top": [50.7907693, 3.6992323],
+			"ways": [86503811, 69975397],
+			"publishedFigures": {
+				"lengthM": 725,
+				"gainM": 55,
+				"gradePct": 7.6,
+				"topM": 117
+			},
+			"proof": "street",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 65.8,
+				"topM": 115.9
+			}
+		},
+		{
+			"id": "osm:steenbeekdries",
+			"name": "Steenbeekdries",
+			"wikidata": "Q1892468",
+			"nameSource": "https://nl.wikipedia.org/wiki/Steenbeekdries",
+			"foot": [50.8054355, 3.6106235],
+			"top": [50.8026238, 3.6123515],
+			"ways": [121508820, 121508824],
+			"publishedFigures": {
+				"lengthM": 820,
+				"gainM": 59,
+				"gradePct": 7.6,
+				"topM": 69
+			},
+			"proof": "street",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 41.1,
+				"topM": 65.9
+			}
+		},
+		{
+			"id": "osm:steenberg:sint-kornelis-horebeke",
+			"name": "Steenberg",
+			"variant": "Sint-Kornelis-Horebeke",
+			"wikidata": "Q2137278",
+			"nameSource": "https://nl.wikipedia.org/wiki/Steenberg_%28Sint-Kornelis-Horebeke%29",
+			"foot": [50.8101506, 3.6946759],
+			"top": [50.8148804, 3.7023203],
+			"ways": [1453953655, 169671312, 371765178],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 60,
+				"gradePct": 7.5,
+				"topM": 91
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 40.8,
+				"topM": 100.1
+			}
+		},
+		{
+			"id": "osm:steenhoutberg",
+			"name": "Steenhoutberg",
+			"aliases": ["Steenhout"],
+			"wikidata": "Q123418307",
+			"nameSource": "https://nl.wikipedia.org/wiki/Steenhoutberg",
+			"foot": [50.7822754, 4.0299978],
+			"top": [50.7666599, 4.0350554],
+			"ways": [
+				123367821, 38718937, 334837657, 1564224407, 334837659, 334837658, 334837656, 1564224406,
+				123367816, 38718912, 909491379, 35283431
+			],
+			"publishedFigures": {
+				"lengthM": 2000,
+				"gainM": 60,
+				"gradePct": 3.1,
+				"topM": 100
+			},
+			"proof": "article",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 36.3,
+				"topM": 98.8
+			}
+		},
+		{
+			"id": "osm:stokstraat:schorisse",
+			"name": "Stokstraat",
+			"variant": "Schorisse",
+			"wikidata": "Q2437987",
+			"nameSource": "https://nl.wikipedia.org/wiki/Stokstraat_%28Schorisse%29",
+			"foot": [50.8032216, 3.6796173],
+			"top": [50.7988542, 3.6930862],
+			"ways": [362949294, 80957788, 228856899, 163400389, 163400388],
+			"publishedFigures": {
+				"lengthM": 1175,
+				"gainM": 68,
+				"gradePct": 5.8,
+				"topM": 108
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 38.7,
+				"topM": 106.2
+			}
+		},
+		{
+			"id": "osm:stooktestraat",
+			"name": "Stooktestraat",
+			"wikidata": "Q110061167",
+			"nameSource": "https://nl.wikipedia.org/wiki/Stooktestraat",
+			"foot": [50.7893716, 3.542795],
+			"top": [50.7833648, 3.5484642],
+			"ways": [168790711, 168790713, 368792637, 1472505832],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 49,
+				"gradePct": 5.6,
+				"topM": 73
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 20.2,
+				"topM": 73
+			}
+		},
+		{
+			"id": "osm:stuivenberg",
+			"name": "Stuivenberg",
+			"wikidata": "Q2592615",
+			"nameSource": "https://nl.wikipedia.org/wiki/Stuivenberg_%28helling%29",
+			"foot": [50.8257177, 3.8418278],
+			"top": [50.8304179, 3.8406195],
+			"ways": [151537709, 35652809],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 24,
+				"gradePct": 4,
+				"topM": 79
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 57.1,
+				"topM": 79.5
+			}
+		},
+		{
+			"id": "osm:sulferberg",
+			"name": "Sulferberg",
+			"wikidata": "Q2112394",
+			"nameSource": "https://nl.wikipedia.org/wiki/Sulferberg",
+			"foot": [50.7976555, 2.7460138],
+			"top": [50.7913694, 2.7712529],
+			"ways": [
+				122976021, 44803269, 82915973, 82915976, 1054902901, 1360307309, 151100214, 1360307308,
+				101788913, 137155199, 137155195, 153526054, 153526052
+			],
+			"publishedFigures": {
+				"lengthM": 2000,
+				"gainM": 38,
+				"gradePct": 1.9,
+				"topM": 88
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 44.9,
+				"topM": 87.9
+			}
+		},
+		{
+			"id": "osm:taaienberg",
+			"name": "Taaienberg",
+			"wikidata": "Q2512503",
+			"nameSource": "https://nl.wikipedia.org/wiki/Taaienberg",
+			"foot": [50.7948309, 3.6252908],
+			"top": [50.7967417, 3.634145],
+			"ways": [34006550, 1492020940, 798758556, 34006549, 32790168],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 57,
+				"gradePct": 7.1,
+				"topM": 90
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 33,
+				"topM": 87
+			}
+		},
+		{
+			"id": "osm:ten-berge",
+			"name": "Ten Berge",
+			"wikidata": "Q2495720",
+			"nameSource": "https://nl.wikipedia.org/wiki/Ten_Berge",
+			"foot": [50.7557632, 3.6098208],
+			"top": [50.7662369, 3.6164252],
+			"ways": [1068342572, 487798725, 86502126],
+			"publishedFigures": {
+				"lengthM": 1250,
+				"gainM": 60,
+				"gradePct": 4.8,
+				"topM": 102
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 42.1,
+				"topM": 103.3
+			}
+		},
+		{
+			"id": "osm:tenbosse",
+			"name": "Tenbosse",
+			"wikidata": "Q383635",
+			"nameSource": "https://nl.wikipedia.org/wiki/Tenbosse",
+			"foot": [50.7999775, 3.7669939],
+			"top": [50.7967391, 3.7714318],
+			"ways": [26258835, 184227848, 184227847, 26612810],
+			"publishedFigures": {
+				"lengthM": 450,
+				"gainM": 29,
+				"gradePct": 6.9,
+				"topM": 74
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 41.4,
+				"topM": 72.5
+			}
+		},
+		{
+			"id": "osm:tiegemberg",
+			"name": "Tiegemberg",
+			"wikidata": "Q5440047",
+			"nameSource": "https://nl.wikipedia.org/wiki/Tiegemberg",
+			"foot": [50.8134408, 3.4701089],
+			"top": [50.8179442, 3.4621918],
+			"ways": [51449974, 1489281534, 885173894, 143207342, 79625102],
+			"publishedFigures": {
+				"lengthM": 750,
+				"gainM": 42,
+				"gradePct": 5.6,
+				"topM": 82
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 36.8,
+				"topM": 80.2
+			}
+		},
+		{
+			"id": "osm:tiep-tiap",
+			"name": "Tiep-Tiap",
+			"aliases": ["Lobe"],
+			"wikidata": "Q4290938",
+			"nameSource": "https://nl.wikipedia.org/wiki/Tiep-Tiap",
+			"foot": [50.7630506, 3.781504],
+			"top": [50.7691582, 3.7669721],
+			"ways": [488892382, 486335218, 486335217, 32274616, 121791853, 490597952],
+			"publishedFigures": {
+				"lengthM": 1300,
+				"gainM": 70,
+				"gradePct": 5,
+				"topM": 105
+			},
+			"proof": "article",
+			"note": "The published top height does not fit the height model.",
+			"heights": {
+				"footM": 47.5,
+				"topM": 113.5
+			}
+		},
+		{
+			"id": "osm:tuitenberg",
+			"name": "Tuitenberg",
+			"aliases": ["Hunselberg"],
+			"wikidata": "Q2775257",
+			"nameSource": "https://nl.wikipedia.org/wiki/Tuitenberg",
+			"foot": [50.8231988, 4.1144711],
+			"top": [50.8267796, 4.1213199],
+			"ways": [149998854, 122464813, 1203429942, 123290411, 1203429943, 122470960, 412032535],
+			"publishedFigures": {
+				"lengthM": 700,
+				"gainM": 50,
+				"gradePct": 7.1,
+				"topM": 96
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 45.5,
+				"topM": 93.5
+			}
+		},
+		{
+			"id": "osm:valkenberg:brakel",
+			"name": "Valkenberg",
+			"variant": "Brakel",
+			"wikidata": "Q2121321",
+			"nameSource": "https://nl.wikipedia.org/wiki/Valkenberg_%28Brakel%29",
+			"foot": [50.8123145, 3.7580967],
+			"top": [50.816641, 3.7509364],
+			"ways": [26613309, 370563100, 370563099, 1421688109],
+			"publishedFigures": {
+				"lengthM": 875,
+				"gainM": 53,
+				"gradePct": 6.1,
+				"topM": 98
+			},
+			"proof": "street",
+			"note": "Foot and top are the ends of the article's own map link; its figures differ.",
+			"heights": {
+				"footM": 54.3,
+				"topM": 97.4
+			}
+		},
+		{
+			"id": "osm:varent",
+			"name": "Varent",
+			"aliases": ["Varentberg"],
+			"wikidata": "Q2349239",
+			"nameSource": "https://nl.wikipedia.org/wiki/Varent",
+			"foot": [50.8178678, 3.6706996],
+			"top": [50.82832, 3.6740133],
+			"ways": [362953963, 86504411, 1489255416, 1540193584, 369825474, 372365419, 86504423],
+			"publishedFigures": {
+				"lengthM": 1225,
+				"gainM": 69,
+				"gradePct": 5.6,
+				"topM": 97
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 30.4,
+				"topM": 96
+			}
+		},
+		{
+			"id": "osm:veldeman",
+			"name": "Veldeman",
+			"wikidata": "Q2706768",
+			"nameSource": "https://nl.wikipedia.org/wiki/Veldeman",
+			"foot": [50.8194606, 3.7639337],
+			"top": [50.8187244, 3.7522434],
+			"ways": [139088667, 27662496, 370564079],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gradePct": 4.7
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 45.7,
+				"topM": 93.6
+			}
+		},
+		{
+			"id": "osm:verlossingsstraat",
+			"name": "Verlossingsstraat",
+			"aliases": ["Rue de la Délivrance"],
+			"wikidata": "Q85068729",
+			"nameSource": "https://nl.wikipedia.org/wiki/Verlossingsstraat",
+			"foot": [50.8277223, 4.2630128],
+			"top": [50.8336639, 4.2582474],
+			"ways": [159327384, 1175269051, 80444917],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 44,
+				"gradePct": 5.5,
+				"topM": 69
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 27.1,
+				"topM": 68.6
+			}
+		},
+		{
+			"id": "osm:volkegemberg",
+			"name": "Volkegemberg",
+			"wikidata": "Q3187764",
+			"nameSource": "https://nl.wikipedia.org/wiki/Volkegemberg",
+			"foot": [50.8407319, 3.6365926],
+			"top": [50.8372531, 3.6486184],
+			"ways": [
+				370924422, 813664255, 1534269324, 30051274, 798792929, 1451780663, 587219836, 1534269325,
+				369816877, 369816875, 1159125502, 585745986, 1451780664, 30051275
+			],
+			"publishedFigures": {
+				"lengthM": 1075,
+				"gainM": 54,
+				"gradePct": 5,
+				"topM": 84
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 30.5,
+				"topM": 81.4
+			}
+		},
+		{
+			"id": "osm:voortberg",
+			"name": "Voortberg",
+			"wikidata": "Q21760120",
+			"nameSource": "https://nl.wikipedia.org/wiki/Voortberg",
+			"foot": [50.7912091, 5.3154942],
+			"top": [50.7909363, 5.3327466],
+			"ways": [1493876912, 446189258, 446189259, 189452601],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 37,
+				"gradePct": 3.3,
+				"topM": 93
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 57.3,
+				"topM": 95.4
+			}
+		},
+		{
+			"id": "osm:waaienberg",
+			"name": "Waaienberg",
+			"wikidata": "Q2154654",
+			"nameSource": "https://nl.wikipedia.org/wiki/Waaienberg",
+			"foot": [50.7878132, 3.5608475],
+			"top": [50.7831902, 3.5548224],
+			"ways": [943245611, 60687462, 943245610],
+			"publishedFigures": {
+				"lengthM": 750,
+				"gainM": 50,
+				"gradePct": 6.7,
+				"topM": 85
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 34.9,
+				"topM": 79.7
+			}
+		},
+		{
+			"id": "osm:wijnpers",
+			"name": "Wijnpers",
+			"aliases": ["Wijnpersstraat"],
+			"nameSource": "https://sporza.be/nl/2021/09/14/parcours-wk-wielrennen-op-de-weg~1631631889532/",
+			"foot": [50.8848305, 4.6915967],
+			"top": [50.8863254, 4.6865513],
+			"ways": [1044729459, 126304969, 295116788, 295225459],
+			"publishedFigures": {
+				"lengthM": 360,
+				"gainM": 28.7,
+				"gradePct": 8.0
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 26.8,
+				"topM": 58.7
+			}
+		},
+		{
+			"id": "osm:wolvenberg",
+			"name": "Wolvenberg",
+			"wikidata": "Q2257228",
+			"nameSource": "https://nl.wikipedia.org/wiki/Wolvenberg_%28helling%29",
+			"foot": [50.8413736, 3.6360205],
+			"top": [50.8433496, 3.6458613],
+			"ways": [30051273, 1451780661, 369657173],
+			"publishedFigures": {
+				"lengthM": 666,
+				"gainM": 45,
+				"gradePct": 6.8,
+				"topM": 75
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 30.6,
+				"topM": 73.2
+			}
+		},
+		{
+			"id": "osm:wolvenhoek",
+			"name": "Wolvenhoek",
+			"wikidata": "Q106370852",
+			"nameSource": "https://nl.wikipedia.org/wiki/Wolvenhoek",
+			"foot": [50.8530267, 3.7741893],
+			"top": [50.8494704, 3.7788833],
+			"ways": [485703597, 24937915, 69975131],
+			"publishedFigures": {
+				"lengthM": 690,
+				"gainM": 31,
+				"gradePct": 4.3,
+				"topM": 50
+			},
+			"proof": "street",
+			"note": "The published top height does not fit the height model.",
+			"heights": {
+				"footM": 50.8,
+				"topM": 82.4
+			}
+		},
+		{
+			"id": "osm:zandberg",
+			"name": "Zandberg",
+			"wikidata": "Q632236",
+			"nameSource": "https://nl.wikipedia.org/wiki/Scherpenberg",
+			"foot": [50.8058446, 2.7828671],
+			"top": [50.7960461, 2.7817939],
+			"ways": [372753285, 956141598, 74398423],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gainM": 22,
+				"gradePct": 2.3,
+				"topM": 90
+			},
+			"proof": "street",
+			"note": "Length and road agree; the published gain does not fit the height model.",
+			"heights": {
+				"footM": 54.6,
+				"topM": 92.1
+			}
+		},
+		{
+			"id": "osm:zavelstraat",
+			"name": "Zavelstraat",
+			"wikidata": "Q108461614",
+			"nameSource": "https://nl.wikipedia.org/wiki/Zavelstraat",
+			"foot": [50.7489756, 3.8931517],
+			"top": [50.7548208, 3.8786356],
+			"ways": [73855574, 73855578, 140896150, 501714316],
+			"publishedFigures": {
+				"lengthM": 1600,
+				"gainM": 55,
+				"gradePct": 3.4,
+				"topM": 76
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 23,
+				"topM": 75.7
+			}
+		},
+		{
+			"id": "osm:zeelstraat",
+			"name": "Zeelstraat",
+			"wikidata": "Q110061154",
+			"nameSource": "https://nl.wikipedia.org/wiki/Zeelstraat",
+			"foot": [50.7909794, 3.5683529],
+			"top": [50.7661767, 3.5875198],
+			"ways": [
+				97446717, 1462620369, 1378908630, 1378912989, 370313252, 1462620370, 97446664, 242724608,
+				1468972043, 169172898, 97446649
+			],
+			"publishedFigures": {
+				"lengthM": 3300,
+				"gainM": 108,
+				"gradePct": 3,
+				"topM": 122
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 23.9,
+				"topM": 122
+			}
+		},
+		{
+			"id": "osm:zwarte-molen",
+			"name": "Zwarte Molen",
+			"wikidata": "Q2049007",
+			"nameSource": "https://nl.wikipedia.org/wiki/Zwarte_Molen_%28heuvel%29",
+			"foot": [50.7505867, 2.7872215],
+			"top": [50.7440578, 2.7878482],
+			"ways": [99731316, 52174077],
+			"publishedFigures": {
+				"lengthM": 750,
+				"gainM": 35,
+				"gradePct": 4.6,
+				"topM": 80
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 46.5,
+				"topM": 77.8
+			}
+		},
+		{
+			"id": "osm:zwarteberg",
+			"name": "Zwarteberg",
+			"aliases": ["Mont Noir", "Zwarteberg-Langendreef"],
+			"variant": "Langedreef from Westouter",
+			"wikidata": "Q2134109",
+			"nameSource": "https://nl.wikipedia.org/wiki/Zwarteberg",
+			"foot": [50.7892856, 2.7354857],
+			"top": [50.7824382, 2.7420587],
+			"ways": [305153419, 372755613, 888513051, 44803254],
+			"publishedFigures": {
+				"lengthM": 2000,
+				"gainM": 42,
+				"gradePct": 2.2,
+				"topM": 112
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 68.2,
+				"topM": 114.3
+			}
+		}
+	],
+	"addedAliases": {
+		"tmw:ardennes:de-plank": ["Krindaal"]
+	},
+	"fixtures": [
+		"osm:taaienberg",
+		"osm:eikenberg",
+		"osm:leberg",
+		"osm:keiweg-leberg",
+		"osm:kruisberg:ronse",
+		"osm:oude-kruisens",
+		"osm:hotondberg",
+		"osm:schapenberg",
+		"osm:bosberg:geraardsbergen",
+		"osm:kemmelberg:from-kemmel-over-the-belvedere",
+		"osm:kemmelberg:from-the-west-past-the-ossuary",
+		"osm:molenberg:zwalm",
+		"osm:smeysberg",
+		"osm:wijnpers",
+		"osm:kolmontberg",
+		"osm:s-bocht-overijse"
+	],
+	"leftOut": [
+		{
+			"name": "Alsemberg",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Boembeke",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Bossenaarberg",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Buikberg",
+			"reason": "A ride that skips 200 m of this road by a side street still counts as an ascent under the 10% missed-road tolerance."
+		},
+		{
+			"name": "Edelareberg (route before 1970)",
+			"reason": "The old route is not described well enough to trace."
+		},
+		{
+			"name": "Helling van Wijtschate",
+			"reason": "The road from Kemmel gains 19 m, not the published 45 m."
+		},
+		{
+			"name": "Hoppeberg",
+			"reason": "In Hainaut, not in Flanders."
+		},
+		{
+			"name": "Lauweberg",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Letenberg",
+			"reason": "No road carries the name."
+		},
+		{
+			"name": "Molenhoek",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Paolaberg",
+			"reason": "Mostly over park tracks; the summit height does not fit."
+		},
+		{
+			"name": "Potaarde (Grimbergen)",
+			"reason": "No road carries the name."
+		},
+		{
+			"name": "Pottelberg",
+			"reason": "In Hainaut, not in Flanders."
+		},
+		{
+			"name": "Ransbergstraat",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Rozenberg",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Scherpenberg (Heuvelland)",
+			"reason": "The published figures fit no road over the hill; Zandberg is included."
+		},
+		{
+			"name": "Sint-Pietersberg",
+			"reason": "The summit lies in the Netherlands."
+		},
+		{
+			"name": "Suikerberg",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Toepkapel",
+			"reason": "Rises only 12 m."
+		},
+		{
+			"name": "Veeweide (Overijse)",
+			"reason": "No road carries the name."
+		},
+		{
+			"name": "Vidaigneberg",
+			"reason": "No single road could be proven for the published climb."
+		},
+		{
+			"name": "Zammelenberg",
+			"reason": "No road carries the name."
+		},
+		{
+			"name": "Zomergem",
+			"reason": "No single road could be proven for the published climb."
+		}
+	],
+	"checkpoints": "Every 30 m along the joined road, interpolated on straights; lengths are rounded haversine sums over the whole road."
+}
