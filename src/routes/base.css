@@ -518,8 +518,8 @@ main.wrap:focus {
 	padding-block: 0.5rem 1rem;
 }
 /*
- * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar, or between
- * the top bar and the tab bar on phones. App notices keep their own height above it; when they
+ * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar, or
+ * above the tab bar on phones. App notices keep their own height above it; when they
  * leave less than the page needs, it scrolls.
  */
 :root:has(main.bleed) body > div {
@@ -551,9 +551,6 @@ main.bleed > .record {
 main.bleed > .lib {
 	flex: 1 0 auto;
 	margin-inline: 0;
-}
-:root:has(main.bleed > .lib) .topbar {
-	display: none;
 }
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {
