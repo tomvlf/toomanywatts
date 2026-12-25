@@ -49,7 +49,7 @@
 		const queued = parts.length
 			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Analysis.`
 			: '';
-		const heat = heatmap ? 'The heatmap is rebuilt the next time you open it.' : '';
+		const heat = heatmap ? 'The heatmap is rebuilt in the background.' : '';
 		successMessage = [ftpNote, queued, heat].filter(Boolean).join(' ');
 	}
 </script>

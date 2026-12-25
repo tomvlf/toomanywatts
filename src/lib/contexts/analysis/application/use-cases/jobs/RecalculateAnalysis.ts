@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { HeatmapRepository, SegmentRepository } from '../../../domain/ports';
+import type { HeatmapOverviewRepository, SegmentRepository } from '../../../domain/ports';
 import type { AnalysisKind } from '../../../domain/jobs';
 import type { AnalysisQueue } from './RunAnalysisQueue';
 
@@ -14,7 +14,7 @@ export type RecalculationChoice = Readonly<{
 	terrain: boolean;
 	/** Named catalog matches rebuilt for every saved track. */
 	named?: boolean;
-	/** The cached heatmap cells, rebuilt the next time the heatmap is opened. */
+	/** The stored heatmaps, rebuilt from the tracks. */
 	heatmap: boolean;
 }>;
 
@@ -33,13 +33,13 @@ export type RecalculationOutcome = Readonly<{
  * so load recalculated next uses it. Performance jobs simply run again. Terrain
  * first clears the segment ledger, while the queue waits, so every track registers and
  * matches its segments again in start order rather than against stale entries; climbs
- * are replaced per track as each job runs. The heatmap cache is dropped and rebuilt on
- * the next visit. Recorded activities and tracks are never touched.
+ * are replaced per track as each job runs. The heatmaps are dropped; whoever supplies
+ * `heatmap` has them rebuilt. Recorded activities and tracks are never touched.
  */
 export function RecalculateAnalysis(deps: {
 	queue: Pick<AnalysisQueue, 'requeueAll'>;
 	segments: Pick<SegmentRepository, 'clear'>;
-	heatmap: Pick<HeatmapRepository, 'clear'>;
+	heatmap: Pick<HeatmapOverviewRepository, 'clear'>;
 	/** Rebuild the estimated FTP history; returns how many entries changed. */
 	estimateFtp: () => Promise<Result<number>>;
 }) {

@@ -17,11 +17,13 @@
 		kilometres,
 		monthName,
 		monthOf,
-		runsAt,
+		monthsAt,
 		timelineOf,
 		wordsAt,
 		type Timeline as Months
 	} from './heatmap/timeline';
+	import { streetDetail } from './heatmap/street-detail';
+	import type { MapSize, MapView } from './map/viewport';
 
 	/** OpenStreetMap when the athlete turned it on in Settings. */
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
@@ -30,8 +32,7 @@
 	type Shown = Readonly<{
 		sport: SportId;
 		firstMonth: number | null;
-		ends: Uint32Array;
-		runs: number;
+		months: number;
 		timeline: Months | null;
 		undated: HeatmapOverview['undated'];
 		home: HeatmapOverview['home'];
@@ -59,7 +60,7 @@
 		const last = timeline.gain.length - 1;
 		return chosen === null ? last : Math.min(last, Math.max(0, chosen - timeline.first));
 	});
-	const runs = $derived(shown ? runsAt(shown, timeline, index) : { known: 0, shown: 0 });
+	const upTo = $derived(shown ? monthsAt(shown, timeline, index) : { known: 0, shown: 0 });
 	const words = $derived(timeline ? wordsAt(timeline, index) : null);
 	const isEmpty = $derived(shown !== null && !shown.all);
 
@@ -82,6 +83,11 @@
 		return { heat: Object.values(heat).map(cssChannels), fresh: cssChannels(fresh) };
 	}
 
+	/** Street detail of the shown roads; read once the map is zoomed in. */
+	let street: ReturnType<typeof streetDetail> | null = null;
+	let details = $state(0);
+	let streetError = $state('');
+
 	let ticket = 0;
 	/** Read one sport's roads and hand them to the worker; what shows now stays until then. */
 	async function load(next: SportId) {
@@ -96,15 +102,14 @@
 				error = read.error;
 				return;
 			}
-			const { firstMonth, ends, starts, undated, home, all, capped } = read.value;
+			const { id, firstMonth, months, undated, home, all, pieces, capped } = read.value;
 			error = '';
 			// A new sport opens where its own rides are.
 			if (shown && shown.sport !== next) moved = false;
 			const facts = {
 				sport: next,
 				firstMonth,
-				ends,
-				runs: starts.length,
+				months,
 				timeline: timelineOf(read.value, monthOf(new Date())),
 				undated,
 				home,
@@ -113,6 +118,17 @@
 			};
 			// Moves the buffers away, so everything the page keeps is taken out first.
 			renderer?.setRoads(read.value, colours());
+			street?.close();
+			street = streetDetail({
+				pieces,
+				read: (piece) => app.getHeatmapDetail(id, piece),
+				give(detail) {
+					renderer?.setDetail(detail);
+					details++;
+				},
+				fail: (reason) => (streetError = reason)
+			});
+			streetError = '';
 			roads++;
 			shown = facts;
 			const listed = await app.listHeatmapSports();
@@ -132,6 +148,7 @@
 		return () => {
 			ticket++;
 			off();
+			street?.close();
 			renderer?.close();
 		};
 	});
@@ -184,8 +201,10 @@
 				{renderer}
 				{roads}
 				{tiles}
-				known={runs.known}
-				shown={runs.shown}
+				{details}
+				known={upTo.known}
+				shown={upTo.shown}
+				onlook={(view: MapView, size: MapSize) => street?.want(view, size)}
 				home={shown ? shown.home : preparing || error ? null : undefined}
 				onfail={(reason) => (drawError = reason)}
 			/>
@@ -249,6 +268,9 @@
 					{/if}
 					{#if drawError}
 						<p role="alert">The map can’t be drawn: {drawError} Reload the page to try again.</p>
+					{/if}
+					{#if streetError}
+						<p role="alert">Streets show less exactly: {streetError}</p>
 					{/if}
 				</div>
 			{/if}

@@ -38,21 +38,21 @@ export function timelineOf(
 }
 
 /**
- * Which runs of the overview one month shows: those before `known` were ridden earlier, those
- * before `shown` are drawn. The last month adds the activities without a date.
+ * What the map draws at one point of the timeline, in months of the overview: what was new in
+ * the first `known` is new no more, and the first `shown` are drawn. The end of the timeline
+ * counts one month more, which adds the activities without a date.
  */
-export function runsAt(
-	overview: Readonly<{ firstMonth: number | null; ends: ArrayLike<number>; runs: number }>,
+export function monthsAt(
+	overview: Pick<HeatmapOverview, 'firstMonth' | 'months'>,
 	timeline: Timeline | null,
 	index: number
 ): Readonly<{ known: number; shown: number }> {
-	const { firstMonth, ends, runs } = overview;
-	if (!timeline || firstMonth === null) return { known: runs, shown: runs };
+	const { firstMonth, months } = overview;
+	if (!timeline || firstMonth === null) return { known: months, shown: months + 1 };
 	const month = timeline.first + index - firstMonth;
-	/** Runs up to and including a month of the overview. */
-	const upTo = (at: number) => (at < 0 ? 0 : ends[Math.min(at, ends.length - 1)]);
+	const within = (at: number) => Math.min(months, Math.max(0, at));
 	const isLast = index >= timeline.gain.length - 1;
-	return { known: upTo(month - 1), shown: isLast ? runs : upTo(month) };
+	return { known: within(month), shown: isLast ? months + 1 : within(month + 1) };
 }
 
 /** A bar: `months` months from `at` on, and how high it stands next to the highest, 0 to 1. */

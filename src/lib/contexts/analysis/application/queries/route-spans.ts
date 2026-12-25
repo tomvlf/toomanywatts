@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { LAND_POINTS, LAND_SPAN, type LandPoint } from '../../domain/activity-streams/land';
 import type { Timeline } from '../../domain/activity-streams/timeline';
-import { mercator } from '../../domain/terrain/heatmap-lines';
+import { mercator } from '../../domain/terrain/mercator';
 import type { TimeSpan } from '../../domain/ports';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';

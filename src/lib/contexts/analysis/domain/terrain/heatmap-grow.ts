@@ -1,17 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Result } from '$lib/shared-kernel/types';
+import {
+	DETAIL_SCALE,
+	PIECE_STEPS,
+	PIECE_WIDTH,
+	pieceCorner,
+	piecesIn,
+	type HeatmapDetail
+} from './heatmap-detail';
 import { OVERVIEW_UNITS, type HeatmapOverview } from './heatmap-overview';
-import type { Rgb } from './heatmap-tiles';
 
 /**
  * Draws the heatmap page's roads as they were at one month. Every pass over a pixel is counted
  * and the count picks the colour; road that was new in the shown month gets a colour of its
- * own. One month further only adds that month's runs, so playing stays cheap. Pure, so the
- * worker runs it and tests check the pixels.
+ * own. One month further only adds that month's runs, so playing stays cheap. Zoomed in, each
+ * piece of the world that has its street detail is drawn from that, and the others from the
+ * overview until theirs arrives. Pure, so the worker runs it and tests check the pixels.
  */
 
+/** Red, green and blue, 0 to 255. */
+export type Rgb = readonly [number, number, number];
+
 /** The part of an overview that is drawn. */
-export type GrowRoads = Pick<HeatmapOverview, 'coords' | 'starts' | 'fresh'>;
+export type GrowRoads = Pick<HeatmapOverview, 'coords' | 'starts' | 'fresh' | 'ends' | 'pieces'>;
 
 /** `heat` runs from ridden once to ridden often. */
 export type GrowColours = Readonly<{ heat: readonly Rgb[]; fresh: Rgb }>;
@@ -26,9 +37,9 @@ export type GrowFrame = Readonly<{
 	height: number;
 	/** Picture pixels per CSS pixel; lines keep their width on the screen. */
 	density: number;
-	/** Runs before this one were ridden before the shown month. */
+	/** Months of the overview before the shown one: what was new in them is new no more. */
 	known: number;
-	/** Runs before this one are drawn. */
+	/** Months that are drawn; one more than there are adds the activities without a date. */
 	shown: number;
 }>;
 
@@ -36,6 +47,12 @@ export type GrowFrame = Readonly<{
 const MOST = 63;
 /** Passes from which a road is drawn wider. */
 const WIDE = 10;
+/** A line in CSS pixels; street by street it grows to the width of a road, in metres. */
+const LINE_PX = 1.4;
+const ROAD_M = 6;
+/** New road is this much wider, in CSS pixels. */
+const FRESH_PX = 1.2;
+const EQUATOR_M = 40_030_229;
 
 /** Opaque RGBA as one little-endian number, how ImageData lies in memory. */
 const pack = ([r, g, b]: Rgb) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
@@ -53,32 +70,88 @@ function palette(heat: readonly Rgb[]): Uint32Array {
 	return colours;
 }
 
+/** Roads that are drawn in the same way: the whole overview, or one piece of street detail. */
+type Source = Readonly<{
+	coords: Int32Array | Uint16Array;
+	starts: Uint32Array;
+	fresh: Uint8Array;
+	ends: Uint32Array;
+	/** World square per step of a coordinate, and where they count from. */
+	step: number;
+	x: number;
+	y: number;
+}>;
+/** The part of the picture one source fills, in pixels; the right and bottom edge are outside. */
+type Clip = Readonly<{ x0: number; y0: number; x1: number; y1: number }>;
+
 /**
  * Hold one set of roads and draw frames of it. The returned pixels are reused by the next
  * frame, so copy them out first.
  */
 export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
-	const { coords, starts, fresh } = roads;
+	const overview: Source = { ...roads, step: 1 / OVERVIEW_UNITS, x: 0, y: 0 };
+	const listed = new Set(roads.pieces);
+	const details = new Map<number, Source>();
 	const heat = palette(colours.heat);
 	const teal = pack(colours.fresh);
 	let last: GrowFrame | null = null;
 	let passes = new Uint16Array(0);
-	/** Per pixel, one more than the last run of new road there; 0 without any. */
-	let freshBy = new Uint32Array(0);
+	/** Per pixel, the last month that brought new road there, counted from 1; 0 without any. */
+	let freshBy = new Uint16Array(0);
 	let pixels = new Uint32Array(0);
+	/** Per pixel, the last run that passed it; only wide lines need it, as they meet themselves. */
+	let passedBy = new Uint32Array(0);
+	let runsDrawn = 0;
+
+	/** The source and its part of the picture for everything in this frame. */
+	const parts = (frame: GrowFrame): { source: Source; clip: Clip }[] => {
+		const { left, top, scale, width, height, density } = frame;
+		if (scale / density < DETAIL_SCALE)
+			return [{ source: overview, clip: { x0: 0, y0: 0, x1: width, y1: height } }];
+		const box = { west: left, north: top, east: left + width / scale, south: top + height / scale };
+		const pixel = (at: number, from: number, size: number) =>
+			Math.min(size, Math.max(0, Math.floor((at - from) * scale)));
+		return piecesIn(box)
+			.filter((piece) => listed.has(piece))
+			.map((piece) => {
+				const { x, y } = pieceCorner(piece);
+				return {
+					source: details.get(piece) ?? overview,
+					clip: {
+						x0: pixel(x, left, width),
+						y0: pixel(y, top, height),
+						x1: pixel(x + PIECE_WIDTH, left, width),
+						y1: pixel(y + PIECE_WIDTH, top, height)
+					}
+				};
+			});
+	};
 
 	/**
 	 * Count one run, a brush of pixels across the line at every step along it. This and `paint`
 	 * run for every pixel of a picture, so they stay free of small objects.
 	 */
-	const add = (run: number, { left, top, scale, width, height, density }: GrowFrame) => {
+	const add = (
+		source: Source,
+		clip: Clip,
+		run: number,
+		month: number,
+		frame: GrowFrame,
+		line: number
+	) => {
+		const { coords, starts, fresh } = source;
+		const { x0, y0, x1, y1 } = clip;
+		const { scale, width, density } = frame;
 		const isFresh = fresh[run] === 1;
-		const core = Math.max(0, Math.round((1.4 * density - 1) / 2));
-		const reach = isFresh ? Math.max(1, Math.round((2.6 * density - 1) / 2)) : core;
+		const core = Math.max(0, Math.round((line - 1) / 2));
+		const reach = isFresh ? Math.max(1, Math.round((line + FRESH_PX * density - 1) / 2)) : core;
+		const isWide = core > 1;
+		if (isWide && passedBy.length !== passes.length) passedBy = new Uint32Array(passes.length);
+		const id = ++runsDrawn;
 		const end = (run + 1 < starts.length ? starts[run + 1] : coords.length / 2) * 2;
-		const zoom = scale / OVERVIEW_UNITS;
-		const offX = left * scale;
-		const offY = top * scale;
+		const zoom = scale * source.step;
+		const offX = (frame.left - source.x) * scale;
+		const offY = (frame.top - source.y) * scale;
 		let ax = coords[starts[run] * 2] * zoom - offX;
 		let ay = coords[starts[run] * 2 + 1] * zoom - offY;
 		let seenX = -1;
@@ -87,11 +160,43 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 			const bx = coords[i] * zoom - offX;
 			const by = coords[i + 1] * zoom - offY;
 			const outside =
-				(ax < -reach && bx < -reach) ||
-				(ay < -reach && by < -reach) ||
-				(ax > width + reach && bx > width + reach) ||
-				(ay > height + reach && by > height + reach);
-			if (!outside) {
+				(ax < x0 - reach && bx < x0 - reach) ||
+				(ay < y0 - reach && by < y0 - reach) ||
+				(ax > x1 + reach && bx > x1 + reach) ||
+				(ay > y1 + reach && by > y1 + reach);
+			if (!outside && isWide) {
+				// A band round the leg, its ends round, so legs join without a notch.
+				const dx = bx - ax;
+				const dy = by - ay;
+				const length2 = dx * dx + dy * dy || 1;
+				const near = (core + 0.5) * (core + 0.5);
+				const far = (reach + 0.5) * (reach + 0.5);
+				const left = Math.max(x0, Math.floor(Math.min(ax, bx) - reach));
+				const right = Math.min(x1 - 1, Math.floor(Math.max(ax, bx) + reach));
+				const bottom = Math.min(y1 - 1, Math.floor(Math.max(ay, by) + reach));
+				// Per row only the pixels of the band, however long the leg is.
+				const lean = dy === 0 ? 0 : dx / dy;
+				const half = dy === 0 ? Infinity : ((reach + 1) * Math.sqrt(length2)) / Math.abs(dy);
+				for (let y = Math.max(y0, Math.floor(Math.min(ay, by) - reach)); y <= bottom; y++) {
+					const py = y + 0.5 - ay;
+					const centre = ax + py * lean;
+					const to = Math.min(right, Math.ceil(centre + half));
+					for (let x = Math.max(left, Math.floor(centre - half)); x <= to; x++) {
+						const px = x + 0.5 - ax;
+						let t = (px * dx + py * dy) / length2;
+						t = t < 0 ? 0 : t > 1 ? 1 : t;
+						const qx = px - t * dx;
+						const qy = py - t * dy;
+						const away = qx * qx + qy * qy;
+						if (away > far) continue;
+						const at = y * width + x;
+						if (isFresh) freshBy[at] = month;
+						if (away > near || passedBy[at] === id) continue;
+						passedBy[at] = id;
+						if (passes[at] < 65_535) passes[at]++;
+					}
+				}
+			} else if (!outside) {
 				const dx = bx - ax;
 				const dy = by - ay;
 				const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
@@ -106,10 +211,10 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 					for (let k = -reach; k <= reach; k++) {
 						const qx = flat ? x : x + k;
 						const qy = flat ? y + k : y;
-						if (qx < 0 || qy < 0 || qx >= width || qy >= height) continue;
+						if (qx < x0 || qy < y0 || qx >= x1 || qy >= y1) continue;
 						const at = qy * width + qx;
 						if (k >= -core && k <= core && passes[at] < 65_535) passes[at]++;
-						if (isFresh) freshBy[at] = run + 1;
+						if (isFresh) freshBy[at] = month;
 					}
 				}
 			}
@@ -117,6 +222,14 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 			ay = by;
 		}
 	};
+	/** How wide a line is in picture pixels: a road's width once that is more than a thin line. */
+	const lineWidth = ({ top, scale, height, density }: GrowFrame) => {
+		const worldM = EQUATOR_M / Math.cosh(Math.PI * (1 - 2 * (top + height / 2 / scale)));
+		return Math.max(LINE_PX * density, (ROAD_M * scale) / worldM);
+	};
+	/** Runs of a source up to and including a month, counted from 1; one more adds the undated. */
+	const upTo = ({ ends, starts }: Source, month: number) =>
+		month <= 0 ? 0 : month > ends.length ? starts.length : ends[month - 1];
 
 	/** Turn the counts into colours; roads ridden often spread one pixel to their sides. */
 	const paint = ({ known, width, height }: GrowFrame) => {
@@ -139,6 +252,12 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 	};
 
 	return {
+		/** Draw a piece from its street detail from now on. */
+		setDetail({ piece, ...lines }: HeatmapDetail): void {
+			const step = PIECE_WIDTH / PIECE_STEPS;
+			details.set(piece, { ...lines, step, ...pieceCorner(piece) });
+			last = null;
+		},
 		draw(frame: GrowFrame): Uint8ClampedArray<ArrayBuffer> {
 			const size = frame.width * frame.height;
 			const sameView =
@@ -151,14 +270,20 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 				last.density === frame.density;
 			if (passes.length !== size) {
 				passes = new Uint16Array(size);
-				freshBy = new Uint32Array(size);
+				freshBy = new Uint16Array(size);
 				pixels = new Uint32Array(size);
 			} else if (!sameView || last!.shown > frame.shown) {
 				passes.fill(0);
 				freshBy.fill(0);
 			}
 			const from = sameView && last!.shown <= frame.shown ? last!.shown : 0;
-			for (let run = from; run < Math.min(frame.shown, starts.length); run++) add(run, frame);
+			const line = lineWidth(frame);
+			for (const { source, clip } of parts(frame))
+				for (let month = from + 1; month <= Math.min(frame.shown, roads.ends.length + 1); month++) {
+					const end = upTo(source, month);
+					for (let run = upTo(source, month - 1); run < end; run++)
+						add(source, clip, run, month, frame, line);
+				}
 			last = frame;
 			return paint(frame);
 		}
@@ -167,12 +292,20 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 
 /** The buffers of the drawn part, to move to the worker instead of copying them. */
 export function growTransfers(roads: GrowRoads): ArrayBuffer[] {
-	return [roads.coords.buffer, roads.starts.buffer, roads.fresh.buffer];
+	return [roads.coords, roads.starts, roads.fresh, roads.ends].map((values) => values.buffer);
 }
 
-/** Messages to the drawing worker: roads to draw from now on, and one reply per frame. */
+/** The buffers of a piece, to move them as well. */
+export const detailTransfers = (detail: HeatmapDetail): ArrayBuffer[] =>
+	[detail.coords, detail.starts, detail.fresh, detail.ends].map((values) => values.buffer);
+
+/**
+ * Messages to the drawing worker: roads to draw from now on, street detail for them, and
+ * frames, which get one reply each.
+ */
 export type GrowRequest =
 	| Readonly<{ kind: 'roads'; roads: GrowRoads; colours: GrowColours }>
+	| Readonly<{ kind: 'detail'; detail: HeatmapDetail }>
 	| Readonly<{ kind: 'frame'; id: number; frame: GrowFrame }>;
 export type GrowReply = Readonly<{ id: number; picture: Result<ImageBitmap> }>;
 
@@ -180,6 +313,8 @@ export type GrowReply = Readonly<{ id: number; picture: Result<ImageBitmap> }>;
 export type GrowRenderer = Readonly<{
 	/** Draw these roads from now on. Their buffers move away: do not use them afterwards. */
 	setRoads(roads: GrowRoads, colours: GrowColours): void;
+	/** Street detail for the roads set last; its buffers move away too. */
+	setDetail(detail: HeatmapDetail): void;
 	/** The finished picture, or why there is none. */
 	draw(frame: GrowFrame): Promise<Result<ImageBitmap>>;
 	/** Stop the worker; open and later requests answer with an error. */

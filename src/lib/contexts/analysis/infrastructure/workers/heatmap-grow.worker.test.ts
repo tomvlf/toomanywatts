@@ -10,7 +10,7 @@ afterEach(() => {
 const frame = {
 	left: 0,
 	top: 0,
-	scale: 2 ** 30,
+	scale: 1024,
 	width: 8,
 	height: 4,
 	density: 1,
@@ -48,9 +48,11 @@ it('answers a frame with a picture of the roads, and says why when it cannot', a
 	await send({
 		kind: 'roads',
 		roads: {
-			coords: Int32Array.of(1, 1, 6, 1),
+			coords: Int32Array.of(1, 1, 6, 1).map((pixel) => pixel * 2 ** 20),
 			starts: Uint32Array.of(0),
-			fresh: Uint8Array.of(0)
+			fresh: Uint8Array.of(0),
+			ends: Uint32Array.of(1),
+			pieces: Uint32Array.of()
 		},
 		colours: { heat: [[9, 9, 9]], fresh: [1, 1, 1] }
 	});

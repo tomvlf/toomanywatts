@@ -22,6 +22,10 @@ self.onmessage = async ({ data }: MessageEvent<GrowRequest>): Promise<void> => {
 		drawing = createGrowDrawing(data.roads, data.colours);
 		return;
 	}
+	if (data.kind === 'detail') {
+		drawing?.setDetail(data.detail);
+		return;
+	}
 	const { id, frame } = data;
 	try {
 		if (!drawing) throw new Error('no roads to draw');

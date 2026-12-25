@@ -48,8 +48,8 @@ export const laterBackupStores: readonly AggregateStore[] = [
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
 /**
  * Device-local stores that are deliberately not backed up or restored: a ride's recovery
- * slices are not training data until the ride is saved, and the heatmap's line index and
- * overviews are derived from the tracks and rebuilt on demand. Erase still clears them.
+ * slices are not training data until the ride is saved, and the heatmaps are derived from
+ * the tracks and rebuilt on demand. Erase still clears them.
  */
 export const localOnlyStores = [
 	'riding.checkpoints',

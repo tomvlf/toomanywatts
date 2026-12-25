@@ -3,18 +3,22 @@ import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type { HeatmapOverviewRepository } from '../../../domain/ports';
-import { heatmapInputHash } from '../../../domain/terrain/heatmap';
-import { heatmapOverviewId, type HeatmapOverview } from '../../../domain/terrain/heatmap-overview';
-import { tracksOfSport } from './GetHeatmapLines';
+import { heatmapInputHash, tracksOfSport } from '../../../domain/terrain/heatmap';
+import {
+	heatmapDetailId,
+	heatmapOverviewId,
+	type HeatmapMaps,
+	type StoredHeatmapOverview
+} from '../../../domain/terrain/heatmap-overview';
 
 /** One track's stored lines with the month it was ridden in, or null without a usable date. */
 export type DatedTrackLines = TrackLines & Readonly<{ month: number | null }>;
 
-/** Off-thread overview build; injected so tests run the pure builder directly. */
+/** Off-thread build of the overview and its detail; injected so tests run the pure builder directly. */
 export type HeatmapOverviewCompute = (input: {
 	sport: SportId;
 	tracks: readonly DatedTrackLines[];
-}) => Promise<Result<HeatmapOverview>>;
+}) => Promise<Result<HeatmapMaps>>;
 
 /** Bike computers without a clock count from 31 December 1989; nothing before 1990 is a date. */
 const FIRST_DATE = Date.UTC(1990, 0, 2);
@@ -63,18 +67,19 @@ export function BuildHeatmapOverview(deps: {
 		const current = await deps.overviews.has(sport, inputHash);
 		if (!current.ok) return current;
 		if (current.value) return ok({ built: false });
-		let computed: Result<HeatmapOverview>;
+		let computed: Result<HeatmapMaps>;
 		try {
 			computed = await deps.compute({ sport, tracks });
 		} catch (error) {
 			return err(`The heatmap worker failed: ${String(error)}`);
 		}
 		if (!computed.ok) return computed;
-		const saved = await deps.overviews.save({
-			...computed.value,
-			id: heatmapOverviewId(sport, inputHash),
-			builtAt: now
-		});
+		const { overview, details } = computed.value;
+		const id = heatmapOverviewId(sport, inputHash);
+		const saved = await deps.overviews.save(
+			{ ...overview, id, builtAt: now },
+			details.map((detail) => ({ ...detail, id: heatmapDetailId(id, detail.piece) }))
+		);
 		return saved.ok ? ok({ built: true }) : saved;
 	};
 }
@@ -92,7 +97,7 @@ export function GetHeatmapOverview(deps: {
 	trackStarts: TrackStartReader;
 	build: ReturnType<typeof BuildHeatmapOverview>;
 }) {
-	return async (sport: SportId): Promise<Result<HeatmapOverview>> => {
+	return async (sport: SportId): Promise<Result<StoredHeatmapOverview>> => {
 		const stored = await deps.overviews.latest(sport);
 		if (!stored.ok) return stored;
 		if (stored.value) return ok(stored.value);
