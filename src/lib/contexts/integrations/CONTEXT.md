@@ -36,8 +36,11 @@ finished import rechecks the last 7 days next time. The first failed request sto
 
 PlannedWorkout: a WORKOUT event from the athlete's Intervals.icu calendar. Fetched only when the
 athlete presses Refresh on the Calendar (last 7 days to 56 days ahead), kept in localStorage as
-one PlannedCalendar copy with its fetch time, and shown read-only under each week. The coach
-never reads, merges or changes them; this app never writes to the Intervals.icu calendar.
+one PlannedCalendar copy with its fetch time, and shown read-only on the Calendar page: gray
+outline bars on the month grid and the day's card, plus one line with the copy's fetch time and
+the Refresh button (`ui/IntervalsCalendarBar.svelte`) — at the bottom of the card of a day that
+has such a workout, and under the grid on desktop or when no day of the shown month has one.
+The coach never reads, merges or changes them; this app never writes to the Intervals.icu calendar.
 
 ImportThresholds: on request, cycling FTP (sport settings whose `types` include Ride) is saved
 as of today and the newest weighing of the last 90 days (wellness `weight`) as of its day, both

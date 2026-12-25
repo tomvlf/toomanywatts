@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import type { Snippet } from 'svelte';
 	import type {
 		CalendarDayView,
 		CalendarItem
@@ -27,6 +28,7 @@
 		workout,
 		saving,
 		insidePlan,
+		intervalsLine,
 		onstart,
 		onmove,
 		onskip,
@@ -51,6 +53,8 @@
 		saving: boolean;
 		/** The chosen day falls inside the plan's own first and last day. */
 		insidePlan: boolean;
+		/** The Intervals.icu line, at the bottom of a card whose day has such a workout. */
+		intervalsLine: Snippet | undefined;
 		onstart: () => void;
 		onmove: (item: CalendarItem) => void;
 		onskip: (item: CalendarItem) => void;
@@ -280,6 +284,9 @@
 			{/if}
 		</div>
 	{/if}
+	{#if intervalsLine && day.items.some((item) => item.state === 'elsewhere')}
+		<div class="intervals-card">{@render intervalsLine()}</div>
+	{/if}
 </section>
 
 <style>
@@ -419,6 +426,16 @@
 	.go:disabled {
 		opacity: 0.5;
 		cursor: default;
+	}
+	.intervals-card {
+		margin-top: 1rem;
+		color: var(--color-calendar-card-muted);
+	}
+	/* On desktop the same line stands under the grid, not on the card. */
+	@container calendar-page (min-width: 900px) {
+		.intervals-card {
+			display: none;
+		}
 	}
 	@media (max-height: 700px) {
 		.card {

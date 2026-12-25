@@ -2,6 +2,7 @@
 <script lang="ts">
 	import '@fontsource-variable/figtree';
 	import { resolve } from '$app/paths';
+	import type { Snippet } from 'svelte';
 	import type {
 		CalendarItem,
 		CalendarWeekView
@@ -40,6 +41,7 @@
 		loadError,
 		empty,
 		connected,
+		intervalsLine,
 		workout,
 		saving,
 		insidePlan,
@@ -92,6 +94,8 @@
 		/** No plan and nothing recorded at all: the empty state replaces the page. */
 		empty: boolean;
 		connected: boolean;
+		/** The Intervals.icu line, rendered under the grid or on the card; see 6.4. */
+		intervalsLine: Snippet;
 		workout: (id: string) => Promise<{ title: string | null; profile: WorkoutProfileDto | null }>;
 		/** A save is in flight; every change button stays disabled until it ends. */
 		saving: boolean;
@@ -139,6 +143,15 @@
 	const title = $derived(month != null && today != null ? monthName(month, today) : 'Calendar');
 	const chosenDay = $derived(
 		weeks.flatMap((week) => week.days).find((day) => day.date === chosen) ?? null
+	);
+	/** A day of the shown month holds an Intervals.icu workout: on a phone the line
+	 *  stands on that day's card instead of under the grid. */
+	const monthHasElsewhere = $derived(
+		weeks.some((week) =>
+			week.days.some(
+				(day) => day.inMonth && day.items.some((item) => item.state === 'elsewhere')
+			)
+		)
 	);
 	/** The week line names the chosen day's week, else the shown month's first. */
 	const lineWeek = $derived(
@@ -261,6 +274,11 @@
 					{onpick}
 					{onmonth}
 				/>
+				{#if connected}
+					<div class="intervals-grid" class:has-elsewhere={monthHasElsewhere}>
+						{@render intervalsLine()}
+					</div>
+				{/if}
 			</section>
 			{#if chosenDay && today}
 				<DayCard
@@ -274,6 +292,7 @@
 					{workout}
 					{saving}
 					{insidePlan}
+					intervalsLine={connected ? intervalsLine : undefined}
 					{onstart}
 					{onmove}
 					{onskip}
@@ -422,6 +441,17 @@
 	}
 	.sum b {
 		font-variant-numeric: tabular-nums;
+	}
+	.intervals-grid {
+		padding: 0.25rem 0.5rem 0.75rem;
+	}
+	/* On a phone the line stands on the card of a day that has an Intervals.icu
+	   workout; under the grid only when no day of this month has one. Desktop
+	   always keeps it under the grid. */
+	@container calendar-page (max-width: 899px) {
+		.intervals-grid.has-elsewhere {
+			display: none;
+		}
 	}
 	.flag {
 		display: flex;
