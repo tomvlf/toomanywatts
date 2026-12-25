@@ -42,6 +42,7 @@ const done = (day: string, over: Partial<Done> = {}): Done => ({
 	durationMinutes: 60,
 	tss: 50,
 	simulated: false,
+	name: null,
 	...over
 });
 const listed = (over: Partial<ActivityListItemDto> = {}) =>

@@ -9,9 +9,14 @@ import type {
 	Plan,
 	PlanWeek
 } from '../../domain/model';
+import { dayKind, isLongSession, type SessionKind } from '../../domain/services/session-kind';
 import { daysUntil } from './coach-summary';
 import { hours } from './duration';
 import { shiftDay } from './plan-calendar';
+
+// The kind rule lives in the domain so the plan calendar can use it too; existing
+// readers keep importing it here.
+export { dayKind, isLongSession };
 
 /**
  * Pure read model for the Coach "Pull the road" page. Plan, decision and calendar in;
@@ -19,7 +24,7 @@ import { shiftDay } from './plan-calendar';
  * `today` is the plan's own decision date, never `new Date()`.
  */
 
-export type RoadDayKind = 'hard' | 'long' | 'easy';
+export type RoadDayKind = SessionKind;
 
 export type RoadDaySession = Readonly<{
 	id: ID;
@@ -140,7 +145,7 @@ export type RoadOverview = Readonly<{
 	weeks: readonly RoadWeek[];
 	/** Index of the current week, or null before start / after end. */
 	current: number | null;
-	/** Where today is on the road: current + 1 + (dayIndex - 3) / 7. */
+	/** Where today is on the road: current + 1 + (dayIndex - 3) / 7, at least 1. */
 	now: number;
 	/** False before the plan starts. */
 	started: boolean;
@@ -161,27 +166,6 @@ export type NextSession = Readonly<{
 }>;
 
 const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
-
-/** The LONG rule: the week's longest session and at least 1.25x the next one. */
-export function isLongSession(
-	session: PlannedSession,
-	week: PlanWeek
-): boolean {
-	if (session.intensity === 'hard') return false;
-	const others = week.sessions
-		.filter((s) => s.id !== session.id)
-		.map((s) => s.minutes)
-		.sort((a, b) => b - a);
-	const next = others[0] ?? 0;
-	return session.minutes >= Math.max(1, next * 1.25);
-}
-
-/** Determine the day kind: hard when intensity is hard; long when the LONG rule holds; else easy. */
-export function dayKind(session: PlannedSession, week: PlanWeek): RoadDayKind {
-	if (session.intensity === 'hard') return 'hard';
-	if (isLongSession(session, week)) return 'long';
-	return 'easy';
-}
 
 /** Kind label with the sport's label in lower case: "Hard ride", "Long run". */
 export function kindLabel(kind: RoadDayKind, sport: SportId, sportLabel: (s: SportId) => string): string {
@@ -288,7 +272,8 @@ export function buildRoadOverview(input: {
 		const week = roadWeeks[current];
 		const dayIndex = week.days.findIndex((d) => d.today);
 		const daysInWeek = week.days.length;
-		now = current + 1 + (dayIndex - (daysInWeek - 1) / 2) / 7;
+		// The road starts at 1, so the first days of week 1 stand there too.
+		now = Math.max(1, current + 1 + (dayIndex - (daysInWeek - 1) / 2) / 7);
 		started = true;
 	} else if (today < roadWeeks[0]?.startDate) {
 		now = 1;

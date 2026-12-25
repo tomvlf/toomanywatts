@@ -78,6 +78,11 @@
 			"url": "https://github.com/usted/Albert-Sans"
 		},
 		{
+			"name": "@fontsource-variable/figtree",
+			"license": "OFL-1.1",
+			"url": "https://github.com/erikdkennedy/figtree"
+		},
+		{
 			"name": "@fontsource-variable/gabarito",
 			"license": "OFL-1.1",
 			"url": "https://github.com/naipefoundry/gabarito"

@@ -38,6 +38,7 @@ const activity = (day: string, over: Partial<DoneActivity> = {}): DoneActivity =
 	durationMinutes: 90,
 	tss: 60,
 	simulated: false,
+	name: null,
 	...over
 });
 

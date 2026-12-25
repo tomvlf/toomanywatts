@@ -1,6 +1,7 @@
 # Build "Month and day": the calendar page
 
-Status: **planned** on 2026-12-25 against `main` at `1635efb`. Nothing in the app is built yet.
+Status: **phases 1 to 3 of 5 done** on 2026-12-25, built on `main` at `3396b2c` in branch `coaching/calendar-page`.
+Phases 4 and 5 are not built yet.
 Contexts: `coaching` (almost everything), `integrations` (its two calendar components), `app-shell` (Home listens to one
 more event). Branch: `coaching/calendar-page`.
 
@@ -547,9 +548,9 @@ the whole answer to the model.
 
 | Phase                           | Status      | Commit |
 | ------------------------------- | ----------- | ------ |
-| 1 The coach keeps your changes  | not started |        |
-| 2 The data                      | not started |        |
-| 3 Month and card                | not started |        |
+| 1 The coach keeps your changes  | done        | `0f6774c` |
+| 2 The data                      | done        | `995f0ed` |
+| 3 Month and card                | done        | `6a4a251` |
 | 4 Changing the plan             | not started |        |
 | 5 Intervals.icu and cleaning up | not started |        |
 

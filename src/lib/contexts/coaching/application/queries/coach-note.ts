@@ -22,7 +22,7 @@ export type NoteState = 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goa
 
 /** Why today's planned session is not offered. */
 export type HeldCause =
-	| Readonly<{ kind: 'missed'; confirmed: boolean }>
+	| Readonly<{ kind: 'missed'; confirmed: boolean; skipped: boolean }>
 	| Readonly<{ kind: 'guardrail'; ruleId: string | null }>
 	| Readonly<{ kind: 'evidence' }>;
 
@@ -94,7 +94,11 @@ export function coachNote(input: {
 		if (held.kind === 'missed')
 			return {
 				tone: 'muted',
-				text: held.confirmed ? `You marked this ${sport} as missed.` : `Counted as missed.`
+				text: held.skipped
+					? `You skipped this ${sport}.`
+					: held.confirmed
+						? `You marked this ${sport} as missed.`
+						: `Counted as missed.`
 			};
 		if (held.kind === 'guardrail') {
 			const line = held.ruleId ? CHECK_LINES[held.ruleId] : undefined;
@@ -193,7 +197,11 @@ export function whyThisDay(input: {
 		const held = input.held ?? { kind: 'evidence' };
 		if (held.kind === 'missed')
 			reasons.push(
-				held.confirmed ? `You marked this ${sport} as missed.` : 'It was not recorded in time.'
+				held.skipped
+					? `You skipped this ${sport}.`
+					: held.confirmed
+						? `You marked this ${sport} as missed.`
+						: 'It was not recorded in time.'
 			);
 		else if (held.kind === 'guardrail')
 			reasons.push(

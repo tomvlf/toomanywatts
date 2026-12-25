@@ -9,7 +9,7 @@ Detail for the coaching context. The context map, glossary and invariants live i
 catalog workouts, appends a revision atomically with an audit entry naming the model and
 tool call (`source`) and every coach rule the change goes past (`overriddenRules`), refuses
 stale expected revisions and past days, and returns the earlier audit on a replayed tool call.
-Later automatic replans keep a planned session the advisor changed (`advisorRevised`). Composition serializes it with the automatic coaching writes.
+Later automatic replans keep a planned session the advisor changed (`chosenByHand`). Composition serializes it with the automatic coaching writes.
 
 - Pure `phase-policy` and `season-planner` services (input checks in `season-input`, workout
   selection in `workout-choice`, taper depth in `taper-target`); injected clock, catalog and
@@ -118,6 +118,26 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
   not universal safety thresholds, medical advice, diagnosis, recovery
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
+
+### Implemented use case: ChangePlanByHand
+
+`ChangePlanByHand` saves one change the athlete makes on the calendar — move (or swap),
+skip, put back, add or remove — through the domain's pure `applyAthleteChange`. It reads the
+newest revision, appends the next one atomically with a `plan-adapted` audit entry whose
+`athlete-change` rule lists every change and every coach rule the change goes past
+(`overriddenRules`), and emits `PlanRevised` with `source: 'athlete'` only after the save.
+Coach rules warn and never refuse: only what cannot be (a past day, a day outside the plan,
+a session that is no longer open) is an error. Undo is an ordinary change the other way.
+Composition serializes it with the automatic coaching writes, so a change by hand and a
+recalculation never race for a revision.
+
+- Both planners keep a session the athlete or the advisor chose (`chosenByHand`: moved,
+  skipped, added or AI-revised) and leave the old day of a moved workout empty
+  (`vacatedDays`), because session IDs are made from the date they were planned on.
+- A skip is saved as a confirmed miss with the rule `athlete-skip`; its load is not made up
+  on another day. Only a workout the athlete added (`athlete-add`) can be removed.
+- `moveDays` offers the days a workout can move to, with the session it would swap with and
+  the first coach rule the move would go past.
 
 ### Implemented query: SuggestAvailability
 

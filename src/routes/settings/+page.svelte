@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application, ai, bus, devices, integrations, outdoor } from '$lib/composition';
@@ -82,9 +82,7 @@
 
 	/* The open panel is the fragment of the address: Back closes it, and links can open it. */
 
-	/** Erase reloads the page at its own address; come back to the map, not to its word field. */
-	let arrived = $state(page.url.hash !== '#erase');
-	const current = $derived(arrived ? page.url.hash.slice(1) : '');
+	const current = $derived(page.url.hash.slice(1));
 	/** The previous history entry is this page without a panel, so Back is a clean close. */
 	let opened = false;
 	/** One close at a time: a double click on Close must not go back twice and leave Settings. */
@@ -98,11 +96,6 @@
 		if (opened) history.back();
 		else void clear().finally(() => (closing = false));
 	}
-	afterNavigate(() => {
-		if (arrived) return;
-		if (page.url.hash) void clear();
-		else arrived = true;
-	});
 
 	/* What the map shows. Null means not read yet and draws as `--`. */
 	let activities = $state<number | null>(null);
