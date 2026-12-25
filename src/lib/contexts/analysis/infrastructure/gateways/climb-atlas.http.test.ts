@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { WorkerLike } from '../kept-worker';
 import { httpClimbAtlas } from './climb-atlas.http';
@@ -54,4 +54,37 @@ it('refuses an older manifest or another address, and tries again after a failur
 	expect(await atlas.climbs()).toEqual(err('The climb catalog is unavailable (HTTP 404).'));
 	answer = () => Response.json(manifest);
 	expect(await atlas.climbs()).toEqual(ok([]));
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('drops the files a newer one replaced, and nothing else', async () => {
+	const kept = new Set([
+		'/climbs/map-00000000.json.gz',
+		'/climbs/ground-0123abcd.json.gz',
+		'/x.gz'
+	]);
+	vi.stubGlobal('caches', {
+		open: async () => ({
+			keys: async () => [...kept].map((path) => ({ url: `https://app.test${path}` })),
+			delete: async ({ url }: { url: string }) => kept.delete(new URL(url).pathname)
+		})
+	});
+	const { spawn } = answering(ok([]));
+	const atlas = httpClimbAtlas(
+		async (url) => (url.endsWith('manifest.json') ? Response.json(manifest) : new Response('x')),
+		spawn
+	);
+	await atlas.climbs();
+	expect([...kept]).toEqual(['/climbs/ground-0123abcd.json.gz', '/x.gz']);
+});
+
+it('says so when no worker can start', async () => {
+	const atlas = httpClimbAtlas(
+		async (url) => (url.endsWith('manifest.json') ? Response.json(manifest) : new Response('x')),
+		() => {
+			throw Error('blocked');
+		}
+	);
+	expect((await atlas.climbs()).ok).toBe(false);
 });

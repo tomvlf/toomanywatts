@@ -11,7 +11,7 @@ import {
 } from '../../domain/ports';
 import { memoryClimbAtlas, shapeClimb } from '../../domain/terrain/atlas';
 import type { StoredClimb } from '../../domain/terrain/rows';
-import { getClimbAtlas, getClimbHeights, getClimbTimes } from './climb-atlas';
+import { getClimbAtlas, getClimbGround, getClimbHeights, getClimbTimes } from './climb-atlas';
 
 const paterberg = shapeClimb({
 	id: 'osm:paterberg',
@@ -129,6 +129,43 @@ describe('the climbs page reads one list', () => {
 			{ id: 'a', activityId: null, dateMs: 1000, ms: 90_000, late: false }
 		]);
 		expect(await getClimbTimes(dependencies())('osm:other')).toEqual(ok([]));
+	});
+
+	it('gives the times up a hill of the athlete’s own, one without a clock too', async () => {
+		const again = { ...hill, id: 'c2', trackId: 't2', groupId: 'c1', elapsedMs: 70_000 };
+		const climbs = memoryClimbRepository([{ ...hill, groupId: 'c1' }, again]);
+		expect(await getClimbTimes(dependencies({ climbs }))('group:c1')).toEqual(
+			ok([
+				{ id: 'c2', activityId: 'activity-2', dateMs: 3000, ms: 70_000, late: false },
+				{ id: 'c1', activityId: null, dateMs: 1000, ms: null, late: false }
+			])
+		);
+	});
+
+	it('reports what it cannot read instead of an empty list', async () => {
+		const blocked = async () => {
+			throw Error('blocked');
+		};
+		const trackStarts = { starts: async () => err('no dates') };
+		const recordings = { summaries: blocked };
+		expect(await getClimbAtlas(dependencies({ trackStarts }))()).toEqual(err('no dates'));
+		expect(await getClimbTimes(dependencies({ trackStarts }))('osm:paterberg')).toEqual(
+			err('no dates')
+		);
+		expect((await getClimbTimes(dependencies({ recordings }))('osm:paterberg')).ok).toBe(false);
+		const climbs = { ...memoryClimbRepository(), get: blocked, outlines: blocked, list: blocked };
+		expect((await getClimbAtlas(dependencies({ climbs }))()).ok).toBe(false);
+		const tracks = memoryTrackRepository();
+		expect((await getClimbHeights({ climbs, tracks })('c1')).ok).toBe(false);
+		expect(await getClimbHeights({ climbs: memoryClimbRepository(), tracks })('c1')).toEqual(
+			ok(null)
+		);
+	});
+
+	it('gives the land as the catalog has it', async () => {
+		expect(await getClimbGround(memoryClimbAtlas(ok([])))()).toEqual(
+			await memoryClimbAtlas(ok([])).ground()
+		);
 	});
 });
 

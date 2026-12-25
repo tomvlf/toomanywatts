@@ -76,6 +76,20 @@
 	}
 </script>
 
+{#snippet row(time: ClimbTime)}
+	{@const { dateMs, ms, late } = time}
+	<span>{formatDate(dateMs)}</span>
+	<i class:gold={isBest(time)}>
+		{#if !late && ms !== null}<s style:width="{(ms / slowest) * 100}%"></s>{/if}
+	</i>
+	<b>{clock(ms)}</b>
+	<small>
+		{#if isBest(time)}Best{:else if late}Joined late{:else if ms !== null && climb.bestMs !== null}+{clock(
+				ms - climb.bestMs
+			)}{/if}
+	</small>
+{/snippet}
+
 <Sheet title={nameOf(climb)} open inAddress {onclose}>
 	{#if climb.side || climb.area}
 		<p class="where">{[climb.side, climb.area?.name].filter(Boolean).join(', ')}</p>
@@ -153,24 +167,15 @@
 		{#if times && !times.ok}<p role="alert">{times.error}</p>{/if}
 		<ol class="times">
 			{#each list as time (time.id)}
-				{@const { dateMs, ms, late, activityId } = time}
+				{@const { activityId } = time}
 				<li>
-					<svelte:element
-						this={activityId ? 'a' : 'div'}
-						class="time"
-						href={activityId ? resolve('/activity/[id]', { id: activityId }) : undefined}
-					>
-						<span>{formatDate(dateMs)}</span>
-						<i class:gold={isBest(time)}>
-							{#if !late && ms !== null}<s style:width="{(ms / slowest) * 100}%"></s>{/if}
-						</i>
-						<b>{clock(ms)}</b>
-						<small>
-							{#if isBest(time)}Best{:else if late}Joined late{:else if ms !== null && climb.bestMs !== null}+{clock(
-									ms - climb.bestMs
-								)}{/if}
-						</small>
-					</svelte:element>
+					{#if activityId}
+						<a class="time" href={resolve('/activity/[id]', { id: activityId })}>
+							{@render row(time)}
+						</a>
+					{:else}
+						<div class="time">{@render row(time)}</div>
+					{/if}
 				</li>
 			{/each}
 		</ol>
