@@ -2,7 +2,7 @@
 
 /**
  * Bleed state: while a plan shows on the Coach page, the page is full bleed — it fills the
- * screen beside the sidebar, or between the top bar and the tab bar on phones.
+ * screen beside the sidebar, or above the tab bar on phones.
  * The Coach route turns it on and off; the layout only follows it.
  */
 export const bleed = $state({ on: false });

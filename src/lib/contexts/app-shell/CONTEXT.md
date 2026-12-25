@@ -2,7 +2,7 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Shell: the app remains usable in every browser where the static shell works. Check capabilities only for the feature being used: Bluetooth, Serial and Geolocation report unavailable or denied states and keep indoor, simulator and manual fallbacks usable. Navigation is one grouped nav: a fixed dark sidebar on desktop, and below 700px five tabs plus a More sheet (native dialog) holding the other pages, so each link exists once at any width. Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
+Shell: the app remains usable in every browser where the static shell works. Check capabilities only for the feature being used: Bluetooth, Serial and Geolocation report unavailable or denied states and keep indoor, simulator and manual fallbacks usable. Navigation is one grouped nav: a fixed dark sidebar on desktop, and below 700px five tabs plus a More sheet (native dialog) holding the other pages, so each link exists once at any width; phones have no top bar, Home is a tab. Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
 
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry
