@@ -123,7 +123,6 @@ import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/ac
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
 import { workoutTitleReader } from './contexts/coaching/infrastructure/acl/workout-title-reader';
-import { sharedOverview } from './composition/coach-overview';
 import { composeGoalCoaching } from './composition/goal-coaching';
 import { savedWorkouts } from './composition/saved-workouts';
 import type { GoalPlanFormInput } from './contexts/coaching/application/dto';
@@ -439,15 +438,7 @@ async function compose() {
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
-	// Every plan write goes through this repository, so the overview never outlives a change.
-	const loadOverview = bindings.coachOverview;
-	const { plans: planRepository, overview: coachOverview } = sharedOverview(
-		bindings.planRepository,
-		(repo) => loadOverview(repo, container.clock, bus)(),
-		container.clock,
-		5_000
-	);
-	bindings.planRepository = planRepository;
+	const planRepository = bindings.planRepository;
 	// Coaching receives only Analysis and Workouts application query projections.
 	const adaptationEvidenceQuery = bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
 		bindings.recordingRepository,
@@ -1124,8 +1115,7 @@ async function compose() {
 		),
 		/** Summaries of every saved activity for the list, week, month and year views. */
 		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
-		/** Today's plan decision, cached briefly: the Train sheet, shelf and start check all read it. */
-		coachOverview,
+		coachOverview: bindings.coachOverview(bindings.planRepository, container.clock, bus),
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(bindings.planRepository, doneActivities, container.clock),
 		/** The road, today's card and the activities behind them, for one loaded overview. */
