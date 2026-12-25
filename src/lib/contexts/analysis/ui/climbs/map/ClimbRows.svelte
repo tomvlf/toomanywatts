@@ -53,7 +53,7 @@
 					<small>{factsOf(climb)}</small>
 				</span>
 				{#if climb.rides}
-					<b><span class="visually-hidden">Best </span>{clock(climb.bestMs)}</b>
+					<b><span class="visually-hidden">Best</span> {clock(climb.bestMs)}</b>
 				{/if}
 			</button>
 		</li>

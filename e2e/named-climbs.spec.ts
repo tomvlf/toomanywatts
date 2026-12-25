@@ -58,17 +58,19 @@ test('names a local climb, matches it on every ride and removes the name', async
 	test.setTimeout(120000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/climbs');
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
 	await seedHillRides(page, [
 		{ id: 'hill-ride-a', startAt: 1_700_000_000_000 },
 		{ id: 'hill-ride-b', startAt: 1_700_100_000_000 }
 	]);
 	await page.reload();
 	// One row per hill, however many rides went up it.
-	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
+	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
 	await expect(rows).toHaveCount(1, { timeout: 30000 });
-	await expect(rows.getByRole('cell').nth(5)).toHaveText('2', { timeout: 30000 });
-	await page.getByRole('link', { name: 'Climb 1' }).click();
+	await rows.click();
+	const sheet = page.getByRole('dialog');
+	await expect(sheet.getByRole('listitem')).toHaveCount(2, { timeout: 30000 });
+	await sheet.getByRole('link', { name: 'All numbers' }).click();
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 
 	const form = page.getByRole('region', { name: 'Name this climb' });
@@ -84,15 +86,19 @@ test('names a local climb, matches it on every ride and removes the name', async
 	// The hill's row carries the name, and the named job matched it on both rides.
 	await page.goto('/climbs');
 	await expect(rows).toHaveCount(1);
-	await expect(rows.getByRole('link', { name: 'Testberg' })).toBeVisible();
+	await expect(rows).toContainText('Testberg');
 	await page.goto('/named-climbs');
 	await page.getByLabel('Filter by name').fill('Testberg');
 	const listed = page.getByRole('listitem').filter({ hasText: 'Testberg' });
 	await expect(listed).toContainText(/Ridden\s*2/, { timeout: 30000 });
 
+	// The climb's own sheet renames it and takes the name away again.
 	await page.goBack();
-	await page.getByRole('link', { name: 'Testberg' }).click();
-	await page.getByRole('button', { name: 'Remove name' }).click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Climb 1' })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Name this climb' })).toBeVisible();
+	await rows.click();
+	await sheet.getByLabel('Name').fill('Proefberg');
+	await sheet.getByRole('button', { name: 'Save name' }).click();
+	await expect(page.getByRole('dialog', { name: 'Proefberg' })).toBeVisible();
+	await sheet.getByRole('button', { name: 'Remove name' }).click();
+	await expect(page.getByRole('dialog', { name: 'Unnamed climb' })).toBeVisible();
+	await expect(sheet.getByLabel('Name')).toHaveValue('');
 });

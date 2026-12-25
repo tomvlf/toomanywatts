@@ -231,37 +231,26 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 }) => {
 	await page.goto('/climbs');
 	// The app creates its database during its first data load; wait for that to finish.
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
 	await seedTracks(page, [
 		{ id: 'climb-ride', sport: 'ride', points: climbingRide(1_700_000_000_000) }
 	]);
 	await page.reload();
 
-	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
+	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
 	await expect(rows).toHaveCount(1);
 	// Best time is the ascent's own first-to-last-fix time: the 4940 m climb at 10 m/s,
 	// one fix a second, not the whole 561-second ride. One ascent is a measured time.
-	await expect(rows.getByRole('cell')).toHaveText([
-		'Climb 1',
-		'Cat 3',
-		'4940 m',
-		'296 m',
-		'6.0%',
-		'1',
-		'8:13'
-	]);
-	// The stats strip leads the page with the same climb's totals.
-	const overview = page.getByLabel('Detected climbs overview');
-	await expect(overview).toContainText(/Climbs\s*1/);
-	await expect(overview).toContainText(/Total gain\s*296 m/);
-	await expect(overview).toContainText(/Longest\s*4\.9 km/);
-	await expect(overview).toContainText(/Hardest category\s*Cat 3/);
-	await expect(page.getByRole('img', { name: /Map of the detected climbs/ })).toHaveAttribute(
-		'data-markers',
-		'1'
-	);
+	await expect(rows).toHaveText(/Unnamed climb\s*4\.9 km, 6\.0%\s*Best 8:13/);
+	// The sheet draws the hill from the ride's own altitude and carries the same numbers.
+	await rows.click();
+	const sheet = page.getByRole('dialog', { name: 'Unnamed climb' });
+	await expect(sheet).toContainText(/Length\s*4\.9 km\s*Up\s*296 m\s*Average\s*6\.0%/);
+	const hill = sheet.getByRole('slider', { name: 'Along the climb' });
+	await hill.press('End');
+	await expect(hill).toHaveAttribute('aria-valuetext', '4.9 km, 6%, 293 m high');
 	// The detail page carries the rest of the known answer.
-	await rows.getByRole('link', { name: 'Climb 1' }).click();
+	await sheet.getByRole('link', { name: 'All numbers' }).click();
 	await expect(page.getByLabel('Climb summary')).toContainText(/FIETS\s*1\.8/);
 });
 
@@ -280,7 +269,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 	});
 	await page.goto('/climbs');
 	// The app creates its database during its first data load; wait for that to finish.
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
 	await seedTracks(page, [
 		{ id: 'ride-a', sport: 'ride', points: climbingRide(1_700_000_000_000) },
 		{ id: 'ride-b', sport: 'ride', points: climbingRide(1_700_100_000_000) }
@@ -289,17 +278,15 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 
 	// A hill ridden twice is one row: it counts both ascents and shows the fastest ascent's
 	// own time, never the ride's duration (9:20 min).
-	const rows = page.getByRole('table', { name: /Detected climbs/ }).locator('tbody tr');
+	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
 	await expect(rows).toHaveCount(1);
-	await expect(rows.getByRole('cell')).toHaveText([
-		'Climb 1',
-		'Cat 3',
-		'4940 m',
-		'296 m',
-		'6.0%',
-		'2',
-		'8:13'
-	]);
+	await expect(rows).toContainText('8:13');
+	await rows.click();
+	const times = page.getByRole('dialog', { name: 'Unnamed climb' }).getByRole('listitem');
+	await expect(times).toHaveCount(2);
+	await expect(times).toContainText(['8:13', '8:13']);
+	await page.goBack();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 
 	await openSettings(page, 'climbs');
 	const downloaded = page.waitForEvent('download');
@@ -1029,7 +1016,7 @@ test('a run stored by an earlier version, one reading every 4 s, is analyzed aga
 	page
 }) => {
 	await page.goto('/climbs');
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
 	const start = Date.UTC(2026, 5, 10, 8);
 	// Half an hour at 4 m/s on the level, with a ten-minute stop halfway.
 	const points = Array.from({ length: 451 }, (_, i) => ({
@@ -1131,7 +1118,7 @@ test('rides scored by an earlier version get their heart rate load from resting 
 	page
 }) => {
 	await page.goto('/climbs');
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
