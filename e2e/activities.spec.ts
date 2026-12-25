@@ -338,3 +338,61 @@ test('the year heatmap fits the width from phone to desktop, with nearest-day ta
 	await page.mouse.click(box.x + box.width / 2, box.y + box.height + Math.max(0.2, gap / 3));
 	await expect(cell).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('Back from an activity restores the filters, the order and the place in a long list', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/activities');
+	await expect(page.getByText('No activities yet.')).toBeVisible();
+	const start = (await page.evaluate(noon('2025-01-01'))) as number;
+	await seedRecordings(
+		page,
+		Array.from({ length: 260 }, (_, day) => ({
+			id: `r${day}`,
+			name: day % 26 ? `Loop ${String(day).padStart(3, '0')}` : `Other ${day}`,
+			sport: 'ride',
+			recordedAt: start + day * 86_400_000,
+			durationMinutes: 60,
+			tss: 50
+		}))
+	);
+	await page.reload();
+	const rows = page.getByRole('region', { name: 'Activities' }).locator('tbody tr');
+	const title = page.getByRole('columnheader', { name: 'Title' });
+	const chip = page.getByRole('button', { name: /^Search: loop/ });
+	await page.getByRole('button', { name: 'Customize', exact: true }).click();
+	await page.getByRole('dialog').getByRole('searchbox', { name: 'Search' }).fill('loop');
+	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+	await title.getByRole('button').click();
+	await page.getByRole('button', { name: 'Show more (150 left)' }).click();
+	await expect(rows).toHaveCount(200);
+
+	const link = rows.nth(170).getByRole('link');
+	await link.scrollIntoViewIfNeeded();
+	const name = await link.textContent();
+	const before = await page.evaluate(() => scrollY);
+	await link.click();
+	await expect(page).toHaveURL(/\/activity\//);
+	// What the rider typed stays out of the address.
+	await page.goBack();
+	await expect(page).toHaveURL(/\/activities\?(?!.*loop)/);
+	await expect(chip).toBeVisible();
+	await expect(title).toHaveAttribute('aria-sort', 'ascending');
+	await expect(rows).toHaveCount(200);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(before);
+	await expect(rows.nth(170).getByRole('link')).toHaveText(name!);
+	await expect(link).toBeInViewport();
+
+	// Other filters start the list at its first page; the tab opens it fresh.
+	await chip.click();
+	await expect(rows).toHaveCount(100);
+	await rows.first().getByRole('link').click();
+	await expect(page).toHaveURL(/\/activity\//);
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: 'Activities' })
+		.click();
+	await expect(rows).toHaveCount(100);
+	await expect(title).not.toHaveAttribute('aria-sort', /./);
+});

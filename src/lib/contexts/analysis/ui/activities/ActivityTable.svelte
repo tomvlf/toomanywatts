@@ -5,40 +5,43 @@
 	import SportIcon from './SportIcon.svelte';
 	import {
 		DEFAULT_COLUMNS,
+		LIST_START,
+		PAGE_ROWS,
 		activityTitle,
 		columnTotals,
 		formatCell,
+		rowsShown,
 		sortActivities,
 		visibleColumns,
 		type Column,
-		type ColumnKey
+		type ColumnKey,
+		type ListPlace
 	} from './activity-list';
 
 	/**
 	 * Sortable activity table: the title links to the detail page, missing values show `--`
 	 * and sort last in either direction, and a totals row sums every measured value of all
-	 * rows, shown or not. Rows render in pages of 100 so a long history stays cheap.
+	 * rows, shown or not. Rows render in pages of 100 so a long history stays cheap. The page
+	 * around it keeps `place`, so Back can return to it.
 	 */
 	let {
 		items,
 		label,
-		columns = DEFAULT_COLUMNS
+		columns = DEFAULT_COLUMNS,
+		filters = '',
+		place = $bindable(LIST_START)
 	}: {
 		items: readonly ActivityListItemDto[];
 		label: string;
 		columns?: readonly ColumnKey[];
+		/** Names the filters that chose `items`; under other ones the list starts over. */
+		filters?: string;
+		place?: ListPlace;
 	} = $props();
 
-	const PAGE = 100;
-
-	let sortKey = $state<ColumnKey>('date');
-	let descending = $state(true);
-	let shown = $state(PAGE);
-
-	$effect(() => {
-		void items;
-		shown = PAGE;
-	});
+	const sortKey = $derived(place.sortKey);
+	const descending = $derived(place.descending);
+	const shown = $derived(rowsShown(place, filters));
 
 	const visible = $derived(visibleColumns(columns));
 	const rows = $derived(sortActivities(items, sortKey, descending));
@@ -47,11 +50,7 @@
 
 	/** A new column starts with the largest or latest value; repeating reverses it. */
 	function sort(key: ColumnKey) {
-		if (key === sortKey) descending = !descending;
-		else {
-			sortKey = key;
-			descending = key !== 'title';
-		}
+		place = { ...place, sortKey: key, descending: key === sortKey ? !descending : key !== 'title' };
 	}
 
 	const shortDate = (time: number) =>
@@ -169,7 +168,11 @@
 		</table>
 	</div>
 	{#if rows.length > shown}
-		<button type="button" class="more" onclick={() => (shown += PAGE)}>
+		<button
+			type="button"
+			class="more"
+			onclick={() => (place = { ...place, filters, shown: shown + PAGE_ROWS })}
+		>
 			Show more ({rows.length - shown} left)
 		</button>
 	{/if}

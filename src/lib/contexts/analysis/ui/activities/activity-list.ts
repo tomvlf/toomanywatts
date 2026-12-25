@@ -173,6 +173,30 @@ export const NO_FILTERS: ListFilters = {
 	minElevation: null
 };
 
+/** How far a reader is in the list: its order, and the rows shown for one set of filters. */
+export type ListPlace = Readonly<{
+	sortKey: ColumnKey;
+	descending: boolean;
+	shown: number;
+	/** The filters `shown` counts for; under other filters the list starts at its first page. */
+	filters: string;
+}>;
+
+/** Rows per page of the table. */
+export const PAGE_ROWS = 100;
+
+/** Latest first, one page. */
+export const LIST_START: ListPlace = {
+	sortKey: 'date',
+	descending: true,
+	shown: PAGE_ROWS,
+	filters: ''
+};
+
+/** Rows to show under these filters. */
+export const rowsShown = (place: ListPlace, filters: string) =>
+	place.filters === filters ? place.shown : PAGE_ROWS;
+
 /** How many list filters are active, for the drawer button. */
 export function activeFilterCount(filters: ListFilters): number {
 	return [

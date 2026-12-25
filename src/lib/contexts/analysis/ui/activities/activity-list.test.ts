@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
 import {
+	LIST_START,
 	NO_FILTERS,
+	PAGE_ROWS,
 	activeFilterCount,
 	activityTitle,
 	clock,
@@ -10,6 +12,7 @@ import {
 	filterActivities,
 	formatCell,
 	parseColumns,
+	rowsShown,
 	sortActivities,
 	visibleColumns,
 	DEFAULT_COLUMNS
@@ -184,5 +187,14 @@ describe('columns', () => {
 		expect(parseColumns('not json')).toEqual([...DEFAULT_COLUMNS]);
 		expect(parseColumns(null)).toEqual([...DEFAULT_COLUMNS]);
 		expect(parseColumns('{}')).toEqual([...DEFAULT_COLUMNS]);
+	});
+});
+
+describe('place in the list', () => {
+	it('counts the rows shown only for the filters they were shown under', () => {
+		const further = { ...LIST_START, filters: 'ride', shown: 300 };
+		expect(rowsShown(further, 'ride')).toBe(300);
+		expect(rowsShown(further, 'run')).toBe(PAGE_ROWS);
+		expect(rowsShown(LIST_START, 'ride')).toBe(PAGE_ROWS);
 	});
 });

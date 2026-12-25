@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application, bus } from '$lib/composition';
 	import { SPORTS } from '$lib/shared-kernel/sports';
@@ -21,11 +21,13 @@
 	import {
 		COLUMNS,
 		DEFAULT_COLUMNS,
+		LIST_START,
 		NO_FILTERS,
 		activeFilterCount,
 		filterActivities,
 		type ColumnKey,
-		type ListFilters
+		type ListFilters,
+		type ListPlace
 	} from './activities/activity-list';
 	import MonthList from './activities/MonthList.svelte';
 	import { yearSummary } from './activities/month-summary';
@@ -41,8 +43,8 @@
 
 	/**
 	 * Every saved activity as a list, a year of month totals, or a year heatmap shaded by
-	 * load, time or count. Reads stored summaries only; view, day and metric live in the URL so
-	 * returning from an activity restores the same period.
+	 * load, time or count. Reads stored summaries only. View, day, metric and columns live in the URL;
+	 * the filters and the place in the list do not, and Back restores them from a snapshot.
 	 */
 	type View = 'list' | 'month' | 'year';
 	const VIEWS: readonly [View, string][] = [
@@ -64,6 +66,12 @@
 	);
 	let sport = $state('all');
 	let filters = $state<ListFilters>({ ...NO_FILTERS });
+	let place = $state.raw<ListPlace>(LIST_START);
+	/** Back restores the last question; it holds what the rider typed, so it stays out of the URL. */
+	snapshot({
+		capture: () => ({ sport, filters: $state.snapshot(filters), place }),
+		restore: (before) => ({ sport, filters, place } = before)
+	});
 	/** Shown columns; only a choice that differs from the default goes into the address. */
 	let columns = $state<ColumnKey[]>(
 		initialColumns === null
@@ -354,7 +362,13 @@
 						: ''}
 				</p>
 				{#if listItems.length}
-					<ActivityTable items={listItems} label="Activities" {columns} />
+					<ActivityTable
+						items={listItems}
+						label="Activities"
+						{columns}
+						filters={JSON.stringify([sport, filters])}
+						bind:place
+					/>
 				{:else}
 					<p>
 						No matches.
