@@ -20,7 +20,8 @@ restore of a file from before the split stores its inline samples apart as well.
 `analysis-008` (v20) clears `analysis.segments` and deletes the `terrain:` job keys without
 reading rows, so the analysis queue rebuilds the segment ledger after the matching fix.
 `analysis-009` (v21) also clears `analysis.climbs`, so climbs are grouped again by their own
-paths instead of by the whole-ride segment they lay on.
+paths instead of by the whole-ride segment they lay on. `analysis-016` (v33) clears the same
+three again for the December 2026 detection and grouping rules.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
 

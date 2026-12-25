@@ -53,6 +53,7 @@ function storedClimb(
 	return {
 		id: `${trackId}:${climb.start}-${climb.end}`,
 		trackId,
+		...(climb.faint ? { faint: true as const } : {}),
 		elapsedMs: elapsed > 0 ? elapsed : null,
 		startIdx: climb.start,
 		endIdx: climb.end,

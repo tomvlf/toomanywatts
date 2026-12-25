@@ -185,11 +185,17 @@ it('sends stored climbs once, then only new ones, and resends a re-analyzed trac
 		{ add: [], remove: ['c:0-59'] },
 		{ add: ['c:0-59'], remove: [] }
 	]);
-	// Only geometry and group cross, never times or stats.
+	// Only the shape and group cross, never times or other stats.
 	const first = spawned[0].messages.find(
 		(m) => (m as { kind: string }).kind === 'climb-sync'
 	) as unknown as KnownClimbSync;
-	expect(first.add[0]).toEqual({ id: 'a:0-59', trackId: 'a', groupId: 'g', polyline: path });
+	expect(first.add[0]).toEqual({
+		id: 'a:0-59',
+		trackId: 'a',
+		groupId: 'g',
+		gain: 20,
+		polyline: path
+	});
 });
 
 it('rebuilds the worker from stored group IDs after a bridge merges climbs', async () => {

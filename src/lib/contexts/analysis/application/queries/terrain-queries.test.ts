@@ -216,6 +216,35 @@ it('counts each climb by its own ascents, not by how often its route was ridden'
 	expect(counts.get('h2-0')).toBe(70);
 });
 
+it('counts a faint ascent only on a hill another ride measured in full', async () => {
+	const rows: StoredClimb[] = [
+		{ ...climb('full', 't1'), groupId: 'hill', elapsedMs: 200_000 },
+		{ ...climb('faint', 't2'), groupId: 'hill', faint: true, lengthM: 490, elapsedMs: 180_000 },
+		{ ...climb('bump', 't3'), groupId: 'bump', faint: true, elapsedMs: 100_000 }
+	];
+	const climbs = memoryClimbRepository(rows);
+	const listed = await getClimbs({ climbs })();
+	expect(listed).toMatchObject({
+		ok: true,
+		value: [{ id: 'full', groupId: 'hill', timesClimbed: 2, bestTimeMs: 180_000 }]
+	});
+	expect(listed.ok && listed.value).toHaveLength(1);
+	const read = await readClimbs(climbs)();
+	expect(read.ok && read.value.map(({ id }) => id)).toEqual(['full', 'faint']);
+});
+
+it('takes no best time from an ascent joined partway up', async () => {
+	const climbs = memoryClimbRepository([
+		{ ...climb('a', 't1'), groupId: 'hill', lengthM: 1_000, elapsedMs: 300_000 },
+		{ ...climb('b', 't2'), groupId: 'hill', lengthM: 1_010, elapsedMs: 290_000 },
+		{ ...climb('c', 't3'), groupId: 'hill', lengthM: 600, elapsedMs: 150_000 }
+	]);
+	expect(await getClimbs({ climbs })()).toMatchObject({
+		ok: true,
+		value: [{ id: 'a', timesClimbed: 3, bestTimeMs: 290_000 }]
+	});
+});
+
 it('returns climb detail context and the overview rows', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),

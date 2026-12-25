@@ -94,6 +94,8 @@ export function terrainInWorker(deps: {
 						id: climb.id,
 						trackId: climb.trackId,
 						...(climb.groupId ? { groupId: climb.groupId } : {}),
+						...(climb.faint ? { faint: true } : {}),
+						gain: climb.gain,
 						polyline: climb.polyline
 					});
 			}

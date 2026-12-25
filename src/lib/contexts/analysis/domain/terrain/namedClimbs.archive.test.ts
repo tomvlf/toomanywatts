@@ -238,14 +238,18 @@ it.skipIf(!archive)(
 		for (const entry of openArchive().entries()) {
 			if (!entry.ok) continue;
 			const points = pointsOf(entry.file);
-			const climbs = detectClimbs(points);
-			if (!climbs.ok) throw new Error(`${entry.filename}: ${climbs.error}`);
+			const found = detectClimbs(points);
+			if (!found.ok) throw new Error(`${entry.filename}: ${found.error}`);
+			const climbs = { value: found.value.filter((climb) => !climb.faint) };
 			if (!climbs.value.length) continue;
 			rides++;
 			detected += climbs.value.length;
 			const passes = matchNamedClimbs(points, catalog);
 			const paths = climbs.value.map((climb) => climbPath(points, climb));
-			const grouping = index.group(paths, entry.filename);
+			const grouping = index.group(
+				climbs.value.map(({ gain, faint }, i) => ({ polyline: paths[i], gain, faint })),
+				entry.filename
+			);
 			for (const { from, to } of grouping.merges) parent.set(root(from), root(to));
 			const ids: string[] = [];
 			climbs.value.forEach((climb, i) => {
@@ -254,7 +258,7 @@ it.skipIf(!archive)(
 				const groupId =
 					ref && 'group' in ref ? root(ref.group) : ref && 'sameAs' in ref ? ids[ref.sameAs] : id;
 				ids.push(groupId);
-				index.add({ id, trackId: entry.filename, groupId, polyline: paths[i] });
+				index.add({ id, trackId: entry.filename, groupId, polyline: paths[i], gain: climb.gain });
 				const group = groups.get(groupId) ?? { ascents: [], named: 0 };
 				groups.set(groupId, group);
 				if (named(climb, passes)) group.named++;

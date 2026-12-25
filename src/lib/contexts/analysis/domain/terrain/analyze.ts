@@ -76,7 +76,7 @@ export function analyzeTrackTerrain(
 						const point = points[i];
 						if (point) path.push({ lat: point.lat, lng: point.lng });
 					}
-					return path;
+					return { polyline: path, gain: climb.gain, faint: climb.faint };
 				}),
 				trackId
 			)

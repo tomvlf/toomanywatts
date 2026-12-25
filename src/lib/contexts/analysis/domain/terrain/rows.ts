@@ -12,6 +12,11 @@ export type StoredClimb = Readonly<{
 	 * Absent on rows from before schema v21, which are rebuilt by re-analysis.
 	 */
 	groupId?: ID;
+	/**
+	 * Just under a detection floor on this ride: an ascent only when its group also holds a
+	 * climb that is not faint (see `measuredClimbs`).
+	 */
+	faint?: true;
 	/** Time from the climb's first to last fix, or null when the fixes carry no time. */
 	elapsedMs?: number | null;
 	/** Inclusive fix indexes in the saved track's flattened point stream. */
@@ -33,6 +38,18 @@ export type StoredClimb = Readonly<{
 	/** Capped path for the map and the profile brackets. */
 	polyline: readonly LatLng[];
 }>;
+
+/** The group a stored climb belongs to; rows from before grouping stand alone. */
+export const climbGroupId = (climb: StoredClimb): ID => climb.groupId ?? climb.id;
+
+/**
+ * The climbs to show and count. A faint climb counts once any ride measured its hill in
+ * full; until then it is only kept as evidence, so no hill under the floors is listed.
+ */
+export function measuredClimbs(rows: readonly StoredClimb[]): StoredClimb[] {
+	const hills = new Set(rows.filter((row) => !row.faint).map(climbGroupId));
+	return rows.filter((row) => hills.has(climbGroupId(row)));
+}
 
 /** One ride's contribution to a segment, kept once per track. */
 export type SegmentRide = Readonly<{
