@@ -1,0 +1,421 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>One big answer</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Schibsted Grotesk';
+				--big: 'Big Shoulders Display', Impact, sans-serif;
+				--bg: #171310;
+				--text: #fff;
+				--muted: #c9c0b8;
+				--soft: #2a2420;
+				--accent: #fff;
+				--on-accent: #171310;
+				--focus: #fff;
+				--field: #fff;
+				--on-field: #171310;
+				--nav: #171310;
+				--on-nav: #c9c0b8;
+				--here: #fff;
+				--lift: 84px;
+			}
+			.c0 {
+				--c: #ff5a36;
+				--i: #230600;
+				--s: #ff9478;
+				--k: #fff3d6;
+			}
+			.c1 {
+				--c: #ffc21a;
+				--i: #261a00;
+				--s: #ffdf80;
+				--k: #d42a12;
+			}
+			.c2 {
+				--c: #2fb7a3;
+				--i: #00211c;
+				--s: #86dccf;
+				--k: #fff3c4;
+			}
+			.c3 {
+				--c: #f4b6d2;
+				--i: #33061d;
+				--s: #fbdcea;
+				--k: #d3173f;
+			}
+			.c4 {
+				--c: #7ab8ff;
+				--i: #041c3a;
+				--s: #b9dafe;
+				--k: #fff06b;
+			}
+			.c5 {
+				--c: #f3ead6;
+				--i: #2a1d08;
+				--s: #dccfae;
+				--k: #ff5a36;
+			}
+			body {
+				height: 100dvh;
+				overflow: hidden;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+			}
+			.wall {
+				flex: 1;
+				overflow-y: auto;
+				overscroll-behavior: contain;
+			}
+			.band {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 1rem;
+				width: 100%;
+				min-height: 104px;
+				padding: 1rem var(--pad);
+				background: var(--c);
+				color: var(--i);
+				font: 800 2.125rem/0.98 var(--big);
+				letter-spacing: -0.005em;
+				text-align: left;
+				text-wrap: balance;
+			}
+			.band em {
+				font-style: normal;
+				font-size: 1.375rem;
+				font-weight: 800;
+				padding: 0.35rem 0.8rem;
+				border-radius: 99px;
+				background: var(--i);
+				color: var(--c);
+				white-space: nowrap;
+			}
+			.band:focus-visible,
+			.poster :focus-visible {
+				outline-color: var(--i);
+				outline-offset: -6px;
+			}
+			.dock {
+				--accent: #171310;
+				--on-accent: #fff;
+				padding: 0.7rem var(--pad);
+				background: var(--bg);
+			}
+			.dock .box .round {
+				background: #171310;
+				color: #fff;
+			}
+			.poster {
+				position: fixed;
+				z-index: 30;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				overflow-y: auto;
+				background: var(--c);
+				color: var(--i);
+				--p1: var(--i);
+				--p2: var(--s);
+				--p3: var(--k);
+				--on-p3: var(--i);
+				--accent: var(--i);
+				--on-accent: var(--c);
+				--quiet: var(--s);
+				--on-quiet: var(--i);
+				--tool: var(--s);
+				--on-tool: var(--i);
+				--dim: var(--i);
+				--text: var(--i);
+				--easy: var(--s);
+				--hard: var(--k);
+				--long: var(--i);
+				--run: var(--s);
+				animation: open 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+			}
+			@keyframes open {
+				from {
+					clip-path: inset(var(--from, 40%) 0 var(--to, 45%) 0);
+				}
+				to {
+					clip-path: inset(0);
+				}
+			}
+			.top {
+				display: flex;
+				align-items: center;
+				gap: 0.9rem;
+				padding: 0.75rem var(--pad);
+				font-weight: 650;
+				font-size: 1.0625rem;
+				line-height: 1.2;
+			}
+			.art {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				gap: 1.25rem;
+				padding: 0 var(--pad) 1rem;
+			}
+			.word {
+				font: 900 clamp(4.5rem, var(--fit, 30vw), 11rem) / 0.82 var(--big);
+				letter-spacing: -0.015em;
+			}
+			.word.wait {
+				animation: breathe 0.7s ease-in-out infinite alternate;
+			}
+			@keyframes breathe {
+				from {
+					opacity: 1;
+				}
+				to {
+					opacity: 0.35;
+				}
+			}
+			.strip b,
+			.strip small {
+				font-variant-numeric: normal;
+			}
+			.art .strip {
+				--strip: clamp(90px, 20vh, 200px);
+			}
+			.art h2 {
+				font-size: 1.5rem;
+				font-weight: 700;
+				line-height: 1.2;
+				letter-spacing: -0.02em;
+			}
+			.art p {
+				font-size: 1.0625rem;
+				max-width: 58ch;
+			}
+			.art .check {
+				display: flex;
+				gap: 0.4rem;
+				align-items: center;
+				font-weight: 700;
+			}
+			.words {
+				display: grid;
+				gap: 0.6rem;
+				justify-items: start;
+			}
+			.poster .acts {
+				padding: 0 var(--pad) 1rem;
+			}
+			.more {
+				margin-top: auto;
+			}
+			.more .band {
+				min-height: 72px;
+				font-size: 1.625rem;
+			}
+			@media (min-width: 900px) {
+				.wall {
+					display: grid;
+					grid-template-columns: repeat(3, 1fr);
+					grid-auto-rows: minmax(0, 1fr);
+				}
+				.band {
+					align-content: space-between;
+					align-items: start;
+					grid-template-columns: 1fr;
+					padding: 1.75rem;
+					font-size: clamp(2.5rem, 3.6vw, 4.25rem);
+					min-height: 200px;
+				}
+				.band em {
+					justify-self: start;
+					font-size: 1.75rem;
+				}
+				.poster {
+					left: var(--side);
+				}
+				.art {
+					display: grid;
+					grid-template: 1fr auto auto 1fr / 1fr 1fr;
+					column-gap: 5vw;
+					padding: 0 5vw;
+					align-items: center;
+				}
+				.word {
+					grid-area: 2 / 1;
+					font-size: clamp(7rem, calc(var(--fit) * 0.42), 17rem);
+				}
+				.words {
+					grid-area: 3 / 1;
+				}
+				.art .pic,
+				.fig {
+					grid-area: 1 / 2 / 5 / 3;
+				}
+				.fig .strip {
+					--strip: 46vh;
+				}
+				.poster .acts {
+					padding: 0 5vw 2rem;
+					max-width: 40rem;
+				}
+				.more {
+					display: grid;
+					grid-template-columns: 1fr 1fr;
+				}
+				.more .band {
+					min-height: 110px;
+					font-size: 2.25rem;
+				}
+				.top {
+					padding: 1.5rem 5vw 0;
+					font-size: 1.25rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.band {
+					min-height: 88px;
+					font-size: 1.875rem;
+				}
+				.word {
+					font-size: clamp(4rem, calc(var(--fit) * 0.8), 8rem);
+				}
+				.art .pic {
+					max-height: 130px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main">
+			<h1 class="sr">Ask</h1>
+			<div class="wall" id="wall"></div>
+			<div class="dock" id="dock"></div>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, html, esc, icon } = A;
+				const WALL = ['ready', 'away', 'fade', 'tired', 'eat', 'fitter', 'short', 'ftp', 'form'];
+				const COLOR = Object.fromEntries(WALL.map((id, i) => [id, [4, 0, 1, 2, 5, 3, 1, 4, 0][i]]));
+				const known = {};
+				let run = 0,
+					last;
+				Object.assign(COLOR, { next: 2, toohard: 0, climb: 3, today: 4, great: 1 });
+				const color = (id) => COLOR[id] ?? 5;
+				const band = (id) =>
+					`<button type="button" class="band c${color(id)}" data-q="${id}"><span>${A.label(id)}</span>${known[id] ? `<em>${known[id]}</em>` : ''}</button>`;
+				function wall() {
+					const y = $('#wall').scrollTop;
+					$('#wall').innerHTML = WALL.map(band).join('');
+					$('#wall').scrollTop = y;
+					const stop = A.blocked(wall);
+					$('#dock').replaceChildren(
+						stop ??
+							html(
+								`<form class="box"><input id="q" aria-label="Your question" placeholder="Ask anything" autocomplete="off" maxlength="300"><button class="round" aria-label="Send">${icon('send')}</button></form>`
+							)
+					);
+				}
+				function shut() {
+					run++;
+					$('.poster')?.remove();
+					$('#main').inert = false;
+					wall();
+					$(`[data-q="${last}"]`)?.focus({ preventScroll: true });
+				}
+				const fit = (word) => `--fit:${Math.min(44, 165 / Math.max(3, word.length))}vw`;
+				async function open(a, id, from) {
+					if (!A.ready(() => (wall(), open(a, id, from)))) return;
+					const mine = ++run;
+					const old = $('.poster');
+					last ??= id;
+					if (!old) last = id;
+					const p = html(
+						`<section class="poster c${color(id)}" role="dialog" aria-modal="true" aria-label="${esc(a.ask)}"><div class="top"><button type="button" class="round" data-shut aria-label="Back">${icon('back')}</button><span>${esc(a.ask)}</span></div><div class="art"><div class="word wait" style="--fit:26vw">…</div><div class="words"><h2 role="status">Reading</h2></div></div></section>`
+					);
+					if (from) {
+						p.style.setProperty('--from', `${Math.max(0, from.top)}px`);
+						p.style.setProperty('--to', `${Math.max(0, innerHeight - from.bottom)}px`);
+					}
+					document.body.append(p);
+					old?.remove();
+					$('#main').inert = true;
+					$('[data-shut]', p).focus({ preventScroll: true });
+					try {
+						if (!known[id])
+							await A.ask(
+								a,
+								(n) => ($('h2', p).textContent = n ? `Reading ${A.low(n)}` : 'Thinking')
+							);
+					} catch {
+						$('.art', p).innerHTML =
+							'<div class="word" style="--fit:26vw">Oops</div><div class="words"><h2>Mistral didn’t answer</h2></div>';
+						p.append(
+							html('<div class="acts"><button type="button" class="go">Try again</button></div>')
+						);
+						$('.go', p).onclick = () => open(a, id);
+						return;
+					}
+					if (mine !== run) return;
+					if (a.id !== 'unknown') known[id] = a.word;
+					$('.art', p).innerHTML =
+						`<div class="word" style="${fit(a.word)}">${a.word}</div>${a.change ? `<div class="fig">${A.strip(A.after(a.change))}</div>` : A.pic(a.pic)}<div class="words"><h2>${a.short}</h2><p>${a.text}${a.unsure ? ` ${a.unsure}` : ''}</p>${a.change ? `<p class="check">${icon('check', 20, 3)}${a.check}</p>` : ''}${A.usedLine(a)}</div>`;
+					$('[data-used]', p)?.addEventListener('click', () => A.usedSheet(a));
+					if (a.change) {
+						const acts = html(
+							'<div class="acts"><button type="button" class="go" data-keep>Change my week</button><button type="button" class="go quiet" data-shut>No</button></div>'
+						);
+						p.append(acts);
+						$('[data-keep]', acts).onclick = () => {
+							A.keep(a);
+							const before = known[id];
+							known[id] = 'Changed';
+							shut();
+							A.toast('Week changed', 'Undo', () => {
+								A.undo();
+								known[id] = before;
+								wall();
+							});
+						};
+					} else
+						p.append(
+							html(
+								`<div class="more">${a.next
+									.filter((n) => color(n) !== color(id))
+									.slice(0, 2)
+									.map(band)
+									.join('')}</div>`
+							)
+						);
+				}
+				document.addEventListener('click', (e) => {
+					const b = e.target.closest('[data-q]');
+					if (b) open(A.get(b.dataset.q), b.dataset.q, b.getBoundingClientRect());
+					else if (e.target.closest('[data-shut]')) shut();
+				});
+				document.addEventListener(
+					'keydown',
+					(e) => e.key === 'Escape' && $('.poster') && !$('dialog[open]') && shut()
+				);
+				document.addEventListener('submit', (e) => {
+					e.preventDefault();
+					const a = A.understand($('#q').value);
+					if (a.ask) open(a, `own:${a.ask}`);
+				});
+				A.nav('coach');
+				wall();
+			}
+		</script>
+	</body>
+</html>
