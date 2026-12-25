@@ -214,6 +214,15 @@ globalThis.W = (() => {
 				more: placeText(place())
 			};
 		}
+		if (tab === 'bottles') {
+			const [a, b] = [at(T), at(state.k)];
+			const by = Math.round(a.fitness) - Math.round(b.fitness);
+			return {
+				line: `Today or ${than()}`,
+				big: !by ? 'As fit' : by > 0 ? 'Fitter now' : 'Fitter then',
+				more: `Fitness ${round(a.fitness)}, was ${round(b.fitness)}<br>Form ${round(a.form)}, was ${round(b.form)}`
+			};
+		}
 		const e = effort();
 		const [a, b] = ends();
 		const cut = [e.now, e.then].some((s) => s === null || s <= a || s >= b);
@@ -488,42 +497,23 @@ globalThis.W = (() => {
 		const s = (size / 232) * tall(d);
 		return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(50 * s)}" ry="${n1(4 * s)}" fill="#17212b" opacity=".25"/><g transform="translate(${n1(x - 60 * s)} ${n1(y - 232 * s)}) scale(${s})">${bottle(full(d), wave)}</g>`;
 	};
-	/** The year as a shelf: a year ago, every month end and today, each at its own day. */
-	const shelf = (host) => {
-		host.className = 'shelf';
-		const ends = days.filter(
-			(d) => d.i === 0 || d.i === T || (d.i > 14 && A.dateOf(d.i + 1).getUTCDate() === 1)
-		);
-		const draw = () => {
-			const w = host.clientWidth;
-			const high = innerWidth > 999 ? 118 : innerHeight < 700 ? 56 : 68;
-			const x = (i) => (i / T) * w;
-			const near = ends.reduce((a, d) =>
-				Math.abs(d.i - state.k) < Math.abs(a.i - state.k) ? d : a
-			);
-			const size = Math.min(high - 8, (x(26) / 78) * 232);
-			host.innerHTML = `<svg viewBox="0 0 ${w} ${high}" style="height:${high}px" aria-hidden="true">${ends
-				.map((d) => stand(d, x(d.i), high - 7, size, false))
-				.join(
-					''
-				)}<circle cx="${n1(x(state.k))}" cy="${high - 5}" r="6" fill="#17212b" stroke="#fff" stroke-width="2.5"/></svg><p aria-hidden="true">${ends
-				.map((d) => {
-					const name = A.MONTHS[A.dateOf(d.i).getUTCMonth()];
-					return `<span${d === near ? ' class="on"' : ''} style="left:${n1(x(d.i))}px">${name[0]}</span>`;
-				})
-				.join('')}</p>`;
-		};
-		draw();
-		A.slide(host, {
-			count: T + 1,
-			get: () => state.k,
-			set: (v) => setDay(v),
-			label: 'Compare with',
-			text: dayText
-		});
-		host.setAttribute('aria-valuemax', T - 1);
-		listeners.push(draw);
+	const SCENE = {
+		ride: {
+			hill: '#bfdc7c',
+			far: '#8fc46f',
+			ground: '#a6d078',
+			road: '#8b9ba1',
+			marking: '#ffffff',
+			trunk: '#8a6a45',
+			near: '#74b164'
+		},
+		run: { sky: '#9fd8b4', ground: '#7cc79a', track: '#b7a6f0', lane: '#ffffff' }
 	};
+	/** Where Athlete's bottle stands: a forest road for a ride, a track for a run. */
+	const scenery = (w, h) =>
+		(ride() ? Bottle.forestScene : Bottle.trackScene)(w, h)
+			.map((p) => `<path d="${p.d}" fill="${SCENE[A.sport()][p.role]}"/>`)
+			.join('');
 
 	const TABS = () => [
 		['numbers', 'Numbers'],
@@ -531,12 +521,13 @@ globalThis.W = (() => {
 		['long', 'How long']
 	];
 	/** One word pill, the same as Power and Heart rate on Athlete. */
-	const tabs = (host) => {
+	const tabs = (host, more = []) => {
 		host.className = 'seg';
 		host.setAttribute('role', 'tablist');
 		host.setAttribute('aria-label', 'Compare');
+		const list = () => [...TABS(), ...more];
 		const draw = () =>
-			(host.innerHTML = TABS()
+			(host.innerHTML = list()
 				.map(
 					([id, name]) =>
 						`<button type="button" role="tab" data-tab="${id}" aria-selected="${id === state.tab}" tabindex="${id === state.tab ? 0 : -1}">${name}</button>`
@@ -549,11 +540,11 @@ globalThis.W = (() => {
 		};
 		host.onclick = ({ target }) => target.dataset.tab && choose(target.dataset.tab);
 		host.onkeydown = (event) => {
-			const by = { ArrowLeft: 2, ArrowRight: 1 }[event.key];
+			const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
 			if (!by) return;
 			event.preventDefault();
-			const ids = TABS().map(([id]) => id);
-			choose(ids[(ids.indexOf(state.tab) + by) % 3]);
+			const ids = list().map(([id]) => id);
+			choose(ids[(ids.indexOf(state.tab) + by + ids.length) % ids.length]);
 		};
 		draw();
 		listeners.push(draw);
@@ -628,7 +619,7 @@ globalThis.W = (() => {
 		tall,
 		full,
 		stand,
-		shelf,
+		scenery,
 		C,
 		fill,
 		dune,

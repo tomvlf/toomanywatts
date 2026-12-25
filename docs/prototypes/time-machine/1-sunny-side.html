@@ -9,8 +9,9 @@
 		<style>
 			/* The Gran fondo poster's own colors: sunlit dunes for today, their shade for then. */
 			:root {
-				--share: 0.64;
+				--share: 0.62;
 				--on-art: #3a1f0b;
+				--hill: #f0955c;
 			}
 			.art {
 				min-height: 430px;
@@ -34,9 +35,6 @@
 			.pull span:last-child {
 				color: #ffe9c9;
 			}
-			.pull span {
-				line-height: 1.1;
-			}
 			.pull .won {
 				font-size: 1.625rem;
 				font-weight: 800;
@@ -54,79 +52,21 @@
 				font-weight: 650;
 				white-space: nowrap;
 			}
-			/* Fitness is the first number: the bottle is as tall as it, each on its own side. */
 			.who {
 				position: absolute;
-				top: calc(var(--from) - var(--foot));
-				inset-inline: calc(var(--pad) + var(--room));
+				inset: calc(var(--from) - 2.1rem) var(--pad) auto;
 				display: flex;
 				justify-content: space-between;
-				translate: 0 -100%;
-				line-height: 1.15;
-			}
-			.who p {
 				font-weight: 650;
 			}
-			.who p + p {
-				text-align: right;
+			.who > span {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
 			}
-			.who span {
-				display: block;
-				font-size: 1.1875rem;
-				font-weight: 500;
-			}
-			.who .won {
-				font-size: 1.625rem;
-				font-weight: 800;
-				letter-spacing: -0.02em;
-			}
-			.who b {
-				position: absolute;
-				left: 50%;
-				bottom: 0;
+			.name {
+				bottom: 0.9rem;
 				translate: -50%;
-				padding: 0.1rem 0.7rem;
-				border-radius: 99px;
-				background: #fff;
-				color: #17212b;
-				font-size: 0.9375rem;
-				font-weight: 650;
-				line-height: 1.4;
-			}
-			.panel {
-				gap: 0.6rem;
-				padding-top: 0.6rem;
-			}
-			/* The year as Athlete's shelf, on this page's own sand. */
-			.sand {
-				padding: 0.6rem 1.5rem 0.35rem;
-				border-radius: 20px;
-				background: linear-gradient(#ffd08a 45%, #f0955c 45%);
-				color: #3a1f0b;
-			}
-			.shelf {
-				position: relative;
-				cursor: ew-resize;
-			}
-			.shelf svg {
-				width: 100%;
-				overflow: visible;
-			}
-			.shelf p {
-				position: relative;
-				height: 1.5rem;
-				font-size: 0.875rem;
-				font-weight: 550;
-			}
-			.shelf p span {
-				position: absolute;
-				translate: -50%;
-			}
-			.shelf .on {
-				font-weight: 800;
-				text-decoration: underline;
-				text-decoration-thickness: 3px;
-				text-underline-offset: 4px;
 			}
 			.grip {
 				position: absolute;
@@ -162,8 +102,7 @@
 				}
 				.panel {
 					--pad: 1.5rem;
-					gap: 1.25rem;
-					padding-top: 1.5rem;
+					--tall: 190;
 				}
 				.pull li {
 					font-size: 1.75rem;
@@ -175,16 +114,7 @@
 					font-size: 1.125rem;
 				}
 				.who {
-					font-size: 1.375rem;
-				}
-				.who span {
-					font-size: 1.75rem;
-				}
-				.who .won {
-					font-size: 2.5rem;
-				}
-				.who b {
-					font-size: 1.125rem;
+					font-size: 1.25rem;
 				}
 				.spots {
 					display: grid;
@@ -233,7 +163,7 @@
 			<section class="panel">
 				<div id="tabs"></div>
 				<div id="extra"></div>
-				<div class="sand"><div id="year"></div></div>
+				<div id="year"></div>
 				<div id="quick"></div>
 			</section>
 		</main>
@@ -268,13 +198,9 @@
 				/* The road runs between sun and shade, and every number pushes it its own way. */
 				const numbers = () => {
 					const [w, h, low, u] = box();
-					const small = h < 440;
-					const size = w > 700 ? 190 : small ? 84 : 108;
-					const from = low + size + 14 * u;
-					const [fit, ...list] = W.numbers();
+					const from = low + 56 * u;
+					const list = W.numbers();
 					const row = (h - from) / list.length;
-					const pad = w > 700 ? 32 : 20;
-					const half = (size / 232) * 40;
 					const x = (l) => w * (0.5 + (l.by * 0.8) / 100);
 					const way = flow([
 						[w * 0.5, from - 24 * u],
@@ -294,13 +220,21 @@
 						.reverse()
 						.map(([a, y]) => `${n1(a)} ${n1(y)}`)
 						.join('L')}z`;
-					svg.innerHTML = `${fill(`M0 0H${w}V${h}H0z`, C.sky)}<circle cx="${n1(w * 0.5)}" cy="${n1(from - 62 * u)}" r="${n1(34 * u)}" fill="${C.sun}"/>${dune(w, h, from - 14 * u, 34 * u, 2.2, C.far)}${dune(w, h, from - 18 * u, 14 * u, 4.4, C.near)}<clipPath id="lit"><path d="${shade}"/></clipPath>${dune(w, h, from + row * 2.6, row * 0.9, 0.4, C.dune)}${dune(w, h, from + row * 3.3, row * 0.9, 1, C.near)}${dune(w, h, from + row * 5.6, row * 0.9, 3, C.dune)}${dune(w, h, from + row * 6.2, row * 0.8, 3.4, C.near)}<g clip-path="url(#lit)">${fill(`M0 0H${w}V${h}H0z`, C.shade)}${dune(w, h, from + row * 1.9, row, 5, C.fold)}${dune(w, h, from + row * 2.6, row, 5.5, C.shade)}${dune(w, h, from + row * 5, row, 2, C.fold)}${dune(w, h, from + row * 5.7, row, 2.6, C.shade)}</g>${fill(side(1.6 * u), C.edge)}${fill(side(0), C.road)}${W.stand(A.at(T), pad + half, from - 16 * u, size)}${W.stand(A.at(S.k), w - pad - half, from - 16 * u, size)}`;
+					svg.innerHTML = `${fill(`M0 0H${w}V${h}H0z`, C.sky)}<circle cx="${n1(w * 0.8)}" cy="${n1(low - 6 * u)}" r="${n1(38 * u)}" fill="${C.sun}"/>${dune(w, h, from - 14 * u, 34 * u, 2.2, C.far)}${dune(w, h, from - 18 * u, 14 * u, 4.4, C.near)}<clipPath id="lit"><path d="${shade}"/></clipPath>${dune(w, h, from + row * 2.6, row * 0.9, 0.4, C.dune)}${dune(w, h, from + row * 3.3, row * 0.9, 1, C.near)}${dune(w, h, from + row * 5.6, row * 0.9, 3, C.dune)}${dune(w, h, from + row * 6.2, row * 0.8, 3.4, C.near)}<g clip-path="url(#lit)">${fill(`M0 0H${w}V${h}H0z`, C.shade)}${dune(w, h, from + row * 1.9, row, 5, C.fold)}${dune(w, h, from + row * 2.6, row, 5.5, C.shade)}${dune(w, h, from + row * 5, row, 2, C.fold)}${dune(w, h, from + row * 5.7, row, 2.6, C.shade)}</g>${fill(side(1.6 * u), C.edge)}${fill(side(0), C.road)}`;
 					over.style.setProperty('--from', `${n1(from)}px`);
-					over.style.setProperty('--foot', `${n1(40 * u)}px`);
-					over.style.setProperty('--room', `${n1(half * 2 + 10)}px`);
-					over.innerHTML = `<div class="who"><p>Today<span${fit.win > 0 ? ' class="won"' : ''}>${fit.now}</span></p><b>Fitness</b><p>${W.then()}<span${fit.win < 0 ? ' class="won"' : ''}>${fit.then}</span></p></div><ul class="pull">${list.map((l) => `<li><span${l.win > 0 ? ' class="won"' : ''}>${l.now}</span><b style="--x:${clamp(l.by * 0.8, -15, 15)}">${l.name}</b><span${l.win < 0 ? ' class="won"' : ''}>${l.then}</span></li>`).join('')}</ul>`;
+					over.innerHTML = `<div class="who" aria-hidden="true"><span>${W.badge('now')}Today</span><span style="color:#ffe9c9">${W.then()}${W.badge('then')}</span></div><ul class="pull">${list.map((l) => `<li><span${l.win > 0 ? ' class="won"' : ''}>${l.now}</span><b style="--x:${clamp(l.by * 0.8, -15, 15)}">${l.name}</b><span${l.win < 0 ? ' class="won"' : ''}>${l.then}</span></li>`).join('')}</ul>`;
 				};
 
+				/* Athlete's bottle twice, in its own place: taller is fitter, fuller is fresher. */
+				const bottles = () => {
+					const [w, h, low, u] = box();
+					$('.art').style.color = '#14323f';
+					const foot = h - 58 * Math.min(u, 1.3);
+					const size = Math.min(foot - low + (w > 700 ? 60 : -4), ((w * 0.36) / 80) * 232);
+					const [left, right] = [w * (w > 700 ? 0.36 : 0.27), w * (w > 700 ? 0.72 : 0.74)];
+					svg.innerHTML = `<path d="M0 0H${w}V${h}H0z" fill="${W.ride() ? '#d6ea86' : '#dbe8ff'}"/>${W.scenery(w, h)}${W.stand(A.at(T), left, foot, size)}${W.stand(A.at(S.k), right, foot, size)}`;
+					over.innerHTML = `<span class="pin name" style="left:${n1(left)}px" aria-hidden="true">Today</span><span class="pin then name" style="left:${n1(right)}px" aria-hidden="true">${W.then()}</span>`;
+				};
 				const places = (run) => {
 					over.innerHTML = '';
 					const scene = W.race(
@@ -330,9 +264,9 @@
 					W.tell('place');
 					$(`[data-n="${n}"]`).focus();
 				};
-				W.tabs($('#tabs'));
+				W.tabs($('#tabs'), [['bottles', 'Bottles']]);
 				if (A.has) {
-					W.shelf($('#year'));
+					W.year($('#year'));
 					W.quick($('#quick'));
 				}
 				W.start((what) => {
@@ -344,9 +278,12 @@
 						spots();
 						$('.spots').scrollLeft = keep ?? 0;
 					} else extra.innerHTML = '';
-					({ numbers, places, long: () => W.hills(svg, over, says.offsetTop + says.offsetHeight) })[
-						S.tab
-					](!['drag', 'size'].includes(what));
+					({
+						numbers,
+						places,
+						bottles,
+						long: () => W.hills(svg, over, says.offsetTop + says.offsetHeight)
+					})[S.tab](!['drag', 'size'].includes(what));
 				});
 			}
 		</script>

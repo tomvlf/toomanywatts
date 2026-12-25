@@ -112,18 +112,6 @@
 				const S = W.state;
 				const [svg, says, duo, shelf] = ['#scene', '.says', '.duo', '.shelf'].map((s) => $(s));
 				const { bottle, tall, full } = W;
-				const SCENE = {
-					ride: {
-						hill: '#bfdc7c',
-						far: '#8fc46f',
-						ground: '#a6d078',
-						road: '#8b9ba1',
-						marking: '#ffffff',
-						trunk: '#8a6a45',
-						near: '#74b164'
-					},
-					run: { sky: '#9fd8b4', ground: '#7cc79a', track: '#b7a6f0', lane: '#ffffff' }
-				};
 				/** The last day of each of the past twelve months; the newest is today. */
 				const ends = days
 					.filter((d) => d.i === T || A.dateOf(d.i + 1).getUTCDate() === 1)
@@ -131,11 +119,8 @@
 				const place = () => {
 					const [w, h] = [svg.clientWidth, svg.clientHeight - 28];
 					svg.setAttribute('viewBox', `0 0 ${w} ${h + 28}`);
-					const world = A.sport();
-					$('.art').classList.toggle('run', world === 'run');
-					svg.innerHTML = (world === 'ride' ? Bottle.forestScene : Bottle.trackScene)(w, h)
-						.map((p) => `<path d="${p.d}" fill="${SCENE[world][p.role]}"/>`)
-						.join('');
+					$('.art').classList.toggle('run', !W.ride());
+					svg.innerHTML = W.scenery(w, h);
 				};
 				const two = () => {
 					const [w, h] = [duo.clientWidth, duo.clientHeight];

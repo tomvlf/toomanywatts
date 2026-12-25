@@ -56,9 +56,9 @@ const walk = async ([file, [screen, width, height], state]) => {
 		await step('1');
 		if (state === 'state=new') return;
 		const choices = page.locator('[role=tab], .tiles button');
-		for (const n of [1, (await choices.count()) - 1]) {
+		for (let n = 1; n < (await choices.count()); n++) {
 			await choices.nth(n).click();
-			await step(n === 1 ? '2' : '3');
+			await step(String(n + 1));
 		}
 		const day = page.getByRole('slider', { name: 'Compare with' });
 		const before = await day.getAttribute('aria-valuetext');
@@ -66,7 +66,7 @@ const walk = async ([file, [screen, width, height], state]) => {
 		if ((await day.getAttribute('aria-valuetext')) === before) tell('the day did not move');
 		await page.getByRole('button', { name: 'Best' }).click();
 		await choices.first().click();
-		await step('4');
+		await step('best');
 	} catch (error) {
 		tell(error.message.split('\n')[0]);
 	} finally {
