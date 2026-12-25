@@ -11,7 +11,7 @@ The owner asked for both pages:
 
 **Source of truth, in this order**
 
-1. The prototypes at commit `d7d33e9f`, in `docs/prototypes/time-machine/`: `a1-your-body.html` and
+1. The prototypes on `main`, in `docs/prototypes/time-machine/`: `a1-your-body.html` and
    `1-sunny-side.html`, with `tm.js`, `tm.css`, `athlete.js`, `athlete.css`, `core.js`, `places.js` and
    `bottle.js` beside them. Open them in a browser; no server needed. Address options: `?sport=run`,
    `?state=new`, `?dark`, and for A1 `?body=woman`.
@@ -26,7 +26,8 @@ What the owner already decided, so do not bring it back:
 
 - No orange in the legs, no muscle patches or muscle lines on legs and arms (one small line at the elbow and
   one at the knee are all there is).
-- A woman and a man, with the switch **on the Athlete page**, not in Settings.
+- A woman and a man, with the switch **on the Athlete page**, not in Settings. Each has a background and
+  clothes of their own color: the man teal, the woman violet.
 - Bottles is a fourth tab. It is not mixed into the other three.
 
 ## 1. Before you start
@@ -176,7 +177,7 @@ picture. Keep the accessible names, because the sheets and six e2e files depend 
 - After a sheet closes, focus returns to the label that opened it.
 - Order in the document: heart, legs, weight.
 
-Labels are at least 60px tall, white (`--poster-paper`) with dark text (`--poster-ink`) in every color
+Labels are at least 60px tall, white (`--poster-paper`) with the figure's ink as text in every color
 scheme. Their places come from the prototype's `draw()`: body heights 176 (100 when wide), 246 and 368, at
 12px from the picture's edge on a phone. Dotted lines join each label to the body. In `body-layout.ts`, keep
 labels inside the picture and at least 8px apart for any value: test with the longest texts, such as
@@ -191,7 +192,8 @@ labels inside the picture and at least 8px apart for any value: test with the lo
   per figure (`$props.id()`).
 - The picture is decoration: `aria-hidden="true"`. Everything it says is in the labels.
 - **Switch**: two radios, "Woman" and "Man", group name "Body", 52px under the sport switch. The icons are in
-  the prototype's `WHO`. They change the drawing and nothing else: no value, zone or advice.
+  the prototype's `WHO`. They change the drawing with its background and clothes (section 7),
+  and nothing else: no value, zone or advice.
 - **Storage**: key `tmw.athlete.body`, value `woman` or `man`; anything else counts as never chosen. Copy the
   pattern of `riding/infrastructure/repositories/bike-weight.local.ts`: a port that returns `Result`, a
   local store, a memory fake. It is outside backups and the local erase clears it; check that the erase
@@ -308,16 +310,27 @@ keep their colors in dark and in every color scheme, like the posters. The panel
 | `--time-dune` | `#f4a56c` | `--time-edge`  | `#c65f45` |
 | `--time-ink`  | `#3a1f0b` |                |           |
 
-**Athlete**: new.
+**Athlete**: new. The man and the woman each have their own background and clothes; skin, shoes, heart and
+watch are shared. Set the figure's colors on the picture (for example with `data-body="man"`), so that the
+markup uses one name for both.
 
-| Token             | Value     | Token               | Value     |
-| ----------------- | --------- | ------------------- | --------- |
-| `--body-sky`      | `#dcd5f8` | `--body-skin`       | `#fbdcc0` |
-| `--body-far`      | `#cbc1f4` | `--body-skin-shade` | `#f5cfb1` |
-| `--body-floor`    | `#b8acef` | `--body-skin-line`  | `#cf9672` |
-| `--body-ink`      | `#24164f` | `--body-hair`       | `#3b2a4a` |
-| `--body-kit`      | `#6a56c8` | `--body-accent`     | `#fbb13c` |
-| `--body-kit-dark` | `#46319d` | `--body-heart`      | `#f0533f` |
+| Token                                             | Man       | Woman     |
+| ------------------------------------------------- | --------- | --------- |
+| `--body-<figure>-sky`                             | `#d3ebe7` | `#dcd5f8` |
+| `--body-<figure>-far`                             | `#b7dcd7` | `#cbc1f4` |
+| `--body-<figure>-floor`                           | `#99cbc5` | `#b8acef` |
+| `--body-<figure>-ink` (words, scales, label text) | `#0d3338` | `#24164f` |
+| `--body-<figure>-kit`                             | `#1d8388` | `#6a56c8` |
+| `--body-<figure>-kit-dark`                        | `#0f565f` | `#46319d` |
+| `--body-<figure>-hair`                            | `#3a2e2a` | `#3b2a4a` |
+
+| Shared token        | Value     |
+| ------------------- | --------- |
+| `--body-skin`       | `#fbdcc0` |
+| `--body-skin-shade` | `#f5cfb1` |
+| `--body-skin-line`  | `#cf9672` |
+| `--body-accent`     | `#fbb13c` |
+| `--body-heart`      | `#f0533f` |
 
 Use the app's existing token for the yellow mark if its pair passes; the prototype's yellow is `#ffd84d`.
 Keep the `--athlete-*` bottle tokens: the Home tile and the Bottles tab use them.
@@ -326,7 +339,8 @@ Keep the `--athlete-*` bottle tokens: the Home tile and the Bottles tab use them
 
 - `--time-ink` on sky 10.6, sun 13.6, far 8.5, near 6.6 and dune 7.6. Never on wine (2.0).
 - `--time-road` as text on shade 11.1 and fold 9.3. Never on edge or near.
-- `--body-ink` on sky 11.5, far 9.6 and floor 7.8.
+- The woman's ink on her sky 11.5, far 9.6 and floor 7.8; the man's on his 10.9, 9.2 and 7.6. On the white
+  labels both are over 13.
 - The near hill against the sky is only 1.6, so the hills alone may not carry meaning: the badges, the pills
   and the words do.
 
