@@ -128,14 +128,22 @@ describe('one read', () => {
 });
 
 describe('one day', () => {
-	it('never uses a later threshold or weight', async () => {
+	it('never uses a later threshold, and borrows only a missing weight from today', async () => {
 		const data = await read(longPast, [
 			entry(TODAY - 100, { ftp: 240 }),
 			entry(TODAY - 10, { ftp: 260, weightKg: 72 })
 		]);
 		expect(sideOn(data, 'ride', TODAY - 101)).toMatchObject({ threshold: null, curve: null });
-		expect(sideOn(data, 'ride', TODAY - 11)).toMatchObject({ threshold: 240, weightKg: null });
-		expect(sideOn(data, 'ride', TODAY)).toMatchObject({ threshold: 260, weightKg: 72 });
+		expect(sideOn(data, 'ride', TODAY - 11)).toMatchObject({
+			threshold: 240,
+			weightKg: 72,
+			todaysWeight: true
+		});
+		expect(sideOn(data, 'ride', TODAY)).toMatchObject({
+			threshold: 260,
+			weightKg: 72,
+			todaysWeight: false
+		});
 	});
 	it('takes the weight from an entry of any sport', async () => {
 		const data = await read(longPast, [
@@ -202,7 +210,7 @@ describe('hours a week', () => {
 });
 
 describe('the numbers', () => {
-	it('gives a ride seven rows, with nothing guessed', async () => {
+	it('gives a ride seven rows, on today’s weight before the first one', async () => {
 		const data = await read(
 			[ride(TODAY - 9, power({ 5: 900, 60: 500 }))],
 			[entry(TODAY - 9, { ftp: 250 }), entry(TODAY - 2, { weightKg: 80 })]
@@ -210,7 +218,7 @@ describe('the numbers', () => {
 		const values = (day: number) =>
 			figuresOn(data, 'ride', sideOn(data, 'ride', day)).map(({ value }) => value);
 		expect(values(TODAY).slice(1)).toEqual([null, 250, 3.125, 900, 500, null]);
-		expect(values(TODAY - 9).slice(1)).toEqual([null, 250, null, 900, 500, null]);
+		expect(values(TODAY - 9).slice(1)).toEqual([null, 250, 3.125, 900, 500, null]);
 	});
 	it('gives a run its pace and three bests as speed', async () => {
 		const data = await read(
@@ -287,7 +295,10 @@ describe('climbs and races', () => {
 				entry(TODAY - 50, { paceSeconds: 300 }, 'run')
 			]
 		);
-		expect(minutes(data, 'ride', TODAY - 11).every((value) => value === null)).toBe(true);
+		// The first weight is from ten days ago: before it, today's stands in.
+		expect(minutes(data, 'ride', TODAY - 11)).toEqual([94, 64, 70, null, 63]);
+		const none = await read([ride(TODAY - 50)], [entry(TODAY - 50, { ftp: 263 })]);
+		expect(minutes(none, 'ride').every((value) => value === null)).toBe(true);
 		// An hour alone says nothing about five minutes uphill.
 		expect(minutes(data, 'ride')).toEqual([94, 64, 70, null, 63]);
 		expect(minutes(data, 'run', TODAY - 11)).toEqual([null, null, 109, 228]);

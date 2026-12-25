@@ -16,6 +16,7 @@
 		place,
 		now,
 		then,
+		todaysWeight,
 		other,
 		start,
 		onPlace
@@ -26,6 +27,8 @@
 		/** Estimated seconds; null leaves that rider out. */
 		now: number | null;
 		then: number | null;
+		/** The other one's time rests on today's weight. */
+		todaysWeight: boolean;
 		/** Who the other one is: "A year ago". */
 		other: string;
 		/** A new object starts a new race, or puts both where they end without one. */
@@ -129,7 +132,10 @@
 			{/each}
 		</svg>
 	{/if}
-	<p class="name"><b>{place.name}</b>{placeText(place)}</p>
+	<p class="name">
+		<b>{place.name}</b>{placeText(place)}
+		{#if todaysWeight}<span>with today’s weight</span>{/if}
+	</p>
 	{#if gap && gapAt}
 		<span
 			class="gap"
@@ -200,6 +206,17 @@
 		letter-spacing: -0.03em;
 		word-spacing: 0.1em;
 		line-height: 1.1;
+	}
+	/* About the other day, so in its color; on a small phone the snow is right behind it. */
+	.name span {
+		display: block;
+		width: fit-content;
+		margin-top: 0.1rem;
+		padding: 0 0.6rem;
+		border-radius: 99px;
+		background: var(--time-then);
+		color: var(--time-then-ink);
+		font-size: 0.9375rem;
 	}
 	.gap {
 		position: absolute;

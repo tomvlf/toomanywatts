@@ -183,11 +183,16 @@ function proves({ points }: DatedEfforts): boolean {
 const inEffect = (entries: readonly Dated[], day: number) =>
 	entries.find((entry) => entry.day <= day)?.value ?? null;
 
-/** The athlete in one sport on one day. Null is unknown: never a later or a guessed value. */
+/**
+ * The athlete in one sport on one day. Null is unknown: never a later or a guessed value, except
+ * the weight, which is today's when none that old is known.
+ */
 export type Side = Readonly<{
 	day: number;
 	threshold: number | null;
 	weightKg: number | null;
+	/** The weight is today's: none was known on this day. */
+	todaysWeight: boolean;
 	/** Best measured output per duration over the 90 days up to this day. */
 	bests: readonly HoldPoint[];
 	/** Null when the sport is not known on this day. */
@@ -208,10 +213,13 @@ export function sideOn(data: TimeMachine, sport: SportId, day: number): Side {
 	const past = data.sports[sport]!;
 	const threshold = inEffect(past.thresholds, day);
 	const bests = bestsOn(past.efforts, day);
+	const own = inEffect(data.weights, day);
+	const weightKg = own ?? inEffect(data.weights, data.today);
 	return {
 		day,
 		threshold,
-		weightKg: inEffect(data.weights, day),
+		weightKg,
+		todaysWeight: own === null && weightKg !== null,
 		bests,
 		curve: knownOn(past, day) ? holdCurve(bests, threshold) : null
 	};
@@ -234,14 +242,15 @@ export function hoursOn(data: TimeMachine, day: number): number | null {
 
 /** What the Numbers compare, top to bottom. More is better for each of them. */
 export type Figure = Readonly<
-	| { kind: 'fitness' | 'hours' | 'threshold' | 'perKg'; value: number | null }
+	| { kind: 'fitness' | 'hours' | 'threshold'; value: number | null }
+	| { kind: 'perKg'; value: number | null; todaysWeight: boolean }
 	| { kind: 'best'; seconds: number; value: number | null }
 >;
 const BEST_SECONDS = { watts: [5, 60, 300], pace: [60, 300, 1200] } as const;
 
 export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure[] {
 	const { unit } = data.sports[sport]!;
-	const { threshold, weightKg, day } = side;
+	const { threshold, weightKg, todaysWeight, day } = side;
 	return [
 		{ kind: 'fitness', value: fitnessOn(data, day) },
 		{ kind: 'hours', value: hoursOn(data, day) },
@@ -250,7 +259,8 @@ export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure
 			? [
 					{
 						kind: 'perKg',
-						value: threshold === null || weightKg === null ? null : threshold / weightKg
+						value: threshold === null || weightKg === null ? null : threshold / weightKg,
+						todaysWeight: todaysWeight && threshold !== null
 					} as const
 				]
 			: []),

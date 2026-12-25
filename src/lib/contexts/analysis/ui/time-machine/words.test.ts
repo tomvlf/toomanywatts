@@ -31,11 +31,11 @@ it('writes times', () => {
 });
 
 describe('the numbers', () => {
-	const ride = (values: (number | null)[]): Figure[] => [
+	const ride = (values: (number | null)[], todaysWeight = false): Figure[] => [
 		{ kind: 'fitness', value: values[0]! },
 		{ kind: 'hours', value: values[1]! },
 		{ kind: 'threshold', value: values[2]! },
-		{ kind: 'perKg', value: values[3]! },
+		{ kind: 'perKg', value: values[3]!, todaysWeight },
 		{ kind: 'best', seconds: 5, value: values[4]! },
 		{ kind: 'best', seconds: 60, value: values[5]! }
 	];
@@ -56,6 +56,11 @@ describe('the numbers', () => {
 		]);
 		expect(list.at(-1)!.by).toBe(0);
 		expect(list[1]!.by).toBe(20);
+	});
+	it('says when the other day borrows today’s weight', () => {
+		const now = ride([50, 7, 255, 3.51, 845, 450]);
+		const then = ride([40, 5, 240, 3.31, 800, 430], true);
+		expect(rows(now, then, 'watts')[3]).toMatchObject({ name: 'W per today’s kg', won: 'now' });
 	});
 	it('shows speed as pace, where the faster one wins', () => {
 		const run = (threshold: number, best: number): Figure[] => [

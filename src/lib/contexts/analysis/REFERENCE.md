@@ -505,7 +505,7 @@ section for the feature you are changing.
   summaries and dated thresholds once: a year of all-sports fitness and minutes per UTC day,
   and per sport the best efforts (watts from 5 s, or speed from 60 s) back to 90 days before
   that year. Every day after that is worked out in memory, never from storage. `sideOn` gives
-  one day: threshold and weight in effect at its end, bests of the 90 days up to it, and the
+  one day: threshold and weight in effect at its end (today's weight, marked, when none that old is known), bests of the 90 days up to it, and the
   curve through them with the threshold as one hour. A sport is known on a day with a threshold
   in effect or a best of 20 minutes or more; otherwise there is no curve and the page shows
   `--`. `domain/compare.ts` reads the curve: how long an output is held, and the time for a

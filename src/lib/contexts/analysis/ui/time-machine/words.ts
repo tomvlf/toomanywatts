@@ -42,7 +42,7 @@ function figureName(figure: Figure, unit: Unit): string {
 		fitness: 'Fitness',
 		hours: 'Hours a week',
 		threshold: unit === 'watts' ? 'FTP' : 'Pace',
-		perKg: 'W per kg'
+		perKg: figure.kind === 'perKg' && figure.todaysWeight ? 'W per today’s kg' : 'W per kg'
 	};
 	return names[figure.kind];
 }
@@ -68,7 +68,8 @@ export function rows(now: readonly Figure[], then: readonly Figure[], unit: Unit
 		const texts = { now: figureText(figure, unit), then: figureText(other, unit) };
 		const level = a === null || b === null || texts.now === texts.then;
 		return {
-			name: figureName(figure, unit),
+			// The other day tells whether it had a weight of its own.
+			name: figureName(other, unit),
 			...texts,
 			won: level ? null : a > b ? 'now' : 'then',
 			by: pull(a, b)
