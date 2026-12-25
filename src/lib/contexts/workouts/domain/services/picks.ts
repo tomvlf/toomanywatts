@@ -24,8 +24,8 @@ export interface PickableItem {
 
 const FEELS: Record<Feel, readonly Emphasis[]> = {
 	easy: ['recovery', 'endurance'],
-	medium: ['tempo', 'sweetspot'],
-	hard: ['threshold', 'vo2'],
+	medium: ['tempo'],
+	hard: ['sweetspot', 'threshold', 'vo2'],
 	'all-out': ['anaerobic']
 };
 

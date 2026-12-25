@@ -291,6 +291,8 @@ section for the feature you are changing.
   the samples when the page opens, so nothing new is stored and no re-analysis is needed.
   Each second counts once, as for the stored zone minutes; without that FTP there are no
   zones or IF and the page shows the four stored bands.
+  Athlete's watts and this page share one table (`POWER_LIMITS` in `domain/zones.ts`), whose
+  limits from 75% up are those of the stored minutes.
   Ranges: spans are summarized in the worker by session-clock seconds, with NP and mean speed:
   the one selected on the page and, in one request, every row of its list. `trackOnTimeline`
   joins a saved GPS track to the timeline by time (nearest fix within 5 s or half a bucket, a GPS

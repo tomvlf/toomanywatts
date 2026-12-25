@@ -125,14 +125,14 @@ const RULES: readonly Rule[] = [
 	[/\beasy\b/, effort('Easy', 'recovery', 'endurance')],
 	[/\bendurance\b|\bzone ?2\b|\bz2\b/, effort('Endurance', 'endurance')],
 	[/\btempo\b|\bzone ?3\b|\bz3\b/, effort('Tempo', 'tempo')],
-	[/\bmedium\b/, effort('Medium', 'tempo', 'sweetspot')],
+	[/\bmedium\b/, effort('Medium', 'tempo')],
 	[/\bthreshold\b|\bftp\b|\bzone ?4\b|\bz4\b/, effort('Threshold', 'threshold')],
 	[/\bvo2 ?(?:max)?\b|\bzone ?5\b|\bz5\b/, effort('VO2 max', 'vo2')],
 	[
 		/\banaerobic\b|\bsprints?\b|\ball[- ]out\b|\bzone ?6\b|\bz6\b/,
 		effort('Anaerobic', 'anaerobic')
 	],
-	[/\bhard\b/, effort('Hard', 'threshold', 'vo2')],
+	[/\bhard\b/, effort('Hard', 'sweetspot', 'threshold', 'vo2')],
 	[
 		/\bsteady\b/,
 		() => ({ label: 'Steady', test: (item: PickableItem) => item.name.startsWith('Steady') })

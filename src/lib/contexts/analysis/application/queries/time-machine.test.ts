@@ -320,7 +320,7 @@ describe('the effort scale', () => {
 		};
 		const { zones, edges } = await scale(900);
 		expect(zones).toHaveLength(7);
-		expect(edges.map(Math.round)).toEqual([56, 110, 152, 182, 212, 242, 302, 900]);
+		expect(edges.map(Math.round)).toEqual([56, 110, 151, 181, 211, 241, 301, 900]);
 		expect((await scale(150)).edges.at(-1)).toBe(400);
 	});
 	it('runs from slow to fast for a run', async () => {

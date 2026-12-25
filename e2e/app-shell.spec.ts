@@ -36,6 +36,7 @@ async function importTrack(page: Page) {
 	await page.getByRole('link', { name: 'Open GPS track' }).click();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
+	await expect(page.getByRole('definition')).toHaveText([/^\d+(\.\d)? km$/, /^\d+ m$/, '2:00']);
 	return page.url();
 }
 

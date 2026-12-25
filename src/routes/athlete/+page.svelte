@@ -23,7 +23,7 @@
 	const sports = Object.values(SPORTS);
 	/**
 	 * The sport drives the scene, the thresholds and the zones; the bottle always counts every
-	 * sport's load. It starts on the sport handed over by an activity page, if this app knows it.
+	 * sport's load. It starts on the sport chosen last, if this app knows it.
 	 */
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
 	const utcDay = () => Math.floor(Date.now() / 86_400_000);
@@ -110,7 +110,7 @@
 	let field = $state<'main' | 'hr' | 'kg'>('main');
 
 	function chooseSport(id: SportId) {
-		sport = id;
+		sport = selectedSport.id = id;
 		void readView();
 	}
 	async function openField(next: 'main' | 'hr' | 'kg') {

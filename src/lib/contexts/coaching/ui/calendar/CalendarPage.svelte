@@ -440,6 +440,7 @@
 		display: grid;
 		gap: 0.75rem;
 		align-content: center;
+		box-sizing: border-box;
 		width: min(100%, 24rem);
 		min-height: 70dvh;
 		margin-inline: auto;

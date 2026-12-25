@@ -113,7 +113,11 @@ test('list, month and year views with keyboard day selection', async ({ page }) 
 
 	// Sport filter lives in the drawer and shows as a removable chip.
 	await page.getByRole('button', { name: 'Customize' }).click();
-	await page.getByRole('dialog').getByLabel('Sport').selectOption('run');
+	const sheet = page.getByRole('dialog', { name: 'Customize activities' });
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(sheet).toBeHidden();
+	await page.getByRole('button', { name: 'Customize' }).click();
+	await sheet.getByLabel('Sport').selectOption('run');
 	await page.getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByRole('button', { name: /^Sport: Run/ })).toBeVisible();
 	await metric('Load').click();
@@ -201,6 +205,15 @@ test('the list searches, filters, picks columns and totals what it shows', async
 
 	// Search lives in the Customize drawer, narrows the list and shows as a removable chip.
 	await page.getByRole('button', { name: 'Customize', exact: true }).click();
+	// Nothing in it is cut off, on a phone or beside a wide page.
+	const sheet = page.getByRole('dialog', { name: 'Customize activities' });
+	for (const width of [1280, 390, 360]) {
+		await page.setViewportSize({ width, height: 740 });
+		expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+		const to = (await sheet.getByLabel('To', { exact: true }).boundingBox())!;
+		const from = (await sheet.getByLabel('From', { exact: true }).boundingBox())!;
+		expect(to.x >= from.x + from.width || to.y >= from.y + from.height).toBe(true);
+	}
 	await page.getByRole('dialog').getByRole('searchbox', { name: 'Search' }).fill('toertje');
 	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByRole('button', { name: /^Search: toertje/ })).toBeVisible();

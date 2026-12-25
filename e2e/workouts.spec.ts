@@ -65,15 +65,15 @@ test('library shows effort and load, and narrows by effort, length and sport', a
 	const answer = page.getByRole('region', { name: 'Workouts' });
 	const pick = answer.getByRole('link').first();
 	const rows = answer.getByRole('listitem');
-	await expect(pick).toHaveAccessibleName(/, (Tempo|Sweet spot), 1 h, \d+ load$/);
+	await expect(pick).toHaveAccessibleName(/, Tempo, 1 h, \d+ load$/);
 
 	await page.getByRole('button', { name: 'Hard', exact: true }).click();
 	await page.getByLabel('How long').fill('45');
-	await expect(pick).toHaveAccessibleName(/, (Threshold|VO2 max), 4\d min, \d+ load$/);
+	await expect(pick).toHaveAccessibleName(/, (Sweet spot|Threshold|VO2 max), 4\d min, \d+ load$/);
 	// Workouts share names and lengths, so every row names its effort and draws its steps.
 	const count = await rows.count();
 	expect(count).toBeGreaterThan(2);
-	await expect(rows.filter({ hasText: /Threshold|VO2 max/ })).toHaveCount(count);
+	await expect(rows.filter({ hasText: /Sweet spot|Threshold|VO2 max/ })).toHaveCount(count);
 	await expect(rows.locator('svg path:first-child')).toHaveCount(count);
 
 	await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -141,7 +141,7 @@ test('library search reads effort, time and load, and works by keyboard on mobil
 
 	await field.fill('hard');
 	await expect(rows).toHaveCount(24);
-	await expect(rows.filter({ hasText: /Threshold|VO2 max/ })).toHaveCount(24);
+	await expect(rows.filter({ hasText: /Sweet spot|Threshold|VO2 max/ })).toHaveCount(24);
 	const hard = await matches();
 	await field.fill('hard load 60');
 	await expect(search.getByRole('button', { name: 'Remove Load 60' })).toBeVisible();

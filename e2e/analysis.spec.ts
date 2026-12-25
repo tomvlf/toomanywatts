@@ -802,9 +802,9 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await page.keyboard.press('Escape');
 
 	const power = zones.getByRole('table', { name: 'Ride power zones, FTP 250 W' });
-	await expect(power.getByRole('row', { name: /Z4 Lactate threshold/ })).toContainText('228–264 W');
+	await expect(power.getByRole('row', { name: /Z4 Lactate threshold/ })).toContainText('226–262 W');
 	await expect(power.getByRole('row', { name: /Z7 Neuromuscular power/ })).toContainText(
-		'378 W and up'
+		'376 W and up'
 	);
 	await seg.getByRole('button', { name: 'Heart rate' }).click();
 	const ride = zones.getByRole('table', {

@@ -32,9 +32,9 @@ it('derives heart rate zones from the threshold heart rate in effect now', async
 	const zones = await read('ride');
 	expect(zones.ok && zones.value.heartRate?.threshold).toBe(170);
 	expect(zones.ok && zones.value.heartRate?.zones[4]).toMatchObject({ id: '5a', low: 170 });
-	// The FTP in effect is the newer 260 W, whose zone 4 starts at 91%.
+	// The FTP in effect is the newer 260 W, whose zone 4 starts above 90%.
 	expect(zones.ok && zones.value.power?.threshold).toBe(260);
-	expect(zones.ok && zones.value.power?.zones[3]).toMatchObject({ id: '4', low: 237 });
+	expect(zones.ok && zones.value.power?.zones[3]).toMatchObject({ id: '4', low: 235 });
 	// A ride has no pace zones.
 	expect(zones.ok && zones.value.pace).toBeNull();
 });

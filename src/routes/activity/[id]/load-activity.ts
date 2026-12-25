@@ -19,7 +19,7 @@ import {
 	type RoutePlane
 } from '$lib/contexts/analysis/application/queries/route-spans';
 import type { TrackOnTimeline } from '$lib/contexts/analysis/application/queries/track-timeline';
-import { zonesFor } from '$lib/contexts/analysis/application/queries/zones';
+import { powerLevel, zonesFor } from '$lib/contexts/analysis/application/queries/zones';
 import {
 	EFFORT_SECONDS,
 	heartZoneBars,
@@ -155,8 +155,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	let zones: ZoneBar[] = bands ? powerZoneBars(bands, ftp) : [];
 	let zoneOf: ActivityPicture['zoneOf'] = null;
 	if (ftp && measured?.zones) {
-		const tops = measured.zones.bands.map(({ toPercent }) => toPercent ?? Infinity);
-		zoneOf = (watts) => tops.findIndex((top) => (watts * 100) / ftp <= top) + 1;
+		zoneOf = (watts) => powerLevel(watts, ftp);
 	} else if (main !== 'power' && sport && notes?.hr.value) {
 		const heart = zonesFor(sport, { hr: notes.hr.value }).heartRate?.zones;
 		const seconds =

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDetailDto } from '../../application/queries/activity-detail';
 import type { MeasuredSummary } from '../../application/queries/activity-streams';
 import { SEVEN_ZONES } from '../../domain/activity-streams/measured';
+import { powerZones } from '../../domain/zones';
 import {
 	effortRows,
 	headline,
@@ -166,6 +167,15 @@ describe('zone bars', () => {
 		]);
 		expect(bars[6]).toMatchObject({ name: 'Sprint', range: '398 and up', seconds: 0, hue: 7 });
 		expect(bars.slice(0, 2).map(({ share }) => share)).toEqual([0.25, 1]);
+	});
+
+	it('shows the watts of the athlete’s own zones, also where 55% is a whole watt', () => {
+		for (const ftp of [200, 250, 255])
+			expect(powerZoneBars(bands, ftp).map(({ range }) => range)).toEqual(
+				powerZones('ride', ftp)!.map(({ low, high }) =>
+					high === null ? `${low} and up` : `${low ?? 0} to ${high}`
+				)
+			);
 	});
 
 	it('falls back to percent without an FTP', () => {
