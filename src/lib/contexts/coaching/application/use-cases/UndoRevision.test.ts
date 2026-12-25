@@ -113,6 +113,13 @@ it('previews exactly what the save does, and saves nothing', async () => {
 		clock
 	)({ planId: 'plan', expectedRevision: plan.revision, changes });
 	expect(stale.ok).toBe(false);
+	const now = await PreviewRevision(
+		repo,
+		catalog,
+		memoryDoneActivityReader([]),
+		clock
+	)({ planId: 'plan', changes: [{ sessionId: changes[0]!.sessionId, skip: true }] });
+	expect(now.ok && now.value.revision).toBe(plan.revision + 1);
 });
 
 it('puts back only what the revision changed, as a new audited revision', async () => {

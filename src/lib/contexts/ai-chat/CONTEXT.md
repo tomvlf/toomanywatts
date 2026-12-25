@@ -6,6 +6,8 @@ Conversation and Message: advice via the selected conversation and at most one e
 
 A message keeps what was sent for it (`used`) and what became of its suggestion (`proposed`). The next question tells the model whether the athlete accepted, refused or put back the change. A new question refuses a suggestion that was still open.
 
+The coach's background checks can save a new plan revision at any moment. So the card is drawn on the plan as it is now and drawn again when the athlete says yes; a different card asks again instead of saving.
+
 The card on screen shows the app's own words for a change and the coach's own checks, never the model's.
 
 - Events: ConversationStarted MessageReceived AiConnected AiDisconnected

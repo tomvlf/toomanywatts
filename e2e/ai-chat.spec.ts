@@ -38,13 +38,21 @@ export function providerGateway() {
 	);
 }
 
-/** Moves today's hard ride of the fixture season to tomorrow, its rest day. */
+/**
+ * Moves today's hard ride of the fixture season to tomorrow, its rest day. The coach's own checks
+ * may save the plan in between; like a real model it then reads the plan again.
+ */
 const MOVE = `
-if (!done.length) { yield text('Let me look.'); yield call('a', 'get_plan_calendar', { from: '2027-02-01', to: '2027-02-07' }); return; }
-if (done.length === 1) {
-	const { plan, today, weeks } = JSON.parse(done[0]);
+const result = done.at(-1);
+if (!result || result.startsWith('Error: The plan changed')) {
+	yield text('Let me look.');
+	yield call('read' + done.length, 'get_plan_calendar', { from: '2027-02-01', to: '2027-02-07' });
+	return;
+}
+if (result.includes('"weeks"')) {
+	const { plan, today, weeks } = JSON.parse(result);
 	const session = weeks[0].days.find((day) => day.date === today).planned[0];
-	yield call('b', 'revise_plan', { planId: plan.planId, expectedRevision: plan.revision, reason: 'Away today.', changes: [{ sessionId: session.sessionId, to: '2027-02-05' }] });
+	yield call('move' + done.length, 'revise_plan', { planId: plan.planId, expectedRevision: plan.revision, reason: 'Away today.', changes: [{ sessionId: session.sessionId, to: '2027-02-05' }] });
 	return;
 }
 yield text('Ride hard on Friday.\\nYou keep the same time this week.');`;
@@ -53,6 +61,14 @@ const ask = async (page: Page, question: string) => {
 	await page.getByLabel('Message').fill(question);
 	await page.getByRole('button', { name: 'Send' }).click();
 };
+/** When the coach saved the plan in between, the card is drawn again and asks once more. */
+async function sayYes(page: Page) {
+	const button = page.getByRole('button', { name: 'Change my plan' });
+	await expect(async () => {
+		if (await button.isVisible()) await button.click();
+		await expect(page.getByText('Changed', { exact: true })).toBeVisible({ timeout: 1000 });
+	}).toPass();
+}
 /** The latest plan in the browser's own database: the day of each session of this week. */
 const planned = (page: Page) =>
 	page.evaluate(async () => {
@@ -87,25 +103,25 @@ test.describe('with a plan', () => {
 		await answers(page, MOVE);
 		await page.goto('/chat');
 		await expect(page.getByRole('button', { name: 'I can’t train today' })).toBeVisible();
-		const before = await planned(page);
-		expect(before).toContain('2027-02-04');
-
 		await ask(page, 'I cannot train today');
 		await expect(page.getByRole('heading', { name: 'Ride hard on Friday.' })).toBeVisible();
 		await expect(page.getByText('Let me look.')).toHaveCount(0);
 		await expect(page.getByText('Hard ride on Friday', { exact: true })).toBeVisible();
 		await expect(page.getByRole('img', { name: /Thursday free/ }).first()).toBeVisible();
-		expect(await planned(page)).toEqual(before);
+		const suggested = await planned(page);
+		expect(suggested).toContain('2027-02-04');
+		expect(suggested).not.toContain('2027-02-05');
 
-		await page.getByRole('button', { name: 'Change my plan' }).click();
-		await expect(page.getByText('Changed', { exact: true })).toBeVisible();
+		await sayYes(page);
 		const after = await planned(page);
 		expect(after).toContain('2027-02-05');
 		expect(after).not.toContain('2027-02-04');
 
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await expect(page.getByText('Put back', { exact: true })).toBeVisible();
-		expect(await planned(page)).toEqual(before);
+		const back = await planned(page);
+		expect(back).toContain('2027-02-04');
+		expect(back).not.toContain('2027-02-05');
 
 		await page.getByRole('button', { name: /^Used your calendar/ }).click();
 		const sent = page.getByRole('dialog', { name: 'What was sent' });
@@ -119,11 +135,12 @@ test.describe('with a plan', () => {
 			`if (last === 'And now?') { yield text(messages.at(-2).content); return; } ${MOVE}`
 		);
 		await page.goto('/chat');
-		const before = await planned(page);
 		await ask(page, 'I cannot train today');
 		await page.getByRole('button', { name: 'No', exact: true }).click();
 		await expect(page.getByText('Nothing changed', { exact: true })).toBeVisible();
-		expect(await planned(page)).toEqual(before);
+		const after = await planned(page);
+		expect(after).toContain('2027-02-04');
+		expect(after).not.toContain('2027-02-05');
 		await ask(page, 'And now?');
 		await expect(page.getByText(/The athlete refused this change/).first()).toBeAttached();
 	});
@@ -163,7 +180,7 @@ test.describe('with a plan', () => {
 		await page.setViewportSize({ width: 1392, height: 850 });
 		const side = page.getByRole('complementary', { name: 'Your week' });
 		await expect(side.getByText('If you say yes')).toBeVisible();
-		await button.click();
+		await sayYes(page);
 		await expect(side.getByText('This week')).toBeVisible();
 	});
 });

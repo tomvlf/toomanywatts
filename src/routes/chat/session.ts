@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { advisor, application, ask, chats, previewPlanFromAi } from '$lib/composition';
-import type { CreatePlanCommand, RevisePlanCommand } from '$lib/contexts/ai-chat/application/dto';
+import type { Proposal } from '$lib/contexts/ai-chat/application/dto';
 import { ChatSession, type Shown } from '$lib/contexts/ai-chat/ui/chat-session.svelte';
 import { sportLabel } from '$lib/contexts/coaching/application/dto';
 import { ruleWords } from '$lib/contexts/coaching/application/queries/move-days';
@@ -37,16 +37,19 @@ function weekName(start: string, today: string): string {
 	return start === shiftDay(current, 7) ? 'Next week' : `Week of ${formatDate(start, 'day')}`;
 }
 
-async function showChange(command: RevisePlanCommand): Promise<Result<Shown<Picture>>> {
+type Of<Kind extends Proposal['kind']> = Extract<Proposal, { kind: Kind }>;
+
+async function showChange(proposal: Of<'revise'>): Promise<Result<Shown<Picture>>> {
+	const { planId, changes } = proposal.command;
 	const app = await application();
 	const [preview, calendar] = await Promise.all([
-		app.previewRevision(command),
+		app.previewRevision({ planId, changes }),
 		app.planCalendar(...today())
 	]);
 	if (!preview.ok) return preview;
 	if (!calendar.ok) return calendar;
 	const day = calendar.value.today;
-	const { sessions, overridden } = preview.value;
+	const { sessions, overridden, revision } = preview.value;
 	const weeks = preview.value.weeks.map(({ before, after }) => ({
 		name: weekName(before.start, day),
 		now: weekBars(before, day),
@@ -57,6 +60,10 @@ async function showChange(command: RevisePlanCommand): Promise<Result<Shown<Pict
 		ok: true,
 		value: {
 			summary,
+			proposal: {
+				...proposal,
+				command: { ...proposal.command, expectedRevision: revision }
+			},
 			picture: {
 				kind: 'revise',
 				summary,
@@ -74,7 +81,8 @@ export function today(): [string, string] {
 	return [shiftDay(day, -1), shiftDay(day, 1)];
 }
 
-async function showPlan(command: CreatePlanCommand): Promise<Result<Shown<Picture>>> {
+async function showPlan(proposal: Of<'create'>): Promise<Result<Shown<Picture>>> {
+	const { command } = proposal;
 	const app = await application();
 	const [size, calendar] = await Promise.all([
 		previewPlanFromAi(command),
@@ -88,6 +96,7 @@ async function showPlan(command: CreatePlanCommand): Promise<Result<Shown<Pictur
 		ok: true,
 		value: {
 			summary: `A plan for ${name}, ${formatDate(date)}: ${line}`,
+			proposal,
 			picture: {
 				kind: 'create',
 				name,
@@ -102,10 +111,7 @@ async function showPlan(command: CreatePlanCommand): Promise<Result<Shown<Pictur
 export const session = new ChatSession<Picture>({
 	ask,
 	accept: async (proposal) => (await advisor()).accept(proposal),
-	show: ({ kind, command }) =>
-		kind === 'revise'
-			? showChange(command as RevisePlanCommand)
-			: showPlan(command as CreatePlanCommand),
+	show: (proposal) => (proposal.kind === 'revise' ? showChange(proposal) : showPlan(proposal)),
 	chats,
 	now: () => Date.now(),
 	newId: () => crypto.randomUUID()

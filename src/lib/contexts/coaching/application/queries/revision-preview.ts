@@ -20,6 +20,8 @@ export type RevisedSession = Readonly<{
 
 /** What an AI revision would do, week by week. Nothing is saved. */
 export type RevisionPreview = Readonly<{
+	/** The saved plan it was drawn on; a save against another revision is refused. */
+	revision: number;
 	/** The weeks the change touches, in order: now, and if the athlete says yes. */
 	weeks: readonly Readonly<{ before: PlanCalendarWeek; after: PlanCalendarWeek }>[];
 	sessions: readonly RevisedSession[];
@@ -30,7 +32,8 @@ export type RevisionPreview = Readonly<{
 /** The advisor's request, without the audit source a save needs. */
 export type RevisionRequest = Readonly<{
 	planId: ID;
-	expectedRevision: number;
+	/** Refuse when the plan is not this revision any more; without it, the plan as it is now. */
+	expectedRevision?: number;
 	changes: readonly AdvisorChange[];
 }>;
 
@@ -42,7 +45,7 @@ export const PreviewRevision =
 		if (!read.ok) return err(`Cannot load your plan: ${read.error}`);
 		if (!read.value) return err(`Plan ${input.planId} was not found.`);
 		const plan = read.value;
-		if (plan.revision !== input.expectedRevision)
+		if (input.expectedRevision !== undefined && plan.revision !== input.expectedRevision)
 			return err('The plan changed since it was read; read it again before revising.');
 		const today = planDay(plan, clock.now());
 		if (!today.ok) return err(`Cannot revise the plan: ${today.error}`);
@@ -74,6 +77,7 @@ export const PreviewRevision =
 			sessions.flatMap(({ from, to }) => [mondayOf(from.date), mondayOf(to.date)])
 		);
 		return ok({
+			revision: plan.revision,
 			weeks: before.flatMap((week, index) =>
 				touched.has(week.start) ? [{ before: week, after: after[index]! }] : []
 			),

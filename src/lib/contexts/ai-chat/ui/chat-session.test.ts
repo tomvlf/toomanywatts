@@ -43,7 +43,8 @@ function setup(answers: Result<AdvisorPart>[][], over: Partial<ChatDeps<string>>
 			yield* answers.shift() ?? [];
 		},
 		accept,
-		show: async () => ok({ summary: 'No hard ride on Thursday', picture: 'week' }),
+		show: async (proposal) =>
+			ok({ summary: 'No hard ride on Thursday', picture: 'week', proposal }),
 		chats: async () => chats,
 		now: () => 1000,
 		newId: () => `chat-${++ids}`,
@@ -202,6 +203,34 @@ describe('a suggestion', () => {
 		const turn = session.turns[0]!;
 		await session.accept(turn);
 		expect(turn).toMatchObject({ outcome: 'open', changeError: 'The plan changed.', busy: false });
+	});
+
+	it('saves on the plan as it is now, but only what the athlete saw', async () => {
+		let picture = 'week';
+		let expectedRevision = 1;
+		const { session, accept } = setup([suggestion], {
+			show: async () =>
+				ok({
+					summary: picture,
+					picture,
+					proposal: {
+						...proposal,
+						command: { ...proposal.command, expectedRevision }
+					} as Proposal
+				})
+		});
+		await session.send('Tired');
+		const turn = session.turns[0]!;
+		picture = 'another week';
+		expectedRevision = 2;
+		await session.accept(turn);
+		expect(accept).not.toHaveBeenCalled();
+		expect(turn).toMatchObject({ outcome: 'open', summary: 'another week' });
+		expect(turn.changeError).toContain('Your plan changed.');
+		expectedRevision = 3;
+		await session.accept(turn);
+		expect(turn).toMatchObject({ outcome: 'changed', changeError: '' });
+		expect(accept.mock.calls[0]![0].command).toMatchObject({ expectedRevision: 3 });
 	});
 
 	it('offers no button for a suggestion it cannot draw', async () => {

@@ -26,8 +26,11 @@ export type Thing = Readonly<{
 	asks: readonly string[];
 }>;
 
-/** What the page shows of a suggestion: our own words for it, and the data of its picture. */
-export type Shown<P> = Readonly<{ summary: string; picture: P }>;
+/**
+ * What the page shows of a suggestion: our own words for it, the data of its picture, and the
+ * suggestion as it can be saved on the plan this was drawn from.
+ */
+export type Shown<P> = Readonly<{ summary: string; picture: P; proposal: Proposal }>;
 
 /** One question with its answer. */
 export type Turn<P> = {
@@ -55,7 +58,7 @@ export type Turn<P> = {
 export type ChatDeps<P> = Readonly<{
 	ask: (question: string, options: AskOptions) => AsyncIterable<Result<AdvisorPart>>;
 	accept: (proposal: Proposal) => Promise<Result<UndoChange | null>>;
-	/** Draw a suggestion. It fails when the plan has moved on. */
+	/** Draw a suggestion on the plan as it is now. It fails when it no longer fits that plan. */
 	show: (proposal: Proposal) => Promise<Result<Shown<P>>>;
 	chats: () => Promise<ChatRepository>;
 	now: () => number;
@@ -174,11 +177,8 @@ export class ChatSession<P> {
 		if (proposal) {
 			const shown = await this.#deps.show(proposal);
 			if (signal.aborted) return;
-			if (shown.ok) {
-				turn.proposal = proposal;
-				turn.shown = shown.value;
-				turn.summary = shown.value.summary;
-			} else turn.changeError = shown.error;
+			if (shown.ok) this.#draw(turn, shown.value);
+			else turn.changeError = shown.error;
 		}
 		if (!turn.text.trim() && !turn.shown) {
 			turn.phase = 'failed';
@@ -186,6 +186,12 @@ export class ChatSession<P> {
 			return;
 		}
 		turn.phase = 'done';
+	}
+
+	#draw(turn: Turn<P>, shown: Shown<P>) {
+		turn.proposal = shown.proposal;
+		turn.shown = shown;
+		turn.summary = shown.summary;
 	}
 
 	/** End the running answer; what arrived stays. */
@@ -201,10 +207,20 @@ export class ChatSession<P> {
 		await this.send(last.question, last.thing);
 	}
 
-	/** The athlete says yes: the only step that changes the plan. */
+	/**
+	 * The athlete says yes: the only step that changes the plan. The coach may have updated the
+	 * plan since the card was drawn, so it is drawn again first. A yes counts only for the card
+	 * the athlete saw; a different one is shown and asks again.
+	 */
 	async accept(turn: Turn<P>): Promise<void> {
 		if (!turn.proposal || turn.busy || turn.outcome !== 'open') return;
 		await this.#change(turn, async () => {
+			const seen = JSON.stringify(turn.shown?.picture);
+			const now = await this.#deps.show($state.snapshot(turn.proposal) as Proposal);
+			if (!now.ok) return now.error;
+			this.#draw(turn, now.value);
+			if (JSON.stringify(now.value.picture) !== seen)
+				return 'Your plan changed. This is what it would be now.';
 			const saved = await this.#deps.accept($state.snapshot(turn.proposal) as Proposal);
 			if (!saved.ok) return saved.error;
 			turn.undo = saved.value;

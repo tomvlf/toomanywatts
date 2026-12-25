@@ -12,7 +12,7 @@ stale expected revisions and past days, and returns the earlier audit on a repla
 Later automatic replans keep a planned session the advisor changed (`chosenByHand`). Composition serializes it with the automatic coaching writes.
 A change substitutes, moves or skips a session; `advisor-change` holds the rule for it. `PreviewRevision`
 runs the same rule without saving, for the card in Chat. `UndoRevision` appends the earlier weeks as a new
-revision with rule `athlete-undo`, and refuses once anything else changed the plan.
+revision with rule `athlete-undo`, and refuses once one of those sessions changed again.
 
 - Pure `phase-policy` and `season-planner` services (input checks in `season-input`, workout
   selection in `workout-choice`, taper depth in `taper-target`); injected clock, catalog and
