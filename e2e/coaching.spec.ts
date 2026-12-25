@@ -1439,7 +1439,9 @@ test('says so when activities cannot be read, instead of showing a road without 
 	await page.addInitScript(() => {
 		const getAll = IDBObjectStore.prototype.getAll;
 		IDBObjectStore.prototype.getAll = function (...args) {
-			if (this.name === 'analysis.recordings' && sessionStorage.getItem('unreadable'))
+			// The activities, and the summaries of them that pages read first.
+			const unreadable = ['analysis.recordings', 'analysis.digests'].includes(this.name);
+			if (unreadable && sessionStorage.getItem('unreadable'))
 				throw new Error('Activities are unreadable.');
 			return getAll.apply(this, args as Parameters<typeof getAll>);
 		};
