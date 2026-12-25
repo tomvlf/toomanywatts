@@ -7,10 +7,10 @@
 		CalendarItem
 	} from '$lib/contexts/coaching/application/queries/calendar-month';
 	import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
-	import { hours } from '$lib/contexts/coaching/application/queries/duration';
-	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
+	import { hours } from '$lib/shared-kernel/format';
+	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import { dayName, longDate, shortDay } from './format';
-	import WorkoutShape from './WorkoutShape.svelte';
+	import EffortShape from '$lib/ui/effort/EffortShape.svelte';
 
 	/**
 	 * The chosen day's card: its name, every item with its second line and workout shape,
@@ -48,7 +48,9 @@
 		/** The coach offers a session today; without one, a planned day reads the note. */
 		coachOffers: boolean;
 		note: CoachNote | null;
-		workout: (id: string) => Promise<{ title: string | null; profile: WorkoutProfileDto | null }>;
+		workout: (
+			id: string
+		) => Promise<{ title: string | null; blocks: readonly EffortBlock[] | null }>;
 		/** A save is in flight; every change button stays disabled until it ends. */
 		saving: boolean;
 		/** The chosen day falls inside the plan's own first and last day. */
@@ -183,7 +185,9 @@
 					{#if item.session.movedFrom}
 						<p class="moved">Moved from {shortDay(item.session.movedFrom)}</p>
 					{/if}
-					<WorkoutShape profile={found.profile} effort={item.effort} />
+					{#if found.blocks?.length}
+						<div class="shape"><EffortShape blocks={found.blocks} gap={2} /></div>
+					{/if}
 					{#if underNote(item)}<p class="note">{underNote(item)}</p>{/if}
 					{#if itemActs(item).length}
 						<div class="item-acts">

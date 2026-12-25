@@ -124,8 +124,7 @@ export function reviewWorkout(
 				average,
 				target: mean,
 				gap: average !== null && mean !== null ? Math.round(average - mean) : null,
-				onTarget:
-					average !== null && mean !== null ? onTarget(average, mean) : null,
+				onTarget: average !== null && mean !== null ? onTarget(average, mean) : null,
 				cutShort: length + MISSED_SECONDS < (durations[index] ?? step.seconds)
 			});
 		}
@@ -136,7 +135,10 @@ export function reviewWorkout(
 	return {
 		rows,
 		onTarget: judged.length
-			? { count: judged.filter((row) => row.onTarget && !row.cutShort).length, total: judged.length + skipped }
+			? {
+					count: judged.filter((row) => row.onTarget && !row.cutShort).length,
+					total: judged.length + skipped
+				}
 			: null
 	};
 }

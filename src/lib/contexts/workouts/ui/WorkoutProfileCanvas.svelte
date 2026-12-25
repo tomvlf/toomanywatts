@@ -7,7 +7,6 @@
 	import { cursorHover } from './viz/chart-config';
 	import { axisRange, targetSeries } from './viz/profile-chart';
 	import { keyboardTime } from './viz/profile-table';
-	import { segmentFill, softPhaseOpacity } from './viz/palette';
 
 	/**
 	 * Dependency-free stepped target profile. It redraws from at most 1,800 capped
@@ -46,7 +45,15 @@
 		actual: '--color-actual-line',
 		cursor: '--color-text',
 		highlight: '--color-highlight',
-		highlightSoft: '--color-highlight-soft'
+		highlightSoft: '--color-highlight-soft',
+		none: '--color-zone-none',
+		zone1: '--color-zone-1',
+		zone2: '--color-zone-2',
+		zone3: '--color-zone-3',
+		zone4: '--color-zone-4',
+		zone5: '--color-zone-5',
+		zone6: '--color-zone-6',
+		zone7: '--color-zone-7'
 	} as const;
 	/** Resolved on first draw and on scheme change, never per hover or live sample. */
 	let palette: Record<keyof typeof tokens, string> | undefined;
@@ -106,9 +113,7 @@
 				const barTop = highY;
 				const barBottom = top + plotHeight;
 				const radius = Math.min(6, (barRight - barLeft) / 4);
-				context.fillStyle = segmentFill(segment);
-				context.globalAlpha =
-					segment.phase === 'warmup' || segment.phase === 'cooldown' ? softPhaseOpacity : 1;
+				context.fillStyle = segment.zone === null ? c.none : c[`zone${segment.zone}`];
 				context.beginPath();
 				context.moveTo(barLeft, barBottom);
 				context.lineTo(barLeft, barTop + radius);
@@ -118,7 +123,6 @@
 				context.lineTo(barRight, barBottom);
 				context.closePath();
 				context.fill();
-				context.globalAlpha = 1;
 			}
 		} else {
 			const target = targetSeries(profile);

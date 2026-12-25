@@ -139,10 +139,7 @@ export function buildPlanCalendar(
 	const sessions = new Map<string, PlanCalendarSession[]>();
 	for (const week of plan?.weeks ?? [])
 		for (const session of week.sessions)
-			sessions.set(session.date, [
-				...(sessions.get(session.date) ?? []),
-				toSession(session, week)
-			]);
+			sessions.set(session.date, [...(sessions.get(session.date) ?? []), toSession(session, week)]);
 	const done = new Map<string, DoneActivity[]>();
 	for (const activity of activities)
 		done.set(activity.day, [...(done.get(activity.day) ?? []), activity]);

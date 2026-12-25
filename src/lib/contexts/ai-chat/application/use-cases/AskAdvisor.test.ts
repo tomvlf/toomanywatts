@@ -253,9 +253,7 @@ it('caps write tools per question and stops the turn', async () => {
 		maxWrites: 2
 	});
 	const parts = await collect(AskAdvisor(d));
-	expect(parts.at(-1)).toEqual(
-		err('The advisor stopped: too many plan changes in one question.')
-	);
+	expect(parts.at(-1)).toEqual(err('The advisor stopped: too many plan changes in one question.'));
 	expect(parts.filter((p) => p.ok && p.value.kind === 'tool')).toHaveLength(2);
 });
 
@@ -264,7 +262,10 @@ it('does not count read-only tools toward the write cap', async () => {
 	const gateway: Gateway = {
 		async *stream() {
 			if (++round <= 3)
-				yield ok({ kind: 'tool', call: { id: `c${round}`, name: 'get_plan_calendar', arguments: '{}' } });
+				yield ok({
+					kind: 'tool',
+					call: { id: `c${round}`, name: 'get_plan_calendar', arguments: '{}' }
+				});
 			else yield ok({ kind: 'text', text: 'done' });
 		}
 	};

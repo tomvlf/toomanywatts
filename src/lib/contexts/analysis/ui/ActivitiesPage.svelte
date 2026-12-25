@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto, snapshot } from '$app/navigation';
@@ -33,14 +34,7 @@
 	import MonthList from './activities/MonthList.svelte';
 	import { yearSummary } from './activities/month-summary';
 	import YearHeatmap from './activities/YearHeatmap.svelte';
-	import {
-		HEAT_COLORS,
-		METRICS,
-		formatLoad,
-		formatMinutes,
-		legend,
-		longDate
-	} from './activities/heat';
+	import { HEAT_COLORS, METRICS, formatLoad, formatMinutes, legend } from './activities/heat';
 
 	/**
 	 * Every saved activity as a list, a year of month totals, or a year heatmap shaded by
@@ -102,8 +96,8 @@
 		const search = filters.search.trim();
 		if (search) active.push({ label: `Search: ${search}`, clear: { search: '' } });
 		if (filters.from)
-			active.push({ label: `From ${longDate(filters.from)}`, clear: { from: null } });
-		if (filters.to) active.push({ label: `To ${longDate(filters.to)}`, clear: { to: null } });
+			active.push({ label: `From ${formatDate(filters.from)}`, clear: { from: null } });
+		if (filters.to) active.push({ label: `To ${formatDate(filters.to)}`, clear: { to: null } });
 		if (filters.minKm !== null)
 			active.push({ label: `At least ${filters.minKm} km`, clear: { minKm: null } });
 		if (filters.maxKm !== null)
@@ -120,7 +114,7 @@
 		Array.from({ length: 12 }, (_, index) => {
 			const first = `${year}-${String(index + 1).padStart(2, '0')}-01`;
 			return {
-				name: new Date(`${first}T12:00:00`).toLocaleDateString(undefined, { month: 'long' }),
+				name: formatDate(first, 'month'),
 				first,
 				totals: rangeTotals(days, first, addDays(addMonths(first, 1), -1))
 			};

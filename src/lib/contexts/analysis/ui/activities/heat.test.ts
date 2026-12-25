@@ -9,8 +9,7 @@ import {
 	formatLoad,
 	formatMinutes,
 	heatInk,
-	legend,
-	longDate
+	legend
 } from './heat';
 
 const totals = (extra: Partial<Omit<DayTotals, 'day'>> = {}): Omit<DayTotals, 'day'> => ({
@@ -95,9 +94,7 @@ describe('describeTotals', () => {
 	});
 
 	it('names partial sums honestly', () => {
-		expect(describeTotals(totals())).toBe(
-			'2 activities, time 1:35, load 82'
-		);
+		expect(describeTotals(totals())).toBe('2 activities, time 1:35, load 82');
 		expect(describeTotals(totals({ activities: 1 }))).toBe('1 activity, time 1:35, load 82');
 		expect(describeTotals(totals({ minutesMissing: 1 })).includes('(1 without time)')).toBe(true);
 		expect(describeTotals(totals({ tssMissing: 2 })).includes('(2 without load)')).toBe(true);
@@ -149,27 +146,5 @@ describe('legend', () => {
 			expect(entries.at(-1)).toEqual({ level: 'unknown', label: 'Not measured' });
 			expect(entries[0]).toEqual({ level: 0, label: 'None' });
 		}
-	});
-});
-
-describe('longDate', () => {
-	it('reads the day at local noon so the zone cannot shift it', () => {
-		const expected = new Date('2026-03-05T12:00:00').toLocaleDateString(undefined, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric'
-		});
-		expect(longDate('2026-03-05')).toBe(expected);
-	});
-
-	it('honours option overrides', () => {
-		const expected = new Date('2026-03-05T12:00:00').toLocaleDateString(undefined, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: '2-digit'
-		});
-		expect(longDate('2026-03-05', { year: '2-digit' })).toBe(expected);
 	});
 });

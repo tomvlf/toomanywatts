@@ -9,12 +9,7 @@ import {
 import type { ClockPort } from '$lib/shared-kernel/types';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
 import type { PlanRepository } from '../../domain/ports';
-import type {
-	Plan,
-	PlanAdaptedAuditEntry,
-	PlanWeek,
-	PlannedSession
-} from '../../domain/model';
+import type { Plan, PlanAdaptedAuditEntry, PlanWeek, PlannedSession } from '../../domain/model';
 import { goalProgress, goalStart } from '../../domain/services/goal-progress';
 import { getGoalTemplate } from '../../domain/services/goal-templates';
 import { chosenByHand, vacatedDays } from '../../domain/services/athlete-change';
@@ -180,11 +175,7 @@ export function AdaptGoalPlan(deps: {
 		const futureDates = new Set(future.map((session) => session.date));
 		const removed = replaceable.filter((session) => !futureDates.has(session.date));
 		// Confidence decides whether a hard day carries a warning, so its change is saved too.
-		if (
-			changed.length === 0 &&
-			removed.length === 0 &&
-			assessment.confidence === plan.confidence
-		)
+		if (changed.length === 0 && removed.length === 0 && assessment.confidence === plan.confidence)
 			return ok(null);
 
 		// Weeks entirely before today stay saved; the current and later weeks take their
@@ -230,9 +221,7 @@ export function AdaptGoalPlan(deps: {
 			fromRevision: plan.revision,
 			toRevision: updated.revision,
 			missedSessionIds: [],
-			changedSessionIds: [
-				...new Set([...changed, ...removed].map((session) => session.id))
-			].sort(),
+			changedSessionIds: [...new Set([...changed, ...removed].map((session) => session.id))].sort(),
 			unavailableRules: result.emptySlots
 				.filter((empty) => empty.date > today)
 				.map((empty) => empty.rule),

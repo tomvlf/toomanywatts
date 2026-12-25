@@ -11,7 +11,10 @@
 	import WorkoutProfileChart from './WorkoutProfileChart.svelte';
 	import { emphasisLabels } from './emphasis';
 	import { formatClock, formatValue } from './viz/profile-chart';
-	import { segmentFill, unprescribedFill, zoneName } from './viz/palette';
+	import { EFFORT_NAMES, effortOf } from '$lib/shared-kernel/effort';
+	import { hours } from '$lib/shared-kernel/format';
+	import { zoneFill } from '$lib/ui/effort/shape';
+	import { segmentFill, zoneName } from './viz/palette';
 
 	/**
 	 * Reference-style workout detail: a compact hero with exact metrics, a full-width
@@ -28,7 +31,8 @@
 	let isSaved = $state(false);
 	let saveError = $state('');
 
-	const labels = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
+	/** The effort in the app's words; a fitness test has none. */
+	const effort = $derived(entry?.emphasis ? effortOf(entry.emphasis) : null);
 
 	$effect(() => {
 		void id;
@@ -208,8 +212,7 @@
 	let structure = $derived(profile?.ok ? structureRows(profile.value) : []);
 
 	function notes(opened: WorkoutDto, catalog: WorkoutCatalogItemDto | null): string {
-		if (catalog?.emphasis)
-			return `${emphasisLabels[catalog.emphasis]} workout${catalog.difficulty ? ` · ${labels[catalog.difficulty].toLowerCase()} difficulty` : ''}.`;
+		if (catalog?.emphasis) return `${emphasisLabels[catalog.emphasis]} workout.`;
 		if (opened.trainingIntensity)
 			return `${opened.trainingIntensity === 'easy' ? 'Easy' : 'Hard'} workout · no calibrated TSS in the local record.`;
 		return 'No description supplied.';
@@ -225,21 +228,17 @@
 	{:else}
 		{@const opened = workout.value}
 		<p class="eyebrow">Know the work ahead</p>
-		<h1 class="visually-hidden">Workout details</h1>
+		<h1 class="visually-hidden">Workout</h1>
 
 		<header class="hero">
 			<div class="hero-copy">
 				<p class="category">
-					{entry?.emphasis
-						? emphasisLabels[entry.emphasis]
-						: entry?.difficulty
-							? labels[entry.difficulty]
-							: 'Workout'}
+					{entry?.emphasis ? emphasisLabels[entry.emphasis] : 'Workout'}
 					· {opened.sport === 'ride' ? 'Indoor cycling' : 'Running'}
 				</p>
 				<h2>{entry?.title ?? opened.name}</h2>
 				<p class="status">
-					{opened.sportLabel} · {Math.round(opened.minutes)} min
+					{opened.sportLabel} · {hours(opened.minutes)}
 				</p>
 			</div>
 
@@ -247,7 +246,7 @@
 				<dl class="metrics">
 					<div>
 						<dt>Duration</dt>
-						<dd>{Math.round(opened.minutes)} min</dd>
+						<dd>{hours(opened.minutes)}</dd>
 					</div>
 					<div>
 						<dt>Intervals</dt>
@@ -266,7 +265,7 @@
 				<dl class="metrics">
 					<div>
 						<dt>Duration</dt>
-						<dd>{Math.round(opened.minutes)} min</dd>
+						<dd>{hours(opened.minutes)}</dd>
 					</div>
 					<div>
 						<dt>Intervals</dt>
@@ -334,8 +333,8 @@
 						<dd>{entry?.if == null ? '--' : entry.if.toFixed(2)}</dd>
 					</div>
 					<div>
-						<dt>Difficulty</dt>
-						<dd>{entry?.difficulty ? labels[entry.difficulty] : '--'}</dd>
+						<dt>Effort</dt>
+						<dd>{effort ? EFFORT_NAMES[effort] : '--'}</dd>
 					</div>
 					<div>
 						<dt>Emphasis</dt>
@@ -366,7 +365,7 @@
 								<span class="block-number">{String(index + 1).padStart(2, '0')}</span>
 								<span
 									class="block-dot"
-									style="background: {segment ? segmentFill(segment) : unprescribedFill}"
+									style="background: {segment ? segmentFill(segment) : zoneFill(null)}"
 								></span>
 								<div>
 									<strong>{step.minutes} min</strong>

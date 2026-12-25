@@ -38,11 +38,7 @@ export type TrajectoryWeekTarget = Readonly<{
 }>;
 
 /** Fields interpolated along the trajectory. */
-const INTERPOLATED_FIELDS = [
-	'weeklyMinutes',
-	'longestSessionMinutes',
-	'intensityMinutes'
-] as const;
+const INTERPOLATED_FIELDS = ['weeklyMinutes', 'longestSessionMinutes', 'intensityMinutes'] as const;
 
 /**
  * Compute the projected capacity at a given progress fraction (0..1).

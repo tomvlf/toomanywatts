@@ -1,22 +1,14 @@
-<script lang="ts" module>
-	function formatDayLong(date: string): string {
-		return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
-			weekday: 'long',
-			timeZone: 'UTC'
-		});
-	}
-</script>
-
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 	import { kindLabel } from '../../application/queries/coach-road';
-	import { hours } from '../../application/queries/duration';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import { sportLabel } from '../../application/dto';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type { PosterId } from '../posters/poster';
 	import WeekStrip from './WeekStrip.svelte';
-	import EffortShape from './EffortShape.svelte';
+	import EffortShape from '$lib/ui/effort/EffortShape.svelte';
 	import SeasonHill from './SeasonHill.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import FormFacts from './FormFacts.svelte';
@@ -58,7 +50,7 @@
 		form?: CombinedFormDto | null;
 		readWorkout?: (id: string) => Promise<{
 			title: string | null;
-			blocks: { minutes: number; from: number; to: number }[] | null;
+			blocks: readonly EffortBlock[] | null;
 		}>;
 		onturn?: (by: number) => void;
 		onfeel?: () => void;
@@ -75,7 +67,7 @@
 		isGoal
 			? goalLabel
 			: week
-				? `${formatDate(week.startDate)} to ${formatDate(week.endDate)}, ${week.current ? `${hours(week.done)} of ${hours(week.minutes)}` : hours(week.minutes)}`
+				? `${formatDate(week.startDate, 'day')} to ${formatDate(week.endDate, 'day')}, ${week.current ? `${hours(week.done)} of ${hours(week.minutes)}` : hours(week.minutes)}`
 				: ''
 	);
 
@@ -90,7 +82,7 @@
 	// The selected day's workout as effort blocks, read once per workout and cached by the route.
 	let shape = $state<{
 		title: string | null;
-		blocks: { minutes: number; from: number; to: number }[] | null;
+		blocks: readonly EffortBlock[] | null;
 	} | null>(null);
 	$effect(() => {
 		const id = selectedDay?.session?.workoutId;
@@ -119,14 +111,6 @@
 			}
 		});
 		return best;
-	}
-
-	function formatDate(date: string): string {
-		return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			timeZone: 'UTC'
-		});
 	}
 </script>
 
@@ -158,7 +142,7 @@
 		/>
 		{#if selectedDay}
 			<h3>
-				{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session
+				{selectedDay.today ? 'Today' : formatDate(selectedDay.date, 'weekday')}: {selectedDay.session
 					? kindLabel(selectedDay.session.kind, selectedDay.session.sport, sportLabel).toLowerCase()
 					: selectedDay.ridden
 						? `not planned, ${hours(selectedDay.riddenMinutes)}`
@@ -166,7 +150,9 @@
 			</h3>
 			{#if selectedDay.session}
 				{#if shape?.blocks}
-					<EffortShape blocks={shape.blocks} label={shape.title ?? undefined} />
+					<div class="shape">
+						<EffortShape blocks={shape.blocks} gap={2} label="Effort: {shape.title ?? 'workout'}" />
+					</div>
 				{/if}
 				<dl class="facts">
 					<div>

@@ -135,8 +135,7 @@ export function loadSpikes(
 		// target, or of the week's scheduled load when, as in a goal plan, it has no target.
 		// The weekly check uses fitted workouts alone.
 		const weekly = source.targetTss ?? source.scheduledTss;
-		const reference =
-			day && estimate !== null ? Math.max(estimate, (weekly ?? 0) / 7) : estimate;
+		const reference = day && estimate !== null ? Math.max(estimate, (weekly ?? 0) / 7) : estimate;
 		if (
 			reference === null ||
 			reference <= 0 ||

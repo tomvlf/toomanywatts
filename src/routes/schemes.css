@@ -51,14 +51,19 @@
 	--color-grade-4: #ff8a12;
 	--color-grade-5: #ff5c5c;
 	--color-grade-6: #ff8fb0;
-	--color-library-zone-1: #8494a6;
-	--color-library-zone-2: #4a9ce6;
-	--color-library-zone-3: #4bb47f;
-	--color-library-zone-sweet: #bccd4a;
-	--color-library-zone-4: #edbd35;
-	--color-library-zone-5: #f28c42;
-	--color-library-zone-6: #e85a4a;
-	--color-library-zone-7: #ac62cb;
+	/* The zones' night set, as in the ride. */
+	--color-zone-none: var(--night-zone-none);
+	--color-zone-1: var(--night-zone-1);
+	--color-zone-2: var(--night-zone-2);
+	--color-zone-3: var(--night-zone-3);
+	--color-zone-4: var(--night-zone-4);
+	--color-zone-5: var(--night-zone-5);
+	--color-zone-6: var(--night-zone-6);
+	--color-zone-7: var(--night-zone-7);
+	--color-effort-long: #a9cffb;
+	--color-effort-other: #8d98a5;
+	--color-effort-on-long: #14181c;
+	--time-band-on-hardest: #0b1620;
 	/* Map and sheet: land, chart lines and marks tuned for the dark. */
 	--color-sheet-ghost: #7d8894;
 	--color-sheet-shadow: rgb(0 0 0 / 0.5);
@@ -85,12 +90,6 @@
 	--color-sheet-contour: rgb(186 214 176 / 0.17);
 	--color-sheet-casing: #0b1117;
 	--color-sheet-tile-wash: rgb(10 16 22 / 0.45);
-	/* Month and day: the effort bars on a dark page. */
-	--color-calendar-easy: #5ba6f5;
-	--color-calendar-long: #8f95ff;
-	--color-calendar-hard: #ff6a52;
-	--color-calendar-other: #b0a3cf;
-	--color-calendar-on-long: #14181c;
 }
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */

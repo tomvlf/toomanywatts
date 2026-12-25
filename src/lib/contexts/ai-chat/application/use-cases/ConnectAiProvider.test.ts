@@ -4,11 +4,7 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { memoryAiKeyStore, memoryAiModelCatalog, type AiModelCatalog } from '../../domain/ports';
 import '../../domain/events';
-import {
-	ChooseAiModel,
-	ConnectAiProvider,
-	DisconnectAiProvider
-} from './ConnectAiProvider';
+import { ChooseAiModel, ConnectAiProvider, DisconnectAiProvider } from './ConnectAiProvider';
 
 const catalog = (models: readonly string[] | Error): AiModelCatalog => ({
 	list: async () => (models instanceof Error ? err(models.message) : ok(models))
@@ -102,13 +98,15 @@ it('disconnects, emits once and keeps working when nothing is connected', () => 
 	const { deps: d, store, events } = deps();
 	expect(DisconnectAiProvider(d)()).toEqual(ok(undefined));
 	expect(events).toEqual([]);
-	expect(store.write({
-		provider: 'mistral',
-		model: 'm',
-		connectedAt: 1,
-		keyHint: 'k',
-		key: 'k'
-	})).toEqual(ok(undefined));
+	expect(
+		store.write({
+			provider: 'mistral',
+			model: 'm',
+			connectedAt: 1,
+			keyHint: 'k',
+			key: 'k'
+		})
+	).toEqual(ok(undefined));
 	expect(DisconnectAiProvider(d)()).toEqual(ok(undefined));
 	expect(events).toEqual(['disconnected']);
 	expect(store.read()).toEqual(ok(null));

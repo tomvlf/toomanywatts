@@ -248,7 +248,7 @@ test('a saved climbing ride is analyzed into one categorized climb on the climbs
 		'296 m',
 		'6.0%',
 		'1',
-		'8:13 min'
+		'8:13'
 	]);
 	// The stats strip leads the page with the same climb's totals.
 	const overview = page.getByLabel('Detected climbs overview');
@@ -298,7 +298,7 @@ test('riding the same climb twice counts both rides and Settings exports the cli
 		'296 m',
 		'6.0%',
 		'2',
-		'8:13 min'
+		'8:13'
 	]);
 
 	await openSettings(page, 'climbs');
@@ -329,7 +329,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await ftp.getByRole('textbox', { name: 'FTP' }).fill('250');
 	await ftp.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await ftp.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(ftp.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(ftp.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	await panel.getByRole('button', { name: /^Threshold heart rate/ }).click();
@@ -337,7 +337,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await hr.getByRole('textbox', { name: 'Threshold heart rate' }).fill('170');
 	await hr.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await hr.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(hr.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(hr.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	await panel.getByRole('button', { name: /^Weight/ }).click();
@@ -348,7 +348,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await expect(kg.getByRole('alert')).toContainText('Enter body weight in kg, for example 72.5.');
 	await kg.getByRole('textbox', { name: 'Body weight' }).fill('72,5');
 	await kg.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(kg.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(kg.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	// The rows show the values in effect.
@@ -366,7 +366,7 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	await pace.getByRole('textbox', { name: 'Threshold pace' }).fill('4:30');
 	await pace.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await pace.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(pace.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(pace.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await expect(pace.locator('.past li')).toContainText('4:30 min/km');
 	await page.keyboard.press('Escape');
 
@@ -383,9 +383,9 @@ test('dated thresholds entered on Athlete prefill the cockpit and can be removed
 	// A full load opens on the default sport; the ride entry is removed in its sheet.
 	await ftpRow.click();
 	const again = page.getByRole('dialog', { name: 'FTP' });
-	await again.getByRole('button', { name: 'Remove FTP from 2026-01-05' }).click();
-	await again.getByRole('button', { name: 'Remove 2026-01-05' }).click();
-	await expect(again.getByRole('status')).toContainText('Removed · 2026-01-05');
+	await again.getByRole('button', { name: 'Remove FTP from 5 Jan 2026' }).click();
+	await again.getByRole('button', { name: 'Remove 5 Jan 2026' }).click();
+	await expect(again.getByRole('status')).toContainText('Removed · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 	await expect(ftpRow).toContainText('--');
 	// Only the FTP is gone: the heart rate and weight of that date stay.
@@ -442,7 +442,7 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	const ftp = page.getByRole('dialog', { name: 'FTP' });
 	const fact = ftp.getByRole('definition');
 	await expect(fact.nth(0)).toHaveText('238 W');
-	await expect(fact.nth(1)).toHaveText('2025-03-01, estimated');
+	await expect(fact.nth(1)).toHaveText('1 Mar 2025, estimated');
 	await expect(ftp.locator('.past li')).toContainText('238 W (estimated)');
 	await page.keyboard.press('Escape');
 	await page.goto('/activities');
@@ -505,13 +505,13 @@ test('Athlete estimates threshold pace from runs and saves it only when chosen',
 	const tool = sheet.getByRole('group', { name: 'Estimate pace' });
 	await tool.getByRole('button', { name: 'Estimate', exact: true }).click();
 	await expect(tool.getByText(/4:10 min\/km · D′ 200 m/)).toBeVisible();
-	await expect(sheet.getByLabel('Test run')).toContainText('2026-12-08 · 4:06 min/km');
+	await expect(sheet.getByLabel('Test run')).toContainText('8 Dec 2026 · 4:06 min/km');
 	// Estimates are not history until the athlete saves one.
 	await expect(sheet.getByRole('heading', { name: 'Earlier' })).toHaveCount(0);
 
 	await tool.getByRole('button', { name: 'Save 4:10 min/km' }).click();
 	await expect(sheet.getByRole('status').last()).toContainText(
-		'Saved Run 4:10 min/km · 2026-12-01'
+		'Saved Run 4:10 min/km · 1 Dec 2026'
 	);
 	await expect(sheet.locator('.past li')).toContainText('4:10 min/km (estimated)');
 });
@@ -590,12 +590,12 @@ test('Athlete estimates threshold heart rate from rides and saves it only when c
 	const tool = again.getByRole('group', { name: 'Estimate threshold heart rate' });
 	await tool.getByRole('button', { name: 'Estimate', exact: true }).click();
 	await expect(tool.getByText(/172 bpm · 280 W · 8 stretches/)).toBeVisible();
-	await expect(tool.getByText('167 bpm · 95% of 176 bpm · 2026-12-10')).toBeVisible();
+	await expect(tool.getByText('167 bpm · 95% of 176 bpm · 10 Dec 2026')).toBeVisible();
 	// Estimates are not history until the athlete saves one.
 	await expect(again.getByRole('heading', { name: 'Earlier' })).toHaveCount(0);
 
 	await tool.getByRole('button', { name: 'Save 172 bpm' }).click();
-	await expect(again.getByRole('status').last()).toContainText('Saved Ride 172 bpm · 2026-12-01');
+	await expect(again.getByRole('status').last()).toContainText('Saved Ride 172 bpm · 1 Dec 2026');
 	await expect(again.locator('.past li')).toContainText('172 bpm (estimated)');
 });
 
@@ -664,7 +664,7 @@ test('Athlete estimates run threshold heart rate at threshold pace', async ({ pa
 	).toBeVisible();
 
 	await tool.getByRole('button', { name: 'Save 160 bpm' }).click();
-	await expect(sheet.getByRole('status').last()).toContainText('Saved Run 160 bpm · 2026-12-01');
+	await expect(sheet.getByRole('status').last()).toContainText('Saved Run 160 bpm · 1 Dec 2026');
 	await expect(sheet.locator('.past li')).toContainText('160 bpm (estimated)');
 });
 
@@ -718,7 +718,7 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 	const sheet = page.getByRole('dialog', { name: 'FTP' });
 	const fact = sheet.getByRole('definition');
 	await expect(fact.nth(0)).toHaveText('280 W');
-	await expect(fact.nth(1)).toHaveText('2026-06-01');
+	await expect(fact.nth(1)).toHaveText('1 Jun 2026');
 	await expect(sheet.getByText('Set 194 days ago')).toBeVisible();
 	// 95% of the 260 W 20-minute best, lower than the FTP in effect: never saved by itself.
 	await sheet.getByRole('button', { name: 'Use 247' }).click();
@@ -726,15 +726,15 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 	await expect(input).toHaveValue('247');
 	await expect(input).toBeFocused();
 	await expect(sheet.getByLabel('From', { exact: true })).toHaveValue('2026-11-02');
-	await expect(sheet.getByText('2026-11-02 →', { exact: true })).toBeVisible();
+	await expect(sheet.getByText('2 Nov 2026 →', { exact: true })).toBeVisible();
 	await expect(sheet.getByText('Recalculates 1 Ride activity')).toBeVisible();
 	await expect(sheet.getByText('Zones 280 W → 247 W')).toBeVisible();
 	// Nothing is saved until the athlete saves.
 	await expect(fact.nth(0)).toHaveText('280 W');
 
 	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(sheet.getByRole('status').last()).toContainText('Saved · 2026-11-02');
-	await expect(fact.nth(1)).toHaveText('2026-11-02');
+	await expect(sheet.getByRole('status').last()).toContainText('Saved · 2 Nov 2026');
+	await expect(fact.nth(1)).toHaveText('2 Nov 2026');
 	await expect(sheet.getByRole('button', { name: /^Use / })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(
@@ -790,7 +790,7 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await ftp.getByRole('textbox', { name: 'FTP' }).fill('250');
 	await ftp.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await ftp.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(ftp.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(ftp.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	await panel.getByRole('button', { name: /^Threshold heart rate/ }).click();
@@ -798,7 +798,7 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await hr.getByRole('textbox', { name: 'Threshold heart rate' }).fill('170');
 	await hr.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await hr.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(hr.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(hr.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	const power = zones.getByRole('table', { name: 'Ride power zones, FTP 250 W' });
@@ -821,7 +821,7 @@ test('Athlete shows heart rate, power and pace zones from the thresholds in effe
 	await pace.getByRole('textbox', { name: 'Threshold pace' }).fill('4:30');
 	await pace.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await pace.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(pace.getByRole('status')).toContainText('Saved · 2026-01-05');
+	await expect(pace.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	await page.keyboard.press('Escape');
 
 	const run = zones.getByRole('table', { name: 'Run pace zones, threshold pace 4:30 min/km' });
@@ -999,7 +999,7 @@ test('Athlete sheets keep unsaved values on a tap inside, step from the value in
 	await sheet.getByLabel('From', { exact: true }).fill('2026-01-05');
 	for (let saves = 0; saves < 2; saves++) {
 		await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-		await expect(sheet.getByRole('status')).toContainText('Saved · 2026-01-05');
+		await expect(sheet.getByRole('status')).toContainText('Saved · 5 Jan 2026');
 	}
 	await expect(kg).toHaveValue('74');
 	await expect(sheet.locator('.past li')).toHaveCount(2);

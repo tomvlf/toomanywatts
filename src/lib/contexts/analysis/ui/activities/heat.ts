@@ -71,13 +71,3 @@ export function legend(metric: HeatMetric): { level: HeatLevel; label: string }[
 		{ level: 'unknown', label: 'Not measured' }
 	];
 }
-
-/** Long, localized date for labels. Days are read at local noon to avoid zone edges. */
-export const longDate = (day: string, options: Intl.DateTimeFormatOptions = {}) =>
-	new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
-		...options
-	});

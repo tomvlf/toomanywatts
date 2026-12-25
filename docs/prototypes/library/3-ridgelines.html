@@ -161,7 +161,10 @@
 			if (!L.offline()) {
 				const { $, $$ } = L;
 				const main = $('main');
-				const dark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (getComputedStyle(document.documentElement).colorScheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+				const dark = () =>
+					getComputedStyle(document.documentElement).colorScheme === 'dark' ||
+					(getComputedStyle(document.documentElement).colorScheme !== 'light' &&
+						matchMedia('(prefers-color-scheme: dark)').matches);
 				// Zone colours as rock: far and pale at the top, close and deep at the bottom.
 				const ROCK = {
 					recovery: ['#c3ccd8', '#dfe7ee', '#f8f3dd', '#a9b7c8', '#7c8ea5', '#4d5f77'],
@@ -177,7 +180,9 @@
 				const smooth = (list, times) => {
 					let out = [...list];
 					for (let t = 0; t < times; t++)
-						out = out.map((v, i) => (out[Math.max(0, i - 1)] + v * 2 + out[Math.min(out.length - 1, i + 1)]) / 4);
+						out = out.map(
+							(v, i) => (out[Math.max(0, i - 1)] + v * 2 + out[Math.min(out.length - 1, i + 1)]) / 4
+						);
 					return out;
 				};
 				const typical = {
@@ -220,7 +225,10 @@
 							const x = k / N;
 							const swell = Math.exp(-(((x - 0.56) / 0.2) ** 2));
 							const hill = 0.5 + 0.5 * Math.sin(x * (5 + (i % 3)) * copies + i * 2.4);
-							return shape[Math.floor(((x * copies + i * 0.37) % 1) * N)] * (0.55 + swell * 0.75) + hill * (0.1 + swell * 0.55);
+							return (
+								shape[Math.floor(((x * copies + i * 0.37) % 1) * N)] * (0.55 + swell * 0.75) +
+								hill * (0.1 + swell * 0.55)
+							);
 						});
 						art += `<path d="${ridge(smooth(heights, 3), w, y + step * 0.3, step * 0.78, h)}" fill="${ROCK[kind.id][0]}"${night ? ' style="filter:brightness(.5)"' : ''}/>`;
 					});
@@ -241,12 +249,28 @@
 					const tall = low - 150;
 					const soft = smooth(now, 26);
 					$('#land').setAttribute('viewBox', `0 0 ${w} ${h}`);
-					$('#land').innerHTML = `<g${night ? ' style="filter:brightness(.7)"' : ''}><path d="M0 0H${w}V${h}H0z" fill="${sky}"/><circle cx="${w * 0.72}" cy="${150 + tall * 0.16}" r="${Math.min(80, tall * 0.2)}" fill="${sun}"/><path d="${ridge(smooth(now, 60).map((v) => v * 0.9 + 0.12), w, low, tall, h)}" fill="${far}"/><path d="${ridge(now, w, low, tall, h)}" fill="${mid}"/><path d="${ridge(soft.map((v) => v * 0.34 + 0.02), w, low, tall, h)}" fill="${near}"/></g>`;
+					$('#land').innerHTML =
+						`<g${night ? ' style="filter:brightness(.7)"' : ''}><path d="M0 0H${w}V${h}H0z" fill="${sky}"/><circle cx="${w * 0.72}" cy="${150 + tall * 0.16}" r="${Math.min(80, tall * 0.2)}" fill="${sun}"/><path d="${ridge(
+							smooth(now, 60).map((v) => v * 0.9 + 0.12),
+							w,
+							low,
+							tall,
+							h
+						)}" fill="${far}"/><path d="${ridge(now, w, low, tall, h)}" fill="${mid}"/><path d="${ridge(
+							soft.map((v) => v * 0.34 + 0.02),
+							w,
+							low,
+							tall,
+							h
+						)}" fill="${near}"/></g>`;
 					main.style.setProperty('--on-sky', night || chosen.id === 'test' ? '#fff' : '#1b1d2a');
 				};
 				let frame;
 				const morph = (item) => {
-					const to = smooth(Array.from(L.sample(item, N), (p) => L.lift(p) * 0.98), 2);
+					const to = smooth(
+						Array.from(L.sample(item, N), (p) => L.lift(p) * 0.98),
+						2
+					);
 					const from = now;
 					cancelAnimationFrame(frame);
 					if (L.still) {
@@ -268,11 +292,19 @@
 					cancelAnimationFrame(frame);
 					main.className = '';
 					main.innerHTML = `<svg id="land" aria-hidden="true"></svg><header class="top"><h1>Library</h1>${L.tools()}</header><div class="ridges">${groups()
-						.map((kind) => `<button type="button" data-kind="${kind.id}" style="color:${dark() || ['anaerobic', 'test'].includes(kind.id) ? '#fff' : '#1b1d2a'}"><span>${kind.name}</span><span>${kind.feel}</span></button>`)
+						.map(
+							(kind) =>
+								`<button type="button" data-kind="${kind.id}" style="color:${dark() || ['anaerobic', 'test'].includes(kind.id) ? '#fff' : '#1b1d2a'}"><span>${kind.name}</span><span>${kind.feel}</span></button>`
+						)
 						.join('')}</div>`;
 					range();
 				};
-				const place = (min) => list.reduce((best, item, i) => (Math.abs(item.min - min) < Math.abs(list[best].min - min) ? i : best), 0);
+				const place = (min) =>
+					list.reduce(
+						(best, item, i) =>
+							Math.abs(item.min - min) < Math.abs(list[best].min - min) ? i : best,
+						0
+					);
 				const enter = (id) => {
 					chosen = L.FOCUS.find((f) => f.id === id);
 					// The four plainest rides of every five minutes, shortest first.
@@ -280,11 +312,14 @@
 					for (const item of L.find({ focus: [id] })) {
 						const step = Math.round(item.min / 5);
 						const own = steps.get(step) ?? [];
-						if (own.length < 4 && !own.some((one) => one.name === item.name)) steps.set(step, [...own, item]);
+						if (own.length < 4 && !own.some((one) => one.name === item.name))
+							steps.set(step, [...own, item]);
 					}
 					list = [...steps.values()].flat().sort((a, b) => a.min - b.min || a.load - b.load);
 					const [name, near] = typical[id];
-					const first = list.filter((item) => item.name === name).sort((a, b) => Math.abs(a.min - near) - Math.abs(b.min - near))[0];
+					const first = list
+						.filter((item) => item.name === name)
+						.sort((a, b) => Math.abs(a.min - near) - Math.abs(b.min - near))[0];
 					at = first ? list.indexOf(first) : place(near);
 					main.className = 'poster';
 					main.innerHTML = `<svg id="land" aria-hidden="true"></svg><header class="top"><button type="button" class="round" id="back" aria-label="Back">${L.icon.back()}</button><h1 tabindex="-1">${chosen.name}</h1>${L.tools(true)}</header><div class="panel"><button type="button" class="name"></button><input id="length" type="range" min="0" max="${list.length - 1}" value="${at}" aria-label="Length" /><div class="act"><button type="button" class="turn" id="prev" aria-label="Previous">${L.icon.back()}</button><button type="button" class="go" data-go>${L.icon.play()}Start</button><button type="button" class="turn" id="next" aria-label="Next">${L.icon.next()}</button></div></div>`;
@@ -319,7 +354,10 @@
 					if (kind) enter(kind.dataset.kind);
 				});
 				let swipe = null;
-				main.addEventListener('pointerdown', (e) => (swipe = e.target.closest('button, input') ? null : e.clientX));
+				main.addEventListener(
+					'pointerdown',
+					(e) => (swipe = e.target.closest('button, input') ? null : e.clientX)
+				);
 				main.addEventListener('pointerup', (e) => {
 					if (swipe === null || !chosen || Math.abs(e.clientX - swipe) < 40) return;
 					$(e.clientX < swipe ? '#next' : '#prev').click();

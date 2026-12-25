@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { elapsed } from './cockpit';
 
 	/** A ride whose tab closed while recording, as `readInterruptedRides` offers it to save. */
@@ -27,14 +28,7 @@
 
 	/** Discarding drops a ride for good, so it takes a second, deliberate tap. */
 	let confirming = $state<string | null>(null);
-	const when = (at: number) =>
-		new Date(at).toLocaleString(undefined, {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+	const when = (at: number) => formatDateTime(at, 'weekdayDay');
 </script>
 
 {#if rides.length}

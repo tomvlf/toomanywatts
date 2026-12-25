@@ -58,8 +58,7 @@ describe('climbRows', () => {
 		const list = climbRows(
 			[climb('a', 561, 559), climb('b', 1110, 1196), climb('c', 300, 300), climb('d', 300, null)],
 			[summary(561, 254), summary(1110, 256), summary(300, 300), summary(300, 301)],
-			'power',
-			'en-GB'
+			'power'
 		);
 		expect(list.title).toBe('Climbs');
 		expect(list.versus).toBe('vs 3 Oct');
@@ -74,7 +73,7 @@ describe('climbRows', () => {
 
 	it('says "last" when the climbs were last ridden on different days', () => {
 		const rides = [climb('a', 10, 12), climb('b', 10, 12, october + 864e5 * 5)];
-		expect(climbRows(rides, [], 'power', 'en-GB').versus).toBe('vs last');
+		expect(climbRows(rides, [], 'power').versus).toBe('vs last');
 	});
 
 	it('has no comparison column without an earlier ride, and no time it did not measure', () => {
@@ -186,8 +185,7 @@ describe('intervalRows', () => {
 					stats: [stats(600, 240), stats(600, 253), stats(600, 250)]
 				}
 			},
-			runs,
-			'en-GB'
+			runs
 		);
 		expect(list.versus).toBe('vs 1 Dec');
 		expect(list.rows.map(({ delta }) => delta?.text ?? null)).toEqual(['+15 W', 'Same', null]);

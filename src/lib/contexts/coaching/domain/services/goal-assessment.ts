@@ -13,7 +13,13 @@
  * - 'on-track': demonstrated capacity meets or exceeds the checkpoint
  */
 
-import { getSport, SPORTS, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import {
+	getSport,
+	SPORTS,
+	sportId,
+	type SportId,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
 import type {
 	CapacityVector,
 	GoalAssessment,
@@ -26,11 +32,7 @@ import { GOAL_CONFIDENCE_MIN_ACTIVE_WEEKS } from './goal-templates';
 import { projectCapacity } from './goal-trajectory';
 
 /** Fields compared between required and demonstrated/projected capacity. */
-const COMPARABLE_FIELDS = [
-	'weeklyMinutes',
-	'longestSessionMinutes',
-	'intensityMinutes'
-] as const;
+const COMPARABLE_FIELDS = ['weeklyMinutes', 'longestSessionMinutes', 'intensityMinutes'] as const;
 
 /**
  * Build the required CapacityVector from a goal template.

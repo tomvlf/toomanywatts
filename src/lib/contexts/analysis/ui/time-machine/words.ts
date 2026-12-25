@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The words and figures of the Time machine.
+import { formatClock } from '$lib/shared-kernel/units';
+import { formatDayNumber } from '$lib/shared-kernel/format';
 import type { TrainingZone } from '../../application/dto';
 import type {
 	EffortScale,
@@ -11,28 +13,16 @@ import type {
 import { pull } from './road';
 
 type Unit = SportPast['unit'];
-const DAY_MS = 86_400_000;
 const NONE = '--';
 
 export const dateText = (day: number, year = false) =>
-	new Date(day * DAY_MS).toLocaleDateString('en-GB', {
-		day: 'numeric',
-		month: 'long',
-		...(year ? { year: 'numeric' } : {}),
-		timeZone: 'UTC'
-	});
+	formatDayNumber(day, year ? 'dateLong' : 'dayLong');
 /** Who the other one is. */
 export const thenText = (day: number, today: number) =>
 	day === today - 365 ? 'A year ago' : dateText(day);
 
-export function clock(seconds: number): string {
-	const all = Math.round(seconds);
-	const two = (value: number) => String(value).padStart(2, '0');
-	const [h, m, s] = [Math.floor(all / 3600), Math.floor((all % 3600) / 60), all % 60];
-	return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
-}
-export const timeText = (seconds: number | null) => (seconds === null ? NONE : clock(seconds));
-const pace = (speed: number) => clock(1000 / speed);
+export const timeText = formatClock;
+const pace = (speed: number) => formatClock(1000 / speed);
 
 /* ---- numbers ---- */
 const bestName = (seconds: number) => (seconds < 60 ? 'Sprint' : `${seconds / 60} min`);
@@ -86,7 +76,7 @@ export function placeText({ metres, up }: Place): string {
 }
 export const gapText = (now: number | null, then: number | null) => {
 	const gap = now === null || then === null ? 0 : Math.abs(Math.round(now) - Math.round(then));
-	return gap ? `+${clock(gap)}` : '';
+	return gap ? `+${formatClock(gap)}` : '';
 };
 /** The winner in words, for who does not see the picture. */
 export function raceText(now: number | null, then: number | null, other: string): string {
@@ -105,8 +95,10 @@ export function bandText({ low, high }: TrainingZone, unit: Unit): string {
 		if (low === null) return `up to ${high}`;
 		return high === null ? `${low} and up` : `${low}–${high}`;
 	}
-	if (low === null) return `${clock(high!)} or slower`;
-	return high === null ? `${clock(low)} or faster` : `${clock(high)}–${clock(low)}`;
+	if (low === null) return `${formatClock(high!)} or slower`;
+	return high === null
+		? `${formatClock(low)} or faster`
+		: `${formatClock(high)}–${formatClock(low)}`;
 }
 export type Effort = Readonly<{ band: number; output: number; text: string }>;
 /** The effort at a share of the scale: every band is equally tall. */

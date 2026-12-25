@@ -91,16 +91,7 @@ export function gearsEndOf(shifting: ShiftingSnapshot | null): string | null {
 /** One button beside the large one, or the large one itself. */
 export type Button = Readonly<{
 	action:
-		| 'back'
-		| 'skip'
-		| 'extend'
-		| 'pause'
-		| 'finish'
-		| 'map'
-		| 'easier'
-		| 'harder'
-		| 'less'
-		| 'more';
+		'back' | 'skip' | 'extend' | 'pause' | 'finish' | 'map' | 'easier' | 'harder' | 'less' | 'more';
 	/** Visible text; empty for an icon-only button. */
 	label: string;
 	/** Accessible name, with the unit where a reading has one. */
@@ -211,10 +202,7 @@ export function targetText(target: RunView['target'], pace: boolean): string {
 }
 
 /** The title of the current step: its role among the workout's intervals. */
-export function stepTitle(
-	roles: readonly StepRole[] | null,
-	view: RunView
-): string {
+export function stepTitle(roles: readonly StepRole[] | null, view: RunView): string {
 	const role = roles?.[view.index];
 	const work = roles?.filter((r) => r.kind === 'work').length ?? 0;
 	if (!role || role.kind === 'unknown') return `Step ${view.index + 1} of ${view.count}`;
@@ -327,7 +315,10 @@ export function workoutView(s: WorkoutState): LiveView {
 		sub,
 		subStrong,
 		big: { value: elapsed(view.remaining), unit: '' },
-		figures: [...figures(), { label: 'To go', value: elapsed(Math.max(0, view.total - view.elapsed)) }],
+		figures: [
+			...figures(),
+			{ label: 'To go', value: elapsed(Math.max(0, view.total - view.elapsed)) }
+		],
 		buttons: [
 			{ action: 'back', label: '', name: 'Back', keys: 'ArrowLeft' },
 			{ action: 'skip', label: '', name: 'Skip', keys: 'ArrowRight' },
@@ -336,7 +327,14 @@ export function workoutView(s: WorkoutState): LiveView {
 		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
 		slider: view.erg
 			? { action: 'intensity', label: 'Intensity', min: 75, max: 125, step: 1, value: view.bias }
-			: { action: 'resistance', label: 'Resistance', min: 0, max: 100, step: 5, value: s.resistance }
+			: {
+					action: 'resistance',
+					label: 'Resistance',
+					min: 0,
+					max: 100,
+					step: 5,
+					value: s.resistance
+				}
 	};
 }
 
@@ -349,7 +347,9 @@ export function gradeText(grade: number): string {
 function distanceBig(metres: number): { value: string; unit: string } {
 	const text = formatMetres(metres);
 	const at = text.lastIndexOf(' ');
-	return at < 0 ? { value: text, unit: '' } : { value: text.slice(0, at), unit: text.slice(at + 1) };
+	return at < 0
+		? { value: text, unit: '' }
+		: { value: text.slice(0, at), unit: text.slice(at + 1) };
 }
 
 /** The state of a course ride the view is computed from. */
@@ -408,7 +408,14 @@ export function courseView(s: CourseState): LiveView {
 				]
 			: [],
 		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
-		slider: { action: 'slope', label: 'Slope felt', min: 0, max: 100, step: 10, value: snap.difficulty }
+		slider: {
+			action: 'slope',
+			label: 'Slope felt',
+			min: 0,
+			max: 100,
+			step: 10,
+			value: snap.difficulty
+		}
 	};
 }
 
@@ -522,9 +529,7 @@ export function outsideView(s: OutsideState): LiveView {
 		subStrong: false,
 		big,
 		figures: [
-			s.pace
-				? measured('Cadence', s.cadence, 'spm')
-				: measured('Power', s.power, 'W'),
+			s.pace ? measured('Cadence', s.cadence, 'spm') : measured('Power', s.power, 'W'),
 			measured('Heart', s.hr, 'bpm'),
 			{ label: 'Time', value: elapsed(s.seconds) }
 		],

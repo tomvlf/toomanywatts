@@ -129,9 +129,24 @@ Only what floats has a shadow. No borders round cards, no gradients as decoratio
   `background: var(--color-text); color: var(--color-surface)`, for a tab, a sport, a day and a filter alike.
 - **Ink on art is one color**, checked against every tone it can stand on. Add each pair to
   `color-schemes.test.ts`: 4.5:1 for text, 3:1 for marks. Where text cannot keep that, give it a pill.
-- Zone and grade colors keep their meaning and are used for nothing else.
+- Zone and grade colors keep their meaning and are used for nothing else. Zones are one set, `--color-zone-*`;
+  pages that are dark in every scheme use its lighter twin, `--night-zone-*`. Sweet spot has a name, no color.
 - The ride cockpit and the heatmap are the exceptions: the whole screen, controls too, has one dark palette in every scheme,
   because it is read at a glance in a dark room or in the sun.
+
+### One ride
+
+The same ride looks and reads the same wherever it stands. `tests/agentic/one-ride.test.ts` keeps the
+formats, the effort names and the zone colors in one place.
+
+- **Dates, durations and numbers** come from `shared-kernel/format.ts` ("4 Feb 2027", "1 h 15", "1,305"), clocks,
+  paces and distances from `shared-kernel/units.ts`. Never `toLocaleString` or an own `Intl` format. A date a
+  person reads is in words; `2027-02-04` is only for values.
+- **Effort** is Easy, Medium, Hard or All out, from `shared-kernel/effort.ts`. Sweet spot is Hard.
+- **Effort colors** are `--color-effort-*`: easy blue, long dark blue, hard orange.
+- **A workout** is drawn by `lib/ui/effort/EffortShape.svelte`: time across, effort up, each step in its zone's color.
+- **A workout's title** is the library's ("Sweet spot 2 × 20 min"), which `get(id)` returns. Never show the name in
+  its file or its ID.
 
 ### The picture
 

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { EarlierRide } from '../../application/queries/activity-detail';
-	import { formatWhen } from './when';
 
 	/**
 	 * This ride beside the earlier rides of the same workout, newest first, from stored
@@ -56,7 +56,7 @@
 						<tr>
 							<th scope="row">
 								<a href={resolve('/activity/[id]', { id: ride.id })}>
-									{formatWhen(ride.recordedAt)}
+									{formatDateTime(ride.recordedAt, 'weekdayDate')}
 								</a>
 							</th>
 							<td>{time(ride.activeSeconds)}</td>

@@ -2,11 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityVector, GoalTemplate } from '../goal-model';
 import type { GoalHistoryEntry } from '../goal-ports';
-import {
-	assessGoal,
-	demonstratedFromHistory,
-	requiredFromTemplate
-} from './goal-assessment';
+import { assessGoal, demonstratedFromHistory, requiredFromTemplate } from './goal-assessment';
 import { computeTrajectory, projectCapacity } from './goal-trajectory';
 import {
 	GRAN_FONDO_WEEKLY_MINUTES,

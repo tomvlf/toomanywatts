@@ -3,10 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { err } from '$lib/shared-kernel/types';
 import type { CapacityVector, GoalAvailableDay, GoalRequirements } from '../domain/goal-model';
 import type { GoalWorkoutReference } from '../domain/goal-ports';
-import {
-	generateGoalPlan,
-	type GoalPlanInput
-} from '../domain/services/goal-season-planner';
+import { generateGoalPlan, type GoalPlanInput } from '../domain/services/goal-season-planner';
 import type { GoalPlannerRequest, GoalPlannerResponse } from './workers/goal-planner.worker';
 import { goalPlanInWorker } from './goal-plan-in-worker';
 
@@ -188,9 +185,10 @@ describe('goalPlanInWorker', () => {
 		vi.stubGlobal('Worker', undefined);
 		const result = await goalPlanInWorker(input);
 		expect(result).toEqual(generateGoalPlan(input));
-		expect(result.ok && result.value.appliedRules.some((rule) => rule.id === 'goal-planner-worker-fallback')).toBe(
-			false
-		);
+		expect(
+			result.ok &&
+				result.value.appliedRules.some((rule) => rule.id === 'goal-planner-worker-fallback')
+		).toBe(false);
 	});
 
 	it('ignores replies with a foreign request ID', async () => {

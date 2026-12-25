@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { DEFAULT_AI_MODEL, type AiConnection } from '../application/dto';
 	import { AI_REQUEST_DISCLOSURE } from './disclosure';
@@ -87,9 +88,6 @@
 		connection = null;
 		status = 'Disconnected. The key is gone from this browser; chats are not saved.';
 	}
-
-	const formatDate = (at: number) =>
-		new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
 <div class="ai">

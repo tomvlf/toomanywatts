@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { kindLabel } from '$lib/contexts/coaching/application/queries/coach-road';
-	import { hours } from '$lib/contexts/coaching/application/queries/duration';
+	import { hours } from '$lib/shared-kernel/format';
 	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
 	import { sportLabel } from '$lib/contexts/coaching/application/dto';
 	import Sheet from '$lib/ui/Sheet.svelte';

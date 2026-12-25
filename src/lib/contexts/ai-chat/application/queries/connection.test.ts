@@ -35,7 +35,5 @@ it('propagates a store failure', () => {
 		write: () => err('nope'),
 		clear: () => err('nope')
 	};
-	expect(readAiConnection(broken)()).toEqual(
-		err('AI settings are unavailable: no local storage.')
-	);
+	expect(readAiConnection(broken)()).toEqual(err('AI settings are unavailable: no local storage.'));
 });

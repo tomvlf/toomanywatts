@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0
+// The app's one way to write a date, a duration and a large number. The words of the app are
+// English, so its dates are too, whatever the browser's language. Clocks, paces and distances
+// stand in units.ts. tests/agentic/one-ride.test.ts keeps other formatters out.
+
+const LOCALE = 'en-GB';
+const DAY_MS = 86_400_000;
+
+const FORMS = {
+	/** "Thursday" */
+	weekday: { weekday: 'long' },
+	/** "Thu" */
+	weekdayShort: { weekday: 'short' },
+	/** "February" */
+	month: { month: 'long' },
+	/** "Feb" */
+	monthShort: { month: 'short' },
+	/** "F" */
+	monthLetter: { month: 'narrow' },
+	/** "February 2027" */
+	monthYear: { month: 'long', year: 'numeric' },
+	/** "4 Feb" */
+	day: { day: 'numeric', month: 'short' },
+	/** "4 February" */
+	dayLong: { day: 'numeric', month: 'long' },
+	/** "4 Feb 2027" */
+	date: { day: 'numeric', month: 'short', year: 'numeric' },
+	/** "4 February 2027" */
+	dateLong: { day: 'numeric', month: 'long', year: 'numeric' },
+	/** "Thu 4 Feb" */
+	weekdayDay: { weekday: 'short', day: 'numeric', month: 'short' },
+	/** "Thu 4 Feb 2027" */
+	weekdayDate: { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+	/** "Thursday 4 February" */
+	weekdayDayLong: { weekday: 'long', day: 'numeric', month: 'long' },
+	/** "Thursday 4 February 2027" */
+	weekdayDateLong: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+export type DateForm = keyof typeof FORMS;
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(form: DateForm | 'time', timeZone?: string): Intl.DateTimeFormat {
+	const key = `${form} ${timeZone ?? ''}`;
+	let found = formats.get(key);
+	if (!found) {
+		const options: Intl.DateTimeFormatOptions =
+			form === 'time' ? { hour: '2-digit', minute: '2-digit' } : FORMS[form];
+		found = new Intl.DateTimeFormat(LOCALE, { ...options, timeZone });
+		formats.set(key, found);
+	}
+	return found;
+}
+
+/**
+ * A date in words. A text such as "2027-02-04" is a calendar day and stays that day everywhere; a
+ * number is a moment in ms, read in the viewer's time zone unless one is given. "--" when unknown.
+ */
+export function formatDate(
+	when: string | number | null | undefined,
+	form: DateForm = 'date',
+	timeZone?: string
+): string {
+	const day = typeof when === 'string';
+	const at = day ? Date.parse(`${when}T12:00:00Z`) : when;
+	if (at == null || !Number.isFinite(at)) return '--';
+	// en-GB puts a comma after a short weekday and none after a long one; the app never does.
+	return format(form, day ? 'UTC' : timeZone)
+		.format(at)
+		.replace(',', '');
+}
+
+/** A date from a day number (days since 1970), as the load series counts them. */
+export const formatDayNumber = (day: number, form: DateForm = 'date') =>
+	formatDate(day * DAY_MS, form, 'UTC');
+
+/** A moment with its time: "4 Feb 2027, 18:04". */
+export const formatDateTime = (at: number, form: DateForm = 'date', timeZone?: string) =>
+	`${formatDate(at, form, timeZone)}, ${format('time', timeZone).format(at)}`;
+
+/** Whole hours and minutes, rounded before the split so 119.7 minutes is 2 h, never "1 h 60". */
+function split(minutes: number) {
+	const whole = Math.round(minutes);
+	return { h: Math.floor(whole / 60), m: whole % 60 };
+}
+const two = (value: number) => String(value).padStart(2, '0');
+
+/** Minutes as the app says them: "45 min", "4 h", "6 h 58", "--" when unknown. */
+export function hours(minutes: number | null | undefined): string {
+	if (minutes == null || !Number.isFinite(minutes)) return '--';
+	const { h, m } = split(minutes);
+	if (!h) return `${m} min`;
+	return m ? `${h} h ${two(m)}` : `${h} h`;
+}
+
+/** The same in the least room, for a day's column: "45", "6:58", "--" when unknown. */
+export function shortHours(minutes: number | null | undefined): string {
+	if (minutes == null || !Number.isFinite(minutes)) return '--';
+	const { h, m } = split(minutes);
+	return h ? `${h}:${two(m)}` : `${m}`;
+}
+
+/** A number with its thousands apart: "1,305", or with `digits` decimals at most (`fixed`: always). */
+export function formatNumber(value: number, digits = 0, fixed = false): string {
+	return value.toLocaleString(LOCALE, {
+		minimumFractionDigits: fixed ? digits : 0,
+		maximumFractionDigits: digits
+	});
+}

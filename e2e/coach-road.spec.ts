@@ -31,15 +31,20 @@ const pull = (page: Page) => page.locator('.pull');
 const hereStop = (page: Page) => page.locator('button.stop.here');
 const backPill = (page: Page) => page.locator('button.pill.back');
 const todayRegion = (page: Page) => page.getByRole('region', { name: 'Today' });
-const sidePanel = (page: Page) => page.getByRole('complementary', { name: 'The week under the bike' });
+const sidePanel = (page: Page) =>
+	page.getByRole('complementary', { name: 'The week under the bike' });
 
 /** The here stop's aria-label, read without auto-waiting (null while it does not exist). */
 const hereLabel = (page: Page) =>
-	page.evaluate(() => document.querySelector('button.stop.here')?.getAttribute('aria-label') ?? null);
+	page.evaluate(
+		() => document.querySelector('button.stop.here')?.getAttribute('aria-label') ?? null
+	);
 
 /** The bike stands at today: week 7 of the seeded season, pill hidden. */
 async function expectAtToday(page: Page): Promise<void> {
-	await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 7, this week/, { timeout: 10_000 });
+	await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week 7, this week/, {
+		timeout: 10_000
+	});
 	await expect(backPill(page)).toBeHidden();
 }
 
@@ -133,7 +138,8 @@ async function pickStopWeek(page: Page): Promise<number> {
 		const label = (await stop.getAttribute('aria-label')) ?? '';
 		const opacity = await stop.evaluate((el) => Number(getComputedStyle(el).opacity));
 		const match = /^Week (\d+),/.exec(label);
-		if (match && (await stop.getAttribute('aria-current')) === null && opacity > 0.5) return Number(match[1]);
+		if (match && (await stop.getAttribute('aria-current')) === null && opacity > 0.5)
+			return Number(match[1]);
 	}
 	throw new Error('no tappable week stop on the road');
 }
@@ -236,9 +242,7 @@ test.describe('touch pull', () => {
 
 		// The week under the bike changed and the pill offers the way back.
 		await expect(backPill(page)).toBeVisible();
-		await expect
-			.poll(async () => hereLabel(page), { timeout: 10_000 })
-			.toMatch(/^Week \d+, /);
+		await expect.poll(async () => hereLabel(page), { timeout: 10_000 }).toMatch(/^Week \d+, /);
 		const label = await hereLabel(page);
 		expect(label).not.toMatch(/^Week 7,/);
 		// It settled on a week stop, not between weeks.
@@ -277,9 +281,7 @@ test.describe('mouse drag', () => {
 		await mouseDrag(page, -150);
 
 		await expect(backPill(page)).toBeVisible();
-		await expect
-			.poll(async () => hereLabel(page), { timeout: 10_000 })
-			.toMatch(/^Week \d+, /);
+		await expect.poll(async () => hereLabel(page), { timeout: 10_000 }).toMatch(/^Week \d+, /);
 		expect(await hereLabel(page)).not.toMatch(/^Week 7,/);
 	});
 
@@ -309,11 +311,9 @@ test.describe('week stops', () => {
 			await page.getByRole('button', { name: new RegExp(`^Week ${week},`) }).click();
 
 			// The road rolled to that week.
-			await expect(hereStop(page)).toHaveAttribute(
-				'aria-label',
-				new RegExp(`^Week ${week}, `),
-				{ timeout: 10_000 }
-			);
+			await expect(hereStop(page)).toHaveAttribute('aria-label', new RegExp(`^Week ${week}, `), {
+				timeout: 10_000
+			});
 			await expect(backPill(page)).toBeVisible();
 
 			if (size.width < 692) {
@@ -342,11 +342,9 @@ test.describe('week stops', () => {
 		await dialog.getByRole('button', { name: 'Week after' }).click();
 
 		await expect(dialog.locator('h2').first()).toHaveText(`Week ${week + 1}`);
-		await expect(hereStop(page)).toHaveAttribute(
-			'aria-label',
-			new RegExp(`^Week ${week + 1}, `),
-			{ timeout: 10_000 }
-		);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', new RegExp(`^Week ${week + 1}, `), {
+			timeout: 10_000
+		});
 	});
 
 	test('turning a week in the side panel moves the road at 1392x850', async ({ page }) => {
@@ -373,7 +371,9 @@ test.describe('check-in', () => {
 		await openWeekPopup(page);
 		await page.locator('dialog[open]').getByRole('button', { name: 'How do you feel?' }).click();
 
-		const sheet = page.locator('dialog[open]').filter({ has: page.getByRole('heading', { name: 'How do you feel?' }) });
+		const sheet = page
+			.locator('dialog[open]')
+			.filter({ has: page.getByRole('heading', { name: 'How do you feel?' }) });
 		await expect(sheet).toHaveCount(1);
 		await sheet
 			.getByRole('group', { name: 'How sore are your muscles?' })
@@ -396,7 +396,9 @@ test.describe('check-in', () => {
 		await backToToday(page);
 
 		await sidePanel(page).getByRole('button', { name: 'How do you feel?' }).click();
-		const sheet = page.locator('dialog[open]').filter({ has: page.getByRole('heading', { name: 'How do you feel?' }) });
+		const sheet = page
+			.locator('dialog[open]')
+			.filter({ has: page.getByRole('heading', { name: 'How do you feel?' }) });
 		await expect(sheet).toHaveCount(1);
 		await sheet
 			.getByRole('group', { name: 'How sore are your muscles?' })
@@ -446,7 +448,9 @@ test('Escape closes every sheet and focus returns', async ({ page }) => {
 	await planButton.click();
 	await page.getByRole('button', { name: 'Checks', exact: true }).click();
 	await expect(page.locator('dialog[open]')).toHaveCount(2);
-	dialog = page.locator('dialog[open]').filter({ has: page.getByRole('heading', { name: 'Checks' }) });
+	dialog = page
+		.locator('dialog[open]')
+		.filter({ has: page.getByRole('heading', { name: 'Checks' }) });
 	await expect(dialog.locator('h2').first()).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(page.locator('dialog[open]')).toHaveCount(1);

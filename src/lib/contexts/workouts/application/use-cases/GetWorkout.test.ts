@@ -69,3 +69,15 @@ it('reports an unreachable library instead of claiming the workout does not exis
 		error: 'Cannot open library workout: offline'
 	});
 });
+
+it('gives a library workout the title the library shows, and keeps the file as it was', async () => {
+	const file = { ...libraryRide, name: 'Endurance_60 (60min)' };
+	const repo = memoryWorkouts();
+	const get = GetWorkout(repo, undefined, memoryLibrary([entry], [file]));
+	expect(await get(entry.id)).toMatchObject({ ok: true, value: { name: 'Endurance 60' } });
+	expect(await get(entry.id)).toMatchObject({ ok: true, value: { name: 'Endurance 60' } });
+	expect(await repo.get(entry.id)).toEqual(file);
+	// Without the library the name in the saved file stays.
+	const offline = GetWorkout(repo, undefined, memoryLibrary([], [], 'offline'));
+	expect(await offline(entry.id)).toMatchObject({ ok: true, value: { name: file.name } });
+});

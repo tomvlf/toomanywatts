@@ -6,6 +6,7 @@ import {
 	type SportRegistry,
 	type SportId
 } from '$lib/shared-kernel/sports';
+import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
 import { formatPace } from '$lib/shared-kernel/units';
 import type { ID } from '$lib/shared-kernel/types';
 import type {
@@ -41,12 +42,9 @@ export { searchLibrary, withoutTerm } from '../domain/services/search';
 export { outlineBlocks, outlineOfSteps } from '../domain/services/outline';
 
 /** The four efforts of the library page, easiest first. */
-export const FEELS: readonly Readonly<{ id: Feel; label: string }>[] = [
-	{ id: 'easy', label: 'Easy' },
-	{ id: 'medium', label: 'Medium' },
-	{ id: 'hard', label: 'Hard' },
-	{ id: 'all-out', label: 'All out' }
-];
+export const FEELS: readonly Readonly<{ id: Feel; label: string }>[] = (
+	['easy', 'medium', 'hard', 'all-out'] as const
+).map((id) => ({ id, label: EFFORT_NAMES[id] }));
 
 /**
  * What another page asks the library to open on. It travels as page state, never in the URL:

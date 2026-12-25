@@ -162,8 +162,7 @@ function assignMultiDayRole(
 ): GoalSessionRole {
 	if (index === 0 && !usedRoles.has('long')) return 'long';
 	const previous = sorted[index - 1];
-	const consecutive =
-		previous !== undefined && addDays(previous.date, 1) === sorted[index]!.date;
+	const consecutive = previous !== undefined && addDays(previous.date, 1) === sorted[index]!.date;
 	if (consecutive) {
 		if (!usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) return 'intensity';
 	}

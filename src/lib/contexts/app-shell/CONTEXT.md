@@ -51,7 +51,7 @@ page (Backdrop), hidden on the ride screen, in forced-colors mode and in print.
 Settings page: one route drawn as a map of the athlete's data. Comes in: remembered devices with
 their switch, files, permissions. Stays on this device: the activity count, then storage,
 analysis, snapshots, bike weight, color scheme, app, licenses and, last and apart, erase. Goes out:
-Intervals.icu, the AI assistant, map tiles, backups and the climbs CSV. Every card shows its live
+Intervals.icu, Chat, map tiles, backups and the climbs CSV. Every card shows its live
 state in words, also a failure reason, and a line to the middle: solid when data may flow, dashed
 when not. The line repeats the words, so it is hidden from assistive technology. A card opens its
 panel and nothing else: a connection that sends data can only be turned on inside its panel, next

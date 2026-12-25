@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import {
-	channelName,
-	hundredths,
-	paceOf,
-	shortDay,
-	show,
-	signed,
-	tenths,
-	text,
-	whole
-} from './sheet-format';
+import { channelName, hundredths, paceOf, show, signed, tenths, text, whole } from './sheet-format';
 
 it('writes numbers the way the page reads them', () => {
 	expect([whole(1045.6), tenths(28.44), hundredths(0.844)]).toEqual(['1,046', '28.4', '0.84']);
@@ -42,8 +32,4 @@ it('gives each channel its unit, and pace to sports that read it', () => {
 
 it('has no pace for standing still or creeping', () => {
 	expect([paceOf(0), paceOf(0.5), paceOf(12)]).toEqual(['--', '--', '5:00']);
-});
-
-it('names a day without its year', () => {
-	expect(shortDay(Date.UTC(2026, 9, 3, 8), 'en-GB', 'UTC')).toBe('3 Oct');
 });

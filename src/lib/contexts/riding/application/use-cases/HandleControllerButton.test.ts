@@ -26,7 +26,10 @@ const profile: CourseProfile = {
 	points: Array.from({ length: 11 }, (_, i) => ({ d: i * 10, alt: i, grade: 3 }))
 };
 /** The session's pause port, recording what it was asked. */
-const pauses = (calls: string[]) => (paused: boolean) => (calls.push(`pause ${paused}`), ok(undefined));
+const pauses = (calls: string[]) => (paused: boolean) => (
+	calls.push(`pause ${paused}`),
+	ok(undefined)
+);
 
 it('shifts and sets gears, with one buzz per accepted press', () => {
 	const gears = shifting();

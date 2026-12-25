@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatDate } from '$lib/shared-kernel/format';
 /** Words for the calendar page: a month's name, a day's name, a long date. */
-
-const say = (day: string, options: Intl.DateTimeFormatOptions) =>
-	new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 
 /** The shown month's name, with the year when it is not the current one. */
 export function monthName(month: string, today: string): string {
-	return say(`${month}-01`, {
-		month: 'long',
-		...(month.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' })
-	});
+	return formatDate(`${month}-01`, month.slice(0, 4) === today.slice(0, 4) ? 'month' : 'monthYear');
 }
 
 /** The chosen day's name on the card: "Today", "Tomorrow", "Yesterday", else "Sat 26 Dec". */
@@ -20,25 +15,20 @@ export function dayName(day: string, today: string): string {
 	if (apart === 0) return 'Today';
 	if (apart === 1) return 'Tomorrow';
 	if (apart === -1) return 'Yesterday';
-	return say(day, {
-		weekday: 'short',
-		day: 'numeric',
-		month: 'short',
-		...(Math.abs(apart) > 200 && { year: 'numeric' })
-	});
+	return formatDate(day, Math.abs(apart) > 200 ? 'weekdayDate' : 'weekdayDay');
 }
 
 /** A short day name, for "Moved from Thu 24 Dec". */
 export function shortDay(day: string): string {
-	return say(day, { weekday: 'short', day: 'numeric', month: 'short' });
+	return formatDate(day, 'weekdayDay');
 }
 
 /** The card's full date for its aria-label, e.g. "Saturday 26 December 2026". */
 export function longDate(day: string): string {
-	return say(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+	return formatDate(day, 'weekdayDateLong');
 }
 
 /** A day's weekday in full, for "Moved to Friday" and the Add sheet's title. */
 export function weekdayLong(day: string): string {
-	return say(day, { weekday: 'long' });
+	return formatDate(day, 'weekday');
 }

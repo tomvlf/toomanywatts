@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type {
-	AuditEntry,
-	GoalWarningAuditEntry,
-	PlanDto
-} from '../../../coaching/application/dto';
+import type { AuditEntry, GoalWarningAuditEntry, PlanDto } from '../../../coaching/application/dto';
 import type { PlanRepository } from '../../../coaching/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
@@ -237,8 +233,7 @@ function appendGoalWarnings(audit: GoalWarningAuditEntry): Promise<Result<boolea
 			return 'Goal warnings must match the stored goal-directed plan revision.';
 		if (
 			audit.warnings.some(
-				(warning) =>
-					warning.planId !== audit.planId || warning.planRevision !== audit.planRevision
+				(warning) => warning.planId !== audit.planId || warning.planRevision !== audit.planRevision
 			)
 		)
 			return 'Goal warnings must belong to the audited plan revision.';

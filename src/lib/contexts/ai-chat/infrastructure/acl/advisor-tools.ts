@@ -2,7 +2,12 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, SPORTS } from '$lib/shared-kernel/sports';
 import type { AttachmentRef, ToolSchema } from '../../domain/model';
-import type { AttachmentDeps, AttachmentReader, InspectDeps, ToolHandler } from '../../domain/ports';
+import type {
+	AttachmentDeps,
+	AttachmentReader,
+	InspectDeps,
+	ToolHandler
+} from '../../domain/ports';
 
 /** Serialize a DTO as JSON for the model; request size is bounded only by the provider. */
 export function serialize(value: unknown): string {

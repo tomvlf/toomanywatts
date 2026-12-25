@@ -175,9 +175,14 @@ describe('the best day', () => {
 
 	it('is nobody when every offered day holds something', async () => {
 		const repo = await repoWith(plan());
-		const busy = ['2026-01-08', '2026-01-09', '2026-01-11', '2026-01-12', '2026-01-14', '2026-01-16'].map(
-			(day, index) => activity({ id: `a${index}`, day })
-		);
+		const busy = [
+			'2026-01-08',
+			'2026-01-09',
+			'2026-01-11',
+			'2026-01-12',
+			'2026-01-14',
+			'2026-01-16'
+		].map((day, index) => activity({ id: `a${index}`, day }));
 		const result = await read(repo, busy)('plan', 'sat');
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;

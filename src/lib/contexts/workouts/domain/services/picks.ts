@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Choose workouts for the library page: rank by plainness, take one of each emphasis in turn.
 // Ported from proposals/library-time-and-legs/reference.mjs.
+import { EFFORT_KINDS, type Effort } from '$lib/shared-kernel/effort';
 import type { Emphasis } from '../model';
 
 /** The four effort levels of the library page. */
-export type Feel = 'easy' | 'medium' | 'hard' | 'all-out';
+export type Feel = Effort;
 
 /** The fields a workout needs for picking. Declared here so the domain doesn't import the DTO. */
 export interface PickableItem {
@@ -21,13 +22,6 @@ export interface PickableItem {
 	readonly order: number;
 	readonly own: boolean;
 }
-
-const FEELS: Record<Feel, readonly Emphasis[]> = {
-	easy: ['recovery', 'endurance'],
-	medium: ['tempo'],
-	hard: ['sweetspot', 'threshold', 'vo2'],
-	'all-out': ['anaerobic']
-};
 
 /** Sets that leave most of the time empty, or run to many repeats, are rarely what you want. */
 function thin(item: PickableItem): number {
@@ -108,7 +102,7 @@ export function pickWorkouts<T extends PickableItem>(
 	minutes: number
 ): T[] {
 	const pool = items.filter(
-		(item) => item.emphasis !== null && FEELS[feel].includes(item.emphasis)
+		(item) => item.emphasis !== null && EFFORT_KINDS[feel].includes(item.emphasis)
 	);
 	const longest = minutes >= 180 ? 999 : minutes;
 	let picks: T[] = [];
@@ -139,7 +133,7 @@ export function lengthCounts<T extends PickableItem>(
 	feel: Feel
 ): readonly number[] {
 	const pool = items.filter(
-		(item) => item.emphasis !== null && FEELS[feel].includes(item.emphasis)
+		(item) => item.emphasis !== null && EFFORT_KINDS[feel].includes(item.emphasis)
 	);
 	const counts = Array(33).fill(0);
 	for (const item of pool) {

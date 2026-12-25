@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { onMount, tick } from 'svelte';
 	import { restoreToken } from '../application/dto';
 	import type { SnapshotInfo } from '../application/dto';
@@ -29,7 +30,6 @@
 	let snapshots = $state<SnapshotInfo[]>();
 	let status = $state('');
 	let error = $state('');
-	const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 	/** Reload history on mount or after a write and dismiss selections lost to deletion or pruning. */
 	async function refresh() {
@@ -125,7 +125,7 @@
 		<ul>
 			{#each snapshots as snapshot (snapshot.id)}
 				<li>
-					<time datetime={snapshot.at}>{date.format(new Date(snapshot.at))}</time> —
+					<time datetime={snapshot.at}>{formatDateTime(Date.parse(snapshot.at))}</time> —
 					{snapshot.reason}
 					<div class="actions">
 						<button type="button" onclick={() => select(snapshot)} disabled={busy}>
@@ -146,7 +146,7 @@
 			<h3>Restore</h3>
 			<p id="snapshot-warning">
 				Replaces all data with
-				<time datetime={selected.at}>{date.format(new Date(selected.at))}</time>
+				<time datetime={selected.at}>{formatDateTime(Date.parse(selected.at))}</time>
 			</p>
 			<label>
 				Type {restoreToken} to confirm

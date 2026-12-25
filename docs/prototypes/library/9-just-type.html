@@ -119,7 +119,16 @@
 		<main>
 			<header class="top" id="top"></header>
 			<div class="ask">
-				<input id="q" type="search" placeholder="1 hour easy" aria-label="What do you want to ride?" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+				<input
+					id="q"
+					type="search"
+					placeholder="1 hour easy"
+					aria-label="What do you want to ride?"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+					enterkeyhint="search"
+				/>
 				<button type="button" class="round" id="wipe" aria-label="Clear" hidden></button>
 			</div>
 			<div class="read" id="read" aria-live="polite"></div>
@@ -133,23 +142,53 @@
 				const q = $('#q');
 				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
 				$('#wipe').innerHTML = L.icon.close();
-				const TRY = { ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'], run: ['easy', 'long run', 'intervals', 'under 40 min'] };
-				const focus = (...ids) => (item) => ids.includes(item.focus.id);
-				const minutes = (h, m) => Math.round(parseFloat(String(h ?? 0).replace(',', '.')) * 60) + +(m ?? 0);
-				const H = '(\\d+(?:[.,]\\d+)?)\\s*(?:hours?|hrs?|h)\\s*(\\d{1,2})?(?:\\s*(?:minutes|mins?|m))?\\b';
+				const TRY = {
+					ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'],
+					run: ['easy', 'long run', 'intervals', 'under 40 min']
+				};
+				const focus =
+					(...ids) =>
+					(item) =>
+						ids.includes(item.focus.id);
+				const minutes = (h, m) =>
+					Math.round(parseFloat(String(h ?? 0).replace(',', '.')) * 60) + +(m ?? 0);
+				const H =
+					'(\\d+(?:[.,]\\d+)?)\\s*(?:hours?|hrs?|h)\\s*(\\d{1,2})?(?:\\s*(?:minutes|mins?|m))?\\b';
 				const M = '(\\d+)\\s*(?:minutes|mins?|m)\\b';
-				const near = (min) => ({ name: L.hm(min), near: min, test: (item) => Math.abs(item.min - min) <= Math.max(5, min * 0.08) });
+				const near = (min) => ({
+					name: L.hm(min),
+					near: min,
+					test: (item) => Math.abs(item.min - min) <= Math.max(5, min * 0.08)
+				});
 				const under = (min) => ({ name: `Under ${L.hm(min)}`, test: (item) => item.min <= min });
-				const over = (min) => ({ name: `Over ${L.hm(min)}`, near: min, test: (item) => item.min >= min });
+				const over = (min) => ({
+					name: `Over ${L.hm(min)}`,
+					near: min,
+					test: (item) => item.min >= min
+				});
 				const LESS = '(?:<|under|max|at most|less than|up to)\\s*';
 				const MORE = '(?:>|over(?!-| ?under)|min|at least|more than)\\s*';
 				/** What the words mean, longest phrases first. */
 				const RULES = [
-					[/\b(\d+)\s*[x×*]\s*(\d+)(?![\d/])(?:\s*(sec|s|min|m|'|")(?![a-z\d]))?/, ([, n, d, unit]) => {
-						const s = /^(s|sec|")$/.test(unit ?? '') || (!unit && d >= 40) ? +d : d * 60;
-						return { name: `${n} × ${L.clock(s)}`, test: (item) => item.count === +n && item.effort === s };
-					}],
-					[/\b(\d+)\s*\/\s*(\d+)\b/, ([, a, b]) => ({ name: `${a}/${b} s`, test: (item) => item.name.includes(`${a}/${b} s`) || (item.effort === +a && item.shape === 'burst' && item.code.includes(` ${b}@`)) })],
+					[
+						/\b(\d+)\s*[x×*]\s*(\d+)(?![\d/])(?:\s*(sec|s|min|m|'|")(?![a-z\d]))?/,
+						([, n, d, unit]) => {
+							const s = /^(s|sec|")$/.test(unit ?? '') || (!unit && d >= 40) ? +d : d * 60;
+							return {
+								name: `${n} × ${L.clock(s)}`,
+								test: (item) => item.count === +n && item.effort === s
+							};
+						}
+					],
+					[
+						/\b(\d+)\s*\/\s*(\d+)\b/,
+						([, a, b]) => ({
+							name: `${a}/${b} s`,
+							test: (item) =>
+								item.name.includes(`${a}/${b} s`) ||
+								(item.effort === +a && item.shape === 'burst' && item.code.includes(` ${b}@`))
+						})
+					],
 					[new RegExp(LESS + H), ([, h, m]) => under(minutes(h, m))],
 					[new RegExp(`${LESS}(\\d+)\\s*(?:minutes|mins?|m)?\\b`), ([, m]) => under(+m)],
 					[new RegExp(MORE + H), ([, h, m]) => over(minutes(h, m))],
@@ -159,38 +198,82 @@
 					[/\ban hour\b/, () => near(60)],
 					[new RegExp(`\\b${H}`), ([, h, m]) => near(minutes(h, m))],
 					[new RegExp(`\\b${M}`), ([, m]) => near(+m)],
-					[/\b(?:load|tss)\s*(\d+)\b|\b(\d+)\s*(?:load|tss)\b/, ([, a, b]) => ({ name: `Load ${a ?? b}`, test: (item) => Math.abs(item.load - (a ?? b)) <= 5 })],
-					[/\bover[- ]?unders?\b/, () => ({ name: 'Over-unders', test: (item) => item.shape === 'wave' })],
+					[
+						/\b(?:load|tss)\s*(\d+)\b|\b(\d+)\s*(?:load|tss)\b/,
+						([, a, b]) => ({
+							name: `Load ${a ?? b}`,
+							test: (item) => Math.abs(item.load - (a ?? b)) <= 5
+						})
+					],
+					[
+						/\bover[- ]?unders?\b/,
+						() => ({ name: 'Over-unders', test: (item) => item.shape === 'wave' })
+					],
 					[/\bsweet ?spot\b|\bss\b/, () => ({ name: 'Sweet spot', test: focus('sweetspot') })],
-					[/\bvery easy\b|\brecovery\b|\bspin\b|\bzone ?1\b|\bz1\b/, () => ({ name: 'Recovery', test: focus('recovery') })],
+					[
+						/\bvery easy\b|\brecovery\b|\bspin\b|\bzone ?1\b|\bz1\b/,
+						() => ({ name: 'Recovery', test: focus('recovery') })
+					],
 					[/\beasy\b/, () => ({ name: 'Easy', test: focus('recovery', 'endurance') })],
-					[/\bendurance\b|\bzone ?2\b|\bz2\b/, () => ({ name: 'Endurance', test: focus('endurance') })],
+					[
+						/\bendurance\b|\bzone ?2\b|\bz2\b/,
+						() => ({ name: 'Endurance', test: focus('endurance') })
+					],
 					[/\btempo\b|\bzone ?3\b|\bz3\b/, () => ({ name: 'Tempo', test: focus('tempo') })],
-					[/\bthreshold\b|\bftp\b|\bzone ?4\b|\bz4\b/, () => ({ name: 'Threshold', test: focus('threshold') })],
+					[
+						/\bthreshold\b|\bftp\b|\bzone ?4\b|\bz4\b/,
+						() => ({ name: 'Threshold', test: focus('threshold') })
+					],
 					[/\bvo2 ?(?:max)?\b|\bzone ?5\b|\bz5\b/, () => ({ name: 'VO2 max', test: focus('vo2') })],
-					[/\banaerobic\b|\bsprints?\b|\ball out\b|\bzone ?6\b|\bz6\b/, () => ({ name: 'Anaerobic', test: focus('anaerobic') })],
+					[
+						/\banaerobic\b|\bsprints?\b|\ball out\b|\bzone ?6\b|\bz6\b/,
+						() => ({ name: 'Anaerobic', test: focus('anaerobic') })
+					],
 					[/\bhard\b/, () => ({ name: 'Hard', test: focus('threshold', 'vo2', 'anaerobic') })],
 					[/\btests?\b/, () => ({ name: 'Fitness test', test: focus('test') })],
-					[/\bsteady\b/, () => ({ name: 'Steady', test: (item) => item.name.startsWith('Steady') })],
-					[/\bladders?\b|\bpyramids?\b/, () => ({ name: 'Ladder', test: (item) => item.shape === 'ladder' })],
-					[/\bbursts?\b|\bshort\b/, () => ({ name: 'Bursts', test: (item) => item.shape === 'burst' })],
-					[/\bblocks?\b|\bintervals?\b|\brepeats?\b/, () => ({ name: 'Intervals', test: (item) => item.count > 1 })],
+					[
+						/\bsteady\b/,
+						() => ({ name: 'Steady', test: (item) => item.name.startsWith('Steady') })
+					],
+					[
+						/\bladders?\b|\bpyramids?\b/,
+						() => ({ name: 'Ladder', test: (item) => item.shape === 'ladder' })
+					],
+					[
+						/\bbursts?\b|\bshort\b/,
+						() => ({ name: 'Bursts', test: (item) => item.shape === 'burst' })
+					],
+					[
+						/\bblocks?\b|\bintervals?\b|\brepeats?\b/,
+						() => ({ name: 'Intervals', test: (item) => item.count > 1 })
+					],
 					[/\b(\d{2,3})\b/, ([, m]) => near(+m)],
-					[/\b(?:rides?|runs?|a|an|the|of|for|with|min|minutes?|workouts?|please|and|to)\b/, () => null]
+					[
+						/\b(?:rides?|runs?|a|an|the|of|for|with|min|minutes?|workouts?|please|and|to)\b/,
+						() => null
+					]
 				];
 				const parse = (text) => {
 					let left = ` ${text.toLowerCase()} `;
 					const got = [];
 					for (const [pattern, make] of RULES)
-						for (let hit; (hit = pattern.exec(left)); ) {
+						for (let hit; (hit = pattern.exec(left));) {
 							const rule = make(hit);
 							if (rule) got.push({ ...rule, text: hit[0].trim(), at: hit.index });
-							left = left.slice(0, hit.index) + ' '.repeat(hit[0].length) + left.slice(hit.index + hit[0].length);
+							left =
+								left.slice(0, hit.index) +
+								' '.repeat(hit[0].length) +
+								left.slice(hit.index + hit[0].length);
 						}
 					// A word nobody explained still searches the names.
 					const lost = [];
 					for (const word of left.split(/[^\p{L}\d]+/u).filter((w) => w.length > 1)) {
-						if (L.all().some((item) => item.name.toLowerCase().includes(word))) got.push({ name: word, text: word, test: (item) => item.name.toLowerCase().includes(word) });
+						if (L.all().some((item) => item.name.toLowerCase().includes(word)))
+							got.push({
+								name: word,
+								text: word,
+								test: (item) => item.name.toLowerCase().includes(word)
+							});
 						else lost.push(word);
 					}
 					return { got, lost };
@@ -201,20 +284,35 @@
 					const text = q.value.trim();
 					$('#wipe').hidden = !text;
 					if (!text) {
-						read.innerHTML = TRY[L.sport()].map((t) => `<button type="button" data-try="${t}">${t}</button>`).join('');
+						read.innerHTML = TRY[L.sport()]
+							.map((t) => `<button type="button" data-try="${t}">${t}</button>`)
+							.join('');
 						const lately = L.recent.filter((r) => r.item.sport === L.sport());
 						out.innerHTML = lately.length
 							? `<h3>Recent</h3><ul class="rows">${lately.map((r) => L.row(r.item, `${L.focusName(r.item)}, ${r.when}`)).join('')}</ul>`
-							: `<h3>Popular lengths</h3><ul class="rows">${L.varied(L.mix(L.find({ min: 40, max: 65 })), 8).map((item) => L.row(item)).join('')}</ul>`;
+							: `<h3>Popular lengths</h3><ul class="rows">${L.varied(
+									L.mix(L.find({ min: 40, max: 65 })),
+									8
+								)
+									.map((item) => L.row(item))
+									.join('')}</ul>`;
 						return;
 					}
 					const { got, lost } = parse(text);
 					const aim = got.find((rule) => rule.near)?.near;
-					const hits = got.length ? L.distinct(L.find({ near: aim }).filter((item) => got.every((rule) => rule.test(item)))) : [];
+					const hits = got.length
+						? L.distinct(
+								L.find({ near: aim }).filter((item) => got.every((rule) => rule.test(item)))
+							)
+						: [];
 					read.innerHTML = `${got.map((rule, i) => `<button type="button" class="got" data-drop="${i}" aria-label="Remove ${L.esc(rule.name)}">${L.esc(rule.name)}${L.icon.close(16)}</button>`).join('')}${lost.map((word) => `<s>${L.esc(word)}</s>`).join(' ')}<span class="n">${L.count(hits.length)}</span>`;
 					read.querySelectorAll('[data-drop]').forEach((b) => {
 						b.onclick = () => {
-							q.value = q.value.toLowerCase().replace(got[b.dataset.drop].text, '').replace(/\s+/g, ' ').trim();
+							q.value = q.value
+								.toLowerCase()
+								.replace(got[b.dataset.drop].text, '')
+								.replace(/\s+/g, ' ')
+								.trim();
 							q.focus();
 							draw();
 						};
@@ -241,7 +339,8 @@
 					q.value = button.dataset.try;
 					draw();
 				});
-				if (matchMedia('(hover: hover) and (min-width: 900px)').matches && window === top) q.focus();
+				if (matchMedia('(hover: hover) and (min-width: 900px)').matches && window === top)
+					q.focus();
 				L.change((what) => what === 'sport' && draw());
 				draw();
 			}

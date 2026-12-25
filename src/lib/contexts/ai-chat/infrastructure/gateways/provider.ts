@@ -5,8 +5,7 @@ import type { MistralDeps } from './mistral';
 import { gateway as unconfigured } from './llm-gateway';
 
 /** What the provider gateway needs: transport, the ride signal and the key store. */
-export type ProviderDeps = MistralDeps &
-	Readonly<{ riding: RideInProgress; store: AiKeyStore }>;
+export type ProviderDeps = MistralDeps & Readonly<{ riding: RideInProgress; store: AiKeyStore }>;
 
 /**
  * The one gateway composition binds. It refuses every request during a ride before any

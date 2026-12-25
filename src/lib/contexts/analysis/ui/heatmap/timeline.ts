@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 import type { HeatmapOverview } from '../../application/dto';
 
 /** The timeline under the heatmap: months, bars, words and speeds, without any DOM. */
@@ -97,13 +98,11 @@ export function yearsOf(timeline: Timeline, width: number): { year: number; left
 export const playDelay = (months: number): number =>
 	Math.max(80, Math.min(260, 10_000 / Math.max(1, months)));
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 export const monthName = (month: number): string =>
-	monthFormat.format(new Date(Math.floor(month / 12), month % 12, 1));
+	formatDate(new Date(Math.floor(month / 12), month % 12, 1).getTime(), 'monthYear');
 
 /** Whole kilometres, with one decimal under ten. */
-export const kilometres = (km: number): string =>
-	km.toLocaleString(undefined, { maximumFractionDigits: km < 9.95 ? 1 : 0 });
+export const kilometres = (km: number): string => formatNumber(km, km < 9.95 ? 1 : 0);
 
 /** GPS wanders a little on known roads: less than this is not called new. */
 const NEW_KM = 0.5;

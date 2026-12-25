@@ -32,7 +32,9 @@ export function workoutDisc(
 ): RideDisc {
 	const hardest = Math.max(
 		0,
-		...steps.flatMap((step) => [step.from.watts, step.to.watts]).filter((w): w is number => w !== null)
+		...steps
+			.flatMap((step) => [step.from.watts, step.to.watts])
+			.filter((w): w is number => w !== null)
 	);
 	const known = ftp !== null && ftp > 0;
 	/** The target as a share of the reference, and whether that reference is the threshold. */
@@ -86,8 +88,9 @@ export function workoutDisc(
 	});
 	const total = steps.reduce((sum, step, i) => sum + (durations[i] ?? step.seconds), 0);
 	const at = place
-		? steps.slice(0, place.index).reduce((sum, step, i) => sum + (durations[i] ?? step.seconds), 0) +
-			place.inStep
+		? steps
+				.slice(0, place.index)
+				.reduce((sum, step, i) => sum + (durations[i] ?? step.seconds), 0) + place.inStep
 		: null;
 	return { pieces, total, at };
 }
@@ -102,7 +105,10 @@ export function courseDisc(
 	distanceM: number | null
 ): RideDisc {
 	return {
-		pieces: roadPieces(points.map((point) => point.alt), PROFILE_STEP_M),
+		pieces: roadPieces(
+			points.map((point) => point.alt),
+			PROFILE_STEP_M
+		),
 		total: lengthM,
 		at: distanceM
 	};

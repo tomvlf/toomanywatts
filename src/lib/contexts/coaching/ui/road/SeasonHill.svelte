@@ -48,9 +48,7 @@
 
 	// Solid up to today, dotted after.
 	const upTo = $derived(
-		current !== null
-			? Math.round(((current + 1) / (weeks.length + 1)) * (POINTS - 1))
-			: 0
+		current !== null ? Math.round(((current + 1) / (weeks.length + 1)) * (POINTS - 1)) : 0
 	);
 
 	const track = (from: number, to: number) => {
@@ -67,7 +65,7 @@
 	const phases = $derived(
 		phaseSpans(weeks).map((span) => ({
 			...span,
-			edge: Math.round(((span.from) / (weeks.length + 1)) * (POINTS - 1)),
+			edge: Math.round((span.from / (weeks.length + 1)) * (POINTS - 1)),
 			middle: Math.round(((span.from + span.weeks / 2) / (weeks.length + 1)) * (POINTS - 1)),
 			share: span.weeks / weeks.length
 		}))
@@ -88,19 +86,17 @@
 			{/each}
 			{#each phases as phase (phase.from)}
 				{#if phase.edge > 0 && phase.share * (w - pad * 2) > phase.name.length * 8 + 8}
-					<text x={place.x(phase.middle)} y={place.low - 11} text-anchor="middle">{phase.name}</text>
+					<text x={place.x(phase.middle)} y={place.low - 11} text-anchor="middle">
+						{phase.name}
+					</text>
 				{/if}
 			{/each}
 			{#if upTo > 0}
-				<path
-					d={`M0 ${place.ys[0]}H${place.x(0)}`}
-					stroke={stroke}
-					stroke-width={thick}
-				/>
+				<path d={`M0 ${place.ys[0]}H${place.x(0)}`} {stroke} stroke-width={thick} />
 				<path
 					d={track(0, upTo)}
 					fill="none"
-					stroke={stroke}
+					{stroke}
 					stroke-width={thick}
 					stroke-linejoin="round"
 					stroke-linecap="round"
@@ -110,7 +106,7 @@
 				<path
 					d={track(Math.min(POINTS - 1, upTo + 2), POINTS - 1)}
 					fill="none"
-					stroke={stroke}
+					{stroke}
 					stroke-width={thick}
 					stroke-linejoin="round"
 					stroke-linecap="round"
@@ -120,7 +116,14 @@
 			<Shapes shapes={finish} />
 			<g transform="translate({riderX} {riderY - 15})">
 				<circle r="17" fill="var(--poster-paper)" stroke={paint(`ground-3`)} stroke-width="3" />
-				<g transform="translate(-11 -12) scale(.92)" fill="none" stroke="var(--poster-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+				<g
+					transform="translate(-11 -12) scale(.92)"
+					fill="none"
+					stroke="var(--poster-ink)"
+					stroke-width="2.2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
 					<circle cx="5.5" cy="16.5" r="3.5" />
 					<circle cx="18.5" cy="16.5" r="3.5" />
 					<path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9" />

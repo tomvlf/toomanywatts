@@ -48,17 +48,36 @@
 	--color-series-4: #7a2ea5;
 	--color-series-5: #b5002a;
 	/*
-	 * Training zone hues, Z1 to Z7 (heart rate and pace 5a-5c take 5-7), the same hues as the
-	 * workout profile bands. Zone swatches always carry a text label and sit between
-	 * --color-control-border edges, so the hue is never the only cue.
+	 * Training zone hues, Z1 to Z7 (heart rate and pace 5a-5c take 5-7): the one set for every
+	 * chart, workout drawing and effort bar. Dark schemes and the ride take the lighter night set.
+	 * A zone always has its name or its height beside it, so the hue is never the only cue.
 	 */
-	--color-zone-1: #8a9bb3;
+	--color-zone-none: #7d8894;
+	--color-zone-1: #7788a1;
 	--color-zone-2: #2f86d4;
-	--color-zone-3: #45a86b;
+	--color-zone-3: #37935a;
 	--color-zone-4: #d4a72c;
-	--color-zone-5: #e07a2f;
+	--color-zone-5: #d5691c;
 	--color-zone-6: #cf4436;
 	--color-zone-7: #8f3bb0;
+	--night-zone-none: #8d98a5;
+	--night-zone-1: #98a2b9;
+	--night-zone-2: #5fa8ee;
+	--night-zone-3: #5fcf94;
+	--night-zone-4: #f3c04a;
+	--night-zone-5: #ff9350;
+	--night-zone-6: #ff6257;
+	--night-zone-7: #d17af0;
+	/*
+	 * The effort of a whole day or ride, in the color of its zone: Easy is blue, Hard is orange. A
+	 * long ride is easy, so a deeper blue. "Other" was ridden without a known effort.
+	 */
+	--color-effort-easy: var(--color-zone-2);
+	--color-effort-long: #1c5a9e;
+	--color-effort-hard: var(--color-zone-5);
+	--color-effort-other: #7d8894;
+	--color-effort-on: #14181c;
+	--color-effort-on-long: #ffffff;
 	/* Calendar heat ramp: each fill >= 3:1 on the surface, its ink >= 4.5:1 on the fill. */
 	--color-heat-0: #ffffff;
 	--color-heat-1: #6890d6;
@@ -125,16 +144,6 @@
 	--color-sheet-contour: rgb(72 98 58 / 0.26);
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
-	/*
-	 * Month and day (/calendar, DESIGN.md "Month and day"): the bar's color is the effort, the
-	 * same in every light scheme, with one dark set in schemes.css.
-	 */
-	--color-calendar-easy: #2f86d4;
-	--color-calendar-long: #3a41c6;
-	--color-calendar-hard: #f2543d;
-	--color-calendar-other: #8b7fa8;
-	--color-calendar-on-bar: #14181c;
-	--color-calendar-on-long: #ffffff;
 	/*
 	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
 	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
@@ -247,15 +256,6 @@
 	--poster-wall-flag: #ffe27a;
 	--poster-wall-snow-far: #ffe3d6;
 	--poster-wall-shade: #b93519;
-	/* The library's effort colors, with sweet spot apart. The dark values stand in schemes.css. */
-	--color-library-zone-1: #97a6b8;
-	--color-library-zone-2: #2f86d4;
-	--color-library-zone-3: #35a06a;
-	--color-library-zone-sweet: #b2c22f;
-	--color-library-zone-4: #e8b21d;
-	--color-library-zone-5: #ee7d2b;
-	--color-library-zone-6: #d9402f;
-	--color-library-zone-7: #8f3bb0;
 	/*
 	 * The Time machine (docs/prototypes/athlete/11-compare.html): today is always coral and on the
 	 * left, the other day always teal and on the right. Then its nine places, one poster each.
@@ -270,6 +270,7 @@
 	--time-flag: #e4342b;
 	--time-band-ink: #0b1620;
 	--time-band-ink-light: #ffffff;
+	--time-band-on-hardest: #ffffff;
 	--poster-ventoux-sky-1: #ffc27d;
 	--poster-ventoux-sky-2: #ffe5b8;
 	--poster-ventoux-ink: #3d1c34;
@@ -509,14 +510,6 @@
 	--color-record-me: #1c5ee0;
 	--color-record-shade: rgb(10 16 24 / 0.35);
 	--color-record-veil: rgb(10 16 24 / 0.5);
-	--color-record-zone-0: #a99bb4;
-	--color-record-zone-1: #9d8fb5;
-	--color-record-zone-2: #5fa8ee;
-	--color-record-zone-3: #5fcf94;
-	--color-record-zone-4: #f3c04a;
-	--color-record-zone-5: #ff9350;
-	--color-record-zone-6: #ff6257;
-	--color-record-zone-7: #d17af0;
 	--color-record-road-1: #5fcf94;
 	--color-record-road-2: #f3c04a;
 	--color-record-road-3: #ff9350;

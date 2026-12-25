@@ -158,7 +158,7 @@ const pairs: [string, string, number][] = [
 		TEXT
 	]),
 	...[6, 7].map((n): [string, string, number] => [
-		'--time-band-ink-light',
+		'--time-band-on-hardest',
 		`--color-zone-${n}`,
 		TEXT
 	]),
@@ -201,7 +201,7 @@ const pairs: [string, string, number][] = [
 	['--color-record-bad', '--color-record-soft', TEXT],
 	['--color-record-bad', '--color-record-panel', TEXT],
 	...Array.from({ length: 8 }, (_, n): [string, string, number] => [
-		`--color-record-zone-${n}`,
+		`--night-zone-${n || 'none'}`,
 		'--color-record-vinyl',
 		MARK
 	]),
@@ -211,17 +211,24 @@ const pairs: [string, string, number][] = [
 		MARK
 	]),
 	['--color-record-mark', '--color-record-vinyl', MARK],
-	// Month and day (/calendar): the effort bars on the page and on the day's card.
+	// Effort: the bars of Calendar, Coach and Home, on a page and on a card.
 	...['easy', 'hard', 'other'].map((kind): [string, string, number] => [
-		'--color-calendar-on-bar',
-		`--color-calendar-${kind}`,
+		'--color-effort-on',
+		`--color-effort-${kind}`,
 		TEXT
 	]),
-	['--color-calendar-on-long', '--color-calendar-long', TEXT],
+	['--color-effort-on-long', '--color-effort-long', TEXT],
 	...['--color-bg', '--color-surface'].flatMap((bg): [string, string, number][] => [
 		['--color-control-border', bg, MARK],
 		...['easy', 'long', 'hard', 'other'].map((kind): [string, string, number] => [
-			`--color-calendar-${kind}`,
+			`--color-effort-${kind}`,
+			bg,
+			MARK
+		]),
+		// Zones: every drawing of a workout. Yellow cannot reach 3:1 on white and stay yellow;
+		// a step's height says its effort too.
+		...['none', 1, 2, 3, 5, 6, 7].map((zone): [string, string, number] => [
+			`--color-zone-${zone}`,
 			bg,
 			MARK
 		])
@@ -340,14 +347,14 @@ describe('color schemes', () => {
 
 	it.each(schemes)('%s keeps the calendar bar labels readable on every mix', (scheme) => {
 		// MonthBars.svelte: planned bars are color-mix(in srgb, kind 34%, page), days of other
-		// months 45% (done) and 14% (planned); their labels take the page's ink.
+		// months 38% (done) and 14% (planned); their labels take the page's ink.
 		const tokens = palette(scheme);
 		const surface = tokens['--color-bg']!;
 		const ink = tokens['--color-text']!;
 		const failures = ['easy', 'long', 'hard', 'other'].flatMap((kind) =>
-			[0.14, 0.34, 0.45]
+			[0.14, 0.34, 0.38]
 				.map((mix) => {
-					const ratio = contrast(ink, blend(surface, tokens[`--color-calendar-${kind}`]!, mix));
+					const ratio = contrast(ink, blend(surface, tokens[`--color-effort-${kind}`]!, mix));
 					return ratio < TEXT ? `${kind} at ${mix}: ${ratio.toFixed(2)} < ${TEXT}` : null;
 				})
 				.filter((failure) => failure !== null)

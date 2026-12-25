@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { RoadCheck, RoadReport } from '../application/queries/road-report';
 
 	/**
@@ -11,16 +12,7 @@
 
 	const count = (state: RoadCheck['state']) =>
 		report.checks.filter((check) => check.state === state).length;
-	const when = $derived(
-		report.checkedAt === null
-			? null
-			: new Date(report.checkedAt).toLocaleString(undefined, {
-					day: 'numeric',
-					month: 'short',
-					hour: '2-digit',
-					minute: '2-digit'
-				})
-	);
+	const when = $derived(report.checkedAt === null ? null : formatDateTime(report.checkedAt, 'day'));
 	const heading = $derived(
 		report.checkedAt === null
 			? 'Road report: not checked yet'
