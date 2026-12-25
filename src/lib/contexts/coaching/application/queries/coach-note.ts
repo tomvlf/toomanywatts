@@ -44,8 +44,7 @@ const CHECK_LINES: Readonly<Record<string, (checkin: CheckIn | null) => string>>
 	'guardrail-high-session-rpe': () => 'A recent session felt very hard: keep today easy.',
 	'guardrail-weekly-load-spike': () => 'Last week went well over plan.',
 	'guardrail-polarization-breach': () => 'Few easy minutes in the last 7 days.',
-	'guardrail-training-monotony': () => 'Your days are too much alike.',
-	'guardrail-training-strain': () => 'Your days are too much alike.'
+	'guardrail-training-monotony': () => 'Your days are too much alike.'
 };
 
 /** The reason "Why this day" gives for a session a check held back, by rule id. */

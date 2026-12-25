@@ -11,6 +11,7 @@ import type {
 } from '../model';
 import { adjustedSpeed, load } from './load';
 import { sampleSummary } from '../activity-summary';
+import { PEAK_HR_SECONDS } from '../heart-range';
 import { hrReadings, steadyHrPower, steadyHrSpeed } from '../hr-estimate';
 
 /**
@@ -229,6 +230,8 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 			return best > 0 ? [{ seconds, value: Math.round(best * 10) / 10 }] : [];
 		});
 		if (hrCurve.length) performance.hrCurve = hrCurve;
+		const peak = windows(samples, hr, PEAK_HR_SECONDS).reduce((a, b) => Math.max(a, b), 0);
+		if (peak > 0) performance.peakHr = Math.round(peak);
 		if (sport.unit === 'watts') {
 			const hrPower = steadyHrPower(samples);
 			if (hrPower.length) performance.hrPower = hrPower;

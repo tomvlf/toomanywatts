@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import type { HeartRange } from '$lib/shared-kernel/load-math';
 import { getSport, sportId, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
 	AnalysisMarker,
@@ -82,6 +83,8 @@ export function AnalyzeRecording(deps: {
 	trackTotals?: TrackTotalsReader;
 	/** Without it, imported runs have no grade and score by heart rate. */
 	trackGrades?: TrackGradesReader;
+	/** Resting and maximum heart rate; without them heart rate scores against its threshold alone. */
+	heartRange?: () => Promise<Result<HeartRange | null>>;
 	registry?: SportRegistry;
 }) {
 	return async (id: ID): Promise<Result<AnalyzeOutcome>> => {
@@ -135,6 +138,9 @@ export function AnalyzeRecording(deps: {
 					grade: grades.value.get(sample.at) ?? null
 				}));
 		}
+		const range = deps.heartRange ? await deps.heartRange() : ok(null);
+		if (!range.ok) return range;
+		const known = range.value ? { heartRange: range.value } : {};
 		let fields: Omit<RecordingAnalysis, 'analysis'> = {};
 		if (samples.length) {
 			let result: Result<Performance>;
@@ -143,7 +149,8 @@ export function AnalyzeRecording(deps: {
 					sport,
 					registry: deps.registry ?? SPORTS,
 					samples,
-					thresholds
+					thresholds,
+					...known
 				});
 			} catch (error) {
 				return err(`The performance worker failed: ${String(error)}`);
@@ -163,7 +170,8 @@ export function AnalyzeRecording(deps: {
 			version: PERFORMANCE_VERSION,
 			analyzedAt: now,
 			thresholdSource: source,
-			thresholdEntryIds: entryIds
+			thresholdEntryIds: entryIds,
+			...known
 		};
 		const saved = await deps.writer.save(id, { ...fields, analysis }, job);
 		if (!saved.ok) return saved;

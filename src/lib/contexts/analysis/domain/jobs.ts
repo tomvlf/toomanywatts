@@ -15,8 +15,9 @@ export const ANALYSIS_VERSION = 2;
  * 4: stored steady hill-adjusted speed/heart rate stretches for pace sports.
  * 5: load, zones and curves count seconds instead of samples, imported runs get their grade
  * from the track, and moving time and ascent leave out stops and altitude noise.
+ * 6: stored peak heart rate; heart rate load from the heart rate reserve when it is known.
  */
-export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 5);
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 6);
 /** The version a finished job of this kind must carry to count as current. */
 export const jobVersion = (kind: 'performance' | 'terrain') =>
 	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;
@@ -181,6 +182,28 @@ export function requeueForThresholds(
 				typeof job.recordedAt === 'number' &&
 				job.recordedAt >= from
 		)
+		.map((job) => ({
+			...job,
+			state: 'pending' as const,
+			attempts: 0,
+			lastError: null,
+			updatedAt: now
+		}));
+	return { upsert, remove: [] };
+}
+
+/**
+ * Finished performance jobs of these recordings run again. Failed ones stay failed: rerunning
+ * them after every pass would never end.
+ */
+export function requeueRecordings(
+	jobs: readonly AnalysisJob[],
+	ids: readonly ID[],
+	now: number
+): JobChanges {
+	const wanted = new Set(ids);
+	const upsert = jobs
+		.filter((job) => job.kind === 'performance' && job.state === 'done' && wanted.has(job.targetId))
 		.map((job) => ({
 			...job,
 			state: 'pending' as const,

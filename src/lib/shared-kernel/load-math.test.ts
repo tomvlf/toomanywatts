@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
-import { bestMeanPower, everySecond, normalizedPower } from './load-math';
+import { describe, expect, it } from 'vitest';
+import {
+	bestMeanPower,
+	everySecond,
+	heartRateStress,
+	intensityStress,
+	normalizedPower
+} from './load-math';
 
 const series = (values: (number | null)[], start = 0) =>
 	values.map((value, i) => ({ at: start + i * 1000, value }));
@@ -74,4 +80,33 @@ it('keeps normalized power through many short pauses, but not through missing po
 	// Stretches under 30 s never hold a full window.
 	const bits = series(Array.from({ length: 1000 }, (_, i) => (i % 29 === 0 ? null : 200)));
 	expect(normalizedPower(bits)).toBeNull();
+});
+
+describe('heartRateStress', () => {
+	const range = { resting: 50, max: 185 };
+	const hour = (hr: number | null) => Array.from({ length: 3600 }, () => hr);
+
+	it('gives an hour at threshold heart rate 100 points', () => {
+		expect(heartRateStress(hour(165), 165, range)).toBeCloseTo(100);
+	});
+
+	it('scores an easy hour lower than the squared ratio does', () => {
+		expect(heartRateStress(hour(130), 165, range)).toBeCloseTo(42.3, 1);
+		expect(intensityStress(hour(130), 165)).toBeCloseTo(62.1, 1);
+	});
+
+	it('hardly depends on the maximum', () => {
+		const lower = heartRateStress(hour(130), 165, { resting: 50, max: 175 })!;
+		expect(Math.abs(lower - heartRateStress(hour(130), 165, range)!)).toBeLessThan(2);
+	});
+
+	it('counts heart rates outside the range as its ends', () => {
+		expect(heartRateStress(hour(45), 165, range)).toBe(0);
+		expect(heartRateStress(hour(200), 165, range)).toBe(heartRateStress(hour(185), 165, range));
+	});
+
+	it('is unknown with too many gaps or a threshold outside the range', () => {
+		expect(heartRateStress([...hour(150), ...hour(null)], 165, range)).toBeNull();
+		expect(heartRateStress(hour(150), 190, range)).toBeNull();
+	});
 });

@@ -91,8 +91,7 @@ describe('coachNote', () => {
 		['guardrail-high-session-rpe', null, 'A recent session felt very hard: keep today easy.'],
 		['guardrail-weekly-load-spike', null, 'Last week went well over plan.'],
 		['guardrail-polarization-breach', null, 'Few easy minutes in the last 7 days.'],
-		['guardrail-training-monotony', null, 'Your days are too much alike.'],
-		['guardrail-training-strain', null, 'Your days are too much alike.']
+		['guardrail-training-monotony', null, 'Your days are too much alike.']
 	])('gives %s its line', (ruleId, checkin, text) => {
 		expect(note({ state: 'ride', warnings: [warning(ruleId)], checkin })).toEqual({
 			tone: 'warn',

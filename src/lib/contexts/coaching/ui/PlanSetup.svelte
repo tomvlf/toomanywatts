@@ -314,6 +314,13 @@
 		].join(' ');
 	});
 
+	/** A goal plan that climbs faster than a season plan may; it stays the athlete's choice. */
+	const growth = $derived(
+		planned?.event && !missing
+			? planned.value.appliedRules.find((rule) => rule.id === 'goal-growth-fast')?.explanation
+			: undefined
+	);
+
 	let step = $state<Step>(untrack(() => (!savedPoster ? 'goal' : date ? 'days' : 'date')));
 	/** The poster that is about to become the scene, or was it a moment ago. */
 	let morphing = $state<string | null>(null);
@@ -503,6 +510,7 @@
 							<p role="status" aria-busy={updating}>
 								{outcome}
 							</p>
+							{#if growth}<p class="growth" role="status">{growth}</p>{/if}
 						{/if}
 						<button
 							type="button"
@@ -664,6 +672,12 @@
 		display: grid;
 		gap: 0.85rem;
 		padding-top: 1rem;
+	}
+	.end .growth {
+		padding: 0.65rem 0.75rem;
+		border-radius: 8px;
+		background: var(--color-warn-soft);
+		color: var(--color-text-strong);
 	}
 	.end p {
 		margin: 0;

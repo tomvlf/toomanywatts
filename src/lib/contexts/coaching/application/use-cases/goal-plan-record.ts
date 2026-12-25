@@ -31,6 +31,7 @@ import type {
 	GoalTemplate
 } from '../../domain/goal-model';
 import type { GoalPlanResult } from '../../domain/services/goal-season-planner';
+import { demonstratedFromHistory } from '../../domain/services/goal-assessment';
 import { goalSeason } from '../../domain/services/goal-taper';
 import type { TrajectoryWeekTarget } from '../../domain/services/goal-trajectory';
 import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/services/phase-policy';
@@ -115,15 +116,16 @@ export function goalEvidence(
 	today: string
 ): PlanningEvidence {
 	const entry = history.find((item) => sportId(item.sport) === sportId(sport));
+	const shown = demonstratedFromHistory(history, sport);
 	return {
 		sport,
 		...(entry ? { loadMethod: entry.loadMethod } : {}),
 		asOf: today,
 		sufficiency: entry ? 'limited' : 'missing',
 		ftpWatts: null,
-		recentWeeklyMinutes: entry?.weeklyMinutes ?? null,
+		recentWeeklyMinutes: shown.weeklyMinutes,
 		recentWeeklyTss: entry?.weeklyTss ?? null,
-		longestSessionMinutes: entry?.longestSessionMinutes ?? null
+		longestSessionMinutes: shown.longestSessionMinutes
 	};
 }
 

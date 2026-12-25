@@ -53,6 +53,7 @@ const METHOD_FILES = [
 	'src/lib/contexts/analysis/domain/threshold-review.ts',
 	'src/lib/contexts/analysis/domain/pace-estimate.ts',
 	'src/lib/contexts/analysis/domain/hr-estimate.ts',
+	'src/lib/contexts/analysis/domain/heart-range.ts',
 	'src/lib/contexts/analysis/domain/rpe-estimate.ts',
 	'src/lib/contexts/analysis/domain/aerobic-signals.ts',
 	'src/lib/contexts/analysis/domain/morning.ts',
@@ -141,6 +142,8 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['guardrail-hrv-below-baseline', ['0.5', '60-day']],
 		['polarization-cap', ['z4+']],
 		['goal-template-match', ['versioned', 'goal-template-unavailable']],
+		['goal-growth-fast', ['5%', '10%', 'does not change']],
+		['training-strain', ['no limit', 'changes nothing']],
 		['goal-taper', ['last 7 days', '55%', '41-60%', 'last two days', 'Bosquet 2007']],
 		['hard-spacing', ['last two days before the goal']],
 		['goal-assessment', ['required', 'demonstrated', 'projected']],
@@ -154,6 +157,9 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 	// Simple numeric constants: the documented value must equal the exported one.
 	const numeric: Array<[string, string]> = [
 		['MISS_GRACE_DAYS', 'src/lib/contexts/coaching/domain/services/inferred-miss.ts'],
+		['RESTING_READINGS', 'src/lib/contexts/analysis/domain/heart-range.ts'],
+		['PEAK_HR_SECONDS', 'src/lib/contexts/analysis/domain/heart-range.ts'],
+		['HEART_RANGE_TOLERANCE', 'src/lib/contexts/analysis/domain/heart-range.ts'],
 		['HRV_SWC', 'src/lib/contexts/coaching/domain/services/hrv-baseline.ts'],
 		['TWENTY_MINUTE_FACTOR', 'src/lib/contexts/analysis/domain/ftp-estimate.ts'],
 		['TAPER_TARGET_DEFAULT', 'src/lib/contexts/coaching/domain/services/phase-policy.ts'],

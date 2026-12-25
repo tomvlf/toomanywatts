@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { HeartRange } from '$lib/shared-kernel/load-math';
+import { heartRange, scoredWithAnotherRange } from '../../../domain/heart-range';
+import type { MorningReadingRepository, RecordingRepository } from '../../../domain/ports';
+import type { AnalysisQueue } from '../jobs/RunAnalysisQueue';
+
+type Deps = Readonly<{
+	recordings: Pick<RecordingRepository, 'summaries'>;
+	morning: Pick<MorningReadingRepository, 'list'>;
+	queue: () => Pick<AnalysisQueue, 'requeueRecordings'>;
+}>;
+
+/**
+ * Resting and maximum heart rate for scoring. `current` is read once and kept, because the queue
+ * asks for it before every activity; `rescore` reads it again and queues the activities that
+ * were scored by heart rate with a clearly different range. Returns how many were queued.
+ */
+export function HeartRateScoring(deps: Deps) {
+	let known: Promise<Result<HeartRange | null>> | null = null;
+	const read = async (): Promise<Result<HeartRange | null>> => {
+		try {
+			const [rows, mornings] = await Promise.all([
+				deps.recordings.summaries(),
+				deps.morning.list()
+			]);
+			return ok(heartRange(rows, mornings));
+		} catch (error) {
+			return err(`Cannot read your resting and maximum heart rate: ${String(error)}`);
+		}
+	};
+	async function current(): Promise<Result<HeartRange | null>> {
+		const reading = (known ??= read());
+		const range = await reading;
+		// A failed read is not kept: the next activity tries again.
+		if (!range.ok && known === reading) known = null;
+		return range;
+	}
+	return {
+		current,
+		async rescore(): Promise<Result<number>> {
+			known = null;
+			const range = await current();
+			if (!range.ok) return range;
+			let rows;
+			try {
+				rows = await deps.recordings.summaries();
+			} catch (error) {
+				return err(`Cannot read your activities: ${String(error)}`);
+			}
+			const stale = rows.filter((row) => scoredWithAnotherRange(row, range.value));
+			return stale.length ? deps.queue().requeueRecordings(stale.map(({ id }) => id)) : ok(0);
+		}
+	};
+}

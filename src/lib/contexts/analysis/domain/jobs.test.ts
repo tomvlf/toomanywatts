@@ -9,6 +9,7 @@ import {
 	pendingJob,
 	reconcileJobs,
 	requeueForThresholds,
+	requeueRecordings,
 	runOrder,
 	summarizeJobs,
 	type AnalysisJob
@@ -112,6 +113,18 @@ describe('requeueForThresholds', () => {
 		const { upsert } = requeueForThresholds(jobs, 'Ride', from, now);
 		expect(upsert.map((job) => job.targetId)).toEqual(['after', 'failed']);
 		expect(upsert[1]).toMatchObject({ state: 'pending', attempts: 0, lastError: null });
+	});
+});
+
+describe('requeueRecordings', () => {
+	it('reruns finished recordings and leaves failed ones, so repeated passes end', () => {
+		const jobs = [
+			done('a'),
+			done('b'),
+			done('failed', { state: 'failed', attempts: MAX_ATTEMPTS, lastError: 'x' })
+		];
+		const { upsert } = requeueRecordings(jobs, ['a', 'failed', 'gone'], now);
+		expect(upsert.map((job) => job.targetId)).toEqual(['a']);
 	});
 });
 

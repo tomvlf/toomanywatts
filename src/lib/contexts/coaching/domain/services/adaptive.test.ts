@@ -596,12 +596,12 @@ describe('adaptive reconciliation and guardrails', () => {
 		);
 	});
 
-	it('shares the same reduction when Foster weekly strain is high with monotony below its own limit', () => {
+	it('shows a high strain without making it a reason to cut the next week', () => {
 		const plan = seedPlan();
 		const nextWeek = plan.weeks.find((week) => week.startDate === '2026-01-15');
 		if (!nextWeek || nextWeek.targetTss === null) return;
 		// Alternating 300/100 TSS: monotony is exactly 2.0 (not a breach), but the
-		// 1400 weekly load makes the strain product exceed the limit.
+		// 1400 weekly load makes a strain of 2800.
 		const recordings = Array.from({ length: 14 }, (_, day) => ({
 			id: `high-volume-${day}`,
 			recordedAt: Date.parse('2025-12-25T12:00:00Z') + day * 86_400_000,
@@ -628,17 +628,19 @@ describe('adaptive reconciliation and guardrails', () => {
 		});
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
-		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-training-strain');
+		expect(result.value.appliedRules.map((item) => item.id)).toContain('training-strain');
 		expect(result.value.appliedRules.map((item) => item.id)).not.toContain(
 			'guardrail-training-monotony'
 		);
 		expect(
-			result.value.appliedRules.find((item) => item.id === 'guardrail-training-strain')
-				?.explanation ?? ''
-		).toContain('weekly load 1400');
-		expect(result.value.plan.weeks.find((week) => week.id === nextWeek.id)?.targetTss).toBe(
-			Math.floor(nextWeek.targetTss * 0.85)
+			result.value.appliedRules.find((item) => item.id === 'training-strain')?.explanation ?? ''
+		).toContain('strain 2800 (weekly load 1400');
+		// The jump over the planned week still cuts it; strain is not among the reasons.
+		const cut = result.value.appliedRules.filter(
+			({ id }) => id === 'guardrail-weekly-load-reduction'
 		);
+		expect(cut.length).toBeGreaterThan(0);
+		expect(cut.every(({ explanation }) => !explanation.includes('strain'))).toBe(true);
 	});
 
 	it('leaves both Foster rules alone for varied low-volume weeks and constant tiny loads', () => {
@@ -704,9 +706,7 @@ describe('adaptive reconciliation and guardrails', () => {
 			expect(constant.value.appliedRules.map((item) => item.id)).toContain(
 				'guardrail-training-monotony'
 			);
-			expect(constant.value.appliedRules.map((item) => item.id)).not.toContain(
-				'guardrail-training-strain'
-			);
+			expect(constant.value.appliedRules.map((item) => item.id)).not.toContain('training-strain');
 		}
 	});
 

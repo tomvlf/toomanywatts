@@ -24,6 +24,7 @@ import { sportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { expandGoalSlots, groupSlotsByWeek } from './goal-slots';
 import { computeTrajectory, type TrajectoryWeekTarget } from './goal-trajectory';
+import { goalGrowth } from './goal-growth';
 import { continuedCapacity, type GoalProgress } from './goal-progress';
 import { prescribeWeek, type GoalPrescription } from './goal-session-prescription';
 import {
@@ -136,6 +137,15 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const weeklyTargets = taperTargets(trajectory, taper);
 	const normalWeek = normalWeekTarget(trajectory, taper);
 	const slotsPerWeek = new Set(days.map((day) => day.weekday)).size;
+	const growthWeek = (target: CapacityVector) => ({
+		minutes: target.weeklyMinutes,
+		longest: target.longestSessionMinutes
+	});
+	const growth = goalGrowth(
+		growthWeek(level),
+		weeklyTargets.map((week) => growthWeek(week.target))
+	);
+	if (growth) allRules.push(growth);
 
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];

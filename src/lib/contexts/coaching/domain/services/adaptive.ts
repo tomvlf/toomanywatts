@@ -520,6 +520,9 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const loadBreaches = breaches.filter(({ scope }) => scope === 'next-week');
 	if (loadBreaches.length) reduceNextWeek(schedule, loadBreaches, today);
 	spaceHardSessions(schedule, today);
+	// Figures without a limit go into the audit and change nothing.
+	for (const { outcome, ruleId, explanation } of findings)
+		if (outcome === 'info') schedule.rules.push(rule(ruleId, explanation));
 
 	if (plan.weeks.some((week) => week.phase === 'taper' && week.endDate >= today))
 		schedule.rules.push(

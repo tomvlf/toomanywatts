@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
+import type { HeartRange } from '$lib/shared-kernel/load-math';
 import type { LoadStrategy, SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { ActivitySummary } from './activity-summary';
@@ -23,6 +24,8 @@ export type PerformanceInput = {
 	registry?: SportRegistry;
 	samples: readonly Observation[];
 	thresholds: Thresholds;
+	/** Resting and maximum heart rate, when both are known. */
+	heartRange?: HeartRange;
 };
 /** Best mean output for a duration, expressed as watts or seconds/km for display. */
 export type Effort = { seconds: number; value: number };
@@ -36,6 +39,8 @@ export type Performance = {
 	paceCurve?: Effort[];
 	/** Best mean heart rate in bpm for 10, 20, 30 and 60 minutes, plausible readings only. */
 	hrCurve?: Effort[];
+	/** Best 30-second mean heart rate in bpm, for the athlete's maximum. */
+	peakHr?: number;
 	/** Steady 5-minute stretches with power and heart rate, for estimating heart rate at FTP. */
 	hrPower?: HrPowerPoint[];
 	/** Steady 5-minute stretches of hill-adjusted speed and heart rate, for pace sports. */
@@ -70,6 +75,8 @@ export type AnalysisMarker = Readonly<{
 	thresholdSource: 'session' | 'history' | 'none';
 	/** Settings history entries that supplied a value; empty unless the source is history. */
 	thresholdEntryIds: readonly ID[];
+	/** Resting and maximum heart rate offered to the score; absent when unknown. */
+	heartRange?: HeartRange;
 }>;
 
 /**

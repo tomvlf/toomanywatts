@@ -736,6 +736,20 @@
 					</div>
 				</div>
 				<div class="card" style="margin-top: 16px">
+					<h3>Heart rate: hrTSS</h3>
+					<p class="muted">
+						When your resting and maximum heart rate are known, each second counts by how much of
+						the range between them you use (r), so easy rides score low. The result is scaled so an
+						hour at your threshold heart rate is 100. Resting heart rate is the median of your last
+						60 overnight readings; the maximum is the second highest peak in your activities.
+						Without both, each second's ratio to your threshold heart rate is squared, which scores
+						easy work too high.
+					</p>
+					<div class="formula">
+						r = (HR − resting) ÷ (maximum − resting)<br />weight = r × e^(1.92 r)
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
 					<h3>Which method is used?</h3>
 					<div class="flow" style="margin-top: 10px">
 						<div class="node"><b>Power TSS</b>Needs power and an FTP</div>
@@ -1120,10 +1134,12 @@
 					<p class="muted">
 						A plan for a gran fondo, marathon or stage race uses its own planner. You choose the
 						event and your training days, and the coach sets the minutes. The weeks grow in a
-						straight line from what you do now towards what the event asks. Do what the plan asks
-						and it stays on that line. Do less and the coming weeks drop towards your own average of
-						the last 8 weeks, in proportion to what you skipped. The simulator above, the recovery
-						weeks and the 5% ramp don't apply to these plans. The last days do ease off:
+						straight line from what you do now towards what the event asks. When that is more than
+						5% a week, or 10% for the longest session, the plan says it grows fast; it does not
+						change by itself. Do what the plan asks and it stays on that line. Do less and the
+						coming weeks drop towards your own average of the last 8 weeks, in proportion to what
+						you skipped. The simulator above, the recovery weeks and the 5% ramp don't apply to
+						these plans. The last days do ease off:
 					</p>
 					<ul style="margin: 0; padding-left: 20px">
 						<li>The taper is the last <b>7 days</b>, or a quarter of a shorter plan.</li>
@@ -1435,7 +1451,7 @@
 								<tr>
 									<td>Weekly load spike</td>
 									<td>Last plan week's TSS &gt; 1.5 × planned</td>
-									<td rowspan="3">Next week −15% TSS and 1 fewer hard session (once per week)</td>
+									<td rowspan="2">Next week −15% TSS and 1 fewer hard session (once per week)</td>
 									<td>Rule of thumb (Domestique)</td>
 								</tr>
 								<tr>
@@ -1445,8 +1461,9 @@
 								</tr>
 								<tr>
 									<td>Strain (Foster)</td>
-									<td>Weekly load × monotony &gt; 2000</td>
-									<td>Measure published (Foster 1998); the 2000 is ours</td>
+									<td>Weekly load × monotony, no limit</td>
+									<td>Shown only</td>
+									<td>Measure published (Foster 1998), without a general limit</td>
 								</tr>
 								<tr>
 									<td>Soreness</td>
@@ -2172,14 +2189,11 @@
 							} else add('ok', 'Monotony', `${mono.toFixed(2)}, 2.0 or less.`);
 							if (sd > 0) {
 								const strain = weekly * mono;
-								if (strain > 2000) {
-									reasons.push('strain');
-									add(
-										'fire',
-										'Strain',
-										`${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)} (more than 2000).`
-									);
-								} else add('ok', 'Strain', `${Math.round(strain)}, 2000 or less.`);
+								add(
+									'ok',
+									'Strain',
+									`${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)}. Shown only: it changes nothing.`
+								);
 							}
 						}
 					}

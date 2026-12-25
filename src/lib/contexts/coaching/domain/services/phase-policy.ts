@@ -54,6 +54,11 @@ export function phaseOfFocus(focus: Focus): Exclude<Phase, 'taper' | 'recovery'>
 	return focus === 'base' || focus === 'aerobic' ? 'base' : focus === 'race' ? 'peak' : 'build';
 }
 
+/**
+ * How much a season week may grow above the most of the four weeks before it: 5% with recent
+ * evidence for every sport, half of that without.
+ */
+export const RAMP_RATE = { supported: 0.05, limited: 0.025 } as const;
 /** Share of a normal training day kept in the taper: a 45% reduction, inside the Bosquet 2007 band. */
 export const TAPER_TARGET_DEFAULT = 0.55;
 /** The last days before the goal that never hold a hard session. */

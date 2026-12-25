@@ -17,6 +17,7 @@ import {
 	reconcileJobs,
 	requeueAll,
 	requeueForThresholds,
+	requeueRecordings,
 	runOrder,
 	summarizeJobs,
 	type AnalysisJob,
@@ -50,6 +51,8 @@ export type AnalysisQueue = Readonly<{
 	resume(reason: PauseReason): void;
 	/** Rerun recordings of a sport from a date on after its thresholds changed. */
 	requeueAfterThresholds(sport: SportId, from: number): Promise<Result<number>>;
+	/** Rerun the finished performance analysis of these recordings. */
+	requeueRecordings(ids: readonly ID[]): Promise<Result<number>>;
 	/**
 	 * Adopt a recording the cockpit analyzed while saving, so the queue does not analyze
 	 * it again. A recording without a current analysis marker is left to the queue.
@@ -238,6 +241,13 @@ export function RunAnalysisQueue(deps: {
 			const jobs = await deps.jobs.list();
 			if (!jobs.ok) return jobs;
 			const changes = requeueForThresholds(jobs.value, sport, from, deps.clock.now());
+			const applied = await apply(changes);
+			return applied.ok ? ok(changes.upsert.length) : applied;
+		},
+		async requeueRecordings(ids) {
+			const jobs = await deps.jobs.list();
+			if (!jobs.ok) return jobs;
+			const changes = requeueRecordings(jobs.value, ids, deps.clock.now());
 			const applied = await apply(changes);
 			return applied.ok ? ok(changes.upsert.length) : applied;
 		},

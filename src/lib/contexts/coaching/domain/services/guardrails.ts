@@ -13,7 +13,7 @@ import {
 	evaluateMonotony,
 	evaluatePolarization,
 	evaluateSoreness,
-	evaluateStrain,
+	measureStrain,
 	type GuardrailEvaluation
 } from './guardrail-evaluators';
 import { hrvBaseline } from './hrv-baseline';
@@ -25,9 +25,12 @@ import { comparable, loadSpikes } from './sport-load';
 /** What a breach asks of the plan: an easy today, a lighter next week, or an easier mix. */
 export type GuardrailScope = 'today' | 'next-week' | 'mix';
 
-/** One check that did not pass. A check without a finding ran and stayed under its limit. */
+/**
+ * One check that did not pass, or a figure that is only shown. A check without a finding ran
+ * and stayed under its limit; an `info` finding has no limit and asks nothing of the plan.
+ */
 export type GuardrailFinding = Readonly<{
-	outcome: 'breach' | 'unavailable';
+	outcome: 'breach' | 'unavailable' | 'info';
 	ruleId: string;
 	explanation: string;
 	scope: GuardrailScope;
@@ -258,9 +261,15 @@ export function evaluateGuardrails(input: {
 				);
 			const monotony = evaluateMonotony(loads);
 			record(monotony, 'next-week', `${sport}:monotony`, `${sport}: `);
-			// Strain adds information only when monotony itself can be calculated.
-			if (monotony.outcome !== 'unavailable')
-				record(evaluateStrain(loads), 'next-week', `${sport}:strain`, `${sport}: `);
+			const measured = measureStrain(loads);
+			if (measured)
+				findings.push({
+					outcome: 'info',
+					ruleId: 'training-strain',
+					explanation: `${sport}: strain ${Math.round(measured.strain)} (weekly load ${Math.round(measured.weeklyLoad)} × monotony ${measured.monotony.toFixed(2)}) over the prior 14 days. It changes nothing.`,
+					scope: 'next-week',
+					key: `${sport}:strain`
+				});
 		}
 
 	// Both wellness checks read the latest check-in of the athlete's local day; without local

@@ -124,6 +124,30 @@ describe('goal warning evaluation', () => {
 		).toBe(false);
 	});
 
+	it('warns that the plan grows fast, from the saved rule or the weeks ahead', () => {
+		const plan = goalPlan();
+		const growth = (value: Plan) =>
+			rules(noEvidence, value).find(({ ruleId }) => ruleId === 'goal-growth-fast');
+		expect(growth(plan)).toBeUndefined();
+		const saved = { id: 'goal-growth-fast', explanation: 'Grows fast: saved with the plan.' };
+		expect(growth({ ...plan, appliedRules: [...(plan.appliedRules ?? []), saved] })).toMatchObject({
+			status: 'warning',
+			explanation: saved.explanation
+		});
+		const steep = {
+			...plan,
+			weeks: plan.weeks.map((week, index) => ({ ...week, targetMinutes: 100 + index * 40 }))
+		};
+		expect(growth(steep)?.explanation).toContain('weekly time');
+		// Weeks that are over no longer count.
+		const over = {
+			...plan,
+			weeks: plan.weeks.map((week, index) => ({ ...week, targetMinutes: index ? 400 : 100 }))
+		};
+		const later = rules(noEvidence, over, Date.parse('2026-01-20T10:00:00Z'));
+		expect(later.some(({ ruleId }) => ruleId === 'goal-growth-fast')).toBe(false);
+	});
+
 	it('counts overlapping high-zone spans once and uses Z5 only as the fallback', () => {
 		const firstAt = Date.parse('2026-01-07T10:00:00Z');
 		const span = { seconds: 20 * 60, firstAt, lastAt: firstAt + 20 * 60 * 1000 };
@@ -478,8 +502,8 @@ describe('goal warning evaluation', () => {
 					explanation: expect.stringContaining('ride')
 				}),
 				expect.objectContaining({
-					ruleId: 'guardrail-training-strain',
-					status: 'warning',
+					ruleId: 'training-strain',
+					status: 'info',
 					explanation: expect.stringContaining('ride')
 				})
 			])

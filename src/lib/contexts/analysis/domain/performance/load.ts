@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { intensityStress, powerStress } from '$lib/shared-kernel/load-math';
+import {
+	heartRateStress,
+	intensityStress,
+	powerStress,
+	reserveFits
+} from '$lib/shared-kernel/load-math';
 import type { LoadStrategy, SportDescriptor } from '$lib/shared-kernel/sports';
 import type { Observation, Performance, PerformanceInput } from '../model';
 
@@ -36,9 +41,20 @@ const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 	/** Convert threshold seconds/km to m/s before comparing against graded speed. */
 	rTSS: ({ samples, thresholds }) =>
 		thresholds.paceSeconds ? stress(samples, adjustedSpeed, 1000 / thresholds.paceSeconds) : null,
-	/** Use measured beats per minute, never an inferred threshold from unrelated activity. */
-	hrTSS: ({ samples, thresholds }) =>
-		thresholds.hr ? stress(samples, (s) => s.hr, thresholds.hr) : null
+	/**
+	 * Heart rate reserve when resting and maximum heart rate are known, because heart rate
+	 * starts well above zero and squaring it overrates easy work; otherwise the squared ratio.
+	 */
+	hrTSS: ({ samples, thresholds, heartRange }) =>
+		!thresholds.hr
+			? null
+			: heartRange && reserveFits(thresholds.hr, heartRange)
+				? heartRateStress(
+						samples.map((s) => s.hr),
+						thresholds.hr,
+						heartRange
+					)
+				: stress(samples, (s) => s.hr, thresholds.hr)
 };
 const order: readonly LoadStrategy[] = ['powerTSS', 'rTSS', 'hrTSS'];
 

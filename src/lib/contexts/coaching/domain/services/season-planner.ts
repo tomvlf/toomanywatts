@@ -13,7 +13,7 @@ import type {
 } from '../model';
 import { chosenByHand, vacatedDays } from './athlete-change';
 import { addDays, daysBetween, weekday } from './dates';
-import { TAPER_HARD_FREE_DAYS, phaseOnDate, taperDays } from './phase-policy';
+import { RAMP_RATE, TAPER_HARD_FREE_DAYS, phaseOnDate, taperDays } from './phase-policy';
 import {
 	VOLUME_TIERS,
 	invalidContinuation,
@@ -737,7 +737,7 @@ export function buildSeasonPlan(
 		days,
 		capacity: weeklyCeiling(input),
 		// Fixed conservative rates: evidence shows how fresh the history is, not training age.
-		rampRate: supported ? 0.05 : 0.025,
+		rampRate: supported ? RAMP_RATE.supported : RAMP_RATE.limited,
 		taperTarget: taperTarget(
 			profiles.map((item) => item.evidence),
 			today

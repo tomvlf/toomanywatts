@@ -300,6 +300,26 @@ describe('generateGoalPlan', () => {
 		}
 	});
 
+	it('says when the goal asks for faster growth than a season plan, and plans it anyway', () => {
+		const from = (weeklyMinutes: number, longestSessionMinutes: number) =>
+			plan({
+				goal: granFondoGoal,
+				days,
+				startDay: '2026-06-01',
+				goalDay: '2026-08-24',
+				timeZone: UTC,
+				demonstrated: { ...demonstrated, weeklyMinutes, longestSessionMinutes },
+				required,
+				workouts
+			});
+		const steep = from(80, 60);
+		const warned = steep.appliedRules.filter(({ id }) => id === 'goal-growth-fast');
+		expect(warned).toHaveLength(1);
+		expect(steep.weeklyTargets.at(-3)!.target.weeklyMinutes).toBeGreaterThan(180);
+		const ready = from(required.weeklyMinutes!, required.longestSessionMinutes!);
+		expect(ready.appliedRules.some(({ id }) => id === 'goal-growth-fast')).toBe(false);
+	});
+
 	it('returns an error instead of throwing on invalid input', () => {
 		const result = generateGoalPlan({
 			goal: granFondoGoal,

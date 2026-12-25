@@ -33,11 +33,15 @@ import {
 } from '../contexts/analysis/application/queries/thresholds';
 import { readTimeMachine } from '../contexts/analysis/application/queries/time-machine';
 import { readCurrentZones } from '../contexts/analysis/application/queries/zones';
+import { HeartRateScoring } from '../contexts/analysis/application/use-cases/performance/RescoreHeartRate';
 import {
 	RecalculateAnalysis,
 	type RecalculationChoice
 } from '../contexts/analysis/application/use-cases/jobs/RecalculateAnalysis';
-import { RunAnalysisQueue } from '../contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
+import {
+	RunAnalysisQueue,
+	type AnalysisQueue
+} from '../contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
 import { DeclareRecordingCoverage } from '../contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
 import { RateSessionEffort } from '../contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
 import {
@@ -112,7 +116,12 @@ export function composeAnalysis(
 	const raiseFtp = RaiseFtpFromRecording(ftpEstimation);
 	// Every stored recording and track is analyzed once in the background, one job at a
 	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
-	const analysisQueue = RunAnalysisQueue({
+	const heartRate = HeartRateScoring({
+		recordings: bindings.recordingRepository,
+		morning,
+		queue: () => analysisQueue
+	});
+	const analysisQueue: AnalysisQueue = RunAnalysisQueue({
 		jobs: bindings.analysisJobs.jobs,
 		settled: bindings.analysisJobs.settled,
 		recordings: bindings.recordingRepository,
@@ -124,6 +133,7 @@ export function composeAnalysis(
 				writer: bindings.analysisJobs.writer,
 				compute: performanceInWorker,
 				clock,
+				heartRange: heartRate.current,
 				// Reading and summing a long track are separate tasks, each under the 50 ms budget.
 				trackTotals: async (trackId) => {
 					try {
@@ -166,6 +176,16 @@ export function composeAnalysis(
 		pauseBetween: () => new Promise((resolve) => whenIdle(resolve, 1000))
 	});
 	const kickAnalysis = () => void analysisQueue.kick();
+	/** Score activities by heart rate again when resting or maximum heart rate clearly moved. */
+	const rescoreHeartRate = () =>
+		heartRate
+			.rescore()
+			.then((queued) => {
+				if (!queued.ok) backgroundFailure(`Cannot reanalyze activities: ${queued.error}`);
+				else if (queued.value) kickAnalysis();
+			})
+			.catch(reportFailure('Cannot reanalyze activities'));
+	bus.on('MorningReadingsRecorded', () => void rescoreHeartRate());
 	// A name of the athlete's own reaches every ride through the named job, rerun for all tracks.
 	const requeueNamed = () => analysisQueue.requeueAll(['named']);
 	const nameClimb = NameClimb({
@@ -209,6 +229,7 @@ export function composeAnalysis(
 				// A ride beating the FTP in effect raises it before anything else is analyzed.
 				const raised = await raiseFtp(id);
 				if (!raised.ok) backgroundFailure(`Cannot update the estimated FTP: ${raised.error}`);
+				await rescoreHeartRate();
 			})
 			.catch(reportFailure('Background analysis'))
 			.finally(kickAnalysis);
@@ -266,12 +287,13 @@ export function composeAnalysis(
 		// Rides analyzed before any FTP applied (an older import, a history without a typed
 		// FTP) get their estimate once everything is analyzed. The rebuild is idempotent: an
 		// unchanged history announces nothing, so this settles after one rescoring pass.
-		if (recordings && !remaining && !error)
-			void estimateFtp()
-				.then((estimated) => {
-					if (!estimated.ok) backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
-				})
-				.catch(reportFailure('Cannot estimate FTP'));
+		if (!recordings || remaining || error) return;
+		void rescoreHeartRate();
+		void estimateFtp()
+			.then((estimated) => {
+				if (!estimated.ok) backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
+			})
+			.catch(reportFailure('Cannot estimate FTP'));
 	});
 	// Existing history and anything left from a closed tab start once the app is idle.
 	// Once the queue settles, a missing heatmap cache (first run after an update, or after a

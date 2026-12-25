@@ -107,6 +107,43 @@ export function intensityStress(values: readonly (number | null)[], threshold: n
 	return count && count >= values.length * 0.8 ? squared / 36 : null;
 }
 
+/** The heart rates a heart rate reserve lies between, in bpm. */
+export type HeartRange = Readonly<{ resting: number; max: number }>;
+
+/** Banister's exponent for men; the one for women, 1.67, differs by about 3 points an easy hour. */
+const TRIMP_EXPONENT = 1.92;
+
+/** Whether a threshold heart rate lies inside the range, so the reserve can score against it. */
+export const reserveFits = (threshold: number, { resting, max }: HeartRange): boolean =>
+	resting < threshold && threshold < max;
+
+/**
+ * Banister's training impulse, scaled so 3,600 seconds at threshold heart rate earn 100 points:
+ * each second weighs r x e^(1.92 r), where r is the share of the heart rate reserve in use.
+ * Heart rates outside the range count as its ends. Null below 80% coverage, or when the
+ * threshold does not lie inside the range.
+ */
+export function heartRateStress(
+	values: readonly (number | null)[],
+	threshold: number,
+	range: HeartRange
+): number | null {
+	if (!reserveFits(threshold, range)) return null;
+	const weight = (hr: number) => {
+		const share = (hr - range.resting) / (range.max - range.resting);
+		const reserve = Math.min(1, Math.max(0, share));
+		return reserve * Math.exp(TRIMP_EXPONENT * reserve);
+	};
+	let count = 0,
+		impulse = 0;
+	for (const value of values) {
+		if (value === null) continue;
+		impulse += weight(value);
+		count++;
+	}
+	return count && count >= values.length * 0.8 ? impulse / weight(threshold) / 36 : null;
+}
+
 /**
  * Best mean over `seconds` consecutive 1 Hz values, with the power curve's rules: a
  * missing value or a time step other than one second starts a new span, so a mean

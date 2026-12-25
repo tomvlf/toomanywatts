@@ -15,6 +15,8 @@
 		recheck: () => void;
 	} = $props();
 
+	const warnings = $derived(view?.warnings.filter(({ status }) => status !== 'info') ?? []);
+	const figures = $derived(view?.warnings.filter(({ status }) => status === 'info') ?? []);
 	const when = $derived(view ? formatDateTime(view.checkedAt, 'day') : null);
 </script>
 
@@ -42,7 +44,7 @@
 		<p class="note">
 			Checked {when} · plan revision {view.planRevision} unchanged
 		</p>
-		{#if view.warnings.length === 0}
+		{#if warnings.length === 0}
 			<p class="none">
 				No guardrail warnings were recorded in this evaluation. This is not a safety approval.
 			</p>
@@ -50,13 +52,13 @@
 			<details class="warning-details">
 				<summary>
 					<span class="closed-label">
-						Show {view.warnings.length}
-						{view.warnings.length === 1 ? 'warning' : 'warnings'}
+						Show {warnings.length}
+						{warnings.length === 1 ? 'warning' : 'warnings'}
 					</span>
 					<span class="open-label">Hide warnings</span>
 				</summary>
 				<ul>
-					{#each view.warnings as warning (warning.id)}
+					{#each warnings as warning (warning.id)}
 						<li class="warning-item {warning.status}">
 							<strong>{warning.status === 'warning' ? 'Warning' : 'Data unavailable'}</strong>
 							<p>{warning.explanation}</p>
@@ -66,6 +68,9 @@
 				</ul>
 			</details>
 		{/if}
+		{#each figures as figure (figure.id)}
+			<p class="note">{figure.explanation}</p>
+		{/each}
 	{:else}
 		<p class="note">--</p>
 	{/if}

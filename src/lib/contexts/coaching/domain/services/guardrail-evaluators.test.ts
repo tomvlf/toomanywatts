@@ -6,10 +6,9 @@ import {
 	evaluateMonotony,
 	evaluatePolarization,
 	evaluateSoreness,
-	evaluateStrain,
-	FOSTER_STRAIN_LIMIT,
 	HIGH_ZONE_MINUTES_LIMIT,
 	HOOPER_LOAD_LIMIT,
+	measureStrain,
 	MONOTONY_LIMIT,
 	SESSION_RPE_LIMIT,
 	SORENESS_LIMIT,
@@ -42,32 +41,20 @@ describe('evaluateMonotony', () => {
 	});
 });
 
-describe('evaluateStrain', () => {
-	it('breaches when strain exceeds the limit', () => {
-		// High load, low variation → high strain
-		const loads = Array.from({ length: 14 }, () => 200);
-		const result = evaluateStrain(loads);
-		// SD = 0 → pass (monotony covers constant load)
-		expect(result.outcome).toBe('pass');
+describe('measureStrain', () => {
+	it('is weekly load times monotony, with 14 days counted as two weeks', () => {
+		// Alternating 20/120: mean 70, SD 50, so monotony 1.4 on a 490 TSS week.
+		const loads = Array.from({ length: 14 }, (_, day) => (day % 2 ? 120 : 20));
+		const measured = measureStrain(loads)!;
+		expect(measured.weeklyLoad).toBe(490);
+		expect(measured.monotony).toBeCloseTo(1.4);
+		expect(measured.strain).toBeCloseTo(686);
 	});
 
-	it('passes with varied moderate load', () => {
-		// 14 days alternating 20/120: mean=70, SD=50, weeklyLoad=490
-		// strain = (490 * 70) / 50 = 686 < 2000
-		const loads = [20, 120, 20, 120, 20, 120, 20, 120, 20, 120, 20, 120, 20, 120];
-		const result = evaluateStrain(loads);
-		expect(result.outcome).toBe('pass');
-	});
-
-	it('lets an ordinary 750 TSS week pass and still catches a very heavy, even one', () => {
-		const week = [0, 100, 150, 60, 140, 200, 100];
-		expect(evaluateStrain([...week, ...week]).outcome).toBe('pass');
-		const heavy = [100, 200, 220, 150, 210, 280, 200];
-		expect(evaluateStrain([...heavy, ...heavy]).outcome).toBe('breach');
-	});
-
-	it('is unavailable with fewer than 2 entries', () => {
-		expect(evaluateStrain([100]).outcome).toBe('unavailable');
+	it('has no value without two days, load or variation', () => {
+		expect(measureStrain([100])).toBeNull();
+		expect(measureStrain([0, 0, 0])).toBeNull();
+		expect(measureStrain([200, 200, 200])).toBeNull();
 	});
 });
 
@@ -160,7 +147,6 @@ describe('evaluatePolarization', () => {
 describe('exported constants', () => {
 	it('match the documented values in docs/coach-evidence.md', () => {
 		expect(MONOTONY_LIMIT).toBe(2.0);
-		expect(FOSTER_STRAIN_LIMIT).toBe(2000);
 		expect(HIGH_ZONE_MINUTES_LIMIT).toBe(25);
 		expect(WEEKLY_LOAD_SPIKE_RATIO).toBe(1.5);
 		expect(WEEKLY_LOAD_REDUCTION).toBe(0.85);

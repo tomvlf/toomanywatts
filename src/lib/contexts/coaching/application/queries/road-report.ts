@@ -7,14 +7,15 @@ import type { AppliedRule, AuditEntry, Plan, PlanAdaptedAuditEntry } from '../..
  * evaluated and stayed under its limit. No run yet means nothing is claimed.
  */
 
-export type RoadCheckState = 'clear' | 'unavailable' | 'fired';
+/** `info` is a figure without a limit: it is never clear and never fires. */
+export type RoadCheckState = 'clear' | 'unavailable' | 'fired' | 'info';
 
 /** One check with its state from the newest guardrail run. */
 export type RoadCheck = Readonly<{
 	id: string;
 	name: string;
 	state: RoadCheckState;
-	/** The saved rule that set a fired or unavailable state; null when clear. */
+	/** The saved rule behind every other state; null when clear. */
 	rule: AppliedRule | null;
 }>;
 
@@ -58,8 +59,8 @@ export const ROAD_CHECKS: readonly Readonly<{
 	},
 	{
 		id: 'monotony',
-		name: 'Monotony and strain',
-		fired: ['guardrail-training-monotony', 'guardrail-training-strain'],
+		name: 'Monotony, 14 days',
+		fired: ['guardrail-training-monotony'],
 		unavailable: ['guardrail-training-monotony-unavailable']
 	},
 	{
@@ -88,6 +89,9 @@ export const ROAD_CHECKS: readonly Readonly<{
 	}
 ];
 
+/** The figure shown beside the checks, with one saved rule per sport. */
+const STRAIN = { id: 'strain', name: 'Strain, 14 days', rule: 'training-strain' } as const;
+
 /** These writes also save adaptation entries, without running guardrails. */
 const NOT_A_GUARDRAIL_RUN = new Set([
 	'evidence-refreshed',
@@ -103,7 +107,8 @@ const isGuardrailRun = (entry: AuditEntry): entry is PlanAdaptedAuditEntry =>
 
 /**
  * The road report from a plan's audit trail, in any order. A plan without zone targets has no
- * mix to compare, so that check is left out instead of being called clear.
+ * mix to compare, so that check is left out instead of being called clear; strain is left out
+ * when the run could not calculate it.
  */
 export function roadReport(
 	plan: Pick<Plan, 'polarizationTargets'>,
@@ -118,17 +123,26 @@ export function roadReport(
 	if (!run) return { checkedAt: null, checks: [] };
 	const find = (rules: readonly AppliedRule[], ids: readonly string[]) =>
 		rules.find((rule) => ids.includes(rule.id)) ?? null;
-	return {
-		checkedAt: run.at,
-		checks: ROAD_CHECKS.filter(({ id }) => id !== 'polarization' || plan.polarizationTargets).map(
-			(check) => {
-				const fired = find(run.appliedRules, check.fired);
-				if (fired) return { id: check.id, name: check.name, state: 'fired', rule: fired };
-				const unavailable = find(run.unavailableRules, check.unavailable);
-				if (unavailable)
-					return { id: check.id, name: check.name, state: 'unavailable', rule: unavailable };
-				return { id: check.id, name: check.name, state: 'clear', rule: null };
-			}
-		)
-	};
+	const strain = run.appliedRules.filter((rule) => rule.id === STRAIN.rule);
+	const figures: RoadCheck[] = strain.length
+		? [
+				{
+					id: STRAIN.id,
+					name: STRAIN.name,
+					state: 'info',
+					rule: { id: STRAIN.rule, explanation: strain.map((r) => r.explanation).join(' ') }
+				}
+			]
+		: [];
+	const checks = ROAD_CHECKS.filter(
+		({ id }) => id !== 'polarization' || plan.polarizationTargets
+	).map((check): RoadCheck => {
+		const fired = find(run.appliedRules, check.fired);
+		if (fired) return { id: check.id, name: check.name, state: 'fired', rule: fired };
+		const unavailable = find(run.unavailableRules, check.unavailable);
+		if (unavailable)
+			return { id: check.id, name: check.name, state: 'unavailable', rule: unavailable };
+		return { id: check.id, name: check.name, state: 'clear', rule: null };
+	});
+	return { checkedAt: run.at, checks: [...checks, ...figures] };
 }

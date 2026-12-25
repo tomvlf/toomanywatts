@@ -120,7 +120,8 @@
 	function redraw() {
 		cancelAnimationFrame(rafId);
 		rafId = requestAnimationFrame(() => {
-			if (!unmeasured()) draw();
+			// Leaving the page takes the road away before this frame.
+			if (pull && !unmeasured()) draw();
 		});
 	}
 
@@ -212,6 +213,7 @@
 		if (calm || !season.started) return;
 		const began = performance.now();
 		const ride = (time: number) => {
+			if (!pull) return;
 			const t = Math.min(1, Math.max(0, (time - began - 150) / 1500));
 			const resized = unmeasured();
 			if (!resized) {

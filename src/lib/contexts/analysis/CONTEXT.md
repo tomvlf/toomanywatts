@@ -15,7 +15,9 @@ geometrically, direction-free, by point-to-path distance and covered overlap.
 Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses
 the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrates squared
 speed intensity with Minetti running cost relative to level (grade -45% to +45%); hrTSS
-uses squared HR relative to explicitly supplied threshold HR. Every rule counts seconds:
+weighs the heart rate reserve (Banister's impulse, 100 for an hour at threshold HR) when resting
+and maximum HR are known (`domain/heart-range.ts`), else squared HR relative to threshold HR. The
+queue scores those activities again when the range clearly moved. Every rule counts seconds:
 `everySecond` (shared kernel) first puts samples on whole seconds, so a file that stores a
 reading every few seconds scores like one that stores each second. Require 80% usable
 seconds; only measured seconds contribute to pace/HR load. Preserve method and reason.

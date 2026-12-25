@@ -53,6 +53,8 @@ test('creates a plan for an event in three taps and saves what it showed', async
 	// The season is drawn from the planner: the goal, the gap to it and what each day becomes.
 	const said = page.getByRole('status').filter({ hasText: 'Biggest week' });
 	await expect(said).toContainText(/Biggest week .+ of 9 h\. Longest ride .+ of 4 h\./);
+	// Without earlier training that is a steep climb, and it says so before saving.
+	await expect(page.getByText(/^Grows fast: weekly time up to \d+% a week/)).toBeVisible();
 	const week = page.getByRole('group', { name: 'Training days' });
 	await expect(week.getByRole('button', { pressed: true })).toHaveCount(3);
 	for (const day of ['Tuesday', 'Thursday', 'Saturday'])
@@ -78,6 +80,7 @@ test('creates a plan for an event in three taps and saves what it showed', async
 	const plan = plans[0];
 	expect(plan.planningMode).toBe('goal-directed');
 	expect(plan.goalTemplateId).toBe('gran-fondo');
+	expect(plan.appliedRules.map(({ id }: { id: string }) => id)).toContain('goal-growth-fast');
 	expect(plan.goal).toMatchObject({ name: 'Gran fondo', date: '2027-03-18' });
 	expect(plan.goalDays.map((day: { weekday: number }) => day.weekday)).toEqual([2, 4, 6, 0]);
 	expect(

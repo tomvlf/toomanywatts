@@ -121,93 +121,60 @@ describe('demonstratedFromHistory', () => {
 		expect(demonstrated.loadByMethod).toEqual([]);
 	});
 
-	it('prefers the registry load method over the hrTSS substitute', () => {
-		// Ride's registry method is powerTSS; hrTSS may substitute but never wins
-		// over an exact match, regardless of sort order.
-		const history: readonly GoalHistoryEntry[] = [
-			{
-				sport: 'ride',
-				loadMethod: 'hrTSS',
-				activeWeeks: 6,
-				weeklyMinutes: 100,
-				weeklyTss: 80,
-				longestSessionMinutes: 90,
-				intensityMinutes: 10
-			},
-			{
-				sport: 'ride',
-				loadMethod: 'powerTSS',
-				activeWeeks: 6,
-				weeklyMinutes: 180,
-				weeklyTss: 100,
-				longestSessionMinutes: 150,
-				intensityMinutes: 20
-			}
-		];
-		const demonstrated = demonstratedFromHistory(history, 'ride');
-		expect(demonstrated.weeklyMinutes).toBe(180);
-		expect(demonstrated.longestSessionMinutes).toBe(150);
+	it('counts the minutes of every activity, however it was scored, and never adds up load', () => {
+		const entry = (
+			loadMethod: GoalHistoryEntry['loadMethod'],
+			weeklyMinutes: number | null,
+			longestSessionMinutes: number | null,
+			intensityMinutes: number | null
+		): GoalHistoryEntry => ({
+			sport: 'ride',
+			loadMethod,
+			activeWeeks: 6,
+			weeklyMinutes,
+			weeklyTss: loadMethod === 'none' ? null : 80,
+			longestSessionMinutes,
+			intensityMinutes
+		});
+		const demonstrated = demonstratedFromHistory(
+			[
+				entry('powerTSS', 180, 150, 20),
+				entry('hrTSS', 100, 240, null),
+				entry('none', 30, 45, null)
+			],
+			'ride'
+		);
+		expect(demonstrated.weeklyMinutes).toBe(310);
+		expect(demonstrated.longestSessionMinutes).toBe(240);
+		// Hard minutes need power; the rides without it add nothing rather than zero.
 		expect(demonstrated.intensityMinutes).toBe(20);
-		expect(demonstrated.loadByMethod).toHaveLength(2);
+		expect(demonstrated.loadByMethod.map((load) => [load.loadMethod, load.weeklyTss])).toEqual([
+			['hrTSS', 80],
+			['none', null],
+			['powerTSS', 80]
+		]);
 	});
 
-	it('uses hrTSS as the substitute when it is the only known method', () => {
-		const history: readonly GoalHistoryEntry[] = [
-			{
-				sport: 'ride',
-				loadMethod: 'hrTSS',
-				activeWeeks: 6,
-				weeklyMinutes: 100,
-				weeklyTss: 80,
-				longestSessionMinutes: 90,
-				intensityMinutes: 10
-			}
-		];
-		const demonstrated = demonstratedFromHistory(history, 'ride');
-		expect(demonstrated.weeklyMinutes).toBe(100);
-		expect(demonstrated.longestSessionMinutes).toBe(90);
-	});
-
-	it('never yields capacity from an incompatible load method', () => {
-		// sTSS is neither the ride registry method (powerTSS) nor the hrTSS
-		// substitute: the scalars stay null, the entry stays visible in
-		// loadByMethod for transparency.
-		const history: readonly GoalHistoryEntry[] = [
-			{
-				sport: 'ride',
-				loadMethod: 'sTSS',
-				activeWeeks: 6,
-				weeklyMinutes: 180,
-				weeklyTss: 100,
-				longestSessionMinutes: 150,
-				intensityMinutes: 20
-			}
-		];
-		const demonstrated = demonstratedFromHistory(history, 'ride');
-		expect(demonstrated.weeklyMinutes).toBeNull();
-		expect(demonstrated.longestSessionMinutes).toBeNull();
-		expect(demonstrated.intensityMinutes).toBeNull();
-		expect(demonstrated.loadByMethod).toHaveLength(1);
-		expect(demonstrated.loadByMethod[0]!.loadMethod).toBe('sTSS');
-	});
-
-	it('does not treat another sport registry method as compatible', () => {
-		// Run's registry method is rTSS; a ride-style powerTSS entry is not a
-		// substitute for it.
-		const history: readonly GoalHistoryEntry[] = [
-			{
-				sport: 'run',
-				loadMethod: 'powerTSS',
-				activeWeeks: 4,
-				weeklyMinutes: 120,
-				weeklyTss: 90,
-				longestSessionMinutes: 60,
-				intensityMinutes: 15
-			}
-		];
-		const demonstrated = demonstratedFromHistory(history, 'run');
-		expect(demonstrated.weeklyMinutes).toBeNull();
-		expect(demonstrated.loadByMethod).toHaveLength(1);
+	it('keeps an unknown value unknown', () => {
+		const demonstrated = demonstratedFromHistory(
+			[
+				{
+					sport: 'ride',
+					loadMethod: 'hrTSS',
+					activeWeeks: 2,
+					weeklyMinutes: null,
+					weeklyTss: 10,
+					longestSessionMinutes: null,
+					intensityMinutes: null
+				}
+			],
+			'ride'
+		);
+		expect(demonstrated).toMatchObject({
+			weeklyMinutes: null,
+			longestSessionMinutes: null,
+			intensityMinutes: null
+		});
 	});
 });
 

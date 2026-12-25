@@ -1126,3 +1126,102 @@ test('a run stored by an earlier version, one reading every 4 s, is analyzed aga
 		.poll(stored, { timeout: 15_000 })
 		.toEqual({ tss: 50, method: 'rTSS', moving: 1796, climbed: 0 });
 });
+
+test('rides scored by an earlier version get their heart rate load from resting and maximum heart rate', async ({
+	page
+}) => {
+	await page.goto('/climbs');
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const tx = db.transaction(
+			['analysis.recordings', 'analysis.samples', 'analysis.jobs', 'analysis.morning'],
+			'readwrite'
+		);
+		const start = Date.now() - 20 * 86_400_000;
+		for (const [index, peak] of [184, 186].entries()) {
+			const id = `easy-${index}`;
+			const recordedAt = start + index * 86_400_000;
+			tx.objectStore('analysis.recordings').put({
+				id,
+				name: `Easy ${index}`,
+				sport: 'ride',
+				recordedAt,
+				durationMinutes: 60,
+				thresholds: { hr: 165 },
+				tss: 63,
+				loadMethod: 'hrTSS'
+			});
+			tx.objectStore('analysis.samples').put({
+				id,
+				samples: Array.from({ length: 3600 }, (_, i) => ({
+					at: i * 1000,
+					power: null,
+					speedMps: null,
+					grade: null,
+					hr: i < 60 ? peak : 130,
+					cadence: null
+				}))
+			});
+			tx.objectStore('analysis.jobs').put({
+				id: `performance:${id}`,
+				kind: 'performance',
+				targetId: id,
+				state: 'done',
+				version: 5,
+				attempts: 0,
+				lastError: null,
+				updatedAt: start
+			});
+		}
+		for (let day = 1; day <= 10; day++)
+			tx.objectStore('analysis.morning').put({
+				id: new Date(start + day * 86_400_000).toISOString().slice(0, 10),
+				source: 'intervals.icu',
+				at: start,
+				restingHr: 50,
+				hrv: null,
+				sleepSeconds: null,
+				sleepScore: null
+			});
+		await new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+	const stored = () =>
+		page.evaluate(async () => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const request = db
+				.transaction('analysis.recordings')
+				.objectStore('analysis.recordings')
+				.getAll();
+			const rows = await new Promise<
+				{ tss: number; analysis?: { heartRange?: { resting: number; max: number } } }[]
+			>((resolve, reject) => {
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			db.close();
+			return rows.map((row) => [Math.round(row.tss), row.analysis?.heartRange]);
+		});
+	// 130 bpm for an hour: 63 points from threshold heart rate alone, 44 from the reserve.
+	const range = { resting: 50, max: 184 };
+	await expect.poll(stored, { timeout: 15_000 }).toEqual([
+		[44, range],
+		[44, range]
+	]);
+	await page.goto('/activity/easy-0');
+	await page.getByRole('button', { name: 'How this is calculated' }).click();
+	await expect(page.getByText('50 and 184 bpm')).toBeVisible();
+});
