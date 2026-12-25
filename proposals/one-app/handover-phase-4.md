@@ -9,7 +9,7 @@ phase 4, everything but Chat is done.
 | ----------------------------- | --------------------------------------------------------------- |
 | Activities, "Blocks and rail" | Done, on the shared frame                                       |
 | Climbs, "Map and list"        | Done at `/climbs`, except the last hill shapes                  |
-| Workout, editor, privacy      | Done on `workouts/workout-page`                                 |
+| Workout, editor, privacy      | Done                                                            |
 | Chat                          | Waits for the owner to pick one of the five AI coach prototypes |
 
 The plan for Climbs is [climbs-map-and-list](../climbs-map-and-list/README.md); its section 12 has the progress.
@@ -45,9 +45,7 @@ and the second look at the page (dark, 320 px, a phone on its side, offline, no 
    `npm run climbs:index`, and commit `data/climb-heights.json`. The service allows 1,000 requests a day and one a
    second; 2026-12-25 is used up. It resumes from the cache folder. It sends catalog roads only; never send a ridden
    track.
-2. The privacy text says the browser talks to Intervals.icu "only when you ask". With a saved key it also syncs by
-   itself (`startIntervalsSync`, every 15 minutes), as AGENTS.md rule 3 allows. The owner decides the wording.
-3. Optional and last: "Want to ride" (plan phase 7). It needs a database change and so a coordinated PR.
+2. Optional and last: "Want to ride" (plan phase 7). It needs a database change and so a coordinated PR.
 
 ## What was checked
 

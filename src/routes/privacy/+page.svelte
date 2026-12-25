@@ -2,7 +2,7 @@
 <div class="privacy">
 	<header>
 		<h1>Privacy</h1>
-		<p class="updated">Last updated 22 December 2026</p>
+		<p class="updated">Last updated 25 December 2026</p>
 
 		<p>
 			This app runs in your browser. There is no account, no server-side database, no analytics, no
@@ -117,12 +117,14 @@
 			<h3>Intervals.icu (optional)</h3>
 			<p>
 				Nothing reaches Intervals.icu until you connect it in Settings with your own API key. The
-				key stays in this browser, is sent only to intervals.icu and never enters a backup. After
-				that, your browser talks to intervals.icu only when you ask: to upload a ride you choose, to
-				import your history, or to refresh planned workouts, FTP and weight. Nothing is sent during
-				a ride. What you send is then handled under Intervals.icu's own privacy policy. Disconnect
-				removes the key from this browser and keeps what you imported; erasing local data removes
-				both.
+				key stays in this browser, is sent only to intervals.icu and never enters a backup. While a
+				key is saved, the app syncs with intervals.icu by itself, about once an hour while it is
+				open: it fetches your new activities, planned workouts, FTP, weight, resting heart rate, HRV
+				and sleep, and it uploads the activities you record here after connecting, with their sensor
+				readings and GPS track. You can also upload one activity or import older history yourself.
+				Nothing is sent during a ride. What you send is then handled under Intervals.icu's own
+				privacy policy. Disconnect removes the key from this browser and keeps what you imported;
+				erasing local data removes both.
 			</p>
 
 			<h3>Chat</h3>
