@@ -457,6 +457,74 @@ globalThis.W = (() => {
 		});
 		listeners.push(draw);
 	};
+	/* ---- the bottle from Athlete: taller is fitter, fuller is fresher (needs bottle.js) ---- */
+	const INK = {
+		glass: '#ffffff',
+		drink: '#1477d4',
+		foam: '#5db1ff',
+		shade: '#14323f',
+		stripe: '#ffffff',
+		tick: '#14323f',
+		cap: '#14323f',
+		'cap-soft': '#285566'
+	};
+	const bottle = (fill, wave) => {
+		const id = `b${ids++}`;
+		return `<clipPath id="${id}"><path d="${Bottle.BOTTLE_BODY}"/></clipPath>${Bottle.bottleParts(
+			fill,
+			wave
+		)
+			.map(
+				(p) =>
+					`<path d="${p.d}" ${p.stroke ? `fill="none" stroke="${INK[p.role]}" stroke-width="${p.stroke}" stroke-linecap="round"` : `fill="${INK[p.role]}"`} opacity="${p.opacity ?? 1}" ${p.clipped ? `clip-path="url(#${id})"` : ''}/>`
+			)
+			.join('')}`;
+	};
+	const most = days[top].fitness;
+	const tall = (d) => d.fitness / most;
+	const full = (d) => clamp(0.5 + ((d.form / d.fitness) * 100) / 95, 0.05, 0.96);
+	/** A bottle standing with its foot at x, y; `size` is the height of the fittest day's bottle. */
+	const stand = (d, x, y, size, wave = true) => {
+		const s = (size / 232) * tall(d);
+		return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(50 * s)}" ry="${n1(4 * s)}" fill="#17212b" opacity=".25"/><g transform="translate(${n1(x - 60 * s)} ${n1(y - 232 * s)}) scale(${s})">${bottle(full(d), wave)}</g>`;
+	};
+	/** The year as a shelf: a year ago, every month end and today, each at its own day. */
+	const shelf = (host) => {
+		host.className = 'shelf';
+		const ends = days.filter(
+			(d) => d.i === 0 || d.i === T || (d.i > 14 && A.dateOf(d.i + 1).getUTCDate() === 1)
+		);
+		const draw = () => {
+			const w = host.clientWidth;
+			const high = innerWidth > 999 ? 118 : innerHeight < 700 ? 56 : 68;
+			const x = (i) => (i / T) * w;
+			const near = ends.reduce((a, d) =>
+				Math.abs(d.i - state.k) < Math.abs(a.i - state.k) ? d : a
+			);
+			const size = Math.min(high - 8, (x(26) / 78) * 232);
+			host.innerHTML = `<svg viewBox="0 0 ${w} ${high}" style="height:${high}px" aria-hidden="true">${ends
+				.map((d) => stand(d, x(d.i), high - 7, size, false))
+				.join(
+					''
+				)}<circle cx="${n1(x(state.k))}" cy="${high - 5}" r="6" fill="#17212b" stroke="#fff" stroke-width="2.5"/></svg><p aria-hidden="true">${ends
+				.map((d) => {
+					const name = A.MONTHS[A.dateOf(d.i).getUTCMonth()];
+					return `<span${d === near ? ' class="on"' : ''} style="left:${n1(x(d.i))}px">${name[0]}</span>`;
+				})
+				.join('')}</p>`;
+		};
+		draw();
+		A.slide(host, {
+			count: T + 1,
+			get: () => state.k,
+			set: (v) => setDay(v),
+			label: 'Compare with',
+			text: dayText
+		});
+		host.setAttribute('aria-valuemax', T - 1);
+		listeners.push(draw);
+	};
+
 	const TABS = () => [
 		['numbers', 'Numbers'],
 		['places', ride() ? 'Climbs' : 'Races'],
@@ -556,6 +624,11 @@ globalThis.W = (() => {
 		(host.innerHTML = `<p class="line">${line}</p><h1>${big}</h1><p class="more">${more}</p>`);
 
 	return {
+		bottle,
+		tall,
+		full,
+		stand,
+		shelf,
 		C,
 		fill,
 		dune,
