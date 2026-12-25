@@ -148,7 +148,8 @@ section for the feature you are changing.
 - Named climbs use licensed same-origin catalog packs, loaded only for a track's geographic
   box or explicitly for the catalog page. The terrain worker matches ordered foot-to-top
   checkpoints and writes one backed-up attempt row per track/pass; reruns replace those rows.
-  Query projections borrow catalog names onto detected climbs only for at least 50% overlap
+  Query projections borrow catalog names onto detected climbs only for at least 50% overlap,
+  the best fitting pass first,
   and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
   data is an unavailable-offline state, never an empty successful catalog. A pass is dated
   from Outdoor's TrackStartReader in one read, never by decoding its track; an unknown date
@@ -209,6 +210,14 @@ section for the feature you are changing.
   first 10% of a climb (at most 1 km). A late join is stored with `joinedM`, counts as
   ridden, and never as the best time; full ascents are matched first, unchanged. The
   measured evidence is in the plan's decision log. Only named jobs requeue.
+- Named-analysis release 8 leaves a wait at the foot or top out of an ascent. Standing within
+  15 m of an end for over 20 s used to count when the fix on setting off was the closest one
+  (a 163 s Paterberg read as 290 s); a stop further down still counts. The use case offers the
+  matcher only the climbs whose box a ride came near, and skips the worker without any: a pack
+  covers a country, and 464 of the calibration's 523 rides pass near no named climb. Matching
+  that history takes about an eighth of the time with the same passes. A detected climb takes the name
+  of the pass closest to it in extent, so a full Muur is not labelled as its upper section, and
+  its page shows the same group name as the overview. Only named jobs requeue.
 - "Name this climb" (plan step 6.1) names a detected climb's group with the athlete's own
   name, for local hills no catalog knows. One row per group in the backed-up store
   `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was

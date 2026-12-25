@@ -552,6 +552,35 @@ describe('athlete-named climbs', () => {
 		expect(entry?.named).toBe(true);
 	});
 
+	it('names a climb by the pass closest to it in extent, not the first one', async () => {
+		const upper = { ...attempt('t1', 'osm:muur', 'Muur'), variant: 'Upper', startIdx: 36 };
+		const whole = { ...attempt('t1', 'osm:muur:full', 'Muur'), variant: 'Full ascent' };
+		const deps = {
+			climbs: memoryClimbRepository([grouped('t1:0-50', 't1', 'g')]),
+			namedAttempts: memoryNamedClimbAttemptRepository([upper, whole])
+		};
+		expect(await getClimbs(deps)()).toMatchObject({
+			ok: true,
+			value: [{ name: 'Muur', namedVariant: 'Full ascent' }]
+		});
+	});
+
+	it('shows one name on the overview and on the page of the ascent it links to', async () => {
+		const deps = {
+			climbs: memoryClimbRepository([grouped('t1:0-50', 't1', 'g'), grouped('t2:0-50', 't2', 'g')]),
+			tracks: memoryTrackRepository([]),
+			namedAttempts: memoryNamedClimbAttemptRepository([attempt('t2', 'osm:roch', 'Saint-Roch')])
+		};
+		expect(await getClimbs(deps)()).toMatchObject({
+			ok: true,
+			value: [{ id: 't1:0-50', name: 'Saint-Roch' }]
+		});
+		expect(await getClimb(deps)('t1:0-50')).toMatchObject({
+			ok: true,
+			value: { name: 'Saint-Roch', nameSource: 'catalog' }
+		});
+	});
+
 	it('lets a catalog pass win, and uses the current name of an athlete-named pass', async () => {
 		const detail = getClimb({
 			climbs: memoryClimbRepository(rows),

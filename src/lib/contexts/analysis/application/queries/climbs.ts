@@ -160,21 +160,36 @@ function climbPositions(rows: readonly StoredClimb[]): ReadonlyMap<ID, number> {
 const climbName = (climb: StoredClimb, positions: ReadonlyMap<ID, number>): string =>
 	`Climb ${positions.get(climb.id) ?? 1}`;
 
-/** One named pass overlaps enough of a detected climb to name it at query time. */
-export function namedFor(
+/** A named pass over a detected climb, and how well it fits: 1 when they are the same stretch. */
+type NamedPass = Readonly<{ attempt: StoredNamedClimbAttempt; fit: number }>;
+
+/**
+ * The named pass that fits a detected climb best, among those with at least half of their
+ * fixes on it. One road can hold several named climbs (the upper Muur and the full ascent
+ * from Brugstraat), so the closest in extent names it, not the first found.
+ */
+function bestPass(
 	climb: StoredClimb,
 	attempts: readonly StoredNamedClimbAttempt[]
-): StoredNamedClimbAttempt | null {
-	return (
-		attempts.find((attempt) => {
-			if (attempt.trackId !== climb.trackId) return false;
-			const overlap =
-				Math.min(climb.endIdx, attempt.endIdx) - Math.max(climb.startIdx, attempt.startIdx) + 1;
-			const attemptLength = attempt.endIdx - attempt.startIdx + 1;
-			return overlap >= Math.ceil(attemptLength * 0.5);
-		}) ?? null
-	);
+): NamedPass | null {
+	let best: NamedPass | null = null;
+	for (const attempt of attempts) {
+		if (attempt.trackId !== climb.trackId) continue;
+		const overlap =
+			Math.min(climb.endIdx, attempt.endIdx) - Math.max(climb.startIdx, attempt.startIdx) + 1;
+		const attemptLength = attempt.endIdx - attempt.startIdx + 1;
+		if (overlap < Math.ceil(attemptLength * 0.5)) continue;
+		const fit = overlap / (climb.endIdx - climb.startIdx + 1 + attemptLength - overlap);
+		if (!best || fit > best.fit) best = { attempt, fit };
+	}
+	return best;
 }
+
+/** The named pass that names a detected climb at query time, or null. */
+export const namedFor = (
+	climb: StoredClimb,
+	attempts: readonly StoredNamedClimbAttempt[]
+): StoredNamedClimbAttempt | null => bestPass(climb, attempts)?.attempt ?? null;
 
 /** Named passes and the athlete's own names, read once per projection. */
 type Naming = Readonly<{
@@ -203,6 +218,15 @@ function naming(
 	};
 }
 
+/** The displayed name a catalog pass gives. */
+const catalogName = (pass: StoredNamedClimbAttempt) =>
+	({
+		name: pass.name,
+		nameSource: 'catalog',
+		namedVariant: pass.variant,
+		aliases: pass.aliases
+	}) as const;
+
 /**
  * A catalog pass names a climb first; then the athlete's name for its group, then an
  * athlete-named pass over it (current name, not the one stored with the pass), and
@@ -218,13 +242,7 @@ function resolveName(
 	aliases: readonly string[];
 }> {
 	const catalog = namedFor(climb, names.catalog);
-	if (catalog)
-		return {
-			name: catalog.name,
-			nameSource: 'catalog',
-			namedVariant: catalog.variant,
-			aliases: catalog.aliases
-		};
+	if (catalog) return catalogName(catalog);
 	const own =
 		names.athleteByGroup.get(groupOf(climb)) ??
 		names.athleteById.get(namedFor(climb, names.athlete)?.namedClimbId ?? '');
@@ -283,7 +301,7 @@ function representative(members: readonly StoredClimb[]): StoredClimb {
 }
 
 /**
- * A group's displayed name: a catalog pass over any of its ascents first, then the
+ * A group's displayed name: the best fitting catalog pass over any of its ascents, then the
  * athlete's name for the group or one of its passes, then the representative's made-up
  * "Climb N". Members are tried in ID order, so the choice stays stable across reads.
  */
@@ -293,10 +311,12 @@ function resolveGroupName(
 	own: StoredClimb
 ): ReturnType<typeof resolveName> {
 	const ordered = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
+	let catalog: NamedPass | null = null;
 	for (const member of ordered) {
-		const resolved = resolveName(member, names);
-		if (resolved.nameSource === 'catalog') return resolved;
+		const pass = bestPass(member, names.catalog);
+		if (pass && (!catalog || pass.fit > catalog.fit)) catalog = pass;
 	}
+	if (catalog) return catalogName(catalog.attempt);
 	for (const member of ordered) {
 		const resolved = resolveName(member, names);
 		if (resolved.nameSource === 'athlete') return resolved;
@@ -528,7 +548,12 @@ export const getClimb =
 			const climbRows = measuredClimbs(stored);
 			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
-			const resolved = resolveName(climb, naming(climbRows, namedAttempts, athleteClimbs));
+			// The group's name, as the overview shows it: another ride may be the one that has it.
+			const resolved = resolveGroupName(
+				members,
+				naming(climbRows, namedAttempts, athleteClimbs),
+				climb
+			);
 			return ok({
 				climb,
 				name: resolved.name,
