@@ -17,7 +17,7 @@
 			<ul>
 				<li>
 					Workouts, rides, GPS tracks, sensor readings and athlete settings are stored only in this
-					browser.
+					browser, unless you connect Intervals.icu.
 				</li>
 				<li>The people who run this site cannot see, read or recover any of it.</li>
 				<li>No cookies, analytics, ads, fingerprinting or third-party scripts.</li>
@@ -78,8 +78,8 @@
 			<p>
 				Bluetooth, USB serial and location are used only after you allow them in your browser's own
 				permission prompt. Location is read only when you start an outdoor ride or check GPS.
-				Readings are stored on this device and are not transmitted. You can withdraw a permission at
-				any time in your browser's site settings.
+				Readings are stored on this device and are not transmitted, unless you connect
+				Intervals.icu. You can withdraw a permission at any time in your browser's site settings.
 			</p>
 		</div>
 	</section>
