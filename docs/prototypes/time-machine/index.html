@@ -166,6 +166,7 @@
 		<div class="about">
 			<p id="text" aria-live="polite"></p>
 			<div class="set" role="group" aria-label="Show">
+				<button type="button" data-set="woman" aria-pressed="false">Woman</button>
 				<button type="button" data-set="run" aria-pressed="false">Run</button>
 				<button type="button" data-set="dark" aria-pressed="false">Dark</button>
 			</div>
@@ -211,7 +212,7 @@
 					[
 						'a1-your-body',
 						'A1 Your body',
-						'My pick. You, on the scales. Every number stands where it belongs: heart, legs, weight. Tap one to change it.'
+						'My pick. You, on the scales. Every number stands where it belongs: heart, legs, weight. Tap one to change it. Switch between a woman and a man.'
 					],
 					[
 						'a2-uphill',
@@ -224,14 +225,16 @@
 						'Your zones as steps, as high as their watts. Slide to one for its power, heart rate and how long you hold it.'
 					]
 				];
-				const on = { run: false, dark: false };
+				const on = { woman: false, run: false, dark: false };
 				let at = 6;
 				const now = () => LIST[at][0].startsWith('now');
 				/** The first design of the second page. */
 				const SECOND = 5;
 				const $ = (s) => document.querySelector(s);
+				/** Only this design draws the whole body. */
+				const body = () => LIST[at][0] === 'a1-your-body';
 				const address = () =>
-					`${LIST[at][0]}.html?${[on.run && 'sport=run', on.dark && 'dark'].filter(Boolean).join('&')}`;
+					`${LIST[at][0]}.html?${[on.woman && body() && 'body=woman', on.run && 'sport=run', on.dark && 'dark'].filter(Boolean).join('&')}`;
 				const fit = () => {
 					const room = $('.screens').clientWidth;
 					const wide = innerWidth > 800;
@@ -251,7 +254,7 @@
 						.forEach((b, i) => b.setAttribute('aria-pressed', i === at));
 					document.querySelectorAll('[data-set]').forEach((b) => {
 						b.setAttribute('aria-pressed', on[b.dataset.set]);
-						b.hidden = now();
+						b.hidden = now() || (b.dataset.set === 'woman' && !body());
 					});
 					$('#text').textContent = LIST[at][2];
 					document.querySelectorAll('.screen').forEach((el) => {

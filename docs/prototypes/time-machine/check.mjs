@@ -64,6 +64,12 @@ const walk = async ([file, [screen, width, height], state]) => {
 					tell('the slider did not move');
 				await step('2');
 			}
+			const woman = page.getByRole('button', { name: 'Woman' });
+			if (await woman.count()) {
+				await woman.click();
+				if ((await woman.getAttribute('aria-pressed')) !== 'true') tell('the body did not switch');
+				await step('woman');
+			}
 			await page.locator('[data-field=kg]').first().click();
 			await step('sheet');
 			await page.getByRole('textbox', { name: 'Weight' }).fill('71.5');
