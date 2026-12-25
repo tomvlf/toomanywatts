@@ -166,6 +166,37 @@ test.describe('with a plan', () => {
 		await expect(page.getByRole('heading', { name: 'And in general?' })).toBeVisible();
 	});
 
+	test('opens with two rides on one day, each to talk about', async ({ page }) => {
+		await answers(page, `yield text('Yes.');`);
+		await page.evaluate(async () => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const store = db
+				.transaction('analysis.recordings', 'readwrite')
+				.objectStore('analysis.recordings');
+			const rows = await new Promise<{ id: string; recordedAt: number }[]>((resolve, reject) => {
+				const read = store.getAll();
+				read.onsuccess = () => resolve(read.result);
+				read.onerror = () => reject(read.error);
+			});
+			const latest = rows.sort((a, b) => b.recordedAt - a.recordedAt)[0]!;
+			await new Promise<void>((resolve, reject) => {
+				store.put({ ...latest, id: 'second-ride', recordedAt: latest.recordedAt - 3_600_000 });
+				store.transaction.oncomplete = () => resolve();
+				store.transaction.onerror = () => reject(store.transaction.error);
+			});
+			db.close();
+		});
+		await page.goto('/chat');
+		await expect(page.getByLabel('Message')).toBeVisible();
+		await page.getByRole('button', { name: 'Add a ride or workout' }).click();
+		const list = page.getByRole('dialog', { name: 'Talk about' });
+		await expect(list.getByRole('button', { name: /^Tuesday’s ride/ })).toHaveCount(2);
+	});
+
 	test('fits a small phone and shows the week beside the chat on a wide screen', async ({
 		page
 	}) => {

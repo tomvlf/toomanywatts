@@ -346,7 +346,7 @@
 	bind:open={() => sheet === 'things', (open) => !open && sheet === 'things' && (sheet = null)}
 >
 	<ul class="rows">
-		{#each things as thing (thing.name)}
+		{#each things as thing (`${thing.ref.kind} ${thing.ref.id}`)}
 			<li>
 				<button
 					type="button"
