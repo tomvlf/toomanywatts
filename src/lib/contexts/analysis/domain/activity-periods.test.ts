@@ -13,6 +13,7 @@ import {
 	railIndex,
 	railMarks,
 	railMonths,
+	rangeOf,
 	stepPeriod,
 	zoomIn,
 	type PeriodItem
@@ -124,6 +125,19 @@ describe('the list', () => {
 		expect(to('2026-12-19')).toBe(108);
 		expect(to('2026-11-30')).toBe(168); // an empty month: the one before it, with its heading
 		expect(to('2020-01-01')).toBe(276);
+	});
+	it('slices the items of a span out of a newest-first list', () => {
+		const days = ['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-10', '2026-11-15'].map((day) =>
+			item(day)
+		);
+		expect(rangeOf(days, { from: '2026-12-21', to: '2026-12-27' })).toEqual([0, 3]);
+		expect(rangeOf(days, { from: '2026-12-01', to: '2026-12-31' })).toEqual([0, 4]);
+		expect(rangeOf(days, { from: '2026-11-01', to: '2026-11-30' })).toEqual([4, 5]);
+		// A day on the span's first or last day belongs to it.
+		expect(rangeOf(days, { from: '2026-12-22', to: '2026-12-22' })).toEqual([2, 3]);
+		// A span without items slices nothing, on either side of the list.
+		expect(rangeOf(days, { from: '2026-01-01', to: '2026-01-31' })).toEqual([5, 5]);
+		expect(rangeOf(days, { from: '2027-01-01', to: '2027-01-31' })).toEqual([0, 0]);
 	});
 });
 

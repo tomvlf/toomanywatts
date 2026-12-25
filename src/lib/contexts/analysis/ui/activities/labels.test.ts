@@ -3,13 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { periodAt } from '../../application/queries/activity-calendar';
 import {
 	blockButtonName,
+	columnLabel,
+	dayShort,
+	dayTitle,
 	formatClimbing,
 	formatCount,
 	formatDistance,
+	formatSpeed,
 	formatTime,
 	formatTimePartial,
+	formatUp,
+	mainValue,
+	monthTitle,
 	periodName,
-	summaryLine
+	periodTitle,
+	summaryParts,
+	weekdayShort
 } from './labels';
 
 const LOCALE = 'en-GB';
@@ -33,7 +42,10 @@ describe('formatTime', () => {
 describe('formatTimePartial', () => {
 	it('adds + and an "at least" label when values are missing', () => {
 		expect(formatTimePartial(305, 0, LOCALE)).toEqual({ text: '5h 05m', label: '5h 05m' });
-		expect(formatTimePartial(305, 2, LOCALE)).toEqual({ text: '5h 05m+', label: 'at least 5h 05m' });
+		expect(formatTimePartial(305, 2, LOCALE)).toEqual({
+			text: '5h 05m+',
+			label: 'at least 5h 05m'
+		});
 		expect(formatTimePartial(null, 3, LOCALE)).toEqual({ text: '--', label: '--' });
 	});
 });
@@ -74,23 +86,88 @@ describe('periodName', () => {
 	});
 
 	it('names other weeks by their dates, without a year', () => {
+		// Intl.formatRange puts thin spaces (\u2009) around the dash in en-GB.
 		// A week within one month
-		expect(periodName(periodAt('week', '2026-12-10'), TODAY, LOCALE)).toBe('7–13 Dec');
+		expect(periodName(periodAt('week', '2026-12-10'), TODAY, LOCALE)).toBe(
+			'7\u2009\u2013\u200913 Dec'
+		);
 		// A week spanning two months
-		expect(periodName(periodAt('week', '2026-11-30'), TODAY, LOCALE)).toBe('30 Nov – 6 Dec');
-		// A week in a different year gains the year on the end date
-		expect(periodName(periodAt('week', '2025-12-24'), TODAY, LOCALE)).toBe('22–28 Dec 2025');
+		expect(periodName(periodAt('week', '2026-11-30'), TODAY, LOCALE)).toBe(
+			'30 Nov\u2009\u2013\u20096 Dec'
+		);
+		// A week in a different year carries no year: the year stands beside it
+		expect(periodName(periodAt('week', '2025-12-24'), TODAY, LOCALE)).toBe(
+			'22\u2009\u2013\u200928 Dec'
+		);
 	});
 
-	it('names a month, with the year when it is not this year', () => {
+	it('names a month, without a year', () => {
 		expect(periodName(periodAt('month', TODAY), TODAY, LOCALE)).toBe('December');
 		expect(periodName(periodAt('month', '2026-06-15'), TODAY, LOCALE)).toBe('June');
-		expect(periodName(periodAt('month', '2025-12-15'), TODAY, LOCALE)).toBe('December 2025');
+		expect(periodName(periodAt('month', '2025-12-15'), TODAY, LOCALE)).toBe('December');
 	});
 
 	it('names a year by its number', () => {
 		expect(periodName(periodAt('year', TODAY), TODAY, LOCALE)).toBe('2026');
 		expect(periodName(periodAt('year', '2024-03-01'), TODAY, LOCALE)).toBe('2024');
+	});
+});
+
+describe('periodTitle', () => {
+	it('repeats the name where the year stands beside it', () => {
+		expect(periodTitle(periodAt('week', '2026-12-10'), TODAY, LOCALE)).toBe(
+			'7\u2009\u2013\u200913 Dec'
+		);
+		expect(periodTitle(periodAt('month', '2026-06-15'), TODAY, LOCALE)).toBe('June');
+		expect(periodTitle(periodAt('year', '2025-03-01'), TODAY, LOCALE)).toBe('2025');
+	});
+
+	it('adds the year where it does not stand beside it', () => {
+		expect(periodTitle(periodAt('week', '2025-12-24'), TODAY, LOCALE)).toBe(
+			'22\u2009\u2013\u200928 Dec 2025'
+		);
+		expect(periodTitle(periodAt('month', '2025-12-15'), TODAY, LOCALE)).toBe('December 2025');
+	});
+});
+
+describe('day and month names', () => {
+	it('names a month, with the year when it is not this year', () => {
+		expect(monthTitle('2026-12-01', TODAY, LOCALE)).toBe('December');
+		expect(monthTitle('2025-12-01', TODAY, LOCALE)).toBe('December 2025');
+	});
+
+	it('names a day in full, short, and by its weekday', () => {
+		expect(dayTitle('2026-12-24', LOCALE)).toBe('Thursday, 24 December 2026');
+		expect(dayShort('2026-12-24', LOCALE)).toBe('Thu, 24 Dec 2026');
+		expect(weekdayShort('2026-12-24', LOCALE)).toBe('Thu');
+	});
+
+	it('labels a column by its unit', () => {
+		expect(columnLabel('week', '2026-12-24', true, LOCALE)).toBe('Thu');
+		expect(columnLabel('month', '2026-12-24', true, LOCALE)).toBe('24');
+		expect(columnLabel('year', '2026-06-01', true, LOCALE)).toBe('Jun');
+		expect(columnLabel('year', '2026-06-01', false, LOCALE)).toBe('J');
+	});
+});
+
+describe('row values', () => {
+	it('writes climbing in a column of its own', () => {
+		expect(formatUp(null, LOCALE)).toBe('--');
+		expect(formatUp(575, LOCALE)).toBe('575 m');
+		expect(formatUp(1234.6, LOCALE)).toBe('1,235 m');
+	});
+
+	it('writes a run as pace and any other sport as km/h', () => {
+		expect(formatSpeed('ride', null, LOCALE)).toBe('--');
+		expect(formatSpeed('ride', 0, LOCALE)).toBe('--');
+		expect(formatSpeed('ride', 25, LOCALE)).toBe('25.0 km/h');
+		expect(formatSpeed('run', 10, LOCALE)).toBe('6:00 /km');
+	});
+
+	it('shows the distance, else the time', () => {
+		expect(mainValue(70.6, 45, LOCALE)).toBe('70.6 km');
+		expect(mainValue(null, 45, LOCALE)).toBe('45m');
+		expect(mainValue(null, null, LOCALE)).toBe('--');
 	});
 });
 
@@ -115,21 +192,45 @@ describe('blockButtonName', () => {
 	});
 
 	it('names a month in a year', () => {
-		expect(blockButtonName('year', '2026-06-01', '2026-06-30', 2290, LOCALE)).toBe(
-			'June, 38h 10m'
-		);
+		expect(blockButtonName('year', '2026-06-01', '2026-06-30', 2290, LOCALE)).toBe('June, 38h 10m');
 	});
 });
 
-describe('summaryLine', () => {
-	it('joins the measured parts and leaves out the missing ones', () => {
-		expect(summaryLine({ distanceKm: 70.6, climbingM: 575, count: 4 }, LOCALE)).toBe(
-			'70.6 km · 575 m up · 4 activities'
-		);
-		expect(summaryLine({ distanceKm: null, climbingM: 575, count: 4 }, LOCALE)).toBe(
-			'575 m up · 4 activities'
-		);
-		expect(summaryLine({ distanceKm: 70.6, climbingM: null, count: 0 }, LOCALE)).toBe('70.6 km');
-		expect(summaryLine({ distanceKm: null, climbingM: null, count: 0 }, LOCALE)).toBe('');
+describe('summaryParts', () => {
+	const totals = (
+		activities: number,
+		distanceM: { sum: number | null; missing: number },
+		elevationGainM: { sum: number | null; missing: number }
+	) => ({ activities, distanceM, elevationGainM });
+
+	it('says there are none when the period has no activities', () => {
+		expect(
+			summaryParts(totals(0, { sum: null, missing: 0 }, { sum: null, missing: 0 }), LOCALE)
+		).toEqual([{ text: 'No activities', label: 'No activities' }]);
+	});
+
+	it('lists the measured parts and leaves out the unmeasured ones', () => {
+		expect(
+			summaryParts(totals(4, { sum: 70600, missing: 0 }, { sum: 575, missing: 0 }), LOCALE)
+		).toEqual([
+			{ text: '70.6 km', label: '70.6 km' },
+			{ text: '575 m up', label: '575 m up' },
+			{ text: '4 activities', label: '4 activities' }
+		]);
+		expect(
+			summaryParts(totals(4, { sum: null, missing: 4 }, { sum: 575, missing: 0 }), LOCALE)
+		).toEqual([
+			{ text: '575 m up', label: '575 m up' },
+			{ text: '4 activities', label: '4 activities' }
+		]);
+	});
+
+	it('marks a part nothing fully measured with + and an "at least" label', () => {
+		expect(
+			summaryParts(totals(4, { sum: 70600, missing: 1 }, { sum: null, missing: 0 }), LOCALE)
+		).toEqual([
+			{ text: '70.6 km+', label: 'at least 70.6 km' },
+			{ text: '4 activities', label: '4 activities' }
+		]);
 	});
 });

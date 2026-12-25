@@ -51,6 +51,7 @@ export {
 	railIndex,
 	railMarks,
 	railMonths,
+	rangeOf,
 	stepPeriod,
 	zoomIn
 } from '../../domain/activity-periods';

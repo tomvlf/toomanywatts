@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CalendarDay, Period, Unit } from '../../application/queries/activity-calendar';
+import { formatPace } from '$lib/shared-kernel/units';
+import {
+	addDays,
+	weekStart,
+	type CalendarDay,
+	type Period,
+	type Unit
+} from '../../application/queries/activity-calendar';
 
 /**
  * Every word on the activities page: period names, times, distances, button names and the
@@ -43,8 +50,7 @@ export function formatTimePartial(
 export function formatDistance(km: number | null, locale?: string): string {
 	if (km === null) return '--';
 	if (km >= 100) return `${Math.round(km).toLocaleString(locale)} km`;
-	const fixed = km.toFixed(1);
-	return `${fixed.endsWith('.0') ? fixed.slice(0, -2) : fixed} km`;
+	return `${km.toLocaleString(locale, { maximumFractionDigits: 1 })} km`;
 }
 
 /** Climbing in metres: "575 m up", or `--`. */
@@ -58,56 +64,66 @@ export function formatCount(count: number, locale?: string): string {
 	return `${count.toLocaleString(locale)} ${count === 1 ? 'activity' : 'activities'}`;
 }
 
+/** A week as its dates in the reader's own order: "7–13 Dec", "28 Dec – 3 Jan". */
+function weekDates(from: CalendarDay, to: CalendarDay, locale: string, year = false): string {
+	const format = new Intl.DateTimeFormat(locale, {
+		day: 'numeric',
+		month: 'short',
+		timeZone: 'UTC',
+		...(year && { year: 'numeric' })
+	});
+	return format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+}
+
 /**
- * The name of a period for its total button. "This week" and "Last week" for the current
- * and previous week; otherwise the dates. A month is its name, with the year when it is
- * not this year. A year is its number. Week names never carry a year: the year stands
- * beside them.
+ * The name of a period on its total: "This week", "Last week" or the dates, the month, the
+ * year. Weeks and months carry no year: the year stands beside them.
  */
-export function periodName(
-	period: Period,
-	today: CalendarDay,
-	locale: string
-): string {
+export function periodName(period: Period, today: CalendarDay, locale: string): string {
 	const { unit, from, to } = period;
 	if (unit === 'year') return from.slice(0, 4);
-	if (unit === 'month') {
-		const old = from.slice(0, 4) !== today.slice(0, 4);
-		const year: Intl.DateTimeFormatOptions = old ? { year: 'numeric' } : {};
-		return say(from, { month: 'long', ...year }, locale);
-	}
-	// Week
-	const thisWeek = periodAtWeek(today);
-	if (from === thisWeek.from) return 'This week';
-	const lastWeek = periodAtWeek(addDays(thisWeek.from, -7));
-	if (from === lastWeek.from) return 'Last week';
-	const old = from.slice(0, 4) !== today.slice(0, 4);
-	const year: Intl.DateTimeFormatOptions = old ? { year: 'numeric' } : {};
-	if (from.slice(0, 7) === to.slice(0, 7)) {
-		// Same month: "14–20 Dec"
-		return `${Number(from.slice(8, 10))}–${say(to, { day: 'numeric', month: 'short', ...year }, locale)}`;
-	}
-	// Spans two months: "28 Dec – 3 Jan"
-	return `${say(from, { day: 'numeric', month: 'short' }, locale)} – ${say(to, { day: 'numeric', month: 'short', ...year }, locale)}`;
+	if (unit === 'month') return say(from, { month: 'long' }, locale);
+	const thisWeek = weekStart(today);
+	if (from === thisWeek) return 'This week';
+	if (from === addDays(thisWeek, -7)) return 'Last week';
+	return weekDates(from, to, locale);
 }
 
-/** The Monday-to-Sunday week around a day. */
-function periodAtWeek(day: CalendarDay): { from: CalendarDay; to: CalendarDay } {
-	const date = new Date(`${day}T00:00:00Z`);
-	const weekday = (date.getUTCDay() + 6) % 7; // Monday = 0
-	const from = new Date(date.getTime() - weekday * 86_400_000);
-	const to = new Date(from.getTime() + 6 * 86_400_000);
-	return {
-		from: from.toISOString().slice(0, 10),
-		to: to.toISOString().slice(0, 10)
-	};
+/** The same where the year does not stand beside it: "November 2025", "3–9 Nov 2025". */
+export function periodTitle(period: Period, today: CalendarDay, locale: string): string {
+	const { unit, from, to } = period;
+	if (unit === 'year' || from.slice(0, 4) === today.slice(0, 4))
+		return periodName(period, today, locale);
+	return unit === 'month' ? monthTitle(from, today, locale) : weekDates(from, to, locale, true);
 }
 
-/** Shift a day by whole days, forwards or backwards. */
-function addDays(day: CalendarDay, days: number): CalendarDay {
-	return new Date(new Date(`${day}T00:00:00Z`).getTime() + days * 86_400_000)
-		.toISOString()
-		.slice(0, 10);
+/** "December", with the year when it is not this year. */
+export const monthTitle = (month: CalendarDay, today: CalendarDay, locale: string) =>
+	say(
+		month,
+		month.slice(0, 4) === today.slice(0, 4)
+			? { month: 'long' }
+			: { month: 'long', year: 'numeric' },
+		locale
+	);
+
+/** "Thursday 24 December 2026", for a dialog title and a row's spoken date. */
+export const dayTitle = (day: CalendarDay, locale: string) =>
+	say(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, locale);
+
+/** "Thu 24 Dec 2026", for a row outside the month list. */
+export const dayShort = (day: CalendarDay, locale: string) =>
+	say(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, locale);
+
+/** The short weekday, "Thu". */
+export const weekdayShort = (day: CalendarDay, locale: string) =>
+	say(day, { weekday: 'short' }, locale);
+
+/** The text under a column: a weekday, a day number, or a month (one letter when narrow). */
+export function columnLabel(unit: Unit, day: CalendarDay, wide: boolean, locale: string): string {
+	if (unit === 'week') return weekdayShort(day, locale);
+	if (unit === 'month') return String(Number(day.slice(8)));
+	return say(day, { month: wide ? 'short' : 'narrow' }, locale);
 }
 
 /**
@@ -139,21 +155,42 @@ export function blockButtonName(
 	return `${say(from, { weekday: 'long', day: 'numeric', month: 'long' }, locale)}, ${time}`;
 }
 
-/**
- * The summary line under the totals: "70.6 km · 575 m up · 4 activities". Parts that
- * nothing measured are left out; when every part is missing the line is empty.
- */
-export function summaryLine(
-	parts: {
-		distanceKm: number | null;
-		climbingM: number | null;
-		count: number;
-	},
-	locale?: string
-): string {
-	const segments: string[] = [];
-	if (parts.distanceKm !== null) segments.push(formatDistance(parts.distanceKm, locale));
-	if (parts.climbingM !== null) segments.push(formatClimbing(parts.climbingM, locale));
-	if (parts.count > 0) segments.push(formatCount(parts.count, locale));
-	return segments.join(' · ');
+/** Climbing in a column of its own: "550 m", or `--`. */
+export const formatUp = (metres: number | null, locale?: string) =>
+	metres === null ? '--' : `${Math.round(metres).toLocaleString(locale)} m`;
+
+/** A run's speed is its pace ("5:39 /km"), any other sport's is km/h; `--` when unknown. */
+export function formatSpeed(sport: string, kmh: number | null, locale?: string): string {
+	if (kmh === null || !(kmh > 0)) return '--';
+	if (sport === 'run') return formatPace(3600 / kmh).replace(' min/km', ' /km');
+	return `${kmh.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/h`;
 }
+
+/** The one number that says most about an activity: its distance, else its time. */
+export const mainValue = (km: number | null, minutes: number | null, locale?: string) =>
+	km === null ? formatTime(minutes, locale) : formatDistance(km, locale);
+
+/** One total of the summary line: what shows, and what is read out. */
+export type SummaryPart = Readonly<{ text: string; label: string }>;
+
+/**
+ * The line under the totals: "70.6 km", "575 m up", "4 activities". A value nothing measured
+ * is left out; one that part of the activities lack gets a `+`, read out as "at least".
+ */
+export function summaryParts(
+	totals: Readonly<{ activities: number; distanceM: Total; elevationGainM: Total }>,
+	locale?: string
+): SummaryPart[] {
+	if (!totals.activities) return [{ text: 'No activities', label: 'No activities' }];
+	const part = (total: Total, text: string): SummaryPart[] =>
+		total.sum === null
+			? []
+			: [total.missing ? { text: `${text}+`, label: `at least ${text}` } : { text, label: text }];
+	const count = formatCount(totals.activities, locale);
+	return [
+		...part(totals.distanceM, formatDistance((totals.distanceM.sum ?? 0) / 1000, locale)),
+		...part(totals.elevationGainM, formatClimbing(totals.elevationGainM.sum, locale)),
+		{ text: count, label: count }
+	];
+}
+type Total = Readonly<{ sum: number | null; missing: number }>;

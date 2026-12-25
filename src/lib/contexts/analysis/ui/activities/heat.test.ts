@@ -95,9 +95,7 @@ describe('describeTotals', () => {
 	});
 
 	it('names partial sums honestly', () => {
-		expect(describeTotals(totals())).toBe(
-			'2 activities, time 1:35, load 82'
-		);
+		expect(describeTotals(totals())).toBe('2 activities, time 1:35, load 82');
 		expect(describeTotals(totals({ activities: 1 }))).toBe('1 activity, time 1:35, load 82');
 		expect(describeTotals(totals({ minutesMissing: 1 })).includes('(1 without time)')).toBe(true);
 		expect(describeTotals(totals({ tssMissing: 2 })).includes('(2 without load)')).toBe(true);

@@ -19,6 +19,14 @@ async function seedRecordings(page: Page, rows: readonly Record<string, unknown>
 	}, rows);
 }
 
+/**
+ * The empty state only renders once the app has opened tmw with its schema. Seeding
+ * before that would create an empty database and break the app's own upgrade.
+ */
+async function opened(page: Page) {
+	await expect(page.getByText('Your first activity goes here')).toBeVisible();
+}
+
 /** Local noon of a calendar day, so the browser's time zone cannot move it. */
 const noon = (day: string) => `new Date('${day}T12:00:00').getTime()`;
 
@@ -27,18 +35,53 @@ test('blocks and rail: totals switch periods, list shows every activity', async 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
-	await expect(page.getByText('Your first activity goes here')).toBeVisible();
+	await opened(page);
 
 	const times = await page.evaluate(
 		`[${noon('2026-12-22')}, ${noon('2026-12-23')}, ${noon('2026-12-23')}, ${noon('2026-11-15')}]`
 	);
 	const [mon, tue, tueLater, nov] = times as number[];
 	await seedRecordings(page, [
-		{ id: 'r1', sport: 'ride', recordedAt: mon, durationMinutes: 60, tss: 40, summary: { distanceM: 25000, movingSeconds: 3600 } },
-		{ id: 'r2', sport: 'ride', recordedAt: tue, durationMinutes: 90, tss: 80, summary: { distanceM: 40000, movingSeconds: 5400 } },
-		{ id: 'r3', sport: 'run', recordedAt: tueLater + 3_600_000, durationMinutes: 30, tss: null, summary: { distanceM: 8000, movingSeconds: 1800 } },
-		{ id: 'old', sport: 'ride', recordedAt: nov, durationMinutes: 120, tss: 100, summary: { distanceM: 60000, movingSeconds: 7200 } },
-		{ id: 'sim', sport: 'ride', recordedAt: mon + 3_600_000, durationMinutes: 20, tss: 15, simulated: true }
+		{
+			id: 'r1',
+			sport: 'ride',
+			recordedAt: mon,
+			durationMinutes: 60,
+			tss: 40,
+			summary: { distanceM: 25000, movingSeconds: 3600 }
+		},
+		{
+			id: 'r2',
+			sport: 'ride',
+			recordedAt: tue,
+			durationMinutes: 90,
+			tss: 80,
+			summary: { distanceM: 40000, movingSeconds: 5400 }
+		},
+		{
+			id: 'r3',
+			sport: 'run',
+			recordedAt: tueLater + 3_600_000,
+			durationMinutes: 30,
+			tss: null,
+			summary: { distanceM: 8000, movingSeconds: 1800 }
+		},
+		{
+			id: 'old',
+			sport: 'ride',
+			recordedAt: nov,
+			durationMinutes: 120,
+			tss: 100,
+			summary: { distanceM: 60000, movingSeconds: 7200 }
+		},
+		{
+			id: 'sim',
+			sport: 'ride',
+			recordedAt: mon + 3_600_000,
+			durationMinutes: 20,
+			tss: 15,
+			simulated: true
+		}
 	]);
 	await page.reload();
 
@@ -46,22 +89,31 @@ test('blocks and rail: totals switch periods, list shows every activity', async 
 	await expect(page.getByRole('heading', { name: 'Activities' })).toBeVisible();
 	const totals = page.getByRole('group', { name: 'Period' });
 	await expect(totals.getByRole('button')).toHaveCount(3);
-	await expect(totals.getByRole('button', { name: /This week/ })).toHaveAttribute('aria-pressed', 'true');
+	await expect(totals.getByRole('button', { name: /This week/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 
-	// The list region shows every dated activity; the simulation is labelled.
+	// The list region shows every activity, the simulation labelled.
 	const list = page.getByRole('region', { name: 'Activities' });
 	await expect(list).toBeVisible();
-	await expect(list.getByRole('link')).toHaveCount(4);
+	await expect(list.getByRole('link')).toHaveCount(5);
 	await expect(list.getByText('Simulated')).toHaveCount(1);
 
 	// Switch to month view via the totals.
 	await totals.getByRole('button', { name: /December/ }).click();
-	await expect(totals.getByRole('button', { name: /December/ })).toHaveAttribute('aria-pressed', 'true');
+	await expect(totals.getByRole('button', { name: /December/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 	await expect(page).toHaveURL(/unit=month/);
 
 	// Switch to year view.
 	await totals.getByRole('button', { name: /2026/ }).click();
-	await expect(totals.getByRole('button', { name: /2026/ })).toHaveAttribute('aria-pressed', 'true');
+	await expect(totals.getByRole('button', { name: /2026/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 	await expect(page).toHaveURL(/unit=year/);
 
 	// Back to week.
@@ -74,6 +126,7 @@ test('blocks and rail: earlier/later navigation and today button', async ({ page
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(`[${noon('2026-12-10')}, ${noon('2026-12-24')}]`);
 	const [old, today] = times as number[];
@@ -83,41 +136,79 @@ test('blocks and rail: earlier/later navigation and today button', async ({ page
 	]);
 	await page.reload();
 
-	// Step to an earlier week.
+	// Step to an earlier week: the arrows land on the newest day of that week.
 	await page.getByRole('button', { name: /Earlier week/ }).click();
-	await expect(page).toHaveURL(/day=2026-12-1/);
+	await expect(page).toHaveURL(/day=2026-12-20/);
 
 	// Today returns to the current week.
 	await page.getByRole('button', { name: 'Today' }).click();
 	await expect(page).toHaveURL(/\/activities$/);
 });
 
-test('blocks and rail: numbers dialog shows totals and month breakdown for year', async ({ page }) => {
+test('blocks and rail: numbers dialog shows totals and month breakdown for year', async ({
+	page
+}) => {
 	test.setTimeout(60000);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(
 		`[${noon('2026-06-15')}, ${noon('2026-12-20')}, ${noon('2025-03-10')}]`
 	);
 	const [jun, dec, oldYear] = times as number[];
 	await seedRecordings(page, [
-		{ id: 'jun', sport: 'ride', recordedAt: jun, durationMinutes: 60, tss: 40, summary: { distanceM: 30000, movingSeconds: 3600 } },
-		{ id: 'dec', sport: 'run', recordedAt: dec, durationMinutes: 30, tss: 20, summary: { distanceM: 8000, movingSeconds: 1800 } },
-		{ id: 'old', sport: 'ride', recordedAt: oldYear, durationMinutes: 90, tss: 60, summary: { distanceM: 45000, movingSeconds: 5400 } }
+		{
+			id: 'jun',
+			sport: 'ride',
+			recordedAt: jun,
+			durationMinutes: 60,
+			tss: 40,
+			summary: { distanceM: 30000, movingSeconds: 3600 }
+		},
+		{
+			id: 'dec',
+			sport: 'run',
+			recordedAt: dec,
+			durationMinutes: 30,
+			tss: 20,
+			summary: { distanceM: 8000, movingSeconds: 1800 }
+		},
+		{
+			id: 'old',
+			sport: 'ride',
+			recordedAt: oldYear,
+			durationMinutes: 90,
+			tss: 60,
+			summary: { distanceM: 45000, movingSeconds: 5400 }
+		}
 	]);
 	await page.reload();
 
-	// Open the Numbers dialog via the summary line.
+	const totals = page.getByRole('group', { name: 'Period' });
+
+	// A month shows its totals and the split by kind.
+	await totals.getByRole('button', { name: /December/ }).click();
 	await page.getByRole('button', { name: /Numbers/ }).click();
-	const dialog = page.getByRole('dialog');
+	let dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
-	await expect(dialog.getByText('Time')).toBeVisible();
-	await expect(dialog.getByText('Distance')).toBeVisible();
+	await expect(dialog.locator('dt').filter({ hasText: 'Time' })).toBeVisible();
+	await expect(dialog.locator('dt').filter({ hasText: 'Distance' })).toBeVisible();
 	await expect(dialog.getByText('Active days')).toBeVisible();
 
 	// Close with Escape.
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+
+	// A year adds the month breakdown and the heatmap.
+	await totals.getByRole('button', { name: /2026/ }).click();
+	await page.getByRole('button', { name: /Numbers/ }).click();
+	dialog = page.getByRole('dialog');
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByLabel('Totals of 2026')).toBeVisible();
+	await expect(dialog.getByRole('region', { name: 'Months of 2026' })).toBeVisible();
+	await expect(dialog.getByRole('region', { name: '2026 activity heatmap' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 });
@@ -127,15 +218,40 @@ test('blocks and rail: search dialog finds activities by text and filters', asyn
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(
 		`[${noon('2026-06-15')}, ${noon('2026-12-20')}, ${noon('2026-12-22')}]`
 	);
 	const [jun, dec, dec2] = times as number[];
 	await seedRecordings(page, [
-		{ id: 'gravel', name: 'Gravel adventure', sport: 'ride', recordedAt: jun, durationMinutes: 120, tss: 80, summary: { distanceM: 80000, movingSeconds: 7200 } },
-		{ id: 'run', name: 'Morning run', sport: 'run', recordedAt: dec, durationMinutes: 30, tss: 20, summary: { distanceM: 8000, movingSeconds: 1800 } },
-		{ id: 'ride', name: 'Evening ride', sport: 'ride', recordedAt: dec2, durationMinutes: 45, tss: 30, summary: { distanceM: 20000, movingSeconds: 2700 } }
+		{
+			id: 'gravel',
+			name: 'Gravel adventure',
+			sport: 'ride',
+			recordedAt: jun,
+			durationMinutes: 120,
+			tss: 80,
+			summary: { distanceM: 80000, movingSeconds: 7200 }
+		},
+		{
+			id: 'run',
+			name: 'Morning run',
+			sport: 'run',
+			recordedAt: dec,
+			durationMinutes: 30,
+			tss: 20,
+			summary: { distanceM: 8000, movingSeconds: 1800 }
+		},
+		{
+			id: 'ride',
+			name: 'Evening ride',
+			sport: 'ride',
+			recordedAt: dec2,
+			durationMinutes: 45,
+			tss: 30,
+			summary: { distanceM: 20000, movingSeconds: 2700 }
+		}
 	]);
 	await page.reload();
 
@@ -172,6 +288,7 @@ test('blocks and rail: sport filter buttons hide and show activities', async ({ 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(`[${noon('2026-12-22')}, ${noon('2026-12-23')}]`);
 	const [ride, run] = times as number[];
@@ -201,6 +318,7 @@ test('blocks and rail: keyboard navigation on the rail', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(
 		`[${noon('2026-12-20')}, ${noon('2026-06-15')}, ${noon('2025-03-10')}]`
@@ -230,6 +348,7 @@ test('blocks and rail: undated activities appear under No date', async ({ page }
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(`[${noon('2026-12-22')}]`);
 	const [dated] = times as number[];
@@ -249,12 +368,27 @@ test('blocks and rail: missing values show -- and partial totals show +', async 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
 	await page.goto('/activities');
+	await opened(page);
 
 	const times = await page.evaluate(`[${noon('2026-12-22')}, ${noon('2026-12-23')}]`);
 	const [full, partial] = times as number[];
 	await seedRecordings(page, [
-		{ id: 'full', sport: 'ride', recordedAt: full, durationMinutes: 60, tss: 40, summary: { distanceM: 30000, movingSeconds: 3600, elevationGainM: 300 } },
-		{ id: 'partial', sport: 'ride', recordedAt: partial, durationMinutes: 45, tss: null, summary: { distanceM: null, movingSeconds: null, elevationGainM: null } }
+		{
+			id: 'full',
+			sport: 'ride',
+			recordedAt: full,
+			durationMinutes: 60,
+			tss: 40,
+			summary: { distanceM: 30000, movingSeconds: 3600, elevationGainM: 300 }
+		},
+		{
+			id: 'partial',
+			sport: 'ride',
+			recordedAt: partial,
+			durationMinutes: 45,
+			tss: null,
+			summary: { distanceM: null, movingSeconds: null, elevationGainM: null }
+		}
 	]);
 	await page.reload();
 

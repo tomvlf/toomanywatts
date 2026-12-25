@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
+import {
+	activityMinutes,
+	weekdayIndex,
+	type ActivityListItemDto
+} from '../../application/queries/activity-calendar';
 
 /**
  * The activity table's columns, filters, sorting and totals: pure, so the table component
@@ -185,6 +189,33 @@ export function activeFilterCount(filters: ListFilters): number {
 	].filter(Boolean).length;
 }
 
+type DateNames = Readonly<{ weekdays: readonly string[]; months: readonly string[] }>;
+
+/** The reader's 7 weekday and 12 month names, made once per search instead of per activity. */
+function dateNames(): DateNames {
+	const name = (day: number, month: number, options: Intl.DateTimeFormatOptions) =>
+		new Date(Date.UTC(2024, month, day))
+			.toLocaleDateString(undefined, { timeZone: 'UTC', ...options })
+			.toLocaleLowerCase();
+	return {
+		// 1 January 2024 was a Monday.
+		weekdays: Array.from({ length: 7 }, (_, i) => name(i + 1, 0, { weekday: 'long' })),
+		months: Array.from({ length: 12 }, (_, i) => name(1, i, { month: 'long' }))
+	};
+}
+
+/** The words a day can be found by: Thursday, 24, December, 2026. */
+const dateWords = (day: string, { weekdays, months }: DateNames) => [
+	weekdays[weekdayIndex(day)],
+	String(Number(day.slice(8))),
+	months[Number(day.slice(5, 7)) - 1],
+	day.slice(0, 4)
+];
+
+/** Names match from their start ("dec"); numbers only whole, so 20 is not the year 2026. */
+const saysDate = (date: readonly string[], word: string) =>
+	date.some((part) => (/^\d+$/.test(word) ? part === word : part.startsWith(word)));
+
 /**
  * Keep the activities that pass every active filter. A range filter on a value the
  * activity lacks excludes it: an unknown distance is not known to be over 50 km.
@@ -195,10 +226,12 @@ export function filterActivities(
 	dayOf: (time: number) => string
 ): ActivityListItemDto[] {
 	const words = filters.search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+	const names = words.length ? dateNames() : null;
 	return items.filter((item) => {
 		if (words.length) {
 			const text = `${item.name ?? ''} ${item.sportLabel} ${item.kindLabel}`.toLocaleLowerCase();
-			if (!words.every((word) => text.includes(word))) return false;
+			const date = item.recordedAt === null ? [] : dateWords(dayOf(item.recordedAt), names!);
+			if (!words.every((word) => text.includes(word) || saysDate(date, word))) return false;
 		}
 		if (filters.from !== null || filters.to !== null) {
 			if (item.recordedAt === null) return false;
@@ -225,9 +258,17 @@ export function sortActivities(
 	descending: boolean
 ): ActivityListItemDto[] {
 	const column = COLUMNS.find((entry) => entry.key === key) ?? COLUMNS[0];
+	return sortByValue(items, column.value, descending);
+}
+
+function sortByValue(
+	items: readonly ActivityListItemDto[],
+	value: Column['value'],
+	descending: boolean
+) {
 	return [...items].sort((a, b) => {
-		const left = column.value(a);
-		const right = column.value(b);
+		const left = value(a);
+		const right = value(b);
 		if (left === right) return 0;
 		if (left === null) return 1;
 		if (right === null) return -1;
@@ -236,6 +277,40 @@ export function sortActivities(
 		return descending ? -order : order;
 	});
 }
+
+/** An order for a list without columns. */
+export type SortId = 'newest' | 'oldest' | 'longest' | 'farthest' | 'climbing' | 'load';
+/** The orders to choose from; the first is where it starts. */
+export const SORTS: readonly Readonly<{
+	id: SortId;
+	label: string;
+	value: Column['value'];
+	up?: boolean;
+}>[] = [
+	{ id: 'newest', label: 'Newest', value: (item) => item.recordedAt },
+	{ id: 'oldest', label: 'Oldest', value: (item) => item.recordedAt, up: true },
+	{ id: 'longest', label: 'Longest', value: activityMinutes },
+	{ id: 'farthest', label: 'Farthest', value: (item) => item.distanceM },
+	{ id: 'climbing', label: 'Most climbing', value: (item) => item.elevationGainM },
+	{ id: 'load', label: 'Highest load', value: (item) => item.tss }
+];
+
+/** The activities in one of those orders; missing values last. */
+export function sortBy(items: readonly ActivityListItemDto[], id: SortId): ActivityListItemDto[] {
+	const { value, up } = SORTS.find((sort) => sort.id === id) ?? SORTS[0];
+	return sortByValue(items, value, !up);
+}
+
+/** What the search dialog keeps for coming back to it. */
+export type Search = Readonly<{
+	filters: ListFilters;
+	sort: SortId;
+	/** Rows shown, and how far they were scrolled. */
+	shown: number;
+	top: number;
+}>;
+/** A search not started yet. */
+export const NEW_SEARCH: Search = { filters: NO_FILTERS, sort: 'newest', shown: 50, top: 0 };
 
 /** A column's sum over the activities that have it, and how many do. */
 export type ColumnTotal = Readonly<{ sum: number | null; counted: number }>;

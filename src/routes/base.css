@@ -551,7 +551,7 @@ main.bleed > * {
 	margin-inline: 1rem;
 }
 /* The activities page fills the bleed area completely: no side margin, it grows. */
-main.bleed > .activities-timeline {
+main.bleed > .activities-page {
 	flex: 1;
 	min-height: 0;
 	margin: 0;

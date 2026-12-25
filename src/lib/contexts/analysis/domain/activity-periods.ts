@@ -162,6 +162,14 @@ function firstWhere(length: number, test: (index: number) => boolean) {
 	return low;
 }
 
+/** Where the items of a period are in a list that has the newest first: `slice(start, end)`. */
+export function rangeOf(items: readonly PeriodItem[], span: Span): [start: number, end: number] {
+	return [
+		firstWhere(items.length, (index) => items[index].day <= span.to),
+		firstWhere(items.length, (index) => items[index].day < span.from)
+	];
+}
+
 /** The item whose row holds a place in the list; a heading belongs to the row below it. */
 export function itemAt(boxes: readonly MonthBox[], sizes: Sizes, y: number): number {
 	if (!boxes.length) return -1;

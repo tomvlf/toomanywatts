@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	periodAt,
-	type ActivityListItemDto
-} from '../../application/queries/activity-calendar';
-import {
-	formatClimb,
-	formatKm,
-	formatSpan,
-	periodSummary,
-	yearSummary
-} from './month-summary';
+import { periodAt, type ActivityListItemDto } from '../../application/queries/activity-calendar';
+import { formatClimb, formatKm, formatSpan, periodSummary, yearSummary } from './month-summary';
 
 const item = (
 	id: string,
@@ -152,7 +143,14 @@ describe('periodSummary', () => {
 
 	it('returns null, not 0, when nothing was measured', () => {
 		const week = periodAt('week', '2026-06-15');
-		const items = [item('x', '2026-06-16', { distanceM: null, movingSeconds: null, durationMinutes: null, tss: null })];
+		const items = [
+			item('x', '2026-06-16', {
+				distanceM: null,
+				movingSeconds: null,
+				durationMinutes: null,
+				tss: null
+			})
+		];
 		const summary = periodSummary(items, week, dayOf);
 		expect(summary.totals.activities).toBe(1);
 		expect(summary.totals.distanceM.sum).toBeNull();

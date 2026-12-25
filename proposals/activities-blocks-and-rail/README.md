@@ -1,6 +1,12 @@
 # Build "Blocks and rail": the activities page
 
 Status: **implemented** on 2026-12-24. The new page lives at `/activities` (commit `cb9b16e`).
+On 2026-12-25 the page was split from the single `ActivitiesTimeline.svelte` into `ActivitiesPage.svelte`
+with `activities/` components (PeriodHead, ActivityBlocks, ActivityLog, ActivityRow, TimeRail, Sheet and the
+Search, Numbers and Day dialogs); dialogs became history steps in `page.state`. The browser tests in
+`e2e/activities.spec.ts` were repaired to match (they seed only after the app has opened `tmw`, and expect the
+simulated activity in the list, the arrows landing on the newest day of the stepped-to period, and the Numbers
+dialog showing the current period). Not yet merged to `main`: the plan asks the owner's yes first.
 Context: `analysis`, with small changes in `app-shell` (layout, tokens, credits). Branch: `analysis/activities-blocks-and-rail`.
 
 The owner picked prototype 11, "Blocks and rail". `/activities` becomes one page that answers two questions: how is
