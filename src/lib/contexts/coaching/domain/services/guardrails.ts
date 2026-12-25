@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { total } from '$lib/shared-kernel/arrays';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { AdaptationEvidence, AdaptationRecording, Plan, PlanWeek } from '../model';
 import { addDays } from './dates';
@@ -35,7 +36,6 @@ export type GuardrailFinding = Readonly<{
 }>;
 
 const HOURS_48 = 48 * 60 * 60 * 1000;
-const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
 
 /** The most recent finished plan week, which need not align with calendar weeks. */
 export const lastFinishedWeek = (plan: Plan, today: string): PlanWeek | undefined =>

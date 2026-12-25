@@ -136,19 +136,6 @@ export function visibleColumns(chosen: readonly ColumnKey[]): Column[] {
 	return COLUMNS.filter((column) => column.fixed || chosen.includes(column.key));
 }
 
-/** Parse a stored column choice; anything unreadable gives the default. */
-export function parseColumns(stored: string | null): ColumnKey[] {
-	if (!stored) return [...DEFAULT_COLUMNS];
-	try {
-		const parsed: unknown = JSON.parse(stored);
-		if (!Array.isArray(parsed)) return [...DEFAULT_COLUMNS];
-		const known = new Set<string>(DEFAULT_COLUMNS);
-		return parsed.filter((key): key is ColumnKey => typeof key === 'string' && known.has(key));
-	} catch {
-		return [...DEFAULT_COLUMNS];
-	}
-}
-
 /** The source's title, else its kind or sport: an untitled import is still findable and openable. */
 export const activityTitle = (item: ActivityListItemDto) => item.name ?? item.kindLabel;
 
@@ -178,6 +165,8 @@ export type ListPlace = Readonly<{
 	sortKey: ColumnKey;
 	descending: boolean;
 	shown: number;
+	/** How many of those are on the page: the first screen at once, the others right after. */
+	drawn: number;
 	/** The filters `shown` counts for; under other filters the list starts at its first page. */
 	filters: string;
 }>;
@@ -190,12 +179,36 @@ export const LIST_START: ListPlace = {
 	sortKey: 'date',
 	descending: true,
 	shown: PAGE_ROWS,
+	drawn: 0,
 	filters: ''
 };
 
 /** Rows to show under these filters. */
 export const rowsShown = (place: ListPlace, filters: string) =>
 	place.filters === filters ? place.shown : PAGE_ROWS;
+
+/** Rows added per task while the rest of the list is drawn, each well under 50 ms. */
+const DRAW_STEP = 10;
+/** Lowest a row can be, in CSS pixels. */
+const ROW_PX = 40;
+
+/**
+ * Rows to have on the page now. A list opens with what fills the screen, so it appears at
+ * once; a place that Back returns to keeps every row it had, so its scroll position exists.
+ */
+export const rowsDrawn = (place: ListPlace, filters: string, screenPx: number) =>
+	Math.min(
+		rowsShown(place, filters),
+		Math.max(place.filters === filters ? place.drawn : 0, Math.ceil(screenPx / ROW_PX))
+	);
+
+/** The place with the next few rows on the page. */
+export const drawMore = (place: ListPlace, filters: string, drawn: number): ListPlace => ({
+	...place,
+	filters,
+	shown: rowsShown(place, filters),
+	drawn: drawn + DRAW_STEP
+});
 
 /** How many list filters are active, for the drawer button. */
 export function activeFilterCount(filters: ListFilters): number {
@@ -288,8 +301,15 @@ export function columnTotals(
 export type Formatted = Readonly<{ value: string; unit: string }>;
 
 const MISSING: Formatted = { value: '--', unit: '' };
-const number = (value: number, digits = 0) =>
-	value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+// Making a formatter costs far more than using it, and a page of the table formats a thousand cells.
+const formats = [0, 1, 2].map(
+	(digits) =>
+		new Intl.NumberFormat(undefined, {
+			minimumFractionDigits: digits,
+			maximumFractionDigits: digits
+		})
+);
+const number = (value: number, digits: 0 | 1 | 2 = 0) => formats[digits].format(value);
 
 /** h:mm:ss, or m:ss under an hour. */
 export function clock(seconds: number): string {

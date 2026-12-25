@@ -5,7 +5,7 @@ import type { Recording } from '../../analysis/application/dto';
 import {
 	OUTLINE_SHAPE,
 	SUMMARY_SHAPE,
-	outlineClimbs,
+	outlinePages,
 	summarizeRecording,
 	type ClimbOutline,
 	type RecordingSummary,
@@ -41,6 +41,8 @@ const MONTH = 'recordings:';
 const months = () => IDBKeyRange.bound(MONTH, 'recordings;', false, true);
 /** Rows read per task while making a digest, so a long history never blocks the page. */
 const PAGE = 100;
+/** Climbs outlined per task; leaving out a path costs far less than reading a row. */
+const OUTLINES_PER_TASK = 250;
 
 /** Supply a missing sport on read only; leave existing sport identifiers untouched. */
 export function withSport<T extends { id: string }>(row: T) {
@@ -112,24 +114,46 @@ export async function storedOutlines(): Promise<ClimbOutline[] | null> {
 	return digest?.shape === OUTLINE_SHAPE && digest.count === count ? [...digest.rows] : null;
 }
 
-/** Read a store page by page, each page its own task. */
+/** Read a store page by page, each page its own task but all in one consistent transaction. */
 async function readPages<T extends { id: string }>(
 	db: IDBPDatabase<Schema>,
-	store: 'analysis.recordings' | 'analysis.climbs',
+	name: 'analysis.recordings' | 'analysis.climbs',
 	visit: (row: T) => void
 ) {
-	let after: string | undefined;
+	const { store } = db.transaction(name);
+	let after: IDBKeyRange | undefined;
 	for (;;) {
-		const page = (await db.getAll(
-			store,
-			after === undefined ? undefined : IDBKeyRange.lowerBound(after, true),
-			PAGE
-		)) as unknown as T[];
+		const page = (await store.getAll(after, PAGE)) as unknown as T[];
 		page.forEach(visit);
 		if (page.length < PAGE) return;
-		after = page.at(-1)!.id;
+		after = IDBKeyRange.lowerBound(page.at(-1)!.id, true);
 	}
 }
+
+/** Every summary from the activities themselves, for a page that cannot wait for its digest. */
+export const summariesFromRows = () =>
+	withTrainingDB(async (db) => {
+		const rows: RecordingSummary[] = [];
+		await readPages<Recording>(db, 'analysis.recordings', (row) =>
+			rows.push(summarizeRecording(withSport(row)))
+		);
+		return rows;
+	});
+
+/** Every outline from the climbs themselves, with the number of climbs they were made from. */
+async function outlinesOf(db: IDBPDatabase<Schema>) {
+	const climbs: StoredClimb[] = [];
+	await readPages<StoredClimb>(db, 'analysis.climbs', (row) => climbs.push(row));
+	const rows: ClimbOutline[] = [];
+	for (const page of outlinePages(climbs, OUTLINES_PER_TASK)) {
+		rows.push(...page);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	}
+	return { rows, count: climbs.length };
+}
+
+/** The outlines for a page that cannot wait for their digest. */
+export const outlinesFromRows = async () => (await withTrainingDB(outlinesOf)).rows;
 
 /**
  * One rebuild at a time per digest. All writers take the storage lock, so nothing changes
@@ -164,14 +188,8 @@ export const rebuildSummaries = rebuilder(async (db) => {
 
 /** Make the climb outlines again. */
 export const rebuildOutlines = rebuilder(async (db) => {
-	const climbs: StoredClimb[] = [];
-	await readPages<StoredClimb>(db, 'analysis.climbs', (row) => climbs.push(row));
-	await db.put('analysis.digests', {
-		id: CLIMBS,
-		shape: OUTLINE_SHAPE,
-		count: climbs.length,
-		rows: outlineClimbs(climbs)
-	});
+	const made = await outlinesOf(db);
+	await db.put('analysis.digests', { id: CLIMBS, shape: OUTLINE_SHAPE, ...made });
 });
 
 /** Climbs change once per analyzed ride; wait until a run of them is over. */

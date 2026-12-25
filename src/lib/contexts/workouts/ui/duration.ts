@@ -13,9 +13,3 @@ export function stepDuration(minutes: number): string {
 	if (!m) return `${s} s`;
 	return s ? `${m} min ${s} s` : `${m} min`;
 }
-
-/** A whole workout's length to the nearest minute; under a minute keeps its seconds. */
-export function workoutLength(minutes: number): string {
-	if (!Number.isFinite(minutes) || minutes < 0) return '--';
-	return minutes < 1 ? stepDuration(minutes) : `${Math.round(minutes)} min`;
-}

@@ -13,13 +13,13 @@ import {
 	type Schema
 } from './db';
 import { captureSnapshot } from './snapshot-data';
-import { encodeSnapshot } from './workers/backup.codec.worker';
+import { openBackupEncoder } from './workers/backup.codec.worker';
 import { gunzipSync } from 'node:zlib';
 
 const appliedAt = '2026-01-01T00:00:00.000Z';
 const open = () =>
 	openTrainingDB(fixedClock(Date.parse(appliedAt)), (db, at, reason) =>
-		captureSnapshot(db, at, reason, encodeSnapshot)
+		captureSnapshot(db, at, reason, openBackupEncoder)
 	);
 const legacyMigrations = import.meta.glob<{ migrate(db: Awaited<ReturnType<typeof open>>): void }>(
 	'../migrations/*-001.ts',

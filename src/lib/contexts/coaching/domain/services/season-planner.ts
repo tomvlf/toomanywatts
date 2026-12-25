@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { total } from '$lib/shared-kernel/arrays';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
@@ -36,7 +37,6 @@ import { WorkoutChoice, compareId } from './workout-choice';
 
 /** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
-const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
 /** Hard sessions among these, with the minutes they take. */
 const hardWork = (sessions: readonly PlannedSession[]) => {
 	const hard = sessions.filter((session) => session.intensity === 'hard' && counts(session));

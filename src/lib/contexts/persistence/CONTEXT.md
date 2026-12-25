@@ -28,7 +28,7 @@ paths instead of by the whole-ride segment they lay on. `analysis-016` (v33) cle
 three again for the December 2026 detection and grouping rules. `analysis-017` (v34) adds the
 digests store and an index on job state, so the pending notice reads no finished job.
 
-**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
+**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackupJson` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 
 **Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. Both the file and decoded JSON are capped at 1 GiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.
 

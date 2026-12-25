@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { matchNamedClimbs } from './namedClimbs';
 import belgianCatalog from '../../data/climbs/be.json';
 import source from '../../data/climbs/flanders-roads.source.json';

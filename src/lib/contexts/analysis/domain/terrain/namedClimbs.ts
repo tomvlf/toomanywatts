@@ -2,7 +2,8 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
-import { haversineMetres, pointToSegmentMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
+import { pointToSegmentMetres } from './geo';
 import type { SegmentSpan } from './segments';
 
 /**

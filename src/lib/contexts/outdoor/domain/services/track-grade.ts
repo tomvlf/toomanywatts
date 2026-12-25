@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { TrackPoint } from '../model';
-import { haversineMetres } from './distance';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 
 /** Metres of path on each side of a fix that its grade is fitted over. */
 const REACH_M = 50;

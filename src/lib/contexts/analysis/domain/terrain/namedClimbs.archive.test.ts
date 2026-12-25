@@ -25,7 +25,8 @@ import { openStravaZip, type StravaActivityFile } from '$lib/formats/strava';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { createClimbIndex } from './climbGroups';
 import { detectClimbs, type Climb, type TerrainPoint } from './climbs';
-import { haversineMetres, pointToPolylineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
+import { pointToPolylineMetres } from './geo';
 import { matchNamedClimbs, NAMED_CLIMB_MATCH, type NamedClimbGeometry } from './namedClimbs';
 
 const archive = process.env.TMW_STRAVA_ARCHIVE;

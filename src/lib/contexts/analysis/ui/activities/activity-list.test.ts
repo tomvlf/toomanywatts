@@ -9,13 +9,13 @@ import {
 	activityTitle,
 	clock,
 	columnTotals,
+	drawMore,
 	filterActivities,
 	formatCell,
-	parseColumns,
+	rowsDrawn,
 	rowsShown,
 	sortActivities,
-	visibleColumns,
-	DEFAULT_COLUMNS
+	visibleColumns
 } from './activity-list';
 
 const item = (id: string, extra: Partial<ActivityListItemDto> = {}): ActivityListItemDto => ({
@@ -80,9 +80,7 @@ describe('filterActivities', () => {
 
 	it('excludes an undated activity from a day range', () => {
 		const undated = item('undated', { recordedAt: null });
-		expect(
-			filterActivities([undated], { ...NO_FILTERS, from: '2026-05-02' }, dayOf)
-		).toEqual([]);
+		expect(filterActivities([undated], { ...NO_FILTERS, from: '2026-05-02' }, dayOf)).toEqual([]);
 	});
 
 	it('excludes an activity whose filtered value is unknown', () => {
@@ -119,9 +117,23 @@ describe('sortActivities', () => {
 
 	it('sorts every numeric column, missing values last', () => {
 		const rows = [
-			item('a', { recordedAt: 2000, avgSpeedKmh: 30, avgHr: 150, avgPower: 200, best5sWatts: 900, best5sWattsPerKg: 4.5 }),
+			item('a', {
+				recordedAt: 2000,
+				avgSpeedKmh: 30,
+				avgHr: 150,
+				avgPower: 200,
+				best5sWatts: 900,
+				best5sWattsPerKg: 4.5
+			}),
 			item('b'),
-			item('c', { recordedAt: 1000, avgSpeedKmh: 20, avgHr: 130, avgPower: 150, best5sWatts: 700, best5sWattsPerKg: 3.5 })
+			item('c', {
+				recordedAt: 1000,
+				avgSpeedKmh: 20,
+				avgHr: 130,
+				avgPower: 150,
+				best5sWatts: 700,
+				best5sWattsPerKg: 3.5
+			})
 		];
 		const ids = (key: Parameters<typeof sortActivities>[1]) =>
 			sortActivities(rows, key, false).map((row) => row.id);
@@ -166,10 +178,22 @@ describe('formatting', () => {
 
 	it('formats every remaining column with its unit', () => {
 		expect(formatCell('elevation', 1097)).toEqual({ value: (1097).toLocaleString(), unit: 'm' });
-		expect(formatCell('speed', 32.4)).toEqual({ value: (32.4).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), unit: 'km/h' });
+		expect(formatCell('speed', 32.4)).toEqual({
+			value: (32.4).toLocaleString(undefined, {
+				minimumFractionDigits: 1,
+				maximumFractionDigits: 1
+			}),
+			unit: 'km/h'
+		});
 		expect(formatCell('hr', 150)).toEqual({ value: (150).toLocaleString(), unit: 'bpm' });
 		expect(formatCell('work', 1234)).toEqual({ value: (1234).toLocaleString(), unit: 'kJ' });
-		expect(formatCell('best5sKg', 4.5)).toEqual({ value: (4.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: 'W/kg' });
+		expect(formatCell('best5sKg', 4.5)).toEqual({
+			value: (4.5).toLocaleString(undefined, {
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2
+			}),
+			unit: 'W/kg'
+		});
 		expect(formatCell('load', 82)).toEqual({ value: (82).toLocaleString(), unit: '' });
 		// Date and title are not numeric cells: the raw value as text.
 		expect(formatCell('date', 42)).toEqual({ value: '42', unit: '' });
@@ -181,13 +205,6 @@ describe('columns', () => {
 	it('always keeps date and title', () => {
 		expect(visibleColumns(['hr']).map((column) => column.key)).toEqual(['date', 'title', 'hr']);
 	});
-
-	it('reads a stored choice and falls back to the default', () => {
-		expect(parseColumns('["hr","bogus"]')).toEqual(['hr']);
-		expect(parseColumns('not json')).toEqual([...DEFAULT_COLUMNS]);
-		expect(parseColumns(null)).toEqual([...DEFAULT_COLUMNS]);
-		expect(parseColumns('{}')).toEqual([...DEFAULT_COLUMNS]);
-	});
 });
 
 describe('place in the list', () => {
@@ -196,5 +213,22 @@ describe('place in the list', () => {
 		expect(rowsShown(further, 'ride')).toBe(300);
 		expect(rowsShown(further, 'run')).toBe(PAGE_ROWS);
 		expect(rowsShown(LIST_START, 'ride')).toBe(PAGE_ROWS);
+	});
+
+	it('opens with the rows that fill the screen and adds the others in steps', () => {
+		expect(rowsDrawn(LIST_START, '', 800)).toBe(20);
+		let place = LIST_START;
+		let steps = 0;
+		for (let drawn = 20; drawn < PAGE_ROWS; drawn = rowsDrawn(place, '', 800), steps++)
+			place = drawMore(place, '', drawn);
+		expect(rowsDrawn(place, '', 800)).toBe(PAGE_ROWS);
+		expect(steps).toBe(8);
+	});
+
+	it('draws a place Back returns to in full, and starts over under other filters', () => {
+		const before = { ...LIST_START, filters: 'ride', shown: 300, drawn: 300 };
+		expect(rowsDrawn(before, 'ride', 800)).toBe(300);
+		expect(rowsDrawn(before, 'run', 800)).toBe(20);
+		expect(drawMore(before, 'run', 20)).toMatchObject({ filters: 'run', shown: 100, drawn: 30 });
 	});
 });

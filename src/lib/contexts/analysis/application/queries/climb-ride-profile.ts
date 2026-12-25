@@ -6,7 +6,7 @@ import {
 	type ProfilePoint
 } from '$lib/shared-kernel/elevation-profile';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
-import { haversineMetres } from '../../domain/terrain/geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 import { getClimb, type ClimbDetailDependencies } from './climbs';

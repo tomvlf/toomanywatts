@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import { CHRONIC_DAYS, NO_LOAD, nextDay } from '../../domain/load-averages';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
@@ -26,13 +27,6 @@ export type PmcPoint = Readonly<{
 	/** Details of left-out activities in the chronic window (id, day, sport). */
 	leftOutDetails?: readonly LeftOutActivity[];
 }>;
-
-/**
- * Fitness and fatigue time constants in days (Banister model, Allen 2019), the same for
- * everyone. Personal constants need repeated performance tests to fit, which are not here.
- */
-const CHRONIC_DAYS = 42;
-const ACUTE_DAYS = 7;
 
 /**
  * Build a chronological performance management chart for one sport and load method.
@@ -65,21 +59,18 @@ function managementChart(records: RecordingSummary[], today: number): PmcPoint[]
 	const allDays = [...loads.keys(), ...unscored.map((u) => u.day)];
 	const first = Math.min(...allDays);
 	const last = Math.max(today, ...allDays);
-	let ctl = 0,
-		atl = 0;
+	let averages = NO_LOAD;
 	const chart: PmcPoint[] = [];
 	for (let day = first; day <= last; day++) {
 		const load = loads.get(day) ?? 0;
-		ctl += (load - ctl) / CHRONIC_DAYS;
-		atl += (load - atl) / ACUTE_DAYS;
+		averages = nextDay(averages, load);
 		// Count and detail activities left out in the chronic window.
 		const windowLeftOut = unscored.filter((u) => u.day <= day && u.day > day - CHRONIC_DAYS);
 		chart.push({
 			day,
 			load,
-			ctl,
-			atl,
-			tsb: ctl - atl,
+			...averages,
+			tsb: averages.ctl - averages.atl,
 			leftOut: windowLeftOut.length,
 			leftOutDetails: windowLeftOut.length > 0 ? windowLeftOut : undefined
 		});
@@ -277,42 +268,3 @@ export const readCombinedForm =
 			methods
 		});
 	};
-
-/**
- * Acute:Chronic Workload Ratio (ACWR) from raw daily load.
- *
- * ACWR = acute load (7-day rolling avg of daily TSS) / chronic load (28-day rolling avg).
- * Commonly used thresholds: 0.8-1.3 "sweet spot", >1.5 "danger zone".
- *
- * Uses raw daily load (not EMA-smoothed CTL/ATL), matching the standard definition
- * used in the sports science literature (Gabbett 2016, impellizzeri 2020).
- *
- * WARNING: ACWR has significant methodological criticism [Impellizzeri 2020]
- * and is NOT validated as an injury predictor. This is provided as an
- * experimental reference only, clearly labeled as such. The coach does not
- * use ACWR for any decisions.
- */
-export function computeAcwr(days: readonly PmcPoint[]): {
-	acwr: number | null;
-	zone: 'low' | 'sweet-spot' | 'high' | 'danger' | 'unknown';
-} {
-	if (days.length < 28) return { acwr: null, zone: 'unknown' };
-
-	const recent = days.slice(-28);
-	const acuteWindow = recent.slice(-7);
-
-	// Standard ACWR: rolling averages of RAW daily load, not EMA values.
-	const acuteLoad = acuteWindow.reduce((s, d) => s + (d.load ?? 0), 0) / acuteWindow.length;
-	const chronicLoad = recent.reduce((s, d) => s + (d.load ?? 0), 0) / recent.length;
-
-	if (chronicLoad <= 0) return { acwr: null, zone: 'unknown' };
-
-	const acwr = acuteLoad / chronicLoad;
-	let zone: 'low' | 'sweet-spot' | 'high' | 'danger';
-	if (acwr < 0.8) zone = 'low';
-	else if (acwr <= 1.3) zone = 'sweet-spot';
-	else if (acwr <= 1.5) zone = 'high';
-	else zone = 'danger';
-
-	return { acwr, zone };
-}

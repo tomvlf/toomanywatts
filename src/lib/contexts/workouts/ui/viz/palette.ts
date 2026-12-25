@@ -22,12 +22,6 @@ export const zoneColor = (zone: Zone) => {
 	return `rgb(${r}, ${g}, ${b})`;
 };
 
-/** Translucent zone fill for the chart's background bands. */
-export const zoneFill = (zone: Zone) => {
-	const [r, g, b] = ZONE_RGB[zone - 1]!;
-	return `rgba(${r}, ${g}, ${b}, 0.16)`;
-};
-
 /** The zone names the chart legend shows. */
 export const zoneLabels: readonly (readonly [Zone, string])[] = [
 	[1, 'Z1 recovery'],

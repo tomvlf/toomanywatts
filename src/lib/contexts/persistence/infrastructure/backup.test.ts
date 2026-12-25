@@ -8,22 +8,17 @@ import { backupStores } from '../domain/model';
 import { encodeRoute, encodeTrack } from '../../outdoor/infrastructure/acl/polyline';
 import type { AuditEntry, Plan } from '../../coaching/domain/model';
 import { pendingJob, type AnalysisKind } from '../../analysis/domain/jobs';
-import { browserBackupStore, readBackupSource, selectExportSnapshots } from './backup';
+import { addExportSnapshots, browserBackupStore, writeBackup } from './backup';
 import type { Snapshot } from '../domain/model';
 import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { browserSnapshotStore } from './snapshots';
-import {
-	decodeBackup,
-	decodeSnapshot,
-	encodeBackup,
-	encodeSnapshot
-} from './workers/backup.codec.worker';
+import { decodeBackup, decodeSnapshot, openBackupEncoder } from './workers/backup.codec.worker';
 
 const exportedAt = '2026-01-01T00:00:00.000Z';
 afterEach(async () => deleteDB('tmw'));
 const capture: typeof captureSnapshot = (db, at, reason) =>
-	captureSnapshot(db, at, reason, encodeSnapshot);
+	captureSnapshot(db, at, reason, openBackupEncoder);
 
 it('exports all stores, base64-encodes snapshot bytes and excludes nested credentials', async () => {
 	const conversation = {
@@ -48,7 +43,9 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 		saved = gunzipSync(await content.arrayBuffer()).toString();
 		return null;
 	});
-	const result = await browserBackupStore({ encode: encodeBackup, save }).exportBackup(exportedAt);
+	const result = await browserBackupStore({ openEncoder: openBackupEncoder, save }).exportBackup(
+		exportedAt
+	);
 	expect(save).toHaveBeenCalledOnce();
 	expect(saved).not.toContain('never-export-this');
 	const { checksum, ...backup }: BackupV3 = JSON.parse(saved);
@@ -67,8 +64,7 @@ it('exports all stores, base64-encodes snapshot bytes and excludes nested creden
 });
 
 async function backupFixture(): Promise<Omit<BackupV3, 'checksum'>> {
-	const source = await readBackupSource(exportedAt);
-	const { bytes } = await encodeBackup(source);
+	const { bytes } = await writeBackup(exportedAt, undefined, openBackupEncoder);
 	const {
 		version,
 		exportedAt: at,
@@ -456,21 +452,59 @@ it('accepts both track and route row generations and refuses rows with both or n
 	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.routes/);
 });
 
-it('bounds exported snapshots by bytes, newest first, and says when none fit', () => {
-	const row = (id: string, at: string, size: number) =>
-		({ id, at, reason: 'manual', bytes: new Uint8Array(size), sha256: 'x' }) as Snapshot;
+it('bounds exported snapshots by bytes, newest first, and says when none fit', async () => {
+	const row = (id: string, at: string, size: number): Snapshot => ({
+		id,
+		at,
+		reason: 'manual',
+		bytes: new Uint8Array(size),
+		sha256: 'x'
+	});
+	const exported = async (rows: Snapshot[]) => {
+		const ids: string[] = [];
+		await withTrainingDB(async (db) => {
+			await db.clear('persistence.snapshots');
+			for (const each of rows) await db.put('persistence.snapshots', each);
+			const { store } = db.transaction('persistence.snapshots');
+			const add = (_: string, added: readonly unknown[]) =>
+				void ids.push(...(added as Snapshot[]).map(({ id }) => id));
+			await addExportSnapshots(store, { add }, 90);
+		});
+		return ids;
+	};
+	// Newest first: 50 + 40 fit in a budget of 90, the oldest 60 does not.
 	const rows = [
 		row('old', '2026-01-01', 60),
 		row('new', '2026-01-03', 50),
 		row('mid', '2026-01-02', 40)
 	];
-	// Newest first: 50 + 40 fit in a budget of 90, the oldest 60 does not.
-	expect(selectExportSnapshots(rows, 90).map((row) => row.id)).toEqual(['new', 'mid']);
+	expect(await exported(rows)).toEqual(['new', 'mid']);
 	// A single snapshot larger than the budget is an explicit error, not a silent empty export.
-	expect(() => selectExportSnapshots([row('huge', '2026-01-01', 100)], 90)).toThrow(
-		/export budget/
+	await expect(exported([row('huge', '2026-01-01', 100)])).rejects.toThrow(/export budget/);
+	expect(await exported([])).toEqual([]);
+});
+
+it('exports every row of a store once and in order, however many batches it takes', async () => {
+	const ids = Array.from({ length: 700 }, (_, index) => `row-${String(index).padStart(4, '0')}`);
+	await withTrainingDB(async (db) => {
+		const tx = db.transaction('riding.sessions', 'readwrite');
+		for (const id of ids) void tx.store.put({ id });
+		await tx.done;
+	});
+	const { stores } = await backupFixture();
+	expect((stores['riding.sessions'] as { id: string }[]).map(({ id }) => id)).toEqual(ids);
+});
+
+it('stops the encoder when a row cannot be read or written', async () => {
+	await withTrainingDB((db) =>
+		db.put('riding.sessions', { id: 'bad', watts: Number.NaN } as never)
 	);
-	expect(selectExportSnapshots([], 90)).toEqual([]);
+	const abort = vi.fn();
+	const openEncoder = (at: string) => ({ ...openBackupEncoder(at), abort });
+	await expect(writeBackup(exportedAt, undefined, openEncoder)).rejects.toThrow(
+		/cannot be represented/
+	);
+	expect(abort).toHaveBeenCalledOnce();
 });
 
 it('round-trips a goal-directed plan with all optional goal fields through export and restore', async () => {

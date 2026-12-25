@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { processData as downsample } from 'downsample-lttb';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
-import { haversineMetres } from '../../domain/terrain/geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 

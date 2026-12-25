@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { haversineMetres, pointToPolylineMetres, pointToSegmentMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
+import { pointToPolylineMetres, pointToSegmentMetres } from './geo';
 
 /** Degrees of latitude per metre for the mean earth radius; the same at every latitude. */
 const northDegrees = (metres: number) => (metres * 180) / (Math.PI * 6_371_000);

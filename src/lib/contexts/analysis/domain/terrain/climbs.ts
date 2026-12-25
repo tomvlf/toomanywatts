@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { climbStatistics, type ClimbCategory, type SteepestWindow } from './stats';
 
 /**

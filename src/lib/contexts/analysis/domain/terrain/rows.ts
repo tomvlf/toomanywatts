@@ -93,16 +93,27 @@ export function representative<T extends Pick<StoredClimb, 'id' | 'faint' | 'len
 	return ordered[Math.floor((ordered.length - 1) / 2)];
 }
 
-/** The measured climbs as outlines, in the order given. */
-export function outlineClimbs(rows: readonly StoredClimb[]): ClimbOutline[] {
+/**
+ * The measured climbs as outlines, in the order given and `size` at a time, so a caller can
+ * let the page breathe in between.
+ */
+export function* outlinePages(rows: readonly StoredClimb[], size: number) {
 	const measured = measuredClimbs(rows);
 	const drawn = new Set([...groupClimbs(measured).values()].map((group) => representative(group)));
-	return measured.map((row) => {
-		const { polyline, ...outline } = row;
-		if (!drawn.has(row)) return outline;
-		return { ...outline, line: Float64Array.from(polyline.flatMap(({ lat, lng }) => [lat, lng])) };
-	});
+	for (let from = 0; from < measured.length; from += size)
+		yield measured.slice(from, from + size).map((row): ClimbOutline => {
+			const { polyline, ...outline } = row;
+			if (!drawn.has(row)) return outline;
+			return {
+				...outline,
+				line: Float64Array.from(polyline.flatMap(({ lat, lng }) => [lat, lng]))
+			};
+		});
 }
+
+/** The measured climbs as outlines, in the order given. */
+export const outlineClimbs = (rows: readonly StoredClimb[]): ClimbOutline[] =>
+	[...outlinePages(rows, rows.length || 1)].flat();
 
 /** One ride's contribution to a segment, kept once per track. */
 export type SegmentRide = Readonly<{

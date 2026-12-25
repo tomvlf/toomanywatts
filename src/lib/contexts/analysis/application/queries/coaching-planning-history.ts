@@ -8,6 +8,7 @@ import {
 } from '$lib/shared-kernel/sports';
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
+import { NO_LOAD, nextDay } from '../../domain/load-averages';
 import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
 import type { RecordingSummary } from '../../domain/recording-summary';
 import type { CoachingPlanningHistoryDto } from '../dto';
@@ -21,9 +22,6 @@ export type ReadCoachingPlanningHistory = () => Promise<
 const WINDOW_DAYS = 28;
 /** Single-session spikes are judged against the longest session of the prior 30 days. */
 const LONGEST_WINDOW_DAYS = 30;
-/** PMC time constants (Banister impulse response, Allen 2019 defaults), as in progress. */
-const CHRONIC_DAYS = 42;
-const ACUTE_DAYS = 7;
 /** Load averages look back at most this far; older load has decayed away. */
 const LOAD_AVERAGE_DAYS = 365;
 const DAY_MS = 86_400_000;
@@ -135,15 +133,13 @@ export const readCoachingPlanningHistory =
 							asOfTs - (LOAD_AVERAGE_DAYS - 1) * DAY_MS
 						);
 						if (start <= asOfTs) {
-							let ctl = 0;
-							let atl = 0;
+							let averages = NO_LOAD;
 							for (let t = start; t <= asOfTs; t += DAY_MS) {
 								const load = daily.get(new Date(t).toISOString().slice(0, 10)) ?? 0;
-								ctl += (load - ctl) / CHRONIC_DAYS;
-								atl += (load - atl) / ACUTE_DAYS;
+								averages = nextDay(averages, load);
 							}
-							acuteTss = Math.round(atl);
-							chronicTss = Math.round(ctl);
+							acuteTss = Math.round(averages.atl);
+							chronicTss = Math.round(averages.ctl);
 						}
 					}
 					history.push({

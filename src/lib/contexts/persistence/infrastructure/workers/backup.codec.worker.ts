@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// <reference lib="webworker" />
 import {
+	backupChecksum,
 	backupEnvelope,
 	backupMigrations,
 	backupRows,
@@ -15,10 +16,10 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { defaultSport } from '$lib/shared-kernel/sports';
 import { splitInlineSamples } from '../../domain/samples';
 import {
-	type BackupSource,
+	type BackupEncoder,
+	type BackupStoreName,
 	type CodecRequest,
-	type EncodedBackup,
-	type SnapshotSource,
+	type OpenBackupEncoder,
 	isCredentialField
 } from '../../domain/backup-codec';
 import {
@@ -35,7 +36,7 @@ import {
 
 declare const self: DedicatedWorkerGlobalScope;
 
-/** Produce the lowercase, zero-padded hex used for both payload and compressed-copy digests. */
+/** Produce the lowercase, zero-padded hex digest of a compressed copy. */
 export async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 	return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -56,41 +57,36 @@ function jsonValue(this: object, key: string, value: unknown): unknown {
 	throw new Error('A stored value cannot be represented in backup JSON.');
 }
 
-/**
- * Build the v3 file shared by full exports and local checkpoints. Count all
- * included rows and reject documents that exceed the reader's expanded byte limit.
- */
-export async function encodeBackup(source: BackupSource): Promise<EncodedBackup> {
-	const stores = {
-		...source.stores,
-		[snapshotsStore]: source.stores[snapshotsStore].map(({ bytes, ...snapshot }) => ({
-			...snapshot,
-			bytes: encodeBackupBytes(bytes)
-		}))
-	};
-	const payload = JSON.stringify(
-		{ version: 3, exportedAt: source.exportedAt, device: 'browser', stores },
-		jsonValue
-	);
-	const utf8 = new TextEncoder();
-	// Hash the serialized payload in its original field order, excluding the checksum itself.
-	const checksum = await sha256(utf8.encode(payload));
-	const checked = utf8.encode(`${payload.slice(0, -1)},"checksum":"${checksum}"}`);
-	if (checked.byteLength > backupSizeLimit)
-		throw new Error('Backup exceeds the 1 GiB decoded size limit.');
-	const bytes = gzipBackup(checked);
-	const records = Object.values(stores).reduce((total, rows) => total + rows.length, 0);
-	return { bytes, records };
+/** Take a stored row as JSON; a recovery copy's bytes become base64. */
+function* storedRows(store: BackupStoreName, rows: readonly unknown[]) {
+	for (const row of rows) {
+		if (store !== snapshotsStore) yield JSON.stringify(row, jsonValue);
+		else {
+			const { bytes, ...snapshot } = row as Snapshot;
+			yield JSON.stringify({ ...snapshot, bytes: encodeBackupBytes(bytes) }, jsonValue);
+		}
+	}
 }
 
-/** Keep snapshots self-contained and nonrecursive, with an extra digest over the gzip bytes. */
-export async function encodeSnapshot({ data, at, reason }: SnapshotSource): Promise<Snapshot> {
-	const { bytes } = await encodeBackup({
-		exportedAt: at,
-		stores: { ...data, [snapshotsStore]: [], [migrationsStore]: [] }
-	});
-	return { id: crypto.randomUUID(), at, reason, bytes, sha256: await sha256(bytes) };
-}
+/**
+ * Build the v3 file shared by full exports and local checkpoints while its rows arrive. Count
+ * all included rows and reject documents that exceed the reader's expanded byte limit.
+ */
+export const openBackupEncoder: OpenBackupEncoder = (exportedAt) => {
+	const file = gzipBackup(exportedAt, backupSizeLimit);
+	let records = 0;
+	return {
+		add(store, rows) {
+			file.add(store, storedRows(store, rows));
+			records += rows.length;
+		},
+		async finish() {
+			const bytes = file.end();
+			return { bytes, records, sha256: await sha256(bytes) };
+		},
+		abort() {}
+	};
+};
 
 /** Reject prohibited keys throughout the decoded JSON before schema parsing or row copying. */
 function rejectPrivateFields(value: unknown, depth = 0): void {
@@ -149,8 +145,13 @@ async function decodeDocument(
 			throw new Error(`Backup is missing store: ${name}.`);
 	}
 	// Verify the file as exported before adding compatibility defaults to legacy rows.
-	const digest = await sha256(new TextEncoder().encode(JSON.stringify(payload)));
-	if (digest !== checksum) throw new Error('Backup checksum does not match its contents.');
+	const lists: Record<string, readonly unknown[]> = {};
+	for (const [name, rows] of Object.entries(stores)) {
+		if (!Array.isArray(rows)) throw new Error(`Backup contains invalid records in ${name}.`);
+		lists[name] = rows;
+	}
+	if (backupChecksum({ ...payload, stores: lists }) !== checksum)
+		throw new Error('Backup checksum does not match its contents.');
 
 	const data: RestoreData['data'] = {};
 	// Only these top-level records default a missing sport. Preserve nonempty unfamiliar IDs.
@@ -205,16 +206,20 @@ export async function decodeSnapshot(snapshot: Snapshot) {
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+	let encoder: BackupEncoder | undefined;
 	/** Dispatch one codec request and transfer binary outputs back without cloning their buffers. */
 	self.onmessage = async ({ data }: MessageEvent<CodecRequest>) => {
 		try {
 			switch (data.operation) {
-				case 'backup':
-				case 'snapshot': {
-					const encoded =
-						data.operation === 'backup'
-							? await encodeBackup(data.input)
-							: await encodeSnapshot(data.input);
+				case 'open':
+					encoder = openBackupEncoder(data.input);
+					break;
+				case 'rows':
+					encoder?.add(data.input.store, data.input.rows);
+					break;
+				case 'finish': {
+					if (!encoder) throw new Error('No backup is being written.');
+					const encoded = await encoder.finish();
 					self.postMessage(ok(encoded), [encoded.bytes.buffer]);
 					break;
 				}

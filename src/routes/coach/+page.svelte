@@ -41,7 +41,7 @@
 	import FormFacts from '$lib/contexts/coaching/ui/road/FormFacts.svelte';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import { planArt } from '$lib/contexts/coaching/ui/posters/poster';
-	import { readSignals, type PlanSignals } from './signals';
+	import { NO_SIGNALS, readSignals, type PlanSignals } from './signals';
 	import { workoutBlockReader } from './workout-blocks';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
@@ -60,8 +60,8 @@
 	// Undefined until read, so the first plan's setup starts from your usual days.
 	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
 	let suggestionError = '';
-	// Form, heart rate and threshold estimates load beside the overview; a failure shows `--`.
-	let signals: PlanSignals = { form: null, aerobic: [], moved: [] };
+	// Form, heart rate and threshold estimates load beside the overview; a failure says so.
+	let signals: PlanSignals = NO_SIGNALS;
 	let goalWarnings: GoalWarningsDto | null = null;
 	let goalWarningsChecking = false;
 	let goalWarningsError = '';
@@ -410,7 +410,7 @@
 			if (!result.ok) return result;
 			overviewVersion += 1;
 			overview = null;
-			signals = { form: null, aerobic: [], moved: [] };
+			signals = NO_SIGNALS;
 			changing = false;
 			launchError = '';
 			errorMessage = '';
@@ -563,7 +563,11 @@
 				planSheet = null;
 			}}
 		>
-			{#if signals.form}<FormFacts form={signals.form} />{/if}
+			{#if signals.formError}
+				<p role="alert">{signals.formError}</p>
+			{:else if signals.form}
+				<FormFacts form={signals.form} />
+			{/if}
 			<div class="rows">
 				<button
 					class="row"
@@ -620,11 +624,14 @@
 			</Sheet>
 		{:else if planSheet === 'heart'}
 			<Sheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
-				<AthleteSignals
-					aerobic={signals.aerobic}
-					moved={signals.moved}
-					onestimate={(sport) => (selectedSport.id = sport)}
-				/>
+				{#if signals.heartError}<p role="alert">{signals.heartError}</p>{/if}
+				{#if !signals.heartError || signals.aerobic.length || signals.moved.length}
+					<AthleteSignals
+						aerobic={signals.aerobic}
+						moved={signals.moved}
+						onestimate={(sport) => (selectedSport.id = sport)}
+					/>
+				{/if}
 			</Sheet>
 		{:else if planSheet === 'coverage' && overview}
 			<Sheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>

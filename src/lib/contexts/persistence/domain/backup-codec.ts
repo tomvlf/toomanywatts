@@ -1,41 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AggregateStore, BackupStores, BackupV3, RestoreData, Snapshot } from './model';
-import { migrationsStore, snapshotsStore } from './model';
+import type { BackupStores, Snapshot } from './model';
 
-/** IndexedDB rows before JSON conversion, including snapshots in their binary form. */
-export type BackupSource = {
-	exportedAt: string;
-	stores: Partial<Record<AggregateStore, readonly unknown[]>> & {
-		[snapshotsStore]: Snapshot[];
-		[migrationsStore]: BackupStores[typeof migrationsStore];
-	};
+/** Every store a backup file holds. */
+export type BackupStoreName = keyof BackupStores;
+/** A compressed backup file, the digest of its bytes and how many records it holds. */
+export type EncodedBackup = { bytes: Uint8Array<ArrayBuffer>; records: number; sha256: string };
+/**
+ * Writes one backup file while its rows are still being read, so neither the rows nor the file
+ * ever have to exist in one piece. Rows of one store must follow each other.
+ */
+export type BackupEncoder = {
+	add(store: BackupStoreName, rows: readonly unknown[]): void;
+	/** End the file. A row that could not be written fails here at the latest. */
+	finish(): Promise<EncodedBackup>;
+	/** Give up on the file, for when its rows cannot be read. */
+	abort(): void;
 };
-
-/** A backup before its checksum is added. */
-export type BackupPayload = Omit<BackupV3, 'checksum'>;
-/** A compressed backup file and how many records it holds. */
-export type EncodedBackup = { bytes: Uint8Array<ArrayBuffer>; records: number };
-/** Only live data belongs in a checkpoint, so recovery history cannot grow recursively. */
-export type SnapshotSource = {
-	data: Omit<BackupSource['stores'], typeof snapshotsStore | typeof migrationsStore>;
-	at: string;
-	reason: Snapshot['reason'];
-};
+/** Start a backup file of this moment. */
+export type OpenBackupEncoder = (exportedAt: string) => BackupEncoder;
 
 type Inputs = {
-	backup: BackupSource;
-	snapshot: SnapshotSource;
+	open: string;
+	rows: { store: BackupStoreName; rows: readonly unknown[] };
+	finish: null;
 	decode: Uint8Array<ArrayBuffer>;
 	verifySnapshot: Snapshot;
 };
-/** What each backup worker operation returns. */
-export type CodecOutputs = {
-	backup: EncodedBackup;
-	snapshot: Snapshot;
-	decode: RestoreData;
-	verifySnapshot: RestoreData;
-};
-/** The backup worker operations: encode a backup or snapshot, decode or verify one. */
+/** The backup worker operations: write a file in steps, decode one or verify a snapshot. */
 export type CodecOperation = keyof Inputs;
 /** Pair each worker operation with its own input so binary and structured requests cannot mix. */
 export type CodecRequest<K extends CodecOperation = CodecOperation> = {

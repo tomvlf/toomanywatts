@@ -4,7 +4,6 @@ import { registerSports } from '$lib/shared-kernel/sports';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository } from '../../domain/memory';
 import {
-	computeAcwr,
 	latestForm,
 	readActivity,
 	readCombinedForm,
@@ -244,51 +243,6 @@ it('counts a day without an activity as rest and runs the series on to today', a
 	expect(await readCombinedForm(repo, fixedClock(0))()).toMatchObject({
 		value: { day: '1970-01-03' }
 	});
-});
-
-it('computes ACWR from raw daily load with rolling averages', () => {
-	// Steady state: 100 TSS every day → ACWR = 1.0
-	const steady = Array.from({ length: 28 }, (_, day) => ({
-		day,
-		load: 100,
-		ctl: 50,
-		atl: 50,
-		tsb: 0
-	}));
-	expect(computeAcwr(steady)).toEqual({ acwr: 1, zone: 'sweet-spot' });
-
-	// Spike: 100 TSS/day for 21 days, then 200 TSS/day for 7 days
-	// Acute = 200, chronic = (21*100 + 7*200) / 28 = 125, ACWR = 1.6
-	const spike = [
-		...Array.from({ length: 21 }, (_, day) => ({ day, load: 100, ctl: 50, atl: 50, tsb: 0 })),
-		...Array.from({ length: 7 }, (_, i) => ({ day: 21 + i, load: 200, ctl: 50, atl: 50, tsb: 0 }))
-	];
-	const spikeResult = computeAcwr(spike);
-	expect(spikeResult.acwr).toBeCloseTo(1.6);
-	expect(spikeResult.zone).toBe('danger');
-
-	// Deload: 200 TSS/day for 21 days, then 50 TSS/day for 7 days
-	// Acute = 50, chronic = (21*200 + 7*50) / 28 = 162.5, ACWR ≈ 0.31
-	const deload = [
-		...Array.from({ length: 21 }, (_, day) => ({ day, load: 200, ctl: 50, atl: 50, tsb: 0 })),
-		...Array.from({ length: 7 }, (_, i) => ({ day: 21 + i, load: 50, ctl: 50, atl: 50, tsb: 0 }))
-	];
-	const deloadResult = computeAcwr(deload);
-	expect(deloadResult.acwr).toBeCloseTo(50 / 162.5);
-	expect(deloadResult.zone).toBe('low');
-
-	// Too few days → unknown
-	expect(computeAcwr(steady.slice(0, 27))).toEqual({ acwr: null, zone: 'unknown' });
-
-	// Zero chronic load → unknown
-	const zeros = Array.from({ length: 28 }, (_, day) => ({
-		day,
-		load: 0,
-		ctl: 0,
-		atl: 0,
-		tsb: 0
-	}));
-	expect(computeAcwr(zeros)).toEqual({ acwr: null, zone: 'unknown' });
 });
 
 it('counts every scored activity once when a sport mixes load methods', async () => {

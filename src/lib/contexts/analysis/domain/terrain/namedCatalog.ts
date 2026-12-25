@@ -66,11 +66,3 @@ export function namedCatalogBBox(points: readonly LatLng[]): NamedClimbCatalogBB
 	}
 	return { south, west, north, east };
 }
-
-/** Whether a track box intersects a catalog pack box; margins are not fallback matches. */
-export function namedCatalogBoxesIntersect(
-	a: NamedClimbCatalogBBox,
-	b: NamedClimbCatalogBBox
-): boolean {
-	return a.south <= b.north && b.south <= a.north && a.west <= b.east && b.west <= a.east;
-}

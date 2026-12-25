@@ -64,9 +64,6 @@ export type ActivityListItemDto = CalendarActivity &
 		best5sWattsPerKg: number | null;
 	}>;
 
-/** Seconds of the short power best the list shows. */
-export const BEST_POWER_SECONDS = 5;
-
 /** The viewer's local calendar day of a timestamp: the calendar follows the athlete's clock. */
 export function localDay(time: number): CalendarDay {
 	const date = new Date(time);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { matchSegments } from './matchSegments';
 
 /** How closely two climbs must overlap to count as the same climb. */

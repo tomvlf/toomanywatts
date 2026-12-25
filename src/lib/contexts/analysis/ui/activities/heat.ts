@@ -40,13 +40,6 @@ export function formatMinutes(minutes: number | null | undefined): string {
 export const formatLoad = (tss: number | null | undefined) =>
 	tss == null || !Number.isFinite(tss) ? '--' : String(Math.round(tss));
 
-/** Short value for a cell; `--` for unmeasured, empty for a day without activity. */
-export function cellValue(totals: Omit<DayTotals, 'day'> | undefined, metric: HeatMetric) {
-	if (!totals?.activities) return '';
-	if (metric === 'count') return String(totals.activities);
-	return metric === 'load' ? formatLoad(totals.tss) : formatMinutes(totals.minutes);
-}
-
 /** Full sentence for screen readers and tooltips, naming partial sums honestly. */
 export function describeTotals(totals: Omit<DayTotals, 'day'> | undefined): string {
 	if (!totals?.activities) return 'No activities';

@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
-import { haversineMetres, pointToSegmentMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
+import { pointToSegmentMetres } from './geo';
 import {
 	climbsNearRide,
 	indexSpanLegs,

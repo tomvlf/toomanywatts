@@ -2,7 +2,8 @@
 <script lang="ts">
 	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
 	import { segmentFill, softPhaseOpacity } from './viz/palette';
-	import { formatClock, formatValue } from './viz/profile-chart';
+	import { formatClock } from '$lib/shared-kernel/units';
+	import { formatValue } from './viz/profile-chart';
 	import { formatDuration, tileGeometry } from './viz/tile';
 
 	/**

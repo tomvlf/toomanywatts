@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatClock } from '$lib/shared-kernel/units';
 import { processData as downsample } from 'downsample-lttb';
 import type { ProfileSample, WorkoutProfileDto } from '../../application/queries/workout-profile';
 
@@ -53,33 +54,6 @@ export function targetSeries(
 	};
 }
 
-/** Short axis unit for the resolved display axis; run targets are relative to threshold speed. */
-export function axisUnit(profile: WorkoutProfileDto): string {
-	switch (profile.axis) {
-		case 'watts':
-			return 'W';
-		case 'percent':
-			return profile.sport === 'ride' ? '% FTP' : '% threshold';
-		case 'pace':
-			return 'min/km';
-		case 'hr':
-			return 'bpm';
-	}
-}
-
-/** m:ss under an hour, h:mm:ss above; pace ticks reuse it as minutes:seconds per km. */
-export function formatClock(seconds: number | null | undefined): string {
-	if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0)
-		return '--';
-	const total = Math.round(seconds);
-	const h = Math.floor(total / 3600);
-	const m = Math.floor((total % 3600) / 60);
-	const s = total % 60;
-	return h > 0
-		? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-		: `${m}:${String(s).padStart(2, '0')}`;
-}
-
 /** One target value with its unit, or the honest placeholder when unprescribed. */
 export function formatValue(profile: WorkoutProfileDto, value: number | null): string {
 	if (value === null) return '--';
@@ -93,12 +67,6 @@ export function formatValue(profile: WorkoutProfileDto, value: number | null): s
 		case 'hr':
 			return `${Math.round(value)} bpm`;
 	}
-}
-
-/** Axis tick text: paces read as minutes:seconds per km, every other axis as whole numbers. */
-export function formatTick(profile: WorkoutProfileDto, value: number | null): string {
-	if (value === null || !Number.isFinite(value)) return '';
-	return profile.axis === 'pace' ? formatClock(value) : String(Math.round(value));
 }
 
 /**
@@ -116,16 +84,6 @@ export function axisRange(profile: WorkoutProfileDto): readonly [number, number]
 	}
 	const bandTop = profile.bands.length ? (profile.bands.at(-1)!.from as number) : 0;
 	return [0, Math.max(100, ...values, bandTop) * 1.15];
-}
-
-/**
- * Constant y values of the zone band boundaries, including the open-ended top edge, so the
- * chart can fill one translucent band per zone behind the target line. Empty on the pace
- * and HR axes, where threshold-relative bands cannot be expressed honestly.
- */
-export function bandEdges(profile: WorkoutProfileDto): readonly number[] {
-	if (!profile.bands.length) return [];
-	return [...profile.bands.map((band) => band.from as number), axisRange(profile)[1]];
 }
 
 /** The sampled second closest to a time; the hover readout reports what was prescribed there. */

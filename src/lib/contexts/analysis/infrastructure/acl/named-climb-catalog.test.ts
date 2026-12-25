@@ -5,7 +5,7 @@ import {
 	parseNamedClimbManifest,
 	parseNamedClimbPack
 } from './named-climb-catalog';
-import { namedCatalogBBox, namedCatalogBoxesIntersect } from '../../domain/terrain/namedCatalog';
+import { namedCatalogBBox } from '../../domain/terrain/namedCatalog';
 
 describe('named climb catalog ACL', () => {
 	it('parses packs and manifest values', () => {
@@ -86,7 +86,7 @@ describe('named climb catalog ACL', () => {
 		).toEqual({ ok: false, error: 'manifest pack is invalid' });
 	});
 
-	it('computes catalog boxes and intersections', () => {
+	it('computes catalog boxes', () => {
 		expect(namedCatalogBBox([])).toBeNull();
 		expect(
 			namedCatalogBBox([
@@ -94,17 +94,5 @@ describe('named climb catalog ACL', () => {
 				{ lat: 50.78, lng: 3.89 }
 			])
 		).toEqual({ south: 50.77, west: 3.88, north: 50.78, east: 3.89 });
-		expect(
-			namedCatalogBoxesIntersect(
-				{ south: 50.77, west: 3.88, north: 50.78, east: 3.89 },
-				{ south: 50.775, west: 3.885, north: 50.785, east: 3.895 }
-			)
-		).toBe(true);
-		expect(
-			namedCatalogBoxesIntersect(
-				{ south: 50.77, west: 3.88, north: 50.78, east: 3.89 },
-				{ south: 51, west: 4, north: 51.1, east: 4.1 }
-			)
-		).toBe(false);
 	});
 });

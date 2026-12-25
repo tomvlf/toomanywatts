@@ -9,10 +9,9 @@ import type {
 	StoredClimb,
 	StoredNamedClimbAttempt
 } from '../../../analysis/domain/ports';
-import { outlineClimbs } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { storageError } from '../errors';
-import { dropOutlines, rebuildOutlines, storedOutlines } from '../digests';
+import { dropOutlines, outlinesFromRows, rebuildOutlines, storedOutlines } from '../digests';
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
@@ -24,9 +23,9 @@ const listClimbs = sharedRows(
 const listOutlines = sharedRows('analysis.climbs', async () => {
 	const stored = await storedOutlines();
 	if (stored) return stored;
-	const rows = await listClimbs();
+	const rows = await outlinesFromRows();
 	void rebuildOutlines();
-	return outlineClimbs(rows);
+	return rows;
 });
 const listNamedAttempts = sharedRows(
 	'analysis.namedAttempts',

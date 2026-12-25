@@ -4,7 +4,6 @@ import type { DayTotals } from '../../application/queries/activity-calendar';
 import {
 	HEAT_COLORS,
 	METRICS,
-	cellValue,
 	describeTotals,
 	formatLoad,
 	formatMinutes,
@@ -70,24 +69,6 @@ describe('HEAT_COLORS and METRICS', () => {
 	});
 });
 
-describe('cellValue', () => {
-	it('is empty for a day without activity', () => {
-		expect(cellValue(undefined, 'load')).toBe('');
-		expect(cellValue(totals({ activities: 0 }), 'time')).toBe('');
-	});
-
-	it('formats the requested metric', () => {
-		expect(cellValue(totals(), 'count')).toBe('2');
-		expect(cellValue(totals(), 'load')).toBe('82');
-		expect(cellValue(totals(), 'time')).toBe('1:35');
-	});
-
-	it('reads `--` for an unmeasured metric of an active day', () => {
-		expect(cellValue(totals({ tss: null }), 'load')).toBe('--');
-		expect(cellValue(totals({ minutes: null }), 'time')).toBe('--');
-	});
-});
-
 describe('describeTotals', () => {
 	it('says so when the day has no activities', () => {
 		expect(describeTotals(undefined)).toBe('No activities');
@@ -95,9 +76,7 @@ describe('describeTotals', () => {
 	});
 
 	it('names partial sums honestly', () => {
-		expect(describeTotals(totals())).toBe(
-			'2 activities, time 1:35, load 82'
-		);
+		expect(describeTotals(totals())).toBe('2 activities, time 1:35, load 82');
 		expect(describeTotals(totals({ activities: 1 }))).toBe('1 activity, time 1:35, load 82');
 		expect(describeTotals(totals({ minutesMissing: 1 })).includes('(1 without time)')).toBe(true);
 		expect(describeTotals(totals({ tssMissing: 2 })).includes('(2 without load)')).toBe(true);

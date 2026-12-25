@@ -51,7 +51,7 @@ export interface RecordingRepository extends Reader<Recording> {
 }
 /** The making of the summaries and outlines, shared with the storage that keeps them. */
 export { SUMMARY_SHAPE, summarizeRecording, type RecordingSummary } from './recording-summary';
-export { OUTLINE_SHAPE, outlineClimbs } from './terrain/rows';
+export { OUTLINE_SHAPE, outlineClimbs, outlinePages } from './terrain/rows';
 export type { ClimbOutline, StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
 export type { AnalysisJob } from './jobs';
 

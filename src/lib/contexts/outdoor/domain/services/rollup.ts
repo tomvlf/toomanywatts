@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { TrackPoint } from '../model';
-import { haversineMetres } from './distance';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 
 /** Aggregates for one segment; every value is measured, never extrapolated across a gap. */
 export type SegmentRollup = Readonly<{

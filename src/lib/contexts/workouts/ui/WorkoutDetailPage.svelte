@@ -10,7 +10,8 @@
 	import type { WorkoutProfileDto, Zone } from '../application/queries/workout-profile';
 	import WorkoutProfileChart from './WorkoutProfileChart.svelte';
 	import { emphasisLabels } from './emphasis';
-	import { formatClock, formatValue } from './viz/profile-chart';
+	import { formatClock } from '$lib/shared-kernel/units';
+	import { formatValue } from './viz/profile-chart';
 	import { segmentFill, unprescribedFill, zoneName } from './viz/palette';
 
 	/**

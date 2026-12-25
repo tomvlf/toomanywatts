@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { WorkoutProfileDto } from '../../application/queries/workout-profile';
-import { formatClock, formatValue, nearestSample } from './profile-chart';
+import { formatClock } from '$lib/shared-kernel/units';
+import { formatValue, nearestSample } from './profile-chart';
 
 /** Measured overlay for the ride page; timestamps drive the timeline when present. */
 export type ActualSeries = Readonly<{ t: readonly number[]; value: readonly (number | null)[] }>;

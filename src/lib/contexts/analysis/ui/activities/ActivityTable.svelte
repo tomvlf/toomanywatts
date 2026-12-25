@@ -9,7 +9,9 @@
 		PAGE_ROWS,
 		activityTitle,
 		columnTotals,
+		drawMore,
 		formatCell,
+		rowsDrawn,
 		rowsShown,
 		sortActivities,
 		visibleColumns,
@@ -21,7 +23,7 @@
 	/**
 	 * Sortable activity table: the title links to the detail page, missing values show `--`
 	 * and sort last in either direction, and a totals row sums every measured value of all
-	 * rows, shown or not. Rows render in pages of 100 so a long history stays cheap. The page
+	 * rows, shown or not. Rows come in pages of 100, the first screen of them at once. The page
 	 * around it keeps `place`, so Back can return to it.
 	 */
 	let {
@@ -42,32 +44,43 @@
 	const sortKey = $derived(place.sortKey);
 	const descending = $derived(place.descending);
 	const shown = $derived(rowsShown(place, filters));
+	const drawn = $derived(rowsDrawn(place, filters, innerHeight));
 
 	const visible = $derived(visibleColumns(columns));
 	const rows = $derived(sortActivities(items, sortKey, descending));
 	const totals = $derived(columnTotals(items));
+	// The rest of the list follows the first screen a few rows at a time, each its own task.
+	$effect(() => {
+		if (drawn >= Math.min(shown, rows.length)) return;
+		const timer = setTimeout(() => (place = drawMore(place, filters, drawn)), 0);
+		return () => clearTimeout(timer);
+	});
 	const hasTotals = $derived(visible.some((column) => column.total));
 
 	/** A new column starts with the largest or latest value; repeating reverses it. */
 	function sort(key: ColumnKey) {
-		place = { ...place, sortKey: key, descending: key === sortKey ? !descending : key !== 'title' };
+		place = {
+			...place,
+			sortKey: key,
+			descending: key === sortKey ? !descending : key !== 'title',
+			drawn: 0
+		};
 	}
 
-	const shortDate = (time: number) =>
-		new Date(time).toLocaleDateString(undefined, {
-			day: '2-digit',
-			month: '2-digit',
-			year: '2-digit'
-		});
-	const longDate = (time: number) =>
-		new Date(time).toLocaleString(undefined, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+	// One formatter for all rows: making one costs far more than using it.
+	const shortDate = new Intl.DateTimeFormat(undefined, {
+		day: '2-digit',
+		month: '2-digit',
+		year: '2-digit'
+	});
+	const longDate = new Intl.DateTimeFormat(undefined, {
+		weekday: 'long',
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit'
+	});
 	const numeric = (column: Column, item: ActivityListItemDto) => {
 		const value = column.value(item);
 		return formatCell(column.key, typeof value === 'number' ? value : null);
@@ -104,7 +117,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each rows.slice(0, shown) as item (item.id)}
+				{#each rows.slice(0, drawn) as item (item.id)}
 					<tr>
 						{#each visible as column (column.key)}
 							{#if column.key === 'date'}
@@ -114,9 +127,9 @@
 									{:else}
 										<time
 											datetime={new Date(item.recordedAt).toISOString()}
-											aria-label={longDate(item.recordedAt)}
+											aria-label={longDate.format(item.recordedAt)}
 										>
-											{shortDate(item.recordedAt)}
+											{shortDate.format(item.recordedAt)}
 										</time>
 									{/if}
 								</td>

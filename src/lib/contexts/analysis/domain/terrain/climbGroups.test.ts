@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { CLIMB_MATCH, createClimbIndex, resampleByDistance, type KnownClimb } from './climbGroups';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 
 /** Metres of latitude per degree, close enough for building test paths. */
 const DEG = 1 / 111_195;

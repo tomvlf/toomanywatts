@@ -26,7 +26,7 @@ import { RunAnalysisQueue } from '$lib/contexts/analysis/application/use-cases/j
 import { migrationsStore } from '../domain/model';
 import { openTrainingDB, withTrainingDB, type Schema } from './db';
 import { captureSnapshot } from './snapshot-data';
-import { encodeSnapshot } from './workers/backup.codec.worker';
+import { openBackupEncoder } from './workers/backup.codec.worker';
 import { analysisJobRepository } from './repositories/analysis-jobs.idb';
 import { climbRepository, segmentRepository } from './repositories/terrain.idb';
 
@@ -35,7 +35,7 @@ afterEach(async () => deleteDB('tmw'));
 const appliedAt = '2026-12-14T00:00:00.000Z';
 const clock = fixedClock(Date.parse(appliedAt));
 const open = () =>
-	openTrainingDB(clock, (db, at, reason) => captureSnapshot(db, at, reason, encodeSnapshot));
+	openTrainingDB(clock, (db, at, reason) => captureSnapshot(db, at, reason, openBackupEncoder));
 
 type Migration = {
 	version?: number;

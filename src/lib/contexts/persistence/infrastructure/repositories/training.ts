@@ -2,8 +2,7 @@
 import type { RecordingRepository } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { sharedRows } from '../shared-rows';
-import { summarizeRecording } from '../../../analysis/domain/ports';
-import { rebuildSummaries, storedSummaries, withSport } from '../digests';
+import { rebuildSummaries, storedSummaries, summariesFromRows, withSport } from '../digests';
 export { planRepository } from './plan.idb';
 
 const name = 'analysis.recordings';
@@ -15,9 +14,9 @@ const list = sharedRows(name, () =>
 const summaries = sharedRows(name, async () => {
 	const stored = await storedSummaries();
 	if (stored) return stored;
-	const rows = await list();
+	const rows = await summariesFromRows();
 	void rebuildSummaries();
-	return rows.map(summarizeRecording);
+	return rows;
 });
 
 /** Supply analysis with recording reads that also handle pre-sport data. */

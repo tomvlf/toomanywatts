@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fileOpen, fileSave } from 'browser-fs-access';
+import type { IDBPObjectStore, StoreNames } from 'idb';
 import { err, ok } from '$lib/shared-kernel/types';
-import type { BackupSource, EncodedBackup } from '../domain/backup-codec';
+import type { BackupEncoder, EncodedBackup, OpenBackupEncoder } from '../domain/backup-codec';
 import {
 	aggregateStores,
 	backupSizeLimit,
@@ -9,69 +10,70 @@ import {
 	localOnlyStores,
 	migrationsStore,
 	snapshotsStore,
-	type RestoreData,
-	type Snapshot
+	type RestoreData
 } from '../domain/model';
 import type { BackupStore } from '../domain/ports';
-import { openTrainingDB, withTrainingDB } from './db';
+import { openTrainingDB, withTrainingDB, type Schema } from './db';
 import { storageError } from './errors';
-import { runCodec } from './codec';
-import { captureSnapshot, newestFirst, readAggregateRows } from './snapshot-data';
+import { backupEncoderInWorker, runCodec } from './codec';
+import { addStoreRows, captureSnapshot, encodeRows } from './snapshot-data';
+import { replaceTrainingData } from './restore';
+import { withStorageWrite } from './write-lock';
 
 /** Snapshot bytes one export may embed; older recovery copies stay on the device only. */
 export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
 /**
- * Newest-first subset of recovery copies that fits the export budget, so a large history can
- * still be exported instead of blowing the file's own size cap. The newest copy must fit;
- * otherwise the export fails with an explicit message instead of materialising everything.
+ * Add the newest recovery copies that fit the export budget, so a large history can still be
+ * exported instead of blowing the file's own size cap. The newest copy must fit; otherwise the
+ * export fails with an explicit message. Reads one copy at a time and stops at the first that
+ * does not fit.
  */
-export function selectExportSnapshots(
-	rows: readonly Snapshot[],
+export async function addExportSnapshots(
+	store: Pick<IDBPObjectStore<Schema, StoreNames<Schema>[], typeof snapshotsStore>, 'index'>,
+	encoder: Pick<BackupEncoder, 'add'>,
 	budget = EXPORT_SNAPSHOT_BYTES
-): Snapshot[] {
-	const newest = [...rows].sort(newestFirst);
-	const kept: Snapshot[] = [];
+): Promise<void> {
+	encoder.add(snapshotsStore, []);
 	let bytes = 0;
-	for (const row of newest) {
-		if (bytes + row.bytes.length > budget) break;
-		kept.push(row);
+	for (
+		let cursor = await store.index('at').openCursor(null, 'prev');
+		cursor;
+		cursor = await cursor.continue()
+	) {
+		const row = cursor.value;
+		if (bytes + row.bytes.length > budget) {
+			if (bytes) return;
+			throw new Error(
+				'Recovery snapshots exceed the export budget; erase old copies in Settings first.'
+			);
+		}
 		bytes += row.bytes.length;
+		encoder.add(snapshotsStore, [row]);
 	}
-	if (newest.length && !kept.length)
-		throw new Error('Recovery snapshots exceed the export budget; erase old copies in Settings first.');
-	return kept;
 }
-import { replaceTrainingData } from './restore';
-import { withStorageWrite } from './write-lock';
 
 /**
- * Read live rows, recovery copies and migration metadata in one consistent transaction.
- * Refuse an unrecognized store rather than silently exporting an incomplete database.
+ * Write live rows, recovery copies and migration metadata of one consistent transaction to a
+ * backup file. Refuse an unrecognized store rather than silently exporting an incomplete
+ * database.
  */
-export async function readBackupSource(
+export async function writeBackup(
 	exportedAt: string,
-	open = openTrainingDB
-): Promise<BackupSource> {
+	open = openTrainingDB,
+	openEncoder: OpenBackupEncoder = backupEncoderInWorker
+): Promise<EncodedBackup> {
 	return withTrainingDB(async (db) => {
 		const known = new Set<string>([...backupStores, ...localOnlyStores]);
 		const unexpected = [...db.objectStoreNames].find((name) => !known.has(name));
 		if (unexpected) throw new Error(`Backup does not support the local store ${unexpected}.`);
-		const tx = db.transaction(backupStores);
-		const [data, snapshots, migrations] = await Promise.all([
-			readAggregateRows(aggregateStores, (name) => tx.objectStore(name).getAll()),
-			tx.objectStore(snapshotsStore).getAll().then((rows) => selectExportSnapshots(rows)),
-			tx.objectStore(migrationsStore).getAll(),
-			tx.done
-		]);
-		return {
-			exportedAt,
-			stores: {
-				...data,
-				[snapshotsStore]: snapshots,
-				[migrationsStore]: migrations
-			}
-		};
+		return encodeRows(openEncoder, exportedAt, async (encoder) => {
+			const tx = db.transaction(backupStores);
+			for (const name of aggregateStores) await addStoreRows(tx.objectStore(name), name, encoder);
+			await addExportSnapshots(tx.objectStore(snapshotsStore), encoder);
+			encoder.add(migrationsStore, await tx.objectStore(migrationsStore).getAll());
+			await tx.done;
+		});
 	}, open);
 }
 
@@ -82,7 +84,7 @@ export async function readBackupSource(
 export function browserBackupStore({
 	open = openTrainingDB,
 	/** Move serialization, checksumming and compression off the UI thread. */
-	encode = (input) => runCodec({ operation: 'backup', input }),
+	openEncoder = backupEncoderInWorker,
 	save = fileSave,
 	/** Offer gzip files in the picker; the worker still checks the actual content. */
 	choose = () => fileOpen({ extensions: ['.gz'], mimeTypes: ['application/gzip'] }),
@@ -92,7 +94,7 @@ export function browserBackupStore({
 }: {
 	open?: typeof openTrainingDB;
 	/** Separate backup serialization from file I/O so a codec failure cannot trigger a download. */
-	encode?: (source: BackupSource) => Promise<EncodedBackup>;
+	openEncoder?: OpenBackupEncoder;
 	/** Hand the encoded response to the browser's save flow, which the user may cancel. */
 	save?: (
 		content: Response,
@@ -109,7 +111,7 @@ export function browserBackupStore({
 		async exportBackup(exportedAt) {
 			try {
 				// Share one encoding between the response body and the size/count receipt.
-				const encoded = readBackupSource(exportedAt, open).then(encode);
+				const encoded = writeBackup(exportedAt, open, openEncoder);
 				const content = new Response(
 					new ReadableStream<Uint8Array<ArrayBuffer>>({
 						/** Let the picker receive a Response now and its single gzip chunk when ready. */
