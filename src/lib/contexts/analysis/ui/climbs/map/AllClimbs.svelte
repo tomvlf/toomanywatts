@@ -2,8 +2,9 @@
 <script lang="ts">
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import type { AtlasClimb } from '../../../application/dto';
-	import { findClimbs, SORTS, TABS, type Find, type SortKey } from './all-climbs';
+	import { findClimbs, TABS, type Find } from './all-climbs';
 	import ClimbRows from './ClimbRows.svelte';
+	import OrderSelect from './OrderSelect.svelte';
 
 	/** Every climb in one list, with search. */
 	let {
@@ -46,15 +47,7 @@
 					</button>
 				{/each}
 			</div>
-			<select
-				aria-label="Order"
-				value={find.sort}
-				onchange={(event) => (find = { ...find, sort: event.currentTarget.value as SortKey })}
-			>
-				{#each Object.entries(SORTS) as [key, [name]] (key)}<option value={key}>
-						{name}
-					</option>{/each}
-			</select>
+			<OrderSelect sort={find.sort} onsort={(sort) => (find = { ...find, sort })} />
 		</div>
 		{#if found.length}
 			<ClimbRows climbs={found} label="All climbs" {onopen} />
@@ -117,12 +110,6 @@
 	.tabs [aria-pressed='true'] {
 		background: var(--color-text);
 		color: var(--color-surface);
-	}
-	select {
-		border: 0;
-		border-radius: 99px;
-		background: var(--color-surface-sunken);
-		font-weight: 600;
 	}
 	p {
 		padding: 1.5rem 0;

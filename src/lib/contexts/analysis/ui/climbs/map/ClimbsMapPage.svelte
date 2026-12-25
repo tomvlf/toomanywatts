@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts" module>
 	import type { MapView } from '../../map/viewport';
-	import type { Find } from './all-climbs';
+	import type { Find, SortKey } from './all-climbs';
 	import type { PanelSize } from './ClimbPanel.svelte';
 
 	/**
@@ -12,6 +12,7 @@
 		view: MapView | null;
 		place: string | null;
 		size: PanelSize;
+		order: SortKey | null;
 		find: Find | null;
 	}> | null = null;
 </script>
@@ -35,12 +36,14 @@
 	import ClimbSheet from './ClimbSheet.svelte';
 	import ClimbsCanvas from './ClimbsCanvas.svelte';
 	import { climbsIn, type Free } from './marks';
+	import OrderSelect from './OrderSelect.svelte';
 	import PlaceBar from './PlaceBar.svelte';
 	import { countHere, riddenOf } from './words';
 
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 
 	const EVERYWHERE = 'everywhere';
+	const isRidden = ({ rides }: AtlasClimb) => rides > 0;
 	const PLACES = 8;
 
 	let atlas = $state.raw<ClimbAtlas | null>(null);
@@ -67,6 +70,8 @@
 	let looking = $state.raw<{ view: MapView; size: MapSize } | null>(null);
 	let pointed = $state<string | null>(null);
 	let find = $state.raw<Find | null>(null);
+	/** The order chosen for the list over the map; null until the athlete picks one. */
+	let order = $state<SortKey | null>(null);
 
 	const climbs = $derived(atlas?.climbs ?? []);
 	const areas = $derived(atlas?.areas ?? []);
@@ -89,19 +94,17 @@
 						right: width - 158,
 						bottom: height - Math.min(panelHeight, height * 0.5) - 20
 					};
-	const listed = $derived.by(() => {
-		if (area)
-			return sortClimbs(
-				climbs.filter((climb) => climb.area?.id === area.id),
-				'often'
-			);
-		if (place === EVERYWHERE) return sortClimbs(climbs, 'often');
+	const inView = $derived.by(() => {
+		if (area) return climbs.filter((climb) => climb.area?.id === area.id);
+		if (place === EVERYWHERE) return climbs;
 		if (!looking) return [];
 		const { left, top, right, bottom } = free(looking.size);
 		// A top just outside still has its name or road in view.
 		const around = { left: left - 25, top: top - 30, right: right + 130, bottom: bottom + 25 };
-		return sortClimbs(climbsIn(climbs, looking.view, looking.size, around), 'often');
+		return climbsIn(climbs, looking.view, looking.size, around);
 	});
+	const sort = $derived(order ?? (climbs.some(isRidden) ? 'often' : 'high'));
+	const listed = $derived(sortClimbs(inView, sort));
 	const title = $derived(
 		!atlas
 			? 'Climbs'
@@ -128,7 +131,6 @@
 		const box = boxOf(to === EVERYWHERE ? climbs : climbs.filter((climb) => climb.area?.id === to));
 		if (box) map?.show(box);
 	}
-	const isRidden = ({ rides }: AtlasClimb) => rides > 0;
 	/** The map still stands where it opened: the athlete has not moved it or picked a place. */
 	let untouched = false;
 	/** Where the athlete rides; else on their climbs outside every area; else everything. */
@@ -180,14 +182,15 @@
 		if (started) return;
 		started = true;
 		if (type === 'popstate' && left) {
-			({ place, size, find } = left);
+			({ place, size, order, find } = left);
 			resume = left.view;
 		}
 		left = null;
 		void load();
 	});
 	beforeNavigate(({ to }) => {
-		if (to && to.route.id !== '/climbs') left = { view: looking?.view ?? null, place, size, find };
+		if (to && to.route.id !== '/climbs')
+			left = { view: looking?.view ?? null, place, size, order, find };
 	});
 	onMount(() => {
 		const off = bus.on('AnalysisQueueDrained', () => void load());
@@ -278,6 +281,9 @@
 				<p>Connect once to load all climbs</p>
 				<button type="button" class="go quiet" onclick={load}>Try again</button>
 			</div>
+		{/if}
+		{#if listed.length > 1}
+			<div class="order"><OrderSelect {sort} onsort={(key) => (order = key)} /></div>
 		{/if}
 		<ClimbRows
 			climbs={listed}
@@ -372,6 +378,10 @@
 	}
 	.notice p {
 		margin: 0;
+	}
+	/* Room for the focus ring, which the list would cut off. */
+	.order {
+		padding-block: 6px 0.5rem;
 	}
 	.all-places {
 		margin: 0;

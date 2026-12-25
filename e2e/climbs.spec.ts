@@ -225,6 +225,26 @@ test('places, search and one climb: Back undoes one step at a time', async ({ pa
 	await expect(place).toHaveAttribute('aria-pressed', 'false');
 	await expect(title).toHaveText(/climbs? here$/);
 
+	// The list over the map takes another order, and keeps it for another place.
+	const order = page
+		.getByRole('region', { name: 'Climbs on the map' })
+		.getByRole('combobox', { name: 'Order' });
+	const first = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('listitem').first();
+	await page.getByRole('button', { name: 'Everywhere' }).click();
+	await expect(order).toHaveValue('high');
+	const highest = await first.textContent();
+	await order.selectOption('A to Z');
+	await expect(first).not.toHaveText(highest!);
+	await place.click();
+	await expect(title).toHaveText('Mallorca');
+	await expect(order).toHaveValue('name');
+	const names = await page
+		.getByRole('list', { name: 'Climbs on the map' })
+		.locator('strong')
+		.allTextContents();
+	expect(names.length).toBeGreaterThan(1);
+	expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
+
 	await page.getByRole('button', { name: 'Search climbs' }).click();
 	const all = page.getByRole('dialog', { name: 'All climbs' });
 	await all.getByRole('searchbox').fill('sa calobra');
