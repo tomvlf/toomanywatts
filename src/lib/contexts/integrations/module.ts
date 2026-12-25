@@ -10,11 +10,13 @@ import type {
 	FitEncoder,
 	IntervalsGateway,
 	MorningReadings,
+	PastWeights,
 	RideInProgress,
 	SyncStatusStore,
 	UploadCandidates,
 	UploadLedger,
-	UploadSourceReader
+	UploadSourceReader,
+	WeightImportStore
 } from './domain/ports';
 import { SyncIntervals } from './application/use-cases/SyncIntervals';
 import { ConnectIntervals, DisconnectIntervals } from './application/use-cases/ConnectIntervals';
@@ -24,6 +26,7 @@ import { ImportHistory } from './application/use-cases/ImportHistory';
 import { readImportStatus } from './application/queries/history';
 import { RefreshPlannedWorkouts } from './application/use-cases/RefreshPlannedWorkouts';
 import { ImportThresholds } from './application/use-cases/ImportThresholds';
+import { ImportPastWeights } from './application/use-cases/ImportPastWeights';
 import { ImportWellness } from './application/use-cases/ImportWellness';
 import { readPlannedWorkouts } from './application/queries/planned';
 
@@ -47,6 +50,9 @@ export type IntegrationsDeps = Readonly<{
 	candidates: UploadCandidates;
 	/** Analysis's morning readings, filled from Intervals.icu wellness. */
 	morning: MorningReadings;
+	/** Analysis's dated weights, for the days before this app knew one. */
+	pastWeights: PastWeights;
+	weightImport: WeightImportStore;
 }>;
 
 /** Compose the Intervals.icu operations pages call; adapters stay behind the ports. */
@@ -56,6 +62,7 @@ export function integrations(deps: IntegrationsDeps) {
 	const importThresholds = ImportThresholds(deps);
 	const upload = UploadActivity(deps);
 	const importWellness = ImportWellness(deps);
+	const importPastWeights = ImportPastWeights(deps);
 	return {
 		connect: ConnectIntervals(deps),
 		disconnect: DisconnectIntervals(deps),
@@ -69,11 +76,12 @@ export function integrations(deps: IntegrationsDeps) {
 		importThresholds,
 		/** Background sync; composition decides when, the use case decides whether. */
 		importWellness,
+		importPastWeights,
 		sync: SyncIntervals(deps, {
 			importHistory,
 			refreshPlanned,
 			importThresholds,
-			more: [importWellness],
+			more: [importWellness, importPastWeights],
 			upload
 		}),
 		syncStatus: () => deps.status.read()

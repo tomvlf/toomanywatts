@@ -7,9 +7,11 @@ import type {
 	ImportStateStore,
 	PlannedStore,
 	SyncStatusStore,
-	UploadLedger
+	UploadLedger,
+	WeightImportStore
 } from '../../domain/ports';
 import type { SyncStatus } from '../../domain/sync';
+import type { WeightImport } from '../../domain/weights';
 import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
 
 /**
@@ -21,6 +23,7 @@ export const UPLOADS_KEY = 'tmw.intervals.uploads';
 export const IMPORT_KEY = 'tmw.intervals.import';
 export const PLANNED_KEY = 'tmw.intervals.planned';
 export const SYNC_KEY = 'tmw.intervals.sync';
+export const WEIGHTS_KEY = 'tmw.intervals.weights';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -217,5 +220,21 @@ export function localSyncStatus(
 	return {
 		read: () => readJson(storage, SYNC_KEY, parseSyncStatus),
 		write: (status) => writeJson(storage, SYNC_KEY, status)
+	};
+}
+
+function parseWeightImport(raw: unknown): WeightImport | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const { athleteId, connectedAt } = raw as Record<string, unknown>;
+	return text(athleteId) && time(connectedAt) ? { athleteId, connectedAt } : null;
+}
+
+/** Which connection brought in its older weights; a damaged entry fetches them again. */
+export function localWeightImport(
+	storage: () => Storage | undefined = browserStorage
+): WeightImportStore {
+	return {
+		read: () => readJson(storage, WEIGHTS_KEY, parseWeightImport),
+		write: (done) => writeJson(storage, WEIGHTS_KEY, done)
 	};
 }

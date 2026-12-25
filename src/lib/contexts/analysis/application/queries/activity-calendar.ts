@@ -3,7 +3,7 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isActivityKind, kindLabel, type ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
-import { bodyWeightAt, type ThresholdEntry } from '../../domain/thresholds';
+import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
 import {
 	loadGap,
 	type CalendarActivity,
@@ -90,6 +90,8 @@ export const readActivityCalendar =
 				repo.list(),
 				options.thresholds?.list() ?? ([] as ThresholdEntry[])
 			]);
+			// Sorted once: years of weights times thousands of activities adds up.
+			const weights = weighedEntries(entries);
 			const items = records.map((record): ActivityListItemDto => {
 				const sport = sportId(record.sport);
 				const known = getSport(sport, registry);
@@ -101,7 +103,9 @@ export const readActivityCalendar =
 				)?.value;
 				const recordedAt = record.recordedAt ?? null;
 				const weight =
-					best != null && recordedAt !== null ? bodyWeightAt(entries, recordedAt) : null;
+					best != null && recordedAt !== null
+						? (weights.find((entry) => entry.effectiveFrom <= recordedAt)?.weightKg ?? null)
+						: null;
 				return {
 					id: record.id,
 					name: record.name?.trim() || null,

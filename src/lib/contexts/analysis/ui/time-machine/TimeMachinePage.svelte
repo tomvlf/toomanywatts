@@ -117,6 +117,10 @@
 		if (now.curve === null) return threshold;
 		return watts && now.weightKg === null ? 'Add your weight' : null;
 	});
+	/** Only the weight keeps the other day off the road, so an older one brings it back. */
+	const olderWeight = $derived(
+		tab === 'road' && watts && !missing && then?.curve != null && then.weightKg === null
+	);
 
 	/* ---- choosing ---- */
 	function chooseSport(id: SportId) {
@@ -266,6 +270,9 @@
 						/>
 					{/if}
 					{#if missing}<a class="missing" href={resolve('/athlete')}>{missing}</a>{/if}
+					{#if olderWeight}
+						<a class="missing older" href={resolve('/athlete')}>Add an older weight</a>
+					{/if}
 				</div>
 			</div>
 			<div class="pick">
@@ -459,6 +466,15 @@
 		translate: -50% -50%;
 		white-space: nowrap;
 	}
+	/* On the other day's side, at the foot of the road: just above the row of places. */
+	.older {
+		top: auto;
+		bottom: calc(44px + 1.8rem);
+		right: var(--pad);
+		left: auto;
+		translate: none;
+		padding-inline: 1rem;
+	}
 	.state {
 		margin: 2rem var(--pad);
 		font-size: 1.0625rem;
@@ -516,6 +532,15 @@
 		/* Two times with hours fit side by side in what the choices leave. */
 		dd {
 			font-size: clamp(2.25rem, (100cqw - 23rem) * 0.112, 5.5rem);
+		}
+	}
+	/* With room beside the name it stands right under the score it is about. */
+	@media (min-height: 481px) {
+		@container time (min-width: 43.25rem) {
+			.older {
+				top: 1.25rem;
+				bottom: auto;
+			}
 		}
 	}
 	/* A small phone: less air, so the three days stay in sight. */

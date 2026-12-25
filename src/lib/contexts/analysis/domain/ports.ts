@@ -328,6 +328,14 @@ export interface SessionEffortWriter {
 export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 	/** Insert or replace the entry for its sport and date. */
 	save(entry: ThresholdEntry): Promise<Result<void>>;
+	/**
+	 * Read and rewrite several entries in one transaction, so no other save falls between. A
+	 * change that returns null leaves that entry alone. Returns how many were written.
+	 */
+	update(
+		ids: readonly ID[],
+		change: (stored: ThresholdEntry | undefined, id: ID) => ThresholdEntry | null
+	): Promise<Result<number>>;
 	/** Delete one entry; false means no such entry exists. */
 	remove(id: ID): Promise<Result<boolean>>;
 }

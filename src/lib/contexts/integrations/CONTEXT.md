@@ -52,11 +52,18 @@ detection and MorningReadingsRecorded apply). The subjective fields (soreness, f
 mood) are never requested: Intervals.icu documents no scale for them. It runs only within
 SyncIntervals; a failure is the sync's to report, never retried silently.
 
+ImportPastWeights: the wellness `weight` of the last ten years, one request a year, once per
+connection (`tmw.intervals.weights` holds the athlete ID and when they connected; connecting again
+fetches them again). Kept are the first weighing, a changed weight at least a week after the last one
+kept, and the newest, each on its own day, in one batch through Analysis's RecordPastWeights: a day that has
+a weight keeps it, and no activity is analyzed again. Nothing is saved before every year is in. It
+runs only within SyncIntervals; ImportThresholds keeps the current weight up to date.
+
 SyncIntervals (background, with a saved key): runs when the app is idle after start, when the
 device is back online, every 15 minutes while open (a run is due once an hour, 5 minutes after a
 failure) and right after connecting. It skips during a ride, a local import or offline. In order:
 ImportHistory from the saved import's first day (the last 7 days if none), RefreshPlannedWorkouts,
-ImportThresholds, ImportWellness, then UploadActivity for every activity recorded here (it has a Riding session;
+ImportThresholds, ImportWellness, ImportPastWeights, then UploadActivity for every activity recorded here (it has a Riding session;
 imports have none) since the key was saved that the UploadLedger lacks for this athlete. A ride
 that starts ends the run before its next request. The first failure ends the run and is kept in
 SyncStatus (localStorage `tmw.intervals.sync`) for Settings; a refused key stops syncing until
@@ -65,10 +72,10 @@ the athlete connects again.
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
   IntervalsHistoryImported IntervalsPlannedRefreshed IntervalsSynced
 - Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
-  RefreshPlannedWorkouts ImportThresholds ImportWellness SyncIntervals
+  RefreshPlannedWorkouts ImportThresholds ImportWellness ImportPastWeights SyncIntervals
 - Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder MorningReadings
   ImportStateStore ActivityImporter PlannedStore RideThresholds RideInProgress Clock
-  SyncStatusStore UploadCandidates
+  SyncStatusStore UploadCandidates PastWeights WeightImportStore
 
 ## Do not
 

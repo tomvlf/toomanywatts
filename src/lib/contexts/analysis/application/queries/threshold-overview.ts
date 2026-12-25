@@ -144,11 +144,13 @@ export const readThresholdOverview =
 		});
 	};
 
+const VALUES = ['ftp', 'paceSeconds', 'hr', 'weightKg'] as const;
+
 /** What saving one entry would do, shown before the athlete saves it. */
 export type ThresholdPreview = Readonly<{
 	/** The entry on the same date that saving replaces as a whole; null when none. */
 	replaces: ThresholdEntry | null;
-	/** UTC midnight of the next newer entry, which takes over from that date; null when none. */
+	/** UTC midnight of the next newer entry with one of these values, which takes over; null when none. */
 	nextFrom: number | null;
 	/** Activities of the sport from that date on whose load is recalculated. */
 	rescored: number;
@@ -187,7 +189,12 @@ export const previewThresholdEntry =
 		}
 		const own = entries.filter((item) => sportId(item.sport) === entry.sport);
 		const next = own
-			.filter((item) => item.effectiveFrom > entry.effectiveFrom)
+			.filter(
+				(item) =>
+					item.effectiveFrom > entry.effectiveFrom &&
+					// A later weight does not end an FTP, nor the other way round.
+					VALUES.some((field) => entry[field] != null && item[field] != null)
+			)
 			.reduce((min, item) => Math.min(min, item.effectiveFrom), Infinity);
 		const rescored = rows.filter(
 			(row) =>

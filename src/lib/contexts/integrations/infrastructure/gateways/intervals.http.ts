@@ -7,6 +7,7 @@ import {
 	parseActivities,
 	parseAthlete,
 	parseLatestWeight,
+	parseWeights,
 	parseWellness,
 	parsePlannedWorkouts,
 	parseRideFtp,
@@ -161,6 +162,10 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		latestWeight(connection, oldest, newest) {
 			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
 			return readJson(connection, `/wellness?${query}`, parseLatestWeight);
+		},
+		weights(connection, oldest, newest) {
+			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
+			return readJson(connection, `/wellness?${query}`, parseWeights);
 		},
 		wellness(connection, oldest, newest) {
 			const query = new URLSearchParams({

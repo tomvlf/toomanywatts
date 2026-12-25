@@ -39,6 +39,10 @@ import {
 	RecordThresholdEntry,
 	type ThresholdEntryInput
 } from './contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
+import {
+	RecordPastWeights,
+	type PastWeight
+} from './contexts/analysis/application/use-cases/thresholds/RecordPastWeights';
 import { EditThreshold } from './contexts/analysis/application/use-cases/thresholds/EditThreshold';
 import {
 	EstimateFtpHistory,
@@ -780,6 +784,7 @@ async function compose() {
 	const declareCoverage = DeclareRecordingCoverage(coverage, container.clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, container.clock, bus);
+	const recordPastWeights = RecordPastWeights(thresholds, container.clock, bus);
 	const recordEstimatedPace = RecordEstimatedPace(thresholds, container.clock, bus);
 	const recordEstimatedHr = RecordEstimatedHr(thresholds, container.clock, bus);
 	const ftpEstimation = {
@@ -1270,6 +1275,8 @@ async function compose() {
 			container.clock
 		),
 		recordThresholdEntry: (input: ThresholdEntryInput) => recordThreshold(input),
+		/** Add weights of earlier days from a connected service; a day with a weight keeps it. */
+		recordPastWeights: (weights: readonly PastWeight[]) => recordPastWeights(weights),
 		/** Set or clear one value on one date; the date's other values stay. */
 		editThreshold: EditThreshold(thresholds, container.clock, bus),
 		/** Threshold pace from critical speed or a chosen 30-minute test; nothing saved. */
@@ -1492,6 +1499,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 					readBodyWeight: async (at) => (await application()).readBodyWeightAt(at),
 					record: async (input) => (await application()).recordThresholdEntry(input)
 				}),
+				pastWeights: {
+					record: async (weights) => (await application()).recordPastWeights(weights)
+				},
+				weightImport: local.localWeightImport(),
 				bus,
 				clock,
 				riding: () => rideInProgress
