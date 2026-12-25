@@ -71,10 +71,6 @@
 	}
 </script>
 
-<svelte:head>
-	<title>Library</title>
-</svelte:head>
-
 {#snippet tools()}
 	<h1>Library</h1>
 	<div class="tools">

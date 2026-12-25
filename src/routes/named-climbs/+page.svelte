@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { application, bus } from '$lib/composition';
 	import type { NamedClimbSummaryDto } from '$lib/contexts/analysis/application/dto';
@@ -55,7 +56,7 @@
 </script>
 
 <div class="named-climbs-page">
-	<a href={resolve('/climbs')}>All climbs</a>
+	<BackButton href={resolve('/climbs')} />
 	<h1 class="visually-hidden">Named climbs</h1>
 	{#if result === null}
 		<p role="status">Loading…</p>

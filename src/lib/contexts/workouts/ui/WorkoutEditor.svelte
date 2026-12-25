@@ -41,7 +41,8 @@
 				error = result.error;
 				return;
 			}
-			await goto(resolve('/workout/[id]', { id: result.value.id }));
+			// In the editor's place: Back from the saved workout must not open an empty editor.
+			await goto(resolve('/workout/[id]', { id: result.value.id }), { replace: true });
 		} catch (reason) {
 			error = String(reason);
 		} finally {

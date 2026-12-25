@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { closeSheetOnBack } from '$lib/ui/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
@@ -47,7 +48,10 @@
 	const choices = new StartChoices(session);
 	const unsaved = new UnsavedRides(session, openActivity);
 	onMount(() => unsaved.load());
-	beforeNavigate((navigation) => session.guard(navigation));
+	// Back closes an open sheet first; only then does it ask about the ride.
+	beforeNavigate((navigation) => {
+		if (!closeSheetOnBack(navigation)) session.guard(navigation);
+	});
 	// A pending start can outlive navigation; the session checks for that after each step.
 	onDestroy(() => session.dispose());
 	// Focus view by default during a session; "App" shows the app navigation again.

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application, bus } from '$lib/composition';
@@ -51,7 +52,7 @@
 </script>
 
 <div class="named-climb-detail">
-	<a href={resolve('/named-climbs')}>Named climbs</a>
+	<BackButton href={resolve('/named-climbs')} />
 	{#if detail === null}
 		<p role="status">Loading named climb...</p>
 	{:else if !detail.ok}
