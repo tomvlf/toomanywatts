@@ -44,4 +44,4 @@ flowchart LR
 
 ## Required reading
 
-- UI changes: [docs/DESIGN.md](docs/DESIGN.md) (seven design rules and the PR self-check).
+- UI changes, including any new page, link or sheet: [docs/DESIGN.md](docs/DESIGN.md) (the look, getting around, seven design rules and the PR self-check).

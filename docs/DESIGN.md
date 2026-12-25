@@ -1,10 +1,11 @@
 # Too Many Watts design rules
 
-"The look" says what a Too Many Watts page looks like. The seven rules after it say how a page is
-laid out, discloses detail, behaves offline, works mid-ride, asks for permissions, draws charts and
-speaks. Every new page follows both. So does a page that is redesigned. A small change to a page that
-still has the older look follows the seven rules and leaves its layout alone: a page is redesigned
-whole or not at all.
+"The look" says what a Too Many Watts page looks like. "Getting around" says where a page goes in the
+menu and what Back does. The seven rules after them say how a page is laid out, discloses detail,
+behaves offline, works mid-ride, asks for permissions, draws charts and speaks. Every new page follows
+all three. So does a page that is redesigned. A small change to a page that still has the older look
+follows "Getting around" and the seven rules and leaves its layout alone: a page is redesigned whole or
+not at all.
 
 Scope and precedence:
 
@@ -160,6 +161,64 @@ Only what floats has a shadow. No borders round cards, no gradients as decoratio
 Before you show it, photograph it at 390 x 844, 360 x 640 and 1392 x 850, in a light and a dark scheme, with full,
 little and no data, and lay it beside the three pages above.
 
+## Getting around
+
+**Rule.** Five tabs lead to every page, one tap opens a tab, and Back always returns to where the rider was.
+Every screen shows which tab it belongs to.
+
+**Why.** People use a menu they can see far more than a hidden one, and they expect Back to undo their last
+step: close the sheet, or return to the same place in the list. A page that loses the place or marks no
+tab makes them start again from Home.
+
+**The menu.** It is defined once, in `src/lib/contexts/app-shell/ui/nav.ts`, and takes three forms:
+
+| Window         | Form                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Under 700 px   | A bar at the bottom: Home, Coach, the big round Train button, Activities, Athlete           |
+| 700 to 1099 px | The same five in a narrow rail on the left, also on a phone on its side                     |
+| From 1100 px   | A sidebar that links every page directly, with no Train button and no switch above the page |
+
+- Coach, Activities and Athlete hold several pages. Below 1100 px a switch above the page leads to the others
+  (`PageSwitch.svelte`), with a round button for a page that is used less (Chat, Settings).
+- Train opens a sheet: today's session if there is one, Free ride, Library.
+- During a ride the menu is gone (`setRideFocus`, rule 4).
+
+**Where a new screen goes**
+
+1. If it answers the same question as an existing page, it is a sheet or a row there (rule 2), not a page.
+2. If a rider opens it for its own sake, it is a page in the tab it is closest to. Add it to `PAGES` and to that
+   tab in `NAV_GROUPS`, with an icon in `NavIcon.svelte`. That puts it in the switch and the sidebar.
+3. If it shows one thing from a list (a ride, a climb, a workout), it is a detail page. Keep it out of the menu.
+   Its tab stays marked when its address starts with that of the list (`/climbs/[id]`); otherwise add the address to
+   `BELONGS`.
+4. Every page gets a name in `page-titles.ts`. Its test fails when a route has none.
+
+**Do**
+
+- Give a detail page `src/lib/ui/BackButton.svelte`, top left, with the page it belongs to as `href`: that is where
+  it goes when the rider came from outside the app. Nothing else on the page leads back.
+- Let the layout handle Back in sheets. It closes any open modal `<dialog>` before it leaves the page. Only a dialog
+  that the address opens (`/settings#devices`) carries `data-in-address`.
+- Return a list exactly as it was. The layout restores the scroll position; filters, sort order and the number of
+  rows shown go into a `snapshot` (see `ActivitiesPage.svelte`).
+- Replace the address instead of adding to the history when the rider changes a view or steps to the next item
+  (`goto` with `replace: true`, `data-sveltekit-replacestate` on a link). One Back then leaves.
+- Use one name for a page in the menu, the browser title and links to it. Every menu item has its name in
+  words. A round button has an icon only, so it needs an `aria-label`.
+- Use real links for pages and buttons for actions, so a page can open in a new tab.
+- Keep fixed and sticky parts clear of the menu: use `--sidebar-width` and `--switch-height` from base.css.
+
+**Don't**
+
+- Add a sixth tab, a More tab, a hamburger menu, tabs the rider can arrange, or a bar that hides on scroll.
+- Build a second menu inside a page, or a switch within the switch.
+- Put the name of a ride, climb or place in a page title, or a search text in the address. Browsers can sync
+  their history (AGENTS.md, constraint 1).
+- Leave a page without a fixed way in. A link in a list or card that can be empty does not count.
+
+Changing the tabs themselves is the owner's decision. The owner chose this menu from four clickable
+prototypes (`docs/prototypes/navigation/`, number 3).
+
 ## 1. Page anatomy
 
 **Rule.** Every page answers one question, with one picture. The answer stands in words and at most
@@ -206,8 +265,6 @@ deep. Advanced features live on secondary screens.
   the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
   returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this. Use it instead of writing
   another one.
-- Give a page that is not in the navigation `src/lib/ui/BackButton.svelte`, top left, and nothing else that
-  leads back. A sheet needs no code for Back: the layout closes it.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
@@ -602,16 +659,16 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 
 ## Rules by context
 
-| Context                | Surfaces                                                                                                                            | Rules that matter most                                                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                         |
-| riding (via app-shell) | `/player` (The record)                                                                                                              | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                               |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                       |
-| analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                           |
-| coaching               | `/coach` (Pull the road), plan and session review                                                                                   | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                                               |
-| ai-chat                | `/chat`, advisor panels                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                  |
-| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                           | the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
+| Context                | Surfaces                                                                                                                            | Rules that matter most                                                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
+| riding (via app-shell) | `/player` (The record)                                                                                                              | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
+| analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
+| coaching               | `/coach` (Pull the road), plan and session review                                                                                   | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                                                               |
+| ai-chat                | `/chat`, advisor panels                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
+| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                           | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.
@@ -626,6 +683,7 @@ does not apply.
 ### DESIGN.md self-check
 
 - [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own world, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
+- [ ] Getting around (new page, link or sheet): in a tab or marked under one (`nav.ts`), has a page title; Back closes the sheet, then returns to the same place; checked at 390, 844 and 1392 px wide
 - [ ] 1 Anatomy: one question, answered in words and at most three numbers on the first screen; list or table with the same data behind it
 - [ ] 2 Disclosure: the rest in rows and sheets (filters in the customize drawer); nothing critical more than one level deep
 - [ ] 3 Offline: stale/offline/syncing/error states shown in text; `--` for missing values; no zero-fill or premature success
@@ -640,6 +698,14 @@ Accessibility and budget claims in the checklist are backed by the existing chec
 the mocked browser flow under `e2e/` for UI changes) and by manual keyboard and reduced-motion passes.
 
 ## Sources
+
+Navigation:
+
+- https://www.nngroup.com/articles/hamburger-menus/
+- https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns
+- https://developer.apple.com/design/human-interface-guidelines/tab-bars.md
+- https://baymard.com/blog/back-button-expectations
+- https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html
 
 Progressive disclosure and dashboards:
 
