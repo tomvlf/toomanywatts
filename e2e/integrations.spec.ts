@@ -78,7 +78,12 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 				headers: cors,
 				json: url.searchParams.get('fields')?.includes('hrv')
 					? [{ id: url.searchParams.get('newest'), restingHR: 47, hrv: 64, sleepSecs: 26_100 }]
-					: [{ id: url.searchParams.get('newest'), weight: 70.4 }]
+					: [
+							{
+								id: url.searchParams.get('newest'),
+								weight: url.searchParams.get('newest') === localToday() ? 70.4 : 74
+							}
+						]
 			});
 		if (url.pathname === '/api/v1/activity/r1/fit-file')
 			return route.fulfill({ headers: cors, body: ride, contentType: 'application/octet-stream' });
@@ -89,13 +94,24 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 	return sent;
 }
 
-/** The sync that connecting starts has fetched thresholds, weight and wellness. */
+/** The sync that connecting starts has fetched thresholds, wellness and ten years of weights. */
 async function synced(sent: Request[]) {
 	await expect
 		.poll(
 			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/wellness')).length
 		)
-		.toBe(2);
+		.toBe(12);
+}
+
+/** A background sync finished without a failure at or after this moment. */
+async function syncFinished(page: Page, since: number) {
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => JSON.parse(localStorage.getItem('tmw.intervals.sync') ?? '{}').lastOkAt ?? 0
+			)
+		)
+		.toBeGreaterThanOrEqual(since);
 }
 
 test('connect with a key, upload one chosen ride, then disconnect', async ({ page }) => {
@@ -216,6 +232,8 @@ test('a saved key syncs in the background and uploads only rides recorded here',
 				sleepScore: null
 			})
 		]);
+	// Let that sync finish first: an hour passing mid-request would time it out.
+	await syncFinished(page, connectAt.getTime());
 	await page.clock.fastForward('01:01:00');
 	await expect
 		.poll(() =>
@@ -225,6 +243,8 @@ test('a saved key syncs in the background and uploads only rides recorded here',
 		)
 		.toEqual(['toomanywatts:cockpit-ride']);
 	expect(sent.every((request) => !request.url().includes('test-key'))).toBe(true);
+	// Leaving the page before the upload is answered would count as a failed sync.
+	await syncFinished(page, connectAt.getTime() + 3_600_000);
 	await page.reload();
 	await expect(card.getByRole('definition').filter({ hasText: /Dec/ }).last()).toBeVisible();
 	await expect(card.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
@@ -343,4 +363,13 @@ test('FTP and weight arrive as dated thresholds with the first sync, then read a
 	await expect(thresholds.getByRole('status')).toContainText(
 		'FTP 265 W is already in your thresholds. Weight 70.4 kg is already in your thresholds.'
 	);
+	// The older weights came along on their own days, and today's stays the current one.
+	await page.goto('/athlete');
+	await page
+		.getByRole('button', { name: /Body weight|kg/ })
+		.first()
+		.click();
+	const sheet = page.getByRole('dialog', { name: 'Body weight' });
+	await expect(sheet.getByRole('textbox', { name: 'Body weight' })).toHaveValue('70.4');
+	await expect(sheet.getByRole('listitem').filter({ hasText: '74.0 kg' })).not.toHaveCount(0);
 });

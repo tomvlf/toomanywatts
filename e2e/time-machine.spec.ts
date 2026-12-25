@@ -160,6 +160,55 @@ test('a ride without a weight asks for it, and one without FTP for that', async 
 	await expect(page.getByRole('link', { name: 'Add your weight' })).toHaveCount(0);
 });
 
+test('a day before the first weight asks for an older one', async ({ page }) => {
+	const late = thresholds(false).map((entry) =>
+		entry.id === 'ride:2026-10-18' ? { ...entry, weightKg: 72.6 } : entry
+	);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page, { recordings: recordings(), thresholds: late });
+	const link = page.getByRole('link', { name: 'Add an older weight' });
+	await expect(link).toHaveCount(0);
+	await tab(page, 'Climbs').click();
+	await expect(score(page)).toHaveText([/^1:\d\d:\d\d$/, '--']);
+	await expect(link).toHaveAttribute('href', '/athlete');
+	// It covers neither the name nor today's rider, on any screen.
+	await quick(page, 'Col du Galibier').click();
+	for (const [width, height] of [
+		[360, 640],
+		[390, 844],
+		[844, 390],
+		[1392, 850]
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await expect
+			.poll(async () => {
+				const pill = (await link.boundingBox())!;
+				const others = [page.locator('.land .name b'), page.locator('.land .rider.now')];
+				const boxes = await Promise.all(others.map((other) => other.boundingBox()));
+				return boxes.some(
+					(box) =>
+						!box ||
+						(pill.x < box.x + box.width &&
+							box.x < pill.x + pill.width &&
+							pill.y < box.y + box.height &&
+							box.y < pill.y + pill.height)
+				);
+			})
+			.toBe(false);
+	}
+	await expect(page.getByRole('link', { name: 'Add your weight' })).toHaveCount(0);
+	await quick(page, 'Month ago').click();
+	await expect(score(page)).toHaveText([/^1:\d\d:\d\d$/, /^1:\d\d:\d\d$/]);
+	await expect(link).toHaveCount(0);
+	await quick(page, 'Year ago').click();
+	await tab(page, 'How long').click();
+	await expect(link).toHaveCount(0);
+	// Races need no weight.
+	await tab(page, 'Climbs').click();
+	await page.getByRole('radio', { name: 'Run' }).check({ force: true });
+	await expect(link).toHaveCount(0);
+});
+
 test('without FTP or long efforts the numbers stay, and the rest asks for the FTP', async ({
 	page
 }) => {

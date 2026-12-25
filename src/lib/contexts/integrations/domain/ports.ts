@@ -8,6 +8,7 @@ import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { DatedThreshold } from './thresholds';
 import type { SyncStatus } from './sync';
+import type { Weighing, WeightImport } from './weights';
 import type { RemoteWellness } from './wellness';
 
 /** The current time, injected so tests can fix it. */
@@ -57,6 +58,12 @@ export interface IntervalsGateway {
 		oldest: Day,
 		newest: Day
 	): Promise<Result<Readonly<{ day: Day; kg: number }> | null>>;
+	/** Every weighing between two local days, inclusive, in any order. */
+	weights(
+		connection: StoredConnection,
+		oldest: Day,
+		newest: Day
+	): Promise<Result<readonly Weighing[]>>;
 	/** Overnight values (resting HR, HRV, sleep) per day between two local days, inclusive. */
 	wellness(
 		connection: StoredConnection,
@@ -93,6 +100,42 @@ export function memoryMorningReadings(newest: Day | null = null) {
 		}
 	};
 	return { readings, recorded };
+}
+
+/** Analysis's dated body weights, filled through its own command; its range checks apply. */
+export interface PastWeights {
+	/** Add weights to days that have none; returns how many days got one. */
+	record(weights: readonly Readonly<{ day: Day; weightKg: number }>[]): Promise<Result<number>>;
+}
+
+/** Which connection already brought in its older weights, beside the link in localStorage. */
+export interface WeightImportStore {
+	read(): Result<WeightImport | null>;
+	write(done: WeightImport): Result<void>;
+}
+
+/** In-memory marker of the older-weights import for tests. */
+export function memoryWeightImport(initial: WeightImport | null = null): WeightImportStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		write(done) {
+			stored = done;
+			return ok(undefined);
+		}
+	};
+}
+
+/** Keep added weights in memory for tests. */
+export function memoryPastWeights() {
+	const recorded: Readonly<{ day: Day; weightKg: number }>[] = [];
+	const weights: PastWeights = {
+		async record(rows) {
+			recorded.push(...rows);
+			return ok(rows.length);
+		}
+	};
+	return { weights, recorded };
 }
 
 /** The last fetched Intervals.icu calendar stretch, in localStorage beside the link. */
@@ -338,6 +381,8 @@ export function scriptedIntervalsGateway(
 		planned?: Result<readonly PlannedWorkout[]>;
 		ftp?: Result<number | null>;
 		weight?: Result<Readonly<{ day: Day; kg: number }> | null>;
+		/** Weighings; a request gets those between its days. */
+		weights?: Result<readonly Weighing[]>;
 		wellness?: Result<readonly RemoteWellness[]>;
 	} = {}
 ) {
@@ -348,6 +393,7 @@ export function scriptedIntervalsGateway(
 		fitFile: string[];
 		planned: [Day, Day][];
 		weight: [Day, Day][];
+		weights: [Day, Day][];
 		wellness: [Day, Day][];
 	} = {
 		athlete: [],
@@ -356,6 +402,7 @@ export function scriptedIntervalsGateway(
 		fitFile: [],
 		planned: [],
 		weight: [],
+		weights: [],
 		wellness: []
 	};
 	const gateway: IntervalsGateway = {
@@ -390,6 +437,12 @@ export function scriptedIntervalsGateway(
 		async latestWeight(_connection, oldest, newest) {
 			calls.weight.push([oldest, newest]);
 			return answers.weight ?? ok(null);
+		},
+		async weights(_connection, oldest, newest) {
+			calls.weights.push([oldest, newest]);
+			const listed = answers.weights ?? ok([]);
+			if (!listed.ok) return listed;
+			return ok(listed.value.filter(({ day }) => day >= oldest && day <= newest));
 		},
 		async wellness(_connection, oldest, newest) {
 			calls.wellness.push([oldest, newest]);

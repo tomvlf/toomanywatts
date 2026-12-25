@@ -176,11 +176,29 @@ describe('localSyncStatus', () => {
 		};
 		expect(store.write(status)).toEqual(ok(undefined));
 		expect(store.read()).toEqual(ok(status));
-		storage.items.set(SYNC_KEY, JSON.stringify({ athleteId: 'i1', lastRunAt: 5, lastOkAt: 9, refused: true }));
+		storage.items.set(
+			SYNC_KEY,
+			JSON.stringify({ athleteId: 'i1', lastRunAt: 5, lastOkAt: 9, refused: true })
+		);
 		expect(store.read()).toEqual(
 			ok({ athleteId: 'i1', lastRunAt: 5, lastOkAt: 9, lastError: null, refused: true })
 		);
 		storage.items.set(SYNC_KEY, JSON.stringify({ lastRunAt: 'x' }));
 		expect(store.read()).toEqual(ok(null));
+	});
+});
+
+describe('localWeightImport', () => {
+	it('round-trips the connection and reads a damaged entry as not done', async () => {
+		const { localWeightImport, WEIGHTS_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localWeightImport(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		expect(store.write({ athleteId: 'i1', connectedAt: 5 })).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok({ athleteId: 'i1', connectedAt: 5 }));
+		for (const bad of [{ athleteId: 'i1' }, { connectedAt: 5 }, 3]) {
+			storage.items.set(WEIGHTS_KEY, JSON.stringify(bad));
+			expect(store.read()).toEqual(ok(null));
+		}
 	});
 });

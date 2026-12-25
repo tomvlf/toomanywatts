@@ -553,7 +553,8 @@ choices stand in a 23 rem column on the left and the picture fills the rest.
 - Climb times, race times and How long are estimates and say so. Their method and every constant are in
   `docs/coach-evidence.md`. Nothing on this page feeds the coach, a plan or a target.
 - A value the app does not know on a day shows `--` and its rider is not drawn: a later threshold or
-  weight is never used for an earlier day. What today lacks is one link away, on Athlete.
+  weight is never used for an earlier day. What today lacks is one link away, on Athlete, and so is an
+  older weight when that alone keeps the other rider off a climb.
 
 ## The record: the ride cockpit
 

@@ -89,6 +89,7 @@
 		document.addEventListener('visibilitychange', onVisible);
 		const stop = [
 			bus.on('ThresholdsChanged', () => void readView()),
+			bus.on('PastWeightsRecorded', () => void readView()),
 			// Imports and changed thresholds are scored in the background; follow the result.
 			bus.on('AnalysisQueueDrained', ({ recordings }) => {
 				if (!recordings) return;

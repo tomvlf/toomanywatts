@@ -83,3 +83,39 @@ it('replaces a same-date threshold entry and removes only an existing one', asyn
 	expect(await thresholds.remove(entry.id)).toEqual(ok(false));
 	expect(await thresholds.get(entry.id)).toBeUndefined();
 });
+
+it('rewrites several threshold entries in one transaction, all or none', async () => {
+	const thresholds = thresholdHistoryRepository();
+	const entry = (day: string, ftp: number) => ({
+		id: `ride:${day}`,
+		sport: 'ride',
+		effectiveFrom: Date.parse(`${day}T00:00:00Z`),
+		ftp,
+		paceSeconds: null,
+		hr: null,
+		enteredAt: 1
+	});
+	const [first, second, third] = [
+		entry('2026-04-01', 250),
+		entry('2026-04-02', 255),
+		entry('2026-04-03', 260)
+	];
+	await thresholds.save(first);
+	await thresholds.save(second);
+	const ids = [first.id, second.id, third.id];
+	expect(
+		await thresholds.update(ids, (stored, id) =>
+			id === second.id ? null : { ...(stored ?? third), weightKg: 70 }
+		)
+	).toEqual(ok(2));
+	expect(await thresholds.get(first.id)).toEqual({ ...first, weightKg: 70 });
+	expect(await thresholds.get(second.id)).toEqual(second);
+	expect(await thresholds.get(third.id)).toEqual({ ...third, weightKg: 70 });
+	const failed = await thresholds.update(ids, (stored, id) => {
+		if (id === third.id) throw new Error('broken');
+		return { ...stored!, weightKg: 99 };
+	});
+	expect(failed.ok).toBe(false);
+	expect((await thresholds.get(first.id))?.weightKg).toBe(70);
+	for (const id of ids) await thresholds.remove(id);
+});

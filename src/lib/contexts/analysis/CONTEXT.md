@@ -36,10 +36,10 @@ morning readings) and the aerobic signals are specified in
 not read the whole file.
 
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-  ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
+  ThresholdsChanged PastWeightsRecorded FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps RecordThresholdEntry EditThreshold RecordEstimatedPace
+  RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps RecordThresholdEntry RecordPastWeights EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams

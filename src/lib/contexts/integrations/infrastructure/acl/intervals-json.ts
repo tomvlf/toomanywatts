@@ -4,6 +4,7 @@ import type { IntervalsAthlete } from '../../domain/model';
 import type { UploadReceipt } from '../../domain/ports';
 import { isDay, type RemoteActivity } from '../../domain/history';
 import type { PlannedWorkout } from '../../domain/planned';
+import type { Weighing } from '../../domain/weights';
 import type { RemoteWellness } from '../../domain/wellness';
 
 /** Intervals.icu IDs arrive as strings ("i1234") or numbers; anything else is malformed. */
@@ -137,16 +138,27 @@ export function parseWellness(body: unknown): Result<RemoteWellness[]> {
 	);
 }
 
-/** `GET /athlete/{id}/wellness`: the newest day (its `id`) with a positive `weight`. */
-export function parseLatestWeight(body: unknown): Result<{ day: string; kg: number } | null> {
+/** `GET /athlete/{id}/wellness` with `weight`: every day (its `id`) with a positive one. */
+export function parseWeights(body: unknown): Result<Weighing[]> {
 	if (!Array.isArray(body)) return err('Intervals.icu sent unreadable wellness data.');
-	let latest: { day: string; kg: number } | null = null;
-	for (const value of body) {
-		const row = record(value);
-		const day = text(row?.id) ?? '';
-		const kg = count(row?.weight);
-		if (!isDay(day) || !kg) continue;
-		if (!latest || day > latest.day) latest = { day, kg };
-	}
-	return ok(latest);
+	return ok(
+		body.flatMap((value) => {
+			const row = record(value);
+			const day = text(row?.id) ?? '';
+			const kg = count(row?.weight);
+			return isDay(day) && kg ? [{ day, kg }] : [];
+		})
+	);
+}
+
+/** The same reply: only its newest weighing. */
+export function parseLatestWeight(body: unknown): Result<Weighing | null> {
+	const weights = parseWeights(body);
+	if (!weights.ok) return weights;
+	return ok(
+		weights.value.reduce<Weighing | null>(
+			(latest, row) => (latest && latest.day >= row.day ? latest : row),
+			null
+		)
+	);
 }

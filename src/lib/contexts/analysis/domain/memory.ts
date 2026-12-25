@@ -152,6 +152,20 @@ export class MemoryThresholdHistoryRepository implements ThresholdHistoryReposit
 		return ok(undefined);
 	}
 
+	async update(
+		ids: readonly ID[],
+		change: (stored: ThresholdEntry | undefined, id: ID) => ThresholdEntry | null
+	): Promise<Result<number>> {
+		let written = 0;
+		for (const id of ids) {
+			const next = change(structuredClone(this.entries.get(id)), id);
+			if (!next) continue;
+			this.entries.set(id, structuredClone(next));
+			written++;
+		}
+		return ok(written);
+	}
+
 	async remove(id: ID): Promise<Result<boolean>> {
 		return ok(this.entries.delete(id));
 	}

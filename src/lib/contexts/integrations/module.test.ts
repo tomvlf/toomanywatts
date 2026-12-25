@@ -10,10 +10,12 @@ import {
 	memoryActivityImporter,
 	memoryImportState,
 	memoryMorningReadings,
+	memoryPastWeights,
 	memoryPlannedStore,
 	memoryRideThresholds,
 	memorySyncStatus,
 	memoryUploadCandidates,
+	memoryWeightImport,
 	scriptedIntervalsGateway
 } from './domain/ports';
 import { integrations } from './module';
@@ -34,7 +36,9 @@ it('composes connect, status and upload over one store', async () => {
 		riding: () => false,
 		status: memorySyncStatus(),
 		candidates: memoryUploadCandidates(),
-		morning: memoryMorningReadings().readings
+		morning: memoryMorningReadings().readings,
+		pastWeights: memoryPastWeights().weights,
+		weightImport: memoryWeightImport()
 	});
 	await app.connect('key');
 	expect(app.connection()).toMatchObject(ok({ athleteId: 'i1' }));
@@ -44,6 +48,7 @@ it('composes connect, status and upload over one store', async () => {
 	expect((await app.importHistory({ from: '1970-01-01' })).ok).toBe(true);
 	expect((await app.refreshPlanned()).ok).toBe(true);
 	expect(await app.importWellness()).toEqual(ok([]));
+	expect(await app.importPastWeights()).toEqual(ok(0));
 	expect(app.planned('1970-01-01', '1970-01-31')).toMatchObject(ok({ workouts: [] }));
 	expect(await app.importThresholds()).toEqual(
 		ok({ ftp: { kind: 'missing' }, weight: { kind: 'missing' } })

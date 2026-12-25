@@ -65,6 +65,35 @@ export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 				return storageError('Saving the threshold entry', error);
 			}
 		},
+		async update(ids, change) {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.thresholds', 'readwrite');
+						const update = async () => {
+							let written = 0;
+							for (const id of ids) {
+								const next = change(await tx.store.get(id), id);
+								if (!next) continue;
+								await tx.store.put(next);
+								written++;
+							}
+							return ok(written);
+						};
+						const [result] = await Promise.all([
+							update().catch((error: unknown) => {
+								abortTransaction(tx);
+								throw error;
+							}),
+							tx.done
+						]);
+						return result;
+					})
+				);
+			} catch (error) {
+				return storageError('Saving the threshold entries', error);
+			}
+		},
 		async remove(id) {
 			try {
 				return await withStorageWrite(() =>
