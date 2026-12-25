@@ -5,8 +5,9 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
 /**
  * Version of the stored analysis. Raising it makes every finished job stale, so the
  * next reconciliation analyzes all history again with the improved code.
+ * 2: climbs no longer include an altimeter reset during a stop.
  */
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 /**
  * Version of the stored performance analysis alone, at least ANALYSIS_VERSION. Raising it
  * reruns every recording but leaves terrain alone. 2: stored measured summary.

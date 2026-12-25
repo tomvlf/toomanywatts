@@ -12,7 +12,9 @@ section for the feature you are changing.
   steepest 100 m/500 m/1 km stretches with positions, FIETS index and Strava-style category.
   Spans without altitude yield no climbs and that is not an error. Fixes without a position
   or altitude are never filled in: a span reads on past them when the next measured fix lies
-  within 50 m of the last (a pause, a short dropout) and splits at any wider jump. A climb
+  within 50 m of the last (a pause, a short dropout) and splits at any wider jump. It also splits where the altitude
+  steps 15 m or more at over 30% across a stop of a minute or more: the altimeter was
+  reset, nobody climbed it. A climb
   with at least 65% of the gain and length floors is stored `faint`: altitude noise puts a
   30 m hill above the floor on one ride and below it on the next. It counts as an ascent
   once its group holds a climb that is not faint; `measuredClimbs` hides it until then, and

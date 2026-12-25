@@ -129,6 +129,27 @@ describe('detectClimbs', () => {
 		expect(climbsOf(detectClimbs(lost))).toHaveLength(2);
 	});
 
+	it('takes no climb from an altimeter reset during a stop', () => {
+		// A stuck altimeter jumps 78 m within one 10 m step, on a road that is flat throughout.
+		const flat = (stopMs: number) =>
+			trackAlongLatitude({ spacingM: 10, count: 201, elevation: (d) => (d < 1000 ? 8 : 86) }).map(
+				(point, i) => ({ ...point, at: i * 2_000 + (i < 100 ? 0 : stopMs) })
+			);
+		expect(climbsOf(detectClimbs(flat(206_000)))).toHaveLength(0);
+		// The same with the fix lost during the stop.
+		const lost = flat(206_000);
+		expect(climbsOf(detectClimbs([...lost.slice(0, 100), null, ...lost.slice(100)]))).toEqual([]);
+	});
+
+	it('keeps a climb whole over a stop with ordinary altitude drift', () => {
+		const stopped = steadyClimb(1000, 6).map((point, i) => ({
+			...point,
+			elevation: (point.elevation ?? 0) + (i < 80 ? 0 : 11),
+			at: i * 2_000 + (i < 80 ? 0 : 600_000)
+		}));
+		expect(climbsOf(detectClimbs(stopped))).toHaveLength(1);
+	});
+
 	it('merges two climbs separated by a small dip and keeps a deep descent apart', () => {
 		const smallDip = trackAlongLatitude({
 			spacingM: 10,
@@ -244,6 +265,9 @@ describe('detectClimbs', () => {
 			tailGrade: 2,
 			trimM: 2,
 			maxGapM: 50,
+			resetStopMs: 60_000,
+			resetStepM: 15,
+			resetGrade: 30,
 			faintShare: 0.65
 		});
 	});
