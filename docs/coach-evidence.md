@@ -135,6 +135,10 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `evidence-refreshed`       | The plan's saved training history was reread                  | Explanation only | record |
 | `plan-replanned`           | The weeks after today were recalculated                       | Explanation only | record |
 | `ai-revision`              | The AI advisor substituted planned sessions through its bound command port; the audit entry names the model, the tool call and every coach rule the change goes past; later replans keep the changed session | AGENTS.md constraint 8; the deterministic coach still checks the result | record |
+| `athlete-change`           | The athlete moved, swapped, skipped, put back, added or removed a workout on the calendar; the audit entry lists every change and every coach rule it goes past | The athlete decides; the coach names the rule and does not refuse | record |
+| `athlete-move`             | The athlete moved this session; replans keep it on its new day and leave its old day empty | The athlete knows their week | record |
+| `athlete-skip`             | The athlete skipped this session beforehand; it is saved as a confirmed miss, so its load is not made up | The athlete's word wins; missed work is not made up | record |
+| `athlete-add`              | The athlete added this workout from the catalog; replans keep it | The athlete decides | record |
 
 ### Goal-based coaching (`goal-templates.ts`, `goal-assessment.ts`, `goal-trajectory.ts`, `goal-progress.ts`, `goal-season-planner.ts`, `goal-plan-in-worker.ts`)
 

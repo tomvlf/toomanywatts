@@ -116,6 +116,11 @@ export type PlannedSession = LoadSource &
 		 * misses the athlete confirmed, which stay missed.
 		 */
 		missedBy?: 'coverage';
+		/**
+		 * The day the coach planned this session on, when the athlete moved it. That day stays
+		 * empty when the plan is recalculated. Absent on its own day.
+		 */
+		movedFrom?: string;
 	}>;
 
 /** Compare a budget with the sum of fitted workouts only within one sport and load method. */

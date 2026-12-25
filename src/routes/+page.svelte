@@ -232,6 +232,7 @@
 			bus.on('PlanAdapted', changed),
 			bus.on('PlanEvidenceRefreshed', changed),
 			bus.on('PlanReplanned', changed),
+			bus.on('PlanRevised', changed),
 			bus.on('GoalWarningsEvaluated', changed)
 		];
 		return () => {

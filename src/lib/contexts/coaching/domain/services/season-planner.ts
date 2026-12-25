@@ -10,7 +10,7 @@ import type {
 	PlanWeek,
 	WorkoutReference
 } from '../model';
-import { advisorRevised } from './advisor-revision';
+import { chosenByHand, vacatedDays } from './athlete-change';
 import { addDays, daysBetween, weekday } from './dates';
 import { TAPER_HARD_FREE_DAYS, phaseOnDate, taperDays } from './phase-policy';
 import {
@@ -498,9 +498,10 @@ function planWeek(
 	const { input, from, rampRate, profiles } = season;
 	const { normalMinutes, normalWeek, rampWeeks } = progress;
 	const rules = [...frame.rules];
-	const keptDates = new Set(
-		kept.filter((item) => from !== null && item.date >= from).map((item) => item.date)
-	);
+	const keptDates = new Set([
+		...kept.filter((item) => from !== null && item.date >= from).map((item) => item.date),
+		...(season.saved ? vacatedDays(season.saved) : [])
+	]);
 	const slots = frame.dates.flatMap((date) => {
 		if ((from !== null && date < from) || keptDates.has(date)) return [];
 		const available = input.availability.find((day) => day.weekday === weekday(date));
@@ -655,9 +656,9 @@ function planWeeks(season: Season, startingMinutes: number): Result<PlanWeek[]> 
 	return ok(progress.weeks);
 }
 
-/** An open session the AI advisor changed for the athlete, which replanning leaves as saved. */
+/** A session the athlete or the AI advisor chose, which replanning leaves as saved. */
 const isRevisedLater = (session: PlannedSession, from: string): boolean =>
-	session.date >= from && session.status === 'planned' && advisorRevised(session);
+	session.date >= from && chosenByHand(session);
 
 /**
  * Construct the first revision for GeneratePlan from fixed inputs, without
@@ -751,7 +752,10 @@ export function buildSeasonPlan(
 			continuation?.plan.weeks
 				.flatMap((week) => week.sessions)
 				.filter(
-					(session) => session.intensity === 'hard' && isRevisedLater(session, continuation.from)
+					(session) =>
+						session.intensity === 'hard' &&
+						counts(session) &&
+						isRevisedLater(session, continuation.from)
 				)
 				.map((session) => session.date) ?? []
 	};

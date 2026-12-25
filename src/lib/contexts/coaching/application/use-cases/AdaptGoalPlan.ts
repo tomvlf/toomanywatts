@@ -17,7 +17,7 @@ import type {
 } from '../../domain/model';
 import { goalProgress, goalStart } from '../../domain/services/goal-progress';
 import { getGoalTemplate } from '../../domain/services/goal-templates';
-import { advisorRevised } from '../../domain/services/advisor-revision';
+import { chosenByHand, vacatedDays } from '../../domain/services/athlete-change';
 import { goalBaseline } from '../../domain/services/goal-assessment';
 import type { PhaseSeason } from '../../domain/services/phase-policy';
 import { goalEvidence, goalPlanWeek, goalWeekIndex, toPlannedSession } from './goal-plan-record';
@@ -160,12 +160,12 @@ export function AdaptGoalPlan(deps: {
 		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
 		// Only sessions after today are regenerated. Every saved session dated today or
 		// earlier, including one completed earlier today, is kept exactly as saved. So is a
-		// later one that is no longer open or that the advisor changed for the athlete.
+		// later one that is no longer open or that the athlete or the advisor chose.
 		const kept = savedSessions.filter(
-			(session) => session.date <= today || session.status !== 'planned' || advisorRevised(session)
+			(session) => session.date <= today || session.status !== 'planned' || chosenByHand(session)
 		);
 		const keptIds = new Set(kept.map((session) => session.id));
-		const keptDates = new Set(kept.map((session) => session.date));
+		const keptDates = new Set([...kept.map((session) => session.date), ...vacatedDays(plan)]);
 		const replaceable = savedSessions.filter((session) => !keptIds.has(session.id));
 		const signature = (session: PlannedSession) =>
 			`${session.date}|${session.sport}|${session.workoutId}|${session.minutes}|${session.intensity}`;
