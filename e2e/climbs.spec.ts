@@ -64,6 +64,26 @@ async function seedClimbRides(
 	}, rides);
 }
 
+test('climbs analyzed after the page opened take the map to them', async ({ page }) => {
+	await page.goto('/climbs');
+	await expect(page.getByRole('heading', { name: 'Everywhere' })).toBeVisible();
+	await seedClimbRides(page, [
+		{ id: 'climb-ride-a', recordingId: 'recording-a', startAt: 1_700_000_000_000, power: 200 }
+	]);
+	let start = () => {};
+	const opened = new Promise<void>((resolve) => (start = resolve));
+	await page.route(/\/terrain\.worker/, async (route) => {
+		await opened;
+		await route.continue();
+	});
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Everywhere' })).toBeVisible();
+	start();
+	await expect(page.getByRole('heading', { name: '1 climb here' })).toBeVisible({
+		timeout: 30_000
+	});
+});
+
 test('overview, detail, second ride history and 360 px layout', async ({ page }) => {
 	test.setTimeout(90000);
 	await page.setViewportSize({ width: 360, height: 740 });
@@ -76,7 +96,9 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 
 	// The page opens on the one climb there is, although it lies outside every area.
 	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
-	await expect(page.getByRole('heading', { name: '1 climb here' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: '1 climb here' })).toBeVisible({
+		timeout: 30_000
+	});
 	await expect(rows).toHaveCount(1);
 	await expect(rows).toContainText('Unnamed climb');
 	await expect(rows).toContainText('4.9 km, 6.0%');

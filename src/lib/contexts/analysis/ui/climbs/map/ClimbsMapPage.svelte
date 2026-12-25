@@ -121,13 +121,18 @@
 		const box = boxOf(to === EVERYWHERE ? climbs : climbs.filter((climb) => climb.area?.id === to));
 		if (box) map?.show(box);
 	}
+	const isRidden = ({ rides }: AtlasClimb) => rides > 0;
+	/** The map still stands where it opened: the athlete has not moved it or picked a place. */
+	let untouched = false;
 	/** Where the athlete rides; else on their climbs outside every area; else everything. */
 	function openHome() {
-		const ridden = climbs.filter(({ rides }) => rides > 0);
+		untouched = true;
+		const ridden = climbs.filter(isRidden);
 		if (areas[0]?.rides) return go(areas[0].id);
 		const box = boxOf(ridden);
-		if (box) map?.show(box);
-		else go(EVERYWHERE);
+		if (!box) return go(EVERYWHERE);
+		place = null;
+		map?.show(box);
 	}
 
 	let ticket = 0;
@@ -142,14 +147,16 @@
 				return;
 			}
 			const first = !atlas;
+			const hadRidden = climbs.some(isRidden);
 			error = '';
 			atlas = read.value;
 			find ??= {
 				text: '',
-				tab: read.value.climbs.some(({ rides }) => rides > 0) ? 'yours' : 'all',
-				sort: read.value.climbs.some(({ rides }) => rides > 0) ? 'recent' : 'high'
+				tab: read.value.climbs.some(isRidden) ? 'yours' : 'all',
+				sort: read.value.climbs.some(isRidden) ? 'recent' : 'high'
 			};
-			if (first && !resume) openHome();
+			// Rides analyzed after the page opened bring the first climbs of one's own.
+			if (first ? !resume : untouched && !hadRidden && climbs.some(isRidden)) openHome();
 			if (!ground) {
 				const land = await app.climbAtlas.ground();
 				if (mine === ticket && land.ok) ground = land.value;
@@ -208,7 +215,10 @@
 		{resume}
 		{free}
 		chosen={opened?.id ?? pointed}
-		onmove={() => (place = null)}
+		onmove={() => {
+			place = null;
+			untouched = false;
+		}}
 		onrest={(view, of) => (looking = { view, size: of })}
 		ontap={openClimb}
 	/>
@@ -218,7 +228,10 @@
 			{place}
 			{wide}
 			onsearch={() => step({ climbsSheet: 'all' })}
-			onplace={go}
+			onplace={(id) => {
+				untouched = false;
+				go(id);
+			}}
 			onmore={areas.length > PLACES ? () => step({ climbsSheet: 'places' }) : null}
 		/>
 		<div class="zoom" class:wide>
@@ -281,6 +294,7 @@
 						type="button"
 						onclick={() => {
 							back();
+							untouched = false;
 							go(id);
 						}}
 					>
