@@ -12,14 +12,14 @@
 		view: MapView | null;
 		place: string | null;
 		size: PanelSize;
-		order: SortKey | null;
+		order: SortKey;
 		find: Find | null;
 	}> | null = null;
 </script>
 
 <script lang="ts">
 	// Climbs, "Map and list" (DESIGN.md): the whole catalog and the athlete's own hills on one map,
-	// and the ones in view as a list over it. The plan is proposals/climbs-map-and-list.
+	// and the athlete's own ones in view as a list over it. The plan is proposals/climbs-map-and-list.
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -70,8 +70,8 @@
 	let looking = $state.raw<{ view: MapView; size: MapSize } | null>(null);
 	let pointed = $state<string | null>(null);
 	let find = $state.raw<Find | null>(null);
-	/** The order chosen for the list over the map; null until the athlete picks one. */
-	let order = $state<SortKey | null>(null);
+	/** The order of the list over the map. */
+	let order = $state<SortKey>('often');
 
 	const climbs = $derived(atlas?.climbs ?? []);
 	const areas = $derived(atlas?.areas ?? []);
@@ -103,17 +103,17 @@
 		const around = { left: left - 25, top: top - 30, right: right + 130, bottom: bottom + 25 };
 		return climbsIn(climbs, looking.view, looking.size, around);
 	});
-	const sort = $derived(order ?? (climbs.some(isRidden) ? 'often' : 'high'));
-	const listed = $derived(sortClimbs(inView, sort));
+	/** The map shows every climb and the title counts them; the list is the athlete's own. */
+	const listed = $derived(sortClimbs(inView.filter(isRidden), order));
 	const title = $derived(
 		!atlas
 			? 'Climbs'
-			: (area?.name ?? (place === EVERYWHERE ? 'Everywhere' : countHere(listed.length)))
+			: (area?.name ?? (place === EVERYWHERE ? 'Everywhere' : countHere(inView.length)))
 	);
 	const line = $derived.by(() => {
 		if (!atlas) return error ? '' : 'Loading…';
 		if (analyzing) return 'Analyzing your rides…';
-		return listed.length ? riddenOf(listed) : 'Zoom out or pick a place';
+		return inView.length ? riddenOf(inView) : 'Zoom out or pick a place';
 	});
 
 	function boxOf(list: readonly AtlasClimb[]): AtlasClimb['box'] | null {
@@ -283,7 +283,7 @@
 			</div>
 		{/if}
 		{#if listed.length > 1}
-			<div class="order"><OrderSelect {sort} onsort={(key) => (order = key)} /></div>
+			<div class="order"><OrderSelect sort={order} onsort={(key) => (order = key)} /></div>
 		{/if}
 		<ClimbRows
 			climbs={listed}
