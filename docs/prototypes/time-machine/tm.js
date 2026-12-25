@@ -8,6 +8,8 @@ globalThis.W = (() => {
 	if (new URLSearchParams(location.search).has('dark')) root.classList.add('dark');
 
 	/* ---- the app around the page, with the app's own line icons ---- */
+	/** Which of the two pages this is. */
+	const page = document.body.dataset.page ?? 'Time machine';
 	const NAV = {
 		Home: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
 		Coach: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z',
@@ -26,7 +28,7 @@ globalThis.W = (() => {
 		`<span class="${on ? 'on' : ''} ${more}">${icon(name)}${more === 'train' ? '' : name}</span>`;
 	document.body.insertAdjacentHTML(
 		'afterbegin',
-		`<div class="switch" aria-hidden="true"><div><span>Athlete</span><span class="on">Time machine</span></div><span>${icon('Settings')}</span></div>`
+		`<div class="switch" aria-hidden="true"><div>${['Athlete', 'Time machine'].map((name) => `<span class="${name === page ? 'on' : ''}">${name}</span>`).join('')}</div><span>${icon('Settings')}</span></div>`
 	);
 	document.body.insertAdjacentHTML(
 		'beforeend',
@@ -35,7 +37,7 @@ globalThis.W = (() => {
 			.map((name) =>
 				item(
 					name,
-					name === 'Time machine',
+					name === page,
 					['Coach', 'Train', 'Activities', 'Athlete', 'Settings'].includes(name) ? 'gap' : ''
 				)
 			)
