@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalEvent } from '../../domain/model';
 import type { DoneActivity } from '../../domain/model';
-import { mondayOf, shiftDay } from './plan-calendar';
+import { mondayOf } from './plan-calendar';
 import type { PlanCalendarDay, PlanCalendarDto, PlanCalendarSession, PlanCalendarWeek } from './plan-calendar';
 import { calendarMonth, weekLineName, type ElsewhereItem } from './calendar-month';
 
@@ -45,20 +45,14 @@ const day = (
 	sessions: over.sessions ?? [],
 	activities: over.activities ?? [],
 	goal: over.goal ?? null,
-	planned: TOT,
 	done: TOT
 });
 
 const week = (start: string, days: PlanCalendarDay[]): PlanCalendarWeek => ({
 	start,
-	week: 1,
-	end: shiftDay(start, 6),
 	days,
 	planned: TOT,
-	done: TOT,
-	completed: 0,
-	missed: 0,
-	withheld: 0
+	done: TOT
 });
 
 /** A read model holding exactly these days, grouped into their Monday weeks. */

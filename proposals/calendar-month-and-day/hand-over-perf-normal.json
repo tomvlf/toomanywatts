@@ -1,0 +1,93 @@
+{
+  "base": "http://localhost:5192",
+  "cpuSlowdown": 1,
+  "viewport": "390x844",
+  "phases": {
+    "open": {
+      "longestMs": null,
+      "note": "no task over 50 ms"
+    },
+    "months": [
+      {
+        "button": "Next month",
+        "expected": "January 2027",
+        "longestMs": null,
+        "note": "no task over 50 ms"
+      },
+      {
+        "button": "Next month",
+        "expected": "February 2027",
+        "longestMs": null,
+        "note": "no task over 50 ms"
+      },
+      {
+        "button": "Next month",
+        "expected": "March 2027",
+        "longestMs": null,
+        "note": "no task over 50 ms"
+      },
+      {
+        "button": "Previous month",
+        "expected": "February 2027",
+        "longestMs": null,
+        "note": "no task over 50 ms"
+      },
+      {
+        "button": "Previous month",
+        "expected": "January 2027",
+        "longestMs": null,
+        "note": "no task over 50 ms"
+      },
+      {
+        "button": "Previous month",
+        "expected": "December",
+        "longestMs": null,
+        "note": "no task over 50 ms"
+      }
+    ],
+    "dragGesture": {
+      "longestMs": null,
+      "note": "no task over 50 ms"
+    },
+    "dragDropAndSave": {
+      "longestMs": null,
+      "note": "no task over 50 ms"
+    }
+  },
+  "keyboard": {
+    "stops": 34,
+    "gridStop": {
+      "tag": "BUTTON",
+      "label": "Wednesday 16 December: Easy ride, 30 min, planned",
+      "text": "30 16",
+      "day": "2026-12-16"
+    },
+    "arrowRight": {
+      "tag": "BUTTON",
+      "label": "Thursday 17 December: Hard ride, 45 min, planned",
+      "text": "45 17",
+      "day": "2026-12-17"
+    },
+    "arrowLeft": {
+      "tag": "BUTTON",
+      "label": "Wednesday 16 December: Easy ride, 30 min, planned",
+      "text": "30 16",
+      "day": "2026-12-16"
+    },
+    "moveButton": {
+      "tag": "BUTTON",
+      "label": "Move easy ride",
+      "text": "Move",
+      "day": null
+    },
+    "sheetFocusInside": true,
+    "tabStaysInside": [
+      true,
+      false,
+      true,
+      false
+    ],
+    "focusReturned": true
+  },
+  "a11yTreeLines": 55
+}
