@@ -118,6 +118,8 @@ describe('poster art', () => {
 			'fondo-road',
 			'fondo-flag'
 		]);
-		expect([...tokens].filter((name) => !used.has(name))).toEqual([]);
+		// The Time machine's places are checked by its own places.test.ts.
+		const places = /^(ventoux|alpe|galibier|huy|flat|five|ten|halfway|city)-/;
+		expect([...tokens].filter((name) => !used.has(name) && !places.test(name))).toEqual([]);
 	});
 });

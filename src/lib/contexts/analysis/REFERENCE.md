@@ -493,3 +493,14 @@ section for the feature you are changing.
   8, else 9), at least 7 with ten or more measured minutes above 105% of threshold. Only
   a tap on a number stores it, and the same tap again clears it; the RPE guardrail reads saved
   ratings only. No TSS, no guess.
+- The Time machine (`readTimeMachine`, `/time-machine`, information only) reads the stored
+  summaries and dated thresholds once: a year of all-sports fitness and minutes per UTC day,
+  and per sport the best efforts (watts from 5 s, or speed from 60 s) back to 90 days before
+  that year. Every day after that is worked out in memory, never from storage. `sideOn` gives
+  one day: threshold and weight in effect at its end, bests of the 90 days up to it, and the
+  curve through them with the threshold as one hour. A sport is known on a day with a threshold
+  in effect or a best of 20 minutes or more; otherwise there is no curve and the page shows
+  `--`. `domain/compare.ts` reads the curve: how long an output is held, and the time for a
+  distance at the hardest even effort. Rides go through the shared road model and need a
+  weight; the four climbs take length and gain from the catalogue, checked by a test. Hours a
+  week need all 28 days in the history and a duration on each activity.
