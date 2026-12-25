@@ -108,7 +108,7 @@ test('update requires an explicit action outside the cockpit', async ({ page }) 
 	await page.goto('/player');
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await expect(page.getByText('Apply update')).toHaveCount(0);
-	await page.getByText('Home', { exact: true }).click();
+	await page.getByRole('link', { name: 'Home', exact: true }).click();
 	await page.getByText('Apply update').click();
 	await expect(page).toHaveTitle('Applied');
 });
@@ -290,7 +290,10 @@ test('a running simulated workout stays within the 50 ms task budget', async ({ 
 	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('250');
 	await closeOptions(page);
-	await page.getByRole('button', { name: /^Start (?!Free|Outside)/ }).first().click();
+	await page
+		.getByRole('button', { name: /^Start (?!Free|Outside)/ })
+		.first()
+		.click();
 	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	const durations = await page.evaluate(async () => {
 		const tasks: number[] = [];
