@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import { application, bus, integrations } from '$lib/composition';
+	import IntervalsCalendarBar from '$lib/contexts/integrations/ui/IntervalsCalendarBar.svelte';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import {
 		calendarMonth,
@@ -69,6 +70,9 @@
 	let loadError = $state<string | null>(null);
 	let todayRead = $state<Result<TodayPlan> | null>(null);
 	let connected = $state(false);
+	let online = $state(globalThis.navigator?.onLine !== false);
+	/** When the Intervals.icu copy on this device was fetched; null when there is none. */
+	let intervalsFetchedAt = $state<number | null>(null);
 	let elsewhere = $state<readonly ElsewhereItem[]>([]);
 	/** Whether nothing was ever recorded; read only when the shown month is empty and planless. */
 	let activitiesEmpty = $state<boolean | null>(null);
@@ -201,11 +205,18 @@
 							load: row.load
 						}))
 					: [];
+			intervalsFetchedAt = read.ok && read.value ? read.value.fetchedAt : null;
 		} catch {
 			if (!mine()) return;
 			connected = false;
 			elsewhere = [];
+			intervalsFetchedAt = null;
 		}
+	}
+
+	/** Fetch the Intervals.icu copy again, only when the athlete presses Refresh. */
+	async function refreshPlanned() {
+		return (await integrations()).refreshPlanned();
 	}
 
 	async function load() {
@@ -258,6 +269,9 @@
 		setBleed(true);
 		void load();
 		void readToday();
+		const update = () => (online = navigator.onLine);
+		window.addEventListener('online', update);
+		window.addEventListener('offline', update);
 		const changed = () => {
 			// No redraw during a drag or our own save; read again when it ends.
 			if (dragging || applying) {
@@ -281,10 +295,14 @@
 			bus.on('PlanAdapted', changed),
 			bus.on('PlanEvidenceRefreshed', changed),
 			bus.on('PlanReplanned', revised),
-			bus.on('PlanRevised', revised)
+			bus.on('PlanRevised', revised),
+			// A refreshed Intervals.icu copy, by the button here or by a background sync.
+			bus.on('IntervalsPlannedRefreshed', changed)
 		];
 		return () => {
 			setBleed(false);
+			window.removeEventListener('online', update);
+			window.removeEventListener('offline', update);
 			for (const stop of stops) stop();
 		};
 	});
@@ -593,6 +611,10 @@
 	const drag = $derived(planId != null && !planOver && today != null ? dragHandlers : null);
 </script>
 
+{#snippet intervalsLine()}
+	<IntervalsCalendarBar fetchedAt={intervalsFetchedAt} {online} refresh={refreshPlanned} />
+{/snippet}
+
 <CalendarPage
 	{month}
 	{today}
@@ -608,6 +630,7 @@
 	loadError={loadError}
 	{empty}
 	{connected}
+	{intervalsLine}
 	{workout}
 	{saving}
 	{insidePlan}

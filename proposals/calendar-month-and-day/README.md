@@ -1,7 +1,7 @@
 # Build "Month and day": the calendar page
 
-Status: **phases 1 to 4 of 5 done** on 2026-12-25, built on `main` at `169258d` in branch `coaching/calendar-page`.
-Phase 5 is not built yet.
+Status: **all 5 phases done** on 2026-12-25, built on `main` at `bd71073a` in branch `coaching/calendar-page`.
+The hand-over checks of section 9 are run; their results and open questions are in `HAND-OVER.md`.
 Contexts: `coaching` (almost everything), `integrations` (its two calendar components), `app-shell` (Home listens to one
 more event). Branch: `coaching/calendar-page`.
 
@@ -552,6 +552,6 @@ the whole answer to the model.
 | 2 The data                      | done        | `995f0ed` |
 | 3 Month and card                | done        | `6a4a251` |
 | 4 Changing the plan             | done        | `807d35ca` |
-| 5 Intervals.icu and cleaning up | not started |        |
+| 5 Intervals.icu and cleaning up | done        | `221f1de8` |
 
 Update this table and the Status line at the top with every phase.

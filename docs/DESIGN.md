@@ -27,12 +27,13 @@ Scope and precedence:
 
 ## The look
 
-Four pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
+Five pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
 design a new page.
 
 | Page         | Its question                | Its picture                                            | What you move          | See                                                                                        |
 | ------------ | --------------------------- | ------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------ |
 | Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week | Pull the road          | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
+| Calendar      | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/` |
 | Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle    | Intensity, the buttons | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
 | Athlete      | How fit and how fresh am I? | A bottle: taller is fitter, fuller is fresher          | Slide along the months | `docs/prototypes/athlete/9-the-bottle.html`; built in `analysis/ui/athlete/`               |
 | Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages    | Nothing; tap a tile    | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
@@ -657,6 +658,53 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 - No update activates during a ride, no AI request leaves during one, and the wake lock and
   high-accuracy GPS stay opt-in.
 
+## Month and day: the calendar page
+
+`/calendar` follows prototype 1, "Month and day", of `docs/prototypes/calendar/`
+(`1-month-and-day.html`), chosen by the owner from ten; the build plan is
+`proposals/calendar-month-and-day/README.md`. Where it and the rest of this document disagree,
+this section wins, for this page only.
+
+**Layout.** The page answers one question: what does this month ask of me? One month as a grid of
+days, and every day is a bar: taller is longer, the color is the effort, solid is done and pale is
+still to come, with an edge in its own color so done and planned differ in form too. The chosen day
+stands on a card under the grid, beside it from 900 px of page width, with its items, their
+workout shapes and the day's actions: Start when the coach offers today's session, and Move, Skip,
+Put back, Remove, Unlink or Add per item and day. Above the grid stand the month's name, the round
+previous and next buttons, Today, the week line ("This week: 55 min of 3 h 15") and the goal flag
+with the days left. A planned bar moves by dragging it (a mouse pulls, a finger holds) or in the
+Move sheet; a changed bar glides to its new day in 0.32 s.
+
+**What differs from the rules above**
+
+- The look: the picture is a month grid rather than one illustration. Its bars carry data, so their
+  effort colors (`--color-calendar-easy`, `-long`, `-hard`, `-other`) stand beside the scheme's
+  surfaces, as data colors may; everything around the grid is the app's frame.
+- Rule 1: the list behind the picture — the chosen day's items — stands on the first screen as the
+  card, not one tap away, and there is no sortable table; the grid's day buttons are the accessible
+  alternative.
+- Rule 2: the day's actions stand on the card, each under its own item, instead of rows that open
+  sheets; only Move and Add open a sheet, and a bar can be dragged on the picture itself.
+- Rule 6: the grid is one tab stop and the arrow keys move between days; every day button speaks
+  its whole day in one sentence, and the card is a section with an `aria-label`, not a live region,
+  so a day is never read twice.
+- Movement: a changed bar glides with a view transition, and with reduced motion it is drawn in
+  place. While a glide runs, dragging is refused, because the transition owns the input.
+
+**What stays the same**
+
+- The frame: one typeface, `.go` for the main button, `Sheet.svelte` for the sheets, the scheme's
+  own surfaces — and full bleed (`setBleed`) with container queries on the page's root, targets of
+  at least 44 px, visible focus, and AA contrast in every scheme; the bars' pairs are checked in
+  `tests/agentic/color-schemes.test.ts`.
+- A missing value shows `--`; a failure to read or save says so in an alert and never simulates
+  success. Every change carries a message with Undo, survives a reload, and is still there after
+  the coach recalculates the plan.
+- Intervals.icu's workouts are plain gray outlines, read-only and never counted in a sum. Opening
+  the page asks Intervals.icu nothing — the copy on the device answers — and only the Refresh
+  button fetches again; offline it is off, and a failure shows as an alert.
+- No explaining text on the page.
+
 ## Rules by context
 
 | Context                | Surfaces                                                                                                                            | Rules that matter most                                                                                                                                                                        |
@@ -666,7 +714,7 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
 | analysis               | `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
-| coaching               | `/coach` (Pull the road), plan and session review                                                                                   | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                                                               |
+| coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                  | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                    |
 | ai-chat                | `/chat`, advisor panels                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
 | app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                           | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 

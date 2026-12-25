@@ -1,0 +1,55 @@
+- main:
+  - heading "December" [level=1]
+  - navigation "Month":
+    - button "Previous month"
+    - button "Today"
+    - button "Next month"
+  - paragraph:
+    - text: "This week: 55 min of 3 h 15"
+    - button "8 days"
+  - group "December":
+    - 'button "Monday 30 November: nothing recorded"': "30"
+    - 'button "Tuesday 1 December: nothing recorded"': "1"
+    - 'button "Wednesday 2 December: nothing recorded"': "2"
+    - 'button "Thursday 3 December: nothing recorded"': "3"
+    - 'button "Friday 4 December: nothing recorded"': "4"
+    - 'button "Saturday 5 December: nothing recorded"': "5"
+    - 'button "Sunday 6 December: nothing recorded"': "6"
+    - 'button "Monday 7 December: nothing recorded"': "7"
+    - 'button "Tuesday 8 December: nothing recorded"': "8"
+    - 'button "Wednesday 9 December: nothing recorded"': "9"
+    - 'button "Thursday 10 December: nothing recorded"': "10"
+    - 'button "Friday 11 December: nothing recorded"': "11"
+    - 'button "Saturday 12 December: nothing recorded"': "12"
+    - 'button "Sunday 13 December: nothing recorded"': "13"
+    - 'button "Monday 14 December: Easy ride, 55 min, done"': "14"
+    - 'button "Tuesday 15 December: rest"': "15"
+    - 'button "Wednesday 16 December: Easy ride, 30 min, planned" [pressed]': "16"
+    - 'button "Thursday 17 December: Hard ride, 45 min, planned"': "17"
+    - 'button "Friday 18 December: rest"': "18"
+    - 'button "Saturday 19 December: Hard ride, 1 h, planned"': "19"
+    - 'button "Sunday 20 December: rest"': "20"
+    - 'button "Monday 21 December: rest"': "21"
+    - 'button "Tuesday 22 December: Easy ride, 40 min, planned"': "22"
+    - 'button "Wednesday 23 December: rest"': "23"
+    - 'button "Thursday 24 December: Winter fondo"': "24"
+    - 'button "Friday 25 December: Easy ride, 30 min, planned; Hard ride, 45 min, planned; Long ride, 1 h, planned"': "25"
+    - 'button "Saturday 26 December: nothing planned"': "26"
+    - 'button "Sunday 27 December: nothing planned"': "27"
+    - 'button "Monday 28 December: nothing planned"': "28"
+    - 'button "Tuesday 29 December: nothing planned"': "29"
+    - 'button "Wednesday 30 December: nothing planned"': "30"
+    - 'button "Thursday 31 December: nothing planned"': "31"
+    - 'button "Friday 1 January: nothing planned"': "1"
+    - 'button "Saturday 2 January: nothing planned"': "2"
+    - 'button "Sunday 3 January: nothing planned"': "3"
+  - region "Wednesday, 16 December 2026":
+    - paragraph: Today
+    - heading "Easy ride" [level=2]:
+      - link "Easy ride":
+        - /url: /workout/library:endurance_steady_59pct_28min
+    - text: 30 min
+    - paragraph: Endurance (28min)
+    - button "Move easy ride": Move
+    - button "Skip easy ride": Skip
+    - button "Start"

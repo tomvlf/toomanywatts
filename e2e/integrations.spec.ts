@@ -335,7 +335,7 @@ test('the calendar shows Intervals.icu workouts read-only, synced after connecti
 	// No Week button and no separate region: the workout is a bar on its day.
 	await expect(page.getByRole('button', { name: 'Week', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('region', { name: 'Planned in Intervals.icu' })).toHaveCount(0);
-	// Choose the day and read the card. (Refresh and its line arrive with phase 5.)
+	// Choose the day and read the card.
 	await page.getByRole('button', { name: /Sweet spot 3x12/ }).click();
 	const card = page.locator('main section[aria-label]');
 	await expect(card).toContainText('Sweet spot 3x12');
@@ -345,11 +345,42 @@ test('the calendar shows Intervals.icu workouts read-only, synced after connecti
 	// Opening the calendar asks Intervals.icu nothing: the copy on this device answers.
 	expect(sent).toHaveLength(before);
 
+	// The line with the copy's fetch time and its round Refresh button: on a phone at
+	// the bottom of the card of a day that has such a workout, on desktop under the grid.
+	const line = page.getByText(/Intervals\.icu, /);
+	const refresh = page.getByRole('button', { name: 'Refresh' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(card.getByText(/Intervals\.icu, /)).toBeVisible();
+	await expect(line.filter({ visible: true })).toHaveCount(1);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await expect(card.getByText(/Intervals\.icu, /)).not.toBeVisible();
+	await expect(line.filter({ visible: true })).toHaveCount(1);
+
+	// Refresh fetches the copy again, only because the athlete asked.
+	const events = () =>
+		sent.filter((request) => new URL(request.url()).pathname.endsWith('/events')).length;
+	const asked = events();
+	await refresh.click();
+	await expect.poll(events).toBe(asked + 1);
+	const bar = refresh.locator('xpath=..');
+	await expect(bar.locator('p[role="alert"]')).toHaveCount(0);
+
+	// Offline the button is off.
+	await page.context().setOffline(true);
+	await expect(refresh).toBeDisabled();
+	await page.context().setOffline(false);
+	await expect(refresh).toBeEnabled();
+
 	// The copy stays on this device: reopening the calendar sends nothing.
 	const fetched = sent.length;
 	await page.reload();
 	await expect(page.locator('main section[aria-label]')).toContainText('Sweet spot 3x12');
 	expect(sent).toHaveLength(fetched);
+
+	// A failed refresh shows its error, never a silent success.
+	await page.route('https://intervals.icu/**', (route) => route.abort());
+	await refresh.click();
+	await expect(bar.locator('p[role="alert"]')).not.toHaveCount(0);
 });
 
 test('FTP and weight arrive as dated thresholds with the first sync, then read as unchanged', async ({
