@@ -26,13 +26,13 @@ const item = (values: Partial<PickableItem> = {}): PickableItem => ({
 
 describe('pickWorkouts', () => {
 	it('offers only the efforts that belong to the feel', () => {
-		const items = (['recovery', 'tempo', 'vo2', 'anaerobic', null] as const).map((emphasis) =>
-			item({ emphasis })
+		const items = (['recovery', 'tempo', 'sweetspot', 'vo2', 'anaerobic', null] as const).map(
+			(emphasis) => item({ emphasis })
 		);
 		const kinds = (['easy', 'medium', 'hard', 'all-out'] as const).map((feel) =>
 			pickWorkouts(items, feel, 60).map(({ emphasis }) => emphasis)
 		);
-		expect(kinds).toEqual([['recovery'], ['tempo'], ['vo2'], ['anaerobic']]);
+		expect(kinds).toEqual([['recovery'], ['tempo'], ['sweetspot', 'vo2'], ['anaerobic']]);
 	});
 
 	it('alternates between the efforts of a feel', () => {

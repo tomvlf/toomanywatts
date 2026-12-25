@@ -66,7 +66,7 @@ for (const [name, width, height] of [
 		const effort = page.getByRole('slider', { name: 'Effort' });
 		await expect(effort).toHaveAttribute(
 			'aria-valuetext',
-			/^251 W, Hard\. Today .+, a year ago .+$/
+			/^249 W, Hard\. Today .+, a year ago .+$/
 		);
 		await effort.press('End');
 		await expect(score(page)).toHaveText(['5 s', '< 5 s']);
@@ -205,4 +205,23 @@ test('the race runs once, and not at all with reduced motion', async ({ page }) 
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await quick(page, '40 km flat').click();
 	await expect(gap).toBeVisible({ timeout: 300 });
+});
+
+test('the sport chosen on one page is the sport of the next', async ({ page }) => {
+	await page.setViewportSize({ width: 1392, height: 850 });
+	await open(page, year());
+	const run = page.getByRole('main').getByRole('radio', { name: 'Run', exact: true });
+	const menu = page.getByRole('navigation', { name: 'Main' });
+	await page.goto('/athlete');
+	await run.check({ force: true });
+	await menu.getByRole('link', { name: 'Time machine' }).click();
+	await expect(page).toHaveTitle('Time machine');
+	await expect(run).toBeChecked();
+	await menu.getByRole('link', { name: 'Library' }).click();
+	await expect(page.getByRole('button', { name: 'Run', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await menu.getByRole('link', { name: 'Train', exact: true }).click();
+	await expect(page.getByRole('radio', { name: 'Run', exact: true })).toBeChecked();
 });

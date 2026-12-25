@@ -12,6 +12,7 @@ import {
 	type TrainingZone,
 	type ZoneKind
 } from '../../domain/zones';
+export { firstWatt, powerLevel } from '../../domain/zones';
 
 /** Zones from one threshold, with the threshold they were derived from. */
 export type ZoneSet = Readonly<{ threshold: number; zones: readonly TrainingZone[] }>;

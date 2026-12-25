@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { application } from '$lib/composition';
+	import { application, selectedSport } from '$lib/composition';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
@@ -81,7 +81,10 @@
 					type="button"
 					aria-pressed={choice.sport === sport.id}
 					aria-label={sport.label}
-					onclick={() => (choice = { ...choice, sport: sport.id })}
+					onclick={() => {
+						selectedSport.id = sport.id;
+						choice = { ...choice, sport: sport.id };
+					}}
 				>
 					{#if icon}<LibraryIcon name={icon} />{:else}{sport.label.slice(0, 2)}{/if}
 				</button>

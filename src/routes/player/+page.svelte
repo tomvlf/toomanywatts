@@ -31,15 +31,17 @@
 	const tiles = basemapTiles();
 
 	/** Open a saved ride, as the activity page of its sport. */
-	async function openActivity(id: string, sport: string) {
+	async function openActivity(id: string, sport: string, replace = false) {
 		selectedSport.id = sport;
-		await goto(resolve('/activity/[id]', { id }));
+		await goto(resolve('/activity/[id]', { id }), { replace });
 	}
 	/** The ride on this cockpit, from start to save or discard. */
 	const session = new RideSession({
 		capture: () => import('$lib/activity'),
 		screen: screenWake,
-		open: openActivity,
+		// The saved ride takes the cockpit's place: Back goes to the page before the ride, not to
+		// a start screen for a session that is done.
+		open: (id, sport) => openActivity(id, sport, true),
 		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
 		// SvelteKit's own navigation target, already resolved against the base path.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -63,7 +65,7 @@
 
 	let link = $derived(page.state.plannedSession);
 	let workoutLink = $derived(page.state.workoutId);
-	let sport = $state(sportId(page.state.sport));
+	let sport = $state(sportId(page.state.sport ?? selectedSport.id));
 	/**
 	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
 	 * A page that sends a sport has let the rider choose it already.
@@ -286,7 +288,7 @@
 				() => sport,
 				(next) => {
 					sportChosen = true;
-					sport = next;
+					sport = selectedSport.id = sportId(next);
 				}
 			}
 			showSport={!link}

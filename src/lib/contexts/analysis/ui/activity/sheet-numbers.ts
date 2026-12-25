@@ -10,6 +10,7 @@ import type {
 	MeasuredSummary,
 	TimeSpan
 } from '../../application/queries/activity-streams';
+import { firstWatt } from '../../application/queries/zones';
 import type { TrainingZone } from '../../application/dto';
 import { hundredths, show, signed, tenths, text, whole } from './sheet-format';
 
@@ -192,10 +193,9 @@ export function powerZoneBars(bands: PowerBands, ftp: number | null): ZoneBar[] 
 	const seconds = bands.bands.map(({ minutes }) => minutes * 60);
 	const size = shares(seconds);
 	return bands.bands.map((band, i) => {
-		// A band includes its upper bound, so whole watts floor (see power-bands.ts).
-		const at = (share: number) => (ftp === null ? share : Math.floor((share / 100) * ftp));
-		const low = band.fromPercent === null ? null : at(band.fromPercent) + 1;
-		const high = band.toPercent === null ? null : at(band.toPercent);
+		const from = (limit: number) => (ftp === null ? limit + 1 : firstWatt(limit, ftp));
+		const low = band.fromPercent === null ? null : from(band.fromPercent);
+		const high = band.toPercent === null ? null : from(band.toPercent) - 1;
 		const [name, hue] = POWER_NAMES[band.id] ?? [band.name, 1];
 		return {
 			id: band.id,

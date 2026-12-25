@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import { selectedSport } from '$lib/composition';
 	import { sliderMinutes, type LibraryPreset } from '$lib/contexts/workouts/application/dto';
 	import LibraryPage from '$lib/contexts/workouts/ui/library/LibraryPage.svelte';
+	import { sportId } from '$lib/shared-kernel/sports';
 
 	/** What another page asked to open on, read once: later choices are the rider's own. */
 	const preset = page.state.library;
 	let choice = $state({
-		sport: preset?.sport ?? 'ride',
+		sport: preset?.sport ?? sportId(selectedSport.id),
 		feel: preset?.feel ?? 'medium',
 		minutes: preset ? sliderMinutes(preset.minutes) : 60
 	});

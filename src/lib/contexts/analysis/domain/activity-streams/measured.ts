@@ -2,6 +2,7 @@
 import { normalizedPower } from '$lib/shared-kernel/load-math';
 import type { Observation } from '../model';
 import type { PowerBand, PowerBands } from '../activity-detail';
+import { POWER_LIMITS, powerLevel } from '../zones';
 
 /**
  * What the sensors measured over the whole activity, computed from the samples when the page
@@ -28,16 +29,24 @@ export type MeasuredSummary = Readonly<{
 	zones: PowerBands | null;
 }>;
 
-/** Coggan's classic levels, percent of FTP; the upper bound belongs to the zone. */
-export const SEVEN_ZONES: readonly Omit<PowerBand, 'minutes'>[] = [
-	{ id: 'z1', zone: 'Z1', name: 'Active recovery', fromPercent: null, toPercent: 55 },
-	{ id: 'z2', zone: 'Z2', name: 'Endurance', fromPercent: 55, toPercent: 75 },
-	{ id: 'z3', zone: 'Z3', name: 'Tempo', fromPercent: 75, toPercent: 90 },
-	{ id: 'z4', zone: 'Z4', name: 'Threshold', fromPercent: 90, toPercent: 105 },
-	{ id: 'z5', zone: 'Z5', name: 'VO2max', fromPercent: 105, toPercent: 120 },
-	{ id: 'z6', zone: 'Z6', name: 'Anaerobic capacity', fromPercent: 120, toPercent: 150 },
-	{ id: 'z7', zone: 'Z7', name: 'Neuromuscular', fromPercent: 150, toPercent: null }
-];
+/** The athlete's power levels under the names an activity uses. */
+export const SEVEN_ZONES: readonly Omit<PowerBand, 'minutes'>[] = (
+	[
+		['z1', 'Active recovery'],
+		['z2', 'Endurance'],
+		['z3', 'Tempo'],
+		['z4', 'Threshold'],
+		['z5', 'VO2max'],
+		['z6', 'Anaerobic capacity'],
+		['z7', 'Neuromuscular']
+	] as const
+).map(([id, name], i) => ({
+	id,
+	zone: `Z${i + 1}`,
+	name,
+	fromPercent: POWER_LIMITS[i - 1] ?? null,
+	toPercent: POWER_LIMITS[i] ?? null
+}));
 
 type Tally = { sum: number; count: number; max: number };
 const tally = (): Tally => ({ sum: 0, count: 0, max: -Infinity });
@@ -72,11 +81,7 @@ export function measuredSummary(
 		add(hr, sample.hr);
 		add(cadence, sample.cadence);
 		add(speed, sample.speedMps === null ? null : sample.speedMps * 3.6);
-		if (valid && sample.power !== null) {
-			const percent = (sample.power * 100) / ftp;
-			const zone = SEVEN_ZONES.findIndex((z) => z.toPercent === null || percent <= z.toPercent);
-			zoneSeconds[zone]++;
-		}
+		if (valid && sample.power !== null) zoneSeconds[powerLevel(sample.power, ftp) - 1]++;
 	}
 	const avgPower = mean(power);
 	const np = normalizedPower(samples.map(({ at, power }) => ({ at, value: power })));

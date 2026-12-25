@@ -59,11 +59,24 @@ const POWER_NAMES = [
 ] as const;
 
 /**
- * Lower bounds of power levels 2 to 7 in % of FTP (Allen and Coggan, "Training and Racing
- * with a Power Meter"). The same floors colour the workout profiles, so a workout's zone and
- * the athlete's watts agree.
+ * Limits between power levels 1|2 to 6|7 in % of FTP (Allen and Coggan, "Training and Racing
+ * with a Power Meter"). Level 2 starts at 55%; every other limit is the last percent of the
+ * level below it, as in the stored zone minutes. In whole percents these are the floors that
+ * colour the workout profiles, so a workout, the athlete's watts and a ridden activity agree.
  */
-const POWER_FLOORS = [55, 76, 91, 106, 121, 151];
+export const POWER_LIMITS = [55, 75, 90, 105, 120, 150] as const;
+
+/** The lowest whole watt of the level that starts at one of the limits. */
+export const firstWatt = (limit: number, ftp: number) =>
+	limit === POWER_LIMITS[0] ? Math.ceil((limit * ftp) / 100) : Math.floor((limit * ftp) / 100) + 1;
+
+/** Power level 1 to 7 of a reading, for a positive FTP. */
+export const powerLevel = (watts: number, ftp: number) =>
+	1 +
+	POWER_LIMITS.filter((limit, i) =>
+		i === 0 ? watts * 100 >= limit * ftp : watts * 100 > limit * ftp
+	).length;
+
 /** Coggan's levels were set for cycling power. */
 const POWER_SPORTS: readonly SportId[] = ['ride'];
 
@@ -119,13 +132,12 @@ export function paceZones(sport: SportId, thresholdSeconds: number): TrainingZon
 }
 
 /**
- * Power zones in whole watts from FTP. Each floor is rounded once (integer percent, so no
- * float drift) and the zone below ends one watt under it, with no overlap or gap. Only
- * cycling has a power table.
+ * Power zones in whole watts from FTP, the watts `powerLevel` puts in each level. The zone
+ * below ends one watt under the next, with no overlap or gap. Only cycling has a power table.
  */
 export function powerZones(sport: SportId, ftp: number): TrainingZone[] | null {
 	if (!POWER_SPORTS.includes(sport) || !valid(ftp)) return null;
-	const floors = POWER_FLOORS.map((percent) => Math.round((percent * ftp) / 100));
+	const floors = POWER_LIMITS.map((limit) => firstWatt(limit, ftp));
 	return POWER_NAMES.map(([id, name], index) => ({
 		id,
 		name,
