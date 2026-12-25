@@ -781,6 +781,12 @@ main.bleed > .record {
 	margin-inline: 0;
 	min-height: 0;
 }
+/* The chat fills the bleed area edge to edge; its own thread scrolls. */
+main.bleed > .chat {
+	flex: 1;
+	margin-inline: 0;
+	min-height: 0;
+}
 /* The library draws to every edge and scrolls with the page; its scene is the top of the screen. */
 main.bleed > .lib {
 	flex: 1 0 auto;
