@@ -1,0 +1,349 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type {
+		CalendarDayView,
+		CalendarItem
+	} from '$lib/contexts/coaching/application/queries/calendar-month';
+	import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
+	import { hours } from '$lib/contexts/coaching/application/queries/duration';
+	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
+	import { dayName, longDate, shortDay } from './format';
+	import WorkoutShape from './WorkoutShape.svelte';
+
+	/**
+	 * The chosen day's card: its name, every item with its second line and workout shape,
+	 * and the one or two things you can do with the day. A section with an aria-label, not
+	 * a live region: the grid button already says the day.
+	 */
+	let {
+		day,
+		today,
+		planned,
+		daysLeft,
+		start,
+		coachOffers,
+		note,
+		workout,
+		onstart
+	}: {
+		day: CalendarDayView;
+		today: string;
+		/** A plan exists and has not run out; a plan over is "as without a plan". */
+		planned: boolean;
+		/** Days from today to the goal day; null without a goal. */
+		daysLeft: number | null;
+		/** The coach's offered session for today, with its plan. */
+		start: { planId: string; sessionId: string } | null;
+		/** The coach offers a session today; without one, a planned day reads the note. */
+		coachOffers: boolean;
+		note: CoachNote | null;
+		workout: (id: string) => Promise<{ title: string | null; profile: WorkoutProfileDto | null }>;
+		onstart: () => void;
+	} = $props();
+
+	const isToday = $derived(day.date === today);
+	/** The planned item the coach's note belongs to, on today's card only. */
+	const noteItem = $derived(
+		isToday ? (day.items.find((item) => item.state === 'planned')?.key ?? null) : null
+	);
+	const hasPlanned = $derived(day.items.some((item) => item.state === 'planned'));
+	const acts = $derived(
+		(isToday && start != null) ||
+			(isToday && start == null && hasPlanned) ||
+			(!planned && day.date >= today)
+	);
+
+	/** "Planned 1 h 15" when a done item's planned and done minutes differ. */
+	const plannedDiffers = (item: CalendarItem) =>
+		item.plannedMinutes != null &&
+		item.minutes != null &&
+		Math.round(item.plannedMinutes) !== Math.round(item.minutes);
+
+	/** The second line of a session item, per the plan's table. */
+	function sessionLine(item: CalendarItem, title: string | null): string | null {
+		if (item.key === noteItem && !coachOffers && note) return note.text;
+		switch (item.state) {
+			case 'done': {
+				const parts = [
+					title,
+					plannedDiffers(item) ? `Planned ${hours(item.plannedMinutes)}` : null
+				];
+				return parts.filter(Boolean).join('. ') || null;
+			}
+			case 'planned':
+				return title;
+			case 'held':
+				return 'Held back by your coach';
+			case 'open':
+				return 'Not recorded';
+			case 'missed':
+				return 'Not done';
+			case 'skipped':
+				return 'Skipped';
+			default:
+				return null;
+		}
+	}
+
+	/** The second line reads the coach's warn note itself. */
+	const lineIsWarn = (item: CalendarItem) =>
+		item.key === noteItem && !coachOffers && note?.tone === 'warn';
+
+	/** The warn note under the workout, when the second line does not already read it. */
+	const underNote = (item: CalendarItem) =>
+		item.key === noteItem && coachOffers && note?.tone === 'warn' ? note.text : null;
+</script>
+
+<section class="card" aria-label={longDate(day.date)}>
+	<p class="when">{dayName(day.date, today)}</p>
+	{#each day.items as item (item.key)}
+		{#if item.session}
+			{#await workout(item.session.workoutId) then found}
+				{@const line = sessionLine(item, found.title)}
+				<div class="item">
+					<div class="line">
+						<h2>
+							{#if item.state === 'done'}
+								<span class="tick">
+									<svg
+										width="24"
+										height="24"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="3.4"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<path d="M5 12.500l4.500 4.500L19 7.500" />
+									</svg>
+								</span>
+							{/if}
+							<a href={resolve('/workout/[id]', { id: item.session.workoutId })}>{item.name}</a>
+						</h2>
+						<b>{hours(item.minutes)}</b>
+					</div>
+					{#if line}<p class:note={lineIsWarn(item)}>{line}</p>{/if}
+					{#if item.session.movedFrom}
+						<p class="moved">Moved from {shortDay(item.session.movedFrom)}</p>
+					{/if}
+					<WorkoutShape profile={found.profile} effort={item.effort} />
+					{#if underNote(item)}<p class="note">{underNote(item)}</p>{/if}
+				</div>
+			{/await}
+		{:else}
+			<div class="item">
+				<div class="line">
+					<h2>
+						{#if item.state === 'done'}
+							<span class="tick">
+								<svg
+									width="24"
+									height="24"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="3.4"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M5 12.500l4.500 4.500L19 7.500" />
+								</svg>
+							</span>
+						{/if}
+						{#if item.activityId}
+							<a href={resolve('/activity/[id]', { id: item.activityId })}>{item.name}</a>
+						{:else}
+							{item.name}
+						{/if}
+					</h2>
+					<b>{hours(item.minutes)}</b>
+				</div>
+				{#if item.state === 'elsewhere'}
+					<p>
+						Planned in Intervals.icu · <span class="visually-hidden">load</span>
+						{item.load == null ? '--' : Math.round(item.load)}
+					</p>
+				{:else if item.simulated}
+					<p>Simulated</p>
+				{/if}
+			</div>
+		{/if}
+	{/each}
+	{#if day.goal}
+		<div class="item">
+			<div class="line">
+				<h2>{day.goal}</h2>
+				{#if daysLeft != null && daysLeft >= 0}
+					<b>{daysLeft === 0 ? 'Today' : `${daysLeft} days`}</b>
+				{/if}
+			</div>
+		</div>
+	{/if}
+	{#if !day.items.length && !day.goal}
+		<div class="item">
+			<h2>{day.date < today || planned ? 'Rest' : 'Nothing planned'}</h2>
+		</div>
+	{/if}
+	{#if acts}
+		<div class="acts">
+			{#if isToday && start}
+				<button type="button" class="go" onclick={onstart}>
+					<svg
+						width="14"
+						height="16"
+						viewBox="0 0 14 16"
+						fill="currentColor"
+						aria-hidden="true"
+					>
+						<path d="M1 1.500v13L13 8z" />
+					</svg>
+					Start
+				</button>
+			{/if}
+			{#if isToday && !start && hasPlanned}
+				<a class="go quiet" href={resolve('/coach')}>Coach</a>
+			{/if}
+			{#if !planned && day.date >= today}
+				<a class="go quiet" href={resolve('/coach')}>Make a plan</a>
+			{/if}
+		</div>
+	{/if}
+</section>
+
+<style>
+	.card {
+		/* The card is its own dark world: its ink, its focus, its long and other. */
+		--color-calendar-long: var(--color-calendar-card-long);
+		--color-calendar-other: var(--color-calendar-card-other);
+		--color-text: var(--color-calendar-card-ink);
+		--color-text-strong: var(--color-calendar-card-ink);
+		--color-muted: var(--color-calendar-card-muted);
+		--color-focus: var(--color-calendar-card-focus);
+		--title: 1.75rem;
+		margin-top: 0.75rem;
+		padding: 1.1rem 1.25rem 1.25rem;
+		border-radius: 26px 26px 0 0;
+		background: var(--color-calendar-card);
+		color: var(--color-calendar-card-ink);
+	}
+	.when {
+		margin: 0;
+		max-width: none;
+		color: var(--color-calendar-card-muted);
+		font-weight: 550;
+	}
+	.item + .item {
+		margin-top: 0.9rem;
+	}
+	.line {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	h2 {
+		margin: 0;
+		font-size: var(--title);
+		font-weight: 750;
+		line-height: 1.08;
+		letter-spacing: -0.02em;
+	}
+	h2 a {
+		display: inline;
+		min-height: 0;
+		color: inherit;
+		font-weight: inherit;
+		text-decoration: none;
+	}
+	h2 a:hover {
+		text-decoration: underline;
+	}
+	.line b {
+		font-size: calc(var(--title) * 0.86);
+		font-weight: 700;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+	.item p {
+		margin: 0;
+		max-width: none;
+		color: var(--color-calendar-card-muted);
+	}
+	/* The coach's note stands out in the card's own ink: the warn token is made for
+	   the light surface and would fail contrast on the dark card. */
+	.item p.note {
+		color: var(--color-calendar-card-ink);
+	}
+	.tick {
+		display: inline-grid;
+		place-items: center;
+		width: 1em;
+		height: 1em;
+		margin-right: 0.3em;
+		border-radius: 50%;
+		background: var(--color-calendar-card-ink);
+		color: var(--color-calendar-card);
+		vertical-align: -0.12em;
+	}
+	.tick svg {
+		width: 0.7em;
+		height: 0.7em;
+	}
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		margin-top: 1rem;
+	}
+	.acts .go:first-child {
+		flex: 1 1 auto;
+	}
+	.acts .go {
+		flex: 0 1 auto;
+	}
+	.go {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-height: 52px;
+		padding: 0 1.5rem;
+		border: 0;
+		border-radius: 99px;
+		background: var(--color-calendar-card-ink);
+		color: var(--color-calendar-card);
+		font: inherit;
+		font-weight: 700;
+		white-space: nowrap;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.go.quiet {
+		background: var(--color-calendar-card-tool);
+		color: var(--color-calendar-card-ink);
+	}
+	@media (max-height: 700px) {
+		.card {
+			padding-block: 0.7rem;
+		}
+		.acts {
+			margin-top: 0.6rem;
+		}
+	}
+	@container calendar-page (min-width: 900px) {
+		.card {
+			--title: 2.25rem;
+			flex: 0 0 25rem;
+			margin: 0;
+			padding: 2.5rem 2rem;
+			border-radius: 0;
+		}
+		.acts {
+			margin-top: 2rem;
+		}
+	}
+</style>

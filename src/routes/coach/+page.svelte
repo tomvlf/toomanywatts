@@ -274,6 +274,7 @@
 			bus.on('PlanAdapted', planChanged),
 			bus.on('PlanEvidenceRefreshed', planChanged),
 			bus.on('PlanReplanned', planChanged),
+			bus.on('PlanRevised', planChanged),
 			bus.on('GoalWarningsEvaluated', ({ planId, revision }) => {
 				if (active && overview?.plan.id === planId && overview.plan.revision === revision)
 					void loadGoalWarnings(overview, false);

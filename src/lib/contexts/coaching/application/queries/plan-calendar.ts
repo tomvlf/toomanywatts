@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
-import type { DoneActivity, GoalEvent, PlannedSession, Plan } from '../../domain/model';
+import type { DoneActivity, GoalEvent, PlannedSession, Plan, PlanWeek } from '../../domain/model';
+import { addedByAthlete, skippedByAthlete } from '../../domain/services/athlete-change';
+import { dayKind, type SessionKind } from '../../domain/services/session-kind';
 import { planDay } from '../../domain/services/plan-day';
 import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/ports';
 
@@ -18,6 +20,16 @@ export type PlanCalendarSession = Readonly<{
 	status: PlannedSession['status'];
 	/** The coach paired this session with an activity done that day; the athlete may undo it. */
 	autoMatched: boolean;
+	/** The effort the session asks for: hard, long or easy. */
+	kind: SessionKind;
+	/** The recording that completed it; null when none was saved with it. */
+	recordingId: ID | null;
+	/** The day the coach planned it on, when the athlete moved it. */
+	movedFrom: string | null;
+	/** The athlete skipped it beforehand; saved as a confirmed miss. */
+	skipped: boolean;
+	/** The athlete added it; only such a session can be removed. */
+	added: boolean;
 }>;
 
 /** One day of the plan calendar: what was planned, what was done and the goal on that day. */
@@ -110,7 +122,7 @@ const doneTotals = (items: readonly DoneActivity[]) =>
 			.map((a) => ({ minutes: a.durationMinutes, tss: a.tss }))
 	);
 
-const toSession = (session: PlannedSession): PlanCalendarSession => ({
+const toSession = (session: PlannedSession, week: PlanWeek): PlanCalendarSession => ({
 	id: session.id,
 	workoutId: session.workoutId,
 	sport: session.sport ?? 'ride',
@@ -120,7 +132,12 @@ const toSession = (session: PlannedSession): PlanCalendarSession => ({
 	intensity: session.intensity,
 	phase: session.phase,
 	status: session.status,
-	autoMatched: session.status === 'completed' && session.completedBy?.match === 'same-day'
+	autoMatched: session.status === 'completed' && session.completedBy?.match === 'same-day',
+	kind: dayKind(session, week),
+	recordingId: session.completedBy?.recordingId ?? null,
+	movedFrom: session.movedFrom ?? null,
+	skipped: skippedByAthlete(session),
+	added: addedByAthlete(session)
 });
 
 /** Lay out whole Monday-to-Sunday weeks from one plan and the saved activities. Pure. */
@@ -134,7 +151,10 @@ export function buildPlanCalendar(
 	const sessions = new Map<string, PlanCalendarSession[]>();
 	for (const week of plan?.weeks ?? [])
 		for (const session of week.sessions)
-			sessions.set(session.date, [...(sessions.get(session.date) ?? []), toSession(session)]);
+			sessions.set(session.date, [
+				...(sessions.get(session.date) ?? []),
+				toSession(session, week)
+			]);
 	const done = new Map<string, DoneActivity[]>();
 	for (const activity of activities)
 		done.set(activity.day, [...(done.get(activity.day) ?? []), activity]);

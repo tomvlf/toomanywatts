@@ -115,6 +115,14 @@ test('a past day without a recording asks, and never says missed', async ({ page
 	await expect(page).toHaveURL(/\/settings#import$/);
 });
 
+test('a tap on a free day opens the calendar on that day', async ({ page }) => {
+	await home(page, '2027-02-04');
+	await week(page)
+		.getByRole('button', { name: /^2027-02-05/ })
+		.click();
+	await expect(page).toHaveURL(/\/calendar\?day=2027-02-05/);
+});
+
 test('a plan that can mark a session missed opens the coach where that is said', async ({
 	page
 }) => {

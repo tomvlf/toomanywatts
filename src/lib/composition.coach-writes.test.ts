@@ -45,6 +45,30 @@ vi.mock('./contexts/coaching/application/use-cases/AdaptAfterMissedSessions', as
 	};
 });
 
+vi.mock('./contexts/coaching/application/use-cases/ChangePlanByHand', async (load) => {
+	const actual =
+		await load<typeof import('./contexts/coaching/application/use-cases/ChangePlanByHand')>();
+	return {
+		...actual,
+		ChangePlanByHand: (
+			...deps: Parameters<typeof actual.ChangePlanByHand>
+		): ReturnType<typeof actual.ChangePlanByHand> => {
+			const change = actual.ChangePlanByHand(...deps);
+			return async (...input) => {
+				seen.running++;
+				seen.mostAtOnce = Math.max(seen.mostAtOnce, seen.running);
+				// Long enough for a write that does not wait its turn to be caught in the act.
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				try {
+					return await change(...input);
+				} finally {
+					seen.running--;
+				}
+			};
+		}
+	};
+});
+
 const now = Date.UTC(2026, 0, 3, 12);
 const session = (id: string, date: string) => ({
 	id,
@@ -154,5 +178,32 @@ it('lets a confirmed missed session wait for the automatic checks, so neither is
 		'missed',
 		'missed',
 		'planned'
+	]);
+});
+
+it('a change by hand waits its turn behind the other coach writes', async () => {
+	// Its own plan ID: the adaptation audit is replayed per plan, day, sessions and clock.
+	await save(plan({ id: 'hand-plan', generatedAt: now }));
+	const app = await application();
+	const failures: string[] = [];
+	const stop = bus.on('BackgroundTaskFailed', ({ message }) => failures.push(message));
+
+	const [changed, adapted] = await Promise.all([
+		app.changePlanByHand('hand-plan', { kind: 'skip', sessionId: 'today' }),
+		app.adaptAfterMissedSessions({ planId: 'hand-plan', missedSessionIds: ['first'] })
+	]);
+	stop();
+
+	expect(changed.ok).toBe(true);
+	expect(adapted.ok).toBe(true);
+	expect(failures).toEqual([]);
+	expect(seen.mostAtOnce).toBe(1);
+	const db = await openTrainingDB();
+	const saved = await db.get('coaching.plan', 'hand-plan');
+	db.close();
+	expect(saved?.weeks[0].sessions.map(({ status }: { status: string }) => status)).toEqual([
+		'missed',
+		'planned',
+		'missed'
 	]);
 });

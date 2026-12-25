@@ -142,6 +142,31 @@
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
 	/*
+	 * Month and day (/calendar, DESIGN.md "Month and day"): the page's own palette, the same in
+	 * every light scheme; the dark schemes take their set from the shared dark block of
+	 * schemes.css. Effort is the bar's color; the card is a fixed dark surface in every scheme.
+	 */
+	--color-calendar-surface: #ffffff;
+	--color-calendar-ink: #14181c;
+	--color-calendar-muted: #58616a;
+	--color-calendar-selected: #e9edf0;
+	--color-calendar-line: #87919a;
+	--color-calendar-easy: #4593ea;
+	--color-calendar-long: #3a41c6;
+	--color-calendar-hard: #f2543d;
+	--color-calendar-other: #8b7fa8;
+	--color-calendar-on-bar: #14181c;
+	--color-calendar-on-long: #ffffff;
+	--color-calendar-warn: #8a4b00;
+	--color-calendar-focus: #0b57d0;
+	--color-calendar-card: #14181c;
+	--color-calendar-card-ink: #ffffff;
+	--color-calendar-card-muted: #b9c3cb;
+	--color-calendar-card-tool: #333c44;
+	--color-calendar-card-long: #8f95ff;
+	--color-calendar-card-other: #b9add6;
+	--color-calendar-card-focus: #8ab8ff;
+	/*
 	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
 	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
 	 * light surfaces and glow with the shared ink on dark ones.

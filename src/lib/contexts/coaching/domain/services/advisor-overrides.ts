@@ -28,12 +28,13 @@ export function overriddenRules(
 	for (const id of changedIds) {
 		const old = saved.get(id);
 		const next = sessions.find((session) => session.id === id);
-		if (!old || !next) continue;
+		if (!next) continue;
 		const hard = next.intensity === 'hard';
-		const harder = hard && old.intensity === 'easy';
-		const longer = next.minutes > old.minutes;
+		// A session that was not there before is all new work.
+		const harder = hard && old?.intensity !== 'hard';
+		const longer = next.minutes > (old?.minutes ?? 0);
 		if (harder || longer)
-			for (const eased of old.appliedRules)
+			for (const eased of old?.appliedRules ?? [])
 				if (eased.id.startsWith('guardrail-'))
 					found.push({ id: eased.id, explanation: `${next.date}: ${eased.explanation}` });
 		const otherHard = sessions.filter((item) => item.id !== id && item.intensity === 'hard');

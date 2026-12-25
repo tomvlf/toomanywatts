@@ -82,6 +82,8 @@ import {
 	RevisePlan,
 	type RevisePlanInput
 } from './contexts/coaching/application/use-cases/RevisePlan';
+import { ChangePlanByHand } from './contexts/coaching/application/use-cases/ChangePlanByHand';
+import type { AthleteChange } from './contexts/coaching/domain/services/athlete-change';
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
@@ -138,6 +140,9 @@ import { GetPlanCalendar } from './contexts/coaching/application/queries/plan-ca
 import { ReadCoachRoad } from './contexts/coaching/application/queries/read-coach-road';
 import { SuggestAvailability } from './contexts/coaching/application/queries/suggest-availability';
 import { analysisActivityReader } from './contexts/coaching/infrastructure/acl/analysis-activity-reader';
+import { MoveDays } from './contexts/coaching/application/queries/move-days';
+import { QuickWorkouts } from './contexts/coaching/application/queries/quick-workouts';
+import type { ElsewhereItem } from './contexts/coaching/application/queries/calendar-month';
 import {
 	readActivityDetail,
 	readEarlierRides
@@ -464,6 +469,14 @@ async function compose() {
 	// The AI advisor's bound write command: same repository, same audit contract, and the
 	// same serialized queue as the automatic coaching writes so revisions never race.
 	const revise = RevisePlan(bindings.planRepository, workoutCatalog, container.clock, bus);
+	// One change the athlete makes on the calendar, in the same serialized queue as every
+	// other coach write, so a change by hand and a recalculation never race for a revision.
+	const changeByHand = ChangePlanByHand(
+		bindings.planRepository,
+		workoutCatalog,
+		container.clock,
+		bus
+	);
 	// Automatic coaching writes share one queue, so an evidence refresh, a
 	// guardrail check and a replan never compete for the same plan revision.
 	const coaching = CoachingAutomation({
@@ -474,6 +487,9 @@ async function compose() {
 		readActivityCalendar(bindings.recordingRepository),
 		localDay
 	);
+	// The calendar's Move sheet and Add sheet reads.
+	const moveDaysQuery = MoveDays(bindings.planRepository, doneActivities, container.clock);
+	const quickWorkoutsQuery = QuickWorkouts(workoutCatalog);
 	// Imported activities close the planned session of their day and sport.
 	const matchActivities = MatchActivitiesToPlan(
 		bindings.planRepository,
@@ -1126,6 +1142,14 @@ async function compose() {
 		 * Every revision appends an audit entry naming the model and tool call.
 		 */
 		revisePlanByAi: (input: RevisePlanInput) => coaching.serialize(() => revise(input)),
+		/** One change the athlete makes on the calendar: move, swap, skip, put back, add or remove. */
+		changePlanByHand: (planId: ID, change: AthleteChange) =>
+			coaching.serialize(() => changeByHand(planId, change)),
+		/** The days a workout can move to, with who it would swap with and the rule it would go past. */
+		moveDays: (planId: ID, sessionId: ID, elsewhere: readonly ElsewhereItem[] = []) =>
+			moveDaysQuery(planId, sessionId, elsewhere),
+		/** The workouts the Add sheet offers. */
+		quickWorkouts: () => quickWorkoutsQuery(),
 		/**
 		 * Preview the season a plan request would generate, with the history the page
 		 * already read. Generation rereads it at submit, so a stale preview saves nothing.

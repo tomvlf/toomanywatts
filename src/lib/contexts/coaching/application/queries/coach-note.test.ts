@@ -64,13 +64,18 @@ describe('coachNote', () => {
 	});
 
 	it('says who called a session missed', () => {
-		expect(note({ state: 'held', held: { kind: 'missed', confirmed: true } })).toEqual({
+		expect(
+			note({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: false } })
+		).toEqual({
 			tone: 'muted',
 			text: 'You marked this ride as missed.'
 		});
-		expect(note({ state: 'held', held: { kind: 'missed', confirmed: false } })?.text).toBe(
-			'Counted as missed.'
-		);
+		expect(
+			note({ state: 'held', held: { kind: 'missed', confirmed: false, skipped: false } })?.text
+		).toBe('Counted as missed.');
+		expect(
+			note({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: true } })?.text
+		).toBe('You skipped this ride.');
 	});
 
 	it.each([
@@ -207,12 +212,15 @@ describe('whyThisDay', () => {
 		expect(why({ state: 'held', held: { kind: 'guardrail', ruleId: 'other' } })[0]).toBe(
 			'A check held this ride back.'
 		);
-		expect(why({ state: 'held', held: { kind: 'missed', confirmed: true } })[0]).toBe(
-			'You marked this ride as missed.'
-		);
-		expect(why({ state: 'held', held: { kind: 'missed', confirmed: false } })[0]).toBe(
-			'It was not recorded in time.'
-		);
+		expect(
+			why({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: false } })[0]
+		).toBe('You marked this ride as missed.');
+		expect(
+			why({ state: 'held', held: { kind: 'missed', confirmed: false, skipped: false } })[0]
+		).toBe('It was not recorded in time.');
+		expect(
+			why({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: true } })[0]
+		).toBe('You skipped this ride.');
 	});
 
 	it('leaves the row out before, on and after the season', () => {
