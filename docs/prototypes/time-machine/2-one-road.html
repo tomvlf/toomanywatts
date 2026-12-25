@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>One road</title>
+		<link rel="stylesheet" href="tm.css" />
+		<style>
+			:root {
+				--share: 0.6;
+				--hill: #c3cfbd;
+			}
+			:root.dark {
+				--hill: #4a4d43;
+			}
+			.art {
+				background: #ffc27d;
+			}
+			.left {
+				display: flex;
+				flex-direction: column;
+			}
+			.tiles {
+				display: flex;
+				gap: 0.5rem;
+				padding: 0.75rem var(--pad);
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+			.tiles button {
+				position: relative;
+				flex: 1 0 86px;
+				height: 76px;
+				border-radius: 14px;
+				overflow: hidden;
+				color: #fff;
+				font-size: 0.875rem;
+				font-weight: 650;
+				line-height: 1.1;
+			}
+			.tiles button svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.tiles b {
+				position: absolute;
+				inset: auto 0 0;
+				display: grid;
+				place-items: center;
+				height: 26px;
+				background: var(--front);
+				font-weight: 650;
+				white-space: nowrap;
+			}
+			.tiles [aria-pressed='true'] {
+				outline: 3px solid #fff;
+				outline-offset: 2px;
+			}
+			.grip {
+				position: absolute;
+				inset: var(--from) 0 0;
+				cursor: ns-resize;
+			}
+			.pair {
+				display: flex;
+				gap: 1.25rem;
+				margin-top: 0.7rem;
+				font-weight: 700;
+				font-size: 1.1875rem;
+			}
+			.pair > span {
+				display: flex;
+				align-items: center;
+				gap: 0.45rem;
+			}
+			@media (min-width: 1000px) {
+				.left {
+					height: 100dvh;
+				}
+				.art {
+					flex: 1;
+					height: auto;
+				}
+				.tiles {
+					padding: 1rem 2rem 1.25rem;
+					gap: 0.75rem;
+				}
+				.tiles button {
+					height: 104px;
+					font-size: 1rem;
+				}
+				.tiles b {
+					height: 32px;
+				}
+				.pair {
+					font-size: 1.75rem;
+					gap: 2rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 999px) {
+				.tiles {
+					padding-block: 0.5rem;
+				}
+				.tiles button {
+					height: 60px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="left">
+				<section class="art">
+					<svg id="scene" aria-hidden="true"></svg>
+					<div class="says" aria-live="polite"></div>
+					<div id="over"></div>
+				</section>
+				<div class="tiles" role="group" aria-label="Where"></div>
+			</div>
+			<section class="panel">
+				<div id="effort"></div>
+				<div id="year"></div>
+				<div id="quick"></div>
+				<div id="rows"></div>
+			</section>
+		</main>
+		<script src="core.js"></script>
+		<script src="places.js"></script>
+		<script src="tm.js"></script>
+		<script>
+			{
+				const { $, T, clock } = A;
+				const S = W.state;
+				const [svg, says, tiles] = ['#scene', '.says', '.tiles'].map((s) => $(s));
+				let long = false;
+				/** Every place is a small poster, as in the Library; the last one has no finish. */
+				const drawTiles = () => {
+					const list = [
+						...W.places().map(([name]) => [name, W.thumb(name)]),
+						['How long', W.hillThumb()]
+					];
+					tiles.innerHTML = list
+						.map(
+							([name, art], i) =>
+								`<button type="button" data-n="${i}" aria-label="${name}">${art}<b>${name.replace('Col du ', '').replace('Mont ', '').replace('Mur de ', '').replace('Half marathon', 'Half')}</b></button>`
+						)
+						.join('');
+				};
+				const mark = () => {
+					const chosen = long ? W.places().length : S.place[A.sport()];
+					A.$$('button', tiles).forEach((b, i) => b.setAttribute('aria-pressed', i === chosen));
+				};
+				tiles.onclick = (event) => {
+					const b = event.target.closest('[data-n]');
+					if (!b) return;
+					const n = +b.dataset.n;
+					long = n === W.places().length;
+					if (!long) S.place[A.sport()] = n;
+					W.tell('place');
+				};
+				let drawEffort;
+				if (A.has) {
+					drawEffort = W.range($('#effort'));
+					W.year($('#year'));
+					W.quick($('#quick'));
+				}
+				W.start((what) => {
+					if (what === 'start' || what === 'sport') drawTiles();
+					mark();
+					$('#effort').hidden = !long;
+					drawEffort();
+					const e = W.effort();
+					const words = W.answer(long ? 'long' : 'places');
+					const [a, b] = long ? [e.now, e.then] : [W.takes(W.place(), T), W.takes(W.place(), S.k)];
+					const show = (s) => (s === null ? '--' : long ? W.long(s) : clock(s));
+					W.say(says, words);
+					says.insertAdjacentHTML(
+						'beforeend',
+						`<p class="pair"><span>${W.badge('now')}<span class="sr">Today</span>${show(a)}</span><span>${W.badge('then')}<span class="sr">${W.then()}</span>${show(b)}</span></p>`
+					);
+					const low = says.offsetTop + says.offsetHeight;
+					$('#over').hidden = !long;
+					if (long) W.hills(svg, $('#over'), low);
+					const scene = long
+						? { ink: '#3a1f0b', front: W.C.shade }
+						: W.race(svg, W.place()[0], a, b, !['drag', 'size', 'effort'].includes(what), low - 14);
+					$('.art').style.color = scene.ink;
+					$('.left').style.background = scene.front;
+					tiles.style.setProperty('--front', 'rgb(16 20 30 / .72)');
+					$('#rows').innerHTML = W.numberTable();
+				});
+			}
+		</script>
+	</body>
+</html>
