@@ -227,6 +227,11 @@ section for the feature you are changing.
   height is the check that counts. `scripts/import-flanders-climbs.mjs` rebuilds the entries
   (`--heights` rereads the heights). Checkpoints sit every 30 m, also on straights, so the
   missed share is a share of the road. Only named jobs requeue.
+- Named-analysis release 10 adds 35 climbs with the same records and checks: 16 in the
+  Hageland, 14 in Limburg including Voeren, and five elsewhere. Seven of them had been left
+  out of release 9 for want of a proven road. Schophemerheide is another name for the
+  existing Kattenrothberg. A road starts at the turn into the climb, not on a flat side road:
+  riders come from either side. Hertstraat, Horenberg and Makkegem were trimmed for that.
 - "Name this climb" (plan step 6.1) names a detected climb's group with the athlete's own
   name, for local hills no catalog knows. One row per group in the backed-up store
   `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was

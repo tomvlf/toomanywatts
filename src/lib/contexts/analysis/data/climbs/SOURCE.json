@@ -464,7 +464,7 @@
 		"attribution": "OpenStreetMap contributors",
 		"names": "Dutch Wikipedia articles, race organisers and climb pages; one source per climb",
 		"heights": "Digitaal Hoogtemodel Vlaanderen II, DTM 1 m (Digitaal Vlaanderen), modellicentie voor gratis hergebruik Vlaanderen v1.0. Climbs with an end outside the model have no heights.",
-		"climbs": 194,
+		"climbs": 229,
 		"records": "flanders-roads.source.json in the source repository holds the name source, road ways, foot, top, heights and check for every climb",
 		"script": "scripts/import-flanders-climbs.mjs"
 	}
