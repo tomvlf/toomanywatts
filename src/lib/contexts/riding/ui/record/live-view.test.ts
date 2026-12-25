@@ -118,14 +118,20 @@ describe('noteOf', () => {
 	});
 
 	it('puts the session error first, as an alert', () => {
-		expect(noteOf({ ...quiet, error: 'Heart strap lost', status: 'Accepted: ERG (W) 205' })).toEqual({
+		expect(
+			noteOf({ ...quiet, error: 'Heart strap lost', status: 'Accepted: ERG (W) 205' })
+		).toEqual({
 			text: 'Heart strap lost',
 			alert: true
 		});
 	});
 
 	it('puts a trainer refusal before an action refusal, both alerts', () => {
-		const note = noteOf({ ...quiet, trainer: 'Trainer: busy', refused: 'This step is about to end.' });
+		const note = noteOf({
+			...quiet,
+			trainer: 'Trainer: busy',
+			refused: 'This step is about to end.'
+		});
 		expect(note).toEqual({ text: 'Trainer: busy', alert: true });
 		expect(noteOf({ ...quiet, refused: 'This step is about to end.' })).toEqual({
 			text: 'This step is about to end.',
@@ -199,8 +205,7 @@ describe('trainerRefusalOf', () => {
 });
 
 describe('gearsEndOf', () => {
-	const shifting = (gear: number, limited: boolean) =>
-		({ gear, limited }) as ShiftingSnapshot;
+	const shifting = (gear: number, limited: boolean) => ({ gear, limited }) as ShiftingSnapshot;
 
 	it('says the end of the table in words, at either end', () => {
 		expect(gearsEndOf(shifting(0, true))).toBe('Lowest gear: there is no easier one.');
@@ -305,7 +310,12 @@ describe('workoutView', () => {
 
 	it('shows a percentage target without a ring when there are no watts', () => {
 		const v = workoutView(
-			state({ view: view({ target: target({ percent: 50 }), next: { seconds: 300, target: target({ percent: 65 }), cadence: null } }) })
+			state({
+				view: view({
+					target: target({ percent: 50 }),
+					next: { seconds: 300, target: target({ percent: 65 }), cadence: null }
+				})
+			})
 		);
 		expect(v.label).toEqual({ value: '249', sub: 'of 50% FTP', ring: false });
 		expect(v.sub).toBe('then 65% FTP');
@@ -388,7 +398,9 @@ describe('workoutView', () => {
 			step: 5,
 			value: null
 		});
-		expect(workoutView(state({ view: view({ erg: false }), resistance: 40 })).slider?.value).toBe(40);
+		expect(workoutView(state({ view: view({ erg: false }), resistance: 40 })).slider?.value).toBe(
+			40
+		);
 	});
 
 	it('shows missing cadence and heart as `--` with their labels', () => {

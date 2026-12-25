@@ -18,8 +18,8 @@ import { matchNamedClimbs } from '../../domain/terrain/namedClimbs';
  * Terrain requests in order: each analyze or match request gets one structured-clonable
  * reply. Analyze requests get climbs, spans and segment matches, never touching storage
  * from this thread; without their own `known` list they match against the segments
- * synced earlier, which a long-lived worker keeps between tracks. Line heatmaps are
- * built in their own worker (`heatmap-lines.codec.worker.ts`).
+ * synced earlier, which a long-lived worker keeps between tracks. Heatmaps are built in
+ * their own worker (`heatmap-overview.codec.worker.ts`).
  */
 const known = new Map<string, KnownSegment>();
 /** Stored climbs, prepared once for grouping, kept between tracks like the segments. */

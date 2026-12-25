@@ -24,7 +24,7 @@
 	import { application, bus, selectedSport } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
-	import CoachSheet from '$lib/contexts/coaching/ui/road/CoachSheet.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import CoachIcon from '$lib/contexts/coaching/ui/road/CoachIcon.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import GoalWarnings from '$lib/contexts/coaching/ui/GoalWarnings.svelte';
@@ -41,8 +41,8 @@
 	import FormFacts from '$lib/contexts/coaching/ui/road/FormFacts.svelte';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import { planArt } from '$lib/contexts/coaching/ui/posters/poster';
-	import { readSignals, type PlanSignals } from './signals';
-	import { workoutBlockReader } from './workout-blocks';
+	import { NO_SIGNALS, readSignals, type PlanSignals } from './signals';
+	import { plannedWorkoutReader, workoutTitles } from '$lib/planned-workout';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -60,8 +60,8 @@
 	// Undefined until read, so the first plan's setup starts from your usual days.
 	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
 	let suggestionError = '';
-	// Form, heart rate and threshold estimates load beside the overview; a failure shows `--`.
-	let signals: PlanSignals = { form: null, aerobic: [], moved: [] };
+	// Form, heart rate and threshold estimates load beside the overview; a failure says so.
+	let signals: PlanSignals = NO_SIGNALS;
 	let goalWarnings: GoalWarningsDto | null = null;
 	let goalWarningsChecking = false;
 	let goalWarningsError = '';
@@ -146,7 +146,7 @@
 	$: whyReasons = day ? dayReasons(day) : [];
 
 	// Opening a planned workout also stores a library copy, so it can be ridden offline later.
-	const readWorkout = workoutBlockReader(application);
+	const readWorkout = plannedWorkoutReader();
 
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
@@ -274,6 +274,7 @@
 			bus.on('PlanAdapted', planChanged),
 			bus.on('PlanEvidenceRefreshed', planChanged),
 			bus.on('PlanReplanned', planChanged),
+			bus.on('PlanRevised', planChanged),
 			bus.on('GoalWarningsEvaluated', ({ planId, revision }) => {
 				if (active && overview?.plan.id === planId && overview.plan.revision === revision)
 					void loadGoalWarnings(overview, false);
@@ -409,7 +410,7 @@
 			if (!result.ok) return result;
 			overviewVersion += 1;
 			overview = null;
-			signals = { form: null, aerobic: [], moved: [] };
+			signals = NO_SIGNALS;
 			changing = false;
 			launchError = '';
 			errorMessage = '';
@@ -522,8 +523,7 @@
 		form={signals.form}
 		{readWorkout}
 		onStart={() => overview && card.sessionId && openSession(overview.plan.id, card.sessionId)}
-		onSeeRide={() =>
-			card.recordingId && goto(resolve('/activity/[id]', { id: card.recordingId }))}
+		onSeeRide={() => card.recordingId && goto(resolve('/activity/[id]', { id: card.recordingId }))}
 		onOpenWorkout={() => card.workoutId && goto(resolve('/workout/[id]', { id: card.workoutId }))}
 		onNewGoal={() => (changing = true)}
 		onPlan={() => (coachSheet = 'plan')}
@@ -531,7 +531,7 @@
 		onWhy={() => (coachSheet = 'why')}
 	/>
 	{#if coachSheet === 'feel'}
-		<CoachSheet
+		<Sheet
 			title="How do you feel?"
 			open={coachSheet === 'feel'}
 			onclose={() => (coachSheet = null)}
@@ -545,21 +545,17 @@
 			{:else}
 				<p role="alert">{inputsError || 'Loading…'}</p>
 			{/if}
-		</CoachSheet>
+		</Sheet>
 	{:else if coachSheet === 'why'}
-		<CoachSheet
-			title="Why this day"
-			open={coachSheet === 'why'}
-			onclose={() => (coachSheet = null)}
-		>
+		<Sheet title="Why this day" open={coachSheet === 'why'} onclose={() => (coachSheet = null)}>
 			<ul class="rows">
 				{#each whyReasons as reason (reason.text)}
 					<li class="row">{reason.text}</li>
 				{/each}
 			</ul>
-		</CoachSheet>
+		</Sheet>
 	{:else if coachSheet === 'plan'}
-		<CoachSheet
+		<Sheet
 			title="Your plan"
 			open={coachSheet === 'plan'}
 			onclose={() => {
@@ -567,7 +563,11 @@
 				planSheet = null;
 			}}
 		>
-			{#if signals.form}<FormFacts form={signals.form} />{/if}
+			{#if signals.formError}
+				<p role="alert">{signals.formError}</p>
+			{:else if signals.form}
+				<FormFacts form={signals.form} />
+			{/if}
 			<div class="rows">
 				<button
 					class="row"
@@ -600,17 +600,24 @@
 					<b>Reset plan</b>
 				</button>
 			</div>
-		</CoachSheet>
+		</Sheet>
 		{#if planSheet === 'weeks' && overview}
-			<CoachSheet
+			<Sheet
 				title="All {overview.plan.weeks.length} weeks"
 				open={true}
 				onclose={() => (planSheet = null)}
 			>
-				<PlanView plan={overview.plan} audit={overview.audit} />
-			</CoachSheet>
+				{@const ids = overview.plan.weeks.flatMap(({ sessions }) =>
+					sessions.map(({ workoutId }) => workoutId)
+				)}
+				{#await workoutTitles(ids).catch(() => null)}
+					<PlanView plan={overview.plan} audit={overview.audit} />
+				{:then titles}
+					<PlanView plan={overview.plan} audit={overview.audit} {titles} />
+				{/await}
+			</Sheet>
 		{:else if planSheet === 'checks' && overview}
-			<CoachSheet title="Checks" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Checks" open={true} onclose={() => (planSheet = null)}>
 				{#if goalDirected}
 					<GoalWarnings
 						view={goalWarnings}
@@ -621,17 +628,20 @@
 				{:else if report}
 					<RoadReport {report} />
 				{/if}
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'heart'}
-			<CoachSheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
-				<AthleteSignals
-					aerobic={signals.aerobic}
-					moved={signals.moved}
-					onestimate={(sport) => (selectedSport.id = sport)}
-				/>
-			</CoachSheet>
+			<Sheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
+				{#if signals.heartError}<p role="alert">{signals.heartError}</p>{/if}
+				{#if !signals.heartError || signals.aerobic.length || signals.moved.length}
+					<AthleteSignals
+						aerobic={signals.aerobic}
+						moved={signals.moved}
+						onestimate={(sport) => (selectedSport.id = sport)}
+					/>
+				{/if}
+			</Sheet>
 		{:else if planSheet === 'coverage' && overview}
-			<CoachSheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
 				{#if inputs}
 					<RecordingCoverage
 						current={inputs.coverage}
@@ -641,20 +651,20 @@
 				{:else}
 					<p role="alert">{inputsError || 'Loading…'}</p>
 				{/if}
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'missed' && overview}
-			<CoachSheet title="Missed sessions" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Missed sessions" open={true} onclose={() => (planSheet = null)}>
 				<ConfirmMissedSessions
 					plan={overview.plan}
 					audit={overview.audit}
 					today={overview.decision.date}
 					adapt={adaptMissedSessions}
 				/>
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'reset'}
-			<CoachSheet title="Reset plan" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Reset plan" open={true} onclose={() => (planSheet = null)}>
 				<ResetPlan {resetPlan} />
-			</CoachSheet>
+			</Sheet>
 		{/if}
 	{/if}
 {:else if overview && dayError}
@@ -684,6 +694,7 @@
 		gap: 0.75rem;
 		width: 100%;
 		min-height: 56px;
+		border-radius: 0;
 		border-top: 1px solid var(--color-border);
 		background: none;
 		color: inherit;

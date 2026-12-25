@@ -64,7 +64,7 @@
 	}
 </script>
 
-<h2>Ask</h2>
+<h2>Chat</h2>
 <p id="chat-disclosure">{AI_REQUEST_DISCLOSURE}</p>
 <form class="training-fields" onsubmit={askQuestion}>
 	<label>

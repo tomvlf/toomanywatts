@@ -5,7 +5,7 @@ import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import { memoryHeatmapOverviewRepository } from '../../../domain/ports';
 import {
 	createHeatmapOverviewBuilder,
-	type HeatmapOverview
+	type HeatmapMaps
 } from '../../../domain/terrain/heatmap-overview';
 import {
 	BuildHeatmapOverview,
@@ -32,7 +32,7 @@ function setup(initial: Record<string, number>, sports: Record<string, string> =
 	const build = BuildHeatmapOverview({
 		overviews,
 		clock: fixedClock(NOW),
-		compute: async ({ sport, tracks }): Promise<Result<HeatmapOverview>> => {
+		compute: async ({ sport, tracks }): Promise<Result<HeatmapMaps>> => {
 			given.push(tracks);
 			const builder = createHeatmapOverviewBuilder({ sport });
 			if (!builder.ok) return builder;
@@ -109,6 +109,19 @@ describe('BuildHeatmapOverview', () => {
 		expect(await s.build()).toEqual(ok({ built: true }));
 		expect(s.overviews.rows()).toHaveLength(1);
 		expect(s.overviews.rows()[0]).toMatchObject({ firstMonth: 24_291, builtAt: NOW });
+	});
+
+	it('stores the street detail under the overview it belongs to', async () => {
+		const s = setup({ a: Date.UTC(2024, 2, 10) });
+		await s.build();
+		const [{ id, pieces }] = s.overviews.rows();
+		expect(pieces).toHaveLength(1);
+		const detail = await s.overviews.detail(id, pieces[0]);
+		expect(detail).toMatchObject({ ok: true, value: { piece: pieces[0] } });
+		s.set({ a: Date.UTC(2024, 2, 10), b: Date.UTC(2024, 5, 10) });
+		await s.build();
+		// The page still holds the old overview: its detail is gone, not mixed with the new.
+		expect(await s.overviews.detail(id, pieces[0])).toEqual(ok(null));
 	});
 
 	it('reports a failed worker and stores nothing', async () => {

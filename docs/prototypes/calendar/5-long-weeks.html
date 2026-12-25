@@ -1,0 +1,348 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Long weeks</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Hanken Grotesk';
+				--bg: #b9dfff;
+				--nav: #fff;
+				--ink: #0f2c57;
+				--text: #0f2c57;
+				--muted: #35507a;
+				--title: 1.625rem;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				height: calc(100dvh - var(--nav-h));
+				min-height: 560px;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.75rem var(--pad) 0.25rem;
+				--tool: #ffffff99;
+			}
+			header h1 {
+				font-size: 1.75rem;
+				font-weight: 800;
+			}
+			.chart {
+				min-height: 0;
+				flex: 1;
+				display: grid;
+				grid-auto-rows: minmax(0, 1fr);
+				padding: 0 var(--pad) 0.5rem;
+				touch-action: none;
+				cursor: grab;
+				border-radius: 8px;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+			.bar {
+				display: grid;
+				grid-template-columns: 3.6rem minmax(0, 1fr);
+				align-items: center;
+				font-size: 0.875rem;
+				font-weight: 600;
+				line-height: 1;
+			}
+			.bar .track {
+				display: flex;
+				align-items: center;
+				gap: 1.5px;
+				height: 100%;
+			}
+			.bar i {
+				width: calc(var(--m) * 0.148%);
+				height: 62%;
+				background: #fff;
+			}
+			.bar i:first-child {
+				border-radius: 5px 0 0 5px;
+			}
+			.bar i.end {
+				border-radius: 0 5px 5px 0;
+			}
+			.bar i.done {
+				background: var(--ink);
+			}
+			.bar i.today {
+				background: #ff5a36;
+			}
+			.bar em {
+				margin-left: 0.4rem;
+				white-space: nowrap;
+			}
+			.bar.sel {
+				font-size: 1rem;
+				font-weight: 800;
+			}
+			.bar.sel i {
+				height: 96%;
+			}
+			.bar svg {
+				margin-left: 0.3rem;
+				color: #c22f10;
+			}
+			.panel {
+				padding: 1rem var(--pad) 1rem;
+				border-radius: 26px 26px 0 0;
+				background: #fff;
+			}
+			.panel > h2 {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				font-size: 1.1875rem;
+				font-weight: 750;
+				letter-spacing: 0;
+			}
+			.days {
+				display: grid;
+				grid-template-columns: repeat(7, minmax(0, 1fr));
+				gap: 4px;
+				margin: 0.6rem 0 0.9rem;
+			}
+			.days button {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				justify-items: center;
+				gap: 4px;
+				height: 92px;
+				padding: 4px 0;
+				border-radius: 12px;
+				font-size: 0.875rem;
+				font-weight: 650;
+				line-height: 1.15;
+				text-align: center;
+			}
+			.days .slot {
+				display: flex;
+				align-items: flex-end;
+				gap: 2px;
+				height: 100%;
+			}
+			.days i {
+				width: 20px;
+				height: calc(var(--h) * 1%);
+				min-height: 8px;
+				border-radius: 6px;
+				background: #9ccbf5;
+			}
+			.days i.done {
+				background: var(--ink);
+			}
+			.days i.today {
+				background: #ff5a36;
+			}
+			.days i.missed {
+				background: none;
+				border: 2px dashed #7c8ea9;
+			}
+			.days [aria-pressed='true'] {
+				background: #e4f1fd;
+			}
+			.card {
+				--accent: #0f2c57;
+				--tool: #e4f1fd;
+				--on-tool: #0f2c57;
+				--bars: #0f2c57;
+			}
+			.card .profile {
+				display: none;
+			}
+			@media (max-height: 700px) {
+				.bar {
+					font-size: 0.8125rem;
+				}
+				.days button {
+					height: 60px;
+				}
+				.card .item p {
+					display: none;
+				}
+				.card .acts {
+					margin-top: 0.5rem;
+				}
+				.panel {
+					padding-block: 0.7rem 0.6rem;
+				}
+				.days {
+					margin-block: 0.3rem 0.5rem;
+				}
+				header {
+					padding-top: 0.3rem;
+				}
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 2.25rem;
+					--profile: 110px;
+				}
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 27rem;
+					grid-template-rows: auto 1fr;
+					height: 100dvh;
+				}
+				header h1 {
+					font-size: 2.75rem;
+				}
+				header {
+					padding-top: 1.5rem;
+				}
+				.panel {
+					grid-column: 2;
+					grid-row: 1 / 3;
+					padding: 2rem;
+					border-radius: 0;
+				}
+				.panel > h2 {
+					font-size: 1.5rem;
+				}
+				.days button {
+					height: 190px;
+					font-size: 1rem;
+				}
+				.days i {
+					width: 30px;
+				}
+				.bar {
+					grid-template-columns: 5rem minmax(0, 1fr);
+					font-size: 1rem;
+				}
+				.bar.sel {
+					font-size: 1.25rem;
+				}
+				.chart {
+					min-height: 0;
+					padding-bottom: 1.5rem;
+				}
+				.card .profile {
+					display: flex;
+				}
+				.card .acts {
+					margin-top: 1.75rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.bar:nth-child(even):not(.sel) > span:first-child,
+				.bar:nth-child(even):not(.sel) em {
+					visibility: hidden;
+				}
+				.chart {
+					padding-bottom: 0.2rem;
+				}
+				.days button {
+					height: 56px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				const N = 17;
+				const home = C.goal ? C.START : C.add(C.monday(C.TODAY), -7 * 14);
+				let start = home;
+				let sel = C.TODAY;
+				const cls = (i) =>
+					`${i.status}${i.date === C.TODAY && i.status !== 'done' ? ' today' : ''}`;
+				const bar = (w) => {
+					const k = C.week(w);
+					const list = k.days.flatMap(C.on).filter((i) => i.status !== 'missed');
+					return `<div class="bar${w === C.monday(sel) ? ' sel' : ''}"><span>${C.say(w, { day: 'numeric', month: 'short' })}</span><span class="track">${list.map((i, n) => `<i class="${cls(i)}${n === list.length - 1 ? ' end' : ''}" style="--m:${C.minutes(i)}"></i>`).join('')}<em>${C.weekSum(k)}</em>${k.days.some(C.isGoal) ? C.icon('flag', 20, 2.8) : ''}</span></div>`;
+				};
+				const draw = () => {
+					const w = C.week(C.monday(sel));
+					const at = C.gap(start, w.from) / 7;
+					main.innerHTML = `<header><h1>${C.goal ? (start === home ? C.goalText : `${C.say(start, { month: 'short' })} – ${C.say(C.add(start, 7 * N - 1), { month: 'short', year: 'numeric' })}`) : 'Your weeks'}</h1><div class="steps"><button class="round" data-step="-1" aria-label="Earlier weeks">${C.icon('left')}</button>${start === home ? '' : '<button class="now" data-step="0">Today</button>'}</div></header>
+			<div class="chart" tabindex="0" role="slider" aria-label="Week" aria-orientation="vertical" aria-valuemin="1" aria-valuemax="${N}" aria-valuenow="${at + 1}" aria-valuetext="${C.weekName(w.from)}, ${C.weekText(w)}">${C.range(
+				start,
+				N * 7
+			)
+				.filter((_, i) => i % 7 === 0)
+				.map(bar)
+				.join('')}</div>
+			<section class="panel"><h2><span>${C.weekName(w.from)}</span><b>${C.weekText(w)}</b></h2><div class="days">${w.days
+				.map(
+					(d) =>
+						`<button data-day="${d}" aria-pressed="${d === sel}" aria-label="${C.spoken(d)}"><span class="slot">${C.isGoal(d) ? C.icon('flag', 26, 2.6) : ''}${C.on(
+							d
+						)
+							.map(
+								(i) =>
+									`<i class="${cls(i)}" ${C.drag(i)} style="--h:${Math.min(100, C.minutes(i) / 2.1)};view-transition-name:${i.id}"></i>`
+							)
+							.join(
+								''
+							)}</span><span>${C.say(d, { weekday: 'short' })}<br />${+d.slice(8)}</span></button>`
+				)
+				.join('')}</div><div class="card">${C.card(sel, { when: false })}</div></section>`;
+				};
+				/** Another week opens on its first workout still to come, or its longest one. */
+				const choose = (n) => {
+					const w = C.add(start, Math.max(0, Math.min(N - 1, n)) * 7);
+					if (w === C.monday(sel)) return;
+					const days = C.range(w, 7);
+					sel = days.includes(C.TODAY)
+						? C.TODAY
+						: (days.find(C.isGoal) ??
+							days.find((d) => C.on(d).some((i) => i.effort === 'long')) ??
+							days[5]);
+					draw();
+				};
+				const row = (y) => {
+					const b = main.querySelector('.chart').getBoundingClientRect();
+					return Math.floor(((y - b.top) / (b.height - 8)) * N);
+				};
+				let held = false;
+				main.addEventListener('pointerdown', (e) => {
+					if (e.target.closest('.chart')) {
+						held = true;
+						main.setPointerCapture(e.pointerId);
+						choose(row(e.clientY));
+						main.querySelector('.chart').focus({ preventScroll: true });
+					}
+				});
+				main.addEventListener('pointermove', (e) => held && choose(row(e.clientY)));
+				for (const t of ['pointerup', 'pointercancel'])
+					main.addEventListener(t, () => (held = false));
+				main.addEventListener('keydown', (e) => {
+					const n = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+					if (!n || !e.target.closest('.chart')) return;
+					e.preventDefault();
+					choose(C.gap(start, C.monday(sel)) / 7 + n);
+					main.querySelector('.chart').focus();
+				});
+				C.start({
+					draw,
+					pick(d) {
+						sel = d;
+						draw();
+						main.querySelector(`[data-day="${d}"]`).focus();
+					},
+					step(n) {
+						start = n ? C.add(start, 7 * N * n) : home;
+						sel = n ? C.add(start, 7 * (N - 1) + 5) : C.TODAY;
+						draw();
+					}
+				});
+			}
+		</script>
+	</body>
+</html>

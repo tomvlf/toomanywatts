@@ -26,7 +26,7 @@ test('shows what comes in, stays and goes out on a 360 px phone, each one tap fr
 	]);
 	await expect(names('Goes out')).toHaveText([
 		/^\s*Intervals\.icu\s*Off/,
-		/^\s*AI assistant\s*Off/,
+		/^\s*Chat\s*Off/,
 		/^\s*Map background\s*Off/,
 		/^\s*Backups/,
 		/^\s*Climbs/
@@ -78,8 +78,9 @@ test('opens a panel from the keyboard, and Escape and Back both close it', async
 
 	await bike.press('Enter');
 	await expect(settingsPanel(page, 'bike')).toBeVisible();
-	// The router records a fragment entry just after the click; nobody presses Back within that.
-	await page.waitForFunction(() => history.state !== null);
+	// The panel shows just before the browser adds its entry, and the router records it just
+	// after; nobody presses Back within that. The entry before it has a state too.
+	await page.waitForFunction(() => location.hash === '#bike' && history.state !== null);
 	await page.goBack();
 	await expect(settingsPanel(page, 'bike')).toBeHidden();
 	await expect(page).toHaveURL(/\/settings$/);
@@ -363,7 +364,7 @@ test('Recalculate queues stored activities again and reports what it started', a
 	await section.getByRole('checkbox', { name: /Heatmap/ }).check();
 	await section.getByRole('button', { name: 'Recalculate' }).click();
 	await expect(section.getByRole('status')).toHaveText(
-		'Recalculating load and power for 1 activity in the background; progress shows under Analysis. The heatmap is rebuilt the next time you open it.'
+		'Recalculating load and power for 1 activity in the background; progress shows under Analysis. The heatmap is rebuilt in the background.'
 	);
 	await expect(analysis.getByText('Done', { exact: true })).toBeVisible();
 });

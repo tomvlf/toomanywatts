@@ -148,7 +148,14 @@
 				<div class="bar" role="group" aria-label="Effort" id="bar"></div>
 			</div>
 			<div id="wall"></div>
-			<div id="rail" role="slider" tabindex="0" aria-label="Length" aria-valuemin="20" aria-valuemax="240"></div>
+			<div
+				id="rail"
+				role="slider"
+				tabindex="0"
+				aria-label="Length"
+				aria-valuemin="20"
+				aria-valuemax="240"
+			></div>
 		</main>
 		<script src="data.js"></script>
 		<script src="core.js"></script>
@@ -164,7 +171,12 @@
 				$('#top').innerHTML = `<h1>Library</h1>${L.tools()}`;
 				const bar = () => {
 					const have = new Set(L.all().map((item) => item.focus));
-					$('#bar').innerHTML = L.FOCUS.filter((f) => have.has(f)).map((f) => `<button type="button" data-f="${f.id}" aria-pressed="${on.has(f.id)}" style="--c:${f.color}"><i></i>${f.name}</button>`).join('');
+					$('#bar').innerHTML = L.FOCUS.filter((f) => have.has(f))
+						.map(
+							(f) =>
+								`<button type="button" data-f="${f.id}" aria-pressed="${on.has(f.id)}" style="--c:${f.color}"><i></i>${f.name}</button>`
+						)
+						.join('');
 				};
 				const stop = (m) => STOPS.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
 				/** Like words on a page: shapes fill a line, then the next one starts. */
@@ -183,7 +195,12 @@
 					for (let [m, heap] of heaps) {
 						if (!heap.length) continue;
 						marks.push({ m, y });
-						lines.push({ y, h: 52, title: m === 180 ? '3 h and more' : L.hm(m), count: heap.length });
+						lines.push({
+							y,
+							h: 52,
+							title: m === 180 ? '3 h and more' : L.hm(m),
+							count: heap.length
+						});
 						y += 60;
 						heap = L.mix(heap);
 						let line = [];
@@ -213,7 +230,18 @@
 				const html = (line) =>
 					line.title
 						? `<h2>${line.title}<small>${L.count(line.count)}</small></h2>`
-						: line.items.map(([item, w]) => `<button type="button" data-open="${item.id}" style="width:${w}px" aria-label="${L.esc(L.full(item))}"><span class="shape" style="display:block;height:${line.h - 19}px;padding:0">${L.shape(item, { w: 100, h: 50 })}</span><span aria-hidden="true">${L.esc(item.name.replace('Over-unders', 'O/U').replace('Steady + ', '+ ').replace('Mixed, ', '').replace(/(× \d+) min$/, '$1'))}</span></button>`).join('');
+						: line.items
+								.map(
+									([item, w]) =>
+										`<button type="button" data-open="${item.id}" style="width:${w}px" aria-label="${L.esc(L.full(item))}"><span class="shape" style="display:block;height:${line.h - 19}px;padding:0">${L.shape(item, { w: 100, h: 50 })}</span><span aria-hidden="true">${L.esc(
+											item.name
+												.replace('Over-unders', 'O/U')
+												.replace('Steady + ', '+ ')
+												.replace('Mixed, ', '')
+												.replace(/(× \d+) min$/, '$1')
+										)}</span></button>`
+								)
+								.join('');
 				/** Only the lines near the screen exist. */
 				const paint = () => {
 					const top = wall.getBoundingClientRect().top;
@@ -242,17 +270,27 @@
 					rail.setAttribute('aria-valuenow', now.m);
 					rail.setAttribute('aria-valuetext', L.hm(now.m));
 				};
-				const short = (m) => (m < 60 ? m : m % 60 ? `${Math.floor(m / 60)}:${m % 60}` : `${m / 60} h`);
-				const tag = (i, here) => `<${here ? 'b' : 'span'} style="top:${((i + 0.5) / marks.length) * 100}%">${short(marks[i].m)}</${here ? 'b' : 'span'}>`;
+				const short = (m) =>
+					m < 60 ? m : m % 60 ? `${Math.floor(m / 60)}:${m % 60}` : `${m / 60} h`;
+				const tag = (i, here) =>
+					`<${here ? 'b' : 'span'} style="top:${((i + 0.5) / marks.length) * 100}%">${short(marks[i].m)}</${here ? 'b' : 'span'}>`;
 				const place = () => {
 					drawn.clear();
 					const top = innerWidth < 900 ? 140 : 160;
-					Object.assign(rail.style, { top: `${top}px`, height: `${Math.min(marks.length * 58, innerHeight - top - (innerWidth < 900 ? 90 : 40))}px` });
+					Object.assign(rail.style, {
+						top: `${top}px`,
+						height: `${Math.min(marks.length * 58, innerHeight - top - (innerWidth < 900 ? 90 : 40))}px`
+					});
 					rail.innerHTML = marks.map((_, i) => tag(i, !i)).join('');
 				};
 				const jump = (i) => {
 					const mark = marks[Math.min(marks.length - 1, Math.max(0, i))];
-					scrollTo(0, mark.y ? scrollY + wall.getBoundingClientRect().top + mark.y - $('.head').offsetHeight : 0);
+					scrollTo(
+						0,
+						mark.y
+							? scrollY + wall.getBoundingClientRect().top + mark.y - $('.head').offsetHeight
+							: 0
+					);
 					paint();
 				};
 				let held = false;

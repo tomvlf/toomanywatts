@@ -191,11 +191,8 @@ it('saves an outdoor ride that never received a GPS fix without a track', async 
 	}
 	// No fix was ever processed, so the points buffer stays empty while the sensors record.
 	expect(active.value.points).toHaveLength(0);
-	const result = await saveRecorded(
-		active.value,
-		{ ftp: 200 },
-		SPORTS,
-		async (input) => computePerformance(structuredClone(input))
+	const result = await saveRecorded(active.value, { ftp: 200 }, SPORTS, async (input) =>
+		computePerformance(structuredClone(input))
 	);
 	expect(result).toEqual({ ok: true, value: 'gps-less-recording' });
 	await withTrainingDB(async (db) => {

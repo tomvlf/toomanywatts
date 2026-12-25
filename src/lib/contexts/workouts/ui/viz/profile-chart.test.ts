@@ -5,17 +5,7 @@ import type {
 	WorkoutProfileDto,
 	Zone
 } from '../../application/queries/workout-profile';
-import {
-	axisRange,
-	axisUnit,
-	bandEdges,
-	formatClock,
-	formatTick,
-	formatValue,
-	hoverText,
-	nearestSample,
-	targetSeries
-} from './profile-chart';
+import { axisRange, formatValue, hoverText, nearestSample, targetSeries } from './profile-chart';
 
 const sample = (t: number, value: number | null, zone: Zone | null = null): ProfileSample => ({
 	t,
@@ -99,33 +89,21 @@ it('falls back to a uniform stride when there is no shape to preserve', () => {
 	expect(series.value.every((value) => value === null)).toBe(true);
 });
 
-it('formats clocks, values and ticks per axis', () => {
-	expect(formatClock(65)).toBe('1:05');
-	expect(formatClock(3725)).toBe('1:02:05');
-	expect(formatClock(null)).toBe('--');
+it('formats values per axis', () => {
 	expect(formatValue(ride, 100)).toBe('100%');
-	expect(formatTick(ride, 100)).toBe('100');
 	const paceRun = { ...ride, axis: 'pace' as const, sport: 'run' };
 	expect(formatValue(paceRun, 270)).toBe('4:30 min/km');
-	expect(formatTick(paceRun, 270)).toBe('4:30');
-	expect(formatTick(paceRun, null)).toBe('');
 	const wattsRide = { ...ride, axis: 'watts' as const };
 	expect(formatValue(wattsRide, 187.5)).toBe('188 W');
 	const hrRun = { ...ride, axis: 'hr' as const };
 	expect(formatValue(hrRun, 160)).toBe('160 bpm');
 });
 
-it('labels the axis unit per sport and resolves the fixed y range', () => {
-	expect(axisUnit(ride)).toBe('% FTP');
-	expect(axisUnit({ ...ride, sport: 'run' })).toBe('% threshold');
-	expect(axisUnit({ ...ride, axis: 'watts' })).toBe('W');
-	expect(axisUnit({ ...ride, axis: 'pace', sport: 'run' })).toBe('min/km');
-	expect(axisUnit({ ...ride, axis: 'hr' })).toBe('bpm');
+it('resolves the fixed y range', () => {
 	// Percent rides leave headroom above the Z7 floor; the range top matches the band edge.
 	const range = axisRange(ride);
 	expect(range[0]).toBe(0);
 	expect(range[1]).toBeCloseTo(151 * 1.15, 6);
-	expect(bandEdges(ride).at(-1)).toBeCloseTo(151 * 1.15, 6);
 	// Paces invert: the slowest pace sits at the bottom, the fastest on top.
 	const pace = {
 		...ride,
@@ -141,8 +119,6 @@ it('labels the axis unit per sport and resolves the fixed y range', () => {
 	expect(empty[0]).toBe(0);
 	expect(empty[1]).toBeCloseTo(151 * 1.15, 6);
 	expect(axisRange({ ...pace, samples: [] })).toEqual([600, 240]);
-	// Pace and HR axes cannot express threshold-relative bands.
-	expect(bandEdges(pace)).toEqual([]);
 });
 
 it('finds the nearest prescribed second for the hover readout', () => {

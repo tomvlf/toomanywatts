@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application, bus } from '$lib/composition';
@@ -36,6 +37,7 @@
 	function attempts(value: NamedClimbDetailDto): readonly ClimbAttemptDto[] {
 		return value.attempts.map((attempt) => ({
 			id: attempt.id,
+			activityId: attempt.activityId,
 			dateMs: attempt.dateMs,
 			durationMs: attempt.elapsedMs,
 			avgPowerW: null,
@@ -51,7 +53,7 @@
 </script>
 
 <div class="named-climb-detail">
-	<a href={resolve('/named-climbs')}>Named climbs</a>
+	<BackButton href={resolve('/named-climbs')} />
 	{#if detail === null}
 		<p role="status">Loading named climb...</p>
 	{:else if !detail.ok}

@@ -142,3 +142,19 @@ it('upserts segment rows with their history in one write each', async () => {
 	expect(await segments.clear()).toEqual({ ok: true, value: undefined });
 	expect(await segments.ids()).toEqual([]);
 });
+
+it('reads one hill or a few rides through the indexes, also a climb from before groups', async () => {
+	const climbs = climbRepository();
+	await climbs.replaceForTrack('track-1', [climb('old', 'track-1')]);
+	await climbs.replaceForTrack('track-2', [
+		{ ...climb('b', 'track-2'), groupId: 'old' },
+		{ ...climb('c', 'track-2'), groupId: 'c' }
+	]);
+	await climbs.replaceForTrack('track-3', [{ ...climb('d', 'track-3'), groupId: 'c' }]);
+	const ids = (rows: StoredClimb[]) => rows.map((row) => row.id).sort();
+	expect(ids(await climbs.inGroup('old'))).toEqual(['b', 'old']);
+	expect(ids(await climbs.inGroup('c'))).toEqual(['c', 'd']);
+	expect(await climbs.inGroup('none')).toEqual([]);
+	expect(ids(await climbs.ofTracks(['track-1', 'track-3']))).toEqual(['d', 'old']);
+	expect(await climbs.ofTracks([])).toEqual([]);
+});

@@ -4,6 +4,7 @@
  * it shows and what its play button starts. The loading is injected, so the assembly is unit
  * tested without a browser; a failed read costs only its own record and says why in one line.
  */
+import { hours } from '$lib/shared-kernel/format';
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { GPS_UNAVAILABLE } from '$lib/contexts/app-shell/ui/permission-help';
 import type { CourseProfile, CourseSource, WorkoutPlan } from '$lib/activity';
@@ -87,8 +88,8 @@ export function openedRecord(input: {
 		kind: 'workout',
 		name: input.name || input.workoutId,
 		line: input.prescription
-			? `${input.prescription.minutes} min`
-			: `${Math.round(planSeconds(input.plan) / 60)} min`,
+			? hours(input.prescription.minutes)
+			: hours(planSeconds(input.plan) / 60),
 		sport: input.sport,
 		mode: 'indoor',
 		workoutId: input.workoutId,
@@ -111,7 +112,7 @@ export function todayRecord(input: {
 		id: `today-${session.id}`,
 		kind: 'workout',
 		name: input.name || session.workoutId,
-		line: `Today, ${session.minutes} min`,
+		line: `Today, ${hours(session.minutes)}`,
 		sport: sportId(session.sport),
 		mode: 'indoor',
 		workoutId: session.workoutId,
@@ -212,7 +213,8 @@ export function outsideRecord(
 
 /**
  * The shelf in the owner's order: the opened workout, today's planned session (unless it is
- * the first record already), the course, the free ride or run, and outside.
+ * the first record already), the course, the free ride or run, and outside. A rider who came for
+ * the free one gets that first.
  */
 export function shelfRecords(input: {
 	opened: ShelfRecord | null;
@@ -220,13 +222,16 @@ export function shelfRecords(input: {
 	course: ShelfRecord | null;
 	free: ShelfRecord;
 	outside: ShelfRecord | null;
+	/** The rider came for the free ride or run, so it stands first. */
+	freeFirst?: boolean;
 }): ShelfRecord[] {
 	const records: ShelfRecord[] = [];
+	if (input.freeFirst) records.push(input.free);
 	if (input.opened) records.push(input.opened);
 	// Today's session is skipped when the opened record already is that workout.
 	if (input.today && input.today.workoutId !== input.opened?.workoutId) records.push(input.today);
 	if (input.course) records.push(input.course);
-	records.push(input.free);
+	if (!input.freeFirst) records.push(input.free);
 	if (input.outside) records.push(input.outside);
 	return records;
 }
@@ -250,6 +255,7 @@ export type ShelfInput = Readonly<{
 	threshold: string;
 	courseChoice: string;
 	gpsAvailable: boolean;
+	freeFirst?: boolean;
 }>;
 
 /** The loaded shelf, and the plan state the page shows above it. */
@@ -302,55 +308,53 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 
 	// The first record: the planned session the page came with, else the opened workout.
 	const firstId = input.link ? prescription?.workoutId : input.workoutLink;
+	const session = decision?.session;
+	const ftp = ftpFor(input.threshold, input.descriptor);
+
+	// Three independent read chains, launched together after the overview resolves:
+	// the opened workout, today's planned session, and the course. Each collects its own
+	// notices; a failure in one chain costs only its own record.
 	let opened: ShelfRecord | null = null;
+	let today: ShelfRecord | null = null;
+	let course: ShelfRecord | null = null;
+	let courses: readonly CourseOption[] = [];
 	let leadSport: string | null = null;
-	if (firstId) {
-		const ftp = ftpFor(input.threshold, input.descriptor);
+
+	const openedChain = async (): Promise<void> => {
+		if (!firstId) return;
 		const meta = await deps.getWorkout(firstId).catch(() => null);
 		if (!meta?.ok) {
 			notices.push(meta ? meta.error : 'Cannot read the workout.');
-		} else {
-			leadSport = sportId(meta.value.sport);
-			// Under the other sport's radio its thresholds would be read as watts, or as pace.
-			const plan =
-				leadSport === input.sport ? await deps.loadPlan(firstId, ftp).catch(() => null) : undefined;
-			if (plan === undefined) opened = null;
-			else if (!plan?.ok) notices.push(plan ? plan.error : 'Cannot load the workout.');
-			else
-				opened = openedRecord({
-					workoutId: firstId,
-					name: meta.value.name,
-					sport: leadSport,
-					plan: plan.value,
-					ftp,
-					link: input.link,
-					prescription
-				});
+			return;
 		}
-	}
+		leadSport = sportId(meta.value.sport);
+		// Under the other sport's radio its thresholds would be read as watts, or as pace.
+		if (leadSport !== input.sport) return;
+		const plan = await deps.loadPlan(firstId, ftp).catch(() => null);
+		if (!plan?.ok) {
+			notices.push(plan ? plan.error : 'Cannot load the workout.');
+			return;
+		}
+		opened = openedRecord({
+			workoutId: firstId,
+			name: meta.value.name,
+			sport: leadSport,
+			plan: plan.value,
+			ftp,
+			link: input.link,
+			prescription
+		});
+	};
 
-	if (!opened && input.link && prescription?.workoutId) {
-		leadSport ??= sportId(prescription.sport);
-		if (sportId(prescription.sport) === input.sport)
-			opened = unreadRecord(
-				prescription,
-				input.link,
-				input.descriptor,
-				`${prescription.minutes} min`
-			);
-	}
-
-	// Today's planned session, unless the first record already is that workout.
-	let today: ShelfRecord | null = null;
-	const session = decision?.session;
-	if (session) leadSport ??= sportId(session.sport);
-	if (
-		decision &&
-		session?.workoutId &&
-		session.workoutId !== firstId &&
-		sportId(session.sport) === input.sport
-	) {
-		const ftp = ftpFor(input.threshold, input.descriptor);
+	const todayChain = async (): Promise<void> => {
+		if (
+			!decision ||
+			!session?.workoutId ||
+			session.workoutId === firstId ||
+			sportId(session.sport) !== input.sport
+		)
+			return;
+		leadSport ??= sportId(session.sport);
 		const meta = await deps.getWorkout(session.workoutId).catch(() => null);
 		if (!meta?.ok) {
 			notices.push(meta ? meta.error : 'Cannot read the workout.');
@@ -370,33 +374,49 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 				session,
 				{ planId: decision.planId, plannedSessionId: session.id },
 				input.descriptor,
-				`Today, ${session.minutes} min`
+				`Today, ${hours(session.minutes)}`
 			);
-	}
+	};
 
-	// The course: the one chosen in the options, else the first listed; only with a slope.
-	let course: ShelfRecord | null = null;
-	let courses: readonly CourseOption[] = [];
-	if (input.descriptor.indoorControl.includes('slope')) {
+	const courseChain = async (): Promise<void> => {
+		if (!input.descriptor.indoorControl.includes('slope')) return;
 		const listed = await deps.listCourses().catch(() => null);
 		if (!listed?.ok) {
 			notices.push(listed ? listed.error : 'Cannot list courses.');
-		} else {
-			courses = listed.value;
-			const chosen = courseFrom(input.courseChoice) ?? courses[0]?.source;
-			const option = chosen
-				? courses.find((c) => c.source.kind === chosen.kind && c.source.id === chosen.id)
-				: undefined;
-			if (chosen && option) {
-				const profile = await deps.loadCourse(chosen).catch(() => null);
-				if (!profile?.ok) notices.push(profile ? profile.error : 'Cannot load the course.');
-				else course = courseRecord({ option, profile: profile.value, sport: input.sport });
-			}
+			return;
 		}
+		courses = listed.value;
+		const chosen = courseFrom(input.courseChoice) ?? courses[0]?.source;
+		const option = chosen
+			? courses.find((c) => c.source.kind === chosen.kind && c.source.id === chosen.id)
+			: undefined;
+		if (!chosen || !option) return;
+		const profile = await deps.loadCourse(chosen).catch(() => null);
+		if (!profile?.ok) {
+			notices.push(profile ? profile.error : 'Cannot load the course.');
+			return;
+		}
+		course = courseRecord({ option, profile: profile.value, sport: input.sport });
+	};
+
+	await Promise.allSettled([openedChain(), todayChain(), courseChain()]);
+
+	// Fallbacks that depend on all chains having settled.
+	if (!opened && input.link && prescription?.workoutId) {
+		leadSport ??= sportId(prescription.sport);
+		if (sportId(prescription.sport) === input.sport)
+			opened = unreadRecord(
+				prescription,
+				input.link,
+				input.descriptor,
+				hours(prescription.minutes)
+			);
 	}
+	if (session) leadSport ??= sportId(session.sport);
 
 	return {
 		records: shelfRecords({
+			freeFirst: input.freeFirst,
 			opened,
 			today,
 			course,

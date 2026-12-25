@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import type { GoalAvailableDay, GoalRequirements, GenerateGoalPlanInput } from '../../domain/goal-model';
+import type {
+	GoalAvailableDay,
+	GoalRequirements,
+	GenerateGoalPlanInput
+} from '../../domain/goal-model';
 import type { GoalWorkoutReference } from '../../domain/goal-ports';
 import type { PlanningEvidence } from '../../domain/model';
 import { generateGoalPlan } from '../../domain/services/goal-season-planner';
@@ -11,11 +15,7 @@ import {
 } from '../../domain/services/goal-assessment';
 import { projectCapacity } from '../../domain/services/goal-trajectory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
-import {
-	phaseOnDate,
-	phaseOnWeek,
-	type PhaseSeason
-} from '../../domain/services/phase-policy';
+import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/services/phase-policy';
 import { buildGoalPlanRecord } from './goal-plan-record';
 
 const UTC = 'UTC';

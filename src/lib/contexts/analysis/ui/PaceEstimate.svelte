@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
@@ -34,8 +35,6 @@
 	let errorMessage = $state('');
 	let successMessage = $state('');
 
-	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
-
 	async function find() {
 		if (reading || busy) return;
 		errorMessage = successMessage = '';
@@ -62,7 +61,7 @@
 			errorMessage = result.error;
 			return;
 		}
-		const date = isoDate(item.effectiveFrom);
+		const date = formatDate(item.effectiveFrom, 'date', 'UTC');
 		successMessage = result.value.saved
 			? `Saved ${label} ${formatPace(item.paceSeconds)} · ${date}`
 			: `Kept your ${date} value`;
@@ -96,7 +95,7 @@
 				<select bind:value={chosenTest} disabled={busy}>
 					{#each estimates.tests as test, index (test.basis[0].recordingId)}
 						<option value={index}>
-							{isoDate(test.basis[0].at)} · {formatPace(test.paceSeconds)}
+							{formatDate(test.basis[0].at)} · {formatPace(test.paceSeconds)}
 						</option>
 					{/each}
 				</select>

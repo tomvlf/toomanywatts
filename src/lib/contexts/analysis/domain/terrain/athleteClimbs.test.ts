@@ -9,7 +9,7 @@ import {
 	nameClimb
 } from './athleteClimbs';
 import type { TerrainPoint } from './climbs';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { matchNamedClimbs } from './namedClimbs';
 import type { StoredClimb } from './rows';
 

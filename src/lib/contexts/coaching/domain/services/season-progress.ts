@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { total } from '$lib/shared-kernel/arrays';
 import { sportId, type LoadStrategy } from '$lib/shared-kernel/sports';
 import type { Plan, PlannedSession, PlanningEvidence, PlanWeek, WorkoutReference } from '../model';
 import { addDays, daysBetween } from './dates';
@@ -30,8 +31,6 @@ export const MIN_STARTING_MINUTES = 30;
 export const RESTART_CEILING_MINUTES = 90;
 /** The planning history window: a 28-day total is four weekly averages. */
 const WINDOW_DAYS = 28;
-
-const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
 
 /** The level a replanned season grows from. */
 export type SeasonStart = Readonly<{

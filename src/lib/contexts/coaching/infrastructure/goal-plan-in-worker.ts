@@ -17,9 +17,7 @@ import type { GoalPlannerRequest, GoalPlannerResponse } from './workers/goal-pla
  * deterministic planner on the main thread, which returns the input error
  * unchanged when the input itself is invalid.
  */
-export async function goalPlanInWorker(
-	input: GoalPlanInput
-): Promise<Result<GoalPlanResult>> {
+export async function goalPlanInWorker(input: GoalPlanInput): Promise<Result<GoalPlanResult>> {
 	if (typeof Worker === 'undefined') {
 		const { generateGoalPlan } = await import('../domain/services/goal-season-planner');
 		return generateGoalPlan(input);
@@ -42,7 +40,9 @@ export async function goalPlanInWorker(
 				};
 				worker.onerror = (event) => {
 					event.preventDefault();
-					resolve(fallback(input, `The planning worker failed: ${event.message || 'unknown error'}`));
+					resolve(
+						fallback(input, `The planning worker failed: ${event.message || 'unknown error'}`)
+					);
 				};
 				/** An unreadable reply cannot be used to create a plan. */
 				worker.onmessageerror = () =>

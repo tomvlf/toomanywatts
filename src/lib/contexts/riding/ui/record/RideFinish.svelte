@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import '@fontsource-variable/gabarito';
 	import { formatMetres, formatPace } from '$lib/shared-kernel/units';
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
@@ -128,7 +127,7 @@
 								? `${row.gap < 0 ? '−' : '+'}${Math.abs(row.gap)} W`
 								: '--';
 			return {
-				color: `var(--color-record-zone-${zone ?? 0})`,
+				color: `var(--night-zone-${zone || 'none'})`,
 				prescription: `${asked === null ? `Interval ${row.interval}` : `${Math.round(asked)} W`} for ${stepLength(step?.seconds ?? row.seconds)}`,
 				average: row.average === null ? '--' : `${Math.round(row.average)} W`,
 				judgement,
@@ -227,7 +226,6 @@
 		overflow: hidden;
 		background: var(--color-record-panel);
 		color: var(--color-record-ink);
-		font-family: 'Gabarito Variable', system-ui, sans-serif;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.5;
 		--color-text: var(--color-record-ink);

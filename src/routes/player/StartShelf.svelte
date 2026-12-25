@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import '@fontsource-variable/gabarito';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
@@ -22,6 +21,7 @@
 	let {
 		records,
 		busy,
+		loading = false,
 		sport = $bindable(),
 		showSport,
 		optionsLabel,
@@ -31,6 +31,8 @@
 	}: {
 		records: readonly ShelfRecord[];
 		busy: boolean;
+		/** True while the shelf's records are still loading; shows a placeholder disc. */
+		loading?: boolean;
 		sport: string;
 		/** The radios hide when a planned session was opened. */
 		showSport: boolean;
@@ -121,6 +123,27 @@
 					</p>
 					{#if record.reason}<p class="reason" role="alert">{record.reason}</p>{/if}
 				</div>
+			{:else}
+				{#if loading}
+					<div class="album" role="listitem" aria-busy="true" aria-label="Loading rides">
+						<div class="art">
+							<RecordDisc
+								disc={EMPTY}
+								road={false}
+								ring={false}
+								reading={null}
+								label={{ value: '', sub: '' }}
+								history={[]}
+								count={0}
+								flush
+							/>
+						</div>
+						<p class="meta">
+							<b class="loading-text">Loading…</b>
+							<span></span>
+						</p>
+					</div>
+				{/if}
 			{/each}
 		</div>
 		<button
@@ -141,7 +164,6 @@
 		overflow-y: auto;
 		background: var(--color-record-bg);
 		color: var(--color-record-ink);
-		font-family: 'Gabarito Variable', system-ui, sans-serif;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.5;
 		/* The app's own components read these tokens; the record repaints them for itself. */
@@ -304,6 +326,23 @@
 		margin: 0.375rem 0 0.25rem;
 		font-size: 1.1875rem;
 		color: var(--color-record-muted);
+	}
+	.loading-text {
+		opacity: 0.5;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.loading-text {
+			animation: pulse 1.5s ease-in-out infinite;
+		}
+		@keyframes pulse {
+			0%,
+			100% {
+				opacity: 0.5;
+			}
+			50% {
+				opacity: 0.25;
+			}
+		}
 	}
 	.reason {
 		margin: 0 auto;

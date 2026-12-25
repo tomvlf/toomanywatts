@@ -5,8 +5,8 @@ import {
 	kilometres,
 	monthName,
 	monthOf,
+	monthsAt,
 	playDelay,
-	runsAt,
 	timelineOf,
 	wordsAt,
 	yearsOf
@@ -47,20 +47,17 @@ describe('timelineOf', () => {
 	});
 });
 
-it('picks the runs of a month: known before, new in it, and undated ones at the end', () => {
-	const map = { firstMonth: month(2026, 2), ends: Uint32Array.of(3, 3, 7), runs: 9 };
+it('picks the months to draw: known before, new in it, and undated ones at the end', () => {
+	const map = { firstMonth: month(2026, 2), months: 3 };
 	const line = timelineOf(overview(map.firstMonth, [1, 0, 2]), month(2026, 5));
-	expect([0, 1, 2, 3, 4].map((i) => runsAt(map, line, i))).toEqual([
+	expect([0, 1, 2, 3, 4].map((i) => monthsAt(map, line, i))).toEqual([
 		{ known: 0, shown: 0 },
-		{ known: 0, shown: 3 },
-		{ known: 3, shown: 3 },
-		{ known: 3, shown: 7 },
-		{ known: 7, shown: 9 }
+		{ known: 0, shown: 1 },
+		{ known: 1, shown: 2 },
+		{ known: 2, shown: 3 },
+		{ known: 3, shown: 4 }
 	]);
-	expect(runsAt({ firstMonth: null, ends: Uint32Array.of(), runs: 4 }, null, 0)).toEqual({
-		known: 4,
-		shown: 4
-	});
+	expect(monthsAt({ firstMonth: null, months: 0 }, null, 0)).toEqual({ known: 0, shown: 1 });
 });
 
 it('draws a bar per month, and per quarter once there are more than sixty', () => {
@@ -106,18 +103,15 @@ it('plays calmly, and never longer than ten seconds', () => {
 
 it('puts a month in words, and does not call GPS noise new', () => {
 	const line = { first: month(2025, 3), gain: [40.2, 0.3], total: [1812.4, 1812.7] };
-	const name = new Date(2025, 2, 1).toLocaleDateString(undefined, {
-		month: 'long',
-		year: 'numeric'
-	});
+	const name = 'March 2025';
 	expect(wordsAt(line, 0)).toEqual({
 		name,
-		roads: `${(1812).toLocaleString()} km of roads`,
+		roads: '1,812 km of roads',
 		isNew: true,
 		news: '40 km new',
-		spoken: `${name}, ${(1812).toLocaleString()} km of roads, 40 km new`
+		spoken: `${name}, 1,812 km of roads, 40 km new`
 	});
 	expect(wordsAt(line, 1)).toMatchObject({ isNew: false, news: 'Nothing new' });
-	expect(kilometres(4.44)).toBe((4.4).toLocaleString());
+	expect(kilometres(4.44)).toBe('4.4');
 	expect(monthName(monthOf(new Date(2025, 2, 31)))).toBe(name);
 });

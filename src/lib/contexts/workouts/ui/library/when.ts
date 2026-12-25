@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatDate } from '$lib/shared-kernel/format';
 // Format a recordedAt timestamp as a human-readable "when" for the Recent list.
 // Today, yesterday, the weekday within six days, then the date.
 
@@ -22,11 +23,5 @@ export function when(recordedAt: number, now: number = Date.now()): string {
 
 	if (daysAgo <= 0) return 'today';
 	if (daysAgo === 1) return 'yesterday';
-	if (daysAgo < 7) {
-		return new Date(recordedAt).toLocaleDateString('en-GB', { weekday: 'long' });
-	}
-	return new Date(recordedAt).toLocaleDateString('en-GB', {
-		day: 'numeric',
-		month: 'short'
-	});
+	return formatDate(recordedAt, daysAgo < 7 ? 'weekday' : 'day');
 }

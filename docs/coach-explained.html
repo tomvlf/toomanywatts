@@ -736,6 +736,20 @@
 					</div>
 				</div>
 				<div class="card" style="margin-top: 16px">
+					<h3>Heart rate: hrTSS</h3>
+					<p class="muted">
+						When your resting and maximum heart rate are known, each second counts by how much of
+						the range between them you use (r), so easy rides score low. The result is scaled so an
+						hour at your threshold heart rate is 100. Resting heart rate is the median of your last
+						60 overnight readings; the maximum is the second highest peak in your activities.
+						Without both, each second's ratio to your threshold heart rate is squared, which scores
+						easy work too high.
+					</p>
+					<div class="formula">
+						r = (HR − resting) ÷ (maximum − resting)<br />weight = r × e^(1.92 r)
+					</div>
+				</div>
+				<div class="card" style="margin-top: 16px">
 					<h3>Which method is used?</h3>
 					<div class="flow" style="margin-top: 10px">
 						<div class="node"><b>Power TSS</b>Needs power and an FTP</div>
@@ -747,9 +761,11 @@
 						<div class="node"><b>None</b>TSS stays empty (<code>--</code>), never 0</div>
 					</div>
 					<p class="muted" style="margin-top: 12px">
-						Each method also needs at least 80% of the samples. The coach never adds or compares
-						scores from different methods. A 60 powerTSS ride and a 60 rTSS run stay on separate
-						tallies.
+						Each method also needs at least 80% of the seconds. A device that stores a reading only
+						every few seconds scores the same as one that stores each second. The coach's planning
+						and guardrails never add or compare scores from different methods. A 60 powerTSS ride
+						and a 60 rTSS run stay on separate tallies there. Only the all-sports fitness, fatigue
+						and form add them up.
 					</p>
 				</div>
 
@@ -1118,10 +1134,12 @@
 					<p class="muted">
 						A plan for a gran fondo, marathon or stage race uses its own planner. You choose the
 						event and your training days, and the coach sets the minutes. The weeks grow in a
-						straight line from what you do now towards what the event asks. Do what the plan asks
-						and it stays on that line. Do less and the coming weeks drop towards your own average of
-						the last 8 weeks, in proportion to what you skipped. The simulator above, the
-						recovery weeks and the 5% ramp don't apply to these plans. The last days do ease off:
+						straight line from what you do now towards what the event asks. When that is more than
+						5% a week, or 10% for the longest session, the plan says it grows fast; it does not
+						change by itself. Do what the plan asks and it stays on that line. Do less and the
+						coming weeks drop towards your own average of the last 8 weeks, in proportion to what
+						you skipped. The simulator above, the recovery weeks and the 5% ramp don't apply to
+						these plans. The last days do ease off:
 					</p>
 					<ul style="margin: 0; padding-left: 20px">
 						<li>The taper is the last <b>7 days</b>, or a quarter of a shorter plan.</li>
@@ -1283,8 +1301,8 @@
 			<section id="today" aria-labelledby="t-h">
 				<h2 id="t-h"><span class="step">7</span>What should I do today?</h2>
 				<p class="sub">
-					Each morning the coach looks up today's date (UTC; an event plan uses your own time zone) in the saved plan and shows that
-					session. It doesn't invent a new one.
+					Each morning the coach looks up today's date (UTC; an event plan uses your own time zone)
+					in the saved plan and shows that session. It doesn't invent a new one.
 				</p>
 				<div class="flow">
 					<div class="node"><b>Find today</b>in the plan, by the plan's own day</div>
@@ -1292,8 +1310,8 @@
 					<div class="node"><b>Rest day?</b>It says so, with no make-up work</div>
 					<div class="arrow" aria-hidden="true">→</div>
 					<div class="node">
-						<b>Evidence still fresh?</b>An event plan only warns. Otherwise, if older than 7 days or not calibrated, no hard session and
-						confidence drops
+						<b>Evidence still fresh?</b>An event plan only warns. Otherwise, if older than 7 days or
+						not calibrated, no hard session and confidence drops
 					</div>
 					<div class="arrow" aria-hidden="true">→</div>
 					<div class="node"><b>Record the decision</b>once per plan revision and day</div>
@@ -1424,8 +1442,8 @@
 								<tr>
 									<td>Polarization</td>
 									<td>
-										Z4+ more than 8 points above target, or Z1–Z2 more than 10 points below (only in a
-										plan with zone targets)
+										Z4+ more than 8 points above target, or Z1–Z2 more than 10 points below (only in
+										a plan with zone targets)
 									</td>
 									<td>Next 2 hard sessions easier</td>
 									<td>Rule of thumb: margins from Domestique, distribution after Seiler 2010</td>
@@ -1433,7 +1451,7 @@
 								<tr>
 									<td>Weekly load spike</td>
 									<td>Last plan week's TSS &gt; 1.5 × planned</td>
-									<td rowspan="3">Next week −15% TSS and 1 fewer hard session (once per week)</td>
+									<td rowspan="2">Next week −15% TSS and 1 fewer hard session (once per week)</td>
 									<td>Rule of thumb (Domestique)</td>
 								</tr>
 								<tr>
@@ -1443,8 +1461,9 @@
 								</tr>
 								<tr>
 									<td>Strain (Foster)</td>
-									<td>Weekly load × monotony &gt; 1000</td>
-									<td>Measure published (Foster 1998); the 1000 is ours</td>
+									<td>Weekly load × monotony, no limit</td>
+									<td>Shown only</td>
+									<td>Measure published (Foster 1998), without a general limit</td>
 								</tr>
 								<tr>
 									<td>Soreness</td>
@@ -1500,9 +1519,10 @@
 				<h2 id="r-h"><span class="step">9</span>Replanning from tomorrow</h2>
 				<p class="sub">
 					After the guardrails, the coach recalculates every week from tomorrow (UTC) with the same
-					season planner. It starts between your <em>measured</em> weekly minutes and your last normal
-					week: the more of the asked minutes you did in the last 28 days, the closer to that week.
-					After a break it never restarts below 90 minutes, or your first week if that was less.
+					season planner. It starts between your <em>measured</em> weekly minutes and your last
+					normal week: the more of the asked minutes you did in the last 28 days, the closer to that
+					week. After a break it never restarts below 90 minutes, or your first week if that was
+					less.
 				</p>
 				<div class="grid g2">
 					<div class="card">
@@ -1512,6 +1532,7 @@
 							<li>Completed, missed and held-back sessions</li>
 							<li>Any future week a guardrail changed, so a replan never undoes a reduction</li>
 							<li>Later sessions the AI advisor changed for you</li>
+							<li>Workouts you moved, skipped or added, and the day a moved workout came from</li>
 							<li>Week and session IDs and the week boundaries</li>
 							<li>A taper that has begun never goes up (<code>taper-maintained</code>)</li>
 							<li>
@@ -2168,14 +2189,11 @@
 							} else add('ok', 'Monotony', `${mono.toFixed(2)}, 2.0 or less.`);
 							if (sd > 0) {
 								const strain = weekly * mono;
-								if (strain > 1000) {
-									reasons.push('strain');
-									add(
-										'fire',
-										'Strain',
-										`${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)} (more than 1000).`
-									);
-								} else add('ok', 'Strain', `${Math.round(strain)}, 1000 or less.`);
+								add(
+									'ok',
+									'Strain',
+									`${Math.round(weekly)} × ${mono.toFixed(2)} = ${Math.round(strain)}. Shown only: it changes nothing.`
+								);
 							}
 						}
 					}

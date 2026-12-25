@@ -3,14 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { EventBus } from '$lib/shared-kernel/events';
 import type { GoalAvailableDay, GoalRequirements } from '../../domain/goal-model';
-import type { GoalHistoryEntry, GoalHistoryReader, GoalWorkoutReference } from '../../domain/goal-ports';
+import type {
+	GoalHistoryEntry,
+	GoalHistoryReader,
+	GoalWorkoutReference
+} from '../../domain/goal-ports';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
 import { MemoryPlanRepository } from '../../domain/memory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
-import {
-	generateGoalPlan,
-	type GoalPlanInput
-} from '../../domain/services/goal-season-planner';
+import { generateGoalPlan, type GoalPlanInput } from '../../domain/services/goal-season-planner';
 import { AssessGoal, GenerateGoalPlan, PreviewGoalPlan } from './GoalPlan';
 
 const UTC = 'UTC';

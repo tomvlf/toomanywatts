@@ -2,7 +2,7 @@
 <script lang="ts">
 	import type { RoadDay } from '../../application/queries/coach-road';
 	import { kindLabel } from '../../application/queries/coach-road';
-	import { shortHours } from '../../application/queries/duration';
+	import { formatDate, shortHours } from '$lib/shared-kernel/format';
 	import { sportLabel } from '../../application/dto';
 	import CoachIcon from './CoachIcon.svelte';
 
@@ -58,11 +58,6 @@
 	}
 
 	const barHeight = (day: RoadDay) => Math.round(12 + 34 * ((day.session?.minutes ?? 0) / top));
-	const weekday = (date: string) =>
-		new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-			weekday: 'short',
-			timeZone: 'UTC'
-		});
 </script>
 
 <div class="week" role="group" aria-label={label}>
@@ -78,7 +73,7 @@
 			aria-label="{day.date}{day.today ? ', today' : ''}: {said(day)}"
 			onclick={() => ontap?.(day.d)}
 		>
-			<b>{weekday(day.date)}</b>
+			<b>{formatDate(day.date, 'weekdayShort')}</b>
 			<i style:--h={day.mark ? `${barHeight(day)}px` : null}>
 				{#if day.mark === 'done'}
 					<CoachIcon name="check" size={16} />
@@ -129,14 +124,16 @@
 		width: var(--bar-width, 14px);
 		height: calc(var(--h) * var(--bar-scale, 1));
 		border-radius: 5px;
-		background: color-mix(in srgb, var(--action) 45%, var(--color-surface));
+		background: var(--color-effort-easy);
 		font-style: normal;
 		font-weight: 700;
 		line-height: 1;
 	}
-	.day[data-kind='hard'] i,
+	.day[data-kind='hard'] i {
+		background: var(--color-effort-hard);
+	}
 	.day[data-kind='long'] i {
-		background: var(--action);
+		background: var(--color-effort-long);
 	}
 	/* A day with an answer has a ring: filled when done, empty when missed or not recorded. */
 	.day[data-status='done'] i,
@@ -147,8 +144,8 @@
 		border-radius: 50%;
 	}
 	.day[data-status='done'] i {
-		background: var(--action);
-		color: var(--color-on-action);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.day[data-status='missed'] i,
 	.day[data-status='open'] i,
@@ -178,12 +175,12 @@
 		background: color-mix(in srgb, var(--action) 12%, var(--color-surface));
 	}
 	.day[aria-pressed='true'] {
-		background: var(--action);
-		color: var(--color-on-action);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.day[aria-pressed='true'] i {
-		background: var(--color-on-action);
-		color: var(--action);
+		background: var(--color-surface);
+		color: var(--color-text);
 	}
 	.day[aria-pressed='true']:is(.off, [data-status='goal']) i {
 		background: none;

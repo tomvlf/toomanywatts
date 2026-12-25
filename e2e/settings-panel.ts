@@ -15,7 +15,7 @@ export const PANELS = {
 	licenses: 'Licenses & credits',
 	erase: 'Erase local data',
 	intervals: 'Intervals.icu',
-	ai: 'AI assistant',
+	ai: 'Chat',
 	map: 'Map background',
 	backups: 'Backups',
 	climbs: 'Climbs'
@@ -30,7 +30,8 @@ export const settingsPanel = (page: Page, id: PanelId): Locator =>
 export async function openSettings(page: Page, id: PanelId): Promise<Locator> {
 	await page.goto(`/settings#${id}`);
 	const panel = settingsPanel(page, id);
-	await expect(panel).toBeVisible();
+	// A cold dev server compiles the app on the first visit, which can take over 5 s.
+	await expect(panel).toBeVisible({ timeout: 20000 });
 	return panel;
 }
 

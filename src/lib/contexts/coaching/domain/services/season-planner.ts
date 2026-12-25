@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { total } from '$lib/shared-kernel/arrays';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
@@ -10,9 +11,9 @@ import type {
 	PlanWeek,
 	WorkoutReference
 } from '../model';
-import { advisorRevised } from './advisor-revision';
+import { chosenByHand, vacatedDays } from './athlete-change';
 import { addDays, daysBetween, weekday } from './dates';
-import { TAPER_HARD_FREE_DAYS, phaseOnDate, taperDays } from './phase-policy';
+import { RAMP_RATE, TAPER_HARD_FREE_DAYS, phaseOnDate, taperDays } from './phase-policy';
 import {
 	VOLUME_TIERS,
 	invalidContinuation,
@@ -36,7 +37,6 @@ import { WorkoutChoice, compareId } from './workout-choice';
 
 /** Capture the policy ID and the plan-specific reason for the generation audit. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
-const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
 /** Hard sessions among these, with the minutes they take. */
 const hardWork = (sessions: readonly PlannedSession[]) => {
 	const hard = sessions.filter((session) => session.intensity === 'hard' && counts(session));
@@ -498,9 +498,10 @@ function planWeek(
 	const { input, from, rampRate, profiles } = season;
 	const { normalMinutes, normalWeek, rampWeeks } = progress;
 	const rules = [...frame.rules];
-	const keptDates = new Set(
-		kept.filter((item) => from !== null && item.date >= from).map((item) => item.date)
-	);
+	const keptDates = new Set([
+		...kept.filter((item) => from !== null && item.date >= from).map((item) => item.date),
+		...(season.saved ? vacatedDays(season.saved) : [])
+	]);
 	const slots = frame.dates.flatMap((date) => {
 		if ((from !== null && date < from) || keptDates.has(date)) return [];
 		const available = input.availability.find((day) => day.weekday === weekday(date));
@@ -655,9 +656,9 @@ function planWeeks(season: Season, startingMinutes: number): Result<PlanWeek[]> 
 	return ok(progress.weeks);
 }
 
-/** An open session the AI advisor changed for the athlete, which replanning leaves as saved. */
+/** A session the athlete or the AI advisor chose, which replanning leaves as saved. */
 const isRevisedLater = (session: PlannedSession, from: string): boolean =>
-	session.date >= from && session.status === 'planned' && advisorRevised(session);
+	session.date >= from && chosenByHand(session);
 
 /**
  * Construct the first revision for GeneratePlan from fixed inputs, without
@@ -736,7 +737,7 @@ export function buildSeasonPlan(
 		days,
 		capacity: weeklyCeiling(input),
 		// Fixed conservative rates: evidence shows how fresh the history is, not training age.
-		rampRate: supported ? 0.05 : 0.025,
+		rampRate: supported ? RAMP_RATE.supported : RAMP_RATE.limited,
 		taperTarget: taperTarget(
 			profiles.map((item) => item.evidence),
 			today
@@ -751,7 +752,10 @@ export function buildSeasonPlan(
 			continuation?.plan.weeks
 				.flatMap((week) => week.sessions)
 				.filter(
-					(session) => session.intensity === 'hard' && isRevisedLater(session, continuation.from)
+					(session) =>
+						session.intensity === 'hard' &&
+						counts(session) &&
+						isRevisedLater(session, continuation.from)
 				)
 				.map((session) => session.date) ?? []
 	};

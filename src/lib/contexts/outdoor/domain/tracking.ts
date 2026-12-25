@@ -3,7 +3,7 @@ import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/s
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { GeoFix, TrackPoint } from './model';
 import { autoPause, type AutoPause } from './services/auto-pause';
-import { haversineMetres } from './services/distance';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { elevationFilter, type ElevationFilter } from './services/elevation';
 import type { SegmentRollup } from './services/rollup';
 

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatDate } from '$lib/shared-kernel/format';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { GuardrailWarning } from '../../domain/goal-model';
 import type { AuditEntry, DoneActivity, PlannedSession } from '../../domain/model';
+import { skippedByAthlete } from '../../domain/services/athlete-change';
 import { planDay } from '../../domain/services/plan-day';
 import { sportLabel, type CoachOverviewDto } from '../dto';
 import {
@@ -38,8 +40,7 @@ export type DayCheckIn = Readonly<{
 	soreness: number | null;
 }>;
 
-const weekdayName = (day: string) =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+const weekdayName = (day: string) => formatDate(day, 'weekday');
 
 /** Today's planned sessions, whatever became of them. */
 const todaysSessions = ({ overview }: CoachDay): readonly PlannedSession[] =>
@@ -143,7 +144,8 @@ function firedToday(
 /** Why today's session is not offered, from the record rather than a guess. */
 function heldCause(day: CoachDay): HeldCause {
 	const session = todaysSessions(day).find(({ status }) => status !== 'completed');
-	if (session?.status === 'missed') return { kind: 'missed', confirmed: !session.missedBy };
+	if (session?.status === 'missed')
+		return { kind: 'missed', confirmed: !session.missedBy, skipped: skippedByAthlete(session) };
 	if (session?.status === 'withheld') {
 		const rule = session.appliedRules.findLast(({ id }) => id.startsWith('guardrail-'));
 		return { kind: 'guardrail', ruleId: rule?.id ?? null };

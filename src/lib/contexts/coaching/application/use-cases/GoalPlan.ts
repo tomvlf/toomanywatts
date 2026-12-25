@@ -58,10 +58,7 @@ export type AssessGoalInput = Readonly<{
  * Assess a structured goal against the athlete's 56-day history.
  * Read-only: no writes, no events. Returns Result, never throws.
  */
-export function AssessGoal(deps: {
-	history: GoalHistoryReader;
-	clock: ClockPort;
-}) {
+export function AssessGoal(deps: { history: GoalHistoryReader; clock: ClockPort }) {
 	return async (input: AssessGoalInput): Promise<Result<GoalAssessment>> => {
 		try {
 			const today = epochToCalendarDay(deps.clock.now(), input.timeZone);
@@ -81,7 +78,9 @@ export function AssessGoal(deps: {
 
 			return ok(assessment);
 		} catch (error) {
-			return err(`Goal assessment failed: ${error instanceof Error ? error.message : String(error)}`);
+			return err(
+				`Goal assessment failed: ${error instanceof Error ? error.message : String(error)}`
+			);
 		}
 	};
 }
@@ -185,7 +184,9 @@ export function PreviewGoalPlan(deps: {
 				appliedRules: planResult.value.appliedRules
 			});
 		} catch (error) {
-			return err(`Goal plan preview failed: ${error instanceof Error ? error.message : String(error)}`);
+			return err(
+				`Goal plan preview failed: ${error instanceof Error ? error.message : String(error)}`
+			);
 		}
 	};
 }
@@ -252,14 +253,22 @@ export function GenerateGoalPlan(deps: {
 
 			const evidence = goalEvidence(historyResult.value, input.goal.sport, today);
 
-			const { plan, audit } = buildGoalPlanRecord(input, planResult.value, assessment, evidence, now);
+			const { plan, audit } = buildGoalPlanRecord(
+				input,
+				planResult.value,
+				assessment,
+				evidence,
+				now
+			);
 			const saveResult = await deps.plans.saveGenerated(plan, audit);
 			if (!saveResult.ok) return err(`Cannot save plan and audit: ${saveResult.error}`);
 
 			deps.bus.emit('PlanGenerated', { id: plan.id, revision: plan.revision, auditId: audit.id });
 			return ok(input.id);
 		} catch (error) {
-			return err(`Goal plan generation failed: ${error instanceof Error ? error.message : String(error)}`);
+			return err(
+				`Goal plan generation failed: ${error instanceof Error ? error.message : String(error)}`
+			);
 		}
 	};
 }

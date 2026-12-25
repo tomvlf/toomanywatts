@@ -3,7 +3,7 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { resampleByDistance } from './climbGroups';
 import type { NamedClimbCatalogEntry } from './namedCatalog';
-import type { StoredClimb } from './rows';
+import { climbGroupId, type StoredClimb } from './rows';
 
 /**
  * A climb the athlete named on this device ("Name this climb", plan step 6.1), for local
@@ -40,9 +40,6 @@ export const ATHLETE_CHECKPOINT_SPACING_M = 25;
 export const athleteClimbId = (groupId: ID): ID => `athlete:${groupId}`;
 /** Whether a named-climb ID is one the athlete gave, not a catalog entry. */
 export const isAthleteClimbId = (id: ID): boolean => id.startsWith('athlete:');
-
-/** The group a stored climb belongs to; rows from before grouping stand alone. */
-export const climbGroupId = (climb: StoredClimb): ID => climb.groupId ?? climb.id;
 
 /** Trim and collapse whitespace; refuse an empty, too long or control-character name. */
 export function cleanClimbName(name: string): Result<string> {

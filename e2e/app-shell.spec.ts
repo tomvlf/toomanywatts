@@ -36,6 +36,7 @@ async function importTrack(page: Page) {
 	await page.getByRole('link', { name: 'Open GPS track' }).click();
 	await expect(page.getByRole('heading', { name: 'Track' })).toBeVisible();
 	await expect(page.locator('.tmw-track-line')).toBeVisible();
+	await expect(page.getByRole('definition')).toHaveText([/^\d+(\.\d)? km$/, /^\d+ m$/, '2:00']);
 	return page.url();
 }
 
@@ -182,53 +183,96 @@ test('a refused GPS permission explains how to retry and that indoor still works
 test('the sidebar lists every page and marks the current one', async ({ page }) => {
 	await page.goto('/coach');
 	const nav = page.getByRole('navigation', { name: 'Main' });
-	await expect(nav.getByRole('link')).toHaveText([
+	await expect(nav.getByRole('listitem')).toHaveText([
 		'Home',
-		'Train',
-		'Library',
 		'Coach',
 		'Calendar',
+		'Chat',
+		'Train',
+		'Library',
 		'Activities',
-		'Athlete',
 		'Climbs',
 		'Heatmap',
+		'Athlete',
+		'Time machine',
 		'Settings',
 		'Privacy'
 	]);
 	await expect(nav.getByRole('link', { name: 'Coach' })).toHaveAttribute('aria-current', 'page');
-	await expect(nav.getByRole('button', { name: 'More' })).toBeHidden();
+	await expect(nav.getByRole('button', { name: 'Train' })).toBeHidden();
+	await expect(page.getByRole('navigation', { name: 'Coach pages' })).toBeHidden();
 });
 
-test('phones get five tabs and a More sheet that closes on Escape', async ({ page }) => {
+for (const [name, size] of [
+	['a phone', { width: 390, height: 800 }],
+	['a phone on its side', { width: 844, height: 390 }]
+] as const)
+	test(`${name} has five tabs, with the pages of a tab in a switch above the page`, async ({
+		page
+	}) => {
+		await page.setViewportSize(size);
+		await page.goto('/');
+		const nav = page.getByRole('navigation', { name: 'Main' });
+		await expect(nav.getByRole('listitem')).toHaveText([
+			'Home',
+			'Coach',
+			'',
+			'Activities',
+			'Athlete'
+		]);
+
+		await nav.getByRole('link', { name: 'Activities' }).click();
+		const pages = page.getByRole('navigation', { name: 'Activities pages' });
+		await expect(pages.getByRole('link')).toHaveText(['Activities', 'Climbs', 'Heatmap']);
+		await pages.getByRole('link', { name: 'Climbs' }).click();
+		await expect(page).toHaveURL(/\/climbs$/);
+		await expect(pages.getByRole('link', { name: 'Climbs' })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		await expect(nav.getByRole('link', { name: 'Activities' })).toHaveAttribute(
+			'aria-current',
+			'true'
+		);
+
+		// Settings stands behind Athlete, and holds Privacy.
+		await nav.getByRole('link', { name: 'Athlete' }).click();
+		await expect(
+			page.getByRole('navigation', { name: 'Athlete pages' }).getByRole('listitem')
+		).toHaveText(['Athlete', 'Time machine']);
+		await page.getByRole('link', { name: 'Settings', exact: true }).click();
+		await expect(page).toHaveURL(/\/settings$/);
+		const inner = page.getByRole('navigation', { name: 'Settings pages' });
+		await inner.getByRole('link', { name: 'Privacy' }).click();
+		await expect(page).toHaveURL(/\/privacy$/);
+		await inner.getByRole('link', { name: 'Back' }).click();
+		await expect(page).toHaveURL(/\/settings$/);
+	});
+
+test('the Train button opens a sheet with the free ride and the Library', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto('/');
 	const nav = page.getByRole('navigation', { name: 'Main' });
-	await expect(nav.getByRole('link')).toHaveText([
-		'Home',
-		'Train',
-		'Library',
-		'Coach',
-		'Activities'
-	]);
-	const more = nav.getByRole('button', { name: 'More' });
-	await more.click();
-	const sheet = page.getByRole('dialog', { name: 'More' });
-	await expect(sheet.getByRole('link')).toHaveText([
-		'Calendar',
-		'Athlete',
-		'Climbs',
-		'Heatmap',
-		'Settings',
-		'Privacy'
-	]);
+	const train = nav.getByRole('button', { name: 'Train' });
+	const sheet = page.getByRole('dialog', { name: 'Train' });
+	await train.click();
+	// Without a plan there is no row for today.
+	await expect(sheet.getByRole('link')).toHaveText([/Free ride/, /Library/]);
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();
-	await expect(more).toBeFocused();
-	await more.click();
-	await sheet.getByRole('link', { name: 'Settings' }).click();
-	await expect(page).toHaveURL(/\/settings$/);
+	await expect(train).toBeFocused();
+
+	await train.click();
+	await sheet.getByRole('link', { name: 'Library' }).click();
+	await expect(page).toHaveURL(/\/library$/);
 	await expect(sheet).toBeHidden();
-	await expect(more).toHaveClass(/current/);
+	await expect(train).toHaveAttribute('aria-current', 'true');
+
+	await train.click();
+	await sheet.getByRole('link', { name: 'Free ride' }).click();
+	await expect(page).toHaveURL(/\/player$/);
+	await expect(sheet).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Start free ride' })).toBeVisible();
 });
 
 test('the skip link is the first Tab stop and moves focus to the page content', async ({

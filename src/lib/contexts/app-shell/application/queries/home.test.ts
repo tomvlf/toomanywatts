@@ -6,6 +6,7 @@ import { buildRoadOverview } from '$lib/contexts/coaching/application/queries/co
 import { buildPlanCalendar } from '$lib/contexts/coaching/application/queries/plan-calendar';
 import { recordedByDay } from '$lib/contexts/coaching/application/queries/read-coach-road';
 import { sportLabel, type CoachOverviewDto } from '$lib/contexts/coaching/application/dto';
+import { weekTime } from '$lib/contexts/coaching/application/queries/plan-calendar';
 import {
 	activitySize,
 	dayTarget,
@@ -13,7 +14,6 @@ import {
 	homeToday,
 	homeWeek,
 	lastActivity,
-	weekTime,
 	whenWord
 } from './home';
 
@@ -42,6 +42,7 @@ const done = (day: string, over: Partial<Done> = {}): Done => ({
 	durationMinutes: 60,
 	tss: 50,
 	simulated: false,
+	name: null,
 	...over
 });
 const listed = (over: Partial<ActivityListItemDto> = {}) =>
@@ -120,7 +121,7 @@ describe('Today', () => {
 			line: 'No plan needed',
 			warning: null,
 			scene: { id: 'easy', road: true },
-			main: { kind: 'ride', label: 'Ride now', sport: 'ride' },
+			main: { kind: 'ride', label: 'Start', sport: 'ride' },
 			quiet: {
 				kind: 'library',
 				label: 'Pick one',
@@ -134,7 +135,7 @@ describe('Today', () => {
 			kicker: 'Today',
 			title: 'Free day',
 			scene: { id: 'medium' },
-			main: { label: 'Run now', sport: 'run' },
+			main: { label: 'Start', sport: 'run' },
 			quiet: { preset: { sport: 'run' } }
 		});
 	});
@@ -225,7 +226,7 @@ describe('Today', () => {
 		expect(todayOf({ plan: { goal } })).toMatchObject({
 			title: 'Goal day',
 			line: 'Gran fondo',
-			main: { kind: 'ride', label: 'Ride now' },
+			main: { kind: 'ride', label: 'Start' },
 			quiet: null
 		});
 		expect(todayOf({ plan: { goal: { ...goal, date: '2027-02-03' } } })).toMatchObject({

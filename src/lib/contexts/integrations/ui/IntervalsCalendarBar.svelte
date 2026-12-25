@@ -1,27 +1,30 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
-	import type { PlannedCalendar, PlannedView } from '../application/dto';
 
 	/**
-	 * Says how old the Intervals.icu copy is and fetches it again only when the athlete asks.
-	 * The calendar never contacts Intervals.icu on its own.
+	 * The one line about the Intervals.icu copy on this device: when it was fetched, and a
+	 * round Refresh button that fetches it again only when the athlete asks. The calendar
+	 * never contacts Intervals.icu on its own; offline the button is off, and a failure
+	 * shows as an alert. The button is a ghost in the current color, so it reads on the
+	 * page and on the dark day card alike.
 	 */
 	let {
-		view,
+		fetchedAt,
 		online,
 		refresh
 	}: {
-		view: PlannedView | null;
+		/** When the copy was fetched; null when this device has no copy yet. */
+		fetchedAt: number | null;
 		online: boolean;
-		refresh: () => Promise<Result<PlannedCalendar>>;
+		refresh: () => Promise<Result<unknown>>;
 	} = $props();
 
 	let busy = $state(false);
 	let error = $state('');
 
-	const formatWhen = (at: number) =>
-		new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+	const when = $derived(fetchedAt == null ? '--' : formatDateTime(fetchedAt, 'day'));
 
 	async function run() {
 		busy = true;
@@ -32,33 +35,53 @@
 	}
 </script>
 
-<div class="bar">
-	<p role="status">
-		{#if view}
-			Intervals.icu · {formatWhen(view.fetchedAt)}
-		{:else}
-			Intervals.icu · --
-		{/if}
-	</p>
-	<button type="button" onclick={run} disabled={busy || !online}>
-		{busy ? 'Loading…' : 'Refresh'}
+<div class="line">
+	<p>Intervals.icu, {when}</p>
+	<button type="button" class="round" aria-label="Refresh" onclick={run} disabled={busy || !online}>
+		<svg
+			width="20"
+			height="20"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6" />
+			<path d="M20.5 4.5V10H15" />
+		</svg>
 	</button>
-	{#if !online}<p>Offline</p>{/if}
-	<p role="alert">{error}</p>
+	{#if error}<p role="alert">{error}</p>{/if}
 </div>
 
 <style>
-	.bar {
+	.line {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.25rem 1rem;
-		margin-bottom: 1rem;
+		gap: 0.25rem 0.75rem;
 	}
-	.bar p {
+	.line p {
 		margin: 0;
+		max-width: none;
 	}
-	button {
-		min-height: 44px;
+	.round {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+		border-radius: 50%;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+	.round:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 </style>

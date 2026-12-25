@@ -17,8 +17,7 @@ export type Clock = ClockPort;
 
 /** One event the provider streams back: a text delta or a completed tool call. */
 export type GatewayEvent =
-	| Readonly<{ kind: 'text'; text: string }>
-	| Readonly<{ kind: 'tool'; call: ToolCall }>;
+	Readonly<{ kind: 'text'; text: string }> | Readonly<{ kind: 'tool'; call: ToolCall }>;
 
 /**
  * The only way chat text leaves the device: one explicit request to the LLM, streamed

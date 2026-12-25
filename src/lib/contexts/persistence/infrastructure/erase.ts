@@ -30,8 +30,15 @@ const browser: BrowserStorage = {
 	workers: () => globalThis.navigator?.serviceWorker,
 	/** Leave an unsupported private file system detectable as an incomplete cleanup step. */
 	directory: () => globalThis.navigator?.storage?.getDirectory?.(),
-	/** Re-enter Settings at the current URL once the storage checks have passed. */
-	reload: () => globalThis.location.reload()
+	/**
+	 * Re-enter Settings once the storage checks have passed, without the fragment: that is the
+	 * open panel, and the rider comes back to the page, not to the field for the typed word.
+	 */
+	reload: () => {
+		const { pathname, search } = globalThis.location;
+		globalThis.history.replaceState(globalThis.history.state, '', pathname + search);
+		globalThis.location.reload();
+	}
 };
 
 /**

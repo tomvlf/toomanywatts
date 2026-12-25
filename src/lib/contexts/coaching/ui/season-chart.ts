@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatDate } from '$lib/shared-kernel/format';
 import type { PlanPreviewWeek } from '../application/dto';
 
 type Phase = PlanPreviewWeek['phase'];
@@ -44,12 +45,7 @@ export const wholeMinutes = (minutes: number): number => Math.round(minutes);
 
 /** A week's dates as "12–18 Feb", in UTC like the plan calendar. */
 export function weekRange(week: Pick<PlanPreviewWeek, 'startDate' | 'endDate'>): string {
-	const day = (date: string) =>
-		new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			timeZone: 'UTC'
-		});
+	const day = (date: string) => formatDate(date, 'day');
 	const [startDay, startMonth] = day(week.startDate).split(' ');
 	const end = day(week.endDate);
 	return end.endsWith(startMonth) && week.startDate !== week.endDate

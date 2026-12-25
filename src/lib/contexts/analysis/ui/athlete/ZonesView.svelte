@@ -64,8 +64,8 @@
 		transition: background-color 0.15s;
 	}
 	.seg button[aria-pressed='true'] {
-		background: var(--action);
-		color: var(--color-on-action);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.seg button:focus-visible {
 		outline: 3px solid var(--color-focus);

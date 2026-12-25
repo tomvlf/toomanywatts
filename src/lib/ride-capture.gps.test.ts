@@ -24,10 +24,9 @@ const gps = vi.hoisted(() => ({
 vi.mock('./contexts/devices/infrastructure/gateways/location', async () => {
 	const { fakeLocationGateway } = await import('./contexts/outdoor/domain/ports');
 	const { ok } = await import('./shared-kernel/types');
-	const real =
-		await vi.importActual<typeof import('./contexts/devices/infrastructure/gateways/location')>(
-			'./contexts/devices/infrastructure/gateways/location'
-		);
+	const real = await vi.importActual<
+		typeof import('./contexts/devices/infrastructure/gateways/location')
+	>('./contexts/devices/infrastructure/gateways/location');
 	gps.gateway = fakeLocationGateway({ locate: ok({ lat: 51.1, lng: 3.7 }) });
 	return { ...real, locationGateway: gps.gateway };
 });
@@ -101,7 +100,15 @@ const fix = (): FixResult => ({
 const blip: FixResult = { ok: false, error: 'Location unavailable.', reason: 'unavailable' };
 
 async function startOutside(): Promise<Cockpit> {
-	const begun = await beginActivity('ride', 'outdoor', false, { ftp: 250 }, () => {}, report, report);
+	const begun = await beginActivity(
+		'ride',
+		'outdoor',
+		false,
+		{ ftp: 250 },
+		() => {},
+		report,
+		report
+	);
 	if (!begun.ok) throw new Error(begun.error);
 	return begun.value;
 }

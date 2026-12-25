@@ -9,6 +9,7 @@ import {
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../domain/model';
+import { summarizeRecording, type RecordingSummary } from '../../../domain/recording-summary';
 import type {
 	AnalysisJobRepository,
 	RecordingRepository,
@@ -41,13 +42,13 @@ type Deps = Readonly<{
 }>;
 
 /** The stored 20-minute best of a summary; simulations and undated rides never count. */
-function storedEffort(row: Recording): KnownEffort | null {
+function storedEffort(row: RecordingSummary): KnownEffort | null {
 	if (row.simulated || typeof row.recordedAt !== 'number') return null;
 	return {
 		recordingId: row.id,
 		sport: sportId(row.sport ?? 'ride'),
 		at: row.recordedAt,
-		watts: row.performance?.powerCurve?.find(({ seconds }) => seconds === 1200)?.value ?? null
+		watts: row.bestTwentyMinuteWatts
 	};
 }
 
@@ -94,10 +95,10 @@ export function EstimateFtpHistory(deps: Deps) {
 	return async (
 		input: { efforts?: readonly KnownEffort[] } = {}
 	): Promise<Result<FtpEstimateOutcome[]>> => {
-		let rows: Recording[];
+		let rows: RecordingSummary[];
 		let entries: ThresholdEntry[];
 		try {
-			[rows, entries] = await Promise.all([deps.recordings.list(), deps.thresholds.list()]);
+			[rows, entries] = await Promise.all([deps.recordings.summaries(), deps.thresholds.list()]);
 		} catch (error) {
 			return err(`Cannot read your activities and thresholds: ${String(error)}`);
 		}
@@ -174,7 +175,7 @@ export function RaiseFtpFromRecording(deps: Deps) {
 		} catch (error) {
 			return err(`Cannot read the ride and thresholds: ${String(error)}`);
 		}
-		const effort = row ? storedEffort(row) : null;
+		const effort = row ? storedEffort(summarizeRecording(row)) : null;
 		if (!effort) return ok(null);
 		const sport = getSport(effort.sport, deps.registry ?? SPORTS);
 		if (!sport.ok || sport.value.unit !== 'watts') return ok(null);

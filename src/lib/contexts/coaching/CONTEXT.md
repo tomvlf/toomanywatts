@@ -10,27 +10,29 @@ One goal event, a starting phase, seven-day microcycles (the last may be shorter
 whole-workout sessions, evidence, confidence and applied rules form the aggregate.
 No workout steps or foreign aggregates are stored in a plan.
 
-| Term              | Meaning                                                                                                                                                   |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plan              | Versioned schedule for a named goal event and date.                                                                                                       |
-| Phase             | Base, build, peak, taper or recovery training purpose.                                                                                                    |
-| Microcycle        | Up to seven calendar days of planned sessions and a volume/load budget.                                                                                   |
-| TSS               | Training Stress Score: sport- and method-specific load, not a readiness measurement. Unknown values remain null; never combine incompatible load systems. |
-| Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.      |
-| Guardrail         | An explained software limit, not a validated injury prediction.                                                                                           |
-| Goal warning      | Non-mutating goal-plan guardrail result; never a safety approval.                                                                                         |
-| Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                   |
+| Term              | Meaning                                                                                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan              | Versioned schedule for a named goal event and date.                                                                                                                                            |
+| Phase             | Base, build, peak, taper or recovery training purpose.                                                                                                                                         |
+| Microcycle        | Up to seven calendar days of planned sessions and a volume/load budget.                                                                                                                        |
+| TSS               | Training Stress Score: sport- and method-specific load, not a readiness measurement. Unknown values remain null; never combine incompatible load systems.                                      |
+| Ramp rate         | Maximum projected increase above the prior four-week envelope, applied to target and scheduled minutes and known TSS. Not proof of safe progression.                                           |
+| Guardrail         | An explained software limit, not a validated injury prediction.                                                                                                                                |
+| Goal warning      | Non-mutating goal-plan guardrail result; never a safety approval.                                                                                                                              |
+| Applied rule      | Stable rule ID plus the human-readable reason it fired.                                                                                                                                        |
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules. AI-authored revisions also record source, model, tool call id and any guardrail rule ids the change overrides. |
-| Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                 |
-| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                       |
-| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                 |
-| Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                    |
+| Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                                                      |
+| Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                                                            |
+| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                                                      |
+| Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                                                         |
 
 ## Use-case reference
 
 The implemented use cases and queries are specified in [REFERENCE.md](./REFERENCE.md):
-GeneratePlan (with the AI advisor's bound `RevisePlan` write), SuggestAvailability,
+GeneratePlan (with the AI advisor's bound `RevisePlan` write), ChangePlanByHand,
+SuggestAvailability,
 PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCalendar,
+ReadActivityWeek (the week and planned session of one activity),
 the coach road and road report queries, GetCoachOverview, ResetCoachingPlan,
 ReviewSession, MatchActivitiesToPlan, UnlinkSessionMatch, InferMissedSessions,
 AdaptAfterMissedSessions, EvaluateGoalWarnings and EstimateCapacity, plus the

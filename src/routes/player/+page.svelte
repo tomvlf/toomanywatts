@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { closeSheetOnBack } from '$lib/ui/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
@@ -29,15 +30,17 @@
 	const tiles = basemapTiles();
 
 	/** Open a saved ride, as the activity page of its sport. */
-	async function openActivity(id: string, sport: string) {
+	async function openActivity(id: string, sport: string, replace = false) {
 		selectedSport.id = sport;
-		await goto(resolve('/activity/[id]', { id }));
+		await goto(resolve('/activity/[id]', { id }), { replace });
 	}
 	/** The ride on this cockpit, from start to save or discard. */
 	const session = new RideSession({
 		capture: () => import('$lib/activity'),
 		screen: screenWake,
-		open: openActivity,
+		// The saved ride takes the cockpit's place: Back goes to the page before the ride, not to
+		// a start screen for a session that is done.
+		open: (id, sport) => openActivity(id, sport, true),
 		// The rider confirmed leaving mid-ride: continue to the page they chose. The URL is
 		// SvelteKit's own navigation target, already resolved against the base path.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -47,7 +50,10 @@
 	const choices = new StartChoices(session);
 	const unsaved = new UnsavedRides(session, openActivity);
 	onMount(() => unsaved.load());
-	beforeNavigate((navigation) => session.guard(navigation));
+	// Back closes an open sheet first; only then does it ask about the ride.
+	beforeNavigate((navigation) => {
+		if (!closeSheetOnBack(navigation)) session.guard(navigation);
+	});
 	// A pending start can outlive navigation; the session checks for that after each step.
 	onDestroy(() => session.dispose());
 	// Focus view by default during a session; "App" shows the app navigation again.
@@ -58,12 +64,17 @@
 
 	let link = $derived(page.state.plannedSession);
 	let workoutLink = $derived(page.state.workoutId);
-	let sport = $state(sportId(page.state.sport));
+	let sport = $state(sportId(page.state.sport ?? selectedSport.id));
 	/**
 	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
 	 * A page that sends a sport has let the rider choose it already.
 	 */
 	let sportChosen = page.state.sport !== undefined;
+	/** The Train sheet also opens this page while it is on screen: the same choice, made again. */
+	$effect(() => {
+		if (page.state.sport) sport = sportId(page.state.sport);
+		if (page.state.sport || page.state.plannedSession) sportChosen = !!page.state.sport;
+	});
 	let selected = $derived(getSport(sport));
 	/** The sport the ride on screen runs, once one has started; the radios' before that. */
 	let riding = $derived(getSport(session.sport || sport));
@@ -123,18 +134,6 @@
 		choices.prefill(selected.value);
 	});
 
-	/** A workout under the title the library gives it; a stored one keeps its own name. */
-	async function namedWorkout(id: string) {
-		const app = await application();
-		const found = await app.get(id);
-		if (!found.ok) return found;
-		const catalog = await app.listCatalog({ sport: found.value.sport }).catch(() => null);
-		const entry = catalog?.ok
-			? catalog.value.items.find((item) => item.id === id && item.source === 'library')
-			: undefined;
-		return ok({ name: entry?.title ?? found.value.name, sport: found.value.sport });
-	}
-
 	/** The shelf on offer, loaded from the page's link, the radios and the sheet's choices. */
 	let shelf = $state.raw<ShelfState | null>(null);
 	let shelfLoading = $state(false);
@@ -150,12 +149,13 @@
 			descriptor: descriptor.value,
 			threshold: choices.threshold,
 			courseChoice: choices.courseChoice,
-			gpsAvailable
+			gpsAvailable,
+			freeFirst: page.state.free
 		};
 		const gen = ++loadGen;
 		shelfLoading = true;
 		void loadShelf(input, {
-			getWorkout: namedWorkout,
+			getWorkout: async (id) => (await application()).get(id),
 			loadPlan: (id, ftp) => import('$lib/activity').then((m) => m.loadWorkoutPlan(id, ftp)),
 			listCourses: () => import('$lib/activity').then((m) => m.listCourses()),
 			loadCourse: (source) => import('$lib/activity').then((m) => m.loadCourse(source)),
@@ -282,11 +282,12 @@
 		<StartShelf
 			records={shelf?.records ?? []}
 			busy={session.busy}
+			loading={shelfLoading}
 			bind:sport={
 				() => sport,
 				(next) => {
 					sportChosen = true;
-					sport = next;
+					sport = selectedSport.id = sportId(next);
 				}
 			}
 			showSport={!link}
@@ -304,7 +305,9 @@
 					onsave={(id) => void unsaved.save(id)}
 					ondiscard={(id) => void unsaved.discard(id)}
 				/>
-				{#if shelfLoading && link}<p role="status">Checking your planned session...</p>{/if}
+				{#if shelfLoading}
+					<p role="status">{link ? 'Checking your planned session...' : 'Loading your rides...'}</p>
+				{/if}
 				{#if session.error}<p class="error" role="alert">{session.error}</p>
 					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
 				{#if planError}

@@ -19,14 +19,12 @@
 		minutes,
 		shown,
 		day,
-		locale,
 		pick
 	}: {
 		months: readonly CalendarDay[];
 		minutes: ReadonlyMap<CalendarDay, number>;
 		shown: Span;
 		day: CalendarDay;
-		locale: string;
 		pick: (month: CalendarDay) => void;
 	} = $props();
 
@@ -41,7 +39,7 @@
 			months.findIndex((month) => month <= day)
 		)
 	);
-	const name = (month: CalendarDay) => monthTitle(month, '', locale);
+	const name = (month: CalendarDay) => monthTitle(month, '');
 	/** Some of the months a mark stands for are in the shown period. */
 	const on = (mark: { start: number; count: number }) =>
 		months

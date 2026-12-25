@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { EARTH_RADIUS_M, haversineMetres } from '$lib/shared-kernel/distance';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-
-/** Mean earth radius in metres, matching the outdoor distance helper's scale. */
-const EARTH_RADIUS_M = 6_371_000;
-
-/** Haversine surface distance in metres; elevation never enters path length. */
-export function haversineMetres(a: LatLng, b: LatLng): number {
-	const rad = Math.PI / 180;
-	const h =
-		Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
-		Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
-	return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 const RADIANS = Math.PI / 180;
 

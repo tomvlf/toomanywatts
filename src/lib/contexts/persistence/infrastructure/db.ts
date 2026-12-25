@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
 	openDB,
+	unwrap,
 	type DBSchema,
 	type IDBPDatabase,
 	type IDBPTransaction,
@@ -25,14 +26,16 @@ import type {
 import type {
 	AnalysisJob,
 	RecordingSamples,
-	StoredHeatmap,
-	StoredHeatmapLines,
+	StoredHeatmapDetail,
 	StoredHeatmapOverview
 } from '../../analysis/domain/ports';
 import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
 import type { TrackPoint } from '../../outdoor/application/dto';
 import type { Observation } from '../../analysis/application/dto';
 import type { RideCheckpoint } from '../../riding/domain/ports';
+import './analysis-settled.local';
+import type { ClimbDigest, MonthDigest } from './digests';
+import { announceWrite, watchWrites } from './store-writes';
 import {
 	migrationsStore,
 	snapshotsStore,
@@ -73,15 +76,18 @@ export interface Schema extends DBSchema {
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
 	'analysis.segments': Row<StoredSegment>;
-	'analysis.heatmap': Row<StoredHeatmap>;
-	'analysis.heatmapLines': Row<StoredHeatmapLines>;
-	'analysis.heatmapMaps': Row<StoredHeatmapOverview>;
+	/** Of earlier versions: only emptied, see `oldHeatmaps`. */
+	'analysis.heatmap': Row<{ id: string }>;
+	'analysis.heatmapLines': Row<{ id: string }>;
+	'analysis.heatmapMaps': Row<StoredHeatmapOverview | StoredHeatmapDetail>;
 	'analysis.namedAttempts': Row<StoredNamedClimbAttempt> & {
 		indexes: { trackId: string; namedClimbId: string };
 	};
 	'analysis.athleteClimbs': Row<AthleteNamedClimb>;
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
-	'analysis.jobs': Row<AnalysisJob>;
+	'analysis.jobs': Row<AnalysisJob> & { indexes: { state: string } };
+	/** Small copies of what pages list, see `digests.ts`. */
+	'analysis.digests': Row<MonthDigest | ClimbDigest>;
 	'analysis.samples': Row<RecordingSamples>;
 	'outdoor.tracks': Row<StoredTrack> & { indexes: { identity: [number, string] } };
 	'outdoor.routes': Row<StoredRoute>;
@@ -230,6 +236,7 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 				if (connection) forgetShared(connection);
 			}
 		});
+		watchWrites(unwrap(connection));
 		return connection;
 	} catch (error) {
 		throw upgradeError ?? error;
@@ -250,7 +257,10 @@ export function onUpgradeBlocked(listener: () => void): () => void {
 type SharedConnection = { db?: IDBPDatabase<Schema>; ready: Promise<IDBPDatabase<Schema>> };
 let shared: SharedConnection | undefined;
 function forgetShared(db: IDBPDatabase<Schema>) {
-	if (shared?.db === db) shared = undefined;
+	if (shared?.db !== db) return;
+	shared = undefined;
+	// Another tab may be replacing or deleting the database.
+	announceWrite(null);
 }
 function sharedTrainingDB(): Promise<IDBPDatabase<Schema>> {
 	if (!shared) {

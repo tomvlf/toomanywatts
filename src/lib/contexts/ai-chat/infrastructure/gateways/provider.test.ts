@@ -69,7 +69,9 @@ it('streams from Mistral once a key is saved', async () => {
 			new ReadableStream({
 				start(controller) {
 					controller.enqueue(
-						encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: 'hi' } }] })}\n\n`)
+						encoder.encode(
+							`data: ${JSON.stringify({ choices: [{ delta: { content: 'hi' } }] })}\n\n`
+						)
 					);
 					controller.enqueue(encoder.encode('data: [DONE]\n\n'));
 					controller.close();

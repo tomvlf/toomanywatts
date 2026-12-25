@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { climbStatistics, type ClimbCategory, type SteepestWindow } from './stats';
 
-/** A track fix with its own smoothed altitude; a missing altitude never becomes a climb. */
-export type TerrainPoint = LatLng & { elevation?: number | null };
+/**
+ * A track fix with its own smoothed altitude; a missing altitude never becomes a climb.
+ * `at` is the fix's time in Unix ms, when it has one.
+ */
+export type TerrainPoint = LatLng & { elevation?: number | null; at?: number };
 
 /**
  * Detection thresholds. The defaults port gpx-climb-analyzer's pipeline with this app's
@@ -30,6 +33,22 @@ export type ClimbOptions = Readonly<{
 	tailGrade: number;
 	/** Elevation change ignored at a climb's ends while trimming. */
 	trimM: number;
+	/**
+	 * Fixes without a position or altitude are skipped when the ride goes on within this
+	 * many metres of the last measured one; a wider jump splits the profile.
+	 */
+	maxGapM: number;
+	/**
+	 * An altimeter drifts, or is corrected, while the recording stands still. After a stop
+	 * of `resetStopMs` a step of `resetStepM` metres or more, steeper than `resetGrade`
+	 * percent, is such a reset and splits the profile. Drift below that step is ordinary
+	 * (11 m in a real climb), and the climb stays whole.
+	 */
+	resetStopMs: number;
+	resetStepM: number;
+	resetGrade: number;
+	/** Gain and length floors of a faint climb, as a share of `minGain` and `minLength`. */
+	faintShare: number;
 }>;
 
 /** The climb detection settings used unless a caller overrides them; see ClimbOptions. */
@@ -42,7 +61,12 @@ export const CLIMB_DEFAULTS: Readonly<Required<ClimbOptions>> = Object.freeze({
 	minGrade: 3,
 	mergeRatio: 0.2,
 	tailGrade: 2,
-	trimM: 2
+	trimM: 2,
+	maxGapM: 50,
+	resetStopMs: 60_000,
+	resetStepM: 15,
+	resetGrade: 30,
+	faintShare: 0.65
 });
 
 /** One grid sample per 10 m keeps a 50,000 km span inside the parsers' 5,000,000-point ceiling. */
@@ -56,6 +80,12 @@ export type Climb = Readonly<{
 	/** Metres from the start of the uninterrupted span to the climb's ends. */
 	startM: number;
 	endM: number;
+	/**
+	 * Just under the gain or length floor. Altitude noise puts a hill near a floor above it
+	 * on one ride and below it on the next, so a faint climb is kept as evidence: it is an
+	 * ascent only of a hill that another ride measured in full (see climbGroups).
+	 */
+	faint: boolean;
 }> &
 	Readonly<{
 		lengthM: number;
@@ -73,23 +103,39 @@ export type Climb = Readonly<{
 		category: ClimbCategory;
 	}>;
 
-/** Runs of consecutive points that all carry altitude; a missing reading splits the run. */
+/**
+ * Runs of points to read as one profile. Points without a position or altitude are never
+ * filled in: a run goes on past them only when the next measured point lies within
+ * `maxGapM` of the last one, as after a pause or a short dropout, and splits otherwise.
+ * It also splits where the altimeter was reset during a stop, as nobody climbed that step.
+ */
 function elevationSpans(
-	points: readonly (TerrainPoint | null)[]
+	points: readonly (TerrainPoint | null)[],
+	options: ClimbOptions
 ): { start: number; end: number }[] {
+	const splits = (last: TerrainPoint, point: TerrainPoint, adjacent: boolean): boolean => {
+		const stopMs = (point.at ?? NaN) - (last.at ?? NaN);
+		const stepM = Math.abs((point.elevation ?? 0) - (last.elevation ?? 0));
+		const maybeReset = stopMs >= options.resetStopMs && stepM >= options.resetStepM;
+		if (adjacent && !maybeReset) return false;
+		const metres = haversineMetres(last, point);
+		if (!adjacent && metres > options.maxGapM) return true;
+		return maybeReset && stepM > (options.resetGrade / 100) * metres;
+	};
 	const spans: { start: number; end: number }[] = [];
 	let start = 0;
-	let length = 0;
+	let end = -1;
 	points.forEach((point, i) => {
-		if (point && point.elevation != null) {
-			if (length === 0) start = i;
-			length++;
-		} else if (length > 0) {
-			spans.push({ start, end: i - 1 });
-			length = 0;
+		if (!point || point.elevation == null) return;
+		const last = end >= 0 ? points[end] : null;
+		if (!last) start = i;
+		else if (splits(last, point, i === end + 1)) {
+			spans.push({ start, end });
+			start = i;
 		}
+		end = i;
 	});
-	if (length > 0) spans.push({ start, end: points.length - 1 });
+	if (end >= 0) spans.push({ start, end });
 	return spans;
 }
 
@@ -296,6 +342,34 @@ function trimLeg(ele: ArrayLike<number>, leg: Leg, options: ClimbOptions): Leg {
 	return b > a ? { i0: a, i1: b } : leg;
 }
 
+/**
+ * The climbs inside a leg that is too gentle as a whole: a real hill in a long false flat
+ * is one rising leg with it. Take the stretch that gains most above `minGrade`, then look
+ * on both sides of it, so every stretch returned averages more than that grade.
+ */
+function steepStretches(ele: ArrayLike<number>, leg: Leg, gain: number, options: ClimbOptions) {
+	const slope = (options.minGrade / 100) * options.step;
+	const found: Leg[] = [];
+	const pending: Leg[] = [leg];
+	for (let part = pending.pop(); part; part = pending.pop()) {
+		let low = part.i0;
+		let best: Leg | null = null;
+		let bestGain = 0;
+		for (let i = part.i0 + 1; i <= part.i1; i++) {
+			const above = ele[i] - ele[low] - slope * (i - low);
+			if (above <= 0) low = i;
+			else if (above > bestGain) {
+				bestGain = above;
+				best = { i0: low, i1: i };
+			}
+		}
+		if (!best) continue;
+		if (ele[best.i1] - ele[best.i0] >= gain) found.push(best);
+		pending.push({ i0: part.i0, i1: best.i0 }, { i0: best.i1, i1: part.i1 });
+	}
+	return found.sort((a, b) => a.i0 - b.i0);
+}
+
 /** First kept raw point at or past `target` metres along the span. */
 function indexAtOrAfter(raw: RawProfile, target: number): number {
 	let lo = 0;
@@ -327,8 +401,9 @@ function indexAtOrBefore(raw: RawProfile, target: number): number {
 }
 
 /**
- * Detect the climbs of one point stream. Gaps and missing altitudes split the profile:
- * nothing is interpolated across them, and a stream without any altitude yields no climbs.
+ * Detect the climbs of one point stream. Wide gaps split the profile: nothing is
+ * interpolated across them, and a stream without any altitude yields no climbs.
+ * Climbs just under the gain or length floor come back marked `faint`.
  * A single uninterrupted span longer than `MAX_PROFILE_SAMPLES` grid samples fails rather
  * than being silently truncated.
  */
@@ -337,33 +412,38 @@ export function detectClimbs(
 	overrides: Partial<ClimbOptions> = {}
 ): Result<Climb[]> {
 	const options: Required<ClimbOptions> = { ...CLIMB_DEFAULTS, ...overrides };
+	const faintGain = options.minGain * options.faintShare;
+	const faintLength = options.minLength * options.faintShare;
 	const climbs: Climb[] = [];
-	for (const { start, end } of elevationSpans(points)) {
+	for (const { start, end } of elevationSpans(points, options)) {
 		const raw = buildRawProfile(points, start, end);
-		if (raw.index.length < 2 || raw.total < options.minLength) continue;
+		if (raw.index.length < 2 || raw.total < faintLength) continue;
 		const count = Math.max(2, Math.floor(raw.total / options.step) + 1);
 		if (count > MAX_PROFILE_SAMPLES) return err('This track span is too long to analyze.');
 		const { dist, ele } = resample(raw, options.step, count);
 		const smoothed = smooth(ele, options.smoothM, options.step);
+		const measure = (leg: Leg) => climbStatistics(dist, smoothed, leg.i0, leg.i1, options.step);
 		const legs = mergeLegs(
 			smoothed,
 			risingLegs(smoothed, turningPoints(smoothed, options.tol)),
 			options.step,
 			options
-		).map((leg) => trimLeg(smoothed, leg, options));
+		).flatMap((leg) => {
+			const trimmed = trimLeg(smoothed, leg, options);
+			return measure(trimmed).avgGrade >= options.minGrade
+				? [trimmed]
+				: steepStretches(smoothed, leg, faintGain, options);
+		});
 		for (const leg of legs) {
-			const stats = climbStatistics(dist, smoothed, leg.i0, leg.i1, options.step);
-			if (
-				stats.net < options.minGain ||
-				stats.lengthM < options.minLength ||
-				stats.avgGrade < options.minGrade
-			)
+			const stats = measure(leg);
+			if (stats.net < faintGain || stats.lengthM < faintLength || stats.avgGrade < options.minGrade)
 				continue;
 			climbs.push({
 				start: indexAtOrAfter(raw, dist[leg.i0]),
 				end: indexAtOrBefore(raw, dist[leg.i1]),
 				startM: dist[leg.i0],
 				endM: dist[leg.i1],
+				faint: stats.net < options.minGain || stats.lengthM < options.minLength,
 				...stats
 			});
 		}

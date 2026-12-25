@@ -83,7 +83,7 @@ it('groups a ride’s climbs against the climbs synced earlier, skipping its own
 	const polyline = terrain.slice(30, 181).map(({ lat, lng }) => ({ lat, lng }));
 	post({
 		kind: 'climb-sync',
-		add: [{ id: 'old', trackId: 'earlier', groupId: 'g', polyline }],
+		add: [{ id: 'old', trackId: 'earlier', groupId: 'g', gain: 40, polyline }],
 		remove: []
 	});
 	expect(scope.postMessage).not.toHaveBeenCalled();

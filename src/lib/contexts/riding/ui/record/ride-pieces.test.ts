@@ -4,7 +4,11 @@ import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 import type { RunStep } from '../../application/dto';
 import { courseDisc, unplannedDisc, workoutDisc, TURN_SECONDS } from './ride-pieces';
 
-const target = (watts: number | null, percent: number | null = null, pace: number | null = null) => ({
+const target = (
+	watts: number | null,
+	percent: number | null = null,
+	pace: number | null = null
+) => ({
 	watts,
 	percent,
 	pace,

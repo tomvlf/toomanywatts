@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatNumber } from '$lib/shared-kernel/format';
 import {
 	activityMinutes,
 	type ActivityListItemDto,
@@ -212,7 +213,7 @@ export function yearSummary(
 	return { year, totals: total, months: summaries };
 }
 
-const whole = (value: number) => Math.round(value).toLocaleString();
+const whole = (value: number) => formatNumber(value);
 
 /** Whole kilometres, or `--` when no activity measured distance. */
 export const formatKm = (metres: number | null) => (metres === null ? '--' : whole(metres / 1000));

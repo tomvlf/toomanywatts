@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import type { GeneratePlanInput } from '../application/dto';
 	import { seasonShapes } from '../application/queries/season-shapes';
 	import { PHASES } from './season-chart';
 
 	/**
-	 * Everything about a plan that has a sound default, in a drawer: a sheet on phones, a side
-	 * panel on wide screens. Escape closes it and the focus returns to the button that opened it.
+	 * Everything about a plan that has a sound default, in a sheet.
 	 */
 	let {
 		name = $bindable(),
@@ -36,11 +36,11 @@
 		dated: () => void;
 	} = $props();
 
-	let drawer = $state<HTMLDialogElement>();
+	let shown = $state(false);
 	let before = '';
 	export function open() {
 		before = date;
-		drawer?.showModal();
+		shown = true;
 	}
 
 	const PRIORITIES = [
@@ -65,16 +65,8 @@
 	const stages = Object.fromEntries(seasonShapes().map((shape) => [shape.id, shape.stages]));
 </script>
 
-<!-- closedby="any": a backdrop tap closes where supported; Escape and Done close everywhere. -->
-<dialog
-	class="drawer"
-	aria-labelledby="plan-options-heading"
-	closedby="any"
-	onclose={() => date !== before && dated()}
-	bind:this={drawer}
->
+<Sheet title="Options" bind:open={shown} onclose={() => date !== before && dated()}>
 	<form method="dialog">
-		<h2 id="plan-options-heading">Options</h2>
 		{#if aims}
 			<fieldset>
 				<legend>Aim</legend>
@@ -132,32 +124,14 @@
 				{/each}
 			</fieldset>
 		{/if}
-		<button>Done</button>
+		<button class="go">Done</button>
 	</form>
-</dialog>
+</Sheet>
 
 <style>
-	.drawer {
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 100%;
-		max-height: 88dvh;
-		margin: auto 0 0;
-		padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-		border: 0;
-		border-radius: 1.5rem 1.5rem 0 0;
-		background: var(--color-surface);
-		color: var(--color-text);
-	}
-	.drawer::backdrop {
-		background: var(--color-shadow);
-	}
 	form {
 		display: grid;
 		gap: 1.25rem;
-	}
-	h2 {
-		margin: 0;
 	}
 	form > label,
 	.dates label {
@@ -212,8 +186,8 @@
 		cursor: pointer;
 	}
 	.card:has(:checked) {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1.5px var(--accent);
+		border-color: var(--color-text);
+		box-shadow: inset 0 0 0 1.5px var(--color-text);
 	}
 	.card:has(:focus-visible) {
 		outline: 3px solid var(--color-focus);
@@ -235,20 +209,5 @@
 	.strip span {
 		min-width: 0;
 		border-radius: 3px;
-	}
-	button {
-		min-height: 3rem;
-		border-radius: 0.9rem;
-		background: var(--accent);
-		color: var(--on-accent);
-	}
-	@media (min-width: 720px) {
-		.drawer {
-			width: 26rem;
-			height: 100%;
-			max-height: none;
-			margin: 0 0 0 auto;
-			border-radius: 1.5rem 0 0 1.5rem;
-		}
 	}
 </style>

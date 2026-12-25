@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
+import { MemoryRecordingRepository } from '$lib/contexts/analysis/domain/memory';
 import type { Recording } from '$lib/contexts/analysis/domain/model';
 import { uploadCandidates } from './upload-candidates';
 
@@ -15,10 +16,12 @@ it('lists recorded-here, non-simulated activities since a time, oldest first', a
 	];
 	const recordedHere = new Set(['late', 'early', 'old', 'sim', 'swim']);
 	const candidates = uploadCandidates({
-		recordings: { list: async () => rows },
+		recordings: new MemoryRecordingRepository(rows),
 		sessions: {
 			forRecording: async (id) =>
-				ok(recordedHere.has(id) ? { id: `s-${id}`, recordingId: id, mode: 'indoor' as const } : null)
+				ok(
+					recordedHere.has(id) ? { id: `s-${id}`, recordingId: id, mode: 'indoor' as const } : null
+				)
 		},
 		sports: ['ride', 'run']
 	});
@@ -28,7 +31,7 @@ it('lists recorded-here, non-simulated activities since a time, oldest first', a
 it('reports unreadable storage instead of listing nothing', async () => {
 	const candidates = uploadCandidates({
 		recordings: {
-			list: async () => {
+			summaries: async () => {
 				throw new Error('blocked');
 			}
 		},
@@ -40,7 +43,7 @@ it('reports unreadable storage instead of listing nothing', async () => {
 		error: 'Cannot list activities to upload: Error: blocked'
 	});
 	const broken = uploadCandidates({
-		recordings: { list: async () => [{ id: 'a', sport: 'ride', recordedAt: 5 }] },
+		recordings: new MemoryRecordingRepository([{ id: 'a', sport: 'ride', recordedAt: 5 }]),
 		sessions: { forRecording: async () => ({ ok: false, error: 'unreadable' }) },
 		sports: ['ride']
 	});

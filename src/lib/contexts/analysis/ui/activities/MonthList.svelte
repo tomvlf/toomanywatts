@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 	import { untrack } from 'svelte';
 	import type { CalendarDay } from '../../application/queries/activity-calendar';
 	import {
@@ -30,10 +31,8 @@
 	let open = $state<string[]>(untrack(() => [`${selected.slice(0, 7)}-01`]));
 	const toggle = (first: string) =>
 		(open = open.includes(first) ? open.filter((entry) => entry !== first) : [...open, first]);
-	const monthName = (first: string) =>
-		new Date(`${first}T12:00:00`).toLocaleDateString(undefined, { month: 'long' });
-	const plural = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'activity' : 'activities'}`;
-	const loadText = (tss: number | null) => (tss === null ? '--' : Math.round(tss).toLocaleString());
+	const plural = (n: number) => `${formatNumber(n)} ${n === 1 ? 'activity' : 'activities'}`;
+	const loadText = (tss: number | null) => (tss === null ? '--' : formatNumber(tss));
 </script>
 
 {#snippet value(measured: Measured, text: string, unit: string)}
@@ -51,7 +50,7 @@
 	<dl class="stats" aria-label="Totals of {summary.year}">
 		<div>
 			<dt>Activities</dt>
-			<dd>{summary.totals.activities.toLocaleString()}</dd>
+			<dd>{formatNumber(summary.totals.activities)}</dd>
 		</div>
 		<div>
 			<dt>Distance</dt>
@@ -100,7 +99,7 @@
 			</thead>
 			<tbody>
 				{#each summary.months as month (month.first)}
-					{@const name = monthName(month.first)}
+					{@const name = formatDate(month.first, 'month')}
 					{@const expanded = open.includes(month.first)}
 					{@const id = `kinds-${month.first}`}
 					<tr class="month" class:expanded>

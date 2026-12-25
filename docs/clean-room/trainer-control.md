@@ -1,12 +1,12 @@
 # Trainer control: clean-room behaviour specification
 
-| | |
-|---|---|
-| Purpose | Behaviour specification for controlling and reading smart trainers and treadmills (Bluetooth FTMS, ANT+ FE-C over BLE) and for a simulated ERG trainer, for Too Many Watts (Apache-2.0). Implementers build from this document and the app's port interfaces only. |
-| Author | clean-room spec agent (Claude), session 2026-12-16 |
-| Reviewer | owner (tvan), accepted 2026-12-16 with the decisions in section 6 |
-| Date | 2026-12-16 |
-| Status | Sections 2 and 4 complete. **Section 3 (FE-C over BLE) is blocked**: its sources could not be obtained lawfully inside the clean room (see 3.1). |
+|          |                                                                                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Purpose  | Behaviour specification for controlling and reading smart trainers and treadmills (Bluetooth FTMS, ANT+ FE-C over BLE) and for a simulated ERG trainer, for Too Many Watts (Apache-2.0). Implementers build from this document and the app's port interfaces only. |
+| Author   | clean-room spec agent (Claude), session 2026-12-16                                                                                                                                                                                                                 |
+| Reviewer | owner (tvan), accepted 2026-12-16 with the decisions in section 6                                                                                                                                                                                                  |
+| Date     | 2026-12-16                                                                                                                                                                                                                                                         |
+| Status   | Sections 2 and 4 complete. **Section 3 (FE-C over BLE) is blocked**: its sources could not be obtained lawfully inside the clean room (see 3.1).                                                                                                                   |
 
 ## 1. Clean-room statement and sources
 
@@ -23,18 +23,18 @@ Only the documents listed in 1.2, fetched from the publisher's own servers, with
 
 ### 1.3 Sources
 
-| Id | Citation | URL |
-|---|---|---|
-| S1 | Bluetooth SIG, *Fitness Machine Service*, Service Specification v1.0.1, revision date 2024-10-01 (v1.0 adopted 2017-02-14, plus errata 9555, 10187, 10194, 16264, 16265, 18751, 18972, 22596, 23316). | https://files.bluetooth.com/download/ftms_v1-0-1 (index page: https://www.bluetooth.com/specifications/specs/fitness-machine-service-1-0/) |
-| S2 | Bluetooth SIG, *Fitness Machine Profile*, Profile Specification v1.0.1, revision date 2024-10-01. | https://files.bluetooth.com/download/ftmp_v1-0-1 |
-| S3 | Bluetooth SIG, *GATT Specification Supplement*, version date 2026-09-09. | https://btprodspecificationrefs.blob.core.windows.net/gatt-specification-supplement/GATT_Specification_Supplement.pdf |
-| S4 | Bluetooth SIG, *Assigned Numbers*, version date 2026-12-09, and the machine-readable assigned-numbers repository (`characteristic_uuids.yaml`, `service_uuids.yaml`, `descriptors.yaml`). | https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/Assigned_Numbers.pdf ; https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/uuids/ |
-| S5 | Bluetooth SIG, *Bluetooth Core Specification* v6.0, Vol 3 Part B (SDP), §2.5.1 "UUID". | https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-60/out/en/host/service-discovery-protocol--sdp--specification.html |
-| S6 | Bluetooth SIG, *Supplement to the Bluetooth Core Specification* (CSS) v12, Part B "Common Profile and Service Error Codes", §2.1 to §2.3 (table of contents headings only). | https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/CSS_v12/out/en/index-en.html |
-| S7 | Garmin, "Tacx Trainer Communication" developer overview page, and Garmin "ANT Program Downloads" page (ANT+ Adopter Agreement text and program notice). | https://developer.garmin.com/tacx-trainer/overview ; https://developer.garmin.com/ant-program/downloads/ |
-| S8 | Forte, P., Marinho, D. A., Barbosa, T. M., Morouço, P., Morais, J. E. (2020). "Estimation of an elite road cyclist performance in different positions based on numerical simulations and analytical procedures." *Frontiers in Bioengineering and Biotechnology* 8:538. doi:10.3389/fbioe.2020.00538. CC BY 4.0. Eqs. 7 to 13 restate Martin et al. (1998). | https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2020.00538 |
-| S9 | Dahmen, T., Byshko, R., Saupe, D., Röder, M., Mantler, S. "Validation of a model and a simulator for road cycling on real tracks." authors' copy hosted by the University of Konstanz (file DaBySa11; the PDF text read gives no journal, volume or year, so peer-review status is per the owner's check). §1.1, Eqs. (1) to (5) and Table 1 restate Martin et al. (1998) as their reference [2]. | https://www.uni-konstanz.de/mmsp/pubsys/publishedFiles/DaBySa11.pdf |
-| S10 | Martin, J.C., Milliken, D.L., Cobb, J.E., McFadden, K.L., Coggan, A.R. (1998). "Validation of a mathematical model for road cycling power." *Journal of Applied Biomechanics* 14(3):276–291. doi:10.1123/jab.14.3.276. **Cited through S8 and S9. Not read directly** (publisher page returned 403; the institutional repository refused automated access). | https://doi.org/10.1123/jab.14.3.276 |
+| Id  | Citation                                                                                                                                                                                                                                                                                                                                                                                          | URL                                                                                                                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1  | Bluetooth SIG, _Fitness Machine Service_, Service Specification v1.0.1, revision date 2024-10-01 (v1.0 adopted 2017-02-14, plus errata 9555, 10187, 10194, 16264, 16265, 18751, 18972, 22596, 23316).                                                                                                                                                                                             | https://files.bluetooth.com/download/ftms_v1-0-1 (index page: https://www.bluetooth.com/specifications/specs/fitness-machine-service-1-0/)                                                       |
+| S2  | Bluetooth SIG, _Fitness Machine Profile_, Profile Specification v1.0.1, revision date 2024-10-01.                                                                                                                                                                                                                                                                                                 | https://files.bluetooth.com/download/ftmp_v1-0-1                                                                                                                                                 |
+| S3  | Bluetooth SIG, _GATT Specification Supplement_, version date 2026-09-09.                                                                                                                                                                                                                                                                                                                          | https://btprodspecificationrefs.blob.core.windows.net/gatt-specification-supplement/GATT_Specification_Supplement.pdf                                                                            |
+| S4  | Bluetooth SIG, _Assigned Numbers_, version date 2026-12-09, and the machine-readable assigned-numbers repository (`characteristic_uuids.yaml`, `service_uuids.yaml`, `descriptors.yaml`).                                                                                                                                                                                                         | https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/Assigned_Numbers.pdf ; https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/uuids/ |
+| S5  | Bluetooth SIG, _Bluetooth Core Specification_ v6.0, Vol 3 Part B (SDP), §2.5.1 "UUID".                                                                                                                                                                                                                                                                                                            | https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-60/out/en/host/service-discovery-protocol--sdp--specification.html                                                    |
+| S6  | Bluetooth SIG, _Supplement to the Bluetooth Core Specification_ (CSS) v12, Part B "Common Profile and Service Error Codes", §2.1 to §2.3 (table of contents headings only).                                                                                                                                                                                                                       | https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/CSS_v12/out/en/index-en.html                                                                                               |
+| S7  | Garmin, "Tacx Trainer Communication" developer overview page, and Garmin "ANT Program Downloads" page (ANT+ Adopter Agreement text and program notice).                                                                                                                                                                                                                                           | https://developer.garmin.com/tacx-trainer/overview ; https://developer.garmin.com/ant-program/downloads/                                                                                         |
+| S8  | Forte, P., Marinho, D. A., Barbosa, T. M., Morouço, P., Morais, J. E. (2020). "Estimation of an elite road cyclist performance in different positions based on numerical simulations and analytical procedures." _Frontiers in Bioengineering and Biotechnology_ 8:538. doi:10.3389/fbioe.2020.00538. CC BY 4.0. Eqs. 7 to 13 restate Martin et al. (1998).                                       | https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2020.00538                                                                                          |
+| S9  | Dahmen, T., Byshko, R., Saupe, D., Röder, M., Mantler, S. "Validation of a model and a simulator for road cycling on real tracks." authors' copy hosted by the University of Konstanz (file DaBySa11; the PDF text read gives no journal, volume or year, so peer-review status is per the owner's check). §1.1, Eqs. (1) to (5) and Table 1 restate Martin et al. (1998) as their reference [2]. | https://www.uni-konstanz.de/mmsp/pubsys/publishedFiles/DaBySa11.pdf                                                                                                                              |
+| S10 | Martin, J.C., Milliken, D.L., Cobb, J.E., McFadden, K.L., Coggan, A.R. (1998). "Validation of a mathematical model for road cycling power." _Journal of Applied Biomechanics_ 14(3):276–291. doi:10.1123/jab.14.3.276. **Cited through S8 and S9. Not read directly** (publisher page returned 403; the institutional repository refused automated access).                                       | https://doi.org/10.1123/jab.14.3.276                                                                                                                                                             |
 
 > Licence note for the owner: S1 to S3 carry the Bluetooth SIG notice that use of the specification by non-members is prohibited (S1, p. 3). Bluetooth SIG Adopter membership is free. The owner should confirm the project's standing before release.
 
@@ -54,21 +54,21 @@ Only the documents listed in 1.2, fetched from the publisher's own servers, with
 
 16-bit UUIDs expand to 128 bits as `0000XXXX-0000-1000-8000-00805F9B34FB`, because the Bluetooth_Base_UUID is 00000000-0000-1000-8000-00805F9B34FB and the full value is the 16-bit value × 2^96 + Bluetooth_Base_UUID (S5 §2.5.1).
 
-| Item | 16-bit UUID | Properties (S1 Table 4.1) | Requirement (S1 Table 4.1) | Source of UUID |
-|---|---|---|---|---|
-| Fitness Machine Service | 0x1826 | primary service recommended (S1 §2) | | S4 |
-| Fitness Machine Feature | 0x2ACC | Read (Indicate if C.7 applies) | M | S4 |
-| Treadmill Data | 0x2ACD | Notify | O | S4 |
-| Indoor Bike Data | 0x2AD2 | Notify | O | S4 |
-| Training Status | 0x2AD3 | Read, Notify | O | S4 |
-| Supported Speed Range | 0x2AD4 | Read | Mandatory if Speed Target Setting is supported | S4 |
-| Supported Inclination Range | 0x2AD5 | Read | Mandatory if Inclination Target Setting is supported | S4 |
-| Supported Resistance Level Range | 0x2AD6 | Read | Mandatory if Resistance Target Setting is supported | S4 |
-| Supported Heart Rate Range | 0x2AD7 | Read | Mandatory if Heart Rate Target Setting is supported | S4 |
-| Supported Power Range | 0x2AD8 | Read | Mandatory if Power Target Setting is supported | S4 |
-| Fitness Machine Control Point | 0x2AD9 | Write, Indicate | O | S4 |
-| Fitness Machine Status | 0x2ADA | Notify | Mandatory if the Control Point is supported | S4 |
-| Client Characteristic Configuration descriptor | 0x2902 | | | S4 (`descriptors.yaml`) |
+| Item                                           | 16-bit UUID | Properties (S1 Table 4.1)           | Requirement (S1 Table 4.1)                           | Source of UUID          |
+| ---------------------------------------------- | ----------- | ----------------------------------- | ---------------------------------------------------- | ----------------------- |
+| Fitness Machine Service                        | 0x1826      | primary service recommended (S1 §2) |                                                      | S4                      |
+| Fitness Machine Feature                        | 0x2ACC      | Read (Indicate if C.7 applies)      | M                                                    | S4                      |
+| Treadmill Data                                 | 0x2ACD      | Notify                              | O                                                    | S4                      |
+| Indoor Bike Data                               | 0x2AD2      | Notify                              | O                                                    | S4                      |
+| Training Status                                | 0x2AD3      | Read, Notify                        | O                                                    | S4                      |
+| Supported Speed Range                          | 0x2AD4      | Read                                | Mandatory if Speed Target Setting is supported       | S4                      |
+| Supported Inclination Range                    | 0x2AD5      | Read                                | Mandatory if Inclination Target Setting is supported | S4                      |
+| Supported Resistance Level Range               | 0x2AD6      | Read                                | Mandatory if Resistance Target Setting is supported  | S4                      |
+| Supported Heart Rate Range                     | 0x2AD7      | Read                                | Mandatory if Heart Rate Target Setting is supported  | S4                      |
+| Supported Power Range                          | 0x2AD8      | Read                                | Mandatory if Power Target Setting is supported       | S4                      |
+| Fitness Machine Control Point                  | 0x2AD9      | Write, Indicate                     | O                                                    | S4                      |
+| Fitness Machine Status                         | 0x2ADA      | Notify                              | Mandatory if the Control Point is supported          | S4                      |
+| Client Characteristic Configuration descriptor | 0x2902      |                                     |                                                      | S4 (`descriptors.yaml`) |
 
 Only one instance of each characteristic is permitted in the service (S1 §4).
 
@@ -89,6 +89,7 @@ Fitness Machine Features bits (S1 Table 4.3): 0 Average Speed, 1 Cadence, 2 Tota
 Target Setting Features bits (S1 Table 4.4): 0 Speed Target Setting, 1 Inclination Target Setting, 2 Resistance Target Setting, 3 Power Target Setting, 4 Heart Rate Target Setting, 5 Targeted Expended Energy Configuration, 6 Targeted Step Number Configuration, 7 Targeted Stride Number Configuration, 8 Targeted Distance Configuration, 9 Targeted Training Time Configuration, 10 Two HR Zones, 11 Three HR Zones, 12 Five HR Zones, 13 Indoor Bike Simulation Parameters, 14 Wheel Circumference Configuration, 15 Spin Down Control, 16 Targeted Cadence Configuration, 17 to 31 reserved.
 
 Client behaviour:
+
 - The client shall read this characteristic on every connection, or enable its indications if the machine supports them (S2 §4.4.1).
 - Non-zero reserved bits are ignored (S2 §4.4.1).
 - A feature bit of 0 means the client need not expect that value (S2 §4.4.1). **[owner rule]** The app shows `--` for an unsupported metric and never 0.
@@ -99,46 +100,47 @@ Notified, typically once per second while connected. The client cannot configure
 
 **Flags** (uint16, always present, S1 Table 4.10, S3 Table 3.232):
 
-| Bit | Meaning |
-|---|---|
-| 0 | More Data. **0 = Instantaneous Speed present; 1 = Instantaneous Speed absent** (inverted sense, S1 Table 4.10) |
-| 1 | Average Speed present |
-| 2 | Instantaneous Cadence present |
-| 3 | Average Cadence present |
-| 4 | Total Distance present |
-| 5 | Resistance Level present |
-| 6 | Instantaneous Power present |
-| 7 | Average Power present |
-| 8 | Expended Energy present (three fields: Total Energy, Energy per Hour, Energy per Minute) |
-| 9 | Heart Rate present |
-| 10 | Metabolic Equivalent present |
-| 11 | Elapsed Time present |
-| 12 | Remaining Time present |
-| 13 to 15 | Reserved |
+| Bit      | Meaning                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------- |
+| 0        | More Data. **0 = Instantaneous Speed present; 1 = Instantaneous Speed absent** (inverted sense, S1 Table 4.10) |
+| 1        | Average Speed present                                                                                          |
+| 2        | Instantaneous Cadence present                                                                                  |
+| 3        | Average Cadence present                                                                                        |
+| 4        | Total Distance present                                                                                         |
+| 5        | Resistance Level present                                                                                       |
+| 6        | Instantaneous Power present                                                                                    |
+| 7        | Average Power present                                                                                          |
+| 8        | Expended Energy present (three fields: Total Energy, Energy per Hour, Energy per Minute)                       |
+| 9        | Heart Rate present                                                                                             |
+| 10       | Metabolic Equivalent present                                                                                   |
+| 11       | Elapsed Time present                                                                                           |
+| 12       | Remaining Time present                                                                                         |
+| 13 to 15 | Reserved                                                                                                       |
 
 **Fields in transmission order** after the flags (S3 Table 3.231, S1 §4.9.1.x):
 
-| # | Field | Present when | Type | Octets | Unit and resolution | "Data Not Available" value |
-|---|---|---|---|---|---|---|
-| 1 | Instantaneous Speed | bit 0 = **0** | uint16 | 2 | km/h, 0.01 | none defined |
-| 2 | Average Speed | bit 1 = 1 | uint16 | 2 | km/h, 0.01 | none defined |
-| 3 | Instantaneous Cadence | bit 2 = 1 | uint16 | 2 | rpm, 0.5 (binary exponent −1) | none defined |
-| 4 | Average Cadence | bit 3 = 1 | uint16 | 2 | rpm, 0.5 | none defined |
-| 5 | Total Distance | bit 4 = 1 | uint24 | 3 | metre, 1 | none defined |
-| 6 | Resistance Level | bit 5 = 1 | uint8 (see note R) | 1 | unitless (see note R) | none defined |
-| 7 | Instantaneous Power | bit 6 = 1 | sint16 | 2 | watt, 1 | none defined |
-| 8 | Average Power | bit 7 = 1 | sint16 | 2 | watt, 1 | none defined |
-| 9 | Total Energy | bit 8 = 1 | uint16 | 2 | kcal, 1 | 0xFFFF (S1 §4.9.1.10) |
-| 10 | Energy per Hour | bit 8 = 1 | uint16 | 2 | kcal, 1 | 0xFFFF (S1 §4.9.1.11) |
-| 11 | Energy per Minute | bit 8 = 1 | uint8 | 1 | kcal, 1 | 0xFF (S1 §4.9.1.12) |
-| 12 | Heart Rate | bit 9 = 1 | uint8 | 1 | bpm, 1 | none defined |
-| 13 | Metabolic Equivalent | bit 10 = 1 | uint8 | 1 | MET, 0.1 | none defined |
-| 14 | Elapsed Time | bit 11 = 1 | uint16 | 2 | second, 1 | none defined |
-| 15 | Remaining Time | bit 12 = 1 | uint16 | 2 | second, 1 | none defined |
+| #   | Field                 | Present when  | Type               | Octets | Unit and resolution           | "Data Not Available" value |
+| --- | --------------------- | ------------- | ------------------ | ------ | ----------------------------- | -------------------------- |
+| 1   | Instantaneous Speed   | bit 0 = **0** | uint16             | 2      | km/h, 0.01                    | none defined               |
+| 2   | Average Speed         | bit 1 = 1     | uint16             | 2      | km/h, 0.01                    | none defined               |
+| 3   | Instantaneous Cadence | bit 2 = 1     | uint16             | 2      | rpm, 0.5 (binary exponent −1) | none defined               |
+| 4   | Average Cadence       | bit 3 = 1     | uint16             | 2      | rpm, 0.5                      | none defined               |
+| 5   | Total Distance        | bit 4 = 1     | uint24             | 3      | metre, 1                      | none defined               |
+| 6   | Resistance Level      | bit 5 = 1     | uint8 (see note R) | 1      | unitless (see note R)         | none defined               |
+| 7   | Instantaneous Power   | bit 6 = 1     | sint16             | 2      | watt, 1                       | none defined               |
+| 8   | Average Power         | bit 7 = 1     | sint16             | 2      | watt, 1                       | none defined               |
+| 9   | Total Energy          | bit 8 = 1     | uint16             | 2      | kcal, 1                       | 0xFFFF (S1 §4.9.1.10)      |
+| 10  | Energy per Hour       | bit 8 = 1     | uint16             | 2      | kcal, 1                       | 0xFFFF (S1 §4.9.1.11)      |
+| 11  | Energy per Minute     | bit 8 = 1     | uint8              | 1      | kcal, 1                       | 0xFF (S1 §4.9.1.12)        |
+| 12  | Heart Rate            | bit 9 = 1     | uint8              | 1      | bpm, 1                        | none defined               |
+| 13  | Metabolic Equivalent  | bit 10 = 1    | uint8              | 1      | MET, 0.1                      | none defined               |
+| 14  | Elapsed Time          | bit 11 = 1    | uint16             | 2      | second, 1                     | none defined               |
+| 15  | Remaining Time        | bit 12 = 1    | uint16             | 2      | second, 1                     | none defined               |
 
 Semantics (S1 §4.9.1.x): speed and cadence are "of the user". Averages run since the start of the training session. Total Distance and the energies run since the session started. Elapsed Time is relative to the session start (S1 §4.2) and is not a timestamp (S1 §4.18).
 
 **Note R (resistance level encoding, unresolved).** S3 (2026-09-09) gives the Indoor Bike Data Resistance Level as `uint8`, one octet, "Represented values: M = 1, d = 1, b = 0" and "Unit is 1". Those two statements disagree: d = 1 would mean a step of 10. S1 Table 4.15 gives the Set Target Resistance Level parameter as "UINT8, unitless with a resolution of 0.1". S1 Table 4.26 gives the Target Resistance Level Changed status parameter as "SINT16, unitless with a resolution of 0.1". S3 Table 3.357 gives the Supported Resistance Level Range fields as uint8 with the same M/d/b as the data field. The public sources therefore do not settle the resolution, and earlier revisions may have used a two-octet field. That revision history is not in the sources read. Required behaviour:
+
 - Decode the field as one octet, per S3, so later fields stay aligned.
 - Expose the resistance level as a raw device-relative number. Compare it only with values from the same machine's Supported Resistance Level Range, which uses the same encoding (S3 Table 3.357).
 - Do not convert it to a percentage or a physical unit.
@@ -169,28 +171,29 @@ Notified, typically once per second (S1 §4.4.1). The client shall enable notifi
 
 **Fields in order** (S3 Table 3.387; special values from S1 §4.4.1.x):
 
-| # | Field | Present when | Type | Octets | Unit and resolution | Not-available value |
-|---|---|---|---|---|---|---|
-| 1 | Instantaneous Speed (belt) | bit 0 = **0** | uint16 | 2 | km/h, 0.01 | none |
-| 2 | Average Speed | bit 1 | uint16 | 2 | km/h, 0.01 | none |
-| 3 | Total Distance | bit 2 | uint24 | 3 | metre, 1 | none |
-| 4 | Inclination | bit 3 | sint16 | 2 | percent, 0.1; positive = uphill | 0x7FFF |
-| 5 | Ramp Angle Setting | bit 3 | sint16 | 2 | degree, 0.1 | 0x7FFF |
-| 6 | Positive Elevation Gain | bit 4 | uint16 | 2 | metre, 0.1 | none |
-| 7 | Negative Elevation Gain | bit 4 | uint16 | 2 | metre, 0.1 | none |
-| 8 | Instantaneous Pace (time per 500 m) | bit 5 | uint16 | 2 | second, 1 | none |
-| 9 | Average Pace (time per 500 m) | bit 6 | uint16 | 2 | second, 1 | none |
-| 10 | Total Energy | bit 7 | uint16 | 2 | kcal | 0xFFFF |
-| 11 | Energy per Hour | bit 7 | uint16 | 2 | kcal | 0xFFFF |
-| 12 | Energy per Minute | bit 7 | uint8 | 1 | kcal | 0xFF (see note) |
-| 13 | Heart Rate | bit 8 | uint8 | 1 | bpm | none |
-| 14 | Metabolic Equivalent | bit 9 | uint8 | 1 | MET (S3 gives no resolution for treadmill) | none |
-| 15 | Elapsed Time | bit 10 | uint16 | 2 | second | none |
-| 16 | Remaining Time | bit 11 | uint16 | 2 | second | none |
-| 17 | Force on Belt | bit 12 | sint16 | 2 | newton; positive = user accelerating belt | 0x7FFF |
-| 18 | Power Output | bit 12 | sint16 | 2 | watt; positive = user accelerating belt | 0x7FFF |
+| #   | Field                               | Present when  | Type   | Octets | Unit and resolution                        | Not-available value |
+| --- | ----------------------------------- | ------------- | ------ | ------ | ------------------------------------------ | ------------------- |
+| 1   | Instantaneous Speed (belt)          | bit 0 = **0** | uint16 | 2      | km/h, 0.01                                 | none                |
+| 2   | Average Speed                       | bit 1         | uint16 | 2      | km/h, 0.01                                 | none                |
+| 3   | Total Distance                      | bit 2         | uint24 | 3      | metre, 1                                   | none                |
+| 4   | Inclination                         | bit 3         | sint16 | 2      | percent, 0.1; positive = uphill            | 0x7FFF              |
+| 5   | Ramp Angle Setting                  | bit 3         | sint16 | 2      | degree, 0.1                                | 0x7FFF              |
+| 6   | Positive Elevation Gain             | bit 4         | uint16 | 2      | metre, 0.1                                 | none                |
+| 7   | Negative Elevation Gain             | bit 4         | uint16 | 2      | metre, 0.1                                 | none                |
+| 8   | Instantaneous Pace (time per 500 m) | bit 5         | uint16 | 2      | second, 1                                  | none                |
+| 9   | Average Pace (time per 500 m)       | bit 6         | uint16 | 2      | second, 1                                  | none                |
+| 10  | Total Energy                        | bit 7         | uint16 | 2      | kcal                                       | 0xFFFF              |
+| 11  | Energy per Hour                     | bit 7         | uint16 | 2      | kcal                                       | 0xFFFF              |
+| 12  | Energy per Minute                   | bit 7         | uint8  | 1      | kcal                                       | 0xFF (see note)     |
+| 13  | Heart Rate                          | bit 8         | uint8  | 1      | bpm                                        | none                |
+| 14  | Metabolic Equivalent                | bit 9         | uint8  | 1      | MET (S3 gives no resolution for treadmill) | none                |
+| 15  | Elapsed Time                        | bit 10        | uint16 | 2      | second                                     | none                |
+| 16  | Remaining Time                      | bit 11        | uint16 | 2      | second                                     | none                |
+| 17  | Force on Belt                       | bit 12        | sint16 | 2      | newton; positive = user accelerating belt  | 0x7FFF              |
+| 18  | Power Output                        | bit 12        | sint16 | 2      | watt; positive = user accelerating belt    | 0x7FFF              |
 
 Notes:
+
 - S1 §4.4.1.12 writes the Energy per Minute special value as "0xFF (i.e., decimal value of 257 in UINT16 format)". That is an editorial error. The field is uint8 (S3) and 0xFF is 255, as S1 §4.9.1.12 states for the bike.
 - The Metabolic Equivalent resolution for treadmill is 0.1 in the bike table (S3 Table 3.231) but not stated in the treadmill table (S3 Table 3.387). **[owner decision]** Use 0.1 for both.
 - The More Data, multi-notification and robustness rules of 2.4.1 and 2.4.2 apply unchanged (S1 §4.4.1.2, §4.19; S2 §4.4.2).
@@ -199,12 +202,12 @@ Notes:
 
 All are read-only (S1 §4.11 to §4.15). The client should read the relevant one before setting a target (S2 §4.4.9 to §4.4.13).
 
-| Characteristic | Field 1 | Field 2 | Field 3 | Source |
-|---|---|---|---|---|
-| Supported Speed Range 0x2AD4 | Minimum Speed uint16, km/h 0.01 | Maximum Speed uint16, km/h 0.01 | Minimum Increment uint16, km/h 0.01 | S3 Table 3.358 |
-| Supported Inclination Range 0x2AD5 | Minimum Inclination sint16, % 0.1 | Maximum Inclination sint16, % 0.1 | Minimum Increment uint16, % 0.1 | S3 Table 3.354 |
-| Supported Resistance Level Range 0x2AD6 | Minimum uint8 | Maximum uint8 | Minimum Increment uint8 (encoding per note R) | S3 Table 3.357 |
-| Supported Power Range 0x2AD8 | Minimum Power sint16, W | Maximum Power sint16, W | Minimum Increment uint16, W | S3 Table 3.356 |
+| Characteristic                          | Field 1                           | Field 2                           | Field 3                                       | Source         |
+| --------------------------------------- | --------------------------------- | --------------------------------- | --------------------------------------------- | -------------- |
+| Supported Speed Range 0x2AD4            | Minimum Speed uint16, km/h 0.01   | Maximum Speed uint16, km/h 0.01   | Minimum Increment uint16, km/h 0.01           | S3 Table 3.358 |
+| Supported Inclination Range 0x2AD5      | Minimum Inclination sint16, % 0.1 | Maximum Inclination sint16, % 0.1 | Minimum Increment uint16, % 0.1               | S3 Table 3.354 |
+| Supported Resistance Level Range 0x2AD6 | Minimum uint8                     | Maximum uint8                     | Minimum Increment uint8 (encoding per note R) | S3 Table 3.357 |
+| Supported Power Range 0x2AD8            | Minimum Power sint16, W           | Maximum Power sint16, W           | Minimum Increment uint16, W                   | S3 Table 3.356 |
 
 The power range gives the machine's extreme values. It "is not related to, for example, the current speed of the Server" (S1 §4.14). The client must not read it as the power achievable at the current cadence.
 
@@ -214,42 +217,43 @@ The power range gives the machine's extreme values. It "is not related to, for e
 
 **Op codes** (S1 Table 4.15):
 
-| Op | Procedure | Parameter | Gated by Target Setting bit |
-|---|---|---|---|
-| 0x00 | Request Control | none | mandatory |
-| 0x01 | Reset | none | mandatory |
-| 0x02 | Set Target Speed | uint16, km/h, 0.01 | bit 0 |
-| 0x03 | Set Target Inclination | sint16, %, 0.1 (positive = uphill) | bit 1 |
-| 0x04 | Set Target Resistance Level | uint8, unitless, "resolution 0.1" (see note R) | bit 2 |
-| 0x05 | Set Target Power | sint16, W, 1 | bit 3 |
-| 0x06 | Set Target Heart Rate | uint8, bpm, 1 | bit 4 |
-| 0x07 | Start or Resume | none | mandatory |
-| 0x08 | Stop or Pause | uint8 Control Information: 0x01 Stop, 0x02 Pause; 0x00 and 0x03 to 0xFF reserved (S1 Table 4.16) | mandatory |
-| 0x09 | Set Targeted Expended Energy | uint16, kcal | bit 5 |
-| 0x0A | Set Targeted Number of Steps | uint16 | bit 6 |
-| 0x0B | Set Targeted Number of Strides | uint16 | bit 7 |
-| 0x0C | Set Targeted Distance | uint24, m | bit 8 |
-| 0x0D | Set Targeted Training Time | uint16, s | bit 9 |
-| 0x0E / 0x0F / 0x10 | Set Targeted Time in 2 / 3 / 5 HR zones | 2 / 3 / 5 × uint16, s | bits 10 / 11 / 12 |
-| 0x11 | Set Indoor Bike Simulation Parameters | see below | bit 13 |
-| 0x12 | Set Wheel Circumference | uint16, mm, 0.1 | bit 14 |
-| 0x13 | Spin Down Control | uint8: 0x01 Start, 0x02 Ignore (S1 Table 4.21) | bit 15 |
-| 0x14 | Set Targeted Cadence | uint16, rpm, 0.5 | bit 16 |
-| 0x15 to 0x7F, 0x81 to 0xFF | reserved | | |
-| 0x80 | Response Code (server to client only) | | |
+| Op                         | Procedure                               | Parameter                                                                                        | Gated by Target Setting bit |
+| -------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------- |
+| 0x00                       | Request Control                         | none                                                                                             | mandatory                   |
+| 0x01                       | Reset                                   | none                                                                                             | mandatory                   |
+| 0x02                       | Set Target Speed                        | uint16, km/h, 0.01                                                                               | bit 0                       |
+| 0x03                       | Set Target Inclination                  | sint16, %, 0.1 (positive = uphill)                                                               | bit 1                       |
+| 0x04                       | Set Target Resistance Level             | uint8, unitless, "resolution 0.1" (see note R)                                                   | bit 2                       |
+| 0x05                       | Set Target Power                        | sint16, W, 1                                                                                     | bit 3                       |
+| 0x06                       | Set Target Heart Rate                   | uint8, bpm, 1                                                                                    | bit 4                       |
+| 0x07                       | Start or Resume                         | none                                                                                             | mandatory                   |
+| 0x08                       | Stop or Pause                           | uint8 Control Information: 0x01 Stop, 0x02 Pause; 0x00 and 0x03 to 0xFF reserved (S1 Table 4.16) | mandatory                   |
+| 0x09                       | Set Targeted Expended Energy            | uint16, kcal                                                                                     | bit 5                       |
+| 0x0A                       | Set Targeted Number of Steps            | uint16                                                                                           | bit 6                       |
+| 0x0B                       | Set Targeted Number of Strides          | uint16                                                                                           | bit 7                       |
+| 0x0C                       | Set Targeted Distance                   | uint24, m                                                                                        | bit 8                       |
+| 0x0D                       | Set Targeted Training Time              | uint16, s                                                                                        | bit 9                       |
+| 0x0E / 0x0F / 0x10         | Set Targeted Time in 2 / 3 / 5 HR zones | 2 / 3 / 5 × uint16, s                                                                            | bits 10 / 11 / 12           |
+| 0x11                       | Set Indoor Bike Simulation Parameters   | see below                                                                                        | bit 13                      |
+| 0x12                       | Set Wheel Circumference                 | uint16, mm, 0.1                                                                                  | bit 14                      |
+| 0x13                       | Spin Down Control                       | uint8: 0x01 Start, 0x02 Ignore (S1 Table 4.21)                                                   | bit 15                      |
+| 0x14                       | Set Targeted Cadence                    | uint16, rpm, 0.5                                                                                 | bit 16                      |
+| 0x15 to 0x7F, 0x81 to 0xFF | reserved                                |                                                                                                  |                             |
+| 0x80                       | Response Code (server to client only)   |                                                                                                  |                             |
 
 S1 Table 4.15 does not repeat the op code values next to every row. The values above follow the table's row order 0x00 to 0x14, and they match the status op codes in S1 Table 4.26, which are offset where expected. S2 Table 4.5 lists the procedures in the same order.
 
 **Set Indoor Bike Simulation Parameters (0x11) parameter**: 6 octets in this order (S1 Table 4.20):
 
-| Field | Type | Unit | Resolution |
-|---|---|---|---|
-| Wind Speed | sint16 | m/s | 0.001 |
-| Grade | sint16 | percent | 0.01 |
-| Crr (coefficient of rolling resistance) | uint8 | unitless | 0.0001 |
-| Cw (wind resistance coefficient) | uint8 | "unitless" per S1 | 0.01 |
+| Field                                   | Type   | Unit              | Resolution |
+| --------------------------------------- | ------ | ----------------- | ---------- |
+| Wind Speed                              | sint16 | m/s               | 0.001      |
+| Grade                                   | sint16 | percent           | 0.01       |
+| Crr (coefficient of rolling resistance) | uint8  | unitless          | 0.0001     |
+| Cw (wind resistance coefficient)        | uint8  | "unitless" per S1 | 0.01       |
 
 The public sources leave these points open:
+
 - the sign convention of Wind Speed (whether positive means headwind)
 - whether Grade is rise over run or rise over path length
 - the physical definition of Cw (S1 calls it unitless and gives no formula)
@@ -262,9 +266,10 @@ The public sources leave these points open:
 **Result codes** (S1 Table 4.24): 0x01 Success, 0x02 Op Code Not Supported, 0x03 Invalid Parameter (badly formatted or outside the supported range), 0x04 Operation Failed, 0x05 Control Not Permitted. 0x00 and 0x06 to 0xFF are reserved.
 
 **ATT-level errors** returned to the write itself, with no indication (S1 §4.16.3; values from S6 Part B §2.2 and §2.3):
+
 - 0xFE "Procedure Already In Progress": a write arrived while a previous procedure was still running.
 - 0xFD "Client Characteristic Configuration Descriptor Improperly Configured": indications on the control point are not enabled.
-A write that fails with an ATT error does not start a procedure and is not queued (S1 §4.16.4).
+  A write that fails with an ATT error does not start a procedure and is not queued (S1 §4.16.4).
 
 #### 2.7.1 Client procedure rules
 
@@ -274,7 +279,7 @@ A write that fails with an ATT error does not start a procedure and is not queue
    - the link disconnects
    - a Fitness Machine Status notification 0xFF "Control Permission Lost" arrives
    - the client issues Reset (0x01).
-   **[derived]** After a Reset, or after a Control Permission Lost notification, the client must Request Control again before it sends any other procedure.
+     **[derived]** After a Reset, or after a Control Permission Lost notification, the client must Request Control again before it sends any other procedure.
 4. **One procedure at a time.** A procedure starts when the server sends the Write Response. It ends when the client confirms the 0x80 indication (S2 §4.4.14). **[derived from S1 §4.16.3 and Appendix A.2.2]** The client serialises control point writes: it does not write again until the previous indication arrives or the procedure times out.
 5. **Timeout.** The client starts a 30 s timer when it receives the Write Response, and stops it when an indication with op code 0x80 arrives. On expiry the procedure has failed. The same applies on link loss. After a timeout the client shall start no new procedure on that link, and it should disconnect and reconnect (S2 §4.4.14.3; the 30 s ATT transaction timeout is from Core Vol 2 Part F §3.3.3 as cited by S2).
 6. **Ranges.** The client should read the matching Supported Range before setting a target (S2 §4.4.9 to §4.4.12). An out-of-range parameter yields 0x03 Invalid Parameter (S1 §4.16.2.22). **[owner rule]** The client clamps targets into [min, max], rounds them to a multiple of Minimum Increment from min, and reports the clamping to the user. If no range is readable, it sends the value and surfaces any 0x03.
@@ -286,21 +291,18 @@ A write that fails with an ATT error does not start a procedure and is not queue
 #### 2.7.2 Start sequence
 
 Connection setup:
+
 1. Discover service 0x1826.
 2. Read Fitness Machine Feature (S2 §4.4.1).
 3. Read the supported ranges that apply (S2 §4.4.9 to §4.4.12).
 4. Enable notifications on Indoor Bike Data or Treadmill Data (S2 §4.4.7, §4.4.2). Enable them on Fitness Machine Status (S2 §4.4.15, "should") and Training Status (S2 §4.4.8, "should").
 5. Enable indications on the Control Point (S2 §4.4.14).
 
-Taking control:
-6. Write `00` (Request Control). Wait for `80 00 01`. Any other result, or a timeout, stops the sequence and is reported.
+Taking control: 6. Write `00` (Request Control). Wait for `80 00 01`. Any other result, or a timeout, stops the sequence and is reported.
 
-Indoor bike only:
-7. Write `07` (Start or Resume). Wait for the indication. `80 07 01` is success. `80 07 04` (Operation Failed) is the specified response when the machine is already started (S1 §4.16.2.22). **[owner rule]** Report Operation Failed. Do not treat it as success. Continue only if a Fitness Machine Status or Training Status notification shows the session is running.
-8. Write the target, for example `05` + power. Wait for `80 05 01`.
+Indoor bike only: 7. Write `07` (Start or Resume). Wait for the indication. `80 07 01` is success. `80 07 04` (Operation Failed) is the specified response when the machine is already started (S1 §4.16.2.22). **[owner rule]** Report Operation Failed. Do not treat it as success. Continue only if a Fitness Machine Status or Training Status notification shows the session is running. 8. Write the target, for example `05` + power. Wait for `80 05 01`.
 
-Treadmill:
-9. **[owner rule, safety]** The app **never** sends Start or Resume (0x07) to a treadmill on its own initiative, and never sends any procedure that sets belt speed while the belt is stopped. The user starts belt motion on the machine. FTMS allows a session to begin when "the user … presses the start button on the UI of the Server" (S1 §4.2), and the machine reports this with Fitness Machine Status 0x04 "Started or Resumed by the User" (S1 Table 4.26). The app may set speed or incline targets only after it has seen that status, or a Treadmill Data Instantaneous Speed > 0, in the current session. Every treadmill speed or incline change starts from an explicit user action in the app. This rule is not from the standard. It is a product safety requirement.
+Treadmill: 9. **[owner rule, safety]** The app **never** sends Start or Resume (0x07) to a treadmill on its own initiative, and never sends any procedure that sets belt speed while the belt is stopped. The user starts belt motion on the machine. FTMS allows a session to begin when "the user … presses the start button on the UI of the Server" (S1 §4.2), and the machine reports this with Fitness Machine Status 0x04 "Started or Resumed by the User" (S1 Table 4.26). The app may set speed or incline targets only after it has seen that status, or a Treadmill Data Instantaneous Speed > 0, in the current session. Every treadmill speed or incline change starts from an explicit user action in the app. This rule is not from the standard. It is a product safety requirement.
 
 Whether Start or Resume is required before Set Target Power is accepted is not specified by the public sources. The order above follows S2 §4.4.14: request control first, then the procedures.
 
@@ -310,31 +312,31 @@ Stop: write `08 01` (Stop) or `08 02` (Pause). Wait for `80 08 01`. If the machi
 
 ### 2.8 Fitness Machine Status (0x2ADA)
 
-Format: Op Code uint8, then a parameter whose format depends on the op code (S1 Table 4.25). The machine notifies within about a second of a change (S1 §4.17.1). It notifies when the user changes something on the machine, and it notifies *other* clients when one client changes something. A client that loses control receives 0xFF (S1 §4.17.1).
+Format: Op Code uint8, then a parameter whose format depends on the op code (S1 Table 4.25). The machine notifies within about a second of a change (S1 §4.17.1). It notifies when the user changes something on the machine, and it notifies _other_ clients when one client changes something. A client that loses control receives 0xFF (S1 §4.17.1).
 
-| Op | Meaning | Parameter (S1 Table 4.26) |
-|---|---|---|
-| 0x01 | Reset | none |
-| 0x02 | Stopped or Paused by the User | uint8 Control Information (0x01 Stop, 0x02 Pause) |
-| 0x03 | Stopped by Safety Key | none |
-| 0x04 | Started or Resumed by the User | none |
-| 0x05 | Target Speed Changed | uint16 km/h 0.01 |
-| 0x06 | Target Incline Changed | sint16 % 0.1 |
-| 0x07 | Target Resistance Level Changed | "SINT16, unitless, resolution 0.1" (see note R) |
-| 0x08 | Target Power Changed | sint16 W |
-| 0x09 | Target Heart Rate Changed | uint8 bpm |
-| 0x0A | Targeted Expended Energy Changed | uint16 kcal |
-| 0x0B | Targeted Number of Steps Changed | uint16 |
-| 0x0C | Targeted Number of Strides Changed | uint16 |
-| 0x0D | Targeted Distance Changed | uint24 m |
-| 0x0E | Targeted Training Time Changed | uint16 s |
-| 0x0F / 0x10 / 0x11 | Targeted time in 2 / 3 / 5 HR zones changed | arrays as in 2.7 |
-| 0x12 | Indoor Bike Simulation Parameters Changed | 6-octet array as in 2.7 |
-| 0x13 | Wheel Circumference Changed | uint16 mm 0.1 |
-| 0x14 | Spin Down Status | uint8 (S1 Table 4.27) |
-| 0x15 | Targeted Cadence Changed | uint16 rpm 0.5 |
-| 0x16 to 0xFE | reserved | |
-| 0xFF | Control Permission Lost | none |
+| Op                 | Meaning                                     | Parameter (S1 Table 4.26)                         |
+| ------------------ | ------------------------------------------- | ------------------------------------------------- |
+| 0x01               | Reset                                       | none                                              |
+| 0x02               | Stopped or Paused by the User               | uint8 Control Information (0x01 Stop, 0x02 Pause) |
+| 0x03               | Stopped by Safety Key                       | none                                              |
+| 0x04               | Started or Resumed by the User              | none                                              |
+| 0x05               | Target Speed Changed                        | uint16 km/h 0.01                                  |
+| 0x06               | Target Incline Changed                      | sint16 % 0.1                                      |
+| 0x07               | Target Resistance Level Changed             | "SINT16, unitless, resolution 0.1" (see note R)   |
+| 0x08               | Target Power Changed                        | sint16 W                                          |
+| 0x09               | Target Heart Rate Changed                   | uint8 bpm                                         |
+| 0x0A               | Targeted Expended Energy Changed            | uint16 kcal                                       |
+| 0x0B               | Targeted Number of Steps Changed            | uint16                                            |
+| 0x0C               | Targeted Number of Strides Changed          | uint16                                            |
+| 0x0D               | Targeted Distance Changed                   | uint24 m                                          |
+| 0x0E               | Targeted Training Time Changed              | uint16 s                                          |
+| 0x0F / 0x10 / 0x11 | Targeted time in 2 / 3 / 5 HR zones changed | arrays as in 2.7                                  |
+| 0x12               | Indoor Bike Simulation Parameters Changed   | 6-octet array as in 2.7                           |
+| 0x13               | Wheel Circumference Changed                 | uint16 mm 0.1                                     |
+| 0x14               | Spin Down Status                            | uint8 (S1 Table 4.27)                             |
+| 0x15               | Targeted Cadence Changed                    | uint16 rpm 0.5                                    |
+| 0x16 to 0xFE       | reserved                                    |                                                   |
+| 0xFF               | Control Permission Lost                     | none                                              |
 
 **[owner rule]** Status 0x03 (safety key) and 0x02 must be shown to the user straight away and must stop any app-driven target changes until the user acts. For 0x07, decode by length: two remaining octets mean sint16, one means uint8. This follows from note R. **Owner to confirm.** Unknown or reserved op codes are ignored without error.
 
@@ -342,46 +344,46 @@ Format: Op Code uint8, then a parameter whose format depends on the op code (S1 
 
 Flags uint8 (bit 0 String present, bit 1 Extended String present), Training Status uint8, optional UTF-8 string (S1 Tables 4.11 and 4.12). Values (S1 Table 4.13):
 
-| Value | Status |
-|---|---|
-| 0x00 | Other |
-| 0x01 | Idle |
-| 0x02 | Warming Up |
-| 0x03 | Low Intensity Interval |
-| 0x04 | High Intensity Interval |
-| 0x05 | Recovery Interval |
-| 0x06 | Isometric |
-| 0x07 | Heart Rate Control |
-| 0x08 | Fitness Test |
-| 0x09 | Speed Outside of Control Region – Low |
-| 0x0A | Speed Outside of Control Region – High |
-| 0x0B | Cool Down |
-| 0x0C | Watt Control |
-| 0x0D | Manual Mode (Quick Start) |
-| 0x0E | Pre-Workout |
-| 0x0F | Post-Workout |
-| 0x10 to 0xFF | reserved |
+| Value        | Status                                 |
+| ------------ | -------------------------------------- |
+| 0x00         | Other                                  |
+| 0x01         | Idle                                   |
+| 0x02         | Warming Up                             |
+| 0x03         | Low Intensity Interval                 |
+| 0x04         | High Intensity Interval                |
+| 0x05         | Recovery Interval                      |
+| 0x06         | Isometric                              |
+| 0x07         | Heart Rate Control                     |
+| 0x08         | Fitness Test                           |
+| 0x09         | Speed Outside of Control Region – Low  |
+| 0x0A         | Speed Outside of Control Region – High |
+| 0x0B         | Cool Down                              |
+| 0x0C         | Watt Control                           |
+| 0x0D         | Manual Mode (Quick Start)              |
+| 0x0E         | Pre-Workout                            |
+| 0x0F         | Post-Workout                           |
+| 0x10 to 0xFF | reserved                               |
 
 If Extended String is set, the client should use GATT Read Long to fetch the rest of the string (S2 §4.4.8). **[owner rule]** Statuses 0x09 and 0x0A are shown to the rider as "speed up" and "slow down" prompts in ERG mode.
 
 ### 2.10 Worked examples (computed from S1 and S3 by the author; hex, octets in transmission order)
 
-| Purpose | Bytes | Derivation |
-|---|---|---|
-| Request Control | `00` | S1 Table 4.15 |
-| Success response to Request Control | `80 00 01` | S1 Table 4.23 and Table 4.24 |
-| Start or Resume | `07` | |
-| Set Target Power 200 W | `05 C8 00` | 200 = 0x00C8, little-endian |
-| Control Not Permitted response to power | `80 05 05` | |
-| Simulation: wind 0 m/s, grade +5.00 %, Crr 0.0040, Cw 0.51 | `11 00 00 F4 01 28 33` | 0; 500 = 0x01F4; 40 = 0x28; 51 = 0x33 |
-| Simulation: wind 2.500 m/s, grade −2.50 %, Crr 0.0040, Cw 0.51 | `11 C4 09 06 FF 28 33` | 2500 = 0x09C4; −250 = 0xFF06 |
-| Treadmill Set Target Speed 10.00 km/h | `02 E8 03` | 1000 = 0x03E8 |
-| Treadmill Set Target Inclination −1.0 % | `03 F6 FF` | −10 = 0xFFF6 |
-| Stop | `08 01` | S1 Table 4.16 |
-| Indoor Bike Data: 30.00 km/h, 90 rpm, 250 W | `44 00 B8 0B B4 00 FA 00` | flags 0x0044 (bits 2 and 6; bit 0 = 0 so speed present); 3000 = 0x0BB8; 90 / 0.5 = 180 = 0x00B4; 250 = 0x00FA |
-| Indoor Bike Data, first part of a split record (More Data = 1, power only) | `41 00 FA 00` | flags 0x0041: speed **absent**, power present |
-| Treadmill Data: 10.00 km/h, incline 1.5 %, ramp angle not available | `08 00 E8 03 0F 00 FF 7F` | flags 0x0008; 1000; 15; 0x7FFF |
-| Supported Power Range 0 to 2000 W, step 1 W | `00 00 D0 07 01 00` | 2000 = 0x07D0 |
+| Purpose                                                                    | Bytes                     | Derivation                                                                                                    |
+| -------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Request Control                                                            | `00`                      | S1 Table 4.15                                                                                                 |
+| Success response to Request Control                                        | `80 00 01`                | S1 Table 4.23 and Table 4.24                                                                                  |
+| Start or Resume                                                            | `07`                      |                                                                                                               |
+| Set Target Power 200 W                                                     | `05 C8 00`                | 200 = 0x00C8, little-endian                                                                                   |
+| Control Not Permitted response to power                                    | `80 05 05`                |                                                                                                               |
+| Simulation: wind 0 m/s, grade +5.00 %, Crr 0.0040, Cw 0.51                 | `11 00 00 F4 01 28 33`    | 0; 500 = 0x01F4; 40 = 0x28; 51 = 0x33                                                                         |
+| Simulation: wind 2.500 m/s, grade −2.50 %, Crr 0.0040, Cw 0.51             | `11 C4 09 06 FF 28 33`    | 2500 = 0x09C4; −250 = 0xFF06                                                                                  |
+| Treadmill Set Target Speed 10.00 km/h                                      | `02 E8 03`                | 1000 = 0x03E8                                                                                                 |
+| Treadmill Set Target Inclination −1.0 %                                    | `03 F6 FF`                | −10 = 0xFFF6                                                                                                  |
+| Stop                                                                       | `08 01`                   | S1 Table 4.16                                                                                                 |
+| Indoor Bike Data: 30.00 km/h, 90 rpm, 250 W                                | `44 00 B8 0B B4 00 FA 00` | flags 0x0044 (bits 2 and 6; bit 0 = 0 so speed present); 3000 = 0x0BB8; 90 / 0.5 = 180 = 0x00B4; 250 = 0x00FA |
+| Indoor Bike Data, first part of a split record (More Data = 1, power only) | `41 00 FA 00`             | flags 0x0041: speed **absent**, power present                                                                 |
+| Treadmill Data: 10.00 km/h, incline 1.5 %, ramp angle not available        | `08 00 E8 03 0F 00 FF 7F` | flags 0x0008; 1000; 15; 0x7FFF                                                                                |
+| Supported Power Range 0 to 2000 W, step 1 W                                | `00 00 D0 07 01 00`       | 2000 = 0x07D0                                                                                                 |
 
 ### 2.11 Behaviours to test (FTMS)
 
@@ -449,6 +451,7 @@ If Extended String is set, the client should use GATT Read Long to fetch the res
 ### 4.1 Source caveat
 
 The original paper (S10) could not be read. The model below is taken from two peer-reviewed restatements:
+
 - S8, Eqs. 7 to 13, which are explicitly attributed to Martin et al. (1998)
 - S9, Eqs. (1) to (3) and Table 1, where parameters β0, β1 and η are marked "from [2]" (= Martin et al. 1998).
 
@@ -460,34 +463,35 @@ The model balances power. The rider's pedal power, reduced by drivetrain efficie
 
 With v = ground speed (m/s), m = total mass of rider plus bike (kg), g = 9.81 m/s² (S9 Table 1):
 
-| Term | Statement in the sources |
-|---|---|
-| Aerodynamic drag | Force ½ · ρ · c_d · A · v² (S9 Eq. 3); power P_d = F_d · v (S8 Eq. 7). S9 neglects ambient wind and spoke rotation drag in its implementation (S9 §1.1). How S10 treats wind and spoke drag is not specified by the sources read. |
-| Wheel-bearing friction | Force β0 + β1 · v with β0 = 0.091 N and β1 = 0.0087 N·s/m, "from [2]" (S9 Table 1). Equivalently P_WB = v · (91 + 8.7 · v) · 10⁻³ W. S8 Eq. 8 prints "91 + 87v", which is inconsistent with S9 by a factor of 10. **[derived]** The S9 coefficients are used, because they give the same power formula with 8.7. |
-| Rolling resistance | Force μ · m · g (S9 Eq. 3); power P_RR = C_R · m · g · v (S8 Eq. 9). Neither source as read includes a cos(slope) factor. |
-| Potential energy (gravity) | Force m · g · dh/dx, where x is distance travelled along the road (S9 Eq. 3). For a grade expressed as a percentage, dh/dx = grade/100 if dh/dx is read as rise over path length. FTMS does not state which definition its Grade uses (see 2.7). |
-| Kinetic energy change | Force (m + I_w / r_w²) · dv/dt (S9 Eq. 3, effective inertial mass including wheel inertia); power P_KE = ½ · (m + I/r²) · (v_f² − v_i²) / (t_f − t_i) (S8 Eq. 11; S8's printed form is garbled, and this reading matches S9's force form). In steady state P_KE = 0. |
-| Drivetrain efficiency | η = 0.975 "from [2]" (S9 Table 1); E_c = 0.976 "assumed … (Martin et al., 1998)" (S8 §Eq. 13). |
+| Term                       | Statement in the sources                                                                                                                                                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aerodynamic drag           | Force ½ · ρ · c_d · A · v² (S9 Eq. 3); power P_d = F_d · v (S8 Eq. 7). S9 neglects ambient wind and spoke rotation drag in its implementation (S9 §1.1). How S10 treats wind and spoke drag is not specified by the sources read.                                                                                |
+| Wheel-bearing friction     | Force β0 + β1 · v with β0 = 0.091 N and β1 = 0.0087 N·s/m, "from [2]" (S9 Table 1). Equivalently P_WB = v · (91 + 8.7 · v) · 10⁻³ W. S8 Eq. 8 prints "91 + 87v", which is inconsistent with S9 by a factor of 10. **[derived]** The S9 coefficients are used, because they give the same power formula with 8.7. |
+| Rolling resistance         | Force μ · m · g (S9 Eq. 3); power P_RR = C_R · m · g · v (S8 Eq. 9). Neither source as read includes a cos(slope) factor.                                                                                                                                                                                        |
+| Potential energy (gravity) | Force m · g · dh/dx, where x is distance travelled along the road (S9 Eq. 3). For a grade expressed as a percentage, dh/dx = grade/100 if dh/dx is read as rise over path length. FTMS does not state which definition its Grade uses (see 2.7).                                                                 |
+| Kinetic energy change      | Force (m + I_w / r_w²) · dv/dt (S9 Eq. 3, effective inertial mass including wheel inertia); power P_KE = ½ · (m + I/r²) · (v_f² − v_i²) / (t_f − t_i) (S8 Eq. 11; S8's printed form is garbled, and this reading matches S9's force form). In steady state P_KE = 0.                                             |
+| Drivetrain efficiency      | η = 0.975 "from [2]" (S9 Table 1); E_c = 0.976 "assumed … (Martin et al., 1998)" (S8 §Eq. 13).                                                                                                                                                                                                                   |
 
 ### 4.3 Default parameters
 
 The simulator uses these defaults unless the user overrides them. Each value is labelled with its source.
 
-| Parameter | Default | Source | Alternatives in sources |
-|---|---|---|---|
-| g | 9.81 m/s² | S9 Table 1 | |
-| ρ (air density) | 1.2 kg/m³ | S9 Table 1 | 1.292 kg/m³ (S8) |
-| c_d · A (drag area) | 0.28 m² (c_d 0.7 × A 0.4 m²) | S9 Table 1 (average values from its ref. [14]) | 0.261 to 0.332 m² by position (S8, CFD) |
-| Rolling coefficient μ / C_R | 0.004 | S9 Table 1 (ergometer standard for asphalt) | 0.00368 (S8, citing Candau et al. 1999) |
-| β0, β1 (bearings) | 0.091 N, 0.0087 N·s/m | S9 Table 1, from S10 | |
-| η (drivetrain) | 0.975 | S9 Table 1, from S10 | 0.976 (S8) |
-| Wheel inertia I (both wheels) | 0.14 kg·m² | S8 (stated without attribution) | S9 measured its own wheels |
-| Wheel radius r | 2.105 m / (2π) ≈ 0.335 m | S9 Table 1 (circumference 2105 mm; r = c/2π) | |
-| m (rider plus bike) | user profile weight plus bike weight | **[owner rule]** If the user has no weight, the simulator does not run and reports the missing value. It does not assume a weight. | |
+| Parameter                     | Default                              | Source                                                                                                                             | Alternatives in sources                 |
+| ----------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| g                             | 9.81 m/s²                            | S9 Table 1                                                                                                                         |                                         |
+| ρ (air density)               | 1.2 kg/m³                            | S9 Table 1                                                                                                                         | 1.292 kg/m³ (S8)                        |
+| c_d · A (drag area)           | 0.28 m² (c_d 0.7 × A 0.4 m²)         | S9 Table 1 (average values from its ref. [14])                                                                                     | 0.261 to 0.332 m² by position (S8, CFD) |
+| Rolling coefficient μ / C_R   | 0.004                                | S9 Table 1 (ergometer standard for asphalt)                                                                                        | 0.00368 (S8, citing Candau et al. 1999) |
+| β0, β1 (bearings)             | 0.091 N, 0.0087 N·s/m                | S9 Table 1, from S10                                                                                                               |                                         |
+| η (drivetrain)                | 0.975                                | S9 Table 1, from S10                                                                                                               | 0.976 (S8)                              |
+| Wheel inertia I (both wheels) | 0.14 kg·m²                           | S8 (stated without attribution)                                                                                                    | S9 measured its own wheels              |
+| Wheel radius r                | 2.105 m / (2π) ≈ 0.335 m             | S9 Table 1 (circumference 2105 mm; r = c/2π)                                                                                       |                                         |
+| m (rider plus bike)           | user profile weight plus bike weight | **[owner rule]** If the user has no weight, the simulator does not run and reports the missing value. It does not assume a weight. |                                         |
 
 ### 4.4 Speed from power and grade (steady state)
 
 Steady state means dv/dt = 0, so P_KE = 0. Then η · P = a · v³ + b · v² + c · v with:
+
 - a = ½ · ρ · c_d · A
 - b = β1
 - c = β0 + μ · m · g + m · g · s, where s = grade/100
@@ -495,6 +499,7 @@ Steady state means dv/dt = 0, so P_KE = 0. Then η · P = a · v³ + b · v² + 
 This follows from 4.2 **[derived]**.
 
 Solution behaviour **[derived; numerical choices are implementation choices, not from the sources]**:
+
 - a > 0 and b > 0, so the right-hand side f(v) is 0 at v = 0 and tends to +∞.
 - If c ≥ 0, f is strictly increasing for v > 0. If c < 0 (steep descent), f first falls below 0 and then rises strictly. In both cases, for every η · P > 0 there is exactly one positive root. If η · P = 0 and c < 0 there is one positive "coasting" root. If η · P = 0 and c ≥ 0 the speed is 0.
 - Solve by bisection on [v_lo, v_hi]:

@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { Emphasis } from '$lib/shared-kernel/effort';
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 
 /** What the main part of a workout looks like, from its steps. Mirrored from formats. */
 export type WorkoutShape =
-	| 'steady'
-	| 'long'
-	| 'mid'
-	| 'short'
-	| 'burst'
-	| 'wave'
-	| 'ladder'
-	| 'mixed'
-	| 'test';
+	'steady' | 'long' | 'mid' | 'short' | 'burst' | 'wave' | 'ladder' | 'mixed' | 'test';
 
 /** What one step aims at: watts, a pace range or a heart-rate range. */
 export type StepTarget =
@@ -93,9 +86,7 @@ export type SwfWorkout = Readonly<{
 
 /** Calibrated intensity class of a library workout, computed at build time from its profile. */
 export type Difficulty = 'easy' | 'moderate' | 'hard';
-/** What a library workout mainly trains. */
-export type Emphasis =
-	'recovery' | 'endurance' | 'tempo' | 'sweetspot' | 'threshold' | 'vo2' | 'anaerobic' | 'test';
+export type { Emphasis } from '$lib/shared-kernel/effort';
 /** The library categories, in display order. */
 export const LIBRARY_CATEGORIES = [
 	'recovery',

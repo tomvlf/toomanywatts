@@ -4,8 +4,6 @@ import { registerSports } from '$lib/shared-kernel/sports';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository } from '../../domain/memory';
 import {
-	computeAcwr,
-	estimateTimeConstants,
 	latestForm,
 	readActivity,
 	readCombinedForm,
@@ -94,14 +92,12 @@ it('takes the stats strip from the newest day across methods and skips empty ser
 	expect(latestForm('ride', [{ method: 'hrTSS', days: [] }])).toBeNull();
 });
 
-it('uses one primary load method per sport in the combined chart, not summing across methods', async () => {
+it('adds every scored activity of every sport once, whatever its load method', async () => {
 	const day = DAY;
 	const repo = new MemoryRecordingRepository([
-		// Ride with powerTSS (primary for ride)
 		{ id: 'a', tss: 42, recordedAt: 0 },
-		// Run with rTSS (primary for run, preferred over hrTSS)
 		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 },
-		// Same run also has hrTSS — should NOT be double-counted
+		// Another run, scored by heart rate because it had no pace
 		{ id: 'c', sport: 'run', tss: 42, loadMethod: 'hrTSS', recordedAt: day },
 		// Simulated — excluded
 		{ id: 'd', sport: 'run', tss: 500, loadMethod: 'rTSS', recordedAt: day, simulated: true },
@@ -113,16 +109,14 @@ it('uses one primary load method per sport in the combined chart, not summing ac
 	const combined = await readCombinedProgress(repo, clock)();
 	expect(combined.ok).toBe(true);
 	if (!combined.ok) return;
-	// Only ride (powerTSS) and run (rTSS as primary) are included.
-	// The hrTSS run on day 1 is NOT added because rTSS is the primary method for run.
 	expect(combined.value.sports).toEqual(['ride', 'run']);
-	expect(combined.value.methods).toEqual(['powerTSS', 'rTSS']);
+	expect(combined.value.methods).toEqual(['hrTSS', 'powerTSS', 'rTSS']);
 	const days = combined.value.pmc[0]!.days;
 	// Day 0: ride 42 + run 42 = 84 total load
 	expect(days[0]!.ctl).toBeCloseTo(84 / 42);
 	expect(days[0]!.atl).toBeCloseTo(84 / 7);
-	// Day 1: the hrTSS run is excluded (not primary), the null-TSS run is left out
-	// So day 1 is a rest day with 1 leftOut activity
+	// Day 1: the hrTSS run counts, the run without a load is left out
+	expect(days[1]!.ctl).toBeCloseTo(2 + (42 - 2) / 42);
 	expect(days[1]!.leftOut).toBe(1);
 });
 
@@ -251,77 +245,34 @@ it('counts a day without an activity as rest and runs the series on to today', a
 	});
 });
 
-it('computes ACWR from raw daily load with rolling averages', () => {
-	// Steady state: 100 TSS every day → ACWR = 1.0
-	const steady = Array.from({ length: 28 }, (_, day) => ({
-		day,
-		load: 100,
-		ctl: 50,
-		atl: 50,
-		tsb: 0
-	}));
-	expect(computeAcwr(steady)).toEqual({ acwr: 1, zone: 'sweet-spot' });
-
-	// Spike: 100 TSS/day for 21 days, then 200 TSS/day for 7 days
-	// Acute = 200, chronic = (21*100 + 7*200) / 28 = 125, ACWR = 1.6
-	const spike = [
-		...Array.from({ length: 21 }, (_, day) => ({ day, load: 100, ctl: 50, atl: 50, tsb: 0 })),
-		...Array.from({ length: 7 }, (_, i) => ({ day: 21 + i, load: 200, ctl: 50, atl: 50, tsb: 0 }))
-	];
-	const spikeResult = computeAcwr(spike);
-	expect(spikeResult.acwr).toBeCloseTo(1.6);
-	expect(spikeResult.zone).toBe('danger');
-
-	// Deload: 200 TSS/day for 21 days, then 50 TSS/day for 7 days
-	// Acute = 50, chronic = (21*200 + 7*50) / 28 = 162.5, ACWR ≈ 0.31
-	const deload = [
-		...Array.from({ length: 21 }, (_, day) => ({ day, load: 200, ctl: 50, atl: 50, tsb: 0 })),
-		...Array.from({ length: 7 }, (_, i) => ({ day: 21 + i, load: 50, ctl: 50, atl: 50, tsb: 0 }))
-	];
-	const deloadResult = computeAcwr(deload);
-	expect(deloadResult.acwr).toBeCloseTo(50 / 162.5);
-	expect(deloadResult.zone).toBe('low');
-
-	// Too few days → unknown
-	expect(computeAcwr(steady.slice(0, 27))).toEqual({ acwr: null, zone: 'unknown' });
-
-	// Zero chronic load → unknown
-	const zeros = Array.from({ length: 28 }, (_, day) => ({
-		day,
-		load: 0,
-		ctl: 0,
-		atl: 0,
-		tsb: 0
-	}));
-	expect(computeAcwr(zeros)).toEqual({ acwr: null, zone: 'unknown' });
+it('counts every scored activity once when a sport mixes load methods', async () => {
+	const rides = (mixed: boolean) =>
+		new MemoryRecordingRepository(
+			Array.from({ length: 60 }, (_, i) => ({
+				id: `r${i}`,
+				tss: 60,
+				loadMethod: mixed && i % 2 ? ('hrTSS' as const) : ('powerTSS' as const),
+				recordedAt: i * DAY
+			}))
+		);
+	const today = fixedClock(59 * DAY);
+	const power = await readCombinedForm(rides(false), today)();
+	const mixed = await readCombinedForm(rides(true), today)();
+	expect(mixed.ok && mixed.value?.ctl).toBe(power.ok && power.value?.ctl);
+	expect(mixed).toMatchObject({ value: { leftOut: 0, methods: ['hrTSS', 'powerTSS'] } });
 });
 
-/** One activity a week with this load, from day 0. */
-const weekly = (loads: readonly number[]) =>
-	loads.map((tss, i) => ({ id: `w${i}`, tss, recordedAt: i * 7 * DAY }));
-
-it('keeps the default time constants until eight weeks with loads are known', () => {
-	const standard = { chronicDays: 42, acuteDays: 7 };
-	expect(estimateTimeConstants([])).toEqual(standard);
-	expect(estimateTimeConstants(weekly([50, 50, 50, 50]))).toEqual(standard);
-	// Two months apart, but only three weeks were trained.
-	const sparse = [0, 30, 60].map((day) => ({ id: `d${day}`, tss: 50, recordedAt: day * DAY }));
-	expect(estimateTimeConstants(sparse)).toEqual(standard);
-	// Weeks without any load say nothing about consistency.
-	expect(estimateTimeConstants(weekly(Array(12).fill(0)))).toEqual(standard);
-	// Simulated and unscored activities do not count.
-	expect(
-		estimateTimeConstants(weekly(Array(12).fill(50)).map((r) => ({ ...r, simulated: true })))
-	).toEqual(standard);
-});
-
-it('shortens the time constants for a long, steady history and lengthens them for an erratic one', () => {
-	expect(estimateTimeConstants(weekly(Array(60).fill(50)))).toEqual({
-		chronicDays: 35,
-		acuteDays: 5
-	});
-	const erratic = estimateTimeConstants(weekly([900, 1, 1, 1, 1, 1, 1, 1, 1]));
-	expect(erratic.chronicDays).toBeGreaterThan(48);
-	expect(erratic.chronicDays).toBeLessThanOrEqual(50);
-	expect(erratic.acuteDays).toBe(10);
+it('uses 42 and 7 days for everyone, however long the history', async () => {
+	const repo = new MemoryRecordingRepository(
+		Array.from({ length: 100 }, (_, week) => ({
+			id: `w${week}`,
+			tss: 50,
+			recordedAt: week * 7 * DAY
+		}))
+	);
+	const read = await readCombinedProgress(repo, fixedClock(99 * 7 * DAY + DAY))();
+	const days = read.ok ? read.value.pmc[0]!.days : [];
+	const [ride, rest] = days.slice(-2);
+	expect(rest!.ctl).toBeCloseTo((ride!.ctl! * 41) / 42);
+	expect(rest!.atl).toBeCloseTo((ride!.atl! * 6) / 7);
 });

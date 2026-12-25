@@ -108,8 +108,6 @@ const pairs: [string, string, number][] = [
 		[`--color-grade-${n}`, '--color-bg', MARK],
 		[`--color-grade-${n}`, '--color-surface', MARK]
 	]),
-	['--color-route-heat-high', '--color-bg', MARK],
-	['--color-route-heat-high', '--color-surface', MARK],
 	['--color-chart-ink', '--color-bg', TEXT],
 	['--color-heat-ink-low', '--color-heat-0', TEXT],
 	['--color-heat-ink-mid', '--color-heat-1', TEXT],
@@ -118,40 +116,28 @@ const pairs: [string, string, number][] = [
 		`--color-heat-${n}`,
 		TEXT
 	]),
-	['--color-sheet-surface', '--color-sheet-ink', TEXT],
-	...['--color-sheet-surface', '--color-sheet-soft'].flatMap((bg): [string, string, number][] => [
-		['--color-sheet-ink', bg, TEXT],
-		['--color-sheet-muted', bg, TEXT],
-		['--color-sheet-good', bg, TEXT],
-		['--color-sheet-bad', bg, TEXT]
+	// A chosen item is filled with ink; it stands on a surface or on the page.
+	['--color-surface', '--color-text', TEXT],
+	['--color-text', '--color-surface-sunken', TEXT],
+	...['--color-surface', '--color-surface-sunken'].flatMap((bg): [string, string, number][] => [
+		['--color-ok-strong', bg, TEXT],
+		['--color-danger', bg, TEXT]
 	]),
+	['--color-warn-text', '--color-surface', TEXT],
 	...['power', 'hr', 'speed', 'cadence', 'elevation'].map((name): [string, string, number] => [
 		`--color-sheet-${name}`,
-		'--color-sheet-surface',
+		'--color-surface',
 		MARK
 	]),
-	['--color-sheet-ink', '--color-sheet-stage', TEXT],
-	['--color-sheet-muted', '--color-sheet-stage', TEXT],
-	['--color-sheet-ink', '--color-sheet-casing', TEXT],
-	['--color-sheet-ink', '--color-sheet-land-1', TEXT],
-	['--color-sheet-ink', '--color-sheet-land-5', TEXT],
-	...['--color-library-surface', '--color-library-soft'].flatMap(
-		(bg): [string, string, number][] => [
-			['--color-library-text', bg, TEXT],
-			['--color-library-muted', bg, TEXT],
-			['--color-library-focus', bg, MARK]
-		]
-	),
-	['--color-library-on-ink', '--color-library-ink', TEXT],
+	['--color-text', '--color-sheet-casing', TEXT],
+	['--color-text', '--color-sheet-land-1', TEXT],
+	['--color-text', '--color-sheet-land-5', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
 	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],
 	['--color-sidebar-active-text', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-focus', '--color-sidebar', MARK],
-	['--color-brand-text', '--color-brand-bg', TEXT],
-	['--color-brand-danger', '--color-brand-bg', TEXT],
-	['--color-brand-on-accent', '--color-brand-accent', TEXT],
 	['--poster-ink', '--poster-paper', TEXT],
 	// The Athlete bottle hero: ink text over the hero and the scene, the drink on the glass.
 	['--athlete-ink', '--athlete-hero-ride', TEXT],
@@ -171,6 +157,21 @@ const pairs: [string, string, number][] = [
 	['--color-activities-ink', '--color-activities-run', TEXT],
 	['--color-activities-ink', '--color-activities-other', TEXT],
 	['--color-surface', '--color-text-strong', TEXT],
+	// The Time machine: today, the other day, the names between them, and words on the zones.
+	['--time-now-ink', '--time-now', TEXT],
+	['--time-then-ink', '--time-then', TEXT],
+	...[1, 2, 3, 4, 5].map((n): [string, string, number] => [
+		'--time-band-ink',
+		`--color-zone-${n}`,
+		TEXT
+	]),
+	...[6, 7].map((n): [string, string, number] => [
+		'--time-band-on-hardest',
+		`--color-zone-${n}`,
+		TEXT
+	]),
+	['--time-band-ink', '--time-band-ink-light', TEXT],
+	['--time-band-ink', '--poster-paper', TEXT],
 	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
 	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
 		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],
@@ -208,7 +209,7 @@ const pairs: [string, string, number][] = [
 	['--color-record-bad', '--color-record-soft', TEXT],
 	['--color-record-bad', '--color-record-panel', TEXT],
 	...Array.from({ length: 8 }, (_, n): [string, string, number] => [
-		`--color-record-zone-${n}`,
+		`--night-zone-${n || 'none'}`,
 		'--color-record-vinyl',
 		MARK
 	]),
@@ -217,7 +218,29 @@ const pairs: [string, string, number][] = [
 		'--color-record-vinyl',
 		MARK
 	]),
-	['--color-record-mark', '--color-record-vinyl', MARK]
+	['--color-record-mark', '--color-record-vinyl', MARK],
+	// Effort: the bars of Calendar, Coach and Home, on a page and on a card.
+	...['easy', 'hard', 'other'].map((kind): [string, string, number] => [
+		'--color-effort-on',
+		`--color-effort-${kind}`,
+		TEXT
+	]),
+	['--color-effort-on-long', '--color-effort-long', TEXT],
+	...['--color-bg', '--color-surface'].flatMap((bg): [string, string, number][] => [
+		['--color-control-border', bg, MARK],
+		...['easy', 'long', 'hard', 'other'].map((kind): [string, string, number] => [
+			`--color-effort-${kind}`,
+			bg,
+			MARK
+		]),
+		// Zones: every drawing of a workout. Yellow cannot reach 3:1 on white and stay yellow;
+		// a step's height says its effort too.
+		...['none', 1, 2, 3, 5, 6, 7].map((zone): [string, string, number] => [
+			`--color-zone-${zone}`,
+			bg,
+			MARK
+		])
+	])
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */
@@ -254,9 +277,15 @@ describe('color schemes', () => {
 	it.each(schemes)('%s keeps text readable on the tint of today in the week strip', (scheme) => {
 		const tokens = palette(scheme);
 		// WeekStrip.svelte: color-mix(in srgb, var(--action) 12%, var(--color-surface)).
-		const tint = blend(tokens['--color-surface']!, tokens['--action']!, 0.12);
-		const failures = ['--color-text', '--color-muted']
-			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, tint) }))
+		// MonthBars.svelte: the chosen day, the same over the page.
+		const failures = ['--color-surface', '--color-bg']
+			.flatMap((ground) => {
+				const tint = blend(tokens[ground]!, tokens['--action']!, 0.12);
+				return ['--color-text', '--color-muted'].map((fg) => ({
+					fg,
+					ratio: contrast(tokens[fg]!, tint)
+				}));
+			})
 			.filter(({ ratio }) => ratio < TEXT)
 			.map(({ fg, ratio }) => `${fg} on today: ${ratio.toFixed(2)} < ${TEXT}`);
 		expect(failures).toEqual([]);
@@ -290,12 +319,54 @@ describe('color schemes', () => {
 		expect(failures).toEqual([]);
 	});
 
+	it('keeps the words on every place of the Time machine readable', () => {
+		const { tokens } = base;
+		const places = Object.keys(tokens).flatMap((token) =>
+			[...token.matchAll(/^--poster-(\w+)-sky-1$/g)].map((match) => match[1]!)
+		);
+		expect(places).toHaveLength(9);
+		const failures = places
+			.flatMap((name): [string, string, string][] => {
+				const [sky, low, ink, front] = ['sky-1', 'sky-2', 'ink', 'front'].map(
+					(role) => tokens[`--poster-${name}-${role}`]!
+				) as [string, string, string, string];
+				const paper = tokens['--poster-paper']!;
+				return [
+					[`${name} name`, ink, sky],
+					// In the lowest picture the words reach a third of the way into the gradient.
+					[`${name} line`, ink, blend(sky, low, 0.33)],
+					// RoadView.svelte: an unchosen place is paper on color-mix(paper 12%, front).
+					[`${name} choice`, paper, blend(front, paper, 0.12)]
+				];
+			})
+			.map(([what, fg, bg]) => ({ what, ratio: contrast(fg, bg) }))
+			.filter(({ ratio }) => ratio < TEXT);
+		expect(failures).toEqual([]);
+	});
+
 	it.each(schemes)('%s meets WCAG AA for text, controls and chart marks', (scheme) => {
 		const tokens = palette(scheme);
 		const failures = pairs
 			.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(tokens[fg]!, tokens[bg]!) }))
 			.filter(({ ratio, min }) => ratio < min)
 			.map(({ fg, bg, min, ratio }) => `${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
+		expect(failures).toEqual([]);
+	});
+
+	it.each(schemes)('%s keeps the calendar bar labels readable on every mix', (scheme) => {
+		// MonthBars.svelte: planned bars are color-mix(in srgb, kind 34%, page), days of other
+		// months 38% (done) and 14% (planned); their labels take the page's ink.
+		const tokens = palette(scheme);
+		const surface = tokens['--color-bg']!;
+		const ink = tokens['--color-text']!;
+		const failures = ['easy', 'long', 'hard', 'other'].flatMap((kind) =>
+			[0.14, 0.34, 0.38]
+				.map((mix) => {
+					const ratio = contrast(ink, blend(surface, tokens[`--color-effort-${kind}`]!, mix));
+					return ratio < TEXT ? `${kind} at ${mix}: ${ratio.toFixed(2)} < ${TEXT}` : null;
+				})
+				.filter((failure) => failure !== null)
+		);
 		expect(failures).toEqual([]);
 	});
 

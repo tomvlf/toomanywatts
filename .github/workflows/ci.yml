@@ -11,9 +11,16 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    outputs:
+      specs: ${{ steps.specs.outputs.names }}
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
+      # The e2e job runs every spec file listed here, so a new one needs no change to CI.
+      - id: specs
+        run: |
+          names="$(printf '%s\n' e2e/*.spec.ts | jq -Rnc '[inputs | ltrimstr("e2e/") | rtrimstr(".spec.ts")]')"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5
         with: {node-version: 22, cache: npm}
       - run: npm ci --ignore-scripts
@@ -49,7 +56,7 @@ jobs:
       # Each spec file reports its own result: one failing area must not cancel the others.
       fail-fast: false
       matrix:
-        context: [workouts, outdoor, ai-chat, coaching, coach-road, goal-plan, goal-warnings]
+        context: ${{ fromJSON(needs.lint.outputs.specs) }}
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}

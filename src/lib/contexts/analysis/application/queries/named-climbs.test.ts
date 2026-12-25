@@ -7,6 +7,7 @@ import {
 	type Track,
 	type TrackRepository
 } from '$lib/contexts/outdoor/domain/ports';
+import { MemoryRecordingRepository } from '../../domain/memory';
 import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../domain/ports';
 import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 import { getNamedClimb, getNamedClimbs } from './named-climbs';
@@ -36,6 +37,8 @@ const ridden = (id: string, startedAt: number): Track => ({
 });
 
 const track = ridden('track-1', 50_000);
+/** Only the second ride still has its recording. */
+const recordings = new MemoryRecordingRepository([{ id: 'ride-2', trackId: 'track-2' }]);
 
 /** Indexed start times for every given track, and the full reader behind them. */
 const tracksOf = (tracks: readonly Track[]) => ({
@@ -126,9 +129,14 @@ describe('named-climb projections', () => {
 			tracks: counted,
 			trackStarts: memoryTrackStarts(tracks)
 		};
-		const detail = await getNamedClimb(deps)('osm:test');
+		const detail = await getNamedClimb({ ...deps, recordings })('osm:test');
 		expect(detail.ok && detail.value?.attempts.map((a) => a.dateMs)).toEqual([
 			70_000, 60_000, 50_000
+		]);
+		expect(detail.ok && detail.value?.attempts.map((a) => a.activityId)).toEqual([
+			'ride-2',
+			null,
+			null
 		]);
 		expect(detail.ok && detail.value?.catalog.lastRiddenMs).toBe(70_000);
 		expect(await getNamedClimbs(deps)()).toMatchObject({
@@ -153,7 +161,7 @@ describe('named-climb projections', () => {
 			// The older row has no start time in the index; the deleted one is nowhere.
 			trackStarts: memoryTrackStarts([indexed])
 		};
-		const detail = await getNamedClimb(deps)('osm:test');
+		const detail = await getNamedClimb({ ...deps, recordings })('osm:test');
 		expect(detail.ok && detail.value?.attempts.map((a) => [a.trackId, a.dateMs])).toEqual([
 			['track-1', 50_000],
 			['track-old', 40_000],
@@ -171,9 +179,9 @@ describe('named-climb projections', () => {
 			]),
 			...tracksOf([track])
 		};
-		const detail = await getNamedClimb(deps)('osm:test');
+		const detail = await getNamedClimb({ ...deps, recordings })('osm:test');
 		expect(detail.ok && detail.value?.catalog.lastRiddenMs).toBe(50_000);
-		const unknown = await getNamedClimb({ ...deps, ...tracksOf([]) })('osm:test');
+		const unknown = await getNamedClimb({ ...deps, ...tracksOf([]), recordings })('osm:test');
 		expect(unknown.ok && unknown.value?.catalog.lastRiddenMs).toBeNull();
 	});
 
@@ -187,7 +195,7 @@ describe('named-climb projections', () => {
 			}
 		};
 		const failure = { ok: false, error: 'Reading the track start times failed.' };
-		expect(await getNamedClimb(deps)('osm:test')).toEqual(failure);
+		expect(await getNamedClimb({ ...deps, recordings })('osm:test')).toEqual(failure);
 		expect(await getNamedClimbs(deps)()).toEqual(failure);
 	});
 
@@ -201,7 +209,7 @@ describe('named-climb projections', () => {
 			ok: true,
 			value: [{ timesRidden: 0, bestTimeMs: null, lastRiddenMs: null }]
 		});
-		expect(await getNamedClimb(deps)('osm:test')).toMatchObject({
+		expect(await getNamedClimb({ ...deps, recordings })('osm:test')).toMatchObject({
 			ok: true,
 			value: { catalog: { timesRidden: 0 }, attempts: [] }
 		});
@@ -258,7 +266,7 @@ describe('named-climb projections', () => {
 			ok: true,
 			value: [{ timesRidden: 2, bestTimeMs: 300_000 }]
 		});
-		const detail = await getNamedClimb(deps)('osm:test');
+		const detail = await getNamedClimb({ ...deps, recordings })('osm:test');
 		expect(detail.ok && detail.value?.attempts.map(({ joinedM }) => joinedM).sort()).toEqual([
 			0, 200
 		]);

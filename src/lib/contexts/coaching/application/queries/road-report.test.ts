@@ -40,7 +40,7 @@ it('reports every check from the newest run: fired, unavailable, otherwise clear
 		adapted(10, ['guardrail-soreness']),
 		adapted(
 			20,
-			['guardrail-training-strain', 'ramp-rate'],
+			['guardrail-training-monotony', 'training-strain', 'ramp-rate'],
 			['guardrail-polarization-unavailable', 'guardrail-hooper-unavailable']
 		)
 	]);
@@ -54,9 +54,10 @@ it('reports every check from the newest run: fired, unavailable, otherwise clear
 		['soreness', 'clear'],
 		['hooper', 'unavailable'],
 		['hrv', 'clear'],
-		['session-rpe', 'clear']
+		['session-rpe', 'clear'],
+		['strain', 'info']
 	]);
-	expect(report.checks[4]!.rule).toEqual(rule('guardrail-training-strain'));
+	expect(report.checks[4]!.rule).toEqual(rule('guardrail-training-monotony'));
 	expect(report.checks[0]!.rule).toBeNull();
 });
 

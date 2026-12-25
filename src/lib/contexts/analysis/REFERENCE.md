@@ -4,13 +4,22 @@ Detail for the analysis context. The context map, core invariants and the
 events/use-cases/ports lists live in [CONTEXT.md](./CONTEXT.md). Read only the
 section for the feature you are changing.
 
-- Terrain detection resamples each uninterrupted, altitude-complete span onto a 10 m grid,
+- Terrain detection resamples each measured span onto a 10 m grid,
   smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
   hysteresis turning points, small-dip merging and lead-in/run-out trimming before the
-  verdict. Every climb carries its length, rise, average grade, steepest 100 m/500 m/1 km
-  stretches with positions, FIETS index and Strava-style category. Spans without altitude
-  yield no climbs and that is not an error; nothing is interpolated across a missing
-  reading. A candidate matches a previously seen segment only when it covers at least
+  verdict. A rising leg too gentle as a whole is searched for the hills inside it, so a
+  climb in a long false flat is found. Every climb carries its length, rise, average grade,
+  steepest 100 m/500 m/1 km stretches with positions, FIETS index and Strava-style category.
+  Spans without altitude yield no climbs and that is not an error. Fixes without a position
+  or altitude are never filled in: a span reads on past them when the next measured fix lies
+  within 50 m of the last (a pause, a short dropout) and splits at any wider jump. It also splits where the altitude
+  steps 15 m or more at over 30% across a stop of a minute or more: the altimeter was
+  reset, nobody climbed it. A climb
+  with at least 65% of the gain and length floors is stored `faint`: altitude noise puts a
+  30 m hill above the floor on one ride and below it on the next. It counts as an ascent
+  once its group holds a climb that is not faint; `measuredClimbs` hides it until then, and
+  every projection reads climbs through that filter.
+  A candidate matches a previously seen segment only when it covers at least
   90% of it within 30 m, so crossings and partial overlaps never match. Unmatched spans
   of at least 300 m register as new segments; each segment keeps one ride entry per
   saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
@@ -30,9 +39,10 @@ section for the feature you are changing.
 - Activity summary: performance analysis also stores `Recording.summary` (distance,
   moving time, ascent, average speed, HR and power, work) beside the performance, so the
   activity list never reads samples. Readings are time-weighted, never bridged across a
-  gap over 5 s; distance, moving time and ascent come from the linked GPS track when it
-  covered any, else from speed and grade. Unmeasured values stay null. PERFORMANCE_VERSION
-  (2) reruns only performance jobs for it, so terrain is not analyzed again.
+  gap over 5 s (10 s in a file that records less than once a second); distance, moving time and ascent come from the linked GPS track when it
+  covered any, else from speed and grade. On a track, steps under 0.5 m/s are no moving
+  time and only rises of 2 m or more count as ascent. Unmeasured values stay null. PERFORMANCE_VERSION
+  reruns only performance jobs for it, so terrain is not analyzed again.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
   (new targets get a pending job, jobs of vanished targets are dropped, finished jobs
@@ -46,14 +56,16 @@ section for the feature you are changing.
   ImportFinished and ThresholdsChanged (which reruns that sport's recordings from the
   changed date on unless they carry session thresholds). Settings can recalculate on request
   (RecalculateAnalysis): every performance job, every terrain job, or both run again
-  from fresh attempts, and the heatmap cache can be dropped (rebuilt on the next visit).
+  from fresh attempts, and the heatmaps can be dropped (rebuilt in the background).
   For terrain the queue holds, waits for the running job and only then clears the
   segment ledger, so every track registers and matches segments again in start order
   and no job finishing late writes into the emptied ledger; until the rerun ends the
   ledger is partial. Recordings and tracks themselves are never changed. A cockpit save is analyzed
   while saving and carries a current analysis marker; on SessionSaved the queue adopts
   it as done, so only its track runs. Coaching is rechecked once per run, and only when
-  recordings changed. Pages read stored results only. A backlog stays cheap per job:
+  recordings changed. Pages read stored results only: lists, load and history from
+  `summaries()`, which have no curves; an estimate reads in full just the activities of its
+  own window (`fullBetween`). Only the CSV export reads every stored climb path. A backlog stays cheap per job:
   the performance and terrain workers are each kept across consecutive jobs and closed
   after 15 s idle (a crash closes them; the next job starts a new one). The terrain
   worker holds the known segments (geometry only): before each job only segment IDs are
@@ -78,27 +90,35 @@ section for the feature you are changing.
   is not sport-specific: `readBodyWeight` returns the newest weighed entry of any sport in
   effect, or null. The simulated trainer uses it plus a stated 9 kg bike for road speed;
   without a weight, simulated speed stays null. Weight never changes load.
+  `RecordPastWeights` adds weights of earlier days from a connected service in one transaction:
+  a day with a weight keeps it, and PastWeightsRecorded replaces ThresholdsChanged, so nothing
+  is analyzed again.
 - Climbs are counted by their own path, never by a segment: a segment is a whole
   uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
   Each new climb joins all stored or earlier same-ride groups it matches: the shorter
   path, resampled every 20 m, must lie at least 80% covered inside the longer one within
-  30 m, and the longer path must either also reach 80% (the mutual rule) or reach 75%
-  while the two paths share an end within 30 m — a lead-in or run-out one ride's
-  detection kept and another trimmed away, up to about a quarter of the longer path.
-  A climb bridging stored groups merges them. Otherwise it starts its own group. The
-  mutual rule and the shared-end condition keep a short climb apart from a longer one
-  that contains it (a strict interior overlap shares no end and never matches), and a
-  crossing or parallel road apart; 80% allows for each ride's climb being trimmed a
-  little differently. The 75% floor is a starting default, not a calibration on real
-  rides, and it widens the accepted partial-ascent band from 80% to 75% coverage with a
-  shared end. "Times climbed" is the number of
-  ascents in the group
+  30 m, and the longer path must also reach 80% (the mutual rule). When the two share an
+  end within 100 m, 50% of the longer path is enough if the climbs are comparable in gain:
+  at the same top the smaller gain is at least 50% of the larger, at the same foot alone,
+  or when either is faint, at least 70%. A flat lead-in or run-out one ride's detection
+  kept leaves the gain alone; a skipped wall or a turn-off halfway does not. A climb
+  bridging stored groups merges them. Otherwise it starts its own group. Without a shared
+  end a longer climb never matches a short one inside it, nor a crossing or parallel road.
+  The values are calibrated on one athlete's nine years of rides by
+  `climbs.archive.test.ts` (opt-in through `TMW_STRAVA_ARCHIVE`), which follows every
+  detected hill's road through every ride, without altitude, and compares: ascents missed
+  fell from 41 to 14 and ascents listed as another climb from 49 to 23, of about 865.
+  What is left is mostly a short hill inside a much longer climb, and hills at the 30 m
+  floor. "Times climbed" is the number of ascents in the group
   (hill repeats in one ride each count) and the best time is the fastest ascent's own
-  first-to-last-fix time. Before December 2026 climbs carried their ride's segment
+  first-to-last-fix time, among ascents at least 80% as long as the representative one, so
+  joining partway up is no record; the activity page compares times by the same share.
+  Before December 2026 climbs carried their ride's segment
   link, so every climb on an often-ridden route showed that route's ride count;
-  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun.
+  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun,
+  and `analysis-016` (v33) does so again for the rules above.
   Grouping runs in the terrain worker, which holds the stored climbs (ID, track, group,
-  path) prepared once, synced by key like the segments; the analyzed track's own climbs
+  path, gain) prepared once, synced by key like the segments; the analyzed track's own climbs
   are forgotten after its job so its new rows are sent again. The main thread never
   reads every climb per job: a first version did, and cost 18-80 ms per ride on a
   desktop CPU with 300-3,000 stored climbs, freezing phones during the rebuild.
@@ -134,7 +154,8 @@ section for the feature you are changing.
 - Named climbs use licensed same-origin catalog packs, loaded only for a track's geographic
   box or explicitly for the catalog page. The terrain worker matches ordered foot-to-top
   checkpoints and writes one backed-up attempt row per track/pass; reruns replace those rows.
-  Query projections borrow catalog names onto detected climbs only for at least 50% overlap
+  Query projections borrow catalog names onto detected climbs only for at least 50% overlap,
+  the best fitting pass first,
   and never store a named-to-detected link. Search includes catalog aliases. Missing catalog
   data is an unavailable-offline state, never an empty successful catalog. A pass is dated
   from Outdoor's TrackStartReader in one read, never by decoding its track; an unknown date
@@ -195,11 +216,34 @@ section for the feature you are changing.
   first 10% of a climb (at most 1 km). A late join is stored with `joinedM`, counts as
   ridden, and never as the best time; full ascents are matched first, unchanged. The
   measured evidence is in the plan's decision log. Only named jobs requeue.
+- Named-analysis release 8 leaves a wait at the foot or top out of an ascent. Standing within
+  15 m of an end for over 20 s used to count when the fix on setting off was the closest one
+  (a 163 s Paterberg read as 290 s); a stop further down still counts. The use case offers the
+  matcher only the climbs whose box a ride came near, and skips the worker without any: a pack
+  covers a country, and 464 of the calibration's 523 rides pass near no named climb. Matching
+  that history takes about an eighth of the time with the same passes. A detected climb takes the name
+  of the pass closest to it in extent, so a full Muur is not labelled as its upper section, and
+  its page shows the same group name as the overview. Only named jobs requeue.
+- Named-analysis release 9 adds 194 climbs in and around Flanders, only climbs known by name.
+  `data/climbs/flanders-roads.source.json` holds one record per climb: the source of the
+  name, the OSM ways in riding order, foot, top, their heights in the official Flemish 1 m
+  elevation model, the published figures and what proves the road (`figures`, `street` or
+  `article`). It also lists the climbs left out and why. Published figures only check a road;
+  shuffled between climbs, length and gain agree by chance about half the time, so the summit
+  height is the check that counts. `scripts/import-flanders-climbs.mjs` rebuilds the entries
+  (`--heights` rereads the heights). Checkpoints sit every 30 m, also on straights, so the
+  missed share is a share of the road. Only named jobs requeue.
+- Named-analysis release 10 adds 35 climbs with the same records and checks: 16 in the
+  Hageland, 14 in Limburg including Voeren, and five elsewhere. Seven of them had been left
+  out of release 9 for want of a proven road. Schophemerheide is another name for the
+  existing Kattenrothberg. A road starts at the turn into the climb, not on a flat side road:
+  riders come from either side. Hertstraat, Horenberg and Makkegem were trimmed for that.
 - "Name this climb" (plan step 6.1) names a detected climb's group with the athlete's own
   name, for local hills no catalog knows. One row per group in the backed-up store
   `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was
   named from, resampled every 25 m from foot to top, with that ascent's ridden length.
-  Renaming keeps the path. The catalog port adds these entries (`source: 'athlete'`,
+  Renaming keeps the path. A rebuild or merge can give the group another ID; renaming and
+  removing then find the name through its matched pass. The catalog port adds these entries (`source: 'athlete'`,
   `licence: null`) to the shipped packs, so the same named job matches them on every
   track with the same rules (dense path: at most 10% of checkpoints missed); naming or
   removing a name requeues only named jobs. Climb projections name a climb by a
@@ -249,6 +293,8 @@ section for the feature you are changing.
   the samples when the page opens, so nothing new is stored and no re-analysis is needed.
   Each second counts once, as for the stored zone minutes; without that FTP there are no
   zones or IF and the page shows the four stored bands.
+  Athlete's watts and this page share one table (`POWER_LIMITS` in `domain/zones.ts`), whose
+  limits from 75% up are those of the stored minutes.
   Ranges: spans are summarized in the worker by session-clock seconds, with NP and mean speed:
   the one selected on the page and, in one request, every row of its list. `trackOnTimeline`
   joins a saved GPS track to the timeline by time (nearest fix within 5 s or half a bucket, a GPS
@@ -327,22 +373,8 @@ section for the feature you are changing.
   With OpenStreetMap on in Settings its tiles lie over the land, recoloured once each for
   the night (`ui/map/night.ts`); they are asked for after the roads show and only for a
   view that stands still, never for playing. A missing tile leaves the land.
-  Activities without a date count in the last month only. The earlier latitude-degree heat
-  cells keep their `analysis.heatmap` store until a migration removes it, and
-  recalculation still clears it. No Geolocation permission; only the opt-in tile requests
+  Activities without a date count in the last month only. No Geolocation permission; only the opt-in tile requests
   leave the device, and no heatmap data enters the precache.
-- The line heatmap index (GetHeatmapLines) holds every saved track of one GPS sport as
-  Douglas-Peucker simplified polylines in Web Mercator, per zoom band (0–9, 10–12,
-  13–14, 15+, 1 px tolerance at the band's deepest zoom), filed in tile buckets so a
-  tile reads only its own bucket and one ring around it. Each GPS segment is its own
-  polyline and a non-finite fix ends one, so gaps are never drawn. The heatmap worker
-  (`heatmap-lines.codec.worker.ts`) receives the stored polylines in batches of about
-  10,000 fixes, decodes them there (a track with a corrupt line is skipped whole), builds
-  the index and transfers its buffers back; the fix cap is the
-  same 5,000,000 and each band stops at 2,000,000 points, a capped index saying so. It
-  is cached per sport and input hash in `analysis.heatmapLines`, a device-local store
-  that is never backed up (derived, and too large for JSON); erase clears it and
-  dropping the heatmap cache drops it too.
 - The heatmap overview (BuildHeatmapOverview, GetHeatmapOverview) is the small file the
   page opens with. Per sport and for all sports it holds every road in month order, exact to one pixel at
   zoom 12, each run marked new or known, and the kilometres of new road per month. New
@@ -353,22 +385,29 @@ section for the feature you are changing.
   invented rider with a known answer it finds 5 to 8% fewer kilometres. The month is the
   athlete's local month at the start. A track without a start, before 1990 or more than a
   day ahead is undated: drawn last, in no month, its own kilometres apart. It also holds
-  where most activities start and go, and stops at 1,000,000 points, saying so. The same
-  worker builds it, oldest track first. It is stored in `analysis.heatmapMaps`, one row
-  per sport, keyed by a hash of track, fix count and month; device-local like the line
-  index. The read serves the stored row at once, also during a refresh.
+  where most activities start and go, and stops at 1,000,000 points, saying so. A
+  worker (`heatmap-overview.codec.worker.ts`) decodes the stored lines and builds it, oldest
+  track first; a track with a corrupt line is skipped whole. It is stored in `analysis.heatmapMaps`, one row
+  per sport, keyed by a hash of track, fix count and month; device-local and never backed
+  up. The read serves the stored row at once, also during a refresh.
+- Street detail is what the page draws from zoom 12.5 on: the same runs, exact to one pixel at
+  zoom 16 (about 1.5 m), cut into pieces of one zoom-11 tile. It is built and saved together
+  with its overview, in the same store and transaction, and read by that overview's id; null
+  means a newer overview replaced it. The page reads the pieces around the view one at a
+  time, and a part without its piece shows the overview's line. A sport keeps up to
+  4,000,000 exact points; later rides then get the coarser line, so no road goes missing.
 - The heatmap is prepared up front, not on the page. RefreshHeatmaps reads the tracks'
   stored lines once through Outdoor's TrackLinesReader, in small pages and without
   decoding them, so the main thread never decodes a track; it hashes IDs and stored fix
-  counts and rebuilds each GPS sport's line index and overview whose input changed. It runs
-  after an import finishes and after a saved track, once at startup when either is missing,
+  counts and rebuilds each GPS sport's overview and street detail when its input changed. It runs
+  after an import finishes and after a saved track, at startup until one refresh finished whole,
   never during a ride or an import (held until they end), one run at a time, and
   announces HeatmapRefreshed so an open page rereads. A restored backup or snapshot drops
   what was made from the old tracks and asks for a refresh too. The page reads through
   GetHeatmapOverview; only an empty store builds on the spot.
-- No page draws the line index any more. It and its tile worker (ShowHeatmapLines,
-  `heatmap-tiles.worker.ts`, `HeatmapMap.svelte`) stay until street detail replaces them
-  (phases 4 and 5 of the plan).
+- Two stores of earlier heatmaps are left, `analysis.heatmap` (heat cells) and
+  `analysis.heatmapLines` (a line index). Nothing reads or fills them; startup and
+  recalculation empty them (`oldHeatmaps`) until a migration removes them.
 - Threshold history: dated calibrations the athlete enters on the Athlete page, one entry
   per sport and UTC date (FTP in W for watts sports, threshold pace in s/km for pace
   sports, threshold HR in bpm where the sport has HR; at least one value; date not in
@@ -467,3 +506,14 @@ section for the feature you are changing.
   8, else 9), at least 7 with ten or more measured minutes above 105% of threshold. Only
   a tap on a number stores it, and the same tap again clears it; the RPE guardrail reads saved
   ratings only. No TSS, no guess.
+- The Time machine (`readTimeMachine`, `/time-machine`, information only) reads the stored
+  summaries and dated thresholds once: a year of all-sports fitness and minutes per UTC day,
+  and per sport the best efforts (watts from 5 s, or speed from 60 s) back to 90 days before
+  that year. Every day after that is worked out in memory, never from storage. `sideOn` gives
+  one day: threshold and weight in effect at its end (today's weight, marked, when none that old is known), bests of the 90 days up to it, and the
+  curve through them with the threshold as one hour. A sport is known on a day with a threshold
+  in effect or a best of 20 minutes or more; otherwise there is no curve and the page shows
+  `--`. `domain/compare.ts` reads the curve: how long an output is held, and the time for a
+  distance at the hardest even effort. Rides go through the shared road model and need a
+  weight; the four climbs take length and gain from the catalogue, checked by a test. Hours a
+  week need all 28 days in the history and a duration on each activity.

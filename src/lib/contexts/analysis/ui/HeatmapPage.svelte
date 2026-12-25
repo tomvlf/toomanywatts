@@ -1,27 +1,56 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts" module>
+	import type { SportId } from '$lib/shared-kernel/sports';
+	import type { RoadSpot } from '../application/dto';
+	import type { MapView } from './map/viewport';
+
+	/**
+	 * What the page showed when a road's activity was opened, so Back returns to that road. In
+	 * memory only: a place the athlete looked at is never stored and never in the address.
+	 */
+	let left: Readonly<{
+		sport: SportId;
+		chosen: number | null;
+		view: MapView | null;
+		spot: RoadSpot;
+	}> | null = null;
+</script>
+
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	// The heatmap, "Watch it grow": every road on one map, and a timeline to play or slide
 	// through the months it took. It opens from a small stored overview that a background
 	// refresh keeps current; the plan is proposals/heatmap-watch-it-grow.
 	import { onMount, untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application, bus, openHeatmapGrow } from '$lib/composition';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
-	import { SPORTS, type SportId } from '$lib/shared-kernel/sports';
-	import { ALL_SPORTS, type GrowColours, type HeatmapOverview } from '../application/dto';
+	import { SPORTS } from '$lib/shared-kernel/sports';
+	import type { Result } from '$lib/shared-kernel/types';
+	import {
+		ALL_SPORTS,
+		spotAt,
+		type ActivityOnRoad,
+		type GrowColours,
+		type HeatmapOverview
+	} from '../application/dto';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import GrowMap from './heatmap/GrowMap.svelte';
+	import RoadActivities from './heatmap/RoadActivities.svelte';
 	import Timeline from './heatmap/Timeline.svelte';
 	import {
 		kilometres,
 		monthName,
 		monthOf,
-		runsAt,
+		monthsAt,
 		timelineOf,
 		wordsAt,
 		type Timeline as Months
 	} from './heatmap/timeline';
+	import { streetDetail } from './heatmap/street-detail';
+	import type { MapSize } from './map/viewport';
 
 	/** OpenStreetMap when the athlete turned it on in Settings. */
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
@@ -30,8 +59,7 @@
 	type Shown = Readonly<{
 		sport: SportId;
 		firstMonth: number | null;
-		ends: Uint32Array;
-		runs: number;
+		months: number;
 		timeline: Months | null;
 		undated: HeatmapOverview['undated'];
 		home: HeatmapOverview['home'];
@@ -59,7 +87,7 @@
 		const last = timeline.gain.length - 1;
 		return chosen === null ? last : Math.min(last, Math.max(0, chosen - timeline.first));
 	});
-	const runs = $derived(shown ? runsAt(shown, timeline, index) : { known: 0, shown: 0 });
+	const upTo = $derived(shown ? monthsAt(shown, timeline, index) : { known: 0, shown: 0 });
 	const words = $derived(timeline ? wordsAt(timeline, index) : null);
 	const isEmpty = $derived(shown !== null && !shown.all);
 
@@ -82,6 +110,11 @@
 		return { heat: Object.values(heat).map(cssChannels), fresh: cssChannels(fresh) };
 	}
 
+	/** Street detail of the shown roads; read once the map is zoomed in. */
+	let street: ReturnType<typeof streetDetail> | null = null;
+	let details = $state(0);
+	let streetError = $state('');
+
 	let ticket = 0;
 	/** Read one sport's roads and hand them to the worker; what shows now stays until then. */
 	async function load(next: SportId) {
@@ -96,15 +129,14 @@
 				error = read.error;
 				return;
 			}
-			const { firstMonth, ends, starts, undated, home, all, capped } = read.value;
+			const { id, firstMonth, months, undated, home, all, pieces, capped } = read.value;
 			error = '';
 			// A new sport opens where its own rides are.
 			if (shown && shown.sport !== next) moved = false;
 			const facts = {
 				sport: next,
 				firstMonth,
-				ends,
-				runs: starts.length,
+				months,
 				timeline: timelineOf(read.value, monthOf(new Date())),
 				undated,
 				home,
@@ -113,6 +145,17 @@
 			};
 			// Moves the buffers away, so everything the page keeps is taken out first.
 			renderer?.setRoads(read.value, colours());
+			street?.close();
+			street = streetDetail({
+				pieces,
+				read: (piece) => app.getHeatmapDetail(id, piece),
+				give(detail) {
+					renderer?.setDetail(detail);
+					details++;
+				},
+				fail: (reason) => (streetError = reason)
+			});
+			streetError = '';
 			roads++;
 			shown = facts;
 			const listed = await app.listHeatmapSports();
@@ -125,13 +168,56 @@
 		}
 	}
 
+	/* ---- the activities behind a road ---- */
+	let roadOpen = $state(false);
+	let spot = $state.raw<RoadSpot | null>(null);
+	let onRoad = $state.raw<Result<readonly ActivityOnRoad[]> | null>(null);
+	/** Where the map looks now, and where it opens after Back. */
+	let view: MapView | null = null;
+	let resume = $state.raw<MapView | null>(null);
+	/** The map shows one month's roads, so later activities stay out; undated ones show last. */
+	const until = $derived(timeline && chosen !== null ? timeline.first + index : null);
+	const byThen = $derived.by((): typeof onRoad => {
+		if (!onRoad?.ok || until === null) return onRoad;
+		const last = until;
+		return {
+			ok: true,
+			value: onRoad.value.filter(({ at }) => at !== null && monthOf(new Date(at)) <= last)
+		};
+	});
+	async function ask(place: RoadSpot) {
+		spot = place;
+		onRoad = null;
+		roadOpen = true;
+		const answer = await application()
+			.then((app) => app.activitiesOnRoad.find(sport, place))
+			.catch((cause: unknown) => ({ ok: false as const, error: String(cause) }));
+		if (spot === place) onRoad = answer;
+	}
+
+	let started = false;
+	afterNavigate(({ type }) => {
+		if (started) return;
+		started = true;
+		const back = type === 'popstate' ? left : null;
+		left = null;
+		if (back) ({ sport, chosen, view: resume } = back);
+		void load(sport).then(() => {
+			if (back && shown?.all) void ask(back.spot);
+		});
+	});
 	onMount(() => {
-		void load(sport);
 		// An import or a ride brought new roads: the view and the chosen month stay.
-		const off = bus.on('HeatmapRefreshed', () => void load(untrack(() => sport)));
+		const off = bus.on('HeatmapRefreshed', () => {
+			void application().then((app) => app.activitiesOnRoad.close());
+			void load(untrack(() => sport));
+		});
 		return () => {
 			ticket++;
+			spot = null;
 			off();
+			void application().then((app) => app.activitiesOnRoad.close());
+			street?.close();
 			renderer?.close();
 		};
 	});
@@ -155,7 +241,7 @@
 		else if (shown?.all) map?.goTo(shown.all);
 	}
 	const counted = (count: number, one: string, more: string) =>
-		`${count.toLocaleString()} ${count === 1 ? one : more}`;
+		`${formatNumber(count)} ${count === 1 ? one : more}`;
 </script>
 
 {#snippet icon(d: string)}
@@ -184,8 +270,16 @@
 				{renderer}
 				{roads}
 				{tiles}
-				known={runs.known}
-				shown={runs.shown}
+				{details}
+				known={upTo.known}
+				shown={upTo.shown}
+				{resume}
+				mark={spot}
+				ontap={(x, y, reach) => ask(spotAt(x, y, reach))}
+				onlook={(at: MapView, size: MapSize) => {
+					view = at;
+					street?.want(at, size);
+				}}
 				home={shown ? shown.home : preparing || error ? null : undefined}
 				onfail={(reason) => (drawError = reason)}
 			/>
@@ -250,6 +344,9 @@
 					{#if drawError}
 						<p role="alert">The map can’t be drawn: {drawError} Reload the page to try again.</p>
 					{/if}
+					{#if streetError}
+						<p role="alert">Streets show less exactly: {streetError}</p>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -283,6 +380,13 @@
 	{/if}
 	{#if shown?.capped}
 		<p class="note">Too many points: the newest roads may be missing.</p>
+	{/if}
+</Sheet>
+
+<Sheet title="On this road" bind:open={roadOpen} onclose={() => (spot = null)}>
+	{#if spot}
+		{@const place = spot}
+		<RoadActivities found={byThen} onleave={() => (left = { sport, chosen, view, spot: place })} />
 	{/if}
 </Sheet>
 

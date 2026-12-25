@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import type {
 		ActivityStreams,
 		Distribution,
@@ -42,7 +43,7 @@
 
 	const full = $derived(joined ? withChannel(line, 'elevation', joined.elevation) : line);
 
-	let drawer = $state<HTMLDialogElement>();
+	let customizing = $state(false);
 	let hidden = $state.raw<ReadonlySet<TimelineChannel>>(new Set());
 	type View = 'distribution' | 'heart';
 	let views = $state.raw<ReadonlySet<View>>(new Set());
@@ -78,7 +79,7 @@
 </script>
 
 <div class="tools">
-	<button type="button" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
+	<button type="button" aria-haspopup="dialog" onclick={() => (customizing = true)}>
 		Customize{hidden.size + views.size ? ` (${hidden.size + views.size})` : ''}
 	</button>
 </div>
@@ -100,9 +101,8 @@
 		{/each}
 	</ul>
 {/if}
-<dialog class="drawer" aria-labelledby="activity-drawer-heading" closedby="any" bind:this={drawer}>
+<Sheet title="Customize activity" bind:open={customizing}>
 	<form method="dialog" class="choices">
-		<h2 id="activity-drawer-heading">Customize activity</h2>
 		<fieldset>
 			<legend>Chart lines</legend>
 			{#each full.channels as channel (channel)}
@@ -148,7 +148,7 @@
 			<button>Done</button>
 		</div>
 	</form>
-</dialog>
+</Sheet>
 <ActivityTimeline line={shown} onselect={select} />
 {#if range?.ok}
 	<RangeStats range={range.value} {watts} />
@@ -200,18 +200,6 @@
 		color: var(--color-text-strong);
 		border: 1px solid var(--color-border-strong);
 	}
-	.drawer {
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 100%;
-		margin: auto 0 0;
-		padding: 1.25rem;
-		border: 0;
-		border-radius: 1rem 1rem 0 0;
-	}
-	.drawer::backdrop {
-		background: var(--color-shadow);
-	}
 	.choices {
 		display: grid;
 		gap: 1rem;
@@ -239,14 +227,5 @@
 		display: flex;
 		gap: 0.75rem;
 		justify-content: end;
-	}
-	@media (min-width: 720px) {
-		.drawer {
-			width: 22rem;
-			max-height: none;
-			height: 100%;
-			margin: 0 0 0 auto;
-			border-radius: 1rem 0 0 1rem;
-		}
 	}
 </style>

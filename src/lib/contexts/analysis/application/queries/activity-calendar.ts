@@ -3,7 +3,7 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isActivityKind, kindLabel, type ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
-import { bodyWeightAt, type ThresholdEntry } from '../../domain/thresholds';
+import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
 import {
 	loadGap,
 	type CalendarActivity,
@@ -95,9 +95,6 @@ export type ActivityListItemDto = CalendarActivity &
 		best5sWattsPerKg: number | null;
 	}>;
 
-/** Seconds of the short power best the list shows. */
-export const BEST_POWER_SECONDS = 5;
-
 /** Minutes of an activity: moving time, else its whole duration; null when neither was measured (D2). */
 export const activityMinutes = (item: ActivityListItemDto): number | null =>
 	item.movingSeconds !== null ? item.movingSeconds / 60 : item.durationMinutes;
@@ -137,21 +134,23 @@ export const readActivityCalendar =
 		const registry = options.registry ?? SPORTS;
 		try {
 			const [records, entries] = await Promise.all([
-				repo.list(),
+				repo.summaries(),
 				options.thresholds?.list() ?? ([] as ThresholdEntry[])
 			]);
+			// Sorted once: years of weights times thousands of activities adds up.
+			const weights = weighedEntries(entries);
 			const items = records.map((record): ActivityListItemDto => {
 				const sport = sportId(record.sport);
 				const known = getSport(sport, registry);
 				const summary = record.summary ?? null;
 				const sportLabel = known.ok ? known.value.label : sport;
 				const kind = isActivityKind(record.kind) ? record.kind : null;
-				const best = record.performance?.powerCurve?.find(
-					({ seconds }) => seconds === BEST_POWER_SECONDS
-				)?.value;
+				const best = record.bestFiveSecondWatts;
 				const recordedAt = record.recordedAt ?? null;
 				const weight =
-					best != null && recordedAt !== null ? bodyWeightAt(entries, recordedAt) : null;
+					best != null && recordedAt !== null
+						? (weights.find((entry) => entry.effectiveFrom <= recordedAt)?.weightKg ?? null)
+						: null;
 				return {
 					id: record.id,
 					name: record.name?.trim() || null,

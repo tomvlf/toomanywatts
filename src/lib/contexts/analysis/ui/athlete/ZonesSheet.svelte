@@ -48,29 +48,16 @@
 	{:else}
 		<ZonesView {sport} zones={zones.value} bind:kind />
 		{#if source}
-			<button type="button" class="go" onclick={() => onField(source.field)}>{source.text}</button>
+			<button type="button" class="go quiet" onclick={() => onField(source.field)}>
+				{source.text}
+			</button>
 		{/if}
 	{/if}
 </Sheet>
 
 <style>
 	.go {
-		box-sizing: border-box;
 		width: 100%;
-		min-height: 54px;
 		margin-top: 1rem;
-		padding: 0 1.25rem;
-		border: 0;
-		border-radius: 99px;
-		background: var(--color-surface-sunken);
-		color: var(--color-text);
-		font: inherit;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.go:focus-visible {
-		outline: 3px solid var(--color-focus);
-		outline-offset: 2px;
 	}
 </style>

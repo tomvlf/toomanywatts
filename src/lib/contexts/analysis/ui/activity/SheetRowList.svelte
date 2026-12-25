@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import { formatClock } from '$lib/shared-kernel/units';
-	import { formatDay } from './when';
 	import type { SheetFocus } from './sheet-focus.svelte';
 	import { show, type SheetChannel } from './sheet-format';
 	import type { SheetRow, SheetRows } from './sheet-rows';
@@ -12,13 +12,16 @@
 		channel,
 		channelLabel,
 		pace,
-		focus
+		focus,
+		climbHref
 	}: {
 		list: SheetRows;
 		channel: SheetChannel;
 		channelLabel: string;
 		pace: boolean;
 		focus: SheetFocus;
+		/** The page of a climb row; the chosen climb offers it. */
+		climbHref: (climbId: string) => string;
 	} = $props();
 
 	const same = (row: SheetRow) => !row.delta || row.delta.better === null;
@@ -37,7 +40,7 @@
 		<span
 			class:good={!same(row) && row.delta?.better}
 			class:bad={!same(row) && !row.delta?.better}
-			title={row.delta?.at ? formatDay(row.delta.at) : undefined}
+			title={row.delta?.at ? formatDate(row.delta.at) : undefined}
 		>
 			{row.delta?.text ?? '--'}
 		</span>
@@ -62,6 +65,10 @@
 			>
 				{@render cells(row)}
 			</button>
+			{#if row.kind === 'climb' && focus.picked?.id === row.id}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
+				<a class="open" href={climbHref(row.id)}>Open climb</a>
+			{/if}
 		{:else}
 			<div class="row">{@render cells(row)}</div>
 		{/if}
@@ -90,7 +97,7 @@
 	}
 	.head {
 		min-height: 32px;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.name {
@@ -100,7 +107,7 @@
 		font-weight: 600;
 	}
 	small {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.name small {
@@ -109,18 +116,25 @@
 	.row > :last-child {
 		white-space: nowrap;
 	}
+	.open {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 0 0.25rem;
+		font-weight: 600;
+	}
 	button:hover {
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 	}
 	.good {
-		color: var(--color-sheet-good);
+		color: var(--color-ok-strong);
 	}
 	.bad {
-		color: var(--color-sheet-bad);
+		color: var(--color-danger);
 	}
 	button[aria-pressed='true'] {
-		background: var(--color-sheet-ink);
-		color: var(--color-sheet-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	button[aria-pressed='true'] :is(small, .good, .bad) {
 		color: inherit;

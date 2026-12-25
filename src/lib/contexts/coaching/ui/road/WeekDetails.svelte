@@ -1,13 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 	import { kindLabel } from '../../application/queries/coach-road';
-	import { hours } from '../../application/queries/duration';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import { sportLabel } from '../../application/dto';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type { PosterId } from '../posters/poster';
 	import WeekStrip from './WeekStrip.svelte';
-	import EffortShape from './EffortShape.svelte';
+	import EffortShape from '$lib/ui/effort/EffortShape.svelte';
 	import SeasonHill from './SeasonHill.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import FormFacts from './FormFacts.svelte';
@@ -36,17 +37,20 @@
 		isGoal?: boolean;
 		goalName?: string;
 		goalLabel?: string;
-		facts?: { biggestWeek: number; goalAsks: number | null; longestSession: number; longestLabel: string };
+		facts?: {
+			biggestWeek: number;
+			goalAsks: number | null;
+			longestSession: number;
+			longestLabel: string;
+		};
 		art?: PosterId;
 		weeks?: readonly RoadWeek[];
 		current?: number | null;
 		me?: number;
 		form?: CombinedFormDto | null;
-		readWorkout?: (
-			id: string
-		) => Promise<{
+		readWorkout?: (id: string) => Promise<{
 			title: string | null;
-			blocks: { minutes: number; from: number; to: number }[] | null;
+			blocks: readonly EffortBlock[] | null;
 		}>;
 		onturn?: (by: number) => void;
 		onfeel?: () => void;
@@ -57,26 +61,29 @@
 	let tapped = $state<{ week: number; day: number } | null>(null);
 	const picked = $derived(tapped && tapped.week === week?.n ? tapped.day : null);
 
-	const title = $derived(
-		isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`
-	);
+	const title = $derived(isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`);
 
 	const line = $derived(
 		isGoal
 			? goalLabel
 			: week
-				? `${formatDate(week.startDate)} to ${formatDate(week.endDate)}, ${week.current ? `${hours(week.done)} of ${hours(week.minutes)}` : hours(week.minutes)}`
+				? `${formatDate(week.startDate, 'day')} to ${formatDate(week.endDate, 'day')}, ${week.current ? `${hours(week.done)} of ${hours(week.minutes)}` : hours(week.minutes)}`
 				: ''
 	);
 
 	const selectedDay = $derived(
-		week ? week.days[picked ?? (week.current ? week.days.findIndex((d) => d.today) : longestDayIndex(week))] : null
+		week
+			? week.days[
+					picked ?? (week.current ? week.days.findIndex((d) => d.today) : longestDayIndex(week))
+				]
+			: null
 	);
 
 	// The selected day's workout as effort blocks, read once per workout and cached by the route.
-	let shape = $state<{ title: string | null; blocks: { minutes: number; from: number; to: number }[] | null } | null>(
-		null
-	);
+	let shape = $state<{
+		title: string | null;
+		blocks: readonly EffortBlock[] | null;
+	} | null>(null);
 	$effect(() => {
 		const id = selectedDay?.session?.workoutId;
 		if (!id || !readWorkout) {
@@ -105,14 +112,6 @@
 		});
 		return best;
 	}
-
-	function formatDate(date: string): string {
-		return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			timeZone: 'UTC'
-		});
-	}
 </script>
 
 <div class="more">
@@ -120,7 +119,12 @@
 		<h2>{title}</h2>
 	{/if}
 	<div class="turn">
-		<button class="round" aria-label="Week before" disabled={week?.n === 1} onclick={() => onturn?.(-1)}>
+		<button
+			class="round"
+			aria-label="Week before"
+			disabled={week?.n === 1}
+			onclick={() => onturn?.(-1)}
+		>
 			<CoachIcon name="back" size={24} />
 		</button>
 		<p class="num">{line}</p>
@@ -138,7 +142,7 @@
 		/>
 		{#if selectedDay}
 			<h3>
-				{selectedDay.today ? 'Today' : formatDayLong(selectedDay.date)}: {selectedDay.session
+				{selectedDay.today ? 'Today' : formatDate(selectedDay.date, 'weekday')}: {selectedDay.session
 					? kindLabel(selectedDay.session.kind, selectedDay.session.sport, sportLabel).toLowerCase()
 					: selectedDay.ridden
 						? `not planned, ${hours(selectedDay.riddenMinutes)}`
@@ -146,12 +150,25 @@
 			</h3>
 			{#if selectedDay.session}
 				{#if shape?.blocks}
-					<EffortShape blocks={shape.blocks} label={shape.title ?? undefined} />
+					<div class="shape">
+						<EffortShape blocks={shape.blocks} gap={2} label="Effort: {shape.title ?? 'workout'}" />
+					</div>
 				{/if}
 				<dl class="facts">
-					<div><dt>Time</dt><dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd></div>
-					<div><dt>Load</dt><dd>{selectedDay.session.load == null ? '--' : Math.round(selectedDay.session.load)}</dd></div>
-					<div><dt>Effort</dt><dd>{selectedDay.session.intensity === 'hard' ? 'Hard' : 'Easy'}</dd></div>
+					<div>
+						<dt>Time</dt>
+						<dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd>
+					</div>
+					<div>
+						<dt>Load</dt>
+						<dd>
+							{selectedDay.session.load == null ? '--' : Math.round(selectedDay.session.load)}
+						</dd>
+					</div>
+					<div>
+						<dt>Effort</dt>
+						<dd>{selectedDay.session.intensity === 'hard' ? 'Hard' : 'Easy'}</dd>
+					</div>
 				</dl>
 				{#if selectedDay.session.title}
 					<p class="muted">{selectedDay.session.title}</p>
@@ -166,9 +183,18 @@
 	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">
-			<div><dt>Biggest week</dt><dd>{hours(facts.biggestWeek)}</dd></div>
-			<div><dt>Goal asks</dt><dd>{facts.goalAsks != null ? hours(facts.goalAsks) : '--'}</dd></div>
-			<div><dt>Longest {facts.longestLabel}</dt><dd>{hours(facts.longestSession)}</dd></div>
+			<div>
+				<dt>Biggest week</dt>
+				<dd>{hours(facts.biggestWeek)}</dd>
+			</div>
+			<div>
+				<dt>Goal asks</dt>
+				<dd>{facts.goalAsks != null ? hours(facts.goalAsks) : '--'}</dd>
+			</div>
+			<div>
+				<dt>Longest {facts.longestLabel}</dt>
+				<dd>{hours(facts.longestSession)}</dd>
+			</div>
 		</dl>
 	{/if}
 
@@ -249,6 +275,7 @@
 		gap: 0.75rem;
 		width: 100%;
 		min-height: 56px;
+		border-radius: 0;
 		border-top: 1px solid var(--color-border);
 		background: none;
 		color: inherit;
@@ -272,12 +299,3 @@
 		font-variant-numeric: tabular-nums;
 	}
 </style>
-
-<script lang="ts" module>
-	function formatDayLong(date: string): string {
-		return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
-			weekday: 'long',
-			timeZone: 'UTC'
-		});
-	}
-</script>

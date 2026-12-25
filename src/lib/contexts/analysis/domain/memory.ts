@@ -4,6 +4,7 @@ import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn }
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
 import type { MorningReading } from './morning';
+import { summarizeRecording, type RecordingSummary } from './recording-summary';
 import { lapStats } from './activity-streams/laps';
 import { rangeSummary, splits, timeline } from './activity-streams/timeline';
 import { distribution } from './activity-streams/distribution';
@@ -15,6 +16,7 @@ import type {
 	ActivityStreamsInput,
 	ActivityStreamsPort,
 	AnalysisJobRepository,
+	AnalysisSettled,
 	RecordingAnalysisWriter,
 	RecordingSamplesReader,
 	RecordingCoverageRepository,
@@ -44,6 +46,14 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 	/** Give progress and adaptation queries independent snapshots of the same history. */
 	async list(): Promise<Recording[]> {
 		return structuredClone([...this.recordings.values()]);
+	}
+
+	async summaries(): Promise<RecordingSummary[]> {
+		return (await this.list()).map(summarizeRecording);
+	}
+
+	async many(ids: readonly ID[]): Promise<Recording[]> {
+		return (await this.list()).filter(({ id }) => ids.includes(id));
 	}
 
 	/** The samples a recording was saved with, for the samples reader fake. */
@@ -152,8 +162,44 @@ export class MemoryThresholdHistoryRepository implements ThresholdHistoryReposit
 		return ok(undefined);
 	}
 
+	async update(
+		ids: readonly ID[],
+		change: (stored: ThresholdEntry | undefined, id: ID) => ThresholdEntry | null
+	): Promise<Result<number>> {
+		let written = 0;
+		for (const id of ids) {
+			const next = change(structuredClone(this.entries.get(id)), id);
+			if (!next) continue;
+			this.entries.set(id, structuredClone(next));
+			written++;
+		}
+		return ok(written);
+	}
+
 	async remove(id: ID): Promise<Result<boolean>> {
 		return ok(this.entries.delete(id));
+	}
+}
+
+/** In-memory settled state; `wrote` plays a write to an activity, a track or a job. */
+export class MemoryAnalysisSettled implements AnalysisSettled {
+	private settled: string | null = null;
+	private writes = 0;
+
+	async holds(version: string): Promise<boolean> {
+		return this.settled === version;
+	}
+
+	watch(): (version: string) => Promise<void> {
+		const before = this.writes;
+		return async (version) => {
+			if (before === this.writes) this.settled = version;
+		};
+	}
+
+	wrote(): void {
+		this.writes++;
+		this.settled = null;
 	}
 }
 
@@ -170,6 +216,10 @@ export class MemoryAnalysisJobRepository implements AnalysisJobRepository {
 
 	async list(): Promise<Result<AnalysisJob[]>> {
 		return ok(structuredClone([...this.jobs.values()]));
+	}
+
+	async unfinished(): Promise<Result<AnalysisJob[]>> {
+		return ok(this.rows().filter((job) => job.state !== 'done'));
 	}
 
 	async sources(): Promise<Result<AnalysisSources>> {

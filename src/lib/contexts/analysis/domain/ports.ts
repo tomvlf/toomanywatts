@@ -16,12 +16,14 @@ import type {
 	RecordingCoverage,
 	WellnessCheckIn
 } from './model';
-import type { StoredClimb, StoredSegment } from './terrain/rows';
-import type { HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
-import type { StoredHeatmapLines } from './terrain/heatmap-lines';
-import { heatmapLinesCacheId } from './terrain/heatmap-lines';
-import type { StoredHeatmapOverview } from './terrain/heatmap-overview';
-import { heatmapOverviewId } from './terrain/heatmap-overview';
+import {
+	outlineClimbs,
+	type ClimbOutline,
+	type StoredClimb,
+	type StoredSegment
+} from './terrain/rows';
+import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
+import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
@@ -31,86 +33,45 @@ import type { TerrainPoint } from './terrain/climbs';
 import type { StoredNamedClimbAttempt } from './terrain/namedRows';
 import type { AthleteNamedClimb } from './terrain/athleteClimbs';
 import type { MorningReading } from './morning';
+import type { RecordingSummary } from './recording-summary';
 export type { MorningReading } from './morning';
 export type { StoredNamedClimbAttempt } from './terrain/namedRows';
 export type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/namedCatalog';
 
-/** Read access to the saved activities. Production: the training reader in persistence. */
-export type RecordingRepository = Reader<Recording>;
-export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
-export type { AnalysisJob } from './jobs';
-export type { HeatCell, HeatmapSelection, StoredHeatmap } from './terrain/heatmap';
-/** Cache id builder shared with the storage adapter, so keys can never drift. */
-export { heatmapCacheId } from './terrain/heatmap';
-export type { StoredHeatmapLines } from './terrain/heatmap-lines';
-export { heatmapLinesCacheId } from './terrain/heatmap-lines';
-export type { StoredHeatmapOverview } from './terrain/heatmap-overview';
-export { heatmapOverviewId } from './terrain/heatmap-overview';
-
-/** Cached heatmap cells, one live entry per sport and resolution. */
-export interface HeatmapRepository {
-	/** The stored aggregate for this exact input, or null when it was never built or went stale. */
-	get(selection: HeatmapSelection, inputHash: string): Promise<Result<StoredHeatmap | null>>;
-	/** The live entry of one selection, whatever input it was built from; null when none. */
-	latest(selection: HeatmapSelection): Promise<Result<StoredHeatmap | null>>;
-	/** Replace the entry for one selection; a changed input hash supersedes the old cells. */
-	save(entry: StoredHeatmap): Promise<Result<void>>;
-	/** Drop every cached selection; derived data, so no typed confirmation is required. */
-	clear(): Promise<Result<void>>;
-}
-
-/** In-memory HeatmapRepository for tests: one entry per selection, stale hashes dropped. */
-export function memoryHeatmapRepository(): HeatmapRepository & {
-	/** Copied rows for assertions. */
-	rows(): StoredHeatmap[];
-} {
-	const stored: StoredHeatmap[] = [];
-	const slot = (entry: { sport: string; resolution: number }) =>
-		`${entry.resolution}:${entry.sport}`;
-	return {
-		async get(selection, inputHash) {
-			return ok(
-				stored.find((row) => slot(row) === slot(selection) && row.inputHash === inputHash) ?? null
-			);
-		},
-		async latest(selection) {
-			return ok(stored.find((row) => slot(row) === slot(selection)) ?? null);
-		},
-		async save(entry) {
-			const kept = stored.filter((row) => slot(row) !== slot(entry));
-			stored.length = 0;
-			stored.push(...kept, { ...entry });
-			return ok(undefined);
-		},
-		async clear() {
-			stored.length = 0;
-			return ok(undefined);
-		},
-		rows: () => [...stored]
-	};
-}
-
 /**
- * Cached line heatmap indexes, one live entry per sport. Kept on this device only: the
- * index is derived from the tracks and too large for a backup, so it is rebuilt instead.
+ * Read access to the saved activities. `list` reads every curve of every activity, so only a
+ * page that compares all curves may use it. Production: the training reader in persistence.
  */
-export interface HeatmapLineRepository {
-	/** The index built from this exact input and version, or null. */
-	get(sport: SportId, inputHash: string): Promise<Result<StoredHeatmapLines | null>>;
-	/** This sport's live index at the current version, whatever input it was built from. */
-	latest(sport: SportId): Promise<Result<StoredHeatmapLines | null>>;
-	/** Whether any index is cached at all; false right after an update or a clear. */
-	hasAny(): Promise<Result<boolean>>;
-	/** Replace this sport's entry; other sports stay. */
-	save(entry: StoredHeatmapLines): Promise<Result<void>>;
-	/** Drop every cached index; derived data, so no confirmation is required. */
-	clear(): Promise<Result<void>>;
+export interface RecordingRepository extends Reader<Recording> {
+	/** Every activity without its curves: for lists, load, history and finding IDs. */
+	summaries(): Promise<RecordingSummary[]>;
+	/** These activities in full; an ID that is gone is left out. */
+	many(ids: readonly ID[]): Promise<Recording[]>;
 }
+/** The making of the summaries and outlines, shared with the storage that keeps them. */
+export { SUMMARY_SHAPE, summarizeRecording, type RecordingSummary } from './recording-summary';
+export { OUTLINE_SHAPE, outlineClimbs, outlinePages } from './terrain/rows';
+export type { ClimbOutline, StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
+export type { AnalysisJob } from './jobs';
 
 /**
- * The small overview the heatmap page opens with, one live row per sport. Like the line
- * index it is derived from the tracks and stays on this device, outside backups.
+ * Remembers across app starts that background analysis had nothing left to do, so a start
+ * need not compare every activity with its jobs. Any write to an activity, a track or a job
+ * ends that state. `version` names the analysis code that settled it.
+ */
+export interface AnalysisSettled {
+	holds(version: string): Promise<boolean>;
+	/** Call before looking for work; the result remembers the state unless a write came since. */
+	watch(): (version: string) => Promise<void>;
+}
+export type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
+/** Id builders shared with the storage adapter, so keys can never drift. */
+export { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
+
+/**
+ * The small overview the heatmap page opens with, one live row per sport, and its street
+ * detail in pieces. Derived from the tracks, so it stays on this device, outside backups.
  */
 export interface HeatmapOverviewRepository {
 	/** Whether the overview for this exact input and version is stored; reads no row. */
@@ -119,11 +80,14 @@ export interface HeatmapOverviewRepository {
 	latest(sport: SportId): Promise<Result<StoredHeatmapOverview | null>>;
 	/** The sports with an overview at the current version, read from the keys alone. */
 	sports(): Promise<Result<readonly SportId[]>>;
-	/** Whether any overview is stored; false right after an update or a clear. */
-	hasAny(): Promise<Result<boolean>>;
-	/** Replace this sport's row, older versions included; other sports stay. */
-	save(overview: StoredHeatmapOverview): Promise<Result<void>>;
-	/** Drop every overview; derived data, so no confirmation is required. */
+	/** One piece of an overview's street detail; null when a newer overview replaced it. */
+	detail(overviewId: string, piece: number): Promise<Result<StoredHeatmapDetail | null>>;
+	/** Replace this sport's rows in one go, older versions included; other sports stay. */
+	save(
+		overview: StoredHeatmapOverview,
+		details: readonly StoredHeatmapDetail[]
+	): Promise<Result<void>>;
+	/** Drop every overview and its detail; derived data, so no confirmation is required. */
 	clear(): Promise<Result<void>>;
 }
 
@@ -132,6 +96,7 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 	rows(): StoredHeatmapOverview[];
 } {
 	const stored = new Map<string, StoredHeatmapOverview>();
+	const pieces = new Map<string, readonly StoredHeatmapDetail[]>();
 	return {
 		async has(sport, inputHash) {
 			return ok(stored.get(sport)?.id === heatmapOverviewId(sport, inputHash));
@@ -147,44 +112,18 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 					.map((row) => row.sport)
 			);
 		},
-		async hasAny() {
-			return ok(stored.size > 0);
+		async detail(overviewId, piece) {
+			const id = heatmapDetailId(overviewId, piece);
+			return ok([...pieces.values()].flat().find((row) => row.id === id) ?? null);
 		},
-		async save(overview) {
+		async save(overview, details) {
 			stored.set(overview.sport, overview);
+			pieces.set(overview.sport, details);
 			return ok(undefined);
 		},
 		async clear() {
 			stored.clear();
-			return ok(undefined);
-		},
-		rows: () => [...stored.values()]
-	};
-}
-
-/** In-memory HeatmapLineRepository for tests: one entry per sport. */
-export function memoryHeatmapLineRepository(): HeatmapLineRepository & {
-	rows(): StoredHeatmapLines[];
-} {
-	const stored = new Map<string, StoredHeatmapLines>();
-	return {
-		async get(sport, inputHash) {
-			const row = stored.get(sport);
-			return ok(row && row.id === heatmapLinesCacheId(sport, inputHash) ? row : null);
-		},
-		async latest(sport) {
-			const row = stored.get(sport);
-			return ok(row && row.id.startsWith(heatmapLinesCacheId(sport, '')) ? row : null);
-		},
-		async hasAny() {
-			return ok(stored.size > 0);
-		},
-		async save(entry) {
-			stored.set(entry.sport, entry);
-			return ok(undefined);
-		},
-		async clear() {
-			stored.clear();
+			pieces.clear();
 			return ok(undefined);
 		},
 		rows: () => [...stored.values()]
@@ -193,6 +132,12 @@ export function memoryHeatmapLineRepository(): HeatmapLineRepository & {
 
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {
+	/** Every measured climb without its path, except one per hill: for the lists. */
+	outlines(): Promise<ClimbOutline[]>;
+	/** Every ascent of one climb group, without reading the other climbs. */
+	inGroup(groupId: ID): Promise<StoredClimb[]>;
+	/** Every climb on these tracks, without reading the other tracks' climbs. */
+	ofTracks(trackIds: readonly ID[]): Promise<StoredClimb[]>;
 	/** Every stored climb's ID, read without the climbs' paths. */
 	ids(): Promise<ID[]>;
 	/** Replace every climb row of one track in one batched write; an empty list clears them. */
@@ -317,6 +262,15 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 		async get(id) {
 			return stored.find((row) => row.id === id);
 		},
+		async outlines() {
+			return outlineClimbs(stored);
+		},
+		async inGroup(groupId) {
+			return stored.filter((row) => (row.groupId ?? row.id) === groupId);
+		},
+		async ofTracks(trackIds) {
+			return stored.filter((row) => trackIds.includes(row.trackId));
+		},
 		async ids() {
 			return stored.map((row) => row.id);
 		},
@@ -417,6 +371,14 @@ export interface SessionEffortWriter {
 export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 	/** Insert or replace the entry for its sport and date. */
 	save(entry: ThresholdEntry): Promise<Result<void>>;
+	/**
+	 * Read and rewrite several entries in one transaction, so no other save falls between. A
+	 * change that returns null leaves that entry alone. Returns how many were written.
+	 */
+	update(
+		ids: readonly ID[],
+		change: (stored: ThresholdEntry | undefined, id: ID) => ThresholdEntry | null
+	): Promise<Result<number>>;
 	/** Delete one entry; false means no such entry exists. */
 	remove(id: ID): Promise<Result<boolean>>;
 }
@@ -424,6 +386,8 @@ export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 /** Background analysis bookkeeping: one job per stored recording and track. */
 export interface AnalysisJobRepository {
 	list(): Promise<Result<AnalysisJob[]>>;
+	/** Only the pending and failed jobs, without reading the finished ones. */
+	unfinished(): Promise<Result<AnalysisJob[]>>;
 	/** Keys only, never samples or points, of what analysis covers. */
 	sources(): Promise<Result<AnalysisSources>>;
 	/** Write and delete jobs in one transaction. */

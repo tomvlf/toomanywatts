@@ -48,17 +48,36 @@
 	--color-series-4: #7a2ea5;
 	--color-series-5: #b5002a;
 	/*
-	 * Training zone hues, Z1 to Z7 (heart rate and pace 5a-5c take 5-7), the same hues as the
-	 * workout profile bands. Zone swatches always carry a text label and sit between
-	 * --color-control-border edges, so the hue is never the only cue.
+	 * Training zone hues, Z1 to Z7 (heart rate and pace 5a-5c take 5-7): the one set for every
+	 * chart, workout drawing and effort bar. Dark schemes and the ride take the lighter night set.
+	 * A zone always has its name or its height beside it, so the hue is never the only cue.
 	 */
-	--color-zone-1: #8a9bb3;
+	--color-zone-none: #7d8894;
+	--color-zone-1: #7788a1;
 	--color-zone-2: #2f86d4;
-	--color-zone-3: #45a86b;
+	--color-zone-3: #37935a;
 	--color-zone-4: #d4a72c;
-	--color-zone-5: #e07a2f;
+	--color-zone-5: #d5691c;
 	--color-zone-6: #cf4436;
 	--color-zone-7: #8f3bb0;
+	--night-zone-none: #8d98a5;
+	--night-zone-1: #98a2b9;
+	--night-zone-2: #5fa8ee;
+	--night-zone-3: #5fcf94;
+	--night-zone-4: #f3c04a;
+	--night-zone-5: #ff9350;
+	--night-zone-6: #ff6257;
+	--night-zone-7: #d17af0;
+	/*
+	 * The effort of a whole day or ride, in the color of its zone: Easy is blue, Hard is orange. A
+	 * long ride is easy, so a deeper blue. "Other" was ridden without a known effort.
+	 */
+	--color-effort-easy: var(--color-zone-2);
+	--color-effort-long: #1c5a9e;
+	--color-effort-hard: var(--color-zone-5);
+	--color-effort-other: #7d8894;
+	--color-effort-on: #14181c;
+	--color-effort-on-long: #ffffff;
 	/* Calendar heat ramp: each fill >= 3:1 on the surface, its ink >= 4.5:1 on the fill. */
 	--color-heat-0: #ffffff;
 	--color-heat-1: #6890d6;
@@ -81,12 +100,6 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* The Settings panel: a fixed dark panel in every scheme. */
-	--color-brand-bg: #16366a;
-	--color-brand-text: #ffffff;
-	--color-brand-accent: #60edd1;
-	--color-brand-on-accent: #102952;
-	--color-brand-danger: #ffb3ab;
 	/* Climb grade bands (under 3%, 3-6, 6-9, 9-12, 12-16, 16% or more), 3:1 on bg and surface. */
 	--color-grade-1: #6e6e6e;
 	--color-grade-2: #1f8a2b;
@@ -94,31 +107,18 @@
 	--color-grade-4: #c05400;
 	--color-grade-5: #d11f1f;
 	--color-grade-6: #8a0024;
-	/* Route heatmap lines, fewer to more activities; the busy end is 3:1 on bg and surface. */
-	--color-route-heat-low: #ff9a52;
-	--color-route-heat-high: #c73600;
 	/* Workout profile chart lines, AA over the zone bands. */
 	--color-target-line: #12395e;
 	--color-actual-line: #8a4d00;
 	--color-highlight: #328aff;
 	--color-highlight-soft: rgb(50 138 255 / 0.35);
 	/*
-	 * Map and sheet (/activity/[id], DESIGN.md "Map and sheet"): the page's own palette, the same
-	 * in every light scheme; the dark schemes take their surfaces from their own palette.
+	 * Map and sheet (/activity/[id], DESIGN.md "Map and sheet"): the map's land and the chart
+	 * lines, the same in every light scheme, with one dark set in schemes.css.
 	 */
-	--color-sheet-surface: #ffffff;
-	--color-sheet-ink: #14202b;
-	--color-sheet-muted: #55616d;
-	--color-sheet-line: #e0e5e9;
-	--color-sheet-soft: #f2f4f6;
-	--color-sheet-stage: #e9edf2;
-	--color-sheet-track: #e8ecef;
-	--color-sheet-grab: #b9c2ca;
 	--color-sheet-ghost: #9aa5af;
 	--color-sheet-shadow: rgb(20 32 43 / 0.2);
 	--color-sheet-veil: rgb(255 255 255 / 0.92);
-	--color-sheet-good: #0b7a5c;
-	--color-sheet-bad: #b3321c;
 	--color-sheet-power: #2b59d9;
 	--color-sheet-hr: #d42a4c;
 	--color-sheet-speed: #0b8570;
@@ -256,25 +256,181 @@
 	--poster-wall-flag: #ffe27a;
 	--poster-wall-snow-far: #ffe3d6;
 	--poster-wall-shade: #b93519;
-	/* Library page (docs/prototypes/library/base.css): its own surfaces, and effort colors with
-	   sweet spot apart. The dark values stand in schemes.css. */
-	--color-library-ink: #14212b;
-	--color-library-on-ink: #ffffff;
-	--color-library-surface: #ffffff;
-	--color-library-text: #15191d;
-	--color-library-muted: #59636c;
-	--color-library-line: #e3e7ea;
-	--color-library-soft: #f2f4f5;
-	--color-library-focus: #0b57d0;
-	--color-library-veil: rgb(10 14 20 / 0.5);
-	--color-library-zone-1: #97a6b8;
-	--color-library-zone-2: #2f86d4;
-	--color-library-zone-3: #35a06a;
-	--color-library-zone-sweet: #b2c22f;
-	--color-library-zone-4: #e8b21d;
-	--color-library-zone-5: #ee7d2b;
-	--color-library-zone-6: #d9402f;
-	--color-library-zone-7: #8f3bb0;
+	/*
+	 * The Time machine (docs/prototypes/athlete/11-compare.html): today is always coral and on the
+	 * left, the other day always teal and on the right. Then its nine places, one poster each.
+	 * Fixed in every scheme, like the bottle and the goal posters.
+	 */
+	--time-now: #ff7350;
+	--time-now-ink: #2c0b02;
+	--time-then: #123f47;
+	--time-then-ink: #ffffff;
+	--time-other: #3f8a96;
+	--time-land: #35a06a;
+	--time-flag: #e4342b;
+	--time-band-ink: #0b1620;
+	--time-band-ink-light: #ffffff;
+	--time-band-on-hardest: #ffffff;
+	--poster-ventoux-sky-1: #ffc27d;
+	--poster-ventoux-sky-2: #ffe5b8;
+	--poster-ventoux-ink: #3d1c34;
+	--poster-ventoux-road: #fff8ea;
+	--poster-ventoux-edge: #7b4263;
+	--poster-ventoux-front: #3b2057;
+	--poster-ventoux-flag: #e4342b;
+	--poster-ventoux-sun: #fff3d6;
+	--poster-ventoux-hill-1: #f3a784;
+	--poster-ventoux-hill-2: #dc8580;
+	--poster-ventoux-face: #b56a86;
+	--poster-ventoux-shade: rgb(93 44 88 / 0.38);
+	--poster-ventoux-stone: #f6e6d8;
+	--poster-ventoux-ground: #9a5378;
+	--poster-ventoux-tree: #6b3563;
+	--poster-ventoux-wall: #d9b9b4;
+	--poster-ventoux-near: #5b2f7c;
+	--poster-ventoux-lavender-1: #7341a0;
+	--poster-ventoux-lavender-2: #8a55b1;
+	--poster-alpe-sky-1: #2b62b8;
+	--poster-alpe-sky-2: #6aa3e0;
+	--poster-alpe-ink: #ffffff;
+	--poster-alpe-road: #ffe08a;
+	--poster-alpe-edge: #1f5a4a;
+	--poster-alpe-front: #0f3331;
+	--poster-alpe-flag: #ff7a2f;
+	--poster-alpe-far-1: #7b9fd3;
+	--poster-alpe-far-2: #8fb1de;
+	--poster-alpe-mid: #4a76b5;
+	--poster-alpe-face: #4fa07a;
+	--poster-alpe-shade: rgb(18 63 61 / 0.38);
+	--poster-alpe-ground-1: #3f8d6c;
+	--poster-alpe-ground-2: #2f775d;
+	--poster-alpe-wood: #8a5138;
+	--poster-alpe-near: #184a43;
+	--poster-galibier-sky-1: #57408f;
+	--poster-galibier-sky-2: #ff9f8c;
+	--poster-galibier-ink: #ffffff;
+	--poster-galibier-road: #ffe9c9;
+	--poster-galibier-edge: #2c2a5e;
+	--poster-galibier-front: #1d1b41;
+	--poster-galibier-flag: #ffcf4a;
+	--poster-galibier-far-1: #a5659b;
+	--poster-galibier-far-2: #b8709f;
+	--poster-galibier-glow: #ffd9cf;
+	--poster-galibier-mid: #7d528f;
+	--poster-galibier-face: #5c5796;
+	--poster-galibier-shade: rgb(29 27 65 / 0.38);
+	--poster-galibier-snow: #fff4f0;
+	--poster-galibier-patch: #d9cfe8;
+	--poster-galibier-ground: #4a4583;
+	--poster-huy-sky-1: #ffd98a;
+	--poster-huy-sky-2: #fff0c9;
+	--poster-huy-ink: #45190f;
+	--poster-huy-road: #fff7e6;
+	--poster-huy-edge: #8e4a2a;
+	--poster-huy-front: #4a1d1a;
+	--poster-huy-flag: #e4342b;
+	--poster-huy-hill-1: #f3b765;
+	--poster-huy-hill-2: #e39a4d;
+	--poster-huy-face: #d17d3b;
+	--poster-huy-shade: rgb(122 47 34 / 0.38);
+	--poster-huy-ground-1: #bd6733;
+	--poster-huy-ground-2: #a5522f;
+	--poster-huy-tree-1: #8e3b26;
+	--poster-huy-tree-2: #e8a13a;
+	--poster-huy-brick: #b8472f;
+	--poster-huy-plaster: #f1d9b5;
+	--poster-huy-roof: #5e2320;
+	--poster-huy-light: #ffe7a8;
+	--poster-huy-tower: #e6c79c;
+	--poster-huy-near: #6e2a22;
+	--poster-flat-sky-1: #8fd0ee;
+	--poster-flat-sky-2: #dcf3fb;
+	--poster-flat-ink: #0c2a3a;
+	--poster-flat-road: #46505a;
+	--poster-flat-edge: #ffffff;
+	--poster-flat-front: #23543d;
+	--poster-flat-flag: #e8483f;
+	--poster-flat-sun: #fff8d6;
+	--poster-flat-far: #5f9f6d;
+	--poster-flat-field-1: #f2c744;
+	--poster-flat-field-2: #85bc58;
+	--poster-flat-field-3: #ef6f6c;
+	--poster-flat-field-4: #64a24d;
+	--poster-flat-field-5: #f7a1b5;
+	--poster-flat-ditch: rgb(255 255 255 / 0.5);
+	--poster-flat-near: #2f6b4a;
+	--poster-flat-mill: #8a4b38;
+	--poster-flat-cap: #4b2f27;
+	--poster-flat-sail: #fff8ea;
+	--poster-five-sky-1: #bfe9d2;
+	--poster-five-sky-2: #eefadf;
+	--poster-five-ink: #0d3b2c;
+	--poster-five-road: #fff6df;
+	--poster-five-edge: #3f9360;
+	--poster-five-front: #174a35;
+	--poster-five-flag: #e8483f;
+	--poster-five-sun: #fffbe2;
+	--poster-five-far: #9ed8ae;
+	--poster-five-bush: #7fc596;
+	--poster-five-ground-1: #8fd081;
+	--poster-five-ground-2: #74bf73;
+	--poster-five-ground-3: #58a865;
+	--poster-five-water: #8fd3ee;
+	--poster-five-glint: #c6ecfa;
+	--poster-five-tree-1: #2f7d52;
+	--poster-five-tree-2: #f0a63c;
+	--poster-five-trunk: #6b4a35;
+	--poster-five-near: #236246;
+	--poster-ten-sky-1: #a9dcd6;
+	--poster-ten-sky-2: #ecf7ea;
+	--poster-ten-ink: #0d3a33;
+	--poster-ten-road: #fff6df;
+	--poster-ten-edge: #0f5a52;
+	--poster-ten-front: #0b3f3a;
+	--poster-ten-flag: #ffcf4a;
+	--poster-ten-city-1: #8accb9;
+	--poster-ten-city-2: #6db8a5;
+	--poster-ten-water: #3d9f94;
+	--poster-ten-glint: #7cc9bf;
+	--poster-ten-ground-1: #2b8478;
+	--poster-ten-ground-2: #1f7468;
+	--poster-ten-ground-3: #16625a;
+	--poster-ten-tree: #4fae8f;
+	--poster-ten-cable: #e8674a;
+	--poster-ten-bridge: #c94f38;
+	--poster-ten-near: #0f4f49;
+	--poster-halfway-sky-1: #ffab9c;
+	--poster-halfway-sky-2: #ffe3c4;
+	--poster-halfway-ink: #4a1420;
+	--poster-halfway-road: #fff6df;
+	--poster-halfway-edge: #b9695a;
+	--poster-halfway-front: #4a1a30;
+	--poster-halfway-flag: #e8483f;
+	--poster-halfway-sun: #ffe27a;
+	--poster-halfway-sea: #2a93aa;
+	--poster-halfway-sand: #fff0cf;
+	--poster-halfway-ground-1: #e99b78;
+	--poster-halfway-ground-2: #d57d68;
+	--poster-halfway-ground-3: #b65c5c;
+	--poster-halfway-tree-1: #7a2c3e;
+	--poster-halfway-tree-2: #2f7f7c;
+	--poster-halfway-near: #6b2742;
+	--poster-city-sky-1: #ff9f7a;
+	--poster-city-sky-2: #ffdca8;
+	--poster-city-ink: #3a1230;
+	--poster-city-road: #fff1d2;
+	--poster-city-edge: #8a3f74;
+	--poster-city-front: #2e1440;
+	--poster-city-flag: #e4342b;
+	--poster-city-far-1: #e27480;
+	--poster-city-far-2: #ee8579;
+	--poster-city-block: #a84b7c;
+	--poster-city-window: #ffd98a;
+	--poster-city-ground-1: #733369;
+	--poster-city-ground-2: #5a285a;
+	--poster-city-tree: #c4587a;
+	--poster-city-near: #401f4f;
+
 	/*
 	 * Athlete page "The bottle" (docs/prototypes/athlete/9-the-bottle.html): the hero's own
 	 * world, fixed in every scheme like the goal posters. Ink is the text on the hero and over
@@ -363,14 +519,6 @@
 	--color-record-me: #1c5ee0;
 	--color-record-shade: rgb(10 16 24 / 0.35);
 	--color-record-veil: rgb(10 16 24 / 0.5);
-	--color-record-zone-0: #a99bb4;
-	--color-record-zone-1: #9d8fb5;
-	--color-record-zone-2: #5fa8ee;
-	--color-record-zone-3: #5fcf94;
-	--color-record-zone-4: #f3c04a;
-	--color-record-zone-5: #ff9350;
-	--color-record-zone-6: #ff6257;
-	--color-record-zone-7: #d17af0;
 	--color-record-road-1: #5fcf94;
 	--color-record-road-2: #f3c04a;
 	--color-record-road-3: #ff9350;
@@ -382,9 +530,12 @@
 	background: Canvas;
 }
 :root {
+	/* The app's one typeface: nothing below sets another (tests/agentic/one-frame.test.ts). */
 	font:
-		100%/1.55 system-ui,
+		100%/1.55 'Figtree Variable',
+		system-ui,
 		sans-serif;
+	font-variant-numeric: tabular-nums;
 	color: var(--color-text);
 	background: var(--color-bg);
 }
@@ -401,7 +552,24 @@ h2 {
 	padding-inline: clamp(1rem, 3vw, 2.5rem);
 }
 :root {
-	--sidebar-width: 15rem;
+	/* The rail with the five tabs; the full sidebar from 1100 px (AppNav.svelte). */
+	--sidebar-width: calc(4.5rem + env(safe-area-inset-left));
+	/* The switch above a page (PageSwitch.svelte), where there is one. */
+	--switch-height: 0rem;
+}
+@media (min-width: 1100px) {
+	:root {
+		--sidebar-width: 15rem;
+	}
+}
+@media (max-width: 1099px) {
+	:root:has(.page-switch) {
+		--switch-height: 3.25rem;
+		scroll-padding-top: var(--switch-height);
+	}
+	.page-switch + main.wrap:not(.bleed) {
+		padding-top: 0.75rem;
+	}
 }
 .skip-link {
 	position: absolute;
@@ -468,13 +636,16 @@ input {
 	font: inherit;
 	border: 1px solid var(--color-control-border);
 	padding: 0.6rem 0.9rem;
-	border-radius: 0.45rem;
+	border-radius: 0.75rem;
 	max-width: 100%;
 	box-sizing: border-box;
 }
-select {
+select,
+input {
 	background: var(--color-surface);
 	color: inherit;
+}
+select {
 	min-height: 44px;
 }
 .training-fields {
@@ -512,8 +683,44 @@ button {
 	background: var(--action);
 	color: var(--color-on-action);
 	cursor: pointer;
-	font-weight: bold;
+	font-weight: 700;
 	border-color: transparent;
+	border-radius: 99px;
+}
+/* The main button (DESIGN.md "Shapes"), one per screen, and the quiet one beside it. */
+.go {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 54px;
+	padding: 0 1.5rem;
+	border: 0;
+	border-radius: 99px;
+	background: var(--action);
+	color: var(--color-on-action);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	white-space: nowrap;
+	text-decoration: none;
+	cursor: pointer;
+}
+.go:hover {
+	text-decoration: none;
+}
+.go.quiet {
+	background: var(--color-surface-sunken);
+	color: var(--color-text);
+}
+/* On a picture the main button is white. */
+.go.on-art {
+	background: var(--poster-paper);
+	color: var(--poster-ink);
+}
+.go:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 main.wrap:focus {
 	outline: none;
@@ -527,8 +734,8 @@ main.wrap:focus {
 	padding-block: 0.5rem 1rem;
 }
 /*
- * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar, or between
- * the top bar and the tab bar on phones. App notices keep their own height above it; when they
+ * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar or rail, or
+ * above the tab bar on phones. App notices keep their own height above it; when they
  * leave less than the page needs, it scrolls.
  */
 :root:has(main.bleed) body > div {
@@ -566,9 +773,6 @@ main.bleed > .record {
 main.bleed > .lib {
 	flex: 1 0 auto;
 	margin-inline: 0;
-}
-:root:has(main.bleed > .lib) .topbar {
-	display: none;
 }
 /* Room below the content for the phone tab bar. */
 @media (max-width: 699px) {

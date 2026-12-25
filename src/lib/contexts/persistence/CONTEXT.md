@@ -6,7 +6,11 @@
 
 **Connection**: each tab (and each worker) shares one `tmw` connection through `withTrainingDB`, opened on first use. It closes when another tab upgrades or deletes the database and reopens on next use; a failed open is not cached. When an older tab will not let go, `onUpgradeBlocked` fires and the shell says to close the other tabs instead of waiting silently.
 
-**Local-only store**: `riding.checkpoints` holds slices of rides still recording (`riding-004`). It is not training data until the ride is saved, so backups, restores and snapshots skip it (`localOnlyStores`); the erase clears it with every other store. Its writes take the storage write lock. `analysis.heatmapLines` (`analysis-010`) and `analysis.heatmapMaps` (`analysis-015`) are local-only too: derived from the tracks and rebuilt in the background. A restore replaces the tracks, so it clears both in the same transaction.
+**Shared rows**: whole-store reads of recordings, climbs, named attempts, jobs and thresholds go through `sharedRows`: every query gets the same rows, read once, until a write to that store in any tab or 60 s unused. Rows are shared, so never change one. `watchWrites` wraps the connection's `transaction`, so new repositories, restore and erase announce their writes by themselves; other tabs get store names only, never rows. `AnalysisSettled` uses the same signal to remember, under the `tmw:analysis-settled` localStorage key, that background analysis had nothing left to do.
+
+**Local-only store**: `riding.checkpoints` holds slices of rides still recording (`riding-004`). It is not training data until the ride is saved, so backups, restores and snapshots skip it (`localOnlyStores`); the erase clears it with every other store. Its writes take the storage write lock. `analysis.heatmapLines` (`analysis-010`, no longer filled) and `analysis.heatmapMaps` (`analysis-015`) are local-only too: derived from the tracks, the maps rebuilt in the background. So is `analysis.digests`, see below. A restore replaces the tracks, so it clears both in the same transaction.
+
+**Digests**: `analysis.digests` (`analysis-017`, local-only) holds what pages list: activity summaries without curves, one row per UTC month, and every measured climb without its path except one per hill. `RecordingRepository.summaries()` and `ClimbRepository.outlines()` read them. A writer of `analysis.recordings` calls `keepSummaries` (or `dropSummaries`) in its own transaction, a writer of `analysis.climbs` calls `dropOutlines`; `digests.test.ts` fails for one that does not. A digest with another shape number, or whose row count differs from the original store, is not used: the page reads the original rows and the digest is made again in the background, 100 rows per task. Raise `SUMMARY_SHAPE` or `OUTLINE_SHAPE` when the fields change. A restore clears them.
 
 **Backup**: a local gzip JSON v3 file containing all IndexedDB stores except local-only ones in one consistent read, with snapshots represented as base64 and migrations included as metadata. The file can contain private training, GPS, and chat data. It never reads localStorage and drops named credential fields from IndexedDB records. The `device` field is the literal `browser`, not a device identifier.
 
@@ -20,9 +24,11 @@ restore of a file from before the split stores its inline samples apart as well.
 `analysis-008` (v20) clears `analysis.segments` and deletes the `terrain:` job keys without
 reading rows, so the analysis queue rebuilds the segment ledger after the matching fix.
 `analysis-009` (v21) also clears `analysis.climbs`, so climbs are grouped again by their own
-paths instead of by the whole-ride segment they lay on.
+paths instead of by the whole-ride segment they lay on. `analysis-016` (v33) clears the same
+three again for the December 2026 detection and grouping rules. `analysis-017` (v34) adds the
+digests store and an index on job state, so the pending notice reads no finished job.
 
-**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker.
+**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackupJson` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 
 **Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. Both the file and decoded JSON are capped at 1 GiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.
 

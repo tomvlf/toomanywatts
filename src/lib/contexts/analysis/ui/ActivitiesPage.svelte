@@ -50,7 +50,6 @@
 	import PeriodHead from './activities/PeriodHead.svelte';
 	import SearchDialog from './activities/SearchDialog.svelte';
 	import TimeRail from './activities/TimeRail.svelte';
-	import '@fontsource-variable/figtree';
 
 	/**
 	 * Every activity as "Blocks and rail" (DESIGN.md): week, month and year totals that are also
@@ -58,7 +57,6 @@
 	 * One day decides all of it. Reads stored summaries only.
 	 */
 	const UNITS: readonly Unit[] = ['week', 'month', 'year'];
-	const locale = navigator.language;
 	let today = $state(localDay(Date.now()));
 
 	const { searchParams: address } = page.url;
@@ -120,8 +118,8 @@
 			const minutes = time.sum === null ? null : time.sum / 60;
 			return {
 				unit,
-				name: periodName(around, today, locale),
-				time: formatTimePartial(activities ? minutes : 0, time.missing, locale)
+				name: periodName(around, today),
+				time: formatTimePartial(activities ? minutes : 0, time.missing)
 			};
 		})
 	);
@@ -136,13 +134,12 @@
 			return {
 				start,
 				count,
-				label: columnLabel(period.unit, span.from, wide, locale),
+				label: columnLabel(period.unit, span.from, wide),
 				name: blockButtonName(
 					period.unit,
 					span.from,
 					span.to,
-					there.length && !measured.length ? null : minutes,
-					locale
+					there.length && !measured.length ? null : minutes
 				),
 				now: today >= span.from && today <= span.to,
 				empty: !there.length,
@@ -208,7 +205,7 @@
 	/** Say where a button or the rail went; scrolling stays silent. */
 	function say() {
 		const { time } = totals[UNITS.indexOf(view.unit)];
-		said = `${periodTitle(period, today, locale)}, ${time.label}`;
+		said = `${periodTitle(period, today)}, ${time.label}`;
 	}
 	function step(by: -1 | 1) {
 		const { to } = stepPeriod(period, by);
@@ -224,8 +221,10 @@
 		const next = zoomIn(view, middle, today);
 		if (next) return go(next);
 		const there = inside.filter((item) => item.day === middle.from && !item.simulated);
-		if (there.length > 1) open('day', middle.from);
-		else void goto(resolve('/activity/[id]', { id: there[0].id }));
+		if (there.length > 1) {
+			dayDialogDay = middle.from;
+			dayOpen = true;
+		} else void goto(resolve('/activity/[id]', { id: there[0].id }));
 	}
 	function toggle(sport: string) {
 		if (!view.hold && place.top >= 8) view = { ...view, hold: true };
@@ -233,26 +232,19 @@
 		void (place.top < 8 ? log?.restore(0) : log?.goTo(view.day));
 	}
 
-	// Dialogs are steps in the history, so Back closes them and coming back reopens them.
-	const sheet = $derived(status === 'ready' ? page.state.activitiesSheet : undefined);
-	const close = () => history.back();
-	function open(activitiesSheet: App.PageState['activitiesSheet'], activitiesDay?: CalendarDay) {
-		restored = true;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
-		void goto('', { shallow: true, state: { activitiesSheet, activitiesDay } });
-	}
+	// Dialogs are the app's one sheet; Back closes them (the layout's closeSheetOnBack).
+	let searchOpen = $state(false);
+	let numbersOpen = $state(false);
+	let dayOpen = $state(false);
+	let dayDialogDay = $state<CalendarDay>(localDay(Date.now()));
 
 	// Coming back to the page shows the same place in it, once the activities are there.
 	type Kept = { view: View; top: number; hidden: string[]; search: Search };
-	let restored = false;
 	let waiting: number | null = null;
 	snapshot({
 		id: 'activities',
 		capture: (): Kept => ({ view, top: place.top, hidden: [...hidden], search }),
 		restore: (kept: Kept) => {
-			// Closing a dialog comes by here too; then the page is as the reader left it.
-			if (restored) return;
-			restored = true;
 			view = kept.view;
 			for (const sport of kept.hidden) hidden.add(sport);
 			search = kept.search;
@@ -276,7 +268,6 @@
 		if (view.day !== today) parts.push(`day=${view.day}`);
 		if (columns.length !== DEFAULT_COLUMNS.length) parts.push(`cols=${columns.join(',')}`);
 		const text = parts.length ? `?${parts.join('&')}` : '';
-		if (page.state.activitiesSheet) return;
 		timer = setTimeout(() => {
 			if (text !== location.search) {
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved route carries the query
@@ -375,7 +366,7 @@
 				<PeriodHead
 					unit={view.unit}
 					{totals}
-					summary={summaryParts(summaryOf(period).totals, locale)}
+					summary={summaryParts(summaryOf(period).totals)}
 					earlier={days.length > 0 && period.from > days[days.length - 1].day}
 					later={period.to < end}
 					show={(unit) => {
@@ -383,8 +374,8 @@
 						say();
 					}}
 					{step}
-					search={() => open('search')}
-					numbers={() => open('numbers')}
+					search={() => (searchOpen = true)}
+					numbers={() => (numbersOpen = true)}
 				/>
 				<div class="stage" bind:clientHeight={left}>
 					<div class="ground" style:height="{stage + LABELS}px">
@@ -396,7 +387,6 @@
 							{full}
 							{here}
 							itemOf={(id) => byId.get(id)}
-							{locale}
 							pick={closer}
 						/>
 					</div>
@@ -411,7 +401,6 @@
 					{lead}
 					{edge}
 					{today}
-					{locale}
 					before={aboveList}
 					onmove={moved}
 					onreader={() => {
@@ -425,7 +414,6 @@
 						minutes={minutesByMonth}
 						shown={period}
 						day={view.day}
-						{locale}
 						pick={(month) => go({ day: railDay(month, view.unit, today) })}
 					/>
 				{/if}
@@ -436,29 +424,27 @@
 	{/if}
 </div>
 
-{#if sheet === 'search'}
-	<SearchDialog {items} bind:search bind:columns {wide} {locale} {close} />
-{:else if sheet === 'numbers'}
-	{#await import('./activities/NumbersDialog.svelte') then { default: NumbersDialog }}
-		<NumbersDialog
-			{period}
-			summary={summaryOf(period)}
-			items={dated}
-			day={view.day}
-			{today}
-			{locale}
-			{close}
-			open={(unit, day) => {
-				const { to } = periodAt(unit, day);
-				go({ unit, day: today >= day && today <= to ? today : to });
-				close();
-			}}
-		/>
-	{/await}
-{:else if sheet === 'day' && page.state.activitiesDay}
-	{@const day = page.state.activitiesDay}
-	<DayDialog {day} items={dated.slice(...rangeOf(days, { from: day, to: day }))} {locale} {close} />
-{/if}
+<SearchDialog {items} bind:search bind:columns {wide} bind:open={searchOpen} />
+{#await import('./activities/NumbersDialog.svelte') then { default: NumbersDialog }}
+	<NumbersDialog
+		{period}
+		summary={summaryOf(period)}
+		items={dated}
+		day={view.day}
+		{today}
+		bind:open={numbersOpen}
+		show={(unit, day) => {
+			const { to } = periodAt(unit, day);
+			go({ unit, day: today >= day && today <= to ? today : to });
+			numbersOpen = false;
+		}}
+	/>
+{/await}
+<DayDialog
+	day={dayDialogDay}
+	items={dated.slice(...rangeOf(days, { from: dayDialogDay, to: dayDialogDay }))}
+	bind:open={dayOpen}
+/>
 
 <style>
 	.activities-page {
@@ -467,7 +453,6 @@
 		container: activities / inline-size;
 		background: var(--color-surface);
 		color: var(--color-text-strong);
-		font-family: 'Figtree Variable', system-ui, sans-serif;
 	}
 	.message {
 		padding: 1rem var(--pad);

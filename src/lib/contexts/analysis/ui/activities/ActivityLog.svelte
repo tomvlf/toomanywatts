@@ -27,7 +27,6 @@
 		lead,
 		edge,
 		today,
-		locale,
 		before,
 		onmove,
 		onreader
@@ -41,7 +40,6 @@
 		lead: number;
 		edge: number;
 		today: CalendarDay;
-		locale: string;
 		/** What scrolls along above the first month. */
 		before: Snippet;
 		/** After every movement: how far, and the first and last activity on screen. */
@@ -167,11 +165,11 @@
 			aria-labelledby="activities-{box.month}"
 			bind:this={sections[index]}
 		>
-			<h2 id="activities-{box.month}">{monthTitle(box.month, today, locale)}</h2>
+			<h2 id="activities-{box.month}">{monthTitle(box.month, today)}</h2>
 			{#if filled.has(box.month)}
 				<ul>
 					{#each items.slice(box.first, box.first + box.count) as item, row (item.id)}
-						<li><ActivityRow {item} day={days[box.first + row].day} {locale} /></li>
+						<li><ActivityRow {item} day={days[box.first + row].day} /></li>
 					{/each}
 				</ul>
 			{/if}
@@ -184,7 +182,7 @@
 			<h2 id="activities-undated">No date</h2>
 			<ul>
 				{#each undated as item (item.id)}
-					<li><ActivityRow {item} day={null} {locale} /></li>
+					<li><ActivityRow {item} day={null} /></li>
 				{/each}
 			</ul>
 		</section>

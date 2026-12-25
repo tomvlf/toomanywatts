@@ -27,23 +27,21 @@
 	let {
 		item,
 		day,
-		locale,
 		as = 'log'
 	}: {
 		item: ActivityListItemDto;
 		/** Its local day; null when the activity has no date. */
 		day: CalendarDay | null;
-		locale: string;
 		as?: 'log' | 'dated' | 'day';
 	} = $props();
 
 	const km = $derived(item.distanceM === null ? null : item.distanceM / 1000);
 	const minutes = $derived(activityMinutes(item));
-	const time = $derived(formatTime(minutes, locale));
+	const time = $derived(formatTime(minutes));
 	/** Under the title: what the value on the right does not say already. */
 	const more = $derived(
 		[
-			...(as === 'dated' ? [day ? dayShort(day, locale) : 'No date'] : []),
+			...(as === 'dated' ? [day ? dayShort(day) : 'No date'] : []),
 			km === null ? item.kindLabel : time
 		].join(', ')
 	);
@@ -56,7 +54,7 @@
 <a class="row" class:log={as === 'log'} href={resolve('/activity/[id]', { id: item.id })}>
 	{#if as === 'log'}
 		<span class="day">
-			{#if day}<b>{Number(day.slice(8))}</b><small>{weekdayShort(day, locale)}</small>{/if}
+			{#if day}<b>{Number(day.slice(8))}</b><small>{weekdayShort(day)}</small>{/if}
 		</span>
 	{/if}
 	<span class="tile" data-sport={sportColor(item.sport)}>
@@ -69,12 +67,12 @@
 			<span class="more">{more}</span>
 		</small>
 	</span>
-	<span class="value">{mainValue(km, minutes, locale)}</span>
+	<span class="value">{mainValue(km, minutes)}</span>
 	{#if as === 'log'}
-		{@render cell('Distance', formatDistance(km, locale), 'distance')}
+		{@render cell('Distance', formatDistance(km), 'distance')}
 		{@render cell('Time', time, 'time')}
-		{@render cell('Climbing', formatUp(item.elevationGainM, locale), 'climbing')}
-		{@render cell('Speed', formatSpeed(item.sport, item.avgSpeedKmh, locale), 'speed')}
+		{@render cell('Climbing', formatUp(item.elevationGainM), 'climbing')}
+		{@render cell('Speed', formatSpeed(item.sport, item.avgSpeedKmh), 'speed')}
 		{@render cell('Heart rate', item.avgHr === null ? '--' : String(Math.round(item.avgHr)), 'hr')}
 		{@render cell(
 			'Power',

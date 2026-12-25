@@ -1,445 +1,650 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { plannedWorkoutReader } from '$lib/planned-workout';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application, integrations } from '$lib/composition';
+	import { onMount, tick } from 'svelte';
+	import { application, bus, integrations } from '$lib/composition';
 	import IntervalsCalendarBar from '$lib/contexts/integrations/ui/IntervalsCalendarBar.svelte';
-	import IntervalsPlannedWeek from '$lib/contexts/integrations/ui/IntervalsPlannedWeek.svelte';
-	import type { PlannedView } from '$lib/contexts/integrations/application/dto';
-	import type { Result } from '$lib/shared-kernel/types';
-	import type {
-		PlanCalendarDay,
-		PlanCalendarDto,
-		PlanCalendarSession
-	} from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import PlanWeek from '$lib/contexts/coaching/ui/PlanWeek.svelte';
-	import PlanMonth from '$lib/contexts/coaching/ui/PlanMonth.svelte';
-	import WorkoutTile from '$lib/contexts/workouts/ui/WorkoutTile.svelte';
-	import { workoutProfile } from '$lib/contexts/workouts/module';
-	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
+	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import {
-		isoWeek,
+		calendarMonth,
+		type CalendarItem,
+		type CalendarWeekView,
+		type ElsewhereItem
+	} from '$lib/contexts/coaching/application/queries/calendar-month';
+	import { kindLabel } from '$lib/contexts/coaching/application/queries/coach-road';
+	import {
 		mondayOf,
-		shiftDay
+		shiftDay,
+		type PlanCalendarDto
 	} from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import { getSport } from '$lib/shared-kernel/sports';
+	import {
+		ruleWords,
+		type MoveDayView
+	} from '$lib/contexts/coaching/application/queries/move-days';
+	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
+	import { sportLabel } from '$lib/contexts/coaching/application/dto';
+	import type {
+		AthleteChange,
+		ChangePlanByHandResult,
+		HandChange
+	} from '$lib/contexts/coaching/application/use-cases/ChangePlanByHand';
+	import CalendarPage from '$lib/contexts/coaching/ui/calendar/CalendarPage.svelte';
+	import type { DragHandlers } from '$lib/contexts/coaching/ui/calendar/drag.svelte';
+	import { weekdayLong } from '$lib/contexts/coaching/ui/calendar/format';
+	import { monthOf } from '$lib/contexts/coaching/ui/month-grid';
+	import type { Result } from '$lib/shared-kernel/types';
+	import { readPlan, type TodayPlan } from '../today';
 
 	/**
-	 * The plan's week or month: planned sessions with their status and workout, done activities
-	 * and a planned-against-done week column, from the same read model as Coach and Home.
-	 * The month view is the default; `?month=YYYY-MM` opens a month, `?week=YYYY-MM-DD` a week.
+	 * The calendar page. /calendar opens this month with today chosen, ?day= that day and its
+	 * month, ?month= that month with today still chosen, ?week= (old links) that Monday.
+	 * Anything invalid opens as without it. The address follows with replace and shallow.
+	 * "Today" is always the read model's own day, never the browser's date.
 	 */
-	const pad = (n: number) => String(n).padStart(2, '0');
-	const thisMonth = () => {
-		const now = new Date(Date.now());
-		return `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}`;
-	};
-	const thisWeek = () => mondayOf(new Date(Date.now()).toISOString().slice(0, 10));
-	const askedMonth = page.url.searchParams.get('month') ?? '';
-	const askedWeek = page.url.searchParams.get('week') ?? '';
-	const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth);
-	const validWeek =
-		/^\d{4}-\d{2}-\d{2}$/.test(askedWeek) && !Number.isNaN(Date.parse(`${askedWeek}T00:00:00Z`));
-	let view = $state<'week' | 'month'>(validWeek && !validMonth ? 'week' : 'month');
-	let month = $state(validMonth ? askedMonth : thisMonth());
-	let weekStart = $state(validWeek ? mondayOf(askedWeek) : thisWeek());
-	/** The shown period as one key, so a late read for another period is dropped. */
-	const period = $derived(view === 'week' ? `week:${weekStart}` : `month:${month}`);
-	let calendar = $state<Result<PlanCalendarDto> | null>(null);
-	let launchError = $state('');
-	// A plain cache, not state: it is filled while the weeks render, and its promises are
-	// awaited in the markup, so writing it must not count as a state change during render.
-	const workouts: Record<
-		string,
-		Promise<{ title: string | null; profile: WorkoutProfileDto | null }>
-	> = {};
 
-	const bounds = (value: string) => {
-		const [year, number] = value.split('-').map(Number);
-		const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
-		return [`${value}-01`, `${value}-${pad(last)}`] as const;
-	};
-	const shift = (value: string, by: number) => {
-		const [year, number] = value.split('-').map(Number);
-		const date = new Date(Date.UTC(year, number - 1 + by, 1));
-		return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}`;
-	};
-	const longDay = (day: string, year = false) =>
-		new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			...(year ? { year: 'numeric' } : {}),
-			timeZone: 'UTC'
-		});
-	const title = $derived(
-		view === 'week'
-			? `Week ${isoWeek(weekStart)}`
-			: new Date(`${month}-15T12:00:00Z`).toLocaleDateString(undefined, {
-					month: 'long',
-					year: 'numeric',
-					timeZone: 'UTC'
-				})
-	);
-	const subtitle = $derived(
-		view === 'week' ? `${longDay(weekStart)} – ${longDay(shiftDay(weekStart, 6), true)}` : ''
-	);
-	const weekHeading = (start: string) =>
-		`Week ${isoWeek(start)}: ${longDay(start)} – ${longDay(shiftDay(start, 6))}`;
-	/** The shown days, inclusive. */
-	const range = (key: string) => {
-		const [kind, value] = key.split(':') as ['week' | 'month', string];
-		return kind === 'week' ? ([value, shiftDay(value, 6)] as const) : bounds(value);
-	};
+	// The address, read once: a shallow replace must not reopen the page.
+	const params = page.url.searchParams;
+	const isDay = (value: string | null): value is string =>
+		value != null &&
+		/^\d{4}-\d{2}-\d{2}$/.test(value) &&
+		!Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+	const isMonth = (value: string | null): value is string =>
+		value != null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+	const askedDay = params.get('day');
+	const askedWeek = params.get('week');
+	const initialDay = isDay(askedDay) ? askedDay : isDay(askedWeek) ? askedWeek : null;
+	const askedMonth = params.get('month');
+	const initialMonth = isMonth(askedMonth)
+		? askedMonth
+		: initialDay != null
+			? monthOf(initialDay)
+			: null;
 
-	async function load(key: string) {
-		calendar = null;
-		const [from, to] = range(key);
-		try {
-			const result = await (await application()).planCalendar(from, to);
-			if (key === period) calendar = result;
-		} catch (error) {
-			if (key === period) calendar = { ok: false, error: String(error) };
-		}
-	}
-	const getSportLabel = (id: string) => {
-		const sport = getSport(id);
-		return sport.ok ? sport.value.label : id;
-	};
-	$effect(() => {
-		void load(period);
-	});
-	let unlinkError = $state<string | null>(null);
-	/** Reopen a session the coach paired by day; the pair is never made again. */
-	async function unlink(planId: string, sessionId: string) {
-		unlinkError = null;
-		try {
-			const result = await (await application()).unlinkSessionMatch(planId, sessionId);
-			if (!result.ok) unlinkError = result.error;
-			else void load(period);
-		} catch (error) {
-			unlinkError = String(error);
-		}
-	}
-
-	/**
-	 * Intervals.icu's planned workouts, read-only and only when this browser is connected.
-	 * Opening the calendar reads the copy on this device; only the refresh button asks
-	 * Intervals.icu. `connected` stays false (and the bar hidden) without a link.
-	 */
+	/** The shown month; null until the first read says what today is. */
+	let month = $state<string | null>(initialMonth);
+	/** The month the newest load is for; the old month stays on screen until it arrives. */
+	let requested = $state<string | null>(initialMonth);
+	let chosen = $state<string | null>(initialDay);
+	let calendar = $state<PlanCalendarDto | null>(null);
+	let loadError = $state<string | null>(null);
+	let todayRead = $state<Result<TodayPlan> | null>(null);
 	let connected = $state(false);
-	let planned = $state<PlannedView | null>(null);
 	let online = $state(globalThis.navigator?.onLine !== false);
-	const plannedRange = (key: string) => {
-		// A month's weeks can start up to six days before it and end six days after it.
-		const [from, to] = range(key);
-		return [shiftDay(from, -6), shiftDay(to, 6)] as const;
+	/** When the Intervals.icu copy on this device was fetched; null when there is none. */
+	let intervalsFetchedAt = $state<number | null>(null);
+	let elsewhere = $state<readonly ElsewhereItem[]>([]);
+	/** Whether nothing was ever recorded; read only when the shown month is empty and planless. */
+	let activitiesEmpty = $state<boolean | null>(null);
+	let launchError = $state('');
+	// Changing the plan: one save at a time, its message, and the sheets that ask for it.
+	let saving = $state(false);
+	let message = $state<{ text: string; undo: AthleteChange | null } | null>(null);
+	let changeError = $state<string | null>(null);
+	let moveOpen = $state(false);
+	let moveTitle = $state('');
+	let moveDaysView = $state<readonly MoveDayView[] | null>(null);
+	let moveSessionId = $state<string | null>(null);
+	let addOpen = $state(false);
+	let addDay = $state('');
+	let addRows = $state<readonly QuickWorkout[] | null>(null);
+	/** The bars that changed, named for one view transition only. */
+	let glide = $state<readonly string[]>([]);
+	let focusRequest = $state<{ day: string; n: number } | null>(null);
+	let focusSeq = 0;
+	/** A drag or our own save defers the bus's redraws; they read again when it ends. */
+	let dragging = $state(false);
+	let applying = $state(false);
+	let pendingReload = $state(false);
+
+	/** The shown month's grid: the Monday of its first day to the Sunday after its last. */
+	const range = (value: string) => {
+		const [year, number] = value.split('-').map(Number);
+		const last = `${value}-${String(new Date(Date.UTC(year, number, 0)).getUTCDate()).padStart(2, '0')}`;
+		const from = mondayOf(`${value}-01`);
+		let start = from;
+		while (shiftDay(start, 7) <= last) start = shiftDay(start, 7);
+		return [from, shiftDay(start, 6)] as const;
 	};
-	async function loadPlanned(key: string) {
+
+	const weeks = $derived<readonly CalendarWeekView[]>(
+		calendar && month ? calendarMonth({ calendar, month, elsewhere }) : []
+	);
+	const today = $derived(calendar?.today ?? null);
+	const goal = $derived(
+		calendar?.goal ? { name: calendar.goal.name, date: calendar.goal.date } : null
+	);
+	const planId = $derived(calendar?.planId ?? null);
+	/** Today is past the goal day: the page behaves as without a plan, bars kept. */
+	const planOver = $derived(goal != null && today != null && today > goal.date);
+	/** The chosen day falls inside the plan's own first and last day. */
+	const insidePlan = $derived(
+		chosen != null &&
+			calendar?.firstDay != null &&
+			calendar?.lastDay != null &&
+			chosen >= calendar.firstDay &&
+			chosen <= calendar.lastDay
+	);
+	const chosenDay = $derived(
+		weeks.flatMap((week) => week.days).find((day) => day.date === chosen) ?? null
+	);
+	const monthEmpty = $derived(
+		weeks.length > 0 &&
+			weeks
+				.flatMap((week) => week.days)
+				.filter((day) => day.inMonth)
+				.every((day) => day.items.length === 0)
+	);
+	/** No plan and nothing recorded at all: the empty state replaces the page. */
+	const empty = $derived(
+		calendar != null && planId == null && monthEmpty && activitiesEmpty === true
+	);
+
+	// The coach's offer for today: Start, the note, or the error that hides Start.
+	const coachDay = $derived(todayRead?.ok === true ? todayRead.value.day : null);
+	const decision = $derived(coachDay?.overview.decision ?? null);
+	const note = $derived(todayRead?.ok === true ? todayRead.value.note : null);
+	const coachOffers = $derived(decision?.session != null);
+	const decisionError = $derived(
+		todayRead != null && !todayRead.ok
+			? `Couldn't read the coach's offer for today. ${todayRead.error}`
+			: null
+	);
+	/** Start only when the offered session is on today's card. */
+	const start = $derived.by(() => {
+		const offered = decision;
+		if (!offered?.session || chosen !== today || !chosenDay) return null;
+		if (!chosenDay.items.some((item) => item.session?.id === offered.session?.id)) return null;
+		return { planId: offered.planId, sessionId: offered.session.id };
+	});
+	const notice = $derived([decisionError, launchError].filter(Boolean).join(' ') || null);
+
+	const workout = plannedWorkoutReader();
+
+	function writeAddress() {
+		if (month == null) return;
+		const query = chosen != null && monthOf(chosen) === month ? `day=${chosen}` : `month=${month}`;
+		void goto(resolve(`/calendar?${query}`), { replace: true, shallow: true });
+	}
+
+	/** Intervals.icu's planned workouts, read-only from the copy on this device. */
+	async function loadElsewhere(from: string, to: string, mine: () => boolean) {
 		try {
 			const app = await integrations();
 			const link = app.connection();
-			const read = app.planned(...plannedRange(key));
-			if (key !== period) return;
+			const read = app.planned(from, to);
+			if (!mine()) return;
 			connected = link.ok && link.value !== null;
-			planned = read.ok ? read.value : null;
+			elsewhere =
+				read.ok && read.value
+					? read.value.workouts.map((row) => ({
+							id: row.id,
+							day: row.day,
+							name: row.name,
+							type: row.type,
+							minutes: row.movingSeconds == null ? null : Math.round(row.movingSeconds / 60),
+							load: row.load
+						}))
+					: [];
+			intervalsFetchedAt = read.ok && read.value ? read.value.fetchedAt : null;
 		} catch {
+			if (!mine()) return;
 			connected = false;
+			elsewhere = [];
+			intervalsFetchedAt = null;
 		}
 	}
-	$effect(() => {
-		void loadPlanned(period);
-	});
-	$effect(() => {
+
+	/** Fetch the Intervals.icu copy again, only when the athlete presses Refresh. */
+	async function refreshPlanned() {
+		return (await integrations()).refreshPlanned();
+	}
+
+	async function load() {
+		let target = requested;
+		const mine = () => target === requested;
+		try {
+			const app = await application();
+			if (target == null) {
+				// No address month yet: a one-week probe learns the plan's own today.
+				const probe = await app.planCalendar('2000-01-03', '2000-01-09');
+				if (!mine()) return;
+				if (!probe.ok) {
+					loadError = `Couldn't read your calendar. ${probe.error}`;
+					return;
+				}
+				target = monthOf(probe.value.today);
+				requested = target;
+				if (chosen == null) chosen = probe.value.today;
+			}
+			const [from, to] = range(target);
+			const result = await app.planCalendar(from, to);
+			if (!mine()) return;
+			if (!result.ok) {
+				// The last good month stays on screen.
+				loadError = `Couldn't read your calendar. ${result.error}`;
+				return;
+			}
+			loadError = null;
+			calendar = result.value;
+			month = target;
+			if (chosen == null) chosen = result.value.today;
+			await loadElsewhere(from, to, mine);
+			if (!mine()) return;
+			writeAddress();
+		} catch (cause) {
+			if (!mine()) return;
+			loadError = `Couldn't read your calendar. ${String(cause)}`;
+		}
+	}
+
+	async function readToday() {
+		try {
+			todayRead = await readPlan(await application());
+		} catch (cause) {
+			todayRead = { ok: false, error: String(cause) };
+		}
+	}
+
+	onMount(() => {
+		setBleed(true);
+		void load();
+		void readToday();
 		const update = () => (online = navigator.onLine);
-		addEventListener('online', update);
-		addEventListener('offline', update);
+		window.addEventListener('online', update);
+		window.addEventListener('offline', update);
+		const changed = () => {
+			// No redraw during a drag or our own save; read again when it ends.
+			if (dragging || applying) {
+				pendingReload = true;
+				return;
+			}
+			activitiesEmpty = null;
+			void load();
+			void readToday();
+		};
+		// A recalculation may arrive while a sheet is open: the sheet's days are stale.
+		const revised = () => {
+			moveOpen = false;
+			addOpen = false;
+			changed();
+		};
+		const stops = [
+			bus.on('SessionSaved', changed),
+			bus.on('SessionReviewed', changed),
+			bus.on('AnalysisQueueDrained', changed),
+			bus.on('PlanAdapted', changed),
+			bus.on('PlanEvidenceRefreshed', changed),
+			bus.on('PlanReplanned', revised),
+			bus.on('PlanRevised', revised),
+			// A refreshed Intervals.icu copy, by the button here or by a background sync.
+			bus.on('IntervalsPlannedRefreshed', changed)
+		];
 		return () => {
-			removeEventListener('online', update);
-			removeEventListener('offline', update);
+			setBleed(false);
+			window.removeEventListener('online', update);
+			window.removeEventListener('offline', update);
+			for (const stop of stops) stop();
 		};
 	});
-	async function refreshPlanned() {
-		const result = await (await integrations()).refreshPlanned();
-		if (result.ok) await loadPlanned(period);
-		return result;
-	}
-	const weekEnd = (start: string) =>
-		new Date(Date.parse(`${start}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
-	const plannedIn = (start: string) => {
-		const end = weekEnd(start);
-		return (planned?.workouts ?? []).filter((row) => row.day >= start && row.day <= end);
-	};
-	const plannedOn = (day: string) => (planned?.workouts ?? []).filter((row) => row.day === day);
-	const hours = (seconds: number | null) => {
-		if (seconds === null) return '--';
-		const total = Math.round(seconds / 60);
-		return `${Math.floor(total / 60)}:${pad(total % 60)} h`;
-	};
 
-	function show(next: 'week' | 'month', value: string) {
-		view = next;
-		if (next === 'week') weekStart = value;
-		else month = value;
-		const query = next === 'week' ? `week=${value}` : `month=${value}`;
-		void goto(resolve(`/calendar?${query}`), { replace: true, shallow: true });
-	}
-	const step = (by: number) =>
-		view === 'week' ? show('week', shiftDay(weekStart, by * 7)) : show('month', shift(month, by));
-	const showCurrent = () =>
-		view === 'week' ? show('week', thisWeek()) : show('month', thisMonth());
-	/** Switching views keeps the shown period: a week opens its month, a month its first week. */
-	function switchTo(next: 'week' | 'month') {
-		if (next === view) return;
-		if (next === 'month') show('month', weekStart.slice(0, 7));
-		else {
-			const current = thisWeek();
-			show('week', current.slice(0, 7) === month ? current : mondayOf(`${month}-01`));
-		}
-	}
+	// Whether nothing was ever recorded: read only when the shown month is empty and planless.
+	$effect(() => {
+		if (calendar == null || planId != null || !monthEmpty || activitiesEmpty != null) return;
+		void (async () => {
+			try {
+				const list = await (await application()).activities();
+				activitiesEmpty = list.ok ? list.value.length === 0 : null;
+			} catch {
+				activitiesEmpty = null;
+			}
+		})();
+	});
 
-	/** Title and blocks of a planned workout, read once per workout by stable ID. */
-	function workout(id: string) {
-		const cached = workouts[id];
-		if (cached) return cached;
-		const read = (async () => {
-			const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
-			const found = await app.get(id);
-			return {
-				title: found.ok ? found.value.name : null,
-				profile: profile.ok ? profile.value : null
-			};
-		})().catch(() => ({ title: null, profile: null }));
-		workouts[id] = read;
-		return read;
+	function onpick(day: string) {
+		chosen = day;
+		focusRequest = null;
+		if (monthOf(day) !== month) {
+			requested = monthOf(day);
+			void load();
+		} else writeAddress();
 	}
-
-	async function ride(planId: string, plannedSessionId: string) {
+	function onmonth(target: string) {
+		if (target === month) return;
+		requested = target;
+		void load();
+	}
+	function ontoday() {
+		if (today == null) return;
+		onpick(today);
+	}
+	function ongoal() {
+		if (goal != null) onpick(goal.date);
+	}
+	async function onstart() {
+		const current = start;
+		if (!current) return;
 		launchError = '';
 		try {
-			await goto(resolve('/player'), { state: { plannedSession: { planId, plannedSessionId } } });
-		} catch (error) {
-			launchError = `Couldn't open the recorder. Try again. ${String(error)}`;
+			await goto(resolve('/player'), {
+				state: {
+					plannedSession: { planId: current.planId, plannedSessionId: current.sessionId }
+				}
+			});
+		} catch (cause) {
+			launchError = `Couldn't open the recorder. Try again. ${String(cause)}`;
 		}
 	}
+
+	/* ---------- Changing the plan ---------- */
+
+	const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+	/** A session's name as the card showed it, read before the change redraws. */
+	const itemName = (sessionId: string): string =>
+		weeks
+			.flatMap((week) => week.days)
+			.flatMap((day) => day.items)
+			.find((item) => item.session?.id === sessionId)?.name ?? 'Workout';
+
+	/** The message of a move: the swap, or the new day with the rule it goes past. */
+	const moveWords =
+		(day: string) =>
+		(result: ChangePlanByHandResult): { text: string; undo: boolean } => {
+			const swapped = result.swappedWith ? itemName(result.swappedWith.id) : null;
+			if (swapped) return { text: `Swapped with ${lowerFirst(swapped)}`, undo: true };
+			const warning = result.overridden[0] ? ruleWords(result.overridden[0].id) : null;
+			return {
+				text: `Moved to ${weekdayLong(day)}${warning ? `. ${warning}` : ''}`,
+				undo: true
+			};
+		};
+
+	/**
+	 * Save one change and only then draw it: the pressed button stays disabled while the
+	 * save runs, a failure shows as an alert that stays, and the bars that changed glide
+	 * to their new day in one view transition. The chosen day follows a moved workout.
+	 */
+	async function apply(
+		change: HandChange,
+		describe: (result: ChangePlanByHandResult) => { text: string; undo: boolean },
+		follow?: string
+	) {
+		if (saving || planId == null) return;
+		saving = true;
+		changeError = null;
+		message = null;
+		applying = true;
+		try {
+			const app = await application();
+			const result = await app.changePlanByHand(planId, change);
+			if (!result.ok) {
+				changeError = result.error;
+				return;
+			}
+			const words = describe(result.value);
+			message = { text: words.text, undo: words.undo ? result.value.undo : null };
+			if (follow) {
+				chosen = follow;
+				focusRequest = { day: follow, n: ++focusSeq };
+				if (monthOf(follow) !== month) requested = monthOf(follow);
+			}
+			glide =
+				change.kind === 'add'
+					? []
+					: [change.sessionId, result.value.swappedWith?.id ?? ''].filter(Boolean);
+			await tick();
+			await reloadSmooth();
+		} catch (cause) {
+			changeError = `Couldn't save the change. ${String(cause)}`;
+		} finally {
+			saving = false;
+			applying = false;
+			glide = [];
+			if (pendingReload) {
+				pendingReload = false;
+				activitiesEmpty = null;
+				void load();
+				void readToday();
+			}
+		}
+	}
+
+	/** Reload inside one view transition when bars glide; with reduced motion, just draw. */
+	async function reloadSmooth() {
+		const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+		if (glide.length === 0 || reduced || !document.startViewTransition) {
+			await load();
+			await readToday();
+			return;
+		}
+		document.documentElement.classList.add('cal-glide');
+		const transition = document.startViewTransition(async () => {
+			await load();
+			await readToday();
+			await tick();
+		});
+		transition.ready.catch(() => {});
+		try {
+			await transition.finished;
+		} catch {
+			// A skipped transition still made the change; only its animation is missing.
+		} finally {
+			document.documentElement.classList.remove('cal-glide');
+		}
+	}
+
+	async function onmove(item: CalendarItem) {
+		if (!item.session || planId == null || saving) return;
+		moveSessionId = item.session.id;
+		moveTitle = `Move ${item.name.toLowerCase()}`;
+		moveDaysView = null;
+		moveOpen = true;
+		try {
+			const app = await application();
+			const days = await app.moveDays(planId, item.session.id, elsewhere);
+			if (!moveOpen || moveSessionId !== item.session.id) return;
+			if (!days.ok) {
+				changeError = days.error;
+				moveOpen = false;
+				return;
+			}
+			moveDaysView = days.value;
+		} catch (cause) {
+			changeError = `Couldn't read the days. ${String(cause)}`;
+			moveOpen = false;
+		}
+	}
+
+	async function onmoveto(day: string) {
+		const sessionId = moveSessionId;
+		moveOpen = false;
+		if (!sessionId) return;
+		await apply({ kind: 'move', sessionId, to: day }, moveWords(day), day);
+	}
+
+	async function onskip(item: CalendarItem) {
+		if (!item.session) return;
+		const name = item.name;
+		await apply({ kind: 'skip', sessionId: item.session.id }, () => ({
+			text: `${name} skipped`,
+			undo: true
+		}));
+	}
+
+	async function onrestore(item: CalendarItem) {
+		if (!item.session) return;
+		const name = item.name;
+		await apply({ kind: 'restore', sessionId: item.session.id }, () => ({
+			text: `${name} is back`,
+			undo: true
+		}));
+	}
+
+	async function onremove(item: CalendarItem) {
+		if (!item.session) return;
+		const name = item.name;
+		await apply({ kind: 'remove', sessionId: item.session.id }, () => ({
+			text: `${name} removed`,
+			undo: true
+		}));
+	}
+
+	async function onadd() {
+		if (chosen == null || planId == null || saving) return;
+		addDay = chosen;
+		addRows = null;
+		addOpen = true;
+		try {
+			const app = await application();
+			const rows = await app.quickWorkouts();
+			if (!addOpen) return;
+			if (!rows.ok) {
+				changeError = rows.error;
+				addOpen = false;
+				return;
+			}
+			addRows = rows.value;
+		} catch (cause) {
+			changeError = `Couldn't read the workouts. ${String(cause)}`;
+			addOpen = false;
+		}
+	}
+
+	async function onaddpick(row: QuickWorkout) {
+		const day = addDay;
+		addOpen = false;
+		const name = kindLabel(row.intensity, row.sport, sportLabel);
+		await apply(
+			{ kind: 'add', workoutId: row.workout.id, date: day },
+			() => ({ text: `${name} added`, undo: true }),
+			day
+		);
+	}
+
+	/** Reopen a session the coach paired by day; the pair is never made again. */
+	async function onunlink(item: CalendarItem) {
+		if (!item.session || planId == null || saving) return;
+		saving = true;
+		changeError = null;
+		message = null;
+		applying = true;
+		try {
+			const app = await application();
+			const result = await app.unlinkSessionMatch(planId, item.session.id);
+			if (!result.ok) {
+				changeError = result.error;
+				return;
+			}
+			await load();
+			await readToday();
+		} catch (cause) {
+			changeError = `Couldn't unlink the session. ${String(cause)}`;
+		} finally {
+			saving = false;
+			applying = false;
+			if (pendingReload) {
+				pendingReload = false;
+				activitiesEmpty = null;
+				void load();
+				void readToday();
+			}
+		}
+	}
+
+	async function onundo() {
+		const undo = message?.undo;
+		if (!undo) return;
+		await apply(
+			undo,
+			() => ({ text: 'Undone', undo: false }),
+			undo.kind === 'move' ? undo.to : undefined
+		);
+	}
+
+	/** Dragging planned bars: targets are days from today on, inside the plan, not the goal day. */
+	const dragHandlers: DragHandlers = {
+		canDrop: (day, sessionId) => {
+			if (today == null || planId == null || planOver) return false;
+			if (day < today) return false;
+			if (goal != null && day === goal.date) return false;
+			const first = calendar?.firstDay;
+			const last = calendar?.lastDay;
+			if (first == null || last == null || day < first || day > last) return false;
+			// Not the day it already stands on: that move would change nothing.
+			const current = weeks
+				.flatMap((week) => week.days)
+				.find((view) => view.items.some((item) => item.session?.id === sessionId));
+			return current == null || current.date !== day;
+		},
+		onDrop: (sessionId, day) => {
+			void apply({ kind: 'move', sessionId, to: day }, moveWords(day), day);
+		},
+		onLive: (live) => {
+			dragging = live;
+			if (!live && pendingReload) {
+				pendingReload = false;
+				activitiesEmpty = null;
+				void load();
+				void readToday();
+			}
+		},
+		// A glide transition owns the input while it runs; a drag started now would
+		// measure a page that is still moving.
+		canStart: () => !document.documentElement.classList.contains('cal-glide')
+	};
+	const drag = $derived(planId != null && !planOver && today != null ? dragHandlers : null);
 </script>
 
-<h1 class="visually-hidden">Calendar</h1>
+{#snippet intervalsLine()}
+	<IntervalsCalendarBar fetchedAt={intervalsFetchedAt} {online} refresh={refreshPlanned} />
+{/snippet}
 
-<header class="head">
-	<div class="title">
-		<h2 aria-live="polite">{title}</h2>
-		{#if subtitle}<p class="subtitle">{subtitle}</p>{/if}
-	</div>
-	<nav class="steps" aria-label={view === 'week' ? 'Week' : 'Month'}>
-		<button type="button" onclick={() => step(-1)}>
-			<span aria-hidden="true">‹</span>
-			<span class="visually-hidden">Previous {view}</span>
-		</button>
-		<button type="button" onclick={showCurrent}>This {view}</button>
-		<button type="button" onclick={() => step(1)}>
-			<span aria-hidden="true">›</span>
-			<span class="visually-hidden">Next {view}</span>
-		</button>
-	</nav>
-</header>
-<div class="tools">
-	<div class="views" role="group" aria-label="View">
-		<button type="button" aria-pressed={view === 'week'} onclick={() => switchTo('week')}>
-			Week
-		</button>
-		<button type="button" aria-pressed={view === 'month'} onclick={() => switchTo('month')}>
-			Month
-		</button>
-	</div>
-	<ul class="legend" aria-label="Session status">
-		<li data-status="completed"><span aria-hidden="true"></span>Done</li>
-		<li data-status="planned"><span aria-hidden="true"></span>Planned</li>
-		<li data-status="withheld"><span aria-hidden="true"></span>Held back</li>
-		<li data-status="missed"><span aria-hidden="true"></span>Missed</li>
-	</ul>
-</div>
-{#if launchError}<p role="alert">{launchError}</p>{/if}
-{#if unlinkError}<p role="alert">{unlinkError}</p>{/if}
-{#if connected}
-	<IntervalsCalendarBar view={planned} {online} refresh={refreshPlanned} />
-{/if}
-
-{#if calendar === null}
-	<p role="status">Loading…</p>
-{:else if !calendar.ok}
-	<p role="alert">{calendar.error}</p>
-{:else}
-	{@const plan = calendar.value}
-	{#if !plan.planId}
-		<p>
-			No plan · <a href={resolve('/coach')}>Create one</a>
-		</p>
-	{/if}
-	{#if view === 'month'}
-		<PlanMonth weeks={plan.weeks} {month} caption={title} onweek={(start) => show('week', start)}>
-			{#snippet label(planned: PlanCalendarSession)}
-				{#await workout(planned.workoutId)}
-					{getSportLabel(planned.sport)}
-				{:then found}
-					<a href={resolve('/workout/[id]', { id: planned.workoutId })}>
-						{found.title ?? getSportLabel(planned.sport)}
-					</a>
-				{/await}
-			{/snippet}
-			{#snippet extra(day: PlanCalendarDay)}
-				{#if connected}
-					{#each plannedOn(day.date) as row (row.id)}
-						<li class="chip intervals">
-							<span class="visually-hidden">Planned in Intervals.icu:</span>
-							<span class="intervals-name">{row.name}</span>
-							<span class="intervals-meta">
-								{hours(row.movingSeconds)} · <span class="visually-hidden">load</span>
-								{row.load === null ? '--' : Math.round(row.load)}
-							</span>
-						</li>
-					{/each}
-				{/if}
-			{/snippet}
-		</PlanMonth>
-	{:else}
-		{#each plan.weeks as week (week.start)}
-			<PlanWeek {week} heading={weekHeading(week.start)} hideHeading>
-				{#snippet session(planned: PlanCalendarSession, day)}
-					{#await workout(planned.workoutId) then found}
-						<p class="workout">
-							<a href={resolve('/workout/[id]', { id: planned.workoutId })}>
-								{found.title ?? 'Open the workout'}
-							</a>
-						</p>
-						{#if found.profile}
-							<WorkoutTile
-								profile={found.profile}
-								label="{found.title ?? 'Workout'} blocks"
-								width={140}
-								height={28}
-							/>
-						{/if}
-					{/await}
-					{#if day.today && planned.status === 'planned' && plan.planId}
-						<button type="button" onclick={() => ride(plan.planId!, planned.id)}>Ride this</button>
-					{/if}
-					{#if planned.autoMatched && plan.planId}
-						<button type="button" onclick={() => unlink(plan.planId!, planned.id)}>Unlink</button>
-					{/if}
-				{/snippet}
-			</PlanWeek>
-			{#if connected}<IntervalsPlannedWeek workouts={plannedIn(week.start)} />{/if}
-		{/each}
-	{/if}
-{/if}
-
-<style>
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: flex-end;
-		gap: 0.5rem 1rem;
-	}
-	.title h2 {
-		margin: 0;
-		font-size: 1.5rem;
-	}
-	.subtitle {
-		margin: 0.15rem 0 0;
-		color: var(--color-muted);
-	}
-	.steps {
-		display: flex;
-		gap: 0.25rem;
-	}
-	.steps button,
-	.views button {
-		min-height: 44px;
-		min-width: 44px;
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		margin: 0.75rem 0 0.25rem;
-	}
-	.views {
-		display: inline-flex;
-		padding: 0.15rem;
-		gap: 0.15rem;
-		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		background: var(--color-surface-sunken);
-	}
-	.views button {
-		border: 1px solid transparent;
-		background: transparent;
-		color: var(--color-text);
-	}
-	.views button[aria-pressed='true'] {
-		border-color: var(--color-border-strong);
-		background: var(--color-surface-raised);
-		color: var(--color-text-strong);
-		font-weight: 600;
-	}
-	.legend {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 1rem;
-		font-size: 0.9rem;
-		color: var(--color-muted);
-	}
-	.legend li {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
-	}
-	.legend span {
-		width: 0.3rem;
-		height: 1rem;
-		border-radius: 0.15rem;
-		background: var(--action);
-	}
-	.legend [data-status='completed'] span {
-		background: var(--color-ok);
-	}
-	.legend [data-status='withheld'] span {
-		background: var(--color-warn);
-	}
-	.legend [data-status='missed'] span {
-		background: var(--color-danger);
-	}
-	.workout {
-		margin: 0.2rem 0;
-	}
-	.chip.intervals {
-		border-left-style: dashed;
-		border-left-color: var(--color-border-strong);
-	}
-	.intervals-name {
-		display: block;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-weight: 600;
-	}
-	.intervals-meta {
-		display: block;
-		color: var(--color-muted);
-	}
-</style>
+<CalendarPage
+	{month}
+	{today}
+	{weeks}
+	{chosen}
+	{goal}
+	{planId}
+	{planOver}
+	{start}
+	{coachOffers}
+	{note}
+	{notice}
+	{loadError}
+	{empty}
+	{connected}
+	{intervalsLine}
+	{workout}
+	{saving}
+	{insidePlan}
+	message={message ? { text: message.text, undo: message.undo != null } : null}
+	{changeError}
+	{focusRequest}
+	{glide}
+	{drag}
+	bind:moveOpen
+	{moveTitle}
+	moveDays={moveDaysView}
+	bind:addOpen
+	{addDay}
+	{addRows}
+	{onpick}
+	{onmonth}
+	{ontoday}
+	{ongoal}
+	onretry={() => void load()}
+	{onstart}
+	{onmove}
+	{onskip}
+	{onrestore}
+	{onremove}
+	{onunlink}
+	{onadd}
+	onmoveto={(day) => void onmoveto(day)}
+	onaddpick={(row) => void onaddpick(row)}
+	onundo={() => void onundo()}
+	onexpire={() => (message = null)}
+/>

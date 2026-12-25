@@ -5,17 +5,10 @@ import { fixedClock, ok } from '$lib/shared-kernel/types';
 import type { GeneratePlanInput, Plan, PlanGeneratedAuditEntry } from '../../domain/model';
 import type { GoalHistoryEntry, GoalWorkoutReference } from '../../domain/goal-ports';
 import type { GoalRequirements } from '../../domain/goal-model';
-import {
-	MemoryPlanRepository,
-	memoryWorkoutCatalog
-} from '../../domain/memory';
+import { MemoryPlanRepository, memoryWorkoutCatalog } from '../../domain/memory';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
-import {
-	phaseOnDate,
-	phaseOnWeek,
-	type PhaseSeason
-} from '../../domain/services/phase-policy';
+import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/services/phase-policy';
 import { AdaptGoalPlan } from './AdaptGoalPlan';
 import { GenerateGoalPlan } from './GoalPlan';
 import { GeneratePlan } from './GeneratePlan';
@@ -98,7 +91,10 @@ describe('AdaptGoalPlan', () => {
 		const emitted = vi.fn();
 		bus.on('PlanAdapted', emitted);
 		const adapt = adaptDeps(repo, bus, 60);
-		const result = await adapt({ planId: plan.id }, { id: 'adapt-1', explanation: 'History dropped.' });
+		const result = await adapt(
+			{ planId: plan.id },
+			{ id: 'adapt-1', explanation: 'History dropped.' }
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok || !result.value) throw Error('adaptation did not run');
 		expect(result.value.planRevision).toBe(plan.revision + 1);
@@ -133,13 +129,22 @@ describe('AdaptGoalPlan', () => {
 		const plan = await seedGoalPlan(repo);
 		const bus = new EventBus();
 		const adapt = adaptDeps(repo, bus, 60);
-		const first = await adapt({ planId: plan.id }, { id: 'adapt-1', explanation: 'History dropped.' });
+		const first = await adapt(
+			{ planId: plan.id },
+			{ id: 'adapt-1', explanation: 'History dropped.' }
+		);
 		expect(first.ok).toBe(true);
-		const replay = await adapt({ planId: plan.id }, { id: 'adapt-1', explanation: 'History dropped.' });
+		const replay = await adapt(
+			{ planId: plan.id },
+			{ id: 'adapt-1', explanation: 'History dropped.' }
+		);
 		expect(replay.ok).toBe(true);
 		if (replay.ok && replay.value) expect(replay.value.planRevision).toBe(plan.revision + 1);
 
-		const unchanged = await adapt({ planId: plan.id }, { id: 'adapt-2', explanation: 'Same history.' });
+		const unchanged = await adapt(
+			{ planId: plan.id },
+			{ id: 'adapt-2', explanation: 'Same history.' }
+		);
 		expect(unchanged).toEqual(ok(null));
 		const saved = await repo.get(plan.id);
 		expect(saved.ok).toBe(true);
@@ -151,7 +156,10 @@ describe('AdaptGoalPlan', () => {
 		const plan = await seedGoalPlan(repo);
 		const bus = new EventBus();
 		const adapt = adaptDeps(repo, bus, 60);
-		const result = await adapt({ planId: plan.id }, { id: 'adapt-phases', explanation: 'History dropped.' });
+		const result = await adapt(
+			{ planId: plan.id },
+			{ id: 'adapt-phases', explanation: 'History dropped.' }
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok || !result.value) throw Error('adaptation did not run');
 		const saved = await repo.get(plan.id);
@@ -242,13 +250,18 @@ describe('AdaptGoalPlan', () => {
 		};
 		const generated = await GeneratePlan(
 			repo,
-			memoryWorkoutCatalog([{ id: 'endurance', minutes: 30, intensity: 'easy', estimatedTss: null }]),
+			memoryWorkoutCatalog([
+				{ id: 'endurance', minutes: 30, intensity: 'easy', estimatedTss: null }
+			]),
 			genClock,
 			new EventBus()
 		)(legacyInput);
 		if (!generated.ok) throw Error(generated.error);
 		const adapt = adaptDeps(repo, new EventBus(), 60);
-		const legacyResult = await adapt({ planId: 'legacy' }, { id: 'adapt-legacy', explanation: 'No.' });
+		const legacyResult = await adapt(
+			{ planId: 'legacy' },
+			{ id: 'adapt-legacy', explanation: 'No.' }
+		);
 		expect(legacyResult.ok).toBe(false);
 		if (!legacyResult.ok) expect(legacyResult.error).toContain('not goal-directed');
 
@@ -259,8 +272,15 @@ describe('AdaptGoalPlan', () => {
 			? audit.value.find((entry) => entry.kind === 'plan-generated')
 			: undefined;
 		if (!generatedAudit || generatedAudit.kind !== 'plan-generated') throw Error('audit missing');
-		await repo.saveGenerated(unknown, { ...generatedAudit, id: 'generated-unknown', planId: unknown.id });
-		const unknownResult = await adapt({ planId: unknown.id }, { id: 'adapt-unknown', explanation: 'No.' });
+		await repo.saveGenerated(unknown, {
+			...generatedAudit,
+			id: 'generated-unknown',
+			planId: unknown.id
+		});
+		const unknownResult = await adapt(
+			{ planId: unknown.id },
+			{ id: 'adapt-unknown', explanation: 'No.' }
+		);
 		expect(unknownResult.ok).toBe(false);
 		if (!unknownResult.ok) expect(unknownResult.error).toContain('goal-template-unavailable');
 	});
@@ -314,7 +334,10 @@ describe('AdaptGoalPlan', () => {
 			clock: fixedClock(Date.parse(`${today}T12:00:00Z`)),
 			bus: new EventBus()
 		});
-		const result = await adapt({ planId: 'plan-2' }, { id: 'adapt-today', explanation: 'History dropped.' });
+		const result = await adapt(
+			{ planId: 'plan-2' },
+			{ id: 'adapt-today', explanation: 'History dropped.' }
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok || !result.value) throw new Error('adaptation did not run');
 

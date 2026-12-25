@@ -110,12 +110,12 @@ it('rejects minutes, periodization and weeklyMinutes in goal-directed mode', asy
 		availability: [{ weekday: 2, minutes: 90 }]
 	};
 	expect((await handlers.create_plan(JSON.stringify(withMinutes), call)).ok).toBe(false);
-	expect((await handlers.create_plan(JSON.stringify({ ...base, periodization: 'linear' }), call)).ok).toBe(
-		false
-	);
-	expect((await handlers.create_plan(JSON.stringify({ ...base, weeklyMinutes: 300 }), call)).ok).toBe(
-		false
-	);
+	expect(
+		(await handlers.create_plan(JSON.stringify({ ...base, periodization: 'linear' }), call)).ok
+	).toBe(false);
+	expect(
+		(await handlers.create_plan(JSON.stringify({ ...base, weeklyMinutes: 300 }), call)).ok
+	).toBe(false);
 	expect(calls).toHaveLength(0);
 });
 
@@ -200,7 +200,8 @@ it('validates arguments before calling any command', async () => {
 
 it('propagates a command failure instead of guessing', async () => {
 	const { commands } = deps({
-		revisePlan: async () => err('The plan changed since it was read; read it again before revising.')
+		revisePlan: async () =>
+			err('The plan changed since it was read; read it again before revising.')
 	});
 	expect(await writeHandlers(commands).revise_plan(validRevise, call)).toEqual(
 		err('The plan changed since it was read; read it again before revising.')

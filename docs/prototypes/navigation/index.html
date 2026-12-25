@@ -1,0 +1,758 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Five-tab navigation prototypes</title>
+		<meta
+			name="claude:search"
+			content="Clickable prototypes of four navigation menus for a cycling and running training app, next to the current one. Pick a menu, tap through real app screens in a phone, a sideways phone or a desktop frame, and compare how many taps each page takes. Tab bar, segmented switch, navigation rail, sidebar."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #1b1016);
+				--ink: light-dark(#2c1420, #f8ece4);
+				--soft: light-dark(#6a4c58, #cdb3b0);
+				--line: light-dark(#ead9d2, #45303a);
+				--stage: light-dark(#ffcd85, #5a2540);
+				--mark: light-dark(#5a2540, #ffcd85);
+				--on-mark: light-dark(#ffffff, #2c1420);
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.5 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			p,
+			ul {
+				margin: 0;
+				padding: 0;
+			}
+			h1 {
+				font-size: clamp(2rem, 4.5vw, 3rem);
+				line-height: 1.05;
+				letter-spacing: -0.02em;
+			}
+			h2 {
+				font-size: 1.75rem;
+				line-height: 1.1;
+				letter-spacing: -0.02em;
+				margin-bottom: 1rem;
+			}
+			button {
+				font: inherit;
+				color: inherit;
+				border: 0;
+				background: none;
+				cursor: pointer;
+				min-height: 44px;
+			}
+			a {
+				color: inherit;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 2px;
+			}
+			.wrap {
+				padding-inline: max(16px, 4vw);
+			}
+			header {
+				padding-block: clamp(1.25rem, 3vw, 2.25rem) 1.25rem;
+			}
+			header p {
+				margin-top: 0.6rem;
+				color: var(--soft);
+				max-width: 62ch;
+			}
+			.viewer {
+				display: grid;
+				grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+				background: var(--stage);
+			}
+			#menus {
+				list-style: none;
+				background: var(--bg);
+				padding: 0 1rem 1.5rem max(16px, 4vw);
+			}
+			#menus button {
+				display: block;
+				width: 100%;
+				padding: 0.75rem 1rem;
+				border-radius: 16px;
+				text-align: left;
+			}
+			#menus b {
+				display: block;
+				font-size: 1.125rem;
+				font-weight: 650;
+			}
+			#menus span {
+				color: var(--soft);
+				line-height: 1.35;
+				display: block;
+			}
+			#menus p {
+				display: none;
+				margin-top: 0.5rem;
+				line-height: 1.4;
+			}
+			#menus [aria-pressed='true'] {
+				background: var(--mark);
+				color: var(--on-mark);
+			}
+			#menus [aria-pressed='true'] :is(span, p) {
+				color: inherit;
+				display: block;
+			}
+			.stage {
+				padding: 1rem;
+				display: grid;
+				justify-items: center;
+				align-content: start;
+				gap: 1rem;
+			}
+			#sizes {
+				display: flex;
+				padding: 4px;
+				border-radius: 99px;
+				background: var(--bg);
+			}
+			#sizes button {
+				padding: 0 1rem;
+				border-radius: 99px;
+				font-weight: 600;
+			}
+			#sizes [aria-pressed='true'] {
+				background: var(--mark);
+				color: var(--on-mark);
+			}
+			#fit {
+				width: 100%;
+				position: relative;
+			}
+
+			/* The app in the frame: its own light colours in every theme of this page. */
+			#app {
+				--page: #eef1ec;
+				--paper: #f9fbf8;
+				--text: #25301f;
+				--quiet: #4f5d4c;
+				--rule: #d5ddd2;
+				--here: #e1eadc;
+				color-scheme: light;
+				position: absolute;
+				left: 50%;
+				top: 0;
+				transform-origin: 0 0;
+				display: grid;
+				overflow: hidden;
+				background: var(--page);
+				color: var(--text);
+				font:
+					650 16px/1.2 system-ui,
+					sans-serif;
+				box-shadow: 0 12px 40px rgb(44 20 32 / 0.35);
+			}
+			#app :focus-visible {
+				outline-color: #aa4200;
+				outline-offset: -3px;
+			}
+			#app svg {
+				width: 22px;
+				height: 22px;
+				flex: none;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 1.8;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+			.phone {
+				grid-template: 'strip' auto 'view' minmax(0, 1fr) 'row' auto 'bar' 57px / 1fr;
+				border-radius: 26px;
+			}
+			.side {
+				grid-template: 'bar strip' auto 'bar view' minmax(0, 1fr) / 72px 1fr;
+				border-radius: 24px;
+			}
+			.side.wide,
+			.desk {
+				grid-template: 'bar view' 1fr / 240px 1fr;
+			}
+			.desk {
+				border-radius: 14px;
+			}
+			.view {
+				grid-area: view;
+				overflow: hidden auto;
+				position: relative;
+				scrollbar-width: none;
+			}
+			.view div {
+				position: relative;
+			}
+			.view img {
+				display: block;
+				width: 100%;
+				height: auto;
+			}
+			.view .spot {
+				position: absolute;
+				min-height: 0;
+				border-radius: 12px;
+			}
+			.view .spot:hover {
+				box-shadow: inset 0 0 0 2px rgb(44 20 32 / 0.35);
+			}
+			.strip {
+				grid-area: strip;
+				display: flex;
+				align-items: center;
+				gap: 4px;
+				height: 52px;
+				padding: 0 10px;
+			}
+			.strip.low {
+				grid-area: row;
+				background: var(--paper);
+				border-top: 1px solid var(--rule);
+			}
+			.strip div {
+				display: flex;
+				border-radius: 99px;
+				background: #dfe6dc;
+			}
+			.strip button {
+				padding: 0 0.85rem;
+				border-radius: 99px;
+				font-weight: 650;
+				font-size: 15px;
+			}
+			.strip [aria-current] {
+				background: var(--text);
+				color: #fff;
+			}
+			.strip > button {
+				display: grid;
+				place-items: center;
+				width: 44px;
+				padding: 0;
+				background: var(--paper);
+			}
+			.strip > button.word {
+				width: auto;
+				padding: 0 1rem;
+			}
+			.strip s {
+				flex: 1;
+			}
+			.bar {
+				grid-area: bar;
+				background: var(--paper);
+				color: var(--quiet);
+				border: 0 solid var(--rule);
+				display: flex;
+			}
+			.phone .bar {
+				border-top-width: 1px;
+			}
+			.side .bar,
+			.desk .bar {
+				flex-direction: column;
+				border-right-width: 1px;
+			}
+			.bar button {
+				flex: 1;
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				gap: 2px;
+				font-size: 12px;
+				font-weight: 650;
+				border-radius: 0;
+			}
+			.bar [aria-current] {
+				background: var(--here);
+				color: var(--text);
+			}
+			.bar .big {
+				margin: -14px 0 0;
+				color: var(--text);
+			}
+			.side .bar .big {
+				margin: 0;
+			}
+			.bar .big i {
+				display: grid;
+				place-items: center;
+				width: 50px;
+				height: 50px;
+				border-radius: 50%;
+				background: var(--text);
+				color: #fff;
+				font-style: normal;
+				box-shadow: 0 4px 12px rgb(44 20 32 / 0.3);
+			}
+			.bar .big[aria-current] {
+				background: none;
+			}
+			.phone.has-big {
+				grid-template-rows: auto minmax(0, 1fr) auto 57px;
+			}
+			.phone.has-big .bar {
+				z-index: 1;
+			}
+			.wide .bar,
+			.desk .bar {
+				padding: 1.25rem 1rem;
+				overflow: hidden auto;
+				scrollbar-width: none;
+			}
+			.wide .bar button,
+			.desk .bar button {
+				flex: none;
+				display: flex;
+				justify-content: start;
+				align-items: center;
+				gap: 0.75rem;
+				padding: 0 0.75rem;
+				font-size: 16px;
+				border-radius: 10px;
+			}
+			.bar hr {
+				width: 100%;
+				border: 0;
+				margin: 8px 0;
+			}
+			.bar small {
+				margin: 1.1rem 0.75rem 0.3rem;
+				font-size: 13px;
+				font-weight: 700;
+			}
+			.bar u {
+				flex: 1;
+			}
+			.veil {
+				position: absolute;
+				inset: 0;
+				z-index: 2;
+				background: rgb(27 36 22 / 0.45);
+				display: grid;
+				align-items: end;
+			}
+			.sheet {
+				background: var(--paper);
+				border-radius: 24px 24px 0 0;
+				padding: 1rem 1.25rem 1.25rem;
+				max-height: 100%;
+				overflow-y: auto;
+			}
+			.sheet p {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				font-size: 1.5rem;
+				font-weight: 700;
+			}
+			.sheet button {
+				display: flex;
+				align-items: center;
+				gap: 0.75rem;
+				width: 100%;
+				min-height: 52px;
+				padding: 0 0.5rem;
+				border-radius: 10px;
+			}
+			.sheet p button {
+				width: 44px;
+				min-height: 44px;
+				padding: 0;
+				justify-content: center;
+				border-radius: 50%;
+				background: #e7ece5;
+			}
+			.sheet button + button {
+				border-top: 1px solid var(--rule);
+			}
+			main section {
+				padding-block: clamp(2rem, 5vw, 3.5rem) 0;
+			}
+			main section:last-child {
+				padding-bottom: 3rem;
+			}
+			.taps {
+				display: grid;
+				grid-template-columns: minmax(5.5rem, 1.2fr) repeat(5, minmax(0, 1fr));
+				gap: 3px;
+				max-width: 62rem;
+				text-align: center;
+				align-items: center;
+			}
+			.taps b {
+				font-weight: 650;
+				font-size: clamp(13px, 1.6vw, 16px);
+				line-height: 1.15;
+				align-self: end;
+				padding-bottom: 0.4rem;
+			}
+			.taps span {
+				text-align: left;
+			}
+			.taps i {
+				font-style: normal;
+				font-weight: 700;
+				line-height: 2;
+				border-radius: 6px;
+			}
+			.t1 {
+				background: var(--mark);
+				color: var(--on-mark);
+			}
+			.t2 {
+				background: light-dark(#ffcd85, #8a4a5c);
+			}
+			.t3 {
+				background: light-dark(#ffeacb, #45303a);
+			}
+			.note {
+				color: var(--soft);
+				margin-top: 1rem;
+				max-width: 68ch;
+			}
+			.facts {
+				list-style: none;
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+				gap: 1.25rem 2.5rem;
+			}
+			.facts b {
+				display: block;
+				font-size: 1.125rem;
+			}
+			@media (max-width: 899px) {
+				.viewer {
+					grid-template-columns: minmax(0, 1fr);
+				}
+				#menus {
+					padding: 0 16px 1rem;
+				}
+				#menus button {
+					padding: 0.5rem 0.9rem;
+				}
+				#menus [aria-pressed='false'] span {
+					display: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Four menus without More</h1>
+			<p>
+				Tap through them. The screens are photos of the app with sample data, so only the menus,
+				links and Back work. Compare is its prototype.
+			</p>
+		</header>
+		<main>
+			<div class="viewer">
+				<ul id="menus"></ul>
+				<div class="stage">
+					<div id="sizes" role="group" aria-label="Screen">
+						<button type="button" data-size="phone" aria-pressed="true">Phone</button>
+						<button type="button" data-size="side" aria-pressed="false">Sideways</button>
+						<button type="button" data-size="desk" aria-pressed="false">Desktop</button>
+					</div>
+					<div id="fit"><div id="app" role="group" aria-label="Prototype"></div></div>
+				</div>
+			</div>
+			<section class="wrap">
+				<h2>Fewer hidden pages, not fewer taps</h2>
+				<div class="taps" id="taps"></div>
+				<p class="note">
+					Taps on a phone from another tab. The gain is that pages stand next to the pages they
+					belong to. On a desktop these pages are one click in the sidebar with all four menus.
+				</p>
+			</section>
+			<section class="wrap">
+				<h2>What this rests on</h2>
+				<ul class="facts">
+					<li>
+						<b>Hidden menus are used less</b>On phones 57% used a hidden menu, 86% one that was
+						partly visible. Websites, 2016.
+						<a href="https://www.nngroup.com/articles/hamburger-menus/">Nielsen Norman Group</a>
+					</li>
+					<li>
+						<b>Three to five tabs</b>The range Android gives for a bottom bar, with a rail on larger
+						screens.
+						<a
+							href="https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns"
+							>Android</a
+						>
+					</li>
+					<li>
+						<b>Avoid a More tab</b>Apple advises against overflow tabs and wants tabs to open
+						places, not actions. That counts against the big Train button.
+						<a href="https://developer.apple.com/design/human-interface-guidelines/tab-bars"
+							>Apple</a
+						>
+					</li>
+					<li>
+						<b>One place for yourself</b>Strava put your activities, statistics and profile under
+						one tab in 2021.
+						<a
+							href="https://www.cyclingweekly.com/news/product-news/a-new-look-for-strava-app-with-updates-to-the-navigation-bar-498270"
+							>Cycling Weekly</a
+						>
+					</li>
+				</ul>
+			</section>
+		</main>
+		<script src="shots/links-phone.js"></script>
+		<script src="shots/links-full.js"></script>
+		<script src="shots/links-side.js"></script>
+		<script src="shots/links-desk.js"></script>
+		<script src="model.js"></script>
+		<script>
+			{
+				const { PAGES, MENUS, tabOf, taps } = globalThis.NAV;
+				const ICONS = {
+					home: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
+					train: 'M13 2L4 14h7l-1 8 9-12h-7z',
+					library: 'M4 5h4v15H4zM10 5h4v15h-4zM16.5 5.5l3.8-1 3.2 14-3.8 1z',
+					calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+					coach: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z',
+					activities: 'M3 12h4l3-7 4 14 3-7h4',
+					athlete: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM4 21a8 8 0 0 1 16 0',
+					compare: 'M9 4v16M15 4v16M9 8H4v12h5M15 4h5v16h-5',
+					climbs: 'M2 20l7-12 4 6 3-4 6 10z',
+					heatmap: 'M3 7h18M3 12h18M3 17h18M7 3v18M12 3v18M17 3v18',
+					settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+					privacy: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+					chat: 'M4 5h16v11H10l-5 4v-4H4z',
+					more: 'M4 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM10.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM17 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0z',
+					back: 'M19 12H5M11 6l-6 6 6 6',
+					close: 'M6 6l12 12M18 6L6 18',
+					free: 'M7 4l13 8-13 8z'
+				};
+				const FRAME = { phone: [390, 844], side: [844, 390], desk: [1392, 850] };
+				const $ = (id) => document.getElementById(id);
+				const icon = (name) =>
+					`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+				const esc = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+				const here = (on) => (on ? ' aria-current="page"' : '');
+				let menu = MENUS[1],
+					size = 'phone',
+					page = 'home',
+					open = false;
+				let before = [];
+				const places = new Map();
+
+				const link = (id, on, inside) =>
+					`<button type="button" data-go="${id}"${here(on)}>${inside}</button>`;
+				const row = (id) => link(id, id === page, icon(id) + PAGES[id]);
+
+				/** The switch between related pages, with its round buttons. Null: no switch here. */
+				function strip() {
+					if (size === 'desk' || menu.more) return null;
+					const round = (id) =>
+						`<button type="button" data-go="${id}" aria-label="${PAGES[id] ?? 'Back'}">${icon(id)}</button>`;
+					if (page === 'settings')
+						return `${round('back')}<s></s><button type="button" class="word" data-go="privacy">Privacy</button>`;
+					if (page === 'privacy') return round('back');
+					const under = Object.entries(menu.under ?? {}).find(([, pages]) => pages.includes(page));
+					const tab = under
+						? { pages: under[1] }
+						: menu.tabs.find(({ pages }) => pages.includes(page));
+					if (!tab || (menu.big && tab.pages[0] === 'train')) return null;
+					const { pages, side = [] } = tab;
+					if (pages.length < 2 && !side.length) return null;
+					const choice =
+						pages.length > 1
+							? `<div>${pages.map((id) => link(id, id === page, PAGES[id])).join('')}</div>`
+							: '';
+					return `${under ? round('back') : ''}${choice}<s></s>${side.map(round).join('')}`;
+				}
+
+				/** The tab bar or rail; the full sidebar on a desktop, and as it is now sideways. */
+				function bar() {
+					if (menu.more && size !== 'phone')
+						return [
+							['Train', ['home', 'train', 'library']],
+							['Plan', ['coach', 'calendar']],
+							['Analyse', ['activities', 'athlete', 'compare', 'climbs', 'heatmap']]
+						]
+							.map(([label, ids]) => `<small>${label}</small>${ids.map(row).join('')}`)
+							.concat('<u></u>', row('settings'), row('privacy'))
+							.join('');
+					if (size === 'desk')
+						return [
+							['home'],
+							['coach', 'calendar', 'chat'],
+							['train', 'library'],
+							['activities', 'climbs', 'heatmap'],
+							['athlete', 'compare']
+						]
+							.map((ids) => ids.map(row).join(''))
+							.join('<hr>')
+							.concat('<u></u>', row('settings'), row('privacy'));
+					const at = tabOf(menu, page);
+					const tabs = menu.tabs.map(({ pages: [id] }, i) =>
+						menu.big && id === 'train'
+							? `<button type="button" class="big" data-open aria-haspopup="dialog" aria-label="Train"${here(i === at)}><i>${icon(id)}</i></button>`
+							: link(id, i === at, icon(id) + PAGES[id])
+					);
+					if (menu.more)
+						tabs.push(
+							`<button type="button" data-open aria-haspopup="dialog"${here(at < 0)}>${icon('more')}More</button>`
+						);
+					return tabs.join('');
+				}
+
+				function sheet() {
+					const rows = menu.more
+						? menu.more.map((id) => link(id, id === page, icon(id) + PAGES[id]))
+						: [
+								link('train', false, `${icon('train')}Today: Sweet spot 2 × 20 min`),
+								link('train', false, `${icon('free')}Free ride`),
+								link('library', page === 'library', `${icon('library')}Library`)
+							];
+					return `<div class="veil"><div class="sheet" role="dialog" aria-label="${menu.more ? 'More' : 'Train'}"><p>${menu.more ? 'More' : 'Train'}<button type="button" data-close aria-label="Close">${icon('close')}</button></p>${rows.join('')}</div></div>`;
+				}
+
+				function draw(focus) {
+					const app = $('app');
+					const old = app.querySelector('.view');
+					if (old) places.set(old.dataset.page, old.scrollTop);
+					const [w, h] = FRAME[size];
+					const top = strip();
+					const shot = size === 'phone' ? (top ? 'phone' : 'full') : size;
+					const [photoW, photoH] = {
+						phone: [390, 735],
+						full: [390, 787],
+						side: [772, 338],
+						desk: [1152, 850]
+					}[shot];
+					const spots = (globalThis.LINKS[shot][page] ?? [])
+						.map(
+							([to, label, x, y, wide, high]) =>
+								`<button type="button" class="spot" data-go="${to}" aria-label="${esc(label)}" style="left:${(100 * x) / photoW}%;top:${y}px;width:${(100 * wide) / photoW}%;height:${high}px"></button>`
+						)
+						.join('');
+					app.className = `${size}${menu.more && size === 'side' ? ' wide' : ''}${menu.big ? ' has-big' : ''}`;
+					app.style.width = `${w}px`;
+					app.style.height = `${h}px`;
+					const name = PAGES[page] ?? (page === 'activity' ? 'One activity' : 'One workout');
+					app.innerHTML = `${top ? `<div class="strip${menu.row && size === 'phone' ? ' low' : ''}">${top}</div>` : ''}<div class="view" data-page="${page}" tabindex="-1"><div><img src="shots/${shot}-${page}.jpg" width="${photoW}" height="${photoH}" alt="${name}">${spots}</div></div><nav class="bar" aria-label="Menu in the prototype">${bar()}</nav>${open ? sheet() : ''}`;
+					const view = app.querySelector('.view');
+					const image = view.querySelector('img');
+					const settle = () => (view.scrollTop = places.get(page) ?? 0);
+					// The photo's own height; pages longer than the screen scroll.
+					image.onload = () => {
+						// Beside today's wide sidebar the photo shrinks, and its links with it.
+						const ratio = image.clientWidth / photoW;
+						for (const spot of view.querySelectorAll('.spot'))
+							for (const side of ['top', 'height'])
+								spot.style[side] = `${parseFloat(spot.style[side]) * ratio}px`;
+						settle();
+					};
+					fit();
+					if (focus) (app.querySelector(focus) ?? view).focus({ preventScroll: true });
+				}
+				function fit() {
+					const [w, h] = FRAME[size];
+					const scale = Math.min($('fit').clientWidth / w, 1, size === 'phone' ? 760 / h : 1);
+					$('app').style.transform = `scale(${scale}) translateX(-50%)`;
+					$('fit').style.height = `${h * scale}px`;
+				}
+				function go(to) {
+					if (to === 'back') to = before.pop() ?? 'home';
+					else if (to !== page) before.push(page);
+					// A tab opens at the top; Back finds the place again.
+					if (before.at(-1) === page) places.delete(to);
+					open = false;
+					page = to;
+					draw(`.bar [data-go="${to}"], .strip [data-go="${to}"]`);
+				}
+				function choose(next) {
+					menu = next;
+					if (!menu.more || page !== 'chat') open = false;
+					before = [];
+					places.clear();
+					for (const b of document.querySelectorAll('[data-menu]'))
+						b.setAttribute('aria-pressed', String(b.dataset.menu === menu.id));
+					draw();
+				}
+
+				$('menus').innerHTML = MENUS.map(
+					({ id, name, line, good, bad }, i) =>
+						`<li><button type="button" data-menu="${id}" aria-pressed="false"><b>${i ? `${i}. ` : ''}${name}</b><span>${line}</span><p>+ ${good}</p><p>− ${bad}</p></button></li>`
+				).join('');
+				$('taps').innerHTML =
+					`<b></b>${MENUS.map(({ name }) => `<b>${name}</b>`).join('')}` +
+					Object.entries(PAGES)
+						.map(
+							([id, name]) =>
+								`<span>${name}</span>${MENUS.map((m) => `<i class="t${Math.min(3, taps(m, id))}">${taps(m, id)}</i>`).join('')}`
+						)
+						.join('');
+				$('menus').onclick = (event) => {
+					const button = event.target.closest('[data-menu]');
+					if (!button) return;
+					choose(MENUS.find(({ id }) => id === button.dataset.menu));
+					history.replaceState(null, '', `#${menu.id}`);
+				};
+				$('sizes').onclick = (event) => {
+					const button = event.target.closest('[data-size]');
+					if (!button) return;
+					size = button.dataset.size;
+					places.clear();
+					for (const b of $('sizes').children) b.setAttribute('aria-pressed', String(b === button));
+					draw();
+				};
+				$('app').onclick = (event) => {
+					const button = event.target.closest('button');
+					if (button?.dataset.go) return go(button.dataset.go);
+					if (button && 'open' in button.dataset) open = true;
+					else if ((button && 'close' in button.dataset) || event.target.matches('.veil'))
+						open = false;
+					else return;
+					draw(open ? '.sheet button' : '[data-open]');
+				};
+				$('app').onkeydown = (event) => {
+					if (event.key !== 'Escape' || !open) return;
+					open = false;
+					draw('[data-open]');
+				};
+				const named = () => MENUS.find(({ id }) => `#${id}` === location.hash);
+				addEventListener('hashchange', () => named() && choose(named()));
+				const sizer = new ResizeObserver(fit);
+				sizer.observe($('fit'));
+				choose(named() ?? menu);
+			}
+		</script>
+	</body>
+</html>

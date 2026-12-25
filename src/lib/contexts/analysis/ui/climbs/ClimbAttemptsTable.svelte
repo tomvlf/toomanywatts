@@ -1,9 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { formatClock } from '$lib/shared-kernel/units';
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { ClimbAttemptDto } from '../../application/dto';
 
 	/**
 	 * Sortable attempt ledger: date, duration and every measured output stay local.
+	 * The date opens the activity the climb was ridden in.
 	 * Null power, speed or HR remains `--`; null sorting always puts the missing row last.
 	 */
 	let { attempts }: { attempts: readonly ClimbAttemptDto[] } = $props();
@@ -20,15 +24,7 @@
 	let sortKey = $state<SortKey>('date');
 	let descending = $state(true);
 
-	/** Date and duration strings are calculated once per render, never during sensor polling. */
-	function date(ms: number | null) {
-		return ms === null ? '--' : new Date(ms).toLocaleDateString();
-	}
-	function duration(ms: number | null) {
-		if (ms == null) return '--';
-		const seconds = Math.round(ms / 1000);
-		return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-	}
+	const duration = (ms: number | null) => formatClock(ms === null ? null : ms / 1000);
 	function power(attempt: ClimbAttemptDto) {
 		if (attempt.avgPowerW == null && attempt.maxPowerW == null) return '--';
 		const avg = attempt.avgPowerW == null ? '--' : `${Math.round(attempt.avgPowerW)} W`;
@@ -103,7 +99,15 @@
 		<tbody>
 			{#each rows as attempt (attempt.id)}
 				<tr>
-					<td>{date(attempt.dateMs)}</td>
+					<td>
+						{#if attempt.activityId}
+							<a href={resolve('/activity/[id]', { id: attempt.activityId })}>
+								{attempt.dateMs == null ? 'Open activity' : formatDate(attempt.dateMs)}
+							</a>
+						{:else}
+							{formatDate(attempt.dateMs)}
+						{/if}
+					</td>
 					<td>{duration(attempt.durationMs)}</td>
 					<td>{power(attempt)}</td>
 					<td>{speed(attempt.avgSpeedMps)}</td>
@@ -130,6 +134,11 @@
 		text-align: left;
 		white-space: nowrap;
 		border-bottom: 1px solid var(--color-border);
+	}
+	td a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 48px;
 	}
 	th button {
 		min-height: 48px;

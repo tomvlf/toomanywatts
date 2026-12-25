@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HistoryImport, ImportProgress, ImportStatus } from '../application/dto';
 
@@ -49,13 +50,6 @@
 		refresh();
 	});
 
-	const formatDay = (day: string) =>
-		new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-
 	async function start() {
 		const controller = new AbortController();
 		running = controller;
@@ -81,9 +75,9 @@
 	<h3 id="intervals-history-heading">Import history</h3>
 	<p>
 		{#if status?.through}
-			{formatDay(status.from)} – {formatDay(status.through)}
+			{formatDate(status.from)} – {formatDate(status.through)}
 		{:else if status}
-			From {formatDay(status.from)}…
+			From {formatDate(status.from)}…
 		{:else}
 			--
 		{/if}
@@ -104,7 +98,8 @@
 	{#if !online && !running}<p>Offline</p>{/if}
 	<p role="status" aria-live="polite">
 		{#if running && progress}
-			{formatDay(progress.oldest)} – {formatDay(progress.newest)} · {progress.done}/{progress.total} ·
+			{formatDate(progress.oldest)} – {formatDate(progress.newest)} · {progress.done}/{progress.total}
+			·
 			{progress.imported} imported
 		{:else if running}
 			Loading…

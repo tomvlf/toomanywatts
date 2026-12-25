@@ -1,10 +1,11 @@
 # Too Many Watts design rules
 
-"The look" says what a Too Many Watts page looks like. The seven rules after it say how a page is
-laid out, discloses detail, behaves offline, works mid-ride, asks for permissions, draws charts and
-speaks. Every new page follows both. So does a page that is redesigned. A small change to a page that
-still has the older look follows the seven rules and leaves its layout alone: a page is redesigned
-whole or not at all.
+"The look" says what a Too Many Watts page looks like. "Getting around" says where a page goes in the
+menu and what Back does. The seven rules after them say how a page is laid out, discloses detail,
+behaves offline, works mid-ride, asks for permissions, draws charts and speaks. Every new page follows
+all three. So does a page that is redesigned. A small change to a page that still has the older look
+follows "Getting around" and the seven rules and leaves its layout alone: a page is redesigned whole or
+not at all.
 
 Scope and precedence:
 
@@ -26,15 +27,16 @@ Scope and precedence:
 
 ## The look
 
-Four pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
+Five pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
 design a new page.
 
-| Page         | Its question                | Its picture                                            | What you move          | See                                                                                        |
-| ------------ | --------------------------- | ------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------ |
-| Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week | Pull the road          | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
-| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle    | Intensity, the buttons | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
-| Athlete      | How fit and how fresh am I? | A bottle: taller is fitter, fuller is fresher          | Slide along the months | `docs/prototypes/athlete/9-the-bottle.html`; built in `analysis/ui/athlete/`               |
-| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages    | Nothing; tap a tile    | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
+| Page         | Its question                | Its picture                                                                | What you move            | See                                                                                        |
+| ------------ | --------------------------- | -------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week                     | Pull the road            | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
+| Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
+| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                        | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
+| Athlete      | How fit and how fresh am I? | A bottle: taller is fitter, fuller is fresher                              | Slide along the months   | `docs/prototypes/athlete/9-the-bottle.html`; built in `analysis/ui/athlete/`               |
+| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages                        | Nothing; tap a tile      | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
@@ -76,8 +78,9 @@ type, shapes, color and movement below, and the seven rules.
 
 ### Type
 
-System font, tabular figures, few sizes with large steps between them. A page has its own typeface only
-when the owner chose a prototype with one: each is another file to host, license and precache.
+Figtree with tabular figures, set once on `:root` in base.css, and few sizes with large steps between them.
+No component sets a typeface; a canvas reads it with `getComputedStyle(canvas).fontFamily`. A prototype's own
+typeface stays in the prototype.
 
 | Role                        | Phone                        | Wide                   | Weight  |
 | --------------------------- | ---------------------------- | ---------------------- | ------- |
@@ -97,36 +100,53 @@ when the owner chose a prototype with one: each is another file to host, license
 
 ### Shapes
 
-| Part          | Form                                                                                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Main button   | One per screen: filled, a pill, at least 54 px high, full width in a card or panel, 1.0625 to 1.125 rem, one or two words, an icon only if it is known. In a ride: a circle of 80 to 92 px. |
-| Second button | The same size, a soft fill or a 2 px inset line. Never two filled buttons side by side.                                                                                                     |
-| Round tool    | A circle of 44 px (48 px in a ride) with one icon and an accessible name. On the picture: paper, or half-transparent paper.                                                                 |
-| Switch        | Two or three icons or words in one pill, the chosen one filled with ink. Real radio buttons underneath.                                                                                     |
-| Card          | Radius 26 px, `--color-surface`, `0 10px 30px var(--color-lift)`. Only for what floats over a picture.                                                                                      |
-| Row           | At least 60 px, full width: icon, name, value, chevron. A hairline between rows, no box around them. The whole row is the button.                                                           |
-| Sheet         | A `<dialog>`: radius 24 px, from below on phones (at most 92 dvh), from the right at full height on wide (27 to 30 rem). See rule 2.                                                        |
-| Pill on art   | A short fact on the picture (a week, a time), filled with the darkest ground, paper text.                                                                                                   |
-| Icon          | One line, round ends, 2 to 2.4 px at 24 px, `currentColor`. No emoji as an icon.                                                                                                            |
+| Part          | Form                                                                                                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main button   | `.go` in base.css, one per screen: a pill of 54 px, full width in a card or panel, `--action` on a surface, `.on-art` (paper) on a picture. One or two words, an icon only if it is known. Starting is always "Start". In a ride: a circle of 80 to 92 px. |
+| Second button | `.go.quiet`: the same size, a soft fill; on a picture a 2 px inset line. Never two filled buttons side by side.                                                                                                                                            |
+| Round tool    | A circle of 44 px (48 px in a ride) with one icon and an accessible name. On the picture: paper, or half-transparent paper.                                                                                                                                |
+| Switch        | Two or three icons or words in one pill, the chosen one filled with ink. Real radio buttons underneath.                                                                                                                                                    |
+| Card          | Radius 26 px, `--color-surface`, `0 10px 30px var(--color-lift)`. Only for what floats over a picture.                                                                                                                                                     |
+| Row           | At least 60 px, full width: icon, name, value, chevron. A hairline between rows, no box around them. The whole row is the button.                                                                                                                          |
+| Sheet         | `src/lib/ui/Sheet.svelte`, a `<dialog>`: radius 24 px, from below on phones (at most 92 dvh), from the right at full height on wide (30 rem). See rule 2.                                                                                                  |
+| Pill on art   | A short fact on the picture (a week, a time), filled with the darkest ground, paper text.                                                                                                                                                                  |
+| Icon          | One line, round ends, 2 to 2.4 px at 24 px, `currentColor`. No emoji as an icon.                                                                                                                                                                           |
 
 Only what floats has a shadow. No borders round cards, no gradients as decoration, no glass, no glow.
 
 ### Color
 
-- **One world per page.** The picture has one strong sky or ground color and three to five flat tones of
-  the same family, from light and far to dark and near, plus one small loud accent (a flag, the drink).
-  Two pages next to each other in the navigation do not share a world.
+- **One frame, many pictures.** The picture is the page's own; everything around it is the app's: the typeface,
+  the surfaces, the buttons, the chosen item and the sheets. `tests/agentic/one-frame.test.ts` keeps it so.
+- The picture has one strong sky or ground color and three to five flat tones of the same family, from light and
+  far to dark and near, plus one small loud accent (a flag, the drink). Two pages next to each other in the
+  navigation do not share a picture.
 - **The picture is the same in every scheme.** Its tokens stand once in base.css, `--poster-*` for
   landscapes or `--<page>-*`, and not in schemes.css. Everything on a surface (cards, rows, sheets) takes the
-  chosen scheme's `--color-*`, so it follows dark schemes.
-- **The accent comes from the picture.** The main button and the selected state take the darkest ground, or
-  on dark surfaces the light glow: `--accent: light-dark(var(--deep), var(--glow))`, with `--on-accent`, as in
-  `PlanSetup.svelte`, where `--deep` and `--glow` come from the poster. Set them once, on the page's root.
+  chosen scheme's `--color-*`, so it follows dark schemes. A page has no surface, ink or accent tokens of its own;
+  only colors that carry data (zones, grades, chart lines, the map's land) may stand beside the scheme's.
+- **The main button is `--action`** on a surface and paper on a picture. **What is chosen is ink**:
+  `background: var(--color-text); color: var(--color-surface)`, for a tab, a sport, a day and a filter alike.
 - **Ink on art is one color**, checked against every tone it can stand on. Add each pair to
   `color-schemes.test.ts`: 4.5:1 for text, 3:1 for marks. Where text cannot keep that, give it a pill.
-- Zone and grade colors keep their meaning and are used for nothing else.
-- The ride cockpit is the exception: the whole screen, controls too, has one dark palette in every scheme,
+- Zone and grade colors keep their meaning and are used for nothing else. Zones are one set, `--color-zone-*`;
+  pages that are dark in every scheme use its lighter twin, `--night-zone-*`. Sweet spot has a name, no color.
+- The ride cockpit and the heatmap are the exceptions: the whole screen, controls too, has one dark palette in every scheme,
   because it is read at a glance in a dark room or in the sun.
+
+### One ride
+
+The same ride looks and reads the same wherever it stands. `tests/agentic/one-ride.test.ts` keeps the
+formats, the effort names and the zone colors in one place.
+
+- **Dates, durations and numbers** come from `shared-kernel/format.ts` ("4 Feb 2027", "1 h 15", "1,305"), clocks,
+  paces and distances from `shared-kernel/units.ts`. Never `toLocaleString` or an own `Intl` format. A date a
+  person reads is in words; `2027-02-04` is only for values.
+- **Effort** is Easy, Medium, Hard or All out, from `shared-kernel/effort.ts`. Sweet spot is Hard.
+- **Effort colors** are `--color-effort-*`: easy blue, long dark blue, hard orange.
+- **A workout** is drawn by `lib/ui/effort/EffortShape.svelte`: time across, effort up, each step in its zone's color.
+- **A workout's title** is the library's ("Sweet spot 2 × 20 min"), which `get(id)` returns. Never show the name in
+  its file or its ID.
 
 ### The picture
 
@@ -159,6 +179,69 @@ Only what floats has a shadow. No borders round cards, no gradients as decoratio
 
 Before you show it, photograph it at 390 x 844, 360 x 640 and 1392 x 850, in a light and a dark scheme, with full,
 little and no data, and lay it beside the three pages above.
+
+## Getting around
+
+**Rule.** Five tabs lead to every page, one tap opens a tab, and Back always returns to where the rider was.
+Every screen shows which tab it belongs to.
+
+**Why.** People use a menu they can see far more than a hidden one, and they expect Back to undo their last
+step: close the sheet, or return to the same place in the list. A page that loses the place or marks no
+tab makes them start again from Home.
+
+**The menu.** It is defined once, in `src/lib/contexts/app-shell/ui/nav.ts`, and takes three forms:
+
+| Window         | Form                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Under 700 px   | A bar at the bottom: Home, Coach, the big round Train button, Activities, Athlete           |
+| 700 to 1099 px | The same five in a narrow rail on the left, also on a phone on its side                     |
+| From 1100 px   | A sidebar that links every page directly, with no Train button and no switch above the page |
+
+- Coach, Activities and Athlete hold several pages. Below 1100 px a switch above the page leads to the others
+  (`PageSwitch.svelte`), with a round button for a page that is used less (Chat, Settings).
+- Train opens a sheet: today's session if there is one, Free ride, Library.
+- During a ride the menu is gone (`setRideFocus`, rule 4).
+
+**Where a new screen goes**
+
+1. If it answers the same question as an existing page, it is a sheet or a row there (rule 2), not a page.
+2. If a rider opens it for its own sake, it is a page in the tab it is closest to. Add it to `PAGES` and to that
+   tab in `NAV_GROUPS`, with an icon in `NavIcon.svelte`. That puts it in the switch and the sidebar.
+3. If it shows one thing from a list (a ride, a climb, a workout), it is a detail page. Keep it out of the menu.
+   Its tab stays marked when its address starts with that of the list (`/climbs/[id]`); otherwise add the address to
+   `BELONGS`.
+4. Every page gets a name in `page-titles.ts`. Its test fails when a route has none.
+
+**Do**
+
+- Give a detail page `src/lib/ui/BackButton.svelte`, top left, with the page it belongs to as `href`: that is where
+  it goes when the rider came from outside the app. Nothing else on the page leads back.
+- Let the layout handle Back in sheets. It closes any open modal `<dialog>` before it leaves the page. Only a dialog
+  that the address opens (`/settings#devices`) carries `data-in-address`.
+- Return a list exactly as it was. The layout restores the scroll position; filters, sort order and the number of
+  rows shown go into a `snapshot` (see `ActivitiesPage.svelte`).
+- Replace the address instead of adding to the history when the rider changes a view or steps to the next item
+  (`goto` with `replace: true`, `data-sveltekit-replacestate` on a link). One Back then leaves.
+- Use one name for a page in the menu, the browser title and links to it. Every menu item has its name in
+  words. A round button has an icon only, so it needs an `aria-label`.
+- Use real links for pages and buttons for actions, so a page can open in a new tab.
+- Link a thing to the things it belongs to, both ways: an activity to its planned workout, its week and its climbs
+  (`SheetLinks.svelte`), a climb's attempts and a road on the heatmap to their activities, a done workout in the
+  calendar to its activity. A thing with nothing to link to shows no row.
+- Keep a place on the map the rider looked at in memory only, never in a `snapshot`: the browser stores those
+  (see `HeatmapPage.svelte`).
+- Keep fixed and sticky parts clear of the menu: use `--sidebar-width` and `--switch-height` from base.css.
+
+**Don't**
+
+- Add a sixth tab, a More tab, a hamburger menu, tabs the rider can arrange, or a bar that hides on scroll.
+- Build a second menu inside a page, or a switch within the switch.
+- Put the name of a ride, climb or place in a page title, or a search text in the address. Browsers can sync
+  their history (AGENTS.md, constraint 1).
+- Leave a page without a fixed way in. A link in a list or card that can be empty does not count.
+
+Changing the tabs themselves is the owner's decision. The owner chose this menu from four clickable
+prototypes (`docs/prototypes/navigation/`, number 3).
 
 ## 1. Page anatomy
 
@@ -204,8 +287,8 @@ deep. Advanced features live on secondary screens.
 
 - Use a real `<dialog>` with `showModal()`: from below on phones, from the right on wide screens. The title takes
   the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
-  returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this. Use it instead of writing
-  another one.
+  returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this and is the only one: `large` for
+  tables and search, `night` for the ride. Only the ride's full-screen live map is a `<dialog>` of its own.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
@@ -406,7 +489,7 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 
 `/activity/[id]` has its own design, chosen by the owner from ten prototypes: prototype 2, now only
 in git history (`git show 57624c9:docs/prototypes/activity/p02-map-sheet.js`). The page follows that
-prototype exactly. Where it and the rest of this document disagree, this section wins, for this page only.
+prototype exactly, inside the shared frame (see Color). Where it and the rest of this document disagree, this section wins, for this page only.
 
 **Layout.** The route fills the page beside the app's navigation; the page itself never scrolls.
 From 900 px of page width a 410 px sheet stands on the left and one line chart lies along the bottom.
@@ -425,8 +508,8 @@ skyline in zone colors, with its target dashed, takes the map's place.
   charts in "Charts and tables".
 - Rule 7: "On this device only" stands in the "How this is calculated" dialog. The disclosure before
   an upload stays in the upload dialog, next to its button.
-- Color and type: the page has its own palette (`--color-sheet-*` in base.css), the same in every light
-  scheme, with one dark set for the dark schemes. Its typeface is Albert Sans, self-hosted and precached.
+- Color: `--color-sheet-*` in base.css holds only the map's land and the chart lines, the same in every light
+  scheme, with one dark set for the dark schemes. Surfaces, text and buttons are the scheme's.
   Neither is used on another page. Zone colors stay the app's own `--color-zone-*`.
 
 **What stays the same**
@@ -450,10 +533,10 @@ skyline in zone colors, with its target dashed, takes the map's place.
 road", pinned at commit `c9fe5e4` as `docs/prototypes/coach-page/11-pull-the-road.html`, with
 `core.js`, `base.css`, `art.css` and `art.js` beside it (that folder is still in the tree; the
 activity page's prototype lives on only in git history). The build plan is
-`proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly. Where it and the
+`proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly, inside the shared frame (see Color). Where it and the
 rest of this document disagree, this section wins, for this page only.
 
-**Layout.** While a plan shows, the page is full bleed: it fills the room the app's top bar, tab bar
+**Layout.** While a plan shows, the page is full bleed: it fills the room the app's tab bar
 and sidebar leave, and the road takes all of it. The road is a real vertical scroller with a sticky
 stage: you pull the land towards the bike, which keeps its height, and letting go rolls to the
 nearest week. Today's card sits at the bottom on phones; from 692 px of page width a 27 rem panel
@@ -464,7 +547,6 @@ tap beside a sheet close it, and focus returns to the control that opened it.
 
 **What differs from the rules above**
 
-- The look: the main button and the chosen day take the scheme's `--action`, not the poster's accent.
 - Rule 1: a week's days are buttons on the road and in the week strip, not a table.
 - Rule 2: the plan's tools (change goal or days, all weeks, checks, heart rate, recording coverage, reset
   plan) live in the "Your plan" sheet behind the round button in the heading.
@@ -505,7 +587,6 @@ training zones.
 
 **What differs from the rules above**
 
-- The look: the main button takes the scheme's `--action`, not an accent from the hero.
 - Rule 1: the shelf's data stands one disclosure down as a table (month, fitness, fatigue, form).
 - Rule 6: the bottle and the shelf are illustrations, not charts. The same numbers stand in the
   hero's definition list and in the shelf's table, and the slider's value text names the selected
@@ -552,6 +633,39 @@ everything: the totals, the blocks, the list position and the rail agree on the 
 - The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.
 - Back from an activity returns to the same period and place in the list; Back closes a dialog.
 
+## The Time machine: you against you
+
+`/time-machine` follows prototype 11 of `docs/prototypes/athlete/` (`11-compare.html`), chosen by the
+owner; the build plan is `proposals/compare-page/README.md`, where the page is still called "Compare".
+Where it and the rest of this document disagree, this section wins, for this page only.
+
+**Layout.** The page answers one question: am I better than I was? Today is always coral and on the
+left, the other day always teal and on the right. Three tabs give the answer in three ways, each with a
+large score on top: **Numbers** (a tug of war, where a better number pulls the edge its way), **Climbs**
+or **Races** (both of you on a known road, the faster one at the flag, the other where they would be
+then) and **How long** (today's zones as seven bands and an effort you drag). Below them the past year's
+fitness is a slider for the other day, with Year ago, Best and Month ago at one tap. On wide screens the
+choices stand in a 23 rem column on the left and the picture fills the rest.
+
+**What differs from the rules above**
+
+- The look: the picture stands on the right on wide screens, and there is no main button. The page
+  only looks back.
+- Movement: a race of 1.4 s after choosing a tab, place, sport or quick button. A drag moves both riders
+  at once, and with reduced motion there is no race.
+- Rule 6: the pictures are illustrations and hidden from screen readers. The score is a definition list,
+  the numbers are a table, the winner is also said in words, and both sliders speak their value.
+
+**What stays the same**
+
+- Color: the two sides (`--time-*`) and the nine places (`--poster-<place>-*`) are fixed tokens; the tabs
+  and the day picker take the scheme's own. AA pairs are in `tests/agentic/color-schemes.test.ts`.
+- Climb times, race times and How long are estimates and say so. Their method and every constant are in
+  `docs/coach-evidence.md`. Nothing on this page feeds the coach, a plan or a target.
+- A value the app does not know on a day shows `--` and its rider is not drawn: a later
+  threshold is never used for an earlier day. A day before the first known weight borrows today's, and
+  says so ("with today’s weight", "W per today’s kg"). What today lacks is one link away, on Athlete.
+
 ## The record: the ride cockpit
 
 `/player` follows prototype 7 of `docs/prototypes/ride/` ("Record"), chosen by the owner, the way
@@ -596,18 +710,65 @@ ridden record, Save ride and Discard. Saving opens the activity page.
 - No update activates during a ride, no AI request leaves during one, and the wake lock and
   high-accuracy GPS stay opt-in.
 
+## Month and day: the calendar page
+
+`/calendar` follows prototype 1, "Month and day", of `docs/prototypes/calendar/`
+(`1-month-and-day.html`), chosen by the owner from ten; how it was built and checked is recorded in
+`proposals/calendar-month-and-day/HAND-OVER.md`. Where it and the rest of this document disagree,
+this section wins, for this page only.
+
+**Layout.** The page answers one question: what does this month ask of me? One month as a grid of
+days, and every day is a bar: taller is longer, the color is the effort, solid is done and pale is
+still to come, with an edge in its own color so done and planned differ in form too. The chosen day
+stands on a card under the grid, beside it from 900 px of page width, with its items, their
+workout shapes and the day's actions: Start when the coach offers today's session, and Move, Skip,
+Put back, Remove, Unlink or Add per item and day. Above the grid stand the month's name, the round
+previous and next buttons, Today, the week line ("This week: 55 min of 3 h 15") and the goal flag
+with the days left. A planned bar moves by dragging it (a mouse pulls, a finger holds) or in the
+Move sheet; a changed bar glides to its new day in 0.32 s.
+
+**What differs from the rules above**
+
+- The look: the picture is a month grid rather than one illustration. Its bars carry data, so their
+  effort colors (`--color-calendar-easy`, `-long`, `-hard`, `-other`) stand beside the scheme's
+  surfaces, as data colors may; everything around the grid is the app's frame.
+- Rule 1: the list behind the picture — the chosen day's items — stands on the first screen as the
+  card, not one tap away, and there is no sortable table; the grid's day buttons are the accessible
+  alternative.
+- Rule 2: the day's actions stand on the card, each under its own item, instead of rows that open
+  sheets; only Move and Add open a sheet, and a bar can be dragged on the picture itself.
+- Rule 6: the grid is one tab stop and the arrow keys move between days; every day button speaks
+  its whole day in one sentence, and the card is a section with an `aria-label`, not a live region,
+  so a day is never read twice.
+- Movement: a changed bar glides with a view transition, and with reduced motion it is drawn in
+  place. While a glide runs, dragging is refused, because the transition owns the input.
+
+**What stays the same**
+
+- The frame: one typeface, `.go` for the main button, `Sheet.svelte` for the sheets, the scheme's
+  own surfaces — and full bleed (`setBleed`) with container queries on the page's root, targets of
+  at least 44 px, visible focus, and AA contrast in every scheme; the bars' pairs are checked in
+  `tests/agentic/color-schemes.test.ts`.
+- A missing value shows `--`; a failure to read or save says so in an alert and never simulates
+  success. Every change carries a message with Undo, survives a reload, and is still there after
+  the coach recalculates the plan.
+- Intervals.icu's workouts are plain gray outlines, read-only and never counted in a sum. Opening
+  the page asks Intervals.icu nothing — the copy on the device answers — and only the Refresh
+  button fetches again; offline it is off, and a failure shows as an alert.
+- No explaining text on the page.
+
 ## Rules by context
 
-| Context                | Surfaces                                                                                                                          | Rules that matter most                                                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                              | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                         |
-| riding (via app-shell) | `/player` (The record)                                                                                                            | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                 | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                               |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                             | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                       |
-| analysis               | `/activities` (Blocks and rail), `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart, blocks or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                   |
-| coaching               | `/coach` (Pull the road), plan and session review                                                                                 | See "Pull the road: the coach page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                                               |
-| ai-chat                | `/chat`, advisor panels                                                                                                           | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                  |
-| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                         | the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
+| Context                | Surfaces                                                                                                                                                             | Rules that matter most                                                                                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                                                 | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
+| riding (via app-shell) | `/player` (The record)                                                                                                                                               | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                    | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
+| analysis               | `/activities` (Blocks and rail), `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart, blocks or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                   |
+| coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                       | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
+| ai-chat                | `/chat`, advisor panels                                                                                                                                              | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
+| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                            | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.
@@ -621,7 +782,8 @@ does not apply.
 ```markdown
 ### DESIGN.md self-check
 
-- [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own world, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
+- [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own picture in the shared frame, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
+- [ ] Getting around (new page, link or sheet): in a tab or marked under one (`nav.ts`), has a page title; Back closes the sheet, then returns to the same place; checked at 390, 844 and 1392 px wide
 - [ ] 1 Anatomy: one question, answered in words and at most three numbers on the first screen; list or table with the same data behind it
 - [ ] 2 Disclosure: the rest in rows and sheets (filters in the customize drawer); nothing critical more than one level deep
 - [ ] 3 Offline: stale/offline/syncing/error states shown in text; `--` for missing values; no zero-fill or premature success
@@ -636,6 +798,14 @@ Accessibility and budget claims in the checklist are backed by the existing chec
 the mocked browser flow under `e2e/` for UI changes) and by manual keyboard and reduced-motion passes.
 
 ## Sources
+
+Navigation:
+
+- https://www.nngroup.com/articles/hamburger-menus/
+- https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns
+- https://developer.apple.com/design/human-interface-guidelines/tab-bars.md
+- https://baymard.com/blog/back-button-expectations
+- https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html
 
 Progressive disclosure and dashboards:
 

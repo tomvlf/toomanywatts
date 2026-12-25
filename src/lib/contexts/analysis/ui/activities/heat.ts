@@ -40,13 +40,6 @@ export function formatMinutes(minutes: number | null | undefined): string {
 export const formatLoad = (tss: number | null | undefined) =>
 	tss == null || !Number.isFinite(tss) ? '--' : String(Math.round(tss));
 
-/** Short value for a cell; `--` for unmeasured, empty for a day without activity. */
-export function cellValue(totals: Omit<DayTotals, 'day'> | undefined, metric: HeatMetric) {
-	if (!totals?.activities) return '';
-	if (metric === 'count') return String(totals.activities);
-	return metric === 'load' ? formatLoad(totals.tss) : formatMinutes(totals.minutes);
-}
-
 /** Full sentence for screen readers and tooltips, naming partial sums honestly. */
 export function describeTotals(totals: Omit<DayTotals, 'day'> | undefined): string {
 	if (!totals?.activities) return 'No activities';
@@ -71,13 +64,3 @@ export function legend(metric: HeatMetric): { level: HeatLevel; label: string }[
 		{ level: 'unknown', label: 'Not measured' }
 	];
 }
-
-/** Long, localized date for labels. Days are read at local noon to avoid zone edges. */
-export const longDate = (day: string, options: Intl.DateTimeFormatOptions = {}) =>
-	new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
-		...options
-	});

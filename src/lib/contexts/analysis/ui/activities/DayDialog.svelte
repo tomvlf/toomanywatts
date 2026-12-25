@@ -4,28 +4,26 @@
 		ActivityListItemDto,
 		CalendarDay
 	} from '../../application/queries/activity-calendar';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import ActivityRow from './ActivityRow.svelte';
 	import { dayTitle } from './labels';
-	import Sheet from './Sheet.svelte';
 
 	/** The activities of a day that has more than one. */
 	let {
 		day,
 		items,
-		locale,
-		close
+		open = $bindable(false)
 	}: {
 		day: CalendarDay;
 		items: readonly ActivityListItemDto[];
-		locale: string;
-		close: () => void;
+		open?: boolean;
 	} = $props();
 </script>
 
-<Sheet title={dayTitle(day, locale)} {close}>
+<Sheet title={dayTitle(day)} bind:open>
 	<ul>
 		{#each items as item (item.id)}
-			<li><ActivityRow {item} {day} {locale} as="day" /></li>
+			<li><ActivityRow {item} {day} as="day" /></li>
 		{/each}
 	</ul>
 </Sheet>

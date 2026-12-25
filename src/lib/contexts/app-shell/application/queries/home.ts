@@ -9,7 +9,7 @@ import {
 	type RoadDay,
 	type RoadOverview
 } from '$lib/contexts/coaching/application/queries/coach-road';
-import { hours } from '$lib/contexts/coaching/application/queries/duration';
+import { formatDate, hours } from '$lib/shared-kernel/format';
 import type {
 	PlanCalendarDay,
 	PlanCalendarWeek
@@ -57,7 +57,7 @@ const labelOf = (sport: SportId) => {
 };
 const rideNow = (sport: SportId): HomeAction => ({
 	kind: 'ride',
-	label: `${labelOf(sport)} now`,
+	label: 'Start',
 	sport
 });
 const library = (
@@ -199,12 +199,6 @@ export const homeWeek = (week: PlanCalendarWeek, road: RoadOverview | null): rea
 	});
 };
 
-/** The week's time: done, and of how much when something was planned. */
-export function weekTime(week: PlanCalendarWeek): string {
-	const done = hours(week.done.count ? week.done.minutes : 0);
-	return week.planned.count ? `${done} of ${hours(week.planned.minutes)}` : done;
-}
-
 /** What a tap on a day opens; `ask` is a day whose planned session has no recording. */
 export type HomeDayTarget =
 	| Readonly<{ kind: 'activity' | 'workout'; id: ID }>
@@ -242,9 +236,7 @@ export function whenWord(day: string, today: string): string {
 	const ago = daysApart(day, today);
 	if (ago === 0) return 'Today';
 	if (ago === 1) return 'Yesterday';
-	const name = (options: Intl.DateTimeFormatOptions) =>
-		new Date(parseDay(day)).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
-	return ago > 1 && ago <= 6 ? name({ weekday: 'long' }) : name({ day: 'numeric', month: 'short' });
+	return formatDate(day, ago > 1 && ago <= 6 ? 'weekday' : 'day');
 }
 
 /** An activity in one number: its distance, else its time, else `--`. */

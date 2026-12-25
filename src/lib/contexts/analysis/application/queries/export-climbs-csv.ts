@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredClimb } from '../../domain/terrain/rows';
-import { readClimbs } from './climbs';
+import { namedFor, readClimbs } from './climbs';
 import type { NamedClimbAttemptRepository } from '../../domain/ports';
 
 const columns = [
@@ -77,15 +77,7 @@ export const exportClimbsCsv =
 			[
 				columns.join(','),
 				...found.value.map((climb) => {
-					const named = attempts.find((attempt) => {
-						if (attempt.trackId !== climb.trackId) return false;
-						const overlap =
-							Math.min(climb.endIdx, attempt.endIdx) -
-							Math.max(climb.startIdx, attempt.startIdx) +
-							1;
-						const length = attempt.endIdx - attempt.startIdx + 1;
-						return overlap >= Math.ceil(length * 0.5);
-					});
+					const named = namedFor(climb, attempts);
 					const position = local
 						.filter((item) => item.trackId === climb.trackId)
 						.sort((a, b) => a.startIdx - b.startIdx)

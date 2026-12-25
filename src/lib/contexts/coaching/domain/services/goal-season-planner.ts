@@ -24,6 +24,7 @@ import { sportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { expandGoalSlots, groupSlotsByWeek } from './goal-slots';
 import { computeTrajectory, type TrajectoryWeekTarget } from './goal-trajectory';
+import { goalGrowth } from './goal-growth';
 import { continuedCapacity, type GoalProgress } from './goal-progress';
 import { prescribeWeek, type GoalPrescription } from './goal-session-prescription';
 import {
@@ -88,7 +89,17 @@ export type GoalPlanInput = Readonly<{
  * 5. Report empty slots and gaps instead of hiding them.
  */
 export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
-	const { goal, days, startDay, goalDay, timeZone, demonstrated, required, workouts, stages = 1 } = input;
+	const {
+		goal,
+		days,
+		startDay,
+		goalDay,
+		timeZone,
+		demonstrated,
+		required,
+		workouts,
+		stages = 1
+	} = input;
 
 	// Step 1: expand slots.
 	const requested = expandGoalSlots(days, startDay, goalDay, timeZone);
@@ -126,6 +137,15 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const weeklyTargets = taperTargets(trajectory, taper);
 	const normalWeek = normalWeekTarget(trajectory, taper);
 	const slotsPerWeek = new Set(days.map((day) => day.weekday)).size;
+	const growthWeek = (target: CapacityVector) => ({
+		minutes: target.weeklyMinutes,
+		longest: target.longestSessionMinutes
+	});
+	const growth = goalGrowth(
+		growthWeek(level),
+		weeklyTargets.map((week) => growthWeek(week.target))
+	);
+	if (growth) allRules.push(growth);
 
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];
@@ -224,9 +244,7 @@ function matchWorkout(
 
 	// Prefer workouts within ±30% of the prescribed duration.
 	const tolerance = Math.max(15, prescription.minutes * 0.3);
-	const fitting = candidates.filter(
-		(w) => Math.abs(w.minutes - prescription.minutes) <= tolerance
-	);
+	const fitting = candidates.filter((w) => Math.abs(w.minutes - prescription.minutes) <= tolerance);
 
 	if (fitting.length === 0) {
 		// No workout within tolerance — check scalable variants.

@@ -17,8 +17,15 @@ import type {
 	RecordingRepository,
 	RecordingSamplesReader
 } from '../../domain/ports';
-import type { Recording } from '../../domain/model';
-import type { StoredClimb } from '../../domain/terrain/rows';
+import type { RecordingSummary } from '../../domain/recording-summary';
+import {
+	climbGroupId as groupOf,
+	groupClimbs,
+	measuredClimbs,
+	representative,
+	type ClimbOutline,
+	type StoredClimb
+} from '../../domain/terrain/rows';
 import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 import { isAthleteClimbId } from '../../domain/terrain/athleteClimbs';
 import type { ClimbCategory } from '../../domain/terrain/stats';
@@ -84,6 +91,8 @@ export type ClimbDetailDto = Readonly<{
 /** One ride over a climb; unmeasured channels stay null. */
 export type ClimbAttemptDto = Readonly<{
 	id: ID;
+	/** The activity it was ridden in; null when only the track or the climb is left. */
+	activityId: ID | null;
 	/** When the ride started; null without a saved track or dated recording. */
 	dateMs: number | null;
 	durationMs: number | null;
@@ -126,7 +135,7 @@ export const readClimbs =
 	(climbs: ClimbRepository) =>
 	async (filter?: ClimbFilter): Promise<Result<StoredClimb[]>> => {
 		try {
-			const rows = await climbs.list();
+			const rows = measuredClimbs(await climbs.list());
 			return ok(filter?.trackId ? rows.filter((row) => row.trackId === filter.trackId) : rows);
 		} catch (error) {
 			return err(`Cannot read climbs: ${String(error)}`);
@@ -137,8 +146,8 @@ export const readClimbs =
  * Each climb's 1-based position along its own track, for the made-up "Climb N". Built
  * once per read, so naming every climb stays linear in the number of climbs.
  */
-function climbPositions(rows: readonly StoredClimb[]): ReadonlyMap<ID, number> {
-	const byTrack = new Map<ID, StoredClimb[]>();
+function climbPositions(rows: readonly ClimbOutline[]): ReadonlyMap<ID, number> {
+	const byTrack = new Map<ID, ClimbOutline[]>();
 	for (const row of rows) {
 		const local = byTrack.get(row.trackId);
 		if (local) local.push(row);
@@ -153,24 +162,39 @@ function climbPositions(rows: readonly StoredClimb[]): ReadonlyMap<ID, number> {
 }
 
 /** Auto-name a climb from its position when no catalog pass overlaps it. */
-const climbName = (climb: StoredClimb, positions: ReadonlyMap<ID, number>): string =>
+const climbName = (climb: ClimbOutline, positions: ReadonlyMap<ID, number>): string =>
 	`Climb ${positions.get(climb.id) ?? 1}`;
 
-/** One named pass overlaps enough of a detected climb to name it at query time. */
-function namedFor(
-	climb: StoredClimb,
+/** A named pass over a detected climb, and how well it fits: 1 when they are the same stretch. */
+type NamedPass = Readonly<{ attempt: StoredNamedClimbAttempt; fit: number }>;
+
+/**
+ * The named pass that fits a detected climb best, among those with at least half of their
+ * fixes on it. One road can hold several named climbs (the upper Muur and the full ascent
+ * from Brugstraat), so the closest in extent names it, not the first found.
+ */
+function bestPass(
+	climb: ClimbOutline,
 	attempts: readonly StoredNamedClimbAttempt[]
-): StoredNamedClimbAttempt | null {
-	return (
-		attempts.find((attempt) => {
-			if (attempt.trackId !== climb.trackId) return false;
-			const overlap =
-				Math.min(climb.endIdx, attempt.endIdx) - Math.max(climb.startIdx, attempt.startIdx) + 1;
-			const attemptLength = attempt.endIdx - attempt.startIdx + 1;
-			return overlap >= Math.ceil(attemptLength * 0.5);
-		}) ?? null
-	);
+): NamedPass | null {
+	let best: NamedPass | null = null;
+	for (const attempt of attempts) {
+		if (attempt.trackId !== climb.trackId) continue;
+		const overlap =
+			Math.min(climb.endIdx, attempt.endIdx) - Math.max(climb.startIdx, attempt.startIdx) + 1;
+		const attemptLength = attempt.endIdx - attempt.startIdx + 1;
+		if (overlap < Math.ceil(attemptLength * 0.5)) continue;
+		const fit = overlap / (climb.endIdx - climb.startIdx + 1 + attemptLength - overlap);
+		if (!best || fit > best.fit) best = { attempt, fit };
+	}
+	return best;
 }
+
+/** The named pass that names a detected climb at query time, or null. */
+export const namedFor = (
+	climb: ClimbOutline,
+	attempts: readonly StoredNamedClimbAttempt[]
+): StoredNamedClimbAttempt | null => bestPass(climb, attempts)?.attempt ?? null;
 
 /** Named passes and the athlete's own names, read once per projection. */
 type Naming = Readonly<{
@@ -184,7 +208,7 @@ type Naming = Readonly<{
 }>;
 
 function naming(
-	rows: readonly StoredClimb[],
+	rows: readonly ClimbOutline[],
 	attempts: readonly StoredNamedClimbAttempt[],
 	athleteClimbs: readonly AthleteNamedClimb[]
 ): Naming {
@@ -199,13 +223,22 @@ function naming(
 	};
 }
 
+/** The displayed name a catalog pass gives. */
+const catalogName = (pass: StoredNamedClimbAttempt) =>
+	({
+		name: pass.name,
+		nameSource: 'catalog',
+		namedVariant: pass.variant,
+		aliases: pass.aliases
+	}) as const;
+
 /**
  * A catalog pass names a climb first; then the athlete's name for its group, then an
  * athlete-named pass over it (current name, not the one stored with the pass), and
  * only then the made-up "Climb N".
  */
 function resolveName(
-	climb: StoredClimb,
+	climb: ClimbOutline,
 	names: Naming
 ): Readonly<{
 	name: string;
@@ -214,13 +247,7 @@ function resolveName(
 	aliases: readonly string[];
 }> {
 	const catalog = namedFor(climb, names.catalog);
-	if (catalog)
-		return {
-			name: catalog.name,
-			nameSource: 'catalog',
-			namedVariant: catalog.variant,
-			aliases: catalog.aliases
-		};
+	if (catalog) return catalogName(catalog);
 	const own =
 		names.athleteByGroup.get(groupOf(climb)) ??
 		names.athleteById.get(namedFor(climb, names.athlete)?.namedClimbId ?? '');
@@ -236,49 +263,70 @@ function resolveName(
 const readAthleteClimbs = (repository?: AthleteClimbRepository) =>
 	repository ? repository.list() : Promise.resolve([]);
 
-/** The same climb across rides; rows from before grouping stand alone. */
-const groupOf = (climb: StoredClimb): ID => climb.groupId ?? climb.id;
-
-/** Every ascent of one climb, whichever ride or repeat it came from. */
-function groupClimbs(rows: readonly StoredClimb[]): Map<ID, StoredClimb[]> {
-	const groups = new Map<ID, StoredClimb[]>();
-	for (const row of rows) {
-		const members = groups.get(groupOf(row));
-		if (members) members.push(row);
-		else groups.set(groupOf(row), [row]);
-	}
-	return groups;
+/**
+ * The measured climbs on these tracks. A faint climb counts when its hill was measured on any
+ * ride, so the groups of faint ones are looked up beyond these tracks.
+ */
+async function measuredOn(climbs: ClimbRepository, trackIds: readonly ID[]) {
+	const rows = await climbs.ofTracks(trackIds);
+	const known = new Set(rows.filter((row) => !row.faint).map(groupOf));
+	const unsure = new Set(rows.map(groupOf).filter((group) => !known.has(group)));
+	const others = await Promise.all([...unsure].map((group) => climbs.inGroup(group)));
+	const hills = new Set(measuredClimbs(others.flat()).map(groupOf));
+	return rows.filter((row) => known.has(groupOf(row)) || hills.has(groupOf(row)));
 }
 
-/** Fastest measured ascent of a group; ascents without a time never count as fastest. */
-function bestTime(members: readonly StoredClimb[]): number | null {
+/**
+ * Every ascent of the groups these climbs belong to, and every climb on the tracks of those
+ * ascents, which the made-up names count along. Reads only those rows, not every climb.
+ */
+async function readGroups(
+	climbs: ClimbRepository,
+	of: readonly StoredClimb[]
+): Promise<{ members: StoredClimb[]; rows: StoredClimb[] }> {
+	const groups = await Promise.all([...new Set(of.map(groupOf))].map((id) => climbs.inGroup(id)));
+	const members = measuredClimbs(groups.flat());
+	for (const climb of of) if (!members.some((row) => row.id === climb.id)) members.push(climb);
+	const tracks = [...new Set(members.map((row) => row.trackId))];
+	return { members, rows: await measuredOn(climbs, tracks) };
+}
+
+/** The shorter of two ascents must be this share of the longer one to compare their times. */
+const COMPARABLE_LENGTH = 0.8;
+
+/** Whether an ascent covers at least nearly as much road as the one it is timed against. */
+const coversRoadOf = (ascent: ClimbOutline, reference: ClimbOutline): boolean =>
+	ascent.lengthM >= COMPARABLE_LENGTH * reference.lengthM;
+
+/**
+ * Fastest measured ascent of a group. A group also holds ascents joined partway up, so one
+ * much shorter than the `reference` is no best time for it; nor is one without a time.
+ */
+function bestTime(members: readonly ClimbOutline[], reference: ClimbOutline): number | null {
 	const timed = members
+		.filter((member) => coversRoadOf(member, reference))
 		.map((member) => member.elapsedMs)
 		.filter((value): value is number => value != null);
 	return extent(timed)?.[0] ?? null;
 }
 
-/** The ascent that represents a group in the overview: median length, ties broken by ID. */
-function representative(members: readonly StoredClimb[]): StoredClimb {
-	const ordered = [...members].sort((a, b) => a.lengthM - b.lengthM || (a.id < b.id ? -1 : 1));
-	return ordered[Math.floor((ordered.length - 1) / 2)];
-}
-
 /**
- * A group's displayed name: a catalog pass over any of its ascents first, then the
+ * A group's displayed name: the best fitting catalog pass over any of its ascents, then the
  * athlete's name for the group or one of its passes, then the representative's made-up
  * "Climb N". Members are tried in ID order, so the choice stays stable across reads.
  */
 function resolveGroupName(
-	members: readonly StoredClimb[],
+	members: readonly ClimbOutline[],
 	names: Naming,
-	own: StoredClimb
+	own: ClimbOutline
 ): ReturnType<typeof resolveName> {
 	const ordered = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
+	let catalog: NamedPass | null = null;
 	for (const member of ordered) {
-		const resolved = resolveName(member, names);
-		if (resolved.nameSource === 'catalog') return resolved;
+		const pass = bestPass(member, names.catalog);
+		if (pass && (!catalog || pass.fit > catalog.fit)) catalog = pass;
 	}
+	if (catalog) return catalogName(catalog.attempt);
 	for (const member of ordered) {
 		const resolved = resolveName(member, names);
 		if (resolved.nameSource === 'athlete') return resolved;
@@ -292,11 +340,12 @@ function resolveGroupName(
  * `gainSumM` sums every ascent's gain for the overview's total-gain strip.
  */
 function summarizeGroup(
-	members: readonly StoredClimb[],
+	members: readonly ClimbOutline[],
 	names: Naming
 ): ClimbSummaryDto & { aliases: readonly string[]; gainSumM: number } {
 	const own = representative(members);
-	const first = own.polyline[0];
+	const polyline = path(own.line);
+	const first = polyline[0];
 	const resolved = resolveGroupName(members, names, own);
 	return {
 		id: own.id,
@@ -312,13 +361,17 @@ function summarizeGroup(
 		gainM: own.gain,
 		avgGrade: own.avgGrade,
 		timesClimbed: members.length,
-		bestTimeMs: bestTime(members),
+		bestTimeMs: bestTime(members, own),
 		lat: first?.lat ?? null,
 		lng: first?.lng ?? null,
-		polyline: own.polyline,
+		polyline,
 		gainSumM: members.reduce((sum, member) => sum + member.gain, 0)
 	};
 }
+
+/** The stored line as points; empty when the climb has no path. */
+const path = (line: Float64Array = new Float64Array()): LatLng[] =>
+	Array.from({ length: line.length / 2 }, (_, i) => ({ lat: line[2 * i], lng: line[2 * i + 1] }));
 
 /** The public DTO, without the search-only aliases and the summed gain. */
 function toDto({
@@ -339,14 +392,14 @@ const finiteFilterValue = (value: number | undefined) =>
 
 /** Every climb with what names it, read once per projection. */
 type ClimbRead = Readonly<{
-	rows: readonly StoredClimb[];
+	rows: readonly ClimbOutline[];
 	namedAttempts: readonly StoredNamedClimbAttempt[];
 	athleteClimbs: readonly AthleteNamedClimb[];
 }>;
 
 async function readClimbList(deps: ClimbListDependencies): Promise<ClimbRead> {
 	const [rows, namedAttempts, athleteClimbs] = await Promise.all([
-		deps.climbs.list(),
+		deps.climbs.outlines(),
 		deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
 		readAthleteClimbs(deps.athleteClimbs)
 	]);
@@ -501,22 +554,21 @@ export const getClimb =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok(null);
-			const [climbRows, track, namedAttempts, athleteClimbs] = await Promise.all([
-				deps.climbs.list(),
+			const [{ members, rows }, track, namedAttempts, athleteClimbs] = await Promise.all([
+				readGroups(deps.climbs, [climb]),
 				deps.tracks.get(climb.trackId),
 				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
 				readAthleteClimbs(deps.athleteClimbs)
 			]);
-			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
-			if (!members.some((row) => row.id === climb.id)) members.push(climb);
-			const resolved = resolveName(climb, naming(climbRows, namedAttempts, athleteClimbs));
+			// The group's name, as the overview shows it: another ride may be the one that has it.
+			const resolved = resolveGroupName(members, naming(rows, namedAttempts, athleteClimbs), climb);
 			return ok({
 				climb,
 				name: resolved.name,
 				nameSource: resolved.nameSource,
 				namedVariant: resolved.namedVariant,
 				timesClimbed: members.length,
-				bestTimeMs: bestTime(members),
+				bestTimeMs: bestTime(members, climb),
 				profile: track ? readClimbBandProfile(track, climb) : null
 			});
 		} catch (error) {
@@ -551,13 +603,17 @@ export const getRideClimbs =
 	(deps: RideClimbDependencies) =>
 	async (trackId: ID): Promise<Result<readonly RideClimbDto[]>> => {
 		try {
-			const { rows, namedAttempts, athleteClimbs } = await readClimbList(deps);
-			const own = rows.filter((row) => row.trackId === trackId);
+			const own = await measuredOn(deps.climbs, [trackId]);
 			if (!own.length) return ok([]);
-			const starts = await deps.trackStarts.starts();
+			const [{ members: ascents, rows }, starts, namedAttempts, athleteClimbs] = await Promise.all([
+				readGroups(deps.climbs, own),
+				deps.trackStarts.starts(),
+				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
+				readAthleteClimbs(deps.athleteClimbs)
+			]);
 			if (!starts.ok) return starts;
 			const names = naming(rows, namedAttempts, athleteClimbs);
-			const groups = groupClimbs(rows);
+			const groups = groupClimbs(ascents);
 			const startedAt = starts.value.get(trackId);
 			return ok(
 				own
@@ -568,6 +624,8 @@ export const getRideClimbs =
 						for (const member of members) {
 							const dateMs = starts.value.get(member.trackId);
 							if (member.trackId === trackId || member.elapsedMs == null) continue;
+							// A time over much less or much more road says nothing about this one.
+							if (!coversRoadOf(member, climb) || !coversRoadOf(climb, member)) continue;
 							if (dateMs === undefined || startedAt === undefined || dateMs >= startedAt) continue;
 							if (!previous || dateMs > previous.dateMs)
 								previous = { durationMs: member.elapsedMs, dateMs };
@@ -602,7 +660,10 @@ function max(values: readonly number[]): number | null {
 }
 
 /** Resolve a recording only when it explicitly links to the attempt's track. */
-function findRecording(recordings: readonly Recording[], trackId: ID): Recording | undefined {
+function findRecording(
+	recordings: readonly RecordingSummary[],
+	trackId: ID
+): RecordingSummary | undefined {
 	return recordings.find((recording) => recording.trackId === trackId);
 }
 
@@ -618,11 +679,11 @@ export const getClimbAttempts =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok([]);
-			const [climbRows, recordings] = await Promise.all([
-				deps.climbs.list(),
-				deps.recordings.list()
+			const [stored, recordings] = await Promise.all([
+				deps.climbs.inGroup(groupOf(climb)),
+				deps.recordings.summaries()
 			]);
-			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
+			const members = [...stored];
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			const attempts: ClimbAttemptDto[] = [];
 			const tracks = new Map<ID, Track | undefined>();
@@ -667,6 +728,7 @@ export const getClimbAttempts =
 					durationMs != null && durationMs > 0 ? candidate.gain / (durationMs / 3_600_000) : null;
 				attempts.push({
 					id: candidate.id,
+					activityId: recording?.id ?? null,
 					dateMs,
 					durationMs,
 					avgPowerW: mean(powers),

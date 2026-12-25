@@ -7,6 +7,7 @@ import type { Track, TrackRow } from '../../../outdoor/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
+import { dropSummaries, keepSummaries } from '../digests';
 import { splitRecording } from '../../domain/samples';
 
 /** The stored start of a recording: its own stamp, else its first sample. */
@@ -74,9 +75,9 @@ export function importedActivityStore(
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						// One pass over the summary rows; samples and tracks are never read.
-						const tx = db.transaction('analysis.recordings', 'readwrite');
+						const tx = db.transaction(['analysis.recordings', 'analysis.digests'], 'readwrite');
 						let changed = 0;
-						let cursor = await tx.store.openCursor();
+						let cursor = await tx.objectStore('analysis.recordings').openCursor();
 						while (cursor) {
 							const row = cursor.value;
 							const entry =
@@ -92,6 +93,8 @@ export function importedActivityStore(
 							}
 							cursor = await cursor.continue();
 						}
+						// Titles change all over the history: make the summaries again.
+						if (changed) await dropSummaries(tx);
 						await tx.done;
 						return ok(changed);
 					})
@@ -106,7 +109,7 @@ export function importedActivityStore(
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction(
-							['analysis.recordings', 'analysis.samples', 'outdoor.tracks'],
+							['analysis.recordings', 'analysis.samples', 'analysis.digests', 'outdoor.tracks'],
 							'readwrite'
 						);
 						/**
@@ -125,6 +128,10 @@ export function importedActivityStore(
 										.add({ id: recording.id, samples: recording.samples ?? [] });
 								if (track) await tx.objectStore('outdoor.tracks').add(encodeTrack(track));
 							}
+							await keepSummaries(
+								tx,
+								bundles.map(({ recording }) => recording)
+							);
 							return ok(undefined);
 						};
 						const [result] = await Promise.all([

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDayNumber } from '$lib/shared-kernel/format';
 	// The Athlete hero of docs/prototypes/athlete/9-the-bottle.html: a bottle whose height is
 	// fitness and whose fill is form, a shelf of the last twelve month-ends as a slider, and a
 	// hand-drawn scene behind (a forest road for a ride, a track for a run). The bottle always
@@ -42,17 +43,8 @@
 		error?: string | null;
 	} = $props();
 
-	const DAY = 86_400_000;
-	const dateOf = (day: number) => new Date(day * DAY);
-	const monthLong = (day: number) =>
-		dateOf(day).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' });
-	const dayLabel = (day: number) =>
-		dateOf(day).toLocaleDateString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			timeZone: 'UTC'
-		});
+	const monthLong = (day: number) => formatDayNumber(day, 'month');
+	const dayLabel = (day: number) => formatDayNumber(day);
 
 	/* ---- the shelf and the selected month ---- */
 	const ends = $derived(days ? monthEnds(days, today) : []);
@@ -130,10 +122,7 @@
 	const shelfScale = (d: PmcPoint) =>
 		Math.min((shelfH - 6) / 232, (step * 1.02) / 76) * bottleSize(d, most);
 	const shelfLabel = (day: number) =>
-		dateOf(day).toLocaleDateString(undefined, {
-			month: step >= 44 ? 'short' : 'narrow',
-			timeZone: 'UTC'
-		});
+		formatDayNumber(day, step >= 44 ? 'monthShort' : 'monthLetter');
 
 	function move(event: PointerEvent) {
 		const box = shelfSvgEl?.getBoundingClientRect();
@@ -485,6 +474,7 @@
 		max-width: none;
 		margin: 0;
 		padding-block: 0.4rem 0.2rem;
+		color: var(--color-text);
 		text-align: center;
 		font-size: 0.875rem;
 		font-weight: 500;

@@ -15,13 +15,18 @@ geometrically, direction-free, by point-to-path distance and covered overlap.
 Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses
 the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrates squared
 speed intensity with Minetti running cost relative to level (grade -45% to +45%); hrTSS
-uses squared HR relative to explicitly supplied threshold HR. Require 80% usable windows
-or samples; only measured seconds contribute to pace/HR load. Preserve method and reason.
+weighs the heart rate reserve (Banister's impulse, 100 for an hour at threshold HR) when resting
+and maximum HR are known (`domain/heart-range.ts`), else squared HR relative to threshold HR. The
+queue scores those activities again when the range clearly moved. Every rule counts seconds:
+`everySecond` (shared kernel) first puts samples on whole seconds, so a file that stores a
+reading every few seconds scores like one that stores each second. Require 80% usable
+seconds; only measured seconds contribute to pace/HR load. Preserve method and reason.
+Imported runs take their grade from the linked track's altitude (outdoor readTrackGrades).
 PMC is per sport and method and runs to today: a day without an activity is rest (zero load),
-so fitness and fatigue decay through breaks. A day with an unscored activity is unknown and
-starts a new 42/7-day estimate. An
-all-sports PMC (readCombinedProgress) adds every load-scoring sport and method per day under
-the same rules and names the sports and methods it added; it is a rougher estimate. Athlete
+so fitness and fatigue decay through breaks. An unscored activity is left out and
+counted, and the 42/7-day estimate (the same constants for everyone) carries on. An
+all-sports PMC (readCombinedProgress) adds every scored activity once, whatever its sport and
+method, and names the sports and methods it added; it is a rougher estimate. Athlete
 offers it beside the per-sport series; Coach reads its newest point
 (readCombinedForm) and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
 
@@ -29,21 +34,21 @@ offers it beside the per-sport series; Coach reads its newest point
 
 Terrain detection and the segment ledger, the background analysis queue, climb
 detection and grouping, named climbs and catalog packs, athlete-named climbs, the
-activities pages and the activity detail streams, the heatmaps, threshold history and
+activities pages and the activity detail streams, the heatmaps, the Time machine, threshold history and
 the FTP/pace/HR estimators, athlete inputs (wellness, recording coverage, session RPE,
 morning readings) and the aerobic signals are specified in
 [REFERENCE.md](./REFERENCE.md). Read the section for the feature you are changing; do
 not read the whole file.
 
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-  ThresholdsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
+  ThresholdsChanged PastWeightsRecorded FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbOverview RecordWellnessCheckIn DeclareRecordingCoverage
-  RateSessionEffort GetHeatmapLines ShowHeatmapLines BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps RecordThresholdEntry EditThreshold RecordEstimatedPace
+  RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps FindActivitiesOnRoad RecordThresholdEntry RecordPastWeights EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapRepository HeatmapLineRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
 
 ## Do not
 

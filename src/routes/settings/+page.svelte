@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application, ai, bus, devices, integrations, outdoor } from '$lib/composition';
@@ -82,9 +83,7 @@
 
 	/* The open panel is the fragment of the address: Back closes it, and links can open it. */
 
-	/** Erase reloads the page at its own address; come back to the map, not to its word field. */
-	let arrived = $state(page.url.hash !== '#erase');
-	const current = $derived(arrived ? page.url.hash.slice(1) : '');
+	const current = $derived(page.url.hash.slice(1));
 	/** The previous history entry is this page without a panel, so Back is a clean close. */
 	let opened = false;
 	/** One close at a time: a double click on Close must not go back twice and leave Settings. */
@@ -98,11 +97,6 @@
 		if (opened) history.back();
 		else void clear().finally(() => (closing = false));
 	}
-	afterNavigate(() => {
-		if (arrived) return;
-		if (page.url.hash) void clear();
-		else arrived = true;
-	});
 
 	/* What the map shows. Null means not read yet and draws as `--`. */
 	let activities = $state<number | null>(null);
@@ -264,7 +258,6 @@
 	// confirmations cannot carry over to the newly restored data.
 	let restoreRevision = $state(0);
 
-	const count = new Intl.NumberFormat();
 	const intervalsState = $derived(intervalsCard(intervals, sync));
 	const aiState = $derived(aiCard(assistant));
 	const tilesState = $derived(tilesCard(tiles));
@@ -347,7 +340,7 @@
 
 	{#snippet here()}
 		<p class="total">
-			<span class="number">{activities === null ? '--' : count.format(activities)}</span>
+			<span class="number">{activities === null ? '--' : formatNumber(activities)}</span>
 			{activities === 1 ? 'activity' : 'activities'}
 		</p>
 		<ul class="rows">
@@ -376,7 +369,7 @@
 		/>
 		<FlowCard
 			icon="ai"
-			title="AI assistant"
+			title="Chat"
 			panel="ai"
 			state={aiState}
 			action={assistant?.ok && assistant.value ? 'Open' : 'Connect'}
@@ -474,14 +467,14 @@
 		readSyncStatus={async () => (await integrations()).syncStatus()}
 	/>
 </SettingsPanel>
-<SettingsPanel id="ai" title="AI assistant" {current} onclose={close}>
+<SettingsPanel id="ai" title="Chat" {current} onclose={close}>
 	<AiSettings
 		readConnection={async () => (await ai()).connection()}
 		connect={thenRead(async (key, model) => (await ai()).connect(key, model), read.assistant)}
 		chooseModel={async (model) => (await ai()).chooseModel(model)}
 		disconnect={thenRead(async () => (await ai()).disconnect(), read.assistant)}
 	/>
-	<p class="links"><a href={resolve('/chat')}>Chat</a></p>
+	<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
 </SettingsPanel>
 <SettingsPanel id="map" title="Map background" {current} onclose={close}>
 	<BasemapSettings readBasemap={basemap()} chooseBasemap={thenRead(chooseBasemap(), read.tiles)} />
@@ -522,7 +515,7 @@
 		list-style: none;
 	}
 	.rows li {
-		border-block-start: 1px solid color-mix(in srgb, var(--color-brand-text) 25%, transparent);
+		border-block-start: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
 	}
 	.rows a {
 		display: flex;
@@ -530,7 +523,7 @@
 		min-height: 52px;
 		padding-block: 0.35rem;
 		box-sizing: border-box;
-		color: var(--color-brand-text);
+		color: var(--color-text);
 		font-weight: 400;
 		line-height: 1.35;
 		text-decoration: none;
@@ -539,10 +532,10 @@
 		text-decoration: underline;
 	}
 	.rows a > :global(svg) {
-		color: var(--color-brand-accent);
+		color: var(--action);
 	}
 	.rows a:focus-visible {
-		outline-color: var(--color-brand-accent);
+		outline-color: var(--action);
 	}
 	.name {
 		flex: 1;
@@ -556,7 +549,7 @@
 	}
 	.rows .erase a,
 	.rows .erase a > :global(svg) {
-		color: var(--color-brand-danger);
+		color: var(--color-danger);
 	}
 	.links {
 		margin: 0;

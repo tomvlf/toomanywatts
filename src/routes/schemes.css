@@ -3,8 +3,7 @@
  * Color schemes. Each block overrides base.css tokens for one palette, selected by
  * data-color-scheme on the root (the whole app) or on any element (Settings previews).
  * "brand" is the base.css palette itself. Every pair that carries text or a control is
- * checked for WCAG AA in tests/agentic/color-schemes.test.ts. The home-banner panel
- * is a fixed dark surface in every scheme and is not overridden here.
+ * checked for WCAG AA in tests/agentic/color-schemes.test.ts.
  */
 
 /* Dark schemes share status, chart and heat colors tuned for dark surfaces. */
@@ -52,38 +51,23 @@
 	--color-grade-4: #ff8a12;
 	--color-grade-5: #ff5c5c;
 	--color-grade-6: #ff8fb0;
-	--color-route-heat-low: #b8501a;
-	--color-route-heat-high: #ff7a2e;
-	--color-library-ink: #ffffff;
-	--color-library-on-ink: #14212b;
-	--color-library-surface: #1c2024;
-	--color-library-text: #f1f4f6;
-	--color-library-muted: #a4aeb7;
-	--color-library-line: #2e343a;
-	--color-library-soft: #262b30;
-	--color-library-focus: #9cc2ff;
-	--color-library-zone-1: #8494a6;
-	--color-library-zone-2: #4a9ce6;
-	--color-library-zone-3: #4bb47f;
-	--color-library-zone-sweet: #bccd4a;
-	--color-library-zone-4: #edbd35;
-	--color-library-zone-5: #f28c42;
-	--color-library-zone-6: #e85a4a;
-	--color-library-zone-7: #ac62cb;
-	/* Map and sheet: each dark scheme's own surfaces, with land and marks tuned for the dark. */
-	--color-sheet-surface: var(--color-surface);
-	--color-sheet-ink: var(--color-text-strong);
-	--color-sheet-muted: var(--color-muted);
-	--color-sheet-line: var(--color-border);
-	--color-sheet-soft: var(--color-surface-sunken);
-	--color-sheet-stage: var(--color-bg);
-	--color-sheet-track: var(--color-surface-sunken);
-	--color-sheet-grab: var(--color-control-border);
+	/* The zones' night set, as in the ride. */
+	--color-zone-none: var(--night-zone-none);
+	--color-zone-1: var(--night-zone-1);
+	--color-zone-2: var(--night-zone-2);
+	--color-zone-3: var(--night-zone-3);
+	--color-zone-4: var(--night-zone-4);
+	--color-zone-5: var(--night-zone-5);
+	--color-zone-6: var(--night-zone-6);
+	--color-zone-7: var(--night-zone-7);
+	--color-effort-long: #a9cffb;
+	--color-effort-other: #8d98a5;
+	--color-effort-on-long: #14181c;
+	--time-band-on-hardest: #0b1620;
+	/* Map and sheet: land, chart lines and marks tuned for the dark. */
 	--color-sheet-ghost: #7d8894;
 	--color-sheet-shadow: rgb(0 0 0 / 0.5);
 	--color-sheet-veil: var(--color-surface);
-	--color-sheet-good: #5fd3b0;
-	--color-sheet-bad: #ff9a8a;
 	--color-sheet-power: #7fb0ff;
 	--color-sheet-hr: #ff8a9a;
 	--color-sheet-speed: #5fd3b0;

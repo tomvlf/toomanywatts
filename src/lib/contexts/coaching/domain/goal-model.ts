@@ -71,7 +71,8 @@ export type AppliedRule = Readonly<{ id: string; explanation: string }>;
 export type GuardrailWarning = Readonly<{
 	id: string;
 	ruleId: string;
-	status: 'warning' | 'unavailable';
+	/** `info` is a figure without a limit, never a warning. */
+	status: 'warning' | 'unavailable' | 'info';
 	explanation: string;
 	planId: ID;
 	planRevision: number;

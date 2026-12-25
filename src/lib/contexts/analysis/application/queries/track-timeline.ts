@@ -3,7 +3,7 @@ import { PROFILE_STEP_M, resampleProfile } from '$lib/shared-kernel/elevation-pr
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { Track, TrackPoint } from '$lib/contexts/outdoor/domain/ports';
 import type { Timeline } from '../../domain/activity-streams/timeline';
-import { haversineMetres } from '../../domain/terrain/geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 
 /**

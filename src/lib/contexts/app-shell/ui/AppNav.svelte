@@ -1,289 +1,214 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
 	import { asset, resolve } from '$app/paths';
+	import type { Result } from '$lib/shared-kernel/types';
+	import type { TrainToday } from '../application/queries/train-today';
 	import NavIcon from './NavIcon.svelte';
-	import { MORE_ITEMS, NAV_FOOTER, NAV_GROUPS, isCurrent, isMoreCurrent } from './nav';
+	import PageSwitch from './PageSwitch.svelte';
+	import TrainSheet from './TrainSheet.svelte';
+	import { NAV_FOOTER, NAV_GROUPS, PAGES, holds, isCurrent, type PageId } from './nav';
 
 	/**
-	 * Desktop: a fixed sidebar with grouped links. Below 700 px the same nav becomes a bottom
-	 * tab bar; links that are not tabs move into a modal More sheet, so each link exists once
-	 * in the accessibility tree at any width. The native dialog closes on Escape and returns
-	 * focus to the More button.
+	 * Five tabs: a bar at the bottom of a phone, a rail on the left from 700 px. The large Train
+	 * button in the middle opens a sheet; the pages of a tab stand in a switch above the page.
+	 * From 1100 px a sidebar links every page instead. Only one of the two is ever displayed, so
+	 * each link exists once in the accessibility tree.
 	 */
-	let { pathname }: { pathname: string } = $props();
-	let sheet = $state<HTMLDialogElement>();
-
-	afterNavigate(() => sheet?.close());
-	/** A click on the backdrop lands on the dialog itself, not on its panel. */
-	const closeOnBackdrop = (event: MouseEvent) => {
-		if (event.target === sheet) sheet?.close();
-	};
+	let {
+		pathname,
+		freeRide,
+		readToday
+	}: {
+		pathname: string;
+		freeRide: () => Readonly<{ label: string; sport: string }>;
+		readToday: () => Promise<Result<TrainToday | null>>;
+	} = $props();
+	let training = $state(false);
 </script>
 
-<header class="topbar">
-	<a class="brand" href={resolve('/')} aria-label="Home">
-		<img src={asset('icons/192.png')} alt="" width="32" height="32" />
+{#snippet link(id: PageId)}
+	<a href={resolve(PAGES[id].href)} aria-current={isCurrent(pathname, id) ? 'page' : undefined}>
+		<NavIcon name={id} /><span>{PAGES[id].label}</span>
 	</a>
-</header>
-<aside class="sidebar">
-	<a class="brand" href={resolve('/')} aria-label="Home">
+{/snippet}
+
+<nav class="sidebar" aria-label="Main">
+	<a class="brand" href={resolve('/')} aria-label="Start page">
 		<img src={asset('icons/192.png')} alt="" width="36" height="36" />
 	</a>
-	<nav aria-label="Main">
-		{#each NAV_GROUPS as group (group.label)}
-			<p class="group">{group.label}</p>
-			<ul>
-				{#each group.items as item (item.href)}
-					<li class:more-only={!item.tab}>
-						<a
-							href={resolve(item.href)}
-							aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
-						>
-							<NavIcon name={item.icon} /><span>{item.label}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/each}
-		<ul class="footer">
-			{#each NAV_FOOTER as item (item.href)}
-				<li class="more-only">
-					<a
-						href={resolve(item.href)}
-						aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
-					>
-						<NavIcon name={item.icon} /><span>{item.label}</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
-		<button
-			type="button"
-			class="more"
-			class:current={isMoreCurrent(pathname)}
-			aria-haspopup="dialog"
-			aria-controls="more-sheet"
-			onclick={() => sheet?.showModal()}
-		>
-			<NavIcon name="more" /><span>More</span>
-		</button>
-	</nav>
-</aside>
-<dialog
-	id="more-sheet"
-	class="sheet"
-	aria-labelledby="more-title"
-	bind:this={sheet}
-	onclick={closeOnBackdrop}
->
-	<div class="panel">
-		<div class="sheet-head">
-			<h2 id="more-title">More</h2>
-			<button type="button" class="close" onclick={() => sheet?.close()}>Close</button>
-		</div>
+	{#each NAV_GROUPS as { pages, side } (pages[0])}
 		<ul>
-			{#each MORE_ITEMS as item (item.href)}
-				<li>
-					<a
-						href={resolve(item.href)}
-						aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
-					>
-						<NavIcon name={item.icon} /><span>{item.label}</span>
-					</a>
-				</li>
+			{#each [...pages, ...side.filter((id) => id !== 'settings')] as id (id)}
+				<li>{@render link(id)}</li>
 			{/each}
 		</ul>
-	</div>
-</dialog>
+	{/each}
+	<ul class="footer">
+		{#each NAV_FOOTER as id (id)}<li>{@render link(id)}</li>{/each}
+	</ul>
+</nav>
+
+<nav class="tabs" aria-label="Main">
+	<ul>
+		{#each NAV_GROUPS as group (group.pages[0])}
+			{@const id = group.pages[0]}
+			{@const here = holds(group, pathname)}
+			<li>
+				{#if id === 'train'}
+					<button
+						type="button"
+						aria-label="Train"
+						aria-haspopup="dialog"
+						aria-current={here ? 'true' : undefined}
+						onclick={() => (training = true)}
+					>
+						<NavIcon name="train" />
+					</button>
+				{:else}
+					<a
+						href={resolve(PAGES[id].href)}
+						aria-current={here ? (PAGES[id].href === pathname ? 'page' : 'true') : undefined}
+					>
+						<NavIcon name={id} /><span>{PAGES[id].label}</span>
+					</a>
+				{/if}
+			</li>
+		{/each}
+	</ul>
+</nav>
+<TrainSheet bind:open={training} {freeRide} {readToday} />
+<PageSwitch {pathname} />
 
 <style>
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		min-height: 44px;
-		font-weight: 850;
-		font-size: 1.15rem;
-		letter-spacing: -0.045em;
-		text-decoration: none;
-	}
-	.brand img {
-		border-radius: 9px;
-	}
 	ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 	}
-	nav a,
-	.more,
-	.sheet a {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		min-height: 44px;
-		padding: 0 0.75rem;
-		border-radius: 0.6rem;
-		text-decoration: none;
-		font-weight: 650;
-	}
-	.sidebar {
+	nav {
+		position: fixed;
+		z-index: 3;
+		box-sizing: border-box;
 		background: var(--color-sidebar);
 		color: var(--color-sidebar-link);
 	}
-	.sidebar :global(:focus-visible),
-	.topbar :global(:focus-visible) {
+	nav :global(:focus-visible) {
 		outline-color: var(--color-sidebar-focus);
 	}
-	.sidebar .brand,
-	.topbar .brand {
-		color: var(--color-sidebar-strong);
-	}
-	.sidebar a,
-	.more {
+	a {
 		color: var(--color-sidebar-link);
+		font-weight: 650;
+		text-decoration: none;
 	}
-	.sidebar a:hover {
+	a:hover {
 		color: var(--color-sidebar-strong);
 		text-decoration: none;
 	}
-	.sidebar a[aria-current='page'],
-	.more.current {
+	a[aria-current] {
 		background: var(--color-sidebar-active-bg);
 		color: var(--color-sidebar-active-text);
 	}
-	.group {
-		margin: 1.25rem 0.75rem 0.35rem;
-		font-size: 0.75rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-sidebar-muted);
+
+	.tabs {
+		inset: auto 0 0 0;
+		padding-bottom: env(safe-area-inset-bottom);
+		border-top: 1px solid var(--color-sidebar-line);
 	}
-	.more {
-		display: none;
+	.tabs ul {
+		display: flex;
+	}
+	.tabs li {
+		flex: 1;
+		display: grid;
+	}
+	.tabs a {
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 0.1rem;
+		min-height: 3.5rem;
+		font-size: 0.75rem;
+	}
+	/* Stands out of the bar, in the bar's own strongest color; a ring when you are in Train. */
+	.tabs button {
+		place-self: center;
+		display: grid;
+		place-items: center;
+		width: 52px;
+		height: 52px;
+		margin-top: -14px;
+		padding: 0;
 		border: 0;
-		background: transparent;
-		font: inherit;
-		font-weight: 650;
+		border-radius: 50%;
+		background: var(--color-sidebar-strong);
+		color: var(--color-sidebar);
+		box-shadow: 0 4px 12px var(--color-lift);
 		cursor: pointer;
 	}
-	.topbar {
+	.tabs button[aria-current] {
+		box-shadow:
+			0 0 0 3px var(--color-sidebar),
+			0 0 0 6px var(--color-sidebar-strong);
+	}
+	.tabs button :global(svg) {
+		width: 26px;
+		height: 26px;
+	}
+	.sidebar {
 		display: none;
 	}
-	.sheet {
-		display: none;
-	}
+
 	@media (min-width: 700px) {
-		.sidebar {
-			position: fixed;
+		.tabs {
 			inset: 0 auto 0 0;
-			z-index: 2;
 			width: var(--sidebar-width);
-			box-sizing: border-box;
+			padding: 0 0 0 env(safe-area-inset-left);
+			overflow-y: auto;
+			border-top: 0;
+			border-right: 1px solid var(--color-sidebar-line);
+		}
+		.tabs ul {
+			flex-direction: column;
+			height: 100%;
+			max-height: 30rem;
+		}
+		.tabs button {
+			margin-top: 0;
+		}
+	}
+	@media (min-width: 1100px) {
+		.tabs {
+			display: none;
+		}
+		.sidebar {
+			inset: 0 auto 0 0;
 			display: flex;
 			flex-direction: column;
+			gap: 1rem;
+			width: var(--sidebar-width);
 			padding: 1.5rem 1rem;
 			overflow-y: auto;
 			border-right: 1px solid var(--color-sidebar-line);
 		}
-		nav {
+		.sidebar a {
 			display: flex;
-			flex-direction: column;
-			flex: 1;
+			align-items: center;
+			gap: 0.75rem;
+			min-height: 44px;
+			padding: 0 0.75rem;
+			border-radius: 0.6rem;
+		}
+		.sidebar .brand {
+			align-self: start;
+			padding: 0;
+		}
+		.brand img {
+			border-radius: 9px;
 		}
 		.footer {
 			margin-top: auto;
 			padding-top: 1rem;
 			border-top: 1px solid var(--color-sidebar-line);
-		}
-	}
-	@media (max-width: 699px) {
-		.topbar {
-			display: flex;
-			align-items: center;
-			padding: 0.4rem 4%;
-			background: var(--color-sidebar);
-		}
-		.sidebar {
-			position: fixed;
-			inset: auto 0 0 0;
-			z-index: 2;
-			padding-bottom: env(safe-area-inset-bottom);
-			border-top: 1px solid var(--color-sidebar-line);
-		}
-		.sidebar > .brand,
-		.group,
-		.more-only {
-			display: none;
-		}
-		nav {
-			display: flex;
-		}
-		nav ul {
-			display: contents;
-		}
-		nav li {
-			flex: 1;
-		}
-		nav a,
-		.more {
-			flex: 1;
-			flex-direction: column;
-			justify-content: center;
-			gap: 0.1rem;
-			min-height: 3.5rem;
-			padding: 0.25rem 0.1rem;
-			border-radius: 0;
-			font-size: 0.75rem;
-		}
-		nav li a {
-			height: 100%;
-			box-sizing: border-box;
-		}
-		.more {
-			display: flex;
-		}
-		.sheet[open] {
-			display: block;
-			inset: auto 0 0 0;
-			width: 100%;
-			max-width: none;
-			margin: 0;
-			padding: 0;
-			border: 0;
-			border-radius: 1rem 1rem 0 0;
-			background: var(--color-surface);
-			color: var(--color-text);
-		}
-		.sheet::backdrop {
-			background: var(--color-shadow);
-		}
-		.panel {
-			padding: 1rem 4% calc(1rem + env(safe-area-inset-bottom));
-		}
-		.sheet-head {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 0.5rem;
-		}
-		.sheet-head h2 {
-			font-size: 1.25rem;
-		}
-		.close {
-			background: transparent;
-			color: var(--action);
-			border-color: var(--color-control-border);
-			min-height: 44px;
-		}
-		.sheet a {
-			color: var(--color-text);
-		}
-		.sheet a[aria-current='page'] {
-			background: var(--color-surface-sunken);
-			color: var(--action);
 		}
 	}
 </style>

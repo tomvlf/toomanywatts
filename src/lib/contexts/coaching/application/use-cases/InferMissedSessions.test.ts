@@ -101,7 +101,10 @@ it('leaves sessions before the coverage start alone', async () => {
 });
 
 it('lets a later activity complete an inferred miss, never a confirmed one', async () => {
-	const { repo, adapt, infer, clock, bus } = await setup(Date.parse('2026-01-01T00:00:00Z'), '2026-01-06T10:00:00Z');
+	const { repo, adapt, infer, clock, bus } = await setup(
+		Date.parse('2026-01-01T00:00:00Z'),
+		'2026-01-06T10:00:00Z'
+	);
 	const [thursday, saturday] = await sessions(repo);
 	// The athlete confirms Saturday; the coach infers Thursday.
 	const confirmed = await adapt({ planId: 'plan', missedSessionIds: [saturday.id] });
@@ -117,7 +120,8 @@ it('lets a later activity complete an inferred miss, never a confirmed one', asy
 		day,
 		durationMinutes: 60,
 		tss: 40,
-		simulated: false
+		simulated: false,
+		name: null
 	});
 	const match = MatchActivitiesToPlan(
 		repo,
@@ -152,12 +156,7 @@ it('reports unreadable plans and coverage instead of inferring', async () => {
 		error: 'Cannot read your recording coverage: disk'
 	});
 	expect((await broken('nope')).ok).toBe(false);
-	const badClock = InferMissedSessions(
-		repo,
-		{ get: async () => err('x') },
-		adapt,
-		fixedClock(NaN)
-	);
+	const badClock = InferMissedSessions(repo, { get: async () => err('x') }, adapt, fixedClock(NaN));
 	expect((await badClock('plan')).ok).toBe(false);
 });
 
@@ -165,10 +164,7 @@ it('infers from the first whole UTC day of a mid-day coverage statement', async 
 	// Regression: the use case computed covered days in the local frame while adaptPlan
 	// validated in UTC, so for non-UTC athletes the whole run errored out with
 	// "before your recordings are complete". Both now use the plan's UTC calendar.
-	const { repo, infer } = await setup(
-		Date.parse('2026-01-01T12:00:00Z'),
-		'2026-01-06T10:00:00Z'
-	);
+	const { repo, infer } = await setup(Date.parse('2026-01-01T12:00:00Z'), '2026-01-06T10:00:00Z');
 	const result = await infer('plan');
 	if (!result.ok || !result.value) throw Error('expected an adaptation');
 	const [thursday, saturday] = await sessions(repo);
@@ -180,27 +176,23 @@ it('infers from the first whole UTC day of a mid-day coverage statement', async 
 it('does not infer a miss when an activity of the sport exists in the grace window', async () => {
 	// Regression: inference never checked for activities, so an unlinked same-sport
 	// recording on the session's own day still ended in a false miss.
-	const { repo, infer } = await setup(
-		Date.parse('2026-01-01T00:00:00Z'),
-		'2026-01-06T10:00:00Z',
-		{
-			recordings: [
-				{
-					id: 'late-ride',
-					sport: 'ride',
-					recordedAt: Date.parse('2026-01-01T18:00:00Z'),
-					plannedSessionId: null,
-					durationMinutes: 60,
-					tss: 40,
-					zoneMinutesTotal: null,
-					z1z2Minutes: null,
-					z4plusMinutes: null,
-					z5plusMinutes: null,
-					sessionRpe: null
-				}
-			]
-		}
-	);
+	const { repo, infer } = await setup(Date.parse('2026-01-01T00:00:00Z'), '2026-01-06T10:00:00Z', {
+		recordings: [
+			{
+				id: 'late-ride',
+				sport: 'ride',
+				recordedAt: Date.parse('2026-01-01T18:00:00Z'),
+				plannedSessionId: null,
+				durationMinutes: 60,
+				tss: 40,
+				zoneMinutesTotal: null,
+				z1z2Minutes: null,
+				z4plusMinutes: null,
+				z5plusMinutes: null,
+				sessionRpe: null
+			}
+		]
+	});
 	const result = await infer('plan');
 	if (!result.ok || !result.value) throw Error('expected an adaptation');
 	const [thursday, saturday] = await sessions(repo);

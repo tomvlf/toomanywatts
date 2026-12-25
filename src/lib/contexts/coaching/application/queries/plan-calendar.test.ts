@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { MemoryPlanRepository, memoryDoneActivityReader } from '../../domain/memory';
 import type { DoneActivity, Plan, PlannedSession } from '../../domain/model';
-import { GetPlanCalendar, isoWeek, mondayOf } from './plan-calendar';
+import { GetPlanCalendar, mondayOf } from './plan-calendar';
 
 const session = (id: string, date: string, status: PlannedSession['status'], tss: number | null) =>
 	({
@@ -65,6 +65,7 @@ const activity = (id: string, day: string, extra: Partial<DoneActivity> = {}): D
 	durationMinutes: 50,
 	tss: 40,
 	simulated: false,
+	name: null,
 	...extra
 });
 
@@ -91,14 +92,6 @@ it('starts weeks on Monday', () => {
 	expect(mondayOf('2026-12-20')).toBe('2026-12-14');
 });
 
-it('numbers weeks the ISO way, across year ends', () => {
-	expect(isoWeek('2026-12-16')).toBe(51);
-	expect(isoWeek('2026-01-01')).toBe(1);
-	expect(isoWeek('2027-01-01')).toBe(53);
-	expect(isoWeek('2027-01-04')).toBe(1);
-	expect(isoWeek('2024-12-30')).toBe(1);
-});
-
 it('lays planned sessions, done activities and the goal on their days with week totals', async () => {
 	const repo = await repoWith(
 		plan([
@@ -116,11 +109,12 @@ it('lays planned sessions, done activities and the goal on their days with week 
 	const result = await GetPlanCalendar(repo, reader, clock)('2026-12-16', '2026-12-16');
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
-	const { weeks, today, goal, planId } = result.value;
+	const { weeks, today, goal, planId, firstDay, lastDay } = result.value;
 	expect([planId, today, goal?.name]).toEqual(['plan-1', '2026-12-16', 'Spring classic']);
+	expect([firstDay, lastDay]).toEqual(['2026-12-14', '2026-12-20']);
 	expect(weeks).toHaveLength(1);
 	const [week] = weeks;
-	expect([week.start, week.end]).toEqual(['2026-12-14', '2026-12-20']);
+	expect(week.start).toBe('2026-12-14');
 	expect(week.days.map((day) => day.sessions.map((s) => s.id).join())).toEqual([
 		'mon',
 		'tue',
@@ -142,16 +136,7 @@ it('lays planned sessions, done activities and the goal on their days with week 
 	});
 	// The simulated ride is listed but not counted; the unmeasured load is reported, not zeroed.
 	expect(week.done).toEqual({ count: 2, minutes: 100, minutesMissing: 0, tss: 40, tssMissing: 1 });
-	expect([week.completed, week.missed, week.withheld]).toEqual([1, 1, 0]);
-	expect(week.week).toBe(51);
-	// Each day carries its own planned and done totals for the day headers.
-	expect(week.days[2].planned).toEqual({
-		count: 1,
-		minutes: 60,
-		minutesMissing: 0,
-		tss: null,
-		tssMissing: 1
-	});
+	// Each day carries its own done totals.
 	expect(week.days[2].done).toEqual({
 		count: 1,
 		minutes: 50,
@@ -160,13 +145,6 @@ it('lays planned sessions, done activities and the goal on their days with week 
 		tssMissing: 1
 	});
 	expect(week.days[3].done.count).toBe(0);
-	expect(week.days[4].planned).toEqual({
-		count: 0,
-		minutes: null,
-		minutesMissing: 0,
-		tss: null,
-		tssMissing: 0
-	});
 });
 
 it('marks only sessions the coach paired by day as undoable', async () => {
@@ -205,6 +183,7 @@ it('shows activities without a plan and keeps unmeasured weeks null', async () =
 		clock
 	)('2026-12-01', '2026-12-16');
 	expect(result.ok && result.value.planId).toBeNull();
+	expect(result.ok && [result.value.firstDay, result.value.lastDay]).toEqual([null, null]);
 	expect(result.ok && result.value.weeks.map((w) => w.start)).toEqual([
 		'2026-11-30',
 		'2026-12-07',

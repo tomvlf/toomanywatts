@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import type { ClimbCatalogEntry } from '$lib/formats/climb-catalog';
 import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../../domain/ports';
@@ -83,6 +83,26 @@ describe('MatchNamedClimbs', () => {
 			elapsedMs: 2000,
 			riseM: 10
 		});
+	});
+
+	it('asks the worker for nearby climbs only, and not at all without any', async () => {
+		const far = {
+			...entry,
+			id: 'osm:far',
+			checkpoints: entry.checkpoints.map(({ lat }) => ({ lat, lng: 5 }))
+		};
+		const compute = vi.fn(async () => ({ ok: true as const, value: [] }));
+		const run = (catalog: ClimbCatalogEntry[]) =>
+			MatchNamedClimbs({
+				readTrack: async () => track,
+				catalog: memoryNamedClimbCatalog(catalog),
+				attempts: memoryNamedClimbAttemptRepository(),
+				compute
+			})('track-1');
+		expect(await run([far])).toEqual({ ok: true, value: 'analyzed' });
+		expect(compute).not.toHaveBeenCalled();
+		expect(await run([far, entry])).toEqual({ ok: true, value: 'analyzed' });
+		expect(compute).toHaveBeenCalledExactlyOnceWith(expect.anything(), [entry]);
 	});
 
 	it('clears stale attempts when a track has no catalog box and reports deferred tracks', async () => {

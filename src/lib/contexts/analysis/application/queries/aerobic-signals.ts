@@ -13,6 +13,8 @@ import {
 	type AerobicHistory,
 	type AerobicSignals
 } from '../../domain/aerobic-signals';
+import { fullBetween } from './full-recordings';
+import { HR_ESTIMATE_SPAN_DAYS } from '../../domain/hr-estimate';
 
 export type { AerobicSignals, HrOffset } from '../../domain/aerobic-signals';
 
@@ -32,7 +34,9 @@ export const readAerobicSignals =
 		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
 		const { id, unit } = descriptor.value;
 		try {
-			const items: AerobicHistory[] = (await recordings.list()).flatMap((row) =>
+			const items: AerobicHistory[] = (
+				await fullBetween(recordings, id, now - HR_ESTIMATE_SPAN_DAYS * 86_400_000, now)
+			).flatMap((row) =>
 				!row.simulated && sportId(row.sport ?? 'ride') === id && typeof row.recordedAt === 'number'
 					? [
 							{

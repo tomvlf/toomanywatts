@@ -7,12 +7,12 @@ import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { browserSnapshotStore } from './snapshots';
 import { snapshotLimit } from '../domain/model';
-import { decodeSnapshot, encodeSnapshot } from './workers/backup.codec.worker';
+import { decodeSnapshot, openBackupEncoder } from './workers/backup.codec.worker';
 
 afterEach(async () => deleteDB('tmw'));
 const at = '2026-01-01T00:00:00.000Z';
 const capture: typeof captureSnapshot = (db, at, reason) =>
-	captureSnapshot(db, at, reason, encodeSnapshot);
+	captureSnapshot(db, at, reason, openBackupEncoder);
 
 it('retains the new snapshot even with identical timestamps, without nesting prior snapshots', async () => {
 	const store = browserSnapshotStore(undefined, capture);

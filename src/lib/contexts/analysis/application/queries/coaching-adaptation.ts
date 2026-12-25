@@ -7,6 +7,7 @@ import type {
 	WellnessRepository
 } from '../../domain/ports';
 import type { CoachingAdaptationEvidenceDto } from '../dto';
+import type { RecordingSummary } from '../../domain/recording-summary';
 import { localDay } from './activity-calendar';
 
 /** Local days of morning readings sent with the evidence: the HRV baseline. */
@@ -40,7 +41,7 @@ export const readCoachingAdaptationEvidence =
 			return err('Adaptation evidence bounds must be finite timestamps in ascending order.');
 
 		try {
-			const records = await repository.list();
+			const records = await repository.summaries();
 			const recordings: CoachingAdaptationEvidenceDto['recordings'][number][] = [];
 			for (const recording of records) {
 				if (recording.simulated) continue;
@@ -121,7 +122,7 @@ async function morningEvidence(repository: MorningReadingRepository, day: string
 }
 
 /** Allow sparse legacy rows but block invalid magnitudes before they affect a plan decision. */
-function validMeasurements(recording: Awaited<ReturnType<RecordingRepository['list']>>[number]) {
+function validMeasurements(recording: RecordingSummary) {
 	return [
 		recording.durationMinutes,
 		recording.tss,

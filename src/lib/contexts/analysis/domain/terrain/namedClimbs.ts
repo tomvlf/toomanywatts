@@ -2,7 +2,8 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
-import { haversineMetres, pointToSegmentMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
+import { pointToSegmentMetres } from './geo';
 import type { SegmentSpan } from './segments';
 
 /**
@@ -33,6 +34,12 @@ export type NamedClimbMatchOptions = Readonly<{
 	 */
 	maxJoinShare: number;
 	maxJoinM: number;
+	/**
+	 * Standing within `waitM` metres of the foot or top for more than `waitMs` is waiting,
+	 * not climbing: the pass then starts on leaving the foot, or ends on reaching the top.
+	 */
+	waitM: number;
+	waitMs: number;
 }>;
 
 /**
@@ -51,7 +58,9 @@ export const NAMED_CLIMB_MATCH: NamedClimbMatchOptions = Object.freeze({
 	maxLengthRatio: 1.25,
 	maxMissedShare: 0.1,
 	maxJoinShare: 0.1,
-	maxJoinM: 1000
+	maxJoinM: 1000,
+	waitM: 15,
+	waitMs: 20_000
 });
 
 /** One ride's pass over a named climb, foot to top, in the climb's own direction. */
@@ -221,6 +230,52 @@ function nearerFix(points: readonly (TerrainPoint | null)[], leg: number, checkp
 	return haversineMetres(a, checkpoint) <= haversineMetres(b, checkpoint) ? leg - 1 : leg;
 }
 
+/** Slower than this, in metres a second, a rider stands: the slowest climbing is walked faster. */
+const STANDING_MPS = 0.5;
+
+/**
+ * The pass without a wait at either end. A rider who rests at the top passes it on arrival
+ * and again on setting off, and the later fix can be the closer one, which would time the
+ * rest as climbing. After a wait the pass ends where the rider first came closest to the
+ * top or stood still, and starts where they last did so at the foot. A stop further down
+ * is part of the ascent and stays. Fixes without a time leave the pass as it is.
+ */
+function withoutWaits(
+	points: readonly (TerrainPoint | null)[],
+	pass: Readonly<{ startIdx: number; endIdx: number }>,
+	ends: Readonly<{ foot: LatLng; top: LatLng }>,
+	options: NamedClimbMatchOptions
+): Readonly<{ startIdx: number; endIdx: number }> {
+	const { startIdx, endIdx } = pass;
+	const between = (index: number, place: LatLng) =>
+		haversineMetres(points[index] as TerrainPoint, place);
+	/** The fix reached from `edge`, stepping towards `end`, once it stands or no longer nears `place`. */
+	const settle = (end: number, step: 1 | -1, place: LatLng): number => {
+		let edge = end;
+		while (
+			edge - step >= startIdx &&
+			edge - step <= endIdx &&
+			between(edge - step, points[end] as TerrainPoint) <= options.waitM
+		)
+			edge -= step;
+		const lastedMs = Math.abs((points[end]?.at ?? NaN) - (points[edge]?.at ?? NaN));
+		if (!(lastedMs > options.waitMs)) return end;
+		const stands = (a: number, b: number) =>
+			between(a, points[b] as TerrainPoint) <
+			(STANDING_MPS * Math.abs((points[b]?.at ?? NaN) - (points[a]?.at ?? NaN))) / 1000;
+		while (
+			edge !== end &&
+			between(edge + step, place) < between(edge, place) &&
+			!stands(edge, edge + step)
+		)
+			edge += step;
+		return edge;
+	};
+	const from = settle(startIdx, -1, ends.foot);
+	const to = settle(endIdx, 1, ends.top);
+	return from < to ? { startIdx: from, endIdx: to } : pass;
+}
+
 const usable = (climb: NamedClimbGeometry) =>
 	climb.checkpoints.length >= 2 && Number.isFinite(climb.lengthM) && climb.lengthM > 0;
 
@@ -282,14 +337,19 @@ function matchInSpan(
 		const endIdx = nearerFix(points, top.leg, checkpoints[last]);
 		const distanceM = at(endIdx) - at(startIdx);
 		if (endIdx <= startIdx || distanceM < shortest || distanceM > longest) return null;
-		const from = points[startIdx]?.elevation;
-		const to = points[endIdx]?.elevation;
+		const ridden = withoutWaits(
+			points,
+			{ startIdx, endIdx },
+			{ foot: checkpoints[first], top: checkpoints[last] },
+			options
+		);
+		const from = points[ridden.startIdx]?.elevation;
+		const to = points[ridden.endIdx]?.elevation;
 		return {
 			attempt: {
 				namedClimbId: climb.id,
-				startIdx,
-				endIdx,
-				distanceM,
+				...ridden,
+				distanceM: at(ridden.endIdx) - at(ridden.startIdx),
 				riseM:
 					from != null && to != null && Number.isFinite(from) && Number.isFinite(to)
 						? to - from
@@ -367,6 +427,30 @@ function bridgedRuns(points: readonly (TerrainPoint | null)[], maxJumpM: number)
 	return runs;
 }
 
+const boxes = new WeakMap<NamedClimbGeometry, Box>();
+
+/** A climb's box, measured once: the catalog's entries are kept and offered for every ride. */
+function climbBox(climb: NamedClimbGeometry): Box {
+	let box = boxes.get(climb);
+	if (!box) boxes.set(climb, (box = boxOf(climb.checkpoints)));
+	return box;
+}
+
+/**
+ * The climbs whose box comes within `reachM` of the ride's: the only ones it can have
+ * passed. Most rides pass no named climb at all, so this spares them the matching.
+ */
+export function climbsNearRide<T extends NamedClimbGeometry>(
+	points: readonly (LatLng | null)[],
+	climbs: readonly T[],
+	reachM = NAMED_CLIMB_MATCH.radiusM
+): T[] {
+	const fixes = points.filter((point) => point !== null);
+	if (!fixes.length) return [];
+	const ride = boxOf(fixes);
+	return climbs.filter((climb) => boxesNear(climbBox(climb), ride, reachM));
+}
+
 /**
  * Find every pass over the given named climbs in one point stream. A pass starts at the
  * closest approach to the foot (or, for a late join, to a checkpoint within the first
@@ -387,21 +471,19 @@ export function matchNamedClimbs(
 	overrides: Partial<NamedClimbMatchOptions> = {}
 ): NamedClimbAttempt[] {
 	const options: NamedClimbMatchOptions = { ...NAMED_CLIMB_MATCH, ...overrides };
-	const candidates = climbs
-		.filter(usable)
-		.map((climb) => ({ climb, box: boxOf(climb.checkpoints) }));
+	const candidates = climbs.filter(usable);
 	if (!candidates.length) return [];
 	const attempts: NamedClimbAttempt[] = [];
 	for (const run of bridgedRuns(points, options.radiusM)) {
 		const fixes = run.map((index) => points[index] as TerrainPoint);
 		const span: SegmentSpan = { start: 0, end: fixes.length - 1 };
-		const near = candidates.filter(({ box }) => boxesNear(box, boxOf(fixes), options.radiusM));
+		const near = climbsNearRide(fixes, candidates, options.radiusM);
 		if (!near.length) continue;
 		const along = new Float64Array(fixes.length);
 		for (let i = 1; i < fixes.length; i++)
 			along[i] = along[i - 1] + haversineMetres(fixes[i - 1], fixes[i]);
 		const legs = indexSpanLegs(fixes, span, options.radiusM);
-		for (const { climb } of near)
+		for (const climb of near)
 			for (const attempt of matchInSpan(fixes, span, along, legs, climb, options))
 				attempts.push({ ...attempt, startIdx: run[attempt.startIdx], endIdx: run[attempt.endIdx] });
 	}

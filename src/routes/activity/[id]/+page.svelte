@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application } from '$lib/composition';
 	import type { ActivityDetailDto } from '$lib/contexts/analysis/application/queries/activity-detail';
@@ -32,6 +34,7 @@
 	{/key}
 {:else}
 	<div class="message">
+		<BackButton href={resolve('/activities')} />
 		<h1 class="visually-hidden">Activity</h1>
 		{#if found}<p role="alert">{found.error}</p>{:else}<p role="status">Loading…</p>{/if}
 	</div>

@@ -7,6 +7,7 @@ import {
 	installCoachClock,
 	seedCoachSeason
 } from './fixtures/coach-season';
+import { finishRide, saveRide } from './ride';
 
 /** Home, "Tiles": proposals/home-tiles/README.md, on the season of e2e/fixtures/coach-season.ts. */
 test.use({ timezoneId: 'UTC' });
@@ -63,6 +64,29 @@ test('Change opens the Library on the effort and length of today', async ({ page
 	await expect(
 		page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Hard' })
 	).toHaveAttribute('aria-pressed', 'true');
+	// Today is a sweet spot ride: the first answer is one of the same kind.
+	await expect(
+		page.getByRole('region', { name: 'Workouts' }).getByRole('link').first()
+	).toHaveAccessibleName(/, Sweet spot, /);
+});
+
+test('Back after saving the planned ride returns to Home', async ({ page }) => {
+	await home(page);
+	// The season's clock stands still; a ride needs seconds.
+	await page.evaluate(() => {
+		const [day, from] = [Date.now(), performance.now()];
+		Date.now = () => day + Math.round(performance.now() - from);
+	});
+	await today(page).getByRole('button', { name: 'Start' }).click();
+	await page.getByRole('button', { name: /Sweet spot 2 × 20 min/ }).click();
+	await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 20_000 });
+	await page.waitForTimeout(2500);
+	await finishRide(page);
+	await saveRide(page);
+	await expect(page).toHaveURL(/\/activity\//);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(today(page).getByRole('heading', { level: 2 })).toBeVisible();
 });
 
 test('a new day is checked on Home, without a visit to Coach', async ({ page }) => {
@@ -113,6 +137,14 @@ test('a past day without a recording asks, and never says missed', async ({ page
 	await open.click();
 	await sheet.getByRole('button', { name: 'Import the ride' }).click();
 	await expect(page).toHaveURL(/\/settings#import$/);
+});
+
+test('a tap on a free day opens the calendar on that day', async ({ page }) => {
+	await home(page, '2027-02-04');
+	await week(page)
+		.getByRole('button', { name: /^2027-02-05/ })
+		.click();
+	await expect(page).toHaveURL(/\/calendar\?day=2027-02-05/);
 });
 
 test('a plan that can mark a session missed opens the coach where that is said', async ({
@@ -190,7 +222,7 @@ test('draws the last route on its own land and asks nothing of another site', as
 	).toBe(0);
 });
 
-test('Run now opens the cockpit on a run', async ({ page }) => {
+test('Start opens the cockpit on a run', async ({ page }) => {
 	await installCoachClock(page, '2027-02-04');
 	await page.goto('/');
 	await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
@@ -211,6 +243,6 @@ test('Run now opens the cockpit on a run', async ({ page }) => {
 		db.close();
 	});
 	await page.reload();
-	await today(page).getByRole('button', { name: 'Run now' }).click();
+	await today(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
 });

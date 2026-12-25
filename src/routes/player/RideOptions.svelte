@@ -11,7 +11,7 @@
 	import { paceText } from '$lib/contexts/riding/ui/record/live-view';
 	import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { chooseCountdownBeep, chooseKeepScreenOn } from '$lib/contexts/riding/module';
-	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import type { StartChoices } from './start-choices.svelte';
 	import type { CourseOption } from './shelf';
 
@@ -71,7 +71,6 @@
 		obc: 'Controller'
 	};
 
-	let dialog = $state<HTMLDialogElement | null>(null);
 	let rows = $state<ConnectionDto[]>([]);
 	let busy = $state(false);
 	let message = $state('');
@@ -96,12 +95,6 @@
 			''
 	);
 
-	$effect(() => {
-		if (!dialog) return;
-		if (open && !dialog.open) dialog.showModal();
-		else if (!open && dialog.open) dialog.close();
-	});
-
 	onMount(() => {
 		let stop = () => {};
 		void devices().then((app) => {
@@ -109,11 +102,6 @@
 		});
 		return () => stop();
 	});
-
-	/** A click on the backdrop (the dialog element itself, not its content) closes the sheet. */
-	function backdrop(event: MouseEvent) {
-		if (event.target === dialog) open = false;
-	}
 
 	async function disconnect(protocol: Protocol) {
 		busy = true;
@@ -147,19 +135,7 @@
 	const ridden = $derived(session.thresholds);
 </script>
 
-<dialog
-	bind:this={dialog}
-	class="sheet"
-	aria-label="Sensors and options"
-	onclose={() => (open = false)}
-	onclick={backdrop}
->
-	<div class="sheet-head">
-		<h2>Sensors and options</h2>
-		<button type="button" class="icon" aria-label="Close" onclick={() => (open = false)}>
-			<Icon name="close" />
-		</button>
-	</div>
+<Sheet title="Sensors and options" night bind:open>
 	{#each connected as row (row.protocol)}
 		<div class="row">
 			<span>
@@ -317,58 +293,9 @@
 			{/if}
 		</div>
 	{/if}
-</dialog>
+</Sheet>
 
 <style>
-	/* The prototype's sheet (docs/prototypes/ride/base.css), px / 16. */
-	.sheet {
-		box-sizing: border-box;
-		width: min(27.5rem, 100%);
-		max-height: calc(100% - 2rem);
-		overflow-y: auto;
-		margin: auto;
-		padding: 1.25rem 1.5rem 1.5rem;
-		border: 0;
-		border-radius: 1.25rem;
-		background: var(--color-record-panel);
-		color: var(--color-record-ink);
-		font-family: 'Gabarito Variable', system-ui, sans-serif;
-		font-variant-numeric: tabular-nums;
-		--color-text: var(--color-record-ink);
-		--color-muted: var(--color-record-muted);
-		--action: var(--color-record-ink);
-		--color-on-action: var(--color-record-bg);
-		--color-focus: var(--color-record-mark);
-	}
-	.sheet::backdrop {
-		background: var(--color-record-veil);
-	}
-	.sheet-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 0.5rem;
-	}
-	.sheet-head h2 {
-		margin: 0;
-		font-size: 1.375rem;
-		line-height: 1.2;
-		font-weight: 700;
-		letter-spacing: normal;
-	}
-	.icon {
-		width: 3rem;
-		height: 3rem;
-		margin-right: -0.75rem;
-		padding: 0;
-		display: grid;
-		place-items: center;
-		border: 0;
-		border-radius: 1.5rem;
-		background: none;
-		color: inherit;
-		cursor: pointer;
-	}
 	.row {
 		display: flex;
 		align-items: center;
@@ -506,7 +433,6 @@
 		align-items: center;
 		gap: 0.75rem;
 	}
-	.icon:focus-visible,
 	.pill:focus-visible,
 	input[type='checkbox']:focus-visible {
 		outline: 3px solid var(--color-record-mark);
@@ -516,14 +442,6 @@
 		input[type='checkbox'],
 		input[type='checkbox']::after {
 			transition: none;
-		}
-	}
-	@media (max-width: 600px) {
-		.sheet {
-			margin: auto 0 0;
-			width: 100%;
-			max-width: none;
-			border-radius: 1.25rem 1.25rem 0 0;
 		}
 	}
 </style>

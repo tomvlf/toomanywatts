@@ -2,7 +2,11 @@
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportId } from '$lib/shared-kernel/sports';
-import type { AnalysisJobRepository, RecordingRepository } from '../../../domain/ports';
+import type {
+	AnalysisJobRepository,
+	AnalysisSettled,
+	RecordingRepository
+} from '../../../domain/ports';
 import {
 	ANALYSIS_VERSION,
 	PERFORMANCE_VERSION,
@@ -13,6 +17,7 @@ import {
 	reconcileJobs,
 	requeueAll,
 	requeueForThresholds,
+	requeueRecordings,
 	runOrder,
 	summarizeJobs,
 	type AnalysisJob,
@@ -39,11 +44,15 @@ export type PauseReason = 'ride' | 'import' | 'recalculate';
 export type AnalysisQueue = Readonly<{
 	/** Reconcile with storage and run pending jobs; concurrent kicks share one run. */
 	kick(): Promise<void>;
+	/** At app start: kick unless nothing was written since the queue last had nothing to do. */
+	start(): Promise<void>;
 	/** Hold after the current job; kicks while held run on release. */
 	pause(reason: PauseReason): void;
 	resume(reason: PauseReason): void;
 	/** Rerun recordings of a sport from a date on after its thresholds changed. */
 	requeueAfterThresholds(sport: SportId, from: number): Promise<Result<number>>;
+	/** Rerun the finished performance analysis of these recordings. */
+	requeueRecordings(ids: readonly ID[]): Promise<Result<number>>;
 	/**
 	 * Adopt a recording the cockpit analyzed while saving, so the queue does not analyze
 	 * it again. A recording without a current analysis marker is left to the queue.
@@ -65,6 +74,15 @@ export type AnalysisQueue = Readonly<{
 	job(kind: AnalysisKind, targetId: ID): Promise<Result<AnalysisJob | null>>;
 }>;
 
+/** The code versions a settled queue was checked with; the UTC day forces one full check a day. */
+const settledVersion = (now: number) =>
+	[
+		ANALYSIS_VERSION,
+		PERFORMANCE_VERSION,
+		NAMED_CLIMB_CATALOG_VERSION,
+		Math.floor(now / 86_400_000)
+	].join(':');
+
 /**
  * Run background analysis one job at a time, never in parallel, so a large import
  * cannot start hundreds of workers or race on the segment ledger. Jobs live in
@@ -78,6 +96,8 @@ export function RunAnalysisQueue(deps: {
 	run: Partial<Readonly<Record<AnalysisKind, JobRunner>>>;
 	clock: ClockPort;
 	bus: EventBus;
+	/** Without it, every start compares all activities with their jobs. */
+	settled?: AnalysisSettled;
 	/** Let the browser paint and handle input between jobs. */
 	pauseBetween: () => Promise<void>;
 }): AnalysisQueue {
@@ -92,6 +112,7 @@ export function RunAnalysisQueue(deps: {
 
 	/** Reconcile with storage and return the pending jobs in the order they run. */
 	async function reconcile(): Promise<Result<AnalysisJob[]>> {
+		const remember = deps.settled?.watch();
 		const [sources, jobs] = await Promise.all([deps.jobs.sources(), deps.jobs.list()]);
 		if (!sources.ok) return sources;
 		if (!jobs.ok) return jobs;
@@ -102,6 +123,8 @@ export function RunAnalysisQueue(deps: {
 		const byId = new Map(jobs.value.filter((job) => !removed.has(job.id)).map((j) => [j.id, j]));
 		for (const job of changes.upsert) byId.set(job.id, job);
 		const pending = [...byId.values()].filter((job) => job.state === 'pending');
+		if (!pending.length && !changes.remove.length)
+			await remember?.(settledVersion(deps.clock.now()));
 		return ok(runOrder(pending, sources.value));
 	}
 
@@ -203,6 +226,10 @@ export function RunAnalysisQueue(deps: {
 			running = drain().finally(() => (running = null));
 			return running;
 		},
+		async start() {
+			if (await deps.settled?.holds(settledVersion(deps.clock.now()))) return;
+			return queue.kick();
+		},
 		pause(reason) {
 			pauses.add(reason);
 		},
@@ -214,6 +241,13 @@ export function RunAnalysisQueue(deps: {
 			const jobs = await deps.jobs.list();
 			if (!jobs.ok) return jobs;
 			const changes = requeueForThresholds(jobs.value, sport, from, deps.clock.now());
+			const applied = await apply(changes);
+			return applied.ok ? ok(changes.upsert.length) : applied;
+		},
+		async requeueRecordings(ids) {
+			const jobs = await deps.jobs.list();
+			if (!jobs.ok) return jobs;
+			const changes = requeueRecordings(jobs.value, ids, deps.clock.now());
 			const applied = await apply(changes);
 			return applied.ok ? ok(changes.upsert.length) : applied;
 		},
@@ -279,7 +313,7 @@ export function RunAnalysisQueue(deps: {
 			return applied.ok ? ok(upsert.length) : applied;
 		},
 		async status() {
-			const jobs = await deps.jobs.list();
+			const jobs = await deps.jobs.unfinished();
 			return jobs.ok ? ok(summarizeJobs(jobs.value)) : jobs;
 		},
 		async job(kind, targetId) {

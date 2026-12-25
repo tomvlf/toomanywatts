@@ -9,7 +9,7 @@ Detail for the coaching context. The context map, glossary and invariants live i
 catalog workouts, appends a revision atomically with an audit entry naming the model and
 tool call (`source`) and every coach rule the change goes past (`overriddenRules`), refuses
 stale expected revisions and past days, and returns the earlier audit on a replayed tool call.
-Later automatic replans keep a planned session the advisor changed (`advisorRevised`). Composition serializes it with the automatic coaching writes.
+Later automatic replans keep a planned session the advisor changed (`chosenByHand`). Composition serializes it with the automatic coaching writes.
 
 - Pure `phase-policy` and `season-planner` services (input checks in `season-input`, workout
   selection in `workout-choice`, taper depth in `taper-target`); injected clock, catalog and
@@ -118,6 +118,26 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
   not universal safety thresholds, medical advice, diagnosis, recovery
   measurements or guaranteed performance/injury prevention. Missing data is not
   evidence of rest. No randomness, network or LLM is used.
+
+### Implemented use case: ChangePlanByHand
+
+`ChangePlanByHand` saves one change the athlete makes on the calendar — move (or swap),
+skip, put back, add or remove — through the domain's pure `applyAthleteChange`. It reads the
+newest revision, appends the next one atomically with a `plan-adapted` audit entry whose
+`athlete-change` rule lists every change and every coach rule the change goes past
+(`overriddenRules`), and emits `PlanRevised` with `source: 'athlete'` only after the save.
+Coach rules warn and never refuse: only what cannot be (a past day, a day outside the plan,
+a session that is no longer open) is an error. Undo is an ordinary change the other way.
+Composition serializes it with the automatic coaching writes, so a change by hand and a
+recalculation never race for a revision.
+
+- Both planners keep a session the athlete or the advisor chose (`chosenByHand`: moved,
+  skipped, added or AI-revised) and leave the old day of a moved workout empty
+  (`vacatedDays`), because session IDs are made from the date they were planned on.
+- A skip is saved as a confirmed miss with the rule `athlete-skip`; its load is not made up
+  on another day. Only a workout the athlete added (`athlete-add`) can be removed.
+- `moveDays` offers the days a workout can move to, with the session it would swap with and
+  the first coach rule the move would go past.
 
 ### Implemented query: SuggestAvailability
 
@@ -255,22 +275,21 @@ Later automatic replans keep a planned session the advisor changed (`advisorRevi
 
 ### Implemented query: GetPlanCalendar
 
-- `application/queries/plan-calendar.ts` is the one read model behind `/calendar`, the
-  coach page's "This week" and Home, so the three never disagree about a session. It lays
+- `application/queries/plan-calendar.ts` is the one read model behind `/calendar` and Home
+  (and the AI advisor's calendar tool), so they never disagree about a session. It lays
   the newest plan's sessions, the goal event and the saved activities on whole Monday-to-Sunday
   weeks, with planned and done minutes and load per week (known sums plus a count of items
   without a value, never a zero-filled total; simulated activities are listed, not counted).
-  Each day carries the same planned and done totals, and each week its ISO 8601 number.
-- `ui/PlanWeek.svelte` draws one week as day columns headed by done-against-planned time,
-  status-coloured session cards (status always in words, a dot and edge as a second cue) and
-  a week column with time and load progress bars, session counts and a decorative
-  day-by-day load strip whose numbers are all in the text. `/calendar` defaults to the week
-  (`?week=YYYY-MM-DD`), offers a month (`?month=YYYY-MM`) and a status legend.
-- `ui/PlanMonth.svelte` draws the month as one calendar table: weekday columns, a row per
-  week with a W-number, time and load column, small status chips (status in words for
-  assistive technology, a ✓ ✕ – mark beside the colour), neighbouring months' days dimmed.
-  Below 700 px of room a day shows coloured dots and its number opens that week. The page
-  adds Intervals.icu's read-only planned workouts to each day through the `extra` snippet.
+  Each day carries its done totals, which Home reads; the plan's own first and last day
+  (`firstDay`, `lastDay`) bound where a change by hand belongs.
+- `ui/calendar/` draws the page. `CalendarPage.svelte` holds the month grid and the chosen
+  day's card; `MonthBars.svelte` draws one bar per day (taller is longer, the color the
+  effort, solid done, pale still to come, an edge in the bar's own color); `DayCard.svelte`
+  lists the chosen day's items with their actions; `MoveSheet.svelte` and `AddSheet.svelte`
+  ask for a move or an added workout; `drag.svelte.ts` gives the bars mouse-pull and
+  touch-hold dragging; `WorkoutShape.svelte` draws a workout's shape. `/calendar` opens
+  this month with today chosen; `?day=YYYY-MM-DD` and `?month=YYYY-MM` address a day or
+  month, and old `?week=` links still open.
 - Compliance is the session status the coach already keeps (completed, missed, withheld);
   the calendar adds no rule. Activities come only through the `DoneActivityReader` port,
   bound in composition to Analysis's public activity list (`acl/analysis-activity-reader.ts`).
@@ -387,7 +406,7 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
 - `UnlinkSessionMatch` reopens a `same-day` pairing only (never a cockpit link): the
   session is `planned` again, the pair is kept in `rejectedMatches` so it is never
   made again, and a `plan-adapted` audit entry with rule `match-undone` records it at
-  the next revision. The calendar's week view offers the Unlink button.
+  the next revision. The calendar's day card offers the Unlink button.
 - All runs go through the coaching automation queue, so matching, guardrails and
   replans never compete for the same plan revision.
 
@@ -453,7 +472,7 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   maintained or reduced. Foster monotony over 14 daily loads shares the 15%
   next-microcycle reduction with the weekly-load-spike rule when both fire,
   as does the Foster strain index (weekly load x monotony over the same
-  fourteen-day per-sport series, above a 1000-unit engineering heuristic with
+  fourteen-day per-sport series, above a 2000-unit engineering heuristic with
   no validated source threshold). Strain is not evaluated for constant daily
   load, where the monotony breach already fires; its evidence gaps are the
   monotony rule's. Each known sport budget is reduced once per plan week, even when

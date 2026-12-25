@@ -26,7 +26,6 @@
 		full,
 		here,
 		itemOf,
-		locale,
 		pick
 	}: {
 		period: Period;
@@ -46,7 +45,6 @@
 		/** The days whose activities are on screen in the list. */
 		here: { left: number; width: number } | null;
 		itemOf: (id: string) => ActivityListItemDto | undefined;
-		locale: string;
 		/** A column was chosen, by its index in `columns`. */
 		pick: (index: number) => void;
 	} = $props();
@@ -142,8 +140,7 @@
 					<SportIcon sport={item.sport} kind={item.kind} label="" />
 					{mainValue(
 						item.distanceM === null ? null : item.distanceM / 1000,
-						activityMinutes(item),
-						locale
+						activityMinutes(item)
 					).replace(/ km$| /, '')}
 				</span>
 			{/if}

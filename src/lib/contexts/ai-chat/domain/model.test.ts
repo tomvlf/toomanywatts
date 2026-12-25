@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import {
-	DEFAULT_AI_MODEL,
-	keyHint,
-	MISTRAL_API,
-	MISTRAL_ORIGIN,
-	parseAiKey
-} from './model';
+import { DEFAULT_AI_MODEL, keyHint, MISTRAL_API, MISTRAL_ORIGIN, parseAiKey } from './model';
 
 it('names one origin and derives the API base from it', () => {
 	expect(MISTRAL_ORIGIN).toBe('https://api.mistral.ai');

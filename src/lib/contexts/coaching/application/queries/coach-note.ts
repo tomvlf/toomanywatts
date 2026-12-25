@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { GuardrailWarning } from '../../domain/goal-model';
-import { hours } from './duration';
+import { formatDate, hours } from '$lib/shared-kernel/format';
 
 /**
  * Pure: the one line under today's card, and the reasons in "Why this day".
@@ -22,7 +22,7 @@ export type NoteState = 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goa
 
 /** Why today's planned session is not offered. */
 export type HeldCause =
-	| Readonly<{ kind: 'missed'; confirmed: boolean }>
+	| Readonly<{ kind: 'missed'; confirmed: boolean; skipped: boolean }>
 	| Readonly<{ kind: 'guardrail'; ruleId: string | null }>
 	| Readonly<{ kind: 'evidence' }>;
 
@@ -44,8 +44,7 @@ const CHECK_LINES: Readonly<Record<string, (checkin: CheckIn | null) => string>>
 	'guardrail-high-session-rpe': () => 'A recent session felt very hard: keep today easy.',
 	'guardrail-weekly-load-spike': () => 'Last week went well over plan.',
 	'guardrail-polarization-breach': () => 'Few easy minutes in the last 7 days.',
-	'guardrail-training-monotony': () => 'Your days are too much alike.',
-	'guardrail-training-strain': () => 'Your days are too much alike.'
+	'guardrail-training-monotony': () => 'Your days are too much alike.'
 };
 
 /** The reason "Why this day" gives for a session a check held back, by rule id. */
@@ -94,7 +93,11 @@ export function coachNote(input: {
 		if (held.kind === 'missed')
 			return {
 				tone: 'muted',
-				text: held.confirmed ? `You marked this ${sport} as missed.` : `Counted as missed.`
+				text: held.skipped
+					? `You skipped this ${sport}.`
+					: held.confirmed
+						? `You marked this ${sport} as missed.`
+						: `Counted as missed.`
 			};
 		if (held.kind === 'guardrail') {
 			const line = held.ruleId ? CHECK_LINES[held.ruleId] : undefined;
@@ -193,14 +196,19 @@ export function whyThisDay(input: {
 		const held = input.held ?? { kind: 'evidence' };
 		if (held.kind === 'missed')
 			reasons.push(
-				held.confirmed ? `You marked this ${sport} as missed.` : 'It was not recorded in time.'
+				held.skipped
+					? `You skipped this ${sport}.`
+					: held.confirmed
+						? `You marked this ${sport} as missed.`
+						: 'It was not recorded in time.'
 			);
 		else if (held.kind === 'guardrail')
 			reasons.push(
 				(held.ruleId && HELD_REASONS[held.ruleId]) || `A check held this ${sport} back.`
 			);
 		else {
-			if (input.lastDate) reasons.push(`No ${sport} recorded since ${shortDate(input.lastDate)}.`);
+			if (input.lastDate)
+				reasons.push(`No ${sport} recorded since ${formatDate(input.lastDate, 'dayLong')}.`);
 			reasons.push(`Without enough recent ${sport}s the coach gives no hard ones.`);
 		}
 		if (!input.planChanged) reasons.push('The rest of your plan has not changed.');
@@ -209,10 +217,3 @@ export function whyThisDay(input: {
 
 	return reasons.map((text) => ({ text }));
 }
-
-const shortDate = (date: string) =>
-	new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-		day: 'numeric',
-		month: 'long',
-		timeZone: 'UTC'
-	});

@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>What's next</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="base.css" />
+		<style>
+			:root {
+				--font: 'Schibsted Grotesk';
+				--title: 2.25rem;
+				--profile: 52px;
+				--head: 56px;
+			}
+			html {
+				scroll-padding-top: var(--head);
+			}
+			.strip {
+				position: sticky;
+				z-index: 5;
+				top: 0;
+				display: flex;
+				align-items: center;
+				gap: 0.25rem;
+				height: var(--head);
+				padding: 0 0.75rem 0 calc(var(--pad) - 0.75rem);
+				background: #fff;
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+			.strip button {
+				flex: none;
+				padding: 0 0.75rem;
+				color: var(--muted);
+				font-size: 1.125rem;
+				font-weight: 600;
+			}
+			.strip [aria-current] {
+				color: var(--text);
+				font-size: 1.5rem;
+				font-weight: 800;
+			}
+			.wk > h2 {
+				display: flex;
+				justify-content: space-between;
+				align-items: baseline;
+				padding: 1.4rem var(--pad) 0.35rem;
+				font-size: 1.0625rem;
+				font-weight: 700;
+				letter-spacing: 0;
+			}
+			.wk > h2 b {
+				font-weight: 600;
+				color: var(--muted);
+			}
+			.row {
+				display: grid;
+				grid-template-columns: 3.4rem minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 0.75rem;
+				width: 100%;
+				min-height: 66px;
+				padding: 0.35rem var(--pad);
+			}
+			.row .d {
+				display: grid;
+				line-height: 1.1;
+			}
+			.row .d b {
+				font-size: 1.625rem;
+				font-weight: 750;
+				letter-spacing: -0.03em;
+			}
+			.row .d small {
+				color: var(--muted);
+				font-size: 0.875rem;
+				font-weight: 600;
+			}
+			.row .w {
+				display: grid;
+				gap: 5px;
+			}
+			.row .w strong {
+				font-size: 1.125rem;
+				font-weight: 650;
+			}
+			.row .w i {
+				width: calc(var(--l) * 1%);
+				min-width: 8px;
+				height: 8px;
+				border-radius: 9px;
+				background: color-mix(in srgb, var(--kind) 36%, #fff);
+			}
+			.row .w.done i {
+				background: var(--kind);
+			}
+			.row .w.missed strong {
+				color: var(--muted);
+				font-weight: 500;
+			}
+			.row .w.missed i {
+				background: none;
+				border: 1.5px dashed #a9b2b9;
+			}
+			.row .t b {
+				font-weight: 650;
+			}
+			.row .t {
+				display: grid;
+				justify-items: end;
+				gap: 2px;
+			}
+			.row .t svg {
+				color: var(--muted);
+			}
+			.row.free {
+				min-height: 44px;
+				color: var(--muted);
+			}
+			.row.free .d {
+				display: flex;
+				gap: 0.4rem;
+				align-items: baseline;
+			}
+			.row.free .d b {
+				font-size: 1rem;
+				font-weight: 600;
+			}
+			.card {
+				margin: 0.35rem 0;
+				padding: 1.25rem var(--pad) 1.4rem;
+				background: #ffd23f;
+				--dim: #4d3f05;
+				--bars: #14181c;
+				--faint: 0.3;
+				--tool: #fff0b3;
+			}
+			.goal {
+				background: #14181c;
+				color: #fff;
+			}
+			.goal .d small {
+				color: #c8d0d6;
+			}
+			.back {
+				position: fixed;
+				z-index: 6;
+				right: var(--pad);
+				bottom: calc(var(--nav-h) + 14px);
+				padding: 0 1.25rem;
+				min-height: 48px;
+				border-radius: 99px;
+				background: #14181c;
+				color: #fff;
+				font-weight: 700;
+			}
+			aside {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				:root {
+					--title: 3rem;
+					--profile: 90px;
+				}
+				main {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 24rem;
+				}
+				.strip,
+				.list {
+					grid-column: 1;
+				}
+				aside {
+					display: grid;
+					gap: 1.5rem 1.75rem;
+					grid-template-columns: 1fr 1fr;
+					align-content: center;
+					grid-column: 2;
+					grid-row: 1 / 3;
+					position: sticky;
+					top: 0;
+					height: 100dvh;
+					padding: 1.5rem;
+					background: #f4f5f6;
+				}
+				aside h3 {
+					margin-bottom: 0.4rem;
+					font-size: 1rem;
+				}
+				aside .m {
+					display: grid;
+					grid-template-columns: repeat(7, 1fr);
+					gap: 3px;
+				}
+				aside i {
+					aspect-ratio: 1;
+					border-radius: 50%;
+					background: #e0e4e7;
+				}
+				aside i.has {
+					background: color-mix(in srgb, var(--kind) 45%, #fff);
+				}
+				aside i.done {
+					background: var(--kind);
+				}
+				aside i.now {
+					outline: 2.5px solid #14181c;
+					outline-offset: 1px;
+				}
+				aside i.g {
+					background: #14181c;
+				}
+				aside button {
+					width: 100%;
+				}
+				.back {
+					right: calc(24rem + 1.5rem);
+				}
+				.row {
+					min-height: 72px;
+				}
+			}
+			.list {
+				padding-bottom: 84px;
+			}
+		</style>
+	</head>
+	<body>
+		<main></main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const main = document.querySelector('main');
+				const first = C.monday('2026-01-01');
+				const end = C.goal ? C.monday(C.GOAL) : C.add(C.monday(C.TODAY), 21);
+				const weeks = C.range(first, C.gap(first, end) + 1).filter((_, i) => i % 7 === 0);
+				const months = [...new Set(weeks.map((w) => C.add(w, 6).slice(0, 7)))];
+				const num = (d) =>
+					`<span class="d"><b>${+d.slice(8)}</b><small>${C.say(d, { weekday: 'short' })}</small></span>`;
+				const day = (d) => {
+					if (d === C.TODAY)
+						return `<section class="card" id="today" data-drop="${d}">${C.card(d)}</section>`;
+					if (C.isGoal(d))
+						return `<button class="row goal" data-day="${d}">${num(d)}<span class="w"><strong>${C.goal.name}</strong></span><span class="t"><b>${C.daysLeft} days</b></span></button>`;
+					const list = C.on(d);
+					if (!list.length)
+						return d < C.TODAY
+							? ''
+							: `<button class="row free" data-day="${d}" aria-label="${C.spoken(d)}">${num(d)}<span>Rest</span></button>`;
+					return list
+						.map(
+							(i) =>
+								`<button class="row" data-day="${d}" ${C.drag(i)} aria-label="${C.spoken(d)}">${num(d)}<span class="w k-${i.effort} ${i.status}" style="--l:${Math.min(100, C.minutes(i) / 2.1)}"><strong>${i.name}</strong><i></i></span><span class="t"><b>${i.status === 'missed' ? 'Not done' : C.time(C.minutes(i))}</b>${i.status === 'done' ? C.icon('check', 18, 3) : ''}</span></button>`
+						)
+						.join('');
+				};
+				const mini = (m) =>
+					`<button data-jump="${m}" aria-label="${C.monthName(m)}"><h3>${C.monthName(m).replace(/ \d+/, '')}</h3><span class="m">${'<span></span>'.repeat(C.dow(m + '-01'))}${C.range(
+						m + '-01',
+						C.gap(m + '-01', C.shiftMonth(m, 1) + '-01')
+					)
+						.map((d) => {
+							const i = C.on(d)[0];
+							return `<i class="${i ? `has k-${i.effort} ${i.status}` : ''}${d === C.TODAY ? ' now' : ''}${C.isGoal(d) ? ' g' : ''}"></i>`;
+						})
+						.join('')}</span></button>`;
+				const near = Array.from({ length: 6 }, (_, k) => C.shiftMonth(C.TODAY.slice(0, 7), k - 2));
+				let here = '';
+				const draw = () => {
+					const y = scrollY;
+					main.innerHTML = `<nav class="strip" aria-label="Months">${months.map((m) => `<button data-jump="${m}">${C.monthName(m).replace(' ', ' ’').replace('’20', '’')}</button>`).join('')}</nav><h1 class="sr">Calendar</h1>
+			<div class="list">${weeks
+				.map((w) => {
+					const k = C.week(w);
+					return `<section class="wk" data-week="${w}"><h2>${C.weekName(w)}<b>${C.weekText(k)}</b></h2>${k.days.map(day).join('')}</section>`;
+				})
+				.join('')}</div>
+			<aside>${near.map(mini).join('')}</aside><button class="back" data-step="0" hidden>Today</button>`;
+					here = '';
+					if (y) scrollTo(0, y);
+				};
+				const goto = (el) => el && scrollTo({ top: el.getBoundingClientRect().top + scrollY - 56 });
+				const today = () => goto(main.querySelector(`[data-week="${C.monday(C.TODAY)}"]`));
+				/** The strip says where you are; the Today button shows only when today is out of sight. */
+				const spy = () => {
+					const at = [...main.querySelectorAll('.wk')].findLast(
+						(s) => s.getBoundingClientRect().top < 120
+					);
+					const box = main.querySelector('#today')?.getBoundingClientRect();
+					main.querySelector('.back').hidden =
+						!box || (box.bottom > 60 && box.top < innerHeight - 60);
+					const m = at && C.add(at.dataset.week, 6).slice(0, 7);
+					if (!m || m === here) return;
+					here = m;
+					for (const b of main.querySelectorAll('.strip button')) {
+						b.toggleAttribute('aria-current', b.dataset.jump === m);
+						if (b.dataset.jump === m) b.parentElement.scrollLeft = b.offsetLeft - 20;
+					}
+				};
+				C.start({ draw, step: today });
+				if (C.state !== 'new') {
+					document.addEventListener('click', (e) => {
+						const m = e.target.closest('[data-jump]')?.dataset.jump;
+						if (m)
+							m === C.TODAY.slice(0, 7)
+								? today()
+								: goto(
+										main.querySelector(
+											`[data-week="${C.weeksOf(m).find((w) => C.add(w, 6).slice(0, 7) === m)}"]`
+										)
+									);
+					});
+					addEventListener('scroll', spy, { passive: true });
+					today();
+					spy();
+					document.fonts.ready.then(() => {
+						today();
+						spy();
+					});
+				}
+			}
+		</script>
+	</body>
+</html>

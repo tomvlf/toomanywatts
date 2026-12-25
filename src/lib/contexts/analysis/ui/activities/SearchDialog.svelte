@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import { localDay, type ActivityListItemDto } from '../../application/queries/activity-calendar';
 	import {
 		COLUMNS,
@@ -18,7 +19,6 @@
 	import ActivityRow from './ActivityRow.svelte';
 	import ActivityTable from './ActivityTable.svelte';
 	import { dayShort, formatCount } from './labels';
-	import Sheet from './Sheet.svelte';
 
 	/** Find an activity by its words, dates, distance or climbing: rows on a phone, else a table. */
 	let {
@@ -26,22 +26,21 @@
 		search = $bindable(),
 		columns = $bindable(),
 		wide,
-		locale,
-		close
+		open = $bindable(false)
 	}: {
 		items: readonly ActivityListItemDto[];
 		/** Kept by the page, so coming back shows the same results. */
 		search: Search;
 		columns: ColumnKey[];
 		wide: boolean;
-		locale: string;
-		close: () => void;
+		open?: boolean;
 	} = $props();
 
 	/** Rows shown at a time below 900 px. */
 	const PAGE = 50;
-	let sheet = $state<Sheet>();
 	let field = $state<HTMLInputElement>();
+	/** The shared sheet's dialog, found through the field; it is what scrolls. */
+	let dialog = $state<HTMLDialogElement | null>(null);
 	let more = $state(untrack(() => activeFilterCount({ ...search.filters, search: '' }) > 0));
 	const filters = $derived(search.filters);
 	const found = $derived(filterActivities(items, filters, localDay));
@@ -57,8 +56,8 @@
 	const chips = $derived.by(() => {
 		const { from, to, minKm, maxKm, minElevation } = filters;
 		const active: { label: string; clear: Partial<ListFilters> }[] = [];
-		if (from) active.push({ label: `From ${dayShort(from, locale)}`, clear: { from: null } });
-		if (to) active.push({ label: `To ${dayShort(to, locale)}`, clear: { to: null } });
+		if (from) active.push({ label: `From ${dayShort(from)}`, clear: { from: null } });
+		if (to) active.push({ label: `To ${dayShort(to)}`, clear: { to: null } });
 		if (minKm !== null) active.push({ label: `At least ${minKm} km`, clear: { minKm: null } });
 		if (maxKm !== null) active.push({ label: `At most ${maxKm} km`, clear: { maxKm: null } });
 		if (minElevation !== null)
@@ -67,18 +66,22 @@
 	});
 
 	onMount(() => {
-		field?.focus();
-		sheet?.scrollTo(search.top);
+		dialog = field?.closest('dialog') ?? null;
+		if (!dialog) return;
+		const remember = () => (search = { ...search, top: dialog!.scrollTop });
+		dialog.addEventListener('scroll', remember, { passive: true });
+		return () => dialog?.removeEventListener('scroll', remember);
+	});
+	/** Coming back to the search shows the same place in its results. */
+	$effect(() => {
+		if (!open || !dialog) return;
+		untrack(() => {
+			dialog!.scrollTop = search.top;
+		});
 	});
 </script>
 
-<Sheet
-	title="Search"
-	large
-	{close}
-	bind:this={sheet}
-	scrolled={(top) => (search = { ...search, top })}
->
+<Sheet title="Search" large bind:open first={() => field}>
 	<div class="find">
 		<input
 			type="search"
@@ -158,7 +161,7 @@
 	{/if}
 
 	<div class="bar">
-		<p role="status">{found.length ? formatCount(found.length, locale) : 'No matches'}</p>
+		<p role="status">{found.length ? formatCount(found.length) : 'No matches'}</p>
 		{#if !found.length}
 			<button type="button" class="soft" onclick={() => set(NO_FILTERS)}>Clear all</button>
 		{:else if wide}
@@ -199,7 +202,6 @@
 					<ActivityRow
 						{item}
 						day={item.recordedAt === null ? null : localDay(item.recordedAt)}
-						{locale}
 						as="dated"
 					/>
 				</li>

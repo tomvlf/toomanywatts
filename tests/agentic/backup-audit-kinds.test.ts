@@ -9,7 +9,10 @@ import { readFileSync } from 'node:fs';
  */
 it('keeps the backup audit-kind enum in sync with the coaching AuditEntry kinds', () => {
 	const model = readFileSync('src/lib/contexts/coaching/domain/model.ts', 'utf8');
-	const entries = model.slice(model.indexOf('type AuditEntryBase'), model.indexOf('export type AuditEntry'));
+	const entries = model.slice(
+		model.indexOf('type AuditEntryBase'),
+		model.indexOf('export type AuditEntry')
+	);
 	const declared = new Set(
 		Array.from(entries.matchAll(/Readonly<\{\s*kind: '([a-z-]+)'/g), (match) => match[1])
 	);

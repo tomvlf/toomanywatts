@@ -169,9 +169,9 @@
 		cursor: pointer;
 	}
 	fieldset label:has(:checked) {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--on-accent);
+		border-color: var(--color-text);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	fieldset label:has(:focus-visible) {
 		outline: 3px solid var(--color-focus);

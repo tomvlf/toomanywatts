@@ -81,6 +81,25 @@ for (const page of ['200', 'privacy', 'index']) {
 	);
 }
 
+// The worker answers navigations with its precached pages, so their revisions must follow the
+// finished files: Vite counted them before the bootstrap and the policy above were written.
+worker = readFileSync(workerPath, 'utf8');
+for (const [entry, page] of [
+	['200.html', '200'],
+	['privacy', 'privacy']
+]) {
+	const revision = createHash('sha256')
+		.update(readFileSync(`build/${page}.html`))
+		.digest('hex');
+	const listed = new RegExp(
+		`(url:\\s*([\`"'])${entry}\\2,\\s*revision:\\s*([\`"']))[^\`"']*(?=\\3)`,
+		'g'
+	);
+	if (worker.match(listed)?.length !== 1) throw Error(`Missing precache revision: ${entry}`);
+	worker = worker.replace(listed, `$1${revision.slice(0, 32)}`);
+}
+writeFileSync(workerPath, worker);
+
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))
 	.reduce((sum, file) => sum + gzipSync(readFileSync(`build/${file}`)).length, 0);

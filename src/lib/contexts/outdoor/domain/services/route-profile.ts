@@ -6,7 +6,7 @@ import {
 	type ProfilePoint
 } from '$lib/shared-kernel/elevation-profile';
 import type { Route } from '../model';
-import { haversineMetres } from './distance';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 
 export type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 

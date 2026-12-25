@@ -41,7 +41,8 @@
 				error = result.error;
 				return;
 			}
-			await goto(resolve('/workout/[id]', { id: result.value.id }));
+			// In the editor's place: Back from the saved workout must not open an empty editor.
+			await goto(resolve('/workout/[id]', { id: result.value.id }), { replace: true });
 		} catch (reason) {
 			error = String(reason);
 		} finally {
@@ -159,7 +160,7 @@
 	select {
 		font: inherit;
 		padding: 0.6rem 0.9rem;
-		border-radius: 0.45rem;
+		border-radius: 0.75rem;
 		border: 1px solid var(--color-control-border);
 		background: var(--color-surface);
 		color: inherit;

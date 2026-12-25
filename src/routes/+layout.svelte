@@ -1,14 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { bus } from '$lib/composition';
+	import { bus, selectedSport } from '$lib/composition';
+	import { getSport } from '$lib/shared-kernel/sports';
 	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import { bleed as coachBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
+	import { scrollWhenHighEnough } from '$lib/contexts/app-shell/ui/late-scroll';
+	import { PAGE_TITLES } from '$lib/contexts/app-shell/ui/page-titles';
+	import { closeSheetOnBack } from '$lib/ui/back';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
 	import BackgroundFailures from '$lib/contexts/app-shell/ui/BackgroundFailures.svelte';
@@ -17,6 +21,8 @@
 		applyColorScheme,
 		onDeviceSchemeChange
 	} from '$lib/contexts/app-shell/ui/color-scheme-dom';
+	import { readToday } from './player/read-today';
+	import '@fontsource-variable/figtree';
 	import './base.css';
 	import './schemes.css';
 	let { children } = $props();
@@ -91,6 +97,29 @@
 		cancel();
 		location.assign(to.url);
 	});
+	/** Where the page that Back returns to was scrolled; null on every other navigation. */
+	let returnTo: number | null = null;
+	let stopScroll: (() => void) | undefined;
+	beforeNavigate((navigation) => {
+		if (closeSheetOnBack(navigation)) return;
+		returnTo = navigation.type === 'popstate' ? (navigation.to?.scroll?.y ?? null) : null;
+	});
+	afterNavigate(() => {
+		stopScroll?.();
+		stopScroll = undefined;
+		const main = document.getElementById('main-content');
+		if (main && returnTo && Math.abs(scrollY - returnTo) > 1)
+			stopScroll = scrollWhenHighEnough(returnTo, main);
+		returnTo = null;
+	});
+	/** A ride without a session, in the sport last looked at. */
+	function freeRide() {
+		const sport = getSport(selectedSport.id);
+		return {
+			label: `Free ${sport.ok ? sport.value.label.toLowerCase() : 'ride'}`,
+			sport: selectedSport.id
+		};
+	}
 	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
 	const bleed = $derived(
 		page.route.id === '/activity/[id]' ||
@@ -111,10 +140,14 @@
 	}
 </script>
 
+<svelte:head>
+	<!-- An unknown address has no route; the error page names itself. -->
+	{#if page.route.id}<title>{PAGE_TITLES[page.route.id]}</title>{/if}
+</svelte:head>
 <svelte:window onbeforeinstallprompt={offer} />
 <a class="skip-link" href="#main-content">Skip to content</a>
 <Backdrop hidden={bleed || page.url.pathname.startsWith('/player')} />
-{#if !rideFocus.on}<AppNav pathname={page.url.pathname} />{/if}
+{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
 <main id="main-content" class="wrap" class:bleed tabindex="-1">
 	<ConnectionStatus />
 	{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}

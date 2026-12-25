@@ -11,11 +11,12 @@
 		type Period,
 		type Unit
 	} from '../../application/queries/activity-calendar';
+	import { formatNumber } from '$lib/shared-kernel/format';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import { HEAT_COLORS, METRICS, legend } from './heat';
 	import { formatDistance, formatTime, formatUp, periodTitle } from './labels';
 	import MonthList from './MonthList.svelte';
 	import { yearSummary, type PeriodSummary } from './month-summary';
-	import Sheet from './Sheet.svelte';
 	import YearHeatmap from './YearHeatmap.svelte';
 
 	/** Every total of a period, what was not measured, and the split by kind; a year also by month and day. */
@@ -25,19 +26,17 @@
 		items,
 		day,
 		today,
-		locale,
-		open,
-		close
+		open = $bindable(false),
+		show
 	}: {
 		period: Period;
 		summary: PeriodSummary;
 		items: readonly ActivityListItemDto[];
 		day: CalendarDay;
 		today: CalendarDay;
-		locale: string;
+		open?: boolean;
 		/** Show the period of this kind around a day on the page. */
-		open: (unit: Unit, day: CalendarDay) => void;
-		close: () => void;
+		show: (unit: Unit, day: CalendarDay) => void;
 	} = $props();
 
 	const year = $derived(period.unit === 'year' ? Number(period.from.slice(0, 4)) : null);
@@ -64,30 +63,26 @@
 		});
 		const { movingSeconds: time, distanceM: distance, elevationGainM: up, tss } = totals;
 		return [
-			row('Time', time, formatTime(time.sum === null ? null : time.sum / 60, locale)),
-			row(
-				'Distance',
-				distance,
-				formatDistance(distance.sum === null ? null : distance.sum / 1000, locale)
-			),
-			row('Climbing', up, formatUp(up.sum, locale)),
-			row('Load', tss, tss.sum === null ? '--' : Math.round(tss.sum).toLocaleString(locale)),
+			row('Time', time, formatTime(time.sum === null ? null : time.sum / 60)),
+			row('Distance', distance, formatDistance(distance.sum === null ? null : distance.sum / 1000)),
+			row('Climbing', up, formatUp(up.sum)),
+			row('Load', tss, tss.sum === null ? '--' : formatNumber(Math.round(tss.sum))),
 			{ name: 'Active days', text: String(activeDays.size), missing: 0 }
 		];
 	});
 
 	/** Arrow keys walk through the days; a tap or Enter opens the week. */
 	async function pick(to: CalendarDay, focus = false) {
-		if (!focus) return open('week', to);
+		if (!focus) return show('week', to);
 		selected = to;
 		await tick();
 		heatmap?.querySelector<HTMLElement>(`[data-day="${to}"]`)?.focus();
 	}
 </script>
 
-<Sheet title={periodTitle(period, today, locale)} large={year !== null} {close}>
+<Sheet title={periodTitle(period, today)} large={year !== null} bind:open>
 	{#if months && days && year !== null}
-		<MonthList summary={months} selected={day} showMonth={(first) => open('month', first)} />
+		<MonthList summary={months} selected={day} showMonth={(first) => show('month', first)} />
 		<div class="chart" bind:this={heatmap}>
 			<div class="metrics" role="group" aria-label="Heatmap metric">
 				{#each Object.entries(METRICS) as [id, entry] (id)}
@@ -143,8 +138,8 @@
 					<tr>
 						<th scope="row">{label}</th>
 						<td>{totals.activities}</td>
-						<td>{formatTime(seconds === null ? null : seconds / 60, locale)}</td>
-						<td>{formatDistance(metres === null ? null : metres / 1000, locale)}</td>
+						<td>{formatTime(seconds === null ? null : seconds / 60)}</td>
+						<td>{formatDistance(metres === null ? null : metres / 1000)}</td>
 					</tr>
 				{/each}
 			</tbody>

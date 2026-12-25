@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../e2e/settings-panel';
 import { closeOptions, openOptions } from '../e2e/ride';
@@ -108,7 +110,7 @@ test('update requires an explicit action outside the cockpit', async ({ page }) 
 	await page.goto('/player');
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	await expect(page.getByText('Apply update')).toHaveCount(0);
-	await page.getByText('Home', { exact: true }).click();
+	await page.getByRole('link', { name: 'Home', exact: true }).click();
 	await page.getByText('Apply update').click();
 	await expect(page).toHaveTitle('Applied');
 });
@@ -188,7 +190,9 @@ test('a tab left on an older version asks for a reload and loads its next page w
 	await expect(page.getByText(/Updated in another tab/)).toBeVisible();
 	// Its route code may be gone from the device, so the next page loads whole.
 	await page.getByRole('link', { name: 'Calendar' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible();
+	await expect(page).toHaveURL(/\/calendar/);
+	// The page's h1 is the month now (or the empty state's), no longer the word "Calendar".
+	await expect(page.locator('main h1')).not.toHaveText('Calendar');
 	expect(await page.evaluate(() => (window as Window & { older?: boolean }).older)).toBeUndefined();
 	await expect(page.getByText(/Updated in another tab/)).toHaveCount(0);
 });
@@ -285,12 +289,15 @@ test('the calibrated library works offline without having been opened online', a
 test('a running simulated workout stays within the 50 ms task budget', async ({ page }) => {
 	await page.goto('/workout/library:sweet_spot_3x12min-3min_90pct_60min');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await openOptions(page);
 	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('250');
 	await closeOptions(page);
-	await page.getByRole('button', { name: /^Start (?!Free|Outside)/ }).first().click();
+	await page
+		.getByRole('button', { name: /^Start (?!Free|Outside)/ })
+		.first()
+		.click();
 	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	const durations = await page.evaluate(async () => {
 		const tasks: number[] = [];
@@ -305,7 +312,7 @@ test('a running simulated workout stays within the 50 ms task budget', async ({ 
 	expect(Math.max(0, ...durations)).toBeLessThanOrEqual(50);
 });
 
-test('the record typeface loads offline', async ({ page, context }) => {
+test('the typeface loads offline', async ({ page, context }) => {
 	await page.goto('/player');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	await context.setOffline(true);
@@ -313,10 +320,45 @@ test('the record typeface loads offline', async ({ page, context }) => {
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	const fonts = await page.evaluate(async () => {
 		await document.fonts.ready;
-		const faces = [...document.fonts].filter((face) => face.family.includes('Gabarito'));
+		const faces = [...document.fonts].filter((face) => face.family.includes('Figtree'));
 		return { count: faces.length, statuses: faces.map((face) => face.status) };
 	});
 	expect(fonts.count).toBeGreaterThan(0);
 	expect(fonts.statuses).toContain('loaded');
 	expect(fonts.statuses).not.toContain('error');
+});
+
+test('a slow server does not delay an installed app, and file pages stay themselves', async ({
+	page,
+	baseURL
+}) => {
+	// The same app behind a server that starts to answer late, as on a weak signal.
+	let delay = 0;
+	const slow = createServer((incoming, response) => {
+		setTimeout(() => {
+			const target = new URL(incoming.url ?? '/', baseURL);
+			request(target, (answer) => {
+				response.writeHead(answer.statusCode ?? 502, answer.headers);
+				answer.pipe(response);
+			})
+				.on('error', () => response.destroy())
+				.end();
+		}, delay);
+	});
+	await new Promise<void>((resolve) => slow.listen(0, resolve));
+	const origin = `http://localhost:${(slow.address() as AddressInfo).port}`;
+	try {
+		await page.goto(`${origin}/`);
+		await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+		delay = 20_000;
+		await page.goto(`${origin}/calendar`, { timeout: 10_000 });
+		await expect(page.locator('main h1')).toBeVisible({ timeout: 5_000 });
+		await page.goto(`${origin}/privacy`, { timeout: 10_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toContainText(/privacy/i);
+		await page.goto(`${origin}/licenses.txt`, { timeout: 10_000 });
+		await expect(page.locator('pre')).toContainText('License');
+	} finally {
+		slow.closeAllConnections();
+		slow.close();
+	}
 });

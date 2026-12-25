@@ -22,7 +22,7 @@
 	import PlanOptions from './PlanOptions.svelte';
 	import SeasonDetails from './SeasonDetails.svelte';
 	import WeekPicker from './WeekPicker.svelte';
-	import { hours } from '../application/queries/duration';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import { planSportOptions } from './plan-sports';
 	import PosterScene from './posters/PosterScene.svelte';
 	import PosterTile from './posters/PosterTile.svelte';
@@ -314,6 +314,13 @@
 		].join(' ');
 	});
 
+	/** A goal plan that climbs faster than a season plan may; it stays the athlete's choice. */
+	const growth = $derived(
+		planned?.event && !missing
+			? planned.value.appliedRules.find((rule) => rule.id === 'goal-growth-fast')?.explanation
+			: undefined
+	);
+
 	let step = $state<Step>(untrack(() => (!savedPoster ? 'goal' : date ? 'days' : 'date')));
 	/** The poster that is about to become the scene, or was it a moment ago. */
 	let morphing = $state<string | null>(null);
@@ -403,12 +410,7 @@
 		}
 	}
 
-	const shortDate = (day: string) =>
-		new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			timeZone: 'UTC'
-		});
+	const shortDate = (day: string) => formatDate(day, 'day');
 </script>
 
 <div
@@ -417,8 +419,6 @@
 	bind:this={root}
 	style:--sky={goalOf(goal, 'sky')}
 	style:--on-sky={goalOf(goal, 'ink')}
-	style:--deep={goalOf(goal, 'ground-3')}
-	style:--glow={goalOf(goal, 'glow')}
 >
 	<div class="card">
 		{#if goal && step !== 'goal'}
@@ -510,10 +510,11 @@
 							<p role="status" aria-busy={updating}>
 								{outcome}
 							</p>
+							{#if growth}<p class="growth" role="status">{growth}</p>{/if}
 						{/if}
 						<button
 							type="button"
-							class="primary"
+							class="go"
 							disabled={saving || !!missing}
 							onclick={() => void submit()}
 						>
@@ -559,9 +560,6 @@
 
 <style>
 	.setup {
-		/* The poster's own accent, readable on a light and on a dark surface. */
-		--accent: light-dark(var(--deep, var(--action)), var(--glow, var(--action)));
-		--on-accent: light-dark(var(--poster-paper), var(--poster-ink));
 		container: setup / inline-size;
 		scroll-margin-top: 0.75rem;
 	}
@@ -596,7 +594,7 @@
 	/* As tall as leaves room for a month below it. */
 	.scene {
 		position: relative;
-		height: clamp(17rem, calc(100dvh - 30.5rem), 24rem);
+		height: clamp(17rem, calc(100dvh - 30.5rem - var(--switch-height)), 24rem);
 		background: var(--sky);
 		color: var(--on-sky);
 	}
@@ -667,7 +665,7 @@
 	.wall :global(.poster[aria-pressed='true']) {
 		box-shadow:
 			0 0 0 3px var(--color-surface),
-			0 0 0 6px var(--accent);
+			0 0 0 6px var(--color-text);
 	}
 
 	.end {
@@ -675,23 +673,17 @@
 		gap: 0.85rem;
 		padding-top: 1rem;
 	}
+	.end .growth {
+		padding: 0.65rem 0.75rem;
+		border-radius: 8px;
+		background: var(--color-warn-soft);
+		color: var(--color-text-strong);
+	}
 	.end p {
 		margin: 0;
 		font-size: 1.0625rem;
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
-	}
-	.primary {
-		min-height: 3.25rem;
-		border-radius: 1rem;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-size: 1.0625rem;
-	}
-	.primary:disabled {
-		background: var(--color-neutral-soft);
-		color: var(--color-neutral-text);
-		cursor: default;
 	}
 
 	/* One question at a time where there is room for one. */

@@ -98,7 +98,7 @@
 		font-weight: 600;
 	}
 	output {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 	}
 	.scale {
 		display: grid;
@@ -110,20 +110,20 @@
 		padding: 0;
 		border: 0;
 		border-radius: 6px;
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 		color: inherit;
 		font: inherit;
 		font-weight: 500;
 	}
 	button:hover {
-		background: var(--color-sheet-line);
+		background: var(--color-border);
 	}
 	.guess {
 		box-shadow: inset 0 0 0 2px var(--color-sheet-ghost);
 	}
 	button.in {
-		background: var(--color-sheet-ink);
-		color: var(--color-sheet-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	p {
 		margin: 0.5rem 0 0;

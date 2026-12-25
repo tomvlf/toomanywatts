@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 /** Open a library workout the way a rider does. */
 async function openWorkout(page: Page, id: string) {
 	await page.goto(`/workout/${id}`);
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page).toHaveURL(/\/player$/);
 }
 
@@ -16,7 +16,7 @@ test('an opened run starts on the running shelf, although an FTP is known', asyn
 	await ftp.getByRole('textbox', { name: 'FTP' }).fill('250');
 	await ftp.getByLabel('From', { exact: true }).fill('2026-01-05');
 	await ftp.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(ftp.getByText('Saved · 2026-01-05')).toBeVisible();
+	await expect(ftp.getByText('Saved · 5 Jan 2026')).toBeVisible();
 
 	await openWorkout(page, 'library:run-cruise-3x8min');
 	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();

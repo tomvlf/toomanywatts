@@ -1,47 +1,210 @@
 // SPDX-License-Identifier: Apache-2.0
-import { gzipSync, strFromU8, strToU8 } from 'fflate';
+import { Gzip, strFromU8, strToU8 } from 'fflate';
 import * as z from 'zod/mini';
 import { SPORTS } from '$lib/shared-kernel/sports';
+import { Sha256 } from './sha256';
 
-/** Compress checked JSON bytes without embedding the current time in the gzip header. */
-export const gzipBackup = (bytes: Uint8Array) => gzipSync(bytes, { mtime: 0 });
 /** Encode a binary checkpoint as base64, mapping each byte to one character rather than UTF-8. */
 export const encodeBackupBytes = (bytes: Uint8Array) => btoa(strFromU8(bytes, true));
 /** Recover the original gzip bytes for digest verification; malformed base64 can throw. */
 export const decodeBackupBytes = (encoded: string) => strToU8(atob(encoded), true);
 
-// The decoded-size limit applies before parsing, including to gzip files with a bogus size footer.
+/** Characters gathered before they are encoded, so small rows do not each cost a call. */
+const TEXT_PART = 1 << 18;
+
 /**
- * Decompress and strictly decode UTF-8 for the backup worker. Count actual output
- * bytes, cancel on overflow and leave version, checksum and row checks to the caller.
+ * Write the text of a v3 backup row by row, exactly as `JSON.stringify` writes the whole
+ * document. A large history exceeds the longest string a browser allows, so the document
+ * never exists in one piece. The checksum covers the document without its checksum field.
+ */
+class BackupDocument {
+	#hash = new Sha256();
+	#utf8 = new TextEncoder();
+	#text: string[] = [];
+	#held = 0;
+	#store: string | null = null;
+	#first = true;
+	#take: (bytes: Uint8Array) => void;
+
+	constructor(
+		{ exportedAt, device }: { exportedAt: string; device: string },
+		/** Receives the bytes in order; the last part leaves out the closing brace. */
+		take: (bytes: Uint8Array) => void = () => {}
+	) {
+		this.#take = take;
+		this.#write(
+			`{"version":3,"exportedAt":${JSON.stringify(exportedAt)},"device":${JSON.stringify(device)},"stores":{`
+		);
+	}
+
+	/** Add rows, already as JSON, to a store. All rows of one store must follow each other. */
+	add(store: string, rows: Iterable<string>) {
+		if (store !== this.#store) {
+			this.#write(`${this.#store === null ? '' : '],'}${JSON.stringify(store)}:[`);
+			this.#store = store;
+			this.#first = true;
+		}
+		for (const row of rows) {
+			this.#write(this.#first ? row : `,${row}`);
+			this.#first = false;
+		}
+	}
+
+	/** End the document and return its checksum. */
+	end(): string {
+		this.#write(this.#store === null ? '}' : ']}');
+		this.#flush();
+		return this.#hash.update(this.#utf8.encode('}')).hex();
+	}
+
+	#write(text: string) {
+		this.#text.push(text);
+		this.#held += text.length;
+		if (this.#held >= TEXT_PART) this.#flush();
+	}
+
+	#flush() {
+		const bytes = this.#utf8.encode(this.#text.join(''));
+		this.#text = [];
+		this.#held = 0;
+		this.#hash.update(bytes);
+		this.#take(bytes);
+	}
+}
+
+/** The checksum a v3 document must carry, whatever the size of its stores. */
+export function backupChecksum(payload: {
+	exportedAt: string;
+	device: string;
+	stores: Readonly<Record<string, readonly unknown[]>>;
+}): string {
+	const document = new BackupDocument(payload);
+	for (const [store, rows] of Object.entries(payload.stores)) document.add(store, jsonRows(rows));
+	return document.end();
+}
+function* jsonRows(rows: readonly unknown[]) {
+	for (const row of rows) yield JSON.stringify(row);
+}
+
+/** Compress a v3 backup while its rows arrive, without the current time in the gzip header. */
+export function gzipBackup(exportedAt: string, decodedLimit: number) {
+	const parts: Uint8Array[] = [];
+	const gzip = new Gzip({ mtime: 0 }, (part) => parts.push(part));
+	let decoded = 0;
+	const push = (bytes: Uint8Array, last = false) => {
+		decoded += bytes.length;
+		if (decoded > decodedLimit)
+			throw new Error(`Backup exceeds the ${sizeLabel(decodedLimit)} decoded size limit.`);
+		gzip.push(bytes, last);
+	};
+	const document = new BackupDocument({ exportedAt, device: 'browser' }, push);
+	return {
+		add: (store: string, rows: Iterable<string>) => document.add(store, rows),
+		end(): Uint8Array<ArrayBuffer> {
+			push(strToU8(`,"checksum":"${document.end()}"}`), true);
+			const bytes = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+			let at = 0;
+			for (const part of parts) {
+				bytes.set(part, at);
+				at += part.length;
+			}
+			return bytes;
+		}
+	};
+}
+
+const sizeLabel = (bytes: number) =>
+	bytes >= 1024 ** 3 ? `${bytes / 1024 ** 3} GiB` : `${bytes / 1024 ** 2} MiB`;
+
+const [QUOTE, BACKSLASH, OPEN_ARRAY, CLOSE_ARRAY, OPEN_OBJECT, CLOSE_OBJECT] = strToU8('"\\[]{}');
+/** Rows sit inside the document, its stores and one store's list. */
+const ROW_DEPTH = 3;
+
+/**
+ * Decompress and strictly decode UTF-8 for the backup worker. Count actual output bytes, so a
+ * bogus gzip size footer changes nothing, stop on overflow and leave version, checksum and row
+ * checks to the caller. The result is what `JSON.parse` gives for the whole document, but each
+ * row is parsed on its own: the document can exceed the longest string a browser allows.
  */
 export async function readBackupJson(file: Blob, decodedLimit: number): Promise<unknown> {
-	const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
-	const reader = stream.getReader();
-	const decoder = new TextDecoder('utf-8', { fatal: true });
+	const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+	const rows: unknown[] = [];
+	// The document with a numbered stand-in for every row. Parsing it checks all other syntax.
+	let outline = '';
+	let row: string[] | null = null;
+	const outlineText = new TextDecoder('utf-8', { fatal: true });
+	const rowText = new TextDecoder('utf-8', { fatal: true });
 	let total = 0;
-	const chunks: string[] = [];
+	let depth = 0;
+	let quoted = false;
+	let escaped = false;
 	try {
 		for (let next = await reader.read(); !next.done; next = await reader.read()) {
-			total += next.value.byteLength;
-			if (total > decodedLimit) {
-				await reader.cancel();
-				throw new Error(
-					`Backup exceeds the ${decodedLimit / (1024 * 1024)} MiB decoded size limit.`
-				);
+			const bytes = next.value;
+			total += bytes.byteLength;
+			if (total > decodedLimit)
+				throw new Error(`Backup exceeds the ${sizeLabel(decodedLimit)} decoded size limit.`);
+			let from = 0;
+			/** Move the bytes up to here to where they belong; a code point may span chunks. */
+			const take = (to: number) => {
+				const part = bytes.subarray(from, to);
+				if (row) row.push(rowText.decode(part, { stream: true }));
+				else outline += outlineText.decode(part, { stream: true });
+				from = to;
+			};
+			for (let at = 0; at < bytes.length; at++) {
+				const byte = bytes[at];
+				if (quoted) {
+					if (escaped) escaped = false;
+					else if (byte === BACKSLASH) escaped = true;
+					else if (byte === QUOTE) quoted = false;
+				} else if (byte === QUOTE) quoted = true;
+				else if (byte === OPEN_OBJECT || byte === OPEN_ARRAY) {
+					if (depth === ROW_DEPTH && !row) {
+						take(at);
+						row = [];
+					}
+					depth++;
+				} else if (byte === CLOSE_OBJECT || byte === CLOSE_ARRAY) {
+					depth--;
+					if (depth === ROW_DEPTH && row) {
+						take(at + 1);
+						row.push(rowText.decode());
+						outline += `{"row":${rows.length}}`;
+						rows.push(parse(row.join('')));
+						row = null;
+					}
+				}
 			}
-			// A code point may span chunks. The final flush rejects an incomplete sequence.
-			chunks.push(decoder.decode(next.value, { stream: true }));
+			take(bytes.length);
 		}
-		chunks.push(decoder.decode());
+		outline += outlineText.decode();
+	} catch (error) {
+		await reader.cancel().catch(() => {});
+		throw error;
 	} finally {
 		reader.releaseLock();
 	}
+	if (row) throw new Error('Backup contains invalid JSON.');
+	return withRows(parse(outline), rows);
+}
+
+function parse(text: string): unknown {
 	try {
-		return JSON.parse(chunks.join(''));
+		return JSON.parse(text);
 	} catch {
 		throw new Error('Backup contains invalid JSON.');
 	}
+}
+
+/** Put the parsed rows back where the outline holds their stand-ins. */
+function withRows(value: unknown, rows: readonly unknown[], depth = 0): unknown {
+	if (value === null || typeof value !== 'object') return value;
+	if (depth === ROW_DEPTH) return rows[(value as { row: number }).row];
+	const container = value as Record<string, unknown>;
+	for (const key of Object.keys(container))
+		container[key] = withRows(container[key], rows, depth + 1);
+	return container;
 }
 
 const nonempty = z.string().check(z.minLength(1));

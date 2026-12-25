@@ -150,6 +150,26 @@ it('previews a save: the entry it replaces, the newer entry, rescored activities
 	expect(result.value.before.heartRate?.threshold).toBe(170);
 	expect(result.value.after.heartRate).toBeNull();
 
+	// A weight in between does not end the FTP.
+	await thresholds.save({
+		id: 'ride:2026-07-01',
+		sport: 'ride',
+		effectiveFrom: day('2026-07-01'),
+		ftp: null,
+		paceSeconds: null,
+		hr: null,
+		weightKg: 71,
+		enteredAt: 0
+	});
+	const between = await preview({
+		sport: 'ride',
+		effectiveFrom: '2026-06-01',
+		ftp: 240,
+		paceSeconds: null,
+		hr: null
+	});
+	expect(between).toMatchObject({ ok: true, value: { nextFrom: day('2026-11-01') } });
+
 	const latest = await preview({
 		sport: 'ride',
 		effectiveFrom: '2026-12-01',

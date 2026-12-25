@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseRgb, recordPaint, RECORD_TOKENS, type RecordColors } from './paint';
 
@@ -70,9 +71,8 @@ describe('recordPaint', () => {
 
 describe('RECORD_TOKENS', () => {
 	it('names the tokens base.css defines', () => {
-		expect(Object.values(RECORD_TOKENS).every((token) => token.startsWith('--color-record-'))).toBe(
-			true
-		);
+		const css = readFileSync('src/routes/base.css', 'utf8');
+		expect(Object.values(RECORD_TOKENS).filter((token) => !css.includes(`${token}:`))).toEqual([]);
 		expect(new Set(Object.values(RECORD_TOKENS)).size).toBe(Object.keys(RECORD_TOKENS).length);
 	});
 });

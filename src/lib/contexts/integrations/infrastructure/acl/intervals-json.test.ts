@@ -120,6 +120,27 @@ it('reads the Ride FTP and the newest weighing', async () => {
 	expect(parseLatestWeight(null).ok).toBe(false);
 });
 
+it('reads every weighing and drops rows without a day or a weight', async () => {
+	const { parseWeights } = await import('./intervals-json');
+	expect(
+		parseWeights([
+			{ id: '2026-12-10', weight: 71 },
+			{ id: '2026-12-11', weight: null },
+			{ id: '2026-12-12', weight: 0 },
+			{ id: '2026-12-13', weight: '70' },
+			{ id: 'x', weight: 70 },
+			null,
+			{ id: '2025-01-02', weight: 74.25 }
+		])
+	).toEqual(
+		ok([
+			{ day: '2026-12-10', kg: 71 },
+			{ day: '2025-01-02', kg: 74.25 }
+		])
+	);
+	expect(parseWeights({}).ok).toBe(false);
+});
+
 describe('parseWellness', () => {
 	it('keeps the objective overnight numbers per day and never a subjective field', () => {
 		expect(

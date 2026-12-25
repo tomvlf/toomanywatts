@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
+	import { reserveFits } from '$lib/shared-kernel/load-math';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type { ActivityDetailDto, UsedThreshold } from '../../application/queries/activity-detail';
-	import { formatDay, formatWhen } from './when';
 
 	/**
 	 * What the stored numbers rest on, behind "How this is calculated" (DESIGN.md rules 2 and 7):
@@ -16,6 +17,14 @@
 	const method = $derived(
 		detail.recording.loadMethod ?? detail.recording.performance?.loadMethod ?? null
 	);
+	/** Resting and maximum heart rate, when this score used them. */
+	const range = $derived.by(() => {
+		const offered = notes?.analysis?.heartRange;
+		const threshold = notes?.hr.value;
+		return method === 'hrTSS' && offered && threshold && reserveFits(threshold, offered)
+			? offered
+			: null;
+	});
 	const methods: Record<string, string> = {
 		powerTSS: 'power against FTP (fourth-power mean of 30-second averages)',
 		rTSS: 'running speed against threshold pace, adjusted for grade',
@@ -27,7 +36,7 @@
 		if (used.value === null) return '';
 		const estimated = used.estimated ? ', estimated from your rides' : '';
 		if (used.effectiveFrom === null) return ` (typed for this session${estimated})`;
-		return ` (Athlete history from ${formatDay(used.effectiveFrom, undefined, 'UTC')}${estimated})`;
+		return ` (Athlete history from ${formatDate(used.effectiveFrom, 'date', 'UTC')}${estimated})`;
 	}
 </script>
 
@@ -37,7 +46,7 @@
 	{:else if notes}
 		{#if notes.analysis}
 			<p>
-				{formatWhen(notes.analysis.analyzedAt)} · v{notes.analysis.version}
+				{formatDateTime(notes.analysis.analyzedAt, 'weekdayDate')} · v{notes.analysis.version}
 			</p>
 			<dl>
 				{#if !pace}
@@ -55,6 +64,12 @@
 					<dt>Threshold heart rate</dt>
 					<dd>{notes.hr.value === null ? '--' : `${notes.hr.value} bpm`}{source(notes.hr)}</dd>
 				</div>
+				{#if range}
+					<div>
+						<dt>Resting and maximum heart rate</dt>
+						<dd>{range.resting} and {range.max} bpm</dd>
+					</div>
+				{/if}
 				{#if method}
 					<div>
 						<dt>Load method</dt>

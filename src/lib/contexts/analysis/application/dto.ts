@@ -2,18 +2,9 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
 import type { MeasuredHighZone } from '../domain/model';
-import type { HeatmapLineIndex } from '../domain/terrain/heatmap-lines';
 export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
-export type {
-	HeatCell,
-	HeatmapResolution,
-	HeatmapSelection,
-	StoredHeatmap
-} from '../domain/terrain/heatmap';
-/** The heatmap's fix cap; the UI reads it here, not from the domain. */
-export { MAX_HEATMAP_POINTS } from '../domain/terrain/heatmap';
 /** The heatmap key for every sport's tracks in one map. */
-export { ALL_SPORTS } from '../domain/terrain/heatmap-lines';
+export { ALL_SPORTS } from '../domain/terrain/heatmap';
 export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
 export type { ClimbCategory, SteepestWindow } from '../domain/terrain/stats';
 export type { ClimbFilter } from './queries/climbs';
@@ -28,6 +19,7 @@ export { withTrack as summaryWithTrack } from '../domain/activity-summary';
 export type { ActivitySummary, TrackTotalsInput } from '../domain/activity-summary';
 export type { ThresholdEditInput } from './use-cases/thresholds/EditThreshold';
 export type { ThresholdEntryInput } from './use-cases/thresholds/RecordThresholdEntry';
+export type { PastWeight } from './use-cases/thresholds/RecordPastWeights';
 export type { FtpEstimateOutcome, KnownEffort } from './use-cases/thresholds/EstimateFtp';
 export type {
 	EstimatedPaceInput,
@@ -78,23 +70,19 @@ export type {
 	WellnessCheckIn
 } from '../domain/model';
 
-/** One sport's line heatmap index for the tile renderer. */
-export type HeatmapLines = Readonly<{
-	sport: SportId;
-	index: HeatmapLineIndex;
-	/** Geographic box of every drawn line, to fit the map; null when nothing is drawn. */
-	bounds: Readonly<{ south: number; west: number; north: number; east: number }> | null;
-	/** True when the index came from the device-local cache without running the worker. */
-	cached: boolean;
-}>;
-export type { HeatmapLineIndex, LineBand, LineBucket } from '../domain/terrain/heatmap-lines';
 /** The small file the heatmap page opens with: a sport's roads by month. */
-export type { HeatmapOverview, WorldBox } from '../domain/terrain/heatmap-overview';
-export type { HeatColours, HeatmapTileRenderer, Rgb } from '../domain/terrain/heatmap-tiles';
+export type {
+	HeatmapOverview,
+	StoredHeatmapDetail,
+	WorldBox
+} from '../domain/terrain/heatmap-overview';
+/** Zoomed in this far the map shows street detail, piece by piece. */
+export { DETAIL_SCALE, piecesIn } from '../domain/terrain/heatmap-detail';
 /** Drawing those roads as they were at one month, in a worker. */
 export type { GrowColours, GrowRenderer } from '../domain/terrain/heatmap-grow';
-export { HEAT_SATURATION_PASSES } from '../domain/terrain/heatmap-tiles';
-export { HEATMAP_TILE_SIZE } from '../domain/terrain/heatmap-lines';
+/** The spot on the map a tap asks about, and the activities found there. */
+export { spotAt, type RoadSpot } from '../domain/terrain/roads-nearby';
+export type { ActivityOnRoad } from './use-cases/terrain/FindActivitiesOnRoad';
 
 /** Minimal actual-versus-planned evidence for reviewing one completed session. */
 export type RecordingReviewDto = Readonly<{

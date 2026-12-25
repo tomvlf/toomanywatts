@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import { MemoryAnalysisJobRepository, MemoryRecordingRepository } from '../../../domain/memory';
-import { memoryHeatmapRepository, memorySegmentRepository } from '../../../domain/ports';
+import { memoryHeatmapOverviewRepository, memorySegmentRepository } from '../../../domain/ports';
 import { jobVersion, pendingJob } from '../../../domain/jobs';
 import { RecalculateAnalysis } from './RecalculateAnalysis';
 import { RunAnalysisQueue } from './RunAnalysisQueue';
@@ -29,7 +29,7 @@ function setup() {
 		pauseBetween: async () => {}
 	});
 	const segments = memorySegmentRepository([{ id: 's1', points: [], lengthM: 300, rides: [] }]);
-	const heatmap = memoryHeatmapRepository();
+	const heatmap = memoryHeatmapOverviewRepository();
 	const clearHeatmap = vi.spyOn(heatmap, 'clear');
 	const estimateFtp = vi.fn(async () => ok(3));
 	const recalculate = RecalculateAnalysis({ queue, segments, heatmap, estimateFtp });

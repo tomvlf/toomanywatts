@@ -42,7 +42,8 @@ const activity = (id: string, day: string, minutes: number): DoneActivity => ({
 	day,
 	durationMinutes: minutes,
 	tss: 40,
-	simulated: false
+	simulated: false,
+	name: null
 });
 const summary = (
 	id: string,

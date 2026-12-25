@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { sportLabel } from '../application/dto';
-	import { hours } from '../application/queries/duration';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import type { MovedEstimate, SportAerobic } from '../application/queries/plan-signals';
 
 	/** Heart rate against usual, decoupling and threshold estimates that moved, per sport. */
@@ -35,9 +35,10 @@
 					<dt>{sportLabel(sport)} decoupling</dt>
 					<dd class="value">{signals.decoupling.percent}%</dd>
 					<dd>
-						{new Date(signals.decoupling.at).toISOString().slice(0, 10)} · {hours(
-							signals.decoupling.durationMinutes
-						)} · {signals.decoupling.underMark ? 'under 5%' : '5% or more'}
+						{formatDate(signals.decoupling.at)} · {hours(signals.decoupling.durationMinutes)} · {signals
+							.decoupling.underMark
+							? 'under 5%'
+							: '5% or more'}
 					</dd>
 				</div>
 			{/if}
@@ -48,7 +49,9 @@
 {/if}
 {#each moved as item (item.sport)}
 	<p class="estimates">
-		<a href={resolve('/athlete')} onclick={() => onestimate?.(item.sport)}>New estimate: {item.text}</a>
+		<a href={resolve('/athlete')} onclick={() => onestimate?.(item.sport)}>
+			New estimate: {item.text}
+		</a>
 	</p>
 {/each}
 

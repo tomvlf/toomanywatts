@@ -1,0 +1,530 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Chat</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<link href="base.css" rel="stylesheet" />
+		<style>
+			:root {
+				--font: 'Onest';
+				--text: #0d1a3a;
+				--muted: #52607d;
+				--line: #dfe5f2;
+				--soft: #eef2fb;
+				--accent: #1237c9;
+				--here: #1237c9;
+				--lime: #d3f26a;
+				--focus: #1237c9;
+				--p1: #1237c9;
+				--p2: #d9e2fa;
+				--p3: #ff6a3d;
+				--on-p3: #0d1a3a;
+				--easy: #6fa8ff;
+				--hard: #ff6a3d;
+				--long: #1237c9;
+				--run: #17a08a;
+				--lift: 88px;
+			}
+			body {
+				height: 100dvh;
+				overflow: hidden;
+			}
+			main {
+				display: grid;
+				grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+				height: 100%;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				padding: 0.75rem var(--pad) 0.5rem;
+			}
+			header h1 {
+				flex: 1;
+				font-size: 1.25rem;
+				font-weight: 700;
+			}
+			.thread {
+				overflow-y: auto;
+				overscroll-behavior: contain;
+				padding: 0.5rem var(--pad) 1rem;
+			}
+			.inner {
+				display: grid;
+				gap: 1.25rem;
+				align-content: end;
+				min-height: 100%;
+				max-width: 40rem;
+				margin-inline: auto;
+			}
+			.hello h2 {
+				margin-bottom: 1.25rem;
+				font-size: 2.5rem;
+				font-weight: 800;
+			}
+			.starts button {
+				display: flex;
+				align-items: center;
+				gap: 0.9rem;
+				width: 100%;
+				min-height: 60px;
+				border-top: 1px solid var(--line);
+				font-size: 1.0625rem;
+				font-weight: 600;
+			}
+			.starts svg {
+				color: var(--accent);
+			}
+			.me {
+				justify-self: end;
+				max-width: 85%;
+				padding: 0.7rem 1.1rem;
+				border-radius: 22px 22px 6px 22px;
+				background: var(--lime);
+				font-weight: 550;
+				overflow-wrap: anywhere;
+			}
+			.me span {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				font-size: 0.9375rem;
+				font-weight: 650;
+			}
+			.it {
+				display: grid;
+				gap: 0.75rem;
+				justify-items: start;
+			}
+			.it h3 {
+				font-size: 1.5rem;
+				font-weight: 750;
+				line-height: 1.15;
+			}
+			.it p {
+				max-width: 60ch;
+			}
+			.it .unsure {
+				color: var(--muted);
+			}
+			.it figure {
+				width: 100%;
+				margin: 0.25rem 0;
+				padding: 1.1rem;
+				border-radius: 22px;
+				background: var(--soft);
+			}
+			.it figure {
+				--quiet: #fff;
+			}
+			.it figure .acts {
+				margin-top: 1rem;
+			}
+			.it .check {
+				display: flex;
+				align-items: center;
+				gap: 0.4rem;
+				margin-top: 0.9rem;
+				font-size: 0.9375rem;
+				font-weight: 600;
+			}
+			.it .check svg {
+				color: #0b7a55;
+			}
+			.state {
+				font-weight: 700;
+				margin-top: 0.9rem;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				min-height: 44px;
+			}
+			.state button {
+				color: var(--accent);
+				font-weight: 700;
+				padding: 0 0.5rem;
+			}
+			.reading {
+				display: flex;
+				align-items: center;
+				gap: 0.6rem;
+				min-height: 32px;
+				color: var(--muted);
+				font-weight: 550;
+			}
+			.reading::before {
+				content: '';
+				width: 12px;
+				height: 12px;
+				border-radius: 50%;
+				background: var(--accent);
+				animation: beat 0.9s ease-in-out infinite alternate;
+			}
+			@keyframes beat {
+				to {
+					transform: scale(0.45);
+				}
+			}
+			.oops {
+				display: flex;
+				align-items: center;
+				gap: 1rem;
+				font-weight: 600;
+			}
+			footer {
+				padding: 0.25rem 0 0.75rem;
+				background: var(--bg);
+			}
+			.chips {
+				display: flex;
+				gap: 0.5rem;
+				overflow-x: auto;
+				padding: 0.25rem var(--pad) 0.6rem;
+				scrollbar-width: none;
+			}
+			.chips button {
+				flex: none;
+				padding: 0 1.05rem;
+				border-radius: 99px;
+				background: var(--soft);
+				font-weight: 600;
+				white-space: nowrap;
+			}
+			.dock {
+				max-width: calc(40rem + 2 * var(--pad));
+				margin-inline: auto;
+				padding-inline: var(--pad);
+			}
+			.box {
+				padding-left: 6px;
+			}
+			.box .add {
+				background: none;
+				color: var(--text);
+			}
+			.with {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.4rem;
+				margin-bottom: 0.5rem;
+				padding: 0 0.3rem 0 0.9rem;
+				min-height: 44px;
+				border-radius: 14px;
+				background: var(--lime);
+				font-weight: 650;
+			}
+			.with button {
+				display: grid;
+				place-items: center;
+				width: 36px;
+			}
+			.pickup button {
+				display: grid;
+				grid-template-columns: 40px 1fr;
+				align-items: center;
+				gap: 0.9rem;
+				width: 100%;
+				min-height: 68px;
+				border-top: 1px solid var(--line);
+			}
+			.pickup li:first-child button {
+				border: 0;
+			}
+			.pickup svg {
+				color: #1237c9;
+				justify-self: center;
+			}
+			.pickup b {
+				display: block;
+			}
+			.pickup small {
+				color: var(--muted);
+			}
+			aside {
+				display: none;
+			}
+			@media (min-width: 900px) {
+				main {
+					grid-template-columns: minmax(0, 1fr) minmax(24rem, 42%);
+				}
+				header,
+				.thread,
+				footer {
+					grid-column: 1;
+				}
+				aside {
+					display: flex;
+					flex-direction: column;
+					grid-area: 1 / 2 / 4 / 3;
+					padding: 2rem 2.25rem;
+					background: var(--lime);
+				}
+				aside h2 {
+					font-size: 3.4rem;
+					font-weight: 800;
+				}
+				aside > p {
+					margin-top: 0.4rem;
+					font-size: 1.125rem;
+					font-weight: 550;
+				}
+				aside .strip {
+					flex: 1;
+					margin-top: 1.5rem;
+					gap: 10px;
+				}
+				aside .day {
+					grid-template-rows: 1fr auto auto;
+				}
+				aside .col {
+					height: auto;
+				}
+				aside .blk {
+					border-radius: 14px;
+				}
+				aside .day b,
+				aside .day small {
+					font-size: 1.0625rem;
+				}
+				.starts {
+					display: grid;
+					grid-template-columns: 1fr 1fr;
+					column-gap: 1.5rem;
+				}
+			}
+			@media (max-height: 700px) and (max-width: 899px) {
+				.hello h2 {
+					font-size: 2rem;
+				}
+				.starts button {
+					min-height: 52px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header>
+				<h1>Coach</h1>
+				<button type="button" class="round" id="old" aria-label="Earlier chats"></button>
+				<button type="button" class="round" id="fresh" aria-label="New chat"></button>
+			</header>
+			<div class="thread" id="thread"><div class="inner" id="inner" aria-live="polite"></div></div>
+			<footer id="foot"></footer>
+			<aside id="side" aria-label="Your week"></aside>
+		</main>
+		<script src="core.js"></script>
+		<script>
+			{
+				const { $, html, esc, icon } = A;
+				const THINGS = [
+					['ride', 'rides', 'Saturday’s ride', '19 December, 2 h 15', ['fade', 'toohard', 'next']],
+					['today', 'train', 'Today’s workout', 'Hard ride, 1 h 15', ['today', 'short', 'tired']],
+					['week', 'calendar', 'This week', '5 h 45', ['away', 'eat', 'great']],
+					['goal', 'flag', 'Gran fondo', '7 March', ['ready', 'fitter', 'eat']]
+				];
+				const START = ['away', 'tired', 'fade', 'ready'];
+				let chips = [],
+					thing = null,
+					run = 0,
+					talks = [];
+				$('#old').innerHTML = icon('clock');
+				$('#fresh').innerHTML = icon('pen');
+				const side = (list = A.week, head = `${A.time(A.total(list))}`) => {
+					$('#side').innerHTML =
+						`<h2>${head}</h2><p>${list.some((w) => w.was) ? 'If you say yes' : 'This week'}</p>${A.strip(list)}`;
+				};
+				/** To the end, but never past the question: you read an answer from its first line. */
+				const down = () => {
+					const box = $('#thread');
+					const mine = [...box.querySelectorAll('.me')].at(-1);
+					const top = mine
+						? mine.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8
+						: 1e6;
+					box.scrollTo({
+						top: Math.min(top, box.scrollHeight),
+						behavior: A.still ? 'auto' : 'smooth'
+					});
+				};
+				function hello() {
+					run++;
+					thing = null;
+					chips = [];
+					$('#inner').replaceChildren(
+						html(
+							`<section class="hello"><h2>What’s on your mind?</h2><div class="starts">${START.map((id) => `<button type="button" data-ask="${id}">${icon(id)}${A.label(id)}</button>`).join('')}</div></section>`
+						)
+					);
+					side();
+					foot();
+				}
+				function foot(busy) {
+					const stop = A.blocked(foot);
+					const f = $('#foot');
+					f.replaceChildren();
+					if (chips.length && !stop)
+						f.append(
+							html(
+								`<div class="chips">${chips.map((id) => `<button type="button" data-ask="${id}">${A.label(id)}</button>`).join('')}</div>`
+							)
+						);
+					const dock = html('<div class="dock"></div>');
+					f.append(dock);
+					if (stop) return dock.append(stop);
+					if (thing)
+						dock.append(
+							html(
+								`<div class="with">${icon(thing[1], 20)}${thing[2]}<button type="button" data-drop aria-label="Remove ${thing[2]}">${icon('close', 18)}</button></div>`
+							)
+						);
+					dock.append(
+						html(
+							`<form class="box"><button type="button" class="round add" data-add aria-label="Add a ride or workout">${icon('plus')}</button><input id="q" aria-label="Message" placeholder="Message" autocomplete="off" maxlength="300"><button class="round" aria-label="${busy ? 'Stop' : 'Send'}">${icon(busy ? 'stop' : 'send')}</button></form>`
+						)
+					);
+				}
+				async function send(a) {
+					if (!A.ready(() => (foot(), send(a)))) return;
+					const mine = ++run;
+					const on = thing;
+					thing = null;
+					chips = [];
+					$('.hello')?.remove();
+					document.querySelectorAll('[data-keep]').forEach((b) => b.closest('.acts').remove());
+					$('#inner').append(
+						html(
+							`<div class="me">${on ? `<span>${icon(on[1], 18)}${on[2]}</span>` : ''}${esc(a.ask)}</div>`
+						)
+					);
+					const it = html('<article class="it"><p class="reading">Reading</p></article>');
+					$('#inner').append(it);
+					foot(true);
+					down();
+					try {
+						await A.ask(
+							a,
+							(name) =>
+								mine === run &&
+								($('.reading', it).textContent = name ? `Reading ${A.low(name)}` : 'Thinking')
+						);
+					} catch {
+						it.replaceChildren(
+							html(
+								`<div class="oops">Mistral didn’t answer.<button type="button" class="go quiet" data-again>Try again</button></div>`
+							)
+						);
+						$('[data-again]', it).onclick = () => (
+							it.previousElementSibling.remove(),
+							it.remove(),
+							send(a)
+						);
+						return foot();
+					}
+					if (mine !== run) return;
+					talks.unshift(a);
+					it.replaceChildren(html('<h3></h3>'), html('<p></p>'));
+					await A.type($('h3', it), a.short);
+					if (a.change) {
+						const next = A.after(a.change);
+						const card = html(
+							`<figure>${A.strip(next)}<p class="check">${icon('check', 20, 3)}${a.check}</p><div class="acts"><button type="button" class="go" data-keep>Change my week</button><button type="button" class="go quiet" data-no>No</button></div></figure>`
+						);
+						it.insertBefore(card, $('p', it));
+						side(next);
+						const settle = (text, undo) => {
+							$('.acts', card)?.remove();
+							const line = html(
+								`<div class="state"><span>${text}</span>${undo ? '<button type="button" data-undo>Undo</button>' : ''}</div>`
+							);
+							card.append(line);
+							side();
+							if (undo)
+								$('button', line).onclick = () => {
+									A.undo();
+									$('.strip', card).outerHTML = A.strip(A.week);
+									line.replaceWith(html('<div class="state">Put back</div>'));
+									side();
+								};
+						};
+						$('[data-keep]', card).onclick = () => {
+							A.keep(a);
+							settle('Changed', true);
+						};
+						$('[data-no]', card).onclick = () => {
+							$('.strip', card).outerHTML = A.strip(A.week);
+							settle('Nothing changed');
+						};
+					} else if (a.pic) it.insertBefore(html(`<figure>${A.pic(a.pic)}</figure>`), $('p', it));
+					down();
+					await A.type($('p:not(.check)', it), a.text);
+					if (a.unsure) it.append(html(`<p class="unsure">${a.unsure}</p>`));
+					if (a.used.length) {
+						const used = html(A.usedLine(a));
+						used.onclick = () =>
+							A.usedSheet({
+								...a,
+								used: on ? [[on[2], on[3]], ...a.used.filter(([n]) => n !== on[2])] : a.used
+							});
+						it.append(used);
+					}
+					chips = a.next;
+					if (mine === run) foot();
+					down();
+				}
+				document.addEventListener('click', (e) => {
+					const b = e.target.closest('[data-ask]');
+					if (b) {
+						b.closest('dialog')?.close();
+						send(A.get(b.dataset.ask));
+					}
+					if (e.target.closest('[data-drop]')) {
+						thing = null;
+						chips = [];
+						foot();
+					}
+					if (e.target.closest('[data-add]'))
+						A.sheet(
+							'Talk about',
+							`<ul class="pickup">${THINGS.map(([id, i, name, line]) => `<li><button type="button" data-thing="${id}">${icon(i)}<span><b>${name}</b><small>${line}</small></span></button></li>`).join('')}</ul>`,
+							(d) => {
+								d.addEventListener('click', (ev) => {
+									const pick = ev.target.closest('[data-thing]');
+									if (!pick) return;
+									thing = THINGS.find(([id]) => id === pick.dataset.thing);
+									chips = thing[4];
+									d.close();
+									foot();
+									$('#q').focus();
+								});
+							}
+						);
+				});
+				document.addEventListener('submit', (e) => {
+					e.preventDefault();
+					const text = $('#q').value;
+					if ($('[aria-label="Stop"]')) {
+						run++;
+						$('.reading')?.replaceWith(html('<p class="unsure">Stopped</p>'));
+						return foot();
+					}
+					if (text.trim()) send(A.understand(text));
+				});
+				$('#fresh').onclick = hello;
+				$('#old').onclick = () =>
+					A.sheet(
+						'Earlier',
+						`<ul class="pickup">${[...talks.map((a) => [a.id, a.ask, a.short, 'Just now']), ['fitter', 'Am I getting fitter?', '', 'Tuesday'], ['eat', 'What do I eat on the long ride?', '', '18 December']].map(([id, q, , when]) => `<li><button type="button" data-ask="${id.startsWith('minutes') ? 'short' : id === 'unknown' ? 'fade' : id}">${icon('ask')}<span><b>${esc(q)}</b><small>${when}</small></span></button></li>`).join('')}</ul>`
+					);
+				hello();
+				A.nav('coach');
+			}
+		</script>
+	</body>
+</html>

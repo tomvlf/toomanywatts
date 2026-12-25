@@ -56,12 +56,12 @@ export const ConnectAiProvider =
 
 /** Forget the key and link in this browser; conversations stay on the device. */
 export const DisconnectAiProvider =
-	(deps: { store: AiKeyStore; bus: EventBus }) =>
-	(): Result<void> => {
+	(deps: { store: AiKeyStore; bus: EventBus }) => (): Result<void> => {
 		const read = deps.store.read();
 		if (!read.ok) return read;
 		const cleared = deps.store.clear();
-		if (cleared.ok && read.value) deps.bus.emit('AiDisconnected', { provider: read.value.provider });
+		if (cleared.ok && read.value)
+			deps.bus.emit('AiDisconnected', { provider: read.value.provider });
 		return cleared;
 	};
 

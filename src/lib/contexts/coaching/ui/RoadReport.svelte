@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { RoadCheck, RoadReport } from '../application/queries/road-report';
 
 	/**
@@ -11,16 +12,7 @@
 
 	const count = (state: RoadCheck['state']) =>
 		report.checks.filter((check) => check.state === state).length;
-	const when = $derived(
-		report.checkedAt === null
-			? null
-			: new Date(report.checkedAt).toLocaleString(undefined, {
-					day: 'numeric',
-					month: 'short',
-					hour: '2-digit',
-					minute: '2-digit'
-				})
-	);
+	const when = $derived(report.checkedAt === null ? null : formatDateTime(report.checkedAt, 'day'));
 	const heading = $derived(
 		report.checkedAt === null
 			? 'Road report: not checked yet'
@@ -35,7 +27,8 @@
 	const WORD = {
 		clear: 'clear',
 		unavailable: 'cannot be checked',
-		fired: 'limit reached'
+		fired: 'limit reached',
+		info: 'for information'
 	} as const;
 </script>
 
@@ -55,6 +48,9 @@
 						{:else if check.state === 'unavailable'}
 							<rect x="2.5" y="2.5" width="21" height="21" rx="3" class="ring" />
 							<text x="13" y="18.5">?</text>
+						{:else if check.state === 'info'}
+							<circle cx="13" cy="13" r="11" class="ring" />
+							<path d="M13 12v7" class="mark" /><circle cx="13" cy="8" r="1.4" class="dot" />
 						{:else}
 							<path d="M13 2.5L24.5 23h-23z" class="ring" />
 							<path d="M13 9v7" class="mark" /><circle cx="13" cy="19.5" r="1.4" class="dot" />
@@ -103,6 +99,7 @@
 		padding: 0.35rem 0;
 	}
 	li.unavailable,
+	li.info,
 	li.fired {
 		grid-column: 1 / -1;
 	}
@@ -120,6 +117,9 @@
 	.unavailable .ring {
 		stroke: var(--color-control-border);
 		stroke-dasharray: 4 2.5;
+	}
+	.info .ring {
+		stroke: var(--color-control-border);
 	}
 	.fired .ring {
 		stroke: var(--color-warn);

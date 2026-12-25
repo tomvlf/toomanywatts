@@ -5,6 +5,10 @@
  * 100,000 elements, and a day-long 1 Hz track or a long imported ultra reaches that.
  */
 
+/** The sum of a list; zero for an empty one. */
+export const total = (values: readonly number[]): number =>
+	values.reduce((sum, value) => sum + value, 0);
+
 /** Append every item in order without spreading it into call arguments; returns the target. */
 export function append<T>(target: T[], items: Iterable<T>): T[] {
 	for (const item of items) target.push(item);

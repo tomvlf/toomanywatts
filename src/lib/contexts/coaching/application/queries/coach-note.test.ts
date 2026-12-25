@@ -64,13 +64,18 @@ describe('coachNote', () => {
 	});
 
 	it('says who called a session missed', () => {
-		expect(note({ state: 'held', held: { kind: 'missed', confirmed: true } })).toEqual({
+		expect(
+			note({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: false } })
+		).toEqual({
 			tone: 'muted',
 			text: 'You marked this ride as missed.'
 		});
-		expect(note({ state: 'held', held: { kind: 'missed', confirmed: false } })?.text).toBe(
-			'Counted as missed.'
-		);
+		expect(
+			note({ state: 'held', held: { kind: 'missed', confirmed: false, skipped: false } })?.text
+		).toBe('Counted as missed.');
+		expect(
+			note({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: true } })?.text
+		).toBe('You skipped this ride.');
 	});
 
 	it.each([
@@ -83,15 +88,10 @@ describe('coachNote', () => {
 		['guardrail-hrv-below-baseline', null, 'HRV is below your usual: keep today easy.'],
 		['guardrail-yesterday-hard', null, 'Yesterday was harder than planned: keep today easy.'],
 		['guardrail-high-zone-time', null, 'Many hard minutes in 48 h: keep today easy.'],
-		[
-			'guardrail-high-session-rpe',
-			null,
-			'A recent session felt very hard: keep today easy.'
-		],
+		['guardrail-high-session-rpe', null, 'A recent session felt very hard: keep today easy.'],
 		['guardrail-weekly-load-spike', null, 'Last week went well over plan.'],
 		['guardrail-polarization-breach', null, 'Few easy minutes in the last 7 days.'],
-		['guardrail-training-monotony', null, 'Your days are too much alike.'],
-		['guardrail-training-strain', null, 'Your days are too much alike.']
+		['guardrail-training-monotony', null, 'Your days are too much alike.']
 	])('gives %s its line', (ruleId, checkin, text) => {
 		expect(note({ state: 'ride', warnings: [warning(ruleId)], checkin })).toEqual({
 			tone: 'warn',
@@ -207,12 +207,15 @@ describe('whyThisDay', () => {
 		expect(why({ state: 'held', held: { kind: 'guardrail', ruleId: 'other' } })[0]).toBe(
 			'A check held this ride back.'
 		);
-		expect(why({ state: 'held', held: { kind: 'missed', confirmed: true } })[0]).toBe(
-			'You marked this ride as missed.'
-		);
-		expect(why({ state: 'held', held: { kind: 'missed', confirmed: false } })[0]).toBe(
-			'It was not recorded in time.'
-		);
+		expect(
+			why({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: false } })[0]
+		).toBe('You marked this ride as missed.');
+		expect(
+			why({ state: 'held', held: { kind: 'missed', confirmed: false, skipped: false } })[0]
+		).toBe('It was not recorded in time.');
+		expect(
+			why({ state: 'held', held: { kind: 'missed', confirmed: true, skipped: true } })[0]
+		).toBe('You skipped this ride.');
 	});
 
 	it('leaves the row out before, on and after the season', () => {

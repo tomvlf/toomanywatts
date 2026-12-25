@@ -60,7 +60,12 @@ it('atomically saves the generated plan and complete explanation, then publishes
 
 it('records the AI source and the request reason on the audit entry', async () => {
 	const repo = new MemoryPlanRepository();
-	const result = await GeneratePlan(repo, catalog, clock, new EventBus())({
+	const result = await GeneratePlan(
+		repo,
+		catalog,
+		clock,
+		new EventBus()
+	)({
 		...input,
 		id: 'plan-ai',
 		reason: 'The athlete asked for a plan.',

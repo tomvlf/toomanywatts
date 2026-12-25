@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
-import { haversineMetres, pointToSegmentMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
+import { pointToSegmentMetres } from './geo';
 import {
+	climbsNearRide,
 	indexSpanLegs,
 	matchNamedClimbs,
 	NAMED_CLIMB_MATCH,
@@ -478,6 +480,44 @@ describe('matchNamedClimbs', () => {
 		];
 		const attempts = matchNamedClimbs(walk(upTheClimb), [road(), ...broken, lower]);
 		expect(attempts.map((attempt) => attempt.namedClimbId)).toEqual(['lower', 'muur']);
+	});
+
+	it('leaves a wait at the top or foot out of the ascent, and keeps a stop on the way', () => {
+		// 5 s a fix. `restAt` holds the rider there for two minutes, `metres` past an end.
+		const ride = (...rests: { north: number; back: number }[]) => {
+			let clock = 0;
+			return walk(upTheClimb).flatMap((point) => {
+				const north = Math.round(point.lat * M_PER_DEGREE);
+				const here = { ...point, at: (clock += 5_000) };
+				const rest = rests.find((item) => item.north === north);
+				if (!rest) return [here];
+				// Drift while standing brings one late fix closer to the end than the arrival.
+				const drifted = { ...point, ...at(north + rest.back, 0), at: (clock += 120_000) };
+				return [here, drifted];
+			});
+		};
+		const secondsOf = (points: TerrainPoint[]) => {
+			const attempts = matchNamedClimbs(points, [road()]);
+			expect(attempts).toHaveLength(1);
+			const { startIdx, endIdx } = attempts[0];
+			return ((points[endIdx].at ?? NaN) - (points[startIdx].at ?? NaN)) / 1000;
+		};
+		// 1 km in 100 steps of 5 s; a wait shifts the end by at most a fix or two.
+		expect(secondsOf(ride())).toBe(500);
+		expect(secondsOf(ride({ north: 990, back: 9 }))).toBeLessThanOrEqual(505);
+		expect(secondsOf(ride({ north: 10, back: -9 }))).toBeLessThanOrEqual(505);
+		// Half way up, the rest is part of the ascent.
+		expect(secondsOf(ride({ north: 500, back: 0 }))).toBe(620);
+	});
+
+	it('offers only the climbs a ride came near', () => {
+		const far: NamedClimbGeometry = {
+			id: 'far',
+			checkpoints: [at(5_000, 5_000), at(6_000, 5_000)],
+			lengthM: 1_000
+		};
+		expect(climbsNearRide([null, ...walk(upTheClimb)], [far, road()])).toEqual([road()]);
+		expect(climbsNearRide([null], [road()])).toEqual([]);
 	});
 
 	it('ignores climbs far from the ride', () => {

@@ -84,9 +84,8 @@ const paint = (road: boolean): RecordPaint => ({
 	labels: { on: [109, 68, 137], under: [38, 98, 205], over: [201, 54, 44] }
 });
 const zone = (share: number) =>
-	[0.55, 0.75, 0.9, 1.05, 1.2, 1.5, 99].findIndex(
-		(top) => Math.round(share * 100) / 100 <= top
-	) + 1;
+	[0.55, 0.75, 0.9, 1.05, 1.2, 1.5, 99].findIndex((top) => Math.round(share * 100) / 100 <= top) +
+	1;
 
 type GoldInput = {
 	total: number;
@@ -112,7 +111,7 @@ function mine([w, h]: [number, number], input: GoldInput): Op[] {
 				tone: zone((p0 + p1) / 2),
 				heights: [p0 / 1.3, p1 / 1.3],
 				gap: true
-				}));
+			}));
 	const look = paint(!!input.road);
 	const ring = at !== null && !input.road;
 	const { inner, deep } = measureRecord(w, h, ring);
@@ -204,9 +203,7 @@ describe('the golden frames', () => {
 				outside: frame.state === 'outside'
 			});
 			expectNoNaN(ops);
-			expect(print(same(ops)), `${frame.state} at ${frame.size.join(' x ')}`).toBe(
-				frame.print
-			);
+			expect(print(same(ops)), `${frame.state} at ${frame.size.join(' x ')}`).toBe(frame.print);
 		}
 	});
 });

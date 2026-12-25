@@ -79,12 +79,75 @@ describe('detectClimbs', () => {
 	});
 
 	it('rejects rises below the length, gain and grade floors', () => {
-		// 250 m at 15%: enough gain and grade, too short.
-		expect(climbsOf(detectClimbs(steadyClimb(250, 15)))).toHaveLength(0);
-		// 500 m at 4%: 20 m of gain is below the 30 m floor.
-		expect(climbsOf(detectClimbs(steadyClimb(500, 4)))).toHaveLength(0);
+		// 150 m at 25%: enough gain and grade, too short.
+		expect(climbsOf(detectClimbs(steadyClimb(150, 25)))).toHaveLength(0);
+		// 400 m at 4%: 16 m of gain is far below the 30 m floor.
+		expect(climbsOf(detectClimbs(steadyClimb(400, 4)))).toHaveLength(0);
 		// 3000 m at 2.5%: enough gain and length, below the 3% grade floor.
 		expect(climbsOf(detectClimbs(steadyClimb(3000, 2.5)))).toHaveLength(0);
+	});
+
+	it('marks a climb just under the gain floor as faint, and one above it as not', () => {
+		// 27 m and 36 m at 6%: altitude noise of a few metres separates two rides like this.
+		expect(climbsOf(detectClimbs(steadyClimb(450, 6)))).toMatchObject([{ faint: true }]);
+		expect(climbsOf(detectClimbs(steadyClimb(600, 6)))).toMatchObject([{ faint: false }]);
+	});
+
+	it('finds the hill inside a long false flat that is too gentle as a whole', () => {
+		// 4 km at 0.8%, 1.2 km at 6.5%, 1 km at 0.5%: one rising leg of 1.9%.
+		const climbs = climbsOf(
+			detectClimbs(
+				trackAlongLatitude({
+					spacingM: 10,
+					count: 621,
+					elevation: (d) =>
+						d <= 4000 ? d * 0.008 : d <= 5200 ? 32 + (d - 4000) * 0.065 : 110 + (d - 5200) * 0.005
+				})
+			)
+		);
+		expect(climbs).toHaveLength(1);
+		expect(climbs[0].startM).toBeGreaterThan(3900);
+		expect(climbs[0].endM).toBeLessThan(5300);
+		expect(climbs[0].net).toBeGreaterThan(74);
+		expect(climbs[0].faint).toBe(false);
+	});
+
+	it('reads on past a pause or short dropout inside a climb, keeping its indexes', () => {
+		const ride = steadyClimb(1000, 6);
+		const paused = [...ride.slice(0, 80), null, null, ...ride.slice(80)];
+		const [whole] = climbsOf(detectClimbs(ride));
+		const climbs = climbsOf(detectClimbs(paused));
+		expect(climbs).toHaveLength(1);
+		expect(climbs[0]).toMatchObject({ start: whole.start, end: whole.end + 2, net: whole.net });
+		// Missing altitude on a few fixes is the same: skipped, not filled in.
+		const silent = ride.map((point, i) =>
+			i > 80 && i < 84 ? { ...point, elevation: null } : point
+		);
+		expect(climbsOf(detectClimbs(silent))).toHaveLength(1);
+		// 70 m without a fix is too wide to vouch for: the climb is split.
+		const lost = [...ride.slice(0, 80), null, ...ride.slice(86)];
+		expect(climbsOf(detectClimbs(lost))).toHaveLength(2);
+	});
+
+	it('takes no climb from an altimeter reset during a stop', () => {
+		// A stuck altimeter jumps 78 m within one 10 m step, on a road that is flat throughout.
+		const flat = (stopMs: number) =>
+			trackAlongLatitude({ spacingM: 10, count: 201, elevation: (d) => (d < 1000 ? 8 : 86) }).map(
+				(point, i) => ({ ...point, at: i * 2_000 + (i < 100 ? 0 : stopMs) })
+			);
+		expect(climbsOf(detectClimbs(flat(206_000)))).toHaveLength(0);
+		// The same with the fix lost during the stop.
+		const lost = flat(206_000);
+		expect(climbsOf(detectClimbs([...lost.slice(0, 100), null, ...lost.slice(100)]))).toEqual([]);
+	});
+
+	it('keeps a climb whole over a stop with ordinary altitude drift', () => {
+		const stopped = steadyClimb(1000, 6).map((point, i) => ({
+			...point,
+			elevation: (point.elevation ?? 0) + (i < 80 ? 0 : 11),
+			at: i * 2_000 + (i < 80 ? 0 : 600_000)
+		}));
+		expect(climbsOf(detectClimbs(stopped))).toHaveLength(1);
 	});
 
 	it('merges two climbs separated by a small dip and keeps a deep descent apart', () => {
@@ -140,7 +203,7 @@ describe('detectClimbs', () => {
 		});
 		// A GPS gap splits the profile; each half is still its own climb.
 		expect(climbsOf(detectClimbs([...left, null, ...right]))).toHaveLength(2);
-		// A mid-track altitude dropout breaks the ascent even though the GPS path is continuous.
+		// So does a missing altitude before a jump too wide to read on past.
 		const dropped = [...left.slice(0, -1), { ...left[130], elevation: null }, ...right];
 		expect(dropped).toHaveLength(262);
 		expect(climbsOf(detectClimbs(dropped))).toHaveLength(2);
@@ -200,7 +263,12 @@ describe('detectClimbs', () => {
 			minGrade: 3,
 			mergeRatio: 0.2,
 			tailGrade: 2,
-			trimM: 2
+			trimM: 2,
+			maxGapM: 50,
+			resetStopMs: 60_000,
+			resetStepM: 15,
+			resetGrade: 30,
+			faintShare: 0.65
 		});
 	});
 });

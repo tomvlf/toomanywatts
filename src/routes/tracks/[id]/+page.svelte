@@ -1,13 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDateTime } from '$lib/shared-kernel/format';
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import MapPane from '$lib/contexts/app-shell/ui/MapPane.svelte';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { displayPath } from '$lib/contexts/outdoor/application/queries/display-path';
 	import { readTrackTotals } from '$lib/contexts/outdoor/application/queries/track-totals';
 	import { outdoor } from '$lib/composition';
-	import { reading } from '$lib/shared-kernel/units';
+	import { formatClock, reading } from '$lib/shared-kernel/units';
 	import type { Track } from '$lib/contexts/outdoor/application/dto';
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
@@ -36,28 +39,27 @@
 	let totals = $derived(track ? readTrackTotals(track) : null);
 </script>
 
-<h1 class="visually-hidden">Track</h1>
+<BackButton href={resolve('/activities')} />
+<h1 class="visually-hidden">GPS track</h1>
 {#if missing}
 	<p role="alert">{missing}</p>
 {:else if track}
 	<p>
-		Recorded on this device{track.startedAt
-			? `, ${new Date(track.startedAt).toLocaleString()}`
-			: ''}.
+		Recorded on this device{track.startedAt ? `, ${formatDateTime(track.startedAt)}` : ''}.
 	</p>
 	{#if totals}
 		<dl class="training-stats">
 			<div>
 				<dt>Distance</dt>
-				<dd>{reading(totals.distance / 1000, 'km')}</dd>
+				<dd>{reading(Math.round(totals.distance / 100) / 10, 'km')}</dd>
 			</div>
 			<div>
 				<dt>Elevation gain</dt>
-				<dd>{reading(totals.elevationGain, 'm')}</dd>
+				<dd>{reading(totals.hasElevation ? Math.round(totals.elevationGain) : null, 'm')}</dd>
 			</div>
 			<div>
 				<dt>Moving time</dt>
-				<dd>{reading(totals.movingTime / 60, 'min')}</dd>
+				<dd>{formatClock(totals.movingTime / 1000)}</dd>
 			</div>
 		</dl>
 	{/if}

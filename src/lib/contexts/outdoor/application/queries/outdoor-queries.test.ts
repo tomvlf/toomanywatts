@@ -42,7 +42,7 @@ it('sums measured totals per segment without bridging gaps', () => {
 		at: second * 1000,
 		lat: 51,
 		lng: 4 + second / 10000,
-		elevation: 100 + second,
+		elevation: 100 + 2 * second,
 		accuracy: 5,
 		speedMps: 5,
 		paused,
@@ -59,7 +59,7 @@ it('sums measured totals per segment without bridging gaps', () => {
 	// The four-second gap between segments adds no moving time or distance.
 	expect(totals.movingTime).toBe(2000);
 	expect(totals.distance).toBeGreaterThan(10);
-	expect(totals.elevationGain).toBeCloseTo(2, 5);
+	expect(totals.elevationGain).toBeCloseTo(4, 5);
 });
 
 it('keeps short rendered paths unchanged and downsamples long ones for display', () => {

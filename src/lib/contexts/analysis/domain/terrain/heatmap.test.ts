@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { heatmapCacheId, heatmapInputHash } from './heatmap';
+import { ALL_SPORTS, heatmapInputHash, isHeatmapSport, tracksOfSport } from './heatmap';
 
 describe('heatmapInputHash', () => {
 	it('hashes the sorted id and point-count pairs, independent of read order', () => {
@@ -28,10 +28,16 @@ describe('heatmapInputHash', () => {
 			])
 		).not.toBe(base);
 	});
+});
 
-	it('builds the cache id from selection and input hash', () => {
-		expect(heatmapCacheId({ sport: 'ride', resolution: 0.01 }, 'd615e331')).toBe(
-			'0.01:ride:d615e331'
-		);
-	});
+it('gives every GPS sport a heatmap, and one more for all of them together', () => {
+	expect(['ride', 'run', 'swim', 'curling'].map((sport) => isHeatmapSport(sport))).toEqual([
+		true,
+		true,
+		false,
+		false
+	]);
+	const tracks = ['ride', 'run', 'swim', 'curling'].map((sport) => ({ sport }));
+	expect(tracksOfSport(tracks, 'run')).toEqual([{ sport: 'run' }]);
+	expect(tracksOfSport(tracks, ALL_SPORTS)).toEqual([{ sport: 'ride' }, { sport: 'run' }]);
 });

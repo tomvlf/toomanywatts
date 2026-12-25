@@ -216,6 +216,35 @@ it('counts each climb by its own ascents, not by how often its route was ridden'
 	expect(counts.get('h2-0')).toBe(70);
 });
 
+it('counts a faint ascent only on a hill another ride measured in full', async () => {
+	const rows: StoredClimb[] = [
+		{ ...climb('full', 't1'), groupId: 'hill', elapsedMs: 200_000 },
+		{ ...climb('faint', 't2'), groupId: 'hill', faint: true, lengthM: 490, elapsedMs: 180_000 },
+		{ ...climb('bump', 't3'), groupId: 'bump', faint: true, elapsedMs: 100_000 }
+	];
+	const climbs = memoryClimbRepository(rows);
+	const listed = await getClimbs({ climbs })();
+	expect(listed).toMatchObject({
+		ok: true,
+		value: [{ id: 'full', groupId: 'hill', timesClimbed: 2, bestTimeMs: 180_000 }]
+	});
+	expect(listed.ok && listed.value).toHaveLength(1);
+	const read = await readClimbs(climbs)();
+	expect(read.ok && read.value.map(({ id }) => id)).toEqual(['full', 'faint']);
+});
+
+it('takes no best time from an ascent joined partway up', async () => {
+	const climbs = memoryClimbRepository([
+		{ ...climb('a', 't1'), groupId: 'hill', lengthM: 1_000, elapsedMs: 300_000 },
+		{ ...climb('b', 't2'), groupId: 'hill', lengthM: 1_010, elapsedMs: 290_000 },
+		{ ...climb('c', 't3'), groupId: 'hill', lengthM: 600, elapsedMs: 150_000 }
+	]);
+	expect(await getClimbs({ climbs })()).toMatchObject({
+		ok: true,
+		value: [{ id: 'a', timesClimbed: 3, bestTimeMs: 290_000 }]
+	});
+});
+
 it('returns climb detail context and the overview rows', async () => {
 	const row: StoredClimb = {
 		...climb('climb-a', 'track-1'),
@@ -419,6 +448,7 @@ it('aggregates attempt power, speed, HR and VAM while preserving null measuremen
 	})('climb-a');
 	expect(attempts.ok).toBe(true);
 	const attempt = attempts.ok ? attempts.value[0] : undefined;
+	expect(attempt?.activityId).toBe('recording-1');
 	expect(attempt?.durationMs).toBe(60_000);
 	expect(attempt?.avgPowerW).toBe(250);
 	expect(attempt?.maxPowerW).toBe(300);
@@ -440,9 +470,9 @@ it('leaves an attempt without a saved track or dated recording undated, listed l
 		recordings,
 		samples: memoryRecordingSamples(recordings)
 	})('climb-a');
-	expect(attempts.ok && attempts.value.map(({ id, dateMs }) => [id, dateMs])).toEqual([
-		['climb-a', trackFixture('track-1').startedAt],
-		['climb-gone', null]
+	expect(attempts.ok && attempts.value.map((a) => [a.id, a.dateMs, a.activityId])).toEqual([
+		['climb-a', trackFixture('track-1').startedAt, null],
+		['climb-gone', null, null]
 	]);
 });
 
@@ -521,6 +551,35 @@ describe('athlete-named climbs', () => {
 		expect(entry?.name).toBe('Berendries');
 		expect(entry?.nameSource).toBe('catalog');
 		expect(entry?.named).toBe(true);
+	});
+
+	it('names a climb by the pass closest to it in extent, not the first one', async () => {
+		const upper = { ...attempt('t1', 'osm:muur', 'Muur'), variant: 'Upper', startIdx: 36 };
+		const whole = { ...attempt('t1', 'osm:muur:full', 'Muur'), variant: 'Full ascent' };
+		const deps = {
+			climbs: memoryClimbRepository([grouped('t1:0-50', 't1', 'g')]),
+			namedAttempts: memoryNamedClimbAttemptRepository([upper, whole])
+		};
+		expect(await getClimbs(deps)()).toMatchObject({
+			ok: true,
+			value: [{ name: 'Muur', namedVariant: 'Full ascent' }]
+		});
+	});
+
+	it('shows one name on the overview and on the page of the ascent it links to', async () => {
+		const deps = {
+			climbs: memoryClimbRepository([grouped('t1:0-50', 't1', 'g'), grouped('t2:0-50', 't2', 'g')]),
+			tracks: memoryTrackRepository([]),
+			namedAttempts: memoryNamedClimbAttemptRepository([attempt('t2', 'osm:roch', 'Saint-Roch')])
+		};
+		expect(await getClimbs(deps)()).toMatchObject({
+			ok: true,
+			value: [{ id: 't1:0-50', name: 'Saint-Roch' }]
+		});
+		expect(await getClimb(deps)('t1:0-50')).toMatchObject({
+			ok: true,
+			value: { name: 'Saint-Roch', nameSource: 'catalog' }
+		});
 	});
 
 	it('lets a catalog pass win, and uses the current name of an athlete-named pass', async () => {
@@ -613,4 +672,40 @@ describe('getRideClimbs', () => {
 		const read = getRideClimbs({ climbs, trackStarts: { starts: async () => err('closed') } });
 		expect(await read('today')).toEqual({ ok: false, error: 'closed' });
 	});
+});
+
+it('reads one climb and one ride without every stored climb, faint ones included', async () => {
+	const repository = memoryClimbRepository([
+		{ ...climb('full', 'old'), groupId: 'hill', elapsedMs: 200_000 },
+		// Two rides over the hill were measured faintly; the bump never was in full.
+		{ ...climb('faint', 'today'), groupId: 'hill', faint: true, elapsedMs: 180_000 },
+		{ ...climb('bump', 'today'), groupId: 'bump', faint: true, startIdx: 60, endIdx: 80 },
+		{ ...climb('next', 'today'), groupId: 'next', startIdx: 90, endIdx: 120 }
+	]);
+	const climbs = {
+		...repository,
+		list: async () => {
+			throw Error('read every climb');
+		}
+	};
+	const ride = await getRideClimbs({
+		climbs,
+		trackStarts: { starts: async () => ok(new Map([['old', 1] as const, ['today', 2] as const])) }
+	})('today');
+	if (!ride.ok) throw Error(ride.error);
+	// The bump is neither listed nor counted in the made-up names.
+	expect(ride.value.map(({ id, name }) => [id, name])).toEqual([
+		['faint', 'Climb 1'],
+		['next', 'Climb 2']
+	]);
+	expect(ride.value[0].previous).toMatchObject({ durationMs: 200_000 });
+	const detail = await getClimb({ climbs, tracks: memoryTrackRepository([]) })('faint');
+	expect(detail).toMatchObject({ ok: true, value: { timesClimbed: 2, bestTimeMs: 180_000 } });
+	const attempts = await getClimbAttempts({
+		climbs,
+		tracks: memoryTrackRepository([]),
+		recordings: new MemoryRecordingRepository([]),
+		samples: memoryRecordingSamples(new MemoryRecordingRepository([]))
+	})('faint');
+	expect(attempts.ok && attempts.value).toHaveLength(2);
 });

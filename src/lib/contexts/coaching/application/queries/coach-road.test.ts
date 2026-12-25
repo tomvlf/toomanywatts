@@ -214,7 +214,8 @@ describe('buildRoadOverview', () => {
 			day: '2027-02-04',
 			durationMinutes: 73,
 			tss: 78,
-			simulated: false
+			simulated: false,
+			name: null
 		};
 		const overview = buildRoadOverview({
 			plan,
@@ -309,6 +310,21 @@ describe('buildRoadOverview', () => {
 		expect(overview.card.state).toBe('not-started');
 	});
 
+	it('on the first days of week 1 today stands at the start of the road, not before it', () => {
+		const now = (date: string) =>
+			buildRoadOverview({
+				plan: makePlan({ weeks: [makeWeek()] }),
+				decision: makeDecision({ date }),
+				activities: [],
+				riddenByDate: new Map(),
+				titles: new Map(),
+				sportLabel
+			}).now;
+		expect(now('2027-02-01')).toBe(1);
+		expect(now('2027-02-04')).toBe(1);
+		expect(now('2027-02-05')).toBeCloseTo(1 + 1 / 7);
+	});
+
 	it('after the goal: season done', () => {
 		const week = makeWeek({ startDate: '2027-04-16', endDate: '2027-04-18' });
 		const plan = makePlan({
@@ -371,6 +387,7 @@ describe('the card and the week', () => {
 		durationMinutes: 60,
 		tss: 50,
 		simulated: false,
+		name: null,
 		...over
 	});
 

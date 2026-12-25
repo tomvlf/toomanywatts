@@ -40,8 +40,7 @@ it('embeds a meta-tag CSP fallback without header-only directives', () => {
 		.split(';')
 		.map((part) => part.trim())
 		.filter(
-			(part) =>
-				part && !/^(frame-ancestors|base-uri|form-action|report-uri|sandbox)\b/.test(part)
+			(part) => part && !/^(frame-ancestors|base-uri|form-action|report-uri|sandbox)\b/.test(part)
 		)
 		.join('; ');
 	// Header-only directives must not appear in the meta policy.

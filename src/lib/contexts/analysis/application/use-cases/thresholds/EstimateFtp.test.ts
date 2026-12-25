@@ -158,8 +158,10 @@ it('raises the current FTP after a ride only when the ride supports a higher one
 
 it('reports unreadable storage instead of estimating from nothing', async () => {
 	const { estimate } = setup([]);
+	const recordings = new MemoryRecordingRepository();
+	recordings.list = () => Promise.reject(new Error('closed'));
 	const broken = EstimateFtpHistory({
-		recordings: { list: () => Promise.reject(new Error('closed')), get: vi.fn() },
+		recordings,
 		thresholds: new MemoryThresholdHistoryRepository(),
 		clock: fixedClock(now),
 		bus: new EventBus(),

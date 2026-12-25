@@ -12,6 +12,11 @@ declare module '$lib/shared-kernel/events' {
 		/** Thresholds of this sport may differ for activities on or after `from` (UTC midnight). */
 		ThresholdsChanged: { sport: SportId; from: number };
 		/**
+		 * Weights of earlier days were added, to this many dated entries. Weight never changes
+		 * load, so nothing is analyzed again; an open page rereads.
+		 */
+		PastWeightsRecorded: { days: number };
+		/**
 		 * The estimated FTP history of a sport changed: how many entries were written or
 		 * removed, and the FTP in effect now (null when none). Raised marks a single ride
 		 * beating the FTP in effect on its day.

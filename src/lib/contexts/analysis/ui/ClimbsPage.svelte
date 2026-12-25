@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import { onMount } from 'svelte';
 	import { application, bus } from '$lib/composition';
 	import type { ClimbOverviewDto, ClimbSummaryDto } from '../application/dto';
@@ -22,7 +23,7 @@
 	 */
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 	let filters = $state<ClimbFilterState>({ ...defaultClimbFilters });
-	let drawer = $state<HTMLDialogElement>();
+	let customizing = $state(false);
 	/** What the saved tracks hold; only read from storage while no climb exists. */
 	let tracks = $state<ClimbOverviewDto['tracks']>('measured');
 	/** Bumped when background analysis stored new results, so the list reads again. */
@@ -89,15 +90,18 @@
 		}
 	}
 
+	let opened: Promise<void> | undefined;
 	$effect(() => {
 		// Read every field now, so editing any one of them, or new results, reruns this.
 		const filter = toClimbFilter(filters);
 		void reloads;
-		void refresh(filter);
+		const read = refresh(filter);
+		opened ??= read;
 	});
 
 	onMount(() => {
-		void readPending();
+		// The notice reads every job, so it waits until the climbs are on screen.
+		void opened?.then(readPending);
 		return bus.on('AnalysisQueueDrained', ({ analyzed }) => {
 			void readPending();
 			if (analyzed) reloads += 1;
@@ -148,9 +152,8 @@
 		</ul>
 	{/snippet}
 
-	<dialog class="drawer" aria-labelledby="climb-drawer-heading" closedby="any" bind:this={drawer}>
+	<Sheet title="Customize list" bind:open={customizing}>
 		<form method="dialog" class="filters">
-			<h2 id="climb-drawer-heading">Customize list</h2>
 			<label>
 				Name
 				<input type="search" bind:value={filters.search} placeholder="Search climbs" />
@@ -192,7 +195,7 @@
 				<button>Done</button>
 			</div>
 		</form>
-	</dialog>
+	</Sheet>
 
 	{#if status}<p role="status">{status}</p>{/if}
 	{#if pendingAnalysis && !status}
@@ -229,7 +232,7 @@
 					type="button"
 					class="customize"
 					aria-haspopup="dialog"
-					onclick={() => drawer?.showModal()}
+					onclick={() => (customizing = true)}
 				>
 					Customize{active ? ` (${active})` : ''}
 				</button>
@@ -293,18 +296,6 @@
 		color: var(--color-text-strong);
 		border: 1px solid var(--color-border-strong);
 	}
-	.drawer {
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 100%;
-		margin: auto 0 0;
-		padding: 1.25rem;
-		border: 0;
-		border-radius: 1rem 1rem 0 0;
-	}
-	.drawer::backdrop {
-		background: var(--color-shadow);
-	}
 	.filters {
 		display: grid;
 		gap: 1rem;
@@ -325,15 +316,6 @@
 	}
 	.climb-map :global(.map) {
 		min-height: 22rem;
-	}
-	@media (min-width: 720px) {
-		.drawer {
-			width: 22rem;
-			max-height: none;
-			height: 100%;
-			margin: 0 0 0 auto;
-			border-radius: 1rem 0 0 1rem;
-		}
 	}
 	@media (max-width: 899px) {
 		.climb-map :global(.map) {

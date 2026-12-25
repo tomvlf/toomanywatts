@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+import { formatClock } from '$lib/shared-kernel/units';
+import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 import {
 	activityMinutes,
+	addDays,
 	weekdayIndex,
 	type ActivityListItemDto
 } from '../../application/queries/activity-calendar';
@@ -140,19 +143,6 @@ export function visibleColumns(chosen: readonly ColumnKey[]): Column[] {
 	return COLUMNS.filter((column) => column.fixed || chosen.includes(column.key));
 }
 
-/** Parse a stored column choice; anything unreadable gives the default. */
-export function parseColumns(stored: string | null): ColumnKey[] {
-	if (!stored) return [...DEFAULT_COLUMNS];
-	try {
-		const parsed: unknown = JSON.parse(stored);
-		if (!Array.isArray(parsed)) return [...DEFAULT_COLUMNS];
-		const known = new Set<string>(DEFAULT_COLUMNS);
-		return parsed.filter((key): key is ColumnKey => typeof key === 'string' && known.has(key));
-	} catch {
-		return [...DEFAULT_COLUMNS];
-	}
-}
-
 /** The source's title, else its kind or sport: an untitled import is still findable and openable. */
 export const activityTitle = (item: ActivityListItemDto) => item.name ?? item.kindLabel;
 
@@ -177,6 +167,56 @@ export const NO_FILTERS: ListFilters = {
 	minElevation: null
 };
 
+/** How far a reader is in the list: its order, and the rows shown for one set of filters. */
+export type ListPlace = Readonly<{
+	sortKey: ColumnKey;
+	descending: boolean;
+	shown: number;
+	/** How many of those are on the page: the first screen at once, the others right after. */
+	drawn: number;
+	/** The filters `shown` counts for; under other filters the list starts at its first page. */
+	filters: string;
+}>;
+
+/** Rows per page of the table. */
+export const PAGE_ROWS = 100;
+
+/** Latest first, one page. */
+export const LIST_START: ListPlace = {
+	sortKey: 'date',
+	descending: true,
+	shown: PAGE_ROWS,
+	drawn: 0,
+	filters: ''
+};
+
+/** Rows to show under these filters. */
+export const rowsShown = (place: ListPlace, filters: string) =>
+	place.filters === filters ? place.shown : PAGE_ROWS;
+
+/** Rows added per task while the rest of the list is drawn, each well under 50 ms. */
+const DRAW_STEP = 10;
+/** Lowest a row can be, in CSS pixels. */
+const ROW_PX = 40;
+
+/**
+ * Rows to have on the page now. A list opens with what fills the screen, so it appears at
+ * once; a place that Back returns to keeps every row it had, so its scroll position exists.
+ */
+export const rowsDrawn = (place: ListPlace, filters: string, screenPx: number) =>
+	Math.min(
+		rowsShown(place, filters),
+		Math.max(place.filters === filters ? place.drawn : 0, Math.ceil(screenPx / ROW_PX))
+	);
+
+/** The place with the next few rows on the page. */
+export const drawMore = (place: ListPlace, filters: string, drawn: number): ListPlace => ({
+	...place,
+	filters,
+	shown: rowsShown(place, filters),
+	drawn: drawn + DRAW_STEP
+});
+
 /** How many list filters are active, for the drawer button. */
 export function activeFilterCount(filters: ListFilters): number {
 	return [
@@ -191,16 +231,16 @@ export function activeFilterCount(filters: ListFilters): number {
 
 type DateNames = Readonly<{ weekdays: readonly string[]; months: readonly string[] }>;
 
-/** The reader's 7 weekday and 12 month names, made once per search instead of per activity. */
+/** The app's 7 weekday and 12 month names, made once per search instead of per activity. */
 function dateNames(): DateNames {
-	const name = (day: number, month: number, options: Intl.DateTimeFormatOptions) =>
-		new Date(Date.UTC(2024, month, day))
-			.toLocaleDateString(undefined, { timeZone: 'UTC', ...options })
-			.toLocaleLowerCase();
 	return {
 		// 1 January 2024 was a Monday.
-		weekdays: Array.from({ length: 7 }, (_, i) => name(i + 1, 0, { weekday: 'long' })),
-		months: Array.from({ length: 12 }, (_, i) => name(1, i, { month: 'long' }))
+		weekdays: Array.from({ length: 7 }, (_, i) =>
+			formatDate(addDays('2024-01-01', i), 'weekday').toLowerCase()
+		),
+		months: Array.from({ length: 12 }, (_, i) =>
+			formatDate(`2024-${String(i + 1).padStart(2, '0')}-01`, 'month').toLowerCase()
+		)
 	};
 }
 
@@ -339,17 +379,7 @@ export function columnTotals(
 export type Formatted = Readonly<{ value: string; unit: string }>;
 
 const MISSING: Formatted = { value: '--', unit: '' };
-const number = (value: number, digits = 0) =>
-	value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-
-/** h:mm:ss, or m:ss under an hour. */
-export function clock(seconds: number): string {
-	const whole = Math.round(seconds);
-	const h = Math.floor(whole / 3600);
-	const m = Math.floor((whole % 3600) / 60);
-	const s = String(whole % 60).padStart(2, '0');
-	return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
+const number = (value: number, digits = 0) => formatNumber(value, digits, true);
 
 /** One cell's display; totals use whole units because their precision is not the rows'. */
 export function formatCell(key: ColumnKey, value: number | null, total = false): Formatted {
@@ -362,7 +392,9 @@ export function formatCell(key: ColumnKey, value: number | null, total = false):
 		case 'elevation':
 			return { value: number(value), unit: 'm' };
 		case 'moving':
-			return total ? { value: number(value / 3600), unit: 'h' } : { value: clock(value), unit: '' };
+			return total
+				? { value: number(value / 3600), unit: 'h' }
+				: { value: formatClock(value), unit: '' };
 		case 'speed':
 			return { value: number(value, 1), unit: 'km/h' };
 		case 'hr':

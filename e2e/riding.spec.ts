@@ -142,7 +142,7 @@ test('says when it cannot read the opened workout', async ({ page }) => {
 		};
 	});
 	await page.goto('/workouts/cadence');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	// The failed read costs only its own record; the rest of the shelf still starts.
 	await expect(page.getByText(/^Cannot open workout: .*Simulated/)).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Start free ride' })).toBeEnabled();
@@ -303,7 +303,7 @@ test('discards an unsaved ride only after a second tap', async ({ context, page 
 
 test('runs a workout step by step on the simulated trainer', async ({ page }) => {
 	await page.goto('/workouts/cadence');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Start Cadence ladder' })).toBeVisible();
 	await openOptions(page);
 	await page.getByRole('checkbox', { name: 'Simulator' }).check();
@@ -315,7 +315,7 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 	await closeOptions(page);
 	await page.reload();
 	await page.goto('/workouts/cadence');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await openOptions(page);
 	await expect(beep).toBeChecked();
 	await beep.uncheck();
@@ -387,7 +387,7 @@ test('runs a workout step by step on the simulated trainer', async ({ page }) =>
 
 test('keeps percent targets and leaves ERG off without an FTP', async ({ page }) => {
 	await page.goto('/workouts/cadence');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await openOptions(page);
 	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('');

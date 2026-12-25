@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { SetupSeason } from '../../application/dto';
-	import { hours } from '../../application/queries/duration';
+	import { hours } from '$lib/shared-kernel/format';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import { tone, type PosterId } from './poster';
 	import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';

@@ -38,7 +38,19 @@ globalThis.L = (() => {
 		code
 	});
 	const OWN = [
-		[-1, 0, 'Cadence ladder', null, 6, 30, null, null, 300, 4, '300@50 300@65 300@72 300@82 300@92 300@50'],
+		[
+			-1,
+			0,
+			'Cadence ladder',
+			null,
+			6,
+			30,
+			null,
+			null,
+			300,
+			4,
+			'300@50 300@65 300@72 300@82 300@92 300@50'
+		],
 		[-2, 0, 'Steady endurance', null, 0, 60, null, null, 3600, 1, '600@50 2400@68 600@50'],
 		[-3, 1, 'Tempo repeats', null, 2, 35, null, null, 420, 2, '600@65 420@90 180@65 420@90 480@62']
 	].map((row) => ({ ...make(row), own: true }));
@@ -79,19 +91,42 @@ globalThis.L = (() => {
 
 	/* ---- words ---- */
 	const hm = (m) =>
-		m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
+		m < 60
+			? `${m} min`
+			: `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
 	const clock = (s) =>
-		s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : hm(s / 60);
+		s < 60
+			? `${s} s`
+			: s % 60
+				? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`
+				: hm(s / 60);
 	const count = (n) => n.toLocaleString('en-GB');
 	const esc = (text) =>
-		String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+		String(text).replace(
+			/[&<>"]/g,
+			(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+		);
 	const focusName = (item) => item.focus?.name ?? 'Your workout';
 	const full = (item) => `${item.name}, ${focusName(item)}, ${hm(item.min)}`;
 
 	/* ---- a workout as a shape: minutes across, effort up, one scale for all ---- */
 	const lift = (p) => (p <= 120 ? (p / 120) * 0.8 : 0.8 + 0.2 * Math.min(1, (p - 120) / 100));
 	const zone = (p) =>
-		p < 56 ? 'z1' : p < 76 ? 'z2' : p < 84 ? 'z3' : p < 95 ? 'zs' : p < 106 ? 'z4' : p < 121 ? 'z5' : p < 151 ? 'z6' : 'z7';
+		p < 56
+			? 'z1'
+			: p < 76
+				? 'z2'
+				: p < 84
+					? 'z3'
+					: p < 95
+						? 'zs'
+						: p < 106
+							? 'z4'
+							: p < 121
+								? 'z5'
+								: p < 151
+									? 'z6'
+									: 'z7';
 	const n1 = (v) => Math.round(v * 10) / 10;
 	/** Outlines per zone: { z2: 'M…' }. */
 	const outlines = (item, w, h, gap = 0) => {
@@ -105,7 +140,8 @@ globalThis.L = (() => {
 			const end = (x / total) * w;
 			const b = end - a > gap * 3 ? end - gap : end;
 			const key = zone(Math.max(from, to) * 0.5 + ((from + to) / 2) * 0.5);
-			out[key] = `${out[key] ?? ''}M${n1(a)} ${h}V${n1(h - lift(from) * h)}L${n1(b)} ${n1(h - lift(to) * h)}V${h}z`;
+			out[key] =
+				`${out[key] ?? ''}M${n1(a)} ${h}V${n1(h - lift(from) * h)}L${n1(b)} ${n1(h - lift(to) * h)}V${h}z`;
 		}
 		return out;
 	};
@@ -187,14 +223,28 @@ globalThis.L = (() => {
 	};
 	/** One of each kind of effort in turn, so a mixed list looks mixed. */
 	const mix = (list) => {
-		const lanes = FOCUS.map((_, f) => list.filter((item) => item.f === f)).filter((lane) => lane.length);
+		const lanes = FOCUS.map((_, f) => list.filter((item) => item.f === f)).filter(
+			(lane) => lane.length
+		);
 		const order = [3, 1, 4, 2, 5, 0, 6, 7];
 		lanes.sort((a, b) => order.indexOf(a[0].f) - order.indexOf(b[0].f));
 		const longest = Math.max(0, ...lanes.map((lane) => lane.length));
-		return Array.from({ length: longest }, (_, i) => lanes.map((lane) => lane[i]).filter(Boolean)).flat();
+		return Array.from({ length: longest }, (_, i) =>
+			lanes.map((lane) => lane[i]).filter(Boolean)
+		).flat();
 	};
 	const bucket = (item) =>
-		item.shape === 'burst' ? (item.effort < 25 ? 15 : item.effort < 50 ? 30 : 60) : item.shape === 'steady' ? 0 : item.shape === 'long' ? Math.min(30, Math.round(item.effort / 300) * 5) : Math.round(item.effort / 60);
+		item.shape === 'burst'
+			? item.effort < 25
+				? 15
+				: item.effort < 50
+					? 30
+					: 60
+			: item.shape === 'steady'
+				? 0
+				: item.shape === 'long'
+					? Math.min(30, Math.round(item.effort / 300) * 5)
+					: Math.round(item.effort / 60);
 	const familyKey = (item) =>
 		`${item.sport}/${item.f}/${item.shape}/${['wave', 'ladder', 'mixed', 'test'].includes(item.shape) ? '' : bucket(item)}`;
 	let families;
@@ -213,19 +263,24 @@ globalThis.L = (() => {
 	const sizes = (item) => {
 		const picks = new Map();
 		for (const one of family(item)) {
-			const length = LENGTHS.reduce((a, b) => (Math.abs(b - one.min) < Math.abs(a - one.min) ? b : a));
+			const length = LENGTHS.reduce((a, b) =>
+				Math.abs(b - one.min) < Math.abs(a - one.min) ? b : a
+			);
 			if (Math.abs(length - one.min) > 7) continue;
 			const score = plain(one) + Math.abs(length - one.min) * 5;
 			const now = picks.get(length);
 			if (!now || score < now.score) picks.set(length, { score, one });
 		}
-		return [...picks].sort((a, b) => a[0] - b[0]).map(([length, { one }]) => ({ length, item: one }));
+		return [...picks]
+			.sort((a, b) => a[0] - b[0])
+			.map(([length, { one }]) => ({ length, item: one }));
 	};
 
 	/* ---- yours: recent, saved and made by you (a sample) ---- */
 	const near = (focus, min, name) => {
 		const list = library.filter((i) => i.sport === 'ride' && i.focus.id === focus);
-		const score = (i) => Math.abs(i.min - min) * 4 + (name && i.name !== name ? 300 : 0) + i.code.length / 4;
+		const score = (i) =>
+			Math.abs(i.min - min) * 4 + (name && i.name !== name ? 300 : 0) + i.code.length / 4;
 		return list.reduce((a, b) => (score(b) < score(a) ? b : a), list[0]);
 	};
 	const sampled = state === 'ready';
@@ -241,7 +296,11 @@ globalThis.L = (() => {
 		: [];
 	const saved = new Set(
 		sampled
-			? [near('sweetspot', 60, '3 × 15 min').id, near('vo2', 45, '10 × 1 min').id, near('threshold', 60, '4 × 8 min').id]
+			? [
+					near('sweetspot', 60, '3 × 15 min').id,
+					near('vo2', 45, '10 × 1 min').id,
+					near('threshold', 60, '4 × 8 min').id
+				]
 			: []
 	);
 	const own = () => OWN.filter((item) => item.sport === sport);
@@ -251,9 +310,15 @@ globalThis.L = (() => {
 		`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 	const icon = {
 		ride: (s = 24) =>
-			line('<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9"/>', s),
+			line(
+				'<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9"/>',
+				s
+			),
 		run: (s = 24) =>
-			line('<circle cx="14.5" cy="4.5" r="1.8"/><path d="M8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5"/>', s),
+			line(
+				'<circle cx="14.5" cy="4.5" r="1.8"/><path d="M8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5"/>',
+				s
+			),
 		mark: (s = 22, full = false) =>
 			`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${full ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16.5l-6-4.5-6 4.5z"/></svg>`,
 		plus: (s = 22) => line('<path d="M12 5v14M5 12h14"/>', s, 2.4),
@@ -263,8 +328,16 @@ globalThis.L = (() => {
 		back: (s = 20) => line('<path d="m15 5-7 7 7 7"/>', s, 2.5),
 		up: (s = 20) => line('<path d="m5 15 7-7 7 7"/>', s, 2.5),
 		down: (s = 20) => line('<path d="m5 9 7 7 7-7"/>', s, 2.5),
-		mix: (s = 20) => line('<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.7-1 3.6-2.4M13.5 9.3C14.4 8 15.4 7 17 7h3M17.5 4 20.5 7l-3 3M17.5 14l3 3-3 3"/>', s),
-		filter: (s = 20) => line('<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/>', s),
+		mix: (s = 20) =>
+			line(
+				'<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.7-1 3.6-2.4M13.5 9.3C14.4 8 15.4 7 17 7h3M17.5 4 20.5 7l-3 3M17.5 14l3 3-3 3"/>',
+				s
+			),
+		filter: (s = 20) =>
+			line(
+				'<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/>',
+				s
+			),
 		check: (s = 18) => line('<path d="m5 12.5 4.5 4.5L19 7.5"/>', s, 3),
 		play: (s = 18) =>
 			`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>`
@@ -371,18 +444,37 @@ globalThis.L = (() => {
 		`<li><button type="button" class="row" data-open="${item.id}">${shape(item, { w: 96, h: 44 })}<span><b>${esc(item.name)}</b><small>${note ?? focusName(item)}</small></span><em>${hm(item.min)}</em></button></li>`;
 	/** Rows for the workouts you know: ridden lately, saved, made by you. */
 	const yoursHtml = () => {
-		const part = (title, rows) => (rows.length ? `<h3>${title}</h3><ul class="rows">${rows.join('')}</ul>` : '');
+		const part = (title, rows) =>
+			rows.length ? `<h3>${title}</h3><ul class="rows">${rows.join('')}</ul>` : '';
 		const mine = (item) => item?.sport === sport;
 		return (
-			part('Recent', recent.filter((r) => mine(r.item)).map((r) => row(r.item, `${focusName(r.item)}, ${r.when}`))) +
-			part('Saved', [...saved].map((id) => byId.get(id)).filter(mine).map((item) => row(item))) +
-			part('Made by you', own().map((item) => row(item)))
+			part(
+				'Recent',
+				recent
+					.filter((r) => mine(r.item))
+					.map((r) => row(r.item, `${focusName(r.item)}, ${r.when}`))
+			) +
+			part(
+				'Saved',
+				[...saved]
+					.map((id) => byId.get(id))
+					.filter(mine)
+					.map((item) => row(item))
+			) +
+			part(
+				'Made by you',
+				own().map((item) => row(item))
+			)
 		);
 	};
 	const yours = () =>
-		sheet('Yours', `${yoursHtml()}<button type="button" class="go quiet" data-create>${icon.plus()}Create workout</button>`, (box) => {
-			wire(box);
-		});
+		sheet(
+			'Yours',
+			`${yoursHtml()}<button type="button" class="go quiet" data-create>${icon.plus()}Create workout</button>`,
+			(box) => {
+				wire(box);
+			}
+		);
 	/** Buttons with data-open, data-start, data-yours and data-create work anywhere. */
 	const wire = (root = document) => {
 		root.addEventListener('click', (event) => {
@@ -419,14 +511,22 @@ globalThis.L = (() => {
 		const end = document.createElement('li');
 		end.className = 'end';
 		const more = () => {
-			end.insertAdjacentHTML('beforebegin', items.slice(at, (at += page)).map(draw).join(''));
+			end.insertAdjacentHTML(
+				'beforebegin',
+				items
+					.slice(at, (at += page))
+					.map(draw)
+					.join('')
+			);
 			if (at >= items.length) {
 				host.watch.disconnect();
 				end.remove();
 			}
 		};
 		host.append(end);
-		host.watch = new IntersectionObserver((e) => e[0].isIntersecting && more(), { rootMargin: '600px' });
+		host.watch = new IntersectionObserver((e) => e[0].isIntersecting && more(), {
+			rootMargin: '600px'
+		});
 		more();
 		if (at < items.length) host.watch.observe(end);
 	};
@@ -452,7 +552,9 @@ globalThis.L = (() => {
 		const main = $('main');
 		const draw = () => {
 			main.className = 'offline';
-			main.innerHTML = `<header class="top"><h1>Library</h1>${tools()}</header><p class="note" role="status">Offline. The library is not on this device yet.</p><h3>Made by you</h3><ul class="rows">${own().map((item) => row(item)).join('')}</ul>`;
+			main.innerHTML = `<header class="top"><h1>Library</h1>${tools()}</header><p class="note" role="status">Offline. The library is not on this device yet.</p><h3>Made by you</h3><ul class="rows">${own()
+				.map((item) => row(item))
+				.join('')}</ul>`;
 		};
 		draw();
 		change(draw);
@@ -460,9 +562,50 @@ globalThis.L = (() => {
 	};
 
 	return {
-		state, still, $, $$, FOCUS, all, find, varied, distinct, mix, plain, family, sizes, byId, steps, groups,
-		hm, clock, count, esc, focusName, full, lift, zone, outlines, shape, sample, today, recent,
-		saved, own, icon, sheet, toast, start, open, row, yours, yoursHtml, tools, wire, change, lazy,
-		offline, sport: () => sport
+		state,
+		still,
+		$,
+		$$,
+		FOCUS,
+		all,
+		find,
+		varied,
+		distinct,
+		mix,
+		plain,
+		family,
+		sizes,
+		byId,
+		steps,
+		groups,
+		hm,
+		clock,
+		count,
+		esc,
+		focusName,
+		full,
+		lift,
+		zone,
+		outlines,
+		shape,
+		sample,
+		today,
+		recent,
+		saved,
+		own,
+		icon,
+		sheet,
+		toast,
+		start,
+		open,
+		row,
+		yours,
+		yoursHtml,
+		tools,
+		wire,
+		change,
+		lazy,
+		offline,
+		sport: () => sport
 	};
 })();

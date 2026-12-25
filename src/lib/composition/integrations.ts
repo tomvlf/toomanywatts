@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { IntegrationsApp } from '../contexts/integrations/module';
+import {
+	bus,
+	clock,
+	tracks,
+	backgroundFailure,
+	whenIdle,
+	loadOnce,
+	rideInProgress
+} from './shared';
+import { application } from './application';
+import { outdoor } from './outdoor';
+
+/** Intervals.icu: loaded only by the pages that offer it, so no other page pulls in its code. */
+export const integrations = loadOnce<IntegrationsApp>(() =>
+	Promise.all([
+		import('../contexts/integrations/module'),
+		import('../contexts/integrations/infrastructure/gateways/intervals.http'),
+		import('../contexts/integrations/infrastructure/repositories/connection.local'),
+		import('../contexts/integrations/infrastructure/acl/upload-source'),
+		import('../contexts/integrations/infrastructure/acl/fit-encoder'),
+		import('../contexts/integrations/infrastructure/acl/outdoor-importer'),
+		import('../contexts/integrations/infrastructure/acl/analysis-thresholds'),
+		import('../contexts/integrations/infrastructure/acl/analysis-morning'),
+		import('../contexts/persistence/infrastructure/repositories/training'),
+		import('../contexts/persistence/infrastructure/repositories/analysis-jobs.idb'),
+		import('../contexts/integrations/infrastructure/acl/upload-candidates'),
+		import('../contexts/persistence/infrastructure/repositories/ride-session.idb')
+	]).then(
+		([
+			mod,
+			http,
+			local,
+			source,
+			fit,
+			importer,
+			thresholds,
+			morning,
+			training,
+			jobs,
+			candidates,
+			rides
+		]) => {
+			const encoder = fit.workerFitEncoder();
+			return mod.integrations({
+				gateway: http.intervalsGateway(),
+				store: local.localConnectionStore(),
+				ledger: local.localUploadLedger(),
+				sources: source.uploadSourceReader({
+					recordings: training.recordingRepository(),
+					samples: jobs.recordingSamplesReader(),
+					tracks
+				}),
+				encoder,
+				state: local.localImportState(),
+				status: local.localSyncStatus(),
+				// Through Analysis's own query and command, so its range checks and events apply.
+				morning: morning.analysisMorningReadings({
+					newestDay: async () => (await application()).readNewestMorningDay(),
+					record: async (inputs) => (await application()).recordMorningReadings(inputs)
+				}),
+				// Only what the cockpit recorded goes back; imports have no ride session.
+				candidates: candidates.uploadCandidates({
+					recordings: training.recordingRepository(),
+					sessions: rides.rideSessionReader(),
+					sports: encoder.sports
+				}),
+				// Composition first, so the background analysis holds during the whole history
+				// import and then picks the new activities up once, as it does for a Strava archive.
+				importer: importer.outdoorActivityImporter(async () => {
+					await application();
+					return (await outdoor()).openImportSession();
+				}),
+				planned: local.localPlannedStore(),
+				// Through Analysis's own query and command, so its checks and events apply.
+				thresholds: thresholds.analysisRideThresholds({
+					readHistory: async (sport) => (await application()).readThresholdHistory(sport),
+					readBodyWeight: async (at) => (await application()).readBodyWeightAt(at),
+					record: async (input) => (await application()).recordThresholdEntry(input)
+				}),
+				pastWeights: {
+					record: async (weights) => (await application()).recordPastWeights(weights)
+				},
+				weightImport: local.localWeightImport(),
+				bus,
+				clock,
+				riding: rideInProgress
+			});
+		}
+	)
+);
+/** True while a local import (a Strava archive or an Intervals.icu history run) stores files. */
+let importRunning = false;
+bus.on('ImportStarted', () => (importRunning = true));
+bus.on('ImportFinished', () => (importRunning = false));
+/**
+ * Background Intervals.icu sync, which a saved key consents to (AGENTS.md rule 3). Loads the
+ * integration only when a key is saved; never during a ride or another import, never offline.
+ * The use case decides whether a run is due and keeps its outcome for the Settings panel.
+ */
+async function syncIntervals(force = false) {
+	if (rideInProgress() || importRunning || globalThis.navigator?.onLine === false) return;
+	const local =
+		await import('../contexts/integrations/infrastructure/repositories/connection.local');
+	const linked = local.localConnectionStore().read();
+	if (!linked.ok || !linked.value) return;
+	await (await integrations()).sync({ force });
+}
+let intervalsSyncStarted = false;
+/** Start the sync triggers once, in the browser: idle after start, online again, every 15 min. */
+export function startIntervalsSync() {
+	if (intervalsSyncStarted || typeof globalThis.addEventListener !== 'function') return;
+	intervalsSyncStarted = true;
+	const quietly = (force = false) =>
+		void syncIntervals(force).catch((error: unknown) =>
+			backgroundFailure(`Cannot sync with Intervals.icu: ${String(error)}`)
+		);
+	whenIdle(() => quietly(), 10_000);
+	globalThis.addEventListener('online', () => quietly());
+	setInterval(() => quietly(), 15 * 60_000);
+	bus.on('IntervalsConnected', () => quietly(true));
+}

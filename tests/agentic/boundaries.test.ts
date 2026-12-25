@@ -4,7 +4,8 @@ import { files, root } from './files';
 
 /**
  * Bind infrastructure to use cases: the only files outside a context that may import it. The
- * cockpit's bindings are split by reason to change and re-exported from `src/lib/activity.ts`.
+ * application's are split per context in `src/lib/composition/`; the cockpit's by reason to
+ * change, re-exported from `src/lib/activity.ts`.
  */
 const compositionRoot = [
 	'src/lib/composition.ts',
@@ -28,7 +29,9 @@ it('keeps routes and shared UI off context infrastructure and domain', () => {
 
 it('names the composition root: no other file outside a context binds infrastructure', () => {
 	const violations = files.flatMap(({ file, imports }) =>
-		file.startsWith(root + '/') || compositionRoot.includes(file)
+		file.startsWith(root + '/') ||
+		file.startsWith('src/lib/composition/') ||
+		compositionRoot.includes(file)
 			? []
 			: imports
 					.filter((path) => /^src\/lib\/contexts\/[^/]+\/infrastructure(\/|$)/.test(path))

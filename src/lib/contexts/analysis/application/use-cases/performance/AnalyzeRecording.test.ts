@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
-import { fixedClock } from '$lib/shared-kernel/types';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	MemoryAnalysisJobRepository,
 	MemoryRecordingRepository,
@@ -15,6 +15,7 @@ import { PERFORMANCE_VERSION } from '../../../domain/jobs';
 import {
 	AnalyzeRecording,
 	type PerformanceCompute,
+	type TrackGradesReader,
 	type TrackTotalsReader
 } from './AnalyzeRecording';
 
@@ -48,7 +49,8 @@ const entry: ThresholdEntry = {
 function setup(
 	recordings: Recording[],
 	entries: ThresholdEntry[] = [entry],
-	trackTotals?: TrackTotalsReader
+	trackTotals?: TrackTotalsReader,
+	trackGrades?: TrackGradesReader
 ) {
 	const repo = new MemoryRecordingRepository(recordings);
 	const jobs = new MemoryAnalysisJobRepository();
@@ -60,7 +62,8 @@ function setup(
 		writer: memoryRecordingAnalysisWriter(repo, jobs),
 		compute,
 		clock: fixedClock(now),
-		trackTotals
+		trackTotals,
+		trackGrades
 	});
 	return { repo, jobs, compute, analyze };
 }
@@ -180,4 +183,42 @@ it('reports a track that cannot be read instead of storing a partial summary', a
 	const { repo, analyze } = setup([{ ...imported, trackId: 'track-1' }], [entry], reader);
 	expect(await analyze('imported')).toEqual({ ok: false, error: 'disk' });
 	expect((await repo.get('imported'))?.summary).toBeUndefined();
+});
+
+it('scores an imported run by hill-adjusted pace with the grade of its own track', async () => {
+	const run: Recording = {
+		...imported,
+		sport: 'run',
+		trackId: 'track',
+		samples: samples.map((sample) => ({ ...sample, power: null, speedMps: 4 }))
+	};
+	const pace: ThresholdEntry = {
+		...entry,
+		id: 'run:2026-06-01',
+		sport: 'run',
+		ftp: null,
+		paceSeconds: 250,
+		hr: 160
+	};
+	const grades = vi.fn<TrackGradesReader>(async () =>
+		ok(new Map(samples.map(({ at }) => [at, 0])))
+	);
+	const known = setup([run], [pace], undefined, grades);
+	expect(await known.analyze('imported')).toEqual({ ok: true, value: 'analyzed' });
+	expect(grades).toHaveBeenCalledWith('track');
+	// Half an hour at threshold pace on the level.
+	expect(await known.repo.get('imported')).toMatchObject({ loadMethod: 'rTSS', tss: 50 });
+
+	// A track without altitude says nothing about the grade: heart rate it is.
+	const unknown = setup([run], [pace], undefined, async () => ok(new Map()));
+	await unknown.analyze('imported');
+	expect(await unknown.repo.get('imported')).toMatchObject({ loadMethod: 'hrTSS' });
+
+	const broken = setup([run], [pace], undefined, async () => err('closed'));
+	expect(await broken.analyze('imported')).toEqual({ ok: false, error: 'closed' });
+	// Rides never need a grade.
+	const ride = setup([{ ...imported, trackId: 'track' }], [entry], undefined, grades);
+	grades.mockClear();
+	await ride.analyze('imported');
+	expect(grades).not.toHaveBeenCalled();
 });

@@ -4,8 +4,8 @@ import { afterEach, expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { PlanDto } from '../../../coaching/application/dto';
 import { withTrainingDB } from '../db';
-import { readBackupSource } from '../backup';
-import { decodeBackup, encodeBackup } from '../workers/backup.codec.worker';
+import { writeBackup } from '../backup';
+import { decodeBackup, openBackupEncoder } from '../workers/backup.codec.worker';
 import { planRepository, recordingRepository } from './training';
 
 afterEach(async () => deleteDB('tmw'));
@@ -66,7 +66,7 @@ it('persists plan and audit together and never leaves an orphaned plan or overwr
 	expect(await repo.get(other.id)).toEqual(ok(null));
 	expect(await repo.listAudit(other.id)).toEqual(ok([]));
 	expect(await repo.get(plan.id)).toEqual(ok(plan));
-	const encoded = await encodeBackup(await readBackupSource('2026-01-01T00:00:00.000Z'));
+	const encoded = await writeBackup('2026-01-01T00:00:00.000Z', undefined, openBackupEncoder);
 	const restored = await decodeBackup(encoded.bytes);
 	expect(restored.data['coaching.plan']).toEqual([plan]);
 	expect(restored.data['coaching.audit']).toEqual([audit]);

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	import {
 		addDays,
 		heatLevel,
@@ -8,7 +9,7 @@
 		type DayTotals,
 		type HeatMetric
 	} from '../../application/queries/activity-calendar';
-	import { HEAT_COLORS, describeTotals, longDate } from './heat';
+	import { HEAT_COLORS, describeTotals } from './heat';
 
 	/**
 	 * A year of days as week columns, Monday at the top. One cell is in the tab order;
@@ -118,8 +119,8 @@
 							tabindex={day === selected ? 0 : -1}
 							aria-pressed={day === selected}
 							aria-current={day === today ? 'date' : undefined}
-							aria-label="{longDate(day)}: {describeTotals(totals)}"
-							title="{longDate(day)}: {describeTotals(totals)}"
+							aria-label="{formatDate(day, 'weekdayDateLong')}: {describeTotals(totals)}"
+							title="{formatDate(day, 'weekdayDateLong')}: {describeTotals(totals)}"
 							onclick={() => pick(day)}
 							onkeydown={(event) => keydown(event, day)}
 						></button>

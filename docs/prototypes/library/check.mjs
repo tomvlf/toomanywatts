@@ -33,7 +33,12 @@ const inspect = () => {
 		const style = getComputedStyle(el);
 		if (!box.width || style.visibility === 'hidden' || el.closest('.sr')) continue;
 		const name = (el.ariaLabel || el.textContent).trim().slice(0, 24);
-		if (el.matches('button, a, input:not([type=checkbox])') && !el.disabled && !el.closest('tr') && (box.height < 43.5 || box.width < 31))
+		if (
+			el.matches('button, a, input:not([type=checkbox])') &&
+			!el.disabled &&
+			!el.closest('tr') &&
+			(box.height < 43.5 || box.width < 31)
+		)
 			found.push(`small ${Math.round(box.width)}x${Math.round(box.height)} "${name}"`);
 		const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
 		if (!own) continue;
@@ -110,7 +115,6 @@ const contrast = async ({ png, list }) => {
 	return [...new Set(found)];
 };
 
-
 async function walk(browser, file, view) {
 	const n = parseInt(file);
 	const context = await browser.newContext({ viewport: VIEWS[view], reducedMotion: 'reduce' });
@@ -153,10 +157,14 @@ async function walk(browser, file, view) {
 	};
 	/** One drag of a slider counts as one action. */
 	const slide = async (selector, value) => {
-		await page.locator(selector).filter({ visible: true }).first().evaluate((el, v) => {
-			el.value = v;
-			el.dispatchEvent(new Event('input', { bubbles: true }));
-		}, value);
+		await page
+			.locator(selector)
+			.filter({ visible: true })
+			.first()
+			.evaluate((el, v) => {
+				el.value = v;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			}, value);
 		taps++;
 		await page.waitForTimeout(200);
 	};
@@ -171,7 +179,10 @@ async function walk(browser, file, view) {
 				const box = document.querySelector('#map').getBoundingClientRect();
 				const pad = innerWidth < 900 ? [108, 16] : [150, 32];
 				const part = (Math.log(m + 25) - Math.log(39)) / (Math.log(265) - Math.log(39));
-				return [box.x + pad[0] + part * (box.width - pad[0] - pad[1]), box.y + ((6 - l + 0.5) * (box.height - 26)) / 7];
+				return [
+					box.x + pad[0] + part * (box.width - pad[0] - pad[1]),
+					box.y + ((6 - l + 0.5) * (box.height - 26)) / 7
+				];
 			},
 			[min, lane]
 		);
@@ -183,7 +194,10 @@ async function walk(browser, file, view) {
 	/** The open workout: its kind and its minutes. */
 	const opened = async (kind, low, high) => {
 		await sheet.locator('.facts').waitFor();
-		const [said, time] = await sheet.evaluate((box) => [box.querySelector('.kind').textContent, box.querySelector('.facts dd').textContent]);
+		const [said, time] = await sheet.evaluate((box) => [
+			box.querySelector('.kind').textContent,
+			box.querySelector('.facts dd').textContent
+		]);
 		const [, h, m] = /(?:(\d+) h)? ?(?:(\d+)(?: min)?)?/.exec(time);
 		const min = +(h ?? 0) * 60 + +(m ?? 0);
 		if (!kind.test(said) || min < low || min > high) throw new Error(`opened ${said}, ${time}`);
@@ -236,7 +250,11 @@ async function walk(browser, file, view) {
 					await tap('.feel [data-feel="easy"]');
 					await tap('.hero');
 				},
-				2: () => tap('section:nth-of-type(2) .cover [data-open], section:nth-of-type(2) [data-open]', /Endurance|Recovery/),
+				2: () =>
+					tap(
+						'section:nth-of-type(2) .cover [data-open], section:nth-of-type(2) [data-open]',
+						/Endurance|Recovery/
+					),
 				3: async () => {
 					await tap('[data-kind="recovery"]');
 					await tap('.panel .name');
@@ -316,7 +334,8 @@ async function walk(browser, file, view) {
 			await tap('dialog [data-plan]');
 			await tap('dialog [data-day="2"]');
 			await page.locator('.toast', { hasText: 'Planned for Saturday' }).waitFor();
-			for (let i = 0; i < 3 && (await page.locator('dialog[open]').count()); i++) await page.keyboard.press('Escape');
+			for (let i = 0; i < 3 && (await page.locator('dialog[open]').count()); i++)
+				await page.keyboard.press('Escape');
 			if (await page.locator('dialog[open]').count()) throw new Error('Escape does not close');
 		}
 	};
@@ -346,7 +365,7 @@ const jobs = pages.flatMap((f) => Object.keys(VIEWS).map((view) => [f, view]));
 const results = [];
 await Promise.all(
 	Array.from({ length: Number(process.env.WORKERS) || 4 }, async () => {
-		for (let job; (job = jobs.shift()); ) results.push(await walk(browser, ...job));
+		for (let job; (job = jobs.shift());) results.push(await walk(browser, ...job));
 	})
 );
 await browser.close();

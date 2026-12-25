@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatDate } from '$lib/shared-kernel/format';
 	// The sheet for one threshold field of the Athlete page (docs/prototypes/athlete/
 	// 9-the-bottle.html): the value in effect and its age, a suggestion that only fills the
 	// form, the value with step buttons, a start date, a preview of what saving would do,
@@ -256,7 +257,7 @@
 		busy = false;
 		confirming = null;
 		if (result.ok) {
-			successMessage = `${done} · ${change.effectiveFrom}`;
+			successMessage = `${done} · ${formatDate(change.effectiveFrom)}`;
 			// What was saved stays on the dial with its date; a removed value starts a fresh form.
 			touched = change.value !== null;
 			if (!touched) from = today;
@@ -322,7 +323,9 @@
 				</div>
 				<div>
 					<dt>Since</dt>
-					<dd>{isoDate(fact.since)}{fact.origin === 'estimate' ? ', estimated' : ''}</dd>
+					<dd>
+						{formatDate(fact.since, 'date', 'UTC')}{fact.origin === 'estimate' ? ', estimated' : ''}
+					</dd>
 				</div>
 				<div>
 					<dt>Change</dt>
@@ -341,7 +344,7 @@
 				</div>
 				{#if past[0]}<div>
 						<dt>Since</dt>
-						<dd>{isoDate(past[0].effectiveFrom)}</dd>
+						<dd>{formatDate(past[0].effectiveFrom, 'date', 'UTC')}</dd>
 					</div>{/if}
 			</dl>
 		{/if}
@@ -350,7 +353,10 @@
 			<div class="hint">
 				<p>
 					<b>{show(showSuggestion.value)} {unit}</b>
-					<span>From {isoDate(showSuggestion.effectiveFrom)}, based on your last 90 days</span>
+					<span>
+						From {formatDate(showSuggestion.effectiveFrom, 'date', 'UTC')}, based on your last 90
+						days
+					</span>
 				</p>
 				<button type="button" class="go" onclick={useSuggestion}>
 					Use {show(showSuggestion.value)}
@@ -439,9 +445,13 @@
 							{@const after = zoneThreshold(v.after)}
 							<ul>
 								{#if v.replaces && v.replaces[valueField] != null}
-									<li>Replaces {isoDate(v.replaces.effectiveFrom)}</li>
+									<li>Replaces {formatDate(v.replaces.effectiveFrom, 'date', 'UTC')}</li>
 								{/if}
-								<li>{v.nextFrom === null ? `${from} →` : `${from} → ${isoDate(v.nextFrom)}`}</li>
+								<li>
+									{v.nextFrom === null
+										? `${formatDate(from)} →`
+										: `${formatDate(from)} → ${formatDate(v.nextFrom, 'date', 'UTC')}`}
+								</li>
 								<li>
 									{v.rescored
 										? `Recalculates ${v.rescored} ${targetLabel} ${v.rescored === 1 ? 'activity' : 'activities'}`
@@ -474,7 +484,7 @@
 			<h3>Earlier</h3>
 			<ul class="past">
 				{#each past as entry (entry.id)}
-					{@const date = isoDate(entry.effectiveFrom)}
+					{@const date = formatDate(entry.effectiveFrom, 'date', 'UTC')}
 					<li>
 						<span>{date}</span>
 						<b>{pastValue(entry)}{estimated(entry) ? ' (estimated)' : ''}</b>
@@ -581,27 +591,6 @@
 	}
 	.hint span {
 		font-size: 0.9375rem;
-	}
-	.go {
-		box-sizing: border-box;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		min-height: 54px;
-		padding: 0 1.25rem;
-		border: 0;
-		border-radius: 99px;
-		background: var(--action);
-		color: var(--color-on-action);
-		font: inherit;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.go:disabled {
-		opacity: 0.45;
-		cursor: default;
 	}
 	.hint .go {
 		min-height: 48px;

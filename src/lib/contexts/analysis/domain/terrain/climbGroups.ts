@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import { matchSegments } from './matchSegments';
 
 /** How closely two climbs must overlap to count as the same climb. */
@@ -10,43 +10,62 @@ export type ClimbMatchOptions = Readonly<{
 	thresholdM: number;
 	/** Minimum covered share of the shorter path, and mutually of the longer one. */
 	minOverlap: number;
+	/** Covered share of the longer path that is enough when the climbs share an end. */
+	minSharedEndOverlap: number;
+	/** How near two feet or two tops must be, in metres, to be shared. */
+	endM: number;
 	/**
-	 * Minimum covered share of the longer path when the two paths share an end within
-	 * `thresholdM`: a lead-in or run-out one ride's detection kept may leave the longer
-	 * path this far below `minOverlap`. Below it, or without a shared end, no match.
+	 * Smaller gain as a share of the larger one that a shared end also needs: at the same
+	 * top, and at the same foot alone or when either climb is faint.
 	 */
-	minLongOverlap: number;
+	minTopGainShare: number;
+	minFootGainShare: number;
 	/** Spacing in metres the stored paths are resampled to before matching. */
 	stepM: number;
 }>;
 
 /**
  * Two detected climbs are the same climb when the shorter path lies at least `minOverlap`
- * covered inside the longer one within `thresholdM`, and the longer path either also
- * reaches `minOverlap` (the mutual rule) or reaches `minLongOverlap` while the two paths
- * share an end. Detection trims each ride's climb a little differently, so 90% (the
- * segment rule) would split one hill into several; the mutual test keeps a short climb
- * apart from a longer climb that contains it, and a crossing or parallel road apart. The
- * loosened band with a shared end absorbs a lead-in or run-out one ride's detection kept
- * and another trimmed away (up to about a quarter of the longer path); a strict interior
- * overlap shares no end and still never matches. The band's floor is a starting default,
- * not a calibration on real rides.
+ * covered inside the longer one within `thresholdM`, and the longer path does too. That
+ * mutual test keeps a crossing or parallel road apart, and a short climb apart from a
+ * longer one that contains it.
+ *
+ * Detection starts and ends one hill differently on every ride: altitude drifts, and a
+ * rider joins from a side road. So with a shared end half of the longer path is enough,
+ * as long as the climbs are comparable in gain, which a flat lead-in or run-out leaves
+ * alone and a skipped wall does not. The same top is strong evidence. The same foot alone
+ * is weaker, as the rider may have turned off halfway, so it needs a closer gain.
+ *
+ * The values are calibrated on nine years of one athlete's rides
+ * (`climbs.archive.test.ts`).
  */
 export const CLIMB_MATCH: ClimbMatchOptions = Object.freeze({
 	thresholdM: 30,
 	minOverlap: 0.8,
-	minLongOverlap: 0.75,
+	minSharedEndOverlap: 0.5,
+	endM: 100,
+	minTopGainShare: 0.5,
+	minFootGainShare: 0.7,
 	stepM: 20
 });
 
-/** A stored climb the terrain worker holds for grouping: geometry and group only. */
-export type KnownClimb = Readonly<{
-	id: ID;
-	trackId: ID;
-	/** Group of the stored climb; absent means the climb is its own group. */
-	groupId?: ID;
+/** One climb as grouping compares it. */
+export type ClimbShape = Readonly<{
 	polyline: readonly LatLng[];
+	/** Metres climbed. */
+	gain: number;
+	/** Just under a detection floor (see climbs); it always needs the closer gain. */
+	faint?: boolean;
 }>;
+
+/** A stored climb the terrain worker holds for grouping: its shape and group only. */
+export type KnownClimb = ClimbShape &
+	Readonly<{
+		id: ID;
+		trackId: ID;
+		/** Group of the stored climb; absent means the climb is its own group. */
+		groupId?: ID;
+	}>;
 
 /** Update the known climbs a long-lived terrain worker holds, like KnownSegmentSync. */
 export type KnownClimbSync = Readonly<{
@@ -125,14 +144,6 @@ function boxesNear(a: Box, b: Box, reachM: number): boolean {
 	);
 }
 
-/** Any pair of path ends within `reachM`: a shared foot or top, else false. */
-function sharedEndpoint(a: readonly LatLng[], b: readonly LatLng[], reachM: number): boolean {
-	if (a.length < 2 || b.length < 2) return false;
-	for (const x of [a[0], a[a.length - 1]])
-		for (const y of [b[0], b[b.length - 1]]) if (haversineMetres(x, y) <= reachM) return true;
-	return false;
-}
-
 /**
  * Share of `segment`'s points within `thresholdM` of `candidate`'s path, or null below
  * `minOverlap`: matchSegments drops the segment as soon as it can no longer reach the
@@ -151,30 +162,29 @@ function coveredShare(
 	return match ? match.coverage : null;
 }
 
-/**
- * Whether two climb paths are the same climb, and the smaller coverage when they are.
- * The shorter path (fewer resampled points) must lie at least `minOverlap` covered inside
- * the longer one. The longer path must then either also reach `minOverlap` — the mutual
- * rule — or reach `minLongOverlap` while the paths share an end within `thresholdM`: one
- * ride's detection kept a lead-in or run-out the other trimmed away. A strict interior
- * overlap shares no end and never matches, so a short climb stays apart from a longer
- * climb that contains it.
- */
-function climbCoverage(
-	a: readonly LatLng[],
-	b: readonly LatLng[],
-	options: ClimbMatchOptions
-): number | null {
-	const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-	const covShort = coveredShare(long, short, options, options.minOverlap);
-	if (covShort == null) return null;
-	const covLong = coveredShare(short, long, options, options.minLongOverlap);
-	if (covLong == null) return null;
-	if (covLong >= options.minOverlap) return Math.min(covShort, covLong);
-	return sharedEndpoint(short, long, options.thresholdM) ? covLong : null;
-}
+type Prepared = Readonly<{
+	trackId: ID | null;
+	group: ID | number;
+	path: LatLng[];
+	box: Box;
+	gain: number;
+	faint: boolean;
+}>;
 
-type Prepared = Readonly<{ trackId: ID | null; group: ID | number; path: LatLng[]; box: Box }>;
+/** Whether two climbs are the same climb; the rule is described at CLIMB_MATCH. */
+function sameClimb(a: Prepared, b: Prepared, options: ClimbMatchOptions): boolean {
+	const [short, long] = a.path.length <= b.path.length ? [a.path, b.path] : [b.path, a.path];
+	if (short.length < 2) return false;
+	if (coveredShare(long, short, options, options.minOverlap) == null) return false;
+	const near = (x: LatLng, y: LatLng) => haversineMetres(x, y) <= options.endM;
+	const gainShare = Math.min(a.gain, b.gain) / Math.max(a.gain, b.gain);
+	const sharedTop = near(short[short.length - 1], long[long.length - 1]);
+	const sharedEnd =
+		(sharedTop && !a.faint && !b.faint && gainShare >= options.minTopGainShare) ||
+		((sharedTop || near(short[0], long[0])) && gainShare >= options.minFootGainShare);
+	const floor = sharedEnd ? options.minSharedEndOverlap : options.minOverlap;
+	return coveredShare(short, long, options, floor) != null;
+}
 
 /** Stored climbs prepared once for matching, kept across rides by the terrain worker. */
 export type ClimbIndex = Readonly<{
@@ -182,11 +192,11 @@ export type ClimbIndex = Readonly<{
 	remove(id: ID): void;
 	readonly size: number;
 	/**
-	 * Group each new climb path of one ride against the held climbs of other tracks and
-	 * earlier new climbs. When one path matches multiple groups, return the merges needed
+	 * Group each new climb of one ride against the held climbs of other tracks and
+	 * earlier new climbs. When one climb matches multiple groups, return the merges needed
 	 * to make the stored history reflect that connection.
 	 */
-	group(paths: readonly (readonly LatLng[])[], trackId?: ID): ClimbGrouping;
+	group(climbs: readonly ClimbShape[], trackId?: ID): ClimbGrouping;
 }>;
 
 /**
@@ -196,18 +206,14 @@ export type ClimbIndex = Readonly<{
  */
 export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): ClimbIndex {
 	const held = new Map<ID, Prepared>();
-	const prepare = (
-		polyline: readonly LatLng[],
-		trackId: ID | null,
-		group: ID | number
-	): Prepared => {
-		const path = resampleByDistance(polyline, options.stepM);
-		return { trackId, group, path, box: boxOf(path) };
+	const prepare = (climb: ClimbShape, trackId: ID | null, group: ID | number): Prepared => {
+		const path = resampleByDistance(climb.polyline, options.stepM);
+		return { trackId, group, path, box: boxOf(path), gain: climb.gain, faint: !!climb.faint };
 	};
 	return {
 		add(climb) {
 			if (climb.polyline.length < 2) return;
-			held.set(climb.id, prepare(climb.polyline, climb.trackId, climb.groupId ?? climb.id));
+			held.set(climb.id, prepare(climb, climb.trackId, climb.groupId ?? climb.id));
 		},
 		remove(id) {
 			held.delete(id);
@@ -215,7 +221,7 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 		get size() {
 			return held.size;
 		},
-		group(paths, trackId) {
+		group(climbs, trackId) {
 			type GroupKey = ID | number;
 			const parents = new Map<GroupKey, GroupKey>();
 			const find = (key: GroupKey): GroupKey => {
@@ -247,18 +253,12 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 				parents.set(right, canonical);
 			};
 			const fresh: Prepared[] = [];
-			paths.forEach((polyline, index) => {
-				if (polyline.length < 2) {
-					fresh.push(prepare([], null, index));
-					find(index);
-					return;
-				}
-				const self = prepare(polyline, null, index);
+			climbs.forEach((climb, index) => {
+				const self = prepare(climb, null, index);
 				const matches = new Set<GroupKey>();
 				const consider = (other: Prepared) => {
 					if (!boxesNear(self.box, other.box, options.thresholdM)) return;
-					const coverage = climbCoverage(self.path, other.path, options);
-					if (coverage != null) matches.add(other.group);
+					if (sameClimb(self, other, options)) matches.add(other.group);
 				};
 				for (const other of held.values()) if (other.trackId !== trackId) consider(other);
 				for (const other of fresh) consider(other);

@@ -37,9 +37,9 @@ describe('measuredSummary', () => {
 		expect(summary).toMatchObject({ avgHr: 140, maxHr: 140, avgCadence: 90, maxSpeed: 36 });
 	});
 
-	it('puts each second in one of seven zones, the upper bound inclusive', () => {
-		// At 200 W FTP: 110 W is exactly 55% (Z1), 111 W Z2, 210 W exactly 105% (Z4), 301 W Z7.
-		const summary = measuredSummary(ride([110, 111, 150, 180, 210, 240, 300, 301, null]), 200);
+	it('puts each second in one of the athlete’s seven zones', () => {
+		// At 200 W FTP: 109 W is under 55% (Z1), 110 W exactly 55% (Z2), 210 W exactly 105% (Z4), 301 W Z7.
+		const summary = measuredSummary(ride([109, 110, 150, 180, 210, 240, 300, 301, null]), 200);
 		expect(summary.zones?.totalMinutes).toBeCloseTo(8 / 60);
 		expect(summary.zones?.bands.map((band) => Math.round(band.minutes * 60))).toEqual([
 			1, 2, 1, 1, 1, 1, 1

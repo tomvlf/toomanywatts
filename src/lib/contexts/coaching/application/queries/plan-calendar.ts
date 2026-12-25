@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { hours } from '$lib/shared-kernel/format';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
-import type { DoneActivity, GoalEvent, PlannedSession, Plan } from '../../domain/model';
+import type { DoneActivity, GoalEvent, PlannedSession, Plan, PlanWeek } from '../../domain/model';
+import { addedByAthlete, skippedByAthlete } from '../../domain/services/athlete-change';
+import { dayKind, type SessionKind } from '../../domain/services/session-kind';
 import { planDay } from '../../domain/services/plan-day';
 import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/ports';
 
@@ -18,6 +21,16 @@ export type PlanCalendarSession = Readonly<{
 	status: PlannedSession['status'];
 	/** The coach paired this session with an activity done that day; the athlete may undo it. */
 	autoMatched: boolean;
+	/** The effort the session asks for: hard, long or easy. */
+	kind: SessionKind;
+	/** The recording that completed it; null when none was saved with it. */
+	recordingId: ID | null;
+	/** The day the coach planned it on, when the athlete moved it. */
+	movedFrom: string | null;
+	/** The athlete skipped it beforehand; saved as a confirmed miss. */
+	skipped: boolean;
+	/** The athlete added it; only such a session can be removed. */
+	added: boolean;
 }>;
 
 /** One day of the plan calendar: what was planned, what was done and the goal on that day. */
@@ -27,8 +40,6 @@ export type PlanCalendarDay = Readonly<{
 	sessions: readonly PlanCalendarSession[];
 	activities: readonly DoneActivity[];
 	goal: GoalEvent | null;
-	/** Planned sessions' time and load on this day. */
-	planned: CalendarTotals;
 	/** Done activities' time and load on this day, simulated ones excluded. */
 	done: CalendarTotals;
 }>;
@@ -45,20 +56,13 @@ export type CalendarTotals = Readonly<{
 	tssMissing: number;
 }>;
 
-/** One calendar week, Monday to Sunday, with planned and done totals. */
+/** One calendar week, Monday to Sunday, with planned and done totals. Home reads them. */
 export type PlanCalendarWeek = Readonly<{
 	start: string;
-	/** ISO 8601 week number of the Monday-to-Sunday week. */
-	week: number;
-	end: string;
 	days: readonly PlanCalendarDay[];
 	planned: CalendarTotals;
 	/** Done activities, simulated ones excluded. */
 	done: CalendarTotals;
-	/** Session statuses the coach already keeps; no second compliance rule. */
-	completed: number;
-	missed: number;
-	withheld: number;
 }>;
 
 /** The plan calendar for the Calendar page: its weeks, planned beside done. */
@@ -67,6 +71,9 @@ export type PlanCalendarDto = Readonly<{
 	goal: GoalEvent | null;
 	/** The plan's own day, the same day its recommendation uses. */
 	today: string;
+	/** The plan's first and last day; null without a plan. A change belongs inside them. */
+	firstDay: string | null;
+	lastDay: string | null;
 	weeks: readonly PlanCalendarWeek[];
 }>;
 
@@ -78,12 +85,6 @@ export const shiftDay = (day: string, days: number) => toDay(parseDay(day) + day
 /** Monday of the day's week (UTC calendar arithmetic, host time zone independent). */
 export const mondayOf = (day: string) =>
 	shiftDay(day, -((new Date(parseDay(day)).getUTCDay() + 6) % 7));
-/** ISO 8601 week number: the week holding the year's first Thursday is week 1. */
-export function isoWeek(day: string): number {
-	const thursday = shiftDay(mondayOf(day), 3);
-	const january = Date.parse(`${thursday.slice(0, 4)}-01-01T00:00:00Z`);
-	return Math.floor((parseDay(thursday) - january) / DAY_MS / 7) + 1;
-}
 const isDay = (value: string) =>
 	/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDay(value));
 
@@ -110,7 +111,7 @@ const doneTotals = (items: readonly DoneActivity[]) =>
 			.map((a) => ({ minutes: a.durationMinutes, tss: a.tss }))
 	);
 
-const toSession = (session: PlannedSession): PlanCalendarSession => ({
+const toSession = (session: PlannedSession, week: PlanWeek): PlanCalendarSession => ({
 	id: session.id,
 	workoutId: session.workoutId,
 	sport: session.sport ?? 'ride',
@@ -120,8 +121,19 @@ const toSession = (session: PlannedSession): PlanCalendarSession => ({
 	intensity: session.intensity,
 	phase: session.phase,
 	status: session.status,
-	autoMatched: session.status === 'completed' && session.completedBy?.match === 'same-day'
+	autoMatched: session.status === 'completed' && session.completedBy?.match === 'same-day',
+	kind: dayKind(session, week),
+	recordingId: session.completedBy?.recordingId ?? null,
+	movedFrom: session.movedFrom ?? null,
+	skipped: skippedByAthlete(session),
+	added: addedByAthlete(session)
 });
+
+/** A week's time in words: done, and of how much when something was planned. */
+export function weekTime(week: PlanCalendarWeek): string {
+	const done = hours(week.done.count ? week.done.minutes : 0);
+	return week.planned.count ? `${done} of ${hours(week.planned.minutes)}` : done;
+}
 
 /** Lay out whole Monday-to-Sunday weeks from one plan and the saved activities. Pure. */
 export function buildPlanCalendar(
@@ -134,7 +146,7 @@ export function buildPlanCalendar(
 	const sessions = new Map<string, PlanCalendarSession[]>();
 	for (const week of plan?.weeks ?? [])
 		for (const session of week.sessions)
-			sessions.set(session.date, [...(sessions.get(session.date) ?? []), toSession(session)]);
+			sessions.set(session.date, [...(sessions.get(session.date) ?? []), toSession(session, week)]);
 	const done = new Map<string, DoneActivity[]>();
 	for (const activity of activities)
 		done.set(activity.day, [...(done.get(activity.day) ?? []), activity]);
@@ -150,21 +162,15 @@ export function buildPlanCalendar(
 				sessions: daySessions,
 				activities: dayActivities,
 				goal: plan && plan.goal.date === date ? plan.goal : null,
-				planned: plannedTotals(daySessions),
 				done: doneTotals(dayActivities)
 			};
 		});
 		const planned = days.flatMap((day) => day.sessions);
 		weeks.push({
 			start,
-			week: isoWeek(start),
-			end: shiftDay(start, 6),
 			days,
 			planned: plannedTotals(planned),
-			done: doneTotals(days.flatMap((day) => day.activities)),
-			completed: planned.filter((s) => s.status === 'completed').length,
-			missed: planned.filter((s) => s.status === 'missed').length,
-			withheld: planned.filter((s) => s.status === 'withheld').length
+			done: doneTotals(days.flatMap((day) => day.activities))
 		});
 	}
 	return weeks;
@@ -194,6 +200,8 @@ export const GetPlanCalendar =
 			planId: latest.value?.id ?? null,
 			goal: latest.value?.goal ?? null,
 			today,
+			firstDay: latest.value?.weeks[0]?.startDate ?? null,
+			lastDay: latest.value?.weeks.at(-1)?.endDate ?? null,
 			weeks: buildPlanCalendar(latest.value, done.value, from, to, today)
 		});
 	};

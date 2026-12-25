@@ -9,6 +9,8 @@ import type {
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
+import { keepSummaries } from '../digests';
+import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
 // The coverage store holds a single row under the key the Analysis model fixes.
@@ -52,10 +54,14 @@ export function morningReadingRepository(): MorningReadingRepository {
 	};
 }
 
+const listThresholds = sharedRows('analysis.thresholds', () =>
+	withTrainingDB((db) => db.getAll('analysis.thresholds'))
+);
+
 /** Store dated threshold calibrations; a same-sport, same-date save replaces the entry. */
 export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 	return {
-		list: () => withTrainingDB((db) => db.getAll('analysis.thresholds')),
+		list: listThresholds,
 		get: (id) => withTrainingDB((db) => db.get('analysis.thresholds', id)),
 		async save(entry) {
 			try {
@@ -63,6 +69,35 @@ export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Saving the threshold entry', error);
+			}
+		},
+		async update(ids, change) {
+			try {
+				return await withStorageWrite(() =>
+					withTrainingDB(async (db) => {
+						const tx = db.transaction('analysis.thresholds', 'readwrite');
+						const update = async () => {
+							let written = 0;
+							for (const id of ids) {
+								const next = change(await tx.store.get(id), id);
+								if (!next) continue;
+								await tx.store.put(next);
+								written++;
+							}
+							return ok(written);
+						};
+						const [result] = await Promise.all([
+							update().catch((error: unknown) => {
+								abortTransaction(tx);
+								throw error;
+							}),
+							tx.done
+						]);
+						return result;
+					})
+				);
+			} catch (error) {
+				return storageError('Saving the threshold entries', error);
 			}
 		},
 		async remove(id) {
@@ -132,11 +167,14 @@ export function sessionEffortWriter(): SessionEffortWriter {
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction('analysis.recordings', 'readwrite');
+						const tx = db.transaction(['analysis.recordings', 'analysis.digests'], 'readwrite');
 						const update = async () => {
-							const recording = await tx.store.get(recordingId);
+							const recordings = tx.objectStore('analysis.recordings');
+							const recording = await recordings.get(recordingId);
 							if (!recording) return ok(false);
-							await tx.store.put({ ...recording, sessionRpe });
+							const rated = { ...recording, sessionRpe };
+							await recordings.put(rated);
+							await keepSummaries(tx, [rated]);
 							return ok(true);
 						};
 						const [result] = await Promise.all([

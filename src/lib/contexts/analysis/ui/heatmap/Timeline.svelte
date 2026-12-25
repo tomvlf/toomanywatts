@@ -75,7 +75,7 @@
 			{#if playing}
 				<path d="M8.5 6v12M15.5 6v12" class="pause" />
 			{:else}
-				<path d="M8 5.5v13l10.5-6.5z" class="go" />
+				<path d="M8 5.5v13l10.5-6.5z" class="play" />
 			{/if}
 		</svg>
 	</button>
@@ -141,7 +141,7 @@
 		outline: 3px solid var(--heatmap-ink);
 		outline-offset: 3px;
 	}
-	.go {
+	.play {
 		fill: currentColor;
 		stroke: currentColor;
 		stroke-width: 2.2;

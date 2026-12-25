@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
-import type { AthleteClimbRepository, ClimbRepository } from '../../../domain/ports';
+import type {
+	AthleteClimbRepository,
+	ClimbRepository,
+	NamedClimbAttemptRepository
+} from '../../../domain/ports';
 import {
 	athleteClimbId,
-	climbGroupId,
+	isAthleteClimbId,
 	nameClimb,
 	type AthleteNamedClimb
 } from '../../../domain/terrain/athleteClimbs';
+import { climbGroupId, type StoredClimb } from '../../../domain/terrain/rows';
+import { namedFor } from '../../queries/climbs';
 
 type Dependencies = Readonly<{
 	climbs: Pick<ClimbRepository, 'get'>;
 	athleteClimbs: AthleteClimbRepository;
+	/** Named passes, to find a name given before its group got another ID. */
+	namedAttempts?: Pick<NamedClimbAttemptRepository, 'list'>;
 	clock: ClockPort;
 	/** Rerun named matching on every track, so the name reaches every ascent. */
 	requeueNamed: () => Promise<Result<unknown>>;
@@ -25,6 +33,23 @@ async function readClimb(deps: Dependencies, climbId: ID) {
 }
 
 /**
+ * The athlete's name this climb shows. A merge or a rebuild can give the group another ID;
+ * the name then still reaches the climb through its matched pass, so look there next.
+ */
+async function currentName(
+	deps: Pick<Dependencies, 'athleteClimbs' | 'namedAttempts'>,
+	climb: StoredClimb
+): Promise<AthleteNamedClimb | undefined> {
+	const own = await deps.athleteClimbs.get(athleteClimbId(climbGroupId(climb)));
+	if (own || !deps.namedAttempts) return own;
+	const passes = (await deps.namedAttempts.list()).filter((attempt) =>
+		isAthleteClimbId(attempt.namedClimbId)
+	);
+	const pass = namedFor(climb, passes);
+	return pass ? deps.athleteClimbs.get(pass.namedClimbId) : undefined;
+}
+
+/**
  * "Name this climb": give a detected climb's group a name of the athlete's own. The
  * ascent shown becomes the path, and the named job then matches it across all tracks
  * like a catalog climb. Naming a group again only renames it.
@@ -36,7 +61,7 @@ export function NameClimb(deps: Dependencies) {
 		if (!climb.value) return err('This climb is not on this device.');
 		let existing: AthleteNamedClimb | undefined;
 		try {
-			existing = await deps.athleteClimbs.get(athleteClimbId(climbGroupId(climb.value)));
+			existing = await currentName(deps, climb.value);
 		} catch (error) {
 			return err(`Cannot read your named climbs: ${String(error)}`);
 		}
@@ -55,7 +80,15 @@ export function RemoveClimbName(deps: Omit<Dependencies, 'clock'>) {
 		const climb = await readClimb(deps as Dependencies, climbId);
 		if (!climb.ok) return climb;
 		if (!climb.value) return err('This climb is not on this device.');
-		const removed = await deps.athleteClimbs.remove(athleteClimbId(climbGroupId(climb.value)));
+		let existing: AthleteNamedClimb | undefined;
+		try {
+			existing = await currentName(deps, climb.value);
+		} catch (error) {
+			return err(`Cannot read your named climbs: ${String(error)}`);
+		}
+		const removed = await deps.athleteClimbs.remove(
+			existing?.id ?? athleteClimbId(climbGroupId(climb.value))
+		);
 		if (!removed.ok) return removed;
 		const requeued = await deps.requeueNamed();
 		return requeued.ok ? ok(undefined) : requeued;

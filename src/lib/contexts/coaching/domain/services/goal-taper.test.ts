@@ -53,7 +53,9 @@ const daysToGoal = (session: GoalPlannedSession) => daysBetween(session.date, GO
 const minutes = (sessions: readonly GoalPlannedSession[]) =>
 	sessions.reduce((sum, session) => sum + session.minutes, 0);
 const between = (result: GoalPlanResult, from: number, through: number) =>
-	result.sessions.filter((session) => daysToGoal(session) >= from && daysToGoal(session) <= through);
+	result.sessions.filter(
+		(session) => daysToGoal(session) >= from && daysToGoal(session) <= through
+	);
 
 /** One start per weekday, so the last plan week is one to seven days long. */
 const STARTS = Array.from({ length: 7 }, (_, i) => `2026-12-${21 + i}`);

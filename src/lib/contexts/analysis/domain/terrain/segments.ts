@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 import type { TerrainPoint } from './climbs';
 
 /** An uninterrupted GPS span: a gap, pause or teleport starts a new one. */

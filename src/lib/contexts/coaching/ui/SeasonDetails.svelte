@@ -7,7 +7,7 @@
 		PlanPreviewWeek,
 		SetupSeason
 	} from '../application/dto';
-	import { hours } from '../application/queries/duration';
+	import { hours } from '$lib/shared-kernel/format';
 	import { PHASES, weekRange, wholeMinutes } from './season-chart';
 
 	/**

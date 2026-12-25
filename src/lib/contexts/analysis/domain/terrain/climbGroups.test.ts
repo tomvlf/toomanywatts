@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { CLIMB_MATCH, createClimbIndex, resampleByDistance, type KnownClimb } from './climbGroups';
-import { haversineMetres } from './geo';
+import { haversineMetres } from '$lib/shared-kernel/distance';
 
 /** Metres of latitude per degree, close enough for building test paths. */
 const DEG = 1 / 111_195;
@@ -23,9 +23,10 @@ type Climb = Readonly<{ id: string; polyline: readonly LatLng[]; groupId?: strin
 /** Group one ride's climbs against stored climbs of other rides, resolved to group IDs. */
 function assignClimbGroups(fresh: readonly Climb[], stored: readonly Climb[]): Map<string, string> {
 	const index = createClimbIndex();
-	for (const climb of stored) index.add({ ...climb, trackId: 'stored' } satisfies KnownClimb);
+	for (const climb of stored)
+		index.add({ gain: 40, ...climb, trackId: 'stored' } satisfies KnownClimb);
 	const { groups: refs } = index.group(
-		fresh.map((climb) => climb.polyline),
+		fresh.map(({ polyline }) => ({ polyline, gain: 40 })),
 		'fresh'
 	);
 	const groups: string[] = [];
@@ -70,15 +71,16 @@ describe('assignClimbGroups', () => {
 
 	it('merges stored groups when one climb bridges both matching paths', () => {
 		const index = createClimbIndex();
-		index.add({ id: 'a', trackId: 'ride-a', polyline: north(HOME, 1_000), groupId: 'a' });
+		index.add({ id: 'a', trackId: 'ride-a', polyline: north(HOME, 1_000), gain: 40, groupId: 'a' });
 		index.add({
 			id: 'b',
 			trackId: 'ride-b',
 			polyline: north(HOME, 1_000, 40),
+			gain: 40,
 			groupId: 'b'
 		});
 
-		expect(index.group([north(HOME, 1_000, 20)], 'bridge-ride')).toEqual({
+		expect(index.group([{ polyline: north(HOME, 1_000, 20), gain: 40 }], 'bridge-ride')).toEqual({
 			groups: [{ group: 'a' }],
 			merges: [{ from: 'b', to: 'a' }]
 		});
@@ -147,9 +149,13 @@ describe('assignClimbGroups', () => {
 
 	it('never matches the re-analyzed track’s own stored climbs', () => {
 		const index = createClimbIndex();
-		index.add({ id: 'old', trackId: 'same', polyline: north(HOME, 1_000) });
-		expect(index.group([north(HOME, 1_000)], 'same').groups).toEqual([null]);
-		expect(index.group([north(HOME, 1_000)], 'other').groups).toEqual([{ group: 'old' }]);
+		index.add({ id: 'old', trackId: 'same', polyline: north(HOME, 1_000), gain: 40 });
+		expect(index.group([{ polyline: north(HOME, 1_000), gain: 40 }], 'same').groups).toEqual([
+			null
+		]);
+		expect(index.group([{ polyline: north(HOME, 1_000), gain: 40 }], 'other').groups).toEqual([
+			{ group: 'old' }
+		]);
 		index.remove('old');
 		expect(index.size).toBe(0);
 	});
@@ -163,8 +169,7 @@ describe('assignClimbGroups', () => {
 	});
 
 	it('groups a lead-in one detection kept when the paths share the top', () => {
-		// The fresh ascent starts 250 m below the stored foot and ends at the same top:
-		// the longer path is ~79% covered, inside the loosened band, and the tops coincide.
+		// The fresh ascent starts 250 m below the stored foot and ends at the same top.
 		const groups = assignClimbGroups(
 			[{ id: 'b', polyline: north({ lat: HOME.lat - 250 * DEG, lng: HOME.lng }, 1050) }],
 			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
@@ -182,8 +187,8 @@ describe('assignClimbGroups', () => {
 	});
 
 	it('keeps an ascent extended at both ends apart: no shared end, no match', () => {
-		// ~79% covered like the lead-in case, but the fresh path starts below the foot
-		// and ends past the top, so no pair of ends is within 30 m.
+		// ~73% covered, but the fresh path starts 150 m below the foot and ends 150 m past
+		// the top, so neither end is shared.
 		const groups = assignClimbGroups(
 			[{ id: 'b', polyline: north({ lat: HOME.lat - 150 * DEG, lng: HOME.lng }, 1100) }],
 			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
@@ -191,25 +196,52 @@ describe('assignClimbGroups', () => {
 		expect(groups.get('b')).toBe('b');
 	});
 
-	it('keeps a lead-in beyond the loosened floor apart even with a shared top', () => {
-		// 400 m of lead-in leaves the longer path ~70% covered, below the 75% floor.
+	const LEAD_IN = 1_000;
+	/** The same 800 m hill, read with a 1 km lead-in: 44% of the longer path. */
+	const longLeadIn = north({ lat: HOME.lat - LEAD_IN * DEG, lng: HOME.lng }, 800 + LEAD_IN);
+
+	it('keeps a hill that is less than half of a longer climb apart, even at one top', () => {
 		const groups = assignClimbGroups(
-			[{ id: 'b', polyline: north({ lat: HOME.lat - 400 * DEG, lng: HOME.lng }, 1200) }],
+			[{ id: 'b', polyline: longLeadIn }],
 			[{ id: 'a', polyline: north(HOME, 800), groupId: 'g' }]
 		);
 		expect(groups.get('b')).toBe('b');
 	});
 
-	it('merges the lead-in through the loosened band, not the mutual rule', () => {
-		const leadIn = north({ lat: HOME.lat - 250 * DEG, lng: HOME.lng }, 1050);
-		const stored = north(HOME, 800);
-		// With the floor raised to the mutual share the rule reduces to the old mutual
-		// test, and the same lead-in stays apart: the band is what merges it.
-		const strict = createClimbIndex({ ...CLIMB_MATCH, minLongOverlap: CLIMB_MATCH.minOverlap });
-		strict.add({ id: 'a', trackId: 'stored', groupId: 'g', polyline: stored });
-		expect(strict.group([leadIn], 'fresh').groups).toEqual([null]);
-		const loose = createClimbIndex();
-		loose.add({ id: 'a', trackId: 'stored', groupId: 'g', polyline: stored });
-		expect(loose.group([leadIn], 'fresh').groups).toEqual([{ group: 'g' }]);
+	/** Whether 600 m of a 1 km climb groups with it, by which end they share and their gains. */
+	const joins = (
+		end: 'top' | 'foot',
+		gain: number,
+		options: Readonly<{ faint?: boolean; match?: typeof CLIMB_MATCH }> = {}
+	) => {
+		const index = createClimbIndex(options.match);
+		index.add({ id: 'a', trackId: 'stored', groupId: 'g', polyline: north(HOME, 1_000), gain: 50 });
+		const from = end === 'top' ? { lat: HOME.lat + 400 * DEG, lng: HOME.lng } : HOME;
+		const climb = { polyline: north(from, 600), gain, faint: options.faint };
+		return index.group([climb], 'fresh').groups[0] !== null;
+	};
+
+	it('groups an ascent joined partway up when it still climbs half the hill', () => {
+		expect(joins('top', 30)).toBe(true);
+		// The wall was skipped: only its gentle end was ridden.
+		expect(joins('top', 20)).toBe(false);
+	});
+
+	it('groups at a shared foot only when nearly all the climbing was done', () => {
+		// The other ride kept a flat run-out.
+		expect(joins('foot', 46)).toBe(true);
+		// The rider turned off halfway up.
+		expect(joins('foot', 30)).toBe(false);
+	});
+
+	it('asks the closer gain of a faint climb at either end', () => {
+		expect(joins('top', 30, { faint: true })).toBe(false);
+		expect(joins('top', 40, { faint: true })).toBe(true);
+	});
+
+	it('groups by the shared end, not by the mutual rule', () => {
+		const strict = { ...CLIMB_MATCH, minSharedEndOverlap: CLIMB_MATCH.minOverlap };
+		expect(joins('top', 40, { match: strict })).toBe(false);
+		expect(joins('top', 40)).toBe(true);
 	});
 });

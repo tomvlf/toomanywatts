@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -88,7 +89,7 @@
 </script>
 
 <div class="climbs-detail-page">
-	<a href={resolve('/climbs')}>Climbs</a>
+	<BackButton href={resolve('/climbs')} />
 	{#if detail === null}
 		<p role="status">Opening climb...</p>
 	{:else if !detail.ok}
@@ -101,8 +102,8 @@
 		<ClimbDetailMap detail={detail.value} {tiles} />
 		{#if detail.value.timesClimbed > 1}
 			<p role="note">
-				One of {detail.value.timesClimbed} stored ascents of this climb. The stats below are
-				measured on this ascent.
+				One of {detail.value.timesClimbed} stored ascents of this climb. The stats below are measured
+				on this ascent.
 			</p>
 		{/if}
 		<ClimbStatsStrip detail={detail.value} />
@@ -123,8 +124,8 @@
 				<p role="status">Loading attempt history...</p>
 			{:else if !attempts.ok}
 				<p role="alert">Couldn't load attempt history. {attempts.error}</p>
-			{:else if attempts.value.length <= 1}
-				<p role="status">Ridden once</p>
+			{:else if attempts.value.length === 0}
+				<p role="status">No attempts</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts.value} />
 			{/if}

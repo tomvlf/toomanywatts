@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { total } from '$lib/shared-kernel/arrays';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type {
@@ -45,7 +46,6 @@ export type AdaptivePlanResult = Readonly<{
 
 /** Capture a guardrail's stable ID alongside the reason for this particular evaluation. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
-const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
 const isOpenHard = (session: PlannedSession): boolean =>
 	session.status === 'planned' && session.intensity === 'hard';
 
@@ -520,6 +520,9 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const loadBreaches = breaches.filter(({ scope }) => scope === 'next-week');
 	if (loadBreaches.length) reduceNextWeek(schedule, loadBreaches, today);
 	spaceHardSessions(schedule, today);
+	// Figures without a limit go into the audit and change nothing.
+	for (const { outcome, ruleId, explanation } of findings)
+		if (outcome === 'info') schedule.rules.push(rule(ruleId, explanation));
 
 	if (plan.weeks.some((week) => week.phase === 'taper' && week.endDate >= today))
 		schedule.rules.push(

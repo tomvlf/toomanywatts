@@ -14,9 +14,9 @@ vi.mock('./contexts/analysis/application/use-cases/jobs/RunAnalysisQueue', async
 			const queue = actual.RunAnalysisQueue(deps);
 			return {
 				...queue,
-				kick: () => {
+				start: () => {
 					kicks.count++;
-					return queue.kick();
+					return queue.start();
 				}
 			};
 		}

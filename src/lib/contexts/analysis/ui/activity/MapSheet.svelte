@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import '@fontsource-variable/albert-sans';
+	import BackButton from '$lib/ui/BackButton.svelte';
+	import { resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock } from '$lib/shared-kernel/units';
@@ -50,8 +51,10 @@
 		summarize,
 		nothing,
 		notices,
+		belongs,
 		rating,
-		links
+		links,
+		climbHref
 	}: {
 		title: string;
 		when: string;
@@ -82,9 +85,12 @@
 		summarize: (span: TimeSpan) => Promise<Result<RangeSummary>>;
 		/** Why there is nothing to draw, once that is known. */
 		nothing: string | null;
+		/** The pages this activity belongs to: its planned workout and its week. */
+		belongs: Snippet;
 		notices: Snippet;
 		rating: Snippet;
 		links: Snippet;
+		climbHref: (climbId: string) => string;
 	} = $props();
 
 	/** From this width the sheet stands beside the route instead of over it. */
@@ -275,10 +281,17 @@
 	{@const word = rel === 'prev' ? 'Older' : 'Newer'}
 	{@const icon = rel === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
 	{#if link}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve (resolved by the page) -->
-		<a href={link.href} {rel} aria-label={`${word}: ${link.label}`} title={link.label}>
+		<!-- eslint-disable svelte/no-navigation-without-resolve (resolved by the page) -->
+		<a
+			href={link.href}
+			{rel}
+			data-sveltekit-replacestate
+			aria-label={`${word}: ${link.label}`}
+			title={link.label}
+		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{:else}
 		<button type="button" disabled aria-label={`No ${word.toLowerCase()} activity`}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
@@ -319,6 +332,7 @@
 			<p class="nothing">{nothing}</p>
 		{/if}
 	</div>
+	<div class="back"><BackButton href={resolve('/activities')} /></div>
 	{#if colors.length}
 		<div class="color" role="group" aria-label="Color the route by">
 			{#each colors as [name, label] (name)}
@@ -371,6 +385,7 @@
 					</div>
 				{/each}
 			</dl>
+			{@render belongs()}
 			{@render notices()}
 			{@render rating()}
 			{#if rows?.rows.length}
@@ -380,6 +395,7 @@
 					channelLabel={channelName(main, pace)}
 					{pace}
 					{focus}
+					{climbHref}
 				/>
 			{/if}
 			{#if zones.length}<SheetZones {zones} />{/if}
@@ -393,20 +409,6 @@
 
 <style>
 	.page {
-		/* The app's own parts inside this page (dialogs, tables) take its palette too. */
-		--color-text: var(--color-sheet-ink);
-		--color-text-strong: var(--color-sheet-ink);
-		--color-muted: var(--color-sheet-muted);
-		--color-chart-ink: var(--color-sheet-muted);
-		--color-surface: var(--color-sheet-surface);
-		--color-surface-sunken: var(--color-sheet-soft);
-		--color-surface-raised: var(--color-sheet-surface);
-		--color-border: var(--color-sheet-line);
-		--color-border-soft: var(--color-sheet-line);
-		--color-rule: var(--color-sheet-line);
-		--action: var(--color-sheet-ink);
-		--color-on-action: var(--color-sheet-surface);
-		--color-focus: var(--color-sheet-ink);
 		position: relative;
 		flex: 1;
 		min-height: 0;
@@ -415,16 +417,13 @@
 		isolation: isolate;
 		container: sheet-page / inline-size;
 		background: var(--color-sheet-land-1);
-		color: var(--color-sheet-ink);
-		font:
-			16px/1.5 'Albert Sans Variable',
-			system-ui,
-			sans-serif;
+		color: var(--color-text);
+		line-height: 1.5;
 		font-variant-numeric: tabular-nums;
 		-webkit-font-smoothing: antialiased;
 	}
 	.page :global(:focus-visible) {
-		outline: 3px solid var(--color-sheet-ink);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 		border-radius: 6px;
 	}
@@ -439,14 +438,14 @@
 		inset: 0;
 	}
 	.flat {
-		background: var(--color-sheet-stage);
+		background: var(--color-bg);
 	}
 	.nothing {
 		position: absolute;
 		inset: 30% 0 auto;
 		margin: 0;
 		max-width: none;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		text-align: center;
 	}
 	.wide .nothing {
@@ -462,7 +461,7 @@
 		height: var(--height);
 		padding-top: 10px;
 		border-radius: 20px 20px 0 0;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 		box-shadow: 0 6px 32px var(--color-sheet-shadow);
 	}
 	.wide .sheet {
@@ -500,7 +499,7 @@
 		height: 5px;
 		margin: 0 auto;
 		border-radius: 3px;
-		background: var(--color-sheet-grab);
+		background: var(--color-control-border);
 	}
 	.grab:focus-visible {
 		outline-offset: -3px;
@@ -527,7 +526,7 @@
 	}
 	.when {
 		margin: 0.2rem 0 0;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 15px;
 	}
 	.walk {
@@ -547,7 +546,7 @@
 		color: inherit;
 	}
 	.walk a:hover {
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 	}
 	.walk button:disabled {
 		opacity: 0.35;
@@ -580,13 +579,13 @@
 		letter-spacing: -0.02em;
 	}
 	.three dt {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	.strip {
 		flex: none;
 		padding: 0.35rem 1.25rem 0;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 	}
 	.wide > .strip {
 		position: absolute;
@@ -598,20 +597,30 @@
 	.strip p {
 		margin: 0 0 0.35rem;
 	}
-	.color {
+	.back {
 		position: absolute;
 		z-index: 2;
 		left: 10px;
+		top: 14px;
+	}
+	.wide .back {
+		left: 450px;
+		top: 22px;
+	}
+	.color {
+		position: absolute;
+		z-index: 2;
+		left: 62px;
 		top: 10px;
 		display: flex;
 		padding: 4px;
 		border-radius: 99px;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 		box-shadow: 0 2px 12px var(--color-sheet-shadow);
 	}
 	.color button {
 		min-height: 44px;
-		padding: 0 0.75rem;
+		padding: 0 0.5rem;
 		border: 0;
 		border-radius: 99px;
 		background: none;
@@ -622,8 +631,8 @@
 		white-space: nowrap;
 	}
 	.color button[aria-pressed='true'] {
-		background: var(--color-sheet-ink);
-		color: var(--color-sheet-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.wide .color {
 		left: auto;
@@ -672,6 +681,10 @@
 	}
 	/* The narrowest phones: the key stays on one line, clear of the route. */
 	@container sheet-page (max-width: 345px) {
+		.color button {
+			padding: 0 0.3rem;
+			font-size: 13px;
+		}
 		.key {
 			gap: 0 0.35rem;
 			padding: 0.3rem 0.5rem;
@@ -697,13 +710,13 @@
 		padding: 0 1rem;
 		border: 0;
 		border-radius: 99px;
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 		color: inherit;
 		font: inherit;
 		font-weight: 500;
 		text-decoration: none;
 	}
 	.links :global(:is(a, button).pill:hover) {
-		background: var(--color-sheet-line);
+		background: var(--color-border);
 	}
 </style>

@@ -2,7 +2,13 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Shell: the app remains usable in every browser where the static shell works. Check capabilities only for the feature being used: Bluetooth, Serial and Geolocation report unavailable or denied states and keep indoor, simulator and manual fallbacks usable. Navigation is one grouped nav: a fixed dark sidebar on desktop, and below 700px five tabs plus a More sheet (native dialog) holding the other pages, so each link exists once at any width. Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
+Shell: the app remains usable in every browser where the static shell works. Check capabilities only for the feature being used: Bluetooth, Serial and Geolocation report unavailable or denied states and keep indoor, simulator and manual fallbacks usable. Navigation is one set of groups (`NAV_GROUPS` in `nav.ts`) in two forms, of which one shows, so each link exists once at any width. Below 1100px: five tabs (Home, Coach, Train, Activities, Athlete), a bar at the bottom of a phone and a rail on the left from 700px. The large Train button opens a sheet (`TrainSheet.svelte`: today's session, a free ride, the Library); the pages of the other tabs stand in a switch above the page (`PageSwitch.svelte`), with Settings behind Athlete and Privacy behind Settings. From 1100px: a sidebar that links every page. A new page joins a group, never a sixth tab (rules: "Getting around" in docs/DESIGN.md). A page outside the nav marks the page it belongs to (`BELONGS`). Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
+
+Back, in the layout for every page: it closes an open sheet before it leaves the page
+(`closeSheetOnBack`; a dialog the address opens carries `data-in-address` and is left to the router),
+and on a page whose list loads late it scrolls to the old place once the page is high enough
+(`late-scroll.ts`). `page-titles.ts` names every route, tested against the route tree; a title never
+says whose data a page shows, because browsers can sync their history.
 
 The cockpit starts with ride and requests GPS only on explicit outdoor start. Connected devices
 and simulated readings are separate sources. Simulations are marked in history. Use the registry
@@ -45,7 +51,7 @@ page (Backdrop), hidden on the ride screen, in forced-colors mode and in print.
 Settings page: one route drawn as a map of the athlete's data. Comes in: remembered devices with
 their switch, files, permissions. Stays on this device: the activity count, then storage,
 analysis, snapshots, bike weight, color scheme, app, licenses and, last and apart, erase. Goes out:
-Intervals.icu, the AI assistant, map tiles, backups and the climbs CSV. Every card shows its live
+Intervals.icu, Chat, map tiles, backups and the climbs CSV. Every card shows its live
 state in words, also a failure reason, and a line to the middle: solid when data may flow, dashed
 when not. The line repeats the words, so it is hidden from assistive technology. A card opens its
 panel and nothing else: a connection that sends data can only be turned on inside its panel, next
@@ -68,6 +74,10 @@ the layout then says to close the cockpit, and the request and its reload are dr
 other tab hears that its version was replaced (a controller change after the first install):
 it says "Reload to finish the update", drops its stale Apply update, and loads its next page
 whole, because its route code may be gone from the device. It never reloads on its own.
+
+Opening a page: once installed, the service worker answers navigations with its own precached
+HTML, so a weak signal never delays a page; the server is asked only for files the app does not
+hold. The installed version therefore stays until the athlete applies the update.
 
 Failures: `pwa:error` is only for offline support (registration, precache, update). Background
 work after a committed change (analysis, FTP estimates, coaching checks) reports

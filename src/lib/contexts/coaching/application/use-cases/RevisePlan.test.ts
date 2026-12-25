@@ -82,13 +82,17 @@ it('swaps a planned session, advances the revision and audits the AI source', as
 	const session = firstPlanned(plan);
 	const before = weekOf(plan, session.id);
 	const target = session.workoutId === 'hard-60' ? 'easy-45' : 'hard-60';
-	const reference = { 'easy-45': { minutes: 45, estimatedTss: 27 }, 'hard-60': { minutes: 60, estimatedTss: 60 } }[
-		target
-	]!;
+	const reference = {
+		'easy-45': { minutes: 45, estimatedTss: 27 },
+		'hard-60': { minutes: 60, estimatedTss: 60 }
+	}[target]!;
 
-	const result = await RevisePlan(repo, catalog, fixedClock(Date.parse('2026-01-06T08:00:00Z')), bus)(
-		command(plan)
-	);
+	const result = await RevisePlan(
+		repo,
+		catalog,
+		fixedClock(Date.parse('2026-01-06T08:00:00Z')),
+		bus
+	)(command(plan));
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	expect(result.value.planRevision).toBe(plan.revision + 1);
@@ -120,9 +124,12 @@ it('swaps a planned session, advances the revision and audits the AI source', as
 
 it('refuses a stale expected revision', async () => {
 	const { repo, plan } = await seed();
-	const result = await RevisePlan(repo, catalog, fixedClock(0), new EventBus())(
-		command(plan, { expectedRevision: plan.revision - 1 })
-	);
+	const result = await RevisePlan(
+		repo,
+		catalog,
+		fixedClock(0),
+		new EventBus()
+	)(command(plan, { expectedRevision: plan.revision - 1 }));
 	expect(result).toEqual(err('The plan changed since it was read; read it again before revising.'));
 });
 
@@ -151,7 +158,9 @@ it('refuses to revise a session that is no longer planned', async () => {
 		id: 'plan-completed',
 		weeks: plan.weeks.map((week) => ({
 			...week,
-			sessions: week.sessions.map((s) => (s.id === session.id ? { ...s, status: 'completed' as const } : s))
+			sessions: week.sessions.map((s) =>
+				s.id === session.id ? { ...s, status: 'completed' as const } : s
+			)
 		}))
 	};
 	const seeded = await repo.saveGenerated(completed, {
@@ -165,7 +174,12 @@ it('refuses to revise a session that is no longer planned', async () => {
 	});
 	expect(seeded.ok).toBe(true);
 	const target = session.workoutId === 'hard-60' ? 'easy-45' : 'hard-60';
-	const result = await RevisePlan(repo, catalog, fixedClock(0), new EventBus())({
+	const result = await RevisePlan(
+		repo,
+		catalog,
+		fixedClock(0),
+		new EventBus()
+	)({
 		planId: completed.id,
 		expectedRevision: completed.revision,
 		changes: [{ sessionId: session.id, workoutId: target }],
@@ -179,7 +193,12 @@ it('refuses to revise a session that is no longer planned', async () => {
 
 it('returns the earlier audit on a replayed tool call without writing twice', async () => {
 	const { repo, plan } = await seed();
-	const revise = RevisePlan(repo, catalog, fixedClock(Date.parse('2026-01-06T08:00:00Z')), new EventBus());
+	const revise = RevisePlan(
+		repo,
+		catalog,
+		fixedClock(Date.parse('2026-01-06T08:00:00Z')),
+		new EventBus()
+	);
 	const first = await revise(command(plan));
 	expect(first.ok).toBe(true);
 	const replay = await revise(command(plan));

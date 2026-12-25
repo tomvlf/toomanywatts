@@ -17,6 +17,13 @@ tests; the pack uses sampled checkpoints. Neither contains athlete ride-history 
 The earlier six TMW-owned GPX references (CC BY 4.0, Too Many Watts attribution) were
 used for local comparison only and are not redistributed in this catalog.
 
+Flanders expansion (229 named climbs in and around Flanders): OpenStreetMap contributors,
+ODbL-1.0. https://www.openstreetmap.org/copyright
+Climb gains: Digitaal Hoogtemodel Vlaanderen II, DTM 1 m. Bron: Digitaal Vlaanderen.
+Bevat overheidsinformatie, verkregen onder de modellicentie voor gratis hergebruik
+Vlaanderen v1.0. Climb names are facts taken from the sources listed per climb in
+flanders-roads.source.json; no text, figures or geometry of those sources is included.
+
 Ardennes GPX expansion: Too Many Watts, CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
 Ardennes.gpx was supplied with confirmed redistribution rights under this licence.
