@@ -72,13 +72,16 @@ const GAP = 8;
 const EDGE = 12;
 
 /**
- * Where the three labels stand for a picture of `w` by `h`, given each label's size. Kept inside
- * the picture and at least `GAP` px apart vertically, for any value's text.
+ * Where the three labels stand for a picture of `w` by `h`, given each label's size and the
+ * height of the words above them (`minTop`). Stacked in anchor order, each at its place or
+ * below the previous one, so no two ever touch; when the stack would leave the picture it
+ * shifts up as a whole. Labels that cannot fit at all stay inside the picture.
  */
 export function placeLabels(
 	w: number,
 	h: number,
-	sizes: Readonly<Record<LabelField, LabelSize>>
+	sizes: Readonly<Record<LabelField, LabelSize>>,
+	minTop = 0
 ): PlacedLabel[] {
 	const box = figureBox(w, h);
 	const edge = box.wide ? 24 : EDGE;
@@ -94,19 +97,28 @@ export function placeLabels(
 			anchor,
 			size,
 			left: Math.min(Math.max(edge, left), w - size.width - edge),
-			top: Math.min(Math.max(0, mid - size.height / 2), h - size.height)
+			top: Math.min(Math.max(minTop, mid - size.height / 2), h - size.height)
 		};
 	});
-	// Push overlapping labels apart, top first, then clamp back inside the picture.
-	for (let pass = 0; pass < 4; pass++) {
-		const order = [...placed].sort((a, b) => a.top - b.top);
-		for (let i = 1; i < order.length; i++) {
-			const [previous, current] = [order[i - 1]!, order[i]!];
-			const bottom = previous.top + previous.size.height;
-			if (current.top - bottom >= GAP) continue;
-			current.top = bottom + GAP;
+	// Push each label below the previous one, then shift the whole stack up if it overflows.
+	const order = [...placed].sort((a, b) => a.top - b.top);
+	for (let i = 1; i < order.length; i++) {
+		const [previous, current] = [order[i - 1]!, order[i]!];
+		current.top = Math.max(current.top, previous.top + previous.size.height + GAP);
+	}
+	const last = order[order.length - 1]!;
+	const overflow = last.top + last.size.height - h;
+	if (overflow > 0) {
+		const shift = Math.min(overflow, Math.max(0, order[0]!.top - minTop));
+		for (const label of order) label.top -= shift;
+	}
+	// Still too tall to fit between the words and the bottom: spread them evenly, inside.
+	if (last.top + last.size.height > h) {
+		let top = minTop;
+		for (const label of order) {
+			label.top = Math.min(top, h - label.size.height);
+			top = label.top + label.size.height + GAP;
 		}
-		for (const label of order) label.top = Math.min(label.top, h - label.size.height);
 	}
 	return placed.map(({ anchor, size, left, top }) => ({
 		field: anchor.field,

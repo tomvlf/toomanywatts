@@ -13,6 +13,7 @@
 		ride,
 		kg,
 		labels,
+		wordsHeight = 0,
 		onLabel
 	}: {
 		who: Figure;
@@ -26,6 +27,8 @@
 				{ name: string; big: string; small: string; mark: string | null }
 			>
 		>;
+		/** The height of the words above the picture; the labels start below them. */
+		wordsHeight?: number;
 		onLabel: (field: LabelField) => void;
 	} = $props();
 
@@ -64,7 +67,9 @@
 	const box = $derived(w > 0 && h > 0 ? figureBox(w, h) : null);
 	const figure = $derived(body(who, ride, kg));
 	/** Only the labels that exist; a sport without a heart rate sensor has no heart label. */
-	const placed = $derived(box ? placeLabels(w, h, sizes).filter((label) => labels[label.field]) : []);
+	const placed = $derived(
+		box ? placeLabels(w, h, sizes, wordsHeight).filter((label) => labels[label.field]) : []
+	);
 </script>
 
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h} bind:this={host}>

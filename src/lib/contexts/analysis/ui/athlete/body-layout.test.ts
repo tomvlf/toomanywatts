@@ -80,3 +80,22 @@ it('joins each label to its body point with a lead line', () => {
 		expect(toY).toBeCloseTo(label.top + 30, 5);
 	}
 });
+
+it('starts the labels below the words when they are given', () => {
+	for (const label of placeLabels(390, 541, sizes(250, 118), 200)) {
+		expect(label.top).toBeGreaterThanOrEqual(200);
+	}
+});
+
+it('never overlaps tall labels, at 200% text size on a phone', () => {
+	// Three labels as tall as they render at 200% text, in a phone picture.
+	const placed = placeLabels(390, 541, sizes(250, 118), 160);
+	const order = [...placed].sort((a, b) => a.top - b.top);
+	for (let i = 1; i < order.length; i++) {
+		expect(order[i]!.top - (order[i - 1]!.top + 118)).toBeGreaterThanOrEqual(8);
+	}
+	for (const label of placed) {
+		expect(label.top).toBeGreaterThanOrEqual(160);
+		expect(label.top + 118).toBeLessThanOrEqual(541);
+	}
+});

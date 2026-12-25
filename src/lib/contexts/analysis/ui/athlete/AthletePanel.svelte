@@ -113,6 +113,8 @@
 	});
 
 	const iconSport = $derived(descriptor.ok ? sport : 'ride');
+	/** The words' height, so the labels on the figure start below them. */
+	let wordsHeight = $state(0);
 	/** The prototype's icons for the figure switch. */
 	const WHO = {
 		woman: 'M17.5 8.5a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0M12 14v7.5M8.5 18h7',
@@ -144,7 +146,7 @@
 			style:color="var(--body-ink)"
 			style:background="var(--body-sky)"
 		>
-			<div class="says">
+			<div class="says" bind:clientHeight={wordsHeight}>
 				<p class="line">Today</p>
 				{#if status}
 					<h1><span class="visually-hidden">Athlete: </span>{status.word}</h1>
@@ -185,7 +187,7 @@
 					</label>
 				{/each}
 			</fieldset>
-			<BodyScene {who} {ride} {kg} {labels} onLabel={onField} />
+			<BodyScene {who} {ride} {kg} {labels} {wordsHeight} onLabel={onField} />
 		</div>
 		<div class="panel">
 			{#if form && !form.ok}<p role="alert">{form.error}</p>{/if}
@@ -349,12 +351,14 @@
 			right: 2rem;
 		}
 	}
-	/* Low landscape phones: the picture keeps its minimum height and the page scrolls. */
+	/* Low landscape phones: the picture takes its minimum height and the page scrolls; the
+	 * words stay left of the centered figure so nothing overlaps. */
 	@media (max-height: 480px) {
 		.art {
-			height: 440px;
+			height: 560px;
 		}
 		.says h1 {
+			max-width: 40%;
 			font-size: 2rem;
 		}
 	}
