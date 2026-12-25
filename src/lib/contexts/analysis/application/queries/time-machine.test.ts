@@ -16,6 +16,7 @@ import {
 	holdTime,
 	hoursOn,
 	knownOn,
+	loadOn,
 	placesFor,
 	placeSeconds,
 	quickDays,
@@ -358,4 +359,20 @@ it('takes in a sport added later, without roads or zones it does not have', asyn
 	expect(hasEffortScale(data.sports.ride!)).toBe(true);
 	expect(hasEffortScale(data.sports.run!)).toBe(true);
 	expect(hasEffortScale(past)).toBe(false);
+});
+
+describe('the bottles', () => {
+	it('carries form per day beside fitness', async () => {
+		const data = await read(longPast);
+		const today = data.days.at(-1)!;
+		expect(today.fitness).toBeGreaterThan(0);
+		expect(today.form).not.toBeNull();
+		expect(loadOn(data, today.day)).toEqual({ fitness: today.fitness, form: today.form });
+	});
+	it('is null outside the read history and null-valued without a load', async () => {
+		const data = await read([ride(TODAY)]);
+		expect(loadOn(data, TODAY - 30)).toBeNull();
+		const first = data.days[0]!;
+		expect(loadOn(data, first.day)).toEqual({ fitness: first.fitness, form: first.form });
+	});
 });

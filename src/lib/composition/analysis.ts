@@ -9,6 +9,7 @@ import {
 } from '../contexts/analysis/application/queries/activity-detail';
 import { openActivityStreams } from '../contexts/analysis/application/queries/activity-streams';
 import { readAerobicSignals } from '../contexts/analysis/application/queries/aerobic-signals';
+import { readHeartLimits } from '../contexts/analysis/application/queries/heart-limits';
 import {
 	readMorningReadings,
 	readNewestMorningDay
@@ -80,6 +81,7 @@ import {
 	type ThresholdEntryInput
 } from '../contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
 import { activityStreamsInWorker } from '../contexts/analysis/infrastructure/activity-in-worker';
+import { localBodyChoiceStore } from '../contexts/analysis/infrastructure/repositories/body-choice.local';
 import { performanceInWorker } from '../contexts/analysis/infrastructure/performance-in-worker';
 import { readTrackGrades } from '../contexts/outdoor/application/queries/track-grades';
 import { readTrackTotals } from '../contexts/outdoor/application/queries/track-totals';
@@ -319,6 +321,13 @@ export function composeAnalysis(
 		timeMachine: readTimeMachine(bindings.recordingRepository, thresholds, clock),
 		/** Latest all-sports fitness, fatigue and form for the Coach summary and Home. */
 		combinedForm: readCombinedForm(bindings.recordingRepository, clock),
+		/** Resting and highest heart rate, each null on its own, for the Athlete page. */
+		readHeartLimits: readHeartLimits(bindings.recordingRepository, morning),
+		/**
+		 * The chosen figure on this device, for the Athlete page: localStorage, outside backups,
+		 * cleared by the local erase.
+		 */
+		bodyChoice: localBodyChoiceStore(),
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),

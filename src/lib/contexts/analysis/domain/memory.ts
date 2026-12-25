@@ -24,7 +24,9 @@ import type {
 	SessionEffortWriter,
 	MorningReadingRepository,
 	ThresholdHistoryRepository,
-	WellnessRepository
+	WellnessRepository,
+	BodyChoiceStore,
+	BodyChoice
 } from './ports';
 
 /** In-memory fake of the recording store for tests; also records session RPE ratings. */
@@ -264,6 +266,21 @@ export function memoryRecordingSamples(
 			return ok(recordings.samplesOf(recordingId) ?? null);
 		}
 	};
+}
+
+/** In-memory body choice store for tests; never chosen reads as null. */
+export function memoryBodyChoiceStore(
+	initial: BodyChoice | null = null
+): BodyChoiceStore & { saved: BodyChoice | null } {
+	const store = {
+		saved: initial,
+		read: () => ok(store.saved),
+		write(choice: BodyChoice) {
+			store.saved = choice;
+			return ok(undefined);
+		}
+	};
+	return store;
 }
 
 /**

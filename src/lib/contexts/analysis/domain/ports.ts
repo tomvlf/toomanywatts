@@ -367,6 +367,18 @@ export interface SessionEffortWriter {
 	rate(recordingId: ID, sessionRpe: number | null): Promise<Result<boolean>>;
 }
 
+/** The figure the Athlete page draws: a woman or a man. */
+export type BodyChoice = 'woman' | 'man';
+
+/**
+ * The chosen figure, kept on this device in localStorage: outside backups, cleared by the local
+ * erase. Never chosen reads as null; anything unknown counts as never chosen.
+ */
+export interface BodyChoiceStore {
+	read(): Result<BodyChoice | null>;
+	write(choice: BodyChoice): Result<void>;
+}
+
 /** Dated threshold calibrations entered on Athlete, one per sport and UTC date. */
 export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 	/** Insert or replace the entry for its sport and date. */

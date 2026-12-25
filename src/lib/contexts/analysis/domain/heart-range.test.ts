@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { heartRange, scoredWithAnotherRange } from './heart-range';
+import {
+	heartRange,
+	highestHeartRate,
+	restingHeartRate,
+	scoredWithAnotherRange
+} from './heart-range';
 import type { MorningReading } from './morning';
 import type { RecordingSummary } from './recording-summary';
 
@@ -23,6 +28,23 @@ const mornings = (count: number, restingHr: number | null, year = 2026): Morning
 		sleepSeconds: null,
 		sleepScore: null
 	}));
+
+it('reads each heart limit on its own: 6 readings say nothing, 7 give a median', () => {
+	expect(restingHeartRate(mornings(6, 48))).toBeNull();
+	expect(restingHeartRate(mornings(7, 48))).toBe(48);
+	expect(restingHeartRate(mornings(10, null))).toBeNull();
+	expect(highestHeartRate([ride('a', 181)])).toBeNull();
+	expect(highestHeartRate([ride('a', 181), ride('b', 183)])).toBe(181);
+	expect(highestHeartRate([ride('a', 181), ride('b', 183), ride('c', 190)])).toBe(183);
+	expect(highestHeartRate([ride('a', 181, { simulated: true }), ride('b', 183)])).toBeNull();
+});
+
+it('keeps heartRange null when the two limits contradict each other', () => {
+	const rows = [ride('a', 181), ride('b', 183)];
+	expect(heartRange(rows, mornings(10, 190))).toBeNull();
+	expect(restingHeartRate(mornings(10, 190))).toBe(190);
+	expect(highestHeartRate(rows)).toBe(181);
+});
 
 it('takes the median resting heart rate and the second highest peak', () => {
 	const rows = [ride('a', 181), ride('b', 214), ride('c', 184), ride('d')];
