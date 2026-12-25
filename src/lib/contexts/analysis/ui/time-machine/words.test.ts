@@ -9,7 +9,6 @@ import {
 	gapText,
 	holdText,
 	placeText,
-	raceText,
 	rows,
 	thenText,
 	timeText
@@ -85,10 +84,6 @@ describe('climbs and races', () => {
 		expect(gapText(100, 165.4)).toBe('+1:05');
 		expect(gapText(100, 100.3)).toBe('');
 		expect(gapText(null, 100)).toBe('');
-		expect(raceText(100, 165, 'A year ago')).toBe('Today is 1:05 faster');
-		expect(raceText(165, 100, 'A year ago')).toBe('A year ago is 1:05 faster');
-		expect(raceText(100, 100, 'A year ago')).toBe('Equally fast');
-		expect(raceText(100, null, 'A year ago')).toBe('');
 	});
 });
 

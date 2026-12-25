@@ -70,21 +70,6 @@ export function strip({ points, wide }: Road, to: number, extra: number): string
 	return `M${left.join('L')}L${right.reverse().join('L')}z`;
 }
 
-/** The way still ahead after a step, as dots in one path. */
-export function dots({ points, wide }: Road, from: number): string {
-	let path = '';
-	let since = 0;
-	for (let i = from + 1; i <= STEPS; i++) {
-		const [[x, y], [px, py]] = [points[i]!, points[i - 1]!];
-		since += Math.hypot(x - px, y - py);
-		const r = wide(y) * 0.42;
-		if (since < r * 4.2) continue;
-		since = 0;
-		path += `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0z`;
-	}
-	return path;
-}
-
 /** Where today and then are, as shares of the road, when the faster one is `t` of the way. */
 export type Race = Readonly<{ now: number | null; then: number | null; last: number }>;
 /** Both start together. A missing time leaves that rider out; without any the road is empty. */
@@ -96,24 +81,6 @@ export function race(now: number | null, then: number | null, t: number): Race {
 }
 /** Slow away, slow to a stop. */
 export const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
-
-/** Top left of the gap's label: beside the last rider, on the side with room. */
-export function gapSpot(
-	road: Road,
-	last: number,
-	box: Readonly<{ w: number; h: number }>,
-	label: number,
-	rider: number
-): Point {
-	const [x, y] = spotAt(road, last);
-	const lead = spotAt(road, 1);
-	const right = Math.abs(lead[1] - y) < 40 ? x > lead[0] : x < box.w * 0.5;
-	const room = rider + 10;
-	return [
-		right ? Math.min(x + room, box.w - label - 8) : Math.max(8, x - room - label),
-		clamp(y - 15, 4, box.h - 34)
-	];
-}
 
 /** How far a row pulls the edge, in % of the width: today's value against then's. */
 export const pull = (now: number | null, then: number | null) =>

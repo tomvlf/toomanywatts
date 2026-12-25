@@ -23,7 +23,8 @@ honest per-entry reasons and a link to the imported
 activity history; nothing leaves the device.
 
 Home: five tiles that are each another page's own picture with that page's data: today (the
-Library's landscape for the effort), the week (Coach's strip), form (Athlete's bottle), the goal (its
+Library's landscape for the effort), the week (Coach's strip), form (the Time machine's Bottles
+tab), the goal (its
 poster) and the last activity (the activity page's route). `application/queries/home.ts` decides,
 purely, what they say; `ui/home/HomeTiles.svelte` is the grid only, and the route composes. Today
 follows the coach's card, so Home never offers a session the coach holds back. Home saves only

@@ -26,15 +26,16 @@ PMC is per sport and method and runs to today: a day without an activity is rest
 so fitness and fatigue decay through breaks. An unscored activity is left out and
 counted, and the 42/7-day estimate (the same constants for everyone) carries on. An
 all-sports PMC (readCombinedProgress) adds every scored activity once, whatever its sport and
-method, and names the sports and methods it added; it is a rougher estimate. Athlete
-offers it beside the per-sport series; Coach reads its newest point
-(readCombinedForm) and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
+method, and names the sports and methods it added; it is a rougher estimate. The Athlete page
+(Your body) reads its newest point (readCombinedForm) for the day's words, Coach reads the same,
+and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
 
 ## Feature reference
 
 Terrain detection and the segment ledger, the background analysis queue, climb
 detection and grouping, named climbs and catalog packs, athlete-named climbs, the
-activities pages and the activity detail streams, the heatmaps, the Time machine, threshold history and
+activities pages and the activity detail streams, the heatmaps, the Athlete page (Your body), the
+Time machine (Sunny side), threshold history and
 the FTP/pace/HR estimators, athlete inputs (wellness, recording coverage, session RPE,
 morning readings) and the aerobic signals are specified in
 [REFERENCE.md](./REFERENCE.md). Read the section for the feature you are changing; do

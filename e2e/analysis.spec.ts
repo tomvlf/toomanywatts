@@ -131,20 +131,13 @@ test('GPS and a paired footpod produce a saved graded pace load and progress wit
 	expect(samples.every((s) => s.power === null)).toBe(true);
 	expect(recording.tss).toBeCloseTo(samples.filter((s) => s.grade === 0).length / 36, 5);
 	await page.getByRole('link', { name: 'Fitness and form' }).click();
-	// Your body lives on Athlete, which opens on the activity's sport.
-	await expect(page).toHaveURL(/\/athlete$/);
-	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
-	// The day's form in words, and no copy of the activity's analysis; the old PMC chart is gone.
-	await expect(page.getByRole('heading', { name: /Athlete:/ })).toBeVisible();
+	// Fitness and form live on the Bottles tab of the Time machine.
+	await expect(page).toHaveURL(/\/time-machine#bottles$/);
+	// One short activity is not a year yet: the Time machine's empty state stands instead.
+	await expect(page.getByText('Ride for a month, then meet yourself here')).toBeVisible();
+	// No copy of the activity's analysis; the old PMC chart is gone.
 	await expect(page.getByRole('heading', { name: 'Pace curve' })).toHaveCount(0);
 	await expect(page.getByRole('region', { name: /PMC/ })).toHaveCount(0);
-	// The three labels open the sheets; the zones table stands under the picture.
-	const labels = page.getByRole('region', { name: 'Training thresholds' });
-	await expect(labels.getByRole('button', { name: /^Threshold pace/ })).toBeVisible();
-	await expect(labels.getByRole('button', { name: /^Weight/ })).toBeVisible();
-	const zones = page.getByRole('region', { name: 'Training zones' });
-	await expect(zones.getByRole('table', { name: 'Run zones' })).toBeVisible();
-	await expect(zones).not.toContainText(/power|FTP|\bW\b/i);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	// Old Progress links and bookmarks land on Athlete.
 	await page.goto('/progress');
@@ -652,6 +645,8 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 	await page.goto('/athlete');
 	// No threshold yet: every zone cell reads -- instead of a missing-value sentence.
 	await expect(page.getByRole('region', { name: 'Training zones' })).toContainText('--');
+	// Wait for the first load so the database exists before seeding it.
+	await expect(page.getByRole('heading', { name: 'No load yet' })).toBeVisible();
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');

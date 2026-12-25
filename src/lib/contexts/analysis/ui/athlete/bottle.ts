@@ -78,31 +78,11 @@ export function bottleSize(point: PmcPoint | null, most: number): number {
 	return point.ctl / most;
 }
 
-/** The shelf bottle under a point `x` along the shelf's `width`, of `count` equal places. */
-export function shelfIndex(x: number, width: number, count: number): number {
-	if (count <= 0 || width <= 0) return 0;
-	return Math.min(count - 1, Math.max(0, Math.floor((x / width) * count)));
-}
-
 /** Fuller is fresher: from 5% when worn out to 96% when rested; empty without an estimate. */
 export function bottleFill(point: BottleReading | null): number {
 	const share = formShare(point);
 	if (share === null) return 0;
 	return Math.min(0.96, Math.max(0.05, 0.5 + share / 95));
-}
-
-/**
- * The heading above the bottle: "Today", the month a shelf bottle stands for, or the page name
- * when there is no data. `monthName` formats a UTC day number, so the device locale decides.
- */
-export function whenLabel(
-	point: PmcPoint | null,
-	today: number,
-	monthName: (day: number) => string
-): string {
-	if (!point) return 'Athlete';
-	if (point.day === today) return 'Today';
-	return `End of ${monthName(point.day)}`;
 }
 
 /** A number as shown: `--` when missing, rounded, with a true minus sign. */

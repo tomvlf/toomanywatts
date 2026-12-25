@@ -88,13 +88,6 @@ export const gapText = (now: number | null, then: number | null) => {
 	const gap = now === null || then === null ? 0 : Math.abs(Math.round(now) - Math.round(then));
 	return gap ? `+${formatClock(gap)}` : '';
 };
-/** The winner in words, for who does not see the picture. */
-export function raceText(now: number | null, then: number | null, other: string): string {
-	const gap = gapText(now, then).slice(1);
-	if (now === null || then === null) return '';
-	if (!gap) return 'Equally fast';
-	return now < then ? `Today is ${gap} faster` : `${other} is ${gap} faster`;
-}
 
 /* ---- how long ---- */
 /** The effort's word, from the seven zone names shared with the Athlete page. */

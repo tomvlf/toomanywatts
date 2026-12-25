@@ -236,7 +236,7 @@
 		{/if}
 		<a
 			class="pill"
-			href={resolve('/athlete')}
+			href="{resolve('/time-machine')}#bottles"
 			onclick={() => (selectedSport.id = sportId(record.sport))}
 		>
 			Fitness and form

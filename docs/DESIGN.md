@@ -35,7 +35,7 @@ design a new page.
 | Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week                     | Pull the road            | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
 | Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
 | Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                        | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
-| Athlete      | How fit and how fresh am I? | A bottle: taller is fitter, fuller is fresher                              | Slide along the months   | `docs/prototypes/athlete/9-the-bottle.html`; built in `analysis/ui/athlete/`               |
+| Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels              | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`               |
 | Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages                        | Nothing; tap a tile      | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
@@ -154,7 +154,7 @@ formats, the effort names and the zone colors in one place.
   overlapping layers and paler distance. Landscapes use the shape helpers in `src/lib/ui/poster/`.
 - **The data draws it.** Every meaningful size, height, fill and position comes from a real value. A missing
   value leaves that part out or empty and shows `--`; it never gets a plausible shape.
-- Scenery behind small or repeated parts is quiet: nothing busy behind the month bottles.
+- Scenery behind small or repeated parts is quiet: nothing busy behind the bottles or the figure.
 - SVG for a still picture with up to a few hundred paths. Canvas 2D for anything that redraws during a
   ride or has a point per sample.
 - The picture is `aria-hidden`; the words, the numbers and the slider beside it say the same (rule 6).
@@ -172,7 +172,7 @@ formats, the effort names and the zone colors in one place.
 
 - It opens with a row of equal number tiles, or with a card per topic.
 - The picture could be removed and nobody would miss an answer.
-- It has the coach's hills or the athlete's bottle with other data in it.
+- It has the coach's hills or the athlete's figure with other data in it.
 - There is a sentence on the page that explains the page.
 - Two buttons compete, or the button is below the first phone screen.
 - It is a centered column on a desktop.
@@ -567,72 +567,73 @@ tap beside a sheet close it, and focus returns to the control that opened it.
 - Colors stay tokens, checked for AA contrast in every scheme by `tests/agentic/color-tokens.test.ts`
   and `tests/agentic/color-schemes.test.ts`.
 
-## The bottle: the athlete page
+## Your body: the athlete page
 
-`/athlete` follows prototype 9 of `docs/prototypes/athlete/` ("The bottle"), chosen by the owner,
-the way `/activity/[id]` follows its prototype. Where it and the rest of this document disagree, this
-section wins, for this page only.
+`/athlete` follows prototype A1 of `docs/prototypes/time-machine/` ("Your body"), chosen by the
+owner; the build plan is `proposals/your-body-and-sunny-side/README.md`. Where it and the rest of
+this document disagree, this section wins, for this page only.
 
-**Layout.** The page answers one question: how fit, how fresh, and how that changed over the
-year. The hero answers it with a bottle whose height is fitness (CTL) against the fittest of the
-last twelve month-ends and whose fill is form (TSB as a share of fitness), the status in words
-and the three numbers. A shelf of twelve bottles, one per month-end, is a slider (arrow keys,
-Home/End, Page Up/Down, drag) that moves the hero to that month. Behind the hero a hand-drawn
-scene: a road through the forest for a ride, a running track for a run. The sport switch in the
-header drives the scene and the thresholds; the bottle always counts every sport's load, because
-fatigue carries across sports. Beside the hero on wide screens, below it on phones, a panel of
-rows opens sheets: the sport's thresholds (FTP or threshold pace, threshold heart rate, weight)
-with their dated history, suggestions that only fill the form, a preview before saving, and the
-training zones.
-
-**What differs from the rules above**
-
-- Rule 1: the shelf's data stands one disclosure down as a table (month, fitness, fatigue, form).
-- Rule 6: the bottle and the shelf are illustrations, not charts. The same numbers stand in the
-  hero's definition list and in the shelf's table, and the slider's value text names the selected
-  month and its status, so no meaning is carried by the drawing alone.
-
-**What stays the same**
-
-- Color: the hero world is fixed tokens (`--athlete-*` in base.css, like the goal posters);
-  everything else takes the chosen scheme's tokens. The AA pairs are checked in
-  `tests/agentic/color-schemes.test.ts`.
-- Missing values show `--`, an empty page says "No load yet", "not medical advice" stays on the
-  hero, suggestions never save by themselves, and removing a dated value asks first and
-  leaves the date's other values.
-
-## The Time machine: you against you
-
-`/time-machine` follows prototype 11 of `docs/prototypes/athlete/` (`11-compare.html`), chosen by the
-owner; the build plan is `proposals/compare-page/README.md`, where the page is still called "Compare".
-Where it and the rest of this document disagree, this section wins, for this page only.
-
-**Layout.** The page answers one question: am I better than I was? Today is always coral and on the
-left, the other day always teal and on the right. Three tabs give the answer in three ways, each with a
-large score on top: **Numbers** (a tug of war, where a better number pulls the edge its way), **Climbs**
-or **Races** (both of you on a known road, the faster one at the flag, the other where they would be
-then) and **How long** (today's zones as seven bands and an effort you drag). Below them the past year's
-fitness is a slider for the other day, with Year ago, Best and Month ago at one tap. On wide screens the
-choices stand in a 23 rem column on the left and the picture fills the rest.
+**Layout.** The page answers one question: what can the athlete's body do today, and nothing about
+the past. The picture fills the art: a figure on the scales, dressed for the sport (a helmet and
+kit for a ride, hair and shoes for a run), with the day's form in words at the top left ("Today",
+the status word and its line). The sport switch and the figure switch (woman or man, kept on the
+device) stand in the picture's top right. Three labels on the figure are the buttons: threshold
+heart rate with the measured resting and highest heart rate under it, FTP or threshold pace (with
+watts per kg when both are known), and weight. Each opens the threshold sheet; a suggestion shows
+as a mark that only fills the form. Below the picture on a phone and beside it on a wide screen,
+one zones table shows seven rows with watts or min/km and heart rate together, and "Not medical
+advice" under it.
 
 **What differs from the rules above**
 
-- The look: the picture stands on the right on wide screens, and there is no main button. The page
-  only looks back.
-- Movement: a race of 1.4 s after choosing a tab, place, sport or quick button. A drag moves both riders
-  at once, and with reduced motion there is no race.
-- Rule 6: the pictures are illustrations and hidden from screen readers. The score is a definition list,
-  the numbers are a table, the winner is also said in words, and both sliders speak their value.
+- Rule 6: the figure is an illustration, hidden from screen readers; everything it says is in the
+  labels, which are real buttons with accessible names, and the zones table behind it.
+- The figure's colors are fixed tokens (`--body-*` in base.css, one palette per figure, like the
+  goal posters); the labels are white with the figure's ink in every scheme.
 
 **What stays the same**
 
-- Color: the two sides (`--time-*`) and the nine places (`--poster-<place>-*`) are fixed tokens; the tabs
-  and the day picker take the scheme's own. AA pairs are in `tests/agentic/color-schemes.test.ts`.
-- Climb times, race times and How long are estimates and say so. Their method and every constant are in
+- Missing values show `--` on their own; an empty page says "No load yet"; suggestions never save
+  by themselves, and removing a dated value asks first and leaves the date's other values.
+- The bottle and its scene live on the Bottles tab of the Time machine; the Home tile and the
+  activity's "Fitness and form" link lead there.
+
+## Sunny side: the Time machine
+
+`/time-machine` follows prototype 1 of `docs/prototypes/time-machine/` ("Sunny side"), chosen by
+the owner; the build plan is `proposals/your-body-and-sunny-side/README.md`. Where it and the rest
+of this document disagree, this section wins, for this page only.
+
+**Layout.** The page answers one question: am I better than I was? The picture stands first with
+the answer in words (a line, big words, a line under); the panel under it on a phone and to its
+right on a wide screen holds four tabs — **Numbers** (a road between a sunny side for today and a
+shaded side for the other day, each row pushing it towards the loser), **Climbs** or **Races**
+(the place's poster with two badges riding up its road), **How long** (two hills, time across and
+output up, both logarithmic, with a dotted line at the chosen effort) and **Bottles** (today's and
+the other day's bottle on Athlete's forest road or track). Below the tabs: the places on Climbs,
+the year as an orange hill of fitness with the other day's badge on it, and Year ago, Best and
+Month ago. The score is gone: the words say who wins on every tab.
+
+**What differs from the rules above**
+
+- The look: the picture stands left on wide screens with a 26 rem panel on the right; there is no
+  main button. The page only looks back.
+- Movement: a race of 1.4 s after choosing a tab, place, sport or quick button, none while
+  dragging and none with reduced motion. A drag moves the day; the words update on release.
+- Rule 6: the pictures are illustrations and hidden from screen readers. The numbers are a table,
+  the words are a live region that does not announce every step of a drag, and the sliders speak
+  their value.
+
+**What stays the same**
+
+- Color: the sunny side (`--time-*`) and the nine places (`--poster-<place>-*`) are fixed tokens;
+  the panels take the scheme's own. AA pairs are in `tests/agentic/color-schemes.test.ts`.
+- Climb times and How long are estimates and say so. Their method and every constant are in
   `docs/coach-evidence.md`. Nothing on this page feeds the coach, a plan or a target.
-- A value the app does not know on a day shows `--` and its rider is not drawn: a later
-  threshold is never used for an earlier day. A day before the first known weight borrows today's, and
-  says so ("with today’s weight", "W per today’s kg"). What today lacks is one link away, on Athlete.
+- A value the app does not know on a day shows `--` and the hill has a gap there: a later
+  threshold is never used for an earlier day. A day before the first known weight borrows today's,
+  and says so ("with today's weight", "W per today's kg"). What today lacks is one link away, on
+  Athlete.
 
 ## Blocks and rail: the activities page
 
@@ -800,7 +801,7 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 | riding (via app-shell) | `/player` (The record)                                                                                                                                                              | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
-| analysis               | `/activities` (Blocks and rail), `/climbs` (Map and list), `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
+| analysis               | `/activities` (Blocks and rail), `/climbs` (Map and list), `/heatmap` (Watch it grow), `/athlete` (Your body), `/time-machine` (Sunny side); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
 | coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                                      | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
 | ai-chat                | `/chat`, advisor panels                                                                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
 | app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                                           | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |

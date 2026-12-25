@@ -294,7 +294,7 @@
 			<FormTile
 				days={load}
 				world={lastRide?.sport === 'run' ? 'run' : 'ride'}
-				href={resolve('/athlete')}
+				href={`${resolve('/time-machine')}#bottles`}
 				importHref={resolve('/settings#import')}
 			/>
 		{/if}
