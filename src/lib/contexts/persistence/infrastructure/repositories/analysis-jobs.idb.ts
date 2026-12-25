@@ -7,6 +7,7 @@ import type {
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
+import { keepSummaries } from '../digests';
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
@@ -23,6 +24,18 @@ export function analysisJobRepository(): AnalysisJobRepository {
 		async list() {
 			try {
 				return ok(await listJobs());
+			} catch (error) {
+				return storageError('Reading the analysis queue', error);
+			}
+		},
+		async unfinished() {
+			try {
+				return ok(
+					await withTrainingDB(async (db) => {
+						const state = db.transaction('analysis.jobs').store.index('state');
+						return (await Promise.all([state.getAll('pending'), state.getAll('failed')])).flat();
+					})
+				);
 			} catch (error) {
 				return storageError('Reading the analysis queue', error);
 			}
@@ -78,14 +91,19 @@ export function recordingAnalysisWriter(): RecordingAnalysisWriter {
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction(['analysis.recordings', 'analysis.jobs'], 'readwrite');
+						const tx = db.transaction(
+							['analysis.recordings', 'analysis.jobs', 'analysis.digests'],
+							'readwrite'
+						);
 						const update = async () => {
 							const recording = await tx.objectStore('analysis.recordings').get(recordingId);
 							if (!recording) {
 								await tx.objectStore('analysis.jobs').delete(job.id);
 								return ok(false);
 							}
-							await tx.objectStore('analysis.recordings').put({ ...recording, ...analysis });
+							const analyzed = { ...recording, ...analysis };
+							await tx.objectStore('analysis.recordings').put(analyzed);
+							await keepSummaries(tx, [analyzed]);
 							await tx.objectStore('analysis.jobs').put({ ...job });
 							return ok(true);
 						};

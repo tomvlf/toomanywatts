@@ -16,7 +16,12 @@ import type {
 	RecordingCoverage,
 	WellnessCheckIn
 } from './model';
-import type { StoredClimb, StoredSegment } from './terrain/rows';
+import {
+	outlineClimbs,
+	type ClimbOutline,
+	type StoredClimb,
+	type StoredSegment
+} from './terrain/rows';
 import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
 import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
@@ -28,14 +33,26 @@ import type { TerrainPoint } from './terrain/climbs';
 import type { StoredNamedClimbAttempt } from './terrain/namedRows';
 import type { AthleteNamedClimb } from './terrain/athleteClimbs';
 import type { MorningReading } from './morning';
+import type { RecordingSummary } from './recording-summary';
 export type { MorningReading } from './morning';
 export type { StoredNamedClimbAttempt } from './terrain/namedRows';
 export type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/namedCatalog';
 
-/** Read access to the saved activities. Production: the training reader in persistence. */
-export type RecordingRepository = Reader<Recording>;
-export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
+/**
+ * Read access to the saved activities. `list` reads every curve of every activity, so only a
+ * page that compares all curves may use it. Production: the training reader in persistence.
+ */
+export interface RecordingRepository extends Reader<Recording> {
+	/** Every activity without its curves: for lists, load, history and finding IDs. */
+	summaries(): Promise<RecordingSummary[]>;
+	/** These activities in full; an ID that is gone is left out. */
+	many(ids: readonly ID[]): Promise<Recording[]>;
+}
+/** The making of the summaries and outlines, shared with the storage that keeps them. */
+export { SUMMARY_SHAPE, summarizeRecording, type RecordingSummary } from './recording-summary';
+export { OUTLINE_SHAPE, outlineClimbs } from './terrain/rows';
+export type { ClimbOutline, StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
 export type { AnalysisJob } from './jobs';
 
 /**
@@ -115,6 +132,8 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {
+	/** Every measured climb without its path, except one per hill: for the lists. */
+	outlines(): Promise<ClimbOutline[]>;
 	/** Every ascent of one climb group, without reading the other climbs. */
 	inGroup(groupId: ID): Promise<StoredClimb[]>;
 	/** Every climb on these tracks, without reading the other tracks' climbs. */
@@ -243,6 +262,9 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 		async get(id) {
 			return stored.find((row) => row.id === id);
 		},
+		async outlines() {
+			return outlineClimbs(stored);
+		},
 		async inGroup(groupId) {
 			return stored.filter((row) => (row.groupId ?? row.id) === groupId);
 		},
@@ -364,6 +386,8 @@ export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 /** Background analysis bookkeeping: one job per stored recording and track. */
 export interface AnalysisJobRepository {
 	list(): Promise<Result<AnalysisJob[]>>;
+	/** Only the pending and failed jobs, without reading the finished ones. */
+	unfinished(): Promise<Result<AnalysisJob[]>>;
 	/** Keys only, never samples or points, of what analysis covers. */
 	sources(): Promise<Result<AnalysisSources>>;
 	/** Write and delete jobs in one transaction. */

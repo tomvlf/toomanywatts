@@ -303,7 +303,7 @@ export function RunAnalysisQueue(deps: {
 			return applied.ok ? ok(upsert.length) : applied;
 		},
 		async status() {
-			const jobs = await deps.jobs.list();
+			const jobs = await deps.jobs.unfinished();
 			return jobs.ok ? ok(summarizeJobs(jobs.value)) : jobs;
 		},
 		async job(kind, targetId) {

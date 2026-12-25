@@ -117,7 +117,8 @@ describe('one read', () => {
 		]);
 	});
 	it('reports a history it cannot read', async () => {
-		const broken = { list: () => Promise.reject(new Error('locked')), get: async () => undefined };
+		const broken = new MemoryRecordingRepository();
+		broken.list = () => Promise.reject(new Error('locked'));
 		const result = await readTimeMachine(
 			broken,
 			new MemoryThresholdHistoryRepository(),

@@ -34,6 +34,7 @@ import type { TrackPoint } from '../../outdoor/application/dto';
 import type { Observation } from '../../analysis/application/dto';
 import type { RideCheckpoint } from '../../riding/domain/ports';
 import './analysis-settled.local';
+import type { ClimbDigest, MonthDigest } from './digests';
 import { announceWrite, watchWrites } from './store-writes';
 import {
 	migrationsStore,
@@ -84,7 +85,9 @@ export interface Schema extends DBSchema {
 	};
 	'analysis.athleteClimbs': Row<AthleteNamedClimb>;
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
-	'analysis.jobs': Row<AnalysisJob>;
+	'analysis.jobs': Row<AnalysisJob> & { indexes: { state: string } };
+	/** Small copies of what pages list, see `digests.ts`. */
+	'analysis.digests': Row<MonthDigest | ClimbDigest>;
 	'analysis.samples': Row<RecordingSamples>;
 	'outdoor.tracks': Row<StoredTrack> & { indexes: { identity: [number, string] } };
 	'outdoor.routes': Row<StoredRoute>;

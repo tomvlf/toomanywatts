@@ -2,7 +2,7 @@
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordingRepository } from '../../domain/ports';
-import type { Recording } from '../dto';
+import type { RecordingSummary } from '../../domain/recording-summary';
 
 const DAY_MS = 86_400_000;
 
@@ -47,7 +47,7 @@ const ACUTE_DAYS = 7;
  *
  * Negative TSS values are rejected as invalid; they indicate a data error upstream.
  */
-function managementChart(records: Recording[], today: number): PmcPoint[] {
+function managementChart(records: RecordingSummary[], today: number): PmcPoint[] {
 	const loads = new Map<number, number>();
 	const unscored: LeftOutActivity[] = [];
 	for (const record of records) {
@@ -94,13 +94,13 @@ export const readProgress =
 		const sport = getSport(id, registry);
 		if (!sport.ok) return sport;
 		try {
-			const records = (await repo.list())
+			const records = (await repo.summaries())
 				.filter((r) => sportId(r.sport) === sport.value.id)
 				.sort((a, b) => (b.recordedAt ?? 0) - (a.recordedAt ?? 0));
 			// Simulations can be reopened but cannot contribute to training load.
 			const history = records.filter((record) => !record.simulated);
 			// Only the legacy power-based history has a known default method.
-			const source = (r: Recording) =>
+			const source = (r: RecordingSummary) =>
 				r.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 			const methods = new Set(history.map(source));
 			const pmc = sport.value.metrics.includes('load')
@@ -128,12 +128,13 @@ export const readProgress =
  * a load score, or with one of unknown origin, are left out and counted per day.
  */
 export const readCombinedProgress =
-	(repo: RecordingRepository, clock: ClockPort, registry?: SportRegistry) => async () => {
+	(repo: Pick<RecordingRepository, 'summaries'>, clock: ClockPort, registry?: SportRegistry) =>
+	async () => {
 		try {
-			const records: Recording[] = [];
+			const records: RecordingSummary[] = [];
 			const sports = new Set<string>();
 			const methods = new Set<string>();
-			for (const record of await repo.list()) {
+			for (const record of await repo.summaries()) {
 				if (record.simulated) continue;
 				const id = sportId(record.sport);
 				const sport = getSport(id, registry);

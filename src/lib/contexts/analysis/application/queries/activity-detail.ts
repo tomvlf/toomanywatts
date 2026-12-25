@@ -9,7 +9,9 @@ import {
 } from '$lib/shared-kernel/sports';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import type { Recording } from '../../domain/model';
+import { recordedBetween, type RecordingSummary } from '../../domain/recording-summary';
 import {
+	CURVE_WINDOW_DAYS,
 	calculationNotes,
 	curveComparison,
 	earlierRides,
@@ -75,11 +77,19 @@ export const readActivityDetail =
 	) =>
 	async (id: ID): Promise<Result<ActivityDetailDto>> => {
 		let recording: Recording | undefined;
-		let all: Recording[];
+		let all: RecordingSummary[];
+		let compared: Recording[];
 		try {
 			recording = await recordings.get(id);
 			if (!recording) return err('Activity not found.');
-			all = await recordings.list();
+			all = await recordings.summaries();
+			// Only the curves of the weeks it is compared with, not of the whole history.
+			const at = recording.performance?.powerCurve?.length ? recording.recordedAt : null;
+			const window =
+				at == null
+					? []
+					: recordedBetween(all, sportId(recording.sport), at - CURVE_WINDOW_DAYS * 86_400_000, at);
+			compared = await recordings.many(window.map((row) => row.id));
 		} catch (error) {
 			return err(`Cannot read activity: ${String(error)}`);
 		}
@@ -102,7 +112,7 @@ export const readActivityDetail =
 			notes,
 			notesError,
 			...neighbours(all, recording.id),
-			curve: curveComparison(all, recording),
+			curve: curveComparison(compared, recording),
 			rpeGuess: guessSessionRpe(
 				recording.tss ?? recording.performance?.tss,
 				minutes,
@@ -122,7 +132,7 @@ export const readEarlierRides =
 			const recording = await recordings.get(id);
 			if (!recording) return err('Activity not found.');
 			if (!candidates.length) return ok([]);
-			return ok(earlierRides(await recordings.list(), recording, candidates));
+			return ok(earlierRides(await recordings.summaries(), recording, candidates));
 		} catch (error) {
 			return err(`Cannot read the earlier rides: ${String(error)}`);
 		}

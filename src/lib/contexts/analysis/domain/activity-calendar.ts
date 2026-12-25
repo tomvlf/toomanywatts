@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
-import type { Recording } from './model';
+import type { RecordingSummary } from './recording-summary';
 
 /**
  * Calendar arithmetic and per-day totals behind the activity list, week, month and year
@@ -35,7 +35,7 @@ export type LoadGap = 'no-samples' | 'no-threshold' | 'no-match';
 
 /** Why a saved activity has no load score; null when it has one, or none is expected yet. */
 export function loadGap(
-	record: Pick<Recording, 'tss' | 'simulated' | 'performance' | 'analysis'>,
+	record: Pick<RecordingSummary, 'tss' | 'simulated' | 'performance' | 'analysis'>,
 	scoresLoad: boolean
 ): LoadGap | null {
 	if (record.tss != null || record.simulated || !scoresLoad || !record.analysis) return null;

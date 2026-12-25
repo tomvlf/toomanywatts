@@ -22,6 +22,7 @@ import {
 	type HoldPoint
 } from '../../domain/compare';
 import type { Recording } from '../../domain/model';
+import type { RecordingSummary } from '../../domain/recording-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
 import type { TrainingZone } from '../../domain/zones';
@@ -76,13 +77,12 @@ export type TimeMachine = Readonly<{
 }>;
 
 /** The part of a repository one query reads twice, answered from one list. */
-const held = (rows: Recording[]): RecordingRepository => ({
-	list: async () => rows,
-	get: async (id) => rows.find((row) => row.id === id)
+const held = (rows: RecordingSummary[]): Pick<RecordingRepository, 'summaries'> => ({
+	summaries: async () => rows
 });
 
-function effortsOf(record: Recording, unit: SportDescriptor['unit']): HoldPoint[] {
-	const curve = unit === 'watts' ? record.performance?.powerCurve : record.performance?.paceCurve;
+function effortsOf(record: Recording | undefined, unit: SportDescriptor['unit']): HoldPoint[] {
+	const curve = unit === 'watts' ? record?.performance?.powerCurve : record?.performance?.paceCurve;
 	return (curve ?? [])
 		.filter(({ seconds, value }) => seconds >= SHORTEST_EFFORT_SECONDS[unit] && value > 0)
 		.map(({ seconds, value }) => ({ seconds, output: unit === 'watts' ? value : 1000 / value }));
@@ -112,7 +112,7 @@ export const readTimeMachine =
 	) =>
 	async (): Promise<Result<TimeMachine>> => {
 		try {
-			const [rows, entries] = await Promise.all([recordings.list(), thresholds.list()]);
+			const [rows, entries] = await Promise.all([recordings.summaries(), thresholds.list()]);
 			const progress = await readCombinedProgress(held(rows), clock, registry)();
 			if (!progress.ok) return progress;
 			const today = dayOf(clock.now());
@@ -125,6 +125,14 @@ export const readTimeMachine =
 				.filter((row) => !row.simulated && row.recordedAt != null)
 				.map((row) => ({ row, day: dayOf(row.recordedAt!) }))
 				.filter(({ day }) => day <= today);
+			// Curves only for the year and the 90 days its first day looks back on.
+			const curves = new Map(
+				(
+					await recordings.many(
+						real.filter(({ day }) => day > yearAgo - BEST_WINDOW_DAYS).map(({ row }) => row.id)
+					)
+				).map((row) => [row.id, row])
+			);
 			const minutes = new Map<number, number | null>();
 			for (const { row, day } of real) {
 				const before = minutes.get(day) ?? (minutes.has(day) ? null : 0);
@@ -145,7 +153,7 @@ export const readTimeMachine =
 					thresholds: thresholdsOf(entries, descriptor),
 					efforts: real
 						.filter(({ row, day }) => sportId(row.sport) === id && day > yearAgo - BEST_WINDOW_DAYS)
-						.map(({ row, day }) => ({ day, points: effortsOf(row, unit) }))
+						.map(({ row, day }) => ({ day, points: effortsOf(curves.get(row.id), unit) }))
 						.filter(({ points }) => points.length > 0)
 				};
 			}

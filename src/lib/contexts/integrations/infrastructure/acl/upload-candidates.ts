@@ -10,13 +10,13 @@ import type { UploadCandidates } from '../../domain/ports';
  * `since`, in the sports the FIT file can carry, oldest first. Nothing is written.
  */
 export const uploadCandidates = (deps: {
-	recordings: Pick<RecordingRepository, 'list'>;
+	recordings: Pick<RecordingRepository, 'summaries'>;
 	sessions: Pick<RideSessionReader, 'forRecording'>;
 	sports: readonly string[];
 }): UploadCandidates => ({
 	async list(since: number) {
 		try {
-			const rows = (await deps.recordings.list())
+			const rows = (await deps.recordings.summaries())
 				.filter(
 					(row) =>
 						!row.simulated &&

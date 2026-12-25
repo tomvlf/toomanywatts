@@ -41,6 +41,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 				'namedClimbId'
 			);
 			expect([...db.transaction('analysis.climbs').store.indexNames]).toContain('groupId');
+			expect([...db.transaction('analysis.jobs').store.indexNames]).toContain('state');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('recordingId');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('workoutId');
 		}, open);
@@ -60,6 +61,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.athleteClimbs',
 			'analysis.morning',
 			'analysis.heatmapMaps',
+			'analysis.digests',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',
@@ -216,7 +218,7 @@ it('says when an upgrade waits for another tab, and finishes once that tab lets 
 it('skips the recovery checkpoint when no pending migration rewrites a kept row', async () => {
 	// From version 18 on, migrations only add stores or indexes, or clear derived caches the
 	// queue rebuilds from the tracks (analysis-008, analysis-009).
-	for (const from of [18, 19, 20, 21, 22, 23, 24, 27])
+	for (const from of [18, 19, 20, 21, 22, 23, 24, 27, 33])
 		expect(upgradeNeedsCheckpoint(from)).toBe(false);
 	// analysis-007 (version 18) moves samples out of every recording row.
 	expect(upgradeNeedsCheckpoint(17)).toBe(true);

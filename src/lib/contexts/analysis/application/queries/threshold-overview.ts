@@ -25,6 +25,8 @@ import {
 } from '../use-cases/thresholds/RecordThresholdEntry';
 import { zonesFor, type SportZones } from './zones';
 import { hrEstimatesFrom } from './thresholds';
+import { fullBetween } from './full-recordings';
+import type { RecordingSummary } from '../../domain/recording-summary';
 
 const dayMs = 86_400_000;
 /** The same plausible range a typed FTP must meet. */
@@ -51,8 +53,10 @@ export type ThresholdOverview = Readonly<{
 	hrSuggestion: ThresholdSuggestion | null;
 }>;
 
-const inSport = (row: Recording, sport: SportId) =>
-	!row.simulated && typeof row.recordedAt === 'number' && sportId(row.sport ?? 'ride') === sport;
+const inSport = (
+	row: Pick<RecordingSummary, 'simulated' | 'recordedAt' | 'sport'>,
+	sport: SportId
+) => !row.simulated && typeof row.recordedAt === 'number' && sportId(row.sport ?? 'ride') === sport;
 
 /** 95% of the best 20-minute power of the last 90 days, dated on that ride. */
 function ftpEstimate(
@@ -122,7 +126,11 @@ export const readThresholdOverview =
 		let entries: ThresholdEntry[];
 		let rows: Recording[];
 		try {
-			[entries, rows] = await Promise.all([thresholds.list(), recordings.list()]);
+			[entries, rows] = await Promise.all([
+				thresholds.list(),
+				// Every estimate below looks back this far and no further.
+				fullBetween(recordings, id, now - ESTIMATE_SPAN_DAYS * dayMs, now)
+			]);
 		} catch (error) {
 			return err(`Cannot read your thresholds and activities: ${String(error)}`);
 		}
@@ -181,9 +189,9 @@ export const previewThresholdEntry =
 		const descriptor = getSport(entry.sport, registry);
 		if (!descriptor.ok) return descriptor;
 		let entries: ThresholdEntry[];
-		let rows: Recording[];
+		let rows: RecordingSummary[];
 		try {
-			[entries, rows] = await Promise.all([thresholds.list(), recordings.list()]);
+			[entries, rows] = await Promise.all([thresholds.list(), recordings.summaries()]);
 		} catch (error) {
 			return err(`Cannot read your thresholds and activities: ${String(error)}`);
 		}

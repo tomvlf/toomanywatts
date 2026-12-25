@@ -87,7 +87,7 @@ export const readActivityCalendar =
 		const registry = options.registry ?? SPORTS;
 		try {
 			const [records, entries] = await Promise.all([
-				repo.list(),
+				repo.summaries(),
 				options.thresholds?.list() ?? ([] as ThresholdEntry[])
 			]);
 			// Sorted once: years of weights times thousands of activities adds up.
@@ -98,9 +98,7 @@ export const readActivityCalendar =
 				const summary = record.summary ?? null;
 				const sportLabel = known.ok ? known.value.label : sport;
 				const kind = isActivityKind(record.kind) ? record.kind : null;
-				const best = record.performance?.powerCurve?.find(
-					({ seconds }) => seconds === BEST_POWER_SECONDS
-				)?.value;
+				const best = record.bestFiveSecondWatts;
 				const recordedAt = record.recordedAt ?? null;
 				const weight =
 					best != null && recordedAt !== null

@@ -9,6 +9,7 @@ import type {
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
+import { keepSummaries } from '../digests';
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
@@ -166,11 +167,14 @@ export function sessionEffortWriter(): SessionEffortWriter {
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction('analysis.recordings', 'readwrite');
+						const tx = db.transaction(['analysis.recordings', 'analysis.digests'], 'readwrite');
 						const update = async () => {
-							const recording = await tx.store.get(recordingId);
+							const recordings = tx.objectStore('analysis.recordings');
+							const recording = await recordings.get(recordingId);
 							if (!recording) return ok(false);
-							await tx.store.put({ ...recording, sessionRpe });
+							const rated = { ...recording, sessionRpe };
+							await recordings.put(rated);
+							await keepSummaries(tx, [rated]);
 							return ok(true);
 						};
 						const [result] = await Promise.all([

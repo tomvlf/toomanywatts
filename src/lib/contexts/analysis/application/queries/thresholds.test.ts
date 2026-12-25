@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
-import { MemoryThresholdHistoryRepository } from '../../domain/memory';
+import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
 import type { ThresholdEntry } from '../../domain/thresholds';
-import { memoryReader } from '$lib/shared-kernel/types';
 import type { Recording } from '../../domain/model';
 import {
 	readBodyWeight,
@@ -63,7 +62,7 @@ it('estimates threshold pace from runs only and lists recent 30-minute test cand
 			value
 		}))
 	});
-	const recordings = memoryReader<Recording>([
+	const recordings = new MemoryRecordingRepository([
 		{
 			id: 'intervals',
 			sport: 'run',
@@ -100,7 +99,7 @@ it('estimates threshold pace from runs only and lists recent 30-minute test cand
 		})
 	]);
 	const none = await readPaceEstimates(
-		memoryReader<Recording>([]),
+		new MemoryRecordingRepository([]),
 		fixedClock(day('2026-12-12'))
 	)('run');
 	expect(none).toMatchObject({ ok: true, value: { criticalSpeed: { ok: false }, tests: [] } });
@@ -131,7 +130,7 @@ it('estimates threshold heart rate at FTP for rides and from the best 20 minutes
 			hrPower: watts.map((w) => ({ watts: w, hr: 60 + 0.4 * w }))
 		}
 	});
-	const recordings = memoryReader<Recording>([
+	const recordings = new MemoryRecordingRepository([
 		ride('a', '2026-12-01', [150, 180, 210, 240], 170),
 		ride('b', '2026-12-10', [160, 190, 220, 250], 176),
 		{ ...ride('sim', '2026-12-11', [300, 300, 300, 300], 200), simulated: true },
@@ -181,7 +180,7 @@ it('estimates run threshold heart rate at the threshold pace in effect', async (
 			hrSpeed: speeds.map((mps) => ({ mps, hr: 40 + 30 * mps }))
 		}
 	});
-	const recordings = memoryReader<Recording>([
+	const recordings = new MemoryRecordingRepository([
 		run('a', '2026-12-01', [2.8, 3, 3.2, 3.4]),
 		run('b', '2026-12-10', [3, 3.3, 3.6, 3.8]),
 		{ ...run('ride', '2026-12-11', [5, 5, 5, 5]), sport: 'ride' }

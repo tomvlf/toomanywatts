@@ -23,6 +23,7 @@ import {
 	type HrEstimate,
 	type HrHistory
 } from '../../domain/hr-estimate';
+import { HR_ESTIMATE_SPAN_DAYS } from '../../domain/hr-estimate';
 import {
 	bodyWeightAt,
 	resolveThresholds,
@@ -30,6 +31,7 @@ import {
 	type ResolvedThresholds,
 	type ThresholdEntry
 } from '../../domain/thresholds';
+import { fullBetween } from './full-recordings';
 
 /** One sport's threshold history, newest first. */
 export const readThresholdHistory =
@@ -98,7 +100,9 @@ export const readPaceEstimates =
 		const now = clock.now();
 		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
 		try {
-			const runs: RunPaceCurve[] = (await recordings.list()).flatMap((row) =>
+			const runs: RunPaceCurve[] = (
+				await fullBetween(recordings, key, now - PACE_ESTIMATE_SPAN_DAYS * 86_400_000, now)
+			).flatMap((row) =>
 				!row.simulated &&
 				sportId(row.sport ?? 'ride') === key &&
 				typeof row.recordedAt === 'number' &&
@@ -150,7 +154,10 @@ export const readHrEstimates =
 		const now = clock.now();
 		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
 		try {
-			const [rows, entries] = await Promise.all([recordings.list(), thresholds.list()]);
+			const [rows, entries] = await Promise.all([
+				fullBetween(recordings, key, now - HR_ESTIMATE_SPAN_DAYS * 86_400_000, now),
+				thresholds.list()
+			]);
 			return ok(hrEstimatesFrom(rows, entries, key, descriptor.value.unit, now));
 		} catch (error) {
 			return err(`Cannot read your activities: ${String(error)}`);

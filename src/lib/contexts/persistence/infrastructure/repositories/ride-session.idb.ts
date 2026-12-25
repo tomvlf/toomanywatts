@@ -7,6 +7,7 @@ import type { RideSessionReader, RideSessionRepository } from '../../../riding/d
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
+import { keepSummaries } from '../digests';
 import { splitRecording } from '../../domain/samples';
 
 type RideSession = Parameters<RideSessionRepository['save']>[0];
@@ -35,7 +36,13 @@ export function rideSessionRepository(activity?: {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction(
-							['riding.sessions', 'analysis.recordings', 'analysis.samples', 'outdoor.tracks'],
+							[
+								'riding.sessions',
+								'analysis.recordings',
+								'analysis.samples',
+								'analysis.digests',
+								'outdoor.tracks'
+							],
 							'readwrite'
 						);
 						const store = tx.objectStore('riding.sessions');
@@ -52,6 +59,7 @@ export function rideSessionRepository(activity?: {
 								// The summary row stays small; samples go to their own store.
 								const split = splitRecording(activity.recording);
 								await tx.objectStore('analysis.recordings').add(split.recording);
+								await keepSummaries(tx, [activity.recording]);
 								if (split.samples)
 									await tx
 										.objectStore('analysis.samples')

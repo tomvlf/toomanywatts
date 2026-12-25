@@ -9,7 +9,8 @@ import {
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
-import type { CoachingPlanningHistoryDto, Recording } from '../dto';
+import type { RecordingSummary } from '../../domain/recording-summary';
+import type { CoachingPlanningHistoryDto } from '../dto';
 
 /** The public query behind Coaching's PlanningHistoryReader ACL: one dated snapshot per sport. */
 export type ReadCoachingPlanningHistory = () => Promise<
@@ -49,7 +50,7 @@ export const readCoachingPlanningHistory =
 	): ReadCoachingPlanningHistory =>
 	async () => {
 		try {
-			const records = (await repository.list()).filter(dated);
+			const records = (await repository.summaries()).filter(dated);
 			const entries: readonly ThresholdEntry[] = thresholdHistory
 				? await thresholdHistory.list()
 				: [];
@@ -61,7 +62,10 @@ export const readCoachingPlanningHistory =
 			const asOfDate = new Date(now).toISOString().slice(0, 10);
 			const windowStart = Date.parse(`${asOfDate}T00:00:00Z`) - (WINDOW_DAYS - 1) * DAY_MS;
 			const longestStart = Date.parse(`${asOfDate}T00:00:00Z`) - (LONGEST_WINDOW_DAYS - 1) * DAY_MS;
-			const sports = new Map<string, { newest: Recording; recordings: Recording[] }>();
+			const sports = new Map<
+				string,
+				{ newest: RecordingSummary; recordings: RecordingSummary[] }
+			>();
 			for (const recording of records) {
 				const sport = sportId(recording.sport);
 				const group = sports.get(sport);
@@ -88,7 +92,7 @@ export const readCoachingPlanningHistory =
 				);
 				const longest = longestDurations.length ? Math.max(...longestDurations) : null;
 				// The newest calibration actually used on a saved ride; null when no ride carried one.
-				let ftpSource: Recording | null = null;
+				let ftpSource: RecordingSummary | null = null;
 				for (const recording of group.recordings) {
 					if (
 						(recording.thresholds?.ftp ?? 0) > 0 &&
@@ -99,7 +103,7 @@ export const readCoachingPlanningHistory =
 				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
 				const pace = paceInEffect(entries, group.recordings, sport, now);
 				// Only the legacy power-based history has a known default method.
-				const method = (recording: Recording): LoadStrategy =>
+				const method = (recording: RecordingSummary): LoadStrategy =>
 					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 				const tssByMethod = new Map<LoadStrategy, number[]>();
 				for (const recording of recent) {
@@ -168,7 +172,7 @@ export const readCoachingPlanningHistory =
 	};
 
 /** Simulations and undated activities prove nothing about a dated training history. */
-function dated(recording: Recording): boolean {
+function dated(recording: RecordingSummary): boolean {
 	return (
 		!recording.simulated &&
 		typeof recording.recordedAt === 'number' &&
@@ -202,7 +206,7 @@ function sufficiencyOf(
  */
 function paceInEffect(
 	entries: readonly ThresholdEntry[],
-	recordings: readonly Recording[],
+	recordings: readonly RecordingSummary[],
 	sport: string,
 	asOf: number
 ): { seconds: number | null; source: CoachingPlanningHistoryDto['thresholdPaceSource'] } {
@@ -214,7 +218,7 @@ function paceInEffect(
 		const source = entry?.paceOrigin === 'estimate' ? 'estimated' : 'entered';
 		return { seconds: resolved.thresholds.paceSeconds, source };
 	}
-	let newest: Recording | null = null;
+	let newest: RecordingSummary | null = null;
 	for (const recording of recordings)
 		if (
 			(recording.thresholds?.paceSeconds ?? 0) > 0 &&
@@ -234,7 +238,7 @@ function sumPerWeek(values: readonly number[]): number | null {
 }
 
 /** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
-function validMeasurements(recording: Recording) {
+function validMeasurements(recording: RecordingSummary) {
 	return (
 		Number.isFinite(recording.durationMinutes ?? 0) &&
 		(recording.durationMinutes ?? 0) >= 0 &&

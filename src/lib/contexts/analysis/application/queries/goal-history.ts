@@ -14,7 +14,7 @@ import {
 	isValidCalendarDay
 } from '$lib/shared-kernel/calendar-core';
 import type { RecordingRepository } from '../../domain/ports';
-import type { Recording } from '../../domain/model';
+import type { RecordingSummary } from '../../domain/recording-summary';
 
 /**
  * Public query behind Coaching's GoalHistoryReader ACL (GB 2.1).
@@ -59,7 +59,7 @@ export const readGoalHistory =
 			if (!isValidCalendarDay(asOfDay)) {
 				return err(`Invalid assessment day: ${asOfDay}`);
 			}
-			const records = (await repository.list()).filter(dated);
+			const records = (await repository.summaries()).filter(dated);
 			for (const recording of records) {
 				if (!validMeasurements(recording)) {
 					return err(`Recording ${recording.id} contains invalid goal-history measurements.`);
@@ -73,7 +73,7 @@ export const readGoalHistory =
 				calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1, timeZone), timeZone) - 1;
 
 			// Group recordings by sport, then by load method within the window.
-			const sports = new Map<string, Recording[]>();
+			const sports = new Map<string, RecordingSummary[]>();
 			for (const recording of records) {
 				const recordedAt = recording.recordedAt!;
 				if (recordedAt < windowStartEpoch || recordedAt > windowEndEpoch) continue;
@@ -88,11 +88,11 @@ export const readGoalHistory =
 				const descriptor = getSport(sport, registry);
 				if (!descriptor.ok) return descriptor;
 
-				const method = (recording: Recording): LoadStrategy =>
+				const method = (recording: RecordingSummary): LoadStrategy =>
 					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 
 				// Group by load method within this sport.
-				const byMethod = new Map<LoadStrategy, Recording[]>();
+				const byMethod = new Map<LoadStrategy, RecordingSummary[]>();
 				for (const recording of sportRecords) {
 					const m = method(recording);
 					const group = byMethod.get(m);
@@ -149,7 +149,7 @@ export const readGoalHistory =
 	};
 
 /** Simulations and undated activities prove nothing about a dated training history. */
-function dated(recording: Recording): boolean {
+function dated(recording: RecordingSummary): boolean {
 	return (
 		!recording.simulated &&
 		typeof recording.recordedAt === 'number' &&
@@ -158,7 +158,7 @@ function dated(recording: Recording): boolean {
 }
 
 /** Count distinct ISO weeks (year-week) with at least one activity, in local time. */
-function countActiveWeeks(recordings: readonly Recording[], timeZone: string): number {
+function countActiveWeeks(recordings: readonly RecordingSummary[], timeZone: string): number {
 	const weeks = new Set<string>();
 	for (const recording of recordings) {
 		const day = epochToCalendarDay(recording.recordedAt!, timeZone);
@@ -178,7 +178,7 @@ function isoWeek(date: Date): string {
 }
 
 /** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
-function validMeasurements(recording: Recording): boolean {
+function validMeasurements(recording: RecordingSummary): boolean {
 	return (
 		Number.isFinite(recording.durationMinutes ?? 0) &&
 		(recording.durationMinutes ?? 0) >= 0 &&

@@ -4,6 +4,7 @@ import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn }
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
 import type { ThresholdEntry } from './thresholds';
 import type { MorningReading } from './morning';
+import { summarizeRecording, type RecordingSummary } from './recording-summary';
 import { lapStats } from './activity-streams/laps';
 import { rangeSummary, splits, timeline } from './activity-streams/timeline';
 import { distribution } from './activity-streams/distribution';
@@ -45,6 +46,14 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 	/** Give progress and adaptation queries independent snapshots of the same history. */
 	async list(): Promise<Recording[]> {
 		return structuredClone([...this.recordings.values()]);
+	}
+
+	async summaries(): Promise<RecordingSummary[]> {
+		return (await this.list()).map(summarizeRecording);
+	}
+
+	async many(ids: readonly ID[]): Promise<Recording[]> {
+		return (await this.list()).filter(({ id }) => ids.includes(id));
 	}
 
 	/** The samples a recording was saved with, for the samples reader fake. */
@@ -207,6 +216,10 @@ export class MemoryAnalysisJobRepository implements AnalysisJobRepository {
 
 	async list(): Promise<Result<AnalysisJob[]>> {
 		return ok(structuredClone([...this.jobs.values()]));
+	}
+
+	async unfinished(): Promise<Result<AnalysisJob[]>> {
+		return ok(this.rows().filter((job) => job.state !== 'done'));
 	}
 
 	async sources(): Promise<Result<AnalysisSources>> {

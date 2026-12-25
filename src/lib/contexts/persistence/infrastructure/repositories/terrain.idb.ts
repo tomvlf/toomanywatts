@@ -9,8 +9,10 @@ import type {
 	StoredClimb,
 	StoredNamedClimbAttempt
 } from '../../../analysis/domain/ports';
+import { outlineClimbs } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { storageError } from '../errors';
+import { dropOutlines, rebuildOutlines, storedOutlines } from '../digests';
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
@@ -18,6 +20,14 @@ const listClimbs = sharedRows(
 	'analysis.climbs',
 	() => withTrainingDB((db) => db.getAll('analysis.climbs')) as Promise<StoredClimb[]>
 );
+/** The stored outlines, or made on the spot from the full rows while they are missing. */
+const listOutlines = sharedRows('analysis.climbs', async () => {
+	const stored = await storedOutlines();
+	if (stored) return stored;
+	const rows = await listClimbs();
+	void rebuildOutlines();
+	return outlineClimbs(rows);
+});
 const listNamedAttempts = sharedRows(
 	'analysis.namedAttempts',
 	() =>
@@ -31,6 +41,7 @@ export function climbRepository(): ClimbRepository {
 	return {
 		/** All stored climbs for the climbs page and CSV export. */
 		list: listClimbs,
+		outlines: listOutlines,
 		/** Look up one climb row; a missing ID stays undefined. */
 		get: (id) => withTrainingDB((db) => db.get('analysis.climbs', id)),
 		/** Through the group index; a climb from before groups is its own group. */
@@ -55,8 +66,9 @@ export function climbRepository(): ClimbRepository {
 			try {
 				await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction('analysis.climbs', 'readwrite');
-						const old = await tx.store.index('trackId').getAllKeys(trackId);
+						const tx = db.transaction(['analysis.climbs', 'analysis.digests'], 'readwrite');
+						const store = tx.objectStore('analysis.climbs');
+						const old = await store.index('trackId').getAllKeys(trackId);
 						const redirects = new Map(merges.map(({ from, to }) => [from, to]));
 						const resolve = (group: string) => {
 							const seen = new Set<string>();
@@ -69,8 +81,8 @@ export function climbRepository(): ClimbRepository {
 						};
 						const updates = new Map<string, StoredClimb>();
 						for (const { from } of merges) {
-							const members = await tx.store.index('groupId').getAll(from);
-							const legacy = await tx.store.get(from);
+							const members = await store.index('groupId').getAll(from);
+							const legacy = await store.get(from);
 							if (legacy && legacy.groupId == null) members.push(legacy);
 							for (const member of members) {
 								if (member.trackId === trackId) continue;
@@ -81,9 +93,11 @@ export function climbRepository(): ClimbRepository {
 						}
 						await Promise.all([
 							tx.done,
-							...old.map((id) => tx.store.delete(id)),
-							...[...updates.values()].map((climb) => tx.store.put(climb)),
-							...climbs.map((climb) => tx.store.put({ ...climb }))
+							...old.map((id) => store.delete(id)),
+							...[...updates.values()].map((climb) => store.put(climb)),
+							...climbs.map((climb) => store.put({ ...climb })),
+							// A flat ride changes no climb, so the outlines still hold.
+							...(old.length || updates.size || climbs.length ? [dropOutlines(tx)] : [])
 						]);
 					})
 				);

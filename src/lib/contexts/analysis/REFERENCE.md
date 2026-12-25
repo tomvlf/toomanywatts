@@ -63,7 +63,9 @@ section for the feature you are changing.
   ledger is partial. Recordings and tracks themselves are never changed. A cockpit save is analyzed
   while saving and carries a current analysis marker; on SessionSaved the queue adopts
   it as done, so only its track runs. Coaching is rechecked once per run, and only when
-  recordings changed. Pages read stored results only. A backlog stays cheap per job:
+  recordings changed. Pages read stored results only: lists, load and history from
+  `summaries()`, which have no curves; an estimate reads in full just the activities of its
+  own window (`fullBetween`). Only the CSV export reads every stored climb path. A backlog stays cheap per job:
   the performance and terrain workers are each kept across consecutive jobs and closed
   after 15 s idle (a crash closes them; the next job starts a new one). The terrain
   worker holds the known segments (geometry only): before each job only segment IDs are
