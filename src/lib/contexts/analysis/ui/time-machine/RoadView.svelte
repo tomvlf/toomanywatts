@@ -119,7 +119,7 @@
 			<Shapes shapes={scene.flag} />
 			<Shapes shapes={scene.fore} />
 			{#each riders as { who, r, at } (who)}
-				<g class={who} transform="translate({at[0]} {at[1]})">
+				<g class={`rider ${who}`} transform="translate({at[0]} {at[1]})">
 					<circle class="ring" r={r + 3} />
 					<circle {r} />
 					<g transform="translate({-r * 0.68} {-r * 0.68})">
