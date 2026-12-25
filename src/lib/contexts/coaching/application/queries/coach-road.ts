@@ -140,7 +140,7 @@ export type RoadOverview = Readonly<{
 	weeks: readonly RoadWeek[];
 	/** Index of the current week, or null before start / after end. */
 	current: number | null;
-	/** Where today is on the road: current + 1 + (dayIndex - 3) / 7. */
+	/** Where today is on the road: current + 1 + (dayIndex - 3) / 7, at least 1. */
 	now: number;
 	/** False before the plan starts. */
 	started: boolean;
@@ -288,7 +288,8 @@ export function buildRoadOverview(input: {
 		const week = roadWeeks[current];
 		const dayIndex = week.days.findIndex((d) => d.today);
 		const daysInWeek = week.days.length;
-		now = current + 1 + (dayIndex - (daysInWeek - 1) / 2) / 7;
+		// The road starts at 1, so the first days of week 1 stand there too.
+		now = Math.max(1, current + 1 + (dayIndex - (daysInWeek - 1) / 2) / 7);
 		started = true;
 	} else if (today < roadWeeks[0]?.startDate) {
 		now = 1;
