@@ -23,11 +23,11 @@ A font is data the app ships unchanged, not code it links to. Fonts may use the 
 License (OFL-1.1), which allows bundling with any software as long as the license travels along; it
 does in `static/licenses.txt`. Fonts are self-hosted, never loaded from a font service.
 
-| Source                                                    | Pinned release / commit                  | What is used                                                                         | License                                                             |
-| --------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [usted/Albert-Sans](https://github.com/usted/Albert-Sans) | `@fontsource-variable/albert-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the activity page only | [OFL-1.1](https://github.com/usted/Albert-Sans/blob/master/OFL.txt) |
-| [naipefoundry/gabarito](https://github.com/naipefoundry/gabarito) | `@fontsource-variable/gabarito@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the ride cockpit only | [OFL-1.1](https://github.com/naipefoundry/gabarito/blob/main/OFL.txt) |
-| [hans-thiessen/Rethink-Sans](https://github.com/hans-thiessen/Rethink-Sans) | `@fontsource-variable/rethink-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the library page only | [OFL-1.1](https://openfontlicense.org) |
+| Source                                                                      | Pinned release / commit                   | What is used                                                                         | License                                                               |
+| --------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| [usted/Albert-Sans](https://github.com/usted/Albert-Sans)                   | `@fontsource-variable/albert-sans@5.3.1`  | Latin and Latin Extended variable WOFF2 files, unchanged, for the activity page only | [OFL-1.1](https://github.com/usted/Albert-Sans/blob/master/OFL.txt)   |
+| [naipefoundry/gabarito](https://github.com/naipefoundry/gabarito)           | `@fontsource-variable/gabarito@5.3.1`     | Latin and Latin Extended variable WOFF2 files, unchanged, for the ride cockpit only  | [OFL-1.1](https://github.com/naipefoundry/gabarito/blob/main/OFL.txt) |
+| [hans-thiessen/Rethink-Sans](https://github.com/hans-thiessen/Rethink-Sans) | `@fontsource-variable/rethink-sans@5.3.1` | Latin and Latin Extended variable WOFF2 files, unchanged, for the library page only  | [OFL-1.1](https://openfontlicense.org)                                |
 
 ## Workout library and schema
 
@@ -80,10 +80,11 @@ The coaching context records its own provenance in
 
 ## Data sources
 
-| Source                                                                                                 | Pinned release / commit              | What is used                                                                                                    | License                                                   |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [CycleTrip European Road Cycling Climbs Dataset](https://github.com/cycletrip/european-climbs-dataset) | `02251d7`, v1.0.0                    | Licensed climb names, variants, published stats and 200 m foot-to-top geometry; imported into per-country packs | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright)                                               | Belgian and Sault maintainer exports | Curated Belgian foot-to-top geometry and Sault additions; no proprietary climb catalogue is used                | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/)    |
+| Source                                                                                                 | Pinned release / commit              | What is used                                                                                                    | License                                                                                          |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [CycleTrip European Road Cycling Climbs Dataset](https://github.com/cycletrip/european-climbs-dataset) | `02251d7`, v1.0.0                    | Licensed climb names, variants, published stats and 200 m foot-to-top geometry; imported into per-country packs | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)                                        |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright)                                               | Belgian and Sault maintainer exports | Curated Belgian foot-to-top geometry and Sault additions; no proprietary climb catalogue is used                | [ODbL-1.0](https://opendatacommons.org/licenses/odbl/)                                           |
+| [Digitaal Hoogtemodel Vlaanderen II](https://www.vlaanderen.be/digitaal-vlaanderen)                    | DTM 1 m, read 2026-12-25             | Foot and top heights of the Flemish named climbs, from which their gain and average grade follow                | [Modellicentie gratis hergebruik Vlaanderen v1.0](https://www.vlaanderen.be/digitaal-vlaanderen) |
 
 ## Dependency licenses
 

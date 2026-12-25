@@ -218,6 +218,15 @@ section for the feature you are changing.
   that history takes about an eighth of the time with the same passes. A detected climb takes the name
   of the pass closest to it in extent, so a full Muur is not labelled as its upper section, and
   its page shows the same group name as the overview. Only named jobs requeue.
+- Named-analysis release 9 adds 194 climbs in and around Flanders, only climbs known by name.
+  `data/climbs/flanders-roads.source.json` holds one record per climb: the source of the
+  name, the OSM ways in riding order, foot, top, their heights in the official Flemish 1 m
+  elevation model, the published figures and what proves the road (`figures`, `street` or
+  `article`). It also lists the climbs left out and why. Published figures only check a road;
+  shuffled between climbs, length and gain agree by chance about half the time, so the summit
+  height is the check that counts. `scripts/import-flanders-climbs.mjs` rebuilds the entries
+  (`--heights` rereads the heights). Checkpoints sit every 30 m, also on straights, so the
+  missed share is a share of the road. Only named jobs requeue.
 - "Name this climb" (plan step 6.1) names a detected climb's group with the athlete's own
   name, for local hills no catalog knows. One row per group in the backed-up store
   `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was

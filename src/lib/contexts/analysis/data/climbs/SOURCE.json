@@ -458,5 +458,14 @@
 		"incompleteReference": "Col de Morbieux-south begins approximately 73 m beyond the existing mandatory foot. It is not a completion of that full canonical approach, and no extra shorter duplicate or fabricated match is added.",
 		"tests": "fixtures/extra-collection-tracks.json and fixtures/next-collection-tracks.json contain unsimplified contributor reference positions, with original Kakertsweg elevations retained only for the uphill-direction regression. Tests cover canonical reuse, same-name variants, partial-vs-full scope, reverse rejection and the direction correction. Full local source checks additionally reject a GPS gap at half the path distance, not just half the vertex count.",
 		"scope": "Contributor-supplied licensed reference geometry, not independently verified public-road geometry and never imported athlete ride history. Raw file metadata, timestamps and sensors are not redistributed."
+	},
+	"flandersExpansion": {
+		"license": "ODbL-1.0",
+		"attribution": "OpenStreetMap contributors",
+		"names": "Dutch Wikipedia articles, race organisers and climb pages; one source per climb",
+		"heights": "Digitaal Hoogtemodel Vlaanderen II, DTM 1 m (Digitaal Vlaanderen), modellicentie voor gratis hergebruik Vlaanderen v1.0. Climbs with an end outside the model have no heights.",
+		"climbs": 194,
+		"records": "flanders-roads.source.json in the source repository holds the name source, road ways, foot, top, heights and check for every climb",
+		"script": "scripts/import-flanders-climbs.mjs"
 	}
 }
