@@ -9,6 +9,7 @@ import type {
 } from '../../../domain/ports';
 import type { StoredNamedClimbAttempt } from '../../../domain/terrain/namedRows';
 import { namedCatalogBBox } from '../../../domain/terrain/namedCatalog';
+import { climbsNearRide } from '../../../domain/terrain/namedClimbs';
 import { flattenTrack } from './AnalyzeTrackTerrain';
 
 /** Match one saved track against same-origin catalog geometry and replace its named attempts. */
@@ -39,9 +40,11 @@ export function MatchNamedClimbs(deps: {
 		const catalog = await deps.catalog.forTrack(box);
 		if (!catalog.ok) return catalog;
 
+		// A pack covers a country: most rides pass near none of its climbs, and need no worker.
+		const near = climbsNearRide(points, catalog.value);
 		const entries = new Map<string, NamedClimbCatalogEntry>();
-		for (const entry of catalog.value) entries.set(entry.id, entry);
-		const matched = await deps.compute(points, catalog.value);
+		for (const entry of near) entries.set(entry.id, entry);
+		const matched = near.length ? await deps.compute(points, near) : ok([]);
 		if (!matched.ok) return matched;
 
 		const rows: StoredNamedClimbAttempt[] = matched.value.flatMap((attempt) => {
