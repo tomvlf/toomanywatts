@@ -13,6 +13,8 @@ declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];
 };
 const assets = 'tmw-assets-v1';
+/** A path naming a file, or the container's health check: never an app route. */
+const isFile = (url: URL) => /\.[^/]+$|^\/healthz$/.test(url.pathname);
 const allowed = (url: URL) =>
 	url.origin === self.location.origin &&
 	/^\/(_app\/immutable\/|icons\/|manifest\.webmanifest$)/.test(url.pathname) &&
@@ -24,14 +26,16 @@ registerRoute(
 		url.origin === self.location.origin &&
 		!url.pathname.startsWith('/api/'),
 	async ({ request, url }) => {
+		// The installed version answers at once: every file it needs is precached beside it, and
+		// on a weak signal the network would only add a blank screen. A new version still waits
+		// for the update prompt. Pages with a file of their own (privacy, licenses) keep it.
+		const stored =
+			(await matchPrecache(url.pathname)) ?? (isFile(url) ? undefined : await matchPrecache('/'));
+		if (stored) return stored;
 		try {
 			return await fetch(request);
 		} catch {
-			// Offline, the license texts Settings links to open as themselves; routes get the app.
-			const licenses = url.pathname.endsWith('/licenses.txt')
-				? await matchPrecache(url.pathname)
-				: undefined;
-			return licenses ?? (await matchPrecache('/')) ?? Response.error();
+			return (await matchPrecache('/')) ?? Response.error();
 		}
 	}
 );
@@ -103,8 +107,9 @@ self.addEventListener('activate', (event) =>
 			// The runtime cache only ever holds build-current assets: drop entries the precache
 			// manifest does not know, so old hashed chunks do not accumulate until quota.
 			const keep = new Set(
-				manifest.map((entry) =>
-					new URL(typeof entry === 'string' ? entry : entry.url, self.location.origin).pathname
+				manifest.map(
+					(entry) =>
+						new URL(typeof entry === 'string' ? entry : entry.url, self.location.origin).pathname
 				)
 			);
 			const runtime = await caches.open(assets);

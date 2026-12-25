@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../e2e/settings-panel';
 import { closeOptions, openOptions } from '../e2e/ride';
@@ -324,4 +326,39 @@ test('the record typeface loads offline', async ({ page, context }) => {
 	expect(fonts.count).toBeGreaterThan(0);
 	expect(fonts.statuses).toContain('loaded');
 	expect(fonts.statuses).not.toContain('error');
+});
+
+test('a slow server does not delay an installed app, and file pages stay themselves', async ({
+	page,
+	baseURL
+}) => {
+	// The same app behind a server that starts to answer late, as on a weak signal.
+	let delay = 0;
+	const slow = createServer((incoming, response) => {
+		setTimeout(() => {
+			const target = new URL(incoming.url ?? '/', baseURL);
+			request(target, (answer) => {
+				response.writeHead(answer.statusCode ?? 502, answer.headers);
+				answer.pipe(response);
+			})
+				.on('error', () => response.destroy())
+				.end();
+		}, delay);
+	});
+	await new Promise<void>((resolve) => slow.listen(0, resolve));
+	const origin = `http://localhost:${(slow.address() as AddressInfo).port}`;
+	try {
+		await page.goto(`${origin}/`);
+		await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+		delay = 20_000;
+		await page.goto(`${origin}/calendar`, { timeout: 10_000 });
+		await expect(page.locator('main h1')).toBeVisible({ timeout: 5_000 });
+		await page.goto(`${origin}/privacy`, { timeout: 10_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toContainText(/privacy/i);
+		await page.goto(`${origin}/licenses.txt`, { timeout: 10_000 });
+		await expect(page.locator('pre')).toContainText('License');
+	} finally {
+		slow.closeAllConnections();
+		slow.close();
+	}
 });

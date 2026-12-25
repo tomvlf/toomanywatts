@@ -75,6 +75,10 @@ other tab hears that its version was replaced (a controller change after the fir
 it says "Reload to finish the update", drops its stale Apply update, and loads its next page
 whole, because its route code may be gone from the device. It never reloads on its own.
 
+Opening a page: once installed, the service worker answers navigations with its own precached
+HTML, so a weak signal never delays a page; the server is asked only for files the app does not
+hold. The installed version therefore stays until the athlete applies the update.
+
 Failures: `pwa:error` is only for offline support (registration, precache, update). Background
 work after a committed change (analysis, FTP estimates, coaching checks) reports
 `BackgroundTaskFailed` instead; the layout lists up to three distinct causes, says the saved data
