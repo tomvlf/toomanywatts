@@ -16,6 +16,7 @@ import type {
 	SegmentRepository,
 	HeatmapOverviewRepository,
 	AnalysisJobRepository,
+	AnalysisSettled,
 	RecordingAnalysisWriter,
 	RecordingSamplesReader
 } from './contexts/analysis/domain/ports';
@@ -268,6 +269,8 @@ export type AnalysisJobRepositories = Readonly<{
 	writer: RecordingAnalysisWriter;
 	/** Samples live apart from recording rows; only analysis reads them. */
 	samples: RecordingSamplesReader;
+	/** Lets a start with nothing new skip comparing every activity with its jobs. */
+	settled?: AnalysisSettled;
 }>;
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
 export type TerrainRepositories = Readonly<{
@@ -802,6 +805,7 @@ async function compose() {
 	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
 	const analysisQueue = RunAnalysisQueue({
 		jobs: bindings.analysisJobs.jobs,
+		settled: bindings.analysisJobs.settled,
 		recordings: bindings.recordingRepository,
 		run: {
 			performance: AnalyzeRecording({
@@ -1032,7 +1036,7 @@ async function compose() {
 	// recalculation dropped it) is prepared in the background instead of on the page.
 	const startup = () => {
 		void analysisQueue
-			.kick()
+			.start()
 			.then(async () => {
 				const maps = await terrain.heatmapOverviews.sports();
 				if (maps.ok && !heatmapsPrepared(maps.value)) heatmapRefresh.request();

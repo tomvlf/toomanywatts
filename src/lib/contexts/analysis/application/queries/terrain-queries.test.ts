@@ -672,3 +672,39 @@ describe('getRideClimbs', () => {
 		expect(await read('today')).toEqual({ ok: false, error: 'closed' });
 	});
 });
+
+it('reads one climb and one ride without every stored climb, faint ones included', async () => {
+	const repository = memoryClimbRepository([
+		{ ...climb('full', 'old'), groupId: 'hill', elapsedMs: 200_000 },
+		// Two rides over the hill were measured faintly; the bump never was in full.
+		{ ...climb('faint', 'today'), groupId: 'hill', faint: true, elapsedMs: 180_000 },
+		{ ...climb('bump', 'today'), groupId: 'bump', faint: true, startIdx: 60, endIdx: 80 },
+		{ ...climb('next', 'today'), groupId: 'next', startIdx: 90, endIdx: 120 }
+	]);
+	const climbs = {
+		...repository,
+		list: async () => {
+			throw Error('read every climb');
+		}
+	};
+	const ride = await getRideClimbs({
+		climbs,
+		trackStarts: { starts: async () => ok(new Map([['old', 1] as const, ['today', 2] as const])) }
+	})('today');
+	if (!ride.ok) throw Error(ride.error);
+	// The bump is neither listed nor counted in the made-up names.
+	expect(ride.value.map(({ id, name }) => [id, name])).toEqual([
+		['faint', 'Climb 1'],
+		['next', 'Climb 2']
+	]);
+	expect(ride.value[0].previous).toMatchObject({ durationMs: 200_000 });
+	const detail = await getClimb({ climbs, tracks: memoryTrackRepository([]) })('faint');
+	expect(detail).toMatchObject({ ok: true, value: { timesClimbed: 2, bestTimeMs: 180_000 } });
+	const attempts = await getClimbAttempts({
+		climbs,
+		tracks: memoryTrackRepository([]),
+		recordings: new MemoryRecordingRepository([]),
+		samples: memoryRecordingSamples(new MemoryRecordingRepository([]))
+	})('faint');
+	expect(attempts.ok && attempts.value).toHaveLength(2);
+});

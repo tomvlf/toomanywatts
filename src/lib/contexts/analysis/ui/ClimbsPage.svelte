@@ -89,15 +89,18 @@
 		}
 	}
 
+	let opened: Promise<void> | undefined;
 	$effect(() => {
 		// Read every field now, so editing any one of them, or new results, reruns this.
 		const filter = toClimbFilter(filters);
 		void reloads;
-		void refresh(filter);
+		const read = refresh(filter);
+		opened ??= read;
 	});
 
 	onMount(() => {
-		void readPending();
+		// The notice reads every job, so it waits until the climbs are on screen.
+		void opened?.then(readPending);
 		return bus.on('AnalysisQueueDrained', ({ analyzed }) => {
 			void readPending();
 			if (analyzed) reloads += 1;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
 	openDB,
+	unwrap,
 	type DBSchema,
 	type IDBPDatabase,
 	type IDBPTransaction,
@@ -32,6 +33,8 @@ import type { StoredRoute, StoredTrack } from '../../outdoor/domain/ports';
 import type { TrackPoint } from '../../outdoor/application/dto';
 import type { Observation } from '../../analysis/application/dto';
 import type { RideCheckpoint } from '../../riding/domain/ports';
+import './analysis-settled.local';
+import { announceWrite, watchWrites } from './store-writes';
 import {
 	migrationsStore,
 	snapshotsStore,
@@ -230,6 +233,7 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 				if (connection) forgetShared(connection);
 			}
 		});
+		watchWrites(unwrap(connection));
 		return connection;
 	} catch (error) {
 		throw upgradeError ?? error;
@@ -250,7 +254,10 @@ export function onUpgradeBlocked(listener: () => void): () => void {
 type SharedConnection = { db?: IDBPDatabase<Schema>; ready: Promise<IDBPDatabase<Schema>> };
 let shared: SharedConnection | undefined;
 function forgetShared(db: IDBPDatabase<Schema>) {
-	if (shared?.db === db) shared = undefined;
+	if (shared?.db !== db) return;
+	shared = undefined;
+	// Another tab may be replacing or deleting the database.
+	announceWrite(null);
 }
 function sharedTrainingDB(): Promise<IDBPDatabase<Schema>> {
 	if (!shared) {

@@ -15,6 +15,7 @@ import type {
 	ActivityStreamsInput,
 	ActivityStreamsPort,
 	AnalysisJobRepository,
+	AnalysisSettled,
 	RecordingAnalysisWriter,
 	RecordingSamplesReader,
 	RecordingCoverageRepository,
@@ -168,6 +169,28 @@ export class MemoryThresholdHistoryRepository implements ThresholdHistoryReposit
 
 	async remove(id: ID): Promise<Result<boolean>> {
 		return ok(this.entries.delete(id));
+	}
+}
+
+/** In-memory settled state; `wrote` plays a write to an activity, a track or a job. */
+export class MemoryAnalysisSettled implements AnalysisSettled {
+	private settled: string | null = null;
+	private writes = 0;
+
+	async holds(version: string): Promise<boolean> {
+		return this.settled === version;
+	}
+
+	watch(): (version: string) => Promise<void> {
+		const before = this.writes;
+		return async (version) => {
+			if (before === this.writes) this.settled = version;
+		};
+	}
+
+	wrote(): void {
+		this.writes++;
+		this.settled = null;
 	}
 }
 

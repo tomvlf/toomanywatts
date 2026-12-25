@@ -37,6 +37,17 @@ export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/na
 export type RecordingRepository = Reader<Recording>;
 export type { StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
 export type { AnalysisJob } from './jobs';
+
+/**
+ * Remembers across app starts that background analysis had nothing left to do, so a start
+ * need not compare every activity with its jobs. Any write to an activity, a track or a job
+ * ends that state. `version` names the analysis code that settled it.
+ */
+export interface AnalysisSettled {
+	holds(version: string): Promise<boolean>;
+	/** Call before looking for work; the result remembers the state unless a write came since. */
+	watch(): (version: string) => Promise<void>;
+}
 export type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
 /** Id builders shared with the storage adapter, so keys can never drift. */
 export { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
@@ -104,6 +115,10 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {
+	/** Every ascent of one climb group, without reading the other climbs. */
+	inGroup(groupId: ID): Promise<StoredClimb[]>;
+	/** Every climb on these tracks, without reading the other tracks' climbs. */
+	ofTracks(trackIds: readonly ID[]): Promise<StoredClimb[]>;
 	/** Every stored climb's ID, read without the climbs' paths. */
 	ids(): Promise<ID[]>;
 	/** Replace every climb row of one track in one batched write; an empty list clears them. */
@@ -227,6 +242,12 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 		},
 		async get(id) {
 			return stored.find((row) => row.id === id);
+		},
+		async inGroup(groupId) {
+			return stored.filter((row) => (row.groupId ?? row.id) === groupId);
+		},
+		async ofTracks(trackIds) {
+			return stored.filter((row) => trackIds.includes(row.trackId));
 		},
 		async ids() {
 			return stored.map((row) => row.id);

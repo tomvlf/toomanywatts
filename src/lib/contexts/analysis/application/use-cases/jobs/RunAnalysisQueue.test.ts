@@ -2,7 +2,11 @@
 import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok, type ID } from '$lib/shared-kernel/types';
-import { MemoryAnalysisJobRepository, MemoryRecordingRepository } from '../../../domain/memory';
+import {
+	MemoryAnalysisJobRepository,
+	MemoryAnalysisSettled,
+	MemoryRecordingRepository
+} from '../../../domain/memory';
 import type { Recording } from '../../../domain/model';
 import {
 	ANALYSIS_VERSION,
@@ -269,4 +273,50 @@ it('requeues nothing when preparing fails, and still resumes the queue', async (
 		ok({ performance: 1, terrain: 0, named: 0 })
 	);
 	await vi.waitFor(() => expect(order).toEqual(['performance:r1']));
+});
+
+it('starts without comparing anything once settled, until something is written or a day passes', async () => {
+	const jobs = new MemoryAnalysisJobRepository(() => ({ performance: [], terrain: [] }));
+	const sources = vi.spyOn(jobs, 'sources');
+	const settled = new MemoryAnalysisSettled();
+	let time = now;
+	const queue = RunAnalysisQueue({
+		jobs,
+		recordings: new MemoryRecordingRepository([]),
+		run: {},
+		clock: { now: () => time },
+		bus: new EventBus(),
+		settled,
+		pauseBetween: async () => {}
+	});
+	await queue.start();
+	await queue.start();
+	expect(sources).toHaveBeenCalledTimes(1);
+	settled.wrote();
+	await queue.start();
+	expect(sources).toHaveBeenCalledTimes(2);
+	time += 86_400_000;
+	await queue.start();
+	expect(sources).toHaveBeenCalledTimes(3);
+	// An import or a save always looks for work.
+	await queue.kick();
+	expect(sources).toHaveBeenCalledTimes(4);
+});
+
+it('checks again on the next start while work is left', async () => {
+	const jobs = new MemoryAnalysisJobRepository(() => ({ performance: ['r1'], terrain: [] }));
+	const settled = new MemoryAnalysisSettled();
+	const run = vi.fn<JobRunner>(async () => ok('deferred'));
+	const queue = RunAnalysisQueue({
+		jobs,
+		recordings: new MemoryRecordingRepository([]),
+		run: { performance: run },
+		clock: fixedClock(now),
+		bus: new EventBus(),
+		settled,
+		pauseBetween: async () => {}
+	});
+	await queue.start();
+	await queue.start();
+	expect(run).toHaveBeenCalledTimes(2);
 });

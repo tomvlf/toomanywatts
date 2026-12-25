@@ -9,6 +9,7 @@ import type {
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
+import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
 // The coverage store holds a single row under the key the Analysis model fixes.
@@ -52,10 +53,14 @@ export function morningReadingRepository(): MorningReadingRepository {
 	};
 }
 
+const listThresholds = sharedRows('analysis.thresholds', () =>
+	withTrainingDB((db) => db.getAll('analysis.thresholds'))
+);
+
 /** Store dated threshold calibrations; a same-sport, same-date save replaces the entry. */
 export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 	return {
-		list: () => withTrainingDB((db) => db.getAll('analysis.thresholds')),
+		list: listThresholds,
 		get: (id) => withTrainingDB((db) => db.get('analysis.thresholds', id)),
 		async save(entry) {
 			try {

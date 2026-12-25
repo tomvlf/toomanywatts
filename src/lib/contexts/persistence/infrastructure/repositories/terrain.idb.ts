@@ -11,15 +11,43 @@ import type {
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { storageError } from '../errors';
+import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
+
+const listClimbs = sharedRows(
+	'analysis.climbs',
+	() => withTrainingDB((db) => db.getAll('analysis.climbs')) as Promise<StoredClimb[]>
+);
+const listNamedAttempts = sharedRows(
+	'analysis.namedAttempts',
+	() =>
+		withTrainingDB((db) => db.getAll('analysis.namedAttempts')) as Promise<
+			StoredNamedClimbAttempt[]
+		>
+);
 
 /** Persisted climb rows of every analyzed track, keyed by ID with a per-track index. */
 export function climbRepository(): ClimbRepository {
 	return {
 		/** All stored climbs for the climbs page and CSV export. */
-		list: () => withTrainingDB((db) => db.getAll('analysis.climbs') as Promise<StoredClimb[]>),
+		list: listClimbs,
 		/** Look up one climb row; a missing ID stays undefined. */
 		get: (id) => withTrainingDB((db) => db.get('analysis.climbs', id)),
+		/** Through the group index; a climb from before groups is its own group. */
+		inGroup: (groupId) =>
+			withTrainingDB(async (db) => {
+				const store = db.transaction('analysis.climbs').store;
+				const [members, first] = await Promise.all([
+					store.index('groupId').getAll(groupId),
+					store.get(groupId)
+				]);
+				return first && first.groupId == null ? [first, ...members] : members;
+			}),
+		ofTracks: (trackIds) =>
+			withTrainingDB(async (db) => {
+				const index = db.transaction('analysis.climbs').store.index('trackId');
+				return (await Promise.all(trackIds.map((id) => index.getAll(id)))).flat();
+			}),
 		/** Keys only: cheap enough to check before every terrain job. */
 		ids: () => withTrainingDB((db) => db.getAllKeys('analysis.climbs')),
 		/** Replace only the named track's rows in one batched write; other tracks stay. */
@@ -100,10 +128,7 @@ export function segmentRepository(): SegmentRepository {
 /** Persisted named-climb attempts, keyed once per catalog climb and track pass. */
 export function namedClimbAttemptRepository(): NamedClimbAttemptRepository {
 	return {
-		list: () =>
-			withTrainingDB(
-				(db) => db.getAll('analysis.namedAttempts') as Promise<StoredNamedClimbAttempt[]>
-			),
+		list: listNamedAttempts,
 		get: (id) => withTrainingDB((db) => db.get('analysis.namedAttempts', id)),
 		async replaceForTrack(trackId, attempts) {
 			try {

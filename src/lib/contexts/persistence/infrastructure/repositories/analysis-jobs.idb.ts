@@ -7,7 +7,12 @@ import type {
 } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { abortTransaction, storageError } from '../errors';
+import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
+
+const listJobs = sharedRows('analysis.jobs', () =>
+	withTrainingDB((db) => db.getAll('analysis.jobs'))
+);
 
 /**
  * Background analysis jobs, plus key-only reads of the recordings and tracks they cover;
@@ -17,7 +22,7 @@ export function analysisJobRepository(): AnalysisJobRepository {
 	return {
 		async list() {
 			try {
-				return ok(await withTrainingDB((db) => db.getAll('analysis.jobs')));
+				return ok(await listJobs());
 			} catch (error) {
 				return storageError('Reading the analysis queue', error);
 			}

@@ -269,6 +269,34 @@ function groupClimbs(rows: readonly StoredClimb[]): Map<ID, StoredClimb[]> {
 	return groups;
 }
 
+/**
+ * The measured climbs on these tracks. A faint climb counts when its hill was measured on any
+ * ride, so the groups of faint ones are looked up beyond these tracks.
+ */
+async function measuredOn(climbs: ClimbRepository, trackIds: readonly ID[]) {
+	const rows = await climbs.ofTracks(trackIds);
+	const known = new Set(rows.filter((row) => !row.faint).map(groupOf));
+	const unsure = new Set(rows.map(groupOf).filter((group) => !known.has(group)));
+	const others = await Promise.all([...unsure].map((group) => climbs.inGroup(group)));
+	const hills = new Set(measuredClimbs(others.flat()).map(groupOf));
+	return rows.filter((row) => known.has(groupOf(row)) || hills.has(groupOf(row)));
+}
+
+/**
+ * Every ascent of the groups these climbs belong to, and every climb on the tracks of those
+ * ascents, which the made-up names count along. Reads only those rows, not every climb.
+ */
+async function readGroups(
+	climbs: ClimbRepository,
+	of: readonly StoredClimb[]
+): Promise<{ members: StoredClimb[]; rows: StoredClimb[] }> {
+	const groups = await Promise.all([...new Set(of.map(groupOf))].map((id) => climbs.inGroup(id)));
+	const members = measuredClimbs(groups.flat());
+	for (const climb of of) if (!members.some((row) => row.id === climb.id)) members.push(climb);
+	const tracks = [...new Set(members.map((row) => row.trackId))];
+	return { members, rows: await measuredOn(climbs, tracks) };
+}
+
 /** The shorter of two ascents must be this share of the longer one to compare their times. */
 const COMPARABLE_LENGTH = 0.8;
 
@@ -539,21 +567,14 @@ export const getClimb =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok(null);
-			const [stored, track, namedAttempts, athleteClimbs] = await Promise.all([
-				deps.climbs.list(),
+			const [{ members, rows }, track, namedAttempts, athleteClimbs] = await Promise.all([
+				readGroups(deps.climbs, [climb]),
 				deps.tracks.get(climb.trackId),
 				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
 				readAthleteClimbs(deps.athleteClimbs)
 			]);
-			const climbRows = measuredClimbs(stored);
-			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
-			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			// The group's name, as the overview shows it: another ride may be the one that has it.
-			const resolved = resolveGroupName(
-				members,
-				naming(climbRows, namedAttempts, athleteClimbs),
-				climb
-			);
+			const resolved = resolveGroupName(members, naming(rows, namedAttempts, athleteClimbs), climb);
 			return ok({
 				climb,
 				name: resolved.name,
@@ -595,13 +616,17 @@ export const getRideClimbs =
 	(deps: RideClimbDependencies) =>
 	async (trackId: ID): Promise<Result<readonly RideClimbDto[]>> => {
 		try {
-			const { rows, namedAttempts, athleteClimbs } = await readClimbList(deps);
-			const own = rows.filter((row) => row.trackId === trackId);
+			const own = await measuredOn(deps.climbs, [trackId]);
 			if (!own.length) return ok([]);
-			const starts = await deps.trackStarts.starts();
+			const [{ members: ascents, rows }, starts, namedAttempts, athleteClimbs] = await Promise.all([
+				readGroups(deps.climbs, own),
+				deps.trackStarts.starts(),
+				deps.namedAttempts ? deps.namedAttempts.list() : Promise.resolve([]),
+				readAthleteClimbs(deps.athleteClimbs)
+			]);
 			if (!starts.ok) return starts;
 			const names = naming(rows, namedAttempts, athleteClimbs);
-			const groups = groupClimbs(rows);
+			const groups = groupClimbs(ascents);
 			const startedAt = starts.value.get(trackId);
 			return ok(
 				own
@@ -664,11 +689,11 @@ export const getClimbAttempts =
 		try {
 			const climb = await deps.climbs.get(id);
 			if (!climb) return ok([]);
-			const [climbRows, recordings] = await Promise.all([
-				deps.climbs.list(),
+			const [stored, recordings] = await Promise.all([
+				deps.climbs.inGroup(groupOf(climb)),
 				deps.recordings.list()
 			]);
-			const members = climbRows.filter((row) => groupOf(row) === groupOf(climb));
+			const members = [...stored];
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			const attempts: ClimbAttemptDto[] = [];
 			const tracks = new Map<ID, Track | undefined>();

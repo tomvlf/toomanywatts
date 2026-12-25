@@ -16,6 +16,7 @@ import {
 	namedClimbAttemptRepository,
 	segmentRepository
 } from './repositories/terrain.idb';
+import { analysisSettled } from './analysis-settled.local';
 import { oldHeatmaps } from './repositories/old-heatmaps.idb';
 import { heatmapOverviewRepository } from './repositories/heatmap-overview.idb';
 import {
@@ -47,6 +48,7 @@ export function register(container: Container): void {
 	container.bindAnalysisJobRepositories({
 		jobs: analysisJobRepository(),
 		writer: recordingAnalysisWriter(),
-		samples: recordingSamplesReader()
+		samples: recordingSamplesReader(),
+		settled: analysisSettled()
 	});
 }
