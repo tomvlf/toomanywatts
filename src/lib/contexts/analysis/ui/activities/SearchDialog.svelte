@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
+	import { onMount, untrack } from 'svelte';
 	import { localDay, type ActivityListItemDto } from '../../application/queries/activity-calendar';
 	import {
 		COLUMNS,
@@ -26,21 +26,19 @@
 		search = $bindable(),
 		columns = $bindable(),
 		wide,
-		open = $bindable(false)
+		close
 	}: {
 		items: readonly ActivityListItemDto[];
 		/** Kept by the page, so coming back shows the same results. */
 		search: Search;
 		columns: ColumnKey[];
 		wide: boolean;
-		open?: boolean;
+		close: () => void;
 	} = $props();
 
 	/** Rows shown at a time below 900 px. */
 	const PAGE = 50;
 	let field = $state<HTMLInputElement>();
-	/** The shared sheet's dialog, found through the field; it is what scrolls. */
-	let dialog = $state<HTMLDialogElement | null>(null);
 	let more = $state(untrack(() => activeFilterCount({ ...search.filters, search: '' }) > 0));
 	const filters = $derived(search.filters);
 	const found = $derived(filterActivities(items, filters, localDay));
@@ -66,22 +64,16 @@
 	});
 
 	onMount(() => {
-		dialog = field?.closest('dialog') ?? null;
-		if (!dialog) return;
-		const remember = () => (search = { ...search, top: dialog!.scrollTop });
-		dialog.addEventListener('scroll', remember, { passive: true });
-		return () => dialog?.removeEventListener('scroll', remember);
-	});
-	/** Coming back to the search shows the same place in its results. */
-	$effect(() => {
-		if (!open || !dialog) return;
-		untrack(() => {
-			dialog!.scrollTop = search.top;
-		});
+		const sheet = field?.closest('dialog');
+		if (!sheet) return;
+		sheet.scrollTop = search.top;
+		const scrolled = () => sheet.open && (search = { ...search, top: sheet.scrollTop });
+		sheet.addEventListener('scroll', scrolled, { passive: true });
+		return () => sheet.removeEventListener('scroll', scrolled);
 	});
 </script>
 
-<Sheet title="Search" large bind:open first={() => field}>
+<Sheet title="Search" large open inAddress first={() => field} onclose={close}>
 	<div class="find">
 		<input
 			type="search"
@@ -194,7 +186,13 @@
 		{/if}
 	</div>
 	{#if found.length && wide}
-		<ActivityTable items={found} label="Results" {columns} />
+		<ActivityTable
+			items={found}
+			label="Results"
+			{columns}
+			filters={JSON.stringify(filters)}
+			bind:place={() => search.table, (table) => (search = { ...search, table })}
+		/>
 	{:else if found.length}
 		<ul class="rows" aria-label="Results">
 			{#each rows.slice(0, search.shown) as item (item.id)}
@@ -245,7 +243,7 @@
 	}
 	.filters {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
 		gap: 0.75rem;
 		margin-top: 1rem;
 	}

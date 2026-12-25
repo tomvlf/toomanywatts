@@ -196,7 +196,7 @@
 	th,
 	td {
 		text-align: left;
-		padding: 0.6rem 0.75rem;
+		padding: 0.6rem 0.55rem;
 		border-bottom: 1px solid var(--color-border);
 		white-space: nowrap;
 	}
@@ -237,7 +237,7 @@
 	}
 	.title {
 		white-space: normal;
-		min-width: 16rem;
+		min-width: 15rem;
 	}
 	/* The icon stays on the first line; only a long title wraps, inside its own box. */
 	.titled {

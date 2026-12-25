@@ -43,7 +43,7 @@ test('installable shell stays private and usable offline', async ({ page, contex
 				const url = new URL(request.url);
 				if (
 					url.origin !== location.origin ||
-					!/^\/($|privacy$|licenses\.txt$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest|workouts\/[a-z0-9]+\.json\.gz$|climbs\/(manifest\.json|[a-z]{2}\.json\.gz)$)/.test(
+					!/^\/($|privacy$|licenses\.txt$|_app\/immutable\/|icons\/|bootstrap-|manifest.webmanifest|workouts\/[a-z0-9]+\.json\.gz$|climbs\/(manifest\.json|([a-z]{2}|(map|ground)-[0-9a-f]{8})\.json\.gz)$)/.test(
 						url.pathname
 					)
 				)

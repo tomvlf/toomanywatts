@@ -392,9 +392,117 @@ test('blocks and rail: missing values show -- and partial totals show +', async 
 	]);
 	await page.reload();
 
-	// The summary line and totals should indicate partial data.
-	const totals = page.getByRole('group', { name: 'Period' });
-	// At least one total should have a + indicating missing data.
-	const weekTotal = totals.getByRole('button', { name: /This week/ });
-	await expect(weekTotal).toBeVisible();
+	// The line under the totals says that part of the distance is missing, and so does the sheet.
+	const numbers = page.getByRole('button', { name: /^Numbers/ });
+	await expect(numbers).toContainText('30 km+');
+	await expect(numbers).toContainText('at least 30 km');
+	await numbers.click();
+	await expect(page.getByRole('dialog').getByText('1 not measured').first()).toBeVisible();
+});
+
+/** 260 rides, one a day, of which every 26th has another name. */
+async function seedLongHistory(page: Page) {
+	await page.goto('/activities');
+	await opened(page);
+	const start = (await page.evaluate(noon('2025-01-01'))) as number;
+	await seedRecordings(
+		page,
+		Array.from({ length: 260 }, (_, day) => ({
+			id: `r${day}`,
+			name: day % 26 ? `Loop ${String(day).padStart(3, '0')}` : `Other ${day}`,
+			sport: 'ride',
+			recordedAt: start + day * 86_400_000,
+			durationMinutes: 60,
+			tss: 50
+		}))
+	);
+	await page.reload();
+}
+
+test('Back from an activity restores the search, the order and the place in the table', async ({
+	page
+}) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await seedLongHistory(page);
+	await page.getByRole('button', { name: 'Search' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Search' });
+	await dialog.getByRole('searchbox').fill('loop');
+	const rows = dialog.locator('tbody tr');
+	const title = dialog.getByRole('columnheader', { name: 'Title' });
+	await title.getByRole('button').click();
+	await dialog.getByRole('button', { name: 'Show more (150 left)' }).click();
+	await expect(rows).toHaveCount(200);
+
+	const link = rows.nth(170).getByRole('link');
+	await link.scrollIntoViewIfNeeded();
+	const name = await link.textContent();
+	const before = await dialog.evaluate((element) => element.scrollTop);
+	expect(before).toBeGreaterThan(1000);
+	await link.click();
+	await expect(page).toHaveURL(/\/activity\//);
+	// What the rider typed stays out of the address.
+	await page.goBack();
+	await expect(page).toHaveURL(/\/activities(?!.*loop)/);
+	await expect(dialog.getByRole('searchbox')).toHaveValue('loop');
+	await expect(title).toHaveAttribute('aria-sort', 'ascending');
+	await expect(rows).toHaveCount(200);
+	await expect(link).toHaveText(name!);
+	await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBe(before);
+
+	// Another search starts the table at its first page.
+	await dialog.getByRole('searchbox').fill('');
+	await expect(rows).toHaveCount(100);
+});
+
+test('closing a sheet leaves the page once: Back then goes to the page before it', async ({
+	page
+}) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedLongHistory(page);
+	await page.goto('/settings');
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: 'Activities' })
+		.click();
+	const search = page.getByRole('button', { name: 'Search' });
+	const dialog = page.getByRole('dialog');
+
+	await search.click();
+	await expect(dialog.getByRole('searchbox')).toBeFocused();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(search).toBeFocused();
+
+	// Back closes the sheet and keeps the page.
+	await search.click();
+	await expect(dialog).toBeVisible();
+	await page.goBack();
+	await expect(dialog).toHaveCount(0);
+	await expect(page).toHaveURL(/\/activities/);
+
+	await page.goBack();
+	await expect(page).toHaveURL(/\/settings/);
+});
+
+test('nothing in the Search and Numbers sheets is cut off', async ({ page }) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await seedLongHistory(page);
+	await page.goto('/activities?unit=year&day=2025-06-01');
+	for (const width of [1280, 390, 360]) {
+		await page.setViewportSize({ width, height: 800 });
+		for (const name of ['Search', /^Numbers/]) {
+			await page.getByRole('button', { name }).click();
+			const dialog = page.getByRole('dialog');
+			await expect(dialog).toBeVisible();
+			if (name === 'Search') await dialog.getByRole('button', { name: 'Filters' }).click();
+			await expect
+				.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth))
+				.toBeLessThanOrEqual(0);
+			await page.keyboard.press('Escape');
+			await expect(dialog).toHaveCount(0);
+		}
+	}
 });

@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import type {
 		ActivityListItemDto,
 		CalendarDay
 	} from '../../application/queries/activity-calendar';
-	import Sheet from '$lib/ui/Sheet.svelte';
 	import ActivityRow from './ActivityRow.svelte';
 	import { dayTitle } from './labels';
 
@@ -12,15 +12,15 @@
 	let {
 		day,
 		items,
-		open = $bindable(false)
+		close
 	}: {
 		day: CalendarDay;
 		items: readonly ActivityListItemDto[];
-		open?: boolean;
+		close: () => void;
 	} = $props();
 </script>
 
-<Sheet title={dayTitle(day)} bind:open>
+<Sheet title={dayTitle(day)} open inAddress onclose={close}>
 	<ul>
 		{#each items as item (item.id)}
 			<li><ActivityRow {item} {day} as="day" /></li>

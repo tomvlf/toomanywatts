@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatNumber } from '$lib/shared-kernel/format';
+import { formatTime } from './labels';
 import {
 	activityMinutes,
 	type ActivityListItemDto,
@@ -221,13 +222,6 @@ export const formatKm = (metres: number | null) => (metres === null ? '--' : who
 /** Whole metres of climbing, or `--`. */
 export const formatClimb = (metres: number | null) => (metres === null ? '--' : whole(metres));
 
-/** Days, hours and minutes ("1d 9h 37m", "22h 2m"), or `--` when no time was measured. */
-export function formatSpan(seconds: number | null): string {
-	if (seconds === null) return '--';
-	const minutes = Math.round(seconds / 60);
-	const d = Math.floor(minutes / 1440);
-	const h = Math.floor((minutes % 1440) / 60);
-	const m = minutes % 60;
-	if (d) return `${d}d ${h}h ${m}m`;
-	return h ? `${h}h ${m}m` : `${m}m`;
-}
+/** A time in seconds as the page writes it, or `--` when no time was measured. */
+export const formatSpan = (seconds: number | null) =>
+	formatTime(seconds === null ? null : seconds / 60);

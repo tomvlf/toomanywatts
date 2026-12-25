@@ -1,0 +1,120 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { Attachment } from 'svelte/attachments';
+	import type { AtlasClimb } from '../../../application/dto';
+	import { clock } from '../palette';
+	import Hill from './Hill.svelte';
+	import { factsOf, nameOf } from './words';
+
+	/** Climbs as rows: the hill, the name and the best time; more come as the end comes near. */
+	let {
+		climbs,
+		label,
+		onopen,
+		onpoint
+	}: {
+		climbs: readonly AtlasClimb[];
+		label: string;
+		onopen: (climb: AtlasClimb) => void;
+		/** Pointed at or focused, and null after that. */
+		onpoint?: (climb: AtlasClimb | null) => void;
+	} = $props();
+
+	const PAGE = 40;
+	/** Another list starts at its first page. */
+	let shown = $derived.by(() => {
+		void climbs;
+		return PAGE;
+	});
+	const end: Attachment = (node) => {
+		const observer = new IntersectionObserver(([entry]) => {
+			if (entry.isIntersecting) shown += PAGE;
+		});
+		observer.observe(node);
+		return () => observer.disconnect();
+	};
+</script>
+
+<ul aria-label={label}>
+	{#each climbs.slice(0, shown) as climb (climb.id)}
+		<li>
+			<button
+				type="button"
+				data-climb={climb.id}
+				onclick={() => onopen(climb)}
+				onpointerenter={(event) => event.pointerType === 'mouse' && onpoint?.(climb)}
+				onpointerleave={() => onpoint?.(null)}
+				onfocus={() => onpoint?.(climb)}
+				onblur={() => onpoint?.(null)}
+			>
+				<Hill {climb} />
+				<span>
+					<strong>{nameOf(climb)}</strong>
+					<small>{factsOf(climb)}</small>
+				</span>
+				{#if climb.rides}
+					<b><span class="visually-hidden">Best</span> {clock(climb.bestMs)}</b>
+				{/if}
+			</button>
+		</li>
+	{/each}
+	{#if climbs.length > shown}
+		{#key shown}<li class="end" {@attach end} aria-hidden="true"></li>{/key}
+	{/if}
+</ul>
+
+<style>
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.end {
+		height: 1px;
+	}
+	button {
+		display: grid;
+		grid-template-columns: 64px 1fr auto;
+		align-items: center;
+		gap: 0.9rem;
+		width: 100%;
+		min-height: 68px;
+		padding: 0.25rem 0;
+		border: 0;
+		border-top: 1px solid var(--color-border);
+		border-radius: 0;
+		background: none;
+		color: var(--color-text);
+		font-weight: 500;
+		text-align: start;
+	}
+	li:first-child button {
+		border-top: 0;
+	}
+	button:focus-visible {
+		outline-offset: -3px;
+		border-radius: 12px;
+	}
+	span {
+		min-width: 0;
+	}
+	strong {
+		display: block;
+		font-weight: 650;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
+	}
+	small {
+		display: block;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+		line-height: 1.35;
+	}
+	b {
+		color: var(--color-climbs-ridden);
+		font-size: 1.125rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+</style>

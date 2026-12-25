@@ -1,0 +1,90 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import type { AtlasArea } from '../../../application/dto';
+
+	/** Search, and the places the map flies to: where the athlete rode first. */
+	let {
+		places,
+		place,
+		wide,
+		onsearch,
+		onplace,
+		onmore
+	}: {
+		places: readonly AtlasArea[];
+		/** `everywhere`, an area, or null after the map was moved. */
+		place: string | null;
+		wide: boolean;
+		onsearch: () => void;
+		onplace: (place: string) => void;
+		/** Null when every place has its button. */
+		onmore: (() => void) | null;
+	} = $props();
+</script>
+
+<nav class="places" class:wide aria-label="Places">
+	<button type="button" class="search" aria-label="Search climbs" onclick={onsearch}>
+		<svg
+			viewBox="0 0 24 24"
+			width="22"
+			height="22"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2.4"
+			stroke-linecap="round"
+			aria-hidden="true"
+		>
+			<circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" />
+		</svg>
+	</button>
+	{#each [{ id: 'everywhere', name: 'Everywhere' }, ...places] as { id, name } (id)}
+		<button type="button" aria-pressed={place === id} onclick={() => onplace(id)}>{name}</button>
+	{/each}
+	{#if onmore}<button type="button" aria-haspopup="dialog" onclick={onmore}>
+			More places
+		</button>{/if}
+</nav>
+
+<style>
+	.places {
+		position: absolute;
+		inset: 0.75rem 0 auto;
+		display: flex;
+		gap: 0.5rem;
+		padding: 4px 1.25rem;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	button {
+		flex: none;
+		min-height: 44px;
+		padding: 0 1rem;
+		border: 0;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font-weight: 600;
+	}
+	.search {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		padding: 0;
+	}
+	[aria-pressed='true'] {
+		background: var(--color-text);
+		color: var(--color-surface);
+	}
+	button:focus-visible {
+		outline-width: 3px;
+		outline-offset: 1px;
+	}
+	.wide {
+		left: 25rem;
+		flex-wrap: wrap;
+		padding-inline: 0 1rem;
+		pointer-events: none;
+	}
+	.wide button {
+		pointer-events: auto;
+	}
+</style>

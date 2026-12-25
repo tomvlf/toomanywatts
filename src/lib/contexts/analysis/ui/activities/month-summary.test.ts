@@ -194,10 +194,10 @@ describe('formatting', () => {
 		expect(formatSpan(null)).toBe('--');
 	});
 
-	it('writes spans in days, hours and minutes', () => {
-		expect(formatSpan(45 * 60)).toBe('45m');
-		expect(formatSpan(22 * 3600 + 2 * 60)).toBe('22h 2m');
-		expect(formatSpan(33 * 3600 + 37 * 60)).toBe('1d 9h 37m');
+	it('writes a time in hours and minutes', () => {
+		expect(formatSpan(45 * 60)).toBe('45 min');
+		expect(formatSpan(22 * 3600 + 2 * 60)).toBe('22 h 02');
+		expect(formatSpan(33 * 3600 + 37 * 60)).toBe('33 h 37');
 		expect(formatKm(737_400)).toBe('737');
 	});
 });

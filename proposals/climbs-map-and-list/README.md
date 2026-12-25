@@ -1,6 +1,7 @@
 # Build "Map and list": the climbs page
 
-Status: **planned** on 2026-12-24 against `main` at `e9e0613`. Nothing in the app is built yet.
+Status: **first version built** on 2026-12-25. What is open and what was chosen differently is in
+[the handover](../one-app/handover-phase-4.md).
 Contexts: `analysis` (almost everything), `persistence` (only phase 7). Branch: `analysis/climbs-map-and-list`.
 
 The owner picked prototype 2, "Map and list", from ten. `/climbs` becomes a full-screen map with place buttons on
@@ -499,14 +500,14 @@ then has no area to open on (6.2).
 
 ## 12. Progress
 
-| Phase                | Status      | Commit |
-| -------------------- | ----------- | ------ |
-| 1 Data files         | not started |        |
-| 2 One list of climbs | not started |        |
-| 3 The map            | not started |        |
-| 4 The page           | not started |        |
-| 5 One page, not two  | not started |        |
-| 6 Write it down      | not started |        |
-| 7 Want to ride       | not started |        |
+| Phase                | Status         | Commit |
+| -------------------- | -------------- | ------ |
+| 1 Data files         | heights partly |        |
+| 2 One list of climbs | built, not 2.2 |        |
+| 3 The map            | built          |        |
+| 4 The page           | built          |        |
+| 5 One page, not two  | not started    |        |
+| 6 Write it down      | not started    |        |
+| 7 Want to ride       | not started    |        |
 
 Update this table and the Status line at the top with every phase.

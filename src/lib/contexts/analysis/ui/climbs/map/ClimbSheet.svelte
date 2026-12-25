@@ -1,0 +1,302 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { application } from '$lib/composition';
+	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
+	import { formatMetres } from '$lib/shared-kernel/units';
+	import type { Result } from '$lib/shared-kernel/types';
+	import Sheet from '$lib/ui/Sheet.svelte';
+	import {
+		ATHLETE_CLIMB_NAME_MAX,
+		type AtlasClimb,
+		type ClimbTime
+	} from '../../../application/dto';
+	import { clock, percent } from '../palette';
+	import Hill from './Hill.svelte';
+	import HillSlider from './HillSlider.svelte';
+	import { nameOf } from './words';
+
+	/** One climb: its hill, its numbers, a name if it has none, and every time up it. */
+	let {
+		climb,
+		onclose,
+		onnamed
+	}: { climb: AtlasClimb; onclose: () => void; onnamed: () => Promise<void> } = $props();
+
+	let times = $state.raw<Result<readonly ClimbTime[]> | null>(null);
+	/** Measured on the athlete's own ride; better than a height grid. */
+	let measured = $state.raw<Int16Array | null>(null);
+	const { id, climbId } = $derived(climb);
+	$effect(() => {
+		const [asked, ascent] = [id, climbId];
+		let current = true;
+		void (async () => {
+			try {
+				const app = await application();
+				const [history, heights] = await Promise.all([
+					app.climbAtlas.times(asked),
+					ascent && (!climb.heights || climb.gainSampled) ? app.climbAtlas.heights(ascent) : null
+				]);
+				if (!current) return;
+				times = history;
+				measured = heights?.ok ? heights.value : null;
+			} catch (cause) {
+				if (current) times = { ok: false, error: String(cause) };
+			}
+		})();
+		return () => (current = false);
+	});
+	const heights = $derived(measured ?? climb.heights);
+	const metres = (value: number) => `${formatNumber(Math.round(value))} m`;
+
+	const list = $derived(times?.ok ? times.value : []);
+	const slowest = $derived(Math.max(1, ...list.map(({ ms, late }) => (late ? 0 : (ms ?? 0)))));
+	/** As the clock shows it: two equal best times are both the best. */
+	const seconds = (ms: number) => Math.round(ms / 1000);
+	const isBest = ({ ms, late }: ClimbTime) =>
+		!late && ms !== null && climb.bestMs !== null && seconds(ms) === seconds(climb.bestMs);
+
+	/* ---- a name of the athlete's own ---- */
+	let draft = $derived(climb.name ?? '');
+	let saving = $state(false);
+	let failed = $state('');
+	async function run(change: (climbId: string) => Promise<Result<unknown>>) {
+		if (saving || !climbId) return;
+		saving = true;
+		failed = '';
+		try {
+			const saved = await change(climbId);
+			if (saved.ok) await onnamed();
+			else failed = saved.error;
+		} catch (cause) {
+			failed = String(cause);
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<Sheet title={nameOf(climb)} open inAddress {onclose}>
+	{#if climb.side || climb.area}
+		<p class="where">{[climb.side, climb.area?.name].filter(Boolean).join(', ')}</p>
+	{/if}
+	{#if heights}
+		{#key heights}<HillSlider {heights} lengthM={climb.lengthM} />{/key}
+	{:else}
+		<div class="above"><Hill {climb} width={300} height={150} /></div>
+	{/if}
+	<dl class="facts">
+		<div>
+			<dt>Length</dt>
+			<dd>{formatMetres(climb.lengthM)}</dd>
+		</div>
+		<div>
+			<dt>Up</dt>
+			<dd>
+				{climb.gainM === null ? '--' : `${climb.gainSampled ? 'about ' : ''}${metres(climb.gainM)}`}
+			</dd>
+		</div>
+		<div>
+			<dt>Average</dt>
+			<dd>{climb.avgGrade === null ? '--' : percent(climb.avgGrade)}</dd>
+		</div>
+		<div>
+			<dt>Steepest</dt>
+			<dd>{climb.maxGrade === null ? '--' : percent(climb.maxGrade)}</dd>
+		</div>
+	</dl>
+	{#if climb.own}
+		<form
+			onsubmit={(event) => {
+				event.preventDefault();
+				void run(async (own) => (await application()).nameClimb(own, draft));
+			}}
+		>
+			<label>
+				Name
+				<input
+					autocomplete="off"
+					required
+					maxlength={ATHLETE_CLIMB_NAME_MAX}
+					aria-describedby={failed ? 'climb-name-error' : undefined}
+					bind:value={draft}
+				/>
+			</label>
+			{#if failed}<p id="climb-name-error" role="alert">Couldn’t save the name. {failed}</p>{/if}
+			<button class="go" disabled={saving || !draft.trim() || draft.trim() === climb.name}>
+				Save name
+			</button>
+			{#if climb.name}
+				<button
+					type="button"
+					class="go quiet"
+					disabled={saving}
+					onclick={() => run(async (own) => (await application()).removeClimbName(own))}
+				>
+					Remove name
+				</button>
+			{/if}
+		</form>
+	{/if}
+	{#if climb.rides}
+		<dl class="duo">
+			<div>
+				<dt>Your best</dt>
+				<dd>{clock(climb.bestMs)}</dd>
+			</div>
+			<div>
+				<dt>Last ride</dt>
+				<dd>{clock(list[0]?.ms ?? null)}</dd>
+			</div>
+		</dl>
+		<h3>Your times</h3>
+		{#if times && !times.ok}<p role="alert">{times.error}</p>{/if}
+		<ol class="times">
+			{#each list as time (time.id)}
+				{@const { dateMs, ms, late, activityId } = time}
+				<li>
+					<svelte:element
+						this={activityId ? 'a' : 'div'}
+						class="time"
+						href={activityId ? resolve('/activity/[id]', { id: activityId }) : undefined}
+					>
+						<span>{formatDate(dateMs)}</span>
+						<i class:gold={isBest(time)}>
+							{#if !late && ms !== null}<s style:width="{(ms / slowest) * 100}%"></s>{/if}
+						</i>
+						<b>{clock(ms)}</b>
+						<small>
+							{#if isBest(time)}Best{:else if late}Joined late{:else if ms !== null && climb.bestMs !== null}+{clock(
+									ms - climb.bestMs
+								)}{/if}
+						</small>
+					</svelte:element>
+				</li>
+			{/each}
+		</ol>
+	{/if}
+	{#if climbId}
+		<a class="numbers" href={resolve('/climbs/[id]', { id: climbId })}>All numbers</a>
+	{:else if !climb.own}
+		<a class="numbers" href={resolve('/named-climbs/[id]', { id })}>All numbers</a>
+	{/if}
+</Sheet>
+
+<style>
+	.where {
+		margin: 0;
+		color: var(--color-muted);
+	}
+	.above {
+		display: grid;
+		place-items: center;
+		margin-top: 1rem;
+		border-radius: 18px;
+		background: var(--color-climbs-land);
+	}
+	.above :global(svg) {
+		max-width: 100%;
+	}
+	dl,
+	dd,
+	ol {
+		margin: 0;
+		padding: 0;
+	}
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		margin-top: 1rem;
+	}
+	dt {
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+	.facts dd {
+		font-size: 1.1875rem;
+		font-weight: 700;
+		line-height: 1.25;
+		white-space: nowrap;
+	}
+	dd,
+	.time {
+		font-variant-numeric: tabular-nums;
+	}
+	form {
+		display: grid;
+		gap: 0.75rem;
+		margin-top: 1.25rem;
+	}
+	label {
+		display: grid;
+		gap: 0.25rem;
+		font-weight: 600;
+	}
+	input {
+		min-height: 50px;
+		border-radius: 14px;
+	}
+	form p {
+		margin: 0;
+		color: var(--color-danger);
+	}
+	.duo {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		margin-top: 1.25rem;
+		border-radius: 18px;
+		background: var(--color-surface-sunken);
+	}
+	.duo div {
+		padding: 0.8rem 1rem;
+	}
+	.duo dt {
+		font-size: 1rem;
+	}
+	.duo dd {
+		font-size: 1.75rem;
+		font-weight: 750;
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+	}
+	h3 {
+		margin: 1.75rem 0 0.25rem;
+		font-size: 1.125rem;
+	}
+	ol {
+		list-style: none;
+	}
+	.time {
+		display: grid;
+		grid-template-columns: 6.5rem 1fr auto 4.2rem;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: 46px;
+		color: var(--color-text);
+		text-decoration: none;
+		font-weight: 500;
+	}
+	i {
+		height: 8px;
+	}
+	s {
+		display: block;
+		height: 100%;
+		border-radius: 9px;
+		background: var(--color-border-strong);
+	}
+	.gold s {
+		background: var(--color-climbs-ridden);
+	}
+	small {
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		text-align: end;
+	}
+	.numbers {
+		margin-top: 1rem;
+	}
+</style>

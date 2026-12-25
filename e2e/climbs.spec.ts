@@ -68,48 +68,21 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	test.setTimeout(90000);
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/climbs');
-	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
 	await seedClimbRides(page, [
 		{ id: 'climb-ride-a', recordingId: 'recording-a', startAt: 1_700_000_000_000, power: 200 }
 	]);
 	await page.reload();
 
-	await expect(page.getByRole('heading', { name: 'Where the climbs are' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Climb results' })).toBeVisible();
-	await expect(page.locator('tbody tr')).toHaveCount(1);
-	const row = page.locator('tbody tr');
-	await expect(row).toContainText('Climb 1');
-	await expect(row).toContainText('4940 m');
-	await expect(row).toContainText('296 m');
-	await expect(row).toContainText('6.0%');
-	await expect(row).toContainText('Cat 3');
-	// Every climb is drawn on the map's one canvas; none is a DOM marker.
-	const climbMap = page.getByRole('img', { name: /Map of the detected climbs/ });
-	await expect(climbMap).toHaveAttribute('data-markers', '1');
-	await expect(climbMap.locator('canvas')).toHaveCount(1);
-	await expect(climbMap.locator('.leaflet-marker-icon')).toHaveCount(0);
-	// The one climb sits at the fitted map's centre; hovering it shows its tooltip.
-	await climbMap.scrollIntoViewIfNeeded();
-	const box = (await climbMap.boundingBox())!;
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-	await expect(page.locator('.leaflet-tooltip')).toContainText('Climb 1 · Cat 3');
+	// The page opens on the one climb there is, although it lies outside every area.
+	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
+	await expect(page.getByRole('heading', { name: '1 climb here' })).toBeVisible();
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toContainText('Unnamed climb');
+	await expect(rows).toContainText('4.9 km, 6.0%');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-	// Each drawer field narrows the list as it is edited, and its chip clears it again.
-	await page.getByRole('button', { name: 'Customize' }).click();
-	const drawer = page.getByRole('dialog', { name: 'Customize list' });
-	await drawer.getByLabel('Minimum distance (km)').fill('5');
-	await drawer.getByRole('button', { name: 'Done' }).click();
-	await expect(page.getByRole('button', { name: 'Customize (1)' })).toBeVisible();
-	await expect(page.locator('tbody tr')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Min: 5 km ×' }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(1);
-	await page.getByRole('button', { name: 'Customize' }).click();
-	await drawer.getByRole('searchbox', { name: 'Name' }).fill('nothing like this');
-	await drawer.getByRole('button', { name: 'Done' }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(0);
-	await page.getByRole('button', { name: /^Name: nothing like this/ }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(1);
-	await page.getByRole('link', { name: 'Climb 1' }).click();
+	await rows.click();
+	await page.getByRole('dialog').getByRole('link', { name: 'All numbers' }).click();
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 	await expect(page.getByLabel('Climb summary')).toContainText(/Distance\s*4\.9 km/);
 	await expect(page.getByLabel('Climb summary')).toContainText(/Gain\s*296 m/);
@@ -179,33 +152,73 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 
 	// The second ride up the same hill grouped with the first: one overview entry, not two.
 	await page.goto('/climbs');
-	await expect(page.locator('tbody tr')).toHaveCount(1, { timeout: 30000 });
-	const overviewRow = page.locator('tbody tr');
-	await expect(overviewRow).toContainText('Climb 1');
-	await expect(overviewRow.locator('td').nth(5)).toHaveText('2');
-	await expect(page.getByRole('img', { name: /Map of the detected climbs/ })).toHaveAttribute(
-		'data-markers',
-		'1'
-	);
+	await expect(rows).toHaveCount(1, { timeout: 30000 });
+	await rows.click();
+	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
 });
 
 test('climb route lazy chunks stay under the 200 KB gzip slice check', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	const bodies: Buffer[] = [];
+	/** The catalog's own files: data, not code. The dev server may unpack them on the way. */
+	const data: Buffer[] = [];
 	page.on('response', async (response) => {
 		const url = response.url();
 		if (url.includes('climbs') || url.includes('leaflet')) {
 			try {
-				bodies.push(await response.body());
+				const body = await response.body();
+				(url.endsWith('.json.gz') ? data : bodies).push(body);
 			} catch {
 				// Dev may release the response after the navigation; nothing leaves the browser.
 			}
 		}
 	});
 	await page.goto('/climbs');
-	await expect(page.getByRole('heading', { name: 'Climbs' })).toBeVisible();
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
+	await page.waitForLoadState('networkidle');
 
 	const gzip = await import('node:zlib').then((z) => z.gzipSync);
-	const total = bodies.reduce((sum, body) => sum + gzip(body).length, 0);
-	expect(total).toBeLessThan(200_000);
+	const packed = (list: Buffer[]) => list.reduce((sum, body) => sum + gzip(body).length, 0);
+	expect(packed(bodies)).toBeLessThan(200_000);
+	expect(packed(data)).toBeLessThan(750_000);
+});
+
+test('places, search and one climb: Back undoes one step at a time', async ({ page }) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/climbs');
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
+	const title = page.getByRole('region', { name: 'Climbs on the map' }).getByRole('heading');
+	await page.getByRole('button', { name: 'More places' }).click();
+	await page
+		.getByRole('dialog', { name: 'Places' })
+		.getByRole('button', { name: /Mallorca/ })
+		.click();
+	await expect(title).toHaveText('Mallorca');
+	const place = page.getByRole('button', { name: 'Mallorca' });
+	await expect(place).toHaveAttribute('aria-pressed', 'true');
+
+	// Moving the map lets go of the place; the list then says what is in view.
+	await page.getByRole('button', { name: 'Zoom out' }).click();
+	await expect(place).toHaveAttribute('aria-pressed', 'false');
+	await expect(title).toHaveText(/climbs? here$/);
+
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const all = page.getByRole('dialog', { name: 'All climbs' });
+	await all.getByRole('searchbox').fill('sa calobra');
+	await expect(all.getByRole('listitem')).toHaveCount(1);
+	await all.getByRole('searchbox').fill('no such hill');
+	await expect(all.getByRole('status')).toHaveText('No climb called “no such hill”');
+	await all.getByRole('searchbox').fill('bedoin');
+	await all.getByRole('button', { name: /Mont Ventoux/ }).click();
+	const climb = page.getByRole('dialog', { name: 'Mont Ventoux' });
+	await expect(climb).toContainText('from Bédoin');
+	await expect(page).toHaveURL(/\/climbs$/);
+
+	await page.goBack();
+	await expect(climb).toHaveCount(0);
+	await expect(all.getByRole('searchbox')).toHaveValue('bedoin');
+	await page.keyboard.press('Escape');
+	await expect(all).toHaveCount(0);
+	await expect(page).toHaveURL(/\/climbs$/);
 });

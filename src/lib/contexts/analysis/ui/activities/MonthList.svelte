@@ -257,7 +257,9 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
+	/* Positioned, so the visually hidden labels stay inside the scroller, not the sheet. */
 	.scroll {
+		position: relative;
 		overflow-x: auto;
 	}
 	table {

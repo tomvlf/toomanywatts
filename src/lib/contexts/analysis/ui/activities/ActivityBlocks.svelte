@@ -9,7 +9,7 @@
 		type Period
 	} from '../../application/queries/activity-calendar';
 	import { MOVE_MS, blend, paint, sportColor, type Drawn } from './blocks-canvas';
-	import { mainValue } from './labels';
+	import { blockValue } from './labels';
 	import SportIcon from './SportIcon.svelte';
 
 	/**
@@ -138,10 +138,10 @@
 					style:height="{block.height * 100}%"
 				>
 					<SportIcon sport={item.sport} kind={item.kind} label="" />
-					{mainValue(
+					{blockValue(
 						item.distanceM === null ? null : item.distanceM / 1000,
 						activityMinutes(item)
-					).replace(/ km$| /, '')}
+					)}
 				</span>
 			{/if}
 		{/each}

@@ -149,14 +149,6 @@ const pairs: [string, string, number][] = [
 	['--athlete-ink', '--athlete-run-ground', TEXT],
 	['--athlete-ink', '--athlete-run-track', TEXT],
 	['--athlete-drink', '--athlete-glass', MARK],
-	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
-	['--color-activities-ride', '--color-surface', MARK],
-	['--color-activities-run', '--color-surface', MARK],
-	['--color-activities-other', '--color-surface', MARK],
-	['--color-activities-ink', '--color-activities-ride', TEXT],
-	['--color-activities-ink', '--color-activities-run', TEXT],
-	['--color-activities-ink', '--color-activities-other', TEXT],
-	['--color-surface', '--color-text-strong', TEXT],
 	// The Time machine: today, the other day, the names between them, and words on the zones.
 	['--time-now-ink', '--time-now', TEXT],
 	['--time-then-ink', '--time-then', TEXT],
@@ -172,6 +164,20 @@ const pairs: [string, string, number][] = [
 	]),
 	['--time-band-ink', '--time-band-ink-light', TEXT],
 	['--time-band-ink', '--poster-paper', TEXT],
+	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
+	['--color-activities-ride', '--color-surface', MARK],
+	['--color-activities-run', '--color-surface', MARK],
+	['--color-activities-other', '--color-surface', MARK],
+	['--color-activities-ink', '--color-activities-ride', TEXT],
+	['--color-activities-ink', '--color-activities-run', TEXT],
+	['--color-activities-ink', '--color-activities-other', TEXT],
+	['--color-surface', '--color-text-strong', TEXT],
+	// The climbs map: marks and names on land, and best times in the list.
+	['--color-climbs-ridden', '--color-surface', TEXT],
+	['--color-climbs-ridden', '--color-climbs-land', TEXT],
+	['--color-climbs-open', '--color-climbs-land', MARK],
+	['--color-climbs-town', '--color-climbs-land', TEXT],
+	['--color-text', '--color-climbs-land', TEXT],
 	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
 	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
 		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],

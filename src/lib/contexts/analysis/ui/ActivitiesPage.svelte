@@ -221,10 +221,8 @@
 		const next = zoomIn(view, middle, today);
 		if (next) return go(next);
 		const there = inside.filter((item) => item.day === middle.from && !item.simulated);
-		if (there.length > 1) {
-			dayDialogDay = middle.from;
-			dayOpen = true;
-		} else void goto(resolve('/activity/[id]', { id: there[0].id }));
+		if (there.length > 1) open('day', middle.from);
+		else void goto(resolve('/activity/[id]', { id: there[0].id }));
 	}
 	function toggle(sport: string) {
 		if (!view.hold && place.top >= 8) view = { ...view, hold: true };
@@ -232,19 +230,29 @@
 		void (place.top < 8 ? log?.restore(0) : log?.goTo(view.day));
 	}
 
-	// Dialogs are the app's one sheet; Back closes them (the layout's closeSheetOnBack).
-	let searchOpen = $state(false);
-	let numbersOpen = $state(false);
-	let dayOpen = $state(false);
-	let dayDialogDay = $state<CalendarDay>(localDay(Date.now()));
+	// Dialogs are steps in the history, so Back closes them and coming back reopens them.
+	// They wait for the page's width, so the table a reader comes back to is there at once.
+	const sheet = $derived(status === 'ready' && box ? page.state.activitiesSheet : undefined);
+	function close() {
+		if (page.state.activitiesSheet) history.back();
+	}
+	function open(activitiesSheet: App.PageState['activitiesSheet'], activitiesDay?: CalendarDay) {
+		restored = true;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
+		void goto('', { shallow: true, state: { activitiesSheet, activitiesDay } });
+	}
 
 	// Coming back to the page shows the same place in it, once the activities are there.
 	type Kept = { view: View; top: number; hidden: string[]; search: Search };
+	let restored = false;
 	let waiting: number | null = null;
 	snapshot({
 		id: 'activities',
 		capture: (): Kept => ({ view, top: place.top, hidden: [...hidden], search }),
 		restore: (kept: Kept) => {
+			// Closing a dialog comes by here too; then the page is as the reader left it.
+			if (restored) return;
+			restored = true;
 			view = kept.view;
 			for (const sport of kept.hidden) hidden.add(sport);
 			search = kept.search;
@@ -268,6 +276,7 @@
 		if (view.day !== today) parts.push(`day=${view.day}`);
 		if (columns.length !== DEFAULT_COLUMNS.length) parts.push(`cols=${columns.join(',')}`);
 		const text = parts.length ? `?${parts.join('&')}` : '';
+		if (page.state.activitiesSheet) return;
 		timer = setTimeout(() => {
 			if (text !== location.search) {
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved route carries the query
@@ -374,8 +383,8 @@
 						say();
 					}}
 					{step}
-					search={() => (searchOpen = true)}
-					numbers={() => (numbersOpen = true)}
+					search={() => open('search')}
+					numbers={() => open('numbers')}
 				/>
 				<div class="stage" bind:clientHeight={left}>
 					<div class="ground" style:height="{stage + LABELS}px">
@@ -424,27 +433,28 @@
 	{/if}
 </div>
 
-<SearchDialog {items} bind:search bind:columns {wide} bind:open={searchOpen} />
-{#await import('./activities/NumbersDialog.svelte') then { default: NumbersDialog }}
-	<NumbersDialog
-		{period}
-		summary={summaryOf(period)}
-		items={dated}
-		day={view.day}
-		{today}
-		bind:open={numbersOpen}
-		show={(unit, day) => {
-			const { to } = periodAt(unit, day);
-			go({ unit, day: today >= day && today <= to ? today : to });
-			numbersOpen = false;
-		}}
-	/>
-{/await}
-<DayDialog
-	day={dayDialogDay}
-	items={dated.slice(...rangeOf(days, { from: dayDialogDay, to: dayDialogDay }))}
-	bind:open={dayOpen}
-/>
+{#if sheet === 'search'}
+	<SearchDialog {items} bind:search bind:columns {wide} {close} />
+{:else if sheet === 'numbers'}
+	{#await import('./activities/NumbersDialog.svelte') then { default: NumbersDialog }}
+		<NumbersDialog
+			{period}
+			summary={summaryOf(period)}
+			items={dated}
+			day={view.day}
+			{today}
+			{close}
+			open={(unit, day) => {
+				const { to } = periodAt(unit, day);
+				go({ unit, day: today >= day && today <= to ? today : to });
+				close();
+			}}
+		/>
+	{/await}
+{:else if sheet === 'day' && page.state.activitiesDay}
+	{@const day = page.state.activitiesDay}
+	<DayDialog {day} items={dated.slice(...rangeOf(days, { from: day, to: day }))} {close} />
+{/if}
 
 <style>
 	.activities-page {

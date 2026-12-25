@@ -56,10 +56,12 @@ test('Back from an activity returns to the same place in the list', async ({ pag
 	await importRides(page, 14);
 	await page.goto('/');
 	await nav(page).getByRole('link', { name: 'Activities' }).click();
-	const links = page.getByRole('region', { name: 'Activities', exact: true }).getByRole('link');
+	const list = page.getByRole('region', { name: 'Activities', exact: true });
+	const links = list.getByRole('link');
+	const top = () => list.evaluate((element) => element.scrollTop);
 	await expect(links).toHaveCount(14);
-	await links.nth(12).scrollIntoViewIfNeeded();
-	const before = await page.evaluate(() => scrollY);
+	await links.nth(12).hover();
+	const before = await top();
 	expect(before).toBeGreaterThan(100);
 
 	await links.nth(12).click();
@@ -75,7 +77,7 @@ test('Back from an activity returns to the same place in the list', async ({ pag
 	await page.getByRole('link', { name: 'Back', exact: true }).click();
 	await expect(page).toHaveURL(/\/activities/);
 	await expect(page).toHaveTitle('Activities');
-	await expect.poll(() => page.evaluate(() => scrollY)).toBe(before);
+	await expect.poll(top).toBe(before);
 });
 
 test('a detail page opened from outside the app goes back to the page it belongs to', async ({
@@ -116,11 +118,12 @@ test('the Train sheet starts today’s session, or puts the free ride first', as
 	await expect(records.nth(1)).toHaveAccessibleName(/Sweet spot/i);
 });
 
-test('on a phone on its side the buttons of Activities stand above the list', async ({ page }) => {
+test('on a phone on its side Activities shows its totals and its list', async ({ page }) => {
 	await page.setViewportSize({ width: 844, height: 390 });
 	await importRides(page, 2);
 	await page.goto('/activities');
-	const views = await page.getByRole('group', { name: 'Activities view' }).boundingBox();
-	const list = await page.getByRole('region', { name: 'Activities', exact: true }).boundingBox();
-	expect(views!.y).toBeLessThan(list!.y);
+	await expect(page.getByRole('group', { name: 'Period' })).toBeInViewport({ ratio: 1 });
+	await expect(
+		page.getByRole('region', { name: 'Activities', exact: true }).getByRole('link').first()
+	).toBeInViewport();
 });

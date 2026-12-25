@@ -271,7 +271,7 @@ than a row of figures. The table is not an extra: it is the accessible alternati
 - Push the answer or the button below the first screen.
 - Draw more than four or five lines on one chart. Split it or let the user pick series.
 
-Pages with the older look (`/activities`, `/climbs` and others) keep their stats strip, chart and
+Pages with the older look (`/climbs` and others) keep their stats strip, chart and
 table until they are redesigned. New pages do not copy it.
 
 ## 2. Progressive disclosure
@@ -292,7 +292,7 @@ deep. Advanced features live on secondary screens.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
-- On pages with filters or many series (Activities, Climbs), keep those in the one customize drawer, and show
+- On pages with filters or many series (Climbs), keep those in the one customize drawer, and show
   active filters as removable chips next to its button, so a filtered view never looks like missing data.
 - Move rarely used tools (CSV export, re-analysis, import of a single file) to a secondary screen or
   the end of the page.
@@ -601,38 +601,6 @@ training zones.
   hero, suggestions never save by themselves, and removing a dated value asks first and
   leaves the date's other values.
 
-## Blocks and rail: the activities page
-
-`/activities` follows prototype 11 of `docs/prototypes/activities/` ("Blocks and rail"), chosen by
-the owner, the way `/activity/[id]` and `/athlete` follow theirs. The full plan lives in
-`proposals/activities-blocks-and-rail/README.md`. Where it and the rest of this document disagree,
-this section wins, for this page only.
-
-**Layout.** The page answers two questions: how is it going, and where is that old ride. Week,
-month and year totals are always on top and are also the switch. Every activity is a block on a
-canvas, as tall as it was long. Below the blocks lies everything you ever did as a scrollable list
-with month headings, and a rail along the right edge takes you to any month. One `day` decides
-everything: the totals, the blocks, the list position and the rail agree on the same day.
-
-**What differs from the rules above**
-
-- Rule 1: blocks and totals come first; the list is the table. The picture (blocks on canvas) is
-  the data, and the list behind it carries every activity with its numbers.
-- Rule 2: no customize drawer. Search, filters, sort and column choice live in the Search dialog;
-  the Numbers dialog holds the period's totals, the split by kind and, for a year, the month list
-  and heatmap.
-- Color and type: the page has its own sport colors (`--color-activities-*` in base.css, with a
-  dark set in schemes.css) and self-hosts Figtree. The AA pairs are checked in
-  `tests/agentic/color-schemes.test.ts`.
-
-**What stays the same**
-
-- Missing values show `--`; a partial total carries a `+` and is read out as "at least".
-- Simulated activities are labelled and never counted in totals or drawn as blocks.
-- Undated activities sit at the end of the list under "No date".
-- The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.
-- Back from an activity returns to the same period and place in the list; Back closes a dialog.
-
 ## The Time machine: you against you
 
 `/time-machine` follows prototype 11 of `docs/prototypes/athlete/` (`11-compare.html`), chosen by the
@@ -665,6 +633,39 @@ choices stand in a 23 rem column on the left and the picture fills the rest.
 - A value the app does not know on a day shows `--` and its rider is not drawn: a later
   threshold is never used for an earlier day. A day before the first known weight borrows today's, and
   says so ("with today’s weight", "W per today’s kg"). What today lacks is one link away, on Athlete.
+
+## Blocks and rail: the activities page
+
+`/activities` follows prototype 11 of `docs/prototypes/activities/` ("Blocks and rail"), chosen by
+the owner, the way `/activity/[id]` and `/athlete` follow theirs. The full plan lives in
+`proposals/activities-blocks-and-rail/README.md`. Where it and the rest of this document disagree,
+this section wins, for this page only.
+
+**Layout.** The page answers two questions: how is it going, and where is that old ride. Week,
+month and year totals are always on top and are also the switch. Every activity is a block on a
+canvas, as tall as it was long. Below the blocks lies everything you ever did as a scrollable list
+with month headings, and a rail along the right edge takes you to any month. One `day` decides
+everything: the totals, the blocks, the list position and the rail agree on the same day.
+
+**What differs from the rules above**
+
+- Rule 1: blocks and totals come first; the list is the table. The picture (blocks on canvas) is
+  the data, and the list behind it carries every activity with its numbers.
+- Rule 2: no customize drawer. Search, filters, sort and column choice live in the Search sheet;
+  the Numbers sheet holds the period's totals, the split by kind and, for a year, the month list
+  and heatmap.
+- Color: the sports have their own colors (`--color-activities-*` in base.css, with a dark set in
+  schemes.css): they name a sport, never an effort. The AA pairs are checked in
+  `tests/agentic/color-schemes.test.ts`.
+
+**What stays the same**
+
+- Missing values show `--`; a partial total carries a `+` and is read out as "at least".
+- Simulated activities are labelled and never counted in totals or drawn as blocks.
+- Undated activities sit at the end of the list under "No date".
+- Letters, buttons, dates, numbers and sheets are the app's (`Sheet.svelte`, `format.ts`).
+- The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.
+- Back from an activity returns to the same period and place in the list; Back closes a sheet.
 
 ## The record: the ride cockpit
 
@@ -765,7 +766,7 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 | riding (via app-shell) | `/player` (The record)                                                                                                                                               | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                    | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
-| analysis               | `/activities` (Blocks and rail), `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart, blocks or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                   |
+| analysis               | `/activities` (Blocks and rail), `/climbs`, `/heatmap` (Watch it grow), `/athlete` (The bottle), `/time-machine` (you against you); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
 | coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                       | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
 | ai-chat                | `/chat`, advisor panels                                                                                                                                              | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
 | app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                            | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |

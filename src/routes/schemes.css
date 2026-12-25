@@ -95,6 +95,14 @@
 	--color-activities-run: #ee4f7f;
 	--color-activities-other: #1097a9;
 	--color-activities-ink: #14181c;
+	/* Climbs page: the same map in the dark. */
+	--color-climbs-ridden: #ff7d95;
+	--color-climbs-open: #9db2bb;
+	--color-climbs-sea: #0f1d24;
+	--color-climbs-land: #22353a;
+	--color-climbs-border: #3d5257;
+	--color-climbs-river: #2f5563;
+	--color-climbs-town: #a9bab4;
 }
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */

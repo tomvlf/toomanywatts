@@ -17,6 +17,12 @@ declare global {
 			library?: import('$lib/contexts/workouts/application/dto').LibraryPreset;
 			/** The sheet Coach opens on. */
 			coachSheet?: 'missed';
+			/** The dialog open on Activities, and the day it shows. */
+			activitiesSheet?: 'search' | 'numbers' | 'day';
+			activitiesDay?: string;
+			/** The sheet open on Climbs, and the climb open on top of it. */
+			climbsSheet?: 'all' | 'places';
+			climb?: string;
 		}
 		// interface Platform {}
 	}

@@ -6,7 +6,9 @@ with `activities/` components (PeriodHead, ActivityBlocks, ActivityLog, Activity
 Search, Numbers and Day dialogs); dialogs became history steps in `page.state`. The browser tests in
 `e2e/activities.spec.ts` were repaired to match (they seed only after the app has opened `tmw`, and expect the
 simulated activity in the list, the arrows landing on the newest day of the stepped-to period, and the Numbers
-dialog showing the current period). Not yet merged to `main`: the plan asks the owner's yes first.
+dialog showing the current period). On 2026-12-25 it moved onto the app's shared frame (`proposals/one-app`): one
+typeface, the shared sheet, dates and numbers. Where this plan names Figtree files, a page dialog or the reader's
+own date format, the frame wins.
 Context: `analysis`, with small changes in `app-shell` (layout, tokens, credits). Branch: `analysis/activities-blocks-and-rail`.
 
 The owner picked prototype 11, "Blocks and rail". `/activities` becomes one page that answers two questions: how is

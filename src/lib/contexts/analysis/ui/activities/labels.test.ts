@@ -18,7 +18,8 @@ import {
 	periodName,
 	periodTitle,
 	summaryParts,
-	weekdayShort
+	weekdayShort,
+	blockValue
 } from './labels';
 
 const TODAY = '2026-12-24';
@@ -41,7 +42,10 @@ describe('formatTime', () => {
 describe('formatTimePartial', () => {
 	it('adds + and an "at least" label when values are missing', () => {
 		expect(formatTimePartial(305, 0)).toEqual({ text: '5 h 05', label: '5 h 05' });
-		expect(formatTimePartial(305, 2)).toEqual({ text: '5 h 05+', label: 'at least 5 h 05' });
+		expect(formatTimePartial(305, 2)).toEqual({
+			text: '5 h 05+',
+			label: 'at least 5 h 05'
+		});
 		expect(formatTimePartial(null, 3)).toEqual({ text: '--', label: '--' });
 	});
 });
@@ -83,11 +87,11 @@ describe('periodName', () => {
 
 	it('names other weeks by their dates, without a year', () => {
 		// A week within one month
-		expect(periodName(periodAt('week', '2026-12-10'), TODAY)).toBe('7 – 13 Dec');
+		expect(periodName(periodAt('week', '2026-12-10'), TODAY)).toBe('7–13 Dec');
 		// A week spanning two months
 		expect(periodName(periodAt('week', '2026-11-30'), TODAY)).toBe('30 Nov – 6 Dec');
 		// A week in a different year carries no year: the year stands beside it
-		expect(periodName(periodAt('week', '2025-12-24'), TODAY)).toBe('22 – 28 Dec');
+		expect(periodName(periodAt('week', '2025-12-24'), TODAY)).toBe('22–28 Dec');
 	});
 
 	it('names a month, without a year', () => {
@@ -104,13 +108,13 @@ describe('periodName', () => {
 
 describe('periodTitle', () => {
 	it('repeats the name where the year stands beside it', () => {
-		expect(periodTitle(periodAt('week', '2026-12-10'), TODAY)).toBe('7 – 13 Dec');
+		expect(periodTitle(periodAt('week', '2026-12-10'), TODAY)).toBe('7–13 Dec');
 		expect(periodTitle(periodAt('month', '2026-06-15'), TODAY)).toBe('June');
 		expect(periodTitle(periodAt('year', '2025-03-01'), TODAY)).toBe('2025');
 	});
 
 	it('adds the year where it does not stand beside it', () => {
-		expect(periodTitle(periodAt('week', '2025-12-24'), TODAY)).toBe('22 – 28 Dec 2025');
+		expect(periodTitle(periodAt('week', '2025-12-24'), TODAY)).toBe('22–28 Dec 2025');
 		expect(periodTitle(periodAt('month', '2025-12-15'), TODAY)).toBe('December 2025');
 	});
 });
@@ -135,6 +139,32 @@ describe('day and month names', () => {
 	});
 });
 
+describe('row values', () => {
+	it('writes climbing in a column of its own', () => {
+		expect(formatUp(null)).toBe('--');
+		expect(formatUp(575)).toBe('575 m');
+		expect(formatUp(1234.6)).toBe('1,235 m');
+	});
+
+	it('writes a run as pace and any other sport as km/h', () => {
+		expect(formatSpeed('ride', null)).toBe('--');
+		expect(formatSpeed('ride', 0)).toBe('--');
+		expect(formatSpeed('ride', 25)).toBe('25.0 km/h');
+		expect(formatSpeed('run', 10)).toBe('6:00 /km');
+	});
+
+	it('shows the distance, else the time', () => {
+		expect(mainValue(70.6, 45)).toBe('70.6 km');
+		expect(mainValue(null, 45)).toBe('45 min');
+		expect(mainValue(null, null)).toBe('--');
+	});
+
+	it('drops the units inside a block', () => {
+		expect(blockValue(70.6, 45)).toBe('70.6');
+		expect(blockValue(null, 65)).toBe('1:05');
+	});
+});
+
 describe('blockButtonName', () => {
 	it('names a day in a week with its full date and time', () => {
 		expect(blockButtonName('week', '2026-12-24', '2026-12-24', 147)).toBe(
@@ -155,27 +185,6 @@ describe('blockButtonName', () => {
 
 	it('names a month in a year', () => {
 		expect(blockButtonName('year', '2026-06-01', '2026-06-30', 2290)).toBe('June, 38 h 10');
-	});
-});
-
-describe('row values', () => {
-	it('writes climbing in a column of its own', () => {
-		expect(formatUp(null)).toBe('--');
-		expect(formatUp(575)).toBe('575 m');
-		expect(formatUp(1234.6)).toBe('1,235 m');
-	});
-
-	it('writes a run as pace and any other sport as km/h', () => {
-		expect(formatSpeed('ride', null)).toBe('--');
-		expect(formatSpeed('ride', 0)).toBe('--');
-		expect(formatSpeed('ride', 25)).toBe('25.0 km/h');
-		expect(formatSpeed('run', 10)).toBe('6:00 min/km');
-	});
-
-	it('shows the distance, else the time', () => {
-		expect(mainValue(70.6, 45)).toBe('70.6 km');
-		expect(mainValue(null, 45)).toBe('45 min');
-		expect(mainValue(null, null)).toBe('--');
 	});
 });
 

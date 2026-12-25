@@ -3,7 +3,6 @@ import { formatClock } from '$lib/shared-kernel/units';
 import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 import {
 	activityMinutes,
-	addDays,
 	weekdayIndex,
 	type ActivityListItemDto
 } from '../../application/queries/activity-calendar';
@@ -231,12 +230,12 @@ export function activeFilterCount(filters: ListFilters): number {
 
 type DateNames = Readonly<{ weekdays: readonly string[]; months: readonly string[] }>;
 
-/** The app's 7 weekday and 12 month names, made once per search instead of per activity. */
+/** The 7 weekday and 12 month names, made once per search instead of per activity. */
 function dateNames(): DateNames {
 	return {
 		// 1 January 2024 was a Monday.
 		weekdays: Array.from({ length: 7 }, (_, i) =>
-			formatDate(addDays('2024-01-01', i), 'weekday').toLowerCase()
+			formatDate(`2024-01-0${i + 1}`, 'weekday').toLowerCase()
 		),
 		months: Array.from({ length: 12 }, (_, i) =>
 			formatDate(`2024-${String(i + 1).padStart(2, '0')}-01`, 'month').toLowerCase()
@@ -348,9 +347,17 @@ export type Search = Readonly<{
 	/** Rows shown, and how far they were scrolled. */
 	shown: number;
 	top: number;
+	/** The order and the rows of the table that a wide screen shows. */
+	table: ListPlace;
 }>;
 /** A search not started yet. */
-export const NEW_SEARCH: Search = { filters: NO_FILTERS, sort: 'newest', shown: 50, top: 0 };
+export const NEW_SEARCH: Search = {
+	filters: NO_FILTERS,
+	sort: 'newest',
+	shown: 50,
+	top: 0,
+	table: LIST_START
+};
 
 /** A column's sum over the activities that have it, and how many do. */
 export type ColumnTotal = Readonly<{ sum: number | null; counted: number }>;

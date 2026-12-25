@@ -7,3 +7,7 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Generated data, one line per row
+/src/lib/contexts/analysis/data/climb-heights.json
+/src/lib/contexts/analysis/data/ground.json

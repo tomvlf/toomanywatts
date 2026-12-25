@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { formatDate, formatNumber, hours } from '$lib/shared-kernel/format';
+import { formatDate, formatNumber, hours, shortHours } from '$lib/shared-kernel/format';
 import { formatPace } from '$lib/shared-kernel/units';
 import {
 	addDays,
@@ -11,20 +11,15 @@ import {
 
 /**
  * Every word on the activities page: period names, times, distances, button names and the
- * summary line. Dates and numbers go through the app's shared formatters (one-ride.test.ts),
- * so the page reads like every other page. Pure; `today` comes in as an argument so tests do
- * not depend on the machine.
+ * summary line, in the app's one way of writing dates and numbers. `today` comes in as an
+ * argument so tests do not depend on the clock.
  */
 
-/** Time in minutes as the app says it: "45 min", "5 h 05", "385 h"; `--` when nothing measured. */
-export function formatTime(minutes: number | null): string {
-	return hours(minutes);
-}
+/** Time in minutes: "45 min", "5 h 05", and from 100 hours "385 h"; `--` when nothing was measured. */
+export const formatTime = (minutes: number | null): string =>
+	minutes !== null && minutes >= 6000 ? `${formatNumber(minutes / 60)} h` : hours(minutes);
 
-/**
- * Time with a `+` when some activities did not measure it: "5 h 05+", read out as
- * "at least 5 h 05". Null when no activity measured time at all.
- */
+/** Time with a `+` when some activities did not measure it: "5 h 05+", read out as "at least 5 h 05". */
 export function formatTimePartial(
 	minutes: number | null,
 	missing: number
@@ -35,16 +30,13 @@ export function formatTimePartial(
 }
 
 /** Distance in kilometres: "70.6 km", "375 km", or `--`. */
-export function formatDistance(km: number | null): string {
-	if (km === null) return '--';
-	if (km >= 100) return `${formatNumber(Math.round(km))} km`;
-	return `${formatNumber(km, 1)} km`;
-}
+export const formatDistance = (km: number | null): string =>
+	km === null ? '--' : `${formatNumber(km, km >= 100 ? 0 : 1)} km`;
 
 /** Climbing in metres: "575 m up", or `--`. */
 export function formatClimbing(metres: number | null): string {
 	if (metres === null) return '--';
-	return `${formatNumber(Math.round(metres))} m up`;
+	return `${formatNumber(metres)} m up`;
 }
 
 /** Activity count: "4 activities", "1 activity". */
@@ -52,13 +44,12 @@ export function formatCount(count: number): string {
 	return `${formatNumber(count)} ${count === 1 ? 'activity' : 'activities'}`;
 }
 
-const dayOf = (day: CalendarDay) => Number(day.slice(8, 10));
-
-/** A week as its dates: "7 – 13 Dec", "30 Nov – 6 Dec", with the year when asked. */
+/** A week as its dates: "7–13 Dec", "28 Dec – 3 Jan", with `year` also "7–13 Dec 2025". */
 function weekDates(from: CalendarDay, to: CalendarDay, year = false): string {
-	const form = year ? 'date' : 'day';
-	if (from.slice(0, 7) === to.slice(0, 7)) return `${dayOf(from)} – ${formatDate(to, form)}`;
-	return `${formatDate(from, form)} – ${formatDate(to, form)}`;
+	const end = formatDate(to, year ? 'date' : 'day');
+	if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${end}`;
+	const start = formatDate(from, year && from.slice(0, 4) !== to.slice(0, 4) ? 'date' : 'day');
+	return `${start} – ${end}`;
 }
 
 /**
@@ -75,11 +66,11 @@ export function periodName(period: Period, today: CalendarDay): string {
 	return weekDates(from, to);
 }
 
-/** The same where the year does not stand beside it: "November 2025", "3 – 9 Nov 2025". */
+/** The same where the year does not stand beside it: "November 2025", "3–9 Nov 2025". */
 export function periodTitle(period: Period, today: CalendarDay): string {
 	const { unit, from, to } = period;
 	if (unit === 'year' || from.slice(0, 4) === today.slice(0, 4)) return periodName(period, today);
-	return unit === 'month' ? formatDate(from, 'monthYear') : weekDates(from, to, true);
+	return unit === 'month' ? monthTitle(from, today) : weekDates(from, to, true);
 }
 
 /** "December", with the year when it is not this year. */
@@ -98,7 +89,7 @@ export const weekdayShort = (day: CalendarDay) => formatDate(day, 'weekdayShort'
 /** The text under a column: a weekday, a day number, or a month (one letter when narrow). */
 export function columnLabel(unit: Unit, day: CalendarDay, wide: boolean): string {
 	if (unit === 'week') return weekdayShort(day);
-	if (unit === 'month') return String(dayOf(day));
+	if (unit === 'month') return String(Number(day.slice(8)));
 	return formatDate(day, wide ? 'monthShort' : 'monthLetter');
 }
 
@@ -114,11 +105,16 @@ export function blockButtonName(
 	minutes: number | null
 ): string {
 	const time = formatTime(minutes);
-	if (unit === 'year') return `${formatDate(from, 'month')}, ${time}`;
+	if (unit === 'year') {
+		return `${formatDate(from, 'month')}, ${time}`;
+	}
 	if (unit === 'month') {
 		// A week button inside a month view
-		if (from.slice(0, 7) === to.slice(0, 7))
-			return `${dayOf(from)} to ${dayOf(to)} ${formatDate(to, 'month')}, ${time}`;
+		const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+		const monthName = formatDate(to, 'month');
+		if (sameMonth) {
+			return `${Number(from.slice(8, 10))} to ${Number(to.slice(8, 10))} ${monthName}, ${time}`;
+		}
 		return `${formatDate(from, 'day')} to ${formatDate(to, 'day')}, ${time}`;
 	}
 	// A day in a week view
@@ -127,12 +123,12 @@ export function blockButtonName(
 
 /** Climbing in a column of its own: "550 m", or `--`. */
 export const formatUp = (metres: number | null) =>
-	metres === null ? '--' : `${formatNumber(Math.round(metres))} m`;
+	metres === null ? '--' : `${formatNumber(metres)} m`;
 
-/** A run's speed is its pace ("6:00 min/km"), any other sport's is km/h; `--` when unknown. */
+/** A run's speed is its pace ("5:39 /km"), any other sport's is km/h; `--` when unknown. */
 export function formatSpeed(sport: string, kmh: number | null): string {
 	if (kmh === null || !(kmh > 0)) return '--';
-	if (sport === 'run') return formatPace(3600 / kmh);
+	if (sport === 'run') return formatPace(3600 / kmh).replace(' min/km', ' /km');
 	return `${formatNumber(kmh, 1, true)} km/h`;
 }
 
@@ -163,3 +159,7 @@ export function summaryParts(
 	];
 }
 type Total = Readonly<{ sum: number | null; missing: number }>;
+
+/** The main value in the least room, for inside a block: "70.6", "1:05". */
+export const blockValue = (km: number | null, minutes: number | null) =>
+	km === null ? shortHours(minutes) : formatDistance(km).replace(' km', '');

@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import Sheet from '$lib/ui/Sheet.svelte';
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { tick, untrack } from 'svelte';
 	import {
 		activityMinutes,
@@ -11,8 +13,6 @@
 		type Period,
 		type Unit
 	} from '../../application/queries/activity-calendar';
-	import { formatNumber } from '$lib/shared-kernel/format';
-	import Sheet from '$lib/ui/Sheet.svelte';
 	import { HEAT_COLORS, METRICS, legend } from './heat';
 	import { formatDistance, formatTime, formatUp, periodTitle } from './labels';
 	import MonthList from './MonthList.svelte';
@@ -26,17 +26,17 @@
 		items,
 		day,
 		today,
-		open = $bindable(false),
-		show
+		open,
+		close
 	}: {
 		period: Period;
 		summary: PeriodSummary;
 		items: readonly ActivityListItemDto[];
 		day: CalendarDay;
 		today: CalendarDay;
-		open?: boolean;
 		/** Show the period of this kind around a day on the page. */
-		show: (unit: Unit, day: CalendarDay) => void;
+		open: (unit: Unit, day: CalendarDay) => void;
+		close: () => void;
 	} = $props();
 
 	const year = $derived(period.unit === 'year' ? Number(period.from.slice(0, 4)) : null);
@@ -66,23 +66,23 @@
 			row('Time', time, formatTime(time.sum === null ? null : time.sum / 60)),
 			row('Distance', distance, formatDistance(distance.sum === null ? null : distance.sum / 1000)),
 			row('Climbing', up, formatUp(up.sum)),
-			row('Load', tss, tss.sum === null ? '--' : formatNumber(Math.round(tss.sum))),
+			row('Load', tss, tss.sum === null ? '--' : formatNumber(tss.sum)),
 			{ name: 'Active days', text: String(activeDays.size), missing: 0 }
 		];
 	});
 
 	/** Arrow keys walk through the days; a tap or Enter opens the week. */
 	async function pick(to: CalendarDay, focus = false) {
-		if (!focus) return show('week', to);
+		if (!focus) return open('week', to);
 		selected = to;
 		await tick();
 		heatmap?.querySelector<HTMLElement>(`[data-day="${to}"]`)?.focus();
 	}
 </script>
 
-<Sheet title={periodTitle(period, today)} large={year !== null} bind:open>
+<Sheet title={periodTitle(period, today)} large={year !== null} open inAddress onclose={close}>
 	{#if months && days && year !== null}
-		<MonthList summary={months} selected={day} showMonth={(first) => show('month', first)} />
+		<MonthList summary={months} selected={day} showMonth={(first) => open('month', first)} />
 		<div class="chart" bind:this={heatmap}>
 			<div class="metrics" role="group" aria-label="Heatmap metric">
 				{#each Object.entries(METRICS) as [id, entry] (id)}
