@@ -67,6 +67,47 @@
 			}
 		},
 		{
+			"id": "osm:alsberg",
+			"name": "Alsberg",
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9304674, 4.8905573],
+			"top": [50.9220714, 4.8914906],
+			"ways": [101372457, 403143831, 252355479, 60216404, 220590262, 252360779],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 52,
+				"gradePct": 4.7,
+				"topM": 82
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 31.5,
+				"topM": 81.6
+			}
+		},
+		{
+			"id": "osm:alsemberg",
+			"name": "Alsemberg",
+			"aliases": ["Kerkenberg", "Pastoor Bolsstraat"],
+			"wikidata": "Q2749173",
+			"nameSource": "https://nl.wikipedia.org/wiki/Alsemberg_(helling)",
+			"foot": [50.7419846, 4.3368458],
+			"top": [50.7453774, 4.3350784],
+			"ways": [940776524, 15221238, 495159448, 33141979, 941597708],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gainM": 48,
+				"gradePct": 4,
+				"topM": 120
+			},
+			"proof": "article",
+			"note": "Takes the Pastoor Bolsstraat up to its highest point. The published 120 m top is not on this road.",
+			"heights": {
+				"footM": 65.7,
+				"topM": 96.3
+			}
+		},
+		{
 			"id": "osm:armekleie",
 			"name": "Armekleie",
 			"wikidata": "Q1864400",
@@ -221,6 +262,21 @@
 			}
 		},
 		{
+			"id": "osm:blereberg",
+			"name": "Blereberg",
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9324867, 4.9092042],
+			"top": [50.9250535, 4.9130548],
+			"ways": [
+				34335159, 224334622, 224334623, 86013768, 252355471, 608424777, 608424776, 252355466
+			],
+			"proof": "street",
+			"heights": {
+				"footM": 37.1,
+				"topM": 80.7
+			}
+		},
+		{
 			"id": "osm:boelarebos",
 			"name": "Boelarebos",
 			"wikidata": "Q3003985",
@@ -238,6 +294,29 @@
 			"heights": {
 				"footM": 17.7,
 				"topM": 67.4
+			}
+		},
+		{
+			"id": "osm:boembeke",
+			"name": "Boembeke",
+			"aliases": ["Boembeekstraat"],
+			"wikidata": "Q112817082",
+			"nameSource": "https://nl.wikipedia.org/wiki/Boembeke_(helling)",
+			"foot": [50.848685, 3.7596362],
+			"top": [50.8510561, 3.7444611],
+			"ways": [
+				487405109, 38716163, 38716164, 487179697, 487179696, 487179695, 226005396, 38716159,
+				487183840, 487183841
+			],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gainM": 60,
+				"gradePct": 5
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 30.2,
+				"topM": 89.4
 			}
 		},
 		{
@@ -495,6 +574,47 @@
 			"heights": {
 				"footM": 60.3,
 				"topM": 110.8
+			}
+		},
+		{
+			"id": "osm:chartreuzenberg",
+			"name": "Chartreuzenberg",
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9201086, 4.7586184],
+			"top": [50.9136935, 4.7615811],
+			"ways": [310435184, 18941723, 450119550, 28370030, 28370031],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 58,
+				"gradePct": 5.3,
+				"topM": 82
+			},
+			"proof": "article",
+			"note": "Starts at the Asseltveld; the published length includes a flat approach and its top is the hilltop beside the road.",
+			"heights": {
+				"footM": 27.6,
+				"topM": 75.9
+			}
+		},
+		{
+			"id": "osm:colenberg",
+			"name": "Colenberg",
+			"nameSource": "https://wielerverhaal.com/2022/06/02/van-het-uitzicht-op-de-duivelsberg-tot-de-finale-op-de-kronkelende-kolmontberg-ontdek-de-nieuwe-hellingen-van-de-ronde-van-limburg/",
+			"foot": [50.8181216, 5.3513905],
+			"top": [50.8098982, 5.3611967],
+			"ways": [
+				35140148, 340493815, 1305466934, 35140147, 220166022, 219110518, 219110517, 565849954,
+				35140144, 748833877, 216956710
+			],
+			"publishedFigures": {
+				"lengthM": 1200,
+				"gainM": 41,
+				"gradePct": 3.4
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 68.7,
+				"topM": 112.2
 			}
 		},
 		{
@@ -953,6 +1073,26 @@
 			}
 		},
 		{
+			"id": "osm:galgenberg:heusden-zolder",
+			"name": "Galgenberg",
+			"aliases": ["Sint-Jobstraat"],
+			"variant": "Heusden-Zolder",
+			"nameSource": "https://climbfinder.com/en/climbs/galgenberg-bolderberg",
+			"foot": [50.9878365, 5.2744266],
+			"top": [50.9918527, 5.2713117],
+			"ways": [28713969, 1354242232, 254390103, 1350912737, 254390104, 551491669, 241919423],
+			"publishedFigures": {
+				"lengthM": 500,
+				"gainM": 20,
+				"gradePct": 3.8
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 32.1,
+				"topM": 48.8
+			}
+		},
+		{
 			"id": "osm:ganzenberg",
 			"name": "Ganzenberg",
 			"wikidata": "Q2510787",
@@ -974,6 +1114,24 @@
 			}
 		},
 		{
+			"id": "osm:gieveld",
+			"name": "Gieveld",
+			"nameSource": "https://climbfinder.com/en/climbs/gieveld",
+			"foot": [50.7553673, 5.8778515],
+			"top": [50.7636601, 5.8851535],
+			"ways": [41462623, 1448416302, 43575888, 1068577044, 41462504, 183973673],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 80,
+				"gradePct": 5.3
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 152.8,
+				"topM": 234.6
+			}
+		},
+		{
 			"id": "osm:gitsberg",
 			"name": "Gitsberg",
 			"wikidata": "Q28807499",
@@ -992,6 +1150,24 @@
 			"heights": {
 				"footM": 28.6,
 				"topM": 46.6
+			}
+		},
+		{
+			"id": "osm:glinberg",
+			"name": "Glinberg",
+			"nameSource": "https://d3g42de5vbfx19.cloudfront.net/races/roadbooks/2025_Ronde_van_Limburg.pdf",
+			"foot": [50.8284457, 5.4214858],
+			"top": [50.8312016, 5.434374],
+			"ways": [337886503, 337886504, 722981673, 722981672, 224133851],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 47,
+				"gradePct": 4.7
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 57.9,
+				"topM": 100.9
 			}
 		},
 		{
@@ -1060,6 +1236,26 @@
 			}
 		},
 		{
+			"id": "osm:grootloonberg",
+			"name": "Grootloonberg",
+			"nameSource": "https://wielerverhaal.com/2022/06/02/van-het-uitzicht-op-de-duivelsberg-tot-de-finale-op-de-kronkelende-kolmontberg-ontdek-de-nieuwe-hellingen-van-de-ronde-van-limburg/",
+			"foot": [50.7917848, 5.3691869],
+			"top": [50.7956923, 5.3596005],
+			"ways": [
+				64250001, 64250000, 217597294, 35325030, 217597292, 1496099952, 871956657, 217597293
+			],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 36,
+				"gradePct": 4
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 83.5,
+				"topM": 114.1
+			}
+		},
+		{
 			"id": "osm:grotenberge",
 			"name": "Grotenberge",
 			"wikidata": "Q1849919",
@@ -1124,6 +1320,19 @@
 			}
 		},
 		{
+			"id": "osm:haksberg",
+			"name": "Haksberg",
+			"nameSource": "https://wielerverhaal.com/2023/11/13/wielerverhaal-fietsroute-110-km-hageland-met-onder-meer-bergstraat-grasbos-wijngaardstraat-en-kraaikant/",
+			"foot": [50.9569424, 4.910935],
+			"top": [50.9576715, 4.9175416],
+			"ways": [34335431, 37343622, 379148294],
+			"proof": "street",
+			"heights": {
+				"footM": 37.2,
+				"topM": 56.1
+			}
+		},
+		{
 			"id": "osm:heide",
 			"name": "Heide",
 			"wikidata": "Q2270161",
@@ -1141,6 +1350,25 @@
 			"heights": {
 				"footM": 48.4,
 				"topM": 75
+			}
+		},
+		{
+			"id": "osm:heideberg",
+			"name": "Heideberg",
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.8826344, 4.7454882],
+			"top": [50.8769501, 4.7546161],
+			"ways": [15081945, 10672031, 586861164, 1382635937, 192706265],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 50,
+				"gradePct": 5.6,
+				"topM": 89
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40,
+				"topM": 88.5
 			}
 		},
 		{
@@ -1296,20 +1524,21 @@
 			"variant": "Overijse",
 			"wikidata": "Q124477751",
 			"nameSource": "https://nl.wikipedia.org/wiki/Hertstraat_%28Overijse%29",
-			"foot": [50.7693428, 4.5413279],
+			"foot": [50.7681329, 4.5421428],
 			"top": [50.764602, 4.5474311],
-			"ways": [222474778, 141736342, 649709738, 95046657, 141733939, 1376764642, 35412979],
+			"ways": [649709738, 95046657, 141733939, 1376764642, 35412979],
 			"publishedFigures": {
 				"lengthM": 700,
 				"gainM": 36,
 				"gradePct": 5,
 				"topM": 97
 			},
-			"proof": "figures",
+			"proof": "street",
 			"heights": {
-				"footM": 57.8,
+				"footM": 61,
 				"topM": 91.4
-			}
+			},
+			"note": "Starts at the turn into the street; the published length includes the approach."
 		},
 		{
 			"id": "osm:het-foreest",
@@ -1321,7 +1550,7 @@
 			"ways": [340753677, 49159192, 163400107],
 			"publishedFigures": {
 				"lengthM": 685.3,
-				"gainM": 51.0,
+				"gainM": 51,
 				"gradePct": 8.4,
 				"topM": 91
 			},
@@ -1464,20 +1693,21 @@
 			"name": "Horenberg",
 			"wikidata": "Q124477756",
 			"nameSource": "https://nl.wikipedia.org/wiki/Horenberg",
-			"foot": [50.800534, 4.5506251],
+			"foot": [50.7996411, 4.5501949],
 			"top": [50.7989836, 4.5542344],
-			"ways": [35574366, 35323574, 137309127, 137309126],
+			"ways": [35323574, 137309127, 137309126],
 			"publishedFigures": {
 				"lengthM": 400,
 				"gainM": 31,
 				"gradePct": 7.9,
 				"topM": 99
 			},
-			"proof": "figures",
+			"proof": "street",
 			"heights": {
-				"footM": 69.5,
+				"footM": 68.7,
 				"topM": 99.3
-			}
+			},
+			"note": "Starts at the turn into the street; the published length includes the approach."
 		},
 		{
 			"id": "osm:hotondberg",
@@ -1541,6 +1771,23 @@
 			"heights": {
 				"footM": 54.5,
 				"topM": 93.8
+			}
+		},
+		{
+			"id": "osm:kaaskorf",
+			"name": "Kaaskorf",
+			"aliases": ["Tenbunder"],
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9497862, 4.8883339],
+			"top": [50.9512689, 4.8832113],
+			"ways": [81058663, 34334102, 379155852, 81058655],
+			"publishedFigures": {
+				"topM": 71
+			},
+			"proof": "street",
+			"heights": {
+				"footM": 28.7,
+				"topM": 66.9
 			}
 		},
 		{
@@ -1689,6 +1936,25 @@
 			}
 		},
 		{
+			"id": "osm:keiberg:kleine-spouwen",
+			"name": "Keiberg",
+			"variant": "Kleine-Spouwen",
+			"nameSource": "https://d3g42de5vbfx19.cloudfront.net/races/roadbooks/2025_Ronde_van_Limburg.pdf",
+			"foot": [50.8330319, 5.5345276],
+			"top": [50.8377869, 5.5309618],
+			"ways": [224767195, 36267092, 28325895],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 28,
+				"gradePct": 4.7
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 78.9,
+				"topM": 112.7
+			}
+		},
+		{
 			"id": "osm:keiweg-leberg",
 			"name": "Keiweg-Leberg",
 			"wikidata": "Q2523575",
@@ -1817,6 +2083,44 @@
 			"heights": {
 				"footM": 36.3,
 				"topM": 76.7
+			}
+		},
+		{
+			"id": "osm:kerkstraat:tielt-winge",
+			"name": "Kerkstraat",
+			"variant": "Tielt-Winge",
+			"nameSource": "https://fietsvrouwen.cc/sven-nys-route-op-de-racefiets-door-het-hageland/",
+			"foot": [50.9184142, 4.9404074],
+			"top": [50.9215696, 4.9376813],
+			"ways": [40219368, 1584146038, 849432797, 86203356, 238121659, 282545957, 849432796],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 24,
+				"gradePct": 4
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 55.7,
+				"topM": 82.1
+			}
+		},
+		{
+			"id": "osm:kesselberg",
+			"name": "Kesselberg",
+			"nameSource": "https://climbfinder.com/en/climbs/kesselberg-kesseldal",
+			"foot": [50.9034382, 4.7304898],
+			"top": [50.9056422, 4.7287839],
+			"ways": [179540257, 61280707, 192559614],
+			"publishedFigures": {
+				"lengthM": 360,
+				"gainM": 39,
+				"gradePct": 10.7,
+				"topM": 68
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 28.8,
+				"topM": 68
 			}
 		},
 		{
@@ -2082,6 +2386,27 @@
 			}
 		},
 		{
+			"id": "osm:kogelstraat",
+			"name": "Kogelstraat",
+			"nameSource": "https://wielerverhaal.com/2022/06/02/van-het-uitzicht-op-de-duivelsberg-tot-de-finale-op-de-kronkelende-kolmontberg-ontdek-de-nieuwe-hellingen-van-de-ronde-van-limburg/",
+			"foot": [50.8007644, 5.3375888],
+			"top": [50.8028864, 5.3423868],
+			"ways": [
+				255840828, 189919949, 255840820, 255840821, 182038030, 753680090, 25483661, 25483662,
+				753680091
+			],
+			"publishedFigures": {
+				"lengthM": 600,
+				"gainM": 23,
+				"gradePct": 3.8
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 82.2,
+				"topM": 105
+			}
+		},
+		{
 			"id": "osm:kokerelle",
 			"name": "Kokerelle",
 			"wikidata": "Q47472604",
@@ -2220,6 +2545,19 @@
 			"heights": {
 				"footM": 35.6,
 				"topM": 49.1
+			}
+		},
+		{
+			"id": "osm:kraaikant",
+			"name": "Kraaikant",
+			"nameSource": "https://wielerverhaal.com/2023/11/13/wielerverhaal-fietsroute-110-km-hageland-met-onder-meer-bergstraat-grasbos-wijngaardstraat-en-kraaikant/",
+			"foot": [50.9525391, 4.8372401],
+			"top": [50.9558691, 4.8350315],
+			"ways": [151083451, 187995156, 1548272645, 285465187],
+			"proof": "street",
+			"heights": {
+				"footM": 30.8,
+				"topM": 66.8
 			}
 		},
 		{
@@ -2459,6 +2797,25 @@
 			}
 		},
 		{
+			"id": "osm:letenberg",
+			"name": "Letenberg",
+			"nameSource": "https://climbfinder.com/en/climbs/letenberg-bilzen",
+			"foot": [50.8577849, 5.5102431],
+			"top": [50.8560229, 5.5158276],
+			"ways": [345381250, 345381251, 35327077],
+			"publishedFigures": {
+				"lengthM": 450,
+				"gainM": 32,
+				"gradePct": 7.6,
+				"topM": 87
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 54.2,
+				"topM": 86.5
+			}
+		},
+		{
 			"id": "osm:lettenberg",
 			"name": "Lettenberg",
 			"aliases": ["Calvarieberg"],
@@ -2521,23 +2878,57 @@
 			}
 		},
 		{
+			"id": "osm:maastrichterallee",
+			"name": "Maastrichterallee",
+			"aliases": ["Alden Biesen"],
+			"nameSource": "https://wielerverhaal.com/2022/06/02/van-het-uitzicht-op-de-duivelsberg-tot-de-finale-op-de-kronkelende-kolmontberg-ontdek-de-nieuwe-hellingen-van-de-ronde-van-limburg/",
+			"foot": [50.8426513, 5.5211421],
+			"top": [50.8404994, 5.529572],
+			"ways": [1092819100, 191453298, 122600491, 35325849, 35325850, 35799402, 35325848, 274694240],
+			"proof": "street",
+			"heights": {
+				"footM": 82.8,
+				"topM": 109.6
+			}
+		},
+		{
 			"id": "osm:makkegem",
 			"name": "Makkegem",
 			"wikidata": "Q13809462",
 			"nameSource": "https://nl.wikipedia.org/wiki/Makkegem",
-			"foot": [50.873686, 3.7136967],
+			"foot": [50.872512, 3.7131495],
 			"top": [50.8681688, 3.7161465],
-			"ways": [44392794, 111427396, 439978348, 44868638],
+			"ways": [111427396, 439978348, 44868638],
 			"publishedFigures": {
 				"lengthM": 816,
 				"gainM": 25,
 				"gradePct": 2.5,
 				"topM": 50
 			},
-			"proof": "figures",
+			"proof": "street",
 			"heights": {
-				"footM": 27.4,
+				"footM": 30,
 				"topM": 51.6
+			},
+			"note": "Starts at the turn into the street; the published length includes the approach."
+		},
+		{
+			"id": "osm:mariahof",
+			"name": "Mariahof",
+			"nameSource": "https://climbfinder.com/en/climbs/mariahof-sint-martens-voeren",
+			"foot": [50.7465015, 5.8087877],
+			"top": [50.7414303, 5.7966679],
+			"ways": [846760280, 40555204, 42147144, 683355077],
+			"publishedFigures": {
+				"lengthM": 1500,
+				"gainM": 69,
+				"gradePct": 4.6
+			},
+			"proof": "street",
+			"note": "Starts where the road turns uphill; the published length includes the approach from the village.",
+			"heights": {
+				"footM": 132.9,
+				"topM": 195.7
 			}
 		},
 		{
@@ -2579,6 +2970,66 @@
 			"heights": {
 				"footM": 32.8,
 				"topM": 69.2
+			}
+		},
+		{
+			"id": "osm:meesberg",
+			"name": "Meesberg",
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9201356, 4.7585032],
+			"top": [50.9152689, 4.749798],
+			"ways": [310435231, 1483888644, 18944631, 18944630, 10699697, 12371310],
+			"publishedFigures": {
+				"lengthM": 900,
+				"gainM": 52,
+				"gradePct": 5.8,
+				"topM": 76
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 27.6,
+				"topM": 73.5
+			}
+		},
+		{
+			"id": "osm:meidries:holsbeek",
+			"name": "Meidries",
+			"variant": "Holsbeek",
+			"nameSource": "https://climbfinder.com/en/climbs/meidries-dutselhoek",
+			"foot": [50.9139443, 4.7830137],
+			"top": [50.9088028, 4.778657],
+			"ways": [441272824, 27661713, 27661715],
+			"publishedFigures": {
+				"lengthM": 1300,
+				"gainM": 52,
+				"gradePct": 4.1,
+				"topM": 77
+			},
+			"proof": "street",
+			"note": "Starts on the Meidries itself; the published length includes the flat Lindestraat.",
+			"heights": {
+				"footM": 30,
+				"topM": 77
+			}
+		},
+		{
+			"id": "osm:moedermeule",
+			"name": "Moedermeule",
+			"aliases": ["Waterloosstraat"],
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9618379, 4.7952128],
+			"top": [50.9550682, 4.7852917],
+			"ways": [180086601, 35211496, 26439180, 180086609, 180086608, 285465189, 198850014],
+			"publishedFigures": {
+				"lengthM": 1100,
+				"gainM": 40,
+				"gradePct": 3.6,
+				"topM": 61
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 25.3,
+				"topM": 61.2
 			}
 		},
 		{
@@ -2641,6 +3092,27 @@
 			"heights": {
 				"footM": 36.6,
 				"topM": 87.6
+			}
+		},
+		{
+			"id": "osm:muur-van-wezemaal",
+			"name": "Muur van Wezemaal",
+			"aliases": ["Beatrijslaan"],
+			"nameSource": "https://climbfinder.com/en/climbs/beatrijslaan-muur-van-wezemaal",
+			"foot": [50.9565017, 4.7509829],
+			"top": [50.9562225, 4.7542394],
+			"ways": [1056616187, 26416545, 136702248],
+			"publishedFigures": {
+				"lengthM": 950,
+				"gainM": 42,
+				"gradePct": 4.7,
+				"topM": 57
+			},
+			"proof": "article",
+			"note": "Starts where the road starts to climb; the published length includes a gentler approach.",
+			"heights": {
+				"footM": 21.1,
+				"topM": 55
 			}
 		},
 		{
@@ -2871,6 +3343,28 @@
 			"heights": {
 				"footM": 54,
 				"topM": 85.2
+			}
+		},
+		{
+			"id": "osm:pellenberg",
+			"name": "Pellenberg",
+			"aliases": ["Meistraat"],
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.8887215, 4.7811586],
+			"top": [50.8727014, 4.7849773],
+			"ways": [
+				14360287, 1530448729, 1530448728, 23950171, 319269339, 568698943, 319269335, 454697628,
+				23935959, 319264902
+			],
+			"publishedFigures": {
+				"gainM": 59,
+				"gradePct": 3,
+				"topM": 106
+			},
+			"proof": "article",
+			"heights": {
+				"footM": 48.6,
+				"topM": 102.4
 			}
 		},
 		{
@@ -3162,6 +3656,28 @@
 			}
 		},
 		{
+			"id": "osm:rozenberg",
+			"name": "Rozenberg",
+			"aliases": ["Rosenberg", "Hill 63"],
+			"wikidata": "Q2888948",
+			"nameSource": "https://nl.wikipedia.org/wiki/Rozenberg_(heuvel)",
+			"foot": [50.7435701, 2.8641273],
+			"top": [50.7462438, 2.8702896],
+			"ways": [74395586, 306221587],
+			"publishedFigures": {
+				"lengthM": 550,
+				"gainM": 33,
+				"gradePct": 6,
+				"topM": 63
+			},
+			"proof": "article",
+			"note": "Takes the whole rising road; the published length covers a shorter part.",
+			"heights": {
+				"footM": 24.6,
+				"topM": 57.8
+			}
+		},
+		{
 			"id": "osm:ruidenberg",
 			"name": "Ruidenberg",
 			"wikidata": "Q2180670",
@@ -3323,6 +3839,25 @@
 			"heights": {
 				"footM": 43.9,
 				"topM": 93.8
+			}
+		},
+		{
+			"id": "osm:snauwenberg",
+			"name": "Snauwenberg",
+			"nameSource": "https://climbfinder.com/en/climbs/snauwenberg-s-gravenvoeren",
+			"foot": [50.7589621, 5.7627709],
+			"top": [50.7663278, 5.7800269],
+			"ways": [37571906, 628778716, 37571904, 23971031, 307403858, 413959370, 37588141, 772858787],
+			"publishedFigures": {
+				"lengthM": 1900,
+				"gainM": 81,
+				"gradePct": 4.3
+			},
+			"proof": "street",
+			"note": "Ends where the road flattens; the published length runs on over the plateau.",
+			"heights": {
+				"footM": 86.3,
+				"topM": 168.6
 			}
 		},
 		{
@@ -3516,6 +4051,19 @@
 			}
 		},
 		{
+			"id": "osm:sterrenwacht",
+			"name": "Sterrenwacht",
+			"nameSource": "https://climbfinder.com/en/climbs/sterrenwacht-bolderberg",
+			"foot": [50.9857405, 5.2552234],
+			"top": [50.9878884, 5.2564584],
+			"ways": [85587888, 97567260],
+			"proof": "street",
+			"heights": {
+				"footM": 30.9,
+				"topM": 54.8
+			}
+		},
+		{
 			"id": "osm:stokstraat:schorisse",
 			"name": "Stokstraat",
 			"variant": "Schorisse",
@@ -3702,6 +4250,26 @@
 			}
 		},
 		{
+			"id": "osm:toepkapel",
+			"name": "Toepkapel",
+			"wikidata": "Q2292501",
+			"nameSource": "https://nl.wikipedia.org/wiki/Toepkapel",
+			"foot": [50.8072508, 3.7792951],
+			"top": [50.8037909, 3.7792449],
+			"ways": [121789501, 184227842],
+			"publishedFigures": {
+				"lengthM": 400,
+				"gainM": 28,
+				"gradePct": 7,
+				"topM": 75
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 43.8,
+				"topM": 72.6
+			}
+		},
+		{
 			"id": "osm:tuitenberg",
 			"name": "Tuitenberg",
 			"aliases": ["Hunselberg"],
@@ -3805,6 +4373,64 @@
 			}
 		},
 		{
+			"id": "osm:vidaigneberg",
+			"name": "Vidaigneberg",
+			"wikidata": "Q2466328",
+			"nameSource": "https://climbfinder.com/en/climbs/vidaigneberg",
+			"foot": [50.7968216, 2.74647],
+			"top": [50.7835529, 2.744279],
+			"ways": [1360306697, 99735796, 955050987, 955050986, 88934230, 90454901, 90454902, 74398426],
+			"publishedFigures": {
+				"lengthM": 1600,
+				"gainM": 75,
+				"gradePct": 4.7
+			},
+			"proof": "figures",
+			"note": "From Westouter to the border. Wikipedia gives 1.9 km and a 138 m top, farther along in France.",
+			"heights": {
+				"footM": 49.6,
+				"topM": 124.7
+			}
+		},
+		{
+			"id": "osm:vinkenberg",
+			"name": "Vinkenberg",
+			"aliases": ["Wijnputstraat"],
+			"nameSource": "https://wielerverhaal.com/2023/11/13/wielerverhaal-fietsroute-110-km-hageland-met-onder-meer-bergstraat-grasbos-wijngaardstraat-en-kraaikant/",
+			"foot": [50.9919753, 5.0028015],
+			"top": [50.9840446, 5.0118337],
+			"ways": [907776117, 34331086, 907776120, 319413453, 995603997, 357476191],
+			"publishedFigures": {
+				"lengthM": 1900
+			},
+			"proof": "street",
+			"note": "The source gives a length only.",
+			"heights": {
+				"footM": 22.5,
+				"topM": 63.6
+			}
+		},
+		{
+			"id": "osm:vlooiberg",
+			"name": "Vlooiberg",
+			"aliases": ["Vlooyberg"],
+			"nameSource": "https://fietspiratie.wordpress.com/2021/10/19/de-10-hevigste-hellingen-van-het-hageland/",
+			"foot": [50.9317357, 4.9260053],
+			"top": [50.9266454, 4.9166938],
+			"ways": [149067662, 379155864, 150069612, 608424780, 608424779, 150069611],
+			"publishedFigures": {
+				"lengthM": 1000,
+				"gainM": 41,
+				"gradePct": 4.1,
+				"topM": 78
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 40.5,
+				"topM": 79.5
+			}
+		},
+		{
 			"id": "osm:volkegemberg",
 			"name": "Volkegemberg",
 			"wikidata": "Q3187764",
@@ -3878,7 +4504,7 @@
 			"publishedFigures": {
 				"lengthM": 360,
 				"gainM": 28.7,
-				"gradePct": 8.0
+				"gradePct": 8
 			},
 			"proof": "figures",
 			"heights": {
@@ -3925,6 +4551,24 @@
 			"heights": {
 				"footM": 50.8,
 				"topM": 82.4
+			}
+		},
+		{
+			"id": "osm:zammelenberg",
+			"name": "Zammelenberg",
+			"nameSource": "https://d3g42de5vbfx19.cloudfront.net/races/roadbooks/2025_Ronde_van_Limburg.pdf",
+			"foot": [50.8056434, 5.4057051],
+			"top": [50.8106178, 5.411527],
+			"ways": [1311001688, 9886706, 215869330, 215811041],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 34,
+				"gradePct": 4.3
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 62.8,
+				"topM": 95.7
 			}
 		},
 		{
@@ -3992,6 +4636,28 @@
 			}
 		},
 		{
+			"id": "osm:zusserdel",
+			"name": "Zusserdel",
+			"aliases": ["Slingerberg"],
+			"nameSource": "https://climbfinder.com/en/climbs/zusserdel",
+			"foot": [50.8105471, 5.669727],
+			"top": [50.8082293, 5.6621344],
+			"ways": [
+				45373738, 35544962, 1341955791, 23881451, 279107737, 36349371, 358688666, 358688665,
+				51979173
+			],
+			"publishedFigures": {
+				"lengthM": 800,
+				"gainM": 54,
+				"gradePct": 6.7
+			},
+			"proof": "figures",
+			"heights": {
+				"footM": 61.6,
+				"topM": 116
+			}
+		},
+		{
 			"id": "osm:zwarte-molen",
 			"name": "Zwarte Molen",
 			"wikidata": "Q2049007",
@@ -4036,7 +4702,8 @@
 		}
 	],
 	"addedAliases": {
-		"tmw:ardennes:de-plank": ["Krindaal"]
+		"tmw:ardennes:de-plank": ["Krindaal"],
+		"tmw:ardennes:kattenrothberg": ["Schophemerheide"]
 	},
 	"fixtures": [
 		"osm:taaienberg",
@@ -4054,20 +4721,24 @@
 		"osm:smeysberg",
 		"osm:wijnpers",
 		"osm:kolmontberg",
-		"osm:s-bocht-overijse"
+		"osm:s-bocht-overijse",
+		"osm:chartreuzenberg",
+		"osm:zammelenberg",
+		"osm:zusserdel",
+		"osm:boembeke"
 	],
 	"leftOut": [
 		{
-			"name": "Alsemberg",
-			"reason": "No single road could be proven for the published climb."
+			"name": "Balenberg",
+			"reason": "Rises only 14 m."
 		},
 		{
-			"name": "Boembeke",
-			"reason": "No single road could be proven for the published climb."
+			"name": "Bolderberg",
+			"reason": "Rises 17 m, mostly over an unpaved path."
 		},
 		{
 			"name": "Bossenaarberg",
-			"reason": "No single road could be proven for the published climb."
+			"reason": "The road in the article's own map link gains 19 m, not the published 45 m."
 		},
 		{
 			"name": "Buikberg",
@@ -4078,6 +4749,10 @@
 			"reason": "The old route is not described well enough to trace."
 		},
 		{
+			"name": "Hellegat (Gelrode)",
+			"reason": "The source does not say from which side the climb is ridden."
+		},
+		{
 			"name": "Helling van Wijtschate",
 			"reason": "The road from Kemmel gains 19 m, not the published 45 m."
 		},
@@ -4086,16 +4761,16 @@
 			"reason": "In Hainaut, not in Flanders."
 		},
 		{
-			"name": "Lauweberg",
-			"reason": "No single road could be proven for the published climb."
+			"name": "Klotteberg",
+			"reason": "Rises only 12 m."
 		},
 		{
-			"name": "Letenberg",
-			"reason": "No road carries the name."
+			"name": "Lauweberg",
+			"reason": "The Lauwbergstraat reaches 37 m, not the published 52 m."
 		},
 		{
 			"name": "Molenhoek",
-			"reason": "No single road could be proven for the published climb."
+			"reason": "No road by that name; none near Geluwe fits the published figures."
 		},
 		{
 			"name": "Paolaberg",
@@ -4111,11 +4786,7 @@
 		},
 		{
 			"name": "Ransbergstraat",
-			"reason": "No single road could be proven for the published climb."
-		},
-		{
-			"name": "Rozenberg",
-			"reason": "No single road could be proven for the published climb."
+			"reason": "The road rises 15 m in 1 km, not the published 41 m."
 		},
 		{
 			"name": "Scherpenberg (Heuvelland)",
@@ -4127,27 +4798,15 @@
 		},
 		{
 			"name": "Suikerberg",
-			"reason": "No single road could be proven for the published climb."
-		},
-		{
-			"name": "Toepkapel",
-			"reason": "Rises only 12 m."
+			"reason": "No road by that name, and the source does not say which road climbs it."
 		},
 		{
 			"name": "Veeweide (Overijse)",
 			"reason": "No road carries the name."
 		},
 		{
-			"name": "Vidaigneberg",
-			"reason": "No single road could be proven for the published climb."
-		},
-		{
-			"name": "Zammelenberg",
-			"reason": "No road carries the name."
-		},
-		{
 			"name": "Zomergem",
-			"reason": "No single road could be proven for the published climb."
+			"reason": "Several streets climb to the village; the source does not say which one."
 		}
 	],
 	"checkpoints": "Every 30 m along the joined road, interpolated on straights; lengths are rounded haversine sums over the whole road."
