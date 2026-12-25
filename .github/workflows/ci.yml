@@ -49,7 +49,34 @@ jobs:
       # Each spec file reports its own result: one failing area must not cancel the others.
       fail-fast: false
       matrix:
-        context: [workouts, analysis, outdoor, ai-chat, coaching, coach-road, goal-plan, goal-warnings]
+        # Every file in e2e/; add a new one here.
+        context:
+          - activities
+          - activity-detail
+          - ai-chat
+          - analysis
+          - app-shell
+          - calendar
+          - climbs
+          - coach-road
+          - coaching
+          - course-ride
+          - devices
+          - goal-plan
+          - goal-warnings
+          - heatmap
+          - home
+          - import
+          - integrations
+          - named-climbs
+          - outdoor
+          - persistence
+          - ride-record
+          - riding
+          - settings
+          - start-shelf
+          - virtual-shifting
+          - workouts
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}

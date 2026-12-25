@@ -78,8 +78,9 @@ test('opens a panel from the keyboard, and Escape and Back both close it', async
 
 	await bike.press('Enter');
 	await expect(settingsPanel(page, 'bike')).toBeVisible();
-	// The router records a fragment entry just after the click; nobody presses Back within that.
-	await page.waitForFunction(() => history.state !== null);
+	// The panel shows just before the browser adds its entry, and the router records it just
+	// after; nobody presses Back within that. The entry before it has a state too.
+	await page.waitForFunction(() => location.hash === '#bike' && history.state !== null);
 	await page.goBack();
 	await expect(settingsPanel(page, 'bike')).toBeHidden();
 	await expect(page).toHaveURL(/\/settings$/);
