@@ -8,8 +8,8 @@
 	/**
 	 * Desktop: a fixed sidebar with grouped links. Below 700 px the same nav becomes a bottom
 	 * tab bar; links that are not tabs move into a modal More sheet, so each link exists once
-	 * in the accessibility tree at any width. The native dialog closes on Escape and returns
-	 * focus to the More button.
+	 * in the accessibility tree at any width. Phones have no top bar: Home is a tab. The native
+	 * dialog closes on Escape and returns focus to the More button.
 	 */
 	let { pathname }: { pathname: string } = $props();
 	let sheet = $state<HTMLDialogElement>();
@@ -21,11 +21,6 @@
 	};
 </script>
 
-<header class="topbar">
-	<a class="brand" href={resolve('/')} aria-label="Home">
-		<img src={asset('icons/192.png')} alt="" width="32" height="32" />
-	</a>
-</header>
 <aside class="sidebar">
 	<a class="brand" href={resolve('/')} aria-label="Home">
 		<img src={asset('icons/192.png')} alt="" width="36" height="36" />
@@ -132,12 +127,10 @@
 		background: var(--color-sidebar);
 		color: var(--color-sidebar-link);
 	}
-	.sidebar :global(:focus-visible),
-	.topbar :global(:focus-visible) {
+	.sidebar :global(:focus-visible) {
 		outline-color: var(--color-sidebar-focus);
 	}
-	.sidebar .brand,
-	.topbar .brand {
+	.sidebar .brand {
 		color: var(--color-sidebar-strong);
 	}
 	.sidebar a,
@@ -169,9 +162,6 @@
 		font-weight: 650;
 		cursor: pointer;
 	}
-	.topbar {
-		display: none;
-	}
 	.sheet {
 		display: none;
 	}
@@ -200,12 +190,6 @@
 		}
 	}
 	@media (max-width: 699px) {
-		.topbar {
-			display: flex;
-			align-items: center;
-			padding: 0.4rem 4%;
-			background: var(--color-sidebar);
-		}
 		.sidebar {
 			position: fixed;
 			inset: auto 0 0 0;

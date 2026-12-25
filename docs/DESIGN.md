@@ -453,7 +453,7 @@ activity page's prototype lives on only in git history). The build plan is
 `proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly. Where it and the
 rest of this document disagree, this section wins, for this page only.
 
-**Layout.** While a plan shows, the page is full bleed: it fills the room the app's top bar, tab bar
+**Layout.** While a plan shows, the page is full bleed: it fills the room the app's tab bar
 and sidebar leave, and the road takes all of it. The road is a real vertical scroller with a sticky
 stage: you pull the land towards the bike, which keeps its height, and letting go rolls to the
 nearest week. Today's card sits at the bottom on phones; from 692 px of page width a 27 rem panel
