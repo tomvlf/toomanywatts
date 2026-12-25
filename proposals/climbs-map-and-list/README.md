@@ -276,10 +276,12 @@ button pressed; without rides on Everywhere.
 | Storage can't be read          | "Climbs"         | The error, with "Try again"                         |
 | Rides are still being analyzed | As above         | "Analyzing 14 rides"                                |
 
+The map shows every climb, ridden or not, and the title and the line count those. The list holds only the climbs you
+rode (decided 2026-12-25); the others open from the map or from search.
+
 Rows: hill 64 × 40, name, "1.6 km, 4.1%, from Bédoin", best time on the right. Unknown average: only the length. Ridden
-without a time: `--`. Above the rows stands the same order menu as in 6.5; it starts at Most ridden, or at Most metres up
-while nothing is ridden, and is left out with fewer than two climbs. Unknown values come last. Show 40 rows and add 40
-when the end comes near. Refresh the list only when the map is at rest. The title is `aria-live="polite"`.
+without a time: `--`. Above the rows stands the same order menu as in 6.5; it starts at Most ridden and is left out
+with fewer than two climbs. Unknown values come last. Show 40 rows and add 40 when the end comes near. Refresh the list only when the map is at rest. The title is `aria-live="polite"`.
 
 Pointing at a row on desktop, or focusing it, marks that climb on the map without moving it.
 
