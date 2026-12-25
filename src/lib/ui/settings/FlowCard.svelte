@@ -98,7 +98,7 @@
 		place-items: center;
 		min-height: 44px;
 		padding-inline: 0.9rem;
-		border-radius: 0.7rem;
+		border-radius: 99px;
 		background: var(--color-action-soft);
 		color: var(--color-action-strong);
 		font-weight: 650;

@@ -582,27 +582,6 @@
 	.hint span {
 		font-size: 0.9375rem;
 	}
-	.go {
-		box-sizing: border-box;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		min-height: 54px;
-		padding: 0 1.25rem;
-		border: 0;
-		border-radius: 99px;
-		background: var(--action);
-		color: var(--color-on-action);
-		font: inherit;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.go:disabled {
-		opacity: 0.45;
-		cursor: default;
-	}
 	.hint .go {
 		min-height: 48px;
 	}

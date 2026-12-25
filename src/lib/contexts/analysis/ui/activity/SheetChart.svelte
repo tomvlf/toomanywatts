@@ -183,7 +183,7 @@
 	}
 	.line {
 		width: 1px;
-		background: var(--color-sheet-ink);
+		background: var(--color-text);
 	}
 	.dot {
 		box-sizing: border-box;
@@ -191,9 +191,9 @@
 		top: -5px;
 		width: 10px;
 		height: 10px;
-		border: 1.5px solid var(--color-sheet-surface);
+		border: 1.5px solid var(--color-surface);
 		border-radius: 50%;
-		background: var(--color-sheet-ink);
+		background: var(--color-text);
 	}
 	.dot.power {
 		background: var(--color-sheet-power);

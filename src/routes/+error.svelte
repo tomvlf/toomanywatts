@@ -34,8 +34,8 @@
 		<p>The address may be wrong, or the app may need a reload.</p>
 	{/if}
 	<div class="actions">
-		<a class="home" href={resolve('/')}>Home</a>
-		<button type="button" onclick={() => window.location.reload()}>Reload</button>
+		<a class="go" href={resolve('/')}>Home</a>
+		<button type="button" class="go quiet" onclick={() => window.location.reload()}>Reload</button>
 	</div>
 </section>
 
@@ -51,15 +51,5 @@
 		display: flex;
 		gap: 0.75rem;
 		margin-top: 1rem;
-	}
-
-	.home {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.5rem 1rem;
-		border-radius: 0.5rem;
-		background: var(--action);
-		color: var(--color-on-action);
-		text-decoration: none;
 	}
 </style>

@@ -71,6 +71,7 @@
 		padding: 0.4rem 0;
 		border: 0;
 		border-bottom: 1px solid var(--color-border-soft);
+		border-radius: 0;
 		background: none;
 		color: inherit;
 		font: inherit;

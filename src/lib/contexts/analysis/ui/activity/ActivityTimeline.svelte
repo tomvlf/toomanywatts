@@ -69,7 +69,7 @@
 		if (!context) return;
 		context.setTransform(dpr, 0, 0, dpr, 0, 0);
 		context.clearRect(0, 0, width, height);
-		context.font = '12px system-ui, sans-serif';
+		context.font = `12px ${getComputedStyle(canvas).fontFamily}`;
 		const plotWidth = Math.max(1, width - LEFT - RIGHT);
 		const toX = (seconds: number) => LEFT + (seconds / line.duration) * plotWidth;
 		const mid = (i: number) => toX(line.x[i] + line.bucketSeconds / 2);

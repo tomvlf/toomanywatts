@@ -41,7 +41,7 @@
 		font-size: 15px;
 	}
 	.range {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	i {

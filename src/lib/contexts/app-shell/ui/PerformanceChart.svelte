@@ -61,7 +61,7 @@
 
 		context.strokeStyle = c.grid;
 		context.fillStyle = c.ink;
-		context.font = '12px system-ui, sans-serif';
+		context.font = `12px ${getComputedStyle(canvas).fontFamily}`;
 		context.lineWidth = 1;
 		for (let row = 0; row <= 4; row++) {
 			const yy = top + (row / 4) * plotHeight;

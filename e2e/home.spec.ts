@@ -222,7 +222,7 @@ test('draws the last route on its own land and asks nothing of another site', as
 	).toBe(0);
 });
 
-test('Run now opens the cockpit on a run', async ({ page }) => {
+test('Start opens the cockpit on a run', async ({ page }) => {
 	await installCoachClock(page, '2027-02-04');
 	await page.goto('/');
 	await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
@@ -243,6 +243,6 @@ test('Run now opens the cockpit on a run', async ({ page }) => {
 		db.close();
 	});
 	await page.reload();
-	await today(page).getByRole('button', { name: 'Run now' }).click();
+	await today(page).getByRole('button', { name: 'Start', exact: true }).click();
 	await expect(page.getByRole('radio', { name: 'Run' })).toBeChecked();
 });

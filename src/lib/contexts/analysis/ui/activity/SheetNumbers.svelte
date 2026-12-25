@@ -43,17 +43,17 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 0.4rem 0;
-		border-top: 1px solid var(--color-sheet-line);
+		border-top: 1px solid var(--color-border);
 	}
 	dt {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 	}
 	dd {
 		margin: 0;
 	}
 	p {
 		margin: 0.25rem 0 0;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 </style>

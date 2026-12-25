@@ -515,7 +515,7 @@
 		list-style: none;
 	}
 	.rows li {
-		border-block-start: 1px solid color-mix(in srgb, var(--color-brand-text) 25%, transparent);
+		border-block-start: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
 	}
 	.rows a {
 		display: flex;
@@ -523,7 +523,7 @@
 		min-height: 52px;
 		padding-block: 0.35rem;
 		box-sizing: border-box;
-		color: var(--color-brand-text);
+		color: var(--color-text);
 		font-weight: 400;
 		line-height: 1.35;
 		text-decoration: none;
@@ -532,10 +532,10 @@
 		text-decoration: underline;
 	}
 	.rows a > :global(svg) {
-		color: var(--color-brand-accent);
+		color: var(--action);
 	}
 	.rows a:focus-visible {
-		outline-color: var(--color-brand-accent);
+		outline-color: var(--action);
 	}
 	.name {
 		flex: 1;
@@ -549,7 +549,7 @@
 	}
 	.rows .erase a,
 	.rows .erase a > :global(svg) {
-		color: var(--color-brand-danger);
+		color: var(--color-danger);
 	}
 	.links {
 		margin: 0;

@@ -179,8 +179,8 @@
 		cursor: default;
 	}
 	.day[aria-pressed='true'] {
-		background: var(--accent, var(--action));
-		color: var(--on-accent, var(--color-on-action));
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	button:focus-visible {
 		outline-width: 3px;

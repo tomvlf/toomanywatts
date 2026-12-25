@@ -81,12 +81,6 @@
 	--color-warn-text: #6b4a00;
 	--color-warn-border: #8a5a00;
 	--color-danger: #b3261e;
-	/* The Settings panel: a fixed dark panel in every scheme. */
-	--color-brand-bg: #16366a;
-	--color-brand-text: #ffffff;
-	--color-brand-accent: #60edd1;
-	--color-brand-on-accent: #102952;
-	--color-brand-danger: #ffb3ab;
 	/* Climb grade bands (under 3%, 3-6, 6-9, 9-12, 12-16, 16% or more), 3:1 on bg and surface. */
 	--color-grade-1: #6e6e6e;
 	--color-grade-2: #1f8a2b;
@@ -100,22 +94,12 @@
 	--color-highlight: #328aff;
 	--color-highlight-soft: rgb(50 138 255 / 0.35);
 	/*
-	 * Map and sheet (/activity/[id], DESIGN.md "Map and sheet"): the page's own palette, the same
-	 * in every light scheme; the dark schemes take their surfaces from their own palette.
+	 * Map and sheet (/activity/[id], DESIGN.md "Map and sheet"): the map's land and the chart
+	 * lines, the same in every light scheme, with one dark set in schemes.css.
 	 */
-	--color-sheet-surface: #ffffff;
-	--color-sheet-ink: #14202b;
-	--color-sheet-muted: #55616d;
-	--color-sheet-line: #e0e5e9;
-	--color-sheet-soft: #f2f4f6;
-	--color-sheet-stage: #e9edf2;
-	--color-sheet-track: #e8ecef;
-	--color-sheet-grab: #b9c2ca;
 	--color-sheet-ghost: #9aa5af;
 	--color-sheet-shadow: rgb(20 32 43 / 0.2);
 	--color-sheet-veil: rgb(255 255 255 / 0.92);
-	--color-sheet-good: #0b7a5c;
-	--color-sheet-bad: #b3321c;
 	--color-sheet-power: #2b59d9;
 	--color-sheet-hr: #d42a4c;
 	--color-sheet-speed: #0b8570;
@@ -142,30 +126,15 @@
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
 	/*
-	 * Month and day (/calendar, DESIGN.md "Month and day"): the page's own palette, the same in
-	 * every light scheme; the dark schemes take their set from the shared dark block of
-	 * schemes.css. Effort is the bar's color; the card is a fixed dark surface in every scheme.
+	 * Month and day (/calendar, DESIGN.md "Month and day"): the bar's color is the effort, the
+	 * same in every light scheme, with one dark set in schemes.css.
 	 */
-	--color-calendar-surface: #ffffff;
-	--color-calendar-ink: #14181c;
-	--color-calendar-muted: #58616a;
-	--color-calendar-selected: #e9edf0;
-	--color-calendar-line: #87919a;
-	--color-calendar-easy: #4593ea;
+	--color-calendar-easy: #2f86d4;
 	--color-calendar-long: #3a41c6;
 	--color-calendar-hard: #f2543d;
 	--color-calendar-other: #8b7fa8;
 	--color-calendar-on-bar: #14181c;
 	--color-calendar-on-long: #ffffff;
-	--color-calendar-warn: #8a4b00;
-	--color-calendar-focus: #0b57d0;
-	--color-calendar-card: #14181c;
-	--color-calendar-card-ink: #ffffff;
-	--color-calendar-card-muted: #b9c3cb;
-	--color-calendar-card-tool: #333c44;
-	--color-calendar-card-long: #8f95ff;
-	--color-calendar-card-other: #b9add6;
-	--color-calendar-card-focus: #8ab8ff;
 	/*
 	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
 	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
@@ -278,17 +247,7 @@
 	--poster-wall-flag: #ffe27a;
 	--poster-wall-snow-far: #ffe3d6;
 	--poster-wall-shade: #b93519;
-	/* Library page (docs/prototypes/library/base.css): its own surfaces, and effort colors with
-	   sweet spot apart. The dark values stand in schemes.css. */
-	--color-library-ink: #14212b;
-	--color-library-on-ink: #ffffff;
-	--color-library-surface: #ffffff;
-	--color-library-text: #15191d;
-	--color-library-muted: #59636c;
-	--color-library-line: #e3e7ea;
-	--color-library-soft: #f2f4f5;
-	--color-library-focus: #0b57d0;
-	--color-library-veil: rgb(10 14 20 / 0.5);
+	/* The library's effort colors, with sweet spot apart. The dark values stand in schemes.css. */
 	--color-library-zone-1: #97a6b8;
 	--color-library-zone-2: #2f86d4;
 	--color-library-zone-3: #35a06a;
@@ -569,9 +528,12 @@
 	background: Canvas;
 }
 :root {
+	/* The app's one typeface: nothing below sets another (tests/agentic/one-frame.test.ts). */
 	font:
-		100%/1.55 system-ui,
+		100%/1.55 'Figtree Variable',
+		system-ui,
 		sans-serif;
+	font-variant-numeric: tabular-nums;
 	color: var(--color-text);
 	background: var(--color-bg);
 }
@@ -672,13 +634,16 @@ input {
 	font: inherit;
 	border: 1px solid var(--color-control-border);
 	padding: 0.6rem 0.9rem;
-	border-radius: 0.45rem;
+	border-radius: 0.75rem;
 	max-width: 100%;
 	box-sizing: border-box;
 }
-select {
+select,
+input {
 	background: var(--color-surface);
 	color: inherit;
+}
+select {
 	min-height: 44px;
 }
 .training-fields {
@@ -716,8 +681,44 @@ button {
 	background: var(--action);
 	color: var(--color-on-action);
 	cursor: pointer;
-	font-weight: bold;
+	font-weight: 700;
 	border-color: transparent;
+	border-radius: 99px;
+}
+/* The main button (DESIGN.md "Shapes"), one per screen, and the quiet one beside it. */
+.go {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 54px;
+	padding: 0 1.5rem;
+	border: 0;
+	border-radius: 99px;
+	background: var(--action);
+	color: var(--color-on-action);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	white-space: nowrap;
+	text-decoration: none;
+	cursor: pointer;
+}
+.go:hover {
+	text-decoration: none;
+}
+.go.quiet {
+	background: var(--color-surface-sunken);
+	color: var(--color-text);
+}
+/* On a picture the main button is white. */
+.go.on-art {
+	background: var(--poster-paper);
+	color: var(--poster-ink);
+}
+.go:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 main.wrap:focus {
 	outline: none;

@@ -47,7 +47,7 @@
 		if (!context) return;
 		context.setTransform(dpr, 0, 0, dpr, 0, 0);
 		context.clearRect(0, 0, width, HEIGHT);
-		context.font = '12px system-ui, sans-serif';
+		context.font = `12px ${getComputedStyle(canvas).fontFamily}`;
 		let maxPower = 1;
 		let minHr = Infinity;
 		let maxHr = -Infinity;

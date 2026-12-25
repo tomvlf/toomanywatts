@@ -122,12 +122,12 @@
 		cursor: pointer;
 	}
 	.point:has(input:checked) {
-		background: var(--color-ok);
-		border-color: var(--color-ok-strong);
-		color: var(--color-on-action);
+		background: var(--color-text);
+		border-color: var(--color-text);
+		color: var(--color-surface);
 	}
 	.point:has(input:focus-visible) {
-		outline: 3px solid var(--action);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	.ends {
@@ -139,30 +139,14 @@
 		font-size: 0.9rem;
 	}
 	.go {
-		display: flex;
-		align-items: center;
-		justify-content: center;
 		width: 100%;
-		min-height: 54px;
-		padding: 0 1.25rem;
-		border-radius: 16px;
-		background: var(--action);
-		color: var(--color-on-action);
-		font-size: 1.125rem;
-		font-weight: 700;
-		border: 0;
-		cursor: pointer;
-	}
-	.go:disabled {
-		opacity: 0.5;
-		cursor: default;
 	}
 	.feedback {
 		font-weight: 600;
 		margin: 0;
 	}
 	:focus-visible {
-		outline: 3px solid var(--action);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 3px;
 	}
 	@media (prefers-reduced-motion: no-preference) {

@@ -121,7 +121,7 @@ describe('Today', () => {
 			line: 'No plan needed',
 			warning: null,
 			scene: { id: 'easy', road: true },
-			main: { kind: 'ride', label: 'Ride now', sport: 'ride' },
+			main: { kind: 'ride', label: 'Start', sport: 'ride' },
 			quiet: {
 				kind: 'library',
 				label: 'Pick one',
@@ -135,7 +135,7 @@ describe('Today', () => {
 			kicker: 'Today',
 			title: 'Free day',
 			scene: { id: 'medium' },
-			main: { label: 'Run now', sport: 'run' },
+			main: { label: 'Start', sport: 'run' },
 			quiet: { preset: { sport: 'run' } }
 		});
 	});
@@ -226,7 +226,7 @@ describe('Today', () => {
 		expect(todayOf({ plan: { goal } })).toMatchObject({
 			title: 'Goal day',
 			line: 'Gran fondo',
-			main: { kind: 'ride', label: 'Ride now' },
+			main: { kind: 'ride', label: 'Start' },
 			quiet: null
 		});
 		expect(todayOf({ plan: { goal: { ...goal, date: '2027-02-03' } } })).toMatchObject({

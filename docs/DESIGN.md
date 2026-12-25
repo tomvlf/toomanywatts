@@ -77,8 +77,9 @@ type, shapes, color and movement below, and the seven rules.
 
 ### Type
 
-System font, tabular figures, few sizes with large steps between them. A page has its own typeface only
-when the owner chose a prototype with one: each is another file to host, license and precache.
+Figtree with tabular figures, set once on `:root` in base.css, and few sizes with large steps between them.
+No component sets a typeface; a canvas reads it with `getComputedStyle(canvas).fontFamily`. A prototype's own
+typeface stays in the prototype.
 
 | Role                        | Phone                        | Wide                   | Weight  |
 | --------------------------- | ---------------------------- | ---------------------- | ------- |
@@ -98,35 +99,37 @@ when the owner chose a prototype with one: each is another file to host, license
 
 ### Shapes
 
-| Part          | Form                                                                                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Main button   | One per screen: filled, a pill, at least 54 px high, full width in a card or panel, 1.0625 to 1.125 rem, one or two words, an icon only if it is known. In a ride: a circle of 80 to 92 px. |
-| Second button | The same size, a soft fill or a 2 px inset line. Never two filled buttons side by side.                                                                                                     |
-| Round tool    | A circle of 44 px (48 px in a ride) with one icon and an accessible name. On the picture: paper, or half-transparent paper.                                                                 |
-| Switch        | Two or three icons or words in one pill, the chosen one filled with ink. Real radio buttons underneath.                                                                                     |
-| Card          | Radius 26 px, `--color-surface`, `0 10px 30px var(--color-lift)`. Only for what floats over a picture.                                                                                      |
-| Row           | At least 60 px, full width: icon, name, value, chevron. A hairline between rows, no box around them. The whole row is the button.                                                           |
-| Sheet         | A `<dialog>`: radius 24 px, from below on phones (at most 92 dvh), from the right at full height on wide (27 to 30 rem). See rule 2.                                                        |
-| Pill on art   | A short fact on the picture (a week, a time), filled with the darkest ground, paper text.                                                                                                   |
-| Icon          | One line, round ends, 2 to 2.4 px at 24 px, `currentColor`. No emoji as an icon.                                                                                                            |
+| Part          | Form                                                                                                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main button   | `.go` in base.css, one per screen: a pill of 54 px, full width in a card or panel, `--action` on a surface, `.on-art` (paper) on a picture. One or two words, an icon only if it is known. Starting is always "Start". In a ride: a circle of 80 to 92 px. |
+| Second button | `.go.quiet`: the same size, a soft fill; on a picture a 2 px inset line. Never two filled buttons side by side.                                                                                                                                            |
+| Round tool    | A circle of 44 px (48 px in a ride) with one icon and an accessible name. On the picture: paper, or half-transparent paper.                                                                                                                                |
+| Switch        | Two or three icons or words in one pill, the chosen one filled with ink. Real radio buttons underneath.                                                                                                                                                    |
+| Card          | Radius 26 px, `--color-surface`, `0 10px 30px var(--color-lift)`. Only for what floats over a picture.                                                                                                                                                     |
+| Row           | At least 60 px, full width: icon, name, value, chevron. A hairline between rows, no box around them. The whole row is the button.                                                                                                                          |
+| Sheet         | `src/lib/ui/Sheet.svelte`, a `<dialog>`: radius 24 px, from below on phones (at most 92 dvh), from the right at full height on wide (30 rem). See rule 2.                                                                                                  |
+| Pill on art   | A short fact on the picture (a week, a time), filled with the darkest ground, paper text.                                                                                                                                                                  |
+| Icon          | One line, round ends, 2 to 2.4 px at 24 px, `currentColor`. No emoji as an icon.                                                                                                                                                                           |
 
 Only what floats has a shadow. No borders round cards, no gradients as decoration, no glass, no glow.
 
 ### Color
 
-- **One world per page.** The picture has one strong sky or ground color and three to five flat tones of
-  the same family, from light and far to dark and near, plus one small loud accent (a flag, the drink).
-  Two pages next to each other in the navigation do not share a world.
+- **One frame, many pictures.** The picture is the page's own; everything around it is the app's: the typeface,
+  the surfaces, the buttons, the chosen item and the sheets. `tests/agentic/one-frame.test.ts` keeps it so.
+- The picture has one strong sky or ground color and three to five flat tones of the same family, from light and
+  far to dark and near, plus one small loud accent (a flag, the drink). Two pages next to each other in the
+  navigation do not share a picture.
 - **The picture is the same in every scheme.** Its tokens stand once in base.css, `--poster-*` for
   landscapes or `--<page>-*`, and not in schemes.css. Everything on a surface (cards, rows, sheets) takes the
-  chosen scheme's `--color-*`, so it follows dark schemes.
-- **The accent comes from the picture.** The main button and the selected state take the darkest ground, or
-  on dark surfaces the light glow: `--accent: light-dark(var(--deep), var(--glow))`, with `--on-accent`, as in
-  `PlanSetup.svelte`, where `--deep` and `--glow` come from the poster. Set them once, on the page's root.
+  chosen scheme's `--color-*`, so it follows dark schemes. A page has no surface, ink or accent tokens of its own;
+  only colors that carry data (zones, grades, chart lines, the map's land) may stand beside the scheme's.
+- **The main button is `--action`** on a surface and paper on a picture. **What is chosen is ink**:
+  `background: var(--color-text); color: var(--color-surface)`, for a tab, a sport, a day and a filter alike.
 - **Ink on art is one color**, checked against every tone it can stand on. Add each pair to
   `color-schemes.test.ts`: 4.5:1 for text, 3:1 for marks. Where text cannot keep that, give it a pill.
 - Zone and grade colors keep their meaning and are used for nothing else.
-- The ride cockpit is the exception: the whole screen, controls too, has one dark palette in every scheme,
+- The ride cockpit and the heatmap are the exceptions: the whole screen, controls too, has one dark palette in every scheme,
   because it is read at a glance in a dark room or in the sun.
 
 ### The picture
@@ -263,8 +266,8 @@ deep. Advanced features live on secondary screens.
 
 - Use a real `<dialog>` with `showModal()`: from below on phones, from the right on wide screens. The title takes
   the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
-  returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this. Use it instead of writing
-  another one.
+  returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this and is the only one: `large` for
+  tables and search, `night` for the ride. Only the ride's full-screen live map is a `<dialog>` of its own.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
 - On wide screens, show in the side panel what a phone keeps in the first sheet.
 - Disclose detail on click or tap, never on hover alone.
@@ -465,7 +468,7 @@ disclosure before data leaves the device, typed-confirmation prompts, map attrib
 
 `/activity/[id]` has its own design, chosen by the owner from ten prototypes: prototype 2, now only
 in git history (`git show 57624c9:docs/prototypes/activity/p02-map-sheet.js`). The page follows that
-prototype exactly. Where it and the rest of this document disagree, this section wins, for this page only.
+prototype exactly, inside the shared frame (see Color). Where it and the rest of this document disagree, this section wins, for this page only.
 
 **Layout.** The route fills the page beside the app's navigation; the page itself never scrolls.
 From 900 px of page width a 410 px sheet stands on the left and one line chart lies along the bottom.
@@ -484,8 +487,8 @@ skyline in zone colors, with its target dashed, takes the map's place.
   charts in "Charts and tables".
 - Rule 7: "On this device only" stands in the "How this is calculated" dialog. The disclosure before
   an upload stays in the upload dialog, next to its button.
-- Color and type: the page has its own palette (`--color-sheet-*` in base.css), the same in every light
-  scheme, with one dark set for the dark schemes. Its typeface is Albert Sans, self-hosted and precached.
+- Color: `--color-sheet-*` in base.css holds only the map's land and the chart lines, the same in every light
+  scheme, with one dark set for the dark schemes. Surfaces, text and buttons are the scheme's.
   Neither is used on another page. Zone colors stay the app's own `--color-zone-*`.
 
 **What stays the same**
@@ -509,7 +512,7 @@ skyline in zone colors, with its target dashed, takes the map's place.
 road", pinned at commit `c9fe5e4` as `docs/prototypes/coach-page/11-pull-the-road.html`, with
 `core.js`, `base.css`, `art.css` and `art.js` beside it (that folder is still in the tree; the
 activity page's prototype lives on only in git history). The build plan is
-`proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly. Where it and the
+`proposals/coach-pull-the-road/README.md`. The page follows the prototype exactly, inside the shared frame (see Color). Where it and the
 rest of this document disagree, this section wins, for this page only.
 
 **Layout.** While a plan shows, the page is full bleed: it fills the room the app's tab bar
@@ -523,7 +526,6 @@ tap beside a sheet close it, and focus returns to the control that opened it.
 
 **What differs from the rules above**
 
-- The look: the main button and the chosen day take the scheme's `--action`, not the poster's accent.
 - Rule 1: a week's days are buttons on the road and in the week strip, not a table.
 - Rule 2: the plan's tools (change goal or days, all weeks, checks, heart rate, recording coverage, reset
   plan) live in the "Your plan" sheet behind the round button in the heading.
@@ -564,7 +566,6 @@ training zones.
 
 **What differs from the rules above**
 
-- The look: the main button takes the scheme's `--action`, not an accent from the hero.
 - Rule 1: the shelf's data stands one disclosure down as a table (month, fitness, fatigue, form).
 - Rule 6: the bottle and the shelf are illustrations, not charts. The same numbers stand in the
   hero's definition list and in the shelf's table, and the slider's value text names the selected
@@ -597,7 +598,6 @@ choices stand in a 23 rem column on the left and the picture fills the rest.
 
 - The look: the picture stands on the right on wide screens, and there is no main button. The page
   only looks back.
-- Type: Rethink Sans, the typeface of the library page.
 - Movement: a race of 1.4 s after choosing a tab, place, sport or quick button. A drag moves both riders
   at once, and with reduced motion there is no race.
 - Rule 6: the pictures are illustrations and hidden from screen readers. The score is a definition list,
@@ -682,7 +682,7 @@ does not apply.
 ```markdown
 ### DESIGN.md self-check
 
-- [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own world, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
+- [ ] Look (new or redesigned page): one picture drawn by the data, edge to edge, own picture in the shared frame, one main button; compared with Coach, Ride and Athlete at 390 x 844, 360 x 640 and 1392 x 850, light and dark
 - [ ] Getting around (new page, link or sheet): in a tab or marked under one (`nav.ts`), has a page title; Back closes the sheet, then returns to the same place; checked at 390, 844 and 1392 px wide
 - [ ] 1 Anatomy: one question, answered in words and at most three numbers on the first screen; list or table with the same data behind it
 - [ ] 2 Disclosure: the rest in rows and sheets (filters in the customize drawer); nothing critical more than one level deep

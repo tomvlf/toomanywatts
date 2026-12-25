@@ -73,7 +73,7 @@
 			range: null,
 			names: [],
 			colors: cssColors(host!, MAP_COLORS),
-			font: 'system-ui'
+			font: getComputedStyle(host!).fontFamily
 		});
 	});
 </script>
@@ -112,7 +112,7 @@
 		height: 100%;
 		border-radius: var(--tile-radius, 1.25rem);
 		background: var(--color-sheet-land-1);
-		color: var(--color-sheet-ink);
+		color: var(--color-text);
 		line-height: 1.4;
 		text-decoration: none;
 	}
@@ -126,7 +126,7 @@
 		display: grid;
 		place-content: center;
 		min-height: 0;
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 	}
 	canvas {
 		position: absolute;
@@ -143,7 +143,7 @@
 		margin-top: -0.75rem;
 		padding: var(--ride-foot, 0.55rem 0.75rem 0.6rem);
 		border-radius: 0.9rem 0.9rem 0 0;
-		background: var(--color-sheet-surface);
+		background: var(--color-surface);
 		font-size: var(--ride-text, 0.9375rem);
 		font-weight: 400;
 		font-variant-numeric: tabular-nums;

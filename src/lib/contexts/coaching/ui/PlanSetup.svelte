@@ -417,8 +417,6 @@
 	bind:this={root}
 	style:--sky={goalOf(goal, 'sky')}
 	style:--on-sky={goalOf(goal, 'ink')}
-	style:--deep={goalOf(goal, 'ground-3')}
-	style:--glow={goalOf(goal, 'glow')}
 >
 	<div class="card">
 		{#if goal && step !== 'goal'}
@@ -513,7 +511,7 @@
 						{/if}
 						<button
 							type="button"
-							class="primary"
+							class="go"
 							disabled={saving || !!missing}
 							onclick={() => void submit()}
 						>
@@ -559,9 +557,6 @@
 
 <style>
 	.setup {
-		/* The poster's own accent, readable on a light and on a dark surface. */
-		--accent: light-dark(var(--deep, var(--action)), var(--glow, var(--action)));
-		--on-accent: light-dark(var(--poster-paper), var(--poster-ink));
 		container: setup / inline-size;
 		scroll-margin-top: 0.75rem;
 	}
@@ -667,7 +662,7 @@
 	.wall :global(.poster[aria-pressed='true']) {
 		box-shadow:
 			0 0 0 3px var(--color-surface),
-			0 0 0 6px var(--accent);
+			0 0 0 6px var(--color-text);
 	}
 
 	.end {
@@ -680,18 +675,6 @@
 		font-size: 1.0625rem;
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
-	}
-	.primary {
-		min-height: 3.25rem;
-		border-radius: 1rem;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-size: 1.0625rem;
-	}
-	.primary:disabled {
-		background: var(--color-neutral-soft);
-		color: var(--color-neutral-text);
-		cursor: default;
 	}
 
 	/* One question at a time where there is room for one. */
