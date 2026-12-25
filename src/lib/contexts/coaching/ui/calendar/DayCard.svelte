@@ -25,7 +25,15 @@
 		coachOffers,
 		note,
 		workout,
-		onstart
+		saving,
+		insidePlan,
+		onstart,
+		onmove,
+		onskip,
+		onrestore,
+		onremove,
+		onunlink,
+		onadd
 	}: {
 		day: CalendarDayView;
 		today: string;
@@ -39,10 +47,26 @@
 		coachOffers: boolean;
 		note: CoachNote | null;
 		workout: (id: string) => Promise<{ title: string | null; profile: WorkoutProfileDto | null }>;
+		/** A save is in flight; every change button stays disabled until it ends. */
+		saving: boolean;
+		/** The chosen day falls inside the plan's own first and last day. */
+		insidePlan: boolean;
 		onstart: () => void;
+		onmove: (item: CalendarItem) => void;
+		onskip: (item: CalendarItem) => void;
+		onrestore: (item: CalendarItem) => void;
+		onremove: (item: CalendarItem) => void;
+		onunlink: (item: CalendarItem) => void;
+		onadd: () => void;
 	} = $props();
 
 	const isToday = $derived(day.date === today);
+	/** Only a planned workout from today on can change; a past day is a fact. */
+	const canChange = $derived(planned && day.date >= today);
+	/** A free day inside the plan, today or later, offers Add. */
+	const canAdd = $derived(
+		planned && insidePlan && day.date >= today && day.items.length === 0 && !day.goal
+	);
 	/** The planned item the coach's note belongs to, on today's card only. */
 	const noteItem = $derived(
 		isToday ? (day.items.find((item) => item.state === 'planned')?.key ?? null) : null
@@ -51,6 +75,7 @@
 	const acts = $derived(
 		(isToday && start != null) ||
 			(isToday && start == null && hasPlanned) ||
+			canAdd ||
 			(!planned && day.date >= today)
 	);
 
@@ -93,6 +118,31 @@
 	/** The warn note under the workout, when the second line does not already read it. */
 	const underNote = (item: CalendarItem) =>
 		item.key === noteItem && coachOffers && note?.tone === 'warn' ? note.text : null;
+
+	/** The actions one session item offers, per the plan's card table. */
+	const ACT_LABEL = {
+		move: 'Move',
+		skip: 'Skip',
+		remove: 'Remove',
+		restore: 'Put back',
+		unlink: 'Unlink'
+	} as const;
+	type Act = keyof typeof ACT_LABEL;
+	function itemActs(item: CalendarItem): Act[] {
+		if (!item.session) return [];
+		if (item.state === 'planned' && canChange)
+			return item.session.added ? ['move', 'remove'] : ['move', 'skip'];
+		if (item.state === 'skipped' && canChange) return ['restore'];
+		if (item.state === 'done' && item.session.autoMatched) return ['unlink'];
+		return [];
+	}
+	function run(act: Act, item: CalendarItem) {
+		if (act === 'move') onmove(item);
+		else if (act === 'skip') onskip(item);
+		else if (act === 'remove') onremove(item);
+		else if (act === 'restore') onrestore(item);
+		else onunlink(item);
+	}
 </script>
 
 <section class="card" aria-label={longDate(day.date)}>
@@ -131,6 +181,21 @@
 					{/if}
 					<WorkoutShape profile={found.profile} effort={item.effort} />
 					{#if underNote(item)}<p class="note">{underNote(item)}</p>{/if}
+					{#if itemActs(item).length}
+						<div class="item-acts">
+							{#each itemActs(item) as act (act)}
+								<button
+									type="button"
+									class="tool"
+									disabled={saving}
+									aria-label="{ACT_LABEL[act]} {item.name.toLowerCase()}"
+									onclick={() => run(act, item)}
+								>
+									{ACT_LABEL[act]}
+								</button>
+							{/each}
+						</div>
+					{/if}
 				</div>
 			{/await}
 		{:else}
@@ -191,7 +256,7 @@
 	{#if acts}
 		<div class="acts">
 			{#if isToday && start}
-				<button type="button" class="go" onclick={onstart}>
+				<button type="button" class="go" onclick={onstart} disabled={saving}>
 					<svg
 						width="14"
 						height="16"
@@ -206,6 +271,9 @@
 			{/if}
 			{#if isToday && !start && hasPlanned}
 				<a class="go quiet" href={resolve('/coach')}>Coach</a>
+			{/if}
+			{#if canAdd}
+				<button type="button" class="go quiet" onclick={onadd} disabled={saving}>Add</button>
 			{/if}
 			{#if !planned && day.date >= today}
 				<a class="go quiet" href={resolve('/coach')}>Make a plan</a>
@@ -299,6 +367,28 @@
 		gap: 0.6rem;
 		margin-top: 1rem;
 	}
+	.item-acts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		margin-top: 0.6rem;
+	}
+	.tool {
+		min-height: 44px;
+		padding: 0 1.1rem;
+		border: 0;
+		border-radius: 99px;
+		background: var(--color-calendar-card-tool);
+		color: var(--color-calendar-card-ink);
+		font: inherit;
+		font-size: 0.9375rem;
+		font-weight: 650;
+		cursor: pointer;
+	}
+	.tool:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
 	.acts .go:first-child {
 		flex: 1 1 auto;
 	}
@@ -325,6 +415,10 @@
 	.go.quiet {
 		background: var(--color-calendar-card-tool);
 		color: var(--color-calendar-card-ink);
+	}
+	.go:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 	@media (max-height: 700px) {
 		.card {

@@ -4,17 +4,22 @@
 	import type { CalendarWeekView } from '$lib/contexts/coaching/application/queries/calendar-month';
 	import { shortHours } from '$lib/contexts/coaching/application/queries/duration';
 	import { addMonths, monthOf, moveDay } from '../month-grid';
+	import { dragBars, type DragHandlers } from './drag.svelte';
 
 	/**
 	 * The month as Monday-to-Sunday weeks of day buttons. One tab stop: arrows, Home, End,
 	 * PageUp and PageDown move the focus, Enter or a click chooses. A key that leaves the
-	 * month asks for the next one; the route loads it and the focus follows.
+	 * month asks for the next one; the route loads it and the focus follows. Planned bars
+	 * drag to another day; bars that changed glide there in a view transition.
 	 */
 	let {
 		weeks,
 		month,
 		chosen,
 		label,
+		focusRequest = null,
+		glide = [],
+		drag = null,
 		onpick,
 		onmonth
 	}: {
@@ -23,6 +28,12 @@
 		chosen: string;
 		/** The month's name, for the group's label. */
 		label: string;
+		/** A day to focus once it draws; a new object asks again, even for the same day. */
+		focusRequest?: { day: string; n: number } | null;
+		/** The keys of the bars that changed, named for one view transition only. */
+		glide?: readonly string[];
+		/** Dragging planned bars; null when the page cannot change the plan. */
+		drag?: DragHandlers | null;
 		onpick: (day: string) => void;
 		onmonth: (month: string) => void;
 	} = $props();
@@ -37,13 +48,25 @@
 	let lastChosen = chosen;
 	// svelte-ignore state_referenced_locally
 	let lastMonth = month;
+	// svelte-ignore state_referenced_locally
+	let lastFocusRequest = focusRequest;
 	/** A key moved the focus into another month; focus that day once it draws. */
 	let pendingFocus = $state<string | null>(null);
 	$effect(() => {
 		if (chosen !== lastChosen) {
 			lastChosen = chosen;
 			focused = chosen;
-			pendingFocus = null;
+			// A change of ours asks for the focus itself; a click cancels a pending key.
+			if (focusRequest?.day !== chosen) pendingFocus = null;
+		}
+	});
+	$effect(() => {
+		if (focusRequest !== lastFocusRequest) {
+			lastFocusRequest = focusRequest;
+			if (focusRequest) {
+				focused = focusRequest.day;
+				pendingFocus = focusRequest.day;
+			}
 		}
 	});
 	$effect(() => {
@@ -74,6 +97,11 @@
 	/** Bar height: 2 h 50 fills the cell; unknown minutes take the lowest bar. */
 	const height = (minutes: number | null) => (minutes == null ? 0 : Math.min(100, minutes / 1.7));
 
+	/** The view-transition name of a bar that changed, for one transition only. */
+	const glideName = $derived(new Map(glide.map((key, index) => [key, `cal-bar-${index}`])));
+	/** The drag attachment, recreated only when the handlers themselves change. */
+	const dragAttachment = $derived(drag ? dragBars(drag) : null);
+
 	async function key(event: KeyboardEvent, day: string) {
 		const next = moveDay(day, event.key);
 		if (!next) return;
@@ -89,7 +117,7 @@
 	}
 </script>
 
-<div class="grid" bind:this={grid} role="group" aria-label={label}>
+<div class="grid" bind:this={grid} role="group" aria-label={label} {@attach dragAttachment}>
 	{#each WEEKDAYS as weekday, index (index)}
 		<span class="wd" aria-hidden="true">{weekday}</span>
 	{/each}
@@ -134,6 +162,8 @@
 							<i
 								class="bar {item.state} k-{item.effort}"
 								style="--h:{height(item.minutes)}"
+								style:view-transition-name={glideName.get(item.key) ?? null}
+								data-drag={drag && item.state === 'planned' ? item.key : undefined}
 							>
 								<em>{shortHours(item.minutes)}</em>
 							</i>
@@ -154,6 +184,9 @@
 		grid-template-rows: 1.4rem;
 		grid-auto-rows: minmax(46px, 1fr);
 		min-height: 0;
+		/* An interrupted drag must not leave the day numbers selected. */
+		user-select: none;
+		-webkit-user-select: none;
 	}
 	.wd {
 		color: var(--color-calendar-muted);
@@ -233,6 +266,43 @@
 	.day .bar em {
 		display: none;
 		font-style: normal;
+	}
+	/* Dragging: the source fades, the target day is outlined, the ghost follows the pointer. */
+	.bar[data-drag] {
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+		cursor: grab;
+	}
+	.bar:global(.lifted) {
+		opacity: 0.25;
+	}
+	.grid:global(.dragging) {
+		cursor: grabbing;
+	}
+	.grid:global(.dragging) .day:global(.over) {
+		outline: 3px solid var(--color-calendar-focus);
+		outline-offset: 1px;
+	}
+	:global(.cal-ghost) {
+		position: fixed;
+		z-index: 50;
+		margin: 0;
+		pointer-events: none;
+		opacity: 0.95;
+		filter: drop-shadow(
+			0 10px 14px color-mix(in srgb, var(--color-calendar-ink) 35%, transparent)
+		);
+	}
+	/* Only the changed bars glide; the page itself does not cross-fade. The html class is
+	   set for the one transition, so other pages' transitions keep their own look. */
+	:global(html.cal-glide)::view-transition-old(root),
+	:global(html.cal-glide)::view-transition-new(root) {
+		animation: none;
+	}
+	:global(::view-transition-group(cal-bar-0)),
+	:global(::view-transition-group(cal-bar-1)) {
+		animation-duration: 0.32s;
 	}
 	.k-easy {
 		--kind: var(--color-calendar-easy);

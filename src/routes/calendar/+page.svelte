@@ -3,20 +3,32 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { application, bus, integrations } from '$lib/composition';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import {
 		calendarMonth,
+		type CalendarItem,
 		type CalendarWeekView,
 		type ElsewhereItem
 	} from '$lib/contexts/coaching/application/queries/calendar-month';
+	import { kindLabel } from '$lib/contexts/coaching/application/queries/coach-road';
 	import {
 		mondayOf,
 		shiftDay,
 		type PlanCalendarDto
 	} from '$lib/contexts/coaching/application/queries/plan-calendar';
+	import { ruleWords, type MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
+	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
+	import { sportLabel } from '$lib/contexts/coaching/application/dto';
+	import type {
+		AthleteChange,
+		ChangePlanByHandResult,
+		HandChange
+	} from '$lib/contexts/coaching/application/use-cases/ChangePlanByHand';
 	import CalendarPage from '$lib/contexts/coaching/ui/calendar/CalendarPage.svelte';
+	import type { DragHandlers } from '$lib/contexts/coaching/ui/calendar/drag.svelte';
+	import { weekdayLong } from '$lib/contexts/coaching/ui/calendar/format';
 	import { monthOf } from '$lib/contexts/coaching/ui/month-grid';
 	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
@@ -61,6 +73,25 @@
 	/** Whether nothing was ever recorded; read only when the shown month is empty and planless. */
 	let activitiesEmpty = $state<boolean | null>(null);
 	let launchError = $state('');
+	// Changing the plan: one save at a time, its message, and the sheets that ask for it.
+	let saving = $state(false);
+	let message = $state<{ text: string; undo: AthleteChange | null } | null>(null);
+	let changeError = $state<string | null>(null);
+	let moveOpen = $state(false);
+	let moveTitle = $state('');
+	let moveDaysView = $state<readonly MoveDayView[] | null>(null);
+	let moveSessionId = $state<string | null>(null);
+	let addOpen = $state(false);
+	let addDay = $state('');
+	let addRows = $state<readonly QuickWorkout[] | null>(null);
+	/** The bars that changed, named for one view transition only. */
+	let glide = $state<readonly string[]>([]);
+	let focusRequest = $state<{ day: string; n: number } | null>(null);
+	let focusSeq = 0;
+	/** A drag or our own save defers the bus's redraws; they read again when it ends. */
+	let dragging = $state(false);
+	let applying = $state(false);
+	let pendingReload = $state(false);
 
 	/** The shown month's grid: the Monday of its first day to the Sunday after its last. */
 	const range = (value: string) => {
@@ -82,6 +113,14 @@
 	const planId = $derived(calendar?.planId ?? null);
 	/** Today is past the goal day: the page behaves as without a plan, bars kept. */
 	const planOver = $derived(goal != null && today != null && today > goal.date);
+	/** The chosen day falls inside the plan's own first and last day. */
+	const insidePlan = $derived(
+		chosen != null &&
+			calendar?.firstDay != null &&
+			calendar?.lastDay != null &&
+			chosen >= calendar.firstDay &&
+			chosen <= calendar.lastDay
+	);
 	const chosenDay = $derived(
 		weeks.flatMap((week) => week.days).find((day) => day.date === chosen) ?? null
 	);
@@ -220,9 +259,20 @@
 		void load();
 		void readToday();
 		const changed = () => {
+			// No redraw during a drag or our own save; read again when it ends.
+			if (dragging || applying) {
+				pendingReload = true;
+				return;
+			}
 			activitiesEmpty = null;
 			void load();
 			void readToday();
+		};
+		// A recalculation may arrive while a sheet is open: the sheet's days are stale.
+		const revised = () => {
+			moveOpen = false;
+			addOpen = false;
+			changed();
 		};
 		const stops = [
 			bus.on('SessionSaved', changed),
@@ -230,8 +280,8 @@
 			bus.on('AnalysisQueueDrained', changed),
 			bus.on('PlanAdapted', changed),
 			bus.on('PlanEvidenceRefreshed', changed),
-			bus.on('PlanReplanned', changed),
-			bus.on('PlanRevised', changed)
+			bus.on('PlanReplanned', revised),
+			bus.on('PlanRevised', revised)
 		];
 		return () => {
 			setBleed(false);
@@ -254,6 +304,7 @@
 
 	function onpick(day: string) {
 		chosen = day;
+		focusRequest = null;
 		if (monthOf(day) !== month) {
 			requested = monthOf(day);
 			void load();
@@ -285,6 +336,261 @@
 			launchError = `Couldn't open the recorder. Try again. ${String(cause)}`;
 		}
 	}
+
+	/* ---------- Changing the plan ---------- */
+
+	const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+	/** A session's name as the card showed it, read before the change redraws. */
+	const itemName = (sessionId: string): string =>
+		weeks
+			.flatMap((week) => week.days)
+			.flatMap((day) => day.items)
+			.find((item) => item.session?.id === sessionId)?.name ?? 'Workout';
+
+	/** The message of a move: the swap, or the new day with the rule it goes past. */
+	const moveWords =
+		(day: string) =>
+		(result: ChangePlanByHandResult): { text: string; undo: boolean } => {
+			const swapped = result.swappedWith ? itemName(result.swappedWith.id) : null;
+			if (swapped) return { text: `Swapped with ${lowerFirst(swapped)}`, undo: true };
+			const warning = result.overridden[0] ? ruleWords(result.overridden[0].id) : null;
+			return {
+				text: `Moved to ${weekdayLong(day)}${warning ? `. ${warning}` : ''}`,
+				undo: true
+			};
+		};
+
+	/**
+	 * Save one change and only then draw it: the pressed button stays disabled while the
+	 * save runs, a failure shows as an alert that stays, and the bars that changed glide
+	 * to their new day in one view transition. The chosen day follows a moved workout.
+	 */
+	async function apply(
+		change: HandChange,
+		describe: (result: ChangePlanByHandResult) => { text: string; undo: boolean },
+		follow?: string
+	) {
+		if (saving || planId == null) return;
+		saving = true;
+		changeError = null;
+		message = null;
+		applying = true;
+		try {
+			const app = await application();
+			const result = await app.changePlanByHand(planId, change);
+			if (!result.ok) {
+				changeError = result.error;
+				return;
+			}
+			const words = describe(result.value);
+			message = { text: words.text, undo: words.undo ? result.value.undo : null };
+			if (follow) {
+				chosen = follow;
+				focusRequest = { day: follow, n: ++focusSeq };
+				if (monthOf(follow) !== month) requested = monthOf(follow);
+			}
+			glide =
+				change.kind === 'add'
+					? []
+					: [change.sessionId, result.value.swappedWith?.id ?? ''].filter(Boolean);
+			await tick();
+			await reloadSmooth();
+		} catch (cause) {
+			changeError = `Couldn't save the change. ${String(cause)}`;
+		} finally {
+			saving = false;
+			applying = false;
+			glide = [];
+			if (pendingReload) {
+				pendingReload = false;
+				activitiesEmpty = null;
+				void load();
+				void readToday();
+			}
+		}
+	}
+
+	/** Reload inside one view transition when bars glide; with reduced motion, just draw. */
+	async function reloadSmooth() {
+		const reduced =
+			globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+		if (glide.length === 0 || reduced || !document.startViewTransition) {
+			await load();
+			await readToday();
+			return;
+		}
+		document.documentElement.classList.add('cal-glide');
+		const transition = document.startViewTransition(async () => {
+			await load();
+			await readToday();
+			await tick();
+		});
+		transition.ready.catch(() => {});
+		try {
+			await transition.finished;
+		} catch {
+			// A skipped transition still made the change; only its animation is missing.
+		} finally {
+			document.documentElement.classList.remove('cal-glide');
+		}
+	}
+
+	async function onmove(item: CalendarItem) {
+		if (!item.session || planId == null || saving) return;
+		moveSessionId = item.session.id;
+		moveTitle = `Move ${item.name.toLowerCase()}`;
+		moveDaysView = null;
+		moveOpen = true;
+		try {
+			const app = await application();
+			const days = await app.moveDays(planId, item.session.id, elsewhere);
+			if (!moveOpen || moveSessionId !== item.session.id) return;
+			if (!days.ok) {
+				changeError = days.error;
+				moveOpen = false;
+				return;
+			}
+			moveDaysView = days.value;
+		} catch (cause) {
+			changeError = `Couldn't read the days. ${String(cause)}`;
+			moveOpen = false;
+		}
+	}
+
+	async function onmoveto(day: string) {
+		const sessionId = moveSessionId;
+		moveOpen = false;
+		if (!sessionId) return;
+		await apply({ kind: 'move', sessionId, to: day }, moveWords(day), day);
+	}
+
+	async function onskip(item: CalendarItem) {
+		if (!item.session) return;
+		const name = item.name;
+		await apply({ kind: 'skip', sessionId: item.session.id }, () => ({
+			text: `${name} skipped`,
+			undo: true
+		}));
+	}
+
+	async function onrestore(item: CalendarItem) {
+		if (!item.session) return;
+		const name = item.name;
+		await apply({ kind: 'restore', sessionId: item.session.id }, () => ({
+			text: `${name} is back`,
+			undo: true
+		}));
+	}
+
+	async function onremove(item: CalendarItem) {
+		if (!item.session) return;
+		const name = item.name;
+		await apply({ kind: 'remove', sessionId: item.session.id }, () => ({
+			text: `${name} removed`,
+			undo: true
+		}));
+	}
+
+	async function onadd() {
+		if (chosen == null || planId == null || saving) return;
+		addDay = chosen;
+		addRows = null;
+		addOpen = true;
+		try {
+			const app = await application();
+			const rows = await app.quickWorkouts();
+			if (!addOpen) return;
+			if (!rows.ok) {
+				changeError = rows.error;
+				addOpen = false;
+				return;
+			}
+			addRows = rows.value;
+		} catch (cause) {
+			changeError = `Couldn't read the workouts. ${String(cause)}`;
+			addOpen = false;
+		}
+	}
+
+	async function onaddpick(row: QuickWorkout) {
+		const day = addDay;
+		addOpen = false;
+		const name = kindLabel(row.intensity, row.sport, sportLabel);
+		await apply(
+			{ kind: 'add', workoutId: row.workout.id, date: day },
+			() => ({ text: `${name} added`, undo: true }),
+			day
+		);
+	}
+
+	/** Reopen a session the coach paired by day; the pair is never made again. */
+	async function onunlink(item: CalendarItem) {
+		if (!item.session || planId == null || saving) return;
+		saving = true;
+		changeError = null;
+		message = null;
+		applying = true;
+		try {
+			const app = await application();
+			const result = await app.unlinkSessionMatch(planId, item.session.id);
+			if (!result.ok) {
+				changeError = result.error;
+				return;
+			}
+			await load();
+			await readToday();
+		} catch (cause) {
+			changeError = `Couldn't unlink the session. ${String(cause)}`;
+		} finally {
+			saving = false;
+			applying = false;
+			if (pendingReload) {
+				pendingReload = false;
+				activitiesEmpty = null;
+				void load();
+				void readToday();
+			}
+		}
+	}
+
+	async function onundo() {
+		const undo = message?.undo;
+		if (!undo) return;
+		await apply(undo, () => ({ text: 'Undone', undo: false }), undo.kind === 'move' ? undo.to : undefined);
+	}
+
+	/** Dragging planned bars: targets are days from today on, inside the plan, not the goal day. */
+	const dragHandlers: DragHandlers = {
+		canDrop: (day, sessionId) => {
+			if (today == null || planId == null || planOver) return false;
+			if (day < today) return false;
+			if (goal != null && day === goal.date) return false;
+			const first = calendar?.firstDay;
+			const last = calendar?.lastDay;
+			if (first == null || last == null || day < first || day > last) return false;
+			// Not the day it already stands on: that move would change nothing.
+			const current = weeks
+				.flatMap((week) => week.days)
+				.find((view) => view.items.some((item) => item.session?.id === sessionId));
+			return current == null || current.date !== day;
+		},
+		onDrop: (sessionId, day) => {
+			void apply({ kind: 'move', sessionId, to: day }, moveWords(day), day);
+		},
+		onLive: (live) => {
+			dragging = live;
+			if (!live && pendingReload) {
+				pendingReload = false;
+				activitiesEmpty = null;
+				void load();
+				void readToday();
+			}
+		},
+		// A glide transition owns the input while it runs; a drag started now would
+		// measure a page that is still moving.
+		canStart: () => !document.documentElement.classList.contains('cal-glide')
+	};
+	const drag = $derived(planId != null && !planOver && today != null ? dragHandlers : null);
 </script>
 
 <CalendarPage
@@ -303,10 +609,33 @@
 	{empty}
 	{connected}
 	{workout}
+	{saving}
+	{insidePlan}
+	message={message ? { text: message.text, undo: message.undo != null } : null}
+	{changeError}
+	{focusRequest}
+	{glide}
+	{drag}
+	bind:moveOpen
+	moveTitle={moveTitle}
+	moveDays={moveDaysView}
+	bind:addOpen
+	{addDay}
+	addRows={addRows}
 	{onpick}
 	{onmonth}
 	{ontoday}
 	{ongoal}
 	onretry={() => void load()}
 	{onstart}
+	{onmove}
+	{onskip}
+	{onrestore}
+	{onremove}
+	{onunlink}
+	{onadd}
+	onmoveto={(day) => void onmoveto(day)}
+	onaddpick={(row) => void onaddpick(row)}
+	onundo={() => void onundo()}
+	onexpire={() => (message = null)}
 />

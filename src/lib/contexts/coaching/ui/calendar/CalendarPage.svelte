@@ -2,15 +2,23 @@
 <script lang="ts">
 	import '@fontsource-variable/figtree';
 	import { resolve } from '$app/paths';
-	import type { CalendarWeekView } from '$lib/contexts/coaching/application/queries/calendar-month';
+	import type {
+		CalendarItem,
+		CalendarWeekView
+	} from '$lib/contexts/coaching/application/queries/calendar-month';
 	import { weekLineName } from '$lib/contexts/coaching/application/queries/calendar-month';
 	import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
 	import { daysUntil } from '$lib/contexts/coaching/application/queries/coach-summary';
+	import type { MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
+	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
 	import type { WorkoutProfileDto } from '$lib/contexts/workouts/application/queries/workout-profile';
 	import { addMonths } from '../month-grid';
+	import AddSheet from './AddSheet.svelte';
 	import DayCard from './DayCard.svelte';
+	import type { DragHandlers } from './drag.svelte';
 	import { monthName } from './format';
 	import MonthBars from './MonthBars.svelte';
+	import MoveSheet from './MoveSheet.svelte';
 
 	/**
 	 * The calendar page: the shown month as bars, the chosen day's card beside or under it.
@@ -33,12 +41,35 @@
 		empty,
 		connected,
 		workout,
+		saving,
+		insidePlan,
+		message,
+		changeError,
+		focusRequest,
+		glide,
+		drag,
+		moveOpen = $bindable(false),
+		moveTitle,
+		moveDays,
+		addOpen = $bindable(false),
+		addDay,
+		addRows,
 		onpick,
 		onmonth,
 		ontoday,
 		ongoal,
 		onretry,
-		onstart
+		onstart,
+		onmove,
+		onskip,
+		onrestore,
+		onremove,
+		onunlink,
+		onadd,
+		onmoveto,
+		onaddpick,
+		onundo,
+		onexpire
 	}: {
 		/** The shown month, "YYYY-MM"; null until the first read says what today is. */
 		month: string | null;
@@ -62,12 +93,46 @@
 		empty: boolean;
 		connected: boolean;
 		workout: (id: string) => Promise<{ title: string | null; profile: WorkoutProfileDto | null }>;
+		/** A save is in flight; every change button stays disabled until it ends. */
+		saving: boolean;
+		/** The chosen day falls inside the plan's own first and last day. */
+		insidePlan: boolean;
+		/** The message of the last change, with its Undo; null when there is none. */
+		message: { text: string; undo: boolean } | null;
+		/** A change that failed; stays until the next action. */
+		changeError: string | null;
+		/** A day to focus once it draws. */
+		focusRequest: { day: string; n: number } | null;
+		/** The keys of the bars that changed, named for one view transition only. */
+		glide: readonly string[];
+		/** Dragging planned bars; null when the page cannot change the plan. */
+		drag: DragHandlers | null;
+		moveOpen?: boolean;
+		moveTitle: string;
+		/** Null while the days are still read. */
+		moveDays: readonly MoveDayView[] | null;
+		addOpen?: boolean;
+		/** The free day the Add sheet adds to. */
+		addDay: string;
+		/** Null while the rows are still read. */
+		addRows: readonly QuickWorkout[] | null;
 		onpick: (day: string) => void;
 		onmonth: (month: string) => void;
 		ontoday: () => void;
 		ongoal: () => void;
 		onretry: () => void;
 		onstart: () => void;
+		onmove: (item: CalendarItem) => void;
+		onskip: (item: CalendarItem) => void;
+		onrestore: (item: CalendarItem) => void;
+		onremove: (item: CalendarItem) => void;
+		onunlink: (item: CalendarItem) => void;
+		onadd: () => void;
+		onmoveto: (day: string) => void;
+		onaddpick: (row: QuickWorkout) => void;
+		onundo: () => void;
+		/** The message's six seconds elapsed. */
+		onexpire: () => void;
 	} = $props();
 
 	const ready = $derived(month != null && today != null && chosen != null);
@@ -85,6 +150,19 @@
 		planId != null && goal != null && today != null && today <= goal.date && daysLeft != null
 	);
 	const shift = (by: number) => addMonths(`${month}-01`, by).slice(0, 7);
+
+	// The message stays six seconds, and longer while the pointer or the focus is on it.
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const stopTimer = () => clearTimeout(timer);
+	const startTimer = () => {
+		stopTimer();
+		timer = setTimeout(() => onexpire(), 6000);
+	};
+	$effect(() => {
+		if (!message) return;
+		startTimer();
+		return stopTimer;
+	});
 </script>
 
 <div class="cal">
@@ -177,6 +255,9 @@
 					month={month!}
 					chosen={chosen!}
 					label={title}
+					{focusRequest}
+					{glide}
+					{drag}
 					{onpick}
 					{onmonth}
 				/>
@@ -191,7 +272,15 @@
 					{coachOffers}
 					{note}
 					{workout}
-					onstart={onstart}
+					{saving}
+					{insidePlan}
+					{onstart}
+					{onmove}
+					{onskip}
+					{onrestore}
+					{onremove}
+					{onunlink}
+					{onadd}
 				/>
 			{/if}
 		</div>
@@ -204,6 +293,35 @@
 	{/if}
 	{#if notice}
 		<p class="alert" role="alert">{notice}</p>
+	{/if}
+	{#if changeError}
+		<p class="alert" role="alert">{changeError}</p>
+	{/if}
+	{#if message}
+		<div
+			class="toast"
+			role="status"
+			onpointerenter={stopTimer}
+			onpointerleave={startTimer}
+			onfocusin={stopTimer}
+			onfocusout={startTimer}
+		>
+			<span>{message.text}</span>
+			{#if message.undo}
+				<button type="button" onclick={onundo}>Undo</button>
+			{/if}
+		</div>
+	{/if}
+	{#if today}
+		<MoveSheet
+			bind:open={moveOpen}
+			title={moveTitle}
+			days={moveDays}
+			{today}
+			{saving}
+			onpick={onmoveto}
+		/>
+		<AddSheet bind:open={addOpen} day={addDay} {today} rows={addRows} {saving} onpick={onaddpick} />
 	{/if}
 </div>
 
@@ -363,6 +481,44 @@
 		font: inherit;
 		font-weight: 700;
 		text-decoration: underline;
+		cursor: pointer;
+	}
+	.toast {
+		position: fixed;
+		z-index: 40;
+		left: 50%;
+		/* Above the phone's bottom tab bar; the rail leaves the bottom free from 700 px. */
+		bottom: calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem);
+		translate: -50% 0;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		max-width: calc(100vw - 1.5rem);
+		padding: 0 0.5rem 0 1.25rem;
+		border-radius: 99px;
+		background: var(--color-calendar-card);
+		color: var(--color-calendar-card-ink);
+		font-weight: 600;
+		white-space: nowrap;
+		box-shadow: 0 8px 24px color-mix(in srgb, var(--color-calendar-ink) 30%, transparent);
+	}
+	@media (min-width: 700px) {
+		.toast {
+			bottom: 1rem;
+		}
+	}
+	.toast span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.toast button {
+		min-height: 44px;
+		padding: 0 0.9rem;
+		border: 0;
+		background: none;
+		color: var(--color-calendar-card-focus);
+		font: inherit;
+		font-weight: 750;
 		cursor: pointer;
 	}
 	@container calendar-page (min-width: 900px) {

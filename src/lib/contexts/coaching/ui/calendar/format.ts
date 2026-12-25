@@ -37,3 +37,8 @@ export function shortDay(day: string): string {
 export function longDate(day: string): string {
 	return say(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
+
+/** A day's weekday in full, for "Moved to Friday" and the Add sheet's title. */
+export function weekdayLong(day: string): string {
+	return say(day, { weekday: 'long' });
+}
