@@ -446,7 +446,7 @@ test('an imported ride sets an estimated FTP before it is analyzed, so it gets a
 	await expect(ftp.locator('.past li')).toContainText('238 W (estimated)');
 	await page.keyboard.press('Escape');
 	await page.goto('/activities');
-	await expect(page.locator('tbody tr')).toHaveCount(1);
+	await expect(page.getByRole('region', { name: 'Activities' }).getByRole('link')).toHaveCount(1);
 	await expect(page.getByText(/without load/)).toHaveCount(0);
 });
 

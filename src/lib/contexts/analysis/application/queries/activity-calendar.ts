@@ -10,6 +10,7 @@ import {
 	type CalendarDay,
 	type LoadGap
 } from '../../domain/activity-calendar';
+import type { PeriodItem } from '../../domain/activity-periods';
 
 export {
 	addDays,
@@ -35,6 +36,36 @@ export type {
 	HeatMetric,
 	LoadGap
 } from '../../domain/activity-calendar';
+export {
+	buttonSpans,
+	columnsOf,
+	daysBetween,
+	FULL_COLUMN,
+	hereSpan,
+	itemAt,
+	layoutBlocks,
+	monthBoxes,
+	offsetOf,
+	periodAt,
+	railDay,
+	railIndex,
+	railMarks,
+	railMonths,
+	rangeOf,
+	stepPeriod,
+	zoomIn
+} from '../../domain/activity-periods';
+export type {
+	Block,
+	MonthBox,
+	Period,
+	PeriodItem,
+	RailMark,
+	Sizes,
+	Span,
+	Unit,
+	View
+} from '../../domain/activity-periods';
 
 /**
  * One saved activity as the Activities page lists it: summary fields only, never samples.
@@ -63,6 +94,25 @@ export type ActivityListItemDto = CalendarActivity &
 		/** The same per kg of the body weight in effect on its date; null without one. */
 		best5sWattsPerKg: number | null;
 	}>;
+
+/** Minutes of an activity: moving time, else its whole duration; null when neither was measured (D2). */
+export const activityMinutes = (item: ActivityListItemDto): number | null =>
+	item.movingSeconds !== null ? item.movingSeconds / 60 : item.durationMinutes;
+
+/** The dated activities as the period functions need them, in the same order: newest first. */
+export const periodItems = (
+	items: readonly ActivityListItemDto[],
+	dayOf: (time: number) => CalendarDay
+): PeriodItem[] =>
+	items
+		.filter((item) => item.recordedAt !== null)
+		.map((item) => ({
+			id: item.id,
+			sport: item.sport,
+			day: dayOf(item.recordedAt!),
+			minutes: activityMinutes(item),
+			simulated: item.simulated
+		}));
 
 /** The viewer's local calendar day of a timestamp: the calendar follows the athlete's clock. */
 export function localDay(time: number): CalendarDay {

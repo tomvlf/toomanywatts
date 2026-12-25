@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
-import { localDay, readActivityCalendar } from './activity-calendar';
+import {
+	activityMinutes,
+	localDay,
+	periodItems,
+	readActivityCalendar,
+	type ActivityListItemDto
+} from './activity-calendar';
 
 it('lists summaries newest first, undated last, keeping missing values null', async () => {
 	const repo = new MemoryRecordingRepository([
@@ -149,4 +155,65 @@ it('lists the title, the stored measured totals and the best 5 s per kg of that 
 		best5sWatts: 666,
 		best5sWattsPerKg: null
 	});
+});
+
+const dto = (extra: Partial<ActivityListItemDto> = {}): ActivityListItemDto => ({
+	id: 'x',
+	name: null,
+	sport: 'ride',
+	sportLabel: 'Ride',
+	kind: null,
+	kindLabel: 'Ride',
+	recordedAt: Date.parse('2026-06-15T12:00:00Z'),
+	durationMinutes: null,
+	tss: null,
+	loadMethod: null,
+	loadGap: null,
+	simulated: false,
+	distanceM: null,
+	movingSeconds: null,
+	elevationGainM: null,
+	avgSpeedKmh: null,
+	avgHr: null,
+	avgPower: null,
+	workKj: null,
+	best5sWatts: null,
+	best5sWattsPerKg: null,
+	...extra
+});
+
+const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+it('activityMinutes prefers moving time, falls back to duration, else null', () => {
+	expect(activityMinutes(dto({ movingSeconds: 3600, durationMinutes: 90 }))).toBe(60);
+	expect(activityMinutes(dto({ movingSeconds: null, durationMinutes: 45 }))).toBe(45);
+	expect(activityMinutes(dto({ movingSeconds: null, durationMinutes: null }))).toBeNull();
+});
+
+it('periodItems keeps dated activities newest first, drops undated ones', () => {
+	const items = [
+		dto({ id: 'b', recordedAt: Date.parse('2026-06-14T12:00:00Z'), movingSeconds: 1800 }),
+		dto({ id: 'undated', recordedAt: null }),
+		dto({ id: 'a', recordedAt: Date.parse('2026-06-15T12:00:00Z'), durationMinutes: 30 }),
+		dto({ id: 'c', recordedAt: Date.parse('2026-06-13T12:00:00Z'), simulated: true })
+	];
+	const result = periodItems(items, dayOf);
+	expect(result.map((item) => item.id)).toEqual(['b', 'a', 'c']);
+	expect(result[0]).toEqual({
+		id: 'b',
+		sport: 'ride',
+		day: '2026-06-14',
+		minutes: 30,
+		simulated: false
+	});
+	expect(result[1].minutes).toBe(30);
+	expect(result[2].simulated).toBe(true);
+});
+
+it('periodItems handles an activity just before and after local midnight', () => {
+	const before = dto({ id: 'before', recordedAt: Date.parse('2026-06-14T23:59:59Z') });
+	const after = dto({ id: 'after', recordedAt: Date.parse('2026-06-15T00:00:01Z') });
+	const result = periodItems([after, before], dayOf);
+	expect(result[0].day).toBe('2026-06-15');
+	expect(result[1].day).toBe('2026-06-14');
 });

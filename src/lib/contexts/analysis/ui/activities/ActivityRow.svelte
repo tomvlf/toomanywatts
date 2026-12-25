@@ -1,0 +1,216 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import {
+		activityMinutes,
+		type ActivityListItemDto,
+		type CalendarDay
+	} from '../../application/queries/activity-calendar';
+	import { activityTitle } from './activity-list';
+	import { sportColor } from './blocks-canvas';
+	import {
+		dayShort,
+		formatDistance,
+		formatSpeed,
+		formatTime,
+		formatUp,
+		mainValue,
+		weekdayShort
+	} from './labels';
+	import SportIcon from './SportIcon.svelte';
+
+	/**
+	 * One activity as a link. In the month list (`log`) it shows its day and, where the list is
+	 * wide, its numbers in columns. Elsewhere it carries its full date (`dated`), or none under a
+	 * title that names the day (`day`).
+	 */
+	let {
+		item,
+		day,
+		as = 'log'
+	}: {
+		item: ActivityListItemDto;
+		/** Its local day; null when the activity has no date. */
+		day: CalendarDay | null;
+		as?: 'log' | 'dated' | 'day';
+	} = $props();
+
+	const km = $derived(item.distanceM === null ? null : item.distanceM / 1000);
+	const minutes = $derived(activityMinutes(item));
+	const time = $derived(formatTime(minutes));
+	/** Under the title: what the value on the right does not say already. */
+	const more = $derived(
+		[
+			...(as === 'dated' ? [day ? dayShort(day) : 'No date'] : []),
+			km === null ? item.kindLabel : time
+		].join(', ')
+	);
+</script>
+
+{#snippet cell(name: string, value: string, column: string)}
+	<span class="cell {column}"><span class="visually-hidden">{name}</span> {value}</span>
+{/snippet}
+
+<a class="row" class:log={as === 'log'} href={resolve('/activity/[id]', { id: item.id })}>
+	{#if as === 'log'}
+		<span class="day">
+			{#if day}<b>{Number(day.slice(8))}</b><small>{weekdayShort(day)}</small>{/if}
+		</span>
+	{/if}
+	<span class="tile" data-sport={sportColor(item.sport)}>
+		<SportIcon sport={item.sport} kind={item.kind} label={item.kindLabel} />
+	</span>
+	<span class="title">
+		<b>{activityTitle(item)}</b>
+		<small>
+			{#if item.simulated}<span class="tag">Simulated</span>{/if}
+			<span class="more">{more}</span>
+		</small>
+	</span>
+	<span class="value">{mainValue(km, minutes)}</span>
+	{#if as === 'log'}
+		{@render cell('Distance', formatDistance(km), 'distance')}
+		{@render cell('Time', time, 'time')}
+		{@render cell('Climbing', formatUp(item.elevationGainM), 'climbing')}
+		{@render cell('Speed', formatSpeed(item.sport, item.avgSpeedKmh), 'speed')}
+		{@render cell('Heart rate', item.avgHr === null ? '--' : String(Math.round(item.avgHr)), 'hr')}
+		{@render cell(
+			'Power',
+			item.avgPower === null ? '--' : `${Math.round(item.avgPower)} W`,
+			'power'
+		)}
+		{@render cell('Load', item.tss === null ? '--' : String(Math.round(item.tss)), 'load')}
+	{/if}
+</a>
+
+<style>
+	.row {
+		display: grid;
+		grid-template-columns: 40px minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.7rem;
+		box-sizing: border-box;
+		width: 100%;
+		height: var(--row, 60px);
+		border-radius: 10px;
+		color: var(--color-text-strong);
+		font-weight: 400;
+		line-height: 1.4;
+		text-decoration: none;
+	}
+	.log {
+		grid-template-columns: 2.4rem 40px minmax(0, 1fr) auto;
+	}
+	.row:hover {
+		text-decoration: none;
+	}
+	.day {
+		display: grid;
+		line-height: 1.05;
+	}
+	.day b {
+		font-size: 1.25rem;
+		font-weight: 750;
+	}
+	small {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+	.tile {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 11px;
+		background: var(--color-activities-other);
+		color: var(--color-activities-ink);
+	}
+	.tile[data-sport='ride'] {
+		background: var(--color-activities-ride);
+	}
+	.tile[data-sport='run'] {
+		background: var(--color-activities-run);
+	}
+	.title {
+		display: grid;
+		min-width: 0;
+	}
+	.title b {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		font-weight: 650;
+		line-height: 1.15;
+		overflow-wrap: anywhere;
+	}
+	.title small {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.tag {
+		margin-right: 0.35rem;
+		padding: 0 0.4rem;
+		border: 1px solid var(--color-control-border);
+		border-radius: 6px;
+	}
+	.value,
+	.cell {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+		white-space: nowrap;
+	}
+	.value {
+		font-weight: 700;
+	}
+	.cell {
+		display: none;
+	}
+	.distance {
+		font-weight: 700;
+	}
+	/* Beside the blocks: numbers in columns, as many as leave the title its room. */
+	@container activities (min-width: 900px) {
+		.log {
+			grid-template-columns: 2.4rem 36px minmax(0, 1fr) repeat(var(--columns, 2), 4.6rem);
+			gap: 0.6rem;
+		}
+		.log:hover {
+			background: var(--color-surface-sunken);
+		}
+		.log .tile {
+			width: 36px;
+			height: 36px;
+		}
+		.log :is(.value, .more) {
+			display: none;
+		}
+		.distance,
+		.time {
+			display: block;
+		}
+	}
+	@container list (min-width: 620px) {
+		.climbing {
+			display: block;
+		}
+	}
+	@container list (min-width: 702px) {
+		.load {
+			display: block;
+		}
+	}
+	@container list (min-width: 786px) {
+		.power {
+			display: block;
+		}
+	}
+	@container list (min-width: 951px) {
+		.speed,
+		.hr {
+			display: block;
+		}
+	}
+</style>
