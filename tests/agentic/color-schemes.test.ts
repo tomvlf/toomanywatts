@@ -207,7 +207,37 @@ const pairs: [string, string, number][] = [
 		'--color-record-vinyl',
 		MARK
 	]),
-	['--color-record-mark', '--color-record-vinyl', MARK]
+	['--color-record-mark', '--color-record-vinyl', MARK],
+	// Month and day (/calendar): the page's own palette, light in base.css, dark in the shared block.
+	...['--color-calendar-surface', '--color-calendar-selected'].flatMap(
+		(bg): [string, string, number][] => [
+			['--color-calendar-ink', bg, TEXT],
+			['--color-calendar-muted', bg, TEXT]
+		]
+	),
+	['--color-calendar-warn', '--color-calendar-surface', TEXT],
+	...['--color-calendar-easy', '--color-calendar-hard', '--color-calendar-other'].map(
+		(bg): [string, string, number] => ['--color-calendar-on-bar', bg, TEXT]
+	),
+	['--color-calendar-on-long', '--color-calendar-long', TEXT],
+	['--color-calendar-card-ink', '--color-calendar-card', TEXT],
+	['--color-calendar-card-muted', '--color-calendar-card', TEXT],
+	['--color-calendar-card-ink', '--color-calendar-card-tool', TEXT],
+	...[
+		'--color-calendar-easy',
+		'--color-calendar-long',
+		'--color-calendar-hard',
+		'--color-calendar-other',
+		'--color-calendar-line',
+		'--color-calendar-focus'
+	].map((fg): [string, string, number] => [fg, '--color-calendar-surface', MARK]),
+	...[
+		'--color-calendar-easy',
+		'--color-calendar-hard',
+		'--color-calendar-card-long',
+		'--color-calendar-card-other',
+		'--color-calendar-card-focus'
+	].map((fg): [string, string, number] => [fg, '--color-calendar-card', MARK])
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */
@@ -286,6 +316,23 @@ describe('color schemes', () => {
 			.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(tokens[fg]!, tokens[bg]!) }))
 			.filter(({ ratio, min }) => ratio < min)
 			.map(({ fg, bg, min, ratio }) => `${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
+		expect(failures).toEqual([]);
+	});
+
+	it.each(schemes)('%s keeps the calendar bar labels readable on every mix', (scheme) => {
+		// MonthBars.svelte: planned bars are color-mix(in srgb, kind 34%, surface), days of other
+		// months 45% (done) and 14% (planned); their labels take the page's ink.
+		const tokens = palette(scheme);
+		const surface = tokens['--color-calendar-surface']!;
+		const ink = tokens['--color-calendar-ink']!;
+		const failures = ['easy', 'long', 'hard', 'other'].flatMap((kind) =>
+			[0.14, 0.34, 0.45]
+				.map((mix) => {
+					const ratio = contrast(ink, blend(surface, tokens[`--color-calendar-${kind}`]!, mix));
+					return ratio < TEXT ? `${kind} at ${mix}: ${ratio.toFixed(2)} < ${TEXT}` : null;
+				})
+				.filter((failure) => failure !== null)
+		);
 		expect(failures).toEqual([]);
 	});
 

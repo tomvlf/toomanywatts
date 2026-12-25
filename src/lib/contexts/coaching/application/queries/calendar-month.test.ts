@@ -326,7 +326,7 @@ describe('ordering and the bar cap', () => {
 				})
 			]),
 			'2026-12',
-			[{ id: 'x', day: '2026-12-16', name: 'Intervals', type: 'Ride', minutes: 45 }]
+			[{ id: 'x', day: '2026-12-16', name: 'Intervals', type: 'Ride', minutes: 45, load: 38 }]
 		);
 		const items = dayOf(weeks, '2026-12-16').items;
 		// a-done is paired into s-done, so it is not an item of its own.
@@ -354,7 +354,7 @@ describe('Intervals.icu listings', () => {
 		const weeks = month(
 			dtoWith([day('2026-12-16')]),
 			'2026-12',
-			[{ id: 'x', day: '2026-12-16', name: 'Tempo', type: 'Ride', minutes: 45 }]
+			[{ id: 'x', day: '2026-12-16', name: 'Tempo', type: 'Ride', minutes: 45, load: null }]
 		);
 		const item = dayOf(weeks, '2026-12-16').items[0]!;
 		expect(item).toMatchObject({
@@ -362,6 +362,7 @@ describe('Intervals.icu listings', () => {
 			state: 'elsewhere',
 			name: 'Tempo',
 			minutes: 45,
+			load: null,
 			drawn: true
 		});
 		expect(dayOf(weeks, '2026-12-16').spoken).toContain('planned in Intervals.icu');

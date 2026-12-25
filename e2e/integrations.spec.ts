@@ -312,25 +312,23 @@ test('the calendar shows Intervals.icu workouts read-only, synced after connecti
 	await synced(sent);
 	const before = sent.length;
 	await page.goto('/calendar');
-	// The week view lists Intervals.icu's planned workouts as their own region.
-	await page.getByRole('button', { name: 'Week', exact: true }).click();
-	await expect(page.getByRole('region', { name: 'Planned in Intervals.icu' })).toContainText(
-		'Sweet spot 3x12'
-	);
+	// No Week button and no separate region: the workout is a bar on its day.
+	await expect(page.getByRole('button', { name: 'Week', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Planned in Intervals.icu' })).toHaveCount(0);
+	// Choose the day and read the card. (Refresh and its line arrive with phase 5.)
+	await page.getByRole('button', { name: /Sweet spot 3x12/ }).click();
+	const card = page.locator('main section[aria-label]');
+	await expect(card).toContainText('Sweet spot 3x12');
+	await expect(card).toContainText('1 h 15');
+	await expect(card).toContainText('Planned in Intervals.icu');
+	await expect(card).toContainText('load 85');
+	// Opening the calendar asks Intervals.icu nothing: the copy on this device answers.
 	expect(sent).toHaveLength(before);
-	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-	const planned = page.getByRole('region', { name: 'Planned in Intervals.icu' });
-	await expect(planned).toContainText('Sweet spot 3x12');
-	await expect(planned).toContainText('1:15 h');
-	await expect(planned).toContainText('load 85');
-	await expect(page.getByRole('status').filter({ hasText: 'Intervals.icu ·' })).toBeVisible();
-	const events = sent.find((request) => request.url().includes('/events'))!;
-	expect(new URL(events.url()).searchParams.get('category')).toBe('WORKOUT');
 
 	// The copy stays on this device: reopening the calendar sends nothing.
 	const fetched = sent.length;
 	await page.reload();
-	await expect(planned).toContainText('Sweet spot 3x12');
+	await expect(page.locator('main section[aria-label]')).toContainText('Sweet spot 3x12');
 	expect(sent).toHaveLength(fetched);
 });
 

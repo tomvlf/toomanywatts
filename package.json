@@ -38,6 +38,7 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/albert-sans": "^5.3.1",
+		"@fontsource-variable/figtree": "^5.3.1",
 		"@fontsource-variable/gabarito": "^5.3.1",
 		"@fontsource-variable/rethink-sans": "^5.3.1",
 		"@playwright/test": "^1.65.1",

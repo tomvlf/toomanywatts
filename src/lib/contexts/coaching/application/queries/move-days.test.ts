@@ -147,7 +147,7 @@ describe('the best day', () => {
 	it('skips a day with an Intervals.icu workout', async () => {
 		const repo = await repoWith(plan());
 		const result = await MoveDays(repo, memoryDoneActivityReader([]), clock)('plan', 'sat', [
-			{ id: 'x', day: '2026-01-09', name: 'Tempo', type: 'Ride', minutes: 45 }
+			{ id: 'x', day: '2026-01-09', name: 'Tempo', type: 'Ride', minutes: 45, load: null }
 		]);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;

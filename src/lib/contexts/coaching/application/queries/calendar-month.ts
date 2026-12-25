@@ -37,6 +37,8 @@ export type CalendarItem = Readonly<{
 	session: PlanCalendarSession | null;
 	activityId: ID | null;
 	simulated: boolean;
+	/** An Intervals.icu workout's load; null everywhere else and when unknown. */
+	load: number | null;
 }>;
 
 export type CalendarDayView = Readonly<{
@@ -65,6 +67,8 @@ export type ElsewhereItem = Readonly<{
 	name: string;
 	type: string | null;
 	minutes: number | null;
+	/** Its Intervals.icu load; null when unknown. */
+	load: number | null;
 }>;
 
 const STATE_WORD: Readonly<Record<CalendarItem['state'], string>> = {
@@ -151,7 +155,8 @@ function dayItems(
 			drawn: true,
 			session,
 			activityId: activity?.id ?? null,
-			simulated: activity?.simulated ?? false
+			simulated: activity?.simulated ?? false,
+			load: null
 		});
 	}
 
@@ -180,7 +185,8 @@ function dayItems(
 			drawn: !(state === 'open' && recorded),
 			session,
 			activityId: null,
-			simulated: false
+			simulated: false,
+			load: null
 		});
 	}
 
@@ -199,7 +205,8 @@ function dayItems(
 			drawn: !activity.simulated,
 			session: null,
 			activityId: activity.id,
-			simulated: activity.simulated
+			simulated: activity.simulated,
+			load: null
 		});
 	}
 
@@ -215,7 +222,8 @@ function dayItems(
 			drawn: true,
 			session: null,
 			activityId: null,
-			simulated: false
+			simulated: false,
+			load: elsewhere.load
 		});
 	}
 

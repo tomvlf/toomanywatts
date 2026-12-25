@@ -188,7 +188,9 @@ test('a tab left on an older version asks for a reload and loads its next page w
 	await expect(page.getByText(/Updated in another tab/)).toBeVisible();
 	// Its route code may be gone from the device, so the next page loads whole.
 	await page.getByRole('link', { name: 'Calendar' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible();
+	await expect(page).toHaveURL(/\/calendar/);
+	// The page's h1 is the month now (or the empty state's), no longer the word "Calendar".
+	await expect(page.locator('main h1')).not.toHaveText('Calendar');
 	expect(await page.evaluate(() => (window as Window & { older?: boolean }).older)).toBeUndefined();
 	await expect(page.getByText(/Updated in another tab/)).toHaveCount(0);
 });

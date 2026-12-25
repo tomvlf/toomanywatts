@@ -104,6 +104,24 @@
 	--color-sheet-contour: rgb(186 214 176 / 0.17);
 	--color-sheet-casing: #0b1117;
 	--color-sheet-tile-wash: rgb(10 16 22 / 0.45);
+	/* Month and day: the dark set of the calendar page's own palette (base.css has the light). */
+	--color-calendar-surface: #12171b;
+	--color-calendar-ink: #f1f4f6;
+	--color-calendar-muted: #a6b1ba;
+	--color-calendar-selected: #2a333b;
+	--color-calendar-line: #7d8993;
+	--color-calendar-easy: #5ba6f5;
+	--color-calendar-long: #8f95ff;
+	--color-calendar-hard: #ff6a52;
+	--color-calendar-other: #b0a3cf;
+	--color-calendar-on-long: #14181c;
+	--color-calendar-warn: #f2b56b;
+	--color-calendar-focus: #8ab8ff;
+	--color-calendar-card: #262f37;
+	--color-calendar-card-muted: #bcc6ce;
+	--color-calendar-card-tool: #404b55;
+	--color-calendar-card-long: #a2a7ff;
+	--color-calendar-card-other: #c2b7dd;
 }
 
 /* Sage light: soft green-grey with a moss accent and a light menu. */
