@@ -117,8 +117,9 @@ it('lays planned sessions, done activities and the goal on their days with week 
 	const result = await GetPlanCalendar(repo, reader, clock)('2026-12-16', '2026-12-16');
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
-	const { weeks, today, goal, planId } = result.value;
+	const { weeks, today, goal, planId, firstDay, lastDay } = result.value;
 	expect([planId, today, goal?.name]).toEqual(['plan-1', '2026-12-16', 'Spring classic']);
+	expect([firstDay, lastDay]).toEqual(['2026-12-14', '2026-12-20']);
 	expect(weeks).toHaveLength(1);
 	const [week] = weeks;
 	expect([week.start, week.end]).toEqual(['2026-12-14', '2026-12-20']);
@@ -206,6 +207,7 @@ it('shows activities without a plan and keeps unmeasured weeks null', async () =
 		clock
 	)('2026-12-01', '2026-12-16');
 	expect(result.ok && result.value.planId).toBeNull();
+	expect(result.ok && [result.value.firstDay, result.value.lastDay]).toEqual([null, null]);
 	expect(result.ok && result.value.weeks.map((w) => w.start)).toEqual([
 		'2026-11-30',
 		'2026-12-07',

@@ -72,6 +72,8 @@ const dtoWith = (days: PlanCalendarDay[], over: Partial<PlanCalendarDto> = {}): 
 		planId: 'plan',
 		goal: null,
 		today: '2026-12-16',
+		firstDay: '2026-12-14',
+		lastDay: '2026-12-20',
 		weeks: [...byWeek.entries()].map(([start, daysOfWeek]) => week(start, daysOfWeek)),
 		...over
 	};

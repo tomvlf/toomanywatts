@@ -246,7 +246,7 @@ export function moveDays(plan: Plan, sessionId: ID, today: string): Result<reado
 	const days: MoveDay[] = [];
 	for (let index = 0; index < MOVE_DAYS; index++) {
 		const date = addDays(from, index);
-		if (date === session.date) continue;
+		if (date === session.date || date === plan.goal.date) continue;
 		const moved = applyAthleteChange(plan, { kind: 'move', sessionId, to: date }, today);
 		if (moved.ok)
 			days.push({

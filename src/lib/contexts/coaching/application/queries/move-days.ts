@@ -33,6 +33,10 @@ const WARNING_WORDS: Readonly<Record<string, string>> = {
 	'ramp-rate': 'A big week'
 };
 
+/** The few words a change's message gives for the first coach rule it goes past. */
+export const ruleWords = (rule: string): string =>
+	WARNING_WORDS[rule] ?? 'More than your coach planned';
+
 /** A session's name as the sheet says it: "hard ride". */
 function sessionName(plan: Plan, session: PlannedSession): string {
 	const week = plan.weeks.find(
@@ -102,7 +106,7 @@ export const MoveDays =
 				hold: day.swapsWith
 					? `Swap with ${sessionName(plan, day.swapsWith)}`
 					: (contentName(plan, content) ?? 'Free'),
-				warning: day.warning ? (WARNING_WORDS[day.warning.id] ?? 'More than your coach planned') : null,
+				warning: day.warning ? ruleWords(day.warning.id) : null,
 				best: false
 			};
 		});

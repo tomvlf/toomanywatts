@@ -130,6 +130,19 @@ describe('the offered days and their words', () => {
 		});
 		expect(result.value.find((view) => view.date === '2026-01-08')!.warning).toBeNull();
 	});
+
+	it('never offers the goal day, even inside the plan', async () => {
+		const repo = await repoWith(
+			plan({ goal: { id: 'goal', name: 'Gran fondo', date: '2026-01-09', priority: 'A' } })
+		);
+		const result = await read(repo)('plan', 'sat');
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.some((view) => view.date === '2026-01-09')).toBe(false);
+		// Its neighbours are still offered.
+		expect(result.value.some((view) => view.date === '2026-01-08')).toBe(true);
+		expect(result.value.some((view) => view.date === '2026-01-11')).toBe(true);
+	});
 });
 
 describe('the best day', () => {

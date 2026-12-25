@@ -14,6 +14,14 @@ import '../../domain/events';
 // The UI imports application only, so the change type is re-exported here.
 export type { AthleteChange } from '../../domain/services/athlete-change';
 
+/**
+ * A change as the calendar sends it. An add carries no session ID: the composition root
+ * makes it (`${planId}:athlete:${crypto.randomUUID()}`), so two pages never choose one.
+ */
+export type HandChange =
+	| Exclude<AthleteChange, Readonly<{ kind: 'add' }>>
+	| Readonly<{ kind: 'add'; workoutId: ID; date: string }>;
+
 /** What was saved, and the change that takes it back. */
 export type ChangePlanByHandResult = Readonly<{
 	planRevision: number;

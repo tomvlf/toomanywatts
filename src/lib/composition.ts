@@ -83,7 +83,7 @@ import {
 	type RevisePlanInput
 } from './contexts/coaching/application/use-cases/RevisePlan';
 import { ChangePlanByHand } from './contexts/coaching/application/use-cases/ChangePlanByHand';
-import type { AthleteChange } from './contexts/coaching/domain/services/athlete-change';
+import type { HandChange } from './contexts/coaching/application/use-cases/ChangePlanByHand';
 import type { PreviewPlan } from './contexts/coaching/application/use-cases/PreviewPlan';
 import type { RefreshPlanEvidence } from './contexts/coaching/application/use-cases/RefreshPlanEvidence';
 import type { ReplanFutureWeeks } from './contexts/coaching/application/use-cases/ReplanFutureWeeks';
@@ -1143,8 +1143,15 @@ async function compose() {
 		 */
 		revisePlanByAi: (input: RevisePlanInput) => coaching.serialize(() => revise(input)),
 		/** One change the athlete makes on the calendar: move, swap, skip, put back, add or remove. */
-		changePlanByHand: (planId: ID, change: AthleteChange) =>
-			coaching.serialize(() => changeByHand(planId, change)),
+		changePlanByHand: (planId: ID, change: HandChange) =>
+			coaching.serialize(() =>
+				changeByHand(
+					planId,
+					change.kind === 'add'
+						? { ...change, sessionId: `${planId}:athlete:${crypto.randomUUID()}` }
+						: change
+				)
+			),
 		/** The days a workout can move to, with who it would swap with and the rule it would go past. */
 		moveDays: (planId: ID, sessionId: ID, elsewhere: readonly ElsewhereItem[] = []) =>
 			moveDaysQuery(planId, sessionId, elsewhere),

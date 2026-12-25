@@ -79,6 +79,9 @@ export type PlanCalendarDto = Readonly<{
 	goal: GoalEvent | null;
 	/** The plan's own day, the same day its recommendation uses. */
 	today: string;
+	/** The plan's first and last day; null without a plan. A change belongs inside them. */
+	firstDay: string | null;
+	lastDay: string | null;
 	weeks: readonly PlanCalendarWeek[];
 }>;
 
@@ -214,6 +217,8 @@ export const GetPlanCalendar =
 			planId: latest.value?.id ?? null,
 			goal: latest.value?.goal ?? null,
 			today,
+			firstDay: latest.value?.weeks[0]?.startDate ?? null,
+			lastDay: latest.value?.weeks.at(-1)?.endDate ?? null,
 			weeks: buildPlanCalendar(latest.value, done.value, from, to, today)
 		});
 	};
