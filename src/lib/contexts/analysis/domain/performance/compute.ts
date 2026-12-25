@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defaultSport, getSport } from '$lib/shared-kernel/sports';
+import { everySecond } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	MeasuredHighZone,
@@ -66,7 +67,8 @@ function fastest(samples: readonly Observation[], metres: number) {
 
 /**
  * Estimate Pa:HR or Pw:HR as the percentage drop in output per heartbeat. Compare equal
- * halves (skip an odd centre sample) and require paired values throughout both halves.
+ * halves (skip an odd centre sample) over the seconds that have both values, and require
+ * them in at least 80% of each half, like the load scores.
  */
 function drift(samples: readonly Observation[], values: (number | null)[]) {
 	const ratios: number[] = [];
@@ -74,14 +76,17 @@ function drift(samples: readonly Observation[], values: (number | null)[]) {
 	if (!half) return null;
 	for (const start of [0, samples.length - half]) {
 		let total = 0,
-			heart = 0;
+			heart = 0,
+			paired = 0;
 		for (let i = start; i < start + half; i++) {
 			const value = values[i],
 				hr = samples[i].hr;
-			if (value === null || !hr) return null;
+			if (value === null || !hr) continue;
 			total += value;
 			heart += hr;
+			paired++;
 		}
+		if (paired < half * 0.8) return null;
 		ratios.push(total / heart);
 	}
 	return ratios[0] ? 100 * (1 - ratios[1] / ratios[0]) : null;
@@ -136,14 +141,14 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	const found = getSport(input.sport, input.registry);
 	if (!found.ok) return found;
 	const sport = found.value;
-	const { samples, thresholds } = input;
+	const { thresholds } = input;
 	if (Object.values(thresholds).some((v) => !Number.isFinite(v) || v <= 0))
 		return err('Thresholds must be positive numbers.');
 	if (
-		samples.some(
+		input.samples.some(
 			(s, i) =>
 				!Number.isFinite(s.at) ||
-				(i && s.at <= samples[i - 1].at) ||
+				(i && s.at <= input.samples[i - 1].at) ||
 				[s.power, s.speedMps, s.hr, s.cadence].some(
 					(v) => v !== null && (!Number.isFinite(v) || v < 0)
 				) ||
@@ -151,10 +156,12 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 		)
 	)
 		return err('Invalid sample or time order.');
+	// Every rule below counts seconds, whatever spacing the file was recorded with.
+	const samples = everySecond(input.samples);
 	/** Gate output by capability, not by whether this particular session supplied enough samples. */
 	const has = (metric: (typeof sport.metrics)[number]) => sport.metrics.includes(metric);
 	const performance: Performance = has('load')
-		? load(sport, input)
+		? load(sport, { ...input, samples })
 		: { tss: null, loadMethod: 'none' };
 	if (sport.id === defaultSport && thresholds.ftp !== undefined) {
 		const highZone = measuredHighZone(samples, (s) => s.power, thresholds.ftp);

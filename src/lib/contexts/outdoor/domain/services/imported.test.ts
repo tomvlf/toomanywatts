@@ -216,7 +216,7 @@ describe('imported activity normalization', () => {
 	});
 });
 
-it('carries the 20-minute best power, and none when no whole 1 Hz span is long enough', () => {
+it('carries the 20-minute best power, also from a sparse file, and none when the file is too short', () => {
 	const sample = (i: number, power: number | null) => ({
 		at: start + i * 1000,
 		power,
@@ -230,8 +230,13 @@ it('carries the 20-minute best power, and none when no whole 1 Hz span is long e
 	const steady = Array.from({ length: 1260 }, (_, i) => sample(i, i < 60 ? 100 : 250));
 	const entry = importedFromFit('a.fit', 'ride', { startedAt: start, samples: steady });
 	expect(entry.ok && entry.activity.twentyMinuteWatts).toBe(250);
-	// Smart recording: two-second steps never form a 1 Hz span.
+	// Smart recording: each reading stands for the two seconds since the last one.
 	const sparse = Array.from({ length: 1300 }, (_, i) => ({ ...sample(i * 2, 250) }));
-	const none = importedFromFit('b.fit', 'ride', { startedAt: start, samples: sparse });
+	const smart = importedFromFit('b.fit', 'ride', { startedAt: start, samples: sparse });
+	expect(smart.ok && smart.activity.twentyMinuteWatts).toBe(250);
+	const none = importedFromFit('c.fit', 'ride', {
+		startedAt: start,
+		samples: steady.slice(0, 1199)
+	});
 	expect(none.ok && none.activity.twentyMinuteWatts).toBeNull();
 });

@@ -2,15 +2,69 @@
 /** One measured or prescribed value at a millisecond offset; null means unknown, never zero. */
 export type TimedValue = Readonly<{ at: number; value: number | null }>;
 
+/** In a file that records less than once a second, a longer step than this is a pause. */
+export const SPARSE_STEP_MS = 10_000;
+/** A file is sparse when at least this share of its recorded time lies in steps over 1.5 s. */
+const SPARSE_SHARE = 0.25;
+
+/**
+ * Put samples on whole seconds, the form every load, zone and power curve rule counts in.
+ *
+ * Bike computers may store a reading only every few seconds. In such a sparse file each
+ * reading stands for the time since the one before it, up to `SPARSE_STEP_MS`; longer steps
+ * stay gaps. In a file recorded every second a missing second stays missing: only clock
+ * jitter under two seconds is absorbed. Readings within the same second become one, and
+ * nulls stay null. Expects time order; returns the input itself when nothing changes.
+ */
+export function everySecond<T extends Readonly<{ at: number }>>(
+	samples: readonly T[]
+): readonly T[] {
+	let exact = true;
+	let recorded = 0;
+	let slow = 0;
+	for (let i = 1; i < samples.length; i++) {
+		const step = samples[i].at - samples[i - 1].at;
+		if (step % 1000 !== 0 || step <= 0) exact = false;
+		if (step > SPARSE_STEP_MS) continue;
+		recorded += step;
+		if (step > 1500) slow += step;
+	}
+	const sparse = slow > 0 && slow >= recorded * SPARSE_SHARE;
+	if (exact && !sparse) return samples;
+	const start = samples[0].at;
+	const seconds: T[] = [];
+	let last = -1;
+	for (let i = 0; i < samples.length; i++) {
+		const sample = samples[i];
+		// The nearest second; halfway belongs to the earlier one.
+		const second = Math.ceil((sample.at - start) / 1000 - 0.5);
+		if (second <= last) {
+			// A second reading in the same second only supplies what the first one missed.
+			const kept: Record<string, unknown> = { ...seconds[seconds.length - 1] };
+			for (const [key, value] of Object.entries(sample)) kept[key] ??= value;
+			seconds[seconds.length - 1] = kept as T;
+			continue;
+		}
+		const step = i ? sample.at - samples[i - 1].at : 0;
+		const covers = step < 2000 || (sparse && step <= SPARSE_STEP_MS);
+		for (let s = covers && i ? last + 1 : second; s <= second; s++)
+			seconds.push({ ...sample, at: start + s * 1000 });
+		last = second;
+	}
+	return seconds;
+}
+
 /**
  * Estimate sustained cycling effort from the fourth-power mean of rolling 30 s averages.
  * Expects 1 Hz samples. Missing values or a time jump invalidate overlapping windows
- * rather than adding rest. Returns null below one full window or 80% window coverage.
+ * rather than adding rest. Returns null unless at least 80% of the seconds lie in an unbroken
+ * stretch of 30 s or more, so short pauses between long stretches do not lose the estimate.
  */
 export function normalizedPower(samples: readonly TimedValue[]): number | null {
 	let sum = 0,
 		fourth = 0,
 		count = 0,
+		covered = 0,
 		span = 0;
 	for (let i = 0; i < samples.length; i++) {
 		const { at, value } = samples[i];
@@ -24,10 +78,11 @@ export function normalizedPower(samples: readonly TimedValue[]): number | null {
 		if (span >= 30) {
 			fourth += (sum / 30) ** 4;
 			count++;
+			// The first full window of a stretch covers its first 30 seconds.
+			covered += span === 30 ? 30 : 1;
 		}
 	}
-	// N seconds admit N - 29 complete windows. Require at least one and 80% coverage.
-	return count && count >= (samples.length - 29) * 0.8 ? (fourth / count) ** 0.25 : null;
+	return count && covered >= samples.length * 0.8 ? (fourth / count) ** 0.25 : null;
 }
 
 /** Power training stress for 1 Hz samples: hours x IF^2 x 100, or null without NP or FTP. */

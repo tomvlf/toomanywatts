@@ -26,6 +26,7 @@
 	let profile = $state<Result<WorkoutProfileDto> | null>(null);
 	let entry = $state<WorkoutCatalogItemDto | null>(null);
 	let isSaved = $state(false);
+	let saveError = $state('');
 
 	const labels = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
 
@@ -33,13 +34,14 @@
 		void id;
 		let active = true;
 		workout = profile = entry = null;
+		saveError = '';
 		void (async () => {
 			const app = await application();
 			const opened = await app.get(id);
 			if (!active) return;
 			workout = opened;
 			if (!opened.ok) return;
-			const saved = await app.readSavedWorkouts();
+			const saved = app.readSavedWorkouts();
 			if (active && saved.ok) isSaved = saved.value.includes(id);
 			const catalog = await app.listCatalog({ sport: opened.value.sport });
 			if (!active) return;
@@ -65,13 +67,9 @@
 	/** Toggle the saved state of this workout (Phase 7). */
 	async function toggleSave() {
 		const app = await application();
-		if (isSaved) {
-			await app.unsaveWorkout(id);
-			isSaved = false;
-		} else {
-			await app.saveWorkoutForLater(id);
-			isSaved = true;
-		}
+		const changed = isSaved ? app.unsaveWorkout(id) : app.saveWorkoutForLater(id);
+		saveError = changed.ok ? '' : changed.error;
+		if (changed.ok) isSaved = !isSaved;
 	}
 
 	/** Count display stages from the profile segments, not from raw workout internals. */
@@ -292,6 +290,7 @@
 				</button>
 				<a class="secondary" href={resolve('/settings#devices')}>Connect devices</a>
 			</div>
+			{#if saveError}<p role="alert">{saveError}</p>{/if}
 		</header>
 
 		<section class="profile-panel" aria-labelledby="profile-heading">

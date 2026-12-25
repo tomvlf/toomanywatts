@@ -39,9 +39,10 @@ section for the feature you are changing.
 - Activity summary: performance analysis also stores `Recording.summary` (distance,
   moving time, ascent, average speed, HR and power, work) beside the performance, so the
   activity list never reads samples. Readings are time-weighted, never bridged across a
-  gap over 5 s; distance, moving time and ascent come from the linked GPS track when it
-  covered any, else from speed and grade. Unmeasured values stay null. PERFORMANCE_VERSION
-  (2) reruns only performance jobs for it, so terrain is not analyzed again.
+  gap over 5 s (10 s in a file that records less than once a second); distance, moving time and ascent come from the linked GPS track when it
+  covered any, else from speed and grade. On a track, steps under 0.5 m/s are no moving
+  time and only rises of 2 m or more count as ascent. Unmeasured values stay null. PERFORMANCE_VERSION
+  reruns only performance jobs for it, so terrain is not analyzed again.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
   (new targets get a pending job, jobs of vanished targets are dropped, finished jobs

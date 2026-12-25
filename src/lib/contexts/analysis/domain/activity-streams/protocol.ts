@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { everySecond } from '$lib/shared-kernel/load-math';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { lapStats } from './laps';
 import { rangeSummary, splits, timeline } from './timeline';
@@ -34,7 +35,12 @@ export function activityHandler() {
 	let loaded: ActivityStreamsInput | null = null;
 	return (message: ActivityMessage): Result<unknown> | undefined => {
 		if (message.type === 'load') {
-			loaded = message.input;
+			// Targets and steps pair with the samples by index; only the app's own rides have
+			// them, already one per second. Imports get the seconds the stored analysis counted.
+			loaded =
+				message.input.targets || message.input.steps
+					? message.input
+					: { ...message.input, samples: everySecond(message.input.samples) };
 			return undefined;
 		}
 		if (!loaded || loaded.id !== message.id) return err(NOT_LOADED);

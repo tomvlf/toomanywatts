@@ -473,7 +473,7 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   maintained or reduced. Foster monotony over 14 daily loads shares the 15%
   next-microcycle reduction with the weekly-load-spike rule when both fire,
   as does the Foster strain index (weekly load x monotony over the same
-  fourteen-day per-sport series, above a 1000-unit engineering heuristic with
+  fourteen-day per-sport series, above a 2000-unit engineering heuristic with
   no validated source threshold). Strain is not evaluated for constant daily
   load, where the monotony breach already fires; its evidence gaps are the
   monotony rule's. Each known sport budget is reduced once per plan week, even when

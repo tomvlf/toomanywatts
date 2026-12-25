@@ -13,8 +13,10 @@ export const ANALYSIS_VERSION = 2;
  * reruns every recording but leaves terrain alone. 2: stored measured summary.
  * 3: stored heart rate curve and steady power/heart rate stretches.
  * 4: stored steady hill-adjusted speed/heart rate stretches for pace sports.
+ * 5: load, zones and curves count seconds instead of samples, imported runs get their grade
+ * from the track, and moving time and ascent leave out stops and altitude noise.
  */
-export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 4);
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 5);
 /** The version a finished job of this kind must carry to count as current. */
 export const jobVersion = (kind: 'performance' | 'terrain') =>
 	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;

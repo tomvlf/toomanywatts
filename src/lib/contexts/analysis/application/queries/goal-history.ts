@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-import { defaultSport, getSport, sportId, type LoadStrategy, type SportRegistry } from '$lib/shared-kernel/sports';
+import {
+	defaultSport,
+	getSport,
+	sportId,
+	type LoadStrategy,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
-import { epochToCalendarDay, calendarDayToEpoch, addDaysToCalendarDay, isValidCalendarDay } from '$lib/shared-kernel/calendar-core';
+import {
+	epochToCalendarDay,
+	calendarDayToEpoch,
+	addDaysToCalendarDay,
+	isValidCalendarDay
+} from '$lib/shared-kernel/calendar-core';
 import type { RecordingRepository } from '../../domain/ports';
 import type { Recording } from '../../domain/model';
 
@@ -42,11 +53,7 @@ export type ReadGoalHistory = (
  * Days without activity count as rest (zero minutes), lowering weekly averages.
  */
 export const readGoalHistory =
-	(
-		repository: RecordingRepository,
-		clock: ClockPort,
-		registry?: SportRegistry
-	): ReadGoalHistory =>
+	(repository: RecordingRepository, clock: ClockPort, registry?: SportRegistry): ReadGoalHistory =>
 	async (timeZone: string, asOfDay: string) => {
 		try {
 			if (!isValidCalendarDay(asOfDay)) {
@@ -62,7 +69,8 @@ export const readGoalHistory =
 			// Window: 56 local calendar days ending at asOfDay (inclusive).
 			const windowStartDay = addDaysToCalendarDay(asOfDay, -(GOAL_HISTORY_DAYS - 1), timeZone);
 			const windowStartEpoch = calendarDayToEpoch(windowStartDay, timeZone);
-			const windowEndEpoch = calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1, timeZone), timeZone) - 1;
+			const windowEndEpoch =
+				calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1, timeZone), timeZone) - 1;
 
 			// Group recordings by sport, then by load method within the window.
 			const sports = new Map<string, Recording[]>();
@@ -155,20 +163,18 @@ function countActiveWeeks(recordings: readonly Recording[], timeZone: string): n
 	for (const recording of recordings) {
 		const day = epochToCalendarDay(recording.recordedAt!, timeZone);
 		const date = new Date(`${day}T12:00:00Z`);
-		// ISO week: year + week number.
-		const year = date.getUTCFullYear();
-		const week = getIsoWeek(date);
-		weeks.add(`${year}-W${week}`);
+		weeks.add(isoWeek(date));
 	}
 	return weeks.size;
 }
 
-/** ISO 8601 week number for a date. */
-function getIsoWeek(date: Date): number {
+/** ISO 8601 week as year-week. The week's Thursday decides the year, also around New Year. */
+function isoWeek(date: Date): string {
 	const target = new Date(date.getTime());
 	target.setUTCDate(target.getUTCDate() + 4 - (target.getUTCDay() || 7));
 	const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
-	return Math.ceil(((target.getTime() - yearStart.getTime()) / DAY_MS + 1) / 7);
+	const week = Math.ceil(((target.getTime() - yearStart.getTime()) / DAY_MS + 1) / 7);
+	return `${target.getUTCFullYear()}-W${week}`;
 }
 
 /** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */

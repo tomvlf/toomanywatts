@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { tracker, type TrackRequest } from '../../domain/tracking';
-import { haversineMetres } from '../../domain/services/distance';
-import type { SegmentRollup } from '../../domain/services/rollup';
+import { segmentRollup, type SegmentRollup } from '../../domain/services/rollup';
 import type { GeoFix, TrackPoint } from '../../domain/model';
 
 // Retain state across messages, not across sessions: the cockpit terminates this worker on stop.
@@ -10,29 +9,15 @@ const processBatch = tracker();
 const MIN_FIX_SPACING_MS = 900;
 
 let lastKept: GeoFix | undefined;
-let lastPoint: TrackPoint | undefined;
-let segment: SegmentRollup = { distance: 0, elevationGain: 0, movingTime: 0 };
+let segment = segmentRollup();
 
 /** Accumulate the current segment's measured totals; a split restarts the segment. */
 function accumulate(points: readonly TrackPoint[]): SegmentRollup {
 	for (const point of points) {
-		if (point.split || !lastPoint) {
-			segment = { distance: 0, elevationGain: 0, movingTime: 0 };
-		} else if (!point.paused) {
-			// Paused fixes contribute nothing: standing still must not add jitter distance or gain.
-			segment = {
-				distance: segment.distance + haversineMetres(lastPoint, point),
-				elevationGain:
-					segment.elevationGain +
-					(lastPoint.elevation !== null && point.elevation !== null
-						? Math.max(0, point.elevation - lastPoint.elevation)
-						: 0),
-				movingTime: segment.movingTime + (point.at <= lastPoint.at ? 0 : point.at - lastPoint.at)
-			};
-		}
-		lastPoint = point;
+		if (point.split) segment = segmentRollup();
+		segment.add(point);
 	}
-	return segment;
+	return segment.value();
 }
 
 /** Request envelope from the track-processor gateway: one reply per posted id. */

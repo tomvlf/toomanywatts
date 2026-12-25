@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
-import { sportId, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
+import { getSport, sportId, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import type {
 	AnalysisMarker,
 	Performance,
@@ -24,6 +24,14 @@ import { withTrack, type TrackTotalsInput } from '../../../domain/activity-summa
  * Read through the outdoor track totals query, by ID only.
  */
 export type TrackTotalsReader = (trackId: ID) => Promise<Result<TrackTotalsInput | null>>;
+
+/**
+ * Road grade at the times of the linked track's fixes, null where the altitude cannot tell;
+ * an empty map when the track is gone. Read through the outdoor query, by ID only.
+ */
+export type TrackGradesReader = (
+	trackId: ID
+) => Promise<Result<ReadonlyMap<number, number | null>>>;
 
 /** Runs the pure performance analysis off the main thread. */
 export type PerformanceCompute = (input: PerformanceInput) => Promise<Result<Performance>>;
@@ -72,6 +80,8 @@ export function AnalyzeRecording(deps: {
 	clock: ClockPort;
 	/** Without it, distance and ascent come from the samples alone. */
 	trackTotals?: TrackTotalsReader;
+	/** Without it, imported runs have no grade and score by heart rate. */
+	trackGrades?: TrackGradesReader;
 	registry?: SportRegistry;
 }) {
 	return async (id: ID): Promise<Result<AnalyzeOutcome>> => {
@@ -106,7 +116,25 @@ export function AnalyzeRecording(deps: {
 		}
 		const stored = await deps.samples.get(id);
 		if (!stored.ok) return stored;
-		const samples = stored.value ?? [];
+		let samples = stored.value ?? [];
+		// Imported files carry no grade, and hill-adjusted running load needs one.
+		const descriptor = getSport(sport, deps.registry);
+		if (
+			recording.trackId &&
+			deps.trackGrades &&
+			descriptor.ok &&
+			descriptor.value.unit === 'pace' &&
+			samples.some((sample) => sample.speedMps !== null) &&
+			samples.every((sample) => sample.grade === null)
+		) {
+			const grades = await deps.trackGrades(recording.trackId);
+			if (!grades.ok) return grades;
+			if (grades.value.size)
+				samples = samples.map((sample) => ({
+					...sample,
+					grade: grades.value.get(sample.at) ?? null
+				}));
+		}
 		let fields: Omit<RecordingAnalysis, 'analysis'> = {};
 		if (samples.length) {
 			let result: Result<Performance>;

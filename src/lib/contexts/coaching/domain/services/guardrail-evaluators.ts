@@ -12,10 +12,10 @@
 
 /**
  * Foster (1998) strain = weekly load x monotony. The 14-day window counts as two weeks, so its
- * weekly load is half the total and strain lands near half of a 7-day Foster strain: the limit
- * is half the commonly cited 2000. An engineering heuristic, not a validated threshold.
+ * weekly load is half the total: an ordinary weekly strain, on the scale of a 7-day one. The
+ * limit is ours, an engineering heuristic; Foster found individual thresholds, not one cut-off.
  */
-export const FOSTER_STRAIN_LIMIT = 1000;
+export const FOSTER_STRAIN_LIMIT = 2000;
 
 /** Domestique monotony threshold (Foster 1998 found individual thresholds). */
 export const MONOTONY_LIMIT = 2.0;
@@ -76,8 +76,7 @@ export function evaluateMonotony(dailyLoads: readonly number[]): GuardrailEvalua
 			explanation: 'Training monotony is undefined when measured load is zero for the full period.'
 		};
 	}
-	const variance =
-		dailyLoads.reduce((s, v) => s + (v - mean) ** 2, 0) / dailyLoads.length;
+	const variance = dailyLoads.reduce((s, v) => s + (v - mean) ** 2, 0) / dailyLoads.length;
 	const sd = Math.sqrt(variance);
 	if (sd === 0 || mean / sd > MONOTONY_LIMIT) {
 		return {
@@ -106,8 +105,7 @@ export function evaluateStrain(dailyLoads: readonly number[]): GuardrailEvaluati
 		};
 	}
 	const mean = dailyLoads.reduce((s, v) => s + v, 0) / dailyLoads.length;
-	const variance =
-		dailyLoads.reduce((s, v) => s + (v - mean) ** 2, 0) / dailyLoads.length;
+	const variance = dailyLoads.reduce((s, v) => s + (v - mean) ** 2, 0) / dailyLoads.length;
 	const sd = Math.sqrt(variance);
 	if (mean === 0 || sd === 0) {
 		return {
@@ -154,8 +152,7 @@ export function evaluateHighZoneTime(
 		return {
 			outcome: 'unavailable',
 			ruleId: 'guardrail-high-zone-time-unavailable',
-			explanation:
-				'Complete 48-hour coverage and zone measurements are needed to clear the check.'
+			explanation: 'Complete 48-hour coverage and zone measurements are needed to clear the check.'
 		};
 	}
 	return {

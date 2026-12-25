@@ -19,7 +19,9 @@ without decoding a point, stopping at the first saved track with altitude. Start
 accumulator per session. The stream supplies timestamped GeoFixes; the
 worker drops kinematically impossible fixes (spikes), marks a persistent displacement as a
 teleport split instead of bridging it, downsamples bursts to ~1 Hz and never assumes missing
-altitude. Grade is rise/run over measured 10-30 m spans. LocationGateway starts and stops one
+altitude. Grade is rise/run over measured 10-30 m spans. One accumulator (`segmentRollup`) totals
+live and stored segments: steps under 0.5 m/s are stops, and only rises of 2 m or more count as
+ascent. Imported tracks have no stored grade; readTrackGrades fits it over 50 m either side. LocationGateway starts and stops one
 ~1 Hz watch; high accuracy only while navigating. Watch failures carry the browser's message
 for the rider and a reason (refused|unavailable|timeout) the adapter maps from the error code,
 never from the wording or locale. A permission refusal before the first fix
@@ -34,7 +36,7 @@ gaps; GPX and TCX points without timestamps fail rather than invent times; singl
 default to ride like legacy records. GPX and TCX heart rate, cadence and power readings
 become samples when measured, with null speed and grade and one sample per strictly
 increasing second; a GPX route import keeps positions only. Each imported activity carries
-its 20-minute best power (whole 1 Hz spans only, like the power curve; null without one),
+its 20-minute best power (whole seconds only, like the power curve; null without 20 minutes),
 and ImportFinished lists every stored activity with it, so analysis can estimate thresholds
 before its queue resumes. Strava localizes the
 archive by athlete locale, so the manifest resolves structurally: known header aliases first,

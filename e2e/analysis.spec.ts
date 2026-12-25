@@ -1024,3 +1024,105 @@ test('Athlete sheets keep unsaved values on a tap inside, step from the value in
 	await expect(ftp).toBeHidden();
 	await expect(zones).toBeFocused();
 });
+
+test('a run stored by an earlier version, one reading every 4 s, is analyzed again by pace and moving time', async ({
+	page
+}) => {
+	await page.goto('/climbs');
+	await expect(page.getByText('No tracks yet.')).toBeVisible();
+	const start = Date.UTC(2026, 5, 10, 8);
+	// Half an hour at 4 m/s on the level, with a ten-minute stop halfway.
+	const points = Array.from({ length: 451 }, (_, i) => ({
+		at: start + i * 4000 + (i > 225 ? 600_000 : 0),
+		lat: 51,
+		lng: 4 + (i * 16) / 69_980,
+		elevation: 20,
+		accuracy: null,
+		speedMps: 4,
+		paused: false,
+		grade: null
+	}));
+	await seedTracks(page, [{ id: 'run-track', sport: 'run', points }]);
+	await page.evaluate(
+		async ({ start, points }) => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const tx = db.transaction(
+				['analysis.recordings', 'analysis.samples', 'analysis.jobs'],
+				'readwrite'
+			);
+			tx.objectStore('analysis.recordings').put({
+				id: 'old-run',
+				sport: 'run',
+				recordedAt: start,
+				durationMinutes: 40,
+				trackId: 'run-track',
+				thresholds: { paceSeconds: 250, hr: 160 },
+				tss: 9.6,
+				loadMethod: 'hrTSS'
+			});
+			tx.objectStore('analysis.samples').put({
+				id: 'old-run',
+				samples: points.map(({ at, speedMps }) => ({
+					at,
+					speedMps,
+					power: null,
+					grade: null,
+					hr: 140,
+					cadence: 170
+				}))
+			});
+			tx.objectStore('analysis.jobs').put({
+				id: 'performance:old-run',
+				kind: 'performance',
+				targetId: 'old-run',
+				state: 'done',
+				version: 4,
+				attempts: 0,
+				lastError: null,
+				updatedAt: start
+			});
+			await new Promise<void>((resolve, reject) => {
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		{ start, points }
+	);
+	await page.reload();
+	const stored = () =>
+		page.evaluate(async () => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const request = db
+				.transaction('analysis.recordings')
+				.objectStore('analysis.recordings')
+				.get('old-run');
+			const row = await new Promise<{
+				tss: number;
+				loadMethod: string;
+				summary?: { movingSeconds: number; elevationGainM: number };
+			}>((resolve, reject) => {
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			db.close();
+			return {
+				tss: Math.round(row.tss),
+				method: row.loadMethod,
+				moving: row.summary?.movingSeconds,
+				climbed: row.summary?.elevationGainM
+			};
+		});
+	// Thirty minutes at threshold pace: 50 points, and the stop is no moving time.
+	await expect
+		.poll(stored, { timeout: 15_000 })
+		.toEqual({ tss: 50, method: 'rTSS', moving: 1796, climbed: 0 });
+});

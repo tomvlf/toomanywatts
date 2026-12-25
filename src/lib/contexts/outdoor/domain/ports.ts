@@ -3,8 +3,7 @@ import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { FixResult, ImportEntry, Route, RouteDraft, Track } from './model';
 import { tracker } from './tracking';
-import { haversineMetres } from './services/distance';
-import type { SegmentRollup } from './services/rollup';
+import { segmentRollup } from './services/rollup';
 import type { TrackBatch, TrackRequest } from './tracking';
 
 export type {
@@ -283,28 +282,16 @@ export function fakeLocationGateway(script: { locate?: Result<LatLng> } = {}): L
  */
 export function fakeTrackProcessor(): TrackProcessor {
 	const processBatch = tracker();
-	let last: TrackBatch['points'][number] | undefined;
-	let rollup: SegmentRollup = { distance: 0, elevationGain: 0, movingTime: 0 };
+	let segment = segmentRollup();
 	return {
 		async process(request) {
 			const result = processBatch(request);
 			if (!result.ok) return result;
 			for (const point of result.value) {
-				if (point.split || !last) rollup = { distance: 0, elevationGain: 0, movingTime: 0 };
-				else if (!point.paused) {
-					rollup = {
-						distance: rollup.distance + haversineMetres(last, point),
-						elevationGain:
-							rollup.elevationGain +
-							(last.elevation !== null && point.elevation !== null
-								? Math.max(0, point.elevation - last.elevation)
-								: 0),
-						movingTime: rollup.movingTime + (point.at <= last.at ? 0 : point.at - last.at)
-					};
-				}
-				last = point;
+				if (point.split) segment = segmentRollup();
+				segment.add(point);
 			}
-			return ok({ points: result.value, rollup });
+			return ok({ points: result.value, rollup: segment.value() });
 		}
 	};
 }

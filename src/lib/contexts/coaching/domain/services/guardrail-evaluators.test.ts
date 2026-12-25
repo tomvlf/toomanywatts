@@ -53,10 +53,17 @@ describe('evaluateStrain', () => {
 
 	it('passes with varied moderate load', () => {
 		// 14 days alternating 20/120: mean=70, SD=50, weeklyLoad=490
-		// strain = (490 * 70) / 50 = 686 < 1000
+		// strain = (490 * 70) / 50 = 686 < 2000
 		const loads = [20, 120, 20, 120, 20, 120, 20, 120, 20, 120, 20, 120, 20, 120];
 		const result = evaluateStrain(loads);
 		expect(result.outcome).toBe('pass');
+	});
+
+	it('lets an ordinary 750 TSS week pass and still catches a very heavy, even one', () => {
+		const week = [0, 100, 150, 60, 140, 200, 100];
+		expect(evaluateStrain([...week, ...week]).outcome).toBe('pass');
+		const heavy = [100, 200, 220, 150, 210, 280, 200];
+		expect(evaluateStrain([...heavy, ...heavy]).outcome).toBe('breach');
 	});
 
 	it('is unavailable with fewer than 2 entries', () => {
@@ -153,7 +160,7 @@ describe('evaluatePolarization', () => {
 describe('exported constants', () => {
 	it('match the documented values in docs/coach-evidence.md', () => {
 		expect(MONOTONY_LIMIT).toBe(2.0);
-		expect(FOSTER_STRAIN_LIMIT).toBe(1000);
+		expect(FOSTER_STRAIN_LIMIT).toBe(2000);
 		expect(HIGH_ZONE_MINUTES_LIMIT).toBe(25);
 		expect(WEEKLY_LOAD_SPIKE_RATIO).toBe(1.5);
 		expect(WEEKLY_LOAD_REDUCTION).toBe(0.85);

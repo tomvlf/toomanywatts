@@ -123,7 +123,9 @@ import { analysisGoalHistoryReader } from './contexts/coaching/infrastructure/ac
 import { readGoalHistory } from './contexts/analysis/application/queries/goal-history';
 import { goalWorkoutCatalogReader } from './contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
 import { workoutTitleReader } from './contexts/coaching/infrastructure/acl/workout-title-reader';
+import { sharedOverview } from './composition/coach-overview';
 import { composeGoalCoaching } from './composition/goal-coaching';
+import { savedWorkouts } from './composition/saved-workouts';
 import type { GoalPlanFormInput } from './contexts/coaching/application/dto';
 import { createPlanFromAi } from './composition/ai-plan-command';
 import { withPlanningEvidence } from './contexts/coaching/application/queries/planning-history';
@@ -181,6 +183,7 @@ import {
 } from './contexts/analysis/application/use-cases/terrain/NameClimb';
 import { withAthleteClimbs } from './contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { GetTrack } from './contexts/outdoor/application/use-cases/GetTrack';
+import { readTrackGrades } from './contexts/outdoor/application/queries/track-grades';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
 import { defaultSport } from './shared-kernel/sports';
 import {
@@ -436,7 +439,15 @@ async function compose() {
 	if (!bindings.rideSessionRepository) throw Error('Missing ride session repository');
 	if (!bindings.saveSession) throw Error('Missing ride session save use case');
 	if (!bindings.reviewSession) throw Error('Missing coaching session review use case');
-	const planRepository = bindings.planRepository;
+	// Every plan write goes through this repository, so the overview never outlives a change.
+	const loadOverview = bindings.coachOverview;
+	const { plans: planRepository, overview: coachOverview } = sharedOverview(
+		bindings.planRepository,
+		(repo) => loadOverview(repo, container.clock, bus)(),
+		container.clock,
+		5_000
+	);
+	bindings.planRepository = planRepository;
 	// Coaching receives only Analysis and Workouts application query projections.
 	const adaptationEvidenceQuery = bindings.analysisRecordingQueries.readCoachingAdaptationEvidence(
 		bindings.recordingRepository,
@@ -819,6 +830,16 @@ async function compose() {
 					} catch (error) {
 						return err(`Cannot read the saved track: ${String(error)}`);
 					}
+				},
+				trackGrades: async (trackId) => {
+					try {
+						const track = await readTrack(trackId);
+						if (!track) return ok(new Map());
+						await new Promise((resolve) => setTimeout(resolve, 0));
+						return ok(readTrackGrades(track));
+					} catch (error) {
+						return err(`Cannot read the saved track: ${String(error)}`);
+					}
 				}
 			}),
 			terrain: async (id) => {
@@ -1038,23 +1059,7 @@ async function compose() {
 	}, 5000);
 	startIntervalsSync();
 
-	// Saved workouts: a simple localStorage-backed list (Phase 7, simplified).
-	const SAVED_KEY = 'tmw:saved-workouts';
-	const readSaved = (): string[] => {
-		try {
-			const raw = localStorage.getItem(SAVED_KEY);
-			return raw ? (JSON.parse(raw) as string[]) : [];
-		} catch {
-			return [];
-		}
-	};
-	const writeSaved = (ids: string[]) => {
-		try {
-			localStorage.setItem(SAVED_KEY, JSON.stringify(ids));
-		} catch {
-			// Storage unavailable; fail silently.
-		}
-	};
+	const saved = savedWorkouts(() => localStorage);
 
 	return {
 		list: ListWorkouts(bindings.repo),
@@ -1063,16 +1068,9 @@ async function compose() {
 		readLibrary: readLibrary(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		/** Saved workout IDs (Phase 7). */
-		readSavedWorkouts: () => ok(readSaved()),
-		saveWorkoutForLater: (id: string) => {
-			const ids = readSaved();
-			if (!ids.includes(id)) writeSaved([...ids, id]);
-			return ok(undefined);
-		},
-		unsaveWorkout: (id: string) => {
-			writeSaved(readSaved().filter((saved) => saved !== id));
-			return ok(undefined);
-		},
+		readSavedWorkouts: saved.read,
+		saveWorkoutForLater: saved.save,
+		unsaveWorkout: saved.remove,
 		/**
 		 * Recent workouts: which workouts were ridden lately, newest first, each once.
 		 * Joins ride sessions (which workout) with recordings (when). Imports are ignored.
@@ -1127,10 +1125,7 @@ async function compose() {
 		/** Summaries of every saved activity for the list, week, month and year views. */
 		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		/** Today's plan decision, cached briefly: the Train sheet, shelf and start check all read it. */
-		coachOverview: cacheTTL(
-			bindings.coachOverview(bindings.planRepository, container.clock, bus),
-			5_000
-		),
+		coachOverview,
 		/** Planned sessions and done activities per day and week, shared by Calendar, Coach and Home. */
 		planCalendar: GetPlanCalendar(bindings.planRepository, doneActivities, container.clock),
 		/** The road, today's card and the activities behind them, for one loaded overview. */
@@ -1358,30 +1353,6 @@ export function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
 			pending = undefined;
 			throw error;
 		}));
-}
-/**
- * Cache a successful result for `ttlMs` milliseconds. A rejection is never cached, so a
- * transient failure (a storage error) is retried by the next caller. Concurrent callers
- * share the in-flight promise.
- */
-export function cacheTTL<T>(load: () => Promise<T>, ttlMs: number): () => Promise<T> {
-	let cached: { value: T; at: number } | undefined;
-	let pending: Promise<T> | undefined;
-	return () => {
-		const now = Date.now();
-		if (cached && now - cached.at < ttlMs) return Promise.resolve(cached.value);
-		pending ??= load()
-			.then((value) => {
-				cached = { value, at: Date.now() };
-				pending = undefined;
-				return value;
-			})
-			.catch((error: unknown) => {
-				pending = undefined;
-				throw error;
-			});
-		return pending;
-	};
 }
 /** Resolve the page-facing operations once per loaded SPA. */
 export const application = loadOnce(compose);

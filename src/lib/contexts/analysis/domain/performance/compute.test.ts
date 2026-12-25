@@ -186,6 +186,58 @@ it('stores the best heart rate and steady power/heart rate stretches for thresho
 	expect(runResult.ok && runResult.value.hrSpeed?.[0]).toEqual({ mps: 4, hr: 150 });
 	expect(result.value).not.toHaveProperty('hrSpeed');
 	// Implausible readings never make a curve.
-	const broken = computePerformance({ ...ride, samples: ride.samples.map((s) => ({ ...s, hr: 250 })) });
+	const broken = computePerformance({
+		...ride,
+		samples: ride.samples.map((s) => ({ ...s, hr: 250 }))
+	});
 	expect(broken).not.toHaveProperty('value.hrCurve');
+});
+
+it('scores an hour the same however often the file stored a reading', () => {
+	const hour = (step: number, sample: Partial<Observation>): Observation[] =>
+		Array.from({ length: 3600 / step + 1 }, (_, i) => ({
+			at: i * step * 1000,
+			power: null,
+			speedMps: null,
+			grade: null,
+			hr: null,
+			cadence: null,
+			...sample
+		}));
+	for (const step of [1, 2, 4, 5]) {
+		const hr = computePerformance({
+			sport: 'ride',
+			samples: hour(step, { hr: 150 }),
+			thresholds: { hr: 165 }
+		});
+		if (!hr.ok) throw Error(hr.error);
+		expect(hr.value.loadMethod).toBe('hrTSS');
+		expect(hr.value.tss).toBeCloseTo(82.6, 0);
+		const power = computePerformance({
+			sport: 'ride',
+			samples: hour(step, { power: 200, hr: 150 }),
+			thresholds: { ftp: 250, hr: 165 }
+		});
+		if (!power.ok) throw Error(power.error);
+		expect(power.value.loadMethod).toBe('powerTSS');
+		expect(power.value.tss).toBeCloseTo(64, 0);
+		expect(power.value.zoneMinutes?.total).toBeCloseTo(60, 1);
+		expect(power.value.powerCurve?.at(-1)).toEqual({ seconds: 3600, value: 200 });
+	}
+});
+
+it('keeps decoupling when a few heart rate seconds are missing, but not when many are', () => {
+	const drifting = samples.map((s, i) => ({ ...s, power: 200, hr: i < 1800 ? 140 : 147 }));
+	const decoupling = (missing: (i: number) => boolean) => {
+		const result = computePerformance({
+			sport: 'ride',
+			samples: drifting.map((s, i) => (missing(i) ? { ...s, hr: null } : s)),
+			thresholds: {}
+		});
+		if (!result.ok) throw Error(result.error);
+		return result.value.decoupling;
+	};
+	expect(decoupling(() => false)).toBeCloseTo(100 * (1 - 140 / 147));
+	expect(decoupling((i) => i % 50 === 0)).toBeCloseTo(100 * (1 - 140 / 147));
+	expect(decoupling((i) => i > 1800 && i % 2 === 0)).toBeNull();
 });

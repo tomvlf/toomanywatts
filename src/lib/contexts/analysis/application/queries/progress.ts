@@ -27,82 +27,12 @@ export type PmcPoint = Readonly<{
 	leftOutDetails?: readonly LeftOutActivity[];
 }>;
 
-/** Default chronic (fitness) time constant in days (Banister model, Allen 2019). */
-const DEFAULT_CHRONIC_DAYS = 42;
-/** Default acute (fatigue) time constant in days (Banister model, Allen 2019). */
-const DEFAULT_ACUTE_DAYS = 7;
-/** Bounds for individualized constants: research suggests 35-50 chronic, 5-10 acute. */
-const CHRONIC_MIN = 35;
-const CHRONIC_MAX = 50;
-const ACUTE_MIN = 5;
-const ACUTE_MAX = 10;
-
 /**
- * Estimate individualized PMC time constants from training history.
- *
- * Athletes with a long, consistent training history adapt faster: their fitness
- * signal is clearer, so shorter time constants track changes more responsively.
- * New or erratic trainers need longer constants to smooth out noise.
- *
- * Returns constants clamped to research-supported bounds. Falls back to defaults
- * when history is too short to estimate from (< 8 weeks).
+ * Fitness and fatigue time constants in days (Banister model, Allen 2019), the same for
+ * everyone. Personal constants need repeated performance tests to fit, which are not here.
  */
-export function estimateTimeConstants(records: readonly Recording[]): {
-	chronicDays: number;
-	acuteDays: number;
-} {
-	const dated = records.filter(
-		(r) => r.recordedAt != null && !r.simulated && r.tss != null && r.tss >= 0
-	);
-	if (dated.length < 3) {
-		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
-	}
-
-	const days = dated.map((r) => Math.floor(r.recordedAt! / DAY_MS));
-	const first = Math.min(...days);
-	const last = Math.max(...days);
-	const spanDays = last - first + 1;
-
-	// Need at least 8 weeks of history to estimate.
-	if (spanDays < 56) {
-		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
-	}
-
-	// Compute weekly loads to assess consistency.
-	const weeklyLoads = new Map<number, number>();
-	for (const r of dated) {
-		const week = Math.floor(r.recordedAt! / (7 * DAY_MS));
-		weeklyLoads.set(week, (weeklyLoads.get(week) ?? 0) + r.tss!);
-	}
-	const weeks = [...weeklyLoads.values()];
-	if (weeks.length < 4) {
-		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
-	}
-
-	// Coefficient of variation of weekly load: lower = more consistent.
-	const mean = weeks.reduce((a, b) => a + b, 0) / weeks.length;
-	if (mean <= 0) {
-		return { chronicDays: DEFAULT_CHRONIC_DAYS, acuteDays: DEFAULT_ACUTE_DAYS };
-	}
-	const variance = weeks.reduce((s, w) => s + (w - mean) ** 2, 0) / weeks.length;
-	const cv = Math.sqrt(variance) / mean;
-
-	// Training age factor: longer history → shorter constants (faster adaptation).
-	// Span of 1 year maps to 0 (full adjustment), 8 weeks maps to 1 (no adjustment).
-	const trainingAge = Math.min(1, Math.max(0, 1 - (spanDays - 56) / (365 - 56)));
-
-	// Consistency factor: lower CV → shorter constants.
-	// CV of 0.3 (very consistent) maps to 0, CV of 1.5 (erratic) maps to 1.
-	const consistency = Math.min(1, Math.max(0, (cv - 0.3) / 1.2));
-
-	// Combined adjustment: 0 = shortest constants, 1 = longest.
-	const adjustment = (trainingAge + consistency) / 2;
-
-	const chronicDays = Math.round(CHRONIC_MIN + adjustment * (CHRONIC_MAX - CHRONIC_MIN));
-	const acuteDays = Math.round(ACUTE_MIN + adjustment * (ACUTE_MAX - ACUTE_MIN));
-
-	return { chronicDays, acuteDays };
-}
+const CHRONIC_DAYS = 42;
+const ACUTE_DAYS = 7;
 
 /**
  * Build a chronological performance management chart for one sport and load method.
@@ -116,15 +46,8 @@ export function estimateTimeConstants(records: readonly Recording[]): {
  * reading can say it is low by an unknown amount.
  *
  * Negative TSS values are rejected as invalid; they indicate a data error upstream.
- *
- * Time constants default to 42/7 days but can be individualized per athlete.
  */
-function managementChart(
-	records: Recording[],
-	today: number,
-	chronicDays = DEFAULT_CHRONIC_DAYS,
-	acuteDays = DEFAULT_ACUTE_DAYS
-): PmcPoint[] {
+function managementChart(records: Recording[], today: number): PmcPoint[] {
 	const loads = new Map<number, number>();
 	const unscored: LeftOutActivity[] = [];
 	for (const record of records) {
@@ -147,10 +70,10 @@ function managementChart(
 	const chart: PmcPoint[] = [];
 	for (let day = first; day <= last; day++) {
 		const load = loads.get(day) ?? 0;
-		ctl += (load - ctl) / chronicDays;
-		atl += (load - atl) / acuteDays;
+		ctl += (load - ctl) / CHRONIC_DAYS;
+		atl += (load - atl) / ACUTE_DAYS;
 		// Count and detail activities left out in the chronic window.
-		const windowLeftOut = unscored.filter((u) => u.day <= day && u.day > day - chronicDays);
+		const windowLeftOut = unscored.filter((u) => u.day <= day && u.day > day - CHRONIC_DAYS);
 		chart.push({
 			day,
 			load,
@@ -180,20 +103,14 @@ export const readProgress =
 			const source = (r: Recording) =>
 				r.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 			const methods = new Set(history.map(source));
-			// Estimate individualized time constants from the sport's history.
-			const { chronicDays, acuteDays } = estimateTimeConstants(history);
 			const pmc = sport.value.metrics.includes('load')
 				? Array.from(methods)
 						.filter((m) => m !== 'none')
 						.map((method) => ({
 							method,
-							chronicDays,
-							acuteDays,
 							days: managementChart(
 								history.filter((r) => source(r) === method),
-								Math.floor(clock.now() / DAY_MS),
-								chronicDays,
-								acuteDays
+								Math.floor(clock.now() / DAY_MS)
 							)
 						}))
 				: [];
@@ -204,94 +121,38 @@ export const readProgress =
 	};
 
 /**
- * Priority order for load methods when an activity has multiple scores.
- * Power is the most direct measure; heart rate is the most indirect.
- * Only one method per sport is used in the combined chart to avoid double-counting
- * the same physiological stress measured in different ways.
- */
-const METHOD_PRIORITY: readonly string[] = ['powerTSS', 'rTSS', 'hrTSS', 'trimp'];
-
-/**
- * Pick the primary load method for a sport from the methods present in its history.
- * Returns the highest-priority method found, or null if none are usable.
- */
-function primaryMethod(methods: ReadonlySet<string>): string | null {
-	for (const preferred of METHOD_PRIORITY) {
-		if (methods.has(preferred)) return preferred;
-	}
-	// Fall back to any known method not in the priority list.
-	for (const method of methods) {
-		if (method !== 'none') return method;
-	}
-	return null;
-}
-
-/**
- * One chart over every sport that scores load, using one primary load method per sport.
- * Each sport contributes only its primary method's load, so the same workout scored by
- * both power and heart rate is counted once, not twice. Fatigue from a ride carries into
- * the next run, so sports are summed — but methods within a sport are not, because they
- * measure the same stress in different ways. The result names the sports and the primary
- * method each one used. Activities without a load score are left out and counted per day.
+ * One chart over every sport that scores load. An activity has exactly one load, from the
+ * best method its sensors allowed, so adding every scored activity counts none twice, also
+ * when a sport mixes methods. Fatigue from a ride carries into the next run, so sports are
+ * summed. The result names the sports and the methods that contributed. Activities without
+ * a load score, or with one of unknown origin, are left out and counted per day.
  */
 export const readCombinedProgress =
 	(repo: RecordingRepository, clock: ClockPort, registry?: SportRegistry) => async () => {
 		try {
-			const all = (await repo.list()).filter((record) => {
-				if (record.simulated) return false;
-				const sport = getSport(sportId(record.sport), registry);
-				if (!sport.ok || !sport.value.metrics.includes('load')) return false;
-				return true;
-			});
-
-			// Group by sport to pick a primary method for each.
-			const bySport = new Map<string, Recording[]>();
-			for (const record of all) {
-				const sport = sportId(record.sport);
-				const group = bySport.get(sport) ?? [];
-				group.push(record);
-				bySport.set(sport, group);
-			}
-
-			// For each sport, keep only recordings matching its primary method.
-			// Activities without a load score are kept so they can be counted as left out.
-			const scored: Recording[] = [];
-			const sports: string[] = [];
-			const methods: string[] = [];
-			for (const [sport, records] of bySport) {
-				const descriptor = getSport(sport, registry);
-				if (!descriptor.ok) continue;
-				const methodOf = (r: Recording) =>
-					r.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
-				const presentMethods = new Set(records.map(methodOf).filter((m) => m !== 'none'));
-				const primary = primaryMethod(presentMethods);
-				if (!primary) continue;
-				sports.push(sport);
-				methods.push(primary);
-				for (const record of records) {
-					const m = methodOf(record);
-					// Keep records matching the primary method, plus unscored ones (tss == null)
-					// so they can be tracked as left out.
-					if (m === primary || record.tss == null) {
-						scored.push(record);
-					}
+			const records: Recording[] = [];
+			const sports = new Set<string>();
+			const methods = new Set<string>();
+			for (const record of await repo.list()) {
+				if (record.simulated) continue;
+				const id = sportId(record.sport);
+				const sport = getSport(id, registry);
+				if (!sport.ok || !sport.value.metrics.includes('load')) continue;
+				const method = record.loadMethod ?? (sport.value.load === 'powerTSS' ? 'powerTSS' : 'none');
+				if (record.tss == null || method === 'none') {
+					records.push({ ...record, tss: null });
+					continue;
 				}
+				records.push(record);
+				sports.add(id);
+				methods.add(method);
 			}
-
-			sports.sort();
-			methods.sort();
-			// Estimate individualized time constants from all scored history.
-			const { chronicDays, acuteDays } = estimateTimeConstants(scored);
-			const days = managementChart(
-				scored,
-				Math.floor(clock.now() / DAY_MS),
-				chronicDays,
-				acuteDays
-			);
+			// Without a single scored activity there is no estimate, only unknown load.
+			const days = sports.size ? managementChart(records, Math.floor(clock.now() / DAY_MS)) : [];
 			return ok({
-				sports,
-				methods,
-				pmc: days.length ? [{ method: 'all sports', chronicDays, acuteDays, days }] : []
+				sports: [...sports].sort(),
+				methods: [...methods].sort(),
+				pmc: days.length ? [{ method: 'all sports', days }] : []
 			});
 		} catch (error) {
 			return err(`Cannot read progress: ${String(error)}`);
@@ -341,20 +202,12 @@ export type FormDto = Readonly<{
 	leftOut?: number;
 	/** Confidence in this estimate based on data quantity and quality. */
 	confidence?: PmcConfidence;
-	/** Individualized chronic time constant in days. */
-	chronicDays?: number;
-	/** Individualized acute time constant in days. */
-	acuteDays?: number;
 }>;
 
 /** One load method's chart series, as readProgress returns it. */
 export type PmcSeries = Readonly<{
 	method: string;
 	days: readonly PmcPoint[];
-	/** Individualized chronic time constant used for this series. */
-	chronicDays?: number;
-	/** Individualized acute time constant used for this series. */
-	acuteDays?: number;
 }>;
 
 /**
@@ -377,9 +230,7 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 				atl: last.atl,
 				tsb: last.tsb,
 				leftOut: last.leftOut ?? 0,
-				confidence: assessConfidence(series.days, totalDays),
-				chronicDays: series.chronicDays,
-				acuteDays: series.acuteDays
+				confidence: assessConfidence(series.days, totalDays)
 			};
 		}
 	}
@@ -397,18 +248,13 @@ export type CombinedFormDto = Readonly<{
 	leftOut?: number;
 	/** Confidence in this estimate based on data quantity and quality. */
 	confidence?: PmcConfidence;
-	/** Individualized chronic time constant in days. */
-	chronicDays?: number;
-	/** Individualized acute time constant in days. */
-	acuteDays?: number;
 	sports: readonly SportId[];
 	methods: readonly string[];
 }>;
 
 /**
  * Read the newest point of the all-sports load series for the Coach summary and Home: fatigue
- * from a ride carries into the next run. Each sport contributes only its primary load method,
- * so the same workout is never double-counted across methods.
+ * from a ride carries into the next run, and every scored activity counts once.
  */
 export const readCombinedForm =
 	(repo: RecordingRepository, clock: ClockPort, registry?: SportRegistry) =>
@@ -418,7 +264,7 @@ export const readCombinedForm =
 		const { sports, methods, pmc } = progress.value;
 		const latest = latestForm('all', pmc);
 		if (!latest) return ok(null);
-		const { day, ctl, atl, tsb, leftOut, confidence, chronicDays, acuteDays } = latest;
+		const { day, ctl, atl, tsb, leftOut, confidence } = latest;
 		return ok({
 			day,
 			ctl,
@@ -426,8 +272,6 @@ export const readCombinedForm =
 			tsb,
 			leftOut: leftOut ?? 0,
 			confidence,
-			chronicDays,
-			acuteDays,
 			sports,
 			methods
 		});

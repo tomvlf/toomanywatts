@@ -54,7 +54,7 @@
 	async function load() {
 		result = null;
 		const app = await application();
-		const saved = await app.readSavedWorkouts();
+		const saved = app.readSavedWorkouts();
 		if (saved.ok) savedIds = saved.value;
 		result = await app.readLibrary();
 	}

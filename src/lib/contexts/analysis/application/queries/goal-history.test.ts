@@ -12,7 +12,8 @@ const assessmentDay = '2026-12-21';
 const clock = fixedClock(Date.UTC(2026, 11, 21, 18));
 
 /** Helper: epoch for a UTC date at 10:00. */
-const utc = (day: string, hour = 10) => Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
+const utc = (day: string, hour = 10) =>
+	Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
 
 describe('readGoalHistory', () => {
 	it('returns empty when only simulations or undated recordings exist', async () => {
@@ -24,6 +25,17 @@ describe('readGoalHistory', () => {
 			clock
 		);
 		expect(await query(UTC, assessmentDay)).toEqual(ok([]));
+	});
+
+	it('counts the week around New Year once', async () => {
+		const query = readGoalHistory(
+			new MemoryRecordingRepository([
+				{ id: 'wed', sport: 'ride', recordedAt: utc('2026-12-30'), durationMinutes: 60 },
+				{ id: 'sat', sport: 'ride', recordedAt: utc('2027-01-02'), durationMinutes: 60 }
+			]),
+			clock
+		);
+		expect(await query(UTC, '2027-01-03')).toMatchObject({ value: [{ activeWeeks: 1 }] });
 	});
 
 	it('rejects an invalid assessment day', async () => {
@@ -47,12 +59,24 @@ describe('readGoalHistory', () => {
 				recordedAt: utc('2026-12-15'),
 				durationMinutes: 200,
 				tss: 140,
-				summary: { elevationGainM: 800, distanceM: 50000, movingSeconds: 12000, avgSpeedKmh: 30, avgHr: null, avgPower: null, workKj: null, source: 'track' }
+				summary: {
+					elevationGainM: 800,
+					distanceM: 50000,
+					movingSeconds: 12000,
+					avgSpeedKmh: 30,
+					avgHr: null,
+					avgPower: null,
+					workKj: null,
+					source: 'track'
+				}
 			},
 			// Outside the 56-day window (2026-10-26 is 56 days before):
 			{ id: 'old', sport: 'ride', recordedAt: utc('2026-10-20'), durationMinutes: 300, tss: 200 }
 		];
-		const result = await readGoalHistory(new MemoryRecordingRepository(rides), clock)(UTC, assessmentDay);
+		const result = await readGoalHistory(new MemoryRecordingRepository(rides), clock)(
+			UTC,
+			assessmentDay
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		expect(result.value).toHaveLength(1);
@@ -73,11 +97,35 @@ describe('readGoalHistory', () => {
 
 	it('keeps sports and load methods separate', async () => {
 		const records: readonly Recording[] = [
-			{ id: 'ride1', sport: 'ride', recordedAt: utc('2026-12-01'), durationMinutes: 120, tss: 80, loadMethod: 'powerTSS' },
-			{ id: 'run1', sport: 'run', recordedAt: utc('2026-12-02'), durationMinutes: 60, tss: 50, loadMethod: 'rTSS' },
-			{ id: 'ride2', sport: 'ride', recordedAt: utc('2026-12-03'), durationMinutes: 90, tss: 60, loadMethod: 'powerTSS' }
+			{
+				id: 'ride1',
+				sport: 'ride',
+				recordedAt: utc('2026-12-01'),
+				durationMinutes: 120,
+				tss: 80,
+				loadMethod: 'powerTSS'
+			},
+			{
+				id: 'run1',
+				sport: 'run',
+				recordedAt: utc('2026-12-02'),
+				durationMinutes: 60,
+				tss: 50,
+				loadMethod: 'rTSS'
+			},
+			{
+				id: 'ride2',
+				sport: 'ride',
+				recordedAt: utc('2026-12-03'),
+				durationMinutes: 90,
+				tss: 60,
+				loadMethod: 'powerTSS'
+			}
 		];
-		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(UTC, assessmentDay);
+		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(
+			UTC,
+			assessmentDay
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		expect(result.value).toHaveLength(2);
@@ -89,13 +137,28 @@ describe('readGoalHistory', () => {
 		const records: readonly Recording[] = [
 			// Window starts 2026-10-27 (55 days before 2026-12-21, inclusive).
 			// 2026-10-26 is day 57 → outside.
-			{ id: 'edge-out', sport: 'ride', recordedAt: utc('2026-10-26'), durationMinutes: 200, tss: 150 },
+			{
+				id: 'edge-out',
+				sport: 'ride',
+				recordedAt: utc('2026-10-26'),
+				durationMinutes: 200,
+				tss: 150
+			},
 			// 2026-10-27 is day 56 → first day inside the window.
-			{ id: 'edge-in', sport: 'ride', recordedAt: utc('2026-10-27'), durationMinutes: 100, tss: 70 },
+			{
+				id: 'edge-in',
+				sport: 'ride',
+				recordedAt: utc('2026-10-27'),
+				durationMinutes: 100,
+				tss: 70
+			},
 			// Assessment day itself:
 			{ id: 'today', sport: 'ride', recordedAt: utc('2026-12-21'), durationMinutes: 60, tss: 40 }
 		];
-		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(UTC, assessmentDay);
+		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(
+			UTC,
+			assessmentDay
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		expect(result.value).toHaveLength(1);
@@ -107,15 +170,27 @@ describe('readGoalHistory', () => {
 		// A recording at 2026-12-20T23:30:00Z is 2026-12-21T00:30 in Amsterdam (UTC+1)
 		// So it counts as part of the assessment day in Amsterdam, but not in UTC.
 		const records: readonly Recording[] = [
-			{ id: 'late', sport: 'ride', recordedAt: Date.parse('2026-12-20T23:30:00Z'), durationMinutes: 60, tss: 40 }
+			{
+				id: 'late',
+				sport: 'ride',
+				recordedAt: Date.parse('2026-12-20T23:30:00Z'),
+				durationMinutes: 60,
+				tss: 40
+			}
 		];
 		// In UTC: 2026-12-20 is within the window
-		const utcResult = await readGoalHistory(new MemoryRecordingRepository(records), clock)(UTC, assessmentDay);
+		const utcResult = await readGoalHistory(new MemoryRecordingRepository(records), clock)(
+			UTC,
+			assessmentDay
+		);
 		expect(utcResult.ok).toBe(true);
 		if (utcResult.ok) expect(utcResult.value).toHaveLength(1);
 
 		// In Amsterdam: also within the window (just a different day)
-		const amsResult = await readGoalHistory(new MemoryRecordingRepository(records), clock)(AMSTERDAM, assessmentDay);
+		const amsResult = await readGoalHistory(new MemoryRecordingRepository(records), clock)(
+			AMSTERDAM,
+			assessmentDay
+		);
 		expect(amsResult.ok).toBe(true);
 		if (amsResult.ok) expect(amsResult.value).toHaveLength(1);
 	});
@@ -125,7 +200,10 @@ describe('readGoalHistory', () => {
 			// Recording with no duration, no TSS, no summary
 			{ id: 'sparse', sport: 'ride', recordedAt: utc('2026-12-10') }
 		];
-		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(UTC, assessmentDay);
+		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(
+			UTC,
+			assessmentDay
+		);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		expect(result.value).toHaveLength(1);
@@ -140,7 +218,10 @@ describe('readGoalHistory', () => {
 		const records: readonly Recording[] = [
 			{ id: 'bad', sport: 'ride', recordedAt: utc('2026-12-10'), durationMinutes: -5 }
 		];
-		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(UTC, assessmentDay);
+		const result = await readGoalHistory(new MemoryRecordingRepository(records), clock)(
+			UTC,
+			assessmentDay
+		);
 		expect(result.ok).toBe(false);
 	});
 });
