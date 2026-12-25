@@ -1,0 +1,147 @@
+diff --git a/src/lib/contexts/coaching/application/queries/road-report.ts b/src/lib/contexts/coaching/application/queries/road-report.ts
+index 6283939..1d96a21 100644
+--- a/src/lib/contexts/coaching/application/queries/road-report.ts
++++ b/src/lib/contexts/coaching/application/queries/road-report.ts
+@@ -93,7 +93,8 @@ const NOT_A_GUARDRAIL_RUN = new Set([
+ 	'evidence-refreshed',
+ 	'plan-replanned',
+ 	'match-undone',
+-	'ai-revision'
++	'ai-revision',
++	'athlete-change'
+ ]);
+ 
+ const isGuardrailRun = (entry: AuditEntry): entry is PlanAdaptedAuditEntry =>
+diff --git a/src/lib/contexts/coaching/application/use-cases/AdaptGoalPlan.ts b/src/lib/contexts/coaching/application/use-cases/AdaptGoalPlan.ts
+index ca735dd..0af448a 100644
+--- a/src/lib/contexts/coaching/application/use-cases/AdaptGoalPlan.ts
++++ b/src/lib/contexts/coaching/application/use-cases/AdaptGoalPlan.ts
+@@ -17,7 +17,7 @@ import type {
+ } from '../../domain/model';
+ import { goalProgress, goalStart } from '../../domain/services/goal-progress';
+ import { getGoalTemplate } from '../../domain/services/goal-templates';
+-import { advisorRevised } from '../../domain/services/advisor-revision';
++import { chosenByHand, vacatedDays } from '../../domain/services/athlete-change';
+ import { goalBaseline } from '../../domain/services/goal-assessment';
+ import type { PhaseSeason } from '../../domain/services/phase-policy';
+ import { goalEvidence, goalPlanWeek, goalWeekIndex, toPlannedSession } from './goal-plan-record';
+@@ -160,12 +160,12 @@ export function AdaptGoalPlan(deps: {
+ 		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
+ 		// Only sessions after today are regenerated. Every saved session dated today or
+ 		// earlier, including one completed earlier today, is kept exactly as saved. So is a
+-		// later one that is no longer open or that the advisor changed for the athlete.
++		// later one that is no longer open or that the athlete or the advisor chose.
+ 		const kept = savedSessions.filter(
+-			(session) => session.date <= today || session.status !== 'planned' || advisorRevised(session)
++			(session) => session.date <= today || session.status !== 'planned' || chosenByHand(session)
+ 		);
+ 		const keptIds = new Set(kept.map((session) => session.id));
+-		const keptDates = new Set(kept.map((session) => session.date));
++		const keptDates = new Set([...kept.map((session) => session.date), ...vacatedDays(plan)]);
+ 		const replaceable = savedSessions.filter((session) => !keptIds.has(session.id));
+ 		const signature = (session: PlannedSession) =>
+ 			`${session.date}|${session.sport}|${session.workoutId}|${session.minutes}|${session.intensity}`;
+diff --git a/src/lib/contexts/coaching/domain/model.ts b/src/lib/contexts/coaching/domain/model.ts
+index ac38b95..f3761a5 100644
+--- a/src/lib/contexts/coaching/domain/model.ts
++++ b/src/lib/contexts/coaching/domain/model.ts
+@@ -116,6 +116,11 @@ export type PlannedSession = LoadSource &
+ 		 * misses the athlete confirmed, which stay missed.
+ 		 */
+ 		missedBy?: 'coverage';
++		/**
++		 * The day the coach planned this session on, when the athlete moved it. That day stays
++		 * empty when the plan is recalculated. Absent on its own day.
++		 */
++		movedFrom?: string;
+ 	}>;
+ 
+ /** Compare a budget with the sum of fitted workouts only within one sport and load method. */
+diff --git a/src/lib/contexts/coaching/domain/services/advisor-overrides.ts b/src/lib/contexts/coaching/domain/services/advisor-overrides.ts
+index 7721c2c..42eab1b 100644
+--- a/src/lib/contexts/coaching/domain/services/advisor-overrides.ts
++++ b/src/lib/contexts/coaching/domain/services/advisor-overrides.ts
+@@ -28,12 +28,13 @@ export function overriddenRules(
+ 	for (const id of changedIds) {
+ 		const old = saved.get(id);
+ 		const next = sessions.find((session) => session.id === id);
+-		if (!old || !next) continue;
++		if (!next) continue;
+ 		const hard = next.intensity === 'hard';
+-		const harder = hard && old.intensity === 'easy';
+-		const longer = next.minutes > old.minutes;
++		// A session that was not there before is all new work.
++		const harder = hard && old?.intensity !== 'hard';
++		const longer = next.minutes > (old?.minutes ?? 0);
+ 		if (harder || longer)
+-			for (const eased of old.appliedRules)
++			for (const eased of old?.appliedRules ?? [])
+ 				if (eased.id.startsWith('guardrail-'))
+ 					found.push({ id: eased.id, explanation: `${next.date}: ${eased.explanation}` });
+ 		const otherHard = sessions.filter((item) => item.id !== id && item.intensity === 'hard');
+diff --git a/src/lib/contexts/coaching/domain/services/advisor-revision.ts b/src/lib/contexts/coaching/domain/services/advisor-revision.ts
+deleted file mode 100644
+index 4b43f94..0000000
+--- a/src/lib/contexts/coaching/domain/services/advisor-revision.ts
++++ /dev/null
+@@ -1,9 +0,0 @@
+-// SPDX-License-Identifier: Apache-2.0
+-import type { PlannedSession } from '../model';
+-
+-/**
+- * A session the AI advisor changed for the athlete (`RevisePlan`). Automatic replanning
+- * keeps it as saved: a recalculation must not silently undo a change that was asked for.
+- */
+-export const advisorRevised = (session: PlannedSession): boolean =>
+-	session.appliedRules.some((rule) => rule.id === 'ai-revision');
+diff --git a/src/lib/contexts/coaching/domain/services/season-planner.ts b/src/lib/contexts/coaching/domain/services/season-planner.ts
+index 7386bdd..471aef1 100644
+--- a/src/lib/contexts/coaching/domain/services/season-planner.ts
++++ b/src/lib/contexts/coaching/domain/services/season-planner.ts
+@@ -10,7 +10,7 @@ import type {
+ 	PlanWeek,
+ 	WorkoutReference
+ } from '../model';
+-import { advisorRevised } from './advisor-revision';
++import { chosenByHand, vacatedDays } from './athlete-change';
+ import { addDays, daysBetween, weekday } from './dates';
+ import { TAPER_HARD_FREE_DAYS, phaseOnDate, taperDays } from './phase-policy';
+ import {
+@@ -498,9 +498,10 @@ function planWeek(
+ 	const { input, from, rampRate, profiles } = season;
+ 	const { normalMinutes, normalWeek, rampWeeks } = progress;
+ 	const rules = [...frame.rules];
+-	const keptDates = new Set(
+-		kept.filter((item) => from !== null && item.date >= from).map((item) => item.date)
+-	);
++	const keptDates = new Set([
++		...kept.filter((item) => from !== null && item.date >= from).map((item) => item.date),
++		...(season.saved ? vacatedDays(season.saved) : [])
++	]);
+ 	const slots = frame.dates.flatMap((date) => {
+ 		if ((from !== null && date < from) || keptDates.has(date)) return [];
+ 		const available = input.availability.find((day) => day.weekday === weekday(date));
+@@ -655,9 +656,9 @@ function planWeeks(season: Season, startingMinutes: number): Result<PlanWeek[]>
+ 	return ok(progress.weeks);
+ }
+ 
+-/** An open session the AI advisor changed for the athlete, which replanning leaves as saved. */
++/** A session the athlete or the AI advisor chose, which replanning leaves as saved. */
+ const isRevisedLater = (session: PlannedSession, from: string): boolean =>
+-	session.date >= from && session.status === 'planned' && advisorRevised(session);
++	session.date >= from && chosenByHand(session);
+ 
+ /**
+  * Construct the first revision for GeneratePlan from fixed inputs, without
+@@ -751,7 +752,10 @@ export function buildSeasonPlan(
+ 			continuation?.plan.weeks
+ 				.flatMap((week) => week.sessions)
+ 				.filter(
+-					(session) => session.intensity === 'hard' && isRevisedLater(session, continuation.from)
++					(session) =>
++						session.intensity === 'hard' &&
++						counts(session) &&
++						isRevisedLater(session, continuation.from)
+ 				)
+ 				.map((session) => session.date) ?? []
+ 	};
