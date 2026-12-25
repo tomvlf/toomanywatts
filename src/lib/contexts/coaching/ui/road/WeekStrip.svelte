@@ -147,8 +147,8 @@
 		border-radius: 50%;
 	}
 	.day[data-status='done'] i {
-		background: var(--action);
-		color: var(--color-on-action);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.day[data-status='missed'] i,
 	.day[data-status='open'] i,
@@ -178,12 +178,12 @@
 		background: color-mix(in srgb, var(--action) 12%, var(--color-surface));
 	}
 	.day[aria-pressed='true'] {
-		background: var(--action);
-		color: var(--color-on-action);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	.day[aria-pressed='true'] i {
-		background: var(--color-on-action);
-		color: var(--action);
+		background: var(--color-surface);
+		color: var(--color-text);
 	}
 	.day[aria-pressed='true']:is(.off, [data-status='goal']) i {
 		background: none;

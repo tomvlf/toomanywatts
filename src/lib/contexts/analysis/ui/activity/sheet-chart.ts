@@ -81,10 +81,10 @@ export function scale(series: SheetSeries, lane: Lane, height: number, pad: Pad)
 
 /** Token names the chart reads through cssColors. */
 export const CHART_COLORS = {
-	ink: '--color-sheet-ink',
-	muted: '--color-sheet-muted',
-	surface: '--color-sheet-surface',
-	flat: '--color-sheet-track',
+	ink: '--color-text',
+	muted: '--color-muted',
+	surface: '--color-surface',
+	flat: '--color-surface-sunken',
 	power: '--color-sheet-power',
 	hr: '--color-sheet-hr',
 	speed: '--color-sheet-speed',

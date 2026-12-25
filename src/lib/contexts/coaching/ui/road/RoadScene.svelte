@@ -207,9 +207,12 @@
 		const began = performance.now();
 		const ride = (time: number) => {
 			const t = Math.min(1, Math.max(0, (time - began - 150) / 1500));
-			run = t < 1 ? (now - 1) * (1 - t) ** 3 : 0;
-			draw();
-			if (t < 1) requestAnimationFrame(ride);
+			const resized = unmeasured();
+			if (!resized) {
+				run = t < 1 ? (now - 1) * (1 - t) ** 3 : 0;
+				draw();
+			}
+			if (t < 1 || resized) requestAnimationFrame(ride);
 		};
 		requestAnimationFrame(ride);
 	});

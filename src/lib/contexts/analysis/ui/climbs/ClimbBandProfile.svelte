@@ -86,7 +86,7 @@
 		const y = (elevation: number) =>
 			top + ((maxElevation - elevation) / elevationSpan) * plotHeight;
 
-		context.font = '12px system-ui, sans-serif';
+		context.font = `12px ${getComputedStyle(canvas).fontFamily}`;
 		context.lineWidth = 1;
 		context.strokeStyle = colors.grid;
 		context.fillStyle = colors.ink;

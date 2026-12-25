@@ -289,7 +289,7 @@ test('the calibrated library works offline without having been opened online', a
 test('a running simulated workout stays within the 50 ms task budget', async ({ page }) => {
 	await page.goto('/workout/library:sweet_spot_3x12min-3min_90pct_60min');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await openOptions(page);
 	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('250');
@@ -312,7 +312,7 @@ test('a running simulated workout stays within the 50 ms task budget', async ({ 
 	expect(Math.max(0, ...durations)).toBeLessThanOrEqual(50);
 });
 
-test('the record typeface loads offline', async ({ page, context }) => {
+test('the typeface loads offline', async ({ page, context }) => {
 	await page.goto('/player');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 	await context.setOffline(true);
@@ -320,7 +320,7 @@ test('the record typeface loads offline', async ({ page, context }) => {
 	await expect(page.getByRole('heading', { name: 'Ride cockpit' })).toBeVisible();
 	const fonts = await page.evaluate(async () => {
 		await document.fonts.ready;
-		const faces = [...document.fonts].filter((face) => face.family.includes('Gabarito'));
+		const faces = [...document.fonts].filter((face) => face.family.includes('Figtree'));
 		return { count: faces.length, statuses: faces.map((face) => face.status) };
 	});
 	expect(fonts.count).toBeGreaterThan(0);

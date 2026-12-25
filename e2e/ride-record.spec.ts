@@ -35,7 +35,7 @@ test('an interval ridden twice gets two rows on the finish screen', async ({ pag
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
 	await page.goto('/workout/library:sweet_spot_3x12min-3min_90pct_60min');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await start(page, /^Start (?!Free|Outside)/);
 
 	const title = page.locator('.record h2');
@@ -78,7 +78,7 @@ test('the record stands beside the figures on a wide screen and fills it', async
 
 test('the intensity slider shows the chosen percentage at once', async ({ page }) => {
 	await page.goto('/workout/library:sweet_spot_3x12min-3min_90pct_60min');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await start(page, /^Start (?!Free|Outside)/);
 	const slider = page.getByRole('slider', { name: 'Intensity' });
 	await expect(slider).toHaveValue('100');
@@ -104,12 +104,15 @@ function clockSeconds(text: string): number {
 /** Start the library workout on the simulator with an FTP, as the shelf offers it. */
 async function startWorkout(page: Page) {
 	await page.goto('/workout/library:sweet_spot_3x12min-3min_90pct_60min');
-	await page.getByRole('button', { name: 'Open ride' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await openOptions(page);
 	await page.getByRole('checkbox', { name: 'Simulator' }).check();
 	await page.getByLabel('FTP (W)').fill('250');
 	await closeOptions(page);
-	await page.getByRole('button', { name: /^Start (?!Free|Outside)/ }).first().click();
+	await page
+		.getByRole('button', { name: /^Start (?!Free|Outside)/ })
+		.first()
+		.click();
 	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 }
 

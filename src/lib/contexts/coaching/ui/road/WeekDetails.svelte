@@ -1,3 +1,12 @@
+<script lang="ts" module>
+	function formatDayLong(date: string): string {
+		return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
+			weekday: 'long',
+			timeZone: 'UTC'
+		});
+	}
+</script>
+
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { RoadWeek } from '../../application/queries/coach-road';
@@ -36,15 +45,18 @@
 		isGoal?: boolean;
 		goalName?: string;
 		goalLabel?: string;
-		facts?: { biggestWeek: number; goalAsks: number | null; longestSession: number; longestLabel: string };
+		facts?: {
+			biggestWeek: number;
+			goalAsks: number | null;
+			longestSession: number;
+			longestLabel: string;
+		};
 		art?: PosterId;
 		weeks?: readonly RoadWeek[];
 		current?: number | null;
 		me?: number;
 		form?: CombinedFormDto | null;
-		readWorkout?: (
-			id: string
-		) => Promise<{
+		readWorkout?: (id: string) => Promise<{
 			title: string | null;
 			blocks: { minutes: number; from: number; to: number }[] | null;
 		}>;
@@ -57,9 +69,7 @@
 	let tapped = $state<{ week: number; day: number } | null>(null);
 	const picked = $derived(tapped && tapped.week === week?.n ? tapped.day : null);
 
-	const title = $derived(
-		isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`
-	);
+	const title = $derived(isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`);
 
 	const line = $derived(
 		isGoal
@@ -70,13 +80,18 @@
 	);
 
 	const selectedDay = $derived(
-		week ? week.days[picked ?? (week.current ? week.days.findIndex((d) => d.today) : longestDayIndex(week))] : null
+		week
+			? week.days[
+					picked ?? (week.current ? week.days.findIndex((d) => d.today) : longestDayIndex(week))
+				]
+			: null
 	);
 
 	// The selected day's workout as effort blocks, read once per workout and cached by the route.
-	let shape = $state<{ title: string | null; blocks: { minutes: number; from: number; to: number }[] | null } | null>(
-		null
-	);
+	let shape = $state<{
+		title: string | null;
+		blocks: { minutes: number; from: number; to: number }[] | null;
+	} | null>(null);
 	$effect(() => {
 		const id = selectedDay?.session?.workoutId;
 		if (!id || !readWorkout) {
@@ -120,7 +135,12 @@
 		<h2>{title}</h2>
 	{/if}
 	<div class="turn">
-		<button class="round" aria-label="Week before" disabled={week?.n === 1} onclick={() => onturn?.(-1)}>
+		<button
+			class="round"
+			aria-label="Week before"
+			disabled={week?.n === 1}
+			onclick={() => onturn?.(-1)}
+		>
 			<CoachIcon name="back" size={24} />
 		</button>
 		<p class="num">{line}</p>
@@ -149,9 +169,20 @@
 					<EffortShape blocks={shape.blocks} label={shape.title ?? undefined} />
 				{/if}
 				<dl class="facts">
-					<div><dt>Time</dt><dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd></div>
-					<div><dt>Load</dt><dd>{selectedDay.session.load == null ? '--' : Math.round(selectedDay.session.load)}</dd></div>
-					<div><dt>Effort</dt><dd>{selectedDay.session.intensity === 'hard' ? 'Hard' : 'Easy'}</dd></div>
+					<div>
+						<dt>Time</dt>
+						<dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd>
+					</div>
+					<div>
+						<dt>Load</dt>
+						<dd>
+							{selectedDay.session.load == null ? '--' : Math.round(selectedDay.session.load)}
+						</dd>
+					</div>
+					<div>
+						<dt>Effort</dt>
+						<dd>{selectedDay.session.intensity === 'hard' ? 'Hard' : 'Easy'}</dd>
+					</div>
 				</dl>
 				{#if selectedDay.session.title}
 					<p class="muted">{selectedDay.session.title}</p>
@@ -166,9 +197,18 @@
 	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">
-			<div><dt>Biggest week</dt><dd>{hours(facts.biggestWeek)}</dd></div>
-			<div><dt>Goal asks</dt><dd>{facts.goalAsks != null ? hours(facts.goalAsks) : '--'}</dd></div>
-			<div><dt>Longest {facts.longestLabel}</dt><dd>{hours(facts.longestSession)}</dd></div>
+			<div>
+				<dt>Biggest week</dt>
+				<dd>{hours(facts.biggestWeek)}</dd>
+			</div>
+			<div>
+				<dt>Goal asks</dt>
+				<dd>{facts.goalAsks != null ? hours(facts.goalAsks) : '--'}</dd>
+			</div>
+			<div>
+				<dt>Longest {facts.longestLabel}</dt>
+				<dd>{hours(facts.longestSession)}</dd>
+			</div>
 		</dl>
 	{/if}
 
@@ -249,6 +289,7 @@
 		gap: 0.75rem;
 		width: 100%;
 		min-height: 56px;
+		border-radius: 0;
 		border-top: 1px solid var(--color-border);
 		background: none;
 		color: inherit;
@@ -272,12 +313,3 @@
 		font-variant-numeric: tabular-nums;
 	}
 </style>
-
-<script lang="ts" module>
-	function formatDayLong(date: string): string {
-		return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', {
-			weekday: 'long',
-			timeZone: 'UTC'
-		});
-	}
-</script>

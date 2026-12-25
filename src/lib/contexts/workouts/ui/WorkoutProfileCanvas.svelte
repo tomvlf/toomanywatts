@@ -79,7 +79,7 @@
 		context.fillStyle = c.surface;
 		context.fillRect(left, top, plotWidth, plotHeight);
 		context.fillStyle = c.ink;
-		context.font = '12px system-ui, sans-serif';
+		context.font = `12px ${getComputedStyle(canvas).fontFamily}`;
 		context.lineWidth = 1;
 		for (let column = 0; column <= 6; column++) {
 			const xx = left + (column / 6) * plotWidth;
@@ -236,7 +236,7 @@
 		context.stroke();
 
 		context.fillStyle = c.ink;
-		context.font = '11px system-ui, sans-serif';
+		context.font = `11px ${getComputedStyle(canvas).fontFamily}`;
 		for (let index = 0; index <= 4; index++) {
 			const seconds = (index / 4) * profile.seconds;
 			const xx = left + (index / 4) * plotWidth;

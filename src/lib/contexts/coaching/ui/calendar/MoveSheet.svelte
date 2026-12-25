@@ -70,6 +70,7 @@
 		padding: 0.4rem 0;
 		border: 0;
 		border-bottom: 1px solid var(--color-border-soft);
+		border-radius: 0;
 		background: none;
 		color: inherit;
 		font: inherit;
@@ -88,13 +89,13 @@
 	}
 	.rows span small {
 		display: block;
-		color: var(--color-calendar-warn);
+		color: var(--color-warn-text);
 	}
 	.rows em {
 		padding: 0.2rem 0.7rem;
 		border-radius: 99px;
-		background: var(--color-calendar-ink);
-		color: var(--color-calendar-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 		font-size: 0.9375rem;
 		font-style: normal;
 		font-weight: 650;

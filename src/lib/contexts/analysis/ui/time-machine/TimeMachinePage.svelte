@@ -3,7 +3,6 @@
 	// The Time machine: you today against you on any day of the last year, in numbers, on a known
 	// climb or race, and in how long you hold an effort. Ported from prototype 11 of
 	// docs/prototypes/athlete/. Today is always coral and left, the other you teal and right.
-	import '@fontsource-variable/rethink-sans';
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
@@ -173,7 +172,7 @@
 	{:else if !data || !past || !quick}
 		<div class="empty">
 			<p>Ride for a month, then meet yourself here</p>
-			<a href={resolve('/activities')}>Activities</a>
+			<a class="go" href={resolve('/activities')}>Activities</a>
 		</div>
 	{:else}
 		<div class="frame">
@@ -266,7 +265,7 @@
 							onStep={(step) => (effortStep = step)}
 						/>
 					{/if}
-					{#if missing}<a class="missing" href={resolve('/athlete')}>{missing}</a>{/if}
+					{#if missing}<a class="go missing" href={resolve('/athlete')}>{missing}</a>{/if}
 				</div>
 			</div>
 			<div class="pick">
@@ -286,7 +285,6 @@
 		margin-inline: 0;
 		background: var(--color-bg);
 		color: var(--color-text);
-		font-family: 'Rethink Sans Variable', system-ui, sans-serif;
 		line-height: 1.4;
 	}
 	.time,
@@ -295,7 +293,6 @@
 		min-width: 0;
 	}
 	.time :global(button) {
-		font-family: inherit;
 		touch-action: manipulation;
 	}
 	.frame {
@@ -441,24 +438,11 @@
 	.pick {
 		grid-area: when;
 	}
-	.missing,
-	.empty a {
-		display: grid;
-		place-items: center;
-		min-height: 48px;
-		padding: 0 1.5rem;
-		border-radius: 99px;
-		background: var(--color-text);
-		color: var(--color-surface);
-		font-weight: 700;
-		text-decoration: none;
-	}
 	.missing {
 		position: absolute;
 		top: 45%;
 		left: 50%;
 		translate: -50% -50%;
-		white-space: nowrap;
 	}
 	.state {
 		margin: 2rem var(--pad);

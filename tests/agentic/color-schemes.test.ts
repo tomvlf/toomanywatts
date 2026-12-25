@@ -116,40 +116,28 @@ const pairs: [string, string, number][] = [
 		`--color-heat-${n}`,
 		TEXT
 	]),
-	['--color-sheet-surface', '--color-sheet-ink', TEXT],
-	...['--color-sheet-surface', '--color-sheet-soft'].flatMap((bg): [string, string, number][] => [
-		['--color-sheet-ink', bg, TEXT],
-		['--color-sheet-muted', bg, TEXT],
-		['--color-sheet-good', bg, TEXT],
-		['--color-sheet-bad', bg, TEXT]
+	// A chosen item is filled with ink; it stands on a surface or on the page.
+	['--color-surface', '--color-text', TEXT],
+	['--color-text', '--color-surface-sunken', TEXT],
+	...['--color-surface', '--color-surface-sunken'].flatMap((bg): [string, string, number][] => [
+		['--color-ok-strong', bg, TEXT],
+		['--color-danger', bg, TEXT]
 	]),
+	['--color-warn-text', '--color-surface', TEXT],
 	...['power', 'hr', 'speed', 'cadence', 'elevation'].map((name): [string, string, number] => [
 		`--color-sheet-${name}`,
-		'--color-sheet-surface',
+		'--color-surface',
 		MARK
 	]),
-	['--color-sheet-ink', '--color-sheet-stage', TEXT],
-	['--color-sheet-muted', '--color-sheet-stage', TEXT],
-	['--color-sheet-ink', '--color-sheet-casing', TEXT],
-	['--color-sheet-ink', '--color-sheet-land-1', TEXT],
-	['--color-sheet-ink', '--color-sheet-land-5', TEXT],
-	...['--color-library-surface', '--color-library-soft'].flatMap(
-		(bg): [string, string, number][] => [
-			['--color-library-text', bg, TEXT],
-			['--color-library-muted', bg, TEXT],
-			['--color-library-focus', bg, MARK]
-		]
-	),
-	['--color-library-on-ink', '--color-library-ink', TEXT],
+	['--color-text', '--color-sheet-casing', TEXT],
+	['--color-text', '--color-sheet-land-1', TEXT],
+	['--color-text', '--color-sheet-land-5', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
 	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],
 	['--color-sidebar-active-text', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-focus', '--color-sidebar', MARK],
-	['--color-brand-text', '--color-brand-bg', TEXT],
-	['--color-brand-danger', '--color-brand-bg', TEXT],
-	['--color-brand-on-accent', '--color-brand-accent', TEXT],
 	['--poster-ink', '--poster-paper', TEXT],
 	// The Athlete bottle hero: ink text over the hero and the scene, the drink on the glass.
 	['--athlete-ink', '--athlete-hero-ride', TEXT],
@@ -223,36 +211,21 @@ const pairs: [string, string, number][] = [
 		MARK
 	]),
 	['--color-record-mark', '--color-record-vinyl', MARK],
-	// Month and day (/calendar): the page's own palette, light in base.css, dark in the shared block.
-	...['--color-calendar-surface', '--color-calendar-selected'].flatMap(
-		(bg): [string, string, number][] => [
-			['--color-calendar-ink', bg, TEXT],
-			['--color-calendar-muted', bg, TEXT]
-		]
-	),
-	['--color-calendar-warn', '--color-calendar-surface', TEXT],
-	...['--color-calendar-easy', '--color-calendar-hard', '--color-calendar-other'].map(
-		(bg): [string, string, number] => ['--color-calendar-on-bar', bg, TEXT]
-	),
+	// Month and day (/calendar): the effort bars on the page and on the day's card.
+	...['easy', 'hard', 'other'].map((kind): [string, string, number] => [
+		'--color-calendar-on-bar',
+		`--color-calendar-${kind}`,
+		TEXT
+	]),
 	['--color-calendar-on-long', '--color-calendar-long', TEXT],
-	['--color-calendar-card-ink', '--color-calendar-card', TEXT],
-	['--color-calendar-card-muted', '--color-calendar-card', TEXT],
-	['--color-calendar-card-ink', '--color-calendar-card-tool', TEXT],
-	...[
-		'--color-calendar-easy',
-		'--color-calendar-long',
-		'--color-calendar-hard',
-		'--color-calendar-other',
-		'--color-calendar-line',
-		'--color-calendar-focus'
-	].map((fg): [string, string, number] => [fg, '--color-calendar-surface', MARK]),
-	...[
-		'--color-calendar-easy',
-		'--color-calendar-hard',
-		'--color-calendar-card-long',
-		'--color-calendar-card-other',
-		'--color-calendar-card-focus'
-	].map((fg): [string, string, number] => [fg, '--color-calendar-card', MARK])
+	...['--color-bg', '--color-surface'].flatMap((bg): [string, string, number][] => [
+		['--color-control-border', bg, MARK],
+		...['easy', 'long', 'hard', 'other'].map((kind): [string, string, number] => [
+			`--color-calendar-${kind}`,
+			bg,
+			MARK
+		])
+	])
 ];
 
 /** The goal posters: every `--poster-<name>-sky` names one. */
@@ -289,9 +262,15 @@ describe('color schemes', () => {
 	it.each(schemes)('%s keeps text readable on the tint of today in the week strip', (scheme) => {
 		const tokens = palette(scheme);
 		// WeekStrip.svelte: color-mix(in srgb, var(--action) 12%, var(--color-surface)).
-		const tint = blend(tokens['--color-surface']!, tokens['--action']!, 0.12);
-		const failures = ['--color-text', '--color-muted']
-			.map((fg) => ({ fg, ratio: contrast(tokens[fg]!, tint) }))
+		// MonthBars.svelte: the chosen day, the same over the page.
+		const failures = ['--color-surface', '--color-bg']
+			.flatMap((ground) => {
+				const tint = blend(tokens[ground]!, tokens['--action']!, 0.12);
+				return ['--color-text', '--color-muted'].map((fg) => ({
+					fg,
+					ratio: contrast(tokens[fg]!, tint)
+				}));
+			})
 			.filter(({ ratio }) => ratio < TEXT)
 			.map(({ fg, ratio }) => `${fg} on today: ${ratio.toFixed(2)} < ${TEXT}`);
 		expect(failures).toEqual([]);
@@ -360,11 +339,11 @@ describe('color schemes', () => {
 	});
 
 	it.each(schemes)('%s keeps the calendar bar labels readable on every mix', (scheme) => {
-		// MonthBars.svelte: planned bars are color-mix(in srgb, kind 34%, surface), days of other
+		// MonthBars.svelte: planned bars are color-mix(in srgb, kind 34%, page), days of other
 		// months 45% (done) and 14% (planned); their labels take the page's ink.
 		const tokens = palette(scheme);
-		const surface = tokens['--color-calendar-surface']!;
-		const ink = tokens['--color-calendar-ink']!;
+		const surface = tokens['--color-bg']!;
+		const ink = tokens['--color-text']!;
 		const failures = ['easy', 'long', 'hard', 'other'].flatMap((kind) =>
 			[0.14, 0.34, 0.45]
 				.map((mix) => {

@@ -29,8 +29,8 @@ export const colorKey = (color: RouteColor): readonly (readonly [string, `--${st
 };
 
 export const MAP_COLORS = {
-	ink: '--color-sheet-ink',
-	muted: '--color-sheet-muted',
+	ink: '--color-text',
+	muted: '--color-muted',
 	ghost: '--color-sheet-ghost',
 	casing: '--color-sheet-casing',
 	contour: '--color-sheet-contour',

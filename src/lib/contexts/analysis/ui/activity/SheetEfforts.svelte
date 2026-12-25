@@ -51,12 +51,12 @@
 		cursor: default;
 	}
 	button:not(:disabled):hover {
-		background: var(--color-sheet-soft);
+		background: var(--color-surface-sunken);
 	}
 	i {
 		height: 8px;
 		border-radius: 4px;
-		background: var(--color-sheet-track);
+		background: var(--color-surface-sunken);
 	}
 	b {
 		display: block;
@@ -65,19 +65,19 @@
 		background: var(--color-sheet-ghost);
 	}
 	.best {
-		background: var(--color-sheet-ink);
+		background: var(--color-text);
 	}
 	strong {
 		font-weight: 600;
 		text-align: right;
 	}
 	small {
-		color: var(--color-sheet-muted);
+		color: var(--color-muted);
 		font-size: 14px;
 	}
 	button[aria-pressed='true'] {
-		background: var(--color-sheet-ink);
-		color: var(--color-sheet-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
 	button[aria-pressed='true'] small {
 		color: inherit;

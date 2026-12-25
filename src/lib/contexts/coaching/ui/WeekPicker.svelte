@@ -74,8 +74,8 @@
 		font-variant-numeric: tabular-nums;
 	}
 	button[aria-pressed='true'] {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
+		border-color: var(--color-text);
+		box-shadow: inset 0 0 0 1px var(--color-text);
 	}
 	button[aria-pressed='false'] {
 		border-style: dashed;
@@ -118,10 +118,10 @@
 	i {
 		width: 100%;
 		border-radius: 0.3rem;
-		background: var(--accent);
+		background: var(--color-text);
 		transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	[data-kind='easy'] i {
-		background: color-mix(in srgb, var(--accent) 45%, var(--color-surface));
+		background: color-mix(in srgb, var(--color-text) 45%, var(--color-surface));
 	}
 </style>

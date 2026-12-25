@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import '@fontsource-variable/figtree';
 	import { resolve } from '$app/paths';
 	import type {
 		CalendarItem,
@@ -327,18 +326,6 @@
 
 <style>
 	.cal {
-		/* The app's own parts inside this page (sheets, dialogs) take its palette too. */
-		--color-surface: var(--color-calendar-surface);
-		--color-surface-sunken: var(--color-calendar-selected);
-		--color-surface-raised: var(--color-calendar-surface);
-		--color-text: var(--color-calendar-ink);
-		--color-text-strong: var(--color-calendar-ink);
-		--color-muted: var(--color-calendar-muted);
-		--color-border: var(--color-calendar-line);
-		--color-border-soft: var(--color-calendar-line);
-		--color-focus: var(--color-calendar-focus);
-		--action: var(--color-calendar-ink);
-		--color-on-action: var(--color-calendar-surface);
 		/* The full-bleed cell: main.bleed > * gives flex: none and a side margin. */
 		flex: 1;
 		min-height: 0;
@@ -346,12 +333,9 @@
 		display: flex;
 		flex-direction: column;
 		container: calendar-page / inline-size;
-		background: var(--color-calendar-surface);
-		color: var(--color-calendar-ink);
-		font:
-			16px/1.5 'Figtree Variable',
-			system-ui,
-			sans-serif;
+		background: var(--color-bg);
+		color: var(--color-text);
+		line-height: 1.5;
 	}
 	.page {
 		flex: 1 0 auto;
@@ -397,16 +381,16 @@
 		padding: 0;
 		border: 0;
 		border-radius: 50%;
-		background: var(--color-calendar-selected);
-		color: var(--color-calendar-ink);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
 	}
 	.now {
 		min-height: 44px;
 		padding: 0 1rem;
 		border: 0;
 		border-radius: 99px;
-		background: var(--color-calendar-selected);
-		color: var(--color-calendar-ink);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
 		font-weight: 650;
 	}
 	.sum {
@@ -451,25 +435,6 @@
 		font-size: 2.25rem;
 		text-align: center;
 	}
-	.go {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		min-height: 52px;
-		padding: 0 1.5rem;
-		border: 0;
-		border-radius: 99px;
-		background: var(--color-calendar-ink);
-		color: var(--color-calendar-surface);
-		font-weight: 700;
-		white-space: nowrap;
-		text-decoration: none;
-	}
-	.go.quiet {
-		background: var(--color-calendar-selected);
-		color: var(--color-calendar-ink);
-	}
 	.alert {
 		margin: 0.75rem 1rem 0;
 		max-width: none;
@@ -497,11 +462,11 @@
 		max-width: calc(100vw - 1.5rem);
 		padding: 0 0.5rem 0 1.25rem;
 		border-radius: 99px;
-		background: var(--color-calendar-card);
-		color: var(--color-calendar-card-ink);
+		background: var(--color-text);
+		color: var(--color-surface);
 		font-weight: 600;
 		white-space: nowrap;
-		box-shadow: 0 8px 24px color-mix(in srgb, var(--color-calendar-ink) 30%, transparent);
+		box-shadow: 0 8px 24px var(--color-lift);
 	}
 	@media (min-width: 700px) {
 		.toast {
@@ -517,7 +482,7 @@
 		padding: 0 0.9rem;
 		border: 0;
 		background: none;
-		color: var(--color-calendar-card-focus);
+		color: var(--color-surface);
 		font: inherit;
 		font-weight: 750;
 		cursor: pointer;

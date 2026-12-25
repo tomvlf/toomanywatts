@@ -189,7 +189,7 @@
 		-webkit-user-select: none;
 	}
 	.wd {
-		color: var(--color-calendar-muted);
+		color: var(--color-muted);
 		font-size: 0.875rem;
 		font-weight: 600;
 		text-align: center;
@@ -214,18 +214,19 @@
 		cursor: pointer;
 	}
 	.day.off {
-		color: var(--color-calendar-muted);
+		color: var(--color-muted);
 	}
 	.day .n {
 		padding: 0 0.4rem;
 		border-radius: 99px;
 	}
 	.day.today .n {
-		background: var(--color-calendar-ink);
-		color: var(--color-calendar-surface);
+		background: var(--color-text);
+		color: var(--color-surface);
 	}
+	/* The tint of today in the coach's week strip. */
 	.day.sel {
-		background: var(--color-calendar-selected);
+		background: color-mix(in srgb, var(--action) 12%, var(--color-bg));
 	}
 	.day .slot {
 		display: flex;
@@ -243,7 +244,7 @@
 		height: calc(var(--h) * 1%);
 		min-height: 7px;
 		border-radius: 6px 6px 2px 2px;
-		background: color-mix(in srgb, var(--kind) 34%, var(--color-calendar-surface));
+		background: color-mix(in srgb, var(--kind) 34%, var(--color-bg));
 	}
 	.day .bar.done {
 		background: var(--kind);
@@ -257,11 +258,11 @@
 	.day .bar.skipped {
 		height: 9px;
 		background: none;
-		border: 1.5px dashed var(--color-calendar-line);
+		border: 1.5px dashed var(--color-control-border);
 	}
 	.day .bar.elsewhere {
 		background: none;
-		border: 1.5px solid var(--color-calendar-line);
+		border: 1.5px solid var(--color-control-border);
 	}
 	.day .bar em {
 		display: none;
@@ -281,7 +282,7 @@
 		cursor: grabbing;
 	}
 	.grid:global(.dragging) .day:global(.over) {
-		outline: 3px solid var(--color-calendar-focus);
+		outline: 3px solid var(--color-focus);
 		outline-offset: 1px;
 	}
 	:global(.cal-ghost) {
@@ -290,9 +291,7 @@
 		margin: 0;
 		pointer-events: none;
 		opacity: 0.95;
-		filter: drop-shadow(
-			0 10px 14px color-mix(in srgb, var(--color-calendar-ink) 35%, transparent)
-		);
+		filter: drop-shadow(0 10px 14px var(--color-lift));
 	}
 	/* Only the changed bars glide; the page itself does not cross-fade. The html class is
 	   set for the one transition, so other pages' transitions keep their own look. */
@@ -318,11 +317,11 @@
 	}
 	/* Days of other months: muted number, bars mixed back towards the surface. */
 	.day.off .bar.done {
-		background: color-mix(in srgb, var(--kind) 45%, var(--color-calendar-surface));
+		background: color-mix(in srgb, var(--kind) 45%, var(--color-bg));
 	}
 	.day.off .bar.planned {
-		background: color-mix(in srgb, var(--kind) 14%, var(--color-calendar-surface));
-		border-color: color-mix(in srgb, var(--kind) 55%, var(--color-calendar-surface));
+		background: color-mix(in srgb, var(--kind) 14%, var(--color-bg));
+		border-color: color-mix(in srgb, var(--kind) 55%, var(--color-bg));
 	}
 	@container calendar-page (min-width: 900px) {
 		.grid {
@@ -334,11 +333,11 @@
 			display: grid;
 			place-content: center end;
 			justify-items: end;
-			color: var(--color-calendar-muted);
+			color: var(--color-muted);
 			font-weight: 600;
 		}
 		.tot b {
-			color: var(--color-calendar-ink);
+			color: var(--color-text);
 			font-size: 1.125rem;
 		}
 		.day {
@@ -362,7 +361,7 @@
 			font-size: 0.875rem;
 			line-height: 1.4rem;
 			white-space: nowrap;
-			color: var(--color-calendar-ink);
+			color: var(--color-text);
 		}
 		.day .bar.planned em {
 			padding: 0 5.5px;
@@ -379,7 +378,7 @@
 		.day .bar.skipped em,
 		.day .bar.elsewhere em {
 			padding: 0 5.5px;
-			color: var(--color-calendar-muted);
+			color: var(--color-muted);
 		}
 		.day .bar.held,
 		.day .bar.open,
@@ -392,7 +391,7 @@
 		.day.off .bar.k-long em,
 		.day.off .bar.k-hard em,
 		.day.off .bar.k-other em {
-			color: var(--color-calendar-ink);
+			color: var(--color-text);
 		}
 	}
 </style>

@@ -118,25 +118,6 @@
 		margin-top: 1px;
 	}
 	.go {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
 		width: 100%;
-		min-height: 54px;
-		padding: 0 1.25rem;
-		border-radius: 16px;
-		background: var(--action);
-		color: var(--color-on-action);
-		font-size: 1.125rem;
-		font-weight: 700;
-		border: 0;
-		cursor: pointer;
-		text-decoration: none;
-	}
-	.go.quiet {
-		background: none;
-		box-shadow: inset 0 0 0 2px var(--action);
-		color: var(--color-text);
 	}
 </style>

@@ -17,8 +17,7 @@ import { closeOptions, finishRide, openOptions, saveRide } from './ride';
  * - "Where you stand" (FormTiles)             -> the Fitness/Fatigue/Form facts of "Your plan"
  *   and the "Heart rate" row for heart rate, decoupling and threshold estimates
  *
- * Sheets are real <dialog>s that stack; every CoachSheet reuses id="sheet-title", so their
- * accessible names are wrong and tests locate a sheet by its own heading text instead.
+ * Sheets are real <dialog>s that stack (ui/Sheet.svelte); a sheet is located by its heading.
  */
 
 /** Seed one past planned session plus today's session to exercise explicit confirmation. */
@@ -215,9 +214,7 @@ async function trainingDays(
 	}
 }
 
-/** A sheet (dialog) located by its own heading text. Every CoachSheet reuses
- *  id="sheet-title", so stacked sheets have wrong accessible names and role name
- *  queries cannot find them; filter on the heading inside instead. */
+/** A sheet (dialog) located by its own heading text. */
 const sheet = (page: Page, title: string | RegExp) =>
 	page.locator('dialog').filter({ has: page.getByRole('heading', { name: title }) });
 

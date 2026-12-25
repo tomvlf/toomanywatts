@@ -284,11 +284,11 @@
 			{/if}
 
 			<div class="actions">
-				<button type="button" class="primary" onclick={() => openRide(opened.id)}>Open ride</button>
-				<button type="button" class="secondary" aria-pressed={isSaved} onclick={toggleSave}>
+				<button type="button" class="go" onclick={() => openRide(opened.id)}>Start</button>
+				<button type="button" class="go quiet" aria-pressed={isSaved} onclick={toggleSave}>
 					{isSaved ? 'Saved' : 'Save'}
 				</button>
-				<a class="secondary" href={resolve('/settings#devices')}>Connect devices</a>
+				<a class="go quiet" href={resolve('/settings#devices')}>Connect devices</a>
 			</div>
 			{#if saveError}<p role="alert">{saveError}</p>{/if}
 		</header>
@@ -502,28 +502,6 @@
 		display: grid;
 		gap: 0.5rem;
 		min-width: 10rem;
-	}
-	.actions button,
-	.actions a {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 48px;
-		padding: 0.65rem 1rem;
-		border: 1px solid var(--color-border);
-		border-radius: 0.65rem;
-		font: inherit;
-		font-weight: 760;
-		text-decoration: none;
-	}
-	.actions .primary {
-		border-color: var(--action);
-		background: var(--action);
-		color: var(--color-on-action);
-	}
-	.actions .secondary {
-		background: var(--color-surface);
-		color: var(--color-text);
 	}
 	.profile-panel,
 	.notes,

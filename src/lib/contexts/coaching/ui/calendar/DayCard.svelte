@@ -257,13 +257,7 @@
 		<div class="acts">
 			{#if isToday && start}
 				<button type="button" class="go" onclick={onstart} disabled={saving}>
-					<svg
-						width="14"
-						height="16"
-						viewBox="0 0 14 16"
-						fill="currentColor"
-						aria-hidden="true"
-					>
+					<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
 						<path d="M1 1.500v13L13 8z" />
 					</svg>
 					Start
@@ -284,24 +278,18 @@
 
 <style>
 	.card {
-		/* The card is its own dark world: its ink, its focus, its long and other. */
-		--color-calendar-long: var(--color-calendar-card-long);
-		--color-calendar-other: var(--color-calendar-card-other);
-		--color-text: var(--color-calendar-card-ink);
-		--color-text-strong: var(--color-calendar-card-ink);
-		--color-muted: var(--color-calendar-card-muted);
-		--color-focus: var(--color-calendar-card-focus);
 		--title: 1.75rem;
 		margin-top: 0.75rem;
 		padding: 1.1rem 1.25rem 1.25rem;
 		border-radius: 26px 26px 0 0;
-		background: var(--color-calendar-card);
-		color: var(--color-calendar-card-ink);
+		background: var(--color-surface);
+		color: var(--color-text);
+		box-shadow: 0 10px 30px var(--color-lift);
 	}
 	.when {
 		margin: 0;
 		max-width: none;
-		color: var(--color-calendar-card-muted);
+		color: var(--color-muted);
 		font-weight: 550;
 	}
 	.item + .item {
@@ -339,12 +327,11 @@
 	.item p {
 		margin: 0;
 		max-width: none;
-		color: var(--color-calendar-card-muted);
+		color: var(--color-muted);
 	}
-	/* The coach's note stands out in the card's own ink: the warn token is made for
-	   the light surface and would fail contrast on the dark card. */
+	/* The coach's note stands out in ink. */
 	.item p.note {
-		color: var(--color-calendar-card-ink);
+		color: var(--color-text);
 	}
 	.tick {
 		display: inline-grid;
@@ -353,8 +340,8 @@
 		height: 1em;
 		margin-right: 0.3em;
 		border-radius: 50%;
-		background: var(--color-calendar-card-ink);
-		color: var(--color-calendar-card);
+		background: var(--color-text);
+		color: var(--color-surface);
 		vertical-align: -0.12em;
 	}
 	.tick svg {
@@ -378,8 +365,8 @@
 		padding: 0 1.1rem;
 		border: 0;
 		border-radius: 99px;
-		background: var(--color-calendar-card-tool);
-		color: var(--color-calendar-card-ink);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
 		font: inherit;
 		font-size: 0.9375rem;
 		font-weight: 650;
@@ -394,31 +381,6 @@
 	}
 	.acts .go {
 		flex: 0 1 auto;
-	}
-	.go {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		min-height: 52px;
-		padding: 0 1.5rem;
-		border: 0;
-		border-radius: 99px;
-		background: var(--color-calendar-card-ink);
-		color: var(--color-calendar-card);
-		font: inherit;
-		font-weight: 700;
-		white-space: nowrap;
-		text-decoration: none;
-		cursor: pointer;
-	}
-	.go.quiet {
-		background: var(--color-calendar-card-tool);
-		color: var(--color-calendar-card-ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
-		cursor: default;
 	}
 	@media (max-height: 700px) {
 		.card {

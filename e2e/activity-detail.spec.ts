@@ -118,7 +118,10 @@ test('summary, time in zones, calculation notes and walking to the next activity
 	await expect(page.getByText('250 W (Athlete history from 1 Dec 2026)')).toBeVisible();
 	await expect(page.getByText(/powerTSS: power against FTP/)).toBeVisible();
 	await expect(page.getByText('On this device only')).toBeVisible();
-	await page.getByRole('button', { name: 'Close' }).click();
+	await page
+		.getByRole('dialog', { name: 'How this is calculated' })
+		.getByRole('button', { name: 'Close' })
+		.click();
 
 	// Walking stays on this route but loads the newer activity.
 	const walk = page.getByRole('navigation', { name: 'Other activities' });

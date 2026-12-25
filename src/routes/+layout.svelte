@@ -22,6 +22,7 @@
 		onDeviceSchemeChange
 	} from '$lib/contexts/app-shell/ui/color-scheme-dom';
 	import { readToday } from './player/read-today';
+	import '@fontsource-variable/figtree';
 	import './base.css';
 	import './schemes.css';
 	let { children } = $props();

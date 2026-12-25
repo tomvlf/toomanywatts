@@ -24,7 +24,7 @@
 	import { application, bus, selectedSport } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
-	import CoachSheet from '$lib/contexts/coaching/ui/road/CoachSheet.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import CoachIcon from '$lib/contexts/coaching/ui/road/CoachIcon.svelte';
 	import PlanView from '$lib/contexts/coaching/ui/PlanView.svelte';
 	import GoalWarnings from '$lib/contexts/coaching/ui/GoalWarnings.svelte';
@@ -523,8 +523,7 @@
 		form={signals.form}
 		{readWorkout}
 		onStart={() => overview && card.sessionId && openSession(overview.plan.id, card.sessionId)}
-		onSeeRide={() =>
-			card.recordingId && goto(resolve('/activity/[id]', { id: card.recordingId }))}
+		onSeeRide={() => card.recordingId && goto(resolve('/activity/[id]', { id: card.recordingId }))}
 		onOpenWorkout={() => card.workoutId && goto(resolve('/workout/[id]', { id: card.workoutId }))}
 		onNewGoal={() => (changing = true)}
 		onPlan={() => (coachSheet = 'plan')}
@@ -532,7 +531,7 @@
 		onWhy={() => (coachSheet = 'why')}
 	/>
 	{#if coachSheet === 'feel'}
-		<CoachSheet
+		<Sheet
 			title="How do you feel?"
 			open={coachSheet === 'feel'}
 			onclose={() => (coachSheet = null)}
@@ -546,21 +545,17 @@
 			{:else}
 				<p role="alert">{inputsError || 'Loading…'}</p>
 			{/if}
-		</CoachSheet>
+		</Sheet>
 	{:else if coachSheet === 'why'}
-		<CoachSheet
-			title="Why this day"
-			open={coachSheet === 'why'}
-			onclose={() => (coachSheet = null)}
-		>
+		<Sheet title="Why this day" open={coachSheet === 'why'} onclose={() => (coachSheet = null)}>
 			<ul class="rows">
 				{#each whyReasons as reason (reason.text)}
 					<li class="row">{reason.text}</li>
 				{/each}
 			</ul>
-		</CoachSheet>
+		</Sheet>
 	{:else if coachSheet === 'plan'}
-		<CoachSheet
+		<Sheet
 			title="Your plan"
 			open={coachSheet === 'plan'}
 			onclose={() => {
@@ -601,17 +596,17 @@
 					<b>Reset plan</b>
 				</button>
 			</div>
-		</CoachSheet>
+		</Sheet>
 		{#if planSheet === 'weeks' && overview}
-			<CoachSheet
+			<Sheet
 				title="All {overview.plan.weeks.length} weeks"
 				open={true}
 				onclose={() => (planSheet = null)}
 			>
 				<PlanView plan={overview.plan} audit={overview.audit} />
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'checks' && overview}
-			<CoachSheet title="Checks" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Checks" open={true} onclose={() => (planSheet = null)}>
 				{#if goalDirected}
 					<GoalWarnings
 						view={goalWarnings}
@@ -622,17 +617,17 @@
 				{:else if report}
 					<RoadReport {report} />
 				{/if}
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'heart'}
-			<CoachSheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
 				<AthleteSignals
 					aerobic={signals.aerobic}
 					moved={signals.moved}
 					onestimate={(sport) => (selectedSport.id = sport)}
 				/>
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'coverage' && overview}
-			<CoachSheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
 				{#if inputs}
 					<RecordingCoverage
 						current={inputs.coverage}
@@ -642,20 +637,20 @@
 				{:else}
 					<p role="alert">{inputsError || 'Loading…'}</p>
 				{/if}
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'missed' && overview}
-			<CoachSheet title="Missed sessions" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Missed sessions" open={true} onclose={() => (planSheet = null)}>
 				<ConfirmMissedSessions
 					plan={overview.plan}
 					audit={overview.audit}
 					today={overview.decision.date}
 					adapt={adaptMissedSessions}
 				/>
-			</CoachSheet>
+			</Sheet>
 		{:else if planSheet === 'reset'}
-			<CoachSheet title="Reset plan" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title="Reset plan" open={true} onclose={() => (planSheet = null)}>
 				<ResetPlan {resetPlan} />
-			</CoachSheet>
+			</Sheet>
 		{/if}
 	{/if}
 {:else if overview && dayError}
@@ -685,6 +680,7 @@
 		gap: 0.75rem;
 		width: 100%;
 		min-height: 56px;
+		border-radius: 0;
 		border-top: 1px solid var(--color-border);
 		background: none;
 		color: inherit;

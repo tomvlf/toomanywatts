@@ -33,14 +33,8 @@ export default defineConfig(({ command, isPreview }) =>
 							plugins: () => [bundledPackages()],
 							globPatterns: [
 								'client/_app/immutable/**/*.{js,css}',
-								// The activity page's typeface, self-hosted so it draws the same offline.
-								'client/_app/immutable/**/albert-sans-*.woff2',
-								// The calendar page's typeface, self-hosted so it draws the same offline.
+								// The app's typeface, self-hosted so it draws the same offline.
 								'client/_app/immutable/**/figtree-*.woff2',
-							// The ride cockpit's typeface, self-hosted so it draws the same offline.
-							'client/_app/immutable/**/gabarito-*.woff2',
-							// The library page's typeface, self-hosted so it draws the same offline.
-							'client/_app/immutable/**/rethink-sans-*.woff2',
 								'client/icons/*.png',
 								'client/manifest.webmanifest',
 								// Licenses & credits in Settings links here; it must open offline too.

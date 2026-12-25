@@ -9,7 +9,7 @@
 	import { POINTS } from '../posters/ridge';
 	import RoadScene from './RoadScene.svelte';
 	import TodayCard from './TodayCard.svelte';
-	import CoachSheet from './CoachSheet.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import WeekDetails from './WeekDetails.svelte';
 
 	/**
@@ -36,9 +36,7 @@
 		art: PosterId;
 		note?: CoachNote | null;
 		form?: CombinedFormDto | null;
-		readWorkout?: (
-			id: string
-		) => Promise<{
+		readWorkout?: (id: string) => Promise<{
 			title: string | null;
 			blocks: { minutes: number; from: number; to: number }[] | null;
 		}>;
@@ -81,7 +79,10 @@
 
 	// The rider's point on the small season hill.
 	const hillMe = $derived(
-		Math.max(0, Math.min(POINTS - 1, Math.round((season.now / (overview.weeks.length + 1)) * (POINTS - 1))))
+		Math.max(
+			0,
+			Math.min(POINTS - 1, Math.round((season.now / (overview.weeks.length + 1)) * (POINTS - 1)))
+		)
 	);
 
 	function onRoadWeekChange(week: number) {
@@ -150,18 +151,11 @@
 		{wide}
 		onWeekChange={onRoadWeekChange}
 		onStopTap={onStopTapHandler}
-		onPlan={onPlan}
+		{onPlan}
 	/>
 	<div class="panel">
 		<div bind:clientHeight={cardHeight}>
-		<TodayCard
-			card={overview.card}
-			{note}
-			{onStart}
-			{onSeeRide}
-			{onOpenWorkout}
-			{onNewGoal}
-		/>
+			<TodayCard card={overview.card} {note} {onStart} {onSeeRide} {onOpenWorkout} {onNewGoal} />
 		</div>
 		<aside class="side" aria-label="The week under the bike">
 			<WeekDetails
@@ -188,7 +182,7 @@
 		</aside>
 	</div>
 
-	<CoachSheet bind:open={sheetOpen} title={sheetTitle} onclose={closeSheet}>
+	<Sheet bind:open={sheetOpen} title={sheetTitle} onclose={closeSheet}>
 		<WeekDetails
 			week={currentRoadWeek}
 			isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}
@@ -211,7 +205,7 @@
 			onfeel={onFeel}
 			onwhy={onWhy}
 		/>
-	</CoachSheet>
+	</Sheet>
 </div>
 
 <style>

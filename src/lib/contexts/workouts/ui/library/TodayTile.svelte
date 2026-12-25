@@ -100,7 +100,7 @@
 	</div>
 	<div class="act" bind:this={act}>
 		{#if main}
-			<button type="button" onclick={main.go}>
+			<button type="button" class="go on-art" onclick={main.go}>
 				{#if main.play}
 					<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
 						<path d="M7 4.5v15l12-7.5z" />
@@ -110,7 +110,7 @@
 			</button>
 		{/if}
 		{#if quiet}
-			<button type="button" class="quiet" onclick={quiet.go}>{quiet.label}</button>
+			<button type="button" class="go second" onclick={quiet.go}>{quiet.label}</button>
 		{/if}
 	</div>
 </section>
@@ -173,22 +173,10 @@
 	.words {
 		margin-bottom: var(--today-land, 3rem);
 	}
-	button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
+	.go {
 		min-height: var(--today-button, 54px);
-		padding: 0 1.25rem;
-		border: 0;
-		border-radius: 99px;
-		background: var(--poster-paper);
-		color: var(--poster-ink);
-		font-size: 1.0625rem;
-		font-weight: 700;
-		white-space: nowrap;
 	}
-	.quiet {
+	.second {
 		background: var(--ground);
 		color: var(--poster-paper);
 		box-shadow: inset 0 0 0 2px var(--poster-paper);

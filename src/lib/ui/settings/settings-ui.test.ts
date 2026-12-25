@@ -121,9 +121,8 @@ it('opens the panel the address names, labelled by its title, and asks to close 
 	const dialog = panel('bike').querySelector('dialog')!;
 	expect(dialog.open).toBe(true);
 	expect(dialog.textContent).toContain('Inner control');
-	expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe(
-		'Bike'
-	);
+	expect(dialog.getAttribute('aria-label')).toBe('Bike');
+	expect(dialog.querySelector('h2')?.textContent).toBe('Bike');
 	dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
 	expect(closes).toBe(1);
 	// Escape asks the same way: the address closes the panel, not the browser.
