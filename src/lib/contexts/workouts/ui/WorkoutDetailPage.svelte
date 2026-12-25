@@ -219,7 +219,7 @@
 </script>
 
 <div class="workout-detail-page">
-	<div class="back"><BackButton href={resolve('/library')} /></div>
+	<BackButton href={resolve('/library')} />
 	{#if workout === null}
 		<p role="status">Opening workout...</p>
 	{:else if !workout.ok}
@@ -425,9 +425,6 @@
 <style>
 	.workout-detail-page {
 		min-width: 0;
-	}
-	.back {
-		margin-bottom: 0.5rem;
 	}
 	.eyebrow {
 		margin: 0 0 0.35rem;

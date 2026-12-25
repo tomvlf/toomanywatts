@@ -29,6 +29,7 @@
 		place-items: center;
 		width: 44px;
 		height: 44px;
+		margin-bottom: 0.75rem;
 		border-radius: 50%;
 		background: var(--color-surface);
 		color: var(--color-text);
