@@ -65,6 +65,7 @@ const activity = (id: string, day: string, extra: Partial<DoneActivity> = {}): D
 	durationMinutes: 50,
 	tss: 40,
 	simulated: false,
+	name: null,
 	...extra
 });
 

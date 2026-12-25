@@ -11,6 +11,9 @@ import {
 import { planDay } from '../../domain/services/plan-day';
 import '../../domain/events';
 
+// The UI imports application only, so the change type is re-exported here.
+export type { AthleteChange } from '../../domain/services/athlete-change';
+
 /** What was saved, and the change that takes it back. */
 export type ChangePlanByHandResult = Readonly<{
 	planRevision: number;

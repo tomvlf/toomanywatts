@@ -117,7 +117,8 @@ it('lets a later activity complete an inferred miss, never a confirmed one', asy
 		day,
 		durationMinutes: 60,
 		tss: 40,
-		simulated: false
+		simulated: false,
+		name: null
 	});
 	const match = MatchActivitiesToPlan(
 		repo,

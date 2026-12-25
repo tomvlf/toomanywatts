@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { analysisActivityReader } from './analysis-activity-reader';
 
-const item = (id: string, recordedAt: number | null) => ({
+const item = (id: string, recordedAt: number | null, name: string | null = null) => ({
 	id,
 	sport: 'ride',
 	sportLabel: 'Ride',
@@ -15,7 +15,7 @@ const item = (id: string, recordedAt: number | null) => ({
 	loadMethod: null,
 	loadGap: null,
 	simulated: false,
-	name: null,
+	name,
 	distanceM: null,
 	movingSeconds: null,
 	elevationGainM: null,
@@ -29,7 +29,8 @@ const item = (id: string, recordedAt: number | null) => ({
 
 it('maps dated activities to calendar days and leaves undated ones out', async () => {
 	const reader = analysisActivityReader(
-		async () => ok([item('a', Date.parse('2026-12-16T10:00:00Z')), item('b', null)]),
+		async () =>
+			ok([item('a', Date.parse('2026-12-16T10:00:00Z'), 'Morning ride'), item('b', null)]),
 		(time) => new Date(time).toISOString().slice(0, 10)
 	);
 	expect(await reader.list()).toEqual({
@@ -41,7 +42,8 @@ it('maps dated activities to calendar days and leaves undated ones out', async (
 				day: '2026-12-16',
 				durationMinutes: 30,
 				tss: null,
-				simulated: false
+				simulated: false,
+				name: 'Morning ride'
 			}
 		]
 	});

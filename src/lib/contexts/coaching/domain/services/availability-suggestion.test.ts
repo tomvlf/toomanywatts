@@ -20,6 +20,7 @@ const done = (
 	durationMinutes: minutes,
 	tss: null,
 	simulated: false,
+	name: null,
 	...over
 });
 

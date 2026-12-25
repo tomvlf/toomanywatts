@@ -26,7 +26,8 @@ export const analysisActivityReader = (
 								day: dayOf(item.recordedAt),
 								durationMinutes: item.durationMinutes,
 								tss: item.tss,
-								simulated: item.simulated
+								simulated: item.simulated,
+								name: item.name
 							}
 						]
 			)

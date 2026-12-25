@@ -214,7 +214,8 @@ describe('buildRoadOverview', () => {
 			day: '2027-02-04',
 			durationMinutes: 73,
 			tss: 78,
-			simulated: false
+			simulated: false,
+			name: null
 		};
 		const overview = buildRoadOverview({
 			plan,
@@ -371,6 +372,7 @@ describe('the card and the week', () => {
 		durationMinutes: 60,
 		tss: 50,
 		simulated: false,
+		name: null,
 		...over
 	});
 

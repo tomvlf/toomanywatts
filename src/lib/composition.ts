@@ -140,6 +140,9 @@ import { GetPlanCalendar } from './contexts/coaching/application/queries/plan-ca
 import { ReadCoachRoad } from './contexts/coaching/application/queries/read-coach-road';
 import { SuggestAvailability } from './contexts/coaching/application/queries/suggest-availability';
 import { analysisActivityReader } from './contexts/coaching/infrastructure/acl/analysis-activity-reader';
+import { MoveDays } from './contexts/coaching/application/queries/move-days';
+import { QuickWorkouts } from './contexts/coaching/application/queries/quick-workouts';
+import type { ElsewhereItem } from './contexts/coaching/application/queries/calendar-month';
 import {
 	readActivityDetail,
 	readEarlierRides
@@ -484,6 +487,9 @@ async function compose() {
 		readActivityCalendar(bindings.recordingRepository),
 		localDay
 	);
+	// The calendar's Move sheet and Add sheet reads.
+	const moveDaysQuery = MoveDays(bindings.planRepository, doneActivities, container.clock);
+	const quickWorkoutsQuery = QuickWorkouts(workoutCatalog);
 	// Imported activities close the planned session of their day and sport.
 	const matchActivities = MatchActivitiesToPlan(
 		bindings.planRepository,
@@ -1137,6 +1143,11 @@ async function compose() {
 		/** One change the athlete makes on the calendar: move, swap, skip, put back, add or remove. */
 		changePlanByHand: (planId: ID, change: AthleteChange) =>
 			coaching.serialize(() => changeByHand(planId, change)),
+		/** The days a workout can move to, with who it would swap with and the rule it would go past. */
+		moveDays: (planId: ID, sessionId: ID, elsewhere: readonly ElsewhereItem[] = []) =>
+			moveDaysQuery(planId, sessionId, elsewhere),
+		/** The workouts the Add sheet offers. */
+		quickWorkouts: () => quickWorkoutsQuery(),
 		/**
 		 * Preview the season a plan request would generate, with the history the page
 		 * already read. Generation rereads it at submit, so a stale preview saves nothing.

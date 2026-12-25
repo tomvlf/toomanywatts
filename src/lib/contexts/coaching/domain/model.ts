@@ -221,6 +221,8 @@ export type DoneActivity = Readonly<{
 	durationMinutes: number | null;
 	tss: number | null;
 	simulated: boolean;
+	/** The title its source gave it; null when it has none. */
+	name: string | null;
 }>;
 
 /** Analysis measurements for a single review; zero is observed, null is unavailable. */
