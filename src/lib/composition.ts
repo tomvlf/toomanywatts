@@ -824,12 +824,14 @@ async function compose() {
 	const nameClimb = NameClimb({
 		climbs: terrain.climbs,
 		athleteClimbs: terrain.athleteClimbs,
+		namedAttempts: terrain.namedAttempts,
 		clock: container.clock,
 		requeueNamed
 	});
 	const removeClimbName = RemoveClimbName({
 		climbs: terrain.climbs,
 		athleteClimbs: terrain.athleteClimbs,
+		namedAttempts: terrain.namedAttempts,
 		requeueNamed
 	});
 	/** Report a rejected background step instead of leaving an unhandled rejection. */

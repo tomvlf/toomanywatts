@@ -144,6 +144,9 @@ it('never reruns a migration whose version was renumbered after it applied', asy
 	const db = await openDB<Schema>('tmw', 30, {
 		upgrade(db) {
 			db.createObjectStore(migrationsStore, { keyPath: 'name' });
+			// Stores every device at this version has, which later migrations clear.
+			for (const name of ['analysis.climbs', 'analysis.segments', 'analysis.jobs'] as const)
+				db.createObjectStore(name, { keyPath: 'id' });
 		}
 	});
 	await db.put(migrationsStore, {

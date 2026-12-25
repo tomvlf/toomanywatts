@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
-import { memoryAthleteClimbRepository, memoryClimbRepository } from '../../../domain/ports';
+import {
+	memoryAthleteClimbRepository,
+	memoryClimbRepository,
+	memoryNamedClimbAttemptRepository,
+	type StoredNamedClimbAttempt
+} from '../../../domain/ports';
 import type { StoredClimb } from '../../../domain/terrain/rows';
 import { NameClimb, RemoveClimbName } from './NameClimb';
 
@@ -55,6 +60,23 @@ describe('NameClimb', () => {
 		const renamed = await name('t2:0-50', 'New');
 		expect(renamed).toMatchObject({ ok: true, value: { name: 'New', sourceClimbId: 't1:0-50' } });
 		expect(athleteClimbs.rows()).toMatchObject([{ id: 'athlete:g', name: 'New' }]);
+	});
+
+	it('renames and removes a name whose group got another ID in a rebuild', async () => {
+		const { athleteClimbs, requeueNamed, name } = setup();
+		await name('t1:0-50', 'Old');
+		const deps = {
+			climbs: memoryClimbRepository([climb('t1:0-50', 'rebuilt')]),
+			athleteClimbs,
+			namedAttempts: memoryNamedClimbAttemptRepository([
+				{ trackId: 't1', namedClimbId: 'athlete:g', startIdx: 0, endIdx: 50 }
+			] as StoredNamedClimbAttempt[]),
+			requeueNamed
+		};
+		await NameClimb({ ...deps, clock: fixedClock(9_500) })('t1:0-50', 'New');
+		expect(athleteClimbs.rows()).toMatchObject([{ id: 'athlete:g', name: 'New' }]);
+		expect(await RemoveClimbName(deps)('t1:0-50')).toMatchObject({ ok: true });
+		expect(athleteClimbs.rows()).toEqual([]);
 	});
 
 	it('refuses an invalid name or an unknown climb without storing anything', async () => {

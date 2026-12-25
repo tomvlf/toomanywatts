@@ -92,5 +92,7 @@ it('clears climbs linked to whole-ride segments so every track is analyzed again
 			name: 'analysis-009.ts',
 			appliedAt
 		});
+		// The later rebuild for new detection rules clears the same derived rows.
+		expect(await current.get(migrationsStore, 'analysis-016.ts')).toBeDefined();
 	}, open);
 });

@@ -4,13 +4,20 @@ Detail for the analysis context. The context map, core invariants and the
 events/use-cases/ports lists live in [CONTEXT.md](./CONTEXT.md). Read only the
 section for the feature you are changing.
 
-- Terrain detection resamples each uninterrupted, altitude-complete span onto a 10 m grid,
+- Terrain detection resamples each measured span onto a 10 m grid,
   smooths over 60 m, then keeps rises that clear the floor of 30 m over 300 m at 3%, with
   hysteresis turning points, small-dip merging and lead-in/run-out trimming before the
-  verdict. Every climb carries its length, rise, average grade, steepest 100 m/500 m/1 km
-  stretches with positions, FIETS index and Strava-style category. Spans without altitude
-  yield no climbs and that is not an error; nothing is interpolated across a missing
-  reading. A candidate matches a previously seen segment only when it covers at least
+  verdict. A rising leg too gentle as a whole is searched for the hills inside it, so a
+  climb in a long false flat is found. Every climb carries its length, rise, average grade,
+  steepest 100 m/500 m/1 km stretches with positions, FIETS index and Strava-style category.
+  Spans without altitude yield no climbs and that is not an error. Fixes without a position
+  or altitude are never filled in: a span reads on past them when the next measured fix lies
+  within 50 m of the last (a pause, a short dropout) and splits at any wider jump. A climb
+  with at least 65% of the gain and length floors is stored `faint`: altitude noise puts a
+  30 m hill above the floor on one ride and below it on the next. It counts as an ascent
+  once its group holds a climb that is not faint; `measuredClimbs` hides it until then, and
+  every projection reads climbs through that filter.
+  A candidate matches a previously seen segment only when it covers at least
   90% of it within 30 m, so crossings and partial overlaps never match. Unmatched spans
   of at least 300 m register as new segments; each segment keeps one ride entry per
   saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
@@ -82,23 +89,28 @@ section for the feature you are changing.
   uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
   Each new climb joins all stored or earlier same-ride groups it matches: the shorter
   path, resampled every 20 m, must lie at least 80% covered inside the longer one within
-  30 m, and the longer path must either also reach 80% (the mutual rule) or reach 75%
-  while the two paths share an end within 30 m — a lead-in or run-out one ride's
-  detection kept and another trimmed away, up to about a quarter of the longer path.
-  A climb bridging stored groups merges them. Otherwise it starts its own group. The
-  mutual rule and the shared-end condition keep a short climb apart from a longer one
-  that contains it (a strict interior overlap shares no end and never matches), and a
-  crossing or parallel road apart; 80% allows for each ride's climb being trimmed a
-  little differently. The 75% floor is a starting default, not a calibration on real
-  rides, and it widens the accepted partial-ascent band from 80% to 75% coverage with a
-  shared end. "Times climbed" is the number of
-  ascents in the group
+  30 m, and the longer path must also reach 80% (the mutual rule). When the two share an
+  end within 100 m, 50% of the longer path is enough if the climbs are comparable in gain:
+  at the same top the smaller gain is at least 50% of the larger, at the same foot alone,
+  or when either is faint, at least 70%. A flat lead-in or run-out one ride's detection
+  kept leaves the gain alone; a skipped wall or a turn-off halfway does not. A climb
+  bridging stored groups merges them. Otherwise it starts its own group. Without a shared
+  end a longer climb never matches a short one inside it, nor a crossing or parallel road.
+  The values are calibrated on one athlete's nine years of rides by
+  `climbs.archive.test.ts` (opt-in through `TMW_STRAVA_ARCHIVE`), which follows every
+  detected hill's road through every ride, without altitude, and compares: ascents missed
+  fell from 41 to 14 and ascents listed as another climb from 49 to 23, of about 865.
+  What is left is mostly a short hill inside a much longer climb, and hills at the 30 m
+  floor. "Times climbed" is the number of ascents in the group
   (hill repeats in one ride each count) and the best time is the fastest ascent's own
-  first-to-last-fix time. Before December 2026 climbs carried their ride's segment
+  first-to-last-fix time, among ascents at least 80% as long as the representative one, so
+  joining partway up is no record; the activity page compares times by the same share.
+  Before December 2026 climbs carried their ride's segment
   link, so every climb on an often-ridden route showed that route's ride count;
-  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun.
+  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun,
+  and `analysis-016` (v33) does so again for the rules above.
   Grouping runs in the terrain worker, which holds the stored climbs (ID, track, group,
-  path) prepared once, synced by key like the segments; the analyzed track's own climbs
+  path, gain) prepared once, synced by key like the segments; the analyzed track's own climbs
   are forgotten after its job so its new rows are sent again. The main thread never
   reads every climb per job: a first version did, and cost 18-80 ms per ride on a
   desktop CPU with 300-3,000 stored climbs, freezing phones during the rebuild.
@@ -199,7 +211,8 @@ section for the feature you are changing.
   name, for local hills no catalog knows. One row per group in the backed-up store
   `analysis.athleteClimbs` (`analysis-013`, v28): the name, and as path the ascent it was
   named from, resampled every 25 m from foot to top, with that ascent's ridden length.
-  Renaming keeps the path. The catalog port adds these entries (`source: 'athlete'`,
+  Renaming keeps the path. A rebuild or merge can give the group another ID; renaming and
+  removing then find the name through its matched pass. The catalog port adds these entries (`source: 'athlete'`,
   `licence: null`) to the shipped packs, so the same named job matches them on every
   track with the same rules (dense path: at most 10% of checkpoints missed); naming or
   removing a name requeues only named jobs. Climb projections name a climb by a
