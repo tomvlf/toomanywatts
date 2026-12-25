@@ -84,6 +84,7 @@ const pairs: [string, string, number][] = [
 	['--color-on-action', '--color-ok', TEXT],
 	['--color-on-action', '--color-neutral-fill', TEXT],
 	['--color-action-strong', '--color-action-soft', TEXT],
+	['--color-text', '--color-action-soft', TEXT],
 	['--color-ok-strong', '--color-ok-soft', TEXT],
 	['--color-warn-text', '--color-warn-soft', TEXT],
 	['--color-warn-text', '--color-warn-tint', TEXT],

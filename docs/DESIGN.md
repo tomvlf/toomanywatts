@@ -702,6 +702,27 @@ road or a row opens the climb's sheet: the hill as a slider, its numbers, a name
   place looked at stays in memory only: never stored, never in the address.
 - "All numbers" opens the climb's own page, `/climbs/[id]` or `/named-climbs/[id]`. `/named-climbs` leads here.
 
+## Chat: the talk page
+
+`/chat` follows prototype 1 of `docs/prototypes/ai/` ("Chat"), chosen by the owner from five. Where it and the rest of
+this document disagree, this section wins, for this page only.
+
+**Layout.** One thread and one box. An empty chat asks "What's on your mind?" and offers questions that fit the plan and
+the last ride. An answer starts with one large sentence; the rest is plain text. A suggested change is a card with the
+week as bars before and after, and two buttons: change the plan, or no. From 43 rem of page width the athlete's week
+stands beside the thread and shows the suggestion while it is open.
+
+**What differs from the rules above**
+
+- The look: the page has a picture only when a plan is there to draw. The text column stops at 40 rem, for reading.
+
+**What stays the same**
+
+- Nothing is saved before the button, and the card says so by still having buttons. After it: "Changed" with Undo.
+- The card's words, numbers and warnings are the app's own. The model's words are the answer, always plain text.
+- The line under the box says what Mistral gets and opens the disclosure. "Used ..." opens what was sent for that answer.
+- Without a key, without a connection and during a ride there is no box, but one line that says why.
+
 ## The record: the ride cockpit
 
 `/player` follows prototype 7 of `docs/prototypes/ride/` ("Record"), chosen by the owner, the way
@@ -803,7 +824,7 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
 | analysis               | `/activities` (Blocks and rail), `/climbs` (Map and list), `/heatmap` (Watch it grow), `/athlete` (Your body), `/time-machine` (Sunny side); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
 | coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                                      | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
-| ai-chat                | `/chat`, advisor panels                                                                                                                                                             | 7 (advisor label; AI writes audited), 3 (unavailable offline, stated), 5-style disclosure before any request                                                                                  |
+| ai-chat                | `/chat` (Chat)                                                                                                                                                                      | See \"Chat: the talk page\" above; 7 (AI writes audited, only after the button), 3 (unavailable offline, stated), 5-style disclosure before any request                                       |
 | app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                                           | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks

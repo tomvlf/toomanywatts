@@ -1,102 +1,227 @@
 // SPDX-License-Identifier: Apache-2.0
-import { test, expect } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { installCoachClock, seedCoachSeason } from './fixtures/coach-season';
 
 /**
- * Mock the provider gateway module the way composition binds it, so no request ever
- * leaves the browser. The mock echoes the last user message, so sport prefixes and
- * attachments are asserted through what the model would actually receive.
+ * Every test replaces the provider gateway module the way composition binds it, so no request
+ * ever leaves the browser. Everything behind it is real: the tools, the coach's rules, the plan.
+ * `body` is the inside of the gateway's stream; `last` is the question, `done` the tool results.
  */
-const mockGateway = (body: string) => (route: import('@playwright/test').Route) =>
-	route.fulfill({ contentType: 'application/javascript', body });
-
-test('renders streamed gateway chunks as text and shows the disclosure', async ({ page }) => {
-	await page.route(
-		'**/gateways/provider.ts*',
-		mockGateway(
-			`export function providerGateway(){ return { async *stream(messages){ const last = messages[messages.length-1]; yield {ok:true,value:{kind:'text',text:last.content}}; yield {ok:true,value:{kind:'text',text:' Easy <ride>'}}; } }; }`
+async function answers(page: Page, body: string) {
+	await page.route('**/gateways/provider.ts*', (route) =>
+		route.fulfill({
+			contentType: 'application/javascript',
+			body: `
+const text = (text) => ({ ok: true, value: { kind: 'text', text } });
+const call = (id, name, args) => ({ ok: true, value: { kind: 'tool', call: { id, name, arguments: JSON.stringify(args) } } });
+export function providerGateway() {
+	return { async *stream(messages, tools, signal) {
+		const from = messages.findLastIndex((message) => message.role === 'user');
+		const last = messages[from].content;
+		const done = messages.slice(from).filter((message) => message.role === 'tool').map((message) => message.content);
+		${body}
+	} };
+}`
+		})
+	);
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			'tmw.ai.mistral.connection',
+			JSON.stringify({
+				provider: 'mistral',
+				model: 'mistral-small-latest',
+				connectedAt: 1,
+				keyHint: 'fake',
+				key: 'fake'
+			})
 		)
 	);
-	await page.goto('/chat');
-	await expect(page.locator('#chat-disclosure')).toContainText('api.mistral.ai');
-	await page.getByLabel('Sport').selectOption('run');
-	await page.getByLabel('Question').fill('What next?');
-	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	await expect(page.getByRole('status')).toContainText('Run (min/km)');
-	await expect(page.getByRole('status')).toContainText('Easy <ride>');
+}
+
+/**
+ * Moves today's hard ride of the fixture season to tomorrow, its rest day. The coach's own checks
+ * may save the plan in between; like a real model it then reads the plan again.
+ */
+const MOVE = `
+const result = done.at(-1);
+if (!result || result.startsWith('Error: The plan changed')) {
+	yield text('Let me look.');
+	yield call('read' + done.length, 'get_plan_calendar', { from: '2027-02-01', to: '2027-02-07' });
+	return;
+}
+if (result.includes('"weeks"')) {
+	const { plan, today, weeks } = JSON.parse(result);
+	const session = weeks[0].days.find((day) => day.date === today).planned[0];
+	yield call('move' + done.length, 'revise_plan', { planId: plan.planId, expectedRevision: plan.revision, reason: 'Away today.', changes: [{ sessionId: session.sessionId, to: '2027-02-05' }] });
+	return;
+}
+yield text('Ride hard on Friday.\\nYou keep the same time this week.');`;
+
+const ask = async (page: Page, question: string) => {
+	await page.getByLabel('Message').fill(question);
+	await page.getByRole('button', { name: 'Send' }).click();
+};
+/** When the coach saved the plan in between, the card is drawn again and asks once more. */
+async function sayYes(page: Page) {
+	const button = page.getByRole('button', { name: 'Change my plan' });
+	await expect(async () => {
+		if (await button.isVisible()) await button.click();
+		await expect(page.getByText('Changed', { exact: true })).toBeVisible({ timeout: 1000 });
+	}).toPass();
+}
+/** The latest plan in the browser's own database: the day of each session of this week. */
+const planned = (page: Page) =>
+	page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const rows = await new Promise<
+			{ revision: number; weeks: { sessions: { date: string }[] }[] }[]
+		>((resolve, reject) => {
+			const read = db.transaction('coaching.plan').objectStore('coaching.plan').getAll();
+			read.onsuccess = () => resolve(read.result);
+			read.onerror = () => reject(read.error);
+		});
+		db.close();
+		return rows
+			.sort((a, b) => b.revision - a.revision)
+			.slice(0, 1)
+			.flatMap((row) => row.weeks.flatMap((week) => week.sessions.map((item) => item.date)))
+			.filter((date) => date >= '2027-02-01' && date <= '2027-02-07');
+	});
+
+test.describe('with a plan', () => {
+	test.use({ timezoneId: 'UTC' });
+	test.beforeEach(async ({ page }) => {
+		await installCoachClock(page);
+		await seedCoachSeason(page);
+	});
+
+	test('a suggested move is saved only by the button, and Undo puts it back', async ({ page }) => {
+		await answers(page, MOVE);
+		await page.goto('/chat');
+		await expect(page.getByRole('button', { name: 'I can’t train today' })).toBeVisible();
+		await ask(page, 'I cannot train today');
+		await expect(page.getByRole('heading', { name: 'Ride hard on Friday.' })).toBeVisible();
+		await expect(page.getByText('Let me look.')).toHaveCount(0);
+		await expect(page.getByText('Hard ride on Friday', { exact: true })).toBeVisible();
+		await expect(page.getByRole('img', { name: /Thursday free/ }).first()).toBeVisible();
+		const suggested = await planned(page);
+		expect(suggested).toContain('2027-02-04');
+		expect(suggested).not.toContain('2027-02-05');
+
+		await sayYes(page);
+		const after = await planned(page);
+		expect(after).toContain('2027-02-05');
+		expect(after).not.toContain('2027-02-04');
+
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(page.getByText('Put back', { exact: true })).toBeVisible();
+		const back = await planned(page);
+		expect(back).toContain('2027-02-04');
+		expect(back).not.toContain('2027-02-05');
+
+		await page.getByRole('button', { name: /^Used your calendar/ }).click();
+		const sent = page.getByRole('dialog', { name: 'What was sent' });
+		await expect(sent).toContainText('I cannot train today');
+		await expect(sent).toContainText('1 Feb to 7 Feb');
+	});
+
+	test('No leaves the plan alone, and the model hears it', async ({ page }) => {
+		await answers(
+			page,
+			`if (last === 'And now?') { yield text(messages.at(-2).content); return; } ${MOVE}`
+		);
+		await page.goto('/chat');
+		await ask(page, 'I cannot train today');
+		await page.getByRole('button', { name: 'No', exact: true }).click();
+		await expect(page.getByText('Nothing changed', { exact: true })).toBeVisible();
+		const after = await planned(page);
+		expect(after).toContain('2027-02-04');
+		expect(after).not.toContain('2027-02-05');
+		await ask(page, 'And now?');
+		await expect(page.getByText(/The athlete refused this change/).first()).toBeAttached();
+	});
+
+	test('a question can be about one ride, which is sent with that question only', async ({
+		page
+	}) => {
+		await answers(
+			page,
+			`yield text(last.startsWith('Attached activity') ? 'About the ride.' : last);`
+		);
+		await page.goto('/chat');
+		await page.getByRole('button', { name: 'Add a ride or workout' }).click();
+		await page
+			.getByRole('dialog', { name: 'Talk about' })
+			.getByRole('button', { name: /ride/i })
+			.first()
+			.click();
+		await expect(page.getByRole('button', { name: /^Remove / })).toBeVisible();
+		await page.getByRole('button', { name: 'How did it go?' }).click();
+		await expect(page.getByRole('heading', { name: 'About the ride.' })).toBeVisible();
+		await ask(page, 'And in general?');
+		await expect(page.getByRole('heading', { name: 'And in general?' })).toBeVisible();
+	});
+
+	test('opens with two rides on one day, each to talk about', async ({ page }) => {
+		await answers(page, `yield text('Yes.');`);
+		await page.evaluate(async () => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const store = db
+				.transaction('analysis.recordings', 'readwrite')
+				.objectStore('analysis.recordings');
+			const rows = await new Promise<{ id: string; recordedAt: number }[]>((resolve, reject) => {
+				const read = store.getAll();
+				read.onsuccess = () => resolve(read.result);
+				read.onerror = () => reject(read.error);
+			});
+			const latest = rows.sort((a, b) => b.recordedAt - a.recordedAt)[0]!;
+			await new Promise<void>((resolve, reject) => {
+				store.put({ ...latest, id: 'second-ride', recordedAt: latest.recordedAt - 3_600_000 });
+				store.transaction.oncomplete = () => resolve();
+				store.transaction.onerror = () => reject(store.transaction.error);
+			});
+			db.close();
+		});
+		await page.goto('/chat');
+		await expect(page.getByLabel('Message')).toBeVisible();
+		await page.getByRole('button', { name: 'Add a ride or workout' }).click();
+		const list = page.getByRole('dialog', { name: 'Talk about' });
+		await expect(list.getByRole('button', { name: /^Tuesday’s ride/ })).toHaveCount(2);
+	});
+
+	test('fits a small phone and shows the week beside the chat on a wide screen', async ({
+		page
+	}) => {
+		await answers(page, MOVE);
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.goto('/chat');
+		await ask(page, 'I cannot train today');
+		const button = page.getByRole('button', { name: 'Change my plan' });
+		await expect(button).toBeVisible();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+		await expect(page.getByLabel('Your week').first()).toBeHidden();
+		await page.setViewportSize({ width: 1392, height: 850 });
+		const side = page.getByRole('complementary', { name: 'Your week' });
+		await expect(side.getByText('If you say yes')).toBeVisible();
+		await sayYes(page);
+		await expect(side.getByText('This week')).toBeVisible();
+	});
 });
 
-test('All sports names every registered sport, each with its own unit', async ({ page }) => {
-	await page.route(
-		'**/gateways/provider.ts*',
-		mockGateway(
-			`export function providerGateway(){ return { async *stream(messages){ const last = messages[messages.length-1]; yield {ok:true,value:{kind:'text',text:last.content}}; } }; }`
-		)
-	);
-	await page.goto('/chat');
-	await page.getByLabel('Sport').selectOption('all');
-	await page.getByLabel('Question').fill('How was my week?');
-	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	await expect(page.getByRole('status')).toContainText(
-		'Sport: Ride (W), Run (min/km). Keep thresholds separate.'
-	);
-});
-
-test('an unreadable attachment is reported, never replaced with a guess', async ({ page }) => {
-	await page.route(
-		'**/gateways/provider.ts*',
-		mockGateway(
-			`export function providerGateway(){ return { async *stream(){ yield {ok:true,value:{kind:'text',text:'should not arrive'}}; } }; }`
-		)
-	);
-	await page.goto('/chat');
-	await page.getByLabel('Attach').selectOption('workout');
-	await page.getByLabel('workout ID').fill('no-such-workout');
-	await page.getByLabel('Question').fill('What is this?');
-	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	await expect(page.locator('.error')).toContainText('Workout not found.');
-	await expect(page.getByRole('status')).not.toContainText('should not arrive');
-});
-
-test('a tool call runs locally and shows as an activity line before the answer', async ({
-	page
-}) => {
-	await page.route(
-		'**/gateways/provider.ts*',
-		mockGateway(
-			`let round = 0; export function providerGateway(){ return { async *stream(messages){ if (++round === 1) { yield {ok:true,value:{kind:'tool',call:{id:'c1',name:'get_planning_history',arguments:'{}'}}}; } else { yield {ok:true,value:{kind:'text',text:'Steady week.'}}; } } }; }`
-		)
-	);
-	await page.goto('/chat');
-	await page.getByLabel('Question').fill('How was my week?');
-	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	await expect(page.locator('.tool')).toContainText('Read training history.');
-	await expect(page.getByRole('status')).toContainText('Steady week.');
-});
-
-test('a refused plan write is reported as a failed tool line, never as success', async ({
-	page
-}) => {
-	await page.route(
-		'**/gateways/provider.ts*',
-		mockGateway(
-			`let round = 0; export function providerGateway(){ return { async *stream(messages){ if (++round === 1) { yield {ok:true,value:{kind:'tool',call:{id:'c1',name:'revise_plan',arguments:'{"planId":"no-such-plan","expectedRevision":0,"changes":[{"sessionId":"s1","workoutId":"w1"}],"reason":"test"}'}}}; } else { yield {ok:true,value:{kind:'text',text:'I could not change that plan.'}}; } } }; }`
-		)
-	);
-	await page.goto('/chat');
-	await page.getByLabel('Question').fill('Make Tuesday harder.');
-	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	await expect(page.locator('.tool')).toContainText('Could not revise the plan.');
-	await expect(page.getByRole('status')).toContainText('I could not change that plan.');
-});
-
-test('a create_plan tool call runs through the real coaching command', async ({ page }) => {
-	const today = new Date();
-	const iso = (date: Date) => date.toISOString().slice(0, 10);
-	const goal = new Date(today.getTime() + 180 * 24 * 60 * 60 * 1000);
-	const args = JSON.stringify({
+test('a new plan is made only after the button', async ({ page }) => {
+	const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+	const args = {
 		planningMode: 'legacy',
-		goal: { name: 'Spring gran fondo', date: iso(goal), priority: 'B' },
-		startDate: iso(today),
+		goal: { name: 'Spring gran fondo', date: iso(180), priority: 'B' },
+		startDate: iso(0),
 		availability: [
 			{ weekday: 2, minutes: 90 },
 			{ weekday: 4, minutes: 90 },
@@ -104,17 +229,92 @@ test('a create_plan tool call runs through the real coaching command', async ({ 
 		],
 		periodization: 'linear',
 		reason: 'The athlete asked for a plan.'
-	});
-	await page.route(
-		'**/gateways/provider.ts*',
-		mockGateway(
-			`let round = 0; export function providerGateway(){ return { async *stream(messages){ if (++round === 1) { yield {ok:true,value:{kind:'tool',call:{id:'c1',name:'create_plan',arguments:${JSON.stringify(args)}}}}; } else { yield {ok:true,value:{kind:'text',text:'Your plan is ready.'}}; } } }; }`
-		)
+	};
+	await answers(
+		page,
+		`if (!done.length) yield call('c1', 'create_plan', ${JSON.stringify(args)}); else yield text('Here is a plan.');`
 	);
 	await page.goto('/chat');
-	await page.getByLabel('Question').fill('Plan my spring.');
-	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	// The real GeneratePlan runs against the empty browser history: easy-only, low confidence.
-	await expect(page.locator('.tool')).toContainText('Created a plan.');
-	await expect(page.getByRole('status')).toContainText('Your plan is ready.');
+	await ask(page, 'Plan my spring.');
+	await expect(page.getByText('Spring gran fondo', { exact: true })).toBeVisible();
+	expect(await planned(page)).toEqual([]);
+	await page.getByRole('button', { name: 'Make this plan' }).click();
+	await page.getByRole('link', { name: 'Open Coach' }).click();
+	await expect(page.getByRole('heading', { name: 'Spring gran fondo' })).toBeVisible();
+});
+
+test('an impossible change goes back to the model and offers no button', async ({ page }) => {
+	await answers(
+		page,
+		`if (!done.length) yield call('c1', 'revise_plan', { planId: 'no-such-plan', expectedRevision: 0, changes: [{ sessionId: 's1', skip: true }], reason: 'test' }); else yield text(done[0]);`
+	);
+	await page.goto('/chat');
+	await ask(page, 'Skip Tuesday.');
+	await expect(page.getByRole('heading', { name: /Error: Plan no-such-plan/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Change my plan' })).toHaveCount(0);
+});
+
+test('shows HTML as text, keeps the chat on this device and can delete it', async ({ page }) => {
+	await answers(page, `yield text('Yes.\\n'); yield text('Easy <b>ride</b> **now**.');`);
+	await page.goto('/chat');
+	await ask(page, 'Am I getting fitter?');
+	await expect(page.getByText('Easy <b>ride</b> now.', { exact: true })).toBeVisible();
+	expect(page.url()).toMatch(/\/chat$/);
+
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
+	await page.getByRole('button', { name: 'Earlier chats' }).click();
+	const earlier = page.getByRole('dialog', { name: 'Earlier' });
+	await earlier.getByRole('button', { name: /^Am I getting fitter\?/ }).click();
+	await expect(page.getByRole('heading', { name: 'Yes.' })).toBeVisible();
+	await page.getByRole('button', { name: 'Earlier chats' }).click();
+	await earlier.getByRole('button', { name: 'Delete Am I getting fitter?' }).click();
+	await expect(earlier.getByText('No chats yet')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
+});
+
+test('says what failed, asks again and can be stopped', async ({ page }) => {
+	await answers(
+		page,
+		`if (last === 'Wait') { yield text('One moment'); await new Promise((stop) => signal.addEventListener('abort', stop)); return; }
+globalThis.tries = (globalThis.tries ?? 0) + 1;
+if (globalThis.tries === 1) yield { ok: false, error: 'Mistral is limiting requests.' }; else yield text('Yes.');`
+	);
+	await page.goto('/chat');
+	await ask(page, 'Am I getting fitter?');
+	await expect(page.getByRole('alert').getByText('Mistral is limiting requests.')).toBeVisible();
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByRole('heading', { name: 'Yes.' })).toBeVisible();
+	await ask(page, 'Wait');
+	await expect(page.getByRole('heading', { name: 'One moment' })).toBeVisible();
+	await page.getByRole('button', { name: 'Stop' }).click();
+	await expect(page.getByText('Stopped', { exact: true }).first()).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+});
+
+test('without a key or a connection there is no box, only the way to get one', async ({
+	page,
+	context
+}) => {
+	await page.goto('/chat');
+	await expect(page.getByText('Connect Mistral to ask')).toBeVisible();
+	await expect(page.getByLabel('Message')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Connect' }).click();
+	const connect = page.getByRole('dialog', { name: 'Connect Mistral' });
+	await expect(connect.getByLabel('API key')).toBeVisible();
+	await expect(connect).toContainText('api.mistral.ai');
+	await page.keyboard.press('Escape');
+
+	await answers(page, `yield text('Yes.');`);
+	await page.reload();
+	await expect(page.getByLabel('Message')).toBeVisible();
+	await context.setOffline(true);
+	await expect(page.getByText('No connection')).toBeVisible();
+	await context.setOffline(false);
+	await expect(page.getByLabel('Message')).toBeVisible();
+	await page.getByRole('button', { name: /Mistral gets this chat/ }).click();
+	await expect(page.getByRole('dialog', { name: 'What goes to Mistral' })).toContainText(
+		'nothing is saved until you press the button'
+	);
 });

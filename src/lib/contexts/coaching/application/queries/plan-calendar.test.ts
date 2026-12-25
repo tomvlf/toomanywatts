@@ -111,6 +111,7 @@ it('lays planned sessions, done activities and the goal on their days with week 
 	if (!result.ok) return;
 	const { weeks, today, goal, planId, firstDay, lastDay } = result.value;
 	expect([planId, today, goal?.name]).toEqual(['plan-1', '2026-12-16', 'Spring classic']);
+	expect(result.value.revision).toBe(1);
 	expect([firstDay, lastDay]).toEqual(['2026-12-14', '2026-12-20']);
 	expect(weeks).toHaveLength(1);
 	const [week] = weeks;

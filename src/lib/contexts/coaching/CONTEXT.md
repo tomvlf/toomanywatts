@@ -29,7 +29,7 @@ No workout steps or foreign aggregates are stored in a plan.
 ## Use-case reference
 
 The implemented use cases and queries are specified in [REFERENCE.md](./REFERENCE.md):
-GeneratePlan (with the AI advisor's bound `RevisePlan` write), ChangePlanByHand,
+GeneratePlan (with the AI advisor's bound `RevisePlan` write), PreviewRevision, UndoRevision, ChangePlanByHand,
 SuggestAvailability,
 PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCalendar,
 ReadActivityWeek (the week and planned session of one activity),

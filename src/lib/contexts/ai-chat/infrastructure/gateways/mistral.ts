@@ -47,6 +47,7 @@ export async function request(
 	// The base carries a path, so nothing appended to it can change the host.
 	const url = `${MISTRAL_API}${path}`;
 	if (!deps.online()) return err('Mistral is unavailable offline.');
+	const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 	let response: Response;
 	try {
 		response = await deps.fetch(url, {
@@ -60,7 +61,9 @@ export async function request(
 			redirect: 'error',
 			cache: 'no-store',
 			referrerPolicy: 'no-referrer',
-			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+			// Where the browser cannot join two signals, a stopped answer is simply no longer read.
+			signal:
+				init.signal && 'any' in AbortSignal ? AbortSignal.any([init.signal, timeout]) : timeout
 		});
 	} catch (cause) {
 		if (cause instanceof DOMException && cause.name === 'TimeoutError')
@@ -195,6 +198,8 @@ async function* readStream(response: Response): AsyncIterable<Result<GatewayEven
 	} catch {
 		yield err('Mistral stopped mid-reply. The partial answer above is all that arrived.');
 	} finally {
+		// A stopped or broken answer must not keep downloading. Not awaited: nothing waits for it.
+		reader.cancel().catch(() => {});
 		reader.releaseLock();
 	}
 }
@@ -210,7 +215,7 @@ export function mistralToolGateway(
 	deps: MistralDeps = browser
 ): ToolGateway {
 	return {
-		async *stream(messages, tools) {
+		async *stream(messages, tools, signal) {
 			const body = {
 				model: connection.model,
 				messages: messages.map(toWire),
@@ -234,7 +239,8 @@ export function mistralToolGateway(
 			const response = await request(deps, connection.key, '/chat/completions', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-				body: encoded
+				body: encoded,
+				signal
 			});
 			if (!response.ok) {
 				yield response;

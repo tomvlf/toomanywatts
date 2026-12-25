@@ -14,12 +14,15 @@
 		readConnection,
 		connect,
 		chooseModel,
-		disconnect
+		disconnect,
+		onconnect
 	}: {
 		readConnection: () => Promise<Result<AiConnection | null>>;
 		connect: (key: string, model: string) => Promise<Result<AiConnection>>;
 		chooseModel: (model: string) => Promise<Result<AiConnection>>;
 		disconnect: () => Promise<Result<void>>;
+		/** Called once a key works and is saved. */
+		onconnect?: () => void;
 	} = $props();
 
 	let connection = $state<AiConnection | null>(null);
@@ -61,6 +64,7 @@
 		key = '';
 		connection = result.value;
 		status = `Connected to Mistral with model ${result.value.model}.`;
+		onconnect?.();
 	}
 
 	async function saveModel() {
@@ -86,7 +90,7 @@
 			return;
 		}
 		connection = null;
-		status = 'Disconnected. The key is gone from this browser; chats are not saved.';
+		status = 'Disconnected. The key is gone from this browser. Your chats stay on this device.';
 	}
 </script>
 

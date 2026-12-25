@@ -68,6 +68,8 @@ export type PlanCalendarWeek = Readonly<{
 /** The plan calendar for the Calendar page: its weeks, planned beside done. */
 export type PlanCalendarDto = Readonly<{
 	planId: ID | null;
+	/** The plan's revision: a change names the one it was based on. Null without a plan. */
+	revision: number | null;
 	goal: GoalEvent | null;
 	/** The plan's own day, the same day its recommendation uses. */
 	today: string;
@@ -198,6 +200,7 @@ export const GetPlanCalendar =
 		const today = day?.ok ? day.value : toDay(now);
 		return ok({
 			planId: latest.value?.id ?? null,
+			revision: latest.value?.revision ?? null,
 			goal: latest.value?.goal ?? null,
 			today,
 			firstDay: latest.value?.weeks[0]?.startDate ?? null,

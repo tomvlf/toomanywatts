@@ -47,6 +47,7 @@ const reader = (saved: Plan | null, activities: DoneActivity[], today = '2026-12
 		async (from, to) =>
 			ok({
 				planId: saved?.id ?? null,
+				revision: saved?.revision ?? null,
 				goal: null,
 				today,
 				firstDay: null,

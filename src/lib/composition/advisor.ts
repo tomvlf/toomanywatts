@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createPlanFromAi } from './ai-plan-command';
-import type {
-	AskOptions,
-	CreatePlanCommand,
-	RevisePlanCommand
-} from '../contexts/ai-chat/domain/model';
+import type { AskOptions, CreatePlanCommand } from '../contexts/ai-chat/domain/model';
+import type { ChatRepository } from '../contexts/ai-chat/domain/ports';
+import { ok, type Result } from '../shared-kernel/types';
 import { providerGateway } from '../contexts/ai-chat/infrastructure/gateways/provider';
 import { localAiKeyStore } from '../contexts/ai-chat/infrastructure/repositories/ai-key.local';
 import type { AdvisorApp, AiChatApp } from '../contexts/ai-chat/module';
@@ -24,51 +22,123 @@ const advisorGateway = () =>
 		riding: rideInProgress,
 		store: localAiKeyStore()
 	});
-/** The tool-enabled advisor, loaded only by the chat page; tools read through public queries. */
+/** The chat page's advisor; tools read through public queries, and only `accept` writes. */
 export const advisor = loadOnce<AdvisorApp>(() =>
-	Promise.all([import('../contexts/ai-chat/module'), application()]).then(([mod, app]) =>
-		mod.advisor({
+	Promise.all([
+		import('../contexts/ai-chat/module'),
+		import('../contexts/coaching/application/queries/advisor-calendar'),
+		import('../contexts/workouts/application/queries/nearest-workouts'),
+		application()
+	]).then(([mod, { advisorCalendar, weekdayOf }, { nearestWorkouts }, app]) => {
+		const today = () => localDay(clock.now());
+		const planCalendar = async (from: string, to: string) => {
+			const read = await app.planCalendar(from, to);
+			return read.ok ? ok(advisorCalendar(read.value)) : read;
+		};
+		return mod.advisor({
 			gateway: advisorGateway(),
 			riding: rideInProgress,
+			today: () => ({ today: today(), weekday: weekdayOf(today()) }),
 			inspect: {
-				planCalendar: (from, to) => app.planCalendar(from, to),
-				workoutCatalog: (sport) => app.listCatalog({ sport }),
+				planCalendar,
+				workouts: async (sport, wish) => {
+					const read = await app.listCatalog({ sport });
+					return read.ok ? ok(nearestWorkouts(read.value.items, wish)) : read;
+				},
+				goalTemplates: async () =>
+					ok(app.goalTemplates().map(({ id, name, sport }) => ({ id, name, sport }))),
 				activityDetail: (id) => app.activityDetail(id),
 				planningHistory: () => app.readPlanningEvidence()
 			},
 			attachment: {
 				getWorkout: (id) => app.get(id),
 				activityDetail: (id) => app.activityDetail(id),
-				planCalendar: (from, to) => app.planCalendar(from, to),
-				today: () => localDay(clock.now())
+				planCalendar,
+				today
 			},
 			commands: {
+				previewCreate: (command) => previewPlanFromAi(command),
+				/** The model needs to know what would change, not the whole weeks around it. */
+				async previewRevise(command) {
+					const preview = await app.previewRevision(command);
+					if (!preview.ok) return preview;
+					const { sessions, overridden } = preview.value;
+					const facts = ({ date, session }: (typeof sessions)[number]['from']) => ({
+						date,
+						weekday: weekdayOf(date),
+						kind: session.kind,
+						minutes: session.minutes,
+						skipped: session.skipped
+					});
+					return ok({
+						sessions: sessions.map(({ id, from, to }) => ({
+							sessionId: id,
+							from: facts(from),
+							to: facts(to)
+						})),
+						coachRulesItGoesPast: overridden
+					});
+				},
 				/** Creation dispatches on the explicit planning mode and rereads fresh history. */
-				createPlan: (command: CreatePlanCommand, toolCallId: string, model: string) =>
+				createPlan: (command, toolCallId, model) =>
 					createPlanFromAi(command, toolCallId, model, {
 						generatePlan: (input) => app.generatePlan(input),
 						createGoalPlan: (input) => app.createGoalPlan(input)
 					}),
-				revisePlan: (command: RevisePlanCommand, toolCallId: string, model: string) =>
-					app.revisePlanByAi({
-						planId: command.planId,
-						expectedRevision: command.expectedRevision,
-						changes: command.changes,
-						reason: command.reason,
+				async revisePlan({ planId, expectedRevision, changes, reason }, toolCallId, model) {
+					const revised = await app.revisePlanByAi({
+						planId,
+						expectedRevision,
+						changes,
+						reason,
 						source: { kind: 'ai', model, toolCallId }
-					})
+					});
+					if (!revised.ok) return revised;
+					const { undo } = revised.value;
+					return ok(undo && (() => app.undoRevision(undo)));
+				}
 			},
 			model: () => {
 				const read = localAiKeyStore().read();
 				return read.ok && read.value ? read.value.model : 'unknown';
 			}
-		})
-	)
+		});
+	})
 );
-/** One explicit question to the advisor; every request is user-initiated from the chat UI. */
+
+/** The size of the plan a request would make. Nothing is saved. */
+export async function previewPlanFromAi(
+	command: CreatePlanCommand
+): Promise<Result<Readonly<{ weeks: number; biggestWeekMinutes: number }>>> {
+	const app = await application();
+	// The mapping is the one a save uses, so both see the same request.
+	const made = await createPlanFromAi(command, 'preview', 'preview', {
+		generatePlan: async (input) => {
+			const history = await app.readPlanningEvidence();
+			return history.ok ? app.previewPlan(input, history.value) : history;
+		},
+		createGoalPlan: (input) => app.previewGoalPlan(input)
+	});
+	if (!made.ok) return made;
+	const { weeks } = made.value;
+	return ok({
+		weeks: weeks.length,
+		biggestWeekMinutes: Math.max(0, ...weeks.map((week) => week.scheduledMinutes))
+	});
+}
+
+/** One explicit question to the advisor; every request is user-initiated from the chat page. */
 export async function* ask(question: string, options: AskOptions = {}) {
 	yield* (await advisor()).ask(question, options);
 }
+
+/** The chats kept on this device. */
+export const chats = loadOnce<ChatRepository>(() =>
+	Promise.all([
+		import('../contexts/ai-chat/infrastructure/repositories/conversations.idb'),
+		import('../contexts/persistence/infrastructure/database')
+	]).then(([mod, db]) => mod.chatRepository(db.recordStore('ai-chat.conversations')))
+);
 /** AI advisor settings, loaded only by the pages that offer them. */
 export const ai = loadOnce<AiChatApp>(() =>
 	Promise.all([

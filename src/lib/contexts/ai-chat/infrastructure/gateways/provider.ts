@@ -15,7 +15,7 @@ export type ProviderDeps = MistralDeps & Readonly<{ riding: RideInProgress; stor
  */
 export function providerGateway(deps: ProviderDeps): ToolGateway {
 	return {
-		async *stream(messages, tools) {
+		async *stream(messages, tools, signal) {
 			if (deps.riding()) {
 				yield err('AI is unavailable during a ride.');
 				return;
@@ -30,7 +30,7 @@ export function providerGateway(deps: ProviderDeps): ToolGateway {
 				return;
 			}
 			const { mistralToolGateway } = await import('./mistral');
-			yield* mistralToolGateway(stored.value, deps).stream(messages, tools);
+			yield* mistralToolGateway(stored.value, deps).stream(messages, tools, signal);
 		}
 	};
 }

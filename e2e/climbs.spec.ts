@@ -4,7 +4,14 @@ import { expect, test, type Page } from '@playwright/test';
 /** Seed saved tracks plus optional separate per-recording samples after the app opened tmw. */
 async function seedClimbRides(
 	page: Page,
-	rides: readonly { id: string; recordingId: string; startAt: number; power: number }[]
+	rides: readonly {
+		id: string;
+		recordingId: string;
+		startAt: number;
+		power: number;
+		/** Another hill than the 5 km at 6% on the meridian. */
+		hill?: { lng: number; lengthM: number; grade: number };
+	}[]
 ) {
 	await page.evaluate(async (seed) => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -13,17 +20,19 @@ async function seedClimbRides(
 			open.onerror = () => reject(open.error);
 		});
 		for (const ride of seed) {
+			const { lng, lengthM, grade } = ride.hill ?? { lng: 0, lengthM: 5000, grade: 6 };
 			const points = Array.from({ length: 561 }, (_, i) => {
 				const distanceM = i * 10;
 				return {
 					lat: distanceM / ((Math.PI * 6_371_000) / 180),
-					lng: 0,
+					lng,
 					at: ride.startAt + i * 1000,
-					elevation: distanceM <= 300 ? 100 : 100 + Math.min(distanceM - 300, 5000) * 0.06,
+					elevation:
+						distanceM <= 300 ? 100 : 100 + (Math.min(distanceM - 300, lengthM) * grade) / 100,
 					accuracy: 5,
 					speedMps: 10,
 					paused: false,
-					grade: distanceM > 300 && distanceM <= 5300 ? 6 : 0
+					grade: distanceM > 300 && distanceM <= 300 + lengthM ? grade : 0
 				};
 			});
 			await new Promise<void>((resolve, reject) => {
@@ -179,6 +188,46 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
 });
 
+test('the list holds only climbs of one’s own, in the chosen order', async ({ page }) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/climbs');
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
+	const long = { recordingId: 'recording-a', power: 200 };
+	const steep = { lng: 0.05, lengthM: 2500, grade: 9 };
+	await seedClimbRides(page, [
+		{ ...long, id: 'climb-ride-a', startAt: 1_700_000_000_000 },
+		{ ...long, id: 'climb-ride-b', recordingId: 'recording-b', startAt: 1_700_100_000_000 },
+		{
+			id: 'climb-ride-c',
+			recordingId: 'recording-c',
+			startAt: 1_700_200_000_000,
+			power: 220,
+			hill: steep
+		}
+	]);
+	await page.reload();
+	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('listitem');
+	await expect(rows).toHaveCount(2, { timeout: 30_000 });
+	await page.getByRole('button', { name: 'Everywhere' }).click();
+	// The map holds thousands, the list still the two.
+	await expect(page.getByText(/^2 of \d,[\d]+ ridden$/)).toBeVisible();
+	await expect(rows).toHaveCount(2);
+	const order = page
+		.getByRole('region', { name: 'Climbs on the map' })
+		.getByRole('combobox', { name: 'Order' });
+	await expect(order).toHaveValue('often');
+	await expect(rows.first()).toContainText('4.9 km');
+	await order.selectOption('Steepest');
+	await expect(rows.last()).toContainText('4.9 km');
+	// A place without climbs of one's own has an empty list; the order stays for the next.
+	await page.getByRole('button', { name: 'Ardennes', exact: true }).click();
+	await expect(rows).toHaveCount(0);
+	await expect(order).toHaveCount(0);
+	await page.getByRole('button', { name: 'Everywhere' }).click();
+	await expect(order).toHaveValue('steep');
+});
+
 test('climb route lazy chunks stay under the 200 KB gzip slice check', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	const bodies: Buffer[] = [];
@@ -224,6 +273,11 @@ test('places, search and one climb: Back undoes one step at a time', async ({ pa
 	await page.getByRole('button', { name: 'Zoom out' }).click();
 	await expect(place).toHaveAttribute('aria-pressed', 'false');
 	await expect(title).toHaveText(/climbs? here$/);
+
+	// The list holds only climbs of one's own; the map still counts the others.
+	await expect(
+		page.getByRole('list', { name: 'Climbs on the map' }).getByRole('listitem')
+	).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Search climbs' }).click();
 	const all = page.getByRole('dialog', { name: 'All climbs' });

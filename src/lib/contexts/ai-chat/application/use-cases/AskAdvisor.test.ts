@@ -2,8 +2,8 @@
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { scriptedToolGateway, type ToolHandler } from '../../domain/ports';
-import type { AskOptions, ChatMessage, ToolSchema } from '../../domain/model';
-import { AskAdvisor, DEFAULT_SYSTEM_PROMPT, MAX_TOOL_ROUNDS } from './AskAdvisor';
+import type { AskOptions, ChatMessage, Proposal, ToolSchema } from '../../domain/model';
+import { AskAdvisor, MAX_TOOL_ROUNDS } from './AskAdvisor';
 
 const tools: readonly ToolSchema[] = [
 	{
@@ -19,9 +19,9 @@ function deps(overrides: Partial<Parameters<typeof AskAdvisor>[0]> = {}) {
 	const calls: { messages: readonly ChatMessage[]; tools: readonly ToolSchema[] }[] = [];
 	const inner = overrides.gateway ?? scriptedToolGateway([]);
 	const recording: Gateway = {
-		async *stream(messages, tools) {
+		async *stream(messages, tools, signal) {
 			calls.push({ messages: [...messages], tools });
-			yield* inner.stream(messages, tools);
+			yield* inner.stream(messages, tools, signal);
 		}
 	};
 	const rest = { ...overrides };
@@ -34,6 +34,7 @@ function deps(overrides: Partial<Parameters<typeof AskAdvisor>[0]> = {}) {
 			handlers: {} as Record<string, ToolHandler>,
 			riding: () => false,
 			readAttachment: async () => err('no attachment reader'),
+			systemPrompt: () => 'You advise.',
 			...rest
 		}
 	};
@@ -55,14 +56,6 @@ it('refuses during a ride before any gateway call', async () => {
 	expect(calls).toHaveLength(0);
 });
 
-it('rejects an invalid sport before any gateway call', async () => {
-	const { deps: d, calls } = deps();
-	expect(await collect(AskAdvisor(d), 'Why?', { sports: ['unknown'] })).toEqual([
-		err('Unsupported sport: unknown')
-	]);
-	expect(calls).toHaveLength(0);
-});
-
 it('streams text deltas and ends when the model asks for no tools', async () => {
 	const { deps: d, calls } = deps({
 		gateway: scriptedToolGateway([
@@ -76,15 +69,9 @@ it('streams text deltas and ends when the model asks for no tools', async () => 
 	]);
 	expect(calls).toHaveLength(1);
 	const first = calls[0].messages;
-	expect(first[0]).toEqual({ role: 'system', content: DEFAULT_SYSTEM_PROMPT });
+	expect(first[0]).toEqual({ role: 'system', content: 'You advise.' });
 	expect(first.at(-1)).toEqual({ role: 'user', content: 'Why?' });
 	expect(calls[0].tools).toEqual(tools);
-});
-
-it('adds the sport prefix to the user message', async () => {
-	const { deps: d, calls } = deps({ gateway: scriptedToolGateway([]) });
-	await collect(AskAdvisor(d), 'Why?', { sports: ['ride'] });
-	expect(calls[0].messages.at(-1)?.content).toContain('Sport: Ride (W)');
 });
 
 it('reads an attachment, sends it, and reports an unreadable one', async () => {
@@ -124,11 +111,11 @@ it('runs a tool call locally, sends the result back and streams the final answer
 	const seen: string[] = [];
 	const handler: ToolHandler = async (args) => {
 		seen.push(args);
-		return ok('{"weeks":[]}');
+		return ok({ content: '{"weeks":[]}', sent: { name: 'Your calendar' } });
 	};
 	const { deps: d } = deps({ gateway, handlers: { get_plan_calendar: handler } });
 	expect(await collect(AskAdvisor(d))).toEqual([
-		ok({ kind: 'tool', name: 'get_plan_calendar', ok: true }),
+		ok({ kind: 'tool', name: 'get_plan_calendar', ok: true, sent: { name: 'Your calendar' } }),
 		ok({ kind: 'text', text: 'Your week looks steady.' })
 	]);
 	expect(seen).toEqual(['{"from":"2026-01-01","to":"2026-01-07"}']);
@@ -189,7 +176,7 @@ it('stops after too many tool rounds', async () => {
 	};
 	const { deps: d } = deps({
 		gateway,
-		handlers: { get_plan_calendar: async () => ok('{}') },
+		handlers: { get_plan_calendar: async () => ok({ content: '{}' }) },
 		maxRounds: MAX_TOOL_ROUNDS
 	});
 	const parts = await collect(AskAdvisor(d));
@@ -225,7 +212,7 @@ it('passes the tool call to the handler', async () => {
 		handlers: {
 			get_plan_calendar: async (_args, call) => {
 				seen.push(call);
-				return ok('{}');
+				return ok({ content: '{}' });
 			}
 		}
 	});
@@ -249,11 +236,13 @@ it('caps write tools per question and stops the turn', async () => {
 	const { deps: d } = deps({
 		gateway,
 		tools: writeTools,
-		handlers: { revise_plan: async () => ok('{}') },
+		handlers: { revise_plan: async () => ok({ content: '{}' }) },
 		maxWrites: 2
 	});
 	const parts = await collect(AskAdvisor(d));
-	expect(parts.at(-1)).toEqual(err('The advisor stopped: too many plan changes in one question.'));
+	expect(parts.at(-1)).toEqual(
+		err('The advisor stopped: too many plan suggestions in one question.')
+	);
 	expect(parts.filter((p) => p.ok && p.value.kind === 'tool')).toHaveLength(2);
 });
 
@@ -271,9 +260,85 @@ it('does not count read-only tools toward the write cap', async () => {
 	};
 	const { deps: d } = deps({
 		gateway,
-		handlers: { get_plan_calendar: async () => ok('{}') },
+		handlers: { get_plan_calendar: async () => ok({ content: '{}' }) },
 		maxWrites: 1
 	});
 	const parts = await collect(AskAdvisor(d));
 	expect(parts.at(-1)).toEqual(ok({ kind: 'text', text: 'done' }));
+});
+
+it('hands a suggestion to the athlete and tells the model it is not saved', async () => {
+	const proposal: Proposal = {
+		kind: 'revise',
+		id: 'c1',
+		model: 'm',
+		command: {
+			planId: 'p',
+			expectedRevision: 1,
+			changes: [{ sessionId: 's', skip: true }],
+			reason: 'r'
+		}
+	};
+	const rounds: ChatMessage[][] = [];
+	const gateway: Gateway = {
+		async *stream(messages) {
+			rounds.push([...messages]);
+			if (rounds.length === 1)
+				yield ok({ kind: 'tool', call: { id: 'c1', name: 'revise_plan', arguments: '{}' } });
+			else yield ok({ kind: 'text', text: 'Rest on Thursday.' });
+		}
+	};
+	const { deps: d } = deps({
+		gateway,
+		handlers: { revise_plan: async () => ok({ content: 'Suggested, not saved.', proposal }) }
+	});
+	expect(await collect(AskAdvisor(d))).toEqual([
+		ok({ kind: 'tool', name: 'revise_plan', ok: true }),
+		ok({ kind: 'proposal', proposal }),
+		ok({ kind: 'text', text: 'Rest on Thursday.' })
+	]);
+	expect(rounds[1]!.at(-1)?.content).toBe('Suggested, not saved.');
+});
+
+it('sends the earlier messages of this chat before the question', async () => {
+	const { deps: d, calls } = deps();
+	await collect(AskAdvisor(d), 'And tomorrow?', {
+		history: [
+			{ role: 'user', content: 'My legs are tired' },
+			{ role: 'assistant', content: 'Ride easy today.' }
+		]
+	});
+	expect(calls[0]!.messages.map((message) => message.content)).toEqual([
+		'You advise.',
+		'My legs are tired',
+		'Ride easy today.',
+		'And tomorrow?'
+	]);
+});
+
+it('stops at once: no more text, no tool runs and no next request', async () => {
+	const stop = new AbortController();
+	let ran = 0;
+	const gateway: Gateway = {
+		async *stream(_messages, _tools, signal) {
+			expect(signal).toBe(stop.signal);
+			yield ok({ kind: 'text', text: 'One ' });
+			yield ok({ kind: 'tool', call: { id: 'c1', name: 'get_plan_calendar', arguments: '{}' } });
+			stop.abort();
+			yield err('Mistral stopped mid-reply.');
+		}
+	};
+	const { deps: d, calls } = deps({
+		gateway,
+		handlers: {
+			get_plan_calendar: async () => {
+				ran++;
+				return ok({ content: '{}' });
+			}
+		}
+	});
+	expect(await collect(AskAdvisor(d), 'Why?', { signal: stop.signal })).toEqual([
+		ok({ kind: 'text', text: 'One ' })
+	]);
+	expect([ran, calls.length]).toEqual([0, 1]);
 });

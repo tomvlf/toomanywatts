@@ -15,7 +15,9 @@ import {
 	ConnectAiProvider,
 	DisconnectAiProvider
 } from './application/use-cases/ConnectAiProvider';
-import { AskAdvisor, WRITE_SYSTEM_PROMPT } from './application/use-cases/AskAdvisor';
+import { AcceptProposal } from './application/use-cases/AcceptProposal';
+import { AskAdvisor } from './application/use-cases/AskAdvisor';
+import { advisorPrompt } from './application/prompt';
 import { readAiConnection } from './application/queries/connection';
 import {
 	INSPECT_TOOL_SCHEMAS,
@@ -54,34 +56,31 @@ export type AdvisorDeps = Readonly<{
 	riding: RideInProgress;
 	inspect: InspectDeps;
 	attachment: AttachmentDeps;
-	/** Write commands bound from Coaching; absent keeps the advisor read-only. */
-	commands?: AiCommandDeps;
-	/** The saved connection's model, for the audit source; absent reports 'unknown'. */
-	model?: () => string;
+	/** The plan commands bound from Coaching. */
+	commands: AiCommandDeps;
+	/** Today and its weekday, for the prompt. */
+	today: () => Readonly<{ today: string; weekday: string }>;
+	/** The saved connection's model, for the audit source; 'unknown' without one. */
+	model: () => string;
 }>;
 
-/** Compose the tool-enabled ask operation; tools execute locally through bound handlers. */
+/** Compose the advisor: tools run locally through bound handlers, and only `accept` saves. */
 export function advisor(deps: AdvisorDeps) {
-	const tools = deps.commands
-		? [...INSPECT_TOOL_SCHEMAS, ...WRITE_TOOL_SCHEMAS]
-		: INSPECT_TOOL_SCHEMAS;
-	const handlers = {
-		...inspectHandlers(deps.inspect),
-		...(deps.commands
-			? writeHandlers({ ...deps.commands, model: deps.model ?? (() => 'unknown') })
-			: {})
-	};
 	return {
 		ask: AskAdvisor({
 			gateway: deps.gateway,
 			riding: deps.riding,
-			tools,
-			handlers,
+			tools: [...INSPECT_TOOL_SCHEMAS, ...WRITE_TOOL_SCHEMAS],
+			handlers: {
+				...inspectHandlers(deps.inspect),
+				...writeHandlers({ ...deps.commands, model: deps.model })
+			},
 			readAttachment: readAttachment(deps.attachment),
-			systemPrompt: deps.commands ? WRITE_SYSTEM_PROMPT : undefined
-		})
+			systemPrompt: () => advisorPrompt({ ...deps.today(), canSuggest: true })
+		}),
+		accept: AcceptProposal(deps.commands, deps.riding)
 	};
 }
 
-/** The tool-enabled advisor operation composition exposes to the chat UI. */
+/** The advisor operations composition exposes to the chat page. */
 export type AdvisorApp = ReturnType<typeof advisor>;

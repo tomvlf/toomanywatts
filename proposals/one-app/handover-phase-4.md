@@ -1,16 +1,16 @@
 # Handover: phase 4, the older pages
 
 Written 2026-12-25 for the agent that takes this over. Phases 0 to 3 of [README.md](README.md) are done. Of
-phase 4, everything but Chat is done.
+phase 4, only the last hill shapes are open.
 
 ## State
 
-| Part                          | State                                                           |
-| ----------------------------- | --------------------------------------------------------------- |
-| Activities, "Blocks and rail" | Done, on the shared frame                                       |
-| Climbs, "Map and list"        | Done at `/climbs`, except the last hill shapes                  |
-| Workout, editor, privacy      | Done                                                            |
-| Chat                          | Waits for the owner to pick one of the five AI coach prototypes |
+| Part                          | State                                          |
+| ----------------------------- | ---------------------------------------------- |
+| Activities, "Blocks and rail" | Done, on the shared frame                      |
+| Climbs, "Map and list"        | Done at `/climbs`, except the last hill shapes |
+| Workout, editor, privacy      | Done                                           |
+| Chat                          | Done: prototype 1, "Chat", chosen 2026-12-25   |
 
 The plan for Climbs is [climbs-map-and-list](../climbs-map-and-list/README.md); its section 12 has the progress.
 The look is prototype 2, `docs/prototypes/climbs/2-map-and-list.html`.

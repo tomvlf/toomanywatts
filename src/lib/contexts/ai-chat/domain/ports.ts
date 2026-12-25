@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ClockPort, Result, ID } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
+import type { Effort } from '$lib/shared-kernel/effort';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type {
 	AttachmentRef,
 	ChatMessage,
+	Conversation,
 	CreatePlanCommand,
+	Proposal,
 	RevisePlanCommand,
+	Sent,
 	StoredAiConnection,
 	ToolCall,
 	ToolSchema
@@ -26,7 +30,8 @@ export type GatewayEvent =
 export interface ToolGateway {
 	stream(
 		messages: readonly ChatMessage[],
-		tools: readonly ToolSchema[]
+		tools: readonly ToolSchema[],
+		signal?: AbortSignal
 	): AsyncIterable<Result<GatewayEvent>>;
 }
 
@@ -82,8 +87,21 @@ export const memoryAiModelCatalog = (
 	};
 };
 
+/** What a tool gives back. */
+export type ToolAnswer = Readonly<{
+	/** The text that goes to the model. */
+	content: string;
+	/** What that text holds, in the athlete's words. */
+	sent?: Sent;
+	/** A plan or plan change for the athlete to accept or refuse. */
+	proposal?: Proposal;
+}>;
+
 /** Executes one tool call locally; arguments arrive as a JSON string and are validated here. */
-export type ToolHandler = (args: string, call: ToolCall) => Promise<Result<string>>;
+export type ToolHandler = (args: string, call: ToolCall) => Promise<Result<ToolAnswer>>;
+
+/** The length and effort the advisor looks for; either may be left open. */
+export type WorkoutWish = Readonly<{ minutes?: number; effort?: Effort }>;
 
 /**
  * The read-only local data the inspect tools may read, bound by composition from other
@@ -91,7 +109,8 @@ export type ToolHandler = (args: string, call: ToolCall) => Promise<Result<strin
  */
 export type InspectDeps = Readonly<{
 	planCalendar(from: string, to: string): Promise<Result<unknown>>;
-	workoutCatalog(sport: SportId): Promise<Result<unknown>>;
+	workouts(sport: SportId, wish: WorkoutWish): Promise<Result<unknown>>;
+	goalTemplates(): Promise<Result<unknown>>;
 	activityDetail(id: ID): Promise<Result<unknown>>;
 	planningHistory(): Promise<Result<unknown>>;
 }>;
@@ -108,19 +127,54 @@ export type AttachmentDeps = Readonly<{
 	today(): string;
 }>;
 
+/** Puts the plan back as it was before one accepted change; it appends a revision of its own. */
+export type UndoChange = () => Promise<Result<unknown>>;
+
 /**
- * The write commands composition binds from Coaching. Every write is audited there with
- * the model and tool call; this context never touches a foreign repository directly.
+ * The plan commands composition binds from Coaching. A preview runs the same rules as the save
+ * and writes nothing. Every write is audited there with the model and tool call; this context
+ * never touches a foreign repository directly.
  */
 export type AiCommandDeps = Readonly<{
+	previewCreate(command: CreatePlanCommand): Promise<Result<unknown>>;
+	previewRevise(command: RevisePlanCommand): Promise<Result<unknown>>;
 	createPlan(
 		command: CreatePlanCommand,
 		toolCallId: string,
 		model: string
 	): Promise<Result<unknown>>;
+	/** The way back is null when it is no longer known. */
 	revisePlan(
 		command: RevisePlanCommand,
 		toolCallId: string,
 		model: string
-	): Promise<Result<unknown>>;
+	): Promise<Result<UndoChange | null>>;
 }>;
+
+/** The chats kept on this device. */
+export interface ChatRepository {
+	/** Newest first. */
+	list(): Promise<Result<readonly Conversation[]>>;
+	save(chat: Conversation): Promise<Result<void>>;
+	remove(id: ID): Promise<Result<void>>;
+}
+
+/** Newest chat first; chats saved before the time existed come last. */
+export const newestFirst = (chats: readonly Conversation[]): readonly Conversation[] =>
+	[...chats].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+
+/** In-memory chats, detached from the caller's objects. */
+export function memoryChatRepository(initial: readonly Conversation[] = []): ChatRepository {
+	const chats = new Map(initial.map((chat) => [chat.id, structuredClone(chat)]));
+	return {
+		list: async () => ok(newestFirst(structuredClone([...chats.values()]))),
+		async save(chat) {
+			chats.set(chat.id, structuredClone(chat));
+			return ok(undefined);
+		},
+		async remove(id) {
+			chats.delete(id);
+			return ok(undefined);
+		}
+	};
+}
