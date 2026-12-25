@@ -161,6 +161,21 @@ const pairs: [string, string, number][] = [
 	['--athlete-ink', '--athlete-run-ground', TEXT],
 	['--athlete-ink', '--athlete-run-track', TEXT],
 	['--athlete-drink', '--athlete-glass', MARK],
+	// The Time machine: today, the other day, the names between them, and words on the zones.
+	['--time-now-ink', '--time-now', TEXT],
+	['--time-then-ink', '--time-then', TEXT],
+	...[1, 2, 3, 4, 5].map((n): [string, string, number] => [
+		'--time-band-ink',
+		`--color-zone-${n}`,
+		TEXT
+	]),
+	...[6, 7].map((n): [string, string, number] => [
+		'--time-band-ink-light',
+		`--color-zone-${n}`,
+		TEXT
+	]),
+	['--time-band-ink', '--time-band-ink-light', TEXT],
+	['--time-band-ink', '--poster-paper', TEXT],
 	// The heatmap: words and marks on every tone of the drawn land, the strip and the buttons.
 	...[1, 2, 3, 4].flatMap((n): [string, string, number][] => [
 		['--heatmap-ink', `--heatmap-land-${n}`, TEXT],
@@ -307,6 +322,31 @@ describe('color schemes', () => {
 			})
 			.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(fg, bg) }))
 			.filter(({ ratio, min }) => ratio < min);
+		expect(failures).toEqual([]);
+	});
+
+	it('keeps the words on every place of the Time machine readable', () => {
+		const { tokens } = base;
+		const places = Object.keys(tokens).flatMap((token) =>
+			[...token.matchAll(/^--poster-(\w+)-sky-1$/g)].map((match) => match[1]!)
+		);
+		expect(places).toHaveLength(9);
+		const failures = places
+			.flatMap((name): [string, string, string][] => {
+				const [sky, low, ink, front] = ['sky-1', 'sky-2', 'ink', 'front'].map(
+					(role) => tokens[`--poster-${name}-${role}`]!
+				) as [string, string, string, string];
+				const paper = tokens['--poster-paper']!;
+				return [
+					[`${name} name`, ink, sky],
+					// In the lowest picture the words reach a third of the way into the gradient.
+					[`${name} line`, ink, blend(sky, low, 0.33)],
+					// RoadView.svelte: an unchosen place is paper on color-mix(paper 12%, front).
+					[`${name} choice`, paper, blend(front, paper, 0.12)]
+				];
+			})
+			.map(([what, fg, bg]) => ({ what, ratio: contrast(fg, bg) }))
+			.filter(({ ratio }) => ratio < TEXT);
 		expect(failures).toEqual([]);
 	});
 

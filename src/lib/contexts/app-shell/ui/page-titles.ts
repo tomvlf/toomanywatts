@@ -14,7 +14,6 @@ export const PAGE_TITLES: Readonly<Record<string, string>> = {
 	'/climbs': 'Climbs',
 	'/climbs/[id]': 'Climb',
 	'/coach': 'Coach',
-	'/compare': 'Compare',
 	'/editor': 'Workout editor',
 	'/heatmap': 'Heatmap',
 	'/library': 'Library',
@@ -23,6 +22,7 @@ export const PAGE_TITLES: Readonly<Record<string, string>> = {
 	'/player': 'Train',
 	'/privacy': 'Privacy',
 	'/settings': 'Settings',
+	'/time-machine': 'Time machine',
 	'/tracks/[id]': 'GPS track',
 	'/workout/[id]': 'Workout'
 };

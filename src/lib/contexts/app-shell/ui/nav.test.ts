@@ -27,6 +27,7 @@ describe('main navigation', () => {
 		expect(lit('/library')).toEqual(['train']);
 		expect(lit('/heatmap')).toEqual(['activities']);
 		expect(lit('/privacy')).toEqual(['athlete']);
+		expect(lit('/time-machine')).toEqual(['athlete']);
 	});
 
 	it('marks the page a detail page belongs to', () => {
@@ -44,7 +45,10 @@ describe('main navigation', () => {
 	it('puts a switch above pages with company, not above detail pages or Train', () => {
 		expect(switchFor('/calendar')?.pages).toEqual(['coach', 'calendar']);
 		expect(switchFor('/climbs')?.pages).toEqual(['activities', 'climbs', 'heatmap']);
-		expect(switchFor('/athlete')?.side).toEqual(['settings']);
+		expect(switchFor('/time-machine')).toEqual({
+			pages: ['athlete', 'timeMachine'],
+			side: ['settings']
+		});
 		for (const alone of ['/', '/player', '/library', '/climbs/abc', '/activity/abc', '/chat'])
 			expect(switchFor(alone), alone).toBeNull();
 	});

@@ -12,6 +12,7 @@ export const PAGES = {
 	climbs: { href: '/climbs', label: 'Climbs' },
 	heatmap: { href: '/heatmap', label: 'Heatmap' },
 	athlete: { href: '/athlete', label: 'Athlete' },
+	timeMachine: { href: '/time-machine', label: 'Time machine' },
 	settings: { href: '/settings', label: 'Settings' },
 	privacy: { href: '/privacy', label: 'Privacy' }
 } as const;
@@ -29,7 +30,7 @@ export const NAV_GROUPS = [
 	{ pages: ['coach', 'calendar'], side: ['chat'] },
 	{ pages: ['train', 'library'], side: [] },
 	{ pages: ['activities', 'climbs', 'heatmap'], side: [] },
-	{ pages: ['athlete'], side: ['settings'] }
+	{ pages: ['athlete', 'timeMachine'], side: ['settings'] }
 ] as const satisfies readonly NavGroup[];
 
 /** Pinned to the bottom of the sidebar; on phones Settings holds Privacy. */
@@ -39,8 +40,7 @@ export const NAV_FOOTER = ['settings', 'privacy'] as const satisfies readonly Pa
 const BELONGS: Partial<Record<PageId, readonly string[]>> = {
 	library: ['/workout', '/editor'],
 	activities: ['/activity', '/tracks'],
-	climbs: ['/named-climbs'],
-	athlete: ['/compare']
+	climbs: ['/named-climbs']
 };
 const within = (pathname: string, href: string) =>
 	pathname === href || pathname.startsWith(`${href}/`);
