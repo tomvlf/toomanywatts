@@ -11,6 +11,7 @@ import type {
 	SportPast
 } from '../../application/queries/time-machine';
 import { pull } from './road';
+import { zoneName } from '../zone-names';
 
 type Unit = SportPast['unit'];
 const NONE = '--';
@@ -20,6 +21,12 @@ export const dateText = (day: number, year = false) =>
 /** Who the other one is. */
 export const thenText = (day: number, today: number) =>
 	day === today - 365 ? 'A year ago' : dateText(day);
+/** The other day in a sentence: "a year ago" or "4 Feb". */
+export const thanText = (day: number, today: number) => {
+	if (day === today - 365) return 'a year ago';
+	const [d, month] = dateText(day).split(' ');
+	return `${d} ${month === 'September' ? 'Sept' : month?.slice(0, 3)}`;
+};
 
 export const timeText = formatClock;
 const pace = (speed: number) => formatClock(1000 / speed);
@@ -47,6 +54,8 @@ export type Row = Readonly<{
 	now: string;
 	then: string;
 	won: 'now' | 'then' | null;
+	/** Both days have a value, so the row can be compared at all. */
+	both: boolean;
 	/** How far the edge is pulled to the right, in % of the width. */
 	by: number;
 }>;
@@ -62,6 +71,7 @@ export function rows(now: readonly Figure[], then: readonly Figure[], unit: Unit
 			name: figureName(other, unit),
 			...texts,
 			won: level ? null : a > b ? 'now' : 'then',
+			both: a !== null && b !== null,
 			by: pull(a, b)
 		};
 	});
@@ -87,8 +97,8 @@ export function raceText(now: number | null, then: number | null, other: string)
 }
 
 /* ---- how long ---- */
-const BANDS = ['Very easy', 'Easy', 'Steady', 'Hard', 'Very hard', 'All out', 'Sprint'];
-export const bandName = (index: number) => BANDS[index]!;
+/** The effort's word, from the seven zone names shared with the Athlete page. */
+export const bandName = (index: number) => zoneName(index);
 /** The range of a band, without the unit the hand shows; paces read from fast to slow. */
 export function bandText({ low, high }: TrainingZone, unit: Unit): string {
 	if (unit === 'watts') {
@@ -116,10 +126,11 @@ export function effortAt({ edges }: EffortScale, share: number, unit: Unit): Eff
 export function holdText(hold: Hold | null): string {
 	if (!hold) return NONE;
 	const { kind, seconds } = hold;
-	if (kind === 'under') return `< ${span(seconds)}`;
-	return kind === 'over' ? `${span(seconds)} +` : span(seconds);
+	if (kind === 'under') return `< ${durationText(seconds)}`;
+	return kind === 'over' ? `${durationText(seconds)} +` : durationText(seconds);
 }
-function span(seconds: number): string {
+/** A duration in words: seconds, minutes, then hours and tens of minutes. */
+export function durationText(seconds: number): string {
 	if (seconds < 59.5) return `${Math.max(1, Math.round(seconds))} s`;
 	if (seconds < 585) return `${Math.round(seconds / 30) / 2} min`;
 	if (seconds < 5370) return `${Math.round(seconds / 60)} min`;

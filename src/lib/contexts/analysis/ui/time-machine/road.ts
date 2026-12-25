@@ -133,9 +133,28 @@ export function tugOfWar(by: readonly number[], w: number, h: number): string {
 	return `${d}V${n(h + 2)}H-2z`;
 }
 
-/** A year of values as one filled area; a day without a value lies on the floor. */
-export function area(values: readonly (number | null)[], w: number, h: number, top: number) {
+/**
+ * A year of values as one filled area per run of known days, down to the floor. A day without a
+ * value is a gap in the hill, not a zero.
+ */
+export function area(values: readonly (number | null)[], w: number, h: number, top: number): string {
 	const step = w / Math.max(1, values.length - 1);
-	const line = values.map((value, i) => `${n(i * step)} ${n(h - ((value ?? 0) / top) * h)}`);
-	return `M${line.join('L')}L${n(w)} ${n(h)}L0 ${n(h)}z`;
+	const parts: string[] = [];
+	let run: { x: number; y: number }[] = [];
+	const flush = () => {
+		if (!run.length) return;
+		const first = run[0]!;
+		const last = run.at(-1)!;
+		const line = run.slice(1).map((point) => `${n(point.x)} ${n(point.y)}`).join('L');
+		parts.push(
+			`M${n(first.x)} ${n(first.y)}${line ? `L${line}` : ''}L${n(last.x)} ${n(h)}L${n(first.x)} ${n(h)}z`
+		);
+		run = [];
+	};
+	values.forEach((value, i) => {
+		if (value === null) return flush();
+		run.push({ x: i * step, y: h - (value / top) * h });
+	});
+	flush();
+	return parts.join('');
 }

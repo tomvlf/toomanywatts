@@ -149,21 +149,16 @@ const pairs: [string, string, number][] = [
 	['--athlete-ink', '--athlete-run-ground', TEXT],
 	['--athlete-ink', '--athlete-run-track', TEXT],
 	['--athlete-drink', '--athlete-glass', MARK],
-	// The Time machine: today, the other day, the names between them, and words on the zones.
-	['--time-now-ink', '--time-now', TEXT],
-	['--time-then-ink', '--time-then', TEXT],
-	...[1, 2, 3, 4, 5].map((n): [string, string, number] => [
-		'--time-band-ink',
-		`--color-zone-${n}`,
-		TEXT
-	]),
-	...[6, 7].map((n): [string, string, number] => [
-		'--time-band-on-hardest',
-		`--color-zone-${n}`,
-		TEXT
-	]),
-	['--time-band-ink', '--time-band-ink-light', TEXT],
-	['--time-band-ink', '--poster-paper', TEXT],
+	// The Time machine "Sunny side": ink on the sunlit dunes, road text on the shade, the badges.
+	['--time-ink', '--time-sky', TEXT],
+	['--time-ink', '--time-sun', TEXT],
+	['--time-ink', '--time-far', TEXT],
+	['--time-ink', '--time-near', TEXT],
+	['--time-ink', '--time-dune', TEXT],
+	['--time-road', '--time-shade', TEXT],
+	['--time-road', '--time-fold', TEXT],
+	['--time-ink', '--poster-paper', TEXT],
+	['--poster-paper', '--time-ink', TEXT],
 	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
 	['--color-activities-ride', '--color-surface', MARK],
 	['--color-activities-run', '--color-surface', MARK],

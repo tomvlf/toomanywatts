@@ -3,6 +3,9 @@
 // computed from the all-sports PMC series. No DOM here: the components render what these return.
 import type { PmcPoint } from '../../application/queries/progress';
 
+/** The fields a bottle reading needs: fitness (ctl) and form (tsb) of one day. */
+export type BottleReading = Pick<PmcPoint, 'ctl' | 'tsb'>;
+
 const DAY_MS = 86_400_000;
 
 /** The UTC date of a PMC day number. */
@@ -30,7 +33,7 @@ export function monthEnds(days: readonly PmcPoint[], today: number): PmcPoint[] 
 const MIN_FITNESS = 5;
 
 /** Form as a share of fitness, in %. Null when unknown or read against too little fitness. */
-export function formShare(point: PmcPoint | null): number | null {
+export function formShare(point: BottleReading | null): number | null {
 	if (!point || point.ctl === null || point.tsb === null || point.ctl < MIN_FITNESS) return null;
 	return (point.tsb / point.ctl) * 100;
 }
@@ -51,7 +54,7 @@ const BANDS: readonly { below: number; word: string; line: string }[] = [
 ];
 
 /** The status of one day; without a day or an estimate, an honest empty state. */
-export function formStatus(point: PmcPoint | null): FormStatus {
+export function formStatus(point: BottleReading | null): FormStatus {
 	if (!point) return { word: 'No load yet', line: 'Record or import an activity to start' };
 	const share = formShare(point);
 	if (share === null)
@@ -82,7 +85,7 @@ export function shelfIndex(x: number, width: number, count: number): number {
 }
 
 /** Fuller is fresher: from 5% when worn out to 96% when rested; empty without an estimate. */
-export function bottleFill(point: PmcPoint | null): number {
+export function bottleFill(point: BottleReading | null): number {
 	const share = formShare(point);
 	if (share === null) return 0;
 	return Math.min(0.96, Math.max(0.05, 0.5 + share / 95));

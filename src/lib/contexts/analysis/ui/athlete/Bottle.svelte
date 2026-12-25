@@ -64,4 +64,9 @@
 	.level {
 		transition: d 0.35s ease-out;
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.level {
+			transition: none;
+		}
+	}
 </style>

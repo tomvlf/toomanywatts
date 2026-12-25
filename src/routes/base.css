@@ -257,20 +257,21 @@
 	--poster-wall-snow-far: #ffe3d6;
 	--poster-wall-shade: #b93519;
 	/*
-	 * The Time machine (docs/prototypes/athlete/11-compare.html): today is always coral and on the
-	 * left, the other day always teal and on the right. Then its nine places, one poster each.
-	 * Fixed in every scheme, like the bottle and the goal posters.
+	 * The Time machine "Sunny side" (docs/prototypes/time-machine/1-sunny-side.html): sunlit
+	 * dunes for today on the left, their shade for the other day on the right, one road between.
+	 * Then its nine places, one poster each. Fixed in every scheme, like the posters.
 	 */
-	--time-now: #ff7350;
-	--time-now-ink: #2c0b02;
-	--time-then: #123f47;
-	--time-then-ink: #ffffff;
-	--time-other: #3f8a96;
-	--time-land: #35a06a;
-	--time-flag: #e4342b;
-	--time-band-ink: #0b1620;
-	--time-band-ink-light: #ffffff;
-	--time-band-on-hardest: #ffffff;
+	--time-sky: #ffd08a;
+	--time-sun: #fff1d0;
+	--time-far: #f7b472;
+	--time-near: #f0955c;
+	--time-dune: #f4a56c;
+	--time-shade: #4c2238;
+	--time-fold: #5d2c43;
+	--time-wine: #8a3b41;
+	--time-road: #ffe9c9;
+	--time-edge: #c65f45;
+	--time-ink: #3a1f0b;
 	--poster-ventoux-sky-1: #ffc27d;
 	--poster-ventoux-sky-2: #ffe5b8;
 	--poster-ventoux-ink: #3d1c34;
@@ -774,6 +775,11 @@ main.bleed > .activities-page {
 	flex: 1;
 	min-height: 0;
 	margin: 0;
+}
+/* The Time machine fills the bleed area and scrolls with its panel. */
+main.bleed > .time {
+	flex: 1 0 auto;
+	margin-inline: 0;
 }
 /* The record cockpit fills its bleed cell entirely, edge to edge. */
 main.bleed > .record {

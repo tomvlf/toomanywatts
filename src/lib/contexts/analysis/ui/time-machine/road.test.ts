@@ -118,7 +118,10 @@ describe('the tug of war', () => {
 	});
 });
 
-it('draws the year as an area, a missing day on the floor', () => {
-	expect(area([10, null, 20], 100, 50, 20)).toBe('M0 25L50 50L100 0L100 50L0 50z');
+it('draws the year as an area, a missing day a gap and not the floor', () => {
+	expect(area([10, null, 20], 100, 50, 20)).toBe('M0 25L0 50L0 50zM100 0L100 50L100 50z');
+	expect(area([10, 20, null, 20], 150, 50, 20)).toBe(
+		'M0 25L50 0L50 50L0 50zM150 0L150 50L150 50z'
+	);
 	expect(area([10], 100, 50, 20)).not.toContain('NaN');
 });

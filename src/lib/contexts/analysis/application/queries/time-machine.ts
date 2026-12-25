@@ -29,7 +29,14 @@ import type { TrainingZone } from '../../domain/zones';
 import { readCombinedProgress } from './progress';
 import { zonesFor } from './zones';
 
-export { holdTime, type Hold } from '../../domain/compare';
+export {
+	holdTime,
+	outputFor,
+	LONGEST_HOLD_SECONDS,
+	SHORTEST_EFFORT_SECONDS,
+	type Hold,
+	type HoldCurve
+} from '../../domain/compare';
 
 /*
  * The Time machine page: the athlete today beside the athlete of an earlier day. One read

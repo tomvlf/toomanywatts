@@ -1,40 +1,131 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// How long each of you holds an effort: today's zones as seven bands, and a hand you drag.
-	import type { EffortScale, SportPast } from '../../application/queries/time-machine';
-	import { keyStep, stepAt } from './slider';
-	import { bandName, bandText, type Effort } from './words';
+	// How long: two hills replace the zone bands. Across is time and up is output, both
+	// logarithmic; today's hill is orange, the other day's wine, and the lower one stands in
+	// front. A dotted line lies across both at the chosen effort, and each badge stands where the
+	// line meets its hill, with the time in a pill. The vertical slider is named "Effort", and
+	// the line lies exactly under the finger. Ported from docs/prototypes/time-machine/tm.js.
+	import { n } from '$lib/ui/poster/shapes';
+	import { formatClock } from '$lib/shared-kernel/units';
+	import {
+		holdTime,
+		outputFor,
+		type EffortScale,
+		type Hold,
+		type Side,
+		type SportPast
+	} from '../../application/queries/time-machine';
+	import type { SportId } from '$lib/shared-kernel/sports';
+	import Badge from './Badge.svelte';
+	import { effortBand, hillPath, hillScale } from './hills';
+	import { dune } from './sunny';
+	import { keyStep } from './slider';
+	import { bandName, holdText } from './words';
 
 	let {
-		scale,
+		low,
+		sport,
 		unit,
-		effort,
+		now,
+		then,
+		scale,
 		step,
 		last,
-		spoken,
-		onStep
+		than,
+		onStep,
+		onEffort,
+		onRelease
 	}: {
-		/** Null when today has no threshold to make bands from. */
-		scale: EffortScale | null;
+		/** The height under the words on the picture. */
+		low: number;
+		sport: SportId;
 		unit: SportPast['unit'];
-		effort: Effort | null;
+		now: Side;
+		then: Side;
+		/** Today's zones; null without a threshold today. */
+		scale: EffortScale | null;
 		/** Where the hand is, from 0 to `last`. */
 		step: number;
 		last: number;
-		/** What both of you can do at this effort, for the slider's value. */
-		spoken: string;
+		/** The other day in a sentence: "a year ago" or "4 Feb". */
+		than: string;
 		onStep: (step: number) => void;
+		/** The effort and its zone, for the page's words. */
+		onEffort: (effort: { output: number; band: number } | null) => void;
+		/** The pointer was released: the page may announce the words now. */
+		onRelease: () => void;
 	} = $props();
 
+	let w = $state(0);
 	let h = $state(0);
-	/** The hand stays whole at both ends. */
-	const y = $derived(Math.min(h - 36, Math.max(36, (step / last) * h)));
-	const covered = (index: number) =>
-		scale !== null && Math.abs(((index + 0.5) / scale.zones.length) * h - y) < 42;
+	const u = $derived(w > 700 ? 1.7 : 1);
+	const artH = $derived(low + h);
+	const hills = $derived(
+		w > 0 && h > 0 && now.curve ? hillScale(now.curve, unit, w, artH, low, u) : null
+	);
+	const share = $derived(last > 0 ? step / last : 0);
+	const effort = $derived(hills ? hills.effortAt(share) : null);
+	const band = $derived(effort !== null && scale ? effortBand(scale, effort) : 0);
+	const level = $derived(effort !== null && hills ? hills.y(effort) : 0);
+	const nowHold = $derived(now.curve && effort !== null ? holdTime(now.curve, effort) : null);
+	const thenHold = $derived(then.curve && effort !== null ? holdTime(then.curve, effort) : null);
+
+	$effect(() => {
+		onEffort(effort !== null && scale ? { output: effort, band } : null);
+	});
+
+	/** The lower hill stands in front. */
+	const order = $derived.by((): readonly ('now' | 'then')[] => {
+		if (!now.curve || !then.curve) return ['now', 'then'];
+		const [a, b] = [outputFor(now.curve, 1200), outputFor(then.curve, 1200)];
+		return b !== null && a !== null && b > a ? ['then', 'now'] : ['now', 'then'];
+	});
+	const curveOf = (who: 'now' | 'then') => (who === 'now' ? now.curve : then.curve);
+	const holdOf = (who: 'now' | 'then') => (who === 'now' ? nowHold : thenHold);
+
+	const r = $derived(15 * Math.min(u, 1.4));
+	/** A badge stays whole at both ends of the picture. */
+	const put = (seconds: number) =>
+		hills ? Math.min(w - r - 4, Math.max(r + 4, hills.x(seconds))) : 0;
+	const lineTo = $derived.by(() => {
+		if (!hills) return 0;
+		const ends = [nowHold, thenHold]
+			.filter((hold): hold is Hold => hold !== null)
+			.map((hold) => put(hold.seconds));
+		return ends.length ? Math.max(...ends) : 0;
+	});
+
+	/** The time marks under the floor: 1 min, 5 min, 20 min and 1 h for a ride. */
+	const marks = $derived.by((): readonly (readonly [number, string])[] =>
+		unit === 'watts'
+			? [
+					[60, '1 min'],
+					[300, '5 min'],
+					[1200, '20 min'],
+					[3600, '1 h']
+				]
+			: [
+					[300, '5 min'],
+					[1200, '20 min'],
+					[3600, '1 h']
+				]
+	);
+
+	const spoken = $derived.by(() => {
+		if (effort === null || !hills) return '';
+		const text =
+			unit === 'watts' ? `${Math.round(effort)} W` : `${formatClock(1000 / effort)} /km`;
+		return `${text}, ${bandName(band).toLowerCase()}. Today ${holdText(nowHold)}, ${than} ${holdText(thenHold)}`;
+	});
 
 	function move(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (!hills) return;
 		const box = event.currentTarget.getBoundingClientRect();
-		onStep(stepAt(box.bottom - event.clientY, box.height, last));
+		// The pointer's height, in the picture's coordinates, through the inverse of the scale:
+		// the dotted line then lies exactly under the finger.
+		const output = hills.outputAt(event.clientY - box.top + low);
+		const next = Math.round(Math.min(1, Math.max(0, hills.shareAt(output))) * last);
+		onStep(next);
 	}
 	function pointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
 		if (event.button !== 0) return;
@@ -48,133 +139,134 @@
 		onStep(next);
 	}
 </script>
-
-{#if scale && effort}
-	<div
-		class="scale"
-		role="slider"
-		tabindex="0"
-		aria-label="Effort"
-		aria-orientation="vertical"
-		aria-valuemin={0}
-		aria-valuemax={last}
-		aria-valuenow={step}
-		aria-valuetext={spoken}
-		bind:clientHeight={h}
-		onkeydown={keydown}
-		onpointerdown={pointerdown}
-		onpointermove={(event) => event.buttons & 1 && move(event)}
-	>
-		{#each scale.zones as zone, index (zone.id)}
-			<div
-				class="band"
-				class:light={index > 4}
-				class:covered={covered(index)}
-				style:--band="var(--color-zone-{index + 1})"
+<div class="hills" bind:clientWidth={w} bind:clientHeight={h}>
+	{#if hills && scale && effort !== null}
+		<svg class="scene" viewBox="0 0 {w} {artH}" aria-hidden="true">
+			<rect width={w} height={artH} fill="var(--time-sky)" />
+			<circle cx={w * 0.78} cy={low + 26 * u} r={36 * u} fill="var(--time-sun)" />
+			<path
+				d={dune(w, artH, hills.foot - (hills.foot - hills.low) * 0.3, 60 * u, 3.2)}
+				fill="var(--time-far)"
+			/>
+			{#each order as who (who)}
+				{@const curve = curveOf(who)}
+				{#if curve}
+					<path
+						d={hillPath(curve, hills)}
+						fill="var(--time-{who === 'now' ? 'near' : 'wine'})"
+					/>
+				{/if}
+			{/each}
+			<rect y={hills.foot} width={w} height={artH - hills.foot} fill="var(--time-shade)" />
+			<path
+				d="M0 {n(level)}H{n(lineTo)}"
+				stroke="var(--time-road)"
+				stroke-width={3 * Math.min(u, 1.3)}
+				stroke-dasharray="1 {8 * Math.min(u, 1.3)}"
+				stroke-linecap="round"
+			/>
+			{#each marks as [seconds, name] (seconds)}
+				<text
+					x={n(hills.x(seconds))}
+					y={n(hills.foot + 22 * u)}
+					fill="var(--time-road)"
+					text-anchor="middle"
+					font-size={n(14 * Math.min(u, 1.25))}
+					font-weight="600"
+				>
+					{name}
+				</text>
+			{/each}
+			{#each ['then', 'now'] as who (who)}
+				{@const hold = holdOf(who as 'now' | 'then')}
+				{#if hold}
+					<Badge
+						who={who as 'now' | 'then'}
+						{sport}
+						x={put(hold.seconds)}
+						y={level}
+						r={who === 'now' ? r : r * 0.9}
+					/>
+				{/if}
+			{/each}
+		</svg>
+		<div
+			class="grip"
+			role="slider"
+			tabindex="0"
+			aria-label="Effort"
+			aria-orientation="vertical"
+			aria-valuemin={0}
+			aria-valuemax={last}
+			aria-valuenow={step}
+			aria-valuetext={spoken}
+			style:top="{low}px"
+			onkeydown={keydown}
+			onpointerdown={pointerdown}
+			onpointerup={onRelease}
+			onpointermove={(event) => event.buttons & 1 && move(event)}
+		></div>
+		{#if nowHold}
+			<span
+				class="pin now"
+				aria-hidden="true"
+				style:left="{Math.min(w - 50, Math.max(50, put(nowHold.seconds)))}px"
+				style:top="{n(level + r + 8)}px"
 			>
-				<b>{bandName(index)}</b><span>{bandText(zone, unit)}</span>
-			</div>
-		{/each}
-		<div class="hand" style:bottom="{y}px">
-			<strong>{effort.text}</strong>
-			<span>
-				{bandName(effort.band)}
-				<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-					<path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
-				</svg>
+				{holdText(nowHold)}
 			</span>
-		</div>
-	</div>
-	<p>Estimate</p>
-{/if}
+		{/if}
+		{#if thenHold}
+			<span
+				class="pin then"
+				aria-hidden="true"
+				style:left="{Math.min(w - 50, Math.max(50, put(thenHold.seconds)))}px"
+				style:top="{n(level - r - 38)}px"
+			>
+				{holdText(thenHold)}
+			</span>
+		{/if}
+	{/if}
+</div>
 
 <style>
-	.scale {
-		position: relative;
+	.hills {
+		position: static;
 		flex: 1;
-		display: flex;
-		flex-direction: column-reverse;
+		min-height: 240px;
+	}
+	.scene {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.grip {
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
 		cursor: ns-resize;
 		touch-action: none;
 		user-select: none;
 	}
-	.scale:focus-visible {
-		outline-color: var(--time-band-ink);
+	.grip:focus-visible {
+		outline: 3px solid var(--time-ink);
 		outline-offset: -4px;
 	}
-	.band {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding-inline: var(--pad);
-		background: var(--band);
-		color: var(--time-band-ink);
-		font-variant-numeric: tabular-nums;
-	}
-	.light {
-		color: var(--time-band-on-hardest);
-	}
-	b {
-		font-weight: 700;
-	}
-	.covered > * {
-		visibility: hidden;
-	}
-	.hand {
+	.pin {
 		position: absolute;
-		inset-inline: 0.6rem;
-		translate: 0 50%;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		height: 60px;
-		padding: 0 0.9rem 0 1rem;
-		border-radius: 20px;
-		background: var(--time-band-ink-light);
-		color: var(--time-band-ink);
-		box-shadow: 0 6px 22px color-mix(in srgb, var(--time-band-ink) 28%, transparent);
-		font-weight: 650;
+		translate: -50% 0;
+		padding: 0 0.7rem;
+		border-radius: 99px;
+		background: var(--poster-paper);
+		color: var(--time-ink);
+		font-weight: 700;
+		line-height: 30px;
+		white-space: nowrap;
 		pointer-events: none;
 	}
-	strong {
-		white-space: nowrap;
-		font-size: 2rem;
-		font-weight: 800;
-		letter-spacing: -0.03em;
-	}
-	.hand span {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-	}
-	svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2.4;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	p {
-		margin: 0;
-		padding: 0.3rem var(--pad);
-		color: var(--color-muted);
-		font-size: 0.875rem;
-	}
-	@container time (min-width: 62rem) {
-		.band {
-			justify-content: start;
-			font-size: 1.25rem;
-		}
-		b {
-			width: 10rem;
-		}
-		.covered > * {
-			visibility: visible;
-		}
-		.hand {
-			inset-inline: auto 2rem;
-			width: 24rem;
-		}
+	.pin.then {
+		background: var(--time-ink);
+		color: var(--poster-paper);
 	}
 </style>
