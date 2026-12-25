@@ -111,7 +111,7 @@
 					'M66 84C52 84 46 95 45 110C44 124 40 136 39 150C35 163 34 178 36 196H45C49 181 54 168 54 153C58 141 62 130 66 118z';
 				const TORSO =
 					'M88 72C80 78 70 81 62 85L61 118C62 138 69 152 68.5 170C68 184 63 192 62 206H138C137 192 132 184 131.5 170C131 152 138 138 139 118L138 85C130 81 120 78 112 72Q100 82 88 72z';
-				/** What fills up when you are fresh: thigh, then calf and shin. */
+				/** The muscles of a leg: thigh, then calf and shin. */
 				const MUSCLES = [
 					'M80 206C69 230 69 268 78 292C88 268 91 230 80 206z',
 					'M65 206C57 234 60 270 70 297C75 288 73 272 69 258C66 242 66 222 65 206z',
@@ -126,7 +126,7 @@
 				const fill = (d, color, more = '') => `<path d="${d}" fill="${color}" ${more}/>`;
 				const mirror = (inner) =>
 					`${inner}<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
-				const leg = (ride, level) => {
+				const leg = (ride) => {
 					const muscles = MUSCLES.map((d) => `<path d="${d}"/>`).join('');
 					const hem = ride ? 250 : 236;
 					const sock = ride ? 358 : 374;
@@ -140,7 +140,6 @@
 					return `${fill(LEG, C.body)}<g clip-path="url(#leg)">
 						${line('M99 206C99 250 95 280 92 299C90 312 92 318 93 324C97 346 90 372 88 392', C.shade, 9)}
 						<g fill="${C.muscle}">${muscles}</g>
-						<g clip-path="url(#muscles)"><path d="M40 ${n1(level)}H120V400H40z" fill="${C.full}"/></g>
 						${line('M76 214C71 232 71 262 76 282M65 222C61 240 63 262 68 280M92 260C88 268 87 280 88 288M90 328C88 338 88 346 90 354M68 330C66 338 67 346 69 354', '#fff', 1.5, 0.55)}
 						<ellipse cx="79" cy="307" rx="8.5" ry="9.5" fill="${C.body}"/>${line('M72 303C73 313 85 313 87 303M75 317Q79 320 84 317', C.shade2, 1.8)}
 						<path d="M50 ${sock}H110V400H50z" fill="#fff"/><path d="M50 ${sock}H110V${sock + 5}H50z" fill="${C.kit}"/>
@@ -209,21 +208,18 @@
 				/** You, standing on the scales, dressed for the sport. */
 				const body = () => {
 					const ride = P.ride();
-					const full = P.fresh();
-					const [low, high] = ride ? [358, 250] : [374, 240];
-					const level = low - (full ?? 0) * (low - high);
 					const kg = A.held()?.kg ?? null;
 					const turn = kg === null ? 0 : ((kg - 70) / 50) * 90;
 					const ticks = [-60, -30, 0, 30, 60]
 						.map((a) => `<path d="M100 397V400" transform="rotate(${a} 100 417)"/>`)
 						.join('');
-					return `<defs><clipPath id="leg"><path d="${LEG}"/></clipPath><clipPath id="arm"><path d="${ARM}"/></clipPath><clipPath id="torso"><path d="${TORSO}"/></clipPath><clipPath id="muscles">${MUSCLES.map((d) => `<path d="${d}"/>`).join('')}</clipPath></defs>
+					return `<defs><clipPath id="leg"><path d="${LEG}"/></clipPath><clipPath id="arm"><path d="${ARM}"/></clipPath><clipPath id="torso"><path d="${TORSO}"/></clipPath></defs>
 						<ellipse cx="100" cy="430" rx="92" ry="8" fill="${C.ink}" opacity=".18"/>
 						<path d="M42 404H158Q170 404 170 414V422Q170 430 160 430H40Q30 430 30 422V414Q30 404 42 404z" fill="${C.ink}"/>
 						<path d="M42 404H158Q166 404 169 410H31Q34 404 42 404z" fill="${C.kit2}"/>
 						<path d="M79 426a21 21 0 0 1 42 0z" fill="#fff"/><g transform="translate(0 9)" stroke="${C.ink}" stroke-width="1.5">${ticks}</g>
 						<path d="M100 425V410" stroke="${C.heart}" stroke-width="2.5" stroke-linecap="round" transform="rotate(${n1(turn)} 100 425)"/>
-						${mirror(leg(ride, level))}
+						${mirror(leg(ride))}
 						${ride ? fill('M64 202H136V214Q116 214 100 226Q84 214 64 214z', C.kit2) : ''}
 						${head(ride)}
 						${ride ? mirror(arm(ride)) + torso(ride) : torso(ride) + mirror(arm(ride))}
