@@ -360,6 +360,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
 	class="map"
+	class:bare={!ground}
 	bind:this={frame}
 	role="application"
 	aria-label="Map of the climbs"
@@ -387,6 +388,10 @@
 		background: var(--color-climbs-sea);
 		cursor: grab;
 		touch-action: none;
+	}
+	/* The land is not here yet, or never came: no climb lies at sea. */
+	.bare {
+		background: var(--color-climbs-land);
 	}
 	.map:active {
 		cursor: grabbing;

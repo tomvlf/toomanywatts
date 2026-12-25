@@ -20,7 +20,8 @@
 		onpoint?: (climb: AtlasClimb | null) => void;
 	} = $props();
 
-	const PAGE = 40;
+	/** A screenful: more at once is a long task on a slow phone. */
+	const PAGE = 10;
 	/** Another list starts at its first page. */
 	let shown = $derived.by(() => {
 		void climbs;
@@ -69,8 +70,11 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* Reaches up over the last rows, so the next ones are there before the end is. */
 	.end {
-		height: 1px;
+		height: 20rem;
+		margin-top: -20rem;
+		pointer-events: none;
 	}
 	button {
 		display: grid;

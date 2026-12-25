@@ -1,14 +1,14 @@
 # Handover: phase 4, the older pages
 
 Written 2026-12-25 for the agent that takes this over. Phases 0 to 3 of [README.md](README.md) are done. Of
-phase 4, Activities is done and Climbs works but is not finished. The owner stopped the testing to hand over.
+phase 4, Activities and Climbs are done.
 
 ## State
 
 | Part                          | State                                                           |
 | ----------------------------- | --------------------------------------------------------------- |
 | Activities, "Blocks and rail" | Done, on the shared frame                                       |
-| Climbs, "Map and list"        | First working version at `/climbs`; the list below is open      |
+| Climbs, "Map and list"        | Done at `/climbs`, except the last hill shapes                  |
 | Workout, editor, privacy      | Not started: still the older look                               |
 | Chat                          | Waits for the owner to pick one of the five AI coach prototypes |
 
@@ -37,42 +37,27 @@ Chosen differently from the plan:
 
 ## Open, in this order
 
-1. **Run the browser tests** (see below) and `npm run build` with `npm run test:e2e:pwa`.
-2. **Measure speed** in the production build with the processor slowed 6 times, as "Before handing over" in the plan says.
-   Nothing was measured. Suspects: receiving 2,407 climbs from the worker, and the first draw.
-3. **One page instead of two** (plan phase 5). `/named-climbs` still shows its own list. Redirect it to `/climbs`, keep
-   `/named-climbs/[id]`, and point its Back to `/climbs`. Then delete what nothing uses any more: `ClimbsPage.svelte`,
-   `ClimbsMap.svelte`, `ClimbsTable.svelte`, `map-nodes.ts`, `climb-filters.ts`, their tests, and `getClimbOverview` with
-   its tests. `nav.ts`, `page-titles.ts`, `e2e/named-climbs.spec.ts`, `e2e-pwa/shell.spec.ts` and the page table in
-   `e2e/history-reads.spec.ts` name `/named-climbs`.
-4. **The rest of the heights.** 576 climbs have a hill shape, 65 were refused as too far off, 220 are too short, and
-   1,546 are not asked yet. Run `node scripts/sample-climb-heights.mjs ~/.cache/tmw-climb-heights 950`, then
-   `npm run climbs:index`, and commit `data/climb-heights.json`. It takes about 1,470 requests, so two days: the service
-   allows 1,000 a day and one a second, and 642 were used on 2026-12-25. It resumes from the cache folder. It sends
-   catalog roads only; never send a ridden track.
-5. **Write it down** (plan phase 6): a "Map and list" section and table row in `docs/DESIGN.md`, and `CONTEXT.md` and
-   `REFERENCE.md` of analysis.
-6. **Look at it again**: the page was photographed at 390 and 1360 px in light, and its first view in dark. Not looked
-   at: the sheets in dark, 320 px, a phone on its side, OpenStreetMap tiles on, the offline message, no rides at all.
-   After those photos the sheet, the search sheet and the land outside Europe were changed.
-7. Workout, editor and privacy on the frame. Then photograph all pages side by side in a light and a dark scheme.
-8. Optional and last: "Want to ride" (plan phase 7). It needs a database change and so a coordinated PR.
+Done since the first version of this page: the browser tests, the speed, one page instead of two, the documentation,
+and the second look at the page (dark, 320 px, a phone on its side, offline, no rides).
+
+1. **The rest of the heights.** 984 climbs have a hill shape, 73 were refused as too far off, 220 are too short, and
+   1,130 are not asked yet. Run `node scripts/sample-climb-heights.mjs ~/.cache/tmw-climb-heights 950`, then
+   `npm run climbs:index`, and commit `data/climb-heights.json`. The service allows 1,000 requests a day and one a
+   second; 2026-12-25 is used up. It resumes from the cache folder. It sends catalog roads only; never send a ridden
+   track.
+2. Workout, editor and privacy on the frame. Then photograph all pages side by side in a light and a dark scheme.
+3. Optional and last: "Want to ride" (plan phase 7). It needs a database change and so a coordinated PR.
 
 ## What was checked
 
-| Check                                                             | Result                                                     |
-| ----------------------------------------------------------------- | ---------------------------------------------------------- |
-| Unit tests, `test:agentic`, ESLint, svelte-check                  | Pass: 3,396 and 88 tests. One space in a row changed since |
-| Browser tests: activities, navigation, analysis, both climb specs | 30 passed; 7 failed on words of the old Climbs page        |
-| The same after moving those 7 to the new page                     | Stopped halfway, see below                                 |
-| Build, offline (PWA) tests, `history-reads`, `check:prepush`      | Not run with Climbs                                        |
+| Check                                                              | Result                                                                  |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Everything pushed as `7ee324f5`                                    | All browser tests, `check:prepush` and the checks on GitHub pass        |
+| One page instead of two: unit tests, `test:agentic`, build, PWA    | Pass                                                                    |
+| One page instead of two: browser tests of climbs, history and menu | 43 passed; 2 failed on the first page load and passed 4 of 4 when rerun |
+| Speed, production build, processor slowed 6 times                  | Moving the map: no task over 50 ms. Opening: up to 113 ms               |
 
-The stopped run held `climbs`, `named-climbs`, `analysis`, `app-shell` and `import`, 38 tests. 24 had started, among them
-all of `climbs`, `named-climbs` and `import`, and up to three of those were still running. One had failed:
-`analysis.spec.ts:229`, on a height I had expected wrongly (396 m; the hill starts at 0 m, so 293 m is right). That line
-is corrected but not run again.
-
-Not tried anywhere: a real phone, Safari, Firefox, the owner's own data.
+Not tried anywhere: a real phone, Safari, Firefox, the owner's own data. Not looked at: OpenStreetMap tiles on.
 
 ## Watch out
 
@@ -80,7 +65,7 @@ Not tried anywhere: a real phone, Safari, Firefox, the owner's own data.
   and on GitHub already, so check whether that approval was given.
 - Main got the Activities page from `analysis/activities-blocks-and-rail` while this branch had it too. The version here
   was kept: it is the same page, with Back restoring the search and its place, one scroll fix and more tests.
-- Work happens in `../tmw-ux-check` (branch `analysis/climbs-map-and-list`). Other sessions use the other worktrees.
+- Work happens in `../tmw-climbs-finish` (branch `analysis/climbs-one-page`). Other sessions use the other worktrees.
 - `analysis/data/ground.json` comes from three Natural Earth files (`ne_50m_admin_0_countries`,
   `ne_10m_rivers_europe`, `ne_10m_rivers_lake_centerlines`, as GeoJSON). They are not in the repository;
   `scripts/build-climb-ground.mjs` says how to use them.

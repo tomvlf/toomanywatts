@@ -502,12 +502,12 @@ then has no area to open on (6.2).
 
 | Phase                | Status         | Commit |
 | -------------------- | -------------- | ------ |
-| 1 Data files         | heights partly |        |
+| 1 Data files         | 984 heights    |        |
 | 2 One list of climbs | built, not 2.2 |        |
 | 3 The map            | built          |        |
 | 4 The page           | built          |        |
-| 5 One page, not two  | not started    |        |
-| 6 Write it down      | not started    |        |
+| 5 One page, not two  | built          |        |
+| 6 Write it down      | done           |        |
 | 7 Want to ride       | not started    |        |
 
 Update this table and the Status line at the top with every phase.

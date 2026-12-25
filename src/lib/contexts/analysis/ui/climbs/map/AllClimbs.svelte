@@ -76,7 +76,9 @@
 		min-height: calc(92dvh - 7rem);
 	}
 	input {
-		width: 100%;
+		width: calc(100% - 8px);
+		/* Room for the focus ring, which the sheet would cut off. */
+		margin: 6px 4px 0;
 		min-height: 52px;
 		padding-inline: 1rem;
 		border: 0;

@@ -49,7 +49,12 @@
 	let analyzing = $state(false);
 	let map = $state<ReturnType<typeof ClimbsCanvas>>();
 	let width = $state(0);
-	const wide = $derived(width >= 900);
+	let height = $state(0);
+	/** A phone on its side: too low for a list over the map. */
+	const lying = (width: number, height: number) => width < 900 && width >= 560 && height <= 480;
+	const short = $derived(lying(width, height));
+	/** The list stands beside the map. */
+	const wide = $derived(width >= 900 || short);
 
 	/** The pressed place; null after the map was moved. */
 	let place = $state<string | null>(null);
@@ -76,12 +81,14 @@
 	const free = ({ width, height }: MapSize): Free =>
 		width >= 900
 			? { left: 420, top: 130, right: width - 190, bottom: height - 60 }
-			: {
-					left: 34,
-					top: 90,
-					right: width - 158,
-					bottom: height - Math.min(panelHeight, height * 0.5) - 20
-				};
+			: lying(width, height)
+				? { left: 324, top: 76, right: width - 120, bottom: height - 24 }
+				: {
+						left: 34,
+						top: 90,
+						right: width - 158,
+						bottom: height - Math.min(panelHeight, height * 0.5) - 20
+					};
 	const listed = $derived.by(() => {
 		if (area)
 			return sortClimbs(
@@ -203,6 +210,8 @@
 <div
 	class="climbs-page"
 	bind:clientWidth={width}
+	bind:clientHeight={height}
+	class:short
 	style:--map-foot={wide ? '0px' : `${panelHeight}px`}
 >
 	<h1 class="visually-hidden">Climbs</h1>
@@ -227,6 +236,7 @@
 			{places}
 			{place}
 			{wide}
+			{short}
 			onsearch={() => step({ climbsSheet: 'all' })}
 			onplace={(id) => {
 				untouched = false;
@@ -319,6 +329,14 @@
 		margin-inline: 0;
 		overflow: hidden;
 		isolation: isolate;
+	}
+	.short {
+		--panel: 17rem;
+	}
+	@media (max-height: 480px) {
+		.climbs-page {
+			min-height: 15rem;
+		}
 	}
 	.zoom {
 		position: absolute;

@@ -160,7 +160,7 @@
 	}
 	.wide {
 		inset: 1rem auto 1rem 1rem;
-		width: 23rem;
+		width: var(--panel, 23rem);
 		height: auto;
 		border-radius: 24px;
 	}

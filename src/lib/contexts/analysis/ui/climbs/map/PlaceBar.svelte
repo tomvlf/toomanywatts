@@ -7,6 +7,7 @@
 		places,
 		place,
 		wide,
+		short,
 		onsearch,
 		onplace,
 		onmore
@@ -15,6 +16,8 @@
 		/** `everywhere`, an area, or null after the map was moved. */
 		place: string | null;
 		wide: boolean;
+		/** One row that scrolls, however wide: the map is low. */
+		short: boolean;
 		onsearch: () => void;
 		onplace: (place: string) => void;
 		/** Null when every place has its button. */
@@ -22,7 +25,7 @@
 	} = $props();
 </script>
 
-<nav class="places" class:wide aria-label="Places">
+<nav class="places" class:wide class:short aria-label="Places">
 	<button type="button" class="search" aria-label="Search climbs" onclick={onsearch}>
 		<svg
 			viewBox="0 0 24 24"
@@ -79,10 +82,14 @@
 		outline-offset: 1px;
 	}
 	.wide {
-		left: 25rem;
+		left: calc(var(--panel, 23rem) + 2rem);
 		flex-wrap: wrap;
 		padding-inline: 0 1rem;
 		pointer-events: none;
+	}
+	.short {
+		flex-wrap: nowrap;
+		pointer-events: auto;
 	}
 	.wide button {
 		pointer-events: auto;
