@@ -75,7 +75,7 @@ in words beside it, so a screen reader skips the picture.
 				<path class="ground" d={land.area(a, b)} />
 				{#each [a, b] as place, i (i)}
 					<path class="pole" d="M{land.x(place)} {land.y(place)}v-30" />
-					<path class={i ? 'finish' : 'start'} d={flag(land.x(place), land.y(place))} />
+					<path class:finish={!!i} class:start={!i} d={flag(land.x(place), land.y(place))} />
 				{/each}
 			{/if}
 		</svg>

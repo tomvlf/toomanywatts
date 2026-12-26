@@ -119,12 +119,9 @@ heights is left out: nobody can tell how long it takes.
 	svg {
 		flex: none;
 		width: 56px;
-		border-radius: 6px;
-		background: var(--poster-route-sky);
-		fill: var(--poster-route-ground-1);
+		fill: var(--color-muted);
 	}
 	.plus {
-		background: none;
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 2.4;
