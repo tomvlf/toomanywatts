@@ -8,6 +8,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type { CourseSource } from '$lib/activity';
 import { defaultSport } from '$lib/shared-kernel/sports';
+import type { Again } from './activity/[id]/again';
 
 /**
  * Opens the Train page on this road. The sport goes along because only a bike trainer can imitate a
@@ -15,3 +16,9 @@ import { defaultSport } from '$lib/shared-kernel/sports';
  */
 export const startRoad = (course: CourseSource) =>
 	goto(resolve('/player'), { state: { course, sport: defaultSport } });
+
+/** Opens the Train page on what an activity did: its workout, which knows its own sport, or its road. */
+export const startAgain = (again: Again) =>
+	'course' in again
+		? startRoad(again.course)
+		: goto(resolve('/player'), { state: { workoutId: again.workoutId } });

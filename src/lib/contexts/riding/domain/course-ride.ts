@@ -15,7 +15,9 @@ export const COURSE_KINDS = {
 	/** A stored GPX route. */
 	route: 'a route',
 	/** A climb the athlete rode outside. */
-	climb: 'a climb'
+	climb: 'a climb',
+	/** The road of a saved activity. */
+	activity: 'an earlier ride'
 } as const;
 /** One of the kinds of road above. */
 export type CourseKind = keyof typeof COURSE_KINDS;

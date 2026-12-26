@@ -54,6 +54,7 @@
 		belongs,
 		rating,
 		links,
+		onstart,
 		climbHref
 	}: {
 		/** The name of the activity. */
@@ -106,6 +107,8 @@
 		rating: Snippet;
 		/** The buttons that open more. */
 		links: Snippet;
+		/** Does the same workout or road again; null when there is nothing to repeat. */
+		onstart: (() => unknown) | null;
 		/** The address of a climb's page. */
 		climbHref: (climbId: string) => string;
 	} = $props();
@@ -431,6 +434,7 @@
 					</div>
 				{/each}
 			</dl>
+			{#if onstart}<button type="button" class="go start" onclick={onstart}>Start</button>{/if}
 			{@render belongs()}
 			{@render notices()}
 			{@render rating()}
@@ -611,7 +615,8 @@
 		display: grid;
 		grid-template-columns: repeat(3, auto);
 		justify-content: space-between;
-		margin: 0.9rem 0 1rem;
+		/* Tight, so Start below still shows when the sheet is half open on a phone. */
+		margin: 0.5rem 0 0.7rem;
 	}
 	.three div {
 		display: flex;
@@ -623,6 +628,10 @@
 		font-weight: 700;
 		line-height: 1.1;
 		letter-spacing: -0.02em;
+	}
+	.start {
+		width: 100%;
+		margin-bottom: 1rem;
 	}
 	.three dt {
 		color: var(--color-muted);

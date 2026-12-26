@@ -113,7 +113,8 @@ export async function loadCourse(source: CourseSource): Promise<Result<CoursePro
 		const [outdoorRoutes, app] = await Promise.all([outdoorApp(), application()]);
 		return await courseProfiles({
 			route: outdoorRoutes.getRouteProfile,
-			climb: app.getClimbRideProfile
+			climb: app.getClimbRideProfile,
+			activity: app.getActivityRideProfile
 		}).load(source);
 	} catch (error) {
 		return err(`Cannot load the course: ${String(error)}`);

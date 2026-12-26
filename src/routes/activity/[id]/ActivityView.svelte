@@ -23,9 +23,11 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import { workoutTitles } from '$lib/planned-workout';
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
-	import { COURSE_KINDS } from '$lib/contexts/riding/application/dto';
+	import { COURSE_KINDS, type CourseSource } from '$lib/contexts/riding/application/dto';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { loadLand } from '../route-picture';
+	import { startAgain } from '../../start-road';
+	import { againFrom } from './again';
 	import { loadActivity, type ActivityPicture } from './load-activity';
 
 	/** One saved activity on the map and sheet, with what the app can do with it. */
@@ -49,8 +51,27 @@
 	let failure = $state('');
 	/** Why the week could not be read, in words. */
 	let weekFailure = $state('');
+	/** The road an indoor ride followed; null for none, undefined while it is read. */
+	let followed = $state.raw<CourseSource | null>();
 	/** Where an indoor ride took place on screen: "indoor on Mur du Loup". */
-	let course = $state('');
+	const course = $derived(
+		followed ? `indoor on ${record.name ?? COURSE_KINDS[followed.kind]}` : ''
+	);
+	/** What Start repeats, once the workout, the road and the track are known; null for nothing. */
+	const again = $derived(
+		picture && followed !== undefined
+			? againFrom({
+					id: record.id,
+					sport: record.sport,
+					workout: picture.workout && {
+						id: picture.workout.record.workoutId,
+						name: picture.workout.name
+					},
+					course: followed,
+					measuredRoad: picture.measuredRoad
+				})
+			: null
+	);
 	/** Uploading needs a connected account; without one there is nothing to press. */
 	let connected = $state(false);
 	/** How far the calculation is; null when it is done. */
@@ -104,7 +125,7 @@
 			const found = await (await import('$lib/activity')).readRideCourse(record.id);
 			if (!live) return;
 			if (!found.ok) failure = found.error;
-			else if (found.value) course = `indoor on ${record.name ?? COURSE_KINDS[found.value.kind]}`;
+			followed = found.ok ? found.value : null;
 		})();
 		void (async () => {
 			if (record.analysis) return;
@@ -205,6 +226,7 @@
 		return answer.ok ? { ok: true, value: answer.value[0] } : answer;
 	}}
 	{nothing}
+	onstart={again && (() => startAgain(again))}
 	climbHref={(id) => resolve('/climbs/[id]', { id })}
 >
 	{#snippet belongs()}

@@ -255,11 +255,11 @@ approved amounts keep their own sources. New rule ID: `goal-route`.
 
 ## 9. Progress
 
-| Phase                   | Status             |
-| ----------------------- | ------------------ |
-| 1 Start on a climb      | Built              |
-| 2 Start on an activity  | Not started        |
-| 3 Climbs you never rode | Not started        |
-| 4 Routes page           | Not started        |
-| 5 GPX as goal           | Not started        |
-| 6 Finish                | Not started        |
+| Phase                   | Status      |
+| ----------------------- | ----------- |
+| 1 Start on a climb      | Built       |
+| 2 Start on an activity  | Built       |
+| 3 Climbs you never rode | Not started |
+| 4 Routes page           | Not started |
+| 5 GPX as goal           | Not started |
+| 6 Finish                | Not started |
