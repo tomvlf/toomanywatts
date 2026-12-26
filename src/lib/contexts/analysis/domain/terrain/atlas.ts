@@ -62,6 +62,9 @@ export type AtlasClimb = ClimbShape &
 		wished: boolean;
 	}>;
 
+/** A climb as a road for the indoor trainer: the athlete's own ascent of it, or the known climb. */
+export type ClimbRoad = Readonly<{ kind: 'climb' | 'catalog-climb'; id: ID }>;
+
 /** The ground of the map on the world square: x and y in turn. */
 export type AtlasGround = Readonly<{
 	/** The outlines of the land. */

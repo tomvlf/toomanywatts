@@ -1,0 +1,820 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Routes prototype</title>
+		<meta
+			name="claude:search"
+			content="A clickable prototype of a Routes page for an indoor cycling app. Pick a GPX route, drag two handles to ride only a part of it, start it, or make it a training goal. The height profile fills the top of the page; the routes stand below."
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				--surface: #fff;
+				--sunken: #eef3fa;
+				--ink: #102952;
+				--muted: #435977;
+				--line: #d6e0eb;
+				--action: #154fbf;
+				--on-action: #fff;
+				--sky: #f7c948;
+				--far: #e6ac2c;
+				--land: #17463f;
+				--rest: #a88f35;
+				--art-ink: #17212b;
+				--paper: #fff;
+				--flag: #d8321f;
+				--nav: 64px;
+			}
+			:root[data-theme='dark'] {
+				--surface: #14202d;
+				--sunken: #22303f;
+				--ink: #eef4fa;
+				--muted: #afbecb;
+				--line: #33465a;
+				--action: #8db8ff;
+				--on-action: #0a1a33;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			html,
+			body {
+				height: 100%;
+				margin: 0;
+			}
+			body {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr) var(--nav);
+				background: var(--surface);
+				color: var(--ink);
+				font:
+					500 1.0625rem/1.4 Figtree,
+					system-ui,
+					sans-serif;
+				font-variant-numeric: tabular-nums;
+			}
+			button,
+			input,
+			select {
+				font: inherit;
+				color: inherit;
+			}
+			button {
+				cursor: pointer;
+				border: 0;
+				background: none;
+			}
+			:focus-visible {
+				outline: 3px solid #aa4200;
+				outline-offset: 2px;
+			}
+			[hidden] {
+				display: none !important;
+			}
+			/* The strip that belongs to the prototype, not to the app. */
+			.proto {
+				display: flex;
+				gap: 0.4rem;
+				padding: 0.3rem 0.6rem;
+				overflow-x: auto;
+				background: #0b1119;
+				color: #dbe5ee;
+				font-size: 0.875rem;
+			}
+			.proto button {
+				flex: none;
+				min-height: 32px;
+				padding: 0 0.7rem;
+				border-radius: 99px;
+				white-space: nowrap;
+			}
+			.proto button[aria-pressed='true'] {
+				background: #dbe5ee;
+				color: #0b1119;
+			}
+			nav {
+				display: grid;
+				grid-template-columns: repeat(5, 1fr);
+				place-items: center;
+				background: #071827;
+				color: #afbecb;
+				font-size: 0.875rem;
+			}
+			nav b {
+				color: #fff;
+			}
+			.screen {
+				display: grid;
+				grid-template-rows: minmax(290px, 1.15fr) minmax(0, 1fr);
+				height: 100%;
+				overflow: hidden;
+			}
+			.art {
+				position: relative;
+				overflow: hidden;
+				background: var(--sky);
+				color: var(--art-ink);
+			}
+			.art > svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.words {
+				position: relative;
+				padding: 1rem 1.25rem 0;
+				pointer-events: none;
+			}
+			.words h1 {
+				margin: 0;
+				padding-right: 3.4rem;
+				font-size: 2.1rem;
+				font-weight: 780;
+				line-height: 1;
+				letter-spacing: -0.035em;
+				overflow-wrap: anywhere;
+			}
+			.words p {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0 1.1rem;
+				margin: 0.5rem 0 0;
+				font-size: 1.5rem;
+				font-weight: 700;
+				letter-spacing: -0.02em;
+			}
+			.words small {
+				font-size: 0.9rem;
+				letter-spacing: 0;
+			}
+			.words .pill {
+				margin-top: 0.45rem;
+				min-height: 44px;
+				padding: 0 1rem;
+				border-radius: 99px;
+				background: var(--art-ink);
+				color: var(--paper);
+				font-size: 1rem;
+				font-weight: 600;
+				pointer-events: auto;
+			}
+			.tool {
+				position: absolute;
+				z-index: 2;
+				top: 0.75rem;
+				right: 1rem;
+				width: 44px;
+				height: 44px;
+				border-radius: 50%;
+				background: var(--paper);
+				color: var(--art-ink);
+			}
+			.tool svg {
+				width: 24px;
+				vertical-align: middle;
+			}
+			/* Two sliders on one line; only their knobs take the finger. */
+			.cut {
+				position: absolute;
+				inset: auto 0 0.5rem;
+				height: 48px;
+				margin: 0 1.25rem;
+			}
+			.cut::before {
+				content: '';
+				position: absolute;
+				inset: 22px 0 auto;
+				height: 4px;
+				border-radius: 9px;
+				background: #ffffff80;
+			}
+			.cut input {
+				position: absolute;
+				inset: 0;
+				width: calc(100% + 44px);
+				height: 48px;
+				margin: 0 -22px;
+				appearance: none;
+				background: none;
+				pointer-events: none;
+			}
+			.cut input::-webkit-slider-thumb {
+				appearance: none;
+				width: 44px;
+				height: 44px;
+				border: 13px solid var(--paper);
+				border-radius: 50%;
+				background: var(--art-ink);
+				box-shadow: 0 2px 8px #0005;
+				pointer-events: auto;
+				cursor: grab;
+			}
+			.cut input::-moz-range-thumb {
+				width: 18px;
+				height: 18px;
+				border: 13px solid var(--paper);
+				border-radius: 50%;
+				background: var(--art-ink);
+				pointer-events: auto;
+			}
+			.cut input + input::-webkit-slider-thumb {
+				background: var(--flag);
+			}
+			.panel {
+				padding: 1rem 1.25rem 1.5rem;
+				overflow-y: auto;
+			}
+			.go {
+				display: block;
+				width: 100%;
+				min-height: 54px;
+				padding: 0 1.5rem;
+				border-radius: 99px;
+				background: var(--action);
+				color: var(--on-action);
+				font-weight: 700;
+			}
+			.go.quiet {
+				margin-top: 0.6rem;
+				background: var(--sunken);
+				color: var(--ink);
+			}
+			.why {
+				margin: 0;
+				font-weight: 600;
+			}
+			.rows {
+				margin: 0.75rem 0 0;
+				padding: 0;
+				list-style: none;
+			}
+			.rows li + li {
+				border-top: 1px solid var(--line);
+			}
+			.rows button {
+				display: flex;
+				align-items: center;
+				gap: 0.9rem;
+				width: 100%;
+				min-height: 60px;
+				padding: 0;
+				text-align: start;
+			}
+			.rows svg {
+				flex: none;
+				width: 56px;
+				height: 34px;
+			}
+			.rows path {
+				fill: var(--muted);
+			}
+			.rows .plus path {
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2.2;
+				stroke-linecap: round;
+			}
+			.rows b {
+				flex: 1;
+				font-weight: 650;
+				overflow-wrap: anywhere;
+			}
+			.rows span {
+				color: var(--muted);
+				white-space: nowrap;
+			}
+			dialog {
+				width: min(30rem, 100%);
+				max-width: none;
+				margin: auto auto 0;
+				padding: 1.25rem;
+				border: 0;
+				border-radius: 24px 24px 0 0;
+				background: var(--surface);
+				color: var(--ink);
+			}
+			dialog::backdrop {
+				background: #1b2a4173;
+			}
+			dialog h2 {
+				margin: 0 0 0.75rem;
+				font-size: 1.6rem;
+				letter-spacing: -0.02em;
+				line-height: 1.1;
+			}
+			dialog .rows {
+				margin: 0;
+			}
+			/* The goal set-up: the wall of posters, then the scene with the route in it. */
+			.wall {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				grid-auto-rows: 8.75rem;
+				gap: 0.625rem;
+			}
+			.wall button {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				padding: 0.9rem;
+				overflow: hidden;
+				border-radius: 1.3rem;
+				background: var(--c);
+				color: var(--art-ink);
+				text-align: start;
+				font-size: 0.95rem;
+			}
+			.wall b {
+				font-size: 1.2rem;
+				line-height: 1.1;
+			}
+			.wall svg {
+				position: absolute;
+				inset: auto 0 0;
+				width: 100%;
+				height: 55%;
+			}
+			.wall .other {
+				opacity: 0.55;
+			}
+			h2.ask {
+				margin: 0 0 0.9rem;
+				font-size: 1.5rem;
+				line-height: 1.15;
+				letter-spacing: -0.03em;
+			}
+			.goal {
+				height: 100%;
+				overflow-y: auto;
+			}
+			.goal > div {
+				padding: 1.25rem;
+			}
+			.goal .art {
+				height: 300px;
+				padding: 0;
+			}
+			.back {
+				right: auto;
+				left: 1rem;
+			}
+			.goal .words {
+				padding-top: 4.25rem;
+			}
+			.goal .words h1 {
+				padding: 0;
+			}
+			.month {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				justify-items: center;
+			}
+			.month button {
+				width: 44px;
+				height: 44px;
+				border-radius: 50%;
+			}
+			.month button[aria-pressed='true'] {
+				background: var(--ink);
+				color: var(--surface);
+			}
+			label {
+				display: grid;
+				gap: 0.25rem;
+				margin-bottom: 0.9rem;
+				font-weight: 600;
+			}
+			label input {
+				min-height: 50px;
+				padding: 0 1rem;
+				border: 1px solid var(--muted);
+				border-radius: 14px;
+				background: var(--surface);
+			}
+			#say {
+				position: fixed;
+				inset: auto 0 calc(var(--nav) + 1rem);
+				width: max-content;
+				max-width: 90%;
+				margin: auto;
+				padding: 0.7rem 1.1rem;
+				border-radius: 99px;
+				background: var(--ink);
+				color: var(--surface);
+			}
+			@media (max-height: 700px) {
+				.words h1 {
+					font-size: 1.75rem;
+				}
+				.words p {
+					font-size: 1.25rem;
+				}
+			}
+			@media (min-width: 900px) {
+				body {
+					grid-template: auto minmax(0, 1fr) / 13rem minmax(0, 1fr);
+				}
+				.proto {
+					grid-column: 1 / -1;
+				}
+				nav {
+					grid-area: 2 / 1;
+					grid-template-columns: 1fr;
+					grid-auto-rows: 48px;
+					place-items: center start;
+					align-content: start;
+					padding: 1.5rem;
+					font-size: 1rem;
+				}
+				.screen {
+					grid-template: 1fr / minmax(0, 1fr) 26rem;
+				}
+				.words {
+					padding: 2.5rem 2rem 0;
+				}
+				.words h1 {
+					font-size: 4rem;
+				}
+				.words p {
+					margin-top: 1rem;
+					font-size: 2.6rem;
+				}
+				.words small {
+					font-size: 1.25rem;
+				}
+				.tool {
+					top: 1.5rem;
+					right: 1.5rem;
+				}
+				.back {
+					right: auto;
+					left: 1.5rem;
+				}
+				.panel {
+					padding: 2rem 1.75rem;
+				}
+				.cut {
+					margin: 0 2.5rem;
+					bottom: 1.25rem;
+				}
+				.wall {
+					grid-template-columns: repeat(4, 1fr);
+					grid-auto-rows: 15rem;
+				}
+				.goal .art {
+					height: 380px;
+				}
+				.goal .words {
+					padding-top: 5rem;
+				}
+				.month {
+					width: 24rem;
+				}
+				dialog {
+					height: 100%;
+					max-height: none;
+					margin: 0 0 0 auto;
+					border-radius: 0;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="proto" role="group" aria-label="Prototype settings"></div>
+		<main></main>
+		<nav aria-label="Main">
+			<span>Home</span><span>Coach</span><b>Train</b><span>Activities</span><span>Athlete</span>
+		</nav>
+		<dialog aria-labelledby="dialog-title"></dialog>
+		<div id="say" role="status" hidden></div>
+		<script>
+			{
+				// Made-up routes: name, kilometres, metres up, a seed for the shape. No heights: metres up null.
+				const ALL = [
+					['Kemmel loop', 42, 610, 3],
+					['Three valleys', 120, 1500, 8],
+					['Sunday coast', 88, 210, 5],
+					['Over the seven hills and back by the river', 96, 1240, 13],
+					['Lunch ride', 24, 160, 21],
+					['Old railway', 55, null, 1],
+					['Ventoux from Bédoin', 21, 1600, 34],
+					['Canal to Bruges', 64, 45, 2],
+					['Forest and cobbles', 73, 690, 17],
+					['Lake round', 38, 320, 11],
+					['The long one', 174, 3100, 29],
+					['Night loop', 18, 95, 6]
+				].map(([name, km, up, seed]) => ({
+					name,
+					km,
+					up,
+					heights: up === null ? null : shape(km, up, seed)
+				}));
+				const $ = (query, root = document) => root.querySelector(query);
+				const main = $('main');
+				const dialog = $('dialog');
+				const esc = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+				const wanted = new URLSearchParams(location.search);
+				const state = {
+					count: Number(wanted.get('n') ?? 12),
+					dark: wanted.has('dark'),
+					ftp: !wanted.has('noftp'),
+					screen: wanted.get('screen') ?? 'routes',
+					routes: [],
+					chosen: 0,
+					from: 0,
+					to: 0,
+					day: 0
+				};
+
+				/** 201 heights whose climbing adds up to what the route says. */
+				function shape(km, up, seed) {
+					const n = 200;
+					const climb = km < 30 && up > 1000;
+					const raw = Array.from({ length: n + 1 }, (_, i) => {
+						const x = i / n;
+						if (climb) return x + 0.02 * Math.sin(x * 25 + seed);
+						const waves = [2, 3, 5, 9, 14].map(
+							(f, k) => Math.sin(x * Math.PI * f + seed * (k + 1)) / (k + 1.3)
+						);
+						return waves.reduce((a, b) => a + b, 0) * (0.5 + 0.5 * Math.sin(Math.PI * x));
+					});
+					const total = raw.reduce((sum, h, i) => (i ? sum + Math.max(0, h - raw[i - 1]) : 0), 0);
+					const low = Math.min(...raw);
+					return raw.map((h) => 20 + ((h - low) * up) / total);
+				}
+				const route = () => state.routes[state.chosen];
+				/** Metres up between two places of a route, in kilometres. */
+				function climbed({ km, heights }, from, to) {
+					if (!heights) return null;
+					let sum = 0;
+					for (let i = 1; i <= 200; i++) {
+						const at = (i / 200) * km;
+						if (at > from && at <= to + 1e-9) sum += Math.max(0, heights[i] - heights[i - 1]);
+					}
+					return Math.round(sum);
+				}
+				/** Minutes for the road at 65% of an FTP of 220 W, 75 kg plus a 9 kg bike; downhill at most 50 km/h. */
+				function minutes({ km, heights }) {
+					let seconds = 0;
+					const length = (km * 1000) / 200;
+					for (let i = 1; i <= 200; i++) {
+						const force = 84 * 9.81 * ((heights[i] - heights[i - 1]) / length + 0.005);
+						let low = 0.3;
+						let high = 50 / 3.6;
+						for (let k = 0; k < 40; k++) {
+							const v = (low + high) / 2;
+							if (v * (force + 0.5 * 1.225 * 0.32 * v * v) > 143) high = v;
+							else low = v;
+						}
+						seconds += length / low;
+					}
+					return Math.round(seconds / 60);
+				}
+				const hours = (min) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+				const km = (value) =>
+					value >= 100 || Number.isInteger(value) ? Math.round(value) : value.toFixed(1);
+				const metres = (value) => (value === null ? '--' : value.toLocaleString('en-US'));
+
+				/** The land of a route in a box of 1000 wide; `side` keeps room beside it for the handles. */
+				function land(r, w, h, top, foot, side) {
+					const max = Math.max(...r.heights);
+					const min = Math.min(...r.heights);
+					// Flat routes stay flat on the picture: the scale never goes under 150 m.
+					const span = Math.max(150, max - min);
+					const x = (i) => side + (i / 200) * (w - 2 * side);
+					const y = (i) => h - foot - ((r.heights[i] - min) / span) * (h - foot - top);
+					const area = (a, b) => {
+						let d = `M${x(a)} ${h}`;
+						for (let i = a; i <= b; i++) d += `L${x(i).toFixed(1)} ${y(i).toFixed(1)}`;
+						return `${d}L${x(b)} ${h}Z`;
+					};
+					return { x, y, area };
+				}
+				function draw() {
+					const svg = $('.art > svg');
+					if (!svg) return;
+					const r = route();
+					const { clientWidth: w, clientHeight: h } = svg.parentElement;
+					const goal = state.screen === 'goal';
+					svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+					const hills = `<path fill="var(--far)" d="M0 ${h}V${h * 0.66}Q${w * 0.22} ${h * 0.5} ${w * 0.45} ${h * 0.64}T${w} ${h * 0.56}V${h}Z"/>`;
+					if (!r?.heights) return void (svg.innerHTML = hills);
+					const words = $('.words').offsetTop + $('.words').offsetHeight;
+					const wide = innerWidth >= 900;
+					const side = goal ? 0 : wide ? 40 : 20;
+					const foot = goal ? 40 : wide ? 90 : 76;
+					const { x, y, area } = land(r, w, h, Math.min(words + 34, h - foot - 40), foot, side);
+					const a = goal ? 0 : Math.round((state.from / r.km) * 200);
+					const b = goal ? 200 : Math.round((state.to / r.km) * 200);
+					const ground = `<path fill="var(--rest)" d="M0 ${h}V${y(0)}H${x(0)}V${h}ZM${x(200)} ${h}V${y(200)}H${w}V${h}Z"/>`;
+					const flag = (i, color) =>
+						`<path stroke="var(--art-ink)" stroke-width="2.5" d="M${x(i)} ${y(i)}v-30"/><path fill="${color}" d="M${x(i)} ${y(i) - 30}h${i > 100 ? -18 : 18}l${i > 100 ? 5 : -5} 6 ${i > 100 ? -5 : 5} 6h${i > 100 ? 18 : -18}z"/>`;
+					svg.innerHTML = `${hills}${ground}<path fill="var(--rest)" d="${area(0, 200)}"/><path fill="var(--land)" d="${area(a, b)}"/>${goal ? '' : flag(a, 'var(--paper)')}${flag(b, 'var(--flag)')}`;
+				}
+				const small = (r) =>
+					r.heights
+						? `<svg viewBox="0 0 56 34" aria-hidden="true"><path d="${land(r, 56, 34, 3, 3, 0).area(0, 200)}"/></svg>`
+						: '<svg viewBox="0 0 56 34" aria-hidden="true"></svg>';
+				const PLUS =
+					'<svg class="plus" viewBox="0 0 56 34" aria-hidden="true"><path d="M28 8v18M19 17h18"/></svg>';
+				const row = (r, i) =>
+					`<li><button data-pick="${i}">${small(r)}<b>${esc(r.name)}</b><span>${km(r.km)} km</span></button></li>`;
+				const add = `<li><button data-do="add" class="add">${PLUS}<b>Add GPX</b></button></li>`;
+
+				function numbers() {
+					const r = route();
+					const part = state.to - state.from < r.km - 0.01;
+					$('.words p').innerHTML =
+						`<span>${km(Math.round((state.to - state.from) * 10) / 10)} <small>km</small></span><span>${metres(climbed(r, state.from, state.to))} <small>m up</small></span>`;
+					const whole = $('.words .pill');
+					if (whole) {
+						whole.hidden = !part;
+						whole.textContent = `${km(state.from)} to ${km(state.to)} km  ✕`;
+						whole.setAttribute(
+							'aria-label',
+							`Part from ${km(state.from)} to ${km(state.to)} km; ride the whole route`
+						);
+					}
+					draw();
+				}
+				function routes() {
+					const r = route();
+					if (!r) {
+						main.innerHTML = `<div class="screen"><div class="art"><svg aria-hidden="true"></svg><div class="words"><h1>No routes</h1></div></div>
+							<div class="panel"><button class="go" data-do="add">Add GPX</button></div></div>`;
+						return draw();
+					}
+					const slider = (name, value) =>
+						`<input type="range" id="${name}" min="0" max="${r.km}" step="0.1" value="${value}" aria-label="${name === 'from' ? 'Start' : 'Finish'} of the part" aria-valuetext="${km(value)} km">`;
+					main.innerHTML = `<div class="screen"><div class="art"><svg aria-hidden="true"></svg>
+						<button class="tool" data-do="more" aria-label="More for ${esc(r.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 10a2 2 0 100 4 2 2 0 000-4m7 0a2 2 0 100 4 2 2 0 000-4m7 0a2 2 0 100 4 2 2 0 000-4"/></svg></button>
+						<div class="words"><h1>${esc(r.name)}</h1><p></p><button class="pill" data-do="whole" hidden></button></div>
+						${r.heights ? `<div class="cut">${slider('from', state.from)}${slider('to', state.to)}</div>` : ''}</div>
+						<div class="panel">${r.heights ? '<button class="go" data-do="start">Start</button><button class="go quiet" data-do="goal">Make it my goal</button>' : '<p class="why">This file has no heights.</p>'}
+						<ul class="rows" aria-label="Other routes">${state.routes.map((other, i) => (i === state.chosen ? '' : row(other, i))).join('')}${add}</ul></div></div>`;
+					numbers();
+				}
+				const TILES = [
+					['Holiday rides', '#ffb3a1'],
+					['100 km ride', '#8fd0ee'],
+					['Gran fondo', '#ffd08a'],
+					['Mountain stage race', '#7fa3d8'],
+					['Half marathon', '#bfe5d6'],
+					['Marathon', '#e9e4fb'],
+					['Trail run', '#d7e6a5']
+				];
+				function wall() {
+					const art = state.routes.find(({ heights }) => heights) ?? ALL[0];
+					main.innerHTML = `<div class="goal"><div><h2 class="ask">Where are you headed?</h2><div class="wall">
+						<button data-do="choose" style="--c:var(--sky)"><b>Your route</b>GPX<svg viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--land)" d="${land(art, 200, 80, 10, 12, 0).area(0, 200)}"/></svg></button>
+						${TILES.map(([name, color]) => `<button class="other" style="--c:${color}" data-do="other"><b>${name}</b></button>`).join('')}</div></div></div>`;
+				}
+				function goal() {
+					const r = route();
+					const facts = state.ftp ? `<span>about ${hours(minutes(r))}</span>` : '';
+					const days = Array.from(
+						{ length: 30 },
+						(_, i) =>
+							`<button data-day="${i + 1}" aria-pressed="${state.day === i + 1}">${i + 1}</button>`
+					).join('');
+					main.innerHTML = `<div class="goal"><div class="art"><svg aria-hidden="true"></svg><button class="tool back" data-do="wall" aria-label="Back to the goals"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M15 5l-7 7 7 7"/></svg></button>
+						<div class="words"><h1>${esc(r.name)}</h1><p><span>${km(r.km)} <small>km</small></span><span>${metres(r.up)} <small>m up</small></span>${facts}</p></div></div>
+						<div>${state.ftp ? `<h2 class="ask">When is it?</h2><p class="why">June</p><div class="month">${days}</div>` : '<h2 class="ask">What do you weigh, and what is your FTP?</h2><label>Weight, kg<input id="weight" inputmode="decimal"></label><label>FTP, W<input id="ftp" inputmode="numeric"></label><button class="go" data-do="know">Next</button>'}</div></div>`;
+					draw();
+				}
+				function settings() {
+					const option = (label, on, key) =>
+						`<button aria-pressed="${on}" data-set="${key}">${label}</button>`;
+					$('.proto').innerHTML =
+						[0, 1, 12]
+							.map((n) =>
+								option(`${n} ${n === 1 ? 'route' : 'routes'}`, state.count === n, `n${n}`)
+							)
+							.join('') +
+						option('Dark', state.dark, 'dark') +
+						option('FTP known', state.ftp, 'ftp') +
+						option('Goal set-up', state.screen !== 'routes', 'wall');
+				}
+				function show() {
+					document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
+					settings();
+					({ routes, wall, goal })[state.screen]();
+				}
+				function pick(i) {
+					state.chosen = i;
+					state.from = 0;
+					state.to = state.routes[i]?.km ?? 0;
+				}
+				function fill(count) {
+					state.count = count;
+					state.routes = ALL.slice(0, count);
+					pick(0);
+				}
+				let timer;
+				function say(text) {
+					$('#say').textContent = text;
+					$('#say').hidden = false;
+					clearTimeout(timer);
+					timer = setTimeout(() => ($('#say').hidden = true), 2600);
+				}
+				function open(html) {
+					dialog.innerHTML = html;
+					if (!dialog.open) dialog.showModal();
+				}
+				const act = {
+					start: () =>
+						say(
+							`Train opens with ${route().name}${state.to - state.from < route().km - 0.01 ? `, ${km(state.from)} to ${km(state.to)} km` : ''}`
+						),
+					goal: () => ((state.screen = 'goal'), show()),
+					wall: () => ((state.screen = 'wall'), show()),
+					other: () => say('As it is now'),
+					know: () => ((state.ftp = true), show()),
+					whole: () => (pick(state.chosen), show(), $('#from').focus()),
+					add() {
+						const next = ALL.find((r) => !state.routes.includes(r));
+						if (!next) return say('The prototype has no more routes');
+						state.routes = [next, ...state.routes];
+						pick(0);
+						dialog.close();
+						show();
+					},
+					choose() {
+						const rows = state.routes.map((r, i) => (r.heights ? row(r, i) : '')).join('');
+						open(`<h2 id="dialog-title">Your routes</h2><ul class="rows">${rows}${add}</ul>`);
+					},
+					more: () =>
+						open(
+							`<h2 id="dialog-title">${esc(route().name)}</h2><label>Name<input id="name" value="${esc(route().name)}"></label><button class="go quiet" data-do="rename">Save name</button><button class="go quiet" data-do="ask">Remove</button>`
+						),
+					rename() {
+						const name = $('#name').value.trim();
+						if (!name) return;
+						state.routes[state.chosen] = { ...route(), name };
+						dialog.close();
+						show();
+					},
+					ask: () =>
+						open(
+							`<h2 id="dialog-title">Remove ${esc(route().name)}?</h2><button class="go" data-do="remove">Remove</button><button class="go quiet" data-do="keep">Keep</button>`
+						),
+					keep: () => dialog.close(),
+					remove() {
+						state.routes = state.routes.filter((_, i) => i !== state.chosen);
+						pick(0);
+						dialog.close();
+						show();
+					}
+				};
+				document.addEventListener('click', (event) => {
+					if (event.target === dialog) return dialog.close();
+					const button = event.target.closest('button');
+					if (!button) return;
+					const { do: name, pick: chosen, set, day } = button.dataset;
+					if (name) act[name]();
+					else if (chosen) {
+						pick(Number(chosen));
+						if (dialog.open) {
+							dialog.close();
+							state.screen = 'goal';
+						}
+						show();
+						if (state.screen === 'routes') $('.panel').scrollTop = 0;
+					} else if (day) {
+						state.day = Number(day);
+						show();
+						say('Then the days, as it is now');
+					} else if (set) {
+						if (set === 'dark') state.dark = !state.dark;
+						else if (set === 'ftp') state.ftp = !state.ftp;
+						else if (set === 'wall') state.screen = state.screen === 'routes' ? 'wall' : 'routes';
+						else fill(Number(set.slice(1)));
+						if (state.screen === 'goal' && !route()?.heights) state.screen = 'wall';
+						show();
+					}
+				});
+				document.addEventListener('input', ({ target }) => {
+					if (target.type !== 'range') return;
+					// The two handles keep at least 500 m between them.
+					if (target.id === 'from') state.from = Math.min(Number(target.value), state.to - 0.5);
+					else state.to = Math.max(Number(target.value), state.from + 0.5);
+					target.value = state[target.id];
+					target.setAttribute('aria-valuetext', `${km(state[target.id])} km`);
+					numbers();
+				});
+				addEventListener('resize', draw);
+				fill(state.count);
+				show();
+				document.fonts?.ready.then(draw);
+			}
+		</script>
+	</body>
+</html>

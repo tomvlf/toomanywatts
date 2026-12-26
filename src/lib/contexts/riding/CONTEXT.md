@@ -17,10 +17,12 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   `planId` and `plannedSessionId` when explicitly started from a planned
   session; unplanned rides omit both. Identical retries are safe and republish
   the event so local subscribers can recover from an interrupted notification.
-- A course is an indoor free ride along a stored GPX route or one of the athlete's own climbs
-  (`domain/course-ride.ts`). `CourseProfiles` loads it through the ACL
+- A course is an indoor free ride along a road: a stored GPX route, one of the athlete's own climbs, a climb of
+  the catalog whose heights are known, or the road of a saved activity (`COURSE_KINDS` in `domain/course-ride.ts`,
+  the only list of kinds). `CourseProfiles` loads it through the ACL
   `infrastructure/acl/course-profiles.ts`, which reads only Outdoor's `GetRouteProfile` and
-  Analysis' `GetClimbRideProfile` and passes their refusals through. The position advances only
+  Analysis' `GetClimbRideProfile`, `GetCatalogClimbRideProfile` and `GetActivityRideProfile`, and passes their
+  refusals through. A Start button elsewhere hands the road over in `PageState.course`; the shelf puts it first. The position advances only
   by the trainer's measured speed; without a reading it holds. The grade sent is the course grade
   times difficulty (whole percent 0-100, default 50, steps of 10), rounded to 0.1 % and limited
   to the trainer's ±40 %. A slope change of at least 0.3 % is sent at once, a smaller one after

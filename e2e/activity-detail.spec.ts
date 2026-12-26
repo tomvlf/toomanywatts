@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
+import { finishRide, saveRide, startRide, useSimulator } from './ride';
 import { openSettings } from './settings-panel';
 
 /** Write rows into tmw stores after the app has opened (and so migrated) the database. */
@@ -613,6 +614,80 @@ test('on a phone the sheet steps through three heights and rates in one tap', as
 
 	// The page itself never scrolls sideways; only the sheet scrolls.
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test('Start on an outside ride rides the same road on the trainer', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/activity/hilly');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	const start = at('2026-12-06');
+	const points = Array.from({ length: 300 }, (_, i) => ({
+		lat: 50.8 + i * 0.00009,
+		lng: 3.6,
+		at: start + i * 1000,
+		elevation: 40 + i * 0.5,
+		accuracy: 5,
+		speedMps: 10,
+		paused: false,
+		grade: null
+	}));
+	await seed(page, {
+		'outdoor.tracks': [
+			{ id: 'track-h', sport: 'ride', startedAt: start, status: 'saved', segments: [{ points }] }
+		],
+		'analysis.recordings': [
+			{
+				id: 'hilly',
+				name: 'Sunday loop',
+				sport: 'ride',
+				trackId: 'track-h',
+				recordedAt: start,
+				durationMinutes: 5
+			},
+			// The same road from a file that held no measurements beside the GPS track.
+			{ id: 'bare', sport: 'ride', trackId: 'track-h', recordedAt: start, durationMinutes: 5 }
+		],
+		'analysis.samples': [
+			{
+				id: 'hilly',
+				samples: points.map(({ at: second, speedMps }) => ({
+					at: second,
+					power: 180,
+					hr: 130,
+					cadence: 85,
+					speedMps,
+					grade: null
+				}))
+			}
+		]
+	});
+	await page.reload();
+	const button = page.getByRole('button', { name: 'Start', exact: true });
+	await expect(button).toBeVisible();
+	// Half open the sheet shows the button; the smallest phone has room for it once fully open.
+	const grip = page.getByRole('button', { name: 'Resize the sheet' });
+	await grip.press('Enter');
+	await expect(button).toBeInViewport({ ratio: 1 });
+	await page.setViewportSize({ width: 360, height: 640 });
+	await grip.press('Enter');
+	await expect(button).toBeInViewport({ ratio: 1 });
+	await button.click();
+
+	await expect(page).toHaveURL(/\/player$/);
+	await useSimulator(page);
+	await startRide(page, 'Sunday loop');
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await finishRide(page);
+	await saveRide(page);
+	await expect(page.getByText('Indoor on Sunday loop')).toBeVisible();
+	// The indoor ride has no GPS of its own; Start on it means the same road once more.
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Start Sunday loop' })).toBeVisible();
+
+	// The road needs only the GPS track; without a name the ride is known by its day.
+	await page.goto('/activity/bare');
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Start Ride, 6 Dec 2026' })).toBeVisible();
 });
 
 /** A 1x1 transparent PNG stands in for every OpenStreetMap tile: no real network. */

@@ -13,6 +13,8 @@ declare global {
 			sport?: import('$lib/shared-kernel/sports').SportId;
 			/** `/player` opens on the free ride or run, before today's session. */
 			free?: boolean;
+			/** The road `/player` opens on, before today's session. */
+			course?: import('$lib/activity').CourseSource;
 			/** What the Library opens on. */
 			library?: import('$lib/contexts/workouts/application/dto').LibraryPreset;
 			/** The sheet Coach opens on. */

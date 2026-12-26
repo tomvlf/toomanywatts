@@ -84,7 +84,10 @@ export function runWorkout(
 /** One course the start form offers: a stored GPX route or one of the athlete's climbs. */
 export type CourseOption = Readonly<{ source: CourseSource; name: string; lengthM: number | null }>;
 
-/** Routes first, then the athlete's own climbs; catalog climbs have no altitude to ride. */
+/**
+ * Routes first, then the athlete's own climbs. The climbs of the catalog are not in this list: there
+ * are thousands, and each has its own Start on the Climbs page.
+ */
 export async function listCourses(): Promise<Result<CourseOption[]>> {
 	try {
 		const [outdoorRoutes, app] = await Promise.all([outdoorApp(), application()]);
@@ -113,7 +116,9 @@ export async function loadCourse(source: CourseSource): Promise<Result<CoursePro
 		const [outdoorRoutes, app] = await Promise.all([outdoorApp(), application()]);
 		return await courseProfiles({
 			route: outdoorRoutes.getRouteProfile,
-			climb: app.getClimbRideProfile
+			climb: app.getClimbRideProfile,
+			'catalog-climb': app.getCatalogClimbRideProfile,
+			activity: app.getActivityRideProfile
 		}).load(source);
 	} catch (error) {
 		return err(`Cannot load the course: ${String(error)}`);

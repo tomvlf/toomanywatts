@@ -19,7 +19,11 @@ import {
 	getClimbHeights,
 	getClimbTimes
 } from './application/queries/climb-atlas';
-import { getClimbRideProfile } from './application/queries/climb-ride-profile';
+import { getActivityRideProfile } from './application/queries/activity-ride-profile';
+import {
+	getCatalogClimbRideProfile,
+	getClimbRideProfile
+} from './application/queries/climb-ride-profile';
 import { getNamedClimb } from './application/queries/named-climbs';
 
 /** What the coach may ask about activities. */
@@ -42,6 +46,10 @@ export type AnalysisTerrainQueries = Readonly<{
 	getClimb: typeof getClimb;
 	/** A climb as a road for the trainer. */
 	getClimbRideProfile: typeof getClimbRideProfile;
+	/** Reads a known climb for the indoor trainer, also one never ridden. */
+	getCatalogClimbRideProfile: typeof getCatalogClimbRideProfile;
+	/** Reads the road of a whole activity for the indoor trainer. */
+	getActivityRideProfile: typeof getActivityRideProfile;
 	/** The rides over one climb. */
 	getClimbAttempts: typeof getClimbAttempts;
 	/** The climbs in one ride. */
@@ -78,6 +86,8 @@ export function register(container: AnalysisRegistrar): void {
 		getClimbs,
 		getClimb,
 		getClimbRideProfile,
+		getCatalogClimbRideProfile,
+		getActivityRideProfile,
 		getClimbAttempts,
 		getRideClimbs,
 		getClimbAtlas,

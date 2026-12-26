@@ -58,6 +58,7 @@ export { plainWords } from '../domain/terrain/atlas';
 export type {
 	AtlasArea,
 	AtlasClimb,
+	ClimbRoad,
 	AtlasGround,
 	ClimbAtlas,
 	ClimbTime

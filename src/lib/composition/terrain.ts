@@ -64,6 +64,10 @@ export function composeTerrain(bindings: Bindings) {
 		athleteClimbs: terrain.athleteClimbs,
 		tracks
 	});
+	const getActivityRideProfile = bindings.analysisTerrainQueries.getActivityRideProfile({
+		recordings: bindings.recordingRepository,
+		tracks
+	});
 	const getClimbAttempts = bindings.analysisTerrainQueries.getClimbAttempts({
 		climbs: terrain.climbs,
 		tracks,
@@ -166,8 +170,14 @@ export function composeTerrain(bindings: Bindings) {
 		readClimbs,
 		getClimbs,
 		getClimb,
-		/** One of the athlete's own climbs as an indoor course; catalog climbs have no altitude. */
+		/** One of the athlete's own climbs as an indoor course. */
 		getClimbRideProfile,
+		/** A climb of the catalog as an indoor course, when its heights are known. */
+		getCatalogClimbRideProfile: bindings.analysisTerrainQueries.getCatalogClimbRideProfile(
+			atlasDependencies.atlas
+		),
+		/** The road of a whole activity as an indoor course. */
+		getActivityRideProfile,
 		getClimbAttempts,
 		climbAtlas,
 		/** The climbs of one ride, each beside the last ascent on an earlier ride. */

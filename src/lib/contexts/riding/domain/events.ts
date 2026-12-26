@@ -4,6 +4,8 @@
  */
 
 import type { ID } from '$lib/shared-kernel/types';
+import type { CourseSource } from './course-ride';
+
 /** The recording ID connects subscribers to measured data without copying samples into the bus. */
 export type SessionSavedEvent = Readonly<{
 	/** The unique name of the ride. */
@@ -14,8 +16,8 @@ export type SessionSavedEvent = Readonly<{
 	planId?: ID;
 	/** The planned session it was, when there is one. */
 	plannedSessionId?: ID;
-	/** The route or climb an indoor ride followed, by ID only. */
-	course?: Readonly<{ kind: 'route' | 'climb'; id: ID }>;
+	/** The road an indoor ride followed, by ID only. */
+	course?: Pick<CourseSource, 'kind' | 'id'>;
 }>;
 
 declare module '$lib/shared-kernel/events' {

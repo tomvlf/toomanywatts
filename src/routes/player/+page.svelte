@@ -164,6 +164,7 @@
 			threshold: choices.threshold,
 			courseChoice: choices.courseChoice,
 			gpsAvailable,
+			course: page.state.course,
 			freeFirst: page.state.free
 		};
 		const gen = ++loadGen;

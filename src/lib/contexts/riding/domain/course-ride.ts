@@ -7,8 +7,28 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 
-/** Where a course comes from: a stored GPX route or one of the athlete's own climbs. */
-export type CourseSource = Readonly<{ kind: 'route' | 'climb'; id: ID }>;
+/**
+ * Every kind of road that can be ridden indoors, with the words for one whose own name is unknown.
+ * This is the only list of kinds: saving, the start screen and the activity page all read it.
+ */
+export const COURSE_KINDS = {
+	/** A stored GPX route. */
+	route: 'a route',
+	/** A climb the athlete rode outside. */
+	climb: 'a climb',
+	/** A climb of the list of known climbs, which the athlete may never have ridden. */
+	'catalog-climb': 'a climb',
+	/** The road of a saved activity. */
+	activity: 'an earlier ride'
+} as const;
+/** One of the kinds of road above. */
+export type CourseKind = keyof typeof COURSE_KINDS;
+
+/** Whether a word from storage or a form names a kind of road the app knows. */
+export const isCourseKind = (kind: string): kind is CourseKind => Object.hasOwn(COURSE_KINDS, kind);
+
+/** Where a course comes from: what kind of road it is, and the unique name of that road. */
+export type CourseSource = Readonly<{ kind: CourseKind; id: ID }>;
 
 /** A course as riding follows it: a 10 m grid of altitude and grade from its start. */
 export type CourseProfile = Readonly<{

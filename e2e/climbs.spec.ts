@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
+import { discardRide, startRide, useSimulator } from './ride';
 
 /** Seed saved tracks plus optional separate per-recording samples after the app opened tmw. */
 async function seedClimbRides(
@@ -168,7 +169,9 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveCount(0);
 	// The detail counts every ascent of the group.
 	await expect(
-		page.locator('dl > div', { has: page.getByText('Times climbed', { exact: true }) }).locator('dd')
+		page
+			.locator('dl > div', { has: page.getByText('Times climbed', { exact: true }) })
+			.locator('dd')
 	).toHaveText('2');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
@@ -228,6 +231,37 @@ test('the list holds only climbs of one’s own, in the chosen order', async ({ 
 	await expect(order).toHaveCount(0);
 	await page.getByRole('button', { name: 'Everywhere' }).click();
 	await expect(order).toHaveValue('steep');
+});
+
+test('Start on a climb rides it on the trainer, and Back returns to the open climb', async ({
+	page
+}) => {
+	test.setTimeout(60000);
+	await page.goto('/climbs');
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
+	await seedClimbRides(page, [
+		{ id: 'climb-ride-a', recordingId: 'recording-a', startAt: 1_700_000_000_000, power: 200 }
+	]);
+	await page.reload();
+	const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
+	await expect(rows).toHaveCount(1, { timeout: 30_000 });
+	await rows.click();
+	const sheet = page.getByRole('dialog', { name: 'Unnamed climb' });
+	await sheet.getByRole('button', { name: 'Start', exact: true }).click();
+
+	await expect(page).toHaveURL(/\/player$/);
+	await useSimulator(page);
+	await startRide(page, 'Climb 1');
+	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+	await discardRide(page);
+	await expect(page.getByRole('button', { name: 'Start Climb 1' })).toBeVisible();
+	await page.goBack();
+	await expect(sheet).toBeVisible();
+
+	// The climb's own page has the same button.
+	await sheet.getByRole('link', { name: 'All numbers' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Start Climb 1' })).toBeVisible();
 });
 
 test('climb route lazy chunks stay under the 200 KB gzip slice check', async ({ page }) => {
@@ -299,6 +333,34 @@ test('places, search and one climb: Back undoes one step at a time', async ({ pa
 	await page.keyboard.press('Escape');
 	await expect(all).toHaveCount(0);
 	await expect(page).toHaveURL(/\/climbs$/);
+});
+
+test('a climb never ridden can be started when its heights are known', async ({ page }) => {
+	await page.goto('/climbs');
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const all = page.getByRole('dialog', { name: 'All climbs' });
+	const start = page.getByRole('button', { name: 'Start', exact: true });
+	await all.getByRole('searchbox').fill('huez');
+	await all
+		.getByRole('button', { name: /Alpe d.Huez/ })
+		.first()
+		.click();
+	const huez = page.getByRole('dialog', { name: /^Alpe d.Huez/ });
+	await expect(huez.getByRole('button', { name: 'Want to ride' })).toBeVisible();
+	await expect(huez.getByText('Steepest')).toBeVisible();
+	await expect(start).toHaveCount(0);
+	await page.goBack();
+
+	await all.getByRole('searchbox').fill('bedoin');
+	await all.getByRole('button', { name: /Mont Ventoux/ }).click();
+	await start.click();
+	await expect(
+		page.getByRole('button', { name: /^Start Mont Ventoux, from B.doin$/ })
+	).toBeVisible();
+	await useSimulator(page);
+	await startRide(page, 'Mont Ventoux');
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await discardRide(page);
 });
 
 test('a climb you want to ride stays on the list and comes first', async ({ page }) => {

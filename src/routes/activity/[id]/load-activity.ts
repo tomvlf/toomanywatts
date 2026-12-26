@@ -63,6 +63,8 @@ export type ActivityPicture = Readonly<{
 	plane: RoutePlane | null;
 	/** Where the plane lies on the Web Mercator world square; null without a route. */
 	frame: PlaneFrame | null;
+	/** Whether heights were measured along the GPS track; then its road can be ridden indoors. */
+	measuredRoad: boolean;
 	/** The climbs in this activity, and when they were. */
 	climbs: readonly PlacedClimb[];
 	/** The list under the map: climbs, intervals or equal pieces. */
@@ -119,6 +121,9 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	]);
 	const workout = take(foundWorkout, 'Couldn’t read the workout');
 	const track = take(foundTrack, 'Couldn’t read the GPS track');
+	const measuredRoad = !!track?.segments.some(({ points }) =>
+		points.some(({ elevation }) => elevation != null)
+	);
 	const record = workout?.record;
 	const streams = take(
 		await app.openActivityStreams(
@@ -142,6 +147,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		joined: null,
 		plane: null,
 		frame: null,
+		measuredRoad,
 		climbs: [],
 		rows: null,
 		measured: null,
@@ -229,6 +235,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		joined,
 		plane,
 		frame,
+		measuredRoad,
 		climbs,
 		rows,
 		measured,
