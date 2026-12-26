@@ -17,14 +17,20 @@
 			});
 		}
 	}: {
+		/** Makes the text of the file. */
 		exportClimbsCsv: () => Promise<Result<string>>;
+		/** Saves the file; tests give their own way. */
 		save?: (csv: string) => Promise<void>;
 	} = $props();
 
+	/** True while the file is being made; the button is then off. */
 	let exporting = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** What went well, in words. */
 	let done = $state('');
 
+	/** Makes the file and saves it. */
 	async function exportCsv() {
 		if (exporting) return;
 		exporting = true;

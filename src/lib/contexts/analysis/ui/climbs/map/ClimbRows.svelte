@@ -14,10 +14,13 @@
 		onopen,
 		onpoint
 	}: {
+		/** The climbs to show. */
 		climbs: readonly AtlasClimb[];
 		/** What the list shows, such as the search: another one starts at its first page. */
 		of: unknown;
+		/** What the list is, for people who hear the page. */
 		label: string;
+		/** Called to open a climb. */
 		onopen: (climb: AtlasClimb) => void;
 		/** Pointed at or focused, and null after that. */
 		onpoint?: (climb: AtlasClimb | null) => void;
@@ -25,10 +28,12 @@
 
 	/** A screenful: more at once is a long task on a slow phone. */
 	const PAGE = 10;
+	/** How many rows are on the page now. */
 	let shown = $derived.by(() => {
 		void of;
 		return PAGE;
 	});
+	/** Adds rows when the end of the list comes in view. */
 	const end: Attachment = (node) => {
 		const observer = new IntersectionObserver(([entry]) => {
 			if (entry.isIntersecting) shown += PAGE;

@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Asks since when every session is in the app. Only then does a day without an activity surely mean
+rest.
+-->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -9,20 +14,30 @@
 		today,
 		save
 	}: {
+		/** The date that was given; null when there is none. */
 		current: RecordingCoverage | null;
 		/** UTC `YYYY-MM-DD`; the latest allowed start date. */
 		today: string;
+		/** Saves the date, or takes it back. */
 		save: (since: string | null) => Promise<Result<RecordingCoverage | null>>;
 	} = $props();
 
+	/** A moment as a date, such as 2026-12-26. */
 	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
+	/** The date that is stored. */
 	let declared = $state((() => current)());
+	/** The date in the box. */
 	let since = $state((() => (current ? isoDate(current.since) : today))());
+	/** Whether the athlete confirmed that nothing is missing. */
 	let confirmed = $state(false);
+	/** True while it is being saved; the buttons are then off. */
 	let saving = $state(false);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** What went well, in words. */
 	let successMessage = $state('');
 
+	/** Saves the date or takes it back, and tells how it went. */
 	async function run(value: string | null) {
 		if (saving) return;
 		saving = true;
@@ -38,6 +53,7 @@
 		successMessage = value === null ? 'Withdrawn.' : 'Saved.';
 	}
 
+	/** Saves the date in the box. */
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (confirmed && since) void run(since);

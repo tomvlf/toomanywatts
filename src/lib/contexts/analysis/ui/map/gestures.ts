@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns fingers, the mouse and keys into movements of a map.
+ */
 
 /** What a hand, a wheel or a key asks of a canvas map, in CSS pixels of its element. */
 export type MapMoves = Readonly<{
+	/** Move the map. */
 	pan(dx: number, dy: number): void;
 	/** Zoom around a point; without one, around the middle. */
 	zoom(factor: number, point?: Readonly<{ x: number; y: number }>): void;
@@ -11,9 +15,11 @@ export type MapMoves = Readonly<{
 
 /** One press of a button or key. */
 export const ZOOM_STEP = 1.6;
+/** How far an arrow key moves the map, in pixels. */
 const PAN_STEP = 60;
 /** A finger that moved less than this pressed; one that rested longer meant something else. */
 const PRESS_PX = 6;
+/** A press may last this long, in milliseconds. */
 const PRESS_MS = 600;
 
 /**

@@ -17,18 +17,25 @@
 		height = 260
 	}: { profile: ClimbBandProfile; label?: string; height?: number } = $props();
 
+	/** The drawing on the page. */
 	let canvas: HTMLCanvasElement;
+	/** The colors for words and lines. */
 	let colors: Record<'ink' | 'grid' | 'cursor', string> | undefined;
+	/** The color of each class of steepness. */
 	let grades: string[] = [];
 
+	/** The class a steepness belongs to; -1 when unknown. */
 	const classOf = (grade: number | null) => {
 		if (grade == null) return -1;
 		const index = GRADE_CLASSES.findIndex((band) => Math.abs(grade) < band.max);
 		return index < 0 ? GRADE_CLASSES.length - 1 : index;
 	};
+	/** A steepness in percent; "--" when unknown. */
 	const gradeText = (grade: number | null) => (grade == null ? '--' : `${grade.toFixed(1)}%`);
+	/** From where to where a stretch goes, in words. */
 	const stretch = (band: GradeBand) => `${km(band.startM)} to ${km(band.endM)}`;
 
+	/** The steepest stretch; null when none is known. */
 	const steepest = $derived(
 		profile.bands.reduce<GradeBand | null>(
 			(best, band) =>
@@ -36,11 +43,13 @@
 			null
 		)
 	);
+	/** The drawing in one sentence, for people who hear the page. */
 	const summary = $derived(
 		`${label}: ${km(profile.lengthM)} in ${profile.bands.length} stretches` +
 			(steepest ? `, steepest ${gradeText(steepest.grade)} from ${stretch(steepest)}.` : '.')
 	);
 
+	/** Reads the colors again, for example after a change to dark. */
 	function readPalette() {
 		const root = document.documentElement;
 		colors = cssColors(root, {
@@ -58,6 +67,7 @@
 		grades = GRADE_CLASSES.map((_, index) => resolved[index]!);
 	}
 
+	/** Draws the climb. */
 	function draw() {
 		if (!canvas || !colors) return;
 		const rect = canvas.getBoundingClientRect();

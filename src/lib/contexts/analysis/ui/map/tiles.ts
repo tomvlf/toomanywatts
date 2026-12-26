@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides which map pictures are needed, loads them and keeps a few.
+ */
+
 import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 import type { PlaneFrame } from '../../application/queries/route-spans';
 
@@ -61,14 +65,22 @@ export function tileUrl(template: string, tile: MapTile): string {
 /** Loaded tiles kept in memory after they left the view; the oldest go first. */
 export const KEPT_TILES = 64;
 
+/** Loads one picture; it can be stopped halfway. */
 export type LoadTile = (url: string, signal: AbortSignal) => Promise<CanvasImageSource>;
 
+/** One picture and how far its loading is. */
 type Entry = {
+	/** Its place on the map. */
 	tile: MapTile;
+	/** Its address. */
 	url: string;
+	/** Stops the loading. */
 	controller: AbortController;
+	/** The loading itself. */
 	promise: Promise<CanvasImageSource>;
+	/** How far it is: loading, ready or failed. */
 	state: 'loading' | 'ready' | 'failed';
+	/** The picture; null until it is loaded. */
 	image: CanvasImageSource | null;
 };
 
@@ -84,11 +96,13 @@ export function tileStore(
 	load: LoadTile,
 	changed: () => void
 ): {
+	/** Shows these pictures. */
 	show(cover: readonly MapTile[]): void;
 	/** Loaded tiles, those of the previous view first. */
 	readonly drawable: readonly { tile: MapTile; image: CanvasImageSource }[];
 	/** A tile of the current view could not be loaded. */
 	readonly failed: boolean;
+	/** Stops everything. */
 	close(): void;
 } {
 	let current: MapTile[] = [];

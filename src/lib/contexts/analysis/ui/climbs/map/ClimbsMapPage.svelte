@@ -9,10 +9,15 @@
 	 * the athlete looked at is never stored and never in the address.
 	 */
 	let left: Readonly<{
+		/** Where the map looked. */
 		view: MapView | null;
+		/** The chosen place. */
 		place: string | null;
+		/** How much of the screen the list took. */
 		size: PanelSize;
+		/** The order of the list. */
 		order: SortKey;
+		/** What the list of all climbs showed. */
 		find: Find | null;
 	}> | null = null;
 </script>
@@ -40,21 +45,33 @@
 	import PlaceBar from './PlaceBar.svelte';
 	import { countHere, riddenOf } from './words';
 
+	/** The map pictures from the internet; null when the athlete did not allow them. */
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
 
+	/** The button that shows all climbs. */
 	const EVERYWHERE = 'everywhere';
+	/** Whether the athlete rode this climb. */
 	const isRidden = ({ rides }: AtlasClimb) => rides > 0;
+	/** How many places get a button. */
 	const PLACES = 8;
 
+	/** All climbs and regions; null while they are read. */
 	let atlas = $state.raw<ClimbAtlas | null>(null);
+	/** Land and rivers; null until they are read. */
 	let ground = $state.raw<AtlasGround | null>(null);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** Whether rides are still being searched for climbs. */
 	let analyzing = $state(false);
+	/** The map on the page. */
 	let map = $state<ReturnType<typeof ClimbsCanvas>>();
+	/** The width of the page, in pixels. */
 	let width = $state(0);
+	/** The height of the page, in pixels. */
 	let height = $state(0);
 	/** A phone on its side: too low for a list over the map. */
 	const lying = (width: number, height: number) => width < 900 && width >= 560 && height <= 480;
+	/** Whether the phone lies on its side. */
 	const short = $derived(lying(width, height));
 	/** The list stands beside the map. */
 	const wide = $derived(width >= 900 || short);
@@ -63,23 +80,32 @@
 	let place = $state<string | null>(null);
 	/** An area chosen under "More places" joins the row. */
 	let extra = $state<string | null>(null);
+	/** How much of the screen the list takes. */
 	let size = $state<PanelSize>('half');
+	/** The height of the list, in pixels. */
 	let panelHeight = $state(0);
+	/** Where the map opens after going back. */
 	let resume = $state.raw<MapView | null>(null);
 	/** Where the map rests; the list follows it. */
 	let looking = $state.raw<{ view: MapView; size: MapSize } | null>(null);
+	/** The climb under the mouse. */
 	let pointed = $state<string | null>(null);
+	/** What the list of all climbs shows. */
 	let find = $state.raw<Find | null>(null);
 	/** The order of the list over the map. */
 	let order = $state<SortKey>('often');
 
+	/** All climbs. */
 	const climbs = $derived(atlas?.climbs ?? []);
+	/** All regions. */
 	const areas = $derived(atlas?.areas ?? []);
+	/** The regions that have a button. */
 	const places = $derived.by(() => {
 		const first = areas.slice(0, PLACES);
 		const more = areas.find(({ id }) => id === extra);
 		return more && !first.includes(more) ? [more, ...first] : first;
 	});
+	/** The chosen region. */
 	const area = $derived(areas.find(({ id }) => id === place));
 
 	/** What the panel, the buttons and the names need of the map. */
@@ -94,6 +120,7 @@
 						right: width - 158,
 						bottom: height - Math.min(panelHeight, height * 0.5) - 20
 					};
+	/** The climbs in the part of the map that is free. */
 	const inView = $derived.by(() => {
 		if (area) return climbs.filter((climb) => climb.area?.id === area.id);
 		if (place === EVERYWHERE) return climbs;
@@ -105,17 +132,20 @@
 	});
 	/** The map shows every climb and the title counts them; the list is the athlete's own. */
 	const listed = $derived(sortClimbs(inView.filter(isRidden), order));
+	/** The title above the list. */
 	const title = $derived(
 		!atlas
 			? 'Climbs'
 			: (area?.name ?? (place === EVERYWHERE ? 'Everywhere' : countHere(inView.length)))
 	);
+	/** The words under the title. */
 	const line = $derived.by(() => {
 		if (!atlas) return error ? '' : 'Loading…';
 		if (analyzing) return 'Analyzing your rides…';
 		return inView.length ? riddenOf(inView) : 'Zoom out or pick a place';
 	});
 
+	/** The part of the map that holds these climbs. */
 	function boxOf(list: readonly AtlasClimb[]): AtlasClimb['box'] | null {
 		if (!list.length) return null;
 		return {
@@ -125,6 +155,7 @@
 			south: Math.max(...list.map(({ box }) => box.south))
 		};
 	}
+	/** Goes to a place. */
 	function go(to: string) {
 		place = to;
 		if (!areas.slice(0, PLACES).some(({ id }) => id === to) && to !== EVERYWHERE) extra = to;
@@ -144,8 +175,11 @@
 		map?.show(box);
 	}
 
+	/** The number of the newest reading; older answers are ignored. */
 	let ticket = 0;
+	/** True while the climbs are being read. */
 	let reading = false;
+	/** Reads the climbs. */
 	async function load() {
 		const mine = ++ticket;
 		try {
@@ -191,6 +225,7 @@
 		if (reading) void load();
 	}
 
+	/** Whether the page has begun. */
 	let started = false;
 	afterNavigate(({ type }) => {
 		if (started) return;
@@ -216,11 +251,15 @@
 
 	/* ---- sheets, each one step for Back ---- */
 	const sheet = $derived(page.state.climbsSheet);
+	/** The climb that is open. */
 	const opened = $derived(climbs.find(({ id }) => id === page.state.climb));
+	/** Opens a sheet as a step that the Back button can undo. */
 	const step = (state: App.PageState) =>
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
 		void goto('', { shallow: true, state });
+	/** Opens a climb. */
 	const openClimb = ({ id }: AtlasClimb) => step({ climbsSheet: sheet, climb: id });
+	/** Goes one step back. */
 	const back = () => history.back();
 </script>
 

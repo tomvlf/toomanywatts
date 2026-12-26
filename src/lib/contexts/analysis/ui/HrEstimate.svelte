@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Estimates the threshold heart rate from earlier activities. Nothing is saved until the athlete
+chooses it.
+-->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -18,10 +23,13 @@
 		record,
 		saved
 	}: {
+		/** The sport. */
 		sport: SportId;
+		/** The name of the sport. */
 		label: string;
 		/** Read the estimates; nothing is saved by reading. */
 		estimate: (sport: SportId) => Promise<Result<HrEstimates>>;
+		/** Saves an estimate. */
 		record: (input: EstimatedHrInput) => Promise<Result<EstimatedHrOutcome>>;
 		/** Reload the history after a save. */
 		saved: () => Promise<void>;
@@ -29,11 +37,16 @@
 
 	/** Null until the athlete asks; estimates are shown, never saved unasked. */
 	let estimates = $state.raw<HrEstimates | null>(null);
+	/** True while the estimates are being worked out. */
 	let reading = $state(false);
+	/** True while an estimate is saved; the buttons are then off. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** What went well, in words. */
 	let successMessage = $state('');
 
+	/** Works out the estimates. */
 	async function find() {
 		if (reading || busy) return;
 		errorMessage = successMessage = '';
@@ -44,6 +57,7 @@
 		else errorMessage = result.error;
 	}
 
+	/** Saves the estimate the athlete chose. */
 	async function keep(item: HrEstimate) {
 		if (busy) return;
 		busy = true;

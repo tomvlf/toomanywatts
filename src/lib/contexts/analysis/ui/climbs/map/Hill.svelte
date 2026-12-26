@@ -9,14 +9,19 @@
 		width = 64,
 		height = 40
 	}: {
+		/** The climb. */
 		climb: Pick<AtlasClimb, 'heights' | 'lengthM' | 'road' | 'rides'>;
+		/** The width, in pixels. */
 		width?: number;
+		/** The height, in pixels. */
 		height?: number;
 	} = $props();
 
+	/** The colored pieces of the hill; null when no heights are known. */
 	const shapes = $derived(
 		climb.heights ? hillShapes(climb.heights, climb.lengthM, width, height) : null
 	);
+	/** The road from above; null when the hill is drawn. */
 	const road = $derived(shapes ? null : roadShape(climb.road, width, height, height / 7));
 </script>
 

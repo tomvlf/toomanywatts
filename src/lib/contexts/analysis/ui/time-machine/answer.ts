@@ -9,6 +9,7 @@ import { durationText, holdText, placeText, type Row } from './words';
 
 /** The words on the picture: a line, the big answer, and the lines under it. */
 export type Words = Readonly<{ line: string; big: string; more: readonly string[] }>;
+/** What is shown for a missing value. */
 const NONE = '--';
 
 /** Today's load for the bottles: taller is fitter, fuller is fresher. */

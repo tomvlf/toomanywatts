@@ -12,6 +12,7 @@
 	 */
 	let { attempts }: { attempts: readonly ClimbAttemptDto[] } = $props();
 
+	/** The columns with their names. */
 	const columns = [
 		{ key: 'date', label: 'Date' },
 		{ key: 'duration', label: 'Duration' },
@@ -20,23 +21,31 @@
 		{ key: 'vam', label: 'VAM' },
 		{ key: 'hr', label: 'HR' }
 	] as const;
+	/** The columns that can be sorted. */
 	type SortKey = (typeof columns)[number]['key'];
+	/** The column the table is sorted by. */
 	let sortKey = $state<SortKey>('date');
+	/** Whether the largest comes first. */
 	let descending = $state(true);
 
+	/** A time as text; "--" when unknown. */
 	const duration = (ms: number | null) => formatClock(ms === null ? null : ms / 1000);
+	/** The average and highest power as text; "--" when unknown. */
 	function power(attempt: ClimbAttemptDto) {
 		if (attempt.avgPowerW == null && attempt.maxPowerW == null) return '--';
 		const avg = attempt.avgPowerW == null ? '--' : `${Math.round(attempt.avgPowerW)} W`;
 		const max = attempt.maxPowerW == null ? '--' : `${Math.round(attempt.maxPowerW)} W`;
 		return `${avg} / ${max}`;
 	}
+	/** A speed in kilometres per hour; "--" when unknown. */
 	function speed(value: number | null) {
 		return value == null ? '--' : `${(value * 3.6).toFixed(1)} km/h`;
 	}
+	/** Metres climbed in one hour (VAM); "--" when unknown. */
 	function vam(value: number | null) {
 		return value == null ? '--' : `${Math.round(value)} m/h`;
 	}
+	/** A heart rate as text; "--" when unknown. */
 	function hr(value: number | null) {
 		return value == null ? '--' : `${Math.round(value)} bpm`;
 	}
@@ -58,6 +67,7 @@
 				return attempt.avgHrBpm;
 		}
 	}
+	/** The rows in the chosen order; missing values come last. */
 	let rows = $derived.by(() =>
 		[...attempts].sort((a, b) => {
 			const left = value(a, sortKey);

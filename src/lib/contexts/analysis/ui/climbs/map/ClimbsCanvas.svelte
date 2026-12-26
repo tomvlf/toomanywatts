@@ -25,6 +25,7 @@
 	import { byWeight, climbsAt, NAMES_SCALE, type Free } from './marks';
 	import { marksPainter } from './paint-marks';
 
+	/** The part of the map a climb covers. */
 	type Box = AtlasClimb['box'];
 
 	let {
@@ -39,10 +40,13 @@
 		onrest,
 		ontap
 	}: {
+		/** All climbs. */
 		climbs: readonly AtlasClimb[];
+		/** The regions with climbs. */
 		areas: readonly AtlasArea[];
 		/** Null until it is read; the map is then plain sea. */
 		ground: AtlasGround | null;
+		/** The map pictures from the internet; null when the athlete did not allow them. */
 		tiles?: TileLayerDto | null;
 		/** The climb that stands out. */
 		chosen?: string | null;
@@ -54,48 +58,73 @@
 		onmove: () => void;
 		/** The map stands still here. */
 		onrest: (view: MapView, size: MapSize) => void;
+		/** Called when a climb is tapped. */
 		ontap: (climb: AtlasClimb) => void;
 	} = $props();
 
+	/** The closest the map goes. */
 	const MAX_SCALE = zoomScale(17);
+	/** The closest the map goes by itself. */
 	const FIT_SCALE = zoomScale(13);
 	/** How far a picture reaches past each side of the screen, as a share of it. */
 	const MARGIN = 0.25;
+	/** The most pixels one picture may have, to spare memory. */
 	const MOST_PIXELS = 4_000_000;
+	/** How long a movement to another place takes, in milliseconds. */
 	const FLIGHT_MS = 450;
+	/** The map stands still after this many milliseconds. */
 	const REST_MS = 120;
 	/** A long pan gets a new picture at least this often. */
 	const LONGEST_MS = 400;
 	/** Pictures drawn faster than this are drawn on every frame. */
 	const QUICK_MS = 7;
 
+	/** The part of the page that holds the map. */
 	let frame = $state<HTMLElement>();
+	/** The drawing of land and rivers. */
 	let groundCanvas: HTMLCanvasElement;
+	/** The drawing of the map pictures. */
 	let tilesCanvas = $state<HTMLCanvasElement>();
+	/** The drawing of the climbs. */
 	let marksCanvas: HTMLCanvasElement;
+	/** The size of the map, in pixels. */
 	let size: MapSize = { width: 0, height: 0 };
+	/** Where the map looks; null before it opens. */
 	let view: MapView | null = null;
+	/** The number of the movement that is waiting. */
 	let flight = 0;
+	/** How many map pictures are on screen. */
 	let tilesDrawn = $state(0);
+	/** Whether a map picture could not be loaded. */
 	let tilesFailed = $state(false);
 
+	/** Where the map looked when a picture was drawn. */
 	type Picture = { view: MapView; size: MapSize };
+	/** One drawing, and what it shows. */
 	type Layer = { canvas: HTMLCanvasElement; drawn: Picture | null };
+	/** Land and rivers. */
 	let groundLayer: Layer;
+	/** The climbs. */
 	let marksLayer: Layer;
+	/** The map pictures; null when they are off. */
 	let tileLayer: ReturnType<typeof tileGround> | null = null;
 
+	/** The climbs, the most important first. */
 	const sorted = $derived(byWeight(climbs));
+	/** Draws the land; empty until the land is read. */
 	const paintGround = $derived(ground && groundPainter(ground));
 	/** Colors are read again for another scheme. */
 	let scheme = $state(0);
+	/** True once the map is on the page. */
 	let ready = $state(false);
+	/** How fine the picture is: more pixels on a sharp screen, but never too many. */
 	const density = () =>
 		Math.min(
 			2,
 			devicePixelRatio,
 			Math.sqrt(MOST_PIXELS / (size.width * size.height * (1 + 2 * MARGIN) ** 2))
 		);
+	/** The colors, read from the page. */
 	const colours = $derived.by(() => {
 		void scheme;
 		return ready && frame
@@ -112,7 +141,9 @@
 				})
 			: null;
 	});
+	/** The width of the map, in pixels. */
 	let width = $state(0);
+	/** Draws the climbs; empty until the colors are known. */
 	const paintMarks = $derived(
 		colours &&
 			frame &&
@@ -145,12 +176,14 @@
 		}
 		return { pen, picture: { view, size: picture } };
 	}
+	/** Moves a drawing to where it belongs now. */
 	function place({ canvas, drawn }: Layer) {
 		if (!view || !drawn) return;
 		const at = placement(drawn, view, size);
 		canvas.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.scale})`;
 		canvas.style.visibility = 'visible';
 	}
+	/** Draws land and rivers. */
 	function drawGround() {
 		if (!paintGround || !colours) return;
 		const ready = prepare(groundLayer);
@@ -159,6 +192,7 @@
 		groundLayer.drawn = ready.picture;
 		place(groundLayer);
 	}
+	/** Draws the climbs. */
 	function drawMarks() {
 		if (!paintMarks) return;
 		const ready = prepare(marksLayer);
@@ -171,9 +205,13 @@
 
 	/** How long the last full picture took. */
 	let cost = Infinity;
+	/** When the last picture was drawn, in milliseconds. */
 	let drawnAt = 0;
+	/** The number of the drawing that is waiting. */
 	let queued = 0;
+	/** Waits to draw the climbs after the land. */
 	let late: ReturnType<typeof setTimeout> | undefined;
+	/** Waits until the map stands still. */
 	let rest: ReturnType<typeof setTimeout> | undefined;
 	/** Ground and climbs in two tasks, so neither keeps a finger waiting. */
 	function redraw() {
@@ -214,6 +252,7 @@
 			}
 		});
 	}
+	/** Looks at another place. */
 	function look(next: MapView) {
 		view = next;
 		paint();
@@ -228,7 +267,9 @@
 
 	/* ---- moving ---- */
 	let flying = false;
+	/** Whether the athlete wants little movement on screen. */
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** Moves smoothly to another place. */
 	function fly(to: MapView) {
 		cancelAnimationFrame(flight);
 		flying = false;
@@ -236,6 +277,7 @@
 		const from = view;
 		const start = performance.now();
 		flying = true;
+		/** One step of the movement. */
 		const step = (now: number) => {
 			const t = Math.min(1, Math.max(0, (now - start) / FLIGHT_MS));
 			if (t === 1) flying = false;
@@ -244,6 +286,7 @@
 		};
 		flight = requestAnimationFrame(step);
 	}
+	/** Where to look so that a part of the map just fits. */
 	const fitted = (box: Box) => {
 		const { left, top, right, bottom } = free(size);
 		return fitBox(
@@ -260,6 +303,7 @@
 		if (!size.width) wanted = box;
 		else fly(fitted(box));
 	}
+	/** Moves the map because the athlete asked for it. */
 	function byHand(change: (now: MapView) => MapView) {
 		if (!view) return;
 		cancelAnimationFrame(flight);
@@ -267,10 +311,12 @@
 		onmove();
 		look(change(view));
 	}
+	/** The middle of the free part of the map. */
 	const middle = () => {
 		const { left, top, right, bottom } = free(size);
 		return { x: (left + right) / 2, y: (top + bottom) / 2 };
 	};
+	/** What a finger, a wheel or a key can do. */
 	const moves = {
 		pan: (dx: number, dy: number) => byHand((now) => panBy(now, dx, dy, size, MAX_SCALE)),
 		zoom: (factor: number, point = middle()) =>
@@ -286,7 +332,9 @@
 			} else ontap(found[0]);
 		}
 	};
+	/** Goes closer. */
 	export const zoomIn = () => moves.zoom(2);
+	/** Goes farther away. */
 	export const zoomOut = () => moves.zoom(0.5);
 
 	onMount(() => {
@@ -309,6 +357,7 @@
 		const stopScheme = onColorSchemeChange(() => scheme++);
 		// Names measured in the fallback font are drawn again in the app's own.
 		void document.fonts.ready.then(() => scheme++);
+		/** Asks for the map pictures in view. */
 		const askTiles = () => view && size.width && tileLayer?.show(view, size);
 		addEventListener('online', askTiles);
 		return () => {

@@ -14,8 +14,11 @@
 	}: {
 		/** Today is white, the other day ink. */
 		who: 'now' | 'then';
+		/** The sport; it decides the icon. */
 		sport: SportId;
+		/** Pixels from the left. */
 		x?: number;
+		/** Pixels from the top. */
 		y?: number;
 		/** The badge's radius. */
 		r: number;

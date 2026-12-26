@@ -12,13 +12,17 @@
 		onplace,
 		onmore
 	}: {
+		/** The places with a button. */
 		places: readonly AtlasArea[];
 		/** `everywhere`, an area, or null after the map was moved. */
 		place: string | null;
+		/** Whether the list stands beside the map. */
 		wide: boolean;
 		/** One row that scrolls, however wide: the map is low. */
 		short: boolean;
+		/** Opens the search. */
 		onsearch: () => void;
+		/** Called to go to a place. */
 		onplace: (place: string) => void;
 		/** Null when every place has its button. */
 		onmore: (() => void) | null;

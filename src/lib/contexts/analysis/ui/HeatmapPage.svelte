@@ -9,9 +9,13 @@
 	 * memory only: a place the athlete looked at is never stored and never in the address.
 	 */
 	let left: Readonly<{
+		/** The chosen sport. */
 		sport: SportId;
+		/** The chosen month; null for the last one. */
 		chosen: number | null;
+		/** Where the map looked. */
 		view: MapView | null;
+		/** The road that was tapped. */
 		spot: RoadSpot;
 	}> | null = null;
 </script>
@@ -57,48 +61,71 @@
 
 	/** What stays here of an overview; its roads move to the drawing worker. */
 	type Shown = Readonly<{
+		/** The sport. */
 		sport: SportId;
+		/** The first month with an activity; null without dates. */
 		firstMonth: number | null;
+		/** How many months there are. */
 		months: number;
+		/** The months under the map; null when no activity has a date. */
 		timeline: Months | null;
+		/** The activities without a date. */
 		undated: HeatmapOverview['undated'];
+		/** The part of the map where it opens. */
 		home: HeatmapOverview['home'];
+		/** The part of the map that holds all roads. */
 		all: HeatmapOverview['all'];
+		/** Whether some roads were left out because there were too many. */
 		capped: boolean;
 	}>;
 
+	/** The chosen sport. */
 	let sport = $state<SportId>(ALL_SPORTS);
+	/** What is on the map; null until it is read. */
 	let shown = $state.raw<Shown | null>(null);
 	/** Counts the roads handed to the worker, so the map draws again for each. */
 	let roads = $state(0);
 	/** The chosen month as year * 12 + month; null follows the last one. */
 	let chosen = $state<number | null>(null);
+	/** The sports that have roads. */
 	let sports = $state.raw<readonly SportId[]>([]);
+	/** What went wrong, in words. */
 	let error = $state('');
 	/** Why there are no lines; the months and their numbers still work. */
 	let drawError = $state('');
+	/** Whether the map is still being made. */
 	let preparing = $state(false);
+	/** Whether the athlete moved the map. */
 	let moved = $state(false);
+	/** The map on the page. */
 	let map = $state<ReturnType<typeof GrowMap>>();
 
+	/** The months under the map. */
 	const timeline = $derived(shown?.timeline ?? null);
+	/** The number of the chosen month. */
 	const index = $derived.by(() => {
 		if (!timeline) return 0;
 		const last = timeline.gain.length - 1;
 		return chosen === null ? last : Math.min(last, Math.max(0, chosen - timeline.first));
 	});
+	/** Which months are drawn, and which of them are no longer new. */
 	const upTo = $derived(shown ? monthsAt(shown, timeline, index) : { known: 0, shown: 0 });
+	/** The words for the chosen month. */
 	const words = $derived(timeline ? wordsAt(timeline, index) : null);
+	/** Whether there are no roads at all. */
 	const isEmpty = $derived(shown !== null && !shown.all);
 
+	/** Goes to another month. */
 	function choose(next: number) {
 		if (timeline) chosen = next >= timeline.gain.length - 1 ? null : timeline.first + next;
 	}
 
 	// The worker starts together with the reading below, not after it.
 	const opened = openHeatmapGrow();
+	/** Draws the roads in the background; null when it could not start. */
 	const renderer = opened.ok ? opened.value : null;
 	if (!opened.ok) drawError = opened.error;
+	/** Reads the colors of the roads from the page. */
 	function colours(): GrowColours {
 		const { fresh, ...heat } = cssColors(document.documentElement, {
 			once: '--heatmap-heat-1',
@@ -112,9 +139,12 @@
 
 	/** Street detail of the shown roads; read once the map is zoomed in. */
 	let street: ReturnType<typeof streetDetail> | null = null;
+	/** How many pieces of street detail were read. */
 	let details = $state(0);
+	/** Why the street detail could not be read, in words. */
 	let streetError = $state('');
 
+	/** The number of the newest reading; older answers are ignored. */
 	let ticket = 0;
 	/** Read one sport's roads and hand them to the worker; what shows now stays until then. */
 	async function load(next: SportId) {
@@ -170,13 +200,17 @@
 
 	/* ---- the activities behind a road ---- */
 	let roadOpen = $state(false);
+	/** The road that was tapped; null when none is. */
 	let spot = $state.raw<RoadSpot | null>(null);
+	/** The activities on that road; null while they are searched. */
 	let onRoad = $state.raw<Result<readonly ActivityOnRoad[]> | null>(null);
 	/** Where the map looks now, and where it opens after Back. */
 	let view: MapView | null = null;
+	/** Where the map opens after going back. */
 	let resume = $state.raw<MapView | null>(null);
 	/** The map shows one month's roads, so later activities stay out; undated ones show last. */
 	const until = $derived(timeline && chosen !== null ? timeline.first + index : null);
+	/** The same activities, but only up to the chosen month. */
 	const byThen = $derived.by((): typeof onRoad => {
 		if (!onRoad?.ok || until === null) return onRoad;
 		const last = until;
@@ -185,6 +219,7 @@
 			value: onRoad.value.filter(({ at }) => at !== null && monthOf(new Date(at)) <= last)
 		};
 	});
+	/** Looks for the activities on a road. */
 	async function ask(place: RoadSpot) {
 		spot = place;
 		onRoad = null;
@@ -195,6 +230,7 @@
 		if (spot === place) onRoad = answer;
 	}
 
+	/** Whether the page has begun. */
 	let started = false;
 	afterNavigate(({ type }) => {
 		if (started) return;
@@ -224,22 +260,28 @@
 
 	/* ---- the second level ---- */
 	let sportOpen = $state(false);
+	/** Whether the list of months is open. */
 	let monthsOpen = $state(false);
+	/** The name of a sport. */
 	const label = (id: SportId) => SPORTS[id]?.label ?? 'All sports';
+	/** The sports to choose from. */
 	const choices = $derived([
 		ALL_SPORTS,
 		...Object.keys(SPORTS).filter((id) => id === sport || sports.includes(id))
 	]);
+	/** Shows the roads of another sport. */
 	function chooseSport(id: SportId) {
 		sport = id;
 		sportOpen = false;
 		void load(id);
 	}
+	/** Goes to where the athlete rides most, or shows all roads. */
 	function goTo(place: 'home' | 'all') {
 		sportOpen = false;
 		if (place === 'home') map?.goHome();
 		else if (shown?.all) map?.goTo(shown.all);
 	}
+	/** A number with the right word: one activity, two activities. */
 	const counted = (count: number, one: string, more: string) =>
 		`${formatNumber(count)} ${count === 1 ? one : more}`;
 </script>

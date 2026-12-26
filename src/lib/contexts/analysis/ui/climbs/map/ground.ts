@@ -1,18 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws the land, the borders and the rivers under the climbs.
+ */
+
 import type { AtlasGround } from '../../../application/dto';
 import type { MapSize, MapView } from '../../map/viewport';
 import { FAR_SCALE } from './marks';
 
+/** The colors of the ground. */
 export type GroundColours = Readonly<{ sea: string; land: string; border: string; river: string }>;
 
+/** A shape, and the part of the map it covers. */
 type Shape = Readonly<{
+	/** The shape, ready to draw. */
 	path: Path2D;
+	/** The western edge. */
 	west: number;
+	/** The northern edge. */
 	north: number;
+	/** The eastern edge. */
 	east: number;
+	/** The southern edge. */
 	south: number;
 }>;
 
+/** Makes a shape from a line of points, and finds its edges. */
 function shapeOf(line: Float64Array, closed: boolean): Shape {
 	const path = new Path2D();
 	let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];

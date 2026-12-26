@@ -6,12 +6,7 @@
 	// Ported from docs/prototypes/time-machine/1-sunny-side.html and tm.js.
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import Bottle from '../athlete/Bottle.svelte';
-	import {
-		forestScene,
-		trackScene,
-		bottleFill,
-		SCENE_TOKENS
-	} from '../athlete/bottle';
+	import { forestScene, trackScene, bottleFill, SCENE_TOKENS } from '../athlete/bottle';
 	import type { DayLoad } from './answer';
 
 	let {
@@ -24,9 +19,11 @@
 	}: {
 		/** The height under the words on the picture. */
 		low: number;
+		/** The chosen sport; it only changes the picture behind. */
 		sport: SportId;
 		/** Fitness and form of each day; null when the day is outside the history. */
 		now: DayLoad | null;
+		/** Fitness and form of the other day. */
 		then: DayLoad | null;
 		/** The date words under the other day's bottle. */
 		other: string;
@@ -34,21 +31,31 @@
 		most: number;
 	} = $props();
 
+	/** A unique name, so two pictures on one page do not mix. */
 	const uid = $props.id();
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
+	/** How much larger everything is on a wide screen. */
 	const u = $derived(w > 700 ? 1.7 : 1);
+	/** The height of the whole picture, in pixels. */
 	const artH = $derived(low + h);
 	/** The floor the bottles stand on, and the height of the fittest day's bottle. */
 	const foot = $derived(artH - 58 * Math.min(u, 1.3));
+	/** The height of the largest bottle, in pixels. */
 	const size = $derived(
-		w > 0
-			? Math.min(foot - low + (w > 700 ? 60 : -4), ((w * 0.36) / 80) * 232)
-			: 0
+		w > 0 ? Math.min(foot - low + (w > 700 ? 60 : -4), ((w * 0.36) / 80) * 232) : 0
 	);
+	/** The middle of today's bottle. */
 	const left = $derived(w * (w > 700 ? 0.36 : 0.27));
+	/** The middle of the other bottle. */
 	const right = $derived(w * (w > 700 ? 0.72 : 0.74));
-	const scene = $derived(w > 0 && h > 0 ? (sport === 'ride' ? forestScene(w, artH) : trackScene(w, artH)) : []);
+	/** The parts of the picture behind. */
+	const scene = $derived(
+		w > 0 && h > 0 ? (sport === 'ride' ? forestScene(w, artH) : trackScene(w, artH)) : []
+	);
+	/** The colors of that picture. */
 	const tokens = $derived(SCENE_TOKENS[sport === 'ride' ? 'ride' : 'run']);
 
 	/** The bottle's scale: taller is fitter, and a day without a load keeps the smallest height. */
@@ -58,17 +65,23 @@
 	const fillOf = (load: DayLoad | null) =>
 		load ? bottleFill({ ctl: load.fitness, tsb: load.form }) : 0;
 
+	/** Puts a bottle on the floor. */
 	const stand = (load: DayLoad | null, x: number, id: string) => {
 		const s = (size / 232) * scaleOf(load);
 		return { s, x: x - 60 * s, y: foot - 232 * s, id, load };
 	};
+	/** The two bottles. */
 	const stands = $derived([stand(now, left, `${uid}-now`), stand(then, right, `${uid}-then`)]);
 </script>
 
 <div class="bottles" bind:clientWidth={w} bind:clientHeight={h}>
 	{#if w > 0 && h > 0}
 		<svg viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<rect width={w} height={artH} fill="var(--athlete-hero-{sport === 'ride' ? 'ride' : 'run'})" />
+			<rect
+				width={w}
+				height={artH}
+				fill="var(--athlete-hero-{sport === 'ride' ? 'ride' : 'run'})"
+			/>
 			{#each scene as part, i (i)}
 				<path d={part.d} fill="var({tokens[part.role] ?? '--athlete-ink'})" />
 			{/each}

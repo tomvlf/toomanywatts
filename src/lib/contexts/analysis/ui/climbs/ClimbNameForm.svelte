@@ -15,20 +15,30 @@
 		save,
 		remove
 	}: {
+		/** The name now. */
 		name: string;
+		/** Where the name comes from. */
 		nameSource: ClimbNameSource;
+		/** The most letters a name may have. */
 		maxLength: number;
+		/** Saves the name. */
 		save: (name: string) => Promise<Result<unknown>>;
+		/** Takes the athlete's own name away. */
 		remove: () => Promise<Result<unknown>>;
 	} = $props();
 
+	/** Whether the athlete gave this name. */
 	const own = $derived(nameSource === 'athlete');
 	// Follows the saved name; typing overrides it until the name changes again.
 	let draft = $derived(own ? name : '');
+	/** True while the name is being saved; the buttons are then off. */
 	let saving = $state(false);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** What went well, in words. */
 	let successMessage = $state('');
 
+	/** Saves or removes the name, and tells how it went. */
 	async function run(action: () => Promise<Result<unknown>>, done: string) {
 		if (saving) return;
 		saving = true;
@@ -42,6 +52,7 @@
 		successMessage = done;
 	}
 
+	/** Saves the name that was typed. */
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		void run(() => save(draft), 'Name saved. Your rides are matched again in the background.');

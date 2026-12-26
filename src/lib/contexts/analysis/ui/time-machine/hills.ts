@@ -15,26 +15,32 @@ import {
 	type SportPast
 } from '../../application/queries/time-machine';
 
+/** Whether the sport is measured by power or by pace. */
 export type Unit = SportPast['unit'];
 
 /** The scales of one picture: time across, output up, both logarithmic. */
 export type HillScale = Readonly<{
 	/** The shortest and longest time drawn. */
 	from: number;
+	/** The longest time. */
 	to: number;
 	/** The floor of the hills and the height under the words. */
 	foot: number;
+	/** The height under the words. */
 	low: number;
 	/** The picture's width, for the horizontal scale. */
 	w: number;
 	/** Time to horizontal position, and its inverse. */
 	x(seconds: number): number;
+	/** The time at a place. */
 	secondsAt(position: number): number;
 	/** Output to vertical position, and its inverse. */
 	y(output: number): number;
+	/** The effort at a height. */
 	outputAt(height: number): number;
 	/** The effort at a share of the slider, and the share of an effort: inverses of each other. */
 	effortAt(share: number): number;
+	/** The share that belongs to an effort. */
 	shareAt(output: number): number;
 }>;
 
@@ -72,8 +78,7 @@ export function hillScale(
 		x: (seconds) => (w * Math.log(seconds / a)) / Math.log(b / a),
 		secondsAt: (position) => a * (b / a) ** (position / w),
 		y: (output) => foot - ((Math.log(output) - bottom) / (top - bottom)) * (foot - from),
-		outputAt: (height) =>
-			Math.exp(bottom + ((foot - height) / (foot - from)) * (top - bottom)),
+		outputAt: (height) => Math.exp(bottom + ((foot - height) / (foot - from)) * (top - bottom)),
 		effortAt: (share) => Math.exp(effortLow + (effortHigh - effortLow) * share),
 		shareAt: (output) => (Math.log(output) - effortLow) / (effortHigh - effortLow)
 	};

@@ -21,33 +21,48 @@
 		onQuick,
 		onRelease
 	}: {
+		/** The fitness of each day. */
 		data: TimeMachine;
+		/** The chosen day. */
 		day: number;
+		/** The days with their own button. */
 		quick: QuickDays;
 		/** Whether the sport is known on a day a button goes to. */
 		canPick: (day: number) => boolean;
+		/** The chosen sport. */
 		sport: SportId;
+		/** Called while the finger slides to a day. */
 		onDrag: (day: number) => void;
+		/** Called when a button is tapped. */
 		onQuick: (day: number) => void;
 		/** The pointer was released: the page may announce the words now. */
 		onRelease: () => void;
 	} = $props();
 
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
+	/** How many days the hill covers. */
 	const span = $derived(data.today - data.from);
 	/** Yesterday is the last day to compare with. */
 	const last = $derived(span - 1);
+	/** The fitness of each day; null for a gap. */
 	const values = $derived(
 		Array.from({ length: span + 1 }, (_, i) => fitnessOn(data, data.from + i))
 	);
+	/** The top of the drawing, a little above the best day. */
 	const top = $derived(Math.max(1, ...values.map((value) => value ?? 0)) * 1.1);
+	/** The shape of the hill. */
 	const land = $derived(w > 0 ? area(values, w, h, top) : '');
+	/** How high the hill is on a day. */
 	const height = (at: number) => {
 		const fitness = fitnessOn(data, at);
 		return fitness === null ? h : h - (fitness / top) * h;
 	};
+	/** Where the chosen day is, from the left. */
 	const x = $derived(Math.min(w - 13, Math.max(13, ((day - data.from) / span) * w)));
+	/** The buttons with their days. */
 	const buttons = $derived([
 		{ name: 'Year ago', at: quick.yearAgo },
 		{ name: 'Best', at: quick.best },
@@ -61,16 +76,19 @@
 		}))
 	);
 
+	/** Goes to the day under the finger. */
 	function move(event: PointerEvent & { currentTarget: HTMLElement }) {
 		const box = event.currentTarget.getBoundingClientRect();
 		// The picture runs to today, one day past the slider's end.
 		onDrag(data.from + Math.min(last, stepAt(event.clientX - box.left, box.width, span)));
 	}
+	/** Begins sliding. */
 	function pointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
 		if (event.button !== 0) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		move(event);
 	}
+	/** Lets the keyboard choose a day. */
 	function keydown(event: KeyboardEvent) {
 		const step = keyStep(event.key, day - data.from, last);
 		if (step === null) return;

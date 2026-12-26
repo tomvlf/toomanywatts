@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Says things about climbs in words.
+ */
+
 import { formatNumber } from '$lib/shared-kernel/format';
 import { formatMetres } from '$lib/shared-kernel/units';
 import type { AtlasClimb } from '../../../application/dto';
 import { percent } from '../palette';
 
+/** The name of a climb, or that it has none. */
 export const nameOf = ({ name }: Pick<AtlasClimb, 'name'>) => name ?? 'Unnamed climb';
 
 /** Under the name: "1.6 km, 4.1%, from Bédoin"; an unknown grade is left out. */

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads the finer lines of the roads when the map comes close.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import { DETAIL_SCALE, piecesIn, type StoredHeatmapDetail } from '../../application/dto';
 import type { MapSize, MapView } from '../map/viewport';
@@ -15,7 +19,9 @@ export function streetDetail(deps: {
 	pieces: Iterable<number>;
 	/** Null when a newer overview replaced this one; its own detail follows with it. */
 	read: (piece: number) => Promise<Result<StoredHeatmapDetail | null>>;
+	/** Hands a piece that was read to the map. */
 	give: (detail: StoredHeatmapDetail) => void;
+	/** Called when a piece cannot be read. */
 	fail: (reason: string) => void;
 }) {
 	const left = new Set(deps.pieces);

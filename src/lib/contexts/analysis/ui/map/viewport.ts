@@ -13,10 +13,12 @@ export type MapSize = Readonly<{ width: number; height: number }>;
 /** Room to keep free on each side, for words and buttons on the map. */
 export type MapPadding = Readonly<{ top: number; right: number; bottom: number; left: number }>;
 
+/** The side of a map picture, in pixels. */
 const TILE = 256;
 /** The scale at which one 256 px tile of this zoom level is drawn at its own size. */
 export const zoomScale = (zoom: number): number => TILE * 2 ** zoom;
 
+/** Keeps a value between two limits. */
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** Keep the zoom within its limits and the world under the whole map. */
@@ -70,6 +72,7 @@ export function panBy(
 export function zoomAt(
 	view: MapView,
 	factor: number,
+	/** The place that must stay where it is. */
 	point: Readonly<{ x: number; y: number }>,
 	size: MapSize,
 	maxScale: number
@@ -98,6 +101,7 @@ export function between(from: MapView, to: MapView, t: number): MapView {
 
 /** Where a picture drawn for one view belongs in another: a CSS translate and scale from 0 0. */
 export function placement(
+	/** The picture, and where the map looked when it was drawn. */
 	drawn: Readonly<{ view: MapView; size: MapSize }>,
 	view: MapView,
 	size: MapSize

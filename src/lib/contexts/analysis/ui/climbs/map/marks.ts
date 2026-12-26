@@ -21,9 +21,11 @@ export const FINGER_PX = 24;
 
 /** One climb in the picture. */
 export type Mark = Readonly<{
+	/** The climb. */
 	climb: AtlasClimb;
 	/** Its top. */
 	x: number;
+	/** The same, from the top. */
 	y: number;
 	/** A dot with room for its road and name; otherwise a speck. */
 	full: boolean;
@@ -107,6 +109,7 @@ export function climbsAt(
 	climbs: readonly AtlasClimb[],
 	view: MapView,
 	size: MapSize,
+	/** The place of the finger. */
 	point: Readonly<{ x: number; y: number }>
 ): AtlasClimb[] {
 	// Measured on the world square, so only the finger is converted and not every road.

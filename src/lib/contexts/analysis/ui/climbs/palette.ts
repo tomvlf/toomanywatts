@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Colors and number formats for climbs.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { StoredClimb } from '../../application/dto';
 

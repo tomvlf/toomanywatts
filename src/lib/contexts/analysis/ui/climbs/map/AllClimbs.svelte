@@ -13,14 +13,21 @@
 		onopen,
 		onclose
 	}: {
+		/** All climbs. */
 		climbs: readonly AtlasClimb[];
+		/** What the list shows: words, tab and order. */
 		find: Find;
+		/** Called to open a climb. */
 		onopen: (climb: AtlasClimb) => void;
+		/** Closes the list. */
 		onclose: () => void;
 	} = $props();
 
+	/** The box to type in. */
 	let field = $state<HTMLInputElement>();
+	/** The climbs that match. */
 	const found = $derived(findClimbs(climbs, find));
+	/** Whether something was typed. */
 	const searching = $derived(find.text.trim() !== '');
 </script>
 

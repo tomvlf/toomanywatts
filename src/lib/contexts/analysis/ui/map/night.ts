@@ -8,12 +8,16 @@ import type { LoadTile } from './tiles';
  * stay dark enough for the roads drawn on top; the rest of the way is for names and borders.
  */
 export type Channels = readonly [number, number, number];
+/** The two colors that all others lie between. */
 export type NightColours = Readonly<{ ground: Channels; names: Channels }>;
 
+/** The side of a map picture, in pixels. */
 const TILE = 256;
 /** From white: where areas end, how far they reach, and where the full colour of names starts. */
 const AREAS_END = 0.32;
+/** How far areas go towards the color of names, from 0 to 1. */
 const AREAS_SHARE = 0.24;
+/** From here on the full color of names counts. */
 const NAMES_FROM = 0.7;
 
 /** How far a brightness (0 dark to 1 light) goes from the ground to the names, 0 to 1. */

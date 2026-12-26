@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Searches and sorts the climbs.
+ */
+
 import { plainWords, type AtlasClimb } from '../../../application/dto';
 import { nameOf } from './words';
 
+/** The tabs with their names. */
 export const TABS = [
 	['yours', 'Yours'],
 	['open', 'To ride'],
 	['all', 'All']
 ] as const;
+/** One of the tabs. */
 export type Tab = (typeof TABS)[number][0];
 
+/** Metres climbed; -1 when unknown, so those come last. */
 const up = (climb: AtlasClimb) => climb.gainM ?? -1;
+/** Tells which of two climbs comes first. */
 type Order = (a: AtlasClimb, b: AtlasClimb) => number;
+/** The most metres climbed first. */
 const mostUp: Order = (a, b) => up(b) - up(a);
 /** Unknown dates, gains and grades come last in every order. */
 export const SORTS = {
@@ -21,8 +30,10 @@ export const SORTS = {
 	high: ['Most metres up', mostUp],
 	name: ['A to Z', (a, b) => nameOf(a).localeCompare(nameOf(b), 'en')]
 } as const satisfies Record<string, readonly [string, Order]>;
+/** One of the orders. */
 export type SortKey = keyof typeof SORTS;
 
+/** The climbs in the chosen order. */
 export const sortClimbs = (climbs: readonly AtlasClimb[], key: SortKey) =>
 	[...climbs].sort(SORTS[key][1]);
 

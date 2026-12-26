@@ -1,20 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws the climbs on the map: a dot, the road, and the name when there is room.
+ */
+
 import type { AtlasArea, AtlasClimb, AtlasGround } from '../../../application/dto';
 import type { MapSize, MapView } from '../../map/viewport';
 import { areaNames, labelRoom, NAMES_SCALE, onScreen, placeMarks, type Mark } from './marks';
 import { nameOf } from './words';
 
+/** The colors of the climbs. */
 export type MarkColours = Readonly<{
+	/** A climb the athlete rode. */
 	ridden: string;
+	/** A climb the athlete did not ride yet. */
 	open: string;
+	/** The land. */
 	land: string;
+	/** The edge around words, so they can be read on the map. */
 	halo: string;
+	/** The words. */
 	ink: string;
+	/** The names of towns. */
 	town: string;
 }>;
 
+/** From here on the map shows the names of towns. */
 const TOWNS_SCALE = 40_000;
+/** The radius of a dot, in pixels. */
 const DOT = 7;
+/** The radius of a small dot, in pixels. */
 const SPECK = 2.5;
 
 /** One dot or speck, drawn once and stamped for every climb. */

@@ -13,6 +13,7 @@ export type Patch = Readonly<{ tone: number; corners: readonly number[] }>;
 
 /** The side of the repeating square, in its own pixels. */
 export const LAND_SIZE = 768;
+/** How many patches there are along one side of the square. */
 const CELLS = 16;
 
 /** Cut a polygon to the side of the line halfway between two centres where the first lies. */

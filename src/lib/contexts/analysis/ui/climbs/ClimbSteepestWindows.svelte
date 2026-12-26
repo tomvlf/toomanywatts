@@ -10,6 +10,7 @@
 	 */
 	let { climb }: { climb: StoredClimb } = $props();
 
+	/** The three stretches with their names. */
 	let windows = $derived<readonly Readonly<{ label: string; value: SteepestWindow | null }>[]>([
 		{ label: 'Steepest 100 m', value: climb.steepest100 },
 		{ label: 'Steepest 500 m', value: climb.steepest500 },
