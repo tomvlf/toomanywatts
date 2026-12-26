@@ -197,6 +197,18 @@ test('a tab left on an older version asks for a reload and loads its next page w
 	await expect(page.getByText(/Updated in another tab/)).toHaveCount(0);
 });
 
+test('an unknown address says so and never reloads for a newer version', async ({
+	page,
+	request
+}) => {
+	await page.goto('/workouts');
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await page.goto('/no-such-page');
+	await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+	// With this file an installed older version reloads such an address for ever (finalize.mjs).
+	expect(await (await request.get('/_app/version.json')).text()).not.toContain('"version"');
+});
+
 test('the heatmap keeps serving its stored roads offline', async ({ page, context }) => {
 	await page.goto('/heatmap');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
