@@ -1,6 +1,6 @@
 # Build "Tiles" as the home page
 
-Status: **plan, not built**. Written on 2026-12-24 against `main` at 4d7c582.
+Status: **built** (35619ba6, 2026-12-24). Written on 2026-12-24 against `main` at 4d7c582.
 Related contexts: `app-shell` (the page), `coaching` (week strip, poster tile), `analysis` (bottle, map),
 `workouts` (landscape, Library preset).
 

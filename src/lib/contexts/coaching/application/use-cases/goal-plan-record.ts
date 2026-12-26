@@ -150,23 +150,22 @@ export function toPlannedSession(session: GoalPlannedSession, season: PhaseSeaso
 }
 
 /** Seven-day plan week a date falls in, counted from the season's start. */
-export const goalWeekIndex = (season: PhaseSeason, date: string, timeZone: string): number =>
-	Math.floor(calendarDayDiff(season.startDate, date, timeZone) / 7);
+export const goalWeekIndex = (season: PhaseSeason, date: string): number =>
+	Math.floor(calendarDayDiff(season.startDate, date) / 7);
 
 /** Assemble one stored week; its totals and ramp always follow from its sessions and target. */
 export function goalPlanWeek(input: {
 	id: string;
 	index: number;
 	season: PhaseSeason;
-	timeZone: string;
 	target: TrajectoryWeekTarget | undefined;
 	previousTarget: number | null;
 	sessions: readonly PlannedSession[];
 }): PlanWeek {
-	const { season, timeZone, target, previousTarget } = input;
-	const startDate = addDaysToCalendarDay(season.startDate, input.index * 7, timeZone);
-	const lastSlotDay = addDaysToCalendarDay(season.goal.date, -1, timeZone);
-	const lastWeekDay = addDaysToCalendarDay(startDate, 6, timeZone);
+	const { season, target, previousTarget } = input;
+	const startDate = addDaysToCalendarDay(season.startDate, input.index * 7);
+	const lastSlotDay = addDaysToCalendarDay(season.goal.date, -1);
+	const lastWeekDay = addDaysToCalendarDay(startDate, 6);
 	const endDate = lastWeekDay < lastSlotDay ? lastWeekDay : lastSlotDay;
 	const sessions = [...input.sessions].sort((a, b) =>
 		a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1
@@ -180,7 +179,7 @@ export function goalPlanWeek(input: {
 		id: input.id,
 		startDate,
 		endDate,
-		phase: phaseOnWeek(season, startDate, endDate, timeZone),
+		phase: phaseOnWeek(season, startDate, endDate),
 		targetMinutes,
 		scheduledMinutes: scheduled.reduce((sum, session) => sum + session.minutes, 0),
 		targetTss: null,
@@ -203,10 +202,9 @@ export function goalPlanWeek(input: {
  * athlete sees is what is saved.
  */
 export function goalPlanWeeks(
-	input: Pick<GenerateGoalPlanInput, 'id' | 'startDate' | 'goalDate' | 'timeZone'>,
+	input: Pick<GenerateGoalPlanInput, 'id' | 'startDate' | 'goalDate'>,
 	result: GoalPlanResult
 ): readonly PlanWeek[] {
-	const { timeZone } = input;
 	const season = goalSeason(input.startDate, input.goalDate);
 	const sessions = result.sessions.map((session) => toPlannedSession(session, season));
 	const weeks: PlanWeek[] = [];
@@ -216,12 +214,9 @@ export function goalPlanWeeks(
 				id: `${input.id}:week:${index + 1}`,
 				index,
 				season,
-				timeZone,
 				target,
 				previousTarget: weeks.at(-1)?.targetMinutes ?? null,
-				sessions: sessions.filter(
-					(session) => goalWeekIndex(season, session.date, timeZone) === index
-				)
+				sessions: sessions.filter((session) => goalWeekIndex(season, session.date) === index)
 			})
 		);
 	return weeks;

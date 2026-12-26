@@ -116,7 +116,7 @@ export function AdaptGoalPlan(deps: {
 		const zone = validateTimeZone(timeZone);
 		if (!zone.ok) return err(`Cannot adapt goal plan: ${zone.error}`);
 		const today = epochToCalendarDay(at, zone.timeZone);
-		if (calendarDayDiff(today, plan.goal.date, timeZone) <= 0) return ok(null);
+		if (calendarDayDiff(today, plan.goal.date) <= 0) return ok(null);
 
 		const historyResult = await deps.history.get(timeZone, today);
 		if (!historyResult.ok) return err(`Cannot read goal history: ${historyResult.error}`);
@@ -181,7 +181,7 @@ export function AdaptGoalPlan(deps: {
 		// Weeks entirely before today stay saved; the current and later weeks take their
 		// targets from the fresh prescription, which counts the same plan weeks.
 		const sessions = [...kept, ...future];
-		const currentWeek = Math.max(0, goalWeekIndex(season, today, timeZone));
+		const currentWeek = Math.max(0, goalWeekIndex(season, today));
 		const weeks: PlanWeek[] = plan.weeks.slice(0, currentWeek);
 		for (const [offset, target] of result.weeklyTargets.entries()) {
 			const index = currentWeek + offset;
@@ -190,12 +190,9 @@ export function AdaptGoalPlan(deps: {
 					id: plan.weeks[index]?.id ?? `${plan.id}:week:${index + 1}`,
 					index,
 					season,
-					timeZone,
 					target,
 					previousTarget: weeks.at(-1)?.targetMinutes ?? null,
-					sessions: sessions.filter(
-						(session) => goalWeekIndex(season, session.date, timeZone) === index
-					)
+					sessions: sessions.filter((session) => goalWeekIndex(season, session.date) === index)
 				})
 			);
 		}

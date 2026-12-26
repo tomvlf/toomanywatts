@@ -38,12 +38,12 @@ describe('phase policy', () => {
 	});
 
 	it('labels a week taper when any of its days is in the taper', () => {
-		expect(phaseOnWeek(season, '2026-12-21', '2026-12-27', 'UTC')).toBe('base');
-		expect(phaseOnWeek(season, '2027-03-08', '2027-03-14', 'UTC')).toBe('taper');
+		expect(phaseOnWeek(season, '2026-12-21', '2026-12-27')).toBe('base');
+		expect(phaseOnWeek(season, '2027-03-08', '2027-03-14')).toBe('taper');
 		// A week starting in the peak share but touching the taper uses taper limits.
 		expect(phaseOnDate(season, '2027-03-04')).toBe('peak');
-		expect(phaseOnWeek(season, '2027-03-04', '2027-03-10', 'UTC')).toBe('taper');
+		expect(phaseOnWeek(season, '2027-03-04', '2027-03-10')).toBe('taper');
 		// Otherwise the week takes the phase at its start date.
-		expect(phaseOnWeek(season, '2027-03-01', '2027-03-07', 'UTC')).toBe('peak');
+		expect(phaseOnWeek(season, '2027-03-01', '2027-03-07')).toBe('peak');
 	});
 });

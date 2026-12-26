@@ -90,8 +90,6 @@ export function composeTerrain(bindings: Bindings) {
 		times: bindings.analysisTerrainQueries.getClimbTimes(atlasDependencies),
 		heights: bindings.analysisTerrainQueries.getClimbHeights(atlasDependencies)
 	};
-	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
-	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
 	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb({
 		catalog: namedCatalog,
@@ -159,7 +157,7 @@ export function composeTerrain(bindings: Bindings) {
 			.catch(reportFailure('Cannot refresh the heatmap'));
 	});
 	const operations = {
-		/** Climbs, recurring segments and their local history, read from stored results. */
+		/** Climbs and their local history, read from stored results. */
 		readClimbs,
 		getClimbs,
 		getClimb,
@@ -169,8 +167,6 @@ export function composeTerrain(bindings: Bindings) {
 		climbAtlas,
 		/** The climbs of one ride, each beside the last ascent on an earlier ride. */
 		getRideClimbs,
-		readSegments,
-		readSegmentHistory,
 		getNamedClimb,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** One sport's roads by month, small enough to open the heatmap page with. */

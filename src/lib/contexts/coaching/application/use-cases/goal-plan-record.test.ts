@@ -135,7 +135,7 @@ describe('buildGoalPlanRecord', () => {
 			periodization: 'linear'
 		};
 		for (const week of plan.weeks) {
-			expect(week.phase).toBe(phaseOnWeek(season, week.startDate, week.endDate, UTC));
+			expect(week.phase).toBe(phaseOnWeek(season, week.startDate, week.endDate));
 			for (const session of week.sessions) {
 				expect(session.phase).toBe(phaseOnDate(season, session.date));
 			}

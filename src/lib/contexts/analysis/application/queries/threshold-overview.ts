@@ -9,7 +9,7 @@ import {
 } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../domain/model';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
-import { ESTIMATE_SPAN_DAYS, TWENTY_MINUTE_FACTOR } from '../../domain/ftp-estimate';
+import { ESTIMATE_SPAN_DAYS, FTP_RANGE, TWENTY_MINUTE_FACTOR } from '../../domain/ftp-estimate';
 import { estimateCriticalSpeed, type RunPaceCurve } from '../../domain/pace-estimate';
 import {
 	suggestThreshold,
@@ -29,8 +29,6 @@ import { fullBetween } from './full-recordings';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
 const dayMs = 86_400_000;
-/** The same plausible range a typed FTP must meet. */
-const FTP_RANGE = { min: 30, max: 2500 } as const;
 
 /**
  * One sport's thresholds as they stand today, for the Athlete stats strip. `primary` is FTP

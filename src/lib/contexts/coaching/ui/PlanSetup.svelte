@@ -96,7 +96,7 @@
 	// planner's UTC calendar. A change starts tomorrow, so today's session, done or not, stays
 	// with the saved plan.
 	const firstDay = $derived(
-		addDaysToCalendarDay(epochToCalendarDay(now, template ? zone : 'UTC'), saved ? 1 : 0, 'UTC')
+		addDaysToCalendarDay(epochToCalendarDay(now, template ? zone : 'UTC'), saved ? 1 : 0)
 	);
 	let startChosen = $state('');
 	const start = $derived(startChosen || firstDay);
@@ -488,8 +488,8 @@
 					<h3 id="setup-date" tabindex="-1">{template ? 'When is it?' : 'Until when?'}</h3>
 					<MonthPicker
 						value={date || null}
-						min={addDaysToCalendarDay(start, 1, 'UTC')}
-						start={addDaysToCalendarDay(start, SEASON_DAYS, 'UTC')}
+						min={addDaysToCalendarDay(start, 1)}
+						start={addDaysToCalendarDay(start, SEASON_DAYS)}
 						label="Goal date"
 						pick={pickDate}
 					/>

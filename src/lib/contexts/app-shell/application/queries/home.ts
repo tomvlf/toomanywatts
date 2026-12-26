@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import { getSport, sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { ID } from '$lib/shared-kernel/types';
 import type { ActivityListItemDto } from '$lib/contexts/analysis/application/queries/activity-calendar';
@@ -226,14 +227,9 @@ export function dayTarget(day: RoadDay, calendar: PlanCalendarDay): HomeDayTarge
 export const lastActivity = (items: readonly ActivityListItemDto[]): ActivityListItemDto | null =>
 	items.find((item) => !item.simulated && item.recordedAt !== null) ?? null;
 
-const DAY_MS = 86_400_000;
-const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const daysApart = (from: string, to: string) =>
-	Math.round((parseDay(to) - parseDay(from)) / DAY_MS);
-
 /** When an activity was, in one or two words: "Yesterday", "Tuesday", "12 Dec". */
 export function whenWord(day: string, today: string): string {
-	const ago = daysApart(day, today);
+	const ago = calendarDayDiff(day, today);
 	if (ago === 0) return 'Today';
 	if (ago === 1) return 'Yesterday';
 	return formatDate(day, ago > 1 && ago <= 6 ? 'weekday' : 'day');
@@ -245,7 +241,7 @@ export const activitySize = ({ distanceM, durationMinutes }: ActivityListItemDto
 
 /** How far the goal is: "73 days", "Tomorrow", "Today", or "Done" once it has passed. */
 export function goalWhen(date: string, today: string): string {
-	const days = daysApart(today, date);
+	const days = calendarDayDiff(today, date);
 	if (days > 1) return `${days} days`;
 	if (days === 1) return 'Tomorrow';
 	return days === 0 ? 'Today' : 'Done';

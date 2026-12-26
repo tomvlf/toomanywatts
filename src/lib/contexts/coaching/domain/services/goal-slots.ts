@@ -49,7 +49,7 @@ export function expandGoalSlots(
 	if (!isValidCalendarDay(startDay) || !isValidCalendarDay(goalDay)) {
 		return err('Invalid calendar day in slot expansion.');
 	}
-	const totalDays = calendarDayDiff(startDay, goalDay, zone.timeZone);
+	const totalDays = calendarDayDiff(startDay, goalDay);
 	if (totalDays <= 0) {
 		return err('Goal day must be after the start day.');
 	}
@@ -68,8 +68,8 @@ export function expandGoalSlots(
 
 	const slots: GoalSlot[] = [];
 	for (let offset = 0; offset < totalDays; offset++) {
-		const date = addDaysToCalendarDay(startDay, offset, zone.timeZone);
-		const weekday = calendarDayWeekday(date, zone.timeZone);
+		const date = addDaysToCalendarDay(startDay, offset);
+		const weekday = calendarDayWeekday(date);
 		if (sportByWeekday.has(weekday)) {
 			slots.push({ date, weekday, sport: sportByWeekday.get(weekday) });
 		}
@@ -83,12 +83,11 @@ export function expandGoalSlots(
  */
 export function groupSlotsByWeek(
 	slots: readonly GoalSlot[],
-	startDay: string,
-	timeZone: string
+	startDay: string
 ): readonly (readonly GoalSlot[])[] {
 	const weeks: GoalSlot[][] = [];
 	for (const slot of slots) {
-		const weekIndex = Math.floor(calendarDayDiff(startDay, slot.date, timeZone) / 7);
+		const weekIndex = Math.floor(calendarDayDiff(startDay, slot.date) / 7);
 		while (weeks.length <= weekIndex) weeks.push([]);
 		weeks[weekIndex]!.push(slot);
 	}

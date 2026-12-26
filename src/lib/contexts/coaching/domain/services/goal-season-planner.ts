@@ -106,11 +106,11 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	if (!requested.ok) return err(requested.error);
 	const season = input.season ?? goalSeason(startDay, goalDay);
 	const firstDay = startDay > season.startDate ? startDay : season.startDate;
-	const elapsed = Math.floor(calendarDayDiff(season.startDate, firstDay, timeZone) / 7);
-	const weekStart = addDaysToCalendarDay(season.startDate, elapsed * 7, timeZone);
+	const elapsed = Math.floor(calendarDayDiff(season.startDate, firstDay) / 7);
+	const weekStart = addDaysToCalendarDay(season.startDate, elapsed * 7);
 	const slotsResult = expandGoalSlots(days, weekStart, goalDay, timeZone);
 	if (!slotsResult.ok) return err(slotsResult.error);
-	const weeks = groupSlotsByWeek(slotsResult.value, weekStart, timeZone);
+	const weeks = groupSlotsByWeek(slotsResult.value, weekStart);
 
 	// Step 2: compute trajectory.
 	const taperResult = planGoalTaper(days, season, timeZone);
@@ -201,7 +201,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	}
 
 	// Report calendar gap when too few days are selected for the required volume.
-	const totalDays = calendarDayDiff(startDay, goalDay, timeZone);
+	const totalDays = calendarDayDiff(startDay, goalDay);
 	const totalWeeks = Math.ceil(totalDays / 7);
 	const weeklyVolume = required.weeklyMinutes ?? 0;
 	const maxVolume = days.length * 180 * totalWeeks; // rough ceiling: 3h per selected day

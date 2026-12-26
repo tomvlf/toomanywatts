@@ -223,10 +223,6 @@ function splitSegments(points: readonly TrackPoint[]) {
 	segments.push({ points: current });
 	return segments;
 }
-/**
- * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
- * stopped or saved through these calls.
- */
 /** What the finish screen shows before the ride is saved, computed once from frozen buffers. */
 export type FinishReview = Readonly<{
 	/** The ride's name: the workout's or course's title; empty for a free ride. */
@@ -248,6 +244,10 @@ export type FinishReview = Readonly<{
 	}>;
 }>;
 
+/**
+ * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
+ * stopped or saved through these calls.
+ */
 export type Cockpit = {
 	/**
 	 * Release device listeners, GPS and timers without committing any measurements, and drop

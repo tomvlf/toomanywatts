@@ -10,6 +10,7 @@ import {
 	utcMidnight,
 	type ThresholdEntry
 } from '../../../domain/thresholds';
+import { FTP_RANGE } from '../../../domain/ftp-estimate';
 import '../../../domain/events';
 
 /** One dated threshold entry as the Athlete form submits it; blank fields stay null. */
@@ -26,7 +27,7 @@ export type ThresholdEntryInput = Readonly<{
 
 /** Plausible ranges catch typos such as an extra digit without judging the athlete. */
 const ranges = {
-	ftp: { min: 30, max: 2500, message: 'FTP must be from 30 to 2500 W.' },
+	ftp: { ...FTP_RANGE, message: 'FTP must be from 30 to 2500 W.' },
 	paceSeconds: {
 		min: 60,
 		max: 1800,

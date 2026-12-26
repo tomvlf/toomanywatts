@@ -107,7 +107,7 @@ describe('groupSlotsByWeek', () => {
 			{ weekday: 6, sport: 'ride' }
 		];
 		const expanded = slots(days, '2026-12-21', '2027-01-04', UTC);
-		const weeks = groupSlotsByWeek(expanded, '2026-12-21', UTC);
+		const weeks = groupSlotsByWeek(expanded, '2026-12-21');
 		expect(weeks).toHaveLength(2);
 		expect(weeks[0]).toHaveLength(3);
 		expect(weeks[1]).toHaveLength(3);

@@ -117,7 +117,7 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
   so `readInterruptedRides` offers only rides no tab is recording. The start screen then offers
   "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
   a two-tap discard.
-- Events: RideStarted RideModeSelected IntervalCompleted SessionSaved (consumes ControllerButton)
+- Events: RideStarted RideEnded SessionSaved (consumes ControllerButton)
 - Use cases and queries: StartSession SaveSession RunWorkout RideCourse ReadSessionWorkout
   ReadSessionCourse ChooseBikeWeight ReadBikeWeight RideShifting HandleControllerButton
   CheckpointRide ReadInterruptedRides ChooseCountdownBeep ReadCountdownBeep

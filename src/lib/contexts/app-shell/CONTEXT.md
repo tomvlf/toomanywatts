@@ -92,7 +92,7 @@ writes static/licenses.txt from it with each full license text, and the service 
 that file so it opens offline. The build fails when a bundled package is not listed or a listed one
 no longer ships, and a test fails when licenses.txt is stale.
 
-- Events: PlatformChecked BackgroundTaskFailed
+- Events: BackgroundTaskFailed
 - Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap ChooseColorScheme
 - Queries: readBasemap readColorScheme readCredits
 - Ports: ClockPort BasemapPreferenceStore ColorSchemePreferenceStore TileCache

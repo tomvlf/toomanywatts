@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+import { addDaysToCalendarDay as addDays } from '$lib/shared-kernel/calendar-core';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { localActivityId } from './model';
+
+export { addDays };
 
 /** A calendar day as Intervals.icu takes it: `YYYY-MM-DD` in the athlete's local time. */
 export type Day = string;
@@ -11,7 +14,6 @@ export const WINDOW_DAYS = 31;
 /** A finished import looks this far back again next time, for activities that synced late. */
 export const RECHECK_DAYS = 7;
 
-const DAY_MS = 86_400_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Whether a string is a real calendar day as `YYYY-MM-DD`. */
@@ -23,11 +25,6 @@ export function localDay(at: number): Day {
 	const date = new Date(at);
 	const pad = (n: number) => String(n).padStart(2, '0');
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** Calendar arithmetic on days, independent of time zones and daylight saving. */
-export function addDays(day: Day, days: number): Day {
-	return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** The window that starts at `from`: 31 days, or fewer when today comes first. */

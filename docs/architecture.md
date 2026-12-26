@@ -9,7 +9,7 @@ flowchart LR
  riding -->|location| outdoor
  riding -->|SessionSaved| coaching
  riding -->|SessionSaved| analysis
- analysis -->|FitnessUpdated| coaching
+ analysis -->|AnalysisQueueDrained| coaching
  app-shell --> integrations
  integrations -. uploads saved rides .-> riding
  integrations -->|imports history| outdoor

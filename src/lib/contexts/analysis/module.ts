@@ -16,7 +16,6 @@ import {
 	getClimbTimes
 } from './application/queries/climb-atlas';
 import { getClimbRideProfile } from './application/queries/climb-ride-profile';
-import { readSegmentHistory, readSegments } from './application/queries/segments';
 import { getNamedClimb } from './application/queries/named-climbs';
 
 export type AnalysisRecordingQueries = Readonly<{
@@ -37,8 +36,6 @@ export type AnalysisTerrainQueries = Readonly<{
 	getClimbGround: typeof getClimbGround;
 	getClimbHeights: typeof getClimbHeights;
 	getClimbTimes: typeof getClimbTimes;
-	readSegments: typeof readSegments;
-	readSegmentHistory: typeof readSegmentHistory;
 	getNamedClimb: typeof getNamedClimb;
 }>;
 
@@ -66,8 +63,6 @@ export function register(container: AnalysisRegistrar): void {
 		getClimbGround,
 		getClimbHeights,
 		getClimbTimes,
-		readSegments,
-		readSegmentHistory,
 		getNamedClimb
 	});
 }

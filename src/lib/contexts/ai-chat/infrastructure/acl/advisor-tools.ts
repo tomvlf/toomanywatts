@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { addDaysToCalendarDay } from '$lib/shared-kernel/calendar-core';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { EFFORT_NAMES, type Effort } from '$lib/shared-kernel/effort';
 import { formatDate } from '$lib/shared-kernel/format';
@@ -143,14 +144,6 @@ export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, Tool
 	};
 }
 
-/** Shift an ISO day by whole days, UTC arithmetic so host timezone cannot move it. */
-function shiftIsoDay(day: string, days: number): string {
-	const [year, month, date] = day.split('-').map(Number);
-	const shifted = new Date(Date.UTC(year, month - 1, date + days));
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
-}
-
 /**
  * Serialize one explicitly attached item as JSON text. A plan attachment reads the
  * calendar around today; anything unreadable is reported, never replaced with a guess.
@@ -168,7 +161,9 @@ export function readAttachment(deps: AttachmentDeps): AttachmentReader {
 				return answer(deps.activityDetail(ref.id));
 			case 'plan': {
 				const today = deps.today();
-				return answer(deps.planCalendar(shiftIsoDay(today, -35), shiftIsoDay(today, 330)));
+				return answer(
+					deps.planCalendar(addDaysToCalendarDay(today, -35), addDaysToCalendarDay(today, 330))
+				);
 			}
 		}
 	};

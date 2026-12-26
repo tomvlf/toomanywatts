@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { getClimb, getClimbAttempts, getClimbs, getRideClimbs, readClimbs } from './climbs';
-import { readSegmentHistory, readSegments } from './segments';
 import { exportClimbsCsv } from './export-climbs-csv';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
 	memoryNamedClimbAttemptRepository,
-	memorySegmentRepository,
 	type AthleteNamedClimb,
 	type StoredNamedClimbAttempt
 } from '../../domain/ports';
@@ -40,37 +38,6 @@ it('reads stored climbs, narrowed to one track when asked', async () => {
 	const read = readClimbs(repo);
 	expect(await read()).toMatchObject({ ok: true, value: [{ id: 'a' }, { id: 'b' }] });
 	expect(await read({ trackId: 'track-2' })).toMatchObject({ ok: true, value: [{ id: 'b' }] });
-});
-
-it('summarizes segments by ridden count and keeps only the fastest efforts', async () => {
-	const repo = memorySegmentRepository([
-		{
-			id: 'seg-1',
-			points: [{ lat: 0, lng: 0 }],
-			lengthM: 1000,
-			rides: [
-				{ trackId: 't1', startedAt: 30, elapsedMs: 900 },
-				{ trackId: 't2', startedAt: 20, elapsedMs: 500 },
-				{ trackId: 't3', startedAt: 10, elapsedMs: 700 },
-				{ trackId: 't4', startedAt: 40, elapsedMs: null }
-			]
-		},
-		{ id: 'seg-2', points: [], lengthM: 500, rides: [] }
-	]);
-	const summaries = await readSegments(repo)();
-	expect(summaries.ok && summaries.value.map((s) => [s.id, s.timesRidden])).toEqual([
-		['seg-1', 4],
-		['seg-2', 0]
-	]);
-	const seg1 = summaries.ok ? summaries.value[0] : undefined;
-	// The three fastest timed rides lead; the untimed ride never becomes a best effort.
-	expect(seg1?.bestEfforts.map((ride) => ride.trackId)).toEqual(['t2', 't3', 't1']);
-	const history = await readSegmentHistory(repo)('seg-1');
-	expect(history.ok && history.value.rides).toHaveLength(4);
-	expect(await readSegmentHistory(repo)('seg-none')).toEqual({
-		ok: false,
-		error: 'No segment with this ID.'
-	});
 });
 
 it('exports climbs as CSV text with a header row and empty cells for missing windows', async () => {

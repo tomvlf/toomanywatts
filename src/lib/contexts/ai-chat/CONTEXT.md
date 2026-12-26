@@ -10,7 +10,7 @@ The coach's background checks can save a new plan revision at any moment. So the
 
 The card on screen shows the app's own words for a change and the coach's own checks, never the model's.
 
-- Events: ConversationStarted MessageReceived AiConnected AiDisconnected
+- Events: AiConnected AiDisconnected
 - Use cases: AskAdvisor AcceptProposal ConnectAiProvider DisconnectAiProvider ChooseAiModel
 - Ports: ChatRepository ToolGateway AiKeyStore AiModelCatalog Clock RideInProgress ToolHandler InspectDeps AiCommandDeps AttachmentReader
 

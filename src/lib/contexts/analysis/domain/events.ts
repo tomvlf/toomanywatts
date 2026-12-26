@@ -3,7 +3,6 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 declare module '$lib/shared-kernel/events' {
 	interface EventMap {
-		FitnessUpdated: { id: ID };
 		WellnessCheckedIn: { id: ID; at: number };
 		/** Overnight readings of these local days were stored or changed. */
 		MorningReadingsRecorded: { days: readonly string[]; at: number };

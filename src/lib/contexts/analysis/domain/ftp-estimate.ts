@@ -15,8 +15,8 @@ export const TWENTY_MINUTE_FACTOR = 0.95;
 export const ESTIMATE_SPAN_DAYS = 90;
 /** A month whose estimate moved less than this share keeps the previous one: fewer entries. */
 export const ESTIMATE_MIN_CHANGE = 0.02;
-/** The same plausible FTP range Settings accepts for a typed value. */
-const FTP_RANGE = { min: 30, max: 2500 } as const;
+/** Watts an FTP can plausibly be, typed or estimated. */
+export const FTP_RANGE = { min: 30, max: 2500 } as const;
 
 const dayMs = 86_400_000;
 
