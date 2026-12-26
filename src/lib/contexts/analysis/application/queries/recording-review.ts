@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { describeError } from './stored-activity';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingReviewDto } from '../dto';
@@ -30,8 +31,3 @@ export const readRecordingForCoaching =
 			return err(`Cannot read analysis recording ${id}: ${describeError(error)}`);
 		}
 	};
-
-/** Preserve the repository's reason when reporting a failed post-save lookup. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
-}

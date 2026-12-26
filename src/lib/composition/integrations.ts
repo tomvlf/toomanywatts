@@ -83,6 +83,7 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 					record: async (weights) => (await application()).recordPastWeights(weights)
 				},
 				weightImport: local.localWeightImport(),
+				remoteFtp: local.localRemoteFtp(),
 				bus,
 				clock,
 				riding: rideInProgress

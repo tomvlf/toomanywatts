@@ -127,7 +127,8 @@
 		justify-items: center;
 		gap: 0.1rem;
 		min-height: 3.5rem;
-		font-size: 0.75rem;
+		/* Five labels share the width, so large text grows only until they would touch. */
+		font-size: min(0.75rem, max(12px, 4vw));
 	}
 	/* Stands out of the bar, in the bar's own strongest color; a ring when you are in Train. */
 	.tabs button {

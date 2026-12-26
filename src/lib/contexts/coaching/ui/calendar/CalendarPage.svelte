@@ -365,11 +365,12 @@
 	.month {
 		flex: 1 1 auto;
 		display: grid;
-		grid-template-rows: auto auto 1fr;
+		grid-template: auto auto 1fr / minmax(0, 1fr);
 		padding: 0.75rem 0.75rem 0;
 	}
 	header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;

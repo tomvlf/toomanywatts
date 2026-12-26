@@ -99,7 +99,7 @@ export function computeTrajectory(
 	if (!isValidCalendarDay(startDay) || !isValidCalendarDay(goalDay)) {
 		return err('Invalid calendar day in trajectory computation.');
 	}
-	const totalDays = calendarDayDiff(startDay, goalDay, zone.timeZone);
+	const totalDays = calendarDayDiff(startDay, goalDay);
 	if (totalDays <= 0) {
 		return err('Goal day must be after the start day.');
 	}

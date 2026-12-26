@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { dated, describeError, valid } from './stored-activity';
 import {
 	defaultSport,
 	getSport,
@@ -61,16 +62,15 @@ export const readGoalHistory =
 			}
 			const records = (await repository.summaries()).filter(dated);
 			for (const recording of records) {
-				if (!validMeasurements(recording)) {
+				if (!valid(recording.durationMinutes, recording.tss)) {
 					return err(`Recording ${recording.id} contains invalid goal-history measurements.`);
 				}
 			}
 
 			// Window: 56 local calendar days ending at asOfDay (inclusive).
-			const windowStartDay = addDaysToCalendarDay(asOfDay, -(GOAL_HISTORY_DAYS - 1), timeZone);
+			const windowStartDay = addDaysToCalendarDay(asOfDay, -(GOAL_HISTORY_DAYS - 1));
 			const windowStartEpoch = calendarDayToEpoch(windowStartDay, timeZone);
-			const windowEndEpoch =
-				calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1, timeZone), timeZone) - 1;
+			const windowEndEpoch = calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1), timeZone) - 1;
 
 			// Group recordings by sport, then by load method within the window.
 			const sports = new Map<string, RecordingSummary[]>();
@@ -148,15 +148,6 @@ export const readGoalHistory =
 		}
 	};
 
-/** Simulations and undated activities prove nothing about a dated training history. */
-function dated(recording: RecordingSummary): boolean {
-	return (
-		!recording.simulated &&
-		typeof recording.recordedAt === 'number' &&
-		Number.isFinite(recording.recordedAt)
-	);
-}
-
 /** Count distinct ISO weeks (year-week) with at least one activity, in local time. */
 function countActiveWeeks(recordings: readonly RecordingSummary[], timeZone: string): number {
 	const weeks = new Set<string>();
@@ -177,23 +168,8 @@ function isoWeek(date: Date): string {
 	return `${target.getUTCFullYear()}-W${week}`;
 }
 
-/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
-function validMeasurements(recording: RecordingSummary): boolean {
-	return (
-		Number.isFinite(recording.durationMinutes ?? 0) &&
-		(recording.durationMinutes ?? 0) >= 0 &&
-		Number.isFinite(recording.tss ?? 0) &&
-		(recording.tss ?? 0) >= 0
-	);
-}
-
 /** Deterministic order across calls, independent of storage iteration order. */
 function bySportThenMethod(a: GoalHistoryDto, b: GoalHistoryDto): number {
 	const key = (entry: GoalHistoryDto) => `${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
 	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-}
-
-/** Retain the storage failure's explanation even for non-Error rejections. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
 }

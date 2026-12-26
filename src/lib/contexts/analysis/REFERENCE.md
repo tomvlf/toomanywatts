@@ -91,7 +91,7 @@ section for the feature you are changing.
   effect, or null. The simulated trainer uses it plus a stated 9 kg bike for road speed;
   without a weight, simulated speed stays null. Weight never changes load.
   `RecordPastWeights` adds weights of earlier days from a connected service in one transaction:
-  a day with a weight keeps it, and PastWeightsRecorded replaces ThresholdsChanged, so nothing
+  a day with a weight keeps it, and WeightsChanged replaces ThresholdsChanged, so nothing
   is analyzed again.
 - Climbs are counted by their own path, never by a segment: a segment is a whole
   uninterrupted span (usually a whole ride), so it says nothing about a hill on it.

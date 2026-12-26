@@ -30,7 +30,7 @@ import {
 	type RunStep
 } from './contexts/riding/application/use-cases/RunWorkout';
 import { reviewWorkout, type WorkoutReview } from './contexts/riding/domain/ride-review';
-import { normalizedPower } from './shared-kernel/load-math';
+import { everySecond, normalizedPower } from './shared-kernel/load-math';
 import { type CourseController } from './contexts/riding/application/use-cases/RideCourse';
 import { type PressFeedback } from './contexts/riding/application/use-cases/HandleControllerButton';
 import { type ShiftingController } from './contexts/riding/application/use-cases/RideShifting';
@@ -173,7 +173,9 @@ export type { InterruptedRide };
 
 /** Unsaved rides whose tab closed or was killed, newest first; live rides in other tabs excluded. */
 export function interruptedRides(): Promise<Result<InterruptedRide[]>> {
-	return readInterruptedRides(rideCheckpointStore(), liveRides)();
+	return readInterruptedRides(rideCheckpointStore(), liveRides, (message) =>
+		bus.emit('BackgroundTaskFailed', { message })
+	)();
 }
 
 /**
@@ -221,10 +223,6 @@ function splitSegments(points: readonly TrackPoint[]) {
 	segments.push({ points: current });
 	return segments;
 }
-/**
- * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
- * stopped or saved through these calls.
- */
 /** What the finish screen shows before the ride is saved, computed once from frozen buffers. */
 export type FinishReview = Readonly<{
 	/** The ride's name: the workout's or course's title; empty for a free ride. */
@@ -246,6 +244,10 @@ export type FinishReview = Readonly<{
 	}>;
 }>;
 
+/**
+ * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
+ * stopped or saved through these calls.
+ */
 export type Cockpit = {
 	/**
 	 * Release device listeners, GPS and timers without committing any measurements, and drop
@@ -528,6 +530,22 @@ export async function beginActivity(
 			workout: WorkoutRecord | undefined;
 			course: Readonly<{ source: CourseSource; name: string }> | undefined;
 		} | null = null;
+		const proceed = async (): Promise<Result<void>> => {
+			if (!paused) return ok(undefined);
+			if (tracking && held) {
+				const resumed = await tracking.resume();
+				if (!resumed.ok) return resumed;
+				held = false;
+			}
+			// Reset every clock that measures since its own last tick while still paused,
+			// so the next tick counts only the time since the resume.
+			workout?.tick(null);
+			course?.tick(null);
+			shifting?.tick(null);
+			workout?.pause(false);
+			paused = false;
+			return ok(undefined);
+		};
 		/**
 		 * Freeze capture and compute once. The finish screen reads the review; save() stores
 		 * the same computed result, so the saved track and observations cannot drift and
@@ -537,15 +555,15 @@ export async function beginActivity(
 			if (frozen) return ok(frozen.review);
 			// A held session flushes the fix buffer and stops the watch before the
 			// atomic save, so the last fixes are not lost and no paused row is stored.
-			if (tracking) {
+			if (tracking && !held) {
 				const flushed = await tracking.hold();
 				if (!flushed.ok) return flushed;
 				held = true;
 			}
-			stop();
-			workout?.stop();
-			course?.stop();
-			shifting?.stop();
+			// Hold the recording rather than end it: when the analysis fails, the rider can go on.
+			const wasPaused = paused;
+			paused = true;
+			workout?.pause(true);
 			// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
 			await checkpoints.flush();
 			const computed = await analyze({
@@ -554,7 +572,15 @@ export async function beginActivity(
 				samples: active.samples,
 				thresholds: withoutBlanks(thresholds)
 			});
-			if (!computed.ok) return computed;
+			if (!computed.ok) {
+				if (wasPaused) return computed;
+				const resumed = await proceed();
+				return resumed.ok ? computed : err(`${computed.error} ${resumed.error}`);
+			}
+			stop();
+			workout?.stop();
+			course?.stop();
+			shifting?.stop();
 			// Pad or trim so the targets line up with the samples analysis keeps.
 			const aligned = active.samples.map((_, index) => targets[index] ?? null);
 			const alignedSteps = active.samples.map((_, index) => steps[index] ?? null);
@@ -588,7 +614,8 @@ export async function beginActivity(
 				figures: {
 					seconds: active.samples.length,
 					normalizedPower: normalizedPower(
-						active.samples.map((sample) => ({ at: sample.at, value: sample.power }))
+						// The one-second grid the activity page uses, so both show the same number.
+						everySecond(active.samples).map(({ at, power }) => ({ at, value: power }))
 					),
 					averagePower: computed.value.summary?.avgPower ?? null,
 					load: computed.value.tss,
@@ -638,22 +665,7 @@ export async function beginActivity(
 				await checkpoints.flush();
 				return ok(undefined);
 			},
-			proceed: async () => {
-				if (!paused) return ok(undefined);
-				if (tracking && held) {
-					const resumed = await tracking.resume();
-					if (!resumed.ok) return resumed;
-					held = false;
-				}
-				// Reset every clock that measures since its own last tick while still paused,
-				// so the next tick counts only the time since the resume.
-				workout?.tick(null);
-				course?.tick(null);
-				shifting?.tick(null);
-				workout?.pause(false);
-				paused = false;
-				return ok(undefined);
-			},
+			proceed,
 			/** Check session eligibility before dispatching to a simulator or a capable live device. */
 			control: (mode, value) =>
 				active.control(mode, value, async (key, amount) => {

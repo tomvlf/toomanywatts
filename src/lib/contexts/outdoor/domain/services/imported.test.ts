@@ -240,3 +240,16 @@ it('carries the 20-minute best power, also from a sparse file, and none when the
 	});
 	expect(none.ok && none.activity.twentyMinuteWatts).toBeNull();
 });
+
+it('reads a heart rate of 0 as a strap that lost contact, not as a measurement', () => {
+	const fit = importedFromFit('a.fit', 'ride', {
+		startedAt: start,
+		samples: [sample(start, { hr: 0 }), sample(start + 1000, { hr: 140 })]
+	});
+	const point = (time: number, hr: number) => ({ lat: 1, lng: 2, alt: 3, time, hr });
+	const gpx = importedFromGpx('a.gpx', 'ride', {
+		segments: [[point(start, 0), point(start + 1000, 140)]]
+	});
+	for (const entry of [fit, gpx])
+		expect(entry.ok && entry.activity.samples.map(({ hr }) => hr)).toEqual([null, 140]);
+});

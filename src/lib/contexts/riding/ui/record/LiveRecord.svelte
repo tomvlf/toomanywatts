@@ -108,6 +108,11 @@
 	$effect(() => {
 		const reading = live;
 		const plate = disc;
+		// While the ride is paused nothing is measured, so the last watts must not linger.
+		if (reading.paused && recent.length) {
+			recent = [];
+			tick++;
+		}
 		if (!plate || !reading.sample || reading.seconds === lastSeconds) return;
 		lastSeconds = reading.seconds;
 		const sample = reading.sample;

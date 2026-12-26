@@ -17,7 +17,7 @@ const TEXT_PART = 1 << 18;
  * document. A large history exceeds the longest string a browser allows, so the document
  * never exists in one piece. The checksum covers the document without its checksum field.
  */
-class BackupDocument {
+export class BackupDocument {
 	#hash = new Sha256();
 	#utf8 = new TextEncoder();
 	#text: string[] = [];
@@ -72,20 +72,6 @@ class BackupDocument {
 	}
 }
 
-/** The checksum a v3 document must carry, whatever the size of its stores. */
-export function backupChecksum(payload: {
-	exportedAt: string;
-	device: string;
-	stores: Readonly<Record<string, readonly unknown[]>>;
-}): string {
-	const document = new BackupDocument(payload);
-	for (const [store, rows] of Object.entries(payload.stores)) document.add(store, jsonRows(rows));
-	return document.end();
-}
-function* jsonRows(rows: readonly unknown[]) {
-	for (const row of rows) yield JSON.stringify(row);
-}
-
 /** Compress a v3 backup while its rows arrive, without the current time in the gzip header. */
 export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	const parts: Uint8Array[] = [];
@@ -119,25 +105,38 @@ const sizeLabel = (bytes: number) =>
 const [QUOTE, BACKSLASH, OPEN_ARRAY, CLOSE_ARRAY, OPEN_OBJECT, CLOSE_OBJECT] = strToU8('"\\[]{}');
 /** Rows sit inside the document, its stores and one store's list. */
 const ROW_DEPTH = 3;
+/** The name before a list that just opened, at the end of the text so far. */
+const LIST_NAME = /("(?:[^"\\]|\\.)*")\s*:\s*\[$/;
+
+/** What reading a backup meets, in the order of the file. */
+export type BackupPart =
+	/** A store's list opens. `before` is the document's text up to here, without any rows. */
+	| { kind: 'list'; name: string; before: string }
+	/** One row of that list and how many characters it took. */
+	| { kind: 'row'; row: unknown; size: number };
 
 /**
- * Decompress and strictly decode UTF-8 for the backup worker. Count actual output bytes, so a
- * bogus gzip size footer changes nothing, stop on overflow and leave version, checksum and row
- * checks to the caller. The result is what `JSON.parse` gives for the whole document, but each
- * row is parsed on its own: the document can exceed the longest string a browser allows.
+ * Decompress and strictly decode UTF-8 for the backup worker, one row at a time, so a long
+ * history never has to exist in memory as a whole. Count actual output bytes, so a bogus gzip
+ * size footer changes nothing, stop on overflow and leave version, checksum and row checks to
+ * the caller. The returned value is the document as `JSON.parse` gives it, with `{ row: n }` in
+ * the place of the n-th row; parsing it checks all syntax around the rows.
  */
-export async function readBackupJson(file: Blob, decodedLimit: number): Promise<unknown> {
+export async function* readBackup(
+	file: Blob,
+	decodedLimit: number
+): AsyncGenerator<BackupPart, unknown, undefined> {
 	const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
-	const rows: unknown[] = [];
-	// The document with a numbered stand-in for every row. Parsing it checks all other syntax.
 	let outline = '';
 	let row: string[] | null = null;
+	let count = 0;
 	const outlineText = new TextDecoder('utf-8', { fatal: true });
 	const rowText = new TextDecoder('utf-8', { fatal: true });
 	let total = 0;
 	let depth = 0;
 	let quoted = false;
 	let escaped = false;
+	let ended = false;
 	try {
 		for (let next = await reader.read(); !next.done; next = await reader.read()) {
 			const bytes = next.value;
@@ -165,28 +164,34 @@ export async function readBackupJson(file: Blob, decodedLimit: number): Promise<
 						row = [];
 					}
 					depth++;
+					if (depth === ROW_DEPTH && byte === OPEN_ARRAY) {
+						take(at + 1);
+						const name = LIST_NAME.exec(outline)?.[1];
+						if (name) yield { kind: 'list', name: String(parse(name)), before: outline };
+					}
 				} else if (byte === CLOSE_OBJECT || byte === CLOSE_ARRAY) {
 					depth--;
 					if (depth === ROW_DEPTH && row) {
 						take(at + 1);
 						row.push(rowText.decode());
-						outline += `{"row":${rows.length}}`;
-						rows.push(parse(row.join('')));
+						const text = row.join('');
 						row = null;
+						outline += `{"row":${count++}}`;
+						yield { kind: 'row', row: parse(text), size: text.length };
 					}
 				}
 			}
 			take(bytes.length);
 		}
+		ended = true;
 		outline += outlineText.decode();
-	} catch (error) {
-		await reader.cancel().catch(() => {});
-		throw error;
 	} finally {
+		// Also when the caller stops halfway.
+		if (!ended) await reader.cancel().catch(() => {});
 		reader.releaseLock();
 	}
 	if (row) throw new Error('Backup contains invalid JSON.');
-	return withRows(parse(outline), rows);
+	return parse(outline);
 }
 
 function parse(text: string): unknown {
@@ -195,16 +200,6 @@ function parse(text: string): unknown {
 	} catch {
 		throw new Error('Backup contains invalid JSON.');
 	}
-}
-
-/** Put the parsed rows back where the outline holds their stand-ins. */
-function withRows(value: unknown, rows: readonly unknown[], depth = 0): unknown {
-	if (value === null || typeof value !== 'object') return value;
-	if (depth === ROW_DEPTH) return rows[(value as { row: number }).row];
-	const container = value as Record<string, unknown>;
-	for (const key of Object.keys(container))
-		container[key] = withRows(container[key], rows, depth + 1);
-	return container;
 }
 
 const nonempty = z.string().check(z.minLength(1));
@@ -218,26 +213,20 @@ export const backupEnvelope = z.strictObject({
 	checksum: sha256Hex
 });
 /** Require a nonempty primary key while retaining context-specific JSON fields on each row. */
-export const backupRows = z.array(
-	z.intersection(z.object({ id: nonempty }), z.record(z.string(), z.json()))
-);
+export const backupRow = z.intersection(z.object({ id: nonempty }), z.record(z.string(), z.json()));
 /** Legacy migration names can predate timestamp tracking; null preserves that distinction. */
-export const backupMigrations = z.array(
-	z.strictObject({
-		name: z.string().check(z.regex(/^[a-z-]+-\d{3}\.ts$/)),
-		appliedAt: z.nullable(z.iso.datetime())
-	})
-);
+export const backupMigration = z.strictObject({
+	name: z.string().check(z.regex(/^[a-z-]+-\d{3}\.ts$/)),
+	appliedAt: z.nullable(z.iso.datetime())
+});
 /** File metadata only: the worker decodes and verifies the base64 content separately. */
-export const backupSnapshots = z.array(
-	z.strictObject({
-		id: nonempty,
-		at: z.iso.datetime(),
-		bytes: nonempty,
-		sha256: sha256Hex,
-		reason: z.enum(['manual', 'restore', 'erase', 'migration'])
-	})
-);
+export const backupSnapshot = z.strictObject({
+	id: nonempty,
+	at: z.iso.datetime(),
+	bytes: nonempty,
+	sha256: sha256Hex,
+	reason: z.enum(['manual', 'restore', 'erase', 'migration'])
+});
 
 const text = z.string();
 const number = z.number();

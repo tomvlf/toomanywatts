@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { utcMidnight } from './thresholds';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Effort } from './model';
 
@@ -53,7 +54,6 @@ export type PaceEstimate = Readonly<{
 	basis: readonly PaceBasis[];
 }>;
 
-const utcMidnight = (at: number) => Math.floor(at / dayMs) * dayMs;
 const valid = (effort: Effort | undefined): effort is Effort =>
 	!!effort && Number.isFinite(effort.value) && effort.value > 0;
 const minutes = (seconds: number) => `${seconds / 60} min`;

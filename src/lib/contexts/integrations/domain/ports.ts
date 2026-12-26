@@ -22,6 +22,15 @@ export type UploadFile = Readonly<{
 	externalId: string;
 }>;
 
+/**
+ * A result about one activity. A failure without `scope` holds for every request (offline, a
+ * refused key, a rate limit); `activity` concerns this activity alone, and after `server` the
+ * next request may work or not.
+ */
+export type ItemResult<T> =
+	| Readonly<{ ok: true; value: T }>
+	| Readonly<{ ok: false; error: string; scope?: 'activity' | 'server' }>;
+
 /** Intervals.icu's answer to an upload: `created` is false when it already had the file. */
 export type UploadReceipt = Readonly<{ remoteId: string | null; created: boolean }>;
 
@@ -32,7 +41,7 @@ export type UploadReceipt = Readonly<{ remoteId: string | null; created: boolean
 export interface IntervalsGateway {
 	/** The athlete the key belongs to; also proves the key works. */
 	athlete(key: string): Promise<Result<IntervalsAthlete>>;
-	upload(connection: StoredConnection, file: UploadFile): Promise<Result<UploadReceipt>>;
+	upload(connection: StoredConnection, file: UploadFile): Promise<ItemResult<UploadReceipt>>;
 	/** Activities that started between two local days, both inclusive. */
 	activities(
 		connection: StoredConnection,
@@ -43,7 +52,7 @@ export interface IntervalsGateway {
 	fitFile(
 		connection: StoredConnection,
 		activityId: string
-	): Promise<Result<Uint8Array<ArrayBuffer>>>;
+	): Promise<ItemResult<Uint8Array<ArrayBuffer>>>;
 	/** Workouts planned on the Intervals.icu calendar between two local days, inclusive. */
 	plannedWorkouts(
 		connection: StoredConnection,
@@ -114,6 +123,25 @@ export interface WeightImportStore {
 	write(done: WeightImport): Result<void>;
 }
 
+/** The cycling FTP last seen on Intervals.icu, beside the link in localStorage. */
+export type RemoteFtp = Readonly<{ athleteId: string; watts: number }>;
+export interface RemoteFtpStore {
+	read(): Result<RemoteFtp | null>;
+	write(seen: RemoteFtp): Result<void>;
+}
+
+/** In-memory last seen FTP for tests. */
+export function memoryRemoteFtp(initial: RemoteFtp | null = null): RemoteFtpStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		write(seen) {
+			stored = seen;
+			return ok(undefined);
+		}
+	};
+}
+
 /** In-memory marker of the older-weights import for tests. */
 export function memoryWeightImport(initial: WeightImport | null = null): WeightImportStore {
 	let stored = initial;
@@ -166,6 +194,8 @@ export type FileImport = Readonly<{
 	duplicates: number;
 	skipped: number;
 	failed: number;
+	/** How many of the failed ones were readable but could not be stored; none when absent. */
+	unsaved?: number;
 	reasons: readonly string[];
 }>;
 
@@ -377,7 +407,7 @@ export function scriptedIntervalsGateway(
 		/** Listed activities; a window gets those whose local start day falls inside it. */
 		activities?: Result<readonly RemoteActivity[]>;
 		/** FIT bytes per activity ID; a missing one answers with an error. */
-		files?: Readonly<Record<string, Result<Uint8Array<ArrayBuffer>>>>;
+		files?: Readonly<Record<string, ItemResult<Uint8Array<ArrayBuffer>>>>;
 		planned?: Result<readonly PlannedWorkout[]>;
 		ftp?: Result<number | null>;
 		weight?: Result<Readonly<{ day: Day; kg: number }> | null>;

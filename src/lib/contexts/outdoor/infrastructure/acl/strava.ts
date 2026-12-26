@@ -12,19 +12,12 @@ type CodecWorker = {
 	onmessage: ((event: MessageEvent<StravaReply>) => void) | null;
 	onerror: ((event: ErrorEvent) => void) | null;
 	onmessageerror: ((event: MessageEvent) => void) | null;
-	postMessage(message: StravaRequest | StravaAck, transfer?: Transferable[]): void;
+	postMessage(message: StravaRequest | StravaAck): void;
 	terminate(): void;
 };
 
 const spawnCodecWorker = (): CodecWorker =>
 	new Worker(new URL('../workers/strava.codec.worker.ts', import.meta.url), { type: 'module' });
-
-/** Move the archive into the worker instead of copying it; the page no longer needs it. */
-function transferable(request: StravaRequest): Transferable[] {
-	if (!('zip' in request)) return [];
-	const { buffer } = request.zip;
-	return buffer instanceof ArrayBuffer ? [buffer] : [];
-}
 
 /**
  * Decode one request through the bounded codec worker. The ride's main thread never
@@ -88,15 +81,14 @@ function importStrava(
 			} else finish(data);
 		};
 		worker.onerror = worker.onmessageerror = () => finish(err('The Strava worker failed.'));
-		worker.postMessage(request, transferable(request));
+		worker.postMessage(request);
 	});
 }
 
 /** Bind the one-shot decoder to the StravaImporter port for the composition root. */
 export function stravaImporter(spawn: () => CodecWorker = spawnCodecWorker): StravaImporter {
 	return {
-		archive: (bytes, onBatch, onProgress) =>
-			importStrava({ zip: bytes }, onBatch, spawn, onProgress),
+		archive: (zip, onBatch, onProgress) => importStrava({ zip }, onBatch, spawn, onProgress),
 		file: async (name, bytes) => {
 			const entries: ImportEntry[] = [];
 			const result = await importStrava(

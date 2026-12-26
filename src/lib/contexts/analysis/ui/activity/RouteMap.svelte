@@ -411,7 +411,7 @@
 <div
 	class="map"
 	class:panning
-	role="img"
+	role="group"
 	aria-label={label}
 	bind:this={host}
 	bind:clientWidth={width}

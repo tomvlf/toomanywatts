@@ -101,7 +101,7 @@
 		<div
 			class="map"
 			bind:this={container}
-			role="img"
+			role="group"
 			aria-label="Map of the climb, its start and its top"
 		></div>
 		<p class="attribution" hidden={!tiles}>

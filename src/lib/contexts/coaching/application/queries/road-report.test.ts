@@ -74,7 +74,8 @@ it('ignores writes that run no guardrails', () => {
 		adapted(30, ['evidence-refreshed']),
 		adapted(40, ['plan-replanned', 'replan-start']),
 		adapted(50, ['ai-revision']),
-		adapted(60, ['match-undone'])
+		adapted(60, ['match-undone']),
+		adapted(70, ['athlete-undo'])
 	]);
 	expect(report.checkedAt).toBe(10);
 	expect(report.checks.find((check) => check.id === 'high-zone')!.state).toBe('fired');

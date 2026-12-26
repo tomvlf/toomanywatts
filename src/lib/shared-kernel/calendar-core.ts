@@ -113,17 +113,10 @@ export function getTimeZoneOffsetMs(epochMs: number, timeZone: string): number {
 }
 
 /**
- * Add days to a calendar day string, timezone-aware across DST boundaries.
- * Returns the calendar day string n days after the input in the given zone.
- * Calendar day arithmetic is zone-independent: we add days to the date
- * components directly, not via epoch milliseconds (which would break on
- * 23/25-hour DST days).
+ * The calendar day n days after this one. The same in every zone: it adds days to the date
+ * itself, not to an instant, which would break on the 23 and 25-hour days of a clock change.
  */
-export function addDaysToCalendarDay(
-	day: CalendarDay,
-	days: number,
-	_timeZone: string
-): CalendarDay {
+export function addDaysToCalendarDay(day: CalendarDay, days: number): CalendarDay {
 	const [year, month, dayNum] = day.split('-').map(Number);
 	// Use UTC noon to avoid any DST edge cases in date construction.
 	const target = new Date(Date.UTC(year, month - 1, dayNum + days, 12, 0, 0));
@@ -137,9 +130,7 @@ export function addDaysToCalendarDay(
  * Difference in calendar days between two day strings (b - a).
  * Positive when b is after a. The same in every zone, whatever the clocks do.
  */
-export function calendarDayDiff(a: CalendarDay, b: CalendarDay, timeZone: string): number {
-	const validation = validateTimeZone(timeZone);
-	if (!validation.ok) throw new Error(validation.error);
+export function calendarDayDiff(a: CalendarDay, b: CalendarDay): number {
 	const utc = (day: CalendarDay) => {
 		const [year, month, dayNum] = day.split('-').map(Number);
 		return Date.UTC(year, month - 1, dayNum);
@@ -151,7 +142,7 @@ export function calendarDayDiff(a: CalendarDay, b: CalendarDay, timeZone: string
  * Get the weekday (0 = Sunday, 6 = Saturday) of a calendar day.
  * A date has the same weekday in every zone, so this never goes through an epoch.
  */
-export function calendarDayWeekday(day: CalendarDay, _timeZone: string): number {
+export function calendarDayWeekday(day: CalendarDay): number {
 	const [year, month, dayNum] = day.split('-').map(Number);
 	return new Date(Date.UTC(year, month - 1, dayNum, 12, 0, 0)).getUTCDay();
 }

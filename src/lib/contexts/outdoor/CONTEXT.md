@@ -3,7 +3,7 @@
 ## Glossary, subdomains, aggregates and invariants
 
 Track: segments of smoothed ~1 Hz points with status recording|paused|saved; auto-pause after
-five seconds below the sport's m/s limit, a 3 s GPS gap resets the dwell and the filters.
+five seconds below the sport's m/s limit, a 30 s GPS gap or a pause resets the dwell and the filters.
 Route: name, sport and segments of nullable altitude/time points, imported via the GPX ACL.
 
 Track and Route carry a sport ID (legacy omission means ride; stored rows upgrade on read).
@@ -24,7 +24,7 @@ ascent. Imported tracks have no stored grade; readTrackGrades fits it over 50 m 
 for the rider and a reason (refused|unavailable|timeout) the adapter maps from the error code,
 never from the wording or locale. A permission refusal before the first fix
 ends the tracking session (watch released, nothing stored, reported via onRefused); timeouts
-and unavailable positions keep it waiting, and a refusal after fixes keeps the track savable. GPX and Strava ZIP imports run in a codec
+and unavailable positions keep it waiting, and a refusal after fixes keeps the track savable. A Strava ZIP is read from the chosen file in parts, only its directory and the activity files, so its size and its photos do not matter (no ZIP64: under 4 GB and 65,535 files). GPX and Strava ZIP imports run in a codec
 worker and reject corrupt or ambiguous archives instead of returning an empty path.
 
 A Strava bulk export (or one FIT/GPX/TCX file) is a user-chosen upload decoded fully local:

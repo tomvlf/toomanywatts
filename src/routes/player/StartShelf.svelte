@@ -205,6 +205,7 @@
 	.head {
 		grid-area: head;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
@@ -280,8 +281,9 @@
 		left: 50%;
 		top: 50%;
 		translate: -50% -50%;
-		width: 6.5rem;
-		height: 6.5rem;
+		/* Large text must not let the button cover the name below the disc. */
+		width: min(6.5rem, max(104px, 20cqh));
+		aspect-ratio: 1;
 		margin-top: 0.375rem;
 		padding: 0;
 		display: grid;
@@ -408,7 +410,6 @@
 		}
 		.hit {
 			width: 8.25rem;
-			height: 8.25rem;
 		}
 	}
 	/* The prototype has no heading here: the discs get the height, Ride and Run stand in the corner. */

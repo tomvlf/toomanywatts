@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { AtlasGround, CatalogClimb, ClimbAtlasPort } from '../../domain/terrain/atlas';
+import { forgetOlderClimbFiles } from './climb-files';
 import { keptWorker, type WorkerLike } from '../kept-worker';
 import type { AtlasMessage } from '../workers/climb-atlas.codec.worker';
 
 const REQUEST_TIMEOUT_MS = 60_000;
 /** Both files are read once per visit; then the worker's memory is free. */
 const ATLAS_IDLE_MS = 5_000;
-/** Where the service worker keeps the climb files (src/service-worker.ts). */
-const CACHE = 'tmw-named-climbs-v1';
 
 const fetchStatic = (url: string) =>
 	fetch(url, { redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -16,16 +15,6 @@ const spawnAtlasWorker = (): WorkerLike =>
 	new Worker(new URL('../workers/climb-atlas.codec.worker.ts', import.meta.url), {
 		type: 'module'
 	});
-
-/** Drop the files that newer ones replaced; each has its content in its name. */
-async function forgetOlder(kind: 'map' | 'ground', file: string): Promise<void> {
-	if (typeof caches === 'undefined') return;
-	const cache = await caches.open(CACHE);
-	for (const request of await cache.keys()) {
-		const name = new URL(request.url).pathname.split('/').pop() ?? '';
-		if (name.startsWith(`${kind}-`) && name !== file) await cache.delete(request);
-	}
-}
 
 /**
  * The climbs page's two static files, named by the catalog's manifest, unpacked and prepared in
@@ -61,7 +50,7 @@ export function httpClimbAtlas(
 			if (!started.ok) return started;
 			const message: AtlasMessage = { kind: kind === 'map' ? 'climbs' : 'ground', bytes };
 			const answer = await worker.ask(message, [bytes]);
-			if (answer.ok) await forgetOlder(kind, file).catch(() => undefined);
+			if (answer.ok) await forgetOlderClimbFiles(file).catch(() => undefined);
 			return answer as Result<T>;
 		} catch (error) {
 			return err(

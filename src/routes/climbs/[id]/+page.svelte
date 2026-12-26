@@ -31,7 +31,8 @@
 
 	/**
 	 * Reload both detail projections after a route change, or quietly (keeping the page and
-	 * any form on screen) after background analysis completes.
+	 * any form on screen) after background analysis completes. The climb shows at once; its
+	 * attempts read whole rides, so they follow. An answer for a climb left behind is dropped.
 	 */
 	async function loadDetail(activeId: string, quiet = false) {
 		if (!quiet) {
@@ -40,23 +41,18 @@
 		}
 		try {
 			const app = await application();
-			const [found, history] = await Promise.all([
-				app.getClimb(activeId),
-				app.getClimbAttempts(activeId)
-			]);
+			const found = await app.getClimb(activeId);
+			if (activeId !== id) return;
 			detail = found;
-			attempts = history;
+			const history = await app.getClimbAttempts(activeId);
+			if (activeId === id) attempts = history;
 		} catch (cause) {
-			detail = { ok: false, error: `Cannot open the climb: ${String(cause)}` };
+			if (activeId === id) detail = { ok: false, error: `Cannot open the climb: ${String(cause)}` };
 		}
 	}
 
 	$effect(() => {
-		void id;
 		void loadDetail(id);
-		return () => {
-			// The async application calls are detached; bus completion will reload a live route.
-		};
 	});
 
 	/** Show the new name in place, keeping the form and its confirmation on screen. */

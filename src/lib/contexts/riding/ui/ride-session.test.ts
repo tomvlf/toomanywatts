@@ -658,6 +658,20 @@ describe('RideSession', () => {
 		expect(ride.session.error).toBe('Cannot resume GPS: Error: boom');
 	});
 
+	it('pauses while a silent trainer still owes an answer to a command', async () => {
+		const ride = await started();
+		cockpit.control.mockReturnValueOnce(new Promise(() => {}));
+		ride.session.command = 'erg';
+		ride.session.target = 200;
+		void ride.session.apply();
+		// No second command until the first is answered, but the rider can stop.
+		void ride.session.apply();
+		expect(cockpit.control).toHaveBeenCalledTimes(1);
+		await ride.session.pause();
+		expect(ride.session.paused).toBe(true);
+		expect(cockpit.pause).toHaveBeenCalledTimes(1);
+	});
+
 	it('pauses the whole ride once, and resumes it, reporting failures either way', async () => {
 		const idle = rig();
 		await idle.session.pause();

@@ -279,6 +279,7 @@
 		<p class="state" role="alert">{result.error}</p>
 	{:else if !data || !past || !quick}
 		<div class="empty">
+			<h1 class="visually-hidden">Time machine</h1>
 			<p>Ride for a month, then meet yourself here</p>
 			<a class="go" href={resolve('/activities')}>Activities</a>
 		</div>
@@ -340,7 +341,7 @@
 						sport={iconSport}
 						now={loadOn(data, data.today)}
 						then={loadOn(data, day)}
-						other={other}
+						{other}
 						{most}
 					/>
 				{/if}
@@ -372,18 +373,18 @@
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-							<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
-										{#each scene.art as { shapes, clip }, index (index)}
-											{#if clip}
-												<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
-												<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
-											{:else}
-												<Shapes {shapes} />
-											{/if}
-										{/each}
-										<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
-										<Shapes shapes={scene.flag} />
-										<Shapes shapes={scene.fore} />
+								<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
+									{#each scene.art as { shapes, clip }, index (index)}
+										{#if clip}
+											<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
+											<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
+										{:else}
+											<Shapes {shapes} />
+										{/if}
+									{/each}
+									<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
+									<Shapes shapes={scene.flag} />
+									<Shapes shapes={scene.fore} />
 								</svg>
 								<span>{row.name}</span>
 								<b>{row.better === null ? '--' : timeText(row.better)}</b>
@@ -439,8 +440,9 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
-		/* A share of the height between the page switch and the tab bar, at least 430px. */
-		height: max(430px, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
+		/* A share of the height between the page switch and the tab bar, at least 26.875rem;
+		   it grows when the numbers need more rows. */
+		min-height: max(26.875rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
 	}
 	.says {
 		position: relative;
@@ -521,11 +523,13 @@
 	.what {
 		display: flex;
 		padding: 4px;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-radius: 99px;
 		background: var(--color-surface-sunken);
 	}
 	.what button {
-		flex: 1;
+		flex: 1 0 auto;
 		min-height: 44px;
 		padding: 0 0.4rem;
 		border: 0;
@@ -602,7 +606,6 @@
 			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
 		}
 		.art {
-			height: auto;
 			min-height: 430px;
 		}
 		.panel {
@@ -663,7 +666,7 @@
 	/* Low landscape phones: the picture keeps its minimum height and the page scrolls. */
 	@media (max-height: 480px) {
 		.art {
-			height: 430px;
+			min-height: 430px;
 		}
 		.says h1 {
 			font-size: 2rem;

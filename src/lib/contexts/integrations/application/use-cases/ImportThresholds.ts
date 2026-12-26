@@ -6,6 +6,7 @@ import type {
 	Clock,
 	ConnectionStore,
 	IntervalsGateway,
+	RemoteFtpStore,
 	RideInProgress,
 	RideThresholds
 } from '../../domain/ports';
@@ -20,13 +21,15 @@ export type ThresholdImport = Readonly<{ ftp: ThresholdChange; weight: Threshold
  * Bring cycling FTP and body weight from Intervals.icu into the dated threshold history:
  * FTP as of today, weight as of the day it was weighed. Values already in effect are not
  * saved again; an entry the athlete has on that day keeps its other values. Each save goes
- * through Analysis's own threshold command, with its plausibility checks.
+ * through Analysis's own threshold command, with its plausibility checks. An FTP is taken over
+ * once, when it is new or changed on Intervals.icu: a value the athlete typed here later stays.
  */
 export const ImportThresholds =
 	(deps: {
 		gateway: IntervalsGateway;
 		store: ConnectionStore;
 		thresholds: RideThresholds;
+		remoteFtp: RemoteFtpStore;
 		clock: Clock;
 		riding: RideInProgress;
 	}) =>
@@ -56,15 +59,25 @@ export const ImportThresholds =
 		if (!history.ok) return history;
 		const current = weighed ? await deps.thresholds.weightOn(weighed.day) : ok(null);
 		if (!current.ok) return current;
+		const { athleteId } = linked.value;
+		const seen = deps.remoteFtp.read();
+		if (!seen.ok) return seen;
+		const watts = ftp.value === null ? null : Math.round(ftp.value);
+		const known =
+			watts !== null && seen.value?.athleteId === athleteId && seen.value.watts === watts;
 		const plan = thresholdUpdates(
 			history.value,
 			current.value,
-			{ ftp: ftp.value, weight: weighed },
+			{ ftp: known ? null : watts, weight: weighed },
 			latest
 		);
 		for (const entry of plan.writes) {
 			const saved = await deps.thresholds.record(entry);
 			if (!saved.ok) return err(`Intervals.icu values were not saved: ${saved.error}`);
 		}
-		return ok({ ftp: plan.ftp, weight: plan.weight });
+		if (watts !== null && !known) {
+			const kept = deps.remoteFtp.write({ athleteId, watts });
+			if (!kept.ok) return kept;
+		}
+		return ok({ ftp: known ? { kind: 'unchanged', value: watts } : plan.ftp, weight: plan.weight });
 	};

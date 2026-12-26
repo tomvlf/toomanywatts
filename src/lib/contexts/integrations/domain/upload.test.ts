@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { encodeFit } from '$lib/formats/fit';
 import { toFitActivity, uploadName, type UploadSource } from './upload';
 
 const sample = (at: number, power: number | null = 200) => ({
@@ -55,6 +56,24 @@ describe('toFitActivity', () => {
 			[51.1, null],
 			[null, null]
 		]);
+	});
+
+	it('writes whole seconds for a ride that starts at any millisecond', () => {
+		const day = Date.UTC(2026, 11, 1);
+		const result = toFitActivity(
+			source({
+				startedAt: day + 1_123,
+				samples: [1_123, 2_004, 2_998, 4_001].map((at) => sample(day + at))
+			}),
+			FIT
+		);
+		expect(result).toMatchObject({
+			value: {
+				startedAt: day + 1_000,
+				samples: [{ at: day + 1_000 }, { at: day + 2_000 }, { at: day + 4_000 }]
+			}
+		});
+		expect(result.ok && encodeFit(result.value)).toMatchObject({ ok: true });
 	});
 
 	it('refuses simulated rides, other sports and empty activities', () => {

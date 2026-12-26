@@ -5,6 +5,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import type { PlanDto } from '../../../coaching/application/dto';
 import { withTrainingDB } from '../db';
 import { writeBackup } from '../backup';
+import { restored } from '../__fixtures__/restored';
 import { decodeBackup, openBackupEncoder } from '../workers/backup.codec.worker';
 import { planRepository, recordingRepository } from './training';
 
@@ -67,7 +68,7 @@ it('persists plan and audit together and never leaves an orphaned plan or overwr
 	expect(await repo.listAudit(other.id)).toEqual(ok([]));
 	expect(await repo.get(plan.id)).toEqual(ok(plan));
 	const encoded = await writeBackup('2026-01-01T00:00:00.000Z', undefined, openBackupEncoder);
-	const restored = await decodeBackup(encoded.bytes);
-	expect(restored.data['coaching.plan']).toEqual([plan]);
-	expect(restored.data['coaching.audit']).toEqual([audit]);
+	const { data } = await restored(await decodeBackup(new Blob([encoded.bytes])));
+	expect(data['coaching.plan']).toEqual([plan]);
+	expect(data['coaching.audit']).toEqual([audit]);
 });

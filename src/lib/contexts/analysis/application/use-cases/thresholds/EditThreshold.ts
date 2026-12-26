@@ -73,7 +73,8 @@ export function EditThreshold(
 		const next = withThresholdValue(base, field, value, now);
 		const stored = next ? await repo.save(next) : await repo.remove(id);
 		if (!stored.ok) return stored;
-		bus.emit('ThresholdsChanged', { sport: sport.value.id, from });
+		if (field === 'weightKg') bus.emit('WeightsChanged', { days: 1 });
+		else bus.emit('ThresholdsChanged', { sport: sport.value.id, from });
 		return ok(next);
 	};
 }

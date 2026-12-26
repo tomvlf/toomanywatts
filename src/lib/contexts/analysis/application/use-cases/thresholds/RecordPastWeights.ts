@@ -14,7 +14,7 @@ export type PastWeight = Readonly<{ day: string; weightKg: number }>;
  * Add weights of earlier days in one go. A day that already has a weight, in whichever
  * sport's entry, keeps it; the thresholds of a day stay as they are. A weight out of range or
  * on an invalid or future day is left out. Weight never changes load, so this announces
- * PastWeightsRecorded once instead of ThresholdsChanged, which would analyze years of
+ * WeightsChanged once instead of ThresholdsChanged, which would analyze years of
  * activities again. Returns how many days got a weight.
  */
 export function RecordPastWeights(
@@ -52,7 +52,7 @@ export function RecordPastWeights(
 			const base = stored ?? { id, sport: defaultSport, effectiveFrom, ...none, enteredAt: at };
 			return withThresholdValue(base, 'weightKg', weightKg, at);
 		});
-		if (written.ok && written.value) bus.emit('PastWeightsRecorded', { days: written.value });
+		if (written.ok && written.value) bus.emit('WeightsChanged', { days: written.value });
 		return written;
 	};
 }

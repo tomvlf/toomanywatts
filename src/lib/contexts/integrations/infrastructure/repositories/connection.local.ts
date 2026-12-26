@@ -6,6 +6,8 @@ import type {
 	ConnectionStore,
 	ImportStateStore,
 	PlannedStore,
+	RemoteFtp,
+	RemoteFtpStore,
 	SyncStatusStore,
 	UploadLedger,
 	WeightImportStore
@@ -24,6 +26,7 @@ export const IMPORT_KEY = 'tmw.intervals.import';
 export const PLANNED_KEY = 'tmw.intervals.planned';
 export const SYNC_KEY = 'tmw.intervals.sync';
 export const WEIGHTS_KEY = 'tmw.intervals.weights';
+export const FTP_KEY = 'tmw.intervals.ftp';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -138,7 +141,13 @@ function parseImportState(raw: unknown): ImportState | null {
 		!Array.isArray(row.seen)
 	)
 		return null;
-	return { athleteId: row.athleteId, from: row.from, next: row.next, seen: row.seen.filter(text) };
+	return {
+		athleteId: row.athleteId,
+		from: row.from,
+		next: row.next,
+		seen: row.seen.filter(text),
+		...(text(row.stuck) && { stuck: row.stuck })
+	};
 }
 
 /** Import progress beside the link; a damaged entry restarts the import, it never blocks it. */
@@ -227,6 +236,22 @@ function parseWeightImport(raw: unknown): WeightImport | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const { athleteId, connectedAt } = raw as Record<string, unknown>;
 	return text(athleteId) && time(connectedAt) ? { athleteId, connectedAt } : null;
+}
+
+function parseRemoteFtp(raw: unknown): RemoteFtp | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const { athleteId, watts } = raw as Record<string, unknown>;
+	return text(athleteId) && amount(watts) ? { athleteId, watts: watts as number } : null;
+}
+
+/** The FTP last seen on Intervals.icu; a damaged entry takes the current one over again. */
+export function localRemoteFtp(
+	storage: () => Storage | undefined = browserStorage
+): RemoteFtpStore {
+	return {
+		read: () => readJson(storage, FTP_KEY, parseRemoteFtp),
+		write: (seen) => writeJson(storage, FTP_KEY, seen)
+	};
 }
 
 /** Which connection brought in its older weights; a damaged entry fetches them again. */

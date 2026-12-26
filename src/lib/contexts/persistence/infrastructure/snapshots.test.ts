@@ -7,6 +7,7 @@ import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { browserSnapshotStore } from './snapshots';
 import { snapshotLimit } from '../domain/model';
+import { restored } from './__fixtures__/restored';
 import { decodeSnapshot, openBackupEncoder } from './workers/backup.codec.worker';
 
 afterEach(async () => deleteDB('tmw'));
@@ -59,7 +60,7 @@ it('restores the selected snapshot, retaining history and the previous current d
 		expect(await db.get('persistence.snapshots', saved.value.id)).toBeDefined();
 		const checkpoint = await db.get('persistence.snapshots', result.value.checkpointId);
 		if (!checkpoint) throw Error('Missing pre-restore checkpoint.');
-		expect((await decodeSnapshot(checkpoint)).data['riding.sessions']).toEqual([
+		expect((await restored(await decodeSnapshot(checkpoint))).data['riding.sessions']).toEqual([
 			{ id: 'captured', sport: 'ride' },
 			{ id: 'new', sport: 'ride' }
 		]);

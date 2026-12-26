@@ -3,7 +3,6 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 declare module '$lib/shared-kernel/events' {
 	interface EventMap {
-		FitnessUpdated: { id: ID };
 		WellnessCheckedIn: { id: ID; at: number };
 		/** Overnight readings of these local days were stored or changed. */
 		MorningReadingsRecorded: { days: readonly string[]; at: number };
@@ -12,10 +11,10 @@ declare module '$lib/shared-kernel/events' {
 		/** Thresholds of this sport may differ for activities on or after `from` (UTC midnight). */
 		ThresholdsChanged: { sport: SportId; from: number };
 		/**
-		 * Weights of earlier days were added, to this many dated entries. Weight never changes
-		 * load, so nothing is analyzed again; an open page rereads.
+		 * Body weights changed, in this many dated entries, and nothing else did. Weight never
+		 * changes load, so nothing is analyzed again; an open page rereads.
 		 */
-		PastWeightsRecorded: { days: number };
+		WeightsChanged: { days: number };
 		/**
 		 * The estimated FTP history of a sport changed: how many entries were written or
 		 * removed, and the FTP in effect now (null when none). Raised marks a single ride

@@ -30,18 +30,19 @@
 		error = '';
 		summary = null;
 		progress = null;
-		// The codec limit, checked before reading the file into memory.
-		if (file.size > 268_435_456) {
+		const zip = file.name.toLowerCase().endsWith('.zip');
+		// The codec limit, checked before reading the file into memory; an archive is read in parts.
+		if (!zip && file.size > 268_435_456) {
 			error = 'That file is larger than 256 MiB. Import a smaller one.';
 			return;
 		}
 		busy = true;
-		const zip = file.name.toLowerCase().endsWith('.zip');
 		steps = zip ? 2 : 1;
 		const stop = listen();
 		try {
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			const source: ImportSource = zip ? { zip: bytes } : { file: { name: file.name, bytes } };
+			const source: ImportSource = zip
+				? { zip: file }
+				: { file: { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } };
 			const result = await importActivities(source);
 			if (result.ok) summary = result.value;
 			else error = result.error;

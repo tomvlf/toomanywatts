@@ -2,12 +2,30 @@
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { backupChecksum, gzipBackup, readBackupJson } from './backup';
+import { BackupDocument, gzipBackup, readBackup } from './backup';
 
 const LIMIT = 1024 * 1024;
 const exportedAt = '2026-01-01T00:00:00.000Z';
 const file = (text: string | Uint8Array) => new Blob([new Uint8Array(gzipSync(text))]);
-const read = (text: string | Uint8Array, limit = LIMIT) => readBackupJson(file(text), limit);
+
+/** Put the rows back where the document holds their numbers. */
+function withRows(value: unknown, rows: readonly unknown[], depth = 0): unknown {
+	if (value === null || typeof value !== 'object') return value;
+	if (depth === 3) return rows[(value as { row: number }).row];
+	const container = value as Record<string, unknown>;
+	for (const key of Object.keys(container))
+		container[key] = withRows(container[key], rows, depth + 1);
+	return container;
+}
+async function read(text: string | Uint8Array, limit = LIMIT) {
+	const parts = readBackup(file(text), limit);
+	const rows: unknown[] = [];
+	for (;;) {
+		const { done, value } = await parts.next();
+		if (done) return withRows(value, rows);
+		if (value.kind === 'row') rows.push(value.row);
+	}
+}
 
 const stores = {
 	'a.rows': [
@@ -28,7 +46,22 @@ it('writes exactly the text JSON.stringify writes, with its checksum last', () =
 	const payload = { version: 3, exportedAt, device: 'browser', stores };
 	const checksum = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 	expect(gunzipSync(backup.end()).toString()).toBe(JSON.stringify({ ...payload, checksum }));
-	expect(backupChecksum(payload)).toBe(checksum);
+	const document = new BackupDocument(payload);
+	for (const [store, rows] of Object.entries(stores)) document.add(store, json(rows));
+	expect(document.end()).toBe(checksum);
+});
+
+it('names each list before its rows, with the fields read so far', async () => {
+	const parts = [];
+	for await (const part of readBackup(file(JSON.stringify({ version: 3, stores })), LIMIT))
+		parts.push(part.kind === 'list' ? part.name : 'row');
+	expect(parts).toEqual(['a.rows', 'row', 'row', 'b.empty', 'c.rows', 'row']);
+	const first = await readBackup(file(JSON.stringify({ version: 3, stores })), LIMIT).next();
+	expect(first.value).toEqual({
+		kind: 'list',
+		name: 'a.rows',
+		before: '{"version":3,"stores":{"a.rows":['
+	});
 });
 
 it('refuses to write or read a document over the size limit', async () => {

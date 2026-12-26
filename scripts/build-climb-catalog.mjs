@@ -54,18 +54,12 @@ for (const file of files) {
 	}
 	const bbox = catalogBBox(entries.flatMap((entry) => entry.checkpoints));
 	if (!bbox) continue;
-	const bytes = gzipSync(new TextEncoder().encode(JSON.stringify(entries)), {
-		level: 9,
-		mtime: 0
-	});
-	const packHash = createHash('sha256').update(bytes).digest('hex');
-	const packFile = `${country.toLowerCase()}.json.gz`;
-	await writeFile(join(OUT, packFile), bytes);
+	const { file: packFile, bytes, digest } = await writeHashed(country.toLowerCase(), entries);
 	hash.update(bytes);
 	packs.push({
 		country,
 		file: packFile,
-		hash: packHash,
+		hash: digest,
 		bytes: bytes.length,
 		count: entries.length,
 		bbox,
@@ -101,14 +95,14 @@ function mapClimb(entry) {
 /** Write one file under a name that changes with its content, so a new one is always fetched. */
 async function writeHashed(name, value) {
 	const bytes = gzipSync(new TextEncoder().encode(JSON.stringify(value)), { level: 9, mtime: 0 });
-	const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
-	const file = `${name}-${digest}.json.gz`;
+	const digest = createHash('sha256').update(bytes).digest('hex');
+	const file = `${name}-${digest.slice(0, 8)}.json.gz`;
 	await writeFile(join(OUT, file), bytes);
-	return { file, bytes: bytes.length };
+	return { file, bytes, digest };
 }
 const map = await writeHashed('map', encodeClimbMap(everyClimb.map(mapClimb)));
-if (map.bytes > MAP_LIMIT_BYTES) {
-	console.error(`climb catalog: the map is ${map.bytes} bytes, over its limit`);
+if (map.bytes.length > MAP_LIMIT_BYTES) {
+	console.error(`climb catalog: the map is ${map.bytes.length} bytes, over its limit`);
 	process.exit(1);
 }
 const land = await writeHashed('ground', encodeClimbGround(ground));
@@ -124,5 +118,5 @@ const manifest = {
 await writeFile(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, '\t')}\n`);
 const total = packs.reduce((sum, pack) => sum + pack.bytes, 0);
 console.log(
-	`climb catalog: ${count} climbs in ${packs.length} packs, ${(total / 1024).toFixed(1)} KiB gzip; map ${(map.bytes / 1024).toFixed(1)} KiB, ground ${(land.bytes / 1024).toFixed(1)} KiB`
+	`climb catalog: ${count} climbs in ${packs.length} packs, ${(total / 1024).toFixed(1)} KiB gzip; map ${(map.bytes.length / 1024).toFixed(1)} KiB, ground ${(land.bytes.length / 1024).toFixed(1)} KiB`
 );

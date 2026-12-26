@@ -1,14 +1,14 @@
 # Fix the Library page (and guard Coach)
 
-Status: plan, not started. Investigated 2026-12-24 on local `main` 229b5f0.
+Status: built. Investigated 2026-12-24 on local `main` 229b5f0.
 
 ## What is wrong
 
-| # | Problem | Evidence |
-| - | ------- | -------- |
-| 1 | **Library crashes on open**: "Something went wrong, Internal Error". `/workouts` redirects there, so it fails too. | Reproduced in dev and in the production build on port 4173. Error: `effect_update_depth_exceeded`. |
-| 2 | **The three basic workouts never show** in Yours or Search. Hidden behind problem 1. | They are stored with sport `Ride`/`Run`; the page compares with `ride`/`run`. |
-| 3 | **Coach could not load while a merge was open** on 2026-12-24, about 07:30 to 07:31. | `RoadScene.svelte` and `SeasonHill.svelte` held conflict markers. Replaying them gives a 500 on `/coach`. |
+| #   | Problem                                                                                                            | Evidence                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 1   | **Library crashes on open**: "Something went wrong, Internal Error". `/workouts` redirects there, so it fails too. | Reproduced in dev and in the production build on port 4173. Error: `effect_update_depth_exceeded`.        |
+| 2   | **The three basic workouts never show** in Yours or Search. Hidden behind problem 1.                               | They are stored with sport `Ride`/`Run`; the page compares with `ride`/`run`.                             |
+| 3   | **Coach could not load while a merge was open** on 2026-12-24, about 07:30 to 07:31.                               | `RoadScene.svelte` and `SeasonHill.svelte` held conflict markers. Replaying them gives a 500 on `/coach`. |
 
 ### 1. The crash
 

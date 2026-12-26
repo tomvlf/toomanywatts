@@ -1,6 +1,6 @@
 # The ride cockpit as a record: build plan
 
-Status: **plan, not built**. Written on 2026-12-23 against `main` at 8edf860. Context: `riding`, with the route
+Status: **built** (4a472838, 2026-12-24). Written on 2026-12-23 against `main` at 8edf860. Context: `riding`, with the route
 `/player` and small parts of `app-shell` and `analysis`.
 
 The owner chose prototype **7. Record** from ten. Build it exactly as it is: the whole ride is wound once round a disc,

@@ -88,77 +88,77 @@ describe('calendarDayToEpoch', () => {
 
 describe('addDaysToCalendarDay', () => {
 	it('adds days in UTC', () => {
-		expect(addDaysToCalendarDay('2026-12-21', 1, 'UTC')).toBe('2026-12-22');
-		expect(addDaysToCalendarDay('2026-12-21', 7, 'UTC')).toBe('2026-12-28');
-		expect(addDaysToCalendarDay('2026-12-21', -1, 'UTC')).toBe('2026-12-20');
+		expect(addDaysToCalendarDay('2026-12-21', 1)).toBe('2026-12-22');
+		expect(addDaysToCalendarDay('2026-12-21', 7)).toBe('2026-12-28');
+		expect(addDaysToCalendarDay('2026-12-21', -1)).toBe('2026-12-20');
 	});
 
 	it('handles month boundaries', () => {
-		expect(addDaysToCalendarDay('2026-12-31', 1, 'UTC')).toBe('2027-01-01');
-		expect(addDaysToCalendarDay('2026-01-01', -1, 'UTC')).toBe('2025-12-31');
+		expect(addDaysToCalendarDay('2026-12-31', 1)).toBe('2027-01-01');
+		expect(addDaysToCalendarDay('2026-01-01', -1)).toBe('2025-12-31');
 	});
 
 	it('handles year boundaries', () => {
-		expect(addDaysToCalendarDay('2026-12-31', 1, 'UTC')).toBe('2027-01-01');
-		expect(addDaysToCalendarDay('2027-01-01', -1, 'UTC')).toBe('2026-12-31');
+		expect(addDaysToCalendarDay('2026-12-31', 1)).toBe('2027-01-01');
+		expect(addDaysToCalendarDay('2027-01-01', -1)).toBe('2026-12-31');
 	});
 
 	it('handles leap years', () => {
-		expect(addDaysToCalendarDay('2028-02-28', 1, 'UTC')).toBe('2028-02-29');
-		expect(addDaysToCalendarDay('2028-02-29', 1, 'UTC')).toBe('2028-03-01');
-		expect(addDaysToCalendarDay('2027-02-28', 1, 'UTC')).toBe('2027-03-01');
+		expect(addDaysToCalendarDay('2028-02-28', 1)).toBe('2028-02-29');
+		expect(addDaysToCalendarDay('2028-02-29', 1)).toBe('2028-03-01');
+		expect(addDaysToCalendarDay('2027-02-28', 1)).toBe('2027-03-01');
 	});
 
 	it('handles DST transitions in Europe/Amsterdam', () => {
 		// DST starts 2026-03-29 (clocks go forward 02:00 → 03:00)
 		// DST ends 2026-10-25 (clocks go back 03:00 → 02:00)
 		// Calendar day arithmetic should be unaffected by DST.
-		expect(addDaysToCalendarDay('2026-03-28', 1, 'Europe/Amsterdam')).toBe('2026-03-29');
-		expect(addDaysToCalendarDay('2026-03-29', 1, 'Europe/Amsterdam')).toBe('2026-03-30');
-		expect(addDaysToCalendarDay('2026-10-24', 1, 'Europe/Amsterdam')).toBe('2026-10-25');
-		expect(addDaysToCalendarDay('2026-10-25', 1, 'Europe/Amsterdam')).toBe('2026-10-26');
+		expect(addDaysToCalendarDay('2026-03-28', 1)).toBe('2026-03-29');
+		expect(addDaysToCalendarDay('2026-03-29', 1)).toBe('2026-03-30');
+		expect(addDaysToCalendarDay('2026-10-24', 1)).toBe('2026-10-25');
+		expect(addDaysToCalendarDay('2026-10-25', 1)).toBe('2026-10-26');
 	});
 });
 
 describe('calendarDayDiff', () => {
 	it('computes differences in UTC', () => {
-		expect(calendarDayDiff('2026-12-21', '2026-12-22', 'UTC')).toBe(1);
-		expect(calendarDayDiff('2026-12-21', '2026-12-21', 'UTC')).toBe(0);
-		expect(calendarDayDiff('2026-12-22', '2026-12-21', 'UTC')).toBe(-1);
-		expect(calendarDayDiff('2026-12-01', '2026-12-31', 'UTC')).toBe(30);
+		expect(calendarDayDiff('2026-12-21', '2026-12-22')).toBe(1);
+		expect(calendarDayDiff('2026-12-21', '2026-12-21')).toBe(0);
+		expect(calendarDayDiff('2026-12-22', '2026-12-21')).toBe(-1);
+		expect(calendarDayDiff('2026-12-01', '2026-12-31')).toBe(30);
 	});
 
 	it('handles DST transitions', () => {
 		// Across DST start (23-hour day): still 1 calendar day difference
-		expect(calendarDayDiff('2026-03-28', '2026-03-29', 'Europe/Amsterdam')).toBe(1);
-		expect(calendarDayDiff('2026-03-29', '2026-03-30', 'Europe/Amsterdam')).toBe(1);
+		expect(calendarDayDiff('2026-03-28', '2026-03-29')).toBe(1);
+		expect(calendarDayDiff('2026-03-29', '2026-03-30')).toBe(1);
 		// Across DST end (25-hour day): still 1 calendar day difference
-		expect(calendarDayDiff('2026-10-24', '2026-10-25', 'Europe/Amsterdam')).toBe(1);
-		expect(calendarDayDiff('2026-10-25', '2026-10-26', 'Europe/Amsterdam')).toBe(1);
+		expect(calendarDayDiff('2026-10-24', '2026-10-25')).toBe(1);
+		expect(calendarDayDiff('2026-10-25', '2026-10-26')).toBe(1);
 	});
 });
 
 describe('calendarDayWeekday', () => {
 	it('returns correct weekdays in UTC', () => {
 		// 2026-12-21 is a Monday
-		expect(calendarDayWeekday('2026-12-21', 'UTC')).toBe(1);
+		expect(calendarDayWeekday('2026-12-21')).toBe(1);
 		// 2026-12-20 is a Sunday
-		expect(calendarDayWeekday('2026-12-20', 'UTC')).toBe(0);
+		expect(calendarDayWeekday('2026-12-20')).toBe(0);
 		// 2026-12-26 is a Saturday
-		expect(calendarDayWeekday('2026-12-26', 'UTC')).toBe(6);
+		expect(calendarDayWeekday('2026-12-26')).toBe(6);
 	});
 
 	it('returns correct weekdays in local timezones', () => {
-		expect(calendarDayWeekday('2026-12-21', 'Europe/Amsterdam')).toBe(1);
-		expect(calendarDayWeekday('2026-12-21', 'America/New_York')).toBe(1);
+		expect(calendarDayWeekday('2026-12-21')).toBe(1);
+		expect(calendarDayWeekday('2026-12-21')).toBe(1);
 	});
 
 	it('keeps the weekday on the day the clocks change', () => {
 		// All four are Sundays; local midnight and noon have different offsets on them.
-		expect(calendarDayWeekday('2027-03-28', 'Europe/Brussels')).toBe(0);
-		expect(calendarDayWeekday('2027-10-31', 'Europe/Brussels')).toBe(0);
-		expect(calendarDayWeekday('2027-03-14', 'America/New_York')).toBe(0);
-		expect(calendarDayWeekday('2027-09-26', 'Pacific/Auckland')).toBe(0);
+		expect(calendarDayWeekday('2027-03-28')).toBe(0);
+		expect(calendarDayWeekday('2027-10-31')).toBe(0);
+		expect(calendarDayWeekday('2027-03-14')).toBe(0);
+		expect(calendarDayWeekday('2027-09-26')).toBe(0);
 	});
 });
 

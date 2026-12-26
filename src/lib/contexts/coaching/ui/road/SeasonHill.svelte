@@ -5,6 +5,7 @@
 	import { paint } from '$lib/ui/poster/shapes';
 	import { tone } from '../posters/poster';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import SportGlyph from '../SportGlyph.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 
@@ -14,12 +15,15 @@
 	 */
 	let {
 		art,
+		sport,
 		weeks,
 		current,
 		goalAsks,
 		me
 	}: {
 		art: PosterId;
+		/** Whose icon rides the hill. */
+		sport: string;
 		weeks: readonly RoadWeek[];
 		current: number | null;
 		goalAsks: number | null;
@@ -115,18 +119,14 @@
 			{/if}
 			<Shapes shapes={finish} />
 			<g transform="translate({riderX} {riderY - 15})">
-				<circle r="17" fill="var(--poster-paper)" stroke={paint(`ground-3`)} stroke-width="3" />
-				<g
-					transform="translate(-11 -12) scale(.92)"
-					fill="none"
-					stroke="var(--poster-ink)"
-					stroke-width="2.2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<circle cx="5.5" cy="16.5" r="3.5" />
-					<circle cx="18.5" cy="16.5" r="3.5" />
-					<path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9" />
+				<circle
+					r="17"
+					fill="var(--poster-paper)"
+					stroke={paint(tone(art, 'ground-3'))}
+					stroke-width="3"
+				/>
+				<g transform="translate(-11 -12)" color="var(--poster-ink)">
+					<SportGlyph {sport} size={22} />
 				</g>
 			</g>
 		</svg>

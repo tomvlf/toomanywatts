@@ -43,6 +43,7 @@
 	import { planArt } from '$lib/contexts/coaching/ui/posters/poster';
 	import { NO_SIGNALS, readSignals, type PlanSignals } from './signals';
 	import { plannedWorkoutReader, workoutTitles } from '$lib/planned-workout';
+	import { onNewDay } from '../new-day';
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -264,12 +265,27 @@
 			}
 		};
 		void readOverview();
+		const readInputs = () =>
+			void application()
+				.then((app) => app.readAthleteInputs())
+				.then((result) => {
+					if (!active) return;
+					if (result.ok) inputs = result.value;
+					else inputsError = result.error;
+				})
+				.catch((error: unknown) => {
+					if (active) inputsError = String(error);
+				});
 		// A session saved just before opening Coach is still being reviewed in the background:
 		// show the revised plan once that review, its checks or its replan are committed.
 		const planChanged = () => {
 			if (active && state !== 'error') void readOverview();
 		};
 		const unsubscribe = [
+			onNewDay(() => {
+				planChanged();
+				readInputs();
+			}),
 			bus.on('SessionReviewed', planChanged),
 			bus.on('PlanAdapted', planChanged),
 			bus.on('PlanEvidenceRefreshed', planChanged),
@@ -280,16 +296,7 @@
 					void loadGoalWarnings(overview, false);
 			})
 		];
-		void application()
-			.then((app) => app.readAthleteInputs())
-			.then((result) => {
-				if (!active) return;
-				if (result.ok) inputs = result.value;
-				else inputsError = result.error;
-			})
-			.catch((error: unknown) => {
-				if (active) inputsError = String(error);
-			});
+		readInputs();
 		void application()
 			.then((app) => app.suggestAvailability(planSportOptions().map((option) => option.value)))
 			.then((result) => {

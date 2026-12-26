@@ -104,16 +104,10 @@ export function phaseOnDate(input: PhaseSeason, date: string): Phase {
  * touching the taper uses taper limits for the whole week, otherwise the phase
  * at its start date. Each session still carries its own date's phase.
  */
-export function phaseOnWeek(
-	season: PhaseSeason,
-	weekStart: string,
-	weekEnd: string,
-	timeZone: string
-): Phase {
-	const days = calendarDayDiff(weekStart, weekEnd, timeZone) + 1;
+export function phaseOnWeek(season: PhaseSeason, weekStart: string, weekEnd: string): Phase {
+	const days = calendarDayDiff(weekStart, weekEnd) + 1;
 	for (let index = 0; index < days; index++) {
-		if (phaseOnDate(season, addDaysToCalendarDay(weekStart, index, timeZone)) === 'taper')
-			return 'taper';
+		if (phaseOnDate(season, addDaysToCalendarDay(weekStart, index)) === 'taper') return 'taper';
 	}
 	return phaseOnDate(season, weekStart);
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { utcMidnight } from './thresholds';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Effort, HrPowerPoint, HrSpeedPoint, Observation } from './model';
 
@@ -165,7 +166,6 @@ export type HrEstimate = Readonly<{
 	bestHr: number | null;
 }>;
 
-const utcMidnight = (at: number) => Math.floor(at / dayMs) * dayMs;
 const recent = (items: readonly HrHistory[], now: number) => {
 	const from = now - HR_ESTIMATE_SPAN_DAYS * dayMs;
 	return items.filter((item) => Number.isFinite(item.at) && item.at >= from && item.at <= now);

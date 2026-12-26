@@ -67,12 +67,19 @@ export function toFitActivity(
 	if (!source.samples.length) return err('This activity has no recorded samples to upload.');
 	const positions = [...source.positions].sort((a, b) => a.at - b.at);
 	let next = 0;
-	const samples = source.samples.map((sample) => {
+	/** A FIT file counts whole seconds, while a ride starts at any millisecond. */
+	const second = (at: number) => Math.floor(at / 1000) * 1000;
+	let last = -Infinity;
+	const samples = source.samples.flatMap((sample) => {
+		const at = second(sample.at);
+		// Timer jitter can put two readings in one second; the file keeps the first.
+		if (at === last) return [];
+		last = at;
 		while (next < positions.length && positions[next].at <= sample.at) next++;
 		const point = positions[next - 1];
 		const fresh = point && sample.at - point.at <= POSITION_MAX_AGE_MS ? point : null;
 		return {
-			at: sample.at,
+			at,
 			power: sample.power,
 			hr: sample.hr,
 			cadence: sample.cadence,
@@ -82,7 +89,7 @@ export function toFitActivity(
 			alt: fresh?.elevation ?? null
 		};
 	});
-	return ok({ sport: source.sport, startedAt: source.startedAt, samples, laps: [] });
+	return ok({ sport: source.sport, startedAt: second(source.startedAt), samples, laps: [] });
 }
 
 /** A sport's label as a plural, e.g. "Rides"; `fallback` when the registry does not know it. */

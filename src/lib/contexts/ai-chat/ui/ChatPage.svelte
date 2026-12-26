@@ -738,11 +738,12 @@
 		color: var(--color-text);
 	}
 	.blocked {
+		flex-wrap: wrap;
 		gap: 0.75rem;
 		padding: 6px 6px 6px 1.25rem;
 	}
 	.blocked b {
-		flex: 1;
+		flex: 1 1 8rem;
 		font-weight: 650;
 		line-height: 1.2;
 	}

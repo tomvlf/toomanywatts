@@ -18,6 +18,12 @@ const NONE = '--';
 
 export const dateText = (day: number, year = false) =>
 	formatDayNumber(day, year ? 'dateLong' : 'dayLong');
+/** The months under the hill, spread over it; a short history names each of its months once. */
+export const monthNames = (from: number, span: number): string[] =>
+	Array.from({ length: 12 }, (_, m) => {
+		const day = Math.round(from + ((m + 0.5) / 12) * span);
+		return dateText(day).split(' ')[1] ?? '';
+	}).filter((name, m, all) => name !== all[m - 1]);
 /** Who the other one is. */
 export const thenText = (day: number, today: number) =>
 	day === today - 365 ? 'A year ago' : dateText(day);

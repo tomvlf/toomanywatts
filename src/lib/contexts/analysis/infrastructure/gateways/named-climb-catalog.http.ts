@@ -11,6 +11,7 @@ import {
 	parseNamedClimbManifest,
 	parseNamedClimbPack
 } from '../acl/named-climb-catalog';
+import { forgetOlderClimbFiles } from './climb-files';
 
 type FetchFile = (url: string) => Promise<Response>;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
@@ -81,7 +82,9 @@ export function httpNamedClimbCatalog(
 						if (!response.ok)
 							return err(`Named-climb catalog pack returned HTTP ${response.status}.`);
 						const parsed = parseNamedClimbPack(await readJson(response));
-						return parsed.ok ? parsed : err(`Named-climb catalog pack is invalid: ${parsed.error}`);
+						if (!parsed.ok) return err(`Named-climb catalog pack is invalid: ${parsed.error}`);
+						await forgetOlderClimbFiles(file).catch(() => undefined);
+						return parsed;
 					} catch (error) {
 						return err(
 							`Named-climb catalog unavailable (${error instanceof Error ? error.message : String(error)}). Connect once to load it.`

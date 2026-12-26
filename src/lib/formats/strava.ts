@@ -7,7 +7,7 @@ import { FORMAT_LIMITS } from './limits';
 import { parseFit, type ParsedActivity } from './fit';
 import { parseGpx, type RouteDraft } from './gpx';
 import { parseTcx } from './tcx';
-import { openZip } from './zip';
+import { openZip, type ByteSource } from './zip';
 
 /**
  * Strava bulk export layout: one `activities.csv` manifest plus one file per activity,
@@ -381,10 +381,10 @@ export type StravaArchive = Readonly<{
  * manifest does not name (media, routes, profile data) are never inflated.
  */
 export function openStravaZip(
-	bytes: Uint8Array,
+	input: Uint8Array | ByteSource,
 	registry: SportRegistry = SPORTS
 ): Result<StravaArchive> {
-	const archive = openZip(bytes);
+	const archive = openZip(input);
 	if (!archive.ok) return archive;
 	const manifest = archive.value.read('activities.csv');
 	if (!manifest) return err('The archive has no activities.csv file.');

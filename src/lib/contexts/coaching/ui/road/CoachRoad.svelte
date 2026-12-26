@@ -167,6 +167,7 @@
 				goalLabel={formatDate(overview.goal.date)}
 				facts={overview.facts}
 				{art}
+				sport={overview.sport}
 				weeks={overview.weeks}
 				current={overview.current}
 				me={hillMe}
@@ -192,6 +193,7 @@
 			goalLabel={formatDate(overview.goal.date)}
 			facts={overview.facts}
 			{art}
+			sport={overview.sport}
 			weeks={overview.weeks}
 			current={overview.current}
 			me={hillMe}

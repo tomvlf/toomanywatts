@@ -162,10 +162,8 @@
 		flex: none;
 	}
 	.act {
-		display: grid;
-		grid-auto-flow: column;
-		grid-template-columns: 1fr;
-		grid-auto-columns: auto;
+		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-top: auto;
 	}
@@ -174,9 +172,11 @@
 		margin-bottom: var(--today-land, 3rem);
 	}
 	.go {
+		flex: 1;
 		min-height: var(--today-button, 54px);
 	}
 	.second {
+		flex: none;
 		background: var(--ground);
 		color: var(--poster-paper);
 		box-shadow: inset 0 0 0 2px var(--poster-paper);
@@ -185,8 +185,7 @@
 		outline: 3px solid var(--poster-paper);
 		outline-offset: 3px;
 	}
-	.wide .act {
-		grid-template-columns: minmax(0, 14rem);
-		justify-content: start;
+	.wide .go:not(.second) {
+		flex: 0 1 14rem;
 	}
 </style>

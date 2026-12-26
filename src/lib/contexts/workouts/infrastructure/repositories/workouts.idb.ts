@@ -5,8 +5,12 @@ import type { DatabasePort } from '../../../persistence/domain/ports';
 /** Add first-use library initialization to the persistence port without overwriting local rows. */
 export function workouts(store: DatabasePort<Workout>): WorkoutRepository {
 	let seeded: Promise<void> | undefined;
-	/** Concurrent first reads and writes must await the same seed operation, including its failure. */
-	const ready = () => (seeded ??= store.appendMissing(builtins));
+	/** Concurrent first reads and writes await the same seed operation; after a failure the next retries. */
+	const ready = () =>
+		(seeded ??= store.appendMissing(builtins).catch((error: unknown) => {
+			seeded = undefined;
+			throw error;
+		}));
 	return {
 		/** Reserve built-in IDs before allowing user-created workouts to claim missing keys. */
 		async appendMissing(rows) {

@@ -22,7 +22,8 @@ import {
 	summarizeJobs,
 	type AnalysisJob,
 	type AnalysisKind,
-	type AnalysisStatus
+	type AnalysisStatus,
+	type JobChanges
 } from '../../../domain/jobs';
 import '../../../domain/events';
 
@@ -104,6 +105,9 @@ export function RunAnalysisQueue(deps: {
 	const pauses = new Set<PauseReason>();
 	let running: Promise<void> | null = null;
 	let dirty = false;
+	/** The job in progress, and whether what it reads changed after it began. */
+	let current: AnalysisJob | null = null;
+	let outdated = false;
 
 	async function apply(changes: Parameters<AnalysisJobRepository['apply']>[0]) {
 		if (!changes.upsert.length && !changes.remove.length) return ok(undefined);
@@ -171,6 +175,25 @@ export function RunAnalysisQueue(deps: {
 		return ok('analyzed');
 	}
 
+	/**
+	 * Queue finished jobs again. The job in progress counts as finished here: it may have read
+	 * the old values already, so it runs once more after it ends.
+	 */
+	async function rerun(
+		choose: (jobs: readonly AnalysisJob[]) => JobChanges
+	): Promise<Result<number>> {
+		const jobs = await deps.jobs.list();
+		if (!jobs.ok) return jobs;
+		const changes = choose(
+			jobs.value.map((job) => (job.id === current?.id ? { ...job, state: 'done' as const } : job))
+		);
+		// A first analysis does not know its sport and date yet, so it cannot tell: run it again.
+		const undecided = current?.kind === 'performance' && current.sport === undefined;
+		if (undecided || changes.upsert.some((job) => job.id === current?.id)) outdated = true;
+		const applied = await apply(changes);
+		return applied.ok ? ok(changes.upsert.length) : applied;
+	}
+
 	async function drain() {
 		let analyzed = 0;
 		let recordings = 0;
@@ -192,7 +215,9 @@ export function RunAnalysisQueue(deps: {
 					dirty = true;
 					break;
 				}
-				const result = await runOne(job);
+				current = job;
+				outdated = false;
+				const result = await runOne(job).finally(() => (current = null));
 				if (!result.ok) {
 					error = result.error;
 					break;
@@ -202,6 +227,17 @@ export function RunAnalysisQueue(deps: {
 					if (job.kind === 'performance') recordings++;
 				}
 				if (result.value === 'failed') failed++;
+				if (outdated) {
+					// It was analyzed with the old values, and stored as done after the change.
+					const again = await rerun((jobs) =>
+						requeueRecordings(jobs, [job.targetId], deps.clock.now())
+					);
+					if (!again.ok) {
+						error = again.error;
+						break;
+					}
+					dirty = true;
+				}
 				processed++;
 				remaining--;
 				deps.bus.emit('AnalysisProgress', { done: processed, remaining });
@@ -238,18 +274,10 @@ export function RunAnalysisQueue(deps: {
 			if (!pauses.size && dirty) void queue.kick();
 		},
 		async requeueAfterThresholds(sport, from) {
-			const jobs = await deps.jobs.list();
-			if (!jobs.ok) return jobs;
-			const changes = requeueForThresholds(jobs.value, sport, from, deps.clock.now());
-			const applied = await apply(changes);
-			return applied.ok ? ok(changes.upsert.length) : applied;
+			return rerun((jobs) => requeueForThresholds(jobs, sport, from, deps.clock.now()));
 		},
 		async requeueRecordings(ids) {
-			const jobs = await deps.jobs.list();
-			if (!jobs.ok) return jobs;
-			const changes = requeueRecordings(jobs.value, ids, deps.clock.now());
-			const applied = await apply(changes);
-			return applied.ok ? ok(changes.upsert.length) : applied;
+			return rerun((jobs) => requeueRecordings(jobs, ids, deps.clock.now()));
 		},
 		async adoptSavedRecording(id) {
 			let recording;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { dated, describeError, valid } from './stored-activity';
 import {
 	defaultSport,
 	getSport,
@@ -53,7 +54,7 @@ export const readCoachingPlanningHistory =
 				? await thresholdHistory.list()
 				: [];
 			for (const recording of records) {
-				if (!validMeasurements(recording))
+				if (!valid(recording.durationMinutes, recording.tss, recording.thresholds?.ftp))
 					return err(`Recording ${recording.id} contains invalid planning measurements.`);
 			}
 			const now = clock.now();
@@ -167,15 +168,6 @@ export const readCoachingPlanningHistory =
 		}
 	};
 
-/** Simulations and undated activities prove nothing about a dated training history. */
-function dated(recording: RecordingSummary): boolean {
-	return (
-		!recording.simulated &&
-		typeof recording.recordedAt === 'number' &&
-		Number.isFinite(recording.recordedAt)
-	);
-}
-
 /**
  * Supported needs positive recent volume and a method this stored data can calibrate:
  * power-based history with a known FTP, or pace-based history with a threshold pace.
@@ -233,26 +225,9 @@ function sumPerWeek(values: readonly number[]): number | null {
 		: null;
 }
 
-/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
-function validMeasurements(recording: RecordingSummary) {
-	return (
-		Number.isFinite(recording.durationMinutes ?? 0) &&
-		(recording.durationMinutes ?? 0) >= 0 &&
-		Number.isFinite(recording.tss ?? 0) &&
-		(recording.tss ?? 0) >= 0 &&
-		Number.isFinite(recording.thresholds?.ftp ?? 0) &&
-		(recording.thresholds?.ftp ?? 0) >= 0
-	);
-}
-
 /** Deterministic order across calls, independent of storage iteration order. */
 function bySportThenMethod(a: CoachingPlanningHistoryDto, b: CoachingPlanningHistoryDto): number {
 	const key = (entry: CoachingPlanningHistoryDto) =>
 		`${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
 	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-}
-
-/** Retain the storage failure's explanation even for non-Error rejections. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
 }

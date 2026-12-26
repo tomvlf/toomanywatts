@@ -99,7 +99,7 @@ export async function captureSnapshot(
 }
 
 /** Order ISO timestamp strings descending and break ties by ID for repeatable retention. */
-export function newestFirst(a: Snapshot, b: Snapshot) {
+export function newestFirst(a: Pick<Snapshot, 'at' | 'id'>, b: Pick<Snapshot, 'at' | 'id'>) {
 	return b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
 }
 

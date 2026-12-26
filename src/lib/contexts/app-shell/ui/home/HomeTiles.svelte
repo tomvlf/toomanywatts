@@ -52,8 +52,8 @@
 		overflow: hidden auto;
 	}
 	.grid {
-		--strip-height: 100px;
-		--panel-room: 100px;
+		--strip-height: 6.25rem;
+		--panel-room: 6.25rem;
 		box-sizing: border-box;
 		display: grid;
 		grid-template:
@@ -104,8 +104,8 @@
 			--today-button: 48px;
 			--panel-pad: 0.5rem 0.6rem;
 			--panel-gap: 0.35rem;
-			--strip-height: 88px;
-			--panel-room: 88px;
+			--strip-height: 5.5rem;
+			--panel-room: 5.5rem;
 			--day-gap: 2px;
 			--day-pad: 0.35rem;
 			--bar-scale: 0.8;

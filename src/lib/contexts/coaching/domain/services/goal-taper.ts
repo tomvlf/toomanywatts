@@ -57,7 +57,7 @@ export function planGoalTaper(
 	const expanded = expandGoalSlots(days, season.startDate, goalDay, timeZone);
 	if (!expanded.ok) return err(expanded.error);
 	const slots = expanded.value;
-	const startDay = addDaysToCalendarDay(goalDay, -taperDays(season), timeZone);
+	const startDay = addDaysToCalendarDay(goalDay, -taperDays(season));
 	const early = (date: string) => daysBetween(date, goalDay) > TAPER_HARD_FREE_DAYS;
 
 	const dates = slots.map((slot) => slot.date).filter((date) => date >= startDay);
@@ -70,7 +70,7 @@ export function planGoalTaper(
 	const hardDay = afterNormalDay ? undefined : candidate;
 
 	const roles = new Map<string, GoalSessionRole>();
-	for (const week of groupSlotsByWeek(slots, season.startDate, timeZone))
+	for (const week of groupSlotsByWeek(slots, season.startDate))
 		week.forEach(({ date }, index) => {
 			if (date < startDay) return;
 			roles.set(

@@ -24,6 +24,7 @@
 		goalLabel,
 		facts,
 		art = 'gran-fondo',
+		sport = 'ride',
 		weeks = [],
 		current = null,
 		me = 0,
@@ -44,6 +45,8 @@
 			longestLabel: string;
 		};
 		art?: PosterId;
+		/** The plan's sport. */
+		sport?: string;
 		weeks?: readonly RoadWeek[];
 		current?: number | null;
 		me?: number;
@@ -179,7 +182,7 @@
 
 	<h3>Your season</h3>
 	{#if weeks.length}
-		<SeasonHill {art} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
+		<SeasonHill {art} {sport} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
 	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">

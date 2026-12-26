@@ -156,6 +156,11 @@ describe('unplannedDisc', () => {
 		expect(disc.pieces).toHaveLength(60);
 		expect(disc.pieces[0]!.from).toBe(0);
 		expect(disc.at).toBe(30);
+		// The minute being ridden, the only hard one, lies under the needle.
+		const hard = [...minutes, { power: 250, speed: null }];
+		const later = unplannedDisc(hard, 250, 70 * 60 + 30);
+		const under = later.pieces.find((piece) => piece.from <= later.at! && later.at! < piece.to);
+		expect(under?.tone).toBe(4);
 		expect(unplannedDisc(minutes, 250, null).at).toBeNull();
 		expect(unplannedDisc([], 250, -30).at).toBe(TURN_SECONDS - 30);
 	});

@@ -57,8 +57,13 @@ export const localOnlyStores = [
 	'analysis.heatmapMaps',
 	'analysis.digests'
 ] as const;
-/** Byte ceiling checked separately on the selected file and the expanded UTF-8 payload. */
-export const backupSizeLimit = 1024 * 1024 * 1024;
+/** The largest backup file, compressed, that a restore reads. */
+export const backupFileLimit = 1024 ** 3;
+/**
+ * The largest expanded backup. An hour recorded every second takes about 0.4 MB, so this holds
+ * some 10,000 hours; it only stops a damaged or malicious file that expands without end.
+ */
+export const backupSizeLimit = 4 * 1024 ** 3;
 /** A pre-restore checkpoint takes one of these slots, even with a full imported history. */
 export const snapshotLimit = 50;
 
@@ -114,11 +119,26 @@ export interface BackupExport {
 	savedToFile: boolean;
 }
 
-/** Verified restore input deliberately omits the exporting database's migration log. */
-export type RestoreData = {
-	data: Partial<Record<AggregateStore, BackupRow[]>>;
-	snapshots: Snapshot[];
-};
+/** Some rows of one store of a verified backup. */
+export type RestoreBatch = Readonly<
+	| { store: AggregateStore; rows: readonly BackupRow[] }
+	| { store: typeof snapshotsStore; rows: readonly Snapshot[] }
+>;
+
+/**
+ * A backup that was verified as a whole and now hands over its rows a few at a time, so a long
+ * history never exists in memory in one piece. The exporting database's migration log is left out.
+ */
+export interface RestoreSource {
+	/** How many rows each store gets; a store that is absent becomes empty. */
+	readonly counts: Readonly<Partial<Record<AggregateStore, number>>>;
+	/** The recovery copies in the file, without their bytes. */
+	readonly snapshots: readonly Omit<Snapshot, 'bytes'>[];
+	/** The next rows, or null after the last. */
+	next(): Promise<RestoreBatch | null>;
+	/** Release the file; to be called whether or not every row was read. */
+	close(): void;
+}
 
 /** What a restore reports: rows written, history kept and the checkpoint of the old data. */
 export interface RestoreReceipt {

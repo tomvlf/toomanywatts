@@ -32,18 +32,21 @@
 	const artH = $derived(low + h);
 	const from = $derived(low + 56 * u);
 	const scene = $derived(
-		w > 0 && h > 0 && rows.length ? sunScene(w, artH, low, rows.map((row) => row.by), u) : null
+		w > 0 && h > 0 && rows.length
+			? sunScene(
+					w,
+					artH,
+					low,
+					rows.map((row) => row.by),
+					u
+				)
+			: null
 	);
 	/** The names stay near the middle: at most 15% of the width. */
 	const near = (by: number) => Math.min(15, Math.max(-15, by));
 </script>
 
-<div
-	class="numbers"
-	style:min-height="{56 * u + 34 * rows.length}px"
-	bind:clientWidth={w}
-	bind:clientHeight={h}
->
+<div class="numbers" bind:clientWidth={w} bind:clientHeight={h}>
 	{#if scene}
 		<svg viewBox="0 0 {w} {artH}" aria-hidden="true">
 			<rect width={w} height={artH} fill="var(--time-sky)" />
@@ -63,15 +66,19 @@
 		</svg>
 		<div class="who" aria-hidden="true" style:top="{from - 34}px">
 			<span>
-				<svg viewBox="0 0 44 44" width="28" height="28"><Badge who="now" {sport} x={22} y={22} r={14} /></svg>
+				<svg viewBox="0 0 44 44" width="28" height="28">
+					<Badge who="now" {sport} x={22} y={22} r={14} />
+				</svg>
 				Today
 			</span>
 			<span class="then">
 				{other}
-				<svg viewBox="0 0 44 44" width="28" height="28"><Badge who="then" {sport} x={22} y={22} r={14} /></svg>
+				<svg viewBox="0 0 44 44" width="28" height="28">
+					<Badge who="then" {sport} x={22} y={22} r={14} />
+				</svg>
 			</span>
 		</div>
-		<ul class="pull" style:top="{from}px">
+		<ul class="pull" style:margin-top="{56 * u}px">
 			{#each rows as row (row.name)}
 				<li>
 					<span class="now" class:won={row.won === 'now'}>{row.now}</span>
@@ -108,8 +115,9 @@
 
 <style>
 	.numbers {
-		position: static;
-		flex: 1;
+		flex: 1 0 auto;
+		display: flex;
+		flex-direction: column;
 	}
 	.numbers > svg {
 		position: absolute;
@@ -133,10 +141,10 @@
 	.who .then {
 		color: var(--time-road);
 	}
+	/* In the flow, so the picture is never too low for its rows. */
 	.pull {
-		position: absolute;
-		inset-inline: 0;
-		bottom: 0;
+		position: relative;
+		flex: 1 0 auto;
 		display: grid;
 		grid-auto-rows: 1fr;
 		margin: 0;

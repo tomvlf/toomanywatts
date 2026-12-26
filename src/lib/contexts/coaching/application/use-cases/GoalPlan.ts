@@ -164,8 +164,7 @@ export function PreviewGoalPlan(deps: {
 				{
 					id: 'preview',
 					startDate: input.startDay,
-					goalDate: input.goalDay,
-					timeZone: input.timeZone
+					goalDate: input.goalDay
 				},
 				planResult.value
 			).map((week, index) =>

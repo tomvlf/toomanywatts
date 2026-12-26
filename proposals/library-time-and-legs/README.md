@@ -1,6 +1,6 @@
 # Library page: Time and legs, with the Just type search
 
-Status: **plan, not built**. Written on 2026-12-23 against `main` at c9fe5e4. Changed the same day: the
+Status: **built** (2026-12-24). Written on 2026-12-23 against `main` at c9fe5e4. Changed the same day: the
 owner asked for landscapes behind the four efforts, in the style of the coach's posters (D14, D17, D18).
 Related contexts: `workouts` (most of the work), `riding` and `analysis` (step 6.1), `persistence`
 (step 7.1), `app-shell` (layout, credits).

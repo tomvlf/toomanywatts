@@ -23,10 +23,14 @@ type Inputs = {
 	open: string;
 	rows: { store: BackupStoreName; rows: readonly unknown[] };
 	finish: null;
-	decode: Uint8Array<ArrayBuffer>;
+	decode: Blob;
 	verifySnapshot: Snapshot;
+	next: null;
 };
-/** The backup worker operations: write a file in steps, decode one or verify a snapshot. */
+/**
+ * The backup worker operations: write a file in steps, or verify a file or a recovery copy and
+ * then ask for its rows batch by batch.
+ */
 export type CodecOperation = keyof Inputs;
 /** Pair each worker operation with its own input so binary and structured requests cannot mix. */
 export type CodecRequest<K extends CodecOperation = CodecOperation> = {

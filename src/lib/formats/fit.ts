@@ -82,7 +82,7 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	const session = data.sessions?.[0];
 	const records = data.records ?? [];
 	if (!records.length || records.length > FORMAT_LIMITS.points)
-		return err('FIT needs 1 to 200000 timestamped records.');
+		return err('FIT needs 1 to 5,000,000 timestamped records.');
 	const samples: ActivitySample[] = [];
 	for (const record of records) {
 		const at = timestamp(record.timestamp);
@@ -197,7 +197,7 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 			activity.samples.length > FORMAT_LIMITS.points ||
 			activity.laps.length > FORMAT_LIMITS.points
 		)
-			return err('FIT export needs a known sport, a start time and 1 to 200000 samples.');
+			return err('FIT export needs a known sport, a start time and 1 to 5,000,000 samples.');
 		const encoder = new FitEncoder();
 		encoder.writeMessage(0, [
 			field(0, FitBaseType.Enum, 4, 1),

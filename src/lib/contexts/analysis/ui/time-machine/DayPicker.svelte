@@ -4,13 +4,12 @@
 	// month names under it and three days at one tap. Gaps in the data are gaps in the hill. The
 	// slider keeps its name, keys and rules. Ported from docs/prototypes/time-machine/tm.js.
 	import type { SportId } from '$lib/shared-kernel/sports';
-	import { formatDayNumber } from '$lib/shared-kernel/format';
 	import type { QuickDays, TimeMachine } from '../../application/queries/time-machine';
 	import { fitnessOn } from '../../application/queries/time-machine';
 	import Badge from './Badge.svelte';
 	import { area } from './road';
 	import { keyStep, stepAt } from './slider';
-	import { dateText } from './words';
+	import { dateText, monthNames } from './words';
 
 	let {
 		data,
@@ -54,13 +53,12 @@
 		{ name: 'Best', at: quick.best },
 		{ name: 'Month ago', at: quick.monthAgo }
 	]);
-	/** The twelve month names under the hill; the shown one is underlined. */
+	/** Up to twelve month names under the hill, each once; the shown one is underlined. */
 	const months = $derived(
-		Array.from({ length: 12 }, (_, m) => {
-			const at = data.from + ((m + 0.5) / 12) * span;
-			const name = formatDayNumber(Math.round(at), 'dayLong').split(' ')[1] ?? '';
-			return { name, on: Math.min(11, Math.floor(((day - data.from) / span) * 12)) === m };
-		})
+		monthNames(data.from, span).map((name, m, all) => ({
+			name,
+			on: Math.min(all.length - 1, Math.floor(((day - data.from) / span) * all.length)) === m
+		}))
 	);
 
 	function move(event: PointerEvent & { currentTarget: HTMLElement }) {
@@ -102,7 +100,7 @@
 			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
 				<path class="land" d={land} />
 				<Badge who="now" {sport} x={w - 12} y={height(data.today)} r={9} />
-				<Badge who="then" {sport} x={x} y={height(day)} r={13} />
+				<Badge who="then" {sport} {x} y={height(day)} r={13} />
 			</svg>
 		{/if}
 	</div>

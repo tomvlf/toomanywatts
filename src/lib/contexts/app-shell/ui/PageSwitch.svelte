@@ -66,8 +66,12 @@
 		padding: 0 0.625rem;
 		background: var(--color-bg);
 	}
+	/* Large text: the pages scroll sideways instead of pushing the buttons off the screen. */
 	ul {
 		display: flex;
+		min-width: 0;
+		overflow-x: auto;
+		scrollbar-width: none;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -85,6 +89,12 @@
 		padding: 0 0.85rem;
 		border-radius: 99px;
 		font-size: 0.9375rem;
+		white-space: nowrap;
+	}
+	li,
+	.word,
+	.round {
+		flex: none;
 	}
 	[aria-current] {
 		background: var(--color-text);

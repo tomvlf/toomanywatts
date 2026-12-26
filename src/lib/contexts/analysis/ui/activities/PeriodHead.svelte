@@ -67,6 +67,7 @@
 <style>
 	header {
 		display: flex;
+		flex-wrap: wrap;
 		flex: none;
 		align-items: center;
 		justify-content: space-between;

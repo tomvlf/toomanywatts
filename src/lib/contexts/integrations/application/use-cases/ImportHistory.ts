@@ -55,8 +55,10 @@ const failure = (message: string): Stop => ({ why: 'failure', message });
  * Import the athlete's Intervals.icu history in 31-day windows, oldest first, one activity
  * file at a time through the local importer. Progress is saved after every activity, so a
  * stop, a closed tab or a failure resumes where it was, and no activity is fetched twice.
- * The run stops at the first request failure (offline, refused key, rate limit), when a
- * ride starts or when the athlete stops it; activities it could not store are listed.
+ * The run stops at the first failure that holds for every request (offline, refused key, rate
+ * limit, full storage), when a ride starts or when the athlete stops it. An activity whose file
+ * Intervals.icu cannot deliver is listed and passed over; after a server error only when the
+ * next run fails on it again.
  * All files of a run are one local import, finished however the run ends.
  */
 export const ImportHistory = (deps: {
@@ -99,8 +101,9 @@ export const ImportHistory = (deps: {
 		const reasons: string[] = [];
 		let through: Day | null = null;
 
-		const save = (): Result<void> => {
-			state = { ...state, seen: [...seen] };
+		const stuck = previous?.stuck;
+		const save = (at?: string): Result<void> => {
+			state = { ...state, seen: [...seen], stuck: at };
 			return deps.state.write(state);
 		};
 		const finish = (stopped: Stop | null): Result<HistoryImport> => {
@@ -150,17 +153,29 @@ export const ImportHistory = (deps: {
 						reasons.push(`${label}: ${decision.reason}`);
 					} else {
 						const file = await deps.gateway.fitFile(connection, row.id);
-						if (!file.ok) return finish(failure(file.error));
-						const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
-							title: row.name ?? undefined,
-							kind: remoteKind(row.type)
-						});
-						if (!stored.ok) return finish(failure(stored.error));
-						totals.imported += stored.value.imported;
-						totals.duplicates += stored.value.duplicates;
-						totals.skipped += stored.value.skipped - stored.value.duplicates;
-						totals.failed += stored.value.failed;
-						for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+						if (!file.ok) {
+							const passed =
+								file.scope === 'activity' || (file.scope === 'server' && row.id === stuck);
+							if (!passed) {
+								const kept = file.scope ? save(row.id) : ok(undefined);
+								return finish(failure(kept.ok ? file.error : kept.error));
+							}
+							totals.failed++;
+							reasons.push(`${label}: ${file.error}`);
+						} else {
+							const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
+								title: row.name ?? undefined,
+								kind: remoteKind(row.type)
+							});
+							if (!stored.ok) return finish(failure(stored.error));
+							if (stored.value.unsaved)
+								return finish(failure(stored.value.reasons[0] ?? 'The activity was not stored.'));
+							totals.imported += stored.value.imported;
+							totals.duplicates += stored.value.duplicates;
+							totals.skipped += stored.value.skipped - stored.value.duplicates;
+							totals.failed += stored.value.failed;
+							for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+						}
 					}
 					seen.add(row.id);
 					done++;

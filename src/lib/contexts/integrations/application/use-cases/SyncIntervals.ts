@@ -13,6 +13,7 @@ import type {
 	Clock,
 	ConnectionStore,
 	ImportStateStore,
+	ItemResult,
 	RideInProgress,
 	SyncStatusStore,
 	UploadCandidates,
@@ -28,7 +29,7 @@ export type SyncOperations = Readonly<{
 	importThresholds: () => Promise<Result<unknown>>;
 	/** Optional extra steps (wellness), run after thresholds and before uploads. */
 	more?: readonly (() => Promise<Result<unknown>>)[];
-	upload: (activityId: ID) => Promise<Result<unknown>>;
+	upload: (activityId: ID) => Promise<ItemResult<unknown>>;
 }>;
 
 /**
@@ -36,8 +37,9 @@ export type SyncOperations = Readonly<{
  * new activities (resuming the history import, or the last week the first time), refresh the
  * planned workouts, thresholds and weight, then upload every activity recorded here since the
  * key was saved that this athlete does not have yet. One run at a time; never during a ride,
- * and a ride that starts stops the run before its next request. The first failure ends the
- * run and is kept for the Settings panel; a refused key stops syncing until the athlete
+ * and a ride that starts stops the run before its next request. The first failure that holds
+ * for every request ends the run; one activity that fails alone is passed over. Both are kept
+ * for the Settings panel; a refused key stops syncing until the athlete
  * connects again. Without a key, or when the last run is under an hour old, nothing happens
  * (`ok(null)`); `force` skips the hour.
  */
@@ -114,12 +116,22 @@ export function SyncIntervals(
 				.map((row) => row.activityId)
 		);
 		let uploaded = 0;
+		let problem = imported.value.failed
+			? `Could not import ${imported.value.failed} ${imported.value.failed === 1 ? 'activity' : 'activities'} from Intervals.icu.`
+			: null;
+		let serverErrors = 0;
 		for (const id of listed.value) {
 			if (sent.has(id)) continue;
 			if (pausedForRide()) return ok(null);
 			const done = await ops.upload(id);
-			if (!done.ok) return fail(done.error);
-			uploaded++;
+			if (done.ok) {
+				uploaded++;
+				serverErrors = 0;
+				continue;
+			}
+			if (done.scope === 'server') serverErrors++;
+			if (!done.scope || serverErrors > 1) return fail(done.error);
+			problem ??= done.error;
 		}
 
 		const outcome: SyncOutcome = {
@@ -127,7 +139,7 @@ export function SyncIntervals(
 			uploaded,
 			plannedWorkouts: planned.value.workouts.length
 		};
-		deps.status.write({ ...started, lastOkAt: deps.clock.now() });
+		deps.status.write({ ...started, lastOkAt: deps.clock.now(), lastError: problem });
 		deps.bus.emit('IntervalsSynced', outcome);
 		return ok(outcome);
 	}
