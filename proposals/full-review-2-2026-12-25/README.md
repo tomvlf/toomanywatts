@@ -132,7 +132,7 @@ Each phase is one commit, with a test that failed first for every bug.
 
 All five phases are built: `0979f400`, `ce9c16c3`, `d8e9adbe`, `f2b19085`, `7cf9a580`.
 
-Waiting for the user: 2, 7, 8, 10, 15, 23, 24, 38, 42, 43, 46, 50.
+The questions 2, 7, 8, 10, 15, 23, 24, 38, 42, 43, 46 and 50 are answered, see "Answers".
 
 ## Plans compared with the app
 
@@ -146,14 +146,14 @@ the browser. The pixel comparison with each prototype was not repeated.
 | Chat                                                        | built                                | Not tried with a real key. The "no AI during a ride" check works per tab (30)                                          |
 | Calendar: Month and day                                     | built                                | Weekend columns cut off at 200% text (49)                                                                              |
 | Climbs: Map and list                                        | built                                | Phase 7 "Want to ride" not started; hill shapes still to be fetched; slowest page to open (speed table)                |
-| Activities: Blocks and rail                                 | built                                | Counts moving time, other pages count elapsed time (46)                                                                |
+| Activities: Blocks and rail                                 | built                                | nothing found; every page counts moving time now (46)                                                                  |
 | Heatmap: Watch it grow                                      | built                                | Two empty old stores wait for a migration; not tried on a real phone                                                   |
-| Library: Time and legs                                      | built, plan still says "not built"   | "Saved for later" is stored outside the backup (38); the plan asked for the database                                   |
+| Library: Time and legs                                      | built, plan still says "not built"   | nothing left; "saved for later" is in the database now (38)                                                            |
 | Library crash fix                                           | built, plan still says "not started" | The promised `e2e/library.spec.ts` was never made                                                                      |
 | Ride cockpit: Record                                        | built, plan still says "not built"   | Findings 13 to 18                                                                                                      |
 | Coach: Pull the road                                        | built                                | The card's "Your week" button and pull-down to close are missing; the hand-over asked the owner, no answer is recorded |
-| Home: Tiles                                                 | built, plan still says "not built"   | Uses elapsed time (46)                                                                                                 |
-| Goal-based coaching                                         | built                                | Sessions become too hard (7) and unvaried (8); the AI cannot create an event plan (GB 6.3)                             |
+| Home: Tiles                                                 | built, plan still says "not built"   | nothing left (46)                                                                                                      |
+| Goal-based coaching                                         | built                                | The AI cannot create an event plan (GB 6.3)                                                                            |
 | Named climbs                                                | built                                | Ventoux from Sault is not in the catalogue                                                                             |
 | December backlog                                            | parked by the owner where open       | Some device code still under a copyleft licence, listed in `THIRD-PARTY.md`                                            |
 | Train page load delay                                       | A, B, F built                        | C, D, E not started                                                                                                    |
