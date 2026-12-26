@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Talks to the worker that writes and reads backup files.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import type { CodecRequest, EncodedBackup, OpenBackupEncoder } from '../domain/backup-codec';
 import type { RestoreBatch, RestoreSource, Snapshot } from '../domain/model';
 
+/** A question that waits for its answer. */
 type Waiting = { resolve: (value: never) => void; reject: (error: Error) => void };
 
 /** One worker for one file. The first failure ends it, and every later question gets that failure. */

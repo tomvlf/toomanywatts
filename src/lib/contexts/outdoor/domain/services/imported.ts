@@ -1,37 +1,57 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns the contents of an activity file into an activity of this app. What the file does not say
+ * stays unknown.
+ */
+
 import type { SportId } from '$lib/shared-kernel/sports';
 import { bestMeanPower, everySecond } from '$lib/shared-kernel/load-math';
 import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
 
 /** One decoded FIT record; missing measurements stay null. */
 export interface FitImportSample {
+	/** The moment, in Unix milliseconds. */
 	at: number;
+	/** Watts. */
 	power: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Metres per second. */
 	speed: number | null;
+	/** Latitude in degrees. */
 	lat: number | null;
+	/** Longitude in degrees. */
 	lng: number | null;
+	/** Height in metres. */
 	alt: number | null;
 }
 /** The FIT subset the import consumes; structurally compatible with the shared FIT codec. */
 export interface FitImportInput {
+	/** The start, in Unix milliseconds. */
 	startedAt: number | null;
+	/** The readings, oldest first. */
 	samples: readonly FitImportSample[];
 }
 /** One decoded GPX track point. */
 export interface GpxImportPoint {
 	lat: number;
 	lng: number;
+	/** Height in metres. */
 	alt: number | null;
+	/** The moment, in Unix milliseconds. */
 	time: number | null;
 	/** Extension readings; absent when the file did not measure them. */
 	hr?: number;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence?: number;
+	/** Watts. */
 	power?: number;
 }
 /** The GPX subset the import consumes; structurally compatible with the shared GPX codec. */
 export interface GpxImportInput {
+	/** The stretches, in order. */
 	segments: readonly (readonly GpxImportPoint[])[];
 }
 

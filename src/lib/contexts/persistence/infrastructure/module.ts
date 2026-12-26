@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Hands the storage to the rest of the app.
+ */
+
 import type { Container } from '$lib/composition';
 import { planRepository } from './repositories/plan.idb';
 import { recordingRepository } from './repositories/training';

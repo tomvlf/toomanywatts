@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What pages may know about GPS tracks, routes and imports.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
@@ -79,12 +83,15 @@ export interface TrackRecorder {
 
 /** State shared by the session commands pause, resume and save. */
 export interface SessionCore {
+	/** The recording so far, without its points. */
 	head: TrackHead;
+	/** Collects the positions. */
 	recorder: TrackRecorder;
 	/** The session's fix intake, reinstalled by every restart of the watch. */
 	receive: (fix: FixResult) => void;
 	/** Notify the UI after every processed batch. */
 	publish: () => void;
+	/** Whether the phone is asked for its most precise position, which uses more battery. */
 	highAccuracy: boolean;
 }
 
@@ -108,14 +115,21 @@ export interface TrackingSession {
 
 /** Wiring surface for the composition root; pages consume these, not the gateways. */
 export type OutdoorDeps = {
+	/** Asks the phone where it is. */
 	gateway: LocationGateway;
+	/** Smooths and measures the positions. */
 	processor: TrackProcessor;
+	/** Stores GPS tracks. */
 	tracks: TrackRepository;
+	/** Stores planned routes. */
 	routes: RouteRepository;
+	/** Reads route files. */
 	importer: RouteImporter;
+	/** Reads activity files. */
 	strava: StravaImporter;
 	/** Commits imported recordings and tracks atomically; persistence implements it. */
 	store: ImportedActivityStore;
+	/** Announces what happened. */
 	bus: EventBus;
 	/** Session start stamps; injected so tests stay deterministic. */
 	clock: ClockPort;
@@ -149,16 +163,21 @@ export interface ImportedActivityStore {
 
 /** The title and kind an import found for an activity already stored. */
 export type EarlierDetails = Readonly<{
+	/** When the activity began, in Unix milliseconds. */
 	startedAt: number;
 	sport: SportId;
+	/** The athlete's title. */
 	name?: string;
+	/** What kind of ride or run it was. */
 	kind?: ActivityKind;
 }>;
 
 /** In-memory ImportedActivityStore for tests and offline flows; batches stay all-or-none. */
 export function memoryImportedActivityStore(
+	/** The activities that are already there. */
 	existing: readonly { startedAt: number; sport: SportId }[] = []
 ): ImportedActivityStore & {
+	/** Everything stored so far, for a test to check. */
 	readonly saved: readonly ImportedBundle[];
 	/** Details given to the `existing` activities, which have no stored row to change. */
 	readonly completed: readonly EarlierDetails[];

@@ -1,48 +1,76 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Prepares an activity for sending: puts the readings and the GPS positions of each second
+ * together.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
 
 /** One recorded second, as Analysis stores it: epoch milliseconds, null when not measured. */
 export type UploadSample = Readonly<{
+	/** The moment. */
 	at: number;
+	/** Watts. */
 	power: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Metres per second. */
 	speedMps: number | null;
 }>;
 
 /** One GPS point of the activity's track, if it has one. */
 export type UploadPosition = Readonly<{
+	/** The moment, in Unix milliseconds. */
 	at: number;
 	lat: number;
 	lng: number;
+	/** Height in metres. */
 	elevation: number | null;
 }>;
 
 /** Everything an upload reads about one local activity, gathered from Analysis and Outdoor. */
 export type UploadSource = Readonly<{
+	/** The unique name of the activity. */
 	id: ID;
 	sport: SportId;
+	/** The start, in Unix milliseconds. */
 	startedAt: number;
+	/** Whether it came from the simulator; those are never sent. */
 	simulated: boolean;
+	/** The readings. */
 	samples: readonly UploadSample[];
+	/** The GPS positions. */
 	positions: readonly UploadPosition[];
 }>;
 
 /** The file content in the shape the FIT codec encodes; names match the formats library. */
 export type FitActivity = Readonly<{
 	sport: SportId;
+	/** The start, in Unix milliseconds. */
 	startedAt: number;
+	/** One row per second. */
 	samples: {
+		/** The moment. */
 		at: number;
+		/** Watts. */
 		power: number | null;
+		/** Heartbeats per minute. */
 		hr: number | null;
+		/** Turns of the pedals, or steps, per minute. */
 		cadence: number | null;
+		/** Metres per second. */
 		speed: number | null;
+		/** Latitude in degrees. */
 		lat: number | null;
+		/** Longitude in degrees. */
 		lng: number | null;
+		/** Height in metres. */
 		alt: number | null;
 	}[];
+	/** Always empty: the app sends no laps. */
 	laps: never[];
 }>;
 

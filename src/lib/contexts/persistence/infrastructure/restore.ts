@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Replaces all data with that of a backup, as a whole or not at all.
+ */
+
 import type { IDBPDatabase } from 'idb';
 import {
 	aggregateStores,
@@ -20,6 +24,7 @@ const derived = ['analysis.heatmapLines', 'analysis.heatmapMaps', 'analysis.dige
  * itself as soon as no request is under way, so small ones keep it busy until the work is done.
  */
 async function whileOpen<T>(
+	/** The drawer that is kept busy with a harmless question. */
 	store: { getKey(key: string): Promise<unknown> },
 	work: Promise<T>
 ): Promise<T> {

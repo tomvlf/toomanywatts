@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "how much room does my data take, and is it safe from being cleared?".
+ */
+
 import { ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { StorageQuota } from '../dto';
 import type { PersistRequestLog, StorageQuotaPort } from '../../domain/ports';

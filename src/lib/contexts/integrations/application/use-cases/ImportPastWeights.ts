@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the athlete's older weights from Intervals.icu, so that watts per kilo are right for past
+ * rides too.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { localDay } from '../../domain/history';
 import { keptWeights, weightYears, type Weighing } from '../../domain/weights';
@@ -20,11 +25,17 @@ import type {
  */
 export const ImportPastWeights =
 	(deps: {
+		/** Talks to Intervals.icu. */
 		gateway: IntervalsGateway;
+		/** Keeps the key. */
 		store: ConnectionStore;
+		/** Stores the weights. */
 		pastWeights: PastWeights;
+		/** Remembers that this was already done. */
 		weightImport: WeightImportStore;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
 	async (): Promise<Result<number | null>> => {

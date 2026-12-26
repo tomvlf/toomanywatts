@@ -27,28 +27,45 @@
 		importThresholds,
 		readSyncStatus
 	}: {
+		/** Asks which account is connected. */
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
+		/** Tries a key and saves it. */
 		connect: (key: string) => Promise<Result<IntervalsConnection>>;
+		/** Forgets the key. */
 		disconnect: () => Promise<Result<void>>;
+		/** Asks how far the import got. */
 		readImportStatus: () => Promise<Result<ImportStatus | null>>;
+		/** Runs the import. */
 		importHistory: (input: {
+			/** The first day to import. */
 			from: string;
+			/** Stops the import when the athlete asks. */
 			signal: AbortSignal;
+			/** Hears how far it is. */
 			onProgress: (progress: ImportProgress) => void;
 		}) => Promise<Result<HistoryImport>>;
+		/** Fetches threshold power and weight. */
 		importThresholds: () => Promise<Result<ThresholdImport>>;
 		/** The last background sync; absent hides the row. */
 		readSyncStatus?: () => Promise<Result<SyncStatus | null>>;
 	} = $props();
 
+	/** How the last sync went. */
 	let sync = $state<SyncStatus | null>(null);
 
+	/** The connected account; null when there is none. */
 	let connection = $state<IntervalsConnection | null>(null);
+	/** Whether the account has been read. */
 	let loaded = $state(false);
+	/** The key as it is being typed. */
 	let key = $state('');
+	/** True while an action runs. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** What happened, in words. */
 	let status = $state('');
+	/** Whether there is a connection to the internet. */
 	let online = $state(globalThis.navigator?.onLine !== false);
 
 	$effect(() => {
@@ -60,6 +77,7 @@
 		readSyncStatus?.().then((read) => {
 			if (read.ok) sync = read.value;
 		});
+		/** Ask the browser again whether there is a connection. */
 		const update = () => (online = navigator.onLine);
 		addEventListener('online', update);
 		addEventListener('offline', update);
@@ -69,6 +87,7 @@
 		};
 	});
 
+	/** Try the typed key; it is saved only when the website accepts it. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;
@@ -84,6 +103,7 @@
 		status = `Connected to Intervals.icu as ${result.value.athleteName ?? result.value.athleteId}.`;
 	}
 
+	/** Forget the key. */
 	async function unlink() {
 		busy = true;
 		error = status = '';
@@ -97,6 +117,7 @@
 		status = 'Disconnected. The key is gone from this browser; your activities stay.';
 	}
 
+	/** A moment in words. */
 	const formatTime = (at: number) => formatDateTime(at, 'day');
 </script>
 

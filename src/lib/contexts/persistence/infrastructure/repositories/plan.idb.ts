@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores the training plan and the reason for every change to it.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { AuditEntry, GoalWarningAuditEntry, PlanDto } from '../../../coaching/application/dto';
 import type { PlanRepository } from '../../../coaching/domain/ports';
@@ -133,10 +137,18 @@ export function planRepository(): PlanRepository {
 	};
 }
 
+/**
+ * Whether a change follows on the version of the plan that is stored; if not, someone else changed
+ * it in the meantime.
+ */
 function validRevision(plan: PlanDto, expectedRevision: number): boolean {
 	return plan.revision === expectedRevision || plan.revision === expectedRevision + 1;
 }
 
+/**
+ * Store a changed plan together with the reason for the change. Repeating the same change does
+ * nothing.
+ */
 async function saveRevision(
 	plan: PlanDto,
 	audit: AuditEntry,

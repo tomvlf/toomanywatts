@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "how far, how high and how long was this ride?".
+ */
+
 import type { Track } from '../../domain/model';
 import { rollup, type SegmentRollup } from '../../domain/services/rollup';
 
@@ -6,8 +10,11 @@ import { rollup, type SegmentRollup } from '../../domain/services/rollup';
 export type TrackTotals = Readonly<{
 	/** One rollup per stored segment, in order. */
 	segments: readonly SegmentRollup[];
+	/** Metres. */
 	distance: number;
+	/** Metres climbed. */
 	elevationGain: number;
+	/** Milliseconds of moving, without stops. */
 	movingTime: number;
 	/** False when no fix carried an altitude: the gain is then unknown, not zero. */
 	hasElevation: boolean;

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Thins out a path before it is drawn. Thousands of points would make a phone slow, and nobody can
+ * see the difference.
+ */
+
 import { processData as downsample } from 'downsample-lttb';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 

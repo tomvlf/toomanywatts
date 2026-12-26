@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Passes downloaded files on to the part of the app that imports activities.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { ImportSession } from '$lib/contexts/outdoor/application/dto';
 import type { ActivityImporter } from '../../domain/ports';

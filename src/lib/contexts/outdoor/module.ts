@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts GPS recording, routes and imports together for the rest of the app.
+ */
+
 import { StartOutdoorTracking } from './application/use-cases/StartOutdoorTracking';
 import { ImportGpxRoute } from './application/use-cases/ImportGpxRoute';
 import {

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "what is planned on Intervals.icu?" from the copy on this device.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import { plannedBetween, type PlannedWorkout } from '../../domain/planned';
 import type { ConnectionStore, PlannedStore } from '../../domain/ports';
@@ -7,10 +11,13 @@ export type { PlannedWorkout } from '../../domain/planned';
 
 /** The connected athlete's planned workouts in a stretch of days, with the copy's age. */
 export type PlannedView = Readonly<{
+	/** When the copy was made, in Unix milliseconds. */
 	fetchedAt: number;
 	/** The days the copy covers; days outside it are unknown, not empty. */
 	oldest: string;
+	/** The last day of the copy. */
 	newest: string;
+	/** The planned workouts. */
 	workouts: readonly PlannedWorkout[];
 }>;
 

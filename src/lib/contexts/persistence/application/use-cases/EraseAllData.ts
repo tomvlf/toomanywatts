@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Erases everything, but only after the athlete typed the word that confirms it.
+ */
+
 import { err } from '$lib/shared-kernel/types';
 import { eraseToken } from '../../domain/confirmation';
 import type { EraseStore } from '../../domain/ports';

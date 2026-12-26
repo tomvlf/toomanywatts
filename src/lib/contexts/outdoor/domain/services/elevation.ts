@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the heights from GPS usable. They jump up and down by metres; without smoothing a flat road
+ * would look like a row of hills.
+ */
 
 /** Tuning of the altitude filter, in squared metres so the defaults match GPS noise. */
 export interface ElevationTuning {

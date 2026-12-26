@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the athlete's activities from Intervals.icu to this device.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
@@ -24,20 +28,27 @@ import '../../domain/events';
 
 /** Live progress for the page: which window, and how far through its activities. */
 export type ImportProgress = Readonly<{
+	/** The first day of the stretch being read. */
 	oldest: Day;
+	/** The last day of the stretch being read. */
 	newest: Day;
 	/** Activities handled in this window so far, and how many it lists. */
 	done: number;
+	/** How many activities the stretch has. */
 	total: number;
+	/** How many were stored so far. */
 	imported: number;
 }>;
 
 /** The run's honest outcome: what was stored, what was not and why, and where it stopped. */
 export type HistoryImport = Readonly<{
+	/** How many were stored. */
 	imported: number;
 	/** Already stored locally (same start and sport): not stored twice. */
 	duplicates: number;
+	/** How many were left out because the app cannot use them. */
 	skipped: number;
+	/** How many could not be read or stored. */
 	failed: number;
 	/** One line per activity that was not imported, with its name and day. */
 	reasons: readonly string[];
@@ -48,7 +59,9 @@ export type HistoryImport = Readonly<{
 	/** Why the run stopped early; null when complete. Only a failure needs the athlete. */
 	stopped: Readonly<{ why: 'failure' | 'stop' | 'ride'; message: string }> | null;
 }>;
+/** Why a run stopped. */
 type Stop = NonNullable<HistoryImport['stopped']>;
+/** A stop because of an error, with its message. */
 const failure = (message: string): Stop => ({ why: 'failure', message });
 
 /**
@@ -62,12 +75,19 @@ const failure = (message: string): Stop => ({ why: 'failure', message });
  * All files of a run are one local import, finished however the run ends.
  */
 export const ImportHistory = (deps: {
+	/** Talks to Intervals.icu. */
 	gateway: IntervalsGateway;
+	/** Keeps the key. */
 	store: ConnectionStore;
+	/** Remembers how far the import got. */
 	state: ImportStateStore;
+	/** Stores an activity on this device. */
 	importer: ActivityImporter;
+	/** Announces the progress. */
 	bus: EventBus;
+	/** The current time. */
 	clock: Clock;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
 }) => {
 	let running = false;

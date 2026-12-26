@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Cuts a long history into stretches of a month, and remembers how far the import got.
+ */
+
 import { addDaysToCalendarDay as addDays } from '$lib/shared-kernel/calendar-core';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
@@ -14,6 +18,7 @@ export const WINDOW_DAYS = 31;
 /** A finished import looks this far back again next time, for activities that synced late. */
 export const RECHECK_DAYS = 7;
 
+/** What a calendar day looks like as text. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Whether a string is a real calendar day as `YYYY-MM-DD`. */

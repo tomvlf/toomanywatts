@@ -13,31 +13,48 @@
 		importHistory,
 		online
 	}: {
+		/** Asks how far the import got. */
 		readStatus: () => Promise<Result<ImportStatus | null>>;
+		/** Runs the import. */
 		importHistory: (input: {
+			/** The first day to import. */
 			from: string;
+			/** Stops the import when the athlete asks. */
 			signal: AbortSignal;
+			/** Hears how far it is. */
 			onProgress: (progress: ImportProgress) => void;
 		}) => Promise<Result<HistoryImport>>;
+		/** Whether there is a connection to the internet. */
 		online: boolean;
 	} = $props();
 
+	/** At least two digits. */
 	const pad = (n: number) => String(n).padStart(2, '0');
+	/** A date as the date field wants it. */
 	const dayOf = (date: Date) =>
 		`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	/** Today; no later day can be chosen. */
 	const today = dayOf(new Date());
 
+	/** The current moment. */
 	const now = new Date();
 	// The same calendar day one year back; 29 February falls back to 1 March.
 	const yearAgo = dayOf(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()));
 
+	/** How far earlier imports got. */
 	let status = $state<ImportStatus | null>(null);
+	/** The chosen first day. */
 	let from = $state(yearAgo);
+	/** The way to stop the running import; null when none runs. */
 	let running = $state<AbortController | null>(null);
+	/** How far the running import is. */
 	let progress = $state<ImportProgress | null>(null);
+	/** The result of the last run. */
 	let outcome = $state<HistoryImport | null>(null);
+	/** What went wrong, in words. */
 	let error = $state('');
 
+	/** Read again how far the import got. */
 	async function refresh() {
 		const read = await readStatus();
 		if (!read.ok) error = read.error;
@@ -50,6 +67,7 @@
 		refresh();
 	});
 
+	/** Start, or continue, the import from the chosen day. */
 	async function start() {
 		const controller = new AbortController();
 		running = controller;
@@ -67,6 +85,7 @@
 		await refresh();
 	}
 
+	/** The result in words. */
 	const counts = (run: HistoryImport) =>
 		`${run.imported} imported, ${run.duplicates} already here, ${run.skipped} skipped, ${run.failed} failed`;
 </script>

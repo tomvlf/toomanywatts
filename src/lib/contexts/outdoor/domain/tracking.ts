@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns raw positions into a believable track: jumps are left out, heights are smoothed and
+ * standing still is noticed.
+ */
+
 import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { GeoFix, TrackPoint } from './model';
@@ -9,8 +14,11 @@ import type { SegmentRollup } from './services/rollup';
 
 /** GPS fixes to turn into track points for one sport. */
 export type TrackRequest = {
+	/** The sport, which decides what speed is believable. */
 	sport: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
+	/** The new positions, oldest first. */
 	fixes: readonly GeoFix[];
 	/** Set for the first fixes after a pause: never join them to the ones before it. */
 	restart?: boolean;
@@ -20,6 +28,7 @@ export type TrackBatch = Readonly<{ points: readonly TrackPoint[]; rollup: Segme
 
 /** Plausible top speed per sport in m/s; unfamiliar sports get a generous physical limit. */
 const GATE_MPS: Record<string, number> = { ride: 22, run: 8 };
+/** The highest believable speed, in m/s, for a sport that is not listed. */
 const UNKNOWN_SPORT_GATE_MPS = 35;
 /**
  * The longest time between two fixes that still counts as one line. A phone that saves power

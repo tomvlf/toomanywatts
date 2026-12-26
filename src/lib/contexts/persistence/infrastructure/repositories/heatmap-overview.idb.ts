@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores the prepared heatmap, so the page can open quickly.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type { HeatmapOverviewRepository } from '../../../analysis/domain/ports';
 import { heatmapDetailId, heatmapOverviewId } from '../../../analysis/domain/ports';
@@ -6,6 +10,7 @@ import { withTrainingDB } from '../db';
 import { storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
 
+/** The drawer it is kept in. */
 const store = 'analysis.heatmapMaps';
 
 /** Heatmap overviews and their street detail in the shared training database, kept on this device only. */

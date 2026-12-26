@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores planned routes.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { Route, StoredRoute } from '../../domain/model';

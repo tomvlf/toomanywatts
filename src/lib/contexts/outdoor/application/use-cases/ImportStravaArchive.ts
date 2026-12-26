@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Imports activities from a Strava archive or a single file. It works in small batches, so even ten
+ * years of rides fit in a phone's memory.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
@@ -15,20 +20,26 @@ import '../../domain/events';
  * file's title and kind come from its source (an Intervals.icu activity) and win over its own.
  */
 export type ImportSource =
+	/** An archive with many activities. */
 	| Readonly<{ zip: Blob }>
 	| Readonly<{
+			/** One activity file. */
 			file: { name: string; bytes: Uint8Array; title?: string; kind?: ActivityKind };
 	  }>;
 
 /** Honest import outcome; every refused entry keeps its filename and reason. */
 export type ImportSummary = {
+	/** How many were stored. */
 	imported: number;
 	/** Stored before, detected by (startedAt, sport); a subset of the skipped count. */
 	duplicates: number;
+	/** How many were left out, duplicates included. */
 	skipped: number;
+	/** How many could not be read or stored. */
 	failed: number;
 	/** How many of the failed ones were readable but could not be stored; none when absent. */
 	unsaved?: number;
+	/** Why, one line per activity. */
 	reasons: readonly { filename: string | null; reason: string }[];
 };
 
@@ -62,21 +73,32 @@ function fromSource(
 
 /** A stored activity's 20-minute best (null without one), reported with ImportFinished. */
 type ImportedEffort = {
+	/** The stored activity. */
 	recordingId: ID;
+	/** Its sport. */
 	sport: ImportedActivity['sport'];
+	/** Its start, in Unix milliseconds. */
 	startedAt: number;
+	/** The best average power over 20 minutes. */
 	twentyMinuteWatts: number | null;
 };
 
 /** One entry's outcome in manifest order; a stored-ready one is filled in once saved. */
 type Outcome =
+	/** It was stored. */
 	| { kind: 'imported'; track?: ID; effort?: ImportedEffort }
+	/** It was not, with the reason. */
 	| { kind: 'duplicate' | 'skipped' | 'failed'; filename: string | null; reason: string };
 
+/** What an import needs. */
 type ImportDeps = Readonly<{
+	/** Reads the files. */
 	importer: StravaImporter;
+	/** Stores the activities. */
 	store: ImportedActivityStore;
+	/** Announces the progress. */
 	bus: EventBus;
+	/** Makes a new unique name. */
 	newId: () => ID;
 }>;
 
@@ -171,13 +193,19 @@ export const ImportStravaArchive = (deps: ImportDeps) => {
 	};
 };
 
+/** What the run wants to hear about each source. */
 type SessionHooks = Readonly<{
 	/** Storing began for this source with this many entries. */
 	begin(total: number): void;
+	/** So many entries are finished. */
 	progress(count: { done: number }): void;
+	/** The source is finished, with this result. */
 	counted(summary: ImportSummary): void;
 }>;
 
+/**
+ * Import one source: check each activity against what is stored, store it and count what happened.
+ */
 async function importSource(
 	deps: ImportDeps,
 	source: ImportSource,
@@ -191,9 +219,11 @@ async function importSource(
 	let failed = 0;
 	let unsaved = 0;
 	let total: number | null = null;
+	/** Why activities were not stored. */
 	const reasons: { filename: string | null; reason: string }[] = [];
 	/** Titles and kinds for activities stored before without them, such as by an older version. */
 	const earlier: EarlierDetails[] = [];
+	/** Announce once how many entries there are. */
 	const begin = (count: number) => {
 		if (total !== null) return;
 		total = count;
@@ -210,9 +240,11 @@ async function importSource(
 		return alone;
 	};
 
+	/** Store one batch, and note the outcome of each entry. */
 	const store = async (entries: readonly ImportEntry[], count: number) => {
 		begin(count);
 		const outcomes: Outcome[] = [];
+		/** New activities of this batch that still have to be stored. */
 		const pending: { at: number; identity: string; filename: string; bundle: ImportedBundle }[] =
 			[];
 		for (const entry of entries) {

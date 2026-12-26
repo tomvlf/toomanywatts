@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The panel of Settings that shows how much room the data takes.
+-->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
@@ -6,10 +10,13 @@
 	import type { GetStorageQuota } from '../application/use-cases/GetStorageQuota';
 	import { bytes } from './bytes';
 
+	/** What the page gives this component. */
 	let { getQuota }: { getQuota: ReturnType<typeof GetStorageQuota> } = $props();
+	/** The answer; undefined until it is read. */
 	let quota = $state<StorageQuota>();
 	// A passive read and an explicit persistence request have different progress messages.
 	let pending = $state<'read' | 'request' | null>('read');
+	/** What went wrong, in words. */
 	let error = $state('');
 
 	/**

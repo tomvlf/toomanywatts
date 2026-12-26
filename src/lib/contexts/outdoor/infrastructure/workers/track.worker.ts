@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that smooths and measures positions during a ride.
+ */
+
 import { tracker, type TrackRequest } from '../../domain/tracking';
 import { segmentRollup, type SegmentRollup } from '../../domain/services/rollup';
 import type { GeoFix, TrackPoint } from '../../domain/model';
@@ -8,7 +12,9 @@ const processBatch = tracker();
 /** Downsample to at most one fix per 900 ms; the browser watch is already near 1 Hz. */
 const MIN_FIX_SPACING_MS = 900;
 
+/** The last position that was used; the first one after it comes about a second later. */
 let lastKept: GeoFix | undefined;
+/** The totals of the current stretch. */
 let segment = segmentRollup();
 
 /** Accumulate the current segment's measured totals; a split restarts the segment. */

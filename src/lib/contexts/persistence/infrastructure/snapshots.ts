@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes, lists, deletes and restores recovery copies on this device.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import {
 	snapshotsStore,

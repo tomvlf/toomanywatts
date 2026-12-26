@@ -15,17 +15,27 @@
 		readStatus,
 		upload
 	}: {
+		/** The activity on screen. */
 		activityId: string;
+		/** Asks which account is connected. */
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
+		/** Asks whether the activity was sent before. */
 		readStatus: (id: string) => Promise<Result<UploadRecord | null>>;
+		/** Sends it. */
 		upload: (id: string) => Promise<Result<UploadOutcome>>;
 	} = $props();
 
+	/** Whether an account is connected. */
 	let connected = $state(false);
+	/** When it was sent; null when it was not. */
 	let uploaded = $state<UploadRecord | null>(null);
+	/** True while sending. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** What happened, in words. */
 	let status = $state('');
+	/** Whether there is a connection to the internet. */
 	let online = $state(globalThis.navigator?.onLine !== false);
 
 	$effect(() => {
@@ -35,6 +45,7 @@
 			connected = connection.ok && connection.value !== null;
 			uploaded = record.ok ? record.value : null;
 		});
+		/** Ask the browser again whether there is a connection. */
 		const update = () => (online = navigator.onLine);
 		addEventListener('online', update);
 		addEventListener('offline', update);
@@ -44,6 +55,7 @@
 		};
 	});
 
+	/** Send the activity and show the answer. */
 	async function send() {
 		busy = true;
 		error = status = '';

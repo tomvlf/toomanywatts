@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the app knows about the athlete's account at Intervals.icu.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 
 /**
@@ -27,8 +31,11 @@ export type IntervalsAthlete = Readonly<{ id: string; name: string | null }>;
 
 /** What the app may show about the link: never the key itself. */
 export type IntervalsConnection = Readonly<{
+	/** The account's number there. */
 	athleteId: string;
+	/** The athlete's name there; null when it has none. */
 	athleteName: string | null;
+	/** When the key was saved, in Unix milliseconds. */
 	connectedAt: number;
 	/** The key's last four characters, so the athlete can tell keys apart. */
 	keyHint: string;
@@ -51,9 +58,12 @@ export const keyHint = (key: string): string => key.slice(-4);
 
 /** One local activity this browser uploaded, for the athlete the upload went to. */
 export type UploadRecord = Readonly<{
+	/** The activity on this device. */
 	activityId: ID;
+	/** The account it was sent to. */
 	athleteId: string;
 	/** Null when Intervals.icu reported the file as one it already had. */
 	remoteId: string | null;
+	/** When, in Unix milliseconds. */
 	uploadedAt: number;
 }>;

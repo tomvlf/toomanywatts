@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes a recovery copy on this device when the athlete asks for one.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { Clock, SnapshotStore } from '../../domain/ports';
 

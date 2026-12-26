@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores finished rides.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
@@ -10,6 +14,7 @@ import { withStorageWrite } from '../write-lock';
 import { keepSummaries } from '../digests';
 import { splitRecording } from '../../domain/samples';
 
+/** A finished ride. */
 type RideSession = Parameters<RideSessionRepository['save']>[0];
 
 /**
@@ -17,7 +22,9 @@ type RideSession = Parameters<RideSessionRepository['save']>[0];
  * Bundled recordings and optional tracks must commit with the immutable session.
  */
 export function rideSessionRepository(activity?: {
+	/** The analysed activity of the ride. */
 	recording: Recording;
+	/** Its GPS track; missing for an indoor ride. */
 	track?: TrackRow;
 }): RideSessionRepository {
 	return {

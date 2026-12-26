@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the app needs from storage. Real code talks to the browser's database; tests use a simple
+ * list in memory.
+ */
+
 import type { Reader, Result } from '$lib/shared-kernel/types';
 import type {
 	BackupExport,
@@ -58,7 +63,9 @@ export interface StorageQuotaPort {
  * Production: `repositories/persist-request.local.ts` (localStorage `tmw.storage.persist`).
  */
 export interface PersistRequestLog {
+	/** The last request; null when there was none. */
 	read(): Result<PersistRequest | null>;
+	/** Remember a request. */
 	write(request: PersistRequest): Result<void>;
 }
 

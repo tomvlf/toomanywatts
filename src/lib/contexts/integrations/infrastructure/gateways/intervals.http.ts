@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The only place in the app that talks to the website of Intervals.icu.
+ */
+
 import { KEY_REFUSED } from '../../domain/sync';
 import { err, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection } from '../../domain/model';
@@ -21,10 +25,12 @@ export const REQUEST_TIMEOUT_MS = 60_000;
 /** Only what the import reads, so a month of activities stays a small reply. */
 export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
 
+/** Sends a request and waits for the answer. */
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 /** The network calls the gateway makes, replaceable in tests. */
 export type HttpDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
 
+/** The real browser. Tests use a stand-in. */
 const browser: HttpDeps = {
 	fetch: (url, init) => globalThis.fetch(url, init),
 	online: () => globalThis.navigator?.onLine !== false

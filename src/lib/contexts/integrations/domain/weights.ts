@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Chooses which of many years of weighings are worth keeping.
+ */
+
 import { addDays, type Day } from './history';
 
 /** How many years of weights to fetch, one request a year. */
 export const WEIGHT_YEARS = 10;
 /** Weights are kept at most this often: daily ups and downs are water, not training. */
 export const WEIGHT_STEP_DAYS = 7;
+/** Days in one request. */
 const YEAR_DAYS = 365;
 
 /** A day on the scales. */

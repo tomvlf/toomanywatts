@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves a backup file and reads one back.
+ */
+
 import { fileOpen, fileSave } from 'browser-fs-access';
 import type { IDBPObjectStore, StoreNames } from 'idb';
 import { err, ok } from '$lib/shared-kernel/types';
@@ -87,6 +91,7 @@ export function browserBackupStore({
 	decode = (input) => restoreInWorker({ operation: 'decode', input }),
 	capture = captureSnapshot
 }: {
+	/** Opens the database. */
 	open?: typeof openTrainingDB;
 	/** Separate backup serialization from file I/O so a codec failure cannot trigger a download. */
 	openEncoder?: OpenBackupEncoder;
@@ -99,6 +104,7 @@ export function browserBackupStore({
 	choose?: () => Promise<File>;
 	/** Validate the whole file before its rows can reach the database replacement step. */
 	decode?: (file: Blob) => Promise<RestoreSource>;
+	/** Makes the recovery copy of the data that is about to be replaced. */
 	capture?: typeof captureSnapshot;
 } = {}): BackupStore {
 	return {

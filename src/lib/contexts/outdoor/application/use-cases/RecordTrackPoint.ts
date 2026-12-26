@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Collects positions during a ride.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { GeoFix, TrackPoint, TrackSegment } from '../../domain/model';
@@ -16,9 +20,13 @@ export const RECORD_BATCH_FIXES = 5;
  * open segment, and a marked teleport split closes it. Nothing is persisted here.
  */
 export const RecordTrackPoint = (deps: {
+	/** Smooths and measures the positions. */
 	processor: TrackProcessor;
+	/** The sport, which decides what counts as standing still. */
 	sport: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
+	/** How many positions go together. */
 	batchSize?: number;
 }): TrackRecorder => {
 	const cap = deps.batchSize ?? RECORD_BATCH_FIXES;

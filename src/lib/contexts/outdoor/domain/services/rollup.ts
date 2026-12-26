@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adds up distance, climbed metres and moving time.
+ */
+
 import type { TrackPoint } from '../model';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 

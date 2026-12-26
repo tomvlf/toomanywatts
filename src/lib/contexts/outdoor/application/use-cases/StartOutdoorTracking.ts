@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Starts a GPS recording, only after the athlete asked for it.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ClockPort } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
@@ -14,8 +18,11 @@ import '../../domain/events';
 
 /** Start options: one track per explicit user action; GPS permission is requested here. */
 export type StartInput = {
+	/** The unique name the track gets. */
 	id: string;
+	/** The sport. */
 	sport: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
 	/** High accuracy costs battery; pass it only while navigating or recording a ride. */
 	highAccuracy?: boolean;
@@ -45,10 +52,15 @@ export type StartInput = {
  */
 export const StartOutdoorTracking =
 	(deps: {
+		/** Asks the phone where it is. */
 		gateway: LocationGateway;
+		/** Smooths and measures the positions. */
 		processor: TrackProcessor;
+		/** Stores the track. */
 		tracks: TrackRepository;
+		/** The current time. */
 		clock: ClockPort;
+		/** Announces what happened. */
 		bus: EventBus;
 	}) =>
 	async (input: StartInput): Promise<Result<TrackingSession>> => {

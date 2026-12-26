@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets a worker make the FIT file, so the screen keeps responding.
+ */
+
 import { err, type Result } from '$lib/shared-kernel/types';
 import { FIT_SPORT_CODES } from '$lib/formats/fit-sports';
 import type { FitEncoder } from '../../domain/ports';
 
+/** The part of a worker this file uses. */
 type EncoderWorker = Pick<Worker, 'postMessage' | 'terminate'> & {
+	/** Gets the finished file. */
 	onmessage: ((event: MessageEvent<Result<Uint8Array<ArrayBuffer>>>) => void) | null;
+	/** Hears that the worker failed. */
 	onerror: ((event: ErrorEvent) => void) | null;
 };
 
+/** Start the worker. */
 const spawn = (): EncoderWorker =>
 	new Worker(new URL('../workers/fit.codec.worker.ts', import.meta.url), { type: 'module' });
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Passes positions to a worker during a ride.
+ */
+
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { TrackBatch, TrackRequest } from '../../domain/tracking';
 import type { TrackProcessor } from '../../domain/ports';

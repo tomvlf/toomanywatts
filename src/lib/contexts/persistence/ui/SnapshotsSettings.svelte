@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The panel of Settings with the recovery copies.
+-->
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { onMount, tick } from 'svelte';
@@ -9,26 +13,37 @@
 	import type { ListSnapshots } from '../application/use-cases/ListSnapshots';
 	import type { RestoreSnapshot } from '../application/use-cases/RestoreSnapshot';
 
+	/** What the page gives this component. */
 	let {
 		createSnapshot,
 		deleteSnapshot,
 		listSnapshots,
 		restoreSnapshot
 	}: {
+		/** Makes a copy. */
 		createSnapshot: ReturnType<typeof CreateSnapshot>;
+		/** Deletes a copy. */
 		deleteSnapshot: ReturnType<typeof DeleteSnapshot>;
+		/** Lists the copies. */
 		listSnapshots: ReturnType<typeof ListSnapshots>;
+		/** Puts a copy back. */
 		restoreSnapshot: ReturnType<typeof RestoreSnapshot>;
 	} = $props();
+	/** True while an action runs; the buttons are then off. */
 	let busy = $state(false);
+	/** The button "Create" on screen. */
 	let createButton: HTMLButtonElement;
+	/** The field for the typed word on screen. */
 	let confirmInput = $state<HTMLInputElement>();
 	// Hold only the displayed metadata; the store re-reads and verifies the copy by ID.
 	let selected = $state<SnapshotInfo>();
+	/** The word the athlete typed. */
 	let confirmation = $state('');
 	// Undefined means not yet loaded, distinct from a successful empty history.
 	let snapshots = $state<SnapshotInfo[]>();
+	/** What happened, in words. */
 	let status = $state('');
+	/** What went wrong, in words. */
 	let error = $state('');
 
 	/** Reload history on mount or after a write and dismiss selections lost to deletion or pruning. */

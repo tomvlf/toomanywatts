@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Clears what older versions of the heatmap left behind.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type { HeatmapOverviewRepository } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';

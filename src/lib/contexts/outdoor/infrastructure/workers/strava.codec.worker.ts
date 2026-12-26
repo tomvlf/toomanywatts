@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that reads activity files and archives.
+ */
+
 import {
 	MAX_NAME_LENGTH,
 	decodeStravaFile,
@@ -25,6 +29,7 @@ export const BATCH_LIMITS: BatchLimits = Object.freeze({ entries: 20, points: 10
 
 /** One import request: a bulk export archive or a single activity file. */
 export type StravaRequest =
+	/** The chosen file, with other limits in tests. */
 	{ zip: Blob; limits?: BatchLimits } | { file: { name: string; bytes: Uint8Array } };
 
 /** Only workers have it, so the DOM types leave it out. */
@@ -115,13 +120,19 @@ function throttledProgress(post: (reply: StravaReply) => void) {
 
 /** An archive being decoded: where it stopped, and how to report. */
 type Job = {
+	/** The activities that still have to be read. */
 	rows: Iterator<StravaArchiveEntry>;
+	/** How many there are. */
 	total: number;
+	/** How many are finished. */
 	done: number;
+	/** How large a batch may be. */
 	limits: BatchLimits;
+	/** Hears how far it is. */
 	progress: (done: number, total: number) => void;
 };
 
+/** The archive being read; null when there is none. */
 let job: Job | null = null;
 
 /**
@@ -189,6 +200,7 @@ function start(request: StravaRequest, post: (reply: StravaReply) => void) {
 }
 
 self.onmessage = ({ data }: MessageEvent<StravaRequest | StravaAck>) => {
+	/** Send an answer to the page. */
 	const post = (reply: StravaReply) => self.postMessage(reply);
 	if ('next' in data) {
 		if (job) pump(job, post);

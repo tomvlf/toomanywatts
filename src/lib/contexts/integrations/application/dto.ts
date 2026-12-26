@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What pages may know about the link with Intervals.icu.
+ */
+
 export type { IntervalsConnection, UploadRecord } from '../domain/model';
 export type { UploadOutcome } from './use-cases/UploadActivity';
 export type { HistoryImport, ImportProgress } from './use-cases/ImportHistory';

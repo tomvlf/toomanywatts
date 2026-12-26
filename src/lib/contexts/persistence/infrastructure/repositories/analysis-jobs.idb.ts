@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores what still has to be analysed, and the results.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type {
 	AnalysisJobRepository,
@@ -11,6 +15,7 @@ import { keepSummaries } from '../digests';
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
+/** All jobs, read once for everyone who asks. */
 const listJobs = sharedRows('analysis.jobs', () =>
 	withTrainingDB((db) => db.getAll('analysis.jobs'))
 );

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Writes a size in words, such as "12 MB".
+ */
+
 import { formatNumber } from '$lib/shared-kernel/format';
 /** Format a size in decimal units; an unknown size reads `--`, never zero. */
 export function bytes(value: number | null): string {

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the athlete's current threshold power and weight from Intervals.icu.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { addDays, localDay } from '../../domain/history';
 import { thresholdUpdates, type ThresholdChange } from '../../domain/thresholds';
@@ -26,11 +30,17 @@ export type ThresholdImport = Readonly<{ ftp: ThresholdChange; weight: Threshold
  */
 export const ImportThresholds =
 	(deps: {
+		/** Talks to Intervals.icu. */
 		gateway: IntervalsGateway;
+		/** Keeps the key. */
 		store: ConnectionStore;
+		/** Reads and stores the thresholds on this device. */
 		thresholds: RideThresholds;
+		/** Remembers the last value seen there, to notice a change. */
 		remoteFtp: RemoteFtpStore;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
 	async (): Promise<Result<ThresholdImport>> => {

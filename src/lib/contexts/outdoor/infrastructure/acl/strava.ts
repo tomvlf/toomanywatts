@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets a worker read activity files and archives, so the screen keeps responding.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ImportEntry } from '../../domain/model';
 import type { DecodeProgress, ImportBatchSink, StravaImporter } from '../../domain/ports';
@@ -9,13 +13,19 @@ import type { StravaAck, StravaReply, StravaRequest } from '../workers/strava.co
  * batches (each acknowledged), then one final Result after which it terminates.
  */
 type CodecWorker = {
+	/** Gets progress, batches and the final answer. */
 	onmessage: ((event: MessageEvent<StravaReply>) => void) | null;
+	/** Hears that the worker failed. */
 	onerror: ((event: ErrorEvent) => void) | null;
+	/** Hears that an answer could not be read. */
 	onmessageerror: ((event: MessageEvent) => void) | null;
+	/** Hand over the file, or ask for the next batch. */
 	postMessage(message: StravaRequest | StravaAck): void;
+	/** Stop the worker. */
 	terminate(): void;
 };
 
+/** Start the worker. */
 const spawnCodecWorker = (): CodecWorker =>
 	new Worker(new URL('../workers/strava.codec.worker.ts', import.meta.url), { type: 'module' });
 

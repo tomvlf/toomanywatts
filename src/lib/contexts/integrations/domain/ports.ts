@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What this part needs from the outside: the website itself, and places on this device to remember
+ * things. Tests use the simple stand-ins at the end.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -16,9 +21,13 @@ export type Clock = ClockPort;
 
 /** One file for Intervals.icu, with the name and external ID it should carry. */
 export type UploadFile = Readonly<{
+	/** The name of the file. */
 	filename: string;
+	/** The file itself. */
 	bytes: Uint8Array<ArrayBuffer>;
+	/** The title it gets there. */
 	name: string;
+	/** The name by which the website recognises the same activity. */
 	externalId: string;
 }>;
 
@@ -28,7 +37,9 @@ export type UploadFile = Readonly<{
  * next request may work or not.
  */
 export type ItemResult<T> =
+	/** It worked. */
 	| Readonly<{ ok: true; value: T }>
+	/** It did not, with the reason and what it applies to. */
 	| Readonly<{ ok: false; error: string; scope?: 'activity' | 'server' }>;
 
 /** Intervals.icu's answer to an upload: `created` is false when it already had the file. */
@@ -41,6 +52,7 @@ export type UploadReceipt = Readonly<{ remoteId: string | null; created: boolean
 export interface IntervalsGateway {
 	/** The athlete the key belongs to; also proves the key works. */
 	athlete(key: string): Promise<Result<IntervalsAthlete>>;
+	/** Send one activity. */
 	upload(connection: StoredConnection, file: UploadFile): Promise<ItemResult<UploadReceipt>>;
 	/** Activities that started between two local days, both inclusive. */
 	activities(
@@ -119,14 +131,19 @@ export interface PastWeights {
 
 /** Which connection already brought in its older weights, beside the link in localStorage. */
 export interface WeightImportStore {
+	/** The last import of weights; null when there was none. */
 	read(): Result<WeightImport | null>;
+	/** Remember an import. */
 	write(done: WeightImport): Result<void>;
 }
 
 /** The cycling FTP last seen on Intervals.icu, beside the link in localStorage. */
 export type RemoteFtp = Readonly<{ athleteId: string; watts: number }>;
+/** Remembers the last threshold power seen on the website. */
 export interface RemoteFtpStore {
+	/** The last one seen. */
 	read(): Result<RemoteFtp | null>;
+	/** Remember a new one. */
 	write(seen: RemoteFtp): Result<void>;
 }
 
@@ -168,7 +185,9 @@ export function memoryPastWeights() {
 
 /** The last fetched Intervals.icu calendar stretch, in localStorage beside the link. */
 export interface PlannedStore {
+	/** The copy on this device; null when there is none. */
 	read(): Result<PlannedCalendar | null>;
+	/** Replace the copy. */
 	write(calendar: PlannedCalendar): Result<void>;
 }
 
@@ -184,18 +203,25 @@ export interface RideThresholds {
 
 /** Import progress beside the link, in localStorage; one state per athlete. */
 export interface ImportStateStore {
+	/** How far the import got. */
 	read(): Result<ImportState | null>;
+	/** Remember how far it got. */
 	write(state: ImportState): Result<void>;
 }
 
 /** What storing one downloaded file did, in the local importer's own counts. */
 export type FileImport = Readonly<{
+	/** How many were stored. */
 	imported: number;
+	/** How many were here already. */
 	duplicates: number;
+	/** How many were left out because the app cannot use them. */
 	skipped: number;
+	/** How many failed. */
 	failed: number;
 	/** How many of the failed ones were readable but could not be stored; none when absent. */
 	unsaved?: number;
+	/** The reasons, one line each. */
 	reasons: readonly string[];
 }>;
 
@@ -217,19 +243,25 @@ export interface ActivityImporter {
 
 /** The link and its key in this browser only: never in IndexedDB or backups. */
 export interface ConnectionStore {
+	/** The saved key and account; null when there is none. */
 	read(): Result<StoredConnection | null>;
+	/** Save a key and account. */
 	write(connection: StoredConnection): Result<void>;
+	/** Forget them. */
 	clear(): Result<void>;
 }
 
 /** Which local activities this browser uploaded, kept beside the connection. */
 export interface UploadLedger {
+	/** Everything sent so far. */
 	list(): Result<readonly UploadRecord[]>;
+	/** Remember one that was sent. */
 	record(upload: UploadRecord): Result<void>;
 }
 
 /** One local activity's samples and positions; null when no such activity is stored. */
 export interface UploadSourceReader {
+	/** Read one activity. */
 	get(activityId: ID): Promise<Result<UploadSource | null>>;
 }
 
@@ -237,12 +269,15 @@ export interface UploadSourceReader {
 export interface FitEncoder {
 	/** The sports the FIT file can carry; an upload of any other one is refused up front. */
 	readonly sports: readonly SportId[];
+	/** Turn an activity into the bytes of a FIT file. */
 	encode(activity: FitActivity): Promise<Result<Uint8Array<ArrayBuffer>>>;
 }
 
 /** The last background sync beside the link in localStorage; outside backups. */
 export interface SyncStatusStore {
+	/** How the last sync went; null when there was none. */
 	read(): Result<SyncStatus | null>;
+	/** Remember how it went. */
 	write(status: SyncStatus): Result<void>;
 }
 
@@ -251,6 +286,7 @@ export interface SyncStatusStore {
  * started at or after `since`, oldest first. Imports never go back to Intervals.icu.
  */
 export interface UploadCandidates {
+	/** The activities recorded since a moment. */
 	list(since: number): Promise<Result<readonly ID[]>>;
 }
 
@@ -402,17 +438,23 @@ export const fakeFitEncoder: FitEncoder = {
 /** Answer with fixed results and record every call, without any network. */
 export function scriptedIntervalsGateway(
 	answers: {
+		/** The answer about the account. */
 		athlete?: Result<IntervalsAthlete>;
+		/** The answer to an upload. */
 		upload?: Result<UploadReceipt>;
 		/** Listed activities; a window gets those whose local start day falls inside it. */
 		activities?: Result<readonly RemoteActivity[]>;
 		/** FIT bytes per activity ID; a missing one answers with an error. */
 		files?: Readonly<Record<string, ItemResult<Uint8Array<ArrayBuffer>>>>;
+		/** The answer about planned workouts. */
 		planned?: Result<readonly PlannedWorkout[]>;
+		/** The answer about threshold power. */
 		ftp?: Result<number | null>;
+		/** The answer about the newest weight. */
 		weight?: Result<Readonly<{ day: Day; kg: number }> | null>;
 		/** Weighings; a request gets those between its days. */
 		weights?: Result<readonly Weighing[]>;
+		/** The answer about sleep and heart rate. */
 		wellness?: Result<readonly RemoteWellness[]>;
 	} = {}
 ) {

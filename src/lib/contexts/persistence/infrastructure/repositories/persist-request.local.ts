@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers whether the browser was asked to keep the data, and what it said.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { PersistRequestLog } from '../../domain/ports';
 
 /** The localStorage key that holds the last persistent-storage request. */
 export const PERSIST_REQUEST_KEY = 'tmw.storage.persist';
+/** The two things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */

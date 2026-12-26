@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Sleep, resting heart rate and heart rate variability from Intervals.icu.
+ */
+
 import { addDays, type Day } from './history';
 
 /** How far back the first wellness sync reaches. */
@@ -11,10 +15,15 @@ export const WELLNESS_DAYS = 60;
  * documented, so a reading could flip its meaning.
  */
 export type RemoteWellness = Readonly<{
+	/** The day of waking up. */
 	day: Day;
+	/** Heartbeats per minute at rest. */
 	restingHr: number | null;
+	/** Heart rate variability: how much the time between heartbeats varies, in milliseconds. */
 	hrv: number | null;
+	/** Seconds asleep. */
 	sleepSeconds: number | null;
+	/** The website's own judgement of the night. */
 	sleepScore: number | null;
 }>;
 

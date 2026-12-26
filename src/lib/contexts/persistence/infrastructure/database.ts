@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lends single drawers of the database to the parts of the app that own them.
+ */
+
 import type { DatabasePort, RecordStorePort } from '../domain/ports';
 import type { Workout } from '../../workouts/application/dto';
 import { withTrainingDB } from './db';

@@ -1,27 +1,42 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out which thresholds and weights from Intervals.icu are new here.
+ */
+
 import type { Day } from './history';
 
 /** One dated cycling calibration as Analysis keeps it; null says nothing about that value. */
 export type DatedThreshold = Readonly<{
+	/** The day they apply from. */
 	day: Day;
+	/** The power the athlete can hold for about an hour, in watts. */
 	ftp: number | null;
+	/** The pace the athlete can hold for about an hour, in seconds per kilometre. */
 	paceSeconds: number | null;
+	/** The heart rate at that effort. */
 	hr: number | null;
+	/** The athlete's weight in kilos. */
 	weightKg: number | null;
 }>;
 
 /** What Intervals.icu reports now: cycling FTP, and the newest weighed day. */
 export type RemoteThresholds = Readonly<{
+	/** Threshold power there; null when none is set. */
 	ftp: number | null;
+	/** The newest weight there; null when there is none. */
 	weight: Readonly<{ day: Day; kg: number }> | null;
 }>;
 
 /** What one value's update did: saved as of a day, already in effect, or absent remotely. */
 export type ThresholdChange =
+	/** It was new and has been saved. */
 	| Readonly<{ kind: 'saved'; value: number; day: Day }>
+	/** It was already the same here. */
 	| Readonly<{ kind: 'unchanged'; value: number }>
+	/** The website has no value. */
 	| Readonly<{ kind: 'missing' }>;
 
+/** A weight with one decimal. */
 const roundWeight = (kg: number) => Math.round(kg * 10) / 10;
 
 /** The newest value at or before a day, from entries in any order. */

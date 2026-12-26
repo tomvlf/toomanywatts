@@ -1,22 +1,33 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Backups panel of Settings.
+-->
 <script lang="ts">
 	import { restoreToken } from '../application/dto';
 	import type { ExportBackup } from '../application/use-cases/ExportBackup';
 	import type { ImportBackup } from '../application/use-cases/ImportBackup';
 
+	/** What the page gives this component. */
 	let {
 		exportBackup,
 		importBackup,
 		onRestored
 	}: {
+		/** Saves a backup file. */
 		exportBackup: ReturnType<typeof ExportBackup>;
+		/** Restores one. */
 		importBackup: ReturnType<typeof ImportBackup>;
+		/** Runs after a restore, so the page can read everything again. */
 		onRestored: () => void;
 	} = $props();
 	// Both file actions share one busy state so a second picker cannot open mid-operation.
 	let busy = $state(false);
+	/** The word the athlete typed. */
 	let confirmation = $state('');
+	/** What happened, in words. */
 	let status = $state('');
+	/** What went wrong, in words. */
 	let error = $state('');
 
 	/** Start export on the user gesture; a download start is not confirmation of a saved file. */

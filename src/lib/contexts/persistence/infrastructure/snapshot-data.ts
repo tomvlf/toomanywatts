@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes recovery copies and throws the oldest away.
+ */
+
 import type { IDBPDatabase, IDBPObjectStore, StoreNames } from 'idb';
 import {
 	aggregateStores,
@@ -12,6 +16,7 @@ import type { BackupEncoder, EncodedBackup, OpenBackupEncoder } from '../domain/
 import { backupEncoderInWorker } from './codec';
 import type { Schema } from './db';
 
+/** The drawer with the recovery copies. */
 type SnapshotObjectStore = Pick<
 	IDBPObjectStore<
 		Schema,
@@ -24,6 +29,7 @@ type SnapshotObjectStore = Pick<
 
 /** Longest a batch of rows may take to read and hand over, well inside one 50 ms task. */
 const BATCH_MS = 15;
+/** At most this many rows at once. */
 const LARGEST_BATCH = 256;
 
 /**

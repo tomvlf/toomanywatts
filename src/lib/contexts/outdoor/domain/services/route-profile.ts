@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the hills of a route, so that an indoor trainer can imitate them.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import {
 	resampleProfile,
@@ -12,9 +16,13 @@ export type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 
 /** A route as an indoor trainer rides it: distance-indexed altitude and smoothed grade. */
 export type RouteProfile = Readonly<{
+	/** The route. */
 	routeId: ID;
+	/** Its name; null when it has none. */
 	name: string | null;
+	/** Length in metres. */
 	lengthM: number;
+	/** Height and steepness every ten metres. */
 	points: readonly ProfilePoint[];
 }>;
 

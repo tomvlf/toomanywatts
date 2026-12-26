@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What this part needs from the outside: the phone's position, storage and workers. Tests use the
+ * simple stand-ins at the end.
+ */
+
 import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { FixResult, ImportEntry, Route, RouteDraft, Track } from './model';
@@ -69,14 +74,18 @@ export interface TrackRepository extends Reader<Track> {
  * fix count, known without decoding.
  */
 export type TrackLines = Readonly<{
+	/** The unique name of the track. */
 	id: string;
 	sport: string;
+	/** The number of positions. */
 	fixes: number;
+	/** The stretches, each as a short text. */
 	segments: readonly string[];
 }>;
 
 /** Every saved track's lines, read in small pages so no single task holds the main thread. */
 export interface TrackLinesReader {
+	/** Read them all. */
 	lines(): Promise<readonly TrackLines[]>;
 }
 
@@ -92,6 +101,7 @@ export function memoryTrackLines(rows: readonly TrackLines[] = []): TrackLinesRe
  * one of those reads the track itself.
  */
 export interface TrackStartReader {
+	/** Read them all. */
 	starts(): Promise<Result<ReadonlyMap<string, number>>>;
 }
 
@@ -154,9 +164,13 @@ export interface StravaImporter {
  */
 export function fakeStravaImporter(
 	script: {
+		/** What an archive answers. */
 		archive?: Result<readonly ImportEntry[]>;
+		/** What a single file answers. */
 		file?: Result<ImportEntry>;
+		/** How many entries go together. */
 		batchSize?: number;
+		/** Fail after this many batches, with this message. */
 		failAfter?: { batches: number; error: string };
 	} = {}
 ): StravaImporter {

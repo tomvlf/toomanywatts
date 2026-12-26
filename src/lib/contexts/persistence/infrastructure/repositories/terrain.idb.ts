@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores climbs: those found in rides, rides over well-known ones, names the athlete gave and the
+ * wish list.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type {
 	AthleteClimbRepository,
@@ -15,6 +20,7 @@ import { dropOutlines, outlinesFromRows, rebuildOutlines, storedOutlines } from 
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
+/** All climbs with their paths, read once for everyone who asks. */
 const listClimbs = sharedRows(
 	'analysis.climbs',
 	() => withTrainingDB((db) => db.getAll('analysis.climbs')) as Promise<StoredClimb[]>
@@ -27,6 +33,7 @@ const listOutlines = sharedRows('analysis.climbs', async () => {
 	void rebuildOutlines();
 	return rows;
 });
+/** All rides over well-known climbs, read once for everyone who asks. */
 const listNamedAttempts = sharedRows(
 	'analysis.namedAttempts',
 	() =>

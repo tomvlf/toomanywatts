@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps this device and Intervals.icu alike in the background.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { localDay } from '../../domain/history';
@@ -24,11 +28,15 @@ import '../../domain/events';
 
 /** The athlete-facing operations one sync runs, in order; each reports its own failure. */
 export type SyncOperations = Readonly<{
+	/** Fetches new activities. */
 	importHistory: (input: { from: string }) => Promise<Result<HistoryImport>>;
+	/** Fetches the planned workouts. */
 	refreshPlanned: () => Promise<Result<Readonly<{ workouts: readonly unknown[] }>>>;
+	/** Fetches threshold power and weight. */
 	importThresholds: () => Promise<Result<unknown>>;
 	/** Optional extra steps (wellness), run after thresholds and before uploads. */
 	more?: readonly (() => Promise<Result<unknown>>)[];
+	/** Sends one activity. */
 	upload: (activityId: ID) => Promise<ItemResult<unknown>>;
 }>;
 
@@ -45,13 +53,21 @@ export type SyncOperations = Readonly<{
  */
 export function SyncIntervals(
 	deps: {
+		/** Keeps the key. */
 		store: ConnectionStore;
+		/** Remembers how far the import got. */
 		state: ImportStateStore;
+		/** Remembers how the last sync went. */
 		status: SyncStatusStore;
+		/** Remembers what was sent. */
 		ledger: UploadLedger;
+		/** Finds activities that still have to be sent. */
 		candidates: UploadCandidates;
+		/** Announces that a sync is done. */
 		bus: EventBus;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	},
 	ops: SyncOperations

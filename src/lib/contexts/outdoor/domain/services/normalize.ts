@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings tracks and routes of older versions of the app into today's form.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	LegacyRouteRow,

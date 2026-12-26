@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores pieces of a ride while it is being recorded, so that a crash or an empty battery does not
+ * lose it.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type { Observation } from '../../../analysis/application/dto';
 import type { TrackPoint } from '../../../outdoor/application/dto';
@@ -7,6 +12,7 @@ import { openTrainingDB, withTrainingDB } from '../db';
 import { storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
 
+/** One such piece. */
 type Checkpoint = RideCheckpoint<Observation, TrackPoint>;
 
 /** Every slice of one ride: its keys all start with `${sessionId}/`. */

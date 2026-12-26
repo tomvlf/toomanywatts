@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Splits an activity into its summary and its readings of every second.
+ */
+
+/** Any stored row. */
 type Row = { id: string; [key: string]: unknown };
 
 /**

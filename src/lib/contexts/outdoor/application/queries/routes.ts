@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers questions about planned routes.
+ */
+
 import { err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RouteRepository } from '../../domain/ports';
 import { routeProfile, type RouteProfile } from '../../domain/services/route-profile';

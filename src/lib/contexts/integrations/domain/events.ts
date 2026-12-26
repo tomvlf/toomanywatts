@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The messages about the link with Intervals.icu.
+ */
+
 declare module '$lib/shared-kernel/events' {
+	/** Adds these messages to the app's message board. */
 	interface EventMap {
 		/** The athlete saved a key that Intervals.icu accepted for this athlete. */
 		IntervalsConnected: { athleteId: string };

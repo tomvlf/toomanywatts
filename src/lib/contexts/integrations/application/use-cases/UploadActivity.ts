@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Sends one activity to Intervals.icu.
+ */
+
 import { err, ok, type ID } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { externalId, type UploadRecord } from '../../domain/model';
@@ -25,13 +29,21 @@ export type UploadOutcome = UploadRecord & Readonly<{ created: boolean }>;
  */
 export const UploadActivity =
 	(deps: {
+		/** Keeps the key. */
 		store: ConnectionStore;
+		/** Reads the activity from this device. */
 		sources: UploadSourceReader;
+		/** Turns it into a FIT file. */
 		encoder: FitEncoder;
+		/** Talks to Intervals.icu. */
 		gateway: IntervalsGateway;
+		/** Remembers what was sent. */
 		ledger: UploadLedger;
+		/** Announces that it was sent. */
 		bus: EventBus;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
 	async (activityId: ID): Promise<ItemResult<UploadOutcome>> => {

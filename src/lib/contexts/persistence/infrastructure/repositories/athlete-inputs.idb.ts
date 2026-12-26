@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores what the athlete says about themselves: how they slept, their thresholds and weight, and
+ * how heavy a session felt.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type {
 	MorningReadingRepository,
@@ -54,6 +59,7 @@ export function morningReadingRepository(): MorningReadingRepository {
 	};
 }
 
+/** All thresholds, read once for everyone who asks. */
 const listThresholds = sharedRows('analysis.thresholds', () =>
 	withTrainingDB((db) => db.getAll('analysis.thresholds'))
 );

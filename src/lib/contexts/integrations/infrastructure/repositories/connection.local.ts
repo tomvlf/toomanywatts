@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers everything about the link with Intervals.icu in the browser: the key, what was sent and
+ * how far the import got. It is checked again when read, because anything in the browser's storage
+ * can be damaged.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredConnection, UploadRecord } from '../../domain/model';
 import { isDay, type ImportState } from '../../domain/history';
@@ -21,21 +27,31 @@ import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
  * planned workouts. Outside backups; erase clears them.
  */
 export const CONNECTION_KEY = 'tmw.intervals.connection';
+/** Where the list of sent activities is kept. */
 export const UPLOADS_KEY = 'tmw.intervals.uploads';
+/** Where the progress of the import is kept. */
 export const IMPORT_KEY = 'tmw.intervals.import';
+/** Where the planned workouts are kept. */
 export const PLANNED_KEY = 'tmw.intervals.planned';
+/** Where the result of the last sync is kept. */
 export const SYNC_KEY = 'tmw.intervals.sync';
+/** Where is remembered that the older weights are in. */
 export const WEIGHTS_KEY = 'tmw.intervals.weights';
+/** Where the last threshold power seen there is kept. */
 export const FTP_KEY = 'tmw.intervals.ftp';
+/** The three things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
 const browserStorage = (): Storage | undefined => globalThis.localStorage;
 
+/** Whether a value is a text that is not empty. */
 const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+/** Whether a value is a real number, such as a moment. */
 const time = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isFinite(value);
 
+/** Read one entry; a damaged one counts as missing. */
 function readJson<T>(
 	storage: () => Storage | undefined,
 	key: string,
@@ -53,6 +69,7 @@ function readJson<T>(
 	}
 }
 
+/** Save one entry, or remove it when the value is null. */
 function writeJson(storage: () => Storage | undefined, key: string, value: unknown): Result<void> {
 	try {
 		const local = storage();
@@ -65,6 +82,7 @@ function writeJson(storage: () => Storage | undefined, key: string, value: unkno
 	}
 }
 
+/** Check the saved key and account; null when something is missing. */
 function parseConnection(raw: unknown): StoredConnection | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;
@@ -78,6 +96,7 @@ function parseConnection(raw: unknown): StoredConnection | null {
 	};
 }
 
+/** Check the list of sent activities, leaving out damaged rows. */
 function parseUploads(raw: unknown): UploadRecord[] {
 	if (!Array.isArray(raw)) return [];
 	return raw.flatMap((row: Record<string, unknown>) =>
@@ -129,6 +148,7 @@ export function localUploadLedger(
 	};
 }
 
+/** Check the saved progress of the import; null when something is wrong. */
 function parseImportState(raw: unknown): ImportState | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;
@@ -160,9 +180,11 @@ export function localImportState(
 	};
 }
 
+/** A number that is zero or more, or null. */
 const amount = (value: unknown): number | null =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 
+/** Check the saved planned workouts, leaving out damaged rows. */
 function parsePlanned(raw: unknown): PlannedCalendar | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;
@@ -209,6 +231,7 @@ export function localPlannedStore(
 	};
 }
 
+/** Check the saved result of the last sync; null when something is missing. */
 function parseSyncStatus(raw: unknown): SyncStatus | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;
@@ -232,12 +255,14 @@ export function localSyncStatus(
 	};
 }
 
+/** Check the note that older weights are in. */
 function parseWeightImport(raw: unknown): WeightImport | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const { athleteId, connectedAt } = raw as Record<string, unknown>;
 	return text(athleteId) && time(connectedAt) ? { athleteId, connectedAt } : null;
 }
 
+/** Check the saved threshold power. */
 function parseRemoteFtp(raw: unknown): RemoteFtp | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const { athleteId, watts } = raw as Record<string, unknown>;

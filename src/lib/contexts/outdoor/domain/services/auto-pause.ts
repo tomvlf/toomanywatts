@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides when the athlete stands still, at a traffic light for example.
+ */
+
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
 
 /** Five sustained seconds below the descriptor's threshold pause the track. */

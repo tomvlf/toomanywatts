@@ -10,9 +10,13 @@
 		online
 	}: { importThresholds: () => Promise<Result<ThresholdImport>>; online: boolean } = $props();
 
+	/** True while fetching. */
 	let busy = $state(false);
+	/** What was new; null before the first time. */
 	let outcome = $state<ThresholdImport | null>(null);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** What happened to one value, in words. */
 	const line = (label: string, unit: string, change: ThresholdChange) =>
 		change.kind === 'saved'
 			? `${label} ${change.value} ${unit} saved from ${formatDate(change.day)}.`
@@ -20,6 +24,7 @@
 				? `${label} ${change.value} ${unit} is already in your thresholds.`
 				: `Intervals.icu has no ${label.toLowerCase()}.`;
 
+	/** Fetch both values. */
 	async function run() {
 		busy = true;
 		error = '';

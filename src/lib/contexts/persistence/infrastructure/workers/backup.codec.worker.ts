@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that writes and checks backup files, beside the page so that the screen keeps
+ * responding.
+ */
+
 /// <reference lib="webworker" />
 import {
 	BackupDocument,
@@ -38,6 +43,7 @@ import {
 	type Snapshot
 } from '../../domain/model';
 
+/** This worker. */
 declare const self: DedicatedWorkerGlobalScope;
 
 /** Produce the lowercase, zero-padded hex digest of a compressed copy. */
@@ -109,6 +115,7 @@ function rejectPrivateFields(value: unknown, depth = 0): void {
 
 /** Rows go to the page in parts of about this many characters, so storing one stays quick. */
 const BATCH_SIZE = 512 * 1024;
+/** At most this many rows in one part. */
 const BATCH_ROWS = 256;
 /** Only these top-level records default a missing sport. Preserve nonempty unfamiliar IDs. */
 const sportRows: readonly string[] = [
@@ -118,6 +125,7 @@ const sportRows: readonly string[] = [
 	'outdoor.routes',
 	'workouts.items'
 ];
+/** Whether a name is one of the drawers with training data. */
 const isAggregate = (name: string): name is AggregateStore =>
 	(aggregateStores as readonly string[]).includes(name);
 
@@ -133,6 +141,7 @@ function openChecksum(before: string): BackupDocument | null {
 	const { exportedAt, device } = header as { exportedAt: string; device: string };
 	return new BackupDocument({ exportedAt, device });
 }
+/** What the athlete reads about a file of another version. */
 const UNSUPPORTED = 'Unsupported backup version. Only version 3 is supported.';
 
 /**

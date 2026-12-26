@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts storage together and hands its actions to the Settings page.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
 import { DeleteSnapshot } from './application/use-cases/DeleteSnapshot';
@@ -18,6 +22,7 @@ import { browserSnapshotStore } from './infrastructure/snapshots';
 export { register } from './infrastructure/module';
 export { planRepository, recordingRepository } from './infrastructure/repositories/training';
 
+/** The one request of this start of the app. */
 let launchRequest: ReturnType<ReturnType<typeof EnsurePersistentStorage>> | undefined;
 /** Ask for persistent storage once per app launch; later callers share that one attempt. */
 export const ensurePersistentStorage = () =>

@@ -20,6 +20,7 @@ export const KEY_REFUSED =
 
 /** The last background sync, beside the link in localStorage. */
 export type SyncStatus = Readonly<{
+	/** The account that was synced. */
 	athleteId: string;
 	/** When the last run started. */
 	lastRunAt: number;
@@ -33,8 +34,11 @@ export type SyncStatus = Readonly<{
 
 /** What one background sync did. */
 export type SyncOutcome = Readonly<{
+	/** Activities that came in. */
 	imported: number;
+	/** Activities that went out. */
 	uploaded: number;
+	/** Planned workouts in the copy. */
 	plannedWorkouts: number;
 }>;
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stand-ins for the database, for tests.
+ */
+
 import type {
 	BackupStore,
 	DatabasePort,
