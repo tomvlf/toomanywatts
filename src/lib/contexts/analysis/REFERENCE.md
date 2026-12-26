@@ -120,7 +120,9 @@ section for the feature you are changing.
 - `GetClimbRideProfile` gives riding an indoor course: one stored climb of the athlete's own
   ride, from its foot to its top, resampled on the shared 10 m grid (`shared-kernel/elevation-profile`).
   Distance accrues only between consecutive fixes. It is refused when the climb, its track or two
-  measured altitudes are missing; catalog climbs carry no altitude and are never offered.
+  measured altitudes are missing. `GetCatalogClimbRideProfile` does the same for a climb of the catalog that the
+  athlete never rode, from its published or satellite heights; without heights it is refused.
+  `GetActivityRideProfile` gives the road of a whole activity, without the fixes of its pauses, and stores nothing.
 - The `/climbs` page reads the climb atlas (`application/queries/climb-atlas.ts`, `app.climbAtlas`): `GetClimbAtlas`
   joins every catalog climb with the athlete's groups (`domain/terrain/atlas.ts`), so a hill the catalog knows is one
   climb and a hill it does not know is listed as the athlete's own. Each climb gets a riding area

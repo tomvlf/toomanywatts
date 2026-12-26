@@ -15,8 +15,10 @@ import type { CourseProfiles } from '../../domain/ports';
 export type CourseQueries = Readonly<{
 	/** Reads a planned route. */
 	route(id: ID): Promise<Result<RouteProfile>>;
-	/** Reads a climb. */
+	/** Reads a climb the athlete rode. */
 	climb(id: ID): Promise<Result<ClimbRideProfile>>;
+	/** Reads a climb of the list of known climbs. */
+	'catalog-climb'(id: ID): Promise<Result<ClimbRideProfile>>;
 	/** Reads the road of a saved activity. */
 	activity(id: ID): Promise<Result<ActivityRideProfile>>;
 }>;

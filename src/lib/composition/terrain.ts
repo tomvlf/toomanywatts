@@ -170,8 +170,12 @@ export function composeTerrain(bindings: Bindings) {
 		readClimbs,
 		getClimbs,
 		getClimb,
-		/** One of the athlete's own climbs as an indoor course; catalog climbs have no altitude. */
+		/** One of the athlete's own climbs as an indoor course. */
 		getClimbRideProfile,
+		/** A climb of the catalog as an indoor course, when its heights are known. */
+		getCatalogClimbRideProfile: bindings.analysisTerrainQueries.getCatalogClimbRideProfile(
+			atlasDependencies.atlas
+		),
 		/** The road of a whole activity as an indoor course. */
 		getActivityRideProfile,
 		getClimbAttempts,

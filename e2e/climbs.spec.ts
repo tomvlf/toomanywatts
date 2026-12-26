@@ -335,6 +335,34 @@ test('places, search and one climb: Back undoes one step at a time', async ({ pa
 	await expect(page).toHaveURL(/\/climbs$/);
 });
 
+test('a climb never ridden can be started when its heights are known', async ({ page }) => {
+	await page.goto('/climbs');
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const all = page.getByRole('dialog', { name: 'All climbs' });
+	const start = page.getByRole('button', { name: 'Start', exact: true });
+	await all.getByRole('searchbox').fill('huez');
+	await all
+		.getByRole('button', { name: /Alpe d.Huez/ })
+		.first()
+		.click();
+	const huez = page.getByRole('dialog', { name: /^Alpe d.Huez/ });
+	await expect(huez.getByRole('button', { name: 'Want to ride' })).toBeVisible();
+	await expect(huez.getByText('Steepest')).toBeVisible();
+	await expect(start).toHaveCount(0);
+	await page.goBack();
+
+	await all.getByRole('searchbox').fill('bedoin');
+	await all.getByRole('button', { name: /Mont Ventoux/ }).click();
+	await start.click();
+	await expect(
+		page.getByRole('button', { name: /^Start Mont Ventoux, from B.doin$/ })
+	).toBeVisible();
+	await useSimulator(page);
+	await startRide(page, 'Mont Ventoux');
+	await expect(page.getByRole('region', { name: 'Live ride' })).toBeVisible();
+	await discardRide(page);
+});
+
 test('a climb you want to ride stays on the list and comes first', async ({ page }) => {
 	test.setTimeout(60000);
 	await page.goto('/climbs');

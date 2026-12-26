@@ -66,10 +66,14 @@
 	const heights = $derived(
 		climb.heights && !(climb.gainSampled && measured) ? climb.heights : measured
 	);
-	/** The road Start rides: the athlete's own ascent. Without measured heights there is no button. */
-	const road = $derived<ClimbRoad | null>(
-		climbId && measured ? { kind: 'climb', id: climbId } : null
-	);
+	/**
+	 * The road Start rides: the athlete's own ascent when its heights were measured, else the known
+	 * climb. Null without any heights, and until the own ascent was looked for; then no button.
+	 */
+	const road = $derived.by((): ClimbRoad | null => {
+		if (climbId && measured) return { kind: 'climb', id: climbId };
+		return times && climb.heights ? { kind: 'catalog-climb', id } : null;
+	});
 	/** Whole metres with the unit. */
 	const metres = (value: number) => `${formatNumber(Math.round(value))} m`;
 

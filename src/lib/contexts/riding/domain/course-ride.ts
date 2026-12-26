@@ -16,6 +16,8 @@ export const COURSE_KINDS = {
 	route: 'a route',
 	/** A climb the athlete rode outside. */
 	climb: 'a climb',
+	/** A climb of the list of known climbs, which the athlete may never have ridden. */
+	'catalog-climb': 'a climb',
 	/** The road of a saved activity. */
 	activity: 'an earlier ride'
 } as const;
