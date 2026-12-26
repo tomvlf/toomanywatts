@@ -19,10 +19,14 @@
 		freeRide,
 		readToday
 	}: {
+		/** The address of the page on screen. */
 		pathname: string;
+		/** The sport a ride without a plan would be, and its name. */
 		freeRide: () => Readonly<{ label: string; sport: string }>;
+		/** Asks the coach for today's session. */
 		readToday: () => Promise<Result<TrainToday | null>>;
 	} = $props();
+	/** Whether the Train sheet is open. */
 	let training = $state(false);
 </script>
 

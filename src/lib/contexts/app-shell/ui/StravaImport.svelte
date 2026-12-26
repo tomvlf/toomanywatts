@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Imports activities from a file the athlete picks. Everything is read on the device itself.
+-->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { bus } from '$lib/composition';
@@ -6,6 +10,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import { progressView, type PhaseProgress } from './import-progress';
 
+	/** What the page gives this component. */
 	let {
 		importActivities
 	}: {
@@ -13,12 +18,17 @@
 		importActivities: (source: ImportSource) => Promise<Result<ImportSummary>>;
 	} = $props();
 
+	/** True while an import runs. */
 	let busy = $state(false);
 	/** Latest shown progress of the running phase; null while unpacking or reading the file. */
 	let progress = $state<PhaseProgress | null>(null);
+	/** When the numbers on screen were last refreshed, in Unix milliseconds. */
 	let shownAt = $state(0);
+	/** How many steps this import has: reading and saving, or saving only. */
 	let steps = $state<1 | 2>(1);
+	/** The result; null until the import is done. */
 	let summary = $state<ImportSummary | null>(null);
+	/** What went wrong, in words; empty when nothing did. */
 	let error = $state('');
 
 	/** Pick a Strava bulk export or one activity file; the chosen upload stays local. */
@@ -103,6 +113,7 @@
 		};
 	}
 
+	/** The progress in words; null while there is nothing to tell. */
 	const view = $derived(progress ? progressView(progress, shownAt, steps) : null);
 
 	/** One line of honest counts; absent categories are not reported as zero. */

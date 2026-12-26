@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds out whether the app is installed, works offline and is up to date.
+ */
 
+/** One row of the app's status. */
 export interface AppStatusRow {
+	/** What the row is about. */
 	id: 'install' | 'offline' | 'update';
+	/** Its name on screen. */
 	label: string;
 	/** The state in words; null when the browser could not say, shown as `--`. */
 	value: string | null;
+	/** What it means, or what to do. */
 	detail: string;
 }
 
@@ -12,8 +19,11 @@ export interface AppStatusRow {
 export interface AppProbe {
 	/** The page runs as an installed app window, not in a browser tab. */
 	installed: boolean;
+	/** The part of the browser that keeps the app working offline; missing in some browsers. */
 	serviceWorker?: {
+		/** What serves this page now; null when nothing does. */
 		controller: unknown;
+		/** Asks whether a newer version is waiting. */
 		getRegistration: () => Promise<{ waiting: unknown } | undefined>;
 	};
 }

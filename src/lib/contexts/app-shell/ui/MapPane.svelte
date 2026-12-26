@@ -26,6 +26,7 @@
 		position?: LatLng | null;
 		/** Opt-in tile layer; null keeps the offline grid. */
 		tiles?: TileLayerDto | null;
+		/** What the map shows, for a screen reader. */
 		label?: string;
 	} = $props();
 
@@ -33,13 +34,19 @@
 	let container: HTMLDivElement | null = null;
 	// Reactive so the redraw effect runs again once the lazy chunk has loaded the map.
 	let map = $state<LeafletMap | undefined>();
+	/** The map library, loaded only when a map is shown. */
 	let leaflet = $state<typeof import('leaflet') | undefined>();
+	/** The drawn line of the recorded path. */
 	let trackLine: Polyline | undefined;
+	/** The drawn line of the planned route. */
 	let routeLine: Polyline | undefined;
+	/** The drawn dot of the current position. */
 	let dot: CircleMarker | undefined;
+	/** The drawn map pictures. */
 	let tileLayer: TileLayer | undefined;
 	/** Offline or blocked tiles: say so instead of silently showing the grid. */
 	let tilesFailed = $state(false);
+	/** Whether the map has already been moved to show the whole path. */
 	let fitted = false;
 
 	/** Swap the basemap under the overlays; offline, failed tiles leave the grid visible. */

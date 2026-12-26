@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the analysis of activities together: fitness, thresholds, zones and the queue that works
+ * through new activities in the background.
+ */
+
 import {
 	localDay,
 	readActivityCalendar

@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers the map choice in the browser.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import { isBasemapChoice } from '../../domain/basemap';
 import type { BasemapPreferenceStore } from '../../domain/ports';
 
 /** The localStorage key that holds the basemap choice. */
 export const BASEMAP_KEY = 'tmw.basemap';
+/** The two things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */

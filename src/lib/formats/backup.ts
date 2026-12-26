@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads and writes the backup file, and checks every row in it before anything is restored. A
+ * backup can hold years of rides, far more than fits in a phone's memory, so it is written and read
+ * in small pieces. A checksum, a kind of fingerprint, shows whether the file was damaged or
+ * changed.
+ */
+
 import { Gzip, strFromU8, strToU8 } from 'fflate';
 import * as z from 'zod/mini';
 import { SPORTS } from '$lib/shared-kernel/sports';
@@ -18,12 +25,19 @@ const TEXT_PART = 1 << 18;
  * never exists in one piece. The checksum covers the document without its checksum field.
  */
 export class BackupDocument {
+	/** The checksum so far. */
 	#hash = new Sha256();
+	/** Turns text into bytes. */
 	#utf8 = new TextEncoder();
+	/** Text that waits to be written. */
 	#text: string[] = [];
+	/** How many characters wait. */
 	#held = 0;
+	/** The store being written; null before the first one. */
 	#store: string | null = null;
+	/** Whether the next row is the first of its store, so it needs no comma before it. */
 	#first = true;
+	/** Receives the finished bytes. */
 	#take: (bytes: Uint8Array) => void;
 
 	constructor(
@@ -57,12 +71,14 @@ export class BackupDocument {
 		return this.#hash.update(this.#utf8.encode('}')).hex();
 	}
 
+	/** Add text and pass it on once there is enough of it. */
 	#write(text: string) {
 		this.#text.push(text);
 		this.#held += text.length;
 		if (this.#held >= TEXT_PART) this.#flush();
 	}
 
+	/** Turn the waiting text into bytes, count them in the checksum and hand them over. */
 	#flush() {
 		const bytes = this.#utf8.encode(this.#text.join(''));
 		this.#text = [];
@@ -99,9 +115,11 @@ export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	};
 }
 
+/** A size in words for a message: "2 GiB" or "512 MiB". */
 const sizeLabel = (bytes: number) =>
 	bytes >= 1024 ** 3 ? `${bytes / 1024 ** 3} GiB` : `${bytes / 1024 ** 2} MiB`;
 
+/** The byte values of the signs that shape a JSON file, to find where a row starts and ends. */
 const [QUOTE, BACKSLASH, OPEN_ARRAY, CLOSE_ARRAY, OPEN_OBJECT, CLOSE_OBJECT] = strToU8('"\\[]{}');
 /** Rows sit inside the document, its stores and one store's list. */
 const ROW_DEPTH = 3;
@@ -194,6 +212,7 @@ export async function* readBackup(
 	return parse(outline);
 }
 
+/** Read JSON; damaged text gives one clear message instead of a technical one. */
 function parse(text: string): unknown {
 	try {
 		return JSON.parse(text);
@@ -202,7 +221,9 @@ function parse(text: string): unknown {
 	}
 }
 
+/** A text that may not be empty. */
 const nonempty = z.string().check(z.minLength(1));
+/** A checksum: 64 hexadecimal digits. */
 const sha256Hex = z.string().check(z.regex(/^[0-9a-f]{64}$/));
 /** Validate the v3 header while preserving store contents for checksum and per-store checks. */
 export const backupEnvelope = z.strictObject({
@@ -228,22 +249,28 @@ export const backupSnapshot = z.strictObject({
 	reason: z.enum(['manual', 'restore', 'erase', 'migration'])
 });
 
+/** Short names for the building blocks of the checks below. */
 const text = z.string();
 const number = z.number();
+/** A measurement that may be missing. */
 const maybeNumber = z.nullable(number);
 // A v3 file may predate sports or carry nonblank IDs unknown to this build.
 const sport = z.optional(z.union([z.enum(Object.keys(SPORTS)), z.string().check(z.regex(/\S/))]));
+/** A number above zero. */
 const positive = z.number().check(z.positive());
+/** What a workout step asks for: a power, or a range of pace or heart rate. */
 const target = z.union([
 	z.object({ kind: z.literal('power'), watts: positive }),
 	z
 		.object({ kind: z.enum(['pace', 'hr']), min: positive, max: positive })
 		.check(z.refine((range) => range.min <= range.max))
 ]);
+/** One GPS position. */
 const point = z.object({ lat: number, lng: number });
 // Compact rows store polyline-encoded segments with measured sidecar arrays, omitted
 // while a sidecar holds no measurement at all. Legacy rows carry point arrays instead.
 const sidecar = z.optional(z.array(maybeNumber));
+/** One unbroken piece of a recorded track. */
 const trackSegment = z.object({
 	poly: z.string(),
 	at: z.array(number),
@@ -254,15 +281,21 @@ const trackSegment = z.object({
 	grade: sidecar,
 	split: z.optional(z.array(z.int().check(z.gte(0))))
 });
+/** One piece of a planned route. */
 const routeSegment = z.object({
 	poly: z.string(),
 	alt: sidecar,
 	time: sidecar
 });
+/** A morning answer from 1 to 7, or no answer. */
 const hooper = z.nullable(z.int().check(z.minimum(1), z.maximum(7)));
+/** The parts of a training season. */
 const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
+/** How sure the coach is of its data. */
 const confidence = z.enum(['low', 'medium']);
+/** The coach rules behind a decision, with their explanation. */
 const rules = z.array(z.object({ id: text, explanation: text }));
+/** Zero or more. */
 const nonNegative = z.number().check(z.gte(0));
 /** The workout a ride followed: laps, intensity history and one target per recorded sample. */
 const workoutRecord = z.object({
@@ -282,6 +315,7 @@ const workoutRecord = z.object({
 	/** The step in effect per recorded sample; absent on rides saved before December 2026. */
 	steps: z.optional(z.array(z.nullable(z.int().check(z.gte(0)))))
 });
+/** One planned training day. */
 const session = z.object({
 	sport,
 	id: text,
@@ -293,6 +327,7 @@ const session = z.object({
 	estimatedTss: maybeNumber,
 	appliedRules: rules
 });
+/** One planned training week. */
 const week = z.object({
 	id: text,
 	startDate: text,

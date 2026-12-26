@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts GPS recording, routes and importing files together.
+ */
+
 import { locationGateway } from '../contexts/devices/infrastructure/gateways/location';
 import { routeImporter } from '../contexts/outdoor/infrastructure/acl/gpx';
 import { encodeTrack } from '../contexts/outdoor/infrastructure/acl/polyline';

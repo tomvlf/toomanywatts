@@ -25,10 +25,13 @@ import { openZip, type ByteSource } from './zip';
 /** One activities.csv row: its activity file, type label and mapped sport, or a skip. */
 export type StravaActivityRow =
 	| Readonly<{
+			/** The row names an activity file. */
 			ok: true;
+			/** Where the activity's file is in the archive. */
 			filename: string;
 			/** Localized type label, kept for honest reporting; null when unresolvable. */
 			type: string | null;
+			/** The date as the manifest writes it, in the athlete's own language. */
 			date: string;
 			/** The athlete's title for the activity; null when the manifest carries none. */
 			name: string | null;
@@ -37,6 +40,7 @@ export type StravaActivityRow =
 			/** Mapped sport; null defers the decision to the activity file's own metadata. */
 			sport: SportId | null;
 	  }>
+	/** A row that cannot be used, with the reason. */
 	| Readonly<{ ok: false; filename: string | null; type: string | null; reason: string }>;
 
 /** One decoded activity file: FIT samples with laps, or a GPX path with its segments. */
@@ -47,23 +51,31 @@ export type StravaActivityFile =
 /** One archive entry: a decoded activity, or the honest reason it was not decoded. */
 export type StravaArchiveEntry =
 	| Readonly<{
+			/** The activity was read. */
 			ok: true;
+			/** Where its file is in the archive. */
 			filename: string;
 			/** Localized manifest label; null when the manifest carried none. */
 			type: string | null;
+			/** The date as the manifest writes it. */
 			date: string;
 			/** Manifest title, else a GPX file's own name; null when neither has one. */
 			name: string | null;
 			/** Manifest kind, else the FIT file's sub-sport; null when neither names one. */
 			kind: ActivityKind | null;
+			/** The sport it is stored under. */
 			sport: SportId;
+			/** What was in the file. */
 			file: StravaActivityFile;
 	  }>
 	| Readonly<{
+			/** The activity was not read. */
 			ok: false;
 			/** Manifest facts skip an activity; a missing or undecodable file fails it. */
 			kind: 'skipped' | 'failed';
+			/** The file it was about, if the manifest names one. */
 			filename: string | null;
+			/** Why, in words for the import screen. */
 			reason: string;
 	  }>;
 
@@ -149,9 +161,13 @@ function csvSport(type: string, registry: SportRegistry): SportId | null {
 
 /** The manifest columns the import needs; the type and date may stay unresolved. */
 interface ManifestColumns {
+	/** The column with the path of the activity file, counted from 0. */
 	filename: number;
+	/** The column with the type of activity. */
 	type: number | null;
+	/** The column with the date. */
 	date: number | null;
+	/** The column with the title. */
 	name: number | null;
 }
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stand-ins for the browser's storage, for tests.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { BasemapChoice } from './basemap';
 import type { ColorSchemeChoice } from './color-scheme';

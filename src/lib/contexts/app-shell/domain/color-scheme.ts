@@ -29,6 +29,7 @@ export const SYSTEM_COLOR_SCHEMES = { light: 'sage', dark: 'slate' } as const sa
 	'light' | 'dark',
 	ColorScheme
 >;
+/** The colour schemes with a light background; all others are dark. */
 const LIGHT_SCHEMES: readonly ColorScheme[] = ['brand', 'sage', 'paper'];
 
 /** Whether a stored value is a known scheme choice. */

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Small helpers to read XML, the language GPX and TCX files are written in.
+ */
+
 import type { Element } from '@xmldom/xmldom';
 
 /** Direct child elements by local name, independent of the source XML namespace. */

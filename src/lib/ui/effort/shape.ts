@@ -10,8 +10,10 @@ const lift = (percent: number) =>
 /** Where threshold lies, as a share of the drawing's height. */
 export const THRESHOLD_HEIGHT = lift(100);
 
+/** One decimal; finer steps cannot be seen. */
 const round = (value: number) => Math.round(value * 10) / 10;
 
+/** The colour of a training zone; grey for a step without one. */
 export const zoneFill = (zone: number | null) =>
 	zone === null ? 'var(--color-zone-none)' : `var(--color-zone-${zone})`;
 

@@ -4,6 +4,7 @@
 
 	/** Simple 24 px stroke icons; decorative, so the link text carries the name. */
 	let { name }: { name: PageId | 'free' } = $props();
+	/** The drawing of each icon: a line that moves from point to point. */
 	const paths: Record<PageId | 'free', string> = {
 		home: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
 		train: 'M13 2L4 14h7l-1 8 9-12h-7z',

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads and writes GPX, the common file for routes and GPS tracks.
+ */
+
 import { gpxGen } from '@tmcw/togeojson';
 import { DOMParser, onErrorStopParsing, type Element } from '@xmldom/xmldom';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -8,31 +12,43 @@ import { xmlChildren, xmlNumber, xmlText, xmlTime } from './xml';
 
 /** One GPS point: degrees, metres and Unix milliseconds; altitude and time null when absent. */
 export interface RoutePoint {
+	/** Latitude in degrees. */
 	lat: number;
+	/** Longitude in degrees. */
 	lng: number;
+	/** Height in metres. */
 	alt: number | null;
+	/** Unix milliseconds. */
 	time: number | null;
 	/** Sensor readings from the point's extensions; present only when the file measured them. */
 	hr?: number;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence?: number;
+	/** Watts. */
 	power?: number;
 }
 
 /** Separate segments must not be joined across an unrecorded gap. */
 export interface RouteDraft {
+	/** The name in the file, if it has one. */
 	name: string | null;
+	/** The sport, if the file names one the app knows. */
 	sport: SportId | null;
+	/** The pieces of the path. Between two pieces nothing was recorded. */
 	segments: RoutePoint[][];
 }
 
+/** The parts of an element that have this name. */
 function children(element: Element, name: string): Element[] {
 	return xmlChildren(element, name);
 }
 
+/** The text inside the part with this name, or null. */
 function text(element: Element, name: string): string | null {
 	return xmlText(element, name);
 }
 
+/** A text as a number, or null when it is not one. */
 function number(value: string | null): number | null {
 	return xmlNumber(value);
 }
@@ -52,6 +68,7 @@ const SENSOR_NAMES: Readonly<Record<string, 'hr' | 'cadence' | 'power'>> = {
 	watts: 'power'
 };
 
+/** The heart rate, cadence and power stored with a point, wherever the device put them. */
 function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
 	const found: { hr?: number; cadence?: number; power?: number } = {};
 	const visit = (element: Element) => {
@@ -69,6 +86,7 @@ function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
 	return found;
 }
 
+/** A text as a moment in Unix milliseconds, or null when it is not one. */
 function time(value: string | null): number | null {
 	return xmlTime(value);
 }
@@ -165,6 +183,7 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 	}
 }
 
+/** Make text safe to put in an XML file, and refuse signs that XML does not allow. */
 function escapeXml(value: string): string {
 	for (const char of value) {
 		const code = char.codePointAt(0)!;

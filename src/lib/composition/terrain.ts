@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts climbs and the heatmap together.
+ */
+
 import { exportClimbsCsv } from '../contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from '../contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
@@ -181,4 +185,5 @@ export function composeTerrain(bindings: Bindings) {
 	};
 	return { operations, readTrack, analyzeTerrain, matchNamed, heatmapRefresh, clearHeatmaps };
 }
+/** Everything about climbs and the heatmap that pages can use. */
 export type Terrain = ReturnType<typeof composeTerrain>;

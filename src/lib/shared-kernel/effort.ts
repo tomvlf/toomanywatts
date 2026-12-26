@@ -45,9 +45,11 @@ export const effortOf = (emphasis: Emphasis): Effort | null =>
 
 /** One step of a workout as the app draws it (ui/effort/EffortShape.svelte). */
 export type EffortBlock = Readonly<{
+	/** How long the step lasts. */
 	seconds: number;
 	/** % of threshold at the start and at the end. */
 	from: number;
+	/** % of threshold at the end; the same as `from` for a steady step. */
 	to: number;
 	/** Zone of the harder end; null for a step without a target or a known zone. */
 	zone: number | null;

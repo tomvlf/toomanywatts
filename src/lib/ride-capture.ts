@@ -49,7 +49,9 @@ import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 
 // Keep mutable capture state internal. The UI only gets snapshots and the Cockpit commands.
+/** A started recording: its session, and the readings and positions gathered so far. */
 type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
+/** The calculation of a ride's figures at the end. Replaceable, so tests need no worker. */
 type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
 /** Run end-of-session analysis off the UI thread. Tests can inject the same pure computation. */
 const analyze: Compute = performanceInWorker;
@@ -237,11 +239,17 @@ export type FinishReview = Readonly<{
 	durations: readonly number[] | null;
 	/** The ride's totals, from the same compute the save stores. */
 	figures: Readonly<{
+		/** Recorded time, without pauses. */
 		seconds: number;
+		/** Watts, counting hard moments more heavily than the plain average does; null when unknown. */
 		normalizedPower: number | null;
+		/** Watts. */
 		averagePower: number | null;
+		/** Training load: 100 points is one hour as hard as you can keep up for an hour. */
 		load: number | null;
+		/** Metres. */
 		distanceM: number | null;
+		/** Metres climbed. */
 		climbedM: number | null;
 	}>;
 }>;

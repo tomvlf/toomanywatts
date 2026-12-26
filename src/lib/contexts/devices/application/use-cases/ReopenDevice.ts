@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects one known device again after a tap on it.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import type { Protocol } from '../../domain/model';
 import type { ConnectionDto } from '../dto';

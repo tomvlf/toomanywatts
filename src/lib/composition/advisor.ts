@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects the AI coach (the Chat page) to the app: what it may look at, and the few plan changes
+ * it may make once the athlete has accepted them.
+ */
+
 import { createPlanFromAi } from './ai-plan-command';
 import type { AskOptions, CreatePlanCommand } from '../contexts/ai-chat/domain/model';
 import type { ChatRepository } from '../contexts/ai-chat/domain/ports';
@@ -30,7 +35,9 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 		import('../contexts/workouts/application/queries/nearest-workouts'),
 		application()
 	]).then(([mod, { advisorCalendar, weekdayOf }, { nearestWorkouts }, app]) => {
+		/** Today's date where the athlete is. */
 		const today = () => localDay(clock.now());
+		/** The training plan between two dates, in the short form the model reads. */
 		const planCalendar = async (from: string, to: string) => {
 			const read = await app.planCalendar(from, to);
 			return read.ok ? ok(advisorCalendar(read.value)) : read;
@@ -85,6 +92,7 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 						generatePlan: (input) => app.generatePlan(input),
 						createGoalPlan: (input) => app.createGoalPlan(input)
 					}),
+				/** Change an existing plan and hand back a way to undo it. */
 				async revisePlan({ planId, expectedRevision, changes, reason }, toolCallId, model) {
 					const revised = await app.revisePlanByAi({
 						planId,

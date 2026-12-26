@@ -11,6 +11,7 @@
 	 * a way back. The sidebar of a wide screen links every page, so there this is gone.
 	 */
 	let { pathname }: { pathname: string } = $props();
+	/** The pages that belong together with the one on screen. */
 	const group = $derived(switchFor(pathname));
 </script>
 

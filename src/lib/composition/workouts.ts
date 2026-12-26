@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the workout library together.
+ */
+
 import { savedWorkouts } from './saved-workouts';
 import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { rideSessionReader } from '../contexts/persistence/infrastructure/repositories/ride-session.idb';

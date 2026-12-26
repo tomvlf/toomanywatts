@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the Back button of the phone close an open panel first, as people expect.
+ */
+
 import type { BeforeNavigate } from '$app/navigation';
 
 /** The part of a navigation this module reads and stops. */

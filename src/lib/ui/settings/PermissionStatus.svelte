@@ -1,10 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Shows whether the browser allows Bluetooth and location.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import SettingRow from './SettingRow.svelte';
 	import { readPermissions, type PermissionProbe, type PermissionRow } from './permissions';
 
+	/** How to ask the browser; tests give their own. */
 	let { probe }: { probe?: PermissionProbe } = $props();
+	/** The rows; null while they are being read. */
 	let rows = $state<PermissionRow[] | null>(null);
 
 	/** Read again on return to the tab, since a change in site settings happens elsewhere. */

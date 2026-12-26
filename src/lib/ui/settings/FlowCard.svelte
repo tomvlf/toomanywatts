@@ -17,13 +17,17 @@
 		action,
 		control
 	}: {
+		/** The picture on the card. */
 		icon: SettingIconName;
+		/** The name on the card. */
 		title: string;
 		/** The id of the panel the card opens. */
 		panel: string;
+		/** What the card says about its state. */
 		state: CardState;
 		/** The verb shown on the card. */
 		action?: string;
+		/** A switch on the card itself. */
 		control?: Snippet;
 	} = $props();
 </script>

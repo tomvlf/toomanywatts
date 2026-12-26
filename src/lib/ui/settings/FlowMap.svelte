@@ -11,8 +11,11 @@
 	let { incoming, here, outgoing }: { incoming: Snippet; here: Snippet; outgoing: Snippet } =
 		$props();
 
+	/** The drawn blocks: the whole map, the two lists of cards and the middle. */
 	let map: HTMLElement, inList: HTMLElement, hereBox: HTMLElement, outList: HTMLElement;
+	/** The column of what goes out. */
 	let outColumn: HTMLElement;
+	/** The lines between the blocks. */
 	let wires = $state.raw<Wire[]>([]);
 
 	/** Measure the drawn boxes, so the lines stay attached at any width and text size. */
@@ -39,6 +42,7 @@
 
 	onMount(() => {
 		let frame = 0;
+		/** Draw again before the next picture on screen, at most once. */
 		const schedule = () => {
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(draw);

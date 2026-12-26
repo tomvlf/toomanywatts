@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects the app to Intervals.icu, the one training site it can exchange activities with.
+ */
+
 import type { IntegrationsApp } from '../contexts/integrations/module';
 import {
 	bus,
@@ -108,6 +112,7 @@ async function syncIntervals(force = false) {
 	if (!linked.ok || !linked.value) return;
 	await (await integrations()).sync({ force });
 }
+/** Whether the triggers below are already running, so that they never start twice. */
 let intervalsSyncStarted = false;
 /** Start the sync triggers once, in the browser: idle after start, online again, every 15 min. */
 export function startIntervalsSync() {

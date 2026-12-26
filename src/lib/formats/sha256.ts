@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Calculates the fingerprint (SHA-256) that shows whether a backup is still exactly what was saved.
+ * The steps follow the published standard, FIPS 180-4.
+ */
 
 // First 32 bits of the fractional parts of the cube roots of the first 64 primes (FIPS 180-4).
 const K = new Uint32Array(64);
@@ -18,13 +22,18 @@ for (let candidate = 2, found = 0; found < 64; candidate++) {
  * array, which a large backup cannot afford on a phone; use that one for anything small.
  */
 export class Sha256 {
+	/** The eight numbers that become the fingerprint. */
 	#state = START.slice();
+	/** Working space for one block, kept so that it is not made again each time. */
 	#words = new Uint32Array(64);
 	/** Bytes left over from the last part, always fewer than one 64-byte block. */
 	#block = new Uint8Array(64);
+	/** How many bytes wait in `#block`. */
 	#held = 0;
+	/** How many bytes came in so far; the standard adds this number at the end. */
 	#length = 0;
 
+	/** Add the next bytes. Can be called as often as needed. */
 	update(bytes: Uint8Array): this {
 		this.#length += bytes.length;
 		let at = 0;
@@ -54,6 +63,7 @@ export class Sha256 {
 		return Array.from(this.#state, (word) => word.toString(16).padStart(8, '0')).join('');
 	}
 
+	/** Mix one block of 64 bytes into the fingerprint, as the standard prescribes. */
 	#compress(bytes: Uint8Array, at: number) {
 		const words = this.#words;
 		for (let i = 0; i < 16; i++, at += 4)

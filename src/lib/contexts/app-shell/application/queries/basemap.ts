@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "what is drawn under the maps?".
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import { DEFAULT_BASEMAP, tileProviderFor, type BasemapChoice } from '../../domain/basemap';
 import type { BasemapPreferenceStore } from '../../domain/ports';

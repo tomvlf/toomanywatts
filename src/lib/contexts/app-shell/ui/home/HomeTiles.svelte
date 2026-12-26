@@ -19,15 +19,21 @@
 		first?: boolean;
 		/** Gets whether the page is wide: the landscape is drawn for it. */
 		today: Snippet<[boolean]>;
+		/** The week. */
 		week: Snippet;
+		/** Fitness and freshness. */
 		form: Snippet;
+		/** The goal. */
 		goal: Snippet;
+		/** The last activity. */
 		last: Snippet;
 	} = $props();
 
 	/** 43.25rem at the browser's own text size, the width the grid's own query uses. */
 	const WIDE_REM = 43.25;
+	/** The width of the grid on screen, in pixels. */
 	let width = $state(0);
+	/** Whether there is room for the wide layout. */
 	const wide = $derived(
 		width >= WIDE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
 	);

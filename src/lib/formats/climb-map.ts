@@ -15,16 +15,22 @@ export const HEIGHT_POINTS = 61;
 
 /** One catalog climb as the climbs page draws and lists it. */
 export type MapClimb = Readonly<{
+	/** The unique name of the climb, never shown. */
 	id: string;
 	name: string;
 	/** "from Bédoin", "north side", or null. */
 	side: string | null;
+	/** Other names of the same climb, for searching. */
 	aliases: readonly string[];
+	/** Length in metres. */
 	lengthM: number;
+	/** Metres climbed; null when unknown. */
 	gainM: number | null;
 	/** True when the gain comes from sampled heights, not from a publisher. */
 	gainSampled: boolean;
+	/** The steepest part in %; null when unknown. */
 	maxGrade: number | null;
+	/** How heavy the climb is, from 4 (light) to 1 and HC (the heaviest). */
 	category: 'HC' | '1' | '2' | '3' | '4' | null;
 	/** `HEIGHT_POINTS` heights in whole decimetres, foot to top; null when unknown. */
 	heights: readonly number[] | null;
@@ -37,17 +43,23 @@ export type Town = Readonly<{ name: string; lat: number; lng: number; big: boole
 
 /** Land outlines and rivers as longitude and latitude in turn, and the towns. */
 export type ClimbGround = Readonly<{
+	/** The outlines of the land. */
 	land: readonly (readonly number[])[];
 	rivers: readonly (readonly number[])[];
+	/** The towns that are drawn. */
 	towns: readonly Town[];
 }>;
 
+/** One degree in the file's steps of 0.00001 degree. */
 const SCALE = 1e5;
+/** A whole number. */
 const whole = z.number().int();
+/** A line in the file: at least two points, each as two numbers. */
 const line = z
 	.array(whole)
 	.min(4)
 	.refine((list) => list.length % 2 === 0, 'A line needs whole points.');
+/** One climb in the file. The values have no names there, only a fixed order, to keep it small. */
 const climbRow = z.tuple([
 	z.string().min(1),
 	z.string().min(1),
@@ -61,7 +73,9 @@ const climbRow = z.tuple([
 	z.array(whole).length(HEIGHT_POINTS).nullable(),
 	line
 ]);
+/** The file of climbs. */
 const mapFile = z.object({ format: z.literal(1), climbs: z.array(climbRow) });
+/** The file with the land, rivers and towns. */
 const groundFile = z.object({
 	format: z.literal(1),
 	land: z.array(line),
@@ -69,20 +83,25 @@ const groundFile = z.object({
 	towns: z.array(z.tuple([z.string().min(1), z.number(), z.number(), z.boolean()]))
 });
 
+/** Replace each number by the difference from the one before it, `stride` places back. */
 const steps = (values: readonly number[], stride: number) =>
 	values.map((value, i) => (i < stride ? value : value - values[i - stride]));
+/** The reverse of `steps`: add the differences up again. */
 function sums(values: readonly number[], stride: number): number[] {
 	const out = [...values];
 	for (let i = stride; i < out.length; i++) out[i] += out[i - stride];
 	return out;
 }
+/** Degrees to the file's whole-number steps. */
 const packLine = (degrees: readonly number[]) =>
 	steps(
 		degrees.map((value) => Math.round(value * SCALE)),
 		2
 	);
+/** The file's steps back to degrees. */
 const unpackLine = (packed: readonly number[]) => sums(packed, 2).map((value) => value / SCALE);
 
+/** The first three problems of a refused file, in one line. */
 const explain = (error: z.ZodError) =>
 	error.issues
 		.slice(0, 3)
@@ -155,6 +174,7 @@ export function decodeClimbGround(value: unknown): Result<ClimbGround> {
 	});
 }
 
+/** Words for a side of a climb, in English and Dutch, and the English word for each. */
 const DIRECTION: Readonly<Record<string, string>> = {
 	north: 'north',
 	south: 'south',
@@ -164,7 +184,9 @@ const DIRECTION: Readonly<Record<string, string>> = {
 	zuid: 'south',
 	oost: 'east'
 };
+/** Those words, to search for. */
 const words = Object.keys(DIRECTION).join('|');
+/** Finds a side at the end of a name, such as "-north" or "-north-west". */
 const SIDE = new RegExp(`^(.+?)-(${words})(?:-(${words}))?$`, 'i');
 
 /** "Rosier-north" as "Rosier" and "north side"; other names stay whole. */

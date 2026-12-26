@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides the words and buttons on the Home page: what to do today, how the week looks, and how far
+ * away the goal is.
+ */
+
 import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import { getSport, sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { ID } from '$lib/shared-kernel/types';
@@ -27,40 +32,55 @@ export type HomeScene = Readonly<{ id: 'easy' | 'medium' | 'hard'; road: boolean
 
 /** Where a button goes. */
 export type HomeAction = Readonly<
-	{ label: string } & (
-		| { kind: 'start'; planId: ID; plannedSessionId: ID }
-		| { kind: 'ride'; sport: SportId }
-		| { kind: 'activity'; id: ID }
-		| { kind: 'library'; preset: LibraryPreset }
-		| { kind: 'coach' }
-	)
+	/** The words on the button. */
+	{ label: string } &
+		/** Start the planned session. */
+		(
+			| { kind: 'start'; planId: ID; plannedSessionId: ID }
+			/** Start without a plan. */
+			| { kind: 'ride'; sport: SportId }
+			/** Open an activity. */
+			| { kind: 'activity'; id: ID }
+			/** Open the library with a suitable filter. */
+			| { kind: 'library'; preset: LibraryPreset }
+			/** Open the coach. */
+			| { kind: 'coach' }
+		)
 >;
 
 /** The Today tile. */
 export type HomeToday = Readonly<{
+	/** The small line above the title. */
 	kicker: 'Today' | 'Welcome';
+	/** What today is about. */
 	title: string;
+	/** The line below it. */
 	line: string;
 	/** A check's warning beside a session that is still offered. */
 	warning: string | null;
+	/** The landscape that is drawn. */
 	scene: HomeScene;
 	/** Filled; null on a day whose only action is the quiet one. */
 	main: HomeAction | null;
+	/** The second, less visible button; null when there is none. */
 	quiet: HomeAction | null;
 }>;
 
 /** The length offered when nothing says how long. */
 const USUAL_MINUTES = 60;
 
+/** The name of a sport on screen. */
 const labelOf = (sport: SportId) => {
 	const known = getSport(sport);
 	return known.ok ? known.value.label : sport;
 };
+/** A button that starts right away. */
 const rideNow = (sport: SportId): HomeAction => ({
 	kind: 'ride',
 	label: 'Start',
 	sport
 });
+/** A button that opens the library with workouts of this sport, effort and length. */
 const library = (
 	label: string,
 	sport: SportId,
@@ -68,8 +88,11 @@ const library = (
 	minutes = USUAL_MINUTES
 ): HomeAction => ({ kind: 'library', label, preset: { sport, feel, minutes } });
 
+/** The landscape of an easy day. */
 const EASY: HomeScene = { id: 'easy', road: true };
+/** A landscape without a road, for a day without a session. */
 const EMPTY_ROAD: HomeScene = { id: 'easy', road: false };
+/** The landscape of a hard day. */
 const CLIMB: HomeScene = { id: 'hard', road: true };
 
 /** The Today tile, from the coach's card; without a plan, from the last activity alone. */
@@ -80,7 +103,9 @@ export function homeToday({
 }: Readonly<{
 	/** The coach's day; null only when there is no plan, never when it could not be read. */
 	day: CoachDay | null;
+	/** What the coach says about today, if anything. */
 	note: CoachNote | null;
+	/** The last activity, if there is one. */
 	last: ActivityListItemDto | null;
 }>): HomeToday {
 	const base = { kicker: 'Today', line: '', warning: null, main: null, quiet: null } as const;
@@ -202,9 +227,15 @@ export const homeWeek = (week: PlanCalendarWeek, road: RoadOverview | null): rea
 
 /** What a tap on a day opens; `ask` is a day whose planned session has no recording. */
 export type HomeDayTarget =
+	/** Open an activity or a workout. */
 	| Readonly<{ kind: 'activity' | 'workout'; id: ID }>
+	/** Ask what happened, or open the calendar or the coach. */
 	| Readonly<{ kind: 'ask' | 'calendar' | 'coach' }>;
 
+/**
+ * What opens after a tap on a day: the activity that was done, the workout that is planned, or the
+ * page that explains the day.
+ */
 export function dayTarget(day: RoadDay, calendar: PlanCalendarDay): HomeDayTarget {
 	switch (day.mark) {
 		case 'done': {

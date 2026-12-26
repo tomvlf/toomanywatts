@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the frame around the pages together: navigation, colours, maps and credits.
+ */
+
 import { ChooseBasemap } from './application/use-cases/ChooseBasemap';
 import { readBasemap } from './application/queries/basemap';
 import { readColorScheme } from './application/queries/color-scheme';

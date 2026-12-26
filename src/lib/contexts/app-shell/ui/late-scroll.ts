@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the reader back to where they were in a list that takes a moment to load.
+ */
 
 /** How long a page may take to grow back to its old height. */
 const PATIENCE_MS = 5000;

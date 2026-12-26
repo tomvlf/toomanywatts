@@ -5,6 +5,7 @@
 	// close it, and the browser returns focus to where it came from.
 	import { onMount, type Snippet } from 'svelte';
 
+	/** What the page gives this component. */
 	let {
 		title,
 		open = $bindable(false),
@@ -16,7 +17,9 @@
 		onclose,
 		children
 	}: {
+		/** The heading. */
 		title: string;
+		/** Whether it is open. */
 		open?: boolean;
 		/** Room for tables and search results: the whole phone, most of a wide screen. */
 		large?: boolean;
@@ -30,10 +33,13 @@
 		first?: () => HTMLElement | undefined;
 		/** Called after it closed. */
 		onclose?: () => void;
+		/** What is in it. */
 		children: Snippet;
 	} = $props();
 
+	/** The panel on screen. */
 	let dialog = $state<HTMLDialogElement>();
+	/** Its heading on screen. */
 	let heading = $state<HTMLElement>();
 
 	$effect(() => {
@@ -60,7 +66,9 @@
 	const PULL_PX = 110;
 	/** Where the finger came down, while the sheet stood at its top as a panel from below. */
 	let grabbed: { x: number; y: number } | null = null;
+	/** How far it is pulled down now, in pixels. */
 	let pulled = $state(0);
+	/** Remember where the finger came down, if the panel may be pulled from there. */
 	function grab({ touches }: TouchEvent) {
 		const free = pull && touches.length === 1 && dialog!.scrollTop <= 0;
 		grabbed =
@@ -68,6 +76,7 @@
 				? { x: touches[0].clientX, y: touches[0].clientY }
 				: null;
 	}
+	/** Move the panel along with the finger. */
 	function drag({ touches }: TouchEvent) {
 		if (!grabbed) return;
 		const down = touches[0].clientY - grabbed.y;
@@ -76,6 +85,7 @@
 			pulled = 0;
 		else pulled = Math.max(0, down);
 	}
+	/** Close it when it was pulled far enough; otherwise it springs back. */
 	function release() {
 		if (pulled > PULL_PX) open = false;
 		grabbed = null;

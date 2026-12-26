@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the plan the athlete asked the AI coach for, with the same planner as the plan setup.
+ */
+
 import type { CreatePlanCommand } from '../contexts/ai-chat/domain/model';
 import type { GeneratePlanInput } from '../contexts/coaching/domain/model';
 import { getGoalTemplate } from '../contexts/coaching/domain/services/goal-templates';
@@ -19,7 +23,9 @@ export function createPlanFromAi<A, B>(
 	toolCallId: string,
 	model: string,
 	deps: Readonly<{
+		/** Makes a season plan without an event. */
 		generatePlan: (input: GeneratePlanInput) => Promise<Result<A>>;
+		/** Makes a plan towards an event. */
 		createGoalPlan: (input: GoalPlanFormInput) => Promise<Result<B>>;
 	}>
 ): Promise<Result<A | B>> {

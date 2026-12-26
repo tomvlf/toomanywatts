@@ -14,6 +14,7 @@ export type WorkoutShape =
 /** One flattened step: seconds, from % of threshold, to % of threshold, phase. */
 export type FlatStep = readonly [seconds: number, from: number, to: number, phase: string | null];
 
+/** One decimal. */
 const round = (value: number) => Math.round(value * 10) / 10;
 
 /**
@@ -57,6 +58,7 @@ export function flatten(workout: SwfWorkout): FlatStep[] {
 	return out;
 }
 
+/** Whether two steps are exactly alike. */
 const same = (a: FlatStep, b: FlatStep) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** Repeats folded together: a step, or [count, [steps]], once inside another at most. */
@@ -85,9 +87,11 @@ export function fold(
 	return out;
 }
 
+/** Whether an item is a repeated group rather than a single step. */
 const isSet = (item: FlatStep | [number, FlatStep[]]): item is [number, FlatStep[]] =>
 	Array.isArray(item[1]);
 
+/** Whether two items, groups included, are exactly alike. */
 const eqDeep = (a: FlatStep | [number, FlatStep[]], b: FlatStep | [number, FlatStep[]]) =>
 	JSON.stringify(a) === JSON.stringify(b);
 
@@ -101,6 +105,7 @@ const say = (long: number) => {
 			: `${s / 60} min`;
 };
 
+/** The average intensity of a step, in % of threshold. */
 const pct = (seg: FlatStep) => (seg[1] + seg[2]) / 2;
 
 /**

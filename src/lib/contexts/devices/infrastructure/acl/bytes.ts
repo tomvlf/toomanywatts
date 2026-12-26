@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Devices send and expect rows of bytes. These helpers turn bytes into numbers and back.
+ */
+
 /** Little-endian cursor that reports truncation instead of reading past the end. */
 export function reader(bytes: Uint8Array) {
 	// A packet may be a slice of a larger Bluetooth buffer; never expose neighbouring bytes.

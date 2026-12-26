@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Asks the trainer or treadmill for a power, resistance, slope or speed. The request is checked
+ * first, because a wrong number would be felt in the legs.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { controlTarget, label, type ControlMode, type Protocol } from '../../domain/model';
 import type { DeviceDeps } from '../deps';

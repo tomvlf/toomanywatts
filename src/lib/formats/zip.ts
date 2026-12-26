@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Opens and makes ZIP archives, such as the big export from Strava. Every size and name is checked
+ * before anything is unpacked, because a small harmful archive can grow to fill a phone.
+ */
+
 import { Inflate, zipSync, type Zippable } from 'fflate';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { collectBytes, FORMAT_LIMITS } from './limits';
 
 /** An archive that is read in pieces, so a multi-gigabyte export never sits in memory. */
 export type ByteSource = Readonly<{
+	/** The size of the archive in bytes. */
 	size: number;
 	/** The bytes from `start` up to `end`, as `Uint8Array.subarray` gives them. */
 	read(start: number, end: number): Uint8Array;
@@ -12,28 +18,41 @@ export type ByteSource = Readonly<{
 
 /** One file as the directory describes it; its own header is checked when it is read. */
 interface Entry {
+	/** The path of the file inside the archive. */
 	name: string;
+	/** Size after unpacking, in bytes. */
 	size: number;
+	/** Size inside the archive, in bytes. */
 	compressed: number;
+	/** The checksum the archive promises, to notice damage. */
 	crc: number;
+	/** Option bits from the ZIP format, such as "encrypted". */
 	flags: number;
+	/** How it was packed: 0 is not at all, 8 is the usual compression. */
 	method: number;
+	/** Where the file's own header starts in the archive. */
 	local: number;
 	/** Where the next entry or the directory begins: this entry must end before it. */
 	limit: number;
 }
 
+/** Ready-made steps for `checksum`, one per possible byte; they make it much faster. */
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
 	for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
 	return value >>> 0;
 });
 
+/** The CRC-32 checksum that ZIP uses to notice damage. */
 function checksum(bytes: Uint8Array): number {
 	let crc = 0xffffffff;
 	for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
 	return (crc ^ 0xffffffff) >>> 0;
 }
 
+/**
+ * Whether a file name is harmless: no way out of the folder ("../"), no fixed path and no hidden
+ * signs.
+ */
 function safeName(name: string): boolean {
 	return (
 		!!name &&
@@ -46,6 +65,7 @@ function safeName(name: string): boolean {
 	);
 }
 
+/** Look at bytes as numbers of several bytes. */
 const viewOf = (bytes: Uint8Array) =>
 	new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -208,6 +228,7 @@ function inflateEntry(source: ByteSource, entry: Entry): Uint8Array {
 	return data;
 }
 
+/** One form for every message about a broken archive. */
 const zipError = (error: unknown) =>
 	err(`Invalid ZIP: ${error instanceof Error ? error.message : String(error)}`);
 
@@ -215,6 +236,7 @@ const zipError = (error: unknown) =>
 export type ZipReader = Readonly<{
 	/** Entry names in directory order. */
 	names: readonly string[];
+	/** Whether the archive has a file of this name. */
 	has(name: string): boolean;
 	/**
 	 * Inflate and verify one entry. Undefined when the archive has no entry of that name;
@@ -223,6 +245,7 @@ export type ZipReader = Readonly<{
 	read(name: string): Result<Uint8Array> | undefined;
 }>;
 
+/** Bytes that are already in memory, read as if they were a file. */
 const bytesSource = (bytes: Uint8Array): ByteSource => ({
 	size: bytes.length,
 	read: (start, end) => bytes.subarray(start, end)

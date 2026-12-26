@@ -38,14 +38,20 @@ export {
 
 /** Scripted rider output at a moment of the ride; null fields mean "not measured". */
 export type RideScript = (elapsedMs: number) => {
+	/** Watts. */
 	power: number | null;
+	/** Turns of the pedals per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 };
 /** Running output at elapsed session time: km/h, steps/min and bpm, never cycling power. */
 export type RunScript = (elapsedMs: number) => {
+	/** Kilometres per hour. */
 	speed: number | null;
+	/** Steps per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 };
 
@@ -58,10 +64,15 @@ export const simulatedHeartRate = (watts: number) =>
 /** A cycling script for a positive duration that holds the final watts and bpm after the ramp. */
 export const ramp = (
 	options: {
+		/** Watts at the start. */
 		from?: number;
+		/** Watts at the end. */
 		to?: number;
+		/** How long it takes to get from one to the other. */
 		minutes?: number;
+		/** Turns of the pedals per minute. */
 		cadence?: number;
+		/** Heartbeats per minute at the start and at the end; null for no heart rate. */
 		hr?: readonly [number, number] | null;
 	} = {}
 ): RideScript => {
@@ -125,11 +136,17 @@ export function SimulatedTrainerGateway({
 	device = simulatedTrainer,
 	massKg = null
 }: {
+	/** The time, and a way to send the next reading. */
 	clock: DeviceClock;
+	/** A bike or a treadmill. */
 	sport?: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
+	/** What the pretend rider does; a calm ride or run when left out. */
 	script?: RideScript | RunScript;
+	/** Milliseconds between two readings. */
 	intervalMs?: number;
+	/** The name and ID it shows. */
 	device?: DeviceInfo;
 	/** Rider plus bike in kg for the speed model; null leaves cycling speed unmeasured. */
 	massKg?: number | null;
@@ -140,7 +157,9 @@ export function SimulatedTrainerGateway({
 	failConnects(count: number, reason?: string): void;
 	/** Set a persistent command error or clear it with null. */
 	reject(reason: string | null): void;
+	/** What it was last asked to do; null when nothing. */
 	readonly target: ControlTarget | null;
+	/** Whether it is connected. */
 	readonly connected: boolean;
 } {
 	const descriptor = getSport(sport, registry);

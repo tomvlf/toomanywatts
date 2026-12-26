@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The workouts marked "saved for later" in the library.
+ */
+
 import { err, ok, type ClockPort, type Result } from '../shared-kernel/types';
 import type { RecordStorePort } from '../contexts/persistence/domain/ports';
 
@@ -7,10 +11,12 @@ const OLD_KEY = 'tmw:saved-workouts';
 
 /** One workout saved for later, by its ID. */
 export type SavedWorkout = Readonly<{
+	/** The workout. */
 	id: string;
 	/** When it was saved, in Unix ms; the list keeps this order. */
 	savedAt: number;
 }>;
+/** The three storage actions the list needs. */
 type Store = Pick<RecordStorePort<SavedWorkout>, 'list' | 'putAll' | 'remove'>;
 
 /** The workouts the athlete saved for later, oldest first, in the database and its backups. */

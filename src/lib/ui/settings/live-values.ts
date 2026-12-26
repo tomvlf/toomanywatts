@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The short texts on the Settings page, such as "3 left" or "Can't read".
+ */
+
 import type { AiConnection } from '$lib/contexts/ai-chat/application/dto';
 import type { AnalysisStatus } from '$lib/contexts/analysis/application/dto';
 import type { BasemapDto } from '$lib/contexts/app-shell/application/dto';
@@ -15,6 +19,7 @@ import type { PermissionRow } from './permissions';
 export type CardState = Readonly<{
 	/** Data may flow now: the line to the card is solid. */
 	on: boolean;
+	/** The state in words. */
 	text: string;
 	/** The text is a failure reason, so it must stand out. */
 	problem?: boolean;
@@ -39,20 +44,25 @@ const card =
 				? show(read.value)
 				: { on: false, text: read.error, problem: true };
 
+/** The text of anything that is switched off. */
 const OFF: CardState = { on: false, text: 'Off' };
 
+/** How much room the app's data takes. */
 export const storageValue = row((quota: StorageQuota) =>
 	quota.persistent ? bytes(quota.usageBytes) : `${bytes(quota.usageBytes)}, not persistent`
 );
 
+/** How many activities still have to be analysed. */
 export const analysisValue = row(({ pending, failed }: AnalysisStatus) =>
 	pending ? `${pending} left` : failed.length ? `${failed.length} failed` : 'Done'
 );
 
+/** How many recovery copies there are. */
 export const snapshotsValue = row((list: readonly SnapshotInfo[]) =>
 	list.length ? String(list.length) : 'None'
 );
 
+/** The weight of the bike. */
 export const bikeValue = row((kg: number) => `${kg} kg`);
 
 /** The one app state worth a glance: an update that waits, else whether it works offline. */
@@ -78,6 +88,7 @@ export type Phase = Readonly<{ done: number; total: number }>;
 /** An import in progress: an archive is read and saved at the same time, one file only saved. */
 export type RunningImport = Readonly<{ reading: Phase | null; saving: Phase | null }>;
 
+/** How much of a phase is done, from 0 to 1. */
 const share = (phase: Phase | null) => (phase?.total ? phase.done / phase.total : 0);
 
 /** The running import in whole percent, else how many activities the last one added. */
@@ -102,10 +113,12 @@ export const intervalsCard = (
 			: { on: true, text: 'Activities, plans, thresholds, wellness, both ways' };
 	})(connection);
 
+/** What goes to the AI service, when a key is saved. */
 export const aiCard = card((link: AiConnection | null) =>
 	link ? { on: true, text: 'Your question, one item, plan and summaries' } : OFF
 );
 
+/** What goes to the map website, when map pictures are on. */
 export const tilesCard = card(({ tiles }: BasemapDto) =>
 	tiles ? { on: true, text: 'Map area and IP address' } : OFF
 );
@@ -113,9 +126,13 @@ export const tilesCard = card(({ tiles }: BasemapDto) =>
 /** One remembered or live device on the map. */
 export type DeviceCard = CardState &
 	Readonly<{
+		/** The browser's own name for the device. */
 		id: string;
+		/** The name the maker gave it. */
 		name: string;
+		/** What it is. */
 		kind: DeviceKind;
+		/** The language it speaks. */
 		protocol: SavedDevice['protocol'];
 		/** False for a device saved under a protocol the app no longer speaks. */
 		usable: boolean;

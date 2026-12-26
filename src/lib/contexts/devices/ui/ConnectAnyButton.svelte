@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The button "Connect a device", with what went wrong and what to do about it below.
+-->
 <script lang="ts">
 	import { devices } from '$lib/composition';
 	import { afterRefusal, anyPickerReason, pickerCancelled } from './permission-copy';
@@ -8,14 +12,20 @@
 	 * this click), and the app detects the type. Failures keep the browser's words plus a next step.
 	 */
 	let { onchange = () => {} }: { onchange?: () => void } = $props();
+	/** A unique name, to tie the button to its explanation for screen readers. */
 	const id = $props.id();
+	/** True while the browser's list is open; the button is then off. */
 	let busy = $state(false);
+	/** What happened, in words. */
 	let message = $state('');
+	/** What to try next after a failure; null when there is nothing to add. */
 	let help = $state<string | null>(null);
+	/** Whether this browser can use Bluetooth at all. */
 	const bluetoothAvailable =
 		typeof navigator !== 'undefined' &&
 		!!(navigator as Navigator & { bluetooth?: unknown }).bluetooth;
 
+	/** Open the browser's list and connect what the rider picks. Closing the list is not an error. */
 	async function connect() {
 		busy = true;
 		message = '';

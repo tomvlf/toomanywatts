@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What happens when the athlete turns the map pictures on or off.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isBasemapChoice } from '../../domain/basemap';
 import type { BasemapPreferenceStore, TileCache } from '../../domain/ports';

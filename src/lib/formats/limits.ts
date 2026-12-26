@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file How large a file may be. A broken file, or one made to do harm, could otherwise fill the memory
+ * of a phone.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /**

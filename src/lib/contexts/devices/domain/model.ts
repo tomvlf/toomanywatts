@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the app knows about trainers and sensors: their kinds, readings and controls. "ERG" means
+ * that the trainer holds a set power, however fast the rider pedals.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import { ok, err } from '$lib/shared-kernel/types';
 import type { Cadence, Power, Timestamp } from '$lib/shared-kernel/value-objects';
@@ -40,9 +45,13 @@ export type HapticPattern =
 	'stop' | 'single' | 'double' | 'triple' | 'long' | 'success' | 'warning' | 'error';
 /** A device as the browser picker reported it: its ID, name, kind and the protocols it speaks. */
 export type DeviceInfo = Readonly<{
+	/** The browser's own name for the device; it says nothing about the owner. */
 	id: ID;
+	/** The name the maker gave it. */
 	name: string;
+	/** What it is to the rider. */
 	kind: DeviceKind;
+	/** The languages it speaks. */
 	protocols: readonly Protocol[];
 }>;
 /**
@@ -50,10 +59,15 @@ export type DeviceInfo = Readonly<{
  * Units are W, crank rpm or running steps/min, km/h and bpm; null denotes no measurement.
  */
 export type SensorSample = Readonly<{
+	/** The moment of the reading. */
 	at: Timestamp;
+	/** Watts. */
 	power: Power | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: Cadence | null;
+	/** Kilometres per hour. */
 	speed: Speed | null;
+	/** Heartbeats per minute. */
 	hr: HeartRate | null;
 }>;
 /** Which readings a connection can deliver; false means the gateway never reports it. */
@@ -69,8 +83,11 @@ export type DeviceCapabilities = Readonly<Record<ControlMode, boolean> & { telem
 export type ControlTarget = Readonly<{ mode: ControlMode; value: number }>;
 /** One live link: the device, the protocol it was opened with and what it can measure and do. */
 export type Connection = Readonly<{
+	/** The device itself. */
 	device: DeviceInfo;
+	/** The language used on this link. */
 	protocol: Protocol;
+	/** What it can measure and how it can be steered. */
 	capabilities: DeviceCapabilities;
 }>;
 /** The status a connection row shows while a link opens, runs, retries after a drop or ends. */
@@ -81,6 +98,7 @@ export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'dis
  */
 export type SavedDevice = DeviceInfo & Readonly<{ protocol: Protocol; lastConnectedAt: number }>;
 
+/** A reading as it comes from a device: a number, or nothing. */
 type Reading = number | null | undefined;
 /** Keep finite readings, including measured stops; codecs handle protocol-specific sentinels. */
 const measured = (value: Reading) =>

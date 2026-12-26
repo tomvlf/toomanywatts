@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Everything that is the same for all Bluetooth devices: choosing, connecting, noticing a lost link
+ * and passing on readings. What differs per kind of device is in its "profile".
+ */
+
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type {
@@ -25,7 +30,9 @@ import {
 export type Readings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
 /** The protocol-specific part of one live GATT connection. */
 export type Session = Readonly<{
+	/** What this device can measure and do. */
 	capabilities: DeviceCapabilities;
+	/** The ways it can be steered, each with the function that asks for it. */
 	control: Partial<Record<ControlMode, (value: number) => Promise<Result<void>>>>;
 	/** Play a vibration on a controller; absent when the device has no haptics. */
 	haptic?(pattern: HapticPattern): Promise<Result<void>>;
@@ -38,12 +45,15 @@ export type Session = Readonly<{
  * (`bleGateway`) runs every profile.
  */
 export type BleProfile = Readonly<{
+	/** The language of the device. */
 	protocol: Protocol;
+	/** What it is to the rider. */
 	kind: DeviceKind;
 	/** Picker filter: a device advertising any of these services is offered. */
 	services: readonly string[];
 	/** Narrows the picker to devices whose name starts with one of these. */
 	namePrefixes?: readonly string[];
+	/** Services that are used when the device has them. */
 	optionalServices?: readonly string[];
 	/** What the protocol can do before a device reports its own features. */
 	capabilities: DeviceCapabilities;
@@ -64,6 +74,7 @@ export type BleProfile = Readonly<{
 export const CONNECT_TIMEOUT_MS = 20000;
 /** A Web Bluetooth gateway, plus what the shared detector needs to hand it a picked device. */
 export type BleGateway = DeviceGateway &
+	/** The device's own rules, and a way to take over a device that was picked elsewhere. */
 	Readonly<{ profile: BleProfile; adopt(device: BleDevice): void }>;
 /** Picker filters for a profile: each combines one advertised service with one name prefix. */
 export const pickerFilters = (profile: BleProfile, namePrefix?: string) => {
@@ -72,15 +83,18 @@ export const pickerFilters = (profile: BleProfile, namePrefix?: string) => {
 		prefixes.map((prefix) => ({ services: [service], ...(prefix ? { namePrefix: prefix } : {}) }))
 	);
 };
+/** What the rider reads when the link drops. */
 const LOST = 'The Bluetooth link was lost.';
 /**
  * What a Bluetooth gateway needs from outside: a clock for timeouts, the Web Bluetooth API
  * and the sport registry.
  */
 export type BleDeps = {
+	/** The time, and a way to wait. */
 	clock: DeviceClock;
 	/** Resolve Web Bluetooth lazily, or supply a scripted adapter for gateway tests. */
 	bluetooth?: () => BleApi | undefined;
+	/** The known sports. */
 	registry?: SportRegistry;
 };
 

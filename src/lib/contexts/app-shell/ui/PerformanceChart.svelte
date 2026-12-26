@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+A simple line chart, drawn as one picture because that is far lighter for a phone than thousands
+of separate elements.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
@@ -13,8 +18,11 @@
 		time = false,
 		table
 	}: { data: ChartColumns; labels: readonly string[]; time?: boolean; table?: string } = $props();
+	/** The surface that is drawn on. */
 	let canvas: HTMLCanvasElement;
+	/** The height in pixels. */
 	const height = 220;
+	/** The colours the chart needs, by their name in the stylesheet. */
 	const tokens = {
 		grid: '--color-border',
 		ink: '--color-chart-ink',
@@ -25,6 +33,9 @@
 	/** Resolved on first draw and on scheme change, not on every redraw. */
 	let palette: Record<keyof typeof tokens, string> | undefined;
 
+	/**
+	 * Draw the whole chart again: the grid, then each line. A missing value leaves a gap in the line.
+	 */
 	function draw() {
 		if (!canvas) return;
 		const c = (palette ??= cssColors(document.documentElement, tokens));

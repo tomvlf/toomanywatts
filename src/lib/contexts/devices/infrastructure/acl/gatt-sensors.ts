@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The languages of heart rate straps, speed and cadence sensors, power meters and footpods. Bike
+ * sensors do not send a speed: they send how often the wheel has turned so far, and this file works
+ * out the speed from two of those counts.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { reader } from './bytes';
 
@@ -84,7 +90,9 @@ export function revolutionRate({
 	revBits,
 	ticksPerSecond
 }: {
+	/** How large the sensor's counter is: after the highest number it starts at 0 again. */
 	revBits: 16 | 32;
+	/** How finely the sensor counts time. */
 	ticksPerSecond: number;
 }) {
 	const revSpan = 2 ** revBits;

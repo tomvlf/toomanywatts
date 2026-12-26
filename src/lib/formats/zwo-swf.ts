@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns a Zwift workout file (.zwo) into the app's own form of a workout.
+ */
+
 import { DOMParser, onErrorStopParsing } from '@xmldom/xmldom';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SwfIntensity, SwfItem, SwfWorkout } from './swf';
@@ -6,9 +10,13 @@ import { parseSwf, SWF_VERSION } from './swf';
 
 /** Minimal DOM surface shared by browser DOMParser documents and @xmldom/xmldom. */
 export interface XmlElement {
+	/** The name of the element. */
 	readonly tagName: string;
+	/** Everything inside it. */
 	readonly childNodes: ArrayLike<{ nodeType: number }>;
+	/** All text inside it. */
 	readonly textContent: string | null;
+	/** The value of an attribute, or null when it has none of that name. */
 	getAttribute(name: string): string | null;
 }
 /** Parse XML text into a root element, or null when the document is not well-formed. */
@@ -17,6 +25,7 @@ export type XmlParse = (xml: string) => XmlElement | null;
 /** A Zwift workout converted to SWF, with the tags it carried. */
 export type ZwoConversion = Readonly<{ workout: SwfWorkout; tags: readonly string[] }>;
 
+/** No workout file larger than this many bytes (4 MiB) is read. */
 const MAX_BYTES = 4_194_304;
 
 /** Parse identically in the browser and the Node build script; malformed XML throws. */
@@ -24,6 +33,7 @@ const xmlParse: XmlParse = (xml) =>
 	(new DOMParser({ onError: onErrorStopParsing }).parseFromString(xml, 'application/xml')
 		.documentElement as unknown as XmlElement | null) ?? null;
 
+/** The child elements, without the text between them. */
 const elements = (node: XmlElement): XmlElement[] =>
 	Array.from(node.childNodes).filter((child) => child.nodeType === 1) as unknown as XmlElement[];
 
@@ -35,15 +45,18 @@ function positive(element: XmlElement, name: string): number | null {
 	return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** A share of FTP (0.9) as the target "90% of FTP". */
 const percent = (fraction: number) => ({
 	percent: Number((fraction * 100).toPrecision(12)),
 	of: 'ftp' as const
 });
+/** A length in seconds. */
 const duration = (seconds: number) => ({
 	type: 'constant' as const,
 	quantity: 'duration' as const,
 	value: seconds
 });
+/** A steady power, given as a share of FTP. */
 const power = (fraction: number): SwfIntensity => ({
 	type: 'constant',
 	quantity: 'power',

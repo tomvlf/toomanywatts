@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The language of most smart trainers and treadmills (FTMS, the Bluetooth standard for fitness
+ * machines). Here messages of bytes become readings, and requests become bytes. The numbers written
+ * as 0x… come from that standard.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { bytes, reader, s16le, u16le } from './bytes';
 
@@ -17,12 +23,19 @@ export const FTMS = {
 
 /** Bike packet in km/h, rpm, metres, raw resistance level, watts, bpm and elapsed seconds. */
 export type IndoorBikeData = Readonly<{
+	/** Kilometres per hour. */
 	speed: number | null;
+	/** Turns of the pedals per minute. */
 	cadence: number | null;
+	/** Metres since the start. */
 	distance: number | null;
+	/** The trainer's own resistance scale. */
 	resistance: number | null;
+	/** Watts. */
 	power: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Seconds since the start. */
 	elapsed: number | null;
 }>;
 
@@ -56,10 +69,15 @@ export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 
 /** Belt speed in km/h, signed incline in percent, distance in metres, bpm and elapsed seconds. */
 export type TreadmillData = Readonly<{
+	/** Kilometres per hour. */
 	speed: number | null;
+	/** % uphill; below zero is downhill. */
 	incline: number | null;
+	/** Metres since the start. */
 	distance: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Seconds since the start. */
 	elapsed: number | null;
 }>;
 
@@ -95,13 +113,21 @@ export function decodeTreadmillData(data: Uint8Array): Result<TreadmillData> {
  * characteristic). Reading a metric never implies the matching target is supported.
  */
 export type FtmsFeatures = Readonly<{
+	/** Whether it measures the turns of the pedals. */
 	cadence: boolean;
+	/** Whether it passes on a heart rate. */
 	hr: boolean;
+	/** Whether it measures power. */
 	power: boolean;
+	/** Whether its speed can be set. */
 	speedTarget: boolean;
+	/** Whether its incline can be set. */
 	inclineTarget: boolean;
+	/** Whether its resistance can be set. */
 	resistanceTarget: boolean;
+	/** Whether it can hold a set power (ERG). */
 	powerTarget: boolean;
+	/** Whether it can imitate a hill. */
 	simulation: boolean;
 }>;
 /** Fitness Machine Feature (FTMS 4.3): machine features, then target setting features. */
@@ -213,6 +239,7 @@ export const NOT_PERMITTED = 0x05;
  */
 export const endsControl = (status: Uint8Array) => status[0] === 0x01 || status[0] === 0xff;
 
+/** What the rider reads when the trainer refuses, by the standard's answer number. */
 const RESULTS: Record<number, string> = {
 	2: 'The trainer does not support this command.',
 	3: 'The trainer rejected the value.',

@@ -17,16 +17,20 @@
 		freeRide,
 		readToday
 	}: {
+		/** Whether the sheet is open. */
 		open?: boolean;
 		/** "Free ride" or "Free run", for the sport last looked at: read on opening, it is not reactive. */
 		freeRide: () => Readonly<{ label: string; sport: string }>;
+		/** Asks the coach for today's session. */
 		readToday: () => Promise<Result<TrainToday | null>>;
 	} = $props();
 
+	/** The name and sport of a ride without a plan, asked again each time the sheet opens. */
 	const free = $derived.by(() => {
 		void open;
 		return freeRide();
 	});
+	/** Today's session; null while it is being read. */
 	let today = $state.raw<Result<TrainToday | null> | null>(null);
 	$effect(() => {
 		if (!open) return;

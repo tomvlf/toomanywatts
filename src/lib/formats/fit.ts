@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads and writes FIT, the file most bike computers and watches make. The file is a stream of
+ * numbered fields; this turns it into plain readings per moment, and back for an upload.
+ */
+
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -9,19 +14,27 @@ import { collectBytes, FORMAT_LIMITS } from './limits';
 
 /** Unix milliseconds, watts, bpm, rpm, m/s, degrees and metres; absent measurements stay null. */
 export interface ActivitySample {
+	/** The moment, in Unix milliseconds. */
 	at: number;
+	/** Watts. */
 	power: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Metres per second. */
 	speed: number | null;
 	lat: number | null;
 	lng: number | null;
+	/** Height in metres. */
 	alt: number | null;
 }
 
 /** One lap as the device marked it; null when the file has no valid time for it. */
 export interface ActivityLap {
+	/** Unix milliseconds. */
 	startedAt: number | null;
+	/** Unix milliseconds. */
 	endedAt: number | null;
 }
 
@@ -34,8 +47,11 @@ export interface ParsedActivity {
 	sport: SportId | null;
 	/** The session's sub-sport as a display kind; null when generic or unrecognized. */
 	kind?: ActivityKind | null;
+	/** The start in Unix milliseconds; null when the file does not say. */
 	startedAt: number | null;
+	/** The readings, oldest first. */
 	samples: ActivitySample[];
+	/** The laps the rider or the device marked. */
 	laps: ActivityLap[];
 }
 
@@ -66,8 +82,10 @@ const SUB_SPORT_KINDS: Readonly<Record<string, ActivityKind>> = {
 export const subSportKind = (subSport: unknown): ActivityKind | null =>
 	typeof subSport === 'string' ? (SUB_SPORT_KINDS[subSport] ?? null) : null;
 
+/** A real number, or null when the file has none. */
 const finite = (value: number | undefined): number | null =>
 	value !== undefined && Number.isFinite(value) ? value : null;
+/** A valid moment in Unix milliseconds, or null. */
 const timestamp = (value: Date | undefined): number | null =>
 	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
 
@@ -153,6 +171,7 @@ export function parseFit(
 	}
 }
 
+/** One value as the FIT encoder wants it: its field number, type, value and size in bytes. */
 function field(
 	number: number,
 	baseType: FitBaseType,
@@ -162,6 +181,9 @@ function field(
 	return { number, baseType, value, size };
 }
 
+/**
+ * A moment as FIT stores it: whole seconds since 31 December 1989. Refuses what FIT cannot store.
+ */
 function timeField(number: number, at: number): FitEncoderField {
 	if (!Number.isSafeInteger(at) || at % 1000)
 		throw new RangeError('FIT timestamps must be whole Unix seconds in milliseconds.');
@@ -170,6 +192,10 @@ function timeField(number: number, at: number): FitEncoderField {
 	return field(number, FitBaseType.Uint32, value, 4);
 }
 
+/**
+ * Add one reading to a record. A missing reading adds nothing, so it stays missing in the file; one
+ * that FIT cannot hold is refused.
+ */
 function measurement(
 	fields: FitEncoderField[],
 	number: number,

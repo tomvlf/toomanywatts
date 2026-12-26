@@ -17,10 +17,13 @@ export const DEFAULT_BASEMAP: BasemapChoice = 'none';
 export interface TileProvider {
 	/** Hostname disclosed to the athlete; it must match the CSP img-src entry. */
 	readonly host: string;
+	/** The address of one picture, with places for its position. */
 	readonly url: string;
+	/** The closest zoom the website offers. */
 	readonly maxZoom: number;
 	/** Credit the provider's licence requires next to the map. */
 	readonly attribution: string;
+	/** Where the credit links to. */
 	readonly attributionUrl: string;
 	/**
 	 * The app serves Referrer-Policy: no-referrer, but the OSM tile usage policy rejects

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects trainers and treadmills that speak FTMS. A treadmill is never started by the app: only
+ * the runner does that.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { capabilities } from '../../../domain/model';
 import type { DeviceClock } from '../../../domain/ports';

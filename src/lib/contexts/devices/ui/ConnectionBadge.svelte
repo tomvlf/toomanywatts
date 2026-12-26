@@ -1,6 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The small label with the state of a connection.
+-->
 <script lang="ts">
 	import type { ConnectionDto } from '../application/dto';
+	/** The connection it is about. */
 	let { row }: { row: ConnectionDto } = $props();
 	// The immediate reconnect starts before the first failed attempt is counted.
 	const text = $derived(

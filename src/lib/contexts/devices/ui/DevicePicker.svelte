@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Devices part of Settings: connect, test, disconnect and forget devices.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
@@ -14,6 +18,7 @@
 	import ConnectAnyButton from './ConnectAnyButton.svelte';
 	import { afterRefusal, pickerReason } from './permission-copy';
 
+	/** What the page gives this component. */
 	let {
 		onchange
 	}: {
@@ -21,6 +26,7 @@
 		onchange?: (saved: readonly SavedDevice[]) => void;
 	} = $props();
 
+	/** The name of each kind of device in the list. */
 	const names: Record<Protocol, string> = {
 		simulator: 'Simulator (no hardware)',
 		ftms: 'Smart trainer or treadmill (FTMS)',
@@ -32,6 +38,7 @@
 		rscs: 'Running footpod (RSC)',
 		obc: 'Controller (OpenBikeControl)'
 	};
+	/** The unit behind the number for each way of steering. */
 	const units: Record<ControlMode, string> = {
 		erg: 'W',
 		resistance: '%',
@@ -39,6 +46,7 @@
 		speed: 'km/h',
 		incline: '%'
 	};
+	/** The name of each way of steering. */
 	const labels: Record<ControlMode, string> = {
 		erg: 'ERG',
 		resistance: 'Resistance',
@@ -46,10 +54,15 @@
 		speed: 'Speed',
 		incline: 'Incline'
 	};
+	/** All ways of steering. */
 	const modes = Object.keys(labels) as ControlMode[];
+	/** The kinds of device this browser can use. */
 	let protocols = $state<Protocol[]>([]);
+	/** The connections as they are now. */
 	let rows = $state<ConnectionDto[]>([]);
+	/** The remembered devices. */
 	let saved = $state<SavedDevice[]>([]);
+	/** The kind picked in the list. */
 	let chosen = $state<Protocol>('simulator');
 	// Controls span all connected rows; the type picker only chooses which protocol to scan next.
 	const supported = $derived(
@@ -57,14 +70,22 @@
 			rows.some((row) => row.state === 'connected' && row.capabilities?.[mode])
 		)
 	);
+	/** The way of steering picked last. */
 	let selectedMode = $state<ControlMode>('erg');
+	/**
+	 * The way of steering in use: the picked one if a connected device can do it, else the first that
+	 * can.
+	 */
 	const mode = $derived(supported.includes(selectedMode) ? selectedMode : (supported[0] ?? 'erg'));
 	// Other modes start blank so switching units cannot carry a watt target into a speed command.
 	let value = $derived<number | undefined>(mode === 'erg' ? 200 : undefined);
+	/** What happened, in words. */
 	let message = $state('');
 	// Plain next steps after a cancelled or blocked picker; the browser's own words stay visible.
 	let help = $state<string | null>(null);
+	/** True while an action runs; the buttons are then off. */
 	let busy = $state(false);
+	/** Whether this browser can use Bluetooth at all. */
 	const bluetoothAvailable =
 		typeof navigator !== 'undefined' &&
 		!!(navigator as Navigator & { bluetooth?: unknown }).bluetooth;

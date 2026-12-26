@@ -32,6 +32,7 @@ import {
 
 /** The goal-based use cases and form-level commands, bound to real ports. */
 export type GoalCoaching = Readonly<{
+	/** Judges whether a goal fits the athlete's training so far. */
 	assess: ReturnType<typeof AssessGoal>;
 	/** Every owner-approved template the plan setup offers, in stable order. */
 	templates: readonly GoalTemplate[];
@@ -49,11 +50,17 @@ export type GoalCoaching = Readonly<{
  * sport always comes from the chosen template.
  */
 export function composeGoalCoaching(deps: {
+	/** Reads what the athlete did before. */
 	history: GoalHistoryReader;
+	/** The workouts a plan can choose from. */
 	catalog: GoalWorkoutCatalog;
+	/** Where the plan is saved. */
 	plans: PlanRepository;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces that a plan was made. */
 	bus: EventBus;
+	/** Makes a new unique name. */
 	newId: () => ID;
 	/** Planner runner; the composition root binds the planning worker here. */
 	runPlan?: GoalPlanRunner;

@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out where the lines on the Settings map go.
+ */
 
 /** The edges of one element, measured from the top left corner of the map. */
 export type Box = Readonly<{ left: number; right: number; top: number; bottom: number }>;
 /** One side of the map: its column, and a card per source or destination, top to bottom. */
 export type Side = Readonly<{
+	/** The edges of the whole side. */
 	column: Box;
+	/** The cards, and whether data may flow to each. */
 	nodes: readonly Readonly<{ box: Box; on: boolean }>[];
 }>;
 /** One line to draw, with the dot at the end the data arrives. */
@@ -12,6 +17,7 @@ export type Wire = Readonly<{ d: string; x: number; y: number; on: boolean }>;
 
 /** Space between a vertical line and the blocks it joins (px). */
 const GAP = 6;
+/** The height of a block's middle. */
 const middle = (box: Box) => (box.top + box.bottom) / 2;
 
 /** Stacked on a phone: one vertical line for the whole side, on when any of its cards is. */

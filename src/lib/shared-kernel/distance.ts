@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Distance between two GPS positions. Everything that measures how far someone rode starts here.
+ */
+
 import type { LatLng } from './value-objects';
 
 /** Mean earth radius in metres. */

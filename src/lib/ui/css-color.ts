@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Looks up the app's colours for drawings, which cannot use the stylesheet by themselves.
+ */
 
 /**
  * Resolve color tokens for Canvas 2D and Leaflet, which cannot read CSS custom properties.

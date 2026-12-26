@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects sensors that only measure: heart rate, speed, cadence, power and running.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import { capabilities } from '../../../domain/model';
 import type { DeviceClock } from '../../../domain/ports';

@@ -92,9 +92,13 @@ export function resistivePower(
 	return ok(a * v * v * v + b * v * v + c * v);
 }
 
+/** First guess for the highest possible speed, in m/s; doubled until it is high enough. */
 const START_HIGH = 20;
+/** No speed above this, in m/s, is believed. */
 const MAX_SPEED = 200;
+/** Stop searching when the answer is known to this many m/s. */
 const TOLERANCE = 0.001;
+/** Never search longer than this many steps. */
 const MAX_STEPS = 64;
 
 /**

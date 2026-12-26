@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds out what a picked device is by connecting to it and asking.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { detectProtocol } from '../../../domain/detect';
 import type { DetectedDevice, DeviceClock, DeviceDetector } from '../../../domain/ports';

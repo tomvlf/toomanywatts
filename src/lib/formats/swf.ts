@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The app's own form of a workout: a list of steps, each with a duration and a target, which can be
+ * repeated. Everything from another program is turned into this form first.
+ */
+
 import * as z from 'zod/mini';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
@@ -27,61 +32,89 @@ export type SwfIntensity =
 	| Readonly<{ type: 'ramp'; quantity: SwfQuantity; start: SwfValue; end: SwfValue }>;
 /** How long a step lasts: a fixed duration (s) or distance (m). */
 export type SwfVolume = Readonly<{
+	/** A fixed length; the only kind this app accepts. */
 	type: 'constant';
+	/** Whether the value is time or distance. */
 	quantity: 'duration' | 'distance';
+	/** Seconds or metres. */
 	value: number;
 }>;
 /** One step of a workout, with its target and how long it lasts. */
 export type SwfStep = Readonly<{
+	/** Marks this item as a step. */
 	type: 'step';
+	/** Whether it is an effort or a rest. */
 	effort?: 'work' | 'rest';
+	/** A remark by the workout's author. */
 	note?: string;
+	/** The wanted turns of the pedals, or steps, per minute. */
 	cadence?: number;
+	/** How long it lasts. Without it the step has no fixed end. */
 	volume?: SwfVolume;
+	/** How hard it should be. */
 	intensity?: SwfIntensity;
 }>;
 /** A block of items repeated `count` times. */
 export type SwfRepeat = Readonly<{
+	/** Marks this item as a repeated block. */
 	type: 'repeat';
+	/** A remark by the workout's author. */
 	note?: string;
+	/** How many times. */
 	count: number;
+	/** What is repeated. */
 	content: readonly SwfItem[];
 }>;
 /** A warm-up, main set or cool-down grouping of items. */
 export type SwfSection = Readonly<{
+	/** Marks this item as a section. */
 	type: 'section';
+	/** A remark by the workout's author. */
 	note?: string;
+	/** Which part of the workout it is. */
 	phase: 'warmup' | 'main' | 'cooldown';
+	/** What is in it. */
 	content: readonly SwfItem[];
 }>;
 /** Anything a workout or block contains. */
 export type SwfItem = SwfStep | SwfRepeat | SwfSection;
 /** One structured workout in the pinned SWF subset. */
 export type SwfWorkout = Readonly<{
+	/** The version of the format; a file with another version is refused. */
 	version?: typeof SWF_VERSION;
+	/** The workout's name. */
 	title: string;
+	/** The author's explanation. */
 	description?: string;
 	sport: SwfSport;
+	/** The steps and blocks, in order. */
 	content: readonly SwfItem[];
 }>;
 
+/** A number above zero. */
 const positive = z.number().check(z.positive());
+/** A text that is neither empty nor endless. */
 const text = z.string().check(z.minLength(1), z.maxLength(2000));
+/** The check of a target value. */
 const value = z.union([
 	positive,
 	z.strictObject({ percent: positive, of: z.enum(['ftp', 'threshold']) })
 ]);
+/** The check of what a target measures. */
 const quantity = z.enum(['power', 'speed', 'heart_rate', 'rpe_cr10']);
+/** The check of a step's target. */
 const intensity = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('constant'), quantity, value }),
 	z.strictObject({ type: z.literal('range'), quantity, min: value, max: value }),
 	z.strictObject({ type: z.literal('ramp'), quantity, start: value, end: value })
 ]);
+/** The check of a step's length. */
 const volume = z.strictObject({
 	type: z.literal('constant'),
 	quantity: z.enum(['duration', 'distance']),
 	value: positive
 });
+/** The check of one step. */
 const step = z.strictObject({
 	type: z.literal('step'),
 	effort: z.optional(z.enum(['work', 'rest'])),
@@ -90,6 +123,7 @@ const step = z.strictObject({
 	volume: z.optional(volume),
 	intensity: z.optional(intensity)
 });
+/** The check of a step, repeat or section. The last two contain items themselves. */
 const item: z.ZodMiniType<SwfItem> = z.discriminatedUnion('type', [
 	step,
 	z.strictObject({
@@ -121,11 +155,16 @@ export const swfWorkout: z.ZodMiniType<SwfWorkout> = z.strictObject({
 
 /** One executable step after sections and repeats are expanded. Unknown parts stay null. */
 export type FlatSwfStep = Readonly<{
+	/** The part of the workout the step belongs to. */
 	phase: 'warmup' | 'main' | 'cooldown';
 	effort: 'work' | 'rest';
+	/** How long, when the step is measured in time. */
 	seconds: number | null;
+	/** How far, when the step is measured in distance. */
 	metres: number | null;
+	/** How hard. */
 	intensity: SwfIntensity | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
 }>;
 

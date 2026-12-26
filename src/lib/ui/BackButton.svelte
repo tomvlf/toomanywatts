@@ -7,6 +7,10 @@
 	 */
 	let { href }: { href: string } = $props();
 
+	/**
+	 * Go back in the browser's history when there is something to go back to. A click that opens a
+	 * new tab is left alone.
+	 */
 	function back(event: MouseEvent) {
 		if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 		// Not in every browser; without it the link does its work.

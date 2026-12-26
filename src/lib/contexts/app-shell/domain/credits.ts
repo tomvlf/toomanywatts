@@ -10,10 +10,13 @@ import credits from './credits.json';
 
 /** Data shipped with the app or fetched by it, which the athlete sees. */
 export interface DataCredit {
+	/** The name of the work. */
 	readonly name: string;
+	/** Who owns it. */
 	readonly holder: string;
 	/** SPDX id. */
 	readonly license: string;
+	/** Where it can be found. */
 	readonly url: string;
 	/** What the app uses it for, in one plain sentence. */
 	readonly use: string;
@@ -31,16 +34,23 @@ export interface PortedCredit extends DataCredit {
 
 /** An npm package whose code is in a shipped bundle: the client, a worker or the service worker. */
 export interface LibraryCredit {
+	/** The name of the package. */
 	readonly name: string;
+	/** The licence it is shared under. */
 	readonly license: string;
+	/** Where it can be found. */
 	readonly url: string;
 }
 
 /** Everything the About page credits: the app, its data sources, ported code and libraries. */
 export interface Credits {
+	/** This app itself. */
 	readonly app: Readonly<{ name: string; license: string; url: string }>;
+	/** Data the app shows, such as maps and climbs. */
 	readonly data: readonly DataCredit[];
+	/** Ideas and calculations taken from other projects. */
 	readonly ported: readonly PortedCredit[];
+	/** Ready-made code inside the app. */
 	readonly libraries: readonly LibraryCredit[];
 }
 

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Asks the browser where the phone is. Only after the athlete asked for it, and the position never
+ * leaves the phone.
+ */
+
 import type {
 	LocationFailure,
 	LocationFailureReason,

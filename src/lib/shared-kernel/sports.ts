@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The sports the app knows and what each one can do. Adding a sport starts here; the rest of the
+ * app asks this list instead of checking for "ride" or "run" itself.
+ */
+
 import { err, ok, type Result } from './types';
 
 /** Open identifiers. Built-ins: ride, run. */
@@ -24,9 +29,13 @@ export type LoadStrategy = 'powerTSS' | 'rTSS' | 'hrTSS' | 'sTSS' | 'none';
  * data-only: a worker receives a structured clone, not functions or registry identity.
  */
 export interface SportDescriptor {
+	/** The short name saved with every activity, such as "ride". Never shown on screen. */
 	readonly id: SportId;
+	/** The name on screen. */
 	readonly label: string;
+	/** How an indoor machine can be steered in this sport. */
 	readonly indoorControl: readonly IndoorControl[];
+	/** The sensors that can measure this sport outside. */
 	readonly outdoorSensors: readonly OutdoorSensor[];
 	/** Unsupported metrics are omitted from results and views, not displayed as zero. */
 	readonly metrics: readonly MetricKind[];
@@ -36,6 +45,7 @@ export interface SportDescriptor {
 	readonly autoPauseSpeed: number;
 	/** Primary intensity; raw speed and interval targets retain their own measurement units. */
 	readonly unit: 'watts' | 'pace';
+	/** Whether workout files from Zwift (.zwo) can be imported for this sport. */
 	readonly acceptsZwo?: boolean;
 }
 /** A sport as a picker lists it: its ID and label. */

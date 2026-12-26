@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The list of all Bluetooth devices the app can use.
+ */
+
 import { FtmsGateway } from './ftms';
 import {
 	CadenceSpeedGateway,

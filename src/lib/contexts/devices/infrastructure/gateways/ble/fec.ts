@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects trainers that speak FE-C, such as those of Tacx.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import { capabilities } from '../../../domain/model';
 import type { DeviceClock } from '../../../domain/ports';

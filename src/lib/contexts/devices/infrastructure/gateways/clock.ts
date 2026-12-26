@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The real clock. Tests use one they can move by hand.
+ */
+
 import type { DeviceClock } from '../../domain/ports';
 /** The real clock and timers behind DeviceClock in production; tests use a fake one. */
 export const browserClock: DeviceClock = {

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads TCX, an older file from Garmin with GPS, heart rate and power.
+ */
+
 import { DOMParser, onErrorStopParsing, type Element } from '@xmldom/xmldom';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -6,6 +10,10 @@ import { FORMAT_LIMITS } from './limits';
 import { xmlChildren, xmlNumber, xmlText, xmlTime } from './xml';
 import type { RouteDraft, RoutePoint } from './gpx';
 
+/**
+ * The number in an element or in one of its parts. Undefined when the element is not there, null
+ * when it holds no usable number, so the two are never confused.
+ */
 function measured(element: Element | undefined, child?: string): number | null | undefined {
 	if (!element) return undefined;
 	const value = child ? xmlText(element, child) : (element.textContent?.trim() ?? null);
@@ -13,10 +21,12 @@ function measured(element: Element | undefined, child?: string): number | null |
 	return parsed !== null && parsed >= 0 ? parsed : null;
 }
 
+/** A reading that is wrapped in its own element, such as the heart rate. */
 function sensor(point: Element, container: string, value: string): number | null | undefined {
 	return measured(xmlChildren(point, container)[0], value);
 }
 
+/** The watts of a point, from the extra fields a power meter adds. */
 function power(point: Element): number | null | undefined {
 	for (const extension of xmlChildren(point, 'Extensions')) {
 		for (const tpx of xmlChildren(extension, 'TPX')) {
@@ -27,6 +37,7 @@ function power(point: Element): number | null | undefined {
 	return undefined;
 }
 
+/** The sport the file names, or null when the app does not know it. */
 function activitySport(activity: Element): SportId | null {
 	const sport = activity.getAttribute('Sport')?.toLowerCase();
 	if (sport && /^(biking|cycling|bike|ride)$/.test(sport)) return 'ride';

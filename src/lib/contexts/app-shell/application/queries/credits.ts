@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "whose work is this app built on?".
+ */
+
 import { CREDITS } from '../../domain/credits';
 import type { CreditsDto } from '../dto';
 

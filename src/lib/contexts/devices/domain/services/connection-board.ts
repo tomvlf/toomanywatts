@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps track of which devices are connected and what they last reported.
+ */
+
 import type { Timestamp } from '$lib/shared-kernel/value-objects';
 import type {
 	ConnectionState,
@@ -12,13 +16,21 @@ import type { ClockPort } from '../ports';
 
 /** Latest protocol snapshot; device identity can outlive the link, but the sample is cleared on loss. */
 export type ConnectionStatus = Readonly<{
+	/** The language of the link; there is at most one device for each. */
 	protocol: Protocol;
+	/** Connecting, connected, trying again or disconnected. */
 	state: ConnectionState;
+	/** The device; null when none was connected yet. */
 	device: DeviceInfo | null;
+	/** What it can do; null until it is connected. */
 	capabilities: DeviceCapabilities | null;
+	/** What it was last asked to do, to repeat after a lost link. */
 	control: ControlTarget | null;
+	/** The newest reading; null when there is none. */
 	sample: SensorSample | null;
+	/** How many times it tried to connect again. */
 	attempt: number;
+	/** Why it failed, in words for the rider. */
 	error: string | null;
 	/** Trouble on a live link, such as a refused Start or lost control; null when there is none. */
 	notice: string | null;

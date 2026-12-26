@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects one device and keeps it connected. When the link drops, for example because the rider
+ * walked away, it tries again by itself until the rider disconnects.
+ */
+
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Connection, ControlTarget, Protocol } from '../../domain/model';
 import type { DeviceGateway } from '../../domain/ports';

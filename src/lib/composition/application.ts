@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Builds the app once, the first time a page needs it.
+ */
+
 import { composeAnalysis } from './analysis';
 import { composeCoaching } from './coaching';
 import { registerContexts } from './container';

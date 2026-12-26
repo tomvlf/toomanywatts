@@ -12,6 +12,10 @@
  * IANA timezone database provided by the runtime.
  */
 
+/**
+ * One ordinary day in milliseconds (24 hours). Days on which the clocks change are shorter or
+ * longer, so this is only used where that cannot matter.
+ */
 const DAY_MS = 86_400_000;
 
 /** An ISO calendar day string, e.g. '2026-12-21'. */
@@ -25,6 +29,7 @@ export type TimeZoneValidation = { ok: true; timeZone: string } | { ok: false; e
  * asks for thousands of days. The reader's zone and the plans' zones are the only keys.
  */
 const formatters = new Map<string, Intl.DateTimeFormat>();
+/** Get the formatter of a time zone, making it only the first time it is asked for. */
 function formatter(timeZone: string): Intl.DateTimeFormat {
 	let found = formatters.get(timeZone);
 	if (!found) {

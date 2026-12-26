@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers the chosen colours in the browser.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import { isColorSchemeChoice } from '../../domain/color-scheme';
 import type { ColorSchemePreferenceStore } from '../../domain/ports';
 
 /** Also read by static/color-scheme.js before first paint; keep the two in step. */
 export const COLOR_SCHEME_KEY = 'tmw.color-scheme';
+/** The two things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */

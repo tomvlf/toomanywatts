@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The few building blocks every part of the app shares: a name for a stored item, a clock, and one
+ * way to say "it worked" or "it failed, because…". Functions return a Result instead of crashing,
+ * so a failure always reaches the screen.
+ */
+
+/** The unique name of a stored item. */
 export type ID = string;
 /** Shared, structured-cloneable outcome when the payload itself can cross a worker boundary. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };

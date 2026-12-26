@@ -28,9 +28,13 @@ export const OBC_BUTTON = {
 	previousInterval: 0x36
 } as const;
 
+/** Marks a message about buttons. */
 const BUTTON_STATE = 0x01;
+/** Marks a request to vibrate. */
 const HAPTIC = 0x03;
+/** Marks the message that says who this app is. */
 const APP_INFO = 0x04;
+/** The version of that message. */
 const APP_INFO_VERSION = 0x01;
 
 /** 0 released, 1 pressed, 2-255 an analog position. */
@@ -48,6 +52,7 @@ export function decodeButtons(data: Uint8Array): Result<ButtonChange[]> {
 }
 
 export type { HapticPattern };
+/** The kinds of vibration, in the order the standard numbers them. */
 const PATTERNS: readonly HapticPattern[] = [
 	'stop',
 	'single',
@@ -59,12 +64,14 @@ const PATTERNS: readonly HapticPattern[] = [
 	'error'
 ];
 
+/** Fit a number into one byte (0 to 255). */
 const byte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
 
 /** Haptic request: pattern, duration in 10 ms units (0 = the device default), intensity 0-255. */
 export const encodeHaptic = (pattern: HapticPattern, durationMs = 0, intensity = 0x80) =>
 	bytes(HAPTIC, PATTERNS.indexOf(pattern), byte(durationMs / 10), byte(intensity));
 
+/** The byte of each letter; only plain letters and signs are allowed. */
 const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0) & 0x7f);
 
 /**
