@@ -2,15 +2,14 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) and terrain (heatmap, climbs, segments only with track). One repository; independent workers; no sibling internals.
+Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) and terrain (heatmap and climbs, only with a track). One repository; independent workers; no sibling internals.
 
 Sport descriptors select metrics. Contiguous seconds drive duration and distance efforts.
 Eddington counts whole minutes at or above the same number of W or km/h. Decoupling
-compares paired intensity/HR ratios between halves (speed for Pa:HR). Terrain segments
-are uninterrupted GPS spans; climbs are rising spans detected on a resampled, smoothed
+compares paired intensity/HR ratios between halves (speed for Pa:HR). Climbs are rising spans detected on a resampled, smoothed
 profile and are matched against a named catalog of licensed climb packs (detected climbs
-can also be named by the athlete). A previously seen segment is recognized
-geometrically, direction-free, by point-to-path distance and covered overlap.
+can also be named by the athlete). A hill climbed before is recognized geometrically,
+by point-to-path distance and covered overlap.
 
 Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses
 the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrates squared
@@ -32,7 +31,7 @@ and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across
 
 ## Feature reference
 
-Terrain detection and the segment ledger, the background analysis queue, climb
+Terrain detection, the background analysis queue, climb
 detection and grouping, named climbs and catalog packs, athlete-named climbs, the
 activities pages and the activity detail streams, the heatmaps, the Athlete page (Your body), the
 Time machine (Sunny side), threshold history and
@@ -50,7 +49,7 @@ not read the whole file.
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
 
 ## Do not
 

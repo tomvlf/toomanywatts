@@ -27,6 +27,8 @@ reading rows, so the analysis queue rebuilds the segment ledger after the matchi
 paths instead of by the whole-ride segment they lay on. `analysis-016` (v33) clears the same
 three again for the December 2026 detection and grouping rules. `analysis-017` (v34) adds the
 digests store and an index on job state, so the pending notice reads no finished job.
+`analysis-018` (v35) removes `analysis.segments`: recurring road segments were stored for every
+ride but no page showed them. A backup that still holds them restores without them.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackup` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 

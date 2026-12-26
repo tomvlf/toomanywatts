@@ -59,8 +59,8 @@ export type AnalysisJob = Readonly<{
 
 /**
  * Keys of the stored recordings and saved-or-in-progress tracks analysis covers. Tracks
- * come in start order (undated rows last), because the segment ledger depends on it:
- * the first track to ride a span registers it, and later rides match against it.
+ * come in start order (undated rows last), because the climb groups depend on it:
+ * the first ride up a hill starts its group, and later rides join it.
  */
 export type AnalysisSources = Readonly<{
 	performance: readonly ID[];
@@ -147,7 +147,7 @@ export function reconcileJobs(
 /**
  * The order pending jobs run in: performance first, so load history fills before terrain,
  * then terrain in the sources' track start order, so a rerun of every track builds the
- * same segment ledger as a fresh analysis would. Jobs the sources do not list (not yet
+ * same climb groups as a fresh analysis would. Jobs the sources do not list (not yet
  * reconciled) run last; the sort is stable within each group.
  */
 export function runOrder(pending: readonly AnalysisJob[], sources: AnalysisSources): AnalysisJob[] {

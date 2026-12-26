@@ -5,7 +5,7 @@ import type { MeasuredHighZone } from '../domain/model';
 export type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
 /** The heatmap key for every sport's tracks in one map. */
 export { ALL_SPORTS } from '../domain/terrain/heatmap';
-export type { StoredClimb, StoredSegment, SegmentRide } from '../domain/terrain/rows';
+export type { StoredClimb } from '../domain/terrain/rows';
 export type { ClimbCategory, SteepestWindow } from '../domain/terrain/stats';
 export type { ClimbFilter } from './queries/climbs';
 export type { ResolvedThresholds, ThresholdEntry } from '../domain/thresholds';

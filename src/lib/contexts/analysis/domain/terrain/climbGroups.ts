@@ -67,7 +67,7 @@ export type KnownClimb = ClimbShape &
 		groupId?: ID;
 	}>;
 
-/** Update the known climbs a long-lived terrain worker holds, like KnownSegmentSync. */
+/** Update the known climbs a long-lived terrain worker holds between requests. */
 export type KnownClimbSync = Readonly<{
 	kind: 'climb-sync';
 	add: readonly KnownClimb[];

@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import { MemoryAnalysisJobRepository, MemoryRecordingRepository } from '../../../domain/memory';
-import { memoryHeatmapOverviewRepository, memorySegmentRepository } from '../../../domain/ports';
+import { memoryHeatmapOverviewRepository } from '../../../domain/ports';
 import { jobVersion, pendingJob } from '../../../domain/jobs';
 import { RecalculateAnalysis } from './RecalculateAnalysis';
 import { RunAnalysisQueue } from './RunAnalysisQueue';
@@ -28,16 +28,15 @@ function setup() {
 		bus: new EventBus(),
 		pauseBetween: async () => {}
 	});
-	const segments = memorySegmentRepository([{ id: 's1', points: [], lengthM: 300, rides: [] }]);
 	const heatmap = memoryHeatmapOverviewRepository();
 	const clearHeatmap = vi.spyOn(heatmap, 'clear');
 	const estimateFtp = vi.fn(async () => ok(3));
-	const recalculate = RecalculateAnalysis({ queue, segments, heatmap, estimateFtp });
-	return { jobs, segments, clearHeatmap, recalculate, estimateFtp };
+	const recalculate = RecalculateAnalysis({ queue, heatmap, estimateFtp });
+	return { jobs, clearHeatmap, recalculate, estimateFtp };
 }
 
-it('requeues load only, keeping the segment ledger and the heatmap', async () => {
-	const { jobs, segments, clearHeatmap, recalculate } = setup();
+it('requeues load only, keeping the heatmap', async () => {
+	const { jobs, clearHeatmap, recalculate } = setup();
 	expect(
 		await recalculate({ ftp: false, performance: true, terrain: false, heatmap: false })
 	).toEqual(ok({ ftpChanged: 0, performance: 2, terrain: 0, named: 0, heatmap: false }));
@@ -47,34 +46,25 @@ it('requeues load only, keeping the segment ledger and the heatmap', async () =>
 			.filter((job) => job.state === 'pending')
 			.map((job) => job.id)
 	).toEqual(['performance:r1', 'performance:r2']);
-	expect(segments.rows()).toHaveLength(1);
 	expect(clearHeatmap).not.toHaveBeenCalled();
 });
 
-it('rebuilds terrain from an empty ledger and drops the heatmap cache', async () => {
-	const { jobs, segments, clearHeatmap, recalculate } = setup();
+it('requeues terrain and drops the heatmap cache', async () => {
+	const { jobs, clearHeatmap, recalculate } = setup();
 	expect(await recalculate({ ftp: true, performance: true, terrain: true, heatmap: true })).toEqual(
 		ok({ ftpChanged: 3, performance: 2, terrain: 1, named: 0, heatmap: true })
 	);
 	expect(jobs.rows().every((job) => job.state === 'pending')).toBe(true);
-	expect(segments.rows()).toEqual([]);
 	expect(clearHeatmap).toHaveBeenCalledOnce();
 });
 
-it('asks for a choice and reports a ledger that cannot be cleared without requeueing', async () => {
-	const { jobs, segments, recalculate } = setup();
+it('asks for a choice before requeueing', async () => {
+	const { jobs, recalculate } = setup();
 	expect(
 		await recalculate({ ftp: false, performance: false, terrain: false, heatmap: false })
 	).toEqual({
 		ok: false,
 		error: 'Choose at least one thing to recalculate.'
-	});
-	vi.spyOn(segments, 'clear').mockResolvedValue({ ok: false, error: 'Storage is full.' });
-	expect(
-		await recalculate({ ftp: false, performance: false, terrain: true, heatmap: false })
-	).toEqual({
-		ok: false,
-		error: 'Storage is full.'
 	});
 	expect(jobs.rows().some((job) => job.state === 'pending')).toBe(false);
 });

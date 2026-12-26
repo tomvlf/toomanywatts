@@ -43,9 +43,7 @@
 				`load and power for ${plural(result.value.performance, 'activity', 'activities')}`
 			);
 		if (terrain)
-			parts.push(
-				`climbs and segments for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`
-			);
+			parts.push(`climbs for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`);
 		const queued = parts.length
 			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Analysis.`
 			: '';
@@ -73,7 +71,7 @@
 			<label>
 				<input type="checkbox" bind:checked={terrain} />
 				<span>
-					<strong>Climbs and segments</strong>
+					<strong>Climbs</strong>
 				</span>
 			</label>
 			<label>

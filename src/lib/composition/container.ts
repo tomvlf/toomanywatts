@@ -11,7 +11,6 @@ import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
 	RecordingSamplesReader,
-	SegmentRepository,
 	SessionEffortWriter,
 	ThresholdHistoryRepository,
 	WellnessRepository
@@ -107,7 +106,6 @@ export type TerrainRepositories = Readonly<{
 	namedAttempts: NamedClimbAttemptRepository;
 	/** Climbs the athlete named on this device; the named job matches them like the catalog. */
 	athleteClimbs: AthleteClimbRepository;
-	segments: SegmentRepository;
 	heatmapOverviews: HeatmapOverviewRepository;
 	/** What earlier versions stored for the heatmap; there is nothing left to do but empty it. */
 	oldHeatmaps: Pick<HeatmapOverviewRepository, 'clear'>;
@@ -221,7 +219,7 @@ export async function registerContexts(): Promise<Bindings> {
 		bindAthleteInputRepositories(repos) {
 			bindings.athleteInputs = repos;
 		},
-		/** Keep detected climb and segment rows behind Analysis ports. */
+		/** Keep detected climb rows behind Analysis ports. */
 		bindTerrainRepositories(repos) {
 			bindings.terrain = repos;
 		},

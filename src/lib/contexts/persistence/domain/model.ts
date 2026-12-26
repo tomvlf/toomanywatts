@@ -11,7 +11,6 @@ export const aggregateStores = [
 	'analysis.namedAttempts',
 	'analysis.recordings',
 	'analysis.samples',
-	'analysis.segments',
 	'analysis.thresholds',
 	'analysis.wellness',
 	'coaching.audit',
@@ -35,7 +34,6 @@ export const laterBackupStores: readonly AggregateStore[] = [
 	'analysis.coverage',
 	'analysis.wellness',
 	'analysis.climbs',
-	'analysis.segments',
 	'analysis.heatmap',
 	'analysis.thresholds',
 	'analysis.jobs',
@@ -44,6 +42,8 @@ export const laterBackupStores: readonly AggregateStore[] = [
 	'analysis.athleteClimbs',
 	'analysis.morning'
 ];
+/** Stores that no longer exist. Older files may hold their rows, which a restore leaves out. */
+export const retiredBackupStores: readonly string[] = ['analysis.segments'];
 /** The complete v3 file manifest, including history and informational schema metadata. */
 export const backupStores = [...aggregateStores, snapshotsStore, migrationsStore] as const;
 /**

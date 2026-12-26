@@ -20,8 +20,7 @@ import type {
 import type {
 	AthleteNamedClimb,
 	StoredClimb,
-	StoredNamedClimbAttempt,
-	StoredSegment
+	StoredNamedClimbAttempt
 } from '../../analysis/domain/ports';
 import type {
 	AnalysisJob,
@@ -75,7 +74,8 @@ export interface Schema extends DBSchema {
 	'analysis.morning': RepositoryRow<MorningReadingRepository>;
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
-	'analysis.segments': Row<StoredSegment>;
+	/** Of earlier versions: `analysis-018` removes it, older migrations still empty it. */
+	'analysis.segments': Row<{ id: string }>;
 	/** Of earlier versions: only emptied, see `oldHeatmaps`. */
 	'analysis.heatmap': Row<{ id: string }>;
 	'analysis.heatmapLines': Row<{ id: string }>;

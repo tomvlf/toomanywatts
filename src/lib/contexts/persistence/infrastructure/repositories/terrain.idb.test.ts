@@ -2,7 +2,7 @@
 import { deleteDB } from 'idb';
 import { afterEach, expect, it } from 'vitest';
 import type { StoredClimb, StoredNamedClimbAttempt } from '../../../analysis/domain/ports';
-import { climbRepository, namedClimbAttemptRepository, segmentRepository } from './terrain.idb';
+import { climbRepository, namedClimbAttemptRepository } from './terrain.idb';
 
 afterEach(async () => deleteDB('tmw'));
 
@@ -105,42 +105,6 @@ it('replaces named-climb attempts once per track and track pass', async () => {
 	});
 	expect((await attempts.list()).map((row) => row.id).sort()).toEqual(['b', 'c']);
 	expect(await attempts.get('b')).toMatchObject({ trackId: 'track-2' });
-});
-
-it('upserts segment rows with their history in one write each', async () => {
-	const segments = segmentRepository();
-	expect(
-		await segments.save({
-			id: 'seg-1',
-			points: [
-				{ lat: 0, lng: 0 },
-				{ lat: 0.001, lng: 0 }
-			],
-			lengthM: 111,
-			rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
-		})
-	).toEqual({ ok: true, value: undefined });
-	expect(
-		await segments.save({
-			id: 'seg-1',
-			points: [
-				{ lat: 0, lng: 0 },
-				{ lat: 0.001, lng: 0 }
-			],
-			lengthM: 111,
-			rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 60_000 }]
-		})
-	).toEqual({ ok: true, value: undefined });
-	expect(await segments.list()).toHaveLength(1);
-	expect(await segments.ids()).toEqual(['seg-1']);
-	expect(await segments.get('seg-1')).toMatchObject({
-		rides: [{ trackId: 'track-1', elapsedMs: 60_000 }]
-	});
-	// A missing ID is undefined, not an error and not a stand-in row.
-	expect(await segments.get('seg-none')).toBeUndefined();
-	// A recalculation empties the whole ledger, ride entries included.
-	expect(await segments.clear()).toEqual({ ok: true, value: undefined });
-	expect(await segments.ids()).toEqual([]);
 });
 
 it('reads one hill or a few rides through the indexes, also a climb from before groups', async () => {

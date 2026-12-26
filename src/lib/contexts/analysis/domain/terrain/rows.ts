@@ -115,31 +115,5 @@ export function* outlinePages(rows: readonly StoredClimb[], size: number) {
 export const outlineClimbs = (rows: readonly StoredClimb[]): ClimbOutline[] =>
 	[...outlinePages(rows, rows.length || 1)].flat();
 
-/** One ride's contribution to a segment, kept once per track. */
-export type SegmentRide = Readonly<{
-	trackId: ID;
-	/** When the ride started, in Unix ms. */
-	startedAt: number;
-	/** Time over the ridden span, or null when the span was not a completion of the segment. */
-	elapsedMs: number | null;
-}>;
-
-/** A recurring uninterrupted GPS span, recognized across rides by geometry. */
-export type StoredSegment = Readonly<{
-	id: ID;
-	/** Capped representative path. */
-	points: readonly LatLng[];
-	lengthM: number;
-	/** One entry per ride that covered this segment, including the registering ride. */
-	rides: readonly SegmentRide[];
-}>;
-
-/** Display and storage caps: bigger polylines are downsampled before storage. */
+/** Storage cap: a longer climb path is downsampled before it is stored. */
 export const MAX_CLIMB_POLYLINE = 256;
-export const MAX_SEGMENT_POINTS = 256;
-/** Fastest completions a segment summary reports, best first. */
-export const MAX_SEGMENT_EFFORTS = 3;
-/** Shorter spans are not segments: they cannot be told apart at GPS accuracy. */
-export const MIN_SEGMENT_LENGTH = 300;
-/** A ridden span longer than this share of the segment is not a timed completion. */
-export const SEGMENT_COMPLETION_TOLERANCE = 1.25;
