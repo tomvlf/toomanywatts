@@ -54,7 +54,7 @@ Stop on verification failure. Review Dependabot's weekly action, npm and contain
 
 ## Repository administration
 
-CODEOWNERS alone does not enable GitHub branch protection. Cloudflare deploys `main` pushes independently of GitHub CI, so a failed or pending CI run does not prevent deployment. Protect release tags and restrict manual publication to trusted maintainers.
+CODEOWNERS alone does not enable GitHub branch protection. Cloudflare deploys `main` pushes independently of GitHub CI, so a failed or pending CI run does not prevent deployment. Therefore work reaches main through `npm run land`, which merges a pull request only after its CI is green. Protect release tags and restrict manual publication to trusted maintainers.
 
 CI gates on lint, architecture and actionlint. It runs coverage floors, build, sharded Playwright, downloaded-dist offline tests and Docker/Trivy checks for PRs and main. No fork PR receives publication credentials.
 
