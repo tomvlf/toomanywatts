@@ -118,9 +118,9 @@
 <style>
 	.card {
 		display: grid;
-		gap: 0.7rem;
-		padding: 1.1rem 1.1rem 0.25rem;
-		border-radius: 26px;
+		gap: 0.35rem;
+		padding: 0.75rem 0.75rem 0.1rem;
+		border-radius: 16px;
 		background: var(--color-surface);
 		box-shadow: 0 10px 30px var(--color-lift);
 		position: relative;
@@ -129,11 +129,11 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: 0.75rem;
 	}
 	.name h2,
 	.name b {
-		font-size: 1.625rem;
+		font-size: 1.375rem;
 		font-weight: 750;
 		letter-spacing: -0.02em;
 		margin: 0;
@@ -141,21 +141,24 @@
 	.muted {
 		color: var(--color-muted);
 		margin: 0;
+		font-size: 0.9375rem;
 	}
 	.muted-line {
 		color: var(--color-muted);
 		margin: 0;
+		font-size: 0.9375rem;
 	}
 	.warn {
 		display: flex;
-		gap: 0.6rem;
+		gap: 0.4rem;
 		align-items: flex-start;
-		padding: 0.75rem 0.9rem;
-		border-radius: 14px;
+		padding: 0.5rem 0.65rem;
+		border-radius: 10px;
 		background: var(--color-warn-tint);
 		color: var(--color-warn-text);
 		font-weight: 550;
 		margin: 0;
+		font-size: 0.9375rem;
 	}
 	.warn :global(svg) {
 		margin-top: 1px;
@@ -168,15 +171,15 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.5rem;
+		gap: 0.4rem;
 		justify-self: start;
 		min-width: 44px;
-		min-height: 48px;
+		min-height: 44px;
 		padding: 0 0.25rem;
 		border: 0;
 		background: none;
 		color: var(--color-text);
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		font-weight: 700;
 		cursor: pointer;
 	}
@@ -184,14 +187,14 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.4rem;
+		gap: 0.3rem;
 		min-height: 44px;
 		padding: 0;
 		border: 0;
-		border-radius: 14px;
+		border-radius: 10px;
 		background: none;
 		color: var(--color-text);
-		font-size: 1rem;
+		font-size: 0.9375rem;
 		font-weight: 650;
 		white-space: nowrap;
 	}

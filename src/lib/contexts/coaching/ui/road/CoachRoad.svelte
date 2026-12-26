@@ -276,7 +276,7 @@
 	.panel {
 		position: absolute;
 		z-index: 5;
-		inset: auto 0.75rem 0.75rem;
+		inset: auto 0.5rem 0.5rem;
 	}
 	.side {
 		display: none;

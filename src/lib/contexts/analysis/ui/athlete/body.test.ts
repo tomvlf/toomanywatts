@@ -72,10 +72,21 @@ it('mirrors a limb to both sides of the drawing', () => {
 	for (const part of mirrored) expect(part.transform).toContain('translate(200 0)');
 });
 
+it('the head is neutral: no eyes, brows, nose or mouth on either figure', () => {
+	for (const who of ['man', 'woman'] as const) {
+		for (const ride of [true, false]) {
+			const parts = head(who, ride);
+			// The mouth was heart-colored; the eyes were ink circles.
+			expect(parts.some((part) => part.role === 'heart')).toBe(false);
+			expect(parts.some((part) => part.tag === 'circle' && part.role === 'ink')).toBe(false);
+		}
+	}
+});
+
 it('keeps both SHAPES complete', () => {
 	for (const who of ['man', 'woman'] as const) {
 		const shape = SHAPES[who];
-		for (const key of ['leg', 'arm', 'torso', 'chest', 'face'] as const)
+		for (const key of ['leg', 'arm', 'torso', 'chest', 'face', 'faceShade'] as const)
 			expect(shape[key]).toBeTruthy();
 		expect(shape.hip).toBeTypeOf('number');
 		expect(shape.hand).toBeTypeOf('number');
