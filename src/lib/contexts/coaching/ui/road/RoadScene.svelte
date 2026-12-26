@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { on } from 'svelte/events';
 	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
 	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
@@ -191,13 +192,15 @@
 
 	function settle() {
 		if (grip || run > 0 || !size || unmeasured()) return;
-		// The road stands still: the next arrow counts from here, not from an older aim.
-		aim = null;
-		bound = null;
-		const rests = roadRests(season);
 		const at = place();
-		const rest = rests.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
-		if (Math.abs(rest - at) * size.step > 1.5) goTo(rest);
+		// The end of an older scroll can arrive after a new roll began: that roll goes on.
+		const rest =
+			bound ?? roadRests(season).reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+		const there = Math.abs(rest - at) * size.step <= 1.5;
+		// Once the road stands still, the next arrow counts from here, not from an older aim.
+		if (there || bound === null) aim = null;
+		bound = null;
+		if (!there) goTo(rest);
 	}
 
 	function onStopClick(weekIndex: number) {
@@ -212,6 +215,10 @@
 		// Layout does not exist yet here (dev-mode styles land after mount): the
 		// resize effect positions the road on its first run, when metrics are real.
 		draw();
+		// A wheel, or a finger that began on a stop and now scrolls, takes the road over.
+		const free = () => (bound = null);
+		const offs = [on(pull, 'wheel', free, { passive: true }), on(pull, 'pointercancel', free)];
+		return () => offs.forEach((off) => off());
 	});
 
 	let ridden = $state('');

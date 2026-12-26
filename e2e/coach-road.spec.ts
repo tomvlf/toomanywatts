@@ -419,6 +419,30 @@ test.describe('week stops', () => {
 		});
 	}
 
+	test('a tap while the road comes to rest still goes to that week', async ({ page }) => {
+		await page.setViewportSize({ width: 1392, height: 850 });
+		await seed(page);
+		await backToToday(page);
+		const week = await pickStopWeek(page);
+		// In one task, so the end of this scroll arrives after the tap.
+		await page.evaluate((week) => {
+			document.querySelector('.pull')!.scrollTop += 500;
+			document.querySelector<HTMLElement>(`button.stop[aria-label^="Week ${week},"]`)!.click();
+		}, week);
+		await expect(sidePanel(page).getByRole('heading').first()).toHaveText(`Week ${week}`);
+		await page.waitForTimeout(500);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', new RegExp(`^Week ${week}, `));
+
+		// The wheel takes over from a roll: the road does not go back to the week it was rolling to.
+		await pull(page).hover({ position: { x: 300, y: 300 } });
+		await sidePanel(page).getByRole('button', { name: 'Week after' }).click();
+		await pull(page).hover({ position: { x: 300, y: 300 } });
+		await page.mouse.wheel(0, 600);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week [1-5], /);
+		await page.waitForTimeout(500);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week [1-5], /);
+	});
+
 	test('turning a week in the popup moves the road', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await seed(page);
