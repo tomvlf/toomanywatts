@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Everything the Time machine page shows: the athlete today beside the athlete on another day of
+ * the last year, in fitness, best efforts and estimated times.
+ */
+
 import { speedFromPower } from '$lib/shared-kernel/road-model';
 import {
 	getSport,

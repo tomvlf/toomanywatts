@@ -253,6 +253,7 @@ export const backupSnapshot = z.strictObject({
 
 /** Short names for the building blocks of the checks below. */
 const text = z.string();
+/** Any number. */
 const number = z.number();
 /** A measurement that may be missing. */
 const maybeNumber = z.nullable(number);

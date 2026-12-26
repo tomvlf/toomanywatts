@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Made-up activities for the tests of the activity page.
+ */
+
 import type { Timeline } from '../../application/queries/activity-streams';
 import type { TrackOnTimeline } from '../../application/queries/track-timeline';
 
@@ -30,6 +34,7 @@ export function timeline(
 
 /** Test data: a straight route north at 10 m/s that climbs 1 m every second. */
 export function route(buckets: number): TrackOnTimeline {
+	/** Makes one value for every part of the chart. */
 	const each = <T>(make: (i: number) => T) => Array.from({ length: buckets }, (_, i) => make(i));
 	const seconds = Float64Array.from({ length: buckets * 10 + 1 }, (_, i) => i);
 	return {

@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Settings page: what comes in, what stays here and what goes out, with every choice of the
+athlete.
+-->
 <script lang="ts">
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';

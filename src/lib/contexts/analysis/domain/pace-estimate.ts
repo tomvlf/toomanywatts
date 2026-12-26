@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Estimates a runner's threshold pace, the pace that can be held for about an hour, from saved
+ * runs. It is only a suggestion; the athlete decides.
+ */
+
 import { utcMidnight } from './thresholds';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Effort } from './model';

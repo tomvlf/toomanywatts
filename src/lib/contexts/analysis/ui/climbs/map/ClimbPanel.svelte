@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The list next to the climbs map. On a phone it can be dragged to three heights.
+-->
 <script lang="ts" module>
 	/** How much of a phone the list takes. */
 	export type PanelSize = 'low' | 'half' | 'tall';

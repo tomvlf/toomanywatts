@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The choices on the start screen of a ride that the app remembers, such as keeping the screen on.
+ */
+
 import { application } from '$lib/composition';
 import type { CourseOption } from '$lib/activity';
 import type { SportDescriptor } from '$lib/shared-kernel/sports';

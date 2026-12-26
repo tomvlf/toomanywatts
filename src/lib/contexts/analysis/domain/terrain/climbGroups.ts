@@ -252,6 +252,7 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 		},
 		/** Says which hill each new climb belongs to. */
 		group(climbs, trackId) {
+			/** The name of a group: a stored id, or a number for a climb that is new. */
 			type GroupKey = ID | number;
 			const parents = new Map<GroupKey, GroupKey>();
 			/** The group a group was joined to in the end. */

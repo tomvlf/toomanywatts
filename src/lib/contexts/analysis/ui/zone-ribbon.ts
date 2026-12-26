@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out how wide each training zone is in a coloured ribbon. No page uses it at the moment.
+ */
+
 import type { ZoneSet } from '../application/dto';
 
 /** Each zone's share of the ribbon, in percent, in zone order. */

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads today's planned session for the sheet that the Train button opens.
+ */
+
 import { application } from '$lib/composition';
 import {
 	trainToday,

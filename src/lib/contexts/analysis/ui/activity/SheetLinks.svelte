@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Links from an activity to the pages it belongs to, such as its workout or its climbs.
+-->
 <script lang="ts" module>
 	/** One page something belongs to: what it is, its value there, and where a tap goes. */
 	export type SheetLink = Readonly<{ name: string; value: string | null; href: string }>;

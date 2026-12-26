@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file A pretend smart trainer. It makes up believable readings, so the app can be tried and tested
+ * without a real trainer. Its readings are always marked as simulated.
+ */
+
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import {
 	defaultSport,

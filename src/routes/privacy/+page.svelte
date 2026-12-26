@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Privacy page: what the app stores, what can leave the device, and what the athlete can do
+about it.
+-->
 <div class="privacy">
 	<header>
 		<h1>Privacy</h1>

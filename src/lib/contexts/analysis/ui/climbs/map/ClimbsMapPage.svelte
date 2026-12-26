@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Climbs page: a map with every climb, and a list beside or under it.
+-->
 <script lang="ts" module>
 	import type { MapView } from '../../map/viewport';
 	import type { Find, SortKey } from './all-climbs';

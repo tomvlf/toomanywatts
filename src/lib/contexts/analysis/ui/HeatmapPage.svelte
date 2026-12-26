@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Heatmap page: every road the athlete ever used, growing month by month. A tap on a road shows
+the activities that used it.
+-->
 <script lang="ts" module>
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { RoadSpot } from '../application/dto';
