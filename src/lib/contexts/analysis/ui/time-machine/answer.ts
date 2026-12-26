@@ -3,9 +3,9 @@
 // from docs/prototypes/time-machine/tm.js and the plan's section 6.2: the words say who wins, on
 // every tab, and a missing value shows `--`, never a zero.
 
-import { formatClock } from '$lib/shared-kernel/units';
-import type { Hold, Place } from '../../application/queries/time-machine';
-import { durationText, holdText, placeText, type Row } from './words';
+import { formatClock, formatSpan } from '$lib/shared-kernel/units';
+import type { Output, Place, SportPast } from '../../application/queries/time-machine';
+import { outputText, placeText, type Row } from './words';
 
 /** The words on the picture: a line, the big answer, and the lines under it. */
 export type Words = Readonly<{ line: string; big: string; more: readonly string[] }>;
@@ -42,27 +42,32 @@ export function climbWords(
 }
 
 /**
- * How long: the effort, and how much longer or shorter today is. The shown texts are compared
- * first, so "As long" never stands next to two different times; an end only known as under or
- * over gives "Longer now" or "Longer then" without a number.
+ * Power or pace: what the athlete holds for a duration, and how much more or less that is than on
+ * the other day. The gap is taken between the shown whole watts or seconds per kilometre, so the
+ * three numbers always add up. It is an estimate unless both days have a best effort of exactly
+ * this duration.
  */
-export function longWords(
-	effort: string,
-	band: string,
-	now: Hold | null,
-	then: Hold | null,
-	than: string
+export function powerWords(
+	seconds: number,
+	now: Output | null,
+	then: Output | null,
+	unit: SportPast['unit']
 ): Words {
-	const line = `${effort}, ${band.toLowerCase()}`;
-	const more = [`Than ${than}, estimate`];
-	if (then === null || now === null) return { line, big: NONE, more };
-	// Compare the shown texts first, so "As long" never stands next to two different times.
-	if (holdText(now) === holdText(then)) return { line, big: 'As long', more };
-	if (now.kind !== 'about' || then.kind !== 'about')
-		return { line, big: `Longer ${now.seconds > then.seconds ? 'now' : 'then'}`, more };
-	const gap = Math.abs(now.seconds - then.seconds);
-	const big = `${durationText(gap)} ${now.seconds > then.seconds ? 'longer' : 'shorter'}`;
-	return { line, big, more };
+	const watts = unit === 'watts';
+	const line = `${watts ? 'Power' : 'Pace'} for ${formatSpan(seconds)}`;
+	if (!now && !then) return { line, big: NONE, more: [] };
+	const values = `${outputText(now?.output ?? null, unit)}, was ${outputText(then?.output ?? null, unit)}`;
+	const measured = (!now || now.measured) && (!then || then.measured);
+	const more = [measured ? values : `${values}, estimate`];
+	if (!now || !then) return { line, big: NONE, more };
+	if (watts) {
+		const gap = Math.round(now.output) - Math.round(then.output);
+		return { line, big: gap ? `${gap > 0 ? '+' : '−'}${Math.abs(gap)} W` : 'As strong', more };
+	}
+	// A pace is better when it takes less time.
+	const gap = Math.round(1000 / then.output) - Math.round(1000 / now.output);
+	const size = Math.abs(gap) < 60 ? `${Math.abs(gap)} s` : formatClock(Math.abs(gap));
+	return { line, big: gap ? `${size}/km ${gap > 0 ? 'faster' : 'slower'}` : 'As fast', more };
 }
 
 /** Bottles: who is fitter, by the rounded fitness of the two days. */

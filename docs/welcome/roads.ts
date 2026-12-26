@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 
@@ -15,8 +15,10 @@ const COS = Math.cos((50.8 * Math.PI) / 180);
 const far = (a: Point, b: Point) =>
 	Math.hypot((a[0] - b[0]) * METRES, (a[1] - b[1]) * METRES * COS);
 
+/** The Belgian climbs; the file's name carries a code that changes with its content. */
+const belgium = readdirSync('static/climbs').find((name) => name.startsWith('be-'))!;
 const catalog = Object.values(
-	JSON.parse(gunzipSync(readFileSync('static/climbs/be.json.gz')).toString())
+	JSON.parse(gunzipSync(readFileSync(`static/climbs/${belgium}`)).toString())
 ) as { id: string; gainM?: number; checkpoints: { lat: number; lng: number }[] }[];
 const hill = (id: string, gainM?: number): Hill => {
 	const found = catalog.find((climb) => climb.id === `osm:${id}`)!;

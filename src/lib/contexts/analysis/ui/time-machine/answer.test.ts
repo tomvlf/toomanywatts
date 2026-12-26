@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import type { Hold, Place } from '../../application/queries/time-machine';
-import {
-	bottleWords,
-	climbWords,
-	longWords,
-	numbersWords
-} from './answer';
+import type { Output, Place } from '../../application/queries/time-machine';
+import { bottleWords, climbWords, numbersWords, powerWords } from './answer';
 import type { Row } from './words';
 
 const row = (won: Row['won'], both = true): Row => ({
@@ -66,48 +61,56 @@ it('climbs: `--` when either time is missing, and today’s weight on the line u
 	expect(climbWords({ ...ventoux, up: null }, 3600, 7200, false).more).toEqual(['Estimate']);
 });
 
-it('how long: a gap in words, or as long when the shown texts agree', () => {
-	const about = (seconds: number): Hold => ({ kind: 'about', seconds });
-	expect(longWords('265 W', 'Hard', about(1500), about(300), 'a year ago')).toMatchObject({
-		line: '265 W, hard',
-		big: '20 min longer',
-		more: ['Than a year ago, estimate']
+it('power: the gap between the two shown numbers', () => {
+	const best = (output: number): Output => ({ output, measured: true });
+	expect(powerWords(1200, best(262.4), best(240.6), 'watts')).toEqual({
+		line: 'Power for 20 min',
+		big: '+21 W',
+		more: ['262 W, was 241 W']
 	});
-	expect(longWords('265 W', 'Hard', about(300), about(1500), 'a year ago').big).toBe(
-		'20 min shorter'
-	);
-	expect(longWords('265 W', 'Hard', about(300), about(300), 'a year ago').big).toBe('As long');
-	// Two different holds whose shown texts agree still read "As long".
-	expect(
-		longWords('265 W', 'Hard', about(299.6), about(300.4), 'a year ago').big
-	).toBe('As long');
-	expect(longWords('265 W', 'Hard', about(300), null, 'a year ago').big).toBe('--');
+	expect(powerWords(60, best(400), best(412), 'watts').big).toBe('−12 W');
+	expect(powerWords(60, best(400.4), best(399.6), 'watts').big).toBe('As strong');
 });
 
-it('how long: an end only known as under or over gives longer now or then', () => {
-	const under: Hold = { kind: 'under', seconds: 5 };
-	const over: Hold = { kind: 'over', seconds: 14400 };
-	const about = (seconds: number): Hold => ({ kind: 'about', seconds });
-	expect(longWords('265 W', 'Hard', under, about(300), 'a year ago').big).toBe('Longer then');
-	expect(longWords('265 W', 'Hard', over, about(300), 'a year ago').big).toBe('Longer now');
-	expect(longWords('265 W', 'Hard', under, over, 'a year ago').big).toBe('Longer then');
+it('power: an estimate unless both days have a best of that time', () => {
+	const best: Output = { output: 262, measured: true };
+	const read: Output = { output: 241, measured: false };
+	expect(powerWords(1500, best, read, 'watts').more).toEqual(['262 W, was 241 W, estimate']);
+	expect(powerWords(1500, read, best, 'watts').more).toEqual(['241 W, was 262 W, estimate']);
+});
+
+it('pace: seconds per kilometre, where less is faster', () => {
+	const at = (pace: number): Output => ({ output: 1000 / pace, measured: true });
+	expect(powerWords(300, at(290), at(298), 'pace')).toEqual({
+		line: 'Pace for 5 min',
+		big: '8 s/km faster',
+		more: ['4:50 /km, was 4:58 /km']
+	});
+	expect(powerWords(300, at(298), at(290), 'pace').big).toBe('8 s/km slower');
+	expect(powerWords(300, at(290), at(365), 'pace').big).toBe('1:15/km faster');
+	expect(powerWords(300, at(290.2), at(289.9), 'pace').big).toBe('As fast');
+});
+
+it('power: `--` for a day that is not known', () => {
+	const best: Output = { output: 262, measured: true };
+	expect(powerWords(1200, best, null, 'watts')).toMatchObject({
+		big: '--',
+		more: ['262 W, was --']
+	});
+	expect(powerWords(1200, null, null, 'watts')).toMatchObject({ big: '--', more: [] });
 });
 
 it('bottles: compares the rounded fitness and shows both lines under it', () => {
 	expect(
-		bottleWords(
-			{ fitness: 50.4, form: -8.2 },
-			{ fitness: 28.1, form: -1.4 },
-			'a year ago'
-		)
+		bottleWords({ fitness: 50.4, form: -8.2 }, { fitness: 28.1, form: -1.4 }, 'a year ago')
 	).toEqual({
 		line: 'Today or a year ago',
 		big: 'Fitter now',
 		more: ['Fitness 50, was 28', 'Form −8, was −1']
 	});
-	expect(
-		bottleWords({ fitness: 28, form: 0 }, { fitness: 50, form: 0 }, 'a year ago').big
-	).toBe('Fitter then');
+	expect(bottleWords({ fitness: 28, form: 0 }, { fitness: 50, form: 0 }, 'a year ago').big).toBe(
+		'Fitter then'
+	);
 	expect(
 		bottleWords({ fitness: 50.2, form: 0 }, { fitness: 50.4, form: 0 }, 'a year ago').big
 	).toBe('As fit');
@@ -115,11 +118,10 @@ it('bottles: compares the rounded fitness and shows both lines under it', () => 
 
 it('bottles: `--` when either fitness is missing', () => {
 	expect(bottleWords(null, { fitness: 28, form: 0 }, 'a year ago').big).toBe('--');
-	expect(bottleWords({ fitness: null, form: null }, { fitness: 28, form: 0 }, 'a year ago').big).toBe(
-		'--'
-	);
-	expect(bottleWords({ fitness: 50, form: null }, { fitness: 28, form: 0 }, 'a year ago').more).toEqual([
-		'Fitness 50, was 28',
-		'Form --, was 0'
-	]);
+	expect(
+		bottleWords({ fitness: null, form: null }, { fitness: 28, form: 0 }, 'a year ago').big
+	).toBe('--');
+	expect(
+		bottleWords({ fitness: 50, form: null }, { fitness: 28, form: 0 }, 'a year ago').more
+	).toEqual(['Fitness 50, was 28', 'Form --, was 0']);
 });

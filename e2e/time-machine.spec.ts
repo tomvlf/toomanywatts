@@ -71,16 +71,23 @@ for (const [name, width, height] of [
 			.click();
 		await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)|As fast/);
 
-		await tab(page, 'How long').click();
-		const effort = page.getByRole('slider', { name: 'Effort' });
-		await expect(effort).toHaveAttribute(
-			'aria-valuetext',
-			/^\d+ W, \w+\. Today .+, a year ago .+$/
-		);
-		await effort.press('End');
-		await expect(page.locator('.pin.now')).toHaveText(/5 s/);
-		await effort.press('Home');
-		await expect(page.locator('.pin.now')).toHaveText(/min|h/);
+		// Power opens at 20 minutes, and its three numbers add up.
+		await tab(page, 'Power').click();
+		const duration = page.getByRole('slider', { name: 'Duration' });
+		await expect(page.getByText('Power for 20 min')).toBeVisible();
+		const spoken = /^20 min\. Today (\d+) W\. A year ago (\d+) W$/;
+		await expect(duration).toHaveAttribute('aria-valuetext', spoken);
+		const [, today, before] = spoken.exec((await duration.getAttribute('aria-valuetext'))!)!;
+		await expect(big(page)).toHaveText(new RegExp(`\\+${+today! - +before!} W$`));
+		await expect(page.locator('.pin.now')).toHaveText(`Today ${today} W`);
+		await expect(page.locator('.pin.then')).toHaveText(`A year ago ${before} W`);
+		// A best effort is measured; four hours is read off the curve, and says so.
+		await duration.press('Home');
+		await expect(page.getByText('Power for 5 s')).toBeVisible();
+		await expect(page.getByText(/^\d+ W, was \d+ W$/)).toBeVisible();
+		await duration.press('End');
+		await expect(page.getByText('Power for 4 h')).toBeVisible();
+		await expect(page.getByText(/^\d+ W, was \d+ W, estimate$/)).toBeVisible();
 
 		await tab(page, 'Bottles').click();
 		await expect(big(page)).toHaveText(/(Fitter now|Fitter then|As fit)/);
@@ -140,6 +147,29 @@ test('dragging along the year changes the other day at once', async ({ page }) =
 	await page.mouse.up();
 });
 
+test('sliding sideways over Power chooses another time', async ({ page }) => {
+	await open(page, year());
+	await tab(page, 'Power').click();
+	const duration = page.getByRole('slider', { name: 'Duration' });
+	const box = (await duration.boundingBox())!;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + box.width / 2, y);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 1, y, { steps: 5 });
+	await expect(duration).toHaveAttribute('aria-valuetext', /^5 s\./);
+	await page.mouse.move(box.x + box.width - 1, y, { steps: 5 });
+	await expect(duration).toHaveAttribute('aria-valuetext', /^4 h\./);
+	await page.mouse.up();
+	await expect(page.getByText('Power for 4 h')).toBeVisible();
+
+	// A run has the same tab in pace, from a minute.
+	await page.getByRole('radio', { name: 'Run' }).check({ force: true });
+	await expect(tab(page, 'Pace')).toHaveAttribute('aria-selected', 'true');
+	await duration.press('Home');
+	await expect(page.getByText('Pace for 1 min')).toBeVisible();
+	await expect(big(page)).toHaveText(/\d+ s\/km (faster|slower)|As fast/);
+});
+
 test('a run starts on its first known day, with races instead of climbs', async ({ page }) => {
 	await open(page, year());
 	await tab(page, 'Climbs').click();
@@ -166,7 +196,7 @@ test('a ride without a weight asks for it, and one without FTP for that', async 
 		'href',
 		'/athlete'
 	);
-	await tab(page, 'How long').click();
+	await tab(page, 'Power').click();
 	await expect(page.getByRole('link', { name: 'Add your weight' })).toHaveCount(0);
 });
 
@@ -197,7 +227,7 @@ test('without FTP or long efforts the numbers stay, and the rest asks for the FT
 	await expect(page.getByRole('row', { name: /Fitness/ })).not.toContainText('--');
 	await expect(page.getByRole('row', { name: /FTP/ })).toContainText('--');
 	await expect(quick(page, 'Year ago')).toBeEnabled();
-	for (const name of ['Climbs', 'How long']) {
+	for (const name of ['Climbs', 'Power']) {
 		await tab(page, name).click();
 		await expect(big(page)).toHaveText(/--/);
 		await expect(page.getByRole('link', { name: 'Add your FTP' })).toBeVisible();

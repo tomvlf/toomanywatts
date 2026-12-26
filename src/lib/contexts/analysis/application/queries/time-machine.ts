@@ -6,7 +6,6 @@
 
 import { speedFromPower } from '$lib/shared-kernel/road-model';
 import {
-	getSport,
 	sportId,
 	SPORTS,
 	type SportDescriptor,
@@ -21,6 +20,7 @@ import {
 	dayOf,
 	eventSeconds,
 	holdCurve,
+	outputFor,
 	SHORTEST_EFFORT_SECONDS,
 	type DatedEfforts,
 	type HoldCurve,
@@ -31,16 +31,12 @@ import type { RecordingSummary } from '../../domain/recording-summary';
 import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
-import type { TrainingZone } from '../../domain/zones';
 import { readCombinedProgress } from './progress';
-import { zonesFor } from './zones';
 
 export {
-	holdTime,
 	outputFor,
 	LONGEST_HOLD_SECONDS,
 	SHORTEST_EFFORT_SECONDS,
-	type Hold,
 	type HoldCurve
 } from '../../domain/compare';
 
@@ -447,49 +443,22 @@ export function placeSeconds(past: SportPast, side: Side, place: Place): number 
 	});
 }
 
-/* ---- how long ---- */
+/* ---- power and pace ---- */
 
-/** The ends of the effort scale as shares of threshold: FTP, and threshold pace per km. */
-const RIDE_ENDS = { low: 0.28, high: 2 };
-/** The slowest and fastest pace on the scale, as a part of the threshold pace. */
-const RUN_ENDS = { slow: 1.65, fast: 0.58 };
-
-/** Today's zones as a scale of outputs, easiest first: one more edge than there are zones. */
-export type EffortScale = Readonly<{
-	/** The training zones. */
-	zones: readonly TrainingZone[];
-	/** The borders between them. */
-	edges: readonly number[];
+/** What the athlete holds for a duration. */
+export type Output = Readonly<{
+	/** Watts, or metres per second. */
+	output: number;
+	/** True for a best effort of exactly this duration; otherwise it is read off the curve. */
+	measured: boolean;
 }>;
 
-/** Whether the app has a zone table to put on this sport's scale. */
-export function hasEffortScale(past: SportPast, registry: SportRegistry = SPORTS): boolean {
-	const descriptor = getSport(past.sport, registry);
-	if (!descriptor.ok) return false;
-	const { tables } = zonesFor(descriptor.value, {});
-	return past.unit === 'watts' ? tables.power : tables.pace;
-}
-
-/** The scale of today; null without a threshold today or without a zone table for the sport. */
-export function effortScale(
-	past: SportPast,
-	now: Side,
-	registry: SportRegistry = SPORTS
-): EffortScale | null {
-	const descriptor = getSport(past.sport, registry);
-	const { threshold } = now;
-	if (!descriptor.ok || threshold === null) return null;
-	const watts = past.unit === 'watts';
-	const sets = zonesFor(
-		descriptor.value,
-		watts ? { ftp: threshold } : { paceSeconds: 1000 / threshold }
-	);
-	const zones = (watts ? sets.power : sets.pace)?.zones;
-	if (!zones) return null;
-	const inner = zones.slice(1).map(({ low }) => (watts ? low! : 1000 / low!));
-	if (!watts)
-		return { zones, edges: [threshold / RUN_ENDS.slow, ...inner, threshold / RUN_ENDS.fast] };
-	const sprint = now.bests.find(({ seconds }) => seconds === SHORTEST_EFFORT_SECONDS.watts);
-	const top = Math.max(sprint?.output ?? 0, RIDE_ENDS.high * threshold);
-	return { zones, edges: [RIDE_ENDS.low * threshold, ...inner, top] };
+/** The output of one day for a duration; null where the day's curve has no answer. */
+export function outputAt({ curve, bests }: Side, seconds: number): Output | null {
+	const output = curve && outputFor(curve, seconds);
+	if (output === null) return null;
+	return {
+		output,
+		measured: bests.some((best) => best.seconds === seconds && best.output === output)
+	};
 }

@@ -20,7 +20,7 @@ const PICTURES = [
 	['heatmap-phone', 640],
 	['time-desk', 600, stage],
 	['time-climbs-desk', 600, stage],
-	['time-how-long-desk', 600, stage],
+	['time-power-desk', 600, stage],
 	['time-bottles-desk', 600, stage],
 	['coach-desk', 1400, page],
 	['heatmap-desk', 1400, page],

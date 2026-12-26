@@ -610,8 +610,9 @@ of this document disagree, this section wins, for this page only.
 the answer in words (a line, big words, a line under); the panel under it on a phone and to its
 right on a wide screen holds four tabs — **Numbers** (a road between a sunny side for today and a
 shaded side for the other day, each row pushing it towards the loser), **Climbs** or **Races**
-(the place's poster with two badges riding up its road), **How long** (two hills, time across and
-output up, both logarithmic, with a dotted line at the chosen effort) and **Bottles** (today's and
+(the place's poster with two badges riding up its road), **Power** or **Pace** (two lines, time
+across and output up, both logarithmic; the athlete slides sideways to a duration, reads both days'
+value on their lines, and the gap between the lines is the big number) and **Bottles** (today's and
 the other day's bottle on Athlete's forest road or track). Below the tabs: the places on Climbs,
 the year as an orange hill of fitness with the other day's badge on it, and Year ago, Best and
 Month ago. The score is gone: the words say who wins on every tab.
@@ -630,7 +631,8 @@ Month ago. The score is gone: the words say who wins on every tab.
 
 - Color: the sunny side (`--time-*`) and the nine places (`--poster-<place>-*`) are fixed tokens;
   the panels take the scheme's own. AA pairs are in `tests/agentic/color-schemes.test.ts`.
-- Climb times and How long are estimates and say so. Their method and every constant are in
+- Climb times are estimates and say so. So does Power, unless both days have a best effort of exactly
+  that duration. Their method and every constant are in
   `docs/coach-evidence.md`. Nothing on this page feeds the coach, a plan or a target.
 - A value the app does not know on a day shows `--` and the hill has a gap there: a later
   threshold is never used for an earlier day. A day before the first known weight borrows today's,

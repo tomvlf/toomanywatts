@@ -8,15 +8,13 @@ import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../
 import type { Recording } from '../../domain/model';
 import type { ThresholdEntry } from '../../domain/thresholds';
 import {
-	effortScale,
 	figuresOn,
 	firstKnownDay,
 	fitnessOn,
-	hasEffortScale,
-	holdTime,
 	hoursOn,
 	knownOn,
 	loadOn,
+	outputAt,
 	placesFor,
 	placeSeconds,
 	quickDays,
@@ -311,37 +309,33 @@ describe('climbs and races', () => {
 	});
 });
 
-describe('the effort scale', () => {
-	it('runs from very easy to the best sprint for a ride', async () => {
-		const scale = async (sprint: number) => {
-			const data = await read(
-				[ride(TODAY - 5, power({ 5: sprint }))],
-				[entry(TODAY - 5, { ftp: 200 })]
-			);
-			return effortScale(data.sports.ride!, sideOn(data, 'ride', TODAY))!;
-		};
-		const { zones, edges } = await scale(900);
-		expect(zones).toHaveLength(7);
-		expect(edges.map(Math.round)).toEqual([56, 110, 151, 181, 211, 241, 301, 900]);
-		expect((await scale(150)).edges.at(-1)).toBe(400);
-	});
-	it('runs from slow to fast for a run', async () => {
-		const data = await read([], [entry(TODAY - 5, { paceSeconds: 300 }, 'run')]);
-		const { edges } = effortScale(data.sports.run!, sideOn(data, 'run', TODAY))!;
-		expect(edges.map((speed) => Math.round(1000 / speed))).toEqual([
-			495, 387, 342, 318, 300, 291, 270, 174
-		]);
-	});
-	it('needs a threshold today', async () => {
-		const data = await read([ride(TODAY - 5, power({ 1200: 250 }))]);
+describe('the output for a time', () => {
+	it('is measured only for a best effort of exactly that time', async () => {
+		const data = await read(
+			[ride(TODAY - 5, power({ 300: 320, 1200: 270 }))],
+			[entry(TODAY - 5, { ftp: 255 })]
+		);
 		const now = sideOn(data, 'ride', TODAY);
-		expect(now.curve).not.toBeNull();
-		expect(effortScale(data.sports.ride!, now)).toBeNull();
-		expect(holdTime(now.curve!, 250)).toEqual({ kind: 'about', seconds: 1200 });
+		expect(outputAt(now, 1200)).toEqual({ output: 270, measured: true });
+		expect(outputAt(now, 3600)).toEqual({ output: 255, measured: false });
+		expect(outputAt(now, 600)!.measured).toBe(false);
+		expect(outputAt(now, 7200)!.output).toBeLessThan(255);
+		expect(outputAt(now, 60)).toBeNull();
+	});
+	it('is no measurement when the threshold says more than the best effort', async () => {
+		const data = await read(
+			[ride(TODAY - 5, power({ 1200: 240 }))],
+			[entry(TODAY - 5, { ftp: 255 })]
+		);
+		expect(outputAt(sideOn(data, 'ride', TODAY), 1200)).toEqual({ output: 255, measured: false });
+	});
+	it('is unknown on a day without a curve', async () => {
+		const data = await read([ride(TODAY - 5)], []);
+		expect(outputAt(sideOn(data, 'ride', TODAY), 1200)).toBeNull();
 	});
 });
 
-it('takes in a sport added later, without roads or zones it does not have', async () => {
+it('takes in a sport added later, without roads it does not have', async () => {
 	const added = registerSports({ ...SPORTS.run!, id: 'ski', label: 'Ski' });
 	if (!added.ok) throw new Error(added.error);
 	const data = await read(
@@ -349,16 +343,11 @@ it('takes in a sport added later, without roads or zones it does not have', asyn
 		[entry(TODAY - 5, { paceSeconds: 260 }, 'ski')],
 		added.value
 	);
-	const past = data.sports.ski!;
 	const now = sideOn(data, 'ski', TODAY);
 	expect(fitnessOn(data, TODAY)).toBeGreaterThan(0);
 	expect(now.curve).not.toBeNull();
 	expect(placesFor('ski')).toEqual([]);
-	expect(hasEffortScale(past, added.value)).toBe(false);
-	expect(effortScale(past, now, added.value)).toBeNull();
-	expect(hasEffortScale(data.sports.ride!)).toBe(true);
-	expect(hasEffortScale(data.sports.run!)).toBe(true);
-	expect(hasEffortScale(past)).toBe(false);
+	expect(outputAt(now, 1200)).toEqual({ output: 4, measured: true });
 });
 
 describe('the bottles', () => {

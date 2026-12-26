@@ -510,10 +510,10 @@ section for the feature you are changing.
   one day: threshold and weight in effect at its end (today's weight, marked, when none that old is known), bests of the 90 days up to it, and the
   curve through them with the threshold as one hour. A sport is known on a day with a threshold
   in effect or a best of 20 minutes or more; otherwise there is no curve and the page shows
-  `--`. `domain/compare.ts` reads the curve: how long an output is held, and the time for a
+  `--`. `domain/compare.ts` reads the curve: the output held for a duration, and the time for a
   distance at the hardest even effort. Rides go through the shared road model and need a
   weight; the four climbs take length and gain from the catalogue, checked by a test. Hours a
   week need all 28 days in the history and a duration on each activity. The page is "Sunny side"
   (prototype 1 of `docs/prototypes/time-machine/`): four tabs — Numbers, Climbs or Races,
-  How long and Bottles — with words instead of a score; the Bottles tab reads `loadOn`, the
+  Power or Pace, and Bottles — with words instead of a score; the Bottles tab reads `loadOn`, the
   day's all-sports fitness and form.
