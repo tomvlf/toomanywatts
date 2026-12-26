@@ -32,6 +32,13 @@ the coach's check of the day for a goal plan, makes no request and draws no map 
 grid, and an unreadable plan is never shown as a free day. Buttons pass what they carry to
 `/player`, `/library` and `/coach` in page state, never in the URL.
 
+Welcome page: `/welcome` (`static/welcome.html`, files in `static/welcome-assets`) tells a new
+visitor what the app is, without loading the app. It is plain HTML and CSS under the same CSP, not a
+route, and stays out of the precache. The build puts `scripts/first-visit.mjs` in the app's bootstrap,
+which sends the first visit to `/` there once (`tmw.welcome` in localStorage) and nobody who has
+anything of the app on the device. The service worker lets `/welcome` through to the network. The pictures are the
+app itself with sample data: `docs/welcome/README.md` says how to take them again.
+
 Basemap: maps draw on the offline grid unless the athlete turns on OpenStreetMap tiles in
 Settings, after the disclosure of what the tile host learns. The choice is a closed provider
 list in the domain, each host matched by the CSP img-src in scripts/finalize.mjs, and it lives

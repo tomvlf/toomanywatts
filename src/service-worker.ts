@@ -13,8 +13,8 @@ declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];
 };
 const assets = 'tmw-assets-v1';
-/** A path naming a file, or the container's health check: never an app route. */
-const isFile = (url: URL) => /\.[^/]+$|^\/healthz$/.test(url.pathname);
+/** A path naming a file, the welcome page or the container's health check: never an app route. */
+const isFile = (url: URL) => /\.[^/]+$|^\/(healthz|welcome)$/.test(url.pathname);
 const allowed = (url: URL) =>
 	url.origin === self.location.origin &&
 	/^\/(_app\/immutable\/|icons\/|manifest\.webmanifest$)/.test(url.pathname) &&

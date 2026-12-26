@@ -13,11 +13,11 @@ TMW_ORIGIN=http://localhost:8080 npm run test:e2e:pwa
 
 Stop with `docker compose down` using the same file selection. For public HTTPS point DNS at the host, allow 80/443, and run `DOMAIN=training.example.org docker compose -f compose.yaml -f compose.https.yaml up -d`. The override removes direct port 8080 exposure. Only Caddy persists certificate state, never application data. The nginx process runs as 101:101 with no capabilities and a read-only root. All personal data stays in browser storage belonging to the chosen origin; changing origin does not migrate data.
 
-For a different static host, deploy the contents of `build/`, serve `/privacy` from `privacy.html` and fall back to `200.html` for client routes. Apply the CSP generated in `.csp.conf` as a response header, not a public file. Mirror nginx's other headers, method restrictions and immutable-asset policy.
+For a different static host, deploy the contents of `build/`, serve `/privacy` from `privacy.html` and `/welcome` from `welcome.html`, and fall back to `200.html` for client routes. Apply the CSP generated in `.csp.conf` as a response header, not a public file. Mirror nginx's other headers, method restrictions and immutable-asset policy.
 
 ## Cloudflare Workers
 
-The Cloudflare deployment serves the existing static SPA as assets only: it has no Worker script, database or bindings. The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf` from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html` and unmatched paths from `index.html` (the same shell as `200.html`).
+The Cloudflare deployment serves the existing static SPA as assets only: it has no Worker script, database or bindings. The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf` from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html`, `/welcome` from `welcome.html` and unmatched paths from `index.html` (the same shell as `200.html`).
 
 Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf/toomanywatts`. Pushes to `main` automatically build and deploy the static site without waiting for GitHub CI. Preview builds are disabled. Configure the connection in **Workers & Pages** > **toomanywatts** > **Settings** > **Builds**:
 
@@ -34,7 +34,7 @@ Cloudflare manages the build token; no Cloudflare credentials are needed in GitH
 
 Serve the Worker through custom domains with Network Error Logging disabled in each Cloudflare zone. Keep `workersDev` and `previewUrls` disabled: the `workers.dev` zone can add network-error reporting headers outside the app's control. The generated `NEL: {"max_age":0}` header clears any earlier policy when a browser next visits the custom domain. The zone setting applies to every hostname in that zone; check it and the response headers after deployment.
 
-Before deploying, validate the built assets locally with `npm run build && npm run test:cloudflare && npx cf deploy ./build --dry-run`. After deployment, check the deployed HTTPS origin, `/privacy`, a client route and the response security headers; then run `TMW_ORIGIN=https://YOUR-ORIGIN npm run test:e2e:pwa`. A new origin has separate browser storage and does not migrate existing data. Cloudflare Static Assets does not reproduce nginx's `/healthz`, `/api/` 404 or explicit method restrictions; configure equivalent edge rules if those are needed.
+Before deploying, validate the built assets locally with `npm run build && npm run test:cloudflare && npx cf deploy ./build --dry-run`. After deployment, check the deployed HTTPS origin (a private window must land on `/welcome`), `/privacy`, a client route and the response security headers; then run `TMW_ORIGIN=https://YOUR-ORIGIN npm run test:e2e:pwa`. A new origin has separate browser storage and does not migrate existing data. Cloudflare Static Assets does not reproduce nginx's `/healthz`, `/api/` 404 or explicit method restrictions; configure equivalent edge rules if those are needed.
 
 ## Pin and verify
 
