@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves whether the screen stays on during a ride.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import type { CockpitChoiceStore } from '../../domain/ports';
 

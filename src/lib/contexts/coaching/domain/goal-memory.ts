@@ -20,10 +20,12 @@ export class MemoryGoalHistoryReader implements GoalHistoryReader {
 		this.entries = entries;
 	}
 
+	/** Give other history to the test. */
 	setEntries(entries: readonly GoalHistoryEntry[]): void {
 		this.entries = entries;
 	}
 
+	/** Read the history. */
 	async get(_timeZone: string, _asOfDay: string): Promise<Result<readonly GoalHistoryEntry[]>> {
 		return ok(structuredClone(this.entries));
 	}
@@ -37,10 +39,12 @@ export class MemoryGoalWorkoutCatalog implements GoalWorkoutCatalog {
 		this.workouts = workouts;
 	}
 
+	/** Give other workouts to the test. */
 	setWorkouts(workouts: readonly GoalWorkoutReference[]): void {
 		this.workouts = workouts;
 	}
 
+	/** Read the workouts. */
 	async list(): Promise<Result<readonly GoalWorkoutReference[]>> {
 		return ok(structuredClone(this.workouts));
 	}

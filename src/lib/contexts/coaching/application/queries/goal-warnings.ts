@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "what did the coach last warn about?".
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { GuardrailWarning } from '../../domain/goal-model';
 import type { PlanRepository } from '../../domain/ports';
 
+/** The warnings of one check. */
 export type GoalWarningsDto = Readonly<{
+	/** The plan. */
 	planId: ID;
+	/** The version of the plan that was checked. */
 	planRevision: number;
+	/** The entry in the coach's record. */
 	auditId: ID;
+	/** When, in Unix milliseconds. */
 	checkedAt: number;
+	/** The warnings. */
 	warnings: readonly GuardrailWarning[];
 }>;
 

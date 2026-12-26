@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Plans the rest of a goal plan again from the training that was really done.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
@@ -21,6 +25,7 @@ import '../../domain/events';
 
 /** Replan the remaining weeks of a goal-directed plan from updated history. */
 export type AdaptGoalPlanInput = Readonly<{
+	/** The plan. */
 	planId: ID;
 }>;
 
@@ -29,7 +34,9 @@ export type AdaptGoalAudit = Readonly<{ id: ID; explanation: string }>;
 
 /** The plan revision after adaptation and its audit; null means the plan already matched. */
 export type AdaptGoalPlanResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
+	/** The entry that explains the change. */
 	audit: PlanAdaptedAuditEntry;
 }>;
 
@@ -47,11 +54,17 @@ const synchronousGoalPlan: GoalPlanRunner = async (input) =>
  * never dropped by a rewrite.
  */
 export function AdaptGoalPlan(deps: {
+	/** The plans. */
 	repo: PlanRepository;
+	/** The training of the last 56 days. */
 	history: GoalHistoryReader;
+	/** The workouts to choose from. */
 	catalog: GoalWorkoutCatalog;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces what happened. */
 	bus: EventBus;
+	/** Runs the planner; the app gives a worker. */
 	runPlan?: GoalPlanRunner;
 }) {
 	return async (

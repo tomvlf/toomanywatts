@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adjusts the plan after sessions were missed.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { PlanAdaptedAuditEntry } from '../../domain/model';
@@ -16,6 +20,7 @@ import '../../domain/events';
 
 /** Which sessions of which plan the athlete confirmed as missed. */
 export type AdaptAfterMissedSessionsInput = Readonly<{
+	/** The plan. */
 	planId: ID;
 	/** IDs explicitly confirmed as missed; absence of a recording is not confirmation. */
 	missedSessionIds: readonly ID[];
@@ -31,7 +36,9 @@ export type AdaptationTrigger = ID | Readonly<{ evidenceId: ID; explanation: str
 
 /** The plan revision after the adaptation, and the audit entry that explains it. */
 export type AdaptAfterMissedSessionsResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
+	/** The entry that explains the change. */
 	audit: PlanAdaptedAuditEntry;
 }>;
 

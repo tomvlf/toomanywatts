@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists every check the coach does, and how each one turned out.
+ */
+
 import type { AppliedRule, AuditEntry, Plan, PlanAdaptedAuditEntry } from '../../domain/model';
 
 /**
@@ -12,8 +16,11 @@ export type RoadCheckState = 'clear' | 'unavailable' | 'fired' | 'info';
 
 /** One check with its state from the newest guardrail run. */
 export type RoadCheck = Readonly<{
+	/** The unique name of the check. */
 	id: string;
+	/** Its name on screen. */
 	name: string;
+	/** How it turned out. */
 	state: RoadCheckState;
 	/** The saved rule behind every other state; null when clear. */
 	rule: AppliedRule | null;
@@ -23,14 +30,19 @@ export type RoadCheck = Readonly<{
 export type RoadReport = Readonly<{
 	/** Epoch ms of the guardrail run the states come from; null when none ran yet. */
 	checkedAt: number | null;
+	/** The checks. */
 	checks: readonly RoadCheck[];
 }>;
 
 /** Each check the adaptation evaluates on every run, with the rule IDs it writes. */
 export const ROAD_CHECKS: readonly Readonly<{
+	/** The unique name of the check. */
 	id: string;
+	/** Its name on screen. */
 	name: string;
+	/** The rules that mean it went off. */
 	fired: readonly string[];
+	/** The rules that mean there was too little to check it. */
 	unavailable: readonly string[];
 }>[] = [
 	{
@@ -102,6 +114,7 @@ const NOT_A_GUARDRAIL_RUN = new Set([
 	'athlete-undo'
 ]);
 
+/** Whether an entry in the coach's record is a run of these checks. */
 const isGuardrailRun = (entry: AuditEntry): entry is PlanAdaptedAuditEntry =>
 	entry.kind === 'plan-adapted' &&
 	!entry.appliedRules.some((rule) => NOT_A_GUARDRAIL_RUN.has(rule.id));

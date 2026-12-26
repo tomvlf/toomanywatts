@@ -31,9 +31,13 @@ export type NoteState = Readonly<{
 	refused: string | null;
 	/** The cadence bailout, of the workout or of virtual shifting. */
 	bailout: 'workout' | 'gears' | null;
+	/** Whether the phone does not know its position yet. */
 	waitingGps: boolean;
+	/** Whether the ride paused by itself. */
 	autoPaused: boolean;
+	/** A message about the workout. */
 	workoutNotice: string;
+	/** A message about the buttons on the handlebars. */
 	controllerNotice: string;
 	/** ERG is off in a workout. */
 	ergOff: boolean;
@@ -70,8 +74,11 @@ export function noteOf(s: NoteState): Note | null {
  * virtual shifting's. Null when no trainer refused anything.
  */
 export function trainerRefusalOf(
+	/** The state of the workout. */
 	snapshot: { trainer: { error: string | null } } | null | undefined,
+	/** The state of the road. */
 	course: { trainer: { error: string | null } } | null | undefined,
+	/** The state of the virtual gears. */
 	shifting: { trainer: { error: string | null } } | null | undefined
 ): string | null {
 	if (snapshot?.trainer.error) return `Trainer: ${snapshot.trainer.error}`;
@@ -90,6 +97,7 @@ export function gearsEndOf(shifting: ShiftingSnapshot | null): string | null {
 
 /** One button beside the large one, or the large one itself. */
 export type Button = Readonly<{
+	/** What the button does. */
 	action:
 		'back' | 'skip' | 'extend' | 'pause' | 'finish' | 'map' | 'easier' | 'harder' | 'less' | 'more';
 	/** Visible text; empty for an icon-only button. */
@@ -102,10 +110,15 @@ export type Button = Readonly<{
 
 /** The slider under the buttons: the workout's intensity, the resistance when ERG is off, or the course's slope felt. */
 export type Slider = Readonly<{
+	/** What the slider changes. */
 	action: 'intensity' | 'resistance' | 'slope';
+	/** Its name on screen. */
 	label: string;
+	/** The lowest value. */
 	min: number;
+	/** The highest value. */
 	max: number;
+	/** The size of one step. */
 	step: number;
 	/** Null shows `--`: the trainer has not accepted a value yet. */
 	value: number | null;
@@ -113,13 +126,17 @@ export type Slider = Readonly<{
 
 /** The label in the middle of the record. */
 export type Label = Readonly<{
+	/** The large text. */
 	value: string;
+	/** The small text below it. */
 	sub: string;
 	/** Whether the white target ring is drawn; the dial exists only with it. */
 	ring: boolean;
 }>;
 
+/** One number in the row of figures. */
 export type Figure = Readonly<{
+	/** What it is. */
 	label: string;
 	/** The bare number on screen, or `--`; the prototype's figures row shows no units. */
 	value: string;
@@ -150,16 +167,23 @@ function speedFigure(label: string, speedMps: number | null): Figure {
 export type LiveView = Readonly<{
 	/** What the middle of the record shows: the text label, or the ridden track outside. */
 	middle: 'label' | 'map';
+	/** The words in the middle. */
 	label: Label;
+	/** The title. */
 	title: string;
 	/** The line under the title; strong when it is the under/over judgement. */
 	sub: string;
+	/** Whether that line stands out. */
 	subStrong: boolean;
+	/** The large figure with its unit. */
 	big: { value: string; unit: string };
+	/** The row of figures. */
 	figures: readonly Figure[];
 	/** Beside the large button. */
 	buttons: readonly Button[];
+	/** The large button. */
 	large: Button;
+	/** The slider; null without one. */
 	slider: Slider | null;
 }>;
 
@@ -167,14 +191,19 @@ export type LiveView = Readonly<{
 export type WorkoutState = Readonly<{
 	/** Running: pace and spm instead of watts and rpm. */
 	pace: boolean;
+	/** The state of the workout. */
 	view: RunView;
 	/** The workout's steps, for ramp wording and step roles; null when none were kept. */
 	steps: readonly RunStep[] | null;
+	/** What each step is. */
 	roles: readonly StepRole[] | null;
 	/** The reading in the label: mean power of the last seconds, or pace; null when not measured. */
 	power: number | null;
+	/** Metres per second. */
 	speedMps: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 	/** Recorded seconds, for the ride time once the workout is over. */
 	seconds: number;
@@ -354,16 +383,23 @@ function distanceBig(metres: number): { value: string; unit: string } {
 
 /** The state of a course ride the view is computed from. */
 export type CourseState = Readonly<{
+	/** Whether to show pace instead of watts. */
 	pace: boolean;
+	/** The state of the road. */
 	snapshot: CourseSnapshot;
 	/** The grade of the piece ahead; null at the end, so the line says "then Finish". */
 	nextGrade: number | null;
 	/** Virtual shifting beside the course; null without it. */
 	shifting: ShiftingSnapshot | null;
+	/** Watts. */
 	power: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Metres per second. */
 	speedMps: number | null;
+	/** Seconds ridden. */
 	seconds: number;
 }>;
 
@@ -421,17 +457,25 @@ export function courseView(s: CourseState): LiveView {
 
 /** The state of a ride without a plan. */
 export type FreeState = Readonly<{
+	/** Whether to show pace instead of watts. */
 	pace: boolean;
 	/** Virtual shifting; null without it. */
 	shifting: ShiftingSnapshot | null;
 	/** The rider's own trainer control and the target the trainer accepted. */
 	command: IndoorControl | null;
+	/** What the trainer was asked for; null when nothing was. */
 	target: number | null;
+	/** Watts. */
 	power: number | null;
+	/** Metres per second. */
 	speedMps: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Seconds ridden. */
 	seconds: number;
+	/** Metres ridden. */
 	distanceM: number | null;
 }>;
 
@@ -496,14 +540,21 @@ export function freeView(s: FreeState): LiveView {
 
 /** The state of an outside ride, where the app cannot know the road ahead. */
 export type OutsideState = Readonly<{
+	/** Whether to show pace instead of watts. */
 	pace: boolean;
+	/** Watts. */
 	power: number | null;
+	/** Metres per second. */
 	speedMps: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 	/** The grade under the rider, from the newest sample; null when unknown. */
 	grade: number | null;
+	/** Seconds ridden. */
 	seconds: number;
+	/** Metres ridden. */
 	distanceM: number | null;
 }>;
 

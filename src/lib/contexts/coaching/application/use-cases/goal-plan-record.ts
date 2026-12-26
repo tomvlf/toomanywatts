@@ -38,7 +38,9 @@ import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/service
 
 /** The record a goal-based generation saves atomically: plan plus audit. */
 export type GoalPlanRecord = Readonly<{
+	/** The plan. */
 	plan: Plan;
+	/** The entry that explains it. */
 	audit: PlanGeneratedAuditEntry;
 }>;
 
@@ -48,6 +50,7 @@ export type GoalPlanRecord = Readonly<{
  * `generatedAt` is the single clock reading of this generation.
  */
 export function buildGoalPlanRecord(
+	/** What was asked, and the kind of goal. */
 	input: GenerateGoalPlanInput & { template: GoalTemplate },
 	result: GoalPlanResult,
 	assessment: GoalAssessment,
@@ -155,11 +158,17 @@ export const goalWeekIndex = (season: PhaseSeason, date: string): number =>
 
 /** Assemble one stored week; its totals and ramp always follow from its sessions and target. */
 export function goalPlanWeek(input: {
+	/** The unique name of the week. */
 	id: string;
+	/** Its number, counted from 0. */
 	index: number;
+	/** The first day and the goal of the plan. */
 	season: PhaseSeason;
+	/** What the week should hold; missing when unknown. */
 	target: TrajectoryWeekTarget | undefined;
+	/** The minutes of the week before; null in the first week. */
 	previousTarget: number | null;
+	/** Its sessions. */
 	sessions: readonly PlannedSession[];
 }): PlanWeek {
 	const { season, target, previousTarget } = input;

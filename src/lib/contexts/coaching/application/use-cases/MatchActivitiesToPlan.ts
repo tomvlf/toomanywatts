@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Joins activities to the planned session of the same day and sport.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { sportId } from '$lib/shared-kernel/sports';
@@ -13,6 +17,7 @@ import { isOpen, pairSessions } from '../../domain/services/session-match';
 import { buildSessionReview } from '../../domain/services/session-review';
 import '../../domain/events';
 
+/** Whether a value is unknown, or a number of zero or more. */
 const measured = (value: number | null) => value === null || (Number.isFinite(value) && value >= 0);
 
 /**

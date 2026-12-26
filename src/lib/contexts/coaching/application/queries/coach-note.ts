@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Chooses the few words the coach says about a day.
+ */
+
 import type { GuardrailWarning } from '../../domain/goal-model';
 import { formatDate, hours } from '$lib/shared-kernel/format';
 
@@ -7,25 +11,36 @@ import { formatDate, hours } from '$lib/shared-kernel/format';
  * First match wins; missing values are never fabricated.
  */
 
+/** How the line looks: a warning, quiet, or good news. */
 export type NoteTone = 'warn' | 'muted' | 'ok';
 
+/** The line below today's card. */
 export type CoachNote = Readonly<{
+	/** How it looks. */
 	tone: NoteTone;
+	/** The words. */
 	text: string;
 }>;
 
+/** One reason in the panel "Why this day". */
 export type WhyReason = Readonly<{
+	/** The words. */
 	text: string;
 }>;
 
+/** What kind of day it is. */
 export type NoteState = 'ride' | 'done' | 'rest' | 'held' | 'not-started' | 'goal-day' | 'over';
 
 /** Why today's planned session is not offered. */
 export type HeldCause =
+	/** The session was missed or skipped. */
 	| Readonly<{ kind: 'missed'; confirmed: boolean; skipped: boolean }>
+	/** One of the coach's checks held it back. */
 	| Readonly<{ kind: 'guardrail'; ruleId: string | null }>
+	/** Too little training was recorded to be sure. */
 	| Readonly<{ kind: 'evidence' }>;
 
+/** The two values of a check-in that a line can name. */
 type CheckIn = Readonly<{ soreness: number | null; wellness: number | null }>;
 
 /** The note a fired check gives, by rule id. */
@@ -59,6 +74,7 @@ const HELD_REASONS: Readonly<Record<string, string>> = {
 
 /** The note under today's card. First match wins. */
 export function coachNote(input: {
+	/** What kind of day it is. */
 	state: NoteState;
 	/** The sport today is about, as a word: "ride" or "run". */
 	sport: string;
@@ -132,6 +148,7 @@ export function coachNote(input: {
 
 /** The reasons in "Why this day", a plain list. Only lines whose numbers exist. */
 export function whyThisDay(input: {
+	/** What kind of day it is. */
 	state: NoteState;
 	/** The sport today is about, as a word: "ride" or "run". */
 	sport: string;

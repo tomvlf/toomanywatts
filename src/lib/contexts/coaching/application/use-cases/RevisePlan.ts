@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves a change the chat suggested and the athlete accepted.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { Plan, PlanAdaptedAuditEntry, PlannedSession } from '../../domain/model';
@@ -22,26 +26,35 @@ export type ReviseChange = AdvisorChange;
  * catalog port, never from the model, so a revision cannot invent load or duration.
  */
 export type RevisePlanInput = Readonly<{
+	/** The plan. */
 	planId: ID;
 	/** The revision the advisor read; a newer saved revision refuses the write. */
 	expectedRevision: number;
+	/** The changes. */
 	changes: readonly ReviseChange[];
 	/** The model's own words for why, saved into the audit. */
 	reason: string;
+	/** Which model asked for it, and in which call. */
 	source: Readonly<{ kind: 'ai'; model: string; toolCallId: string }>;
 }>;
 
 /** The changed sessions as they were and as they were saved; the undo needs both. */
 export type RevisionUndo = Readonly<{
+	/** The plan. */
 	planId: ID;
+	/** The entry in the coach's record. */
 	auditId: ID;
+	/** The sessions as they were. */
 	before: readonly PlannedSession[];
+	/** The sessions as they became. */
 	after: readonly PlannedSession[];
 }>;
 
 /** What was saved. */
 export type RevisePlanResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
+	/** The entry that explains the change. */
 	audit: PlanAdaptedAuditEntry;
 	/** Null for a replayed call: the sessions before it are no longer known. */
 	undo: RevisionUndo | null;

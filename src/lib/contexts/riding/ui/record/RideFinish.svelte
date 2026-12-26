@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The screen after a ride: how it went, and save or throw away.
+-->
 <script lang="ts">
 	import { formatMetres, formatPace } from '$lib/shared-kernel/units';
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
@@ -21,6 +25,7 @@
 		pace,
 		ondiscard
 	}: {
+		/** The finished ride. */
 		session: RideSession;
 		/** The ridden line and its record, from the riding screen. */
 		ridden: RiddenRecord | null;
@@ -30,14 +35,19 @@
 		ondiscard: () => void;
 	} = $props();
 
+	/** What the ride came to; null while riding. */
 	let review = $derived(session.review);
+	/** The record at rest. */
 	let disc = $derived(
 		review?.steps && review.durations
 			? workoutDisc(review.steps, review.durations, session.ftp, null)
 			: (ridden?.disc ?? null)
 	);
+	/** The line of what was ridden. */
 	let trace = $derived(ridden?.trace ?? []);
+	/** What kind of ride it was. */
 	let kind = $derived(ridden?.kind ?? (review?.workout ? 'workout' : 'free'));
+	/** The FTP, or the threshold speed when running; null when unknown. */
 	let threshold = $derived(
 		pace
 			? session.thresholds?.paceSeconds
@@ -144,6 +154,7 @@
 
 	/** Discard asks first; the ride is unsaved until the save commits. */
 	let asked = $state(false);
+	/** The words on the save button. */
 	let saveLabel = $derived(session.error && session.stopped ? 'Retry save' : 'Save ride');
 </script>
 

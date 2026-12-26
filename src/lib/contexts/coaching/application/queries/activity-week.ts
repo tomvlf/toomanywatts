@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "in which week of the plan does this activity belong?".
+ */
+
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { weekLineName } from './calendar-month';
 import { weekTime, type PlanCalendarDto } from './plan-calendar';

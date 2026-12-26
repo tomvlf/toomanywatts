@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Suggests training days from the days on which the athlete usually trains.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { Availability } from '../../domain/model';

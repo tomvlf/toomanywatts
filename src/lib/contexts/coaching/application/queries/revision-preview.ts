@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows a change the chat suggests before anything is saved.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { AppliedRule } from '../../domain/model';
 import type { Clock, DoneActivityReader, PlanRepository, WorkoutCatalog } from '../../domain/ports';
@@ -13,8 +17,11 @@ import {
 
 /** One session the change touches: where it stands now and where it would stand. */
 export type RevisedSession = Readonly<{
+	/** The unique name of the session. */
 	id: ID;
+	/** Where it is now. */
 	from: Readonly<{ date: string; session: PlanCalendarSession }>;
+	/** Where it would be. */
 	to: Readonly<{ date: string; session: PlanCalendarSession }>;
 }>;
 
@@ -24,6 +31,7 @@ export type RevisionPreview = Readonly<{
 	revision: number;
 	/** The weeks the change touches, in order: now, and if the athlete says yes. */
 	weeks: readonly Readonly<{ before: PlanCalendarWeek; after: PlanCalendarWeek }>[];
+	/** The sessions that would change. */
 	sessions: readonly RevisedSession[];
 	/** Coach rules the change goes past. */
 	overridden: readonly AppliedRule[];
@@ -31,9 +39,11 @@ export type RevisionPreview = Readonly<{
 
 /** The advisor's request, without the audit source a save needs. */
 export type RevisionRequest = Readonly<{
+	/** The plan. */
 	planId: ID;
 	/** Refuse when the plan is not this revision any more; without it, the plan as it is now. */
 	expectedRevision?: number;
+	/** The changes. */
 	changes: readonly AdvisorChange[];
 }>;
 

@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Asks the browser to keep the screen on.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { ScreenWakeGateway } from '../../domain/ports';
 
+/** A running request to keep the screen on. */
 type Sentinel = Pick<WakeLockSentinel, 'released' | 'release'>;
+/** Makes such a request. */
 type WakeApi = { request(type: 'screen'): Promise<Sentinel> };
+/** The part of the page this file watches. */
 type Page = Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 
+/** What went wrong, in words. */
 const reason = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /**

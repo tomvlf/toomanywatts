@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+What the athlete sees while the ride is paused: continue, finish or throw away.
+-->
 <script lang="ts">
 	import { elapsed } from '../cockpit';
 	import type { RideSession } from '../ride-session.svelte';
@@ -15,6 +19,7 @@
 		onfinish,
 		onoptions
 	}: {
+		/** The paused ride. */
 		session: RideSession;
 		/** Finish the ride (the finish screen, or saving). */
 		onfinish: () => void;
@@ -24,20 +29,25 @@
 
 	/** The discard question, asked locally or because the rider tried to leave mid-ride. */
 	let asked = $state(false);
+	/** Whether the question "throw away?" is on screen. */
 	let ask = $derived(asked || session.confirmDiscard);
+	/** Whether there is anything to save. */
 	let recorded = $derived(session.live.seconds >= 1);
 
+	/** The large button, which gets the focus. */
 	let goEl = $state<HTMLButtonElement | null>(null);
 	$effect(() => {
 		void ask;
 		goEl?.focus();
 	});
 
+	/** Continue the ride. */
 	function resume() {
 		asked = false;
 		void session.proceed();
 	}
 
+	/** Do not throw away, but continue. */
 	function keepRiding() {
 		asked = false;
 		session.keepRecording();

@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The field for the weight of the bike in Settings.
+-->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -11,16 +15,22 @@
 		read,
 		choose
 	}: {
+		/** Reads the saved weight. */
 		read: () => Result<number>;
+		/** Saves a new weight. */
 		choose: (kg: number) => Result<number>;
 	} = $props();
 
 	// Read once on mount; the field then belongs to the rider until they save.
 	const initial = untrack(() => read());
+	/** The typed weight. */
 	let kg = $state(initial.ok ? String(initial.value) : '');
+	/** What happened, in words. */
 	let status = $state('');
+	/** What went wrong, in words. */
 	let error = $state(initial.ok ? '' : `Cannot read the bike weight: ${initial.error}`);
 
+	/** Save the typed weight. */
 	function save(event: SubmitEvent) {
 		event.preventDefault();
 		status = error = '';

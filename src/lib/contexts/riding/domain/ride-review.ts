@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Judges after a ride how well each interval went.
+ */
+
 import { stepRoles } from './workout-steps';
 import type { RunStep } from './workout-run';
 
 /** One recorded second, as the finish screen reads it: the power, the prescribed watts, the step. */
 export type ReviewSecond = Readonly<{
+	/** The measured power in watts; null when not measured. */
 	power: number | null;
+	/** The power that was asked; null when none was. */
 	target: number | null;
+	/** The number of the step; null outside the workout. */
 	step: number | null;
 }>;
 
@@ -13,6 +20,7 @@ export type ReviewSecond = Readonly<{
 export type IntervalReview = Readonly<{
 	/** The prescribed step, and its number among the workout's intervals. */
 	step: number;
+	/** Its number among the intervals, counted from 1. */
 	interval: number;
 	/** Recorded seconds in this run of the step; 0 for one without a single second. */
 	seconds: number;
@@ -28,7 +36,9 @@ export type IntervalReview = Readonly<{
 	cutShort: boolean;
 }>;
 
+/** How a whole workout went. */
 export type WorkoutReview = Readonly<{
+	/** One row for each ridden interval. */
 	rows: IntervalReview[];
 	/**
 	 * Efforts on target and efforts with a watt target; null when no interval had one, so the
@@ -55,6 +65,7 @@ function stepRuns(seconds: readonly ReviewSecond[]): Run[] {
 
 /** Seconds a run leaves out at its start: the trainer catching up, not the rider missing. */
 const WARMUP_SECONDS = 10;
+/** Only intervals longer than this leave out their start, in seconds. */
 const WARMUP_MIN_SECONDS = 25;
 
 /** On target within 5% of the target, and at least 8 W so an easy step does not nag. */

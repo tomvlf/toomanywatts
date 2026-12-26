@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds rides that were cut off, for example because the phone closed the app, so the athlete can
+ * still save them.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { Observation } from '../../../analysis/application/dto';
 import type { TrackPoint } from '../../../outdoor/application/dto';
@@ -6,11 +11,17 @@ import type { LiveRides, RideCheckpoint, RideCheckpointStore } from '../../domai
 
 /** A ride whose tab closed or was killed before it was saved, rebuilt from its slices. */
 export type InterruptedRide = Readonly<{
+	/** The ride: its sport, its workout and so on. */
 	session: RideCheckpoint['session'];
+	/** The start, in Unix milliseconds. */
 	started: number;
+	/** Whether it came from the simulator. */
 	simulated: boolean;
+	/** The thresholds at the start. */
 	thresholds: RideCheckpoint['thresholds'];
+	/** The readings of every second. */
 	samples: Observation[];
+	/** The GPS positions. */
 	points: TrackPoint[];
 	/** When the newest slice was written: the last moment this ride is known to have run. */
 	savedAt: number;

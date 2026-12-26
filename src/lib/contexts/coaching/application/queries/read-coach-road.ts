@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads everything the Coach page needs.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { DoneActivity } from '../../domain/model';
 import type { DoneActivityReader, WorkoutTitleReader } from '../../domain/ports';

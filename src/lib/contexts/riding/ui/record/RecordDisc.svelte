@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Draws the record.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { LatLng } from '$lib/shared-kernel/value-objects';
@@ -71,24 +75,36 @@
 		track?: { path: readonly LatLng[]; position: LatLng | null } | null;
 	} = $props();
 
+	/** The box around the drawing. */
 	let wrapper = $state<HTMLDivElement | null>(null);
+	/** The drawing surface. */
 	let canvas = $state<HTMLCanvasElement | null>(null);
+	/** The size of the box in pixels. */
 	let size = $state({ w: 0, h: 0 });
+	/** The colors; null until they are read. */
 	let paint = $state<RecordPaint | null>(null);
 
 	// The dial and the groove are plain state: only the canvas shows them, so no binding reads
 	// them and no effect can loop on them.
 	let dial: Dial | null = null;
+	/** The line of what was ridden. */
 	let groove = new Groove();
+	/** How many points of that line are drawn already. */
 	let seen = 0;
+	/** That line, ready to be drawn. */
 	let path: Path2D | null = null;
+	/** For which size and length that line was made. */
 	let pathKey = '';
+	/** The number of the planned drawing step, to cancel it. */
 	let raf = 0;
+	/** Whether the athlete asked for less movement. */
 	let reduced = false;
 	// The track label's own small canvas, redrawn when the track or the hub size changes.
 	let mapCanvas: HTMLCanvasElement | null = null;
+	/** For which track and size the small map was made. */
 	let mapKey = '';
 
+	/** The size of the drawing surface in pixels. */
 	const canvasSize = () => ({ w: size.w + (flush ? 0 : 32), h: size.h });
 
 	/** The engraved line, rebuilt when it grew, or the size, length or threshold changed. */
@@ -142,6 +158,7 @@
 		return mapCanvas;
 	}
 
+	/** Draw the record as it is now. */
 	function draw() {
 		if (!canvas || !paint || !wrapper) return;
 		const { w, h } = canvasSize();
@@ -237,6 +254,7 @@
 	}
 
 	onMount(() => {
+		/** Read the colors again and draw. */
 		const resolve = () => {
 			paint = recordPaint(cssColors(document.documentElement, RECORD_TOKENS), road);
 			draw();
@@ -245,6 +263,7 @@
 		const stopScheme = onColorSchemeChange(resolve);
 		const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		reduced = motion.matches;
+		/** The athlete changed the setting for less movement. */
 		const onMotion = () => (reduced = motion.matches);
 		motion.addEventListener('change', onMotion);
 		if (typeof ResizeObserver === 'undefined') {

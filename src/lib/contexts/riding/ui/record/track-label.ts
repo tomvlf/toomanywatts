@@ -33,12 +33,15 @@ export type LabelPen = Pick<
 	| 'rotate'
 >;
 
+/** Everything needed to draw the small map. */
 export type TrackLabelOptions = Readonly<{
 	/** The square canvas in device pixels. */
 	size: number;
 	/** Pixels per metre, already scaled by the device pixel ratio (0.105 at dpr 1). */
 	pxPerM: number;
+	/** The ridden path. */
 	path: readonly LatLng[];
+	/** Where the athlete is; null when unknown. */
 	position: LatLng | null;
 	/** The plain ground behind the track; the app has no terrain to draw. */
 	land: string;

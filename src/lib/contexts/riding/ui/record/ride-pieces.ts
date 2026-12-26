@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Cuts a ride into the pieces that the record shows.
+ */
+
 import { PROFILE_STEP_M, type ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 import type { RunStep } from '../../application/dto';
 import { zoneOfPercent } from '../cockpit';
@@ -6,10 +10,13 @@ import { roadPieces, type Piece } from './record';
 
 /** The disc of a ride: its pieces, its length in their unit, and where the ride is on it. */
 export type RideDisc = Readonly<{
+	/** The pieces, in order. */
 	pieces: Piece[];
+	/** The whole length: seconds of a workout, or metres of a road. */
 	total: number;
 	/** Null for a record at rest: on the shelf and on the finish screen. */
 	at: number | null;
+	/** Whether there is no plan, so the pieces are what was ridden. */
 	unplanned?: boolean;
 }>;
 
@@ -116,6 +123,7 @@ export function courseDisc(
 
 /** What the riding screen hands the finish screen: the ridden line and the record it was cut into. */
 export type RiddenRecord = Readonly<{
+	/** What kind of ride it was. */
 	kind: 'workout' | 'course' | 'free' | 'outside';
 	/** One point per recorded second, in the disc's own measure. */
 	trace: readonly { x: number; value: number | null }[];

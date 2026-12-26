@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Records a ride: gathers what the sensors send and writes down one row per second.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	getSport,
@@ -10,7 +14,9 @@ import type { Observation } from '../../../analysis/application/dto';
 import type { GeoFix, TrackPoint } from '../../../outdoor/application/dto';
 import type { RideSession, Telemetry } from '../dto';
 
+/** Sends one command to the trainer. */
 type Command = (mode: IndoorControl, value: number) => Promise<Result<void>>;
+/** One received value and when it came. */
 type Reading = { at: number; value: number };
 /** The device behind a packet. A smart trainer or treadmill reports several channels itself. */
 export type SampleSource = Readonly<{ id: string; trainer: boolean }>;

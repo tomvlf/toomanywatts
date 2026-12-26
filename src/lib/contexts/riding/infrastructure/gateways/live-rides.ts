@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets the tabs of the app know from each other whether a ride is going on.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { LiveRides } from '../../domain/ports';
 
+/** The two things this file needs from the browser's locks. */
 type Locks = Pick<LockManager, 'request' | 'query'>;
+/** The names of these locks start with this. */
 const prefix = 'tmw:ride:';
 /** Tells the other tabs that a ride started here. One per tab: a tab does not hear itself. */
 let channel: BroadcastChannel | undefined;
+/** The way tabs speak to each other; missing in very old browsers. */
 const rideChannel = () =>
 	typeof BroadcastChannel === 'undefined'
 		? undefined

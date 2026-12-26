@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out how heavy a virtual gear must feel.
+ */
+
 import { wheelSpeed } from './gearing';
 import { powerAt } from './road-physics';
 import { BAILOUT_RESISTANCE, type Bailout, type TrainerCommand } from './trainer-control';

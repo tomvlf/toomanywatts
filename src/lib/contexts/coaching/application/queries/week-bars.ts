@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws a week as bars, so the chat can show what a change does.
+ */
+
 import { formatDate, hours } from '$lib/shared-kernel/format';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { SessionKind } from '../../domain/services/session-kind';
@@ -8,19 +12,25 @@ import type { RevisedSession } from './revision-preview';
 
 /** One bar: a workout still to come, or something that was done. */
 export type WeekBar = Readonly<{
+	/** The unique name of the bar. */
 	id: string;
 	/** `other` is an activity no planned session belongs to: its effort is not known here. */
 	kind: SessionKind | 'other';
 	/** Null when a done activity has no measured time. */
 	minutes: number | null;
+	/** Whether it was done. */
 	done: boolean;
 }>;
 
 /** One day of the week picture. */
 export type WeekBarDay = Readonly<{
+	/** The day. */
 	date: string;
+	/** Whether it is today. */
 	today: boolean;
+	/** Whether the goal is on this day. */
 	goal: boolean;
+	/** The bars. */
 	bars: readonly WeekBar[];
 	/** Minutes of the workout that would leave this day, drawn as an empty outline. */
 	left: number | null;
@@ -86,6 +96,7 @@ export const longestDay = (weeks: readonly WeekBars[]): number =>
 const dayWord = (date: string, today: string) =>
 	formatDate(date, date <= shiftDay(today, 6) ? 'weekday' : 'weekdayDay');
 
+/** The text with a small first letter. */
 const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**

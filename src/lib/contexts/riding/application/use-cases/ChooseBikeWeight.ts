@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves the weight of the bike.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import { bikeWeight } from '../../domain/bike';
 import type { BikeWeightStore } from '../../domain/ports';

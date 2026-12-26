@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the short calendar that the chat may read.
+ */
+
 import type { PlanCalendarDto } from './plan-calendar';
 
+/** The names of the days, starting with Sunday. */
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 /** The weekday of an ISO day, in plain UTC arithmetic. */
 export const weekdayOf = (day: string): string =>

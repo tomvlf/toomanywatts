@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets the athlete ride a real road indoors: the trainer gets heavier uphill and lighter downhill.
+ */
+
 import { ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	advance,
@@ -19,15 +23,21 @@ export type SendGrade = (grade: number) => Promise<Result<void>>;
 
 /** What the cockpit shows of a course ride: where the rider is, the grade and the difficulty. */
 export type CourseSnapshot = Readonly<{
+	/** Where the road comes from. */
 	source: CourseSource;
+	/** Its name. */
 	name: string;
+	/** Its length in metres. */
 	lengthM: number;
+	/** Metres ridden so far. */
 	distanceM: number;
 	/** The course grade under the rider, before difficulty. */
 	grade: number;
+	/** How much of the slope the trainer imitates, in percent. */
 	difficulty: number;
 	/** The grade the trainer should feel: the course grade scaled by difficulty, clamped. */
 	target: number;
+	/** Whether the end was reached. */
 	done: boolean;
 	/** The grade the trainer last accepted, and the last refusal, if any. */
 	trainer: Readonly<{ sent: number | null; error: string | null }>;
@@ -40,9 +50,13 @@ export type CourseSnapshot = Readonly<{
 export type CourseController = {
 	/** Call once per recorder tick with the trainer's measured speed in km/h, or null. */
 	tick(speedKmh: number | null): void;
+	/** Imitate more of the slope. */
 	harder(): Result<void>;
+	/** Imitate less of the slope. */
 	easier(): Result<void>;
+	/** How things are now. */
 	snapshot(): CourseSnapshot;
+	/** Stop sending commands. */
 	stop(): void;
 };
 

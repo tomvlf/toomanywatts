@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Prepares one month for the Calendar page.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { DoneActivity } from '../../domain/model';
@@ -21,38 +25,55 @@ import {
  * plan's own day from the read model, never `new Date()`.
  */
 
+/** One thing on a day. */
 export type CalendarItem = Readonly<{
 	/** Session ID, activity ID, or `intervals:<id>`: stable, for keyed blocks and view transitions. */
 	key: string;
+	/** What became of it. "Elsewhere" means it is planned in Intervals.icu. */
 	state: 'done' | 'planned' | 'held' | 'open' | 'missed' | 'skipped' | 'elsewhere';
+	/** How hard it is. */
 	effort: 'easy' | 'long' | 'hard' | 'other';
+	/** The sport. */
 	sport: SportId;
 	/** "Long ride"; an activity's own name; an Intervals.icu workout's name. */
 	name: string;
 	/** Done minutes when done, else planned; null when nobody measured them. */
 	minutes: number | null;
+	/** Planned minutes; null when it was not planned. */
 	plannedMinutes: number | null;
 	/** False for something the card lists but the grid does not draw. */
 	drawn: boolean;
+	/** The planned session; null when it was not planned. */
 	session: PlanCalendarSession | null;
+	/** The activity; null when nothing was recorded. */
 	activityId: ID | null;
+	/** Whether it came from the simulator. */
 	simulated: boolean;
 	/** An Intervals.icu workout's load; null everywhere else and when unknown. */
 	load: number | null;
 }>;
 
+/** One day in the grid. */
 export type CalendarDayView = Readonly<{
+	/** The day. */
 	date: string;
+	/** Whether it belongs to the month on screen. */
 	inMonth: boolean;
+	/** Whether it is today. */
 	today: boolean;
+	/** The name of the goal on this day; null when there is none. */
 	goal: string | null;
+	/** What is on the day. */
 	items: readonly CalendarItem[];
 	/** The whole day in one sentence, for a screen reader. */
 	spoken: string;
 }>;
 
+/** One row of the grid. */
 export type CalendarWeekView = Readonly<{
+	/** Its Monday. */
 	start: string;
+	/** Its seven days. */
 	days: readonly CalendarDayView[];
 	/** "1 h 02 of 5 h 45", for the line above the grid. */
 	text: string;
@@ -62,15 +83,21 @@ export type CalendarWeekView = Readonly<{
 
 /** One Intervals.icu planned workout, read-only and never counted in a sum. */
 export type ElsewhereItem = Readonly<{
+	/** Its unique name there. */
 	id: string;
+	/** The day. */
 	day: string;
+	/** Its title. */
 	name: string;
+	/** The sport, in the website's words; null when unknown. */
 	type: string | null;
+	/** How long, in minutes; null when unknown. */
 	minutes: number | null;
 	/** Its Intervals.icu load; null when unknown. */
 	load: number | null;
 }>;
 
+/** What became of a workout, in words for a screen reader. */
 const STATE_WORD: Readonly<Record<CalendarItem['state'], string>> = {
 	done: 'done',
 	planned: 'planned',
@@ -118,9 +145,11 @@ const activityName = (activity: DoneActivity, effort: CalendarItem['effort']) =>
 function dayItems(
 	day: Pick<PlanCalendarDay, 'date' | 'sessions' | 'activities'>,
 	input: {
+		/** Today. */
 		today: string;
 		/** Known minutes of the week's other real activities, for the LONG rule. */
 		weekMinutes: (activity: DoneActivity) => readonly number[];
+		/** What is planned in Intervals.icu. */
 		elsewhere: readonly ElsewhereItem[];
 	}
 ): CalendarItem[] {
@@ -236,6 +265,7 @@ function dayItems(
 /** A side of the week's line: "--" when nothing is known, else the hours. */
 const side = (known: number | null): string => (known == null ? '--' : hours(known));
 
+/** A day written in full: "Saturday 12 February". */
 const longDate = (date: string) => formatDate(date, 'weekdayDayLong');
 
 /** The name of the week line: "This week", "Next week", "Last week", else "Week of 1 Mar". */
@@ -252,9 +282,11 @@ export function weekLineName(start: string, today: string): string {
  * Weeks the read model does not cover come back empty, so the grid is always whole.
  */
 export function calendarMonth(input: {
+	/** The plan and the activities. */
 	calendar: PlanCalendarDto;
 	/** The shown month, "YYYY-MM". */
 	month: string;
+	/** What is planned in Intervals.icu. */
 	elsewhere: readonly ElsewhereItem[];
 }): readonly CalendarWeekView[] {
 	const { calendar, month, elsewhere } = input;

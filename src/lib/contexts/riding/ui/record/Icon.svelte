@@ -1,9 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+One icon of the ride screen.
+-->
 <script lang="ts">
 	import { ICONS, type IconName, type IconShape } from './icon';
 
 	/** One cockpit icon, drawn from its path data; always hidden from screen readers. */
 	let { name, size = 24 }: { name: IconName; size?: number } = $props();
+	/** The parts of the chosen drawing. */
 	const shapes = $derived<readonly IconShape[]>(ICONS[name]);
 </script>
 

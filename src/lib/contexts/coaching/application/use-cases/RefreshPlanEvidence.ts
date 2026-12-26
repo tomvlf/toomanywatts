@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives a saved plan the newest facts about the athlete's training.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { sportId } from '$lib/shared-kernel/sports';
@@ -18,11 +22,13 @@ export type EvidenceRefreshTrigger = Readonly<{ id: ID; explanation: string }>;
 
 /** The plan revision after the refresh, and the audit entry when the evidence changed. */
 export type RefreshPlanEvidenceResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
 	/** Null when the saved evidence already matched Analysis and nothing was written. */
 	audit: PlanAdaptedAuditEntry | null;
 }>;
 
+/** The facts that are compared. */
 const FIELDS = [
 	'sport',
 	'loadMethod',
@@ -39,9 +45,11 @@ const FIELDS = [
 	'chronicTss'
 ] as const satisfies readonly (keyof PlanningEvidence)[];
 
+/** Whether two sets of facts are the same. */
 const same = (a: PlanningEvidence, b: PlanningEvidence) =>
 	FIELDS.every((field) => a[field] === b[field]);
 
+/** A value in words, or "--" when unknown. */
 const show = (value: number | string | null) => (value === null ? '--' : String(value));
 
 /** Describe one replaced snapshot with the values that gate hard work. */

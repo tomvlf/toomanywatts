@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides when to send what to the trainer, and makes it light when the athlete stops pedalling.
+ */
+
 import type { RunView } from './workout-run';
 
 /**
@@ -8,8 +12,11 @@ import type { RunView } from './workout-run';
  * Without a cadence reading the bailout cannot decide and stays off; it never guesses cadence.
  */
 export const LOW_RPM = 40;
+/** At this many turns a minute the workout's power comes back. */
 export const RESUME_RPM = 60;
+/** How long the pedalling must be slow, in seconds. */
 export const LOW_SECONDS = 3;
+/** How long it must be fast again, in seconds. */
 export const RESUME_SECONDS = 2;
 /** The light resistance a bailout sends, as a percent of the trainer's range. */
 export const BAILOUT_RESISTANCE = 10;
@@ -18,6 +25,7 @@ export const MANUAL_RESISTANCE = 20;
 
 /** The cadence bailout, updated once per cadence reading by `trackCadence`. */
 export type Bailout = Readonly<{
+	/** Whether the trainer is light now. */
 	active: boolean;
 	/** Seconds in a row on the side that would change the state. */
 	streak: number;
@@ -62,6 +70,7 @@ export type Sent = Readonly<{ command: TrainerCommand; at: number }>;
  * smaller one once RESEND_MS has passed. An unchanged command is never sent again.
  */
 export const MIN_DELTA_W = 5;
+/** A small change waits this long, in milliseconds. */
 export const RESEND_MS = 5000;
 /** A refused command is retried no faster than the command channel's own reply timeout. */
 export const RETRY_MS = 3000;

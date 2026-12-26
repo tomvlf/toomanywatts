@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Prepares the plan for the Coach page, which draws it as a road with a week at every bend.
+ */
+
 import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
@@ -25,13 +29,18 @@ export { dayKind, isLongSession };
  * `today` is the plan's own decision date, never `new Date()`.
  */
 
+/** How hard a session is: easy, long or hard. */
 export type RoadDayKind = SessionKind;
 
+/** A session on the road. */
 export type RoadDaySession = Readonly<{
+	/** The unique name of the session. */
 	id: ID;
+	/** The workout to do. */
 	workoutId: ID;
 	/** The session's sport, for labels and the rider glyph. */
 	sport: SportId;
+	/** How hard it is. */
 	kind: RoadDayKind;
 	/** Planned minutes. */
 	minutes: number;
@@ -39,7 +48,9 @@ export type RoadDaySession = Readonly<{
 	done: number | null;
 	/** Load: activity TSS if done, else estimated TSS. */
 	load: number | null;
+	/** Easy or hard, as the plan stores it. */
 	intensity: 'easy' | 'hard';
+	/** What became of it. */
 	status: PlannedSession['status'];
 	/** The workout title, when known. */
 	title: string | null;
@@ -47,12 +58,17 @@ export type RoadDaySession = Readonly<{
 	recordingId: ID | null;
 }>;
 
+/** One day on the road. */
 export type RoadDay = Readonly<{
+	/** The day. */
 	date: string;
 	/** Index within the plan week, 0-6. */
 	d: number;
+	/** Whether it is today. */
 	today: boolean;
+	/** Whether the goal is on this day. */
 	goal: boolean;
+	/** The session; null on a day without one. */
 	session: RoadDaySession | null;
 	/** Whether any real activity was recorded that day, planned or not. */
 	ridden: boolean;
@@ -71,6 +87,7 @@ export type RoadDayMark = 'done' | 'planned' | 'open' | 'missed' | 'held' | 'goa
 /** The mark of one day; `offered` is whether the coach offers a session today. */
 export function dayMark(
 	day: Pick<RoadDay, 'date' | 'goal' | 'session' | 'ridden'>,
+	/** Today, and whether the coach offers a session. */
 	{ today, offered }: Readonly<{ today: string; offered: boolean }>
 ): RoadDayMark | null {
 	const { session, ridden } = day;
@@ -83,24 +100,34 @@ export function dayMark(
 	return day.date < today ? 'open' : 'planned';
 }
 
+/** One week on the road. */
 export type RoadWeek = Readonly<{
 	/** 1-based week number. */
 	n: number;
+	/** The phase of the plan, such as building up or resting. */
 	phase: PlanWeek['phase'];
+	/** Its first day. */
 	startDate: string;
+	/** Its last day. */
 	endDate: string;
 	/** Scheduled minutes (planned time). */
 	minutes: number;
 	/** Ridden minutes across all activities in this week, every sport. */
 	done: number | null;
+	/** Whether it is this week. */
 	current: boolean;
+	/** Its days. */
 	days: readonly RoadDay[];
 }>;
 
+/** What kind of day today is. */
 export type RoadCardState = 'not-started' | 'goal-day' | 'over' | 'ride' | 'done' | 'held' | 'rest';
 
+/** The card about today. */
 export type RoadCard = Readonly<{
+	/** What kind of day it is. */
 	state: RoadCardState;
+	/** The words in large letters. */
 	title: string;
 	/** The big number: planned or ridden time, or empty. */
 	big: string;
@@ -116,6 +143,7 @@ export type RoadCard = Readonly<{
 	recordingId: ID | null;
 }>;
 
+/** A few numbers about the whole plan. */
 export type RoadFacts = Readonly<{
 	/** Highest scheduledMinutes. */
 	biggestWeek: number;
@@ -127,15 +155,19 @@ export type RoadFacts = Readonly<{
 	longestLabel: 'ride' | 'run' | 'session';
 }>;
 
+/** Everything the page draws. */
 export type RoadOverview = Readonly<{
+	/** The goal. */
 	goal: GoalEvent;
 	/** The plan's id and revision: the opening ride runs once per revision. */
 	planId: ID;
+	/** The version of the plan. */
 	revision: number;
 	/** The plan's first sport: the rider glyph and the sport words follow it. */
 	sport: SportId;
 	/** Whole days to the goal (negative when past). */
 	daysToGoal: number;
+	/** The weeks, in order. */
 	weeks: readonly RoadWeek[];
 	/** Index of the current week, or null before start / after end. */
 	current: number | null;
@@ -145,17 +177,23 @@ export type RoadOverview = Readonly<{
 	started: boolean;
 	/** Place of the goal on the road (weeks.length + 1). */
 	goalPlace: number;
+	/** The card about today. */
 	card: RoadCard;
+	/** The numbers about the whole plan. */
 	facts: RoadFacts;
 }>;
 
 /** The next day after `today` with a planned session, and how to name it. */
 export type NextSession = Readonly<{
+	/** The day. */
 	date: string;
 	/** "tomorrow", a weekday name, or "Saturday 12 February". */
 	when: string;
+	/** How hard it is. */
 	kind: RoadDayKind;
+	/** Planned minutes. */
 	minutes: number;
+	/** The sport. */
 	sport: SportId;
 }>;
 
@@ -170,13 +208,17 @@ export function kindLabel(
 
 /** Build the road overview from a plan, decision, activities and the day's sessions. */
 export function buildRoadOverview(input: {
+	/** The plan. */
 	plan: Plan;
+	/** What the coach says about today. */
 	decision: CoachDecision;
+	/** The saved activities. */
 	activities: readonly DoneActivity[];
 	/** Ridden minutes per date, across all sports, simulated excluded. */
 	riddenByDate: ReadonlyMap<string, number | null>;
 	/** Workout titles by workout ID. */
 	titles: ReadonlyMap<ID, string | null>;
+	/** The name of a sport on screen. */
 	sportLabel: (s: SportId) => string;
 }): RoadOverview {
 	const { plan, decision, activities, riddenByDate, titles, sportLabel: label } = input;
@@ -322,18 +364,26 @@ export function buildRoadOverview(input: {
 /** Nothing to open or start: the card's targets while a state has none. */
 const NO_TARGET = { button: null, sessionId: null, workoutId: null, recordingId: null } as const;
 
+/** Make the card about today. */
 function buildCard(input: {
+	/** The plan. */
 	plan: Plan;
+	/** What the coach says about today. */
 	decision: CoachDecision;
+	/** The weeks, in order. */
 	weeks: readonly RoadWeek[];
+	/** Today. */
 	today: string;
+	/** Workout titles by workout. */
 	titles: ReadonlyMap<ID, string | null>;
+	/** The name of a sport on screen. */
 	sportLabel: (s: SportId) => string;
 }): RoadCard {
 	const { plan, decision, weeks, today, titles, sportLabel } = input;
 	const goalDate = plan.goal.date;
 	const firstDay = weeks[0]?.startDate;
 	const next = findNextSession(weeks, today);
+	/** A session in words: "hard ride, 1 h". */
 	const named = (kind: RoadDayKind, sport: SportId, minutes: number) =>
 		`${kindLabel(kind, sport, sportLabel).toLowerCase()}, ${hours(minutes)}`;
 	const nextLine = next && `${next.when}, ${named(next.kind, next.sport, next.minutes)}`;
@@ -425,9 +475,13 @@ function findNextSession(weeks: readonly RoadWeek[], today: string): NextSession
 
 /** Build the RoadSeason for road.ts from the overview. */
 export function toRoadSeason(overview: RoadOverview): {
+	/** Planned minutes of each week. */
 	minutes: readonly number[];
+	/** The number of this week; null outside the plan. */
 	current: number | null;
+	/** Where today is on the road. */
 	now: number;
+	/** Whether the plan has started. */
 	started: boolean;
 } {
 	return {

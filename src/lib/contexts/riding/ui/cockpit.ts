@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Small rules of the ride screen: how time is written, what the plus and minus buttons do, and how
+ * energy and distance add up.
+ */
+
 import type { IndoorControl } from '$lib/shared-kernel/sports';
 
 /** Elapsed ride time as m:ss below an hour and h:mm:ss after; never negative or fractional. */
@@ -71,25 +76,35 @@ export function shiftKey(event: KeyEvent): StepDirection | null {
 	return null;
 }
 
+/** The part of a key press this file reads. */
 type KeyEvent = {
+	/** The name of the key. */
 	key: string;
+	/** Whether Alt is held. */
 	altKey: boolean;
+	/** Whether Ctrl is held. */
 	ctrlKey: boolean;
+	/** Whether the Command or Windows key is held. */
 	metaKey: boolean;
+	/** What had the focus. */
 	target: unknown;
 };
 
 /** A key press with no modifier, outside any text field or select. */
 function plainKey(event: KeyEvent): boolean {
 	if (event.altKey || event.ctrlKey || event.metaKey) return false;
+	/** The kind of element, such as INPUT. */
 	const tag = (event.target as { tagName?: unknown } | null)?.tagName;
 	return !(typeof tag === 'string' && /^(INPUT|SELECT|TEXTAREA)$/.test(tag));
 }
 
 /** Ride totals the cockpit adds up from live readings; null until a reading was measured. */
 export type RideTotals = Readonly<{
+	/** Seconds ridden. */
 	seconds: number;
+	/** Energy in joules. */
 	energyJ: number | null;
+	/** Distance in metres. */
 	distanceM: number | null;
 }>;
 /** Ride totals before the first reading: no time yet, energy and distance unknown (`--`). */
@@ -105,9 +120,13 @@ const MAX_STEP_SECONDS = 5;
 export function accumulate(
 	totals: RideTotals,
 	reading: Readonly<{
+		/** Seconds ridden when this was read. */
 		seconds: number;
+		/** Whether the ride is paused. */
 		paused: boolean;
+		/** Watts. */
 		power?: number | null;
+		/** Metres per second. */
 		speedMps?: number | null;
 	}>
 ): RideTotals {
@@ -128,6 +147,7 @@ export function accumulate(
  * athlete's zones. Pace work uses the running floors of the workout profile.
  */
 const RIDE_FLOORS = [55, 76, 91, 106, 121, 151] as const;
+/** The same floors for running, in % of threshold speed. */
 const RUN_FLOORS = [78, 88, 95, 101, 107, 116] as const;
 
 /** Zone 1-7 of an intensity in % of threshold; null when the intensity is unknown. */

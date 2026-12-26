@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out to which days a session can move, and what is good or bad about each.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { DoneActivity, PlannedSession, Plan } from '../../domain/model';
 import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/ports';
@@ -14,6 +18,7 @@ export type { MoveDay } from '../../domain/services/athlete-change';
 
 /** One day the Move sheet offers, with the words the sheet shows. */
 export type MoveDayView = Readonly<{
+	/** The day. */
 	date: string;
 	/** The planned session the move would swap with. */
 	swapsWith: PlannedSession | null;
@@ -21,6 +26,7 @@ export type MoveDayView = Readonly<{
 	hold: string;
 	/** The first coach rule the move would go past, in a few words. */
 	warning: string | null;
+	/** Whether this is the best day. */
 	best: boolean;
 }>;
 
@@ -50,8 +56,11 @@ function sessionName(plan: Plan, session: PlannedSession): string {
 function contentName(
 	plan: Plan,
 	content: {
+		/** The sessions on the day. */
 		sessions: readonly PlannedSession[];
+		/** The activities on the day. */
 		activities: readonly DoneActivity[];
+		/** What is planned there in Intervals.icu. */
 		elsewhere: readonly ElsewhereItem[];
 	}
 ): string | null {

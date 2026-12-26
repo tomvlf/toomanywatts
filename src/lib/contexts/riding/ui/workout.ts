@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The keys and the beeps during a workout.
+ */
+
 import type { RunView } from '../application/use-cases/RunWorkout';
 
 /** What a workout key or button asks for; `workoutKey` maps keys to it. */
@@ -10,10 +14,15 @@ export type WorkoutAction = 'pause' | 'skip' | 'back' | 'extend' | 'harder' | 'e
  * triggers an action, so the start form and browser shortcuts keep working.
  */
 export function workoutKey(event: {
+	/** The name of the key. */
 	key: string;
+	/** Whether Alt is held. */
 	altKey: boolean;
+	/** Whether Ctrl is held. */
 	ctrlKey: boolean;
+	/** Whether the Command or Windows key is held. */
 	metaKey: boolean;
+	/** What had the focus. */
 	target: unknown;
 }): WorkoutAction | null {
 	if (event.altKey || event.ctrlKey || event.metaKey) return null;

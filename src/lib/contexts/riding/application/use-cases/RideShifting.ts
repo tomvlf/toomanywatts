@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gears made by software, for a trainer without a real gear change.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	DEFAULT_GEAR,
@@ -29,6 +33,7 @@ export type ShiftingSnapshot = Readonly<{
 	label: string;
 	/** How many gears the table has; the highest gear is `gearCount - 1`. */
 	gearCount: number;
+	/** How many times the wheel turns for one turn of the pedals. */
 	ratio: number;
 	/** The target for the last cadence reading; null without cadence (the UI shows `--`). */
 	targetWatts: number | null;
@@ -36,6 +41,7 @@ export type ShiftingSnapshot = Readonly<{
 	grade: number;
 	/** True when the last shift was stopped by the end of the table. */
 	limited: boolean;
+	/** Whether the trainer was made light because the athlete stopped pedalling. */
 	bailout: Bailout;
 	/** The command the trainer last accepted, and the last refusal, if any. */
 	trainer: Readonly<{ sent: TrainerCommand | null; error: string | null }>;
@@ -52,7 +58,9 @@ export type ShiftingController = {
 	shift(by: number): void;
 	/** Choose a gear by index, as a controller's Gear Set does. */
 	setGear(index: number): Result<void>;
+	/** How things are now. */
 	snapshot(): ShiftingSnapshot;
+	/** Stop sending commands. */
 	stop(): void;
 };
 
@@ -62,8 +70,11 @@ export type ShiftingController = {
 export type RideShiftingInput = Readonly<{
 	/** Rider plus bike in kg; shifting cannot start without it. */
 	massKg: number | null;
+	/** The current time. */
 	clock: ClockPort;
+	/** Sends a command to the trainer. */
 	send: SendCommand;
+	/** Hears about every change. */
 	notify: (snapshot: ShiftingSnapshot) => void;
 	/** The grade under the rider in percent, already scaled by course difficulty; 0 on a free ride. */
 	grade?: () => number;

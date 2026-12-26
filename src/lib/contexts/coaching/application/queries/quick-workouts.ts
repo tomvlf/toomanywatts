@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Three simple workouts the athlete can add with one tap.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { WorkoutReference } from '../../domain/model';
@@ -6,8 +10,11 @@ import type { WorkoutCatalog } from '../../domain/ports';
 
 /** One row of the Add sheet: a catalog workout for a sport and intensity. */
 export type QuickWorkout = Readonly<{
+	/** The sport. */
 	sport: SportId;
+	/** Easy or hard. */
 	intensity: 'easy' | 'hard';
+	/** The workout. */
 	workout: WorkoutReference;
 }>;
 

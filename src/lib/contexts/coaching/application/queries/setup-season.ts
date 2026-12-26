@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The few facts the athlete sees while making a plan.
+ */
+
 import type { PlanPreviewWeek } from './preview-week';
 
 /** What one training day becomes in the season's biggest week. */
@@ -7,14 +11,17 @@ export type SetupDay = Readonly<{
 	weekday: number;
 	/** `long` is a session that clearly outlasts the week's others; those go by intensity. */
 	kind: 'long' | 'hard' | 'easy';
+	/** Planned minutes. */
 	minutes: number;
 }>;
 
 /** The facts the plan setup states about a previewed season, whichever planner made it. */
 export type SetupSeason = Readonly<{
+	/** The weeks, in order. */
 	weeks: readonly PlanPreviewWeek[];
 	/** The week with the most scheduled minutes; null when no week schedules anything. */
 	peak: Readonly<{ week: number; minutes: number }> | null;
+	/** The longest session in minutes; null when there is none. */
 	longestMinutes: number | null;
 	/** What the goal asks for at its peak; null when the plan has no event to reach. */
 	required: Readonly<{ weeklyMinutes: number | null; longestMinutes: number | null }> | null;

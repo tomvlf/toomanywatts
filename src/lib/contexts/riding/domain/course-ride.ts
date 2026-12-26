@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Follows a road indoors: where the athlete is, how steep it is there, and what the trainer should
+ * imitate.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 
@@ -7,9 +12,13 @@ export type CourseSource = Readonly<{ kind: 'route' | 'climb'; id: ID }>;
 
 /** A course as riding follows it: a 10 m grid of altitude and grade from its start. */
 export type CourseProfile = Readonly<{
+	/** Where the road comes from. */
 	source: CourseSource;
+	/** Its name. */
 	name: string;
+	/** Its length in metres. */
 	lengthM: number;
+	/** Height and steepness every ten metres. */
 	points: readonly ProfilePoint[];
 }>;
 
@@ -24,7 +33,9 @@ export const MAX_GRADE = 40;
 export type CourseRide = Readonly<{
 	/** Metres ridden along the course, from the trainer's measured speed only. */
 	distanceM: number;
+	/** How much of the slope the trainer imitates, in percent. */
 	difficulty: number;
+	/** Whether the end was reached. */
 	done: boolean;
 }>;
 
@@ -39,6 +50,7 @@ export function startCourse(
 	return checked.ok ? ok({ distanceM: 0, difficulty: checked.value, done: false }) : checked;
 }
 
+/** Accept only whole percentages from 0 to 100. */
 function checkDifficulty(value: number): Result<number> {
 	return Number.isInteger(value) && value >= 0 && value <= 100
 		? ok(value)
@@ -104,6 +116,7 @@ export function setDifficulty(ride: CourseRide, value: number): Result<CourseRid
  * SLOPE_RESEND_MS has passed. An unchanged grade is never sent again.
  */
 export const MIN_DELTA_GRADE = 0.3;
+/** A small change waits this long, in milliseconds. */
 export const SLOPE_RESEND_MS = 5000;
 /** After the trainer refuses a slope, wait this long before sending again. */
 export const SLOPE_RETRY_MS = 3000;

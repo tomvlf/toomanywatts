@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Leads the athlete through a workout and sets the trainer for every step. "ERG" is the mode in
+ * which the trainer holds a fixed power by itself.
+ */
+
 import { ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { WorkoutProfileDto } from '../../../workouts/application/queries/workout-profile';
 import {
@@ -39,18 +44,25 @@ export type SendCommand = (command: TrainerCommand) => Promise<Result<void>>;
 
 /** The trainer's side of the snapshot: what it last accepted and whether the last try failed. */
 export type TrainerState = Readonly<{
+	/** The last command the trainer accepted; null before the first. */
 	sent: TrainerCommand | null;
+	/** Why the last command was refused; null when none was. */
 	error: string | null;
 }>;
 
 /** What the workout panel shows after each tick: the step, the bailout, the trainer and the log. */
 export type WorkoutSnapshot = Readonly<{
+	/** The current step and the time that is left. */
 	view: RunView;
+	/** Whether the trainer was made light because the athlete stopped pedalling. */
 	bailout: Bailout;
+	/** What the trainer last accepted or refused. */
 	trainer: TrainerState;
+	/** What happened to the steps so far. */
 	log: readonly StepLog[];
 }>;
 
+/** The target of a step in the form this part uses. */
 const target = (from: WorkoutProfileDto['segments'][number]['from']): RunTarget => ({
 	watts: from.watts,
 	percent: from.percent,
@@ -196,12 +208,19 @@ export function RunWorkout(
 export type WorkoutController = {
 	/** Call once per recorder tick with the newest cadence, or null when none was measured. */
 	tick(cadence: number | null): void;
+	/** Go to the next step. */
 	skip(): Result<void>;
+	/** Start the step again, or go to the one before. */
 	back(): Result<void>;
+	/** Make this step a minute longer. */
 	extend(): Result<void>;
+	/** Make the whole workout harder or easier, in percent points. */
 	bias(delta: number): Result<void>;
+	/** Pause the workout, or continue it. */
 	pause(paused: boolean): Result<void>;
+	/** Let the trainer hold the power, or not. */
 	erg(on: boolean): Result<void>;
+	/** How things are now. */
 	snapshot(): WorkoutSnapshot;
 	/** The prescription this controller runs, for the finish screen's review and disc. */
 	steps(): readonly RunStep[];

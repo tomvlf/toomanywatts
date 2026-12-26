@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves a copy of a running ride every minute, so a crash never costs more than about a minute.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { Observation } from '../../../analysis/application/dto';
 import type { TrackPoint } from '../../../outdoor/application/dto';
@@ -7,6 +11,7 @@ import type { RideCheckpoint, RideCheckpointStore } from '../../domain/ports';
 /** A tab the system kills loses at most about this much of the ride. */
 export const CHECKPOINT_INTERVAL_MS = 60_000;
 
+/** The facts about the ride that every copy repeats. */
 type Header = Pick<RideCheckpoint, 'session' | 'started' | 'simulated' | 'thresholds'>;
 /** The recorder's growing buffers, read but never changed here. */
 type Buffers = Readonly<{ samples: readonly Observation[]; points: readonly TrackPoint[] }>;

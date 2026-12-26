@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Talks to the trainer: one command at a time, and it remembers what the trainer answered.
+ */
+
 import { err, type ClockPort, type Result } from '$lib/shared-kernel/types';
 
 /** A command the trainer accepted, and when it was sent. */

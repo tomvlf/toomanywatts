@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file A workout while it is being ridden: which step it is, how much time is left and what is asked. It
+ * has no clock of its own; the ride tells it how many seconds have passed.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 
 /**
@@ -6,34 +11,51 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
  * anything else is null and shows `--`. Percent is of threshold power (ride) or speed (run).
  */
 export type RunTarget = Readonly<{
+	/** Watts. */
 	watts: number | null;
+	/** % of threshold. */
 	percent: number | null;
+	/** Seconds per kilometre. */
 	pace: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 }>;
 
 /** One step of the workout being ridden. Ramps start and end at different targets; constant steps do not. */
 export type RunStep = Readonly<{
+	/** Its length in seconds. */
 	seconds: number;
+	/** Which part of the workout it is in. */
 	phase: 'warmup' | 'main' | 'cooldown';
+	/** What it asks at the start. */
 	from: RunTarget;
+	/** What it asks at the end. */
 	to: RunTarget;
+	/** Turns of the pedals, or steps, per minute; null when free. */
 	cadence: number | null;
 }>;
 
 /** A workout ready to ride: its steps, and the FTP that turns percentage targets into watts. */
 export type WorkoutPlan = Readonly<{
+	/** The unique name of the workout. */
 	workoutId: ID;
+	/** The power the athlete can hold for about an hour; null when unknown. */
 	ftp: number | null;
+	/** The steps, in order. */
 	steps: readonly RunStep[];
 }>;
 
 /** What happened to one step, in workout seconds. Kept for the ride summary and later laps. */
 export type StepLog = Readonly<{
+	/** Which step. */
 	index: number;
+	/** When it began. */
 	startedAt: number;
+	/** How long it was ridden. */
 	seconds: number;
+	/** How many seconds were added. */
 	extendedBy: number;
+	/** Whether the rest of it was skipped. */
 	skipped: boolean;
 }>;
 
@@ -42,7 +64,9 @@ export type StepLog = Readonly<{
  * pausing the workout holds the steps while the recorder keeps measuring what really happens.
  */
 export type WorkoutRun = Readonly<{
+	/** The workout. */
 	plan: WorkoutPlan;
+	/** The step it is at. */
 	index: number;
 	/** Seconds spent in the current step, fractional. */
 	inStep: number;
@@ -52,9 +76,13 @@ export type WorkoutRun = Readonly<{
 	extensions: readonly number[];
 	/** Intensity as a whole percent of the prescription, 75–125 (Zwift-style FTP bias). */
 	bias: number;
+	/** Whether the trainer holds the power by itself. */
 	erg: boolean;
+	/** Whether the workout is paused. */
 	paused: boolean;
+	/** Whether the last step is over. */
 	done: boolean;
+	/** What happened to the steps so far. */
 	log: readonly StepLog[];
 	/** Every intensity in effect, from workout second 0, in workout seconds. */
 	intensity: readonly IntensityChange[];
@@ -65,6 +93,7 @@ export type IntensityChange = Readonly<{ at: number; bias: number }>;
 
 /** One step as ridden, for the saved ride: completed, skipped, or cut off by finishing early. */
 export type WorkoutLap = Readonly<
+	/** How the step ended. */
 	Omit<StepLog, 'skipped'> & { status: 'completed' | 'skipped' | 'unfinished' }
 >;
 
@@ -73,10 +102,15 @@ export type WorkoutLap = Readonly<
  * recording's samples; a second without a watt prescription is null, never zero.
  */
 export type WorkoutRecord = Readonly<{
+	/** The unique name of the workout. */
 	workoutId: ID;
+	/** The FTP that was used; null when unknown. */
 	ftp: number | null;
+	/** The steps as they were ridden. */
 	laps: readonly WorkoutLap[];
+	/** The changes of how hard it was. */
 	intensity: readonly IntensityChange[];
+	/** The power that was asked at each recorded second. */
 	targetWatts: readonly (number | null)[];
 	/**
 	 * The step index in effect for each recorded sample, aligned like `targetWatts`; null
@@ -88,37 +122,55 @@ export type WorkoutRecord = Readonly<{
 
 /** Resolved target at the current second, after ramp interpolation and the intensity bias. */
 export type ResolvedTarget = Readonly<{
+	/** Watts. */
 	watts: number | null;
+	/** % of threshold. */
 	percent: number | null;
+	/** Seconds per kilometre. */
 	pace: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 }>;
 
 /** What the cockpit and the trainer command read of the run now; see `view`. */
 export type RunView = Readonly<{
+	/** The step it is at. */
 	index: number;
+	/** How many steps there are. */
 	count: number;
+	/** Which part of the workout it is in. */
 	phase: RunStep['phase'];
 	/** Whole seconds left in the current step, rounded up so 0 shows only at the boundary. */
 	remaining: number;
 	/** Seconds spent in the current step, fractional; drives the profile marker. */
 	inStep: number;
+	/** The length of the step in seconds, with what was added. */
 	stepSeconds: number;
+	/** Seconds of the workout that are done. */
 	elapsed: number;
+	/** The whole length in seconds. */
 	total: number;
 	/** Every step's seconds with its extensions, so the cockpit can place the ride on its disc. */
 	durations: readonly number[];
+	/** What is asked now. */
 	target: ResolvedTarget;
+	/** Turns of the pedals, or steps, per minute; null when free. */
 	cadence: number | null;
+	/** What comes next; null in the last step. */
 	next: Readonly<{ seconds: number; target: ResolvedTarget; cadence: number | null }> | null;
+	/** How hard it is, in percent of what the workout asks. */
 	bias: number;
+	/** Whether the trainer holds the power by itself. */
 	erg: boolean;
+	/** Whether the workout is paused. */
 	paused: boolean;
+	/** Whether the last step is over. */
 	done: boolean;
 }>;
 
 /** The intensity range the rider can choose, in percent of the prescription. */
 export const MIN_BIAS = 75;
+/** The highest the athlete can choose. */
 export const MAX_BIAS = 125;
 /** Skipping in the last seconds of a step is refused: it is almost over and a tap is likely late. */
 export const SKIP_LOCK_SECONDS = 3;
@@ -127,6 +179,7 @@ export const BACK_WINDOW_SECONDS = 3;
 /** How much one extend press adds to the current step. */
 export const EXTEND_SECONDS = 60;
 
+/** Whether a value is a real number above zero. */
 const positive = (value: number | null) => value !== null && Number.isFinite(value) && value > 0;
 
 /** Validate the plan before any device is touched; never start an empty or malformed workout. */
@@ -158,6 +211,7 @@ export function canErg(plan: WorkoutPlan): boolean {
 	);
 }
 
+/** A target in watts; null when that cannot be worked out. */
 function watts(target: RunTarget, ftp: number | null): number | null {
 	if (positive(target.watts)) return target.watts;
 	if (positive(target.percent) && positive(ftp))
@@ -165,9 +219,11 @@ function watts(target: RunTarget, ftp: number | null): number | null {
 	return null;
 }
 
+/** The length of a step with what was added, in seconds. */
 const duration = (run: WorkoutRun, index: number) =>
 	(run.plan.steps[index]?.seconds ?? 0) + (run.extensions[index] ?? 0);
 
+/** The value at a share of the way from one to the other. */
 const lerp = (a: number | null, b: number | null, t: number) =>
 	a === null || b === null ? null : a + (b - a) * t;
 

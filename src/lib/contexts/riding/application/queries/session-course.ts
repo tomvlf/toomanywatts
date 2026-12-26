@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "which road did this ride follow?".
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { CourseSource } from '../../domain/course-ride';
 import type { RideSessionReader } from '../../domain/ports';

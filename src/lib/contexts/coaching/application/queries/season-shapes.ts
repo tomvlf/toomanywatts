@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The ways in which a season can build up.
+ */
+
 import type { Periodization, Phase } from '../../domain/model';
 import {
 	PERIODIZATION_TEMPLATES,
@@ -12,14 +16,18 @@ import {
  * purpose, while volume follows the ramp, tier and availability rules for every template.
  */
 export type SeasonShapeStage = Readonly<{
+	/** What this stage trains. */
 	focus: Focus;
+	/** The phase of the plan. */
 	phase: Exclude<Phase, 'taper' | 'recovery'>;
 	/** Share of the pre-taper calendar, 0 to 1. */
 	share: number;
 }>;
 
+/** One way to build up, with its stages. */
 export type SeasonShape = Readonly<{ id: Periodization; stages: readonly SeasonShapeStage[] }>;
 
+/** The order on screen. */
 const ORDER: readonly Periodization[] = [
 	'linear',
 	'block',
@@ -28,6 +36,7 @@ const ORDER: readonly Periodization[] = [
 	'pyramidal'
 ];
 
+/** All ways to build up. */
 export function seasonShapes(): readonly SeasonShape[] {
 	return ORDER.map((id) => ({
 		id,

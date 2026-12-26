@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the planner the athlete's real training of the last weeks.
+ */
+
 import { getSport, sportId, type LoadStrategy, type SportId } from '$lib/shared-kernel/sports';
 import type { GeneratePlanInput, PlanningEvidence } from '../dto';
 import { method } from '../../domain/services/sport-load';

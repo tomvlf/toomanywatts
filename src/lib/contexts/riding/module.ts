@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the ride part together for the rest of the app.
+ */
+
 import { SaveSession } from './application/use-cases/SaveSession';
 import { ChooseCountdownBeep } from './application/use-cases/ChooseCountdownBeep';
 import { ChooseKeepScreenOn } from './application/use-cases/ChooseKeepScreenOn';
@@ -13,6 +17,7 @@ import {
 } from './infrastructure/repositories/cockpit-choices.local';
 import { browserScreenWake } from './infrastructure/gateways/screen-wake';
 
+/** The place where the app keeps its ways to save. */
 type SaveSessionRegistrar = Readonly<{
 	/** Keep the registration dependency narrower than the container that supplies storage. */
 	bindSaveSession(factory: typeof SaveSession): void;

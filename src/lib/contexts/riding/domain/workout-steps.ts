@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells the real intervals of a workout from the rests around them.
+ */
+
 import type { RunStep } from './workout-run';
 
 /** What a step of a workout is: work, recovery, the warm-up or cool-down around them, or unknown. */

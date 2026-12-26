@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Extra signs of how the athlete is doing, shown beside the plan.
+ */
+
 import type { AerobicSignals, ThresholdOverview } from '$lib/contexts/analysis/application/dto';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';

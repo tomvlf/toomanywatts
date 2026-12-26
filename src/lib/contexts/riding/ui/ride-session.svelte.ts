@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file One ride as the screen sees it, from the start button until it is saved or thrown away.
+ */
+
 import type { BeforeNavigate } from '$app/navigation';
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
@@ -28,6 +32,7 @@ export type RideCapture = Pick<
 	'beginActivity' | 'runWorkout' | 'rideCourse' | 'rideShifting' | 'pressControllerButton'
 >;
 
+/** The function that starts a recording. */
 type Begin = RideCapture['beginActivity'];
 
 /** What a ride session reaches outside itself. */
@@ -36,6 +41,7 @@ export type RideSessionDeps = Readonly<{
 	capture: () => Promise<RideCapture>;
 	/** Hold the screen awake; a hold lost later is reported through `report`. */
 	screen: () => {
+		/** Keep the screen on until it is let go. */
 		hold(report: (message: string) => void): Promise<Result<Readonly<{ release(): void }>>>;
 	};
 	/** Open a saved activity, once its recording is committed. */
@@ -46,12 +52,17 @@ export type RideSessionDeps = Readonly<{
 
 /** A start the form prepared and checked: everything that must be read before any device work. */
 export type RideRequest = Readonly<{
+	/** The sport. */
 	sport: string;
+	/** On a trainer, or outside. */
 	mode: 'indoor' | 'outdoor';
+	/** Whether to use the simulator. */
 	simulate: boolean;
+	/** The thresholds of the athlete. */
 	thresholds: Parameters<Begin>[3];
 	/** The FTP for the zone pill; null without one or for a pace sport. */
 	ftp: number | null;
+	/** The planned session this ride is for, when there is one. */
 	plannedSession?: Parameters<Begin>[7];
 	/** The workout's steps, or why they could not load; undefined without a workout to run. */
 	plan?: Result<Parameters<RideCapture['runWorkout']>[1]>;
@@ -59,11 +70,13 @@ export type RideRequest = Readonly<{
 	course: Parameters<RideCapture['rideCourse']>[1] | null;
 	/** Rider plus bike for virtual shifting; null without shifting. */
 	mass: number | null;
+	/** Whether to keep the screen on. */
 	keepAwake: boolean;
 	/** The sport's trainer takes a resistance, for the hand-off when ERG is off. */
 	resistance: boolean;
 }>;
 
+/** The readings before a ride has started. */
 const IDLE: LiveReading = { seconds: 0, paused: false, fixes: 0 };
 
 /**
@@ -129,6 +142,7 @@ export class RideSession {
 	// Reactive: the page derives the ridden sport's descriptor from it once a ride starts.
 	#sport = $state('');
 	#resistance = false;
+	/** The running request to keep the screen on. */
 	#wake: { release(): void } | undefined;
 	/** Set once the recording is committed, so opening the saved activity is never held. */
 	#committed = false;
@@ -165,6 +179,7 @@ export class RideSession {
 		}
 	}
 
+	/** Start the recording, and then the workout, the road or the gears. */
 	async #begin(request: RideRequest) {
 		const capture = await this.#deps.capture();
 		if (this.#disposed) return;
@@ -277,11 +292,13 @@ export class RideSession {
 		else this.#wake = held.value;
 	}
 
+	/** Let the screen go dark again. */
 	#releaseScreen() {
 		this.#wake?.release();
 		this.#wake = undefined;
 	}
 
+	/** Stop the sound. */
 	#closeAudio() {
 		void this.audio?.close().catch(() => {});
 		this.audio = undefined;
@@ -370,6 +387,7 @@ export class RideSession {
 		this.target = null;
 	}
 
+	/** Keep the newest state of the workout. */
 	#workoutSnapshot(next: WorkoutSnapshot) {
 		this.snapshot = next;
 		const sent = next.trainer.sent;

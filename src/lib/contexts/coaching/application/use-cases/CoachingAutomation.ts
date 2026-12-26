@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Runs the coach's own work in the background, one job at a time.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import type { PlanRepository } from '../../domain/ports';
 
 /** One automation step per planning mode; an omitted mode means no action there. */
 export type CoachingModeSteps = Readonly<{
+	/** What to do for a plan without an event. */
 	legacy?: (planId: ID) => Promise<Result<unknown>>;
+	/** What to do for a plan with an event. */
 	goal?: (planId: ID) => Promise<Result<unknown>>;
 }>;
 
@@ -27,7 +33,9 @@ export type CoachingAutomation = Readonly<{
  * replan never compete for the same plan revision.
  */
 export function CoachingAutomation(deps: {
+	/** Finds the newest plan. */
 	plans: Pick<PlanRepository, 'getLatest'>;
+	/** Tells what went wrong. */
 	report: (message: string) => void;
 }): CoachingAutomation {
 	let queue: Promise<unknown> = Promise.resolve();

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides what a button on the handlebars does.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { controllerAction } from '../../domain/controller-buttons';
 import type { CourseController } from './RideCourse';
@@ -13,9 +17,13 @@ export type PressFeedback = 'single' | 'error';
  * there. `pause` stops and restarts the whole ride, so every ride has one.
  */
 export type RunningRide = Readonly<{
+	/** The virtual gears, when they are used. */
 	shifting?: ShiftingController;
+	/** The road being followed, when there is one. */
 	course?: CourseController;
+	/** The workout being ridden, when there is one. */
 	workout?: WorkoutController;
+	/** Pauses the ride, or continues it. */
 	pause: (paused: boolean) => Result<void>;
 }>;
 
