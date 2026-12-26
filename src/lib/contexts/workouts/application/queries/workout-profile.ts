@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "what does this workout ask at each second?".
+ */
+
 import { SPORTS, getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Workout } from '../../domain/model';
@@ -26,6 +30,7 @@ export type {
  * thresholds keep the axis relative (% of threshold) instead of inventing watts or paces.
  */
 export type WorkoutProfileDto = Readonly<
+	/** The workout's name, its sport and the sport's name on screen. */
 	{ id: ID; sport: SportId; sportLabel: string } & WorkoutProfile
 >;
 

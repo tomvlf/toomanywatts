@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects the chat with the athlete's own key, changes the model and disconnects.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
@@ -19,11 +23,17 @@ export const withoutKey = ({
 	keyHint: hint
 }: StoredAiConnection): AiConnection => ({ provider, model, connectedAt, keyHint: hint });
 
+/** What connecting needs. */
 type ConnectDeps = Readonly<{
+	/** Keeps the key in this browser. */
 	store: AiKeyStore;
+	/** Lists the models a key may use. */
 	catalog: AiModelCatalog;
+	/** The current time. */
 	clock: Clock;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
+	/** Announces what happened. */
 	bus: EventBus;
 }>;
 
@@ -56,6 +66,7 @@ export const ConnectAiProvider =
 
 /** Forget the key and link in this browser; conversations stay on the device. */
 export const DisconnectAiProvider =
+	/** Needs the place of the key and the message board. */
 	(deps: { store: AiKeyStore; bus: EventBus }) => (): Result<void> => {
 		const read = deps.store.read();
 		if (!read.ok) return read;

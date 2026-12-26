@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Opens one workout.
+ */
+
 import type { WorkoutLibrary, WorkoutRepository } from '../../domain/ports';
 import { SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import { ok, err, type ID } from '$lib/shared-kernel/types';

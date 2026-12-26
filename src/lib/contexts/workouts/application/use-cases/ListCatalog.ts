@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists the workouts that match some wishes.
+ */
+
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { Difficulty, Emphasis } from '../../domain/model';
@@ -8,15 +12,21 @@ import { readWorkoutCatalogStatus } from '../queries/workout-catalog';
 
 /** How to narrow the workout library. */
 export type CatalogFilter = Readonly<{
+	/** Only this sport. */
 	sport: SportId;
+	/** Only this hard; missing means any. */
 	difficulty?: Difficulty;
+	/** Only this kind of effort; missing means any. */
 	emphasis?: Emphasis;
+	/** At least so many minutes. */
 	minDuration?: number;
+	/** At most so many minutes. */
 	maxDuration?: number;
 	/** Sort by closeness to this load; rows without a calibrated estimate sort last. */
 	targetTss?: number;
 }>;
 
+/** Whether a wish is missing or a sensible number. */
 const valid = (value: number | undefined) =>
 	value === undefined || (Number.isFinite(value) && value >= 0);
 

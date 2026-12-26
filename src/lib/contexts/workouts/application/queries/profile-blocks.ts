@@ -3,7 +3,9 @@
 import type { EffortBlock } from '$lib/shared-kernel/effort';
 import type { WorkoutProfile } from '../../domain/services/profile';
 
+/** A workout ready to be drawn. */
 export type WorkoutDrawing = Readonly<{
+	/** The steps, each with its length and height. */
 	blocks: readonly EffortBlock[];
 	/** True when heights are a share of threshold, so a threshold line has a place. */
 	ofThreshold: boolean;

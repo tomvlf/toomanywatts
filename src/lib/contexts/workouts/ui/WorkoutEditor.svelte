@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The page on which the athlete makes a workout.
+-->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -8,15 +12,23 @@
 	import { draftDrawing, draftStep, editorSports, type DraftStep } from '../application/editor';
 	import WorkoutPicture from './WorkoutPicture.svelte';
 
+	/** The sports, each with what its steps can ask. */
 	const sports = editorSports();
+	/** The words for each kind of target. */
 	const labels = { pace: 'Pace', hr: 'Heart rate', power: 'Power' };
+	/** The sport the page starts with. */
 	const initial = sports.find((entry) => entry.id === defaultSport) ?? sports[0];
+	/** The chosen sport. */
 	let sport = $state.raw(initial);
+	/** The typed name. */
 	let name = $state('');
 	// Drafts retain text like "4:" during input. Unit conversion happens on submit only.
 	let steps = $state<DraftStep[]>([{ kind: initial.kinds[0], from: '', to: '' }]);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** True while the workout is being saved. */
 	let saving = $state(false);
+	/** The power the athlete can hold for about an hour; null when unknown. */
 	let ftp = $state<number | null>(null);
 
 	$effect(() => {

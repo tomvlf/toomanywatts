@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The small line drawings of the chat.
+-->
 <script lang="ts">
 	/** The line icons of the chat prototype. Elements, not strings: the CSP forbids {@html}. */
 	let {
@@ -6,6 +10,7 @@
 		size = 24,
 		width = 2.2
 	}: {
+		/** Which drawing. */
 		name:
 			| 'ask'
 			| 'calendar'
@@ -24,7 +29,9 @@
 			| 'up'
 			| 'warn'
 			| 'workout';
+		/** How large, in pixels. */
 		size?: number;
+		/** How thick the lines are. */
 		width?: number;
 	} = $props();
 </script>

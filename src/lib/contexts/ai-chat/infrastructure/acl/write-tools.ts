@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the model may suggest for the plan. Everything it fills in is checked here first, because a
+ * model can make mistakes.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { validateTimeZone } from '$lib/shared-kernel/calendar-core';
 import type {
@@ -119,7 +124,9 @@ export const WRITE_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	}
 ];
 
+/** The known ways to build up the weeks. */
 const PERIODIZATIONS = new Set(['linear', 'block', 'reverse-linear', 'polarized', 'pyramidal']);
+/** What a day looks like: 2026-12-31. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parse a tool call's JSON arguments as an object, or report why not. */
@@ -135,6 +142,7 @@ function parseObject(args: string): Result<Record<string, unknown>> {
 	return ok(parsed as Record<string, unknown>);
 }
 
+/** A required text, or the reason it cannot be used. */
 function text(row: Record<string, unknown>, field: string): Result<string> {
 	const value = row[field];
 	return typeof value === 'string' && value.trim()
@@ -292,6 +300,7 @@ const SUGGESTED =
  * on in the suggestion, which makes accepting it twice harmless.
  */
 export function writeHandlers(
+	/** Needs the two try-outs and the name of the model. */
 	deps: Pick<AiCommandDeps, 'previewCreate' | 'previewRevise'> & Readonly<{ model: () => string }>
 ): Readonly<Record<string, ToolHandler>> {
 	const suggest = async (

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What pages and other parts of the app may know about workouts.
+ */
+
 import {
 	getSport,
 	SPORTS,
@@ -54,8 +58,11 @@ export type LibraryPreset = Readonly<{ sport: SportId; feel: Feel; minutes: numb
 
 /** A workout with what the list shows: minutes, sport and targets. */
 export type WorkoutDto = Workout & {
+	/** How long it takes, in minutes. */
 	readonly minutes: number;
+	/** The sport's name on screen. */
 	readonly sportLabel: string;
+	/** The target of each step, in words. */
 	readonly targets: readonly string[];
 };
 
@@ -67,21 +74,33 @@ export type WorkoutDto = Workout & {
  * outdoor specificity is never inferred from indoor %FTP templates.
  */
 export type WorkoutCatalogItemDto = Readonly<{
+	/** The unique name of the workout. */
 	id: Workout['id'];
+	/** The sport it is for. */
 	sport: Workout['sport'];
+	/** The name on screen. */
 	title: string;
+	/** How long it takes, in minutes. */
 	minutes: number;
+	/** Whether the coach treats it as easy or hard; null when unknown. */
 	trainingIntensity: 'easy' | 'hard' | null;
+	/** The training load it should give; null when unknown. */
 	estimatedTss: number | null;
 	/** Intensity factor at threshold; null for uncalibrated local workouts. */
 	if?: number | null;
+	/** How the load was worked out; null when there is none. */
 	loadMethod: Exclude<LoadStrategy, 'none'> | null;
+	/** How hard it is; null when unknown. */
 	difficulty: Difficulty | null;
+	/** The kind of effort it trains; null when unknown. */
 	emphasis: Emphasis | null;
+	/** Made on this device, or from the library that comes with the app. */
 	source: 'local' | 'library';
 	/** Authored goal-specificity metadata; null when the template does not establish it. */
 	surface: WorkoutSurface | null;
+	/** The kind of land it is meant for; null when not stated. */
 	terrain: WorkoutTerrain | null;
+	/** Metres to climb; null when not stated. */
 	elevationM: number | null;
 	/** Authored scalable duration variants under the same stable ID; null when not scalable. */
 	scalableMinutes: readonly number[] | null;
@@ -89,23 +108,33 @@ export type WorkoutCatalogItemDto = Readonly<{
 
 /** Catalog plus whether the generated library could be read, so a local-only list is labelled. */
 export type WorkoutCatalogDto = Readonly<{
+	/** The workouts. */
 	items: readonly WorkoutCatalogItemDto[];
+	/** Whether the library could be read, and if not why. */
 	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
 }>;
 
 /** One workout as the library page shows it. */
 export type LibraryWorkoutDto = Readonly<{
+	/** The unique name of the workout. */
 	id: ID;
+	/** The sport it is for. */
 	sport: SportId;
+	/** The name on screen. */
 	name: string;
 	/** Whole minutes. */
 	minutes: number;
 	/** Whole load points; null shows as `--`. */
 	load: number | null;
+	/** The kind of effort it trains; null when unknown. */
 	emphasis: Emphasis | null;
+	/** What its main part looks like; null when unknown. */
 	shape: WorkoutShape | null;
+	/** The length of one effort in seconds; null when unknown. */
 	effortSeconds: number | null;
+	/** How many efforts there are; null when unknown. */
 	efforts: number | null;
+	/** All steps as one short text, to draw the picture from; null when there is none. */
 	outline: string | null;
 	/** Place in the index, the last tie-breaker. */
 	order: number;
@@ -115,6 +144,7 @@ export type LibraryWorkoutDto = Readonly<{
 	own: boolean;
 }>;
 
+/** Everything the library page needs. */
 export type LibraryDto = Readonly<{
 	/** Without copies. Empty when the library cannot be read. */
 	workouts: readonly LibraryWorkoutDto[];
@@ -122,6 +152,7 @@ export type LibraryDto = Readonly<{
 	local: readonly LibraryWorkoutDto[];
 	/** Copy ID to original ID, so a planned or saved copy still finds its row. */
 	copies: ReadonlyMap<ID, ID>;
+	/** Whether the library could be read, and if not why. */
 	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
 }>;
 

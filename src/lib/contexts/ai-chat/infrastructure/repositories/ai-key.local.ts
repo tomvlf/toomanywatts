@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps the key in this browser only. It is never part of a backup.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredAiConnection } from '../../domain/model';
 import type { AiKeyStore } from '../../domain/ports';
@@ -8,15 +12,19 @@ import type { AiKeyStore } from '../../domain/ports';
  * the local erase clears it.
  */
 export const AI_CONNECTION_KEY = 'tmw.ai.mistral.connection';
+/** The three things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
 const browserStorage = (): Storage | undefined => globalThis.localStorage;
 
+/** Whether a value is a text that is not empty. */
 const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+/** Whether a value is a real number, such as a moment. */
 const time = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isFinite(value);
 
+/** Check what was stored; null when something is missing. */
 function parseConnection(raw: unknown): StoredAiConnection | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;

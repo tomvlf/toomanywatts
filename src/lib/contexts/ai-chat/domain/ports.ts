@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the chat needs from the outside: the model, the key, the athlete's data and a place for the
+ * chats. Tests use the simple stand-ins.
+ */
+
 import type { ClockPort, Result, ID } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
 import type { Effort } from '$lib/shared-kernel/effort';
@@ -21,6 +26,7 @@ export type Clock = ClockPort;
 
 /** One event the provider streams back: a text delta or a completed tool call. */
 export type GatewayEvent =
+	/** A piece of text, or something the model asks for. */
 	Readonly<{ kind: 'text'; text: string }> | Readonly<{ kind: 'tool'; call: ToolCall }>;
 
 /**
@@ -28,6 +34,7 @@ export type GatewayEvent =
  * back. Tool calls are executed locally by the application layer, never by the gateway.
  */
 export interface ToolGateway {
+	/** Send the messages and receive the answer piece by piece. */
 	stream(
 		messages: readonly ChatMessage[],
 		tools: readonly ToolSchema[],
@@ -37,6 +44,7 @@ export interface ToolGateway {
 
 /** Replay ordered events and failures without contacting a provider. */
 export const scriptedToolGateway = (events: Result<GatewayEvent>[]): ToolGateway => ({
+	/** Give the prepared pieces. */
 	async *stream() {
 		yield* events;
 	}
@@ -47,8 +55,11 @@ export type RideInProgress = () => boolean;
 
 /** The link and its key in this browser only: never in IndexedDB or backups. */
 export interface AiKeyStore {
+	/** The saved link; null when there is none. */
 	read(): Result<StoredAiConnection | null>;
+	/** Save a link. */
 	write(connection: StoredAiConnection): Result<void>;
+	/** Forget the link. */
 	clear(): Result<void>;
 }
 
@@ -70,6 +81,7 @@ export function memoryAiKeyStore(initial: StoredAiConnection | null = null): AiK
 
 /** Proves a key works and lists the models it may use; implemented by the provider gateway. */
 export interface AiModelCatalog {
+	/** The names of the models for this key. */
 	list(key: string): Promise<Result<readonly string[]>>;
 }
 
@@ -108,10 +120,15 @@ export type WorkoutWish = Readonly<{ minutes?: number; effort?: Effort }>;
  * contexts' public queries. Results cross as data (DTOs), never as live objects.
  */
 export type InspectDeps = Readonly<{
+	/** The plan between two days. */
 	planCalendar(from: string, to: string): Promise<Result<unknown>>;
+	/** Workouts that fit a wish. */
 	workouts(sport: SportId, wish: WorkoutWish): Promise<Result<unknown>>;
+	/** The kinds of goals a plan can be made for. */
 	goalTemplates(): Promise<Result<unknown>>;
+	/** One activity, without its readings of every second. */
 	activityDetail(id: ID): Promise<Result<unknown>>;
+	/** A summary of the training so far. */
 	planningHistory(): Promise<Result<unknown>>;
 }>;
 
@@ -120,8 +137,11 @@ export type AttachmentReader = (ref: AttachmentRef) => Promise<Result<string>>;
 
 /** The local readers an attachment serialize needs, bound by composition. */
 export type AttachmentDeps = Readonly<{
+	/** Read a workout. */
 	getWorkout(id: ID): Promise<Result<unknown>>;
+	/** Read an activity. */
 	activityDetail(id: ID): Promise<Result<unknown>>;
+	/** Read the plan between two days. */
 	planCalendar(from: string, to: string): Promise<Result<unknown>>;
 	/** Today as an ISO day (YYYY-MM-DD), from the injected clock. */
 	today(): string;
@@ -136,8 +156,11 @@ export type UndoChange = () => Promise<Result<unknown>>;
  * never touches a foreign repository directly.
  */
 export type AiCommandDeps = Readonly<{
+	/** Try out a new plan without saving it. */
 	previewCreate(command: CreatePlanCommand): Promise<Result<unknown>>;
+	/** Try out a change without saving it. */
 	previewRevise(command: RevisePlanCommand): Promise<Result<unknown>>;
+	/** Save a new plan. */
 	createPlan(
 		command: CreatePlanCommand,
 		toolCallId: string,
@@ -155,7 +178,9 @@ export type AiCommandDeps = Readonly<{
 export interface ChatRepository {
 	/** Newest first. */
 	list(): Promise<Result<readonly Conversation[]>>;
+	/** Save a chat, or its newer version. */
 	save(chat: Conversation): Promise<Result<void>>;
+	/** Delete a chat. */
 	remove(id: ID): Promise<Result<void>>;
 }
 

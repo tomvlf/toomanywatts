@@ -6,20 +6,31 @@ import { EFFORT_KINDS, EFFORT_NAMES } from '$lib/shared-kernel/effort';
 import type { Emphasis } from '../model';
 import { rank, type PickableItem } from './picks';
 
+/** One wish that was read from the typed text. */
 export interface SearchTerm {
+	/** The words on its chip. */
 	readonly label: string;
+	/** Where it begins in the typed text. */
 	readonly from: number;
+	/** The typed words themselves. */
 	readonly text: string;
+	/** The length it asks for, in minutes; only when it asks for one. */
 	readonly near?: number;
+	/** Whether a workout fits the wish. */
 	readonly test: (item: PickableItem) => boolean;
 }
 
+/** What a search found. */
 export interface SearchResult<T extends PickableItem> {
+	/** The wishes that were understood. */
 	readonly terms: readonly SearchTerm[];
+	/** The words that were not understood. */
 	readonly unknown: readonly string[];
+	/** The workouts that fit, best first. */
 	readonly hits: readonly T[];
 }
 
+/** Seconds as people say them: "30 s", "1:30" or "4 min". */
 const clock = (s: number) =>
 	s < 60
 		? `${s} s`
@@ -27,26 +38,31 @@ const clock = (s: number) =>
 			? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 			: `${s / 60} min`;
 
+/** Hours and minutes together, in minutes. A comma counts as a decimal point. */
 const total = (h: string, m?: string) =>
 	Math.round(parseFloat(h.replace(',', '.')) * 60) + Number(m ?? 0);
 
+/** A wish for about this length: 8% off is fine, and always 5 minutes. */
 const near = (minutes: number) => ({
 	label: hours(minutes),
 	near: minutes,
 	test: (item: PickableItem) => Math.abs(item.minutes - minutes) <= Math.max(5, minutes * 0.08)
 });
 
+/** A wish for at most this length. */
 const under = (minutes: number) => ({
 	label: `Under ${hours(minutes)}`,
 	test: (item: PickableItem) => item.minutes <= minutes
 });
 
+/** A wish for at least this length. */
 const over = (minutes: number) => ({
 	label: `Over ${hours(minutes)}`,
 	near: minutes,
 	test: (item: PickableItem) => item.minutes >= minutes
 });
 
+/** A wish for certain kinds of effort. */
 const effort =
 	(label: string, ...emphases: Emphasis[]) =>
 	(): Omit<SearchTerm, 'from' | 'text'> => ({
@@ -54,12 +70,17 @@ const effort =
 		test: (item) => item.emphasis !== null && emphases.includes(item.emphasis)
 	});
 
+/** How people type a number of hours: "2 h", "1.5 hours", "1h30". */
 const HOURS =
 	'(\\d+(?:[.,]\\d+)?)\\s*(?:hours?|hrs?|h)\\s*(\\d{1,2})?(?:\\s*(?:minutes|mins?|m))?\\b';
+/** Words that mean "at most". */
 const LESS = '(?:<|\\bunder|(?<!vo2 ?)\\bmax|\\bat most|\\bless than|\\bup to)\\s*';
+/** Words that mean "at least". */
 const MORE = '(?:>|\\bover(?!-| ?under)|\\bat least|\\bmore than)\\s*';
+/** Words that mean a fitness test. */
 const TEST = '(?:(?:ftp|fitness)\\s+)?tests?\\b';
 
+/** A pattern to look for, and what it means when it is found. */
 type Rule = [RegExp, (hit: RegExpExecArray) => Omit<SearchTerm, 'from' | 'text'> | null];
 
 /** What the words mean. Order matters: each rule takes its words away from the ones below it. */

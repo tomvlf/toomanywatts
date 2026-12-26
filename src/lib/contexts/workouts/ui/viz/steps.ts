@@ -4,8 +4,11 @@ import type { ProfileSegment, WorkoutProfileDto } from '../../application/querie
 
 /** One row: the steps it holds, how often they repeat and the seconds it covers. */
 export type StepRow = Readonly<{
+	/** The first second. */
 	start: number;
+	/** The second at which it ends. */
 	end: number;
+	/** How often the steps are done. */
 	repeat: number;
 	/** The steps of one round, in riding order. */
 	parts: readonly ProfileSegment[];
@@ -14,6 +17,7 @@ export type StepRow = Readonly<{
 /** The longest set that is looked for, in steps. */
 const LONGEST_SET = 4;
 
+/** A text that is the same for two steps that ask the same. */
 const keyOf = ({ start, end, fromValue, toValue, cadence, zone, phase }: ProfileSegment) =>
 	[end - start, fromValue, toValue, cadence ?? null, zone, phase].join('|');
 

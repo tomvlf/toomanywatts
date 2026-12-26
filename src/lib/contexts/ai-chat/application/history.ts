@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the model gets to read of the earlier messages.
+ */
+
 import type { ChatMessage, Conversation, Message, ProposalOutcome } from '../domain/model';
 
 /** Messages of this chat sent along with a new question. */
 export const HISTORY_LIMIT = 20;
 
+/** What the model is told about a suggestion it made earlier. */
 const OUTCOMES: Readonly<Record<ProposalOutcome, string>> = {
 	open: 'The athlete has not decided on this change.',
 	changed: 'The athlete accepted this change; it is saved.',

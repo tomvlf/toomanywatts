@@ -28,6 +28,7 @@ export const isDay = (value: string): value is Day =>
 /** The local calendar day of an instant, as the athlete's own calendar shows it. */
 export function localDay(at: number): Day {
 	const date = new Date(at);
+	/** At least two digits, as dates are written. */
 	const pad = (n: number) => String(n).padStart(2, '0');
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -41,12 +42,17 @@ export function windowFrom(from: Day, today: Day): Readonly<{ oldest: Day; newes
 
 /** An activity as Intervals.icu lists it; anything else in the reply is ignored. */
 export type RemoteActivity = Readonly<{
+	/** The unique name of the activity there. */
 	id: string;
 	/** Local start, `YYYY-MM-DDTHH:mm:ss`; used only for ordering. */
 	startLocal: string;
+	/** The sport, in the website's words; null when unknown. */
 	type: string | null;
+	/** The title; null when it has none. */
 	name: string | null;
+	/** The name the sender gave it; null when it has none. */
 	externalId: string | null;
+	/** Where the website got it from; null when unknown. */
 	source: string | null;
 	/** Null for a manual entry: there is no recorded file to import. */
 	fileType: string | null;
@@ -85,6 +91,7 @@ export const remoteKind = (type: string | null): ActivityKind | undefined =>
 
 /** Whether to download one listed activity, or why not. */
 export type ImportDecision =
+	/** Import it, or leave it out with the reason. */
 	Readonly<{ kind: 'download' }> | Readonly<{ kind: 'skip'; reason: string }>;
 
 /**
@@ -111,6 +118,7 @@ export function decide(activity: RemoteActivity): ImportDecision {
 
 /** How far the import got, per athlete; resumes from `next` after a stop or failure. */
 export type ImportState = Readonly<{
+	/** The account the import belongs to. */
 	athleteId: string;
 	/** The first day the athlete asked for. */
 	from: Day;

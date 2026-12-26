@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores a new workout from the editor.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';

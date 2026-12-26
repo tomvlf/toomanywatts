@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shapes the text of an answer for the page.
+ */
 
 /** An answer as the page draws it: one large sentence and the rest in paragraphs. */
 export type Answer = Readonly<{ headline: string; paragraphs: readonly string[] }>;

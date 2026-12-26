@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Fetches the library files that come with the app.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { CatalogEntry, LibraryCategory } from '../../domain/model';
 import type { WorkoutLibrary } from '../../domain/ports';
 import { decodeIndex, decodeLibraryWorkout } from '../acl/workout-library';
 
+/** Fetches a file. Tests use a stand-in. */
 type Fetch = (url: string) => Promise<Response>;
+/** A file larger than this, 64 MB, is refused. */
 const MAX_BYTES = 67_108_864;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
 const REQUEST_TIMEOUT_MS = 60_000;

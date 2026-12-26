@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the chat together for the rest of the app.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
 	AttachmentDeps,
@@ -30,10 +34,15 @@ export { register } from './infrastructure/module';
 
 /** What the AI advisor needs from composition. */
 export type AiChatDeps = Readonly<{
+	/** Keeps the key in this browser. */
 	store: AiKeyStore;
+	/** Lists the models a key may use. */
 	catalog: AiModelCatalog;
+	/** The current time. */
 	clock: Clock;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
+	/** Announces what happened. */
 	bus: EventBus;
 }>;
 
@@ -52,9 +61,13 @@ export type AiChatApp = ReturnType<typeof aiChat>;
 
 /** What the tool-enabled advisor needs on top of the settings surface. */
 export type AdvisorDeps = Readonly<{
+	/** Sends the questions. */
 	gateway: ToolGateway;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
+	/** Reads what the model asks for. */
 	inspect: InspectDeps;
+	/** Reads the item the athlete attached. */
 	attachment: AttachmentDeps;
 	/** The plan commands bound from Coaching. */
 	commands: AiCommandDeps;

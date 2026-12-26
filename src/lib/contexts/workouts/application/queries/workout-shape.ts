@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns a workout into the small picture of blocks that the app shows everywhere.
+ */
+
 import type { EffortBlock } from '$lib/shared-kernel/effort';
 import type { WorkoutProfileDto } from './workout-profile';
 

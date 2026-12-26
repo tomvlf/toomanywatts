@@ -16,20 +16,31 @@ import {
 
 /** A scene palette: token names, resolved to --poster-* variables. */
 export interface ScenePalette {
+	/** The color of the sky. */
 	sky: Paint;
+	/** The color of the words. */
 	ink: Paint;
+	/** The colors of the land, from far to near. */
 	ground: [Paint, Paint, Paint];
+	/** The color of the road. */
 	road: Paint;
+	/** The color of the line on the road; missing means no line. */
 	dashes?: Paint;
+	/** How wide the road is, in pixels. */
 	roadWidth: number;
+	/** How high the road climbs; 1 is the normal height. */
 	reach: number;
+	/** The color of the flag at the end; missing means no flag. */
 	flag?: Paint;
+	/** The color of its pole. */
 	flagPole?: Paint;
 }
 
 /** The drawing box at one size. */
 export interface SceneBox {
+	/** Width in pixels. */
 	w: number;
+	/** Height in pixels. */
 	h: number;
 	/** Scale of the motifs. */
 	u: number;
@@ -55,22 +66,36 @@ export interface SceneBox {
 
 /** Where everything lies after placing the road. */
 export interface PlacedScene {
+	/** How far from the left a share of the road lies; 0 is the start and 1 the end. */
 	x: (share: number) => number;
+	/** How far from the top the road is there. */
 	y: (share: number) => number;
+	/** The outline of the land, and the darker part of it near the front. */
 	land: [string, string];
+	/** The outline of the road. */
 	way: string;
 }
 
+/** The height of the road at each share of its length. */
 type RoadFn = (t: number) => number;
+/** Draws what lies behind the road. */
 type BackFn = (box: SceneBox) => Shape[];
+/** Draws what stands beside the road. */
 type StandFn = (box: SceneBox, at: PlacedScene) => Shape[];
+/** Draws what stands in front of the road. */
 type FrontFn = (box: SceneBox, at: PlacedScene) => Shape[];
 
+/** Everything that makes one landscape. */
 interface SceneDef {
+	/** Its colors. */
 	palette: ScenePalette;
+	/** The shape of its road. */
 	road: RoadFn;
+	/** What lies behind the road. */
 	back: BackFn;
+	/** What stands beside the road. */
 	stand?: StandFn;
+	/** What stands in front of the road. */
 	front?: FrontFn;
 }
 
@@ -310,6 +335,7 @@ export const SCENES: Record<string, SceneDef> = {
 	}
 };
 
+/** The road is drawn in this many pieces. */
 const POINTS = 120;
 
 /** The road profile: 121 values in 0..1 (× reach) for one scene. */
@@ -319,6 +345,7 @@ export function profile(id: string): number[] {
 	return Array.from({ length: POINTS + 1 }, (_, i) => scene.road(i / POINTS) * scene.palette.reach);
 }
 
+/** Rounds off the sharp corners of a road. */
 function soften(list: number[], reach: number): number[] {
 	return list.map((_, i) => {
 		const part = list.slice(Math.max(0, i - reach), i + reach + 1);
@@ -429,7 +456,9 @@ export function small(id: string, w: number, h: number): Shape[] {
 
 /** Where a tile's words end and its buttons begin, in px from its top. */
 export interface WordsBox {
+	/** The tile's width in pixels. */
 	w: number;
+	/** The tile's height in pixels. */
 	h: number;
 	/** The bottom of the words. */
 	top: number;
@@ -437,6 +466,7 @@ export interface WordsBox {
 	right: number;
 	/** The top of the buttons, or the tile's height without any. */
 	foot: number;
+	/** Whether the tile is wide, so the words stand beside the road. */
 	wide: boolean;
 }
 

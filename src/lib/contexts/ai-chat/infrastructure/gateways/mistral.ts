@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The only place in the app that talks to Mistral, the company that runs the model.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { MISTRAL_API, type ChatMessage, type StoredAiConnection } from '../../domain/model';
 import type { AiModelCatalog, GatewayEvent, ToolGateway } from '../../domain/ports';
@@ -13,10 +17,12 @@ export const REQUEST_TIMEOUT_MS = 60_000;
  */
 export const MAX_OUTPUT_TOKENS = 1024;
 
+/** Sends a request and waits for the answer. */
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 /** The network calls the gateway makes, replaceable in tests. */
 export type MistralDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
 
+/** The real browser. Tests use a stand-in. */
 const browser: MistralDeps = {
 	fetch: (url, init) => globalThis.fetch(url, init),
 	online: () => globalThis.navigator?.onLine !== false
@@ -93,11 +99,15 @@ function toWire(message: ChatMessage): Record<string, unknown> {
 
 /** One SSE `data:` payload as streamed deltas, or null when the chunk carries nothing. */
 type Delta = {
+	/** The next words of the answer. */
 	text?: string;
+	/** Pieces of something the model asks for; they arrive in parts. */
 	toolFragments?: { index: number; id?: string; name?: string; arguments?: string }[];
+	/** Why the answer ended. */
 	finish?: string;
 };
 
+/** Read one line of the answer; null when there is nothing in it. */
 function parseDelta(data: string): Result<Delta | null> {
 	let parsed: unknown;
 	try {
@@ -105,9 +115,9 @@ function parseDelta(data: string): Result<Delta | null> {
 	} catch {
 		return err('Mistral sent a reply this app cannot read.');
 	}
-	const choice = (
-		parsed as { choices?: { delta?: Record<string, unknown>; finish_reason?: unknown }[] }
-	).choices?.[0];
+	const choice = /** The only fields that are read. */
+	(parsed as { choices?: { delta?: Record<string, unknown>; finish_reason?: unknown }[] })
+		.choices?.[0];
 	if (!choice) return ok(null);
 	const delta = choice.delta ?? {};
 	const out: Delta = {};

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Chooses who answers: nobody during a ride, a stand-in without a key, and else Mistral.
+ */
+
 import { err } from '$lib/shared-kernel/types';
 import type { AiKeyStore, RideInProgress, ToolGateway } from '../../domain/ports';
 import type { MistralDeps } from './mistral';

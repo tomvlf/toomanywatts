@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The words beside the picture of a workout.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { ProfileSample, WorkoutProfileDto } from '../../application/queries/workout-profile';
 

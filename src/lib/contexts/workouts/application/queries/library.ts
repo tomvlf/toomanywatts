@@ -7,6 +7,7 @@ import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
 import { outlineOfSteps } from '../../domain/services/outline';
 import type { LibraryDto, LibraryWorkoutDto } from '../dto';
 
+/** The built-in workouts, which are listed as "Basics". */
 const BASIC_IDS = new Set(builtins.map((b) => b.id));
 
 /** Project one library index row to the page DTO. Copies are skipped by the caller. */

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out what a workout asks at every second, and in which training zone that is. Zones run from
+ * 1, very easy, to 7, a sprint.
+ */
+
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
@@ -20,11 +25,13 @@ export type ProfileAxis = 'watts' | 'percent' | 'pace' | 'hr';
 
 /** The prescribed target of one second: at most one field is set, never zero-filled. */
 export type ProfileTarget = Readonly<{
+	/** Watts; null when the step does not ask for power. */
 	watts: number | null;
 	/** % of threshold power (ride) or threshold speed (run). */
 	percent: number | null;
 	/** Seconds per kilometre; faster is numerically smaller, so the chart axis is inverted. */
 	pace: number | null;
+	/** Heartbeats per minute; null when the step does not ask for a heart rate. */
 	hr: number | null;
 	/** Prescribed cycling rpm, or null when the step is self-selected or has no value. */
 	cadence?: number | null;
@@ -32,23 +39,33 @@ export type ProfileTarget = Readonly<{
 
 /** One sampled second of the target series. `value` is resolved on the profile's axis. */
 export type ProfileSample = Readonly<{
+	/** Seconds from the start. */
 	t: number;
+	/** What is asked. */
 	target: ProfileTarget;
+	/** The same on the scale of the chart; null leaves a gap. */
 	value: number | null;
+	/** The training zone; null when unknown. */
 	zone: Zone | null;
 }>;
 
 /** One prescribed source step on the time line, for tiles and step blocks. */
 export type ProfileSegment = Readonly<{
+	/** The first second. */
 	start: number;
+	/** The second at which it ends. */
 	end: number;
+	/** The part of the workout it belongs to. */
 	phase: ProfilePhase;
+	/** Turns of the pedals, or steps, per minute; null when free. */
 	cadence?: number | null;
 	/** Targets at the segment's first and last second; equal for constant blocks, sloped for ramps. */
 	from: ProfileTarget;
+	/** The target at the last second. */
 	to: ProfileTarget;
 	/** The same endpoints resolved on the display axis; null seconds stay gaps. */
 	fromValue: number | null;
+	/** The last target on the scale of the chart. */
 	toValue: number | null;
 	/** Zone of the segment's most intense endpoint. */
 	zone: Zone | null;
@@ -59,10 +76,15 @@ export type ProfileBand = Readonly<{ zone: Zone; from: number; to: number | null
 
 /** A workout as a chart draws it: second-by-second targets, segments and zone bands. */
 export type WorkoutProfile = Readonly<{
+	/** What the chart's scale is in. */
 	axis: ProfileAxis;
+	/** The total length in seconds. */
 	seconds: number;
+	/** The target of every second. */
 	samples: readonly ProfileSample[];
+	/** The steps. */
 	segments: readonly ProfileSegment[];
+	/** The zones as horizontal bands. */
 	bands: readonly ProfileBand[];
 }>;
 
@@ -74,6 +96,7 @@ export type ProfileThresholds = Readonly<{ ftp: number | null }>;
  * Coggan %FTP bands for rides, narrower speed bands for runs.
  */
 const RIDE_ZONE_FLOORS = [55, 76, 91, 106, 121, 151] as const;
+/** The same limits for running, in % of threshold speed. */
 const RUN_ZONE_FLOORS = [78, 88, 95, 101, 107, 116] as const;
 /** Zone floors as % of threshold for a sport unit; exported for outline drawing. */
 export const zoneFloors = (unit: 'watts' | 'pace') =>
@@ -86,8 +109,10 @@ export function zoneOfPercent(percent: number | null, floors: readonly number[])
 }
 /** Structural limits mirrored from the SWF interchange schema so unvalidated input cannot explode. */
 const MAX_DEPTH = 4;
+/** A group may repeat at most this often. */
 const MAX_REPEAT = 100;
 
+/** A second that asks nothing. */
 const emptyTarget: ProfileTarget = {
 	watts: null,
 	percent: null,
@@ -95,10 +120,13 @@ const emptyTarget: ProfileTarget = {
 	hr: null,
 	cadence: null
 };
+/** Whether a value is a real number above zero. */
 const positive = (value: number | null | undefined) =>
 	value !== null && value !== undefined && Number.isFinite(value) && value > 0;
+/** The percentage in a value; null when it is an absolute number. */
 const percentOf = (value: SwfValue) =>
 	typeof value === 'number' || !positive(value.percent) ? null : value.percent;
+/** The absolute number in a value; null when it is a percentage. */
 const absoluteOf = (value: SwfValue) =>
 	typeof value === 'number' && positive(value) ? value : null;
 
@@ -116,8 +144,11 @@ function zoneOfTarget(
 
 /** Both endpoints of an intensity in one target kind, or null when it is uninterpretable. */
 type ResolvedIntensity = Readonly<{
+	/** What is measured. */
 	kind: keyof ProfileTarget;
+	/** The first and the last value. */
 	pair: readonly [number, number];
+	/** Whether it rises or falls slowly. */
 	ramp: boolean;
 }>;
 
@@ -169,6 +200,7 @@ function sampleValue(resolved: ResolvedIntensity, second: number, seconds: numbe
 	return resolved.ramp ? from + ((to - from) * (second + 0.5)) / seconds : (from + to) / 2;
 }
 
+/** The target at one second of a step. */
 const targetAt = (
 	resolved: ResolvedIntensity | null,
 	second: number,
@@ -179,16 +211,22 @@ const targetAt = (
 		? { ...emptyTarget, cadence }
 		: { ...emptyTarget, cadence, [resolved.kind]: sampleValue(resolved, second, seconds) };
 
+/** The harder of two zones. */
 function maxZone(a: Zone | null, b: Zone | null): Zone | null {
 	if (a === null) return b;
 	if (b === null) return a;
 	return Math.max(a, b) as Zone;
 }
 
+/** One step after all repeats are written out. */
 type FlatStep = Readonly<{
+	/** The part of the workout it belongs to. */
 	phase: ProfilePhase;
+	/** How long, in seconds. */
 	seconds: number;
+	/** How hard; null when nothing is asked. */
 	intensity: SwfIntensity | null;
+	/** Turns of the pedals, or steps, per minute; null when free. */
 	cadence: number | null;
 }>;
 

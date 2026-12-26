@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists all workouts, the athlete's own and those of the library, for the coach.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
 	builtins,
@@ -11,7 +15,9 @@ import {
 import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
 import type { WorkoutCatalogDto, WorkoutCatalogItemDto } from '../dto';
 
+/** The surfaces a workout may name. */
 const SURFACES: readonly WorkoutSurface[] = ['road', 'gravel', 'mtb'];
+/** The kinds of land a workout may name. */
 const TERRAINS: readonly WorkoutTerrain[] = ['flat', 'rolling', 'mountain'];
 
 /**
@@ -71,6 +77,7 @@ function toCatalogItem(workout: Workout): Result<WorkoutCatalogItemDto> {
 	});
 }
 
+/** One library row in the form the coach reads. */
 const fromLibrary = (entry: CatalogEntry): WorkoutCatalogItemDto => ({
 	id: entry.id,
 	sport: entry.sport,

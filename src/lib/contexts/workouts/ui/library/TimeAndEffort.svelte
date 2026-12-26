@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The top of the library page, where the athlete slides along a road to choose how long and taps how
+hard.
+-->
 <script lang="ts">
 	import { hours } from '$lib/shared-kernel/format';
 	import { onMount, untrack, type Snippet } from 'svelte';
@@ -31,8 +36,11 @@
 		counts,
 		top
 	}: {
+		/** The chosen sport. */
 		sport: SportId;
+		/** The chosen effort. */
 		feel: Feel;
+		/** The chosen length in minutes. */
 		minutes: number;
 		/** How many workouts there are per five minutes, 20 to 180; empty while loading. */
 		counts: readonly number[];
@@ -44,28 +52,41 @@
 	const PAD = 42;
 	/** The slider starts below the page's buttons. */
 	const SLIDER_TOP = 64;
+	/** How long the road takes to change shape, in milliseconds. */
 	const MORPH_MS = 520;
 
+	/** The whole block. */
 	let ask: HTMLElement;
+	/** The large number. */
 	let number: HTMLElement;
+	/** The bars below the road. */
 	let tape: HTMLElement;
+	/** The size of the drawing; null until it is measured. */
 	let box = $state.raw<SceneBox | null>(null);
 	/** The road as it stands now; it moves to the chosen effort's own shape. */
 	let heights = $state.raw(untrack(() => profile(feel)));
 	/** The scene that is fading out, with a number so each change starts its own fade. */
 	let was = $state.raw<{ id: number; shapes: readonly Shape[] } | null>(null);
+	/** The effort that is drawn now. */
 	let drawn = untrack(() => feel);
+	/** The number of the planned drawing step, to cancel it. */
 	let clock = 0;
 
+	/** Where the chosen length lies between 20 and 180 minutes, from 0 to 1. */
 	const share = $derived((minutes - 20) / 160);
+	/** Where the road lies. */
 	const placed = $derived(box && place(heights, box));
+	/** The colors of this landscape. */
 	const colors = $derived(sceneColors(feel));
+	/** What lies behind the road. */
 	const scenery = $derived(box ? back(feel, box) : []);
+	/** The road and what stands around it. */
 	const ground = $derived(
 		box && placed
 			? [...stand(feel, box, placed), ...land(feel, box, placed), ...front(feel, box, placed)]
 			: []
 	);
+	/** Where the rider stands, leaning with the slope. */
 	const rider = $derived.by(() => {
 		if (!placed) return '';
 		const lean = Math.atan2(
@@ -77,6 +98,7 @@
 		const y = placed.y(share) - Math.cos(lean) * up;
 		return `translate(${x}px, ${y}px) rotate(${Math.max(-0.45, Math.min(0.35, lean))}rad)`;
 	});
+	/** One bar for each length: the higher, the more workouts there are. */
 	const bars = $derived.by(() => {
 		if (!box || !counts.length) return [];
 		const most = Math.max(...counts, 1);
@@ -93,8 +115,10 @@
 			};
 		});
 	});
+	/** The icon on the rider. */
 	const icon = $derived(sportIcon(sport));
 
+	/** Measure the block and work out where everything goes. */
 	function measure() {
 		const { width: w, height: h, top: from } = ask.getBoundingClientRect();
 		const foot = tape.getBoundingClientRect().top - from - 6;
@@ -124,6 +148,9 @@
 		feel = next;
 		move(old);
 	}
+	/**
+	 * Let the road change slowly into the new one, or at once for people who asked for less movement.
+	 */
 	function move(old: readonly Shape[]) {
 		drawn = feel;
 		cancelAnimationFrame(clock);
@@ -136,6 +163,7 @@
 		was = { id: (was?.id ?? 0) + 1, shapes: old };
 		const from = heights;
 		let began: number | null = null;
+		/** Draw one moment of that change. */
 		const step = (now: number) => {
 			began ??= now;
 			const t = Math.min(1, (now - began) / MORPH_MS);

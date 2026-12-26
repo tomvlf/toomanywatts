@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores the athlete's workouts and puts the built-in ones there the first time.
+ */
+
 import { builtins, type Workout } from '../../domain/model';
 import type { WorkoutRepository } from '../../domain/ports';
 import type { DatabasePort } from '../../../persistence/domain/ports';

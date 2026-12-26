@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The library page: choose a sport, a length and an effort, and get one fitting workout.
+-->
 <script lang="ts">
 	import { hours } from '$lib/shared-kernel/format';
 	import './library.css';
@@ -26,20 +30,31 @@
 	/** What the page is asked. */
 	let { choice = $bindable() }: { choice: LibraryPreset } = $props();
 
+	/** The library as it was read; null while loading. */
 	let result = $state.raw<Result<LibraryDto> | null>(null);
+	/** The workouts that were saved for later. */
 	let savedIds = $state.raw<readonly string[]>([]);
+	/** How often the athlete asked for another one. */
 	let turn = $state(0);
+	/** What a screen reader says after a change. */
 	let said = $state('');
 	/** The sheets stay mounted once the library has loaded and are opened imperatively,
 	 *  so a fast close-then-reopen cannot be lost to the native dialog's async close event. */
 	let searchSheet: LibrarySearch | undefined = $state();
+	/** The panel with the athlete's own workouts. */
 	let yoursSheet: YoursSheet | undefined = $state();
 
+	/** The library; null while loading or when reading failed. */
 	const library = $derived(result?.ok ? result.value : null);
+	/** Whether the library could be read. */
 	const readable = $derived(!result || (result.ok && result.value.library.available));
+	/** The workouts of the chosen sport. */
 	const items = $derived(library?.workouts.filter((item) => item.sport === choice.sport) ?? []);
+	/** How many workouts there are of each length. */
 	const counts = $derived(library ? lengthCounts(items, choice.feel) : []);
+	/** The workouts that fit, best first. */
 	const picks = $derived(library ? pickWorkouts(items, choice.feel, choice.minutes) : []);
+	/** The one on screen. */
 	const current = $derived(picks[turn % picks.length] ?? null);
 	/** The other picks, starting after the current one. */
 	const others = $derived(picks.map((_, i) => picks[(turn + i + 1) % picks.length]!).slice(0, -1));
@@ -51,6 +66,7 @@
 		said = '';
 	});
 
+	/** Read the library and the saved workouts. */
 	async function load() {
 		result = null;
 		const app = await application();
@@ -60,12 +76,14 @@
 	}
 	onMount(() => void load());
 
+	/** Show the next fitting workout and say its name. */
 	function another() {
 		turn++;
 		const next = picks[turn % picks.length];
 		if (next) said = `${next.name}, ${effortLabel(next)}, ${hours(next.minutes)}`;
 	}
 
+	/** Open the ride screen with this workout. */
 	async function start() {
 		if (current) await goto(resolve('/player'), { state: { workoutId: current.id } });
 	}

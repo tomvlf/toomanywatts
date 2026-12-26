@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Names and colors of the training zones.
+ */
+
 import { zoneFill } from '$lib/ui/effort/shape';
 import type { Zone } from '../../application/queries/workout-profile';
 

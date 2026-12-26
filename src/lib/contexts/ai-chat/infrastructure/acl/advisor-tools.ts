@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the model may read on this device, and how it is read. The app decides what is sent; the
+ * model can only ask.
+ */
+
 import { addDaysToCalendarDay } from '$lib/shared-kernel/calendar-core';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { EFFORT_NAMES, type Effort } from '$lib/shared-kernel/effort';
@@ -88,6 +93,7 @@ export const INSPECT_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	}
 ];
 
+/** A day in words; anything else stays as it is. */
 const day = (value: string) =>
 	/^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value, 'day') : value;
 

@@ -9,17 +9,27 @@ export type Feel = Effort;
 
 /** The fields a workout needs for picking. Declared here so the domain doesn't import the DTO. */
 export interface PickableItem {
+	/** The unique name of the workout. */
 	readonly id: string;
+	/** The name on screen. */
 	readonly name: string;
+	/** How long it takes, in minutes. */
 	readonly minutes: number;
 	/** Whole load points at threshold; null for local workouts. */
 	readonly load: number | null;
+	/** The kind of effort it trains; null when unknown. */
 	readonly emphasis: Emphasis | null;
+	/** What its main part looks like; null when unknown. */
 	readonly shape: string | null;
+	/** The length of one effort in seconds; null when unknown. */
 	readonly effortSeconds: number | null;
+	/** How many efforts there are; null when unknown. */
 	readonly efforts: number | null;
+	/** All steps as one short text; null when there is none. */
 	readonly outline: string | null;
+	/** Its place in the library, to settle ties. */
 	readonly order: number;
+	/** Whether the athlete made it. */
 	readonly own: boolean;
 }
 
@@ -50,11 +60,13 @@ function plainness(item: PickableItem): number {
 
 /** Plainest first, and nearest to the asked length when there is one. */
 export function rank<T extends PickableItem>(list: readonly T[], near: number | null): T[] {
+	/** The lower the score, the earlier in the list. A minute off the asked length costs 6 points. */
 	const score = (item: T) =>
 		plainness(item) + (near !== null ? Math.abs(item.minutes - near) * 6 : 0);
 	return [...list].sort((a, b) => score(a) - score(b) || a.order - b.order);
 }
 
+/** The order in which the kinds of effort take turns. */
 const TURNS: readonly Emphasis[] = [
 	'sweetspot',
 	'endurance',
@@ -75,6 +87,7 @@ function takeTurns<T extends PickableItem>(list: readonly T[]): T[] {
 	).flat() as T[];
 }
 
+/** The first item of each kind, up to a limit. */
 function firstOfEach<T extends PickableItem>(
 	list: readonly T[],
 	key: (item: T) => string,
