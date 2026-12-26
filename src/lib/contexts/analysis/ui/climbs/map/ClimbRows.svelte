@@ -9,11 +9,14 @@
 	/** Climbs as rows: the hill, the name and the best time; more come as the end comes near. */
 	let {
 		climbs,
+		of,
 		label,
 		onopen,
 		onpoint
 	}: {
 		climbs: readonly AtlasClimb[];
+		/** What the list shows, such as the search: another one starts at its first page. */
+		of: unknown;
 		label: string;
 		onopen: (climb: AtlasClimb) => void;
 		/** Pointed at or focused, and null after that. */
@@ -22,9 +25,8 @@
 
 	/** A screenful: more at once is a long task on a slow phone. */
 	const PAGE = 10;
-	/** Another list starts at its first page. */
 	let shown = $derived.by(() => {
-		void climbs;
+		void of;
 		return PAGE;
 	});
 	const end: Attachment = (node) => {
@@ -55,6 +57,17 @@
 				</span>
 				{#if climb.rides}
 					<b><span class="visually-hidden">Best</span> {clock(climb.bestMs)}</b>
+				{:else if climb.wished}
+					<svg
+						viewBox="0 0 24 24"
+						width="22"
+						height="22"
+						fill="currentColor"
+						role="img"
+						aria-label="On your list"
+					>
+						<path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.5L6 21V4a1 1 0 0 1 1-1z" />
+					</svg>
 				{/if}
 			</button>
 		</li>

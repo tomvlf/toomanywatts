@@ -13,6 +13,7 @@ export const aggregateStores = [
 	'analysis.samples',
 	'analysis.thresholds',
 	'analysis.wellness',
+	'analysis.wishes',
 	'coaching.audit',
 	'coaching.plan',
 	'devices.saved',
@@ -42,7 +43,8 @@ export const laterBackupStores: readonly AggregateStore[] = [
 	'analysis.namedAttempts',
 	'analysis.athleteClimbs',
 	'analysis.morning',
-	'workouts.saved'
+	'workouts.saved',
+	'analysis.wishes'
 ];
 /** Stores that no longer exist. Older files may hold their rows, which a restore leaves out. */
 export const retiredBackupStores: readonly string[] = ['analysis.segments'];

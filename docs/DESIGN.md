@@ -30,13 +30,13 @@ Scope and precedence:
 Five pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
 design a new page.
 
-| Page         | Its question                | Its picture                                                                | What you move            | See                                                                                        |
-| ------------ | --------------------------- | -------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week                     | Pull the road            | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
-| Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
-| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                        | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
-| Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels              | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`               |
-| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages                        | Nothing; tap a tile      | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
+| Page         | Its question                | Its picture                                                                   | What you move            | See                                                                                        |
+| ------------ | --------------------------- | ----------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week                        | Pull the road            | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
+| Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done    | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
+| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                           | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
+| Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`          |
+| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages                           | Nothing; tap a tile      | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
@@ -286,7 +286,7 @@ deep. Advanced features live on secondary screens.
 **Do**
 
 - Use a real `<dialog>` with `showModal()`: from below on phones, from the right on wide screens. The title takes
-  the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not; focus
+  the focus; a close button, Escape and a tap beside it close it; a drag that starts inside does not (only the coach's week can be pulled down, `pull`); focus
   returns to the opening control. `src/lib/ui/Sheet.svelte` does all of this and is the only one: `large` for
   tables and search, `night` for the ride. Only the ride's full-screen live map is a `<dialog>` of its own.
 - Put the page's own tools behind one round button in its heading ("Your plan" on Coach).
@@ -543,7 +543,9 @@ nearest week. Today's card sits at the bottom on phones; from 692 px of page wid
 stands on the right, the card on top and the week under the bike below it. The week's details open
 as a sheet on narrow and stand in that panel on wide. Sheets are real `<dialog>`s with
 `showModal()`: from below on narrow (at most 88dvh), from the right on wide (27 rem). Escape and a
-tap beside a sheet close it, and focus returns to the control that opened it.
+tap beside a sheet close it, and focus returns to the control that opened it. On narrow the card's last
+button names the week under the bike and opens it, and so does a swipe up on the card. Pulled down more
+than 110 px from its top, the week's sheet closes.
 
 **What differs from the rules above**
 
@@ -680,6 +682,7 @@ free part of the map and says how many are ridden. On phones it lies over the ma
 dragged or stepped by its button. From 900 px of page width it is a column of 23 rem on the left. On top stand search
 and the places: the areas the athlete rides in come first, and the map opens on the first of them. Tapping a dot, a
 road or a row opens the climb's sheet: the hill as a slider, its numbers, a name if it has none, and every time up it.
+A catalog climb not ridden yet has "Want to ride" instead; climbs on that list come first under "To ride".
 
 **What differs from the rules above**
 
@@ -816,16 +819,16 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 
 ## Rules by context
 
-| Context                | Surfaces                                                                                                                                                                            | Rules that matter most                                                                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                                                                | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
-| riding (via app-shell) | `/player` (The record)                                                                                                                                                              | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
-| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                                   | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
-| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                               | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
+| Context                | Surfaces                                                                                                                                                                      | Rules that matter most                                                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                                                          | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
+| riding (via app-shell) | `/player` (The record)                                                                                                                                                        | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
+| devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                             | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
+| outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                         | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
 | analysis               | `/activities` (Blocks and rail), `/climbs` (Map and list), `/heatmap` (Watch it grow), `/athlete` (Your body), `/time-machine` (Sunny side); `/activity/[id]` (Map and sheet) | the look, 1 (map, chart or illustration as the picture, its table behind it), 6 (tables, contrast, keyboard legends), 3 (empty vs missing altitude)                                           |
-| coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                                      | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
-| ai-chat                | `/chat` (Chat)                                                                                                                                                                      | See \"Chat: the talk page\" above; 7 (AI writes audited, only after the button), 3 (unavailable offline, stated), 5-style disclosure before any request                                       |
-| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                                           | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
+| coaching               | `/coach` (Pull the road), `/calendar` (Month and day), plan and session review                                                                                                | See "Pull the road: the coach page" and "Month and day: the calendar page" above; 7 (real numbers, `--` for missing), 3 (failures reported, not faked)                                        |
+| ai-chat                | `/chat` (Chat)                                                                                                                                                                | See \"Chat: the talk page\" above; 7 (AI writes audited, only after the button), 3 (unavailable offline, stated), 5-style disclosure before any request                                       |
+| app-shell              | home (Tiles), navigation, install/update, platform warning, offline shell                                                                                                     | Getting around, the look with Home's exception, 3 (each home tile fails alone; custom offline page, updates outside rides), 5 (unsupported-platform message), 4 (no wake lock without opt-in) |
 
 New screens follow the look and the rules from the start. When a PR touches an existing screen that breaks
 one of the rules 2 to 7, it fixes the violation in the touched area or records it in the PR as follow-up.

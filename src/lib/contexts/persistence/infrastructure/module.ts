@@ -13,6 +13,7 @@ import {
 import {
 	athleteClimbRepository,
 	climbRepository,
+	climbWishRepository,
 	namedClimbAttemptRepository
 } from './repositories/terrain.idb';
 import { analysisSettled } from './analysis-settled.local';
@@ -40,6 +41,7 @@ export function register(container: Container): void {
 		climbs: climbRepository(),
 		namedAttempts: namedClimbAttemptRepository(),
 		athleteClimbs: athleteClimbRepository(),
+		climbWishes: climbWishRepository(),
 		heatmapOverviews: heatmapOverviewRepository(),
 		oldHeatmaps: oldHeatmaps()
 	});

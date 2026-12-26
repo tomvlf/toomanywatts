@@ -128,6 +128,8 @@ section for the feature you are changing.
   `GetClimbTimes` lists the times up one climb with the activity of each, late joins marked and never the best.
   `GetClimbHeights` reads the heights of one ascent from its own track; `GetClimbGround` gives the land.
   Without the catalog files (first visit offline) the athlete's own climbs still show, with the reason.
+  `WishForClimb` keeps "Want to ride": one row per catalog climb in the backed-up store `analysis.wishes`
+  (`analysis-019`, v37). A wish stays when the climb is ridden or leaves the catalog, and then no longer shows.
 - The atlas files are static and same-origin: `scripts/build-climb-catalog.mjs` (`npm run climbs:index`) writes
   `static/climbs/map-*.json.gz` and `ground-*.json.gz`, named by `manifest.json`; the format is
   `src/lib/formats/climb-map.ts`, unpacked in `climb-atlas.codec.worker.ts`. `data/climb-heights.json` holds hill

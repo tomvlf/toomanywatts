@@ -4,6 +4,7 @@ import type {
 	AnalysisSettled,
 	AthleteClimbRepository,
 	ClimbRepository,
+	ClimbWishRepository,
 	HeatmapOverviewRepository,
 	MorningReadingRepository,
 	NamedClimbAttemptRepository,
@@ -106,6 +107,7 @@ export type TerrainRepositories = Readonly<{
 	namedAttempts: NamedClimbAttemptRepository;
 	/** Climbs the athlete named on this device; the named job matches them like the catalog. */
 	athleteClimbs: AthleteClimbRepository;
+	climbWishes: ClimbWishRepository;
 	heatmapOverviews: HeatmapOverviewRepository;
 	/** What earlier versions stored for the heatmap; there is nothing left to do but empty it. */
 	oldHeatmaps: Pick<HeatmapOverviewRepository, 'clear'>;

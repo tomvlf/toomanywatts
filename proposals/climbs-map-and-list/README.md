@@ -511,6 +511,6 @@ then has no area to open on (6.2).
 | 4 The page           | built          |        |
 | 5 One page, not two  | built          |        |
 | 6 Write it down      | done           |        |
-| 7 Want to ride       | not started    |        |
+| 7 Want to ride       | built          |        |
 
 Update this table and the Status line at the top with every phase.

@@ -6,6 +6,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
+	memoryClimbWishRepository,
 	memoryNamedClimbAttemptRepository,
 	type StoredNamedClimbAttempt
 } from '../../domain/ports';
@@ -87,6 +88,7 @@ const dependencies = (more = {}) => ({
 	]),
 	athleteClimbs: memoryAthleteClimbRepository(),
 	trackStarts: starts,
+	wishes: memoryClimbWishRepository(),
 	recordings: { summaries: async () => [{ id: 'activity-2', trackId: 't2' }] as never },
 	...more
 });
@@ -102,6 +104,20 @@ describe('the climbs page reads one list', () => {
 				catalogError: null
 			}
 		});
+	});
+
+	it('marks a catalog climb on the athlete’s list, not one the catalog no longer has', async () => {
+		const wishes = memoryClimbWishRepository([
+			{ id: 'osm:paterberg', savedAt: 1 },
+			{ id: 'osm:gone', savedAt: 2 }
+		]);
+		const namedAttempts = memoryNamedClimbAttemptRepository();
+		const wished = async (more = {}) => {
+			const read = await getClimbAtlas(dependencies({ namedAttempts, ...more }))();
+			return read.ok && read.value.climbs.map(({ id, wished }) => [id, wished]);
+		};
+		expect(await wished()).toEqual([['osm:paterberg', false]]);
+		expect(await wished({ wishes })).toEqual([['osm:paterberg', true]]);
 	});
 
 	it('still lists the athlete’s own climbs without the catalog, and says why', async () => {

@@ -46,6 +46,8 @@ export type AtlasClimb = ClimbShape &
 		climbId: ID | null;
 		/** True when the athlete named it or may name it: no catalog knows this hill. */
 		own: boolean;
+		/** On the athlete's list of climbs to ride; only a catalog climb can be. */
+		wished: boolean;
 	}>;
 
 /** The ground of the map on the world square: x and y in turn. */
@@ -154,7 +156,8 @@ const NEVER: ClimbRides = { rides: 0, bestMs: null, lastMs: null };
 export function joinAtlas(
 	catalog: readonly CatalogClimb[],
 	ridden: ReadonlyMap<ID, ClimbRides>,
-	hills: readonly DetectedHill[]
+	hills: readonly DetectedHill[],
+	wishes: ReadonlySet<ID> = new Set()
 ): AtlasClimb[] {
 	const known = new Set(catalog.map(({ id }) => id));
 	const lent = new Map<ID, DetectedHill>();
@@ -171,7 +174,8 @@ export function joinAtlas(
 				bestMs,
 				lastMs,
 				climbId,
-				own: namedClimbId === null
+				own: namedClimbId === null,
+				wished: false
 			});
 	}
 	return [
@@ -179,7 +183,8 @@ export function joinAtlas(
 			...climb,
 			...(ridden.get(climb.id) ?? NEVER),
 			climbId: lent.get(climb.id)?.climbId ?? null,
-			own: false
+			own: false,
+			wished: wishes.has(climb.id)
 		})),
 		...own
 	];

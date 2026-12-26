@@ -50,7 +50,7 @@
 			<OrderSelect sort={find.sort} onsort={(sort) => (find = { ...find, sort })} />
 		</div>
 		{#if found.length}
-			<ClimbRows climbs={found} label="All climbs" {onopen} />
+			<ClimbRows climbs={found} of={find} label="All climbs" {onopen} />
 		{:else}
 			<p role="status">
 				{searching ? `No climb called “${find.text.trim()}”` : 'No climbs yet'}

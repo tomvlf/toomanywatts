@@ -315,6 +315,7 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 		})
 	],
 	['workouts.saved', z.object({ savedAt: number })],
+	['analysis.wishes', z.object({ savedAt: number })],
 	['riding.sessions', z.object({ sport, workout: z.optional(workoutRecord) })],
 	['analysis.recordings', z.object({ sport, trackId: z.optional(text) })],
 	[

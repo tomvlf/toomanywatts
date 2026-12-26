@@ -171,6 +171,37 @@ export function memoryNamedClimbAttemptRepository(
 	};
 }
 
+/** A catalog climb the athlete wants to ride. */
+export type ClimbWish = Readonly<{
+	/** Catalog climb ID. */
+	id: ID;
+	/** When it was put on the list, in Unix ms. */
+	savedAt: number;
+}>;
+
+/** The climbs the athlete wants to ride; backed up with the rest of the training data. */
+export interface ClimbWishRepository {
+	list(): Promise<ClimbWish[]>;
+	save(wish: ClimbWish): Promise<Result<void>>;
+	remove(id: ID): Promise<Result<void>>;
+}
+
+/** In-memory ClimbWishRepository for isolated tests. */
+export function memoryClimbWishRepository(rows: readonly ClimbWish[] = []): ClimbWishRepository {
+	const stored = new Map(rows.map((row) => [row.id, row]));
+	return {
+		list: async () => [...stored.values()],
+		async save(wish) {
+			stored.set(wish.id, wish);
+			return ok(undefined);
+		},
+		async remove(id) {
+			stored.delete(id);
+			return ok(undefined);
+		}
+	};
+}
+
 /** Climbs the athlete named on this device; backed up with the rest of the training data. */
 export interface AthleteClimbRepository extends Reader<AthleteNamedClimb> {
 	/** Insert or replace one named climb in one write. */

@@ -30,7 +30,8 @@ digests store and an index on job state, so the pending notice reads no finished
 `analysis-018` (v35) removes `analysis.segments`: recurring road segments were stored for every
 ride but no page showed them. A backup that still holds them restores without them.
 `workouts-002` (v36) adds `workouts.saved`, the workouts saved for later; the app moves the list
-there from localStorage at its next start, so backups hold it.
+there from localStorage at its next start, so backups hold it. `analysis-019` (v37) adds
+`analysis.wishes`, the catalog climbs the athlete wants to ride.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackup` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 

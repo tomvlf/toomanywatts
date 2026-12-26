@@ -4,6 +4,7 @@ import type {
 	AthleteClimbRepository,
 	AthleteNamedClimb,
 	ClimbRepository,
+	ClimbWishRepository,
 	NamedClimbAttemptRepository,
 	StoredClimb,
 	StoredNamedClimbAttempt
@@ -157,6 +158,31 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Removing the climb name', error);
+			}
+		}
+	};
+}
+
+/** The climbs the athlete wants to ride, one small row each. */
+export function climbWishRepository(): ClimbWishRepository {
+	return {
+		list: () => withTrainingDB((db) => db.getAll('analysis.wishes')),
+		async save(wish) {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB((db) => db.put('analysis.wishes', { ...wish }))
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Putting the climb on your list', error);
+			}
+		},
+		async remove(id) {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.delete('analysis.wishes', id)));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Taking the climb off your list', error);
 			}
 		}
 	};

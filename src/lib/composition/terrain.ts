@@ -8,6 +8,7 @@ import {
 import { FindActivitiesOnRoad } from '../contexts/analysis/application/use-cases/terrain/FindActivitiesOnRoad';
 import { MatchNamedClimbs } from '../contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
 import { RefreshHeatmaps } from '../contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
+import { WishForClimb } from '../contexts/analysis/application/use-cases/terrain/WishForClimb';
 import { ScheduleHeatmapRefresh } from '../contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { withAthleteClimbs } from '../contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { httpClimbAtlas } from '../contexts/analysis/infrastructure/gateways/climb-atlas.http';
@@ -80,13 +81,15 @@ export function composeTerrain(bindings: Bindings) {
 		athleteClimbs: terrain.athleteClimbs,
 		trackStarts: trackStartReader(),
 		recordings: bindings.recordingRepository,
-		tracks
+		tracks,
+		wishes: terrain.climbWishes
 	};
 	const climbAtlas = {
 		read: bindings.analysisTerrainQueries.getClimbAtlas(atlasDependencies),
 		ground: bindings.analysisTerrainQueries.getClimbGround(atlasDependencies.atlas),
 		times: bindings.analysisTerrainQueries.getClimbTimes(atlasDependencies),
-		heights: bindings.analysisTerrainQueries.getClimbHeights(atlasDependencies)
+		heights: bindings.analysisTerrainQueries.getClimbHeights(atlasDependencies),
+		wish: WishForClimb({ wishes: terrain.climbWishes, clock })
 	};
 	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
 	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb({

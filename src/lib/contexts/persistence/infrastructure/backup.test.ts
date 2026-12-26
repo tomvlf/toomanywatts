@@ -702,10 +702,13 @@ it('restores a file from before the road segments were removed, without them', a
 	});
 });
 
-it('carries the workouts saved for later to another device', async () => {
-	await withTrainingDB((db) => db.put('workouts.saved', { id: 'tempo-3x12', savedAt: 5 }));
+it.each([
+	['the workouts saved for later', 'workouts.saved', 'tempo-3x12'],
+	['the climbs the athlete wants to ride', 'analysis.wishes', 'osm:paterberg']
+] as const)('carries %s to another device', async (_, store, id) => {
+	await withTrainingDB((db) => db.put(store, { id, savedAt: 5 }));
 	const payload = await backupFixture();
-	await withTrainingDB((db) => db.clear('workouts.saved'));
+	await withTrainingDB((db) => db.clear(store));
 	const result = await browserBackupStore({
 		choose: async () => signedFile(payload),
 		decode: decodeBackup,
@@ -713,6 +716,6 @@ it('carries the workouts saved for later to another device', async () => {
 	}).importBackup(exportedAt);
 	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
 	await withTrainingDB(async (db) => {
-		expect(await db.getAll('workouts.saved')).toEqual([{ id: 'tempo-3x12', savedAt: 5 }]);
+		expect(await db.getAll(store)).toEqual([{ id, savedAt: 5 }]);
 	});
 });

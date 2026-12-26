@@ -298,3 +298,57 @@ test('places, search and one climb: Back undoes one step at a time', async ({ pa
 	await expect(all).toHaveCount(0);
 	await expect(page).toHaveURL(/\/climbs$/);
 });
+
+test('a climb you want to ride stays on the list and comes first', async ({ page }) => {
+	test.setTimeout(60000);
+	await page.goto('/climbs');
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const all = page.getByRole('dialog', { name: 'All climbs' });
+	const rows = all.getByRole('listitem');
+	const openVentoux = async () => {
+		await all.getByRole('searchbox').fill('bedoin');
+		await all.getByRole('button', { name: /Mont Ventoux/ }).click();
+	};
+	const climb = page.getByRole('dialog', { name: 'Mont Ventoux' });
+	const wish = climb.getByRole('button', { name: /^(Want to ride|On your list)$/ });
+
+	await openVentoux();
+	await expect(wish).toHaveText('Want to ride');
+	await expect(wish).toHaveAttribute('aria-pressed', 'false');
+
+	// A write that fails says so and does not look saved.
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+			if (this.name === 'analysis.wishes') {
+				IDBObjectStore.prototype.put = put;
+				throw new DOMException('Full', 'QuotaExceededError');
+			}
+			return put.apply(this, args);
+		};
+	});
+	await wish.click();
+	await expect(climb.getByRole('alert')).toContainText('Putting the climb on your list failed');
+	await expect(wish).toHaveAttribute('aria-pressed', 'false');
+
+	await wish.click();
+	await expect(wish).toHaveText('On your list');
+	await expect(wish).toHaveAttribute('aria-pressed', 'true');
+	await expect(wish).toBeFocused();
+	await expect(climb.getByRole('alert')).toHaveCount(0);
+
+	await page.reload();
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	await all.getByRole('button', { name: 'To ride' }).click();
+	await all.getByRole('combobox').selectOption('name');
+	await expect(rows.first()).toContainText('Mont Ventoux');
+	await expect(rows.first().getByRole('img', { name: 'On your list' })).toBeVisible();
+	await expect(rows.nth(1)).not.toContainText('Mont Ventoux');
+
+	await openVentoux();
+	await wish.click();
+	await expect(wish).toHaveText('Want to ride');
+	await page.goBack();
+	await all.getByRole('button', { name: 'To ride' }).click();
+	await expect(rows.first()).not.toContainText('Mont Ventoux');
+});

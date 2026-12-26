@@ -20,8 +20,15 @@
 	let {
 		climb,
 		onclose,
-		onnamed
-	}: { climb: AtlasClimb; onclose: () => void; onnamed: () => Promise<void> } = $props();
+		onnamed,
+		onwished
+	}: {
+		climb: AtlasClimb;
+		onclose: () => void;
+		onnamed: () => Promise<void>;
+		/** The climb is now on the athlete's list, or off it. */
+		onwished: (wished: boolean) => void;
+	} = $props();
 
 	let times = $state.raw<Result<readonly ClimbTime[]> | null>(null);
 	/** Measured on the athlete's own ride; better than a height grid. */
@@ -56,23 +63,32 @@
 	const isBest = ({ ms, late }: ClimbTime) =>
 		!late && ms !== null && climb.bestMs !== null && seconds(ms) === seconds(climb.bestMs);
 
-	/* ---- a name of the athlete's own ---- */
+	/* ---- a name of the athlete's own, or a place on the list ---- */
 	let draft = $derived(climb.name ?? '');
 	let saving = $state(false);
 	let failed = $state('');
-	async function run(change: (climbId: string) => Promise<Result<unknown>>) {
-		if (saving || !climbId) return;
+	async function run(change: () => Promise<Result<unknown>>, done: () => unknown) {
+		if (saving) return;
 		saving = true;
 		failed = '';
 		try {
-			const saved = await change(climbId);
-			if (saved.ok) await onnamed();
+			const saved = await change();
+			if (saved.ok) await done();
 			else failed = saved.error;
 		} catch (cause) {
 			failed = String(cause);
 		} finally {
 			saving = false;
 		}
+	}
+	const rename = (change: (climbId: string) => Promise<Result<unknown>>) =>
+		climbId && run(() => change(climbId), onnamed);
+	function wish() {
+		const wanted = !climb.wished;
+		return run(
+			async () => (await application()).climbAtlas.wish(id, wanted),
+			() => onwished(wanted)
+		);
 	}
 </script>
 
@@ -123,7 +139,7 @@
 		<form
 			onsubmit={(event) => {
 				event.preventDefault();
-				void run(async (own) => (await application()).nameClimb(own, draft));
+				void rename(async (own) => (await application()).nameClimb(own, draft));
 			}}
 		>
 			<label>
@@ -145,12 +161,17 @@
 					type="button"
 					class="go quiet"
 					disabled={saving}
-					onclick={() => run(async (own) => (await application()).removeClimbName(own))}
+					onclick={() => rename(async (own) => (await application()).removeClimbName(own))}
 				>
 					Remove name
 				</button>
 			{/if}
 		</form>
+	{:else if !climb.rides}
+		<button class="go quiet wish" aria-pressed={climb.wished} aria-disabled={saving} onclick={wish}>
+			{climb.wished ? 'On your list' : 'Want to ride'}
+		</button>
+		{#if failed}<p class="failed" role="alert">{failed}</p>{/if}
 	{/if}
 	{#if climb.rides}
 		<dl class="duo">
@@ -243,9 +264,21 @@
 		min-height: 50px;
 		border-radius: 14px;
 	}
-	form p {
+	form p,
+	.failed {
 		margin: 0;
 		color: var(--color-danger);
+	}
+	.wish {
+		width: 100%;
+		margin-top: 1.25rem;
+	}
+	.wish[aria-pressed='true'] {
+		background: var(--color-text);
+		color: var(--color-surface);
+	}
+	.failed {
+		margin-top: 0.75rem;
 	}
 	.duo {
 		display: grid;

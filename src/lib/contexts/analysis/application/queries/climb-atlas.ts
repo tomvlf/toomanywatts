@@ -2,7 +2,7 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
-import type { RecordingRepository, StoredClimb } from '../../domain/ports';
+import type { ClimbWishRepository, RecordingRepository, StoredClimb } from '../../domain/ports';
 import {
 	atlasAreas,
 	joinAtlas,
@@ -36,7 +36,11 @@ export type ClimbAtlas = Readonly<{
 
 /** What the climbs page reads. */
 export type ClimbAtlasDependencies = Omit<Required<ClimbListDependencies>, 'tracks'> &
-	Readonly<{ atlas: ClimbAtlasPort; trackStarts: TrackStartReader }>;
+	Readonly<{
+		atlas: ClimbAtlasPort;
+		trackStarts: TrackStartReader;
+		wishes: Pick<ClimbWishRepository, 'list'>;
+	}>;
 
 /** The latest known date, or null when none is known. */
 const latest = (dates: readonly (number | undefined)[]) =>
@@ -72,10 +76,11 @@ function ridesPerClimb(
 export const getClimbAtlas =
 	(deps: ClimbAtlasDependencies) => async (): Promise<Result<ClimbAtlas>> => {
 		try {
-			const [catalog, read, starts] = await Promise.all([
+			const [catalog, read, starts, wishes] = await Promise.all([
 				deps.atlas.climbs(),
 				readClimbList(deps),
-				deps.trackStarts.starts()
+				deps.trackStarts.starts(),
+				deps.wishes.list()
 			]);
 			if (!starts.ok) return starts;
 			const hills = climbHills(read).map(({ own, members, ...hill }) => ({
@@ -101,7 +106,8 @@ export const getClimbAtlas =
 			const climbs = joinAtlas(
 				catalog.ok ? catalog.value : [],
 				ridesPerClimb(read.namedAttempts, starts.value),
-				hills
+				hills,
+				new Set(wishes.map(({ id }) => id))
 			);
 			return ok({
 				climbs,

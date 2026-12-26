@@ -145,12 +145,15 @@
 	}
 
 	let ticket = 0;
+	let reading = false;
 	async function load() {
 		const mine = ++ticket;
 		try {
 			const app = await application();
+			reading = true;
 			const read = await app.climbAtlas.read();
 			if (mine !== ticket) return;
+			reading = false;
 			if (!read.ok) {
 				error = read.error;
 				return;
@@ -175,6 +178,17 @@
 		} catch (cause) {
 			if (mine === ticket) error = String(cause);
 		}
+	}
+
+	/** Shown at once, without reading every climb again. */
+	function wished(id: string, wished: boolean) {
+		if (atlas)
+			atlas = {
+				...atlas,
+				climbs: climbs.map((climb) => (climb.id === id ? { ...climb, wished } : climb))
+			};
+		// A read that began before the change would bring the old list back.
+		if (reading) void load();
 	}
 
 	let started = false;
@@ -287,6 +301,7 @@
 		{/if}
 		<ClimbRows
 			climbs={listed}
+			of={[looking, place, order]}
 			label="Climbs on the map"
 			onopen={openClimb}
 			onpoint={(climb) => (pointed = climb?.id ?? null)}
@@ -323,7 +338,12 @@
 {/if}
 {#if opened}
 	{#key opened.id}
-		<ClimbSheet climb={opened} onclose={() => page.state.climb && back()} onnamed={load} />
+		<ClimbSheet
+			climb={opened}
+			onclose={() => page.state.climb && back()}
+			onnamed={load}
+			onwished={(is) => wished(opened.id, is)}
+		/>
 	{/key}
 {/if}
 

@@ -19,6 +19,7 @@ import type {
 } from '../../analysis/domain/ports';
 import type {
 	AthleteNamedClimb,
+	ClimbWish,
 	StoredClimb,
 	StoredNamedClimbAttempt
 } from '../../analysis/domain/ports';
@@ -84,6 +85,8 @@ export interface Schema extends DBSchema {
 		indexes: { trackId: string; namedClimbId: string };
 	};
 	'analysis.athleteClimbs': Row<AthleteNamedClimb>;
+	/** Climbs on the athlete's list, by catalog climb ID. */
+	'analysis.wishes': Row<ClimbWish>;
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	'analysis.jobs': Row<AnalysisJob> & { indexes: { state: string } };
 	/** Small copies of what pages list, see `digests.ts`. */

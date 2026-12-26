@@ -29,11 +29,16 @@ export const sortClimbs = (climbs: readonly AtlasClimb[], key: SortKey) =>
 /** What the list shows; the page keeps it, so coming back shows the same. */
 export type Find = Readonly<{ text: string; tab: Tab; sort: SortKey }>;
 
-/** The words look everywhere, so a tab never hides the answer; without words the tab decides. */
+/**
+ * The words look everywhere, so a tab never hides the answer; without words the tab decides.
+ * The climbs on the athlete's list come first among those to ride.
+ */
 export function findClimbs(climbs: readonly AtlasClimb[], { text, tab, sort }: Find): AtlasClimb[] {
 	const words = plainWords(text).split(/\s+/).filter(Boolean);
 	const found = words.length
 		? climbs.filter((climb) => words.every((word) => climb.words.includes(word)))
 		: climbs.filter(({ rides }) => tab === 'all' || (tab === 'yours') === rides > 0);
-	return sortClimbs(found, sort);
+	const sorted = sortClimbs(found, sort);
+	if (words.length || tab !== 'open') return sorted;
+	return [...sorted.filter(({ wished }) => wished), ...sorted.filter(({ wished }) => !wished)];
 }

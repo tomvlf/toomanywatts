@@ -44,9 +44,8 @@ The owner answered all twelve questions with "follow your recommendations" on 20
 Stored activities are analysed again in the background once (`PERFORMANCE_VERSION` 7), so past
 moving time, climbed metres and decoupling can change slightly.
 
-Still open: AGENTS.md says "high accuracy only when navigating", which no longer matches finding 23.
-It needs the owner's approval, as do the missing plan parts (Coach "Your week" and pulling down to
-close, Climbs "Want to ride").
+With the owner's approval AGENTS.md now allows precise GPS while recording outside, and the missing plan
+parts are built: Coach "Your week" and pulling down to close, and Climbs "Want to ride" (`analysis-019`, v37).
 
 ## Findings
 
@@ -139,25 +138,25 @@ The questions 2, 7, 8, 10, 15, 23, 24, 38, 42, 43, 46 and 50 are answered, see "
 Compared: status, recorded choices and allowed differences of each plan with the code, and the pages in
 the browser. The pixel comparison with each prototype was not repeated.
 
-| Plan                                                        | In the app                           | Missing or different                                                                                                   |
-| ----------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Your body (`/athlete`)                                      | built                                | Sport switch shows two bicycles (45). Labels do overlap at 200% text, against commit 6730cef1 (49)                     |
-| Sunny side (`/time-machine`), replaces `compare-page`       | built, four tabs                     | Month names repeat with a short history (47)                                                                           |
-| Chat                                                        | built                                | Not tried with a real key. The "no AI during a ride" check works per tab (30)                                          |
-| Calendar: Month and day                                     | built                                | Weekend columns cut off at 200% text (49)                                                                              |
-| Climbs: Map and list                                        | built                                | Phase 7 "Want to ride" not started; hill shapes still to be fetched; slowest page to open (speed table)                |
-| Activities: Blocks and rail                                 | built                                | nothing found; every page counts moving time now (46)                                                                  |
-| Heatmap: Watch it grow                                      | built                                | Two empty old stores wait for a migration; not tried on a real phone                                                   |
-| Library: Time and legs                                      | built, plan still says "not built"   | nothing left; "saved for later" is in the database now (38)                                                            |
-| Library crash fix                                           | built, plan still says "not started" | The promised `e2e/library.spec.ts` was never made                                                                      |
-| Ride cockpit: Record                                        | built, plan still says "not built"   | Findings 13 to 18                                                                                                      |
-| Coach: Pull the road                                        | built                                | The card's "Your week" button and pull-down to close are missing; the hand-over asked the owner, no answer is recorded |
-| Home: Tiles                                                 | built, plan still says "not built"   | nothing left (46)                                                                                                      |
-| Goal-based coaching                                         | built                                | The AI cannot create an event plan (GB 6.3)                                                                            |
-| Named climbs                                                | built                                | Ventoux from Sault is not in the catalogue                                                                             |
-| December backlog                                            | parked by the owner where open       | Some device code still under a copyleft licence, listed in `THIRD-PARTY.md`                                            |
-| Train page load delay                                       | A, B, F built                        | C, D, E not started                                                                                                    |
-| One app, running workouts, search close race, announcer fix | built                                | nothing found                                                                                                          |
+| Plan                                                        | In the app                           | Missing or different                                                                                    |
+| ----------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Your body (`/athlete`)                                      | built                                | Sport switch shows two bicycles (45). Labels do overlap at 200% text, against commit 6730cef1 (49)      |
+| Sunny side (`/time-machine`), replaces `compare-page`       | built, four tabs                     | Month names repeat with a short history (47)                                                            |
+| Chat                                                        | built                                | Not tried with a real key. The "no AI during a ride" check works per tab (30)                           |
+| Calendar: Month and day                                     | built                                | Weekend columns cut off at 200% text (49)                                                               |
+| Climbs: Map and list                                        | built                                | "Want to ride" added on 2026-12-26; hill shapes still to be fetched; slowest page to open (speed table) |
+| Activities: Blocks and rail                                 | built                                | nothing found; every page counts moving time now (46)                                                   |
+| Heatmap: Watch it grow                                      | built                                | Two empty old stores wait for a migration; not tried on a real phone                                    |
+| Library: Time and legs                                      | built, plan still says "not built"   | nothing left; "saved for later" is in the database now (38)                                             |
+| Library crash fix                                           | built, plan still says "not started" | The promised `e2e/library.spec.ts` was never made                                                       |
+| Ride cockpit: Record                                        | built, plan still says "not built"   | Findings 13 to 18                                                                                       |
+| Coach: Pull the road                                        | built                                | The card's "Your week" button and pull-down to close were missing; built on 2026-12-26                  |
+| Home: Tiles                                                 | built, plan still says "not built"   | nothing left (46)                                                                                       |
+| Goal-based coaching                                         | built                                | The AI cannot create an event plan (GB 6.3)                                                             |
+| Named climbs                                                | built                                | Ventoux from Sault is not in the catalogue                                                              |
+| December backlog                                            | parked by the owner where open       | Some device code still under a copyleft licence, listed in `THIRD-PARTY.md`                             |
+| Train page load delay                                       | A, B, F built                        | C, D, E not started                                                                                     |
+| One app, running workouts, search close race, announcer fix | built                                | nothing found                                                                                           |
 
 ## Calculations
 

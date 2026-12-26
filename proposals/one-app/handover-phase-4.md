@@ -45,7 +45,7 @@ and the second look at the page (dark, 320 px, a phone on its side, offline, no 
    `npm run climbs:index`, and commit `data/climb-heights.json`. The service allows 1,000 requests a day and one a
    second; 2026-12-25 is used up. It resumes from the cache folder. It sends catalog roads only; never send a ridden
    track.
-2. Optional and last: "Want to ride" (plan phase 7). It needs a database change and so a coordinated PR.
+2. "Want to ride" (plan phase 7) was built on 2026-12-26 (`analysis-019`, v37).
 
 ## What was checked
 
