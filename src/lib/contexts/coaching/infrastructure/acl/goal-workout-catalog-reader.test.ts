@@ -29,7 +29,8 @@ it('projects classified goal workout references with scalable variants', async (
 			item({
 				id: 'road-long',
 				minutes: 180,
-				scalableMinutes: [150, 180, 210]
+				scalableMinutes: [150, 180, 210],
+				emphasis: 'endurance'
 			}),
 			item({ id: 'unclassified', trainingIntensity: null }),
 			item({ id: 'library:indoor', sport: 'Ride', source: 'library', trainingIntensity: 'hard' })
@@ -45,6 +46,7 @@ it('projects classified goal workout references with scalable variants', async (
 				minutes: 180,
 				intensity: 'easy',
 				estimatedTss: null,
+				emphasis: 'endurance',
 				scalableMinutes: [150, 180, 210]
 			},
 			{
@@ -52,7 +54,8 @@ it('projects classified goal workout references with scalable variants', async (
 				sport: 'Ride',
 				minutes: 60,
 				intensity: 'hard',
-				estimatedTss: null
+				estimatedTss: null,
+				emphasis: null
 			}
 		]
 	});

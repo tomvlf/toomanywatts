@@ -87,7 +87,7 @@ export const readCoachingPlanningHistory =
 					recording.recordedAt! >= longestStart ? (trainedMinutes(recording) ?? []) : []
 				);
 				const longest = longestDurations.length ? Math.max(...longestDurations) : null;
-				// The newest calibration actually used on a saved ride; null when no ride carried one.
+				// The FTP in effect today, or else the newest one a saved ride was ridden with.
 				let ftpSource: RecordingSummary | null = null;
 				for (const recording of group.recordings) {
 					if (
@@ -96,7 +96,10 @@ export const readCoachingPlanningHistory =
 					)
 						ftpSource = recording;
 				}
-				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
+				const ftpWatts =
+					resolveThresholds(entries, sport, now).thresholds.ftp ??
+					ftpSource?.thresholds?.ftp ??
+					null;
 				const pace = paceInEffect(entries, group.recordings, sport, now);
 				// Only the legacy power-based history has a known default method.
 				const method = (recording: RecordingSummary): LoadStrategy =>

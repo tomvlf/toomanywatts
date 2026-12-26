@@ -344,7 +344,7 @@ it('passes a failing store on and announces nothing', async () => {
 	expect(heard).toBe(0);
 });
 
-it('still lets the coach ease the later of two hard days in a season plan', async () => {
+it('keeps two hard days next to each other when the athlete moved one there', async () => {
 	const { repo } = await seasonPlan();
 	const [first, second] = sessions(await latest(repo)).filter(
 		(item) => item.intensity === 'hard' && item.date > TODAY
@@ -368,5 +368,5 @@ it('still lets the coach ease the later of two hard days in a season plan', asyn
 	expect(checked.ok).toBe(true);
 	const plan = await latest(repo);
 	expect(on(plan, to)).toMatchObject([{ id: first!.id, intensity: 'hard' }]);
-	expect(on(plan, second!.date)).toMatchObject([{ id: second!.id, intensity: 'easy' }]);
+	expect(on(plan, second!.date)).toMatchObject([{ id: second!.id, intensity: 'hard' }]);
 });

@@ -49,6 +49,10 @@ const rule = (id: string, explanation: string): AppliedRule => ({ id, explanatio
 const isOpenHard = (session: PlannedSession): boolean =>
 	session.status === 'planned' && session.intensity === 'hard';
 
+/** The athlete chose this session's day, by moving it there or by adding it. */
+const placedByAthlete = (session: PlannedSession): boolean =>
+	session.appliedRules.some(({ id }) => id === 'athlete-move' || id === 'athlete-add');
+
 /** Reject an invalid request, plan or catalog before changing any session. */
 function validate(input: AdaptivePlanInput): string | null {
 	if (!Number.isFinite(input.at) || !Number.isFinite(new Date(input.at).getTime()))
@@ -458,17 +462,31 @@ function easeMix(schedule: Schedule, finding: GuardrailFinding, today: string): 
 /**
  * Check adjacent hard dates across sport and week boundaries after all reductions. A conflict
  * is resolved at the later slot, never by moving it, and an eased session no longer constrains
- * the ones that follow.
+ * the ones that follow. A pair the athlete made by moving or adding a workout stays as it is:
+ * the coach only names the rule.
  */
 function spaceHardSessions(schedule: Schedule, today: string): void {
+	const kept = new Set<ID>();
 	for (;;) {
 		const hard = schedule.sessions
 			.filter((session) => session.date >= today && isOpenHard(session))
 			.sort((a, b) => a.date.localeCompare(b.date));
-		const conflict = hard.find(
-			(session, index) => index > 0 && daysBetween(hard[index - 1]!.date, session.date) < 2
+		const at = hard.findIndex(
+			(session, index) =>
+				index > 0 && !kept.has(session.id) && daysBetween(hard[index - 1]!.date, session.date) < 2
 		);
-		if (!conflict) return;
+		if (at < 0) return;
+		const conflict = hard[at]!;
+		if (placedByAthlete(conflict) || placedByAthlete(hard[at - 1]!)) {
+			kept.add(conflict.id);
+			schedule.rules.push(
+				rule(
+					'guardrail-hard-spacing',
+					`The hard sessions on ${hard[at - 1]!.date} and ${conflict.date} are less than two calendar days apart. The athlete put them there, so they stay.`
+				)
+			);
+			continue;
+		}
 		schedule.replaceHardSession(
 			conflict.id,
 			'guardrail-hard-spacing',

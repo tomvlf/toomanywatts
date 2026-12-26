@@ -340,8 +340,8 @@ section for the feature you are changing.
 - Plan generation reads a per-sport, per-load-method training-history snapshot:
   dated today, weekly-averaged minutes and TSS over the four weeks ending today
   (no activity in them is zero, rest), the longest session of the 30 days ending today, the
-  newest entered FTP, the threshold pace in effect on that date (Athlete
-  history first, else the newest session-typed pace; `thresholdPaceSource`
+  FTP and the threshold pace in effect on that date (Athlete
+  history first, else the newest one a saved activity carried; `thresholdPaceSource`
   says entered, estimated or session) and an explicit sufficiency assessment
   (positive recent volume plus a usable calibration for that method: an FTP for
   powerTSS, a threshold pace for rTSS, which also sets `calibrated`). A cycling
