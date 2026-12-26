@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installCoachClock, seedCoachSeason } from './fixtures/coach-season';
 
 /**
@@ -233,6 +233,29 @@ test.describe('the Your plan button', () => {
 			await expect(page.locator('dialog[open] h2').first()).toHaveText('Your plan');
 		});
 	}
+});
+
+test('icons stand in the middle of their round buttons', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seed(page);
+	await backToToday(page);
+
+	/** How far the icon is from the middle of its button, in pixels. */
+	const offCentre = (button: Locator) =>
+		button.evaluate((element) => {
+			const outer = element.getBoundingClientRect();
+			const inner = element.querySelector('svg')!.getBoundingClientRect();
+			return Math.max(
+				Math.abs(outer.x + outer.width / 2 - inner.x - inner.width / 2),
+				Math.abs(outer.y + outer.height / 2 - inner.y - inner.height / 2)
+			);
+		});
+
+	expect(await offCentre(page.getByRole('button', { name: 'Your plan' }))).toBeLessThan(0.6);
+	await openWeekPopup(page);
+	const rounds = page.locator('dialog[open] button.round');
+	expect(await rounds.count()).toBeGreaterThan(1);
+	for (const round of await rounds.all()) expect(await offCentre(round)).toBeLessThan(0.6);
 });
 
 test.describe('touch pull', () => {

@@ -265,6 +265,7 @@
 		place-items: center;
 		width: 44px;
 		height: 44px;
+		padding: 0;
 		border-radius: 50%;
 		background: none;
 		color: var(--color-text);

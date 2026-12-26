@@ -7,7 +7,7 @@ The small line drawings on the buttons of the library.
 	/** The prototype's icons as path data, on a 24 px grid. */
 	const ICONS = {
 		ride: {
-			d: 'M9 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM22 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9'
+			d: 'M9 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM22 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5.5 16.5 9 9.5h6.7L12 16.5H5.5M12 16.5 8 6M6 6h4M18.5 16.5 14.5 5.5H17'
 		},
 		run: {
 			d: 'M16.3 4.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5'
