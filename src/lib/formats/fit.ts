@@ -85,14 +85,20 @@ export const subSportKind = (subSport: unknown): ActivityKind | null =>
 /** A real number, or null when the file has none. */
 const finite = (value: number | undefined): number | null =>
 	value !== undefined && Number.isFinite(value) ? value : null;
+/** A sensor reading, or null when there is none or it is below zero, which no sensor can measure. */
+const reading = (value: number | undefined): number | null => {
+	const measured = finite(value);
+	return measured !== null && measured >= 0 ? measured : null;
+};
 /** A valid moment in Unix milliseconds, or null. */
 const timestamp = (value: Date | undefined): number | null =>
 	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
 
 /**
  * Turn the decoder's output into a ParsedActivity, or refuse the whole file. A file with
- * several sessions, no records, an impossible reading or time running backwards is an error,
- * not a partial import, so no ride is stored with silently wrong data.
+ * several sessions, no records or time running backwards is an error, not a partial import.
+ * One impossible reading, such as a place past the North Pole, does not cost the whole ride:
+ * that reading becomes "not measured", like a sensor that dropped out for a moment.
  */
 function normalize(data: ParsedFit): Result<ParsedActivity> {
 	if ((data.sessions?.length ?? 0) > 1)
@@ -105,26 +111,22 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	for (const record of records) {
 		const at = timestamp(record.timestamp);
 		if (at === null) return err('FIT record has no valid timestamp.');
-		const sample: ActivitySample = {
+		if (samples.length > 0 && at < samples[samples.length - 1].at)
+			return err('FIT has unordered timestamps.');
+		const lat = finite(record.position_lat);
+		const lng = finite(record.position_long);
+		/** False when the place cannot exist on Earth; then neither number can be trusted. */
+		const onEarth = Math.abs(lat ?? 0) <= 90 && Math.abs(lng ?? 0) <= 180;
+		samples.push({
 			at,
-			power: finite(record.power),
-			hr: finite(record.heart_rate),
-			cadence: finite(record.cadence),
-			speed: finite(record.enhanced_speed ?? record.speed),
-			lat: finite(record.position_lat),
-			lng: finite(record.position_long),
+			power: reading(record.power),
+			hr: reading(record.heart_rate),
+			cadence: reading(record.cadence),
+			speed: reading(record.enhanced_speed ?? record.speed),
+			lat: onEarth ? lat : null,
+			lng: onEarth ? lng : null,
 			alt: finite(record.enhanced_altitude ?? record.altitude)
-		};
-		if (
-			(sample.lat !== null && Math.abs(sample.lat) > 90) ||
-			(sample.lng !== null && Math.abs(sample.lng) > 180) ||
-			[sample.power, sample.hr, sample.cadence, sample.speed].some(
-				(value) => value !== null && value < 0
-			) ||
-			(samples.length > 0 && at < samples[samples.length - 1].at)
-		)
-			return err('FIT has invalid measurements or unordered timestamps.');
-		samples.push(sample);
+		});
 	}
 	return ok({
 		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : null,

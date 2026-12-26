@@ -89,11 +89,16 @@ it('decodes a bulk export archive into stored-ready activities and honest skips'
 				filename: 'activities/102.gpx',
 				sport: 'run',
 				startedAt: Date.parse('2026-01-02T08:00:00Z'),
-				endedAt: Date.parse('2026-01-02T08:00:02Z'),
-				samples: []
+				endedAt: Date.parse('2026-01-02T08:00:02Z')
 			}
 		});
 		if (!run.ok) throw new Error('The run entry was not decoded.');
+		// This file has no sensors and no speed; the path still gives the run its pace.
+		expect(run.activity.samples).toHaveLength(3);
+		for (const { speedMps, power, hr } of run.activity.samples) {
+			expect(speedMps).toBeGreaterThan(0);
+			expect([power, hr]).toEqual([null, null]);
+		}
 		expect(run.activity.segments).toHaveLength(1);
 		expect(run.activity.segments[0].points).toHaveLength(3);
 		expect(run.activity.segments[0].points[0]).toMatchObject({

@@ -108,7 +108,7 @@ describe('imported activity normalization', () => {
 	});
 
 	it('normalizes a GPX path to timestamped segments without inventing samples', () => {
-		const entry = importedFromGpx('activities/2.gpx', 'run', {
+		const entry = importedFromGpx('activities/2.gpx', 'ride', {
 			segments: [
 				[
 					{ lat: 51, lng: 4, alt: 12, time: start },
@@ -121,7 +121,7 @@ describe('imported activity normalization', () => {
 		if (!entry.ok) throw new Error(entry.reason);
 		expect(entry.activity).toEqual({
 			filename: 'activities/2.gpx',
-			sport: 'run',
+			sport: 'ride',
 			startedAt: start,
 			endedAt: start + 3000,
 			samples: [],
@@ -167,6 +167,32 @@ describe('imported activity normalization', () => {
 				}
 			]
 		});
+	});
+
+	it('gives a GPX run its speed from the path, so its pace and load can be worked out', () => {
+		// 3 m/s north, first a minute without a heart rate strap and then, after a stop, once more.
+		const piece = (from: number) =>
+			Array.from({ length: 60 }, (_, i) => ({
+				lat: 51 + ((from + i) * 3) / 111_195,
+				lng: 4,
+				alt: 12,
+				time: start + (from + i) * 1000
+			}));
+		const route = { segments: [piece(0), piece(300)] };
+		const entry = importedFromGpx('activities/2.gpx', 'run', route);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity.samples).toHaveLength(120);
+		for (const { speedMps, hr, power } of entry.activity.samples) {
+			expect(speedMps).toBeCloseTo(3, 1);
+			expect([hr, power]).toEqual([null, null]);
+		}
+		// The stored path keeps only what the file said.
+		expect(entry.activity.segments[0].points[5].speedMps).toBeNull();
+		// A run without power has no best power.
+		expect(entry.activity.twentyMinuteWatts).toBeNull();
+		// A ride's load comes from power or heart rate; its path alone adds no samples.
+		const ride = importedFromGpx('activities/2.gpx', 'ride', route);
+		expect(ride.ok && ride.activity.samples).toEqual([]);
 	});
 
 	it('turns GPX extension readings into samples, never inventing speed or a repeated second', () => {

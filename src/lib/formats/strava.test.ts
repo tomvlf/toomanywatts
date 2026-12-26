@@ -92,6 +92,25 @@ describe('activities.csv manifest', () => {
 		]);
 	});
 
+	it.each([
+		// Names on Strava's own help page about sport types, in English, French and Italian.
+		['Trail Run', 'run', 'trail'],
+		['Course à pied', 'run', null],
+		['Trail', 'run', 'trail'],
+		['Sortie à vélo', 'ride', null],
+		['Cyclisme', 'ride', null],
+		['VTT', 'ride', 'mtb'],
+		['Gravel', 'ride', 'gravel'],
+		['Corsa', 'run', null],
+		['Trail running', 'run', 'trail'],
+		['Ciclismo', 'ride', null],
+		['Mountain biking', 'ride', 'mtb'],
+		['Gravel biking', 'ride', 'gravel']
+	])('knows the activity type "%s"', (type, sport, kind) => {
+		const result = parseActivitiesCsv(`Activity Type,Filename\n${type},activities/1.gpx\n`);
+		expect(result).toMatchObject({ ok: true, value: [{ ok: true, sport, kind }] });
+	});
+
 	it('finds the title column of a Dutch export', () => {
 		const result = parseActivitiesCsv(
 			'Activiteits-ID,Datum van activiteit,Naam activiteit,Activiteitstype,Bestandsnaam\n' +
@@ -259,6 +278,19 @@ describe('single activity file', () => {
 				}
 			}
 		});
+	});
+
+	it('keeps a TCX ride whose sensor wrote a value that cannot be real', () => {
+		const odd = strFromU8(tcx)
+			.replace('<Value>120</Value>', '<Value>-1</Value>')
+			.replace('<Cadence>80</Cadence>', '<Cadence>n/a</Cadence>');
+		const result = decodeStravaFile('activities/104.tcx', strToU8(odd));
+		if (!result.ok || result.value.kind !== 'tcx') throw new Error('The TCX was refused.');
+		const [first] = result.value.route.segments[0];
+		// The two odd readings count as not measured; the watts beside them stay.
+		expect(first.hr ?? null).toBeNull();
+		expect(first.cadence ?? null).toBeNull();
+		expect(first.power).toBe(200);
 	});
 
 	it('reports corrupt or unsupported files instead of inventing data', () => {

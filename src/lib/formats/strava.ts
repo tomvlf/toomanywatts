@@ -104,7 +104,8 @@ const COLUMN_ALIASES: Readonly<Record<'type' | 'filename' | 'date' | 'name', rea
 
 /**
  * Localized activity-type labels (normalized) that are this app's built-in ride/run,
- * trainer sessions and ride variants included. Unlisted labels defer to the file.
+ * trainer sessions, ride variants and trail runs included. The French and Italian names come
+ * from Strava's help page about sport types. Unlisted labels defer to the file.
  */
 const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	ride: 'ride',
@@ -118,10 +119,16 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	gravelrit: 'ride',
 	radfahren: 'ride',
 	virtuellesradfahren: 'ride',
-	velosorteie: 'ride',
+	mountainbiking: 'ride',
+	gravelbiking: 'ride',
 	sortievelo: 'ride',
+	sortieavelo: 'ride',
+	cyclisme: 'ride',
+	vtt: 'ride',
+	gravel: 'ride',
 	paseoenbicicleta: 'ride',
 	uscita: 'ride',
+	ciclismo: 'ride',
 	run: 'run',
 	virtualrun: 'run',
 	hardlopen: 'run',
@@ -129,8 +136,12 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	lauf: 'run',
 	virtuell: 'run',
 	course: 'run',
+	courseapied: 'run',
 	corsa: 'run',
-	correr: 'run'
+	correr: 'run',
+	trail: 'run',
+	trailrun: 'run',
+	trailrunning: 'run'
 };
 
 /** Localized type labels (normalized) that name a kind of ride or run. */
@@ -143,10 +154,15 @@ const TYPE_KINDS: Readonly<Record<string, ActivityKind>> = {
 	mountainbikeride: 'mtb',
 	mountainbikerit: 'mtb',
 	mountainbikeritde: 'mtb',
+	mountainbiking: 'mtb',
+	vtt: 'mtb',
 	emountainbikeride: 'ebike',
 	ebikeride: 'ebike',
 	gravelride: 'gravel',
 	gravelrit: 'gravel',
+	gravelbiking: 'gravel',
+	gravel: 'gravel',
+	trail: 'trail',
 	trailrun: 'trail',
 	trailrunning: 'trail'
 };

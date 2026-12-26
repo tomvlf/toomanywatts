@@ -81,11 +81,23 @@ describe('GPX route codec (including workers without browser DOM)', () => {
 		xml.replace('<ele>12.2</ele>', '<ele>nope</ele>'),
 		xml.replace('2026-01-01T10:00:00Z', '2026-01-01T10:00:00'),
 		xml.replace('2026-01-01T10:00:00Z', '2026-02-31T10:00:00Z'),
-		xml.replace('<trkpt lat="51.0001" lon="4.0002"/>', ''),
 		'<!DOCTYPE gpx [<!ENTITY x SYSTEM "file:///etc/passwd">]>' + xml,
 		'<gpx><trk/><trk/></gpx>'
 	])('returns an honest error for malformed or unsupported GPX (%#)', (input) => {
 		expect(parseGpx(input).ok).toBe(false);
+	});
+
+	it('leaves out a piece of one point, which draws no line, and keeps the rest', () => {
+		const lonely =
+			'<trkseg><trkpt lat="52" lon="5"><time>2026-01-01T11:00:00Z</time></trkpt></trkseg>';
+		const full = parseGpx(xml);
+		if (!full.ok) throw new Error(full.error);
+		// Before, between and after the real pieces: the points must stay with their own readings.
+		expect(parseGpx(xml.replace('<trkseg>', `${lonely}<trkseg>`))).toEqual(full);
+		expect(parseGpx(xml.replace('</trkseg>', `</trkseg>${lonely}`))).toEqual(full);
+		expect(parseGpx(xml.replace('</trk>', `${lonely}<trkseg/></trk>`))).toEqual(full);
+		// With nothing else in the file there is no path to import.
+		expect(parseGpx(`<gpx><trk>${lonely}</trk></gpx>`).ok).toBe(false);
 	});
 
 	it('escapes markup in names rather than writing active XML', () => {

@@ -35,13 +35,28 @@ const UNKNOWN_SPORT_GATE_MPS = 35;
  * reports a position every few seconds, and a short tunnel hides it; the straight line then
  * comes close to the road. After longer silence the way travelled is unknown.
  */
-const MAX_GAP_MS = 30_000;
+export const MAX_GAP_MS = 30_000;
 /** Horizontal noise in metres assumed per fix when the browser reports no accuracy. */
 const NOISE_SIGMA_M = 6;
 /** Outlier gate tolerance in sigmas; ordinary GPS scatter must not drop real fixes. */
 const GATE_SIGMAS = 4;
 /** Consecutive gate violations before the new position counts as a teleport re-acquisition. */
 const REACQUIRE_VIOLATIONS = 2;
+
+/**
+ * Whether somebody can really have moved this far in this time, allowing for GPS positions being
+ * some metres off. `accuracy` is how far off each of the two may be; 6 m when nobody said.
+ */
+export function believableStep(
+	sport: SportId,
+	metres: number,
+	seconds: number,
+	accuracy: readonly [from: number | null, to: number | null] = [null, null]
+): boolean {
+	const noise =
+		GATE_SIGMAS * Math.hypot(accuracy[0] ?? NOISE_SIGMA_M, accuracy[1] ?? NOISE_SIGMA_M);
+	return metres <= (GATE_MPS[sport] ?? UNKNOWN_SPORT_GATE_MPS) * seconds + noise;
+}
 
 /**
  * Create one accumulator per outdoor session. Batch boundaries preserve the pause timer
@@ -76,7 +91,6 @@ export function tracker() {
 		}
 		const { pause, filter } = engine;
 		if (afterPause) restart();
-		const gate = GATE_MPS[found.value.id] ?? UNKNOWN_SPORT_GATE_MPS;
 		const points: TrackPoint[] = [];
 		for (const fix of fixes) {
 			if (
@@ -91,10 +105,8 @@ export function tracker() {
 			if (previous) {
 				metres = haversineMetres(previous, fix);
 				const seconds = (fix.at - previous.at) / 1000;
-				const noise =
-					GATE_SIGMAS *
-					Math.hypot(fix.accuracy ?? NOISE_SIGMA_M, previous.accuracy ?? NOISE_SIGMA_M);
-				if (metres > gate * seconds + noise) {
+				const accuracy = [previous.accuracy, fix.accuracy] as const;
+				if (!believableStep(found.value.id, metres, seconds, accuracy)) {
 					violations++;
 					if (violations < REACQUIRE_VIOLATIONS) continue;
 					// The receiver re-acquired elsewhere: keep the measured position, drop the bridge.

@@ -102,6 +102,27 @@ describe('FIT normalized activity codec', () => {
 		expect(parseFit(encoder.close()).ok).toBe(false);
 	});
 
+	it('keeps a ride with one impossible position, and leaves that position out', () => {
+		// FIT stores a place as a whole number that also reaches past the poles: this is 120° north.
+		const degrees = (value: number) => Math.round((value * 2 ** 31) / 180);
+		const stamp = FitEncoder.toFitTimestamp(new Date(start));
+		const encoder = new FitEncoder();
+		[51, 120, 51.0001].forEach((lat, i) =>
+			encoder.writeMessage(20, [
+				{ number: 253, baseType: FitBaseType.Uint32, size: 4, value: stamp + i },
+				{ number: 0, baseType: FitBaseType.Sint32, size: 4, value: degrees(lat) },
+				{ number: 1, baseType: FitBaseType.Sint32, size: 4, value: degrees(4) },
+				{ number: 7, baseType: FitBaseType.Uint16, size: 2, value: 200 }
+			])
+		);
+		const result = parseFit(encoder.close());
+		if (!result.ok) throw new Error(result.error);
+		expect(result.value.samples.map((sample) => sample.power)).toEqual([200, 200, 200]);
+		// Half a position is no position: both numbers go.
+		expect(result.value.samples[1]).toMatchObject({ lat: null, lng: null });
+		expect(result.value.samples[2].lat).toBeCloseTo(51.0001, 5);
+	});
+
 	it('rejects unsupported, unordered or unrepresentable export values', () => {
 		const parsed = parseFit(fixture('ride.fit'));
 		if (!parsed.ok) throw new Error(parsed.error);

@@ -32,8 +32,9 @@ the strava codec worker turns each activities.csv row into a stored-ready activi
 honest skip/failure, including compressed GPX/TCX entries. GPS segments split at position
 gaps; GPX and TCX points without timestamps fail rather than invent times; single files
 default to ride like legacy records. GPX and TCX heart rate, cadence and power readings
-become samples when measured, with null speed and grade and one sample per strictly
-increasing second; a GPX route import keeps positions only. Each imported activity carries
+become samples when measured, with null grade and one sample per strictly
+increasing second; their speed is null for a ride and worked out from the path (about 5 s to
+either side) for a run, which needs a pace for its load; a GPX route import keeps positions only. Each imported activity carries
 its 20-minute best power (whole seconds only, like the power curve; null without 20 minutes),
 and ImportFinished lists every stored activity with it, so analysis can estimate thresholds
 before its queue resumes. Strava localizes the

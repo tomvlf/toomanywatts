@@ -96,8 +96,9 @@ function time(value: string | null): number | null {
  * Read a GPX file with exactly one track or route into a RouteDraft: points per segment,
  * the name, and the sport when the file's `<type>` names cycling or running. The outdoor
  * context's GPX codec worker and the Strava import both call this. Every point is checked
- * before conversion, and a file the converter would shorten is refused, so an import never
- * silently drops points. DOCTYPE and ENTITY declarations are refused outright (no XML
+ * before conversion, and a file whose lines the converter would shorten is refused, so an import
+ * never silently drops part of a line. A piece of a single point is no line
+ * and is left out. DOCTYPE and ENTITY declarations are refused outright (no XML
  * entity tricks).
  */
 export function parseGpx(xml: string): Result<RouteDraft> {
@@ -118,16 +119,13 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 		if (paths.length !== 1) return err('GPX must contain exactly one track or route.');
 		const path = paths[0];
 		const sourceSegments = path.localName === 'trk' ? children(path, 'trkseg') : [path];
-		const sourcePoints = sourceSegments.map((segment) =>
-			children(segment, path.localName === 'trk' ? 'trkpt' : 'rtept')
-		);
+		const sourcePoints = sourceSegments
+			.map((segment) => children(segment, path.localName === 'trk' ? 'trkpt' : 'rtept'))
+			// One point draws no line; the converter leaves such a piece out as well.
+			.filter((segment) => segment.length >= 2);
 		const count = sourcePoints.reduce((sum, segment) => sum + segment.length, 0);
-		if (
-			!count ||
-			count > FORMAT_LIMITS.points ||
-			sourcePoints.some((segment) => segment.length < 2)
-		)
-			return err('GPX needs at least two points per segment and at most 5000000 points.');
+		if (!count || count > FORMAT_LIMITS.points)
+			return err('GPX needs at least two points in a row and at most 5000000 points.');
 		for (const segment of sourcePoints) {
 			for (const point of segment) {
 				const lat = number(point.getAttribute('lat'));

@@ -4,9 +4,10 @@
  * stays unknown.
  */
 
-import type { SportId } from '$lib/shared-kernel/sports';
+import { getSport, type SportId } from '$lib/shared-kernel/sports';
 import { bestMeanPower, everySecond } from '$lib/shared-kernel/load-math';
 import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
+import { segmentSpeeds } from './track-speed';
 
 /** One decoded FIT record; missing measurements stay null. */
 export interface FitImportSample {
@@ -138,8 +139,10 @@ export function importedFromFit(
  * track point's time cannot be invented. Sensor readings from the points' extensions
  * (heart rate, cadence, power) become samples when the file measured any of them; a
  * point missing one keeps it null. Analysis needs strictly increasing sample times, so a
- * point repeating or preceding the last sampled time adds no sample. Speed is never
- * derived from positions: a GPX sample keeps null speed and grade, like the file.
+ * point repeating or preceding the last sampled time adds no sample. These files hold no
+ * speed. In sports trained by pace, such as running, it is worked out from the path, because
+ * the training load needs it; other sports keep null speed. The track itself keeps what the
+ * file said, and the grade is worked out later from the track.
  */
 export function importedFromGpx(
 	filename: string,
@@ -148,6 +151,9 @@ export function importedFromGpx(
 ): ImportEntry {
 	const segments: TrackSegment[] = [];
 	const samples: ImportedSample[] = [];
+	/** Whether effort in this sport is judged by pace; the app then needs a speed. */
+	const known = getSport(sport);
+	const byPace = known.ok && known.value.unit === 'pace';
 	let measured = false;
 	let lastSampleAt = -Infinity;
 	let startedAt: number | null = null;
@@ -174,21 +180,24 @@ export function importedFromGpx(
 				paused: false,
 				grade: null
 			});
-			if (point.time > lastSampleAt) {
-				lastSampleAt = point.time;
-				/** A reading, or null when the file does not have it. */
-				const reading = (value: number | undefined) => value ?? null;
-				const sample: ImportedSample = {
-					at: point.time,
-					power: reading(point.power),
-					speedMps: null,
-					grade: null,
-					hr: heartRate(point.hr),
-					cadence: reading(point.cadence)
-				};
-				measured ||= sample.power !== null || sample.hr !== null || sample.cadence !== null;
-				samples.push(sample);
-			}
+		}
+		const speeds = byPace ? segmentSpeeds(sport, points) : [];
+		for (const [i, point] of segment.entries()) {
+			const { at } = points[i];
+			if (at <= lastSampleAt) continue;
+			lastSampleAt = at;
+			const sample: ImportedSample = {
+				at,
+				power: point.power ?? null,
+				speedMps: speeds[i] ?? null,
+				grade: null,
+				hr: heartRate(point.hr),
+				cadence: point.cadence ?? null
+			};
+			measured ||= [sample.power, sample.speedMps, sample.hr, sample.cadence].some(
+				(value) => value !== null
+			);
+			samples.push(sample);
 		}
 		if (points.length) segments.push({ points });
 	}
