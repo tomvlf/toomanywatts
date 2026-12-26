@@ -16,11 +16,15 @@
 	}: {
 		/** Chosen weekdays, 0 = Sunday. */
 		chosen: readonly number[];
+		/** What the season puts on each day. */
 		planned: readonly SetupDay[];
+		/** Called when a day is pressed. */
 		toggle: (weekday: number) => void;
 	} = $props();
 
+	/** The words for each kind of session. */
 	const KIND = { ...EFFORT_NAMES, long: 'Long' } as const;
+	/** The minutes of the longest day. */
 	const top = $derived(Math.max(1, ...planned.map((day) => day.minutes)));
 </script>
 

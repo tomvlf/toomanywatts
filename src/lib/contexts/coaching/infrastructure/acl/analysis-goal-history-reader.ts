@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the history it needs for a goal plan.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { ReadGoalHistory } from '$lib/contexts/analysis/application/queries/goal-history';
 import type { GoalHistoryReader } from '../../domain/goal-ports';

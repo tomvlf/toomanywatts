@@ -147,12 +147,14 @@ export function buildSessionReview(
 	return { review, audit: { ...review, kind: 'session-reviewed' }, plan: updated };
 }
 
+/** The session, marked as done by this activity. */
 function complete(
 	session: PlannedSession,
 	recordingId: ID,
 	match: 'linked' | 'same-day'
 ): PlannedSession {
 	const done = { ...session, status: 'completed' as const, completedBy: { recordingId, match } };
+	// A session that was called missed is no longer missed.
 	delete (done as { missedBy?: string }).missedBy;
 	return done;
 }

@@ -3,20 +3,28 @@
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { GoalWarningsDto } from '../application/queries/goal-warnings';
 
+	/** Shows the warnings about a goal plan. They never change the plan. */
 	let {
 		view,
 		checking,
 		error,
 		recheck
 	}: {
+		/** The result of the last check; null when there is none. */
 		view: GoalWarningsDto | null;
+		/** True while a check runs. */
 		checking: boolean;
+		/** What went wrong, in words. */
 		error: string;
+		/** Checks the plan again. */
 		recheck: () => void;
 	} = $props();
 
+	/** The real warnings. */
 	const warnings = $derived(view?.warnings.filter(({ status }) => status !== 'info') ?? []);
+	/** Facts that are not a warning. */
 	const figures = $derived(view?.warnings.filter(({ status }) => status === 'info') ?? []);
+	/** When the check was done. */
 	const when = $derived(view ? formatDateTime(view.checkedAt, 'day') : null);
 </script>
 

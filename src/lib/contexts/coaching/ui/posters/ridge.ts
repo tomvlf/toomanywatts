@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns the weeks of a season into the outline of a hill: more training is higher.
+ */
+
 import type { PlanPreviewWeek } from '../../application/dto';
 import { PHASES } from '../season-chart';
 import { n } from '$lib/ui/poster/shapes';
@@ -51,22 +55,27 @@ export function between(from: readonly number[], to: readonly number[], t: numbe
 	return to.map((value, i) => value + ((from[i] ?? 0) - value) * left);
 }
 
+/** The hill, ready to draw. */
 export type Ridge = Readonly<{
+	/** How far from the left a point is, in pixels. */
 	x: (index: number) => number;
 	/** Height of the road at each point, from the top. */
 	ys: readonly number[];
 	/** Where full height is, from the top. */
 	high: number;
+	/** Where no height is, from the top. */
 	low: number;
 	/** Point index of the highest place. */
 	peak: number;
 	/** The road, and the ground's three layers from front face to foot. */
 	road: string;
+	/** The three layers of ground. */
 	layers: readonly [string, string, string];
 }>;
 
 /** Room for the phase names under the season, and for the hours label above it. */
 const FOOT = 44;
+/** Room for the hours above the hill, in pixels. */
 const LABEL = 58;
 
 /**

@@ -4,12 +4,15 @@
 	import { resolve } from '$app/paths';
 	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 
+	/** Shows the whole plan, week by week, with the coach's last decisions. */
 	let {
 		plan,
 		audit,
 		titles = null
 	}: {
+		/** The plan. */
 		plan: PlanDto;
+		/** The record of what the coach decided. */
 		audit: readonly AuditEntry[];
 		/** Workout titles by ID; null while they are read. */
 		titles?: ReadonlyMap<string, string> | null;
@@ -27,11 +30,14 @@
 					entry.fromRevision !== entry.toRevision
 			)
 	);
+	/** How many sessions changed, in words. */
 	const changeSummary = (count: number) =>
 		`${count} ${count === 1 ? 'change' : 'changes'} after today`;
+	/** Whether a decision planned the coming weeks again. */
 	const isReplan = (entry: AuditEntry) =>
 		entry.kind === 'plan-adapted' &&
 		entry.appliedRules.some((rule) => rule.id === 'plan-replanned');
+	/** A number with its unit; "--" when it is unknown. */
 	const measure = (value: number | null, unit = '') =>
 		value === null ? '--' : `${formatNumber(value, 2)}${unit}`;
 

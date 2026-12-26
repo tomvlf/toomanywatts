@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the facts it needs to check a plan.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { ReadCoachingAdaptationEvidence } from '$lib/contexts/analysis/application/queries/coaching-adaptation';
 import type { AdaptationEvidenceReader } from '../../domain/ports';

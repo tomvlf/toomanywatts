@@ -20,28 +20,43 @@ export type DragHandlers = Readonly<{
 
 /** How far a mouse must pull, and how long a finger must hold, before a drag begins. */
 const PULL_PX = 6;
+/** How long a finger must hold, in milliseconds. */
 const HOLD_MS = 260;
 
+/** A drag that is going on. */
 type Drag = {
+	/** The bar that is dragged. */
 	bar: HTMLElement;
+	/** The unique name of its session. */
 	id: string;
+	/** Which finger or mouse drags it. */
 	pointerId: number;
+	/** Where the drag began, from the left, in pixels. */
 	x: number;
+	/** Where the drag began, from the top, in pixels. */
 	y: number;
+	/** Whether it is a finger. */
 	touch: boolean;
+	/** Waits until the finger has held long enough. */
 	timer: ReturnType<typeof setTimeout> | undefined;
+	/** Whether the bar has come loose. */
 	live: boolean;
+	/** The copy of the bar that follows the finger. */
 	ghost: HTMLElement | null;
+	/** The distance between the finger and the corner of the bar, in pixels. */
 	off: [number, number];
+	/** The day under the finger; null when it cannot drop there. */
 	over: HTMLElement | null;
 };
 
+/** Makes the bars in the month draggable. */
 export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 	return (grid) => {
 		let drag: Drag | null = null;
 		/** A drop swallows the click that follows it, so it does not choose a day. */
 		let swallow = false;
 
+		/** The day at a place on the screen, when the session may go there. */
 		const target = (x: number, y: number, id: string): HTMLElement | null => {
 			for (const node of document.elementsFromPoint(x, y)) {
 				const day = node.closest<HTMLElement>('[data-day]');
@@ -50,6 +65,7 @@ export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 			return null;
 		};
 
+		/** Moves the copy of the bar along with the finger. */
 		const follow = (x: number, y: number) => {
 			if (!drag?.live || !drag.ghost) return;
 			drag.ghost.style.translate = `${x - drag.x + drag.off[0]}px ${y - drag.y + drag.off[1]}px`;

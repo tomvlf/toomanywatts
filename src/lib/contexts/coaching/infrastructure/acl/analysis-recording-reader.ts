@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach one recorded activity, to compare with the plan.
+ */
+
 import { err, ok, type ID } from '$lib/shared-kernel/types';
 import type { ReadRecordingForCoaching } from '$lib/contexts/analysis/application/queries/recording-review';
 import type { RecordingReader } from '../../domain/ports';

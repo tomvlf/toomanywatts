@@ -17,17 +17,25 @@
 		onOpenWorkout,
 		onNewGoal
 	}: {
+		/** What the card says. */
 		card: RoadCard;
+		/** A line from the coach, and how serious it is. */
 		note?: { tone: 'warn' | 'muted' | 'ok'; text: string } | null;
 		/** The week under the bike in words; only a narrow page shows it, the panel has it on wide. */
 		week?: string | null;
+		/** Called to open the week. */
 		onWeek?: () => void;
+		/** Called to start the session. */
 		onStart?: () => void;
+		/** Called to open the ride. */
 		onSeeRide?: () => void;
+		/** Called to open the workout. */
 		onOpenWorkout?: () => void;
+		/** Called to choose a new goal. */
 		onNewGoal?: () => void;
 	} = $props();
 
+	/** The words on the main button; null without a button. */
 	const buttonLabel = $derived(
 		card.button === 'start'
 			? 'Start'
@@ -42,7 +50,9 @@
 
 	/** Swiped up further than this, the card opens the week. */
 	const LIFT_PX = 40;
+	/** Where the finger came down; null when there is no swipe. */
 	let lift: { x: number; y: number; top: number } | null = null;
+	/** How far the card is from the top of the screen, in pixels. */
 	const topOf = (event: TouchEvent) => (event.currentTarget as Element).getBoundingClientRect().top;
 </script>
 

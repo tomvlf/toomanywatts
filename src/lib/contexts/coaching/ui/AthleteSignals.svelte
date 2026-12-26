@@ -12,11 +12,15 @@
 		moved,
 		onestimate
 	}: {
+		/** Heart rate against usual, for each sport. */
 		aerobic: readonly SportAerobic[];
+		/** Estimates of the athlete's limits that have changed. */
 		moved: readonly MovedEstimate[];
+		/** Called when the athlete opens an estimate. */
 		onestimate?: (sport: SportId) => void;
 	} = $props();
 
+	/** A difference in heartbeats with its sign, such as "+5 bpm". */
 	const signed = (bpm: number) => `${bpm > 0 ? '+' : bpm < 0 ? '−' : '±'}${Math.abs(bpm)} bpm`;
 </script>
 

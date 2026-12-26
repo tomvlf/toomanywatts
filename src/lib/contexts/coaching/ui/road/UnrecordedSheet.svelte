@@ -13,6 +13,7 @@
 	}: {
 		/** Null closes the sheet. */
 		day: RoadDay | null;
+		/** Called to import the activity. */
 		onimport: () => void;
 		/** Left out for a plan that never marks a session missed. */
 		onmissed?: () => void;
@@ -23,7 +24,9 @@
 	$effect.pre(() => {
 		if (day) shown = day;
 	});
+	/** The session of that day. */
 	const session = $derived(shown?.session ?? null);
+	/** The name of that day. */
 	const weekday = $derived(shown ? formatDate(shown.date, 'weekday') : '');
 </script>
 

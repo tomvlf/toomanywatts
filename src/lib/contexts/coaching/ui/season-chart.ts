@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Names and colors for the parts of a season.
+ */
+
 import { formatDate } from '$lib/shared-kernel/format';
 import type { PlanPreviewWeek } from '../application/dto';
 
+/** One of the parts of a season. */
 type Phase = PlanPreviewWeek['phase'];
 
 /** Phase names, letters and colors; the letter and the name carry the meaning, not the color. */
 export const PHASES: Readonly<
+	/** The name, letter, color and meaning of each part. */
 	Record<Phase, Readonly<{ name: string; letter: string; color: string; why: string }>>
 > = {
 	base: {

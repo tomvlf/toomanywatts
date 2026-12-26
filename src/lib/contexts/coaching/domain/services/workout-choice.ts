@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Picks one workout when several fit, so a plan does not repeat the same one.
+ */
+
 import type { Phase, TrainingEmphasis, WorkoutReference } from '../model';
 
 /** Make equal workout choices reproducible regardless of catalog order or browser locale. */
 export const compareId = (a: WorkoutReference, b: WorkoutReference): number =>
 	a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
+/** What a workout can train, from easiest to hardest, with tests last. */
 export const EMPHASES: readonly TrainingEmphasis[] = [
 	'recovery',
 	'endurance',

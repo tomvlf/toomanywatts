@@ -5,8 +5,14 @@
 		type SteadyFtpMethod
 	} from '../application/use-cases/PreviewSavedEffortFtp';
 
+	/**
+	 * Estimates the FTP from a test the athlete has ridden. It only shows the number and saves
+	 * nothing.
+	 */
 	let { efforts }: { efforts: Parameters<typeof PreviewSavedEffortFtp>[0] } = $props();
+	/** The chosen kind of test. */
 	let method = $state<SteadyFtpMethod | ''>('');
+	/** The estimate; empty before the button is pressed. */
 	let estimate = $state.raw<ReturnType<typeof PreviewSavedEffortFtp>>();
 </script>
 

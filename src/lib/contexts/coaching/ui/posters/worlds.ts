@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The landscape behind the season for each goal, such as mountains, sea or a city.
+ */
+
 import type { PosterId } from './poster';
 import {
 	bar,
@@ -17,7 +21,9 @@ import {
 
 /** The poster landscape at one size, before the season is drawn in front of it. */
 export type View = Readonly<{
+	/** The width, in pixels. */
 	w: number;
+	/** The height, in pixels. */
 	h: number;
 	/** Scale of the motifs. */
 	u: number;
@@ -27,22 +33,29 @@ export type View = Readonly<{
 
 /** The season in that landscape, for what stands on it. Both take a share 0..1 of the width. */
 export type Ground = Readonly<{
+	/** How high the ground is at that place, from the top. */
 	y: (share: number) => number;
 	/** False behind the hours label, where nothing should stand. */
 	free: (share: number) => boolean;
 }>;
 
+/** One landscape. */
 export type World = Readonly<{
 	/** What marks the goal at the end of the season's road. */
 	finish: 'flag' | 'gate';
+	/** The color of the flag. */
 	flag: Paint;
+	/** The color of its pole. */
 	pole: Paint;
+	/** The color of the road. */
 	road: Paint;
 	/** The road's center line, for a paved road. */
 	dashes?: Paint;
 	/** Lines between the ground's layers, as on a running track. */
 	lanes?: Paint;
+	/** Draws everything behind the hill. */
 	back: (view: View) => readonly Shape[];
+	/** Draws what stands on the hill. */
 	stand?: (view: View, ground: Ground) => readonly Shape[];
 }>;
 
@@ -82,12 +95,14 @@ const summit = (
 	];
 };
 
+/** One cloud. */
 const cloud = (x: number, y: number, u: number, fill: Paint): Shape =>
 	path(
 		`M${n(x)} ${n(y)}h${n(70 * u)}a${n(18 * u)} ${n(18 * u)} 0 0 0 0 ${n(-36 * u)} ${n(26 * u)} ${n(26 * u)} 0 0 0 ${n(-50 * u)} ${n(-6 * u)} ${n(22 * u)} ${n(22 * u)} 0 0 0 ${n(-20 * u)} ${n(42 * u)}z`,
 		fill
 	);
 
+/** One parasol on the beach. */
 const parasol = (x: number, y: number, u: number, fill: Paint): Shape[] =>
 	[
 		rect(-2, -58, 4, 62, 'holiday-ground-3'),
@@ -98,6 +113,7 @@ const parasol = (x: number, y: number, u: number, fill: Paint): Shape[] =>
 		transform: `translate(${n(x)} ${n(y)}) rotate(-10) scale(${n(u)})`
 	}));
 
+/** The landscape of each goal. */
 export const WORLDS: Readonly<Record<PosterId, World>> = {
 	'gran-fondo': {
 		finish: 'flag',

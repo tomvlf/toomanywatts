@@ -10,9 +10,12 @@
 	 */
 	let { report }: { report: RoadReport } = $props();
 
+	/** How many checks turned out a certain way. */
 	const count = (state: RoadCheck['state']) =>
 		report.checks.filter((check) => check.state === state).length;
+	/** When the checks were done. */
 	const when = $derived(report.checkedAt === null ? null : formatDateTime(report.checkedAt, 'day'));
+	/** The result of all checks in one line. */
 	const heading = $derived(
 		report.checkedAt === null
 			? 'Road report: not checked yet'
@@ -24,6 +27,7 @@
 					.filter(Boolean)
 					.join(', ')}`
 	);
+	/** The words for each result. */
 	const WORD = {
 		clear: 'clear',
 		unavailable: 'cannot be checked',

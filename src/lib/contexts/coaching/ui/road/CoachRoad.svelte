@@ -34,33 +34,53 @@
 		onFeel,
 		onWhy
 	}: {
+		/** Everything the page shows about the plan. */
 		overview: RoadOverview;
+		/** The poster of the goal. */
 		art: PosterId;
+		/** What the coach says about today. */
 		note?: CoachNote | null;
+		/** Fitness, fatigue and form; null when unknown. */
 		form?: CombinedFormDto | null;
+		/** Reads the name and the shape of a workout. */
 		readWorkout?: (id: string) => Promise<{
 			title: string | null;
 			blocks: readonly EffortBlock[] | null;
 		}>;
+		/** Called to start today's session. */
 		onStart?: () => void;
+		/** Called to open today's ride. */
 		onSeeRide?: () => void;
+		/** Called to open today's workout. */
 		onOpenWorkout?: () => void;
+		/** Called to choose a new goal. */
 		onNewGoal?: () => void;
+		/** Called when the bike comes to another week. */
 		onWeekChange?: (week: number) => void;
+		/** Called when a week on the road is tapped. */
 		onStopTap?: (week: number) => void;
+		/** Called to open the plan. */
 		onPlan?: () => void;
+		/** Called to tell how the athlete feels. */
 		onFeel?: () => void;
+		/** Called to ask why the coach chose this. */
 		onWhy?: () => void;
 	} = $props();
 
+	/** The season in the form the road needs. */
 	const season = $derived(toRoadSeason(overview));
 
 	// The week under the bike, for the side panel and popup.
 	let shownWeek = $state<number | null>(null);
+	/** Whether the week is open over the page. */
 	let sheetOpen = $state(false);
+	/** The title above that week. */
 	let sheetTitle = $state('');
+	/** The road on the page. */
 	let scene: RoadScene | undefined = $state();
+	/** The width of the page, in pixels. */
 	let coachWidth = $state(0);
+	/** The height of today's card, in pixels. */
 	let cardHeight = $state(0);
 	// The breakpoint follows the page's own width (plan section 3), not the window's.
 	const wide = $derived(coachWidth >= 692);
@@ -75,6 +95,7 @@
 		}
 	});
 
+	/** The week under the bike; null at the goal. */
 	const currentRoadWeek = $derived(
 		shownWeek !== null && shownWeek < overview.weeks.length ? overview.weeks[shownWeek] : null
 	);
@@ -87,11 +108,13 @@
 		)
 	);
 
+	/** Remembers the week the bike came to. */
 	function onRoadWeekChange(week: number) {
 		shownWeek = week;
 		onWeekChange?.(week);
 	}
 
+	/** Opens the week that was tapped. */
 	function onStopTapHandler(week: number) {
 		shownWeek = week;
 		onStopTap?.(week);
@@ -101,6 +124,7 @@
 		}
 	}
 
+	/** Opens a week over the page. */
 	function openSheet(weekIndex: number) {
 		shownWeek = weekIndex;
 		sheetTitle = weekIndex >= overview.weeks.length ? overview.goal.name : `Week ${weekIndex + 1}`;
@@ -117,6 +141,7 @@
 		return `Week ${n}, ${hours(past ? done : minutes)}`;
 	});
 
+	/** Closes the week. */
 	function closeSheet() {
 		sheetOpen = false;
 	}
@@ -128,11 +153,17 @@
 
 	// Set CSS custom properties for the poster colors.
 	const sky = $derived(`var(--poster-${tone(art, 'sky')})`);
+	/** The color of words on the sky. */
 	const onSky = $derived(`var(--poster-${tone(art, 'ink')})`);
+	/** The color of the far ground. */
 	const g1 = $derived(`var(--poster-${tone(art, 'ground-1')})`);
+	/** The color of the middle ground. */
 	const g2 = $derived(`var(--poster-${tone(art, 'ground-2')})`);
+	/** The color of the near ground. */
 	const g3 = $derived(`var(--poster-${tone(art, 'ground-3')})`);
+	/** The color of paper. */
 	const paper = $derived('var(--poster-paper)');
+	/** The color of ink. */
 	const ink = $derived('var(--poster-ink)');
 </script>
 

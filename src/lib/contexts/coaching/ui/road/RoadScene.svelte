@@ -33,18 +33,30 @@
 		onStopTap,
 		onPlan
 	}: {
+		/** The poster of the goal. */
 		art: PosterId;
+		/** The season in the form the road needs. */
 		season: RoadSeason;
+		/** The name of the goal. */
 		goalName: string;
+		/** The day of the goal, in words. */
 		goalLabel: string;
+		/** Days left until the goal. */
 		goalDays: number;
+		/** The weeks of the plan. */
 		weeks: readonly {
+			/** The number of the week. */
 			n: number;
+			/** Planned minutes. */
 			minutes: number;
+			/** Minutes done; null when nothing is known. */
 			done: number | null;
+			/** Whether today is in this week. */
 			current: boolean;
+			/** The phase of the season. */
 			phase: string;
 		}[];
+		/** The week with today in it; null before the start and after the end. */
 		currentWeek: number | null;
 		/** The plan's first sport: the rider and the stop under the bike show it. */
 		sport?: string;
@@ -54,39 +66,54 @@
 		wide?: boolean;
 		/** Plan id and revision; the opening ride runs once per token. */
 		rideToken?: string;
+		/** Called when the bike comes to another week. */
 		onWeekChange?: (week: number) => void;
+		/** Called when a week is tapped. */
 		onStopTap?: (week: number) => void;
+		/** Called to open the plan. */
 		onPlan?: () => void;
 	} = $props();
 
+	/** Whether the athlete wants little movement on screen. */
 	const calm = $derived(
 		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 	);
 
+	/** The part of the page that scrolls. */
 	let pull: HTMLDivElement;
+	/** The part that stays in place while it scrolls. */
 	let stage: HTMLDivElement;
+	/** The height of the heading, in pixels. */
 	let headHeight = $state(0);
+	/** The width of the road, in pixels. */
 	let pullWidth = $state(0);
+	/** Its height, in pixels. */
 	let pullHeight = $state(0);
 
+	/** The place of the goal, counted in weeks. */
 	const goal = $derived(goalPlace(season));
+	/** The place of today, counted in weeks. */
 	const now = $derived(season.now);
 
 	// The opening ride: how far behind today the bike still is.
 	let run = $state(0);
+	/** The sizes the road is drawn with; null before the first measurement. */
 	let size = $state<RoadSize | null>(null);
+	/** Everything to draw now. */
 	let frame = $state.raw<RoadFrame | null>(null);
 	/** The bike's place on the road, kept reactive for the "Back to today" pill. */
 	let at = $state(1);
 	/** The last week reported to the parent, so a still bike does not re-report. */
 	let reported = $state(-1);
 
+	/** Where the bike is, counted in weeks. */
 	const place = $derived(() => {
 		if (!size || !pull) return now;
 		const at = Math.min(goal, Math.max(1, goal - pull.scrollTop / size.step)) - run;
 		return at;
 	});
 
+	/** Measures the page and sets the length of the road. */
 	function measure() {
 		if (!pull || !stage) return;
 		const w = pull.clientWidth;
@@ -97,6 +124,7 @@
 		if (track) track.style.height = `${h + (goal - 1) * size.step}px`;
 	}
 
+	/** Draws the road at the place of the bike. */
 	function draw() {
 		if (!size) return;
 		at = place();
@@ -117,7 +145,9 @@
 	 */
 	const unmeasured = () => !size || pull.clientHeight !== size.h;
 
+	/** The number of the drawing that is waiting. */
 	let rafId = 0;
+	/** Asks for a new drawing, at most once per screen refresh. */
 	function redraw() {
 		cancelAnimationFrame(rafId);
 		rafId = requestAnimationFrame(() => {
@@ -135,12 +165,14 @@
 	// The 120 ms timer is only for browsers without scrollend: on a slow device two steps of one
 	// roll can be further apart, and settling between them would stop it halfway.
 	let scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
+	/** Draws while the road moves. */
 	function onScroll() {
 		redraw();
 		if ('onscrollend' in window) return;
 		if (scrollEndTimer) clearTimeout(scrollEndTimer);
 		scrollEndTimer = setTimeout(() => settle(), 120);
 	}
+	/** Lets the road come to rest when it stops moving. */
 	function onScrollEnd() {
 		if (scrollEndTimer) clearTimeout(scrollEndTimer);
 		scrollEndTimer = null;
@@ -155,7 +187,9 @@
 		turn(by);
 	}
 
+	/** The week the arrow keys are going to; null when they are not used. */
 	let aim: number | null = null;
+	/** Goes a number of weeks forward or back. */
 	function turn(by: number) {
 		if (!size) return;
 		const rests = roadRests(season);
@@ -166,6 +200,7 @@
 		goTo(rests[aim]);
 	}
 
+	/** Rolls the road to a place. */
 	function goTo(at: number, smooth = true) {
 		if (!size || !pull) return;
 		const rolls = smooth && !calm;
@@ -175,21 +210,25 @@
 
 	// Mouse drag
 	let grip: { y: number; top: number } | null = null;
+	/** Notes where the mouse takes hold of the road. */
 	function onPointerDown(event: PointerEvent) {
 		if (!(event.target as Element).closest('button')) bound = null;
 		if (event.pointerType === 'mouse' && !(event.target as Element).closest('button')) {
 			grip = { y: event.clientY, top: pull.scrollTop };
 		}
 	}
+	/** Moves the road along with the mouse. */
 	function onPointerMove(event: PointerEvent) {
 		if (grip && pull) pull.scrollTop = grip.top + grip.y - event.clientY;
 	}
+	/** Lets the road go. */
 	function onPointerUp() {
 		if (!grip) return;
 		grip = null;
 		settle();
 	}
 
+	/** Brings the bike to the nearest week. */
 	function settle() {
 		if (grip || run > 0 || !size || unmeasured()) return;
 		const at = place();
@@ -203,6 +242,7 @@
 		if (!there) goTo(rest);
 	}
 
+	/** Goes to the tapped week and tells the page. */
 	function onStopClick(weekIndex: number) {
 		const target = weekIndex === currentWeek ? now : weekIndex + 1;
 		goTo(target);
@@ -221,12 +261,14 @@
 		return () => offs.forEach((off) => off());
 	});
 
+	/** The plan whose opening ride has been shown. */
 	let ridden = $state('');
 	$effect(() => {
 		if (!rideToken || rideToken === ridden || !size) return;
 		ridden = rideToken;
 		if (calm || !season.started) return;
 		const began = performance.now();
+		/** Draws one step of the opening ride. */
 		const ride = (time: number) => {
 			if (!pull) return;
 			const t = Math.min(1, Math.max(0, (time - began - 150) / 1500));
@@ -247,6 +289,7 @@
 		goTo(target);
 	}
 
+	/** The heading of the road. */
 	let headingEl: HTMLHeadingElement;
 	/** Focus the road's heading after a new plan replaces the setup (plan section 8). */
 	export function focusHeading() {
@@ -287,7 +330,9 @@
 		});
 	});
 
+	/** The landscape of the goal. */
 	const world = $derived(WORLDS[art]);
+	/** The color of the road. */
 	const paintRoad = $derived(paint(world.road));
 </script>
 

@@ -15,17 +15,22 @@
 		label,
 		pick
 	}: {
+		/** The picked day; null for none yet. */
 		value: string | null;
 		/** The first day that can be picked. */
 		min: string;
 		/** The day the calendar opens on when nothing is picked. */
 		start: string;
+		/** What the calendar is for, for people who hear the page. */
 		label: string;
+		/** Called with the picked day. */
 		pick: (day: string) => void;
 	} = $props();
 
+	/** The days of the week, from Monday. */
 	const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+	/** The later one of two days. */
 	const latest = (a: string, b: string) => (a > b ? a : b);
 	/** The day the keyboard is on; its month is the one shown. */
 	let focused = $state(untrack(() => latest(value ?? start, min)));
@@ -33,11 +38,16 @@
 	$effect(() => {
 		if (value) focused = value;
 	});
+	/** The shown month. */
 	const month = $derived(monthOf(focused));
+	/** The weeks of that month. */
 	const weeks = $derived(monthGrid(month));
+	/** The table on the page. */
 	let grid = $state<HTMLTableElement>();
 
+	/** Shows another month. */
 	const turn = (months: number) => (focused = latest(addMonths(focused, months), min));
+	/** Moves the focus with the keyboard. */
 	async function onkeydown(event: KeyboardEvent) {
 		const next = moveDay(focused, event.key);
 		if (!next) return;

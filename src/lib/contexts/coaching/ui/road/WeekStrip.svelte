@@ -17,15 +17,19 @@
 		planned = true,
 		ontap
 	}: {
+		/** The seven days. */
 		days: readonly RoadDay[];
+		/** The name of the week. */
 		label: string;
 		/** The picked day, null for none yet; leave it out where a tap opens the day instead. */
 		chosen?: number | null;
 		/** Whether there is a plan: without one an empty day is not called rest. */
 		planned?: boolean;
+		/** Called with the tapped day. */
 		ontap?: (day: number) => void;
 	} = $props();
 
+	/** The minutes of the longest session. */
 	const top = $derived(Math.max(1, ...days.map((d) => d.session?.minutes ?? 0)));
 
 	/** Ridden time of a done day: its session's own, else everything recorded. */
@@ -57,6 +61,7 @@
 		return `${name}, ${shortHours(session.minutes)}`;
 	}
 
+	/** The height of a day's bar, in pixels. */
 	const barHeight = (day: RoadDay) => Math.round(12 + 34 * ((day.session?.minutes ?? 0) / top));
 </script>
 

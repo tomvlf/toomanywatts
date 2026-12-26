@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the names of the workouts.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { WorkoutCatalogItemDto } from '$lib/contexts/workouts/application/dto';
 import type { WorkoutTitleReader } from '../../domain/ports';

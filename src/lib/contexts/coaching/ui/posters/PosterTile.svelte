@@ -16,17 +16,25 @@
 		transition = null,
 		onclick
 	}: {
+		/** The poster to draw. */
 		art: PosterId;
+		/** The name of the goal. */
 		name: string;
 		/** The line under the name: the goal's size, or how far it is. */
 		note?: string;
+		/** The page it opens; without one it is a button. */
 		href?: string;
+		/** Whether this goal is chosen. */
 		pressed?: boolean;
+		/** Whether the button is off. */
 		disabled?: boolean;
+		/** The name that lets the poster grow into the picture; null without that movement. */
 		transition?: string | null;
+		/** Called when the button is pressed. */
 		onclick?: () => void;
 	} = $props();
 
+	/** The colors of this poster. */
 	const look = $derived(
 		`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))};--up:${POSTERS[art].crop}`
 	);

@@ -5,6 +5,7 @@
 	/** Fitness, fatigue and form from every sport together; unknown values show `--`. */
 	let { form }: { form: CombinedFormDto | null } = $props();
 
+	/** A whole number with a real minus sign; "--" when unknown. */
 	const whole = (value: number | null | undefined) =>
 		value == null
 			? '--'

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The days of the week, in the order they stand on screen.
+ */
 
 /** The week from Monday; `weekday` is the planner's index, where Sunday is zero. */
 export const WEEK = [

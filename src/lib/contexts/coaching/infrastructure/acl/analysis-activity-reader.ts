@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the calendar the recorded activities.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ActivityListItemDto } from '$lib/contexts/analysis/application/queries/activity-calendar';
 import type { DoneActivity } from '../../domain/model';

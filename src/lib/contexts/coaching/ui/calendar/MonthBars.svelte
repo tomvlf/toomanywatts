@@ -23,8 +23,11 @@
 		onpick,
 		onmonth
 	}: {
+		/** The weeks of the month. */
 		weeks: readonly CalendarWeekView[];
+		/** The shown month, "YYYY-MM". */
 		month: string;
+		/** The chosen day. */
 		chosen: string;
 		/** The month's name, for the group's label. */
 		label: string;
@@ -34,11 +37,15 @@
 		glide?: readonly string[];
 		/** Dragging planned bars; null when the page cannot change the plan. */
 		drag?: DragHandlers | null;
+		/** Called when a day is chosen. */
 		onpick: (day: string) => void;
+		/** Called when a key asks for another month. */
 		onmonth: (month: string) => void;
 	} = $props();
 
+	/** The first letters of the days, from Monday. */
 	const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+	/** The grid on the page. */
 	let grid = $state<HTMLDivElement>();
 
 	// The keyboard's day; it follows the chosen day and the shown month from outside.
@@ -102,6 +109,7 @@
 	/** The drag attachment, recreated only when the handlers themselves change. */
 	const dragAttachment = $derived(drag ? dragBars(drag) : null);
 
+	/** Moves the focus with the keyboard. */
 	async function key(event: KeyboardEvent, day: string) {
 		const next = moveDay(day, event.key);
 		if (!next) return;

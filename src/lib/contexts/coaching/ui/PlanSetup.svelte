@@ -53,6 +53,7 @@
 		preview: (input: GeneratePlanInput) => Promise<Result<PlanPreviewDto>>;
 		/** Save a plan for an event. */
 		createGoal: (input: GoalPlanFormInput) => Promise<Result<string>>;
+		/** The goal plan these answers would give; nothing is saved. */
 		previewGoal: (input: GoalPlanFormInput) => Promise<Result<GoalPlanPreview>>;
 		/** Owner-approved goal templates; each one has a poster. */
 		goalTemplates: readonly GoalTemplate[];
@@ -64,7 +65,9 @@
 		suggested?: GeneratePlanInput['availability'];
 	} = $props();
 
+	/** The three questions. */
 	type Step = 'goal' | 'date' | 'days';
+	/** How far the sheet lies over the picture, in pixels. */
 	const SHEET_OVERLAP = 26;
 	/** Hours at which a plan without an event fills the scene; a bigger week raises the scale. */
 	const FITNESS_SCALE = 300;
@@ -73,12 +76,16 @@
 
 	// Offered from the sport registry: a sport added later appears with no change here.
 	const sportOptions = planSportOptions();
+	/** All goals with their posters. */
 	const goals = $derived(posterGoals(goalTemplates));
 
 	// Read once: the page rebuilds the setup when the saved plan changes.
 	const saved = untrack(() => current);
+	/** The time zone the days belong to. */
 	const zone = saved?.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+	/** The moment the page opened. */
 	const now = Date.now();
+	/** The poster of the saved plan. */
 	const savedPoster = untrack(() =>
 		!saved
 			? undefined
@@ -87,9 +94,13 @@
 				: goals.find((item) => !item.template)
 	);
 
+	/** The unique name of the chosen goal; null before the first choice. */
 	let goalId = $state<string | null>(savedPoster?.id ?? null);
+	/** The chosen goal. */
 	const goal = $derived(goals.find((item) => item.id === goalId) ?? null);
+	/** Whether the athlete wants a good time. */
 	let fast = $state(!!saved && savedPoster?.faster?.id === saved.goalTemplateId);
+	/** What the chosen event asks; empty for training without an event. */
 	const template = $derived(goal && ((fast && goal.faster) || goal.template));
 
 	// An event is planned in the athlete's local calendar, a plan without one in the season
@@ -98,17 +109,26 @@
 	const firstDay = $derived(
 		addDaysToCalendarDay(epochToCalendarDay(now, template ? zone : 'UTC'), saved ? 1 : 0)
 	);
+	/** The first day the athlete chose; empty for the usual one. */
 	let startChosen = $state('');
+	/** The first day of the plan. */
 	const start = $derived(startChosen || firstDay);
+	/** The day of the goal; empty before it is chosen. */
 	let date = $state(untrack(() => (saved && saved.goal.date > firstDay ? saved.goal.date : '')));
+	/** The name the athlete gave the goal. */
 	let name = $state(saved?.goal.name ?? '');
+	/** The name that is saved. */
 	const planName = $derived(name.trim() || (goal?.name ?? ''));
 
+	/** The training days that are already known. */
 	const known = untrack(() => (saved?.availability.length ? saved.availability : suggested));
+	/** The training days to start from. */
 	const usualDays = saved?.goalDays ?? known;
+	/** The chosen days; 0 is Sunday. */
 	let days = $state<number[]>(
 		usualDays.length ? [...new Set(usualDays.map((day) => day.weekday))] : [2, 4, 6]
 	);
+	/** The most minutes for each day. */
 	let minutes = $state<Record<number, number | null>>(
 		Object.fromEntries(
 			WEEK.map(({ weekday }) => [
@@ -117,6 +137,7 @@
 			])
 		)
 	);
+	/** The sport for each day. */
 	let sports = $state<Record<number, SportId>>(
 		Object.fromEntries(
 			WEEK.map(({ weekday }) => [
@@ -125,10 +146,12 @@
 			])
 		)
 	);
+	/** The chosen days in the order of the week. */
 	const chosenDays = $derived(WEEK.filter((day) => days.includes(day.weekday)));
 
 	// An important goal unless the athlete says otherwise.
 	let priority = $state<GeneratePlanInput['goal']['priority']>(saved?.goal.priority ?? 'B');
+	/** The chosen days with their minutes and sport. */
 	const availability = $derived(
 		chosenDays.map(({ weekday }) => ({
 			weekday,
@@ -145,12 +168,14 @@
 	let shapeChosen = $state<GeneratePlanInput['periodization'] | null>(
 		saved && saved.planningMode !== 'goal-directed' ? saved.periodization : null
 	);
+	/** How the season builds up. */
 	const periodization = $derived(
 		shapeChosen ??
 			(chosenSports.length > 0 && chosenSports.every((option) => option.value === 'run')
 				? 'pyramidal'
 				: 'linear')
 	);
+	/** What the athlete did lately in each chosen sport. */
 	const recent = $derived(
 		chosenSports.map((option) => ({
 			noun: option.noun,
@@ -230,12 +255,17 @@
 		};
 	}
 
+	/** The answer of one of the two planners. */
 	type Planned =
 		| Readonly<{ event: true; value: GoalPlanPreview }>
 		| Readonly<{ event: false; value: PlanPreviewDto }>;
+	/** The season these answers would give; null when there is none. */
 	let planned = $state.raw<Planned | null>(null);
+	/** Why there is no season to show, in words. */
 	let previewError = $state('');
+	/** True while a season is worked out. */
 	let updating = $state(false);
+	/** Counts the questions, so an old answer can be left out. */
 	let previews = 0;
 	/** One preview of the current answers, or null while something is missing. */
 	const ask = $derived.by((): (() => Promise<Result<Planned>>) | null => {
@@ -282,6 +312,7 @@
 		return () => clearTimeout(timer);
 	});
 
+	/** The season in the form the picture needs. */
 	const season = $derived(
 		!planned
 			? null
@@ -292,9 +323,11 @@
 					})
 				: setupSeason(planned.value.weeks)
 	);
+	/** The minutes a week at the top of the picture. */
 	const full = $derived(
 		Math.max(season?.peak?.minutes ?? 0, season?.required?.weeklyMinutes ?? FITNESS_SCALE)
 	);
+	/** What a session is called: "ride", "run" or "session". */
 	const session = $derived(template ? sportLabel(template.sport).toLowerCase() : 'session');
 	/** "6 h 58", or "6 h 58 of 9 h" when the goal asks for more than the plan reaches. */
 	const reach = (value: number, wanted: number | null | undefined) =>
@@ -321,13 +354,18 @@
 			: undefined
 	);
 
+	/** The question that is open. */
 	let step = $state<Step>(untrack(() => (!savedPoster ? 'goal' : date ? 'days' : 'date')));
 	/** The poster that is about to become the scene, or was it a moment ago. */
 	let morphing = $state<string | null>(null);
+	/** This setup on the page. */
 	let root = $state<HTMLElement>();
+	/** The sheet with options. */
 	let options = $state<PlanOptions>();
+	/** The height of the heading, in pixels. */
 	let head = $state(0);
 
+	/** A color of the chosen poster. */
 	const goalOf = (item: PosterGoal | null, role: string) =>
 		item ? paint(tone(item.art, role)) : undefined;
 
@@ -361,8 +399,10 @@
 		void transition.finished.finally(() => (morphing = null));
 	}
 
+	/** Chooses a goal and opens the next question. */
 	function choose(item: PosterGoal) {
 		const next: Step = date ? 'days' : 'date';
+		/** Saves the choice and shows the next question. */
 		const apply = async () => {
 			if (item.id !== goalId) {
 				goalId = item.id;
@@ -376,24 +416,30 @@
 		if (step === 'goal') morph(apply, item.id, null);
 		else void apply();
 	}
+	/** Chooses the day of the goal and opens the last question. */
 	function pickDate(day: string) {
 		date = day;
 		void show('days');
 	}
+	/** Goes back one question. */
 	function back() {
 		if (step === 'days') void show('date');
 		else morph(() => show('goal'), null, goalId);
 	}
+	/** Adds or takes away a training day. */
 	const toggle = (weekday: number) =>
 		(days = days.includes(weekday) ? days.filter((day) => day !== weekday) : [...days, weekday]);
 
+	/** True while the plan is saved. */
 	let saving = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
 	$effect(() => {
 		// An answer changed: the last failure no longer describes this plan.
 		void ask;
 		untrack(() => (error = ''));
 	});
+	/** Saves the plan. */
 	async function submit() {
 		if (saving || !goal || missing) return;
 		saving = true;
@@ -410,6 +456,7 @@
 		}
 	}
 
+	/** A date in a few letters, such as "12 Feb". */
 	const shortDate = (day: string) => formatDate(day, 'day');
 </script>
 

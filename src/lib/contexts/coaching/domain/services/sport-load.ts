@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adds up and compares training load. Load from power, heart rate and pace are different measures,
+ * so they are never mixed.
+ */
+
 import {
 	defaultSport,
 	getSport,
@@ -30,6 +35,7 @@ export function comparable(a: LoadSource, b: LoadSource): boolean {
 
 /** Find a normalized sport's own history for generation or daily advice, never another sport's FTP. */
 export function evidenceFor(
+	/** The plan's facts: one set for its main sport, and one for each other sport. */
 	plan: { evidence: PlanningEvidence; sportEvidence?: readonly PlanningEvidence[] },
 	sport: SportId
 ): PlanningEvidence | undefined {

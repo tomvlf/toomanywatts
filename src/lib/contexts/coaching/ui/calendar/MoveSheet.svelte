@@ -16,14 +16,17 @@
 		saving,
 		onpick
 	}: {
+		/** Whether the sheet is open. */
 		open?: boolean;
 		/** "Move long ride". */
 		title: string;
 		/** Null while the days are still read. */
 		days: readonly MoveDayView[] | null;
+		/** Today. */
 		today: string;
 		/** A save is in flight; the pressed button stays disabled until it ends. */
 		saving: boolean;
+		/** Called with the chosen day. */
 		onpick: (day: string) => void;
 	} = $props();
 </script>
