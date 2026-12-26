@@ -64,21 +64,28 @@ export function resampleProfile(
 	}
 
 	const half = Math.max(1, Math.round(PROFILE_SMOOTH_M / PROFILE_STEP_M / 2));
-	// The window narrows symmetrically at both ends so a steady grade stays exactly steady.
-	const smooth = raw.map((_, i) => {
-		const reach = Math.min(half, i, raw.length - 1 - i);
-		let sum = 0;
-		for (let j = i - reach; j <= i + reach; j++) sum += raw[j]!;
-		return sum / (2 * reach + 1);
+	// The window narrows symmetrically at both ends so a steady grade stays exactly steady. The last
+	// step can be shorter than the others, so the middle of a window is averaged like its height:
+	// measuring from the grid point itself would show a false wall in the last metres.
+	const smooth = grid.map((_, i) => {
+		const reach = Math.min(half, i, grid.length - 1 - i);
+		let height = 0;
+		let middle = 0;
+		for (let j = i - reach; j <= i + reach; j++) {
+			height += raw[j]!;
+			middle += grid[j]!;
+		}
+		const count = 2 * reach + 1;
+		return { alt: height / count, d: middle / count };
 	});
 
 	return ok(
-		smooth.map((alt, i) => {
-			const lo = Math.max(0, i - 1);
-			const hi = Math.min(smooth.length - 1, i + 1);
-			const run = grid[hi]! - grid[lo]!;
-			const grade = run > 0 ? ((smooth[hi]! - smooth[lo]!) / run) * 100 : 0;
-			return { d: round(grid[i]!, 1), alt: round(alt, 1), grade: round(grade, 1) };
+		grid.map((d, i) => {
+			const lo = smooth[Math.max(0, i - 1)]!;
+			const hi = smooth[Math.min(smooth.length - 1, i + 1)]!;
+			const slope = hi.d > lo.d ? (hi.alt - lo.alt) / (hi.d - lo.d) : 0;
+			const alt = smooth[i]!.alt + slope * (d - smooth[i]!.d);
+			return { d: round(d, 1), alt: round(alt, 1), grade: round(slope * 100, 1) };
 		})
 	);
 }

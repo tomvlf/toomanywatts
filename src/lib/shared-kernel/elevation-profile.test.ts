@@ -51,3 +51,21 @@ it('refuses fewer than two measurements, non-finite values and a path under one 
 		).ok
 	).toBe(false);
 });
+
+it('keeps a steady grade steady to the last metre, whatever the length', () => {
+	for (const lengthM of [1000, 1000.6, 1001, 1005, 1009.4]) {
+		const road = resampleProfile(
+			[
+				{ d: 0, alt: 100 },
+				{ d: lengthM, alt: 100 + lengthM * 0.12 }
+			],
+			lengthM
+		);
+		if (!road.ok) throw new Error(road.error);
+		expect(
+			road.value.every(({ grade }) => grade === 12),
+			`${lengthM} m`
+		).toBe(true);
+		for (const { d, alt } of road.value) expect(Math.abs(alt - 100 - d * 0.12)).toBeLessThan(0.07);
+	}
+});
