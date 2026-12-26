@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the reader back to where they were in a list that takes a moment to load.
+ */
 
 /** How long a page may take to grow back to its old height. */
 const PATIENCE_MS = 5000;
@@ -14,11 +17,13 @@ const HANDS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 export function scrollWhenHighEnough(top: number, page: Element): () => void {
 	const observer = new ResizeObserver(reach);
 	const timer = setTimeout(stop, PATIENCE_MS);
+	/** Stops waiting, for example because the athlete scrolls. */
 	function stop() {
 		clearTimeout(timer);
 		observer.disconnect();
 		for (const hand of HANDS) removeEventListener(hand, stop);
 	}
+	/** Goes to the old place once the page is long enough. */
 	function reach() {
 		if (document.documentElement.scrollHeight - innerHeight < top) return;
 		stop();

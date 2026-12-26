@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adds up distance, climbed metres and moving time.
+ */
+
 import type { TrackPoint } from '../model';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 
@@ -6,7 +10,7 @@ import { haversineMetres } from '$lib/shared-kernel/distance';
 export type SegmentRollup = Readonly<{
 	/** Metres travelled inside the segment. */
 	distance: number;
-	/** Metres climbed, counting only rises of at least `CLIMB_THRESHOLD_M`. */
+	/** Metres climbed, counting only rises of at least `climbStep`. */
 	elevationGain: number;
 	/** Milliseconds the athlete was moving; pauses and standing still contribute no time. */
 	movingTime: number;
@@ -18,6 +22,14 @@ export const MOVING_SPEED_MPS = 0.5;
 const SPEED_COVERS_MS = 10_000;
 /** A rise smaller than this is altitude noise: the step Strava uses for barometric altitude. */
 export const CLIMB_THRESHOLD_M = 2;
+/** The step Strava uses without a barometer. */
+export const GPS_CLIMB_THRESHOLD_M = 10;
+/**
+ * The smallest rise that counts at a point. Only the phone's own GPS reports an accuracy, and
+ * its altitude wanders by metres; imported files carry none, and most come from a barometer.
+ */
+const climbStep = ({ accuracy }: TrackPoint) =>
+	accuracy === null ? CLIMB_THRESHOLD_M : GPS_CLIMB_THRESHOLD_M;
 
 /**
  * Add up one segment's points as they arrive, for a stored track and a live one alike.
@@ -32,7 +44,8 @@ export function segmentRollup() {
 	let base: number | null = null;
 	let rising = false;
 
-	function climb(from: number | null, to: number | null, moving: boolean) {
+	/** Counts climbed metres; a rise counts only once it is larger than `step`. */
+	function climb(from: number | null, to: number | null, moving: boolean, step: number) {
 		if (from === null || to === null) {
 			// Never count a rise across missing altitude.
 			base = to;
@@ -42,17 +55,18 @@ export function segmentRollup() {
 		base ??= from;
 		// An altimeter drifts at a stop: move the reference along instead of counting a climb.
 		if (!moving) base += to - from;
-		else if (to - base >= (rising ? 0 : CLIMB_THRESHOLD_M)) {
+		else if (to - base >= (rising ? 0 : step)) {
 			elevationGain += to - base;
 			base = to;
 			rising = true;
-		} else if (!rising || base - to >= CLIMB_THRESHOLD_M) {
+		} else if (!rising || base - to >= step) {
 			base = Math.min(base, to);
 			rising = false;
 		}
 	}
 
 	return {
+		/** Adds one point to the totals. */
 		add(point: TrackPoint) {
 			if (previous) {
 				const elapsed = Math.max(0, point.at - previous.at);
@@ -68,7 +82,7 @@ export function segmentRollup() {
 					moving = elapsed > 0 && speed >= MOVING_SPEED_MPS;
 					if (moving) movingTime += elapsed;
 				}
-				climb(previous.elevation, point.elevation, moving);
+				climb(previous.elevation, point.elevation, moving, climbStep(point));
 			}
 			previous = point;
 		},

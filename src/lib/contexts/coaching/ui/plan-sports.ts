@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists the sports the coach can plan.
+ */
+
 import {
 	SPORTS,
 	type LoadStrategy,
@@ -8,10 +12,13 @@ import {
 
 /** A sport the plan form offers per training day, with the load method its history uses. */
 export type PlanSportOption = Readonly<{
+	/** The sport. */
 	value: SportId;
+	/** Its name on screen. */
 	label: string;
 	/** Plural for sentences such as "Your saved rides average…". */
 	noun: string;
+	/** How its load is measured. */
 	method: Exclude<LoadStrategy, 'none'>;
 }>;
 

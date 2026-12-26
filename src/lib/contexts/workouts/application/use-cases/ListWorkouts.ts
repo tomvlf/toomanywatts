@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists the workouts on this device.
+ */
+
 import type { WorkoutReader } from '../../domain/ports';
 import { SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import { ok, err } from '$lib/shared-kernel/types';

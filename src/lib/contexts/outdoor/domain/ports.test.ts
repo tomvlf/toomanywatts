@@ -61,7 +61,7 @@ it('replays the scripted Strava archive and file outcomes', async () => {
 	const taken: unknown[] = [];
 	const take = async (entries: readonly unknown[], total: number) =>
 		void taken.push([entries, total]);
-	expect(await importer.archive(new Uint8Array(), take)).toEqual(ok(undefined));
+	expect(await importer.archive(new Blob(), take)).toEqual(ok(undefined));
 	expect(taken).toEqual([[[entry], 1]]);
 	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('Invalid FIT.'));
 });
@@ -81,7 +81,7 @@ it('hands a scripted archive over in batches and fails after the scripted count'
 			batch.map((entry) => (entry.ok ? entry.activity.filename : entry.filename) ?? '?')
 		);
 	const batched = fakeStravaImporter({ archive: ok(entries), batchSize: 2 });
-	expect(await batched.archive(new Uint8Array(), take, (p) => progress.push(p.done))).toEqual(
+	expect(await batched.archive(new Blob(), take, (p) => progress.push(p.done))).toEqual(
 		ok(undefined)
 	);
 	expect(taken).toEqual([['1.fit', '2.fit'], ['3.fit']]);
@@ -92,18 +92,16 @@ it('hands a scripted archive over in batches and fails after the scripted count'
 		batchSize: 2,
 		failAfter: { batches: 1, error: 'The Strava worker failed.' }
 	});
-	expect(await crashing.archive(new Uint8Array(), take)).toEqual(err('The Strava worker failed.'));
+	expect(await crashing.archive(new Blob(), take)).toEqual(err('The Strava worker failed.'));
 	expect(taken).toEqual([['1.fit', '2.fit']]);
 	expect(
-		await fakeStravaImporter({ archive: err('Invalid ZIP.') }).archive(new Uint8Array(), take)
+		await fakeStravaImporter({ archive: err('Invalid ZIP.') }).archive(new Blob(), take)
 	).toEqual(err('Invalid ZIP.'));
 });
 
 it('reports missing scripts instead of inventing an activity', async () => {
 	const importer = fakeStravaImporter();
-	expect(await importer.archive(new Uint8Array(), async () => {})).toEqual(
-		err('No scripted archive.')
-	);
+	expect(await importer.archive(new Blob(), async () => {})).toEqual(err('No scripted archive.'));
 	expect(await importer.file('a.fit', new Uint8Array())).toEqual(err('No scripted file.'));
 });
 

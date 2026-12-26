@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Names the coach's rules that a change goes against, so the athlete knows.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type { AppliedRule, Plan, PlannedSession, PlanWeek } from '../model';
 import { daysBetween } from './dates';
@@ -6,7 +10,9 @@ import { TAPER_HARD_FREE_DAYS } from './phase-policy';
 import { sessionSpikeLimit } from './session-spike';
 import { evidenceFor, weekLoads } from './sport-load';
 
+/** A rule with the reason why it is named. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
+/** Whether a session was done or is still to come. */
 const active = (session: PlannedSession) =>
 	session.status === 'planned' || session.status === 'completed';
 

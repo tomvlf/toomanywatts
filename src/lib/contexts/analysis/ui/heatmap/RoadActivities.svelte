@@ -13,14 +13,18 @@
 	}: {
 		/** Null while the lines are searched. */
 		found: Result<readonly ActivityOnRoad[]> | null;
+		/** Called when an activity is opened. */
 		onleave: () => void;
 	} = $props();
 
 	/** The road past the front door has thousands; nobody scrolls through those at once. */
 	const FIRST = 50;
+	/** Whether all are shown. */
 	let all = $state(false);
+	/** The rows on the page. */
 	const rows = $derived(found?.ok ? (all ? found.value : found.value.slice(0, FIRST)) : []);
 
+	/** The address of an activity. */
 	const page = (row: ActivityOnRoad) =>
 		row.page === 'activity'
 			? resolve('/activity/[id]', { id: row.id })

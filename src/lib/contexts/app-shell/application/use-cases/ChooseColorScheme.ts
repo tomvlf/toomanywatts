@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What happens when the athlete picks other colours.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isColorSchemeChoice } from '../../domain/color-scheme';
 import type { ColorSchemePreferenceStore } from '../../domain/ports';

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the planner the athlete's real training of the last weeks.
+ */
+
 import { getSport, sportId, type LoadStrategy, type SportId } from '$lib/shared-kernel/sports';
 import type { GeneratePlanInput, PlanningEvidence } from '../dto';
 import { method } from '../../domain/services/sport-load';
@@ -36,6 +40,7 @@ export function withPlanningEvidence(
 	history: readonly PlanningEvidence[]
 ): GeneratePlanInput {
 	const declared = [input.evidence, ...(input.sportEvidence ?? [])];
+	/** The earlier training of one sport; an empty start when there is none. */
 	const resolve = (sport: SportId): PlanningEvidence => {
 		const placeholder = declared.find((item) => sportId(item.sport) === sport) ?? {
 			sport,

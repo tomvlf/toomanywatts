@@ -1176,9 +1176,10 @@ test('Coach shows fatigue from every sport and links to it on Athlete', async ({
 	await closeSheets(page);
 	await page.goto('/athlete');
 	await expect(page).toHaveURL(/\/athlete$/);
-	await expect(
-		page.getByRole('region', { name: 'Fitness, fatigue and form', exact: true })
-	).toContainText('not medical advice');
+	// The region moved: "Not medical advice" stands under the zones table of Your body.
+	await expect(page.getByRole('region', { name: 'Training zones' })).toContainText(
+		'Not medical advice'
+	);
 });
 
 test('Coach shows heart rate against your usual and long-ride decoupling, for information', async ({

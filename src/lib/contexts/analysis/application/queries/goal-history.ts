@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the last eight weeks of each sport, to see how far away a goal is.
+ */
+
+import { dated, describeError, valid } from './stored-activity';
 import {
 	defaultSport,
 	getSport,
@@ -13,6 +18,7 @@ import {
 	addDaysToCalendarDay,
 	isValidCalendarDay
 } from '$lib/shared-kernel/calendar-core';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
@@ -28,20 +34,28 @@ import type { RecordingSummary } from '../../domain/recording-summary';
 
 /** Rolling window for goal assessment, in local calendar days (GB 0.1). */
 const GOAL_HISTORY_DAYS = 56;
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /** One sport's aggregated history over the 56-day window. Matches the Coaching port contract. */
 export type GoalHistoryDto = Readonly<{
+	/** The sport. */
 	sport: string;
+	/** How the load was measured. */
 	loadMethod: LoadStrategy;
 	/** Weeks with at least one activity in the window. */
 	activeWeeks: number;
+	/** Minutes a week; null when unknown. */
 	weeklyMinutes: number | null;
+	/** Training load a week; null when unknown. */
 	weeklyTss: number | null;
+	/** The longest session, in minutes; null when unknown. */
 	longestSessionMinutes: number | null;
+	/** Hard minutes a week; null when unknown. */
 	intensityMinutes: number | null;
 }>;
 
+/** Reads the history up to a day, in the athlete's time zone. */
 export type ReadGoalHistory = (
 	timeZone: string,
 	asOfDay: string
@@ -61,16 +75,15 @@ export const readGoalHistory =
 			}
 			const records = (await repository.summaries()).filter(dated);
 			for (const recording of records) {
-				if (!validMeasurements(recording)) {
+				if (!valid(recording.durationMinutes, recording.tss)) {
 					return err(`Recording ${recording.id} contains invalid goal-history measurements.`);
 				}
 			}
 
 			// Window: 56 local calendar days ending at asOfDay (inclusive).
-			const windowStartDay = addDaysToCalendarDay(asOfDay, -(GOAL_HISTORY_DAYS - 1), timeZone);
+			const windowStartDay = addDaysToCalendarDay(asOfDay, -(GOAL_HISTORY_DAYS - 1));
 			const windowStartEpoch = calendarDayToEpoch(windowStartDay, timeZone);
-			const windowEndEpoch =
-				calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1, timeZone), timeZone) - 1;
+			const windowEndEpoch = calendarDayToEpoch(addDaysToCalendarDay(asOfDay, 1), timeZone) - 1;
 
 			// Group recordings by sport, then by load method within the window.
 			const sports = new Map<string, RecordingSummary[]>();
@@ -88,6 +101,7 @@ export const readGoalHistory =
 				const descriptor = getSport(sport, registry);
 				if (!descriptor.ok) return descriptor;
 
+				/** How the training load of this activity was worked out. */
 				const method = (recording: RecordingSummary): LoadStrategy =>
 					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 
@@ -105,9 +119,7 @@ export const readGoalHistory =
 					const activeWeeks = countActiveWeeks(methodRecords, timeZone);
 
 					// Weekly minutes: total duration / (56/7) = total / 8.
-					const durations = methodRecords.flatMap((r) =>
-						r.durationMinutes == null ? [] : [r.durationMinutes]
-					);
+					const durations = methodRecords.flatMap((r) => trainedMinutes(r) ?? []);
 					const weeklyMinutes = durations.length
 						? Math.round(durations.reduce((s, v) => s + v, 0) / (GOAL_HISTORY_DAYS / 7))
 						: null;
@@ -148,15 +160,6 @@ export const readGoalHistory =
 		}
 	};
 
-/** Simulations and undated activities prove nothing about a dated training history. */
-function dated(recording: RecordingSummary): boolean {
-	return (
-		!recording.simulated &&
-		typeof recording.recordedAt === 'number' &&
-		Number.isFinite(recording.recordedAt)
-	);
-}
-
 /** Count distinct ISO weeks (year-week) with at least one activity, in local time. */
 function countActiveWeeks(recordings: readonly RecordingSummary[], timeZone: string): number {
 	const weeks = new Set<string>();
@@ -177,23 +180,9 @@ function isoWeek(date: Date): string {
 	return `${target.getUTCFullYear()}-W${week}`;
 }
 
-/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
-function validMeasurements(recording: RecordingSummary): boolean {
-	return (
-		Number.isFinite(recording.durationMinutes ?? 0) &&
-		(recording.durationMinutes ?? 0) >= 0 &&
-		Number.isFinite(recording.tss ?? 0) &&
-		(recording.tss ?? 0) >= 0
-	);
-}
-
 /** Deterministic order across calls, independent of storage iteration order. */
 function bySportThenMethod(a: GoalHistoryDto, b: GoalHistoryDto): number {
+	/** The sport and the way of measuring, as one piece of text to sort by. */
 	const key = (entry: GoalHistoryDto) => `${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
 	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-}
-
-/** Retain the storage failure's explanation even for non-Error rejections. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
 }

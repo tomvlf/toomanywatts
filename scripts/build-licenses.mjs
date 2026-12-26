@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gathers the licenses of all programs that the app contains into one file.
+ */
+
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Served at /licenses.txt and precached by the service worker; Settings links to it. */
 export const LICENSES_FILE = 'static/licenses.txt';
+/** The list of programs the app thanks. */
 const CREDITS = 'src/lib/contexts/app-shell/domain/credits.json';
+/** The names a license file can have. */
 const LICENSE_FILE = /^(licen[cs]e|copying)(\.(md|txt))?$/i;
+/** The line between two licenses. */
 const RULE = '='.repeat(78);
 
 /**

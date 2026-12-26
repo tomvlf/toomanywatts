@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves all training data to a file.
+ */
+
 import type { BackupStore, Clock } from '../../domain/ports';
 
 /** Date each user-initiated export in UTC so its envelope and filename agree. */

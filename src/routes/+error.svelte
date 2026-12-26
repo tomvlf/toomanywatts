@@ -10,6 +10,7 @@
 	 */
 	let offline = $state(false);
 	onMount(() => {
+		/** Notes whether there is an internet connection. */
 		const update = () => (offline = !navigator.onLine);
 		update();
 		window.addEventListener('online', update);

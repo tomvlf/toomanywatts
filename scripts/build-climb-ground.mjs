@@ -5,6 +5,7 @@
 // Usage: node scripts/build-climb-ground.mjs <ne_50m_admin_0_countries.geojson> <ne_10m_rivers_*.geojson ...>
 import { readFileSync, writeFileSync } from 'node:fs';
 
+/** The files to read: the countries and the rivers. */
 const [borders, ...rivers] = process.argv.slice(2);
 if (!rivers.length) {
 	console.error('Usage: build-climb-ground.mjs <countries.geojson> <rivers.geojson ...>');
@@ -12,6 +13,7 @@ if (!rivers.length) {
 }
 /** West, south, east, north: the land reaches past every view, the rivers only where climbs are. */
 const LAND = [-45, 0, 70, 78];
+/** West, south, east and north for the rivers. */
 const RIVERS = [-14, 33, 28, 59];
 
 /** Name, latitude, longitude; `1` for a town that shows from far away. */
@@ -43,9 +45,11 @@ function cut(ring, [west, south, east, north]) {
 		return out;
 	}, ring);
 }
+/** A line with fewer decimals, so the file stays small. */
 const round = (line, digits) =>
 	line.flatMap((p) => p.map((value) => Number(value.toFixed(digits))));
 
+/** The shapes of the land. */
 const land = [];
 for (const { geometry } of JSON.parse(readFileSync(borders, 'utf8')).features) {
 	const shapes = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
@@ -54,6 +58,7 @@ for (const { geometry } of JSON.parse(readFileSync(borders, 'utf8')).features) {
 		if (part.length > 5) land.push(round(part, 2));
 	}
 }
+/** The lines of the rivers. */
 const water = [];
 for (const file of rivers)
 	for (const { geometry } of JSON.parse(readFileSync(file, 'utf8')).features) {
@@ -61,6 +66,7 @@ for (const file of rivers)
 		const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
 		for (const line of lines) {
 			let run = [];
+			/** Keeps the piece of river so far, and begins a new one. */
 			const end = () => {
 				if (run.length > 3) water.push(round(run, 3));
 				run = [];
@@ -73,6 +79,7 @@ for (const file of rivers)
 			end();
 		}
 	}
+/** The file that is written. */
 const out = new URL('../src/lib/contexts/analysis/data/ground.json', import.meta.url);
 writeFileSync(out, `${JSON.stringify({ land, rivers: water, towns: TOWNS })}\n`);
 console.log(`ground: ${land.length} shapes, ${water.length} rivers, ${TOWNS.length} towns`);

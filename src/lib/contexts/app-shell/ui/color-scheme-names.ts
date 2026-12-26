@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The names of the colour schemes.
+ */
+
 import type { ColorSchemeChoice } from '../application/dto';
 
 /** Every color scheme in chooser order, with the name the athlete sees. */

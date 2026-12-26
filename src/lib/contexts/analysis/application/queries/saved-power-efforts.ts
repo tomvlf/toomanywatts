@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the best 8 and 20 minutes of a ride, to estimate the FTP.
+ */
+
 import { defaultSport, sportId } from '$lib/shared-kernel/sports';
 import type { Recording, SavedPowerEffortsDto } from '../dto';
 

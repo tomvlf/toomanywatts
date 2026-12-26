@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "when did each GPS track start?" without reading the tracks.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type { TrackStartReader } from '../../../outdoor/domain/ports';
 import { withTrainingDB } from '../db';
@@ -10,6 +14,7 @@ import { storageError } from '../errors';
  */
 export function trackStartReader(): TrackStartReader {
 	return {
+		/** When each track started. */
 		async starts() {
 			try {
 				return await withTrainingDB(async (db) => {

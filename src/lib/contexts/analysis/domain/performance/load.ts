@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Scores how heavy an activity was: 100 points is about one hour as hard as possible. Power is the
+ * best measure, then pace, then heart rate.
+ */
+
 import {
 	heartRateStress,
 	intensityStress,
@@ -10,6 +15,7 @@ import type { Observation, Performance, PerformanceInput } from '../model';
 
 /** A measured score of zero is valid. Only null asks the dispatcher to try another method. */
 export type LoadAdapter = (input: PerformanceInput) => number | null;
+/** The score, how it was measured, or why there is none. */
 type Load = Pick<Performance, 'tss' | 'loadMethod' | 'loadReason'>;
 
 /** Estimate level-equivalent running speed. Grade is a ratio, not a percentage. */
@@ -56,6 +62,7 @@ const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 					)
 				: stress(samples, (s) => s.hr, thresholds.hr)
 };
+/** The order in which the ways of measuring are tried. */
 const order: readonly LoadStrategy[] = ['powerTSS', 'rTSS', 'hrTSS'];
 
 /**

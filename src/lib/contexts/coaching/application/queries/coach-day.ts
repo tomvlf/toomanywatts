@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out what the Coach page says about today.
+ */
+
 import { formatDate } from '$lib/shared-kernel/format';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { GuardrailWarning } from '../../domain/goal-model';
@@ -26,20 +30,29 @@ import { roadReport } from './road-report';
 
 /** The day the Coach page shows, with everything it read for it. */
 export type CoachDay = Readonly<{
+	/** The plan and today's advice. */
 	overview: CoachOverviewDto;
+	/** The weeks as the page draws them. */
 	road: RoadOverview;
+	/** The saved activities. */
 	activities: readonly DoneActivity[];
 }>;
 
 /** The athlete's last check-in and when it was given. */
 export type DayCheckIn = Readonly<{
+	/** When it was given, in Unix milliseconds. */
 	at: number;
+	/** The score for sleep; null when not given. */
 	sleep: number | null;
+	/** The score for tiredness; null when not given. */
 	fatigue: number | null;
+	/** The score for stress; null when not given. */
 	stress: number | null;
+	/** The score for sore muscles; null when not given. */
 	soreness: number | null;
 }>;
 
+/** The name of a day of the week. */
 const weekdayName = (day: string) => formatDate(day, 'weekday');
 
 /** Today's planned sessions, whatever became of them. */
@@ -62,6 +75,7 @@ function earlier(day: CoachDay): readonly DoneActivity[] {
 			activity.day < day.overview.decision.date
 	);
 }
+/** The latest day with an activity; null when there is none. */
 const lastDay = (activities: readonly DoneActivity[]) =>
 	activities.reduce<string | null>(
 		(latest, { day }) => (latest === null || day > latest ? day : latest),
@@ -72,10 +86,13 @@ const lastDay = (activities: readonly DoneActivity[]) =>
 export function dayNote(
 	day: CoachDay,
 	state: Readonly<{
+		/** The last check-in; null when there is none. */
 		checkIn: DayCheckIn | null;
 		/** Goal plans: the newest warning evaluation; other plans read their own audit. */
 		goalWarnings: readonly GuardrailWarning[];
+		/** Whether the checks could not run. */
 		checksFailed: boolean;
+		/** Why a ride could not be started, in words. */
 		launchError: string;
 	}>
 ): CoachNote | null {

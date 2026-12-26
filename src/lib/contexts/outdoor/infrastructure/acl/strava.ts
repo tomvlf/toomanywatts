@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets a worker read activity files and archives, so the screen keeps responding.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ImportEntry } from '../../domain/model';
 import type { DecodeProgress, ImportBatchSink, StravaImporter } from '../../domain/ports';
@@ -9,22 +13,21 @@ import type { StravaAck, StravaReply, StravaRequest } from '../workers/strava.co
  * batches (each acknowledged), then one final Result after which it terminates.
  */
 type CodecWorker = {
+	/** Gets progress, batches and the final answer. */
 	onmessage: ((event: MessageEvent<StravaReply>) => void) | null;
+	/** Hears that the worker failed. */
 	onerror: ((event: ErrorEvent) => void) | null;
+	/** Hears that an answer could not be read. */
 	onmessageerror: ((event: MessageEvent) => void) | null;
-	postMessage(message: StravaRequest | StravaAck, transfer?: Transferable[]): void;
+	/** Hand over the file, or ask for the next batch. */
+	postMessage(message: StravaRequest | StravaAck): void;
+	/** Stop the worker. */
 	terminate(): void;
 };
 
+/** Start the worker. */
 const spawnCodecWorker = (): CodecWorker =>
 	new Worker(new URL('../workers/strava.codec.worker.ts', import.meta.url), { type: 'module' });
-
-/** Move the archive into the worker instead of copying it; the page no longer needs it. */
-function transferable(request: StravaRequest): Transferable[] {
-	if (!('zip' in request)) return [];
-	const { buffer } = request.zip;
-	return buffer instanceof ArrayBuffer ? [buffer] : [];
-}
 
 /**
  * Decode one request through the bounded codec worker. The ride's main thread never
@@ -50,6 +53,7 @@ function importStrava(
 		}
 		let total = 0;
 		let settled = false;
+		/** Ends the import once and stops the worker. */
 		const settle = (result: Result<void>) => {
 			if (settled) return;
 			settled = true;
@@ -58,6 +62,7 @@ function importStrava(
 		};
 		/** Batches are taken strictly in order; the next waits for the previous to be stored. */
 		let taking: Promise<void> = Promise.resolve();
+		/** Stores a group of activities, then asks the worker for the next group. */
 		const take = (entries: readonly ImportEntry[], acknowledge: boolean) => {
 			taking = taking
 				.then(async () => {
@@ -88,15 +93,14 @@ function importStrava(
 			} else finish(data);
 		};
 		worker.onerror = worker.onmessageerror = () => finish(err('The Strava worker failed.'));
-		worker.postMessage(request, transferable(request));
+		worker.postMessage(request);
 	});
 }
 
 /** Bind the one-shot decoder to the StravaImporter port for the composition root. */
 export function stravaImporter(spawn: () => CodecWorker = spawnCodecWorker): StravaImporter {
 	return {
-		archive: (bytes, onBatch, onProgress) =>
-			importStrava({ zip: bytes }, onBatch, spawn, onProgress),
+		archive: (zip, onBatch, onProgress) => importStrava({ zip }, onBatch, spawn, onProgress),
 		file: async (name, bytes) => {
 			const entries: ImportEntry[] = [];
 			const result = await importStrava(

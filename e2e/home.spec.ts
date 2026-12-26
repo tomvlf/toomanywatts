@@ -115,15 +115,15 @@ test('a session the coach holds back has no Start', async ({ page }) => {
 	await expect(today(page).getByRole('heading', { name: 'Not today' })).toBeVisible();
 	await expect(today(page)).toContainText('You reported high soreness: keep today easy.');
 	await expect(today(page).getByRole('button')).toHaveText(['Ride easy', 'Why']);
-	await expect(week(page).getByRole('button', { name: /2027-02-04, today/ })).toHaveAccessibleName(
-		/held back$/
+	await expect(week(page).getByRole('button', { name: /4 February, today/ })).toHaveAccessibleName(
+		/held back, \d/
 	);
 });
 
 test('a past day without a recording asks, and never says missed', async ({ page }) => {
 	await home(page, '2027-02-05');
-	const open = week(page).getByRole('button', { name: /^2027-02-04/ });
-	await expect(open).toHaveAccessibleName('2027-02-04: hard ride, nothing recorded');
+	const open = week(page).getByRole('button', { name: /^Thursday 4 February/ });
+	await expect(open).toHaveAccessibleName('Thursday 4 February: hard ride, nothing recorded');
 	await expect(open).toContainText('?');
 	await expect(page.locator('main')).not.toContainText(/missed/i);
 
@@ -142,7 +142,7 @@ test('a past day without a recording asks, and never says missed', async ({ page
 test('a tap on a free day opens the calendar on that day', async ({ page }) => {
 	await home(page, '2027-02-04');
 	await week(page)
-		.getByRole('button', { name: /^2027-02-05/ })
+		.getByRole('button', { name: /^Friday 5 February/ })
 		.click();
 	await expect(page).toHaveURL(/\/calendar\?day=2027-02-05/);
 });
@@ -153,7 +153,7 @@ test('a plan that can mark a session missed opens the coach where that is said',
 	const legacy = { ...SEASON, planningMode: undefined, goalTemplateId: undefined } as Plan;
 	await home(page, '2027-02-05', { plan: legacy });
 	await week(page)
-		.getByRole('button', { name: /^2027-02-04/ })
+		.getByRole('button', { name: /^Thursday 4 February/ })
 		.click();
 	await page.getByRole('button', { name: 'I missed it' }).click();
 	await expect(page).toHaveURL(/\/coach$/);

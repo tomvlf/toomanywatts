@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that makes FIT files.
+ */
+
 import { encodeFit } from '$lib/formats/fit';
 import type { FitActivity } from '../../domain/upload';
 

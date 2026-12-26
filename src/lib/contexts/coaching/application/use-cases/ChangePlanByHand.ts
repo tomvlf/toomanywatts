@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves a change the athlete makes in the calendar.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { AppliedRule, Plan, PlanAdaptedAuditEntry } from '../../domain/model';
@@ -19,14 +23,20 @@ export type { AthleteChange } from '../../domain/services/athlete-change';
  * makes it (`${planId}:athlete:${crypto.randomUUID()}`), so two pages never choose one.
  */
 export type HandChange =
+	/** Move, skip, put back or remove a session. */
 	| Exclude<AthleteChange, Readonly<{ kind: 'add' }>>
+	/** Add a workout to a day. */
 	| Readonly<{ kind: 'add'; workoutId: ID; date: string }>;
 
 /** What was saved, and the change that takes it back. */
 export type ChangePlanByHandResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
+	/** The session that changed places, when there was one. */
 	swappedWith: AthleteChangeResult['swappedWith'];
+	/** The coach's rules this change goes against. */
 	overridden: readonly AppliedRule[];
+	/** The change that takes it back. */
 	undo: AthleteChange;
 }>;
 

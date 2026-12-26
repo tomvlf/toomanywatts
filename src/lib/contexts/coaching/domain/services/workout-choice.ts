@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Picks one workout when several fit, so a plan does not repeat the same one.
+ */
+
 import type { Phase, TrainingEmphasis, WorkoutReference } from '../model';
 
 /** Make equal workout choices reproducible regardless of catalog order or browser locale. */
 export const compareId = (a: WorkoutReference, b: WorkoutReference): number =>
 	a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
+/** What a workout can train, from easiest to hardest, with tests last. */
 export const EMPHASES: readonly TrainingEmphasis[] = [
 	'recovery',
 	'endurance',
@@ -26,7 +31,8 @@ const PHASE_EMPHASIS: Record<Phase, readonly (readonly TrainingEmphasis[])[]> = 
 	],
 	recovery: [['recovery'], ['endurance']]
 };
-function emphasisRank(phase: Phase, emphasis: TrainingEmphasis) {
+/** How well a workout's emphasis suits a phase; lower is better. */
+export function emphasisRank(phase: Phase, emphasis: TrainingEmphasis) {
 	const groups = PHASE_EMPHASIS[phase];
 	const index = groups.findIndex((group) => group.includes(emphasis));
 	return index === -1 ? groups.length : index;
@@ -59,18 +65,22 @@ export class WorkoutChoice {
 	 * phase emphasis and variety decide; uncalibrated rows keep longest-first.
 	 */
 	best(candidates: readonly WorkoutReference[], phase: Phase): WorkoutReference | undefined {
+		/** The longest workout available at this intensity, in minutes. */
 		const longest = (intensity: WorkoutReference['intensity']) =>
 			Math.max(
 				0,
 				...candidates.filter((item) => item.intensity === intensity).map((item) => item.minutes)
 			);
 		const fit = { easy: longest('easy'), hard: longest('hard') };
+		/** Treats workouts that are about long enough as equally long, so other reasons decide. */
 		const bucket = (workout: WorkoutReference) =>
 			workout.emphasis && workout.minutes >= fit[workout.intensity] * 0.85
 				? fit[workout.intensity]
 				: workout.minutes;
+		/** How well the kind of workout suits this part of the plan; lower is better. */
 		const rank = (workout: WorkoutReference) =>
 			workout.emphasis ? emphasisRank(phase, workout.emphasis) : 0;
+		/** 1 when it would be the same kind of hard workout as last time, else 0. */
 		const repeatsHard = (workout: WorkoutReference) =>
 			Number(
 				workout.intensity === 'hard' &&

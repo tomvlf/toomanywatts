@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok } from '$lib/shared-kernel/types';
+/**
+ * @file Stores pieces of a ride while it is being recorded, so that a crash or an empty battery does not
+ * lose it.
+ */
+
+import { ok } from '$lib/shared-kernel/types';
 import type { Observation } from '../../../analysis/application/dto';
 import type { TrackPoint } from '../../../outdoor/application/dto';
 import type { RideCheckpoint, RideCheckpointStore } from '../../../riding/domain/ports';
@@ -7,6 +12,7 @@ import { openTrainingDB, withTrainingDB } from '../db';
 import { storageError } from '../errors';
 import { withStorageWrite } from '../write-lock';
 
+/** One such piece. */
 type Checkpoint = RideCheckpoint<Observation, TrackPoint>;
 
 /** Every slice of one ride: its keys all start with `${sessionId}/`. */
@@ -20,6 +26,7 @@ export function rideCheckpointStore(
 	open = openTrainingDB
 ): RideCheckpointStore<Observation, TrackPoint> {
 	return {
+		/** Adds the newest seconds of a ride, so a crash loses little. */
 		async append(checkpoint) {
 			try {
 				await withStorageWrite(() =>
@@ -30,16 +37,17 @@ export function rideCheckpointStore(
 				return storageError('Keeping a recovery copy of the ride', error);
 			}
 		},
+		/** The rides that were not finished. */
 		async list() {
 			try {
 				const rows: unknown[] = await withTrainingDB((db) => db.getAll('riding.checkpoints'), open);
-				const bad = rows.find((row) => !isCheckpoint(row));
-				if (bad !== undefined) return err('A recovery copy of an unsaved ride is unreadable.');
-				return ok(rows as Checkpoint[]);
+				const slices = rows.filter(isCheckpoint);
+				return ok({ slices, unreadable: rows.length - slices.length });
 			} catch (error) {
 				return storageError('Reading unsaved rides', error);
 			}
 		},
+		/** Removes the safety copy, once the ride is saved. */
 		async forget(sessionId) {
 			try {
 				await withStorageWrite(() =>

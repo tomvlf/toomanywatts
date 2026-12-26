@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells the app that the analysis exists and what others may ask.
+ */
+
 import { readCoachingAdaptationEvidence } from './application/queries/coaching-adaptation';
 import { readCoachingPlanningHistory } from './application/queries/coaching-planning-history';
 import { readRecordingForCoaching } from './application/queries/recording-review';
@@ -16,35 +20,49 @@ import {
 	getClimbTimes
 } from './application/queries/climb-atlas';
 import { getClimbRideProfile } from './application/queries/climb-ride-profile';
-import { readSegmentHistory, readSegments } from './application/queries/segments';
 import { getNamedClimb } from './application/queries/named-climbs';
 
+/** What the coach may ask about activities. */
 export type AnalysisRecordingQueries = Readonly<{
+	/** The main numbers of one activity. */
 	readRecordingForCoaching: typeof readRecordingForCoaching;
+	/** The facts to check a plan with. */
 	readCoachingAdaptationEvidence: typeof readCoachingAdaptationEvidence;
+	/** The recent training to make a plan with. */
 	readCoachingPlanningHistory: typeof readCoachingPlanningHistory;
 }>;
 
 /** Read-only terrain projections for AI and Coaching; they never mutate plans or rides. */
 export type AnalysisTerrainQueries = Readonly<{
+	/** All climbs that were found. */
 	readClimbs: typeof readClimbs;
+	/** The climbs as a list. */
 	getClimbs: typeof getClimbs;
+	/** One climb. */
 	getClimb: typeof getClimb;
+	/** A climb as a road for the trainer. */
 	getClimbRideProfile: typeof getClimbRideProfile;
+	/** The rides over one climb. */
 	getClimbAttempts: typeof getClimbAttempts;
+	/** The climbs in one ride. */
 	getRideClimbs: typeof getRideClimbs;
+	/** All climbs for the climbs page. */
 	getClimbAtlas: typeof getClimbAtlas;
+	/** The land under the climbs. */
 	getClimbGround: typeof getClimbGround;
+	/** The heights along a climb. */
 	getClimbHeights: typeof getClimbHeights;
+	/** The times on one climb. */
 	getClimbTimes: typeof getClimbTimes;
-	readSegments: typeof readSegments;
-	readSegmentHistory: typeof readSegmentHistory;
+	/** One known climb. */
 	getNamedClimb: typeof getNamedClimb;
 }>;
 
+/** The places where the app connects these questions. */
 type AnalysisRegistrar = Readonly<{
 	/** Analysis needs permission to publish projections, not access to the rest of the container. */
 	bindAnalysisRecordingQueries(queries: AnalysisRecordingQueries): void;
+	/** Publish what others may ask about climbs. */
 	bindAnalysisTerrainQueries(queries: AnalysisTerrainQueries): void;
 }>;
 
@@ -66,8 +84,6 @@ export function register(container: AnalysisRegistrar): void {
 		getClimbGround,
 		getClimbHeights,
 		getClimbTimes,
-		readSegments,
-		readSegmentHistory,
 		getNamedClimb
 	});
 }

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the rider can do when the phone does not give its position.
+ */
 
 /**
  * Stable GPS-unavailable copy for browsers or contexts without Geolocation. It is shown before

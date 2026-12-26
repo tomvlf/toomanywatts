@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "which account is connected?" and "was this activity uploaded?".
+ */
+
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { IntervalsConnection, UploadRecord } from '../../domain/model';
 import type { ConnectionStore, UploadLedger } from '../../domain/ports';

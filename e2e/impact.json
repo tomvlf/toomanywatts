@@ -1,0 +1,63 @@
+{
+	"smoke": ["navigation", "app-shell", "home"],
+	"notByPage": ["history-reads"],
+	"everyPage": [
+		"src/app.html",
+		"src/routes/+",
+		"src/routes/base.css",
+		"src/routes/schemes.css",
+		"src/service-worker.ts",
+		"package.json",
+		"package-lock.json",
+		"vite.config.ts",
+		"kit.config.js",
+		"playwright.config.ts"
+	],
+	"code": {
+		"src/lib/contexts/ai-chat/": ["ai-chat"],
+		"src/lib/contexts/analysis/": ["analysis", "activities", "activity-detail", "time-machine"],
+		"src/lib/contexts/analysis/data/": ["climbs", "named-climbs", "heatmap"],
+		"src/lib/contexts/analysis/domain/terrain/": ["climbs", "named-climbs", "heatmap"],
+		"src/lib/contexts/analysis/application/use-cases/terrain/": [
+			"climbs",
+			"named-climbs",
+			"heatmap"
+		],
+		"src/lib/contexts/analysis/application/queries/climb": ["climbs", "named-climbs", "analysis"],
+		"src/lib/contexts/analysis/application/queries/terrain": ["climbs", "named-climbs", "heatmap"],
+		"src/lib/contexts/analysis/infrastructure/workers/climb": ["climbs", "named-climbs"],
+		"src/lib/contexts/analysis/infrastructure/heatmap": ["heatmap"],
+		"src/lib/contexts/app-shell/": ["app-shell", "settings", "navigation"],
+		"src/lib/contexts/coaching/": [
+			"coaching",
+			"coach-road",
+			"calendar",
+			"goal-plan",
+			"goal-warnings",
+			"home"
+		],
+		"src/lib/contexts/devices/": ["devices", "riding", "virtual-shifting"],
+		"src/lib/contexts/integrations/": ["integrations", "import"],
+		"src/lib/contexts/outdoor/": ["outdoor", "course-ride", "import"],
+		"src/lib/contexts/persistence/": ["persistence", "import", "history-reads"],
+		"src/lib/contexts/riding/": ["riding", "ride-record", "course-ride", "virtual-shifting"],
+		"src/lib/contexts/workouts/": ["workouts", "start-shelf", "riding"],
+		"src/lib/composition/advisor": ["ai-chat"],
+		"src/lib/composition/ai-plan": ["ai-chat"],
+		"src/lib/composition/analysis": ["analysis", "activities", "history-reads"],
+		"src/lib/composition/coaching": ["coaching", "calendar", "home", "history-reads"],
+		"src/lib/composition/goal-coaching": ["goal-plan", "goal-warnings"],
+		"src/lib/composition/integrations": ["integrations"],
+		"src/lib/composition/outdoor": ["outdoor", "course-ride"],
+		"src/lib/composition/saved-workouts": ["workouts"],
+		"src/lib/composition/terrain": ["climbs", "named-climbs", "heatmap", "history-reads"],
+		"src/lib/composition/workouts": ["workouts"],
+		"src/lib/formats/": ["import", "workouts"],
+		"src/lib/formats/gpx": ["import", "course-ride"],
+		"src/lib/formats/climb": ["climbs", "named-climbs"],
+		"src/lib/formats/backup": ["persistence"],
+		"src/lib/activity": ["riding", "ride-record", "outdoor"],
+		"src/lib/planned-workout": ["home", "calendar"],
+		"src/lib/ride-": ["riding", "ride-record", "outdoor"]
+	}
+}

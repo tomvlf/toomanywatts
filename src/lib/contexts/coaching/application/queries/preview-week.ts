@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file One week of a plan that is not saved yet.
+ */
+
 import type { Phase, PlanWeek } from '../../domain/model';
 import { weekday } from '../../domain/services/dates';
 
@@ -6,7 +10,9 @@ import { weekday } from '../../domain/services/dates';
 export type PreviewSession = Readonly<{
 	/** 0 = Sunday, 6 = Saturday, like the plan's training days. */
 	weekday: number;
+	/** Planned minutes. */
 	minutes: number;
+	/** Easy or hard. */
 	intensity: 'easy' | 'hard';
 }>;
 
@@ -14,10 +20,13 @@ export type PreviewSession = Readonly<{
 export type PlanPreviewWeek = Readonly<{
 	/** 1-based week number from the plan start. */
 	number: number;
+	/** Its first day. */
 	startDate: string;
+	/** Its last day. */
 	endDate: string;
 	/** Calendar days in the week; only the last one may be shorter than seven. */
 	days: number;
+	/** The phase of the plan. */
 	phase: Phase;
 	/** The week's minute budget after ramp, recovery and taper rules. */
 	targetMinutes: number;
@@ -25,7 +34,9 @@ export type PlanPreviewWeek = Readonly<{
 	scheduledMinutes: number;
 	/** Scheduled minutes of hard sessions, part of `scheduledMinutes`. */
 	hardMinutes: number;
+	/** How many sessions it has. */
 	sessions: number;
+	/** How many of them are hard. */
 	hardSessions: number;
 	/** Available days left empty because no whole workout fitted. */
 	emptyDays: number;

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps what was read for a minute, so that one page does not read the same data several times.
+ */
+
 import { onStoreWrite } from './store-writes';
 
 /** Rows nobody asked for during this long are let go, so a phone gets its memory back. */
@@ -13,6 +17,7 @@ export const KEEP_MS = 60_000;
 export function sharedRows<T>(store: string, read: () => Promise<T[]>): () => Promise<T[]> {
 	let held: Promise<T[]> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** Forgets the rows kept in memory, so the next reader gets fresh ones. */
 	const drop = () => {
 		held = undefined;
 		clearTimeout(timer);

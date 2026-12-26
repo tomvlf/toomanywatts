@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Loads the known climbs, but only of the countries where the athlete rode.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	NamedClimbCatalogBBox,
@@ -11,18 +15,23 @@ import {
 	parseNamedClimbManifest,
 	parseNamedClimbPack
 } from '../acl/named-climb-catalog';
+import { forgetOlderClimbFiles } from './climb-files';
 
+/** Downloads a file. */
 type FetchFile = (url: string) => Promise<Response>;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
 const REQUEST_TIMEOUT_MS = 60_000;
+/** Downloads a file from the app's own website. */
 const fetchStatic = (url: string) =>
 	fetch(url, {
 		redirect: 'error',
 		cache: 'no-store',
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 	});
+/** A larger file is refused, in bytes. */
 const MAX_PACK_BYTES = 67_108_864;
 
+/** Unpacks a file and reads what is in it. */
 async function readJson(response: Response): Promise<unknown> {
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.length > MAX_PACK_BYTES) throw Error('Named-climb catalog file is too large.');
@@ -44,11 +53,13 @@ export function httpNamedClimbCatalog(
 	let manifest: Promise<Result<NamedClimbCatalogManifest>> | null = null;
 	const packs = new Map<string, Promise<Result<readonly NamedClimbCatalogEntry[]>>>();
 
+	/** Keeps an answer for next time, but forgets a failure so it is tried again. */
 	function remember<T>(promise: Promise<Result<T>>, forget: () => void): Promise<Result<T>> {
 		void promise.then((result) => result.ok || forget());
 		return promise;
 	}
 
+	/** The list that says which file holds which region. */
 	function loadManifest(): Promise<Result<NamedClimbCatalogManifest>> {
 		manifest ??= remember(
 			(async () => {
@@ -71,6 +82,7 @@ export function httpNamedClimbCatalog(
 		return manifest;
 	}
 
+	/** Reads and checks the climbs of one region. */
 	async function loadPack(file: string): Promise<Result<readonly NamedClimbCatalogEntry[]>> {
 		let pack = packs.get(file);
 		if (!pack) {
@@ -81,7 +93,9 @@ export function httpNamedClimbCatalog(
 						if (!response.ok)
 							return err(`Named-climb catalog pack returned HTTP ${response.status}.`);
 						const parsed = parseNamedClimbPack(await readJson(response));
-						return parsed.ok ? parsed : err(`Named-climb catalog pack is invalid: ${parsed.error}`);
+						if (!parsed.ok) return err(`Named-climb catalog pack is invalid: ${parsed.error}`);
+						await forgetOlderClimbFiles(file).catch(() => undefined);
+						return parsed;
 					} catch (error) {
 						return err(
 							`Named-climb catalog unavailable (${error instanceof Error ? error.message : String(error)}). Connect once to load it.`
@@ -95,6 +109,7 @@ export function httpNamedClimbCatalog(
 		return pack;
 	}
 
+	/** The climbs of only those regions the track passes. */
 	async function forTrack(box: NamedClimbCatalogBBox) {
 		const found = await loadManifest();
 		if (!found.ok) return found;
@@ -110,6 +125,7 @@ export function httpNamedClimbCatalog(
 
 	return {
 		forTrack,
+		/** The climbs of all regions. */
 		async list() {
 			const found = await loadManifest();
 			if (!found.ok) return found;

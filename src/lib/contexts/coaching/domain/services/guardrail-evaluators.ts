@@ -39,13 +39,19 @@ export const SESSION_RPE_LIMIT = 7;
 
 /** Polarization breach tolerances in percentage points. */
 export const POLARIZATION_Z4PLUS_TOLERANCE = 8;
+/** The same tolerance for easy time. */
 export const POLARIZATION_Z1Z2_TOLERANCE = 10;
 
+/** How a check turned out: over the limit, fine, or not possible. */
 export type GuardrailOutcome = 'breach' | 'pass' | 'unavailable';
 
+/** The result of one check. */
 export type GuardrailEvaluation = Readonly<{
+	/** How it turned out. */
 	outcome: GuardrailOutcome;
+	/** The rule. */
 	ruleId: string;
+	/** The reason in words. */
 	explanation: string;
 }>;
 

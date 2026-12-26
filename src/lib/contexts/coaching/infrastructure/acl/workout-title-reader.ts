@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the names of the workouts.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { WorkoutCatalogItemDto } from '$lib/contexts/workouts/application/dto';
 import type { WorkoutTitleReader } from '../../domain/ports';
@@ -7,6 +11,7 @@ import type { WorkoutTitleReader } from '../../domain/ports';
 export const workoutTitleReader = (
 	readCatalog: () => Promise<Result<readonly WorkoutCatalogItemDto[]>>
 ): WorkoutTitleReader => ({
+	/** The names of the workouts. */
 	async list() {
 		const result = await readCatalog();
 		return result.ok

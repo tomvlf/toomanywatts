@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds out what a picked device is by connecting to it and asking.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { detectProtocol } from '../../../domain/detect';
 import type { DetectedDevice, DeviceClock, DeviceDetector } from '../../../domain/ports';
@@ -17,6 +21,7 @@ export function bleDetector(
 		bluetooth = browserBluetooth
 	}: { clock: DeviceClock; bluetooth?: () => BleApi | undefined }
 ): DeviceDetector {
+	/** The ids in small letters, each one once. */
 	const unique = (values: readonly string[]) => [...new Set(values.map((v) => v.toLowerCase()))];
 	const services = unique(gateways.flatMap((gateway) => gateway.profile.services));
 	const optional = unique(
@@ -54,10 +59,12 @@ export function bleDetector(
 		});
 
 	return {
+		/** Disconnects from the device that was chosen last. */
 		release() {
 			if (lastPickedGatt?.connected) lastPickedGatt.disconnect();
 			lastPickedGatt = null;
 		},
+		/** Opens the browser's list of Bluetooth devices and looks what the chosen one can do. */
 		async pick(): Promise<Result<DetectedDevice>> {
 			const api = bluetooth();
 			if (!api) return err(UNSUPPORTED);

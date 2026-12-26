@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Notes which programs of others end up in the app, so that none misses its license.
+ */
+
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -41,6 +45,9 @@ export function bundledPackages() {
 	return {
 		name: 'tmw:bundled-packages',
 		apply: 'build',
+		/**
+		 * Called by the build when the files are ready: notes which outside packages ended up in them.
+		 */
 		generateBundle(_, bundle) {
 			if (this.environment?.config.consumer === 'server') return;
 			for (const chunk of Object.values(bundle)) {

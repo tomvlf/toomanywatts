@@ -37,6 +37,7 @@
 	import { monthOf } from '$lib/contexts/coaching/ui/month-grid';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { readPlan, type TodayPlan } from '../today';
+	import { onNewDay } from '../new-day';
 
 	/**
 	 * The calendar page. /calendar opens this month with today chosen, ?day= that day and its
@@ -47,16 +48,23 @@
 
 	// The address, read once: a shallow replace must not reopen the page.
 	const params = page.url.searchParams;
+	/** Whether a text is a real date. */
 	const isDay = (value: string | null): value is string =>
 		value != null &&
 		/^\d{4}-\d{2}-\d{2}$/.test(value) &&
 		!Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+	/** Whether a text is a real month. */
 	const isMonth = (value: string | null): value is string =>
 		value != null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+	/** The day in the address. */
 	const askedDay = params.get('day');
+	/** The week in the address, from old links. */
 	const askedWeek = params.get('week');
+	/** The day the page opens with; null when none was asked for. */
 	const initialDay = isDay(askedDay) ? askedDay : isDay(askedWeek) ? askedWeek : null;
+	/** The month in the address. */
 	const askedMonth = params.get('month');
+	/** The month the page opens with; null when none was asked for. */
 	const initialMonth = isMonth(askedMonth)
 		? askedMonth
 		: initialDay != null
@@ -67,36 +75,57 @@
 	let month = $state<string | null>(initialMonth);
 	/** The month the newest load is for; the old month stays on screen until it arrives. */
 	let requested = $state<string | null>(initialMonth);
+	/** The chosen day. */
 	let chosen = $state<string | null>(initialDay);
+	/** The plan and the activities of the shown weeks. */
 	let calendar = $state<PlanCalendarDto | null>(null);
+	/** Why the calendar could not be read, in words. */
 	let loadError = $state<string | null>(null);
+	/** The coach's advice for today. */
 	let todayRead = $state<Result<TodayPlan> | null>(null);
+	/** Whether an Intervals.icu account is connected. */
 	let connected = $state(false);
+	/** Whether there is a connection to the internet. */
 	let online = $state(globalThis.navigator?.onLine !== false);
 	/** When the Intervals.icu copy on this device was fetched; null when there is none. */
 	let intervalsFetchedAt = $state<number | null>(null);
+	/** The workouts that were planned in Intervals.icu. */
 	let elsewhere = $state<readonly ElsewhereItem[]>([]);
 	/** Whether nothing was ever recorded; read only when the shown month is empty and planless. */
 	let activitiesEmpty = $state<boolean | null>(null);
+	/** Why the recorder could not be opened, in words. */
 	let launchError = $state('');
 	// Changing the plan: one save at a time, its message, and the sheets that ask for it.
 	let saving = $state(false);
+	/** What was changed, with a way to undo it. */
 	let message = $state<{ text: string; undo: AthleteChange | null } | null>(null);
+	/** Why a change could not be saved, in words. */
 	let changeError = $state<string | null>(null);
+	/** Whether the choice of another day is open. */
 	let moveOpen = $state(false);
+	/** The title above that choice. */
 	let moveTitle = $state('');
+	/** The days to choose from. */
 	let moveDaysView = $state<readonly MoveDayView[] | null>(null);
+	/** The workout that is being moved. */
 	let moveSessionId = $state<string | null>(null);
+	/** Whether the list of workouts to add is open. */
 	let addOpen = $state(false);
+	/** The day to add a workout to. */
 	let addDay = $state('');
+	/** The workouts to choose from. */
 	let addRows = $state<readonly QuickWorkout[] | null>(null);
 	/** The bars that changed, named for one view transition only. */
 	let glide = $state<readonly string[]>([]);
+	/** The day that must get the keyboard, for example after a move. */
 	let focusRequest = $state<{ day: string; n: number } | null>(null);
+	/** Counts those requests, so the same day can be asked for twice. */
 	let focusSeq = 0;
 	/** A drag or our own save defers the bus's redraws; they read again when it ends. */
 	let dragging = $state(false);
+	/** True while a change is being saved. */
 	let applying = $state(false);
+	/** Whether to read again when the drag or the save ends. */
 	let pendingReload = $state(false);
 
 	/** The shown month's grid: the Monday of its first day to the Sunday after its last. */
@@ -109,13 +138,17 @@
 		return [from, shiftDay(start, 6)] as const;
 	};
 
+	/** The weeks of the month. */
 	const weeks = $derived<readonly CalendarWeekView[]>(
 		calendar && month ? calendarMonth({ calendar, month, elsewhere }) : []
 	);
+	/** Today, as the plan counts it. */
 	const today = $derived(calendar?.today ?? null);
+	/** The goal and its day; null without one. */
 	const goal = $derived(
 		calendar?.goal ? { name: calendar.goal.name, date: calendar.goal.date } : null
 	);
+	/** The unique name of the plan; null without a plan. */
 	const planId = $derived(calendar?.planId ?? null);
 	/** Today is past the goal day: the page behaves as without a plan, bars kept. */
 	const planOver = $derived(goal != null && today != null && today > goal.date);
@@ -127,9 +160,11 @@
 			chosen >= calendar.firstDay &&
 			chosen <= calendar.lastDay
 	);
+	/** Everything on the chosen day. */
 	const chosenDay = $derived(
 		weeks.flatMap((week) => week.days).find((day) => day.date === chosen) ?? null
 	);
+	/** Whether the month holds nothing. */
 	const monthEmpty = $derived(
 		weeks.length > 0 &&
 			weeks
@@ -144,9 +179,13 @@
 
 	// The coach's offer for today: Start, the note, or the error that hides Start.
 	const coachDay = $derived(todayRead?.ok === true ? todayRead.value.day : null);
+	/** What the coach advises for today. */
 	const decision = $derived(coachDay?.overview.decision ?? null);
+	/** The coach's words for today. */
 	const note = $derived(todayRead?.ok === true ? todayRead.value.note : null);
+	/** Whether the coach offers a workout today. */
 	const coachOffers = $derived(decision?.session != null);
+	/** Why the coach's offer could not be read, in words. */
 	const decisionError = $derived(
 		todayRead != null && !todayRead.ok
 			? `Couldn't read the coach's offer for today. ${todayRead.error}`
@@ -159,10 +198,13 @@
 		if (!chosenDay.items.some((item) => item.session?.id === offered.session?.id)) return null;
 		return { planId: offered.planId, sessionId: offered.session.id };
 	});
+	/** The messages above the calendar. */
 	const notice = $derived([decisionError, launchError].filter(Boolean).join(' ') || null);
 
+	/** Reads a planned workout. */
 	const workout = plannedWorkoutReader();
 
+	/** Puts the shown month or day in the address. */
 	function writeAddress() {
 		if (month == null) return;
 		const query = chosen != null && monthOf(chosen) === month ? `day=${chosen}` : `month=${month}`;
@@ -202,8 +244,10 @@
 		return (await integrations()).refreshPlanned();
 	}
 
+	/** Reads the calendar. */
 	async function load() {
 		let target = requested;
+		/** Whether this is still the newest question. */
 		const mine = () => target === requested;
 		try {
 			const app = await application();
@@ -240,6 +284,7 @@
 		}
 	}
 
+	/** Reads the coach's advice for today. */
 	async function readToday() {
 		try {
 			todayRead = await readPlan(await application());
@@ -252,9 +297,11 @@
 		setBleed(true);
 		void load();
 		void readToday();
+		/** Notes whether there is an internet connection. */
 		const update = () => (online = navigator.onLine);
 		window.addEventListener('online', update);
 		window.addEventListener('offline', update);
+		/** Reads again after something changed. */
 		const changed = () => {
 			// No redraw during a drag or our own save; read again when it ends.
 			if (dragging || applying) {
@@ -272,6 +319,11 @@
 			changed();
 		};
 		const stops = [
+			onNewDay(() => {
+				// The chosen day follows only when it was today.
+				if (chosen === today) chosen = null;
+				changed();
+			}),
 			bus.on('SessionSaved', changed),
 			bus.on('SessionReviewed', changed),
 			bus.on('AnalysisQueueDrained', changed),
@@ -303,6 +355,7 @@
 		})();
 	});
 
+	/** Chooses a day. */
 	function onpick(day: string) {
 		chosen = day;
 		focusRequest = null;
@@ -311,18 +364,22 @@
 			void load();
 		} else writeAddress();
 	}
+	/** Shows another month. */
 	function onmonth(target: string) {
 		if (target === month) return;
 		requested = target;
 		void load();
 	}
+	/** Goes to today. */
 	function ontoday() {
 		if (today == null) return;
 		onpick(today);
 	}
+	/** Goes to the day of the goal. */
 	function ongoal() {
 		if (goal != null) onpick(goal.date);
 	}
+	/** Opens the recorder with today's workout. */
 	async function onstart() {
 		const current = start;
 		if (!current) return;
@@ -435,6 +492,7 @@
 		}
 	}
 
+	/** Opens the choice of another day for a workout. */
 	async function onmove(item: CalendarItem) {
 		if (!item.session || planId == null || saving) return;
 		moveSessionId = item.session.id;
@@ -457,6 +515,7 @@
 		}
 	}
 
+	/** Moves the workout to the chosen day. */
 	async function onmoveto(day: string) {
 		const sessionId = moveSessionId;
 		moveOpen = false;
@@ -464,6 +523,7 @@
 		await apply({ kind: 'move', sessionId, to: day }, moveWords(day), day);
 	}
 
+	/** Skips a workout. */
 	async function onskip(item: CalendarItem) {
 		if (!item.session) return;
 		const name = item.name;
@@ -473,6 +533,7 @@
 		}));
 	}
 
+	/** Brings a skipped workout back. */
 	async function onrestore(item: CalendarItem) {
 		if (!item.session) return;
 		const name = item.name;
@@ -482,6 +543,7 @@
 		}));
 	}
 
+	/** Takes a workout out of the plan. */
 	async function onremove(item: CalendarItem) {
 		if (!item.session) return;
 		const name = item.name;
@@ -491,6 +553,7 @@
 		}));
 	}
 
+	/** Opens the list of workouts to add. */
 	async function onadd() {
 		if (chosen == null || planId == null || saving) return;
 		addDay = chosen;
@@ -512,6 +575,7 @@
 		}
 	}
 
+	/** Adds the chosen workout. */
 	async function onaddpick(row: QuickWorkout) {
 		const day = addDay;
 		addOpen = false;
@@ -553,6 +617,7 @@
 		}
 	}
 
+	/** Undoes the last change. */
 	async function onundo() {
 		const undo = message?.undo;
 		if (!undo) return;
@@ -594,6 +659,7 @@
 		// measure a page that is still moving.
 		canStart: () => !document.documentElement.classList.contains('cal-glide')
 	};
+	/** The rules for dragging; null when there is nothing to drag. */
 	const drag = $derived(planId != null && !planOver && today != null ? dragHandlers : null);
 </script>
 

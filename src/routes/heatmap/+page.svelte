@@ -5,6 +5,7 @@
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import HeatmapPage from '$lib/contexts/analysis/ui/HeatmapPage.svelte';
 
+	/** The map pictures the athlete allowed in Settings; null when they are off. */
 	const tiles = basemapTiles();
 
 	onMount(() => {

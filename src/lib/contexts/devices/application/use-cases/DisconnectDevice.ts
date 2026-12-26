@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What happens when the rider disconnects a device.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import type { Protocol } from '../../domain/model';
 import type { DeviceDeps } from '../deps';

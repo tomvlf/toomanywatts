@@ -2,7 +2,6 @@
 import { formatNumber } from '$lib/shared-kernel/format';
 import { formatTime } from './labels';
 import {
-	activityMinutes,
 	type ActivityListItemDto,
 	type CalendarDay,
 	type Period
@@ -22,17 +21,23 @@ export type Measured = Readonly<{ sum: number | null; missing: number }>;
 
 /** Measured totals of a period; a total no activity measured stays null. */
 export type PeriodTotals = Readonly<{
+	/** How many activities there were. */
 	activities: number;
+	/** Distance, in metres. */
 	distanceM: Measured;
 	/** Time in seconds, from D2: moving time, else whole duration. */
 	movingSeconds: Measured;
+	/** Metres climbed. */
 	elevationGainM: Measured;
+	/** Training load. */
 	tss: Measured;
 }>;
 
 /** The totals of one kind of activity in a period, and its share of the time. */
 export type KindSummary = Readonly<{
+	/** The name of the kind. */
 	label: string;
+	/** Its totals. */
 	totals: PeriodTotals;
 	/** Share of the period's measured time, 0 to 1; null when the period has none. */
 	share: number | null;
@@ -40,6 +45,7 @@ export type KindSummary = Readonly<{
 
 /** The summary of any period: totals, active days and kinds. */
 export type PeriodSummary = Readonly<{
+	/** The totals. */
 	totals: PeriodTotals;
 	/** Days in the period that hold a counted activity. */
 	activeDays: ReadonlySet<CalendarDay>;
@@ -51,9 +57,11 @@ export type PeriodSummary = Readonly<{
 export type MonthSummary = Readonly<{
 	/** First day of the month, `YYYY-MM-01`. */
 	first: CalendarDay;
+	/** The totals of the month. */
 	totals: PeriodTotals;
 	/** One entry per calendar day of the month: true when it holds an activity. */
 	activeDays: readonly boolean[];
+	/** How many days had an activity. */
 	activeCount: number;
 	/** Kinds by time, then count, largest first. */
 	kinds: readonly KindSummary[];
@@ -61,21 +69,31 @@ export type MonthSummary = Readonly<{
 
 /** One year on the Activities page: totals and its months, newest first. */
 export type YearSummary = Readonly<{
+	/** The year. */
 	year: number;
+	/** The totals of the year. */
 	totals: PeriodTotals;
 	/** Newest month first; months after today's month are left out, so a future year has none. */
 	months: readonly MonthSummary[];
 }>;
 
+/** A sum that is still growing. */
 type Sum = { sum: number | null; missing: number };
+/** The totals while they are being added up. */
 type Running = {
+	/** How many activities there were. */
 	activities: number;
+	/** Distance, in metres. */
 	distanceM: Sum;
+	/** Seconds in motion. */
 	movingSeconds: Sum;
+	/** Metres climbed. */
 	elevationGainM: Sum;
+	/** Training load. */
 	tss: Sum;
 };
 
+/** Totals with nothing in them yet. */
 const empty = (): Running => ({
 	activities: 0,
 	distanceM: { sum: null, missing: 0 },
@@ -84,6 +102,7 @@ const empty = (): Running => ({
 	tss: { sum: null, missing: 0 }
 });
 
+/** Adds a value, or notes that it is missing. */
 function add(into: Sum, value: number | null) {
 	if (value === null || !Number.isFinite(value)) into.missing++;
 	else into.sum = (into.sum ?? 0) + value;
@@ -101,9 +120,9 @@ function addExpected(into: Sum, value: number | null, expected: boolean) {
 	}
 }
 
-/** Time in seconds from D2: moving time, else whole duration; null when neither was measured. */
+/** Time in seconds; null when it was not measured. */
 const timeSeconds = (item: ActivityListItemDto): number | null => {
-	const minutes = activityMinutes(item);
+	const minutes = item.durationMinutes;
 	return minutes === null ? null : minutes * 60;
 };
 
@@ -115,6 +134,7 @@ const timeSeconds = (item: ActivityListItemDto): number | null => {
 const expectsDistance = (item: ActivityListItemDto): boolean =>
 	(item.sport === 'ride' || item.sport === 'run') && item.kind !== 'indoor';
 
+/** Adds one activity to the totals. */
 function count(into: Running, item: ActivityListItemDto) {
 	into.activities++;
 	const expected = expectsDistance(item);
@@ -130,6 +150,7 @@ const byTimeThenCount = (a: KindSummary, b: KindSummary) =>
 	b.totals.activities - a.totals.activities ||
 	a.label.localeCompare(b.label);
 
+/** The kinds with their share of the time. */
 const toKindSummaries = (kinds: ReadonlyMap<string, Running>, time: number | null): KindSummary[] =>
 	[...kinds]
 		.map(([label, kindTotals]) => ({
@@ -139,7 +160,9 @@ const toKindSummaries = (kinds: ReadonlyMap<string, Running>, time: number | nul
 		}))
 		.sort(byTimeThenCount);
 
+/** How many days a month has. */
 const daysIn = (year: number, month: number) => new Date(year, month, 0).getDate();
+/** A number with two digits. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -214,6 +237,7 @@ export function yearSummary(
 	return { year, totals: total, months: summaries };
 }
 
+/** A whole number in the app's way of writing. */
 const whole = (value: number) => formatNumber(value);
 
 /** Whole kilometres, or `--` when no activity measured distance. */

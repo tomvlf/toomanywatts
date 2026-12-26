@@ -14,6 +14,7 @@ export type Timeline = Readonly<{
 	total: readonly number[];
 }>;
 
+/** The number of a month, counted from the year 0. */
 export const monthOf = (date: Date): number => date.getFullYear() * 12 + date.getMonth();
 
 /**
@@ -51,6 +52,7 @@ export function monthsAt(
 	const { firstMonth, months } = overview;
 	if (!timeline || firstMonth === null) return { known: months, shown: months + 1 };
 	const month = timeline.first + index - firstMonth;
+	/** Keeps a month within the time shown. */
 	const within = (at: number) => Math.min(months, Math.max(0, at));
 	const isLast = index >= timeline.gain.length - 1;
 	return { known: within(month), shown: isLast ? months + 1 : within(month + 1) };
@@ -61,8 +63,10 @@ export type Bar = Readonly<{ at: number; months: number; height: number }>;
 /** Past this many months a bar is a quarter of a year, so it stays wide enough to see. */
 const MONTH_BARS = 60;
 
+/** The bars, each as high as its new kilometres. */
 export function barsOf(timeline: Timeline): Bar[] {
 	const group = timeline.gain.length > MONTH_BARS ? 3 : 1;
+	/** The bars while they are being made. */
 	const bars: { at: number; months: number; km: number }[] = [];
 	timeline.gain.forEach((km, i) => {
 		const bar = bars.at(-1);
@@ -98,6 +102,7 @@ export function yearsOf(timeline: Timeline, width: number): { year: number; left
 export const playDelay = (months: number): number =>
 	Math.max(80, Math.min(260, 10_000 / Math.max(1, months)));
 
+/** A month in words, such as "Dec 2026". */
 export const monthName = (month: number): string =>
 	formatDate(new Date(Math.floor(month / 12), month % 12, 1).getTime(), 'monthYear');
 

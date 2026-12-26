@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The arithmetic of training load: how much a ride or run asked of the body, from its power, pace
+ * or heart rate. Every page and the coach use these same functions, so they always agree. The
+ * published sources are in docs/coach-evidence.md. "1 Hz" means one reading per second.
+ */
+
 /** One measured or prescribed value at a millisecond offset; null means unknown, never zero. */
 export type TimedValue = Readonly<{ at: number; value: number | null }>;
 
@@ -129,6 +135,7 @@ export function heartRateStress(
 	range: HeartRange
 ): number | null {
 	if (!reserveFits(threshold, range)) return null;
+	/** How heavily one heart rate counts; high heart rates count much more. */
 	const weight = (hr: number) => {
 		const share = (hr - range.resting) / (range.max - range.resting);
 		const reserve = Math.min(1, Math.max(0, share));

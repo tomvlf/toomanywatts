@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores imported activities and refuses those that are already here.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
@@ -25,6 +29,7 @@ export function importedActivityStore(
 	encodeTrack: (track: Track) => TrackRow
 ): ImportedActivityStore {
 	return {
+		/** The start and sport of every stored activity, to spot duplicates. */
 		async identities() {
 			try {
 				return await withTrainingDB(async (db) => {
@@ -66,6 +71,7 @@ export function importedActivityStore(
 				return storageError('Reading stored activities', error);
 			}
 		},
+		/** Fills in details that were missing when an activity was imported earlier. */
 		async completeEarlier(details) {
 			if (!details.length) return ok(0);
 			const found = new Map(
@@ -103,6 +109,7 @@ export function importedActivityStore(
 				return storageError('Adding activity titles and kinds', error);
 			}
 		},
+		/** Stores a group of activities: all or none. */
 		async saveAll(bundles) {
 			if (!bundles.length) return ok(undefined);
 			try {

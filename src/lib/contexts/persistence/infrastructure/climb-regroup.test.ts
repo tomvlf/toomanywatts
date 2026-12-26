@@ -60,7 +60,7 @@ it('clears climbs linked to whole-ride segments so every track is analyzed again
 		state: 'done',
 		version: ANALYSIS_VERSION
 	});
-	await db.put('analysis.segments', { id: 'route', points: [], lengthM: 5_000, rides: [] });
+	await db.put('analysis.segments', { id: 'route' });
 	// What the old analysis stored: a climb carrying its ride's whole-route segment link.
 	await db.put('analysis.climbs', {
 		id: 'track-1:10-90',
@@ -86,7 +86,10 @@ it('clears climbs linked to whole-ride segments so every track is analyzed again
 	await withTrainingDB(async (current) => {
 		expect(current.version).toBeGreaterThanOrEqual(21);
 		expect(await current.getAll('analysis.climbs')).toEqual([]);
-		expect(await current.getAll('analysis.segments')).toEqual([]);
+		// The segments themselves are gone: no page ever showed them.
+		expect([...current.objectStoreNames]).not.toContain('analysis.segments');
+		// Only derived rows were cleared: no checkpoint of the whole history.
+		expect(await current.getAll('persistence.snapshots')).toEqual([]);
 		expect(await current.getAll('analysis.jobs')).toEqual([performanceDone]);
 		expect(await current.get(migrationsStore, 'analysis-009.ts')).toEqual({
 			name: 'analysis-009.ts',

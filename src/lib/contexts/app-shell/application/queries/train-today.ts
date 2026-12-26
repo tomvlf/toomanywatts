@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "is there a session to start today?" for the Train button.
+ */
+
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { hours } from '$lib/shared-kernel/format';
 import type { ID } from '$lib/shared-kernel/types';

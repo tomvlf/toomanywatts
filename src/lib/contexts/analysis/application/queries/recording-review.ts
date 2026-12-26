@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the main numbers of one activity.
+ */
+
+import { describeError } from './stored-activity';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingReviewDto } from '../dto';
 
@@ -22,7 +28,7 @@ export const readRecordingForCoaching =
 				id,
 				...(recording.sport !== undefined && { sport: recording.sport }),
 				...(recording.loadMethod && { loadMethod: recording.loadMethod }),
-				durationMinutes: recording.durationMinutes ?? null,
+				durationMinutes: trainedMinutes(recording),
 				tss: recording.tss ?? null,
 				plannedSessionId: recording.plannedSessionId ?? null
 			});
@@ -30,8 +36,3 @@ export const readRecordingForCoaching =
 			return err(`Cannot read analysis recording ${id}: ${describeError(error)}`);
 		}
 	};
-
-/** Preserve the repository's reason when reporting a failed post-save lookup. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
-}

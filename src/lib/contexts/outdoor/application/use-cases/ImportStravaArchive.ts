@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Imports activities from a Strava archive or a single file. It works in small batches, so even ten
+ * years of rides fit in a phone's memory.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
@@ -15,18 +20,26 @@ import '../../domain/events';
  * file's title and kind come from its source (an Intervals.icu activity) and win over its own.
  */
 export type ImportSource =
-	| Readonly<{ zip: Uint8Array }>
+	/** An archive with many activities. */
+	| Readonly<{ zip: Blob }>
 	| Readonly<{
+			/** One activity file. */
 			file: { name: string; bytes: Uint8Array; title?: string; kind?: ActivityKind };
 	  }>;
 
 /** Honest import outcome; every refused entry keeps its filename and reason. */
 export type ImportSummary = {
+	/** How many were stored. */
 	imported: number;
 	/** Stored before, detected by (startedAt, sport); a subset of the skipped count. */
 	duplicates: number;
+	/** How many were left out, duplicates included. */
 	skipped: number;
+	/** How many could not be read or stored. */
 	failed: number;
+	/** How many of the failed ones were readable but could not be stored; none when absent. */
+	unsaved?: number;
+	/** Why, one line per activity. */
 	reasons: readonly { filename: string | null; reason: string }[];
 };
 
@@ -60,23 +73,45 @@ function fromSource(
 
 /** A stored activity's 20-minute best (null without one), reported with ImportFinished. */
 type ImportedEffort = {
+	/** The stored activity. */
 	recordingId: ID;
+	/** Its sport. */
 	sport: ImportedActivity['sport'];
+	/** Its start, in Unix milliseconds. */
 	startedAt: number;
+	/** The best average power over 20 minutes. */
 	twentyMinuteWatts: number | null;
 };
 
 /** One entry's outcome in manifest order; a stored-ready one is filled in once saved. */
 type Outcome =
+	/** It was stored. */
 	| { kind: 'imported'; track?: ID; effort?: ImportedEffort }
+	/** It was not, with the reason. */
 	| { kind: 'duplicate' | 'skipped' | 'failed'; filename: string | null; reason: string };
 
+/** What an import needs. */
 type ImportDeps = Readonly<{
+	/** Reads the files. */
 	importer: StravaImporter;
+	/** Stores the activities. */
 	store: ImportedActivityStore;
+	/** Announces the progress. */
 	bus: EventBus;
+	/** Makes a new unique name. */
 	newId: () => ID;
 }>;
+
+/** What makes an activity the same one: its sport and the second it started. */
+const identityOf = (startedAt: number, sport: ImportedActivity['sport']) =>
+	`${Math.floor(startedAt / 1000)}:${sportId(sport)}`;
+
+/**
+ * Whether the activity is known already. A file from another service keeps whole seconds where
+ * this app keeps milliseconds, so a start one second away is the same activity.
+ */
+const isStored = (seen: ReadonlySet<string>, { startedAt, sport }: ImportedActivity) =>
+	[-1000, 0, 1000].some((off) => seen.has(identityOf(startedAt + off, sport)));
 
 /**
  * One import run over one or more sources, announced once: ImportStarted when the first
@@ -95,7 +130,7 @@ export type ImportSession = Readonly<{
 /**
  * Open an import run. Every entry is decoded off the main thread and arrives in batches;
  * each batch is normalized to Recordings with their optional Tracks, checked against the
- * stored (startedAt, sport) identities and committed in one transaction, then released
+ * stored starts and sports and committed in one transaction, then released
  * before the next batch is decoded further. Memory therefore stays flat however large the
  * archive is. A batch that cannot be committed is retried one activity at a time, so a
  * single bad entry fails alone with its reason. Refused entries are counted and reported,
@@ -107,7 +142,7 @@ export const OpenImportSession = (deps: ImportDeps) => async (): Promise<Result<
 	// across every source of the run.
 	const identities = await deps.store.identities();
 	if (!identities.ok) return identities;
-	const seen = new Set(identities.value.map((row) => `${row.startedAt}:${sportId(row.sport)}`));
+	const seen = new Set(identities.value.map((row) => identityOf(row.startedAt, row.sport)));
 	const run = { imported: 0, duplicates: 0, skipped: 0, failed: 0, done: 0, total: 0 };
 	const efforts: ImportedEffort[] = [];
 	let started = false;
@@ -132,6 +167,7 @@ export const OpenImportSession = (deps: ImportDeps) => async (): Promise<Result<
 					run.failed += summary.failed;
 				}
 			}),
+		/** Ends the import and tells the rest of the app the totals. */
 		close() {
 			if (closed || !started) return;
 			closed = true;
@@ -158,13 +194,19 @@ export const ImportStravaArchive = (deps: ImportDeps) => {
 	};
 };
 
+/** What the run wants to hear about each source. */
 type SessionHooks = Readonly<{
 	/** Storing began for this source with this many entries. */
 	begin(total: number): void;
+	/** So many entries are finished. */
 	progress(count: { done: number }): void;
+	/** The source is finished, with this result. */
 	counted(summary: ImportSummary): void;
 }>;
 
+/**
+ * Import one source: check each activity against what is stored, store it and count what happened.
+ */
 async function importSource(
 	deps: ImportDeps,
 	source: ImportSource,
@@ -176,10 +218,13 @@ async function importSource(
 	let duplicates = 0;
 	let skipped = 0;
 	let failed = 0;
+	let unsaved = 0;
 	let total: number | null = null;
+	/** Why activities were not stored. */
 	const reasons: { filename: string | null; reason: string }[] = [];
 	/** Titles and kinds for activities stored before without them, such as by an older version. */
 	const earlier: EarlierDetails[] = [];
+	/** Announce once how many entries there are. */
 	const begin = (count: number) => {
 		if (total !== null) return;
 		total = count;
@@ -196,9 +241,11 @@ async function importSource(
 		return alone;
 	};
 
+	/** Store one batch, and note the outcome of each entry. */
 	const store = async (entries: readonly ImportEntry[], count: number) => {
 		begin(count);
 		const outcomes: Outcome[] = [];
+		/** New activities of this batch that still have to be stored. */
 		const pending: { at: number; identity: string; filename: string; bundle: ImportedBundle }[] =
 			[];
 		for (const entry of entries) {
@@ -207,8 +254,8 @@ async function importSource(
 				continue;
 			}
 			const { activity } = entry;
-			const identity = `${activity.startedAt}:${sportId(activity.sport)}`;
-			if (seen.has(identity)) {
+			const identity = identityOf(activity.startedAt, activity.sport);
+			if (isStored(seen, activity)) {
 				if (activity.name || activity.kind)
 					earlier.push({
 						startedAt: activity.startedAt,
@@ -260,6 +307,7 @@ async function importSource(
 			if (result.ok) continue;
 			// Not stored: a later copy of the same activity may still be imported.
 			seen.delete(identity);
+			unsaved++;
 			outcomes[at] = { kind: 'failed', filename, reason: result.error };
 		}
 		for (const outcome of outcomes) {
@@ -297,7 +345,14 @@ async function importSource(
 				reason: `Titles and kinds of activities imported before could not be added: ${completed.error}`
 			});
 	}
-	const summary = { imported, duplicates, skipped, failed, reasons };
+	const summary = {
+		imported,
+		duplicates,
+		skipped,
+		failed,
+		...(unsaved && { unsaved }),
+		reasons
+	};
 	hooks.counted(summary);
 	if (!decoded.ok) {
 		if (total === null) return decoded;

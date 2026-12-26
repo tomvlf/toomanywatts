@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds the climbs in a ride by looking at its heights.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { haversineMetres } from '$lib/shared-kernel/distance';
@@ -45,7 +49,9 @@ export type ClimbOptions = Readonly<{
 	 * (11 m in a real climb), and the climb stays whole.
 	 */
 	resetStopMs: number;
+	/** A jump in height of at least this many metres is a fault. */
 	resetStepM: number;
+	/** A jump steeper than this many percent is a fault. */
 	resetGrade: number;
 	/** Gain and length floors of a faint climb, as a share of `minGain` and `minLength`. */
 	faintShare: number;
@@ -76,9 +82,11 @@ export const MAX_PROFILE_SAMPLES = 5_000_000;
 export type Climb = Readonly<{
 	/** Inclusive start and end indexes in the original point stream, gaps included. */
 	start: number;
+	/** The last point of the climb. */
 	end: number;
 	/** Metres from the start of the uninterrupted span to the climb's ends. */
 	startM: number;
+	/** Metres from the start of the stretch to the top. */
 	endM: number;
 	/**
 	 * Just under the gain or length floor. Altitude noise puts a hill near a floor above it
@@ -88,18 +96,25 @@ export type Climb = Readonly<{
 	faint: boolean;
 }> &
 	Readonly<{
+		/** Its length, in metres. */
 		lengthM: number;
 		/** Cumulative metres up and down inside the climb; `net` is the rise between its ends. */
 		gain: number;
+		/** Metres down inside the climb. */
 		loss: number;
+		/** The difference in height between foot and top. */
 		net: number;
 		/** Percent, positive uphill. */
 		avgGrade: number;
+		/** The steepest 100 metres; null when the climb is shorter. */
 		steepest100: SteepestWindow | null;
+		/** The steepest 500 metres; null when the climb is shorter. */
 		steepest500: SteepestWindow | null;
+		/** The steepest 1,000 metres; null when the climb is shorter. */
 		steepest1000: SteepestWindow | null;
 		/** FIETS index: net rise squared over ten times the length in metres. */
 		fiets: number;
+		/** How heavy it is. */
 		category: ClimbCategory;
 	}>;
 
@@ -113,6 +128,7 @@ function elevationSpans(
 	points: readonly (TerrainPoint | null)[],
 	options: ClimbOptions
 ): { start: number; end: number }[] {
+	/** True when the track must be cut here: a gap, or a jump in height after a stop. */
 	const splits = (last: TerrainPoint, point: TerrainPoint, adjacent: boolean): boolean => {
 		const stopMs = (point.at ?? NaN) - (last.at ?? NaN);
 		const stepM = Math.abs((point.elevation ?? 0) - (last.elevation ?? 0));
@@ -142,6 +158,7 @@ function elevationSpans(
 /** Distance-ordered raw points of one span, keeping each survivor's original index. */
 type RawProfile = { dist: number[]; ele: number[]; index: number[]; total: number };
 
+/** Collects the distance and height of every usable point. */
 function buildRawProfile(
 	points: readonly (TerrainPoint | null)[],
 	start: number,
@@ -264,6 +281,7 @@ function turningPoints(ele: ArrayLike<number>, tol: number): number[] {
 	return clean;
 }
 
+/** A stretch that goes up, from one point to another. */
 type Leg = { i0: number; i1: number };
 
 /** Rising legs between consecutive turning points of the smoothed profile. */
@@ -422,6 +440,7 @@ export function detectClimbs(
 		if (count > MAX_PROFILE_SAMPLES) return err('This track span is too long to analyze.');
 		const { dist, ele } = resample(raw, options.step, count);
 		const smoothed = smooth(ele, options.smoothM, options.step);
+		/** The length, metres climbed and steepness of one rising part. */
 		const measure = (leg: Leg) => climbStatistics(dist, smoothed, leg.i0, leg.i1, options.step);
 		const legs = mergeLegs(
 			smoothed,

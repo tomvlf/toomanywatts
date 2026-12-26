@@ -17,13 +17,17 @@
 		action,
 		control
 	}: {
+		/** The picture on the card. */
 		icon: SettingIconName;
+		/** The name on the card. */
 		title: string;
 		/** The id of the panel the card opens. */
 		panel: string;
+		/** What the card says about its state. */
 		state: CardState;
 		/** The verb shown on the card. */
 		action?: string;
+		/** A switch on the card itself. */
 		control?: Snippet;
 	} = $props();
 </script>
@@ -56,6 +60,7 @@
 	}
 	a {
 		flex: 1;
+		flex-wrap: wrap;
 		align-self: stretch;
 		gap: 0.8rem;
 		min-width: 0;
@@ -72,7 +77,7 @@
 		text-decoration: underline;
 	}
 	.what {
-		flex: 1;
+		flex: 1 1 7rem;
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}

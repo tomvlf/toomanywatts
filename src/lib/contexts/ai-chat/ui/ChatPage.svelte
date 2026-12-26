@@ -1,11 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The chat page.
+-->
 <script lang="ts" module>
 	/** Why there is no box to type in; null when there is. */
 	export type Blocked = 'connect' | 'offline' | 'riding' | null;
 	/** A question to start with, about something of the athlete or about nothing in particular. */
 	export type Starter = Readonly<{
+		/** The drawing beside it. */
 		icon: 'calendar' | 'flag' | 'food' | 'legs' | 'ride' | 'up';
+		/** The question. */
 		text: string;
+		/** What it is about; missing when it is about nothing in particular. */
 		thing?: Thing;
 	}>;
 </script>
@@ -37,11 +44,15 @@
 		made,
 		side
 	}: {
+		/** The chat on screen. */
 		session: ChatSession<P>;
 		/** Where the way back leads when the page was opened from outside the app. */
 		back: string;
+		/** Why the athlete cannot type now; null when they can. */
 		blocked: Blocked;
+		/** Questions to start with. */
 		starters: readonly Starter[];
+		/** What the athlete can attach. */
 		things: readonly Thing[];
 		/** Look again whether the connection is back. */
 		onretry: () => void;
@@ -55,14 +66,22 @@
 		side: Snippet<[open: P | null]>;
 	} = $props();
 
+	/** What is typed. */
 	let text = $state('');
+	/** Which panel is open; null when none is. */
 	let sheet = $state<'things' | 'earlier' | 'sent' | 'connect' | 'about' | null>(null);
+	/** The answer whose sent data is shown. */
 	let sentOf = $state.raw<Turn<P> | null>(null);
+	/** The earlier chats; null until they are read. */
 	let chats = $state.raw<readonly Conversation[] | null>(null);
+	/** The list of questions and answers. */
 	let thread = $state<HTMLElement>();
+	/** The text field. */
 	let box = $state<HTMLInputElement>();
 
+	/** The questions with their answers. */
 	const turns = $derived(session.turns);
+	/** The newest question. */
 	const last = $derived(turns.at(-1));
 	/** Chips above the box: about the thing that is attached, or what was not asked yet. */
 	const chips = $derived.by((): readonly Starter[] => {
@@ -80,11 +99,14 @@
 		return last.phase === 'done' ? [last.text, last.summary].filter(Boolean).join(' ') : '';
 	});
 
+	/** A word with a small first letter, to use it inside a sentence. */
 	const small = (word: string) => word.charAt(0).toLowerCase() + word.slice(1);
+	/** What the app is doing for the answer, in words. */
 	const reading = (turn: Turn<P>) => {
 		const now = turn.used.at(-1);
 		return now ? `Reading ${small(now.name)}` : 'Thinking';
 	};
+	/** What was used for the answer, in one line. */
 	function usedLine(used: readonly Sent[]): string {
 		const names = [...new Set(used.map((item) => item.name))];
 		if (!names.length) return 'What was sent';
@@ -109,6 +131,7 @@
 	// Leaving the page ends the answer: nothing runs on without anyone to read it.
 	$effect(() => () => session.stop());
 
+	/** Send the question, or stop the running answer. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (session.busy) return session.stop();
@@ -122,10 +145,12 @@
 		box?.focus({ preventScroll: true });
 		void session.send(starter.text, starter.thing ?? null);
 	}
+	/** Open the panel with the earlier chats. */
 	async function openEarlier() {
 		sheet = 'earlier';
 		chats = await session.earlier();
 	}
+	/** Delete an earlier chat. */
 	async function remove(chat: Conversation) {
 		if (await session.remove(chat.id)) chats = (chats ?? []).filter((item) => item.id !== chat.id);
 	}
@@ -738,11 +763,12 @@
 		color: var(--color-text);
 	}
 	.blocked {
+		flex-wrap: wrap;
 		gap: 0.75rem;
 		padding: 6px 6px 6px 1.25rem;
 	}
 	.blocked b {
-		flex: 1;
+		flex: 1 1 8rem;
 		font-weight: 650;
 		line-height: 1.2;
 	}

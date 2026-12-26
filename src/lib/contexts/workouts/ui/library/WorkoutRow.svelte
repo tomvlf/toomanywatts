@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+One row in a list of workouts.
+-->
 <script lang="ts">
 	import { hours } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
@@ -14,7 +18,9 @@
 		note,
 		large = false
 	}: { item: LibraryWorkoutDto; note?: string; large?: boolean } = $props();
+	/** The effort and the remark in words. */
 	const effort = $derived(`${effortLabel(item)}${note ? `, ${note}` : ''}`);
+	/** The length in words. */
 	const time = $derived(hours(item.minutes));
 </script>
 

@@ -92,9 +92,13 @@ export function resistivePower(
 	return ok(a * v * v * v + b * v * v + c * v);
 }
 
+/** First guess for the highest possible speed, in m/s; doubled until it is high enough. */
 const START_HIGH = 20;
+/** No speed above this, in m/s, is believed. */
 const MAX_SPEED = 200;
+/** Stop searching when the answer is known to this many m/s. */
 const TOLERANCE = 0.001;
+/** Never search longer than this many steps. */
 const MAX_STEPS = 64;
 
 /**
@@ -111,6 +115,7 @@ export function speedFromPower(watts: number, grade = 0, rider: RoadInput = {}):
 	// The bisection bounds rely on drag and bearing terms that grow with speed.
 	if (!(a > 0 && b > 0)) return err('The road model needs positive drag and bearing terms.');
 	const goal = model.value.efficiency * Math.max(0, watts);
+	/** The power needed at a speed `v`; the right speed is where it equals the goal. */
 	const f = (v: number) => ((a * v + b) * v + c) * v;
 	// With c below zero (a descent) f dips below zero first; start at its minimum.
 	const low0 = c < 0 ? (-2 * b + Math.sqrt(4 * b * b - 12 * a * c)) / (6 * a) : 0;

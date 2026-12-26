@@ -11,10 +11,8 @@ import {
 	formShare,
 	formStatus,
 	monthEnds,
-	shelfIndex,
 	showNumber,
-	trackScene,
-	whenLabel
+	trackScene
 } from './bottle';
 
 const DAY = 86_400_000;
@@ -35,8 +33,6 @@ function series(from: string, to: string, ctl = 50, tsb = 10): PmcPoint[] {
 	return days;
 }
 const iso = (d: PmcPoint) => new Date(d.day * DAY).toISOString().slice(0, 10);
-const monthName = (d: number) =>
-	new Date(d * DAY).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 
 describe('monthEnds', () => {
 	it('picks the last day of each month plus today, oldest first', () => {
@@ -66,21 +62,6 @@ describe('monthEnds', () => {
 
 	it('is empty without days', () => {
 		expect(monthEnds([], day('2026-01-01'))).toEqual([]);
-	});
-});
-
-describe('shelfIndex', () => {
-	it('picks the bottle under the pointer over its whole width', () => {
-		expect(shelfIndex(0, 1200, 12)).toBe(0);
-		expect(shelfIndex(99, 1200, 12)).toBe(0);
-		expect(shelfIndex(101, 1200, 12)).toBe(1);
-		expect(shelfIndex(1101, 1200, 12)).toBe(11);
-	});
-
-	it('stays on the shelf beyond its ends and without a measured width', () => {
-		expect(shelfIndex(-40, 1200, 12)).toBe(0);
-		expect(shelfIndex(1300, 1200, 12)).toBe(11);
-		expect(shelfIndex(10, 0, 12)).toBe(0);
 	});
 });
 
@@ -142,14 +123,7 @@ describe('bottle size and fill', () => {
 	});
 });
 
-describe('whenLabel and showNumber', () => {
-	it('names today, a month end, or the page without data', () => {
-		const today = day('2026-03-10');
-		expect(whenLabel(point('2026-03-10', 50, 0), today, monthName)).toBe('Today');
-		expect(whenLabel(point('2026-02-28', 50, 0), today, monthName)).toBe('End of February');
-		expect(whenLabel(null, today, monthName)).toBe('Athlete');
-	});
-
+describe('showNumber', () => {
 	it('shows -- for missing values and a true minus sign', () => {
 		expect(showNumber(null)).toBe('--');
 		expect(showNumber(undefined)).toBe('--');

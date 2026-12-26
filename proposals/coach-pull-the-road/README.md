@@ -463,13 +463,12 @@ which does not exist, so SVG filled it black — it now uses the poster palette 
 heading says "Today: hard ride" with the sport label, as `fill()` has it. Remaining known differences, accepted:
 the sage scheme's green accent where the prototype shots show plum (the app's default scheme, per the owner's
 design default); real fixture numbers where the prototype shows sample ones; the popup carries the sheet title
-("Week 7") above "Your week"; the card has no "Your week" button (the week popup opens from a tapped stop, and the
-wide panel is always visible); sheets do not close on a pull-down gesture.
+("Week 7") above "Your week". The card's week button, the swipe up on the card and pulling the week popup down were
+added on 2026-12-26; the other sheets do not close by pulling.
 
 **Open questions for the owner.**
 
-1. Card "Your week" button and pull-down-to-close on sheets: both are in the prototype, neither is built. Build
-   them, or accept the stop-tap and Escape/close-button paths?
+1. Answered 2026-12-26: the card's "Your week" button and pull-down-to-close are built.
 2. At 360 x 640 the app shell (top bar, page heading, tab bar) leaves about 290 px for `.coach`; with a tall Today
    card the bike sits just under the heading and stops behind the card need scrolling. A dev-mode
    "Offline support unavailable" notice (service worker absent on the dev server) makes it worse; production

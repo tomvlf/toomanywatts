@@ -11,16 +11,9 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    outputs:
-      specs: ${{ steps.specs.outputs.names }}
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      # The e2e job runs every spec file listed here, so a new one needs no change to CI.
-      - id: specs
-        run: |
-          names="$(printf '%s\n' e2e/*.spec.ts | jq -Rnc '[inputs | ltrimstr("e2e/") | rtrimstr(".spec.ts")]')"
-          echo "names=$names" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5
         with: {node-version: 22, cache: npm}
       - run: npm ci --ignore-scripts
@@ -30,7 +23,6 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
   unit:
-    needs: lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -39,7 +31,6 @@ jobs:
         with: {node-version: 22, cache: npm}
       - run: npm ci && npm run test:unit -- --coverage
   build:
-    needs: lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -50,26 +41,28 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: {name: dist, path: build/, include-hidden-files: true, if-no-files-found: error}
   e2e:
-    needs: lint
     runs-on: ubuntu-latest
     strategy:
-      # Each spec file reports its own result: one failing area must not cancel the others.
+      # Playwright divides all tests over the shards, so a new spec file needs no change to CI.
+      # GitHub runs 20 jobs at a time: these and the other jobs fit without a queue.
+      # One failing shard must not cancel the others.
       fail-fast: false
       matrix:
-        context: ${{ fromJSON(needs.lint.outputs.specs) }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
       - uses: actions/setup-node@v5
         with: {node-version: 22, cache: npm}
       - run: npm ci && npx playwright install --with-deps chromium --only-shell
-      - run: npm run test:e2e -- "e2e/$CTX.spec.ts"
+      - run: npm run test:e2e -- --shard="$SHARD/$SHARDS"
         env:
-          CTX: ${{ matrix.context }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-${{ matrix.context }}
+          name: test-results-e2e-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
   pwa:
@@ -91,7 +84,6 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
   container:
-    needs: lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

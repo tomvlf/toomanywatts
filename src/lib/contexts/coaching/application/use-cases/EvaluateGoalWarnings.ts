@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks a goal plan for risks. It only warns; it never changes the plan.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { GuardrailWarning } from '../../domain/goal-model';
 import type { GoalWarningAuditEntry } from '../../domain/model';
@@ -7,6 +11,7 @@ import { evaluateGoalWarnings } from '../../domain/services/goal-warnings';
 import { guardrailEvidenceFrom } from '../../domain/services/guardrails';
 import { planCalendar } from '../../domain/services/plan-day';
 
+/** Which plan to check, and why. */
 export type EvaluateGoalWarningsInput = Readonly<{
 	/** Omit to evaluate the newest saved plan. Legacy and absent plans return null. */
 	planId?: ID;
@@ -22,14 +27,21 @@ export type EvaluateGoalWarningsInput = Readonly<{
 	 * the original audit instead of appending an identical row.
 	 */
 	automatic?: boolean;
+	/** Why it was checked, in words. */
 	explanation?: string;
 }>;
 
+/** What came out of the check. */
 export type EvaluateGoalWarningsResult = Readonly<{
+	/** The plan. */
 	planId: ID;
+	/** The version of the plan that was checked. */
 	planRevision: number;
+	/** The entry in the coach's record. */
 	auditId: ID;
+	/** When, in Unix milliseconds. */
 	checkedAt: number;
+	/** The warnings. */
 	warnings: readonly GuardrailWarning[];
 	/** False when this evaluation was already present in the audit log. */
 	recorded: boolean;

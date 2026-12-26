@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the heatmap in the background, so the page stays smooth.
+ */
+
 import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -17,7 +21,9 @@ type DatedLines = TrackLines & Readonly<{ month: number | null }>;
  * corrupt line whole.
  */
 export async function buildHeatmapOverviewInWorker(input: {
+	/** The sport. */
 	sport: SportId;
+	/** The lines with their months. */
 	tracks: readonly DatedLines[];
 }): Promise<Result<HeatmapMaps>> {
 	let worker: Worker;
@@ -36,9 +42,11 @@ export async function buildHeatmapOverviewInWorker(input: {
 				resolve(err(event.message || 'The heatmap worker failed.'));
 			};
 			worker.onmessageerror = () => resolve(err('The heatmap worker returned unreadable data.'));
+			/** Sends a message to the worker. */
 			const send = (message: HeatmapOverviewRequest) => worker.postMessage(message);
 			let batch: { month: number | null; segments: readonly string[] }[] = [];
 			let fixes = 0;
+			/** Sends the tracks gathered so far. */
 			const flush = () => {
 				if (batch.length) send({ kind: 'overview-add', tracks: batch });
 				batch = [];

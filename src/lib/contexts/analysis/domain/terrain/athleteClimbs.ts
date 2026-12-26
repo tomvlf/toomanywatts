@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Climbs that the athlete gave a name.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { resampleByDistance } from './climbGroups';
@@ -14,6 +18,7 @@ import { climbGroupId, type StoredClimb } from './rows';
 export type AthleteNamedClimb = Readonly<{
 	/** `athlete:${groupId}`: one name per climb group. */
 	id: ID;
+	/** The name the athlete gave. */
 	name: string;
 	/** The climb group named; a later group merge may retire it, the path still matches. */
 	groupId: ID;

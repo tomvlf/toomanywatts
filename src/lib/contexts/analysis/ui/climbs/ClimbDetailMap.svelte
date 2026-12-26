@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The map of one climb, with its start and its top.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
@@ -14,12 +18,19 @@
 	 */
 	let { detail, tiles = null }: { detail: ClimbDetailDto; tiles?: TileLayerDto | null } = $props();
 
+	/** The part of the page that holds the map. */
 	let container: HTMLDivElement;
+	/** The map, once it is loaded. */
 	let map = $state<import('leaflet').Map | undefined>();
+	/** The program that shows maps, once it is loaded. */
 	let leaflet = $state<typeof import('leaflet') | undefined>();
+	/** The line and the two marks on the map. */
 	let climbLayers: import('leaflet').Layer[] = [];
+	/** Goes up when the colors change, so the climb is drawn again. */
 	let scheme = $state(0);
+	/** The map pictures from the internet, when the athlete allowed them. */
 	let tileLayer: import('leaflet').TileLayer | undefined;
+	/** Whether those pictures could not be loaded. */
 	let tilesFailed = $state(false);
 
 	/** Apply the app-shell tile choice only after Leaflet is loaded; failures stay textual. */
@@ -56,6 +67,7 @@
 			ink: '--color-text-strong',
 			surface: '--color-bg'
 		});
+		/** Makes one round mark. */
 		const marker = (at: [number, number], className: string, fill: string) =>
 			leaflet!.circleMarker(at, {
 				className,
@@ -101,7 +113,7 @@
 		<div
 			class="map"
 			bind:this={container}
-			role="img"
+			role="group"
 			aria-label="Map of the climb, its start and its top"
 		></div>
 		<p class="attribution" hidden={!tiles}>

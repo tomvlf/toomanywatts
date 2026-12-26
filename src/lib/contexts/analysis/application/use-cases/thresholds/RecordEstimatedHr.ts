@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves an estimated threshold heart rate after the athlete has accepted it.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -9,6 +13,7 @@ import '../../../domain/events';
 
 /** One reviewed threshold heart rate estimate the athlete chose to keep. */
 export type EstimatedHrInput = Readonly<{
+	/** The sport. */
 	sport: SportId;
 	/** UTC midnight from which the estimate applies. */
 	effectiveFrom: number;

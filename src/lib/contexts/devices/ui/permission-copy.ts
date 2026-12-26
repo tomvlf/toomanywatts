@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The words around the browser's question for permission.
+ */
+
 import type { Protocol } from '../application/dto';
 
 /**

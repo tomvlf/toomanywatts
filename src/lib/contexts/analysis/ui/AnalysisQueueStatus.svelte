@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Shows how many activities still have to be calculated, and lets the reader try failed ones again.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { bus } from '$lib/composition';
@@ -9,16 +13,24 @@
 		status,
 		retry
 	}: {
+		/** Reads how far the work is. */
 		status: () => Promise<Result<AnalysisStatus>>;
+		/** Starts the failed ones again. */
 		retry: () => Promise<Result<number>>;
 	} = $props();
 
+	/** How far the work is; null while it is read. */
 	let current = $state.raw<AnalysisStatus | null>(null);
+	/** How many are left; null while unknown. */
 	let remaining = $state<number | null>(null);
+	/** What went wrong while reading, in words. */
 	let loadError = $state('');
+	/** True while the work is started again; the button is then off. */
 	let retrying = $state(false);
+	/** What went wrong while starting again, in words. */
 	let retryError = $state('');
 
+	/** Reads how far the work is. */
 	async function load() {
 		const result = await status();
 		if (result.ok) {
@@ -28,6 +40,7 @@
 		} else loadError = `Couldn’t read the analysis status. ${result.error}`;
 	}
 
+	/** Starts the failed ones again. */
 	async function tryAgain() {
 		if (retrying) return;
 		retrying = true;

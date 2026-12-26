@@ -14,6 +14,7 @@ export type WorkoutShape =
 /** One flattened step: seconds, from % of threshold, to % of threshold, phase. */
 export type FlatStep = readonly [seconds: number, from: number, to: number, phase: string | null];
 
+/** One decimal. */
 const round = (value: number) => Math.round(value * 10) / 10;
 
 /**
@@ -57,6 +58,7 @@ export function flatten(workout: SwfWorkout): FlatStep[] {
 	return out;
 }
 
+/** Whether two steps are exactly alike. */
 const same = (a: FlatStep, b: FlatStep) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** Repeats folded together: a step, or [count, [steps]], once inside another at most. */
@@ -85,9 +87,11 @@ export function fold(
 	return out;
 }
 
+/** Whether an item is a repeated group rather than a single step. */
 const isSet = (item: FlatStep | [number, FlatStep[]]): item is [number, FlatStep[]] =>
 	Array.isArray(item[1]);
 
+/** Whether two items, groups included, are exactly alike. */
 const eqDeep = (a: FlatStep | [number, FlatStep[]], b: FlatStep | [number, FlatStep[]]) =>
 	JSON.stringify(a) === JSON.stringify(b);
 
@@ -101,6 +105,7 @@ const say = (long: number) => {
 			: `${s / 60} min`;
 };
 
+/** The average intensity of a step, in % of threshold. */
 const pct = (seg: FlatStep) => (seg[1] + seg[2]) / 2;
 
 /**
@@ -123,6 +128,7 @@ export function describeWorkout(
 		sweetspot: 84
 	};
 	const base = item.sport === 'run' ? 82 : 76;
+	/** The efforts at or above a percentage, with the rest after each. */
 	const find = (floor: number) => {
 		const efforts: { s: number; parts: FlatStep[]; rest: number }[] = [];
 		let open: { s: number; parts: FlatStep[]; rest: number } | null = null;
@@ -140,8 +146,10 @@ export function describeWorkout(
 		if (open) efforts.push(open);
 		return efforts;
 	};
+	/** The total seconds of these efforts. */
 	const sum = (list: { s: number }[]) => list.reduce((all, e) => all + e.s, 0);
 	let efforts = find(base);
+	/** True when an effort goes up and down, instead of staying level. */
 	const wavy = (e: { parts: FlatStep[] }) => {
 		if (e.parts.length < 4) return false;
 		let turns = 0;
@@ -197,6 +205,7 @@ export function describeWorkout(
 	sets.sort((a, b) => b.time - a.time);
 	const top = sets[0];
 	const lengths = sets.map((set) => set.s);
+	/** Names an effort by its length. */
 	const shape = (s: number): WorkoutShape =>
 		s >= 480 ? 'long' : s >= 170 ? 'mid' : s > 60 ? 'short' : 'burst';
 	if (top.time < hard * 0.55 && sets.length > 2) {

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What this part needs from the outside: storage, the screen and the roads to follow. Tests use
+ * simple stand-ins.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { CourseProfile, CourseSource } from './course-ride';
 import type { RideSession } from './model';
@@ -16,6 +21,7 @@ export interface RideSessionRepository {
 
 /** Find the session that produced a recording; null when none is stored (an import). */
 export interface RideSessionReader {
+	/** The ride that made this recording. */
 	forRecording(recordingId: ID): Promise<Result<RideSession | null>>;
 	/** Every stored session that ran this workout, in no particular order. */
 	withWorkout(workoutId: ID): Promise<Result<RideSession[]>>;
@@ -32,7 +38,9 @@ export interface RideSessionReader {
  * local erase clears it. Never chosen reads as null.
  */
 export interface CockpitChoiceStore {
+	/** The choice; null when never made. */
 	read(): Result<boolean | null>;
+	/** Save the choice. */
 	write(on: boolean): Result<void>;
 }
 
@@ -42,7 +50,9 @@ export interface CockpitChoiceStore {
  * as null.
  */
 export interface BikeWeightStore {
+	/** The weight; null when never set. */
 	read(): Result<number | null>;
+	/** Save the weight. */
 	write(kg: number): Result<void>;
 }
 
@@ -55,6 +65,7 @@ export type ScreenWakeHold = Readonly<{ release(): void }>;
  * reports a failure to do so instead of throwing.
  */
 export interface ScreenWakeGateway {
+	/** Keep the screen on, and tell when that stops working. */
 	hold(report: (message: string) => void): Promise<Result<ScreenWakeHold>>;
 }
 
@@ -67,18 +78,23 @@ export interface ScreenWakeGateway {
 export type RideCheckpoint<Sample = unknown, Point = unknown> = Readonly<{
 	/** `${sessionId}/${seq}`, seq zero-padded, so one key range reads a ride in order. */
 	id: string;
+	/** The ride it belongs to. */
 	sessionId: ID;
+	/** The number of the copy. */
 	seq: number;
 	/** When this slice was written, for the recovery prompt. */
 	savedAt: number;
+	/** The facts about the ride. */
 	session: RideSession;
 	/** When recording started: the saved activity's start time. */
 	started: number;
+	/** Whether it came from the simulator. */
 	simulated: boolean;
 	/** The calibration entered on the start form, applied when a recovered ride is saved. */
 	thresholds: Readonly<{ ftp?: number; paceSeconds?: number; hr?: number }>;
 	/** The samples and GPS points recorded since the previous slice. */
 	samples: readonly Sample[];
+	/** The GPS positions since the copy before. */
 	points: readonly Point[];
 }>;
 
@@ -89,8 +105,11 @@ export type RideCheckpoint<Sample = unknown, Point = unknown> = Readonly<{
 export interface RideCheckpointStore<Sample = unknown, Point = unknown> {
 	/** Add one slice; resolves after it is committed. */
 	append(checkpoint: RideCheckpoint<Sample, Point>): Promise<Result<void>>;
-	/** Every stored slice of every unsaved ride, ordered by ID. */
-	list(): Promise<Result<readonly RideCheckpoint<Sample, Point>[]>>;
+	/** Every readable slice of every unsaved ride, ordered by ID, and how many were unreadable. */
+	list(): Promise<
+		/** The copies, and how many could not be read. */
+		Result<Readonly<{ slices: readonly RideCheckpoint<Sample, Point>[]; unreadable: number }>>
+	>;
 	/** Drop every slice of one ride, after it was saved or deliberately discarded. */
 	forget(sessionId: ID): Promise<Result<void>>;
 }
@@ -100,18 +119,22 @@ export interface RideCheckpointStore<Sample = unknown, Point = unknown> {
  * a live ride for recovery. A claim lasts until released or the tab closes.
  */
 export interface LiveRides {
+	/** Say that this ride is running here; the answer ends it. */
 	claim(sessionId: ID): () => void;
+	/** The rides that are running in any tab. */
 	live(): Promise<Result<ReadonlySet<ID>>>;
 }
 
 /** Loads a course profile from where it is stored: a GPX route or one of the athlete's climbs. */
 export interface CourseProfiles {
+	/** Load one road. */
 	load(source: CourseSource): Promise<Result<CourseProfile>>;
 }
 
 /** In-memory CourseProfiles for use-case tests: unknown sources are refused, never invented. */
 export function memoryCourseProfiles(profiles: readonly CourseProfile[]): CourseProfiles {
 	return {
+		/** The height profile of a course the test prepared. */
 		async load(source) {
 			const found = profiles.find(
 				(profile) => profile.source.kind === source.kind && profile.source.id === source.id

@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Unpacks a downloaded activity file.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /** Files larger than this are refused before decompression, like the local import's cap. */
 export const MAX_FIT_BYTES = 64 * 1024 * 1024;
 
+/** Whether a file is compressed: such files start with these two bytes. */
 const gzipped = (bytes: Uint8Array) => bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 
 /**

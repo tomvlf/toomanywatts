@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects handlebar controllers with buttons, to shift or skip a step without touching the screen.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { capabilities } from '../../../domain/model';
 import { pressEdges } from '../../../domain/services/press-edges';
@@ -20,6 +24,7 @@ export const obcProfile: BleProfile = {
 	kind: 'controller',
 	services: [OBC.service],
 	capabilities: capabilities({}, {}),
+	/** Say which buttons the app uses, then listen for presses. */
 	async open(server, _emit, _clock, notice, press) {
 		const service = await server.getPrimaryService(OBC.service);
 		const buttons = await service.getCharacteristic(OBC.buttonState);
@@ -49,6 +54,7 @@ export const obcProfile: BleProfile = {
 			capabilities: this.capabilities,
 			control: {},
 			...(haptics && {
+				/** Make the controller vibrate. */
 				async haptic(pattern): Promise<Result<void>> {
 					try {
 						await write(haptics, encodeHaptic(pattern));

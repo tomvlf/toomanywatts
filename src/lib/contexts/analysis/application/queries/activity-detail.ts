@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Collects what the page of one activity shows.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import {
 	SPORTS,
@@ -7,6 +11,7 @@ import {
 	type SportDescriptor,
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import type { Recording } from '../../domain/model';
 import { recordedBetween, type RecordingSummary } from '../../domain/recording-summary';
@@ -41,16 +46,21 @@ export type {
  * only: the samples stay in their own store. Missing measurements stay null.
  */
 export type ActivityDetailDto = Readonly<{
+	/** The activity. */
 	recording: Recording;
 	/** Null when the registry no longer knows the stored sport; its ID is kept on the recording. */
 	sport: SportDescriptor | null;
 	/** Measured seconds; paused or missed ticks add none. */
 	activeSeconds: number | null;
+	/** Time spent at each power; null when unknown. */
 	powerBands: PowerBands | null;
 	/** Null with `notesError` when the threshold history could not be read. */
 	notes: CalculationNotes | null;
+	/** Why the notes are missing; null when they are there. */
 	notesError: string | null;
+	/** The activity before this one; null for the first. */
 	older: ActivityNeighbour | null;
+	/** The activity after this one; null for the last. */
 	newer: ActivityNeighbour | null;
 	/** The power curve beside the best of the 42 days before; null without a curve. */
 	curve: CurveRow[] | null;
@@ -103,7 +113,7 @@ export const readActivityDetail =
 		} catch (error) {
 			notesError = `Cannot read your threshold history: ${String(error)}`;
 		}
-		const minutes = recording.durationMinutes;
+		const minutes = trainedMinutes(recording);
 		return ok({
 			recording,
 			sport: known.ok ? known.value : null,
@@ -115,7 +125,8 @@ export const readActivityDetail =
 			curve: curveComparison(compared, recording),
 			rpeGuess: guessSessionRpe(
 				recording.tss ?? recording.performance?.tss,
-				minutes,
+				// The load counts every recorded second, so it is weighed against the whole duration.
+				recording.durationMinutes,
 				highZoneMinutes(recording)
 			)
 		});

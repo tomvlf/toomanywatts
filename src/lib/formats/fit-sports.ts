@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Which sports can be uploaded as a FIT file.
+ */
+
 import type { SportId } from '$lib/shared-kernel/sports';
 
 /**

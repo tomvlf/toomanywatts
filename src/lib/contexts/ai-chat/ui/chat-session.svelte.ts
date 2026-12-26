@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers the chat on screen and runs its questions.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import {
 	chatHistory,
@@ -16,7 +20,9 @@ import {
 
 /** Something of the athlete a question can be about; it is sent along with that question. */
 export type Thing = Readonly<{
+	/** The item that is sent. */
 	ref: AttachmentRef;
+	/** The drawing beside it. */
 	icon: 'ride' | 'workout' | 'calendar' | 'flag';
 	/** "Saturday's ride" */
 	name: string;
@@ -34,37 +40,55 @@ export type Shown<P> = Readonly<{ summary: string; picture: P; proposal: Proposa
 
 /** One question with its answer. */
 export type Turn<P> = {
+	/** A number that tells the questions apart. */
 	id: number;
+	/** The question. */
 	question: string;
+	/** What it is about; null when it is about nothing in particular. */
 	thing: Thing | null;
 	/** The name of what it was about, also for a chat from storage. */
 	about: string | null;
+	/** The answer so far. */
 	text: string;
+	/** How far the answer is. */
 	phase: 'reading' | 'writing' | 'done' | 'stopped' | 'failed';
+	/** What went wrong, in words. */
 	error: string;
+	/** What was read and sent for the answer. */
 	used: readonly Sent[];
+	/** The suggested change; null when there is none. */
 	proposal: Proposal | null;
+	/** The change as the page shows it; null when there is none. */
 	shown: Shown<P> | null;
 	/** Our words for the suggestion; all that is kept of it in a saved chat. */
 	summary: string;
+	/** What the athlete did with the change. */
 	outcome: ProposalOutcome;
+	/** The way back after a change; null when there is none. */
 	undo: UndoChange | null;
 	/** A save or an undo is running. */
 	busy: boolean;
+	/** What went wrong with the change, in words. */
 	changeError: string;
 };
 
 /** What the chat needs from composition. */
 export type ChatDeps<P> = Readonly<{
+	/** Asks the question. */
 	ask: (question: string, options: AskOptions) => AsyncIterable<Result<AdvisorPart>>;
+	/** Saves an accepted change. */
 	accept: (proposal: Proposal) => Promise<Result<UndoChange | null>>;
 	/** Draw a suggestion on the plan as it is now. It fails when it no longer fits that plan. */
 	show: (proposal: Proposal) => Promise<Result<Shown<P>>>;
+	/** Gives the place where chats are stored. */
 	chats: () => Promise<ChatRepository>;
+	/** The current time in Unix milliseconds. */
 	now: () => number;
+	/** Makes a new unique name. */
 	newId: () => ID;
 }>;
 
+/** What went wrong, in words. */
 const said = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /**
@@ -143,6 +167,7 @@ export class ChatSession<P> {
 		if (this.turns.includes(turn)) await this.#save();
 	}
 
+	/** Receive the answer piece by piece. */
 	async #answer(turn: Turn<P>, history: AskOptions['history'], signal: AbortSignal) {
 		// Models think aloud before they read; only what comes after the last reading is the answer.
 		let readSince = false;
@@ -188,6 +213,7 @@ export class ChatSession<P> {
 		turn.phase = 'done';
 	}
 
+	/** Keep the change as it is drawn now. */
 	#draw(turn: Turn<P>, shown: Shown<P>) {
 		turn.proposal = shown.proposal;
 		turn.shown = shown;
@@ -228,12 +254,14 @@ export class ChatSession<P> {
 		});
 	}
 
+	/** The athlete says no; nothing is saved. */
 	async refuse(turn: Turn<P>): Promise<void> {
 		if (turn.busy || turn.outcome !== 'open') return;
 		turn.outcome = 'refused';
 		await this.#save();
 	}
 
+	/** Take an accepted change back. */
 	async undo(turn: Turn<P>): Promise<void> {
 		if (!turn.undo || turn.busy || turn.outcome !== 'changed') return;
 		await this.#change(turn, async () => {
@@ -307,6 +335,7 @@ export class ChatSession<P> {
 		}
 	}
 
+	/** Delete an earlier chat; true when that worked. */
 	async remove(id: ID): Promise<boolean> {
 		const removed = await this.#stored(async (chats) => {
 			const done = await chats.remove(id);
@@ -316,6 +345,7 @@ export class ChatSession<P> {
 		return removed === true;
 	}
 
+	/** The chat in the form in which it is stored. */
 	#messages(): readonly Message[] {
 		return this.turns.flatMap((turn): Message[] => [
 			{ role: 'user', text: turn.question, ...(turn.about && { about: turn.about }) },
@@ -334,6 +364,7 @@ export class ChatSession<P> {
 		]);
 	}
 
+	/** Store the chat on this device. */
 	async #save(): Promise<void> {
 		const messages = this.#messages();
 		if (!this.#id || !messages.length) return;

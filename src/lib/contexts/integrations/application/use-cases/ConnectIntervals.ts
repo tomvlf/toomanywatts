@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects the app to the athlete's account at Intervals.icu, and disconnects it.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { keyHint, parseApiKey, type IntervalsConnection } from '../../domain/model';
@@ -19,10 +23,15 @@ export const withoutKey = ({
  */
 export const ConnectIntervals =
 	(deps: {
+		/** Talks to Intervals.icu. */
 		gateway: IntervalsGateway;
+		/** Keeps the key on this device. */
 		store: ConnectionStore;
+		/** Announces that an account was connected. */
 		bus: EventBus;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
 	async (raw: string): Promise<Result<IntervalsConnection>> => {
@@ -46,6 +55,7 @@ export const ConnectIntervals =
 
 /** Forget the key and link in this browser; uploaded and imported activities stay. */
 export const DisconnectIntervals =
+	/** Needs the kept key and the message board. */
 	(deps: { store: ConnectionStore; bus: EventBus }) => (): Result<void> => {
 		const cleared = deps.store.clear();
 		if (cleared.ok) deps.bus.emit('IntervalsDisconnected', {});

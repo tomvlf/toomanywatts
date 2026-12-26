@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Builds the list of the workout library. For every workout it calculates how long, how heavy and
+ * what kind it is, and gives it a name. This happens while the app is built, so a phone only has to
+ * read the result.
+ */
+
 import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
@@ -25,48 +31,64 @@ export type Emphasis =
 
 /** One workout as the index build reads it, before calibration. */
 export type IndexSource = Readonly<{
+	/** The unique name of the workout. */
 	id: string;
+	/** The group its source put it in. */
 	category: string;
+	/** The workout itself. */
 	workout: SwfWorkout;
+	/** Words to find it by. */
 	tags?: readonly string[];
 }>;
 
 /** Load and intensity of one workout followed exactly at threshold = 100. Unknown stays null. */
 export type Calibration = Readonly<{
+	/** Length in minutes. */
 	durationMin: number;
+	/** Training load when ridden exactly as written; 100 points is one hour at threshold. */
 	tssAtFtp: number | null;
+	/** Average intensity as a share of threshold: 1 means as hard as you can keep up for an hour. */
 	if: number | null;
 	/** Seconds per zone Z1..Z7; prescribed time without a target is not counted in any zone. */
 	zones: readonly number[];
+	/** How hard, in one word. */
 	difficulty: Difficulty | null;
+	/** What it mainly trains. */
 	emphasis: Emphasis | null;
 }>;
 
 /** One workout in the library list: its summary, calibration and generated names/drawings. */
 export type IndexEntry = Readonly<
 	{
+		/** The unique name of the workout. */
 		id: string;
 		sport: 'ride' | 'run';
 		/** The complete title (D2), for every other screen. */
 		title: string;
 		/** The short name (D2), for the library where the effort stands beside it. Originals only. */
 		name?: string;
+		/** The drawing beside the name. */
 		shape?: WorkoutShape;
 		/** Length of one effort; the whole workout for 'steady', 0 for 'test'. */
 		effortSeconds?: number;
+		/** How many efforts the workout has. */
 		efforts?: number;
 		/** Every step in order, seconds and % of threshold, with repeats folded. */
 		outline?: string;
 		/** Copies only: the ID of the first row with the same sport and steps (D3). */
 		copyOf?: string;
+		/** The group it is listed under. */
 		category: IndexCategory;
+		/** Which calculation gave the load: from power for rides, from pace for runs. */
 		loadMethod: 'powerTSS' | 'rTSS';
+		/** Words to find it by. */
 		tags: readonly string[];
 	} & Calibration
 >;
 
 /** The built library: the list of entries, and the full workouts per category. */
 export type WorkoutIndex = Readonly<{
+	/** The rows of the library list. */
 	entries: readonly IndexEntry[];
 	/** Full SWF documents grouped by category and keyed by ID, loaded only when opened. */
 	chunks: Readonly<Record<IndexCategory, Readonly<Record<string, SwfWorkout>>>>;
@@ -100,8 +122,11 @@ const PROFILES = {
 		sport: 'run',
 		quantity: 'speed',
 		loadMethod: 'rTSS',
+		/** Seconds in the hardest zones (5 and up) that also make a workout hard. */
 		zones: [78, 88, 95, 101, 107, 116],
+		/** An easy workout spends less than this many seconds in zone 4 or above. */
 		bands: [
+			/** Round to a number of decimals. */
 			['anaerobic', 116, 120],
 			['vo2', 104, 240],
 			['threshold', 95, 600],
@@ -122,8 +147,11 @@ const PROFILES = {
  * or a high average. Easy: low average, mostly Z1-2 and under two minutes in Z4 or above.
  */
 const HARD_SECONDS = 600;
+/** Seconds in zone 5 or above that make a workout hard. */
 const HARD_Z5_SECONDS = 300;
+/** An easy workout has fewer seconds than this in zone 4 or above. */
 const EASY_Z4_SECONDS = 120;
+/** Rounds to a number of decimals. */
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 /** Per-second target as % of threshold; free ride, RPE and absolute targets are null. */
@@ -137,6 +165,10 @@ function sampler(intensity: SwfIntensity | null, quantity: string, seconds: numb
 				: [intensity.start, intensity.end]
 	).map(percentOf);
 	if (from === null || to === null) return () => null;
+	/**
+	 * What the workout mainly trains. The hardest effort that lasts long enough decides; without such
+	 * an effort the average intensity separates recovery from endurance.
+	 */
 	if (intensity.type !== 'ramp') return () => (from + to) / 2;
 	return (second: number) => from + ((to - from) * (second + 0.5)) / seconds;
 }
@@ -159,6 +191,7 @@ function isRampTest(values: readonly (number | null)[]) {
 	return false;
 }
 
+/** What a workout trains most: the first band with enough seconds in it. */
 function emphasisOf(
 	values: readonly (number | null)[],
 	ifValue: number | null,
@@ -208,6 +241,7 @@ export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<
 	const zones = [0, 0, 0, 0, 0, 0, 0];
 	for (const value of values)
 		if (value !== null) zones[profile.zones.filter((floor) => value >= floor).length]++;
+	/** Whether a text names one of the library's groups. */
 	const hardSeconds = values.filter((value) => value !== null && value >= profile.hardFloor).length;
 	const easyShare = known ? (zones[0] + zones[1]) / known : 0;
 	const z4 = zones[3] + zones[4] + zones[5] + zones[6];
@@ -230,6 +264,7 @@ export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<
 	});
 }
 
+/** True when the text is a known category. */
 const isCategory = (value: string): value is IndexCategory =>
 	(INDEX_CATEGORIES as readonly string[]).includes(value);
 

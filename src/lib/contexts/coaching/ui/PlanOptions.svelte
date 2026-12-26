@@ -20,11 +20,17 @@
 		fitness,
 		dated
 	}: {
+		/** The name of the goal. */
 		name: string;
+		/** The first day of the plan. */
 		start: string;
+		/** The day of the goal. */
 		date: string;
+		/** True when the athlete wants a good time, false to just finish. */
 		fast: boolean;
+		/** How important the goal is. */
 		priority: GeneratePlanInput['goal']['priority'];
+		/** How the season builds up. */
 		periodization: GeneratePlanInput['periodization'];
 		/** Used when the name is left empty. */
 		usualName: string;
@@ -36,18 +42,23 @@
 		dated: () => void;
 	} = $props();
 
+	/** Whether the sheet is open. */
 	let shown = $state(false);
+	/** The goal date when the sheet opened. */
 	let before = '';
+	/** Opens the sheet. */
 	export function open() {
 		before = date;
 		shown = true;
 	}
 
+	/** How important a goal can be, and how many days of rest it gets before it. */
 	const PRIORITIES = [
 		{ value: 'A', label: 'Biggest goal', taper: 14 },
 		{ value: 'B', label: 'Important', taper: 7 },
 		{ value: 'C', label: 'Just training', taper: 3 }
 	] as const;
+	/** The ways a season can build up. */
 	const SHAPES = [
 		{ value: 'linear', label: 'Linear' },
 		{ value: 'block', label: 'Block' },
@@ -55,6 +66,7 @@
 		{ value: 'polarized', label: 'Polarized' },
 		{ value: 'pyramidal', label: 'Pyramidal' }
 	] as const;
+	/** The names of the stages on screen. */
 	const FOCUS = {
 		base: 'base',
 		aerobic: 'aerobic',
@@ -62,6 +74,7 @@
 		vo2max: 'VO2max',
 		race: 'race-specific'
 	} as const;
+	/** The stages of each way to build up. */
 	const stages = Object.fromEntries(seasonShapes().map((shape) => [shape.id, shape.stages]));
 </script>
 

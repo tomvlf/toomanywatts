@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that reads activity files and archives.
+ */
+
 import {
 	MAX_NAME_LENGTH,
 	decodeStravaFile,
@@ -6,6 +10,7 @@ import {
 	type StravaActivityFile,
 	type StravaArchiveEntry
 } from '$lib/formats/strava';
+import type { ByteSource } from '$lib/formats/zip';
 import { defaultSport, type SportId } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { ImportEntry } from '../../domain/model';
@@ -24,7 +29,18 @@ export const BATCH_LIMITS: BatchLimits = Object.freeze({ entries: 20, points: 10
 
 /** One import request: a bulk export archive or a single activity file. */
 export type StravaRequest =
-	{ zip: Uint8Array; limits?: BatchLimits } | { file: { name: string; bytes: Uint8Array } };
+	/** The chosen file, with other limits in tests. */
+	{ zip: Blob; limits?: BatchLimits } | { file: { name: string; bytes: Uint8Array } };
+
+/** Only workers have it, so the DOM types leave it out. */
+declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
+
+/** Read the chosen file from disk piece by piece; photos and videos in it are never touched. */
+const fileSource = (file: Blob): ByteSource => ({
+	size: file.size,
+	read: (start, end) =>
+		new Uint8Array(new FileReaderSync().readAsArrayBuffer(file.slice(start, end)))
+});
 
 /** The main thread took the last batch: decode the next one. */
 export type StravaAck = { next: true };
@@ -104,13 +120,19 @@ function throttledProgress(post: (reply: StravaReply) => void) {
 
 /** An archive being decoded: where it stopped, and how to report. */
 type Job = {
+	/** The activities that still have to be read. */
 	rows: Iterator<StravaArchiveEntry>;
+	/** How many there are. */
 	total: number;
+	/** How many are finished. */
 	done: number;
+	/** How large a batch may be. */
 	limits: BatchLimits;
+	/** Hears how far it is. */
 	progress: (done: number, total: number) => void;
 };
 
+/** The archive being read; null when there is none. */
 let job: Job | null = null;
 
 /**
@@ -160,7 +182,7 @@ function start(request: StravaRequest, post: (reply: StravaReply) => void) {
 		);
 		return;
 	}
-	const archive = openStravaZip(request.zip);
+	const archive = openStravaZip(fileSource(request.zip));
 	if (!archive.ok) {
 		post(archive);
 		return;
@@ -178,6 +200,7 @@ function start(request: StravaRequest, post: (reply: StravaReply) => void) {
 }
 
 self.onmessage = ({ data }: MessageEvent<StravaRequest | StravaAck>) => {
+	/** Send an answer to the page. */
 	const post = (reply: StravaReply) => self.postMessage(reply);
 	if ('next' in data) {
 		if (job) pump(job, post);

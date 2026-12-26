@@ -13,11 +13,15 @@
 		failed = false,
 		children
 	}: {
+		/** The heading; empty for a tile without one. */
 		title?: string;
+		/** The page the heading leads to. */
 		href?: string;
 		/** A value at the heading's right. */
 		side?: string;
+		/** Whether reading its content failed. */
 		failed?: boolean;
+		/** The content. */
 		children?: Snippet;
 	} = $props();
 </script>

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import { timeline } from '../../domain/activity-streams/timeline';
+import { rollup } from '$lib/contexts/outdoor/domain/services/rollup';
 import { climbedBetween, metresAt, secondAtMetres, trackOnTimeline } from './track-timeline';
 
 const fix = (second: number, elevation: number | null) => ({
@@ -102,4 +103,22 @@ describe('what the GPS adds per bucket', () => {
 		expect(secondAtMetres(empty.progress, 10)).toBe(0);
 		expect(empty.positions.every((position) => position === null)).toBe(true);
 	});
+});
+
+it('adds up the climb of the parts to the climb of the whole, without altitude noise', () => {
+	// A flat hour whose altitude ripples by 0.8 m, then 100 s that climb 1 m every second.
+	const points = Array.from({ length: 3700 }, (_, i) => ({
+		lat: 51 + (i * 7) / 111_320,
+		lng: 4,
+		at: i * 1000,
+		elevation: 20 + (i < 3600 ? 0.8 * Math.sin(i / 7) : i - 3600),
+		paused: false,
+		accuracy: 5,
+		speedMps: 7
+	}));
+	const track = { id: 't', sport: 'ride', startedAt: 0, status: 'saved', segments: [{ points }] };
+	const line = { startAt: 0, bucketSeconds: 10, x: Array.from({ length: 370 }, (_, i) => i * 10) };
+	const { progress } = trackOnTimeline(track as never, line as never);
+	expect(climbedBetween(progress, 0, 3600)).toBeLessThan(3);
+	expect(climbedBetween(progress, 0, 3699)).toBeCloseTo(rollup(points as never).elevationGain, 6);
 });

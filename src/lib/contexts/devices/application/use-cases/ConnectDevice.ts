@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects one device and keeps it connected. When the link drops, for example because the rider
+ * walked away, it tries again by itself until the rider disconnects.
+ */
+
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Connection, ControlTarget, Protocol } from '../../domain/model';
 import type { DeviceGateway } from '../../domain/ports';
@@ -97,7 +102,13 @@ export const ConnectDevice =
 		}
 		online(result.value);
 		// Only an explicit connection updates the saved-device timestamp, not background retries.
-		await registry.save({ ...device, protocol, lastConnectedAt: clock.now() });
+		try {
+			await registry.save({ ...device, protocol, lastConnectedAt: clock.now() });
+		} catch (error) {
+			// The device works; only remembering it for next time failed, so say just that.
+			const reason = error instanceof Error ? error.message : String(error);
+			board.set(protocol, { notice: `${device.name} could not be saved: ${reason}` });
+		}
 		return ok(board.get(protocol)!);
 	};
 

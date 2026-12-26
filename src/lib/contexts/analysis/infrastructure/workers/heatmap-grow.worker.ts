@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Runs in the background and draws the heatmap.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import {
 	createGrowDrawing,
@@ -12,6 +16,7 @@ import {
  */
 let drawing: ReturnType<typeof createGrowDrawing> | null = null;
 
+/** Sends a finished picture back. */
 const reply = (message: GrowReply) =>
 	self.postMessage(message, {
 		transfer: message.picture.ok ? [message.picture.value] : []

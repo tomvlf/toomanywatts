@@ -1,5 +1,7 @@
 # Context relationships
 
+New here, or not a programmer? Read [The code in plain words](code-guide.md) first.
+
 ```mermaid
 flowchart LR
  app-shell --> workouts
@@ -9,7 +11,7 @@ flowchart LR
  riding -->|location| outdoor
  riding -->|SessionSaved| coaching
  riding -->|SessionSaved| analysis
- analysis -->|FitnessUpdated| coaching
+ analysis -->|AnalysisQueueDrained| coaching
  app-shell --> integrations
  integrations -. uploads saved rides .-> riding
  integrations -->|imports history| outdoor

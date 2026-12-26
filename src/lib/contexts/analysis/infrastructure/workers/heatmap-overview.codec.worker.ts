@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Runs in the background and makes the heatmap.
+ */
+
 import { decodePolyline } from '$lib/formats/polyline';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {

@@ -229,3 +229,14 @@ describe('calendar and threshold requests', () => {
 		expect((await setup(reply(200, 'x')).gateway.rideFtp(connection)).ok).toBe(false);
 	});
 });
+
+it.each([
+	[404, 'activity'],
+	[422, 'activity'],
+	[500, 'server'],
+	[401, undefined],
+	[429, undefined]
+])('says whether HTTP %i concerns one activity', async (status, scope) => {
+	const file = await setup(reply(status, {})).gateway.fitFile(connection, 'a');
+	expect(file.ok ? null : file.scope).toBe(scope);
+});

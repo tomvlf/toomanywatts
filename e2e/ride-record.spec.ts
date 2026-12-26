@@ -413,3 +413,14 @@ test('reduced motion draws no frames between readings', async ({ page }) => {
 	expect((await frames()) - before).toBeLessThanOrEqual(2);
 	await discardRide(page);
 });
+
+test('the last watts do not stay on screen during a pause', async ({ page }) => {
+	await startWorkout(page);
+	const ride = page.getByRole('region', { name: 'Live ride' });
+	// Without ERG the line under the title compares the measured watts with the target.
+	await page.locator('body').press('e');
+	const watts = ride.locator('h2 + p').filter({ hasText: /^\s*\d+ W under\s*$/ });
+	await expect(watts).toHaveCount(1, { timeout: 10000 });
+	await pauseRide(page);
+	await expect(watts).toHaveCount(0);
+});

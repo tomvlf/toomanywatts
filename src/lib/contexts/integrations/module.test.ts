@@ -12,6 +12,7 @@ import {
 	memoryMorningReadings,
 	memoryPastWeights,
 	memoryPlannedStore,
+	memoryRemoteFtp,
 	memoryRideThresholds,
 	memorySyncStatus,
 	memoryUploadCandidates,
@@ -38,7 +39,8 @@ it('composes connect, status and upload over one store', async () => {
 		candidates: memoryUploadCandidates(),
 		morning: memoryMorningReadings().readings,
 		pastWeights: memoryPastWeights().weights,
-		weightImport: memoryWeightImport()
+		weightImport: memoryWeightImport(),
+		remoteFtp: memoryRemoteFtp()
 	});
 	await app.connect('key');
 	expect(app.connection()).toMatchObject(ok({ athleteId: 'i1' }));

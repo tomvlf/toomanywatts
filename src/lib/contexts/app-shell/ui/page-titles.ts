@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The names of the pages in the browser's tab.
+ */
 
 /**
  * What the browser tab, the history and a screen reader call each page. Detail pages say what

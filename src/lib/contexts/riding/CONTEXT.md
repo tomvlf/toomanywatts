@@ -5,7 +5,10 @@
 RideSession: indoor ERG or outdoor GPS via LocationGateway with live map. Timer worker and recovery checkpoints. SessionSaved may reference a track ID.
 
 `StartSession` uses sport capabilities rather than IDs. Sensor speed (km/h) takes priority
-over GPS (m/s) for 1.5 seconds, never adding both distances. One timer tick records at most
+over GPS (m/s) for 1.5 seconds, never adding both distances. Each device keeps its own latest
+reading: a power meter, strap or cadence sensor goes before the trainer's own power, heart rate
+and cadence, the trainer goes first for speed, and the other fills in once the first has been
+silent for 1.5 seconds. One timer tick records at most
 one second; delayed ticks leave gaps. Paused fixes suppress recording. `SaveSession` normalizes
 legacy sport omissions to ride and keeps event payloads unchanged.
 
@@ -117,7 +120,7 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
   so `readInterruptedRides` offers only rides no tab is recording. The start screen then offers
   "Save this ride" (saved as recorded up to the last slice, without workout laps or targets) or
   a two-tap discard.
-- Events: RideStarted RideModeSelected IntervalCompleted SessionSaved (consumes ControllerButton)
+- Events: RideStarted RideEnded SessionSaved (consumes ControllerButton)
 - Use cases and queries: StartSession SaveSession RunWorkout RideCourse ReadSessionWorkout
   ReadSessionCourse ChooseBikeWeight ReadBikeWeight RideShifting HandleControllerButton
   CheckpointRide ReadInterruptedRides ChooseCountdownBeep ReadCountdownBeep
@@ -129,7 +132,7 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

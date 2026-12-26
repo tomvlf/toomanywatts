@@ -22,7 +22,9 @@
 		recent = [],
 		notes = []
 	}: {
+		/** The season. */
 		season: SetupSeason;
+		/** How sure the coach is. */
 		confidence: GoalAssessment['confidence'];
 		/** For an event: required and demonstrated capacity. */
 		assessment?: GoalAssessment | null;
@@ -30,13 +32,19 @@
 		most?: number | null;
 		/** Recent weekly minutes per sport; null when there is no saved history. */
 		recent?: readonly { noun: string; minutes: PlanningEvidence['recentWeeklyMinutes'] }[];
+		/** The coach's remarks. */
 		notes?: readonly AppliedRule[];
 	} = $props();
 
+	/** The weeks of the season. */
 	const weeks = $derived(season.weeks);
+	/** Minutes as hours in words; "--" when unknown. */
 	const say = (minutes: number | null | undefined) => (minutes == null ? '--' : hours(minutes));
+	/** All minutes together. */
 	const total = $derived(weeks.reduce((sum, week) => sum + week.scheduledMinutes, 0));
+	/** All hard sessions together. */
 	const hard = $derived(weeks.reduce((sum, week) => sum + week.hardSessions, 0));
+	/** What the goal asks, what the athlete did and what the plan gives, side by side. */
 	const capacity = $derived(
 		assessment && [
 			{
@@ -60,12 +68,16 @@
 		]
 	);
 
+	/** What the table can be sorted by. */
 	type SortKey = keyof Pick<
 		PlanPreviewWeek,
 		'number' | 'phase' | 'targetMinutes' | 'scheduledMinutes' | 'hardMinutes' | 'sessions'
 	>;
+	/** The column the table is sorted by. */
 	let sortKey = $state<SortKey>('number');
+	/** Whether the smallest comes first. */
 	let ascending = $state(true);
+	/** The weeks in the chosen order. */
 	const sorted = $derived(
 		[...weeks].sort((a, b) => {
 			const left = sortKey === 'phase' ? PHASES[a.phase].name : a[sortKey];
@@ -74,10 +86,12 @@
 			return ascending ? order : -order;
 		})
 	);
+	/** Sorts by another column, or turns the order around. */
 	function sortBy(key: SortKey) {
 		ascending = sortKey === key ? !ascending : key === 'number' || key === 'phase';
 		sortKey = key;
 	}
+	/** The columns of the table. */
 	const columns: readonly { key: SortKey; label: string }[] = [
 		{ key: 'number', label: 'Week' },
 		{ key: 'phase', label: 'Phase' },

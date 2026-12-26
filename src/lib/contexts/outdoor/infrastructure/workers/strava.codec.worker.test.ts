@@ -17,6 +17,16 @@ const fixture = (name: string) =>
 	new Uint8Array(
 		readFileSync(new URL('../../../../formats/__fixtures__/' + name, import.meta.url))
 	);
+
+/** A chosen file and the worker-only reader of its parts, which Node does not have. */
+const file = (bytes: Uint8Array) =>
+	({ size: bytes.length, slice: (from: number, to: number) => bytes.slice(from, to) }) as never;
+class FileReaderSyncFake {
+	readAsArrayBuffer(part: unknown) {
+		return (part as Uint8Array).buffer;
+	}
+}
+
 const start = Date.parse('2026-01-01T10:00:00Z');
 
 /** Fresh module state per test: the worker binds its handler on import. */
@@ -32,6 +42,7 @@ type Scope = {
 
 async function scope(): Promise<Scope> {
 	const bound: Scope = { postMessage: vi.fn(), onmessage: () => {} };
+	vi.stubGlobal('FileReaderSync', FileReaderSyncFake);
 	vi.stubGlobal('self', bound);
 	try {
 		await load();
@@ -45,7 +56,9 @@ async function scope(): Promise<Scope> {
 it('decodes a bulk export archive into stored-ready activities and honest skips', async () => {
 	const worker = await scope();
 	try {
-		worker.onmessage(new MessageEvent('message', { data: { zip: fixture('strava-export.zip') } }));
+		worker.onmessage(
+			new MessageEvent('message', { data: { zip: file(fixture('strava-export.zip')) } })
+		);
 		const [reply] = worker.postMessage.mock.lastCall! as [Result<readonly ImportEntry[]>];
 		const [ride, run, swim, hike] = entries(reply);
 		expect(ride).toMatchObject({
@@ -76,11 +89,16 @@ it('decodes a bulk export archive into stored-ready activities and honest skips'
 				filename: 'activities/102.gpx',
 				sport: 'run',
 				startedAt: Date.parse('2026-01-02T08:00:00Z'),
-				endedAt: Date.parse('2026-01-02T08:00:02Z'),
-				samples: []
+				endedAt: Date.parse('2026-01-02T08:00:02Z')
 			}
 		});
 		if (!run.ok) throw new Error('The run entry was not decoded.');
+		// This file has no sensors and no speed; the path still gives the run its pace.
+		expect(run.activity.samples).toHaveLength(3);
+		for (const { speedMps, power, hr } of run.activity.samples) {
+			expect(speedMps).toBeGreaterThan(0);
+			expect([power, hr]).toEqual([null, null]);
+		}
 		expect(run.activity.segments).toHaveLength(1);
 		expect(run.activity.segments[0].points).toHaveLength(3);
 		expect(run.activity.segments[0].points[0]).toMatchObject({
@@ -131,7 +149,9 @@ it('reports corrupt archives and files as failures instead of inventing activiti
 	const worker = await scope();
 	try {
 		worker.onmessage(
-			new MessageEvent('message', { data: { zip: fixture('strava-export.zip').slice(0, 100) } })
+			new MessageEvent('message', {
+				data: { zip: file(fixture('strava-export.zip').slice(0, 100)) }
+			})
 		);
 		expect(worker.postMessage.mock.lastCall![0].ok).toBe(false);
 
@@ -191,7 +211,7 @@ it('keeps a manifest row without its archive file a failed entry among decoded o
 				['activities/10.gpx', strToU8(gpx)]
 			])
 		);
-		worker.onmessage(new MessageEvent('message', { data: { zip } }));
+		worker.onmessage(new MessageEvent('message', { data: { zip: file(zip) } }));
 		const [reply] = worker.postMessage.mock.lastCall! as [Result<readonly ImportEntry[]>];
 		expect(entries(reply)[0]).toMatchObject({
 			ok: false,
@@ -207,7 +227,9 @@ it('keeps a manifest row without its archive file a failed entry among decoded o
 it('posts decode progress before the single final result, first and last always', async () => {
 	const worker = await scope();
 	try {
-		worker.onmessage(new MessageEvent('message', { data: { zip: fixture('strava-export.zip') } }));
+		worker.onmessage(
+			new MessageEvent('message', { data: { zip: file(fixture('strava-export.zip')) } })
+		);
 		const replies = worker.postMessage.mock.calls.map(([reply]) => reply as StravaReply);
 		const progress = replies.filter((reply) => 'progress' in reply);
 		// The fixture decodes within one interval: the total, then completion, nothing between.
@@ -230,7 +252,9 @@ it('forwards intermediate progress once the interval has passed', async () => {
 		.spyOn(performance, 'now')
 		.mockImplementation(() => (now += PROGRESS_INTERVAL_MS));
 	try {
-		worker.onmessage(new MessageEvent('message', { data: { zip: fixture('strava-export.zip') } }));
+		worker.onmessage(
+			new MessageEvent('message', { data: { zip: file(fixture('strava-export.zip')) } })
+		);
 		const done = worker.postMessage.mock.calls
 			.map(([reply]) => reply as StravaReply)
 			.flatMap((reply) => ('progress' in reply ? [reply.progress.done] : []));
@@ -261,7 +285,9 @@ it('streams an archive in batches and decodes further only after each ack', asyn
 	try {
 		const zip = fixture('strava-export.zip');
 		worker.onmessage(
-			new MessageEvent('message', { data: { zip, limits: { entries: 2, points: 1_000_000 } } })
+			new MessageEvent('message', {
+				data: { zip: file(zip), limits: { entries: 2, points: 1_000_000 } }
+			})
 		);
 		const posted = () => worker.postMessage.mock.calls.map(([reply]) => reply as StravaReply);
 		// The first batch is full: the worker stops instead of decoding the rest of the archive.
@@ -297,7 +323,7 @@ it('closes a batch early once its samples and track points reach the limit', asy
 	try {
 		worker.onmessage(
 			new MessageEvent('message', {
-				data: { zip: fixture('strava-export.zip'), limits: { entries: 100, points: 1 } }
+				data: { zip: file(fixture('strava-export.zip')), limits: { entries: 100, points: 1 } }
 			})
 		);
 		const batches = worker.postMessage.mock.calls

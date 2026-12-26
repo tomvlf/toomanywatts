@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out a change that the chat suggests.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { AppliedRule, Plan, PlannedSession, PlanWeek, WorkoutReference } from '../model';
 import { recalculateWeek } from './adaptive';
@@ -10,16 +14,21 @@ import { applyAthleteChange } from './athlete-change';
  * day, or both; or leaving it out.
  */
 export type AdvisorChange = Readonly<{
+	/** The session to change. */
 	sessionId: ID;
+	/** The other workout; missing means it stays the same. */
 	workoutId?: ID;
 	/** The new day, YYYY-MM-DD. A workout already planned there takes this one's day. */
 	to?: string;
+	/** True leaves the session out. */
 	skip?: boolean;
 }>;
 
 /** The changed weeks with what the audit, the preview and the undo need. */
 export type AdvisorChangeResult = Readonly<{
+	/** The weeks after the change. */
 	weeks: readonly PlanWeek[];
+	/** The sessions that changed. */
 	changedSessionIds: readonly ID[];
 	/** One line per change, for the audit. */
 	lines: readonly string[];
@@ -67,6 +76,7 @@ export function applyAdvisorChanges(
 	let weeks = plan.weeks;
 	const changed = new Set<ID>();
 	const lines: string[] = [];
+	/** Finds a session in the plan. */
 	const find = (id: ID) => weeks.flatMap((week) => week.sessions).find((item) => item.id === id);
 	/** Replace one session and rebuild the totals of its week. */
 	const put = (next: PlannedSession) => {

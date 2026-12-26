@@ -12,8 +12,11 @@
 	 */
 	let { detail }: { detail: ActivityDetailDto } = $props();
 
+	/** What the numbers rest on. */
 	const notes = $derived(detail.notes);
+	/** Whether this sport is measured by pace. */
 	const pace = $derived(detail.sport?.unit === 'pace');
+	/** The way the training load was calculated. */
 	const method = $derived(
 		detail.recording.loadMethod ?? detail.recording.performance?.loadMethod ?? null
 	);
@@ -25,6 +28,7 @@
 			? offered
 			: null;
 	});
+	/** Each way of calculating in words. */
 	const methods: Record<string, string> = {
 		powerTSS: 'power against FTP (fourth-power mean of 30-second averages)',
 		rTSS: 'running speed against threshold pace, adjusted for grade',
@@ -32,6 +36,7 @@
 		none: 'none: nothing this activity measured had a threshold to compare with'
 	};
 
+	/** Where a threshold came from, in words. */
 	function source(used: UsedThreshold) {
 		if (used.value === null) return '';
 		const estimated = used.estimated ? ', estimated from your rides' : '';

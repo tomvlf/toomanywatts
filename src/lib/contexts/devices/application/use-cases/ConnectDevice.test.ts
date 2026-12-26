@@ -40,6 +40,19 @@ it('connects, streams samples and remembers the device', async () => {
 	]);
 	expect((await ConnectDevice(deps)('simulator', 'simulator')).ok).toBe(false);
 });
+it('stays connected and says so when the device cannot be saved', async () => {
+	const save = () => Promise.reject(new Error('The storage is full.'));
+	const { clock, board, deps, events } = fixture();
+	const result = await ConnectDevice({ ...deps, registry: { ...deps.registry, save } })(
+		'simulator',
+		'simulator'
+	);
+	expect(result).toMatchObject({ ok: true, value: { state: 'connected' } });
+	expect(events).toEqual(['DeviceConnected:simulator']);
+	expect(board.get('simulator')?.notice).toContain('The storage is full.');
+	await clock.advance(1000);
+	expect(board.get('simulator')?.sample?.power).toBeGreaterThan(0);
+});
 it('replaces a protocol stuck in reconnecting with a new pick', async () => {
 	const { board, deps } = fixture();
 	board.set('simulator', { state: 'reconnecting', error: 'Link lost.' });

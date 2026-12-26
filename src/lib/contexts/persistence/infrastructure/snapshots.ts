@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes, lists, deletes and restores recovery copies on this device.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import {
 	snapshotsStore,
-	type RestoreData,
+	type RestoreSource,
 	type Snapshot,
 	type SnapshotInfo
 } from '../domain/model';
@@ -12,7 +16,7 @@ import { storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot, newestFirst } from './snapshot-data';
 import { withStorageWrite } from './write-lock';
 import { replaceTrainingData } from './restore';
-import { runCodec } from './codec';
+import { restoreInWorker } from './codec';
 
 /** Return the compressed size to Settings without retaining the private payload in UI state. */
 const info = ({ bytes, ...snapshot }: Snapshot): SnapshotInfo => ({
@@ -25,8 +29,8 @@ export function browserSnapshotStore(
 	open = openTrainingDB,
 	capture = captureSnapshot,
 	/** Verify the stored byte digest and the enclosed v3 document before replacing live data. */
-	decode: (snapshot: Snapshot) => Promise<RestoreData> = (input) =>
-		runCodec({ operation: 'verifySnapshot', input })
+	decode: (snapshot: Snapshot) => Promise<RestoreSource> = (input) =>
+		restoreInWorker({ operation: 'verifySnapshot', input })
 ): SnapshotStore {
 	return {
 		/** Keep cooperating writers out from capture through the retention transaction's commit. */
@@ -44,11 +48,16 @@ export function browserSnapshotStore(
 				return storageError('Creating a recovery snapshot', error);
 			}
 		},
-		/** Supply newest-first metadata without decompressing the stored copies. */
+		/** Supply newest-first metadata, holding one stored copy in memory at a time. */
 		async list() {
 			try {
-				const snapshots = await withTrainingDB((db) => db.getAll(snapshotsStore), open);
-				return ok(snapshots.sort(newestFirst).map(info));
+				const copies = await withTrainingDB(async (db) => {
+					const found: SnapshotInfo[] = [];
+					let cursor = await db.transaction(snapshotsStore).store.openCursor();
+					for (; cursor; cursor = await cursor.continue()) found.push(info(cursor.value));
+					return found;
+				}, open);
+				return ok(copies.sort(newestFirst));
 			} catch (error) {
 				return storageError('Listing recovery snapshots', error);
 			}
@@ -84,9 +93,13 @@ export function browserSnapshotStore(
 					withTrainingDB(async (db) => {
 						const selected = await db.get(snapshotsStore, id);
 						if (!selected) return err('Recovery snapshot not found.');
-						const restored = await decode(selected);
-						const checkpoint = await capture(db, at, 'restore');
-						return ok(await replaceTrainingData(db, restored.data, checkpoint));
+						const source = await decode(selected);
+						try {
+							const checkpoint = await capture(db, at, 'restore');
+							return ok(await replaceTrainingData(db, source, checkpoint));
+						} finally {
+							source.close();
+						}
 					}, open)
 				);
 			} catch (error) {

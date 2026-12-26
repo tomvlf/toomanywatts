@@ -15,9 +15,11 @@ it('syncs once an hour, sooner after a failure, and at once when forced or newly
 	expect(syncDue(null, 'i1', 0, 5, false)).toBe(true);
 	expect(syncDue(status(), 'i1', 0, 1000 + SYNC_INTERVAL_MS - 1, false)).toBe(false);
 	expect(syncDue(status(), 'i1', 0, 1000 + SYNC_INTERVAL_MS, false)).toBe(true);
-	expect(syncDue(status({ lastError: 'Offline' }), 'i1', 0, 1000 + RETRY_AFTER_MS, false)).toBe(
-		true
-	);
+	const stopped = status({ lastOkAt: null, lastError: 'Offline' });
+	expect(syncDue(stopped, 'i1', 0, 1000 + RETRY_AFTER_MS, false)).toBe(true);
+	// A run that reached its end but passed over one activity need not hurry.
+	const partly = status({ lastError: '1 activity could not be imported.' });
+	expect(syncDue(partly, 'i1', 0, 1000 + RETRY_AFTER_MS, false)).toBe(false);
 	expect(syncDue(status(), 'i1', 0, 1001, true)).toBe(true);
 	expect(syncDue(status(), 'i1', 2000, 2001, false)).toBe(true);
 	expect(syncDue(status(), 'other', 0, 1001, false)).toBe(true);

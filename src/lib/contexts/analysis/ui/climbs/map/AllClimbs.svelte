@@ -13,14 +13,21 @@
 		onopen,
 		onclose
 	}: {
+		/** All climbs. */
 		climbs: readonly AtlasClimb[];
+		/** What the list shows: words, tab and order. */
 		find: Find;
+		/** Called to open a climb. */
 		onopen: (climb: AtlasClimb) => void;
+		/** Closes the list. */
 		onclose: () => void;
 	} = $props();
 
+	/** The box to type in. */
 	let field = $state<HTMLInputElement>();
+	/** The climbs that match. */
 	const found = $derived(findClimbs(climbs, find));
+	/** Whether something was typed. */
 	const searching = $derived(find.text.trim() !== '');
 </script>
 
@@ -50,7 +57,7 @@
 			<OrderSelect sort={find.sort} onsort={(sort) => (find = { ...find, sort })} />
 		</div>
 		{#if found.length}
-			<ClimbRows climbs={found} label="All climbs" {onopen} />
+			<ClimbRows climbs={found} of={find} label="All climbs" {onopen} />
 		{:else}
 			<p role="status">
 				{searching ? `No climb called “${find.text.trim()}”` : 'No climbs yet'}

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Simple stand-ins for the storage and the library, used by tests.
+ */
+
 import { err, memoryReader, ok } from '$lib/shared-kernel/types';
 import type { CatalogEntry, Workout } from './model';
 import type { WorkoutLibrary, WorkoutRepository } from './ports';
@@ -22,9 +26,11 @@ export function memoryLibrary(
 	unavailable: string | null = null
 ): WorkoutLibrary {
 	return {
+		/** The list of workouts. */
 		async index() {
 			return unavailable ? err(unavailable) : ok(entries);
 		},
+		/** One workout. */
 		async get(id) {
 			if (unavailable) return err(unavailable);
 			return ok(workouts.find((workout) => workout.id === id) ?? null);

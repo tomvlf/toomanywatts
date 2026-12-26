@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads TCX, an older file from Garmin with GPS, heart rate and power.
+ */
+
 import { DOMParser, onErrorStopParsing, type Element } from '@xmldom/xmldom';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -6,18 +10,25 @@ import { FORMAT_LIMITS } from './limits';
 import { xmlChildren, xmlNumber, xmlText, xmlTime } from './xml';
 import type { RouteDraft, RoutePoint } from './gpx';
 
-function measured(element: Element | undefined, child?: string): number | null | undefined {
+/**
+ * The number in an element or in one of its parts. Undefined when the element is not there or
+ * holds something no sensor can measure, such as text or a value below zero: one odd reading
+ * counts as not measured and does not cost the whole activity.
+ */
+function measured(element: Element | undefined, child?: string): number | undefined {
 	if (!element) return undefined;
 	const value = child ? xmlText(element, child) : (element.textContent?.trim() ?? null);
 	const parsed = xmlNumber(value);
-	return parsed !== null && parsed >= 0 ? parsed : null;
+	return parsed !== null && parsed >= 0 ? parsed : undefined;
 }
 
-function sensor(point: Element, container: string, value: string): number | null | undefined {
+/** A reading that is wrapped in its own element, such as the heart rate. */
+function sensor(point: Element, container: string, value: string): number | undefined {
 	return measured(xmlChildren(point, container)[0], value);
 }
 
-function power(point: Element): number | null | undefined {
+/** The watts of a point, from the extra fields a power meter adds. */
+function power(point: Element): number | undefined {
 	for (const extension of xmlChildren(point, 'Extensions')) {
 		for (const tpx of xmlChildren(extension, 'TPX')) {
 			const watts = measured(xmlChildren(tpx, 'Watts')[0] ?? xmlChildren(tpx, 'PowerInWatts')[0]);
@@ -27,6 +38,7 @@ function power(point: Element): number | null | undefined {
 	return undefined;
 }
 
+/** The sport the file names, or null when the app does not know it. */
 function activitySport(activity: Element): SportId | null {
 	const sport = activity.getAttribute('Sport')?.toLowerCase();
 	if (sport && /^(biking|cycling|bike|ride)$/.test(sport)) return 'ride';
@@ -95,8 +107,6 @@ export function parseTcx(xml: string): Result<RouteDraft> {
 				const hr = sensor(point, 'HeartRateBpm', 'Value');
 				const cadence = measured(xmlChildren(point, 'Cadence')[0]);
 				const watts = power(point);
-				if (hr === null || cadence === null || watts === null)
-					return err('TCX contains an invalid sensor measurement.');
 				segment.push({
 					lat,
 					lng,

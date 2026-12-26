@@ -17,15 +17,19 @@
 		planned = true,
 		ontap
 	}: {
+		/** The seven days. */
 		days: readonly RoadDay[];
+		/** The name of the week. */
 		label: string;
 		/** The picked day, null for none yet; leave it out where a tap opens the day instead. */
 		chosen?: number | null;
 		/** Whether there is a plan: without one an empty day is not called rest. */
 		planned?: boolean;
+		/** Called with the tapped day. */
 		ontap?: (day: number) => void;
 	} = $props();
 
+	/** The minutes of the longest session. */
 	const top = $derived(Math.max(1, ...days.map((d) => d.session?.minutes ?? 0)));
 
 	/** Ridden time of a done day: its session's own, else everything recorded. */
@@ -51,12 +55,13 @@
 					: 'no activity';
 		const name = kindLabel(session.kind, session.sport, sportLabel).toLowerCase();
 		if (mark === 'done') return `${name}, done, ${shortHours(session.done ?? day.riddenMinutes)}`;
-		if (mark === 'missed') return `${name}, missed`;
-		if (mark === 'held') return `${name}, held back`;
+		if (mark === 'missed') return `${name}, missed, ${shortHours(session.minutes)}`;
+		if (mark === 'held') return `${name}, held back, ${shortHours(session.minutes)}`;
 		if (mark === 'open') return `${name}, nothing recorded`;
 		return `${name}, ${shortHours(session.minutes)}`;
 	}
 
+	/** The height of a day's bar, in pixels. */
 	const barHeight = (day: RoadDay) => Math.round(12 + 34 * ((day.session?.minutes ?? 0) / top));
 </script>
 
@@ -70,7 +75,7 @@
 			data-kind={day.session?.kind}
 			data-status={day.mark}
 			aria-pressed={chosen === undefined ? undefined : chosen === day.d}
-			aria-label="{day.date}{day.today ? ', today' : ''}: {said(day)}"
+			aria-label="{formatDate(day.date, 'weekdayDayLong')}{day.today ? ', today' : ''}: {said(day)}"
 			onclick={() => ontap?.(day.d)}
 		>
 			<b>{formatDate(day.date, 'weekdayShort')}</b>
@@ -102,12 +107,13 @@
 		grid-template-rows: auto 1fr auto;
 		justify-items: center;
 		gap: var(--day-gap, 4px);
-		height: var(--strip-height, 116px);
+		height: var(--strip-height, 7.25rem);
 		padding: var(--day-pad, 0.5rem) 0;
 		border-radius: 14px;
 		color: inherit;
 		box-shadow: inset 0 0 0 1px var(--color-border);
-		font-size: var(--day-text, 0.875rem);
+		/* Seven days share the width, so large text grows only until they would touch. */
+		font-size: min(var(--day-text, 0.875rem), max(16px, 4.4vw));
 		line-height: 1.2;
 		text-align: center;
 		border: 0;

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tries to get a lost device back, first quickly and then with longer pauses, to spare the battery.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { Connection } from '../model';
 import type { DeviceClock, DeviceGateway } from '../ports';
@@ -11,7 +15,9 @@ export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 30000] as const;
  * error), or the link is back.
  */
 export type ReconnectEvent =
+	/** Not yet back: which attempt, how long until the next one and what went wrong. */
 	| { type: 'retrying'; attempt: number; inMs: number; error: string }
+	/** The device is back. */
 	| { type: 'back'; connection: Connection };
 
 /**
@@ -26,8 +32,11 @@ export function reconnector({
 	onEvent,
 	delays = RECONNECT_DELAYS_MS
 }: {
+	/** The code that speaks to the device. */
 	gateway: DeviceGateway;
+	/** The device to get back. */
 	deviceId: ID;
+	/** The time, and a way to wait. */
 	clock: DeviceClock;
 	/** Notify the session owner after each failed attempt or the first successful recovery. */
 	onEvent(event: ReconnectEvent): void;

@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The settings of the chat: the key and the model.
+-->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -17,21 +21,33 @@
 		disconnect,
 		onconnect
 	}: {
+		/** Asks how the chat is connected. */
 		readConnection: () => Promise<Result<AiConnection | null>>;
+		/** Tries a key and saves it. */
 		connect: (key: string, model: string) => Promise<Result<AiConnection>>;
+		/** Changes the model. */
 		chooseModel: (model: string) => Promise<Result<AiConnection>>;
+		/** Forgets the key. */
 		disconnect: () => Promise<Result<void>>;
 		/** Called once a key works and is saved. */
 		onconnect?: () => void;
 	} = $props();
 
+	/** The connection; null when there is none. */
 	let connection = $state<AiConnection | null>(null);
+	/** Whether the connection has been read. */
 	let loaded = $state(false);
+	/** The key as it is being typed. */
 	let key = $state('');
+	/** The typed name of the model. */
 	let model = $state(DEFAULT_AI_MODEL);
+	/** True while an action runs; the buttons are then off. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** What happened, in words. */
 	let status = $state('');
+	/** Whether there is a connection to the internet. */
 	let online = $state(globalThis.navigator?.onLine !== false);
 
 	$effect(() => {
@@ -42,6 +58,7 @@
 			} else error = read.error;
 			loaded = true;
 		});
+		/** Ask the browser again whether there is a connection. */
 		const update = () => (online = navigator.onLine);
 		addEventListener('online', update);
 		addEventListener('offline', update);
@@ -51,6 +68,7 @@
 		};
 	});
 
+	/** Try the typed key; it is saved only when it works. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;
@@ -67,6 +85,7 @@
 		onconnect?.();
 	}
 
+	/** Save the other model. */
 	async function saveModel() {
 		busy = true;
 		error = status = '';
@@ -80,6 +99,7 @@
 		status = `Model is now ${result.value.model}.`;
 	}
 
+	/** Forget the key. */
 	async function unlink() {
 		busy = true;
 		error = status = '';

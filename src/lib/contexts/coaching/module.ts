@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells the app that the coach exists and what it can do.
+ */
+
 import { GetCoachOverview } from './application/use-cases/GetCoachOverview';
 import { ReviewSession } from './application/use-cases/ReviewSession';
 import { AdaptAfterMissedSessions } from './application/use-cases/AdaptAfterMissedSessions';
@@ -9,6 +13,7 @@ import { ReplanFutureWeeks } from './application/use-cases/ReplanFutureWeeks';
 import { ResetCoachingPlan } from './application/use-cases/ResetCoachingPlan';
 import { EvaluateGoalWarnings } from './application/use-cases/EvaluateGoalWarnings';
 
+/** The places where the app connects each action of the coach. */
 type CoachRegistrar = Readonly<{
 	/** Supply the coach page's read model factory for dependency binding. */
 	bindCoachOverview(factory: typeof GetCoachOverview): void;
@@ -24,6 +29,7 @@ type CoachRegistrar = Readonly<{
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
 	/** Supply the command that recalculates the weeks after today. */
 	bindReplanFutureWeeks(factory: typeof ReplanFutureWeeks): void;
+	/** Supply the command that deletes every plan. */
 	bindResetCoachingPlan(factory: typeof ResetCoachingPlan): void;
 	/** Supply warning-only evaluation for goal-directed plans. */
 	bindEvaluateGoalWarnings(factory: typeof EvaluateGoalWarnings): void;

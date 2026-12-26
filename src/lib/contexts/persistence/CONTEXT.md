@@ -27,10 +27,15 @@ reading rows, so the analysis queue rebuilds the segment ledger after the matchi
 paths instead of by the whole-ride segment they lay on. `analysis-016` (v33) clears the same
 three again for the December 2026 detection and grouping rules. `analysis-017` (v34) adds the
 digests store and an index on job state, so the pending notice reads no finished job.
+`analysis-018` (v35) removes `analysis.segments`: recurring road segments were stored for every
+ride but no page showed them. A backup that still holds them restores without them.
+`workouts-002` (v36) adds `workouts.saved`, the workouts saved for later; the app moves the list
+there from localStorage at its next start, so backups hold it. `analysis-019` (v37) adds
+`analysis.wishes`, the catalog climbs the athlete wants to ride.
 
-**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackupJson` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
+**Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackup` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 
-**Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. Both the file and decoded JSON are capped at 1 GiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.
+**Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. It reads the file twice, row by row: once to check everything, once to hand the rows over in batches, so a long history never sits in memory as a whole. The file is capped at 1 GiB and the decoded JSON at 4 GiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.
 
 **Snapshot**: an on-device recovery copy of the aggregate stores. It reuses the backup worker's fflate gzip format, leaves snapshot history and migration metadata empty to avoid nesting, and stores a second SHA-256 checksum over the compressed bytes. Only the newest 50 copies are kept. Upgrades of an existing database capture a pre-migration checkpoint and record it in the schema transaction; fresh databases have no prior data to capture.
 
@@ -52,7 +57,7 @@ Persistence provides typed readers for recordings, tracks, routes, and conversat
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

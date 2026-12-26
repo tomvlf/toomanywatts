@@ -19,15 +19,21 @@
 		first?: boolean;
 		/** Gets whether the page is wide: the landscape is drawn for it. */
 		today: Snippet<[boolean]>;
+		/** The week. */
 		week: Snippet;
+		/** Fitness and freshness. */
 		form: Snippet;
+		/** The goal. */
 		goal: Snippet;
+		/** The last activity. */
 		last: Snippet;
 	} = $props();
 
 	/** 43.25rem at the browser's own text size, the width the grid's own query uses. */
 	const WIDE_REM = 43.25;
+	/** The width of the grid on screen, in pixels. */
 	let width = $state(0);
+	/** Whether there is room for the wide layout. */
 	const wide = $derived(
 		width >= WIDE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
 	);
@@ -52,8 +58,8 @@
 		overflow: hidden auto;
 	}
 	.grid {
-		--strip-height: 100px;
-		--panel-room: 100px;
+		--strip-height: 6.25rem;
+		--panel-room: 6.25rem;
 		box-sizing: border-box;
 		display: grid;
 		grid-template:
@@ -104,8 +110,8 @@
 			--today-button: 48px;
 			--panel-pad: 0.5rem 0.6rem;
 			--panel-gap: 0.35rem;
-			--strip-height: 88px;
-			--panel-room: 88px;
+			--strip-height: 5.5rem;
+			--panel-room: 5.5rem;
 			--day-gap: 2px;
 			--day-pad: 0.35rem;
 			--bar-scale: 0.8;

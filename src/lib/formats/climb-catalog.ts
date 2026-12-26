@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The rules for the list of well-known climbs that ships with the app. The build refuses a climb
+ * without a name, a road or a licence that allows us to use it.
+ */
+
 import { z } from 'zod';
 
 /** Licences accepted for a shipped climb catalog pack. */
 export const CLIMB_CATALOG_LICENSES = ['CC-BY-4.0', 'ODbL-1.0', 'CC0-1.0'] as const;
 
+/** One position on the road. */
 const latLng = z.object({
 	lat: z.number().finite(),
 	lng: z.number().finite()
 });
 
+/** One climb as it stands in the source file. */
 const entry = z.object({
 	id: z.string().min(1),
 	name: z.string().min(1),
@@ -60,26 +67,40 @@ export function parseClimbCatalogEntries(
 
 /** A box in degrees around a set of climbs. */
 export type ClimbCatalogBBox = Readonly<{
+	/** The southernmost latitude. */
 	south: number;
+	/** The westernmost longitude. */
 	west: number;
+	/** The northernmost latitude. */
 	north: number;
+	/** The easternmost longitude. */
 	east: number;
 }>;
 
 /** The catalog index: its version, the climbs page's two files and the per-country packs. */
 export type ClimbCatalogManifest = Readonly<{
+	/** Which layout the file has, so that an older app can refuse a newer file. */
 	format: 1;
+	/** Changes whenever the climbs change. */
 	version: string;
+	/** The number of climbs. */
 	count: number;
 	/** File names of the climbs page's data (`climb-map.ts`). */
 	map: string;
+	/** File name of the land, rivers and towns under the climbs. */
 	ground: string;
+	/** One file per country, so that a phone only downloads the countries someone rides in. */
 	packs: readonly Readonly<{
+		/** The two-letter country code. */
 		country: string;
 		file: string;
+		/** The checksum of the file, to notice a damaged download. */
 		hash: string;
+		/** The size of the file. */
 		bytes: number;
+		/** The number of climbs in the file. */
 		count: number;
+		/** The area the climbs lie in. */
 		bbox: ClimbCatalogBBox;
 		licences: readonly (typeof CLIMB_CATALOG_LICENSES)[number][];
 	}>[];

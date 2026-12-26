@@ -37,7 +37,9 @@
 		onunlink,
 		onadd
 	}: {
+		/** The day to show. */
 		day: CalendarDayView;
+		/** Today. */
 		today: string;
 		/** A plan exists and has not run out; a plan over is "as without a plan". */
 		planned: boolean;
@@ -47,7 +49,9 @@
 		start: { planId: string; sessionId: string } | null;
 		/** The coach offers a session today; without one, a planned day reads the note. */
 		coachOffers: boolean;
+		/** What the coach says about today. */
 		note: CoachNote | null;
+		/** Reads the name and the shape of a workout. */
 		workout: (
 			id: string
 		) => Promise<{ title: string | null; blocks: readonly EffortBlock[] | null }>;
@@ -57,15 +61,23 @@
 		insidePlan: boolean;
 		/** The Intervals.icu line, at the bottom of a card whose day has such a workout. */
 		intervalsLine: Snippet | undefined;
+		/** Called to start the session. */
 		onstart: () => void;
+		/** Called to move a workout. */
 		onmove: (item: CalendarItem) => void;
+		/** Called to skip a workout. */
 		onskip: (item: CalendarItem) => void;
+		/** Called to put a skipped workout back. */
 		onrestore: (item: CalendarItem) => void;
+		/** Called to take away a workout the athlete added. */
 		onremove: (item: CalendarItem) => void;
+		/** Called to separate a ride from its planned session. */
 		onunlink: (item: CalendarItem) => void;
+		/** Called to add a workout. */
 		onadd: () => void;
 	} = $props();
 
+	/** Whether the card shows today. */
 	const isToday = $derived(day.date === today);
 	/** Only a planned workout from today on can change; a past day is a fact. */
 	const canChange = $derived(planned && day.date >= today);
@@ -77,7 +89,9 @@
 	const noteItem = $derived(
 		isToday ? (day.items.find((item) => item.state === 'planned')?.key ?? null) : null
 	);
+	/** Whether the day has a workout that is still to come. */
 	const hasPlanned = $derived(day.items.some((item) => item.state === 'planned'));
+	/** Whether the card has any button of its own. */
 	const acts = $derived(
 		(isToday && start != null) ||
 			(isToday && start == null && hasPlanned) ||
@@ -133,7 +147,9 @@
 		restore: 'Put back',
 		unlink: 'Unlink'
 	} as const;
+	/** One of the actions. */
 	type Act = keyof typeof ACT_LABEL;
+	/** Which actions a workout offers now. */
 	function itemActs(item: CalendarItem): Act[] {
 		if (!item.session) return [];
 		if (item.state === 'planned' && canChange)
@@ -142,6 +158,7 @@
 		if (item.state === 'done' && item.session.autoMatched) return ['unlink'];
 		return [];
 	}
+	/** Does the chosen action. */
 	function run(act: Act, item: CalendarItem) {
 		if (act === 'move') onmove(item);
 		else if (act === 'skip') onskip(item);

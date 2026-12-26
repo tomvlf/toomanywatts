@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file A thin layer over the browser's Bluetooth, so that the rest of the code can be tested without a
+ * device.
+ */
+
 /** The few Web Bluetooth types the gateways use; the DOM lib does not ship them. */
 export interface BleCharacteristic extends EventTarget {
+	/** The last value received. */
 	readonly value?: DataView;
 	/** Fetch a feature or range value rather than waiting for a notification. */
 	readValue(): Promise<DataView>;
@@ -21,6 +27,7 @@ export interface BleService {
 }
 /** A device's GATT server: the link the profiles talk over. */
 export interface BleServer {
+	/** Whether the link is up. */
 	readonly connected: boolean;
 	/** Establish the GATT link before the profile attempts service discovery. */
 	connect(): Promise<BleServer>;
@@ -31,8 +38,11 @@ export interface BleServer {
 }
 /** A device the browser picker returned or still permits; it fires `gattserverdisconnected`. */
 export interface BleDevice extends EventTarget {
+	/** The browser's own name for the device. */
 	readonly id: string;
+	/** The name the maker gave it. */
 	readonly name?: string;
+	/** The link to the device; missing when the browser does not allow it. */
 	readonly gatt?: BleServer;
 }
 /**
@@ -40,7 +50,9 @@ export interface BleDevice extends EventTarget {
  * after connecting.
  */
 export type BleRequest = Readonly<{
+	/** Which devices the list shows. */
 	filters: readonly Readonly<{ services?: readonly string[]; namePrefix?: string }>[];
+	/** Services the app may also use afterwards. */
 	optionalServices?: readonly string[];
 }>;
 /** `navigator.bluetooth`, or a scripted stand-in in tests. Absent when the browser has none. */

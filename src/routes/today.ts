@@ -14,13 +14,18 @@ import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach
 import { planArt } from '$lib/contexts/coaching/ui/posters/poster';
 import type { Result } from '$lib/shared-kernel/types';
 
+/** Everything the app can do for a page. */
 export type App = Awaited<ReturnType<typeof application>>;
+/** One warning about a goal plan. */
 type GuardrailWarning = GoalWarningsDto['warnings'][number];
 
 /** The coach's day and its note; `day` is null without a plan. */
 export type TodayPlan = Readonly<{
+	/** The coach's day; null without a plan. */
 	day: CoachDay | null;
+	/** The coach's words; null when there are none. */
 	note: CoachNote | null;
+	/** The picture that fits the plan. */
 	art: ReturnType<typeof planArt>;
 }>;
 

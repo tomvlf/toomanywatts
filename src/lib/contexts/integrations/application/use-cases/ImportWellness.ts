@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings resting heart rate, heart rate variability and sleep from Intervals.icu.
+ */
+
 import { err, type Result } from '$lib/shared-kernel/types';
 import { localDay, type Day } from '../../domain/history';
 import { wellnessFrom } from '../../domain/wellness';
@@ -18,10 +22,15 @@ import type {
  */
 export const ImportWellness =
 	(deps: {
+		/** Talks to Intervals.icu. */
 		gateway: IntervalsGateway;
+		/** Keeps the key. */
 		store: ConnectionStore;
+		/** Stores the readings. */
 		morning: MorningReadings;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
 	async (): Promise<Result<readonly Day[]>> => {

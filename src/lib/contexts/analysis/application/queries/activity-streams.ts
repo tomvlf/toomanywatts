@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers questions about the second-by-second measurements of one activity.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type {
 	ActivityStreamsInput,
@@ -45,7 +49,9 @@ import { SCATTER_BUDGET, type Distribution } from '../../domain/activity-streams
 
 /** The prescription a ride followed, aligned to its samples by index (from Riding's DTO). */
 export type WorkoutAlignment = Readonly<{
+	/** The power that was asked at each second, in watts; null when none was. */
 	targetWatts: readonly (number | null)[];
+	/** The step of the workout at each second; null outside a step. */
 	steps?: readonly (number | null)[];
 }>;
 

@@ -7,7 +7,7 @@ it('keeps provider access inside the gateway and chat imports inside its boundar
 	// still hold with full write access.
 	const chat = `${root}/ai-chat/`;
 	const violations: string[] = [];
-	for (const { file, source, imports } of files) {
+	for (const { file, source, code, imports } of files) {
 		if (file.startsWith(chat)) {
 			for (const path of imports) {
 				if (
@@ -19,8 +19,8 @@ it('keeps provider access inside the gateway and chat imports inside its boundar
 			}
 			if (
 				imports.some((path) => path.startsWith('src/lib/composition')) &&
-				!/^\/\/[^\n]*\n\s*import type \{ Container \} from ['"]\$lib\/composition['"];\s*export function register/.test(
-					source
+				!/^\s*import type \{ Container \} from ['"]\$lib\/composition['"];\s*export function register/.test(
+					code
 				)
 			)
 				violations.push(file);

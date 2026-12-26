@@ -13,19 +13,30 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The full path of a file in this project. */
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+/** The folder with the climbs. */
 const DATA = root('src/lib/contexts/analysis/data/climbs');
+/** The folder for answers that were downloaded before. */
 const CACHE = root('node_modules/.cache/flanders-climbs');
+/** The list of climbs that was made by hand. */
 const RECORDS = join(DATA, 'flanders-roads.source.json');
+/** The file with the climbs of Belgium. */
 const PACK = join(DATA, 'be.json');
+/** Roads to test with. */
 const FIXTURES = join(DATA, 'fixtures/be-roads.json');
+/** The service that knows the roads. */
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
+/** The service that knows the heights. */
 const ELEVATION = 'https://geo.api.vlaanderen.be/DHMV/wms';
+/** The distance between two points on a road, in metres. */
 const SPACING_M = 30;
 /** How far a recorded foot or top may lie from the current road before the import stops. */
 const MAX_DRIFT_M = 15;
+/** How this script introduces itself to those services. */
 const HEADERS = { 'User-Agent': 'climb-research/1.0' };
 
+/** The distance between two places, in metres. */
 function metres(a, b) {
 	const rad = Math.PI / 180;
 	const h =
@@ -34,9 +45,11 @@ function metres(a, b) {
 	return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
+/** The length of a road, in metres. */
 const lengthOf = (points) =>
 	points.slice(1).reduce((sum, point, index) => sum + metres(points[index], point), 0);
 
+/** Asks for roads, and keeps the answer for next time. */
 async function fetchWays(ids) {
 	await mkdir(CACHE, { recursive: true });
 	const key = createHash('sha256').update(ids.join(',')).digest('hex').slice(0, 16);
@@ -82,6 +95,10 @@ function project(points, target) {
 /** The part of one way between two places on it, given as segment index plus share. */
 function between(way, from, to) {
 	const points = way.points;
+	/**
+	 * Where a spot lies along the road: the number of the point before it plus the part of the way to
+	 * the next.
+	 */
 	const place = (spot) => spot.index + spot.share;
 	const forward = place(to) >= place(from);
 	const [low, high] = forward ? [from, to] : [to, from];
@@ -161,6 +178,7 @@ function sample(points) {
 	return [...out, points.at(-1)];
 }
 
+/** A place with seven decimals, about a centimetre. */
 const rounded = ({ lat, lng }) => ({ lat: Number(lat.toFixed(7)), lng: Number(lng.toFixed(7)) });
 
 /** Ground height from the 1 m terrain model, or null outside Flanders. */
@@ -193,6 +211,7 @@ async function groundHeight([lat, lng]) {
 	return height === undefined || height < -20 || height > 800 ? null : Number(height.toFixed(1));
 }
 
+/** Asks for the height of the foot and the top of each climb. */
 async function readHeights(records) {
 	const queue = [...records];
 	await Promise.all(
@@ -207,9 +226,13 @@ async function readHeights(records) {
 	);
 }
 
+/** The list that was made by hand. */
 const source = JSON.parse(await readFile(RECORDS, 'utf8'));
+/** The numbers of all roads that are needed. */
 const ids = [...new Set(source.climbs.flatMap((record) => record.ways))].sort((a, b) => a - b);
+/** The roads as the service gave them. */
 const osm = await fetchWays(ids);
+/** The same roads, found by their number. */
 const ways = new Map(
 	osm.elements.map((way) => [
 		way.id,
@@ -226,7 +249,9 @@ if (process.argv.includes('--heights')) {
 	await writeFile(RECORDS, `${JSON.stringify(source, null, '\t')}\n`);
 }
 
+/** The finished road of each climb. */
 const roads = new Map();
+/** The finished climbs. */
 const built = source.climbs.map((record) => {
 	const road = buildRoad(record, ways).map(rounded);
 	roads.set(record.id, road);
@@ -249,17 +274,22 @@ const built = source.climbs.map((record) => {
 	};
 });
 
+/** The climbs that were in the file already. */
 const pack = JSON.parse(await readFile(PACK, 'utf8'));
+/** All climbs, found by their unique name. */
 const byId = new Map([...pack, ...built].map((entry) => [entry.id, entry]));
 for (const [id, names] of Object.entries(source.addedAliases)) {
 	const entry = byId.get(id);
 	if (!entry) throw new Error(`Cannot add names to ${id}: it is not in the pack`);
 	entry.aliases = [...new Set([...(entry.aliases ?? []), ...names])];
 }
+/** The climbs to write. */
 const entries = [...byId.values()];
 await writeFile(PACK, `${JSON.stringify(entries, null, '\t')}\n`);
 
+/** The roads to test with that were there already. */
 const fixtures = JSON.parse(await readFile(FIXTURES, 'utf8'));
+/** The same roads, found by their unique name. */
 const traces = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
 for (const id of source.fixtures) traces.set(id, { id, points: roads.get(id) });
 await writeFile(FIXTURES, `${JSON.stringify([...traces.values()], null, '\t')}\n`);

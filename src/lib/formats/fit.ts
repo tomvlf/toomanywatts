@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads and writes FIT, the file most bike computers and watches make. The file is a stream of
+ * numbered fields; this turns it into plain readings per moment, and back for an upload.
+ */
+
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -9,19 +14,27 @@ import { collectBytes, FORMAT_LIMITS } from './limits';
 
 /** Unix milliseconds, watts, bpm, rpm, m/s, degrees and metres; absent measurements stay null. */
 export interface ActivitySample {
+	/** The moment, in Unix milliseconds. */
 	at: number;
+	/** Watts. */
 	power: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Metres per second. */
 	speed: number | null;
 	lat: number | null;
 	lng: number | null;
+	/** Height in metres. */
 	alt: number | null;
 }
 
 /** One lap as the device marked it; null when the file has no valid time for it. */
 export interface ActivityLap {
+	/** Unix milliseconds. */
 	startedAt: number | null;
+	/** Unix milliseconds. */
 	endedAt: number | null;
 }
 
@@ -34,8 +47,11 @@ export interface ParsedActivity {
 	sport: SportId | null;
 	/** The session's sub-sport as a display kind; null when generic or unrecognized. */
 	kind?: ActivityKind | null;
+	/** The start in Unix milliseconds; null when the file does not say. */
 	startedAt: number | null;
+	/** The readings, oldest first. */
 	samples: ActivitySample[];
+	/** The laps the rider or the device marked. */
 	laps: ActivityLap[];
 }
 
@@ -66,15 +82,23 @@ const SUB_SPORT_KINDS: Readonly<Record<string, ActivityKind>> = {
 export const subSportKind = (subSport: unknown): ActivityKind | null =>
 	typeof subSport === 'string' ? (SUB_SPORT_KINDS[subSport] ?? null) : null;
 
+/** A real number, or null when the file has none. */
 const finite = (value: number | undefined): number | null =>
 	value !== undefined && Number.isFinite(value) ? value : null;
+/** A sensor reading, or null when there is none or it is below zero, which no sensor can measure. */
+const reading = (value: number | undefined): number | null => {
+	const measured = finite(value);
+	return measured !== null && measured >= 0 ? measured : null;
+};
+/** A valid moment in Unix milliseconds, or null. */
 const timestamp = (value: Date | undefined): number | null =>
 	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
 
 /**
  * Turn the decoder's output into a ParsedActivity, or refuse the whole file. A file with
- * several sessions, no records, an impossible reading or time running backwards is an error,
- * not a partial import, so no ride is stored with silently wrong data.
+ * several sessions, no records or time running backwards is an error, not a partial import.
+ * One impossible reading, such as a place past the North Pole, does not cost the whole ride:
+ * that reading becomes "not measured", like a sensor that dropped out for a moment.
  */
 function normalize(data: ParsedFit): Result<ParsedActivity> {
 	if ((data.sessions?.length ?? 0) > 1)
@@ -82,31 +106,27 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	const session = data.sessions?.[0];
 	const records = data.records ?? [];
 	if (!records.length || records.length > FORMAT_LIMITS.points)
-		return err('FIT needs 1 to 200000 timestamped records.');
+		return err('FIT needs 1 to 5,000,000 timestamped records.');
 	const samples: ActivitySample[] = [];
 	for (const record of records) {
 		const at = timestamp(record.timestamp);
 		if (at === null) return err('FIT record has no valid timestamp.');
-		const sample: ActivitySample = {
+		if (samples.length > 0 && at < samples[samples.length - 1].at)
+			return err('FIT has unordered timestamps.');
+		const lat = finite(record.position_lat);
+		const lng = finite(record.position_long);
+		/** False when the place cannot exist on Earth; then neither number can be trusted. */
+		const onEarth = Math.abs(lat ?? 0) <= 90 && Math.abs(lng ?? 0) <= 180;
+		samples.push({
 			at,
-			power: finite(record.power),
-			hr: finite(record.heart_rate),
-			cadence: finite(record.cadence),
-			speed: finite(record.enhanced_speed ?? record.speed),
-			lat: finite(record.position_lat),
-			lng: finite(record.position_long),
+			power: reading(record.power),
+			hr: reading(record.heart_rate),
+			cadence: reading(record.cadence),
+			speed: reading(record.enhanced_speed ?? record.speed),
+			lat: onEarth ? lat : null,
+			lng: onEarth ? lng : null,
 			alt: finite(record.enhanced_altitude ?? record.altitude)
-		};
-		if (
-			(sample.lat !== null && Math.abs(sample.lat) > 90) ||
-			(sample.lng !== null && Math.abs(sample.lng) > 180) ||
-			[sample.power, sample.hr, sample.cadence, sample.speed].some(
-				(value) => value !== null && value < 0
-			) ||
-			(samples.length > 0 && at < samples[samples.length - 1].at)
-		)
-			return err('FIT has invalid measurements or unordered timestamps.');
-		samples.push(sample);
+		});
 	}
 	return ok({
 		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : null,
@@ -128,7 +148,9 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
  * `.fit.gz` entries inside the outdoor context's codec worker, so the main thread never decodes.
  */
 export function parseFit(bytes: Uint8Array): Result<ParsedActivity>;
+/** The same, for a file that is read piece by piece. */
 export function parseFit(input: ReadableStream<Uint8Array>): Promise<Result<ParsedActivity>>;
+/** Picks the right way to read: a whole file at once, or piece by piece. */
 export function parseFit(
 	input: Uint8Array | ReadableStream<Uint8Array>
 ): Result<ParsedActivity> | Promise<Result<ParsedActivity>> {
@@ -153,6 +175,7 @@ export function parseFit(
 	}
 }
 
+/** One value as the FIT encoder wants it: its field number, type, value and size in bytes. */
 function field(
 	number: number,
 	baseType: FitBaseType,
@@ -162,6 +185,9 @@ function field(
 	return { number, baseType, value, size };
 }
 
+/**
+ * A moment as FIT stores it: whole seconds since 31 December 1989. Refuses what FIT cannot store.
+ */
 function timeField(number: number, at: number): FitEncoderField {
 	if (!Number.isSafeInteger(at) || at % 1000)
 		throw new RangeError('FIT timestamps must be whole Unix seconds in milliseconds.');
@@ -170,6 +196,10 @@ function timeField(number: number, at: number): FitEncoderField {
 	return field(number, FitBaseType.Uint32, value, 4);
 }
 
+/**
+ * Add one reading to a record. A missing reading adds nothing, so it stays missing in the file; one
+ * that FIT cannot hold is refused.
+ */
 function measurement(
 	fields: FitEncoderField[],
 	number: number,
@@ -197,7 +227,7 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 			activity.samples.length > FORMAT_LIMITS.points ||
 			activity.laps.length > FORMAT_LIMITS.points
 		)
-			return err('FIT export needs a known sport, a start time and 1 to 200000 samples.');
+			return err('FIT export needs a known sport, a start time and 1 to 5,000,000 samples.');
 		const encoder = new FitEncoder();
 		encoder.writeMessage(0, [
 			field(0, FitBaseType.Enum, 4, 1),

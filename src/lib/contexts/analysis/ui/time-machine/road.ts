@@ -3,10 +3,12 @@
 // edge of the tug of war. Ported from docs/prototypes/athlete/11-compare.html and places.js.
 import { n } from '$lib/ui/poster/shapes';
 
+/** A place: from the left and from the top. */
 export type Point = readonly [number, number];
 /** The road from start to flag in this many equal steps. */
 export const STEPS = 600;
 
+/** Keeps a value between two limits. */
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** A point of the curve through b and c (Catmull-Rom), `t` of the way from b to c. */
@@ -70,50 +72,18 @@ export function strip({ points, wide }: Road, to: number, extra: number): string
 	return `M${left.join('L')}L${right.reverse().join('L')}z`;
 }
 
-/** The way still ahead after a step, as dots in one path. */
-export function dots({ points, wide }: Road, from: number): string {
-	let path = '';
-	let since = 0;
-	for (let i = from + 1; i <= STEPS; i++) {
-		const [[x, y], [px, py]] = [points[i]!, points[i - 1]!];
-		since += Math.hypot(x - px, y - py);
-		const r = wide(y) * 0.42;
-		if (since < r * 4.2) continue;
-		since = 0;
-		path += `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0z`;
-	}
-	return path;
-}
-
 /** Where today and then are, as shares of the road, when the faster one is `t` of the way. */
 export type Race = Readonly<{ now: number | null; then: number | null; last: number }>;
 /** Both start together. A missing time leaves that rider out; without any the road is empty. */
 export function race(now: number | null, then: number | null, t: number): Race {
 	const times = [now, then].filter((time) => time !== null);
 	const [first, last] = [Math.min(...times), Math.max(...times)];
+	/** How far someone with this time has come when the fastest is at `t`. */
 	const share = (time: number | null) => (time === null ? null : (first / time) * t);
 	return { now: share(now), then: share(then), last: times.length ? (first / last) * t : 1 };
 }
 /** Slow away, slow to a stop. */
 export const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
-
-/** Top left of the gap's label: beside the last rider, on the side with room. */
-export function gapSpot(
-	road: Road,
-	last: number,
-	box: Readonly<{ w: number; h: number }>,
-	label: number,
-	rider: number
-): Point {
-	const [x, y] = spotAt(road, last);
-	const lead = spotAt(road, 1);
-	const right = Math.abs(lead[1] - y) < 40 ? x > lead[0] : x < box.w * 0.5;
-	const room = rider + 10;
-	return [
-		right ? Math.min(x + room, box.w - label - 8) : Math.max(8, x - room - label),
-		clamp(y - 15, 4, box.h - 34)
-	];
-}
 
 /** How far a row pulls the edge, in % of the width: today's value against then's. */
 export const pull = (now: number | null, then: number | null) =>
@@ -123,6 +93,7 @@ export const pull = (now: number | null, then: number | null) =>
 export function tugOfWar(by: readonly number[], w: number, h: number): string {
 	const row = h / by.length;
 	const bend = Math.min(18, row * 0.3);
+	/** The place from left to right of one bend. */
 	const x = (index: number) => n(w * (0.5 + by[index]! / 100));
 	let d = `M-2 -2H${n(w / 2)}V0C${n(w / 2)} ${n(bend)} ${x(0)} 0 ${x(0)} ${n(bend)}`;
 	for (let i = 0; i < by.length - 1; i++) {
@@ -133,9 +104,37 @@ export function tugOfWar(by: readonly number[], w: number, h: number): string {
 	return `${d}V${n(h + 2)}H-2z`;
 }
 
-/** A year of values as one filled area; a day without a value lies on the floor. */
-export function area(values: readonly (number | null)[], w: number, h: number, top: number) {
+/**
+ * A year of values as one filled area per run of known days, down to the floor. A day without a
+ * value is a gap in the hill, not a zero.
+ */
+export function area(
+	values: readonly (number | null)[],
+	w: number,
+	h: number,
+	top: number
+): string {
 	const step = w / Math.max(1, values.length - 1);
-	const line = values.map((value, i) => `${n(i * step)} ${n(h - ((value ?? 0) / top) * h)}`);
-	return `M${line.join('L')}L${n(w)} ${n(h)}L0 ${n(h)}z`;
+	const parts: string[] = [];
+	let run: { x: number; y: number }[] = [];
+	/** Ends the current stretch and writes it down as one line. */
+	const flush = () => {
+		if (!run.length) return;
+		const first = run[0]!;
+		const last = run.at(-1)!;
+		const line = run
+			.slice(1)
+			.map((point) => `${n(point.x)} ${n(point.y)}`)
+			.join('L');
+		parts.push(
+			`M${n(first.x)} ${n(first.y)}${line ? `L${line}` : ''}L${n(last.x)} ${n(h)}L${n(first.x)} ${n(h)}z`
+		);
+		run = [];
+	};
+	values.forEach((value, i) => {
+		if (value === null) return flush();
+		run.push({ x: i * step, y: h - (value / top) * h });
+	});
+	flush();
+	return parts.join('');
 }

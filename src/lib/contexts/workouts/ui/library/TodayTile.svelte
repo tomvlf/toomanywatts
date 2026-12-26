@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The large tile that says what to do today.
+-->
 <script lang="ts">
 	import { paint } from '$lib/ui/poster/shapes';
 	import type { Feel } from '../../application/dto';
@@ -22,21 +26,34 @@
 	}: {
 		/** The page's heading: the moment, not the page's name. */
 		kicker: string;
+		/** What today asks, in large letters. */
 		title: string;
+		/** One more line below it. */
 		line?: string;
+		/** Something to watch out for; null when there is nothing. */
 		warning?: string | null;
+		/** The effort, which decides the landscape. */
 		feel: Feel;
+		/** Whether there is a road; a rest day has none. */
 		road?: boolean;
+		/** Whether the tile is wide. */
 		wide?: boolean;
+		/** The main button; null when there is none. */
 		main?: Readonly<{ label: string; play?: boolean; go: () => void }> | null;
+		/** A less striking button; null when there is none. */
 		quiet?: Readonly<{ label: string; go: () => void }> | null;
 	} = $props();
 
+	/** The tile. */
 	let tile = $state<HTMLElement>();
+	/** The words. */
 	let words = $state<HTMLElement>();
+	/** The buttons. */
 	let act = $state<HTMLElement>();
+	/** Where the words end and the buttons begin; null until it is measured. */
 	let box = $state.raw<WordsBox | null>(null);
 
+	/** Measure the words and the buttons, so the landscape stays clear of them. */
 	function measure() {
 		if (!tile || !words || !act) return;
 		// The words' own lines, not the block they stand in.
@@ -62,6 +79,7 @@
 		for (const part of [tile, words, act]) if (part) observer.observe(part);
 		return () => observer.disconnect();
 	});
+	/** The colors of this landscape. */
 	const colors = $derived(sceneColors(feel));
 </script>
 
@@ -162,10 +180,8 @@
 		flex: none;
 	}
 	.act {
-		display: grid;
-		grid-auto-flow: column;
-		grid-template-columns: 1fr;
-		grid-auto-columns: auto;
+		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-top: auto;
 	}
@@ -174,9 +190,11 @@
 		margin-bottom: var(--today-land, 3rem);
 	}
 	.go {
+		flex: 1;
 		min-height: var(--today-button, 54px);
 	}
 	.second {
+		flex: none;
 		background: var(--ground);
 		color: var(--poster-paper);
 		box-shadow: inset 0 0 0 2px var(--poster-paper);
@@ -185,8 +203,7 @@
 		outline: 3px solid var(--poster-paper);
 		outline-offset: 3px;
 	}
-	.wide .act {
-		grid-template-columns: minmax(0, 14rem);
-		justify-content: start;
+	.wide .go:not(.second) {
+		flex: 0 1 14rem;
 	}
 </style>

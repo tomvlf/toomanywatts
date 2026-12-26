@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The text that tells the athlete what is sent before anything is sent.
+ */
 
 /** One disclosure for every AI surface: what a request contains and where it goes. */
 export const AI_REQUEST_DISCLOSURE =

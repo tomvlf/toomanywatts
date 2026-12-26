@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Marks sessions as missed, but only for an athlete who said that everything they do is recorded.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { AdaptationEvidenceReader, Clock, PlanRepository } from '../../domain/ports';
 import { dateTimestamp } from '../../domain/services/dates';
@@ -9,8 +13,10 @@ import type {
 	AdaptationTrigger
 } from './AdaptAfterMissedSessions';
 
+/** One day in milliseconds. */
 const DAY = 86_400_000;
 
+/** Adjusts the plan after the misses. */
 type Adapt = (
 	input: AdaptAfterMissedSessionsInput,
 	trigger?: AdaptationTrigger

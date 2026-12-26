@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The instructions the model gets with every question.
+ */
+
 import { SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 
 /** What the prompt says about the moment and about what the advisor may do. */
@@ -9,6 +13,7 @@ export type PromptFacts = Readonly<{
 	weekday: string;
 	/** Whether the plan tools are bound; without them the advisor only reads. */
 	canSuggest: boolean;
+	/** The known sports. */
 	registry?: SportRegistry;
 }>;
 

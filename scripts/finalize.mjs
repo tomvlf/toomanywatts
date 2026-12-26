@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { BUNDLED_PACKAGES } from './bundled-packages.mjs';
+import { isFirstVisit } from './first-visit.mjs';
 
 // licenses.txt must carry the license of every package that ships, and nothing stale.
 const shipped = new Set(JSON.parse(readFileSync(BUNDLED_PACKAGES, 'utf8')).map((pkg) => pkg.name));
@@ -26,7 +27,13 @@ const workerPath = 'build/service-worker.js';
 let worker = readFileSync(workerPath, 'utf8');
 for (const page of ['200', 'privacy']) {
 	const path = `build/${page}.html`;
-	const html = readFileSync(path, 'utf8').replace(/<script>([\s\S]*?)<\/script>/g, (_, code) => {
+	const html = readFileSync(path, 'utf8').replace(/<script>([\s\S]*?)<\/script>/g, (_, kit) => {
+		// A first visit starts at the welcome page. The check is part of the app's bootstrap, which
+		// the service worker keeps: a request of its own would hold up an installed app.
+		const code =
+			page === '200'
+				? `${isFirstVisit}\nif (isFirstVisit('${base}/')) location.replace('${base}/welcome');\nelse {${kit}}`
+				: kit;
 		const digest = createHash('sha256').update(code).digest();
 		const hash = digest.toString('base64');
 		const filename = `bootstrap-${page}.${digest.toString('hex').slice(0, 16)}.js`;
@@ -99,6 +106,11 @@ for (const [entry, page] of [
 	worker = worker.replace(listed, `$1${revision.slice(0, 32)}`);
 }
 writeFileSync(workerPath, worker);
+
+// On an error page Kit asks this file whether a newer version is out, and then loads the address
+// again. The service worker answers with the installed version until the rider applies the update,
+// so an address that version does not know would reload for ever. Updates go by the worker alone.
+rmSync('build/_app/version.json');
 
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))

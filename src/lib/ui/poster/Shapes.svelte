@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Draws a list of shapes.
+-->
 <script lang="ts">
 	import { paint, type Shape } from './shapes';
 

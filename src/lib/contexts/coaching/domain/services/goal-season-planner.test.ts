@@ -5,6 +5,7 @@ import type { GoalWorkoutReference } from '../goal-ports';
 import { expandGoalSlots, groupSlotsByWeek, type GoalSlot } from './goal-slots';
 import { prescribeWeek } from './goal-session-prescription';
 import { generateGoalPlan, type GoalPlanInput, type GoalPlanResult } from './goal-season-planner';
+import { goalSeason } from './goal-taper';
 import type { TrajectoryWeekTarget } from './goal-trajectory';
 
 const UTC = 'UTC';
@@ -107,7 +108,7 @@ describe('groupSlotsByWeek', () => {
 			{ weekday: 6, sport: 'ride' }
 		];
 		const expanded = slots(days, '2026-12-21', '2027-01-04', UTC);
-		const weeks = groupSlotsByWeek(expanded, '2026-12-21', UTC);
+		const weeks = groupSlotsByWeek(expanded, '2026-12-21');
 		expect(weeks).toHaveLength(2);
 		expect(weeks[0]).toHaveLength(3);
 		expect(weeks[1]).toHaveLength(3);
@@ -213,6 +214,80 @@ describe('generateGoalPlan', () => {
 		{ weekday: 4, sport: 'ride' },
 		{ weekday: 6, sport: 'ride' }
 	];
+
+	describe('with calibrated workouts', () => {
+		const ride = (
+			id: string,
+			minutes: number,
+			emphasis: NonNullable<GoalWorkoutReference['emphasis']>,
+			intensity: 'easy' | 'hard' = 'hard'
+		): GoalWorkoutReference => ({
+			id,
+			sport: 'ride',
+			minutes,
+			intensity,
+			estimatedTss: minutes,
+			emphasis
+		});
+		const catalog = [
+			...[30, 45, 60, 75, 90, 105, 120, 150, 180].map((minutes) =>
+				ride(`easy-${minutes}`, minutes, 'endurance', 'easy')
+			),
+			...[45, 55, 65, 75].flatMap((minutes) => [
+				ride(`a-test-${minutes}`, minutes, 'test'),
+				ride(`b-surges-${minutes}`, minutes, 'endurance'),
+				...(['tempo', 'sweetspot', 'threshold', 'vo2', 'anaerobic'] as const).flatMap((kind) => [
+					ride(`${kind}-1-${minutes}`, minutes, kind),
+					ride(`${kind}-2-${minutes}`, minutes, kind)
+				])
+			])
+		];
+		const input: GoalPlanInput = {
+			goal: granFondoGoal,
+			days,
+			startDay: '2026-12-21',
+			goalDay: '2027-03-15',
+			timeZone: UTC,
+			demonstrated: makeCapacity({ weeklyMinutes: 180, longestSessionMinutes: 90 }),
+			required: makeCapacity({
+				weeklyMinutes: 300,
+				longestSessionMinutes: 180,
+				intensityMinutes: 80
+			}),
+			workouts: catalog
+		};
+		const emphasisOf = new Map(catalog.map((workout) => [workout.id, workout.emphasis]));
+
+		it('keeps every long session easy, also when the goal asks for much intensity', () => {
+			const { sessions } = plan(input);
+			const long = sessions.filter((session) => session.role === 'long');
+			expect(long.length).toBeGreaterThan(8);
+			expect(long.every((session) => session.intensity === 'easy')).toBe(true);
+			expect(sessions.some((session) => session.intensity === 'hard')).toBe(true);
+		});
+
+		it('varies the hard sessions and never picks a test or a mild ride for one', () => {
+			const hard = plan(input).sessions.filter((session) => session.intensity === 'hard');
+			const kinds = hard.map((session) => emphasisOf.get(session.workoutId));
+			expect(kinds).not.toContain('test');
+			expect(kinds).not.toContain('endurance');
+			for (let i = 1; i < hard.length; i++)
+				expect(hard[i]!.workoutId).not.toBe(hard[i - 1]!.workoutId);
+		});
+
+		it('keeps the workouts when only the remaining days are planned again', () => {
+			const whole = plan(input).sessions.filter((session) => session.date >= '2027-01-11');
+			const again = plan({
+				...input,
+				startDay: '2027-01-11',
+				season: goalSeason(input.startDay, input.goalDay),
+				progress: { start: input.demonstrated, followed: 1 }
+			}).sessions;
+			expect(again.map((session) => session.workoutId)).toEqual(
+				whole.map((session) => session.workoutId)
+			);
+		});
+	});
 
 	it('generates sessions for selected weekdays only', () => {
 		const result = plan({

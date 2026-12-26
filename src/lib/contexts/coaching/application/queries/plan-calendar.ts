@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts what was planned beside what was done, day by day and week by week.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { hours } from '$lib/shared-kernel/format';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
@@ -10,14 +14,23 @@ import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/por
 
 /** One planned session as the calendar shows it; the workout itself stays a stable ID. */
 export type PlanCalendarSession = Readonly<{
+	/** The unique name of the session. */
 	id: ID;
+	/** The workout to do. */
 	workoutId: ID;
+	/** The sport. */
 	sport: SportId;
+	/** How the load was worked out; null when unknown. */
 	loadMethod: LoadStrategy | null;
+	/** Planned minutes. */
 	minutes: number;
+	/** The training load it should give; null when unknown. */
 	estimatedTss: number | null;
+	/** Easy or hard. */
 	intensity: PlannedSession['intensity'];
+	/** The phase of the plan. */
 	phase: PlannedSession['phase'];
+	/** What became of it. */
 	status: PlannedSession['status'];
 	/** The coach paired this session with an activity done that day; the athlete may undo it. */
 	autoMatched: boolean;
@@ -35,10 +48,15 @@ export type PlanCalendarSession = Readonly<{
 
 /** One day of the plan calendar: what was planned, what was done and the goal on that day. */
 export type PlanCalendarDay = Readonly<{
+	/** The day. */
 	date: string;
+	/** Whether it is today. */
 	today: boolean;
+	/** The planned sessions. */
 	sessions: readonly PlanCalendarSession[];
+	/** The recorded activities. */
 	activities: readonly DoneActivity[];
+	/** The goal, when it is on this day. */
 	goal: GoalEvent | null;
 	/** Done activities' time and load on this day, simulated ones excluded. */
 	done: CalendarTotals;
@@ -49,17 +67,25 @@ export type PlanCalendarDay = Readonly<{
  * a measurement is missing, and null means nothing in the week was measured.
  */
 export type CalendarTotals = Readonly<{
+	/** How many there are. */
 	count: number;
+	/** The minutes that are known; null when none are. */
 	minutes: number | null;
+	/** How many have no known minutes. */
 	minutesMissing: number;
+	/** The load that is known; null when none is. */
 	tss: number | null;
+	/** How many have no known load. */
 	tssMissing: number;
 }>;
 
 /** One calendar week, Monday to Sunday, with planned and done totals. Home reads them. */
 export type PlanCalendarWeek = Readonly<{
+	/** Its Monday. */
 	start: string;
+	/** Its seven days. */
 	days: readonly PlanCalendarDay[];
+	/** What was planned. */
 	planned: CalendarTotals;
 	/** Done activities, simulated ones excluded. */
 	done: CalendarTotals;
@@ -67,29 +93,38 @@ export type PlanCalendarWeek = Readonly<{
 
 /** The plan calendar for the Calendar page: its weeks, planned beside done. */
 export type PlanCalendarDto = Readonly<{
+	/** The plan; null without one. */
 	planId: ID | null;
 	/** The plan's revision: a change names the one it was based on. Null without a plan. */
 	revision: number | null;
+	/** The goal; null without a plan. */
 	goal: GoalEvent | null;
 	/** The plan's own day, the same day its recommendation uses. */
 	today: string;
 	/** The plan's first and last day; null without a plan. A change belongs inside them. */
 	firstDay: string | null;
+	/** The last day of the plan. */
 	lastDay: string | null;
+	/** The weeks, in order. */
 	weeks: readonly PlanCalendarWeek[];
 }>;
 
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
+/** A moment as a day: 2026-12-31. */
 const toDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** The start of a day as a moment. */
 const parseDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
 /** The UTC day `days` after `day` (negative goes back), as `YYYY-MM-DD`. */
 export const shiftDay = (day: string, days: number) => toDay(parseDay(day) + days * DAY_MS);
 /** Monday of the day's week (UTC calendar arithmetic, host time zone independent). */
 export const mondayOf = (day: string) =>
 	shiftDay(day, -((new Date(parseDay(day)).getUTCDay() + 6) % 7));
+/** Whether a text is a real day. */
 const isDay = (value: string) =>
 	/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDay(value));
 
+/** Add up minutes and load, and count what is missing. */
 function totals(items: readonly { minutes: number | null; tss: number | null }[]): CalendarTotals {
 	let minutes: number | null = null;
 	let tss: number | null = null;
@@ -104,8 +139,10 @@ function totals(items: readonly { minutes: number | null; tss: number | null }[]
 	return { count: items.length, minutes, minutesMissing, tss, tssMissing };
 }
 
+/** The totals of planned sessions. */
 const plannedTotals = (items: readonly PlanCalendarSession[]) =>
 	totals(items.map((s) => ({ minutes: s.minutes, tss: s.estimatedTss })));
+/** The totals of real activities; those from the simulator do not count. */
 const doneTotals = (items: readonly DoneActivity[]) =>
 	totals(
 		items
@@ -113,6 +150,7 @@ const doneTotals = (items: readonly DoneActivity[]) =>
 			.map((a) => ({ minutes: a.durationMinutes, tss: a.tss }))
 	);
 
+/** A session of the plan in the form the calendar shows. */
 const toSession = (session: PlannedSession, week: PlanWeek): PlanCalendarSession => ({
 	id: session.id,
 	workoutId: session.workoutId,

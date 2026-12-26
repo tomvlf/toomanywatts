@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Estimates what the athlete can do now.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type { AppliedRule } from '../../domain/model';
 import {
@@ -15,8 +19,11 @@ import {
  * Each part is optional; a missing part gives no estimate.
  */
 export type EstimateCapacityInput = Readonly<{
+	/** A hard effort to estimate from; null without one. */
 	effort: PowerEffort | null;
+	/** A step test to work out; null without one. */
 	ramp: RampProtocolInput | null;
+	/** The hours per week to compare. */
 	volume: WeeklyVolumeInput;
 }>;
 

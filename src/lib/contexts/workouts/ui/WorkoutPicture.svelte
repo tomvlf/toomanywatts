@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The large picture of a workout.
+-->
 <script lang="ts">
 	import EffortShape from '$lib/ui/effort/EffortShape.svelte';
 	import { THRESHOLD_HEIGHT } from '$lib/ui/effort/shape';
@@ -18,8 +22,11 @@
 		threshold = '',
 		time = $bindable(null)
 	}: {
+		/** The steps to draw. */
 		drawing: WorkoutDrawing;
+		/** What the workout asks at each second; without it the picture is not a slider. */
 		profile?: WorkoutProfileDto | null;
+		/** The name for screen readers. */
 		label: string;
 		/** Names the threshold line, "FTP 250 W". */
 		threshold?: string;
@@ -27,8 +34,10 @@
 		time?: number | null;
 	} = $props();
 
+	/** What is asked under the cursor, in words. */
 	const readout = $derived(profile ? cursorHover(profile, time) : '');
 
+	/** The arrow keys move the cursor. */
 	function onkeydown(event: KeyboardEvent) {
 		const next = profile && keyboardTime(profile, time, event.key);
 		if (next === null) return;
@@ -36,6 +45,7 @@
 		time = next;
 	}
 
+	/** A finger or mouse moves the cursor. */
 	function follow(event: PointerEvent & { currentTarget: HTMLElement }) {
 		if (!profile) return;
 		const box = event.currentTarget.getBoundingClientRect();

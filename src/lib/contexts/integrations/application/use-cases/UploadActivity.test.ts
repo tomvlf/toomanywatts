@@ -121,7 +121,7 @@ describe('UploadActivity', () => {
 		const encoder = { sports: ['ride'], encode: async () => err('too long') };
 		expect(
 			await UploadActivity({ ...deps, sources: memoryUploadSources([ride]), encoder })('ride-1')
-		).toEqual(err('too long'));
+		).toEqual({ ...err('too long'), scope: 'activity' });
 		expect(calls.upload).toEqual([]);
 	});
 

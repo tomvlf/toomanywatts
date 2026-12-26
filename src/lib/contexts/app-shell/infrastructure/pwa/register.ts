@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the app work without internet, and reports when a newer version is ready. The new version
+ * never takes over by itself: that could break off a ride.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 
 /** What the shell hears about an update; the layout owns the wording and the button. */
@@ -25,6 +30,7 @@ export async function register(bus: EventBus, updates: UpdateListener) {
 		if (!sw) throw Error('Service workers unavailable.');
 		// Set only by this tab's own request, and dropped when the update refuses.
 		let applying = false;
+		/** Offers the new version; it starts only after the athlete agrees. */
 		const offer = (worker: ServiceWorker) =>
 			updates.waiting(() => {
 				applying = true;

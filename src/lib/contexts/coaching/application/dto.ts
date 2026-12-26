@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What pages and other parts of the app may know about the coach.
+ */
+
 import type { AuditEntry, CoachDecision, Plan } from '../domain/model';
 import { getSport, sportId, type LoadStrategy, type SportId } from '$lib/shared-kernel/sports';
 export type {
@@ -52,8 +56,11 @@ export type {
 
 /** Read model for the coach page; absence of a plan is represented outside this DTO. */
 export type CoachOverviewDto = Readonly<{
+	/** The plan. */
 	plan: Plan;
+	/** What the coach says about today. */
 	decision: CoachDecision;
+	/** The record of everything the coach decided, and why. */
 	audit: readonly AuditEntry[];
 }>;
 

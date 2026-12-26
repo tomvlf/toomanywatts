@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Erases everything the app keeps on this device: the database, the settings, the keys and the
+ * offline copy.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EraseStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { abortTransaction, storageError } from './errors';
 import { withStorageWrite } from './write-lock';
 
+/** The part of the browser that keeps the app working offline, which can be removed. */
 type Registration = Pick<ServiceWorkerRegistration, 'unregister'>;
+/** A private folder of the app. */
 type Directory = Pick<FileSystemDirectoryHandle, 'keys' | 'removeEntry'>;
 /** Defer browser access until each cleanup step so an unavailable API does not block the rest. */
 interface BrowserStorage {
@@ -21,6 +28,7 @@ interface BrowserStorage {
 	reload: () => void;
 }
 
+/** The real browser. Tests use a stand-in. */
 const browser: BrowserStorage = {
 	/** Access localStorage lazily because reading the browser property itself can throw. */
 	local: () => globalThis.localStorage,

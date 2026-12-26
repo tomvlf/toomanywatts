@@ -1,12 +1,21 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The panel of Settings that erases everything.
+-->
 <script lang="ts">
 	import { eraseToken } from '../application/dto';
 	import type { EraseAllData } from '../application/use-cases/EraseAllData';
 
+	/** What the page gives this component. */
 	let { eraseAllData }: { eraseAllData: ReturnType<typeof EraseAllData> } = $props();
+	/** The word the athlete typed. */
 	let confirmation = $state('');
+	/** True while it is erasing. */
 	let busy = $state(false);
+	/** What happened, in words. */
 	let status = $state('');
+	/** What went wrong, in words. */
 	let error = $state('');
 
 	/**

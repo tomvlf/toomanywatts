@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores finished rides.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
@@ -10,6 +14,7 @@ import { withStorageWrite } from '../write-lock';
 import { keepSummaries } from '../digests';
 import { splitRecording } from '../../domain/samples';
 
+/** A finished ride. */
 type RideSession = Parameters<RideSessionRepository['save']>[0];
 
 /**
@@ -17,7 +22,9 @@ type RideSession = Parameters<RideSessionRepository['save']>[0];
  * Bundled recordings and optional tracks must commit with the immutable session.
  */
 export function rideSessionRepository(activity?: {
+	/** The analysed activity of the ride. */
 	recording: Recording;
+	/** Its GPS track; missing for an indoor ride. */
 	track?: TrackRow;
 }): RideSessionRepository {
 	return {
@@ -92,6 +99,7 @@ export function rideSessionRepository(activity?: {
  */
 export function rideSessionReader(): RideSessionReader {
 	return {
+		/** The ride that belongs to an activity; null when there is none. */
 		async forRecording(recordingId) {
 			try {
 				const row = await withTrainingDB((db) =>
@@ -103,6 +111,7 @@ export function rideSessionReader(): RideSessionReader {
 				return storageError('Reading a ride session', error);
 			}
 		},
+		/** All rides of one workout. */
 		async withWorkout(workoutId) {
 			try {
 				const rows = await withTrainingDB((db) =>
@@ -115,6 +124,7 @@ export function rideSessionReader(): RideSessionReader {
 				return storageError('Reading the rides of a workout', error);
 			}
 		},
+		/** Which ride belongs to which workout, read without loading the rides. */
 		async workoutSessions() {
 			try {
 				// Read only the index keys, not the full rows (they hold per-second steps).

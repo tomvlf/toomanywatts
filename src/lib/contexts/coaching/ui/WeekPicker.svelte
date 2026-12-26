@@ -16,11 +16,15 @@
 	}: {
 		/** Chosen weekdays, 0 = Sunday. */
 		chosen: readonly number[];
+		/** What the season puts on each day. */
 		planned: readonly SetupDay[];
+		/** Called when a day is pressed. */
 		toggle: (weekday: number) => void;
 	} = $props();
 
+	/** The words for each kind of session. */
 	const KIND = { ...EFFORT_NAMES, long: 'Long' } as const;
+	/** The minutes of the longest day. */
 	const top = $derived(Math.max(1, ...planned.map((day) => day.minutes)));
 </script>
 
@@ -42,9 +46,9 @@
 			{#if on}
 				<!-- Nothing until there is a season; then a day without a session says so. -->
 				<span>{day ? KIND[day.kind] : planned.length ? '--' : '\u00a0'}</span>
-				<small>{day ? shortHours(day.minutes) : '\u00a0'}</small>
+				<small aria-hidden="true">{day ? shortHours(day.minutes) : '\u00a0'}</small>
 			{:else}
-				<span class="off">Off</span>
+				<span class="off" aria-hidden="true">Off</span>
 				<small>&nbsp;</small>
 			{/if}
 		</button>

@@ -15,14 +15,19 @@
 		current,
 		limit
 	}: {
+		/** The earlier rides, newest first. */
 		rides: readonly EarlierRide[];
+		/** The time and training load of this ride. */
 		current: Readonly<{ activeSeconds: number | null; tss: number | null }>;
 		/** How many earlier rides are listed at most. */
 		limit: number;
 	} = $props();
 
+	/** The training load as text; "--" when unknown. */
 	const tss = (value: number | null) => (value === null ? '--' : `${Math.round(value)}`);
+	/** The time as text; "--" when unknown. */
 	const time = (seconds: number | null) => (seconds === null ? '--' : formatClock(seconds));
+	/** How many earlier rides there are, in words. */
 	const takeaway = $derived(
 		rides.length === 0
 			? 'This is the first ride of this workout saved on this device.'

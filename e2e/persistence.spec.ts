@@ -63,8 +63,12 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 		Reflect.deleteProperty(window, 'showOpenFilePicker');
 	});
 	await page.goto('/library');
+	// A list saved for later before the database held it moves there when the app starts.
+	await page.evaluate(() => localStorage.setItem('tmw:saved-workouts', '["cadence"]'));
+	await page.reload();
 	await page.getByRole('button', { name: 'Yours' }).click();
-	await expect(page.getByText('Cadence ladder')).toBeVisible();
+	await expect(page.getByText('Cadence ladder').first()).toBeVisible();
+	expect(await page.evaluate(() => localStorage.getItem('tmw:saved-workouts'))).toBeNull();
 	await page.getByRole('button', { name: 'Close' }).click();
 	await page.getByRole('link', { name: 'Settings' }).click();
 	const picker = await openSettings(page, 'devices');
@@ -89,6 +93,7 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 		])
 	);
 	expect(stores['devices.saved']).toHaveLength(1);
+	expect(stores['workouts.saved']).toEqual([{ id: 'cadence', savedAt: expect.any(Number) }]);
 	await expect(backup.getByRole('status')).toContainText('Backup download started');
 
 	const erase = await openSettings(page, 'erase');
@@ -116,7 +121,7 @@ test('exports, confirms erasure, and restores local data from Settings', async (
 	const selected = page.waitForEvent('filechooser');
 	await restore.click();
 	await (await selected).setFiles(await download.path());
-	await expect(backup.getByRole('status')).toContainText('Backup restored: 4 data records');
+	await expect(backup.getByRole('status')).toContainText('Backup restored: 5 data records');
 	const snapshots = await openSettings(page, 'snapshots');
 	await expect(snapshots.getByRole('listitem')).toContainText('restore');
 	await page.reload();

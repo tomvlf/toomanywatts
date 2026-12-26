@@ -1,9 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The field with which the athlete adds a route from a file.
+-->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 
+	/** The stored route, as this component needs it. */
 	type ImportedRoute = Readonly<{ id: string; name: string | null }>;
 
+	/** What the page gives this component. */
 	let {
 		importRoute,
 		onimported
@@ -20,8 +26,11 @@
 	/** End a codec message with a full stop so the next step reads as its own sentence. */
 	const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
+	/** True while a file is being read. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** The route that was stored last. */
 	let stored = $state<ImportedRoute | null>(null);
 
 	/** Read one chosen GPX file and store it as a route; nothing leaves the device. */

@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the link with Intervals.icu together and hands its actions to the pages.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import type {
 	ActivityImporter,
 	Clock,
 	ImportStateStore,
 	PlannedStore,
+	RemoteFtpStore,
 	RideThresholds,
 	ConnectionStore,
 	FitEncoder,
@@ -34,25 +39,42 @@ export { register } from './infrastructure/module';
 
 /** What the Intervals.icu integration needs from composition. */
 export type IntegrationsDeps = Readonly<{
+	/** Talks to the website. */
 	gateway: IntervalsGateway;
+	/** Keeps the key. */
 	store: ConnectionStore;
+	/** Remembers what was sent. */
 	ledger: UploadLedger;
+	/** Reads an activity to send. */
 	sources: UploadSourceReader;
+	/** Makes the FIT file. */
 	encoder: FitEncoder;
+	/** Remembers how far the import got. */
 	state: ImportStateStore;
+	/** Stores a downloaded activity. */
 	importer: ActivityImporter;
+	/** Keeps the planned workouts. */
 	planned: PlannedStore;
+	/** Reads and stores thresholds. */
 	thresholds: RideThresholds;
+	/** Announces what happened. */
 	bus: EventBus;
+	/** The current time. */
 	clock: Clock;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
+	/** Remembers how the last sync went. */
 	status: SyncStatusStore;
+	/** Finds activities to send. */
 	candidates: UploadCandidates;
 	/** Analysis's morning readings, filled from Intervals.icu wellness. */
 	morning: MorningReadings;
 	/** Analysis's dated weights, for the days before this app knew one. */
 	pastWeights: PastWeights;
+	/** Remembers that the older weights are in. */
 	weightImport: WeightImportStore;
+	/** The FTP last seen on Intervals.icu, so only a change there is taken over. */
+	remoteFtp: RemoteFtpStore;
 }>;
 
 /** Compose the Intervals.icu operations pages call; adapters stay behind the ports. */

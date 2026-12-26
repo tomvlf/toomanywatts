@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Guesses how hard a session felt, as a first suggestion.
+ */
 
 // Sources and labels of these numbers: docs/coach-evidence.md.
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the athlete's activities from Intervals.icu to this device.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
@@ -24,20 +28,27 @@ import '../../domain/events';
 
 /** Live progress for the page: which window, and how far through its activities. */
 export type ImportProgress = Readonly<{
+	/** The first day of the stretch being read. */
 	oldest: Day;
+	/** The last day of the stretch being read. */
 	newest: Day;
 	/** Activities handled in this window so far, and how many it lists. */
 	done: number;
+	/** How many activities the stretch has. */
 	total: number;
+	/** How many were stored so far. */
 	imported: number;
 }>;
 
 /** The run's honest outcome: what was stored, what was not and why, and where it stopped. */
 export type HistoryImport = Readonly<{
+	/** How many were stored. */
 	imported: number;
 	/** Already stored locally (same start and sport): not stored twice. */
 	duplicates: number;
+	/** How many were left out because the app cannot use them. */
 	skipped: number;
+	/** How many could not be read or stored. */
 	failed: number;
 	/** One line per activity that was not imported, with its name and day. */
 	reasons: readonly string[];
@@ -48,24 +59,35 @@ export type HistoryImport = Readonly<{
 	/** Why the run stopped early; null when complete. Only a failure needs the athlete. */
 	stopped: Readonly<{ why: 'failure' | 'stop' | 'ride'; message: string }> | null;
 }>;
+/** Why a run stopped. */
 type Stop = NonNullable<HistoryImport['stopped']>;
+/** A stop because of an error, with its message. */
 const failure = (message: string): Stop => ({ why: 'failure', message });
 
 /**
  * Import the athlete's Intervals.icu history in 31-day windows, oldest first, one activity
  * file at a time through the local importer. Progress is saved after every activity, so a
  * stop, a closed tab or a failure resumes where it was, and no activity is fetched twice.
- * The run stops at the first request failure (offline, refused key, rate limit), when a
- * ride starts or when the athlete stops it; activities it could not store are listed.
+ * The run stops at the first failure that holds for every request (offline, refused key, rate
+ * limit, full storage), when a ride starts or when the athlete stops it. An activity whose file
+ * Intervals.icu cannot deliver is listed and passed over; after a server error only when the
+ * next run fails on it again.
  * All files of a run are one local import, finished however the run ends.
  */
 export const ImportHistory = (deps: {
+	/** Talks to Intervals.icu. */
 	gateway: IntervalsGateway;
+	/** Keeps the key. */
 	store: ConnectionStore;
+	/** Remembers how far the import got. */
 	state: ImportStateStore;
+	/** Stores an activity on this device. */
 	importer: ActivityImporter;
+	/** Announces the progress. */
 	bus: EventBus;
+	/** The current time. */
 	clock: Clock;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
 }) => {
 	let running = false;
@@ -99,15 +121,19 @@ export const ImportHistory = (deps: {
 		const reasons: string[] = [];
 		let through: Day | null = null;
 
-		const save = (): Result<void> => {
-			state = { ...state, seen: [...seen] };
+		const stuck = previous?.stuck;
+		/** Remembers how far the import has come, so it can go on later. */
+		const save = (at?: string): Result<void> => {
+			state = { ...state, seen: [...seen], stuck: at };
 			return deps.state.write(state);
 		};
+		/** Ends the import and says whether everything is in. */
 		const finish = (stopped: Stop | null): Result<HistoryImport> => {
 			const complete = stopped === null;
 			deps.bus.emit('IntervalsHistoryImported', { imported: totals.imported, through, complete });
 			return ok({ ...totals, reasons, through, complete, stopped });
 		};
+		/** The reason to stop now: the athlete pressed stop or a ride began. Null means go on. */
 		const interrupted = (): Stop | null =>
 			input.signal?.aborted
 				? { why: 'stop', message: 'Stopped. The import continues from here next time.' }
@@ -118,6 +144,7 @@ export const ImportHistory = (deps: {
 						}
 					: null;
 
+		/** Goes through the history one period at a time. */
 		const importWindows = async (): Promise<Result<HistoryImport>> => {
 			for (let window = windowFrom(start, today); window; window = windowFrom(state.next, today)) {
 				const pause = interrupted();
@@ -127,6 +154,7 @@ export const ImportHistory = (deps: {
 				// Oldest first, so a stopped run has imported a contiguous stretch of history.
 				const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
 				let done = 0;
+				/** Tells the screen how far it is. */
 				const report = () =>
 					input.onProgress?.({
 						oldest: window!.oldest,
@@ -150,17 +178,29 @@ export const ImportHistory = (deps: {
 						reasons.push(`${label}: ${decision.reason}`);
 					} else {
 						const file = await deps.gateway.fitFile(connection, row.id);
-						if (!file.ok) return finish(failure(file.error));
-						const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
-							title: row.name ?? undefined,
-							kind: remoteKind(row.type)
-						});
-						if (!stored.ok) return finish(failure(stored.error));
-						totals.imported += stored.value.imported;
-						totals.duplicates += stored.value.duplicates;
-						totals.skipped += stored.value.skipped - stored.value.duplicates;
-						totals.failed += stored.value.failed;
-						for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+						if (!file.ok) {
+							const passed =
+								file.scope === 'activity' || (file.scope === 'server' && row.id === stuck);
+							if (!passed) {
+								const kept = file.scope ? save(row.id) : ok(undefined);
+								return finish(failure(kept.ok ? file.error : kept.error));
+							}
+							totals.failed++;
+							reasons.push(`${label}: ${file.error}`);
+						} else {
+							const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
+								title: row.name ?? undefined,
+								kind: remoteKind(row.type)
+							});
+							if (!stored.ok) return finish(failure(stored.error));
+							if (stored.value.unsaved)
+								return finish(failure(stored.value.reasons[0] ?? 'The activity was not stored.'));
+							totals.imported += stored.value.imported;
+							totals.duplicates += stored.value.duplicates;
+							totals.skipped += stored.value.skipped - stored.value.duplicates;
+							totals.failed += stored.value.failed;
+							for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+						}
 					}
 					seen.add(row.id);
 					done++;

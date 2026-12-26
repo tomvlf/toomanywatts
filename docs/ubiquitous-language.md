@@ -36,7 +36,7 @@
 | One timestamped GPS position; missing altitude or speed stays null                                                               | outdoor       | GeoFix                    |
 | Point run between pauses, holds or teleport splits                                                                               | outdoor       | TrackSegment              |
 | Persisted polyline-encoded track row with measured sidecars                                                                      | outdoor       | TrackRow                  |
-| Stop after five sustained seconds below the sport's m/s limit; a 3 s GPS gap resets the dwell                                    | outdoor       | AutoPause                 |
+| Stop after five sustained seconds below the sport's m/s limit; a 30 s GPS gap resets the dwell                                   | outdoor       | AutoPause                 |
 | 1-D Kalman altitude smoothing; never fabricates a missing elevation                                                              | outdoor       | ElevationFilter           |
 | Distance, elevation gain and moving time of one segment                                                                          | outdoor       | SegmentRollup             |
 | Worker port that cleans, downsamples and rollups fix batches off the main thread                                                 | outdoor       | TrackProcessor            |
@@ -49,10 +49,8 @@
 | Completed activity for analysis                                                                                                  | analysis      | Recording                 |
 | Zone minutes                                                                                                                     | analysis      | Zone minutes              |
 | Rising span detected on the resampled, smoothed profile: at least 30 m of rise over 300 m at 3% or more                          | analysis      | Climb                     |
-| Uninterrupted GPS span; a previously seen one is recognized again geometrically                                                  | analysis      | Segment                   |
 | Strava-style badge from length times average grade: Cat 4 to HC, or none below it                                                | analysis      | Climb category            |
 | Climb difficulty index: net rise squared over ten times the length in metres                                                     | analysis      | FIETS                     |
-| Direction-free geometric identification of a segment, by point-to-path distance and covered overlap                              | analysis      | Segment match             |
 | One ride's measured duration and sensor aggregates for a recurring climb                                                         | analysis      | Climb attempt             |
 | Climb with a published name and direction, foot to top, as ordered checkpoints (catalog side or athlete-named); not a KnownClimb | analysis      | Named climb               |
 | One ride's pass over a named climb: every checkpoint in order inside one span, within the length bounds; descents never count    | analysis      | Named climb attempt       |

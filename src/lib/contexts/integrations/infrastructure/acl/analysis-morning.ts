@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Passes sleep and heart rate on to the part of the app that keeps them.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { MorningReadingInput } from '$lib/contexts/analysis/application/dto';
 import type { MorningReadings } from '../../domain/ports';
@@ -9,10 +13,13 @@ import type { MorningReadings } from '../../domain/ports';
  * both sides.
  */
 export const analysisMorningReadings = (deps: {
+	/** Asks for the newest day that is stored. */
 	newestDay: () => Promise<Result<string | null>>;
+	/** Stores the days. */
 	record: (inputs: readonly MorningReadingInput[]) => Promise<Result<string[]>>;
 }): MorningReadings => ({
 	newestDay: () => deps.newestDay(),
+	/** Hands the morning measurements to the analysis part of the app. */
 	async record(days) {
 		const saved = await deps.record(
 			days.map((day) => ({

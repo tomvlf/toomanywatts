@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads the activities.
+ */
+
 import type { RecordingRepository } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { sharedRows } from '../shared-rows';
 import { rebuildSummaries, storedSummaries, summariesFromRows, withSport } from '../digests';
 export { planRepository } from './plan.idb';
 
+/** The drawer with the activities. */
 const name = 'analysis.recordings';
 /** One read of the history for every query on a page, with the same defaults as a lookup. */
 const list = sharedRows(name, () =>

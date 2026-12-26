@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Simple stand-ins for storage, used by tests.
+ */
+
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Recording, RecordingAnalysis, RecordingCoverage, WellnessCheckIn } from './model';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
@@ -24,7 +28,9 @@ import type {
 	SessionEffortWriter,
 	MorningReadingRepository,
 	ThresholdHistoryRepository,
-	WellnessRepository
+	WellnessRepository,
+	BodyChoiceStore,
+	BodyChoice
 } from './ports';
 
 /** In-memory fake of the recording store for tests; also records session RPE ratings. */
@@ -48,10 +54,12 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 		return structuredClone([...this.recordings.values()]);
 	}
 
+	/** The activities without their curves. */
 	async summaries(): Promise<RecordingSummary[]> {
 		return (await this.list()).map(summarizeRecording);
 	}
 
+	/** Several activities in full. */
 	async many(ids: readonly ID[]): Promise<Recording[]> {
 		return (await this.list()).filter(({ id }) => ids.includes(id));
 	}
@@ -82,18 +90,22 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 export class MemoryWellnessRepository implements WellnessRepository {
 	private checkIns = new Map<ID, WellnessCheckIn>();
 
+	/** Starts with these check-ins. */
 	constructor(checkIns: readonly WellnessCheckIn[] = []) {
 		for (const checkIn of checkIns) this.checkIns.set(checkIn.id, structuredClone(checkIn));
 	}
 
+	/** One check-in. */
 	async get(id: ID) {
 		return structuredClone(this.checkIns.get(id));
 	}
 
+	/** Every check-in. */
 	async list() {
 		return structuredClone([...this.checkIns.values()]);
 	}
 
+	/** Save one check-in. */
 	async save(checkIn: WellnessCheckIn): Promise<Result<void>> {
 		this.checkIns.set(checkIn.id, structuredClone(checkIn));
 		return ok(undefined);
@@ -104,18 +116,22 @@ export class MemoryWellnessRepository implements WellnessRepository {
 export class MemoryMorningReadingRepository implements MorningReadingRepository {
 	private readings = new Map<ID, MorningReading>();
 
+	/** Starts with these readings. */
 	constructor(readings: readonly MorningReading[] = []) {
 		for (const reading of readings) this.readings.set(reading.id, structuredClone(reading));
 	}
 
+	/** One reading. */
 	async get(id: ID) {
 		return structuredClone(this.readings.get(id));
 	}
 
+	/** Every reading. */
 	async list() {
 		return structuredClone([...this.readings.values()]);
 	}
 
+	/** Save several readings. */
 	async saveAll(readings: readonly MorningReading[]): Promise<Result<void>> {
 		for (const reading of readings) this.readings.set(reading.id, structuredClone(reading));
 		return ok(undefined);
@@ -126,15 +142,18 @@ export class MemoryMorningReadingRepository implements MorningReadingRepository 
 export class MemoryRecordingCoverageRepository implements RecordingCoverageRepository {
 	constructor(private coverage: RecordingCoverage | null = null) {}
 
+	/** What the athlete said; null when they said nothing. */
 	async get(): Promise<Result<RecordingCoverage | null>> {
 		return ok(structuredClone(this.coverage));
 	}
 
+	/** Save what the athlete said. */
 	async save(coverage: RecordingCoverage): Promise<Result<void>> {
 		this.coverage = structuredClone(coverage);
 		return ok(undefined);
 	}
 
+	/** Forget what the athlete said. */
 	async clear(): Promise<Result<void>> {
 		this.coverage = null;
 		return ok(undefined);
@@ -145,23 +164,28 @@ export class MemoryRecordingCoverageRepository implements RecordingCoverageRepos
 export class MemoryThresholdHistoryRepository implements ThresholdHistoryRepository {
 	private entries = new Map<ID, ThresholdEntry>();
 
+	/** Starts with these entries. */
 	constructor(entries: readonly ThresholdEntry[] = []) {
 		for (const entry of entries) this.entries.set(entry.id, structuredClone(entry));
 	}
 
+	/** One entry. */
 	async get(id: ID) {
 		return structuredClone(this.entries.get(id));
 	}
 
+	/** Every entry. */
 	async list() {
 		return structuredClone([...this.entries.values()]);
 	}
 
+	/** Save one entry. */
 	async save(entry: ThresholdEntry): Promise<Result<void>> {
 		this.entries.set(entry.id, structuredClone(entry));
 		return ok(undefined);
 	}
 
+	/** Change several entries in one go. */
 	async update(
 		ids: readonly ID[],
 		change: (stored: ThresholdEntry | undefined, id: ID) => ThresholdEntry | null
@@ -176,6 +200,7 @@ export class MemoryThresholdHistoryRepository implements ThresholdHistoryReposit
 		return ok(written);
 	}
 
+	/** Take one entry away. */
 	async remove(id: ID): Promise<Result<boolean>> {
 		return ok(this.entries.delete(id));
 	}
@@ -186,10 +211,12 @@ export class MemoryAnalysisSettled implements AnalysisSettled {
 	private settled: string | null = null;
 	private writes = 0;
 
+	/** Whether nothing is left to do. */
 	async holds(version: string): Promise<boolean> {
 		return this.settled === version;
 	}
 
+	/** Remembers that nothing is left, unless something was written in the meantime. */
 	watch(): (version: string) => Promise<void> {
 		const before = this.writes;
 		return async (version) => {
@@ -197,6 +224,7 @@ export class MemoryAnalysisSettled implements AnalysisSettled {
 		};
 	}
 
+	/** Plays that something was written. */
 	wrote(): void {
 		this.writes++;
 		this.settled = null;
@@ -207,6 +235,7 @@ export class MemoryAnalysisSettled implements AnalysisSettled {
 export class MemoryAnalysisJobRepository implements AnalysisJobRepository {
 	private jobs = new Map<ID, AnalysisJob>();
 
+	/** Starts with these jobs. */
 	constructor(
 		private readSources: () => AnalysisSources = () => ({ performance: [], terrain: [] }),
 		jobs: readonly AnalysisJob[] = []
@@ -214,18 +243,22 @@ export class MemoryAnalysisJobRepository implements AnalysisJobRepository {
 		for (const job of jobs) this.jobs.set(job.id, structuredClone(job));
 	}
 
+	/** Every job. */
 	async list(): Promise<Result<AnalysisJob[]>> {
 		return ok(structuredClone([...this.jobs.values()]));
 	}
 
+	/** Only the jobs that are not done. */
 	async unfinished(): Promise<Result<AnalysisJob[]>> {
 		return ok(this.rows().filter((job) => job.state !== 'done'));
 	}
 
+	/** What there is to work out. */
 	async sources(): Promise<Result<AnalysisSources>> {
 		return ok(structuredClone(this.readSources()));
 	}
 
+	/** Save and remove jobs in one go. */
 	async apply(changes: JobChanges): Promise<Result<void>> {
 		for (const id of changes.remove) this.jobs.delete(id);
 		for (const job of changes.upsert) this.jobs.set(job.id, structuredClone(job));
@@ -244,6 +277,7 @@ export function memoryRecordingAnalysisWriter(
 	jobs: MemoryAnalysisJobRepository
 ): RecordingAnalysisWriter {
 	return {
+		/** Stores the numbers of an activity together with its job. */
 		async save(recordingId, analysis, job) {
 			if (!recordings.analyze(recordingId, analysis)) {
 				await jobs.apply({ upsert: [], remove: [job.id] });
@@ -260,10 +294,27 @@ export function memoryRecordingSamples(
 	recordings: MemoryRecordingRepository
 ): RecordingSamplesReader {
 	return {
+		/** The samples of one activity. */
 		async get(recordingId) {
 			return ok(recordings.samplesOf(recordingId) ?? null);
 		}
 	};
+}
+
+/** In-memory body choice store for tests; never chosen reads as null. */
+export function memoryBodyChoiceStore(
+	initial: BodyChoice | null = null
+): BodyChoiceStore & { saved: BodyChoice | null } {
+	const store = {
+		saved: initial,
+		read: () => ok(store.saved),
+		/** Remembers the choice. */
+		write(choice: BodyChoice) {
+			store.saved = choice;
+			return ok(undefined);
+		}
+	};
+	return store;
 }
 
 /**
@@ -274,38 +325,47 @@ export function memoryActivityStreams(): ActivityStreamsPort & { inputs: Activit
 	const inputs: ActivityStreamsInput[] = [];
 	return {
 		inputs,
+		/** The average per lap, worked out right here instead of in a background worker. */
 		async laps(input, lapSteps) {
 			inputs.push(input);
 			return ok(lapStats(input.samples, input.steps ?? [], input.targets, lapSteps));
 		},
+		/** The lines for the activity chart. */
 		async timeline(input, budget) {
 			inputs.push(input);
 			return ok(timeline(input.samples, input.targets, input.steps, budget));
 		},
+		/** The table per kilometre. */
 		async splits(input, length) {
 			inputs.push(input);
 			return ok(splits(input.samples, input.targets, length));
 		},
+		/** The best efforts and totals that were measured. */
 		async measured(input, ftp) {
 			inputs.push(input);
 			return ok(measuredSummary(input.samples, ftp));
 		},
+		/** The averages of chosen parts of the activity. */
 		async ranges(input, spans) {
 			inputs.push(input);
 			return ok(spans.map(({ from, to }) => rangeSummary(input.samples, input.targets, from, to)));
 		},
+		/** The best average for each length of time. */
 		async bests(input, durations) {
 			inputs.push(input);
 			return ok(bestSpans(input.samples, durations));
 		},
+		/** The time in each heart-rate zone. */
 		async heartZones(input, zones) {
 			inputs.push(input);
 			return ok(heartZoneSeconds(input.samples, zones));
 		},
+		/** The landscape drawn around the route. */
 		async land(input, points) {
 			inputs.push(input);
 			return ok(land(points));
 		},
+		/** The dots of power against heart rate. */
 		async distribution(input, budget) {
 			inputs.push(input);
 			return ok(distribution(input.samples, budget));

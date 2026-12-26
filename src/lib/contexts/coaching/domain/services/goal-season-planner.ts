@@ -34,8 +34,15 @@ import {
 	taperTargets,
 	touchesTaper
 } from './goal-taper';
-import type { PhaseSeason } from './phase-policy';
+import type { Phase } from '../model';
+import { phaseOnDate, type PhaseSeason } from './phase-policy';
+import { emphasisRank } from './workout-choice';
 import { addDaysToCalendarDay, calendarDayDiff } from '$lib/shared-kernel/calendar-core';
+
+/** Workouts this close to the prescribed duration, as a share of it, fit equally well. */
+const EQUAL_FIT = 0.1;
+/** Ranks after every emphasis a phase names. */
+const LAST = 99;
 
 /** Result of goal plan generation. */
 export type GoalPlanResult = Readonly<{
@@ -51,13 +58,21 @@ export type GoalPlanResult = Readonly<{
 
 /** Input for goal plan generation. */
 export type GoalPlanInput = Readonly<{
+	/** What the goal asks. */
 	goal: GoalRequirements;
+	/** The days the athlete can train. */
 	days: readonly GoalAvailableDay[];
+	/** The first day to plan. */
 	startDay: string;
+	/** The day of the goal. */
 	goalDay: string;
+	/** The time zone the days belong to. */
 	timeZone: string;
+	/** What the athlete has shown. */
 	demonstrated: CapacityVector;
+	/** What the event asks. */
 	required: CapacityVector;
+	/** The workouts to choose from. */
 	workouts: readonly GoalWorkoutReference[];
 	/** Event length in consecutive days from the chosen template; defaults to 1 (single-day). */
 	stages?: number;
@@ -106,11 +121,11 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	if (!requested.ok) return err(requested.error);
 	const season = input.season ?? goalSeason(startDay, goalDay);
 	const firstDay = startDay > season.startDate ? startDay : season.startDate;
-	const elapsed = Math.floor(calendarDayDiff(season.startDate, firstDay, timeZone) / 7);
-	const weekStart = addDaysToCalendarDay(season.startDate, elapsed * 7, timeZone);
+	const elapsed = Math.floor(calendarDayDiff(season.startDate, firstDay) / 7);
+	const weekStart = addDaysToCalendarDay(season.startDate, elapsed * 7);
 	const slotsResult = expandGoalSlots(days, weekStart, goalDay, timeZone);
 	if (!slotsResult.ok) return err(slotsResult.error);
-	const weeks = groupSlotsByWeek(slotsResult.value, weekStart, timeZone);
+	const weeks = groupSlotsByWeek(slotsResult.value, weekStart);
 
 	// Step 2: compute trajectory.
 	const taperResult = planGoalTaper(days, season, timeZone);
@@ -137,6 +152,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const weeklyTargets = taperTargets(trajectory, taper);
 	const normalWeek = normalWeekTarget(trajectory, taper);
 	const slotsPerWeek = new Set(days.map((day) => day.weekday)).size;
+	/** The two numbers of a week that growth is measured by. */
 	const growthWeek = (target: CapacityVector) => ({
 		minutes: target.weeklyMinutes,
 		longest: target.longestSessionMinutes
@@ -166,11 +182,17 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 			taper
 		);
 
-		for (const prescription of prescriptions) {
+		for (const [index, prescription] of prescriptions.entries()) {
 			if (prescription.slot.date < firstDay) continue;
 			allRules.push(...prescription.appliedRules);
 
-			const workout = matchWorkout(prescription, goal, workouts);
+			const workout = matchWorkout(
+				prescription,
+				goal,
+				workouts,
+				phaseOnDate(season, prescription.slot.date),
+				elapsed + weekIndex + index
+			);
 			if (workout) {
 				sessions.push({
 					id: `${season.startDate}-${prescription.slot.date}-${prescription.role}`,
@@ -201,7 +223,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	}
 
 	// Report calendar gap when too few days are selected for the required volume.
-	const totalDays = calendarDayDiff(startDay, goalDay, timeZone);
+	const totalDays = calendarDayDiff(startDay, goalDay);
 	const totalWeeks = Math.ceil(totalDays / 7);
 	const weeklyVolume = required.weeklyMinutes ?? 0;
 	const maxVolume = days.length * 180 * totalWeeks; // rough ceiling: 3h per selected day
@@ -222,14 +244,19 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 
 /**
  * Match a whole catalog workout to a prescription.
- * Filters by sport, intensity, and closest duration fit.
+ * Filters by sport, intensity and duration; a test is never scheduled as training. Workouts
+ * within `EQUAL_FIT` of the prescribed duration fit equally well, so the phase's emphasis
+ * decides, and `turn` moves on to the next of them. The turn follows the calendar, so planning
+ * the remaining days again keeps the same workouts.
  * Never cuts a workout to fit; the whole workout must fit the prescription.
  * Returns null when no honest match exists.
  */
 function matchWorkout(
 	prescription: GoalPrescription,
 	goal: GoalRequirements,
-	workouts: readonly GoalWorkoutReference[]
+	workouts: readonly GoalWorkoutReference[],
+	phase: Phase,
+	turn: number
 ): GoalWorkoutReference | null {
 	// Catalog rows keep legacy sport spellings ('Ride'/'Run'); compare canonical IDs,
 	// like the legacy season planner does.
@@ -237,7 +264,8 @@ function matchWorkout(
 
 	// Filter by sport and intensity.
 	const candidates = workouts.filter(
-		(w) => sportId(w.sport) === sport && w.intensity === prescription.intensity
+		(w) =>
+			sportId(w.sport) === sport && w.intensity === prescription.intensity && w.emphasis !== 'test'
 	);
 
 	if (candidates.length === 0) return null;
@@ -264,13 +292,25 @@ function matchWorkout(
 		return null;
 	}
 
-	// Rank by: closest duration, then stable ID.
-	const ranked = [...fitting].sort((a, b) => {
-		const durA = Math.abs(a.minutes - prescription.minutes);
-		const durB = Math.abs(b.minutes - prescription.minutes);
-		if (durA !== durB) return durA - durB;
-		return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-	});
-
-	return ranked[0]!;
+	// A workout without calibration has no emphasis to choose by: only its duration counts.
+	const distance = (w: GoalWorkoutReference) => {
+		const off = Math.abs(w.minutes - prescription.minutes);
+		return w.emphasis && off <= prescription.minutes * EQUAL_FIT ? 0 : off;
+	};
+	/** How well a workout suits this part of the plan; lower is better. */
+	const rank = (w: GoalWorkoutReference) => {
+		if (!w.emphasis) return 0;
+		// The hard session is there for the intensity: an endurance ride with a few surges comes last.
+		const mild = w.emphasis === 'endurance' || w.emphasis === 'recovery';
+		if (w.intensity === 'easy') return emphasisRank(phase, w.emphasis);
+		// A recovery week keeps its hard session, but not the hardest kind.
+		return mild ? LAST : emphasisRank(phase === 'recovery' ? 'base' : phase, w.emphasis);
+	};
+	const ranked = [...fitting].sort(
+		(a, b) => distance(a) - distance(b) || rank(a) - rank(b) || (a.id < b.id ? -1 : 1)
+	);
+	const best = ranked[0]!;
+	const equal = ranked.filter((w) => distance(w) === distance(best) && rank(w) === rank(best));
+	// Without an emphasis the first ID keeps the choice; there is nothing to vary between.
+	return best.emphasis ? equal[turn % equal.length]! : best;
 }

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The words for each kind of effort.
+ */
+
 import { EMPHASIS_NAMES } from '$lib/shared-kernel/effort';
 import type { LibraryWorkoutDto } from '../application/dto';
 

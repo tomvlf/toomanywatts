@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import WorkoutDetailPage from '$lib/contexts/workouts/ui/WorkoutDetailPage.svelte';
+	/** The unique name of the workout, from the address. */
 	let id = $derived(page.params.id ?? '');
 
 	onMount(() => {

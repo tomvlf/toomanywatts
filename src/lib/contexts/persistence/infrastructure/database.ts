@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lends single drawers of the database to the parts of the app that own them.
+ */
+
 import type { DatabasePort, RecordStorePort } from '../domain/ports';
 import type { Workout } from '../../workouts/application/dto';
 import { withTrainingDB } from './db';
@@ -31,7 +35,12 @@ export function workoutStore(): DatabasePort<Workout> {
 }
 /** Bind one record store to IndexedDB; the owning context supplies the row shape beyond its ID. */
 export function recordStore<T extends { id: string }>(
-	key: 'devices.saved' | 'outdoor.tracks' | 'outdoor.routes' | 'ai-chat.conversations'
+	key:
+		| 'devices.saved'
+		| 'outdoor.tracks'
+		| 'outdoor.routes'
+		| 'ai-chat.conversations'
+		| 'workouts.saved'
 ): RecordStorePort<T> {
 	return {
 		/** Commit device updates together, replacing rows that already have those IDs. */

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the analysis of activities together: fitness, thresholds, zones and the queue that works
+ * through new activities in the background.
+ */
+
 import {
 	localDay,
 	readActivityCalendar
@@ -9,6 +14,7 @@ import {
 } from '../contexts/analysis/application/queries/activity-detail';
 import { openActivityStreams } from '../contexts/analysis/application/queries/activity-streams';
 import { readAerobicSignals } from '../contexts/analysis/application/queries/aerobic-signals';
+import { readHeartLimits } from '../contexts/analysis/application/queries/heart-limits';
 import {
 	readMorningReadings,
 	readNewestMorningDay
@@ -80,6 +86,7 @@ import {
 	type ThresholdEntryInput
 } from '../contexts/analysis/application/use-cases/thresholds/RecordThresholdEntry';
 import { activityStreamsInWorker } from '../contexts/analysis/infrastructure/activity-in-worker';
+import { localBodyChoiceStore } from '../contexts/analysis/infrastructure/repositories/body-choice.local';
 import { performanceInWorker } from '../contexts/analysis/infrastructure/performance-in-worker';
 import { readTrackGrades } from '../contexts/outdoor/application/queries/track-grades';
 import { readTrackTotals } from '../contexts/outdoor/application/queries/track-totals';
@@ -175,6 +182,7 @@ export function composeAnalysis(
 		bus,
 		pauseBetween: () => new Promise((resolve) => whenIdle(resolve, 1000))
 	});
+	/** Sets the calculation queue going without waiting for it. */
 	const kickAnalysis = () => void analysisQueue.kick();
 	/** Score activities by heart rate again when resting or maximum heart rate clearly moved. */
 	const rescoreHeartRate = () =>
@@ -203,8 +211,8 @@ export function composeAnalysis(
 	});
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
-		segments: terrain.segments,
 		heatmap: {
+			/** Throws the stored heatmaps away and asks for new ones. */
 			async clear() {
 				const cleared = await clearHeatmaps();
 				// Every sport's map again, not only the one the next visit asks for.
@@ -319,6 +327,13 @@ export function composeAnalysis(
 		timeMachine: readTimeMachine(bindings.recordingRepository, thresholds, clock),
 		/** Latest all-sports fitness, fatigue and form for the Coach summary and Home. */
 		combinedForm: readCombinedForm(bindings.recordingRepository, clock),
+		/** Resting and highest heart rate, each null on its own, for the Athlete page. */
+		readHeartLimits: readHeartLimits(bindings.recordingRepository, morning),
+		/**
+		 * The chosen figure on this device, for the Athlete page: localStorage, outside backups,
+		 * cleared by the local erase.
+		 */
+		bodyChoice: localBodyChoiceStore(),
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
@@ -341,7 +356,7 @@ export function composeAnalysis(
 			if (retried.ok) kickAnalysis();
 			return retried;
 		},
-		/** Recalculate load, climbs and segments, or the heatmap from stored activities. */
+		/** Recalculate load, climbs or the heatmap from stored activities. */
 		recalculateAnalysis: (choice: RecalculationChoice) => recalculateAnalysis(choice),
 		/** Name a detected climb's group (or rename it); every ride is matched again. */
 		nameClimb,

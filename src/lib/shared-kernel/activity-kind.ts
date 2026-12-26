@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The finer names for a ride or run, such as "Mountain bike ride" or "Trail run". They only change
+ * the words on screen: totals and fitness treat every kind of ride as a ride.
+ */
+
 import type { SportId } from './sports';
 
 /**
@@ -13,6 +18,7 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 export const isActivityKind = (value: unknown): value is ActivityKind =>
 	typeof value === 'string' && (ACTIVITY_KINDS as readonly string[]).includes(value);
 
+/** The words on screen for each kind of ride. */
 const RIDE_LABELS: Readonly<Record<ActivityKind, string>> = {
 	road: 'Road ride',
 	mtb: 'Mountain bike ride',
@@ -21,6 +27,9 @@ const RIDE_LABELS: Readonly<Record<ActivityKind, string>> = {
 	indoor: 'Indoor ride',
 	trail: 'Trail ride'
 };
+/**
+ * The words on screen for each kind of run. Kinds that make no sense for running just say "Run".
+ */
 const RUN_LABELS: Readonly<Record<ActivityKind, string>> = {
 	road: 'Road run',
 	mtb: 'Run',

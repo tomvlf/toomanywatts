@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers whether the browser was asked to keep the data, and what it said.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { PersistRequestLog } from '../../domain/ports';
 
 /** The localStorage key that holds the last persistent-storage request. */
 export const PERSIST_REQUEST_KEY = 'tmw.storage.persist';
+/** The two things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -16,9 +21,11 @@ const browserStorage = (): Storage | undefined => globalThis.localStorage;
 export function localPersistRequestLog(
 	storage: () => Storage | undefined = browserStorage
 ): PersistRequestLog {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`Storage settings are unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads whether the browser was already asked to keep the data. */
 		read() {
 			try {
 				const local = storage();
@@ -42,6 +49,7 @@ export function localPersistRequestLog(
 				return unavailable(cause);
 			}
 		},
+		/** Stores that it was asked. */
 		write(request) {
 			try {
 				const local = storage();

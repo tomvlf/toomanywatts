@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adjusts a plan to what really happened. It only makes work lighter; missed training is never made
+ * up for.
+ */
+
 import { total } from '$lib/shared-kernel/arrays';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
@@ -23,31 +28,46 @@ import { comparable, plannedLoad, weekLoads } from './sport-load';
 
 /** One saved revision, evidence through `at` (epoch milliseconds), and available replacement workouts. */
 export type AdaptivePlanInput = Readonly<{
+	/** The plan as it is saved. */
 	plan: Plan;
+	/** Now, in Unix milliseconds. */
 	at: number;
+	/** The sessions the athlete says they missed. */
 	confirmedMissedSessionIds: readonly ID[];
 	/**
 	 * Sessions the coach found missed under the recording-coverage statement. Each must be
 	 * still planned and dated on or after the coverage start; see `inferMissedSessions`.
 	 */
 	inferredMissedSessionIds?: readonly ID[];
+	/** The facts about recent training. */
 	evidence: AdaptationEvidence;
+	/** The workouts to choose from. */
 	workouts: readonly WorkoutReference[];
 }>;
 
 /** Separate actions from unevaluable checks so the command can audit both and adjust confidence. */
 export type AdaptivePlanResult = Readonly<{
+	/** The plan after the changes. */
 	plan: Plan;
+	/** The rules that changed something. */
 	appliedRules: readonly AppliedRule[];
+	/** The checks that could not run, and why. */
 	unavailableRules: readonly AppliedRule[];
+	/** The sessions that were missed. */
 	missedSessionIds: readonly ID[];
+	/** The sessions that changed. */
 	changedSessionIds: readonly ID[];
 }>;
 
 /** Capture a guardrail's stable ID alongside the reason for this particular evaluation. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
+/** Whether a session is hard and still to come. */
 const isOpenHard = (session: PlannedSession): boolean =>
 	session.status === 'planned' && session.intensity === 'hard';
+
+/** The athlete chose this session's day, by moving it there or by adding it. */
+const placedByAthlete = (session: PlannedSession): boolean =>
+	session.appliedRules.some(({ id }) => id === 'athlete-move' || id === 'athlete-add');
 
 /** Reject an invalid request, plan or catalog before changing any session. */
 function validate(input: AdaptivePlanInput): string | null {
@@ -130,6 +150,7 @@ function contradiction(input: AdaptivePlanInput, today: string): string | null {
 		if (linked && sportId(recording.sport) !== sportId(linked.sport))
 			return `Recording ${recording.id} and planned session ${linked.id} have different sports.`;
 	}
+	/** True when an activity was recorded for this session. */
 	const recorded = (id: ID) => recordings.some((item) => item.plannedSessionId === id);
 	for (const id of input.confirmedMissedSessionIds) {
 		const session = sessions.get(id);
@@ -379,6 +400,7 @@ function reduceNextWeek(
 					]
 				}
 	);
+	/** The week as it is now, after the changes so far. */
 	const current = () => schedule.weeks.find((week) => week.id === next.id)!;
 	schedule.reduceSessions(
 		current().sessions,
@@ -389,6 +411,7 @@ function reduceNextWeek(
 	// Then enforce each remaining known ceiling separately, reading the totals again after
 	// every change to avoid overcutting.
 	for (const budget of sportLoads) {
+		/** True while the week still asks more than allowed. */
 		const over = () =>
 			weekLoads(current()).some(
 				(load) =>
@@ -458,17 +481,31 @@ function easeMix(schedule: Schedule, finding: GuardrailFinding, today: string): 
 /**
  * Check adjacent hard dates across sport and week boundaries after all reductions. A conflict
  * is resolved at the later slot, never by moving it, and an eased session no longer constrains
- * the ones that follow.
+ * the ones that follow. A pair the athlete made by moving or adding a workout stays as it is:
+ * the coach only names the rule.
  */
 function spaceHardSessions(schedule: Schedule, today: string): void {
+	const kept = new Set<ID>();
 	for (;;) {
 		const hard = schedule.sessions
 			.filter((session) => session.date >= today && isOpenHard(session))
 			.sort((a, b) => a.date.localeCompare(b.date));
-		const conflict = hard.find(
-			(session, index) => index > 0 && daysBetween(hard[index - 1]!.date, session.date) < 2
+		const at = hard.findIndex(
+			(session, index) =>
+				index > 0 && !kept.has(session.id) && daysBetween(hard[index - 1]!.date, session.date) < 2
 		);
-		if (!conflict) return;
+		if (at < 0) return;
+		const conflict = hard[at]!;
+		if (placedByAthlete(conflict) || placedByAthlete(hard[at - 1]!)) {
+			kept.add(conflict.id);
+			schedule.rules.push(
+				rule(
+					'guardrail-hard-spacing',
+					`The hard sessions on ${hard[at - 1]!.date} and ${conflict.date} are less than two calendar days apart. The athlete put them there, so they stay.`
+				)
+			);
+			continue;
+		}
 		schedule.replaceHardSession(
 			conflict.id,
 			'guardrail-hard-spacing',

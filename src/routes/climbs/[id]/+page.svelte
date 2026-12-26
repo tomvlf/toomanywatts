@@ -25,13 +25,17 @@
 	 * fixed steepest windows provide the exact adjacent table, and a table lists every attempt.
 	 */
 	const tiles = basemapTiles();
+	/** The climb; null while it is read. */
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
+	/** The times on this climb; null while they are read. */
 	let attempts = $state<Result<readonly ClimbAttemptDto[]> | null>(null);
+	/** The unique name of the climb, from the address. */
 	let id = $derived(page.params.id ?? '');
 
 	/**
 	 * Reload both detail projections after a route change, or quietly (keeping the page and
-	 * any form on screen) after background analysis completes.
+	 * any form on screen) after background analysis completes. The climb shows at once; its
+	 * attempts read whole rides, so they follow. An answer for a climb left behind is dropped.
 	 */
 	async function loadDetail(activeId: string, quiet = false) {
 		if (!quiet) {
@@ -40,23 +44,18 @@
 		}
 		try {
 			const app = await application();
-			const [found, history] = await Promise.all([
-				app.getClimb(activeId),
-				app.getClimbAttempts(activeId)
-			]);
+			const found = await app.getClimb(activeId);
+			if (activeId !== id) return;
 			detail = found;
-			attempts = history;
+			const history = await app.getClimbAttempts(activeId);
+			if (activeId === id) attempts = history;
 		} catch (cause) {
-			detail = { ok: false, error: `Cannot open the climb: ${String(cause)}` };
+			if (activeId === id) detail = { ok: false, error: `Cannot open the climb: ${String(cause)}` };
 		}
 	}
 
 	$effect(() => {
-		void id;
 		void loadDetail(id);
-		return () => {
-			// The async application calls are detached; bus completion will reload a live route.
-		};
 	});
 
 	/** Show the new name in place, keeping the form and its confirmation on screen. */
@@ -74,6 +73,7 @@
 		return saved;
 	}
 
+	/** Takes the athlete's own name away. */
 	async function removeName() {
 		const app = await application();
 		const removed = await app.removeClimbName(id);
@@ -100,12 +100,6 @@
 		<h1>{detail.value.name}</h1>
 		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
 		<ClimbDetailMap detail={detail.value} {tiles} />
-		{#if detail.value.timesClimbed > 1}
-			<p role="note">
-				One of {detail.value.timesClimbed} stored ascents of this climb. The stats below are measured
-				on this ascent.
-			</p>
-		{/if}
 		<ClimbStatsStrip detail={detail.value} />
 
 		<section aria-labelledby="climb-profile-heading">

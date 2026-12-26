@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out which days stand where in a month, and where the keyboard moves.
+ */
+
 import { addDaysToCalendarDay } from '$lib/shared-kernel/calendar-core';
 
 /** Dates here are `YYYY-MM-DD` labels; a month is their `YYYY-MM`. No clock, no zone. */
 export const monthOf = (day: string): string => day.slice(0, 7);
 
-const add = (day: string, days: number) => addDaysToCalendarDay(day, days, 'UTC');
+/** The day a number of days later. */
+const add = (day: string, days: number) => addDaysToCalendarDay(day, days);
 /** Monday = 0, so weeks start on Monday as everywhere in the app. */
 const column = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 

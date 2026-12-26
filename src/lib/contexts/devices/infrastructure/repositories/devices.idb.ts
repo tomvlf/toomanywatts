@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers known devices in the browser's own database.
+ */
+
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { SavedDevice } from '../../domain/model';
 import type { DeviceRegistry } from '../../domain/ports';

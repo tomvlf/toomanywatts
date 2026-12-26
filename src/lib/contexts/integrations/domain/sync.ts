@@ -20,12 +20,13 @@ export const KEY_REFUSED =
 
 /** The last background sync, beside the link in localStorage. */
 export type SyncStatus = Readonly<{
+	/** The account that was synced. */
 	athleteId: string;
 	/** When the last run started. */
 	lastRunAt: number;
-	/** When a run last finished without a failure; null before the first. */
+	/** When a run last reached its end; null before the first. */
 	lastOkAt: number | null;
-	/** Why the last run failed; null when it finished. */
+	/** Why the last run stopped, or which activities it could not sync; null when all went well. */
 	lastError: string | null;
 	/** Set when Intervals.icu refused the key: no more syncs until the athlete connects again. */
 	refused: boolean;
@@ -33,8 +34,11 @@ export type SyncStatus = Readonly<{
 
 /** What one background sync did. */
 export type SyncOutcome = Readonly<{
+	/** Activities that came in. */
 	imported: number;
+	/** Activities that went out. */
 	uploaded: number;
+	/** Planned workouts in the copy. */
 	plannedWorkouts: number;
 }>;
 
@@ -54,7 +58,8 @@ export function syncDue(
 	// A refusal recorded before this connection belongs to an older key.
 	if (own?.refused && own.lastRunAt >= connectedAt) return false;
 	if (force || !own || own.lastRunAt < connectedAt) return true;
-	return now - own.lastRunAt >= (own.lastError ? RETRY_AFTER_MS : SYNC_INTERVAL_MS);
+	const stopped = own.lastError !== null && (own.lastOkAt ?? 0) < own.lastRunAt;
+	return now - own.lastRunAt >= (stopped ? RETRY_AFTER_MS : SYNC_INTERVAL_MS);
 }
 
 /** The first day a background import asks for when none ran before: the last week. */

@@ -1,17 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows the map pictures from OpenStreetMap under the app's own drawing. The athlete must allow
+ * this first.
+ */
+
 import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 import { nightTiles, type NightColours } from './night';
 import { browserTile, tileCover, tileStore, type MapTile } from './tiles';
 import type { MapSize, MapView } from './viewport';
 
+/** The side of a map picture, in pixels. */
 const TILE = 256;
 
 /** Whole tiles side by side: the first column and row, and how many of each. */
 export type TileSheet = Readonly<{
+	/** How close the map is. */
 	z: number;
+	/** The first column. */
 	x: number;
+	/** The first row. */
 	y: number;
+	/** How many columns. */
 	columns: number;
+	/** How many rows. */
 	rows: number;
 }>;
 
@@ -71,6 +82,7 @@ export function tileGround(
 		queued ||= requestAnimationFrame(paint);
 	});
 
+	/** Draws the loaded map pictures. */
 	function paint() {
 		queued = 0;
 		if (!sheet) return;
@@ -104,6 +116,7 @@ export function tileGround(
 		},
 		/** Where the canvas belongs for this view, or null before the first tiles. */
 		place: (view: MapView, size: MapSize) => painted && sheetPlace(painted, view, size),
+		/** Stops loading, because the map closed. */
 		close() {
 			cancelAnimationFrame(queued);
 			store.close();

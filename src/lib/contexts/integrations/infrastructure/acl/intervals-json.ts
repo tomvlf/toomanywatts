@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads the answers of Intervals.icu. Anything that does not look as expected is left out instead
+ * of guessed.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { IntervalsAthlete } from '../../domain/model';
 import type { UploadReceipt } from '../../domain/ports';
@@ -15,6 +20,7 @@ const id = (value: unknown): string | null =>
 			? String(value)
 			: null;
 
+/** A value as a set of named fields, or null when it is something else. */
 const record = (value: unknown): Record<string, unknown> | null =>
 	value && typeof value === 'object' && !Array.isArray(value)
 		? (value as Record<string, unknown>)
@@ -41,6 +47,7 @@ export function parseUploadReceipt(status: number, body: unknown): Result<Upload
 	return ok({ remoteId: id(first?.id) ?? id(row.id), created: status === 201 });
 }
 
+/** A text that is not empty, or null. */
 const text = (value: unknown): string | null =>
 	typeof value === 'string' && value.trim() ? value.trim() : null;
 
@@ -72,6 +79,7 @@ export function parseActivities(body: unknown): Result<RemoteActivity[]> {
 	);
 }
 
+/** A number that is zero or more, or null. */
 const count = (value: unknown): number | null =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 
@@ -110,6 +118,7 @@ export function parseRideFtp(body: unknown): Result<number | null> {
 	return ok(null);
 }
 
+/** Any real number, or null. */
 const measure = (value: unknown): number | null =>
 	typeof value === 'number' && Number.isFinite(value) ? value : null;
 

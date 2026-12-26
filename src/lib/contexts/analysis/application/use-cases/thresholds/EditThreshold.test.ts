@@ -27,7 +27,9 @@ function setup(entries: readonly ThresholdEntry[] = [entry]) {
 	const bus = new EventBus();
 	const changed = vi.fn();
 	bus.on('ThresholdsChanged', changed);
-	return { repo, changed, edit: EditThreshold(repo, fixedClock(now), bus) };
+	const weighed = vi.fn();
+	bus.on('WeightsChanged', weighed);
+	return { repo, changed, weighed, edit: EditThreshold(repo, fixedClock(now), bus) };
 }
 
 it('sets one value and keeps the others with their origin', async () => {
@@ -48,13 +50,14 @@ it('counts a typed value as typed, even when it equals the estimate', async () =
 	expect(saved.ok && saved.value).not.toHaveProperty('ftpOrigin');
 });
 
-it('clears one value without touching the rest of the day', async () => {
-	const { repo, changed, edit } = setup();
+it('clears one value without touching the rest of the day; a weight analyzes nothing', async () => {
+	const { repo, changed, weighed, edit } = setup();
 	expect((await edit({ ...at, field: 'ftp', value: null })).ok).toBe(true);
 	expect(await repo.list()).toEqual([{ ...entry, ftp: null, ftpOrigin: undefined }]);
 	expect((await edit({ ...at, field: 'weightKg', value: null })).ok).toBe(true);
 	expect((await repo.list())[0]).not.toHaveProperty('weightKg');
-	expect(changed).toHaveBeenCalledTimes(2);
+	expect(changed).toHaveBeenCalledTimes(1);
+	expect(weighed).toHaveBeenCalledExactlyOnceWith({ days: 1 });
 });
 
 it('removes the entry with its last value', async () => {

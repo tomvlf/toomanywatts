@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "which workout did this ride follow?".
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RideSessionReader } from '../../domain/ports';
 import type { WorkoutRecord } from '../../domain/workout-run';

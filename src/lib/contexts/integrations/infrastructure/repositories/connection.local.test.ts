@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
 import {
 	CONNECTION_KEY,
+	FTP_KEY,
 	UPLOADS_KEY,
 	localConnectionStore,
+	localRemoteFtp,
 	localUploadLedger
 } from './connection.local';
 
@@ -201,4 +203,14 @@ describe('localWeightImport', () => {
 			expect(store.read()).toEqual(ok(null));
 		}
 	});
+});
+
+it('keeps the FTP last seen on Intervals.icu and drops a damaged one', () => {
+	const storage = memoryStorage();
+	const store = localRemoteFtp(() => storage);
+	expect(store.read()).toEqual(ok(null));
+	store.write({ athleteId: 'i1', watts: 250 });
+	expect(store.read()).toEqual(ok({ athleteId: 'i1', watts: 250 }));
+	storage.items.set(FTP_KEY, '{"athleteId":"i1","watts":"many"}');
+	expect(store.read()).toEqual(ok(null));
 });

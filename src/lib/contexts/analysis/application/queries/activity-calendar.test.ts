@@ -2,7 +2,6 @@
 import { expect, it, vi } from 'vitest';
 import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
 import {
-	activityMinutes,
 	localDay,
 	periodItems,
 	readActivityCalendar,
@@ -184,15 +183,9 @@ const dto = (extra: Partial<ActivityListItemDto> = {}): ActivityListItemDto => (
 
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-it('activityMinutes prefers moving time, falls back to duration, else null', () => {
-	expect(activityMinutes(dto({ movingSeconds: 3600, durationMinutes: 90 }))).toBe(60);
-	expect(activityMinutes(dto({ movingSeconds: null, durationMinutes: 45 }))).toBe(45);
-	expect(activityMinutes(dto({ movingSeconds: null, durationMinutes: null }))).toBeNull();
-});
-
 it('periodItems keeps dated activities newest first, drops undated ones', () => {
 	const items = [
-		dto({ id: 'b', recordedAt: Date.parse('2026-06-14T12:00:00Z'), movingSeconds: 1800 }),
+		dto({ id: 'b', recordedAt: Date.parse('2026-06-14T12:00:00Z'), durationMinutes: 30 }),
 		dto({ id: 'undated', recordedAt: null }),
 		dto({ id: 'a', recordedAt: Date.parse('2026-06-15T12:00:00Z'), durationMinutes: 30 }),
 		dto({ id: 'c', recordedAt: Date.parse('2026-06-13T12:00:00Z'), simulated: true })

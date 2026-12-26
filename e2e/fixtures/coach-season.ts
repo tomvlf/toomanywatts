@@ -505,7 +505,9 @@ export async function seedCoachSeason(
 		.getByRole('heading', { name: 'New plan' })
 		.or(page.locator('.pull'))
 		.first()
-		.waitFor({ timeout: 30_000 });
+		// Booting and migrating takes longer than 30 s when several cold browsers share one
+		// dev server on a loaded machine; the same budget as history-reads' analysis poll.
+		.waitFor({ timeout: 120_000 });
 	// The app migrates the database on boot, possibly version by version: retry the
 	// seed until every store it writes exists, instead of racing the migrations.
 	let lastError: unknown = null;

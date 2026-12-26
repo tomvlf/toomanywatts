@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns measured heights along a road into an even height profile. An indoor trainer follows this
+ * profile to make the pedals heavier uphill, so sudden GPS errors have to be smoothed away first.
+ */
+
 import { err, ok, type Result } from './types';
 
 /** One grid point of a ride profile: metres from the start, metres of altitude, grade in %. */
@@ -26,6 +31,7 @@ function altitudeAt(
 	return [a.alt + ((b.alt - a.alt) * (d - a.d)) / (b.d - a.d), i];
 }
 
+/** Round to a number of decimals. */
 const round = (value: number, digits: number) => {
 	const scale = 10 ** digits;
 	return Math.round(value * scale) / scale;

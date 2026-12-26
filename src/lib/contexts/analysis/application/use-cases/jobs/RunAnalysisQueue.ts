@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The list of background work. After an import or a ride, every activity is worked out one at a
+ * time, so the phone stays usable.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -22,7 +27,8 @@ import {
 	summarizeJobs,
 	type AnalysisJob,
 	type AnalysisKind,
-	type AnalysisStatus
+	type AnalysisStatus,
+	type JobChanges
 } from '../../../domain/jobs';
 import '../../../domain/events';
 
@@ -48,6 +54,7 @@ export type AnalysisQueue = Readonly<{
 	start(): Promise<void>;
 	/** Hold after the current job; kicks while held run on release. */
 	pause(reason: PauseReason): void;
+	/** Let the work go on, unless another reason still holds it. */
 	resume(reason: PauseReason): void;
 	/** Rerun recordings of a sport from a date on after its thresholds changed. */
 	requeueAfterThresholds(sport: SportId, from: number): Promise<Result<number>>;
@@ -60,15 +67,12 @@ export type AnalysisQueue = Readonly<{
 	adoptSavedRecording(id: ID): Promise<Result<boolean>>;
 	/**
 	 * Run every job of the chosen kinds again. The queue holds and waits for the job in
-	 * progress first, so `prepare` (clearing what those jobs rebuild) never races a
-	 * running job; nothing is requeued when it fails. Returns the queued jobs per kind.
+	 * progress first, so it cannot finish over its own new job. Returns the jobs per kind.
 	 */
-	requeueAll(
-		kinds: readonly AnalysisKind[],
-		prepare?: () => Promise<Result<void>>
-	): Promise<Result<Record<AnalysisKind, number>>>;
+	requeueAll(kinds: readonly AnalysisKind[]): Promise<Result<Record<AnalysisKind, number>>>;
 	/** Give failed jobs a fresh set of attempts. */
 	retryFailed(): Promise<Result<number>>;
+	/** How much work is waiting, done or failed. */
 	status(): Promise<Result<AnalysisStatus>>;
 	/** One target's job, or null before reconciliation has seen it. */
 	job(kind: AnalysisKind, targetId: ID): Promise<Result<AnalysisJob | null>>;
@@ -85,16 +89,21 @@ const settledVersion = (now: number) =>
 
 /**
  * Run background analysis one job at a time, never in parallel, so a large import
- * cannot start hundreds of workers or race on the segment ledger. Jobs live in
+ * cannot start hundreds of workers or race on the climb groups. Jobs live in
  * storage: a closed tab resumes on the next kick. Pending performance runs before
  * terrain so load history fills first, and terrain runs in track start order so the
- * segment ledger does not depend on job IDs. Every failure keeps its reason.
+ * climb groups do not depend on job IDs. Every failure keeps its reason.
  */
 export function RunAnalysisQueue(deps: {
+	/** Where the list of work is kept. */
 	jobs: AnalysisJobRepository;
+	/** Where the activities are kept. */
 	recordings: RecordingRepository;
+	/** What to do for each kind of work. */
 	run: Partial<Readonly<Record<AnalysisKind, JobRunner>>>;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces what happened. */
 	bus: EventBus;
 	/** Without it, every start compares all activities with their jobs. */
 	settled?: AnalysisSettled;
@@ -104,7 +113,11 @@ export function RunAnalysisQueue(deps: {
 	const pauses = new Set<PauseReason>();
 	let running: Promise<void> | null = null;
 	let dirty = false;
+	/** The job in progress, and whether what it reads changed after it began. */
+	let current: AnalysisJob | null = null;
+	let outdated = false;
 
+	/** Stores changes to the job list; does nothing when there are none. */
 	async function apply(changes: Parameters<AnalysisJobRepository['apply']>[0]) {
 		if (!changes.upsert.length && !changes.remove.length) return ok(undefined);
 		return deps.jobs.apply(changes);
@@ -171,6 +184,26 @@ export function RunAnalysisQueue(deps: {
 		return ok('analyzed');
 	}
 
+	/**
+	 * Queue finished jobs again. The job in progress counts as finished here: it may have read
+	 * the old values already, so it runs once more after it ends.
+	 */
+	async function rerun(
+		choose: (jobs: readonly AnalysisJob[]) => JobChanges
+	): Promise<Result<number>> {
+		const jobs = await deps.jobs.list();
+		if (!jobs.ok) return jobs;
+		const changes = choose(
+			jobs.value.map((job) => (job.id === current?.id ? { ...job, state: 'done' as const } : job))
+		);
+		// A first analysis does not know its sport and date yet, so it cannot tell: run it again.
+		const undecided = current?.kind === 'performance' && current.sport === undefined;
+		if (undecided || changes.upsert.some((job) => job.id === current?.id)) outdated = true;
+		const applied = await apply(changes);
+		return applied.ok ? ok(changes.upsert.length) : applied;
+	}
+
+	/** Works through the waiting jobs one at a time until none are left. */
 	async function drain() {
 		let analyzed = 0;
 		let recordings = 0;
@@ -192,7 +225,9 @@ export function RunAnalysisQueue(deps: {
 					dirty = true;
 					break;
 				}
-				const result = await runOne(job);
+				current = job;
+				outdated = false;
+				const result = await runOne(job).finally(() => (current = null));
 				if (!result.ok) {
 					error = result.error;
 					break;
@@ -202,6 +237,17 @@ export function RunAnalysisQueue(deps: {
 					if (job.kind === 'performance') recordings++;
 				}
 				if (result.value === 'failed') failed++;
+				if (outdated) {
+					// It was analyzed with the old values, and stored as done after the change.
+					const again = await rerun((jobs) =>
+						requeueRecordings(jobs, [job.targetId], deps.clock.now())
+					);
+					if (!again.ok) {
+						error = again.error;
+						break;
+					}
+					dirty = true;
+				}
 				processed++;
 				remaining--;
 				deps.bus.emit('AnalysisProgress', { done: processed, remaining });
@@ -214,6 +260,7 @@ export function RunAnalysisQueue(deps: {
 	}
 
 	const queue: AnalysisQueue = {
+		/** Starts the queue; while it is paused, only remembers that there is work. */
 		kick() {
 			if (pauses.size) {
 				dirty = true;
@@ -226,31 +273,29 @@ export function RunAnalysisQueue(deps: {
 			running = drain().finally(() => (running = null));
 			return running;
 		},
+		/** Starts the queue when the app opens, unless everything is already worked out. */
 		async start() {
 			if (await deps.settled?.holds(settledVersion(deps.clock.now()))) return;
 			return queue.kick();
 		},
+		/** Holds the queue, for example during a ride. Every reason must be lifted again. */
 		pause(reason) {
 			pauses.add(reason);
 		},
+		/** Lifts one reason; the queue goes on when no reason is left. */
 		resume(reason) {
 			pauses.delete(reason);
 			if (!pauses.size && dirty) void queue.kick();
 		},
+		/** Works activities out again after the athlete changed a threshold, from that day on. */
 		async requeueAfterThresholds(sport, from) {
-			const jobs = await deps.jobs.list();
-			if (!jobs.ok) return jobs;
-			const changes = requeueForThresholds(jobs.value, sport, from, deps.clock.now());
-			const applied = await apply(changes);
-			return applied.ok ? ok(changes.upsert.length) : applied;
+			return rerun((jobs) => requeueForThresholds(jobs, sport, from, deps.clock.now()));
 		},
+		/** Works these activities out again. */
 		async requeueRecordings(ids) {
-			const jobs = await deps.jobs.list();
-			if (!jobs.ok) return jobs;
-			const changes = requeueRecordings(jobs.value, ids, deps.clock.now());
-			const applied = await apply(changes);
-			return applied.ok ? ok(changes.upsert.length) : applied;
+			return rerun((jobs) => requeueRecordings(jobs, ids, deps.clock.now()));
 		},
+		/** Adds the jobs for an activity that was just saved. */
 		async adoptSavedRecording(id) {
 			let recording;
 			try {
@@ -272,15 +317,12 @@ export function RunAnalysisQueue(deps: {
 			const applied = await apply({ upsert: [job], remove: [] });
 			return applied.ok ? ok(true) : applied;
 		},
-		async requeueAll(kinds, prepare) {
+		/** Works everything out again, after the job in progress has ended. */
+		async requeueAll(kinds) {
 			pauses.add('recalculate');
 			try {
 				// Paused, the drain stops after its current job; wait for that one to finish.
 				if (running) await running;
-				if (prepare) {
-					const prepared = await prepare();
-					if (!prepared.ok) return prepared;
-				}
 				const jobs = await deps.jobs.list();
 				if (!jobs.ok) return jobs;
 				const changes = requeueAll(jobs.value, kinds, deps.clock.now());
@@ -296,6 +338,7 @@ export function RunAnalysisQueue(deps: {
 				void queue.kick();
 			}
 		},
+		/** Tries the failed jobs again. */
 		async retryFailed() {
 			const jobs = await deps.jobs.list();
 			if (!jobs.ok) return jobs;
@@ -312,10 +355,12 @@ export function RunAnalysisQueue(deps: {
 			const applied = await apply({ upsert, remove: [] });
 			return applied.ok ? ok(upsert.length) : applied;
 		},
+		/** How many jobs wait, run or failed. */
 		async status() {
 			const jobs = await deps.jobs.unfinished();
 			return jobs.ok ? ok(summarizeJobs(jobs.value)) : jobs;
 		},
+		/** The state of one job. */
 		async job(kind, targetId) {
 			const jobs = await deps.jobs.list();
 			if (!jobs.ok) return jobs;

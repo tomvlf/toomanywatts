@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Everything that is the same for all Bluetooth devices: choosing, connecting, noticing a lost link
+ * and passing on readings. What differs per kind of device is in its "profile".
+ */
+
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type {
@@ -25,7 +30,9 @@ import {
 export type Readings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
 /** The protocol-specific part of one live GATT connection. */
 export type Session = Readonly<{
+	/** What this device can measure and do. */
 	capabilities: DeviceCapabilities;
+	/** The ways it can be steered, each with the function that asks for it. */
 	control: Partial<Record<ControlMode, (value: number) => Promise<Result<void>>>>;
 	/** Play a vibration on a controller; absent when the device has no haptics. */
 	haptic?(pattern: HapticPattern): Promise<Result<void>>;
@@ -38,12 +45,15 @@ export type Session = Readonly<{
  * (`bleGateway`) runs every profile.
  */
 export type BleProfile = Readonly<{
+	/** The language of the device. */
 	protocol: Protocol;
+	/** What it is to the rider. */
 	kind: DeviceKind;
 	/** Picker filter: a device advertising any of these services is offered. */
 	services: readonly string[];
 	/** Narrows the picker to devices whose name starts with one of these. */
 	namePrefixes?: readonly string[];
+	/** Services that are used when the device has them. */
 	optionalServices?: readonly string[];
 	/** What the protocol can do before a device reports its own features. */
 	capabilities: DeviceCapabilities;
@@ -64,6 +74,7 @@ export type BleProfile = Readonly<{
 export const CONNECT_TIMEOUT_MS = 20000;
 /** A Web Bluetooth gateway, plus what the shared detector needs to hand it a picked device. */
 export type BleGateway = DeviceGateway &
+	/** The device's own rules, and a way to take over a device that was picked elsewhere. */
 	Readonly<{ profile: BleProfile; adopt(device: BleDevice): void }>;
 /** Picker filters for a profile: each combines one advertised service with one name prefix. */
 export const pickerFilters = (profile: BleProfile, namePrefix?: string) => {
@@ -72,15 +83,18 @@ export const pickerFilters = (profile: BleProfile, namePrefix?: string) => {
 		prefixes.map((prefix) => ({ services: [service], ...(prefix ? { namePrefix: prefix } : {}) }))
 	);
 };
+/** What the rider reads when the link drops. */
 const LOST = 'The Bluetooth link was lost.';
 /**
  * What a Bluetooth gateway needs from outside: a clock for timeouts, the Web Bluetooth API
  * and the sport registry.
  */
 export type BleDeps = {
+	/** The time, and a way to wait. */
 	clock: DeviceClock;
 	/** Resolve Web Bluetooth lazily, or supply a scripted adapter for gateway tests. */
 	bluetooth?: () => BleApi | undefined;
+	/** The known sports. */
 	registry?: SportRegistry;
 };
 
@@ -103,6 +117,8 @@ export function bleGateway(
 	let device: BleDevice | null = null;
 	let session: Session | null = null;
 	let closing = false;
+	/** Counts connects, so one that finishes late knows whether a newer one took the device. */
+	let attempts = 0;
 	/** Timestamp once per notification so all listeners receive the same normalized sample. */
 	const emit = (readings: Readings) => {
 		const sample = sensorSample(clock.now(), readings);
@@ -148,17 +164,35 @@ export function bleGateway(
 	}
 	/**
 	 * Bound the wait for both GATT connection and profile setup. Disconnect an already open
-	 * server on failure; the deadline resolves the wait but cannot abort the browser promise.
+	 * server on failure; the deadline resolves the wait but cannot abort the browser promise, so
+	 * a link that comes up after it is dropped instead of feeding the app beside a newer one.
 	 */
 	async function open(picked: BleDevice): Promise<Result<Session>> {
 		const gatt = picked.gatt;
 		if (!gatt) return err('This device has no GATT server.');
+		const attempt = ++attempts;
+		let expired = false;
+		/** Release the device again, unless a newer connect uses the same link by now. */
+		const dropLate = () => {
+			if (attempt === attempts && gatt.connected) gatt.disconnect();
+			return err('Connecting timed out.');
+		};
 		const opened = new Promise<Result<Session>>((resolve) => {
-			const cancel = clock.after(CONNECT_TIMEOUT_MS, () => resolve(err('Connecting timed out.')));
+			const cancel = clock.after(CONNECT_TIMEOUT_MS, () => {
+				expired = true;
+				resolve(err('Connecting timed out.'));
+			});
 			gatt
 				.connect()
-				.then((server) => profile.open(server, emit, clock, notice, press))
-				.then(resolve, (reason: unknown) => resolve(err(failure(reason))))
+				.then((server) => (expired ? dropLate() : profile.open(server, emit, clock, notice, press)))
+				.then((result) => {
+					if (expired && result.ok) {
+						result.value.close();
+						dropLate();
+					}
+					resolve(result);
+				})
+				.catch((reason: unknown) => resolve(err(failure(reason))))
 				.finally(cancel);
 		});
 		const result = await opened;

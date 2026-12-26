@@ -22,6 +22,7 @@ export function readRideCourse(recordingId: string): Promise<Result<CourseSource
 
 /** The workout a saved ride followed, as its activity page shows it. */
 export type RideWorkout = Readonly<{
+	/** What the rider did: the laps, the changes in intensity and the target of each second. */
 	record: WorkoutRecord;
 	/** Null when the workout is no longer on this device or in the library. */
 	name: string | null;
@@ -56,11 +57,15 @@ export type EarlierWorkoutRides = Readonly<{
 	rides: EarlierRide[];
 	/** The newest earlier ride's laps; null when there is none. */
 	previous: Readonly<{
+		/** The recording to open. */
 		id: string;
+		/** When it was ridden, in Unix milliseconds. */
 		recordedAt: number;
+		/** The steps as they were ridden. */
 		laps: WorkoutRecord['laps'];
 		/** Null when that ride was saved before per-sample steps were kept, or on `error`. */
 		stats: (LapStats | null)[] | null;
+		/** Why the step averages could not be read; null when nothing went wrong. */
 		error: string | null;
 	}> | null;
 }>;

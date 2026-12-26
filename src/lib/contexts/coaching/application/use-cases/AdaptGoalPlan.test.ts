@@ -174,7 +174,7 @@ describe('AdaptGoalPlan', () => {
 		for (const week of adapted.weeks) {
 			// Weeks entirely before today are kept exactly as saved.
 			if (week.endDate < today) continue;
-			expect(week.phase).toBe(phaseOnWeek(season, week.startDate, week.endDate, UTC));
+			expect(week.phase).toBe(phaseOnWeek(season, week.startDate, week.endDate));
 			for (const session of week.sessions) {
 				// Sessions dated today or earlier are kept exactly as saved.
 				if (session.date <= today) continue;

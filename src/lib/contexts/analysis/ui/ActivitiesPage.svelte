@@ -57,11 +57,16 @@
 	 * One day decides all of it. Reads stored summaries only.
 	 */
 	const UNITS: readonly Unit[] = ['week', 'month', 'year'];
+	/** Today. */
 	let today = $state(localDay(Date.now()));
 
+	/** The address of the page. */
 	const { searchParams: address } = page.url;
+	/** The period the address asks for. */
 	const unitAsked = address.get('unit') ?? address.get('view');
+	/** The day the address asks for. */
 	const dayAsked = address.get('view') === 'list' ? null : address.get('day');
+	/** The same day, when it is a real one. */
 	const day = dayAsked && isCalendarDay(dayAsked) ? dayAsked : null;
 	/** `hold`: the page went to this day itself, so scrolling there must not change it. */
 	let view = $state.raw<View>({
@@ -69,25 +74,39 @@
 		day: day ?? untrack(() => today),
 		hold: day !== null
 	});
+	/** The columns the address asks for. */
 	const columnsAsked = address.get('cols')?.split(',');
+	/** The columns the reader chose. */
 	let columns = $state.raw<ColumnKey[]>(
 		DEFAULT_COLUMNS.filter((key) => !columnsAsked || columnsAsked.includes(key))
 	);
 
+	/** All activities. */
 	let items = $state.raw<readonly ActivityListItemDto[]>([]);
+	/** Whether they are still being read. */
 	let status = $state<'reading' | 'ready' | 'failed'>('reading');
+	/** What went wrong, in words. */
 	let error = $state('');
+	/** The sports that are left out. */
 	const hidden = new SvelteSet<string>();
+	/** What was searched for. */
 	let search = $state.raw<Search>(NEW_SEARCH);
+	/** What people who hear the page are told after a jump. */
 	let said = $state('');
 
 	// The activities
 	const shown = $derived(items.filter((item) => !hidden.has(item.sport)));
+	/** The shown activities with a date. */
 	const dated = $derived(shown.filter((item) => item.recordedAt !== null));
+	/** The shown activities without a date. */
 	const undated = $derived(shown.filter((item) => item.recordedAt === null));
+	/** The same activities with their days. */
 	const days = $derived(periodItems(dated, localDay));
+	/** Finds an activity by its unique name. */
 	const byId = $derived(new Map(dated.map((item) => [item.id, item])));
+	/** The last day to show. */
 	const end = $derived(days.length && days[0].day > today ? days[0].day : today);
+	/** The sports with their names. */
 	const sports = $derived([...new Map(items.map((item) => [item.sport, item.sportLabel]))]);
 	/** Totals per period, worked out once until the activities change. */
 	const summaryOf = $derived.by(() => {
@@ -108,9 +127,13 @@
 
 	// The period: its first day is a plain value, so scrolling within it recomputes nothing.
 	const from = $derived(periodAt(view.unit, view.day).from);
+	/** The shown week, month or year. */
 	const period = $derived(periodAt(view.unit, from));
+	/** The activities in it. */
 	const inside = $derived(days.slice(...rangeOf(days, period)));
+	/** The same activities as blocks. */
 	const blocks = $derived(layoutBlocks(inside, period));
+	/** The time of this week, month and year. */
 	const totals = $derived(
 		UNITS.map((unit) => {
 			const around = periodAt(unit, view.day);
@@ -123,6 +146,7 @@
 			};
 		})
 	);
+	/** The buttons over the blocks. */
 	const buttons = $derived.by(() => {
 		const parts = columnsOf(period);
 		const real = inside.filter((item) => !item.simulated);
@@ -148,7 +172,9 @@
 			};
 		});
 	});
+	/** The months on the rail. */
 	const months = $derived(railMonths(days, end));
+	/** The minutes of each month. */
 	const minutesByMonth = $derived.by(() => {
 		const sums: Record<CalendarDay, number> = {};
 		for (const { day, minutes, simulated } of days) {
@@ -161,13 +187,21 @@
 
 	// Sizes, in CSS pixels at the reader's own text size
 	let box = $state<DOMRectReadOnly>();
+	/** The room above the list, in pixels. */
 	let left = $state(0);
+	/** Whether the page is wide. */
 	const wide = $derived((box?.width ?? 0) >= 900);
+	/** How much larger the reader has set the text. */
 	const zoom = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+	/** A size that grows with the text. */
 	const px = (size: number) => Math.round(size * zoom);
+	/** The heights of a row and a heading. */
 	const sizes = $derived({ heading: px(48), row: px(wide ? 52 : 60) });
+	/** Room for the words under the blocks, in pixels. */
 	const LABELS = 28;
+	/** Whether the screen is low. */
 	const short = $derived((innerHeight.current ?? 800) <= 700);
+	/** The largest height of the blocks. */
 	const full = $derived(
 		wide
 			? Math.max(120, left - LABELS - 16)
@@ -175,28 +209,39 @@
 				? 120
 				: Math.max(120, Math.min(250, (innerHeight.current ?? 800) * 0.27))
 	);
+	/** The smallest height of the blocks. */
 	const low = $derived(short ? 64 : 76);
+	/** The height of the sport buttons. */
 	const key = $derived(sports.length > 1 ? px(wide ? 60 : 44) : 0);
+	/** The height of the column names. */
 	const names = $derived(px(44));
+	/** Where the first month begins. */
 	const lead = $derived(wide ? key + names : full + LABELS + key);
+	/** Where the list comes out from under the total. */
 	const edge = $derived(wide ? names : low + LABELS);
 
 	// The list, and what of it is on screen
 	let log = $state<ActivityLog>();
+	/** Which part of the list is on screen. */
 	let place = $state.raw({ top: 0, first: -1, last: -1 });
+	/** The height of the blocks now. */
 	const stage = $derived(wide ? full : Math.max(low, full - place.top));
+	/** Which part of the period is on screen. */
 	const here = $derived(
 		days[place.first] && days[place.last]
 			? hereSpan(period, days[place.last].day, days[place.first].day)
 			: null
 	);
+	/** Whether the page is far from today. */
 	const away = $derived(place.top > (innerHeight.current ?? 800) || view.day < weekStart(today));
+	/** Follows the list when the reader scrolls. */
 	function moved(to: typeof place) {
 		place = to;
 		if (view.hold) return;
 		const day = to.top < 8 ? today : (days[to.first]?.day ?? today);
 		if (day !== view.day) view = { ...view, day };
 	}
+	/** Goes to another day or period. */
 	function go(to: Partial<View>) {
 		view = { ...view, hold: true, ...to };
 		void log?.goTo(view.day);
@@ -207,15 +252,18 @@
 		const { time } = totals[UNITS.indexOf(view.unit)];
 		said = `${periodTitle(period, today)}, ${time.label}`;
 	}
+	/** Goes one period back or forward. */
 	function step(by: -1 | 1) {
 		const { to } = stepPeriod(period, by);
 		go({ day: to > end ? end : to });
 	}
+	/** Goes back to today. */
 	function toToday() {
 		view = { ...view, day: today, hold: false };
 		void log?.restore(0);
 		say();
 	}
+	/** Opens what is under a block: a month, a week, a day or an activity. */
 	function closer(index: number) {
 		const { middle } = buttons[index];
 		const next = zoomIn(view, middle, today);
@@ -224,6 +272,7 @@
 		if (there.length > 1) open('day', middle.from);
 		else void goto(resolve('/activity/[id]', { id: there[0].id }));
 	}
+	/** Shows a sport or leaves it out. */
 	function toggle(sport: string) {
 		if (!view.hold && place.top >= 8) view = { ...view, hold: true };
 		if (!hidden.delete(sport)) hidden.add(sport);
@@ -233,9 +282,11 @@
 	// Dialogs are steps in the history, so Back closes them and coming back reopens them.
 	// They wait for the page's width, so the table a reader comes back to is there at once.
 	const sheet = $derived(status === 'ready' && box ? page.state.activitiesSheet : undefined);
+	/** Closes the open dialog. */
 	function close() {
 		if (page.state.activitiesSheet) history.back();
 	}
+	/** Opens a dialog. */
 	function open(activitiesSheet: App.PageState['activitiesSheet'], activitiesDay?: CalendarDay) {
 		restored = true;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
@@ -244,7 +295,9 @@
 
 	// Coming back to the page shows the same place in it, once the activities are there.
 	type Kept = { view: View; top: number; hidden: string[]; search: Search };
+	/** Whether the earlier place has been put back. */
 	let restored = false;
+	/** The place to go back to; null when there is none. */
 	let waiting: number | null = null;
 	snapshot({
 		id: 'activities',
@@ -260,6 +313,7 @@
 			if (status === 'ready') void settle();
 		}
 	});
+	/** Puts the list back where it was. */
 	async function settle() {
 		await tick();
 		if (waiting !== null) await log?.restore(waiting);

@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Fetches the library files that come with the app.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { CatalogEntry, LibraryCategory } from '../../domain/model';
 import type { WorkoutLibrary } from '../../domain/ports';
 import { decodeIndex, decodeLibraryWorkout } from '../acl/workout-library';
 
+/** Fetches a file. Tests use a stand-in. */
 type Fetch = (url: string) => Promise<Response>;
+/** A file larger than this, 64 MB, is refused. */
 const MAX_BYTES = 67_108_864;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -36,6 +42,7 @@ export function httpWorkoutLibrary(
 	let index: Promise<Result<readonly CatalogEntry[]>> | null = null;
 	const chunks = new Map<LibraryCategory, Promise<Result<Record<string, unknown>>>>();
 
+	/** Fetches one file of the library. */
 	async function load(file: string): Promise<Result<unknown>> {
 		try {
 			const response = await fetchFile(`${base}${file}`);
@@ -47,12 +54,14 @@ export function httpWorkoutLibrary(
 			);
 		}
 	}
+	/** Keeps an answer for next time, but forgets a failure so it is tried again. */
 	const remember = <T>(promise: Promise<Result<T>>, forget: () => void) => {
 		void promise.then((result) => result.ok || forget());
 		return promise;
 	};
 
 	const library: WorkoutLibrary = {
+		/** The list of all workouts. */
 		index() {
 			index ??= remember(
 				load('index.json.gz').then((json) => (json.ok ? decodeIndex(json.value) : json)),
@@ -60,6 +69,7 @@ export function httpWorkoutLibrary(
 			);
 			return index;
 		},
+		/** One workout with all its steps. */
 		async get(id) {
 			const entries = await library.index();
 			if (!entries.ok) return entries;

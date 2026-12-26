@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Looks up the name and the drawing of a workout in the training plan.
+ */
+
 import { application } from '$lib/composition';
 import { workoutProfile } from '$lib/contexts/workouts/module';
 import { shapeOf } from '$lib/contexts/workouts/application/queries/workout-shape';
@@ -6,7 +10,9 @@ import type { EffortBlock } from '$lib/shared-kernel/effort';
 
 /** A planned workout as Coach and Calendar show it; null blocks: no profile could be read. */
 export type PlannedWorkout = Readonly<{
+	/** The workout's name; null when it no longer exists. */
 	title: string | null;
+	/** The steps as drawn on screen. */
 	blocks: readonly EffortBlock[] | null;
 }>;
 
@@ -31,6 +37,7 @@ export function plannedWorkoutReader() {
 /** The titles of many workouts, for a list that only names them. An unknown one is left out. */
 export async function workoutTitles(ids: Iterable<string>): Promise<ReadonlyMap<string, string>> {
 	const app = await application();
+	/** The name of one workout; nothing when it cannot be read. */
 	const read = async (id: string) => {
 		const found = await app.get(id);
 		return found.ok ? ([[id, found.value.name]] as const) : [];
@@ -38,6 +45,7 @@ export async function workoutTitles(ids: Iterable<string>): Promise<ReadonlyMap<
 	return new Map((await Promise.all([...new Set(ids)].map(read))).flat());
 }
 
+/** Read one workout's name and drawing from the workout library. */
 async function readPlanned(id: string): Promise<PlannedWorkout> {
 	const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
 	const found = await app.get(id);

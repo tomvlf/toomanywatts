@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows the athlete's thresholds, and what would change with another one. A threshold is the effort
+ * someone can hold for about an hour.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	getSport,
@@ -9,7 +14,7 @@ import {
 } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../domain/model';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
-import { ESTIMATE_SPAN_DAYS, TWENTY_MINUTE_FACTOR } from '../../domain/ftp-estimate';
+import { ESTIMATE_SPAN_DAYS, FTP_RANGE, TWENTY_MINUTE_FACTOR } from '../../domain/ftp-estimate';
 import { estimateCriticalSpeed, type RunPaceCurve } from '../../domain/pace-estimate';
 import {
 	suggestThreshold,
@@ -28,9 +33,8 @@ import { hrEstimatesFrom } from './thresholds';
 import { fullBetween } from './full-recordings';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
-/** The same plausible range a typed FTP must meet. */
-const FTP_RANGE = { min: 30, max: 2500 } as const;
 
 /**
  * One sport's thresholds as they stand today, for the Athlete stats strip. `primary` is FTP
@@ -39,12 +43,19 @@ const FTP_RANGE = { min: 30, max: 2500 } as const;
  * reading it saves nothing.
  */
 export type ThresholdOverview = Readonly<{
+	/** The sport. */
 	sport: SportId;
+	/** Whether the sport is measured in watts or in pace. */
 	unit: 'watts' | 'pace';
+	/** Whether the sport uses heart rate. */
 	usesHr: boolean;
+	/** The moment this is about, in Unix milliseconds. */
 	asOf: number;
+	/** The FTP or the threshold pace; null when unknown. */
 	primary: ThresholdFact | null;
+	/** The threshold heart rate; null when unknown. */
 	hr: ThresholdFact | null;
+	/** A better value that recent activities support; null without one. */
 	suggestion: ThresholdSuggestion | null;
 	/**
 	 * Threshold heart rate the last 90 days support: heart rate at FTP or at threshold pace
@@ -53,6 +64,7 @@ export type ThresholdOverview = Readonly<{
 	hrSuggestion: ThresholdSuggestion | null;
 }>;
 
+/** Whether an activity is real, has a date and belongs to the sport. */
 const inSport = (
 	row: Pick<RecordingSummary, 'simulated' | 'recordedAt' | 'sport'>,
 	sport: SportId
@@ -152,6 +164,7 @@ export const readThresholdOverview =
 		});
 	};
 
+/** The values an entry can hold. */
 const VALUES = ['ftp', 'paceSeconds', 'hr', 'weightKg'] as const;
 
 /** What saving one entry would do, shown before the athlete saves it. */
@@ -164,6 +177,7 @@ export type ThresholdPreview = Readonly<{
 	rescored: number;
 	/** Zones in effect today before and after saving. */
 	before: SportZones;
+	/** The zones after saving. */
 	after: SportZones;
 }>;
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds which activity was meant for which planned session.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { DoneActivity, Plan, PlannedSession } from '../model';

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Counts with days, weeks and months, and adds up the activities of each day.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { RecordingSummary } from './recording-summary';
@@ -16,11 +20,17 @@ export type HeatLevel = 0 | 1 | 2 | 3 | 4 | 'unknown';
 
 /** The summary fields one saved activity contributes to its day. */
 export type CalendarActivity = Readonly<{
+	/** The unique name of the activity. */
 	id: ID;
+	/** The sport. */
 	sport: SportId;
+	/** When it was, in Unix milliseconds; null when unknown. */
 	recordedAt: number | null;
+	/** How long, in minutes; null when unknown. */
 	durationMinutes: number | null;
+	/** The training load; null when unknown. */
 	tss: number | null;
+	/** Whether it came from the simulator. */
 	simulated: boolean;
 }>;
 
@@ -48,14 +58,21 @@ export function loadGap(
  * that had none, so a partial sum is never presented as complete.
  */
 export type DayTotals = Readonly<{
+	/** The day. */
 	day: CalendarDay;
+	/** How many activities there were. */
 	activities: number;
+	/** Their minutes together; null when none was measured. */
 	minutes: number | null;
+	/** How many activities have no minutes. */
 	minutesMissing: number;
+	/** Their training load together; null when none has one. */
 	tss: number | null;
+	/** How many activities have no load. */
 	tssMissing: number;
 }>;
 
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 /** Upper bounds of levels 1-3; anything at or above the last bound is level 4. */
 export const HEAT_LIMITS: Readonly<Record<HeatMetric, readonly [number, number, number]>> = {
@@ -64,6 +81,7 @@ export const HEAT_LIMITS: Readonly<Record<HeatMetric, readonly [number, number, 
 	count: [2, 3, 4]
 };
 
+/** What a day looks like: 2026-12-31. */
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Validate a calendar day string, including impossible dates such as 2026-02-30. */
@@ -76,6 +94,7 @@ export function isCalendarDay(value: string): value is CalendarDay {
 
 /** Read a day as UTC midnight so arithmetic never crosses a daylight-saving shift. */
 const toUtc = (day: CalendarDay) => Date.parse(`${day}T00:00:00Z`);
+/** The day of a moment. */
 const fromUtc = (ms: number): CalendarDay => new Date(ms).toISOString().slice(0, 10);
 
 /** Shift a day by whole days, forwards or backwards. */
@@ -101,6 +120,7 @@ export function isoWeek(day: CalendarDay): number {
 	return Math.floor((toUtc(thursday) - yearStart) / DAY_MS / 7) + 1;
 }
 
+/** A number with two digits. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Shift by whole months, clamping to the last day so Jan 31 + 1 month is Feb 28/29. */

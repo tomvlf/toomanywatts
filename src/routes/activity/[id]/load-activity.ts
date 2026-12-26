@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads everything that the page of one activity shows.
+ */
+
 import { application } from '$lib/composition';
 import type { EarlierWorkoutRides, RideWorkout } from '$lib/activity';
 import type { ActivityDetailDto } from '$lib/contexts/analysis/application/queries/activity-detail';
@@ -49,22 +53,33 @@ const SPLIT_ROWS = 12;
 export type ActivityPicture = Readonly<{
 	/** Null for a summary-only import without stored samples. */
 	streams: ActivityStreams | null;
+	/** The measurements over time. */
 	timeline: Timeline | null;
+	/** The same measurements, ready to draw. */
 	series: SheetSeries | null;
+	/** The route on the same moments. */
 	joined: TrackOnTimeline | null;
+	/** The route as a flat drawing. */
 	plane: RoutePlane | null;
 	/** Where the plane lies on the Web Mercator world square; null without a route. */
 	frame: PlaneFrame | null;
+	/** The climbs in this activity, and when they were. */
 	climbs: readonly PlacedClimb[];
+	/** The list under the map: climbs, intervals or equal pieces. */
 	rows: SheetRows | null;
+	/** The averages of the whole activity. */
 	measured: MeasuredSummary | null;
+	/** The time in each zone. */
 	zones: readonly ZoneBar[];
 	/** Zone of a reading of the leading channel, 1 to 7; null without thresholds. */
 	zoneOf: ((value: number) => number) | null;
+	/** The best efforts, and when they were. */
 	bests: readonly BestSpan[];
 	/** The workout the activity followed, its measured laps and its earlier rides. */
 	workout: RideWorkout | null;
+	/** The averages of each step of the workout. */
 	lapStats: readonly (LapStats | null)[] | null;
+	/** Earlier rides of the same workout. */
 	earlier: EarlierWorkoutRides | null;
 	/** What could not be read, in words; the rest of the page still shows. */
 	problems: readonly string[];
@@ -75,6 +90,9 @@ function collector() {
 	const problems: string[] = [];
 	return {
 		problems,
+		/**
+		 * Gives the value, or notes the problem and gives null, so the rest of the page still shows.
+		 */
 		take<T>(result: Result<T>, what: string): T | null {
 			if (result.ok) return result.value;
 			problems.push(`${what}: ${result.error}`);
@@ -167,6 +185,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		}
 	}
 
+	/** The averages of these parts; nothing is asked when there are none. */
 	const average = async (spans: readonly TimeSpan[]): Promise<RangeSummary[]> =>
 		spans.length ? (take(await streams.ranges(spans), 'Couldn’t compute the averages') ?? []) : [];
 	let lapStats: readonly (LapStats | null)[] | null = null;

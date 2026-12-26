@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves how the athlete feels today.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { WellnessCheckIn } from '../../../domain/model';
@@ -7,12 +11,17 @@ import { localDay } from '../../queries/activity-calendar';
 
 /** The four daily wellness answers on the Hooper 1 to 7 scale; null when left blank. */
 export type WellnessAnswers = Readonly<{
+	/** How badly they slept. */
 	sleep: number | null;
+	/** How tired they are. */
 	fatigue: number | null;
+	/** How much stress they have. */
 	stress: number | null;
+	/** How sore their muscles are. */
 	soreness: number | null;
 }>;
 
+/** The four questions. */
 const items = ['sleep', 'fatigue', 'stress', 'soreness'] as const;
 
 /**

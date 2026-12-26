@@ -8,6 +8,7 @@
 export const DETAIL_ZOOM = 16;
 /** A piece is one map tile of this zoom, about 12 km wide at 51 degrees north. */
 export const PIECE_ZOOM = 11;
+/** How many pieces fit beside each other around the world. */
 const PIECES = 2 ** PIECE_ZOOM;
 /** Steps along the side of a piece, so a coordinate fits 16 bits: about 20 cm. */
 export const PIECE_STEPS = 65_535;
@@ -32,18 +33,22 @@ export type HeatmapDetail = Readonly<{
 	ends: Uint32Array<ArrayBuffer>;
 }>;
 
+/** The number of a piece, from its column and row. */
 export const pieceKey = (column: number, row: number): number => column * PIECES + row;
 /** The top left corner of a piece on the world square, and its width there. */
 export const pieceCorner = (piece: number) => ({
 	x: Math.floor(piece / PIECES) / PIECES,
 	y: (piece % PIECES) / PIECES
 });
+/** The width of a piece, as a part of the world. */
 export const PIECE_WIDTH = 1 / PIECES;
 
 /** The pieces a part of the world square touches, those nearest its middle first. */
 export function piecesIn(
+	/** The part of the world, with its four edges. */
 	box: Readonly<{ west: number; north: number; east: number; south: number }>
 ): number[] {
+	/** The column or row of the piece in which a place lies. */
 	const cell = (v: number) => Math.min(PIECES - 1, Math.max(0, Math.floor(v * PIECES)));
 	const found: { piece: number; away: number }[] = [];
 	const [midX, midY] = [
@@ -59,6 +64,7 @@ export function piecesIn(
 	return found.sort((a, b) => a.away - b.away).map(({ piece }) => piece);
 }
 
+/** One piece while it is being filled. */
 type Piece = { coords: number[]; starts: number[]; fresh: number[]; ends: number[] };
 
 /** Cuts runs into pieces; runs go in month by month, undated ones last. */
@@ -92,6 +98,7 @@ export function createDetailPieces(maxPoints = MAX_DETAIL_POINTS) {
 		isFull: () => points >= maxPoints,
 		/** One connected run on the world square; `month` counts from the overview's first. */
 		add(xs: ArrayLike<number>, ys: ArrayLike<number>, month: number, fresh: boolean): void {
+			/** The column or row, kept within the map. */
 			const cell = (v: number) => Math.min(PIECES - 1, Math.max(0, Math.floor(v)));
 			let [ax, ay] = [xs[0] * PIECES, ys[0] * PIECES];
 			let [column, row] = [cell(ax), cell(ay)];

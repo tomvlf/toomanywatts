@@ -7,7 +7,7 @@ import { FORMAT_LIMITS } from './limits';
 import { parseFit, type ParsedActivity } from './fit';
 import { parseGpx, type RouteDraft } from './gpx';
 import { parseTcx } from './tcx';
-import { openZip } from './zip';
+import { openZip, type ByteSource } from './zip';
 
 /**
  * Strava bulk export layout: one `activities.csv` manifest plus one file per activity,
@@ -25,10 +25,13 @@ import { openZip } from './zip';
 /** One activities.csv row: its activity file, type label and mapped sport, or a skip. */
 export type StravaActivityRow =
 	| Readonly<{
+			/** The row names an activity file. */
 			ok: true;
+			/** Where the activity's file is in the archive. */
 			filename: string;
 			/** Localized type label, kept for honest reporting; null when unresolvable. */
 			type: string | null;
+			/** The date as the manifest writes it, in the athlete's own language. */
 			date: string;
 			/** The athlete's title for the activity; null when the manifest carries none. */
 			name: string | null;
@@ -37,6 +40,7 @@ export type StravaActivityRow =
 			/** Mapped sport; null defers the decision to the activity file's own metadata. */
 			sport: SportId | null;
 	  }>
+	/** A row that cannot be used, with the reason. */
 	| Readonly<{ ok: false; filename: string | null; type: string | null; reason: string }>;
 
 /** One decoded activity file: FIT samples with laps, or a GPX path with its segments. */
@@ -47,23 +51,31 @@ export type StravaActivityFile =
 /** One archive entry: a decoded activity, or the honest reason it was not decoded. */
 export type StravaArchiveEntry =
 	| Readonly<{
+			/** The activity was read. */
 			ok: true;
+			/** Where its file is in the archive. */
 			filename: string;
 			/** Localized manifest label; null when the manifest carried none. */
 			type: string | null;
+			/** The date as the manifest writes it. */
 			date: string;
 			/** Manifest title, else a GPX file's own name; null when neither has one. */
 			name: string | null;
 			/** Manifest kind, else the FIT file's sub-sport; null when neither names one. */
 			kind: ActivityKind | null;
+			/** The sport it is stored under. */
 			sport: SportId;
+			/** What was in the file. */
 			file: StravaActivityFile;
 	  }>
 	| Readonly<{
+			/** The activity was not read. */
 			ok: false;
 			/** Manifest facts skip an activity; a missing or undecodable file fails it. */
 			kind: 'skipped' | 'failed';
+			/** The file it was about, if the manifest names one. */
 			filename: string | null;
+			/** Why, in words for the import screen. */
 			reason: string;
 	  }>;
 
@@ -92,7 +104,8 @@ const COLUMN_ALIASES: Readonly<Record<'type' | 'filename' | 'date' | 'name', rea
 
 /**
  * Localized activity-type labels (normalized) that are this app's built-in ride/run,
- * trainer sessions and ride variants included. Unlisted labels defer to the file.
+ * trainer sessions, ride variants and trail runs included. The French and Italian names come
+ * from Strava's help page about sport types. Unlisted labels defer to the file.
  */
 const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	ride: 'ride',
@@ -106,10 +119,16 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	gravelrit: 'ride',
 	radfahren: 'ride',
 	virtuellesradfahren: 'ride',
-	velosorteie: 'ride',
+	mountainbiking: 'ride',
+	gravelbiking: 'ride',
 	sortievelo: 'ride',
+	sortieavelo: 'ride',
+	cyclisme: 'ride',
+	vtt: 'ride',
+	gravel: 'ride',
 	paseoenbicicleta: 'ride',
 	uscita: 'ride',
+	ciclismo: 'ride',
 	run: 'run',
 	virtualrun: 'run',
 	hardlopen: 'run',
@@ -117,8 +136,12 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	lauf: 'run',
 	virtuell: 'run',
 	course: 'run',
+	courseapied: 'run',
 	corsa: 'run',
-	correr: 'run'
+	correr: 'run',
+	trail: 'run',
+	trailrun: 'run',
+	trailrunning: 'run'
 };
 
 /** Localized type labels (normalized) that name a kind of ride or run. */
@@ -131,10 +154,15 @@ const TYPE_KINDS: Readonly<Record<string, ActivityKind>> = {
 	mountainbikeride: 'mtb',
 	mountainbikerit: 'mtb',
 	mountainbikeritde: 'mtb',
+	mountainbiking: 'mtb',
+	vtt: 'mtb',
 	emountainbikeride: 'ebike',
 	ebikeride: 'ebike',
 	gravelride: 'gravel',
 	gravelrit: 'gravel',
+	gravelbiking: 'gravel',
+	gravel: 'gravel',
+	trail: 'trail',
 	trailrun: 'trail',
 	trailrunning: 'trail'
 };
@@ -149,9 +177,13 @@ function csvSport(type: string, registry: SportRegistry): SportId | null {
 
 /** The manifest columns the import needs; the type and date may stay unresolved. */
 interface ManifestColumns {
+	/** The column with the path of the activity file, counted from 0. */
 	filename: number;
+	/** The column with the type of activity. */
 	type: number | null;
+	/** The column with the date. */
 	date: number | null;
+	/** The column with the title. */
 	name: number | null;
 }
 
@@ -171,12 +203,14 @@ function valueShare(rows: string[][], column: number, test: (value: string) => b
  */
 function resolveManifestColumns(header: string[], rows: string[][]): Result<ManifestColumns> {
 	const normalized = header.map(normalizeLabel);
+	/** The column whose heading is a known name for this field; null when there is none. */
 	const alias = (field: keyof typeof COLUMN_ALIASES): number | null => {
 		let found: number | null = null;
 		for (let index = 0; index < normalized.length; index++)
 			if (COLUMN_ALIASES[field].includes(normalized[index]!)) found = index;
 		return found;
 	};
+	/** The column in which enough values look right, for when the headings are unknown. */
 	const probe = (test: (value: string) => boolean, share: number): number | null => {
 		const found = header.findIndex((_, index) => valueShare(rows, index, test) >= share);
 		return found >= 0 ? found : null;
@@ -209,6 +243,7 @@ function parseCsv(text: string): Result<string[][]> {
 	let field = '';
 	let quoted = false;
 	let closed = false;
+	/** Ends one field of the row and begins the next. */
 	const endField = () => {
 		record.push(field);
 		field = '';
@@ -381,10 +416,10 @@ export type StravaArchive = Readonly<{
  * manifest does not name (media, routes, profile data) are never inflated.
  */
 export function openStravaZip(
-	bytes: Uint8Array,
+	input: Uint8Array | ByteSource,
 	registry: SportRegistry = SPORTS
 ): Result<StravaArchive> {
-	const archive = openZip(bytes);
+	const archive = openZip(input);
 	if (!archive.ok) return archive;
 	const manifest = archive.value.read('activities.csv');
 	if (!manifest) return err('The archive has no activities.csv file.');
@@ -401,6 +436,7 @@ export function openStravaZip(
 	const zip = archive.value;
 	return ok({
 		total: rows.length,
+		/** Reads the activities one at a time, so the whole archive is never in memory. */
 		*entries() {
 			for (const row of rows) yield decodeRow(zip.read.bind(zip), row);
 		}

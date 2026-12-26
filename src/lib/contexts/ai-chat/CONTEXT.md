@@ -10,7 +10,7 @@ The coach's background checks can save a new plan revision at any moment. So the
 
 The card on screen shows the app's own words for a change and the coach's own checks, never the model's.
 
-- Events: ConversationStarted MessageReceived AiConnected AiDisconnected
+- Events: AiConnected AiDisconnected
 - Use cases: AskAdvisor AcceptProposal ConnectAiProvider DisconnectAiProvider ChooseAiModel
 - Ports: ChatRepository ToolGateway AiKeyStore AiModelCatalog Clock RideInProgress ToolHandler InspectDeps AiCommandDeps AttachmentReader
 
@@ -18,7 +18,7 @@ The card on screen shows the app's own words for a change and the coach's own ch
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI writes only through bound, audited command ports; no AI request during a ride; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

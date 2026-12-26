@@ -16,12 +16,17 @@ export type RoadSeason = Readonly<{
 	started: boolean;
 }>;
 
+/** The sizes the road is drawn with, in pixels. */
 export type RoadSize = Readonly<{
+	/** The width of the road's picture. */
 	w: number;
+	/** Its height. */
 	h: number;
 	/** Where the road ends in the distance, and where the bike stands, from the top. */
 	top: number;
+	/** Where the bike stands, from the top. */
 	me: number;
+	/** The height between the bike and the far end. */
 	rise: number;
 	/** How many weeks ahead still get a name. */
 	near: number;
@@ -29,6 +34,7 @@ export type RoadSize = Readonly<{
 	end: number;
 	/** Pixels of pulling per week. */
 	step: number;
+	/** The middle of the road, from the left. */
 	mid: number;
 	/** How far the bends swing to each side. */
 	reach: number;
@@ -36,37 +42,50 @@ export type RoadSize = Readonly<{
 	view: Readonly<{ w: number; h: number; u: number; far: number }>;
 }>;
 
+/** One place on the road: how far away, how large, and where on the screen. */
 export type Spot = Readonly<{ d: number; s: number; x: number; y: number }>;
 
+/** One week as a stop beside the road. */
 export type RoadStop = Readonly<{
 	/** Index of the week. */
 	index: number;
 	/** Offset from the left edge, or from the right edge when `left`. */
 	x: number;
+	/** How far from the top, in pixels. */
 	y: number;
 	/** Diameter of the bead, and the scale of its ring and number. */
 	size: number;
+	/** How large it is drawn; 1 is normal. */
 	scale: number;
 	/** The label stands to the left of the bead. */
 	left: boolean;
 	/** The bike is at this week. */
 	here: boolean;
+	/** How clear it is: 1 is fully visible, 0 is invisible. */
 	opacity: number;
 }>;
 
+/** Everything to draw for one moment. */
 export type RoadFrame = Readonly<{
 	/** Index of the week under the bike; `minutes.length` is the goal. */
 	under: number;
+	/** The hills, from far to near. */
 	ridges: readonly Readonly<{ d: string; fill: string }>[];
 	/** The ridden road as a filled ribbon; empty before the start. */
 	ridden: string;
+	/** The road that is still to come, as dots. */
 	dots: string;
+	/** The weeks as beads on the road. */
 	beads: readonly Readonly<{ index: number; x: number; y: number; r: number; ring: number }>[];
+	/** The flag at the goal. */
 	flag: Readonly<{ x: number; y: number; lift: number; scale: number }>;
+	/** The weeks with a name beside them. */
 	stops: readonly RoadStop[];
 	/** The goal's name beside the bike, once it is there. */
 	end: Readonly<{ x: number; y: number }> | null;
+	/** The bike. */
 	rider: Readonly<{ x: number; y: number; turn: number }>;
+	/** How far the landscape behind has shifted. */
 	far: Readonly<{ x: number; y: number }>;
 }>;
 
@@ -74,10 +93,13 @@ export type RoadFrame = Readonly<{
 const FAR = 2.4;
 /** Weeks this far ahead are smaller than a dot of the road. */
 const BEADS = 16.5;
+/** How much higher the hills are drawn. */
 const HILL = 1.35;
 
+/** Keeps a number between two limits. */
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+/** The place of the goal, counted in weeks. */
 export const goalPlace = (season: RoadSeason) => season.minutes.length + 1;
 
 /** Every place the bike can rest: today, the other weeks, and the goal. */
@@ -134,6 +156,7 @@ export function spot(size: RoadSize, u: number, at: number): Spot {
 	};
 }
 
+/** A color between two colors of the ground. */
 const mix = (a: number, b: number, share: number) =>
 	`color-mix(in oklab, var(--g${a}), var(--g${b}) ${Math.round(clamp(share, 0, 1) * 100)}%)`;
 /** Far hills are light, near ones dark. */
@@ -162,6 +185,7 @@ export function roadFrame(size: RoadSize, season: RoadSeason, at: number): RoadF
 	const { h, w, me, mid, step } = size;
 	const { minutes, current, now, started } = season;
 	const goal = goalPlace(season);
+	/** Where a week lies on the road; this week lies where the bike is. */
 	const place = (index: number) => (index === current ? now : index + 1);
 	const crest = spot(size, goal, at);
 

@@ -251,6 +251,130 @@ test.describe('touch pull', () => {
 	});
 });
 
+/** One finger from a point, over CDP: `dy` > 0 goes down. */
+async function finger(page: Page, from: { x: number; y: number }, dy: number, lift = true) {
+	const cdp = await page.context().newCDPSession(page);
+	const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+		cdp.send('Input.dispatchTouchEvent', {
+			type,
+			touchPoints: y === undefined ? [] : [{ x: from.x, y }]
+		});
+	await send('touchStart', from.y);
+	for (let i = 1; i <= 10; i++) {
+		await send('touchMove', from.y + (dy * i) / 10);
+		await page.waitForTimeout(16);
+	}
+	if (lift) await send('touchEnd');
+	return () => send('touchEnd');
+}
+
+test.describe("the card's week button", () => {
+	const weekButton = (page: Page) => todayRegion(page).getByRole('button').last();
+
+	test('names the week under the bike and opens it', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await seed(page);
+		await backToToday(page);
+		await expect(weekButton(page)).toHaveText('Your week');
+		await weekButton(page).click();
+		await expect(page.getByRole('dialog', { name: 'Week 7' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+		await expect(weekButton(page)).toBeFocused();
+
+		await page.locator('.pull').focus();
+		await page.keyboard.press('ArrowUp');
+		await expect(weekButton(page)).toHaveText(/^\s*Week [68], \d/);
+		const name = (await weekButton(page).textContent())!.trim().split(',')[0];
+		await weekButton(page).click();
+		await expect(page.locator('dialog[open]').getByRole('group', { name })).toBeVisible();
+	});
+
+	test('is not on a wide page, where the panel shows the week', async ({ page }) => {
+		await page.setViewportSize({ width: 1392, height: 850 });
+		await seed(page);
+		await backToToday(page);
+		await expect(sidePanel(page)).toBeVisible();
+		await expect(todayRegion(page).getByRole('button', { name: 'Your week' })).toHaveCount(0);
+	});
+});
+
+test.describe('the week popup under a finger', () => {
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+	test('a swipe up on the card opens it, a short one does not', async ({ page }) => {
+		await seed(page);
+		await backToToday(page);
+		const box = (await todayRegion(page).boundingBox())!;
+		const at = { x: box.x + box.width / 2, y: box.y + 60 };
+		await finger(page, at, -30);
+		await page.waitForTimeout(300);
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+		await finger(page, at, -90);
+		await expect(page.getByRole('dialog', { name: 'Week 7' })).toBeVisible();
+	});
+
+	test('a swipe that scrolls the page along does not open it', async ({ page }) => {
+		// So low that the page itself scrolls.
+		await page.setViewportSize({ width: 390, height: 420 });
+		await seed(page);
+		await expectAtToday(page);
+		const scrolled = () => page.locator('main').evaluate((el) => el.scrollTop);
+		const card = todayRegion(page);
+		await expect(card).toBeAttached();
+		const box = (await card.boundingBox())!;
+		const at = { x: box.x + box.width / 2, y: box.y + 30 };
+		await finger(page, at, -90);
+		expect(await scrolled()).toBeGreaterThan(20);
+		await page.waitForTimeout(300);
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+	});
+
+	test('a finger that began on a week and scrolls takes the road over', async ({ page }) => {
+		await seed(page);
+		await backToToday(page);
+		const place = () => pull(page).evaluate((el) => el.scrollTop);
+		const start = await place();
+		// The road rolls to the next week; halfway a finger on a stop starts to scroll back.
+		await pull(page).press('ArrowUp');
+		await expect.poll(place, { intervals: [10] }).not.toBe(start);
+		await page.evaluate((top) => {
+			document
+				.querySelector('button.stop.here')!
+				.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' }));
+			document.querySelector('.pull')!.scrollTo({ top, behavior: 'instant' });
+		}, start);
+		await page.waitForTimeout(800);
+		expect(Math.abs((await place()) - start)).toBeLessThan(2);
+	});
+
+	test('pulled down it closes, a little and it springs back', async ({ page }) => {
+		await seed(page);
+		await backToToday(page);
+		await openWeekPopup(page);
+		const popup = page.locator('dialog[open]');
+		const top = async () => Math.round((await popup.boundingBox())!.y);
+		let rest = -1;
+		await expect
+			.poll(async () => {
+				const before = rest;
+				rest = await top();
+				return rest === before;
+			})
+			.toBe(true);
+		const at = { x: 150, y: rest + 40 };
+
+		const letGo = await finger(page, at, 80, false);
+		expect(await top()).toBeGreaterThan(rest + 40);
+		await letGo();
+		await expect.poll(top).toBe(rest);
+
+		await finger(page, at, 180);
+		await expect(popup).toHaveCount(0);
+		await expect(hereStop(page)).toBeFocused();
+	});
+});
+
 test.describe('keyboard', () => {
 	for (const size of [SIZES[0], SIZES[2]]) {
 		test(`four quick ArrowUp presses move four weeks ahead at ${size.width}x${size.height}`, async ({
@@ -328,6 +452,30 @@ test.describe('week stops', () => {
 			}
 		});
 	}
+
+	test('a tap while the road comes to rest still goes to that week', async ({ page }) => {
+		await page.setViewportSize({ width: 1392, height: 850 });
+		await seed(page);
+		await backToToday(page);
+		const week = await pickStopWeek(page);
+		// In one task, so the end of this scroll arrives after the tap.
+		await page.evaluate((week) => {
+			document.querySelector('.pull')!.scrollTop += 500;
+			document.querySelector<HTMLElement>(`button.stop[aria-label^="Week ${week},"]`)!.click();
+		}, week);
+		await expect(sidePanel(page).getByRole('heading').first()).toHaveText(`Week ${week}`);
+		await page.waitForTimeout(500);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', new RegExp(`^Week ${week}, `));
+
+		// The wheel takes over from a roll: the road does not go back to the week it was rolling to.
+		await pull(page).hover({ position: { x: 300, y: 300 } });
+		await sidePanel(page).getByRole('button', { name: 'Week after' }).click();
+		await pull(page).hover({ position: { x: 300, y: 300 } });
+		await page.mouse.wheel(0, 600);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week [1-5], /);
+		await page.waitForTimeout(500);
+		await expect(hereStop(page)).toHaveAttribute('aria-label', /^Week [1-5], /);
+	});
 
 	test('turning a week in the popup moves the road', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -504,6 +652,17 @@ test.describe('reduced motion', () => {
 		await expect(backPill(page)).toBeHidden();
 	});
 
+	test('a road that gets taller or shorter keeps its week', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 640 });
+		await seed(page);
+		await expectAtToday(page);
+		for (const height of [844, 640]) {
+			await page.setViewportSize({ width: 390, height });
+			await page.waitForTimeout(300);
+			await expectAtToday(page);
+		}
+	});
+
 	test('the page works: arrows move the road and the pill returns', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await seed(page);
@@ -558,6 +717,11 @@ test.describe('target sizes', () => {
 
 			// The Today card's main button.
 			await expectTarget(todayRegion(page).getByRole('button', { name: 'Start' }), 'card button');
+			if (size.width < 692)
+				await expectTarget(
+					todayRegion(page).getByRole('button', { name: 'Your week' }),
+					'week button'
+				);
 			// The Your plan round button.
 			await expectTarget(page.getByRole('button', { name: 'Your plan' }), 'Your plan button');
 			// Every visible week stop, measured in one pass so a re-render cannot
@@ -594,18 +758,35 @@ test('the week strip tells a day without a recording from a missed one', async (
 	await installCoachClock(page, '2027-02-05');
 	await seedCoachSeason(page);
 	const week = sidePanel(page).getByRole('group', { name: /^Week \d+$/ });
-	const open = week.getByRole('button', { name: '2027-02-04: hard ride, nothing recorded' });
+	const open = week.getByRole('button', {
+		name: 'Thursday 4 February: hard ride, nothing recorded'
+	});
 	await expect(open).toContainText('?', { timeout: 20_000 });
 	await expect(open).toContainText('--');
 	await expect(week).not.toContainText('missed');
 	await expect(
-		week.getByRole('button', { name: /2027-02-02: easy ride, done, 1:00/ })
+		week.getByRole('button', { name: /Tuesday 2 February: easy ride, done, 1:00/ })
 	).toBeVisible();
 
 	// Week 3 holds the session the athlete said was missed.
 	for (let i = 0; i < 4; i++)
 		await sidePanel(page).getByRole('button', { name: 'Week before' }).click();
-	const missed = week.getByRole('button', { name: '2027-01-07: hard ride, missed' });
+	const missed = week.getByRole('button', { name: /Thursday 7 January: hard ride, missed, \d/ });
 	await expect(missed).toBeVisible();
 	await expect(missed).not.toContainText('?');
+});
+
+test('the rider on the season hill has a border and the icon of the sport', async ({ page }) => {
+	await page.setViewportSize({ width: 1392, height: 850 });
+	await seed(page);
+	const rider = sidePanel(page)
+		.getByRole('img', { name: 'Your season as a climb' })
+		.locator('g:has(> circle):has(.glyph)');
+	await expect(rider).toHaveCount(1);
+	// A colour that does not exist would leave the border away.
+	expect(await rider.locator('> circle').evaluate((el) => getComputedStyle(el).stroke)).toMatch(
+		/^(rgb|color|oklch)/
+	);
+	// The season is on the bike: two wheels.
+	await expect(rider.locator('.glyph circle')).toHaveCount(2);
 });

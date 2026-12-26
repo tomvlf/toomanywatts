@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the numbers of one activity, such as load, zones and best efforts, and saves them.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { HeartRange } from '$lib/shared-kernel/load-math';
 import { getSport, sportId, SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -73,11 +77,17 @@ export function recordingFields(result: Performance): Omit<RecordingAnalysis, 'a
  * Distance, moving time and ascent come from the linked GPS track when it covered any.
  */
 export function AnalyzeRecording(deps: {
+	/** Where the activities are kept. */
 	recordings: RecordingRepository;
+	/** Where the second-by-second measurements are kept. */
 	samples: RecordingSamplesReader;
+	/** Where the thresholds are kept. */
 	thresholds: ThresholdHistoryRepository;
+	/** Saves the results. */
 	writer: RecordingAnalysisWriter;
+	/** Does the calculations. */
 	compute: PerformanceCompute;
+	/** The current time. */
 	clock: ClockPort;
 	/** Without it, distance and ascent come from the samples alone. */
 	trackTotals?: TrackTotalsReader;
@@ -85,6 +95,7 @@ export function AnalyzeRecording(deps: {
 	trackGrades?: TrackGradesReader;
 	/** Resting and maximum heart rate; without them heart rate scores against its threshold alone. */
 	heartRange?: () => Promise<Result<HeartRange | null>>;
+	/** The known sports. */
 	registry?: SportRegistry;
 }) {
 	return async (id: ID): Promise<Result<AnalyzeOutcome>> => {

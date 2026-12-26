@@ -8,15 +8,20 @@
 	import { sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 
+	/** Lets the athlete say which sessions they missed, and lets the coach check the plan again. */
 	let {
 		plan,
 		audit,
 		today,
 		adapt
 	}: {
+		/** The plan. */
 		plan: PlanDto;
+		/** The record of what the coach decided. */
 		audit: readonly AuditEntry[];
+		/** Today. */
 		today: string;
+		/** Changes the plan after missed sessions. */
 		adapt: (
 			input: AdaptAfterMissedSessionsInput
 		) => Promise<Result<AdaptAfterMissedSessionsResult>>;
@@ -28,7 +33,9 @@
 	let confirmed = $state(false);
 	// Keep duplicate submissions out and expose each asynchronous outcome to assistive technology.
 	let saving = $state<'review' | 'missed' | null>(null);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** What happened, in words. */
 	let successMessage = $state('');
 	// Review audits exclude recorded sessions even when they are older than the guardrail window.
 	const reviewedSessionIds = $derived(
@@ -59,6 +66,7 @@
 		await runAdaptation('missed', [...selectedSessionIds]);
 	}
 
+	/** Asks the coach to check or change the plan, and shows the result. */
 	async function runAdaptation(action: 'review' | 'missed', missedSessionIds: string[]) {
 		if (saving) return;
 		saving = action;

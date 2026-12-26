@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "which colours does the app use?".
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import {
 	DEFAULT_COLOR_SCHEME,

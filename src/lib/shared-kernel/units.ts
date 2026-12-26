@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file How measurements are written on screen: "250 W", "4:30" per kilometre, "1:05:20", "12.3 km". A
+ * missing value always reads "--", so it can never be mistaken for a real zero.
+ */
+
 /** Display a measured zero with its unit, reserving the placeholder for missing data. */
 export const reading = (value: number | null, unit: string) =>
 	value === null ? '--' : `${value} ${unit}`;

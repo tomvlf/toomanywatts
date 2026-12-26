@@ -2,15 +2,14 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) and terrain (heatmap, climbs, segments only with track). One repository; independent workers; no sibling internals.
+Recording: performance (power curve, Eddington, best efforts, FTP, CTL/ATL/TSB) and terrain (heatmap and climbs, only with a track). One repository; independent workers; no sibling internals.
 
 Sport descriptors select metrics. Contiguous seconds drive duration and distance efforts.
 Eddington counts whole minutes at or above the same number of W or km/h. Decoupling
-compares paired intensity/HR ratios between halves (speed for Pa:HR). Terrain segments
-are uninterrupted GPS spans; climbs are rising spans detected on a resampled, smoothed
+compares paired intensity/HR ratios between halves (speed for Pa:HR). Climbs are rising spans detected on a resampled, smoothed
 profile and are matched against a named catalog of licensed climb packs (detected climbs
-can also be named by the athlete). A previously seen segment is recognized
-geometrically, direction-free, by point-to-path distance and covered overlap.
+can also be named by the athlete). A hill climbed before is recognized geometrically,
+by point-to-path distance and covered overlap.
 
 Local load estimates (not vendor-equivalent): 100 points/hour at threshold. Power uses
 the fourth-power mean of 30-second rolling means relative to FTP. rTSS integrates squared
@@ -26,36 +25,37 @@ PMC is per sport and method and runs to today: a day without an activity is rest
 so fitness and fatigue decay through breaks. An unscored activity is left out and
 counted, and the 42/7-day estimate (the same constants for everyone) carries on. An
 all-sports PMC (readCombinedProgress) adds every scored activity once, whatever its sport and
-method, and names the sports and methods it added; it is a rougher estimate. Athlete
-offers it beside the per-sport series; Coach reads its newest point
-(readCombinedForm) and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
+method, and names the sports and methods it added; it is a rougher estimate. The Athlete page
+(Your body) reads its newest point (readCombinedForm) for the day's words, Coach reads the same,
+and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
 
 ## Feature reference
 
-Terrain detection and the segment ledger, the background analysis queue, climb
+Terrain detection, the background analysis queue, climb
 detection and grouping, named climbs and catalog packs, athlete-named climbs, the
-activities pages and the activity detail streams, the heatmaps, the Time machine, threshold history and
+activities pages and the activity detail streams, the heatmaps, the Athlete page (Your body), the
+Time machine (Sunny side), threshold history and
 the FTP/pace/HR estimators, athlete inputs (wellness, recording coverage, session RPE,
 morning readings) and the aerobic signals are specified in
 [REFERENCE.md](./REFERENCE.md). Read the section for the feature you are changing; do
 not read the whole file.
 
-- Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-  ThresholdsChanged PastWeightsRecorded FtpEstimated AnalysisProgress AnalysisQueueDrained
+- Events: WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
+  ThresholdsChanged WeightsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
-  GetClimbAttempts GetClimbAtlas GetClimbTimes GetClimbHeights GetClimbGround GetNamedClimb
+  WishForClimb GetClimbAttempts GetClimbAtlas GetClimbTimes GetClimbHeights GetClimbGround GetNamedClimb
   RecordWellnessCheckIn DeclareRecordingCoverage
   RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps FindActivitiesOnRoad RecordThresholdEntry RecordPastWeights EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository SegmentRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository ClimbWishRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
 
 ## Do not
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

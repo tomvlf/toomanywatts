@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "how far did the import get?".
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import { addDays, type Day } from '../../domain/history';
 import type { ConnectionStore, ImportStateStore } from '../../domain/ports';

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists climbs, gives them a name and compares the times the athlete rode them.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { extent } from '$lib/shared-kernel/arrays';
@@ -11,7 +15,6 @@ import type {
 	RecordingRepository,
 	RecordingSamplesReader
 } from '../../domain/ports';
-import type { RecordingSummary } from '../../domain/recording-summary';
 import {
 	climbGroupId as groupOf,
 	groupClimbs,
@@ -31,10 +34,15 @@ export type ClimbFilter = Readonly<{ trackId?: ID }>;
 
 /** Which climbs a list holds. */
 export type ClimbListFilter = Readonly<{
+	/** Words to look for in the name. */
 	search?: string;
+	/** How heavy the climb must be. */
 	category?: ClimbCategory | 'all' | null;
+	/** The shortest length, in metres. */
 	minDistanceM?: number;
+	/** The longest length, in metres. */
 	maxDistanceM?: number;
+	/** True for only climbs with a real name. */
 	named?: boolean;
 }>;
 
@@ -47,23 +55,37 @@ export type ClimbSort = Readonly<{ key: ClimbSortKey; direction?: 'asc' | 'desc'
 
 /** One climb group as a list shows it. */
 export type ClimbSummaryDto = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** The GPS track it was found on. */
 	trackId: ID;
 	/** The group this entry represents; a list holds one entry per group. */
 	groupId: ID;
+	/** The name on screen. */
 	name: string;
+	/** How heavy it is. */
 	category: ClimbCategory;
+	/** Its length, in metres. */
 	distanceM: number;
+	/** Metres climbed. */
 	gainM: number;
+	/** The average steepness, in percent. */
 	avgGrade: number;
+	/** How many times it was climbed. */
 	timesClimbed: number;
+	/** The best time, in milliseconds; null when unknown. */
 	bestTimeMs: number | null;
+	/** How far north it is, in degrees; null when unknown. */
 	lat: number | null;
+	/** How far east it is, in degrees; null when unknown. */
 	lng: number | null;
+	/** Its line on the map. */
 	polyline: readonly LatLng[];
 	/** True for a catalog or athlete name, false for the made-up "Climb N". */
 	named: boolean;
+	/** Where the name comes from. */
 	nameSource: ClimbNameSource;
+	/** Which side of the climb it is; null when there is one side. */
 	namedVariant: string | null;
 }>;
 
@@ -72,11 +94,17 @@ export type ClimbNameSource = 'catalog' | 'athlete' | 'auto';
 
 /** Full read-only detail needed by the climb profile and map. */
 export type ClimbDetailDto = Readonly<{
+	/** The climb. */
 	climb: StoredClimb;
+	/** The name on screen. */
 	name: string;
+	/** Where the name comes from. */
 	nameSource: ClimbNameSource;
+	/** Which side of the climb it is; null when there is one side. */
 	namedVariant: string | null;
+	/** How many times it was climbed. */
 	timesClimbed: number;
+	/** The best time, in milliseconds; null when unknown. */
 	bestTimeMs: number | null;
 	/** The climb alone with grade bands; null without a saved track or measured altitude. */
 	profile: ClimbBandProfile | null;
@@ -84,16 +112,23 @@ export type ClimbDetailDto = Readonly<{
 
 /** One ride over a climb; unmeasured channels stay null. */
 export type ClimbAttemptDto = Readonly<{
+	/** The unique name of this ride over the climb. */
 	id: ID;
 	/** The activity it was ridden in; null when only the track or the climb is left. */
 	activityId: ID | null;
 	/** When the ride started; null without a saved track or dated recording. */
 	dateMs: number | null;
+	/** How long it took, in milliseconds; null when unknown. */
 	durationMs: number | null;
+	/** Average power, in watts; null when unknown. */
 	avgPowerW: number | null;
+	/** Highest power, in watts; null when unknown. */
 	maxPowerW: number | null;
+	/** Average speed, in metres per second; null when unknown. */
 	avgSpeedMps: number | null;
+	/** Average heart rate; null when unknown. */
 	avgHrBpm: number | null;
+	/** Metres climbed per hour; null when unknown. */
 	vamMPerHour: number | null;
 }>;
 
@@ -102,25 +137,37 @@ export type ClimbAttemptDto = Readonly<{
  * when supplied.
  */
 export type ClimbListDependencies = Readonly<{
+	/** Where the climbs are kept. */
 	climbs: ClimbRepository;
+	/** Where the GPS tracks are kept. */
 	tracks?: TrackRepository;
+	/** Where the rides over known climbs are kept. */
 	namedAttempts?: NamedClimbAttemptRepository;
+	/** Where the athlete's own names are kept. */
 	athleteClimbs?: AthleteClimbRepository;
 }>;
 
 /** What one climb page reads: the climb with its track. */
 export type ClimbDetailDependencies = Readonly<{
+	/** Where the climbs are kept. */
 	climbs: ClimbRepository;
+	/** Where the GPS tracks are kept. */
 	tracks: TrackRepository;
+	/** Where the rides over known climbs are kept. */
 	namedAttempts?: NamedClimbAttemptRepository;
+	/** Where the athlete's own names are kept. */
 	athleteClimbs?: AthleteClimbRepository;
 }>;
 
 /** What the attempts on one climb read: the climb, the tracks and the recorded samples. */
 export type ClimbAttemptDependencies = Readonly<{
+	/** Where the climbs are kept. */
 	climbs: ClimbRepository;
+	/** Where the GPS tracks are kept. */
 	tracks: TrackRepository;
+	/** Where the activities are kept. */
 	recordings: RecordingRepository;
+	/** Where the second-by-second measurements are kept. */
 	samples: RecordingSamplesReader;
 }>;
 
@@ -195,6 +242,7 @@ export const namedFor = (
 
 /** Named passes by the track they were ridden on: only those can lie on a climb of it. */
 type Passes = ReadonlyMap<ID, readonly StoredNamedClimbAttempt[]>;
+/** Sorts the rides over known climbs by their GPS track. */
 function byTrack(attempts: readonly StoredNamedClimbAttempt[]): Passes {
 	const passes = new Map<ID, StoredNamedClimbAttempt[]>();
 	for (const attempt of attempts) {
@@ -210,15 +258,19 @@ const passOver = (climb: ClimbOutline, passes: Passes) =>
 
 /** Named passes and the athlete's own names, read once per projection. */
 type Naming = Readonly<{
+	/** Rides over climbs from the list of known climbs. */
 	catalog: Passes;
+	/** Rides over climbs the athlete named. */
 	athlete: Passes;
 	/** Current athlete names by ID and by the climb group they name. */
 	athleteById: ReadonlyMap<ID, AthleteNamedClimb>;
+	/** The athlete's names by group of climbs. */
 	athleteByGroup: ReadonlyMap<ID, AthleteNamedClimb>;
 	/** Each climb's position along its track, for the made-up "Climb N". */
 	positions: ReadonlyMap<ID, number>;
 }>;
 
+/** Prepares everything that can name a climb. */
 function naming(
 	rows: readonly ClimbOutline[],
 	attempts: readonly StoredNamedClimbAttempt[],
@@ -254,11 +306,15 @@ function resolveName(
 	climb: ClimbOutline,
 	names: Naming
 ): Readonly<{
+	/** The name on screen. */
 	name: string;
+	/** Where the name comes from. */
 	nameSource: ClimbNameSource;
+	/** Which side of the climb it is; null when there is one side. */
 	namedVariant: string | null;
 	/** The catalog climb that gave the name, or null. */
 	namedClimbId: ID | null;
+	/** Other names for the same climb. */
 	aliases: readonly string[];
 }> {
 	const catalog = passOver(climb, names.catalog)?.attempt;
@@ -283,6 +339,7 @@ function resolveName(
 	};
 }
 
+/** The athlete's own names for climbs. */
 const readAthleteClimbs = (repository?: AthleteClimbRepository) =>
 	repository ? repository.list() : Promise.resolve([]);
 
@@ -415,11 +472,15 @@ const finiteFilterValue = (value: number | undefined) =>
 
 /** Every climb with what names it, read once per projection. */
 export type ClimbRead = Readonly<{
+	/** The climbs. */
 	rows: readonly ClimbOutline[];
+	/** The rides over known climbs. */
 	namedAttempts: readonly StoredNamedClimbAttempt[];
+	/** The names the athlete gave. */
 	athleteClimbs: readonly AthleteNamedClimb[];
 }>;
 
+/** Reads the climbs and everything that can name them. */
 export async function readClimbList(
 	deps: Omit<ClimbListDependencies, 'tracks'>
 ): Promise<ClimbRead> {
@@ -433,6 +494,7 @@ export async function readClimbList(
 
 /** One climb group with its name, its representative ascent and its best comparable time. */
 export type ClimbHill = ReturnType<typeof resolveName> &
+	/** The climb that stands for the group, all climbs in the group, and the best time. */
 	Readonly<{ own: ClimbOutline; members: readonly ClimbOutline[]; bestMs: number | null }>;
 
 /** Every climb group of one read, named; the climbs page joins them with the catalog. */
@@ -575,14 +637,21 @@ export const getClimb =
 
 /** One climb as ridden on one activity, beside the ride before it over the same climb. */
 export type RideClimbDto = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** The name on screen. */
 	name: string;
 	/** Inclusive fix indexes in the track's flattened points, to place it on the ride. */
 	startIdx: number;
+	/** The last point of the climb on the track. */
 	endIdx: number;
+	/** Its length, in metres. */
 	distanceM: number;
+	/** Metres climbed. */
 	gainM: number;
+	/** The average steepness, in percent. */
 	avgGrade: number;
+	/** How long it took, in milliseconds; null when unknown. */
 	durationMs: number | null;
 	/** The last timed ascent on an earlier ride; null when there is none. */
 	previous: Readonly<{ durationMs: number; dateMs: number }> | null;
@@ -590,6 +659,7 @@ export type RideClimbDto = Readonly<{
 
 /** What the climbs of one ride read: the stored climbs, their names and when rides started. */
 export type RideClimbDependencies = Omit<ClimbListDependencies, 'tracks'> &
+	/** Tells when each ride began. */
 	Readonly<{ trackStarts: TrackStartReader }>;
 
 /**
@@ -656,18 +726,13 @@ function max(values: readonly number[]): number | null {
 	return extent(values)?.[1] ?? null;
 }
 
-/** Resolve a recording only when it explicitly links to the attempt's track. */
-function findRecording(
-	recordings: readonly RecordingSummary[],
-	trackId: ID
-): RecordingSummary | undefined {
-	return recordings.find((recording) => recording.trackId === trackId);
-}
-
 /** Convert relative session timestamps to the track clock while preserving already absolute fixtures. */
 function absoluteSampleTime(track: Track, at: number): number {
 	return at < track.startedAt ? track.startedAt + at : at;
 }
+
+/** The newest attempts one climb's page reads; more would keep a phone busy for seconds. */
+const MAX_ATTEMPTS = 200;
 
 /** Aggregate one ride's ride-over-climb measurements into a sortable, null-safe attempt row. */
 export const getClimbAttempts =
@@ -684,31 +749,32 @@ export const getClimbAttempts =
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			const attempts: ClimbAttemptDto[] = [];
 			const tracks = new Map<ID, Track | undefined>();
-			for (const candidate of members.slice(0, 200)) {
+			const byTrack = new Map(recordings.map((row) => [row.trackId, row]));
+			/** When the athlete climbed it; unknown sorts last. */
+			const climbedAt = ({ trackId }: { trackId: ID }) =>
+				byTrack.get(trackId)?.recordedAt ?? -Infinity;
+			members.sort((a, b) => climbedAt(b) - climbedAt(a) || 0);
+			for (const candidate of members.slice(0, MAX_ATTEMPTS)) {
 				if (!tracks.has(candidate.trackId))
 					tracks.set(candidate.trackId, await deps.tracks.get(candidate.trackId));
 				const track = tracks.get(candidate.trackId);
-				const recording = findRecording(recordings, candidate.trackId);
+				const recording = byTrack.get(candidate.trackId);
 				const samplesResult = recording
 					? await deps.samples.get(recording.id)
 					: { ok: true as const, value: null };
 				if (!samplesResult.ok) return err(samplesResult.error);
 				const samples = samplesResult.value ?? [];
+				const points = track ? flattenTrack(track) : [];
+				const from = points[candidate.startIdx];
+				const to = points[candidate.endIdx];
+				// Without the ascent's own seconds nothing is known; the whole ride is not the climb.
 				const windowSamples =
-					track && candidate
-						? (() => {
-								const points = flattenTrack(track);
-								const from = points[candidate.startIdx];
-								const to = points[candidate.endIdx];
-								if (!from || !to) return samples;
-								const relativeFrom = from.at;
-								const relativeTo = to.at;
-								return samples.filter((sample) => {
-									const at = absoluteSampleTime(track, sample.at);
-									return at >= relativeFrom && at <= relativeTo;
-								});
-							})()
-						: samples;
+					track && from && to
+						? samples.filter((sample) => {
+								const at = absoluteSampleTime(track, sample.at);
+								return at >= from.at && at <= to.at;
+							})
+						: [];
 				const powers = windowSamples
 					.map((sample) => sample.power)
 					.filter((value): value is number => value != null);

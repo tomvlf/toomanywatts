@@ -10,10 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'fflate';
 import { loadLib } from './lib/load-ts.mjs';
 
+/** The full path of a file in this project. */
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+/** The folder with the workouts. */
 const DATA = root('src/lib/contexts/workouts/data');
+/** The folder the app downloads them from. */
 const OUT = root('static/workouts');
 
+/** The programs that read and measure a workout. */
 const [{ zwoToSwf }, { parseSwf }, { buildWorkoutIndex, INDEX_CATEGORIES }] = await Promise.all([
 	loadLib('formats/zwo-swf.ts'),
 	loadLib('formats/swf.ts'),
@@ -23,15 +27,22 @@ const [{ zwoToSwf }, { parseSwf }, { buildWorkoutIndex, INDEX_CATEGORIES }] = aw
 /** Category folders hold the sources; anything else at that level is ignored. */
 async function categories(directory) {
 	const entries = await readdir(directory, { withFileTypes: true });
-	return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+	return entries
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => entry.name)
+		.sort();
 }
 
+/** The workouts that could be read. */
 const sources = [];
+/** How many could not be read. */
 let skipped = 0;
+/** Leaves a file out, and tells why. */
 const skip = (file, reason) => {
 	skipped++;
 	console.warn(`workout index: skipped ${file}: ${reason}`);
 };
+/** The unique name of a workout, made from its file name. */
 const idOf = (stem) => `library:${stem.toLowerCase()}`;
 
 for (const category of await categories(join(DATA, 'library'))) {
@@ -64,6 +75,7 @@ for (const category of await categories(join(DATA, 'running'))) {
 	}
 }
 
+/** The list of all workouts, with their numbers. */
 const index = buildWorkoutIndex(sources);
 if (!index.ok) {
 	console.error(`workout index: ${index.error}`);
@@ -71,8 +83,11 @@ if (!index.ok) {
 }
 
 // A fixed mtime keeps the gzip bytes, and therefore the manifest hash, reproducible.
-const gzip = (value) => gzipSync(new TextEncoder().encode(JSON.stringify(value)), { level: 9, mtime: 0 });
+const gzip = (value) =>
+	gzipSync(new TextEncoder().encode(JSON.stringify(value)), { level: 9, mtime: 0 });
+/** A short code that changes when a workout changes. */
 const hash = createHash('sha256');
+/** The files that were made. */
 const files = {};
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
@@ -85,7 +100,9 @@ for (const [name, value] of [
 	await writeFile(join(OUT, `${name}.json.gz`), bytes);
 	files[name] = { file: `${name}.json.gz`, bytes: bytes.length };
 }
+/** Where the workouts come from. */
 const source = JSON.parse(await readFile(join(DATA, 'library/SOURCE.json'), 'utf8'));
+/** The list of all files, which the app reads first. */
 const manifest = {
 	format: 1,
 	version: hash.digest('hex').slice(0, 16),
@@ -94,6 +111,7 @@ const manifest = {
 	files
 };
 await writeFile(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, '\t')}\n`);
+/** The size of all files together, in bytes. */
 const total = Object.values(files).reduce((sum, file) => sum + file.bytes, 0);
 console.log(
 	`workout index: ${manifest.count} workouts, ${skipped} skipped, ${(total / 1024).toFixed(1)} KiB gzip`

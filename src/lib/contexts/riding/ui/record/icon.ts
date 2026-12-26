@@ -2,9 +2,12 @@
 /** The cockpit's icons, as path data so components render them as SVG without `{@html}`. */
 
 export type IconShape =
+	/** A line, or a filled shape. */
 	| Readonly<{ d: string; fill?: boolean; width?: number }>
+	/** A circle: the middle and the radius. */
 	| Readonly<{ circle: readonly [number, number, number] }>;
 
+/** The drawings by name. */
 export const ICONS = {
 	play: [{ d: 'M8 5v14l11-7z', fill: true }],
 	pause: [{ d: 'M8 5v14M16 5v14', width: 4 }],
@@ -22,4 +25,5 @@ export const ICONS = {
 	]
 } as const satisfies Record<string, readonly IconShape[]>;
 
+/** The names of the drawings. */
 export type IconName = keyof typeof ICONS;

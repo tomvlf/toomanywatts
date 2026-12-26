@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Asks the model a question. The model can ask the app for data, which the app reads on this device
+ * and sends back, until the model has its answer.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	AdvisorPart,
@@ -19,15 +24,23 @@ export const MAX_TOOL_ROUNDS = 6;
 /** Plan suggestions per question are capped, so a confused model cannot go on proposing. */
 export const MAX_WRITES = 3;
 
+/** What asking needs. */
 type Deps = Readonly<{
+	/** Sends the question. */
 	gateway: ToolGateway;
+	/** What the model may ask for. */
 	tools: readonly ToolSchema[];
+	/** What the app does for each of those. */
 	handlers: Readonly<Record<string, ToolHandler>>;
+	/** Tells whether a ride is going on; nothing is sent then. */
 	riding: RideInProgress;
+	/** Reads the item the athlete attached. */
 	readAttachment: AttachmentReader;
 	/** Made anew for every question, because it names today. */
 	systemPrompt: () => string;
+	/** The most rounds for one question; tests use fewer. */
 	maxRounds?: number;
+	/** The most suggestions for one question; tests use fewer. */
 	maxWrites?: number;
 }>;
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Plans the coming weeks again from the training that was really done.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { sportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -36,6 +40,7 @@ export type ReplanTrigger = Readonly<{ id: ID; explanation: string }>;
  * skipped when it did not run.
  */
 export type ReplanFutureWeeksResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
 	/** Null when nothing was written: no change, or the replan was skipped. */
 	audit: PlanAdaptedAuditEntry | null;
@@ -43,6 +48,7 @@ export type ReplanFutureWeeksResult = Readonly<{
 	skipped: string | null;
 }>;
 
+/** A text that is the same for two sessions that ask the same. */
 const sessionKey = (session: PlannedSession) =>
 	JSON.stringify([
 		session.workoutId,
@@ -52,13 +58,16 @@ const sessionKey = (session: PlannedSession) =>
 		session.estimatedTss,
 		session.loadMethod ?? null
 	]);
+/** A text that is the same for two weeks with the same targets. */
 const weekKey = (week: PlanWeek) =>
 	JSON.stringify([week.targetMinutes, week.targetTss, week.sportLoads ?? null]);
+/** A session in words. */
 const describeSession = (session: PlannedSession) =>
 	`${session.workoutId} (${session.intensity}, ${session.minutes} min)`;
 
 /** Compare saved and recalculated weeks from `from`, ignoring reasons that did not change work. */
 function differences(before: Plan, after: Plan, from: string) {
+	/** The sessions from the given day on, by id. */
 	const future = (plan: Plan) =>
 		new Map(
 			plan.weeks
@@ -140,6 +149,7 @@ export const ReplanFutureWeeks =
 				entry.kind === 'plan-adapted' && entry.id === auditId
 		);
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous, skipped: null });
+		/** The answer when nothing was changed, with the reason. */
 		const unchanged = (skipped: string | null) =>
 			ok({ planRevision: plan.revision, audit: null, skipped });
 		if (from >= plan.goal.date) return unchanged('No training days remain before the goal.');
@@ -148,6 +158,7 @@ export const ReplanFutureWeeks =
 
 		const read = await history.get();
 		if (!read.ok) return err(`Cannot read training history: ${read.error}`);
+		/** The newest numbers about earlier training, or the stored ones. */
 		const current = (stored: PlanningEvidence): PlanningEvidence => {
 			const found = planningEvidenceFor(read.value, sportId(stored.sport), method(stored));
 			return found ? { ...found } : stored;

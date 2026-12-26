@@ -38,9 +38,11 @@
 		importRoute = null,
 		onimported = null
 	}: {
+		/** The ride. */
 		session: RideSession;
 		/** The sport's trainer controls, for the free ride's control and target row. */
 		controls: readonly IndoorControl[];
+		/** Whether the sheet is open. */
 		open?: boolean;
 		/** The start screen's choices; null during a ride. */
 		choices?: StartChoices | null;
@@ -52,13 +54,17 @@
 		courseOffered?: boolean;
 		/** Virtual shifting can be chosen: a trainer that takes an ERG target. */
 		shiftingOffered?: boolean;
+		/** The roads to choose from. */
 		courses?: readonly CourseOption[];
 		/** Why the last start was refused, and the field it belongs to. */
 		refusal?: { field: 'threshold' | 'course' | 'weight'; message: string } | null;
+		/** Adds a road from a file. */
 		importRoute?: ((xml: string) => Promise<Result<{ id: string; name: string | null }>>) | null;
+		/** Called after a road was added. */
 		onimported?: ((route: { id: string; name: string | null }) => void) | null;
 	} = $props();
 
+	/** The names of the kinds of sensors. */
 	const names: Partial<Record<Protocol, string>> = {
 		simulator: 'Simulator',
 		ftms: 'Smart trainer (FTMS)',
@@ -71,12 +77,18 @@
 		obc: 'Controller'
 	};
 
+	/** The sensors and how they are connected. */
 	let rows = $state<ConnectionDto[]>([]);
+	/** True while a sensor is being disconnected. */
 	let busy = $state(false);
+	/** What happened, in words. */
 	let message = $state('');
+	/** Why the trainer could not be switched, in words. */
 	let ergError = $state('');
 
+	/** The sensors that are connected. */
 	const connected = $derived(rows.filter((row) => row.state === 'connected'));
+	/** What the ride shows now; null without a ride. */
 	const view = $derived(session.snapshot?.view ?? null);
 	/** The start screen's rows show while no ride is active; the pause panel's during one. */
 	const starting = $derived(!session.active);
@@ -96,6 +108,7 @@
 	);
 
 	onMount(() => {
+		/** Stops following the sensors. */
 		let stop = () => {};
 		void devices().then((app) => {
 			stop = app.status.subscribe((next) => (rows = next));
@@ -103,6 +116,7 @@
 		return () => stop();
 	});
 
+	/** Disconnects a sensor. */
 	async function disconnect(protocol: Protocol) {
 		busy = true;
 		message = '';

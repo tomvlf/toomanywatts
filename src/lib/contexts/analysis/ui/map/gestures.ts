@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns fingers, the mouse and keys into movements of a map.
+ */
 
 /** What a hand, a wheel or a key asks of a canvas map, in CSS pixels of its element. */
 export type MapMoves = Readonly<{
+	/** Move the map. */
 	pan(dx: number, dy: number): void;
 	/** Zoom around a point; without one, around the middle. */
 	zoom(factor: number, point?: Readonly<{ x: number; y: number }>): void;
@@ -11,9 +15,11 @@ export type MapMoves = Readonly<{
 
 /** One press of a button or key. */
 export const ZOOM_STEP = 1.6;
+/** How far an arrow key moves the map, in pixels. */
 const PAN_STEP = 60;
 /** A finger that moved less than this pressed; one that rested longer meant something else. */
 const PRESS_PX = 6;
+/** A press may last this long, in milliseconds. */
 const PRESS_MS = 600;
 
 /**
@@ -26,6 +32,7 @@ export function listenToMoves(node: HTMLElement, moves: MapMoves): () => void {
 	const fingers = new Map<number, { x: number; y: number }>();
 	/** Where and when a single finger went down, until it moves or a second one joins. */
 	let press: { x: number; y: number; at: number } | null = null;
+	/** Where on the map a finger or mouse is. */
 	const place = (event: MouseEvent) => {
 		const box = node.getBoundingClientRect();
 		return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -51,6 +58,7 @@ export function listenToMoves(node: HTMLElement, moves: MapMoves): () => void {
 			fingers.set(event.pointerId, now);
 			const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
 			if (!other) return moves.pan(now.x - before.x, now.y - before.y);
+			/** The distance between two fingers, at least 1. */
 			const apart = (at: { x: number; y: number }) =>
 				Math.max(1, Math.hypot(at.x - other.x, at.y - other.y));
 			moves.zoom(apart(now) / apart(before), {

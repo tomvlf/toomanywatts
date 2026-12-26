@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out a change the athlete makes by hand. The athlete decides; the coach only warns.
+ */
+
 import type { ID, Result } from '$lib/shared-kernel/types';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { AppliedRule, Plan, PlannedSession, PlanWeek, WorkoutReference } from '../model';
@@ -9,7 +13,9 @@ import { phaseOnDate } from './phase-policy';
 
 /** What the athlete can do with a workout on the calendar. */
 export type AthleteChange =
+	/** Put a workout on another day. */
 	| Readonly<{ kind: 'move'; sessionId: ID; to: string }>
+	/** Leave a workout out. */
 	| Readonly<{ kind: 'skip'; sessionId: ID }>
 	/** Take back a skip. */
 	| Readonly<{ kind: 'restore'; sessionId: ID }>
@@ -20,7 +26,9 @@ export type AthleteChange =
 
 /** The changed weeks with what the audit and the undo need. */
 export type AthleteChangeResult = Readonly<{
+	/** The weeks after the change. */
 	weeks: readonly PlanWeek[];
+	/** The sessions that changed. */
 	changedSessionIds: readonly ID[];
 	/** The workout that took the moved one's day, if any. */
 	swappedWith: PlannedSession | null;
@@ -34,6 +42,7 @@ export type AthleteChangeResult = Readonly<{
 
 /** One day a workout could move to. */
 export type MoveDay = Readonly<{
+	/** The day. */
 	date: string;
 	/** The planned workout it would swap with. */
 	swapsWith: PlannedSession | null;
@@ -44,6 +53,7 @@ export type MoveDay = Readonly<{
 /** Days offered in the Move sheet. */
 export const MOVE_DAYS = 11;
 
+/** Whether a certain rule is noted on a session. */
 const has = (session: PlannedSession, id: string) =>
 	session.appliedRules.some((rule) => rule.id === id);
 
@@ -67,6 +77,7 @@ export const chosenByHand = (session: PlannedSession): boolean =>
 export const vacatedDays = (plan: Pick<Plan, 'weeks'>): ReadonlySet<string> =>
 	new Set(plan.weeks.flatMap((week) => week.sessions).flatMap((item) => item.movedFrom ?? []));
 
+/** The session without a certain rule. */
 const drop = (session: PlannedSession, id: string): PlannedSession => ({
 	...session,
 	appliedRules: session.appliedRules.filter((rule) => rule.id !== id)
@@ -115,6 +126,7 @@ export function applyAthleteChange(
 ): Result<AthleteChangeResult> {
 	const all = plan.weeks.flatMap((week) => week.sessions);
 	const found = all.find((item) => item.id === change.sessionId);
+	/** Builds the answer: the new sessions, what changed, and how to undo it. */
 	const finish = (
 		sessions: readonly PlannedSession[],
 		changedSessionIds: readonly ID[],
@@ -132,6 +144,7 @@ export function applyAthleteChange(
 			undo
 		});
 	};
+	/** Why a day cannot be used, in words; null when it can. */
 	const invalidDay = (date: string) =>
 		dateTimestamp(date) === null
 			? 'That is not a valid day.'
@@ -170,6 +183,7 @@ export function applyAthleteChange(
 
 	if (!found) return err('That workout is no longer in your plan.');
 	const session = found;
+	/** The list with this one session replaced. */
 	const replace = (next: PlannedSession) => all.map((item) => (item === session ? next : item));
 	if (session.date < today) return err('That day is over.');
 

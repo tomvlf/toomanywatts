@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds out whether the browser allows Bluetooth and location, without asking the user anything.
+ */
 
 /** What Settings can say about a browser permission without ever opening its prompt. */
 export type PermissionState = 'granted' | 'denied' | 'ask' | 'off' | 'unsupported' | 'unknown';
 
 /** One row of the permissions list in Settings: a browser permission and its current state. */
 export interface PermissionRow {
+	/** Which permission. */
 	id: 'bluetooth' | 'location';
+	/** Its name on screen. */
 	label: string;
+	/** Its state. */
 	state: PermissionState;
 	/** The state in words, so it never depends on color or an icon. */
 	value: string;
@@ -16,13 +22,18 @@ export interface PermissionRow {
 
 /** The slice of `navigator` the probe reads. None of these calls can show a prompt. */
 export interface PermissionProbe {
+	/** Bluetooth; missing when the browser has none. */
 	bluetooth?: { getAvailability?: () => Promise<boolean> };
+	/** Location; missing when the browser has none. */
 	geolocation?: unknown;
+	/** Where the browser keeps what the user allowed. */
 	permissions?: {
+		/** Asks for the state of one permission. */
 		query: (descriptor: { name: 'geolocation' }) => Promise<{ state: string }>;
 	};
 }
 
+/** The browsers in which Bluetooth works. */
 const BROWSERS = 'Chrome, Edge, Opera, Brave or Samsung Internet on Android or desktop';
 
 /**

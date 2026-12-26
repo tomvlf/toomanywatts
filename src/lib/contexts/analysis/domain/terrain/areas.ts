@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells in which area a climb is.
+ */
+
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
 /** A riding area a climb belongs to, as the place buttons on the climbs page name it. */
 export type Area = Readonly<{ id: string; name: string }>;
 
+/** A rectangle on the map, in degrees. */
 type Box = readonly [south: number, west: number, north: number, east: number];
 
 /**

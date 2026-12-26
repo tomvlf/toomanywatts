@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Takes back a change the chat suggested.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { Plan, PlanAdaptedAuditEntry, PlannedSession } from '../../domain/model';
@@ -8,6 +12,7 @@ import { planDay } from '../../domain/services/plan-day';
 import { workoutIdsOf, type RevisionUndo } from './RevisePlan';
 import '../../domain/events';
 
+/** Whether two sessions are on the same day with the same workout and state. */
 const same = (a: PlannedSession, b: PlannedSession) =>
 	a.date === b.date && a.workoutId === b.workoutId && a.status === b.status;
 

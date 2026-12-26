@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects the devices of earlier rides again when a ride starts, so the rider does not have to
+ * choose them each time.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { Protocol, SavedDevice } from '../../domain/model';
 import type { DeviceDeps } from '../deps';
@@ -9,7 +14,9 @@ import { ConnectDevice } from './ConnectDevice';
  * cockpit to show.
  */
 export type ReconnectReport = Readonly<{
+	/** The devices that are connected again. */
 	connected: readonly Protocol[];
+	/** The devices that are not, each with the reason. */
 	failed: readonly Readonly<{ protocol: Protocol; name: string; error: string }>[];
 }>;
 

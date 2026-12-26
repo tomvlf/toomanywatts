@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that reads route files.
+ */
+
 import { parseGpx } from '$lib/formats/gpx';
 import { unzipEntries } from '$lib/formats/zip';
 import type { RouteDraft as ParsedDraft } from '$lib/formats/gpx';

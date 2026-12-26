@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The list of parts that must be present before the app can start. Each context hands in its parts
+ * here; if one is missing, the app says which, instead of failing later on some page.
+ */
+
 import type {
 	AnalysisJobRepository,
 	AnalysisSettled,
 	AthleteClimbRepository,
 	ClimbRepository,
+	ClimbWishRepository,
 	HeatmapOverviewRepository,
 	MorningReadingRepository,
 	NamedClimbAttemptRepository,
@@ -11,7 +17,6 @@ import type {
 	RecordingCoverageRepository,
 	RecordingRepository,
 	RecordingSamplesReader,
-	SegmentRepository,
 	SessionEffortWriter,
 	ThresholdHistoryRepository,
 	WellnessRepository
@@ -37,6 +42,7 @@ import { bus, clock } from './shared';
 
 /** Registration surface for context modules. Pages consume bound operations, not this container. */
 export interface Container {
+	/** Storage for the athlete's workouts. */
 	store: ReturnType<typeof workoutStore>;
 	/** Workouts decorates the generic store with its own seeding and append rules. */
 	bindWorkouts(repo: WorkoutRepository): void;
@@ -50,7 +56,9 @@ export interface Container {
 	bindAdaptAfterMissedSessions(factory: typeof AdaptAfterMissedSessions): void;
 	/** Supply the create-only plan command without starting a worker at startup. */
 	bindGeneratePlan(factory: typeof GeneratePlan): void;
+	/** Supply the command that throws the plan away, so that a new one can be made. */
 	bindResetCoachingPlan(factory: typeof ResetCoachingPlan): void;
+	/** Supply the command that shows a plan before it is saved. */
 	bindPreviewPlan(factory: typeof PreviewPlan): void;
 	/** Supply the command that rereads planning history into the saved plan. */
 	bindRefreshPlanEvidence(factory: typeof RefreshPlanEvidence): void;
@@ -76,7 +84,9 @@ export interface Container {
 	bindSaveSession(factory: typeof SaveSession): void;
 	/** Register the post-save consumer; composition attaches it once per application. */
 	bindReviewSession(factory: typeof ReviewSession): void;
+	/** The message board on which parts announce what happened. */
 	bus: EventBus;
+	/** The current time. */
 	clock: ClockPort;
 }
 /**
@@ -84,8 +94,11 @@ export interface Container {
  * dated thresholds.
  */
 export type AthleteInputRepositories = Readonly<{
+	/** Morning answers on sleep, fatigue, stress and soreness. */
 	wellness: WellnessRepository;
+	/** From which day on all activities are on this device. */
 	coverage: RecordingCoverageRepository;
+	/** How heavy the athlete says an activity felt. */
 	effort: SessionEffortWriter;
 	/** Dated threshold calibrations entered on Athlete. */
 	thresholds: ThresholdHistoryRepository;
@@ -94,7 +107,9 @@ export type AthleteInputRepositories = Readonly<{
 }>;
 /** Background analysis storage behind Analysis ports, supplied by Persistence. */
 export type AnalysisJobRepositories = Readonly<{
+	/** What still has to be analysed. */
 	jobs: AnalysisJobRepository;
+	/** Saves the result of an analysis in one go, or not at all. */
 	writer: RecordingAnalysisWriter;
 	/** Samples live apart from recording rows; only analysis reads them. */
 	samples: RecordingSamplesReader;
@@ -103,36 +118,60 @@ export type AnalysisJobRepositories = Readonly<{
 }>;
 /** Terrain storage behind Analysis ports, supplied by Persistence. */
 export type TerrainRepositories = Readonly<{
+	/** The climbs found in the athlete's own rides. */
 	climbs: ClimbRepository;
+	/** The athlete's rides over well-known climbs. */
 	namedAttempts: NamedClimbAttemptRepository;
 	/** Climbs the athlete named on this device; the named job matches them like the catalog. */
 	athleteClimbs: AthleteClimbRepository;
-	segments: SegmentRepository;
+	/** The climbs marked "Want to ride". */
+	climbWishes: ClimbWishRepository;
+	/** The drawn heatmap of all rides. */
 	heatmapOverviews: HeatmapOverviewRepository;
 	/** What earlier versions stored for the heatmap; there is nothing left to do but empty it. */
 	oldHeatmaps: Pick<HeatmapOverviewRepository, 'clear'>;
 }>;
 /** What every context registered: the factories and repositories the application is built from. */
 export type Bindings = Readonly<{
+	/** The athlete's workouts. */
 	repo: WorkoutRepository;
+	/** The workouts that ship with the app. */
 	workoutLibrary: WorkoutLibrary;
+	/** The training plan and its history. */
 	planRepository: PlanRepository;
+	/** Reads the plan together with the coach's decision for today. */
 	coachOverview: typeof GetCoachOverview;
+	/** Changes the plan after missed sessions, once the athlete agrees. */
 	adaptAfterMissedSessions: typeof AdaptAfterMissedSessions;
+	/** Makes a plan without an event. */
 	generatePlan: typeof GeneratePlan;
+	/** Throws the plan away. */
 	resetCoachingPlan: typeof ResetCoachingPlan;
+	/** Shows a plan before it is saved. */
 	previewPlan: typeof PreviewPlan;
+	/** Reads the training history again into the plan. */
 	refreshPlanEvidence: typeof RefreshPlanEvidence;
+	/** Recalculates the weeks to come. */
 	replanFutureWeeks: typeof ReplanFutureWeeks;
+	/** Checks a goal plan and only warns; it changes nothing. */
 	evaluateGoalWarnings: typeof EvaluateGoalWarnings;
+	/** The analysed activities. */
 	recordingRepository: RecordingRepository;
+	/** What the athlete filled in about themselves. */
 	athleteInputs: AthleteInputRepositories;
+	/** Climbs and the heatmap. */
 	terrain: TerrainRepositories;
+	/** The background analysis. */
 	analysisJobs: AnalysisJobRepositories;
+	/** What the coach may read of activities. */
 	analysisRecordingQueries: AnalysisRecordingQueries;
+	/** What the coach and the AI may read of climbs. */
 	analysisTerrainQueries: AnalysisTerrainQueries;
+	/** The rides recorded with this app. */
 	rideSessionRepository: RideSessionRepository;
+	/** Saves a recorded ride. */
 	saveSession: typeof SaveSession;
+	/** Compares a finished ride with what was planned. */
 	reviewSession: typeof ReviewSession;
 }>;
 /** What to report when a context registered nothing under a name. */
@@ -194,6 +233,7 @@ export async function registerContexts(): Promise<Bindings> {
 		bindGeneratePlan(factory) {
 			bindings.generatePlan = factory;
 		},
+		/** Connects the action that removes the plan and starts over. */
 		bindResetCoachingPlan(factory) {
 			bindings.resetCoachingPlan = factory;
 		},
@@ -221,7 +261,7 @@ export async function registerContexts(): Promise<Bindings> {
 		bindAthleteInputRepositories(repos) {
 			bindings.athleteInputs = repos;
 		},
-		/** Keep detected climb and segment rows behind Analysis ports. */
+		/** Keep detected climb rows behind Analysis ports. */
 		bindTerrainRepositories(repos) {
 			bindings.terrain = repos;
 		},

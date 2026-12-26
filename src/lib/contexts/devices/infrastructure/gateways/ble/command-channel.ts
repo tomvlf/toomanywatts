@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Sends requests to a trainer one at a time. Trainers get confused by a second request before they
+ * answered the first.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import type { DeviceClock } from '../../../domain/ports';
 import { write, type BleCharacteristic } from './web-bluetooth';

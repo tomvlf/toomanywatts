@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The worker that writes and checks backup files, beside the page so that the screen keeps
+ * responding.
+ */
+
 /// <reference lib="webworker" />
 import {
-	backupChecksum,
+	BackupDocument,
 	backupEnvelope,
-	backupMigrations,
-	backupRows,
-	backupSnapshots,
+	backupMigration,
+	backupRow,
+	backupSnapshot,
 	decodeBackupBytes,
 	encodeBackupBytes,
 	gzipBackup,
 	isBackupAggregateRecord,
-	readBackupJson
+	readBackup
 } from '$lib/formats/backup';
 import { err, ok } from '$lib/shared-kernel/types';
 import { defaultSport } from '$lib/shared-kernel/sports';
-import { splitInlineSamples } from '../../domain/samples';
+import { splitRecording } from '../../domain/samples';
 import {
 	type BackupEncoder,
 	type BackupStoreName,
@@ -28,12 +33,17 @@ import {
 	backupStores,
 	laterBackupStores,
 	migrationsStore,
+	retiredBackupStores,
 	snapshotsStore,
 	snapshotLimit,
-	type RestoreData,
+	type AggregateStore,
+	type BackupRow,
+	type RestoreBatch,
+	type RestoreSource,
 	type Snapshot
 } from '../../domain/model';
 
+/** This worker. */
 declare const self: DedicatedWorkerGlobalScope;
 
 /** Produce the lowercase, zero-padded hex digest of a compressed copy. */
@@ -76,14 +86,17 @@ export const openBackupEncoder: OpenBackupEncoder = (exportedAt) => {
 	const file = gzipBackup(exportedAt, backupSizeLimit);
 	let records = 0;
 	return {
+		/** Adds rows to the file and counts them. */
 		add(store, rows) {
 			file.add(store, storedRows(store, rows));
 			records += rows.length;
 		},
+		/** Closes the file. */
 		async finish() {
 			const bytes = file.end();
 			return { bytes, records, sha256: await sha256(bytes) };
 		},
+		/** Nothing to tidy up here. */
 		abort() {}
 	};
 };
@@ -103,110 +116,228 @@ function rejectPrivateFields(value: unknown, depth = 0): void {
 	}
 }
 
-/** Catch conflicting primary keys before import, including filenames in the migration log. */
-function checkUnique<T>(rows: T[], key: (row: T) => string, store: string) {
-	if (new Set(rows.map(key)).size !== rows.length)
-		throw new Error(`Backup has duplicate record IDs in ${store}.`);
+/** Rows go to the page in parts of about this many characters, so storing one stays quick. */
+const BATCH_SIZE = 512 * 1024;
+/** At most this many rows in one part. */
+const BATCH_ROWS = 256;
+/** Only these top-level records default a missing sport. Preserve nonempty unfamiliar IDs. */
+const sportRows: readonly string[] = [
+	'riding.sessions',
+	'analysis.recordings',
+	'outdoor.tracks',
+	'outdoor.routes',
+	'workouts.items'
+];
+/** Whether a name is one of the drawers with training data. */
+const isAggregate = (name: string): name is AggregateStore =>
+	(aggregateStores as readonly string[]).includes(name);
+
+/** Start the checksum from the fields before the first store; a file of this app has all there. */
+function openChecksum(before: string): BackupDocument | null {
+	let header: Record<string, unknown>;
+	try {
+		header = JSON.parse(`${before}]}}`);
+	} catch {
+		return null;
+	}
+	if (header.version !== 3) throw new Error(UNSUPPORTED);
+	const { exportedAt, device } = header as { exportedAt: string; device: string };
+	return new BackupDocument({ exportedAt, device });
 }
+/** What the athlete reads about a file of another version. */
+const UNSUPPORTED = 'Unsupported backup version. Only version 3 is supported.';
 
 /**
- * Validate a gzip backup before the browser adapter opens a restore transaction.
- * Nested documents are recovery copies: they may contain live records but no
- * history or migration entries. Any invalid copy rejects the containing file.
+ * Read a gzip backup from start to end and check everything, before the browser adapter opens a
+ * restore transaction. Rows are checked one by one and dropped again. A problem in a row is
+ * reported only when the checksum is right: a damaged file is called damaged first.
+ * Nested documents are recovery copies: they may contain live records but no history or
+ * migration entries. Any invalid copy rejects the containing file.
  */
-async function decodeDocument(
-	bytes: Uint8Array<ArrayBuffer>,
-	nested: boolean
-): Promise<RestoreData> {
+async function verifyDocument(file: Blob, nested: boolean) {
+	const ids = new Map<string, Set<string>>();
+	/** Recordings from before the samples split carry their samples inline. */
+	const inline: string[] = [];
+	const snapshots: Omit<Snapshot, 'bytes'>[] = [];
+	let checksum: BackupDocument | null = null;
+	let store = '';
+	let problem: string | null = null;
+	/** Catch conflicting primary keys, including filenames in the migration log. */
+	const claim = (key: string) => {
+		const taken = ids.get(store) ?? new Set();
+		if (taken.has(key)) problem ??= `Backup has duplicate record IDs in ${store}.`;
+		ids.set(store, taken.add(key));
+	};
+
+	/** Checks one row from a backup before anything is stored. */
+	async function check(row: unknown) {
+		if (retiredBackupStores.includes(store)) return;
+		if (isAggregate(store)) {
+			const valid = backupRow.safeParse(row).success && isBackupAggregateRecord(store, row);
+			if (!valid) {
+				problem ??= `Backup contains invalid records in ${store}.`;
+				return;
+			}
+			const { id, samples } = row as { id: string; samples?: unknown };
+			claim(id);
+			if (store === 'analysis.recordings' && samples !== undefined) inline.push(id);
+			return;
+		}
+		// Check migration metadata for consistency but never replay it against the local schema.
+		const migration = store === migrationsStore ? backupMigration.safeParse(row) : null;
+		const snapshot = store === snapshotsStore ? backupSnapshot.safeParse(row) : null;
+		if (migration?.success) claim(migration.data.name);
+		else if (snapshot?.success) {
+			const { bytes, ...copy } = snapshot.data;
+			claim(copy.id);
+			snapshots.push(copy);
+			if (nested || problem) return;
+			try {
+				await verifyDocument(
+					await snapshotFile({ ...copy, bytes: decodeBackupBytes(bytes) }),
+					true
+				);
+			} catch (error) {
+				problem = error instanceof Error ? error.message : String(error);
+			}
+		} else problem ??= 'Backup contains invalid migration or snapshot metadata.';
+	}
+
+	const reading = readBackup(file, backupSizeLimit);
 	let raw: unknown;
 	try {
-		raw = await readBackupJson(new Blob([bytes]), backupSizeLimit);
+		let step = await reading.next();
+		for (; !step.done; step = await reading.next()) {
+			const part = step.value;
+			if (part.kind === 'list') {
+				store = part.name;
+				checksum ??= openChecksum(part.before);
+				checksum?.add(store, []);
+			} else {
+				rejectPrivateFields(part.row);
+				checksum?.add(store, [JSON.stringify(part.row)]);
+				await check(part.row);
+			}
+		}
+		raw = step.value;
 	} catch (error) {
 		if (error instanceof TypeError)
 			throw new Error('Backup is not a valid gzip file with UTF-8 text.', { cause: error });
 		throw error;
+	} finally {
+		// Stops the decompression when a check above threw.
+		await reading.return(undefined);
 	}
 	if (raw && typeof raw === 'object' && 'version' in raw && raw.version !== 3)
-		throw new Error('Unsupported backup version. Only version 3 is supported.');
+		throw new Error(UNSUPPORTED);
 	rejectPrivateFields(raw);
 	const envelope = backupEnvelope.safeParse(raw);
 	if (!envelope.success) throw new Error('Backup does not match the version 3 format.');
-	const { checksum, ...payload } = envelope.data;
-	const { stores } = payload;
+	const { stores } = envelope.data;
 	// Reject unknown stores and omissions: replacement must cover the entire v3 manifest.
 	// Stores added later are absent from older files and restore as empty.
 	const names = new Set<string>(backupStores);
 	const optional = new Set<string>(laterBackupStores);
 	for (const name of Object.keys(stores)) {
-		if (!names.has(name)) throw new Error(`Backup contains unknown store: ${name}.`);
+		if (!names.has(name) && !retiredBackupStores.includes(name))
+			throw new Error(`Backup contains unknown store: ${name}.`);
 	}
 	for (const name of names) {
 		if (!Object.hasOwn(stores, name) && !optional.has(name))
 			throw new Error(`Backup is missing store: ${name}.`);
 	}
-	// Verify the file as exported before adding compatibility defaults to legacy rows.
-	const lists: Record<string, readonly unknown[]> = {};
 	for (const [name, rows] of Object.entries(stores)) {
-		if (!Array.isArray(rows)) throw new Error(`Backup contains invalid records in ${name}.`);
-		lists[name] = rows;
-	}
-	if (backupChecksum({ ...payload, stores: lists }) !== checksum)
-		throw new Error('Backup checksum does not match its contents.');
-
-	const data: RestoreData['data'] = {};
-	// Only these top-level records default a missing sport. Preserve nonempty unfamiliar IDs.
-	const sportRows = [
-		'riding.sessions',
-		'analysis.recordings',
-		'outdoor.tracks',
-		'outdoor.routes',
-		'workouts.items'
-	];
-	for (const name of aggregateStores) {
-		const rows = backupRows.safeParse(Object.hasOwn(stores, name) ? stores[name] : []);
-		if (!rows.success || !rows.data.every((row) => isBackupAggregateRecord(name, row)))
+		// Every object in a list was read as a row; anything else is not a record.
+		if (!Array.isArray(rows) || rows.some((row) => row === null || typeof row !== 'object'))
 			throw new Error(`Backup contains invalid records in ${name}.`);
-		checkUnique(rows.data, ({ id }) => id, name);
-		if (sportRows.includes(name)) {
-			for (const row of rows.data) row.sport ??= defaultSport;
-		}
-		data[name] = rows.data;
 	}
-	// Files from before the samples split carry samples inline; store them apart.
-	Object.assign(data, splitInlineSamples(data));
-	// Check migration metadata for consistency but never replay it against the local schema.
-	const migrations = backupMigrations.safeParse(stores[migrationsStore]);
-	const snapshots = backupSnapshots.safeParse(stores[snapshotsStore]);
-	if (!migrations.success || !snapshots.success)
-		throw new Error('Backup contains invalid migration or snapshot metadata.');
-	checkUnique(migrations.data, ({ name }) => name, migrationsStore);
-	checkUnique(snapshots.data, ({ id }) => id, snapshotsStore);
-	if (nested && (snapshots.data.length || migrations.data.length))
+	if (checksum?.end() !== envelope.data.checksum)
+		throw new Error('Backup checksum does not match its contents.');
+	if (nested && (snapshots.length || ids.has(migrationsStore)))
 		throw new Error('Recovery snapshots must not contain snapshot history or migration records.');
-	if (snapshots.data.length > snapshotLimit)
+	if (snapshots.length > snapshotLimit)
 		throw new Error(`Backup contains more than ${snapshotLimit} recovery snapshots.`);
-	const decodedSnapshots: Snapshot[] = [];
-	// Verify one copy at a time, retaining only its compressed bytes for IndexedDB.
-	for (const { bytes: encoded, ...snapshot } of snapshots.data) {
-		const content = decodeBackupBytes(encoded);
-		await decodeSnapshot({ ...snapshot, bytes: content });
-		decodedSnapshots.push({ ...snapshot, bytes: content });
+	if (problem) throw new Error(problem);
+
+	// A samples row already present in the file wins over a stale inline copy.
+	const stored = ids.get('analysis.samples') ?? new Set<string>();
+	const moved = new Set(inline.filter((id) => !stored.has(id)));
+	const counts: Partial<Record<AggregateStore, number>> = {};
+	for (const name of aggregateStores) counts[name] = ids.get(name)?.size ?? 0;
+	counts['analysis.samples'] = stored.size + moved.size;
+	return { counts, snapshots, moved };
+}
+
+/** Read a verified file again and hand over its rows, in the current layout. */
+async function* restoreRows(
+	file: Blob,
+	moved: ReadonlySet<string>
+): AsyncGenerator<RestoreBatch, null, undefined> {
+	const reading = readBackup(file, backupSizeLimit);
+	let store = '';
+	let rows: BackupRow[] = [];
+	let size = 0;
+	/** Hands over the rows gathered so far and starts a new group. */
+	const take = () => {
+		const batch = { store: store as AggregateStore, rows };
+		rows = [];
+		size = 0;
+		return batch;
+	};
+	for await (const part of reading) {
+		if (part.kind === 'list') {
+			if (rows.length) yield take();
+			store = part.name;
+		} else if (store === snapshotsStore) {
+			const { bytes, ...copy } = part.row as Omit<Snapshot, 'bytes'> & { bytes: string };
+			yield { store, rows: [{ ...copy, bytes: decodeBackupBytes(bytes) }] };
+		} else if (isAggregate(store)) {
+			let row = part.row as BackupRow;
+			if (sportRows.includes(store)) row.sport ??= defaultSport;
+			if (store === 'analysis.recordings') {
+				const split = splitRecording(row);
+				row = split.recording as BackupRow;
+				if (split.samples && moved.has(row.id))
+					yield { store: 'analysis.samples', rows: [split.samples as BackupRow] };
+			}
+			rows.push(row);
+			size += part.size;
+			if (size >= BATCH_SIZE || rows.length >= BATCH_ROWS) yield take();
+		}
 	}
-	return { data, snapshots: decodedSnapshots };
+	if (rows.length) yield take();
+	return null;
+}
+
+/** Verify a file as a whole, then keep it open for its rows. */
+async function openDocument(file: Blob, nested: boolean): Promise<RestoreSource> {
+	const { counts, snapshots, moved } = await verifyDocument(file, nested);
+	const rows = restoreRows(file, moved);
+	return {
+		counts,
+		snapshots,
+		next: async () => (await rows.next()).value ?? null,
+		close: () => void rows.return(null).catch(() => {})
+	};
+}
+
+/** Check a recovery copy's compressed bytes before anything is decompressed. */
+async function snapshotFile({ bytes, sha256: expected }: Snapshot): Promise<Blob> {
+	if ((await sha256(bytes)) !== expected)
+		throw new Error('A recovery snapshot checksum does not match its contents.');
+	return new Blob([bytes]);
 }
 
 /** Read an external v3 backup, allowing one level of validated snapshot history. */
-export const decodeBackup = (bytes: Uint8Array<ArrayBuffer>) => decodeDocument(bytes, false);
+export const decodeBackup = (file: Blob) => openDocument(file, false);
 
-/** Check compressed bytes before decompression, then verify the inner payload as a snapshot. */
-export async function decodeSnapshot(snapshot: Snapshot) {
-	if ((await sha256(snapshot.bytes)) !== snapshot.sha256)
-		throw new Error('A recovery snapshot checksum does not match its contents.');
-	return decodeDocument(snapshot.bytes, true);
-}
+/** Read one of this device's own recovery copies. */
+export const decodeSnapshot = async (snapshot: Snapshot) =>
+	openDocument(await snapshotFile(snapshot), true);
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
 	let encoder: BackupEncoder | undefined;
+	let source: RestoreSource | undefined;
 	/** Dispatch one codec request and transfer binary outputs back without cloning their buffers. */
 	self.onmessage = async ({ data }: MessageEvent<CodecRequest>) => {
 		try {
@@ -223,17 +354,25 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 					self.postMessage(ok(encoded), [encoded.bytes.buffer]);
 					break;
 				}
-				case 'decode': {
-					const restored = await decodeBackup(data.input);
+				case 'decode':
+				case 'verifySnapshot': {
+					source =
+						data.operation === 'decode'
+							? await decodeBackup(data.input)
+							: await decodeSnapshot(data.input);
+					const { counts, snapshots } = source;
+					self.postMessage(ok({ counts, snapshots }));
+					break;
+				}
+				case 'next': {
+					if (!source) throw new Error('No backup is being read.');
+					const batch = await source.next();
 					self.postMessage(
-						ok(restored),
-						restored.snapshots.map(({ bytes }) => bytes.buffer)
+						ok(batch),
+						batch?.store === snapshotsStore ? batch.rows.map(({ bytes }) => bytes.buffer) : []
 					);
 					break;
 				}
-				case 'verifySnapshot':
-					self.postMessage(ok(await decodeSnapshot(data.input)));
-					break;
 			}
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'Unknown backup processing error.';

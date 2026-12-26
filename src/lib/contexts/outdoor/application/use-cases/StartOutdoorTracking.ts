@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Starts a GPS recording, only after the athlete asked for it.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { ClockPort } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
@@ -14,10 +18,13 @@ import '../../domain/events';
 
 /** Start options: one track per explicit user action; GPS permission is requested here. */
 export type StartInput = {
+	/** The unique name the track gets. */
 	id: string;
+	/** The sport. */
 	sport: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
-	/** High accuracy costs battery; pass it only while navigating a route. */
+	/** High accuracy costs battery; pass it only while navigating or recording a ride. */
 	highAccuracy?: boolean;
 	/** Live UI notification after every processed batch. */
 	onChange?: (live: LiveTrack) => void;
@@ -45,32 +52,29 @@ export type StartInput = {
  */
 export const StartOutdoorTracking =
 	(deps: {
+		/** Asks the phone where it is. */
 		gateway: LocationGateway;
+		/** Smooths and measures the positions. */
 		processor: TrackProcessor;
+		/** Stores the track. */
 		tracks: TrackRepository;
+		/** The current time. */
 		clock: ClockPort;
+		/** Announces what happened. */
 		bus: EventBus;
 	}) =>
 	async (input: StartInput): Promise<Result<TrackingSession>> => {
 		const sport = getSport(sportId(input.sport), input.registry);
 		if (!sport.ok) return sport;
 		if (!sport.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
-		const baseRecorder = RecordTrackPoint({
+		const recorder = RecordTrackPoint({
 			processor: deps.processor,
 			sport: sport.value.id,
 			...(input.registry && { registry: input.registry }),
-			...(input.batchSize && { batchSize: input.batchSize })
+			...(input.batchSize && { batchSize: input.batchSize }),
+			...(input.onBatch && { onBatch: input.onBatch })
 		});
-		// A flush from pause or save must deliver its points too, or the last buffered
-		// fixes of the session would never reach a cockpit's sample buffer.
-		const recorder: typeof baseRecorder = {
-			...baseRecorder,
-			async flush() {
-				const batch = await baseRecorder.flush();
-				if (batch.ok && batch.value) input.onBatch?.(batch.value.points);
-				return batch;
-			}
-		};
+		/** Tells the screen the newest state. */
 		const publish = () => input.onChange?.(recorder.live());
 		/** Whether any fix arrived; after one, a refusal no longer ends the session. */
 		let located = false;
@@ -99,7 +103,6 @@ export const StartOutdoorTracking =
 				located = true;
 				void recorder.record(input.transform?.(fix.value) ?? fix.value).then((batch) => {
 					if (!batch.ok) input.onError?.(batch.error);
-					else if (batch.value) input.onBatch?.(batch.value.points);
 					publish();
 				});
 			},

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves the thresholds the athlete types, after checking them.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -10,15 +14,20 @@ import {
 	utcMidnight,
 	type ThresholdEntry
 } from '../../../domain/thresholds';
+import { FTP_RANGE } from '../../../domain/ftp-estimate';
 import '../../../domain/events';
 
 /** One dated threshold entry as the Athlete form submits it; blank fields stay null. */
 export type ThresholdEntryInput = Readonly<{
+	/** The sport. */
 	sport: SportId;
 	/** UTC `YYYY-MM-DD` from which the values apply. */
 	effectiveFrom: string;
+	/** The power the athlete can hold for about an hour, in watts; null when left blank. */
 	ftp: number | null;
+	/** The pace they can hold for about an hour, in seconds per kilometre; null when left blank. */
 	paceSeconds: number | null;
+	/** Their heart rate at that effort; null when left blank. */
 	hr: number | null;
 	/** Body weight in kg; optional and valid for every sport. */
 	weightKg?: number | null;
@@ -26,7 +35,7 @@ export type ThresholdEntryInput = Readonly<{
 
 /** Plausible ranges catch typos such as an extra digit without judging the athlete. */
 const ranges = {
-	ftp: { min: 30, max: 2500, message: 'FTP must be from 30 to 2500 W.' },
+	ftp: { ...FTP_RANGE, message: 'FTP must be from 30 to 2500 W.' },
 	paceSeconds: {
 		min: 60,
 		max: 1800,
@@ -112,7 +121,11 @@ export function RecordThresholdEntry(
 		};
 		const saved = await repo.save(entry);
 		if (!saved.ok) return saved;
-		bus.emit('ThresholdsChanged', { sport: entry.sport, from: entry.effectiveFrom });
+		const same = (['ftp', 'paceSeconds', 'hr'] as const).every(
+			(field) => entry[field] === (stored?.[field] ?? null)
+		);
+		if (same) bus.emit('WeightsChanged', { days: 1 });
+		else bus.emit('ThresholdsChanged', { sport: entry.sport, from: entry.effectiveFrom });
 		return ok(entry);
 	};
 }

@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Lets the athlete have numbers calculated again, for example after a rule in the app changed.
+-->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { RecalculationChoice, RecalculationOutcome } from '../application/dto';
@@ -6,21 +10,32 @@
 	let {
 		recalculate
 	}: {
+		/** Starts the calculation. */
 		recalculate: (choice: RecalculationChoice) => Promise<Result<RecalculationOutcome>>;
 	} = $props();
 
+	/** Whether to estimate the FTP again. */
 	let ftp = $state(false);
+	/** Whether to work out load and power again. */
 	let performance = $state(true);
+	/** Whether to look for climbs again. */
 	let terrain = $state(false);
+	/** Whether to make the heatmap again. */
 	let heatmap = $state(false);
+	/** True while it starts; the button is then off. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** What went well, in words. */
 	let successMessage = $state('');
+	/** Whether anything is chosen. */
 	const chosen = $derived(ftp || performance || terrain || heatmap);
 
+	/** A number with the right word: one entry, two entries. */
 	const plural = (count: number, one: string, many: string) =>
 		`${count} ${count === 1 ? one : many}`;
 
+	/** Starts what was chosen, and tells what will happen. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (busy || !chosen) return;
@@ -43,9 +58,7 @@
 				`load and power for ${plural(result.value.performance, 'activity', 'activities')}`
 			);
 		if (terrain)
-			parts.push(
-				`climbs and segments for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`
-			);
+			parts.push(`climbs for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`);
 		const queued = parts.length
 			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Analysis.`
 			: '';
@@ -73,7 +86,7 @@
 			<label>
 				<input type="checkbox" bind:checked={terrain} />
 				<span>
-					<strong>Climbs and segments</strong>
+					<strong>Climbs</strong>
 				</span>
 			</label>
 			<label>

@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The agreements this part of the app makes with the outside world. Each says what a Bluetooth
+ * device, a clock or a list of known devices must be able to do. Tests use simple stand-ins that
+ * keep the same agreements.
+ */
+
 import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type {
@@ -26,11 +32,17 @@ export type {
 export interface DeviceClock extends ClockPort {
 	/** Schedule one callback after a delay in milliseconds and return its cancellation handle. */
 	after(ms: number, run: () => void): () => void;
+	/**
+	 * Make now() move only forward for as long as a ride lasts, also when the phone sets its clock
+	 * back; the returned function ends that. Absent on a clock that never goes back by itself.
+	 */
+	hold?(): () => void;
 }
 /** Narrow the browser picker to one kind of device or a name prefix; the user still chooses. */
 export type ScanFilter = Readonly<{ kind?: DeviceKind; namePrefix?: string }>;
 /** One live connection per gateway instance; every protocol implements this same port. */
 export interface DeviceGateway {
+	/** The language this gateway speaks. */
 	readonly protocol: Protocol;
 	/** Yields what the user picked in the browser prompt; never connects silently. */
 	scan(filter?: ScanFilter): AsyncIterable<DeviceInfo>;
@@ -72,6 +84,7 @@ export type DetectedDevice = Readonly<{ device: DeviceInfo; protocol: Protocol }
  * names the protocol to connect it with. Only called from a user gesture.
  */
 export interface DeviceDetector {
+	/** Let the rider pick a device, and find out what it is. */
 	pick(): Promise<Result<DetectedDevice>>;
 	/**
 	 * Disconnect the GATT link of the last picked device when the connect was refused before
@@ -85,6 +98,7 @@ export const memoryDetector = (
 ): DeviceDetector & { picks: number } => {
 	const detector = {
 		picks: 0,
+		/** Answers as if the athlete had chosen a device. */
 		async pick() {
 			detector.picks++;
 			return answer;

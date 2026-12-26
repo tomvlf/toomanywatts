@@ -8,14 +8,19 @@ import {
 	effortAt,
 	gapText,
 	holdText,
+	monthNames,
 	placeText,
-	raceText,
 	rows,
 	thenText,
 	timeText
 } from './words';
 
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+it('names each month of the hill once', () => {
+	expect(monthNames(day('2025-12-31'), 365)).toHaveLength(12);
+	expect(monthNames(day('2026-08-01'), 85)).toEqual(['August', 'September', 'October']);
+});
 
 it('names the other day', () => {
 	const today = day('2026-12-25');
@@ -85,10 +90,6 @@ describe('climbs and races', () => {
 		expect(gapText(100, 165.4)).toBe('+1:05');
 		expect(gapText(100, 100.3)).toBe('');
 		expect(gapText(null, 100)).toBe('');
-		expect(raceText(100, 165, 'A year ago')).toBe('Today is 1:05 faster');
-		expect(raceText(165, 100, 'A year ago')).toBe('A year ago is 1:05 faster');
-		expect(raceText(100, 100, 'A year ago')).toBe('Equally fast');
-		expect(raceText(100, null, 'A year ago')).toBe('');
 	});
 });
 

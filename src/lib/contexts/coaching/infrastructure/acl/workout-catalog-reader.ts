@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the workouts it can use in a plan.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { WorkoutCatalogItemDto } from '$lib/contexts/workouts/application/dto';
 import type { WorkoutCatalog } from '../../domain/ports';
 
+/** Reads all workouts from the library. */
 type ReadWorkoutCatalog = () => Promise<Result<readonly WorkoutCatalogItemDto[]>>;
 
 /**

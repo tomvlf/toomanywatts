@@ -3,11 +3,16 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import { resetToken } from '../application/dto';
 
+	/** Deletes every plan, after the athlete has typed a word to confirm it. */
 	let { resetPlan }: { resetPlan: (confirmation: string) => Promise<Result<number>> } = $props();
+	/** The word the athlete typed. */
 	let confirmation = $state('');
+	/** True while the plans are deleted; the button is then off. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
 
+	/** Deletes the plans when the word is right. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (busy) return;

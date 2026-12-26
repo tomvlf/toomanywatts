@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells the real intervals of a workout from the rests around them.
+ */
+
 import type { RunStep } from './workout-run';
 
 /** What a step of a workout is: work, recovery, the warm-up or cool-down around them, or unknown. */
@@ -10,6 +14,7 @@ export type StepRole = Readonly<{ kind: StepKind; interval: number | null }>;
 /** A step's effort as one number, to tell work from recovery: watts or a share of FTP. */
 const effort = (step: RunStep | null | undefined): number | null => {
 	if (!step) return null;
+	/** The middle of a range, or the value itself when there is only one. */
 	const middle = (from: number | null, to: number | null) =>
 		from === null ? null : (from + (to ?? from)) / 2;
 	return middle(step.from.watts, step.to.watts) ?? middle(step.from.percent, step.to.percent);

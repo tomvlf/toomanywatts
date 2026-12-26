@@ -46,11 +46,17 @@ const synchronousGoalPlan: GoalPlanRunner = async (input) =>
 
 /** Input for goal assessment. */
 export type AssessGoalInput = Readonly<{
+	/** What the goal asks. */
 	goal: GoalRequirements;
+	/** The kind of goal. */
 	template: GoalTemplate;
+	/** The first day of the plan. */
 	startDay: string;
+	/** The day of the goal. */
 	goalDay: string;
+	/** The time zone the days belong to. */
 	timeZone: string;
+	/** The days the athlete can train. */
 	days: readonly GoalAvailableDay[];
 }>;
 
@@ -90,12 +96,19 @@ export function AssessGoal(deps: { history: GoalHistoryReader; clock: ClockPort 
  * dates and the training days. The goal's sport comes from that template.
  */
 export type GoalPlanFormInput = Readonly<{
+	/** The name of the goal. */
 	goalName: string;
+	/** The kind of goal. */
 	templateId: string;
+	/** What the goal asks. */
 	goal: GoalRequirements;
+	/** The first day of the plan. */
 	startDate: string;
+	/** The day of the goal. */
 	goalDate: string;
+	/** The time zone the days belong to. */
 	timeZone: string;
+	/** The days the athlete can train. */
 	days: readonly GoalAvailableDay[];
 	/** The plan this one replaces; the old plan stays saved. */
 	replaces?: ID;
@@ -105,16 +118,21 @@ export type GoalPlanFormInput = Readonly<{
 
 /** Input for goal plan preview. */
 export type PreviewGoalPlanInput = AssessGoalInput & {
+	/** The workouts to choose from; missing means the whole catalog. */
 	workouts?: readonly import('../../domain/goal-ports').GoalWorkoutReference[];
 };
 
 /** Preview result: assessment plus generated sessions (not saved). */
 export type GoalPlanPreview = Readonly<{
+	/** How the athlete stands against the goal. */
 	assessment: GoalAssessment;
 	/** The weeks generation would save, in the same shape as a fitness plan's preview. */
 	weeks: readonly PlanPreviewWeek[];
+	/** The sessions. */
 	sessions: readonly GoalPlannedSession[];
+	/** The days for which no workout fits, and why. */
 	emptySlots: readonly { date: string; rule: AppliedRule }[];
+	/** The rules that were used. */
 	appliedRules: readonly AppliedRule[];
 }>;
 
@@ -123,9 +141,13 @@ export type GoalPlanPreview = Readonly<{
  * Uses the same planner as generation; preview saves nothing and emits nothing.
  */
 export function PreviewGoalPlan(deps: {
+	/** The training of the last 56 days. */
 	history: GoalHistoryReader;
+	/** The workouts to choose from. */
 	catalog: GoalWorkoutCatalog;
+	/** The current time. */
 	clock: ClockPort;
+	/** Runs the planner; the app gives a worker. */
 	runPlan?: GoalPlanRunner;
 }) {
 	return async (input: PreviewGoalPlanInput): Promise<Result<GoalPlanPreview>> => {
@@ -164,8 +186,7 @@ export function PreviewGoalPlan(deps: {
 				{
 					id: 'preview',
 					startDate: input.startDay,
-					goalDate: input.goalDay,
-					timeZone: input.timeZone
+					goalDate: input.goalDay
 				},
 				planResult.value
 			).map((week, index) =>
@@ -199,11 +220,17 @@ export function PreviewGoalPlan(deps: {
  * atomic save succeeds. Returns Result, never throws.
  */
 export function GenerateGoalPlan(deps: {
+	/** The training of the last 56 days. */
 	history: GoalHistoryReader;
+	/** The workouts to choose from. */
 	catalog: GoalWorkoutCatalog;
+	/** The plans. */
 	plans: PlanRepository;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces what happened. */
 	bus: EventBus;
+	/** Runs the planner; the app gives a worker. */
 	runPlan?: GoalPlanRunner;
 }) {
 	return async (input: GenerateGoalPlanInput & { template: GoalTemplate }): Promise<Result<ID>> => {

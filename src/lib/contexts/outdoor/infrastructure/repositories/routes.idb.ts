@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores planned routes.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { Route, StoredRoute } from '../../domain/model';
@@ -11,6 +15,7 @@ import { encodeRoute, upgradeRouteRow } from '../acl/polyline';
  */
 export function routeRepository(store: RecordStorePort<StoredRoute>): RouteRepository {
 	return {
+		/** All stored routes. */
 		async list() {
 			const rows = await store.list();
 			const routes: Route[] = [];
@@ -20,12 +25,14 @@ export function routeRepository(store: RecordStorePort<StoredRoute>): RouteRepos
 			}
 			return routes;
 		},
+		/** One route. */
 		async get(id) {
 			const row = await store.get(id);
 			if (!row) return undefined;
 			const route = upgradeRouteRow(row);
 			return route.ok ? route.value : undefined;
 		},
+		/** Stores a route. */
 		async save(route) {
 			try {
 				await store.putAll([encodeRoute(route)]);

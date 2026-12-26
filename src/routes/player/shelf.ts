@@ -18,14 +18,19 @@ export type PlannedLink = Readonly<{ planId: string; plannedSessionId: string }>
 
 /** One course the shelf and the options sheet offer. */
 export type CourseOption = Readonly<{
+	/** Where the road comes from: a stored route or a climb. */
 	source: CourseSource;
+	/** The name. */
 	name: string;
+	/** Its length, in metres; null when unknown. */
 	lengthM: number | null;
 }>;
 
 /** One record on the shelf: what it is called, what it shows, what its play button starts. */
 export type ShelfRecord = Readonly<{
+	/** The unique name of the record. */
 	id: string;
+	/** What kind of ride it is. */
 	kind: 'workout' | 'course' | 'free' | 'outside';
 	/** The name on the record; the play button's accessible name is `Start ${name}`. */
 	name: string;
@@ -33,9 +38,11 @@ export type ShelfRecord = Readonly<{
 	line: string;
 	/** The sport this record starts. */
 	sport: string;
+	/** On the trainer or outside. */
 	mode: 'indoor' | 'outdoor';
 	/** The workout to run, with the planned-session link when it came from one. */
 	workoutId?: string;
+	/** The plan and the workout in it. */
 	plannedSession?: PlannedLink;
 	/** The prescription this record was built from, for the change check at start. */
 	prescription?: CoachDecision['session'];
@@ -75,12 +82,19 @@ function planDisc(plan: WorkoutPlan, ftp: number | null): RideDisc {
 
 /** The first record: the opened workout, or the planned session the page came with. */
 export function openedRecord(input: {
+	/** The unique name of the workout. */
 	workoutId: string;
+	/** The name. */
 	name: string;
+	/** The sport. */
 	sport: string;
+	/** The steps of the workout. */
 	plan: WorkoutPlan;
+	/** The FTP in watts; null when unknown. */
 	ftp: number | null;
+	/** The plan and the workout in it, when it came from there. */
 	link?: PlannedLink;
+	/** What the coach advised. */
 	prescription?: CoachDecision['session'];
 }): ShelfRecord {
 	return {
@@ -101,9 +115,13 @@ export function openedRecord(input: {
 
 /** Today's planned session, when the coach recommends one with a workout. */
 export function todayRecord(input: {
+	/** The coach's decision for today. */
 	decision: CoachDecision;
+	/** The name of the workout. */
 	name: string;
+	/** The steps of the workout. */
 	plan: WorkoutPlan;
+	/** The FTP in watts; null when unknown. */
 	ftp: number | null;
 }): ShelfRecord | null {
 	const session = input.decision.session;
@@ -162,8 +180,11 @@ export function courseLine(profile: CourseProfile): string {
 
 /** The course record: the one chosen in the options, else the first listed. */
 export function courseRecord(input: {
+	/** The road. */
 	option: CourseOption;
+	/** The heights along the road. */
 	profile: CourseProfile;
+	/** The sport. */
 	sport: string;
 }): ShelfRecord {
 	return {
@@ -217,10 +238,15 @@ export function outsideRecord(
  * the free one gets that first.
  */
 export function shelfRecords(input: {
+	/** The workout the rider came for. */
 	opened: ShelfRecord | null;
+	/** Today's planned workout. */
 	today: ShelfRecord | null;
+	/** The road on the trainer. */
 	course: ShelfRecord | null;
+	/** The free ride or run. */
 	free: ShelfRecord;
+	/** The ride or run outside. */
 	outside: ShelfRecord | null;
 	/** The rider came for the free ride or run, so it stands first. */
 	freeFirst?: boolean;
@@ -238,33 +264,49 @@ export function shelfRecords(input: {
 
 /** What the shelf loads, injected so the assembly is tested without a browser. */
 export type ShelfDeps = Readonly<{
+	/** Reads a workout. */
 	getWorkout: (id: string) => Promise<Result<{ name: string; sport: string }>>;
+	/** Reads the steps of a workout. */
 	loadPlan: (id: string, ftp: number | null) => Promise<Result<WorkoutPlan>>;
+	/** Reads the roads to choose from. */
 	listCourses: () => Promise<Result<readonly CourseOption[]>>;
+	/** Reads the heights along a road. */
 	loadCourse: (source: CourseSource) => Promise<Result<CourseProfile>>;
+	/** Reads the coach's decision for today. */
 	coachOverview: () => Promise<Result<{ decision: CoachDecision } | null>>;
 }>;
 
 /** What the shelf is assembled from, all chosen on the start screen. */
 export type ShelfInput = Readonly<{
+	/** The workout the rider came for. */
 	workoutLink?: string;
+	/** The planned workout the rider came for. */
 	link?: PlannedLink;
+	/** The chosen sport. */
 	sport: string;
+	/** What the app knows about that sport. */
 	descriptor: SportDescriptor;
 	/** The threshold field, parsed per record sport for the discs' heights. */
 	threshold: string;
+	/** The chosen road. */
 	courseChoice: string;
+	/** Whether this device can tell where it is. */
 	gpsAvailable: boolean;
+	/** Whether the rider came for the free ride. */
 	freeFirst?: boolean;
 }>;
 
 /** The loaded shelf, and the plan state the page shows above it. */
 export type ShelfState = Readonly<{
+	/** The records to show. */
 	records: ShelfRecord[];
+	/** The roads to choose from. */
 	courses: readonly CourseOption[];
+	/** The coach's decision for today; null when unknown. */
 	decision: CoachDecision | null;
 	/** The planned session the link names, once checked against today's recommendation. */
 	prescription: CoachDecision['session'];
+	/** Why the planned workout could not be read, in words. */
 	planError: string;
 	/** One line per read that failed; each costs only its own record. */
 	notices: readonly string[];
@@ -320,6 +362,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 	let courses: readonly CourseOption[] = [];
 	let leadSport: string | null = null;
 
+	/** The card for the workout that was opened. */
 	const openedChain = async (): Promise<void> => {
 		if (!firstId) return;
 		const meta = await deps.getWorkout(firstId).catch(() => null);
@@ -346,6 +389,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		});
 	};
 
+	/** The card for today's planned workout. */
 	const todayChain = async (): Promise<void> => {
 		if (
 			!decision ||
@@ -378,6 +422,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 			);
 	};
 
+	/** The cards for the courses, only for trainers that can simulate a slope. */
 	const courseChain = async (): Promise<void> => {
 		if (!input.descriptor.indoorControl.includes('slope')) return;
 		const listed = await deps.listCourses().catch(() => null);

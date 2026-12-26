@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The app's message board: one part announces that something happened ("a ride was saved") and
+ * other parts react, without knowing each other.
+ */
+
 /** Contexts extend this interface locally so publishers and subscribers agree on payloads. */
 export interface EventMap {
+	/** The installed app could not update or start its offline copy; the text says why. */
 	'pwa:error': string;
 }
 /**

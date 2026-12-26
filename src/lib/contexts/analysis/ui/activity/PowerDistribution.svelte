@@ -10,12 +10,19 @@
 	 */
 	let { bins, width }: { bins: readonly DistributionBin[]; width: number } = $props();
 
+	/** The rows of the table. */
 	const rows = $derived(visibleBins(bins));
+	/** All seconds together. */
 	const total = $derived(rows.reduce((sum, bin) => sum + bin.seconds, 0));
+	/** The most seconds in one row; its bar is the longest. */
 	const most = $derived(Math.max(1, ...rows.map((bin) => bin.seconds)));
+	/** The columns that can be sorted. */
 	type Column = 'from' | 'seconds';
+	/** The column the table is sorted by. */
 	let column = $state<Column>('from');
+	/** Whether the largest comes first. */
 	let descending = $state(false);
+	/** The rows in the chosen order. */
 	const sorted = $derived(
 		[...rows].sort((a, b) =>
 			a[column] === b[column]
@@ -25,6 +32,7 @@
 					: a[column] - b[column]
 		)
 	);
+	/** Sorts by a column, or turns the order around. */
 	function sort(next: Column) {
 		if (next === column) descending = !descending;
 		else {
@@ -32,6 +40,7 @@
 			descending = next === 'seconds';
 		}
 	}
+	/** The share of the time, in whole percent. */
 	const share = (seconds: number) => (total ? Math.round((seconds / total) * 100) : 0);
 </script>
 

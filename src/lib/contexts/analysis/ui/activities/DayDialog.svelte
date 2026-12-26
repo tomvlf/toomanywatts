@@ -14,8 +14,11 @@
 		items,
 		close
 	}: {
+		/** The day. */
 		day: CalendarDay;
+		/** Its activities. */
 		items: readonly ActivityListItemDto[];
+		/** Closes the dialog. */
 		close: () => void;
 	} = $props();
 </script>

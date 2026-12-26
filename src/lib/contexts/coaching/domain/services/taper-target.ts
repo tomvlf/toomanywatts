@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides how much lighter the last weeks before a goal become. That lighter time is called the
+ * taper.
+ */
+
 import type { PlanningEvidence } from '../model';
 import { dateTimestamp, daysBetween } from './dates';
 import { TAPER_TARGET_DEFAULT } from './phase-policy';

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "which devices are connected, and which do we know?".
+ */
+
 import type { ConnectionBoard } from '../../domain/services/connection-board';
 import type { DeviceRegistry } from '../../domain/ports';
 import type { ConnectionDto, SavedDevice } from '../dto';
@@ -8,7 +12,9 @@ export const GetConnectionStatus = ({
 	board,
 	registry
 }: {
+	/** The live connections. */
 	board: ConnectionBoard;
+	/** The remembered devices. */
 	registry: DeviceRegistry;
 }) => ({
 	/** Snapshot all tracked protocols, including disconnected rows with their last error. */

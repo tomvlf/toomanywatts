@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the map of all roads the athlete used, and gives it to the heatmap page.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
@@ -16,12 +20,15 @@ export type DatedTrackLines = TrackLines & Readonly<{ month: number | null }>;
 
 /** Off-thread build of the overview and its detail; injected so tests run the pure builder directly. */
 export type HeatmapOverviewCompute = (input: {
+	/** The sport. */
 	sport: SportId;
+	/** The lines with their months. */
 	tracks: readonly DatedTrackLines[];
 }) => Promise<Result<HeatmapMaps>>;
 
 /** Bike computers without a clock count from 31 December 1989; nothing before 1990 is a date. */
 const FIRST_DATE = Date.UTC(1990, 0, 2);
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /**
@@ -41,8 +48,11 @@ export function monthOfStart(startedAt: number | undefined, now: number): number
  * without tracks gets an honest empty overview.
  */
 export function BuildHeatmapOverview(deps: {
+	/** Where the maps are kept. */
 	overviews: HeatmapOverviewRepository;
+	/** Does the calculations. */
 	compute: HeatmapOverviewCompute;
+	/** The current time. */
 	clock: ClockPort;
 }) {
 	return async (input: {
@@ -90,11 +100,15 @@ export function BuildHeatmapOverview(deps: {
  * does it wait for that refresh, and build one if there is still none.
  */
 export function GetHeatmapOverview(deps: {
+	/** Where the maps are kept. */
 	overviews: HeatmapOverviewRepository;
 	/** Settles when the refresh running now does. */
 	settled: () => Promise<void>;
+	/** Reads all saved lines. */
 	readTracks: () => Promise<readonly TrackLines[]>;
+	/** Tells when each ride began. */
 	trackStarts: TrackStartReader;
+	/** Makes a map when there is none. */
 	build: ReturnType<typeof BuildHeatmapOverview>;
 }) {
 	return async (sport: SportId): Promise<Result<StoredHeatmapOverview>> => {

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Passes downloaded files on to the part of the app that imports activities.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { ImportSession } from '$lib/contexts/outdoor/application/dto';
 import type { ActivityImporter } from '../../domain/ports';
@@ -15,6 +19,7 @@ export const outdoorActivityImporter = (
 ): ActivityImporter => {
 	let session: Promise<Result<ImportSession>> | null = null;
 	return {
+		/** Imports one file; the first file opens the import. */
 		async importFile(name, bytes, details = {}) {
 			session ??= openSession();
 			const opened = await session;
@@ -27,15 +32,17 @@ export const outdoorActivityImporter = (
 				file: { name, bytes, ...details }
 			});
 			if (!summary.ok) return summary;
-			const { imported, duplicates, skipped, failed, reasons } = summary.value;
+			const { imported, duplicates, skipped, failed, unsaved, reasons } = summary.value;
 			return ok({
 				imported,
 				duplicates,
 				skipped,
 				failed,
+				unsaved,
 				reasons: reasons.map((row) => row.reason)
 			});
 		},
+		/** Closes the import, so the rest of the app hears that it is done. */
 		async finish() {
 			const current = session;
 			session = null;

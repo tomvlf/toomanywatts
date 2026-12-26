@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks whether a ride went over a known piece of road.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { indexPath } from './geo';
@@ -8,6 +12,7 @@ export type KnownSegment = Readonly<{ id: ID; points: readonly LatLng[] }>;
 
 /** A candidate that covered a known segment, with the evidence for the match. */
 export type SegmentMatch = Readonly<{
+	/** The unique name of the piece of road. */
 	id: ID;
 	/** Share of the segment's points the candidate came within `thresholdM` of. */
 	coverage: number;

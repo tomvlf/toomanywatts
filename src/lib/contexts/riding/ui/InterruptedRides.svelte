@@ -1,16 +1,23 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Offers rides that were cut off, to save or to throw away.
+-->
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { elapsed } from './cockpit';
 
 	/** A ride whose tab closed while recording, as `readInterruptedRides` offers it to save. */
 	export type RecoverableRide = Readonly<{
+		/** The unique name of the ride. */
 		id: string;
 		/** The sport's display label. */
 		label: string;
+		/** The start, in Unix milliseconds. */
 		started: number;
 		/** Recorded seconds kept in the recovery copy. */
 		seconds: number;
+		/** Whether it came from the simulator. */
 		simulated: boolean;
 	}>;
 
@@ -20,14 +27,19 @@
 		onsave,
 		ondiscard
 	}: {
+		/** The rides that were cut off. */
 		rides: readonly RecoverableRide[];
+		/** True while one is being saved; the buttons are then off. */
 		busy: boolean;
+		/** The athlete saves a ride. */
 		onsave: (id: string) => void;
+		/** The athlete throws a ride away. */
 		ondiscard: (id: string) => void;
 	} = $props();
 
 	/** Discarding drops a ride for good, so it takes a second, deliberate tap. */
 	let confirming = $state<string | null>(null);
+	/** The day and time in words. */
 	const when = (at: number) => formatDateTime(at, 'weekdayDay');
 </script>
 

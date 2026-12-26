@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Estimates the FTP: the power an athlete can hold for about an hour.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { thresholdEntryId, utcMidnight, type ThresholdEntry } from './thresholds';
@@ -15,15 +19,19 @@ export const TWENTY_MINUTE_FACTOR = 0.95;
 export const ESTIMATE_SPAN_DAYS = 90;
 /** A month whose estimate moved less than this share keeps the previous one: fewer entries. */
 export const ESTIMATE_MIN_CHANGE = 0.02;
-/** The same plausible FTP range Settings accepts for a typed value. */
-const FTP_RANGE = { min: 30, max: 2500 } as const;
+/** Watts an FTP can plausibly be, typed or estimated. */
+export const FTP_RANGE = { min: 30, max: 2500 } as const;
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
 /** One dated recording of the sport; null watts means it holds no 20-minute power. */
 export type TwentyMinuteEffort = Readonly<{
+	/** The unique name of the activity. */
 	recordingId: ID;
+	/** When it was, in Unix milliseconds. */
 	at: number;
+	/** The best average power over 20 minutes, in watts. */
 	watts: number | null;
 }>;
 
@@ -31,7 +39,9 @@ export type TwentyMinuteEffort = Readonly<{
 export type FtpSuggestion = Readonly<{
 	/** UTC midnight of the first day of a month. */
 	effectiveFrom: number;
+	/** The estimated FTP, in watts. */
 	ftp: number;
+	/** The effort it comes from. */
 	basis: Readonly<{ recordingId: ID; at: number; watts: number }>;
 }>;
 
@@ -40,6 +50,7 @@ const monthStart = (at: number) => {
 	const date = new Date(at);
 	return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
 };
+/** The first day of the next month. */
 const nextMonth = (start: number) => {
 	const date = new Date(start);
 	return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
@@ -167,7 +178,9 @@ export function estimateFtpHistory(
 
 /** Entries to write and remove for one sport, and the earliest date whose FTP changed. */
 export type FtpEstimateChanges = Readonly<{
+	/** Entries to save. */
 	save: readonly ThresholdEntry[];
+	/** Entries to take away. */
 	remove: readonly ID[];
 	/** UTC midnight of the earliest changed date; null when nothing changed. */
 	from: number | null;

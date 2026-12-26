@@ -23,11 +23,17 @@
 	 */
 	let { detail, picture }: { detail: ActivityDetailDto; picture: ActivityPicture } = $props();
 
+	/** The activity as it is stored. */
 	const record = $derived(detail.recording);
+	/** Whether this sport is measured in watts. */
 	const watts = $derived(detail.sport?.unit === 'watts');
+	/** The FTP that was used, in watts; null when unknown. */
 	const ftp = $derived(detail.notes?.ftp.value ?? null);
+	/** The best power for each length of time. */
 	const efforts = $derived(readSavedPowerEfforts(record));
+	/** The last ride of the same workout; null when there is none. */
 	const previous = $derived(picture.earlier?.previous ?? null);
+	/** The activity in equal pieces; null when it followed a workout. */
 	const splits = $derived(
 		picture.streams && picture.timeline && !picture.workout ? picture.streams.splits() : null
 	);

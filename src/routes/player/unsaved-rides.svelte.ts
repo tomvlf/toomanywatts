@@ -5,6 +5,7 @@ import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 
 /** Rides a closed or killed tab left unsaved; offered on the start form until saved or discarded. */
 export class UnsavedRides {
+	/** The rides that were not saved. */
 	rides = $state.raw<InterruptedRide[]>([]);
 	/** Each ride as the start form lists it. */
 	listed = $derived(
@@ -20,7 +21,9 @@ export class UnsavedRides {
 		})
 	);
 
+	/** The ride page, which shows messages. */
 	#session: RideSession;
+	/** Opens a saved ride. */
 	#open: (recordingId: string, sport: string) => Promise<void>;
 
 	constructor(session: RideSession, open: (recordingId: string, sport: string) => Promise<void>) {

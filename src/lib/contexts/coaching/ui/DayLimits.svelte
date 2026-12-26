@@ -14,12 +14,17 @@
 	}: {
 		/** Chosen weekdays, 0 = Sunday. */
 		chosen: readonly number[];
+		/** The sports to choose from. */
 		sports: readonly PlanSportOption[];
+		/** The most minutes for each day. */
 		minutes: Record<number, number | null>;
+		/** The sport for each day. */
 		sport: Record<number, SportId>;
 	} = $props();
 
+	/** One press adds or takes away this many minutes. */
 	const STEP = 15;
+	/** The most minutes in a day: 24 hours. */
 	const LIMIT = 1440;
 	/** To the next quarter up or down, so a typed 50 becomes 60 or 45. */
 	const nudge = (weekday: number, by: 1 | -1) => {

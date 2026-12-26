@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "how steep was the road at each moment of this ride?".
+ */
+
 import type { Track } from '../../domain/model';
 import { segmentGrades } from '../../domain/services/track-grade';
 

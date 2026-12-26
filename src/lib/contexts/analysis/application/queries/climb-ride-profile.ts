@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns a climb the athlete rode outside into a road for the indoor trainer.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import {
 	resampleProfile,
@@ -13,9 +17,13 @@ import { getClimb, type ClimbDetailDependencies } from './climbs';
 
 /** One of the athlete's own climbs as an indoor trainer rides it, from its foot to its top. */
 export type ClimbRideProfile = Readonly<{
+	/** The unique name of the climb. */
 	climbId: ID;
+	/** The name of the climb. */
 	name: string;
+	/** Its length, in metres. */
 	lengthM: number;
+	/** The height along the climb. */
 	points: readonly ProfilePoint[];
 }>;
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Prepares the height drawing of one climb.
+ */
+
 import { processData as downsample } from 'downsample-lttb';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import { haversineMetres } from '$lib/shared-kernel/distance';
@@ -13,10 +17,15 @@ export type GradeBand = Readonly<{ startM: number; endM: number; grade: number |
 
 /** The climb alone for its detail page: metres count from the climb's foot (lead-in is negative). */
 export type ClimbBandProfile = Readonly<{
+	/** The measured heights, in stretches without gaps. */
 	runs: readonly ProfileRun[];
+	/** Where the drawing begins, in metres. */
 	fromM: number;
+	/** Where the drawing ends, in metres. */
 	toM: number;
+	/** The length of the climb, in metres. */
 	lengthM: number;
+	/** The steepness of each stretch. */
 	bands: readonly GradeBand[];
 }>;
 

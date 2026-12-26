@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Hands the storage to the rest of the app.
+ */
+
 import type { Container } from '$lib/composition';
 import { planRepository } from './repositories/plan.idb';
 import { recordingRepository } from './repositories/training';
@@ -13,8 +17,8 @@ import {
 import {
 	athleteClimbRepository,
 	climbRepository,
-	namedClimbAttemptRepository,
-	segmentRepository
+	climbWishRepository,
+	namedClimbAttemptRepository
 } from './repositories/terrain.idb';
 import { analysisSettled } from './analysis-settled.local';
 import { oldHeatmaps } from './repositories/old-heatmaps.idb';
@@ -41,7 +45,7 @@ export function register(container: Container): void {
 		climbs: climbRepository(),
 		namedAttempts: namedClimbAttemptRepository(),
 		athleteClimbs: athleteClimbRepository(),
-		segments: segmentRepository(),
+		climbWishes: climbWishRepository(),
 		heatmapOverviews: heatmapOverviewRepository(),
 		oldHeatmaps: oldHeatmaps()
 	});

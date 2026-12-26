@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the numbers of an activity in the background.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import type { Performance, PerformanceInput } from '../domain/model';
 import { keptWorker, type KeptWorker } from './kept-worker';
@@ -6,6 +10,7 @@ import { keptWorker, type KeptWorker } from './kept-worker';
 /** A worker idle this long (ms) is closed; a ride's save or the next job starts a new one. */
 export const PERFORMANCE_IDLE_MS = 15_000;
 
+/** The worker that is running; null when there is none. */
 let kept: KeptWorker<Performance> | null = null;
 
 /**

@@ -145,3 +145,19 @@ it('runs extra steps after thresholds, and reports a step that throws', async ()
 	ops.importHistory.mockRejectedValueOnce(new Error('boom'));
 	expect(await sync({ force: true })).toEqual(err('Intervals.icu sync failed: Error: boom'));
 });
+
+it('passes over one activity that cannot be uploaded and says so', async () => {
+	const { sync, ops, status } = setup();
+	ops.upload.mockResolvedValueOnce({ ok: false, error: 'No samples.', scope: 'activity' } as never);
+	expect(await sync()).toEqual(ok({ imported: 2, uploaded: 0, plannedWorkouts: 3 }));
+	expect(status.read()).toMatchObject(ok({ lastOkAt: now, lastError: 'No samples.' }));
+	// The run reached its end, so the next one waits the usual hour.
+	expect(await sync()).toEqual(ok(null));
+});
+
+it('stops uploading when Intervals.icu itself fails', async () => {
+	const { sync, ops, status } = setup();
+	ops.upload.mockResolvedValueOnce(err('Offline') as never);
+	expect(await sync()).toEqual(err('Offline'));
+	expect(status.read()).toMatchObject(ok({ lastOkAt: null, lastError: 'Offline' }));
+});

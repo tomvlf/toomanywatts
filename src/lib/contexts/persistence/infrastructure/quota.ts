@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Asks the browser how much room there is.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StorageQuotaPort } from '../domain/ports';
 import { storageError } from './errors';
 
+/** The three things this file needs from the browser. */
 type BrowserStorage = Pick<StorageManager, 'estimate' | 'persisted' | 'persist'>;
 
 /** Distinguish a missing browser capability from a supported call that rejected. */

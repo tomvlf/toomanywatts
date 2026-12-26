@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out what kind of device was picked. A Bluetooth device lists the "services" it offers, and
+ * each kind of device has its own.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { DeviceKind, Protocol } from './model';
 
 /** One protocol the app can connect, with the GATT service UUIDs that reveal it. */
 export type DetectionCandidate = Readonly<{
+	/** The language the device speaks. */
 	protocol: Protocol;
+	/** What it is to the rider. */
 	kind: DeviceKind;
+	/** The services that give it away. */
 	services: readonly string[];
 }>;
 /** The protocol `detectProtocol` chose for a picked device, and the kind it then is. */

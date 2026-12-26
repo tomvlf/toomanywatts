@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws the route of an activity and the land around it.
+ */
+
 import type { Land, TimeSpan } from '../../application/queries/activity-streams';
 import type { RoutePlane } from '../../application/queries/route-spans';
 import type { Pad } from './sheet-chart';
@@ -28,6 +32,7 @@ export const colorKey = (color: RouteColor): readonly (readonly [string, `--${st
 	];
 };
 
+/** The names of the map's colors in the app's style. */
 export const MAP_COLORS = {
 	ink: '--color-text',
 	muted: '--color-muted',
@@ -50,7 +55,9 @@ export const MAP_COLORS = {
 	land5: '--color-sheet-land-5',
 	wash: '--color-sheet-tile-wash'
 } as const;
+/** The colors of the map, ready to use. */
 export type MapColors = Readonly<Record<keyof typeof MAP_COLORS, string>>;
+/** The name of one color. */
 type Swatch = keyof MapColors;
 
 /** Readings outside these shares of the ride take the end colours: one spike is not the scale. */
@@ -81,6 +88,7 @@ export function routeSwatches(series: SheetSeries, color: RouteColor): Swatch[] 
 	});
 }
 
+/** The width of the route, in pixels. */
 const ROUTE_WIDTH = 6;
 
 /** Where the drawing plane lies on the screen. */
@@ -106,6 +114,7 @@ export function placeRoute(plane: RoutePlane, width: number, height: number, pad
 	};
 }
 
+/** A place: from the left and from the top. */
 type Point = readonly [number, number];
 /** A point of the plane in pixels. */
 export const toScreen = ({ scale, left, top }: Placement, [x, y]: Point): Point => [
@@ -129,6 +138,7 @@ export function placeClear(
 	corner: Readonly<{ width: number; height: number }>
 ): Placement {
 	const placement = placeRoute(plane, width, height, pad);
+	/** True when a label at this point would lie under the buttons in the corner. */
 	const under = (point: Point | null | undefined, right: number, above: number) => {
 		if (!point) return false;
 		const [x, y] = toScreen(placement, point);
@@ -157,6 +167,7 @@ export function nearestBucket(plane: RoutePlane, placement: Placement, at: Point
 	return best;
 }
 
+/** The shapes of the land, kept so they are made only once. */
 const paths = new WeakMap<Land, readonly { tint: Swatch; area: Path2D; edge: Path2D }[]>();
 
 /** Turn the worker's shapes into paths once; moving the map only scales them. */
@@ -236,15 +247,25 @@ export type MapName = Readonly<{ name: string; at: number }>;
 
 /** Everything one drawing of the route needs. */
 export type RouteDrawing = Readonly<{
+	/** The width, in pixels. */
 	width: number;
+	/** The height, in pixels. */
 	height: number;
+	/** The measurements along the route. */
 	series: SheetSeries;
+	/** The route as a flat drawing. */
 	plane: RoutePlane;
+	/** Where the route stands on the screen. */
 	placement: Placement;
+	/** The color of each piece of the route. */
 	swatches: readonly Swatch[];
+	/** The chosen part; null when none is. */
 	range: TimeSpan | null;
+	/** The names of the climbs. */
 	names: readonly MapName[];
+	/** The colors. */
 	colors: MapColors;
+	/** The typeface. */
 	font: string;
 }>;
 
@@ -285,6 +306,7 @@ export function drawRoute(ctx: CanvasRenderingContext2D, d: RouteDrawing) {
 		stroke(0, last, ROUTE_WIDTH + 3.5, colors.casing);
 		stroke(0, last, ROUTE_WIDTH);
 	}
+	/** Draws a dot with a light edge. */
 	const dot = ([x, y]: Point, radius: number) => {
 		for (const [size, fill] of [
 			[radius + 2.5, colors.casing],

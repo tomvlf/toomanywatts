@@ -33,12 +33,15 @@ export type LabelPen = Pick<
 	| 'rotate'
 >;
 
+/** Everything needed to draw the small map. */
 export type TrackLabelOptions = Readonly<{
 	/** The square canvas in device pixels. */
 	size: number;
 	/** Pixels per metre, already scaled by the device pixel ratio (0.105 at dpr 1). */
 	pxPerM: number;
+	/** The ridden path. */
 	path: readonly LatLng[];
+	/** Where the athlete is; null when unknown. */
 	position: LatLng | null;
 	/** The plain ground behind the track; the app has no terrain to draw. */
 	land: string;
@@ -83,6 +86,7 @@ export function drawTrackLabel(c: LabelPen, o: TrackLabelOptions): void {
 	const center = o.position ?? o.path.at(-1) ?? null;
 	if (!center) return;
 	const cos = Math.cos((center.lat * Math.PI) / 180);
+	/** From a place on earth to pixels around the rider. */
 	const project = (p: LatLng) => ({
 		x: half + (p.lng - center.lng) * M_PER_DEG * cos * o.pxPerM,
 		y: half - (p.lat - center.lat) * M_PER_DEG * o.pxPerM

@@ -1,10 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Shows whether the app is installed, works offline and is up to date.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import SettingRow from './SettingRow.svelte';
 	import { browserAppProbe, readAppStatus, type AppProbe, type AppStatusRow } from './app-status';
 
+	/** How to ask the browser; tests give their own. */
 	let { probe }: { probe?: () => AppProbe } = $props();
+	/** The rows; null while they are being read. */
 	let rows = $state<AppStatusRow[] | null>(null);
 
 	/** Read again on return to the tab: an update may have arrived while it was hidden. */

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The coach's safety checks: signs that the athlete is doing too much. Each one looks at measured
+ * facts, and says so when a fact is missing.
+ */
+
 import { total } from '$lib/shared-kernel/arrays';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { AdaptationEvidence, AdaptationRecording, Plan, PlanWeek } from '../model';
@@ -30,14 +35,19 @@ export type GuardrailScope = 'today' | 'next-week' | 'mix';
  * and stayed under its limit; an `info` finding has no limit and asks nothing of the plan.
  */
 export type GuardrailFinding = Readonly<{
+	/** How it turned out. */
 	outcome: 'breach' | 'unavailable' | 'info';
+	/** The rule. */
 	ruleId: string;
+	/** The reason in words. */
 	explanation: string;
+	/** What it asks of the plan. */
 	scope: GuardrailScope;
 	/** Tells findings of one rule apart: a period, or a sport and its period. */
 	key: string;
 }>;
 
+/** 48 hours in milliseconds. */
 const HOURS_48 = 48 * 60 * 60 * 1000;
 
 /** The most recent finished plan week, which need not align with calendar weeks. */
@@ -98,15 +108,20 @@ export function highZoneMinutes(
  * the prescriptions it compares with.
  */
 export function evaluateGuardrails(input: {
+	/** The plan. */
 	plan: Plan;
+	/** The facts about recent training. */
 	evidence: AdaptationEvidence;
+	/** Now, in Unix milliseconds. */
 	at: number;
+	/** The days in which the plan counts. */
 	calendar: PlanCalendar;
 }): readonly GuardrailFinding[] {
 	const { plan, evidence, at, calendar } = input;
 	const { today, startOf } = calendar;
 	const todayStart = startOf(today);
 	const findings: GuardrailFinding[] = [];
+	/** Notes the outcome of one safety check. */
 	const record = (
 		evaluation: GuardrailEvaluation,
 		scope: GuardrailScope,
@@ -122,8 +137,10 @@ export function evaluateGuardrails(input: {
 			key
 		});
 	};
+	/** Notes that a safety limit was passed. */
 	const breach = (ruleId: string, explanation: string, scope: GuardrailScope, key: string): void =>
 		record({ outcome: 'breach', ruleId, explanation }, scope, key);
+	/** Notes that a check could not be done, because numbers are missing. */
 	const unavailable = (
 		ruleId: string,
 		explanation: string,
@@ -188,6 +205,7 @@ export function evaluateGuardrails(input: {
 				item.zoneMinutesTotal !== null && item.z1z2Minutes !== null && item.z4plusMinutes !== null
 		);
 		const minutes = measured ? total(recent.map((item) => item.zoneMinutesTotal!)) : 0;
+		/** The share of training time in these zones; null when there is no time. */
 		const percent = (select: (item: AdaptationRecording) => number | null) =>
 			minutes > 0 ? (total(recent.map((item) => select(item)!)) / minutes) * 100 : null;
 		record(

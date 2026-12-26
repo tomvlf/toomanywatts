@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Looks up the app's colours for drawings, which cannot use the stylesheet by themselves.
+ */
 
 /**
  * Resolve color tokens for Canvas 2D and Leaflet, which cannot read CSS custom properties.
@@ -33,6 +36,7 @@ export function cssChannels(color: string): readonly [number, number, number] {
 	// Canvas normalises any opaque CSS color to a six-digit hex.
 	probe.fillStyle = color;
 	const hex = String(probe.fillStyle);
+	/** One of the three colour parts, 0 to 255. */
 	const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16) || 0;
 	return [channel(1), channel(3), channel(5)];
 }

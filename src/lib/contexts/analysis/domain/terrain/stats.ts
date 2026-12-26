@@ -3,11 +3,13 @@
 
 /** Steepest fixed-length stretch inside a climb; null when the climb is shorter. */
 export type SteepestWindow = Readonly<{
+	/** The length of the stretch, in metres. */
 	lengthM: number;
 	/** Percent, positive uphill. */
 	grade: number;
 	/** Window bounds in metres from the start of the climb. */
 	startM: number;
+	/** Where the stretch ends, in metres from the foot. */
 	endM: number;
 }>;
 
@@ -16,18 +18,25 @@ export type ClimbCategory = 'HC' | 'Cat 1' | 'Cat 2' | 'Cat 3' | 'Cat 4' | null;
 
 /** Measured geometry of one climb between profile indexes `i0` and `i1` (inclusive). */
 export type ClimbStatistics = Readonly<{
+	/** Its length, in metres. */
 	lengthM: number;
 	/** Net rise of the smoothed profile; cumulative metres up and down flank the turns. */
 	gain: number;
+	/** Metres down inside the climb. */
 	loss: number;
+	/** The difference in height between foot and top. */
 	net: number;
 	/** Percent, positive uphill. */
 	avgGrade: number;
+	/** The steepest 100 metres; null when the climb is shorter. */
 	steepest100: SteepestWindow | null;
+	/** The steepest 500 metres; null when the climb is shorter. */
 	steepest500: SteepestWindow | null;
+	/** The steepest 1,000 metres; null when the climb is shorter. */
 	steepest1000: SteepestWindow | null;
 	/** FIETS index: net gain squared over ten times the length in metres. */
 	fiets: number;
+	/** How heavy it is. */
 	category: ClimbCategory;
 }>;
 

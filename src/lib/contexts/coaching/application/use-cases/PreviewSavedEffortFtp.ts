@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Estimates the FTP from a hard effort in a saved ride.
+ */
+
 import { err } from '$lib/shared-kernel/types';
 import type { SavedPowerEffortsDto } from '../../../analysis/application/dto';
 import { estimateFtpFromMean, type SteadyFtpMethod } from '../../domain/services/capacity';

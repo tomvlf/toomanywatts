@@ -7,10 +7,13 @@
 	import TimeMachinePage from '$lib/contexts/analysis/ui/time-machine/TimeMachinePage.svelte';
 	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import { err, type Result } from '$lib/shared-kernel/types';
+	import { onNewDay } from '../new-day';
 
 	/** It starts on the sport chosen last, if this app knows it. */
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
+	/** The last year; null while it is read. */
 	let result = $state.raw<Result<TimeMachine> | null>(null);
+	/** The number of the newest reading; older answers are ignored. */
 	let ticket = 0;
 	/** Read a year of summaries; what shows now stays until the new year is in. */
 	async function load() {
@@ -27,18 +30,10 @@
 	onMount(() => {
 		setBleed(true);
 		void load();
-		const utcDay = () => Math.floor(Date.now() / 86_400_000);
-		let today = utcDay();
-		/** An installed app stays open overnight: "Today" follows the date when it returns. */
-		const onVisible = () => {
-			if (document.hidden || utcDay() === today) return;
-			today = utcDay();
-			void load();
-		};
-		document.addEventListener('visibilitychange', onVisible);
 		const stop = [
+			onNewDay(() => void load()),
 			bus.on('ThresholdsChanged', () => void load()),
-			bus.on('PastWeightsRecorded', () => void load()),
+			bus.on('WeightsChanged', () => void load()),
 			// Imports and changed thresholds are scored in the background; follow the result.
 			bus.on('AnalysisQueueDrained', ({ recordings }) => {
 				if (recordings) void load();
@@ -46,7 +41,6 @@
 		];
 		return () => {
 			setBleed(false);
-			document.removeEventListener('visibilitychange', onVisible);
 			for (const off of stop) off();
 		};
 	});

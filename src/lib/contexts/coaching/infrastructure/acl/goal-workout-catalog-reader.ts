@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the workouts it can use in a goal plan.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { WorkoutCatalogItemDto } from '$lib/contexts/workouts/application/dto';
 import type { GoalWorkoutCatalog } from '../../domain/goal-ports';
 
+/** Reads all workouts from the library. */
 type ReadWorkoutCatalog = () => Promise<Result<readonly WorkoutCatalogItemDto[]>>;
 
 /**
@@ -13,6 +18,7 @@ type ReadWorkoutCatalog = () => Promise<Result<readonly WorkoutCatalogItemDto[]>
  * cannot safely treat their intensity as easy or hard. Query failures remain explicit.
  */
 export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalWorkoutCatalog => ({
+	/** The workouts that a goal plan can choose from. */
 	async list() {
 		const result = await readCatalog();
 		if (!result.ok) return err(`Workouts could not read the catalog: ${result.error}`);
@@ -28,6 +34,7 @@ export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalW
 					minutes: item.minutes,
 					intensity: item.trainingIntensity,
 					estimatedTss: item.estimatedTss,
+					emphasis: item.emphasis,
 					// An absent method keeps the estimate out of load comparisons.
 					...(item.loadMethod ? { loadMethod: item.loadMethod } : {}),
 					...(item.scalableMinutes ? { scalableMinutes: item.scalableMinutes } : {})

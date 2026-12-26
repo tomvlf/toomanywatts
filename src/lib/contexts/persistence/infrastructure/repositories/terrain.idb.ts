@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores climbs: those found in rides, rides over well-known ones, names the athlete gave and the
+ * wish list.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type {
 	AthleteClimbRepository,
 	AthleteNamedClimb,
 	ClimbRepository,
+	ClimbWishRepository,
 	NamedClimbAttemptRepository,
-	SegmentRepository,
 	StoredClimb,
 	StoredNamedClimbAttempt
 } from '../../../analysis/domain/ports';
@@ -15,6 +20,7 @@ import { dropOutlines, outlinesFromRows, rebuildOutlines, storedOutlines } from 
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
+/** All climbs with their paths, read once for everyone who asks. */
 const listClimbs = sharedRows(
 	'analysis.climbs',
 	() => withTrainingDB((db) => db.getAll('analysis.climbs')) as Promise<StoredClimb[]>
@@ -27,6 +33,7 @@ const listOutlines = sharedRows('analysis.climbs', async () => {
 	void rebuildOutlines();
 	return rows;
 });
+/** All rides over well-known climbs, read once for everyone who asks. */
 const listNamedAttempts = sharedRows(
 	'analysis.namedAttempts',
 	() =>
@@ -69,6 +76,7 @@ export function climbRepository(): ClimbRepository {
 						const store = tx.objectStore('analysis.climbs');
 						const old = await store.index('trackId').getAllKeys(trackId);
 						const redirects = new Map(merges.map(({ from, to }) => [from, to]));
+						/** Follows the joined groups to the one that is left. */
 						const resolve = (group: string) => {
 							const seen = new Set<string>();
 							let current = group;
@@ -108,41 +116,12 @@ export function climbRepository(): ClimbRepository {
 	};
 }
 
-/** Persisted recurring segments with their ridden counts and best efforts. */
-export function segmentRepository(): SegmentRepository {
-	return {
-		/** All stored segments for the segment detail views. */
-		list: () => withTrainingDB((db) => db.getAll('analysis.segments')),
-		/** Look up one segment row; a missing ID stays undefined. */
-		get: (id) => withTrainingDB((db) => db.get('analysis.segments', id)),
-		/** Keys only: cheap enough to check before every terrain job. */
-		ids: () => withTrainingDB((db) => db.getAllKeys('analysis.segments')),
-		/** Insert or replace one segment row in one write. */
-		async save(segment) {
-			try {
-				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.segments', segment)));
-				return ok(undefined);
-			} catch (error) {
-				return storageError('Saving the segment', error);
-			}
-		},
-		/** Empty the ledger in one write; its ride entries go with it. */
-		async clear() {
-			try {
-				await withStorageWrite(() => withTrainingDB((db) => db.clear('analysis.segments')));
-				return ok(undefined);
-			} catch (error) {
-				return storageError('Clearing the segments', error);
-			}
-		}
-	};
-}
-
 /** Persisted named-climb attempts, keyed once per catalog climb and track pass. */
 export function namedClimbAttemptRepository(): NamedClimbAttemptRepository {
 	return {
 		list: listNamedAttempts,
 		get: (id) => withTrainingDB((db) => db.get('analysis.namedAttempts', id)),
+		/** Replaces all attempts of one track. */
 		async replaceForTrack(trackId, attempts) {
 			try {
 				await withStorageWrite(() =>
@@ -170,6 +149,7 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 		list: () =>
 			withTrainingDB((db) => db.getAll('analysis.athleteClimbs') as Promise<AthleteNamedClimb[]>),
 		get: (id) => withTrainingDB((db) => db.get('analysis.athleteClimbs', id)),
+		/** Stores a climb the athlete named. */
 		async save(climb) {
 			try {
 				await withStorageWrite(() =>
@@ -180,6 +160,7 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 				return storageError('Saving the climb name', error);
 			}
 		},
+		/** Removes a climb the athlete named. */
 		async remove(id) {
 			try {
 				await withStorageWrite(() =>
@@ -188,6 +169,33 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Removing the climb name', error);
+			}
+		}
+	};
+}
+
+/** The climbs the athlete wants to ride, one small row each. */
+export function climbWishRepository(): ClimbWishRepository {
+	return {
+		list: () => withTrainingDB((db) => db.getAll('analysis.wishes')),
+		/** Puts a climb on the list of climbs to ride. */
+		async save(wish) {
+			try {
+				await withStorageWrite(() =>
+					withTrainingDB((db) => db.put('analysis.wishes', { ...wish }))
+				);
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Putting the climb on your list', error);
+			}
+		},
+		/** Takes a climb off that list. */
+		async remove(id) {
+			try {
+				await withStorageWrite(() => withTrainingDB((db) => db.delete('analysis.wishes', id)));
+				return ok(undefined);
+			} catch (error) {
+				return storageError('Taking the climb off your list', error);
 			}
 		}
 	};

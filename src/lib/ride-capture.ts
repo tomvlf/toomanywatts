@@ -30,7 +30,7 @@ import {
 	type RunStep
 } from './contexts/riding/application/use-cases/RunWorkout';
 import { reviewWorkout, type WorkoutReview } from './contexts/riding/domain/ride-review';
-import { normalizedPower } from './shared-kernel/load-math';
+import { everySecond, normalizedPower } from './shared-kernel/load-math';
 import { type CourseController } from './contexts/riding/application/use-cases/RideCourse';
 import { type PressFeedback } from './contexts/riding/application/use-cases/HandleControllerButton';
 import { type ShiftingController } from './contexts/riding/application/use-cases/RideShifting';
@@ -49,10 +49,14 @@ import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import { performanceInWorker } from './contexts/analysis/infrastructure/performance-in-worker';
 
 // Keep mutable capture state internal. The UI only gets snapshots and the Cockpit commands.
+/** A started recording: its session, and the readings and positions gathered so far. */
 type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
+/** The calculation of a ride's figures at the end. Replaceable, so tests need no worker. */
 type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
 /** Run end-of-session analysis off the UI thread. Tests can inject the same pure computation. */
 const analyze: Compute = performanceInWorker;
+/** Machines that also report power, cadence or heart rate a sensor may measure at the same time. */
+const TRAINERS = ['ftms', 'fec-ble', 'ant-fec'];
 /** Each recording tab claims its ride, so no other tab offers it for recovery. */
 const liveRides = browserLiveRides();
 /** Report a recovery-copy cleanup failure where it stays visible after leaving the cockpit. */
@@ -173,7 +177,9 @@ export type { InterruptedRide };
 
 /** Unsaved rides whose tab closed or was killed, newest first; live rides in other tabs excluded. */
 export function interruptedRides(): Promise<Result<InterruptedRide[]>> {
-	return readInterruptedRides(rideCheckpointStore(), liveRides)();
+	return readInterruptedRides(rideCheckpointStore(), liveRides, (message) =>
+		bus.emit('BackgroundTaskFailed', { message })
+	)();
 }
 
 /**
@@ -221,10 +227,6 @@ function splitSegments(points: readonly TrackPoint[]) {
 	segments.push({ points: current });
 	return segments;
 }
-/**
- * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
- * stopped or saved through these calls.
- */
 /** What the finish screen shows before the ride is saved, computed once from frozen buffers. */
 export type FinishReview = Readonly<{
 	/** The ride's name: the workout's or course's title; empty for a free ride. */
@@ -237,15 +239,25 @@ export type FinishReview = Readonly<{
 	durations: readonly number[] | null;
 	/** The ride's totals, from the same compute the save stores. */
 	figures: Readonly<{
+		/** Recorded time, without pauses. */
 		seconds: number;
+		/** Watts, counting hard moments more heavily than the plain average does; null when unknown. */
 		normalizedPower: number | null;
+		/** Watts. */
 		averagePower: number | null;
+		/** Training load: 100 points is one hour as hard as you can keep up for an hour. */
 		load: number | null;
+		/** Metres. */
 		distanceM: number | null;
+		/** Metres climbed. */
 		climbedM: number | null;
 	}>;
 }>;
 
+/**
+ * One running ride as the cockpit page drives it: sensors, GPS, timers and the recovery copy,
+ * stopped or saved through these calls.
+ */
 export type Cockpit = {
 	/**
 	 * Release device listeners, GPS and timers without committing any measurements, and drop
@@ -334,6 +346,7 @@ export async function beginActivity(
 	// Every failed start releases what it acquired, the background-analysis hold included.
 	/** The last failure said to the page; a recovered GPS error lifts only its own note. */
 	let lastSaid = '';
+	/** Shows a message and remembers it. */
 	const say = (message: string) => {
 		lastSaid = message;
 		report(message);
@@ -347,6 +360,7 @@ export async function beginActivity(
 		return err(`Cannot start: ${String(error)}`);
 	}
 
+	/** Gets everything ready for a ride: storage, devices and screen. */
 	async function startCockpit(): Promise<Result<Cockpit>> {
 		// Install the save/review subscribers even if the cockpit was the first route opened.
 		const app = await application();
@@ -370,6 +384,8 @@ export async function beginActivity(
 				})
 			: undefined;
 		const outdoor = mode === 'outdoor';
+		// From here on time only moves forward, also when the phone corrects its clock mid-ride.
+		cleanup.push(browserClock.hold?.() ?? (() => {}));
 		const session = StartSession(
 			{
 				id: crypto.randomUUID(),
@@ -406,6 +422,7 @@ export async function beginActivity(
 		};
 		// A hidden page may be killed without warning: write what is new while it still runs.
 		const page = globalThis.document;
+		/** Stores the ride when the app goes to the background, because the phone may close it. */
 		const onHidden = () => {
 			if (page?.visibilityState === 'hidden') void checkpoints.flush();
 		};
@@ -419,10 +436,10 @@ export async function beginActivity(
 			cleanup.push(
 				// Never blend a simulator left open in Settings with real sensor data.
 				// Outdoor sessions accept independent sensors, not trainer telemetry.
-				bus.on('SensorSample', ({ sample, protocol }) => {
+				bus.on('SensorSample', ({ id, sample, protocol }) => {
 					if (protocol === 'simulator') return;
 					if (outdoor && !['rscs', 'cscs', 'cps', 'hrs'].includes(protocol)) return;
-					active.receive(sample);
+					active.receive(sample, { id, trainer: TRAINERS.includes(protocol) });
 				})
 			);
 		}
@@ -451,6 +468,8 @@ export async function beginActivity(
 				// Per-fix batches keep the newest processed point within riding's 2 s GPS
 				// freshness window, so grade and auto-pause reach every tick.
 				batchSize: 1,
+				// Coarse phone positions make the distance, speed and climbing of a ride wrong.
+				highAccuracy: true,
 				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),
@@ -528,6 +547,23 @@ export async function beginActivity(
 			workout: WorkoutRecord | undefined;
 			course: Readonly<{ source: CourseSource; name: string }> | undefined;
 		} | null = null;
+		/** Goes on after a pause, GPS first. */
+		const proceed = async (): Promise<Result<void>> => {
+			if (!paused) return ok(undefined);
+			if (tracking && held) {
+				const resumed = await tracking.resume();
+				if (!resumed.ok) return resumed;
+				held = false;
+			}
+			// Reset every clock that measures since its own last tick while still paused,
+			// so the next tick counts only the time since the resume.
+			workout?.tick(null);
+			course?.tick(null);
+			shifting?.tick(null);
+			workout?.pause(false);
+			paused = false;
+			return ok(undefined);
+		};
 		/**
 		 * Freeze capture and compute once. The finish screen reads the review; save() stores
 		 * the same computed result, so the saved track and observations cannot drift and
@@ -537,15 +573,15 @@ export async function beginActivity(
 			if (frozen) return ok(frozen.review);
 			// A held session flushes the fix buffer and stops the watch before the
 			// atomic save, so the last fixes are not lost and no paused row is stored.
-			if (tracking) {
+			if (tracking && !held) {
 				const flushed = await tracking.hold();
 				if (!flushed.ok) return flushed;
 				held = true;
 			}
-			stop();
-			workout?.stop();
-			course?.stop();
-			shifting?.stop();
+			// Hold the recording rather than end it: when the analysis fails, the rider can go on.
+			const wasPaused = paused;
+			paused = true;
+			workout?.pause(true);
 			// The recovery copy gets the last seconds too, in case this save fails and the tab dies.
 			await checkpoints.flush();
 			const computed = await analyze({
@@ -554,7 +590,15 @@ export async function beginActivity(
 				samples: active.samples,
 				thresholds: withoutBlanks(thresholds)
 			});
-			if (!computed.ok) return computed;
+			if (!computed.ok) {
+				if (wasPaused) return computed;
+				const resumed = await proceed();
+				return resumed.ok ? computed : err(`${computed.error} ${resumed.error}`);
+			}
+			stop();
+			workout?.stop();
+			course?.stop();
+			shifting?.stop();
 			// Pad or trim so the targets line up with the samples analysis keeps.
 			const aligned = active.samples.map((_, index) => targets[index] ?? null);
 			const alignedSteps = active.samples.map((_, index) => steps[index] ?? null);
@@ -588,7 +632,8 @@ export async function beginActivity(
 				figures: {
 					seconds: active.samples.length,
 					normalizedPower: normalizedPower(
-						active.samples.map((sample) => ({ at: sample.at, value: sample.power }))
+						// The one-second grid the activity page uses, so both show the same number.
+						everySecond(active.samples).map(({ at, power }) => ({ at, value: power }))
 					),
 					averagePower: computed.value.summary?.avgPower ?? null,
 					load: computed.value.tss,
@@ -638,22 +683,7 @@ export async function beginActivity(
 				await checkpoints.flush();
 				return ok(undefined);
 			},
-			proceed: async () => {
-				if (!paused) return ok(undefined);
-				if (tracking && held) {
-					const resumed = await tracking.resume();
-					if (!resumed.ok) return resumed;
-					held = false;
-				}
-				// Reset every clock that measures since its own last tick while still paused,
-				// so the next tick counts only the time since the resume.
-				workout?.tick(null);
-				course?.tick(null);
-				shifting?.tick(null);
-				workout?.pause(false);
-				paused = false;
-				return ok(undefined);
-			},
+			proceed,
 			/** Check session eligibility before dispatching to a simulator or a capable live device. */
 			control: (mode, value) =>
 				active.control(mode, value, async (key, amount) => {

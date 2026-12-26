@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the list on the page of an activity: climbs, intervals, or equal distances or times.
+ */
+
 import { formatDate } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
 import { stepRoles } from '../../../riding/application/queries/workout-steps';
@@ -18,15 +22,21 @@ export type RowDelta = Readonly<{ text: string; better: boolean | null; at: numb
 
 /** One climb, interval or stretch: a named part of the activity that a tap selects. */
 export type SheetRow = Readonly<{
+	/** The unique name of the row. */
 	id: string;
+	/** The name on screen. */
 	name: string;
+	/** A few words under the name; null when there are none. */
 	sub: string | null;
+	/** What the row is: a climb, a hard or easy step, or a piece of road. */
 	kind: 'climb' | 'work' | 'easy' | 'road';
 	/** Null when the ride did not keep when it happened: the row then cannot select anything. */
 	span: TimeSpan | null;
+	/** How long it took, in seconds; null when unknown. */
 	seconds: number | null;
 	/** The main channel's average over the row. */
 	value: number | null;
+	/** The comparison with last time; null when there is none. */
 	delta: RowDelta | null;
 }>;
 
@@ -49,6 +59,7 @@ export function averageOf(
 	return summary.avgSpeed;
 }
 
+/** A difference in time with a plus or minus sign. */
 const minus = (seconds: number) => `${seconds < 0 ? '−' : '+'}${formatClock(Math.abs(seconds))}`;
 
 /** One date for the whole column when every row compares with the same day. */
@@ -155,6 +166,7 @@ export function timeRows(
 	};
 }
 
+/** The lengths of time to choose from, in seconds. */
 const SPLIT_SECONDS = [60, 300, 600, 900, 1800, 3600];
 
 /** Equal windows of the session clock, at most `rows` of them where the lengths allow it. */
@@ -180,10 +192,15 @@ export function lapSpans(laps: readonly WorkoutLap[], runs: Timeline['laps']): (
 /** The workout's steps as ridden, beside the same step last time; more power is better. */
 export function intervalRows(
 	workout: Readonly<{
+		/** The steps as they were ridden. */
 		laps: readonly WorkoutLap[];
+		/** The steps of the workout; null when it no longer exists. */
 		steps: readonly RunStep[] | null;
+		/** The averages of each step; null when they were not kept. */
 		stats: readonly (LapStats | null)[] | null;
+		/** The FTP of the ride, in watts; null when unknown. */
 		ftp: number | null;
+		/** The last ride of the same workout; null when there is none. */
 		previous: (PreviousLaps & Readonly<{ recordedAt: number }>) | null;
 	}>,
 	runs: Timeline['laps']

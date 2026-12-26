@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The app's menu: which pages exist, how they are grouped, and which one is on screen.
+ */
 
 /** Every page the navigation links to, under the name and icon it has everywhere. */
 export const PAGES = {
@@ -16,6 +19,7 @@ export const PAGES = {
 	settings: { href: '/settings', label: 'Settings' },
 	privacy: { href: '/privacy', label: 'Privacy' }
 } as const;
+/** The short name of a page in the menu. */
 export type PageId = keyof typeof PAGES;
 
 /**
@@ -42,6 +46,7 @@ const BELONGS: Partial<Record<PageId, readonly string[]>> = {
 	activities: ['/activity', '/tracks'],
 	climbs: ['/named-climbs']
 };
+/** Whether an address is this page or lies under it. */
 const within = (pathname: string, href: string) =>
 	pathname === href || pathname.startsWith(`${href}/`);
 

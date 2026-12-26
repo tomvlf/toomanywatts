@@ -15,7 +15,9 @@
 		keep = false,
 		children
 	}: {
+		/** The panel's own name, as it stands in the address. */
 		id: string;
+		/** Its heading. */
 		title: string;
 		/** The id of the open panel, or an empty string. */
 		current: string;
@@ -23,10 +25,13 @@
 		onclose: () => void;
 		/** Keep the controls alive after closing, for work that goes on without the panel. */
 		keep?: boolean;
+		/** What is in it. */
 		children: Snippet;
 	} = $props();
 
+	/** Whether this is the open panel. */
 	const open = $derived(current === id);
+	/** Whether it was open before. */
 	let opened = $state(false);
 
 	$effect(() => {

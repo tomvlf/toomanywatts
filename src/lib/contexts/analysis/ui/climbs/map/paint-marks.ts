@@ -1,20 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws the climbs on the map: a dot, the road, and the name when there is room.
+ */
+
 import type { AtlasArea, AtlasClimb, AtlasGround } from '../../../application/dto';
 import type { MapSize, MapView } from '../../map/viewport';
 import { areaNames, labelRoom, NAMES_SCALE, onScreen, placeMarks, type Mark } from './marks';
 import { nameOf } from './words';
 
+/** The colors of the climbs. */
 export type MarkColours = Readonly<{
+	/** A climb the athlete rode. */
 	ridden: string;
+	/** A climb the athlete did not ride yet. */
 	open: string;
+	/** The land. */
 	land: string;
+	/** The edge around words, so they can be read on the map. */
 	halo: string;
+	/** The words. */
 	ink: string;
+	/** The names of towns. */
 	town: string;
 }>;
 
+/** From here on the map shows the names of towns. */
 const TOWNS_SCALE = 40_000;
+/** The radius of a dot, in pixels. */
 const DOT = 7;
+/** The radius of a small dot, in pixels. */
 const SPECK = 2.5;
 
 /** One dot or speck, drawn once and stamped for every climb. */
@@ -74,6 +88,7 @@ export function marksPainter(
 		const at = onScreen(view, size);
 		const marks = placeMarks(climbs, view, size, chosen);
 
+		/** Follows the road of one climb. */
 		const trace = ({ climb: { road } }: Mark) => {
 			let [px, py] = [at.x(road[0]), at.y(road[1])];
 			pen.moveTo(px, py);
@@ -85,6 +100,7 @@ export function marksPainter(
 				[px, py] = [x, y];
 			}
 		};
+		/** Draws a group of roads in one colour, with a light edge. */
 		const roads = (list: readonly Mark[], color: string, width: number, halo: number) => {
 			if (!list.length) return;
 			pen.beginPath();
@@ -97,7 +113,9 @@ export function marksPainter(
 			pen.stroke();
 		};
 		const drawn = marks.filter(({ road, climb }) => road && climb.id !== chosen);
+		/** True when the athlete has ridden this climb. */
 		const isRidden = ({ climb }: Mark) => climb.rides > 0;
+		/** Draws the mark at the top of one climb. */
 		const put = ({ climb, full, x, y }: Mark) => {
 			const picked = climb.id === chosen;
 			const kind = isRidden({ climb } as Mark)
@@ -137,6 +155,7 @@ export function marksPainter(
 			if (width === undefined) widths.set(key, (width = pen.measureText(text).width));
 			return width;
 		}, size);
+		/** Writes a name next to a mark, if there is room. */
 		const word = (text: string, x: number, y: number, gap: number, ink: string) => {
 			const label = room.beside(text, x, y, gap, edge);
 			if (!label) return;

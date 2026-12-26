@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Made-up GPS tracks for the tests of climbs and maps.
+ */
+
 import type { TerrainPoint } from '../climbs';
 
 /** Metres per degree of latitude (or of longitude at the equator) for the mean earth radius. */

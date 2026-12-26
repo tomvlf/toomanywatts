@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "is the chat connected?".
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { AiConnection } from '../../domain/model';
 import type { AiKeyStore } from '../../domain/ports';

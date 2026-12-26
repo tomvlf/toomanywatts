@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps the heatmaps up to date.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
@@ -24,10 +28,15 @@ export const heatmapsPrepared = (sports: readonly SportId[]): boolean =>
  * ones are kept current the same way whenever any GPS sport has tracks.
  */
 export function RefreshHeatmaps(deps: {
+	/** Reads all saved lines. */
 	readTracks: () => Promise<readonly TrackLines[]>;
+	/** Tells when each ride began. */
 	trackStarts: TrackStartReader;
+	/** Where the maps are kept. */
 	overviews: HeatmapOverviewRepository;
+	/** Does the calculations. */
 	computeOverview: HeatmapOverviewCompute;
+	/** The current time. */
 	clock: ClockPort;
 }) {
 	return async (): Promise<Result<HeatmapRefresh>> => {

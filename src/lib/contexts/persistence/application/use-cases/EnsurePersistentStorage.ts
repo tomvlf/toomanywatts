@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Asks the browser not to throw the training data away when the device runs out of room.
+ */
+
 import { ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { PersistRequestLog, StorageQuotaPort } from '../../domain/ports';
 

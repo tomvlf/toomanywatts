@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Opens the browser's own database and brings its layout up to date. When a new version of the app
+ * needs another layout, small steps ("migrations") are applied in order, after a recovery copy was
+ * made. Everything stays on this device.
+ */
+
 import {
 	openDB,
 	unwrap,
@@ -19,9 +25,9 @@ import type {
 } from '../../analysis/domain/ports';
 import type {
 	AthleteNamedClimb,
+	ClimbWish,
 	StoredClimb,
-	StoredNamedClimbAttempt,
-	StoredSegment
+	StoredNamedClimbAttempt
 } from '../../analysis/domain/ports';
 import type {
 	AnalysisJob,
@@ -48,58 +54,97 @@ import { abortTransaction, storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot } from './snapshot-data';
 import type { Reader } from '$lib/shared-kernel/types';
 
+/** One row and the name it is found by. */
 type Row<T extends { id: string } = { id: string }> = { key: string; value: T };
 // Derive foreign row shapes from public readers rather than duplicating their domain models.
 type RepositoryRow<T extends Reader<{ id: string }>> = Row<Awaited<ReturnType<T['list']>>[number]>;
 /** Typed view of the shared database, including the old log needed only during upgrade. */
 export interface Schema extends DBSchema {
+	/** The list of changes that very early versions kept. */
 	migrations: { key: string; value: string };
+	/** The athlete's own workouts. */
 	'workouts.items': Row<Workout>;
+	/** The rides recorded with this app. */
 	'riding.sessions': Row<{ id: string; sport?: string; recordingId?: string }> & {
+		/** Ways to find a ride: by its activity or by the workout it followed. */
 		indexes: { recordingId: string; workoutId: string };
 	};
 	/** Slices of rides still recording; local only, never backed up. */
 	'riding.checkpoints': Row<RideCheckpoint<Observation, TrackPoint>>;
+	/** The training plan. */
 	'coaching.plan': {
+		/** The unique name of the plan. */
 		key: string;
+		/** The plan itself. */
 		value: PlanDto;
+		/** Finds the newest plan. */
 		indexes: { generatedAt: number };
 	};
+	/** Why the coach did what it did. */
 	'coaching.audit': {
+		/** The unique name of the entry. */
 		key: string;
+		/** The entry itself. */
 		value: AuditEntry;
+		/** Finds everything about one plan. */
 		indexes: { planId: string };
 	};
+	/** The activities, without their readings of every second. */
 	'analysis.recordings': RepositoryRow<RecordingRepository>;
+	/** Morning answers on sleep, fatigue, stress and soreness. */
 	'analysis.wellness': RepositoryRow<WellnessRepository>;
+	/** Resting heart rate, heart rate variability and sleep. */
 	'analysis.morning': RepositoryRow<MorningReadingRepository>;
+	/** From which day on all activities are here. */
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
+	/** The climbs found in the athlete's rides. */
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
-	'analysis.segments': Row<StoredSegment>;
+	/** Of earlier versions: `analysis-018` removes it, older migrations still empty it. */
+	'analysis.segments': Row<{ id: string }>;
 	/** Of earlier versions: only emptied, see `oldHeatmaps`. */
 	'analysis.heatmap': Row<{ id: string }>;
+	/** Roads prepared for an older heatmap; only emptied now. */
 	'analysis.heatmapLines': Row<{ id: string }>;
+	/** The heatmap as it is drawn. */
 	'analysis.heatmapMaps': Row<StoredHeatmapOverview | StoredHeatmapDetail>;
+	/** The athlete's rides over well-known climbs. */
 	'analysis.namedAttempts': Row<StoredNamedClimbAttempt> & {
+		/** Ways to find them: by ride or by climb. */
 		indexes: { trackId: string; namedClimbId: string };
 	};
+	/** The climbs the athlete gave a name. */
 	'analysis.athleteClimbs': Row<AthleteNamedClimb>;
+	/** Climbs on the athlete's list, by catalog climb ID. */
+	'analysis.wishes': Row<ClimbWish>;
+	/** The threshold power, pace and heart rate over time. */
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
+	/** What still has to be analysed. */
 	'analysis.jobs': Row<AnalysisJob> & { indexes: { state: string } };
 	/** Small copies of what pages list, see `digests.ts`. */
 	'analysis.digests': Row<MonthDigest | ClimbDigest>;
+	/** The readings of every second. */
 	'analysis.samples': Row<RecordingSamples>;
+	/** The GPS tracks. */
 	'outdoor.tracks': Row<StoredTrack> & { indexes: { identity: [number, string] } };
+	/** The planned routes. */
 	'outdoor.routes': Row<StoredRoute>;
+	/** The conversations with the AI coach. */
 	'ai-chat.conversations': RepositoryRow<Reader<Conversation>>;
+	/** The recovery copies. */
 	'persistence.snapshots': { key: string; value: Snapshot } & { indexes: { at: string } };
+	/** The changes made to this layout. */
 	'persistence.migrations': { key: string; value: MigrationRecord };
+	/** The known devices. */
 	'devices.saved': Row;
+	/** Workouts saved for later: the ID of the workout and when it was saved. */
+	'workouts.saved': Row<{ id: string; savedAt: number }>;
 }
 
 // Migrations predating explicit version declarations belong to the v8 baseline.
 const legacyVersion = 8;
+/** One step that changes the layout. */
 type Migration = {
+	/** The version of the database the step belongs to. */
 	version?: number;
 	/**
 	 * True when the migration only adds empty stores or indexes and touches no existing row.
@@ -136,7 +181,9 @@ export function upgradeNeedsCheckpoint(from: number): boolean {
 		migrations.some((migration) => migration.version > from && !migration.skipsCheckpoint)
 	);
 }
+/** A change of the layout that either succeeds as a whole or leaves everything as it was. */
 type Upgrade = IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>;
+/** The name of the database. */
 const databaseName = 'tmw';
 
 /**
@@ -243,6 +290,7 @@ export async function openTrainingDB(clock: Clock = { now: Date.now }, capture =
 	}
 }
 
+/** Who wants to hear that an update waits for another tab. */
 const blockedListeners = new Set<() => void>();
 /**
  * Hear when this tab's storage upgrade waits for another tab to close its connection. The
@@ -255,13 +303,16 @@ export function onUpgradeBlocked(listener: () => void): () => void {
 
 /** This tab's one connection, opened on first use and reopened after another tab closed it. */
 type SharedConnection = { db?: IDBPDatabase<Schema>; ready: Promise<IDBPDatabase<Schema>> };
+/** This tab's connection; undefined until it is needed. */
 let shared: SharedConnection | undefined;
+/** Drop this tab's connection, because it closed or another tab wants to change the database. */
 function forgetShared(db: IDBPDatabase<Schema>) {
 	if (shared?.db !== db) return;
 	shared = undefined;
 	// Another tab may be replacing or deleting the database.
 	announceWrite(null);
 }
+/** This tab's connection, opened when nobody did so before. */
 function sharedTrainingDB(): Promise<IDBPDatabase<Schema>> {
 	if (!shared) {
 		const entry: SharedConnection = {

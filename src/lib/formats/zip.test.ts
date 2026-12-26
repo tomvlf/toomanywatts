@@ -54,6 +54,39 @@ describe('bounded ZIP codec', () => {
 		expect(openZip(bytes.slice(0, 40)).ok).toBe(false);
 	});
 
+	it('reads a few files out of a huge archive in parts, whatever else is in it', () => {
+		// 9,000 photos and one video of 4 GB, as a long Strava history has them.
+		const files: Record<string, Uint8Array> = { 'activities.csv': strToU8('Filename\n') };
+		for (let i = 0; i < 9000; i++) files[`media/${i}.jpg`] = strToU8('photo');
+		files['media/ride.mp4'] = strToU8('video'.repeat(1000));
+		files['activities/1.gpx'] = strToU8('<gpx/>');
+		const bytes = zipSync(files, { level: 0 });
+		const view = new DataView(bytes.buffer);
+		const name = strFromU8(bytes, true).lastIndexOf('media/ride.mp4');
+		view.setUint32(name - 46 + 24, 0xf0000000, true);
+
+		const parts: number[] = [];
+		const archive = openZip({
+			size: bytes.length,
+			read(start, end) {
+				parts.push(end - start);
+				return bytes.slice(start, end);
+			}
+		});
+		if (!archive.ok) throw new Error(archive.error);
+		const opening = parts.length;
+		expect(archive.value.read('activities/1.gpx')).toEqual({ ok: true, value: strToU8('<gpx/>') });
+		// The end and the directory, then one header and one file: nothing is read twice.
+		expect(opening).toBe(2);
+		expect(parts.length).toBe(4);
+		expect(parts.at(-1)).toBeLessThan(100);
+		// Only the oversized file itself is refused.
+		expect(archive.value.read('media/ride.mp4')).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('expansion limit')
+		});
+	});
+
 	it('accepts data descriptors from a streaming ZIP producer', () => {
 		const chunks: Uint8Array[] = [];
 		const zip = new Zip((error, chunk) => {

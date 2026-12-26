@@ -9,7 +9,8 @@ import {
 	scriptedIntervalsGateway,
 	type ActivityImporter,
 	type ConnectionStore,
-	type ImportStateStore
+	type ImportStateStore,
+	type ItemResult
 } from '../../domain/ports';
 import type { ImportState, RemoteActivity } from '../../domain/history';
 import { ImportHistory, type ImportProgress } from './ImportHistory';
@@ -32,7 +33,7 @@ const file = ok(new Uint8Array([1]));
 function setup(
 	options: {
 		activities?: Result<readonly RemoteActivity[]>;
-		files?: Record<string, Result<Uint8Array<ArrayBuffer>>>;
+		files?: Record<string, ItemResult<Uint8Array<ArrayBuffer>>>;
 		state?: ImportStateStore;
 		store?: ConnectionStore;
 		importer?: ActivityImporter;
@@ -164,6 +165,60 @@ describe('ImportHistory', () => {
 		const resumed = await second.run({ from: '2026-12-01' });
 		expect(second.calls.fitFile).toEqual(['b']);
 		expect(resumed).toMatchObject({ ok: true, value: { imported: 1, complete: true } });
+	});
+
+	it('passes over an activity whose file Intervals.icu cannot deliver', async () => {
+		const { run, state } = setup({
+			activities: ok([ride('gone', '2026-12-01'), ride('b', '2026-12-02')]),
+			files: { gone: { ok: false, error: 'Unknown activity.', scope: 'activity' }, b: file }
+		});
+		expect(await run({ from: '2026-12-01' })).toMatchObject({
+			ok: true,
+			value: {
+				imported: 1,
+				failed: 1,
+				complete: true,
+				reasons: ['Ride gone (2026-12-01): Unknown activity.']
+			}
+		});
+		expect(state.read()).toMatchObject(ok({ seen: ['gone', 'b'] }));
+	});
+
+	it('stops at a server error, and passes the activity over when it fails again', async () => {
+		const activities = ok([ride('a', '2026-12-01'), ride('b', '2026-12-02')]);
+		const files = { a: { ok: false, error: 'HTTP 500', scope: 'server' } as const, b: file };
+		const state = memoryImportState();
+		expect(await setup({ activities, files, state }).run({ from: '2026-12-01' })).toMatchObject(
+			ok({ imported: 0, stopped: { why: 'failure', message: 'HTTP 500' } })
+		);
+		expect(await setup({ activities, files, state }).run({ from: '2026-12-01' })).toMatchObject(
+			ok({ imported: 1, failed: 1, complete: true })
+		);
+	});
+
+	it('tries an activity again that could not be stored', async () => {
+		const activities = ok([ride('a', '2026-12-01')]);
+		const state = memoryImportState();
+		const full: ActivityImporter = {
+			finish: async () => {},
+			importFile: async () =>
+				ok({
+					imported: 0,
+					duplicates: 0,
+					skipped: 0,
+					failed: 1,
+					unsaved: 1,
+					reasons: ['Storage is full.']
+				})
+		};
+		expect(
+			await setup({ activities, files: { a: file }, state, importer: full }).run({
+				from: '2026-12-01'
+			})
+		).toMatchObject(ok({ stopped: { why: 'failure', message: 'Storage is full.' } }));
+		expect(
+			await setup({ activities, files: { a: file }, state }).run({ from: '2026-12-01' })
+		).toMatchObject(ok({ imported: 1, complete: true }));
 	});
 
 	it('after finishing, rechecks the last week only', async () => {

@@ -5,17 +5,21 @@
 	// close it, and the browser returns focus to where it came from.
 	import { onMount, type Snippet } from 'svelte';
 
+	/** What the page gives this component. */
 	let {
 		title,
 		open = $bindable(false),
 		large = false,
 		night = false,
 		inAddress = false,
+		pull = false,
 		first,
 		onclose,
 		children
 	}: {
+		/** The heading. */
 		title: string;
+		/** Whether it is open. */
 		open?: boolean;
 		/** Room for tables and search results: the whole phone, most of a wide screen. */
 		large?: boolean;
@@ -23,14 +27,19 @@
 		night?: boolean;
 		/** The page's address opens it, so the router closes it on Back (ui/back.ts). */
 		inAddress?: boolean;
+		/** On a phone, pulling it down from its top closes it too. Not for a sheet with a form. */
+		pull?: boolean;
 		/** What takes the focus on opening instead of the title. */
 		first?: () => HTMLElement | undefined;
 		/** Called after it closed. */
 		onclose?: () => void;
+		/** What is in it. */
 		children: Snippet;
 	} = $props();
 
+	/** The panel on screen. */
 	let dialog = $state<HTMLDialogElement>();
+	/** Its heading on screen. */
 	let heading = $state<HTMLElement>();
 
 	$effect(() => {
@@ -52,6 +61,36 @@
 	}
 	/** A drag that starts inside, such as selecting a value, never closes the sheet. */
 	let pressedBeside = false;
+
+	/** Pulled down further than this, the sheet closes; less springs back. */
+	const PULL_PX = 110;
+	/** Where the finger came down, while the sheet stood at its top as a panel from below. */
+	let grabbed: { x: number; y: number } | null = null;
+	/** How far it is pulled down now, in pixels. */
+	let pulled = $state(0);
+	/** Remember where the finger came down, if the panel may be pulled from there. */
+	function grab({ touches }: TouchEvent) {
+		const free = pull && touches.length === 1 && dialog!.scrollTop <= 0;
+		grabbed =
+			free && !matchMedia('(min-width: 900px)').matches
+				? { x: touches[0].clientX, y: touches[0].clientY }
+				: null;
+	}
+	/** Move the panel along with the finger. */
+	function drag({ touches }: TouchEvent) {
+		if (!grabbed) return;
+		const down = touches[0].clientY - grabbed.y;
+		// A second finger or a sideways swipe is something else.
+		if (touches.length > 1 || (!pulled && Math.abs(touches[0].clientX - grabbed.x) > down))
+			pulled = 0;
+		else pulled = Math.max(0, down);
+	}
+	/** Close it when it was pulled far enough; otherwise it springs back. */
+	function release() {
+		if (pulled > PULL_PX) open = false;
+		grabbed = null;
+		pulled = 0;
+	}
 </script>
 
 <dialog
@@ -59,8 +98,17 @@
 	class="sheet"
 	class:large
 	class:night
+	class:pulled={pulled > 0}
+	style:translate={pulled > 0 ? `0 ${pulled}px` : null}
 	data-in-address={inAddress || undefined}
 	aria-label={title}
+	ontouchstart={grab}
+	ontouchmove={drag}
+	ontouchend={release}
+	ontouchcancel={() => {
+		grabbed = null;
+		pulled = 0;
+	}}
 	onpointerdown={(event) => (pressedBeside = beside(event))}
 	onclick={(event) => {
 		if (pressedBeside && beside(event)) open = false;
@@ -210,6 +258,10 @@
 		}
 		.sheet[open] {
 			translate: 0 0;
+		}
+		/* Under the finger, without delay. */
+		.sheet.pulled {
+			transition: none;
 		}
 		.sheet[open]::backdrop {
 			opacity: 1;

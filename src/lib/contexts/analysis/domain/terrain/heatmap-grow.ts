@@ -31,9 +31,13 @@ export type GrowColours = Readonly<{ heat: readonly Rgb[]; fresh: Rgb }>;
 export type GrowFrame = Readonly<{
 	/** World square coordinates of the top left corner. */
 	left: number;
+	/** The same for the top edge. */
 	top: number;
+	/** How wide the whole world would be, in pixels. */
 	scale: number;
+	/** The width of the picture, in pixels. */
 	width: number;
+	/** The height of the picture, in pixels. */
 	height: number;
 	/** Picture pixels per CSS pixel; lines keep their width on the screen. */
 	density: number;
@@ -49,9 +53,11 @@ const MOST = 63;
 const WIDE = 10;
 /** A line in CSS pixels; street by street it grows to the width of a road, in metres. */
 const LINE_PX = 1.4;
+/** The width of a real road, in metres. */
 const ROAD_M = 6;
 /** New road is this much wider, in CSS pixels. */
 const FRESH_PX = 1.2;
+/** The distance around the world at its widest, in metres. */
 const EQUATOR_M = 40_030_229;
 
 /** Opaque RGBA as one little-endian number, how ImageData lies in memory. */
@@ -64,6 +70,7 @@ function palette(heat: readonly Rgb[]): Uint32Array {
 		const t = (Math.log(passes) / Math.log(MOST)) * (heat.length - 1);
 		const at = Math.min(Math.floor(t), Math.max(0, heat.length - 2));
 		const [a, b] = [heat[at], heat[Math.min(at + 1, heat.length - 1)]];
+		/** Mixes the red, green or blue of two neighbouring colours. */
 		const mix = (i: 0 | 1 | 2) => Math.round(a[i] + (b[i] - a[i]) * (t - at));
 		colours[passes] = pack([mix(0), mix(1), mix(2)]);
 	}
@@ -72,13 +79,19 @@ function palette(heat: readonly Rgb[]): Uint32Array {
 
 /** Roads that are drawn in the same way: the whole overview, or one piece of street detail. */
 type Source = Readonly<{
+	/** The points of all lines, x and y in turn. */
 	coords: Int32Array | Uint16Array;
+	/** Where each line begins. */
 	starts: Uint32Array;
+	/** Which lines are new road. */
 	fresh: Uint8Array;
+	/** How many lines there are up to each month. */
 	ends: Uint32Array;
 	/** World square per step of a coordinate, and where they count from. */
 	step: number;
+	/** The left edge of the roads. */
 	x: number;
+	/** The top edge of the roads. */
 	y: number;
 }>;
 /** The part of the picture one source fills, in pixels; the right and bottom edge are outside. */
@@ -109,6 +122,7 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 		if (scale / density < DETAIL_SCALE)
 			return [{ source: overview, clip: { x0: 0, y0: 0, x1: width, y1: height } }];
 		const box = { west: left, north: top, east: left + width / scale, south: top + height / scale };
+		/** The pixel at a place on the map, kept within the picture. */
 		const pixel = (at: number, from: number, size: number) =>
 			Math.min(size, Math.max(0, Math.floor((at - from) * scale)));
 		return piecesIn(box)
@@ -238,6 +252,10 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 			const count = passes[at];
 			pixels[at] = freshBy[at] > known ? teal : count ? heat[count > MOST ? MOST : count] : 0;
 		}
+		/**
+		 * True for a road ridden only a few times and not new; a busier road may be drawn wider over
+		 * it.
+		 */
 		const isQuiet = (at: number) => passes[at] < WIDE && freshBy[at] <= known;
 		for (let at = 0; at < size; at++) {
 			if (passes[at] < WIDE || freshBy[at] > known) continue;
@@ -258,6 +276,7 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 			details.set(piece, { ...lines, step, ...pieceCorner(piece) });
 			last = null;
 		},
+		/** Draws one picture of the map. */
 		draw(frame: GrowFrame): Uint8ClampedArray<ArrayBuffer> {
 			const size = frame.width * frame.height;
 			const sameView =
@@ -304,9 +323,13 @@ export const detailTransfers = (detail: HeatmapDetail): ArrayBuffer[] =>
  * frames, which get one reply each.
  */
 export type GrowRequest =
+	/** Here are the roads to draw. */
 	| Readonly<{ kind: 'roads'; roads: GrowRoads; colours: GrowColours }>
+	/** Here is more detail for one piece. */
 	| Readonly<{ kind: 'detail'; detail: HeatmapDetail }>
+	/** Draw this part of the map. */
 	| Readonly<{ kind: 'frame'; id: number; frame: GrowFrame }>;
+/** The finished picture, with the number of its question. */
 export type GrowReply = Readonly<{ id: number; picture: Result<ImageBitmap> }>;
 
 /** Draws roads off the main thread. */

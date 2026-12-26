@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { getClimb, getClimbAttempts, getClimbs, getRideClimbs, readClimbs } from './climbs';
-import { readSegmentHistory, readSegments } from './segments';
 import { exportClimbsCsv } from './export-climbs-csv';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
 	memoryNamedClimbAttemptRepository,
-	memorySegmentRepository,
 	type AthleteNamedClimb,
 	type StoredNamedClimbAttempt
 } from '../../domain/ports';
@@ -40,37 +38,6 @@ it('reads stored climbs, narrowed to one track when asked', async () => {
 	const read = readClimbs(repo);
 	expect(await read()).toMatchObject({ ok: true, value: [{ id: 'a' }, { id: 'b' }] });
 	expect(await read({ trackId: 'track-2' })).toMatchObject({ ok: true, value: [{ id: 'b' }] });
-});
-
-it('summarizes segments by ridden count and keeps only the fastest efforts', async () => {
-	const repo = memorySegmentRepository([
-		{
-			id: 'seg-1',
-			points: [{ lat: 0, lng: 0 }],
-			lengthM: 1000,
-			rides: [
-				{ trackId: 't1', startedAt: 30, elapsedMs: 900 },
-				{ trackId: 't2', startedAt: 20, elapsedMs: 500 },
-				{ trackId: 't3', startedAt: 10, elapsedMs: 700 },
-				{ trackId: 't4', startedAt: 40, elapsedMs: null }
-			]
-		},
-		{ id: 'seg-2', points: [], lengthM: 500, rides: [] }
-	]);
-	const summaries = await readSegments(repo)();
-	expect(summaries.ok && summaries.value.map((s) => [s.id, s.timesRidden])).toEqual([
-		['seg-1', 4],
-		['seg-2', 0]
-	]);
-	const seg1 = summaries.ok ? summaries.value[0] : undefined;
-	// The three fastest timed rides lead; the untimed ride never becomes a best effort.
-	expect(seg1?.bestEfforts.map((ride) => ride.trackId)).toEqual(['t2', 't3', 't1']);
-	const history = await readSegmentHistory(repo)('seg-1');
-	expect(history.ok && history.value.rides).toHaveLength(4);
-	expect(await readSegmentHistory(repo)('seg-none')).toEqual({
-		ok: false,
-		error: 'No segment with this ID.'
-	});
 });
 
 it('exports climbs as CSV text with a header row and empty cells for missing windows', async () => {
@@ -388,6 +355,52 @@ it('leaves an attempt without a saved track or dated recording undated, listed l
 		['climb-a', trackFixture('track-1').startedAt, null],
 		['climb-gone', null, null]
 	]);
+});
+
+it('shows no power or heart rate when the climb itself cannot be found in the ride', async () => {
+	const recordings = new MemoryRecordingRepository([
+		{
+			id: 'recording-1',
+			sport: 'ride',
+			trackId: 'track-gone',
+			recordedAt: 1000,
+			samples: [{ at: 1000, power: 250, cadence: 90, hr: 150, speedMps: 8, grade: null }]
+		}
+	]);
+	const attempts = await getClimbAttempts({
+		climbs: memoryClimbRepository([{ ...climb('climb-a', 'track-gone'), groupId: 'g' }]),
+		tracks: memoryTrackRepository([]),
+		recordings,
+		samples: memoryRecordingSamples(recordings)
+	})('climb-a');
+	expect(attempts).toMatchObject({
+		value: [{ avgPowerW: null, maxPowerW: null, avgSpeedMps: null, avgHrBpm: null }]
+	});
+});
+
+it('reads the newest 200 attempts of a climb done more often', async () => {
+	const count = 205;
+	const recordings = new MemoryRecordingRepository(
+		Array.from({ length: count }, (_, i) => ({
+			id: `recording-${i}`,
+			sport: 'ride',
+			trackId: `track-${i}`,
+			recordedAt: (i + 1) * 86_400_000,
+			samples: []
+		}))
+	);
+	const attempts = await getClimbAttempts({
+		climbs: memoryClimbRepository(
+			Array.from({ length: count }, (_, i) => ({ ...climb(`c${i}`, `track-${i}`), groupId: 'g' }))
+		),
+		tracks: memoryTrackRepository([]),
+		recordings,
+		samples: memoryRecordingSamples(recordings)
+	})('c0');
+	if (!attempts.ok) throw Error(attempts.error);
+	expect(attempts.value).toHaveLength(200);
+	expect(attempts.value[0].dateMs).toBe(count * 86_400_000);
+	expect(attempts.value.at(-1)!.dateMs).toBe(6 * 86_400_000);
 });
 
 describe('athlete-named climbs', () => {

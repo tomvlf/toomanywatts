@@ -14,17 +14,23 @@
 		chooseColorScheme,
 		apply = applyColorScheme
 	}: {
+		/** Reads the choice made earlier. */
 		readColorScheme: () => Result<ColorSchemeDto>;
+		/** Saves a new choice. */
 		chooseColorScheme: (choice: ColorSchemeChoice) => Result<ColorSchemeDto>;
+		/** Draws the app in the chosen colours. */
 		apply?: (choice: ColorSchemeChoice) => unknown;
 	} = $props();
 
 	// localStorage is synchronous, so the stored choice is read once while mounting.
 	// svelte-ignore state_referenced_locally
 	const found = readColorScheme();
+	/** The colours in use. */
 	let choice = $state<ColorSchemeChoice>(found.ok ? found.value.choice : 'system');
+	/** What went wrong, in words; empty when nothing did. */
 	let error = $state(found.ok ? '' : found.error);
 
+	/** Save the picked colours and show them at once. */
 	function choose(event: Event & { currentTarget: HTMLInputElement }) {
 		const chosen = chooseColorScheme(event.currentTarget.value as ColorSchemeChoice);
 		if (chosen.ok) {

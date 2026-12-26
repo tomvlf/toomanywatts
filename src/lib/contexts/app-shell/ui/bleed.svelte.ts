@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers whether the page may fill the whole screen, which the Coach page does.
+ */
 
 /**
  * Bleed state: while a plan shows on the Coach page, the page is full bleed — it fills the

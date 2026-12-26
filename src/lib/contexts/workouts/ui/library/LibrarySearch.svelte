@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The search panel of the library.
+-->
 <script lang="ts">
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { goto } from '$app/navigation';
@@ -21,8 +25,11 @@
 		copies,
 		sport
 	}: {
+		/** The workouts to search in. */
 		items: readonly LibraryWorkoutDto[];
+		/** For each copy, the workout it was copied from. */
 		copies: ReadonlyMap<string, string>;
+		/** The chosen sport. */
 		sport: SportId;
 	} = $props();
 
@@ -31,26 +38,40 @@
 		ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'],
 		run: ['easy', 'long run', 'intervals', 'under 40 min']
 	};
+	/** How many rows are added at a time; long lists make a phone slow. */
 	const PAGE = 24;
 
+	/** Whether the panel is open. */
 	let shown = $state(false);
+	/** The text field. */
 	let field: HTMLInputElement = $state()!;
+	/** What is typed. */
 	let typed = $state('');
+	/** How many portions of rows are shown. */
 	let pages = $state(1);
+	/** The workouts ridden lately. */
 	let recent = $state.raw<readonly RecentWorkout[]>([]);
 
+	/** The workouts of the chosen sport. */
 	const own = $derived(items.filter((item) => item.sport === sport));
+	/** Whether anything was typed. */
 	const asked = $derived(typed.trim() !== '');
+	/** What the search found. */
 	const result = $derived(searchLibrary(own, typed));
+	/** The rows on screen. */
 	const listed = $derived(result.hits.slice(0, pages * PAGE));
+	/** What is shown before anything is typed. */
 	const popular = $derived(popularWorkouts(own));
+	/** The workout that Enter opens. */
 	const first = $derived(asked ? result.hits[0] : (recent[0]?.item ?? popular[0]));
 
+	/** Search for this text and put the cursor back in the field. */
 	function ask(text: string) {
 		typed = text;
 		pages = 1;
 		field.focus();
 	}
+	/** Enter opens the first workout. */
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key !== 'Enter' || !first) return;
 		event.preventDefault();

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Things every part of the app shares: the message board, the clock, and whether a ride is going
+ * on.
+ */
+
 import { trackRepository } from '../contexts/outdoor/infrastructure/repositories/tracks.idb';
+import { ridesElsewhere } from '../contexts/riding/infrastructure/gateways/live-rides';
 import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { EventBus } from '../shared-kernel/events';
 import type { ClockPort } from '../shared-kernel/types';
@@ -36,8 +42,11 @@ export function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
 			throw error;
 		}));
 }
+/** Whether another tab of the app is recording a ride. */
+const elsewhere = ridesElsewhere();
+/** Whether this tab is recording a ride. */
 let riding = false;
 bus.on('RideStarted', () => (riding = true));
 bus.on('RideEnded', () => (riding = false));
-/** Set by the ride lifecycle, so integrations never send anything while a ride runs. */
-export const rideInProgress = () => riding;
+/** Whether a ride runs in this tab or another, so integrations and AI send nothing then. */
+export const rideInProgress = () => riding || elsewhere();

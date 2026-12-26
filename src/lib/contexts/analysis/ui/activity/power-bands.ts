@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns the time in each power zone into words.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { PowerBand, PowerBands } from '../../application/queries/activity-detail';
 

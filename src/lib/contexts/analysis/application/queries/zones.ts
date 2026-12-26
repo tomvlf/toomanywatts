@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the training zones that count now.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportDescriptor, type SportId } from '$lib/shared-kernel/sports';
 import type { ThresholdHistoryRepository } from '../../domain/ports';
@@ -24,10 +28,14 @@ export type ZoneSet = Readonly<{ threshold: number; zones: readonly TrainingZone
  * exist for the sport at all, so a page can tell "no threshold yet" from "no table".
  */
 export type SportZones = Readonly<{
+	/** The sport. */
 	sport: SportId;
 	tables: Readonly<Record<ZoneKind, boolean>>;
+	/** The heart rate zones; null without a threshold. */
 	heartRate: ZoneSet | null;
+	/** The power zones; null without a threshold. */
 	power: ZoneSet | null;
+	/** The pace zones; null without a threshold. */
 	pace: ZoneSet | null;
 }>;
 
@@ -37,6 +45,7 @@ export function zonesFor(descriptor: SportDescriptor, thresholds: Thresholds): S
 	const hr = thresholds.hr ?? null;
 	const ftp = unit === 'watts' ? (thresholds.ftp ?? null) : null;
 	const pace = unit === 'pace' ? (thresholds.paceSeconds ?? null) : null;
+	/** Zones with the limit they were worked out from; null when that limit is unknown. */
 	const set = (threshold: number | null, zones: (value: number) => TrainingZone[] | null) => {
 		const derived = threshold === null ? null : zones(threshold);
 		return threshold !== null && derived ? { threshold, zones: derived } : null;

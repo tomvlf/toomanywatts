@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Changes the colours on the page itself.
+ */
+
 import type { ColorScheme, ColorSchemeChoice } from '../application/dto';
 import { colorSchemeFor } from '../application/queries/color-scheme';
 
+/** The browser's answer to "does this device prefer dark?". */
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 /**

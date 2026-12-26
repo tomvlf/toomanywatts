@@ -23,13 +23,21 @@ honest per-entry reasons and a link to the imported
 activity history; nothing leaves the device.
 
 Home: five tiles that are each another page's own picture with that page's data: today (the
-Library's landscape for the effort), the week (Coach's strip), form (Athlete's bottle), the goal (its
+Library's landscape for the effort), the week (Coach's strip), form (the Time machine's Bottles
+tab), the goal (its
 poster) and the last activity (the activity page's route). `application/queries/home.ts` decides,
 purely, what they say; `ui/home/HomeTiles.svelte` is the grid only, and the route composes. Today
 follows the coach's card, so Home never offers a session the coach holds back. Home saves only
 the coach's check of the day for a goal plan, makes no request and draws no map tiles. Every tile fails alone: `--` in the tile, the cause above the
 grid, and an unreadable plan is never shown as a free day. Buttons pass what they carry to
 `/player`, `/library` and `/coach` in page state, never in the URL.
+
+Welcome page: `/welcome` (`static/welcome.html`, files in `static/welcome-assets`) tells a new
+visitor what the app is, without loading the app. It is plain HTML and CSS under the same CSP, not a
+route, and stays out of the precache. The build puts `scripts/first-visit.mjs` in the app's bootstrap,
+which sends the first visit to `/` there once (`tmw.welcome` in localStorage) and nobody who has
+anything of the app on the device. The service worker lets `/welcome` through to the network. The pictures are the
+app itself with sample data: `docs/welcome/README.md` says how to take them again.
 
 Basemap: maps draw on the offline grid unless the athlete turns on OpenStreetMap tiles in
 Settings, after the disclosure of what the tile host learns. The choice is a closed provider
@@ -91,7 +99,7 @@ writes static/licenses.txt from it with each full license text, and the service 
 that file so it opens offline. The build fails when a bundled package is not listed or a listed one
 no longer ships, and a test fails when licenses.txt is stale.
 
-- Events: PlatformChecked BackgroundTaskFailed
+- Events: BackgroundTaskFailed
 - Use cases (including planned): CheckPlatform RegisterPwa ChooseBasemap ChooseColorScheme
 - Queries: readBasemap readColorScheme readCredits
 - Ports: ClockPort BasemapPreferenceStore ColorSchemePreferenceStore TileCache
@@ -100,7 +108,7 @@ no longer ships, and a test fails when licenses.txt is stale.
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. Never hide the whole app for a missing capability; report unsupported Bluetooth or GPS at the action that needs it. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

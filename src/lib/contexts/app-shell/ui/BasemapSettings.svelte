@@ -11,17 +11,23 @@
 		readBasemap,
 		chooseBasemap
 	}: {
+		/** Reads the choice made earlier. */
 		readBasemap: () => Result<BasemapDto>;
+		/** Saves a new choice. */
 		chooseBasemap: (choice: BasemapChoice) => Promise<Result<BasemapDto>>;
 	} = $props();
 
 	// localStorage is synchronous, so the stored choice is read once while mounting.
 	// svelte-ignore state_referenced_locally
 	const found = readBasemap();
+	/** Whether map pictures are on. */
 	let on = $state(found.ok && found.value.tiles !== null);
+	/** What went wrong, in words; empty when nothing did. */
 	let error = $state(found.ok ? '' : found.error);
+	/** True while the choice is being saved. */
 	let saving = $state(false);
 
+	/** Save the switch's new position, then show what was really saved. */
 	async function toggle(event: Event & { currentTarget: HTMLInputElement }) {
 		const input = event.currentTarget;
 		saving = true;

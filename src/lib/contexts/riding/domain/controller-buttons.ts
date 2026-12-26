@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What each button on the handlebars means.
+ */
 
 /**
  * The OpenBikeControl standard button IDs riding acts on (openbikecontrol.org/protocol). A
@@ -20,24 +23,36 @@ export const CONTROLLER_BUTTON = {
 export type ControllerTargets = Readonly<{
 	/** The current gear and table size while virtual shifting runs, else null. */
 	shifting: Readonly<{ gear: number; gearCount: number }> | null;
+	/** Whether a road is being followed. */
 	course: boolean;
+	/** Whether a workout is being ridden. */
 	workout: boolean;
 }>;
 
 /** What one controller button does on the cockpit, as `controllerAction` maps it. */
 export type ControllerAction =
+	/** Change one gear: 1 is harder, -1 is easier. */
 	| Readonly<{ kind: 'shift'; by: 1 | -1 }>
+	/** Go to a certain gear. */
 	| Readonly<{ kind: 'gear'; index: number }>
+	/** Imitate more or less of the slope. */
 	| Readonly<{ kind: 'difficulty'; by: 1 | -1 }>
+	/** Make the workout harder or easier. */
 	| Readonly<{ kind: 'intensity'; by: 1 | -1 }>
+	/** Go to the next step. */
 	| Readonly<{ kind: 'skip' }>
+	/** Go back a step. */
 	| Readonly<{ kind: 'back' }>
+	/** Pause or continue the ride. */
 	| Readonly<{ kind: 'pause'; paused: boolean }>
 	/** The button means something, but nothing on the cockpit takes it; say so briefly. */
 	| Readonly<{ kind: 'unavailable'; notice: string }>;
 
+/** The message when a gear button is pressed without virtual gears. */
 const SHIFTING_OFF = 'No gears to shift: virtual shifting is off for this ride.';
+/** The message when a workout button is pressed without a workout. */
 const NO_WORKOUT = 'That button works during a workout.';
+/** The message when "harder" or "easier" has nothing to change. */
 const NO_TARGET = 'Harder and easier work on a course or during a workout.';
 
 /**

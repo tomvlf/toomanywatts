@@ -76,15 +76,21 @@
 		month: string | null;
 		/** The plan's own day; null until the first read. */
 		today: string | null;
+		/** The weeks of the shown month. */
 		weeks: readonly CalendarWeekView[];
 		/** The chosen day; null until the first read. */
 		chosen: string | null;
+		/** The goal of the plan; null without one. */
 		goal: { name: string; date: string } | null;
+		/** The unique name of the plan; null without one. */
 		planId: string | null;
 		/** Today is past the goal day: the page behaves as without a plan. */
 		planOver: boolean;
+		/** The session that can start now; null without one. */
 		start: { planId: string; sessionId: string } | null;
+		/** Whether the coach offers a session today. */
 		coachOffers: boolean;
+		/** What the coach says about today. */
 		note: CoachNote | null;
 		/** A plain alert: the coach's decision or the recorder could not be read. */
 		notice: string | null;
@@ -92,9 +98,11 @@
 		loadError: string | null;
 		/** No plan and nothing recorded at all: the empty state replaces the page. */
 		empty: boolean;
+		/** Whether Intervals.icu is connected. */
 		connected: boolean;
 		/** The Intervals.icu line, rendered under the grid or on the card; see 6.4. */
 		intervalsLine: Snippet;
+		/** Reads the name and the shape of a workout. */
 		workout: (
 			id: string
 		) => Promise<{ title: string | null; blocks: readonly EffortBlock[] | null }>;
@@ -112,36 +120,57 @@
 		glide: readonly string[];
 		/** Dragging planned bars; null when the page cannot change the plan. */
 		drag: DragHandlers | null;
+		/** Whether the Move sheet is open. */
 		moveOpen?: boolean;
+		/** The title of the Move sheet. */
 		moveTitle: string;
 		/** Null while the days are still read. */
 		moveDays: readonly MoveDayView[] | null;
+		/** Whether the Add sheet is open. */
 		addOpen?: boolean;
 		/** The free day the Add sheet adds to. */
 		addDay: string;
 		/** Null while the rows are still read. */
 		addRows: readonly QuickWorkout[] | null;
+		/** Called when a day is chosen. */
 		onpick: (day: string) => void;
+		/** Called when another month is asked for. */
 		onmonth: (month: string) => void;
+		/** Called to go back to today. */
 		ontoday: () => void;
+		/** Called to go to the day of the goal. */
 		ongoal: () => void;
+		/** Called to read the month again. */
 		onretry: () => void;
+		/** Called to start today's session. */
 		onstart: () => void;
+		/** Called to move a workout. */
 		onmove: (item: CalendarItem) => void;
+		/** Called to skip a workout. */
 		onskip: (item: CalendarItem) => void;
+		/** Called to put a skipped workout back. */
 		onrestore: (item: CalendarItem) => void;
+		/** Called to take away a workout the athlete added. */
 		onremove: (item: CalendarItem) => void;
+		/** Called to separate a ride from its planned session. */
 		onunlink: (item: CalendarItem) => void;
+		/** Called to add a workout. */
 		onadd: () => void;
+		/** Called with the day a workout moves to. */
 		onmoveto: (day: string) => void;
+		/** Called with the workout to add. */
 		onaddpick: (row: QuickWorkout) => void;
+		/** Called to undo the last change. */
 		onundo: () => void;
 		/** The message's six seconds elapsed. */
 		onexpire: () => void;
 	} = $props();
 
+	/** True once there is something to show. */
 	const ready = $derived(month != null && today != null && chosen != null);
+	/** The name of the month. */
 	const title = $derived(month != null && today != null ? monthName(month, today) : 'Calendar');
+	/** The chosen day with everything in it. */
 	const chosenDay = $derived(
 		weeks.flatMap((week) => week.days).find((day) => day.date === chosen) ?? null
 	);
@@ -156,16 +185,20 @@
 	const lineWeek = $derived(
 		weeks.find((week) => week.days.some((day) => day.date === chosen)) ?? weeks[0] ?? null
 	);
+	/** Days left until the goal; null without a goal. */
 	const daysLeft = $derived(goal != null && today != null ? daysUntil(goal.date, today) : null);
 	/** The flag button: with a plan, until the goal day has passed. */
 	const flag = $derived(
 		planId != null && goal != null && today != null && today <= goal.date && daysLeft != null
 	);
+	/** The month a number of months away from the shown one. */
 	const shift = (by: number) => addMonths(`${month}-01`, by).slice(0, 7);
 
 	// The message stays six seconds, and longer while the pointer or the focus is on it.
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** Keeps the message on screen. */
 	const stopTimer = () => clearTimeout(timer);
+	/** Lets the message go after six seconds. */
 	const startTimer = () => {
 		stopTimer();
 		timer = setTimeout(() => onexpire(), 6000);
@@ -365,11 +398,12 @@
 	.month {
 		flex: 1 1 auto;
 		display: grid;
-		grid-template-rows: auto auto 1fr;
+		grid-template: auto auto 1fr / minmax(0, 1fr);
 		padding: 0.75rem 0.75rem 0;
 	}
 	header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;

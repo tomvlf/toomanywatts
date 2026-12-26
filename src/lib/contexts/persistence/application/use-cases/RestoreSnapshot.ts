@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts a recovery copy back, but only after the athlete typed the word that confirms it.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import { err } from '$lib/shared-kernel/types';
 import { restoreToken } from '../../domain/confirmation';

@@ -21,17 +21,22 @@
 		selected,
 		showMonth
 	}: {
+		/** The year. */
 		summary: YearSummary;
 		/** Its month starts open. */
 		selected: CalendarDay;
+		/** Called to show a month on the page. */
 		showMonth: (first: CalendarDay) => void;
 	} = $props();
 
 	// Only the month selected on arrival starts open; later toggles are the reader's.
 	let open = $state<string[]>(untrack(() => [`${selected.slice(0, 7)}-01`]));
+	/** Opens or closes a month. */
 	const toggle = (first: string) =>
 		(open = open.includes(first) ? open.filter((entry) => entry !== first) : [...open, first]);
+	/** A number of activities in words. */
 	const plural = (n: number) => `${formatNumber(n)} ${n === 1 ? 'activity' : 'activities'}`;
+	/** The training load; "--" when unknown. */
 	const loadText = (tss: number | null) => (tss === null ? '--' : formatNumber(tss));
 </script>
 

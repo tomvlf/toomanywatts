@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets the athlete give a climb a name, or take it away.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type {
 	AthleteClimbRepository,
@@ -14,16 +18,21 @@ import {
 import { climbGroupId, type StoredClimb } from '../../../domain/terrain/rows';
 import { namedFor } from '../../queries/climbs';
 
+/** What these actions need from the outside. */
 type Dependencies = Readonly<{
+	/** Where the climbs are kept. */
 	climbs: Pick<ClimbRepository, 'get'>;
+	/** Where the athlete's names are kept. */
 	athleteClimbs: AthleteClimbRepository;
 	/** Named passes, to find a name given before its group got another ID. */
 	namedAttempts?: Pick<NamedClimbAttemptRepository, 'list'>;
+	/** The current time. */
 	clock: ClockPort;
 	/** Rerun named matching on every track, so the name reaches every ascent. */
 	requeueNamed: () => Promise<Result<unknown>>;
 }>;
 
+/** Reads one climb; a failure becomes a message. */
 async function readClimb(deps: Dependencies, climbId: ID) {
 	try {
 		return ok(await deps.climbs.get(climbId));

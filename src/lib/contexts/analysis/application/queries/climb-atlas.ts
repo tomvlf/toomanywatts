@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Collects all climbs for the climbs page: the known ones, and the ones only this athlete rode.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
-import type { RecordingRepository, StoredClimb } from '../../domain/ports';
+import type { ClimbWishRepository, RecordingRepository, StoredClimb } from '../../domain/ports';
 import {
 	atlasAreas,
 	joinAtlas,
@@ -27,6 +31,7 @@ export type { AtlasArea, AtlasClimb, AtlasGround } from '../../domain/terrain/at
 
 /** Everything the climbs page draws and lists. */
 export type ClimbAtlas = Readonly<{
+	/** All climbs. */
 	climbs: readonly AtlasClimb[];
 	/** Areas ridden in, most rides first, then the others, most climbs first. */
 	areas: readonly AtlasArea[];
@@ -36,7 +41,14 @@ export type ClimbAtlas = Readonly<{
 
 /** What the climbs page reads. */
 export type ClimbAtlasDependencies = Omit<Required<ClimbListDependencies>, 'tracks'> &
-	Readonly<{ atlas: ClimbAtlasPort; trackStarts: TrackStartReader }>;
+	Readonly<{
+		/** The list of known climbs. */
+		atlas: ClimbAtlasPort;
+		/** Tells when each ride began. */
+		trackStarts: TrackStartReader;
+		/** The climbs the athlete wants to ride. */
+		wishes: Pick<ClimbWishRepository, 'list'>;
+	}>;
 
 /** The latest known date, or null when none is known. */
 const latest = (dates: readonly (number | undefined)[]) =>
@@ -48,6 +60,7 @@ const latest = (dates: readonly (number | undefined)[]) =>
 /** Only a full ascent from the foot has a comparable time; a late join is shorter. */
 const isLate = (attempt: StoredNamedClimbAttempt) => (attempt.joinedM ?? 0) > 0;
 
+/** Counts the rides on each climb, with the best time and the last date. */
 function ridesPerClimb(
 	attempts: readonly StoredNamedClimbAttempt[],
 	starts: ReadonlyMap<ID, number>
@@ -72,10 +85,11 @@ function ridesPerClimb(
 export const getClimbAtlas =
 	(deps: ClimbAtlasDependencies) => async (): Promise<Result<ClimbAtlas>> => {
 		try {
-			const [catalog, read, starts] = await Promise.all([
+			const [catalog, read, starts, wishes] = await Promise.all([
 				deps.atlas.climbs(),
 				readClimbList(deps),
-				deps.trackStarts.starts()
+				deps.trackStarts.starts(),
+				deps.wishes.list()
 			]);
 			if (!starts.ok) return starts;
 			const hills = climbHills(read).map(({ own, members, ...hill }) => ({
@@ -101,7 +115,8 @@ export const getClimbAtlas =
 			const climbs = joinAtlas(
 				catalog.ok ? catalog.value : [],
 				ridesPerClimb(read.namedAttempts, starts.value),
-				hills
+				hills,
+				new Set(wishes.map(({ id }) => id))
 			);
 			return ok({
 				climbs,
@@ -115,10 +130,13 @@ export const getClimbAtlas =
 
 /** One time up a climb. */
 export type ClimbTime = Readonly<{
+	/** The unique name of this time. */
 	id: ID;
 	/** The activity it was ridden in; null when only the track or the climb is left. */
 	activityId: ID | null;
+	/** When it was, in Unix milliseconds; null when unknown. */
 	dateMs: number | null;
+	/** How long the climb took, in milliseconds; null when unknown. */
 	ms: number | null;
 	/** Joined partway up, so its time is no best time. */
 	late: boolean;
@@ -129,8 +147,10 @@ export type ClimbTimesDependencies = Pick<
 	ClimbAtlasDependencies,
 	'climbs' | 'namedAttempts' | 'trackStarts'
 > &
+	/** The recorded activities. */
 	Readonly<{ recordings: Pick<RecordingRepository, 'summaries'> }>;
 
+/** One time up a climb, before its date is looked up. */
 type Pass = Readonly<{ id: ID; trackId: ID; ms: number | null; late: boolean }>;
 
 /** Every time up one climb of the atlas, newest first and undated ones last. */
@@ -189,44 +209,45 @@ const LONGEST_GAP_M = 200;
  * its track is gone, or has no altitude at an end or over a long stretch.
  */
 export const getClimbHeights =
+	/** Where the climbs and the GPS tracks are kept. */
 	(deps: Pick<ClimbListDependencies, 'climbs'> & Readonly<{ tracks: TrackRepository }>) =>
-	async (climbId: ID): Promise<Result<Int16Array | null>> => {
-		try {
-			const climb = await deps.climbs.get(climbId);
-			const track = climb && (await deps.tracks.get(climb.trackId));
-			if (!climb || !track) return ok(null);
-			const along: number[] = [];
-			const heights: number[] = [];
-			let travelled = 0;
-			let last: { lat: number; lng: number } | null = null;
-			for (const point of flattenTrack(track).slice(climb.startIdx, climb.endIdx + 1)) {
-				if (!point) return ok(null);
-				if (last) travelled += haversineMetres(last, point);
-				last = point;
-				if (point.elevation == null) {
-					if (!along.length) return ok(null);
-					continue;
+		async (climbId: ID): Promise<Result<Int16Array | null>> => {
+			try {
+				const climb = await deps.climbs.get(climbId);
+				const track = climb && (await deps.tracks.get(climb.trackId));
+				if (!climb || !track) return ok(null);
+				const along: number[] = [];
+				const heights: number[] = [];
+				let travelled = 0;
+				let last: { lat: number; lng: number } | null = null;
+				for (const point of flattenTrack(track).slice(climb.startIdx, climb.endIdx + 1)) {
+					if (!point) return ok(null);
+					if (last) travelled += haversineMetres(last, point);
+					last = point;
+					if (point.elevation == null) {
+						if (!along.length) return ok(null);
+						continue;
+					}
+					if (travelled - (along.at(-1) ?? 0) > LONGEST_GAP_M) return ok(null);
+					along.push(travelled);
+					heights.push(point.elevation);
 				}
-				if (travelled - (along.at(-1) ?? 0) > LONGEST_GAP_M) return ok(null);
-				along.push(travelled);
-				heights.push(point.elevation);
+				if (along.length < 2 || travelled <= 0 || along.at(-1) !== travelled) return ok(null);
+				let k = 1;
+				return ok(
+					Int16Array.from({ length: HEIGHT_POINTS }, (_, i) => {
+						const x = (i / (HEIGHT_POINTS - 1)) * travelled;
+						while (k < along.length - 1 && along[k] < x) k++;
+						const t = (x - along[k - 1]) / (along[k] - along[k - 1] || 1);
+						const height =
+							heights[k - 1] + (heights[k] - heights[k - 1]) * Math.min(1, Math.max(0, t));
+						return Math.round(height * 10);
+					})
+				);
+			} catch (error) {
+				return err(`Cannot read the heights of this climb: ${String(error)}`);
 			}
-			if (along.length < 2 || travelled <= 0 || along.at(-1) !== travelled) return ok(null);
-			let k = 1;
-			return ok(
-				Int16Array.from({ length: HEIGHT_POINTS }, (_, i) => {
-					const x = (i / (HEIGHT_POINTS - 1)) * travelled;
-					while (k < along.length - 1 && along[k] < x) k++;
-					const t = (x - along[k - 1]) / (along[k] - along[k - 1] || 1);
-					const height =
-						heights[k - 1] + (heights[k] - heights[k - 1]) * Math.min(1, Math.max(0, t));
-					return Math.round(height * 10);
-				})
-			);
-		} catch (error) {
-			return err(`Cannot read the heights of this climb: ${String(error)}`);
-		}
-	};
+		};
 
 /** The land, rivers and towns under the climbs. */
 export const getClimbGround = (atlas: ClimbAtlasPort) => (): Promise<Result<AtlasGround>> =>

@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The panel with the athlete's own workouts: recent, saved and made by themselves.
+-->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -8,6 +12,7 @@
 	import { readRecent, type RecentWorkout } from './recent';
 	import WorkoutRow from './WorkoutRow.svelte';
 
+	/** What the page gives this component. */
 	let {
 		local,
 		allWorkouts,
@@ -15,18 +20,28 @@
 		copies,
 		sport
 	}: {
+		/** The workouts on this device. */
 		local: readonly LibraryWorkoutDto[];
+		/** The workouts of the library. */
 		allWorkouts: readonly LibraryWorkoutDto[];
+		/** The workouts that were saved for later. */
 		savedIds: readonly string[];
+		/** For each copy, the workout it was copied from. */
 		copies: ReadonlyMap<string, string>;
+		/** The chosen sport. */
 		sport: SportId;
 	} = $props();
 
+	/** Whether the panel is open. */
 	let shown = $state(false);
+	/** The workouts ridden lately. */
 	let recent = $state.raw<readonly RecentWorkout[]>([]);
 
+	/** All workouts together. */
 	const all = $derived([...allWorkouts, ...local]);
+	/** The workouts on this device for the chosen sport. */
 	const here = $derived(local.filter((item) => item.sport === sport));
+	/** The groups in the panel, in order. */
 	const groups = $derived([
 		{ title: 'Recent', rows: recent.map(({ item, when }) => ({ item, note: when })) },
 		{
@@ -39,10 +54,12 @@
 		{ title: 'Made by you', rows: rows(here.filter((item) => item.source === 'own')) },
 		{ title: 'Basics', rows: rows(here.filter((item) => item.source === 'basic')) }
 	]);
+	/** The rows of one group, without a remark. */
 	function rows(items: readonly LibraryWorkoutDto[]) {
 		return items.map((item) => ({ item, note: undefined }));
 	}
 
+	/** Open the panel. */
 	export function open() {
 		recent = [];
 		shown = true;

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows what the AI suggests before anything changes, and keeps the chat while the athlete looks at
+ * other pages.
+ */
+
 import { advisor, application, ask, chats, previewPlanFromAi } from '$lib/composition';
 import type { Proposal } from '$lib/contexts/ai-chat/application/dto';
 import { ChatSession, type Shown } from '$lib/contexts/ai-chat/ui/chat-session.svelte';
@@ -20,14 +25,18 @@ export type WeekPicture = Readonly<{ name: string; now: WeekBars; then: WeekBars
 /** What the page draws of a suggestion. */
 export type Picture =
 	| Readonly<{
+			/** A change to the plan. */
 			kind: 'revise';
+			/** The change in words. */
 			summary: string;
+			/** The weeks it touches. */
 			weeks: readonly WeekPicture[];
 			/** Minutes of the highest bar. */
 			top: number;
 			/** Coach rules it goes past, in words. */
 			warnings: readonly string[];
 	  }>
+	/** A new plan: its name, one line about it, and whether it replaces the present plan. */
 	| Readonly<{ kind: 'create'; name: string; line: string; replaces: boolean }>;
 
 /** "This week", "Next week", "Week of 4 Jan". */
@@ -37,8 +46,10 @@ function weekName(start: string, today: string): string {
 	return start === shiftDay(current, 7) ? 'Next week' : `Week of ${formatDate(start, 'day')}`;
 }
 
+/** One kind of suggestion. */
 type Of<Kind extends Proposal['kind']> = Extract<Proposal, { kind: Kind }>;
 
+/** Works out what a change to the plan would look like. */
 async function showChange(proposal: Of<'revise'>): Promise<Result<Shown<Picture>>> {
 	const { planId, changes } = proposal.command;
 	const app = await application();
@@ -81,6 +92,7 @@ export function today(): [string, string] {
 	return [shiftDay(day, -1), shiftDay(day, 1)];
 }
 
+/** Works out what a new plan would look like. */
 async function showPlan(proposal: Of<'create'>): Promise<Result<Shown<Picture>>> {
 	const { command } = proposal;
 	const app = await application();

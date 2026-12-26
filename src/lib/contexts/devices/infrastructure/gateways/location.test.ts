@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
+import { browserClock } from './clock';
 import { locationFailure, locationGateway } from './location';
 
 type Fix = { at: number; lat: number; lng: number };
@@ -79,6 +80,44 @@ it('delivers roughly 1 Hz fixes and stops cleanly on demand', () => {
 	// No callback may run after stop; a late delivery must not resurrect the session.
 	geo.watches[0].success(geo.position(2000, 51.0003, 3));
 	expect(fixes).toHaveLength(2);
+});
+
+it('keeps delivering positions when the phone clock jumps back during a ride', () => {
+	const noon = Date.parse('2026-01-01T12:00:00Z');
+	vi.useFakeTimers({ now: noon });
+	const release = browserClock.hold!();
+	const geo = fakeGeolocation();
+	geo.stub();
+	const at: number[] = [];
+	/** One position, measured this many ms after noon by a phone clock that is `off` ms wrong. */
+	const measure = (watch: number, ms: number, off: number, age = 0) => {
+		vi.setSystemTime(noon + ms + off);
+		browserClock.now();
+		geo.watches[watch].success(geo.position(noon + ms + off - age, 51, 3));
+	};
+	try {
+		const start = () => locationGateway.start((fix) => fix.ok && at.push(fix.value.at - noon));
+		start();
+		measure(0, 0, 0);
+		measure(0, 1000, 0);
+		// A position the phone measured earlier is still left out: its clock did not move.
+		measure(0, 2000, 0, 1500);
+		expect(at).toEqual([0, 1000]);
+		// From here on the phone's clock is an hour earlier.
+		for (let second = 3; second <= 6; second++) measure(0, second * 1000, -3_600_000);
+		// Also after a pause, which stops the watch and starts a new one.
+		locationGateway.stop();
+		start();
+		for (let second = 7; second <= 9; second++) measure(1, second * 1000, -3_600_000);
+		expect(at.length).toBeGreaterThanOrEqual(8);
+		expect(at.every((time, i) => !i || time > at[i - 1])).toBe(true);
+		expect(at.at(-1)).toBeLessThanOrEqual(9000);
+		expect(at.at(-1)).toBeGreaterThanOrEqual(7000);
+	} finally {
+		locationGateway.stop();
+		release();
+		vi.useRealTimers();
+	}
 });
 
 it('passes errors through and requests high accuracy only when navigating', () => {

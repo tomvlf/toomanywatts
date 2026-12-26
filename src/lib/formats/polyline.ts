@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores a GPS path as a short text instead of a long list of numbers. The method is the common
+ * "encoded polyline": it keeps only the step from each point to the next.
+ */
+
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 

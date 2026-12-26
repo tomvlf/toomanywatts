@@ -1,30 +1,58 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Opens and makes ZIP archives, such as the big export from Strava. Every size and name is checked
+ * before anything is unpacked, because a small harmful archive can grow to fill a phone.
+ */
+
 import { Inflate, zipSync, type Zippable } from 'fflate';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { collectBytes, FORMAT_LIMITS } from './limits';
 
-interface Entry {
-	name: string;
+/** An archive that is read in pieces, so a multi-gigabyte export never sits in memory. */
+export type ByteSource = Readonly<{
+	/** The size of the archive in bytes. */
 	size: number;
+	/** The bytes from `start` up to `end`, as `Uint8Array.subarray` gives them. */
+	read(start: number, end: number): Uint8Array;
+}>;
+
+/** One file as the directory describes it; its own header is checked when it is read. */
+interface Entry {
+	/** The path of the file inside the archive. */
+	name: string;
+	/** Size after unpacking, in bytes. */
+	size: number;
+	/** Size inside the archive, in bytes. */
 	compressed: number;
+	/** The checksum the archive promises, to notice damage. */
 	crc: number;
+	/** Option bits from the ZIP format, such as "encrypted". */
+	flags: number;
+	/** How it was packed: 0 is not at all, 8 is the usual compression. */
 	method: number;
+	/** Where the file's own header starts in the archive. */
 	local: number;
-	offset: number;
-	end: number;
+	/** Where the next entry or the directory begins: this entry must end before it. */
+	limit: number;
 }
 
+/** Ready-made steps for `checksum`, one per possible byte; they make it much faster. */
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
 	for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
 	return value >>> 0;
 });
 
+/** The CRC-32 checksum that ZIP uses to notice damage. */
 function checksum(bytes: Uint8Array): number {
 	let crc = 0xffffffff;
 	for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
 	return (crc ^ 0xffffffff) >>> 0;
 }
 
+/**
+ * Whether a file name is harmless: no way out of the folder ("../"), no fixed path and no hidden
+ * signs.
+ */
 function safeName(name: string): boolean {
 	return (
 		!!name &&
@@ -37,42 +65,50 @@ function safeName(name: string): boolean {
 	);
 }
 
+/** Look at bytes as numbers of several bytes. */
+const viewOf = (bytes: Uint8Array) =>
+	new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+/** The end record is 22 bytes plus a comment of at most 65,535. */
+const END_BYTES = 22;
+
 /** Validate the directory before inflation; streaming unzip alone does not require ZIP footers. */
-function directory(bytes: Uint8Array): Entry[] {
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	let end = bytes.length - 22;
-	for (; end >= Math.max(0, bytes.length - 65557); end--) {
+function directory(source: ByteSource): Entry[] {
+	const tailStart = Math.max(0, source.size - END_BYTES - 65535);
+	const tail = viewOf(source.read(tailStart, source.size));
+	let end = tail.byteLength - END_BYTES;
+	for (; end >= 0; end--) {
 		if (
-			view.getUint32(end, true) === 0x06054b50 &&
-			end + 22 + view.getUint16(end + 20, true) === bytes.length
+			tail.getUint32(end, true) === 0x06054b50 &&
+			end + END_BYTES + tail.getUint16(end + 20, true) === tail.byteLength
 		)
 			break;
 	}
-	if (end < 0 || bytes.length < 22 || view.getUint32(end, true) !== 0x06054b50)
-		throw new Error('ZIP end-of-directory is missing or truncated.');
-	const count = view.getUint16(end + 10, true);
-	const start = view.getUint32(end + 16, true);
+	if (end < 0) throw new Error('ZIP end-of-directory is missing or truncated.');
+	const count = tail.getUint16(end + 10, true);
+	const length = tail.getUint32(end + 12, true);
+	const start = tail.getUint32(end + 16, true);
 	if (
-		view.getUint16(end + 4, true) ||
-		view.getUint16(end + 6, true) ||
-		view.getUint16(end + 8, true) !== count ||
+		tail.getUint16(end + 4, true) ||
+		tail.getUint16(end + 6, true) ||
+		tail.getUint16(end + 8, true) !== count ||
 		count === 65535 ||
-		count > FORMAT_LIMITS.zipEntries ||
-		start + view.getUint32(end + 12, true) !== end
+		length > FORMAT_LIMITS.inputBytes ||
+		start + length !== tailStart + end
 	)
 		throw new Error('Unsupported, oversized or inconsistent ZIP directory (no multi-disk/ZIP64).');
+	const bytes = source.read(start, start + length);
+	const view = viewOf(bytes);
 	const entries: Entry[] = [];
 	const names = new Set<string>();
 	const decoder = new TextDecoder('utf-8', { fatal: true });
-	let position = start;
-	let expanded = 0;
+	let position = 0;
 	for (let i = 0; i < count; i++) {
-		if (position + 46 > end || view.getUint32(position, true) !== 0x02014b50)
+		if (position + 46 > length || view.getUint32(position, true) !== 0x02014b50)
 			throw new Error('Invalid ZIP central entry.');
 		const flags = view.getUint16(position + 8, true);
 		const method = view.getUint16(position + 10, true);
 		const compressed = view.getUint32(position + 20, true);
-		const size = view.getUint32(position + 24, true);
 		const nameLength = view.getUint16(position + 28, true);
 		const next =
 			position +
@@ -82,7 +118,7 @@ function directory(bytes: Uint8Array): Entry[] {
 			view.getUint16(position + 32, true);
 		const local = view.getUint32(position + 42, true);
 		if (
-			next > end ||
+			next > length ||
 			flags & ~0x080e ||
 			![0, 8].includes(method) ||
 			(method === 8 && compressed === 0) ||
@@ -96,74 +132,85 @@ function directory(bytes: Uint8Array): Entry[] {
 		const name = decoder.decode(nameBytes);
 		if (!safeName(name) || names.has(name)) throw new Error('Unsafe or duplicate ZIP entry name.');
 		names.add(name);
-		expanded += size;
-		if (
-			size > FORMAT_LIMITS.entryBytes ||
-			expanded > FORMAT_LIMITS.expandedBytes ||
-			(size > 0 && size / Math.max(1, compressed) > FORMAT_LIMITS.expansionRatio)
-		)
-			throw new Error('ZIP expansion limit exceeded.');
-		const offset = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-		const localFlags = view.getUint16(local + 6, true);
-		if (
-			view.getUint32(local, true) !== 0x04034b50 ||
-			// Some streaming producers (including fflate) omit bit 3 in the central header.
-			(localFlags & ~8) !== (flags & ~8) ||
-			((flags & 8) !== 0 && (localFlags & 8) === 0) ||
-			view.getUint16(local + 8, true) !== method ||
-			view.getUint16(local + 26, true) !== nameLength ||
-			decoder.decode(bytes.subarray(local + 30, local + 30 + nameLength)) !== name ||
-			offset + compressed > start ||
-			(!(localFlags & 8) &&
-				(view.getUint32(local + 14, true) !== view.getUint32(position + 16, true) ||
-					view.getUint32(local + 18, true) !== compressed ||
-					view.getUint32(local + 22, true) !== size))
-		)
-			throw new Error('ZIP local header disagrees with its directory or overlaps another entry.');
-		let entryEnd = offset + compressed;
-		if (localFlags & 8) {
-			if (entryEnd + 12 > start) throw new Error('ZIP data descriptor is truncated.');
-			if (view.getUint32(entryEnd, true) === 0x08074b50) entryEnd += 4;
-			if (
-				entryEnd + 12 > start ||
-				view.getUint32(entryEnd, true) !== view.getUint32(position + 16, true) ||
-				view.getUint32(entryEnd + 4, true) !== compressed ||
-				view.getUint32(entryEnd + 8, true) !== size
-			)
-				throw new Error('ZIP data descriptor disagrees with its directory.');
-			entryEnd += 12;
-		}
 		entries.push({
 			name,
-			size,
+			size: view.getUint32(position + 24, true),
 			compressed,
+			crc: view.getUint32(position + 16, true),
+			flags,
 			method,
 			local,
-			offset,
-			end: entryEnd,
-			crc: view.getUint32(position + 16, true)
+			limit: start
 		});
 		position = next;
 	}
-	if (position !== end) throw new Error('ZIP directory length does not match its entries.');
+	if (position !== length) throw new Error('ZIP directory length does not match its entries.');
 	const ordered = [...entries].sort((a, b) => a.local - b.local);
 	for (let i = 1; i < ordered.length; i++) {
-		if (ordered[i].local < ordered[i - 1].end) throw new Error('ZIP entries overlap.');
+		const before = ordered[i - 1];
+		before.limit = ordered[i].local;
+		if (before.local + 30 + before.compressed > before.limit)
+			throw new Error('ZIP entries overlap.');
 	}
 	return entries;
 }
 
-/** Inflate and verify one validated entry; corrupt data throws. */
-function inflateEntry(bytes: Uint8Array, entry: Entry): Uint8Array {
+/** The compressed bytes of one entry, once its own header agrees with the directory. */
+function entryBytes(source: ByteSource, entry: Entry): Uint8Array {
+	const { compressed, crc, flags, limit, local, method, name, size } = entry;
+	if (
+		size > FORMAT_LIMITS.entryBytes ||
+		(size > 0 && size / Math.max(1, compressed) > FORMAT_LIMITS.expansionRatio)
+	)
+		throw new Error('ZIP expansion limit exceeded.');
+	// The header, its name and extra field, the data and a data descriptor of at most 16 bytes.
+	const header = viewOf(source.read(local, local + 30));
+	const nameEnd = 30 + header.getUint16(26, true);
+	const dataStart = nameEnd + header.getUint16(28, true);
+	const dataEnd = dataStart + compressed;
+	const localFlags = header.getUint16(6, true);
+	if (
+		header.getUint32(0, true) !== 0x04034b50 ||
+		// Some streaming producers (including fflate) omit bit 3 in the central header.
+		(localFlags & ~8) !== (flags & ~8) ||
+		((flags & 8) !== 0 && (localFlags & 8) === 0) ||
+		header.getUint16(8, true) !== method ||
+		local + dataEnd > limit ||
+		(!(localFlags & 8) &&
+			(header.getUint32(14, true) !== crc ||
+				header.getUint32(18, true) !== compressed ||
+				header.getUint32(22, true) !== size))
+	)
+		throw new Error('ZIP local header disagrees with its directory or overlaps another entry.');
+	const bytes = source.read(local, Math.min(limit, local + dataEnd + 16));
+	if (new TextDecoder().decode(bytes.subarray(30, nameEnd)) !== name)
+		throw new Error('ZIP local header disagrees with its directory or overlaps another entry.');
+	if (localFlags & 8) {
+		const descriptor = viewOf(bytes.subarray(dataEnd));
+		const at = descriptor.byteLength >= 4 && descriptor.getUint32(0, true) === 0x08074b50 ? 4 : 0;
+		if (descriptor.byteLength < at + 12) throw new Error('ZIP data descriptor is truncated.');
+		if (
+			descriptor.getUint32(at, true) !== crc ||
+			descriptor.getUint32(at + 4, true) !== compressed ||
+			descriptor.getUint32(at + 8, true) !== size
+		)
+			throw new Error('ZIP data descriptor disagrees with its directory.');
+	}
+	return bytes.subarray(dataStart, dataEnd);
+}
+
+/** Inflate and verify one entry; corrupt data throws. */
+function inflateEntry(source: ByteSource, entry: Entry): Uint8Array {
 	const chunks: Uint8Array[] = [];
 	let length = 0;
+	/** Adds unpacked bytes and stops when there are more than the archive promised. */
 	const append = (chunk: Uint8Array) => {
 		length += chunk.length;
 		if (length > entry.size || length > FORMAT_LIMITS.entryBytes)
 			throw new Error('ZIP expanded data exceeds the declared entry size.');
 		chunks.push(chunk);
 	};
-	const compressed = bytes.subarray(entry.offset, entry.offset + entry.compressed);
+	const compressed = entryBytes(source, entry);
 	if (entry.method === 0) append(compressed);
 	else {
 		const inflate = new Inflate(append);
@@ -182,6 +229,7 @@ function inflateEntry(bytes: Uint8Array, entry: Entry): Uint8Array {
 	return data;
 }
 
+/** One form for every message about a broken archive. */
 const zipError = (error: unknown) =>
 	err(`Invalid ZIP: ${error instanceof Error ? error.message : String(error)}`);
 
@@ -189,24 +237,31 @@ const zipError = (error: unknown) =>
 export type ZipReader = Readonly<{
 	/** Entry names in directory order. */
 	names: readonly string[];
+	/** Whether the archive has a file of this name. */
 	has(name: string): boolean;
 	/**
 	 * Inflate and verify one entry. Undefined when the archive has no entry of that name;
-	 * a corrupt entry is an error for that entry only.
+	 * a corrupt or oversized entry is an error for that entry only.
 	 */
 	read(name: string): Result<Uint8Array> | undefined;
 }>;
 
+/** Bytes that are already in memory, read as if they were a file. */
+const bytesSource = (bytes: Uint8Array): ByteSource => ({
+	size: bytes.length,
+	read: (start, end) => bytes.subarray(start, end)
+});
+
 /**
- * Validate the whole directory (names, sizes, overlaps, expansion limits) without inflating
- * anything. Callers then read only the entries they need, so an archive's peak memory is
- * its own bytes plus the entry being read, not every expanded file at once.
+ * Validate the directory (names and overlaps) without reading or inflating any entry.
+ * Callers then read only the entries they need, so an archive's size, its number of files and
+ * the files nobody reads do not matter: peak memory is the directory plus one entry.
  */
-export function openZip(bytes: Uint8Array): Result<ZipReader> {
-	if (bytes.length > FORMAT_LIMITS.inputBytes) return err('ZIP exceeds the 256 MiB input limit.');
+export function openZip(input: Uint8Array | ByteSource): Result<ZipReader> {
+	const source = input instanceof Uint8Array ? bytesSource(input) : input;
 	let entries: Entry[];
 	try {
-		entries = directory(bytes);
+		entries = directory(source);
 	} catch (error) {
 		return zipError(error);
 	}
@@ -214,11 +269,12 @@ export function openZip(bytes: Uint8Array): Result<ZipReader> {
 	return ok({
 		names: entries.map((entry) => entry.name),
 		has: (name) => byName.has(name),
+		/** Unpacks one file by its name. */
 		read(name) {
 			const entry = byName.get(name);
 			if (!entry) return undefined;
 			try {
-				return ok(inflateEntry(bytes, entry));
+				return ok(inflateEntry(source, entry));
 			} catch (error) {
 				return zipError(error);
 			}
@@ -226,14 +282,21 @@ export function openZip(bytes: Uint8Array): Result<ZipReader> {
 	});
 }
 
-/** Inflate every entry; any corrupt entry rejects the whole archive. */
+/** Inflate every entry at once, so the totals count; any corrupt entry rejects the whole archive. */
 export function unzipEntries(bytes: Uint8Array): Result<Map<string, Uint8Array>> {
+	if (bytes.length > FORMAT_LIMITS.inputBytes) return err('ZIP exceeds the 256 MiB input limit.');
 	const archive = openZip(bytes);
 	if (!archive.ok) return archive;
+	if (archive.value.names.length > FORMAT_LIMITS.zipEntries)
+		return err('Invalid ZIP: too many entries.');
 	const result = new Map<string, Uint8Array>();
+	let expanded = 0;
 	for (const name of archive.value.names) {
 		const data = archive.value.read(name);
 		if (!data?.ok) return data ?? err(`Invalid ZIP: missing ${name}`);
+		expanded += data.value.length;
+		if (expanded > FORMAT_LIMITS.expandedBytes)
+			return err('Invalid ZIP: ZIP expansion limit exceeded.');
 		result.set(name, data.value);
 	}
 	return ok(result);

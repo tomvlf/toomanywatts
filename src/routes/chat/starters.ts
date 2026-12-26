@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the questions on an empty chat from the athlete's own plan and activities.
+ */
+
 import type { Thing } from '$lib/contexts/ai-chat/ui/chat-session.svelte';
 import type { Starter } from '$lib/contexts/ai-chat/ui/ChatPage.svelte';
 import {
@@ -23,6 +27,7 @@ const STARTERS = 4;
 const dayWord = (day: string, today: string) =>
 	day === today ? 'today' : day === shiftDay(today, 1) ? 'tomorrow' : formatDate(day, 'weekday');
 
+/** The text with a small first letter. */
 const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** "Saturday's ride", "Yesterday's run", "Ride of 12 Dec". */

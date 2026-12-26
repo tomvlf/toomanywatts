@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "does the athlete want beeps?".
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { CockpitChoiceStore } from '../../domain/ports';
 

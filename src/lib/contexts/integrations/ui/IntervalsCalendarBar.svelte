@@ -17,15 +17,21 @@
 	}: {
 		/** When the copy was fetched; null when this device has no copy yet. */
 		fetchedAt: number | null;
+		/** Whether there is a connection to the internet. */
 		online: boolean;
+		/** Fetches the planned workouts again. */
 		refresh: () => Promise<Result<unknown>>;
 	} = $props();
 
+	/** True while fetching. */
 	let busy = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
 
+	/** The age of the copy, in words. */
 	const when = $derived(fetchedAt == null ? '--' : formatDateTime(fetchedAt, 'day'));
 
+	/** Fetch again and show what went wrong, if anything. */
 	async function run() {
 		busy = true;
 		error = '';

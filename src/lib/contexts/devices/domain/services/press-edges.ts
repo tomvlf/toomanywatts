@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes one press out of the many messages a controller sends while a button is held.
+ */
+
 import type { ControllerPress } from '../model';
 
 /**

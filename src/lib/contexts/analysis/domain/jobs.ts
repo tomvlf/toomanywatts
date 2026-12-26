@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps track of which activities still have to be worked out.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 
@@ -16,8 +20,10 @@ export const ANALYSIS_VERSION = 2;
  * 5: load, zones and curves count seconds instead of samples, imported runs get their grade
  * from the track, and moving time and ascent leave out stops and altitude noise.
  * 6: stored peak heart rate; heart rate load from the heart rate reserve when it is known.
+ * 7: decoupling from normalized power or hill-adjusted speed, and ascent of tracks recorded
+ * by the phone only from rises of 10 m or more.
  */
-export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 6);
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 7);
 /** The version a finished job of this kind must carry to count as current. */
 export const jobVersion = (kind: 'performance' | 'terrain') =>
 	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;
@@ -39,30 +45,41 @@ export type ThresholdSource = 'session' | 'history' | 'none';
 export type AnalysisJob = Readonly<{
 	/** `${kind}:${targetId}` */
 	id: ID;
+	/** What kind of work it is. */
 	kind: AnalysisKind;
 	/** Recording ID for performance, track ID for terrain. */
 	targetId: ID;
+	/** Whether it waits, is done or has failed. */
 	state: 'pending' | 'done' | 'failed';
 	/** The version that produced a done job (PERFORMANCE_VERSION for performance); 0 before any run. */
 	version: number;
+	/** How many times it was tried. */
 	attempts: number;
+	/** What went wrong the last time; null when nothing did. */
 	lastError: string | null;
+	/** When this row last changed, in Unix milliseconds. */
 	updatedAt: number;
 	/** Performance jobs record these when done, so a threshold change finds them. */
 	sport?: SportId;
+	/** When the activity was, in Unix milliseconds; null when unknown. */
 	recordedAt?: number | null;
+	/** Where its thresholds came from. */
 	thresholdSource?: ThresholdSource;
+	/** With which list of known climbs it was compared. */
 	catalogVersion?: string;
 }>;
 
 /**
  * Keys of the stored recordings and saved-or-in-progress tracks analysis covers. Tracks
- * come in start order (undated rows last), because the segment ledger depends on it:
- * the first track to ride a span registers it, and later rides match against it.
+ * come in start order (undated rows last), because the climb groups depend on it:
+ * the first ride up a hill starts its group, and later rides join it.
  */
 export type AnalysisSources = Readonly<{
+	/** Activities to work out. */
 	performance: readonly ID[];
+	/** Tracks to search for climbs. */
 	terrain: readonly ID[];
+	/** Tracks to compare with the known climbs. */
 	named?: readonly ID[];
 }>;
 /** Rows to write and job IDs to delete, applied in one transaction. */
@@ -89,8 +106,11 @@ export function pendingJob(kind: AnalysisKind, targetId: ID, now: number): Analy
 export function finishedPerformanceJob(
 	targetId: ID,
 	details: Readonly<{
+		/** The sport. */
 		sport: SportId;
+		/** When the activity was, in Unix milliseconds; null when unknown. */
 		recordedAt: number | null;
+		/** Where its thresholds came from. */
 		thresholdSource: ThresholdSource;
 	}>,
 	now: number
@@ -145,11 +165,12 @@ export function reconcileJobs(
 /**
  * The order pending jobs run in: performance first, so load history fills before terrain,
  * then terrain in the sources' track start order, so a rerun of every track builds the
- * same segment ledger as a fresh analysis would. Jobs the sources do not list (not yet
+ * same climb groups as a fresh analysis would. Jobs the sources do not list (not yet
  * reconciled) run last; the sort is stable within each group.
  */
 export function runOrder(pending: readonly AnalysisJob[], sources: AnalysisSources): AnalysisJob[] {
 	const rank = new Map(sources.terrain.map((id, index) => [id, index]));
+	/** The place of a job in the queue: activity numbers first, then the tracks in their order. */
 	const position = (job: AnalysisJob) =>
 		job.kind === 'performance'
 			? -2
@@ -249,7 +270,9 @@ export function failedAttempt(job: AnalysisJob, error: string, now: number): Ana
 
 /** Counts for the status line; failures keep their reasons. */
 export type AnalysisStatus = Readonly<{
+	/** How many pieces of work are waiting. */
 	pending: number;
+	/** The work that failed, and why. */
 	failed: readonly Pick<AnalysisJob, 'kind' | 'targetId' | 'lastError'>[];
 }>;
 

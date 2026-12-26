@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The way in for the rest of the app.
+ */
+
 export { register, workoutsRuntime } from './infrastructure/module';
 import { workoutsRuntime } from './infrastructure/module';
 import { SPORTS } from '$lib/shared-kernel/sports';

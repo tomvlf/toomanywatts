@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes a handlebar controller vibrate as an answer to a press.
+ */
+
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { HapticPattern } from '../../domain/model';
 import type { DeviceDeps } from '../deps';

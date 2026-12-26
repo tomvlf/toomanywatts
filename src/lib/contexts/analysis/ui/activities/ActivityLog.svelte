@@ -33,12 +33,17 @@
 	}: {
 		/** The dated activities, newest first, and what `days` says of the same ones. */
 		items: readonly ActivityListItemDto[];
+		/** The same activities with their days. */
 		days: readonly PeriodItem[];
+		/** The activities without a date. */
 		undated: readonly ActivityListItemDto[];
+		/** The heights of a row and a heading. */
 		sizes: Sizes;
 		/** Where the first month starts, and where the uncovered part of the list starts. */
 		lead: number;
+		/** Where the list comes out from under the total, in pixels. */
 		edge: number;
+		/** Today. */
 		today: CalendarDay;
 		/** What scrolls along above the first month. */
 		before: Snippet;
@@ -50,13 +55,19 @@
 
 	/** Rows are filled this far outside the screen. */
 	const REACH = 600;
+	/** The part of the page that scrolls. */
 	let scroller = $state<HTMLElement>();
+	/** Its height, in pixels. */
 	let height = $state(0);
+	/** The months with their places. */
 	const boxes = $derived(monthBoxes(days, sizes));
+	/** The months on the page. */
 	const sections: HTMLElement[] = $state([]);
+	/** The months whose rows are there. */
 	const filled = new SvelteSet<string>();
 	/** Lets the oldest activity come to the top, and keeps the Today button off the last row. */
 	const room = $derived(Math.max(96, height - edge - sizes.row - 24));
+	/** The number of the step that is waiting; 0 when none is. */
 	let frame = 0;
 
 	/** Fill the nearest empty month near the screen, then the next one in the next frame. */
@@ -81,9 +92,11 @@
 		if (nearest) filled.add(nearest);
 		if (waiting > 1) schedule();
 	}
+	/** Tells the page which activities are on screen. */
 	function tell() {
 		if (!scroller || !days.length) return;
 		const top = scroller.scrollTop;
+		/** The activity at a height. */
 		const at = (y: number) => itemAt(boxes, sizes, y - lead);
 		onmove({
 			top,
@@ -91,6 +104,7 @@
 			last: at(top + height - sizes.row / 2)
 		});
 	}
+	/** Asks for one step, at most once per screen refresh. */
 	function schedule() {
 		frame ||= requestAnimationFrame(() => {
 			frame = 0;
@@ -109,6 +123,7 @@
 	}
 	/** Where the list is, for coming back to it. */
 	export const place = () => scroller?.scrollTop ?? 0;
+	/** Goes back to an earlier place. */
 	export async function restore(top: number) {
 		await tick();
 		if (scroller) scroller.scrollTop = top;
@@ -126,6 +141,7 @@
 		if (scroller && now >= 0) scroller.scrollTop = top + topOf(now) - was;
 		schedule();
 	}
+	/** Where an activity is in the list, in pixels. */
 	function topOf(index: number) {
 		const box = boxes.find(({ first, count }) => index < first + count)!;
 		return box.top + sizes.heading + (index - box.first) * sizes.row;
@@ -133,10 +149,7 @@
 
 	$effect(() => {
 		void [boxes, height, lead, edge];
-		untrack(() => {
-			fill();
-			tell();
-		});
+		untrack(schedule);
 	});
 	onMount(() => () => cancelAnimationFrame(frame));
 </script>

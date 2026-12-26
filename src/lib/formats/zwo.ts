@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads simple Zwift workout files (.zwo) into steps of a duration and a power.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
+/** One steady step. */
 interface ZwoBlock {
+	/** How long it lasts. */
 	seconds: number;
+	/** The power as a share of FTP: 0.9 is 90%. */
 	fraction: number;
 }
 

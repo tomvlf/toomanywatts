@@ -32,7 +32,9 @@ export function tracksOfSport<Row extends Readonly<{ sport: string }>>(
 /** The track set one map covers: an id plus its fix count, gaps not included. */
 export type HeatmapInputTrack = Readonly<{ id: ID; points: number }>;
 
+/** The number the calculation of the short code starts with; it is a fixed part of the method. */
 const FNV_OFFSET = 0x811c9dc5;
+/** The number each step multiplies with; it is a fixed part of the method. */
 const FNV_PRIME = 0x01000193;
 
 /**

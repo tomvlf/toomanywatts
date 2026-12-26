@@ -15,7 +15,8 @@ const item = (
 	kind: null,
 	kindLabel: 'Ride',
 	recordedAt: Date.parse(`${day}T12:00:00Z`),
-	durationMinutes: null,
+	// As the activity list reads it: moving time when that was measured.
+	durationMinutes: extra.movingSeconds == null ? null : extra.movingSeconds / 60,
 	tss: null,
 	loadMethod: null,
 	loadGap: null,
@@ -104,7 +105,6 @@ describe('periodSummary', () => {
 		];
 		const summary = periodSummary(items, week, dayOf);
 		expect(summary.totals.activities).toBe(2);
-		// D2: item a uses movingSeconds (60 min), item b uses durationMinutes (45 min)
 		expect(summary.totals.movingSeconds).toEqual({ sum: (60 + 45) * 60, missing: 0 });
 		expect(summary.totals.distanceM).toEqual({ sum: 50_000, missing: 0 });
 		expect(summary.totals.tss).toEqual({ sum: 40, missing: 1 });

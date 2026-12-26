@@ -77,6 +77,18 @@ describe('FindActivitiesOnRoad', () => {
 		expect(readTracks).toHaveBeenCalledTimes(2);
 	});
 
+	it('still answers a tap when new roads close it midway, and then reads them', async () => {
+		const { road, readTracks } = setup([track('t1')]);
+		readTracks.mockImplementationOnce(async () => {
+			road.close();
+			return [track('t1')];
+		});
+		const found = await road.find('ride', spot);
+		expect(found.ok && found.value.map(({ id }) => id)).toEqual(['r1']);
+		await road.find('ride', spot);
+		expect(readTracks).toHaveBeenCalledTimes(2);
+	});
+
 	it('says why the tracks cannot be read, and reads them again on the next tap', async () => {
 		const { road, readTracks } = setup([track('t1')]);
 		readTracks.mockRejectedValueOnce(Error('locked'));

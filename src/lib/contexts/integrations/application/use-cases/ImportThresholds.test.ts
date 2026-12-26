@@ -3,9 +3,11 @@ import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import {
 	memoryConnectionStore,
+	memoryRemoteFtp,
 	memoryRideThresholds,
 	scriptedIntervalsGateway,
 	type ConnectionStore,
+	type RemoteFtpStore,
 	type RideThresholds
 } from '../../domain/ports';
 import { ImportThresholds } from './ImportThresholds';
@@ -21,6 +23,7 @@ function setup(
 		thresholds?: RideThresholds;
 		riding?: boolean;
 		at?: number;
+		remoteFtp?: RemoteFtpStore;
 	} = {}
 ) {
 	const { gateway, calls } = scriptedIntervalsGateway(options.answer);
@@ -31,6 +34,7 @@ function setup(
 		gateway,
 		store: options.store ?? memoryConnectionStore(connection),
 		thresholds: options.thresholds ?? memory.thresholds,
+		remoteFtp: options.remoteFtp ?? memoryRemoteFtp(),
 		clock: { now: () => options.at ?? now },
 		riding: () => options.riding ?? false
 	});
@@ -97,4 +101,26 @@ it('reports gateway and storage failures, and sends nothing during a ride', asyn
 		{ store: { ...memoryConnectionStore(), read: () => err('blocked') } }
 	])
 		expect((await setup(options).run()).ok).toBe(false);
+});
+
+it('takes an FTP over once: a value typed here later stays until it changes there', async () => {
+	const remoteFtp = memoryRemoteFtp();
+	const memory = memoryRideThresholds();
+	const typed = { day: '2026-12-17', ftp: 270, paceSeconds: null, hr: null, weightKg: null };
+	const sync = (ftp: number) =>
+		setup({ remoteFtp, thresholds: memory.thresholds, answer: { ftp: ok(ftp) } }).run();
+	await sync(250);
+	expect(memory.entries.get('2026-12-17')?.ftp).toBe(250);
+	memory.entries.set(typed.day, typed);
+	expect(await sync(250)).toMatchObject(ok({ ftp: { kind: 'unchanged', value: 250 } }));
+	expect(memory.entries.get('2026-12-17')?.ftp).toBe(270);
+	await sync(255);
+	expect(memory.entries.get('2026-12-17')?.ftp).toBe(255);
+});
+
+it('reports an unusable note of the last seen FTP', async () => {
+	const unreadable = { ...memoryRemoteFtp(), read: () => err('blocked') };
+	const full = { ...memoryRemoteFtp(), write: () => err('quota') };
+	expect(await setup({ remoteFtp: unreadable }).run()).toEqual(err('blocked'));
+	expect(await setup({ remoteFtp: full, answer: { ftp: ok(260) } }).run()).toEqual(err('quota'));
 });

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers whether a ride is on screen, so the menu can step aside.
+ */
 
 /**
  * Ride focus (DESIGN.md rule 4): while a session runs, the cockpit fills the screen and the

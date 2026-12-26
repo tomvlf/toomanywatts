@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides when the athlete stands still, at a traffic light for example.
+ */
+
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
 
 /** Five sustained seconds below the descriptor's threshold pause the track. */
@@ -17,6 +21,7 @@ export function autoPause(sport: Pick<SportDescriptor, 'autoPauseSpeed'>): AutoP
 	let belowSince: number | undefined;
 	let paused = false;
 	return {
+		/** True when the ride counts as paused at this moment; an unknown speed changes nothing. */
 		decide(at, speedMps) {
 			// Unknown speed cannot prove a stop. Count elapsed milliseconds, not GPS packets.
 			if (speedMps === null) {
@@ -32,6 +37,7 @@ export function autoPause(sport: Pick<SportDescriptor, 'autoPauseSpeed'>): AutoP
 			paused = at - belowSince >= AUTOPAUSE_DWELL_MS;
 			return paused;
 		},
+		/** Forgets what came before. */
 		reset() {
 			belowSince = undefined;
 		}

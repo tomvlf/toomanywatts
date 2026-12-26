@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Estimates what the athlete can do now from a test or a hard effort.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { AppliedRule } from '../model';
 
@@ -12,6 +16,7 @@ const FTP_METHODS = {
 
 /** One test effort to estimate FTP from: the test method and its power. */
 export type PowerEffort = Readonly<{
+	/** Which test it was. */
 	method: keyof typeof FTP_METHODS;
 	/** One slot per elapsed second of the effort, excluding warm-up; gaps are null. */
 	powerWatts: ReadonlyArray<number | null>;
@@ -22,8 +27,11 @@ export type SteadyFtpMethod = 'eight-minute' | 'twenty-minute';
 
 /** A preview requires an explicit watt ceiling independent of the known reference FTP. */
 export type RampProtocolInput = Readonly<{
+	/** Which kind of step test. */
 	variant: 'ramp' | 'ramp-lite';
+	/** The FTP to start from; null when unknown. */
 	referenceFtpWatts: number | null;
+	/** The highest power the test may ask, in watts. */
 	maxTargetWatts: number;
 }>;
 
@@ -32,8 +40,11 @@ export type RampProtocolInput = Readonly<{
  * unknown), compared separately.
  */
 export type WeeklyVolumeInput = Readonly<{
+	/** Minutes a week the athlete wants. */
 	requestedMinutes: number;
+	/** Minutes a week the chosen days give. */
 	availableMinutes: number;
+	/** Minutes a week lately; null when unknown. */
 	recentWeeklyMinutes: number | null;
 }>;
 
@@ -84,9 +95,13 @@ export function estimateFtpFromMean(method: PowerEffort['method'], bestMeanWatts
 	return ok(watts > 0 ? { watts, bestMeanWatts, seconds, factor, method } : null);
 }
 
+/** One step of a step test. */
 type RampStep = Readonly<{
+	/** Warming up, or testing. */
 	kind: 'warm-up' | 'effort';
+	/** How long, in seconds. */
 	seconds: number;
+	/** The power to hold, in watts. */
 	targetWatts: number;
 }>;
 

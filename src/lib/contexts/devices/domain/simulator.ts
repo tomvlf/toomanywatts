@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file A pretend smart trainer. It makes up believable readings, so the app can be tried and tested
+ * without a real trainer. Its readings are always marked as simulated.
+ */
+
 import { ok, err, type ID, type Result } from '$lib/shared-kernel/types';
 import {
 	defaultSport,
@@ -38,14 +43,20 @@ export {
 
 /** Scripted rider output at a moment of the ride; null fields mean "not measured". */
 export type RideScript = (elapsedMs: number) => {
+	/** Watts. */
 	power: number | null;
+	/** Turns of the pedals per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 };
 /** Running output at elapsed session time: km/h, steps/min and bpm, never cycling power. */
 export type RunScript = (elapsedMs: number) => {
+	/** Kilometres per hour. */
 	speed: number | null;
+	/** Steps per minute. */
 	cadence: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
 };
 
@@ -58,10 +69,15 @@ export const simulatedHeartRate = (watts: number) =>
 /** A cycling script for a positive duration that holds the final watts and bpm after the ramp. */
 export const ramp = (
 	options: {
+		/** Watts at the start. */
 		from?: number;
+		/** Watts at the end. */
 		to?: number;
+		/** How long it takes to get from one to the other. */
 		minutes?: number;
+		/** Turns of the pedals per minute. */
 		cadence?: number;
+		/** Heartbeats per minute at the start and at the end; null for no heart rate. */
 		hr?: readonly [number, number] | null;
 	} = {}
 ): RideScript => {
@@ -125,11 +141,17 @@ export function SimulatedTrainerGateway({
 	device = simulatedTrainer,
 	massKg = null
 }: {
+	/** The time, and a way to send the next reading. */
 	clock: DeviceClock;
+	/** A bike or a treadmill. */
 	sport?: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
+	/** What the pretend rider does; a calm ride or run when left out. */
 	script?: RideScript | RunScript;
+	/** Milliseconds between two readings. */
 	intervalMs?: number;
+	/** The name and ID it shows. */
 	device?: DeviceInfo;
 	/** Rider plus bike in kg for the speed model; null leaves cycling speed unmeasured. */
 	massKg?: number | null;
@@ -140,7 +162,9 @@ export function SimulatedTrainerGateway({
 	failConnects(count: number, reason?: string): void;
 	/** Set a persistent command error or clear it with null. */
 	reject(reason: string | null): void;
+	/** What it was last asked to do; null when nothing. */
 	readonly target: ControlTarget | null;
+	/** Whether it is connected. */
 	readonly connected: boolean;
 } {
 	const descriptor = getSport(sport, registry);
@@ -198,6 +222,7 @@ export function SimulatedTrainerGateway({
 		return sensorSample(at, { speed, cadence: runner.cadence, hr: runner.hr, power: null });
 	}
 
+	/** Plans the next made-up measurement. */
 	function schedule() {
 		cancelTimer = clock.after(intervalMs, () => {
 			if (!connected) return;
@@ -218,6 +243,7 @@ export function SimulatedTrainerGateway({
 		beltSpeed = null;
 	}
 
+	/** What the simulated trainer can do in this sport. */
 	const sportCapabilities = (): DeviceCapabilities =>
 		descriptor.ok ? capabilitiesFor(features, sport, registry) : capabilities({}, {});
 
@@ -260,10 +286,12 @@ export function SimulatedTrainerGateway({
 			halt();
 			startedAt = null;
 		},
+		/** Calls the listener for each new measurement. */
 		onSample(listener) {
 			sampleListeners.add(listener);
 			return () => sampleListeners.delete(listener);
 		},
+		/** Calls the listener when the connection is lost. */
 		onDisconnect(listener) {
 			dropListeners.add(listener);
 			return () => dropListeners.delete(listener);
@@ -275,15 +303,18 @@ export function SimulatedTrainerGateway({
 		setIncline: (percent) => command('incline', percent),
 		capabilitiesFor: (other) => capabilitiesFor(features, other, registry),
 		getCapabilities: sportCapabilities,
+		/** Pretends that the connection is lost. */
 		drop(reason = 'Simulated link lost.') {
 			if (!connected) return;
 			halt();
 			for (const listener of [...dropListeners]) listener(reason);
 		},
+		/** Makes the next attempts to connect fail, for tests. */
 		failConnects(count, reason) {
 			failures = Math.max(0, Math.floor(count));
 			failureReason = reason ?? null;
 		},
+		/** Makes the trainer refuse commands, for tests; null accepts them again. */
 		reject(reason) {
 			rejection = reason;
 		},

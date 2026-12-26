@@ -3,7 +3,7 @@
 ## Glossary, subdomains, aggregates and invariants
 
 Track: segments of smoothed ~1 Hz points with status recording|paused|saved; auto-pause after
-five seconds below the sport's m/s limit, a 3 s GPS gap resets the dwell and the filters.
+five seconds below the sport's m/s limit, a 30 s GPS gap or a pause resets the dwell and the filters.
 Route: name, sport and segments of nullable altitude/time points, imported via the GPX ACL.
 
 Track and Route carry a sport ID (legacy omission means ride; stored rows upgrade on read).
@@ -20,11 +20,11 @@ teleport split instead of bridging it, downsamples bursts to ~1 Hz and never ass
 altitude. Grade is rise/run over measured 10-30 m spans. One accumulator (`segmentRollup`) totals
 live and stored segments: steps under 0.5 m/s are stops, and only rises of 2 m or more count as
 ascent. Imported tracks have no stored grade; readTrackGrades fits it over 50 m either side. LocationGateway starts and stops one
-~1 Hz watch; high accuracy only while navigating. Watch failures carry the browser's message
+~1 Hz watch; high accuracy only while navigating or recording a ride outside. Watch failures carry the browser's message
 for the rider and a reason (refused|unavailable|timeout) the adapter maps from the error code,
 never from the wording or locale. A permission refusal before the first fix
 ends the tracking session (watch released, nothing stored, reported via onRefused); timeouts
-and unavailable positions keep it waiting, and a refusal after fixes keeps the track savable. GPX and Strava ZIP imports run in a codec
+and unavailable positions keep it waiting, and a refusal after fixes keeps the track savable. A Strava ZIP is read from the chosen file in parts, only its directory and the activity files, so its size and its photos do not matter (no ZIP64: under 4 GB and 65,535 files). GPX and Strava ZIP imports run in a codec
 worker and reject corrupt or ambiguous archives instead of returning an empty path.
 
 A Strava bulk export (or one FIT/GPX/TCX file) is a user-chosen upload decoded fully local:
@@ -32,8 +32,9 @@ the strava codec worker turns each activities.csv row into a stored-ready activi
 honest skip/failure, including compressed GPX/TCX entries. GPS segments split at position
 gaps; GPX and TCX points without timestamps fail rather than invent times; single files
 default to ride like legacy records. GPX and TCX heart rate, cadence and power readings
-become samples when measured, with null speed and grade and one sample per strictly
-increasing second; a GPX route import keeps positions only. Each imported activity carries
+become samples when measured, with null grade and one sample per strictly
+increasing second; their speed is null for a ride and worked out from the path (about 5 s to
+either side) for a run, which needs a pace for its load; a GPX route import keeps positions only. Each imported activity carries
 its 20-minute best power (whole seconds only, like the power curve; null without 20 minutes),
 and ImportFinished lists every stored activity with it, so analysis can estimate thresholds
 before its queue resumes. Strava localizes the
@@ -84,7 +85,7 @@ is refused; flat ground is never assumed.
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. The app shell remains usable without Geolocation; report it at outdoor start and keep indoor recording usable. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

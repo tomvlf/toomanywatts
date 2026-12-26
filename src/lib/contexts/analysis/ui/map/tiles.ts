@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides which map pictures are needed, loads them and keeps a few.
+ */
+
 import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 import type { PlaneFrame } from '../../application/queries/route-spans';
 
@@ -61,14 +65,22 @@ export function tileUrl(template: string, tile: MapTile): string {
 /** Loaded tiles kept in memory after they left the view; the oldest go first. */
 export const KEPT_TILES = 64;
 
+/** Loads one picture; it can be stopped halfway. */
 export type LoadTile = (url: string, signal: AbortSignal) => Promise<CanvasImageSource>;
 
+/** One picture and how far its loading is. */
 type Entry = {
+	/** Its place on the map. */
 	tile: MapTile;
+	/** Its address. */
 	url: string;
+	/** Stops the loading. */
 	controller: AbortController;
+	/** The loading itself. */
 	promise: Promise<CanvasImageSource>;
+	/** How far it is: loading, ready or failed. */
 	state: 'loading' | 'ready' | 'failed';
+	/** The picture; null until it is loaded. */
 	image: CanvasImageSource | null;
 };
 
@@ -84,11 +96,13 @@ export function tileStore(
 	load: LoadTile,
 	changed: () => void
 ): {
+	/** Shows these pictures. */
 	show(cover: readonly MapTile[]): void;
 	/** Loaded tiles, those of the previous view first. */
 	readonly drawable: readonly { tile: MapTile; image: CanvasImageSource }[];
 	/** A tile of the current view could not be loaded. */
 	readonly failed: boolean;
+	/** Stops everything. */
 	close(): void;
 } {
 	let current: MapTile[] = [];
@@ -98,9 +112,12 @@ export function tileStore(
 	let closed = false;
 	let failed = false;
 
+	/** The name of one square map picture: how far zoomed in, column and row. */
 	const key = (tile: MapTile) => `${tile.z}/${tile.x}/${tile.y}`;
+	/** True when this picture is in the current view. */
 	const inView = (tile: MapTile) => current.some((t) => key(t) === key(tile));
 
+	/** Drops the previous view once the current one has loaded, and notes failures. */
 	function settle() {
 		if (closed) return;
 		// Every tile of the current view has loaded or failed: drop the previous view.
@@ -110,6 +127,7 @@ export function tileStore(
 		changed();
 	}
 
+	/** Starts loading one picture. */
 	function start(tile: MapTile) {
 		const url = tileUrl(template, tile);
 		const controller = new AbortController();
@@ -142,6 +160,7 @@ export function tileStore(
 	}
 
 	return {
+		/** Shows another part of the map; the old pictures stay until the new ones are there. */
 		show(cover) {
 			if (closed) return;
 			const wanted = new Set(cover.map(key));
@@ -199,6 +218,7 @@ export function tileStore(
 		get failed() {
 			return failed;
 		},
+		/** Stops all loading. */
 		close() {
 			closed = true;
 			for (const entry of entries.values()) entry.controller.abort();
@@ -215,6 +235,7 @@ export function tileStore(
 export const browserTile = (layer: TileLayerDto): LoadTile => {
 	return (url, signal) => {
 		const controller = new AbortController();
+		/** Called when the picture is no longer wanted. */
 		const onAbort = () => controller.abort();
 		if (signal.aborted) controller.abort();
 		else signal.addEventListener('abort', onAbort, { once: true });

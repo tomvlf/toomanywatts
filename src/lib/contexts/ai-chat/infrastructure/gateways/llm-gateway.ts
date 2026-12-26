@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stands in for the model as long as no key is saved.
+ */
+
 import { err } from '$lib/shared-kernel/types';
 import type { ToolGateway } from '../../domain/ports';
 

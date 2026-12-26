@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The page of one workout.
+-->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -22,16 +26,24 @@
 	/** One workout: its shape as the picture, what it asks in three numbers, and its steps. */
 	let { id }: { id: string } = $props();
 
+	/** The workout; null while loading. */
 	let workout = $state.raw<Result<WorkoutDto> | null>(null);
+	/** What it asks at each second; null while loading. */
 	let profile = $state.raw<Result<WorkoutProfileDto> | null>(null);
+	/** Its row in the library; null when it is not from the library. */
 	let entry = $state.raw<WorkoutCatalogItemDto | null>(null);
+	/** The power the athlete can hold for about an hour; null when unknown. */
 	let ftp = $state<number | null>(null);
+	/** Whether it is saved for later. */
 	let isSaved = $state(false);
+	/** Why saving failed, in words. */
 	let saveError = $state('');
 	/** The second under the cursor; its step stands out in the list. */
 	let time = $state<number | null>(null);
 
+	/** What it asks at each second; null when that could not be worked out. */
 	const sampled = $derived(profile?.ok ? profile.value : null);
+	/** The steps as rows. */
 	const rows = $derived(sampled ? stepRows(sampled) : []);
 
 	$effect(() => {
@@ -46,7 +58,7 @@
 			if (!active) return;
 			workout = opened;
 			if (!opened.ok) return;
-			const saved = app.readSavedWorkouts();
+			const saved = await app.readSavedWorkouts();
 			if (active && saved.ok) isSaved = saved.value.includes(id);
 			const catalog = await app.listCatalog({ sport: opened.value.sport });
 			if (!active) return;
@@ -69,9 +81,10 @@
 		await goto(resolve('/player'), { state: { workoutId } });
 	}
 
+	/** Save the workout for later, or remove it from that list. */
 	async function toggleSave() {
 		const app = await application();
-		const changed = isSaved ? app.unsaveWorkout(id) : app.saveWorkoutForLater(id);
+		const changed = await (isSaved ? app.unsaveWorkout(id) : app.saveWorkoutForLater(id));
 		saveError = changed.ok ? '' : changed.error;
 		if (changed.ok) isSaved = !isSaved;
 	}
@@ -89,6 +102,7 @@
 			: [sport, trains].filter(Boolean).join(', ');
 	}
 
+	/** Two ends of a range, or one value when they are the same. */
 	const span = (low: string, high: string) => (low === high ? low : `${low}–${high}`);
 
 	/** The easiest and hardest target, only where the workout gives them. */
@@ -110,12 +124,14 @@
 		return `${span(String(Math.min(...values)), String(Math.max(...values)))} rpm`;
 	}
 
+	/** What one step asks, in words. */
 	function targetOf(from: WorkoutProfileDto, step: ProfileSegment): string {
 		const ends = [formatValue(from, step.fromValue), formatValue(from, step.toValue)];
 		const target = ends[0] === ends[1] ? ends[0] : ends.join(' → ');
 		return step.cadence ? `${target}, ${step.cadence} rpm` : target!;
 	}
 
+	/** Whether the cursor is in this part of the workout. */
 	const isAt = (start: number, end: number) => time !== null && time >= start && time < end;
 </script>
 

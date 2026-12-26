@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves a backup file and reads one back.
+ */
+
 import { fileOpen, fileSave } from 'browser-fs-access';
 import type { IDBPObjectStore, StoreNames } from 'idb';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { BackupEncoder, EncodedBackup, OpenBackupEncoder } from '../domain/backup-codec';
 import {
 	aggregateStores,
-	backupSizeLimit,
+	backupFileLimit,
 	backupStores,
 	localOnlyStores,
 	migrationsStore,
 	snapshotsStore,
-	type RestoreData
+	type RestoreSource
 } from '../domain/model';
 import type { BackupStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB, type Schema } from './db';
 import { storageError } from './errors';
-import { backupEncoderInWorker, runCodec } from './codec';
+import { backupEncoderInWorker, restoreInWorker } from './codec';
 import { addStoreRows, captureSnapshot, encodeRows } from './snapshot-data';
 import { replaceTrainingData } from './restore';
 import { withStorageWrite } from './write-lock';
@@ -25,8 +29,8 @@ export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
 /**
  * Add the newest recovery copies that fit the export budget, so a large history can still be
- * exported instead of blowing the file's own size cap. The newest copy must fit; otherwise the
- * export fails with an explicit message. Reads one copy at a time and stops at the first that
+ * exported instead of blowing the file's own size cap. The file always holds all current data,
+ * also when not even the newest copy fits. Reads one copy at a time and stops at the first that
  * does not fit.
  */
 export async function addExportSnapshots(
@@ -42,12 +46,7 @@ export async function addExportSnapshots(
 		cursor = await cursor.continue()
 	) {
 		const row = cursor.value;
-		if (bytes + row.bytes.length > budget) {
-			if (bytes) return;
-			throw new Error(
-				'Recovery snapshots exceed the export budget; erase old copies in Settings first.'
-			);
-		}
+		if (bytes + row.bytes.length > budget) return;
 		bytes += row.bytes.length;
 		encoder.add(snapshotsStore, [row]);
 	}
@@ -89,9 +88,10 @@ export function browserBackupStore({
 	/** Offer gzip files in the picker; the worker still checks the actual content. */
 	choose = () => fileOpen({ extensions: ['.gz'], mimeTypes: ['application/gzip'] }),
 	/** Resolve only after validation of the file and its embedded recovery copies. */
-	decode = (input) => runCodec({ operation: 'decode', input }),
+	decode = (input) => restoreInWorker({ operation: 'decode', input }),
 	capture = captureSnapshot
 }: {
+	/** Opens the database. */
 	open?: typeof openTrainingDB;
 	/** Separate backup serialization from file I/O so a codec failure cannot trigger a download. */
 	openEncoder?: OpenBackupEncoder;
@@ -102,8 +102,9 @@ export function browserBackupStore({
 	) => ReturnType<typeof fileSave>;
 	/** Select the user's local file before reading any restore data. */
 	choose?: () => Promise<File>;
-	/** Validate the incoming bytes before they can reach the database replacement step. */
-	decode?: (bytes: Uint8Array<ArrayBuffer>) => Promise<RestoreData>;
+	/** Validate the whole file before its rows can reach the database replacement step. */
+	decode?: (file: Blob) => Promise<RestoreSource>;
+	/** Makes the recovery copy of the data that is about to be replaced. */
 	capture?: typeof captureSnapshot;
 } = {}): BackupStore {
 	return {
@@ -155,16 +156,19 @@ export function browserBackupStore({
 				return storageError('Selecting a backup file', error);
 			}
 			try {
-				// Bound the file allocation here; the worker independently caps decompressed bytes.
-				if (file.size > backupSizeLimit) return err('Backup file exceeds the 1 GiB size limit.');
-				const data = await decode(new Uint8Array(await file.arrayBuffer()));
-				return await withStorageWrite(() =>
-					withTrainingDB(async (db) => {
-						const checkpoint = await capture(db, at, 'restore');
-						const receipt = await replaceTrainingData(db, data.data, checkpoint, data.snapshots);
-						return ok(receipt);
-					}, open)
-				);
+				// The worker independently caps the decompressed bytes.
+				if (file.size > backupFileLimit) return err('Backup file exceeds the 1 GiB size limit.');
+				const source = await decode(file);
+				try {
+					return await withStorageWrite(() =>
+						withTrainingDB(async (db) => {
+							const checkpoint = await capture(db, at, 'restore');
+							return ok(await replaceTrainingData(db, source, checkpoint, true));
+						}, open)
+					);
+				} finally {
+					source.close();
+				}
 			} catch (error) {
 				return storageError('Backup import', error);
 			}

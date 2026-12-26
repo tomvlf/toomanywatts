@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the recent training of each sport, to make a plan.
+ */
+
+import { dated, describeError, valid } from './stored-activity';
 import {
 	defaultSport,
 	getSport,
@@ -7,6 +12,7 @@ import {
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { NO_LOAD, nextDay } from '../../domain/load-averages';
 import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
@@ -24,6 +30,7 @@ const WINDOW_DAYS = 28;
 const LONGEST_WINDOW_DAYS = 30;
 /** Load averages look back at most this far; older load has decayed away. */
 const LOAD_AVERAGE_DAYS = 365;
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /**
@@ -53,7 +60,7 @@ export const readCoachingPlanningHistory =
 				? await thresholdHistory.list()
 				: [];
 			for (const recording of records) {
-				if (!validMeasurements(recording))
+				if (!valid(recording.durationMinutes, recording.tss, recording.thresholds?.ftp))
 					return err(`Recording ${recording.id} contains invalid planning measurements.`);
 			}
 			const now = clock.now();
@@ -77,19 +84,15 @@ export const readCoachingPlanningHistory =
 				const descriptor = getSport(sport, registry);
 				if (!descriptor.ok) return descriptor;
 				const recent = group.recordings.filter((recording) => recording.recordedAt! >= windowStart);
-				const durations = recent.flatMap((recording) =>
-					recording.durationMinutes == null ? [] : [recording.durationMinutes]
-				);
+				const durations = recent.flatMap((recording) => trainedMinutes(recording) ?? []);
 				// No activity in the window is four weeks of rest; activities without a
 				// duration leave the volume unknown.
 				const minutes = recent.length ? sumPerWeek(durations) : 0;
 				const longestDurations = group.recordings.flatMap((recording) =>
-					recording.recordedAt! >= longestStart && recording.durationMinutes != null
-						? [recording.durationMinutes]
-						: []
+					recording.recordedAt! >= longestStart ? (trainedMinutes(recording) ?? []) : []
 				);
 				const longest = longestDurations.length ? Math.max(...longestDurations) : null;
-				// The newest calibration actually used on a saved ride; null when no ride carried one.
+				// The FTP in effect today, or else the newest one a saved ride was ridden with.
 				let ftpSource: RecordingSummary | null = null;
 				for (const recording of group.recordings) {
 					if (
@@ -98,7 +101,10 @@ export const readCoachingPlanningHistory =
 					)
 						ftpSource = recording;
 				}
-				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
+				const ftpWatts =
+					resolveThresholds(entries, sport, now).thresholds.ftp ??
+					ftpSource?.thresholds?.ftp ??
+					null;
 				const pace = paceInEffect(entries, group.recordings, sport, now);
 				// Only the legacy power-based history has a known default method.
 				const method = (recording: RecordingSummary): LoadStrategy =>
@@ -167,15 +173,6 @@ export const readCoachingPlanningHistory =
 		}
 	};
 
-/** Simulations and undated activities prove nothing about a dated training history. */
-function dated(recording: RecordingSummary): boolean {
-	return (
-		!recording.simulated &&
-		typeof recording.recordedAt === 'number' &&
-		Number.isFinite(recording.recordedAt)
-	);
-}
-
 /**
  * Supported needs positive recent volume and a method this stored data can calibrate:
  * power-based history with a known FTP, or pace-based history with a threshold pace.
@@ -233,26 +230,10 @@ function sumPerWeek(values: readonly number[]): number | null {
 		: null;
 }
 
-/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan. */
-function validMeasurements(recording: RecordingSummary) {
-	return (
-		Number.isFinite(recording.durationMinutes ?? 0) &&
-		(recording.durationMinutes ?? 0) >= 0 &&
-		Number.isFinite(recording.tss ?? 0) &&
-		(recording.tss ?? 0) >= 0 &&
-		Number.isFinite(recording.thresholds?.ftp ?? 0) &&
-		(recording.thresholds?.ftp ?? 0) >= 0
-	);
-}
-
 /** Deterministic order across calls, independent of storage iteration order. */
 function bySportThenMethod(a: CoachingPlanningHistoryDto, b: CoachingPlanningHistoryDto): number {
+	/** The sport and the way of measuring, as one piece of text to sort by. */
 	const key = (entry: CoachingPlanningHistoryDto) =>
 		`${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
 	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-}
-
-/** Retain the storage failure's explanation even for non-Error rejections. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
 }

@@ -15,15 +15,23 @@
 		search,
 		numbers
 	}: {
+		/** Which period is shown. */
 		unit: Unit;
+		/** The totals on the three buttons. */
 		totals: readonly { unit: Unit; name: string; time: SummaryPart }[];
+		/** What the shown period holds. */
 		summary: readonly SummaryPart[];
 		/** Whether there is anything before or after the shown period. */
 		earlier: boolean;
+		/** Whether there is anything after it. */
 		later: boolean;
+		/** Shows a week, a month or a year. */
 		show: (unit: Unit) => void;
+		/** Goes one period back or forward. */
 		step: (by: -1 | 1) => void;
+		/** Opens the search. */
 		search: () => void;
+		/** Opens all numbers. */
 		numbers: () => void;
 	} = $props();
 </script>
@@ -67,6 +75,7 @@
 <style>
 	header {
 		display: flex;
+		flex-wrap: wrap;
 		flex: none;
 		align-items: center;
 		justify-content: space-between;
@@ -136,7 +145,8 @@
 		text-overflow: ellipsis;
 	}
 	.totals b {
-		font-size: 1.375rem;
+		/* Three totals share the width, so large text grows only until one would be cut off. */
+		font-size: min(1.375rem, max(22px, 6.4vw));
 		font-weight: 750;
 		line-height: 1.2;
 		letter-spacing: -0.03em;

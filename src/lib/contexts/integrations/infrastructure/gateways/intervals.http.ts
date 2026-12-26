@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The only place in the app that talks to the website of Intervals.icu.
+ */
+
 import { KEY_REFUSED } from '../../domain/sync';
 import { err, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection } from '../../domain/model';
-import type { IntervalsGateway } from '../../domain/ports';
+import type { IntervalsGateway, ItemResult } from '../../domain/ports';
 import {
 	parseActivities,
 	parseAthlete,
@@ -21,10 +25,12 @@ export const REQUEST_TIMEOUT_MS = 60_000;
 /** Only what the import reads, so a month of activities stays a small reply. */
 export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
 
+/** Sends a request and waits for the answer. */
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 /** The network calls the gateway makes, replaceable in tests. */
 export type HttpDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
 
+/** The real browser. Tests use a stand-in. */
 const browser: HttpDeps = {
 	fetch: (url, init) => globalThis.fetch(url, init),
 	online: () => globalThis.navigator?.onLine !== false
@@ -46,6 +52,12 @@ export function failure(response: Pick<Response, 'status' | 'headers'>): string 
 	return `Intervals.icu answered with an error (HTTP ${response.status}).`;
 }
 
+/** Whom a refused request concerns; nothing means every request for now. */
+function scopeOf(status: number): { scope?: 'activity' | 'server' } {
+	if (status >= 500) return { scope: 'server' };
+	return [401, 403, 408, 429].includes(status) ? {} : { scope: 'activity' };
+}
+
 /**
  * Send one request to Intervals.icu. Only this origin is ever contacted; the key travels in
  * the Authorization header, never in a URL; cookies, redirects and the HTTP cache are off.
@@ -55,7 +67,7 @@ export async function request(
 	key: string,
 	path: string,
 	init: RequestInit = {}
-): Promise<Result<Response>> {
+): Promise<ItemResult<Response>> {
 	// The base carries a path, so nothing appended to it can change the host.
 	const url = `${INTERVALS_API}${path}`;
 	if (!deps.online()) return err('Intervals.icu is unavailable offline.');
@@ -75,7 +87,7 @@ export async function request(
 			return err('Intervals.icu did not answer in time. Try again later.');
 		return err('Cannot reach Intervals.icu. Check the connection and try again.');
 	}
-	if (!response.ok) return err(failure(response));
+	if (!response.ok) return { ok: false, error: failure(response), ...scopeOf(response.status) };
 	return { ok: true, value: response };
 }
 
@@ -106,12 +118,14 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		return body.ok ? parse(body.value) : body;
 	}
 	return {
+		/** Asks which account belongs to the key. */
 		async athlete(key) {
 			const response = await request(deps, key, '/athlete/0');
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseAthlete(body.value) : body;
 		},
+		/** Uploads one activity file. */
 		async upload(connection, file) {
 			const form = new FormData();
 			form.append(
@@ -134,6 +148,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			const body = await json(response.value);
 			return body.ok ? parseUploadReceipt(response.value.status, body.value) : body;
 		},
+		/** Asks for the activities in a period. */
 		async activities(connection, oldest, newest) {
 			const query = new URLSearchParams({
 				oldest,
@@ -149,6 +164,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			const body = await json(response.value);
 			return body.ok ? parseActivities(body.value) : body;
 		},
+		/** Asks for the planned workouts in a period. */
 		async plannedWorkouts(connection, oldest, newest) {
 			const query = new URLSearchParams({
 				oldest,
@@ -159,14 +175,17 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			return readJson(connection, `/events?${query}`, parsePlannedWorkouts);
 		},
 		rideFtp: (connection) => readJson(connection, '/sport-settings', parseRideFtp),
+		/** Asks for the newest weight in a period. */
 		latestWeight(connection, oldest, newest) {
 			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
 			return readJson(connection, `/wellness?${query}`, parseLatestWeight);
 		},
+		/** Asks for all weights in a period. */
 		weights(connection, oldest, newest) {
 			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
 			return readJson(connection, `/wellness?${query}`, parseWeights);
 		},
+		/** Asks for the morning measurements in a period. */
 		wellness(connection, oldest, newest) {
 			const query = new URLSearchParams({
 				oldest,
@@ -175,6 +194,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			});
 			return readJson(connection, `/wellness?${query}`, parseWellness);
 		},
+		/** Downloads the original file of one activity. */
 		async fitFile(connection, activityId) {
 			const response = await request(
 				deps,
@@ -182,11 +202,14 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 				`/activity/${encodeURIComponent(activityId)}/fit-file`
 			);
 			if (!response.ok) return response;
+			let bytes;
 			try {
-				return inflate(new Uint8Array(await response.value.arrayBuffer()));
+				bytes = new Uint8Array(await response.value.arrayBuffer());
 			} catch {
 				return err('The activity file download broke off. Try again.');
 			}
+			const file = await inflate(bytes);
+			return file.ok ? file : { ...file, scope: 'activity' };
 		}
 	};
 }

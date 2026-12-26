@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gears made by software, for a trainer without a real gear change.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	DEFAULT_GEAR,
@@ -29,6 +33,7 @@ export type ShiftingSnapshot = Readonly<{
 	label: string;
 	/** How many gears the table has; the highest gear is `gearCount - 1`. */
 	gearCount: number;
+	/** How many times the wheel turns for one turn of the pedals. */
 	ratio: number;
 	/** The target for the last cadence reading; null without cadence (the UI shows `--`). */
 	targetWatts: number | null;
@@ -36,6 +41,7 @@ export type ShiftingSnapshot = Readonly<{
 	grade: number;
 	/** True when the last shift was stopped by the end of the table. */
 	limited: boolean;
+	/** Whether the trainer was made light because the athlete stopped pedalling. */
 	bailout: Bailout;
 	/** The command the trainer last accepted, and the last refusal, if any. */
 	trainer: Readonly<{ sent: TrainerCommand | null; error: string | null }>;
@@ -52,7 +58,9 @@ export type ShiftingController = {
 	shift(by: number): void;
 	/** Choose a gear by index, as a controller's Gear Set does. */
 	setGear(index: number): Result<void>;
+	/** How things are now. */
 	snapshot(): ShiftingSnapshot;
+	/** Stop sending commands. */
 	stop(): void;
 };
 
@@ -62,8 +70,11 @@ export type ShiftingController = {
 export type RideShiftingInput = Readonly<{
 	/** Rider plus bike in kg; shifting cannot start without it. */
 	massKg: number | null;
+	/** The current time. */
 	clock: ClockPort;
+	/** Sends a command to the trainer. */
 	send: SendCommand;
+	/** Hears about every change. */
 	notify: (snapshot: ShiftingSnapshot) => void;
 	/** The grade under the rider in percent, already scaled by course difficulty; 0 on a free ride. */
 	grade?: () => number;
@@ -89,6 +100,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	let lastTick = clock.now();
 	let stopped = false;
 
+	/** The state of the gears for the screen. */
 	const snapshot = (): ShiftingSnapshot => ({
 		gear,
 		label: gearLabel(gear),
@@ -100,6 +112,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 		bailout,
 		trainer: { sent: trainer.accepted()?.command ?? null, error: trainer.error() }
 	});
+	/** Tells the screen the newest state. */
 	const publish = () => {
 		if (!stopped) notify(snapshot());
 	};
@@ -112,6 +125,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 		if (next !== null) target = next;
 	}
 
+	/** Sends the right resistance when it differs from the last one. */
 	function control(rider = false) {
 		if (trainer.busy() || stopped) return;
 		const next = shiftCommand(target, bailout);
@@ -122,6 +136,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			trainer.send(next);
 	}
 
+	/** Handles a change of gear: new target, straight to the trainer and the screen. */
 	function moved() {
 		retarget();
 		trainer.forgetRefusal();
@@ -130,6 +145,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	}
 
 	const controller: ShiftingController = {
+		/** Called every second with the newest cadence. */
 		tick(cadenceRpm) {
 			if (stopped) return;
 			const now = clock.now();
@@ -141,6 +157,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			control();
 			publish();
 		},
+		/** Shifts up or down by a number of gears. */
 		shift(by) {
 			if (stopped) return;
 			const result = shift(gear, by);
@@ -148,6 +165,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			limited = result.limited;
 			moved();
 		},
+		/** Goes straight to one gear. */
 		setGear(index) {
 			if (stopped) return ok(undefined);
 			const chosen = checkGear(index);
@@ -158,6 +176,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			return ok(undefined);
 		},
 		snapshot,
+		/** Ends the shifting; nothing is sent after this. */
 		stop() {
 			stopped = true;
 		}

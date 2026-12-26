@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads and writes the backup file, and checks every row in it before anything is restored. A
+ * backup can hold years of rides, far more than fits in a phone's memory, so it is written and read
+ * in small pieces. A checksum, a kind of fingerprint, shows whether the file was damaged or
+ * changed.
+ */
+
 import { Gzip, strFromU8, strToU8 } from 'fflate';
 import * as z from 'zod/mini';
 import { SPORTS } from '$lib/shared-kernel/sports';
@@ -17,13 +24,20 @@ const TEXT_PART = 1 << 18;
  * document. A large history exceeds the longest string a browser allows, so the document
  * never exists in one piece. The checksum covers the document without its checksum field.
  */
-class BackupDocument {
+export class BackupDocument {
+	/** The checksum so far. */
 	#hash = new Sha256();
+	/** Turns text into bytes. */
 	#utf8 = new TextEncoder();
+	/** Text that waits to be written. */
 	#text: string[] = [];
+	/** How many characters wait. */
 	#held = 0;
+	/** The store being written; null before the first one. */
 	#store: string | null = null;
+	/** Whether the next row is the first of its store, so it needs no comma before it. */
 	#first = true;
+	/** Receives the finished bytes. */
 	#take: (bytes: Uint8Array) => void;
 
 	constructor(
@@ -57,12 +71,14 @@ class BackupDocument {
 		return this.#hash.update(this.#utf8.encode('}')).hex();
 	}
 
+	/** Add text and pass it on once there is enough of it. */
 	#write(text: string) {
 		this.#text.push(text);
 		this.#held += text.length;
 		if (this.#held >= TEXT_PART) this.#flush();
 	}
 
+	/** Turn the waiting text into bytes, count them in the checksum and hand them over. */
 	#flush() {
 		const bytes = this.#utf8.encode(this.#text.join(''));
 		this.#text = [];
@@ -72,25 +88,12 @@ class BackupDocument {
 	}
 }
 
-/** The checksum a v3 document must carry, whatever the size of its stores. */
-export function backupChecksum(payload: {
-	exportedAt: string;
-	device: string;
-	stores: Readonly<Record<string, readonly unknown[]>>;
-}): string {
-	const document = new BackupDocument(payload);
-	for (const [store, rows] of Object.entries(payload.stores)) document.add(store, jsonRows(rows));
-	return document.end();
-}
-function* jsonRows(rows: readonly unknown[]) {
-	for (const row of rows) yield JSON.stringify(row);
-}
-
 /** Compress a v3 backup while its rows arrive, without the current time in the gzip header. */
 export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	const parts: Uint8Array[] = [];
 	const gzip = new Gzip({ mtime: 0 }, (part) => parts.push(part));
 	let decoded = 0;
+	/** Adds bytes to the packed file and stops when it gets too large. */
 	const push = (bytes: Uint8Array, last = false) => {
 		decoded += bytes.length;
 		if (decoded > decodedLimit)
@@ -100,6 +103,7 @@ export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	const document = new BackupDocument({ exportedAt, device: 'browser' }, push);
 	return {
 		add: (store: string, rows: Iterable<string>) => document.add(store, rows),
+		/** Closes the file with its checksum and gives all bytes. */
 		end(): Uint8Array<ArrayBuffer> {
 			push(strToU8(`,"checksum":"${document.end()}"}`), true);
 			const bytes = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
@@ -113,31 +117,46 @@ export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	};
 }
 
+/** A size in words for a message: "2 GiB" or "512 MiB". */
 const sizeLabel = (bytes: number) =>
 	bytes >= 1024 ** 3 ? `${bytes / 1024 ** 3} GiB` : `${bytes / 1024 ** 2} MiB`;
 
+/** The byte values of the signs that shape a JSON file, to find where a row starts and ends. */
 const [QUOTE, BACKSLASH, OPEN_ARRAY, CLOSE_ARRAY, OPEN_OBJECT, CLOSE_OBJECT] = strToU8('"\\[]{}');
 /** Rows sit inside the document, its stores and one store's list. */
 const ROW_DEPTH = 3;
+/** The name before a list that just opened, at the end of the text so far. */
+const LIST_NAME = /("(?:[^"\\]|\\.)*")\s*:\s*\[$/;
+
+/** What reading a backup meets, in the order of the file. */
+export type BackupPart =
+	/** A store's list opens. `before` is the document's text up to here, without any rows. */
+	| { kind: 'list'; name: string; before: string }
+	/** One row of that list and how many characters it took. */
+	| { kind: 'row'; row: unknown; size: number };
 
 /**
- * Decompress and strictly decode UTF-8 for the backup worker. Count actual output bytes, so a
- * bogus gzip size footer changes nothing, stop on overflow and leave version, checksum and row
- * checks to the caller. The result is what `JSON.parse` gives for the whole document, but each
- * row is parsed on its own: the document can exceed the longest string a browser allows.
+ * Decompress and strictly decode UTF-8 for the backup worker, one row at a time, so a long
+ * history never has to exist in memory as a whole. Count actual output bytes, so a bogus gzip
+ * size footer changes nothing, stop on overflow and leave version, checksum and row checks to
+ * the caller. The returned value is the document as `JSON.parse` gives it, with `{ row: n }` in
+ * the place of the n-th row; parsing it checks all syntax around the rows.
  */
-export async function readBackupJson(file: Blob, decodedLimit: number): Promise<unknown> {
+export async function* readBackup(
+	file: Blob,
+	decodedLimit: number
+): AsyncGenerator<BackupPart, unknown, undefined> {
 	const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
-	const rows: unknown[] = [];
-	// The document with a numbered stand-in for every row. Parsing it checks all other syntax.
 	let outline = '';
 	let row: string[] | null = null;
+	let count = 0;
 	const outlineText = new TextDecoder('utf-8', { fatal: true });
 	const rowText = new TextDecoder('utf-8', { fatal: true });
 	let total = 0;
 	let depth = 0;
 	let quoted = false;
 	let escaped = false;
+	let ended = false;
 	try {
 		for (let next = await reader.read(); !next.done; next = await reader.read()) {
 			const bytes = next.value;
@@ -165,30 +184,37 @@ export async function readBackupJson(file: Blob, decodedLimit: number): Promise<
 						row = [];
 					}
 					depth++;
+					if (depth === ROW_DEPTH && byte === OPEN_ARRAY) {
+						take(at + 1);
+						const name = LIST_NAME.exec(outline)?.[1];
+						if (name) yield { kind: 'list', name: String(parse(name)), before: outline };
+					}
 				} else if (byte === CLOSE_OBJECT || byte === CLOSE_ARRAY) {
 					depth--;
 					if (depth === ROW_DEPTH && row) {
 						take(at + 1);
 						row.push(rowText.decode());
-						outline += `{"row":${rows.length}}`;
-						rows.push(parse(row.join('')));
+						const text = row.join('');
 						row = null;
+						outline += `{"row":${count++}}`;
+						yield { kind: 'row', row: parse(text), size: text.length };
 					}
 				}
 			}
 			take(bytes.length);
 		}
+		ended = true;
 		outline += outlineText.decode();
-	} catch (error) {
-		await reader.cancel().catch(() => {});
-		throw error;
 	} finally {
+		// Also when the caller stops halfway.
+		if (!ended) await reader.cancel().catch(() => {});
 		reader.releaseLock();
 	}
 	if (row) throw new Error('Backup contains invalid JSON.');
-	return withRows(parse(outline), rows);
+	return parse(outline);
 }
 
+/** Read JSON; damaged text gives one clear message instead of a technical one. */
 function parse(text: string): unknown {
 	try {
 		return JSON.parse(text);
@@ -197,17 +223,9 @@ function parse(text: string): unknown {
 	}
 }
 
-/** Put the parsed rows back where the outline holds their stand-ins. */
-function withRows(value: unknown, rows: readonly unknown[], depth = 0): unknown {
-	if (value === null || typeof value !== 'object') return value;
-	if (depth === ROW_DEPTH) return rows[(value as { row: number }).row];
-	const container = value as Record<string, unknown>;
-	for (const key of Object.keys(container))
-		container[key] = withRows(container[key], rows, depth + 1);
-	return container;
-}
-
+/** A text that may not be empty. */
 const nonempty = z.string().check(z.minLength(1));
+/** A checksum: 64 hexadecimal digits. */
 const sha256Hex = z.string().check(z.regex(/^[0-9a-f]{64}$/));
 /** Validate the v3 header while preserving store contents for checksum and per-store checks. */
 export const backupEnvelope = z.strictObject({
@@ -218,43 +236,44 @@ export const backupEnvelope = z.strictObject({
 	checksum: sha256Hex
 });
 /** Require a nonempty primary key while retaining context-specific JSON fields on each row. */
-export const backupRows = z.array(
-	z.intersection(z.object({ id: nonempty }), z.record(z.string(), z.json()))
-);
+export const backupRow = z.intersection(z.object({ id: nonempty }), z.record(z.string(), z.json()));
 /** Legacy migration names can predate timestamp tracking; null preserves that distinction. */
-export const backupMigrations = z.array(
-	z.strictObject({
-		name: z.string().check(z.regex(/^[a-z-]+-\d{3}\.ts$/)),
-		appliedAt: z.nullable(z.iso.datetime())
-	})
-);
+export const backupMigration = z.strictObject({
+	name: z.string().check(z.regex(/^[a-z-]+-\d{3}\.ts$/)),
+	appliedAt: z.nullable(z.iso.datetime())
+});
 /** File metadata only: the worker decodes and verifies the base64 content separately. */
-export const backupSnapshots = z.array(
-	z.strictObject({
-		id: nonempty,
-		at: z.iso.datetime(),
-		bytes: nonempty,
-		sha256: sha256Hex,
-		reason: z.enum(['manual', 'restore', 'erase', 'migration'])
-	})
-);
+export const backupSnapshot = z.strictObject({
+	id: nonempty,
+	at: z.iso.datetime(),
+	bytes: nonempty,
+	sha256: sha256Hex,
+	reason: z.enum(['manual', 'restore', 'erase', 'migration'])
+});
 
+/** Short names for the building blocks of the checks below. */
 const text = z.string();
+/** Any number. */
 const number = z.number();
+/** A measurement that may be missing. */
 const maybeNumber = z.nullable(number);
 // A v3 file may predate sports or carry nonblank IDs unknown to this build.
 const sport = z.optional(z.union([z.enum(Object.keys(SPORTS)), z.string().check(z.regex(/\S/))]));
+/** A number above zero. */
 const positive = z.number().check(z.positive());
+/** What a workout step asks for: a power, or a range of pace or heart rate. */
 const target = z.union([
 	z.object({ kind: z.literal('power'), watts: positive }),
 	z
 		.object({ kind: z.enum(['pace', 'hr']), min: positive, max: positive })
 		.check(z.refine((range) => range.min <= range.max))
 ]);
+/** One GPS position. */
 const point = z.object({ lat: number, lng: number });
 // Compact rows store polyline-encoded segments with measured sidecar arrays, omitted
 // while a sidecar holds no measurement at all. Legacy rows carry point arrays instead.
 const sidecar = z.optional(z.array(maybeNumber));
+/** One unbroken piece of a recorded track. */
 const trackSegment = z.object({
 	poly: z.string(),
 	at: z.array(number),
@@ -265,15 +284,21 @@ const trackSegment = z.object({
 	grade: sidecar,
 	split: z.optional(z.array(z.int().check(z.gte(0))))
 });
+/** One piece of a planned route. */
 const routeSegment = z.object({
 	poly: z.string(),
 	alt: sidecar,
 	time: sidecar
 });
+/** A morning answer from 1 to 7, or no answer. */
 const hooper = z.nullable(z.int().check(z.minimum(1), z.maximum(7)));
+/** The parts of a training season. */
 const phase = z.enum(['base', 'build', 'peak', 'taper', 'recovery']);
+/** How sure the coach is of its data. */
 const confidence = z.enum(['low', 'medium']);
+/** The coach rules behind a decision, with their explanation. */
 const rules = z.array(z.object({ id: text, explanation: text }));
+/** Zero or more. */
 const nonNegative = z.number().check(z.gte(0));
 /** The workout a ride followed: laps, intensity history and one target per recorded sample. */
 const workoutRecord = z.object({
@@ -293,6 +318,7 @@ const workoutRecord = z.object({
 	/** The step in effect per recorded sample; absent on rides saved before December 2026. */
 	steps: z.optional(z.array(z.nullable(z.int().check(z.gte(0)))))
 });
+/** One planned training day. */
 const session = z.object({
 	sport,
 	id: text,
@@ -304,6 +330,7 @@ const session = z.object({
 	estimatedTss: maybeNumber,
 	appliedRules: rules
 });
+/** One planned training week. */
 const week = z.object({
 	id: text,
 	startDate: text,
@@ -325,6 +352,8 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			messages: z.array(z.object({ text, role: z.enum(['user', 'assistant']) }))
 		})
 	],
+	['workouts.saved', z.object({ savedAt: number })],
+	['analysis.wishes', z.object({ savedAt: number })],
 	['riding.sessions', z.object({ sport, workout: z.optional(workoutRecord) })],
 	['analysis.recordings', z.object({ sport, trackId: z.optional(text) })],
 	[

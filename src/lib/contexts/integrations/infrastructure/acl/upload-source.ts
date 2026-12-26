@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads everything about one activity that is needed to send it.
+ */
+
 import { err, ok, type ID } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type {
@@ -15,10 +19,14 @@ import type { UploadSourceReader } from '../../domain/ports';
  * recording whose track is gone uploads without positions rather than failing.
  */
 export const uploadSourceReader = (deps: {
+	/** The activities. */
 	recordings: Pick<RecordingRepository, 'get'>;
+	/** Their readings of every second. */
 	samples: RecordingSamplesReader;
+	/** Their GPS tracks. */
 	tracks: Pick<TrackRepository, 'get'>;
 }): UploadSourceReader => ({
+	/** Everything needed to make the file for one activity. */
 	async get(activityId: ID) {
 		try {
 			const recording = await deps.recordings.get(activityId);

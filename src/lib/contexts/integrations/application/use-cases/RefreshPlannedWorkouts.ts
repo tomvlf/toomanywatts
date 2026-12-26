@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the planned workouts from Intervals.icu.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { localDay } from '../../domain/history';
@@ -19,11 +23,17 @@ import '../../domain/events';
  */
 export const RefreshPlannedWorkouts =
 	(deps: {
+		/** Talks to Intervals.icu. */
 		gateway: IntervalsGateway;
+		/** Keeps the key. */
 		store: ConnectionStore;
+		/** Keeps the copy of the planned workouts. */
 		planned: PlannedStore;
+		/** Announces that there is a new copy. */
 		bus: EventBus;
+		/** The current time. */
 		clock: Clock;
+		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
 	async (): Promise<Result<PlannedCalendar>> => {

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads and writes GPX, the common file for routes and GPS tracks.
+ */
+
 import { gpxGen } from '@tmcw/togeojson';
 import { DOMParser, onErrorStopParsing, type Element } from '@xmldom/xmldom';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -8,31 +12,43 @@ import { xmlChildren, xmlNumber, xmlText, xmlTime } from './xml';
 
 /** One GPS point: degrees, metres and Unix milliseconds; altitude and time null when absent. */
 export interface RoutePoint {
+	/** Latitude in degrees. */
 	lat: number;
+	/** Longitude in degrees. */
 	lng: number;
+	/** Height in metres. */
 	alt: number | null;
+	/** Unix milliseconds. */
 	time: number | null;
 	/** Sensor readings from the point's extensions; present only when the file measured them. */
 	hr?: number;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence?: number;
+	/** Watts. */
 	power?: number;
 }
 
 /** Separate segments must not be joined across an unrecorded gap. */
 export interface RouteDraft {
+	/** The name in the file, if it has one. */
 	name: string | null;
+	/** The sport, if the file names one the app knows. */
 	sport: SportId | null;
+	/** The pieces of the path. Between two pieces nothing was recorded. */
 	segments: RoutePoint[][];
 }
 
+/** The parts of an element that have this name. */
 function children(element: Element, name: string): Element[] {
 	return xmlChildren(element, name);
 }
 
+/** The text inside the part with this name, or null. */
 function text(element: Element, name: string): string | null {
 	return xmlText(element, name);
 }
 
+/** A text as a number, or null when it is not one. */
 function number(value: string | null): number | null {
 	return xmlNumber(value);
 }
@@ -52,8 +68,10 @@ const SENSOR_NAMES: Readonly<Record<string, 'hr' | 'cadence' | 'power'>> = {
 	watts: 'power'
 };
 
+/** The heart rate, cadence and power stored with a point, wherever the device put them. */
 function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
 	const found: { hr?: number; cadence?: number; power?: number } = {};
+	/** Looks through an element and everything in it for sensor values. */
 	const visit = (element: Element) => {
 		for (const child of Array.from(element.childNodes)) {
 			if (child.nodeType !== 1) continue;
@@ -69,6 +87,7 @@ function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
 	return found;
 }
 
+/** A text as a moment in Unix milliseconds, or null when it is not one. */
 function time(value: string | null): number | null {
 	return xmlTime(value);
 }
@@ -77,8 +96,9 @@ function time(value: string | null): number | null {
  * Read a GPX file with exactly one track or route into a RouteDraft: points per segment,
  * the name, and the sport when the file's `<type>` names cycling or running. The outdoor
  * context's GPX codec worker and the Strava import both call this. Every point is checked
- * before conversion, and a file the converter would shorten is refused, so an import never
- * silently drops points. DOCTYPE and ENTITY declarations are refused outright (no XML
+ * before conversion, and a file whose lines the converter would shorten is refused, so an import
+ * never silently drops part of a line. A piece of a single point is no line
+ * and is left out. DOCTYPE and ENTITY declarations are refused outright (no XML
  * entity tricks).
  */
 export function parseGpx(xml: string): Result<RouteDraft> {
@@ -99,16 +119,13 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 		if (paths.length !== 1) return err('GPX must contain exactly one track or route.');
 		const path = paths[0];
 		const sourceSegments = path.localName === 'trk' ? children(path, 'trkseg') : [path];
-		const sourcePoints = sourceSegments.map((segment) =>
-			children(segment, path.localName === 'trk' ? 'trkpt' : 'rtept')
-		);
+		const sourcePoints = sourceSegments
+			.map((segment) => children(segment, path.localName === 'trk' ? 'trkpt' : 'rtept'))
+			// One point draws no line; the converter leaves such a piece out as well.
+			.filter((segment) => segment.length >= 2);
 		const count = sourcePoints.reduce((sum, segment) => sum + segment.length, 0);
-		if (
-			!count ||
-			count > FORMAT_LIMITS.points ||
-			sourcePoints.some((segment) => segment.length < 2)
-		)
-			return err('GPX needs at least two points per segment and at most 5000000 points.');
+		if (!count || count > FORMAT_LIMITS.points)
+			return err('GPX needs at least two points in a row and at most 5000000 points.');
 		for (const segment of sourcePoints) {
 			for (const point of segment) {
 				const lat = number(point.getAttribute('lat'));
@@ -165,6 +182,7 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 	}
 }
 
+/** Make text safe to put in an XML file, and refuse signs that XML does not allow. */
 function escapeXml(value: string): string {
 	for (const char of value) {
 		const code = char.codePointAt(0)!;

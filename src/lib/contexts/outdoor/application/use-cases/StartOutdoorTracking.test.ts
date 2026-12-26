@@ -48,7 +48,7 @@ function harness() {
 
 /** Let the session's fire-and-forget intake finish its pending microtasks. */
 const settle = async () => {
-	for (let i = 0; i < 6; i++) await Promise.resolve();
+	for (let i = 0; i < 40; i++) await Promise.resolve();
 };
 
 it('starts on explicit request, records buffered fixes and saves a decoded track', async () => {
@@ -284,3 +284,64 @@ it('fails the start when the refusal arrives while the watch is starting', async
 	expect(refused).toEqual([]);
 	expect(events).toEqual([]);
 });
+
+/** A processor that answers only when the test opens the gate, like a busy phone does. */
+function slowProcessor() {
+	const inner = fakeTrackProcessor();
+	const gates: (() => void)[] = [];
+	return {
+		processor: {
+			async process(request: Parameters<typeof inner.process>[0]) {
+				await new Promise<void>((open) => gates.push(open));
+				return inner.process(request);
+			}
+		},
+		/** Let every waiting batch, and the ones that follow from it, finish. */
+		async open() {
+			for (let i = 0; i < 20; i++) {
+				gates.splice(0).forEach((open) => open());
+				await settle();
+			}
+		}
+	};
+}
+
+it.each(['pause', 'hold', 'save'] as const)(
+	'%s waits for the point that is still being worked out',
+	async (action) => {
+		const { gateway, tracks, bus } = harness();
+		const slow = slowProcessor();
+		const delivered: number[] = [];
+		const session = await StartOutdoorTracking({
+			gateway,
+			processor: slow.processor,
+			tracks,
+			clock: fixedClock(1000),
+			bus
+		})({
+			id: 'track',
+			sport: 'ride',
+			batchSize: 1,
+			onBatch: (points) => delivered.push(...points.map((point) => point.at))
+		});
+		if (!session.ok) throw Error(session.error);
+		gateway.send({ ok: true, value: fix(0) });
+		gateway.send({ ok: true, value: fix(1) });
+		let deliveredAtReturn: number[] | null = null;
+		const stopped = session.value[action]().then((result) => {
+			deliveredAtReturn = [...delivered];
+			return result;
+		});
+		await settle();
+		// A last position lands while the stop is still waiting for the earlier ones.
+		gateway.send({ ok: true, value: fix(2) });
+		await settle();
+		expect(deliveredAtReturn).toBeNull();
+		await slow.open();
+		expect((await stopped).ok).toBe(true);
+		expect(deliveredAtReturn).toEqual([0, 1000, 2000]);
+		// All three belong to the piece that the stop closed.
+		const segments = session.value.snapshot().segments;
+		expect(segments.map((segment) => segment.points.length)).toEqual([3]);
+	}
+);

@@ -29,21 +29,27 @@
 		onoptions,
 		above
 	}: {
+		/** The records to show. */
 		records: readonly ShelfRecord[];
+		/** True while a ride is being started; the buttons are then off. */
 		busy: boolean;
 		/** True while the shelf's records are still loading; shows a placeholder disc. */
 		loading?: boolean;
+		/** The chosen sport. */
 		sport: string;
 		/** The radios hide when a planned session was opened. */
 		showSport: boolean;
 		/** What is connected: "KICKR Core, Heart rate", "Simulator" or "No sensors". */
 		optionsLabel: string;
+		/** Starts a record. */
 		onplay: (record: ShelfRecord) => void;
+		/** Opens the sensors and options. */
 		onoptions: () => void;
 		/** Unsaved rides and messages, over the shelf. */
 		above?: Snippet;
 	} = $props();
 
+	/** The row of records on the page. */
 	let shelf = $state<HTMLDivElement | null>(null);
 	/** A new first record is what is up next: show it, wherever the shelf was scrolled. */
 	const first = $derived(records[0]?.id);
@@ -205,6 +211,7 @@
 	.head {
 		grid-area: head;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
@@ -280,8 +287,9 @@
 		left: 50%;
 		top: 50%;
 		translate: -50% -50%;
-		width: 6.5rem;
-		height: 6.5rem;
+		/* Large text must not let the button cover the name below the disc. */
+		width: min(6.5rem, max(104px, 20cqh));
+		aspect-ratio: 1;
 		margin-top: 0.375rem;
 		padding: 0;
 		display: grid;
@@ -408,7 +416,6 @@
 		}
 		.hit {
 			width: 8.25rem;
-			height: 8.25rem;
 		}
 	}
 	/* The prototype has no heading here: the discs get the height, Ride and Run stand in the corner. */

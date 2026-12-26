@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns the numbers of a running import into words, such as "About 1 min left".
+ */
 
 /**
  * The two measured phases of an import: decoding the archive's activity files in the codec
@@ -8,9 +11,13 @@ export type ImportPhase = 'decoding' | 'saving';
 
 /** The latest progress of one phase and when (ms, same clock as `now`) that phase began. */
 export type PhaseProgress = Readonly<{
+	/** Reading the files or saving them. */
 	phase: ImportPhase;
+	/** How many are finished. */
 	done: number;
+	/** How many there are. */
 	total: number;
+	/** When this phase began. */
 	startedAt: number;
 }>;
 
@@ -29,6 +36,7 @@ export type ProgressView = Readonly<{
 /** No rate or estimate before this much of a phase has elapsed: early rates swing wildly. */
 export const MIN_ELAPSED_MS = 1000;
 
+/** The words for each phase. */
 const labels: Record<ImportPhase, string> = {
 	decoding: 'Reading activity files',
 	saving: 'Saving activities'

@@ -9,27 +9,34 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The folder for the answers, and the most questions to ask. */
 const [cache, most = '950'] = process.argv.slice(2);
 if (!cache) {
 	console.error('Usage: sample-climb-heights.mjs <cache folder> [most requests]');
 	process.exit(2);
 }
 mkdirSync(cache, { recursive: true });
+/** The folder with the climbs. */
 const DATA = new URL('../src/lib/contexts/analysis/data/', import.meta.url);
+/** The service that knows the heights. */
 const SERVICE = 'https://api.opentopodata.org/v1/eudem25m';
+/** The most points in one question. */
 const REQUEST_POINTS = 100;
 /** The grid has 25 m cells: closer samples say nothing new. */
 const STEP_M = 25;
+/** How many heights are kept for each climb. */
 const HEIGHT_POINTS = 61;
 /** On a shorter road without a published gain the grid is no better than a guess. */
 const UNPUBLISHED_FLOOR_M = 1000;
 /** A sampled rise farther than this share from the published one is of another road. */
 const MOST_OFF = 0.1;
 
+/** All known climbs. */
 const climbs = readdirSync(new URL('climbs/', DATA))
 	.filter((name) => /^[a-z]{2}\.json$/.test(name))
 	.flatMap((name) => JSON.parse(readFileSync(new URL(`climbs/${name}`, DATA), 'utf8')));
 
+/** The distance between two places, in metres. */
 const metres = (a, b) =>
 	Math.hypot(
 		(a.lat - b.lat) * 111_195,
@@ -55,12 +62,15 @@ function places({ checkpoints: road }) {
 	});
 }
 
+/** The file with the answer for a climb. */
 const file = (climb) => join(cache, `${climb.id.replace(/\W+/g, '-')}.json`);
+/** The climbs whose height is useful. */
 const wanted = climbs.filter(
 	(climb) => climb.published?.gainM != null || climb.lengthM >= UNPUBLISHED_FLOOR_M
 );
 // The Low Countries and Luxembourg first, then the biggest climbs.
 const NEAR = new Set(['BE', 'NL', 'LU']);
+/** The climbs that were not asked yet. */
 const missing = wanted
 	.filter((climb) => !existsSync(file(climb)))
 	.sort((a, b) => NEAR.has(b.country) - NEAR.has(a.country) || b.lengthM - a.lengthM)
@@ -110,7 +120,9 @@ function smoothed(raw, total) {
 		return near.reduce((sum, value) => sum + value, 0) / near.length;
 	});
 }
+/** The heights that are good enough to keep. */
 const stored = {};
+/** How many were kept, refused or still wait. */
 const count = { stored: 0, sampledGain: 0, refused: 0, waiting: 0 };
 for (const climb of wanted) {
 	if (!existsSync(file(climb))) {
@@ -138,6 +150,7 @@ for (const climb of wanted) {
 	count.stored++;
 	if (published === null) count.sampledGain++;
 }
+/** The lines of the file, in a fixed order. */
 const rows = Object.keys(stored)
 	.sort()
 	.map((id) => `${JSON.stringify(id)}:${JSON.stringify(stored[id])}`);

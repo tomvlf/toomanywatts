@@ -11,30 +11,41 @@
 		index,
 		onchoose
 	}: {
+		/** The months with their kilometres. */
 		timeline: Timeline;
 		/** The chosen month, counted from the first on the timeline. */
 		index: number;
+		/** Called to go to another month. */
 		onchoose: (index: number) => void;
 	} = $props();
 
+	/** The number of the last month. */
 	const last = $derived(timeline.gain.length - 1);
+	/** The bars to draw. */
 	const bars = $derived(barsOf(timeline));
+	/** The width, in pixels. */
 	let width = $state(0);
+	/** The years under the bars. */
 	const years = $derived(width ? yearsOf(timeline, width) : []);
+	/** The chosen month in words, for people who hear the page. */
 	const spoken = $derived(wordsAt(timeline, index).spoken);
 
 	/* ---- playing ---- */
 	let playing = $state(false);
+	/** The number of the wait until the next month. */
 	let timer = 0;
+	/** Stops playing. */
 	function stop() {
 		clearTimeout(timer);
 		playing = false;
 	}
+	/** Goes one month on, and waits for the next. */
 	function step() {
 		if (index >= last) return stop();
 		onchoose(index + 1);
 		timer = window.setTimeout(step, playDelay(timeline.gain.length));
 	}
+	/** Starts or stops playing. */
 	function toggle() {
 		if (playing) return stop();
 		playing = true;
@@ -46,14 +57,17 @@
 
 	/* ---- choosing ---- */
 	let input: HTMLInputElement;
+	/** Stops playing and goes to a month. */
 	function choose(to: number) {
 		stop();
 		onchoose(Math.min(last, Math.max(0, to)));
 	}
+	/** Goes to the month under the finger. */
 	function point(event: PointerEvent) {
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		choose(Math.floor(((event.clientX - box.left) / box.width) * timeline.gain.length));
 	}
+	/** Begins choosing with the finger or the mouse. */
 	function press(event: PointerEvent) {
 		if (event.button !== 0) return;
 		event.preventDefault();

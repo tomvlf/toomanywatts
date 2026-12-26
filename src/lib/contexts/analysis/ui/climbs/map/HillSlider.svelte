@@ -8,23 +8,35 @@
 	/** The hill, and the grade, distance and height at one point of it. */
 	let { heights, lengthM }: { heights: Int16Array; lengthM: number } = $props();
 
+	/** The size of the drawing, and the height of the ground under the hill. */
 	const [WIDTH, HEIGHT, BASE] = [600, 170, 24];
+	/** The colored pieces of the hill. */
 	const shapes = $derived(hillShapes(heights, lengthM, WIDTH, HEIGHT, BASE));
+	/** How steep each piece is, in percent. */
 	const grades = $derived(gradesOf(heights, lengthM));
+	/** The line along the top of the hill. */
 	const outline = $derived(outlineOf(heights, WIDTH, HEIGHT, BASE));
 	/** It opens on the steepest part. */
 	let at = $state(untrack(() => grades.indexOf(Math.max(...grades))));
+	/** The number of the last piece. */
 	const last = $derived(grades.length - 1);
+	/** Which part of the climb the point is at, from 0 to 1. */
 	const share = $derived((at + 0.5) / grades.length);
+	/** How steep it is there. */
 	const grade = $derived(`${Math.round(grades[at])}%`);
+	/** How far along the climb it is. */
 	const where = $derived(km(share * lengthM));
+	/** How high it is there. */
 	const high = $derived(`${formatNumber(Math.round(heights[at] / 10))} m`);
 
+	/** Goes to a piece, and never past the ends. */
 	const go = (to: number) => (at = Math.min(last, Math.max(0, Math.round(to))));
+	/** Goes to the piece under the finger. */
 	function point(event: PointerEvent & { currentTarget: HTMLElement }) {
 		const { left, width } = event.currentTarget.getBoundingClientRect();
 		go(((event.clientX - left) / width) * grades.length - 0.5);
 	}
+	/** Lets the keyboard move along the climb. */
 	function key(event: KeyboardEvent) {
 		const steps: Record<string, number> = {
 			ArrowLeft: at - 1,

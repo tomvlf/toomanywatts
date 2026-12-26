@@ -1,57 +1,94 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// The other you: any day of the past year on the line of fitness, and three days at one tap.
+	// The other you: any day of the past year on the orange hill of all-sports fitness, with the
+	// month names under it and three days at one tap. Gaps in the data are gaps in the hill. The
+	// slider keeps its name, keys and rules. Ported from docs/prototypes/time-machine/tm.js.
+	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { QuickDays, TimeMachine } from '../../application/queries/time-machine';
 	import { fitnessOn } from '../../application/queries/time-machine';
+	import Badge from './Badge.svelte';
 	import { area } from './road';
 	import { keyStep, stepAt } from './slider';
-	import { dateText } from './words';
+	import { dateText, monthNames } from './words';
 
 	let {
 		data,
 		day,
 		quick,
 		canPick,
+		sport,
 		onDrag,
-		onQuick
+		onQuick,
+		onRelease
 	}: {
+		/** The fitness of each day. */
 		data: TimeMachine;
+		/** The chosen day. */
 		day: number;
+		/** The days with their own button. */
 		quick: QuickDays;
 		/** Whether the sport is known on a day a button goes to. */
 		canPick: (day: number) => boolean;
+		/** The chosen sport. */
+		sport: SportId;
+		/** Called while the finger slides to a day. */
 		onDrag: (day: number) => void;
+		/** Called when a button is tapped. */
 		onQuick: (day: number) => void;
+		/** The pointer was released: the page may announce the words now. */
+		onRelease: () => void;
 	} = $props();
 
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
+	/** How many days the hill covers. */
 	const span = $derived(data.today - data.from);
 	/** Yesterday is the last day to compare with. */
 	const last = $derived(span - 1);
+	/** The fitness of each day; null for a gap. */
 	const values = $derived(
 		Array.from({ length: span + 1 }, (_, i) => fitnessOn(data, data.from + i))
 	);
+	/** The top of the drawing, a little above the best day. */
 	const top = $derived(Math.max(1, ...values.map((value) => value ?? 0)) * 1.1);
+	/** The shape of the hill. */
 	const land = $derived(w > 0 ? area(values, w, h, top) : '');
-	const height = (at: number) => h - ((fitnessOn(data, at) ?? 0) / top) * h;
-	const x = $derived(Math.min(w - 11, Math.max(11, ((day - data.from) / span) * w)));
+	/** How high the hill is on a day. */
+	const height = (at: number) => {
+		const fitness = fitnessOn(data, at);
+		return fitness === null ? h : h - (fitness / top) * h;
+	};
+	/** Where the chosen day is, from the left. */
+	const x = $derived(Math.min(w - 13, Math.max(13, ((day - data.from) / span) * w)));
+	/** The buttons with their days. */
 	const buttons = $derived([
 		{ name: 'Year ago', at: quick.yearAgo },
 		{ name: 'Best', at: quick.best },
 		{ name: 'Month ago', at: quick.monthAgo }
 	]);
+	/** Up to twelve month names under the hill, each once; the shown one is underlined. */
+	const months = $derived(
+		monthNames(data.from, span).map((name, m, all) => ({
+			name,
+			on: Math.min(all.length - 1, Math.floor(((day - data.from) / span) * all.length)) === m
+		}))
+	);
 
+	/** Goes to the day under the finger. */
 	function move(event: PointerEvent & { currentTarget: HTMLElement }) {
 		const box = event.currentTarget.getBoundingClientRect();
 		// The picture runs to today, one day past the slider's end.
 		onDrag(data.from + Math.min(last, stepAt(event.clientX - box.left, box.width, span)));
 	}
+	/** Begins sliding. */
 	function pointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
 		if (event.button !== 0) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		move(event);
 	}
+	/** Lets the keyboard choose a day. */
 	function keydown(event: KeyboardEvent) {
 		const step = keyStep(event.key, day - data.from, last);
 		if (step === null) return;
@@ -74,17 +111,25 @@
 		bind:clientHeight={h}
 		onkeydown={keydown}
 		onpointerdown={pointerdown}
+		onpointerup={onRelease}
 		onpointermove={(event) => event.buttons & 1 && move(event)}
 	>
 		{#if w > 0}
 			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
 				<path class="land" d={land} />
-				<circle class="today" cx={w - 9} cy={height(data.today)} r="7" />
-				<line x1={x} x2={x} y1="0" y2={h} />
-				<circle class="then" cx={x} cy={height(day)} r="11" />
+				<Badge who="now" {sport} x={w - 12} y={height(data.today)} r={9} />
+				<Badge who="then" {sport} {x} y={height(day)} r={13} />
 			</svg>
 		{/if}
 	</div>
+	<p class="months" aria-hidden="true">
+		{#each months as { name, on }, m (m)}
+			<span class:on>
+				<span class="full">{name.slice(0, 3)}</span>
+				<span class="initial">{name[0]}</span>
+			</span>
+		{/each}
+	</p>
 	<div class="quick">
 		{#each buttons as { name, at } (name)}
 			<button
@@ -104,7 +149,7 @@
 		padding: 0.6rem var(--pad) 0.75rem;
 	}
 	.track {
-		height: 46px;
+		height: 54px;
 		cursor: ew-resize;
 		touch-action: pan-y;
 	}
@@ -115,21 +160,25 @@
 		overflow: visible;
 	}
 	.land {
-		fill: color-mix(in srgb, var(--color-text) 17%, var(--color-bg));
+		fill: var(--time-near);
 	}
-	line {
-		stroke: var(--color-text);
-		stroke-width: 3;
+	.months {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr;
+		margin: 0.25rem 0 0;
+		font-size: 0.875rem;
+		font-weight: 500;
+		text-align: center;
 	}
-	.today,
-	.then {
-		fill: var(--time-now);
-		stroke: var(--time-then-ink);
-		stroke-width: 3;
+	.months .on {
+		font-weight: 750;
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+		text-underline-offset: 4px;
 	}
-	.then {
-		fill: var(--time-then);
-		stroke-width: 3.5;
+	.months .full {
+		display: none;
 	}
 	.quick {
 		display: flex;
@@ -155,29 +204,33 @@
 		opacity: 0.45;
 		cursor: default;
 	}
+	@container time (min-width: 43.25rem) {
+		.when {
+			padding: 1.5rem;
+		}
+		.track {
+			height: 120px;
+		}
+		/* Twelve names share a narrow column here; a size smaller keeps them apart. */
+		.months {
+			font-size: 0.75rem;
+		}
+		.months .full {
+			display: inline;
+		}
+		.months .initial {
+			display: none;
+		}
+	}
 	@media (max-height: 700px) {
 		.when {
 			padding-block: 0.4rem 0.5rem;
 		}
+		.track {
+			height: 36px;
+		}
 		.quick {
 			margin-top: 0.4rem;
-		}
-	}
-	@container time (min-width: 43.25rem) {
-		.when {
-			padding: 2rem 1.5rem;
-		}
-		.track {
-			height: 150px;
-		}
-	}
-	/* A phone on its side: everything beside the picture has to fit under one thumb. */
-	@media (max-height: 480px) {
-		.when {
-			padding-block: 0.75rem;
-		}
-		.track {
-			height: 46px;
 		}
 	}
 </style>

@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Scores activities again when the athlete's lowest or highest heart rate turns out to be
+ * different.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { HeartRange } from '$lib/shared-kernel/load-math';
 import { heartRange, scoredWithAnotherRange } from '../../../domain/heart-range';
 import type { MorningReadingRepository, RecordingRepository } from '../../../domain/ports';
 import type { AnalysisQueue } from '../jobs/RunAnalysisQueue';
 
+/** What this needs from the outside. */
 type Deps = Readonly<{
+	/** Where the activities are kept. */
 	recordings: Pick<RecordingRepository, 'summaries'>;
+	/** Where the night values are kept. */
 	morning: Pick<MorningReadingRepository, 'list'>;
+	/** The list of background work. */
 	queue: () => Pick<AnalysisQueue, 'requeueRecordings'>;
 }>;
 
@@ -18,6 +27,7 @@ type Deps = Readonly<{
  */
 export function HeartRateScoring(deps: Deps) {
 	let known: Promise<Result<HeartRange | null>> | null = null;
+	/** Reads the resting and highest heart rate from all activities and mornings. */
 	const read = async (): Promise<Result<HeartRange | null>> => {
 		try {
 			const [rows, mornings] = await Promise.all([
@@ -29,6 +39,7 @@ export function HeartRateScoring(deps: Deps) {
 			return err(`Cannot read your resting and maximum heart rate: ${String(error)}`);
 		}
 	};
+	/** The heart-rate range, read once and then remembered. */
 	async function current(): Promise<Result<HeartRange | null>> {
 		const reading = (known ??= read());
 		const range = await reading;
@@ -38,6 +49,10 @@ export function HeartRateScoring(deps: Deps) {
 	}
 	return {
 		current,
+		/**
+		 * Works out the heart-rate load again when the range has changed; gives how many activities
+		 * changed.
+		 */
 		async rescore(): Promise<Result<number>> {
 			known = null;
 			const range = await current();

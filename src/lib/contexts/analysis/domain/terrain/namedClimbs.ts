@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds out whether a ride went up a known climb, from its foot to its top.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 import { pointToSegmentMetres } from './geo';
-import type { SegmentSpan } from './segments';
+
+/** Inclusive start and end indexes in the fixes being matched. */
+type Span = Readonly<{ start: number; end: number }>;
 
 /**
  * A named climb's geometry as matching needs it: ordered checkpoints from the foot
@@ -12,8 +18,11 @@ import type { SegmentSpan } from './segments';
  * and published stats live with the catalog; matching only needs where the road goes.
  */
 export type NamedClimbGeometry = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** Points along the road, from foot to top. */
 	checkpoints: readonly LatLng[];
+	/** Its length, in metres. */
 	lengthM: number;
 }>;
 
@@ -25,6 +34,7 @@ export type NamedClimbMatchOptions = Readonly<{
 	radiusM: number;
 	/** Ridden foot-to-top distance bounds, as shares of the published length. */
 	minLengthRatio: number;
+	/** The longest the ridden distance may be, as a part of the published length. */
 	maxLengthRatio: number;
 	/** Share of the intermediate checkpoints that may be missed; foot and top never may. */
 	maxMissedShare: number;
@@ -33,12 +43,14 @@ export type NamedClimbMatchOptions = Readonly<{
 	 * most `maxJoinM`) above the foot, as from a side street in the foot's village.
 	 */
 	maxJoinShare: number;
+	/** A late start may be at most this many metres above the foot. */
 	maxJoinM: number;
 	/**
 	 * Standing within `waitM` metres of the foot or top for more than `waitMs` is waiting,
 	 * not climbing: the pass then starts on leaving the foot, or ends on reaching the top.
 	 */
 	waitM: number;
+	/** Standing longer than this is waiting, in milliseconds. */
 	waitMs: number;
 }>;
 
@@ -65,9 +77,11 @@ export const NAMED_CLIMB_MATCH: NamedClimbMatchOptions = Object.freeze({
 
 /** One ride's pass over a named climb, foot to top, in the climb's own direction. */
 export type NamedClimbAttempt = Readonly<{
+	/** The climb that was ridden. */
 	namedClimbId: ID;
 	/** Inclusive fix indexes in the analyzed point stream: closest approach to foot and top. */
 	startIdx: number;
+	/** The last point of the climb on the track. */
 	endIdx: number;
 	/** Ridden surface distance between those fixes, in metres. */
 	distanceM: number;
@@ -84,26 +98,35 @@ export type NamedClimbAttempt = Readonly<{
 
 /** A catalog entry sent to the worker; it never leaves the browser. */
 export type NamedClimbCatalogSync = Readonly<{
+	/** What is sent: a change to the known climbs. */
 	kind: 'named-sync';
+	/** Climbs to add. */
 	add: readonly NamedClimbGeometry[];
+	/** Climbs to forget. */
 	remove: readonly ID[];
 }>;
 
 /** Match a track against the catalog entries already synced into the worker. */
 export type NamedClimbMatchRequest = Readonly<{
+	/** What is asked. */
 	kind: 'match-named';
+	/** The points of the track; null marks a gap. */
 	points: readonly (TerrainPoint | null)[];
 }>;
 
+/** A rectangle on the map, in degrees. */
 type Box = Readonly<{ minLat: number; maxLat: number; minLng: number; maxLng: number }>;
 
+/** Turns degrees into radians, the unit that the calculations need. */
 const RADIANS = Math.PI / 180;
+/** How many metres one degree is, from south to north. */
 const METRES_PER_DEGREE = RADIANS * 6_371_000;
 /** Margin over the planar reach, covering the haversine path of zero-length legs. */
 const INDEX_SAFETY = 1.01;
 /** A leg spanning more grid cells than this is offered to every query instead. */
 const MAX_LEG_CELLS = 4096;
 
+/** The rectangle around a line. */
 function boxOf(points: readonly LatLng[]): Box {
 	let minLat = Infinity;
 	let maxLat = -Infinity;
@@ -118,6 +141,7 @@ function boxOf(points: readonly LatLng[]): Box {
 	return { minLat, maxLat, minLng, maxLng };
 }
 
+/** Whether two rectangles come close to each other. */
 function boxesNear(a: Box, b: Box, reachM: number): boolean {
 	const dLat = (reachM * INDEX_SAFETY) / METRES_PER_DEGREE;
 	const cos = Math.max(Math.cos(Math.max(Math.abs(a.minLat), Math.abs(a.maxLat)) * RADIANS), 1e-3);
@@ -143,7 +167,7 @@ type SpanLegs = Readonly<{
 /** Exported for its equivalence test against a scan of every leg. */
 export function indexSpanLegs(
 	points: readonly (TerrainPoint | null)[],
-	span: SegmentSpan,
+	span: Span,
 	reachM: number
 ): SpanLegs {
 	const cellLat = Math.max(reachM, 1) / METRES_PER_DEGREE;
@@ -151,6 +175,7 @@ export function indexSpanLegs(
 	const cellLng = cellLat / Math.max(Math.cos(first.lat * RADIANS), 0.01);
 	const cells = new Map<number, number[]>();
 	const everywhere: number[] = [];
+	/** One number for a square of the grid, so it can be looked up quickly. */
 	const key = (x: number, y: number) => x * 4_194_304 + y;
 	for (let j = span.start + 1; j <= span.end; j++) {
 		const a = points[j - 1] as TerrainPoint;
@@ -179,6 +204,7 @@ export function indexSpanLegs(
 			}
 	}
 	return {
+		/** The parts of the climb close to a point, with their distance. */
 		within(point) {
 			const near = cells.get(key(Math.floor(point.lng / cellLng), Math.floor(point.lat / cellLat)));
 			const found: { leg: number; distanceM: number }[] = [];
@@ -202,6 +228,7 @@ export function indexSpanLegs(
  * cannot permanently anchor the start to an earlier, closer fix.
  */
 function visits(
+	/** The parts of the ride that come near the point. */
 	hits: readonly Readonly<{ leg: number; distanceM: number }>[],
 	lastApproach = false
 ): Readonly<{ leg: number; distanceM: number; lastLeg: number }>[] {
@@ -242,11 +269,14 @@ const STANDING_MPS = 0.5;
  */
 function withoutWaits(
 	points: readonly (TerrainPoint | null)[],
+	/** Where the climb begins and ends on the track. */
 	pass: Readonly<{ startIdx: number; endIdx: number }>,
+	/** The foot and the top of the climb. */
 	ends: Readonly<{ foot: LatLng; top: LatLng }>,
 	options: NamedClimbMatchOptions
 ): Readonly<{ startIdx: number; endIdx: number }> {
 	const { startIdx, endIdx } = pass;
+	/** Metres from a GPS point to a place. */
 	const between = (index: number, place: LatLng) =>
 		haversineMetres(points[index] as TerrainPoint, place);
 	/** The fix reached from `edge`, stepping towards `end`, once it stands or no longer nears `place`. */
@@ -260,6 +290,7 @@ function withoutWaits(
 			edge -= step;
 		const lastedMs = Math.abs((points[end]?.at ?? NaN) - (points[edge]?.at ?? NaN));
 		if (!(lastedMs > options.waitMs)) return end;
+		/** True when the rider moved so slowly between two points that it counts as waiting. */
 		const stands = (a: number, b: number) =>
 			between(a, points[b] as TerrainPoint) <
 			(STANDING_MPS * Math.abs((points[b]?.at ?? NaN) - (points[a]?.at ?? NaN))) / 1000;
@@ -276,12 +307,14 @@ function withoutWaits(
 	return from < to ? { startIdx: from, endIdx: to } : pass;
 }
 
+/** Whether a climb has enough points and a real length. */
 const usable = (climb: NamedClimbGeometry) =>
 	climb.checkpoints.length >= 2 && Number.isFinite(climb.lengthM) && climb.lengthM > 0;
 
+/** Looks for rides over one climb in one stretch without gaps. */
 function matchInSpan(
 	points: readonly (TerrainPoint | null)[],
-	span: SegmentSpan,
+	span: Span,
 	along: Float64Array,
 	legs: SpanLegs,
 	climb: NamedClimbGeometry,
@@ -297,12 +330,15 @@ function matchInSpan(
 		cpAlong[k] = cpAlong[k - 1] + haversineMetres(checkpoints[k - 1], checkpoints[k]);
 	const scale = cpAlong[last] > 0 ? lengthM / cpAlong[last] : 0;
 	const joinLimit = Math.min(options.maxJoinShare * lengthM, options.maxJoinM);
+	/** The distance ridden up to a point, in metres. */
 	const at = (index: number) => along[index - span.start];
 	const hitsOf = checkpoints.map((checkpoint) => legs.within(checkpoint));
 	const attempts: NamedClimbAttempt[] = [];
+	/** One time the ride came near a point. */
 	type Visit = ReturnType<typeof visits>[number];
 	/** Where an attempt may start: a visit of checkpoint `k` (0 = the foot). */
 	type Start = { k: number; visit: Visit; visits: Visit[]; retry: Visit | undefined };
+	/** Tries to follow the climb from one starting place. */
 	const matchFrom = (start: Start) => {
 		const { k: first, visit: foot, visits: sameCheckpoint } = start;
 		const joinedM = cpAlong[first] * scale;
@@ -374,6 +410,7 @@ function matchInSpan(
 		}));
 	};
 	const covered: { from: number; to: number }[] = [];
+	/** Tries each possible start, and skips parts of the ride that already count as an attempt. */
 	const run = (starts: readonly Start[]) => {
 		let resumeAfter = -1;
 		for (const start of starts) {
@@ -427,6 +464,7 @@ function bridgedRuns(points: readonly (TerrainPoint | null)[], maxJumpM: number)
 	return runs;
 }
 
+/** The rectangles that were already worked out. */
 const boxes = new WeakMap<NamedClimbGeometry, Box>();
 
 /** A climb's box, measured once: the catalog's entries are kept and offered for every ride. */
@@ -476,7 +514,7 @@ export function matchNamedClimbs(
 	const attempts: NamedClimbAttempt[] = [];
 	for (const run of bridgedRuns(points, options.radiusM)) {
 		const fixes = run.map((index) => points[index] as TerrainPoint);
-		const span: SegmentSpan = { start: 0, end: fixes.length - 1 };
+		const span: Span = { start: 0, end: fixes.length - 1 };
 		const near = climbsNearRide(fixes, candidates, options.radiusM);
 		if (!near.length) continue;
 		const along = new Float64Array(fixes.length);

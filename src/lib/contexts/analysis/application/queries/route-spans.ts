@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Cuts a route into kilometres and climbs, and prepares it for drawing.
+ */
+
 import { LAND_POINTS, LAND_SPAN, type LandPoint } from '../../domain/activity-streams/land';
 import type { Timeline } from '../../domain/activity-streams/timeline';
 import { mercator } from '../../domain/terrain/mercator';
@@ -28,6 +32,7 @@ const MIN_REST_KM = 0.05;
  */
 export function distanceSpans(
 	progress: RouteProgress,
+	/** The most rows to give, and a fixed length in kilometres when there is one. */
 	options: Readonly<{ rows: number; every?: number }>
 ): DistanceSpan[] {
 	const last = progress.metres.length - 1;
@@ -65,6 +70,7 @@ export function placeClimbs(
 	climbs: readonly RideClimbDto[]
 ): PlacedClimb[] {
 	const fixes = flattenTrack(track);
+	/** How many seconds after the start a GPS point was recorded; null when it is unknown. */
 	const second = (index: number) => {
 		const fix = fixes[index];
 		return fix ? (fix.at - line.startAt) / 1000 : null;

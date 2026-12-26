@@ -12,11 +12,13 @@
 		detail,
 		action
 	}: {
+		/** What the row is about. */
 		label: string;
 		/** Current state in words; null when not known yet. */
 		value: string | null;
 		/** The next step or the consequence, in a plain sentence. */
 		detail?: string;
+		/** A button or link at the end. */
 		action?: Snippet;
 	} = $props();
 </script>

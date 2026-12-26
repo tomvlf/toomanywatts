@@ -1,48 +1,76 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Prepares an activity for sending: puts the readings and the GPS positions of each second
+ * together.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
 
 /** One recorded second, as Analysis stores it: epoch milliseconds, null when not measured. */
 export type UploadSample = Readonly<{
+	/** The moment. */
 	at: number;
+	/** Watts. */
 	power: number | null;
+	/** Heartbeats per minute. */
 	hr: number | null;
+	/** Turns of the pedals, or steps, per minute. */
 	cadence: number | null;
+	/** Metres per second. */
 	speedMps: number | null;
 }>;
 
 /** One GPS point of the activity's track, if it has one. */
 export type UploadPosition = Readonly<{
+	/** The moment, in Unix milliseconds. */
 	at: number;
 	lat: number;
 	lng: number;
+	/** Height in metres. */
 	elevation: number | null;
 }>;
 
 /** Everything an upload reads about one local activity, gathered from Analysis and Outdoor. */
 export type UploadSource = Readonly<{
+	/** The unique name of the activity. */
 	id: ID;
 	sport: SportId;
+	/** The start, in Unix milliseconds. */
 	startedAt: number;
+	/** Whether it came from the simulator; those are never sent. */
 	simulated: boolean;
+	/** The readings. */
 	samples: readonly UploadSample[];
+	/** The GPS positions. */
 	positions: readonly UploadPosition[];
 }>;
 
 /** The file content in the shape the FIT codec encodes; names match the formats library. */
 export type FitActivity = Readonly<{
 	sport: SportId;
+	/** The start, in Unix milliseconds. */
 	startedAt: number;
+	/** One row per second. */
 	samples: {
+		/** The moment. */
 		at: number;
+		/** Watts. */
 		power: number | null;
+		/** Heartbeats per minute. */
 		hr: number | null;
+		/** Turns of the pedals, or steps, per minute. */
 		cadence: number | null;
+		/** Metres per second. */
 		speed: number | null;
+		/** Latitude in degrees. */
 		lat: number | null;
+		/** Longitude in degrees. */
 		lng: number | null;
+		/** Height in metres. */
 		alt: number | null;
 	}[];
+	/** Always empty: the app sends no laps. */
 	laps: never[];
 }>;
 
@@ -67,12 +95,19 @@ export function toFitActivity(
 	if (!source.samples.length) return err('This activity has no recorded samples to upload.');
 	const positions = [...source.positions].sort((a, b) => a.at - b.at);
 	let next = 0;
-	const samples = source.samples.map((sample) => {
+	/** A FIT file counts whole seconds, while a ride starts at any millisecond. */
+	const second = (at: number) => Math.floor(at / 1000) * 1000;
+	let last = -Infinity;
+	const samples = source.samples.flatMap((sample) => {
+		const at = second(sample.at);
+		// Timer jitter can put two readings in one second; the file keeps the first.
+		if (at === last) return [];
+		last = at;
 		while (next < positions.length && positions[next].at <= sample.at) next++;
 		const point = positions[next - 1];
 		const fresh = point && sample.at - point.at <= POSITION_MAX_AGE_MS ? point : null;
 		return {
-			at: sample.at,
+			at,
 			power: sample.power,
 			hr: sample.hr,
 			cadence: sample.cadence,
@@ -82,7 +117,7 @@ export function toFitActivity(
 			alt: fresh?.elevation ?? null
 		};
 	});
-	return ok({ sport: source.sport, startedAt: source.startedAt, samples, laps: [] });
+	return ok({ sport: source.sport, startedAt: second(source.startedAt), samples, laps: [] });
 }
 
 /** A sport's label as a plural, e.g. "Rides"; `fallback` when the registry does not know it. */

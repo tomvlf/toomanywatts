@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Compares the best power of this activity with the weeks before.
+ */
+
 import { formatSpan } from '$lib/shared-kernel/units';
 import type { CurveRow } from '../../application/queries/activity-detail';
 

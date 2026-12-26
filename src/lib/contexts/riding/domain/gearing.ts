@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The table of virtual gears.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /*
@@ -7,14 +11,18 @@ import { err, ok, type Result } from '$lib/shared-kernel/types';
  * copy of any brand's table. A gear is its index in the table, 0 is the easiest.
  */
 
+/** How many gears there are. */
 export const GEAR_COUNT = 24;
+/** The lightest gear: turns of the wheel for one turn of the pedals. */
 export const LOWEST_RATIO = 0.75;
+/** The heaviest gear. */
 export const HIGHEST_RATIO = 4.8;
 /** Rolling circumference of a 700×28c road wheel in metres. */
 export const WHEEL_CIRCUMFERENCE_M = 2.1;
 /** Gear 12 of 24 (ratio 1.82): about 21 km/h at 90 rpm, a calm start on the flat. */
 export const DEFAULT_GEAR = 11;
 
+/** How much heavier each gear is than the one before: about 8%. */
 const step = (HIGHEST_RATIO / LOWEST_RATIO) ** (1 / (GEAR_COUNT - 1));
 
 /** The 24 ratios, easiest first, rounded to 0.01. */

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Connects sensors that only measure: heart rate, speed, cadence, power and running.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import { capabilities } from '../../../domain/model';
 import type { DeviceClock } from '../../../domain/ports';
@@ -47,7 +51,8 @@ export const heartRateProfile: BleProfile = {
 	async open(server, emit) {
 		const stop = await subscribe(server, GATT.heartRate, (bytes) => {
 			const hr = decodeHeartRate(bytes);
-			if (hr.ok) emit({ hr: hr.value });
+			// A strap without skin contact sends 0: that is no reading, not a stopped heart.
+			if (hr.ok) emit({ hr: hr.value || null });
 		});
 		return ok({ capabilities: this.capabilities, control: {}, close: stop });
 	}

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Brings the sensors and the route together, so that every drawing shows the same moment.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { Timeline, TimeSpan } from '../../application/queries/activity-streams';
 import {
@@ -10,27 +14,40 @@ import {
 import { bucketKilometres } from '../../application/queries/route-spans';
 import { tenths, type SheetChannel } from './sheet-format';
 
+/** One value for each moment; null marks a gap. */
 type Values = readonly (number | null)[];
 
 /** Everything the map, the chart and the readout draw from, one value per timeline bucket. */
 export type SheetSeries = Readonly<{
 	/** Bucket starts in seconds and their length. */
 	starts: readonly number[];
+	/** How many seconds one value stands for. */
 	step: number;
+	/** How long the activity is, in seconds. */
 	duration: number;
+	/** Watts. */
 	power: Values;
+	/** The watts the workout asked for. */
 	target: Values;
+	/** Beats per minute. */
 	hr: Values;
+	/** Kilometres per hour. */
 	speed: Values;
+	/** Turns per minute. */
 	cadence: Values;
+	/** Metres above the sea. */
 	elevation: Values;
+	/** How steep the road is, in percent. */
 	grade: Values;
 	/** Kilometres at each bucket's start; null without a usable GPS track. */
 	km: readonly number[] | null;
+	/** The whole distance, in kilometres. */
 	totalKm: number;
+	/** The route; null when there is none. */
 	route: TrackOnTimeline | null;
 }>;
 
+/** Whether anything was measured. */
 const read = (values: Values) => values.some((value) => value !== null);
 
 /** Join the sensors and the GPS. A route counts only when it places the activity somewhere. */

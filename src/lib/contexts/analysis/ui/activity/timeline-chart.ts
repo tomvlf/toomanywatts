@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Names, units and colors of the lines in the chart through an activity.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { Timeline, TimelineChannel } from '../../application/queries/activity-streams';
 
+/** How a measurement is shown. */
 type ChannelMeta = Readonly<{
+	/** The name on screen. */
 	label: string;
+	/** The unit. */
 	unit: string;
+	/** How many decimals. */
 	digits: number;
+	/** The name of its color in the app's style. */
 	token: `--${string}`;
 	/** Zero is a floor worth showing (power, heart rate); speed and grade scale to their range. */
 	fromZero: boolean;
@@ -33,6 +42,7 @@ export type Panel = Readonly<{ channel: TimelineChannel; overlay: TimelineChanne
 
 /** The chart panels for an activity: one per measured channel, the targets over power. */
 export function panels(line: Timeline): Panel[] {
+	/** True when the activity has this measurement. */
 	const has = (channel: TimelineChannel) => line.channels.includes(channel);
 	const result: Panel[] = [];
 	if (has('power') || has('target'))

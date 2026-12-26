@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes a route out of a ride, to ride it again.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, sportId } from '$lib/shared-kernel/sports';
@@ -8,6 +12,7 @@ import '../../domain/events';
 
 /** Planning input: the route's identity and the ridden track it reuses. */
 export type PlanInput = {
+	/** The unique name the route gets. */
 	id: string;
 	/** The saved track whose measured path becomes the planned route. */
 	trackId: string;

@@ -11,9 +11,12 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import ClimbAttemptsTable from '$lib/contexts/analysis/ui/climbs/ClimbAttemptsTable.svelte';
 
+	/** The climb; null while it is read. */
 	let detail = $state<Result<NamedClimbDetailDto | null> | null>(null);
+	/** The unique name of the climb, from the address. */
 	let id = $derived(page.params.id ?? '');
 
+	/** Reads the climb. */
 	async function load(activeId: string) {
 		try {
 			const app = await application();
@@ -34,6 +37,7 @@
 		})
 	);
 
+	/** The times on this climb, ready for the table. */
 	function attempts(value: NamedClimbDetailDto): readonly ClimbAttemptDto[] {
 		return value.attempts.map((attempt) => ({
 			id: attempt.id,

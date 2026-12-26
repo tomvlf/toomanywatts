@@ -15,7 +15,9 @@
 		power = true
 	}: { length: number; rows: readonly Split[]; power?: boolean } = $props();
 
+	/** The columns that can be sorted. */
 	type Column = 'from' | 'seconds' | 'avgPower' | 'maxPower' | 'avgHr' | 'avgCadence';
+	/** All columns with their names and units. */
 	const all: readonly { key: Column; label: string; unit: string }[] = [
 		{ key: 'from', label: 'Split', unit: '' },
 		{ key: 'seconds', label: 'Recorded', unit: '' },
@@ -24,14 +26,19 @@
 		{ key: 'avgHr', label: 'Heart rate', unit: ' bpm' },
 		{ key: 'avgCadence', label: 'Cadence', unit: ' rpm' }
 	];
+	/** The columns that fit this sport. */
 	const columns = $derived(
 		power ? all : all.filter(({ key }) => key !== 'avgPower' && key !== 'maxPower')
 	);
+	/** The column the table is sorted by. */
 	let column = $state<Column>('from');
+	/** Whether the largest comes first. */
 	let descending = $state(false);
 
+	/** The value of a row in a column. */
 	const pick = (row: Split, key: Column): number | null =>
 		key === 'from' ? row.from : row.stats[key];
+	/** The rows in the chosen order; missing values come last. */
 	const sorted = $derived(
 		[...rows].sort((a, b) => {
 			const left = pick(a, column);
@@ -42,6 +49,7 @@
 			return descending ? right - left : left - right;
 		})
 	);
+	/** Sorts by a column, or turns the order around. */
 	function sort(next: Column) {
 		if (next === column) descending = !descending;
 		else {
@@ -49,6 +57,7 @@
 			descending = next !== 'from';
 		}
 	}
+	/** A value as text; "--" when unknown. */
 	const value = (row: Split, key: Column, unit: string) => {
 		const found = pick(row, key);
 		return found === null ? '--' : `${Math.round(found)}${unit}`;

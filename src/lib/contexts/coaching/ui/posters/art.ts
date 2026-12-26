@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The drawings on the posters, one for each goal. The letters and numbers are lines and curves in
+ * the form that browsers draw.
+ */
+
 import {
 	bar,
 	circle,

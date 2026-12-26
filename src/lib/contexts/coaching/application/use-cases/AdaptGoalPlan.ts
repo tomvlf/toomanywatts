@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Plans the rest of a goal plan again from the training that was really done.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
@@ -21,6 +25,7 @@ import '../../domain/events';
 
 /** Replan the remaining weeks of a goal-directed plan from updated history. */
 export type AdaptGoalPlanInput = Readonly<{
+	/** The plan. */
 	planId: ID;
 }>;
 
@@ -29,7 +34,9 @@ export type AdaptGoalAudit = Readonly<{ id: ID; explanation: string }>;
 
 /** The plan revision after adaptation and its audit; null means the plan already matched. */
 export type AdaptGoalPlanResult = Readonly<{
+	/** The new version of the plan. */
 	planRevision: number;
+	/** The entry that explains the change. */
 	audit: PlanAdaptedAuditEntry;
 }>;
 
@@ -47,11 +54,17 @@ const synchronousGoalPlan: GoalPlanRunner = async (input) =>
  * never dropped by a rewrite.
  */
 export function AdaptGoalPlan(deps: {
+	/** The plans. */
 	repo: PlanRepository;
+	/** The training of the last 56 days. */
 	history: GoalHistoryReader;
+	/** The workouts to choose from. */
 	catalog: GoalWorkoutCatalog;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces what happened. */
 	bus: EventBus;
+	/** Runs the planner; the app gives a worker. */
 	runPlan?: GoalPlanRunner;
 }) {
 	return async (
@@ -116,7 +129,7 @@ export function AdaptGoalPlan(deps: {
 		const zone = validateTimeZone(timeZone);
 		if (!zone.ok) return err(`Cannot adapt goal plan: ${zone.error}`);
 		const today = epochToCalendarDay(at, zone.timeZone);
-		if (calendarDayDiff(today, plan.goal.date, timeZone) <= 0) return ok(null);
+		if (calendarDayDiff(today, plan.goal.date) <= 0) return ok(null);
 
 		const historyResult = await deps.history.get(timeZone, today);
 		if (!historyResult.ok) return err(`Cannot read goal history: ${historyResult.error}`);
@@ -162,6 +175,7 @@ export function AdaptGoalPlan(deps: {
 		const keptIds = new Set(kept.map((session) => session.id));
 		const keptDates = new Set([...kept.map((session) => session.date), ...vacatedDays(plan)]);
 		const replaceable = savedSessions.filter((session) => !keptIds.has(session.id));
+		/** One text for what a session asks; the same text means nothing changed. */
 		const signature = (session: PlannedSession) =>
 			`${session.date}|${session.sport}|${session.workoutId}|${session.minutes}|${session.intensity}`;
 		const unchanged = new Map(replaceable.map((session) => [signature(session), session]));
@@ -181,7 +195,7 @@ export function AdaptGoalPlan(deps: {
 		// Weeks entirely before today stay saved; the current and later weeks take their
 		// targets from the fresh prescription, which counts the same plan weeks.
 		const sessions = [...kept, ...future];
-		const currentWeek = Math.max(0, goalWeekIndex(season, today, timeZone));
+		const currentWeek = Math.max(0, goalWeekIndex(season, today));
 		const weeks: PlanWeek[] = plan.weeks.slice(0, currentWeek);
 		for (const [offset, target] of result.weeklyTargets.entries()) {
 			const index = currentWeek + offset;
@@ -190,12 +204,9 @@ export function AdaptGoalPlan(deps: {
 					id: plan.weeks[index]?.id ?? `${plan.id}:week:${index + 1}`,
 					index,
 					season,
-					timeZone,
 					target,
 					previousTarget: weeks.at(-1)?.targetMinutes ?? null,
-					sessions: sessions.filter(
-						(session) => goalWeekIndex(season, session.date, timeZone) === index
-					)
+					sessions: sessions.filter((session) => goalWeekIndex(season, session.date) === index)
 				})
 			);
 		}

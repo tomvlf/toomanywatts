@@ -1,5 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+One icon of the Settings page.
+-->
 <script lang="ts" module>
+	/** The drawing of each icon: a line that moves from point to point. */
 	const PATHS = {
 		add: 'M12 5v14M5 12h14',
 		ai: 'M4 5h16v11H11l-5 4v-4H4zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01',

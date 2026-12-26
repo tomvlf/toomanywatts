@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Cuts a ride into the pieces that the record shows.
+ */
+
 import { PROFILE_STEP_M, type ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 import type { RunStep } from '../../application/dto';
 import { zoneOfPercent } from '../cockpit';
@@ -6,10 +10,13 @@ import { roadPieces, type Piece } from './record';
 
 /** The disc of a ride: its pieces, its length in their unit, and where the ride is on it. */
 export type RideDisc = Readonly<{
+	/** The pieces, in order. */
 	pieces: Piece[];
+	/** The whole length: seconds of a workout, or metres of a road. */
 	total: number;
 	/** Null for a record at rest: on the shelf and on the finish screen. */
 	at: number | null;
+	/** Whether there is no plan, so the pieces are what was ridden. */
 	unplanned?: boolean;
 }>;
 
@@ -116,6 +123,7 @@ export function courseDisc(
 
 /** What the riding screen hands the finish screen: the ridden line and the record it was cut into. */
 export type RiddenRecord = Readonly<{
+	/** What kind of ride it was. */
 	kind: 'workout' | 'course' | 'free' | 'outside';
 	/** One point per recorded second, in the disc's own measure. */
 	trace: readonly { x: number; value: number | null }[];
@@ -134,18 +142,21 @@ export const TURN_SECONDS = 3600;
  * per ridden minute. Average power against the FTP sets the height and the zone; without power
  * or FTP the speed does, at 0.6 of the fastest minute, with tone 0; a minute with neither
  * measured leaves the vinyl showing. The minute being ridden grows, and only the last 59
- * minutes are kept beside it. `minutes` holds the current turn, the last entry being ridden.
+ * minutes are kept beside it, each at its own place in the hour, so it stays where the needle
+ * drew it. `minutes` holds every minute of the ride, the last entry being ridden.
  */
 export function unplannedDisc(
 	minutes: readonly MinuteReading[],
 	ftp: number | null,
 	seconds: number | null
 ): RideDisc {
-	const turn = minutes.slice(-TURN_SECONDS / 60);
+	const slots = TURN_SECONDS / 60;
+	const first = Math.max(0, minutes.length - slots);
+	const turn = minutes.slice(first);
 	const fastest = Math.max(0, ...turn.map((minute) => minute.speed ?? 0));
 	const pieces: Piece[] = [];
 	turn.forEach((minute, i) => {
-		const from = i * 60;
+		const from = ((first + i) % slots) * 60;
 		const to = from + 60;
 		if (minute.power !== null && ftp !== null && ftp > 0) {
 			const share = minute.power / ftp;
@@ -162,7 +173,7 @@ export function unplannedDisc(
 		}
 	});
 	return {
-		pieces,
+		pieces: pieces.sort((a, b) => a.from - b.from),
 		total: TURN_SECONDS,
 		at: seconds === null ? null : ((seconds % TURN_SECONDS) + TURN_SECONDS) % TURN_SECONDS,
 		unplanned: true

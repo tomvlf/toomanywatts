@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The Settings page: what comes in, what stays here and what goes out, with every choice of the
+athlete.
+-->
 <script lang="ts">
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
@@ -88,7 +93,9 @@
 	let opened = false;
 	/** One close at a time: a double click on Close must not go back twice and leave Settings. */
 	let closing = false;
+	/** Takes the open panel out of the address. */
 	const clear = () => goto(resolve('/settings'), { replace: true, reset: false });
+	/** Closes the open panel. */
 	function close() {
 		if (!page.url.hash || closing) return;
 		// The router records a clicked fragment on hashchange; going back before that gets lost.
@@ -100,62 +107,90 @@
 
 	/* What the map shows. Null means not read yet and draws as `--`. */
 	let activities = $state<number | null>(null);
+	/** How much room is used on this device. */
 	let quota = $state.raw<Result<Quota> | null>(null);
+	/** How far the calculations are. */
 	let analysis = $state.raw<Result<AnalysisStatus> | null>(null);
+	/** The safety copies. */
 	let snapshots = $state.raw<Result<SnapshotInfo[]> | null>(null);
+	/** The weight of the bike. */
 	let bike = $state.raw(bikeWeight()());
+	/** The color scheme. */
 	let scheme = $state.raw(colorScheme()());
+	/** Whether map pictures are allowed. */
 	let tiles = $state.raw(basemap()());
+	/** How the app is installed and whether it works offline. */
 	let app = $state.raw<AppStatusRow[] | null>(null);
+	/** What the browser allows, such as Bluetooth. */
 	let permissions = $state.raw<PermissionRow[] | null>(null);
+	/** The connected Intervals.icu account. */
 	let intervals = $state.raw<Result<IntervalsConnection | null> | null>(null);
+	/** When the app last exchanged data with Intervals.icu. */
 	let sync = $state.raw<SyncStatus | null>(null);
+	/** The connected AI account. */
 	let assistant = $state.raw<Result<AiConnection | null> | null>(null);
+	/** The sensors that are connected now. */
 	let links = $state.raw<ConnectionDto[]>([]);
+	/** The sensors that were connected before. */
 	let saved = $state.raw<readonly SavedDevice[]>([]);
+	/** How far an import is; null when none runs. */
 	let running = $state.raw<RunningImport | null>(null);
+	/** How many activities the last import added. */
 	let imported = $state<number | null>(null);
 	/** What the last automatic FTP estimate changed; empty until one ran. */
 	let notice = $state('');
 
+	/** Reads each thing the page shows. */
 	const read = {
+		/** How many activities there are. */
 		async activities() {
 			const all = await (await application()).activities();
 			if (all.ok) activities = all.value.length;
 		},
+		/** How much room is used. */
 		async storage() {
 			quota = await storageQuota()();
 		},
+		/** How far the calculations are. */
 		async analysis() {
 			analysis = await (await application()).analysisStatus();
 		},
+		/** The safety copies. */
 		async snapshots() {
 			snapshots = await listSnapshots()();
 		},
+		/** The weight of the bike. */
 		bike() {
 			bike = bikeWeight()();
 		},
+		/** The color scheme. */
 		scheme() {
 			scheme = colorScheme()();
 		},
+		/** Whether map pictures are allowed. */
 		tiles() {
 			tiles = basemap()();
 		},
+		/** How the app is installed. */
 		async app() {
 			app = await readAppStatus(browserAppProbe());
 		},
+		/** What the browser allows. */
 		async permissions() {
 			permissions = await readPermissions(navigator as unknown as PermissionProbe);
 		},
+		/** The Intervals.icu account. */
 		async intervals() {
 			const module = await integrations();
 			const status = await module.syncStatus();
 			sync = status.ok ? status.value : null;
 			intervals = await module.connection();
 		},
+		/** The AI account. */
 		async assistant() {
 			assistant = await (await ai()).connection();
 		},
+		/** The sensors that were connected before. */
 		async devices() {
 			saved = await (await devices()).status.saved();
 		}
@@ -168,6 +203,7 @@
 		<A extends unknown[], R>(run: (...args: A) => R, ...after: (() => unknown)[]) =>
 		(...args: A): R => {
 			const result = run(...args);
+			/** Reads the values on the page again after a change. */
 			const reread = () => after.forEach((one) => void one());
 			void Promise.resolve(result).then(reread, reread);
 			return result;
@@ -176,12 +212,14 @@
 	onMount(() => {
 		void readAll();
 		let stopped = false;
+		/** Stops following the sensors. */
 		let stopLinks = () => {};
 		void devices().then((module) => {
 			if (!stopped) stopLinks = module.status.subscribe((next) => (links = next));
 		});
 		// Analysis and import report per job; the map redraws at most every second and quarter.
 		let last = 0;
+		/** Shows progress, but not more often than this many milliseconds. */
 		const calm = (ms: number, show: () => void) => {
 			const now = performance.now();
 			if (now - last < ms) return;
@@ -232,14 +270,18 @@
 
 	/** The device whose switch is waiting for the browser, and the last refusal per device. */
 	let switching = $state('');
+	/** Why a sensor could not be connected, in words, for each sensor. */
 	let refused = $state<Record<string, string>>({});
+	/** The sensors to show. */
 	const shown = $derived(deviceCards(links, saved));
+	/** What stands under the name of a sensor. */
 	const deviceState = (device: DeviceCard) =>
 		switching === device.id
 			? { on: false, text: 'Connecting…' }
 			: !device.on && refused[device.id]
 				? { on: false, text: refused[device.id]!, problem: true }
 				: device;
+	/** Connects or disconnects a sensor. */
 	async function switchDevice(device: DeviceCard, on: boolean) {
 		switching = device.id;
 		delete refused[device.id];
@@ -251,16 +293,22 @@
 		switching = '';
 		void read.devices();
 	}
+	/** The icon of a sensor. */
 	const deviceIcon = ({ kind }: DeviceCard): SettingIconName =>
 		kind === 'trainer' ? 'bike' : kind === 'hr' ? 'heart' : kind === 'cps' ? 'power' : 'sensor';
 
 	// A backup restore can replace snapshot metadata. Remount the list so old selections and
 	// confirmations cannot carry over to the newly restored data.
+	/** Goes up after a backup was put back, so the lists start afresh. */
 	let restoreRevision = $state(0);
 
+	/** What stands under Intervals.icu. */
 	const intervalsState = $derived(intervalsCard(intervals, sync));
+	/** What stands under the AI. */
 	const aiState = $derived(aiCard(assistant));
+	/** What stands under the map pictures. */
 	const tilesState = $derived(tilesCard(tiles));
+	/** Everything that is kept on this device, with its present value. */
 	const kept = $derived<[string, SettingIconName, string, string][]>([
 		['storage', 'storage', 'Storage', storageValue(quota)],
 		['analysis', 'analysis', 'Analysis', analysisValue(analysis)],

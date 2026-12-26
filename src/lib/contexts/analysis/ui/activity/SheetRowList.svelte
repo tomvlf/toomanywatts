@@ -15,15 +15,21 @@
 		focus,
 		climbHref
 	}: {
+		/** The rows with their headings. */
 		list: SheetRows;
+		/** The measurement in the third column. */
 		channel: SheetChannel;
+		/** The name of that measurement. */
 		channelLabel: string;
+		/** Whether speed is shown as pace. */
 		pace: boolean;
+		/** What the reader looks at: a moment or a part. */
 		focus: SheetFocus;
 		/** The page of a climb row; the chosen climb offers it. */
 		climbHref: (climbId: string) => string;
 	} = $props();
 
+	/** Whether there is no difference to judge. */
 	const same = (row: SheetRow) => !row.delta || row.delta.better === null;
 </script>
 

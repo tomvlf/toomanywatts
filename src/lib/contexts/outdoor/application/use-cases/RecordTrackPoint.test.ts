@@ -58,6 +58,8 @@ it('closes the open segment on demand and opens a new one for later points', asy
 	await recorder.record(fix(2));
 	await recorder.record(fix(3));
 	expect(recorder.segments()).toHaveLength(2);
+	// The way travelled during the pause is unknown, so no metre joins the two.
+	expect(recorder.segments()[1].points[0].split).toBe(true);
 	// Closing without an open segment is a no-op.
 	recorder.closeSegment();
 	expect(recorder.segments()).toHaveLength(2);

@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Four buttons, from easy to all out, each with its own small landscape.
+-->
 <script lang="ts">
 	import { paint } from '$lib/ui/poster/shapes';
 	import { FEELS, type Feel } from '../../application/dto';

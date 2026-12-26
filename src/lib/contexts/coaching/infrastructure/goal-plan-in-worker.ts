@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes a goal plan in the background, so the screen does not freeze.
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type { GoalPlanInput, GoalPlanResult } from '../domain/services/goal-season-planner';
 import type { GoalPlannerRequest, GoalPlannerResponse } from './workers/goal-planner.worker';

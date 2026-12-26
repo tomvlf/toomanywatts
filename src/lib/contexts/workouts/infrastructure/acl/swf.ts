@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns a library workout into the steps the app rides.
+ */
+
 import { flattenSwf, percentOf, type FlatSwfStep, type SwfIntensity } from '$lib/formats/swf';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SwfWorkout, Workout, WorkoutStep } from '../../domain/model';
@@ -6,11 +10,13 @@ import type { SwfWorkout, Workout, WorkoutStep } from '../../domain/model';
 /** Ramps become short constant steps so ERG can follow them without interpolation support. */
 export const RAMP_STEP_SECONDS = 60;
 
+/** The app's name for each sport of the format, and what its steps are measured in. */
 const SPORT = {
 	cycling: { id: 'ride', quantity: 'power' },
 	running: { id: 'run', quantity: 'speed' }
 } as const;
 
+/** Removes the tiny errors that computers make with fractions. */
 const round = (value: number) => Number(value.toPrecision(12));
 
 /** Threshold-relative target at a fraction of the step; absolute or other-quantity targets fail. */
@@ -29,6 +35,10 @@ function relative(intensity: SwfIntensity, quantity: string): ((at: number) => n
 	return (at) => round(from + (to - from) * at);
 }
 
+/**
+ * One step of the format as one or more steps of the app, or a text that says why it cannot be
+ * used.
+ */
 function expand(step: FlatSwfStep, quantity: string): WorkoutStep[] | string {
 	if (step.seconds === null)
 		return 'Library steps need a duration; distance steps are not supported yet.';

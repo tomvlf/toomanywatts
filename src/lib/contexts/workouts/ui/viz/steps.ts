@@ -4,8 +4,11 @@ import type { ProfileSegment, WorkoutProfileDto } from '../../application/querie
 
 /** One row: the steps it holds, how often they repeat and the seconds it covers. */
 export type StepRow = Readonly<{
+	/** The first second. */
 	start: number;
+	/** The second at which it ends. */
 	end: number;
+	/** How often the steps are done. */
 	repeat: number;
 	/** The steps of one round, in riding order. */
 	parts: readonly ProfileSegment[];
@@ -14,6 +17,7 @@ export type StepRow = Readonly<{
 /** The longest set that is looked for, in steps. */
 const LONGEST_SET = 4;
 
+/** A text that is the same for two steps that ask the same. */
 const keyOf = ({ start, end, fromValue, toValue, cadence, zone, phase }: ProfileSegment) =>
 	[end - start, fromValue, toValue, cadence ?? null, zone, phase].join('|');
 
@@ -23,6 +27,7 @@ const STAIRS = 4;
 /** How many steps from `at` climb or fall evenly: a warm-up written as one-minute steps. */
 function stairs(segments: readonly ProfileSegment[], at: number): number {
 	const first = segments[at]!;
+	/** How much the goal changes from one step to the next; 0 when they do not form a staircase. */
 	const change = (step: ProfileSegment, next: ProfileSegment | undefined) => {
 		if (!next || next.phase !== first.phase || next.cadence !== first.cadence) return 0;
 		if (next.end - next.start !== first.end - first.start) return 0;
@@ -40,6 +45,7 @@ function stairs(segments: readonly ProfileSegment[], at: number): number {
 /** Fold repeats and even staircases into rows. Two steps are the same only with the same length, target and cadence. */
 export function stepRows({ segments }: Pick<WorkoutProfileDto, 'segments'>): readonly StepRow[] {
 	const keys = segments.map(keyOf);
+	/** How many times the same group of steps is repeated from here. */
 	const rounds = (at: number, size: number) => {
 		let count = 1;
 		while (

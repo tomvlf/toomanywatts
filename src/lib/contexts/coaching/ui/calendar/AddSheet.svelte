@@ -19,17 +19,21 @@
 		saving,
 		onpick
 	}: {
+		/** Whether the sheet is open. */
 		open?: boolean;
 		/** The free day the workout is added to. */
 		day: string;
+		/** Today. */
 		today: string;
 		/** Null while the rows are still read. */
 		rows: readonly QuickWorkout[] | null;
 		/** A save is in flight; the pressed button stays disabled until it ends. */
 		saving: boolean;
+		/** Called with the chosen workout. */
 		onpick: (row: QuickWorkout) => void;
 	} = $props();
 
+	/** The title: "Add to today", or the name of the day. */
 	const title = $derived(day === today ? 'Add to today' : `Add to ${weekdayLong(day)}`);
 </script>
 

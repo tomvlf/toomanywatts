@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the coach together: making a plan, keeping it up to date after each activity, and what
+ * Coach, Calendar and Home show of it.
+ */
+
 import { composeGoalCoaching } from './goal-coaching';
 import {
 	localDay,
@@ -150,6 +155,7 @@ export function composeCoaching(bindings: Bindings) {
 		adapt,
 		clock
 	);
+	/** Looks for planned sessions that were not done, in the newest plan. */
 	const inferLatest = () =>
 		coaching.onLatest('Missed-session check failed', {
 			legacy: (planId) => inferMisses(planId)

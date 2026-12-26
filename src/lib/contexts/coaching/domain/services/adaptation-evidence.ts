@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks the facts about training before the coach uses them. A wrong number must never lead to a
+ * wrong plan.
+ */
+
 import type { AdaptationEvidence, AdaptationRecording } from '../model';
 import { addDays, dateTimestamp } from './dates';
 
+/** What a day looks like: 2026-12-31. */
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** Whether a value is a real day. */
 const isDay = (value: unknown): value is string =>
 	typeof value === 'string' && DAY_PATTERN.test(value) && dateTimestamp(value) !== null;
+/** Whether a value is a real moment. */
 const isMoment = (value: number): boolean =>
 	Number.isFinite(value) && Number.isFinite(new Date(value).getTime());
 /** Allow missing observations without admitting negative, infinite or nonnumeric measurements. */
@@ -32,6 +40,7 @@ function validZones({
 	z4plusMinutes: hard,
 	z5plusMinutes: hardest
 }: AdaptationRecording): boolean {
+	/** Whether a part is not larger than the whole; an unknown value passes. */
 	const within = (part: number | null, of: number | null) =>
 		part === null || of === null || part <= of;
 	return whole === null || (within(easy, whole) && within(hard, whole) && within(hardest, hard));

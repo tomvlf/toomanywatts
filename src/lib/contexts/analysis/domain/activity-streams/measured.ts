@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the averages and highest values of a whole activity.
+ */
+
 import { normalizedPower } from '$lib/shared-kernel/load-math';
 import type { Observation } from '../model';
 import type { PowerBand, PowerBands } from '../activity-detail';
@@ -10,7 +14,9 @@ import { POWER_LIMITS, powerLevel } from '../zones';
  * recorded nothing; nothing is filled in.
  */
 export type MeasuredSummary = Readonly<{
+	/** Average power, in watts. */
 	avgPower: number | null;
+	/** Highest power, in watts. */
 	maxPower: number | null;
 	/** Normalized power (30 s rolling, fourth-power mean); null below its coverage rule. */
 	normalizedPower: number | null;
@@ -20,8 +26,11 @@ export type MeasuredSummary = Readonly<{
 	variability: number | null;
 	/** Sum of one-second power readings, kJ. */
 	workKj: number | null;
+	/** Average heart rate. */
 	avgHr: number | null;
+	/** Highest heart rate. */
 	maxHr: number | null;
+	/** Average turns of the pedals per minute. */
 	avgCadence: number | null;
 	/** km/h */
 	maxSpeed: number | null;
@@ -48,15 +57,20 @@ export const SEVEN_ZONES: readonly Omit<PowerBand, 'minutes'>[] = (
 	toPercent: POWER_LIMITS[i] ?? null
 }));
 
+/** A running sum with the number of values and the highest one. */
 type Tally = { sum: number; count: number; max: number };
+/** An empty sum. */
 const tally = (): Tally => ({ sum: 0, count: 0, max: -Infinity });
+/** Adds a value; a missing one is left out. */
 function add(t: Tally, value: number | null) {
 	if (value === null || !Number.isFinite(value)) return;
 	t.sum += value;
 	t.count++;
 	if (value > t.max) t.max = value;
 }
+/** The average; null when there is nothing to average. */
 const mean = (t: Tally) => (t.count ? t.sum / t.count : null);
+/** The highest value; null when there is none. */
 const max = (t: Tally) => (t.count ? t.max : null);
 
 /**

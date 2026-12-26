@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What this part needs from the outside: the phone's position, storage and workers. Tests use the
+ * simple stand-ins at the end.
+ */
+
 import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { FixResult, ImportEntry, Route, RouteDraft, Track } from './model';
@@ -28,6 +33,7 @@ export type {
 	TrackStatus
 } from './model';
 export type { TrackBatch, TrackRequest } from './tracking';
+export { segmentRollup } from './services/rollup';
 
 /** Browser GPS behind one session. Only the returned actions can trigger a permission prompt. */
 export interface LocationGateway {
@@ -35,7 +41,7 @@ export interface LocationGateway {
 	locate(): Promise<Result<LatLng>>;
 	/**
 	 * Begin roughly 1 Hz fix delivery to the callback. High accuracy costs battery and is
-	 * legitimate only while navigating; startup failures return directly, later fix
+	 * legitimate only while navigating or recording outside; startup failures return directly, later fix
 	 * errors arrive through the callback with a reason mapped from the browser's error
 	 * code, so classification never depends on the browser's wording or locale.
 	 */
@@ -68,14 +74,18 @@ export interface TrackRepository extends Reader<Track> {
  * fix count, known without decoding.
  */
 export type TrackLines = Readonly<{
+	/** The unique name of the track. */
 	id: string;
 	sport: string;
+	/** The number of positions. */
 	fixes: number;
+	/** The stretches, each as a short text. */
 	segments: readonly string[];
 }>;
 
 /** Every saved track's lines, read in small pages so no single task holds the main thread. */
 export interface TrackLinesReader {
+	/** Read them all. */
 	lines(): Promise<readonly TrackLines[]>;
 }
 
@@ -91,6 +101,7 @@ export function memoryTrackLines(rows: readonly TrackLines[] = []): TrackLinesRe
  * one of those reads the track itself.
  */
 export interface TrackStartReader {
+	/** Read them all. */
 	starts(): Promise<Result<ReadonlyMap<string, number>>>;
 }
 
@@ -133,11 +144,10 @@ export interface StravaImporter {
 	 * a batch or two are in memory at once, however large the archive. Per-entry outcomes
 	 * stay honest. `onProgress` hears the row total once known, then throttled updates and
 	 * completion. Resolves after the last batch was taken; an error after some batches means
-	 * those were already handed over. The importer takes ownership of `bytes`: they may be
-	 * transferred to the decoder and unusable afterwards.
+	 * those were already handed over.
 	 */
 	archive(
-		bytes: Uint8Array,
+		zip: Blob,
 		onBatch: ImportBatchSink,
 		onProgress?: (progress: DecodeProgress) => void
 	): Promise<Result<void>>;
@@ -154,14 +164,18 @@ export interface StravaImporter {
  */
 export function fakeStravaImporter(
 	script: {
+		/** What an archive answers. */
 		archive?: Result<readonly ImportEntry[]>;
+		/** What a single file answers. */
 		file?: Result<ImportEntry>;
+		/** How many entries go together. */
 		batchSize?: number;
+		/** Fail after this many batches, with this message. */
 		failAfter?: { batches: number; error: string };
 	} = {}
 ): StravaImporter {
 	return {
-		archive: async (_bytes, onBatch, onProgress) => {
+		archive: async (_zip, onBatch, onProgress) => {
 			if (!script.archive) return err('No scripted archive.');
 			if (!script.archive.ok) return script.archive;
 			const entries = script.archive.value;
@@ -186,12 +200,15 @@ export function fakeStravaImporter(
 export function memoryTrackRepository(initial: readonly Track[] = []): TrackRepository {
 	let tracks = [...initial];
 	return {
+		/** All tracks. */
 		async list() {
 			return [...tracks];
 		},
+		/** One track. */
 		async get(id) {
 			return tracks.find((track) => track.id === id);
 		},
+		/** Stores a track. */
 		async save(track) {
 			tracks = [...tracks.filter((item) => item.id !== track.id), track];
 			return ok(undefined);
@@ -203,12 +220,15 @@ export function memoryTrackRepository(initial: readonly Track[] = []): TrackRepo
 export function memoryRouteRepository(initial: readonly Route[] = []): RouteRepository {
 	let routes = [...initial];
 	return {
+		/** All routes. */
 		async list() {
 			return [...routes];
 		},
+		/** One route. */
 		async get(id) {
 			return routes.find((route) => route.id === id);
 		},
+		/** Stores a route. */
 		async save(route) {
 			routes = [...routes.filter((item) => item.id !== route.id), route];
 			return ok(undefined);
@@ -228,20 +248,25 @@ export function fakeLocationGateway(script: { locate?: Result<LatLng> } = {}): L
 } {
 	let listener: ((fix: FixResult) => void) | undefined;
 	return {
+		/** The place the test prepared, or an error. */
 		async locate() {
 			return script.locate ?? err('No scripted position.');
 		},
+		/** Starts passing on places. */
 		start(onFix) {
 			if (listener) return err('Location is already running.');
 			listener = onFix;
 			return ok(undefined);
 		},
+		/** Stops passing on places. */
 		stop() {
 			listener = undefined;
 		},
+		/** Pretends that the GPS found this place. */
 		send(fix) {
 			listener?.(fix);
 		},
+		/** True while places are passed on. */
 		running() {
 			return listener !== undefined;
 		}
@@ -256,6 +281,7 @@ export function fakeTrackProcessor(): TrackProcessor {
 	const processBatch = tracker();
 	let segment = segmentRollup();
 	return {
+		/** Works the points out right here, instead of in a background worker. */
 		async process(request) {
 			const result = processBatch(request);
 			if (!result.ok) return result;

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What pages may know about the chat.
+ */
+
 export { DEFAULT_AI_MODEL } from '../domain/model';
 export type {
 	AiConnection,

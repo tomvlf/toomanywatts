@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Simple stand-ins for the browser and the storage, used by tests.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { RideSession } from './model';
 import type {
@@ -29,6 +33,7 @@ export class MemoryRideSessionRepository implements RideSessionRepository, RideS
 		return ok(undefined);
 	}
 
+	/** Finds the ride of a recording. */
 	async forRecording(recordingId: string): Promise<Result<RideSession | null>> {
 		const found = [...this.sessions.values()].find(
 			(session) => session.recordingId === recordingId
@@ -36,6 +41,7 @@ export class MemoryRideSessionRepository implements RideSessionRepository, RideS
 		return ok(found ? structuredClone(found) : null);
 	}
 
+	/** Lists the rides of one workout. */
 	async withWorkout(workoutId: string): Promise<Result<RideSession[]>> {
 		return ok(
 			[...this.sessions.values()]
@@ -44,6 +50,7 @@ export class MemoryRideSessionRepository implements RideSessionRepository, RideS
 		);
 	}
 
+	/** Lists which workouts were ridden. */
 	async workoutSessions(): Promise<Result<readonly { recordingId: string; workoutId: string }[]>> {
 		return ok(
 			[...this.sessions.values()]
@@ -73,11 +80,13 @@ function sameSession(left: RideSession, right: RideSession): boolean {
 
 /** In-memory cockpit choice for use-case tests; `saved` shows what was written. */
 export function memoryChoiceStore(initial: boolean | null = null): CockpitChoiceStore & {
+	/** What was saved last. */
 	saved: boolean | null;
 } {
 	const store = {
 		saved: initial,
 		read: () => ok(store.saved),
+		/** Remembers the choice. */
 		write(on: boolean) {
 			store.saved = on;
 			return ok(undefined);
@@ -88,19 +97,24 @@ export function memoryChoiceStore(initial: boolean | null = null): CockpitChoice
 
 /** In-memory screen wake lock: counts holds and releases; `refuse` fails the next hold. */
 export function memoryScreenWake(): ScreenWakeGateway & {
+	/** How often the screen was kept on. */
 	held: number;
+	/** How often it was let go. */
 	released: number;
+	/** The reason to refuse; null accepts. */
 	refuse: string | null;
 } {
 	const wake = {
 		held: 0,
 		released: 0,
 		refuse: null as string | null,
+		/** Pretends to keep the screen on. */
 		async hold() {
 			if (wake.refuse) return err(wake.refuse);
 			wake.held++;
 			let done = false;
 			return ok({
+				/** Lets the screen go off again; a second call does nothing. */
 				release() {
 					if (done) return;
 					done = true;
@@ -123,20 +137,24 @@ export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): Ride
 	const store = {
 		rows: new Map<string, RideCheckpoint<Sample, Point>>(),
 		fail: null as string | null,
+		/** Adds seconds to the safety copy. */
 		async append(checkpoint: RideCheckpoint<Sample, Point>) {
 			if (store.fail) return err(store.fail);
 			if (store.rows.has(checkpoint.id)) return err(`Checkpoint ${checkpoint.id} already exists.`);
 			store.rows.set(checkpoint.id, structuredClone(checkpoint));
 			return ok(undefined);
 		},
+		/** The rides that were not finished. */
 		async list() {
 			if (store.fail) return err(store.fail);
-			return ok(
-				[...store.rows.values()]
+			return ok({
+				slices: [...store.rows.values()]
 					.sort((left, right) => (left.id < right.id ? -1 : 1))
-					.map((row) => structuredClone(row))
-			);
+					.map((row) => structuredClone(row)),
+				unreadable: 0
+			});
 		},
+		/** Removes the safety copy of a ride. */
 		async forget(sessionId: string) {
 			if (store.fail) return err(store.fail);
 			for (const row of [...store.rows.values()])
@@ -151,10 +169,12 @@ export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): Ride
 export function memoryLiveRides(): LiveRides & { claims: Set<string> } {
 	const rides = {
 		claims: new Set<string>(),
+		/** Notes that a ride is running; the function it gives back ends that. */
 		claim(sessionId: string) {
 			rides.claims.add(sessionId);
 			return () => void rides.claims.delete(sessionId);
 		},
+		/** The rides that are running now. */
 		async live(): Promise<Result<ReadonlySet<string>>> {
 			return ok(new Set(rides.claims));
 		}
@@ -164,11 +184,13 @@ export function memoryLiveRides(): LiveRides & { claims: Set<string> } {
 
 /** In-memory bike weight store for use-case tests; never set reads as null. */
 export function memoryBikeWeightStore(initial: number | null = null): BikeWeightStore & {
+	/** What was saved last. */
 	saved: number | null;
 } {
 	const store = {
 		saved: initial,
 		read: () => ok(store.saved),
+		/** Remembers the weight of the bike. */
 		write(kg: number) {
 			store.saved = kg;
 			return ok(undefined);

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes a small copy of an activity for lists, without the long curves. Reading thousands of full
+ * activities would be slow on a phone.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Performance, Recording } from './model';
 
@@ -12,7 +17,9 @@ const CURVES = [
 	'bestEfforts',
 	'distanceEfforts'
 ] as const;
+/** The name of one curve. */
 type Curve = (typeof CURVES)[number];
+/** A mark that no real value has, so a mistake shows up while programming. */
 declare const notRead: unique symbol;
 /** A curve a summary leaves out. Using one, or passing a summary as a full activity, is a type error. */
 type NotRead = Readonly<{ [notRead]: true }>;
@@ -26,10 +33,12 @@ export type RecordingSummary = Readonly<
 		performance?: Omit<Performance, Curve> & { [K in Curve]?: NotRead };
 		/** The two curve values lists and estimates need, in watts; null when not measured. */
 		bestFiveSecondWatts: number | null;
+		/** The best average power over 20 minutes, in watts. */
 		bestTwentyMinuteWatts: number | null;
 	}
 >;
 
+/** A copy without the second-by-second measurements. */
 function withoutSamples<T extends { samples?: unknown }>(row: T): Omit<T, 'samples'> {
 	const kept = { ...row };
 	delete kept.samples;
@@ -39,6 +48,7 @@ function withoutSamples<T extends { samples?: unknown }>(row: T): Omit<T, 'sampl
 /** Leave the curves and any inline samples out of one activity. */
 export function summarizeRecording(recording: Recording): RecordingSummary {
 	const { performance, ...rest } = recording;
+	/** The best average power for this many seconds; null when unknown. */
 	const best = (duration: number) =>
 		performance?.powerCurve?.find(({ seconds }) => seconds === duration)?.value ?? null;
 	const summary = {

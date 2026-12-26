@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Divides a season into phases: first a base, then harder work, then rest before the goal. The
+ * "taper" is that rest.
+ */
+
 import { addDaysToCalendarDay, calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import type { Periodization, Phase } from '../model';
 import { daysBetween } from './dates';
@@ -9,11 +14,15 @@ import { daysBetween } from './dates';
  * priority and periodization.
  */
 export type PhaseSeason = Readonly<{
+	/** The first day. */
 	startDate: string;
+	/** The day of the goal and how important it is. */
 	goal: Readonly<{ date: string; priority: 'A' | 'B' | 'C' }>;
+	/** How the season builds up. */
 	periodization: Periodization;
 }>;
 
+/** What a stage trains. */
 export type Focus = 'base' | 'aerobic' | 'threshold' | 'vo2max' | 'race';
 /** Shares partition the pre-taper calendar, not workout minutes or measured intensity zones. */
 type Template = readonly Readonly<{ focus: Focus; share: number }>[];
@@ -104,16 +113,10 @@ export function phaseOnDate(input: PhaseSeason, date: string): Phase {
  * touching the taper uses taper limits for the whole week, otherwise the phase
  * at its start date. Each session still carries its own date's phase.
  */
-export function phaseOnWeek(
-	season: PhaseSeason,
-	weekStart: string,
-	weekEnd: string,
-	timeZone: string
-): Phase {
-	const days = calendarDayDiff(weekStart, weekEnd, timeZone) + 1;
+export function phaseOnWeek(season: PhaseSeason, weekStart: string, weekEnd: string): Phase {
+	const days = calendarDayDiff(weekStart, weekEnd) + 1;
 	for (let index = 0; index < days; index++) {
-		if (phaseOnDate(season, addDaysToCalendarDay(weekStart, index, timeZone)) === 'taper')
-			return 'taper';
+		if (phaseOnDate(season, addDaysToCalendarDay(weekStart, index)) === 'taper') return 'taper';
 	}
 	return phaseOnDate(season, weekStart);
 }

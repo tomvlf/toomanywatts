@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells pages, also in other tabs, that data changed, so they never show old numbers.
+ */
 
 /** The stores a write touches; `null` when anything may have changed. */
 type Listener = (stores: readonly string[] | null) => void;
+/** Everyone who wants to know. */
 const listeners = new Set<Listener>();
 
 /**
@@ -21,6 +25,7 @@ export function announceWrite(stores: readonly string[] | null) {
 
 /** Store names only, never a row: other tabs learn that something changed, not what. */
 let channel: BroadcastChannel | undefined;
+/** The line to the app's other tabs; missing in browsers without one. */
 function otherTabs(): BroadcastChannel | undefined {
 	if (!channel && typeof BroadcastChannel !== 'undefined') {
 		channel = new BroadcastChannel('tmw:store-writes');

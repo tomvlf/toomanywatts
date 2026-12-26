@@ -8,14 +8,13 @@
  * from the goal trajectory and demonstrated capacity.
  *
  * Role priority within a week (first slot gets first pick):
- * 1. long      — the week's longest session, builds endurance
+ * 1. long      — the week's longest session, always easy, builds endurance
  * 2. intensity — hard session when the trajectory targets intensity minutes
  * 3. endurance — easy aerobic volume
  * 4. recovery  — short easy session when the week is loaded
  *
- * Multi-day goals (stages > 1) deliberately train back-to-back hard days:
- * when two selected days are consecutive, the next hard role (intensity)
- * lands on the consecutive day. Guardrail warnings about
+ * Multi-day goals (stages > 1) deliberately train back-to-back load: when two
+ * selected days are consecutive, the hard session lands on the day after the long one. Guardrail warnings about
  * hard-day spacing are expected and warning-only; the athlete stays in control.
  *
  * In the taper the roles come from goal-taper.ts instead, for single-day and
@@ -34,7 +33,9 @@ import { TAPER_TARGET_DEFAULT } from './phase-policy';
 
 /** A prescribed session for one slot. */
 export type GoalPrescription = Readonly<{
+	/** The day it is for. */
 	slot: GoalSlot;
+	/** What the session is for. */
 	role: GoalSessionRole;
 	/** Target duration in minutes, derived from trajectory and capacity. */
 	minutes: number;
@@ -88,7 +89,7 @@ export function prescribeWeek(
 		usedRoles.add(role);
 
 		const minutes = deriveMinutes(role, target, demonstrated, slotsPerWeek);
-		const intensity = deriveIntensity(role, target);
+		const intensity = role === 'intensity' ? 'hard' : 'easy';
 
 		prescriptions.push({
 			slot,
@@ -104,7 +105,7 @@ export function prescribeWeek(
 					? [
 							{
 								id: 'multi-day-stages',
-								explanation: `Multi-day goal (${stages} consecutive stages): hard sessions are scheduled on consecutive selected days to train back-to-back stage load. Guardrail warnings about hard-day spacing are expected and warning-only.`
+								explanation: `Multi-day goal (${stages} consecutive stages): the hard session follows the long one on consecutive selected days to train back-to-back stage load.`
 							}
 						]
 					: [])
@@ -128,6 +129,7 @@ function prescribeTaperSession(
 ): GoalPrescription {
 	const role =
 		assigned === 'intensity' && !((target.intensityMinutes ?? 0) > 0) ? 'endurance' : assigned;
+	/** The normal length in minutes of a session with this role. */
 	const lengthOf = (of: GoalSessionRole) => deriveMinutes(of, target, demonstrated, slotsPerWeek);
 	// With one session a week the recovery share exceeds the long session; the last one stays short.
 	const normal = role === 'recovery' ? Math.min(lengthOf(role), lengthOf('long')) : lengthOf(role);
@@ -231,24 +233,5 @@ function deriveMinutes(
 		case 'endurance':
 		default:
 			return Math.max(30, perSlot);
-	}
-}
-
-/**
- * Derive session intensity from the role.
- * Hard for intensity and long sessions in build phases; easy otherwise.
- * RPE is the fallback when precise zones are unknown (handled by the caller).
- */
-function deriveIntensity(role: GoalSessionRole, target: CapacityVector): 'easy' | 'hard' {
-	switch (role) {
-		case 'intensity':
-			return 'hard';
-		case 'long':
-			// Long sessions are hard only when intensity is explicitly targeted.
-			return (target.intensityMinutes ?? 0) > 30 ? 'hard' : 'easy';
-		case 'recovery':
-		case 'endurance':
-		default:
-			return 'easy';
 	}
 }

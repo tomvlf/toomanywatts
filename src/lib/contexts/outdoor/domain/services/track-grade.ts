@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out how steep the road was at each position.
+ */
+
 import type { TrackPoint } from '../model';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 
@@ -6,6 +10,7 @@ import { haversineMetres } from '$lib/shared-kernel/distance';
 const REACH_M = 50;
 /** Less path than this cannot separate a slope from altitude noise. */
 const MIN_SPAN_M = 30;
+/** At least this many positions are needed to tell. */
 const MIN_FIXES = 3;
 
 /**

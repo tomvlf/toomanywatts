@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores GPS tracks.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { RecordStorePort } from '../../../persistence/domain/ports';
 import type { StoredTrack, Track } from '../../domain/model';
@@ -18,6 +22,7 @@ export const TRACK_LINES_PAGE_ROWS = 4;
  */
 export function trackRepository(store: RecordStorePort<StoredTrack>): TrackRepository {
 	return {
+		/** All stored tracks. */
 		async list() {
 			const rows = await store.list();
 			const tracks: Track[] = [];
@@ -27,12 +32,14 @@ export function trackRepository(store: RecordStorePort<StoredTrack>): TrackRepos
 			}
 			return tracks;
 		},
+		/** One track. */
 		async get(id) {
 			const row = await store.get(id);
 			if (!row) return undefined;
 			const track = upgradeTrackRow(row);
 			return track.ok ? track.value : undefined;
 		},
+		/** Stores a track. */
 		async save(track) {
 			try {
 				await store.putAll([encodeTrack(track)]);
@@ -51,6 +58,7 @@ export function trackRepository(store: RecordStorePort<StoredTrack>): TrackRepos
  */
 export function trackLinesReader(store: RecordStorePort<StoredTrack>): TrackLinesReader {
 	return {
+		/** The lines of all tracks, read a page at a time to save memory. */
 		async lines() {
 			const lines: TrackLines[] = [];
 			let after: string | null = null;

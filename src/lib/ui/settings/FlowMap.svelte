@@ -11,13 +11,17 @@
 	let { incoming, here, outgoing }: { incoming: Snippet; here: Snippet; outgoing: Snippet } =
 		$props();
 
+	/** The drawn blocks: the whole map, the two lists of cards and the middle. */
 	let map: HTMLElement, inList: HTMLElement, hereBox: HTMLElement, outList: HTMLElement;
+	/** The column of what goes out. */
 	let outColumn: HTMLElement;
+	/** The lines between the blocks. */
 	let wires = $state.raw<Wire[]>([]);
 
 	/** Measure the drawn boxes, so the lines stay attached at any width and text size. */
 	function draw() {
 		const origin = map.getBoundingClientRect();
+		/** Where an element lies within the drawing. */
 		const box = (element: Element): Box => {
 			const { left, right, top, bottom } = element.getBoundingClientRect();
 			return {
@@ -27,6 +31,7 @@
 				bottom: bottom - origin.top
 			};
 		};
+		/** One side of the drawing with its cards. */
 		const side = (column: Element, list: Element): Side => ({
 			column: box(column),
 			nodes: [...list.children].map((node) => ({
@@ -39,6 +44,7 @@
 
 	onMount(() => {
 		let frame = 0;
+		/** Draw again before the next picture on screen, at most once. */
 		const schedule = () => {
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(draw);
@@ -144,6 +150,7 @@
 	}
 	.here {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		align-content: start;
 		gap: 1.1rem;
 		min-width: 0;

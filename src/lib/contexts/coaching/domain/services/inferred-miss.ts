@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds sessions that were probably missed.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type { ID } from '$lib/shared-kernel/types';
 import type { AdaptationRecording, Plan } from '../model';

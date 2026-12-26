@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Records a ride: gathers what the sensors send and writes down one row per second.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	getSport,
@@ -10,8 +14,14 @@ import type { Observation } from '../../../analysis/application/dto';
 import type { GeoFix, TrackPoint } from '../../../outdoor/application/dto';
 import type { RideSession, Telemetry } from '../dto';
 
+/** Sends one command to the trainer. */
 type Command = (mode: IndoorControl, value: number) => Promise<Result<void>>;
+/** One received value and when it came. */
 type Reading = { at: number; value: number };
+/** The device behind a packet. A smart trainer or treadmill reports several channels itself. */
+export type SampleSource = Readonly<{ id: string; trainer: boolean }>;
+/** A single unnamed source, such as the simulator. */
+const ONLY_SOURCE: SampleSource = { id: '', trainer: false };
 
 /**
  * Create an isolated recorder for the cockpit. Device, GPS and timer callbacks arrive
@@ -29,25 +39,41 @@ export function StartSession(session: RideSession, clock: ClockPort, registry?: 
 	const samples: Observation[] = [];
 	const points: TrackPoint[] = [];
 	// A heart-rate notification must not erase cadence or refresh its timestamp.
-	const latest = new Map<keyof Telemetry, Reading>();
+	// Every source keeps its own, so two power readings never take turns in the recording.
+	const latest = new Map<keyof Telemetry, Map<string, Reading & { preferred: boolean }>>();
 	let last = started;
-	/** Accept roughly one sensor period plus jitter, never a reading newer than the requested fix. */
+	/**
+	 * The preferred source's fresh reading, else the first other source that has one. Accept
+	 * roughly one sensor period plus jitter, never a reading newer than the requested fix.
+	 */
 	const read = (key: keyof Telemetry, at: number) => {
-		const item = latest.get(key);
-		return item && at >= item.at && at - item.at <= 1500 ? item.value : null;
+		let value: number | null = null;
+		for (const item of latest.get(key)?.values() ?? []) {
+			if (at < item.at || at - item.at > 1500) continue;
+			if (item.preferred) return item.value;
+			value ??= item.value;
+		}
+		return value;
 	};
-	/** Merge partial sensor packets by channel, rejecting stale and sport-incompatible values. */
-	function receive(sample: Telemetry) {
+	/**
+	 * Merge partial sensor packets by channel, rejecting stale and sport-incompatible values. A
+	 * power meter, strap or cadence sensor goes before the trainer's own reading; only for speed
+	 * the trainer goes first, because a course and the virtual gears run on its flywheel.
+	 */
+	function receive(sample: Telemetry, source = ONLY_SOURCE) {
 		for (const key of ['power', 'speed', 'cadence', 'hr'] as const) {
 			const value = sample[key];
+			const readings = latest.get(key) ?? new Map<string, Reading & { preferred: boolean }>();
 			if (
 				value !== null &&
 				Number.isFinite(value) &&
 				value >= 0 &&
 				(key === 'speed' || sport.outdoorSensors.includes(key)) &&
-				sample.at >= (latest.get(key)?.at ?? started)
-			)
-				latest.set(key, { at: sample.at, value });
+				sample.at >= (readings.get(source.id)?.at ?? started)
+			) {
+				const preferred = source.trainer === (key === 'speed');
+				latest.set(key, readings.set(source.id, { at: sample.at, value, preferred }));
+			}
 		}
 	}
 	/** Prefer a fresh footpod or wheel speed for auto-pause, converting device km/h to GPS m/s. */

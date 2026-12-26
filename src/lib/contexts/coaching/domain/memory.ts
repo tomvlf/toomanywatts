@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Simple stand-ins for storage and history, used by tests.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type {
 	AuditEntry,
@@ -78,6 +82,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return ok(true);
 	}
 
+	/** Save the comparison of a ride with the plan, and the plan with it. */
 	async recordSessionReview(
 		audit: SessionReviewAuditEntry,
 		plan: Plan,
@@ -88,6 +93,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return this.saveRevision(plan, audit, expectedRevision, 'the session review');
 	}
 
+	/** Save a new version of the plan with its explanation, unless someone else was first. */
 	private saveRevision(
 		plan: Plan,
 		audit: PlanAdaptedAuditEntry | SessionReviewAuditEntry,
@@ -123,6 +129,7 @@ export class MemoryPlanRepository implements PlanRepository {
 		return this.saveRevision(plan, audit, expectedRevision, 'adaptation');
 	}
 
+	/** Delete every plan and its record; answers how many plans there were. */
 	async deleteAll(): Promise<Result<number>> {
 		const deleted = this.plans.size;
 		this.plans.clear();
@@ -136,6 +143,7 @@ export class MemoryPlanRepository implements PlanRepository {
 	}
 }
 
+/** Whether a plan is the expected version or the one right after it. */
 function validRevision(plan: Plan, expectedRevision: number): boolean {
 	return plan.revision === expectedRevision || plan.revision === expectedRevision + 1;
 }
@@ -165,6 +173,7 @@ export const memoryRecordingReader = (items: readonly RecordingSummary[]): Recor
 
 /** Stand in for Analysis's planning-history query with fixed snapshots or a read failure. */
 export const memoryPlanningHistoryReader = (
+	/** The history to give, or an error. */
 	history: readonly PlanningEvidence[] | Readonly<{ error: string }>
 ): PlanningHistoryReader => ({
 	/** Detach each read so callers cannot edit the fixture through a returned snapshot. */
@@ -183,8 +192,10 @@ export const memoryWorkoutCatalog = (items: readonly WorkoutReference[]): Workou
 
 /** Stand in for Analysis's activity list with fixed activities or a read failure. */
 export const memoryDoneActivityReader = (
+	/** The activities to give, or an error. */
 	items: readonly DoneActivity[] | Readonly<{ error: string }>
 ): DoneActivityReader => ({
+	/** Read the activities. */
 	async list() {
 		return 'error' in items ? err(items.error) : ok(structuredClone(items));
 	}
@@ -192,8 +203,10 @@ export const memoryDoneActivityReader = (
 
 /** Stand in for the Workouts catalog with fixed titles or a read failure. */
 export const memoryWorkoutTitleReader = (
+	/** The titles to give, or an error. */
 	titles: ReadonlyMap<ID, string> | Readonly<{ error: string }>
 ): WorkoutTitleReader => ({
+	/** Read the titles. */
 	async list() {
 		return 'error' in titles ? err(titles.error) : ok(new Map(titles));
 	}

@@ -20,19 +20,28 @@
 		time = false,
 		caption
 	}: {
+		/** The numbers of the chart: first the horizontal axis, then one list per line. */
 		data: ChartColumns;
+		/** The name of each line. */
 		labels: readonly string[];
+		/** Whether the horizontal axis holds dates. */
 		time?: boolean;
+		/** What the table is about. */
 		caption: string;
 	} = $props();
 
+	/** Whether the table is folded open. */
 	let open = $state(false);
 	// Newest or longest first: the latest day is usually the question.
 	let sort = $state<ChartSort>({ column: -1, descending: true });
+	/** The number of rows. */
 	const count = $derived(chartRows(data).length);
+	/** The rows in the chosen order; none while the table is closed. */
 	const rows = $derived(open ? sortChartRows(chartRows(data), sort) : []);
+	/** The titles of the columns. */
 	const headers = $derived([time ? 'Date' : 'Duration', ...labels]);
 
+	/** Sort by a column; the same column again turns the order around. */
 	function by(column: number) {
 		sort =
 			sort.column === column

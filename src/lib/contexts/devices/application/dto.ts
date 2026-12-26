@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The device information that other parts of the app may use.
+ */
+
 import type { ConnectionStatus } from '../domain/services/connection-board';
 export type {
 	ControllerPress,

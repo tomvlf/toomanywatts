@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers "how heavy is the bike?".
+ */
+
 import { ok, type Result } from '$lib/shared-kernel/types';
 import { bikeWeight, DEFAULT_BIKE_KG } from '../../domain/bike';
 import type { BikeWeightStore } from '../../domain/ports';

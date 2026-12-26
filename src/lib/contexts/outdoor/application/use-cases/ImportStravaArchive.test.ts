@@ -108,7 +108,7 @@ it('imports decoded activities with progress and track events', async () => {
 			)
 		]
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result).toEqual(ok({ imported: 2, duplicates: 0, skipped: 0, failed: 0, reasons: [] }));
 	expect(saved).toHaveLength(2);
 	const [first, second] = saved;
@@ -150,7 +150,7 @@ it('skips duplicates by started time and sport, and reports every refused entry'
 			refused('Invalid FIT: bad header')
 		]
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result.ok && result.value).toEqual({
 		imported: 1,
 		duplicates: 1,
@@ -188,9 +188,8 @@ it('counts a failed save as a failed entry and keeps importing the rest', async 
 		],
 		store: flaky
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
-	expect(result.ok && result.value.failed).toBe(1);
-	expect(result.ok && result.value.imported).toBe(1);
+	const result = await run({ source: { zip: new Blob() } });
+	expect(result).toMatchObject(ok({ failed: 1, unsaved: 1, imported: 1 }));
 	expect(result.ok && result.value.reasons[0]).toEqual({
 		filename: 'activities/1.fit.gz',
 		reason: 'Importing an activity failed. Quota exceeded.'
@@ -216,9 +215,7 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		bus,
 		newId: () => 'id'
 	});
-	expect(await decoded({ source: { zip: new Uint8Array() } })).toEqual(
-		err('Invalid ZIP: truncated.')
-	);
+	expect(await decoded({ source: { zip: new Blob() } })).toEqual(err('Invalid ZIP: truncated.'));
 	const unreadable: ImportedActivityStore = {
 		completeEarlier: async () => ok(0),
 		async identities() {
@@ -234,11 +231,11 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		bus,
 		newId: () => 'id'
 	});
-	expect(await stored({ source: { zip: new Uint8Array() } })).toEqual(
+	expect(await stored({ source: { zip: new Blob() } })).toEqual(
 		err('Reading stored activities failed.')
 	);
 	const empty = harness({ entries: [] });
-	const finished = await empty.run({ source: { zip: new Uint8Array() } });
+	const finished = await empty.run({ source: { zip: new Blob() } });
 	expect(finished.ok && finished.value).toEqual({
 		imported: 0,
 		duplicates: 0,
@@ -274,7 +271,7 @@ it('reports archive decode progress before storing, and none for a single file',
 	const phases: string[] = [];
 	bus.on('ImportDecoding', ({ done, total }) => phases.push(`decoding:${done}/${total}`));
 	bus.on('ImportStarted', ({ total }) => phases.push(`started:${total}`));
-	expect((await run({ source: { zip: new Uint8Array() } })).ok).toBe(true);
+	expect((await run({ source: { zip: new Blob() } })).ok).toBe(true);
 	expect(phases).toEqual(['decoding:0/2', 'decoding:1/2', 'decoding:2/2', 'started:2']);
 
 	const single = harness({ file: ready(activity()) });
@@ -299,7 +296,7 @@ it('stores an archive batch by batch with progress counted over all rows', async
 	});
 	const decoding: string[] = [];
 	bus.on('ImportDecoding', ({ done, total }) => decoding.push(`${done}/${total}`));
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result.ok && result.value).toMatchObject({ imported: 2, duplicates: 1, skipped: 1 });
 	expect(saved.map(({ recording }) => recording.id)).toEqual(['recording-a', 'recording-b']);
 	expect(events).toEqual([
@@ -322,7 +319,7 @@ it('keeps the stored batches and says so when decoding stops mid-archive', async
 		failAfter: { batches: 1, error: 'The Strava worker failed.' },
 		entries: [ready(activity()), ready(activity({ startedAt: start + 3600_000 }))]
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result).toEqual(
 		err(
 			'The Strava worker failed. 1 activity was stored before the import stopped; importing the same file again skips them.'
@@ -336,7 +333,7 @@ it('keeps the stored batches and says so when decoding stops mid-archive', async
 		failAfter: { batches: 1, error: 'The Strava worker failed.' },
 		entries: [refused('Corrupt.'), ready(activity())]
 	});
-	expect(await nothingStored.run({ source: { zip: new Uint8Array() } })).toEqual(
+	expect(await nothingStored.run({ source: { zip: new Blob() } })).toEqual(
 		err('The Strava worker failed.')
 	);
 	expect(nothingStored.events.at(-1)).toBe('finished:0/0/0/1');
@@ -356,7 +353,7 @@ it('retries a refused activity from a failed batch later in the archive', async 
 		store: once,
 		entries: [ready(activity()), ready(activity({ filename: 'activities/1-again.fit.gz' }))]
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	// The first copy was not stored, so the second is imported instead of called a duplicate.
 	expect(result.ok && result.value).toMatchObject({ imported: 1, duplicates: 0, failed: 1 });
 	expect(store.saved).toHaveLength(1);
@@ -371,7 +368,7 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 		importer: fakeStravaImporter({
 			archive: ok([
 				ready(activity({ twentyMinuteWatts: 251.5 })),
-				ready(activity({ startedAt: start + 1, twentyMinuteWatts: null })),
+				ready(activity({ startedAt: start + 60_000, twentyMinuteWatts: null })),
 				// A duplicate is not stored, so its effort is not reported again.
 				ready(activity({ twentyMinuteWatts: 300 }))
 			])
@@ -380,11 +377,16 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 		bus,
 		newId: () => ids.shift()!
 	});
-	expect((await run({ source: { zip: new Uint8Array() } })).ok).toBe(true);
+	expect((await run({ source: { zip: new Blob() } })).ok).toBe(true);
 	expect(finished).toEqual([
 		[
 			{ recordingId: 'recording-a', sport: 'ride', startedAt: start, twentyMinuteWatts: 251.5 },
-			{ recordingId: 'recording-b', sport: 'ride', startedAt: start + 1, twentyMinuteWatts: null }
+			{
+				recordingId: 'recording-b',
+				sport: 'ride',
+				startedAt: start + 60_000,
+				twentyMinuteWatts: null
+			}
 		]
 	]);
 });
@@ -401,7 +403,7 @@ it('announces a run of several files once, with every effort, and closes once', 
 	});
 	const files: Record<string, ImportEntry> = {
 		'a.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 })),
-		'b.fit': ready(activity({ segments: [], startedAt: start + 1, twentyMinuteWatts: 260 })),
+		'b.fit': ready(activity({ segments: [], startedAt: start + 60_000, twentyMinuteWatts: 260 })),
 		// The same ride as a.fit: a duplicate across the files of one run.
 		'c.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 }))
 	};
@@ -447,10 +449,10 @@ it('closes a run that stored nothing without announcing it', async () => {
 
 it('stores the activity title, and a source title over the file name', async () => {
 	const archive = harness({ entries: [ready(activity({ name: 'Zone 2' }))] });
-	await archive.run({ source: { zip: new Uint8Array() } });
+	await archive.run({ source: { zip: new Blob() } });
 	expect(archive.saved[0]?.recording.name).toBe('Zone 2');
 	const untitled = harness({ entries: [ready(activity())] });
-	await untitled.run({ source: { zip: new Uint8Array() } });
+	await untitled.run({ source: { zip: new Blob() } });
 	expect(untitled.saved[0]?.recording).not.toHaveProperty('name');
 	const file = harness({ file: ready(activity({ name: 'GPX name' })) });
 	await file.run({
@@ -463,14 +465,14 @@ it('gives an activity imported before without a title the title found now', asyn
 	const { run, completed } = harness({
 		existing: [
 			{ startedAt: start, sport: 'ride' },
-			{ startedAt: start + 1, sport: 'ride' }
+			{ startedAt: start + 60_000, sport: 'ride' }
 		],
 		entries: [
 			ready(activity({ name: 'Toertje van West-Vlaanderen' })),
-			ready(activity({ startedAt: start + 1 }))
+			ready(activity({ startedAt: start + 60_000 }))
 		]
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result.ok && result.value.duplicates).toBe(2);
 	expect(completed).toEqual([
 		{ startedAt: start, sport: 'ride', name: 'Toertje van West-Vlaanderen' }
@@ -482,7 +484,7 @@ it('gives an activity imported before without a kind the kind found now', async 
 		existing: [{ startedAt: start, sport: 'ride' }],
 		entries: [ready(activity({ kind: 'gravel' }))]
 	});
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result.ok && result.value.duplicates).toBe(1);
 	expect(completed).toEqual([{ startedAt: start, sport: 'ride', kind: 'gravel' }]);
 });
@@ -494,9 +496,19 @@ it('reports titles that could not be added without failing the import', async ()
 		completeEarlier: async () => err('Storage blocked.')
 	};
 	const { run } = harness({ store: failing, entries: [ready(activity({ name: 'Zone 2' }))] });
-	const result = await run({ source: { zip: new Uint8Array() } });
+	const result = await run({ source: { zip: new Blob() } });
 	expect(result.ok && result.value.reasons).toContainEqual({
 		filename: null,
 		reason: 'Titles and kinds of activities imported before could not be added: Storage blocked.'
 	});
+});
+
+it('knows a ride recorded here when another service returns it in whole seconds', async () => {
+	const { run } = harness({
+		entries: [ready(activity()), ready(activity({ startedAt: start + 60_000 }))],
+		store: memoryStore([{ startedAt: start + 789, sport: 'ride' }]).store
+	});
+	expect(await run({ source: { zip: new Blob() } })).toMatchObject(
+		ok({ duplicates: 1, imported: 1 })
+	);
 });

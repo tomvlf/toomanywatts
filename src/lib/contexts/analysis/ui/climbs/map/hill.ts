@@ -13,6 +13,7 @@ export function gradesOf(heights: ArrayLike<number>, lengthM: number): number[] 
 	);
 }
 
+/** Rounds to one decimal. */
 const tenth = (value: number) => Math.round(value * 10) / 10;
 
 /** The outline from the hill's lowest to its highest point, in a box with ground under it. */

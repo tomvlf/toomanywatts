@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Packs tracks and routes into a compact form for storage, and unpacks them. A packed ride takes a
+ * fraction of the room.
+ */
+
 import { decodePolyline, encodePolyline } from '$lib/formats/polyline';
 import { ok, type Result } from '$lib/shared-kernel/types';
 import type {
@@ -19,6 +24,7 @@ import { normalizeRouteRow, normalizeTrackRow } from '../../domain/services/norm
 const isEncodedTrack = (row: StoredTrack): row is TrackRow =>
 	'segments' in row && (row.segments.length === 0 || 'poly' in row.segments[0]);
 
+/** The same question for a route. */
 const isEncodedRoute = (row: StoredRoute): row is RouteRow =>
 	'segments' in row && (row.segments.length === 0 || 'poly' in row.segments[0]);
 

@@ -3,6 +3,7 @@ import { formatDate } from '$lib/shared-kernel/format';
 // Format a recordedAt timestamp as a human-readable "when" for the Recent list.
 // Today, yesterday, the weekday within six days, then the date.
 
+/** One day in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Start of the local day for a timestamp. */

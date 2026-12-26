@@ -62,6 +62,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			'analysis.morning',
 			'analysis.heatmapMaps',
 			'analysis.digests',
+			'analysis.wishes',
 			'coaching.plan',
 			'coaching.audit',
 			'devices.saved',
@@ -71,7 +72,8 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			migrationsStore,
 			'riding.sessions',
 			'riding.checkpoints',
-			'workouts.items'
+			'workouts.items',
+			'workouts.saved'
 		]);
 		const entries = await migrationLog(open).list();
 		expect(entries).toMatchObject({

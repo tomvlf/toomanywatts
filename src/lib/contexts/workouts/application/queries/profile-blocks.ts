@@ -3,7 +3,9 @@
 import type { EffortBlock } from '$lib/shared-kernel/effort';
 import type { WorkoutProfile } from '../../domain/services/profile';
 
+/** A workout ready to be drawn. */
 export type WorkoutDrawing = Readonly<{
+	/** The steps, each with its length and height. */
 	blocks: readonly EffortBlock[];
 	/** True when heights are a share of threshold, so a threshold line has a place. */
 	ofThreshold: boolean;
@@ -22,6 +24,7 @@ export function drawingOf(
 		.flatMap(({ fromValue, toValue }) => [fromValue, toValue])
 		.filter((value) => value !== null);
 	const threshold = axis === 'percent' ? 100 : axis === 'watts' && ftp ? ftp : null;
+	/** The height of a block, as a percentage of the threshold. */
 	const share = (value: number | null) => {
 		if (value === null) return 0;
 		if (threshold) return (value / threshold) * 100;

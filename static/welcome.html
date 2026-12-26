@@ -1,0 +1,467 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Too Many Watts: know what to ride today</title>
+		<meta
+			name="description"
+			content="A free training app for cycling and running. It plans your season, runs your smart trainer and shows how fit you are. No account, and your data stays on your device."
+		/>
+		<link rel="canonical" href="https://toomanywatts.eu/welcome" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Know what to ride today" />
+		<meta
+			property="og:description"
+			content="Too Many Watts plans your season, runs your smart trainer and shows how fit you are. Free, without an account."
+		/>
+		<meta property="og:url" content="https://toomanywatts.eu/welcome" />
+		<meta property="og:image" content="https://toomanywatts.eu/welcome-assets/share.jpg" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#ffd08a" />
+		<link rel="icon" href="icons/192.png" />
+		<link
+			rel="preload"
+			href="welcome-assets/figtree.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link rel="stylesheet" href="welcome-assets/welcome.css" />
+		<!-- Remembers that this page was seen, so the app's address opens the app from now on. -->
+		<script src="welcome-assets/seen.js"></script>
+	</head>
+	<body>
+		<a class="skip" href="#main">Skip to content</a>
+
+		<div class="hero">
+			<svg class="land" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+				<circle cx="830" cy="430" r="120" fill="#fff1d0" />
+				<path
+					fill="#f0955c"
+					d="M0 520C150 470 300 480 450 520S720 470 860 440s330 10 580 90v370H0z"
+				/>
+				<path fill="#dd7a50" d="M0 600c190-60 330-20 520 0s300-80 500-70 300 60 420 40v330H0z" />
+				<path fill="#c65f45" d="M0 660c240-50 420 30 640 10s330-80 520-60 190 40 280 30v260H0z" />
+				<path fill="#8a3b41" d="M0 740c210-40 390 20 600 20s360-70 540-60 220 30 300 20v180H0z" />
+				<path fill="#4c2238" d="M0 840c260-50 380 0 560 10s520-60 880-30v80H0z" />
+			</svg>
+			<header>
+				<a class="brand" href="#main"
+					><img src="icons/192.png" width="36" height="36" alt="" />Too Many Watts</a
+				>
+				<nav aria-label="On this page">
+					<a href="#what">What it does</a>
+					<a href="#compare">Compare</a>
+					<a href="#start">Get started</a>
+				</nav>
+				<a class="go small" href="./">Open the app</a>
+			</header>
+			<main id="main" class="pitch" tabindex="-1">
+				<div class="say">
+					<h1>Know what to ride today</h1>
+					<p>
+						Too Many Watts plans your season, runs your smart trainer and shows how fit you are.
+						Free, no account, and your data stays on your device.
+					</p>
+					<div class="acts">
+						<a class="go" href="./">Open the app</a>
+						<a class="go quiet" href="#start">Get started</a>
+					</div>
+				</div>
+				<div class="phones">
+					<img
+						class="phone back"
+						src="welcome-assets/ride-phone.webp"
+						width="640"
+						height="1313"
+						alt="A ride in the app: 177 of 177 watts, interval 2 of 6, 35 seconds left."
+					/>
+					<img
+						class="phone"
+						src="welcome-assets/home-phone.webp"
+						width="640"
+						height="1313"
+						alt="The app's home page: today a hard ride of 1 hour 15, the week, form and the goal."
+					/>
+				</div>
+			</main>
+		</div>
+
+		<section id="what" class="plan">
+			<div class="text">
+				<h2>A road to your goal</h2>
+				<p>
+					Pick a gran fondo, 100 km, a stage race, a half marathon or a marathon, and the days you
+					can train. You get every week up to that day, and the road changes when your training
+					does.
+				</p>
+				<p class="note">No goal yet? Choose “Get fitter”.</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="welcome-assets/coach-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="welcome-assets/coach-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="The coach page: a season drawn as a road uphill to a gran fondo in 73 days, with today's hard ride."
+				/>
+			</picture>
+		</section>
+
+		<section class="ride">
+			<div class="text">
+				<h2>It runs your trainer</h2>
+				<p>
+					Choose from over 3,400 workouts and your smart trainer follows each interval. Or ride a
+					GPX route or one of your own climbs, and feel the slope.
+				</p>
+				<p class="note">Heart rate straps, power meters and cadence sensors work too.</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="welcome-assets/ride-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					src="welcome-assets/ride-desk.webp"
+					width="1600"
+					height="1000"
+					loading="lazy"
+					alt="The ride screen: the workout wound round a dial, the target and your power in the middle, and the time left in large figures."
+				/>
+			</picture>
+		</section>
+
+		<section class="fit">
+			<div class="text">
+				<h2>Know how fit you are</h2>
+				<p>
+					Your fitness, your freshness and your power, in one picture and in plain words. Every
+					activity counts, also the ones you did before you came here.
+				</p>
+			</div>
+			<img
+				class="phone"
+				src="welcome-assets/athlete-phone.webp"
+				width="640"
+				height="1313"
+				loading="lazy"
+				alt="The athlete page: training well, tired and getting fitter, with an FTP of 255 watts."
+			/>
+		</section>
+
+		<section id="time-machine" class="time">
+			<div class="text">
+				<h2>The Time machine</h2>
+				<p>
+					Are you better than you were? Put today next to any day in your past: a year ago, last
+					month or the best day you ever had. It shows you the difference in four ways.
+				</p>
+			</div>
+			<ul class="ways">
+				<li>
+					<img
+						src="welcome-assets/time-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="Stronger now: seven of seven numbers are better than a year ago, such as FTP 255 against 232."
+					/>
+					<h3>Numbers</h3>
+					<p>Fitness, hours, FTP and best efforts, side by side.</p>
+				</li>
+				<li>
+					<img
+						src="welcome-assets/time-climbs-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="Mont Ventoux, 12:49 faster: two riders on the road to the top, today's ahead."
+					/>
+					<h3>Climbs</h3>
+					<p>You race yourself up Mont Ventoux. For runners: a race.</p>
+				</li>
+				<li>
+					<img
+						src="welcome-assets/time-how-long-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="463 watts for a sprint: 19 seconds longer than a year ago."
+					/>
+					<h3>How long</h3>
+					<p>Pick a power and see how much longer you hold it.</p>
+				</li>
+				<li>
+					<img
+						src="welcome-assets/time-bottles-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="Fitter now: today's bottle is much taller than the one of a year ago."
+					/>
+					<h3>Bottles</h3>
+					<p>A taller bottle is fitter, a fuller one is fresher.</p>
+				</li>
+			</ul>
+			<p class="credit">Climbs and How long are estimates from your own numbers.</p>
+		</section>
+
+		<section id="climbs" class="climbs">
+			<div class="text">
+				<h2>It finds your climbs</h2>
+				<p>
+					You don't have to mark anything. The app searches every ride with GPS and height for
+					climbs, also the rides you import, and times you on each one.
+				</p>
+				<dl>
+					<div>
+						<dt>Found</dt>
+						<dd>Any hill of 30 m up or more, at least 300 m long and 3% steep.</dd>
+					</div>
+					<div>
+						<dt>Named</dt>
+						<dd>
+							It knows 2,407 named climbs in nine countries, from the Oude Kwaremont to Mont
+							Ventoux. A hill it doesn't know gets its name from you.
+						</dd>
+					</div>
+					<div>
+						<dt>Compared</dt>
+						<dd>Ride it again and you see all your times, with your best one marked.</dd>
+					</div>
+				</dl>
+				<p class="credit">
+					Climb data ©
+					<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL);
+					<a href="https://github.com/cycletrip/european-climbs-dataset">CycleTrip</a>, CC BY 4.0.
+					Heights: Copernicus EU-DEM.
+				</p>
+			</div>
+			<div class="pair">
+				<img
+					class="phone"
+					src="welcome-assets/climbs-phone.webp"
+					width="640"
+					height="1313"
+					loading="lazy"
+					alt="The climbs page: 15 of 145 climbs in the Flemish Ardennes ridden, on a map and in a list with best times."
+				/>
+				<img
+					class="phone"
+					src="welcome-assets/climb-phone.webp"
+					width="640"
+					height="1313"
+					loading="lazy"
+					alt="Oude Kwaremont, 1.6 km at 4.1%: a best time of 4:55, and every earlier time with its date."
+				/>
+			</div>
+		</section>
+
+		<section id="heatmap" class="heat">
+			<div class="text">
+				<h2>Watch your map grow</h2>
+				<p>
+					Every ride and run lights up its roads on the heatmap, brighter the more often you go
+					there. Press play and the months go by, with each month's new roads in their own color.
+				</p>
+				<p class="note">Tap a road to see every time you were on it.</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="welcome-assets/heatmap-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="welcome-assets/heatmap-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="The heatmap in December 2026: 286 km of roads, 26 km of them new, with a bar for every month."
+				/>
+			</picture>
+		</section>
+
+		<section class="why">
+			<h2>Why ride with it</h2>
+			<dl>
+				<div>
+					<dt>Free</dt>
+					<dd>
+						No subscription, no ads. The code is
+						<a href="https://github.com/tomvlf/toomanywatts">open source</a>.
+					</dd>
+				</div>
+				<div>
+					<dt>Yours</dt>
+					<dd>Your rides are stored on your device. We can't see them.</dd>
+				</div>
+				<div>
+					<dt>Offline</dt>
+					<dd>After the first visit it works without internet, down in the basement too.</dd>
+				</div>
+				<div>
+					<dt>Explained</dt>
+					<dd>
+						<a href="https://github.com/tomvlf/toomanywatts/blob/main/docs/coach-evidence.md"
+							>Every coaching rule</a
+						>
+						is written down: from a study, a rule of thumb, or our own choice.
+					</dd>
+				</div>
+			</dl>
+		</section>
+
+		<section id="compare" class="compare">
+			<h2>Next to the others</h2>
+			<table>
+				<thead>
+					<tr>
+						<th scope="col">App</th>
+						<th scope="col">Price</th>
+						<th scope="col">Choose it for</th>
+						<th scope="col">What Too Many Watts does instead</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<th scope="row">Zwift</th>
+						<td data-label="Price">About $19.99 a month</td>
+						<td data-label="Choose it for">Virtual worlds, races and group rides</td>
+						<td data-label="Too Many Watts">No game: your target, your power and the time left</td>
+					</tr>
+					<tr>
+						<th scope="row">TrainerRoad</th>
+						<td data-label="Price">$21.99 a month or $209.99 a year</td>
+						<td data-label="Choose it for">Adaptive cycling plans in its own apps</td>
+						<td data-label="Too Many Watts">Plans for free, and for runners too</td>
+					</tr>
+					<tr>
+						<th scope="row">Strava</th>
+						<td data-label="Price">Free, or €10.99 a month or €69.99 a year</td>
+						<td data-label="Choose it for">Friends, clubs and segments</td>
+						<td data-label="Too Many Watts">
+							Fitness, a heatmap and a training plan without a subscription
+						</td>
+					</tr>
+					<tr>
+						<th scope="row">TrainingPeaks</th>
+						<td data-label="Price">Free, or $19.95 a month or $134.99 a year</td>
+						<td data-label="Choose it for">Training with a human coach</td>
+						<td data-label="Too Many Watts">Your plan is included, not sold apart</td>
+					</tr>
+					<tr>
+						<th scope="row">Intervals.icu</th>
+						<td data-label="Price">Free, or $4 a month as a supporter</td>
+						<td data-label="Choose it for">Deep analysis on all your devices</td>
+						<td data-label="Too Many Watts">Runs your trainer. Connect the two and use both</td>
+					</tr>
+				</tbody>
+			</table>
+			<p class="credit">
+				Prices from each app's own website on 26 December 2026; Zwift's from US press. They can
+				differ in your country. All names belong to their owners.
+			</p>
+			<div class="lacks">
+				<h3>What you won't find here</h3>
+				<ul>
+					<li>Virtual worlds, races or friends to follow</li>
+					<li>A direct link with Garmin</li>
+					<li>Many running workouts: there are 19</li>
+					<li>Trainers and sensors on an iPhone or iPad</li>
+				</ul>
+			</div>
+		</section>
+
+		<section id="start" class="start">
+			<svg class="land" viewBox="0 0 1440 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+				<path fill="#3a6cb9" d="M0 420l180-120 150 90 210-190 170 150 190-170 230 200 160-120 150 90v350H0z" />
+				<path fill="#234a86" d="M0 500l220-110 200 100 260-160 240 150 220-110 300 130v200H0z" />
+				<path fill="#1b3a6d" d="M0 560c300-60 500 20 760-20s460-60 680-10v170H0z" />
+			</svg>
+			<h2>Get started</h2>
+			<ol>
+				<li>
+					<h3>Open it</h3>
+					<p>In Chrome, Edge, Opera, Brave or Samsung Internet, on a computer or Android phone.</p>
+				</li>
+				<li>
+					<h3>Bring your rides</h3>
+					<p>A Strava export, FIT or GPX files, or connect Intervals.icu. Or start from zero.</p>
+				</li>
+				<li>
+					<h3>Pick a goal</h3>
+					<p>And the days you can train. Your plan is ready at once.</p>
+				</li>
+				<li>
+					<h3>Press Start</h3>
+					<p>Connect your trainer and ride. No trainer? Your phone records rides outside too.</p>
+				</li>
+			</ol>
+			<a class="go" href="./">Open the app</a>
+		</section>
+
+		<section class="ask">
+			<h2>Good to know</h2>
+			<div>
+				<details>
+					<summary>Which trainers work?</summary>
+					<p>
+						Smart trainers and treadmills that speak Bluetooth FTMS, and Tacx trainers that speak
+						FE-C over Bluetooth. ANT+ does not work.
+					</p>
+				</details>
+				<details>
+					<summary>Does it work on an iPhone?</summary>
+					<p>
+						Not with a trainer or sensors: Safari cannot reach Bluetooth devices. Use a computer or
+						an Android phone for that.
+					</p>
+				</details>
+				<details>
+					<summary>Where is my data?</summary>
+					<p>
+						In your browser, on your device. If you clear the browser's data, your rides are gone,
+						so make a backup now and then: one file, in Settings. A new device starts empty until
+						you restore that file. More in the <a href="privacy">privacy notice</a>.
+					</p>
+				</details>
+				<details>
+					<summary>Is there AI in it?</summary>
+					<p>
+						The coach is not AI: it follows fixed rules. There is a chat you can turn on with your
+						own Mistral key. Your question and the training data it needs then go to Mistral, and it
+						says what it used.
+					</p>
+				</details>
+				<details>
+					<summary>Is it medical advice?</summary>
+					<p>No. If you are ill, injured or unsure, ask a doctor before you train.</p>
+				</details>
+			</div>
+		</section>
+
+		<footer>
+			<p>The screens show sample data.</p>
+			<nav aria-label="More">
+				<a href="privacy">Privacy</a>
+				<a href="https://github.com/tomvlf/toomanywatts">Source code</a>
+				<a href="https://github.com/tomvlf/toomanywatts/issues">Report a problem</a>
+			</nav>
+		</footer>
+	</body>
+</html>

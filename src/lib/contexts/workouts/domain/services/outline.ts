@@ -17,14 +17,20 @@ export type OutlineBlock = Readonly<{
 	zone: Zone;
 }>;
 
+/** One step, read from the text. */
 type ParsedStep = Readonly<{
+	/** How long, in seconds. */
 	seconds: number;
+	/** % of threshold at the start. */
 	from: number;
+	/** % of threshold at the end. */
 	to: number;
 }>;
 
+/** A step, or a group that repeats. */
 type ParsedNode = ParsedStep | Readonly<{ count: number; children: ParsedNode[] }>;
 
+/** Whether this is a repeated group. */
 const isSet = (node: ParsedNode): node is { count: number; children: ParsedNode[] } =>
 	'count' in node;
 

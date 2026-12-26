@@ -19,29 +19,18 @@ section for the feature you are changing.
   30 m hill above the floor on one ride and below it on the next. It counts as an ascent
   once its group holds a climb that is not faint; `measuredClimbs` hides it until then, and
   every projection reads climbs through that filter.
-  A candidate matches a previously seen segment only when it covers at least
-  90% of it within 30 m, so crossings and partial overlaps never match. Unmatched spans
-  of at least 300 m register as new segments; each segment keeps one ride entry per
-  saved track (idempotent under re-analysis), and a ridden span longer than 1.25x the
-  segment counts as ridden but carries no time, because it was not a completion of it.
   Point-to-path distance is a local tangent plane at the leg start: only longitude is
   scaled by cos(latitude). Before December 2026 latitude was scaled too, so north-south
   offsets were under-measured (30 m read as ~19 m at 51°N) and matching was looser than
-  30 m. ANALYSIS_VERSION was deliberately not raised for that fix: the version is
-  global (it would rerun every performance job too), and a terrain rerun only adds
-  rides, so it would keep the too-loose ride entries and register the same spans as
-  new segments beside them. Instead `analysis-008` (v20) rebuilds the ledger: it clears
-  the segments and drops the terrain jobs, so the next reconciliation queues every track
-  again and the queue reruns them in start order, so the rebuilt ledger equals the one
-  a fresh analysis builds. Until those jobs finish the ledger is partial. A backup or snapshot taken
-  before v20 restores its loose ledger with done jobs: neither carries a schema marker
-  the restore could use to rebuild.
+  30 m.
 - Activity summary: performance analysis also stores `Recording.summary` (distance,
   moving time, ascent, average speed, HR and power, work) beside the performance, so the
   activity list never reads samples. Readings are time-weighted, never bridged across a
   gap over 5 s (10 s in a file that records less than once a second); distance, moving time and ascent come from the linked GPS track when it
   covered any, else from speed and grade. On a track, steps under 0.5 m/s are no moving
-  time and only rises of 2 m or more count as ascent. Unmeasured values stay null. PERFORMANCE_VERSION
+  time and only rises of 2 m or more count as ascent, 10 m or more when the phone recorded
+  the track (its fixes carry an accuracy). Every list, total and coach query counts the
+  moving time as training time, and the whole duration only when no movement was measured. Unmeasured values stay null. PERFORMANCE_VERSION
   reruns only performance jobs for it, so terrain is not analyzed again.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
@@ -49,7 +38,7 @@ section for the feature you are changing.
   from an older ANALYSIS_VERSION run again), then runs pending jobs strictly one at a
   time, performance before terrain, yielding between jobs. Terrain runs in track start
   order (primary keys read from the track identity index, undated tracks last), because
-  the first track to ride a span registers it as a segment. It holds during a ride
+  a climb joins the groups of earlier rides. It holds during a ride
   (RideStarted to RideEnded) and an import (ImportStarted to ImportFinished). A failed
   job keeps its reason and retries on later runs up to 3 attempts, then stays failed
   until the athlete retries. Triggers: app idle after start, TrackSaved, SessionSaved,
@@ -57,10 +46,7 @@ section for the feature you are changing.
   changed date on unless they carry session thresholds). Settings can recalculate on request
   (RecalculateAnalysis): every performance job, every terrain job, or both run again
   from fresh attempts, and the heatmaps can be dropped (rebuilt in the background).
-  For terrain the queue holds, waits for the running job and only then clears the
-  segment ledger, so every track registers and matches segments again in start order
-  and no job finishing late writes into the emptied ledger; until the rerun ends the
-  ledger is partial. Recordings and tracks themselves are never changed. A cockpit save is analyzed
+  The queue holds and waits for the running job first. Recordings and tracks themselves are never changed. A cockpit save is analyzed
   while saving and carries a current analysis marker; on SessionSaved the queue adopts
   it as done, so only its track runs. Coaching is rechecked once per run, and only when
   recordings changed. Pages read stored results only: lists, load and history from
@@ -68,11 +54,11 @@ section for the feature you are changing.
   own window (`fullBetween`). Only the CSV export reads every stored climb path. A backlog stays cheap per job:
   the performance and terrain workers are each kept across consecutive jobs and closed
   after 15 s idle (a crash closes them; the next job starts a new one). The terrain
-  worker holds the known segments (geometry only): before each job only segment IDs are
-  read and only unseen segments cross, in chunks of 50, so a job never re-reads or
+  worker holds the known climbs (path, gain and group only): before each job only climb IDs are
+  read and only unseen climbs cross, in chunks of 50, so a job never re-reads or
   re-copies the whole history; a new worker gets the full set once. Matching indexes the
-  track on a grid so each segment point checks only nearby legs, and drops a segment as
-  soon as it can no longer reach 90% coverage, with results identical to a full scan.
+  path on a grid so each point checks only nearby legs, and drops a candidate as
+  soon as it can no longer reach the asked coverage, with results identical to a full scan.
 - Recording rows are summaries: per-second samples live in `analysis.samples`, written
   with the recording in one transaction, so listing recordings (Progress, Coaching,
   import duplicate checks) never loads samples. Only analysis reads them, through
@@ -91,10 +77,9 @@ section for the feature you are changing.
   effect, or null. The simulated trainer uses it plus a stated 9 kg bike for road speed;
   without a weight, simulated speed stays null. Weight never changes load.
   `RecordPastWeights` adds weights of earlier days from a connected service in one transaction:
-  a day with a weight keeps it, and PastWeightsRecorded replaces ThresholdsChanged, so nothing
+  a day with a weight keeps it, and WeightsChanged replaces ThresholdsChanged, so nothing
   is analyzed again.
-- Climbs are counted by their own path, never by a segment: a segment is a whole
-  uninterrupted span (usually a whole ride), so it says nothing about a hill on it.
+- Climbs are counted by their own path, never by the ridden route they lie on.
   Each new climb joins all stored or earlier same-ride groups it matches: the shorter
   path, resampled every 20 m, must lie at least 80% covered inside the longer one within
   30 m, and the longer path must also reach 80% (the mutual rule). When the two share an
@@ -113,18 +98,17 @@ section for the feature you are changing.
   (hill repeats in one ride each count) and the best time is the fastest ascent's own
   first-to-last-fix time, among ascents at least 80% as long as the representative one, so
   joining partway up is no record; the activity page compares times by the same share.
-  Before December 2026 climbs carried their ride's segment
-  link, so every climb on an often-ridden route showed that route's ride count;
-  `analysis-009` (v21) clears climbs, segments and terrain jobs so all tracks rerun,
+  Before December 2026 climbs carried the link of their whole ride, so every climb on an
+  often-ridden route showed that route's ride count; `analysis-009` (v21) made all tracks rerun,
   and `analysis-016` (v33) does so again for the rules above.
   Grouping runs in the terrain worker, which holds the stored climbs (ID, track, group,
-  path, gain) prepared once, synced by key like the segments; the analyzed track's own climbs
+  path, gain) prepared once, synced by key; the analyzed track's own climbs
   are forgotten after its job so its new rows are sent again. The main thread never
   reads every climb per job: a first version did, and cost 18-80 ms per ride on a
   desktop CPU with 300-3,000 stored climbs, freezing phones during the rebuild.
 - AnalyzeTrackTerrain runs as the terrain job of a saved track (a track still being
-  recorded waits), replacing that track's climb rows and extending the segment ledger;
-  stored results back the read-only climb, segment, history and CSV projections
+  recorded waits), replacing that track's climb rows;
+  stored results back the read-only climb, history and CSV projections
   exposed to the pages, AI and Coaching alike. Its idempotence keeps a rerun from ever
   double-counting a ride.
 - Climb pages consume read-only projections only: `GetClimbs` lists one entry per climb group, filtered and sorted (a
@@ -144,6 +128,8 @@ section for the feature you are changing.
   `GetClimbTimes` lists the times up one climb with the activity of each, late joins marked and never the best.
   `GetClimbHeights` reads the heights of one ascent from its own track; `GetClimbGround` gives the land.
   Without the catalog files (first visit offline) the athlete's own climbs still show, with the reason.
+  `WishForClimb` keeps "Want to ride": one row per catalog climb in the backed-up store `analysis.wishes`
+  (`analysis-019`, v37). A wish stays when the climb is ridden or leaves the catalog, and then no longer shows.
 - The atlas files are static and same-origin: `scripts/build-climb-catalog.mjs` (`npm run climbs:index`) writes
   `static/climbs/map-*.json.gz` and `ground-*.json.gz`, named by `manifest.json`; the format is
   `src/lib/formats/climb-map.ts`, unpacked in `climb-atlas.codec.worker.ts`. `data/climb-heights.json` holds hill
@@ -338,8 +324,8 @@ section for the feature you are changing.
 - Plan generation reads a per-sport, per-load-method training-history snapshot:
   dated today, weekly-averaged minutes and TSS over the four weeks ending today
   (no activity in them is zero, rest), the longest session of the 30 days ending today, the
-  newest entered FTP, the threshold pace in effect on that date (Athlete
-  history first, else the newest session-typed pace; `thresholdPaceSource`
+  FTP and the threshold pace in effect on that date (Athlete
+  history first, else the newest one a saved activity carried; `thresholdPaceSource`
   says entered, estimated or session) and an explicit sufficiency assessment
   (positive recent volume plus a usable calibration for that method: an FTP for
   powerTSS, a threshold pace for rTSS, which also sets `calibrated`). A cycling
@@ -482,13 +468,19 @@ section for the feature you are changing.
   that date is never replaced, other values and their origins on the date stay, and
   ThresholdsChanged rescores from that date. PERFORMANCE_VERSION 3 stores the HR curve and
   power stretches, 4 the speed stretches.
-- The threshold overview (`readThresholdOverview`, the Athlete stats strip) also carries
+- The threshold overview (`readThresholdOverview`, the Athlete page "Your body") also carries
   `hrSuggestion`: heart rate at FTP or at threshold pace when it can be read, otherwise
   the best-20 estimate, compared with the saved threshold HR as higher, lower or similar
   (within 2%), never as stronger or weaker. "Use" only fills the form's heart rate field,
   keeping that date's other values; nothing is saved until the athlete saves. Coach links
   to Athlete for each planned sport whose FTP, pace or heart rate estimate differs from
   the saved value by more than 2%.
+- Your body (`/athlete`) reads the day's all-sports form (`readCombinedForm`) for its words,
+  the measured heart limits (`readHeartLimits`: the median of the newest 60 morning readings,
+  null under 7; the second highest peak up to 220, simulated activities excluded; both hidden
+  when they contradict) and the figure choice (`BodyChoiceStore`, localStorage
+  `tmw.athlete.body`, `woman` or `man`, outside backups, cleared by the local erase). Its three
+  labels open the threshold sheet; its zones table is `readCurrentZones`.
 - Morning readings (`RecordMorningReadings`, store `analysis.morning`, migration
   analysis-014, v29): one reading per local day from a connected service (Intervals.icu),
   with resting HR (30-120), HRV as rMSSD ms (5-300), sleep seconds (0-86 400) and the
@@ -519,4 +511,7 @@ section for the feature you are changing.
   `--`. `domain/compare.ts` reads the curve: how long an output is held, and the time for a
   distance at the hardest even effort. Rides go through the shared road model and need a
   weight; the four climbs take length and gain from the catalogue, checked by a test. Hours a
-  week need all 28 days in the history and a duration on each activity.
+  week need all 28 days in the history and a duration on each activity. The page is "Sunny side"
+  (prototype 1 of `docs/prototypes/time-machine/`): four tabs — Numbers, Climbs or Races,
+  How long and Bottles — with words instead of a score; the Bottles tab reads `loadOn`, the
+  day's all-sports fitness and form.

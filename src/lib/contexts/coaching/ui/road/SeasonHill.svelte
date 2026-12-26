@@ -5,6 +5,7 @@
 	import { paint } from '$lib/ui/poster/shapes';
 	import { tone } from '../posters/poster';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import SportGlyph from '../SportGlyph.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 
@@ -14,31 +15,49 @@
 	 */
 	let {
 		art,
+		sport,
 		weeks,
 		current,
 		goalAsks,
 		me
 	}: {
+		/** The poster of the goal. */
 		art: PosterId;
+		/** Whose icon rides the hill. */
+		sport: string;
+		/** The weeks of the plan. */
 		weeks: readonly RoadWeek[];
+		/** The week with today in it; null before the start and after the end. */
 		current: number | null;
+		/** The minutes a week the goal asks for; null when unknown. */
 		goalAsks: number | null;
 		/** Point index of the rider (0 to POINTS-1). */
 		me: number;
 	} = $props();
 
+	/** The picture on the page. */
 	let host: HTMLDivElement;
+	/** Its width, in pixels. */
 	let w = $state(0);
+	/** Its height, in pixels. */
 	let h = $state(0);
 
+	/** The landscape of the goal. */
 	const world = $derived(WORLDS[art]);
+	/** The planned minutes of each week. */
 	const minutes = $derived(weeks.map((wk) => wk.minutes));
+	/** The minutes a week at the top of the hill. */
 	const top = $derived(Math.max(goalAsks ?? 0, ...minutes, 300));
+	/** The height at each point. */
 	const heights = $derived(outline(minutes, top));
 
+	/** True once the size is known. */
 	const ready = $derived(w > 0 && h > 0);
+	/** The empty space at both sides, in pixels. */
 	const pad = $derived(Math.max(22, w * 0.035));
+	/** Where the hill stands in the picture. */
 	const place = $derived(ridge(heights, w, h, 0, 0, pad));
+	/** The size of the landscape. */
 	const view = $derived({
 		w,
 		h,
@@ -51,6 +70,7 @@
 		current !== null ? Math.round(((current + 1) / (weeks.length + 1)) * (POINTS - 1)) : 0
 	);
 
+	/** The line of the road between two points. */
 	const track = (from: number, to: number) => {
 		let d = '';
 		for (let i = from; i <= to; i++) {
@@ -59,9 +79,12 @@
 		return d;
 	};
 
+	/** The color of the road. */
 	const stroke = $derived(paint(world.road));
+	/** How thick the road is, in pixels. */
 	const thick = $derived(world.dashes ? 11 : 7);
 
+	/** The parts of the season, with the place of their names. */
 	const phases = $derived(
 		phaseSpans(weeks).map((span) => ({
 			...span,
@@ -71,9 +94,12 @@
 		}))
 	);
 
+	/** The drawing at the goal. */
 	const finish = $derived(finishShapes(world, place.x(POINTS - 1), place.ys[POINTS - 1]!));
 
+	/** Where the rider is, from the left. */
 	const riderX = $derived(place.x(me));
+	/** Where the rider is, from the top. */
 	const riderY = $derived(place.ys[me]!);
 </script>
 
@@ -115,18 +141,14 @@
 			{/if}
 			<Shapes shapes={finish} />
 			<g transform="translate({riderX} {riderY - 15})">
-				<circle r="17" fill="var(--poster-paper)" stroke={paint(`ground-3`)} stroke-width="3" />
-				<g
-					transform="translate(-11 -12) scale(.92)"
-					fill="none"
-					stroke="var(--poster-ink)"
-					stroke-width="2.2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<circle cx="5.5" cy="16.5" r="3.5" />
-					<circle cx="18.5" cy="16.5" r="3.5" />
-					<path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5h-6.5M14 6h2.5L15 9" />
+				<circle
+					r="17"
+					fill="var(--poster-paper)"
+					stroke={paint(tone(art, 'ground-3'))}
+					stroke-width="3"
+				/>
+				<g transform="translate(-11 -12)" color="var(--poster-ink)">
+					<SportGlyph {sport} size={22} />
 				</g>
 			</g>
 		</svg>

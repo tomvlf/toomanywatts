@@ -14,29 +14,41 @@
 		points,
 		bins
 	}: {
+		/** The points: power and heart rate at the same moment. */
 		points: readonly PowerHrPoint[];
+		/** How many seconds one point stands for. */
 		pointSeconds: number;
+		/** The heart rate at each level of power, for both halves. */
 		bins: readonly DistributionBin[];
 	} = $props();
 
+	/** The height of the chart, in pixels. */
 	const HEIGHT = 260;
+	/** The room around the chart, in pixels. */
 	const PAD = { left: 44, right: 12, top: 10, bottom: 30 };
+	/** The drawing on the page. */
 	let canvas = $state<HTMLCanvasElement>();
+	/** The names of the colors in the app's style. */
 	const tokens = {
 		grid: '--color-border',
 		ink: '--color-chart-ink',
 		early: '--color-series-1',
 		late: '--color-series-5'
 	} as const;
+	/** The colors, read from the page. */
 	let palette: Record<keyof typeof tokens, string> | undefined;
 
+	/** The levels of power with a heart rate. */
 	const rows = $derived(bins.filter((bin) => bin.hrEarly !== null || bin.hrLate !== null));
+	/** A heart rate as text; "--" when unknown. */
 	const round = (value: number | null) => (value === null ? '--' : `${Math.round(value)} bpm`);
+	/** How much the heart rate changed, as text. */
 	const difference = (bin: DistributionBin) =>
 		bin.hrEarly === null || bin.hrLate === null
 			? '--'
 			: `${bin.hrLate >= bin.hrEarly ? '+' : ''}${Math.round(bin.hrLate - bin.hrEarly)} bpm`;
 
+	/** Draws the chart. */
 	function draw() {
 		if (!canvas || !palette || !points.length) return;
 		const width = Math.max(280, canvas.getBoundingClientRect().width);
@@ -62,7 +74,9 @@
 		}
 		const plotW = width - PAD.left - PAD.right;
 		const plotH = HEIGHT - PAD.top - PAD.bottom;
+		/** The place from left to right for a power. */
 		const toX = (power: number) => PAD.left + (power / maxPower) * plotW;
+		/** The place from top to bottom for a heart rate. */
 		const toY = (hr: number) => PAD.top + ((maxHr - hr) / (maxHr - minHr)) * plotH;
 		context.strokeStyle = palette.grid;
 		context.lineWidth = 1;

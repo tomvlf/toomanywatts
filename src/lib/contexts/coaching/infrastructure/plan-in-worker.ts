@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes a plan in the background, so the screen does not freeze.
+ */
+
 import { err } from '$lib/shared-kernel/types';
 import type { buildSeasonPlan } from '../domain/services/season-planner';
 import type { SeasonPlanRequest } from './workers/season-planner.worker';

@@ -21,31 +21,44 @@
 		route = null,
 		land = null
 	}: {
+		/** Where a tap goes. */
 		href: string;
+		/** The day, in words. */
 		when: string;
 		/** Its distance or time. */
 		size: string;
+		/** The sport. */
 		sport: SportId;
+		/** The name of the sport. */
 		sportLabel: string;
 		/** Undefined while it is being read, null when there is none. */
 		route?: Readonly<{ series: SheetSeries; plane: RoutePlane }> | null | undefined;
+		/** The land around the route; null when there is none. */
 		land?: Land | null;
 	} = $props();
 
+	/** The room around the route, in pixels. */
 	const PAD = { l: 22, r: 22, t: 12, b: 24 };
+	/** The part of the page that holds the drawings. */
 	let host = $state<HTMLElement>();
+	/** The drawing of the land. */
 	let ground = $state<HTMLCanvasElement>();
+	/** The drawing of the route. */
 	let track = $state<HTMLCanvasElement>();
+	/** The width, in pixels. */
 	let width = $state(0);
+	/** The height, in pixels. */
 	let height = $state(0);
 	/** Raised when the scheme changes: a canvas does not follow CSS by itself. */
 	let look = $state(0);
 	$effect(() => onColorSchemeChange(() => look++));
 
+	/** Where the route goes in the drawing. */
 	const placement = $derived(
 		route && width && height ? placeRoute(route.plane, width, height, PAD) : null
 	);
 
+	/** Makes a drawing sharp on this screen. */
 	function prepare(target: HTMLCanvasElement) {
 		const density = Math.min(2, devicePixelRatio || 1);
 		target.width = Math.round(width * density);

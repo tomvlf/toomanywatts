@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Runs in the background and finds the activities on a road.
+ */
+
 import { decodePolyline } from '$lib/formats/polyline';
 import { ok } from '$lib/shared-kernel/types';
 import { createRoadIndex, type RoadsMessage } from '../../domain/terrain/roads-nearby';
@@ -9,6 +13,7 @@ import { createRoadIndex, type RoadsMessage } from '../../domain/terrain/roads-n
  */
 const index = createRoadIndex();
 
+/** The lines of a track as points; null when a line is damaged. */
 function decode(segments: readonly string[]): number[][] | null {
 	const lines: number[][] = [];
 	for (const segment of segments) {

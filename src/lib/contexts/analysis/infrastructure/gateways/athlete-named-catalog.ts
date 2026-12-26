@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adds the climbs the athlete named to the list of known climbs.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	AthleteClimbRepository,
@@ -24,6 +28,7 @@ export function withAthleteClimbs(
 		Readonly<{ from: AthleteNamedClimb; entry: NamedClimbCatalogEntry }>
 	>();
 
+	/** The climbs the athlete named, in the form of the catalog. */
 	async function athleteEntries(): Promise<Result<NamedClimbCatalogEntry[]>> {
 		let rows: AthleteNamedClimb[];
 		try {
@@ -51,6 +56,7 @@ export function withAthleteClimbs(
 	}
 
 	return {
+		/** The catalog climbs near a track, plus all climbs the athlete named. */
 		async forTrack(box) {
 			const [shipped, own] = await Promise.all([catalog.forTrack(box), athleteEntries()]);
 			if (!shipped.ok) return shipped;
@@ -58,6 +64,7 @@ export function withAthleteClimbs(
 			// All of them: they are few, and the matcher's own prefilter widens boxes by its radius.
 			return ok([...shipped.value, ...own.value]);
 		},
+		/** The whole catalog, plus the climbs the athlete named. */
 		async list() {
 			const [shipped, own] = await Promise.all([catalog.list(), athleteEntries()]);
 			if (!shipped.ok) return shipped;

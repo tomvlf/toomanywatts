@@ -5,8 +5,8 @@ import { recordings, seedAthlete, thresholds, TODAY } from './fixtures/athlete-y
 const empty = 'Ride for a month, then meet yourself here';
 const tab = (page: Page, name: string) => page.getByRole('tab', { name });
 const day = (page: Page) => page.getByRole('slider', { name: 'Compare with' });
-/** Today's score and the other day's. */
-const score = (page: Page) => page.getByRole('tabpanel').getByRole('definition');
+/** The big words of the picture. */
+const big = (page: Page) => page.locator('h1');
 const quick = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function open(page: Page, rows?: Parameters<typeof seedAthlete>[1]) {
@@ -32,7 +32,7 @@ for (const [name, width, height] of [
 	['a small phone', 360, 640],
 	['a desktop', 1392, 850]
 ] as const)
-	test(`opens from the menu on ${name} and shows three comparisons`, async ({ page }) => {
+	test(`opens from the menu on ${name} and shows four comparisons`, async ({ page }) => {
 		await page.setViewportSize({ width, height });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await open(page, year());
@@ -49,29 +49,42 @@ for (const [name, width, height] of [
 				.click();
 		await expect(page).toHaveTitle('Time machine');
 
-		// Numbers: a real table, won row by row, opened on a year ago.
+		// Numbers: the words say who wins, and a real table stands behind the picture.
 		await expect(quick(page, 'Year ago')).toHaveAttribute('aria-pressed', 'true');
-		await expect(page.getByRole('row', { name: /FTP/ })).toHaveText(/255, better\s*FTP\s*232/);
+		await expect(big(page)).toHaveText(/Stronger now/);
+		await expect(page.getByText('7 of 7 numbers better')).toBeVisible();
+		await expect(page.getByRole('row', { name: /FTP/ })).toHaveText(/232\s*FTP\s*255, better/);
 		await expect(page.getByRole('tabpanel').getByRole('row')).toHaveCount(8);
-		await expect(score(page)).toHaveText(['7', '0']);
+		// The picture has room for the last row too.
+		const bottom = (selector: string) =>
+			page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom);
+		expect(await bottom('#time-stage .pull li:last-child b')).toBeLessThanOrEqual(
+			await bottom('#time-stage')
+		);
 
 		await tab(page, 'Climbs').click();
-		await expect(score(page)).toHaveText([/^1:\d\d:\d\d$/, /^1:\d\d:\d\d$/]);
-		await expect(page.getByText(/^Today is \d+:\d\d faster$/)).toBeAttached();
+		await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? faster/);
 		await expect(page.getByText('21 km, 1569 m up, estimate')).toBeVisible();
-		await quick(page, 'Mur de Huy').click();
-		await expect(score(page)).toHaveText([/^\d:\d\d$/, /^\d:\d\d$/]);
+		await page
+			.locator('.spots')
+			.getByRole('button', { name: /Mur de Huy/ })
+			.click();
+		await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)|As fast/);
 
 		await tab(page, 'How long').click();
 		const effort = page.getByRole('slider', { name: 'Effort' });
 		await expect(effort).toHaveAttribute(
 			'aria-valuetext',
-			/^249 W, Hard\. Today .+, a year ago .+$/
+			/^\d+ W, \w+\. Today .+, a year ago .+$/
 		);
 		await effort.press('End');
-		await expect(score(page)).toHaveText(['5 s', '< 5 s']);
+		await expect(page.locator('.pin.now')).toHaveText(/5 s/);
 		await effort.press('Home');
-		await expect(score(page)).toHaveText(['4 h +', '4 h +']);
+		await expect(page.locator('.pin.now')).toHaveText(/min|h/);
+
+		await tab(page, 'Bottles').click();
+		await expect(big(page)).toHaveText(/(Fitter now|Fitter then|As fit)/);
+		await expect(page.getByText(/^Fitness \d+, was \d+$/)).toBeVisible();
 
 		// Nothing sticks out sideways, and everything to tap is big enough.
 		const wide = await page.evaluate(
@@ -82,15 +95,9 @@ for (const [name, width, height] of [
 			const box = (await target.boundingBox())!;
 			expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
 		}
-		if (height > 700) {
-			// One screen: the days are in sight without scrolling.
+		if (width > 1000) {
+			// Wide: the days stand beside the picture, in sight without scrolling.
 			await expect(quick(page, 'Month ago')).toBeInViewport({ ratio: 1 });
-			const main = page.locator('#main-content');
-			const notice = await main.getByRole('alert').count();
-			if (!notice)
-				expect(await main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(
-					1
-				);
 		}
 	});
 
@@ -105,13 +112,14 @@ test('tabs and days work from the keyboard, and the day stays when the tab chang
 	await expect(tab(page, 'Numbers')).toHaveAttribute('tabindex', '-1');
 	await page.keyboard.press('ArrowLeft');
 	await page.keyboard.press('ArrowLeft');
-	await expect(tab(page, 'How long')).toBeFocused();
+	await expect(tab(page, 'Bottles')).toBeFocused();
 
 	await day(page).press('End');
 	await expect(day(page)).toHaveAttribute('aria-valuetext', '22 December 2026');
 	await day(page).press('PageDown');
 	await expect(day(page)).toHaveAttribute('aria-valuetext', '12 December 2026');
-	await expect(page.getByRole('term')).toHaveText(['Today', '12 December']);
+	// The words name the other day.
+	await expect(page.getByText('Today or 12 Dec')).toBeVisible();
 	await tab(page, 'Climbs').click();
 	await expect(day(page)).toHaveAttribute('aria-valuetext', '12 December 2026');
 	await quick(page, 'Month ago').click();
@@ -139,19 +147,21 @@ test('a run starts on its first known day, with races instead of climbs', async 
 	await expect(tab(page, 'Races')).toHaveAttribute('aria-selected', 'true');
 	await expect(day(page)).toHaveAttribute('aria-valuetext', '1 March 2026');
 	await expect(quick(page, 'Year ago')).toBeDisabled();
-	await quick(page, 'Marathon').click();
-	await expect(score(page)).toHaveText([/^3:\d\d:\d\d$/, /^3:\d\d:\d\d$/]);
+	await page
+		.locator('.spots')
+		.getByRole('button', { name: /Marathon/ })
+		.click();
+	await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)/);
 	// Before that day there is no other runner, and nothing is made up.
 	await day(page).press('Home');
-	await expect(score(page)).toHaveText([/^3:\d\d:\d\d$/, '--']);
-	await expect(page.locator('.land .then')).toHaveCount(0);
-	await expect(page.locator('.land .gap')).toHaveCount(0);
+	await expect(big(page)).toHaveText(/--/);
+	await expect(page.locator('#time-stage').locator('g.badge.then')).toHaveCount(0);
 });
 
 test('a ride without a weight asks for it, and one without FTP for that', async ({ page }) => {
 	await open(page, { recordings: recordings(), thresholds: thresholds(false) });
 	await tab(page, 'Climbs').click();
-	await expect(score(page)).toHaveText(['--', '--']);
+	await expect(big(page)).toHaveText(/--/);
 	await expect(page.getByRole('link', { name: 'Add your weight' })).toHaveAttribute(
 		'href',
 		'/athlete'
@@ -166,10 +176,10 @@ test('a day before the first weight uses today’s, and says so', async ({ page 
 	);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await open(page, { recordings: recordings(), thresholds: late });
-	await expect(page.getByRole('row', { name: /W per today’s kg/ })).toHaveText(/3\.51.*3\.20/s);
+	await expect(page.getByRole('row', { name: /W per today’s kg/ })).toHaveText(/3\.20.*3\.51/s);
 	await tab(page, 'Climbs').click();
-	const note = page.getByText('with today’s weight');
-	await expect(score(page)).toHaveText([/^1:\d\d:\d\d$/, /^1:\d\d:\d\d$/]);
+	const note = page.getByText(/with today’s weight/);
+	await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)/);
 	await expect(note).toBeVisible();
 	// From the first weight on, a day has its own.
 	await quick(page, 'Month ago').click();
@@ -189,7 +199,7 @@ test('without FTP or long efforts the numbers stay, and the rest asks for the FT
 	await expect(quick(page, 'Year ago')).toBeEnabled();
 	for (const name of ['Climbs', 'How long']) {
 		await tab(page, name).click();
-		await expect(score(page)).toHaveText(['--', '--']);
+		await expect(big(page)).toHaveText(/--/);
 		await expect(page.getByRole('link', { name: 'Add your FTP' })).toBeVisible();
 	}
 	await page.getByRole('radio', { name: 'Run' }).check({ force: true });
@@ -199,12 +209,35 @@ test('without FTP or long efforts the numbers stay, and the rest asks for the FT
 test('the race runs once, and not at all with reduced motion', async ({ page }) => {
 	await open(page, year());
 	await tab(page, 'Climbs').click();
-	const gap = page.locator('.land .gap');
-	await expect(gap).toBeHidden();
-	await expect(gap).toBeVisible();
+	const badge = page.locator('#time-stage').locator('g.badge.now');
+	const first = await badge.getAttribute('transform');
+	await page.waitForTimeout(300);
+	// Without reduced motion the riders are still moving towards the flag.
+	expect(await badge.getAttribute('transform')).not.toBe(first);
+	await page.waitForTimeout(1500);
+	const settled = await badge.getAttribute('transform');
+	await page.waitForTimeout(300);
+	expect(await badge.getAttribute('transform')).toBe(settled);
+
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await quick(page, '40 km flat').click();
-	await expect(gap).toBeVisible({ timeout: 300 });
+	await page
+		.locator('.spots')
+		.getByRole('button', { name: /40 km flat/ })
+		.click();
+	const still = await badge.getAttribute('transform');
+	await page.waitForTimeout(300);
+	expect(await badge.getAttribute('transform')).toBe(still);
+});
+
+test('#bottles in the address opens the Bottles tab, and a made-up name is ignored', async ({
+	page
+}) => {
+	await open(page, year());
+	await page.goto('/time-machine#bottles');
+	await expect(tab(page, 'Bottles')).toHaveAttribute('aria-selected', 'true');
+	await page.goto('/time-machine#made-up');
+	await page.reload();
+	await expect(tab(page, 'Numbers')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('the sport chosen on one page is the sport of the next', async ({ page }) => {

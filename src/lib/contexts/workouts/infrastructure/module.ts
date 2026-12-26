@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells the app that this part exists.
+ */
+
 import type { Container } from '$lib/composition';
 import type { WorkoutLibrary, WorkoutRepository } from '../domain/ports';
 import { httpWorkoutLibrary } from './gateways/workout-library.http';

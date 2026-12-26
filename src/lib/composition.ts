@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The switchboard of the app. Pages ask here for the part they need, and get it already connected
+ * to storage, workers and devices.
+ */
+
 import { onUpgradeBlocked } from './contexts/persistence/infrastructure/db';
 import { recordStore } from './contexts/persistence/infrastructure/database';
 import { CheckLocation } from './contexts/outdoor/application/use-cases/CheckLocation';

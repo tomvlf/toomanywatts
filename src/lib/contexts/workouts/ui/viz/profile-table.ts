@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lets the keyboard move along the picture of a workout.
+ */
+
 import type { WorkoutProfileDto } from '../../application/queries/workout-profile';
 
 /**

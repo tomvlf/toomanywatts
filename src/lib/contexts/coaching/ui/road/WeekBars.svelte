@@ -12,12 +12,15 @@
 		top,
 		label
 	}: {
+		/** The week to show. */
 		week: WeekBars;
 		/** Minutes of the highest bar, shared by the weeks that stand beside each other. */
 		top: number;
+		/** The name of the week. */
 		label: string;
 	} = $props();
 
+	/** The whole week in words, for people who hear the page. */
 	const said = $derived(
 		week.days
 			.flatMap((day) => {
@@ -33,6 +36,7 @@
 			})
 			.join('; ')
 	);
+	/** The height of a bar as a part of the highest one. */
 	const height = (minutes: number | null) => (minutes ?? 0) / top;
 </script>
 

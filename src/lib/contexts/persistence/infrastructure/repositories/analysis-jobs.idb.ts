@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Stores what still has to be analysed, and the results.
+ */
+
 import { ok } from '$lib/shared-kernel/types';
 import type {
 	AnalysisJobRepository,
@@ -11,6 +15,7 @@ import { keepSummaries } from '../digests';
 import { sharedRows } from '../shared-rows';
 import { withStorageWrite } from '../write-lock';
 
+/** All jobs, read once for everyone who asks. */
 const listJobs = sharedRows('analysis.jobs', () =>
 	withTrainingDB((db) => db.getAll('analysis.jobs'))
 );
@@ -21,6 +26,7 @@ const listJobs = sharedRows('analysis.jobs', () =>
  */
 export function analysisJobRepository(): AnalysisJobRepository {
 	return {
+		/** All jobs. */
 		async list() {
 			try {
 				return ok(await listJobs());
@@ -28,6 +34,7 @@ export function analysisJobRepository(): AnalysisJobRepository {
 				return storageError('Reading the analysis queue', error);
 			}
 		},
+		/** The jobs that still have to be done. */
 		async unfinished() {
 			try {
 				return ok(
@@ -40,6 +47,7 @@ export function analysisJobRepository(): AnalysisJobRepository {
 				return storageError('Reading the analysis queue', error);
 			}
 		},
+		/** The ids of all activities and tracks, without reading their contents. */
 		async sources() {
 			try {
 				// Keys only: listing samples or points here would defeat the queue's purpose.
@@ -64,6 +72,7 @@ export function analysisJobRepository(): AnalysisJobRepository {
 				return storageError('Reading the stored activities', error);
 			}
 		},
+		/** Adds, changes and removes jobs in one go. */
 		async apply({ upsert, remove }) {
 			try {
 				await withStorageWrite(() =>
@@ -87,6 +96,7 @@ export function analysisJobRepository(): AnalysisJobRepository {
 /** Store one recording's analysis and its finished job together, or neither. */
 export function recordingAnalysisWriter(): RecordingAnalysisWriter {
 	return {
+		/** Stores the numbers of an activity and its job together: both or neither. */
 		async save(recordingId, analysis, job) {
 			try {
 				return await withStorageWrite(() =>
@@ -95,6 +105,7 @@ export function recordingAnalysisWriter(): RecordingAnalysisWriter {
 							['analysis.recordings', 'analysis.jobs', 'analysis.digests'],
 							'readwrite'
 						);
+						/** Writes only when the activity still exists; its job is removed otherwise. */
 						const update = async () => {
 							const recording = await tx.objectStore('analysis.recordings').get(recordingId);
 							if (!recording) {
@@ -127,6 +138,7 @@ export function recordingAnalysisWriter(): RecordingAnalysisWriter {
 /** Per-second samples of one recording, read only by the analysis that needs them. */
 export function recordingSamplesReader(): RecordingSamplesReader {
 	return {
+		/** The samples of one activity. */
 		async get(recordingId) {
 			try {
 				return await withTrainingDB(async (db) => {

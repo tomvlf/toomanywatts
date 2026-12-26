@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Numbers that carry their unit in the code, so that watts can never be used as seconds by mistake.
+ */
+
 import { err, ok, type Result } from './types';
 
 // Brands prevent mixing units in TypeScript; persisted data is still plain numbers.
+/**
+ * A number marked with a unit. The mark exists only while the code is checked, not while the app
+ * runs.
+ */
 type Quantity<Unit extends string> = number & { readonly unit: Unit };
 /** Pace in seconds per kilometre. */
 export type Pace = Quantity<'s/km'>;

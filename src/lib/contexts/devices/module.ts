@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the devices part together and hands its actions to the rest of the app.
+ */
+
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { RecordStorePort } from '../persistence/domain/ports';
@@ -30,10 +34,15 @@ export function devices({
 	registry: sports,
 	extra
 }: {
+	/** Announces connections, readings and presses. */
 	bus: EventBus;
+	/** Where known devices are kept. */
 	store: RecordStorePort<SavedDevice>;
+	/** The time. */
 	clock?: DeviceClock;
+	/** The sport of the simulated device. */
 	sport?: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
 	/** Defaults to the Web Bluetooth gateways. */
 	extra?: readonly DeviceGateway[];
@@ -69,4 +78,5 @@ export function devices({
 		status: GetConnectionStatus(deps)
 	};
 }
+/** Everything the rest of the app can do with devices. */
 export type DevicesApp = ReturnType<typeof devices>;

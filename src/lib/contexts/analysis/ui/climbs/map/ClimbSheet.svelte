@@ -20,12 +20,24 @@
 	let {
 		climb,
 		onclose,
-		onnamed
-	}: { climb: AtlasClimb; onclose: () => void; onnamed: () => Promise<void> } = $props();
+		onnamed,
+		onwished
+	}: {
+		/** The climb. */
+		climb: AtlasClimb;
+		/** Closes the sheet. */
+		onclose: () => void;
+		/** Called after the name changed. */
+		onnamed: () => Promise<void>;
+		/** The climb is now on the athlete's list, or off it. */
+		onwished: (wished: boolean) => void;
+	} = $props();
 
+	/** Every time up this climb; null while it is read. */
 	let times = $state.raw<Result<readonly ClimbTime[]> | null>(null);
 	/** Measured on the athlete's own ride; better than a height grid. */
 	let measured = $state.raw<Int16Array | null>(null);
+	/** The names of this climb in the storage. */
 	const { id, climbId } = $derived(climb);
 	$effect(() => {
 		const [asked, ascent] = [id, climbId];
@@ -46,33 +58,52 @@
 		})();
 		return () => (current = false);
 	});
+	/** The heights to draw: measured ones first. */
 	const heights = $derived(measured ?? climb.heights);
+	/** Whole metres with the unit. */
 	const metres = (value: number) => `${formatNumber(Math.round(value))} m`;
 
+	/** The times to show. */
 	const list = $derived(times?.ok ? times.value : []);
+	/** The longest time; its bar is the longest. */
 	const slowest = $derived(Math.max(1, ...list.map(({ ms, late }) => (late ? 0 : (ms ?? 0)))));
 	/** As the clock shows it: two equal best times are both the best. */
 	const seconds = (ms: number) => Math.round(ms / 1000);
+	/** Whether this is the best time. */
 	const isBest = ({ ms, late }: ClimbTime) =>
 		!late && ms !== null && climb.bestMs !== null && seconds(ms) === seconds(climb.bestMs);
 
-	/* ---- a name of the athlete's own ---- */
+	/* ---- a name of the athlete's own, or a place on the list ---- */
 	let draft = $derived(climb.name ?? '');
+	/** True while something is saved; the buttons are then off. */
 	let saving = $state(false);
+	/** What went wrong, in words. */
 	let failed = $state('');
-	async function run(change: (climbId: string) => Promise<Result<unknown>>) {
-		if (saving || !climbId) return;
+	/** Saves a change, and tells what went wrong. */
+	async function run(change: () => Promise<Result<unknown>>, done: () => unknown) {
+		if (saving) return;
 		saving = true;
 		failed = '';
 		try {
-			const saved = await change(climbId);
-			if (saved.ok) await onnamed();
+			const saved = await change();
+			if (saved.ok) await done();
 			else failed = saved.error;
 		} catch (cause) {
 			failed = String(cause);
 		} finally {
 			saving = false;
 		}
+	}
+	/** Changes the name. */
+	const rename = (change: (climbId: string) => Promise<Result<unknown>>) =>
+		climbId && run(() => change(climbId), onnamed);
+	/** Puts the climb on the list, or takes it off. */
+	function wish() {
+		const wanted = !climb.wished;
+		return run(
+			async () => (await application()).climbAtlas.wish(id, wanted),
+			() => onwished(wanted)
+		);
 	}
 </script>
 
@@ -123,7 +154,7 @@
 		<form
 			onsubmit={(event) => {
 				event.preventDefault();
-				void run(async (own) => (await application()).nameClimb(own, draft));
+				void rename(async (own) => (await application()).nameClimb(own, draft));
 			}}
 		>
 			<label>
@@ -145,12 +176,17 @@
 					type="button"
 					class="go quiet"
 					disabled={saving}
-					onclick={() => run(async (own) => (await application()).removeClimbName(own))}
+					onclick={() => rename(async (own) => (await application()).removeClimbName(own))}
 				>
 					Remove name
 				</button>
 			{/if}
 		</form>
+	{:else if !climb.rides}
+		<button class="go quiet wish" aria-pressed={climb.wished} aria-disabled={saving} onclick={wish}>
+			{climb.wished ? 'On your list' : 'Want to ride'}
+		</button>
+		{#if failed}<p class="failed" role="alert">{failed}</p>{/if}
 	{/if}
 	{#if climb.rides}
 		<dl class="duo">
@@ -243,9 +279,21 @@
 		min-height: 50px;
 		border-radius: 14px;
 	}
-	form p {
+	form p,
+	.failed {
 		margin: 0;
 		color: var(--color-danger);
+	}
+	.wish {
+		width: 100%;
+		margin-top: 1.25rem;
+	}
+	.wish[aria-pressed='true'] {
+		background: var(--color-text);
+		color: var(--color-surface);
+	}
+	.failed {
+		margin-top: 0.75rem;
 	}
 	.duo {
 		display: grid;

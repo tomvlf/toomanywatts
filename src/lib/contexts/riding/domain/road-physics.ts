@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file How much power it takes to ride at a speed on a slope.
+ */
+
 import { pedalPowerAt } from '$lib/shared-kernel/road-model';
 
 /**

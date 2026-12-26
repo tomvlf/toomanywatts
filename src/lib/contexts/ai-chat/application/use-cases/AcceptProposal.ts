@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves a change that the athlete accepted.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { Proposal } from '../../domain/model';
 import type { AiCommandDeps, RideInProgress, UndoChange } from '../../domain/ports';

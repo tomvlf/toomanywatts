@@ -23,15 +23,23 @@
 		today,
 		pick
 	}: {
+		/** The totals of each day. */
 		days: ReadonlyMap<CalendarDay, DayTotals>;
+		/** The year. */
 		year: number;
+		/** What the colors show: load, time or number. */
 		metric: HeatMetric;
+		/** The chosen day. */
 		selected: CalendarDay;
+		/** Today. */
 		today: CalendarDay;
+		/** Called to choose a day. */
 		pick: (day: CalendarDay, focus?: boolean) => void;
 	} = $props();
 
+	/** The weeks of the year, each with seven days. */
 	const weeks = $derived(yearWeeks(year));
+	/** The names of the months. */
 	const months = [
 		'Jan',
 		'Feb',
@@ -46,12 +54,14 @@
 		'Nov',
 		'Dec'
 	];
+	/** The column in which each month begins. */
 	const monthColumns = $derived(
 		months.map((name, index) => {
 			const first = `${year}-${String(index + 1).padStart(2, '0')}-01`;
 			return { name, column: weeks.findIndex((week) => week.includes(first)) + 1 };
 		})
 	);
+	/** How many days each arrow key moves. */
 	const steps: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
 
 	/** Move the selection with arrow keys; the page re-renders and focuses the new day. */

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Writes numbers the way the page of an activity shows them.
+ */
+
 import { formatNumber } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
 
@@ -8,7 +12,9 @@ export type SheetChannel = 'power' | 'hr' | 'speed' | 'cadence' | 'elevation';
 /** A value and its unit apart, so the unit can be set lighter. Missing is `--` without a unit. */
 export type Shown = readonly [value: string, unit: string];
 
+/** What is shown for a missing value. */
 const none: Shown = ['--', ''];
+/** Whether a value is a real number. */
 const known = (value: number | null | undefined): value is number =>
 	value != null && Number.isFinite(value);
 

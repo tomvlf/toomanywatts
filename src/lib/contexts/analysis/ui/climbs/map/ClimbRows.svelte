@@ -9,12 +9,18 @@
 	/** Climbs as rows: the hill, the name and the best time; more come as the end comes near. */
 	let {
 		climbs,
+		of,
 		label,
 		onopen,
 		onpoint
 	}: {
+		/** The climbs to show. */
 		climbs: readonly AtlasClimb[];
+		/** What the list shows, such as the search: another one starts at its first page. */
+		of: unknown;
+		/** What the list is, for people who hear the page. */
 		label: string;
+		/** Called to open a climb. */
 		onopen: (climb: AtlasClimb) => void;
 		/** Pointed at or focused, and null after that. */
 		onpoint?: (climb: AtlasClimb | null) => void;
@@ -22,11 +28,12 @@
 
 	/** A screenful: more at once is a long task on a slow phone. */
 	const PAGE = 10;
-	/** Another list starts at its first page. */
+	/** How many rows are on the page now. */
 	let shown = $derived.by(() => {
-		void climbs;
+		void of;
 		return PAGE;
 	});
+	/** Adds rows when the end of the list comes in view. */
 	const end: Attachment = (node) => {
 		const observer = new IntersectionObserver(([entry]) => {
 			if (entry.isIntersecting) shown += PAGE;
@@ -55,6 +62,17 @@
 				</span>
 				{#if climb.rides}
 					<b><span class="visually-hidden">Best</span> {clock(climb.bestMs)}</b>
+				{:else if climb.wished}
+					<svg
+						viewBox="0 0 24 24"
+						width="22"
+						height="22"
+						fill="currentColor"
+						role="img"
+						aria-label="On your list"
+					>
+						<path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.5L6 21V4a1 1 0 0 1 1-1z" />
+					</svg>
 				{/if}
 			</button>
 		</li>

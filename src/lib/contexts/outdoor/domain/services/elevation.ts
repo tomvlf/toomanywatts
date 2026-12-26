@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the heights from GPS usable. They jump up and down by metres; without smoothing a flat road
+ * would look like a row of hills.
+ */
 
 /** Tuning of the altitude filter, in squared metres so the defaults match GPS noise. */
 export interface ElevationTuning {
@@ -27,6 +31,7 @@ export function elevationFilter(tuning: ElevationTuning = {}): ElevationFilter {
 	let estimate: number | undefined;
 	let variance = 0;
 	return {
+		/** Evens out the jumps in GPS height; an unknown height stays unknown. */
 		smooth(altitude) {
 			if (altitude === null) return null;
 			if (estimate === undefined) {
@@ -41,6 +46,7 @@ export function elevationFilter(tuning: ElevationTuning = {}): ElevationFilter {
 			variance = (1 - gain) * variance;
 			return estimate;
 		},
+		/** Forgets what came before. */
 		reset() {
 			estimate = undefined;
 			variance = 0;

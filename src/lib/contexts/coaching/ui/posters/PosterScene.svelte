@@ -21,7 +21,9 @@
 		title,
 		overlap = 26
 	}: {
+		/** The poster to draw. */
 		art: PosterId;
+		/** The season; null when there is none yet. */
 		season: SetupSeason | null;
 		/** Weekly minutes at full height. */
 		full: number;
@@ -31,12 +33,18 @@
 		overlap?: number;
 	} = $props();
 
+	/** How long the hill takes to change, in milliseconds. */
 	const TIME = 560;
+	/** The width of the picture, in pixels. */
 	let w = $state(0);
+	/** The height of the picture, in pixels. */
 	let h = $state(0);
+	/** The widths of the two labels, in pixels. */
 	let pills = $state<Record<'peak' | 'goal', number>>({ peak: 0, goal: 0 });
 
+	/** The landscape of this goal. */
 	const world = $derived(WORLDS[art]);
+	/** The outline the hill moves to. */
 	const target = $derived(
 		season
 			? outline(
@@ -45,6 +53,7 @@
 				)
 			: sketch()
 	);
+	/** The outline that is drawn now. */
 	let shape = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0.08));
 
 	// One clock moves the hill from what is drawn now to the new season.
@@ -57,6 +66,7 @@
 		}
 		let frame = 0;
 		let began: number | null = null;
+		/** Called for every picture while one poster turns into the next. */
 		const step = (now: number) => {
 			began ??= now;
 			const t = (now - began) / TIME;
@@ -67,9 +77,13 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
+	/** True once the size is known. */
 	const ready = $derived(w > 0 && h > 0);
+	/** The empty space at both sides, in pixels. */
 	const pad = $derived(Math.max(22, w * 0.035));
+	/** Where the hill stands in the picture. */
 	const place = $derived(ridge(shape, w, h, title, overlap, pad));
+	/** The size of the landscape. */
 	const view = $derived<View>({
 		w,
 		h,
@@ -78,11 +92,13 @@
 	});
 	// Drawn once per size: only what stands on the season moves with it.
 	const backdrop = $derived(ready ? world.back(view) : []);
+	/** The point of the outline at a part of the width. */
 	const at = (share: number) =>
 		Math.min(
 			POINTS - 1,
 			Math.max(0, Math.round(((share * w - pad) / (w - pad * 2)) * (POINTS - 1)))
 		);
+	/** What stands on the hill, such as trees. */
 	const standing = $derived(
 		ready && world.stand
 			? world.stand(view, {
@@ -91,11 +107,13 @@
 				})
 			: []
 	);
+	/** The drawing at the goal. */
 	const end = $derived(finishShapes(world, place.x(POINTS - 1), place.ys[POINTS - 1]!));
 
 	/** A week's place along the hill, where 0.5 is halfway between week one and week two. */
 	const along = (week: number) =>
 		Math.round(((week + 1) / ((season?.weeks.length ?? 0) + 1)) * (POINTS - 1));
+	/** The parts of the season, with the place of their names. */
 	const phases = $derived(
 		(season ? phaseSpans(season.weeks) : []).map((span) => {
 			const wide = (span.weeks / season!.weeks.length) * (w - pad * 2);
@@ -108,8 +126,11 @@
 		})
 	);
 
+	/** The minutes a week the goal asks for; null when unknown. */
 	const wanted = $derived(season?.required?.weeklyMinutes ?? null);
+	/** Whether the plan stays below what the goal asks. */
 	const short = $derived(!!season?.peak && wanted !== null && season.peak.minutes < wanted);
+	/** The hours of the biggest week, in words. */
 	const peak = $derived(
 		season?.peak ? `${hours(season.peak.minutes)}${w < 340 ? '' : ' a week'}` : null
 	);
@@ -119,6 +140,7 @@
 			12,
 			Math.min(place.x(POINTS - 1) - (world.finish === 'gate' ? 64 : 40) - width, x - width / 2)
 		);
+	/** What the picture shows, for people who hear the page. */
 	const label = $derived(
 		season?.peak
 			? `Season climb: ${season.weeks.length} weeks, biggest week ${hours(season.peak.minutes)}, week ${season.peak.week}`

@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers the choices for a ride in this browser.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { CockpitChoiceStore } from '../../domain/ports';
 
 /** The localStorage keys of the two cockpit choices: countdown beeps and keeping the screen on. */
 export const COUNTDOWN_BEEP_KEY = 'tmw.cockpit.beep';
+/** Where the choice about the screen is kept. */
 export const KEEP_SCREEN_ON_KEY = 'tmw.cockpit.wake';
+/** The two things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */
@@ -18,9 +24,11 @@ export function localCockpitChoiceStore(
 	key: string,
 	storage: () => Storage | undefined = browserStorage
 ): CockpitChoiceStore {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`Cockpit settings are unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads the choice. */
 		read() {
 			try {
 				const local = storage();
@@ -31,6 +39,7 @@ export function localCockpitChoiceStore(
 				return unavailable(cause);
 			}
 		},
+		/** Stores the choice. */
 		write(on) {
 			try {
 				const local = storage();

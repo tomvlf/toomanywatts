@@ -12,25 +12,34 @@ import type { RideRequest, RideSession } from '$lib/contexts/riding/ui/ride-sess
 import type { StartChoices } from './start-choices.svelte';
 import type { PlannedLink, ShelfRecord } from './shelf';
 
+/** A workout from the plan. */
 type PlannedSession = NonNullable<CoachDecision['session']>;
 /** Today's recommendation still names this planned session; the session it prescribes. */
 export type PlanCheck = (link: PlannedLink) => Promise<Result<PlannedSession>>;
 
+/** What is needed to get a ride ready. */
 export type PrepareInput = Readonly<{
+	/** The ride. */
 	session: RideSession;
+	/** What the rider chose. */
 	choices: StartChoices;
+	/** The record the rider chose. */
 	record: ShelfRecord;
 	/** The record's sport, for pace and the trainer's controls. */
 	descriptor: SportDescriptor;
 	/** The threshold field parsed for the record's sport: watts, or pace seconds. */
 	value: number;
+	/** Checks that the coach still advises this workout. */
 	checkPlannedSession: PlanCheck;
+	/** Called when the planned workout cannot be used. */
 	onPlanError: (message: string) => void;
 	/** A start refused over a field of the options sheet: the sheet opens with the message there. */
 	onSheetError: (field: 'course' | 'weight', message: string) => void;
+	/** Whether to use the simulator instead of real sensors. */
 	simulate: boolean;
 }>;
 
+/** Checks everything, and tells what to start. */
 export async function prepareRide(input: PrepareInput): Promise<RideRequest | null> {
 	const { session, choices, record, descriptor, value } = input;
 	const pace = descriptor.unit === 'pace';
@@ -73,7 +82,9 @@ export async function prepareRide(input: PrepareInput): Promise<RideRequest | nu
 	// Shifting needs rider plus bike mass before the ride starts; a typed weight is saved first.
 	// It belongs to the free and course records: a workout prescribes its own targets.
 	const shiftingOffered =
-		record.mode === 'indoor' && record.kind !== 'workout' && descriptor.indoorControl.includes('erg');
+		record.mode === 'indoor' &&
+		record.kind !== 'workout' &&
+		descriptor.indoorControl.includes('erg');
 	let mass: number | null = null;
 	if (shiftingOffered && choices.shiftingOn) {
 		const { saveBodyWeight, shiftingMass } = await import('$lib/activity');

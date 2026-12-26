@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds workouts of about the asked length and effort.
+ */
+
 import { effortOf, type Effort } from '$lib/shared-kernel/effort';
 import type { WorkoutCatalogItemDto } from '../dto';
 
@@ -7,10 +11,15 @@ export type NearestWish = Readonly<{ minutes?: number; effort?: Effort }>;
 
 /** The few facts needed to choose between workouts. */
 export type NearestWorkout = Readonly<{
+	/** The unique name of the workout. */
 	workoutId: string;
+	/** The name on screen. */
 	title: string;
+	/** How long it takes, in minutes. */
 	minutes: number;
+	/** How hard it is; null when unknown. */
 	effort: Effort | null;
+	/** The training load; null when unknown. */
 	load: number | null;
 }>;
 
@@ -28,6 +37,7 @@ export function nearestWorkouts(
 	limit = NEAREST_LIMIT
 ): readonly NearestWorkout[] {
 	const seen = new Set<string>();
+	/** How many minutes a workout differs from the wished length. */
 	const away = (minutes: number) =>
 		wish.minutes === undefined ? 0 : Math.abs(minutes - wish.minutes);
 	return items

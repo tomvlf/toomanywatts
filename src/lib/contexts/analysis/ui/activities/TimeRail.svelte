@@ -21,24 +21,34 @@
 		day,
 		pick
 	}: {
+		/** The first day of each month, newest first. */
 		months: readonly CalendarDay[];
+		/** The minutes of each month. */
 		minutes: ReadonlyMap<CalendarDay, number>;
+		/** The period that is shown. */
 		shown: Span;
+		/** The day the list stands at. */
 		day: CalendarDay;
+		/** Called to go to a month. */
 		pick: (month: CalendarDay) => void;
 	} = $props();
 
+	/** The rail on the page. */
 	let rail = $state<HTMLElement>();
+	/** Its height, in pixels. */
 	let height = $state(0);
 	/** Where the finger is, while it drags. */
 	let finger = $state<number | null>(null);
+	/** The marks on the rail. */
 	const marks = $derived(railMarks(months, minutes, height));
+	/** The number of the month the list stands at. */
 	const now = $derived(
 		Math.max(
 			0,
 			months.findIndex((month) => month <= day)
 		)
 	);
+	/** The month in words. */
 	const name = (month: CalendarDay) => monthTitle(month, '');
 	/** Some of the months a mark stands for are in the shown period. */
 	const on = (mark: { start: number; count: number }) =>
@@ -46,12 +56,14 @@
 			.slice(mark.start, mark.start + mark.count)
 			.some((month) => month <= shown.to && addDays(addMonths(month, 1), -1) >= shown.from);
 
+	/** Goes to the month under the finger. */
 	function drag(event: PointerEvent) {
 		const box = rail!.getBoundingClientRect();
 		finger = Math.max(20, Math.min(event.clientY - box.top, box.height - 20));
 		const month = months[railIndex(event.clientY - box.top, box.height, months.length)];
 		if (month !== months[now] || event.type === 'pointerdown') pick(month);
 	}
+	/** How many months each key moves. */
 	const STEPS: Readonly<Record<string, number>> = {
 		ArrowDown: 1,
 		ArrowRight: 1,
@@ -62,6 +74,7 @@
 		Home: -Infinity,
 		End: Infinity
 	};
+	/** Lets the keyboard choose a month. */
 	function keydown(event: KeyboardEvent) {
 		const step = STEPS[event.key];
 		if (step === undefined) return;

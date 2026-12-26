@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the model may read on this device, and how it is read. The app decides what is sent; the
+ * model can only ask.
+ */
+
+import { addDaysToCalendarDay } from '$lib/shared-kernel/calendar-core';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { EFFORT_NAMES, type Effort } from '$lib/shared-kernel/effort';
 import { formatDate } from '$lib/shared-kernel/format';
@@ -87,6 +93,7 @@ export const INSPECT_TOOL_SCHEMAS: readonly ToolSchema[] = [
 	}
 ];
 
+/** A day in words; anything else stays as it is. */
 const day = (value: string) =>
 	/^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value, 'day') : value;
 
@@ -95,6 +102,7 @@ const day = (value: string) =>
  * and names in the athlete's words what was sent.
  */
 export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, ToolHandler>> {
+	/** Turns what was read into the text sent to the AI, with the note of what was sent. */
 	const answer = async (read: Promise<Result<unknown>>, sent: Sent): ReturnType<ToolHandler> => {
 		const result = await read;
 		return result.ok ? ok({ content: serialize(result.value), sent }) : result;
@@ -143,20 +151,13 @@ export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, Tool
 	};
 }
 
-/** Shift an ISO day by whole days, UTC arithmetic so host timezone cannot move it. */
-function shiftIsoDay(day: string, days: number): string {
-	const [year, month, date] = day.split('-').map(Number);
-	const shifted = new Date(Date.UTC(year, month - 1, date + days));
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
-}
-
 /**
  * Serialize one explicitly attached item as JSON text. A plan attachment reads the
  * calendar around today; anything unreadable is reported, never replaced with a guess.
  */
 export function readAttachment(deps: AttachmentDeps): AttachmentReader {
 	return async (ref: AttachmentRef): Promise<Result<string>> => {
+		/** Turns what was read into the text sent to the AI, or passes the error on. */
 		const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
 			const result = await read;
 			return result.ok ? ok(serialize(result.value)) : result;
@@ -168,7 +169,9 @@ export function readAttachment(deps: AttachmentDeps): AttachmentReader {
 				return answer(deps.activityDetail(ref.id));
 			case 'plan': {
 				const today = deps.today();
-				return answer(deps.planCalendar(shiftIsoDay(today, -35), shiftIsoDay(today, 330)));
+				return answer(
+					deps.planCalendar(addDaysToCalendarDay(today, -35), addDaysToCalendarDay(today, 330))
+				);
 			}
 		}
 	};

@@ -9,11 +9,15 @@
 		size = 24,
 		width = 2
 	}: {
+		/** Which icon to draw. */
 		name: 'check' | 'close' | 'next' | 'back' | 'up' | 'plan' | 'warn' | 'play' | 'bike' | 'flag';
+		/** Its size, in pixels. */
 		size?: number;
+		/** How thick its lines are. */
 		width?: number;
 	} = $props();
 
+	/** The thickness that is used; some icons have their own. */
 	const strokeWidth = $derived(
 		name === 'check' ? 3 : name === 'next' || name === 'back' || name === 'up' ? 2.5 : width
 	);

@@ -30,7 +30,9 @@ export type Pen = Pick<
 
 /** One piece of the ride in its own unit: seconds of a workout, metres of a road. */
 export type Piece = Readonly<{
+	/** Where it begins. */
 	from: number;
+	/** Where it ends. */
 	to: number;
 	/** Index into `RecordPaint.tones`: a power zone, a steepness, or 0 for neither. */
 	tone: number;
@@ -40,13 +42,16 @@ export type Piece = Readonly<{
 	gap: boolean;
 }>;
 
+/** A color as red, green and blue, each from 0 to 255. */
 export type Rgb = readonly [number, number, number];
 /** How the power sits against its target. */
 export type Feel = 'under' | 'on' | 'over';
 
+/** All colors of the record. */
 export type RecordPaint = Readonly<{
 	/** Indexed by `Piece.tone`. */
 	tones: readonly string[];
+	/** The record itself. */
 	vinyl: string;
 	/** The fine rings in the vinyl. */
 	fine: string;
@@ -56,6 +61,7 @@ export type RecordPaint = Readonly<{
 	mark: string;
 	/** The outside label's plain land, the ridden track and the rider. */
 	map: Readonly<{ land: string; track: string; me: string }>;
+	/** The color of the label when under, on or over the target. */
 	labels: Readonly<Record<Feel, Rgb>>;
 }>;
 
@@ -63,16 +69,20 @@ export type RecordPaint = Readonly<{
 export type Middle =
 	/** The power against its ring; no dial while there is no reading, so nothing looks on target. */
 	| Readonly<{ kind: 'ring'; dial: Dial | null }>
+	/** Only words. */
 	| Readonly<{ kind: 'plain' }>
 	/** Draws inside the clipped circle, with the origin in its centre. */
 	| Readonly<{ kind: 'map'; draw: (pen: Pen, radius: number) => void }>;
 
+/** Everything needed to draw the record once. */
 export type RecordFrame = Readonly<{
 	/** The canvas in CSS pixels. */
 	width: number;
+	/** The height of the canvas in pixels. */
 	height: number;
 	/** The ride's length, in the unit of the pieces. */
 	total: number;
+	/** The pieces of the ride. */
 	pieces: readonly Piece[];
 	/** Where the ride is now; null for a record at rest, on the shelf and on the finish screen. */
 	at: number | null;
@@ -85,6 +95,7 @@ export type RecordFrame = Readonly<{
 	bias?: number;
 	/** What was really ridden, from `Groove.path`. */
 	groove?: Path2D | null;
+	/** What the middle shows. */
 	middle: Middle;
 }>;
 
@@ -122,8 +133,10 @@ export function drawRecord(c: Pen, frame: RecordFrame, paint: RecordPaint): void
 		c.stroke();
 	}
 
+	/** The angle on the disc for a moment in the workout. */
 	const angle = (x: number) => (x / total) * TAU - TAU / 4 - turn;
 	const now = at ?? 0;
+	/** Draws a part of the ring. */
 	const strip = (piece: Piece, from: number, to: number, alpha: number) => {
 		if (to <= from) return;
 		const a = angle(from);
@@ -201,6 +214,7 @@ export type Slack = (target: number) => number;
 /** Watts: 5%, and at least 8 W so that an easy step does not nag. */
 export const wattSlack: Slack = (target) => Math.max(8, target * 0.05);
 
+/** Whether a reading is under, on or over its target. */
 export function feelOf({ value, target }: Reading, slack: Slack = wattSlack): Feel {
 	const off = value - target;
 	return off < -slack(target) ? 'under' : off > slack(target) ? 'over' : 'on';
@@ -240,6 +254,7 @@ export function turnDial(
 	const ease = Math.min(1, dt * 5);
 	const goal = labels[feelOf(reading, slack)];
 	const size = dial.size + (sizeFor(value, target, reading.target, slack) - dial.size) * ease;
+	/** Mixes the red, green or blue of the old and the new colour. */
 	const mix = (i: 0 | 1 | 2) => dial.rgb[i] + (goal[i] - dial.rgb[i]) * ease;
 	return { value, target, size, rgb: [mix(0), mix(1), mix(2)] };
 }
@@ -264,18 +279,24 @@ export const GROOVE_SECONDS = 5;
 /** Beyond this many points neighbours merge, so a long ride never costs more to draw. */
 export const GROOVE_POINTS = 1440;
 
+/** One point of the line, made of one or more seconds. */
 type Cut = { x: number; sum: number; read: number; seconds: number };
 /** Where a path is drawn; `Path2D` in the app. */
 export type PathSink = Readonly<{
+	/** Go to a place without drawing. */
 	moveTo(x: number, y: number): void;
+	/** Draw a line to a place. */
 	lineTo(x: number, y: number): void;
 }>;
 
 /** What was really ridden, cut into the record one second at a time. */
 export class Groove {
+	/** The points so far. */
 	#cuts: Cut[] = [];
+	/** How many seconds one point holds now. */
 	#seconds = GROOVE_SECONDS;
 
+	/** How many points there are. */
 	get length(): number {
 		return this.#cuts.length;
 	}
@@ -321,6 +342,7 @@ export class Groove {
 	 */
 	path(
 		sink: PathSink,
+		/** The length of the ride, the threshold, and where the line lies on the record. */
 		o: Readonly<{ total: number; threshold: number; inner: number; deep: number }>
 	): void {
 		let before: Cut | null = null;
@@ -354,6 +376,7 @@ export function roadPieces(altitudes: readonly number[], every: number): Piece[]
 	if (last < 1) return [];
 	const low = altitudes.reduce((a, b) => Math.min(a, b));
 	const high = altitudes.reduce((a, b) => Math.max(a, b));
+	/** The height of the road at a point, as a share of the picture. */
 	const height = (i: number) => 0.14 + 0.82 * ((altitudes[i]! - low) / (high - low || 1));
 	const cut = Math.max(Math.round(100 / every), Math.ceil(last / ROAD_CUTS));
 	const bands: { from: number; to: number; tone: number }[] = [];

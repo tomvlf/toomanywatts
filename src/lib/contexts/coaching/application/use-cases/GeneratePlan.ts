@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes and saves a new plan for an athlete without an event.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportRegistry } from '$lib/shared-kernel/sports';

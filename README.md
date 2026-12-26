@@ -13,6 +13,7 @@ npm run dev
 Use the displayed HTTPS URL. The development certificate is self-signed. Test installation and offline use with `npm run build && npm run preview` on localhost.
 
 ```sh
+npm run test:impacted   # only what your changes can break
 npm run check
 npm run test:e2e
 npm run test:e2e:pwa
@@ -23,4 +24,4 @@ After the first image release, `docker compose up -d` serves the published image
 
 Inspect the published digest with `docker buildx imagetools inspect ghcr.io/tomvlf/toomanywatts:latest`. Pin the full `image@sha256:...` in `TMW_IMAGE`, inspect with `docker buildx imagetools inspect "$TMW_IMAGE"` and run `cosign verify` with the expected workflow identity **before** deployment. See [deployment](docs/deployment.md) for commands.
 
-[Scaffold status](SCAFFOLD.md) · [Architecture](docs/architecture.md) · [Agent guide](AGENTS.md) · [Apache-2.0](LICENSE) · [Third-party sources](THIRD-PARTY.md)
+[The code in plain words](docs/code-guide.md) · [Scaffold status](SCAFFOLD.md) · [Architecture](docs/architecture.md) · [Agent guide](AGENTS.md) · [Apache-2.0](LICENSE) · [Third-party sources](THIRD-PARTY.md)

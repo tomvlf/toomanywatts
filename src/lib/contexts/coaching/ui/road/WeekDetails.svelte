@@ -24,6 +24,7 @@
 		goalLabel,
 		facts,
 		art = 'gran-fondo',
+		sport = 'ride',
 		weeks = [],
 		current = null,
 		me = 0,
@@ -33,36 +34,59 @@
 		onfeel,
 		onwhy
 	}: {
+		/** The week to show; null at the goal. */
 		week: RoadWeek | null;
+		/** Whether this is the goal, not a week. */
 		isGoal?: boolean;
+		/** The name of the goal. */
 		goalName?: string;
+		/** The day of the goal, in words. */
 		goalLabel?: string;
+		/** The numbers of the whole season. */
 		facts?: {
+			/** The minutes of the biggest week. */
 			biggestWeek: number;
+			/** The minutes a week the goal asks for; null when unknown. */
 			goalAsks: number | null;
+			/** The minutes of the longest session. */
 			longestSession: number;
+			/** What the longest session is called. */
 			longestLabel: string;
 		};
+		/** The poster of the goal. */
 		art?: PosterId;
+		/** The plan's sport. */
+		sport?: string;
+		/** All weeks of the plan. */
 		weeks?: readonly RoadWeek[];
+		/** The week with today in it; null before the start and after the end. */
 		current?: number | null;
+		/** The place of the rider on the small hill. */
 		me?: number;
+		/** Fitness, fatigue and form; null when unknown. */
 		form?: CombinedFormDto | null;
+		/** Reads the name and the shape of a workout. */
 		readWorkout?: (id: string) => Promise<{
 			title: string | null;
 			blocks: readonly EffortBlock[] | null;
 		}>;
+		/** Called to go a week forward or back. */
 		onturn?: (by: number) => void;
+		/** Called to tell how the athlete feels. */
 		onfeel?: () => void;
+		/** Called to ask why the coach chose this. */
 		onwhy?: () => void;
 	} = $props();
 
 	// The tapped day belongs to its week: another week starts at its own day again.
 	let tapped = $state<{ week: number; day: number } | null>(null);
+	/** The tapped day; null when none is tapped in this week. */
 	const picked = $derived(tapped && tapped.week === week?.n ? tapped.day : null);
 
+	/** The title. */
 	const title = $derived(isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`);
 
+	/** The dates and the time of the week. */
 	const line = $derived(
 		isGoal
 			? goalLabel
@@ -71,6 +95,7 @@
 				: ''
 	);
 
+	/** The day whose details are shown. */
 	const selectedDay = $derived(
 		week
 			? week.days[
@@ -81,7 +106,9 @@
 
 	// The selected day's workout as effort blocks, read once per workout and cached by the route.
 	let shape = $state<{
+		/** The name of the workout; null when unknown. */
 		title: string | null;
+		/** Its blocks of effort; null when unknown. */
 		blocks: readonly EffortBlock[] | null;
 	} | null>(null);
 	$effect(() => {
@@ -100,6 +127,7 @@
 		};
 	});
 
+	/** Finds the day with the longest session. */
 	function longestDayIndex(w: RoadWeek): number {
 		let best = 0;
 		let bestMinutes = 0;
@@ -179,7 +207,7 @@
 
 	<h3>Your season</h3>
 	{#if weeks.length}
-		<SeasonHill {art} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
+		<SeasonHill {art} {sport} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
 	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">

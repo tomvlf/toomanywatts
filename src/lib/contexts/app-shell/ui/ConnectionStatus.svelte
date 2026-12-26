@@ -12,6 +12,7 @@
 
 	onMount(() => {
 		online = navigator.onLine;
+		/** Ask the browser again whether there is a connection. */
 		const update = () => (online = navigator.onLine);
 		window.addEventListener('online', update);
 		window.addEventListener('offline', update);

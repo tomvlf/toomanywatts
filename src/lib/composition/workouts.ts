@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the workout library together.
+ */
+
 import { savedWorkouts } from './saved-workouts';
+import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { rideSessionReader } from '../contexts/persistence/infrastructure/repositories/ride-session.idb';
 import { readWorkoutSessions } from '../contexts/riding/application/queries/session-workout';
 import { readLibrary } from '../contexts/workouts/application/queries/library';
@@ -7,13 +12,15 @@ import { GetWorkout } from '../contexts/workouts/application/use-cases/GetWorkou
 import { ListCatalog } from '../contexts/workouts/application/use-cases/ListCatalog';
 import { ListWorkouts } from '../contexts/workouts/application/use-cases/ListWorkouts';
 import { SaveWorkout } from '../contexts/workouts/application/use-cases/SaveWorkout';
-import { ok } from '../shared-kernel/types';
-import { bus } from './shared';
+import { err, ok } from '../shared-kernel/types';
+import { bus, clock } from './shared';
 import type { Bindings } from './container';
 
 /** The workout library: lists, the saved ones and those ridden lately. */
 export function composeWorkouts(bindings: Bindings) {
-	const saved = savedWorkouts(() => localStorage);
+	const saved = savedWorkouts(recordStore('workouts.saved'), () => localStorage, clock);
+	// Move a list from before the database now, so that a backup made next holds it.
+	void saved.read();
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
@@ -32,29 +39,24 @@ export function composeWorkouts(bindings: Bindings) {
 		readRecentWorkouts: async (limit = 5) => {
 			const sessions = await readWorkoutSessions(rideSessionReader())();
 			if (!sessions.ok) return sessions;
-			// Read recordedAt for each recording, newest first.
-			const withDates: { workoutId: string; recordedAt: number }[] = [];
-			for (const { recordingId, workoutId } of sessions.value) {
-				try {
-					const recording = await bindings.recordingRepository.get(recordingId);
-					if (recording?.recordedAt) {
-						withDates.push({ workoutId, recordedAt: recording.recordedAt });
-					}
-				} catch {
-					// Skip unreadable recordings.
+			try {
+				const last = new Map<string, number>();
+				const recorded = new Map(
+					(await bindings.recordingRepository.summaries()).map((row) => [row.id, row.recordedAt])
+				);
+				for (const { recordingId, workoutId } of sessions.value) {
+					const at = recorded.get(recordingId);
+					if (at) last.set(workoutId, Math.max(at, last.get(workoutId) ?? 0));
 				}
+				return ok(
+					[...last]
+						.map(([workoutId, recordedAt]) => ({ workoutId, recordedAt }))
+						.sort((a, b) => b.recordedAt - a.recordedAt)
+						.slice(0, limit)
+				);
+			} catch (error) {
+				return err(`Cannot read the recent workouts: ${String(error)}`);
 			}
-			// Sort newest first, dedupe by workoutId, take the limit.
-			withDates.sort((a, b) => b.recordedAt - a.recordedAt);
-			const seen = new Set<string>();
-			const recent: { workoutId: string; recordedAt: number }[] = [];
-			for (const entry of withDates) {
-				if (seen.has(entry.workoutId)) continue;
-				seen.add(entry.workoutId);
-				recent.push(entry);
-				if (recent.length >= limit) break;
-			}
-			return ok(recent);
 		}
 	};
 }

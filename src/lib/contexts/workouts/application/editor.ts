@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns what the athlete types in the workout editor into steps the app can store.
+ */
+
 import { SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { StepTarget, WorkoutStep } from './dto';
 import { sampleWorkoutProfile } from '../domain/services/profile';
@@ -16,9 +20,13 @@ export function editorSports(registry: SportRegistry = SPORTS) {
 
 /** Keep incomplete form text editable; only submitted steps need a numeric domain target. */
 export interface DraftStep {
+	/** How long the step takes, in minutes. */
 	minutes?: number;
+	/** What the step aims at: power, pace or heart rate. */
 	kind: StepTarget['kind'];
+	/** The typed value, or the lower end of a range. */
 	from: string;
+	/** The typed upper end of a range. */
 	to: string;
 }
 
@@ -58,6 +66,7 @@ export function draftDrawing(
 	registry: SportRegistry = SPORTS
 ): WorkoutDrawing {
 	const sport = registry[sportId];
+	/** Works out what these steps look like for this athlete. */
 	const sample = (steps: readonly WorkoutStep[]) =>
 		sampleWorkoutProfile({ id: 'draft', name: 'Draft', sport: sportId, steps }, sport, { ftp });
 	const ready = drafts.map(draftStep).filter((step) => sample([step]).ok);

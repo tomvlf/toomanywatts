@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Estimates the FTP from the best 20 minutes of the saved rides.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
@@ -31,13 +35,19 @@ export type KnownEffort = TwentyMinuteEffort & Readonly<{ sport: SportId }>;
 /** One sport's estimated history after a run: entries changed, and the FTP in effect now. */
 export type FtpEstimateOutcome = Readonly<{ sport: SportId; changed: number; ftp: number | null }>;
 
+/** What this needs from the outside. */
 type Deps = Readonly<{
+	/** Where the activities are kept. */
 	recordings: RecordingRepository;
+	/** Where the thresholds are kept. */
 	thresholds: ThresholdHistoryRepository;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces what happened. */
 	bus: EventBus;
 	/** Failed performance jobs mark rides whose 20-minute best can never be known. */
 	jobs: Pick<AnalysisJobRepository, 'list'>;
+	/** The known sports. */
 	registry?: SportRegistry;
 }>;
 
@@ -109,6 +119,7 @@ export function EstimateFtpHistory(deps: Deps) {
 		}
 		for (const effort of input.efforts ?? []) efforts.set(effort.recordingId, effort);
 		const registry = deps.registry ?? SPORTS;
+		/** True when a sport is measured in watts; only then can there be an FTP. */
 		const watts = (sport: SportId) => {
 			const found = getSport(sport, registry);
 			return found.ok && found.value.unit === 'watts';

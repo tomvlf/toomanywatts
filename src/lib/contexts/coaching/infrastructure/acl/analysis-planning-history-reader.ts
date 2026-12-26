@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the recent training it needs to make a plan.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { ReadCoachingPlanningHistory } from '$lib/contexts/analysis/application/queries/coaching-planning-history';
 import type { PlanningHistoryReader } from '../../domain/ports';

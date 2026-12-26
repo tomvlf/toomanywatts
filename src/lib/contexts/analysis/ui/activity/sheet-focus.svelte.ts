@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers what the reader looks at on the page of an activity.
+ */
+
 import type { TimeSpan } from '../../application/queries/activity-streams';
 
 /** A named part of the activity that a tap can select. */
@@ -11,11 +15,13 @@ export type Pickable = Readonly<{ id: string; name: string; span: TimeSpan | nul
 export class SheetFocus {
 	/** Seconds of the session clock under the pointer or the arrow keys. */
 	cursor = $state<number | null>(null);
+	/** The chosen part; null when none is. */
 	range = $state.raw<TimeSpan | null>(null);
 	/** The row, climb or effort the span came from; null for a span dragged by hand. */
 	picked = $state.raw<Readonly<{ id: string; name: string }> | null>(null);
 	/** First end of a span chosen from the keyboard, waiting for the second. */
 	mark = $state<number | null>(null);
+	/** Tells how long the activity is, in seconds. */
 	readonly #duration: () => number;
 
 	constructor(duration: () => number) {
@@ -55,6 +61,7 @@ export class SheetFocus {
 		this.cursor = null;
 	}
 
+	/** Lets go of the chosen part. */
 	clear() {
 		this.range = null;
 		this.picked = null;

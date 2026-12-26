@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows how long the athlete rode at each power, and how the heart answered.
+ */
+
 import type { Observation } from '../model';
 
 /** One power bin: the seconds spent in it, and heart rate in each half of the activity. */
@@ -7,12 +11,15 @@ export type DistributionBin = Readonly<{
 	from: number;
 	/** Watts, exclusive. */
 	to: number;
+	/** Seconds spent at this power. */
 	seconds: number;
 	/** Mean heart rate over this bin's seconds in the first half; null without readings. */
 	hrEarly: number | null;
+	/** The same in the second half; null without readings. */
 	hrLate: number | null;
 	/** Seconds with heart rate behind each mean. */
 	earlySeconds: number;
+	/** The same for the second half. */
 	lateSeconds: number;
 }>;
 
@@ -27,6 +34,7 @@ export type Distribution = Readonly<{
 	bins: DistributionBin[];
 	/** At most `budget` dots, in time order; empty without heart rate. */
 	points: PowerHrPoint[];
+	/** How many seconds one dot stands for. */
 	pointSeconds: number;
 }>;
 
@@ -91,6 +99,7 @@ export function distribution(
 	const points: PowerHrPoint[] = [];
 	for (let i = 0; i < paired.length; i += chunk) {
 		const group = paired.slice(i, i + chunk);
+		/** The average of one value in this group of samples. */
 		const sum = (pick: (p: (typeof group)[number]) => number) =>
 			group.reduce((total, p) => total + pick(p), 0) / group.length;
 		points.push({

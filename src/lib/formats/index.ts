@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The front door of this folder: every reader and writer of files in one place. All of them work on
+ * the device itself; nothing is sent anywhere.
+ */
+
 import { parseZwo } from './zwo';
 import { parseSwf, flattenSwf } from './swf';
 import { zwoToSwf } from './zwo-swf';

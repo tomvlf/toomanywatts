@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The list of posters: which goal has which drawing, name and colors.
+ */
+
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
 import type { Paint } from '$lib/ui/poster/shapes';
 
@@ -13,8 +17,11 @@ export type PosterId =
 	| 'trail-stage-5'
 	| 'fitness';
 
+/** What is known about one poster. */
 type Poster = Readonly<{
+	/** The name of the goal. */
 	name: string;
+	/** How big the goal is, in words. */
 	size: string;
 	/** The start of this poster's `--poster-*` tokens. */
 	palette: string;
@@ -44,9 +51,13 @@ const FASTER: Readonly<Record<string, string>> = { 'gran-fondo': 'gran-fondo-per
 
 /** One poster to choose, with the templates it stands for. */
 export type PosterGoal = Readonly<{
+	/** The unique name of the goal. */
 	id: string;
+	/** Its drawing. */
 	art: PosterId;
+	/** Its name on screen. */
 	name: string;
+	/** How big it is, in words. */
 	size: string;
 	/** The template that plans this goal; null for training without an event. */
 	template: GoalTemplate | null;
@@ -54,6 +65,7 @@ export type PosterGoal = Readonly<{
 	faster: GoalTemplate | null;
 }>;
 
+/** Whether a name belongs to one of the posters. */
 const isPoster = (id: string): id is PosterId => Object.hasOwn(POSTERS, id);
 
 /**
@@ -65,6 +77,7 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 	const byId = new Map(templates.map((template) => [template.id, template]));
 	const variants = new Set(Object.values(FASTER));
 	const order = Object.keys(POSTERS);
+	/** The place of a goal in the row of posters; unknown goals come last. */
 	const place = (id: string) => (isPoster(id) ? order.indexOf(id) : order.length);
 	const events = templates
 		.filter((template) => !variants.has(template.id) || !byId.has(baseOf(template.id)))
@@ -85,6 +98,7 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 	return [...events, { id: 'fitness', art: 'fitness', name, size, template: null, faster: null }];
 }
 
+/** The normal goal that a faster version belongs to. */
 const baseOf = (id: string) => Object.keys(FASTER).find((base) => FASTER[base] === id) ?? '';
 
 /** The poster a saved plan's template belongs to; undefined when it no longer exists. */
@@ -94,6 +108,7 @@ export const posterFor = (goals: readonly PosterGoal[], templateId: string) =>
 /** The art of a saved plan: its goal's poster, else the one for its kind of plan. */
 export const planArt = (
 	templates: readonly GoalTemplate[],
+	/** The parts of the plan that tell which goal it has. */
 	plan: Readonly<{ goalTemplateId?: string; planningMode?: PlanningMode }>
 ): PosterId =>
 	posterFor(posterGoals(templates), plan.goalTemplateId ?? '')?.art ??

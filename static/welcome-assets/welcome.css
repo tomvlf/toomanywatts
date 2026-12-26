@@ -1,0 +1,694 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The welcome page: the app's look (docs/DESIGN.md) without the app. Surfaces are its default
+   light and dark schemes, Sage and Slate; the pictures keep their colors in both. */
+@font-face {
+	font-family: 'Figtree Variable';
+	src: url('figtree.woff2') format('woff2');
+	font-weight: 300 900;
+	font-display: swap;
+}
+:root {
+	color-scheme: light dark;
+	--bg: light-dark(#f9fbf8, #0e151d);
+	--sunken: light-dark(#eef1ec, #17212d);
+	--ink: light-dark(#25301f, #eef4fa);
+	--muted: light-dark(#4f5d4c, #a4b4c5);
+	--line: light-dark(#d5ddd2, #2b3948);
+	--focus: light-dark(#aa4200, #ffb366);
+	--paper: #fff;
+	--art-ink: #17212b;
+	/* The bands run edge to edge; what is in them stops at 88 rem. */
+	--side: max(clamp(1.25rem, 5vw, 5rem), (100vw - 88rem) / 2);
+	font-family: 'Figtree Variable', system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+	scroll-behavior: smooth;
+}
+* {
+	box-sizing: border-box;
+	min-width: 0;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font-size: 1.125rem;
+	line-height: 1.5;
+}
+img,
+svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul {
+	margin: 0;
+	padding: 0;
+}
+h1,
+h2 {
+	font-weight: 780;
+	letter-spacing: -0.035em;
+	line-height: 1;
+	text-wrap: balance;
+}
+h1 {
+	font-size: clamp(3rem, 7.2vw, 6.25rem);
+}
+h2 {
+	font-size: clamp(2.25rem, 4.6vw, 4rem);
+}
+h3 {
+	font-size: 1.5rem;
+	font-weight: 750;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+a {
+	color: inherit;
+	text-underline-offset: 0.18em;
+}
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 3px;
+	border-radius: 6px;
+}
+main:focus {
+	outline: none;
+}
+.skip {
+	position: absolute;
+	left: 1rem;
+	top: -5rem;
+	z-index: 3;
+	padding: 0.75rem 1.25rem;
+	border-radius: 99px;
+	background: var(--paper);
+	color: var(--art-ink);
+}
+.skip:focus {
+	top: 1rem;
+}
+.go {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 54px;
+	padding: 0 1.75rem;
+	border-radius: 99px;
+	background: var(--paper);
+	color: var(--art-ink);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.go:hover {
+	background: #fff4e2;
+}
+.go.small {
+	min-height: 44px;
+	padding: 0 1.25rem;
+	font-size: 1rem;
+}
+.go.quiet {
+	background: none;
+	color: inherit;
+	box-shadow: inset 0 0 0 2px currentColor;
+}
+.note {
+	margin-top: 1rem;
+	font-weight: 650;
+}
+.credit {
+	font-size: 0.875rem;
+}
+.phone {
+	width: 100%;
+	border: 7px solid #14181c;
+	border-radius: 2.4rem;
+	background: #14181c;
+	box-shadow: 0 18px 44px rgb(20 12 20 / 0.32);
+}
+
+/* Opening: the app's gran fondo poster, edge to edge. */
+.hero {
+	--focus: #3a1f0b;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-height: min(100svh, 60rem);
+	overflow: hidden;
+	background: #ffd08a;
+	color: #3a1f0b;
+}
+.land {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	overflow: visible;
+}
+header {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 1rem var(--side);
+}
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-height: 44px;
+	margin-right: auto;
+	font-weight: 750;
+	letter-spacing: -0.02em;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.brand img {
+	border-radius: 9px;
+}
+header nav {
+	display: none;
+	gap: 0.5rem;
+}
+nav a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 0.75rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+nav a:hover {
+	text-decoration: underline;
+}
+.pitch {
+	position: relative;
+	flex: 1;
+	display: grid;
+	gap: 2.5rem;
+	padding: 1.5rem var(--side) 0;
+}
+.say p {
+	max-width: 34rem;
+	margin-top: 1.25rem;
+	font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+	font-weight: 500;
+}
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin-top: 1.75rem;
+}
+.phones {
+	position: relative;
+	justify-self: center;
+	width: min(74vw, 19rem);
+	/* The phones stand behind the edge of the picture. */
+	margin-bottom: -9rem;
+}
+.phones .back {
+	display: none;
+}
+
+/* What it does. */
+section {
+	padding: clamp(4rem, 9vw, 8rem) var(--side);
+}
+.text p:not(.note, .credit) {
+	max-width: 32rem;
+	margin-top: 1.25rem;
+	font-size: clamp(1.125rem, 1.4vw, 1.3125rem);
+}
+.text .credit {
+	max-width: 32rem;
+	margin-top: 1.5rem;
+}
+.plan,
+.ride,
+.fit,
+.climbs,
+.heat {
+	display: grid;
+	align-items: center;
+	gap: 2.5rem;
+}
+.shot {
+	width: 100%;
+	border-radius: 26px;
+	box-shadow: 0 14px 44px rgb(20 12 20 / 0.22);
+}
+.ride {
+	--focus: #ffb366;
+	padding-bottom: 0;
+	background: #2a1533;
+	color: #fdf3ff;
+}
+.ride picture {
+	justify-self: center;
+	max-width: 24rem;
+}
+.ride picture img {
+	width: 100%;
+}
+.fit {
+	--focus: #0d3338;
+	overflow: hidden;
+	padding-bottom: 0;
+	background: #cfe9e5;
+	color: #0d3338;
+}
+.fit .phone {
+	justify-self: center;
+	width: min(74vw, 20rem);
+	margin-bottom: -7rem;
+}
+/* The Time machine: its four pictures with what each one says. */
+.time {
+	--focus: #3d1c34;
+	background: #ffc27d;
+	color: #3d1c34;
+}
+.ways {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1.75rem clamp(0.875rem, 2vw, 1.75rem);
+	margin: 2.5rem 0 1.5rem;
+	list-style: none;
+}
+.ways img {
+	width: 100%;
+	margin-bottom: 1rem;
+	border-radius: clamp(16px, 2vw, 26px);
+	box-shadow: 0 10px 30px rgb(61 28 52 / 0.25);
+}
+.ways p {
+	margin-top: 0.375rem;
+}
+.heat {
+	--focus: #ffd34d;
+	background: #1a0f26;
+	color: #fff4e2;
+}
+.pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: clamp(0.75rem, 2vw, 2rem);
+	max-width: 40rem;
+}
+.pair .phone {
+	border-width: clamp(4px, 0.6vw, 7px);
+	border-radius: clamp(1.25rem, 3vw, 2.4rem);
+}
+.pair .phone + .phone {
+	margin-top: clamp(1.5rem, 5vw, 4rem);
+}
+.climbs {
+	--focus: #1d3312;
+	background: #d7e6a5;
+	color: #1d3312;
+}
+/* On a phone the season fills a phone; from 700 px it is the desktop page. */
+.plan picture,
+.heat picture {
+	justify-self: center;
+	max-width: 20rem;
+}
+
+/* Why, and how climbs are found. */
+.climbs dl {
+	display: block;
+	max-width: 34rem;
+	margin-top: 1.75rem;
+	--line: rgb(29 51 18 / 0.3);
+}
+.climbs dl div {
+	padding: 1rem 0;
+}
+.climbs dt {
+	font-size: 1.375rem;
+}
+dl {
+	margin-top: 2.5rem;
+	border-top: 1px solid var(--line);
+}
+dl div {
+	padding: 1.5rem 0;
+	border-bottom: 1px solid var(--line);
+}
+dt {
+	font-size: 1.75rem;
+	font-weight: 750;
+	letter-spacing: -0.025em;
+	line-height: 1.1;
+}
+dd {
+	max-width: 34rem;
+	margin-top: 0.375rem;
+}
+
+/* The others. */
+.compare {
+	background: var(--sunken);
+}
+table {
+	width: 100%;
+	margin: 2.5rem 0 1.5rem;
+	border-collapse: collapse;
+	text-align: left;
+}
+thead {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+tr {
+	display: block;
+	padding: 1.25rem 0;
+	border-top: 1px solid var(--line);
+}
+tbody th {
+	display: block;
+	font-size: 1.5rem;
+	font-weight: 750;
+	letter-spacing: -0.02em;
+}
+td {
+	display: block;
+	margin-top: 0.5rem;
+}
+td::before {
+	content: attr(data-label);
+	display: block;
+	color: var(--muted);
+	font-size: 0.9375rem;
+}
+td:last-child {
+	font-weight: 700;
+}
+.compare .credit {
+	color: var(--muted);
+}
+.lacks {
+	margin-top: 3rem;
+}
+.lacks ul {
+	display: grid;
+	gap: 0.5rem 2.5rem;
+	margin-top: 1rem;
+	padding-left: 1.25rem;
+}
+
+/* Get started: four stops on the way up. */
+.start {
+	--focus: #ffd34d;
+	position: relative;
+	overflow: hidden;
+	background: #2b5fb0;
+	color: #fff;
+}
+.start > :not(.land) {
+	position: relative;
+}
+.start .land {
+	top: auto;
+	bottom: 0;
+	height: 100%;
+}
+ol {
+	margin-top: 2.5rem;
+	list-style: none;
+	counter-reset: stop;
+}
+ol li {
+	position: relative;
+	padding: 0 0 2rem 4.25rem;
+	counter-increment: stop;
+}
+ol li::before {
+	content: counter(stop);
+	position: absolute;
+	left: 0;
+	top: -0.375rem;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	border-radius: 50%;
+	background: #ffd34d;
+	color: #142e58;
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+/* The road between two stops. */
+ol li:not(:last-child)::after {
+	content: '';
+	position: absolute;
+	left: calc(1.375rem - 3px);
+	top: 0;
+	bottom: 0;
+	border-left: 6px dotted #ffd34d;
+}
+ol p {
+	max-width: 24rem;
+	margin-top: 0.375rem;
+}
+
+/* Questions. */
+.ask details {
+	border-top: 1px solid var(--line);
+}
+.ask details:last-child {
+	border-bottom: 1px solid var(--line);
+}
+.ask > div {
+	margin-top: 2rem;
+}
+summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	min-height: 64px;
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	cursor: pointer;
+	list-style: none;
+}
+summary::-webkit-details-marker {
+	display: none;
+}
+summary::after {
+	content: '';
+	flex: none;
+	width: 0.625rem;
+	height: 0.625rem;
+	margin-right: 0.375rem;
+	border: solid currentColor;
+	border-width: 0 2.4px 2.4px 0;
+	transform: translateY(-25%) rotate(45deg);
+}
+details[open] summary::after {
+	transform: translateY(25%) rotate(225deg);
+}
+.ask details p {
+	max-width: 40rem;
+	padding-bottom: 1.5rem;
+}
+footer {
+	--focus: #ffb366;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 2rem var(--side);
+	background: #4c2238;
+	color: #ffe9c9;
+	font-size: 1rem;
+}
+footer nav {
+	display: flex;
+	flex-wrap: wrap;
+	margin-inline: -0.75rem;
+}
+
+@media (min-width: 700px) {
+	header nav {
+		display: flex;
+	}
+	.lacks ul {
+		grid-template-columns: 1fr 1fr;
+		max-width: 56rem;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		column-gap: 3rem;
+	}
+	.plan picture,
+	.heat picture,
+	.ride picture {
+		max-width: none;
+	}
+	.fit {
+		grid-template-columns: 1fr minmax(0, 18rem);
+	}
+}
+@media (min-width: 900px) {
+	.pitch {
+		grid-template-columns: 1.15fr 1fr;
+		align-items: start;
+		gap: 3rem;
+		padding-top: clamp(1rem, 7vh, 5rem);
+	}
+	.phones {
+		align-self: end;
+		justify-self: end;
+		width: min(100%, 34rem);
+		margin-bottom: -8rem;
+	}
+	.phones .back {
+		display: block;
+		position: absolute;
+		right: 0;
+		top: 5rem;
+		width: 53%;
+	}
+	.phones .phone:not(.back) {
+		position: relative;
+		width: 57%;
+	}
+	/* The hills stay under the words: dark text needs the sky or the lightest slopes. */
+	.hero .land {
+		top: auto;
+		height: 62%;
+	}
+	.plan,
+	.ride,
+	.heat {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		gap: clamp(2.5rem, 5vw, 5rem);
+	}
+	.ride {
+		padding-block: clamp(3rem, 5vw, 5rem);
+	}
+	.fit {
+		grid-template-columns: 1fr minmax(0, 22rem);
+		padding-right: calc(var(--side) + 4vw);
+	}
+	.fit .phone {
+		width: 100%;
+	}
+	.ways {
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.climbs {
+		grid-template-columns: 1fr 1fr;
+		gap: clamp(2.5rem, 5vw, 5rem);
+	}
+	.climbs .pair {
+		order: -1;
+	}
+	thead {
+		position: static;
+		width: auto;
+		height: auto;
+		clip-path: none;
+		color: var(--muted);
+	}
+	thead th {
+		padding: 0 1.5rem 0.75rem 0;
+		font-size: 1rem;
+		font-weight: 600;
+	}
+	tr {
+		display: table-row;
+		padding: 0;
+	}
+	tbody tr {
+		border-top: 1px solid var(--line);
+	}
+	tbody th,
+	td {
+		display: table-cell;
+		padding: 1.25rem 1.5rem 1.25rem 0;
+		vertical-align: baseline;
+	}
+	td::before {
+		content: none;
+	}
+	.start {
+		padding-bottom: 6rem;
+	}
+	ol {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		align-items: end;
+		gap: 2rem;
+		margin: 0 0 3.5rem;
+	}
+	/* Each stop stands higher than the one before. */
+	ol li {
+		padding: 4rem 0 0;
+	}
+	ol li:nth-child(1) {
+		margin-bottom: 0;
+	}
+	ol li:nth-child(2) {
+		margin-bottom: 3.5rem;
+	}
+	ol li:nth-child(3) {
+		margin-bottom: 7rem;
+	}
+	ol li:nth-child(4) {
+		margin-bottom: 10.5rem;
+	}
+	ol li::before {
+		top: 0;
+	}
+	ol li:not(:last-child)::after {
+		left: 3.5rem;
+		right: -1.25rem;
+		top: 1.375rem;
+		bottom: auto;
+		border-left: 0;
+		border-top: 6px dotted #ffd34d;
+		transform-origin: 0 50%;
+		transform: rotate(-13deg);
+	}
+	.ask {
+		display: grid;
+		grid-template-columns: 2fr 3fr;
+		gap: 3rem;
+	}
+	.ask > div {
+		margin-top: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		scroll-behavior: auto;
+	}
+}
+@media (forced-colors: active) {
+	.go {
+		border: 2px solid;
+	}
+}

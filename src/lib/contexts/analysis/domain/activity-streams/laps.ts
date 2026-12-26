@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the averages of each part of a workout.
+ */
+
 import type { Observation } from '../model';
 
 /** Measured averages over one lap's recorded seconds; a channel never measured stays null. */
 export type LapStats = Readonly<{
 	/** Recorded seconds the lap covered; paused or missed ticks add none. */
 	seconds: number;
+	/** Average power, in watts; null when not measured. */
 	avgPower: number | null;
+	/** Highest power, in watts; null when not measured. */
 	maxPower: number | null;
+	/** Average heart rate; null when not measured. */
 	avgHr: number | null;
+	/** Average turns of the pedals per minute; null when not measured. */
 	avgCadence: number | null;
 	/** Mean prescribed watts over seconds that had a watt target. */
 	avgTarget: number | null;
@@ -49,6 +57,7 @@ export function matchLaps(
 	return lapSteps.map((step) => queues.get(step)?.shift() ?? null);
 }
 
+/** The average; null when there is nothing to average. */
 const mean = (sum: number, count: number) => (count ? sum / count : null);
 
 /** Measured averages of one sample range; never fills a missing reading with zero. */

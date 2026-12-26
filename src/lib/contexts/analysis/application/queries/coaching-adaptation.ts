@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the facts it needs to check a plan.
+ */
+
+import { describeError, valid } from './stored-activity';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type {
 	MorningReadingRepository,
 	RecordingCoverageRepository,
@@ -7,7 +13,6 @@ import type {
 	WellnessRepository
 } from '../../domain/ports';
 import type { CoachingAdaptationEvidenceDto } from '../dto';
-import type { RecordingSummary } from '../../domain/recording-summary';
 import { localDay } from './activity-calendar';
 
 /** Local days of morning readings sent with the evidence: the HRV baseline. */
@@ -24,7 +29,9 @@ export type ReadCoachingAdaptationEvidence = (
  * unknown measurements; neither an undated activity nor a simulation proves adherence.
  */
 export type AthleteInputSources = Readonly<{
+	/** Where the check-ins are kept. */
 	wellness: WellnessRepository;
+	/** Where the athlete's word is kept that every activity is recorded. */
 	coverage: RecordingCoverageRepository;
 	/** Overnight HRV and resting HR; absent in older wiring. */
 	morning?: MorningReadingRepository;
@@ -48,7 +55,9 @@ export const readCoachingAdaptationEvidence =
 				const recordedAt = recording.recordedAt;
 				if (typeof recordedAt !== 'number' || !Number.isFinite(recordedAt)) continue;
 				if (recordedAt < from || recordedAt > through) continue;
-				if (!validMeasurements(recording))
+				const { durationMinutes, tss, zoneMinutesTotal, z1z2Minutes, sessionRpe } = recording;
+				const high = [recording.z4plusMinutes, recording.z5plusMinutes];
+				if (!valid(durationMinutes, tss, zoneMinutesTotal, z1z2Minutes, sessionRpe, ...high))
 					return err(`Recording ${recording.id} contains invalid adaptation measurements.`);
 				const measuredHighZone = recording.performance?.measuredHighZone;
 				recordings.push({
@@ -57,7 +66,7 @@ export const readCoachingAdaptationEvidence =
 					...(recording.loadMethod && { loadMethod: recording.loadMethod }),
 					recordedAt,
 					plannedSessionId: recording.plannedSessionId ?? null,
-					durationMinutes: recording.durationMinutes ?? null,
+					durationMinutes: trainedMinutes(recording),
 					tss: recording.tss ?? null,
 					zoneMinutesTotal: recording.zoneMinutesTotal ?? null,
 					z1z2Minutes: recording.z1z2Minutes ?? null,
@@ -119,24 +128,4 @@ async function morningEvidence(repository: MorningReadingRepository, day: string
 		.filter((reading) => reading.id >= first && reading.id <= day)
 		.sort((a, b) => a.id.localeCompare(b.id))
 		.map(({ id, hrv, restingHr }) => ({ day: id, hrv, restingHr }));
-}
-
-/** Allow sparse legacy rows but block invalid magnitudes before they affect a plan decision. */
-function validMeasurements(recording: RecordingSummary) {
-	return [
-		recording.durationMinutes,
-		recording.tss,
-		recording.zoneMinutesTotal,
-		recording.z1z2Minutes,
-		recording.z4plusMinutes,
-		recording.z5plusMinutes,
-		recording.sessionRpe
-	].every(
-		(value) => value === undefined || value === null || (Number.isFinite(value) && value >= 0)
-	);
-}
-
-/** Retain the storage failure's explanation even for non-Error rejections. */
-function describeError(error: unknown): string {
-	return error instanceof Error && error.message ? error.message : String(error);
 }

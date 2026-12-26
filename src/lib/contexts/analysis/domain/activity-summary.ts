@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adds up what an activity measured: distance, time, metres climbed and averages.
+ */
+
 import type { Observation } from './model';
 
 /**
@@ -7,12 +11,15 @@ import type { Observation } from './model';
  * filled in. Distance, moving time and ascent come from the GPS track when there is one.
  */
 export type ActivitySummary = Readonly<{
+	/** Distance, in metres. */
 	distanceM: number | null;
+	/** Seconds in motion. */
 	movingSeconds: number | null;
 	/** GPS altitude gain, or the trainer's simulated climb from grade without a track. */
 	elevationGainM: number | null;
 	/** Distance over moving time. */
 	avgSpeedKmh: number | null;
+	/** Average heart rate. */
 	avgHr: number | null;
 	/** Time-weighted over every second with a power reading, zeros included. */
 	avgPower: number | null;
@@ -22,6 +29,23 @@ export type ActivitySummary = Readonly<{
 	source: 'track' | 'samples';
 }>;
 
+/**
+ * How long the athlete trained, in minutes: the time spent moving, or the whole duration when
+ * no movement was measured. An imported file's duration runs from start to finish, so a stop
+ * for coffee would count as training. Null when neither is known.
+ */
+export const trainedMinutes = (
+	record: Readonly<{
+		/** The stored totals; only the time in motion is used here. */
+		summary?: Pick<ActivitySummary, 'movingSeconds'> | null;
+		/** The whole duration, in minutes. */
+		durationMinutes?: number | null;
+	}>
+): number | null =>
+	record.summary?.movingSeconds
+		? record.summary.movingSeconds / 60
+		: (record.durationMinutes ?? null);
+
 /** Measured totals of a GPS track, from the outdoor track totals query. */
 export type TrackTotalsInput = Readonly<{
 	/** Metres. */
@@ -30,6 +54,7 @@ export type TrackTotalsInput = Readonly<{
 	elevationGain: number;
 	/** Milliseconds. */
 	movingTime: number;
+	/** Whether the track has usable heights. */
 	hasElevation: boolean;
 }>;
 
@@ -38,6 +63,7 @@ export const MAX_SAMPLE_GAP_MS = 5000;
 /** Below this speed (m/s, 1.8 km/h) a second is standing still. */
 export const MOVING_SPEED_MPS = 0.5;
 
+/** Rounds a number to a number of decimals. */
 const round = (value: number, digits: number) => {
 	const scale = 10 ** digits;
 	return Math.round(value * scale) / scale;

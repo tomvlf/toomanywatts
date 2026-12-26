@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells the athlete when the app changed the FTP by itself.
+ */
+
 import type { EventMap } from '$lib/shared-kernel/events';
 
 /** What an automatic FTP estimate changed, in plain words. */

@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+Imports activities from a file the athlete picks. Everything is read on the device itself.
+-->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { bus } from '$lib/composition';
@@ -6,6 +10,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import { progressView, type PhaseProgress } from './import-progress';
 
+	/** What the page gives this component. */
 	let {
 		importActivities
 	}: {
@@ -13,12 +18,17 @@
 		importActivities: (source: ImportSource) => Promise<Result<ImportSummary>>;
 	} = $props();
 
+	/** True while an import runs. */
 	let busy = $state(false);
 	/** Latest shown progress of the running phase; null while unpacking or reading the file. */
 	let progress = $state<PhaseProgress | null>(null);
+	/** When the numbers on screen were last refreshed, in Unix milliseconds. */
 	let shownAt = $state(0);
+	/** How many steps this import has: reading and saving, or saving only. */
 	let steps = $state<1 | 2>(1);
+	/** The result; null until the import is done. */
 	let summary = $state<ImportSummary | null>(null);
+	/** What went wrong, in words; empty when nothing did. */
 	let error = $state('');
 
 	/** Pick a Strava bulk export or one activity file; the chosen upload stays local. */
@@ -30,18 +40,19 @@
 		error = '';
 		summary = null;
 		progress = null;
-		// The codec limit, checked before reading the file into memory.
-		if (file.size > 268_435_456) {
+		const zip = file.name.toLowerCase().endsWith('.zip');
+		// The codec limit, checked before reading the file into memory; an archive is read in parts.
+		if (!zip && file.size > 268_435_456) {
 			error = 'That file is larger than 256 MiB. Import a smaller one.';
 			return;
 		}
 		busy = true;
-		const zip = file.name.toLowerCase().endsWith('.zip');
 		steps = zip ? 2 : 1;
 		const stop = listen();
 		try {
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			const source: ImportSource = zip ? { zip: bytes } : { file: { name: file.name, bytes } };
+			const source: ImportSource = zip
+				? { zip: file }
+				: { file: { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } };
 			const result = await importActivities(source);
 			if (result.ok) summary = result.value;
 			else error = result.error;
@@ -68,6 +79,7 @@
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let decodeStart: number | null = null;
 		let saveStart = 0;
+		/** Shows the newest progress now. */
 		const flush = () => {
 			clearTimeout(timer);
 			timer = undefined;
@@ -77,6 +89,7 @@
 			shownAt = pendingAt;
 			pending = null;
 		};
+		/** Takes in progress, but redraws only now and then so a slow phone keeps up. */
 		const report = (next: PhaseProgress) => {
 			pending = next;
 			pendingAt = performance.now();
@@ -102,6 +115,7 @@
 		};
 	}
 
+	/** The progress in words; null while there is nothing to tell. */
 	const view = $derived(progress ? progressView(progress, shownAt, steps) : null);
 
 	/** One line of honest counts; absent categories are not reported as zero. */

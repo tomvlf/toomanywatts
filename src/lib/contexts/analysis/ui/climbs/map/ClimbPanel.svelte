@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The list next to the climbs map. On a phone it can be dragged to three heights.
+-->
 <script lang="ts" module>
 	/** How much of a phone the list takes. */
 	export type PanelSize = 'low' | 'half' | 'tall';
@@ -19,26 +23,37 @@
 		height = $bindable(0),
 		children
 	}: {
+		/** The title of the list. */
 		title: string;
+		/** The words under the title. */
 		line: string;
+		/** Whether the list stands beside the map. */
 		wide: boolean;
+		/** How much of the screen the list takes. */
 		size: PanelSize;
 		/** Its height in pixels, for the map to stay clear of. */
 		height?: number;
+		/** The list itself. */
 		children: Snippet;
 	} = $props();
 
+	/** The three sizes, from small to large. */
 	const STEPS: readonly PanelSize[] = ['low', 'half', 'tall'];
 	/** Dragged less than this, it goes back to where it was. */
 	const DRAG_PX = 30;
+	/** The list on the page. */
 	let panel: HTMLElement;
+	/** Where a pull began; null when there is none. */
 	let grip: { y: number; height: number } | null = null;
+	/** The height under the finger, in pixels; null when nobody pulls. */
 	let dragged = $state<number | null>(null);
 
+	/** Lets the list follow the finger. */
 	function drag(event: PointerEvent) {
 		if (!grip) return;
 		dragged = Math.max(84, grip.height + grip.y - event.clientY);
 	}
+	/** Goes one size up or down when the finger lets go. */
 	function drop(event: PointerEvent) {
 		if (!grip) return;
 		const by = grip.y - event.clientY;

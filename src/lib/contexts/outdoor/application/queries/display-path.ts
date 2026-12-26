@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Thins out a path before it is drawn. Thousands of points would make a phone slow, and nobody can
+ * see the difference.
+ */
+
 import { processData as downsample } from 'downsample-lttb';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
@@ -43,6 +48,7 @@ export function liveDisplayPath(
 ): (points: readonly LatLng[]) => LatLng[] {
 	let base: LatLng[] = [];
 	let covered = 0;
+	/** Only the place of a point, without its other data. */
 	const position = ({ lat, lng }: LatLng): LatLng => ({ lat, lng });
 	return (points) => {
 		if (points.length < covered || points.length - covered >= refresh || points.length <= budget) {

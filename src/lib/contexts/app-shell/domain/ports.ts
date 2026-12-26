@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the app needs from the browser to remember the map and the colours.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import type { BasemapChoice } from './basemap';
 import type { ColorSchemeChoice } from './color-scheme';
@@ -11,6 +15,7 @@ export type { ClockPort } from '$lib/shared-kernel/types';
 export interface BasemapPreferenceStore {
 	/** Null when nothing valid was ever chosen; callers then use the default. */
 	read(): Result<BasemapChoice | null>;
+	/** Remember the choice. */
 	write(choice: BasemapChoice): Result<void>;
 }
 
@@ -27,5 +32,6 @@ export interface TileCache {
 export interface ColorSchemePreferenceStore {
 	/** Null when nothing valid was ever chosen; callers then use the default. */
 	read(): Result<ColorSchemeChoice | null>;
+	/** Remember the choice. */
 	write(choice: ColorSchemeChoice): Result<void>;
 }

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks the library files before the app uses them.
+ */
+
 import { parseSwf } from '$lib/formats/swf';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -13,7 +17,9 @@ import {
 } from '../../domain/model';
 import { swfToWorkout } from './swf';
 
+/** The known levels. */
 const DIFFICULTIES: readonly Difficulty[] = ['easy', 'moderate', 'hard'];
+/** The known kinds of effort. */
 const EMPHASES: readonly Emphasis[] = [
 	'recovery',
 	'endurance',
@@ -24,6 +30,7 @@ const EMPHASES: readonly Emphasis[] = [
 	'anaerobic',
 	'test'
 ];
+/** The known shapes. */
 const SHAPES: readonly WorkoutShape[] = [
 	'steady',
 	'long',
@@ -36,13 +43,16 @@ const SHAPES: readonly WorkoutShape[] = [
 	'test'
 ];
 
+/** Whether a value is a set of named fields. */
 const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Whether a value is a real number above zero. */
 const positive = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isFinite(value) && value > 0;
 /** Unknown or malformed optional measurements become null, never zero. */
 const measured = (value: unknown) =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+/** The value when it is in the list, or null. */
 const member = <T extends string>(values: readonly T[], value: unknown): T | null =>
 	values.includes(value as T) ? (value as T) : null;
 

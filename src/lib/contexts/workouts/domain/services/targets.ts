@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks what a step of a workout may ask.
+ */
+
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StepTarget, WorkoutStep } from '../model';

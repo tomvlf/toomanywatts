@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Passes positions to a worker during a ride.
+ */
+
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { TrackBatch, TrackRequest } from '../../domain/tracking';
 import type { TrackProcessor } from '../../domain/ports';
@@ -22,13 +26,16 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 		waiting.get(data.id)?.(data.result);
 		waiting.delete(data.id);
 	};
-	worker.onerror = worker.onmessageerror = () => {
+	/** Answer every waiting batch, so nothing waits for a worker that is gone. */
+	const fail = (message: string) => {
 		failed = true;
-		for (const resolve of waiting.values()) resolve(err('The GPS worker failed. Stop and retry.'));
+		for (const resolve of waiting.values()) resolve(err(message));
 		waiting.clear();
 	};
+	worker.onerror = worker.onmessageerror = () => fail('The GPS worker failed. Stop and retry.');
 	return {
 		failed: () => failed,
+		/** Gives the worker one task and waits for its answer. */
 		async process(message: TrackRequest): Promise<WorkerReply> {
 			if (failed) return err('The GPS worker failed. Stop and retry.');
 			const id = request++;
@@ -37,9 +44,10 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 				worker.postMessage({ id, payload: message });
 			});
 		},
+		/** Stops the worker. */
 		terminate() {
-			failed = true;
 			worker.terminate();
+			fail('GPS recording stopped.');
 		}
 	};
 }

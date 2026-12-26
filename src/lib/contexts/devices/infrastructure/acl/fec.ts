@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The language of Tacx and similar trainers (FE-C). The fixed numbers come from that standard: they
+ * mark the start, the kind and the channel of a message.
+ */
+
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { bytes, u16le } from './bytes';
 
@@ -8,9 +13,13 @@ export const FEC = {
 	notify: '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e',
 	write: '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e'
 } as const;
+/** The byte every message starts with. */
 const SYNC = 0xa4;
+/** Marks a message that needs no confirmation. */
 const BROADCAST = 0x4e;
+/** Marks a message that asks for a confirmation. */
 const ACKNOWLEDGED = 0x4f;
+/** The channel Tacx trainers listen on. */
 const CHANNEL = 0x05;
 /** ANT checksum over header and payload; including the checksum itself must yield zero. */
 function xor(data: ArrayLike<number>) {
@@ -36,6 +45,7 @@ export function unframe(message: Uint8Array): Result<Uint8Array> | undefined {
 	return ok(message.slice(4, 12));
 }
 
+/** The filler for places that mean "not used". */
 const RESERVED = 0xff;
 /** Page 48: total resistance in 0.5 % steps. */
 export const encodeResistance = (percent: number) =>

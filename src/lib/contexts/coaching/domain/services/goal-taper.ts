@@ -32,6 +32,7 @@ import {
 export type GoalTaper = Readonly<{
 	/** First day of the taper. */
 	startDay: string;
+	/** The day of the goal. */
 	goalDay: string;
 	/** Role of every selected day in the taper, by date. */
 	roles: ReadonlyMap<string, GoalSessionRole>;
@@ -57,7 +58,8 @@ export function planGoalTaper(
 	const expanded = expandGoalSlots(days, season.startDate, goalDay, timeZone);
 	if (!expanded.ok) return err(expanded.error);
 	const slots = expanded.value;
-	const startDay = addDaysToCalendarDay(goalDay, -taperDays(season), timeZone);
+	const startDay = addDaysToCalendarDay(goalDay, -taperDays(season));
+	/** True when a day is far enough before the goal for a hard session. */
 	const early = (date: string) => daysBetween(date, goalDay) > TAPER_HARD_FREE_DAYS;
 
 	const dates = slots.map((slot) => slot.date).filter((date) => date >= startDay);
@@ -70,7 +72,7 @@ export function planGoalTaper(
 	const hardDay = afterNormalDay ? undefined : candidate;
 
 	const roles = new Map<string, GoalSessionRole>();
-	for (const week of groupSlotsByWeek(slots, season.startDate, timeZone))
+	for (const week of groupSlotsByWeek(slots, season.startDate))
 		week.forEach(({ date }, index) => {
 			if (date < startDay) return;
 			roles.set(
@@ -115,6 +117,7 @@ export function taperTargets(
 		const length = Math.min(7, daysBetween(week.weekStart, taper.goalDay));
 		const normalDays = Math.max(0, daysBetween(week.weekStart, taper.startDay));
 		const share = (normalDays + (length - normalDays) * TAPER_TARGET_DEFAULT) / 7;
+		/** Makes a number smaller by a factor; an unknown number stays unknown. */
 		const scale = (value: number | null, factor: number) =>
 			value === null ? null : Math.round(value * factor);
 		return {

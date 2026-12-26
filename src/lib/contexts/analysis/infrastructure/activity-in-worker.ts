@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Does the calculations for the page of one activity in the background.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import type { ActivityStreamsInput, ActivityStreamsPort } from '../domain/ports';
 import type { LapStats } from '../domain/activity-streams/laps';
@@ -29,6 +33,9 @@ export function activityStreamsInWorker(
 	});
 	let loaded: ActivityStreamsInput | null = null;
 
+	/**
+	 * Asks the background worker one question; sends the samples only when it does not hold them yet.
+	 */
 	async function ask<T>(input: ActivityStreamsInput, message: ActivityMessage): Promise<Result<T>> {
 		const started = kept.ensure();
 		if (!started.ok) return started;

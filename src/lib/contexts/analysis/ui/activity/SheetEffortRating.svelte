@@ -14,7 +14,9 @@
 	}: {
 		/** Saved CR-10 rating; null or undefined when the athlete hasn't rated the session. */
 		current: number | null | undefined;
+		/** What the app expects from the training load; null when unknown. */
 		guess?: number | null;
+		/** Saves the answer. */
 		save: (sessionRpe: number | null) => Promise<Result<unknown>>;
 	} = $props();
 
@@ -32,15 +34,21 @@
 		'Nearly maximal',
 		'Maximal'
 	];
+	/** The numbers to choose from. */
 	const scale = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
+	/** The answer that is stored; null when there is none. */
 	let saved = $state<number | null>((() => current ?? null)());
+	/** True while the answer is being saved. */
 	let saving = $state(false);
+	/** What went wrong, in words. */
 	let error = $state('');
 	/** The one button Tab reaches; the arrows move between the others. */
 	let reach = $state<number>((() => current || guess || 1)());
+	/** The row of buttons on the page. */
 	let row = $state<HTMLElement>();
 
+	/** Saves a number, or clears it when it was already chosen. */
 	async function tap(value: number) {
 		if (saving) return;
 		const next = saved === value ? null : value;
@@ -53,6 +61,7 @@
 		else error = `Couldn’t save the rating. ${result.error}`;
 	}
 
+	/** Moves between the buttons with the arrow keys. */
 	function walk(event: KeyboardEvent) {
 		const to = { ArrowRight: reach + 1, ArrowLeft: reach - 1, Home: 1, End: 10 }[event.key];
 		if (to === undefined) return;

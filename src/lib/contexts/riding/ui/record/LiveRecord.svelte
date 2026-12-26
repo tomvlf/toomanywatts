@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The screen during a ride. It looks like a record on a turntable: one turn is the whole ride, and
+the needle shows where the athlete is.
+-->
 <script lang="ts">
 	import { stepRoles } from '../../application/queries/workout-steps';
 	import type { RunView } from '../../application/use-cases/RunWorkout';
@@ -44,6 +49,7 @@
 		onmap,
 		errorHelp = null
 	}: {
+		/** The running ride. */
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
 		pace: boolean;
@@ -60,12 +66,19 @@
 		errorHelp?: ((error: string) => string | null) | null;
 	} = $props();
 
+	/** The state of the workout; missing without one. */
 	let snapshot = $derived(session.snapshot);
+	/** The current step; null without a workout. */
 	let view = $derived(snapshot?.view ?? null);
+	/** The state of the road; null without one. */
 	let course = $derived(session.courseSnapshot ?? null);
+	/** The state of the virtual gears; null without them. */
 	let shifting = $derived(session.shiftingSnapshot ?? null);
+	/** The steps of the workout. */
 	let steps = $derived(session.steps);
+	/** What each step is: an interval, a rest and so on. */
 	let roles = $derived(stepRoles(steps));
+	/** The newest readings. */
 	let live = $derived(session.live);
 
 	/** What kind of ride is on the record. */
@@ -77,11 +90,17 @@
 	// recorded second; and the ridden minutes for a ride without a plan. Plain arrays: only
 	// `count` and `tick` are reactive, so long rides stay cheap.
 	let recent: (number | null)[] = [];
+	/** The line that is cut into the record: one point for each second. */
 	let points: { x: number; value: number | null }[] = [];
+	/** The finished minutes of a ride without a plan. */
 	let minutes: MinuteReading[] = [];
+	/** The sums of the minute that is being ridden. */
 	let current = { index: -1, powerSum: 0, powerN: 0, speedSum: 0, speedN: 0 };
+	/** How many points the line has. */
 	let count = $state(0);
+	/** Goes up with every new second, so the screen knows it must look again. */
 	let tick = $state(0);
+	/** The last second that was used, so none counts twice. */
 	let lastSeconds = -1;
 
 	/** The unplanned disc's minutes: the completed ones plus the minute being ridden. */
@@ -94,6 +113,7 @@
 		return current.index >= 0 ? [...minutes, now] : minutes;
 	});
 
+	/** The record to draw. */
 	let disc = $derived.by((): RideDisc | null => {
 		if (view) {
 			return workoutDisc(steps, view.durations, session.ftp, {
@@ -108,6 +128,11 @@
 	$effect(() => {
 		const reading = live;
 		const plate = disc;
+		// While the ride is paused nothing is measured, so the last watts must not linger.
+		if (reading.paused && recent.length) {
+			recent = [];
+			tick++;
+		}
 		if (!plate || !reading.sample || reading.seconds === lastSeconds) return;
 		lastSeconds = reading.seconds;
 		const sample = reading.sample;
@@ -155,6 +180,7 @@
 		return ahead ? ahead.grade : null;
 	});
 
+	/** All texts and buttons for this moment. */
 	let model = $derived.by((): LiveView | null => {
 		const sample = live.sample;
 		const common = {
@@ -237,6 +263,7 @@
 		return help ? `${session.error} ${help}` : session.error;
 	}
 
+	/** The one message on screen; null when there is nothing to say. */
 	let note = $derived(
 		noteOf({
 			error: rideError(),
@@ -261,6 +288,7 @@
 		previous = view;
 		if (cue && session.audio) play(cue);
 	});
+	/** Sound a short or long beep. */
 	function play(cue: 'short' | 'long') {
 		const audio = session.audio;
 		if (!audio) return;
@@ -336,11 +364,13 @@
 		}
 	}
 
+	/** The slider. */
 	let sliderEl = $state<HTMLInputElement | null>(null);
 
 	/** The pause panel covers the screen while paused, and asks when a leave was attempted. */
 	let panelOpen = $derived(session.paused || session.confirmDiscard);
 
+	/** What the keys do during a ride. */
 	function onkeydown(event: KeyboardEvent) {
 		// The pause panel owns the keys while it is open; its buttons are focused.
 		if (panelOpen) return;
@@ -366,6 +396,7 @@
 
 	/** Where the rider's finger holds the slider; null when it follows the ride. */
 	let held = $state<number | null>(null);
+	/** When the slider last sent something, in milliseconds. */
 	let sentAt = 0;
 
 	/** While the slider moves the trainer follows, at most four times a second. */
@@ -376,6 +407,7 @@
 		sendIntensity(held);
 	}
 
+	/** The finger leaves the slider: send the chosen value. */
 	function sliderReleased(event: Event) {
 		const value = Number((event.target as HTMLInputElement).value);
 		held = null;

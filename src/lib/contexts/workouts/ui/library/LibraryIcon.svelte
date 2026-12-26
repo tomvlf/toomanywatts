@@ -1,4 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The small line drawings on the buttons of the library.
+-->
 <script lang="ts" module>
 	/** The prototype's icons as path data, on a 24 px grid. */
 	const ICONS = {
@@ -17,6 +21,7 @@
 		},
 		play: { d: 'M7 4.5v15l12-7.5z', solid: true }
 	} as const;
+	/** The names of the icons. */
 	export type LibraryIconName = keyof typeof ICONS;
 	/** The icon of a sport; a new sport without its own drawing shows none. */
 	export const sportIcon = (id: string): LibraryIconName | null =>
@@ -24,7 +29,9 @@
 </script>
 
 <script lang="ts">
+	/** Which icon, and how large in pixels. */
 	let { name, size = 22 }: { name: LibraryIconName; size?: number } = $props();
+	/** The drawing of the chosen icon. */
 	const icon = $derived<{ d: string; width?: number; solid?: boolean }>(ICONS[name]);
 </script>
 

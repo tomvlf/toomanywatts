@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts climbs and the heatmap together.
+ */
+
 import { exportClimbsCsv } from '../contexts/analysis/application/queries/export-climbs-csv';
 import { AnalyzeTrackTerrain } from '../contexts/analysis/application/use-cases/terrain/AnalyzeTrackTerrain';
 import {
@@ -8,6 +12,7 @@ import {
 import { FindActivitiesOnRoad } from '../contexts/analysis/application/use-cases/terrain/FindActivitiesOnRoad';
 import { MatchNamedClimbs } from '../contexts/analysis/application/use-cases/terrain/MatchNamedClimbs';
 import { RefreshHeatmaps } from '../contexts/analysis/application/use-cases/terrain/RefreshHeatmaps';
+import { WishForClimb } from '../contexts/analysis/application/use-cases/terrain/WishForClimb';
 import { ScheduleHeatmapRefresh } from '../contexts/analysis/application/use-cases/terrain/ScheduleHeatmapRefresh';
 import { withAthleteClimbs } from '../contexts/analysis/infrastructure/gateways/athlete-named-catalog';
 import { httpClimbAtlas } from '../contexts/analysis/infrastructure/gateways/climb-atlas.http';
@@ -24,16 +29,14 @@ import { type Result, ok } from '../shared-kernel/types';
 import { bus, clock, tracks, backgroundFailure, reportFailure } from './shared';
 import type { Bindings } from './container';
 
-/** Climbs, segments and the heatmap: detected in workers from the saved tracks, read by pages. */
+/** Climbs and the heatmap: detected in workers from the saved tracks, read by pages. */
 export function composeTerrain(bindings: Bindings) {
 	const terrain = bindings.terrain;
 	const readTrack = GetTrack(tracks);
 	const analyzeTerrain = AnalyzeTrackTerrain({
 		readTrack,
 		climbs: terrain.climbs,
-		segments: terrain.segments,
-		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs }),
-		newId: () => crypto.randomUUID()
+		compute: terrainInWorker({ climbs: terrain.climbs })
 	});
 	const namedCatalog = withAthleteClimbs(httpNamedClimbCatalog(), terrain.athleteClimbs);
 	const matchNamed = MatchNamedClimbs({
@@ -82,16 +85,16 @@ export function composeTerrain(bindings: Bindings) {
 		athleteClimbs: terrain.athleteClimbs,
 		trackStarts: trackStartReader(),
 		recordings: bindings.recordingRepository,
-		tracks
+		tracks,
+		wishes: terrain.climbWishes
 	};
 	const climbAtlas = {
 		read: bindings.analysisTerrainQueries.getClimbAtlas(atlasDependencies),
 		ground: bindings.analysisTerrainQueries.getClimbGround(atlasDependencies.atlas),
 		times: bindings.analysisTerrainQueries.getClimbTimes(atlasDependencies),
-		heights: bindings.analysisTerrainQueries.getClimbHeights(atlasDependencies)
+		heights: bindings.analysisTerrainQueries.getClimbHeights(atlasDependencies),
+		wish: WishForClimb({ wishes: terrain.climbWishes, clock })
 	};
-	const readSegments = bindings.analysisTerrainQueries.readSegments(terrain.segments);
-	const readSegmentHistory = bindings.analysisTerrainQueries.readSegmentHistory(terrain.segments);
 	// Pass dates come from the tracks' index keys; only an unindexed older track is read whole.
 	const getNamedClimb = bindings.analysisTerrainQueries.getNamedClimb({
 		catalog: namedCatalog,
@@ -159,7 +162,7 @@ export function composeTerrain(bindings: Bindings) {
 			.catch(reportFailure('Cannot refresh the heatmap'));
 	});
 	const operations = {
-		/** Climbs, recurring segments and their local history, read from stored results. */
+		/** Climbs and their local history, read from stored results. */
 		readClimbs,
 		getClimbs,
 		getClimb,
@@ -169,8 +172,6 @@ export function composeTerrain(bindings: Bindings) {
 		climbAtlas,
 		/** The climbs of one ride, each beside the last ascent on an earlier ride. */
 		getRideClimbs,
-		readSegments,
-		readSegmentHistory,
 		getNamedClimb,
 		exportClimbsCsv: exportClimbsCsv(terrain.climbs, terrain.namedAttempts),
 		/** One sport's roads by month, small enough to open the heatmap page with. */
@@ -184,4 +185,5 @@ export function composeTerrain(bindings: Bindings) {
 	};
 	return { operations, readTrack, analyzeTerrain, matchNamed, heatmapRefresh, clearHeatmaps };
 }
+/** Everything about climbs and the heatmap that pages can use. */
 export type Terrain = ReturnType<typeof composeTerrain>;

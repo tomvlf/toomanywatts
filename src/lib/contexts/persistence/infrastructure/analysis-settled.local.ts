@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers that every activity has been analysed, so the next start of the app is faster.
+ */
+
 import type { AnalysisSettled } from '../../analysis/domain/ports';
 import { withTrainingDB } from './db';
 import { onStoreWrite } from './store-writes';
 
+/** Where it is remembered in the browser's storage. */
 const KEY = 'tmw:analysis-settled';
 /** What background analysis depends on: a write to any of these may leave work to do. */
 const inputs = ['analysis.recordings', 'analysis.jobs', 'outdoor.tracks'] as const;
 
+/**
+ * How often something was written since the app started; tells whether data changed during a check.
+ */
 let writes = 0;
 // Any write, also a restore or one from a page that never starts the queue, ends the state
 // before it happens. So a tab closed halfway always checks again.
@@ -30,6 +38,7 @@ const withCounts = async (version: string) =>
 /** Remember in local storage that background analysis had nothing left to do. */
 export function analysisSettled(): AnalysisSettled {
 	return {
+		/** True when everything was already worked out with this version and nothing changed since. */
 		async holds(version) {
 			try {
 				const settled = globalThis.localStorage?.getItem(KEY);
@@ -38,6 +47,10 @@ export function analysisSettled(): AnalysisSettled {
 				return false;
 			}
 		},
+		/**
+		 * Starts watching; the function it gives back notes "all done", unless something changed
+		 * meanwhile.
+		 */
 		watch() {
 			const before = writes;
 			return async (version) => {

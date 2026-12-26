@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What is saved about a climb that was found in a ride.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { ClimbCategory, SteepestWindow } from './stats';
 
 /** One detected climb of one saved track, as the climbs page and CSV export read it. */
 export type StoredClimb = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** The GPS track it was found on. */
 	trackId: ID;
 	/**
 	 * The same climb across rides: climbs whose paths match share it (see climbGroups).
@@ -21,19 +27,29 @@ export type StoredClimb = Readonly<{
 	elapsedMs?: number | null;
 	/** Inclusive fix indexes in the saved track's flattened point stream. */
 	startIdx: number;
+	/** The last point of the climb on the track. */
 	endIdx: number;
 	/** Metres from the start of the climb's uninterrupted span to its ends. */
 	startM: number;
+	/** Metres from the start of the stretch to the top. */
 	endM: number;
+	/** Its length, in metres. */
 	lengthM: number;
 	/** Net rise, cumulative metres up and down, and average grade in percent. */
 	gain: number;
+	/** Metres down inside the climb. */
 	loss: number;
+	/** The average steepness, in percent. */
 	avgGrade: number;
+	/** The steepest 100 metres; null when the climb is shorter. */
 	steepest100: SteepestWindow | null;
+	/** The steepest 500 metres; null when the climb is shorter. */
 	steepest500: SteepestWindow | null;
+	/** The steepest 1,000 metres; null when the climb is shorter. */
 	steepest1000: SteepestWindow | null;
+	/** A number for how hard the climb is: higher is harder. */
 	fiets: number;
+	/** How heavy it is. */
 	category: ClimbCategory;
 	/** Capped path for the map and the profile brackets. */
 	polyline: readonly LatLng[];
@@ -115,31 +131,5 @@ export function* outlinePages(rows: readonly StoredClimb[], size: number) {
 export const outlineClimbs = (rows: readonly StoredClimb[]): ClimbOutline[] =>
 	[...outlinePages(rows, rows.length || 1)].flat();
 
-/** One ride's contribution to a segment, kept once per track. */
-export type SegmentRide = Readonly<{
-	trackId: ID;
-	/** When the ride started, in Unix ms. */
-	startedAt: number;
-	/** Time over the ridden span, or null when the span was not a completion of the segment. */
-	elapsedMs: number | null;
-}>;
-
-/** A recurring uninterrupted GPS span, recognized across rides by geometry. */
-export type StoredSegment = Readonly<{
-	id: ID;
-	/** Capped representative path. */
-	points: readonly LatLng[];
-	lengthM: number;
-	/** One entry per ride that covered this segment, including the registering ride. */
-	rides: readonly SegmentRide[];
-}>;
-
-/** Display and storage caps: bigger polylines are downsampled before storage. */
+/** Storage cap: a longer climb path is downsampled before it is stored. */
 export const MAX_CLIMB_POLYLINE = 256;
-export const MAX_SEGMENT_POINTS = 256;
-/** Fastest completions a segment summary reports, best first. */
-export const MAX_SEGMENT_EFFORTS = 3;
-/** Shorter spans are not segments: they cannot be told apart at GPS accuracy. */
-export const MIN_SEGMENT_LENGTH = 300;
-/** A ridden span longer than this share of the segment is not a timed completion. */
-export const SEGMENT_COMPLETION_TOLERANCE = 1.25;

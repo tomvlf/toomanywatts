@@ -4,8 +4,10 @@
 // stand in units.ts. tests/agentic/one-ride.test.ts keeps other formatters out.
 
 const LOCALE = 'en-GB';
+/** One day in milliseconds, to turn a day number into a moment. */
 const DAY_MS = 86_400_000;
 
+/** Every way the app writes a date, with an example of each. */
 const FORMS = {
 	/** "Thursday" */
 	weekday: { weekday: 'long' },
@@ -36,9 +38,12 @@ const FORMS = {
 	/** "Thursday 4 February 2027" */
 	weekdayDateLong: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+/** The name of one of those ways. */
 export type DateForm = keyof typeof FORMS;
 
+/** Formatters made so far, by form and time zone: making one is slow, using it is fast. */
 const formats = new Map<string, Intl.DateTimeFormat>();
+/** Get the formatter for a form and time zone, making it only once. */
 function format(form: DateForm | 'time', timeZone?: string): Intl.DateTimeFormat {
 	const key = `${form} ${timeZone ?? ''}`;
 	let found = formats.get(key);
@@ -82,6 +87,7 @@ function split(minutes: number) {
 	const whole = Math.round(minutes);
 	return { h: Math.floor(whole / 60), m: whole % 60 };
 }
+/** At least two digits: 5 becomes "05". */
 const two = (value: number) => String(value).padStart(2, '0');
 
 /** Minutes as the app says them: "45 min", "4 h", "6 h 58", "--" when unknown. */

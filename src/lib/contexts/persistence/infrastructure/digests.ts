@@ -23,19 +23,27 @@ import { withStorageWrite } from './write-lock';
 
 /** The summaries of the activities that started in one UTC month. */
 export type MonthDigest = Readonly<{
+	/** The month it is about. */
 	id: string;
+	/** The version of its layout; another one is not used. */
 	shape: number;
+	/** The summaries. */
 	rows: readonly RecordingSummary[];
 }>;
 /** Every measured climb; `count` is the number of stored climbs it was made from. */
 export type ClimbDigest = Readonly<{
+	/** Its fixed name. */
 	id: string;
+	/** The version of its layout; another one is not used. */
 	shape: number;
 	count: number;
+	/** The climbs, without their paths. */
 	rows: readonly ClimbOutline[];
 }>;
 
+/** The name of the digest of all climbs. */
 const CLIMBS = 'climbs';
+/** What the names of the months start with. */
 const MONTH = 'recordings:';
 // ';' follows ':' in code-unit order, so this range is exactly the prefix.
 const months = () => IDBKeyRange.bound(MONTH, 'recordings;', false, true);
@@ -49,11 +57,13 @@ export function withSport<T extends { id: string }>(row: T) {
 	return 'sport' in row ? row : { ...row, sport: defaultSport };
 }
 
+/** The digest an activity belongs in, by the month it started in. */
 function monthOf(recordedAt: number | null | undefined): string {
 	const at = new Date(recordedAt ?? NaN);
 	return MONTH + (Number.isNaN(at.getTime()) ? 'undated' : at.toISOString().slice(0, 7));
 }
 
+/** A change of the database that either succeeds as a whole or not at all. */
 type Writing = IDBPTransaction<Schema, StoreNames<Schema>[], 'readwrite'>;
 
 /** Keep the summaries of these stored activities; call inside the transaction that stores them. */
@@ -194,7 +204,9 @@ export const rebuildOutlines = rebuilder(async (db) => {
 
 /** Climbs change once per analyzed ride; wait until a run of them is over. */
 const OUTLINES_AFTER_MS = 3_000;
+/** The planned rebuild of the climbs. */
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Plan a rebuild; a later change pushes it back. */
 function scheduleOutlines() {
 	clearTimeout(timer);
 	timer = setTimeout(() => void rebuildOutlines(), OUTLINES_AFTER_MS);

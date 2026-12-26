@@ -54,8 +54,10 @@ export function demonstratedFromHistory(
 	const entries = history
 		.filter((entry) => sportId(entry.sport) === sportId(sport))
 		.sort((a, b) => a.loadMethod.localeCompare(b.loadMethod));
+	/** All known values of one measurement; missing ones are left out. */
 	const known = (field: (typeof COMPARABLE_FIELDS)[number]) =>
 		entries.flatMap((entry) => entry[field] ?? []);
+	/** The sum, or null when nothing is known. */
 	const sum = (values: readonly number[]) => (values.length ? total(values) : null);
 	const longest = known('longestSessionMinutes');
 	return {
@@ -101,8 +103,11 @@ export function assessGoal(
 
 /** What a template asks, what the history shows, and the assessment of the two. */
 export type GoalBaseline = Readonly<{
+	/** What the goal asks. */
 	required: CapacityVector;
+	/** What the athlete has shown. */
 	demonstrated: CapacityVector;
+	/** The two compared. */
 	assessment: GoalAssessment;
 }>;
 

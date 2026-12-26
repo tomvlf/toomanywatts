@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows a plan before it is saved.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SportRegistry } from '$lib/shared-kernel/sports';
 import type { AppliedRule, GeneratePlanInput, Plan } from '../../domain/model';
@@ -13,24 +17,34 @@ import { previewWeek, type PlanPreviewWeek } from '../queries/preview-week';
  * Produced by the same deterministic planner as the plan itself.
  */
 export type PlanPreviewDto = Readonly<{
+	/** The weeks, in order. */
 	weeks: readonly PlanPreviewWeek[];
 	/** Lowest of the weekly limit, the tier maximum and the summed availability. */
 	ceilingMinutes: number;
 	/** The legacy volume band, or null when the plan is capped only by its days. */
 	tier: Readonly<{
+		/** The name of the band. */
 		name: NonNullable<GeneratePlanInput['volumeTier']>;
+		/** The fewest minutes a week. */
 		min: number;
+		/** The most minutes a week. */
 		max: number;
 	}> | null;
+	/** Whether the days give fewer minutes than the band asks. */
 	belowTier: boolean;
+	/** How sure the coach is of the plan. */
 	confidence: Plan['confidence'];
 	/** Maximum weekly growth above the prior four-week envelope, in percent. */
 	rampPercent: number;
+	/** How many days of rest come before the goal. */
 	taperDays: number;
 	/** The highest scheduled week; null when no week schedules anything. */
 	peak: Readonly<{ week: number; minutes: number }> | null;
+	/** The minutes of the whole plan. */
 	totalMinutes: number;
+	/** The number of sessions. */
 	totalSessions: number;
+	/** How many of them are hard. */
 	hardSessions: number;
 	/** Plan-level rules worth stating next to the chart, in the planner's own words. */
 	notes: readonly AppliedRule[];
