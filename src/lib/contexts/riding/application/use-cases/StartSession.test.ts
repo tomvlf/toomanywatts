@@ -42,3 +42,23 @@ it('treats a missing sport as a ride retry, not a run, and rejects unknown IDs',
 	expect((await save({ ...session, sport: 'run' })).ok).toBe(false);
 	expect(StartSession({ ...session, sport: 'missing' }, fixedClock(0)).ok).toBe(false);
 });
+
+it('records the power meter while the trainer reports power too, and the trainer once it drops out', () => {
+	let now = 0;
+	const ride = StartSession({ ...session, sport: 'ride' }, { now: () => now });
+	if (!ride.ok) throw Error(ride.error);
+	const trainer = { id: 'kickr', trainer: true };
+	const meter = { id: 'pedals', trainer: false };
+	const recorded: (number | null | undefined)[][] = [];
+	for (let second = 1; second <= 8; second++) {
+		now = second * 1000;
+		// The pedals stop after 4 s; the trainer's packet always arrives last.
+		if (second <= 4)
+			ride.value.receive({ at: now - 300, power: 205, cadence: 91, speed: 20, hr: null }, meter);
+		ride.value.receive({ at: now - 100, power: 190, cadence: 85, speed: 33, hr: null }, trainer);
+		const sample = ride.value.tick();
+		recorded.push([sample?.power, sample?.cadence, Math.round((sample?.speedMps ?? 0) * 3.6)]);
+	}
+	// One second of the last pedal reading is still fresh.
+	expect(recorded).toEqual([...Array(5).fill([205, 91, 33]), ...Array(3).fill([190, 85, 33])]);
+});

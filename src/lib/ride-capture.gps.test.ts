@@ -38,6 +38,7 @@ vi.mock('./contexts/outdoor/infrastructure/gateways/track-processor', async () =
 });
 
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
+import { locationGateway } from './contexts/devices/infrastructure/gateways/location';
 import { beginActivity, type Cockpit } from './activity';
 
 const clock = browserClock as DeviceClock & { advance(ms: number): Promise<void> };
@@ -159,4 +160,12 @@ it('never lifts a newer failure from another source when the GPS stream recovers
 	// The recovering stream must not erase the timer's note.
 	expect(problems).toEqual(['Location unavailable.', 'Timer unavailable. Stop and retry.']);
 	cockpit.stop();
+});
+
+it('asks the phone for its precise position while it records a ride outside', async () => {
+	const start = vi.spyOn(locationGateway, 'start');
+	const cockpit = await startOutside();
+	expect(start).toHaveBeenCalledExactlyOnceWith(expect.any(Function), { highAccuracy: true });
+	cockpit.stop();
+	start.mockRestore();
 });

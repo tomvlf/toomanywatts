@@ -53,6 +53,8 @@ type Active = Extract<ReturnType<typeof StartSession>, { ok: true }>['value'];
 type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
 /** Run end-of-session analysis off the UI thread. Tests can inject the same pure computation. */
 const analyze: Compute = performanceInWorker;
+/** Machines that also report power, cadence or heart rate a sensor may measure at the same time. */
+const TRAINERS = ['ftms', 'fec-ble', 'ant-fec'];
 /** Each recording tab claims its ride, so no other tab offers it for recovery. */
 const liveRides = browserLiveRides();
 /** Report a recovery-copy cleanup failure where it stays visible after leaving the cockpit. */
@@ -421,10 +423,10 @@ export async function beginActivity(
 			cleanup.push(
 				// Never blend a simulator left open in Settings with real sensor data.
 				// Outdoor sessions accept independent sensors, not trainer telemetry.
-				bus.on('SensorSample', ({ sample, protocol }) => {
+				bus.on('SensorSample', ({ id, sample, protocol }) => {
 					if (protocol === 'simulator') return;
 					if (outdoor && !['rscs', 'cscs', 'cps', 'hrs'].includes(protocol)) return;
-					active.receive(sample);
+					active.receive(sample, { id, trainer: TRAINERS.includes(protocol) });
 				})
 			);
 		}
@@ -453,6 +455,8 @@ export async function beginActivity(
 				// Per-fix batches keep the newest processed point within riding's 2 s GPS
 				// freshness window, so grade and auto-pause reach every tick.
 				batchSize: 1,
+				// Coarse phone positions make the distance, speed and climbing of a ride wrong.
+				highAccuracy: true,
 				// Apply fresh sensor speed before the worker evaluates auto-pause. Otherwise
 				// the cockpit and the track could disagree about whether the athlete is moving.
 				transform: (fix) => active.withSensorSpeed(fix),
