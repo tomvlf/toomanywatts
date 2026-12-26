@@ -33,7 +33,9 @@ import { TAPER_TARGET_DEFAULT } from './phase-policy';
 
 /** A prescribed session for one slot. */
 export type GoalPrescription = Readonly<{
+	/** The day it is for. */
 	slot: GoalSlot;
+	/** What the session is for. */
 	role: GoalSessionRole;
 	/** Target duration in minutes, derived from trajectory and capacity. */
 	minutes: number;

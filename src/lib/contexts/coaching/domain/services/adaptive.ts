@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adjusts a plan to what really happened. It only makes work lighter; missed training is never made
+ * up for.
+ */
+
 import { total } from '$lib/shared-kernel/arrays';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
@@ -23,29 +28,40 @@ import { comparable, plannedLoad, weekLoads } from './sport-load';
 
 /** One saved revision, evidence through `at` (epoch milliseconds), and available replacement workouts. */
 export type AdaptivePlanInput = Readonly<{
+	/** The plan as it is saved. */
 	plan: Plan;
+	/** Now, in Unix milliseconds. */
 	at: number;
+	/** The sessions the athlete says they missed. */
 	confirmedMissedSessionIds: readonly ID[];
 	/**
 	 * Sessions the coach found missed under the recording-coverage statement. Each must be
 	 * still planned and dated on or after the coverage start; see `inferMissedSessions`.
 	 */
 	inferredMissedSessionIds?: readonly ID[];
+	/** The facts about recent training. */
 	evidence: AdaptationEvidence;
+	/** The workouts to choose from. */
 	workouts: readonly WorkoutReference[];
 }>;
 
 /** Separate actions from unevaluable checks so the command can audit both and adjust confidence. */
 export type AdaptivePlanResult = Readonly<{
+	/** The plan after the changes. */
 	plan: Plan;
+	/** The rules that changed something. */
 	appliedRules: readonly AppliedRule[];
+	/** The checks that could not run, and why. */
 	unavailableRules: readonly AppliedRule[];
+	/** The sessions that were missed. */
 	missedSessionIds: readonly ID[];
+	/** The sessions that changed. */
 	changedSessionIds: readonly ID[];
 }>;
 
 /** Capture a guardrail's stable ID alongside the reason for this particular evaluation. */
 const rule = (id: string, explanation: string): AppliedRule => ({ id, explanation });
+/** Whether a session is hard and still to come. */
 const isOpenHard = (session: PlannedSession): boolean =>
 	session.status === 'planned' && session.intensity === 'hard';
 

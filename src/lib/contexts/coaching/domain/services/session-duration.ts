@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Says when an activity was much shorter or longer than planned.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { AppliedRule } from '../model';
 

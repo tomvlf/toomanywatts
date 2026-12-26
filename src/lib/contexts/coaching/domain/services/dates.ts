@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Counts with days.
+ */
 
 /** Parse a YYYY-MM-DD plan date to epoch milliseconds, rejecting dates the parser rolls forward. */
 export function dateTimestamp(value: string): number | null {

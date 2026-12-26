@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The coach's safety checks: signs that the athlete is doing too much. Each one looks at measured
+ * facts, and says so when a fact is missing.
+ */
+
 import { total } from '$lib/shared-kernel/arrays';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { AdaptationEvidence, AdaptationRecording, Plan, PlanWeek } from '../model';
@@ -30,14 +35,19 @@ export type GuardrailScope = 'today' | 'next-week' | 'mix';
  * and stayed under its limit; an `info` finding has no limit and asks nothing of the plan.
  */
 export type GuardrailFinding = Readonly<{
+	/** How it turned out. */
 	outcome: 'breach' | 'unavailable' | 'info';
+	/** The rule. */
 	ruleId: string;
+	/** The reason in words. */
 	explanation: string;
+	/** What it asks of the plan. */
 	scope: GuardrailScope;
 	/** Tells findings of one rule apart: a period, or a sport and its period. */
 	key: string;
 }>;
 
+/** 48 hours in milliseconds. */
 const HOURS_48 = 48 * 60 * 60 * 1000;
 
 /** The most recent finished plan week, which need not align with calendar weeks. */
@@ -98,9 +108,13 @@ export function highZoneMinutes(
  * the prescriptions it compares with.
  */
 export function evaluateGuardrails(input: {
+	/** The plan. */
 	plan: Plan;
+	/** The facts about recent training. */
 	evidence: AdaptationEvidence;
+	/** Now, in Unix milliseconds. */
 	at: number;
+	/** The days in which the plan counts. */
 	calendar: PlanCalendar;
 }): readonly GuardrailFinding[] {
 	const { plan, evidence, at, calendar } = input;

@@ -58,13 +58,21 @@ export type GoalPlanResult = Readonly<{
 
 /** Input for goal plan generation. */
 export type GoalPlanInput = Readonly<{
+	/** What the goal asks. */
 	goal: GoalRequirements;
+	/** The days the athlete can train. */
 	days: readonly GoalAvailableDay[];
+	/** The first day to plan. */
 	startDay: string;
+	/** The day of the goal. */
 	goalDay: string;
+	/** The time zone the days belong to. */
 	timeZone: string;
+	/** What the athlete has shown. */
 	demonstrated: CapacityVector;
+	/** What the event asks. */
 	required: CapacityVector;
+	/** The workouts to choose from. */
 	workouts: readonly GoalWorkoutReference[];
 	/** Event length in consecutive days from the chosen template; defaults to 1 (single-day). */
 	stages?: number;

@@ -30,13 +30,19 @@ export interface GoalHistoryReader {
 
 /** One sport's aggregated history over the 56-day window. */
 export type GoalHistoryEntry = Readonly<{
+	/** The sport. */
 	sport: SportId;
+	/** How the load was measured. */
 	loadMethod: LoadStrategy;
 	/** Weeks with at least one activity in the window. */
 	activeWeeks: number;
+	/** Minutes in a week; null when unknown. */
 	weeklyMinutes: number | null;
+	/** Training load in a week; null when unknown. */
 	weeklyTss: number | null;
+	/** The longest session in minutes; null when unknown. */
 	longestSessionMinutes: number | null;
+	/** Hard minutes in a week; null when unknown. */
 	intensityMinutes: number | null;
 }>;
 
@@ -54,10 +60,15 @@ export interface GoalWorkoutCatalog {
 
 /** A workout reference with scalable duration variants supplied through a port. */
 export type GoalWorkoutReference = Readonly<{
+	/** The unique name of the workout. */
 	id: ID;
+	/** The sport. */
 	sport: SportId;
+	/** How long it takes, in minutes. */
 	minutes: number;
+	/** Easy or hard. */
 	intensity: 'easy' | 'hard';
+	/** The training load; null when unknown. */
 	estimatedTss: number | null;
 	/** What the workout trains; null or absent for workouts without calibration. */
 	emphasis?: TrainingEmphasis | null;

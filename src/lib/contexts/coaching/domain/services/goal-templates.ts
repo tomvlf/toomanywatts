@@ -33,7 +33,9 @@ export const GOAL_TRAJECTORY_CHECKPOINTS = [0.5, 0.85] as const;
  * 100–140 km fondos; long rides build toward the full event distance.
  */
 export const GRAN_FONDO_WEEKLY_MINUTES = 540;
+/** The longest ride, in minutes. */
 export const GRAN_FONDO_LONGEST_SESSION_MINUTES = 240;
+/** Hard minutes in a week. */
 export const GRAN_FONDO_INTENSITY_MINUTES = 108;
 
 /** The Gran Fondo template as a versioned GoalTemplate (version 2, 2026-12-22). */
@@ -57,9 +59,12 @@ export const GRAN_FONDO_TEMPLATE: GoalTemplate = {
  * Elevation is shared with the gran-fondo event profile.
  */
 export const GRAN_FONDO_PERFORM_WEEKLY_MINUTES = 660;
+/** The longest ride, in minutes. */
 export const GRAN_FONDO_PERFORM_LONGEST_SESSION_MINUTES = 300;
+/** Hard minutes in a week. */
 export const GRAN_FONDO_PERFORM_INTENSITY_MINUTES = 132;
 
+/** The same event, for an athlete with a target time. */
 export const GRAN_FONDO_PERFORM_TEMPLATE: GoalTemplate = {
 	id: 'gran-fondo-perform',
 	version: 1,
@@ -76,9 +81,12 @@ export const GRAN_FONDO_PERFORM_TEMPLATE: GoalTemplate = {
 
 /** Century ride — road, complete a ~100 km event. */
 export const CENTURY_WEEKLY_MINUTES = 540;
+/** The longest ride, in minutes. */
 export const CENTURY_LONGEST_SESSION_MINUTES = 240;
+/** Hard minutes in a week. */
 export const CENTURY_INTENSITY_MINUTES = 108;
 
+/** The template of the 100 km ride. */
 export const CENTURY_TEMPLATE: GoalTemplate = {
 	id: 'century',
 	version: 1,
@@ -98,9 +106,12 @@ export const CENTURY_TEMPLATE: GoalTemplate = {
  * this template; every number is an owner-approved product choice (2026-12-22).
  */
 export const HOLIDAY_RIDES_WEEKLY_MINUTES = 180;
+/** The longest ride, in minutes. */
 export const HOLIDAY_RIDES_LONGEST_SESSION_MINUTES = 120;
+/** Hard minutes in a week. */
 export const HOLIDAY_RIDES_INTENSITY_MINUTES = 36;
 
+/** The template of rides on holiday. */
 export const HOLIDAY_RIDES_TEMPLATE: GoalTemplate = {
 	id: 'holiday-rides',
 	version: 1,
@@ -121,9 +132,12 @@ export const HOLIDAY_RIDES_TEMPLATE: GoalTemplate = {
  * long run building to ~18 km, converted at a 10 km/h conversational pace.
  */
 export const HALF_MARATHON_WEEKLY_MINUTES = 240;
+/** The longest run, in minutes. */
 export const HALF_MARATHON_LONGEST_SESSION_MINUTES = 110;
+/** Hard minutes in a week. */
 export const HALF_MARATHON_INTENSITY_MINUTES = 48;
 
+/** The template of the half marathon. */
 export const HALF_MARATHON_TEMPLATE: GoalTemplate = {
 	id: 'half-marathon',
 	version: 1,
@@ -144,9 +158,12 @@ export const HALF_MARATHON_TEMPLATE: GoalTemplate = {
  * 43–59 km/week; ~54–60 km at a 10 km/h conversational pace is our conversion.
  */
 export const MARATHON_WEEKLY_MINUTES = 360;
+/** The longest run, in minutes. */
 export const MARATHON_LONGEST_SESSION_MINUTES = 180;
+/** Hard minutes in a week. */
 export const MARATHON_INTENSITY_MINUTES = 72;
 
+/** The template of the marathon. */
 export const MARATHON_TEMPLATE: GoalTemplate = {
 	id: 'marathon',
 	version: 1,
@@ -169,10 +186,14 @@ export const MARATHON_TEMPLATE: GoalTemplate = {
  * back-to-back stage load (rule 'multi-day-stages', rule of thumb).
  */
 export const MOUNTAIN_STAGE_5_DAYS = 5;
+/** Minutes of training in a week. */
 export const MOUNTAIN_STAGE_5_WEEKLY_MINUTES = 720;
+/** The longest ride, in minutes. */
 export const MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES = 300;
+/** Hard minutes in a week. */
 export const MOUNTAIN_STAGE_5_INTENSITY_MINUTES = 144;
 
+/** The template of the stage race in the mountains. */
 export const MOUNTAIN_STAGE_5_TEMPLATE: GoalTemplate = {
 	id: 'mountain-stage-5',
 	version: 1,
@@ -194,10 +215,14 @@ export const MOUNTAIN_STAGE_5_TEMPLATE: GoalTemplate = {
  * stage races). Same multi-day scheduling rule as the mountain stage race.
  */
 export const TRAIL_STAGE_5_DAYS = 5;
+/** Minutes of training in a week. */
 export const TRAIL_STAGE_5_WEEKLY_MINUTES = 360;
+/** The longest run, in minutes. */
 export const TRAIL_STAGE_5_LONGEST_SESSION_MINUTES = 150;
+/** Hard minutes in a week. */
 export const TRAIL_STAGE_5_INTENSITY_MINUTES = 72;
 
+/** The template of the stage race on trails. */
 export const TRAIL_STAGE_5_TEMPLATE: GoalTemplate = {
 	id: 'trail-stage-5',
 	version: 1,

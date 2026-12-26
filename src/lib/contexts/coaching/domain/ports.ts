@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the coach needs from the outside: places for plans, and answers from other parts of the app.
+ * Tests use simple stand-ins.
+ */
+
 import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type {
 	AuditEntry,
@@ -54,6 +59,7 @@ export interface PlanRepository {
 	): Promise<Result<boolean>>;
 	/** Return this plan's history across revisions for overview display and adaptation replay. */
 	listAudit(planId: ID): Promise<Result<readonly AuditEntry[]>>;
+	/** Delete every plan and its record; answers how many plans there were. */
 	deleteAll(): Promise<Result<number>>;
 }
 

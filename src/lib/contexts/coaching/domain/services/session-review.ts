@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Compares a ride with what was planned.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type {
 	AppliedRule,
@@ -24,8 +28,11 @@ export type SessionMatch = 'linked' | 'same-day';
 
 /** The review, its audit entry and the plan with the session closed when it was still open. */
 export type BuiltReview = Readonly<{
+	/** The comparison. */
 	review: SessionReview;
+	/** The entry for the coach's record. */
 	audit: SessionReviewAuditEntry;
+	/** The plan after it. */
 	plan: Plan;
 }>;
 

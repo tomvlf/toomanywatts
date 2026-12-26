@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks a goal plan for risks.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { GuardrailWarning } from '../goal-model';
 import type { AdaptationEvidence, Plan } from '../model';
@@ -9,8 +13,11 @@ import { planCalendar } from './plan-day';
 
 /** Pure warning evaluation. The saved plan and the evidence are never changed. */
 export type GoalWarningsInput = Readonly<{
+	/** The plan. */
 	plan: Plan;
+	/** The facts about recent training. */
 	evidence: AdaptationEvidence;
+	/** Now, in Unix milliseconds. */
 	at: number;
 }>;
 

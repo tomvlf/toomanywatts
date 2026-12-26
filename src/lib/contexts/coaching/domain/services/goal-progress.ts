@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Measures how well the athlete followed a goal plan.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type { CapacityVector } from '../goal-model';
 import type { Plan } from '../model';
@@ -8,10 +12,12 @@ import { addDays, daysBetween } from './dates';
 
 /** The goal history window: a 56-day total is eight weekly averages. */
 const WINDOW_DAYS = 56;
+/** The values that are compared. */
 const FIELDS = ['weeklyMinutes', 'longestSessionMinutes', 'intensityMinutes'] as const;
 
 /** Where a goal plan's line started, and how much of the asked training was done since. */
 export type GoalProgress = Readonly<{
+	/** What the athlete could do when the plan started. */
 	start: CapacityVector;
 	/** 1 when the athlete did at least the minutes asked in the last 56 days, 0 for none. */
 	followed: number;

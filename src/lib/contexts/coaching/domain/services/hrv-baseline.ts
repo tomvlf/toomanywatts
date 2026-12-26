@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Compares heart rate variability (HRV) with what is normal for this athlete. HRV is how much the
+ * time between heartbeats varies; a clear drop can mean that the body has not recovered.
+ */
+
 import type { MorningHrv } from '../model';
 import { addDays } from './dates';
 
@@ -17,8 +22,10 @@ export const HRV_SWC = 0.5;
 
 /** Unavailable with a reason, or the comparison and whether today counts as low. */
 export type HrvBaseline =
+	/** There are too few or too old readings. */
 	| Readonly<{ status: 'unavailable'; reason: string }>
 	| Readonly<{
+			/** Whether today is normal or low. */
 			status: 'normal' | 'low';
 			/** 7-day mean of ln rMSSD. */
 			recent: number;
@@ -26,6 +33,7 @@ export type HrvBaseline =
 			median: number;
 			/** Robust spread: 1.4826 × median absolute deviation of ln rMSSD. */
 			robustSd: number;
+			/** How many readings there were. */
 			readings: number;
 	  }>;
 
@@ -94,5 +102,6 @@ export function hrvBaseline(morning: readonly MorningHrv[], today: string): HrvB
 	};
 }
 
+/** The average of a list. */
 const average = (values: readonly number[]) =>
 	values.reduce((sum, value) => sum + value, 0) / values.length;

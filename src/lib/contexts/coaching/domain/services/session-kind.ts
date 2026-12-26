@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells whether a session counts as hard, long or easy.
+ */
+
 import type { PlannedSession, PlanWeek } from '../model';
 
 /** The effort a planned session asks for: hard, long or easy. */

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Divides a season into phases: first a base, then harder work, then rest before the goal. The
+ * "taper" is that rest.
+ */
+
 import { addDaysToCalendarDay, calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import type { Periodization, Phase } from '../model';
 import { daysBetween } from './dates';
@@ -9,11 +14,15 @@ import { daysBetween } from './dates';
  * priority and periodization.
  */
 export type PhaseSeason = Readonly<{
+	/** The first day. */
 	startDate: string;
+	/** The day of the goal and how important it is. */
 	goal: Readonly<{ date: string; priority: 'A' | 'B' | 'C' }>;
+	/** How the season builds up. */
 	periodization: Periodization;
 }>;
 
+/** What a stage trains. */
 export type Focus = 'base' | 'aerobic' | 'threshold' | 'vo2max' | 'race';
 /** Shares partition the pre-taper calendar, not workout minutes or measured intensity zones. */
 type Template = readonly Readonly<{ focus: Focus; share: number }>[];

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks what the athlete asked for before a season is planned.
+ */
+
 import { sportId } from '$lib/shared-kernel/sports';
 import type { GeneratePlanInput, Plan, WorkoutReference } from '../model';
 import { dateTimestamp, daysBetween } from './dates';

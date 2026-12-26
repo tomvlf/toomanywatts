@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Warns when a goal plan grows fast.
+ */
+
 import type { AppliedRule } from '../goal-model';
 import { RAMP_RATE } from './phase-policy';
 import { SESSION_SPIKE_LIMITS } from './session-spike';

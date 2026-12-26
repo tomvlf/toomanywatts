@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the plan for an athlete without an event. It works week by week: how much the week may
+ * hold, which days get a hard session, and which whole workout fits each day.
+ */
+
 import { total } from '$lib/shared-kernel/arrays';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -51,19 +56,29 @@ const guardrailed = (week: PlanWeek) =>
 
 /** What stays the same for the whole season. */
 type Season = Readonly<{
+	/** What the athlete asked for. */
 	input: GeneratePlanInput;
+	/** The sports, each with its history. */
 	profiles: readonly SportProfile[];
 	/** Every sport is calibrated, so hard work and the faster ramp are allowed. */
 	supported: boolean;
+	/** The workouts to choose from. */
 	workouts: readonly WorkoutReference[];
+	/** The length of the season in days. */
 	days: number;
+	/** The most minutes a week may hold. */
 	capacity: number;
+	/** How much a week may grow, as a share. */
 	rampRate: number;
+	/** The share of normal training that stays in the taper. */
 	taperTarget: number;
+	/** How many weeks touch the taper. */
 	taperWeekCount: number;
 	/** Replanning: the saved plan, its first recalculated day and the hard days kept after it. */
 	saved: Plan | null;
+	/** The first day to plan again; null for a new plan. */
 	from: string | null;
+	/** The hard days that stay as they are. */
 	revisedHard: readonly string[];
 	/** Replanning after the first taper day: what is left of the taper may only shrink. */
 	tapering: boolean;
@@ -73,6 +88,7 @@ type Season = Readonly<{
 
 /** What earlier weeks decided for the ones that follow. */
 type Progress = {
+	/** The weeks so far. */
 	weeks: PlanWeek[];
 	/** Ramp references: generated weeks only. Kept weeks are prescriptions, not measurements. */
 	rampWeeks: PlanWeek[];
@@ -80,23 +96,33 @@ type Progress = {
 	lastHard: string | null;
 	/** Recovery and taper do not become the baseline for subsequent reductions. */
 	normalMinutes: number;
+	/** The last normal week. */
 	normalWeek: PlanWeek | undefined;
+	/** How many taper weeks have passed. */
 	taperIndex: number;
+	/** Remembers which workouts were used, for variety. */
 	choice: WorkoutChoice;
 };
 
 /** One sport's load ceiling for a week, spent as sessions are chosen. */
 type LoadBudget = SportProfile & { targetTss: number | null; remainingTss: number | null };
+/** One day that can get a session. */
 type Slot = Readonly<{ date: string; minutes: number; sport: string }>;
 /** The dates of one plan week and how much training its phase allows. */
 type WeekFrame = Readonly<{
+	/** Its first day. */
 	startDate: string;
+	/** Its last day. */
 	endDate: string;
+	/** Its days. */
 	dates: readonly string[];
+	/** The phase of the season. */
 	phase: Phase;
+	/** Whether it touches the taper. */
 	taper: boolean;
 	/** Applied to the volume and load envelope. */
 	factor: number;
+	/** The rules that led to this. */
 	rules: readonly AppliedRule[];
 }>;
 
@@ -375,10 +401,15 @@ function fillSlots(
 	progress: Progress,
 	frame: WeekFrame,
 	week: Readonly<{
+		/** The days that can get a session. */
 		slots: readonly Slot[];
+		/** The sessions that stay as they are. */
 		kept: readonly PlannedSession[];
+		/** How much load each sport may have. */
 		budgets: readonly LoadBudget[];
+		/** How many minutes are left. */
 		minutes: number;
+		/** The most hard minutes. */
 		hardMinuteCap: number;
 	}>
 ): { sessions: PlannedSession[]; rules: AppliedRule[] } {

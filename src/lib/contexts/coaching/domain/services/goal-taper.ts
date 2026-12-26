@@ -32,6 +32,7 @@ import {
 export type GoalTaper = Readonly<{
 	/** First day of the taper. */
 	startDay: string;
+	/** The day of the goal. */
 	goalDay: string;
 	/** Role of every selected day in the taper, by date. */
 	roles: ReadonlyMap<string, GoalSessionRole>;

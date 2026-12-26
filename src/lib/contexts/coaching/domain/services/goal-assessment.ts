@@ -101,8 +101,11 @@ export function assessGoal(
 
 /** What a template asks, what the history shows, and the assessment of the two. */
 export type GoalBaseline = Readonly<{
+	/** What the goal asks. */
 	required: CapacityVector;
+	/** What the athlete has shown. */
 	demonstrated: CapacityVector;
+	/** The two compared. */
 	assessment: GoalAssessment;
 }>;
 

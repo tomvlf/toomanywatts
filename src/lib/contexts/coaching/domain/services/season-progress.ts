@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out from which level a season goes on.
+ */
+
 import { total } from '$lib/shared-kernel/arrays';
 import { sportId, type LoadStrategy } from '$lib/shared-kernel/sports';
 import type { Plan, PlannedSession, PlanningEvidence, PlanWeek, WorkoutReference } from '../model';
@@ -9,10 +13,15 @@ import { comparable, plannedLoad } from './sport-load';
 
 /** One scheduled sport with the history the plan is allowed to use for it. */
 export type SportProfile = Readonly<{
+	/** The unique name of the sport. */
 	sport: string;
+	/** Its name on screen. */
 	label: string;
+	/** Its history; missing when there is none. */
 	evidence: PlanningEvidence | undefined;
+	/** Whether its thresholds are known, so its load can be trusted. */
 	calibrated: boolean;
+	/** How its load is measured. */
 	loadMethod: LoadStrategy;
 }>;
 
@@ -28,12 +37,14 @@ export const counts = (session: PlannedSession): boolean =>
  * starting again.
  */
 export const MIN_STARTING_MINUTES = 30;
+/** A sport that starts again never starts above this, in minutes a week. */
 export const RESTART_CEILING_MINUTES = 90;
 /** The planning history window: a 28-day total is four weekly averages. */
 const WINDOW_DAYS = 28;
 
 /** The level a replanned season grows from. */
 export type SeasonStart = Readonly<{
+	/** Minutes a week. */
 	minutes: number;
 	/** Weekly load per sport; null where neither the history nor the plan knows it. */
 	tss: ReadonlyMap<string, number | null>;

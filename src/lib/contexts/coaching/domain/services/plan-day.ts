@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells which day it is for a plan.
+ */
+
 import {
 	calendarDayToEpoch,
 	epochToCalendarDay,
@@ -17,6 +21,7 @@ export type PlanCalendar = Readonly<{
 	startOf: (day: string) => number;
 }>;
 
+/** The two facts about its days that a plan stores. */
 type Framed = Pick<Plan, 'dateFrame' | 'timeZone'>;
 
 /**
