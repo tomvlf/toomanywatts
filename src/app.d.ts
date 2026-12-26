@@ -19,6 +19,8 @@ declare global {
 			library?: import('$lib/contexts/workouts/application/dto').LibraryPreset;
 			/** The sheet Coach opens on. */
 			coachSheet?: 'missed';
+			/** The unique name of the route Coach makes a goal of. */
+			goalRoute?: string;
 			/** The dialog open on Activities, and the day it shows. */
 			activitiesSheet?: 'search' | 'numbers' | 'day';
 			activitiesDay?: string;

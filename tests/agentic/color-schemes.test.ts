@@ -306,7 +306,7 @@ describe('color schemes', () => {
 		const tokens = palette(scheme);
 		const surface = tokens['--color-surface']!;
 		const dark = luminance(surface) < 0.2;
-		expect(posters).toHaveLength(9);
+		expect(posters).toHaveLength(10);
 		const failures = posters
 			.flatMap((name): [string, string, number][] => {
 				const [sky, ink, deep, glow] = ['sky', 'ink', 'ground-3', 'glow'].map(

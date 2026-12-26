@@ -6,6 +6,7 @@
 
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
+import { formatKmRange } from '$lib/shared-kernel/format';
 
 /**
  * Every kind of road that can be ridden indoors, with the words for one whose own name is unknown.
@@ -27,8 +28,24 @@ export type CourseKind = keyof typeof COURSE_KINDS;
 /** Whether a word from storage or a form names a kind of road the app knows. */
 export const isCourseKind = (kind: string): kind is CourseKind => Object.hasOwn(COURSE_KINDS, kind);
 
+/** A part of a road, in metres from its start. */
+export type CoursePart = Readonly<{ fromM: number; toM: number }>;
+/** The shortest part that can be ridden, in metres. */
+export const LEAST_PART_M = 500;
+
 /** Where a course comes from: what kind of road it is, and the unique name of that road. */
-export type CourseSource = Readonly<{ kind: CourseKind; id: ID }>;
+export type CourseSource = Readonly<{
+	/** The kind of road. */
+	kind: CourseKind;
+	/** The unique name of the road. */
+	id: ID;
+	/** Only this part of it; without it all of it. */
+	part?: CoursePart;
+}>;
+
+/** Whether two distances form a part: both known, in order, and not before the start. */
+export const isCoursePart = ({ fromM, toM }: CoursePart): boolean =>
+	Number.isFinite(fromM) && Number.isFinite(toM) && fromM >= 0 && toM > fromM;
 
 /** A course as riding follows it: a 10 m grid of altitude and grade from its start. */
 export type CourseProfile = Readonly<{
@@ -41,6 +58,37 @@ export type CourseProfile = Readonly<{
 	/** Height and steepness every ten metres. */
 	points: readonly ProfilePoint[];
 }>;
+
+/**
+ * Cut a part out of a road. It is counted from 0 again, keeps its real heights and says in its name which
+ * part it is. An end past the road stops at the road's own end.
+ */
+export function coursePart(whole: CourseProfile, part: CoursePart): Result<CourseProfile> {
+	const { fromM } = part;
+	const toM = Math.min(part.toM, whole.lengthM);
+	// The end of a road is not a whole number of steps, so the last millimetres may be missing.
+	if (!isCoursePart(part) || toM - fromM < LEAST_PART_M - 0.5)
+		return err('This part of the road is too short to ride.');
+	/** The road at exactly this distance, between the two points around it. */
+	const at = (d: number): ProfilePoint => {
+		const next = whole.points.findIndex((point) => point.d >= d);
+		const b = whole.points[next < 0 ? whole.points.length - 1 : next]!;
+		const a = whole.points[Math.max(0, next - 1)]!;
+		const share = b.d > a.d ? (d - a.d) / (b.d - a.d) : 0;
+		return {
+			d,
+			alt: a.alt + (b.alt - a.alt) * share,
+			grade: a.grade + (b.grade - a.grade) * share
+		};
+	};
+	const inside = whole.points.filter(({ d }) => d > fromM && d < toM);
+	return ok({
+		source: { ...whole.source, part: { fromM, toM } },
+		name: `${whole.name}, ${formatKmRange(fromM, toM)}`,
+		lengthM: toM - fromM,
+		points: [at(fromM), ...inside, at(toM)].map((point) => ({ ...point, d: point.d - fromM }))
+	});
+}
 
 /** Share of the course grade sent to the trainer, in percent. */
 export const DEFAULT_DIFFICULTY = 50;

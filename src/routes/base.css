@@ -245,6 +245,17 @@
 	--poster-fitness-ground-1: #c93f22;
 	--poster-fitness-ground-2: #8f2412;
 	--poster-fitness-ground-3: #5b140a;
+	/* A route of the rider's own: the Routes page and the goal made from one. */
+	--poster-route-sky: #f7c948;
+	--poster-route-ink: #17212b;
+	--poster-route-glow: #f7c948;
+	--poster-route-far: #e6ac2c;
+	--poster-route-rest: #a88f35;
+	--poster-route-ground-1: #3f6f4a;
+	--poster-route-ground-2: #275a47;
+	--poster-route-ground-3: #17463f;
+	--poster-route-road: #ffffff;
+	--poster-route-flag: #d8321f;
 	/* Library page "All out" wall palette (D14): a wall between snowy peaks. */
 	--poster-wall-sky: #ff8a6b;
 	--poster-wall-glow: #ff8a6b;

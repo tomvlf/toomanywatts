@@ -22,7 +22,9 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   the only list of kinds). `CourseProfiles` loads it through the ACL
   `infrastructure/acl/course-profiles.ts`, which reads only Outdoor's `GetRouteProfile` and
   Analysis' `GetClimbRideProfile`, `GetCatalogClimbRideProfile` and `GetActivityRideProfile`, and passes their
-  refusals through. A Start button elsewhere hands the road over in `PageState.course`; the shelf puts it first. The position advances only
+  refusals through. A Start button elsewhere hands the road over in `PageState.course`; the shelf puts it first.
+  A course may hold a `part` (`fromM`, `toM`, at least 500 m): `coursePart` cuts it from the profile, so distance starts at 0
+  there, and the session stores it. The position advances only
   by the trainer's measured speed; without a reading it holds. The grade sent is the course grade
   times difficulty (whole percent 0-100, default 50, steps of 10), rounded to 0.1 % and limited
   to the trainer's ±40 %. A slope change of at least 0.3 % is sent at once, a smaller one after

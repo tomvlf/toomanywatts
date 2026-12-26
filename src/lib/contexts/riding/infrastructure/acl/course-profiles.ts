@@ -8,7 +8,7 @@ import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RouteProfile } from '$lib/contexts/outdoor/application/dto';
 import type { ActivityRideProfile } from '$lib/contexts/analysis/application/queries/activity-ride-profile';
 import type { ClimbRideProfile } from '$lib/contexts/analysis/application/queries/climb-ride-profile';
-import type { CourseProfile } from '../../domain/course-ride';
+import { coursePart, type CourseProfile } from '../../domain/course-ride';
 import type { CourseProfiles } from '../../domain/ports';
 
 /** The published queries riding reads courses through; their errors pass through unchanged. */
@@ -36,7 +36,9 @@ export function courseProfiles(queries: CourseQueries): CourseProfiles {
 			const recordedAt = 'recordedAt' in read.value ? read.value.recordedAt : null;
 			const day = recordedAt === null ? 'Unnamed ride' : `Ride, ${formatDate(recordedAt)}`;
 			const unnamed = kind === 'activity' ? day : 'Unnamed route';
-			return ok({ source, name: name ?? unnamed, lengthM, points });
+			const { part, ...road } = source;
+			const whole = { source: road, name: name ?? unnamed, lengthM, points };
+			return part ? coursePart(whole, part) : ok(whole);
 		}
 	};
 }

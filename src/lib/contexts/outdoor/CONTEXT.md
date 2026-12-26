@@ -73,10 +73,12 @@ window, and grade is the centred slope in percent. A route with fewer than two m
 is refused; flat ground is never assumed.
 
 - Events: TrackStarted TrackSegmentBuffered TrackPaused TrackResumed TrackSaved RouteImported ImportDecoding ImportStarted ImportProgress ImportFinished
-- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack; queries: ListRoutes GetRoute GetRouteProfile readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
+- Use cases: CheckLocation ImportGpxRoute ImportStravaArchive OpenImportSession PlanRoute StartOutdoorTracking RecordTrackPoint PauseTracking ResumeTracking SaveTrack ListTracks GetTrack RenameRoute RemoveRoute; queries: ListRoutes ListRouteSummaries GetRoute GetRouteProfile readTrackTotals displayPath liveDisplayPath (a growing track is downsampled again only every 60 new points; between passes new points are appended)
 - Ports: LocationGateway TrackProcessor TrackRepository TrackLinesReader TrackStartReader RouteRepository RouteImporter StravaImporter ImportedActivityStore
-- UI: track detail with totals; `GpxRouteImport` on the player start form stores a chosen GPX
-  file as a route for indoor course rides (routes have no pages of their own yet), and the
+- UI: track detail with totals; the Routes page (`ui/routes/RoutesPage.svelte`: pick, name, remove and ride a
+  route or a part of it; drawn from `ListRouteSummaries`, 201 heights a route, read two routes at a time);
+  `RoutePicker`, the same routes as a list for the coach's goal; `GpxRouteImport`, which stores a chosen GPX
+  file as a route on the player start form, the Routes page and that list; and the
   cockpit's live MapPane (lazy Leaflet, blank offline basemap, no external tiles). The cockpit
   holds/resumes GPS without persisting a paused row and saves the track atomically with its
   recording through the persistence rules.

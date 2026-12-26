@@ -5,7 +5,7 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import { isCourseKind } from '../../domain/course-ride';
+import { isCourseKind, isCoursePart } from '../../domain/course-ride';
 import type { RideSession } from '../../domain/model';
 import type { RideSessionRepository } from '../../domain/ports';
 import '../../domain/events';
@@ -54,6 +54,8 @@ export const SaveSession =
 		if (course !== undefined) {
 			if (!isCourseKind(course.kind)) return err('This kind of course is unknown.');
 			if (!course.id.trim()) return err('Course ID must not be empty.');
+			if (course.part && !isCoursePart(course.part))
+				return err('A part of a course needs a start before its end.');
 			if (session.mode !== 'indoor') return err('Only indoor sessions follow a course.');
 			if (workout !== undefined) return err('A course cannot run beside a workout.');
 		}

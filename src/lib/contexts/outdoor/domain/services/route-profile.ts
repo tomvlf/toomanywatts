@@ -27,11 +27,10 @@ export type RouteProfile = Readonly<{
 }>;
 
 /**
- * Resample a stored route for an indoor ride. Every point counts its distance, measured or
- * not, and so does the straight gap between segments; only measured altitudes shape the
- * profile. A route without two measured altitudes is refused, never ridden as flat.
+ * Walk along a route: its length in metres and every measured height with its distance. Every point counts
+ * its distance, measured or not, and so does the straight gap between two segments.
  */
-export function routeProfile(route: Route): Result<RouteProfile> {
+function walk(route: Route): { lengthM: number; measured: MeasuredAltitude[] } {
 	const measured: MeasuredAltitude[] = [];
 	let d = 0;
 	let previous: { lat: number; lng: number } | null = null;
@@ -42,17 +41,24 @@ export function routeProfile(route: Route): Result<RouteProfile> {
 			if (point.alt !== null) measured.push({ d, alt: point.alt });
 		}
 	}
-	const points = resampleProfile(measured, d);
+	return { lengthM: Math.round(d * 10) / 10, measured };
+}
+
+/** The length of a route in metres, also when it has no heights. */
+export const routeLength = (route: Route): number => walk(route).lengthM;
+
+/**
+ * Resample a stored route for an indoor ride; only measured altitudes shape the profile. A route
+ * without two measured altitudes is refused, never ridden as flat.
+ */
+export function routeProfile(route: Route): Result<RouteProfile> {
+	const { lengthM, measured } = walk(route);
+	const points = resampleProfile(measured, lengthM);
 	if (!points.ok)
 		return err(
 			measured.length < 2
 				? 'This route has no elevation to ride.'
 				: 'This route is too short to ride.'
 		);
-	return ok({
-		routeId: route.id,
-		name: route.name,
-		lengthM: Math.round(d * 10) / 10,
-		points: points.value
-	});
+	return ok({ routeId: route.id, name: route.name, lengthM, points: points.value });
 }

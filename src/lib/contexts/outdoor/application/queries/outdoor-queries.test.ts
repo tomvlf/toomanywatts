@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { memoryRouteRepository } from '../../domain/ports';
 import type { Route } from '../../domain/model';
-import { ListRoutes, GetRoute, GetRouteProfile } from './routes';
+import { ListRoutes, ListRouteSummaries, GetRoute, GetRouteProfile } from './routes';
 import { readTrackTotals } from './track-totals';
 import {
 	displayPath,
@@ -101,4 +101,16 @@ it('keeps a growing live path within budget without reading the whole track ever
 	expect(live(track).length).toBeLessThanOrEqual(DISPLAY_POINT_BUDGET);
 	// A new, shorter ride starts over.
 	expect(live(track.slice(0, 3))).toEqual(track.slice(0, 3));
+});
+
+it('lists routes by name with the unnamed last, and passes a failed read on', async () => {
+	const named = (id: string, name: string | null) => ({ ...route, id, name });
+	const routes = memoryRouteRepository([named('1', null), named('2', 'b'), named('3', 'A')]);
+	const listed = await ListRouteSummaries(routes)();
+	expect(listed.ok && listed.value.map(({ id }) => id)).toEqual(['3', '2', '1']);
+	const broken = { ...routes, list: () => Promise.reject(new Error('locked')) };
+	expect(await ListRouteSummaries(broken)()).toEqual({
+		ok: false,
+		error: 'Cannot read your routes: Error: locked'
+	});
 });

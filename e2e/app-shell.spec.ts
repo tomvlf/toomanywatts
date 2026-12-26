@@ -402,6 +402,7 @@ test('with text at 200% nothing leaves the screen of a phone', async ({ page }) 
 		'/chat',
 		'/library',
 		'/player',
+		'/routes',
 		'/settings',
 		'/time-machine'
 	]) {

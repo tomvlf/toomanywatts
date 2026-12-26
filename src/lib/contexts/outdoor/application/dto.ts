@@ -47,6 +47,12 @@ export type { ImportSession, ImportSource, ImportSummary } from './use-cases/Imp
 export type { TrackBatch, TrackRequest } from '../domain/tracking';
 export type { SegmentRollup } from '../domain/services/rollup';
 export type { ProfilePoint, RouteProfile } from '../domain/services/route-profile';
+export {
+	climbedAlong,
+	climbedBetween,
+	type RouteShape,
+	type RouteSummary
+} from '../domain/services/route-shape';
 
 /** Live UI snapshot of one running session; nothing here is stored. */
 export type LiveTrack = Readonly<{

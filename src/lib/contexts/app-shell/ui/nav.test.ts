@@ -25,6 +25,7 @@ describe('main navigation', () => {
 		expect(lit('/calendar')).toEqual(['coach']);
 		expect(lit('/chat')).toEqual(['coach']);
 		expect(lit('/library')).toEqual(['train']);
+		expect(lit('/routes')).toEqual(['train']);
 		expect(lit('/heatmap')).toEqual(['activities']);
 		expect(lit('/privacy')).toEqual(['athlete']);
 		expect(lit('/time-machine')).toEqual(['athlete']);
@@ -49,7 +50,15 @@ describe('main navigation', () => {
 			pages: ['athlete', 'timeMachine'],
 			side: ['settings']
 		});
-		for (const alone of ['/', '/player', '/library', '/climbs/abc', '/activity/abc', '/chat'])
+		for (const alone of [
+			'/',
+			'/player',
+			'/library',
+			'/routes',
+			'/climbs/abc',
+			'/activity/abc',
+			'/chat'
+		])
 			expect(switchFor(alone), alone).toBeNull();
 	});
 });

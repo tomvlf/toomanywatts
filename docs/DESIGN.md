@@ -199,7 +199,7 @@ tab makes them start again from Home.
 
 - Coach, Activities and Athlete hold several pages. Below 1100 px a switch above the page leads to the others
   (`PageSwitch.svelte`), with a round button for a page that is used less (Chat, Settings).
-- Train opens a sheet: today's session if there is one, Free ride, Library.
+- Train opens a sheet: today's session if there is one, Free ride, Library, Routes.
 - During a ride the menu is gone (`setRideFocus`, rule 4).
 
 **Where a new screen goes**

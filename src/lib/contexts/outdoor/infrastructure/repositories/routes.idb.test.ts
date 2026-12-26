@@ -84,3 +84,20 @@ it('skips a corrupt encoded row and reports failed writes', async () => {
 	});
 	expect(await failing.save(route())).toEqual(err('Cannot save route: Error: locked'));
 });
+
+it('lists every route, however many there are', async () => {
+	const repo = routeRepository(memoryStore());
+	const ids = ['a', 'b', 'c', 'd', 'e'];
+	for (const id of ids) await repo.save({ ...route(), id });
+	expect((await repo.list()).map(({ id }) => id)).toEqual(ids);
+});
+
+it('forgets a route, and says when the device refuses', async () => {
+	const store = memoryStore();
+	const repo = routeRepository(store);
+	await repo.save(route());
+	expect(await repo.remove('route')).toEqual({ ok: true, value: undefined });
+	expect(await repo.list()).toEqual([]);
+	const broken = routeRepository({ ...store, remove: () => Promise.reject(new Error('locked')) });
+	expect(await broken.remove('route')).toEqual(err('Cannot remove route: Error: locked'));
+});

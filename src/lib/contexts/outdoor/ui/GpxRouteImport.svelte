@@ -4,6 +4,7 @@
 The field with which the athlete adds a route from a file.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 
 	/** The stored route, as this component needs it. */
@@ -12,12 +13,15 @@ The field with which the athlete adds a route from a file.
 	/** What the page gives this component. */
 	let {
 		importRoute,
-		onimported
+		onimported,
+		face
 	}: {
 		/** Bound import use case; the page owns composition and the outdoor app. */
 		importRoute: (xml: string) => Promise<Result<ImportedRoute>>;
 		/** Called after the route is stored, so the page can offer it at once. */
 		onimported?: (route: ImportedRoute) => void;
+		/** What to press; without it the field shows the browser's own file button. */
+		face?: Snippet;
 	} = $props();
 
 	/** The codec's input limit, checked before the file is read into memory. */
@@ -62,12 +66,18 @@ The field with which the athlete adds a route from a file.
 </script>
 
 <div class="gpx-import">
-	<label>
-		Import a GPX route
-		<input type="file" accept=".gpx,application/gpx+xml" disabled={busy} onchange={pick} />
+	<label class:face={!!face}>
+		{#if face}{@render face()}{:else}Import a GPX route{/if}
+		<input
+			type="file"
+			class:visually-hidden={!!face}
+			accept=".gpx,application/gpx+xml"
+			disabled={busy}
+			onchange={pick}
+		/>
 	</label>
 	{#if busy}<p role="status">Reading the route…</p>{/if}
-	{#if stored}<p role="status">
+	{#if stored}<p role="status" class:visually-hidden={!!face}>
 			Saved {stored.name ? `“${stored.name}”` : ''}
 		</p>{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
@@ -78,7 +88,18 @@ The field with which the athlete adds a route from a file.
 		display: grid;
 		gap: 0.25rem;
 	}
-	input[type='file'] {
+	.face {
+		position: relative;
+		display: block;
+		cursor: pointer;
+	}
+	/* The real field is hidden, so what stands for it shows where the focus is. */
+	.face:has(input:focus-visible) {
+		border-radius: 14px;
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	input[type='file']:not(.visually-hidden) {
 		min-height: 3rem;
 		font-size: 1rem;
 	}
