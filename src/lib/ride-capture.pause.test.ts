@@ -153,6 +153,22 @@ it('pauses the whole ride: 10 s ridden, 60 s paused, 10 s ridden gives 20 sample
 	expect(samples[10]!.at - samples[9]!.at).toBeGreaterThanOrEqual(60_000);
 });
 
+it('holds the clock from the start of the ride until it ends, so time never goes back', async () => {
+	const release = vi.fn();
+	clock.hold = vi.fn(() => release);
+	try {
+		const { cockpit } = await startRide();
+		expect(clock.hold).toHaveBeenCalledTimes(1);
+		await clock.advance(3000);
+		expect((await cockpit.pause()).ok).toBe(true);
+		expect(release).not.toHaveBeenCalled();
+		cockpit.stop();
+		expect(release).toHaveBeenCalledTimes(1);
+	} finally {
+		delete clock.hold;
+	}
+});
+
 const profile: CourseProfile = {
 	source: { kind: 'route', id: 'route-pause' },
 	name: 'Pause col',

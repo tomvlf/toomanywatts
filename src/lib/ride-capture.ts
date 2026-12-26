@@ -384,6 +384,8 @@ export async function beginActivity(
 				})
 			: undefined;
 		const outdoor = mode === 'outdoor';
+		// From here on time only moves forward, also when the phone corrects its clock mid-ride.
+		cleanup.push(browserClock.hold?.() ?? (() => {}));
 		const session = StartSession(
 			{
 				id: crypto.randomUUID(),

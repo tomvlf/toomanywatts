@@ -32,6 +32,11 @@ export type {
 export interface DeviceClock extends ClockPort {
 	/** Schedule one callback after a delay in milliseconds and return its cancellation handle. */
 	after(ms: number, run: () => void): () => void;
+	/**
+	 * Make now() move only forward for as long as a ride lasts, also when the phone sets its clock
+	 * back; the returned function ends that. Absent on a clock that never goes back by itself.
+	 */
+	hold?(): () => void;
 }
 /** Narrow the browser picker to one kind of device or a name prefix; the user still chooses. */
 export type ScanFilter = Readonly<{ kind?: DeviceKind; namePrefix?: string }>;

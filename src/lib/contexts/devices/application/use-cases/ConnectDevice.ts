@@ -102,7 +102,13 @@ export const ConnectDevice =
 		}
 		online(result.value);
 		// Only an explicit connection updates the saved-device timestamp, not background retries.
-		await registry.save({ ...device, protocol, lastConnectedAt: clock.now() });
+		try {
+			await registry.save({ ...device, protocol, lastConnectedAt: clock.now() });
+		} catch (error) {
+			// The device works; only remembering it for next time failed, so say just that.
+			const reason = error instanceof Error ? error.message : String(error);
+			board.set(protocol, { notice: `${device.name} could not be saved: ${reason}` });
+		}
 		return ok(board.get(protocol)!);
 	};
 
