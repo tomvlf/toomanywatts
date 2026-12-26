@@ -48,6 +48,13 @@ registerRoute(
  * CORS hides the Date header from scripts, so each cached copy records its own fetch time.
  */
 const CACHED_AT = 'x-tmw-cached-at';
+/**
+ * Counting the tiles means listing them all, too slow to do for each of the dozens that one map
+ * asks for. So the oldest go once every so many, and the store may briefly hold that many extra.
+ */
+const TRIM_EVERY = 50;
+/** Tiles stored since this worker started; the first one trims, however often the worker restarts. */
+let storedTiles = 0;
 registerRoute(
 	({ url }) => isCacheableTileUrl(url.href),
 	async ({ request, event }) => {
@@ -66,6 +73,7 @@ registerRoute(
 						const headers = new Headers(copy.headers);
 						headers.set(CACHED_AT, String(Date.now()));
 						await cache.put(request, new Response(await copy.blob(), { headers }));
+						if (storedTiles++ % TRIM_EVERY) return;
 						const keys = await cache.keys();
 						for (const old of keys.slice(0, Math.max(0, keys.length - MAX_CACHED_TILES)))
 							await cache.delete(old);

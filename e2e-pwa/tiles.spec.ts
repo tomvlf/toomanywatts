@@ -45,6 +45,19 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 	await page.getByLabel('OpenStreetMap tiles').check();
 	await expect(page.getByText('Tiles on')).toBeVisible();
 
+	// A device that already holds more tiles than it may keep, from many rides.
+	const oldTiles = () =>
+		page.evaluate(async () => {
+			const keys = await (await caches.open('tmw-tiles-v1')).keys();
+			return keys.filter((request) => request.url.includes('/19/')).length;
+		});
+	await page.evaluate(async () => {
+		const cache = await caches.open('tmw-tiles-v1');
+		for (let i = 0; i < 1030; i++)
+			await cache.put(`https://tile.openstreetmap.org/19/${i}/1.png`, new Response('old'));
+	});
+	expect(await oldTiles()).toBe(1030);
+
 	// Import one GPX ride and open its saved track, the page with a map.
 	const panel = await openSettings(page, 'import');
 	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
@@ -75,6 +88,8 @@ test('viewed OpenStreetMap tiles stay available offline until the opt-out', asyn
 		.poll(async () => (await tiles.count()) > 0 && (await cachedTiles()) >= (await tiles.count()))
 		.toBe(true);
 	const shown = await tiles.count();
+	// The first new tile already made room: the oldest are gone, down to the thousand it may keep.
+	await expect.poll(oldTiles).toBeLessThan(1000);
 
 	// No signal: the same view reloads from the precached app and the kept tiles.
 	tileHostUp = false;
@@ -127,42 +142,51 @@ test('the activity map keeps its viewed tiles offline', async ({ page, context }
 		speedMps: 8,
 		grade: null
 	}));
-	await page.evaluate(async (rows) => {
-		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			const open = indexedDB.open('tmw');
-			open.onsuccess = () => resolve(open.result);
-			open.onerror = () => reject(open.error);
-		});
-		await new Promise<void>((resolve, reject) => {
-			const tx = db.transaction(Object.keys(rows), 'readwrite');
-			for (const [store, values] of Object.entries(rows))
-				for (const value of values) tx.objectStore(store).put(value);
-			tx.oncomplete = () => resolve();
-			tx.onerror = () => reject(tx.error);
-		});
-		db.close();
-	}, {
-		'analysis.recordings': [
-			{ id: 'pwa-ride', sport: 'ride', recordedAt: Date.parse('2026-12-10T17:00:00Z'), durationMinutes: 2, trackId: 'pwa-track' }
-		],
-		'analysis.samples': [{ id: 'pwa-ride', samples }],
-		'outdoor.tracks': [
-			{
-				id: 'pwa-track',
-				sport: 'ride',
-				points: samples.map((sample, i) => ({
-					lat: 50.85 + i / 10_000,
-					lng: 4.35,
-					at: sample.at,
-					elevation: 100 + i / 10,
-					accuracy: 5,
-					speedMps: 8,
-					paused: false,
-					grade: null
-				}))
-			}
-		]
-	});
+	await page.evaluate(
+		async (rows) => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction(Object.keys(rows), 'readwrite');
+				for (const [store, values] of Object.entries(rows))
+					for (const value of values) tx.objectStore(store).put(value);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		{
+			'analysis.recordings': [
+				{
+					id: 'pwa-ride',
+					sport: 'ride',
+					recordedAt: Date.parse('2026-12-10T17:00:00Z'),
+					durationMinutes: 2,
+					trackId: 'pwa-track'
+				}
+			],
+			'analysis.samples': [{ id: 'pwa-ride', samples }],
+			'outdoor.tracks': [
+				{
+					id: 'pwa-track',
+					sport: 'ride',
+					points: samples.map((sample, i) => ({
+						lat: 50.85 + i / 10_000,
+						lng: 4.35,
+						at: sample.at,
+						elevation: 100 + i / 10,
+						accuracy: 5,
+						speedMps: 8,
+						paused: false,
+						grade: null
+					}))
+				}
+			]
+		}
+	);
 
 	await page.goto('/activity/pwa-ride');
 	// Tiles arrive in waves: the map shows a new view 150 ms after the last placement or
