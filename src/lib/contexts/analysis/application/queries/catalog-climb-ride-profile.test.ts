@@ -1,25 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { decodeClimbMap } from '$lib/formats/climb-map';
+import { parseClimbCatalogEntries } from '$lib/formats/climb-catalog';
+import { splitSide } from '$lib/formats/climb-map';
 import { err, ok } from '$lib/shared-kernel/types';
 import { memoryClimbAtlas, type CatalogClimb } from '../../domain/terrain/atlas';
 import { getCatalogClimbRideProfile } from './climb-ride-profile';
 
-/** The climbs exactly as the app downloads them. */
+const DATA = 'src/lib/contexts/analysis/data';
+const read = (path: string) => JSON.parse(readFileSync(`${DATA}/${path}`, 'utf8'));
+
+/**
+ * Every climb of the app with its heights, from the files in the repository. The files the app downloads
+ * are made from these during a build, so they are not there on a fresh copy.
+ */
 function shipped(): CatalogClimb[] {
-	const manifest = JSON.parse(readFileSync('static/climbs/manifest.json', 'utf8'));
-	const file = gunzipSync(readFileSync(`static/climbs/${manifest.map}`)).toString();
-	const climbs = decodeClimbMap(JSON.parse(file));
-	if (!climbs.ok) throw new Error(climbs.error);
-	return climbs.value.map(
-		(climb) =>
-			({
-				...climb,
-				heights: climb.heights && Int16Array.from(climb.heights)
-			}) as unknown as CatalogClimb
-	);
+	const heights: Record<string, number[]> = read('climb-heights.json');
+	return readdirSync(`${DATA}/climbs`)
+		.filter((name) => /^[a-z]{2}\.json$/.test(name))
+		.flatMap((name) => {
+			const entries = parseClimbCatalogEntries(read(`climbs/${name}`));
+			if (!entries.ok) throw new Error(`${name}: ${entries.error}`);
+			return entries.value;
+		})
+		.map((entry) => {
+			const known = heights[entry.id];
+			return {
+				id: entry.id,
+				...(entry.variant ? { name: entry.name, side: entry.variant } : splitSide(entry.name)),
+				lengthM: Math.round(entry.lengthM),
+				heights: known ? Int16Array.from(known) : null
+			} as unknown as CatalogClimb;
+		});
 }
 const climbs = shipped();
 const load = getCatalogClimbRideProfile(memoryClimbAtlas(ok(climbs)));
