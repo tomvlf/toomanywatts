@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, type Page } from '@playwright/test';
+import { installCoachClock, seedCoachSeason } from './fixtures/coach-season';
 import { startRide, useSimulator } from './ride';
 import { openSettings } from './settings-panel';
 
@@ -368,4 +369,72 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 	const form = page.getByRole('link', { name: /Form/ });
 	await expect(form).toHaveAccessibleName(/Form −13$/);
 	await expect(form).toHaveAttribute('href', '/time-machine#bottles');
+});
+
+test('each sport on the Athlete page has its own icon', async ({ page }) => {
+	await page.goto('/athlete');
+	const icons = page.locator('label:has(input[name="athlete-sport"]) svg');
+	await expect(icons).toHaveCount(2);
+	const [ride, run] = await icons.evaluateAll((all) => all.map((icon) => icon.innerHTML));
+	expect(ride).not.toBe(run);
+});
+
+test('pages without activities have a heading for a screen reader', async ({ page }) => {
+	await page.goto('/time-machine');
+	await expect(page.getByRole('heading', { level: 1, name: 'Time machine' })).toBeAttached();
+});
+
+test('with text at 200% nothing leaves the screen of a phone', async ({ page }) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.addInitScript(() =>
+		document.addEventListener('DOMContentLoaded', () =>
+			document.documentElement.style.setProperty('font-size', '200%')
+		)
+	);
+	await installCoachClock(page);
+	await seedCoachSeason(page);
+	for (const path of [
+		'/',
+		'/activities',
+		'/athlete',
+		'/calendar',
+		'/chat',
+		'/library',
+		'/player',
+		'/settings',
+		'/time-machine'
+	]) {
+		await page.goto(path);
+		await expect(page.locator('main')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		// By its words: what stands beside the screen and cannot be scrolled to;
+		// swiping a whole page sideways does not count.
+		const lost = () =>
+			page.evaluate(() => {
+				const scrolls = (el: Element | null): boolean =>
+					!!el &&
+					!el.matches('html, body, main') &&
+					(/auto|scroll/.test(getComputedStyle(el).overflowX) || scrolls(el.parentElement));
+				const name = (el: Element) =>
+					`${el.tagName} ${(el.getAttribute('aria-label') ?? el.textContent!).trim().slice(0, 40)}`;
+				const seen = [
+					...document.querySelectorAll('a, button, h1, h2, h3, label, p, b, dd, dt, small')
+				].filter((el) => {
+					const box = el.getBoundingClientRect();
+					return (
+						box.width > 0 &&
+						box.height > 2 &&
+						el.checkVisibility() &&
+						!el.closest('[aria-hidden="true"], .visually-hidden')
+					);
+				});
+				const beside = seen.filter((el) => {
+					const { left, right } = el.getBoundingClientRect();
+					return (left < -1 || right > innerWidth + 1) && !scrolls(el);
+				});
+				return beside.map(name);
+			});
+		await expect.soft.poll(lost, path).toEqual([]);
+	}
 });

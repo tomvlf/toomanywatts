@@ -25,6 +25,7 @@ import {
 	type LiveReading
 } from './activity';
 import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
+import { everySecond, normalizedPower } from './shared-kernel/load-math';
 import type { WorkoutPlan } from './contexts/riding/application/use-cases/RunWorkout';
 
 const clock = browserClock as DeviceClock & { advance(ms: number): Promise<void> };
@@ -33,6 +34,8 @@ const clock = browserClock as DeviceClock & { advance(ms: number): Promise<void>
 let performanceCalls = 0;
 /** Set to make the next analysis fail, as a crashed worker does. */
 let failNext = false;
+/** Milliseconds between two ticks of the timer; a busy phone is late now and then. */
+let tickMs = 1000;
 
 /**
  * The timer worker, woken by the same fake clock once a second until terminated; the
@@ -48,7 +51,7 @@ class FakeWorker {
 		this.#performance = String(url).includes('performance.worker');
 		if (this.#performance) return;
 		const fire = () => {
-			this.#cancel = clock.after(1000, () => {
+			this.#cancel = clock.after(tickMs, () => {
 				this.onmessage?.({ data: 'tick' });
 				fire();
 			});
@@ -86,6 +89,7 @@ beforeEach(async () => {
 	const saved = await saveBodyWeight('ride', 80);
 	if (!saved.ok) throw new Error(saved.error);
 	performanceCalls = 0;
+	tickMs = 1000;
 });
 
 afterEach(async () => {
@@ -180,4 +184,26 @@ it('goes on recording when the analysis fails, and finishes on a second try', as
 	const finished = await begun.value.finish();
 	expect(finished.ok && finished.value.figures.seconds).toBe(30);
 	expect((await begun.value.save()).ok).toBe(true);
+});
+
+it('shows the same normalized power after the ride as the activity page, also with late ticks', async () => {
+	// A busy phone wakes the timer late, so every third second has no reading.
+	tickMs = 1500;
+	const begun = await beginActivity('ride', 'indoor', true, { ftp: 250 }, () => {}, report, report);
+	if (!begun.ok) throw new Error(begun.error);
+	const run = runWorkout(begun.value, plan, () => {});
+	if (!run.ok) throw new Error(run.error);
+	await clock.advance(60_000);
+	const finished = await begun.value.finish();
+	if (!finished.ok) throw new Error(finished.error);
+	const saved = await begun.value.save();
+	if (!saved.ok) throw new Error(saved.error);
+	const stored = await recordingSamplesReader().get(saved.value);
+	const samples = stored.ok ? (stored.value ?? []) : [];
+	// How the activity page works it out from the saved ride.
+	const later = normalizedPower(
+		everySecond(samples).map(({ at, power }) => ({ at, value: power }))
+	);
+	expect(later).toBeGreaterThan(0);
+	expect(finished.value.figures.normalizedPower).toBeCloseTo(later!, 6);
 });

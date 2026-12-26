@@ -314,6 +314,40 @@ test.describe('the week popup under a finger', () => {
 		await expect(page.getByRole('dialog', { name: 'Week 7' })).toBeVisible();
 	});
 
+	test('a swipe that scrolls the page along does not open it', async ({ page }) => {
+		// So low that the page itself scrolls.
+		await page.setViewportSize({ width: 390, height: 420 });
+		await seed(page);
+		await expectAtToday(page);
+		const scrolled = () => page.locator('main').evaluate((el) => el.scrollTop);
+		const card = todayRegion(page);
+		await expect(card).toBeAttached();
+		const box = (await card.boundingBox())!;
+		const at = { x: box.x + box.width / 2, y: box.y + 30 };
+		await finger(page, at, -90);
+		expect(await scrolled()).toBeGreaterThan(20);
+		await page.waitForTimeout(300);
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+	});
+
+	test('a finger that began on a week and scrolls takes the road over', async ({ page }) => {
+		await seed(page);
+		await backToToday(page);
+		const place = () => pull(page).evaluate((el) => el.scrollTop);
+		const start = await place();
+		// The road rolls to the next week; halfway a finger on a stop starts to scroll back.
+		await pull(page).press('ArrowUp');
+		await expect.poll(place, { intervals: [10] }).not.toBe(start);
+		await page.evaluate((top) => {
+			document
+				.querySelector('button.stop.here')!
+				.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' }));
+			document.querySelector('.pull')!.scrollTo({ top, behavior: 'instant' });
+		}, start);
+		await page.waitForTimeout(800);
+		expect(Math.abs((await place()) - start)).toBeLessThan(2);
+	});
+
 	test('pulled down it closes, a little and it springs back', async ({ page }) => {
 		await seed(page);
 		await backToToday(page);
@@ -738,4 +772,19 @@ test('the week strip tells a day without a recording from a missed one', async (
 	const missed = week.getByRole('button', { name: '2027-01-07: hard ride, missed' });
 	await expect(missed).toBeVisible();
 	await expect(missed).not.toContainText('?');
+});
+
+test('the rider on the season hill has a border and the icon of the sport', async ({ page }) => {
+	await page.setViewportSize({ width: 1392, height: 850 });
+	await seed(page);
+	const rider = sidePanel(page)
+		.getByRole('img', { name: 'Your season as a climb' })
+		.locator('g:has(> circle):has(.glyph)');
+	await expect(rider).toHaveCount(1);
+	// A colour that does not exist would leave the border away.
+	expect(await rider.locator('> circle').evaluate((el) => getComputedStyle(el).stroke)).toMatch(
+		/^(rgb|color|oklch)/
+	);
+	// The season is on the bike: two wheels.
+	await expect(rider.locator('.glyph circle')).toHaveCount(2);
 });

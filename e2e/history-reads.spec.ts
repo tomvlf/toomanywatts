@@ -102,3 +102,45 @@ test('going from page to page does not read the history again', async ({ page })
 			.toEqual(expected);
 	}
 });
+
+test('a page left open overnight reads again on the new day, and only then', async ({ page }) => {
+	// Every look into the database, whatever it reads; from the start, because the app keeps
+	// the browser's own functions once it has used them.
+	await page.addInitScript(() => {
+		const open = IDBDatabase.prototype.transaction;
+		const looks = { count: 0 };
+		Object.assign(window, { looks });
+		IDBDatabase.prototype.transaction = function (...input) {
+			looks.count++;
+			return open.apply(this, input);
+		};
+	});
+	const looks = () =>
+		page.evaluate(() => (window as unknown as { looks: { count: number } }).looks.count);
+	const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	for (const path of ['/', '/athlete', '/calendar', '/coach', '/time-machine']) {
+		await page.goto(path);
+		// The check itself looks into the database once each time, so it is not used here.
+		await page.waitForLoadState('networkidle');
+		let before = -1;
+		await expect
+			.poll(
+				async () => {
+					const last = before;
+					before = await looks();
+					return before === last;
+				},
+				{ intervals: [1000], timeout: 20_000 }
+			)
+			.toBe(true);
+		await comeBack();
+		await page.waitForTimeout(500);
+		expect.soft(await looks(), `${path} on the same day`).toBe(before);
+		await page.evaluate(() => {
+			const tomorrow = Date.now() + 86_400_000;
+			Date.now = () => tomorrow;
+		});
+		await comeBack();
+		await expect.soft.poll(looks, `${path} on the next day`).toBeGreaterThan(before);
+	}
+});

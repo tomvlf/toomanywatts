@@ -119,7 +119,10 @@ parts are built: Coach "Your week" and pulling down to close, and Climbs "Want t
 
 ## Plan
 
-Each phase is one commit, with a test that failed first for every bug.
+Each phase is one commit. Not every fix had a test at first: 5, 17, 18, 41, 45 and 49 had none, and 30, 35
+and 48 only in part. Those tests were added on 2026-12-26, and each was seen to fail with its fix taken out.
+The large-text test (49) checks the width of nine pages on a phone, not every fixed height. Speed and memory
+were measured by hand; `e2e/history-reads.spec.ts` guards only how much each page reads.
 
 1. **Lost data and wrong numbers**: 22 (distance with slow GPS), 25 (upload), 26 (typed FTP), 27 and 28
    (import that stops or forgets), 12 (0 bpm), 1 (lost threshold), 39 (climbed metres per part), 13

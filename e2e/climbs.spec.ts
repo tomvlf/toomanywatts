@@ -352,3 +352,133 @@ test('a climb you want to ride stays on the list and comes first', async ({ page
 	await all.getByRole('button', { name: 'To ride' }).click();
 	await expect(rows.first()).not.toContainText('Mont Ventoux');
 });
+
+test('a climb opens before the rides over it have been read', async ({ page }) => {
+	test.setTimeout(60000);
+	// Reading the seconds of a ride takes as long as this test wants.
+	await page.addInitScript(() => {
+		const read = IDBObjectStore.prototype.get;
+		const waiting: (() => void)[] = [];
+		Object.assign(window, { letGo: () => waiting.splice(0).forEach((go) => go()) });
+		IDBObjectStore.prototype.get = function (key) {
+			const request = read.call(this, key);
+			if (this.name !== 'analysis.samples' || !location.pathname.startsWith('/climbs/'))
+				return request;
+			const listen = request.addEventListener.bind(request) as typeof request.addEventListener;
+			request.addEventListener = ((
+				type: string,
+				listener: EventListener,
+				options?: AddEventListenerOptions
+			) =>
+				listen(
+					type,
+					type === 'success'
+						? (event) => void waiting.push(() => listener.call(request, event))
+						: listener,
+					options
+				)) as typeof request.addEventListener;
+			return request;
+		};
+	});
+	await page.goto('/climbs');
+	await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible();
+	await seedClimbRides(page, [
+		{ id: 'climb-ride-a', recordingId: 'recording-a', startAt: 1_700_000_000_000, power: 200 }
+	]);
+	await page.reload();
+	await page
+		.getByRole('list', { name: 'Climbs on the map' })
+		.getByRole('button')
+		.click({ timeout: 30_000 });
+	await page.getByRole('dialog').getByRole('link', { name: 'All numbers' }).click();
+	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
+	const attempts = page.getByRole('table', { name: 'Climb attempts, newest first' });
+	await expect(attempts).toHaveCount(0);
+	await expect(async () => {
+		await page.evaluate(() => (window as unknown as { letGo(): void }).letGo());
+		await expect(attempts).toBeVisible({ timeout: 500 });
+	}).toPass();
+});
+
+test('a wish saved while the climbs are read again is not lost', async ({ page }) => {
+	test.setTimeout(60000);
+	// The next reading of the climbs waits with its answer, which is from before the wish.
+	await page.addInitScript(() => {
+		const read = IDBObjectStore.prototype.getAll;
+		const held = { on: false, waiting: [] as (() => void)[] };
+		Object.assign(window, { held });
+		IDBObjectStore.prototype.getAll = function (...input) {
+			const request = read.apply(this, input);
+			if (this.name !== 'analysis.wishes' || !held.on) return request;
+			held.on = false;
+			const listen = request.addEventListener.bind(request) as typeof request.addEventListener;
+			request.addEventListener = ((
+				type: string,
+				listener: EventListener,
+				options?: AddEventListenerOptions
+			) =>
+				listen(
+					type,
+					type === 'success'
+						? (event) => void held.waiting.push(() => listener.call(request, event))
+						: listener,
+					options
+				)) as typeof request.addEventListener;
+			return request;
+		};
+	});
+	type Held = { held: { on: boolean; waiting: (() => void)[] } };
+	await page.goto('/climbs');
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const all = page.getByRole('dialog', { name: 'All climbs' });
+	await all.getByRole('searchbox').fill('bedoin');
+	await all.getByRole('button', { name: /Mont Ventoux/ }).click();
+	const climb = page.getByRole('dialog', { name: 'Mont Ventoux' });
+
+	// A ride analysed in the background makes the page read its climbs again.
+	await page.evaluate(() => ((window as unknown as Held).held.on = true));
+	await seedClimbRides(page, [
+		{ id: 'climb-ride-a', recordingId: 'recording-a', startAt: 1_700_000_000_000, power: 200 }
+	]);
+	await page.evaluate(async () => {
+		const path = '/src/lib/composition.ts';
+		const { bus } = (await import(path)) as {
+			bus: { emit(name: string, payload: unknown): void };
+		};
+		bus.emit('AnalysisQueueDrained', { analyzed: 1 });
+	});
+	const waiting = () => page.evaluate(() => (window as unknown as Held).held.waiting.length);
+	await expect.poll(waiting).toBe(1);
+	await climb.getByRole('button', { name: 'Want to ride' }).click();
+	const listed = climb.getByRole('button', { name: 'On your list' });
+	await expect(listed).toBeVisible();
+	await page.evaluate(() => (window as unknown as Held).held.waiting.forEach((go) => go()));
+	await page.waitForTimeout(1000);
+	await expect(listed).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the list keeps its place after a wish', async ({ page }) => {
+	test.setTimeout(60000);
+	await page.goto('/climbs');
+	await page.getByRole('button', { name: 'Search climbs' }).click();
+	const all = page.getByRole('dialog', { name: 'All climbs' });
+	const rows = all.getByRole('listitem').getByRole('button');
+	await expect(rows.first()).toBeVisible();
+	// More rows come as the end comes near; go well past the first screenful.
+	await expect(async () => {
+		await rows.last().scrollIntoViewIfNeeded();
+		expect(await rows.count()).toBeGreaterThan(40);
+	}).toPass();
+	const row = rows.nth(35);
+	const name = (await row.locator('strong').textContent())!;
+	await row.scrollIntoViewIfNeeded();
+	const place = (await row.boundingBox())!.y;
+	await row.click();
+	const climb = page.getByRole('dialog', { name, exact: true });
+	await climb.getByRole('button', { name: 'Want to ride' }).click();
+	await expect(climb.getByRole('button', { name: 'On your list' })).toBeVisible();
+	await page.goBack();
+	await expect(climb).toHaveCount(0);
+	expect(await rows.count()).toBeGreaterThan(40);
+	expect(Math.abs((await row.boundingBox())!.y - place)).toBeLessThan(5);
+});

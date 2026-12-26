@@ -137,7 +137,8 @@
 		text-overflow: ellipsis;
 	}
 	.totals b {
-		font-size: 1.375rem;
+		/* Three totals share the width, so large text grows only until one would be cut off. */
+		font-size: min(1.375rem, max(22px, 6.4vw));
 		font-weight: 750;
 		line-height: 1.2;
 		letter-spacing: -0.03em;

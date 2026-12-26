@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
 import { installCoachClock, seedCoachSeason } from './fixtures/coach-season';
+import { startRide, useSimulator } from './ride';
 
 /**
  * Every test replaces the provider gateway module the way composition binds it, so no request
@@ -90,6 +91,26 @@ const planned = (page: Page) =>
 			.slice(0, 1)
 			.flatMap((row) => row.weeks.flatMap((week) => week.sessions.map((item) => item.date)))
 			.filter((date) => date >= '2027-02-01' && date <= '2027-02-07');
+	});
+
+/** How many chats the browser's own database holds. */
+const storedChats = (page: Page) =>
+	page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const count = await new Promise<number>((resolve, reject) => {
+			const asked = db
+				.transaction('ai-chat.conversations')
+				.objectStore('ai-chat.conversations')
+				.count();
+			asked.onsuccess = () => resolve(asked.result);
+			asked.onerror = () => reject(asked.error);
+		});
+		db.close();
+		return count;
 	});
 
 test.describe('with a plan', () => {
@@ -260,6 +281,8 @@ test('shows HTML as text, keeps the chat on this device and can delete it', asyn
 	await ask(page, 'Am I getting fitter?');
 	await expect(page.getByText('Easy <b>ride</b> now.', { exact: true })).toBeVisible();
 	expect(page.url()).toMatch(/\/chat$/);
+	// The chat is stored once the answer is complete, a moment after its last words.
+	await expect.poll(() => storedChats(page)).toBe(1);
 
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
@@ -317,4 +340,22 @@ test('without a key or a connection there is no box, only the way to get one', a
 	await expect(page.getByRole('dialog', { name: 'What goes to Mistral' })).toContainText(
 		'nothing is saved until you press the button'
 	);
+});
+
+test('a ride in another tab closes the chat here too', async ({ page, context }) => {
+	await answers(page, `yield text('Hello.');`);
+	const cockpit = await context.newPage();
+	await cockpit.goto('/player');
+	await useSimulator(cockpit);
+	await startRide(cockpit, 'free ride');
+	await expect(cockpit.getByRole('region', { name: 'Live ride' })).toBeVisible();
+
+	await page.goto('/chat');
+	await expect(page.getByText('AI is off while you ride')).toBeVisible();
+	await expect(page.getByLabel('Message')).toHaveCount(0);
+
+	// The browser frees the ride when its tab closes.
+	await cockpit.close({ runBeforeUnload: false });
+	await page.reload();
+	await expect(page.getByLabel('Message')).toBeVisible();
 });
