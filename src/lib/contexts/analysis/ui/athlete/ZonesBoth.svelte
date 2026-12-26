@@ -14,6 +14,7 @@
 		zones,
 		usesHr
 	}: {
+		/** The chosen sport. */
 		sport: SportId;
 		/** Null while the page still reads them. */
 		zones: Result<SportZones> | null;
@@ -21,10 +22,15 @@
 		usesHr: boolean;
 	} = $props();
 
+	/** What the app knows about this sport. */
 	const descriptor = $derived(getSport(sport));
+	/** Whether this sport is measured in watts. */
 	const ride = $derived(descriptor.ok && descriptor.value.unit === 'watts');
+	/** The zones for power or pace; null when unknown. */
 	const main = $derived(zones?.ok ? (ride ? zones.value.power : zones.value.pace) : null);
+	/** The zones for heart rate; null when unknown. */
 	const heart = $derived(zones?.ok && usesHr ? zones.value.heartRate : null);
+	/** The seven rows of the table. */
 	const rows = $derived(
 		Array.from({ length: 7 }, (_, index) => ({
 			name: zoneName(index),

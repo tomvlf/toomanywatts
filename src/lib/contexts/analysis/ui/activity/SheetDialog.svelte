@@ -13,7 +13,9 @@
 		children
 	}: { label: string; large?: boolean; children: Snippet } = $props();
 
+	/** Whether it is open. */
 	let open = $state(false);
+	/** Whether it was ever open; from then on the content is kept. */
 	let opened = $state(false);
 </script>
 

@@ -45,7 +45,9 @@
 		corner,
 		label
 	}: {
+		/** The measurements along the route. */
 		series: SheetSeries;
+		/** The route as a flat drawing. */
 		plane: RoutePlane;
 		/** Where the plane lies on the Web Mercator world square. */
 		frame: PlaneFrame;
@@ -53,34 +55,48 @@
 		land: Land | null;
 		/** The opt-in tile layer, or null for the offline land. */
 		tiles: TileLayerDto | null;
+		/** What the color of the route shows. */
 		color: RouteColor;
+		/** The names of the climbs. */
 		names: readonly MapName[];
+		/** What the reader looks at: a moment or a part. */
 		focus: SheetFocus;
+		/** The room to keep free around the route. */
 		pad: Pad;
 		/** What the controls in the top right corner cover, in pixels. */
 		corner: Readonly<{ width: number; height: number }>;
+		/** What the map is, for people who hear the page. */
 		label: string;
 	} = $props();
 
+	/** The part of the page that holds the map. */
 	let host = $state<HTMLElement>();
+	/** The drawing of the land. */
 	let ground = $state<HTMLCanvasElement>();
+	/** The drawing of the route. */
 	let canvas = $state<HTMLCanvasElement>();
+	/** The width, in pixels. */
 	let width = $state(0);
+	/** The height, in pixels. */
 	let height = $state(0);
 	/** Raised when the scheme or the typeface changed: canvases do not follow CSS by themselves. */
 	let look = $state(0);
 	/** Loaded tiles in view, for the data-tiles attribute; and whether any failed. */
 	let drawn = $state(0);
+	/** Whether a piece of the map could not be loaded. */
 	let failed = $state(false);
 
 	/* View transform: null means the fitted view (basePlacement). Once the athlete pans or
 	 * zooms, the effective placement is stored directly so zooming toward a point is simple. */
 	let viewScale = $state<number | null>(null);
+	/** How far the map is moved from the left, in pixels. */
 	let viewLeft = $state<number | null>(null);
+	/** How far the map is moved from the top, in pixels. */
 	let viewTop = $state<number | null>(null);
 	/** True while a mouse drag pans the map: swaps the cursor to grabbing. */
 	let panning = $state(false);
 
+	/** Where the map stands when all of the route is in view. */
 	const basePlacement = $derived(
 		placeClear(
 			plane,
@@ -91,18 +107,22 @@
 			corner
 		)
 	);
+	/** Where the map stands now. */
 	const placement = $derived.by(() => {
 		const base = basePlacement;
 		if (viewScale === null) return base;
 		return { scale: viewScale, left: viewLeft ?? base.left, top: viewTop ?? base.top };
 	});
+	/** The color of each piece of the route. */
 	const swatches = $derived(routeSwatches(series, color));
+	/** Where the reading dot stands; null when there is none. */
 	const cursor = $derived.by(() => {
 		const point = focus.cursor === null ? null : plane[bucketAt(series, focus.cursor)];
 		return point ? toScreen(placement, point) : null;
 	});
 
 	$effect(() => {
+		/** Asks for a new drawing. */
 		const restyle = () => look++;
 		void document.fonts?.ready.then(restyle);
 		return onColorSchemeChange(restyle);
@@ -154,6 +174,7 @@
 	$effect(() => {
 		const current = store;
 		if (!current || !tiles || !width || !height) return;
+		/** Loads and shows the map pieces in view. */
 		const show = () => {
 			current.show(tileCover(frame, placement, { width, height }, tiles.maxZoom));
 			drawn = current.drawable.length;
@@ -209,16 +230,26 @@
 
 	/** Active pointers by pointerId, in map-local pixels. */
 	const pointers = new SvelteMap<number, { x: number; y: number }>();
+	/** What the fingers or the mouse are doing. */
 	let gesture: 'none' | 'pan' | 'panzoom' = 'none';
+	/** Where a move began; null when there is none. */
 	let panStart: { x: number; y: number; left: number; top: number } | null = null;
+	/** Where a move with two fingers began; null when there is none. */
 	let pinchStart: {
+		/** How far the fingers were apart, in pixels. */
 		dist: number;
+		/** The middle between the fingers, from the left. */
 		midX: number;
+		/** The middle between the fingers, from the top. */
 		midY: number;
+		/** How large the map was. */
 		scale: number;
+		/** How far the map was moved from the left. */
 		left: number;
+		/** How far the map was moved from the top. */
 		top: number;
 	} | null = null;
+	/** The last tap, to notice a double tap. */
 	let lastTap: { time: number; x: number; y: number } | null = null;
 
 	/** The event position in map-local pixels. */
@@ -277,12 +308,14 @@
 		viewTop = null;
 	}
 
+	/** Reads the route near the finger. */
 	function near(event: PointerEvent) {
 		const [x, y] = localPoint(event);
 		const bucket = nearestBucket(plane, placement, [x, y]);
 		focus.point(bucket === null ? null : series.starts[bucket]);
 	}
 
+	/** Begins reading, moving or zooming. */
 	function onPointerDown(event: PointerEvent) {
 		const [x, y] = localPoint(event);
 
@@ -340,6 +373,7 @@
 		}
 	}
 
+	/** Goes on reading, moving or zooming. */
 	function onPointerMove(event: PointerEvent) {
 		const [x, y] = localPoint(event);
 
@@ -377,6 +411,7 @@
 		}
 	}
 
+	/** Ends reading, moving or zooming. */
 	function onPointerUp(event: PointerEvent) {
 		pointers.delete(event.pointerId);
 		if (event.pointerType === 'mouse' && gesture === 'pan') {
@@ -396,12 +431,14 @@
 		}
 	}
 
+	/** Zooms with the mouse wheel. */
 	function onWheel(event: WheelEvent) {
 		event.preventDefault();
 		const [x, y] = localPoint(event);
 		zoomAt(x, y, Math.exp(-event.deltaY * 0.002));
 	}
 
+	/** Shows the whole route again. */
 	function onDblClick() {
 		resetView();
 	}

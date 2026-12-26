@@ -16,28 +16,43 @@
 		line,
 		onselect
 	}: {
+		/** The measurements over time. */
 		line: Timeline;
 		/** A selected span in session-clock seconds; null when cleared. */
 		onselect?: (range: { from: number; to: number } | null) => void;
 	} = $props();
 
+	/** Room on the left for the numbers, in pixels. */
 	const LEFT = 56;
+	/** Room on the right, in pixels. */
 	const RIGHT = 8;
+	/** Room under the chart for the times, in pixels. */
 	const AXIS = 22;
+	/** Space between two panels, in pixels. */
 	const GAP = 10;
+	/** Space inside a panel, in pixels. */
 	const INSET = 4;
+	/** The height of a panel; the first one is taller. */
 	const heightOf = (main: boolean) => (main ? 120 : 64);
 
+	/** The drawing on the page. */
 	let canvas: HTMLCanvasElement;
+	/** The point being read; null when none is. */
 	let index = $state<number | null>(null);
 	/** Where a selection started (bucket), while the second end is being chosen. */
 	let anchor = $state<number | null>(null);
+	/** The chosen part, as point numbers; null when none is. */
 	let selection = $state<{ from: number; to: number } | null>(null);
+	/** The panels, one for each measurement. */
 	const drawn = $derived(panels(line));
+	/** The height of the whole chart, in pixels. */
 	const height = $derived(drawn.reduce((sum, panel, i) => sum + heightOf(i === 0) + GAP, 0) + AXIS);
+	/** The number of the last point. */
 	const last = $derived(Math.max(0, line.x.length - 1));
+	/** The values at the point being read, in words. */
 	const text = $derived(index === null ? '' : readout(line, index));
 
+	/** The names of the colors in the app's style. */
 	const tokens = {
 		grid: '--color-border',
 		ink: '--color-chart-ink',
@@ -46,8 +61,11 @@
 		selected: '--color-action-soft',
 		mark: '--color-action-strong'
 	} as const;
+	/** The colors, read from the page. */
 	let palette: Record<keyof typeof tokens, string> | undefined;
+	/** The color of each line. */
 	let series: Record<string, string> = {};
+	/** Reads the colors again, for example after a change to dark. */
 	function readPalette() {
 		const root = document.documentElement;
 		palette = cssColors(root, tokens);
@@ -59,6 +77,7 @@
 		);
 	}
 
+	/** Draws the whole chart. */
 	function draw() {
 		if (!canvas || !palette || !line.x.length) return;
 		const width = Math.max(280, canvas.getBoundingClientRect().width);
@@ -71,7 +90,9 @@
 		context.clearRect(0, 0, width, height);
 		context.font = `12px ${getComputedStyle(canvas).fontFamily}`;
 		const plotWidth = Math.max(1, width - LEFT - RIGHT);
+		/** Turns a moment into a place from left to right. */
 		const toX = (seconds: number) => LEFT + (seconds / line.duration) * plotWidth;
+		/** The middle of a point, from left to right. */
 		const mid = (i: number) => toX(line.x[i] + line.bucketSeconds / 2);
 
 		const plotBottom = height - AXIS - GAP;
@@ -169,6 +190,7 @@
 		}
 	}
 
+	/** Moves the reading line to a point. */
 	function move(to: number) {
 		index = Math.max(0, Math.min(last, to));
 		if (anchor !== null && dragging)
@@ -186,18 +208,22 @@
 		anchor = null;
 	}
 
+	/** Forgets the chosen part. */
 	function clear() {
 		selection = null;
 		anchor = null;
 		onselect?.(null);
 	}
 
+	/** True while the mouse or finger is held down. */
 	let dragging = $state(false);
+	/** The point under the mouse or finger. */
 	const at = (event: PointerEvent) => {
 		const rect = canvas.getBoundingClientRect();
 		const ratio = (event.clientX - rect.left - LEFT) / Math.max(1, rect.width - LEFT - RIGHT);
 		return Math.floor(Math.max(0, Math.min(0.9999, ratio)) * line.x.length);
 	};
+	/** Begins choosing a part. */
 	function pointerdown(event: PointerEvent) {
 		if (event.button !== 0) return;
 		dragging = true;
@@ -206,12 +232,14 @@
 		anchor = at(event);
 		move(anchor);
 	}
+	/** Ends choosing a part. */
 	function pointerup() {
 		if (!dragging) return;
 		dragging = false;
 		commit();
 	}
 
+	/** Lets the keyboard read the chart and choose a part. */
 	function keydown(event: KeyboardEvent) {
 		const at = index ?? 0;
 		const big = Math.max(1, Math.round(line.x.length / 20));

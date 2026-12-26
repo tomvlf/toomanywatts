@@ -16,12 +16,17 @@
 		analyzed
 	}: { bands: PowerBands | null; ftp: number | null; analyzed: boolean } = $props();
 
+	/** The columns that can be sorted. */
 	type Column = 'zone' | 'minutes';
+	/** The column the table is sorted by. */
 	let column = $state<Column>('zone');
+	/** Whether the largest comes first. */
 	let descending = $state(false);
 
+	/** The zones in the chosen order. */
 	const rows = $derived.by(() => {
 		if (!bands) return [];
+		/** The value to sort a zone by. */
 		const order = (band: PowerBand) =>
 			column === 'zone' ? bands.bands.indexOf(band) : band.minutes;
 		return [...bands.bands].sort((a, b) =>
@@ -29,6 +34,7 @@
 		);
 	});
 
+	/** Sorts by a column, or turns the order around. */
 	function sort(next: Column) {
 		if (next === column) descending = !descending;
 		else {
@@ -36,6 +42,7 @@
 			descending = next === 'minutes';
 		}
 	}
+	/** Tells people who hear the page how a column is sorted. */
 	const ariaSort = (name: Column) =>
 		column === name ? (descending ? 'descending' : 'ascending') : undefined;
 </script>

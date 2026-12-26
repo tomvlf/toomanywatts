@@ -26,18 +26,28 @@
 	}: {
 		/** The all-sports days, newest last; null when they could not be read. */
 		days: readonly PmcPoint[] | null;
+		/** Which picture is behind the bottle. */
 		world?: 'ride' | 'run';
+		/** Where a tap goes. */
 		href: string;
+		/** Where a tap goes when there are no activities yet. */
 		importHref: string;
 	} = $props();
 
+	/** The newest day; null when there is none. */
 	const last = $derived(days?.at(-1) ?? null);
+	/** Whether there are no activities yet. */
 	const empty = $derived(days !== null && !last);
+	/** The form in one word. */
 	const word = $derived(days ? formStatus(last).word : '--');
+	/** How large the bottle is, from 0 to 1. */
 	const size = $derived(bottleSize(last, days && last ? fittestEnd(monthEnds(days, last.day)) : 0));
 
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
+	/** The parts of the picture behind the bottle. */
 	const parts = $derived(
 		w > 0 && h > 0 ? (world === 'run' ? trackScene(w, h) : forestScene(w, h)) : []
 	);

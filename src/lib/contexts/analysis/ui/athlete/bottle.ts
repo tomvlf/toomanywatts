@@ -6,6 +6,7 @@ import type { PmcPoint } from '../../application/queries/progress';
 /** The fields a bottle reading needs: fitness (ctl) and form (tsb) of one day. */
 export type BottleReading = Pick<PmcPoint, 'ctl' | 'tsb'>;
 
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /** The UTC date of a PMC day number. */
@@ -101,9 +102,11 @@ export const BOTTLE_BODY =
 export type BottlePart = Readonly<{
 	/** The token role the component maps to a color. */
 	role: 'glass' | 'drink' | 'foam' | 'shade' | 'stripe' | 'tick' | 'cap' | 'cap-soft';
+	/** The shape, in the drawing language of the web (SVG). */
 	d: string;
 	/** Parts inside the bottle outline are clipped to it. */
 	clipped: boolean;
+	/** How solid the color is: 1 is solid, 0 is invisible. */
 	opacity?: number;
 	/** Stroked instead of filled, with this width and round caps. */
 	stroke?: number;
@@ -155,8 +158,10 @@ export function bottleParts(fill01: number, wave: boolean): BottlePart[] {
 
 /** A painted part of the scene, in paint order; the component maps roles to tokens. */
 export type ScenePart = Readonly<{
+	/** What it is; this decides its color. */
 	role:
 		'hill' | 'far' | 'ground' | 'road' | 'marking' | 'trunk' | 'near' | 'sky' | 'track' | 'lane';
+	/** The shape, in the drawing language of the web (SVG). */
 	d: string;
 }>;
 
@@ -181,6 +186,7 @@ export const SCENE_TOKENS: Readonly<
 	}
 };
 
+/** Rounds to one decimal. */
 const n1 = (v: number) => Math.round(v * 10) / 10;
 
 /** A road through the forest, seen from the saddle; `h` ends where the shelf begins. */

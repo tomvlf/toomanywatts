@@ -6,8 +6,10 @@
 	/** The span selected on the timeline, summarized from its samples in the worker. */
 	let { range, watts }: { range: RangeSummary; watts: boolean } = $props();
 
+	/** A whole number with its unit; "--" when unknown. */
 	const whole = (value: number | null, unit: string) =>
 		value === null ? '--' : `${Math.round(value)} ${unit}`;
+	/** The numbers to show. */
 	const items = $derived(
 		[
 			{ label: 'Recorded', value: formatClock(range.stats.seconds) },

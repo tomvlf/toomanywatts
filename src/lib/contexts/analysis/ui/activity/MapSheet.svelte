@@ -56,10 +56,15 @@
 		links,
 		climbHref
 	}: {
+		/** The name of the activity. */
 		title: string;
+		/** The day and time, in words. */
 		when: string;
+		/** The activity before this one; null when there is none. */
 		older: Readonly<{ href: string; label: string }> | null;
+		/** The activity after this one; null when there is none. */
 		newer: Readonly<{ href: string; label: string }> | null;
+		/** The main numbers under the title. */
 		headline: readonly NamedNumber[];
 		/** "ride", "run": what "Whole ..." means. */
 		activity: string;
@@ -67,42 +72,61 @@
 		pace: boolean;
 		/** Null while the samples load and for an activity without any. */
 		series: SheetSeries | null;
+		/** The route as a flat drawing; null without a route. */
 		plane: RoutePlane | null;
 		/** Where the plane lies on the Web Mercator world square; null without a route. */
 		frame: PlaneFrame | null;
+		/** The land around the route; null when there is none. */
 		land: Land | null;
 		/** The opt-in tile layer, or null for the offline land. */
 		tiles?: TileLayerDto | null;
+		/** The names of the climbs on the map. */
 		names: readonly MapName[];
 		/** Averages of the whole activity; elevation holds the metres climbed. */
 		whole: Readonly<Record<SheetChannel, number | null>>;
+		/** The climbs, intervals or kilometres; null while they are read. */
 		rows: SheetRows | null;
+		/** The time in each zone. */
 		zones: readonly ZoneBar[];
 		/** Zone (1 to 7) of a reading of the skyline's channel; null without thresholds. */
 		zoneOf: ((value: number) => number) | null;
+		/** The best efforts. */
 		efforts: readonly EffortRow[];
+		/** All numbers, in groups. */
 		groups: readonly NumberGroup[];
+		/** Works out the averages of a chosen part. */
 		summarize: (span: TimeSpan) => Promise<Result<RangeSummary>>;
 		/** Why there is nothing to draw, once that is known. */
 		nothing: string | null;
 		/** The pages this activity belongs to: its planned workout and its week. */
 		belongs: Snippet;
+		/** Messages for the reader. */
 		notices: Snippet;
+		/** The question how it felt. */
 		rating: Snippet;
+		/** The buttons that open more. */
 		links: Snippet;
+		/** The address of a climb's page. */
 		climbHref: (climbId: string) => string;
 	} = $props();
 
 	/** From this width the sheet stands beside the route instead of over it. */
 	const WIDE = 900;
+	/** The height of the sheet when it is low, in pixels. */
 	const PEEK = 330;
 
+	/** The width of the page, in pixels. */
 	let width = $state(0);
+	/** The height of the page, in pixels. */
 	let height = $state(0);
+	/** Whether the sheet stands beside the map. */
 	const wide = $derived(width >= WIDE);
+	/** What the reader looks at: a moment or a part. */
 	const focus = new SheetFocus(() => series?.duration ?? 0);
 
+	/** The most important measurement. */
 	const main = $derived<SheetChannel>(series ? mainChannel(series) : 'power');
+	/** The colors the route can have. */
 	const colors = $derived.by(() => {
 		if (!series || !plane) return [];
 		const labels: [RouteColor, string][] = [
@@ -113,6 +137,7 @@
 		];
 		return labels.filter(([color]) => series[color].some((value) => value !== null));
 	});
+	/** The color the reader chose; null until then. */
 	let chosen = $state<RouteColor | null>(null);
 	/** Hills colour a ride, pace a run; the rest is one tap away. */
 	const color = $derived<RouteColor>(
@@ -125,6 +150,7 @@
 	const skyline = $derived<SheetChannel>(
 		series && !has(series, 'power') && has(series, 'hr') ? 'hr' : main
 	);
+	/** What the chart under the map shows. */
 	const lane = $derived.by((): Lane => {
 		if (!series) return { channel: 'elevation', kind: 'area' };
 		if (has(series, 'elevation')) return { channel: 'elevation', kind: 'area' };
@@ -134,13 +160,18 @@
 		);
 		return { channel: other ?? skyline, kind: 'line' };
 	});
+	/** The parts that a click on the chart can choose. */
 	const picks = $derived<readonly Pickable[]>(rows?.rows ?? []);
 
 	/* The selected span's averages come from the worker; only the newest request matters. */
 	let summary = $state.raw<RangeSummary | null>(null);
+	/** What went wrong, in words. */
 	let problem = $state('');
+	/** True while the averages are being worked out. */
 	let asking = false;
+	/** The newest part that still waits for its averages. */
 	let waiting: TimeSpan | null = null;
+	/** Asks for the averages of a part, one question at a time. */
 	async function ask(span: TimeSpan) {
 		if (asking) {
 			waiting = span;
@@ -163,8 +194,10 @@
 		problem = '';
 	});
 
+	/** What the numbers are about: a moment, a part or the whole activity. */
 	const scope = $derived.by(() => {
 		if (!series) return '';
+		/** The place of a moment, in words. */
 		const at = (second: number) => placeOf(series, second);
 		if (focus.mark !== null) return `From ${at(focus.mark)}`;
 		if (focus.cursor !== null)
@@ -175,6 +208,7 @@
 			return focus.picked?.name ?? `${at(focus.range.from)} to ${at(focus.range.to)}`;
 		return `Whole ${activity}`;
 	});
+	/** The numbers above the chart. */
 	const readout = $derived.by(() => {
 		if (!series) return [];
 		const channels = new Set<SheetChannel>([main, 'hr', plane ? 'elevation' : 'cadence']);
@@ -199,16 +233,20 @@
 				};
 			});
 	});
+	/** The same numbers as one sentence, for people who hear the page. */
 	const spoken = $derived(
 		`${scope}: ${readout.map(({ name, shown }) => `${name} ${text(shown)}`).join(', ')}`
 	);
 
 	/* The sheet on a phone: three heights. Tap the handle to step, or drag it. */
 	let sheet = $state<HTMLElement>();
+	/** At which of the three heights the sheet rests. */
 	let stop = $state(0);
 	/** Height under the finger; null while the sheet rests at one of its stops. */
 	let pulled = $state<number | null>(null);
+	/** Where a pull on the sheet began; null when there is none. */
 	let pull: { y: number; height: number; moved: boolean } | null = null;
+	/** The three heights of the sheet, in pixels. */
 	const stops = $derived([
 		Math.min(PEEK, Math.round(height * 0.55)),
 		Math.round(height * 0.62),
@@ -216,39 +254,47 @@
 	]);
 	/** The map makes room for the height the sheet rests at, not for every step of a drag. */
 	const settled = $derived(stops[stop]);
+	/** The height of the sheet now, in pixels. */
 	const shownHeight = $derived(pulled ?? settled);
 
+	/** Begins a pull on the sheet. */
 	function grab(event: PointerEvent) {
 		pull = { y: event.clientY, height: sheet!.clientHeight, moved: false };
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 	}
+	/** Lets the sheet follow the finger. */
 	function drag(event: PointerEvent) {
 		if (!pull) return;
 		const by = pull.y - event.clientY;
 		if (Math.abs(by) > 4) pull.moved = true;
 		if (pull.moved) pulled = Math.min(height - 12, Math.max(200, pull.height + by));
 	}
+	/** Lets the sheet rest at the nearest height. */
 	function drop() {
 		if (pulled === null) return;
 		const gaps = stops.map((height) => Math.abs(height - pulled!));
 		stop = gaps.indexOf(Math.min(...gaps));
 		pulled = null;
 	}
+	/** Goes to the next height after a tap. */
 	function step() {
 		// A drag ends in a click too; only a tap or a key press steps.
 		if (!pull?.moved) stop = (stop + 1) % stops.length;
 		pull = null;
 	}
 
+	/** The room to keep free around the route. */
 	const mapPad = $derived<Pad>(
 		wide
 			? { l: 470, r: 60, t: 60, b: 230 }
 			: { l: 34, r: 34, t: 116, b: Math.min(settled, stops[1]) + 24 }
 	);
+	/** The room to keep free around the skyline. */
 	const stagePad = $derived<Pad>(
 		wide ? { l: 470, r: 40, t: 90, b: 0 } : { l: 0, r: 0, t: 30, b: stops[0] }
 	);
 
+	/** Lets go of the chosen part with the Escape key. */
 	function escape(event: KeyboardEvent) {
 		if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
 		focus.clear();

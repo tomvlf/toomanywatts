@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gathers the numbers that the page of an activity shows.
+ */
+
 import { formatClock, formatSpan } from '$lib/shared-kernel/units';
 import type {
 	ActivityDetailDto,
@@ -16,8 +20,11 @@ import { hundredths, show, signed, tenths, text, whole } from './sheet-format';
 
 /** The activity's totals: the stored summary, else what the GPS track adds up to. */
 export type SheetTotals = Readonly<{
+	/** Seconds; null when unknown. */
 	seconds: number | null;
+	/** Kilometres; null when unknown. */
 	distanceKm: number | null;
+	/** Metres climbed; null when unknown. */
 	climbedM: number | null;
 	/** km/h */
 	speed: number | null;
@@ -66,13 +73,17 @@ export function headline(
 	];
 }
 
+/** The training load; null when unknown. */
 const loadOf = (recording: ActivityDetailDto['recording']) =>
 	recording.tss ?? recording.performance?.tss ?? null;
 
 /** Numbers about one thing; `note` says why one of them is missing when that is known. */
 export type NumberGroup = Readonly<{
+	/** The name of the group. */
 	name: string;
+	/** The names with their values. */
 	rows: readonly NamedNumber[];
+	/** Why a number is missing. */
 	note?: string;
 }>;
 
@@ -142,14 +153,20 @@ export function numberGroups(
 	return groups;
 }
 
+/** A number with its unit; "--" stays alone. */
 const withUnit = (value: string, unit: string) => (value === '--' ? value : `${value} ${unit}`);
+/** A number with a percent sign; "--" stays alone. */
 const percent = (value: string) => (value === '--' ? value : `${value}%`);
 
 /** One bar of time in zones: name and range in text, the hue only as an extra cue. */
 export type ZoneBar = Readonly<{
+	/** The unique name of the zone. */
 	id: string;
+	/** The name on screen. */
 	name: string;
+	/** From where to where the zone goes, in words. */
 	range: string;
+	/** Seconds in the zone. */
 	seconds: number;
 	/** 0..1 of the longest zone. */
 	share: number;
@@ -169,6 +186,7 @@ const POWER_NAMES: Readonly<Record<string, readonly [name: string, hue: number]>
 	z6: ['Anaerobic', 6],
 	z7: ['Sprint', 7]
 };
+/** The names of the heart rate zones. */
 const HEART_NAMES: readonly string[] = [
 	'Recovery',
 	'Aerobic',
@@ -179,6 +197,7 @@ const HEART_NAMES: readonly string[] = [
 	'Anaerobic'
 ];
 
+/** Each time as a part of the longest, from 0 to 1. */
 const shares = (seconds: readonly number[]) => {
 	const longest = Math.max(1, ...seconds);
 	return seconds.map((value) => value / longest);
@@ -229,13 +248,17 @@ export const EFFORT_SECONDS: readonly number[] = [5, 30, 60, 300, 600, 1200, 360
 
 /** One best effort beside the best of the weeks before. */
 export type EffortRow = Readonly<{
+	/** The unique name of the effort. */
 	id: string;
+	/** How long it lasted, in words. */
 	label: string;
+	/** The power, as text. */
 	watts: string;
 	/** "+11 W, best", "97%", or `--` when nothing earlier compares. */
 	note: string;
 	/** 0..1 of the earlier best; 1 when this is the best; null when nothing compares. */
 	share: number | null;
+	/** Whether this beats the weeks before. */
 	best: boolean;
 	/** Where it happened; null until the samples answered, or without samples. */
 	span: TimeSpan | null;

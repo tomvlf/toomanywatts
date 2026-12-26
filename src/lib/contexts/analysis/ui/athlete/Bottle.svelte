@@ -17,8 +17,10 @@
 		clipId: string;
 	} = $props();
 
+	/** The parts of the bottle. */
 	const parts = $derived(bottleParts(fill, wave));
 
+	/** The color of each kind of part. */
 	const token: Record<string, string> = {
 		glass: '--athlete-glass',
 		drink: '--athlete-drink',

@@ -13,16 +13,22 @@
 	 */
 	let { rows, days }: { rows: readonly CurveRow[]; days: number } = $props();
 
+	/** The columns that can be sorted. */
 	type Column = 'seconds' | 'value' | 'best' | 'ofBest';
+	/** The columns with their names. */
 	const columns: readonly { key: Column; label: string }[] = $derived([
 		{ key: 'seconds', label: 'Duration' },
 		{ key: 'value', label: 'This activity' },
 		{ key: 'best', label: `Best of ${days} days before` },
 		{ key: 'ofBest', label: '% of that best' }
 	]);
+	/** The column the table is sorted by. */
 	let column = $state<Column>('seconds');
+	/** Whether the largest comes first. */
 	let descending = $state(false);
+	/** The value of a row in a column. */
 	const pick = (row: CurveRow, key: Column) => (key === 'ofBest' ? ofBest(row) : row[key]);
+	/** The rows in the chosen order; missing values come last. */
 	const sorted = $derived(
 		[...rows].sort((a, b) => {
 			const left = pick(a, column);
@@ -33,6 +39,7 @@
 			return descending ? right - left : left - right;
 		})
 	);
+	/** Sorts by a column, or turns the order around. */
 	function sort(next: Column) {
 		if (next === column) descending = !descending;
 		else {

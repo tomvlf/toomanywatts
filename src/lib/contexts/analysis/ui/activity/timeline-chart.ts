@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Names, units and colors of the lines in the chart through an activity.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { Timeline, TimelineChannel } from '../../application/queries/activity-streams';
 
+/** How a measurement is shown. */
 type ChannelMeta = Readonly<{
+	/** The name on screen. */
 	label: string;
+	/** The unit. */
 	unit: string;
+	/** How many decimals. */
 	digits: number;
+	/** The name of its color in the app's style. */
 	token: `--${string}`;
 	/** Zero is a floor worth showing (power, heart rate); speed and grade scale to their range. */
 	fromZero: boolean;

@@ -4,10 +4,12 @@
 // where a long value would make two labels touch, they move a little, keeping inside the picture
 // and at least 8px apart.
 
+/** The three labels: heart rate, main threshold and weight. */
 export type LabelField = 'hr' | 'main' | 'kg';
 
 /** One label's anchor on the figure, in the drawing's 200 by 440 coordinates. */
 export type LabelAnchor = Readonly<{
+	/** Which label it is. */
 	field: LabelField;
 	/** The body point the lead line starts from. */
 	at: readonly [number, number];
@@ -26,11 +28,15 @@ export const labelAnchors = (wide: boolean): readonly LabelAnchor[] => [
 
 /** The figure's box in the picture, and the drawing-to-picture mapping. */
 export type FigureBox = Readonly<{
+	/** Whether the picture is wide. */
 	wide: boolean;
 	/** The figure's height in the picture and its scale. */
 	high: number;
+	/** How many pixels one step of the drawing is. */
 	z: number;
+	/** The middle of the figure, from the left. */
 	cx: number;
+	/** The top of the figure. */
 	top: number;
 	/** Drawing x to picture x. */
 	x(value: number): number;
@@ -56,11 +62,16 @@ export function figureBox(w: number, h: number): FigureBox {
 	};
 }
 
+/** The size of a label, in pixels. */
 export type LabelSize = Readonly<{ width: number; height: number }>;
 
+/** A label with its place. */
 export type PlacedLabel = Readonly<{
+	/** Which label it is. */
 	field: LabelField;
+	/** Pixels from the left. */
 	left: number;
+	/** Pixels from the top. */
 	top: number;
 	/** The lead line: from the body point to the label's near edge, at its center height. */
 	line: readonly [readonly [number, number], readonly [number, number]];

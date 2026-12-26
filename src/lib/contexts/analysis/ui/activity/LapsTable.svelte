@@ -20,13 +20,17 @@
 		problem,
 		previous = null
 	}: {
+		/** The name of the workout; null when unknown. */
 		name: string | null;
 		/** The FTP the ride used, to show percent prescriptions in watts. */
 		ftp: number | null;
+		/** The steps as they were ridden. */
 		laps: readonly WorkoutLap[];
+		/** The steps of the workout; null when it no longer exists. */
 		steps: readonly RunStep[] | null;
 		/** Null when the ride was saved before per-sample steps were kept. */
 		stats: readonly (LapStats | null)[] | null;
+		/** What could not be read, in words; null when all is well. */
 		problem: string | null;
 		/**
 		 * The newest earlier ride of the same workout, for a "Last time" column; `error` when
@@ -35,7 +39,9 @@
 		previous?: (PreviousLaps & { id: string; when: string; error: string | null }) | null;
 	} = $props();
 
+	/** The columns that can be sorted. */
 	type Column = 'order' | 'ridden' | 'target' | 'power' | 'before' | 'ofTarget' | 'hr' | 'cadence';
+	/** The columns with their names. */
 	const columns: readonly { key: Column; label: string }[] = $derived([
 		{ key: 'order', label: 'Step' },
 		{ key: 'ridden', label: 'Ridden' },
@@ -46,9 +52,12 @@
 		{ key: 'hr', label: 'Heart rate' },
 		{ key: 'cadence', label: 'Cadence' }
 	]);
+	/** The column the table is sorted by. */
 	let column = $state<Column>('order');
+	/** Whether the largest comes first. */
 	let descending = $state(false);
 
+	/** The rows of the table. */
 	const rows = $derived(lapRows(laps, steps, stats, ftp, previous));
 	/** Missing values sort last in either direction. */
 	const sorted = $derived(
@@ -61,6 +70,7 @@
 			return descending ? right - left : left - right;
 		})
 	);
+	/** Sorts by a column, or turns the order around. */
 	function sort(next: Column) {
 		if (next === column) descending = !descending;
 		else {
@@ -68,11 +78,13 @@
 			descending = next !== 'order';
 		}
 	}
+	/** How each step ended, in words. */
 	const statusLabel: Record<LapRow['status'], string> = {
 		completed: 'Completed',
 		skipped: 'Skipped',
 		unfinished: 'Unfinished'
 	};
+	/** A number with its unit; "--" when unknown. */
 	const unit = (value: number | null, suffix: string) =>
 		value === null ? '--' : `${value}${suffix}`;
 </script>

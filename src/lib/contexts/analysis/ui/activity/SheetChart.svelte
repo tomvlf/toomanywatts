@@ -22,26 +22,40 @@
 		valueText,
 		zoneOf = null
 	}: {
+		/** The measurements to draw. */
 		series: SheetSeries;
+		/** Which measurement, and how to draw it. */
 		lane: Lane;
+		/** The height, in pixels. */
 		height: number;
+		/** The room around the drawing. */
 		pad?: Pad;
+		/** Whether to show distances or times under it. */
 		axis?: boolean;
 		/** Named parts a click selects. */
 		picks: readonly Pickable[];
+		/** What the reader looks at: a moment or a part. */
 		focus: SheetFocus;
+		/** What the chart is, for people who hear the page. */
 		label: string;
 		/** The readout in words, for the slider's value. */
 		valueText: string;
+		/** The zone of a value, 1 to 7; null draws one color. */
 		zoneOf?: ((value: number) => number) | null;
 	} = $props();
 
+	/** The drawing on the page. */
 	let canvas = $state<HTMLCanvasElement>();
+	/** The width, in pixels. */
 	let width = $state(0);
+	/** Goes up when the chart must be drawn again. */
 	let look = $state(0);
 
+	/** The places from left to right. */
 	const rule = $derived(ruler(series, width, pad));
+	/** The places from top to bottom. */
 	const heights = $derived(scale(series, lane, height, pad));
+	/** Where the reading line stands; null when there is none. */
 	const cursor = $derived.by(() => {
 		if (focus.cursor === null || !width) return null;
 		const value = series[lane.channel][bucketAt(series, focus.cursor)];
@@ -49,6 +63,7 @@
 	});
 
 	$effect(() => {
+		/** Asks for a new drawing. */
 		const restyle = () => look++;
 		void document.fonts?.ready.then(restyle);
 		return onColorSchemeChange(restyle);
@@ -77,14 +92,18 @@
 		});
 	});
 
+	/** Where a press began; null when nothing is pressed. */
 	let down: { x: number; at: number; dragged: boolean; mouse: boolean } | null = null;
+	/** The place of the mouse or finger, from the left. */
 	const xOf = (event: PointerEvent) => event.clientX - canvas!.getBoundingClientRect().left;
 
+	/** Begins reading, or choosing a part with the mouse. */
 	function press(event: PointerEvent) {
 		const x = xOf(event);
 		down = { x, at: rule.second(x), dragged: false, mouse: event.pointerType === 'mouse' };
 		if (!down.mouse) focus.point(down.at);
 	}
+	/** Reads another moment, or makes the chosen part longer. */
 	function move(event: PointerEvent) {
 		const x = xOf(event);
 		const at = rule.second(x);
@@ -94,6 +113,7 @@
 		focus.point(null);
 		focus.select(down.at, at + 1);
 	}
+	/** Ends the press; a click chooses the part under it. */
 	function release(event: PointerEvent) {
 		if (down?.mouse && !down.dragged && event.type === 'pointerup') {
 			const at = down.at;
@@ -106,6 +126,7 @@
 	}
 	/** Where the arrow keys continue after the cursor let go. */
 	let seat = 0;
+	/** Lets the keyboard read the chart and choose a part. */
 	function key(event: KeyboardEvent) {
 		const now = focus.cursor ?? seat;
 		const by = series.step * (event.shiftKey ? 10 : 1);

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns the time at each level of power into words, and compares the heart rate of both halves.
+ */
+
 import { formatClock } from '$lib/shared-kernel/units';
 import type { DistributionBin } from '../../application/queries/activity-streams';
 

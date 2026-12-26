@@ -44,31 +44,46 @@
 		estimateHr,
 		recordHr
 	}: {
+		/** The chosen sport. */
 		sport: SportId;
+		/** Which value: the main threshold, heart rate or weight. */
 		field: 'main' | 'hr' | 'kg';
+		/** Whether the sheet is open. */
 		open?: boolean;
 		/** UTC `YYYY-MM-DD`; the latest allowed start date. */
 		today: string;
 		/** What the page read for this sport; null while it still reads. */
 		overview: Result<ThresholdOverview> | null;
+		/** The weight in kilograms. */
 		weight: Result<number | null> | null;
+		/** Reads the earlier values. */
 		history: (sport: SportId) => Promise<Result<ThresholdEntry[]>>;
 		/** Every dated body weight, whichever sport's entry holds it. */
 		weights: () => Promise<Result<ThresholdEntry[]>>;
+		/** Works out what a new value would change, without saving it. */
 		preview: (input: ThresholdEntryInput) => Promise<Result<ThresholdPreview>>;
 		/** Set or clear one value on one date. */
 		edit: (input: ThresholdEditInput) => Promise<Result<ThresholdEntry | null>>;
+		/** Estimates the pace from runs. */
 		estimatePace: (sport: SportId) => Promise<Result<PaceEstimates>>;
+		/** Saves an estimated pace. */
 		recordPace: (input: EstimatedPaceInput) => Promise<Result<EstimatedPaceOutcome>>;
+		/** Estimates the heart rate from activities. */
 		estimateHr: (sport: SportId) => Promise<Result<HrEstimates>>;
+		/** Saves an estimated heart rate. */
 		recordHr: (input: EstimatedHrInput) => Promise<Result<EstimatedHrOutcome>>;
 	} = $props();
 
+	/** What the app knows about this sport. */
 	const descriptor = $derived(getSport(sport));
+	/** Whether this sport is measured by pace. */
 	const pace = $derived(descriptor.ok && descriptor.value.unit === 'pace');
+	/** Whether this sport uses a heart rate sensor. */
 	const usesHr = $derived(descriptor.ok && descriptor.value.outdoorSensors.includes('hr'));
+	/** The name of the sport. */
 	const label = $derived(descriptor.ok ? descriptor.value.label : sport);
 
+	/** The name of the value. */
 	const fieldName = $derived(
 		field === 'main'
 			? pace
@@ -78,6 +93,7 @@
 				? 'Threshold heart rate'
 				: 'Body weight'
 	);
+	/** The unit of the value. */
 	const unit = $derived(field === 'main' ? (pace ? '/km' : 'W') : field === 'hr' ? 'bpm' : 'kg');
 
 	/** The entry value this sheet edits. */
@@ -87,38 +103,57 @@
 
 	/** Dated entries to edit, newest first: this sport's, or every sport's for body weight. */
 	let entries = $state.raw<ThresholdEntry[] | null>(null);
+	/** What went wrong while reading, in words. */
 	let loadError = $state('');
+	/** What stands in the box. */
 	let value = $state('');
+	/** The date from which the value counts. */
 	let from = $state('');
+	/** Whether the athlete changed the box. */
 	let touched = $state(false);
+	/** True while something is saved; the buttons are then off. */
 	let busy = $state(false);
+	/** The value about to be removed; null when none is. */
 	let confirming = $state<ID | null>(null);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** What went well, in words. */
 	let successMessage = $state('');
+	/** The box on the page. */
 	let inputEl = $state<HTMLInputElement>();
+	/** The message on the page. */
 	let feedbackEl = $state<HTMLElement>();
 
+	/** A moment as a date, such as 2026-12-26. */
 	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
+	/** A pace as minutes and seconds. */
 	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
 	/** A value as the dial shows it. */
 	const show = (v: number) =>
 		valueField === 'paceSeconds' ? clock(v) : valueField === 'weightKg' ? v.toFixed(1) : String(v);
 
+	/** The thresholds in use; null while they are read. */
 	const view = $derived(overview?.ok ? overview.value : null);
+	/** The value in use, with its age; null when there is none. */
 	const fact = $derived<ThresholdFact | null>(
 		field === 'main' ? (view?.primary ?? null) : field === 'hr' ? (view?.hr ?? null) : null
 	);
+	/** The weight in use, in kilograms; null when unknown. */
 	const currentWeight = $derived(weight?.ok ? weight.value : null);
 	/** The value in effect now, which the dial starts on. */
 	const current = $derived(field === 'kg' ? currentWeight : (fact?.value ?? null));
+	/** A better value the app found. */
 	const suggestion = $derived(
 		field === 'main' ? view?.suggestion : field === 'hr' ? view?.hrSuggestion : null
 	);
+	/** The same, but only when it really differs. */
 	const showSuggestion = $derived(
 		suggestion && suggestion.comparison !== 'similar' ? suggestion : null
 	);
 
+	/** The number of the newest reading; older answers are ignored. */
 	let loadTicket = 0;
+	/** Reads the earlier values. */
 	async function load() {
 		const mine = ++loadTicket;
 		const read = await (field === 'kg' ? weights() : history(sport));
@@ -164,11 +199,14 @@
 			valueField === 'hr' ? 'Enter threshold heart rate in whole bpm.' : 'Enter FTP in whole watts.'
 		);
 	}
+	/** The value in the box, or what is wrong with it. */
 	const parsed = $derived(parse());
 
+	/** The value that already stands on this date. */
 	const onDate = $derived(entries?.find((e) => isoDate(e.effectiveFrom) === from));
 	/** A weight corrected on its own date goes into the entry that holds it, of any sport. */
 	const target = $derived(field === 'kg' ? (onDate?.sport ?? sport) : sport);
+	/** The name of the sport that holds the value. */
 	const targetLabel = $derived.by(() => {
 		const found = getSport(target);
 		return found.ok ? found.value.label : target;
@@ -207,8 +245,10 @@
 		};
 	});
 
+	/** The threshold that the zones are made from. */
 	const zoneThreshold = (z: ThresholdPreview['before']) =>
 		field === 'hr' ? z.heartRate?.threshold : pace ? z.pace?.threshold : z.power?.threshold;
+	/** A threshold as text; "--" when unknown. */
 	const showZone = (v: number | null | undefined) =>
 		v === null || v === undefined
 			? '--'
@@ -231,6 +271,7 @@
 	/* ---- actions ---- */
 	/** One step from the dial, or from the value in effect; without either there is no start. */
 	const stepBase = $derived(parsed.ok ? parsed.value : current);
+	/** Makes the value one step higher or lower. */
 	function step(by: number) {
 		if (stepBase === null) return;
 		const next = stepBase + by * (field === 'kg' ? 0.1 : 1);
@@ -239,6 +280,7 @@
 		touched = true;
 	}
 
+	/** Puts the app's suggestion in the box, without saving it. */
 	function useSuggestion() {
 		if (!showSuggestion) return;
 		value = show(showSuggestion.value);
@@ -265,6 +307,7 @@
 		} else errorMessage = result.error;
 	}
 
+	/** Saves the value. */
 	async function submit() {
 		if (busy || !entries) return;
 		if (!parsed.ok) {
@@ -278,6 +321,7 @@
 		);
 	}
 
+	/** Removes an earlier value. */
 	async function confirmRemove(entry: ThresholdEntry) {
 		await apply(
 			{
@@ -295,12 +339,15 @@
 
 	/** Keep the keyboard in the row when its button makes way for the question, and back. */
 	const takeFocus = (node: HTMLElement) => node.focus();
+	/** The row that gets the keyboard back after the question. */
 	let returnTo = $state<ID | null>(null);
 
 	/** The entries that carry this value, newest first. */
 	const past = $derived((entries ?? []).filter((e) => e[valueField] != null));
+	/** An earlier value as text. */
 	const pastValue = (e: ThresholdEntry) =>
 		valueField === 'paceSeconds' ? formatPace(e.paceSeconds) : `${show(e[valueField]!)} ${unit}`;
+	/** Whether an earlier value was estimated. */
 	const estimated = (e: ThresholdEntry) =>
 		(field === 'main'
 			? pace

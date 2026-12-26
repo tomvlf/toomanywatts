@@ -47,22 +47,33 @@ export type Role =
 
 /** One painted part of the figure, in paint order. */
 export type Part = Readonly<{
+	/** The kind of shape. */
 	tag: 'path' | 'circle' | 'ellipse' | 'rect';
+	/** What it is; this decides its color. */
 	role: Role;
 	/** Path data of a `path`. */
 	d?: string;
 	/** Geometry of a `circle`, `ellipse` or `rect`. */
 	cx?: number;
+	/** The middle, from the top. */
 	cy?: number;
+	/** The radius of a circle. */
 	r?: number;
+	/** Half the width of an oval, or how round a corner is. */
 	rx?: number;
+	/** Half the height of an oval. */
 	ry?: number;
+	/** The left edge. */
 	x?: number;
+	/** The top edge. */
 	y?: number;
+	/** The width. */
 	width?: number;
+	/** The height. */
 	height?: number;
 	/** A stroked part: the stroke width, and no fill. */
 	stroke?: number;
+	/** How solid the color is: 1 is solid, 0 is invisible. */
 	opacity?: number;
 	/** The clip path the part is painted inside of. */
 	clip?: 'leg' | 'arm' | 'torso';
@@ -70,6 +81,7 @@ export type Part = Readonly<{
 	transform?: string;
 }>;
 
+/** Turns a part around to the other side of the body. */
 const MIRROR = 'translate(200 0) scale(-1 1)';
 
 /** A stroked line, round ends and joins. */
@@ -114,17 +126,33 @@ export function leg(who: Body, ride: boolean): Part[] {
 			];
 	return [
 		fill(LEG, 'skin'),
-		line('M99 206C99 250 95 280 92 299C90 312 92 318 93 324C97 346 90 372 88 392', 'skinShade', 9, 1, {
-			clip: 'leg'
-		}),
+		line(
+			'M99 206C99 250 95 280 92 299C90 312 92 318 93 324C97 346 90 372 88 392',
+			'skinShade',
+			9,
+			1,
+			{
+				clip: 'leg'
+			}
+		),
 		line('M73 309Q79 315 86 309', 'skinLine', 1.6, 1, { clip: 'leg' }),
 		{ tag: 'path', d: `M50 ${sock}H110V400H50z`, role: 'white', clip: 'leg' },
 		{ tag: 'path', d: `M50 ${sock}H110V${sock + 5}H50z`, role: 'kit', clip: 'leg' },
 		line(`M92 ${sock + 8}C91 380 89 386 88 392`, 'floor', 5, 0.6, { clip: 'leg' }),
 		...(ride
 			? [
-					{ tag: 'path' as const, d: `M50 190H110V${hem}H50z`, role: 'kitDark' as const, clip: 'leg' as const },
-					{ tag: 'path' as const, d: `M50 ${hem - 9}H110V${hem}H50z`, role: 'kit' as const, clip: 'leg' as const }
+					{
+						tag: 'path' as const,
+						d: `M50 190H110V${hem}H50z`,
+						role: 'kitDark' as const,
+						clip: 'leg' as const
+					},
+					{
+						tag: 'path' as const,
+						d: `M50 ${hem - 9}H110V${hem}H50z`,
+						role: 'kit' as const,
+						clip: 'leg' as const
+					}
 				]
 			: [
 					fill(`M${hip} 204H100V222L98 ${hem}Q76 ${hem + 5} ${hip - 8.5} ${hem - 2}z`, 'kitDark'),
@@ -153,9 +181,19 @@ export function arm(who: Body, ride: boolean): Part[] {
 		line('M43 152Q47 155 51 152', 'skinLine', 1.6, 1, { clip: 'arm' }),
 		...(ride
 			? [
-					{ tag: 'path' as const, d: `M30 80H70V${cuff}H30z`, role: 'kit' as const, clip: 'arm' as const },
+					{
+						tag: 'path' as const,
+						d: `M30 80H70V${cuff}H30z`,
+						role: 'kit' as const,
+						clip: 'arm' as const
+					},
 					line('M66 92C59 104 59 116 59 128', 'kitDark', 6, 0.4, { clip: 'arm' }),
-					{ tag: 'path' as const, d: `M30 ${cuff - 8}H70V${cuff}H30z`, role: 'white' as const, clip: 'arm' as const }
+					{
+						tag: 'path' as const,
+						d: `M30 ${cuff - 8}H70V${cuff}H30z`,
+						role: 'white' as const,
+						clip: 'arm' as const
+					}
 				]
 			: [])
 	];
@@ -177,7 +215,11 @@ export function head(who: Body, ride: boolean): Part[] {
 			line('M87.5 35Q91 32 95 34M105 34Q109 32 112.5 35', 'ink', 1.4),
 			{ tag: 'circle', cx: 91.5, cy: 41, r: 2, role: 'ink' },
 			{ tag: 'circle', cx: 108.5, cy: 41, r: 2, role: 'ink' },
-			line('M88 41Q89 38.3 92 38.4M112 41Q111 38.3 108 38.4M88 41L86.8 40M112 41L113.2 40', 'ink', 1.3)
+			line(
+				'M88 41Q89 38.3 92 38.4M112 41Q111 38.3 108 38.4M88 41L86.8 40M112 41L113.2 40',
+				'ink',
+				1.3
+			)
 		);
 	else
 		parts.push(
@@ -223,7 +265,13 @@ export function torso(who: Body, ride: boolean): Part[] {
 			clip: 'torso'
 		}),
 		line(SHAPES[who].chest, 'kitDark', 2, 0.45, { clip: 'torso' }),
-		{ tag: 'path', d: 'M50 172Q100 180 150 172V186Q100 194 50 186z', role: 'white', opacity: 0.92, clip: 'torso' }
+		{
+			tag: 'path',
+			d: 'M50 172Q100 180 150 172V186Q100 194 50 186z',
+			role: 'white',
+			opacity: 0.92,
+			clip: 'torso'
+		}
 	];
 	if (ride) {
 		parts.push(
@@ -253,25 +301,36 @@ export function body(who: Body, ride: boolean, kg: number | null): Part[] {
 	}));
 	return [
 		{ tag: 'ellipse', cx: 100, cy: 430, rx: 92, ry: 8, role: 'ink', opacity: 0.18 },
-		fill('M42 404H158Q170 404 170 414V422Q170 430 160 430H40Q30 430 30 422V414Q30 404 42 404z', 'ink'),
+		fill(
+			'M42 404H158Q170 404 170 414V422Q170 430 160 430H40Q30 430 30 422V414Q30 404 42 404z',
+			'ink'
+		),
 		fill('M42 404H158Q166 404 169 410H31Q34 404 42 404z', 'kitDark'),
 		fill('M79 426a21 21 0 0 1 42 0z', 'white'),
 		...ticks,
-		line('M100 425V410', 'heart', 2.5, 1, { transform: `rotate(${Math.round(turn * 10) / 10} 100 425)` }),
+		line('M100 425V410', 'heart', 2.5, 1, {
+			transform: `rotate(${Math.round(turn * 10) / 10} 100 425)`
+		}),
 		...mirror(leg(who, ride)),
 		...(ride
-			? [
-					fill(
-						`M${hip + 1} 202H${199 - hip}V214Q116 214 100 226Q84 214 ${hip + 1} 214z`,
-						'kitDark'
-					)
-				]
+			? [fill(`M${hip + 1} 202H${199 - hip}V214Q116 214 100 226Q84 214 ${hip + 1} 214z`, 'kitDark')]
 			: []),
 		...head(who, ride),
-		...(ride ? [...mirror(arm(who, ride)), ...torso(who, ride)] : [...torso(who, ride), ...mirror(arm(who, ride))]),
+		...(ride
+			? [...mirror(arm(who, ride)), ...torso(who, ride)]
+			: [...torso(who, ride), ...mirror(arm(who, ride))]),
 		...tail(who),
 		{ tag: 'path', d: 'M153 186H166V193H153z', role: 'ink', transform: `translate(${-hand} 0)` },
-		{ tag: 'rect', x: 154, y: 184, width: 10, height: 11, rx: 3, role: 'ink', transform: `translate(${-hand} 0)` },
+		{
+			tag: 'rect',
+			x: 154,
+			y: 184,
+			width: 10,
+			height: 11,
+			rx: 3,
+			role: 'ink',
+			transform: `translate(${-hand} 0)`
+		},
 		{
 			tag: 'rect',
 			x: 156,
@@ -282,7 +341,10 @@ export function body(who: Body, ride: boolean, kg: number | null): Part[] {
 			role: 'accent',
 			transform: `translate(${-hand} 0)`
 		},
-		fill('M118 128C106 120 103 114 103 108A8 8 0 0 1 118 105A8 8 0 0 1 133 108C133 114 130 120 118 128z', 'heart'),
+		fill(
+			'M118 128C106 120 103 114 103 108A8 8 0 0 1 118 105A8 8 0 0 1 133 108C133 114 130 120 118 128z',
+			'heart'
+		),
 		line('M108 108Q108 104 112 103.5', 'white', 2, 0.8)
 	];
 }

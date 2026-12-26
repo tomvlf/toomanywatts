@@ -31,36 +31,51 @@
 		weight,
 		onField
 	}: {
+		/** The sports to choose from. */
 		sports: readonly Sport[];
+		/** The chosen sport. */
 		sport: SportId;
+		/** Called when another sport is chosen. */
 		onSport: (id: SportId) => void;
 		/** The chosen figure; the route defaults to the man until one is chosen. */
 		who: Body;
+		/** Called when another figure is chosen. */
 		onWho: (who: Body) => void;
 		/** Null while the page still reads them, like the next four. */
 		form: Result<CombinedFormDto | null> | null;
+		/** The resting and highest heart rate. */
 		limits: Result<HeartLimits> | null;
+		/** The thresholds in use. */
 		overview: Result<ThresholdOverview> | null;
+		/** The training zones. */
 		zones: Result<SportZones> | null;
+		/** The weight in kilograms. */
 		weight: Result<number | null> | null;
 		/** Open the sheet for one label: the main threshold, heart rate or weight. */
 		onField: (field: LabelField) => void;
 	} = $props();
 
+	/** What the app knows about this sport. */
 	const descriptor = $derived(getSport(sport));
+	/** Whether this sport is measured in watts. */
 	const ride = $derived(descriptor.ok && descriptor.value.unit === 'watts');
+	/** Whether this sport uses a heart rate sensor. */
 	const usesHr = $derived(descriptor.ok && descriptor.value.outdoorSensors.includes('hr'));
 
 	/** Today's form in words; null while the read is still running. */
 	const status = $derived(
 		form === null ? null : form.ok ? formStatus(form.value) : { word: '--', line: '' }
 	);
+	/** The weight in kilograms; null when unknown. */
 	const kg = $derived(weight?.ok ? weight.value : null);
 
+	/** The main threshold as text. */
 	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
+	/** The name of the main threshold. */
 	const mainName = $derived(ride ? 'FTP' : 'Threshold pace');
 	/** A suggestion worth reviewing marks the label; it only ever fills the sheet's form. */
 	const mark = (
+		/** A better value the app found; null when there is none. */
 		suggestion: { value: number; comparison: string | null } | null,
 		show: (v: number) => string
 	) => (suggestion && suggestion.comparison !== 'similar' ? `${show(suggestion.value)}?` : null);

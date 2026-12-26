@@ -16,7 +16,9 @@
 		wordsHeight = 0,
 		onLabel
 	}: {
+		/** The chosen figure. */
 		who: Figure;
+		/** Whether the figure is dressed for a ride. */
 		ride: boolean;
 		/** The weight in kg; null leaves the scales' needle at zero. */
 		kg: number | null;
@@ -24,17 +26,23 @@
 		labels: Partial<
 			Record<
 				LabelField,
+				/** The words of one label. */
 				{ name: string; big: string; small: string; mark: string | null }
 			>
 		>;
 		/** The height of the words above the picture; the labels start below them. */
 		wordsHeight?: number;
+		/** Called when a label is tapped. */
 		onLabel: (field: LabelField) => void;
 	} = $props();
 
+	/** A unique name, so two pictures on one page do not mix. */
 	const uid = $props.id();
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
+	/** The part of the page that holds the picture. */
 	let host = $state<HTMLElement>();
 	/** Measured label sizes; the places follow them, so long values never touch. */
 	let sizes = $state<Record<LabelField, LabelSize>>({
@@ -64,7 +72,9 @@
 		return () => observer.disconnect();
 	});
 
+	/** Where the figure stands; null until the size is known. */
 	const box = $derived(w > 0 && h > 0 ? figureBox(w, h) : null);
+	/** The parts of the figure. */
 	const figure = $derived(body(who, ride, kg));
 	/** Only the labels that exist; a sport without a heart rate sensor has no heart label. */
 	const placed = $derived(
@@ -85,16 +95,9 @@
 			<g transform="translate({box.cx - 100 * box.z} {box.top}) scale({box.z})">
 				<Body parts={figure} clipPrefix={uid} />
 			</g>
-			<g
-				stroke="var(--body-ink)"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-dasharray="1 6"
-			>
+			<g stroke="var(--body-ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 6">
 				{#each placed as label (label.field)}
-					<path
-						d="M{label.line[0][0]} {label.line[0][1]}L{label.line[1][0]} {label.line[1][1]}"
-					/>
+					<path d="M{label.line[0][0]} {label.line[0][1]}L{label.line[1][0]} {label.line[1][1]}" />
 				{/each}
 			</g>
 		</svg>
@@ -110,7 +113,9 @@
 					onclick={() => onLabel(label.field)}
 				>
 					<span class="visually-hidden">{text.name}</span>
-					<b>{text.big}{#if text.mark}<mark>{text.mark}</mark>{/if}</b>
+					<b>
+						{text.big}{#if text.mark}<mark>{text.mark}</mark>{/if}
+					</b>
 					<small>{text.small}</small>
 				</button>
 			{/each}

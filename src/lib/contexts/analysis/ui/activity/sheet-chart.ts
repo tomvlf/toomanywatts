@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws one measurement along the activity.
+ */
+
 import { extent } from '$lib/shared-kernel/arrays';
 import { formatClock } from '$lib/shared-kernel/units';
 import type { TimeSpan } from '../../application/queries/activity-streams';
@@ -10,19 +14,27 @@ export type Pad = Readonly<{ l: number; r: number; t: number; b: number }>;
 
 /** The one line of the chart: an area, a line, or a skyline in zone colours with its target. */
 export type Lane = Readonly<{
+	/** Which measurement. */
 	channel: SheetChannel;
+	/** Drawn as an area, as a line, or as bars in the colors of the zones. */
 	kind: 'area' | 'line' | 'zones';
+	/** Whether to draw what the workout asked for too. */
 	target?: boolean;
 }>;
 
 /** Positions along the chart: kilometres on a route, seconds without one. */
 export type Ruler = Readonly<{
+	/** Turns a moment into a place, in pixels. */
 	x: (second: number) => number;
+	/** Turns a place back into a moment, in seconds. */
 	second: (x: number) => number;
+	/** The marks under the chart with their words. */
 	ticks: readonly Readonly<{ x: number; label: string }>[];
 }>;
 
+/** The distances between two marks to choose from, in kilometres. */
 const KM_STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100];
+/** The times between two marks to choose from, in seconds. */
 const SECOND_STEPS = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200];
 /** Pixels one label needs. */
 const LABEL_WIDTH = 90;
@@ -98,6 +110,7 @@ export const CHART_COLORS = {
 	zone6: '--color-zone-6',
 	zone7: '--color-zone-7'
 } as const;
+/** The colors of the chart, ready to use. */
 export type ChartColors = Readonly<Record<keyof typeof CHART_COLORS, string>>;
 
 /** Runs of buckets with a reading: a dropout is a gap in the drawing, never a line across it. */
@@ -117,14 +130,23 @@ export function readRuns(values: readonly (number | null)[]): [from: number, to:
 
 /** Everything one drawing of the chart needs. */
 export type ChartDrawing = Readonly<{
+	/** The measurements. */
 	series: SheetSeries;
+	/** Which measurement, and how to draw it. */
 	lane: Lane;
+	/** The width, in pixels. */
 	width: number;
+	/** The height, in pixels. */
 	height: number;
+	/** The room around the drawing. */
 	pad: Pad;
+	/** Whether to show marks under it. */
 	axis: boolean;
+	/** The chosen part; null when none is. */
 	range: TimeSpan | null;
+	/** The colors. */
 	colors: ChartColors;
+	/** The typeface. */
 	font: string;
 	/** Zone of a reading, 1 to 7; null draws the skyline in the channel's own colour. */
 	zoneOf: ((value: number) => number) | null;

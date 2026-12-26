@@ -8,7 +8,9 @@
 		values,
 		onclear
 	}: {
+		/** What the numbers are about, in words. */
 		scope: string;
+		/** The numbers with their names. */
 		values: readonly Readonly<{ channel: SheetChannel; name: string; shown: Shown }>[];
 		/** Present while something is selected. */
 		onclear: (() => void) | null;

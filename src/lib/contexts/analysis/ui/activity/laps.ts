@@ -1,31 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts what a workout asked for beside what was ridden.
+ */
+
 import { formatClock, formatPace } from '$lib/shared-kernel/units';
 import type { RunStep, RunTarget, WorkoutLap } from '../../../riding/application/dto';
 import type { LapStats } from '../../application/queries/activity-streams';
 
 /** One row of the laps table: what was prescribed, what was ridden, what was measured. */
 export type LapRow = Readonly<{
+	/** The unique name of the row. */
 	key: string;
 	/** Ride order, for the default sort. */
 	order: number;
+	/** The name of the step. */
 	step: string;
+	/** What the workout asked for, in words. */
 	prescribed: string;
+	/** How long it was ridden, in seconds. */
 	ridden: number;
+	/** How much longer the athlete made it, in seconds. */
 	extendedBy: number;
+	/** How the step ended: completed, skipped or not finished. */
 	status: WorkoutLap['status'];
+	/** The power that was asked for, in watts; null when unknown. */
 	target: number | null;
+	/** The average power, in watts; null when unknown. */
 	power: number | null;
 	/** Measured power as a whole percent of the mean target, when both exist. */
 	ofTarget: number | null;
+	/** The average heart rate, in beats per minute; null when unknown. */
 	hr: number | null;
+	/** The average cadence, in turns per minute; null when unknown. */
 	cadence: number | null;
 	/** Average power of the same step on the earlier ride compared with, if any. */
 	before: number | null;
+	/** Whether this is a hard step. */
 	work: boolean;
 }>;
 
 /** The earlier ride of the same workout that the laps table compares with. */
 export type PreviousLaps = Readonly<{
+	/** The steps as they were ridden. */
 	laps: readonly WorkoutLap[];
 	/** Null when that ride was saved before per-sample steps were kept. */
 	stats: readonly (LapStats | null)[] | null;
@@ -54,6 +70,7 @@ export function previousPower(
 	});
 }
 
+/** The names of the parts of a workout. */
 const phases: Record<RunStep['phase'], string> = {
 	warmup: 'Warm-up',
 	main: 'Work',
@@ -82,6 +99,7 @@ export function targetLabel(from: RunTarget, to: RunTarget, ftp: number | null =
 	);
 }
 
+/** A whole number; null stays null. */
 const round = (value: number | null | undefined) => (value == null ? null : Math.round(value));
 
 /**

@@ -8,11 +8,13 @@
 		parts,
 		clipPrefix
 	}: {
+		/** The parts to draw, from back to front. */
 		parts: readonly Part[];
 		/** The prefix of the figure's clip path ids. */
 		clipPrefix: string;
 	} = $props();
 
+	/** The color of each kind of part. */
 	const TOKEN: Record<Role, string> = {
 		skin: 'var(--body-skin)',
 		skinShade: 'var(--body-skin-shade)',
@@ -26,9 +28,10 @@
 		ink: 'var(--body-ink)',
 		floor: 'var(--body-floor)'
 	};
+	/** The color of a part. */
 	const paint = (part: Part) => TOKEN[part.role];
-	const clipped = (part: Part) =>
-		part.clip ? `url(#${clipPrefix}-${part.clip})` : undefined;
+	/** The shape a part must stay inside. */
+	const clipped = (part: Part) => (part.clip ? `url(#${clipPrefix}-${part.clip})` : undefined);
 </script>
 
 {#each parts as part, i (i)}
