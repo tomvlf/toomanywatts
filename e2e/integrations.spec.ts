@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { startRide, useSimulator } from './ride';
 import { openSettings } from './settings-panel';
 
 /** Write rows into tmw stores after the app has opened (and so migrated) the database. */
@@ -324,6 +325,41 @@ async function connect(page: Page) {
 	return card;
 }
 
+test('nothing is asked of Intervals.icu while a ride runs in another tab', async ({
+	page,
+	context
+}) => {
+	// Whatever a tab without the stand-in would ask must never reach the real service.
+	await context.route('https://intervals.icu/**', (route) => route.abort());
+	const connectAt = new Date('2026-12-19T08:00:00');
+	await page.clock.install({ time: connectAt });
+	const sent = await fakeIntervals(page);
+	await connect(page);
+	await synced(sent);
+	await syncFinished(page, connectAt.getTime());
+
+	const cockpit = await context.newPage();
+	await cockpit.goto('/player');
+	await useSimulator(cockpit);
+	await startRide(cockpit, 'free ride');
+	await expect(cockpit.getByRole('region', { name: 'Live ride' })).toBeVisible();
+
+	// An hour later a sync is due, but it waits for the ride.
+	const before = sent.length;
+	await page.clock.fastForward('01:01:00');
+	await page.waitForTimeout(1500);
+	expect(sent.length).toBe(before);
+
+	// The browser frees the ride when its tab closes; the next check syncs again.
+	await cockpit.close({ runBeforeUnload: false });
+	await expect
+		.poll(async () => {
+			await page.clock.fastForward('00:16:00');
+			return sent.length;
+		})
+		.toBeGreaterThan(before);
+});
+
 test('the calendar shows Intervals.icu workouts read-only, synced after connecting', async ({
 	page
 }) => {
@@ -396,7 +432,10 @@ test('FTP and weight arrive as dated thresholds with the first sync, then read a
 	);
 	// The older weights came along on their own days, and today's stays the current one.
 	await page.goto('/athlete');
-	await page.getByRole('button', { name: /^Weight/ }).first().click();
+	await page
+		.getByRole('button', { name: /^Weight/ })
+		.first()
+		.click();
 	const sheet = page.getByRole('dialog', { name: 'Body weight' });
 	await expect(sheet.getByRole('textbox', { name: 'Body weight' })).toHaveValue('70.4');
 	await expect(sheet.getByRole('listitem').filter({ hasText: '74.0 kg' })).not.toHaveCount(0);
