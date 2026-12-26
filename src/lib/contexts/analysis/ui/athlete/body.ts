@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // The figure of the Athlete page "Your body" as pure parts: a tag, its geometry and a role whose
-// color the component takes from a token. Ported unchanged from
+// color the component takes from a token. Ported from
 // docs/prototypes/time-machine/a1-your-body.html: both SHAPES, both sets of clothes and the
-// scales. No colors here, no markup: Body.svelte turns a role into a token.
+// scales. The head is neutral and faceless — no eyes, brows, nose or mouth — per the owner's
+// request; the man/woman shapes, the hair and the clothes stay. No colors here, no markup:
+// Body.svelte turns a role into a token.
 
 /** The figure: a woman or a man, each with her or his own background and clothes. */
 export type Body = 'woman' | 'man';
@@ -16,6 +18,7 @@ export const SHAPES = {
 			'M88 72C80 78 70 81 62 85L61 118C62 138 69 152 68.5 170C68 184 63 192 62 206H138C137 192 132 184 131.5 170C131 152 138 138 139 118L138 85C130 81 120 78 112 72Q100 82 88 72z',
 		chest: 'M69 123C76 132 91 131 97 124M131 123C124 132 109 131 103 124',
 		face: 'M81 26C80 44 82 52 89 59Q100 68 111 59C118 52 120 44 119 26z',
+		faceShade: 'M81 26C80 44 82 52 89 59C86 50 85 38 86 26z',
 		hip: 62.5,
 		hand: 0
 	},
@@ -26,6 +29,7 @@ export const SHAPES = {
 			'M89 72C82 78 74 82 67 86L66 116C67 138 75 150 74 166C72 182 62 192 60 206H140C138 192 128 182 126 166C125 150 133 138 134 116L133 86C126 82 118 78 111 72Q100 82 89 72z',
 		chest: 'M69 118C70 134 92 136 98 122M131 118C130 134 108 136 102 122',
 		face: 'M82 26C81 43 84 52 91 60Q100 67.5 109 60C116 52 119 43 118 26z',
+		faceShade: 'M82 26C81 43 84 52 91 60C87 51 86 38 87 26z',
 		hip: 59,
 		hand: 4.5
 	}
@@ -116,13 +120,15 @@ export function leg(who: Body, ride: boolean): Part[] {
 	const shoe: Part[] = ride
 		? [
 				fill('M72 386H91C95 392 96 398 96 405H60C58 397 64 392 72 386z', 'heart'),
+				fill('M60 401H95V405H60z', 'white'),
 				line('M69 393L92 391M65 399L94 397', 'white', 2.5),
 				{ tag: 'circle', cx: 80, cy: 392, r: 3.5, role: 'ink' }
 			]
 		: [
 				fill('M72 384H91C95 390 96 396 96 402H59C58 395 64 390 72 384z', 'heart'),
 				fill('M58 400H96V405H60Q58 404 58 400z', 'white'),
-				line('M75 388L87 391M87 388L74 392M72 395L88 396M89 392L70 397', 'white', 1.5)
+				line('M75 388L87 391M87 388L74 392M72 395L88 396M89 392L70 397', 'white', 1.5),
+				line('M87 387Q92 392 93 397', 'white', 1.5, 0.7)
 			];
 	return [
 		fill(LEG, 'skin'),
@@ -135,9 +141,11 @@ export function leg(who: Body, ride: boolean): Part[] {
 				clip: 'leg'
 			}
 		),
+		{ tag: 'ellipse', cx: 79, cy: 312, rx: 5.5, ry: 7, role: 'skinShade', opacity: 0.3, clip: 'leg' },
 		line('M73 309Q79 315 86 309', 'skinLine', 1.6, 1, { clip: 'leg' }),
 		{ tag: 'path', d: `M50 ${sock}H110V400H50z`, role: 'white', clip: 'leg' },
 		{ tag: 'path', d: `M50 ${sock}H110V${sock + 5}H50z`, role: 'kit', clip: 'leg' },
+		{ tag: 'path', d: `M50 ${sock + 9}H110V${sock + 11}H50z`, role: 'kit', clip: 'leg' },
 		line(`M92 ${sock + 8}C91 380 89 386 88 392`, 'floor', 5, 0.6, { clip: 'leg' }),
 		...(ride
 			? [
@@ -178,6 +186,7 @@ export function arm(who: Body, ride: boolean): Part[] {
 		line('M66 112C60 132 55 146 54 156C53 170 48 184 45 198', 'skinShade', 7 + dx / 2, 1, {
 			clip: 'arm'
 		}),
+		line('M64 90Q58 98 56 108', 'skinShade', 5, 0.35, { clip: 'arm' }),
 		line('M43 152Q47 155 51 152', 'skinLine', 1.6, 1, { clip: 'arm' }),
 		...(ride
 			? [
@@ -199,7 +208,7 @@ export function arm(who: Body, ride: boolean): Part[] {
 	];
 }
 
-/** The head: face, ears, eyes, nose and mouth, with a helmet for a ride or hair for a run. */
+/** The head: a neutral face without features, with ears, a helmet for a ride or hair for a run. */
 export function head(who: Body, ride: boolean): Part[] {
 	const parts: Part[] = [
 		fill('M89 50H111V70C112 75 116 78 120 82H80C84 78 88 75 89 70z', 'skin'),
@@ -208,41 +217,24 @@ export function head(who: Body, ride: boolean): Part[] {
 			{ tag: 'ellipse', cx: 80, cy: 41, rx: 4, ry: 6.5, role: 'skin' },
 			line('M79 38Q82 41 80 45', 'skinLine', 1.5)
 		]),
-		fill(SHAPES[who].face, 'skin')
+		fill(SHAPES[who].face, 'skin'),
+		// Volume without a face: a soft shade along both temples, inside the head's outline.
+		...mirror([fill(SHAPES[who].faceShade, 'skinShade', { opacity: 0.5 })])
 	];
-	if (who === 'woman')
-		parts.push(
-			line('M87.5 35Q91 32 95 34M105 34Q109 32 112.5 35', 'ink', 1.4),
-			{ tag: 'circle', cx: 91.5, cy: 41, r: 2, role: 'ink' },
-			{ tag: 'circle', cx: 108.5, cy: 41, r: 2, role: 'ink' },
-			line(
-				'M88 41Q89 38.3 92 38.4M112 41Q111 38.3 108 38.4M88 41L86.8 40M112 41L113.2 40',
-				'ink',
-				1.3
-			)
-		);
-	else
-		parts.push(
-			line('M87 36Q91 33.5 95 35.5M105 35.5Q109 33.5 113 36', 'ink', 2),
-			{ tag: 'circle', cx: 91.5, cy: 41, r: 2, role: 'ink' },
-			{ tag: 'circle', cx: 108.5, cy: 41, r: 2, role: 'ink' }
-		);
-	parts.push(
-		line('M101 41L103 49Q100 51 98 49.5', 'skinLine', 1.8),
-		line('M94.5 55Q100 59 105.5 55', 'heart', who === 'woman' ? 2.8 : 2)
-	);
 	if (ride)
 		parts.push(
 			line('M82 32C82 46 88 56 96 64M118 32C118 46 112 56 104 64', 'ink', 1.3),
 			fill('M80 27H85L82 40H80zM120 27H115L118 40H120z', 'hair'),
 			fill('M75 32C73 2 127 2 125 32Q100 22 75 32z', 'kitDark'),
 			line('M77 29Q100 19 123 29', 'kit', 3),
-			line('M88 11L85 20M100 8V18M112 11L115 20M80 20L79 24M120 20L121 24', 'floor', 4)
+			line('M88 11L85 20M100 8V18M112 11L115 20M80 20L79 24M120 20L121 24', 'floor', 4),
+			line('M84 14L82 22M116 14L118 22', 'floor', 2.5, 0.6)
 		);
 	else
 		parts.push(
 			fill('M79 38C74 4 126 4 121 38C119 32 118 28 115 25Q100 30 85 25C82 28 81 32 79 38z', 'hair'),
-			line('M80 28Q100 19 120 28', 'accent', 5)
+			line('M80 28Q100 19 120 28', 'accent', 5),
+			line('M88 12Q86 18 86 22M100 9V20M112 12Q114 18 114 22', 'floor', 1.6, 0.35)
 		);
 	return parts;
 }
@@ -265,6 +257,7 @@ export function torso(who: Body, ride: boolean): Part[] {
 			clip: 'torso'
 		}),
 		line(SHAPES[who].chest, 'kitDark', 2, 0.45, { clip: 'torso' }),
+		...mirror([line('M70 90Q66 102 67 116', 'kitDark', 1.5, 0.5, { clip: 'torso' })]),
 		{
 			tag: 'path',
 			d: 'M50 172Q100 180 150 172V186Q100 194 50 186z',
@@ -280,7 +273,11 @@ export function torso(who: Body, ride: boolean): Part[] {
 			fill('M87 70Q100 82 113 70L115 77Q100 91 85 77z', 'kitDark'),
 			{ tag: 'rect', x: 98.5, y: 86, width: 3, height: 6, role: 'white' }
 		);
-	} else parts.push(line('M87 73Q100 94 113 73', 'white', 3));
+	} else
+		parts.push(
+			line('M87 73Q100 94 113 73', 'white', 3),
+			line('M64 198Q100 204 136 198', 'kitDark', 2, 0.35, { clip: 'torso' })
+		);
 	return parts;
 }
 
@@ -307,10 +304,12 @@ export function body(who: Body, ride: boolean, kg: number | null): Part[] {
 		),
 		fill('M42 404H158Q166 404 169 410H31Q34 404 42 404z', 'kitDark'),
 		fill('M79 426a21 21 0 0 1 42 0z', 'white'),
+		line('M79 426A21 21 0 0 1 121 426', 'ink', 1, 0.45),
 		...ticks,
 		line('M100 425V410', 'heart', 2.5, 1, {
 			transform: `rotate(${Math.round(turn * 10) / 10} 100 425)`
 		}),
+		{ tag: 'circle', cx: 100, cy: 425, r: 2.2, role: 'ink' },
 		...mirror(leg(who, ride)),
 		...(ride
 			? [fill(`M${hip + 1} 202H${199 - hip}V214Q116 214 100 226Q84 214 ${hip + 1} 214z`, 'kitDark')]
