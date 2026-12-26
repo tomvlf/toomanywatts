@@ -303,6 +303,9 @@ export function writeHandlers(
 	/** Needs the two try-outs and the name of the model. */
 	deps: Pick<AiCommandDeps, 'previewCreate' | 'previewRevise'> & Readonly<{ model: () => string }>
 ): Readonly<Record<string, ToolHandler>> {
+	/**
+	 * Works out a change without saving it, and hands it over as a proposal the athlete must approve.
+	 */
 	const suggest = async (
 		preview: Promise<Result<unknown>>,
 		proposal: Proposal

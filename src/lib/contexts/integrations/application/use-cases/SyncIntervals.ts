@@ -74,6 +74,7 @@ export function SyncIntervals(
 ) {
 	let running: Promise<Result<SyncOutcome | null>> | null = null;
 
+	/** Does one sync; does nothing during a ride or without a key. */
 	async function run(force: boolean): Promise<Result<SyncOutcome | null>> {
 		if (deps.riding()) return ok(null);
 		const linked = deps.store.read();
@@ -95,10 +96,12 @@ export function SyncIntervals(
 		};
 		const kept = deps.status.write(started);
 		if (!kept.ok) return kept;
+		/** Stores what went wrong, so Settings can show it. */
 		const fail = (message: string): Result<SyncOutcome | null> => {
 			deps.status.write({ ...started, lastError: message, refused: message === KEY_REFUSED });
 			return err(message);
 		};
+		/** True when a ride has started meanwhile. */
 		const pausedForRide = () => deps.riding();
 
 		const state = deps.state.read();

@@ -77,6 +77,7 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 	const byId = new Map(templates.map((template) => [template.id, template]));
 	const variants = new Set(Object.values(FASTER));
 	const order = Object.keys(POSTERS);
+	/** The place of a goal in the row of posters; unknown goals come last. */
 	const place = (id: string) => (isPoster(id) ? order.indexOf(id) : order.length);
 	const events = templates
 		.filter((template) => !variants.has(template.id) || !byId.has(baseOf(template.id)))

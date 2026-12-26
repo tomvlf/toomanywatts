@@ -94,18 +94,22 @@ export interface HeatmapOverviewRepository {
 
 /** In-memory HeatmapOverviewRepository for tests: one row per sport. */
 export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
+	/** Everything stored, for tests to look at. */
 	rows(): StoredHeatmapOverview[];
 } {
 	const stored = new Map<string, StoredHeatmapOverview>();
 	const pieces = new Map<string, readonly StoredHeatmapDetail[]>();
 	return {
+		/** True when the stored map was made from exactly these activities. */
 		async has(sport, inputHash) {
 			return ok(stored.get(sport)?.id === heatmapOverviewId(sport, inputHash));
 		},
+		/** The newest stored map of a sport. */
 		async latest(sport) {
 			const row = stored.get(sport);
 			return ok(row?.id.startsWith(heatmapOverviewId(sport, '')) ? row : null);
 		},
+		/** The sports that have a stored map. */
 		async sports() {
 			return ok(
 				[...stored.values()]
@@ -113,15 +117,18 @@ export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
 					.map((row) => row.sport)
 			);
 		},
+		/** One detailed piece of the map, for when it is zoomed in. */
 		async detail(overviewId, piece) {
 			const id = heatmapDetailId(overviewId, piece);
 			return ok([...pieces.values()].flat().find((row) => row.id === id) ?? null);
 		},
+		/** Stores a map with its detailed pieces. */
 		async save(overview, details) {
 			stored.set(overview.sport, overview);
 			pieces.set(overview.sport, details);
 			return ok(undefined);
 		},
+		/** Removes all maps. */
 		async clear() {
 			stored.clear();
 			pieces.clear();
@@ -161,12 +168,15 @@ export function memoryNamedClimbAttemptRepository(
 ): NamedClimbAttemptRepository & { rows(): StoredNamedClimbAttempt[] } {
 	const stored = [...rows];
 	return {
+		/** All attempts on named climbs. */
 		async list() {
 			return [...stored];
 		},
+		/** One attempt. */
 		async get(id) {
 			return stored.find((row) => row.id === id);
 		},
+		/** Replaces all attempts of one track, so working it out twice never counts double. */
 		async replaceForTrack(trackId, attempts) {
 			const kept = stored.filter((row) => row.trackId !== trackId);
 			stored.length = 0;
@@ -200,10 +210,12 @@ export function memoryClimbWishRepository(rows: readonly ClimbWish[] = []): Clim
 	const stored = new Map(rows.map((row) => [row.id, row]));
 	return {
 		list: async () => [...stored.values()],
+		/** Puts a climb on the list of climbs to ride. */
 		async save(wish) {
 			stored.set(wish.id, wish);
 			return ok(undefined);
 		},
+		/** Takes a climb off that list. */
 		async remove(id) {
 			stored.delete(id);
 			return ok(undefined);
@@ -225,16 +237,20 @@ export function memoryAthleteClimbRepository(
 ): AthleteClimbRepository & { rows(): AthleteNamedClimb[] } {
 	const stored = new Map(rows.map((row) => [row.id, row]));
 	return {
+		/** The climbs the athlete named. */
 		async list() {
 			return [...stored.values()];
 		},
+		/** One climb the athlete named. */
 		async get(id) {
 			return stored.get(id);
 		},
+		/** Stores a named climb. */
 		async save(climb) {
 			stored.set(climb.id, { ...climb });
 			return ok(undefined);
 		},
+		/** Removes a named climb. */
 		async remove(id) {
 			stored.delete(id);
 			return ok(undefined);
@@ -266,9 +282,11 @@ export function memoryNamedClimbCatalog(
 	entries: readonly NamedClimbCatalogEntry[] = []
 ): NamedClimbCatalogPort & { entries(): readonly NamedClimbCatalogEntry[] } {
 	return {
+		/** The climbs that may lie on a track; this stand-in gives all of them. */
 		async forTrack() {
 			return ok([...entries]);
 		},
+		/** All climbs in the catalog. */
 		async list() {
 			return ok([...entries]);
 		},
@@ -283,27 +301,35 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 } {
 	const stored = [...rows];
 	return {
+		/** All climbs found on the athlete's tracks. */
 		async list() {
 			return [...stored];
 		},
+		/** One climb. */
 		async get(id) {
 			return stored.find((row) => row.id === id);
 		},
+		/** The climbs with only the shape needed to compare them. */
 		async outlines() {
 			return outlineClimbs(stored);
 		},
+		/** All rides of the same hill. */
 		async inGroup(groupId) {
 			return stored.filter((row) => (row.groupId ?? row.id) === groupId);
 		},
+		/** The climbs of these tracks. */
 		async ofTracks(trackIds) {
 			return stored.filter((row) => trackIds.includes(row.trackId));
 		},
+		/** The ids of all climbs. */
 		async ids() {
 			return stored.map((row) => row.id);
 		},
+		/** Replaces all climbs of one track and joins hills that turn out to be the same. */
 		async replaceForTrack(trackId, climbs, merges = []) {
 			const kept = stored.filter((row) => row.trackId !== trackId);
 			const redirects = new Map(merges.map(({ from, to }) => [from, to]));
+			/** Follows the joined groups to the one that is left. */
 			const resolve = (group: ID) => {
 				const seen = new Set<ID>();
 				let current = group;

@@ -53,11 +53,13 @@ export function httpNamedClimbCatalog(
 	let manifest: Promise<Result<NamedClimbCatalogManifest>> | null = null;
 	const packs = new Map<string, Promise<Result<readonly NamedClimbCatalogEntry[]>>>();
 
+	/** Keeps an answer for next time, but forgets a failure so it is tried again. */
 	function remember<T>(promise: Promise<Result<T>>, forget: () => void): Promise<Result<T>> {
 		void promise.then((result) => result.ok || forget());
 		return promise;
 	}
 
+	/** The list that says which file holds which region. */
 	function loadManifest(): Promise<Result<NamedClimbCatalogManifest>> {
 		manifest ??= remember(
 			(async () => {
@@ -80,6 +82,7 @@ export function httpNamedClimbCatalog(
 		return manifest;
 	}
 
+	/** Reads and checks the climbs of one region. */
 	async function loadPack(file: string): Promise<Result<readonly NamedClimbCatalogEntry[]>> {
 		let pack = packs.get(file);
 		if (!pack) {
@@ -106,6 +109,7 @@ export function httpNamedClimbCatalog(
 		return pack;
 	}
 
+	/** The climbs of only those regions the track passes. */
 	async function forTrack(box: NamedClimbCatalogBBox) {
 		const found = await loadManifest();
 		if (!found.ok) return found;
@@ -121,6 +125,7 @@ export function httpNamedClimbCatalog(
 
 	return {
 		forTrack,
+		/** The climbs of all regions. */
 		async list() {
 			const found = await loadManifest();
 			if (!found.ok) return found;

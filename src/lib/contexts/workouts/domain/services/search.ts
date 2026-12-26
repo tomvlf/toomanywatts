@@ -171,6 +171,7 @@ const RULES: readonly Rule[] = [
 
 /** Read the text into terms, in the order they were typed. */
 function parse<T extends PickableItem>(items: readonly T[], typed: string) {
+	/** True when the name contains the word. */
 	const named = (item: PickableItem, word: string) => item.name.toLowerCase().includes(word);
 	let left = typed.toLowerCase();
 	const terms: SearchTerm[] = [];

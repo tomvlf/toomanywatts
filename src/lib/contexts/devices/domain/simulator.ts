@@ -217,6 +217,7 @@ export function SimulatedTrainerGateway({
 		return sensorSample(at, { speed, cadence: runner.cadence, hr: runner.hr, power: null });
 	}
 
+	/** Plans the next made-up measurement. */
 	function schedule() {
 		cancelTimer = clock.after(intervalMs, () => {
 			if (!connected) return;
@@ -237,6 +238,7 @@ export function SimulatedTrainerGateway({
 		beltSpeed = null;
 	}
 
+	/** What the simulated trainer can do in this sport. */
 	const sportCapabilities = (): DeviceCapabilities =>
 		descriptor.ok ? capabilitiesFor(features, sport, registry) : capabilities({}, {});
 
@@ -279,10 +281,12 @@ export function SimulatedTrainerGateway({
 			halt();
 			startedAt = null;
 		},
+		/** Calls the listener for each new measurement. */
 		onSample(listener) {
 			sampleListeners.add(listener);
 			return () => sampleListeners.delete(listener);
 		},
+		/** Calls the listener when the connection is lost. */
 		onDisconnect(listener) {
 			dropListeners.add(listener);
 			return () => dropListeners.delete(listener);
@@ -294,15 +298,18 @@ export function SimulatedTrainerGateway({
 		setIncline: (percent) => command('incline', percent),
 		capabilitiesFor: (other) => capabilitiesFor(features, other, registry),
 		getCapabilities: sportCapabilities,
+		/** Pretends that the connection is lost. */
 		drop(reason = 'Simulated link lost.') {
 			if (!connected) return;
 			halt();
 			for (const listener of [...dropListeners]) listener(reason);
 		},
+		/** Makes the next attempts to connect fail, for tests. */
 		failConnects(count, reason) {
 			failures = Math.max(0, Math.floor(count));
 			failureReason = reason ?? null;
 		},
+		/** Makes the trainer refuse commands, for tests; null accepts them again. */
 		reject(reason) {
 			rejection = reason;
 		},

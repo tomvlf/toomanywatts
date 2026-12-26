@@ -84,6 +84,7 @@ export function composeGoalCoaching(deps: {
 	return {
 		assess,
 		templates: GOAL_TEMPLATES,
+		/** Shows what a goal plan would look like; nothing is saved. */
 		async previewGoal(input) {
 			const matched = getGoalTemplate(input.templateId);
 			if (!matched.ok) return matched;
@@ -96,6 +97,7 @@ export function composeGoalCoaching(deps: {
 				days: input.days
 			});
 		},
+		/** Makes a goal plan and saves it. */
 		async createGoal(input) {
 			const matched = getGoalTemplate(input.templateId);
 			if (!matched.ok) return matched;

@@ -152,6 +152,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	const weeklyTargets = taperTargets(trajectory, taper);
 	const normalWeek = normalWeekTarget(trajectory, taper);
 	const slotsPerWeek = new Set(days.map((day) => day.weekday)).size;
+	/** The two numbers of a week that growth is measured by. */
 	const growthWeek = (target: CapacityVector) => ({
 		minutes: target.weeklyMinutes,
 		longest: target.longestSessionMinutes
@@ -296,6 +297,7 @@ function matchWorkout(
 		const off = Math.abs(w.minutes - prescription.minutes);
 		return w.emphasis && off <= prescription.minutes * EQUAL_FIT ? 0 : off;
 	};
+	/** How well a workout suits this part of the plan; lower is better. */
 	const rank = (w: GoalWorkoutReference) => {
 		if (!w.emphasis) return 0;
 		// The hard session is there for the intensity: an endurance ride with a few surges comes last.

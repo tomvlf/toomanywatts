@@ -99,6 +99,7 @@ export function distribution(
 	const points: PowerHrPoint[] = [];
 	for (let i = 0; i < paired.length; i += chunk) {
 		const group = paired.slice(i, i + chunk);
+		/** The average of one value in this group of samples. */
 		const sum = (pick: (p: (typeof group)[number]) => number) =>
 			group.reduce((total, p) => total + pick(p), 0) / group.length;
 		points.push({

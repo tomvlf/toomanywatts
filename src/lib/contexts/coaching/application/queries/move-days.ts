@@ -64,6 +64,7 @@ function contentName(
 		elsewhere: readonly ElsewhereItem[];
 	}
 ): string | null {
+	/** The items in a fixed order, so the same one always comes first. */
 	const byKey = <T extends { id: string }>(items: readonly T[]) =>
 		[...items].sort((a, b) => (a.id < b.id ? -1 : 1));
 	const session = byKey(content.sessions)[0];
@@ -102,6 +103,7 @@ export const MoveDays =
 		if (!done.ok) return err(`Cannot read your saved activities: ${done.error}`);
 
 		const sessions = plan.weeks.flatMap((week) => week.sessions);
+		/** Everything that is on one day. */
 		const onDay = (date: string) => ({
 			sessions: sessions.filter((item) => item.date === date),
 			activities: done.value.filter((item) => item.day === date && !item.simulated),

@@ -40,6 +40,7 @@ export function withPlanningEvidence(
 	history: readonly PlanningEvidence[]
 ): GeneratePlanInput {
 	const declared = [input.evidence, ...(input.sportEvidence ?? [])];
+	/** The earlier training of one sport; an empty start when there is none. */
 	const resolve = (sport: SportId): PlanningEvidence => {
 		const placeholder = declared.find((item) => sportId(item.sport) === sport) ?? {
 			sport,

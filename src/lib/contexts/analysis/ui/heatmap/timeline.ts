@@ -52,6 +52,7 @@ export function monthsAt(
 	const { firstMonth, months } = overview;
 	if (!timeline || firstMonth === null) return { known: months, shown: months + 1 };
 	const month = timeline.first + index - firstMonth;
+	/** Keeps a month within the time shown. */
 	const within = (at: number) => Math.min(months, Math.max(0, at));
 	const isLast = index >= timeline.gain.length - 1;
 	return { known: within(month), shown: isLast ? months + 1 : within(month + 1) };

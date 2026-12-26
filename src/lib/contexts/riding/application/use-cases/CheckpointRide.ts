@@ -60,6 +60,7 @@ export function CheckpointRide(
 		return next;
 	}
 
+	/** Stores the seconds that were not stored yet. */
 	async function write(): Promise<Result<void>> {
 		if (forgotten) return ok(undefined);
 		const samples = buffers.samples.slice(samplesWritten);
@@ -92,15 +93,18 @@ export function CheckpointRide(
 	}
 
 	return {
+		/** Called every second; stores only once per interval. */
 		tick() {
 			if (forgotten || writing || clock.now() - last < interval) return;
 			last = clock.now();
 			void enqueue(write);
 		},
+		/** Stores now, for example when the app goes to the background. */
 		flush() {
 			last = clock.now();
 			return enqueue(write);
 		},
+		/** Removes the safety copy and stops storing. */
 		forget() {
 			forgotten = true;
 			return enqueue(() => store.forget(sessionId));

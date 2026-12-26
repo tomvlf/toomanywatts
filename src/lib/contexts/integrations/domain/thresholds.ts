@@ -66,6 +66,7 @@ export function thresholdUpdates(
 	today: Day
 ): Readonly<{ writes: DatedThreshold[]; ftp: ThresholdChange; weight: ThresholdChange }> {
 	const writes = new Map<Day, DatedThreshold>();
+	/** The thresholds already known for a day, or an empty set. */
 	const base = (day: Day): DatedThreshold =>
 		writes.get(day) ??
 		history.find((entry) => entry.day === day) ?? {

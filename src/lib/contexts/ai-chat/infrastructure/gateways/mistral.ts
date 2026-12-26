@@ -225,6 +225,7 @@ export function mistralToolGateway(
 	deps: MistralDeps = browser
 ): ToolGateway {
 	return {
+		/** Sends the chat to Mistral and passes the answer on piece by piece. */
 		async *stream(messages, tools, signal) {
 			const body = {
 				model: connection.model,
@@ -264,6 +265,7 @@ export function mistralToolGateway(
 /** The models a key may use; also proves the key works before anything is stored. */
 export function mistralModelCatalog(deps: MistralDeps = browser): AiModelCatalog {
 	return {
+		/** Asks Mistral which models this key may use. */
 		async list(key) {
 			const response = await request(deps, key, '/models');
 			if (!response.ok) return response;

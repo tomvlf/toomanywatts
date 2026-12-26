@@ -48,6 +48,7 @@ function withoutSamples<T extends { samples?: unknown }>(row: T): Omit<T, 'sampl
 /** Leave the curves and any inline samples out of one activity. */
 export function summarizeRecording(recording: Recording): RecordingSummary {
 	const { performance, ...rest } = recording;
+	/** The best average power for this many seconds; null when unknown. */
 	const best = (duration: number) =>
 		performance?.powerCurve?.find(({ seconds }) => seconds === duration)?.value ?? null;
 	const summary = {

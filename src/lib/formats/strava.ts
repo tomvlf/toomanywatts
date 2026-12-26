@@ -187,12 +187,14 @@ function valueShare(rows: string[][], column: number, test: (value: string) => b
  */
 function resolveManifestColumns(header: string[], rows: string[][]): Result<ManifestColumns> {
 	const normalized = header.map(normalizeLabel);
+	/** The column whose heading is a known name for this field; null when there is none. */
 	const alias = (field: keyof typeof COLUMN_ALIASES): number | null => {
 		let found: number | null = null;
 		for (let index = 0; index < normalized.length; index++)
 			if (COLUMN_ALIASES[field].includes(normalized[index]!)) found = index;
 		return found;
 	};
+	/** The column in which enough values look right, for when the headings are unknown. */
 	const probe = (test: (value: string) => boolean, share: number): number | null => {
 		const found = header.findIndex((_, index) => valueShare(rows, index, test) >= share);
 		return found >= 0 ? found : null;
@@ -225,6 +227,7 @@ function parseCsv(text: string): Result<string[][]> {
 	let field = '';
 	let quoted = false;
 	let closed = false;
+	/** Ends one field of the row and begins the next. */
 	const endField = () => {
 		record.push(field);
 		field = '';
@@ -417,6 +420,7 @@ export function openStravaZip(
 	const zip = archive.value;
 	return ok({
 		total: rows.length,
+		/** Reads the activities one at a time, so the whole archive is never in memory. */
 		*entries() {
 			for (const row of rows) yield decodeRow(zip.read.bind(zip), row);
 		}

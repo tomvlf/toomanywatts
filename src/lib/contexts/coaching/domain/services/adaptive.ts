@@ -150,6 +150,7 @@ function contradiction(input: AdaptivePlanInput, today: string): string | null {
 		if (linked && sportId(recording.sport) !== sportId(linked.sport))
 			return `Recording ${recording.id} and planned session ${linked.id} have different sports.`;
 	}
+	/** True when an activity was recorded for this session. */
 	const recorded = (id: ID) => recordings.some((item) => item.plannedSessionId === id);
 	for (const id of input.confirmedMissedSessionIds) {
 		const session = sessions.get(id);
@@ -399,6 +400,7 @@ function reduceNextWeek(
 					]
 				}
 	);
+	/** The week as it is now, after the changes so far. */
 	const current = () => schedule.weeks.find((week) => week.id === next.id)!;
 	schedule.reduceSessions(
 		current().sessions,
@@ -409,6 +411,7 @@ function reduceNextWeek(
 	// Then enforce each remaining known ceiling separately, reading the totals again after
 	// every change to avoid overcutting.
 	for (const budget of sportLoads) {
+		/** True while the week still asks more than allowed. */
 		const over = () =>
 			weekLoads(current()).some(
 				(load) =>

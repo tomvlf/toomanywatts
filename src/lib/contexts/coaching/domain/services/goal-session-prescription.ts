@@ -129,6 +129,7 @@ function prescribeTaperSession(
 ): GoalPrescription {
 	const role =
 		assigned === 'intensity' && !((target.intensityMinutes ?? 0) > 0) ? 'endurance' : assigned;
+	/** The normal length in minutes of a session with this role. */
 	const lengthOf = (of: GoalSessionRole) => deriveMinutes(of, target, demonstrated, slotsPerWeek);
 	// With one session a week the recovery share exceeds the long session; the last one stays short.
 	const normal = role === 'recovery' ? Math.min(lengthOf(role), lengthOf('long')) : lengthOf(role);

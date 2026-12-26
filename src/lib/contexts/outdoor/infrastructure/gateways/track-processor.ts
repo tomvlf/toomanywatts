@@ -35,6 +35,7 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 	worker.onerror = worker.onmessageerror = () => fail('The GPS worker failed. Stop and retry.');
 	return {
 		failed: () => failed,
+		/** Gives the worker one task and waits for its answer. */
 		async process(message: TrackRequest): Promise<WorkerReply> {
 			if (failed) return err('The GPS worker failed. Stop and retry.');
 			const id = request++;
@@ -43,6 +44,7 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 				worker.postMessage({ id, payload: message });
 			});
 		},
+		/** Stops the worker. */
 		terminate() {
 			worker.terminate();
 			fail('GPS recording stopped.');

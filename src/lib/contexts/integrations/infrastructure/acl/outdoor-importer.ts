@@ -19,6 +19,7 @@ export const outdoorActivityImporter = (
 ): ActivityImporter => {
 	let session: Promise<Result<ImportSession>> | null = null;
 	return {
+		/** Imports one file; the first file opens the import. */
 		async importFile(name, bytes, details = {}) {
 			session ??= openSession();
 			const opened = await session;
@@ -41,6 +42,7 @@ export const outdoorActivityImporter = (
 				reasons: reasons.map((row) => row.reason)
 			});
 		},
+		/** Closes the import, so the rest of the app hears that it is done. */
 		async finish() {
 			const current = session;
 			session = null;

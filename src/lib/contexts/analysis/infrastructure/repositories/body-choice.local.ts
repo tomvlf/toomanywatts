@@ -24,9 +24,11 @@ const CHOICES: readonly string[] = ['woman', 'man'];
 export function localBodyChoiceStore(
 	storage: () => Storage | undefined = browserStorage
 ): BodyChoiceStore {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`The body setting is unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads the choice; null when none was made. */
 		read() {
 			try {
 				const local = storage();
@@ -37,6 +39,7 @@ export function localBodyChoiceStore(
 				return unavailable(cause);
 			}
 		},
+		/** Stores the choice. */
 		write(choice) {
 			try {
 				const local = storage();

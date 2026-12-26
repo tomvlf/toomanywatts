@@ -39,6 +39,7 @@ export function CoachingAutomation(deps: {
 	report: (message: string) => void;
 }): CoachingAutomation {
 	let queue: Promise<unknown> = Promise.resolve();
+	/** Runs tasks one after another, so two changes to the plan never cross. */
 	const serialize = <T>(task: () => Promise<T>): Promise<T> => {
 		const run = queue.then(task, task);
 		queue = run.catch(() => undefined);

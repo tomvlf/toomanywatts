@@ -21,6 +21,7 @@
 	/** Measure the drawn boxes, so the lines stay attached at any width and text size. */
 	function draw() {
 		const origin = map.getBoundingClientRect();
+		/** Where an element lies within the drawing. */
 		const box = (element: Element): Box => {
 			const { left, right, top, bottom } = element.getBoundingClientRect();
 			return {
@@ -30,6 +31,7 @@
 				bottom: bottom - origin.top
 			};
 		};
+		/** One side of the drawing with its cards. */
 		const side = (column: Element, list: Element): Side => ({
 			column: box(column),
 			nodes: [...list.children].map((node) => ({

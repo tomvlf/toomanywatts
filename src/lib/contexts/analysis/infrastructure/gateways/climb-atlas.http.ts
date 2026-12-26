@@ -40,11 +40,13 @@ export function httpClimbAtlas(
 		name: 'climb worker'
 	});
 
+	/** Fetches one file; an error page counts as a failure. */
 	async function get(url: string): Promise<Response> {
 		const response = await fetchFile(url);
 		if (!response.ok) throw Error(`HTTP ${response.status}`);
 		return response;
 	}
+	/** Reads the list of files, then the newest file of the asked kind. */
 	async function read<T extends readonly CatalogClimb[] | AtlasGround>(
 		kind: 'map' | 'ground'
 	): Promise<Result<T>> {

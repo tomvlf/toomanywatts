@@ -47,6 +47,7 @@ export function terrainInWorker(deps: {
 	let held = new Set<ID>();
 	let queue: Promise<unknown> = Promise.resolve();
 
+	/** Gives the worker the climbs it does not hold yet and removes the ones that are gone. */
 	async function sync(): Promise<Result<void>> {
 		const started = worker.ensure();
 		if (!started.ok) return started;
@@ -95,6 +96,7 @@ export function terrainInWorker(deps: {
 			for (const id of stale) held.delete(id);
 	}
 
+	/** Asks the worker for the climbs on a track. */
 	async function run(points: AnalyzeRequest['points'], trackId?: ID) {
 		let synced: Result<void>;
 		try {

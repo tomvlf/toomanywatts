@@ -32,6 +32,7 @@ export function listenToMoves(node: HTMLElement, moves: MapMoves): () => void {
 	const fingers = new Map<number, { x: number; y: number }>();
 	/** Where and when a single finger went down, until it moves or a second one joins. */
 	let press: { x: number; y: number; at: number } | null = null;
+	/** Where on the map a finger or mouse is. */
 	const place = (event: MouseEvent) => {
 		const box = node.getBoundingClientRect();
 		return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -57,6 +58,7 @@ export function listenToMoves(node: HTMLElement, moves: MapMoves): () => void {
 			fingers.set(event.pointerId, now);
 			const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
 			if (!other) return moves.pan(now.x - before.x, now.y - before.y);
+			/** The distance between two fingers, at least 1. */
 			const apart = (at: { x: number; y: number }) =>
 				Math.max(1, Math.hypot(at.x - other.x, at.y - other.y));
 			moves.zoom(apart(now) / apart(before), {

@@ -193,11 +193,14 @@ const n1 = (v: number) => Math.round(v * 10) / 10;
 export function forestScene(w: number, h: number): ScenePart[] {
 	const sky = h * 0.44;
 	const deep = h - sky;
+	/** From a share of the width to pixels. */
 	const X = (v: number) => n1(v * w);
+	/** From a share of the depth to pixels. */
 	const Y = (v: number) => n1(sky + v * deep);
 	/** A pine with its foot at x, y; the nearer, the bigger. */
 	const pine = (x: number, y: number, tall: number, role: 'far' | 'near'): ScenePart[] => {
 		const [cx, foot, u] = [x * w, sky + y * deep, tall * h];
+		/** One layer of branches of the fir tree. */
 		const tier = (top: number, low: number, half: number) =>
 			`M${n1(cx)} ${n1(foot - u * top)}L${n1(cx + u * half)} ${n1(foot - u * low)}H${n1(cx - u * half)}z`;
 		return [
@@ -237,6 +240,7 @@ export function forestScene(w: number, h: number): ScenePart[] {
 			[0.95, 1]
 		]
 	];
+	/** A spot on the edge of the shape; the edge has two curved halves. */
 	const on = (edge: number[][][], s: number) => {
 		const [q, u] = s < 1 ? [edge[0]!, s] : [edge[1]!, s - 1];
 		return [0, 1].map(

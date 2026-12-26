@@ -113,6 +113,7 @@ export function layoutBlocks(items: readonly PeriodItem[], period: Period): Bloc
 	const columns = columnsOf(period);
 	const width = 1 / columns.length;
 	const side = width * GAP[period.unit];
+	/** Which column a day belongs to: the month in a year, else the day in the period. */
 	const index = (day: CalendarDay) =>
 		period.unit === 'year' ? Number(day.slice(5, 7)) - 1 : daysBetween(period.from, day);
 	const sums = columns.map(() => 0);

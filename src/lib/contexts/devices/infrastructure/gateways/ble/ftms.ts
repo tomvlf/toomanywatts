@@ -104,6 +104,7 @@ async function takeControl(
 		channel.receive(bytesOf((event.target as BleCharacteristic | null)?.value ?? control.value));
 	control.addEventListener('characteristicvaluechanged', listener);
 	const stops = [() => control.removeEventListener('characteristicvaluechanged', listener)];
+	/** Stops listening to the trainer. */
 	const release = () => {
 		channel.close();
 		stops.forEach((stop) => stop());
@@ -120,6 +121,7 @@ async function takeControl(
 		stops.push(await notify(status, (bytes) => endsControl(bytes) && lose()).catch(() => () => {}));
 	// Commands waiting for control share one Request Control rather than sending one each.
 	let requesting: Promise<Result<void>> | null = null;
+	/** Asks the trainer for permission to control it; a second request waits for the first. */
 	const request = () =>
 		(requesting ??= channel.send(encodeRequestControl()).then((result) => {
 			requesting = null;
@@ -133,6 +135,7 @@ async function takeControl(
 		return first;
 	}
 	return ok({
+		/** Sends one command to the trainer. */
 		async send(bytes) {
 			if (!granted) {
 				const regained = await request();

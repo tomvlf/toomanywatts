@@ -37,6 +37,7 @@ export function namedClimbsInWorker(
 	let held = new Map<string, NamedClimbCatalogEntry>();
 	let queue: Promise<unknown> = Promise.resolve();
 
+	/** Gives the worker the climbs it does not hold yet. */
 	async function sync(catalog: readonly NamedClimbCatalogEntry[]): Promise<Result<void>> {
 		const started = worker.ensure();
 		if (!started.ok) return started;
@@ -71,6 +72,7 @@ export function namedClimbsInWorker(
 		return ok(undefined);
 	}
 
+	/** Asks the worker which named climbs were ridden. */
 	async function run(
 		points: readonly (TerrainPoint | null)[],
 		catalog: readonly NamedClimbCatalogEntry[]

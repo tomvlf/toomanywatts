@@ -95,6 +95,10 @@ function project(points, target) {
 /** The part of one way between two places on it, given as segment index plus share. */
 function between(way, from, to) {
 	const points = way.points;
+	/**
+	 * Where a spot lies along the road: the number of the point before it plus the part of the way to
+	 * the next.
+	 */
 	const place = (spot) => spot.index + spot.share;
 	const forward = place(to) >= place(from);
 	const [low, high] = forward ? [from, to] : [to, from];

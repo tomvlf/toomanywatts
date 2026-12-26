@@ -24,6 +24,7 @@ export const analysisRideThresholds = (deps: {
 	/** Stores one entry. */
 	record: (input: ThresholdEntryInput) => Promise<Result<ThresholdEntry>>;
 }): RideThresholds => ({
+	/** The thresholds the app has for riding. */
 	async history() {
 		const read = await deps.readHistory(RIDE);
 		if (!read.ok) return read;
@@ -38,6 +39,7 @@ export const analysisRideThresholds = (deps: {
 		);
 	},
 	weightOn: (day) => deps.readBodyWeight(Date.parse(`${day}T00:00:00Z`)),
+	/** Stores thresholds that came from Intervals.icu. */
 	async record(entry) {
 		const saved = await deps.record({
 			sport: RIDE,

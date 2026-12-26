@@ -17,6 +17,7 @@ function codecWorker() {
 	});
 	let waiting: Waiting | null = null;
 	let failure: Error | null = null;
+	/** Stops the worker and passes the error on. */
 	const fail = (message: string) => {
 		worker.terminate();
 		failure ??= new Error(message);
@@ -36,6 +37,7 @@ function codecWorker() {
 	};
 	/** Fail rather than leaving Settings busy if the browser cannot deserialize the reply. */
 	worker.onmessageerror = () => fail('The backup worker returned an unreadable result.');
+	/** Sends a message to the worker. */
 	const post = (request: CodecRequest, transfer: Transferable[] = []) =>
 		worker.postMessage(request, transfer);
 	return {
@@ -79,6 +81,7 @@ export const backupEncoderInWorker: OpenBackupEncoder = (exportedAt) => {
 	const worker = codecWorker();
 	worker.post({ operation: 'open', input: exportedAt });
 	return {
+		/** Adds rows of one kind to the backup. */
 		add(store, rows) {
 			// Recovery copies are large and only read for this file: hand their bytes over.
 			const transfer =
@@ -87,6 +90,7 @@ export const backupEncoderInWorker: OpenBackupEncoder = (exportedAt) => {
 					: [];
 			worker.post({ operation: 'rows', input: { store, rows } }, transfer);
 		},
+		/** Closes the backup and gives the finished file. */
 		async finish() {
 			const encoded = await worker.ask<EncodedBackup>({ operation: 'finish', input: null });
 			worker.stop();

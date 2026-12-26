@@ -117,6 +117,7 @@ type Outing = { start: readonly [number, number]; xs: number[]; ys: number[] };
  */
 function homeBox(outings: readonly Outing[]): WorldBox | null {
 	if (!outings.length) return null;
+	/** The column or row of the square in which a start lies. */
 	const tile = (v: number) => Math.floor(v * HOME_TILES);
 	const counts = new Map<number, number>();
 	for (const { start } of outings) {
@@ -135,6 +136,7 @@ function homeBox(outings: readonly Outing[]): WorldBox | null {
 	const near = outings.filter(
 		({ start }) => Math.abs(tile(start[0]) - best.x) <= 1 && Math.abs(tile(start[1]) - best.y) <= 1
 	);
+	/** The lowest and highest value after leaving out the outliers at both ends. */
 	const middle = (values: number[]): [number, number] => {
 		values.sort((a, b) => a - b);
 		const cut = Math.floor((values.length * (1 - HOME_SHARE)) / 2);
@@ -191,6 +193,7 @@ export function createHeatmapOverviewBuilder(input: {
 		return parts.filter((part) => part.xs.length > 1);
 	};
 
+	/** Adds one activity to the map; they must come oldest first. */
 	const add = ({ month, lines }: OverviewActivity): Result<void> => {
 		const last = firstMonth === null ? null : firstMonth + ends.length - 1;
 		if (month === null ? false : undated.activities > 0 || (last !== null && month < last))

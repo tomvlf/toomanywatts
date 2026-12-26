@@ -67,6 +67,7 @@ const describeSession = (session: PlannedSession) =>
 
 /** Compare saved and recalculated weeks from `from`, ignoring reasons that did not change work. */
 function differences(before: Plan, after: Plan, from: string) {
+	/** The sessions from the given day on, by id. */
 	const future = (plan: Plan) =>
 		new Map(
 			plan.weeks
@@ -148,6 +149,7 @@ export const ReplanFutureWeeks =
 				entry.kind === 'plan-adapted' && entry.id === auditId
 		);
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous, skipped: null });
+		/** The answer when nothing was changed, with the reason. */
 		const unchanged = (skipped: string | null) =>
 			ok({ planRevision: plan.revision, audit: null, skipped });
 		if (from >= plan.goal.date) return unchanged('No training days remain before the goal.');
@@ -156,6 +158,7 @@ export const ReplanFutureWeeks =
 
 		const read = await history.get();
 		if (!read.ok) return err(`Cannot read training history: ${read.error}`);
+		/** The newest numbers about earlier training, or the stored ones. */
 		const current = (stored: PlanningEvidence): PlanningEvidence => {
 			const found = planningEvidenceFor(read.value, sportId(stored.sport), method(stored));
 			return found ? { ...found } : stored;

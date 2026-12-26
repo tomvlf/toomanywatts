@@ -44,6 +44,7 @@ function parseConnection(raw: unknown): StoredAiConnection | null {
  * and cleared by the local erase. A malformed entry reads as not connected.
  */
 export function localAiKeyStore(storage: () => Storage | undefined = browserStorage): AiKeyStore {
+	/** Reads the stored key and model; null when there is none. */
 	function read(): Result<StoredAiConnection | null> {
 		try {
 			const local = storage();
@@ -60,6 +61,7 @@ export function localAiKeyStore(storage: () => Storage | undefined = browserStor
 			return err(`AI settings are unavailable: ${String(cause)}`);
 		}
 	}
+	/** Stores the key and model; null removes them. */
 	function write(value: StoredAiConnection | null): Result<void> {
 		try {
 			const local = storage();

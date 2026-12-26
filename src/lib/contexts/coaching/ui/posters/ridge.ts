@@ -93,13 +93,16 @@ export function ridge(
 	const low = h - overlap;
 	const zero = low - FOOT;
 	const room = Math.max(40, Math.min(zero - title - LABEL, 130 + w * 0.2));
+	/** The place from left to right of a point. */
 	const x = (index: number) => pad + (index / (POINTS - 1)) * (w - pad * 2);
 	const ys = outlineHeights.map((value) => zero - value * room);
 	const middle = soften(ys, 7).map((y, i) => Math.max(ys[i]! + 14, y + (low - y) * 0.36));
 	const deep = soften(ys, 16).map((y, i) =>
 		Math.max(middle[i]! + 8, Math.min(low - 34, y + (low - y) * 0.7))
 	);
+	/** Writes points down as a line. */
 	const line = (points: readonly number[]) => points.map((y, i) => `L${n(x(i))} ${n(y)}`).join('');
+	/** Writes points down as a hill, filled to the bottom. */
 	const band = (points: readonly number[]) =>
 		`M-9 ${n(h + 9)}V${n(points[0]!)}${line(points)}L${n(w + 9)} ${n(points.at(-1)!)}V${n(h + 9)}z`;
 	return {

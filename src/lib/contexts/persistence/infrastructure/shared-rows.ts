@@ -17,6 +17,7 @@ export const KEEP_MS = 60_000;
 export function sharedRows<T>(store: string, read: () => Promise<T[]>): () => Promise<T[]> {
 	let held: Promise<T[]> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** Forgets the rows kept in memory, so the next reader gets fresh ones. */
 	const drop = () => {
 		held = undefined;
 		clearTimeout(timer);

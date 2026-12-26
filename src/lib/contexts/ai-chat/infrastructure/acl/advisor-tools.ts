@@ -102,6 +102,7 @@ const day = (value: string) =>
  * and names in the athlete's words what was sent.
  */
 export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, ToolHandler>> {
+	/** Turns what was read into the text sent to the AI, with the note of what was sent. */
 	const answer = async (read: Promise<Result<unknown>>, sent: Sent): ReturnType<ToolHandler> => {
 		const result = await read;
 		return result.ok ? ok({ content: serialize(result.value), sent }) : result;
@@ -156,6 +157,7 @@ export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, Tool
  */
 export function readAttachment(deps: AttachmentDeps): AttachmentReader {
 	return async (ref: AttachmentRef): Promise<Result<string>> => {
+		/** Turns what was read into the text sent to the AI, or passes the error on. */
 		const answer = async (read: Promise<Result<unknown>>): Promise<Result<string>> => {
 			const result = await read;
 			return result.ok ? ok(serialize(result.value)) : result;

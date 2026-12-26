@@ -59,6 +59,7 @@ export function planGoalTaper(
 	if (!expanded.ok) return err(expanded.error);
 	const slots = expanded.value;
 	const startDay = addDaysToCalendarDay(goalDay, -taperDays(season));
+	/** True when a day is far enough before the goal for a hard session. */
 	const early = (date: string) => daysBetween(date, goalDay) > TAPER_HARD_FREE_DAYS;
 
 	const dates = slots.map((slot) => slot.date).filter((date) => date >= startDay);
@@ -116,6 +117,7 @@ export function taperTargets(
 		const length = Math.min(7, daysBetween(week.weekStart, taper.goalDay));
 		const normalDays = Math.max(0, daysBetween(week.weekStart, taper.startDay));
 		const share = (normalDays + (length - normalDays) * TAPER_TARGET_DEFAULT) / 7;
+		/** Makes a number smaller by a factor; an unknown number stays unknown. */
 		const scale = (value: number | null, factor: number) =>
 			value === null ? null : Math.round(value * factor);
 		return {

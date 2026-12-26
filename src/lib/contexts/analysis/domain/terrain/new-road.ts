@@ -80,11 +80,13 @@ function pieces(xs: readonly number[], ys: readonly number[]) {
  */
 function smooth(fresh: Uint8Array, metres: Float64Array) {
 	const n = fresh.length;
+	/** Where a run of all new or all known points ends. */
 	const end = (from: number) => {
 		let to = from;
 		while (to < n && fresh[to] === fresh[from]) to++;
 		return to;
 	};
+	/** The length in metres of a run of points. */
 	const length = (from: number, to: number) => {
 		let sum = 0;
 		for (let i = from; i < to; i++) sum += metres[i];
@@ -103,9 +105,12 @@ function smooth(fresh: Uint8Array, metres: Float64Array) {
 /** An empty grid: the first activity is all new road. */
 export function createRoadGrid(): RoadGrid {
 	const tiles = new Map<number, Uint8Array>();
+	/** The place of a square within its block. */
 	const slot = (cx: number, cy: number) =>
 		(cy % TILE_CELLS) * (TILE_CELLS / 8) + ((cx % TILE_CELLS) >> 3);
+	/** The number of the block that holds a square. */
 	const tileKey = (cx: number, cy: number) => (cx >> TILE_BITS) * TILES + (cy >> TILE_BITS);
+	/** 1 when the athlete has been in this square before, else 0. */
 	const known = (cx: number, cy: number) =>
 		((tiles.get(tileKey(cx, cy))?.[slot(cx, cy)] ?? 0) >> (cx & 7)) & 1;
 	/** The cell and the eight around it, kept within the world. */
@@ -113,15 +118,18 @@ export function createRoadGrid(): RoadGrid {
 		for (let x = Math.max(0, cx - 1); x <= Math.min(CELLS - 1, cx + 1); x++)
 			for (let y = Math.max(0, cy - 1); y <= Math.min(CELLS - 1, cy + 1); y++) visit(x, y);
 	};
+	/** Notes that the athlete has been in this square. */
 	const mark = (x: number, y: number) => {
 		const key = tileKey(x, y);
 		let tile = tiles.get(key);
 		if (!tile) tiles.set(key, (tile = new Uint8Array((TILE_CELLS * TILE_CELLS) / 8)));
 		tile[slot(x, y)] |= 1 << (x & 7);
 	};
+	/** The column or row of the square in which a place lies. */
 	const cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v * CELLS)));
 
 	return {
+		/** Takes one activity, and says which roads were new and how many kilometres. */
 		ride(input) {
 			const stretches: RoadStretch[] = [];
 			let newKm = 0;
@@ -140,6 +148,7 @@ export function createRoadGrid(): RoadGrid {
 				smooth(fresh, metres);
 				let tail = 0;
 				let last = -1;
+				/** Handles one point; the same square twice in a row counts once. */
 				const pass = (i: number) => {
 					const cx = cell(xs[i]);
 					const cy = cell(ys[i]);

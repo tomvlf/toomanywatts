@@ -175,6 +175,7 @@ export function indexSpanLegs(
 	const cellLng = cellLat / Math.max(Math.cos(first.lat * RADIANS), 0.01);
 	const cells = new Map<number, number[]>();
 	const everywhere: number[] = [];
+	/** One number for a square of the grid, so it can be looked up quickly. */
 	const key = (x: number, y: number) => x * 4_194_304 + y;
 	for (let j = span.start + 1; j <= span.end; j++) {
 		const a = points[j - 1] as TerrainPoint;
@@ -203,6 +204,7 @@ export function indexSpanLegs(
 			}
 	}
 	return {
+		/** The parts of the climb close to a point, with their distance. */
 		within(point) {
 			const near = cells.get(key(Math.floor(point.lng / cellLng), Math.floor(point.lat / cellLat)));
 			const found: { leg: number; distanceM: number }[] = [];
@@ -274,6 +276,7 @@ function withoutWaits(
 	options: NamedClimbMatchOptions
 ): Readonly<{ startIdx: number; endIdx: number }> {
 	const { startIdx, endIdx } = pass;
+	/** Metres from a GPS point to a place. */
 	const between = (index: number, place: LatLng) =>
 		haversineMetres(points[index] as TerrainPoint, place);
 	/** The fix reached from `edge`, stepping towards `end`, once it stands or no longer nears `place`. */
@@ -287,6 +290,7 @@ function withoutWaits(
 			edge -= step;
 		const lastedMs = Math.abs((points[end]?.at ?? NaN) - (points[edge]?.at ?? NaN));
 		if (!(lastedMs > options.waitMs)) return end;
+		/** True when the rider moved so slowly between two points that it counts as waiting. */
 		const stands = (a: number, b: number) =>
 			between(a, points[b] as TerrainPoint) <
 			(STANDING_MPS * Math.abs((points[b]?.at ?? NaN) - (points[a]?.at ?? NaN))) / 1000;
@@ -406,6 +410,7 @@ function matchInSpan(
 		}));
 	};
 	const covered: { from: number; to: number }[] = [];
+	/** Tries each possible start, and skips parts of the ride that already count as an attempt. */
 	const run = (starts: readonly Start[]) => {
 		let resumeAfter = -1;
 		for (const start of starts) {

@@ -74,7 +74,9 @@
 		}
 		const plotW = width - PAD.left - PAD.right;
 		const plotH = HEIGHT - PAD.top - PAD.bottom;
+		/** The place from left to right for a power. */
 		const toX = (power: number) => PAD.left + (power / maxPower) * plotW;
+		/** The place from top to bottom for a heart rate. */
 		const toY = (hr: number) => PAD.top + ((maxHr - hr) / (maxHr - minHr)) * plotH;
 		context.strokeStyle = palette.grid;
 		context.lineWidth = 1;

@@ -27,6 +27,7 @@ type Deps = Readonly<{
  */
 export function HeartRateScoring(deps: Deps) {
 	let known: Promise<Result<HeartRange | null>> | null = null;
+	/** Reads the resting and highest heart rate from all activities and mornings. */
 	const read = async (): Promise<Result<HeartRange | null>> => {
 		try {
 			const [rows, mornings] = await Promise.all([
@@ -38,6 +39,7 @@ export function HeartRateScoring(deps: Deps) {
 			return err(`Cannot read your resting and maximum heart rate: ${String(error)}`);
 		}
 	};
+	/** The heart-rate range, read once and then remembered. */
 	async function current(): Promise<Result<HeartRange | null>> {
 		const reading = (known ??= read());
 		const range = await reading;
@@ -47,6 +49,10 @@ export function HeartRateScoring(deps: Deps) {
 	}
 	return {
 		current,
+		/**
+		 * Works out the heart-rate load again when the range has changed; gives how many activities
+		 * changed.
+		 */
 		async rescore(): Promise<Result<number>> {
 			known = null;
 			const range = await current();

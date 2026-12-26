@@ -241,6 +241,7 @@ export function buildRoadOverview(input: {
 			let session: RoadDaySession | null = null;
 			if (sessions.length > 0) {
 				const totalMinutes = sessions.reduce((sum, s) => sum + s.minutes, 0);
+				/** How demanding a session is: 0 easy, 1 long, 2 hard. */
 				const rank = (item: PlannedSession) =>
 					['easy', 'long', 'hard'].indexOf(dayKind(item, week));
 				const hardest = sessions.reduce((a, b) => (rank(b) > rank(a) ? b : a));

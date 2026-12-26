@@ -147,8 +147,11 @@ const PROFILES = {
  * or a high average. Easy: low average, mostly Z1-2 and under two minutes in Z4 or above.
  */
 const HARD_SECONDS = 600;
+/** Seconds in zone 5 or above that make a workout hard. */
 const HARD_Z5_SECONDS = 300;
+/** An easy workout has fewer seconds than this in zone 4 or above. */
 const EASY_Z4_SECONDS = 120;
+/** Rounds to a number of decimals. */
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 /** Per-second target as % of threshold; free ride, RPE and absolute targets are null. */
@@ -188,6 +191,7 @@ function isRampTest(values: readonly (number | null)[]) {
 	return false;
 }
 
+/** What a workout trains most: the first band with enough seconds in it. */
 function emphasisOf(
 	values: readonly (number | null)[],
 	ifValue: number | null,
@@ -260,6 +264,7 @@ export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<
 	});
 }
 
+/** True when the text is a known category. */
 const isCategory = (value: string): value is IndexCategory =>
 	(INDEX_CATEGORIES as readonly string[]).includes(value);
 

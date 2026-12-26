@@ -185,10 +185,12 @@ export function memoryImportedActivityStore(
 	const saved: ImportedBundle[] = [];
 	const completed: EarlierDetails[] = [];
 	const ids = new Set<string>();
+	/** Start time and sport together; two activities with the same key are the same one. */
 	const key = (startedAt: number, sport: SportId) => `${startedAt}:${sportId(sport)}`;
 	return {
 		saved,
 		completed,
+		/** Fills in details that were missing when an activity was imported earlier. */
 		async completeEarlier(details) {
 			const found = new Map(details.map((entry) => [key(entry.startedAt, entry.sport), entry]));
 			let count = 0;
@@ -207,6 +209,7 @@ export function memoryImportedActivityStore(
 			});
 			for (const row of existing) {
 				const entry = found.get(key(row.startedAt, row.sport));
+				/** True when this activity was already filled in. */
 				const done = (other: EarlierDetails) =>
 					key(other.startedAt, other.sport) === key(row.startedAt, row.sport);
 				if (!entry || completed.some(done)) continue;
@@ -215,6 +218,7 @@ export function memoryImportedActivityStore(
 			}
 			return ok(count);
 		},
+		/** The start and sport of every stored activity, to spot duplicates. */
 		async identities() {
 			// An undated recording has no import identity; none is invented for it.
 			const stored = saved.flatMap(({ recording: { recordedAt, sport } }) =>
@@ -222,6 +226,7 @@ export function memoryImportedActivityStore(
 			);
 			return ok([...existing, ...stored]);
 		},
+		/** Stores a group of activities: all of them or none. */
 		async saveAll(bundles) {
 			const fresh = bundles.flatMap(({ recording, track }) =>
 				track ? [recording.id, track.id] : [recording.id]

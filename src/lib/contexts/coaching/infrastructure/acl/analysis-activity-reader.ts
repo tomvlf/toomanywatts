@@ -16,6 +16,7 @@ export const analysisActivityReader = (
 	readActivities: () => Promise<Result<ActivityListItemDto[]>>,
 	dayOf: (time: number) => string
 ): DoneActivityReader => ({
+	/** The activities that were done, in the coach's own words. */
 	async list() {
 		const result = await readActivities();
 		if (!result.ok) return err(`Analysis could not list activities: ${result.error}`);

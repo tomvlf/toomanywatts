@@ -76,6 +76,7 @@ export function climbRepository(): ClimbRepository {
 						const store = tx.objectStore('analysis.climbs');
 						const old = await store.index('trackId').getAllKeys(trackId);
 						const redirects = new Map(merges.map(({ from, to }) => [from, to]));
+						/** Follows the joined groups to the one that is left. */
 						const resolve = (group: string) => {
 							const seen = new Set<string>();
 							let current = group;
@@ -120,6 +121,7 @@ export function namedClimbAttemptRepository(): NamedClimbAttemptRepository {
 	return {
 		list: listNamedAttempts,
 		get: (id) => withTrainingDB((db) => db.get('analysis.namedAttempts', id)),
+		/** Replaces all attempts of one track. */
 		async replaceForTrack(trackId, attempts) {
 			try {
 				await withStorageWrite(() =>
@@ -147,6 +149,7 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 		list: () =>
 			withTrainingDB((db) => db.getAll('analysis.athleteClimbs') as Promise<AthleteNamedClimb[]>),
 		get: (id) => withTrainingDB((db) => db.get('analysis.athleteClimbs', id)),
+		/** Stores a climb the athlete named. */
 		async save(climb) {
 			try {
 				await withStorageWrite(() =>
@@ -157,6 +160,7 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 				return storageError('Saving the climb name', error);
 			}
 		},
+		/** Removes a climb the athlete named. */
 		async remove(id) {
 			try {
 				await withStorageWrite(() =>
@@ -174,6 +178,7 @@ export function athleteClimbRepository(): AthleteClimbRepository {
 export function climbWishRepository(): ClimbWishRepository {
 	return {
 		list: () => withTrainingDB((db) => db.getAll('analysis.wishes')),
+		/** Puts a climb on the list of climbs to ride. */
 		async save(wish) {
 			try {
 				await withStorageWrite(() =>
@@ -184,6 +189,7 @@ export function climbWishRepository(): ClimbWishRepository {
 				return storageError('Putting the climb on your list', error);
 			}
 		},
+		/** Takes a climb off that list. */
 		async remove(id) {
 			try {
 				await withStorageWrite(() => withTrainingDB((db) => db.delete('analysis.wishes', id)));

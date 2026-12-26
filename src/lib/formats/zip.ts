@@ -203,6 +203,7 @@ function entryBytes(source: ByteSource, entry: Entry): Uint8Array {
 function inflateEntry(source: ByteSource, entry: Entry): Uint8Array {
 	const chunks: Uint8Array[] = [];
 	let length = 0;
+	/** Adds unpacked bytes and stops when there are more than the archive promised. */
 	const append = (chunk: Uint8Array) => {
 		length += chunk.length;
 		if (length > entry.size || length > FORMAT_LIMITS.entryBytes)
@@ -268,6 +269,7 @@ export function openZip(input: Uint8Array | ByteSource): Result<ZipReader> {
 	return ok({
 		names: entries.map((entry) => entry.name),
 		has: (name) => byName.has(name),
+		/** Unpacks one file by its name. */
 		read(name) {
 			const entry = byName.get(name);
 			if (!entry) return undefined;

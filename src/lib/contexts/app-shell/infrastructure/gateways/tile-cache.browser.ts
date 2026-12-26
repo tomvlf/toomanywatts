@@ -16,6 +16,7 @@ const browserCaches = (): Caches | undefined => globalThis.caches;
 /** Delete the service worker's tile cache from the page and check that it is gone. */
 export function browserTileCache(caches: () => Caches | undefined = browserCaches): TileCache {
 	return {
+		/** Removes all stored map pictures. */
 		async clear() {
 			try {
 				const storage = caches();

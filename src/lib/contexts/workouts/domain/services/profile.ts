@@ -172,6 +172,7 @@ function resolveIntensity(
 			: intensity.type === 'range'
 				? ([intensity.min, intensity.max] as const)
 				: ([intensity.start, intensity.end] as const);
+	/** The start and end value of a step; null when one of them is missing. */
 	const pair = (read: (value: SwfValue) => number | null, kind: keyof ProfileTarget) => {
 		const a = read(from);
 		const b = read(to);
@@ -271,6 +272,7 @@ function resolveAxis(
 	targets: readonly ProfileTarget[],
 	ftp: number | null
 ): ProfileAxis {
+	/** True when at least one step has this kind of goal. */
 	const has = (kind: keyof ProfileTarget) => targets.some((target) => target[kind] !== null);
 	if (unit === 'pace') return has('pace') ? 'pace' : has('percent') ? 'percent' : 'hr';
 	if (has('percent') || has('watts'))
@@ -355,6 +357,7 @@ function sampleSteps(
 		t += step.seconds;
 	}
 	const axis = resolveAxis(unit, axisTargets, thresholds.ftp);
+	/** The training zone a goal falls in. */
 	const zone = (target: ProfileTarget) => zoneOfTarget(target, unit, thresholds.ftp);
 	return {
 		axis,

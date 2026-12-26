@@ -198,6 +198,7 @@ function sameClimb(a: Prepared, b: Prepared, options: ClimbMatchOptions): boolea
 	const [short, long] = a.path.length <= b.path.length ? [a.path, b.path] : [b.path, a.path];
 	if (short.length < 2) return false;
 	if (coveredShare(long, short, options, options.minOverlap) == null) return false;
+	/** True when two ends lie close enough to be the same place. */
 	const near = (x: LatLng, y: LatLng) => haversineMetres(x, y) <= options.endM;
 	const gainShare = Math.min(a.gain, b.gain) / Math.max(a.gain, b.gain);
 	const sharedTop = near(short[short.length - 1], long[long.length - 1]);
@@ -231,24 +232,29 @@ export type ClimbIndex = Readonly<{
  */
 export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): ClimbIndex {
 	const held = new Map<ID, Prepared>();
+	/** Makes a climb ready to compare: points at even distances and the box around them. */
 	const prepare = (climb: ClimbShape, trackId: ID | null, group: ID | number): Prepared => {
 		const path = resampleByDistance(climb.polyline, options.stepM);
 		return { trackId, group, path, box: boxOf(path), gain: climb.gain, faint: !!climb.faint };
 	};
 	return {
+		/** Adds a climb to compare with. */
 		add(climb) {
 			if (climb.polyline.length < 2) return;
 			held.set(climb.id, prepare(climb, climb.trackId, climb.groupId ?? climb.id));
 		},
+		/** Forgets a climb. */
 		remove(id) {
 			held.delete(id);
 		},
 		get size() {
 			return held.size;
 		},
+		/** Says which hill each new climb belongs to. */
 		group(climbs, trackId) {
 			type GroupKey = ID | number;
 			const parents = new Map<GroupKey, GroupKey>();
+			/** The group a group was joined to in the end. */
 			const find = (key: GroupKey): GroupKey => {
 				const parent = parents.get(key);
 				if (parent === undefined) {
@@ -260,6 +266,7 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 				parents.set(key, root);
 				return root;
 			};
+			/** Joins two groups into one. */
 			const union = (a: GroupKey, b: GroupKey) => {
 				const left = find(a);
 				const right = find(b);
@@ -281,6 +288,7 @@ export function createClimbIndex(options: ClimbMatchOptions = CLIMB_MATCH): Clim
 			climbs.forEach((climb, index) => {
 				const self = prepare(climb, null, index);
 				const matches = new Set<GroupKey>();
+				/** Compares with one other climb and notes its group when it is the same hill. */
 				const consider = (other: Prepared) => {
 					if (!boxesNear(self.box, other.box, options.thresholdM)) return;
 					if (sameClimb(self, other, options)) matches.add(other.group);

@@ -70,6 +70,7 @@ function palette(heat: readonly Rgb[]): Uint32Array {
 		const t = (Math.log(passes) / Math.log(MOST)) * (heat.length - 1);
 		const at = Math.min(Math.floor(t), Math.max(0, heat.length - 2));
 		const [a, b] = [heat[at], heat[Math.min(at + 1, heat.length - 1)]];
+		/** Mixes the red, green or blue of two neighbouring colours. */
 		const mix = (i: 0 | 1 | 2) => Math.round(a[i] + (b[i] - a[i]) * (t - at));
 		colours[passes] = pack([mix(0), mix(1), mix(2)]);
 	}
@@ -121,6 +122,7 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 		if (scale / density < DETAIL_SCALE)
 			return [{ source: overview, clip: { x0: 0, y0: 0, x1: width, y1: height } }];
 		const box = { west: left, north: top, east: left + width / scale, south: top + height / scale };
+		/** The pixel at a place on the map, kept within the picture. */
 		const pixel = (at: number, from: number, size: number) =>
 			Math.min(size, Math.max(0, Math.floor((at - from) * scale)));
 		return piecesIn(box)
@@ -250,6 +252,10 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 			const count = passes[at];
 			pixels[at] = freshBy[at] > known ? teal : count ? heat[count > MOST ? MOST : count] : 0;
 		}
+		/**
+		 * True for a road ridden only a few times and not new; a busier road may be drawn wider over
+		 * it.
+		 */
 		const isQuiet = (at: number) => passes[at] < WIDE && freshBy[at] <= known;
 		for (let at = 0; at < size; at++) {
 			if (passes[at] < WIDE || freshBy[at] > known) continue;
@@ -270,6 +276,7 @@ export function createGrowDrawing(roads: GrowRoads, colours: GrowColours) {
 			details.set(piece, { ...lines, step, ...pieceCorner(piece) });
 			last = null;
 		},
+		/** Draws one picture of the map. */
 		draw(frame: GrowFrame): Uint8ClampedArray<ArrayBuffer> {
 			const size = frame.width * frame.height;
 			const sameView =

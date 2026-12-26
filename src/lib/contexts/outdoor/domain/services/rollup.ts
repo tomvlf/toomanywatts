@@ -44,6 +44,7 @@ export function segmentRollup() {
 	let base: number | null = null;
 	let rising = false;
 
+	/** Counts climbed metres; a rise counts only once it is larger than `step`. */
 	function climb(from: number | null, to: number | null, moving: boolean, step: number) {
 		if (from === null || to === null) {
 			// Never count a rise across missing altitude.
@@ -65,6 +66,7 @@ export function segmentRollup() {
 	}
 
 	return {
+		/** Adds one point to the totals. */
 		add(point: TrackPoint) {
 			if (previous) {
 				const elapsed = Math.max(0, point.at - previous.at);

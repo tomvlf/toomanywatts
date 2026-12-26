@@ -374,6 +374,7 @@
 	 * focus moves to it, and the scene to the top so the whole answer fits below.
 	 */
 	async function show(next: Step) {
+		/** The part of the page that belongs to the next step. */
 		const section = () => root?.querySelector<HTMLElement>(`[data-section="${next}"]`);
 		const hidden = !section()?.offsetParent;
 		step = next;

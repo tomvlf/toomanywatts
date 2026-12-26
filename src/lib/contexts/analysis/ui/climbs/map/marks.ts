@@ -58,6 +58,7 @@ export function placeMarks(
 	const south = view.y + size.height / 2 / view.scale;
 	const at = onScreen(view, size);
 	const taken = new Set<number>();
+	/** One number for a square of the screen, to find marks that lie on top of each other. */
 	const cell = (column: number, row: number) => column * 100_000 + row;
 	const marks: Mark[] = [];
 	for (const climb of climbs) {
@@ -138,6 +139,7 @@ export type Label = Readonly<{ text: string; x: number; y: number }>;
 /** Keeps words off each other; `put` returns where a word went, or null without room. */
 export function labelRoom(measure: (text: string) => number, picture: MapSize) {
 	const taken: [left: number, top: number, right: number, bottom: number][] = [];
+	/** True when no other label is in the way. */
 	const free = (left: number, y: number, width: number) =>
 		!taken.some(([l, t, r, b]) => left < r + 4 && left + width > l - 4 && y - 9 < b && y + 9 > t);
 	return {

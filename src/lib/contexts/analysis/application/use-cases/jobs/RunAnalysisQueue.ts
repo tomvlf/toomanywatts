@@ -117,6 +117,7 @@ export function RunAnalysisQueue(deps: {
 	let current: AnalysisJob | null = null;
 	let outdated = false;
 
+	/** Stores changes to the job list; does nothing when there are none. */
 	async function apply(changes: Parameters<AnalysisJobRepository['apply']>[0]) {
 		if (!changes.upsert.length && !changes.remove.length) return ok(undefined);
 		return deps.jobs.apply(changes);
@@ -202,6 +203,7 @@ export function RunAnalysisQueue(deps: {
 		return applied.ok ? ok(changes.upsert.length) : applied;
 	}
 
+	/** Works through the waiting jobs one at a time until none are left. */
 	async function drain() {
 		let analyzed = 0;
 		let recordings = 0;
@@ -258,6 +260,7 @@ export function RunAnalysisQueue(deps: {
 	}
 
 	const queue: AnalysisQueue = {
+		/** Starts the queue; while it is paused, only remembers that there is work. */
 		kick() {
 			if (pauses.size) {
 				dirty = true;
@@ -270,23 +273,29 @@ export function RunAnalysisQueue(deps: {
 			running = drain().finally(() => (running = null));
 			return running;
 		},
+		/** Starts the queue when the app opens, unless everything is already worked out. */
 		async start() {
 			if (await deps.settled?.holds(settledVersion(deps.clock.now()))) return;
 			return queue.kick();
 		},
+		/** Holds the queue, for example during a ride. Every reason must be lifted again. */
 		pause(reason) {
 			pauses.add(reason);
 		},
+		/** Lifts one reason; the queue goes on when no reason is left. */
 		resume(reason) {
 			pauses.delete(reason);
 			if (!pauses.size && dirty) void queue.kick();
 		},
+		/** Works activities out again after the athlete changed a threshold, from that day on. */
 		async requeueAfterThresholds(sport, from) {
 			return rerun((jobs) => requeueForThresholds(jobs, sport, from, deps.clock.now()));
 		},
+		/** Works these activities out again. */
 		async requeueRecordings(ids) {
 			return rerun((jobs) => requeueRecordings(jobs, ids, deps.clock.now()));
 		},
+		/** Adds the jobs for an activity that was just saved. */
 		async adoptSavedRecording(id) {
 			let recording;
 			try {
@@ -308,6 +317,7 @@ export function RunAnalysisQueue(deps: {
 			const applied = await apply({ upsert: [job], remove: [] });
 			return applied.ok ? ok(true) : applied;
 		},
+		/** Works everything out again, after the job in progress has ended. */
 		async requeueAll(kinds) {
 			pauses.add('recalculate');
 			try {
@@ -328,6 +338,7 @@ export function RunAnalysisQueue(deps: {
 				void queue.kick();
 			}
 		},
+		/** Tries the failed jobs again. */
 		async retryFailed() {
 			const jobs = await deps.jobs.list();
 			if (!jobs.ok) return jobs;
@@ -344,10 +355,12 @@ export function RunAnalysisQueue(deps: {
 			const applied = await apply({ upsert, remove: [] });
 			return applied.ok ? ok(upsert.length) : applied;
 		},
+		/** How many jobs wait, run or failed. */
 		async status() {
 			const jobs = await deps.jobs.unfinished();
 			return jobs.ok ? ok(summarizeJobs(jobs.value)) : jobs;
 		},
+		/** The state of one job. */
 		async job(kind, targetId) {
 			const jobs = await deps.jobs.list();
 			if (!jobs.ok) return jobs;

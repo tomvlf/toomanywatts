@@ -68,6 +68,7 @@ export function longWords(
 /** Bottles: who is fitter, by the rounded fitness of the two days. */
 export function bottleWords(now: DayLoad | null, then: DayLoad | null, than: string): Words {
 	const line = `Today or ${than}`;
+	/** A whole number with a real minus sign, or dashes when it is unknown. */
 	const round = (value: number | null) =>
 		value === null ? NONE : String(Math.round(value)).replace('-', '−');
 	if (now?.fitness == null || then?.fitness == null) return { line, big: NONE, more: [] };

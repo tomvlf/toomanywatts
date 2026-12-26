@@ -312,6 +312,7 @@ export function calendarMonth(input: {
 	for (let start = mondayOf(first); start <= last; start = shiftDay(start, 7)) {
 		const model: PlanCalendarWeek | undefined = calendar.weeks.find((week) => week.start === start);
 		const weekActivities = (model?.days ?? []).flatMap((day) => day.activities);
+		/** The minutes of the other real activities of the week. */
 		const realMinutes = (self: DoneActivity) =>
 			weekActivities
 				.filter((item) => !item.simulated && item.id !== self.id && item.durationMinutes != null)
@@ -362,6 +363,7 @@ export function calendarMonth(input: {
 			(item) => item.session != null && item.state !== 'skipped' && item.state !== 'held'
 		);
 		const done = all.filter((item) => item.state === 'done' && !item.simulated);
+		/** Adds up the known minutes; null when none are known. */
 		const total = (
 			items: readonly CalendarItem[],
 			minutes: (item: CalendarItem) => number | null

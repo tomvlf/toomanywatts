@@ -78,6 +78,7 @@ export type Race = Readonly<{ now: number | null; then: number | null; last: num
 export function race(now: number | null, then: number | null, t: number): Race {
 	const times = [now, then].filter((time) => time !== null);
 	const [first, last] = [Math.min(...times), Math.max(...times)];
+	/** How far someone with this time has come when the fastest is at `t`. */
 	const share = (time: number | null) => (time === null ? null : (first / time) * t);
 	return { now: share(now), then: share(then), last: times.length ? (first / last) * t : 1 };
 }
@@ -92,6 +93,7 @@ export const pull = (now: number | null, then: number | null) =>
 export function tugOfWar(by: readonly number[], w: number, h: number): string {
 	const row = h / by.length;
 	const bend = Math.min(18, row * 0.3);
+	/** The place from left to right of one bend. */
 	const x = (index: number) => n(w * (0.5 + by[index]! / 100));
 	let d = `M-2 -2H${n(w / 2)}V0C${n(w / 2)} ${n(bend)} ${x(0)} 0 ${x(0)} ${n(bend)}`;
 	for (let i = 0; i < by.length - 1; i++) {
@@ -115,6 +117,7 @@ export function area(
 	const step = w / Math.max(1, values.length - 1);
 	const parts: string[] = [];
 	let run: { x: number; y: number }[] = [];
+	/** Ends the current stretch and writes it down as one line. */
 	const flush = () => {
 		if (!run.length) return;
 		const first = run[0]!;

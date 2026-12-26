@@ -14,6 +14,7 @@ import { storageError } from '../errors';
  */
 export function trackStartReader(): TrackStartReader {
 	return {
+		/** When each track started. */
 		async starts() {
 			try {
 				return await withTrainingDB(async (db) => {

@@ -115,6 +115,7 @@ export function memoryMorningReadings(newest: Day | null = null) {
 					.sort()
 					.at(-1) ?? newest
 			),
+		/** Notes the days it was given. */
 		async record(days) {
 			recorded.push(...days);
 			return ok(days.map((d) => d.day));
@@ -152,6 +153,7 @@ export function memoryRemoteFtp(initial: RemoteFtp | null = null): RemoteFtpStor
 	let stored = initial;
 	return {
 		read: () => ok(stored),
+		/** Remembers which activities were seen. */
 		write(seen) {
 			stored = seen;
 			return ok(undefined);
@@ -164,6 +166,7 @@ export function memoryWeightImport(initial: WeightImport | null = null): WeightI
 	let stored = initial;
 	return {
 		read: () => ok(stored),
+		/** Remembers what is done. */
 		write(done) {
 			stored = done;
 			return ok(undefined);
@@ -175,6 +178,7 @@ export function memoryWeightImport(initial: WeightImport | null = null): WeightI
 export function memoryPastWeights() {
 	const recorded: Readonly<{ day: Day; weightKg: number }>[] = [];
 	const weights: PastWeights = {
+		/** Notes the rows it was given. */
 		async record(rows) {
 			recorded.push(...rows);
 			return ok(rows.length);
@@ -310,6 +314,7 @@ export function memorySyncStatus(initial: SyncStatus | null = null): SyncStatusS
 	let stored = initial;
 	return {
 		read: () => ok(stored),
+		/** Remembers the outcome of the last sync. */
 		write(status) {
 			stored = status;
 			return ok(undefined);
@@ -325,6 +330,7 @@ export function memoryPlannedStore(initial: PlannedCalendar | null = null): Plan
 	let stored = initial;
 	return {
 		read: () => ok(stored),
+		/** Remembers the calendar. */
 		write(calendar) {
 			stored = calendar;
 			return ok(undefined);
@@ -341,6 +347,7 @@ export function memoryRideThresholds(
 	const thresholds: RideThresholds = {
 		history: async () => ok([...entries.values()]),
 		weightOn: async () => ok(weight),
+		/** Stores the thresholds of one day. */
 		async record(entry) {
 			entries.set(entry.day, entry);
 			return ok(undefined);
@@ -354,6 +361,7 @@ export function memoryImportState(initial: ImportState | null = null): ImportSta
 	let stored = initial;
 	return {
 		read: () => ok(stored),
+		/** Remembers how far the import is. */
 		write(state) {
 			stored = state;
 			return ok(undefined);
@@ -368,10 +376,12 @@ export function memoryActivityImporter() {
 	const runs: string[][] = [];
 	let run: string[] | null = null;
 	const importer: ActivityImporter = {
+		/** Ends the group of files. */
 		async finish() {
 			if (run) runs.push(run);
 			run = null;
 		},
+		/** Pretends to import a file; the same name twice counts as a duplicate. */
 		async importFile(name) {
 			const duplicate = names.includes(name);
 			names.push(name);
@@ -393,10 +403,12 @@ export function memoryConnectionStore(initial: StoredConnection | null = null): 
 	let stored = initial;
 	return {
 		read: () => ok(stored),
+		/** Remembers the key. */
 		write(connection) {
 			stored = connection;
 			return ok(undefined);
 		},
+		/** Forgets the key. */
 		clear() {
 			stored = null;
 			return ok(undefined);
@@ -409,6 +421,7 @@ export function memoryUploadLedger(initial: readonly UploadRecord[] = []): Uploa
 	let rows = [...initial];
 	return {
 		list: () => ok(rows),
+		/** Remembers an upload; a newer one of the same activity replaces it. */
 		record(upload) {
 			rows = [
 				...rows.filter(
@@ -478,14 +491,17 @@ export function scriptedIntervalsGateway(
 		wellness: []
 	};
 	const gateway: IntervalsGateway = {
+		/** The account that belongs to the key. */
 		async athlete(key) {
 			calls.athlete.push(key);
 			return answers.athlete ?? ok({ id: 'i1', name: 'Athlete' });
 		},
+		/** Pretends to upload a file. */
 		async upload(connection, file) {
 			calls.upload.push({ athleteId: connection.athleteId, file });
 			return answers.upload ?? ok({ remoteId: 'r1', created: true });
 		},
+		/** The activities in a period. */
 		async activities(_connection, oldest, newest) {
 			calls.activities.push([oldest, newest]);
 			const listed = answers.activities ?? ok([]);
@@ -497,25 +513,30 @@ export function scriptedIntervalsGateway(
 				})
 			);
 		},
+		/** The original file of one activity. */
 		async fitFile(_connection, id) {
 			calls.fitFile.push(id);
 			return answers.files?.[id] ?? err(`No file for ${id}.`);
 		},
+		/** The planned workouts in a period. */
 		async plannedWorkouts(_connection, oldest, newest) {
 			calls.planned.push([oldest, newest]);
 			return answers.planned ?? ok([]);
 		},
 		rideFtp: async () => answers.ftp ?? ok(null),
+		/** The newest weight in a period. */
 		async latestWeight(_connection, oldest, newest) {
 			calls.weight.push([oldest, newest]);
 			return answers.weight ?? ok(null);
 		},
+		/** All weights in a period. */
 		async weights(_connection, oldest, newest) {
 			calls.weights.push([oldest, newest]);
 			const listed = answers.weights ?? ok([]);
 			if (!listed.ok) return listed;
 			return ok(listed.value.filter(({ day }) => day >= oldest && day <= newest));
 		},
+		/** The morning measurements in a period. */
 		async wellness(_connection, oldest, newest) {
 			calls.wellness.push([oldest, newest]);
 			return answers.wellness ?? ok([]);

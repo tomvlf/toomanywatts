@@ -187,6 +187,7 @@ export function parseSwf(input: unknown): Result<SwfWorkout> {
  */
 export function flattenSwf(workout: SwfWorkout): Result<FlatSwfStep[]> {
 	const steps: FlatSwfStep[] = [];
+	/** Goes through the steps, also those inside repeats; gives an error in words, or null. */
 	const visit = (
 		items: readonly SwfItem[],
 		phase: FlatSwfStep['phase'],

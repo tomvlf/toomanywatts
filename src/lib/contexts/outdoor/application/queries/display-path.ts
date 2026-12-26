@@ -48,6 +48,7 @@ export function liveDisplayPath(
 ): (points: readonly LatLng[]) => LatLng[] {
 	let base: LatLng[] = [];
 	let covered = 0;
+	/** Only the place of a point, without its other data. */
 	const position = ({ lat, lng }: LatLng): LatLng => ({ lat, lng });
 	return (points) => {
 		if (points.length < covered || points.length - covered >= refresh || points.length <= budget) {

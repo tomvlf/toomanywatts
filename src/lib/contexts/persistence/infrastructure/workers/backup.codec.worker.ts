@@ -86,14 +86,17 @@ export const openBackupEncoder: OpenBackupEncoder = (exportedAt) => {
 	const file = gzipBackup(exportedAt, backupSizeLimit);
 	let records = 0;
 	return {
+		/** Adds rows to the file and counts them. */
 		add(store, rows) {
 			file.add(store, storedRows(store, rows));
 			records += rows.length;
 		},
+		/** Closes the file. */
 		async finish() {
 			const bytes = file.end();
 			return { bytes, records, sha256: await sha256(bytes) };
 		},
+		/** Nothing to tidy up here. */
 		abort() {}
 	};
 };
@@ -166,6 +169,7 @@ async function verifyDocument(file: Blob, nested: boolean) {
 		ids.set(store, taken.add(key));
 	};
 
+	/** Checks one row from a backup before anything is stored. */
 	async function check(row: unknown) {
 		if (retiredBackupStores.includes(store)) return;
 		if (isAggregate(store)) {
@@ -273,6 +277,7 @@ async function* restoreRows(
 	let store = '';
 	let rows: BackupRow[] = [];
 	let size = 0;
+	/** Hands over the rows gathered so far and starts a new group. */
 	const take = () => {
 		const batch = { store: store as AggregateStore, rows };
 		rows = [];

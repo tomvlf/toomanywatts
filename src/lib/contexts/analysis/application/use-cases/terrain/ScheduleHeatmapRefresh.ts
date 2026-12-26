@@ -39,7 +39,9 @@ export function ScheduleHeatmapRefresh(deps: {
 	let again = false;
 	const pauses = new Set<HeatmapPauseReason>();
 	let waiting = false;
+	/** Notes why the heatmap could not be prepared. */
 	const fail = (reason: string) => deps.report(`Cannot prepare the heatmap: ${reason}`);
+	/** Asks for a new heatmap; waits while paused, and never runs two at once. */
 	const request = (): void => {
 		if (pauses.size) {
 			waiting = true;
@@ -67,9 +69,11 @@ export function ScheduleHeatmapRefresh(deps: {
 	};
 	return {
 		request,
+		/** Holds the refresh for a reason, such as a tap that is being answered. */
 		pause(reason) {
 			pauses.add(reason);
 		},
+		/** Lifts one reason; a request that waited then starts. */
 		resume(reason) {
 			pauses.delete(reason);
 			if (!pauses.size && waiting) {
@@ -77,6 +81,7 @@ export function ScheduleHeatmapRefresh(deps: {
 				request();
 			}
 		},
+		/** Waits until the refresh in progress is done. */
 		async settled() {
 			await running;
 		}

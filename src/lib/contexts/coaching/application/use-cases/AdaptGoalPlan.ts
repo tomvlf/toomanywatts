@@ -175,6 +175,7 @@ export function AdaptGoalPlan(deps: {
 		const keptIds = new Set(kept.map((session) => session.id));
 		const keptDates = new Set([...kept.map((session) => session.date), ...vacatedDays(plan)]);
 		const replaceable = savedSessions.filter((session) => !keptIds.has(session.id));
+		/** One text for what a session asks; the same text means nothing changed. */
 		const signature = (session: PlannedSession) =>
 			`${session.date}|${session.sport}|${session.workoutId}|${session.minutes}|${session.intensity}`;
 		const unchanged = new Map(replaceable.map((session) => [signature(session), session]));

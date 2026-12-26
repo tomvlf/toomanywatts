@@ -22,6 +22,7 @@ export function wattsRange(zone: TrainingZone): string {
 export function paceRange(zone: TrainingZone): string {
 	if (zone.low === null) return `slower than ${formatPace(zone.high)}`;
 	if (zone.high === null) return `faster than ${formatPace(zone.low)}`;
+	/** Writes a pace without its unit. */
 	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
 	return `${clock(zone.low)}–${formatPace(zone.high)}`;
 }

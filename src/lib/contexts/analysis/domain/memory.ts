@@ -277,6 +277,7 @@ export function memoryRecordingAnalysisWriter(
 	jobs: MemoryAnalysisJobRepository
 ): RecordingAnalysisWriter {
 	return {
+		/** Stores the numbers of an activity together with its job. */
 		async save(recordingId, analysis, job) {
 			if (!recordings.analyze(recordingId, analysis)) {
 				await jobs.apply({ upsert: [], remove: [job.id] });
@@ -293,6 +294,7 @@ export function memoryRecordingSamples(
 	recordings: MemoryRecordingRepository
 ): RecordingSamplesReader {
 	return {
+		/** The samples of one activity. */
 		async get(recordingId) {
 			return ok(recordings.samplesOf(recordingId) ?? null);
 		}
@@ -306,6 +308,7 @@ export function memoryBodyChoiceStore(
 	const store = {
 		saved: initial,
 		read: () => ok(store.saved),
+		/** Remembers the choice. */
 		write(choice: BodyChoice) {
 			store.saved = choice;
 			return ok(undefined);
@@ -322,38 +325,47 @@ export function memoryActivityStreams(): ActivityStreamsPort & { inputs: Activit
 	const inputs: ActivityStreamsInput[] = [];
 	return {
 		inputs,
+		/** The average per lap, worked out right here instead of in a background worker. */
 		async laps(input, lapSteps) {
 			inputs.push(input);
 			return ok(lapStats(input.samples, input.steps ?? [], input.targets, lapSteps));
 		},
+		/** The lines for the activity chart. */
 		async timeline(input, budget) {
 			inputs.push(input);
 			return ok(timeline(input.samples, input.targets, input.steps, budget));
 		},
+		/** The table per kilometre. */
 		async splits(input, length) {
 			inputs.push(input);
 			return ok(splits(input.samples, input.targets, length));
 		},
+		/** The best efforts and totals that were measured. */
 		async measured(input, ftp) {
 			inputs.push(input);
 			return ok(measuredSummary(input.samples, ftp));
 		},
+		/** The averages of chosen parts of the activity. */
 		async ranges(input, spans) {
 			inputs.push(input);
 			return ok(spans.map(({ from, to }) => rangeSummary(input.samples, input.targets, from, to)));
 		},
+		/** The best average for each length of time. */
 		async bests(input, durations) {
 			inputs.push(input);
 			return ok(bestSpans(input.samples, durations));
 		},
+		/** The time in each heart-rate zone. */
 		async heartZones(input, zones) {
 			inputs.push(input);
 			return ok(heartZoneSeconds(input.samples, zones));
 		},
+		/** The landscape drawn around the route. */
 		async land(input, points) {
 			inputs.push(input);
 			return ok(land(points));
 		},
+		/** The dots of power against heart rate. */
 		async distribution(input, budget) {
 			inputs.push(input);
 			return ok(distribution(input.samples, budget));

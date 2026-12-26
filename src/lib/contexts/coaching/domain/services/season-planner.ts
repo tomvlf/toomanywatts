@@ -284,6 +284,7 @@ function loadBudget(
 	profile: SportProfile
 ): LoadBudget {
 	const { sport, calibrated, evidence } = profile;
+	/** The training load of a week in this sport. */
 	const loadOf = (week: PlanWeek | undefined) =>
 		week?.sportLoads?.find((load) => load.sport === sport);
 	const normal = loadOf(progress.normalWeek);
@@ -646,6 +647,9 @@ function planWeeks(season: Season, startingMinutes: number): Result<PlanWeek[]> 
 		taperIndex: 0,
 		choice: new WorkoutChoice(season.workouts)
 	};
+	/**
+	 * True when the athlete or the AI adviser chose this session, so replanning leaves it as it is.
+	 */
 	const revised = (session: PlannedSession) => from !== null && isRevisedLater(session, from);
 	for (let offset = 0; offset < days; offset += 7) {
 		const startDate = addDays(input.startDate, offset);

@@ -76,6 +76,7 @@ export function planRepository(): PlanRepository {
 		recordDecision: (audit) => appendAudit(audit, 'Recording a coach decision'),
 		/** Warning results append an audit only; the plan store is never written. */
 		recordGoalWarnings: (audit) => appendGoalWarnings(audit),
+		/** Stores a new version of the plan together with the note of the session review. */
 		recordSessionReview(audit, plan, expectedRevision) {
 			if (audit.planId !== plan.id || !validRevision(plan, expectedRevision))
 				return Promise.resolve(err('Session review does not match the plan revision.'));
@@ -95,6 +96,7 @@ export function planRepository(): PlanRepository {
 				return Promise.resolve(err('Adaptation audit does not match the plan revision.'));
 			return saveRevision(plan, audit, expectedRevision, 'adaptation');
 		},
+		/** Removes all plans and their notes. */
 		async deleteAll() {
 			try {
 				return await withStorageWrite(() =>
@@ -102,6 +104,7 @@ export function planRepository(): PlanRepository {
 						const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
 						const plans = tx.objectStore('coaching.plan');
 						const audits = tx.objectStore('coaching.audit');
+						/** Counts the plans, then removes them. */
 						const write = async (): Promise<Result<number>> => {
 							const deleted = await plans.count();
 							await Promise.all([plans.clear(), audits.clear()]);
@@ -161,6 +164,7 @@ async function saveRevision(
 				const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
 				const plans = tx.objectStore('coaching.plan');
 				const audits = tx.objectStore('coaching.audit');
+				/** Writes the new version only when nobody changed the plan in the meantime. */
 				const write = async (): Promise<Result<boolean>> => {
 					const current = await plans.get(plan.id);
 					if (!current) return err(`Plan ${plan.id} does not exist.`);

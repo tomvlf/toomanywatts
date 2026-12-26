@@ -112,9 +112,12 @@ export function tileStore(
 	let closed = false;
 	let failed = false;
 
+	/** The name of one square map picture: how far zoomed in, column and row. */
 	const key = (tile: MapTile) => `${tile.z}/${tile.x}/${tile.y}`;
+	/** True when this picture is in the current view. */
 	const inView = (tile: MapTile) => current.some((t) => key(t) === key(tile));
 
+	/** Drops the previous view once the current one has loaded, and notes failures. */
 	function settle() {
 		if (closed) return;
 		// Every tile of the current view has loaded or failed: drop the previous view.
@@ -124,6 +127,7 @@ export function tileStore(
 		changed();
 	}
 
+	/** Starts loading one picture. */
 	function start(tile: MapTile) {
 		const url = tileUrl(template, tile);
 		const controller = new AbortController();
@@ -156,6 +160,7 @@ export function tileStore(
 	}
 
 	return {
+		/** Shows another part of the map; the old pictures stay until the new ones are there. */
 		show(cover) {
 			if (closed) return;
 			const wanted = new Set(cover.map(key));
@@ -213,6 +218,7 @@ export function tileStore(
 		get failed() {
 			return failed;
 		},
+		/** Stops all loading. */
 		close() {
 			closed = true;
 			for (const entry of entries.values()) entry.controller.abort();
@@ -229,6 +235,7 @@ export function tileStore(
 export const browserTile = (layer: TileLayerDto): LoadTile => {
 	return (url, signal) => {
 		const controller = new AbortController();
+		/** Called when the picture is no longer wanted. */
 		const onAbort = () => controller.abort();
 		if (signal.aborted) controller.abort();
 		else signal.addEventListener('abort', onAbort, { once: true });

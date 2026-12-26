@@ -15,8 +15,10 @@ const MIN_SHARE = 7;
  * stay readable; they add up to 100.
  */
 export function ribbonSegments(set: ZoneSet, pace: boolean): RibbonSegment[] {
+	/** How hard a value is compared with the threshold; for a pace, a lower number is harder. */
 	const intensity = (value: number) => (pace ? set.threshold / value : value / set.threshold);
 	const [floor, ceiling] = [0.5, 1.5];
+	/** Keeps a value within the ribbon. */
 	const clamp = (value: number) => Math.min(ceiling, Math.max(floor, value));
 	const spans = set.zones.map((zone) => {
 		// For pace `low` is the slowest end; as intensity it is the lower one either way.

@@ -33,6 +33,9 @@ export function activityStreamsInWorker(
 	});
 	let loaded: ActivityStreamsInput | null = null;
 
+	/**
+	 * Asks the background worker one question; sends the samples only when it does not hold them yet.
+	 */
 	async function ask<T>(input: ActivityStreamsInput, message: ActivityMessage): Promise<Result<T>> {
 		const started = kept.ensure();
 		if (!started.ok) return started;

@@ -135,6 +135,7 @@ export function roadReport(
 			null
 		);
 	if (!run) return { checkedAt: null, checks: [] };
+	/** The first applied rule with one of these ids. */
 	const find = (rules: readonly AppliedRule[], ids: readonly string[]) =>
 		rules.find((rule) => ids.includes(rule.id)) ?? null;
 	const strain = run.appliedRules.filter((rule) => rule.id === STRAIN.rule);

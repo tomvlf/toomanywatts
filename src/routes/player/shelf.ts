@@ -362,6 +362,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 	let courses: readonly CourseOption[] = [];
 	let leadSport: string | null = null;
 
+	/** The card for the workout that was opened. */
 	const openedChain = async (): Promise<void> => {
 		if (!firstId) return;
 		const meta = await deps.getWorkout(firstId).catch(() => null);
@@ -388,6 +389,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		});
 	};
 
+	/** The card for today's planned workout. */
 	const todayChain = async (): Promise<void> => {
 		if (
 			!decision ||
@@ -420,6 +422,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 			);
 	};
 
+	/** The cards for the courses, only for trainers that can simulate a slope. */
 	const courseChain = async (): Promise<void> => {
 		if (!input.descriptor.indoorControl.includes('slope')) return;
 		const listed = await deps.listCourses().catch(() => null);

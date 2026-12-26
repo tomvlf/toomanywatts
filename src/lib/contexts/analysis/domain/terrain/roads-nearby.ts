@@ -72,9 +72,11 @@ function passes(line: Int32Array, { x, y, radius }: RoadSpot): boolean {
 export function createRoadIndex() {
 	const held: Held[] = [];
 	return {
+		/** Adds the roads of one activity to the search. */
 		add(track: Readonly<{ id: ID; sport: string; lines: readonly ArrayLike<number>[] }>): void {
 			let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
 			const lines: Int32Array[] = [];
+			/** Stores one line with fewer points; the shape stays the same. */
 			const keep = (xs: number[], ys: number[]) => {
 				if (xs.length < 2) return;
 				const kept = simplifyIndices(xs, ys, TOLERANCE);
@@ -133,11 +135,13 @@ export function memoryRoadSearch(
 ): RoadSearchPort {
 	let index: ReturnType<typeof createRoadIndex> | null = null;
 	return {
+		/** Makes the search ready; true means it is new and still needs all tracks. */
 		start() {
 			const isNew = index === null;
 			index ??= createRoadIndex();
 			return ok(isNew);
 		},
+		/** Adds a group of activities. */
 		add(tracks) {
 			for (const track of tracks)
 				index?.add({ id: track.id, sport: track.sport, lines: lines(track) });

@@ -29,9 +29,11 @@ export function ridesElsewhere(
 	const running = new Set<string>();
 	const api = locks();
 	if (!api) return () => false;
+	/** Watches a ride in another tab until it ends. */
 	const follow = (name: unknown) => {
 		if (typeof name !== 'string' || !name.startsWith(prefix) || running.has(name)) return;
 		running.add(name);
+		/** Called when that ride has ended. */
 		const over = () => void running.delete(name);
 		void api.request(name, { mode: 'shared' }, over).catch(over);
 	};
@@ -52,9 +54,11 @@ export function browserLiveRides(
 	locks: () => Locks | undefined = () => globalThis.navigator?.locks
 ): LiveRides {
 	return {
+		/** Notes that a ride runs in this tab, so other tabs can see it. */
 		claim(sessionId) {
 			const api = locks();
 			if (!api) return () => {};
+			/** Ends that note; filled in below. */
 			let release = () => {};
 			const held = new Promise<void>((resolve) => (release = resolve));
 			void api
@@ -65,6 +69,7 @@ export function browserLiveRides(
 				.catch(() => {});
 			return () => release();
 		},
+		/** The rides that run now, in any tab. */
 		async live() {
 			const api = locks();
 			if (!api) return ok(new Set<string>());

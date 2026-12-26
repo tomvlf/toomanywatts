@@ -41,6 +41,7 @@ export function HandleControllerButton(ride: RunningRide) {
 			workout: !!ride.workout
 		});
 		if (action === null) return ok(null);
+		/** Answers a press with one buzz, or with the error. */
 		const done = (result: Result<void>): Result<PressFeedback> =>
 			result.ok ? ok('single') : result;
 		switch (action.kind) {

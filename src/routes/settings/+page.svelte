@@ -198,6 +198,7 @@
 		<A extends unknown[], R>(run: (...args: A) => R, ...after: (() => unknown)[]) =>
 		(...args: A): R => {
 			const result = run(...args);
+			/** Reads the values on the page again after a change. */
 			const reread = () => after.forEach((one) => void one());
 			void Promise.resolve(result).then(reread, reread);
 			return result;

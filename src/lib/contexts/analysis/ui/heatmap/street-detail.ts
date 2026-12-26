@@ -29,6 +29,7 @@ export function streetDetail(deps: {
 	let busy = false;
 	let closed = false;
 
+	/** Loads the next wanted piece; one at a time. */
 	async function next() {
 		if (busy || closed) return;
 		const piece = wanted.shift();
@@ -64,6 +65,7 @@ export function streetDetail(deps: {
 						}).filter((piece) => left.has(piece));
 			void next();
 		},
+		/** Stops loading, because the page closed. */
 		close(): void {
 			closed = true;
 		}

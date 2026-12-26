@@ -182,6 +182,7 @@ export function composeAnalysis(
 		bus,
 		pauseBetween: () => new Promise((resolve) => whenIdle(resolve, 1000))
 	});
+	/** Sets the calculation queue going without waiting for it. */
 	const kickAnalysis = () => void analysisQueue.kick();
 	/** Score activities by heart rate again when resting or maximum heart rate clearly moved. */
 	const rescoreHeartRate = () =>
@@ -211,6 +212,7 @@ export function composeAnalysis(
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
 		heatmap: {
+			/** Throws the stored heatmaps away and asks for new ones. */
 			async clear() {
 				const cleared = await clearHeatmaps();
 				// Every sport's map again, not only the one the next visit asks for.

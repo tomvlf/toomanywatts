@@ -93,6 +93,7 @@ export const memoryDetector = (
 ): DeviceDetector & { picks: number } => {
 	const detector = {
 		picks: 0,
+		/** Answers as if the athlete had chosen a device. */
 		async pick() {
 			detector.picks++;
 			return answer;

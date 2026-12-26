@@ -268,6 +268,7 @@ export function workoutView(s: WorkoutState): LiveView {
 	const { view } = s;
 	const pace = s.pace;
 	const cadenceUnit = pace ? 'spm' : 'rpm';
+	/** The small numbers under the disc. */
 	const figures = (): Figure[] => [
 		measured('Cadence', s.cadence, cadenceUnit),
 		measured('Heart', s.hr, 'bpm')
@@ -410,6 +411,7 @@ export type CourseState = Readonly<{
  */
 export function courseView(s: CourseState): LiveView {
 	const snap = s.snapshot;
+	/** The small numbers under the disc. */
 	const figures = (): Figure[] => [
 		measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
 		measured('Heart', s.hr, 'bpm'),

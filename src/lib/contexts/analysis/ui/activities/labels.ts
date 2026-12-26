@@ -148,6 +148,7 @@ export function summaryParts(
 	totals: Readonly<{ activities: number; distanceM: Total; elevationGainM: Total }>
 ): SummaryPart[] {
 	if (!totals.activities) return [{ text: 'No activities', label: 'No activities' }];
+	/** One total; a plus sign shows that some activities have no value. */
 	const part = (total: Total, text: string): SummaryPart[] =>
 		total.sum === null
 			? []

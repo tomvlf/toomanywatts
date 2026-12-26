@@ -71,6 +71,7 @@ const SENSOR_NAMES: Readonly<Record<string, 'hr' | 'cadence' | 'power'>> = {
 /** The heart rate, cadence and power stored with a point, wherever the device put them. */
 function sensors(point: Element): Pick<RoutePoint, 'hr' | 'cadence' | 'power'> {
 	const found: { hr?: number; cadence?: number; power?: number } = {};
+	/** Looks through an element and everything in it for sensor values. */
 	const visit = (element: Element) => {
 		for (const child of Array.from(element.childNodes)) {
 			if (child.nodeType !== 1) continue;

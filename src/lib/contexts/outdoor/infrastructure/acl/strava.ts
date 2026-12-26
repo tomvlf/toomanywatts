@@ -53,6 +53,7 @@ function importStrava(
 		}
 		let total = 0;
 		let settled = false;
+		/** Ends the import once and stops the worker. */
 		const settle = (result: Result<void>) => {
 			if (settled) return;
 			settled = true;
@@ -61,6 +62,7 @@ function importStrava(
 		};
 		/** Batches are taken strictly in order; the next waits for the previous to be stored. */
 		let taking: Promise<void> = Promise.resolve();
+		/** Stores a group of activities, then asks the worker for the next group. */
 		const take = (entries: readonly ImportEntry[], acknowledge: boolean) => {
 			taking = taking
 				.then(async () => {

@@ -42,6 +42,7 @@ export type Panel = Readonly<{ channel: TimelineChannel; overlay: TimelineChanne
 
 /** The chart panels for an activity: one per measured channel, the targets over power. */
 export function panels(line: Timeline): Panel[] {
+	/** True when the activity has this measurement. */
 	const has = (channel: TimelineChannel) => line.channels.includes(channel);
 	const result: Panel[] = [];
 	if (has('power') || has('target'))

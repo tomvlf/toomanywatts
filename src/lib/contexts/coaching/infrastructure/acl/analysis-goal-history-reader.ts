@@ -13,6 +13,7 @@ import type { GoalHistoryReader } from '../../domain/goal-ports';
  * legacy planning stays unchanged.
  */
 export const analysisGoalHistoryReader = (readHistory: ReadGoalHistory): GoalHistoryReader => ({
+	/** What the athlete trained before, up to the given day. */
 	async get(timeZone: string, asOfDay: string) {
 		const result = await readHistory(timeZone, asOfDay);
 		if (!result.ok) return err(`Analysis could not read goal history: ${result.error}`);

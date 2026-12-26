@@ -121,6 +121,7 @@ export function evaluateGuardrails(input: {
 	const { today, startOf } = calendar;
 	const todayStart = startOf(today);
 	const findings: GuardrailFinding[] = [];
+	/** Notes the outcome of one safety check. */
 	const record = (
 		evaluation: GuardrailEvaluation,
 		scope: GuardrailScope,
@@ -136,8 +137,10 @@ export function evaluateGuardrails(input: {
 			key
 		});
 	};
+	/** Notes that a safety limit was passed. */
 	const breach = (ruleId: string, explanation: string, scope: GuardrailScope, key: string): void =>
 		record({ outcome: 'breach', ruleId, explanation }, scope, key);
+	/** Notes that a check could not be done, because numbers are missing. */
 	const unavailable = (
 		ruleId: string,
 		explanation: string,
@@ -202,6 +205,7 @@ export function evaluateGuardrails(input: {
 				item.zoneMinutesTotal !== null && item.z1z2Minutes !== null && item.z4plusMinutes !== null
 		);
 		const minutes = measured ? total(recent.map((item) => item.zoneMinutesTotal!)) : 0;
+		/** The share of training time in these zones; null when there is no time. */
 		const percent = (select: (item: AdaptationRecording) => number | null) =>
 			minutes > 0 ? (total(recent.map((item) => select(item)!)) / minutes) * 100 : null;
 		record(

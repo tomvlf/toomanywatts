@@ -78,6 +78,7 @@ export function indexPath(polyline: readonly LatLng[], reachM: number): PathInde
 	const cells = new Map<number, number[]>();
 	/** Legs near a pole or spanning a huge area: checked against every point. */
 	const everywhere: number[] = [];
+	/** One number for a square of the grid, so it can be looked up quickly. */
 	const key = (x: number, y: number) => x * 4_194_304 + y;
 	legs.forEach(([a, b], index) => {
 		// `pointToSegmentMetres` scales only longitude by the cosine of the leg start's
@@ -106,6 +107,7 @@ export function indexPath(polyline: readonly LatLng[], reachM: number): PathInde
 			}
 	});
 	return {
+		/** The distance in metres to the line, or Infinity when it is not close. */
 		distanceWithin(point) {
 			let best = Infinity;
 			const near = cells.get(key(Math.floor(point.lng / cellLng), Math.floor(point.lat / cellLat)));

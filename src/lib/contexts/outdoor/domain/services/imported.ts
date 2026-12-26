@@ -176,6 +176,7 @@ export function importedFromGpx(
 			});
 			if (point.time > lastSampleAt) {
 				lastSampleAt = point.time;
+				/** A reading, or null when the file does not have it. */
 				const reading = (value: number | undefined) => value ?? null;
 				const sample: ImportedSample = {
 					at: point.time,

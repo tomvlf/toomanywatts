@@ -53,6 +53,7 @@ export function goalGrowth(start: GrowthWeek, weeks: readonly GrowthWeek[]): App
 		longestLimit
 	);
 	if (minutes === null && longest === null) return null;
+	/** Writes a share as a whole percentage. */
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
 	const steps = [
 		...(minutes === null

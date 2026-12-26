@@ -65,18 +65,22 @@ export class WorkoutChoice {
 	 * phase emphasis and variety decide; uncalibrated rows keep longest-first.
 	 */
 	best(candidates: readonly WorkoutReference[], phase: Phase): WorkoutReference | undefined {
+		/** The longest workout available at this intensity, in minutes. */
 		const longest = (intensity: WorkoutReference['intensity']) =>
 			Math.max(
 				0,
 				...candidates.filter((item) => item.intensity === intensity).map((item) => item.minutes)
 			);
 		const fit = { easy: longest('easy'), hard: longest('hard') };
+		/** Treats workouts that are about long enough as equally long, so other reasons decide. */
 		const bucket = (workout: WorkoutReference) =>
 			workout.emphasis && workout.minutes >= fit[workout.intensity] * 0.85
 				? fit[workout.intensity]
 				: workout.minutes;
+		/** How well the kind of workout suits this part of the plan; lower is better. */
 		const rank = (workout: WorkoutReference) =>
 			workout.emphasis ? emphasisRank(phase, workout.emphasis) : 0;
+		/** 1 when it would be the same kind of hard workout as last time, else 0. */
 		const repeatsHard = (workout: WorkoutReference) =>
 			Number(
 				workout.intensity === 'hard' &&

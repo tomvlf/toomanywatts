@@ -31,6 +31,7 @@ export function elevationFilter(tuning: ElevationTuning = {}): ElevationFilter {
 	let estimate: number | undefined;
 	let variance = 0;
 	return {
+		/** Evens out the jumps in GPS height; an unknown height stays unknown. */
 		smooth(altitude) {
 			if (altitude === null) return null;
 			if (estimate === undefined) {
@@ -45,6 +46,7 @@ export function elevationFilter(tuning: ElevationTuning = {}): ElevationFilter {
 			variance = (1 - gain) * variance;
 			return estimate;
 		},
+		/** Forgets what came before. */
 		reset() {
 			estimate = undefined;
 			variance = 0;

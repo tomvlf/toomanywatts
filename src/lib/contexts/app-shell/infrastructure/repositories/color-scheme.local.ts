@@ -23,9 +23,11 @@ const browserStorage = (): Storage | undefined => globalThis.localStorage;
 export function localColorSchemeStore(
 	storage: () => Storage | undefined = browserStorage
 ): ColorSchemePreferenceStore {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`Color settings are unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads the chosen colours. */
 		read() {
 			try {
 				const local = storage();
@@ -36,6 +38,7 @@ export function localColorSchemeStore(
 				return unavailable(cause);
 			}
 		},
+		/** Stores the chosen colours. */
 		write(choice) {
 			try {
 				const local = storage();

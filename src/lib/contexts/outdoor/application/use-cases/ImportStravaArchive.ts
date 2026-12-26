@@ -167,6 +167,7 @@ export const OpenImportSession = (deps: ImportDeps) => async (): Promise<Result<
 					run.failed += summary.failed;
 				}
 			}),
+		/** Ends the import and tells the rest of the app the totals. */
 		close() {
 			if (closed || !started) return;
 			closed = true;

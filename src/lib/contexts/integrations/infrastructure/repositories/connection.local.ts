@@ -137,6 +137,7 @@ export function localUploadLedger(
 ): UploadLedger {
 	return {
 		list: () => readJson(storage, UPLOADS_KEY, parseUploads),
+		/** Remembers an upload; a newer one of the same activity replaces it. */
 		record(upload) {
 			const rows = readJson(storage, UPLOADS_KEY, parseUploads);
 			if (!rows.ok) return rows;

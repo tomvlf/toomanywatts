@@ -27,6 +27,7 @@ export function wellnessRepository(): WellnessRepository {
 	return {
 		list: () => withTrainingDB((db) => db.getAll('analysis.wellness')),
 		get: (id) => withTrainingDB((db) => db.get('analysis.wellness', id)),
+		/** Stores how the athlete feels today. */
 		async save(checkIn) {
 			try {
 				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.wellness', checkIn)));
@@ -43,6 +44,7 @@ export function morningReadingRepository(): MorningReadingRepository {
 	return {
 		list: () => withTrainingDB((db) => db.getAll('analysis.morning')),
 		get: (id) => withTrainingDB((db) => db.get('analysis.morning', id)),
+		/** Stores several mornings at once. */
 		async saveAll(readings) {
 			try {
 				await withStorageWrite(() =>
@@ -69,6 +71,7 @@ export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 	return {
 		list: listThresholds,
 		get: (id) => withTrainingDB((db) => db.get('analysis.thresholds', id)),
+		/** Stores one threshold. */
 		async save(entry) {
 			try {
 				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.thresholds', entry)));
@@ -77,11 +80,13 @@ export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 				return storageError('Saving the threshold entry', error);
 			}
 		},
+		/** Changes several thresholds at once: all or none. */
 		async update(ids, change) {
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction('analysis.thresholds', 'readwrite');
+						/** Reads each one, changes it and writes it back; counts the written ones. */
 						const update = async () => {
 							let written = 0;
 							for (const id of ids) {
@@ -106,11 +111,13 @@ export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 				return storageError('Saving the threshold entries', error);
 			}
 		},
+		/** Removes one threshold; false when it did not exist. */
 		async remove(id) {
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction('analysis.thresholds', 'readwrite');
+						/** Looks first whether it exists, then removes it. */
 						const update = async () => {
 							if (!(await tx.store.getKey(id))) return ok(false);
 							await tx.store.delete(id);
@@ -136,6 +143,7 @@ export function thresholdHistoryRepository(): ThresholdHistoryRepository {
 /** Keep the single recording-coverage declaration under a fixed key. */
 export function recordingCoverageRepository(): RecordingCoverageRepository {
 	return {
+		/** From which day on every activity is in the app. */
 		async get() {
 			try {
 				return ok(
@@ -145,6 +153,7 @@ export function recordingCoverageRepository(): RecordingCoverageRepository {
 				return storageError('Reading recording coverage', error);
 			}
 		},
+		/** Stores that day. */
 		async save(coverage) {
 			try {
 				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.coverage', coverage)));
@@ -153,6 +162,7 @@ export function recordingCoverageRepository(): RecordingCoverageRepository {
 				return storageError('Saving recording coverage', error);
 			}
 		},
+		/** Removes that day. */
 		async clear() {
 			try {
 				await withStorageWrite(() =>
@@ -169,11 +179,13 @@ export function recordingCoverageRepository(): RecordingCoverageRepository {
 /** Change only session RPE on an existing recording, in one read-write transaction. */
 export function sessionEffortWriter(): SessionEffortWriter {
 	return {
+		/** Stores how hard the athlete found an activity. */
 		async rate(recordingId, sessionRpe) {
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction(['analysis.recordings', 'analysis.digests'], 'readwrite');
+						/** Writes the score to the activity and to its short summary, so both agree. */
 						const update = async () => {
 							const recordings = tx.objectStore('analysis.recordings');
 							const recording = await recordings.get(recordingId);

@@ -26,6 +26,7 @@ export const planSports = (plan: Plan): readonly SportId[] => [
 /** "Ride FTP 247 W" when an estimate differs from the saved threshold; null when none does. */
 export function movedEstimate(view: ThresholdOverview): MovedEstimate | null {
 	const { suggestion, hrSuggestion, sport } = view;
+	/** True when the estimate is clearly different from the value in use. */
 	const differs = (comparison: string | null | undefined) =>
 		!!comparison && comparison !== 'similar';
 	const parts: string[] = [];

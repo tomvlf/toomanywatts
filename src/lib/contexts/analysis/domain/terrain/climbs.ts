@@ -128,6 +128,7 @@ function elevationSpans(
 	points: readonly (TerrainPoint | null)[],
 	options: ClimbOptions
 ): { start: number; end: number }[] {
+	/** True when the track must be cut here: a gap, or a jump in height after a stop. */
 	const splits = (last: TerrainPoint, point: TerrainPoint, adjacent: boolean): boolean => {
 		const stopMs = (point.at ?? NaN) - (last.at ?? NaN);
 		const stepM = Math.abs((point.elevation ?? 0) - (last.elevation ?? 0));
@@ -439,6 +440,7 @@ export function detectClimbs(
 		if (count > MAX_PROFILE_SAMPLES) return err('This track span is too long to analyze.');
 		const { dist, ele } = resample(raw, options.step, count);
 		const smoothed = smooth(ele, options.smoothM, options.step);
+		/** The length, metres climbed and steepness of one rising part. */
 		const measure = (leg: Leg) => climbStatistics(dist, smoothed, leg.i0, leg.i1, options.step);
 		const legs = mergeLegs(
 			smoothed,

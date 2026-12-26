@@ -17,6 +17,7 @@ import { describeWorkout } from '../dto';
 export const GetWorkout =
 	(repo: WorkoutRepository, registry: SportRegistry = SPORTS, library?: WorkoutLibrary) =>
 	async (id: ID) => {
+		/** Gives a workout from the library the title that the library page shows. */
 		const titled = async (workout: Workout) => {
 			const index = library && id.startsWith('library:') ? await library.index() : null;
 			const title = index?.ok ? index.value.find((entry) => entry.id === id)?.title : null;

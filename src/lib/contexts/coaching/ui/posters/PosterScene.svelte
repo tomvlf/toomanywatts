@@ -66,6 +66,7 @@
 		}
 		let frame = 0;
 		let began: number | null = null;
+		/** Called for every picture while one poster turns into the next. */
 		const step = (now: number) => {
 			began ??= now;
 			const t = (now - began) / TIME;

@@ -86,6 +86,7 @@ export function memoryChoiceStore(initial: boolean | null = null): CockpitChoice
 	const store = {
 		saved: initial,
 		read: () => ok(store.saved),
+		/** Remembers the choice. */
 		write(on: boolean) {
 			store.saved = on;
 			return ok(undefined);
@@ -107,11 +108,13 @@ export function memoryScreenWake(): ScreenWakeGateway & {
 		held: 0,
 		released: 0,
 		refuse: null as string | null,
+		/** Pretends to keep the screen on. */
 		async hold() {
 			if (wake.refuse) return err(wake.refuse);
 			wake.held++;
 			let done = false;
 			return ok({
+				/** Lets the screen go off again; a second call does nothing. */
 				release() {
 					if (done) return;
 					done = true;
@@ -134,12 +137,14 @@ export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): Ride
 	const store = {
 		rows: new Map<string, RideCheckpoint<Sample, Point>>(),
 		fail: null as string | null,
+		/** Adds seconds to the safety copy. */
 		async append(checkpoint: RideCheckpoint<Sample, Point>) {
 			if (store.fail) return err(store.fail);
 			if (store.rows.has(checkpoint.id)) return err(`Checkpoint ${checkpoint.id} already exists.`);
 			store.rows.set(checkpoint.id, structuredClone(checkpoint));
 			return ok(undefined);
 		},
+		/** The rides that were not finished. */
 		async list() {
 			if (store.fail) return err(store.fail);
 			return ok({
@@ -149,6 +154,7 @@ export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): Ride
 				unreadable: 0
 			});
 		},
+		/** Removes the safety copy of a ride. */
 		async forget(sessionId: string) {
 			if (store.fail) return err(store.fail);
 			for (const row of [...store.rows.values()])
@@ -163,10 +169,12 @@ export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): Ride
 export function memoryLiveRides(): LiveRides & { claims: Set<string> } {
 	const rides = {
 		claims: new Set<string>(),
+		/** Notes that a ride is running; the function it gives back ends that. */
 		claim(sessionId: string) {
 			rides.claims.add(sessionId);
 			return () => void rides.claims.delete(sessionId);
 		},
+		/** The rides that are running now. */
 		async live(): Promise<Result<ReadonlySet<string>>> {
 			return ok(new Set(rides.claims));
 		}
@@ -182,6 +190,7 @@ export function memoryBikeWeightStore(initial: number | null = null): BikeWeight
 	const store = {
 		saved: initial,
 		read: () => ok(store.saved),
+		/** Remembers the weight of the bike. */
 		write(kg: number) {
 			store.saved = kg;
 			return ok(undefined);

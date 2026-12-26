@@ -37,6 +37,7 @@ export function plannedWorkoutReader() {
 /** The titles of many workouts, for a list that only names them. An unknown one is left out. */
 export async function workoutTitles(ids: Iterable<string>): Promise<ReadonlyMap<string, string>> {
 	const app = await application();
+	/** The name of one workout; nothing when it cannot be read. */
 	const read = async (id: string) => {
 		const found = await app.get(id);
 		return found.ok ? ([[id, found.value.name]] as const) : [];

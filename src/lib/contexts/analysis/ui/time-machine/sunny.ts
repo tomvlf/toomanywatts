@@ -49,6 +49,7 @@ export function roadCenter(
 	pulls: readonly number[],
 	u: number
 ): Point[] {
+	/** The place from left to right, from a percentage off the middle. */
 	const x = (by: number) => w * (0.5 + by / 100);
 	const row = (h - from) / pulls.length;
 	return flow([
@@ -127,6 +128,7 @@ export function sunScene(
 	const from = low + 56 * u;
 	const row = (h - from) / pulls.length;
 	const center = roadCenter(w, from, h, pulls, u);
+	/** How wide the road is at a height; it gets narrower further away. */
 	const wide = (y: number) => roadWide(y, from, h, u);
 	return {
 		sun: { cx: w * 0.8, cy: low - 6 * u, r: 38 * u },

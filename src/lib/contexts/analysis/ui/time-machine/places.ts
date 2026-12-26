@@ -121,6 +121,7 @@ function mountain(
 	inside: readonly Shape[]
 ): Layer[] {
 	const { x, top, base, half } = v.mount;
+	/** One side of the mountain, from the top down. */
 	const side = (sign: number) =>
 		Array.from({ length: 41 }, (_, i) => {
 			const d = i / 40;
@@ -185,6 +186,7 @@ type Woods = Readonly<{
 }>;
 /** Trees over the land, bigger towards you, never on the road and never past the edge. */
 function woods(v: Land, { count, from, to, size, make, seed = 1, keep = () => true }: Woods) {
+	/** True when a tree does not stand on the road. */
 	const clear = (t: Tree) =>
 		!v.road.some(
 			([x, y]) =>
@@ -262,6 +264,7 @@ const WORLDS: Readonly<Record<string, World>> = {
 		},
 		fore: (v) => {
 			const wide = Math.max(1, v.w / 480);
+			/** One of two lavender colours, in turn. */
 			const lavender = (i: number) => `ventoux-lavender-${(i % 2) + 1}`;
 			return [
 				hill(v, v.h * 0.985, 34, 120, 0.4, 'ventoux-near'),
@@ -384,6 +387,7 @@ const WORLDS: Readonly<Record<string, World>> = {
 		curved: true,
 		route: (v) => {
 			const { x, top, half } = v.mount;
+			/** A point on the mountain, from shares of its width and height. */
 			const at = (a: number, b: number): Point => [x + a * half, top + b * (v.h * 0.95 - top)];
 			return [
 				[-v.w * 0.04, v.h * 0.955],
@@ -471,6 +475,7 @@ const WORLDS: Readonly<Record<string, World>> = {
 			const far = v.h * 0.46;
 			// Tulips and grass in strips, wider towards you.
 			const strips = [1, 2, 3, 4, 5, 2, 1, 4];
+			/** The height of one strip of the fields; strips get wider closer by. */
 			const top = (i: number) => far + (v.h - far) * (i / 8) ** 1.35;
 			return [
 				{

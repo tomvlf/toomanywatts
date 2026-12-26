@@ -49,6 +49,7 @@ const FADE = 1.7;
 
 /** Where a grid line lies on the plane, also between two lines; the outermost ones lie `FAR`. */
 function lineAt(index: number, count: number, half: number): number {
+	/** Where a grid line lies when all lines are evenly spread. */
 	const place = (i: number) => (2 * half * i) / (count - 1) - half;
 	if (index < 1) return -FAR + (place(1) + FAR) * index;
 	if (index > count - 2) return FAR - (FAR - place(count - 2)) * (count - 1 - index);
@@ -60,6 +61,7 @@ function lineAt(index: number, count: number, half: number): number {
  * corners repeat their neighbours, so contours run straight out from there.
  */
 function heights(points: readonly LandPoint[]) {
+	/** Keeps a line number away from the outer edge. */
 	const inner = (index: number, count: number) => Math.min(count - 2, Math.max(1, index));
 	const grid = new Float64Array(COLUMNS * ROWS);
 	for (let row = 0; row < ROWS; row++)
@@ -94,6 +96,7 @@ export function land(points: readonly LandPoint[]): Land | null {
 	}
 	// Level ground has no bands to tell apart.
 	if (high - low < 1) return { bands: [] };
+	/** The spot on the ground where a column and a row cross. */
 	const at = (column: number, row: number): [number, number] => [
 		lineAt(column, COLUMNS, HALF_WIDTH),
 		lineAt(row, ROWS, HALF_HEIGHT)
@@ -103,6 +106,7 @@ export function land(points: readonly LandPoint[]): Land | null {
 		const edge = low + ((high - low) * level) / LAND_LEVELS;
 		const areas: number[] = [];
 		const lines: number[] = [];
+		/** Adds one flat shape to the list: first its number of corners, then the corners. */
 		const polygon = (corners: readonly (readonly [number, number])[]) => {
 			areas.push(corners.length);
 			for (const [x, y] of corners) areas.push(x, y);
@@ -110,6 +114,7 @@ export function land(points: readonly LandPoint[]): Land | null {
 		for (let row = 0; row < ROWS - 1; row++) {
 			// Cells wholly above the edge merge into one strip per row.
 			let open = -1;
+			/** Ends the row of joined squares and adds it as one shape. */
 			const close = (until: number) => {
 				if (open >= 0)
 					polygon([at(open, row), at(until, row), at(until, row + 1), at(open, row + 1)]);

@@ -80,6 +80,7 @@ export function RideCourse(
 	let lastTick = clock.now();
 	let stopped = false;
 
+	/** The state of the course for the screen. */
 	const snapshot = (): CourseSnapshot => ({
 		source: profile.source,
 		name: profile.name,
@@ -91,6 +92,7 @@ export function RideCourse(
 		done: ride.done,
 		trainer: { sent: trainer.accepted()?.command ?? null, error: trainer.error() }
 	});
+	/** Tells the screen the newest state. */
 	const publish = () => {
 		if (!stopped) notify(snapshot());
 	};
@@ -109,6 +111,7 @@ export function RideCourse(
 			trainer.send(next);
 	}
 
+	/** Takes over a change by the rider and tells the trainer. */
 	function apply(result: Result<CourseRide>): Result<void> {
 		if (!result.ok) return result;
 		ride = result.value;
@@ -119,6 +122,7 @@ export function RideCourse(
 	}
 
 	const controller: CourseController = {
+		/** Called every second: moves on along the course at the rider's speed. */
 		tick(speedKmh) {
 			if (stopped) return;
 			const now = clock.now();
@@ -131,6 +135,7 @@ export function RideCourse(
 		harder: () => apply(changeDifficulty(ride, DIFFICULTY_STEP)),
 		easier: () => apply(changeDifficulty(ride, -DIFFICULTY_STEP)),
 		snapshot,
+		/** Ends the course; nothing is sent after this. */
 		stop() {
 			stopped = true;
 		}

@@ -38,6 +38,7 @@ const withCounts = async (version: string) =>
 /** Remember in local storage that background analysis had nothing left to do. */
 export function analysisSettled(): AnalysisSettled {
 	return {
+		/** True when everything was already worked out with this version and nothing changed since. */
 		async holds(version) {
 			try {
 				const settled = globalThis.localStorage?.getItem(KEY);
@@ -46,6 +47,10 @@ export function analysisSettled(): AnalysisSettled {
 				return false;
 			}
 		},
+		/**
+		 * Starts watching; the function it gives back notes "all done", unless something changed
+		 * meanwhile.
+		 */
 		watch() {
 			const before = writes;
 			return async (version) => {

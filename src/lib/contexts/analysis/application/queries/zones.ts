@@ -45,6 +45,7 @@ export function zonesFor(descriptor: SportDescriptor, thresholds: Thresholds): S
 	const hr = thresholds.hr ?? null;
 	const ftp = unit === 'watts' ? (thresholds.ftp ?? null) : null;
 	const pace = unit === 'pace' ? (thresholds.paceSeconds ?? null) : null;
+	/** Zones with the limit they were worked out from; null when that limit is unknown. */
 	const set = (threshold: number | null, zones: (value: number) => TrainingZone[] | null) => {
 		const derived = threshold === null ? null : zones(threshold);
 		return threshold !== null && derived ? { threshold, zones: derived } : null;

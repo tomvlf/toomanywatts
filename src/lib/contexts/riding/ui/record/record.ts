@@ -133,8 +133,10 @@ export function drawRecord(c: Pen, frame: RecordFrame, paint: RecordPaint): void
 		c.stroke();
 	}
 
+	/** The angle on the disc for a moment in the workout. */
 	const angle = (x: number) => (x / total) * TAU - TAU / 4 - turn;
 	const now = at ?? 0;
+	/** Draws a part of the ring. */
 	const strip = (piece: Piece, from: number, to: number, alpha: number) => {
 		if (to <= from) return;
 		const a = angle(from);
@@ -252,6 +254,7 @@ export function turnDial(
 	const ease = Math.min(1, dt * 5);
 	const goal = labels[feelOf(reading, slack)];
 	const size = dial.size + (sizeFor(value, target, reading.target, slack) - dial.size) * ease;
+	/** Mixes the red, green or blue of the old and the new colour. */
 	const mix = (i: 0 | 1 | 2) => dial.rgb[i] + (goal[i] - dial.rgb[i]) * ease;
 	return { value, target, size, rgb: [mix(0), mix(1), mix(2)] };
 }
@@ -373,6 +376,7 @@ export function roadPieces(altitudes: readonly number[], every: number): Piece[]
 	if (last < 1) return [];
 	const low = altitudes.reduce((a, b) => Math.min(a, b));
 	const high = altitudes.reduce((a, b) => Math.max(a, b));
+	/** The height of the road at a point, as a share of the picture. */
 	const height = (i: number) => 0.14 + 0.82 * ((altitudes[i]! - low) / (high - low || 1));
 	const cut = Math.max(Math.round(100 / every), Math.ceil(last / ROAD_CUTS));
 	const bands: { from: number; to: number; tone: number }[] = [];

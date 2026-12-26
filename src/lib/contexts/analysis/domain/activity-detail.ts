@@ -134,6 +134,7 @@ export function calculationNotes(
 	if (!analysis || analysis.thresholdSource === 'none') return notes;
 	if (analysis.thresholdSource === 'session') {
 		const session: Thresholds = recording.thresholds ?? {};
+		/** A threshold given directly, without a date. */
 		const used = (value: number | undefined): UsedThreshold => ({
 			value: value ?? null,
 			effectiveFrom: null,
@@ -151,6 +152,7 @@ export function calculationNotes(
 	const at = recording.recordedAt ?? Number.POSITIVE_INFINITY;
 	const sport: SportId = sportId(recording.sport);
 	const resolved = resolveThresholds(entries, sport, at);
+	/** The threshold that applied on the day of the activity, and since when. */
 	const from = (field: 'ftp' | 'paceSeconds' | 'hr'): UsedThreshold => {
 		const value = resolved.thresholds[field];
 		if (value === undefined) return unused;

@@ -90,6 +90,7 @@ export function calendarDayToEpoch(day: CalendarDay, timeZone: string): number {
 	if (!validation.ok) throw new Error(validation.error);
 	const [year, month, dayNum] = day.split('-').map(Number);
 	const midnight = Date.UTC(year, month - 1, dayNum, 0, 0, 0);
+	/** How far this time zone is from world time at a moment, in milliseconds. */
 	const offset = (at: number) => getTimeZoneOffsetMs(at, validation.timeZone);
 	// The offset differs on either side of a clock change, so try the one before and after.
 	const starts = [offset(midnight - DAY_MS), offset(midnight + DAY_MS)].map((ms) => midnight - ms);
@@ -105,6 +106,7 @@ export function getTimeZoneOffsetMs(epochMs: number, timeZone: string): number {
 	const validation = validateTimeZone(timeZone);
 	if (!validation.ok) throw new Error(validation.error);
 	const parts = formatter(validation.timeZone).formatToParts(new Date(epochMs));
+	/** One part of the date, such as the hour, as a number. */
 	const get = (type: string) => parseInt(parts.find((p) => p.type === type)!.value, 10);
 	const asUTC = Date.UTC(
 		get('year'),
@@ -136,6 +138,7 @@ export function addDaysToCalendarDay(day: CalendarDay, days: number): CalendarDa
  * Positive when b is after a. The same in every zone, whatever the clocks do.
  */
 export function calendarDayDiff(a: CalendarDay, b: CalendarDay): number {
+	/** The day as a moment in world time, so clock changes do not matter. */
 	const utc = (day: CalendarDay) => {
 		const [year, month, dayNum] = day.split('-').map(Number);
 		return Date.UTC(year, month - 1, dayNum);

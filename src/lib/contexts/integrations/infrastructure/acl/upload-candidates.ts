@@ -21,6 +21,7 @@ export const uploadCandidates = (deps: {
 	/** The sports that can be sent. */
 	sports: readonly string[];
 }): UploadCandidates => ({
+	/** The activities since a moment that could be uploaded; simulated ones are left out. */
 	async list(since: number) {
 		try {
 			const rows = (await deps.recordings.summaries())

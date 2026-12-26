@@ -185,6 +185,7 @@ export function roadFrame(size: RoadSize, season: RoadSeason, at: number): RoadF
 	const { h, w, me, mid, step } = size;
 	const { minutes, current, now, started } = season;
 	const goal = goalPlace(season);
+	/** Where a week lies on the road; this week lies where the bike is. */
 	const place = (index: number) => (index === current ? now : index + 1);
 	const crest = spot(size, goal, at);
 

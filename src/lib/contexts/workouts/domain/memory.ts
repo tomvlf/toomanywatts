@@ -26,9 +26,11 @@ export function memoryLibrary(
 	unavailable: string | null = null
 ): WorkoutLibrary {
 	return {
+		/** The list of workouts. */
 		async index() {
 			return unavailable ? err(unavailable) : ok(entries);
 		},
+		/** One workout. */
 		async get(id) {
 			if (unavailable) return err(unavailable);
 			return ok(workouts.find((workout) => workout.id === id) ?? null);

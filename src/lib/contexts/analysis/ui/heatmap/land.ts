@@ -134,6 +134,7 @@ export function drawLand(
 export function landPlace(view: MapView, size: MapSize) {
 	const scale = view.scale / 700 / 2 ** Math.floor(Math.log2(view.scale / 700));
 	const width = LAND_WIDTH * scale;
+	/** Moves a place to the copy of the world that is in view. */
 	const wrap = (value: number) => (((value % width) + width) % width) - width;
 	return {
 		x: wrap(size.width / 2 - view.x * view.scale),

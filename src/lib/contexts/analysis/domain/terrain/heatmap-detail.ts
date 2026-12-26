@@ -48,6 +48,7 @@ export function piecesIn(
 	/** The part of the world, with its four edges. */
 	box: Readonly<{ west: number; north: number; east: number; south: number }>
 ): number[] {
+	/** The column or row of the piece in which a place lies. */
 	const cell = (v: number) => Math.min(PIECES - 1, Math.max(0, Math.floor(v * PIECES)));
 	const found: { piece: number; away: number }[] = [];
 	const [midX, midY] = [
@@ -97,6 +98,7 @@ export function createDetailPieces(maxPoints = MAX_DETAIL_POINTS) {
 		isFull: () => points >= maxPoints,
 		/** One connected run on the world square; `month` counts from the overview's first. */
 		add(xs: ArrayLike<number>, ys: ArrayLike<number>, month: number, fresh: boolean): void {
+			/** The column or row, kept within the map. */
 			const cell = (v: number) => Math.min(PIECES - 1, Math.max(0, Math.floor(v)));
 			let [ax, ay] = [xs[0] * PIECES, ys[0] * PIECES];
 			let [column, row] = [cell(ax), cell(ay)];

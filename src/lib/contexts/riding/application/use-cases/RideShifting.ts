@@ -100,6 +100,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	let lastTick = clock.now();
 	let stopped = false;
 
+	/** The state of the gears for the screen. */
 	const snapshot = (): ShiftingSnapshot => ({
 		gear,
 		label: gearLabel(gear),
@@ -111,6 +112,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 		bailout,
 		trainer: { sent: trainer.accepted()?.command ?? null, error: trainer.error() }
 	});
+	/** Tells the screen the newest state. */
 	const publish = () => {
 		if (!stopped) notify(snapshot());
 	};
@@ -123,6 +125,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 		if (next !== null) target = next;
 	}
 
+	/** Sends the right resistance when it differs from the last one. */
 	function control(rider = false) {
 		if (trainer.busy() || stopped) return;
 		const next = shiftCommand(target, bailout);
@@ -133,6 +136,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			trainer.send(next);
 	}
 
+	/** Handles a change of gear: new target, straight to the trainer and the screen. */
 	function moved() {
 		retarget();
 		trainer.forgetRefusal();
@@ -141,6 +145,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 	}
 
 	const controller: ShiftingController = {
+		/** Called every second with the newest cadence. */
 		tick(cadenceRpm) {
 			if (stopped) return;
 			const now = clock.now();
@@ -152,6 +157,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			control();
 			publish();
 		},
+		/** Shifts up or down by a number of gears. */
 		shift(by) {
 			if (stopped) return;
 			const result = shift(gear, by);
@@ -159,6 +165,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			limited = result.limited;
 			moved();
 		},
+		/** Goes straight to one gear. */
 		setGear(index) {
 			if (stopped) return ok(undefined);
 			const chosen = checkGear(index);
@@ -169,6 +176,7 @@ export function RideShifting(input: RideShiftingInput): Result<ShiftingControlle
 			return ok(undefined);
 		},
 		snapshot,
+		/** Ends the shifting; nothing is sent after this. */
 		stop() {
 			stopped = true;
 		}

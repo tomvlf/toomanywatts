@@ -155,6 +155,7 @@ export function composeCoaching(bindings: Bindings) {
 		adapt,
 		clock
 	);
+	/** Looks for planned sessions that were not done, in the newest plan. */
 	const inferLatest = () =>
 		coaching.onLatest('Missed-session check failed', {
 			legacy: (planId) => inferMisses(planId)

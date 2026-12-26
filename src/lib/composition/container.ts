@@ -233,6 +233,7 @@ export async function registerContexts(): Promise<Bindings> {
 		bindGeneratePlan(factory) {
 			bindings.generatePlan = factory;
 		},
+		/** Connects the action that removes the plan and starts over. */
 		bindResetCoachingPlan(factory) {
 			bindings.resetCoachingPlan = factory;
 		},

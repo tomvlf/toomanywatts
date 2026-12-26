@@ -44,6 +44,7 @@ export function ruler(series: SheetSeries, width: number, pad: Pad): Ruler {
 	const inner = Math.max(1, width - pad.l - pad.r);
 	const byRoute = series.route !== null;
 	const total = Math.max(1e-6, byRoute ? series.totalKm : series.duration);
+	/** The place from left to right for a time or distance. */
 	const at = (position: number) => pad.l + (position / total) * inner;
 	const steps = byRoute ? KM_STEPS : SECOND_STEPS;
 	const room = Math.max(2, Math.floor(width / LABEL_WIDTH));
@@ -167,6 +168,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, d: ChartDrawing) {
 	ctx.clip();
 	ctx.lineJoin = 'round';
 	const values = series[lane.channel];
+	/** Draws the line between two samples. */
 	const trace = (list: readonly (number | null)[], [from, to]: readonly [number, number]) => {
 		ctx.moveTo(xs[from], y(list[from]!));
 		for (let i = from + 1; i <= to; i++) ctx.lineTo(xs[i], y(list[i]!));

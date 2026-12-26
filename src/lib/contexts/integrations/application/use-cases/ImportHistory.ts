@@ -122,15 +122,18 @@ export const ImportHistory = (deps: {
 		let through: Day | null = null;
 
 		const stuck = previous?.stuck;
+		/** Remembers how far the import has come, so it can go on later. */
 		const save = (at?: string): Result<void> => {
 			state = { ...state, seen: [...seen], stuck: at };
 			return deps.state.write(state);
 		};
+		/** Ends the import and says whether everything is in. */
 		const finish = (stopped: Stop | null): Result<HistoryImport> => {
 			const complete = stopped === null;
 			deps.bus.emit('IntervalsHistoryImported', { imported: totals.imported, through, complete });
 			return ok({ ...totals, reasons, through, complete, stopped });
 		};
+		/** The reason to stop now: the athlete pressed stop or a ride began. Null means go on. */
 		const interrupted = (): Stop | null =>
 			input.signal?.aborted
 				? { why: 'stop', message: 'Stopped. The import continues from here next time.' }
@@ -141,6 +144,7 @@ export const ImportHistory = (deps: {
 						}
 					: null;
 
+		/** Goes through the history one period at a time. */
 		const importWindows = async (): Promise<Result<HistoryImport>> => {
 			for (let window = windowFrom(start, today); window; window = windowFrom(state.next, today)) {
 				const pause = interrupted();
@@ -150,6 +154,7 @@ export const ImportHistory = (deps: {
 				// Oldest first, so a stopped run has imported a contiguous stretch of history.
 				const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
 				let done = 0;
+				/** Tells the screen how far it is. */
 				const report = () =>
 					input.onProgress?.({
 						oldest: window!.oldest,

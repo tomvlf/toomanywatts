@@ -57,6 +57,7 @@ export function describeTotals(totals: Omit<DayTotals, 'day'> | undefined): stri
 export function legend(metric: HeatMetric): { level: HeatLevel; label: string }[] {
 	const [a, b, c] = HEAT_LIMITS[metric];
 	const unit = METRICS[metric].unit;
+	/** Writes the number as time or as a count. */
 	const show = (n: number) => (metric === 'time' ? formatMinutes(n) : String(n));
 	const suffix = unit && metric !== 'time' ? ` ${unit}` : '';
 	return [

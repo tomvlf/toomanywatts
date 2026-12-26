@@ -76,12 +76,14 @@ export function timeline(
 		return { x: [], startAt: 0, bucketSeconds: 1, duration: 0, series, channels: [], laps: [] };
 	}
 	const start = samples[0].at;
+	/** Seconds from the start to sample number `i`. */
 	const elapsed = (i: number) => (samples[i].at - start) / 1000;
 	const duration = elapsed(samples.length - 1) + 1;
 	const bucketSeconds = Math.max(1, Math.ceil(duration / Math.max(1, budget)));
 	const count = Math.ceil(duration / bucketSeconds);
 	const sums = perChannel(() => new Float64Array(count));
 	const counts = perChannel(() => new Uint32Array(count));
+	/** Counts a value in its part of the chart; a missing value is not counted as zero. */
 	const add = (channel: TimelineChannel, bucket: number, value: number | null | undefined) => {
 		if (value === null || value === undefined || !Number.isFinite(value)) return;
 		sums[channel][bucket] += value;
@@ -182,6 +184,7 @@ export function rangeSummary(
 	to: number
 ): RangeSummary {
 	const start = samples[0]?.at ?? 0;
+	/** The first sample at or after a second. */
 	const index = (seconds: number) => {
 		// First sample at or after the given second: binary search, samples are time-ordered.
 		let low = 0;

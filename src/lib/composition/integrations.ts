@@ -118,6 +118,7 @@ let intervalsSyncStarted = false;
 export function startIntervalsSync() {
 	if (intervalsSyncStarted || typeof globalThis.addEventListener !== 'function') return;
 	intervalsSyncStarted = true;
+	/** Syncs in the background; a failure is noted, never shown as a crash. */
 	const quietly = (force = false) =>
 		void syncIntervals(force).catch((error: unknown) =>
 			backgroundFailure(`Cannot sync with Intervals.icu: ${String(error)}`)

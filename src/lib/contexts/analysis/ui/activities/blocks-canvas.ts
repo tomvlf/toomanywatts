@@ -26,6 +26,7 @@ export function blend(from: readonly Drawn[], to: readonly Block[], t: number): 
 		const old = before.get(block.id);
 		if (!old) return { ...block, alpha: fade };
 		before.delete(block.id);
+		/** A size on its way from the old block to the new one. */
 		const mix = (key: 'left' | 'width' | 'bottom' | 'height') =>
 			old[key] + (block[key] - old[key]) * part;
 		return {

@@ -18,6 +18,7 @@ const stores = ['analysis.heatmap', 'analysis.heatmapLines'] as const;
  */
 export function oldHeatmaps(): Pick<HeatmapOverviewRepository, 'clear'> {
 	return {
+		/** Empties the stores of the previous heatmap. */
 		async clear() {
 			try {
 				// Looked at first: they are nearly always empty, and a write waits for its turn.

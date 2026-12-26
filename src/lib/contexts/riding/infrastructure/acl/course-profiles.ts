@@ -20,6 +20,7 @@ export type CourseQueries = Readonly<{
 /** Translate Outdoor's route profile and Analysis' climb profile into riding's course. */
 export function courseProfiles(queries: CourseQueries): CourseProfiles {
 	return {
+		/** Reads the height profile of a course. */
 		async load(source): Promise<Result<CourseProfile>> {
 			if (source.kind === 'route') {
 				const route = await queries.route(source.id);

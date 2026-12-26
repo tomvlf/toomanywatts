@@ -19,6 +19,7 @@ export function memoryBasemapStore(
 			return saved;
 		},
 		read: () => (failure ? err(failure) : ok(saved)),
+		/** Remembers the choice. */
 		write(choice) {
 			if (failure) return err(failure);
 			saved = choice;
@@ -34,6 +35,7 @@ export function memoryTileCache(
 ): TileCache & { readonly tiles: readonly string[] } {
 	return {
 		tiles,
+		/** Counts as cleared; there is nothing real to remove. */
 		async clear() {
 			if (failure) return err(failure);
 			tiles.length = 0;
@@ -53,6 +55,7 @@ export function memoryColorSchemeStore(
 			return saved;
 		},
 		read: () => (failure ? err(failure) : ok(saved)),
+		/** Remembers the choice. */
 		write(choice) {
 			if (failure) return err(failure);
 			saved = choice;

@@ -51,6 +51,7 @@ export const wholeMinutes = (minutes: number): number => Math.round(minutes);
 
 /** A week's dates as "12–18 Feb", in UTC like the plan calendar. */
 export function weekRange(week: Pick<PlanPreviewWeek, 'startDate' | 'endDate'>): string {
+	/** Writes a date as a day and month. */
 	const day = (date: string) => formatDate(date, 'day');
 	const [startDay, startMonth] = day(week.startDate).split(' ');
 	const end = day(week.endDate);

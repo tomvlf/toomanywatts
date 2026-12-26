@@ -88,6 +88,7 @@ export function memoryPersistRequestLog(initial: PersistRequest | null = null): 
 	let last = initial;
 	return {
 		read: () => ok(last),
+		/** Remembers the answer. */
 		write(request) {
 			last = { ...request };
 			return ok(undefined);

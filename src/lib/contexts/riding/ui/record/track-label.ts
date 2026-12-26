@@ -86,6 +86,7 @@ export function drawTrackLabel(c: LabelPen, o: TrackLabelOptions): void {
 	const center = o.position ?? o.path.at(-1) ?? null;
 	if (!center) return;
 	const cos = Math.cos((center.lat * Math.PI) / 180);
+	/** From a place on earth to pixels around the rider. */
 	const project = (p: LatLng) => ({
 		x: half + (p.lng - center.lng) * M_PER_DEG * cos * o.pxPerM,
 		y: half - (p.lat - center.lat) * M_PER_DEG * o.pxPerM

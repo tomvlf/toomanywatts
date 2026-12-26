@@ -38,6 +38,7 @@ export function flowWires(here: Box, incoming: Side, outgoing: Side): Wire[] {
 			trunk(incoming.column, here, incoming.nodes),
 			trunk(here, outgoing.column, outgoing.nodes)
 		];
+	/** The lines between the cards of one side and the middle. */
 	const curves = (side: Side, into: boolean) =>
 		side.nodes.map(({ box, on }, index): Wire => {
 			const card = { x: into ? box.right : box.left, y: middle(box) };

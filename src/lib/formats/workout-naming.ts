@@ -128,6 +128,7 @@ export function describeWorkout(
 		sweetspot: 84
 	};
 	const base = item.sport === 'run' ? 82 : 76;
+	/** The efforts at or above a percentage, with the rest after each. */
 	const find = (floor: number) => {
 		const efforts: { s: number; parts: FlatStep[]; rest: number }[] = [];
 		let open: { s: number; parts: FlatStep[]; rest: number } | null = null;
@@ -145,8 +146,10 @@ export function describeWorkout(
 		if (open) efforts.push(open);
 		return efforts;
 	};
+	/** The total seconds of these efforts. */
 	const sum = (list: { s: number }[]) => list.reduce((all, e) => all + e.s, 0);
 	let efforts = find(base);
+	/** True when an effort goes up and down, instead of staying level. */
 	const wavy = (e: { parts: FlatStep[] }) => {
 		if (e.parts.length < 4) return false;
 		let turns = 0;
@@ -202,6 +205,7 @@ export function describeWorkout(
 	sets.sort((a, b) => b.time - a.time);
 	const top = sets[0];
 	const lengths = sets.map((set) => set.s);
+	/** Names an effort by its length. */
 	const shape = (s: number): WorkoutShape =>
 		s >= 480 ? 'long' : s >= 170 ? 'mid' : s > 60 ? 'short' : 'burst';
 	if (top.time < hard * 0.55 && sets.length > 2) {

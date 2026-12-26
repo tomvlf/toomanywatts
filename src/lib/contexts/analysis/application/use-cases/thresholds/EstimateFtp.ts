@@ -119,6 +119,7 @@ export function EstimateFtpHistory(deps: Deps) {
 		}
 		for (const effort of input.efforts ?? []) efforts.set(effort.recordingId, effort);
 		const registry = deps.registry ?? SPORTS;
+		/** True when a sport is measured in watts; only then can there be an FTP. */
 		const watts = (sport: SportId) => {
 			const found = getSport(sport, registry);
 			return found.ok && found.value.unit === 'watts';

@@ -54,6 +54,7 @@ export const ListCatalog =
 				(maxDuration === undefined || item.minutes <= maxDuration)
 		);
 		if (targetTss !== undefined) {
+			/** How far the training load is from the wished load; unknown loads come last. */
 			const distance = (tss: number | null) =>
 				tss === null ? Number.POSITIVE_INFINITY : Math.abs(tss - targetTss);
 			items.sort(

@@ -21,9 +21,11 @@ const browserStorage = (): Storage | undefined => globalThis.localStorage;
 export function localBikeWeightStore(
 	storage: () => Storage | undefined = browserStorage
 ): BikeWeightStore {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`The bike setting is unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads the weight of the bike in kilograms; null when unknown. */
 		read() {
 			try {
 				const local = storage();
@@ -35,6 +37,7 @@ export function localBikeWeightStore(
 				return unavailable(cause);
 			}
 		},
+		/** Stores the weight of the bike. */
 		write(kg) {
 			try {
 				const local = storage();

@@ -22,6 +22,7 @@ type ChatRows = Readonly<{
 
 /** The chats in the shared database: part of a backup, and gone after an erase. */
 export function chatRepository(store: ChatRows): ChatRepository {
+	/** Runs one storage action and turns an error into words that name the action. */
 	const attempt = async <T>(what: string, run: () => Promise<T>): Promise<Result<T>> => {
 		try {
 			return ok(await run());

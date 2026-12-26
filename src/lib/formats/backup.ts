@@ -93,6 +93,7 @@ export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	const parts: Uint8Array[] = [];
 	const gzip = new Gzip({ mtime: 0 }, (part) => parts.push(part));
 	let decoded = 0;
+	/** Adds bytes to the packed file and stops when it gets too large. */
 	const push = (bytes: Uint8Array, last = false) => {
 		decoded += bytes.length;
 		if (decoded > decodedLimit)
@@ -102,6 +103,7 @@ export function gzipBackup(exportedAt: string, decodedLimit: number) {
 	const document = new BackupDocument({ exportedAt, device: 'browser' }, push);
 	return {
 		add: (store: string, rows: Iterable<string>) => document.add(store, rows),
+		/** Closes the file with its checksum and gives all bytes. */
 		end(): Uint8Array<ArrayBuffer> {
 			push(strToU8(`,"checksum":"${document.end()}"}`), true);
 			const bytes = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));

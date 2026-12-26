@@ -183,6 +183,7 @@ export function zwoToSwf(xml: string, parse: XmlParse = xmlParse): Result<ZwoCon
 	}
 	if (!root || root.tagName !== 'workout_file') return err('Invalid ZWO document.');
 	const children = elements(root);
+	/** The part with this name, only when there is exactly one. */
 	const single = (name: string) => {
 		const found = children.filter((child) => child.tagName === name);
 		return found.length === 1 ? found[0] : null;
@@ -210,6 +211,7 @@ export function zwoToSwf(xml: string, parse: XmlParse = xmlParse): Result<ZwoCon
 	while (first < blocks.length - 1 && blocks[first].tagName === 'Warmup') first++;
 	let last = blocks.length;
 	while (last > first + 1 && blocks[last - 1].tagName === 'Cooldown') last--;
+	/** A section of the workout; left out when it is empty. */
 	const section = (phase: 'warmup' | 'main' | 'cooldown', content: SwfItem[]): SwfItem[] =>
 		content.length ? [{ type: 'section', phase, content }] : [];
 	const workout: SwfWorkout = {

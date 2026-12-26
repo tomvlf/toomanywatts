@@ -82,8 +82,10 @@ const phases: Record<RunStep['phase'], string> = {
  * Percent targets become watts with the FTP the ride used, as the cockpit resolved them.
  */
 export function targetLabel(from: RunTarget, to: RunTarget, ftp: number | null = null): string {
+	/** The goal in watts, worked out from a percentage of FTP when needed. */
 	const watts = (t: RunTarget) =>
 		t.watts ?? (t.percent !== null && ftp ? (t.percent * ftp) / 100 : null);
+	/** One value, or two with a dash when they differ. */
 	const pair = (a: number | null, b: number | null, show: (v: number) => string) =>
 		a === null
 			? null

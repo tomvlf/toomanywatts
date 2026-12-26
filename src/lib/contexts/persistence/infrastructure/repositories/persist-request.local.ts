@@ -21,9 +21,11 @@ const browserStorage = (): Storage | undefined => globalThis.localStorage;
 export function localPersistRequestLog(
 	storage: () => Storage | undefined = browserStorage
 ): PersistRequestLog {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`Storage settings are unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads whether the browser was already asked to keep the data. */
 		read() {
 			try {
 				const local = storage();
@@ -47,6 +49,7 @@ export function localPersistRequestLog(
 				return unavailable(cause);
 			}
 		},
+		/** Stores that it was asked. */
 		write(request) {
 			try {
 				const local = storage();

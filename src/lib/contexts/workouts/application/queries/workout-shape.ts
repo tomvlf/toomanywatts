@@ -21,6 +21,7 @@ export function shapeOf(
 		.filter((value): value is number => value !== null && Number.isFinite(value) && value > 0);
 	// A faster pace is a smaller number.
 	const hardest = profile.axis === 'pace' ? Math.min(...values) : Math.max(...values);
+	/** The height of a step; null when the step has no goal. */
 	const share = (percent: number | null, value: number | null) => {
 		if (percent !== null) return Math.max(FLOOR, percent);
 		if (value === null || !(value > 0)) return null;

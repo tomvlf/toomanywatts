@@ -346,6 +346,7 @@ export async function beginActivity(
 	// Every failed start releases what it acquired, the background-analysis hold included.
 	/** The last failure said to the page; a recovered GPS error lifts only its own note. */
 	let lastSaid = '';
+	/** Shows a message and remembers it. */
 	const say = (message: string) => {
 		lastSaid = message;
 		report(message);
@@ -359,6 +360,7 @@ export async function beginActivity(
 		return err(`Cannot start: ${String(error)}`);
 	}
 
+	/** Gets everything ready for a ride: storage, devices and screen. */
 	async function startCockpit(): Promise<Result<Cockpit>> {
 		// Install the save/review subscribers even if the cockpit was the first route opened.
 		const app = await application();
@@ -418,6 +420,7 @@ export async function beginActivity(
 		};
 		// A hidden page may be killed without warning: write what is new while it still runs.
 		const page = globalThis.document;
+		/** Stores the ride when the app goes to the background, because the phone may close it. */
 		const onHidden = () => {
 			if (page?.visibilityState === 'hidden') void checkpoints.flush();
 		};
@@ -542,6 +545,7 @@ export async function beginActivity(
 			workout: WorkoutRecord | undefined;
 			course: Readonly<{ source: CourseSource; name: string }> | undefined;
 		} | null = null;
+		/** Goes on after a pause, GPS first. */
 		const proceed = async (): Promise<Result<void>> => {
 			if (!paused) return ok(undefined);
 			if (tracking && held) {

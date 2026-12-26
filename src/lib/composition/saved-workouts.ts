@@ -48,6 +48,7 @@ export function savedWorkouts(
 			throw error;
 		}));
 
+	/** Runs one change to the saved list and turns a storage error into words. */
 	const change = async (edit: () => Promise<void>): Promise<Result<void>> => {
 		try {
 			await ready();
@@ -57,6 +58,7 @@ export function savedWorkouts(
 			return err(`This browser did not store the change: ${String(error)}`);
 		}
 	};
+	/** The ids of the saved workouts. */
 	const read = async (): Promise<Result<string[]>> => {
 		try {
 			await ready();

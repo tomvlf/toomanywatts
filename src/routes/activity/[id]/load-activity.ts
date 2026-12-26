@@ -90,6 +90,9 @@ function collector() {
 	const problems: string[] = [];
 	return {
 		problems,
+		/**
+		 * Gives the value, or notes the problem and gives null, so the rest of the page still shows.
+		 */
 		take<T>(result: Result<T>, what: string): T | null {
 			if (result.ok) return result.value;
 			problems.push(`${what}: ${result.error}`);
@@ -182,6 +185,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		}
 	}
 
+	/** The averages of these parts; nothing is asked when there are none. */
 	const average = async (spans: readonly TimeSpan[]): Promise<RangeSummary[]> =>
 		spans.length ? (take(await streams.ranges(spans), 'Couldn’t compute the averages') ?? []) : [];
 	let lapStats: readonly (LapStats | null)[] | null = null;

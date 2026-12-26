@@ -99,6 +99,7 @@ export function rideSessionRepository(activity?: {
  */
 export function rideSessionReader(): RideSessionReader {
 	return {
+		/** The ride that belongs to an activity; null when there is none. */
 		async forRecording(recordingId) {
 			try {
 				const row = await withTrainingDB((db) =>
@@ -110,6 +111,7 @@ export function rideSessionReader(): RideSessionReader {
 				return storageError('Reading a ride session', error);
 			}
 		},
+		/** All rides of one workout. */
 		async withWorkout(workoutId) {
 			try {
 				const rows = await withTrainingDB((db) =>
@@ -122,6 +124,7 @@ export function rideSessionReader(): RideSessionReader {
 				return storageError('Reading the rides of a workout', error);
 			}
 		},
+		/** Which ride belongs to which workout, read without loading the rides. */
 		async workoutSessions() {
 			try {
 				// Read only the index keys, not the full rows (they hold per-second steps).

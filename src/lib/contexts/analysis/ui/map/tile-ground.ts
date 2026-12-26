@@ -82,6 +82,7 @@ export function tileGround(
 		queued ||= requestAnimationFrame(paint);
 	});
 
+	/** Draws the loaded map pictures. */
 	function paint() {
 		queued = 0;
 		if (!sheet) return;
@@ -115,6 +116,7 @@ export function tileGround(
 		},
 		/** Where the canvas belongs for this view, or null before the first tiles. */
 		place: (view: MapView, size: MapSize) => painted && sheetPlace(painted, view, size),
+		/** Stops loading, because the map closed. */
 		close() {
 			cancelAnimationFrame(queued);
 			store.close();

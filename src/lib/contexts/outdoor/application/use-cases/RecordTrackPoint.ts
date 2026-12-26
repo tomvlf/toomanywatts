@@ -42,6 +42,7 @@ export const RecordTrackPoint = (deps: {
 	let position: GeoFix | null = null;
 	let rollup: SegmentRollup = { distance: 0, elevationGain: 0, movingTime: 0 };
 
+	/** Hands over the points gathered so far; null when there are none. */
 	async function flush(): Promise<Result<TrackBatch | null>> {
 		if (!pending.length) return ok(null);
 		// Take the batch out synchronously so later fixes cannot join it mid-flight.
@@ -82,6 +83,7 @@ export const RecordTrackPoint = (deps: {
 	}
 
 	return {
+		/** Takes in one GPS point. */
 		async record(fix) {
 			fixes += 1;
 			position = fix;
@@ -93,18 +95,22 @@ export const RecordTrackPoint = (deps: {
 			return pending.length >= cap ? flush() : ok(null);
 		},
 		flush,
+		/** Ends this piece of the track, for example at a pause. */
 		closeSegment() {
 			restart = true;
 			if (!current.length) return;
 			closed.push({ points: current });
 			current = [];
 		},
+		/** The pieces of the track so far. */
 		segments() {
 			return current.length ? [...closed, { points: current }] : [...closed];
 		},
+		/** All points of the track so far. */
 		points() {
 			return current;
 		},
+		/** What the ride screen shows: place, distance and state. */
 		live(): LiveTrack {
 			return { fixes, dropped, paused, position, rollup };
 		}

@@ -77,12 +77,14 @@ export const StartOutdoorTracking =
 		// fixes of the session would never reach a cockpit's sample buffer.
 		const recorder: typeof baseRecorder = {
 			...baseRecorder,
+			/** Hands over the gathered points and passes them on to be saved. */
 			async flush() {
 				const batch = await baseRecorder.flush();
 				if (batch.ok && batch.value) input.onBatch?.(batch.value.points);
 				return batch;
 			}
 		};
+		/** Tells the screen the newest state. */
 		const publish = () => input.onChange?.(recorder.live());
 		/** Whether any fix arrived; after one, a refusal no longer ends the session. */
 		let located = false;

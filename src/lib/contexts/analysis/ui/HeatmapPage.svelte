@@ -179,6 +179,7 @@
 			street = streetDetail({
 				pieces,
 				read: (piece) => app.getHeatmapDetail(id, piece),
+				/** Hands a loaded piece of detail to the drawing. */
 				give(detail) {
 					renderer?.setDetail(detail);
 					details++;

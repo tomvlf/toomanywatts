@@ -14,6 +14,7 @@ export type StepRole = Readonly<{ kind: StepKind; interval: number | null }>;
 /** A step's effort as one number, to tell work from recovery: watts or a share of FTP. */
 const effort = (step: RunStep | null | undefined): number | null => {
 	if (!step) return null;
+	/** The middle of a range, or the value itself when there is only one. */
 	const middle = (from: number | null, to: number | null) =>
 		from === null ? null : (from + (to ?? from)) / 2;
 	return middle(step.from.watts, step.to.watts) ?? middle(step.from.percent, step.to.percent);

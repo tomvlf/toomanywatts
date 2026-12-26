@@ -63,6 +63,7 @@ export type SeasonStart = Readonly<{
 function followedShare(plan: Plan, { sport, evidence }: SportProfile): number {
 	const through = evidence!.asOf!;
 	const from = addDays(through, 1 - WINDOW_DAYS);
+	/** The sessions of a week in this sport. */
 	const own = (week: PlanWeek | undefined) =>
 		(week?.sessions ?? []).filter((session) => sportId(session.sport) === sport);
 	const asked = plan.weeks

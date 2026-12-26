@@ -146,7 +146,9 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
  * `.fit.gz` entries inside the outdoor context's codec worker, so the main thread never decodes.
  */
 export function parseFit(bytes: Uint8Array): Result<ParsedActivity>;
+/** The same, for a file that is read piece by piece. */
 export function parseFit(input: ReadableStream<Uint8Array>): Promise<Result<ParsedActivity>>;
+/** Picks the right way to read: a whole file at once, or piece by piece. */
 export function parseFit(
 	input: Uint8Array | ReadableStream<Uint8Array>
 ): Result<ParsedActivity> | Promise<Result<ParsedActivity>> {

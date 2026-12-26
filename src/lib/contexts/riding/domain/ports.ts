@@ -134,6 +134,7 @@ export interface CourseProfiles {
 /** In-memory CourseProfiles for use-case tests: unknown sources are refused, never invented. */
 export function memoryCourseProfiles(profiles: readonly CourseProfile[]): CourseProfiles {
 	return {
+		/** The height profile of a course the test prepared. */
 		async load(source) {
 			const found = profiles.find(
 				(profile) => profile.source.kind === source.kind && profile.source.id === source.id

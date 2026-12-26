@@ -126,6 +126,7 @@ export function applyAthleteChange(
 ): Result<AthleteChangeResult> {
 	const all = plan.weeks.flatMap((week) => week.sessions);
 	const found = all.find((item) => item.id === change.sessionId);
+	/** Builds the answer: the new sessions, what changed, and how to undo it. */
 	const finish = (
 		sessions: readonly PlannedSession[],
 		changedSessionIds: readonly ID[],
@@ -143,6 +144,7 @@ export function applyAthleteChange(
 			undo
 		});
 	};
+	/** Why a day cannot be used, in words; null when it can. */
 	const invalidDay = (date: string) =>
 		dateTimestamp(date) === null
 			? 'That is not a valid day.'
@@ -181,6 +183,7 @@ export function applyAthleteChange(
 
 	if (!found) return err('That workout is no longer in your plan.');
 	const session = found;
+	/** The list with this one session replaced. */
 	const replace = (next: PlannedSession) => all.map((item) => (item === session ? next : item));
 	if (session.date < today) return err('That day is over.');
 

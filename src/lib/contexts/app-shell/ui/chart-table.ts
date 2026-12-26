@@ -33,6 +33,7 @@ export function chartRows(data: ChartColumns): ChartRow[] {
 
 /** Stable sort with missing values last in either direction, so `--` never leads. */
 export function sortChartRows(rows: readonly ChartRow[], sort: ChartSort): ChartRow[] {
+	/** The value to sort a row by. */
 	const pick = (row: ChartRow) => (sort.column < 0 ? row.x : (row.values[sort.column] ?? null));
 	return [...rows].sort((a, b) => {
 		const x = pick(a);

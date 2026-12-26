@@ -67,6 +67,7 @@ export const bikeValue = row((kg: number) => `${kg} kg`);
 
 /** The one app state worth a glance: an update that waits, else whether it works offline. */
 export function appValue(rows: readonly AppStatusRow[] | null): string {
+	/** The current value of one row; null when it is unknown. */
 	const value = (id: AppStatusRow['id']) => rows?.find((found) => found.id === id)?.value ?? null;
 	if (value('update') === 'Ready to apply') return 'Update ready';
 	const offline = value('offline');

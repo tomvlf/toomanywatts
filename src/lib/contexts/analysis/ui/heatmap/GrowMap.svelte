@@ -215,6 +215,7 @@
 		if (jump || !view || matchMedia('(prefers-reduced-motion: reduce)').matches) return look(to);
 		const from = view;
 		const start = performance.now();
+		/** Called for every picture while the map plays. */
 		const step = (now: number) => {
 			const t = Math.min(1, Math.max(0, (now - start) / FLIGHT_MS));
 			look(between(from, to, 1 - (1 - t) ** 3));

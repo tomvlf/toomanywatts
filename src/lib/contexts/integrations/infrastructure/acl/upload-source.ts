@@ -26,6 +26,7 @@ export const uploadSourceReader = (deps: {
 	/** Their GPS tracks. */
 	tracks: Pick<TrackRepository, 'get'>;
 }): UploadSourceReader => ({
+	/** Everything needed to make the file for one activity. */
 	async get(activityId: ID) {
 		try {
 			const recording = await deps.recordings.get(activityId);

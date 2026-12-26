@@ -79,6 +79,7 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let decodeStart: number | null = null;
 		let saveStart = 0;
+		/** Shows the newest progress now. */
 		const flush = () => {
 			clearTimeout(timer);
 			timer = undefined;
@@ -88,6 +89,7 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 			shownAt = pendingAt;
 			pending = null;
 		};
+		/** Takes in progress, but redraws only now and then so a slow phone keeps up. */
 		const report = (next: PhaseProgress) => {
 			pending = next;
 			pendingAt = performance.now();

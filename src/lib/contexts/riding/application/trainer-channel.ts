@@ -43,6 +43,7 @@ export function trainerChannel<C>(
 	/** Commands sent that the trainer has not answered yet. */
 	let inFlight = 0;
 
+	/** Sends one command to the trainer and notes how it went. */
 	async function dispatch(command: C) {
 		inFlight++;
 		const at = clock.now();
@@ -70,6 +71,7 @@ export function trainerChannel<C>(
 		failedAt: () => failedAt,
 		error: () => error,
 		send: (command) => void dispatch(command),
+		/** Lets the next command go out at once, even right after a refusal. */
 		forgetRefusal() {
 			failedAt = null;
 		}

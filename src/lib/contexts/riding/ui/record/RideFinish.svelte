@@ -106,6 +106,7 @@ The screen after a ride: how it went, and save or throw away.
 
 	/** The mean watts a step prescribes, from its watts or from its share of FTP. */
 	function askedWatts(from: RunStep['from'], to: RunStep['to']): number | null {
+		/** The goal in watts, worked out from a percentage of FTP when needed. */
 		const watts = (target: RunStep['from']) =>
 			target.watts ??
 			(target.percent !== null && session.ftp && !pace

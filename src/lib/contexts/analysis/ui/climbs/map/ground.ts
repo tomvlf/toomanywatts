@@ -53,6 +53,7 @@ export function groundPainter({ land, rivers }: AtlasGround) {
 	): void => {
 		const { x, y, scale } = view;
 		const [halfX, halfY] = [size.width / 2 / scale, size.height / 2 / scale];
+		/** True when any part of a shape is in view. */
 		const seen = (shape: Shape) =>
 			shape.west < x + halfX &&
 			shape.east > x - halfX &&

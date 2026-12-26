@@ -92,7 +92,9 @@
 		const maxElevation = range ? Math.ceil(range[1] / 10) * 10 : 100;
 		const elevationSpan = Math.max(1, maxElevation - minElevation);
 		const distanceSpan = Math.max(1, profile.toM - profile.fromM);
+		/** The place from left to right for a distance. */
 		const x = (metres: number) => left + ((metres - profile.fromM) / distanceSpan) * plotWidth;
+		/** The place from top to bottom for a height. */
 		const y = (elevation: number) =>
 			top + ((maxElevation - elevation) / elevationSpan) * plotHeight;
 

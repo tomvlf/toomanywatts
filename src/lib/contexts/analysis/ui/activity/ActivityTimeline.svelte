@@ -142,6 +142,7 @@
 			context.fillText(`${max.toFixed(meta.digits)} ${meta.unit}`, 2, top + 12);
 			context.fillText(`${min.toFixed(meta.digits)}`, 2, top + panelHeight - 2);
 
+			/** Draws one line; it stops where a value is missing. */
 			const stroke = (data: readonly (number | null)[], color: string, dashed: boolean) => {
 				context.beginPath();
 				let drawing = false;

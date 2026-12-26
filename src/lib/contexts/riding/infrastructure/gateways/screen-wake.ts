@@ -26,6 +26,7 @@ export function browserScreenWake(
 	page: () => Page | undefined = () => globalThis.document
 ): ScreenWakeGateway {
 	return {
+		/** Keeps the screen on until it is released. */
 		async hold(report) {
 			const api = wakeLock();
 			const doc = page();
@@ -37,6 +38,7 @@ export function browserScreenWake(
 				return err(`Cannot keep the screen on: ${reason(cause)}`);
 			}
 			let released = false;
+			/** Asks again when the app comes back into view, because the browser lets go in between. */
 			const reacquire = async () => {
 				if (released || doc.visibilityState !== 'visible' || !sentinel.released) return;
 				try {
@@ -48,9 +50,11 @@ export function browserScreenWake(
 					report(`Cannot keep the screen on: ${reason(cause)}`);
 				}
 			};
+			/** Called when the app goes out of view or comes back. */
 			const onVisibility = () => void reacquire();
 			doc.addEventListener('visibilitychange', onVisibility);
 			return ok({
+				/** Lets the screen go off again. */
 				release() {
 					if (released) return;
 					released = true;

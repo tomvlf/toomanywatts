@@ -70,6 +70,9 @@ export const advisor = loadOnce<AdvisorApp>(() =>
 					const preview = await app.previewRevision(command);
 					if (!preview.ok) return preview;
 					const { sessions, overridden } = preview.value;
+					/**
+					 * The few facts about a session that the chat may show: date, weekday, kind and minutes.
+					 */
 					const facts = ({ date, session }: (typeof sessions)[number]['from']) => ({
 						date,
 						weekday: weekdayOf(date),

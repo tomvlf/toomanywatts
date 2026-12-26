@@ -11,6 +11,7 @@ import type { WorkoutTitleReader } from '../../domain/ports';
 export const workoutTitleReader = (
 	readCatalog: () => Promise<Result<readonly WorkoutCatalogItemDto[]>>
 ): WorkoutTitleReader => ({
+	/** The names of the workouts. */
 	async list() {
 		const result = await readCatalog();
 		return result.ok

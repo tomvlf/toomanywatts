@@ -37,6 +37,7 @@ export function nearestWorkouts(
 	limit = NEAREST_LIMIT
 ): readonly NearestWorkout[] {
 	const seen = new Set<string>();
+	/** How many minutes a workout differs from the wished length. */
 	const away = (minutes: number) =>
 		wish.minutes === undefined ? 0 : Math.abs(minutes - wish.minutes);
 	return items

@@ -36,6 +36,7 @@ export function cssChannels(color: string): readonly [number, number, number] {
 	// Canvas normalises any opaque CSS color to a six-digit hex.
 	probe.fillStyle = color;
 	const hex = String(probe.fillStyle);
+	/** One of the three colour parts, 0 to 255. */
 	const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16) || 0;
 	return [channel(1), channel(3), channel(5)];
 }

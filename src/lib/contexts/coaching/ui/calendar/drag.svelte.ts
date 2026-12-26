@@ -81,10 +81,12 @@ export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 		const blockScroll = (event: TouchEvent) => {
 			if (drag?.live) event.preventDefault();
 		};
+		/** Escape puts the session back. */
 		const escape = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') end(false);
 		};
 
+		/** Picks the session up; a copy follows the finger. */
 		const begin = () => {
 			if (!drag) return;
 			drag.live = true;
@@ -106,6 +108,7 @@ export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 			follow(drag.x, drag.y);
 		};
 
+		/** Lets go; `drop` says whether the session moves to the new day. */
 		function end(drop: boolean) {
 			const current = drag;
 			if (!current) return;
@@ -129,6 +132,7 @@ export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 			if (drop && current.over?.dataset.day) handlers.onDrop(current.id, current.over.dataset.day);
 		}
 
+		/** Called when a finger or mouse button goes down on a session. */
 		const down = (event: PointerEvent) => {
 			if (drag || event.button) return;
 			// A glide transition owns the input while it runs; a drag started now would
@@ -158,6 +162,7 @@ export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 			if (drag.touch) drag.timer = setTimeout(() => begin(), HOLD_MS);
 		};
 
+		/** Called while the finger or mouse moves. */
 		const move = (event: PointerEvent) => {
 			if (!drag || event.pointerId !== drag.pointerId) return;
 			const far = Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > PULL_PX;
@@ -173,18 +178,22 @@ export function dragBars(handlers: DragHandlers): Attachment<HTMLDivElement> {
 			if (drag?.live) follow(event.clientX, event.clientY);
 		};
 
+		/** Called when it is let go: the session is dropped. */
 		const up = (event: PointerEvent) => {
 			if (drag && event.pointerId === drag.pointerId) end(true);
 		};
+		/** Called when the browser takes over, for example to scroll: nothing moves. */
 		const cancel = (event: PointerEvent) => {
 			if (drag && event.pointerId === drag.pointerId) end(false);
 		};
+		/** Swallows the click that comes right after a drag. */
 		const click = (event: MouseEvent) => {
 			if (!swallow) return;
 			swallow = false;
 			event.stopPropagation();
 			event.preventDefault();
 		};
+		/** Keeps the browser's menu closed during a drag. */
 		const menu = (event: Event) => {
 			if (drag) event.preventDefault();
 		};

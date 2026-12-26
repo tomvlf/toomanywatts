@@ -66,6 +66,7 @@ export function draftDrawing(
 	registry: SportRegistry = SPORTS
 ): WorkoutDrawing {
 	const sport = registry[sportId];
+	/** Works out what these steps look like for this athlete. */
 	const sample = (steps: readonly WorkoutStep[]) =>
 		sampleWorkoutProfile({ id: 'draft', name: 'Draft', sport: sportId, steps }, sport, { ftp });
 	const ready = drafts.map(draftStep).filter((step) => sample([step]).ok);

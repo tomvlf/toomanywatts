@@ -135,6 +135,7 @@ export function heartRateStress(
 	range: HeartRange
 ): number | null {
 	if (!reserveFits(threshold, range)) return null;
+	/** How heavily one heart rate counts; high heart rates count much more. */
 	const weight = (hr: number) => {
 		const share = (hr - range.resting) / (range.max - range.resting);
 		const reserve = Math.min(1, Math.max(0, share));

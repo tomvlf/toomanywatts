@@ -67,7 +67,9 @@ of separate elements.
 		);
 		const [minY, maxY] = extent(measured) ?? [0, 1];
 		const ySpan = Math.max(1, maxY - minY);
+		/** The place from left to right for a value. */
 		const x = (value: number) => left + ((value - minX) / xSpan) * plotWidth;
+		/** The place from top to bottom for a value. */
 		const y = (value: number) => top + ((maxY - value) / ySpan) * plotHeight;
 
 		context.strokeStyle = c.grid;

@@ -170,6 +170,7 @@ export function reconcileJobs(
  */
 export function runOrder(pending: readonly AnalysisJob[], sources: AnalysisSources): AnalysisJob[] {
 	const rank = new Map(sources.terrain.map((id, index) => [id, index]));
+	/** The place of a job in the queue: activity numbers first, then the tracks in their order. */
 	const position = (job: AnalysisJob) =>
 		job.kind === 'performance'
 			? -2

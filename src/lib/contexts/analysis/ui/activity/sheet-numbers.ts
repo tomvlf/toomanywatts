@@ -96,6 +96,7 @@ export function numberGroups(
 	const { recording, notes } = detail;
 	const pace = detail.sport?.unit === 'pace';
 	const summary = recording.summary;
+	/** Writes a speed, or a pace for a run. */
 	const speed = (value: number | null | undefined) => text(show('speed', value, pace));
 	const power = measured?.avgPower ?? summary?.avgPower ?? null;
 	const groups: NumberGroup[] = [
@@ -212,6 +213,7 @@ export function powerZoneBars(bands: PowerBands, ftp: number | null): ZoneBar[] 
 	const seconds = bands.bands.map(({ minutes }) => minutes * 60);
 	const size = shares(seconds);
 	return bands.bands.map((band, i) => {
+		/** The first watt of a zone. */
 		const from = (limit: number) => (ftp === null ? limit + 1 : firstWatt(limit, ftp));
 		const low = band.fromPercent === null ? null : from(band.fromPercent);
 		const high = band.toPercent === null ? null : from(band.toPercent) - 1;

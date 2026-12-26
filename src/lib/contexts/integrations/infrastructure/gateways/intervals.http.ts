@@ -118,12 +118,14 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		return body.ok ? parse(body.value) : body;
 	}
 	return {
+		/** Asks which account belongs to the key. */
 		async athlete(key) {
 			const response = await request(deps, key, '/athlete/0');
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseAthlete(body.value) : body;
 		},
+		/** Uploads one activity file. */
 		async upload(connection, file) {
 			const form = new FormData();
 			form.append(
@@ -146,6 +148,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			const body = await json(response.value);
 			return body.ok ? parseUploadReceipt(response.value.status, body.value) : body;
 		},
+		/** Asks for the activities in a period. */
 		async activities(connection, oldest, newest) {
 			const query = new URLSearchParams({
 				oldest,
@@ -161,6 +164,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			const body = await json(response.value);
 			return body.ok ? parseActivities(body.value) : body;
 		},
+		/** Asks for the planned workouts in a period. */
 		async plannedWorkouts(connection, oldest, newest) {
 			const query = new URLSearchParams({
 				oldest,
@@ -171,14 +175,17 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			return readJson(connection, `/events?${query}`, parsePlannedWorkouts);
 		},
 		rideFtp: (connection) => readJson(connection, '/sport-settings', parseRideFtp),
+		/** Asks for the newest weight in a period. */
 		latestWeight(connection, oldest, newest) {
 			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
 			return readJson(connection, `/wellness?${query}`, parseLatestWeight);
 		},
+		/** Asks for all weights in a period. */
 		weights(connection, oldest, newest) {
 			const query = new URLSearchParams({ oldest, newest, fields: 'id,weight' });
 			return readJson(connection, `/wellness?${query}`, parseWeights);
 		},
+		/** Asks for the morning measurements in a period. */
 		wellness(connection, oldest, newest) {
 			const query = new URLSearchParams({
 				oldest,
@@ -187,6 +194,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			});
 			return readJson(connection, `/wellness?${query}`, parseWellness);
 		},
+		/** Downloads the original file of one activity. */
 		async fitFile(connection, activityId) {
 			const response = await request(
 				deps,

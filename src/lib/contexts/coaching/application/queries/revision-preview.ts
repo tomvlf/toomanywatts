@@ -67,10 +67,12 @@ export const PreviewRevision =
 
 		const first = plan.weeks[0]!.startDate;
 		const last = plan.weeks.at(-1)!.endDate;
+		/** Lays the weeks of a plan out as a calendar. */
 		const lay = (weeks: typeof plan.weeks) =>
 			buildPlanCalendar({ ...plan, weeks }, done.value, first, last, today.value);
 		const before = lay(plan.weeks);
 		const after = lay(changed.value.weeks);
+		/** Finds the day on which a session stands. */
 		const place = (weeks: readonly PlanCalendarWeek[], id: ID) => {
 			for (const day of weeks.flatMap((week) => week.days)) {
 				const session = day.sessions.find((item) => item.id === id);

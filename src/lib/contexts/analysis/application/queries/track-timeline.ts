@@ -136,6 +136,7 @@ function grades(
 	const profile = resampleProfile(measured, total);
 	if (!profile.ok) return none;
 	const grid = profile.value;
+	/** The step of the height profile nearest to a distance in metres. */
 	const index = (metres: number) =>
 		Math.min(grid.length - 1, Math.max(0, Math.round(metres / PROFILE_STEP_M)));
 	return line.x.map((start, bucket) => {

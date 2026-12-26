@@ -101,6 +101,7 @@ export const readGoalHistory =
 				const descriptor = getSport(sport, registry);
 				if (!descriptor.ok) return descriptor;
 
+				/** How the training load of this activity was worked out. */
 				const method = (recording: RecordingSummary): LoadStrategy =>
 					recording.loadMethod ?? (descriptor.value.load === 'powerTSS' ? 'powerTSS' : 'none');
 

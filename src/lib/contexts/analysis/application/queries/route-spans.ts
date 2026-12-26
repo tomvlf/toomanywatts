@@ -70,6 +70,7 @@ export function placeClimbs(
 	climbs: readonly RideClimbDto[]
 ): PlacedClimb[] {
 	const fixes = flattenTrack(track);
+	/** How many seconds after the start a GPS point was recorded; null when it is unknown. */
 	const second = (index: number) => {
 		const fix = fixes[index];
 		return fix ? (fix.at - line.startAt) / 1000 : null;

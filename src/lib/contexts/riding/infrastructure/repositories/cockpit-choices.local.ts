@@ -24,9 +24,11 @@ export function localCockpitChoiceStore(
 	key: string,
 	storage: () => Storage | undefined = browserStorage
 ): CockpitChoiceStore {
+	/** The error when the browser's storage cannot be used. */
 	const unavailable = (cause: unknown) =>
 		err(`Cockpit settings are unavailable on this device: ${String(cause)}`);
 	return {
+		/** Reads the choice. */
 		read() {
 			try {
 				const local = storage();
@@ -37,6 +39,7 @@ export function localCockpitChoiceStore(
 				return unavailable(cause);
 			}
 		},
+		/** Stores the choice. */
 		write(on) {
 			try {
 				const local = storage();

@@ -30,6 +30,7 @@ export async function register(bus: EventBus, updates: UpdateListener) {
 		if (!sw) throw Error('Service workers unavailable.');
 		// Set only by this tab's own request, and dropped when the update refuses.
 		let applying = false;
+		/** Offers the new version; it starts only after the athlete agrees. */
 		const offer = (worker: ServiceWorker) =>
 			updates.waiting(() => {
 				applying = true;

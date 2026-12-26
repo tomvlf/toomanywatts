@@ -102,6 +102,7 @@ export const RefreshPlanEvidence =
 		if (!read.ok) return err(`Cannot read training history: ${read.error}`);
 
 		const changes: string[] = [];
+		/** The newest numbers about earlier training; notes what changed. */
 		const refresh = (stored: PlanningEvidence): PlanningEvidence => {
 			const current = planningEvidenceFor(read.value, sportId(stored.sport), method(stored));
 			if (!current || same(stored, current)) return stored;

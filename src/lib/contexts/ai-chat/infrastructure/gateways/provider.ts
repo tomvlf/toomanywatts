@@ -19,6 +19,7 @@ export type ProviderDeps = MistralDeps & Readonly<{ riding: RideInProgress; stor
  */
 export function providerGateway(deps: ProviderDeps): ToolGateway {
 	return {
+		/** Passes the chat to the chosen AI service, piece by piece. */
 		async *stream(messages, tools, signal) {
 			if (deps.riding()) {
 				yield err('AI is unavailable during a ride.');

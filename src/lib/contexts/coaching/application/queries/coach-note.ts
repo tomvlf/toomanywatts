@@ -99,6 +99,7 @@ export function coachNote(input: {
 }): CoachNote | null {
 	const { state, sport, launchError, held, daysSinceLast, hasAny, warnings, checksFailed } = input;
 	const checkin = input.checkin ?? null;
+	/** A note shown as a warning. */
 	const warn = (text: string): CoachNote => ({ tone: 'warn', text });
 
 	// 1. Launch or save failed.

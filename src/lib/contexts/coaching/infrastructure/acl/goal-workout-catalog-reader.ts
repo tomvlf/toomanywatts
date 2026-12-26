@@ -18,6 +18,7 @@ type ReadWorkoutCatalog = () => Promise<Result<readonly WorkoutCatalogItemDto[]>
  * cannot safely treat their intensity as easy or hard. Query failures remain explicit.
  */
 export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalWorkoutCatalog => ({
+	/** The workouts that a goal plan can choose from. */
 	async list() {
 		const result = await readCatalog();
 		if (!result.ok) return err(`Workouts could not read the catalog: ${result.error}`);

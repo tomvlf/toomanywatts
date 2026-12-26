@@ -200,12 +200,15 @@ export function fakeStravaImporter(
 export function memoryTrackRepository(initial: readonly Track[] = []): TrackRepository {
 	let tracks = [...initial];
 	return {
+		/** All tracks. */
 		async list() {
 			return [...tracks];
 		},
+		/** One track. */
 		async get(id) {
 			return tracks.find((track) => track.id === id);
 		},
+		/** Stores a track. */
 		async save(track) {
 			tracks = [...tracks.filter((item) => item.id !== track.id), track];
 			return ok(undefined);
@@ -217,12 +220,15 @@ export function memoryTrackRepository(initial: readonly Track[] = []): TrackRepo
 export function memoryRouteRepository(initial: readonly Route[] = []): RouteRepository {
 	let routes = [...initial];
 	return {
+		/** All routes. */
 		async list() {
 			return [...routes];
 		},
+		/** One route. */
 		async get(id) {
 			return routes.find((route) => route.id === id);
 		},
+		/** Stores a route. */
 		async save(route) {
 			routes = [...routes.filter((item) => item.id !== route.id), route];
 			return ok(undefined);
@@ -242,20 +248,25 @@ export function fakeLocationGateway(script: { locate?: Result<LatLng> } = {}): L
 } {
 	let listener: ((fix: FixResult) => void) | undefined;
 	return {
+		/** The place the test prepared, or an error. */
 		async locate() {
 			return script.locate ?? err('No scripted position.');
 		},
+		/** Starts passing on places. */
 		start(onFix) {
 			if (listener) return err('Location is already running.');
 			listener = onFix;
 			return ok(undefined);
 		},
+		/** Stops passing on places. */
 		stop() {
 			listener = undefined;
 		},
+		/** Pretends that the GPS found this place. */
 		send(fix) {
 			listener?.(fix);
 		},
+		/** True while places are passed on. */
 		running() {
 			return listener !== undefined;
 		}
@@ -270,6 +281,7 @@ export function fakeTrackProcessor(): TrackProcessor {
 	const processBatch = tracker();
 	let segment = segmentRollup();
 	return {
+		/** Works the points out right here, instead of in a background worker. */
 		async process(request) {
 			const result = processBatch(request);
 			if (!result.ok) return result;

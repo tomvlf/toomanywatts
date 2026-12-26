@@ -26,6 +26,7 @@ export function rideCheckpointStore(
 	open = openTrainingDB
 ): RideCheckpointStore<Observation, TrackPoint> {
 	return {
+		/** Adds the newest seconds of a ride, so a crash loses little. */
 		async append(checkpoint) {
 			try {
 				await withStorageWrite(() =>
@@ -36,6 +37,7 @@ export function rideCheckpointStore(
 				return storageError('Keeping a recovery copy of the ride', error);
 			}
 		},
+		/** The rides that were not finished. */
 		async list() {
 			try {
 				const rows: unknown[] = await withTrainingDB((db) => db.getAll('riding.checkpoints'), open);
@@ -45,6 +47,7 @@ export function rideCheckpointStore(
 				return storageError('Reading unsaved rides', error);
 			}
 		},
+		/** Removes the safety copy, once the ride is saved. */
 		async forget(sessionId) {
 			try {
 				await withStorageWrite(() =>

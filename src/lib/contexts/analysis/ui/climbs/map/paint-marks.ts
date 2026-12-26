@@ -88,6 +88,7 @@ export function marksPainter(
 		const at = onScreen(view, size);
 		const marks = placeMarks(climbs, view, size, chosen);
 
+		/** Follows the road of one climb. */
 		const trace = ({ climb: { road } }: Mark) => {
 			let [px, py] = [at.x(road[0]), at.y(road[1])];
 			pen.moveTo(px, py);
@@ -99,6 +100,7 @@ export function marksPainter(
 				[px, py] = [x, y];
 			}
 		};
+		/** Draws a group of roads in one colour, with a light edge. */
 		const roads = (list: readonly Mark[], color: string, width: number, halo: number) => {
 			if (!list.length) return;
 			pen.beginPath();
@@ -111,7 +113,9 @@ export function marksPainter(
 			pen.stroke();
 		};
 		const drawn = marks.filter(({ road, climb }) => road && climb.id !== chosen);
+		/** True when the athlete has ridden this climb. */
 		const isRidden = ({ climb }: Mark) => climb.rides > 0;
+		/** Draws the mark at the top of one climb. */
 		const put = ({ climb, full, x, y }: Mark) => {
 			const picked = climb.id === chosen;
 			const kind = isRidden({ climb } as Mark)
@@ -151,6 +155,7 @@ export function marksPainter(
 			if (width === undefined) widths.set(key, (width = pen.measureText(text).width));
 			return width;
 		}, size);
+		/** Writes a name next to a mark, if there is room. */
 		const word = (text: string, x: number, y: number, gap: number, ink: string) => {
 			const label = room.beside(text, x, y, gap, edge);
 			if (!label) return;

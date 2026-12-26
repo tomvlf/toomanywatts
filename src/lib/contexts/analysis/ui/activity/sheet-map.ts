@@ -138,6 +138,7 @@ export function placeClear(
 	corner: Readonly<{ width: number; height: number }>
 ): Placement {
 	const placement = placeRoute(plane, width, height, pad);
+	/** True when a label at this point would lie under the buttons in the corner. */
 	const under = (point: Point | null | undefined, right: number, above: number) => {
 		if (!point) return false;
 		const [x, y] = toScreen(placement, point);
@@ -305,6 +306,7 @@ export function drawRoute(ctx: CanvasRenderingContext2D, d: RouteDrawing) {
 		stroke(0, last, ROUTE_WIDTH + 3.5, colors.casing);
 		stroke(0, last, ROUTE_WIDTH);
 	}
+	/** Draws a dot with a light edge. */
 	const dot = ([x, y]: Point, radius: number) => {
 		for (const [size, fill] of [
 			[radius + 2.5, colors.casing],

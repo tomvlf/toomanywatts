@@ -42,9 +42,11 @@ export async function buildHeatmapOverviewInWorker(input: {
 				resolve(err(event.message || 'The heatmap worker failed.'));
 			};
 			worker.onmessageerror = () => resolve(err('The heatmap worker returned unreadable data.'));
+			/** Sends a message to the worker. */
 			const send = (message: HeatmapOverviewRequest) => worker.postMessage(message);
 			let batch: { month: number | null; segments: readonly string[] }[] = [];
 			let fixes = 0;
+			/** Sends the tracks gathered so far. */
 			const flush = () => {
 				if (batch.length) send({ kind: 'overview-add', tracks: batch });
 				batch = [];

@@ -38,10 +38,12 @@ export function planCalendar(plan: Framed, at: number): Result<PlanCalendar> {
 			: { ok: true as const, timeZone: 'UTC' };
 	if (!zone.ok) return err(zone.error);
 	const { timeZone } = zone;
+	/** The calendar day of a moment, in the time zone of the plan. */
 	const dayOf = (time: number) =>
 		timeZone === 'UTC'
 			? new Date(time).toISOString().slice(0, 10)
 			: epochToCalendarDay(time, timeZone);
+	/** The moment at which a day starts. */
 	const startOf = (day: string) =>
 		timeZone === 'UTC' ? Date.parse(`${day}T00:00:00Z`) : calendarDayToEpoch(day, timeZone);
 	return ok({ today: dayOf(at), dayOf, startOf });

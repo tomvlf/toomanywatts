@@ -44,6 +44,7 @@ export function FindActivitiesOnRoad(deps: {
 	/** Searches the lines. */
 	search: RoadSearchPort;
 }) {
+	/** Hands all tracks to the search, once; later questions use what it already holds. */
 	const hand = async (): Promise<Result<void>> => {
 		const started = deps.search.start();
 		if (!started.ok) return started;
@@ -61,6 +62,7 @@ export function FindActivitiesOnRoad(deps: {
 		}
 		return deps.search.add(batch);
 	};
+	/** The activities that passed the tapped spot. */
 	const find = async (
 		sport: SportId,
 		spot: RoadSpot

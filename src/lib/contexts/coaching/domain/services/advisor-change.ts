@@ -76,6 +76,7 @@ export function applyAdvisorChanges(
 	let weeks = plan.weeks;
 	const changed = new Set<ID>();
 	const lines: string[] = [];
+	/** Finds a session in the plan. */
 	const find = (id: ID) => weeks.flatMap((week) => week.sessions).find((item) => item.id === id);
 	/** Replace one session and rebuild the totals of its week. */
 	const put = (next: PlannedSession) => {

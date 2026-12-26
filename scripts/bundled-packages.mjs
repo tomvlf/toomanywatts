@@ -45,6 +45,9 @@ export function bundledPackages() {
 	return {
 		name: 'tmw:bundled-packages',
 		apply: 'build',
+		/**
+		 * Called by the build when the files are ready: notes which outside packages ended up in them.
+		 */
 		generateBundle(_, bundle) {
 			if (this.environment?.config.consumer === 'server') return;
 			for (const chunk of Object.values(bundle)) {

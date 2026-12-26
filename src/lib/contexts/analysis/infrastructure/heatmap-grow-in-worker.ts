@@ -29,6 +29,7 @@ export function openHeatmapGrowInWorker(): Result<GrowRenderer> {
 	const waiting = new Map<number, (picture: Result<ImageBitmap>) => void>();
 	let nextId = 0;
 	let ended: Result<never> | null = null;
+	/** Stops the worker and answers every open question with the reason. */
 	const end = (reason: string) => {
 		if (ended) return;
 		ended = err(reason);
@@ -45,20 +46,24 @@ export function openHeatmapGrowInWorker(): Result<GrowRenderer> {
 		end(event.message || 'The map worker failed.');
 	};
 	worker.onmessageerror = () => end('The map worker returned unreadable data.');
+	/** Sends a message to the worker. */
 	const send = (message: GrowRequest, transfer: Transferable[] = []) =>
 		worker.postMessage(message, transfer);
 	return ok({
+		/** Hands over the roads and their colours; the data moves instead of being copied. */
 		setRoads(roads, colours) {
 			const { coords, starts, fresh, ends, pieces } = roads;
 			if (ended) return;
 			const drawn = { coords, starts, fresh, ends, pieces };
 			send({ kind: 'roads', roads: drawn, colours }, growTransfers(roads));
 		},
+		/** Hands over a detailed piece of the map. */
 		setDetail({ piece, coords, starts, fresh, ends }) {
 			if (ended) return;
 			const detail = { piece, coords, starts, fresh, ends };
 			send({ kind: 'detail', detail }, detailTransfers(detail));
 		},
+		/** Asks for one picture. */
 		draw(frame) {
 			if (ended) return Promise.resolve(ended);
 			const id = nextId++;

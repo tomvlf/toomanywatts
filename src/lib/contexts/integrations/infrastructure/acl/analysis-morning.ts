@@ -19,6 +19,7 @@ export const analysisMorningReadings = (deps: {
 	record: (inputs: readonly MorningReadingInput[]) => Promise<Result<string[]>>;
 }): MorningReadings => ({
 	newestDay: () => deps.newestDay(),
+	/** Hands the morning measurements to the analysis part of the app. */
 	async record(days) {
 		const saved = await deps.record(
 			days.map((day) => ({

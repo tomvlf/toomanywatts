@@ -103,12 +103,14 @@ export function RunWorkout(
 	/** Leaving ERG is pending until the trainer accepts a resistance command. */
 	let handoff = false;
 
+	/** The state of the workout for the screen. */
 	const snapshot = (): WorkoutSnapshot => ({
 		view: view(run),
 		bailout,
 		trainer: { sent: trainer.accepted()?.command ?? null, error: trainer.error() },
 		log: run.log
 	});
+	/** Tells the screen the newest state. */
 	const publish = () => {
 		if (!stopped) notify(snapshot());
 	};
@@ -141,6 +143,7 @@ export function RunWorkout(
 		// A tap during an in-flight command is picked up by the next tick.
 	}
 
+	/** Takes over a change by the rider and tells the trainer. */
 	function apply(result: Result<WorkoutRun>): Result<void> {
 		if (!result.ok) return result;
 		run = result.value;
@@ -152,6 +155,7 @@ export function RunWorkout(
 	}
 
 	const controller: WorkoutController = {
+		/** Called every second: moves the workout on. */
 		tick(cadence) {
 			if (stopped) return;
 			const now = clock.now();
@@ -167,6 +171,7 @@ export function RunWorkout(
 		extend: () => apply(extend(run)),
 		bias: (delta) => apply(changeBias(run, delta)),
 		pause: (paused) => apply(ok(setPaused(run, paused))),
+		/** Switches ERG on or off; with ERG the trainer holds the power itself. */
 		erg(on) {
 			const result = setErg(run, on);
 			if (!result.ok) return result;
@@ -192,6 +197,7 @@ export function RunWorkout(
 		targetWatts: () => (run.done ? null : view(run).target.watts),
 		stepIndex: () => (run.done ? null : run.index),
 		record: (targetWatts, steps) => recordOf(run, targetWatts, steps),
+		/** Ends the workout; nothing is sent after this. */
 		stop() {
 			stopped = true;
 		}
