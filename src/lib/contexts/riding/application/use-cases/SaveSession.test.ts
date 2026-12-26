@@ -201,3 +201,15 @@ it('refuses a course outdoors, beside a workout, or without an ID', async () => 
 	).toEqual(err('A course cannot run beside a workout.'));
 	expect(emitted).not.toHaveBeenCalled();
 });
+
+it('keeps the part of a course that was ridden, and refuses one that ends before it starts', async () => {
+	const repository = new MemoryRideSessionRepository();
+	const save = SaveSession(repository, new EventBus());
+	const course = { kind: 'route' as const, id: 'r1', part: { fromM: 12_000, toM: 34_000 } };
+	const ride: SaveSessionInput = { id: 'ride-4', recordingId: 'rec-4', mode: 'indoor', course };
+	expect(await save(ride)).toEqual(ok(undefined));
+	expect(await repository.forRecording('rec-4')).toMatchObject({ value: { course } });
+	expect(await save({ ...ride, course: { ...course, part: { fromM: 5, toM: 5 } } })).toEqual(
+		err('A part of a course needs a start before its end.')
+	);
+});

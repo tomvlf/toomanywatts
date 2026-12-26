@@ -16,6 +16,7 @@ import type {
 	GoalAvailableDay,
 	GoalPlannedSession,
 	GoalRequirements,
+	GoalRoute,
 	GenerateGoalPlanInput,
 	AppliedRule
 } from '../../domain/goal-model';
@@ -100,6 +101,8 @@ export type GoalPlanFormInput = Readonly<{
 	goalName: string;
 	/** The kind of goal. */
 	templateId: string;
+	/** The athlete's own road; its numbers are then used and `templateId` is not looked up. */
+	route?: GoalRoute;
 	/** What the goal asks. */
 	goal: GoalRequirements;
 	/** The first day of the plan. */
@@ -261,7 +264,15 @@ export function GenerateGoalPlan(deps: {
 					{
 						id: 'goal-template-match',
 						explanation: `Template '${input.template.name}' v${input.template.version} applied.`
-					}
+					},
+					...(input.route
+						? [
+								{
+									id: 'goal-route',
+									explanation: `The route takes about ${Math.round(input.route.estimatedMinutes)} minutes; the training was read from the approved goals around that time.`
+								}
+							]
+						: [])
 				]
 			);
 

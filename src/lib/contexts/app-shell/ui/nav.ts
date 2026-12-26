@@ -11,6 +11,7 @@ export const PAGES = {
 	chat: { href: '/chat', label: 'Chat' },
 	train: { href: '/player', label: 'Train' },
 	library: { href: '/library', label: 'Library' },
+	routes: { href: '/routes', label: 'Routes' },
 	activities: { href: '/activities', label: 'Activities' },
 	climbs: { href: '/climbs', label: 'Climbs' },
 	heatmap: { href: '/heatmap', label: 'Heatmap' },
@@ -28,11 +29,11 @@ export type PageId = keyof typeof PAGES;
  */
 export type NavGroup = Readonly<{ pages: readonly PageId[]; side: readonly PageId[] }>;
 
-/** The five tabs in order. Train has no switch: its button opens a sheet with both its pages. */
+/** The five tabs in order. Train has no switch: its button opens a sheet with all its pages. */
 export const NAV_GROUPS = [
 	{ pages: ['home'], side: [] },
 	{ pages: ['coach', 'calendar'], side: ['chat'] },
-	{ pages: ['train', 'library'], side: [] },
+	{ pages: ['train', 'library', 'routes'], side: [] },
 	{ pages: ['activities', 'climbs', 'heatmap'], side: [] },
 	{ pages: ['athlete', 'timeMachine'], side: ['settings'] }
 ] as const satisfies readonly NavGroup[];

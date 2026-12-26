@@ -23,6 +23,7 @@ export const PAGE_TITLES: Readonly<Record<string, string>> = {
 	'/named-climbs/[id]': 'Named climb',
 	'/player': 'Train',
 	'/privacy': 'Privacy',
+	'/routes': 'Routes',
 	'/settings': 'Settings',
 	'/time-machine': 'Time machine',
 	'/tracks/[id]': 'GPS track',

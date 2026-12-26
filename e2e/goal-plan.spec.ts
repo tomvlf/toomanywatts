@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
+import { addGpx, HILLY } from './gpx';
 
 /** Read the saved plans and audits straight from IndexedDB. */
 async function readState(page: Page) {
@@ -324,4 +325,73 @@ test('rechecks a goal-directed plan through the wellness trigger without legacy 
 				e.appliedRules?.some((r) => r.id.startsWith('guardrail-'))
 		)
 	).toBe(false);
+});
+
+test('makes a route of your own the goal, and keeps planning for it after the route is gone', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.addInitScript(noon);
+	await page.goto('/routes');
+	await addGpx(page, HILLY);
+	await page.getByRole('button', { name: 'Make it my goal' }).click();
+	await expect(page).toHaveURL(/\/coach$/);
+
+	// Nobody can say how long a road takes without these two, so nothing is estimated before.
+	const ask = page.getByRole('dialog', { name: 'What do you weigh, and what is your FTP?' });
+	await ask.getByLabel('Weight, kg').fill('75');
+	await ask.getByLabel('FTP, W').fill('220');
+	await ask.getByRole('button', { name: 'Next' }).click();
+	await expect(page.getByRole('heading', { name: 'When is it?' })).toBeFocused();
+	const scene = page.locator('.setup .head');
+	await expect(scene).toContainText('Kemmel loop');
+	await expect(scene).toContainText(/20 km, (299|300) m up/);
+	await expect(scene).toContainText(/about \d+ (h|min)/);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+	await page.getByRole('button', { name: /18 March 2027/ }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Biggest week' })).toBeVisible();
+	await page.getByRole('button', { name: 'Create plan' }).click();
+	await expect.poll(async () => (await readState(page)).plans.length).toBe(1);
+	const [plan] = (await readState(page)).plans;
+	expect(plan).toMatchObject({
+		goalTemplateId: 'gpx-route',
+		goal: { name: 'Kemmel loop' },
+		goalRoute: {
+			name: 'Kemmel loop',
+			// Shorter than the lightest approved goal, so it asks what that goal asks.
+			required: { weeklyMinutes: 180, longestSessionMinutes: 120, intensityMinutes: 36 }
+		}
+	});
+	// Where the road lies stays with the route itself.
+	expect(JSON.stringify(plan)).not.toMatch(/"(lat|lng|lon|points|segments)"/);
+
+	await page.goto('/routes');
+	await page.getByRole('button', { name: 'More for Kemmel loop' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('No routes');
+
+	await page.goto('/coach');
+	await page.getByRole('button', { name: /^Your plan/ }).click();
+	await page.getByRole('button', { name: 'Change goal or days' }).click();
+	await expect(scene).toContainText(/20 km, (299|300) m up/);
+	await expect(page.getByRole('button', { name: 'Change plan' })).toBeEnabled();
+});
+
+test('offers your routes on their own poster', async ({ page }) => {
+	await page.addInitScript(noon);
+	await page.goto('/coach');
+	await page.getByRole('button', { name: /^Your route/ }).click();
+	const sheet = page.getByRole('dialog', { name: 'Your routes' });
+	await expect(sheet.getByRole('list')).toHaveCount(0);
+	await addGpx(page, HILLY);
+	const ask = page.getByRole('dialog', { name: 'What do you weigh, and what is your FTP?' });
+	await expect(ask).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	// Closed without an answer: no goal is chosen, and the route is in the list next time.
+	await expect(page.getByRole('heading', { name: 'When is it?' })).toBeHidden();
+	await page.getByRole('button', { name: /^Your route/ }).click();
+	await expect(sheet.getByRole('button', { name: /^Kemmel loop/ })).toBeVisible();
 });

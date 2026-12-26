@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { flushSync, tick, untrack } from 'svelte';
+	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { addDaysToCalendarDay, epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -9,10 +9,13 @@
 		type GeneratePlanInput,
 		type GoalPlanFormInput,
 		type GoalPlanPreview,
+		type GoalRoute,
 		type GoalTemplate,
+		type MissingForRoute,
 		type PlanDto,
 		type PlanningEvidence,
-		type PlanPreviewDto
+		type PlanPreviewDto,
+		type RouteEstimate
 	} from '../application/dto';
 	import { planningEvidenceFor } from '../application/queries/planning-history';
 	import { setupSeason } from '../application/queries/setup-season';
@@ -22,7 +25,8 @@
 	import PlanOptions from './PlanOptions.svelte';
 	import SeasonDetails from './SeasonDetails.svelte';
 	import WeekPicker from './WeekPicker.svelte';
-	import { formatDate, hours } from '$lib/shared-kernel/format';
+	import { formatDate, formatKm, formatNumber, hours } from '$lib/shared-kernel/format';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import { planSportOptions } from './plan-sports';
 	import PosterScene from './posters/PosterScene.svelte';
 	import PosterTile from './posters/PosterTile.svelte';
@@ -43,6 +47,10 @@
 		createGoal,
 		previewGoal,
 		goalTemplates,
+		estimateRoute,
+		saveRider,
+		routes,
+		route = null,
 		history = null,
 		current = null,
 		suggested = []
@@ -57,6 +65,14 @@
 		previewGoal: (input: GoalPlanFormInput) => Promise<Result<GoalPlanPreview>>;
 		/** Owner-approved goal templates; each one has a poster. */
 		goalTemplates: readonly GoalTemplate[];
+		/** How long one of the athlete's own routes takes them, and what it asks. */
+		estimateRoute: (id: string) => Promise<Result<RouteEstimate>>;
+		/** Save the FTP or weight that an estimate still needs, from today on. */
+		saveRider: (field: MissingForRoute, value: number) => Promise<Result<unknown>>;
+		/** The list of the athlete's routes, from the page: it belongs to another part of the app. */
+		routes: Snippet<[{ chosen: string | null; busy: boolean; pick: (id: string) => void }]>;
+		/** The route another page asked to make a goal of. */
+		route?: string | null;
 		/** Every sport's saved history for this page; composition re-reads it when generating. */
 		history?: readonly PlanningEvidence[] | null;
 		/** Set to change a saved plan: the setup starts from it and the new plan replaces it. */
@@ -91,7 +107,7 @@
 			? undefined
 			: saved.planningMode === 'goal-directed'
 				? posterFor(goals, saved.goalTemplateId ?? '')
-				: goals.find((item) => !item.template)
+				: goals.find((item) => item.id === 'fitness')
 	);
 
 	/** The unique name of the chosen goal; null before the first choice. */
@@ -100,8 +116,14 @@
 	const goal = $derived(goals.find((item) => item.id === goalId) ?? null);
 	/** Whether the athlete wants a good time. */
 	let fast = $state(!!saved && savedPoster?.faster?.id === saved.goalTemplateId);
-	/** What the chosen event asks; empty for training without an event. */
-	const template = $derived(goal && ((fast && goal.faster) || goal.template));
+	/** Whether the goal is a road of the athlete's own. */
+	const ownRoad = $derived(goal?.id === 'gpx-route');
+	/** That road, as it was estimated last; a saved plan starts with its frozen copy. */
+	let road = $state.raw<GoalRoute | null>(saved?.goalRoute ?? null);
+	/** The planner's name for the chosen event and its sport; empty for training without an event. */
+	const template = $derived<Pick<GoalTemplate, 'id' | 'sport'> | null | undefined>(
+		ownRoad ? { id: 'gpx-route', sport: 'ride' } : goal && ((fast && goal.faster) || goal.template)
+	);
 
 	// An event is planned in the athlete's local calendar, a plan without one in the season
 	// planner's UTC calendar. A change starts tomorrow, so today's session, done or not, stays
@@ -118,7 +140,7 @@
 	/** The name the athlete gave the goal. */
 	let name = $state(saved?.goal.name ?? '');
 	/** The name that is saved. */
-	const planName = $derived(name.trim() || (goal?.name ?? ''));
+	const planName = $derived(name.trim() || (ownRoad && road?.name) || (goal?.name ?? ''));
 
 	/** The training days that are already known. */
 	const known = untrack(() => (saved?.availability.length ? saved.availability : suggested));
@@ -189,6 +211,7 @@
 
 	/** What is still missing or wrong in the answers, in the words the athlete sees. */
 	const missing = $derived.by(() => {
+		if (ownRoad && !road) return 'Pick a route.';
 		if (!date) return 'Pick a date.';
 		if (date <= start) return 'The goal date must be after the start date.';
 		if (!days.length) return 'Pick a training day.';
@@ -217,6 +240,7 @@
 	const eventRequest = (goalName: string): GoalPlanFormInput => ({
 		goalName,
 		templateId: template!.id,
+		...(ownRoad && road && { route: road }),
 		goal: { sport: template!.sport },
 		startDate: start,
 		goalDate: date,
@@ -400,8 +424,99 @@
 		void transition.finished.finally(() => (morphing = null));
 	}
 
-	/** Chooses a goal and opens the next question. */
-	function choose(item: PosterGoal) {
+	/** Whether the sheet with the athlete's routes is open. */
+	let choosing = $state(false);
+	/** The route that is being estimated; null when none is. */
+	let estimating = $state<string | null>(null);
+	/** Why a route cannot be the goal, in words. */
+	let routeError = $state('');
+	/** What the athlete has to enter before a route can be estimated. */
+	let lacks = $state.raw<RouteEstimate['missing']>([]);
+
+	/** The route that waits for those answers. */
+	let waiting = '';
+	/** The question about them, as the title of the sheet. */
+	const lacksTitle = $derived(
+		lacks.length > 1
+			? 'What do you weigh, and what is your FTP?'
+			: lacks[0] === 'ftp'
+				? 'What is your FTP?'
+				: 'What do you weigh?'
+	);
+	/** Save the answers, then estimate the same route again. */
+	async function know(event: SubmitEvent) {
+		event.preventDefault();
+		const answers = new FormData(event.currentTarget as HTMLFormElement);
+		routeError = '';
+		for (const field of lacks) {
+			try {
+				const result = await saveRider(field, Number(answers.get(field)));
+				if (!result.ok) return void (routeError = result.error);
+			} catch (cause) {
+				return void (routeError = `Cannot save this: ${String(cause)}`);
+			}
+		}
+		await pickRoute(waiting);
+	}
+
+	/** Estimate a route; null when it cannot be the goal, and then the sheet says why. */
+	async function estimate(id: string): Promise<GoalRoute | null> {
+		estimating = id;
+		routeError = '';
+		lacks = [];
+		try {
+			const result = await estimateRoute(id);
+			// A later choice replaces this one.
+			if (estimating !== id) return null;
+			if (!result.ok) routeError = result.error;
+			else if (result.value.goal) return result.value.goal;
+			else {
+				lacks = result.value.missing;
+				waiting = id;
+			}
+		} catch (cause) {
+			routeError = `Cannot estimate this route: ${String(cause)}`;
+		} finally {
+			if (estimating === id) estimating = null;
+		}
+		return null;
+	}
+	/** Make a route the goal, then ask the next question. */
+	async function pickRoute(id: string) {
+		const next = await estimate(id);
+		if (!next) return;
+		road = next;
+		choosing = false;
+		// Without its sheet the poster can grow into the scene.
+		await tick();
+		choose(
+			goals.find((item) => item.id === 'gpx-route')!,
+			true
+		);
+	}
+	onMount(() => {
+		if (route) {
+			choosing = true;
+			void pickRoute(route);
+		} else if (saved?.goalRoute) {
+			// Fitter or heavier than when the plan was made: the same road now takes another time. When it
+			// cannot be estimated, for example because the route is gone, the saved numbers stay.
+			void estimate(saved.goalRoute.routeId).then((again) => {
+				if (again && ownRoad) road = again;
+				routeError = '';
+				lacks = [];
+			});
+		}
+	});
+
+	/** Chooses a goal and opens the next question. A road of one's own first asks which one. */
+	function choose(item: PosterGoal, picked = false) {
+		if (item.id === 'gpx-route' && !picked) {
+			routeError = '';
+			lacks = [];
+			choosing = true;
+			return;
+		}
 		const next: Step = date ? 'days' : 'date';
 		/** Saves the choice and shows the next question. */
 		const apply = async () => {
@@ -509,6 +624,12 @@
 						</button>
 					</div>
 					<p class="name" style:--letters={planName.length}>{planName}</p>
+					{#if ownRoad && road}
+						<p class="road">
+							<span>{formatKm(road.lengthM)} km, {formatNumber(road.climbedM)} m up</span>
+							<span>about {hours(road.estimatedMinutes)}</span>
+						</p>
+					{/if}
 				</div>
 			</div>
 		{/if}
@@ -587,6 +708,34 @@
 		/>
 	{/if}
 
+	<Sheet title={lacks.length ? lacksTitle : 'Your routes'} bind:open={choosing}>
+		{#if routeError}<p role="alert">{routeError}</p>{/if}
+		{#if estimating}<p role="status">Estimating…</p>{/if}
+		{#if lacks.length}
+			<form class="know" onsubmit={know}>
+				{#if lacks.includes('weight')}
+					<label>
+						Weight, kg
+						<input name="weight" type="number" step="0.1" min="30" max="250" required />
+					</label>
+				{/if}
+				{#if lacks.includes('ftp')}
+					<label>
+						FTP, W
+						<input name="ftp" type="number" step="1" min="30" max="2500" required />
+					</label>
+				{/if}
+				<button class="go" disabled={!!estimating}>Next</button>
+			</form>
+		{:else}
+			{@render routes({
+				chosen: ownRoad ? (road?.routeId ?? null) : null,
+				busy: !!estimating,
+				pick: (id) => void pickRoute(id)
+			})}
+		{/if}
+	</Sheet>
+
 	{#if goal}
 		<PlanOptions
 			bind:this={options}
@@ -596,7 +745,7 @@
 			bind:fast
 			bind:priority
 			bind:periodization={() => periodization, (value) => (shapeChosen = value)}
-			usualName={goal.name}
+			usualName={(ownRoad && road?.name) || goal.name}
 			aims={!!goal.faster}
 			fitness={!template}
 			dated={() => {
@@ -693,6 +842,25 @@
 		line-height: 1.1;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.know {
+		display: grid;
+		gap: 0.85rem;
+	}
+	.know label {
+		display: grid;
+		gap: 0.25rem;
+		font-weight: 600;
+	}
+	.road {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1rem;
+		max-width: none;
+		margin: 0.35rem 0 0;
+		font-size: 1.0625rem;
+		font-weight: 650;
+		font-variant-numeric: tabular-nums;
 	}
 	[data-step='date'] .sheet,
 	[data-step='days'] .sheet {

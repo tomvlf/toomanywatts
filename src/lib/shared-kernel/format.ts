@@ -121,3 +121,16 @@ export function formatNumber(value: number, digits = 0, fixed = false): string {
 	}
 	return found.format(value);
 }
+
+/**
+ * A distance in kilometres without its unit: "42", "8.4", "120". One decimal below 100 km, and none
+ * when there is nothing behind it.
+ */
+export function formatKm(metres: number): string {
+	const km = metres / 1000;
+	return formatNumber(km, km < 100 ? 1 : 0);
+}
+
+/** A part of a road, counted from its start: "12 to 34.5 km". */
+export const formatKmRange = (fromM: number, toM: number): string =>
+	`${formatKm(fromM)} to ${formatKm(toM)} km`;

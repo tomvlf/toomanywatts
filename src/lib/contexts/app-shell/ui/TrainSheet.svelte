@@ -8,7 +8,7 @@
 	import NavIcon from './NavIcon.svelte';
 
 	/**
-	 * What the Train button opens: today's session, a ride without one, and the Library. Today is
+	 * What the Train button opens: today's session, a ride without one, the Library and your Routes. Today is
 	 * read each time the sheet opens and stands on top, so on a phone, where the sheet grows
 	 * upwards, the other rows stay under the thumb when it arrives.
 	 */
@@ -54,7 +54,7 @@
 	}
 </script>
 
-{#snippet row(icon: 'calendar' | 'free' | 'library', name: string, value = '')}
+{#snippet row(icon: 'calendar' | 'free' | 'library' | 'routes', name: string, value = '')}
 	<NavIcon name={icon} />
 	<span class="name">{name}</span>
 	<span class="value">{value}</span>
@@ -96,6 +96,11 @@
 		<li>
 			<a href={resolve('/library')} onclick={() => (open = false)}>
 				{@render row('library', 'Library')}
+			</a>
+		</li>
+		<li>
+			<a href={resolve('/routes')} onclick={() => (open = false)}>
+				{@render row('routes', 'Routes')}
 			</a>
 		</li>
 	</ul>

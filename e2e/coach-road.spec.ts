@@ -130,18 +130,23 @@ async function mouseDrag(page: Page, dy: number): Promise<void> {
 	await page.mouse.up();
 }
 
-/** The week number of the first visible week stop that is not under the bike. */
+/** The week number of the first visible week stop that is not under the bike; the stops fade in. */
 async function pickStopWeek(page: Page): Promise<number> {
 	const stops = page.locator('button.stop');
-	for (let i = 0; i < (await stops.count()); i++) {
-		const stop = stops.nth(i);
-		const label = (await stop.getAttribute('aria-label')) ?? '';
-		const opacity = await stop.evaluate((el) => Number(getComputedStyle(el).opacity));
-		const match = /^Week (\d+),/.exec(label);
-		if (match && (await stop.getAttribute('aria-current')) === null && opacity > 0.5)
-			return Number(match[1]);
-	}
-	throw new Error('no tappable week stop on the road');
+	let week = 0;
+	await expect(async () => {
+		for (const stop of await stops.all()) {
+			const label = (await stop.getAttribute('aria-label')) ?? '';
+			const opacity = await stop.evaluate((el) => Number(getComputedStyle(el).opacity));
+			const match = /^Week (\d+),/.exec(label);
+			if (match && (await stop.getAttribute('aria-current')) === null && opacity > 0.5) {
+				week = Number(match[1]);
+				return;
+			}
+		}
+		throw new Error('no tappable week stop on the road');
+	}).toPass({ timeout: 5000 });
+	return week;
 }
 
 /** Open the week popup for the week under the bike (narrow), via its stop. */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Result } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 import type { TrainingEmphasis } from './model';
 
 /**
@@ -77,3 +78,41 @@ export type GoalWorkoutReference = Readonly<{
 	/** Scalable duration variants with stable IDs; null when not scalable. */
 	scalableMinutes?: readonly number[];
 }>;
+
+/** A saved route as the coach needs it: how long, how high and how steep, without a place on the map. */
+export type GoalRoad = Readonly<{
+	/** Its name; null when it has none. */
+	name: string | null;
+	/** Its length, in metres. */
+	lengthM: number;
+	/** The metres it climbs. */
+	climbedM: number;
+	/** The height along the road. */
+	points: readonly ProfilePoint[];
+}>;
+
+/** One long outside ride of the past, with what the athlete could do and weighed on that day. */
+export type PastLongRide = Readonly<{
+	/** The activity. */
+	id: ID;
+	/** The time in motion, in minutes. */
+	movingMinutes: number;
+	/** The FTP in effect that day, in watts. */
+	ftpWatts: number;
+	/** Body weight that day, in kilograms; today's when none was known then. */
+	riderKg: number;
+}>;
+
+/** Everything the coach asks about a route before it can be a goal. Production: acl/goal-route-reader.ts. */
+export interface GoalRouteReader {
+	/** The road of a saved route; an error when it is gone or has no heights. */
+	road(routeId: ID): Promise<Result<GoalRoad>>;
+	/** The athlete as they are today; null for what they never entered. */
+	rider(): Promise<
+		Result<Readonly<{ ftpWatts: number | null; riderKg: number | null; bikeKg: number }>>
+	>;
+	/** Outside rides of at least this many minutes with a known FTP, newest first. */
+	longRides(leastMinutes: number): Promise<Result<readonly PastLongRide[]>>;
+	/** The road of one past ride; an error when it has no measured heights. */
+	ridden(activityId: ID): Promise<Result<readonly ProfilePoint[]>>;
+}

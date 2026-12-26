@@ -35,7 +35,7 @@ PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCa
 ReadActivityWeek (the week and planned session of one activity),
 the coach road and road report queries, GetCoachOverview, ResetCoachingPlan,
 ReviewSession, MatchActivitiesToPlan, UnlinkSessionMatch, InferMissedSessions,
-AdaptAfterMissedSessions, EvaluateGoalWarnings and EstimateCapacity, plus the
+AdaptAfterMissedSessions, EvaluateGoalWarnings, EstimateRoute (a road of your own as goal) and EstimateCapacity, plus the
 deferred-integration notes.
 Read the section for the use case you are changing; do not read the whole file.
 

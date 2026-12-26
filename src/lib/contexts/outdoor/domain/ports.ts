@@ -4,7 +4,7 @@
  * simple stand-ins at the end.
  */
 
-import { err, ok, type Reader, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ID, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { FixResult, ImportEntry, Route, RouteDraft, Track } from './model';
 import { tracker } from './tracking';
@@ -117,6 +117,8 @@ export function memoryTrackStarts(tracks: readonly Track[] = []): TrackStartRead
 export interface RouteRepository extends Reader<Route> {
 	/** Insert or replace one route. */
 	save(route: Route): Promise<Result<void>>;
+	/** Forget one route; one that is already gone is no error. */
+	remove(id: ID): Promise<Result<void>>;
 }
 
 /** One queued GPX text or Strava archive import, parsed off the main thread. */
@@ -231,6 +233,11 @@ export function memoryRouteRepository(initial: readonly Route[] = []): RouteRepo
 		/** Stores a route. */
 		async save(route) {
 			routes = [...routes.filter((item) => item.id !== route.id), route];
+			return ok(undefined);
+		},
+		/** Forgets a route. */
+		async remove(id) {
+			routes = routes.filter((item) => item.id !== id);
 			return ok(undefined);
 		}
 	};

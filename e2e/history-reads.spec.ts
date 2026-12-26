@@ -34,6 +34,7 @@ const PAGES: readonly (readonly [path: string, reads: HistoryReads])[] = [
 	['/climbs/track-year-0:16-73', once],
 	['/heatmap', {}],
 	['/library', {}],
+	['/routes', {}],
 	['/player', { 'climb outlines': 1 }],
 	['/settings', once]
 ];

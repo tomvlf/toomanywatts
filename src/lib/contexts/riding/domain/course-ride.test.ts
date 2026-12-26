@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	advance,
 	changeDifficulty,
+	coursePart,
 	gradeAt,
 	shouldSendGrade,
 	startCourse,
@@ -94,5 +95,38 @@ describe('memory course profiles', () => {
 			ok: false,
 			error: 'This course is no longer stored.'
 		});
+	});
+});
+
+describe('a part of a course', () => {
+	it('is counted from 0 again, with its own heights, slopes and name', () => {
+		const part = coursePart(course, { fromM: 305, toM: 905 });
+		if (!part.ok) throw new Error(part.error);
+		const { source, name, lengthM, points } = part.value;
+		expect(source).toEqual({ kind: 'route', id: 'r1', part: { fromM: 305, toM: 905 } });
+		expect(name).toBe('Test, 0.3 to 0.9 km');
+		expect(lengthM).toBe(600);
+		expect(points[0]).toEqual({ d: 0, alt: 0, grade: 0 });
+		expect(points[1]!.d).toBe(5);
+		expect(points.at(-1)!.d).toBe(600);
+		// 405 m into the climb of 8%.
+		expect(points.at(-1)!.alt).toBeCloseTo(32.4, 5);
+		expect(gradeAt(part.value, 400)).toBe(8);
+	});
+
+	it('stops at the end of the road', () => {
+		const part = coursePart(course, { fromM: 400, toM: 5000 });
+		expect(part.ok && part.value.lengthM).toBe(600);
+	});
+
+	it.each([
+		[0, 499],
+		[700, 1000],
+		[2000, 3000],
+		[-10, 900],
+		[900, 100],
+		[Number.NaN, 900]
+	])('refuses %s to %s m', (fromM, toM) => {
+		expect(coursePart(course, { fromM, toM }).ok).toBe(false);
 	});
 });

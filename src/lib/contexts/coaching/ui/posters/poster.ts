@@ -6,8 +6,12 @@
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
 import type { Paint } from '$lib/ui/poster/shapes';
 
-/** The goals that have a poster of their own; `fitness` is training without an event. */
+/**
+ * The goals that have a poster of their own. `gpx-route` is a road of the athlete's own, and `fitness` is
+ * training without an event; the others are approved templates.
+ */
 export type PosterId =
+	| 'gpx-route'
 	| 'gran-fondo'
 	| 'century'
 	| 'holiday-rides'
@@ -31,6 +35,7 @@ type Poster = Readonly<{
 
 /** Adding a goal takes a name, its art, a landscape and its colors; a test asks for all four. */
 export const POSTERS: Readonly<Record<PosterId, Poster>> = {
+	'gpx-route': { name: 'Your route', size: 'GPX', palette: 'route', crop: 0.287 },
 	'gran-fondo': { name: 'Gran fondo', size: '120 km', palette: 'fondo', crop: 0.287 },
 	century: { name: '100 km ride', size: 'One day', palette: 'century', crop: 0.22 },
 	'holiday-rides': { name: 'Holiday rides', size: '60 km a day', palette: 'holiday', crop: 0.287 },
@@ -59,7 +64,7 @@ export type PosterGoal = Readonly<{
 	name: string;
 	/** How big it is, in words. */
 	size: string;
-	/** The template that plans this goal; null for training without an event. */
+	/** The template that plans this goal; null for the athlete's own road and without an event. */
 	template: GoalTemplate | null;
 	/** The same event with a finishing time in mind, when there is such a template. */
 	faster: GoalTemplate | null;
@@ -69,7 +74,8 @@ export type PosterGoal = Readonly<{
 const isPoster = (id: string): id is PosterId => Object.hasOwn(POSTERS, id);
 
 /**
- * The posters for the approved templates, in poster order, with training without an event last.
+ * The posters for the approved templates, in poster order: the athlete's own road first and training
+ * without an event last.
  * A template without art of its own still gets a poster, under its own name, so a new goal is
  * never missing from the setup.
  */
@@ -94,16 +100,30 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 				faster: byId.get(FASTER[template.id] ?? '') ?? null
 			};
 		});
-	const { name, size } = POSTERS.fitness;
-	return [...events, { id: 'fitness', art: 'fitness', name, size, template: null, faster: null }];
+	return [untemplated('gpx-route'), ...events, untemplated('fitness')];
 }
+
+/** A poster that stands for no approved template. */
+const untemplated = (art: 'gpx-route' | 'fitness'): PosterGoal => ({
+	id: art,
+	art,
+	name: POSTERS[art].name,
+	size: POSTERS[art].size,
+	template: null,
+	faster: null
+});
 
 /** The normal goal that a faster version belongs to. */
 const baseOf = (id: string) => Object.keys(FASTER).find((base) => FASTER[base] === id) ?? '';
 
 /** The poster a saved plan's template belongs to; undefined when it no longer exists. */
 export const posterFor = (goals: readonly PosterGoal[], templateId: string) =>
-	goals.find((goal) => goal.template?.id === templateId || goal.faster?.id === templateId);
+	goals.find(
+		(goal) =>
+			goal.template?.id === templateId ||
+			goal.faster?.id === templateId ||
+			(goal.id === 'gpx-route' && goal.id === templateId)
+	);
 
 /** The art of a saved plan: its goal's poster, else the one for its kind of plan. */
 export const planArt = (

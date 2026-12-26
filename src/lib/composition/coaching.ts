@@ -10,6 +10,11 @@ import {
 	readActivityCalendar
 } from '../contexts/analysis/application/queries/activity-calendar';
 import { readGoalHistory } from '../contexts/analysis/application/queries/goal-history';
+import { readLongRides } from '../contexts/analysis/application/queries/long-rides';
+import {
+	readBodyWeight,
+	readThresholdsInEffect
+} from '../contexts/analysis/application/queries/thresholds';
 import type {
 	GeneratePlanInput,
 	GoalPlanFormInput,
@@ -31,6 +36,7 @@ import {
 	type HandChange
 } from '../contexts/coaching/application/use-cases/ChangePlanByHand';
 import { CoachingAutomation } from '../contexts/coaching/application/use-cases/CoachingAutomation';
+import { EstimateRoute } from '../contexts/coaching/application/use-cases/EstimateRoute';
 import { InferMissedSessions } from '../contexts/coaching/application/use-cases/InferMissedSessions';
 import { MatchActivitiesToPlan } from '../contexts/coaching/application/use-cases/MatchActivitiesToPlan';
 import {
@@ -45,14 +51,16 @@ import { analysisAdaptationEvidenceReader } from '../contexts/coaching/infrastru
 import { analysisGoalHistoryReader } from '../contexts/coaching/infrastructure/acl/analysis-goal-history-reader';
 import { analysisPlanningHistoryReader } from '../contexts/coaching/infrastructure/acl/analysis-planning-history-reader';
 import { analysisRecordingReader } from '../contexts/coaching/infrastructure/acl/analysis-recording-reader';
+import { goalRouteReader } from '../contexts/coaching/infrastructure/acl/goal-route-reader';
 import { goalWorkoutCatalogReader } from '../contexts/coaching/infrastructure/acl/goal-workout-catalog-reader';
 import { workoutsCatalogReader } from '../contexts/coaching/infrastructure/acl/workout-catalog-reader';
 import { workoutTitleReader } from '../contexts/coaching/infrastructure/acl/workout-title-reader';
 import { goalPlanInWorker } from '../contexts/coaching/infrastructure/goal-plan-in-worker';
 import { planInWorker } from '../contexts/coaching/infrastructure/plan-in-worker';
 import { readWorkoutCatalog } from '../contexts/workouts/application/queries/workout-catalog';
-import { type ID, err } from '../shared-kernel/types';
-import { bus, clock, backgroundFailure, whenIdle } from './shared';
+import { type ID, err, ok } from '../shared-kernel/types';
+import { outdoor } from './outdoor';
+import { bus, clock, backgroundFailure, tracks, whenIdle } from './shared';
 import type { Bindings } from './container';
 
 /** Plans, their automatic upkeep and the reads behind Coach, Calendar and Home. */
@@ -244,6 +252,24 @@ export function composeCoaching(bindings: Bindings) {
 		newId: () => crypto.randomUUID(),
 		runPlan: goalPlanInWorker
 	});
+	// A road of the athlete's own as a goal. Routes and the ride settings load only when one is chosen.
+	const athleteThresholds = bindings.athleteInputs.thresholds;
+	const estimateRoute = EstimateRoute(
+		goalRouteReader({
+			routeProfile: async (id) => (await outdoor()).getRouteProfile(id),
+			activityProfile: bindings.analysisTerrainQueries.getActivityRideProfile({
+				recordings: bindings.recordingRepository,
+				tracks
+			}),
+			longRides: readLongRides(bindings.recordingRepository, athleteThresholds),
+			ftp: async () => {
+				const now = await readThresholdsInEffect(athleteThresholds)('ride', clock.now());
+				return now.ok ? ok(now.value.thresholds.ftp ?? null) : now;
+			},
+			bodyWeight: () => readBodyWeight(athleteThresholds)(clock.now()),
+			bikeWeight: async () => (await import('../contexts/riding/module')).bikeWeight()()
+		})
+	);
 	// Goal adaptation replans the remaining weeks of a goal-directed plan from the
 	// athlete's updated history; past sessions are preserved and every write is audited.
 	const goalAdapt = AdaptGoalPlan({
@@ -413,6 +439,8 @@ export function composeCoaching(bindings: Bindings) {
 		assessGoal: goalCoaching.assess,
 		/** Every owner-approved goal template the goal form offers, in stable order. */
 		goalTemplates: () => goalCoaching.templates,
+		/** How long one of the athlete's own routes takes them and what it asks; saves nothing. */
+		estimateGoalRoute: (routeId: ID) => estimateRoute(routeId),
 		/** Goal-based read-only preview; saves nothing and emits nothing. */
 		previewGoalPlan: (input: GoalPlanFormInput) => goalCoaching.previewGoal(input),
 		/** Goal-based plan creation, serialized with the other coaching writes. */

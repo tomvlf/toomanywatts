@@ -12,7 +12,7 @@ import { expect, it } from 'vitest';
 import { openStravaZip } from '$lib/formats/strava';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 import { resampleProfile } from '$lib/shared-kernel/elevation-profile';
-import { routeMinutes } from './route-goal';
+import { OWN_RIDES_LEAST, ownPace, routeMinutes } from './route-goal';
 
 const archive = process.env.TMW_STRAVA_ARCHIVE;
 const riderKg = Number(process.env.TMW_RIDER_KG);
@@ -38,7 +38,7 @@ const middle = (values: readonly number[]) =>
 	values.toSorted((a, b) => a - b)[(values.length - 1) >> 1]!;
 
 it.skipIf(!archive || !riderKg)(
-	'estimates rides of three hours and more within 10% of their moving time',
+	'estimates rides of three hours and more, corrected with earlier ones, within 10%',
 	{ timeout: 600_000 },
 	() => {
 		const opened = openStravaZip(new Uint8Array(readFileSync(archive!)));
@@ -85,15 +85,21 @@ it.skipIf(!archive || !riderKg)(
 			});
 		}
 		const errors: number[] = [];
+		/** What the app would say: corrected with the rides before it, newest first. */
+		const corrected: number[] = [];
+		const ratios: number[] = [];
 		const shares: number[] = [];
 		const speeds: number[] = [];
-		for (const { at, moving, share, road } of long) {
+		for (const { at, moving, share, road } of long.toSorted((a, b) => a.at - b.at)) {
 			const recent = efforts.filter((e) => e.at <= at + DAY && e.at > at - FTP_DAYS * DAY);
 			if (!road.ok || !recent.length) continue;
 			const ftpWatts = 0.95 * Math.max(...recent.map(({ watts }) => watts));
 			const minutes = routeMinutes(road.value, { ftpWatts, riderKg, bikeKg: 9 });
 			if (!minutes.ok) continue;
 			errors.push(minutes.value / moving - 1);
+			if (ratios.length >= OWN_RIDES_LEAST)
+				corrected.push((minutes.value * ownPace(ratios)) / moving - 1);
+			ratios.unshift(moving / minutes.value);
 			if (share !== null) shares.push(share / ftpWatts);
 			speeds.push(road.value.at(-1)!.d / 1000 / (moving / 60));
 		}
@@ -107,6 +113,7 @@ it.skipIf(!archive || !riderKg)(
 							`middle difference ${percent(middle(errors))} (minus is too fast)`,
 							`range ${percent(Math.min(...errors))} to ${percent(Math.max(...errors))}`,
 							`within 10%: ${errors.filter((e) => Math.abs(e) <= 0.1).length}`,
+							`corrected with your own rides: middle error ${percent(middle(corrected.map(Math.abs)))}, within 10%: ${corrected.filter((e) => Math.abs(e) <= 0.1).length} of ${corrected.length}`,
 							`middle speed ${middle(speeds).toFixed(1)} km/h`
 						]
 					: []),
@@ -116,6 +123,6 @@ it.skipIf(!archive || !riderKg)(
 			].join('\n')
 		);
 		expect(errors.length).toBeGreaterThanOrEqual(5);
-		expect(middle(errors.map(Math.abs))).toBeLessThanOrEqual(0.1);
+		expect(middle(corrected.map(Math.abs))).toBeLessThanOrEqual(0.1);
 	}
 );

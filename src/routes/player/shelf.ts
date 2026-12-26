@@ -179,6 +179,10 @@ export function courseLine(profile: CourseProfile): string {
 	return `${km} km at ${grade}%`;
 }
 
+/** The unique name of a road's record; a part of a road is another road than the whole. */
+const courseId = ({ kind, id, part }: CourseSource) =>
+	`course-${kind}-${id}${part ? `-${part.fromM}-${part.toM}` : ''}`;
+
 /** The record of one road, from its name and its heights. */
 export function courseRecord(input: {
 	/** The road. */
@@ -189,7 +193,7 @@ export function courseRecord(input: {
 	sport: string;
 }): ShelfRecord {
 	return {
-		id: `course-${input.option.source.kind}-${input.option.source.id}`,
+		id: courseId(input.option.source),
 		kind: 'course',
 		name: input.option.name,
 		line: courseLine(input.profile),

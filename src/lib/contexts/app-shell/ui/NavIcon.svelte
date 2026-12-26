@@ -9,6 +9,7 @@
 		home: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
 		train: 'M13 2L4 14h7l-1 8 9-12h-7z',
 		library: 'M4 5h4v15H4zM10 5h4v15h-4zM16.5 5.5l3.8-1 3.2 14-3.8 1z',
+		routes: 'M6 21c-8-9 12-8 8-14M5 21h2M14 10a3 3 0 1 0 0-6 3 3 0 1 0 0 6z',
 		calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 		coach: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z',
 		activities: 'M3 12h4l3-7 4 14 3-7h4',

@@ -191,6 +191,7 @@ test('the sidebar lists every page and marks the current one', async ({ page }) 
 		'Chat',
 		'Train',
 		'Library',
+		'Routes',
 		'Activities',
 		'Climbs',
 		'Heatmap',
@@ -250,7 +251,9 @@ for (const [name, size] of [
 		await expect(page).toHaveURL(/\/settings$/);
 	});
 
-test('the Train button opens a sheet with the free ride and the Library', async ({ page }) => {
+test('the Train button opens a sheet with the free ride, the Library and Routes', async ({
+	page
+}) => {
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto('/');
 	const nav = page.getByRole('navigation', { name: 'Main' });
@@ -258,7 +261,7 @@ test('the Train button opens a sheet with the free ride and the Library', async 
 	const sheet = page.getByRole('dialog', { name: 'Train' });
 	await train.click();
 	// Without a plan there is no row for today.
-	await expect(sheet.getByRole('link')).toHaveText([/Free ride/, /Library/]);
+	await expect(sheet.getByRole('link')).toHaveText([/Free ride/, /Library/, /Routes/]);
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();
 	await expect(train).toBeFocused();
@@ -402,6 +405,7 @@ test('with text at 200% nothing leaves the screen of a phone', async ({ page }) 
 		'/chat',
 		'/library',
 		'/player',
+		'/routes',
 		'/settings',
 		'/time-machine'
 	]) {

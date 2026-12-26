@@ -302,6 +302,21 @@ describe('loadShelf', () => {
 		expect(state.records[0]).toMatchObject({ course: source, line: '1.0 km at 8.0%' });
 	});
 
+	it('offers a part of a road beside the whole of it', async () => {
+		const source = { kind: 'route' as const, id: 'r1' };
+		const part = { ...source, part: { fromM: 0, toM: 500 } };
+		const state = await loadShelf(
+			{ ...input, course: part },
+			deps({
+				listCourses: async () => ok([{ source, name: 'Haute Folie', lengthM: null }]),
+				loadCourse: async (asked) => ok({ ...profile(1000, 80), source: asked })
+			})
+		);
+		const roads = state.records.filter((r) => r.kind === 'course');
+		expect(roads.map((r) => r.course)).toEqual([part, source]);
+		expect(new Set(roads.map((r) => r.id)).size).toBe(2);
+	});
+
 	it('keeps the other records when the asked road cannot be read, and says why', async () => {
 		const state = await loadShelf(
 			{ ...input, course: { kind: 'climb', id: 'gone' } },

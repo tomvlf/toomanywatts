@@ -4,6 +4,8 @@ import {
 	formatDate,
 	formatDateTime,
 	formatDayNumber,
+	formatKm,
+	formatKmRange,
 	formatNumber,
 	hours,
 	shortHours
@@ -53,4 +55,9 @@ it('sets thousands apart', () => {
 	expect(formatNumber(1304.6)).toBe('1,305');
 	expect(formatNumber(56.93, 1)).toBe('56.9');
 	expect(formatNumber(56, 1, true)).toBe('56.0');
+});
+
+it('writes a distance and a part of a road', () => {
+	expect([42_000, 8_420, 99_960, 120_400].map(formatKm)).toEqual(['42', '8.4', '100', '120']);
+	expect(formatKmRange(12_000, 34_500)).toBe('12 to 34.5 km');
 });
