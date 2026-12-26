@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+The frame around every page: the navigation, messages about updates and being offline, and what
+Back does.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';

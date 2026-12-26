@@ -1,5 +1,7 @@
 # Context relationships
 
+New here, or not a programmer? Read [The code in plain words](code-guide.md) first.
+
 ```mermaid
 flowchart LR
  app-shell --> workouts

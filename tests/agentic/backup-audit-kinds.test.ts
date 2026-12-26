@@ -8,7 +8,11 @@ import { readFileSync } from 'node:fs';
  * a new audit kind in the domain fails this test until the backup schema lists it too.
  */
 it('keeps the backup audit-kind enum in sync with the coaching AuditEntry kinds', () => {
-	const model = readFileSync('src/lib/contexts/coaching/domain/model.ts', 'utf8');
+	// Without its comments, which may stand between the parts this looks for.
+	const model = readFileSync('src/lib/contexts/coaching/domain/model.ts', 'utf8').replace(
+		/\/\*[\s\S]*?\*\//g,
+		''
+	);
 	const entries = model.slice(
 		model.indexOf('type AuditEntryBase'),
 		model.indexOf('export type AuditEntry')

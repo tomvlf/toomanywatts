@@ -1,4 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+@component
+A small map with a recorded path, a planned route and the rider's position. Street maps load only
+when the athlete allowed that in Settings.
+-->
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import { onDestroy, onMount } from 'svelte';
