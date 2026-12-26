@@ -40,8 +40,8 @@ Chosen differently from the plan:
 Done since the first version of this page: the browser tests, the speed, one page instead of two, the documentation,
 and the second look at the page (dark, 320 px, a phone on its side, offline, no rides).
 
-1. **The rest of the heights.** 984 climbs have a hill shape, 73 were refused as too far off, 220 are too short, and
-   1,130 are not asked yet. Run `node scripts/sample-climb-heights.mjs ~/.cache/tmw-climb-heights 950`, then
+1. **The rest of the heights.** 1,929 climbs have a hill shape (2026-12-26), 78 were refused as too far off, 220 are too short, and
+   180 are not asked yet. Run `node scripts/sample-climb-heights.mjs ~/.cache/tmw-climb-heights 950`, then
    `npm run climbs:index`, and commit `data/climb-heights.json`. The service allows 1,000 requests a day and one a
    second; 2026-12-25 is used up. It resumes from the cache folder. It sends catalog roads only; never send a ridden
    track.
