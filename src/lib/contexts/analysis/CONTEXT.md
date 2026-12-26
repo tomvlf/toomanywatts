@@ -42,7 +42,7 @@ morning readings) and the aerobic signals are specified in
 not read the whole file.
 
 - Events: FitnessUpdated WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
-  ThresholdsChanged PastWeightsRecorded FtpEstimated AnalysisProgress AnalysisQueueDrained
+  ThresholdsChanged WeightsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   GetClimbAttempts GetClimbAtlas GetClimbTimes GetClimbHeights GetClimbGround GetNamedClimb
   RecordWellnessCheckIn DeclareRecordingCoverage

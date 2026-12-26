@@ -134,11 +134,10 @@ export interface StravaImporter {
 	 * a batch or two are in memory at once, however large the archive. Per-entry outcomes
 	 * stay honest. `onProgress` hears the row total once known, then throttled updates and
 	 * completion. Resolves after the last batch was taken; an error after some batches means
-	 * those were already handed over. The importer takes ownership of `bytes`: they may be
-	 * transferred to the decoder and unusable afterwards.
+	 * those were already handed over.
 	 */
 	archive(
-		bytes: Uint8Array,
+		zip: Blob,
 		onBatch: ImportBatchSink,
 		onProgress?: (progress: DecodeProgress) => void
 	): Promise<Result<void>>;
@@ -162,7 +161,7 @@ export function fakeStravaImporter(
 	} = {}
 ): StravaImporter {
 	return {
-		archive: async (_bytes, onBatch, onProgress) => {
+		archive: async (_zip, onBatch, onProgress) => {
 			if (!script.archive) return err('No scripted archive.');
 			if (!script.archive.ok) return script.archive;
 			const entries = script.archive.value;

@@ -112,7 +112,11 @@ export function RecordThresholdEntry(
 		};
 		const saved = await repo.save(entry);
 		if (!saved.ok) return saved;
-		bus.emit('ThresholdsChanged', { sport: entry.sport, from: entry.effectiveFrom });
+		const same = (['ftp', 'paceSeconds', 'hr'] as const).every(
+			(field) => entry[field] === (stored?.[field] ?? null)
+		);
+		if (same) bus.emit('WeightsChanged', { days: 1 });
+		else bus.emit('ThresholdsChanged', { sport: entry.sport, from: entry.effectiveFrom });
 		return ok(entry);
 	};
 }

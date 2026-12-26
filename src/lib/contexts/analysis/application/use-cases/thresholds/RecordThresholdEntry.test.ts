@@ -20,7 +20,9 @@ function setup() {
 	const bus = new EventBus();
 	const changed = vi.fn();
 	bus.on('ThresholdsChanged', changed);
-	return { repo, changed, record: RecordThresholdEntry(repo, fixedClock(now), bus) };
+	const weighed = vi.fn();
+	bus.on('WeightsChanged', weighed);
+	return { repo, changed, weighed, record: RecordThresholdEntry(repo, fixedClock(now), bus) };
 }
 
 it('saves one entry per sport and date, replaces a same-date save and announces the affected range', async () => {
@@ -41,6 +43,17 @@ it('saves one entry per sport and date, replaces a same-date save and announces 
 	});
 	expect(await repo.list()).toEqual([result.ok && result.value]);
 	expect(changed).toHaveBeenLastCalledWith({ sport: 'ride', from: day('2026-03-01') });
+});
+
+it('analyzes nothing again when only the weight changed', async () => {
+	const { changed, weighed, record } = setup();
+	await record(ride);
+	expect(changed).toHaveBeenCalledOnce();
+	expect((await record({ ...ride, weightKg: 71 })).ok).toBe(true);
+	expect(changed).toHaveBeenCalledOnce();
+	expect(weighed).toHaveBeenCalledExactlyOnceWith({ days: 1 });
+	expect((await record({ ...ride, hr: 171, weightKg: 71 })).ok).toBe(true);
+	expect(changed).toHaveBeenCalledTimes(2);
 });
 
 it('accepts today and a pace threshold for running', async () => {

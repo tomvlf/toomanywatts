@@ -23,7 +23,7 @@ function setup(entries: readonly ThresholdEntry[] = []) {
 	const repo = new MemoryThresholdHistoryRepository(entries);
 	const bus = new EventBus();
 	const [recorded, changed] = [vi.fn(), vi.fn()];
-	bus.on('PastWeightsRecorded', recorded);
+	bus.on('WeightsChanged', recorded);
 	bus.on('ThresholdsChanged', changed);
 	return { repo, bus, recorded, changed, record: RecordPastWeights(repo, fixedClock(now), bus) };
 }

@@ -100,7 +100,7 @@
 		const stop = [
 			onNewDay(newDay),
 			bus.on('ThresholdsChanged', () => void readView()),
-			bus.on('PastWeightsRecorded', () => void readView()),
+			bus.on('WeightsChanged', () => void readView()),
 			bus.on('MorningReadingsRecorded', () => void readToday()),
 			// Imports and changed thresholds are scored in the background; follow the result.
 			bus.on('AnalysisQueueDrained', ({ recordings }) => {

@@ -13,6 +13,7 @@ import type { Snapshot } from '../domain/model';
 import { withTrainingDB } from './db';
 import { captureSnapshot } from './snapshot-data';
 import { browserSnapshotStore } from './snapshots';
+import { restored } from './__fixtures__/restored';
 import { decodeBackup, decodeSnapshot, openBackupEncoder } from './workers/backup.codec.worker';
 
 const exportedAt = '2026-01-01T00:00:00.000Z';
@@ -102,9 +103,8 @@ it('replaces aggregates in one import, restoring snapshot history and keeping a 
 		const snapshot = await db.get('persistence.snapshots', result.value.checkpointId);
 		expect(snapshot?.reason).toBe('restore');
 		if (!snapshot) throw Error('Missing pre-restore checkpoint.');
-		expect((await decodeBackup(snapshot.bytes)).data['riding.sessions']).toEqual([
-			{ id: 'new', sport: 'ride' }
-		]);
+		const checkpoint = await restored(await decodeBackup(new Blob([snapshot.bytes])));
+		expect(checkpoint.data['riding.sessions']).toEqual([{ id: 'new', sport: 'ride' }]);
 	});
 });
 
@@ -112,7 +112,7 @@ it('verifies original bytes before defaulting legacy workouts and preserves futu
 	const payload = await backupFixture();
 	const steps = [{ minutes: 3, target: { kind: 'pace', min: 250, max: 310 } }];
 	const future = { id: 'f', name: 'Future', sport: 'snowshoe', steps };
-	const decode = async () => decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	const decode = async () => restored(await decodeBackup(signedFile(payload)));
 	payload.stores['workouts.items'] = [
 		{ id: 'old', name: 'Legacy', steps: [{ minutes: 3, percent: 80 }] },
 		future
@@ -132,22 +132,22 @@ it('restores a file from before the samples split with the samples in their own 
 	const samples = [{ at: 1, power: 200, speedMps: null, grade: null, hr: null, cadence: null }];
 	stores['analysis.recordings'] = [{ id: 'ride', sport: 'ride', recordedAt: 1, samples }];
 	delete stores['analysis.samples'];
-	const restored = await decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
-	expect(restored.data['analysis.recordings']).toEqual([
+	const result = await restored(await decodeBackup(signedFile(payload)));
+	expect(result.data['analysis.recordings']).toEqual([
 		{ id: 'ride', sport: 'ride', recordedAt: 1 }
 	]);
-	expect(restored.data['analysis.samples']).toEqual([{ id: 'ride', samples }]);
+	expect(result.data['analysis.samples']).toEqual([{ id: 'ride', samples }]);
 });
 
 it('restores an older file without the later athlete-input stores as empty, but validates them when present', async () => {
 	const payload = await backupFixture();
-	const decode = async () => decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	const decode = async () => restored(await decodeBackup(signedFile(payload)));
 	const stores: Record<string, unknown> = payload.stores;
 	delete stores['analysis.wellness'];
 	delete stores['analysis.coverage'];
-	const restored = await decode();
-	expect(restored.data['analysis.wellness']).toEqual([]);
-	expect(restored.data['analysis.coverage']).toEqual([]);
+	const result = await decode();
+	expect(result.data['analysis.wellness']).toEqual([]);
+	expect(result.data['analysis.coverage']).toEqual([]);
 	stores['analysis.wellness'] = [
 		{ id: '2026-01-01', at: 0, sleep: 8, fatigue: null, stress: null, soreness: null }
 	];
@@ -426,7 +426,7 @@ it('round-trips real encoded track and route rows through a file restore and a r
 
 it('accepts both track and route row generations and refuses rows with both or neither geometry', async () => {
 	const payload = await backupFixture();
-	const decode = async () => decodeBackup(new Uint8Array(await signedFile(payload).arrayBuffer()));
+	const decode = async () => restored(await decodeBackup(signedFile(payload)));
 	const stores: Record<string, unknown> = payload.stores;
 	// Legacy point and path rows still restore, with the sport defaulted.
 	stores['outdoor.tracks'] = [{ id: 'legacy-track', points: [{ lat: 50.1, lng: 8.6 }, null] }];
@@ -650,4 +650,38 @@ it('leaves room for ten thousand hours recorded every second', () => {
 		grade: null
 	};
 	expect(JSON.stringify(sample).length * 3600 * 10_000).toBeLessThan(backupSizeLimit);
+});
+
+it('restores a history of many parts, waiting for each without losing the transaction', async () => {
+	const payload = await backupFixture();
+	const samples = Array.from({ length: 400 }, (_, i) => ({ at: i, note: 'x'.repeat(2000) }));
+	const stores: Record<string, unknown> = payload.stores;
+	stores['analysis.recordings'] = [
+		{ id: 'both', sport: 'ride', recordedAt: 1, samples: [{ at: 9 }] },
+		{ id: 'inline', sport: 'ride', recordedAt: 2, samples }
+	];
+	stores['analysis.samples'] = [
+		{ id: 'both', samples },
+		{ id: 'c', samples }
+	];
+	stores['riding.sessions'] = Array.from({ length: 700 }, (_, i) => ({ id: `s${i}` }));
+	const result = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		// A worker on a slow phone answers long after a database would commit an idle transaction.
+		decode: async (file) => {
+			const source = await decodeBackup(file);
+			const next = async () => {
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				return source.next();
+			};
+			return { ...source, next };
+		},
+		capture
+	}).importBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true, value: { records: 705, snapshots: 0 } });
+	await withTrainingDB(async (db) => {
+		expect((await db.getAllKeys('analysis.samples')).sort()).toEqual(['both', 'c', 'inline']);
+		// The samples row of the file wins over the older copy inside the recording.
+		expect(await db.get('analysis.samples', 'both')).toEqual({ id: 'both', samples });
+	});
 });

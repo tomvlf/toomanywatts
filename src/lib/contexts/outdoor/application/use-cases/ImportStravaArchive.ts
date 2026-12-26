@@ -15,7 +15,7 @@ import '../../domain/events';
  * file's title and kind come from its source (an Intervals.icu activity) and win over its own.
  */
 export type ImportSource =
-	| Readonly<{ zip: Uint8Array }>
+	| Readonly<{ zip: Blob }>
 	| Readonly<{
 			file: { name: string; bytes: Uint8Array; title?: string; kind?: ActivityKind };
 	  }>;

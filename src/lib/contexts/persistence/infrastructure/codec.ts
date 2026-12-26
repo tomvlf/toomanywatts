@@ -1,63 +1,77 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Result } from '$lib/shared-kernel/types';
 import type { CodecRequest, EncodedBackup, OpenBackupEncoder } from '../domain/backup-codec';
-import type { RestoreData, Snapshot } from '../domain/model';
+import type { RestoreBatch, RestoreSource, Snapshot } from '../domain/model';
 
-/** One single-use worker and its one reply; it is terminated on reply, failure or `stop`. */
-function codecWorker<T>() {
+type Waiting = { resolve: (value: never) => void; reject: (error: Error) => void };
+
+/** One worker for one file. The first failure ends it, and every later question gets that failure. */
+function codecWorker() {
 	const worker = new Worker(new URL('./workers/backup.codec.worker.ts', import.meta.url), {
 		type: 'module'
 	});
-	const reply = new Promise<T>((resolve, reject) => {
-		const fail = (message: string) => {
-			worker.terminate();
-			reject(new Error(message));
-		};
-		/** Unwrap the worker's Result into the promise contract used by browser stores. */
-		worker.onmessage = ({ data }: MessageEvent<Result<T>>) => {
-			if (!data.ok) return fail(data.error);
-			worker.terminate();
-			resolve(data.value);
-		};
-		/** Surface startup and uncaught worker errors through the same caller-facing path. */
-		worker.onerror = (event) => {
-			event.preventDefault();
-			fail(event.message || 'The backup worker could not start.');
-		};
-		/** Fail rather than leaving Settings busy if the browser cannot deserialize the reply. */
-		worker.onmessageerror = () => fail('The backup worker returned an unreadable result.');
-	});
+	let waiting: Waiting | null = null;
+	let failure: Error | null = null;
+	const fail = (message: string) => {
+		worker.terminate();
+		failure ??= new Error(message);
+		waiting?.reject(failure);
+		waiting = null;
+	};
+	/** Unwrap the worker's Result into the promise contract used by browser stores. */
+	worker.onmessage = ({ data }: MessageEvent<Result<never>>) => {
+		if (!data.ok) return fail(data.error);
+		waiting?.resolve(data.value);
+		waiting = null;
+	};
+	/** Surface startup and uncaught worker errors through the same caller-facing path. */
+	worker.onerror = (event) => {
+		event.preventDefault();
+		fail(event.message || 'The backup worker could not start.');
+	};
+	/** Fail rather than leaving Settings busy if the browser cannot deserialize the reply. */
+	worker.onmessageerror = () => fail('The backup worker returned an unreadable result.');
+	const post = (request: CodecRequest, transfer: Transferable[] = []) =>
+		worker.postMessage(request, transfer);
 	return {
-		reply,
-		post: (request: CodecRequest, transfer: Transferable[] = []) =>
-			worker.postMessage(request, transfer),
+		post,
+		/** Send a request and wait for its reply; one at a time. */
+		ask<T>(request: CodecRequest, transfer: Transferable[] = []): Promise<T> {
+			return new Promise<T>((resolve, reject) => {
+				if (failure) return reject(failure);
+				waiting = { resolve, reject };
+				post(request, transfer);
+			});
+		},
 		stop: () => worker.terminate()
 	};
 }
 
 /**
- * Validate a file or a recovery copy off the UI thread. The worker takes ownership of the
- * supplied buffer, so large binary input is not copied.
+ * Verify a file or a recovery copy off the UI thread, then hand over its rows on request. A
+ * file is read by the worker itself; a copy's bytes move there without being copied.
  */
-export async function runCodec(
+export async function restoreInWorker(
 	request: CodecRequest<'decode' | 'verifySnapshot'>
-): Promise<RestoreData> {
-	const worker = codecWorker<RestoreData>();
+): Promise<RestoreSource> {
+	const worker = codecWorker();
 	try {
-		const bytes = request.operation === 'decode' ? request.input : request.input.bytes;
-		worker.post(request, [bytes.buffer]);
+		const transfer = request.operation === 'decode' ? [] : [request.input.bytes.buffer];
+		const found = await worker.ask<Pick<RestoreSource, 'counts' | 'snapshots'>>(request, transfer);
+		return {
+			...found,
+			next: () => worker.ask<RestoreBatch | null>({ operation: 'next', input: null }),
+			close: worker.stop
+		};
 	} catch (error) {
 		worker.stop();
 		throw error;
 	}
-	return worker.reply;
 }
 
 /** Write a backup file in a worker, off the UI thread, while its rows are being read. */
 export const backupEncoderInWorker: OpenBackupEncoder = (exportedAt) => {
-	const worker = codecWorker<EncodedBackup>();
-	// A row the worker refuses is reported by `finish`, not as an unhandled rejection before it.
-	worker.reply.catch(() => {});
+	const worker = codecWorker();
 	worker.post({ operation: 'open', input: exportedAt });
 	return {
 		add(store, rows) {
@@ -68,9 +82,10 @@ export const backupEncoderInWorker: OpenBackupEncoder = (exportedAt) => {
 					: [];
 			worker.post({ operation: 'rows', input: { store, rows } }, transfer);
 		},
-		finish() {
-			worker.post({ operation: 'finish', input: null });
-			return worker.reply;
+		async finish() {
+			const encoded = await worker.ask<EncodedBackup>({ operation: 'finish', input: null });
+			worker.stop();
+			return encoded;
 		},
 		abort: worker.stop
 	};

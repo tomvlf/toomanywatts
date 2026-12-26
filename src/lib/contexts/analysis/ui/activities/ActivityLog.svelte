@@ -133,10 +133,7 @@
 
 	$effect(() => {
 		void [boxes, height, lead, edge];
-		untrack(() => {
-			fill();
-			tell();
-		});
+		untrack(schedule);
 	});
 	onMount(() => () => cancelAnimationFrame(frame));
 </script>

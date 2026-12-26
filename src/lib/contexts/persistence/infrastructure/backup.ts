@@ -10,12 +10,12 @@ import {
 	localOnlyStores,
 	migrationsStore,
 	snapshotsStore,
-	type RestoreData
+	type RestoreSource
 } from '../domain/model';
 import type { BackupStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB, type Schema } from './db';
 import { storageError } from './errors';
-import { backupEncoderInWorker, runCodec } from './codec';
+import { backupEncoderInWorker, restoreInWorker } from './codec';
 import { addStoreRows, captureSnapshot, encodeRows } from './snapshot-data';
 import { replaceTrainingData } from './restore';
 import { withStorageWrite } from './write-lock';
@@ -84,7 +84,7 @@ export function browserBackupStore({
 	/** Offer gzip files in the picker; the worker still checks the actual content. */
 	choose = () => fileOpen({ extensions: ['.gz'], mimeTypes: ['application/gzip'] }),
 	/** Resolve only after validation of the file and its embedded recovery copies. */
-	decode = (input) => runCodec({ operation: 'decode', input }),
+	decode = (input) => restoreInWorker({ operation: 'decode', input }),
 	capture = captureSnapshot
 }: {
 	open?: typeof openTrainingDB;
@@ -97,8 +97,8 @@ export function browserBackupStore({
 	) => ReturnType<typeof fileSave>;
 	/** Select the user's local file before reading any restore data. */
 	choose?: () => Promise<File>;
-	/** Validate the incoming bytes before they can reach the database replacement step. */
-	decode?: (bytes: Uint8Array<ArrayBuffer>) => Promise<RestoreData>;
+	/** Validate the whole file before its rows can reach the database replacement step. */
+	decode?: (file: Blob) => Promise<RestoreSource>;
 	capture?: typeof captureSnapshot;
 } = {}): BackupStore {
 	return {
@@ -150,16 +150,19 @@ export function browserBackupStore({
 				return storageError('Selecting a backup file', error);
 			}
 			try {
-				// Bound the file allocation here; the worker independently caps decompressed bytes.
+				// The worker independently caps the decompressed bytes.
 				if (file.size > backupFileLimit) return err('Backup file exceeds the 1 GiB size limit.');
-				const data = await decode(new Uint8Array(await file.arrayBuffer()));
-				return await withStorageWrite(() =>
-					withTrainingDB(async (db) => {
-						const checkpoint = await capture(db, at, 'restore');
-						const receipt = await replaceTrainingData(db, data.data, checkpoint, data.snapshots);
-						return ok(receipt);
-					}, open)
-				);
+				const source = await decode(file);
+				try {
+					return await withStorageWrite(() =>
+						withTrainingDB(async (db) => {
+							const checkpoint = await capture(db, at, 'restore');
+							return ok(await replaceTrainingData(db, source, checkpoint, true));
+						}, open)
+					);
+				} finally {
+					source.close();
+				}
 			} catch (error) {
 				return storageError('Backup import', error);
 			}
