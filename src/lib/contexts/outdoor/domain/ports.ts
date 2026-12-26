@@ -36,7 +36,7 @@ export interface LocationGateway {
 	locate(): Promise<Result<LatLng>>;
 	/**
 	 * Begin roughly 1 Hz fix delivery to the callback. High accuracy costs battery and is
-	 * legitimate only while navigating; startup failures return directly, later fix
+	 * legitimate only while navigating or recording outside; startup failures return directly, later fix
 	 * errors arrive through the callback with a reason mapped from the browser's error
 	 * code, so classification never depends on the browser's wording or locale.
 	 */

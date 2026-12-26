@@ -46,7 +46,7 @@
 			if (!active) return;
 			workout = opened;
 			if (!opened.ok) return;
-			const saved = app.readSavedWorkouts();
+			const saved = await app.readSavedWorkouts();
 			if (active && saved.ok) isSaved = saved.value.includes(id);
 			const catalog = await app.listCatalog({ sport: opened.value.sport });
 			if (!active) return;
@@ -71,7 +71,7 @@
 
 	async function toggleSave() {
 		const app = await application();
-		const changed = isSaved ? app.unsaveWorkout(id) : app.saveWorkoutForLater(id);
+		const changed = await (isSaved ? app.unsaveWorkout(id) : app.saveWorkoutForLater(id));
 		saveError = changed.ok ? '' : changed.error;
 		if (changed.ok) isSaved = !isSaved;
 	}

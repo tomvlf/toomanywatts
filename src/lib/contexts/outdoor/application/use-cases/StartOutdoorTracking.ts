@@ -17,7 +17,7 @@ export type StartInput = {
 	id: string;
 	sport: SportId;
 	registry?: SportRegistry;
-	/** High accuracy costs battery; pass it only while navigating a route. */
+	/** High accuracy costs battery; pass it only while navigating or recording a ride. */
 	highAccuracy?: boolean;
 	/** Live UI notification after every processed batch. */
 	onChange?: (live: LiveTrack) => void;

@@ -8,6 +8,7 @@ import {
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { NO_LOAD, nextDay } from '../../domain/load-averages';
 import { resolveThresholds, type ThresholdEntry } from '../../domain/thresholds';
@@ -78,19 +79,15 @@ export const readCoachingPlanningHistory =
 				const descriptor = getSport(sport, registry);
 				if (!descriptor.ok) return descriptor;
 				const recent = group.recordings.filter((recording) => recording.recordedAt! >= windowStart);
-				const durations = recent.flatMap((recording) =>
-					recording.durationMinutes == null ? [] : [recording.durationMinutes]
-				);
+				const durations = recent.flatMap((recording) => trainedMinutes(recording) ?? []);
 				// No activity in the window is four weeks of rest; activities without a
 				// duration leave the volume unknown.
 				const minutes = recent.length ? sumPerWeek(durations) : 0;
 				const longestDurations = group.recordings.flatMap((recording) =>
-					recording.recordedAt! >= longestStart && recording.durationMinutes != null
-						? [recording.durationMinutes]
-						: []
+					recording.recordedAt! >= longestStart ? (trainedMinutes(recording) ?? []) : []
 				);
 				const longest = longestDurations.length ? Math.max(...longestDurations) : null;
-				// The newest calibration actually used on a saved ride; null when no ride carried one.
+				// The FTP in effect today, or else the newest one a saved ride was ridden with.
 				let ftpSource: RecordingSummary | null = null;
 				for (const recording of group.recordings) {
 					if (
@@ -99,7 +96,10 @@ export const readCoachingPlanningHistory =
 					)
 						ftpSource = recording;
 				}
-				const ftpWatts = ftpSource?.thresholds?.ftp ?? null;
+				const ftpWatts =
+					resolveThresholds(entries, sport, now).thresholds.ftp ??
+					ftpSource?.thresholds?.ftp ??
+					null;
 				const pace = paceInEffect(entries, group.recordings, sport, now);
 				// Only the legacy power-based history has a known default method.
 				const method = (recording: RecordingSummary): LoadStrategy =>

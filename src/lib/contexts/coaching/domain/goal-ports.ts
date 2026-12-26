@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID, Result } from '$lib/shared-kernel/types';
 import type { LoadStrategy, SportId } from '$lib/shared-kernel/sports';
+import type { TrainingEmphasis } from './model';
 
 /**
  * Goal-based coaching ports (GB 1.1 / GB 2.2).
@@ -58,6 +59,8 @@ export type GoalWorkoutReference = Readonly<{
 	minutes: number;
 	intensity: 'easy' | 'hard';
 	estimatedTss: number | null;
+	/** What the workout trains; null or absent for workouts without calibration. */
+	emphasis?: TrainingEmphasis | null;
 	/** How the load was estimated; absent keeps it out of load comparisons outside cycling. */
 	loadMethod?: LoadStrategy;
 	/** Scalable duration variants with stable IDs; null when not scalable. */

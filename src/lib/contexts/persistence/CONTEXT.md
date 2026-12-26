@@ -27,6 +27,10 @@ reading rows, so the analysis queue rebuilds the segment ledger after the matchi
 paths instead of by the whole-ride segment they lay on. `analysis-016` (v33) clears the same
 three again for the December 2026 detection and grouping rules. `analysis-017` (v34) adds the
 digests store and an index on job state, so the pending notice reads no finished job.
+`analysis-018` (v35) removes `analysis.segments`: recurring road segments were stored for every
+ride but no page showed them. A backup that still holds them restores without them.
+`workouts-002` (v36) adds `workouts.saved`, the workouts saved for later; the app moves the list
+there from localStorage at its next start, so backups hold it.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackup` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 
@@ -52,7 +56,7 @@ Persistence provides typed readers for recordings, tracks, routes, and conversat
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

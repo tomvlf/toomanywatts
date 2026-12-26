@@ -2,32 +2,21 @@
 import { describe, expect, it } from 'vitest';
 import { AnalyzeTrackTerrain, flattenTrack, type TerrainCompute } from './AnalyzeTrackTerrain';
 import { analyzeTrackTerrain } from '../../../domain/terrain/analyze';
-import {
-	memoryClimbRepository,
-	memorySegmentRepository,
-	type ClimbRepository,
-	type SegmentRepository
-} from '../../../domain/ports';
+import { memoryClimbRepository, type ClimbRepository } from '../../../domain/ports';
 import { createClimbIndex } from '../../../domain/terrain/climbGroups';
 import { trackAlongLatitude, rampElevation } from '../../../domain/terrain/__fixtures__/tracks';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
-import type { StoredSegment } from '../../../domain/terrain/rows';
 
 /**
  * The production compute path is the pure domain function in a worker that holds the
- * stored segments; tests run it inline against the repository's current segments.
+ * stored climbs; tests run it inline against the repository's current climbs.
  */
 const computeWith =
-	(segments: SegmentRepository, climbs?: ClimbRepository): TerrainCompute =>
+	(climbs: ClimbRepository): TerrainCompute =>
 	async (request) => {
 		const index = createClimbIndex();
-		for (const climb of climbs ? await climbs.list() : []) index.add(climb);
-		return analyzeTrackTerrain(
-			request.points,
-			(await segments.list()).map(({ id, points }) => ({ id, points })),
-			index,
-			request.trackId
-		);
+		for (const climb of await climbs.list()) index.add(climb);
+		return analyzeTrackTerrain(request.points, index, request.trackId);
 	};
 
 /** Turn synthetic terrain points into a saved outdoor track with one fix per second. */
@@ -87,16 +76,13 @@ describe('AnalyzeTrackTerrain', () => {
 		expect(flat[200_000]).toBeNull();
 	});
 
-	it('stores the detected climbs and registers long enough spans as new segments', async () => {
+	it('stores the detected climbs with a capped path', async () => {
 		const track = trackOf(steadyClimbPoints(), 'track-1');
 		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async () => track,
 			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
+			compute: computeWith(climbs)
 		});
 		expect(await analyze('track-1')).toEqual({ ok: true, value: undefined });
 		const rows = climbs.rows();
@@ -107,18 +93,10 @@ describe('AnalyzeTrackTerrain', () => {
 			category: 'Cat 3'
 		});
 		expect(rows[0].polyline.length).toBeLessThanOrEqual(256);
-		const stored = segments.rows();
-		expect(stored).toHaveLength(1);
-		// The one 5600 m span registers once, with its ride ledger entry and measured time.
-		expect(stored[0].lengthM).toBeGreaterThan(5000);
-		expect(stored[0].rides).toEqual([
-			{ trackId: 'track-1', startedAt: 1_000, elapsedMs: expect.any(Number) }
-		]);
 	});
 
-	it('recognizes a repeated ride, counts it once and never double-counts a re-analysis', async () => {
+	it('groups a repeated climb with the first and keeps the groups on a re-analysis', async () => {
 		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
 		const tracks = new Map([
 			['track-1', trackOf(steadyClimbPoints(), 'track-1', 1_000)],
 			['track-2', trackOf(steadyClimbPoints(), 'track-2', 86_400_000)]
@@ -126,23 +104,17 @@ describe('AnalyzeTrackTerrain', () => {
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async (id) => tracks.get(id),
 			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
+			compute: computeWith(climbs)
 		});
 		await analyze('track-1');
 		await analyze('track-2');
-		const afterTwo = segments.rows();
-		expect(afterTwo).toHaveLength(1);
-		expect(afterTwo[0].rides).toHaveLength(2);
 		const first = climbs.rows().find((row) => row.trackId === 'track-1');
 		const repeatedClimb = climbs.rows().find((row) => row.trackId === 'track-2');
 		expect(first?.groupId).toBe(first?.id);
 		expect(repeatedClimb?.groupId).toBe(first?.id);
 		expect(repeatedClimb?.elapsedMs).toBeGreaterThan(0);
-		// Re-analyzing an already counted track changes nothing.
+		// Re-analyzing an earlier track changes nothing.
 		await analyze('track-1');
-		expect(segments.rows()[0].rides).toHaveLength(2);
 		expect(climbs.rows().map((row) => row.groupId)).toEqual([first?.id, first?.id]);
 	});
 
@@ -155,7 +127,6 @@ describe('AnalyzeTrackTerrain', () => {
 		const descent = (d: number) => (d < 2_000 ? 0 : d < 3_000 ? (d - 2_000) * 0.06 : 60);
 		const twoHills = (d: number) => hill(500)(d) - descent(d) + hill(4_000)(d);
 		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
 		const tracks = new Map([
 			[
 				'one-hill',
@@ -177,14 +148,10 @@ describe('AnalyzeTrackTerrain', () => {
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async (id) => tracks.get(id),
 			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
+			compute: computeWith(climbs)
 		});
 		await analyze('one-hill');
 		await analyze('two-hills');
-		// The second ride covered the first one's whole route.
-		expect(segments.rows()[0].rides).toHaveLength(2);
 		const [shared] = climbs.rows().filter((row) => row.trackId === 'one-hill');
 		const later = climbs
 			.rows()
@@ -195,76 +162,21 @@ describe('AnalyzeTrackTerrain', () => {
 		expect(later[1].groupId).toBe(later[1].id);
 	});
 
-	it('records no effort when the ridden span is much longer than the matched segment', async () => {
-		const short = trackOf(
-			trackAlongLatitude({ spacingM: 10, count: 101, elevation: () => 0 }),
-			'short'
-		);
-		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
-		let tracks = new Map([['short', short]]);
-		const analyze = AnalyzeTrackTerrain({
-			readTrack: async (id) => tracks.get(id),
-			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
-		});
-		await analyze('short');
-		const known = segments.rows();
-		expect(known).toHaveLength(1);
-		expect(known[0].lengthM).toBeGreaterThan(900);
-		// A three-kilometre ride that covers the same kilometre registers, but is no effort.
-		tracks = new Map([
-			[
-				'long',
-				trackOf(trackAlongLatitude({ spacingM: 10, count: 301, elevation: () => 0 }), 'long')
-			]
-		]);
-		await analyze('long');
-		const covered: StoredSegment | undefined = segments
-			.rows()
-			.find((row) => row.id === known[0].id);
-		expect(covered?.rides).toHaveLength(2);
-		expect(covered?.rides[1]).toMatchObject({ trackId: 'long', elapsedMs: null });
-	});
-
-	it('skips spans shorter than the segment floor', async () => {
-		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
-		const analyze = AnalyzeTrackTerrain({
-			readTrack: async () =>
-				trackOf(trackAlongLatitude({ spacingM: 10, count: 21, elevation: () => 0 }), 'tiny'),
-			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
-		});
-		expect(await analyze('tiny')).toEqual({ ok: true, value: undefined });
-		expect(segments.rows()).toEqual([]);
-	});
-
 	it('reports missing tracks and worker failures without touching storage', async () => {
 		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
 		const missing = AnalyzeTrackTerrain({
 			readTrack: async () => undefined,
 			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
+			compute: computeWith(climbs)
 		});
 		expect(await missing('nope')).toEqual({ ok: false, error: 'No saved track with this ID.' });
 		const failing = AnalyzeTrackTerrain({
 			readTrack: async () => trackOf(steadyClimbPoints(), 'track-1'),
 			climbs,
-			segments,
-			compute: async () => ({ ok: false, error: 'The terrain worker failed.' }),
-			newId: () => crypto.randomUUID()
+			compute: async () => ({ ok: false, error: 'The terrain worker failed.' })
 		});
 		expect(await failing('track-1')).toEqual({ ok: false, error: 'The terrain worker failed.' });
 		expect(climbs.rows()).toEqual([]);
-		expect(segments.rows()).toEqual([]);
 	});
 
 	it('keeps the flattened indexes aligned with nulls between track segments', async () => {
@@ -302,17 +214,13 @@ describe('AnalyzeTrackTerrain', () => {
 			]
 		};
 		const climbs = memoryClimbRepository();
-		const segments = memorySegmentRepository();
 		const analyze = AnalyzeTrackTerrain({
 			readTrack: async () => twoSegments,
 			climbs,
-			segments,
-			compute: computeWith(segments, climbs),
-			newId: () => crypto.randomUUID()
+			compute: computeWith(climbs)
 		});
 		expect(await analyze('split')).toEqual({ ok: true, value: undefined });
-		// Two spans, the short one below the floor: one segment row, one climb row.
-		expect(segments.rows()).toHaveLength(1);
+		expect(climbs.rows()).toHaveLength(1);
 		const row = climbs.rows()[0];
 		expect(row).toBeTruthy();
 		// The stored polyline stays inside the climb's own indexes of the flattened stream.

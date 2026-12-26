@@ -2,7 +2,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import {
-		activityMinutes,
 		type ActivityListItemDto,
 		type CalendarDay
 	} from '../../application/queries/activity-calendar';
@@ -36,7 +35,7 @@
 	} = $props();
 
 	const km = $derived(item.distanceM === null ? null : item.distanceM / 1000);
-	const minutes = $derived(activityMinutes(item));
+	const minutes = $derived(item.durationMinutes);
 	const time = $derived(formatTime(minutes));
 	/** Under the title: what the value on the right does not say already. */
 	const more = $derived(

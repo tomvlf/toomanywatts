@@ -685,3 +685,34 @@ it('restores a history of many parts, waiting for each without losing the transa
 		expect(await db.get('analysis.samples', 'both')).toEqual({ id: 'both', samples });
 	});
 });
+
+it('restores a file from before the road segments were removed, without them', async () => {
+	await withTrainingDB((db) => db.put('devices.saved', { id: 'strap' }));
+	const payload = await backupFixture();
+	const stores: Record<string, unknown> = payload.stores;
+	stores['analysis.segments'] = [{ id: 'road', points: [], lengthM: 900, rides: [] }];
+	const result = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
+	await withTrainingDB(async (db) => {
+		expect(await db.getAllKeys('devices.saved')).toEqual(['strap']);
+	});
+});
+
+it('carries the workouts saved for later to another device', async () => {
+	await withTrainingDB((db) => db.put('workouts.saved', { id: 'tempo-3x12', savedAt: 5 }));
+	const payload = await backupFixture();
+	await withTrainingDB((db) => db.clear('workouts.saved'));
+	const result = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('workouts.saved')).toEqual([{ id: 'tempo-3x12', savedAt: 5 }]);
+	});
+});

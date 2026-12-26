@@ -28,6 +28,7 @@ export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalW
 					minutes: item.minutes,
 					intensity: item.trainingIntensity,
 					estimatedTss: item.estimatedTss,
+					emphasis: item.emphasis,
 					// An absent method keeps the estimate out of load comparisons.
 					...(item.loadMethod ? { loadMethod: item.loadMethod } : {}),
 					...(item.scalableMinutes ? { scalableMinutes: item.scalableMinutes } : {})

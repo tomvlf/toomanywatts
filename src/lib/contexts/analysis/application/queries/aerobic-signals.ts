@@ -7,6 +7,7 @@ import {
 	type SportId,
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository } from '../../domain/ports';
 import {
 	aerobicSignals,
@@ -42,7 +43,7 @@ export const readAerobicSignals =
 							{
 								recordingId: row.id,
 								at: row.recordedAt,
-								durationMinutes: row.durationMinutes ?? null,
+								durationMinutes: trainedMinutes(row),
 								stretches:
 									unit === 'watts'
 										? (row.performance?.hrPower ?? []).map((p) => ({ value: p.watts, hr: p.hr }))

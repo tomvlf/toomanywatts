@@ -24,16 +24,14 @@ import { type Result, ok } from '../shared-kernel/types';
 import { bus, clock, tracks, backgroundFailure, reportFailure } from './shared';
 import type { Bindings } from './container';
 
-/** Climbs, segments and the heatmap: detected in workers from the saved tracks, read by pages. */
+/** Climbs and the heatmap: detected in workers from the saved tracks, read by pages. */
 export function composeTerrain(bindings: Bindings) {
 	const terrain = bindings.terrain;
 	const readTrack = GetTrack(tracks);
 	const analyzeTerrain = AnalyzeTrackTerrain({
 		readTrack,
 		climbs: terrain.climbs,
-		segments: terrain.segments,
-		compute: terrainInWorker({ segments: terrain.segments, climbs: terrain.climbs }),
-		newId: () => crypto.randomUUID()
+		compute: terrainInWorker({ climbs: terrain.climbs })
 	});
 	const namedCatalog = withAthleteClimbs(httpNamedClimbCatalog(), terrain.athleteClimbs);
 	const matchNamed = MatchNamedClimbs({

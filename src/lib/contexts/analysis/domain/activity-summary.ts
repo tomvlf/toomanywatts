@@ -22,6 +22,21 @@ export type ActivitySummary = Readonly<{
 	source: 'track' | 'samples';
 }>;
 
+/**
+ * How long the athlete trained, in minutes: the time spent moving, or the whole duration when
+ * no movement was measured. An imported file's duration runs from start to finish, so a stop
+ * for coffee would count as training. Null when neither is known.
+ */
+export const trainedMinutes = (
+	record: Readonly<{
+		summary?: Pick<ActivitySummary, 'movingSeconds'> | null;
+		durationMinutes?: number | null;
+	}>
+): number | null =>
+	record.summary?.movingSeconds
+		? record.summary.movingSeconds / 60
+		: (record.durationMinutes ?? null);
+
 /** Measured totals of a GPS track, from the outdoor track totals query. */
 export type TrackTotalsInput = Readonly<{
 	/** Metres. */

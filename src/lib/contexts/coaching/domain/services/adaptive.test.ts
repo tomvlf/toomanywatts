@@ -862,6 +862,47 @@ describe('adaptive regression tests (coach plan review)', () => {
 		).toHaveLength(1);
 	});
 
+	it('leaves a hard session where the athlete put it, and names the rule', () => {
+		const plan = withHardDays(['2026-01-08', '2026-01-09']);
+		const moved: Plan = {
+			...plan,
+			weeks: plan.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.map((session) =>
+					session.date === '2026-01-09'
+						? {
+								...session,
+								appliedRules: [
+									...session.appliedRules,
+									{ id: 'athlete-move', explanation: 'The athlete moved this.' }
+								]
+							}
+						: session
+				)
+			}))
+		};
+		const result = adaptPlan({
+			plan: moved,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: noEvidence,
+			workouts
+		});
+		if (!result.ok) throw Error(result.error);
+		expect(sessionOn(result.value.plan, '2026-01-09')).toMatchObject({
+			intensity: 'hard',
+			status: 'planned'
+		});
+		expect(result.value.changedSessionIds).toEqual([]);
+		expect(
+			result.value.appliedRules.filter((item) => item.id === 'guardrail-hard-spacing')
+		).toEqual([
+			expect.objectContaining({
+				explanation: expect.stringContaining('The athlete put them there')
+			})
+		]);
+	});
+
 	it('counts partially overlapping high-zone spans as their union', () => {
 		// Regression: dedup skipped any span starting near a counted span's end, so two
 		// 15-minute spans overlapping by 5 minutes counted 15 instead of the 25-minute

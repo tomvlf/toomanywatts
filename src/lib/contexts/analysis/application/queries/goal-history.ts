@@ -14,6 +14,7 @@ import {
 	addDaysToCalendarDay,
 	isValidCalendarDay
 } from '$lib/shared-kernel/calendar-core';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
@@ -105,9 +106,7 @@ export const readGoalHistory =
 					const activeWeeks = countActiveWeeks(methodRecords, timeZone);
 
 					// Weekly minutes: total duration / (56/7) = total / 8.
-					const durations = methodRecords.flatMap((r) =>
-						r.durationMinutes == null ? [] : [r.durationMinutes]
-					);
+					const durations = methodRecords.flatMap((r) => trainedMinutes(r) ?? []);
 					const weeklyMinutes = durations.length
 						? Math.round(durations.reduce((s, v) => s + v, 0) / (GOAL_HISTORY_DAYS / 7))
 						: null;

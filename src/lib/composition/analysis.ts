@@ -205,7 +205,6 @@ export function composeAnalysis(
 	});
 	const recalculateAnalysis = RecalculateAnalysis({
 		queue: analysisQueue,
-		segments: terrain.segments,
 		heatmap: {
 			async clear() {
 				const cleared = await clearHeatmaps();
@@ -350,7 +349,7 @@ export function composeAnalysis(
 			if (retried.ok) kickAnalysis();
 			return retried;
 		},
-		/** Recalculate load, climbs and segments, or the heatmap from stored activities. */
+		/** Recalculate load, climbs or the heatmap from stored activities. */
 		recalculateAnalysis: (choice: RecalculationChoice) => recalculateAnalysis(choice),
 		/** Name a detected climb's group (or rename it); every ride is matched again. */
 		nameClimb,

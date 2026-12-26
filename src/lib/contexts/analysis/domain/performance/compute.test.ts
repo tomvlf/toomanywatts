@@ -241,3 +241,23 @@ it('keeps decoupling when a few heart rate seconds are missing, but not when man
 	expect(decoupling((i) => i % 50 === 0)).toBeCloseTo(100 * (1 - 140 / 147));
 	expect(decoupling((i) => i > 1800 && i % 2 === 0)).toBeNull();
 });
+
+it('reads decoupling from normalized power, and from hill-adjusted speed for a run', () => {
+	const decoupling = (sport: string, read: (i: number) => Partial<Observation>) => {
+		const result = computePerformance({
+			sport,
+			samples: samples.map((s, i) => ({ ...s, hr: 140, ...read(i) })),
+			thresholds: {}
+		});
+		if (!result.ok) throw Error(result.error);
+		return result.value.decoupling;
+	};
+	// The same average power, but the second half in blocks of a minute: it costs more.
+	const blocks = (i: number) => (i < 1800 ? 200 : Math.floor(i / 60) % 2 ? 300 : 100);
+	expect(decoupling('ride', (i) => ({ power: blocks(i) }))).toBeLessThan(-10);
+	// The same speed uphill is more work for the same heart rate.
+	const hill = (i: number) => (i < 1800 ? 0 : 0.05);
+	expect(decoupling('run', (i) => ({ grade: hill(i) }))).toBeLessThan(-20);
+	// Without grade the plain speed is compared.
+	expect(decoupling('run', () => ({ grade: null }))).toBeCloseTo(0);
+});

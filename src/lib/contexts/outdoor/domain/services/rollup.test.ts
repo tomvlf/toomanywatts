@@ -7,7 +7,7 @@ const point = (second: number, overrides: Partial<TrackPoint> = {}): TrackPoint 
 	at: second * 1000,
 	lat: 0,
 	lng: second / 10000,
-	accuracy: 2,
+	accuracy: null,
 	elevation: 100 + second,
 	speedMps: 5,
 	paused: false,
@@ -59,4 +59,16 @@ it('counts a climb in full but no altitude noise or drift at a stop', () => {
 	expect(hill).toBeGreaterThan(98);
 	expect(hill).toBeLessThan(102);
 	expect(heights((s) => 100 + s / 50, { speedMps: 0 })).toBe(0);
+});
+
+it('needs a rise of 10 m from the phone, whose GPS altitude wanders', () => {
+	const climbed = (accuracy: number | null, at: (second: number) => number) =>
+		rollup(Array.from({ length: 3600 }, (_, s) => point(s, { accuracy, elevation: at(s) })))
+			.elevationGain;
+	// A flat hour whose altitude slowly drifts 4 m up and down.
+	const flat = (s: number) => 100 + 4 * Math.sin(s / 60);
+	expect(climbed(4, flat)).toBe(0);
+	expect(climbed(null, flat)).toBeGreaterThan(50);
+	// A real climb still counts in full.
+	expect(climbed(4, (s) => s / 10)).toBeGreaterThan(355);
 });

@@ -61,13 +61,9 @@ export type AnalysisQueue = Readonly<{
 	adoptSavedRecording(id: ID): Promise<Result<boolean>>;
 	/**
 	 * Run every job of the chosen kinds again. The queue holds and waits for the job in
-	 * progress first, so `prepare` (clearing what those jobs rebuild) never races a
-	 * running job; nothing is requeued when it fails. Returns the queued jobs per kind.
+	 * progress first, so it cannot finish over its own new job. Returns the jobs per kind.
 	 */
-	requeueAll(
-		kinds: readonly AnalysisKind[],
-		prepare?: () => Promise<Result<void>>
-	): Promise<Result<Record<AnalysisKind, number>>>;
+	requeueAll(kinds: readonly AnalysisKind[]): Promise<Result<Record<AnalysisKind, number>>>;
 	/** Give failed jobs a fresh set of attempts. */
 	retryFailed(): Promise<Result<number>>;
 	status(): Promise<Result<AnalysisStatus>>;
@@ -86,10 +82,10 @@ const settledVersion = (now: number) =>
 
 /**
  * Run background analysis one job at a time, never in parallel, so a large import
- * cannot start hundreds of workers or race on the segment ledger. Jobs live in
+ * cannot start hundreds of workers or race on the climb groups. Jobs live in
  * storage: a closed tab resumes on the next kick. Pending performance runs before
  * terrain so load history fills first, and terrain runs in track start order so the
- * segment ledger does not depend on job IDs. Every failure keeps its reason.
+ * climb groups do not depend on job IDs. Every failure keeps its reason.
  */
 export function RunAnalysisQueue(deps: {
 	jobs: AnalysisJobRepository;
@@ -300,15 +296,11 @@ export function RunAnalysisQueue(deps: {
 			const applied = await apply({ upsert: [job], remove: [] });
 			return applied.ok ? ok(true) : applied;
 		},
-		async requeueAll(kinds, prepare) {
+		async requeueAll(kinds) {
 			pauses.add('recalculate');
 			try {
 				// Paused, the drain stops after its current job; wait for that one to finish.
 				if (running) await running;
-				if (prepare) {
-					const prepared = await prepare();
-					if (!prepared.ok) return prepared;
-				}
 				const jobs = await deps.jobs.list();
 				if (!jobs.ok) return jobs;
 				const changes = requeueAll(jobs.value, kinds, deps.clock.now());

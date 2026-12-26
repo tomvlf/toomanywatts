@@ -2,6 +2,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isActivityKind, kindLabel, type ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
 import {
@@ -95,10 +96,6 @@ export type ActivityListItemDto = CalendarActivity &
 		best5sWattsPerKg: number | null;
 	}>;
 
-/** Minutes of an activity: moving time, else its whole duration; null when neither was measured (D2). */
-export const activityMinutes = (item: ActivityListItemDto): number | null =>
-	item.movingSeconds !== null ? item.movingSeconds / 60 : item.durationMinutes;
-
 /** The dated activities as the period functions need them, in the same order: newest first. */
 export const periodItems = (
 	items: readonly ActivityListItemDto[],
@@ -110,7 +107,7 @@ export const periodItems = (
 			id: item.id,
 			sport: item.sport,
 			day: dayOf(item.recordedAt!),
-			minutes: activityMinutes(item),
+			minutes: item.durationMinutes,
 			simulated: item.simulated
 		}));
 
@@ -159,7 +156,7 @@ export const readActivityCalendar =
 					kind,
 					kindLabel: kindLabel(sport, kind, sportLabel),
 					recordedAt: record.recordedAt ?? null,
-					durationMinutes: record.durationMinutes ?? null,
+					durationMinutes: trainedMinutes(record),
 					tss: record.tss ?? null,
 					loadMethod: record.loadMethod ?? null,
 					loadGap: loadGap(record, known.ok && known.value.metrics.includes('load')),

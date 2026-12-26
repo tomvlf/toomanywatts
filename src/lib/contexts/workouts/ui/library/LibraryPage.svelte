@@ -54,9 +54,9 @@
 	async function load() {
 		result = null;
 		const app = await application();
-		const saved = app.readSavedWorkouts();
+		const [saved, read] = await Promise.all([app.readSavedWorkouts(), app.readLibrary()]);
 		if (saved.ok) savedIds = saved.value;
-		result = await app.readLibrary();
+		result = read;
 	}
 	onMount(() => void load());
 

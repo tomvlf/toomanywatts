@@ -20,7 +20,7 @@ teleport split instead of bridging it, downsamples bursts to ~1 Hz and never ass
 altitude. Grade is rise/run over measured 10-30 m spans. One accumulator (`segmentRollup`) totals
 live and stored segments: steps under 0.5 m/s are stops, and only rises of 2 m or more count as
 ascent. Imported tracks have no stored grade; readTrackGrades fits it over 50 m either side. LocationGateway starts and stops one
-~1 Hz watch; high accuracy only while navigating. Watch failures carry the browser's message
+~1 Hz watch; high accuracy only while navigating or recording a ride outside. Watch failures carry the browser's message
 for the rider and a reason (refused|unavailable|timeout) the adapter maps from the error code,
 never from the wording or locale. A permission refusal before the first fix
 ends the tracking session (watch released, nothing stored, reported via onRefused); timeouts
@@ -84,7 +84,7 @@ is refused; flat ground is never assumed.
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. The app shell remains usable without Geolocation; report it at outdoor start and keep indoor recording usable. Null readings show `--`, never fake success.
 
-Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
+Never exceed 50 ms ride tasks. Lazy modules/data, workers for compute, streamed imports, capped Canvas 2D, GPS ~1 Hz (high accuracy only navigating or recording outside), opt-in wake lock, batch writes and throttle UI. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.
 
 ## Test
 

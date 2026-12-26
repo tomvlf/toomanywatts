@@ -234,6 +234,50 @@ it('takes the longest session from the 30 days ending today', async () => {
 	);
 });
 
+it('reads the FTP in effect for someone who only imports rides', async () => {
+	const rides: readonly Recording[] = [
+		{ id: 'a', recordedAt: december(3), durationMinutes: 60, tss: 50, loadMethod: 'powerTSS' }
+	];
+	const entry = {
+		id: 'entry',
+		sport: 'ride',
+		effectiveFrom: november(1, 0),
+		ftp: 250,
+		paceSeconds: null,
+		hr: null,
+		weightKg: null,
+		enteredAt: november(1)
+	} as const;
+	const read = (recordings: readonly Recording[]) =>
+		readCoachingPlanningHistory(
+			new MemoryRecordingRepository(recordings),
+			clock,
+			undefined,
+			new MemoryThresholdHistoryRepository([entry])
+		)();
+	expect(await read(rides)).toMatchObject(ok([{ ftpWatts: 250, sufficiency: 'supported' }]));
+	// It also wins from an older FTP a ride in the app was ridden with.
+	expect(await read([{ ...rides[0]!, thresholds: { ftp: 210 } }])).toMatchObject(
+		ok([{ ftpWatts: 250 }])
+	);
+});
+
+it('leaves the stops of an imported ride out of the volume and the longest session', async () => {
+	const summary = {
+		distanceM: 80_000,
+		movingSeconds: 10_800,
+		elevationGainM: null,
+		avgSpeedKmh: null,
+		avgHr: null,
+		avgPower: null,
+		workKj: null,
+		source: 'track'
+	} as const;
+	const ride: Recording = { id: 'café', recordedAt: december(5), durationMinutes: 240, summary };
+	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository([ride]), clock)();
+	expect(result).toMatchObject(ok([{ recentWeeklyMinutes: 45, longestSessionMinutes: 180 }]));
+});
+
 it('supports rTSS history once a threshold pace is in effect and reports where it came from', async () => {
 	const runs: readonly Recording[] = [
 		{

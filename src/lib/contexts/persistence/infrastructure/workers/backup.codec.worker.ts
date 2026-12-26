@@ -28,6 +28,7 @@ import {
 	backupStores,
 	laterBackupStores,
 	migrationsStore,
+	retiredBackupStores,
 	snapshotsStore,
 	snapshotLimit,
 	type AggregateStore,
@@ -157,6 +158,7 @@ async function verifyDocument(file: Blob, nested: boolean) {
 	};
 
 	async function check(row: unknown) {
+		if (retiredBackupStores.includes(store)) return;
 		if (isAggregate(store)) {
 			const valid = backupRow.safeParse(row).success && isBackupAggregateRecord(store, row);
 			if (!valid) {
@@ -224,7 +226,8 @@ async function verifyDocument(file: Blob, nested: boolean) {
 	const names = new Set<string>(backupStores);
 	const optional = new Set<string>(laterBackupStores);
 	for (const name of Object.keys(stores)) {
-		if (!names.has(name)) throw new Error(`Backup contains unknown store: ${name}.`);
+		if (!names.has(name) && !retiredBackupStores.includes(name))
+			throw new Error(`Backup contains unknown store: ${name}.`);
 	}
 	for (const name of names) {
 		if (!Object.hasOwn(stores, name) && !optional.has(name))

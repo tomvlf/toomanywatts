@@ -4,7 +4,9 @@ import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { TerrainPoint } from './climbs';
 import { haversineMetres } from '$lib/shared-kernel/distance';
 import { pointToSegmentMetres } from './geo';
-import type { SegmentSpan } from './segments';
+
+/** Inclusive start and end indexes in the fixes being matched. */
+type Span = Readonly<{ start: number; end: number }>;
 
 /**
  * A named climb's geometry as matching needs it: ordered checkpoints from the foot
@@ -143,7 +145,7 @@ type SpanLegs = Readonly<{
 /** Exported for its equivalence test against a scan of every leg. */
 export function indexSpanLegs(
 	points: readonly (TerrainPoint | null)[],
-	span: SegmentSpan,
+	span: Span,
 	reachM: number
 ): SpanLegs {
 	const cellLat = Math.max(reachM, 1) / METRES_PER_DEGREE;
@@ -281,7 +283,7 @@ const usable = (climb: NamedClimbGeometry) =>
 
 function matchInSpan(
 	points: readonly (TerrainPoint | null)[],
-	span: SegmentSpan,
+	span: Span,
 	along: Float64Array,
 	legs: SpanLegs,
 	climb: NamedClimbGeometry,
@@ -476,7 +478,7 @@ export function matchNamedClimbs(
 	const attempts: NamedClimbAttempt[] = [];
 	for (const run of bridgedRuns(points, options.radiusM)) {
 		const fixes = run.map((index) => points[index] as TerrainPoint);
-		const span: SegmentSpan = { start: 0, end: fixes.length - 1 };
+		const span: Span = { start: 0, end: fixes.length - 1 };
 		const near = climbsNearRide(fixes, candidates, options.radiusM);
 		if (!near.length) continue;
 		const along = new Float64Array(fixes.length);

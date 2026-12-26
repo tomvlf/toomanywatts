@@ -5,7 +5,6 @@ import type {
 	AthleteNamedClimb,
 	ClimbRepository,
 	NamedClimbAttemptRepository,
-	SegmentRepository,
 	StoredClimb,
 	StoredNamedClimbAttempt
 } from '../../../analysis/domain/ports';
@@ -103,36 +102,6 @@ export function climbRepository(): ClimbRepository {
 				return ok(undefined);
 			} catch (error) {
 				return storageError('Replacing the track climbs', error);
-			}
-		}
-	};
-}
-
-/** Persisted recurring segments with their ridden counts and best efforts. */
-export function segmentRepository(): SegmentRepository {
-	return {
-		/** All stored segments for the segment detail views. */
-		list: () => withTrainingDB((db) => db.getAll('analysis.segments')),
-		/** Look up one segment row; a missing ID stays undefined. */
-		get: (id) => withTrainingDB((db) => db.get('analysis.segments', id)),
-		/** Keys only: cheap enough to check before every terrain job. */
-		ids: () => withTrainingDB((db) => db.getAllKeys('analysis.segments')),
-		/** Insert or replace one segment row in one write. */
-		async save(segment) {
-			try {
-				await withStorageWrite(() => withTrainingDB((db) => db.put('analysis.segments', segment)));
-				return ok(undefined);
-			} catch (error) {
-				return storageError('Saving the segment', error);
-			}
-		},
-		/** Empty the ledger in one write; its ride entries go with it. */
-		async clear() {
-			try {
-				await withStorageWrite(() => withTrainingDB((db) => db.clear('analysis.segments')));
-				return ok(undefined);
-			} catch (error) {
-				return storageError('Clearing the segments', error);
 			}
 		}
 	};

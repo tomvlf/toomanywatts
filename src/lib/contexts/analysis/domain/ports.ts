@@ -16,12 +16,7 @@ import type {
 	RecordingCoverage,
 	WellnessCheckIn
 } from './model';
-import {
-	outlineClimbs,
-	type ClimbOutline,
-	type StoredClimb,
-	type StoredSegment
-} from './terrain/rows';
+import { outlineClimbs, type ClimbOutline, type StoredClimb } from './terrain/rows';
 import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
 import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
@@ -52,7 +47,7 @@ export interface RecordingRepository extends Reader<Recording> {
 /** The making of the summaries and outlines, shared with the storage that keeps them. */
 export { SUMMARY_SHAPE, summarizeRecording, type RecordingSummary } from './recording-summary';
 export { OUTLINE_SHAPE, outlineClimbs, outlinePages } from './terrain/rows';
-export type { ClimbOutline, StoredClimb, StoredSegment, SegmentRide } from './terrain/rows';
+export type { ClimbOutline, StoredClimb } from './terrain/rows';
 export type { AnalysisJob } from './jobs';
 
 /**
@@ -239,16 +234,6 @@ export function memoryNamedClimbCatalog(
 	};
 }
 
-/** Persisted recurring segments, with their ridden counts and best efforts. */
-export interface SegmentRepository extends Reader<StoredSegment> {
-	/** Every stored segment's ID, read without the segments' points. */
-	ids(): Promise<ID[]>;
-	/** Insert or replace one segment row in one write. */
-	save(segment: StoredSegment): Promise<Result<void>>;
-	/** Drop the whole ledger before every track is analyzed again in start order. */
-	clear(): Promise<Result<void>>;
-}
-
 /** In-memory ClimbRepository for tests: replace clears only the named track's rows. */
 export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbRepository & {
 	/** Copied rows for assertions. */
@@ -295,36 +280,6 @@ export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbR
 				}),
 				...climbs.map((climb) => ({ ...climb }))
 			);
-			return ok(undefined);
-		},
-		rows: () => [...stored]
-	};
-}
-
-/** In-memory SegmentRepository for tests: save inserts or replaces by ID. */
-export function memorySegmentRepository(rows: readonly StoredSegment[] = []): SegmentRepository & {
-	/** Copied rows for assertions. */
-	rows(): StoredSegment[];
-} {
-	const stored = [...rows];
-	return {
-		async list() {
-			return [...stored];
-		},
-		async get(id) {
-			return stored.find((row) => row.id === id);
-		},
-		async ids() {
-			return stored.map((row) => row.id);
-		},
-		async save(segment) {
-			const next = [...stored.filter((row) => row.id !== segment.id), { ...segment }];
-			stored.length = 0;
-			stored.push(...next);
-			return ok(undefined);
-		},
-		async clear() {
-			stored.length = 0;
 			return ok(undefined);
 		},
 		rows: () => [...stored]

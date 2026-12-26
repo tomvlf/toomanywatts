@@ -4,7 +4,6 @@
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { tick, untrack } from 'svelte';
 	import {
-		activityMinutes,
 		dailyTotals,
 		localDay,
 		type ActivityListItemDto,
@@ -41,15 +40,7 @@
 
 	const year = $derived(period.unit === 'year' ? Number(period.from.slice(0, 4)) : null);
 	const months = $derived(year === null ? null : yearSummary(items, year, today, localDay));
-	/** The heatmap counts time as the blocks do. */
-	const days = $derived(
-		year === null
-			? null
-			: dailyTotals(
-					items.map((item) => ({ ...item, durationMinutes: activityMinutes(item) })),
-					localDay
-				)
-	);
+	const days = $derived(year === null ? null : dailyTotals(items, localDay));
 	let metric = $state<HeatMetric>('load');
 	let selected = $state(untrack(() => day));
 	let heatmap = $state<HTMLElement>();

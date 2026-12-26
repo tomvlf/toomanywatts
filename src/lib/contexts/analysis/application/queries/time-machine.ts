@@ -23,6 +23,7 @@ import {
 } from '../../domain/compare';
 import type { Recording } from '../../domain/model';
 import type { RecordingSummary } from '../../domain/recording-summary';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
 import type { TrainingZone } from '../../domain/zones';
@@ -130,9 +131,7 @@ export const readTimeMachine =
 			const fitness = new Map(
 				(progress.value.pmc[0]?.days ?? []).map(({ day, ctl }) => [day, ctl])
 			);
-			const form = new Map(
-				(progress.value.pmc[0]?.days ?? []).map(({ day, tsb }) => [day, tsb])
-			);
+			const form = new Map((progress.value.pmc[0]?.days ?? []).map(({ day, tsb }) => [day, tsb]));
 			const real = rows
 				.filter((row) => !row.simulated && row.recordedAt != null)
 				.map((row) => ({ row, day: dayOf(row.recordedAt!) }))
@@ -148,7 +147,7 @@ export const readTimeMachine =
 			const minutes = new Map<number, number | null>();
 			for (const { row, day } of real) {
 				const before = minutes.get(day) ?? (minutes.has(day) ? null : 0);
-				const own = row.durationMinutes ?? null;
+				const own = trainedMinutes(row);
 				minutes.set(day, before === null || own === null ? null : before + own);
 			}
 
@@ -254,10 +253,7 @@ export const fitnessOn = (data: TimeMachine, day: number) => totals(data, day)?.
  * Fitness and form of one day, for the bottles: taller is fitter, fuller is fresher. Null when
  * the day is outside the read history; a day without a load keeps its decayed values.
  */
-export function loadOn(
-	data: TimeMachine,
-	day: number
-): Pick<DayTotals, 'fitness' | 'form'> | null {
+export function loadOn(data: TimeMachine, day: number): Pick<DayTotals, 'fitness' | 'form'> | null {
 	const entry = totals(data, day);
 	return entry ? { fitness: entry.fitness, form: entry.form } : null;
 }

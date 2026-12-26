@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import {
-	memoryClimbRepository,
-	memorySegmentRepository,
-	type StoredClimb,
-	type StoredSegment
-} from './ports';
+import { memoryClimbRepository, type StoredClimb } from './ports';
 
 const climb = (id: string, trackId: string): StoredClimb => ({
 	id,
@@ -62,22 +57,4 @@ it('reassigns stored group members when replacing a bridging ride', async () => 
 		['legacy', 'group-a'],
 		['bridge', 'group-a']
 	]);
-});
-
-it('upserts segment rows by ID and reads them back', async () => {
-	const segment: StoredSegment = {
-		id: 'seg-1',
-		points: [{ lat: 0, lng: 0 }],
-		lengthM: 1000,
-		rides: [{ trackId: 'track-1', startedAt: 10, elapsedMs: 120_000 }]
-	};
-	const repo = memorySegmentRepository([segment]);
-	expect(await repo.save({ ...segment, rides: [] })).toEqual({
-		ok: true,
-		value: undefined
-	});
-	expect(repo.rows()).toHaveLength(1);
-	expect(await repo.ids()).toEqual(['seg-1']);
-	expect(await repo.get('seg-1')).toMatchObject({ rides: [] });
-	expect(await repo.list()).toHaveLength(1);
 });

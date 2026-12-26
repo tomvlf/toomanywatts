@@ -26,7 +26,8 @@ const PHASE_EMPHASIS: Record<Phase, readonly (readonly TrainingEmphasis[])[]> = 
 	],
 	recovery: [['recovery'], ['endurance']]
 };
-function emphasisRank(phase: Phase, emphasis: TrainingEmphasis) {
+/** How well a workout's emphasis suits a phase; lower is better. */
+export function emphasisRank(phase: Phase, emphasis: TrainingEmphasis) {
 	const groups = PHASE_EMPHASIS[phase];
 	const index = groups.findIndex((group) => group.includes(emphasis));
 	return index === -1 ? groups.length : index;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describeError } from './stored-activity';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingReviewDto } from '../dto';
 
@@ -23,7 +24,7 @@ export const readRecordingForCoaching =
 				id,
 				...(recording.sport !== undefined && { sport: recording.sport }),
 				...(recording.loadMethod && { loadMethod: recording.loadMethod }),
-				durationMinutes: recording.durationMinutes ?? null,
+				durationMinutes: trainedMinutes(recording),
 				tss: recording.tss ?? null,
 				plannedSessionId: recording.plannedSessionId ?? null
 			});

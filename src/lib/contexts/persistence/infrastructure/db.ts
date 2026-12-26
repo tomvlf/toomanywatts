@@ -20,8 +20,7 @@ import type {
 import type {
 	AthleteNamedClimb,
 	StoredClimb,
-	StoredNamedClimbAttempt,
-	StoredSegment
+	StoredNamedClimbAttempt
 } from '../../analysis/domain/ports';
 import type {
 	AnalysisJob,
@@ -75,7 +74,8 @@ export interface Schema extends DBSchema {
 	'analysis.morning': RepositoryRow<MorningReadingRepository>;
 	'analysis.coverage': Row<Parameters<RecordingCoverageRepository['save']>[0]>;
 	'analysis.climbs': Row<StoredClimb> & { indexes: { trackId: string; groupId: string } };
-	'analysis.segments': Row<StoredSegment>;
+	/** Of earlier versions: `analysis-018` removes it, older migrations still empty it. */
+	'analysis.segments': Row<{ id: string }>;
 	/** Of earlier versions: only emptied, see `oldHeatmaps`. */
 	'analysis.heatmap': Row<{ id: string }>;
 	'analysis.heatmapLines': Row<{ id: string }>;
@@ -95,6 +95,8 @@ export interface Schema extends DBSchema {
 	'persistence.snapshots': { key: string; value: Snapshot } & { indexes: { at: string } };
 	'persistence.migrations': { key: string; value: MigrationRecord };
 	'devices.saved': Row;
+	/** Workouts saved for later: the ID of the workout and when it was saved. */
+	'workouts.saved': Row<{ id: string; savedAt: number }>;
 }
 
 // Migrations predating explicit version declarations belong to the v8 baseline.
