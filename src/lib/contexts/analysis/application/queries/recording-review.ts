@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the main numbers of one activity.
+ */
+
 import { describeError } from './stored-activity';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { trainedMinutes } from '../../domain/activity-summary';

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds out which known climbs were ridden on one GPS track.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import type {
@@ -14,9 +18,13 @@ import { flattenTrack } from './AnalyzeTrackTerrain';
 
 /** Match one saved track against same-origin catalog geometry and replace its named attempts. */
 export function MatchNamedClimbs(deps: {
+	/** Reads one GPS track. */
 	readTrack: (id: ID) => Promise<Track | undefined>;
+	/** The list of known climbs. */
 	catalog: NamedClimbCatalogPort;
+	/** Where the rides over known climbs are kept. */
 	attempts: NamedClimbAttemptRepository;
+	/** Does the calculations. */
 	compute: NamedClimbMatchCompute;
 }) {
 	return async (trackId: ID): Promise<Result<'analyzed' | 'deferred' | 'missing'>> => {

@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves since when every activity is recorded in the app.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { recordingCoverageId, type RecordingCoverage } from '../../../domain/model';
 import type { RecordingCoverageRepository } from '../../../domain/ports';
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
 /**

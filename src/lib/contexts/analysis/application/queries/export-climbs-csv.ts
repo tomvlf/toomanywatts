@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Writes all climbs to a CSV file: a table that a spreadsheet can open.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { namedFor, readClimbs } from './climbs';
 import type { NamedClimbAttemptRepository } from '../../domain/ports';
 
+/** The names of the columns, in order. */
 const columns = [
 	'id',
 	'name',

@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps the list of climbs the athlete wants to ride.
+ */
+
 import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import type { ClimbWishRepository } from '../../../domain/ports';
 
+/** What this action needs from the outside. */
 type Dependencies = Readonly<{
+	/** Where the list is kept. */
 	wishes: Pick<ClimbWishRepository, 'save' | 'remove'>;
+	/** The current time. */
 	clock: ClockPort;
 }>;
 

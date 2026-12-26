@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Saves body weights of earlier days.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { defaultSport } from '$lib/shared-kernel/sports';

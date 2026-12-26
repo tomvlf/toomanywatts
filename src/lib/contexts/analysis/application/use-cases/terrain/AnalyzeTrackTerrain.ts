@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds the climbs on one GPS track and saves them.
+ */
+
 import { err, type ID, type Result } from '$lib/shared-kernel/types';
 import { append } from '$lib/shared-kernel/arrays';
 import type { Track, TrackPoint } from '$lib/contexts/outdoor/domain/ports';
@@ -26,12 +30,14 @@ export function flattenTrack(track: Track): (TrackPoint | null)[] {
 	return points;
 }
 
+/** The line of a climb for the map, with few enough points to draw quickly. */
 function climbPolyline(points: readonly (TrackPoint | null)[], climb: Climb) {
 	const path = points.slice(climb.start, climb.end + 1).filter((point) => point != null);
 	// Filter keeps TypeScript honest; spans never contain nulls between their bounds.
 	return displayPath(path, MAX_CLIMB_POLYLINE);
 }
 
+/** A found climb in the form it is saved in. */
 function storedClimb(
 	trackId: ID,
 	climb: Climb,
@@ -88,8 +94,11 @@ function withGroups(rows: readonly StoredClimb[], groups: readonly ClimbGroupRef
  * assumed.
  */
 export function AnalyzeTrackTerrain(deps: {
+	/** Reads one GPS track. */
 	readTrack: (id: ID) => Promise<Track | undefined>;
+	/** Where the climbs are kept. */
 	climbs: ClimbRepository;
+	/** Does the calculations. */
 	compute: TerrainCompute;
 }) {
 	return async (trackId: ID): Promise<Result<void>> => {

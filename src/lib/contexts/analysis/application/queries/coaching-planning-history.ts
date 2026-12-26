@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the recent training of each sport, to make a plan.
+ */
+
 import { dated, describeError, valid } from './stored-activity';
 import {
 	defaultSport,
@@ -26,6 +30,7 @@ const WINDOW_DAYS = 28;
 const LONGEST_WINDOW_DAYS = 30;
 /** Load averages look back at most this far; older load has decayed away. */
 const LOAD_AVERAGE_DAYS = 365;
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /**
@@ -227,6 +232,7 @@ function sumPerWeek(values: readonly number[]): number | null {
 
 /** Deterministic order across calls, independent of storage iteration order. */
 function bySportThenMethod(a: CoachingPlanningHistoryDto, b: CoachingPlanningHistoryDto): number {
+	/** The sport and the way of measuring, as one piece of text to sort by. */
 	const key = (entry: CoachingPlanningHistoryDto) =>
 		`${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
 	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;

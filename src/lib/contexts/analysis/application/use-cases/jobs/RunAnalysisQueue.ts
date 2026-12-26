@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The list of background work. After an import or a ride, every activity is worked out one at a
+ * time, so the phone stays usable.
+ */
+
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -49,6 +54,7 @@ export type AnalysisQueue = Readonly<{
 	start(): Promise<void>;
 	/** Hold after the current job; kicks while held run on release. */
 	pause(reason: PauseReason): void;
+	/** Let the work go on, unless another reason still holds it. */
 	resume(reason: PauseReason): void;
 	/** Rerun recordings of a sport from a date on after its thresholds changed. */
 	requeueAfterThresholds(sport: SportId, from: number): Promise<Result<number>>;
@@ -66,6 +72,7 @@ export type AnalysisQueue = Readonly<{
 	requeueAll(kinds: readonly AnalysisKind[]): Promise<Result<Record<AnalysisKind, number>>>;
 	/** Give failed jobs a fresh set of attempts. */
 	retryFailed(): Promise<Result<number>>;
+	/** How much work is waiting, done or failed. */
 	status(): Promise<Result<AnalysisStatus>>;
 	/** One target's job, or null before reconciliation has seen it. */
 	job(kind: AnalysisKind, targetId: ID): Promise<Result<AnalysisJob | null>>;
@@ -88,10 +95,15 @@ const settledVersion = (now: number) =>
  * climb groups do not depend on job IDs. Every failure keeps its reason.
  */
 export function RunAnalysisQueue(deps: {
+	/** Where the list of work is kept. */
 	jobs: AnalysisJobRepository;
+	/** Where the activities are kept. */
 	recordings: RecordingRepository;
+	/** What to do for each kind of work. */
 	run: Partial<Readonly<Record<AnalysisKind, JobRunner>>>;
+	/** The current time. */
 	clock: ClockPort;
+	/** Announces what happened. */
 	bus: EventBus;
 	/** Without it, every start compares all activities with their jobs. */
 	settled?: AnalysisSettled;

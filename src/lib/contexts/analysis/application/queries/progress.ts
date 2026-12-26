@@ -1,26 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out fitness, fatigue and form for every day. Fitness is the slow average of training load
+ * over 42 days, fatigue the fast one over 7 days, and form is fitness minus fatigue.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { CHRONIC_DAYS, NO_LOAD, nextDay } from '../../domain/load-averages';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /** Details of an activity left out of the PMC for having no load score. */
 export type LeftOutActivity = Readonly<{
+	/** The unique name of the activity. */
 	id: string;
+	/** The day, counted in days since 1970. */
 	day: number;
+	/** The sport. */
 	sport: string;
 }>;
 
 /** One day of a chart series. */
 export type PmcPoint = Readonly<{
+	/** The day, counted in days since 1970. */
 	day: number;
 	/** Raw daily load (sum of TSS for the day). Zero for rest days. Always set by managementChart. */
 	load?: number;
+	/** Fitness; null when unknown. */
 	ctl: number | null;
+	/** Fatigue; null when unknown. */
 	atl: number | null;
+	/** Form; null when unknown. */
 	tsb: number | null;
 	/** Activities without a load score in the chronic window, left out. */
 	leftOut?: number;
@@ -183,12 +196,17 @@ export function assessConfidence(days: readonly PmcPoint[], totalDays: number): 
 
 /** The latest fitness, fatigue and form estimate of one sport's load series; null fields are unknown. */
 export type FormDto = Readonly<{
+	/** The sport. */
 	sport: SportId;
+	/** How the load was measured. */
 	method: string;
 	/** UTC day of the estimate: today, or the last activity's day if that is later. */
 	day: string;
+	/** Fitness; null when unknown. */
 	ctl: number | null;
+	/** Fatigue; null when unknown. */
 	atl: number | null;
+	/** Form; null when unknown. */
 	tsb: number | null;
 	/** Activities without a load score in the chronic window, left out of the estimate. */
 	leftOut?: number;
@@ -198,7 +216,9 @@ export type FormDto = Readonly<{
 
 /** One load method's chart series, as readProgress returns it. */
 export type PmcSeries = Readonly<{
+	/** How the load was measured. */
 	method: string;
+	/** One point for each day. */
 	days: readonly PmcPoint[];
 }>;
 
@@ -233,14 +253,19 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 export type CombinedFormDto = Readonly<{
 	/** UTC day of the estimate: today, or the last activity's day if that is later. */
 	day: string;
+	/** Fitness; null when unknown. */
 	ctl: number | null;
+	/** Fatigue; null when unknown. */
 	atl: number | null;
+	/** Form; null when unknown. */
 	tsb: number | null;
 	/** Activities without a load score in the chronic window, left out of the estimate. */
 	leftOut?: number;
 	/** Confidence in this estimate based on data quantity and quality. */
 	confidence?: PmcConfidence;
+	/** The sports that were added up. */
 	sports: readonly SportId[];
+	/** The ways of measuring that were added up. */
 	methods: readonly string[];
 }>;
 

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Shows one known climb with every ride the athlete made on it.
+ */
+
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type {
@@ -11,17 +15,25 @@ import type { StoredNamedClimbAttempt } from '../../domain/terrain/namedRows';
 
 /** One ride over a named climb, with where on the track it ran. */
 export type NamedClimbAttemptDto = Readonly<{
+	/** The unique name of this ride over the climb. */
 	id: ID;
+	/** The GPS track. */
 	trackId: ID;
 	/** The activity it was ridden in; null when only the track is left. */
 	activityId: ID | null;
 	/** When the ride started; null when its track is gone or never had a start time. */
 	dateMs: number | null;
+	/** The first point of the climb on the track. */
 	startIdx: number;
+	/** The last point of the climb on the track. */
 	endIdx: number;
+	/** The distance ridden, in metres. */
 	distanceM: number;
+	/** Metres climbed; null when unknown. */
 	riseM: number | null;
+	/** How long it took, in milliseconds; null when unknown. */
 	elapsedMs: number | null;
+	/** Which part of the climb was ridden, from 0 to 1. */
 	coverage: number;
 	/** Metres above the foot where the ride joined; 0 for a full ascent from the foot. */
 	joinedM: number;
@@ -29,24 +41,37 @@ export type NamedClimbAttemptDto = Readonly<{
 
 /** A named climb from the catalog, with what the athlete's rides add to it. */
 export type NamedClimbSummaryDto = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** The name on screen. */
 	name: string;
+	/** Other names for the same climb. */
 	aliases: readonly string[];
+	/** Which side of the climb it is; null when there is one side. */
 	variant: string | null;
+	/** The country. */
 	country: string;
+	/** Who published the climb, and what may be done with it. */
 	licence: NamedClimbCatalogEntry['licence'];
 	/** Named by the athlete on this device: its length is measured, not published. */
 	own: boolean;
+	/** The published numbers of the climb. */
 	published: NamedClimbCatalogEntry['published'];
+	/** Its length, in metres. */
 	lengthM: number;
+	/** How many times it was ridden. */
 	timesRidden: number;
+	/** The best time, in milliseconds; null when unknown. */
 	bestTimeMs: number | null;
+	/** The last ride, in Unix milliseconds; null when unknown. */
 	lastRiddenMs: number | null;
 }>;
 
 /** One named climb with every attempt the athlete rode on it. */
 export type NamedClimbDetailDto = Readonly<{
+	/** The climb. */
 	catalog: NamedClimbSummaryDto;
+	/** Every ride on it. */
 	attempts: readonly NamedClimbAttemptDto[];
 }>;
 
@@ -55,14 +80,19 @@ export type NamedClimbDetailDto = Readonly<{
  * times. A track missing from `trackStarts` (an older row) is read whole from `tracks`.
  */
 export type NamedClimbDependencies = Readonly<{
+	/** The list of known climbs. */
 	catalog: NamedClimbCatalogPort;
+	/** Where the rides over known climbs are kept. */
 	attempts: NamedClimbAttemptRepository;
+	/** Tells when each ride began. */
 	trackStarts: TrackStartReader;
+	/** Where the GPS tracks are kept. */
 	tracks: TrackRepository;
 }>;
 
 /** One named climb's page also reads which activity each track belongs to. */
 export type NamedClimbDetailDependencies = NamedClimbDependencies &
+	/** The recorded activities. */
 	Readonly<{ recordings: Pick<RecordingRepository, 'summaries'> }>;
 
 /**
@@ -100,6 +130,7 @@ const timed = (rows: readonly StoredNamedClimbAttempt[]) =>
 		.map((row) => row.elapsedMs)
 		.filter((value): value is number => value != null);
 
+/** The shortest time from foot to top; null when there is none. */
 const best = (rows: readonly StoredNamedClimbAttempt[]) => {
 	const values = timed(rows);
 	return values.length ? Math.min(...values) : null;

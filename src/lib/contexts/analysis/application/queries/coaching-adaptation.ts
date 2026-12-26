@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the facts it needs to check a plan.
+ */
+
 import { describeError, valid } from './stored-activity';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { trainedMinutes } from '../../domain/activity-summary';
@@ -25,7 +29,9 @@ export type ReadCoachingAdaptationEvidence = (
  * unknown measurements; neither an undated activity nor a simulation proves adherence.
  */
 export type AthleteInputSources = Readonly<{
+	/** Where the check-ins are kept. */
 	wellness: WellnessRepository;
+	/** Where the athlete's word is kept that every activity is recorded. */
 	coverage: RecordingCoverageRepository;
 	/** Overnight HRV and resting HR; absent in older wiring. */
 	morning?: MorningReadingRepository;

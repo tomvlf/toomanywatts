@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Lists all activities for the Activities page and the calendar.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isActivityKind, kindLabel, type ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -76,19 +80,29 @@ export type ActivityListItemDto = CalendarActivity &
 	Readonly<{
 		/** The title the source gave it; null when it has none. */
 		name: string | null;
+		/** The name of the sport. */
 		sportLabel: string;
 		/** Mountain bike, gravel, indoor and the like; null when the source did not say. */
 		kind: ActivityKind | null;
 		/** The kind's name ("Gravel ride"), else the sport's label. */
 		kindLabel: string;
+		/** How the load was measured; null without load. */
 		loadMethod: string | null;
+		/** Why there is no load; null when there is. */
 		loadGap: LoadGap | null;
+		/** Distance in metres; null when unknown. */
 		distanceM: number | null;
+		/** Seconds in motion; null when unknown. */
 		movingSeconds: number | null;
+		/** Metres climbed; null when unknown. */
 		elevationGainM: number | null;
+		/** Average speed, in km/h; null when unknown. */
 		avgSpeedKmh: number | null;
+		/** Average heart rate; null when unknown. */
 		avgHr: number | null;
+		/** Average power, in watts; null when unknown. */
 		avgPower: number | null;
+		/** Energy put into the pedals, in kilojoules; null when unknown. */
 		workKj: number | null;
 		/** Best 5-second power from the stored power curve. */
 		best5sWatts: number | null;
@@ -114,6 +128,7 @@ export const periodItems = (
 /** The viewer's local calendar day of a timestamp: the calendar follows the athlete's clock. */
 export function localDay(time: number): CalendarDay {
 	const date = new Date(time);
+	/** A number with two digits. */
 	const pad = (n: number) => String(n).padStart(2, '0');
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -125,6 +140,7 @@ export function localDay(time: number): CalendarDay {
 export const readActivityCalendar =
 	(
 		repo: RecordingRepository,
+		/** The known sports, and where the body weights are kept. */
 		options: Readonly<{ registry?: SportRegistry; thresholds?: ThresholdHistoryRepository }> = {}
 	) =>
 	async (): Promise<Result<ActivityListItemDto[]>> => {

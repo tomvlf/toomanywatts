@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Changes one value, such as the FTP, on one date.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
@@ -15,10 +19,13 @@ import '../../../domain/events';
 
 /** One value of one dated entry, as an Athlete sheet edits it; null clears it. */
 export type ThresholdEditInput = Readonly<{
+	/** The sport. */
 	sport: SportId;
 	/** UTC `YYYY-MM-DD` of the entry. */
 	effectiveFrom: string;
+	/** Which value. */
 	field: ThresholdValueField;
+	/** The new value; null takes it away. */
 	value: number | null;
 }>;
 

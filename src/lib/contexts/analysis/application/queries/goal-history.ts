@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Gives the coach the last eight weeks of each sport, to see how far away a goal is.
+ */
+
 import { dated, describeError, valid } from './stored-activity';
 import {
 	defaultSport,
@@ -30,20 +34,28 @@ import type { RecordingSummary } from '../../domain/recording-summary';
 
 /** Rolling window for goal assessment, in local calendar days (GB 0.1). */
 const GOAL_HISTORY_DAYS = 56;
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /** One sport's aggregated history over the 56-day window. Matches the Coaching port contract. */
 export type GoalHistoryDto = Readonly<{
+	/** The sport. */
 	sport: string;
+	/** How the load was measured. */
 	loadMethod: LoadStrategy;
 	/** Weeks with at least one activity in the window. */
 	activeWeeks: number;
+	/** Minutes a week; null when unknown. */
 	weeklyMinutes: number | null;
+	/** Training load a week; null when unknown. */
 	weeklyTss: number | null;
+	/** The longest session, in minutes; null when unknown. */
 	longestSessionMinutes: number | null;
+	/** Hard minutes a week; null when unknown. */
 	intensityMinutes: number | null;
 }>;
 
+/** Reads the history up to a day, in the athlete's time zone. */
 export type ReadGoalHistory = (
 	timeZone: string,
 	asOfDay: string
@@ -169,6 +181,7 @@ function isoWeek(date: Date): string {
 
 /** Deterministic order across calls, independent of storage iteration order. */
 function bySportThenMethod(a: GoalHistoryDto, b: GoalHistoryDto): number {
+	/** The sport and the way of measuring, as one piece of text to sort by. */
 	const key = (entry: GoalHistoryDto) => `${entry.sport ?? defaultSport}:${entry.loadMethod ?? ''}`;
 	return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 }

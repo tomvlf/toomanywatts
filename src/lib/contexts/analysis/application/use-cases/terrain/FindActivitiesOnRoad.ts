@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Answers a tap on the heatmap: which activities used this road?
+ */
+
 import type { TrackLines, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
@@ -8,11 +12,17 @@ import type { RoadSearchPort, RoadSpot } from '../../../domain/terrain/roads-nea
 
 /** One activity that used the road; one without a recording only has its GPS track to open. */
 export type ActivityOnRoad = Readonly<{
+	/** The unique name of the activity or track. */
 	id: ID;
+	/** Which page opens it. */
 	page: 'activity' | 'track';
+	/** Its name; null when it has none. */
 	name: string | null;
+	/** The sport. */
 	sport: SportId;
+	/** When it was, in Unix milliseconds; null when unknown. */
 	at: number | null;
+	/** Its distance, in metres; null when unknown. */
 	distanceM: number | null;
 }>;
 
@@ -25,9 +35,13 @@ const BATCH_FIXES = 10_000;
  * question after new rides reads them again.
  */
 export function FindActivitiesOnRoad(deps: {
+	/** Reads all saved lines. */
 	readTracks: () => Promise<readonly TrackLines[]>;
+	/** Tells when each ride began. */
 	trackStarts: TrackStartReader;
+	/** The recorded activities. */
 	recordings: Pick<RecordingRepository, 'summaries'>;
+	/** Searches the lines. */
 	search: RoadSearchPort;
 }) {
 	const hand = async (): Promise<Result<void>> => {

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts a GPS track beside the other measurements, so a moment in the chart has a place on the map.
+ */
+
 import { PROFILE_STEP_M, resampleProfile } from '$lib/shared-kernel/elevation-profile';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { segmentRollup, type Track } from '$lib/contexts/outdoor/domain/ports';
@@ -16,6 +20,7 @@ export type RouteProgress = Readonly<{
 	metres: Float64Array;
 	/** Metres climbed; only meaningful when `measuredClimb` is true. */
 	climbed: Float64Array;
+	/** Whether the track has usable heights. */
 	measuredClimb: boolean;
 }>;
 
@@ -23,11 +28,13 @@ export type RouteProgress = Readonly<{
 export type TrackOnTimeline = Readonly<{
 	/** Null where no fix lies close enough to the bucket: the map shows no dot then. */
 	positions: readonly (LatLng | null)[];
+	/** Height above sea level, in metres; null when unknown. */
 	elevation: readonly (number | null)[];
 	/** Percent, from the smoothed profile over the bucket; null without a measured altitude. */
 	grade: readonly (number | null)[];
 	/** km/h covered in the bucket; null where the GPS has no fix. */
 	speed: readonly (number | null)[];
+	/** The distance and climb so far. */
 	progress: RouteProgress;
 }>;
 

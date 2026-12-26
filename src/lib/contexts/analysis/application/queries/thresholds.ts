@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads the athlete's thresholds and body weight, and estimates new ones from saved activities.
+ */
+
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import {
 	getSport,
@@ -83,6 +87,7 @@ export const readBodyWeight =
 
 /** What Settings can offer for one pace sport: a critical-speed estimate or why not, and test runs. */
 export type PaceEstimates = Readonly<{
+	/** The estimate from the best short efforts, or why there is none. */
 	criticalSpeed: Result<PaceEstimate>;
 	/** Runs of the last 90 days with 30 continuous minutes of pace, newest first. */
 	tests: readonly PaceEstimate[];
@@ -130,6 +135,7 @@ export type HrEstimates = Readonly<{
 	atFtp: Result<HrEstimate> | null;
 	/** Heart rate at the threshold pace in effect; null for sports without pace. */
 	atPace: Result<HrEstimate> | null;
+	/** 95% of the best 20 minutes, or why there is no estimate. */
 	bestTwenty: Result<HrEstimate>;
 }>;
 

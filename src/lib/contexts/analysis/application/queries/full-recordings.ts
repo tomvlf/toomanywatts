@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads only the activities that are needed, so a long history stays fast.
+ */
+
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../domain/model';
 import type { RecordingRepository } from '../../domain/ports';

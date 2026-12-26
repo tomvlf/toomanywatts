@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Checks whether a stored activity can be used in calculations.
+ */
+
 import type { RecordingSummary } from '../../domain/ports';
 
 /** Simulations and undated activities prove nothing about a dated training history. */

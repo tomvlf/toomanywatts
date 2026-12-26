@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out all results again from the saved activities.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { HeatmapOverviewRepository } from '../../../domain/ports';
 import type { AnalysisKind } from '../../../domain/jobs';
@@ -22,9 +26,13 @@ export type RecalculationChoice = Readonly<{
 export type RecalculationOutcome = Readonly<{
 	/** Estimated FTP entries written or removed. */
 	ftpChanged: number;
+	/** How many activities are worked out again. */
 	performance: number;
+	/** How many tracks are searched for climbs again. */
 	terrain: number;
+	/** How many tracks are compared with the known climbs again. */
 	named: number;
+	/** Whether the heatmaps are made again. */
 	heatmap: boolean;
 }>;
 
@@ -35,7 +43,9 @@ export type RecalculationOutcome = Readonly<{
  * `heatmap` has them rebuilt. Recorded activities and tracks are never touched.
  */
 export function RecalculateAnalysis(deps: {
+	/** The list of background work. */
 	queue: Pick<AnalysisQueue, 'requeueAll'>;
+	/** Where the heatmaps are kept. */
 	heatmap: Pick<HeatmapOverviewRepository, 'clear'>;
 	/** Rebuild the estimated FTP history; returns how many entries changed. */
 	estimateFtp: () => Promise<Result<number>>;

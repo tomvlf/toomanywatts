@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads the values that a watch measured at night.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { MorningReading, MorningReadingRepository } from '../../domain/ports';
 

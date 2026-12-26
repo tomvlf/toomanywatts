@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds the athlete's lowest and highest heart rate.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { highestHeartRate, restingHeartRate } from '../../domain/heart-range';
 import type { MorningReadingRepository, RecordingRepository } from '../../domain/ports';
@@ -9,7 +13,9 @@ import type { MorningReadingRepository, RecordingRepository } from '../../domain
  * them is wrong and both are hidden.
  */
 export type HeartLimits = Readonly<{
+	/** Heartbeats per minute at rest; null when unknown. */
 	resting: number | null;
+	/** The highest measured heart rate; null when unknown. */
 	highest: number | null;
 }>;
 
