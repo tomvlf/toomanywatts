@@ -8,16 +8,22 @@ const out = 'static/welcome-assets';
 mkdirSync(out, { recursive: true });
 /** The desktop pictures leave the app's sidebar out: 240 px at 1.5 device pixels. */
 const page = { left: 360, top: 0, width: 1560, height: 1200 };
-/** The climb's own sheet, without the dimmed list behind it. */
-const sheet = { left: 0, top: 668, width: 780, height: 812 };
+/** The Time machine's picture alone, without its tabs. */
+const stage = { left: 360, top: 0, width: 936, height: 1200 };
 const PICTURES = [
 	['home-phone', 640],
 	['coach-phone', 640],
 	['ride-phone', 640],
 	['athlete-phone', 640],
-	['time-phone', 640],
-	['climb-phone', 780, sheet],
+	['climbs-phone', 640],
+	['climb-phone', 640],
+	['heatmap-phone', 640],
+	['time-desk', 600, stage],
+	['time-climbs-desk', 600, stage],
+	['time-how-long-desk', 600, stage],
+	['time-bottles-desk', 600, stage],
 	['coach-desk', 1400, page],
+	['heatmap-desk', 1400, page],
 	['ride-desk', 1600]
 ];
 await Promise.all(

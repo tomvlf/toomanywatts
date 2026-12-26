@@ -145,39 +145,103 @@
 
 		<section class="fit">
 			<div class="text">
-				<h2>See what changed</h2>
+				<h2>Know how fit you are</h2>
 				<p>
-					Your fitness, form and best efforts today, next to any day in your past. Every activity
-					counts, also the ones you did before you came here.
+					Your fitness, your freshness and your power, in one picture and in plain words. Every
+					activity counts, also the ones you did before you came here.
 				</p>
 			</div>
-			<div class="pair">
-				<img
-					class="phone"
-					src="welcome-assets/athlete-phone.webp"
-					width="640"
-					height="1313"
-					loading="lazy"
-					alt="The athlete page: training well, tired and getting fitter, with an FTP of 255 watts."
-				/>
-				<img
-					class="phone"
-					src="welcome-assets/time-phone.webp"
-					width="640"
-					height="1313"
-					loading="lazy"
-					alt="The time machine: stronger now than a year ago, seven of seven numbers better."
-				/>
-			</div>
+			<img
+				class="phone"
+				src="welcome-assets/athlete-phone.webp"
+				width="640"
+				height="1313"
+				loading="lazy"
+				alt="The athlete page: training well, tired and getting fitter, with an FTP of 255 watts."
+			/>
 		</section>
 
-		<section class="climbs">
+		<section id="time-machine" class="time">
 			<div class="text">
-				<h2>Know your climbs</h2>
+				<h2>The Time machine</h2>
 				<p>
-					2,407 named climbs in nine countries, from the Oude Kwaremont to Mont Ventoux. Ride one
-					and it is ticked off, with your time. A heatmap shows the roads you ride most.
+					Are you better than you were? Put today next to any day in your past: a year ago, last
+					month or the best day you ever had. It shows you the difference in four ways.
 				</p>
+			</div>
+			<ul class="ways">
+				<li>
+					<img
+						src="welcome-assets/time-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="Stronger now: seven of seven numbers are better than a year ago, such as FTP 255 against 232."
+					/>
+					<h3>Numbers</h3>
+					<p>Fitness, hours, FTP and best efforts, side by side.</p>
+				</li>
+				<li>
+					<img
+						src="welcome-assets/time-climbs-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="Mont Ventoux, 12:49 faster: two riders on the road to the top, today's ahead."
+					/>
+					<h3>Climbs</h3>
+					<p>You race yourself up Mont Ventoux. For runners: a race.</p>
+				</li>
+				<li>
+					<img
+						src="welcome-assets/time-how-long-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="463 watts for a sprint: 19 seconds longer than a year ago."
+					/>
+					<h3>How long</h3>
+					<p>Pick a power and see how much longer you hold it.</p>
+				</li>
+				<li>
+					<img
+						src="welcome-assets/time-bottles-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="Fitter now: today's bottle is much taller than the one of a year ago."
+					/>
+					<h3>Bottles</h3>
+					<p>A taller bottle is fitter, a fuller one is fresher.</p>
+				</li>
+			</ul>
+			<p class="credit">Climbs and How long are estimates from your own numbers.</p>
+		</section>
+
+		<section id="climbs" class="climbs">
+			<div class="text">
+				<h2>It finds your climbs</h2>
+				<p>
+					You don't have to mark anything. The app searches every ride with GPS and height for
+					climbs, also the rides you import, and times you on each one.
+				</p>
+				<dl>
+					<div>
+						<dt>Found</dt>
+						<dd>Any hill of 30 m up or more, at least 300 m long and 3% steep.</dd>
+					</div>
+					<div>
+						<dt>Named</dt>
+						<dd>
+							It knows 2,407 named climbs in nine countries, from the Oude Kwaremont to Mont
+							Ventoux. A hill it doesn't know gets its name from you.
+						</dd>
+					</div>
+					<div>
+						<dt>Compared</dt>
+						<dd>Ride it again and you see all your times, with your best one marked.</dd>
+					</div>
+				</dl>
 				<p class="credit">
 					Climb data ©
 					<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL);
@@ -185,14 +249,51 @@
 					Heights: Copernicus EU-DEM.
 				</p>
 			</div>
-			<img
-				class="shot"
-				src="welcome-assets/climb-phone.webp"
-				width="780"
-				height="812"
-				loading="lazy"
-				alt="Mont Ventoux from Bédoin: 21 km long, 1,569 m up, 7.5% on average and 16.3% at its steepest."
-			/>
+			<div class="pair">
+				<img
+					class="phone"
+					src="welcome-assets/climbs-phone.webp"
+					width="640"
+					height="1313"
+					loading="lazy"
+					alt="The climbs page: 15 of 145 climbs in the Flemish Ardennes ridden, on a map and in a list with best times."
+				/>
+				<img
+					class="phone"
+					src="welcome-assets/climb-phone.webp"
+					width="640"
+					height="1313"
+					loading="lazy"
+					alt="Oude Kwaremont, 1.6 km at 4.1%: a best time of 4:55, and every earlier time with its date."
+				/>
+			</div>
+		</section>
+
+		<section id="heatmap" class="heat">
+			<div class="text">
+				<h2>Watch your map grow</h2>
+				<p>
+					Every ride and run lights up its roads on the heatmap, brighter the more often you go
+					there. Press play and the months go by, with each month's new roads in their own color.
+				</p>
+				<p class="note">Tap a road to see every time you were on it.</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="welcome-assets/heatmap-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="welcome-assets/heatmap-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="The heatmap in December 2026: 286 km of roads, 26 km of them new, with a bar for every month."
+				/>
+			</picture>
 		</section>
 
 		<section class="why">

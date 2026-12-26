@@ -4,6 +4,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { recordings, seedAthlete, thresholds, TODAY } from '../../e2e/fixtures/athlete-year';
 import { installCoachClock, seedCoachSeason } from '../../e2e/fixtures/coach-season';
 import { closeOptions, openOptions } from '../../e2e/ride';
+import { seedRides } from './roads';
 
 /** The app's own screens with the sample riders of the end-to-end tests: nobody's real data. */
 const out = fileURLToPath(new URL('../../test-results/welcome-raw/', import.meta.url));
@@ -50,23 +51,31 @@ for (const size of Object.keys(SIZES) as Size[]) {
 		await visit(page, '/coach', `coach-${size}`);
 		await visit(page, '/calendar', `calendar-${size}`);
 		await visit(page, '/library', `library-${size}`);
-		await visit(page, '/climbs', `climbs-${size}`, 4000);
 	});
-	test(`${size} climb`, async ({ browser }) => {
+	test(`${size} roads`, async ({ browser }) => {
 		const page = await open(browser, size);
+		await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00Z`));
 		await page.goto('/climbs');
 		await expect(page.getByText(/^0 of [\d,]+ ridden$/)).toBeVisible({ timeout: 30_000 });
-		await page
-			.getByRole('button', { name: /search/i })
-			.first()
-			.click();
-		await page.getByRole('dialog').getByRole('searchbox').fill('ventoux');
-		await page
-			.getByRole('dialog')
-			.getByRole('button', { name: /Mont Ventoux/ })
-			.first()
-			.click();
-		await shoot(page, `climb-${size}`, 3000);
+		await seedRides(page, TODAY);
+		await page.reload();
+		const rows = page.getByRole('list', { name: 'Climbs on the map' }).getByRole('button');
+		await expect(rows.filter({ hasText: 'Oude Kwaremont' })).toBeAttached({ timeout: 60_000 });
+		// Wait until the last ride is searched: the list then stops growing.
+		let before = -1;
+		await expect(async () => {
+			const now = await rows.count();
+			const same = now === before;
+			before = now;
+			expect(same).toBe(true);
+		}).toPass({ intervals: [3000], timeout: 60_000 });
+		await shoot(page, `climbs-${size}`, 2000);
+		await rows.filter({ hasText: 'Oude Kwaremont' }).click();
+		await expect(page.getByRole('dialog').getByRole('listitem').first()).toBeVisible();
+		await shoot(page, `climb-${size}`, 1500);
+		await page.goto('/heatmap');
+		await expect(page.getByText(/km of roads/)).toBeVisible({ timeout: 60_000 });
+		await shoot(page, `heatmap-${size}`, 3000);
 	});
 	test(`${size} year`, async ({ browser }) => {
 		const page = await open(browser, size);
@@ -76,6 +85,10 @@ for (const size of Object.keys(SIZES) as Size[]) {
 		await seedAthlete(page, { recordings: recordings(), thresholds: thresholds() });
 		await visit(page, '/athlete', `athlete-${size}`);
 		await visit(page, '/time-machine', `time-${size}`);
+		for (const tab of ['Climbs', 'How long', 'Bottles']) {
+			await page.getByRole('tab', { name: tab }).click();
+			await shoot(page, `time-${tab.toLowerCase().replace(' ', '-')}-${size}`);
+		}
 	});
 	test(`${size} ride`, async ({ browser }) => {
 		const page = await open(browser, size);
