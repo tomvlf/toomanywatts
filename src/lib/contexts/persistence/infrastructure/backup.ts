@@ -5,7 +5,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import type { BackupEncoder, EncodedBackup, OpenBackupEncoder } from '../domain/backup-codec';
 import {
 	aggregateStores,
-	backupSizeLimit,
+	backupFileLimit,
 	backupStores,
 	localOnlyStores,
 	migrationsStore,
@@ -25,8 +25,8 @@ export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
 /**
  * Add the newest recovery copies that fit the export budget, so a large history can still be
- * exported instead of blowing the file's own size cap. The newest copy must fit; otherwise the
- * export fails with an explicit message. Reads one copy at a time and stops at the first that
+ * exported instead of blowing the file's own size cap. The file always holds all current data,
+ * also when not even the newest copy fits. Reads one copy at a time and stops at the first that
  * does not fit.
  */
 export async function addExportSnapshots(
@@ -42,12 +42,7 @@ export async function addExportSnapshots(
 		cursor = await cursor.continue()
 	) {
 		const row = cursor.value;
-		if (bytes + row.bytes.length > budget) {
-			if (bytes) return;
-			throw new Error(
-				'Recovery snapshots exceed the export budget; erase old copies in Settings first.'
-			);
-		}
+		if (bytes + row.bytes.length > budget) return;
 		bytes += row.bytes.length;
 		encoder.add(snapshotsStore, [row]);
 	}
@@ -156,7 +151,7 @@ export function browserBackupStore({
 			}
 			try {
 				// Bound the file allocation here; the worker independently caps decompressed bytes.
-				if (file.size > backupSizeLimit) return err('Backup file exceeds the 1 GiB size limit.');
+				if (file.size > backupFileLimit) return err('Backup file exceeds the 1 GiB size limit.');
 				const data = await decode(new Uint8Array(await file.arrayBuffer()));
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {

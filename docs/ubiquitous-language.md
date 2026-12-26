@@ -36,7 +36,7 @@
 | One timestamped GPS position; missing altitude or speed stays null                                                               | outdoor       | GeoFix                    |
 | Point run between pauses, holds or teleport splits                                                                               | outdoor       | TrackSegment              |
 | Persisted polyline-encoded track row with measured sidecars                                                                      | outdoor       | TrackRow                  |
-| Stop after five sustained seconds below the sport's m/s limit; a 3 s GPS gap resets the dwell                                    | outdoor       | AutoPause                 |
+| Stop after five sustained seconds below the sport's m/s limit; a 30 s GPS gap resets the dwell                                   | outdoor       | AutoPause                 |
 | 1-D Kalman altitude smoothing; never fabricates a missing elevation                                                              | outdoor       | ElevationFilter           |
 | Distance, elevation gain and moving time of one segment                                                                          | outdoor       | SegmentRollup             |
 | Worker port that cleans, downsamples and rollups fix batches off the main thread                                                 | outdoor       | TrackProcessor            |

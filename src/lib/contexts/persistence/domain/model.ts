@@ -57,8 +57,13 @@ export const localOnlyStores = [
 	'analysis.heatmapMaps',
 	'analysis.digests'
 ] as const;
-/** Byte ceiling checked separately on the selected file and the expanded UTF-8 payload. */
-export const backupSizeLimit = 1024 * 1024 * 1024;
+/** The largest backup file, compressed, that a restore reads. */
+export const backupFileLimit = 1024 ** 3;
+/**
+ * The largest expanded backup. An hour recorded every second takes about 0.4 MB, so this holds
+ * some 10,000 hours; it only stops a damaged or malicious file that expands without end.
+ */
+export const backupSizeLimit = 4 * 1024 ** 3;
 /** A pre-restore checkpoint takes one of these slots, even with a full imported history. */
 export const snapshotLimit = 50;
 

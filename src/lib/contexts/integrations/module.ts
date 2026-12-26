@@ -5,6 +5,7 @@ import type {
 	Clock,
 	ImportStateStore,
 	PlannedStore,
+	RemoteFtpStore,
 	RideThresholds,
 	ConnectionStore,
 	FitEncoder,
@@ -53,6 +54,8 @@ export type IntegrationsDeps = Readonly<{
 	/** Analysis's dated weights, for the days before this app knew one. */
 	pastWeights: PastWeights;
 	weightImport: WeightImportStore;
+	/** The FTP last seen on Intervals.icu, so only a change there is taken over. */
+	remoteFtp: RemoteFtpStore;
 }>;
 
 /** Compose the Intervals.icu operations pages call; adapters stay behind the ports. */

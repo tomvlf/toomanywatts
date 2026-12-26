@@ -8,13 +8,25 @@ import { elevationFilter, type ElevationFilter } from './services/elevation';
 import type { SegmentRollup } from './services/rollup';
 
 /** GPS fixes to turn into track points for one sport. */
-export type TrackRequest = { sport: SportId; registry?: SportRegistry; fixes: readonly GeoFix[] };
+export type TrackRequest = {
+	sport: SportId;
+	registry?: SportRegistry;
+	fixes: readonly GeoFix[];
+	/** Set for the first fixes after a pause: never join them to the ones before it. */
+	restart?: boolean;
+};
 /** One processed batch: enriched points plus the current segment's cumulative rollup. */
 export type TrackBatch = Readonly<{ points: readonly TrackPoint[]; rollup: SegmentRollup }>;
 
 /** Plausible top speed per sport in m/s; unfamiliar sports get a generous physical limit. */
 const GATE_MPS: Record<string, number> = { ride: 22, run: 8 };
 const UNKNOWN_SPORT_GATE_MPS = 35;
+/**
+ * The longest time between two fixes that still counts as one line. A phone that saves power
+ * reports a position every few seconds, and a short tunnel hides it; the straight line then
+ * comes close to the road. After longer silence the way travelled is unknown.
+ */
+const MAX_GAP_MS = 30_000;
 /** Horizontal noise in metres assumed per fix when the browser reports no accuracy. */
 const NOISE_SIGMA_M = 6;
 /** Outlier gate tolerance in sigmas; ordinary GPS scatter must not drop real fixes. */
@@ -36,8 +48,16 @@ export function tracker() {
 	let distance = 0;
 	let violations = 0;
 	let engine: { id: SportId; pause: AutoPause; filter: ElevationFilter } | undefined;
+	/** Begin a new line: nothing measured before says anything about what follows. */
+	function restart() {
+		previous = undefined;
+		engine?.pause.reset();
+		engine?.filter.reset();
+		elevations.length = 0;
+		violations = 0;
+	}
 	/** Enrich chronological fixes before Riding decides which seconds to keep for analysis. */
-	return ({ sport, registry, fixes }: TrackRequest): Result<TrackPoint[]> => {
+	return ({ sport, registry, fixes, restart: afterPause }: TrackRequest): Result<TrackPoint[]> => {
 		const found = getSport(sport, registry);
 		if (!found.ok) return found;
 		if (!found.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
@@ -46,6 +66,7 @@ export function tracker() {
 			elevations.length = 0;
 		}
 		const { pause, filter } = engine;
+		if (afterPause) restart();
 		const gate = GATE_MPS[found.value.id] ?? UNKNOWN_SPORT_GATE_MPS;
 		const points: TrackPoint[] = [];
 		for (const fix of fixes) {
@@ -56,13 +77,7 @@ export function tracker() {
 				(previous && fix.at <= previous.at)
 			)
 				return err('Invalid or out-of-order GPS fix.');
-			if (previous && fix.at - previous.at > 3000) {
-				previous = undefined;
-				pause.reset();
-				filter.reset();
-				elevations.length = 0;
-				violations = 0;
-			}
+			if (previous && fix.at - previous.at > MAX_GAP_MS) restart();
 			let metres: number | null = null;
 			if (previous) {
 				metres = haversineMetres(previous, fix);
@@ -74,11 +89,7 @@ export function tracker() {
 					violations++;
 					if (violations < REACQUIRE_VIOLATIONS) continue;
 					// The receiver re-acquired elsewhere: keep the measured position, drop the bridge.
-					previous = undefined;
-					pause.reset();
-					filter.reset();
-					elevations.length = 0;
-					violations = 0;
+					restart();
 					metres = null;
 				} else violations = 0;
 			}

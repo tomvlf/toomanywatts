@@ -47,7 +47,8 @@ export const heartRateProfile: BleProfile = {
 	async open(server, emit) {
 		const stop = await subscribe(server, GATT.heartRate, (bytes) => {
 			const hr = decodeHeartRate(bytes);
-			if (hr.ok) emit({ hr: hr.value });
+			// A strap without skin contact sends 0: that is no reading, not a stopped heart.
+			if (hr.ok) emit({ hr: hr.value || null });
 		});
 		return ok({ capabilities: this.capabilities, control: {}, close: stop });
 	}

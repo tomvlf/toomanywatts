@@ -2,7 +2,7 @@
 import { KEY_REFUSED } from '../../domain/sync';
 import { err, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection } from '../../domain/model';
-import type { IntervalsGateway } from '../../domain/ports';
+import type { IntervalsGateway, ItemResult } from '../../domain/ports';
 import {
 	parseActivities,
 	parseAthlete,
@@ -46,6 +46,12 @@ export function failure(response: Pick<Response, 'status' | 'headers'>): string 
 	return `Intervals.icu answered with an error (HTTP ${response.status}).`;
 }
 
+/** Whom a refused request concerns; nothing means every request for now. */
+function scopeOf(status: number): { scope?: 'activity' | 'server' } {
+	if (status >= 500) return { scope: 'server' };
+	return [401, 403, 408, 429].includes(status) ? {} : { scope: 'activity' };
+}
+
 /**
  * Send one request to Intervals.icu. Only this origin is ever contacted; the key travels in
  * the Authorization header, never in a URL; cookies, redirects and the HTTP cache are off.
@@ -55,7 +61,7 @@ export async function request(
 	key: string,
 	path: string,
 	init: RequestInit = {}
-): Promise<Result<Response>> {
+): Promise<ItemResult<Response>> {
 	// The base carries a path, so nothing appended to it can change the host.
 	const url = `${INTERVALS_API}${path}`;
 	if (!deps.online()) return err('Intervals.icu is unavailable offline.');
@@ -75,7 +81,7 @@ export async function request(
 			return err('Intervals.icu did not answer in time. Try again later.');
 		return err('Cannot reach Intervals.icu. Check the connection and try again.');
 	}
-	if (!response.ok) return err(failure(response));
+	if (!response.ok) return { ok: false, error: failure(response), ...scopeOf(response.status) };
 	return { ok: true, value: response };
 }
 
@@ -182,11 +188,14 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 				`/activity/${encodeURIComponent(activityId)}/fit-file`
 			);
 			if (!response.ok) return response;
+			let bytes;
 			try {
-				return inflate(new Uint8Array(await response.value.arrayBuffer()));
+				bytes = new Uint8Array(await response.value.arrayBuffer());
 			} catch {
 				return err('The activity file download broke off. Try again.');
 			}
+			const file = await inflate(bytes);
+			return file.ok ? file : { ...file, scope: 'activity' };
 		}
 	};
 }

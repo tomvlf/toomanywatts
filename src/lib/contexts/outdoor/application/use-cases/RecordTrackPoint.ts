@@ -28,6 +28,8 @@ export const RecordTrackPoint = (deps: {
 	let fixes = 0;
 	let dropped = 0;
 	let buffering = true;
+	/** Set by a pause: the next fixes begin a new line, however soon they come. */
+	let restart = false;
 	let paused = false;
 	let position: GeoFix | null = null;
 	let rollup: SegmentRollup = { distance: 0, elevationGain: 0, movingTime: 0 };
@@ -36,10 +38,13 @@ export const RecordTrackPoint = (deps: {
 		if (!pending.length) return ok(null);
 		// Take the batch out synchronously so later fixes cannot join it mid-flight.
 		const batch = pending.splice(0);
+		const afterPause = restart;
+		restart = false;
 		const processed = await deps.processor.process({
 			sport: deps.sport,
 			...(deps.registry && { registry: deps.registry }),
-			fixes: batch
+			fixes: batch,
+			...(afterPause && { restart: true })
 		});
 		if (!processed.ok) {
 			if (deps.processor.failed?.()) {
@@ -81,6 +86,7 @@ export const RecordTrackPoint = (deps: {
 		},
 		flush,
 		closeSegment() {
+			restart = true;
 			if (!current.length) return;
 			closed.push({ points: current });
 			current = [];

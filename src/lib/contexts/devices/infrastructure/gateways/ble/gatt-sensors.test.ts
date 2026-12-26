@@ -60,6 +60,13 @@ describe('GATT sensor gateways', () => {
 		expect(hr.bluetooth.requests).toEqual([]);
 	});
 
+	it('reads a strap without skin contact, which sends 0, as no heart rate', async () => {
+		const hr = sensor(HeartRateGateway, GATT.heartRate);
+		await connect(hr);
+		hr.characteristic.push(fromHex('00 00'));
+		expect(hr.samples).toMatchObject([{ hr: null }]);
+	});
+
 	it('streams heart rate only and offers no trainer control', async () => {
 		const hr = sensor(HeartRateGateway, GATT.heartRate);
 		const connected = await connect(hr);

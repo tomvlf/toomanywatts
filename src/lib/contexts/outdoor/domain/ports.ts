@@ -28,6 +28,7 @@ export type {
 	TrackStatus
 } from './model';
 export type { TrackBatch, TrackRequest } from './tracking';
+export { segmentRollup } from './services/rollup';
 
 /** Browser GPS behind one session. Only the returned actions can trigger a permission prompt. */
 export interface LocationGateway {

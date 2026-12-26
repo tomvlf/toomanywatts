@@ -27,12 +27,13 @@ export const outdoorActivityImporter = (
 				file: { name, bytes, ...details }
 			});
 			if (!summary.ok) return summary;
-			const { imported, duplicates, skipped, failed, reasons } = summary.value;
+			const { imported, duplicates, skipped, failed, unsaved, reasons } = summary.value;
 			return ok({
 				imported,
 				duplicates,
 				skipped,
 				failed,
+				unsaved,
 				reasons: reasons.map((row) => row.reason)
 			});
 		},

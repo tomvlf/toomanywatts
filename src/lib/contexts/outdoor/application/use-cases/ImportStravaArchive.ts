@@ -27,6 +27,8 @@ export type ImportSummary = {
 	duplicates: number;
 	skipped: number;
 	failed: number;
+	/** How many of the failed ones were readable but could not be stored; none when absent. */
+	unsaved?: number;
 	reasons: readonly { filename: string | null; reason: string }[];
 };
 
@@ -78,6 +80,17 @@ type ImportDeps = Readonly<{
 	newId: () => ID;
 }>;
 
+/** What makes an activity the same one: its sport and the second it started. */
+const identityOf = (startedAt: number, sport: ImportedActivity['sport']) =>
+	`${Math.floor(startedAt / 1000)}:${sportId(sport)}`;
+
+/**
+ * Whether the activity is known already. A file from another service keeps whole seconds where
+ * this app keeps milliseconds, so a start one second away is the same activity.
+ */
+const isStored = (seen: ReadonlySet<string>, { startedAt, sport }: ImportedActivity) =>
+	[-1000, 0, 1000].some((off) => seen.has(identityOf(startedAt + off, sport)));
+
 /**
  * One import run over one or more sources, announced once: ImportStarted when the first
  * entry is stored, and one ImportFinished on close carrying every stored activity's effort.
@@ -95,7 +108,7 @@ export type ImportSession = Readonly<{
 /**
  * Open an import run. Every entry is decoded off the main thread and arrives in batches;
  * each batch is normalized to Recordings with their optional Tracks, checked against the
- * stored (startedAt, sport) identities and committed in one transaction, then released
+ * stored starts and sports and committed in one transaction, then released
  * before the next batch is decoded further. Memory therefore stays flat however large the
  * archive is. A batch that cannot be committed is retried one activity at a time, so a
  * single bad entry fails alone with its reason. Refused entries are counted and reported,
@@ -107,7 +120,7 @@ export const OpenImportSession = (deps: ImportDeps) => async (): Promise<Result<
 	// across every source of the run.
 	const identities = await deps.store.identities();
 	if (!identities.ok) return identities;
-	const seen = new Set(identities.value.map((row) => `${row.startedAt}:${sportId(row.sport)}`));
+	const seen = new Set(identities.value.map((row) => identityOf(row.startedAt, row.sport)));
 	const run = { imported: 0, duplicates: 0, skipped: 0, failed: 0, done: 0, total: 0 };
 	const efforts: ImportedEffort[] = [];
 	let started = false;
@@ -176,6 +189,7 @@ async function importSource(
 	let duplicates = 0;
 	let skipped = 0;
 	let failed = 0;
+	let unsaved = 0;
 	let total: number | null = null;
 	const reasons: { filename: string | null; reason: string }[] = [];
 	/** Titles and kinds for activities stored before without them, such as by an older version. */
@@ -207,8 +221,8 @@ async function importSource(
 				continue;
 			}
 			const { activity } = entry;
-			const identity = `${activity.startedAt}:${sportId(activity.sport)}`;
-			if (seen.has(identity)) {
+			const identity = identityOf(activity.startedAt, activity.sport);
+			if (isStored(seen, activity)) {
 				if (activity.name || activity.kind)
 					earlier.push({
 						startedAt: activity.startedAt,
@@ -260,6 +274,7 @@ async function importSource(
 			if (result.ok) continue;
 			// Not stored: a later copy of the same activity may still be imported.
 			seen.delete(identity);
+			unsaved++;
 			outcomes[at] = { kind: 'failed', filename, reason: result.error };
 		}
 		for (const outcome of outcomes) {
@@ -297,7 +312,14 @@ async function importSource(
 				reason: `Titles and kinds of activities imported before could not be added: ${completed.error}`
 			});
 	}
-	const summary = { imported, duplicates, skipped, failed, reasons };
+	const summary = {
+		imported,
+		duplicates,
+		skipped,
+		failed,
+		...(unsaved && { unsaved }),
+		reasons
+	};
 	hooks.counted(summary);
 	if (!decoded.ok) {
 		if (total === null) return decoded;

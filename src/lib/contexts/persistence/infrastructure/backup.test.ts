@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { deleteDB } from 'idb';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { BackupV3 } from '../domain/model';
-import { backupStores } from '../domain/model';
+import { backupSizeLimit, backupStores } from '../domain/model';
 import { encodeRoute, encodeTrack } from '../../outdoor/infrastructure/acl/polyline';
 import type { AuditEntry, Plan } from '../../coaching/domain/model';
 import { pendingJob, type AnalysisKind } from '../../analysis/domain/jobs';
@@ -452,7 +452,7 @@ it('accepts both track and route row generations and refuses rows with both or n
 	await expect(decode()).rejects.toThrow(/invalid records in outdoor\.routes/);
 });
 
-it('bounds exported snapshots by bytes, newest first, and says when none fit', async () => {
+it('bounds exported snapshots by bytes, newest first, and none when the newest is too large', async () => {
 	const row = (id: string, at: string, size: number): Snapshot => ({
 		id,
 		at,
@@ -479,8 +479,8 @@ it('bounds exported snapshots by bytes, newest first, and says when none fit', a
 		row('mid', '2026-01-02', 40)
 	];
 	expect(await exported(rows)).toEqual(['new', 'mid']);
-	// A single snapshot larger than the budget is an explicit error, not a silent empty export.
-	await expect(exported([row('huge', '2026-01-01', 100)])).rejects.toThrow(/export budget/);
+	// A copy of a large history must not stop the export of that history itself.
+	expect(await exported([row('huge', '2026-01-01', 100)])).toEqual([]);
 	expect(await exported([])).toEqual([]);
 });
 
@@ -638,4 +638,16 @@ it('round-trips one audit entry of every kind through export and restore', async
 		const restored = await db.getAll('coaching.audit');
 		expect(restored.map((row) => row.kind).sort()).toEqual([...kinds].sort());
 	});
+});
+
+it('leaves room for ten thousand hours recorded every second', () => {
+	const sample = {
+		at: 1_798_000_000_000,
+		power: 215,
+		cadence: 88,
+		hr: 145,
+		speedMps: 8.333333333333334,
+		grade: null
+	};
+	expect(JSON.stringify(sample).length * 3600 * 10_000).toBeLessThan(backupSizeLimit);
 });

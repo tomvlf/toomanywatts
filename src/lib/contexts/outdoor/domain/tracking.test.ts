@@ -32,13 +32,35 @@ it('does not bridge a GPS gap or invent grade, and rejects invalid input', () =>
 	expect(
 		record({
 			sport: 'run',
-			fixes: [fix(0, null), fix(1, null), { ...fix(8, null), elevation: null }]
+			fixes: [fix(0, null), fix(1, null), { ...fix(40, null), elevation: null }]
 		})
 	).toMatchObject({
 		value: [{ speedMps: null }, { grade: 0 }, { grade: null, paused: false, speedMps: null }]
 	});
-	expect(record({ sport: 'run', fixes: [fix(7)] }).ok).toBe(false);
+	expect(record({ sport: 'run', fixes: [fix(39)] }).ok).toBe(false);
 	expect(record({ sport: 'missing', fixes: [] }).ok).toBe(false);
+});
+
+it.each([1, 3.1, 5, 10, 30])('measures the same way with a fix every %s seconds', (every) => {
+	const fixes = Array.from({ length: Math.floor(600 / every) + 1 }, (_, i) => fix(i * every, 7));
+	// 7 m/s for 10 minutes along the equator.
+	const track = tracker()({
+		sport: 'ride',
+		fixes: fixes.map((f, i) => ({ ...f, lng: (i * every * 7) / 111_195 }))
+	});
+	if (!track.ok) throw Error(track.error);
+	const seconds = (fixes.length - 1) * every;
+	expect(track.value.filter((point) => point.split)).toHaveLength(1);
+	expect(rollup(track.value).distance / (seconds * 7)).toBeCloseTo(1, 2);
+	expect(rollup(track.value).movingTime).toBeCloseTo(seconds * 1000, 0);
+});
+
+it('starts a new line after a pause, however short', () => {
+	const record = tracker();
+	record({ sport: 'ride', fixes: [fix(0), fix(1)] });
+	expect(record({ sport: 'ride', fixes: [fix(6)], restart: true })).toMatchObject({
+		value: [{ split: true }]
+	});
 });
 
 it('maintains a moving grade baseline across long steady tracks', () => {

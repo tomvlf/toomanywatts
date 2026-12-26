@@ -31,6 +31,8 @@ const clock = browserClock as DeviceClock & { advance(ms: number): Promise<void>
 
 /** How often the performance worker was asked; the finish chain must ask exactly once. */
 let performanceCalls = 0;
+/** Set to make the next analysis fail, as a crashed worker does. */
+let failNext = false;
 
 /**
  * The timer worker, woken by the same fake clock once a second until terminated; the
@@ -56,7 +58,10 @@ class FakeWorker {
 	postMessage(input: unknown) {
 		if (!this.#performance) return;
 		performanceCalls++;
-		const result = computePerformance(input as PerformanceInput);
+		const result = failNext
+			? { ok: false, error: 'The analysis failed.' }
+			: computePerformance(input as PerformanceInput);
+		failNext = false;
 		queueMicrotask(() => this.onmessage?.({ data: result }));
 	}
 	terminate() {
@@ -152,4 +157,27 @@ it('freezes into a review once, stops recording, and saves the same compute', as
 	const stored = await recordingSamplesReader().get(saved.value);
 	const samples = stored.ok ? (stored.value ?? []) : [];
 	expect(samples).toHaveLength(30);
+});
+
+it('goes on recording when the analysis fails, and finishes on a second try', async () => {
+	const begun = await beginActivity('ride', 'indoor', true, { ftp: 250 }, () => {}, report, report);
+	if (!begun.ok) throw new Error(begun.error);
+	const run = runWorkout(begun.value, plan, () => {});
+	if (!run.ok) throw new Error(run.error);
+	await clock.advance(10_000);
+	failNext = true;
+	expect(await begun.value.finish()).toEqual({ ok: false, error: 'The analysis failed.' });
+	await clock.advance(10_000);
+
+	// Finished from a pause, a failure leaves the ride paused until the rider resumes.
+	await begun.value.pause();
+	failNext = true;
+	expect((await begun.value.finish()).ok).toBe(false);
+	await clock.advance(10_000);
+	await begun.value.proceed();
+	await clock.advance(10_000);
+
+	const finished = await begun.value.finish();
+	expect(finished.ok && finished.value.figures.seconds).toBe(30);
+	expect((await begun.value.save()).ok).toBe(true);
 });

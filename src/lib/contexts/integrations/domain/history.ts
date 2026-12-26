@@ -116,6 +116,8 @@ export type ImportState = Readonly<{
 	next: Day;
 	/** Activity IDs already handled (imported, duplicate or skipped), never fetched again. */
 	seen: readonly string[];
+	/** The activity the last run stopped at with a server error; a second time it is passed over. */
+	stuck?: string;
 }>;
 
 /**

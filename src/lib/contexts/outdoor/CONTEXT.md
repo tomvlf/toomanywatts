@@ -3,7 +3,7 @@
 ## Glossary, subdomains, aggregates and invariants
 
 Track: segments of smoothed ~1 Hz points with status recording|paused|saved; auto-pause after
-five seconds below the sport's m/s limit, a 3 s GPS gap resets the dwell and the filters.
+five seconds below the sport's m/s limit, a 30 s GPS gap or a pause resets the dwell and the filters.
 Route: name, sport and segments of nullable altitude/time points, imported via the GPX ACL.
 
 Track and Route carry a sport ID (legacy omission means ride; stored rows upgrade on read).

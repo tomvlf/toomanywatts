@@ -189,8 +189,7 @@ it('counts a failed save as a failed entry and keeps importing the rest', async 
 		store: flaky
 	});
 	const result = await run({ source: { zip: new Uint8Array() } });
-	expect(result.ok && result.value.failed).toBe(1);
-	expect(result.ok && result.value.imported).toBe(1);
+	expect(result).toMatchObject(ok({ failed: 1, unsaved: 1, imported: 1 }));
 	expect(result.ok && result.value.reasons[0]).toEqual({
 		filename: 'activities/1.fit.gz',
 		reason: 'Importing an activity failed. Quota exceeded.'
@@ -371,7 +370,7 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 		importer: fakeStravaImporter({
 			archive: ok([
 				ready(activity({ twentyMinuteWatts: 251.5 })),
-				ready(activity({ startedAt: start + 1, twentyMinuteWatts: null })),
+				ready(activity({ startedAt: start + 60_000, twentyMinuteWatts: null })),
 				// A duplicate is not stored, so its effort is not reported again.
 				ready(activity({ twentyMinuteWatts: 300 }))
 			])
@@ -384,7 +383,12 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 	expect(finished).toEqual([
 		[
 			{ recordingId: 'recording-a', sport: 'ride', startedAt: start, twentyMinuteWatts: 251.5 },
-			{ recordingId: 'recording-b', sport: 'ride', startedAt: start + 1, twentyMinuteWatts: null }
+			{
+				recordingId: 'recording-b',
+				sport: 'ride',
+				startedAt: start + 60_000,
+				twentyMinuteWatts: null
+			}
 		]
 	]);
 });
@@ -401,7 +405,7 @@ it('announces a run of several files once, with every effort, and closes once', 
 	});
 	const files: Record<string, ImportEntry> = {
 		'a.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 })),
-		'b.fit': ready(activity({ segments: [], startedAt: start + 1, twentyMinuteWatts: 260 })),
+		'b.fit': ready(activity({ segments: [], startedAt: start + 60_000, twentyMinuteWatts: 260 })),
 		// The same ride as a.fit: a duplicate across the files of one run.
 		'c.fit': ready(activity({ segments: [], twentyMinuteWatts: 250 }))
 	};
@@ -463,11 +467,11 @@ it('gives an activity imported before without a title the title found now', asyn
 	const { run, completed } = harness({
 		existing: [
 			{ startedAt: start, sport: 'ride' },
-			{ startedAt: start + 1, sport: 'ride' }
+			{ startedAt: start + 60_000, sport: 'ride' }
 		],
 		entries: [
 			ready(activity({ name: 'Toertje van West-Vlaanderen' })),
-			ready(activity({ startedAt: start + 1 }))
+			ready(activity({ startedAt: start + 60_000 }))
 		]
 	});
 	const result = await run({ source: { zip: new Uint8Array() } });
@@ -499,4 +503,14 @@ it('reports titles that could not be added without failing the import', async ()
 		filename: null,
 		reason: 'Titles and kinds of activities imported before could not be added: Storage blocked.'
 	});
+});
+
+it('knows a ride recorded here when another service returns it in whole seconds', async () => {
+	const { run } = harness({
+		entries: [ready(activity()), ready(activity({ startedAt: start + 60_000 }))],
+		store: memoryStore([{ startedAt: start + 789, sport: 'ride' }]).store
+	});
+	expect(await run({ source: { zip: new Uint8Array() } })).toMatchObject(
+		ok({ duplicates: 1, imported: 1 })
+	);
 });

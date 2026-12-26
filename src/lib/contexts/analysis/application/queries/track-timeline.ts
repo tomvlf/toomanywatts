@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { PROFILE_STEP_M, resampleProfile } from '$lib/shared-kernel/elevation-profile';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import type { Track, TrackPoint } from '$lib/contexts/outdoor/domain/ports';
+import { segmentRollup, type Track } from '$lib/contexts/outdoor/domain/ports';
 import type { Timeline } from '../../domain/activity-streams/timeline';
-import { haversineMetres } from '$lib/shared-kernel/distance';
 import { flattenTrack } from '../use-cases/terrain/AnalyzeTrackTerrain';
 
 /**
@@ -83,7 +82,7 @@ export function secondAtMetres(progress: RouteProgress, metres: number): number 
 	return seconds[low - 1] + (seconds[low] - seconds[low - 1]) * share;
 }
 
-/** Add up distance and climb the way track totals do: per segment, skipping paused fixes. */
+/** Add up distance and climb with the rule of the activity's own totals, so parts add up to it. */
 function measureProgress(track: Track, startAt: number): RouteProgress {
 	const count = track.segments.reduce((sum, segment) => sum + segment.points.length, 0);
 	const seconds = new Float64Array(count);
@@ -94,22 +93,21 @@ function measureProgress(track: Track, startAt: number): RouteProgress {
 	let far = 0;
 	let up = 0;
 	for (const { points } of track.segments) {
-		let previous: TrackPoint | undefined;
+		const segment = segmentRollup();
 		for (const point of points) {
-			if (previous && !point.paused) {
-				far += haversineMetres(previous, point);
-				if (previous.elevation !== null && point.elevation !== null)
-					up += Math.max(0, point.elevation - previous.elevation);
-			}
+			segment.add(point);
+			const { distance, elevationGain } = segment.value();
 			if (point.elevation !== null) measuredClimb = true;
 			// A clock that steps back cannot be searched: hold the last moment instead.
 			const second = (point.at - startAt) / 1000;
 			seconds[i] = i ? Math.max(seconds[i - 1], second) : second;
-			metres[i] = far;
-			climbed[i] = up;
+			metres[i] = far + distance;
+			climbed[i] = up + elevationGain;
 			i++;
-			previous = point;
 		}
+		const { distance, elevationGain } = segment.value();
+		far += distance;
+		up += elevationGain;
 	}
 	return { seconds, metres, climbed, measuredClimb };
 }
