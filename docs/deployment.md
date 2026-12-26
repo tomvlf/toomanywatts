@@ -56,6 +56,6 @@ Stop on verification failure. Review Dependabot's weekly action, npm and contain
 
 CODEOWNERS alone does not enable GitHub branch protection. Cloudflare deploys `main` pushes independently of GitHub CI, so a failed or pending CI run does not prevent deployment. Protect release tags and restrict manual publication to trusted maintainers.
 
-CI gates on lint, architecture and actionlint. It runs coverage floors, build, context-sharded Playwright, downloaded-dist offline tests and Docker/Trivy checks for PRs and main. No fork PR receives publication credentials.
+CI gates on lint, architecture and actionlint. It runs coverage floors, build, sharded Playwright, downloaded-dist offline tests and Docker/Trivy checks for PRs and main. No fork PR receives publication credentials.
 
 After green CI, tag `vX.Y.Z` and push the tag. Publication builds a provenance- and SBOM-bearing OCI archive, scans it before pushing, publishes the tag, signs by digest via OIDC, updates `latest`, records the digest and attaches `dist.tar.gz` from that image to a GitHub release. Manual dispatch on main publishes a SHA tag and `latest` without creating a release. GHCR uses the job token; only the release job has contents write access. No stored signing keys or application credentials.
