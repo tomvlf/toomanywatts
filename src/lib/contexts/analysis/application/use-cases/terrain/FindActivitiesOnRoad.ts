@@ -97,6 +97,9 @@ export function FindActivitiesOnRoad(deps: {
 			last = answer;
 			return answer;
 		},
-		close: () => deps.search.close()
+		/** After the question being answered: stopping halfway would show the athlete an error. */
+		close() {
+			last = last.then(() => deps.search.close());
+		}
 	};
 }
