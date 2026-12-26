@@ -1,0 +1,145 @@
+
+Running 6 tests using 2 workers
+FFFFFF
+
+  1) e2e/history-reads.spec.ts:73:1 › each page reads the history no more than it needs ────────────
+
+    TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: 'New plan' }).or(locator('.pull')).first() to be visible
+
+
+       at fixtures/coach-season.ts:508
+
+      506 | 		.or(page.locator('.pull'))
+      507 | 		.first()
+    > 508 | 		.waitFor({ timeout: 30_000 });
+          | 		 ^
+      509 | 	// The app migrates the database on boot, possibly version by version: retry the
+      510 | 	// seed until every store it writes exists, instead of racing the migrations.
+      511 | 	let lastError: unknown = null;
+        at seedCoachSeason (/var/home/tom/Visual Studio/tmw/toomanywatts/e2e/fixtures/coach-season.ts:508:4)
+        at /var/home/tom/Visual Studio/tmw/toomanywatts/e2e/history-reads.spec.ts:66:2
+
+    Error Context: test-results/history-reads-each-page-re-e16e8-story-no-more-than-it-needs/error-context.md
+
+  2) e2e/history-reads.spec.ts:82:1 › going from page to page does not read the history again ──────
+
+    TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: 'New plan' }).or(locator('.pull')).first() to be visible
+
+
+       at fixtures/coach-season.ts:508
+
+      506 | 		.or(page.locator('.pull'))
+      507 | 		.first()
+    > 508 | 		.waitFor({ timeout: 30_000 });
+          | 		 ^
+      509 | 	// The app migrates the database on boot, possibly version by version: retry the
+      510 | 	// seed until every store it writes exists, instead of racing the migrations.
+      511 | 	let lastError: unknown = null;
+        at seedCoachSeason (/var/home/tom/Visual Studio/tmw/toomanywatts/e2e/fixtures/coach-season.ts:508:4)
+        at /var/home/tom/Visual Studio/tmw/toomanywatts/e2e/history-reads.spec.ts:66:2
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/history-reads-going-from-p-eb993--not-read-the-history-again/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/history-reads-going-from-p-eb993--not-read-the-history-again/error-context.md
+
+  3) e2e/history-reads.spec.ts:73:1 › each page reads the history no more than it needs ────────────
+
+    TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: 'New plan' }).or(locator('.pull')).first() to be visible
+
+
+       at fixtures/coach-season.ts:508
+
+      506 | 		.or(page.locator('.pull'))
+      507 | 		.first()
+    > 508 | 		.waitFor({ timeout: 30_000 });
+          | 		 ^
+      509 | 	// The app migrates the database on boot, possibly version by version: retry the
+      510 | 	// seed until every store it writes exists, instead of racing the migrations.
+      511 | 	let lastError: unknown = null;
+        at seedCoachSeason (/var/home/tom/Visual Studio/tmw/toomanywatts/e2e/fixtures/coach-season.ts:508:4)
+        at /var/home/tom/Visual Studio/tmw/toomanywatts/e2e/history-reads.spec.ts:66:2
+
+    Error Context: test-results/history-reads-each-page-re-e16e8-story-no-more-than-it-needs-repeat1/error-context.md
+
+  4) e2e/history-reads.spec.ts:82:1 › going from page to page does not read the history again ──────
+
+    TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: 'New plan' }).or(locator('.pull')).first() to be visible
+
+
+       at fixtures/coach-season.ts:508
+
+      506 | 		.or(page.locator('.pull'))
+      507 | 		.first()
+    > 508 | 		.waitFor({ timeout: 30_000 });
+          | 		 ^
+      509 | 	// The app migrates the database on boot, possibly version by version: retry the
+      510 | 	// seed until every store it writes exists, instead of racing the migrations.
+      511 | 	let lastError: unknown = null;
+        at seedCoachSeason (/var/home/tom/Visual Studio/tmw/toomanywatts/e2e/fixtures/coach-season.ts:508:4)
+        at /var/home/tom/Visual Studio/tmw/toomanywatts/e2e/history-reads.spec.ts:66:2
+
+    Error Context: test-results/history-reads-going-from-p-eb993--not-read-the-history-again-repeat1/error-context.md
+
+  5) e2e/history-reads.spec.ts:73:1 › each page reads the history no more than it needs ────────────
+
+    TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: 'New plan' }).or(locator('.pull')).first() to be visible
+
+
+       at fixtures/coach-season.ts:508
+
+      506 | 		.or(page.locator('.pull'))
+      507 | 		.first()
+    > 508 | 		.waitFor({ timeout: 30_000 });
+          | 		 ^
+      509 | 	// The app migrates the database on boot, possibly version by version: retry the
+      510 | 	// seed until every store it writes exists, instead of racing the migrations.
+      511 | 	let lastError: unknown = null;
+        at seedCoachSeason (/var/home/tom/Visual Studio/tmw/toomanywatts/e2e/fixtures/coach-season.ts:508:4)
+        at /var/home/tom/Visual Studio/tmw/toomanywatts/e2e/history-reads.spec.ts:66:2
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/history-reads-each-page-re-e16e8-story-no-more-than-it-needs-repeat2/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/history-reads-each-page-re-e16e8-story-no-more-than-it-needs-repeat2/error-context.md
+
+  6) e2e/history-reads.spec.ts:82:1 › going from page to page does not read the history again ──────
+
+    TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: 'New plan' }).or(locator('.pull')).first() to be visible
+
+
+       at fixtures/coach-season.ts:508
+
+      506 | 		.or(page.locator('.pull'))
+      507 | 		.first()
+    > 508 | 		.waitFor({ timeout: 30_000 });
+          | 		 ^
+      509 | 	// The app migrates the database on boot, possibly version by version: retry the
+      510 | 	// seed until every store it writes exists, instead of racing the migrations.
+      511 | 	let lastError: unknown = null;
+        at seedCoachSeason (/var/home/tom/Visual Studio/tmw/toomanywatts/e2e/fixtures/coach-season.ts:508:4)
+        at /var/home/tom/Visual Studio/tmw/toomanywatts/e2e/history-reads.spec.ts:66:2
+
+    Error Context: test-results/history-reads-going-from-p-eb993--not-read-the-history-again-repeat2/error-context.md
+
+  6 failed
+    e2e/history-reads.spec.ts:73:1 › each page reads the history no more than it needs ─────────────
+    e2e/history-reads.spec.ts:82:1 › going from page to page does not read the history again ───────
+    e2e/history-reads.spec.ts:73:1 › each page reads the history no more than it needs ─────────────
+    e2e/history-reads.spec.ts:82:1 › going from page to page does not read the history again ───────
+    e2e/history-reads.spec.ts:73:1 › each page reads the history no more than it needs ─────────────
+    e2e/history-reads.spec.ts:82:1 › going from page to page does not read the history again ───────

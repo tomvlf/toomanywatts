@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// Numbers: a road runs from top to bottom between a sunny side (today, left) and a shaded side
-	// (the other day, right). Each row pushes it towards the loser; the pill with the row's name
+	// Numbers: a road runs from top to bottom between a shaded side (the other day, left) and a
+	// sunny side (today, right). Each row pushes it towards the loser; the pill with the row's name
 	// follows it. The picture is hidden from screen readers; a real table says the same.
 	// Ported from docs/prototypes/time-machine/1-sunny-side.html.
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -56,63 +56,65 @@
 <div class="numbers" bind:clientWidth={w} bind:clientHeight={h}>
 	{#if scene}
 		<svg viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<rect width={w} height={artH} fill="var(--time-sky)" />
-			<circle cx={scene.sun.cx} cy={scene.sun.cy} r={scene.sun.r} fill="var(--time-sun)" />
-			{#each scene.lit as dune, i (i)}
-				<path d={dune.d} fill="var(--time-{dune.tone})" />
-			{/each}
-			<clipPath id={uid}><path d={scene.shade} /></clipPath>
-			<g clip-path="url(#{uid})">
-				<rect width={w} height={artH} fill="var(--time-shade)" />
-				{#each scene.shaded as dune, i (i)}
+			<g transform="translate({w} 0) scale(-1 1)">
+				<rect width={w} height={artH} fill="var(--time-sky)" />
+				<circle cx={scene.sun.cx} cy={scene.sun.cy} r={scene.sun.r} fill="var(--time-sun)" />
+				{#each scene.lit as dune, i (i)}
 					<path d={dune.d} fill="var(--time-{dune.tone})" />
 				{/each}
+				<clipPath id={uid}><path d={scene.shade} /></clipPath>
+				<g clip-path="url(#{uid})">
+					<rect width={w} height={artH} fill="var(--time-shade)" />
+					{#each scene.shaded as dune, i (i)}
+						<path d={dune.d} fill="var(--time-{dune.tone})" />
+					{/each}
+				</g>
+				<path d={scene.edge} fill="var(--time-edge)" />
+				<path d={scene.road} fill="var(--time-road)" />
 			</g>
-			<path d={scene.edge} fill="var(--time-edge)" />
-			<path d={scene.road} fill="var(--time-road)" />
 		</svg>
 		<div class="who" aria-hidden="true" style:top="{from - 34}px">
-			<span>
-				<svg viewBox="0 0 44 44" width="28" height="28">
-					<Badge who="now" {sport} x={22} y={22} r={14} />
-				</svg>
-				Today
-			</span>
 			<span class="then">
 				{other}
 				<svg viewBox="0 0 44 44" width="28" height="28">
 					<Badge who="then" {sport} x={22} y={22} r={14} />
 				</svg>
 			</span>
+			<span>
+				<svg viewBox="0 0 44 44" width="28" height="28">
+					<Badge who="now" {sport} x={22} y={22} r={14} />
+				</svg>
+				Today
+			</span>
 		</div>
 		<ul class="pull" style:margin-top="{56 * u}px">
 			{#each rows as row (row.name)}
 				<li>
-					<span class="now" class:won={row.won === 'now'}>{row.now}</span>
-					<b style:--x="{near(row.by)}%">{row.name}</b>
 					<span class="then" class:won={row.won === 'then'}>{row.then}</span>
+					<b style:--x="{near(-row.by)}%">{row.name}</b>
+					<span class="now" class:won={row.won === 'now'}>{row.now}</span>
 				</li>
 			{/each}
 		</ul>
 	{/if}
 	<table class="visually-hidden">
-		<caption>You today and {other.toLowerCase()}</caption>
+		<caption>{other} and you today</caption>
 		<thead>
 			<tr>
-				<th scope="col">Today</th>
-				<th scope="col">Number</th>
 				<th scope="col">{other}</th>
+				<th scope="col">Number</th>
+				<th scope="col">Today</th>
 			</tr>
 		</thead>
 		<tbody>
 			{#each rows as row (row.name)}
 				<tr>
-					<td class:won={row.won === 'now'}>
-						{row.now}{#if row.won === 'now'}<span class="visually-hidden">, better</span>{/if}
-					</td>
-					<th scope="row">{row.name}</th>
 					<td class:won={row.won === 'then'}>
 						{row.then}{#if row.won === 'then'}<span class="visually-hidden">, better</span>{/if}
+					</td>
+					<th scope="row">{row.name}</th>
+					<td class:won={row.won === 'now'}>
+						{row.now}{#if row.won === 'now'}<span class="visually-hidden">, better</span>{/if}
 					</td>
 				</tr>
 			{/each}

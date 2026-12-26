@@ -178,7 +178,11 @@ export async function waitForAnalysis(page: Page, activities: number) {
 		.toEqual({ done: activities * 3, outlines: true, heatmap: true });
 	// The next start finds nothing left to do and remembers that, so later starts skip the check.
 	await page.reload();
+	// Booting and reconciling after the reload takes longer than the default 5 s on a loaded
+	// machine; the same budget as the poll above.
 	await expect
-		.poll(() => page.evaluate(() => localStorage.getItem('tmw:analysis-settled')))
+		.poll(() => page.evaluate(() => localStorage.getItem('tmw:analysis-settled')), {
+			timeout: 120_000
+		})
 		.not.toBeNull();
 }

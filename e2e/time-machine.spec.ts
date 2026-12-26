@@ -53,7 +53,7 @@ for (const [name, width, height] of [
 		await expect(quick(page, 'Year ago')).toHaveAttribute('aria-pressed', 'true');
 		await expect(big(page)).toHaveText(/Stronger now/);
 		await expect(page.getByText('7 of 7 numbers better')).toBeVisible();
-		await expect(page.getByRole('row', { name: /FTP/ })).toHaveText(/255, better\s*FTP\s*232/);
+		await expect(page.getByRole('row', { name: /FTP/ })).toHaveText(/232\s*FTP\s*255, better/);
 		await expect(page.getByRole('tabpanel').getByRole('row')).toHaveCount(8);
 		// The picture has room for the last row too.
 		const bottom = (selector: string) =>
@@ -176,7 +176,7 @@ test('a day before the first weight uses today’s, and says so', async ({ page 
 	);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await open(page, { recordings: recordings(), thresholds: late });
-	await expect(page.getByRole('row', { name: /W per today’s kg/ })).toHaveText(/3\.51.*3\.20/s);
+	await expect(page.getByRole('row', { name: /W per today’s kg/ })).toHaveText(/3\.20.*3\.51/s);
 	await tab(page, 'Climbs').click();
 	const note = page.getByText(/with today’s weight/);
 	await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)/);

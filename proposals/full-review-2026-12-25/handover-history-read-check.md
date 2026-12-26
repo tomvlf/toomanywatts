@@ -26,9 +26,26 @@ history from IndexedDB and compares that with a table of exact numbers.
 | ESLint, Prettier and svelte-check                            | Clean                                  |
 | Ten copies at once (`--repeat-each=5 --workers=10`), 5 times | 2 all passed, 2 failed, 1 timed out    |
 
-It has not run on GitHub yet. No other test was run for this merge.
+It has run on GitHub since the second session: a concurrent session pushed `30d43d1a` to
+origin/main (see [handover-second-session.md](handover-second-session.md)), and its first CI
+run **passed the e2e (history-reads) job in 1m53s**. The run overall failed on two other
+e2e jobs (app-shell, navigation) — pre-existing, see the second-session handover.
 
-## Open: it is not stable on an overloaded machine
+## Open: it is not stable on an overloaded machine — UPDATE 2026-12-25 (second session)
+
+See [findings-history-reads-load.md](findings-history-reads-load.md) for the full write-up and
+the run logs in this directory. In short:
+
+- Failure 1 (no climb outlines) did **not** reproduce in ~50 instrumented instances at load
+  40–50, with 5 and with true 10 concurrent copies. Both digest paths (page fallback and the
+  3 s timer) were seen working under load; the rebuilder's swallowed catch never fired.
+- The reproduced failure is different: the settled-marker poll at
+  `e2e/fixtures/history-reads.ts:183-185` has no explicit timeout (Playwright default 5 s) and
+  fails under load after the first poll has passed — 3/10 and 8/10 tests in the loaded runs.
+- The original "ten copies at once" runs were actually **5** concurrent copies:
+  `--workers=10` without `--fully-parallel` is capped at 5 test groups for one spec file.
+
+Original notes, kept for context:
 
 Three kinds of failure were seen with ten copies at once, never when run alone in its present form:
 
@@ -48,12 +65,19 @@ every climb in full until a later rebuild works.
 
 ## Next steps
 
-1. Look at the first `history-reads` job on GitHub. If it fails in `waitForAnalysis`, it is the item
-   above, not a page that reads too much.
-2. To find failure 1, log the caught error in `rebuilder` and repeat ten copies on a fresh dev server.
-   Both runs where every copy failed were the first after source files had changed.
-3. Optional: `e2e-perf/`, the speed script behind the review's timings, is not committed. It is in the
+1. ~~Look at the first `history-reads` job on GitHub.~~ The check reached origin/main after all —
+   pushed by a second session working in the same tree concurrently (see
+   [handover-second-session.md](handover-second-session.md)). Watch its first CI run.
+2. ~~To find failure 1, log the caught error in `rebuilder` and repeat ten copies on a fresh
+   dev server.~~ Done (second session): no error was ever caught; failure 1 did not reproduce.
+   Hunting stopped by the user's decision.
+3. ~~Decide on the settled-marker poll timeout.~~ Decided: explicit 120 s, plus the seeding boot
+   wait in `e2e/fixtures/coach-season.ts` widened from 30 s to 120 s. Both edits are **uncommitted**
+   in the working tree, with the codec worker test and this directory's docs; see
+   [handover-second-session.md](handover-second-session.md) for the exact list.
+4. Optional: `e2e-perf/`, the speed script behind the review's timings, is not committed. It is in the
    worktree `../tmw-full-review` and has 12 lint errors. Do not delete that worktree before deciding.
+   (Second session: user chose to keep the worktree for now.)
 
 ## Also open from the review
 

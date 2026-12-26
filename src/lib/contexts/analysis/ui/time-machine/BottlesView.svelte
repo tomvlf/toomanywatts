@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// Bottles: today's bottle left, the other day's right, on Athlete's own scene — a forest road
+	// Bottles: the other day's bottle left, today's right, on Athlete's own scene — a forest road
 	// for a ride, a track for a run. Taller is fitter against the fittest day of the shown year,
 	// fuller is fresher. Fitness and form count every sport, so the sport only changes the scene.
 	// Ported from docs/prototypes/time-machine/1-sunny-side.html and tm.js.
@@ -70,8 +70,8 @@
 		const s = (size / 232) * scaleOf(load);
 		return { s, x: x - 60 * s, y: foot - 232 * s, id, load };
 	};
-	/** The two bottles. */
-	const stands = $derived([stand(now, left, `${uid}-now`), stand(then, right, `${uid}-then`)]);
+	/** The two bottles: the other day on the left, today on the right. */
+	const stands = $derived([stand(then, left, `${uid}-then`), stand(now, right, `${uid}-now`)]);
 </script>
 
 <div class="bottles" bind:clientWidth={w} bind:clientHeight={h}>
@@ -99,8 +99,8 @@
 				</g>
 			{/each}
 		</svg>
-		<span class="pin name" aria-hidden="true" style:left="{left}px">Today</span>
-		<span class="pin name then" aria-hidden="true" style:left="{right}px">{other}</span>
+		<span class="pin name then" aria-hidden="true" style:left="{left}px">{other}</span>
+		<span class="pin name" aria-hidden="true" style:left="{right}px">Today</span>
 	{/if}
 </div>
 
