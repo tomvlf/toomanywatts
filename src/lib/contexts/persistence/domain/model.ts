@@ -19,7 +19,8 @@ export const aggregateStores = [
 	'outdoor.routes',
 	'outdoor.tracks',
 	'riding.sessions',
-	'workouts.items'
+	'workouts.items',
+	'workouts.saved'
 ] as const;
 /** A store that holds training data and so belongs in backups and snapshots. */
 export type AggregateStore = (typeof aggregateStores)[number];
@@ -40,7 +41,8 @@ export const laterBackupStores: readonly AggregateStore[] = [
 	'analysis.samples',
 	'analysis.namedAttempts',
 	'analysis.athleteClimbs',
-	'analysis.morning'
+	'analysis.morning',
+	'workouts.saved'
 ];
 /** Stores that no longer exist. Older files may hold their rows, which a restore leaves out. */
 export const retiredBackupStores: readonly string[] = ['analysis.segments'];

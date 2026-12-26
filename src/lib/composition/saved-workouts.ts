@@ -1,35 +1,72 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok, type Result } from '../shared-kernel/types';
+import { err, ok, type ClockPort, type Result } from '../shared-kernel/types';
+import type { RecordStorePort } from '../contexts/persistence/domain/ports';
 
-const KEY = 'tmw:saved-workouts';
+/** Where the list was before December 2026: in the local storage, outside every backup. */
+const OLD_KEY = 'tmw:saved-workouts';
 
-/**
- * The workouts the athlete saved for later, by ID, in this browser's local storage. A list
- * that cannot be read is an error, so saving never replaces it with a shorter one.
- */
-export function savedWorkouts(storage: () => Pick<Storage, 'getItem' | 'setItem'>) {
-	const read = (): Result<string[]> => {
+/** One workout saved for later, by its ID. */
+export type SavedWorkout = Readonly<{
+	id: string;
+	/** When it was saved, in Unix ms; the list keeps this order. */
+	savedAt: number;
+}>;
+type Store = Pick<RecordStorePort<SavedWorkout>, 'list' | 'putAll' | 'remove'>;
+
+/** The workouts the athlete saved for later, oldest first, in the database and its backups. */
+export function savedWorkouts(
+	store: Store,
+	storage: () => Pick<Storage, 'getItem' | 'removeItem'>,
+	clock: ClockPort
+) {
+	/** Move the old list once. It stays where it is until the database holds all of it. */
+	async function adoptOldList() {
+		const old = storage().getItem(OLD_KEY);
+		if (old === null) return;
+		const ids: unknown = JSON.parse(old);
+		if (!Array.isArray(ids)) throw new Error('The old list is damaged.');
+		const known = new Set((await store.list()).map(({ id }) => id));
+		const now = clock.now();
+		await store.putAll(
+			ids
+				.filter((id): id is string => typeof id === 'string' && id !== '' && !known.has(id))
+				.map((id, index) => ({ id, savedAt: now - ids.length + index }))
+		);
+		storage().removeItem(OLD_KEY);
+	}
+	let adopting: Promise<void> | null = null;
+	/** Everything waits for the move; one that failed is tried again by the next call. */
+	const ready = () =>
+		(adopting ??= adoptOldList().catch((error: unknown) => {
+			adopting = null;
+			throw error;
+		}));
+
+	const change = async (edit: () => Promise<void>): Promise<Result<void>> => {
 		try {
-			const ids: unknown = JSON.parse(storage().getItem(KEY) ?? '[]');
-			if (Array.isArray(ids)) return ok(ids.filter((id) => typeof id === 'string'));
-			return err('Your saved workouts cannot be read.');
-		} catch (error) {
-			return err(`Your saved workouts cannot be read: ${String(error)}`);
-		}
-	};
-	const change = (edit: (ids: string[]) => string[]): Result<void> => {
-		const ids = read();
-		if (!ids.ok) return ids;
-		try {
-			storage().setItem(KEY, JSON.stringify(edit(ids.value)));
+			await ready();
+			await edit();
 			return ok(undefined);
 		} catch (error) {
 			return err(`This browser did not store the change: ${String(error)}`);
 		}
 	};
+	const read = async (): Promise<Result<string[]>> => {
+		try {
+			await ready();
+			const rows = await store.list();
+			return ok(rows.sort((a, b) => a.savedAt - b.savedAt).map(({ id }) => id));
+		} catch (error) {
+			return err(`Your saved workouts cannot be read: ${String(error)}`);
+		}
+	};
 	return {
 		read,
-		save: (id: string) => change((ids) => (ids.includes(id) ? ids : [...ids, id])),
-		remove: (id: string) => change((ids) => ids.filter((saved) => saved !== id))
+		save: (id: string) =>
+			change(async () => {
+				if ((await store.list()).some((row) => row.id === id)) return;
+				await store.putAll([{ id, savedAt: clock.now() }]);
+			}),
+		remove: (id: string) => change(() => store.remove(id))
 	};
 }

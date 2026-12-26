@@ -701,3 +701,18 @@ it('restores a file from before the road segments were removed, without them', a
 		expect(await db.getAllKeys('devices.saved')).toEqual(['strap']);
 	});
 });
+
+it('carries the workouts saved for later to another device', async () => {
+	await withTrainingDB((db) => db.put('workouts.saved', { id: 'tempo-3x12', savedAt: 5 }));
+	const payload = await backupFixture();
+	await withTrainingDB((db) => db.clear('workouts.saved'));
+	const result = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
+	await withTrainingDB(async (db) => {
+		expect(await db.getAll('workouts.saved')).toEqual([{ id: 'tempo-3x12', savedAt: 5 }]);
+	});
+});

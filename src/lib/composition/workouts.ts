@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { savedWorkouts } from './saved-workouts';
+import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { rideSessionReader } from '../contexts/persistence/infrastructure/repositories/ride-session.idb';
 import { readWorkoutSessions } from '../contexts/riding/application/queries/session-workout';
 import { readLibrary } from '../contexts/workouts/application/queries/library';
@@ -8,12 +9,14 @@ import { ListCatalog } from '../contexts/workouts/application/use-cases/ListCata
 import { ListWorkouts } from '../contexts/workouts/application/use-cases/ListWorkouts';
 import { SaveWorkout } from '../contexts/workouts/application/use-cases/SaveWorkout';
 import { err, ok } from '../shared-kernel/types';
-import { bus } from './shared';
+import { bus, clock } from './shared';
 import type { Bindings } from './container';
 
 /** The workout library: lists, the saved ones and those ridden lately. */
 export function composeWorkouts(bindings: Bindings) {
-	const saved = savedWorkouts(() => localStorage);
+	const saved = savedWorkouts(recordStore('workouts.saved'), () => localStorage, clock);
+	// Move a list from before the database now, so that a backup made next holds it.
+	void saved.read();
 	return {
 		list: ListWorkouts(bindings.repo),
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),

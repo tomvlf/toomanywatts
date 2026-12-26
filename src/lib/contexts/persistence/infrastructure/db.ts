@@ -95,6 +95,8 @@ export interface Schema extends DBSchema {
 	'persistence.snapshots': { key: string; value: Snapshot } & { indexes: { at: string } };
 	'persistence.migrations': { key: string; value: MigrationRecord };
 	'devices.saved': Row;
+	/** Workouts saved for later: the ID of the workout and when it was saved. */
+	'workouts.saved': Row<{ id: string; savedAt: number }>;
 }
 
 // Migrations predating explicit version declarations belong to the v8 baseline.
