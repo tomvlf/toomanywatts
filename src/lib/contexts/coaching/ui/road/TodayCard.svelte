@@ -82,45 +82,47 @@
 	{#if note}
 		{#if note.tone === 'warn'}
 			<p class="warn">
-				<CoachIcon name="warn" size={22} />
+				<CoachIcon name="warn" size={18} />
 				<span>{note.text}</span>
 			</p>
 		{:else}
 			<p class="muted-line">{note.text}</p>
 		{/if}
 	{/if}
-	{#if buttonLabel}
-		{#if card.button === 'start'}
-			<button class="start" onclick={onStart}>
-				<CoachIcon name="play" size={18} />
-				{buttonLabel}
-			</button>
-		{:else if card.button === 'ride'}
-			<button class="go quiet" onclick={onSeeRide}>
-				{buttonLabel}
-			</button>
-		{:else if card.button === 'open'}
-			<button class="go quiet" onclick={onOpenWorkout}>
-				{buttonLabel}
-			</button>
-		{:else if card.button === 'new-goal'}
-			<button class="go quiet" onclick={onNewGoal}>{buttonLabel}</button>
+	<div class="actions">
+		{#if buttonLabel}
+			{#if card.button === 'start'}
+				<button class="start" onclick={onStart}>
+					<CoachIcon name="play" size={16} />
+					{buttonLabel}
+				</button>
+			{:else if card.button === 'ride'}
+				<button class="go quiet" onclick={onSeeRide}>
+					{buttonLabel}
+				</button>
+			{:else if card.button === 'open'}
+				<button class="go quiet" onclick={onOpenWorkout}>
+					{buttonLabel}
+				</button>
+			{:else if card.button === 'new-goal'}
+				<button class="go quiet" onclick={onNewGoal}>{buttonLabel}</button>
+			{/if}
 		{/if}
-	{/if}
-	{#if week}
-		<button type="button" class="week" onclick={onWeek}>
-			<CoachIcon name="up" size={20} />
-			{week}
-		</button>
-	{/if}
+		{#if week}
+			<button type="button" class="week" onclick={onWeek}>
+				<CoachIcon name="up" size={18} />
+				{week}
+			</button>
+		{/if}
+	</div>
 </section>
 
 <style>
 	.card {
 		display: grid;
-		gap: 0.35rem;
-		padding: 0.75rem 0.75rem 0.1rem;
-		border-radius: 16px;
+		gap: 0.2rem;
+		padding: 0.5rem 0.65rem 0.1rem;
+		border-radius: 12px;
 		background: var(--color-surface);
 		box-shadow: 0 10px 30px var(--color-lift);
 		position: relative;
@@ -129,11 +131,11 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 0.5rem;
 	}
 	.name h2,
 	.name b {
-		font-size: 1.375rem;
+		font-size: 1.125rem;
 		font-weight: 750;
 		letter-spacing: -0.02em;
 		margin: 0;
@@ -141,27 +143,32 @@
 	.muted {
 		color: var(--color-muted);
 		margin: 0;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.muted-line {
 		color: var(--color-muted);
 		margin: 0;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.warn {
 		display: flex;
-		gap: 0.4rem;
+		gap: 0.3rem;
 		align-items: flex-start;
-		padding: 0.5rem 0.65rem;
-		border-radius: 10px;
+		padding: 0.35rem 0.5rem;
+		border-radius: 8px;
 		background: var(--color-warn-tint);
 		color: var(--color-warn-text);
 		font-weight: 550;
 		margin: 0;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.warn :global(svg) {
 		margin-top: 1px;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
 	}
 	.go {
 		width: 100%;
@@ -171,15 +178,14 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.4rem;
-		justify-self: start;
+		gap: 0.3rem;
 		min-width: 44px;
 		min-height: 44px;
 		padding: 0 0.25rem;
 		border: 0;
 		background: none;
 		color: var(--color-text);
-		font-size: 1rem;
+		font-size: 0.9375rem;
 		font-weight: 700;
 		cursor: pointer;
 	}
@@ -187,16 +193,17 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.3rem;
+		gap: 0.25rem;
 		min-height: 44px;
-		padding: 0;
+		padding: 0 0.25rem;
 		border: 0;
-		border-radius: 10px;
+		border-radius: 8px;
 		background: none;
 		color: var(--color-text);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		font-weight: 650;
 		white-space: nowrap;
+		margin-left: auto;
 	}
 	.week:focus-visible {
 		outline-offset: -3px;
