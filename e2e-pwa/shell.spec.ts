@@ -348,6 +348,8 @@ test('a slow server does not delay an installed app, and file pages stay themsel
 	await new Promise<void>((resolve) => slow.listen(0, resolve));
 	const origin = `http://localhost:${(slow.address() as AddressInfo).port}`;
 	try {
+		// This origin is new, and a first visit would go to the welcome page.
+		await page.addInitScript(() => localStorage.setItem('tmw.welcome', 'seen'));
 		await page.goto(`${origin}/`);
 		await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 		delay = 20_000;
