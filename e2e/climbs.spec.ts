@@ -340,14 +340,12 @@ test('a climb never ridden can be started when its heights are known', async ({ 
 	await page.getByRole('button', { name: 'Search climbs' }).click();
 	const all = page.getByRole('dialog', { name: 'All climbs' });
 	const start = page.getByRole('button', { name: 'Start', exact: true });
-	await all.getByRole('searchbox').fill('huez');
-	await all
-		.getByRole('button', { name: /Alpe d.Huez/ })
-		.first()
-		.click();
-	const huez = page.getByRole('dialog', { name: /^Alpe d.Huez/ });
-	await expect(huez.getByRole('button', { name: 'Want to ride' })).toBeVisible();
-	await expect(huez.getByText('Steepest')).toBeVisible();
+	// The measured heights of this climb do not match its published gain, so they were refused.
+	await all.getByRole('searchbox').fill('taaienberg');
+	await all.getByRole('button', { name: /Taaienberg/ }).click();
+	const unknown = page.getByRole('dialog', { name: 'Taaienberg' });
+	await expect(unknown.getByRole('button', { name: 'Want to ride' })).toBeVisible();
+	await expect(unknown.getByText('Steepest')).toBeVisible();
 	await expect(start).toHaveCount(0);
 	await page.goBack();
 
