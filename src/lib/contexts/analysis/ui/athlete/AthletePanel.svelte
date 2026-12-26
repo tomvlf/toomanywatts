@@ -226,8 +226,8 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
-		/* A share of the height between the page switch and the tab bar, at least 440px. */
-		height: max(440px, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
+		/* A share of the height between the page switch and the tab bar, at least 27.5rem. */
+		height: max(27.5rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
 	}
 	.says {
 		position: relative;

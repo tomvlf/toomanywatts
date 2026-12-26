@@ -67,6 +67,7 @@
 <style>
 	section {
 		padding: 0 1.25rem;
+		overflow-x: auto;
 	}
 	table {
 		width: 100%;

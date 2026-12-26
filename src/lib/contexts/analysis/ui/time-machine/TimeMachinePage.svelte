@@ -440,8 +440,8 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
-		/* A share of the height between the page switch and the tab bar, at least 430px. */
-		height: max(430px, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
+		/* A share of the height between the page switch and the tab bar, at least 26.875rem. */
+		height: max(26.875rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
 	}
 	.says {
 		position: relative;
@@ -522,11 +522,13 @@
 	.what {
 		display: flex;
 		padding: 4px;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-radius: 99px;
 		background: var(--color-surface-sunken);
 	}
 	.what button {
-		flex: 1;
+		flex: 1 0 auto;
 		min-height: 44px;
 		padding: 0 0.4rem;
 		border: 0;

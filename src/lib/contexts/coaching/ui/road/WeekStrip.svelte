@@ -102,12 +102,13 @@
 		grid-template-rows: auto 1fr auto;
 		justify-items: center;
 		gap: var(--day-gap, 4px);
-		height: var(--strip-height, 116px);
+		height: var(--strip-height, 7.25rem);
 		padding: var(--day-pad, 0.5rem) 0;
 		border-radius: 14px;
 		color: inherit;
 		box-shadow: inset 0 0 0 1px var(--color-border);
-		font-size: var(--day-text, 0.875rem);
+		/* Seven days share the width, so large text grows only until they would touch. */
+		font-size: min(var(--day-text, 0.875rem), max(16px, 4.4vw));
 		line-height: 1.2;
 		text-align: center;
 		border: 0;
