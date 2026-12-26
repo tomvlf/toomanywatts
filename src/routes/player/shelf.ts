@@ -11,6 +11,7 @@ import type { CourseProfile, CourseSource, WorkoutPlan } from '$lib/activity';
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Result } from '$lib/shared-kernel/types';
+import { isCourseKind } from '$lib/contexts/riding/application/dto';
 import { courseDisc, workoutDisc, type RideDisc } from '$lib/contexts/riding/ui/record/ride-pieces';
 
 /** The planned-session link the page was opened with. */
@@ -62,7 +63,7 @@ export function courseFrom(choice: string): CourseSource | null {
 	const kind = choice.slice(0, at);
 	const id = choice.slice(at + 1);
 	if (at <= 0 || !id) return null;
-	return kind === 'route' || kind === 'climb' ? { kind, id } : null;
+	return isCourseKind(kind) ? { kind, id } : null;
 }
 
 /** The total seconds of a plan's steps. */
@@ -178,7 +179,7 @@ export function courseLine(profile: CourseProfile): string {
 	return `${km} km at ${grade}%`;
 }
 
-/** The course record: the one chosen in the options, else the first listed. */
+/** The record of one road, from its name and its heights. */
 export function courseRecord(input: {
 	/** The road. */
 	option: CourseOption;
@@ -235,7 +236,7 @@ export function outsideRecord(
 /**
  * The shelf in the owner's order: the opened workout, today's planned session (unless it is
  * the first record already), the course, the free ride or run, and outside. A rider who came for
- * the free one gets that first.
+ * the free one, or for one road, gets that first.
  */
 export function shelfRecords(input: {
 	/** The workout the rider came for. */
@@ -250,13 +251,17 @@ export function shelfRecords(input: {
 	outside: ShelfRecord | null;
 	/** The rider came for the free ride or run, so it stands first. */
 	freeFirst?: boolean;
+	/** The road the rider pressed Start on; null when they came for something else. */
+	asked?: ShelfRecord | null;
 }): ShelfRecord[] {
 	const records: ShelfRecord[] = [];
+	if (input.asked) records.push(input.asked);
 	if (input.freeFirst) records.push(input.free);
 	if (input.opened) records.push(input.opened);
 	// Today's session is skipped when the opened record already is that workout.
 	if (input.today && input.today.workoutId !== input.opened?.workoutId) records.push(input.today);
-	if (input.course) records.push(input.course);
+	// The same road is never offered twice.
+	if (input.course && input.course.id !== input.asked?.id) records.push(input.course);
 	if (!input.freeFirst) records.push(input.free);
 	if (input.outside) records.push(input.outside);
 	return records;
@@ -288,7 +293,9 @@ export type ShelfInput = Readonly<{
 	descriptor: SportDescriptor;
 	/** The threshold field, parsed per record sport for the discs' heights. */
 	threshold: string;
-	/** The chosen road. */
+	/** The road the rider pressed Start on, on another page. */
+	course?: CourseSource;
+	/** The road chosen in the options. */
 	courseChoice: string;
 	/** Whether this device can tell where it is. */
 	gpsAvailable: boolean;
@@ -353,12 +360,13 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 	const session = decision?.session;
 	const ftp = ftpFor(input.threshold, input.descriptor);
 
-	// Three independent read chains, launched together after the overview resolves:
-	// the opened workout, today's planned session, and the course. Each collects its own
+	// Independent read chains, launched together after the overview resolves: the opened
+	// workout, today's planned session, the road the rider came for, and the course. Each collects its own
 	// notices; a failure in one chain costs only its own record.
 	let opened: ShelfRecord | null = null;
 	let today: ShelfRecord | null = null;
 	let course: ShelfRecord | null = null;
+	let asked: ShelfRecord | null = null;
 	let courses: readonly CourseOption[] = [];
 	let leadSport: string | null = null;
 
@@ -422,6 +430,25 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 			);
 	};
 
+	/**
+	 * The card for the road the rider pressed Start on. It is read by itself, not looked up in the
+	 * list of roads, so a road that no list offers can still be ridden.
+	 */
+	const askedChain = async (): Promise<void> => {
+		if (!input.course || !input.descriptor.indoorControl.includes('slope')) return;
+		const profile = await deps.loadCourse(input.course).catch(() => null);
+		if (!profile?.ok) {
+			notices.push(profile ? profile.error : 'Cannot load the course.');
+			return;
+		}
+		const { name, lengthM } = profile.value;
+		asked = courseRecord({
+			option: { source: input.course, name, lengthM },
+			profile: profile.value,
+			sport: input.sport
+		});
+	};
+
 	/** The cards for the courses, only for trainers that can simulate a slope. */
 	const courseChain = async (): Promise<void> => {
 		if (!input.descriptor.indoorControl.includes('slope')) return;
@@ -444,7 +471,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		course = courseRecord({ option, profile: profile.value, sport: input.sport });
 	};
 
-	await Promise.allSettled([openedChain(), todayChain(), courseChain()]);
+	await Promise.allSettled([openedChain(), todayChain(), askedChain(), courseChain()]);
 
 	// Fallbacks that depend on all chains having settled.
 	if (!opened && input.link && prescription?.workoutId) {
@@ -462,6 +489,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 	return {
 		records: shelfRecords({
 			freeFirst: input.freeFirst,
+			asked,
 			opened,
 			today,
 			course,

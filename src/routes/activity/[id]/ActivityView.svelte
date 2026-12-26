@@ -23,6 +23,7 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import { workoutTitles } from '$lib/planned-workout';
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
+	import { COURSE_KINDS } from '$lib/contexts/riding/application/dto';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { loadLand } from '../route-picture';
 	import { loadActivity, type ActivityPicture } from './load-activity';
@@ -103,8 +104,7 @@
 			const found = await (await import('$lib/activity')).readRideCourse(record.id);
 			if (!live) return;
 			if (!found.ok) failure = found.error;
-			else if (found.value)
-				course = `indoor on ${record.name ?? (found.value.kind === 'route' ? 'a route' : 'a climb')}`;
+			else if (found.value) course = `indoor on ${record.name ?? COURSE_KINDS[found.value.kind]}`;
 		})();
 		void (async () => {
 			if (record.analysis) return;

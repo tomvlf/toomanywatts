@@ -187,6 +187,9 @@ it('refuses a course outdoors, beside a workout, or without an ID', async () => 
 	expect(await save({ ...ride, mode: 'outdoor' })).toEqual(
 		err('Only indoor sessions follow a course.')
 	);
+	expect(await save({ ...ride, course: { kind: 'river' as 'route', id: 'r1' } })).toEqual(
+		err('This kind of course is unknown.')
+	);
 	expect(await save({ ...ride, course: { kind: 'route', id: ' ' } })).toEqual(
 		err('Course ID must not be empty.')
 	);

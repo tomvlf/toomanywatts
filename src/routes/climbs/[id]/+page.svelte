@@ -12,6 +12,7 @@
 		type ClimbDetailDto
 	} from '$lib/contexts/analysis/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { startRoad } from '../../start-road';
 	import ClimbBandProfile from '$lib/contexts/analysis/ui/climbs/ClimbBandProfile.svelte';
 	import ClimbStatsStrip from '$lib/contexts/analysis/ui/climbs/ClimbStatsStrip.svelte';
 	import ClimbSteepestWindows from '$lib/contexts/analysis/ui/climbs/ClimbSteepestWindows.svelte';
@@ -99,6 +100,10 @@
 	{:else}
 		<h1>{detail.value.name}</h1>
 		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
+		{#if detail.value.profile}
+			{@const course = { kind: 'climb' as const, id: detail.value.climb.id }}
+			<button class="go start" onclick={() => startRoad(course)}>Start</button>
+		{/if}
 		<ClimbDetailMap detail={detail.value} {tiles} />
 		<ClimbStatsStrip detail={detail.value} />
 
@@ -137,6 +142,9 @@
 <style>
 	h1 {
 		margin: 1.25rem 0 0.75rem;
+	}
+	.start {
+		margin-bottom: 1.25rem;
 	}
 	section {
 		margin-top: 1.25rem;

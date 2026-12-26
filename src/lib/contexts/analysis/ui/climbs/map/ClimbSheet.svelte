@@ -9,6 +9,7 @@
 	import {
 		ATHLETE_CLIMB_NAME_MAX,
 		type AtlasClimb,
+		type ClimbRoad,
 		type ClimbTime
 	} from '../../../application/dto';
 	import { clock, percent } from '../palette';
@@ -21,7 +22,8 @@
 		climb,
 		onclose,
 		onnamed,
-		onwished
+		onwished,
+		onstart
 	}: {
 		/** The climb. */
 		climb: AtlasClimb;
@@ -31,11 +33,13 @@
 		onnamed: () => Promise<void>;
 		/** The climb is now on the athlete's list, or off it. */
 		onwished: (wished: boolean) => void;
+		/** Opens the Train page on this climb. */
+		onstart: (road: ClimbRoad) => unknown;
 	} = $props();
 
 	/** Every time up this climb; null while it is read. */
 	let times = $state.raw<Result<readonly ClimbTime[]> | null>(null);
-	/** Measured on the athlete's own ride; better than a height grid. */
+	/** Heights measured on the athlete's own ride; null while they are read, or without any. */
 	let measured = $state.raw<Int16Array | null>(null);
 	/** The names of this climb in the storage. */
 	const { id, climbId } = $derived(climb);
@@ -47,7 +51,7 @@
 				const app = await application();
 				const [history, heights] = await Promise.all([
 					app.climbAtlas.times(asked),
-					ascent && (!climb.heights || climb.gainSampled) ? app.climbAtlas.heights(ascent) : null
+					ascent ? app.climbAtlas.heights(ascent) : null
 				]);
 				if (!current) return;
 				times = history;
@@ -58,8 +62,14 @@
 		})();
 		return () => (current = false);
 	});
-	/** The heights to draw: measured ones first. */
-	const heights = $derived(measured ?? climb.heights);
+	/** The heights to draw: published ones, unless they come from a coarse grid of satellite heights. */
+	const heights = $derived(
+		climb.heights && !(climb.gainSampled && measured) ? climb.heights : measured
+	);
+	/** The road Start rides: the athlete's own ascent. Without measured heights there is no button. */
+	const road = $derived<ClimbRoad | null>(
+		climbId && measured ? { kind: 'climb', id: climbId } : null
+	);
 	/** Whole metres with the unit. */
 	const metres = (value: number) => `${formatNumber(Math.round(value))} m`;
 
@@ -130,6 +140,7 @@
 	{:else}
 		<div class="above"><Hill {climb} width={300} height={150} /></div>
 	{/if}
+	{#if road}<button class="go start" onclick={() => onstart(road)}>Start</button>{/if}
 	<dl class="facts">
 		<div>
 			<dt>Length</dt>
@@ -168,7 +179,7 @@
 				/>
 			</label>
 			{#if failed}<p id="climb-name-error" role="alert">Couldn’t save the name. {failed}</p>{/if}
-			<button class="go" disabled={saving || !draft.trim() || draft.trim() === climb.name}>
+			<button class="go quiet" disabled={saving || !draft.trim() || draft.trim() === climb.name}>
 				Save name
 			</button>
 			{#if climb.name}
@@ -284,6 +295,7 @@
 		margin: 0;
 		color: var(--color-danger);
 	}
+	.start,
 	.wish {
 		width: 100%;
 		margin-top: 1.25rem;

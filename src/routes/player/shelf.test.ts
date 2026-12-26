@@ -290,6 +290,27 @@ describe('loadShelf', () => {
 		expect(chosen.records.find((r) => r.kind === 'course')?.name).toBe('Other');
 	});
 
+	it('opens on the road the rider pressed Start on, before today and never twice', async () => {
+		const source = { kind: 'climb' as const, id: 'c1' };
+		const road = { ...profile(1000, 80), source, name: 'Mur du Loup' };
+		const listed = [{ source, name: 'Mur du Loup', lengthM: 1000 }];
+		const state = await loadShelf(
+			{ ...input, course: source },
+			deps({ listCourses: async () => ok(listed), loadCourse: async () => ok(road) })
+		);
+		expect(state.records.map((r) => r.name)).toEqual(['Mur du Loup', 'Free ride', 'Outside']);
+		expect(state.records[0]).toMatchObject({ course: source, line: '1.0 km at 8.0%' });
+	});
+
+	it('keeps the other records when the asked road cannot be read, and says why', async () => {
+		const state = await loadShelf(
+			{ ...input, course: { kind: 'climb', id: 'gone' } },
+			deps({ loadCourse: async () => err('This climb is no longer stored.') })
+		);
+		expect(state.records.map((r) => r.name)).toEqual(['Free ride', 'Outside']);
+		expect(state.notices).toEqual(['This climb is no longer stored.']);
+	});
+
 	it('offers no course for a sport without slope, and says when listing fails', async () => {
 		const running = await loadShelf({ ...input, sport: 'run', descriptor: run }, deps());
 		expect(running.records.some((r) => r.kind === 'course')).toBe(false);

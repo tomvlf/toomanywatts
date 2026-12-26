@@ -36,7 +36,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import Sheet from '$lib/ui/Sheet.svelte';
-	import type { AtlasClimb, AtlasGround, ClimbAtlas } from '../../../application/dto';
+	import type { AtlasClimb, AtlasGround, ClimbAtlas, ClimbRoad } from '../../../application/dto';
 	import type { MapSize } from '../../map/viewport';
 	import { sortClimbs } from './all-climbs';
 	import AllClimbs from './AllClimbs.svelte';
@@ -49,8 +49,15 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	import PlaceBar from './PlaceBar.svelte';
 	import { countHere, riddenOf } from './words';
 
-	/** The map pictures from the internet; null when the athlete did not allow them. */
-	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
+	let {
+		tiles = null,
+		onstart
+	}: {
+		/** The map pictures from the internet; null when the athlete did not allow them. */
+		tiles?: TileLayerDto | null;
+		/** Opens the Train page on this climb. */
+		onstart: (road: ClimbRoad) => unknown;
+	} = $props();
 
 	/** The button that shows all climbs. */
 	const EVERYWHERE = 'everywhere';
@@ -386,6 +393,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 			onclose={() => page.state.climb && back()}
 			onnamed={load}
 			onwished={(is) => wished(opened.id, is)}
+			{onstart}
 		/>
 	{/key}
 {/if}

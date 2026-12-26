@@ -27,7 +27,7 @@ import {
 	type ClimbListDependencies
 } from './climbs';
 
-export type { AtlasArea, AtlasClimb, AtlasGround } from '../../domain/terrain/atlas';
+export type { AtlasArea, AtlasClimb, AtlasGround, ClimbRoad } from '../../domain/terrain/atlas';
 
 /** Everything the climbs page draws and lists. */
 export type ClimbAtlas = Readonly<{

@@ -1,6 +1,6 @@
 # Ride any road: train on a GPX, a climb or an activity, and make a GPX your goal
 
-Status: **proposed, waiting for the owner's answers in section 2**. Written on 2026-12-26 against `main` at d7594b01.
+Status: **approved** ("yes to all", 2026-12-26); section 9 says what is built. Written on 2026-12-26 against `main` at d7594b01.
 Contexts: `riding`, `analysis`, `outdoor`, `coaching`, `app-shell` (menu only).
 
 The owner asked for four things:
@@ -257,9 +257,9 @@ approved amounts keep their own sources. New rule ID: `goal-route`.
 
 | Phase                   | Status             |
 | ----------------------- | ------------------ |
-| 1 Start on a climb      | Not started        |
+| 1 Start on a climb      | Built              |
 | 2 Start on an activity  | Not started        |
-| 3 Climbs you never rode | Waiting for D2     |
-| 4 Routes page           | Waiting for D1, D5 |
-| 5 GPX as goal           | Waiting for D4     |
+| 3 Climbs you never rode | Not started        |
+| 4 Routes page           | Not started        |
+| 5 GPX as goal           | Not started        |
 | 6 Finish                | Not started        |
