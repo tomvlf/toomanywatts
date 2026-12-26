@@ -17,6 +17,13 @@ user" are open.
 | `npm run test:e2e`     | pass: 258 passed, 1 skipped (5 workers)                       |
 | speed                  | see the speed table                                           |
 
+## Result after all phases
+
+| Check                   | Result                                                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check:prepush` | pass: lint 0 errors, 3,531 unit tests passed and 3 skipped with the coverage floors, 88 agentic tests, build, 16 PWA tests, container. The image scan was skipped, because Trivy is not installed here |
+| `npm run test:e2e`      | pass: 258 passed, 1 skipped (4 workers)                                                                                                                                                                |
+
 ## Findings
 
 | #    | Severity           | Where                                                                                                                                                              | What goes wrong                                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidence                                                                                               | Fix and risk                                                                                                                                                                                                                                      |
@@ -172,7 +179,7 @@ Production builds of c113f191 and of this branch, opened from the menu, 390 x 84
 times, 3,000 activities and 6,000 climbs, on the same machine. **A slowed-down desktop is not a real
 phone.** Goals: usable within 500 ms, no freeze over 100 ms. Bold is over the goal. One run per page,
 except Home and Climbs: four runs of each build, taken in turns. Single runs differ by up to about
-50 ms, so small differences mean nothing.
+90 ms, so small differences mean nothing.
 
 | Page                  | Usable, before (ms) | after            | Longest freeze, before (ms) | after          |
 | --------------------- | ------------------- | ---------------- | --------------------------- | -------------- |
