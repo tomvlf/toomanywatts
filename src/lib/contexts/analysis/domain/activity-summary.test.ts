@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { sampleSummary, withTrack } from './activity-summary';
+import { sampleSummary, trainedMinutes, withTrack } from './activity-summary';
 import type { Observation } from './model';
 
 const sample = (at: number, fields: Partial<Observation> = {}): Observation => ({
@@ -109,5 +109,20 @@ describe('withTrack', () => {
 		const empty = { distance: 0, elevationGain: 0, movingTime: 0, hasElevation: false };
 		expect(withTrack(fromSamples, empty)).toBe(fromSamples);
 		expect(withTrack(null, null)).toBeNull();
+	});
+});
+
+describe('trainedMinutes', () => {
+	it('takes the moving time, so a café stop in an imported file is no training', () => {
+		expect(trainedMinutes({ durationMinutes: 240, summary: { movingSeconds: 10_800 } })).toBe(180);
+	});
+
+	it('falls back to the whole duration when no movement was measured', () => {
+		expect(trainedMinutes({ durationMinutes: 45 })).toBe(45);
+		expect(trainedMinutes({ durationMinutes: 45, summary: null })).toBe(45);
+		expect(trainedMinutes({ durationMinutes: 45, summary: { movingSeconds: null } })).toBe(45);
+		// An indoor bike may write a speed of 0 for the whole ride.
+		expect(trainedMinutes({ durationMinutes: 45, summary: { movingSeconds: 0 } })).toBe(45);
+		expect(trainedMinutes({})).toBeNull();
 	});
 });

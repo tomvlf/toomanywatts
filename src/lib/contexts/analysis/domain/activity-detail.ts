@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
+import { trainedMinutes } from './activity-summary';
 import type { AnalysisMarker, Recording, Thresholds } from './model';
 import { resolveThresholds, type ThresholdEntry } from './thresholds';
 
@@ -263,7 +264,7 @@ export type EarlierRide = Readonly<{
 export function earlierRides(
 	recordings: readonly Pick<
 		Recording,
-		'id' | 'recordedAt' | 'simulated' | 'durationMinutes' | 'tss'
+		'id' | 'recordedAt' | 'simulated' | 'durationMinutes' | 'summary' | 'tss'
 	>[],
 	recording: Pick<Recording, 'id' | 'recordedAt' | 'simulated'>,
 	candidates: readonly ID[],
@@ -283,10 +284,13 @@ export function earlierRides(
 		)
 		.sort((a, b) => b.recordedAt! - a.recordedAt!)
 		.slice(0, limit)
-		.map((other) => ({
-			id: other.id,
-			recordedAt: other.recordedAt!,
-			activeSeconds: other.durationMinutes == null ? null : Math.round(other.durationMinutes * 60),
-			tss: other.tss ?? null
-		}));
+		.map((other) => {
+			const minutes = trainedMinutes(other);
+			return {
+				id: other.id,
+				recordedAt: other.recordedAt!,
+				activeSeconds: minutes === null ? null : Math.round(minutes * 60),
+				tss: other.tss ?? null
+			};
+		});
 }

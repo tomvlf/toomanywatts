@@ -43,7 +43,7 @@ it('sums measured totals per segment without bridging gaps', () => {
 		lat: 51,
 		lng: 4 + second / 10000,
 		elevation: 100 + 2 * second,
-		accuracy: 5,
+		accuracy: null,
 		speedMps: 5,
 		paused,
 		grade: null

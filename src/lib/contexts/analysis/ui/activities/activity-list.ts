@@ -2,7 +2,6 @@
 import { formatClock } from '$lib/shared-kernel/units';
 import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 import {
-	activityMinutes,
 	weekdayIndex,
 	type ActivityListItemDto
 } from '../../application/queries/activity-calendar';
@@ -328,7 +327,7 @@ export const SORTS: readonly Readonly<{
 }>[] = [
 	{ id: 'newest', label: 'Newest', value: (item) => item.recordedAt },
 	{ id: 'oldest', label: 'Oldest', value: (item) => item.recordedAt, up: true },
-	{ id: 'longest', label: 'Longest', value: activityMinutes },
+	{ id: 'longest', label: 'Longest', value: (item) => item.durationMinutes },
 	{ id: 'farthest', label: 'Farthest', value: (item) => item.distanceM },
 	{ id: 'climbing', label: 'Most climbing', value: (item) => item.elevationGainM },
 	{ id: 'load', label: 'Highest load', value: (item) => item.tss }

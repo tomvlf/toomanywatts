@@ -2,7 +2,6 @@
 import { formatNumber } from '$lib/shared-kernel/format';
 import { formatTime } from './labels';
 import {
-	activityMinutes,
 	type ActivityListItemDto,
 	type CalendarDay,
 	type Period
@@ -101,9 +100,9 @@ function addExpected(into: Sum, value: number | null, expected: boolean) {
 	}
 }
 
-/** Time in seconds from D2: moving time, else whole duration; null when neither was measured. */
+/** Time in seconds; null when it was not measured. */
 const timeSeconds = (item: ActivityListItemDto): number | null => {
-	const minutes = activityMinutes(item);
+	const minutes = item.durationMinutes;
 	return minutes === null ? null : minutes * 60;
 };
 

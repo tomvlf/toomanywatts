@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describeError, valid } from './stored-activity';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type {
 	MorningReadingRepository,
 	RecordingCoverageRepository,
@@ -59,7 +60,7 @@ export const readCoachingAdaptationEvidence =
 					...(recording.loadMethod && { loadMethod: recording.loadMethod }),
 					recordedAt,
 					plannedSessionId: recording.plannedSessionId ?? null,
-					durationMinutes: recording.durationMinutes ?? null,
+					durationMinutes: trainedMinutes(recording),
 					tss: recording.tss ?? null,
 					zoneMinutesTotal: recording.zoneMinutesTotal ?? null,
 					z1z2Minutes: recording.z1z2Minutes ?? null,

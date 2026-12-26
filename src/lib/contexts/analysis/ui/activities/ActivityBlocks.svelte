@@ -3,7 +3,6 @@
 	import { onMount, untrack } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import {
-		activityMinutes,
 		type ActivityListItemDto,
 		type Block,
 		type Period
@@ -138,10 +137,7 @@
 					style:height="{block.height * 100}%"
 				>
 					<SportIcon sport={item.sport} kind={item.kind} label="" />
-					{blockValue(
-						item.distanceM === null ? null : item.distanceM / 1000,
-						activityMinutes(item)
-					)}
+					{blockValue(item.distanceM === null ? null : item.distanceM / 1000, item.durationMinutes)}
 				</span>
 			{/if}
 		{/each}

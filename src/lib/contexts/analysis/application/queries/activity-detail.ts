@@ -7,6 +7,7 @@ import {
 	type SportDescriptor,
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
+import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import type { Recording } from '../../domain/model';
 import { recordedBetween, type RecordingSummary } from '../../domain/recording-summary';
@@ -103,7 +104,7 @@ export const readActivityDetail =
 		} catch (error) {
 			notesError = `Cannot read your threshold history: ${String(error)}`;
 		}
-		const minutes = recording.durationMinutes;
+		const minutes = trainedMinutes(recording);
 		return ok({
 			recording,
 			sport: known.ok ? known.value : null,
@@ -115,7 +116,8 @@ export const readActivityDetail =
 			curve: curveComparison(compared, recording),
 			rpeGuess: guessSessionRpe(
 				recording.tss ?? recording.performance?.tss,
-				minutes,
+				// The load counts every recorded second, so it is weighed against the whole duration.
+				recording.durationMinutes,
 				highZoneMinutes(recording)
 			)
 		});

@@ -234,6 +234,22 @@ it('takes the longest session from the 30 days ending today', async () => {
 	);
 });
 
+it('leaves the stops of an imported ride out of the volume and the longest session', async () => {
+	const summary = {
+		distanceM: 80_000,
+		movingSeconds: 10_800,
+		elevationGainM: null,
+		avgSpeedKmh: null,
+		avgHr: null,
+		avgPower: null,
+		workKj: null,
+		source: 'track'
+	} as const;
+	const ride: Recording = { id: 'café', recordedAt: december(5), durationMinutes: 240, summary };
+	const result = await readCoachingPlanningHistory(new MemoryRecordingRepository([ride]), clock)();
+	expect(result).toMatchObject(ok([{ recentWeeklyMinutes: 45, longestSessionMinutes: 180 }]));
+});
+
 it('supports rTSS history once a threshold pace is in effect and reports where it came from', async () => {
 	const runs: readonly Recording[] = [
 		{

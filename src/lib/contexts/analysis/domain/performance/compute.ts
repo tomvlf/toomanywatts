@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defaultSport, getSport } from '$lib/shared-kernel/sports';
-import { everySecond } from '$lib/shared-kernel/load-math';
+import { everySecond, normalizedPower, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	MeasuredHighZone,
@@ -66,29 +66,41 @@ function fastest(samples: readonly Observation[], metres: number) {
 	return Number.isFinite(best) ? [{ metres, seconds: best }] : [];
 }
 
+/** The mean over the seconds that have a value. */
+const mean = (values: readonly TimedValue[]) => {
+	const known = values.flatMap(({ value }) => (value === null ? [] : [value]));
+	return known.reduce((sum, value) => sum + value, 0) / known.length;
+};
+
 /**
  * Estimate Pa:HR or Pw:HR as the percentage drop in output per heartbeat. Compare equal
  * halves (skip an odd centre sample) over the seconds that have both values, and require
- * them in at least 80% of each half, like the load scores.
+ * them in at least 80% of each half, like the load scores. `output` sums up one half: as
+ * TrainingPeaks does, normalized power for a ride and hill-adjusted speed for a run.
  */
-function drift(samples: readonly Observation[], values: (number | null)[]) {
+function drift(
+	samples: readonly Observation[],
+	values: (number | null)[],
+	output: (half: readonly TimedValue[]) => number | null
+) {
 	const ratios: number[] = [];
 	const half = Math.floor(samples.length / 2);
 	if (!half) return null;
 	for (const start of [0, samples.length - half]) {
-		let total = 0,
-			heart = 0,
+		const measured: TimedValue[] = [];
+		let heart = 0,
 			paired = 0;
 		for (let i = start; i < start + half; i++) {
 			const value = values[i],
-				hr = samples[i].hr;
+				{ at, hr } = samples[i];
+			measured.push({ at, value });
 			if (value === null || !hr) continue;
-			total += value;
 			heart += hr;
 			paired++;
 		}
-		if (paired < half * 0.8) return null;
-		ratios.push(total / heart);
+		const effort = paired < half * 0.8 ? null : output(measured);
+		if (effort === null) return null;
+		ratios.push(effort / (heart / paired));
 	}
 	return ratios[0] ? 100 * (1 - ratios[1] / ratios[0]) : null;
 }
@@ -208,7 +220,11 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 				fastest(samples, m)
 			);
 	}
-	if (has('decoupling')) performance.decoupling = drift(samples, values);
+	if (has('decoupling'))
+		performance.decoupling = pace
+			? // Without enough grade the plain speed is all there is.
+				(drift(samples, samples.map(adjustedSpeed), mean) ?? drift(samples, values, mean))
+			: drift(samples, values, normalizedPower);
 	if (has('eddington')) {
 		// Eddington uses disjoint, complete minutes, not the overlapping curve windows.
 		// Ranking descending gives the largest N with N minutes at >= N watts or km/h.

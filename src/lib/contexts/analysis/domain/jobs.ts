@@ -16,8 +16,10 @@ export const ANALYSIS_VERSION = 2;
  * 5: load, zones and curves count seconds instead of samples, imported runs get their grade
  * from the track, and moving time and ascent leave out stops and altitude noise.
  * 6: stored peak heart rate; heart rate load from the heart rate reserve when it is known.
+ * 7: decoupling from normalized power or hill-adjusted speed, and ascent of tracks recorded
+ * by the phone only from rises of 10 m or more.
  */
-export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 6);
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 7);
 /** The version a finished job of this kind must carry to count as current. */
 export const jobVersion = (kind: 'performance' | 'terrain') =>
 	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;

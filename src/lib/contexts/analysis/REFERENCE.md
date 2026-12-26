@@ -41,7 +41,9 @@ section for the feature you are changing.
   activity list never reads samples. Readings are time-weighted, never bridged across a
   gap over 5 s (10 s in a file that records less than once a second); distance, moving time and ascent come from the linked GPS track when it
   covered any, else from speed and grade. On a track, steps under 0.5 m/s are no moving
-  time and only rises of 2 m or more count as ascent. Unmeasured values stay null. PERFORMANCE_VERSION
+  time and only rises of 2 m or more count as ascent, 10 m or more when the phone recorded
+  the track (its fixes carry an accuracy). Every list, total and coach query counts the
+  moving time as training time, and the whole duration only when no movement was measured. Unmeasured values stay null. PERFORMANCE_VERSION
   reruns only performance jobs for it, so terrain is not analyzed again.
 - Background analysis: one job per stored recording (performance) and track (terrain)
   in `analysis.jobs`. RunAnalysisQueue reconciles jobs with storage by keys only
