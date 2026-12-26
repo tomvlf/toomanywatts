@@ -23,6 +23,7 @@
 	import { err, type Result } from '$lib/shared-kernel/types';
 	import { onNewDay } from '../new-day';
 
+	/** The sports to choose from. */
 	const sports = Object.values(SPORTS);
 	/**
 	 * The sport drives the scene, the thresholds and the zones; the form always counts every
@@ -31,10 +32,14 @@
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
 	/** The figure: the man until the page reads a choice made before. */
 	let who = $state<Body>('man');
+	/** The number of today, counted in days since 1970. */
 	const utcDay = () => Math.floor(Date.now() / 86_400_000);
+	/** The day the page shows. */
 	let today = $state(utcDay());
+	/** The same day as a date, such as 2026-12-26. */
 	const todayIso = $derived(new Date(today * 86_400_000).toISOString().slice(0, 10));
 
+	/** Everything the app can do for this page. */
 	type App = Awaited<ReturnType<typeof application>>;
 	/** Run one read or write; a failure to start the app is reported like any other. */
 	async function ask<T>(run: (app: App) => Promise<Result<T>>): Promise<Result<T>> {
@@ -47,7 +52,9 @@
 
 	/* ---- today: every sport's form and the measured heart limits ---- */
 	let form = $state.raw<Result<CombinedFormDto | null> | null>(null);
+	/** The resting and highest heart rate. */
 	let limits = $state.raw<Result<HeartLimits> | null>(null);
+	/** The number of the newest reading; older answers are ignored. */
 	let todayTicket = 0;
 	/** What shows now stays until the new values are in. */
 	async function readToday() {
@@ -63,13 +70,18 @@
 
 	/* ---- one sport's thresholds, read once for the labels, the table and the sheet ---- */
 	type SportView = Readonly<{
+		/** The thresholds. */
 		overview: Result<ThresholdOverview>;
+		/** The training zones. */
 		zones: Result<SportZones>;
+		/** The weight in kilograms. */
 		weight: Result<number | null>;
 	}>;
 	/** Kept per sport, so switching back shows it at once. */
 	let views = $state.raw<Readonly<Record<SportId, SportView>>>({});
+	/** What is shown now; null while it is read. */
 	const view = $derived(views[sport] ?? null);
+	/** The number of the newest reading; older answers are ignored. */
 	let viewTicket = 0;
 	/** Reread the shown sport; what it shows now stays until the new values are in. */
 	async function readView() {
@@ -92,6 +104,7 @@
 		void ask((app) => Promise.resolve(app.bodyChoice.read())).then((result) => {
 			if (result.ok && result.value) who = result.value;
 		});
+		/** Reads everything again when a new day begins. */
 		const newDay = () => {
 			today = utcDay();
 			void readToday();
@@ -117,8 +130,10 @@
 
 	/* ---- the second level: one sheet at a time ---- */
 	let fieldOpen = $state(false);
+	/** Which value the sheet is about. */
 	let field = $state<LabelField>('main');
 
+	/** Shows another sport, and remembers it. */
 	function chooseSport(id: SportId) {
 		sport = selectedSport.id = id;
 		void readView();
@@ -128,6 +143,7 @@
 		who = next;
 		void ask((app) => Promise.resolve(app.bodyChoice.write(next)));
 	}
+	/** Opens the sheet for one value. */
 	async function openField(next: LabelField) {
 		await tick();
 		field = next;

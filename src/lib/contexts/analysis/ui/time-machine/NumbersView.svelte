@@ -17,20 +17,27 @@
 	}: {
 		/** The height under the words on the picture. */
 		low: number;
+		/** The numbers of both days. */
 		rows: readonly Row[];
 		/** Who the other one is: "A year ago". */
 		other: string;
+		/** The chosen sport. */
 		sport: SportId;
 	} = $props();
 
+	/** A unique name, so two pictures on one page do not mix. */
 	const uid = $props.id();
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
 	/** The wide-screen unit of the prototype. */
 	const u = $derived(w > 700 ? 1.7 : 1);
 	/** The picture's own size: the view starts under the words. */
 	const artH = $derived(low + h);
+	/** The height at which the rows begin. */
 	const from = $derived(low + 56 * u);
+	/** The picture; null until the size is known. */
 	const scene = $derived(
 		w > 0 && h > 0 && rows.length
 			? sunScene(

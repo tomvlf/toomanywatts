@@ -21,11 +21,14 @@ import { smooth, type Point, type Road } from './road';
 type Mount = Readonly<{ x: number; top: number; base: number; half: number }>;
 /** The drawing box; `u` scales the motifs. */
 type Box = Readonly<{ w: number; h: number; u: number; mount: Mount }>;
+/** The picture's size with the road and its end. */
 type Land = Box & Readonly<{ road: readonly Point[]; end: Point }>;
+/** One tree: its place and its size. */
 type Tree = Readonly<{ x: number; y: number; s: number }>;
 /** Shapes in one place of the stack; `clip` keeps them inside an outline. */
 export type Layer = Readonly<{ shapes: readonly Shape[]; clip?: string }>;
 
+/** How one place is drawn. */
 type World = Readonly<{
 	/** Paints of the flag's pole and of everything the page lays over the picture. */
 	pole: Paint;
@@ -33,25 +36,34 @@ type World = Readonly<{
 	mount?: readonly [number, number, number, number];
 	/** Curved bends, or hairpins followed exactly. */
 	curved: boolean;
+	/** The bends of the road. */
 	route: (box: Box) => Point[];
+	/** The sky and what lies far away. */
 	back: (box: Box) => Shape[];
+	/** The land the road runs over. */
 	land: (land: Land) => Layer[];
+	/** The landmark by which people know the place. */
 	mark?: (land: Land) => Shape[];
+	/** What stands in front. */
 	fore: (box: Box) => Shape[];
 	/** An arch over the road instead of a flag. */
 	gate?: boolean;
 }>;
 
+/** A finished poster, with the road the riders follow. */
 export type Poster = Road &
 	Readonly<{
+		/** How much larger everything is on a wide screen. */
 		u: number;
 		/** Behind the road. */
 		art: readonly Layer[];
+		/** The flag at the end of the road. */
 		flag: readonly Shape[];
 		/** In front of the road. */
 		fore: readonly Shape[];
 	}>;
 
+/** The name of the lightest color. */
 const PAPER = 'paper';
 
 /* ---- motifs ---- */
@@ -65,6 +77,7 @@ const hill = (v: Box, y: number, amp: number, wave: number, off: number, fill: P
 		}).join('')}V${n(v.h)}z`,
 		fill
 	);
+/** One mountain top, with snow when a color for snow is given. */
 function peak(x: number, y: number, half: number, base: number, fill: Paint, snow?: Paint) {
 	const steep = (base - y) / half;
 	const s = half * 0.27;
@@ -73,15 +86,18 @@ function peak(x: number, y: number, half: number, base: number, fill: Paint, sno
 	const cap = `M${n(x)} ${n(y)}L${n(x - s)} ${n(y + s * steep)}l${n(s * 0.55)} ${n(-s * 0.3)} ${n(s * 0.4)} ${n(s * 0.5)} ${n(s * 0.45)} ${n(-s * 0.55)}L${n(x + s)} ${n(y + s * steep)}z`;
 	return [rock, path(cap, snow)];
 }
+/** One cloud. */
 const cloud = (x: number, y: number, u: number): Shape =>
 	path(
 		`M${n(x)} ${n(y)}h${n(70 * u)}a${n(18 * u)} ${n(18 * u)} 0 0 0 0 ${n(-36 * u)} ${n(26 * u)} ${n(26 * u)} 0 0 0 ${n(-50 * u)} ${n(-6 * u)} ${n(22 * u)} ${n(22 * u)} 0 0 0 ${n(-20 * u)} ${n(42 * u)}z`,
 		PAPER
 	);
+/** One round tree. */
 const round = (x: number, y: number, h: number, fill: Paint, trunk: Paint): Shape[] => [
 	rect(x - h * 0.04, y - h * 0.4, h * 0.08, h * 0.4, trunk),
 	circle(x, y - h * 0.64, h * 0.34, fill)
 ];
+/** One house. */
 function house(x: number, y: number, s: number, wall: Paint, roof: Paint, light: Paint): Shape[] {
 	const gable = `M${n(x - s * 0.6)} ${n(y - s * 0.68)}L${n(x)} ${n(y - s * 1.2)}L${n(x + s * 0.6)} ${n(y - s * 0.68)}z`;
 	return [
@@ -150,13 +166,21 @@ const bends =
 	(v: Box): Point[] =>
 		list.map(([x, y]) => [x * v.w, y * v.h]);
 
+/** Which trees to plant, and where. */
 type Woods = Readonly<{
+	/** How many. */
 	count: number;
+	/** Where they begin, from the top, as a part of the height. */
 	from: number;
+	/** Where they end, from the top, as a part of the height. */
 	to: number;
+	/** How large they are. */
 	size: number;
+	/** Another number gives other places. */
 	seed?: number;
+	/** Draws one tree. */
 	make: (x: number, y: number, s: number) => Shape | readonly Shape[];
+	/** Tells whether a tree may stand there. */
 	keep?: (tree: Tree) => boolean;
 }>;
 /** Trees over the land, bigger towards you, never on the road and never past the edge. */
@@ -178,6 +202,7 @@ function woods(v: Land, { count, from, to, size, make, seed = 1, keep = () => tr
 		.filter((tree) => keep(tree) && clear(tree))
 		.flatMap((tree) => make(tree.x, tree.y, tree.s));
 }
+/** Tells whether a tree stands on the mountain. */
 const onMountain =
 	({ mount }: Box, bow: number, gap = 0.08) =>
 	(t: Tree) => {
@@ -763,6 +788,7 @@ const WORLDS: Readonly<Record<string, World>> = {
 	}
 };
 
+/** The flag or the arch at the end of the road. */
 function finish(id: string, { gate, pole }: World, [x, y]: Point, u: number): Shape[] {
 	const flag = `${id}-flag`;
 	if (gate)

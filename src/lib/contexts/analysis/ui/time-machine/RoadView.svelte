@@ -20,18 +20,25 @@
 	}: {
 		/** The height under the words on the picture. */
 		low: number;
+		/** The chosen sport. */
 		sport: SportId;
+		/** The chosen climb or race. */
 		place: Place;
 		/** Estimated seconds; null leaves that rider out. */
 		now: number | null;
+		/** The same for the other day. */
 		then: number | null;
 		/** A new object starts a new race, or puts both where they end without one. */
 		start: Readonly<{ race: boolean }>;
 	} = $props();
 
+	/** How long the race on screen lasts, in milliseconds. */
 	const RACE_MS = 1400;
+	/** A unique name, so two pictures on one page do not mix. */
 	const uid = $props.id();
+	/** The width, in pixels. */
 	let w = $state(0);
+	/** The height, in pixels. */
 	let h = $state(0);
 	/** How far the race is; 1 is at the flag. */
 	let t = $state(1);
@@ -44,6 +51,7 @@
 		t = 0;
 		let frame = 0;
 		let from: number | null = null;
+		/** One step of the race. */
 		const step = (at: number) => {
 			from ??= at;
 			t = Math.min(1, (at - from) / RACE_MS);
@@ -53,12 +61,15 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
+	/** The height of the whole picture, in pixels. */
 	const artH = $derived(low + h);
 	/** Only a new place or size draws the poster again; a drag moves what is on the road. */
 	const scene = $derived(w > 0 && h > 0 ? poster(place.id, w, h) : null);
+	/** Where both riders are on the road. */
 	const both = $derived(race(now, then, ease(t)));
 	/** Today is a little larger. */
 	const size = $derived(scene ? Math.min(24, Math.max(14, 17 * scene.u)) : 0);
+	/** The two badges on the road. */
 	const riders = $derived(
 		scene
 			? [
@@ -69,6 +80,7 @@
 				)
 			: []
 	);
+	/** A color of this place. */
 	const tint = (role: string) => `var(--poster-${place.id}-${role})`;
 </script>
 

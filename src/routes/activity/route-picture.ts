@@ -41,9 +41,13 @@ export function routeOf(
 	timeline: Timeline,
 	track: Track | null
 ): Readonly<{
+	/** The route on the moments of the samples. */
 	joined: TrackOnTimeline | null;
+	/** The measurements, ready to draw. */
 	series: SheetSeries;
+	/** Where the drawing lies in the world. */
 	frame: PlaneFrame | null;
+	/** The route as a flat drawing. */
 	plane: RoutePlane | null;
 }> {
 	const joined = track && trackOnTimeline(track, timeline);
@@ -59,8 +63,11 @@ export async function loadLand({
 	plane,
 	series
 }: Readonly<{
+	/** Asks the background worker to make the land. */
 	streams: ActivityStreams | null;
+	/** The route as a flat drawing. */
 	plane: RoutePlane | null;
+	/** The measurements with the heights. */
 	series: SheetSeries | null;
 }>): Promise<Land | null> {
 	if (!streams || !plane || !series) return null;
@@ -72,8 +79,11 @@ export async function loadLand({
 
 /** A route ready to draw, with the streams its land is still to come from. */
 export type RidePicture = Readonly<{
+	/** Asks the background worker for more. */
 	streams: ActivityStreams;
+	/** The measurements, ready to draw. */
 	series: SheetSeries;
+	/** The route as a flat drawing. */
 	plane: RoutePlane;
 }>;
 

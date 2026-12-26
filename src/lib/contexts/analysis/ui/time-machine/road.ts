@@ -3,10 +3,12 @@
 // edge of the tug of war. Ported from docs/prototypes/athlete/11-compare.html and places.js.
 import { n } from '$lib/ui/poster/shapes';
 
+/** A place: from the left and from the top. */
 export type Point = readonly [number, number];
 /** The road from start to flag in this many equal steps. */
 export const STEPS = 600;
 
+/** Keeps a value between two limits. */
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** A point of the curve through b and c (Catmull-Rom), `t` of the way from b to c. */
@@ -104,7 +106,12 @@ export function tugOfWar(by: readonly number[], w: number, h: number): string {
  * A year of values as one filled area per run of known days, down to the floor. A day without a
  * value is a gap in the hill, not a zero.
  */
-export function area(values: readonly (number | null)[], w: number, h: number, top: number): string {
+export function area(
+	values: readonly (number | null)[],
+	w: number,
+	h: number,
+	top: number
+): string {
 	const step = w / Math.max(1, values.length - 1);
 	const parts: string[] = [];
 	let run: { x: number; y: number }[] = [];
@@ -112,7 +119,10 @@ export function area(values: readonly (number | null)[], w: number, h: number, t
 		if (!run.length) return;
 		const first = run[0]!;
 		const last = run.at(-1)!;
-		const line = run.slice(1).map((point) => `${n(point.x)} ${n(point.y)}`).join('L');
+		const line = run
+			.slice(1)
+			.map((point) => `${n(point.x)} ${n(point.y)}`)
+			.join('L');
 		parts.push(
 			`M${n(first.x)} ${n(first.y)}${line ? `L${line}` : ''}L${n(last.x)} ${n(h)}L${n(first.x)} ${n(h)}z`
 		);

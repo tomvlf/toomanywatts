@@ -16,6 +16,7 @@
 	}: {
 		/** Today's saved check-in, or null before the first answer of the day. */
 		current: WellnessCheckIn | null;
+		/** Saves the answers. */
 		save: (answers: WellnessAnswers) => Promise<Result<unknown>>;
 		/** Called after a successful save; the route closes the sheet. */
 		onsaved?: () => void;
@@ -28,20 +29,26 @@
 		{ key: 'stress', label: 'How stressed are you?', low: 'Not at all', high: 'Extremely' },
 		{ key: 'soreness', label: 'How sore are your muscles?', low: 'Not at all', high: 'Extremely' }
 	] as const;
+	/** The numbers to choose from. */
 	const scale = [1, 2, 3, 4, 5, 6, 7];
 
 	// Seed the form once from the saved answers; later edits stay local until saved.
 	const initial = (() => current)();
+	/** The answers so far; null where nothing was chosen. */
 	let answers = $state<{ -readonly [K in keyof WellnessAnswers]: WellnessAnswers[K] }>({
 		sleep: initial?.sleep ?? null,
 		fatigue: initial?.fatigue ?? null,
 		stress: initial?.stress ?? null,
 		soreness: initial?.soreness ?? null
 	});
+	/** True while the answers are being saved; the button is then off. */
 	let saving = $state(false);
+	/** What went wrong, in words. */
 	let errorMessage = $state('');
+	/** Whether at least one question was answered. */
 	const answered = $derived(Object.values(answers).some((value) => value !== null));
 
+	/** Saves the answers. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (saving || !answered) return;

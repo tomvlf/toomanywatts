@@ -33,22 +33,31 @@
 	// The basemap is an app-shell setting; Analysis only receives the tiles to draw.
 	const tiles = basemapTiles();
 
+	/** The activity as it is stored. */
 	const record = $derived(detail.recording);
+	/** Whether this sport is measured by pace. */
 	const pace = $derived(detail.sport?.unit === 'pace');
+	/** The name of the sport. */
 	const sportLabel = $derived(detail.sport?.label ?? record.sport ?? 'Activity');
 
+	/** The samples and the route; null while they are read. */
 	let picture = $state.raw<ActivityPicture | null>(null);
+	/** The land around the route; null until it is made. */
 	let land = $state.raw<Land | null>(null);
+	/** What went wrong, in words. */
 	let failure = $state('');
+	/** Why the week could not be read, in words. */
 	let weekFailure = $state('');
 	/** Where an indoor ride took place on screen: "indoor on Mur du Loup". */
 	let course = $state('');
 	/** Uploading needs a connected account; without one there is nothing to press. */
 	let connected = $state(false);
+	/** How far the calculation is; null when it is done. */
 	let job = $state<Readonly<{ state: string; error: string | null }> | null>(null);
 
 	/** The planned workout this activity did and its week. A simulated one counts in neither. */
 	let belongsTo = $state.raw<readonly SheetLink[]>([]);
+	/** Reads the planned workout and the week. */
 	async function readBelongsTo(): Promise<readonly SheetLink[]> {
 		if (record.simulated || record.recordedAt == null) return [];
 		const week = await (await application()).activityWeek(record.id, record.recordedAt);
@@ -112,9 +121,11 @@
 		};
 	});
 
+	/** The title of the page. */
 	const title = $derived(
 		`${record.name ?? picture?.workout?.name ?? sportLabel}${record.simulated ? ' (simulated)' : ''}`
 	);
+	/** The day, and the road of an indoor ride. */
 	const when = $derived(
 		[
 			record.recordedAt == null ? null : formatDateTime(record.recordedAt, 'weekdayDate'),
@@ -123,6 +134,7 @@
 			.filter(Boolean)
 			.join(', ')
 	);
+	/** The link to the activity before or after this one. */
 	const neighbour = (other: ActivityNeighbour | null) => {
 		if (!other) return null;
 		const sport = getSport(sportId(other.sport));
@@ -132,7 +144,9 @@
 		};
 	};
 
+	/** The averages of the whole activity. */
 	const measured = $derived(picture?.measured ?? null);
+	/** Time, distance, climbing and speed. */
 	const totals = $derived.by(() => {
 		const progress = picture?.series?.route?.progress;
 		const last = (progress?.metres.length ?? 0) - 1;
@@ -156,6 +170,7 @@
 					href: resolve('/climbs/[id]', { id })
 				}))
 	);
+	/** What to show when nothing was measured. */
 	const nothing = $derived(picture && !picture.series ? 'No samples' : null);
 </script>
 

@@ -46,13 +46,19 @@
 	}: {
 		/** Null while the read is still running. */
 		result: Result<TimeMachine> | null;
+		/** The sports to choose from. */
 		sports: readonly Sport[];
+		/** The chosen sport. */
 		sport: SportId;
+		/** Called when another sport is chosen. */
 		onSport: (id: SportId) => void;
 	} = $props();
 
+	/** The four tabs. */
 	type Tab = 'numbers' | 'road' | 'howLong' | 'bottles';
+	/** How many steps the hand of "How long" has. */
 	const EFFORT_STEPS = 200;
+	/** The tab the athlete asked for. */
 	let wanted = $state<Tab>('numbers');
 	/** A known tab name in the address opens it; anything else is ignored. */
 	$effect(() => {
@@ -65,24 +71,32 @@
 	let effortStep = $state(EFFORT_STEPS / 2);
 	/** The other day; null until one is chosen. */
 	let picked = $state<number | null>(null);
+	/** Starts the race on the road again. */
 	let start = $state.raw({ race: true });
 	/** The effort the How long picture reports, for the words. */
 	let longEffort = $state<{ output: number; band: number } | null>(null);
 	/** The words lag a drag: they update on release or 500 ms after the last step. */
 	let saidDay = $state<number | null>(null);
+	/** The effort the words speak about. */
 	let saidEffort = $state<{ output: number; band: number } | null>(null);
+	/** Whether the words have spoken before. */
 	let announced = false;
 	/** A new tab speaks its words as soon as its picture reports them. */
 	let freshTab = false;
 
+	/** The last year; null until it is read. */
 	const data = $derived(result?.ok ? result.value : null);
 	/** Without an earlier day there is nobody to meet. */
 	const past = $derived(data && data.from < data.today ? data.sports[sport]! : null);
+	/** Whether the sport is measured in watts. */
 	const watts = $derived(past?.unit === 'watts');
+	/** The first day on which the sport is known. */
 	const first = $derived(data ? firstKnownDay(data, sport) : null);
+	/** The days with their own button. */
 	const quick = $derived(data ? quickDays(data) : null);
 	/** A sport without any known day still shows the numbers of all sports together. */
 	const canPick = (day: number) => first === null || (past !== null && knownOn(past, day));
+	/** The day the page opens with. */
 	const opening = $derived(
 		data === null
 			? 0
@@ -90,24 +104,34 @@
 				? quick.yearAgo
 				: (first ?? data.from)
 	);
+	/** The day that is compared with today. */
 	const day = $derived(data ? Math.min(data.today - 1, Math.max(data.from, picked ?? opening)) : 0);
+	/** What the athlete can do today. */
 	const now = $derived(data && past ? sideOn(data, sport, data.today) : null);
+	/** What the athlete could do on the other day. */
 	const then = $derived(data && past ? sideOn(data, sport, day) : null);
+	/** The other day in words. */
 	const other = $derived(data ? thenText(day, data.today) : '');
 
+	/** The climbs or races of this sport. */
 	const places = $derived(placesFor(sport));
+	/** The chosen climb or race. */
 	const place = $derived(places.find(({ id }) => id === placeOf[sport]) ?? places[0]);
+	/** The tabs that this sport has. */
 	const tabs = $derived.by((): { id: Tab; name: string }[] => [
 		{ id: 'numbers', name: 'Numbers' },
 		...(places.length ? [{ id: 'road' as const, name: watts ? 'Climbs' : 'Races' }] : []),
 		...(past && hasEffortScale(past) ? [{ id: 'howLong' as const, name: 'How long' }] : []),
 		{ id: 'bottles', name: 'Bottles' }
 	]);
+	/** The tab that is open. */
 	const tab = $derived(tabs.some(({ id }) => id === wanted) ? wanted : 'numbers');
 
 	/* ---- the picture's day, and the words' day a drag behind ---- */
 	const wordsDay = $derived(saidDay ?? day);
+	/** What the athlete could do on the day the words speak about. */
 	const thenWords = $derived(data && past ? sideOn(data, sport, wordsDay) : null);
+	/** That day inside a sentence. */
 	const thanWords = $derived(data ? thanText(wordsDay, data.today) : '');
 	$effect(() => {
 		const currentDay = day;
@@ -137,10 +161,14 @@
 			? rows(figuresOn(data, sport, now), figuresOn(data, sport, then), data.sports[sport]!.unit)
 			: []
 	);
+	/** The time someone needs for the chosen climb or race. */
 	const seconds = (side: Side | null) =>
 		tab === 'road' && past && side && place ? placeSeconds(past, side, place) : null;
+	/** The time today, in seconds. */
 	const nowSeconds = $derived(seconds(now));
+	/** The time on the other day, in seconds. */
 	const thenSeconds = $derived(seconds(then));
+	/** The zones of today for "How long"; null without a threshold. */
 	const scale = $derived(tab === 'howLong' && past && now ? effortScale(past, now) : null);
 	/** What the Numbers compare on the words' day. */
 	const wordsTable = $derived(
@@ -155,6 +183,7 @@
 	/** The fittest day of the shown year, the bottles' height scale. */
 	const most = $derived(data ? Math.max(0, ...data.days.map((entry) => entry.fitness ?? 0)) : 0);
 
+	/** The words on the picture. */
 	const words = $derived.by((): Words => {
 		if (!data || !now || !past) return { line: '', big: '', more: [] };
 		if (tab === 'numbers') return numbersWords(wordsTable, thanWords);
@@ -199,6 +228,7 @@
 			return { id: option.id, name: option.name, better };
 		});
 	});
+	/** The row of places on the page. */
 	let chips = $state<HTMLElement>();
 	$effect(() => {
 		void place?.id;
@@ -217,14 +247,18 @@
 		start = { race: true };
 		announceNow();
 	}
+	/** Opens a tab. */
 	function chooseTab(id: Tab) {
 		wanted = id;
 		start = { race: true };
 		freshTab = true;
 		announceNow();
 	}
+	/** The row of tabs on the page. */
 	let tablist = $state<HTMLElement>();
+	/** The height of the words, in pixels. */
 	let low = $state(0);
+	/** Lets the keyboard go from tab to tab. */
 	async function tabKey(event: KeyboardEvent) {
 		const by: Record<string, number> = {
 			ArrowLeft: -1,
@@ -243,19 +277,23 @@
 		await tick();
 		tablist?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
 	}
+	/** Follows a finger that slides to another day. */
 	function drag(to: number) {
 		picked = to;
 		if (start.race) start = { race: false };
 	}
+	/** Jumps to a day, and starts a new race. */
 	function jump(to: number) {
 		picked = to;
 		start = { race: true };
 		announceNow();
 	}
+	/** Chooses a climb or race. */
 	function choosePlace(id: string) {
 		placeOf[sport] = id;
 		start = { race: true };
 	}
+	/** The sport whose icon is shown. */
 	const iconSport = $derived(getSport(sport).ok ? sport : 'ride');
 	/** The words take the poster's ink on Climbs and the athlete's on Bottles. */
 	const artInk = $derived(
@@ -265,6 +303,7 @@
 				? 'var(--athlete-ink)'
 				: 'var(--time-ink)'
 	);
+	/** The color behind the picture. */
 	const artSky = $derived(
 		tab === 'road' && place ? `var(--poster-${place.id}-sky-1)` : 'var(--time-sky)'
 	);

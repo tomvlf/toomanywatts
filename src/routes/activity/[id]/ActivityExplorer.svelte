@@ -32,21 +32,33 @@
 		joined,
 		watts
 	}: {
+		/** The measurements over time. */
 		line: Timeline;
+		/** Asks the background worker for more numbers. */
 		streams: ActivityStreams;
+		/** The route on the same moments; null without a route. */
 		joined: TrackOnTimeline | null;
+		/** Whether this sport is measured in watts. */
 		watts: boolean;
 	} = $props();
 
+	/** The averages of the chosen part. */
 	let range = $state.raw<Result<RangeSummary> | null>(null);
+	/** The number of the newest question; older answers are ignored. */
 	let asked = 0;
 
+	/** The measurements, with the height of the road added. */
 	const full = $derived(joined ? withChannel(line, 'elevation', joined.elevation) : line);
 
+	/** Whether the choices are open. */
 	let customizing = $state(false);
+	/** The lines that are hidden. */
 	let hidden = $state.raw<ReadonlySet<TimelineChannel>>(new Set());
+	/** The extra charts. */
 	type View = 'distribution' | 'heart';
+	/** The extra charts that are shown. */
 	let views = $state.raw<ReadonlySet<View>>(new Set());
+	/** The names of the extra charts. */
 	const VIEWS: Readonly<Record<View, string>> = {
 		distribution: 'Power distribution',
 		heart: 'Heart rate against power'
@@ -57,6 +69,7 @@
 			view === 'distribution' ? watts : watts && line.channels.includes('hr')
 		)
 	);
+	/** The measurements without the hidden lines. */
 	const shown = $derived(withoutChannels(full, hidden));
 	/** A new set with the item on or off; the state is replaced, never mutated. */
 	const toggle = <T,>(set: ReadonlySet<T>, item: T, on: boolean): ReadonlySet<T> =>
@@ -66,6 +79,7 @@
 	$effect(() => {
 		if (views.size && !distribution) distribution = streams.distribution();
 	});
+	/** Asks for the averages of a part. */
 	async function select(span: { from: number; to: number } | null) {
 		const request = ++asked;
 		if (!span) {

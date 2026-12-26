@@ -6,10 +6,12 @@
 
 import { n } from '$lib/ui/poster/shapes';
 
+/** A place: from the left and from the top. */
 export type Point = readonly [number, number];
 
 /** The flat tones of the picture, from light and far to dark and near. */
 export type Tone = 'far' | 'near' | 'dune' | 'fold' | 'shade';
+/** One dune: its shape and its color. */
 export type Dune = Readonly<{ d: string; tone: Tone }>;
 
 /** A smooth line through points: many small steps, easing into each point. */
@@ -88,10 +90,14 @@ export function shadeOutline(
 ): string {
 	const top = from - 24 * u;
 	const last = center.at(-1)!;
-	const back = [...center].reverse().map(([x, y]) => `${n(x)} ${n(y)}`).join('L');
+	const back = [...center]
+		.reverse()
+		.map(([x, y]) => `${n(x)} ${n(y)}`)
+		.join('L');
 	return `M${n(w * 0.5)} ${n(top)}C${n(w * 0.68)} ${n(top - 26 * u)} ${n(w * 0.82)} ${n(top - 4 * u)} ${n(w)} ${n(top - 20 * u)}V${n(h)}H${n(last[0])}L${back}z`;
 }
 
+/** All parts of the picture. */
 export type SunScene = Readonly<{
 	/** The sun's circle, above the rows. */
 	sun: Readonly<{ cx: number; cy: number; r: number }>;
@@ -103,6 +109,7 @@ export type SunScene = Readonly<{
 	shade: string;
 	/** The road's edge and its surface. */
 	edge: string;
+	/** The road itself. */
 	road: string;
 }>;
 

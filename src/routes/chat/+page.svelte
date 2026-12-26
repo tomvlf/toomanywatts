@@ -26,19 +26,28 @@
 	 * week beside it. Nothing of that is sent until the athlete asks something.
 	 */
 	let calendar = $state.raw<PlanCalendarDto | null>(null);
+	/** The activities the athlete can ask about. */
 	let activities = $state.raw<readonly ActivityListItemDto[]>([]);
+	/** Today. */
 	let day = $state(localDay(Date.now()));
+	/** Why nothing can be asked now; null when it can. */
 	let blocked = $state<Blocked>(null);
+	/** What went wrong, in words. */
 	let failure = $state('');
+	/** Whether the page can be shown. */
 	let ready = $state(false);
 
+	/** What a question can be about. */
 	const things = $derived(chatThings(calendar, activities, day));
+	/** The questions on an empty chat. */
 	const starters = $derived(chatStarters(calendar, things));
+	/** This week as bars; null without a plan. */
 	const week = $derived.by(() => {
 		const current = calendar?.weeks.find((item) => item.days.some((one) => one.today));
 		return calendar && current ? weekBars(current, calendar.today) : null;
 	});
 
+	/** Checks whether a question can be asked now. */
 	async function check() {
 		if (rideInProgress()) return void (blocked = 'riding');
 		const connection = (await ai()).connection();
@@ -51,6 +60,7 @@
 					: null;
 	}
 
+	/** Reads the plan and the activities on this device. */
 	async function read() {
 		day = localDay(Date.now());
 		const app = await application();
@@ -65,10 +75,12 @@
 
 	onMount(() => {
 		setBleed(true);
+		/** Checks and reads everything again. */
 		const refresh = () =>
 			void Promise.all([check(), read()])
 				.catch((cause) => (failure = `Couldn't open your data. ${String(cause)}`))
 				.finally(() => (ready = true));
+		/** Checks only whether a question can be asked. */
 		const look = () => void check().catch(() => {});
 		refresh();
 		addEventListener('online', look);

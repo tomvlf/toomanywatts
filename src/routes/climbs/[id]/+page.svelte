@@ -25,8 +25,11 @@
 	 * fixed steepest windows provide the exact adjacent table, and a table lists every attempt.
 	 */
 	const tiles = basemapTiles();
+	/** The climb; null while it is read. */
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
+	/** The times on this climb; null while they are read. */
 	let attempts = $state<Result<readonly ClimbAttemptDto[]> | null>(null);
+	/** The unique name of the climb, from the address. */
 	let id = $derived(page.params.id ?? '');
 
 	/**
@@ -70,6 +73,7 @@
 		return saved;
 	}
 
+	/** Takes the athlete's own name away. */
 	async function removeName() {
 		const app = await application();
 		const removed = await app.removeClimbName(id);
