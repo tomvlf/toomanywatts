@@ -166,8 +166,10 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	).toHaveCount(2);
 	await expect(page.getByRole('region', { name: 'Attempts' }).locator('canvas')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveCount(0);
-	// The detail says whose stats it shows once the group holds more than one ascent.
-	await expect(page.getByRole('note')).toContainText('One of 2 stored ascents');
+	// The detail counts every ascent of the group.
+	await expect(
+		page.locator('dl > div', { has: page.getByText('Times climbed', { exact: true }) }).locator('dd')
+	).toHaveText('2');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
 	await page.context().setOffline(true);

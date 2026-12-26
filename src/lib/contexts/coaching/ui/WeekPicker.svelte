@@ -46,9 +46,9 @@
 			{#if on}
 				<!-- Nothing until there is a season; then a day without a session says so. -->
 				<span>{day ? KIND[day.kind] : planned.length ? '--' : '\u00a0'}</span>
-				<small>{day ? shortHours(day.minutes) : '\u00a0'}</small>
+				<small aria-hidden="true">{day ? shortHours(day.minutes) : '\u00a0'}</small>
 			{:else}
-				<span class="off">Off</span>
+				<span class="off" aria-hidden="true">Off</span>
 				<small>&nbsp;</small>
 			{/if}
 		</button>

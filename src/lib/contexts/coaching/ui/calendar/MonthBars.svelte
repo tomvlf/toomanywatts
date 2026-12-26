@@ -148,7 +148,7 @@
 					onpick(day.date);
 				}}
 			>
-				<span class="slot">
+				<span class="slot" aria-hidden="true">
 					{#if day.goal}
 						<svg
 							class="flag"

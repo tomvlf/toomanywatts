@@ -153,8 +153,7 @@ test('goal guardrails warn without changing the plan and recheck from the keyboa
 	await expect(banner.getByText('Data unavailable', { exact: true }).first()).toBeVisible();
 	await expect(banner.getByText(/Soreness 6/)).toBeVisible();
 	await expect(banner.getByText(/Hooper load 21/)).toBeVisible();
-	await expect(banner.getByText(/plan revision 1 unchanged/)).toBeVisible();
-	await expect(banner.getByText(/not a safety approval|never change your sessions/)).toBeVisible();
+	await expect(banner.getByText(/not medical advice/)).toBeVisible();
 
 	const initial = await readState(page);
 	expect(initial.plan).toEqual(before);

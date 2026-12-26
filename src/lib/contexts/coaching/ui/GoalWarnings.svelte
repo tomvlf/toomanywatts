@@ -30,13 +30,7 @@
 
 <section class="warnings" aria-labelledby="goal-warnings-heading">
 	<div class="head">
-		<div>
-			<h2 id="goal-warnings-heading">Guardrail warnings</h2>
-			<p class="note">
-				Warning-only: these checks never change your sessions, targets or plan revision. Not medical
-				advice.
-			</p>
-		</div>
+		<h2 id="goal-warnings-heading">Guardrail warnings</h2>
 		<button type="button" onclick={recheck} disabled={checking}>
 			{checking ? 'Checking…' : 'Recheck warnings'}
 		</button>
@@ -47,15 +41,11 @@
 			Couldn't check the guardrails. Your plan is unchanged. {error}
 		</p>
 	{:else if checking && !view}
-		<p role="status">Checking saved evidence…</p>
+		<p role="status">Checking…</p>
 	{:else if view}
-		<p class="note">
-			Checked {when} · plan revision {view.planRevision} unchanged
-		</p>
+		<p class="note">{when} · not medical advice</p>
 		{#if warnings.length === 0}
-			<p class="none">
-				No guardrail warnings were recorded in this evaluation. This is not a safety approval.
-			</p>
+			<p>No warnings</p>
 		{:else}
 			<details class="warning-details">
 				<summary>
@@ -135,9 +125,6 @@
 	.error {
 		color: var(--color-danger);
 		font-weight: 650;
-		max-width: 70ch;
-	}
-	.none {
 		max-width: 70ch;
 	}
 	.warning-details {

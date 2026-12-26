@@ -758,18 +758,20 @@ test('the week strip tells a day without a recording from a missed one', async (
 	await installCoachClock(page, '2027-02-05');
 	await seedCoachSeason(page);
 	const week = sidePanel(page).getByRole('group', { name: /^Week \d+$/ });
-	const open = week.getByRole('button', { name: '2027-02-04: hard ride, nothing recorded' });
+	const open = week.getByRole('button', {
+		name: 'Thursday 4 February: hard ride, nothing recorded'
+	});
 	await expect(open).toContainText('?', { timeout: 20_000 });
 	await expect(open).toContainText('--');
 	await expect(week).not.toContainText('missed');
 	await expect(
-		week.getByRole('button', { name: /2027-02-02: easy ride, done, 1:00/ })
+		week.getByRole('button', { name: /Tuesday 2 February: easy ride, done, 1:00/ })
 	).toBeVisible();
 
 	// Week 3 holds the session the athlete said was missed.
 	for (let i = 0; i < 4; i++)
 		await sidePanel(page).getByRole('button', { name: 'Week before' }).click();
-	const missed = week.getByRole('button', { name: '2027-01-07: hard ride, missed' });
+	const missed = week.getByRole('button', { name: /Thursday 7 January: hard ride, missed, \d/ });
 	await expect(missed).toBeVisible();
 	await expect(missed).not.toContainText('?');
 });

@@ -211,6 +211,10 @@
 		.track {
 			height: 120px;
 		}
+		/* Twelve names share a narrow column here; a size smaller keeps them apart. */
+		.months {
+			font-size: 0.75rem;
+		}
 		.months .full {
 			display: inline;
 		}

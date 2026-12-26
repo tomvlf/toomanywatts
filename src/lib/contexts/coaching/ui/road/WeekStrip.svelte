@@ -55,8 +55,8 @@
 					: 'no activity';
 		const name = kindLabel(session.kind, session.sport, sportLabel).toLowerCase();
 		if (mark === 'done') return `${name}, done, ${shortHours(session.done ?? day.riddenMinutes)}`;
-		if (mark === 'missed') return `${name}, missed`;
-		if (mark === 'held') return `${name}, held back`;
+		if (mark === 'missed') return `${name}, missed, ${shortHours(session.minutes)}`;
+		if (mark === 'held') return `${name}, held back, ${shortHours(session.minutes)}`;
 		if (mark === 'open') return `${name}, nothing recorded`;
 		return `${name}, ${shortHours(session.minutes)}`;
 	}
@@ -75,7 +75,7 @@
 			data-kind={day.session?.kind}
 			data-status={day.mark}
 			aria-pressed={chosen === undefined ? undefined : chosen === day.d}
-			aria-label="{day.date}{day.today ? ', today' : ''}: {said(day)}"
+			aria-label="{formatDate(day.date, 'weekdayDayLong')}{day.today ? ', today' : ''}: {said(day)}"
 			onclick={() => ontap?.(day.d)}
 		>
 			<b>{formatDate(day.date, 'weekdayShort')}</b>
