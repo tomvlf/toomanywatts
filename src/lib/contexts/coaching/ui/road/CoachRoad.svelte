@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { formatDate } from '$lib/shared-kernel/format';
+	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import type { RoadOverview } from '../../application/queries/coach-road';
 	import { toRoadSeason } from '../../application/queries/coach-road';
@@ -107,6 +107,16 @@
 		sheetOpen = true;
 	}
 
+	/** What the card's last button opens: "Your week", "Week 9, 6 h 10" or "Your season". */
+	const weekButton = $derived.by(() => {
+		if (!narrow || shownWeek === null) return null;
+		if (!currentRoadWeek) return 'Your season';
+		const { n, current, minutes, done } = currentRoadWeek;
+		if (current) return 'Your week';
+		const past = overview.current !== null && shownWeek < overview.current;
+		return `Week ${n}, ${hours(past ? done : minutes)}`;
+	});
+
 	function closeSheet() {
 		sheetOpen = false;
 	}
@@ -157,7 +167,16 @@
 	/>
 	<div class="panel">
 		<div bind:clientHeight={cardHeight}>
-			<TodayCard card={overview.card} {note} {onStart} {onSeeRide} {onOpenWorkout} {onNewGoal} />
+			<TodayCard
+				card={overview.card}
+				{note}
+				week={weekButton}
+				onWeek={() => openSheet(shownWeek ?? 0)}
+				{onStart}
+				{onSeeRide}
+				{onOpenWorkout}
+				{onNewGoal}
+			/>
 		</div>
 		<aside class="side" aria-label="The week under the bike">
 			<WeekDetails
@@ -185,7 +204,7 @@
 		</aside>
 	</div>
 
-	<Sheet bind:open={sheetOpen} title={sheetTitle} onclose={closeSheet}>
+	<Sheet bind:open={sheetOpen} title={sheetTitle} pull onclose={closeSheet}>
 		<WeekDetails
 			week={currentRoadWeek}
 			isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}

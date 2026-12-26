@@ -11,6 +11,7 @@
 		large = false,
 		night = false,
 		inAddress = false,
+		pull = false,
 		first,
 		onclose,
 		children
@@ -23,6 +24,8 @@
 		night?: boolean;
 		/** The page's address opens it, so the router closes it on Back (ui/back.ts). */
 		inAddress?: boolean;
+		/** On a phone, pulling it down from its top closes it too. Not for a sheet with a form. */
+		pull?: boolean;
 		/** What takes the focus on opening instead of the title. */
 		first?: () => HTMLElement | undefined;
 		/** Called after it closed. */
@@ -52,6 +55,32 @@
 	}
 	/** A drag that starts inside, such as selecting a value, never closes the sheet. */
 	let pressedBeside = false;
+
+	/** Pulled down further than this, the sheet closes; less springs back. */
+	const PULL_PX = 110;
+	/** Where the finger came down, while the sheet stood at its top as a panel from below. */
+	let grabbed: { x: number; y: number } | null = null;
+	let pulled = $state(0);
+	function grab({ touches }: TouchEvent) {
+		const free = pull && touches.length === 1 && dialog!.scrollTop <= 0;
+		grabbed =
+			free && !matchMedia('(min-width: 900px)').matches
+				? { x: touches[0].clientX, y: touches[0].clientY }
+				: null;
+	}
+	function drag({ touches }: TouchEvent) {
+		if (!grabbed) return;
+		const down = touches[0].clientY - grabbed.y;
+		// A second finger or a sideways swipe is something else.
+		if (touches.length > 1 || (!pulled && Math.abs(touches[0].clientX - grabbed.x) > down))
+			pulled = 0;
+		else pulled = Math.max(0, down);
+	}
+	function release() {
+		if (pulled > PULL_PX) open = false;
+		grabbed = null;
+		pulled = 0;
+	}
 </script>
 
 <dialog
@@ -59,8 +88,17 @@
 	class="sheet"
 	class:large
 	class:night
+	class:pulled={pulled > 0}
+	style:translate={pulled > 0 ? `0 ${pulled}px` : null}
 	data-in-address={inAddress || undefined}
 	aria-label={title}
+	ontouchstart={grab}
+	ontouchmove={drag}
+	ontouchend={release}
+	ontouchcancel={() => {
+		grabbed = null;
+		pulled = 0;
+	}}
 	onpointerdown={(event) => (pressedBeside = beside(event))}
 	onclick={(event) => {
 		if (pressedBeside && beside(event)) open = false;
@@ -210,6 +248,10 @@
 		}
 		.sheet[open] {
 			translate: 0 0;
+		}
+		/* Under the finger, without delay. */
+		.sheet.pulled {
+			transition: none;
 		}
 		.sheet[open]::backdrop {
 			opacity: 1;

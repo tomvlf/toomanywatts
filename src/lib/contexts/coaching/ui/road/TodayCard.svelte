@@ -10,6 +10,8 @@
 	let {
 		card,
 		note = null,
+		week = null,
+		onWeek,
 		onStart,
 		onSeeRide,
 		onOpenWorkout,
@@ -17,6 +19,9 @@
 	}: {
 		card: RoadCard;
 		note?: { tone: 'warn' | 'muted' | 'ok'; text: string } | null;
+		/** The week under the bike in words; only a narrow page shows it, the panel has it on wide. */
+		week?: string | null;
+		onWeek?: () => void;
 		onStart?: () => void;
 		onSeeRide?: () => void;
 		onOpenWorkout?: () => void;
@@ -34,9 +39,31 @@
 						? 'New goal'
 						: null
 	);
+
+	/** Swiped up further than this, the card opens the week. */
+	const LIFT_PX = 40;
+	let lift: { x: number; y: number; top: number } | null = null;
+	const topOf = (event: TouchEvent) => (event.currentTarget as Element).getBoundingClientRect().top;
 </script>
 
-<section class="card" aria-label="Today">
+<!-- The last button does what the swipe does. -->
+<section
+	class="card"
+	aria-label="Today"
+	ontouchstart={(event) => {
+		const [{ clientX: x, clientY: y }] = event.touches;
+		lift = event.touches.length === 1 ? { x, y, top: topOf(event) } : null;
+	}}
+	ontouchcancel={() => (lift = null)}
+	ontouchend={(event) => {
+		const { clientX, clientY } = event.changedTouches[0];
+		const up = lift ? lift.y - clientY : 0;
+		// Sideways, or a page that scrolled along on a short screen, is no swipe up.
+		const straight = lift && up > Math.abs(lift.x - clientX) && topOf(event) === lift.top;
+		lift = null;
+		if (week && straight && up > LIFT_PX) onWeek?.();
+	}}
+>
 	<div class="name">
 		<h2>{card.title}</h2>
 		{#if card.big}<b class="num">{card.big}</b>{/if}
@@ -69,6 +96,12 @@
 		{:else if card.button === 'new-goal'}
 			<button class="go quiet" onclick={onNewGoal}>{buttonLabel}</button>
 		{/if}
+	{/if}
+	{#if week}
+		<button type="button" class="week" onclick={onWeek}>
+			<CoachIcon name="up" size={20} />
+			{week}
+		</button>
 	{/if}
 </section>
 
@@ -119,5 +152,23 @@
 	}
 	.go {
 		width: 100%;
+	}
+	.week {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 14px;
+		background: none;
+		color: var(--color-text);
+		font-size: 1rem;
+		font-weight: 650;
+		white-space: nowrap;
+	}
+	.week:focus-visible {
+		outline-offset: -3px;
 	}
 </style>

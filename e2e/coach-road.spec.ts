@@ -251,6 +251,96 @@ test.describe('touch pull', () => {
 	});
 });
 
+/** One finger from a point, over CDP: `dy` > 0 goes down. */
+async function finger(page: Page, from: { x: number; y: number }, dy: number, lift = true) {
+	const cdp = await page.context().newCDPSession(page);
+	const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+		cdp.send('Input.dispatchTouchEvent', {
+			type,
+			touchPoints: y === undefined ? [] : [{ x: from.x, y }]
+		});
+	await send('touchStart', from.y);
+	for (let i = 1; i <= 10; i++) {
+		await send('touchMove', from.y + (dy * i) / 10);
+		await page.waitForTimeout(16);
+	}
+	if (lift) await send('touchEnd');
+	return () => send('touchEnd');
+}
+
+test.describe("the card's week button", () => {
+	const weekButton = (page: Page) => todayRegion(page).getByRole('button').last();
+
+	test('names the week under the bike and opens it', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await seed(page);
+		await backToToday(page);
+		await expect(weekButton(page)).toHaveText('Your week');
+		await weekButton(page).click();
+		await expect(page.getByRole('dialog', { name: 'Week 7' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+		await expect(weekButton(page)).toBeFocused();
+
+		await page.locator('.pull').focus();
+		await page.keyboard.press('ArrowUp');
+		await expect(weekButton(page)).toHaveText(/^\s*Week [68], \d/);
+		const name = (await weekButton(page).textContent())!.trim().split(',')[0];
+		await weekButton(page).click();
+		await expect(page.locator('dialog[open]').getByRole('group', { name })).toBeVisible();
+	});
+
+	test('is not on a wide page, where the panel shows the week', async ({ page }) => {
+		await page.setViewportSize({ width: 1392, height: 850 });
+		await seed(page);
+		await backToToday(page);
+		await expect(sidePanel(page)).toBeVisible();
+		await expect(todayRegion(page).getByRole('button', { name: 'Your week' })).toHaveCount(0);
+	});
+});
+
+test.describe('the week popup under a finger', () => {
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+	test('a swipe up on the card opens it, a short one does not', async ({ page }) => {
+		await seed(page);
+		await backToToday(page);
+		const box = (await todayRegion(page).boundingBox())!;
+		const at = { x: box.x + box.width / 2, y: box.y + 60 };
+		await finger(page, at, -30);
+		await page.waitForTimeout(300);
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+		await finger(page, at, -90);
+		await expect(page.getByRole('dialog', { name: 'Week 7' })).toBeVisible();
+	});
+
+	test('pulled down it closes, a little and it springs back', async ({ page }) => {
+		await seed(page);
+		await backToToday(page);
+		await openWeekPopup(page);
+		const popup = page.locator('dialog[open]');
+		const top = async () => Math.round((await popup.boundingBox())!.y);
+		let rest = -1;
+		await expect
+			.poll(async () => {
+				const before = rest;
+				rest = await top();
+				return rest === before;
+			})
+			.toBe(true);
+		const at = { x: 150, y: rest + 40 };
+
+		const letGo = await finger(page, at, 80, false);
+		expect(await top()).toBeGreaterThan(rest + 40);
+		await letGo();
+		await expect.poll(top).toBe(rest);
+
+		await finger(page, at, 180);
+		await expect(popup).toHaveCount(0);
+		await expect(hereStop(page)).toBeFocused();
+	});
+});
+
 test.describe('keyboard', () => {
 	for (const size of [SIZES[0], SIZES[2]]) {
 		test(`four quick ArrowUp presses move four weeks ahead at ${size.width}x${size.height}`, async ({
@@ -558,6 +648,11 @@ test.describe('target sizes', () => {
 
 			// The Today card's main button.
 			await expectTarget(todayRegion(page).getByRole('button', { name: 'Start' }), 'card button');
+			if (size.width < 692)
+				await expectTarget(
+					todayRegion(page).getByRole('button', { name: 'Your week' }),
+					'week button'
+				);
 			// The Your plan round button.
 			await expectTarget(page.getByRole('button', { name: 'Your plan' }), 'Your plan button');
 			// Every visible week stop, measured in one pass so a re-render cannot
