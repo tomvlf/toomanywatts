@@ -91,7 +91,7 @@
 	{/if}
 	{#if buttonLabel}
 		{#if card.button === 'start'}
-			<button class="go" onclick={onStart}>
+			<button class="start" onclick={onStart}>
 				<CoachIcon name="play" size={18} />
 				{buttonLabel}
 			</button>
@@ -162,6 +162,23 @@
 	}
 	.go {
 		width: 100%;
+	}
+	/* Start carries no fill and no pill: the play icon and the word are the button. */
+	.start {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		justify-self: start;
+		min-width: 44px;
+		min-height: 48px;
+		padding: 0 0.25rem;
+		border: 0;
+		background: none;
+		color: var(--color-text);
+		font-size: 1.0625rem;
+		font-weight: 700;
+		cursor: pointer;
 	}
 	.week {
 		display: flex;
