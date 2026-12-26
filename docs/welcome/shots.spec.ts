@@ -85,7 +85,7 @@ for (const size of Object.keys(SIZES) as Size[]) {
 		await seedAthlete(page, { recordings: recordings(), thresholds: thresholds() });
 		await visit(page, '/athlete', `athlete-${size}`);
 		await visit(page, '/time-machine', `time-${size}`);
-		for (const tab of ['Climbs', 'How long', 'Bottles']) {
+		for (const tab of ['Climbs', 'Power', 'Bottles']) {
 			await page.getByRole('tab', { name: tab }).click();
 			await shoot(page, `time-${tab.toLowerCase().replace(' ', '-')}-${size}`);
 		}

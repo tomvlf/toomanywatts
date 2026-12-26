@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	// The Time machine "Sunny side": you today against you on any day of the last year, in numbers,
-	// on a known climb or race, in how long you hold an effort, and in two bottles. The picture
+	// on a known climb or race, in the power or pace you hold for any time, and in two bottles. The picture
 	// stands first with the answer in words; the panel under it on a phone and to its right on a
 	// wide screen holds the tabs, the places, the year and the three buttons. Ported from
 	// docs/prototypes/time-machine/1-sunny-side.html.
@@ -9,17 +9,14 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import Shapes from '$lib/ui/poster/Shapes.svelte';
-	import { formatClock } from '$lib/shared-kernel/units';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
-		effortScale,
 		figuresOn,
 		firstKnownDay,
-		hasEffortScale,
-		holdTime,
 		knownOn,
 		loadOn,
+		outputAt,
 		placesFor,
 		placeSeconds,
 		quickDays,
@@ -30,13 +27,14 @@
 	import SportIcon from '../athlete/SportIcon.svelte';
 	import BottlesView from './BottlesView.svelte';
 	import DayPicker from './DayPicker.svelte';
-	import HowLongView from './HowLongView.svelte';
 	import NumbersView from './NumbersView.svelte';
+	import PowerView from './PowerView.svelte';
 	import RoadView from './RoadView.svelte';
 	import { poster } from './places';
+	import { OPENING_SECONDS, openingStop, stopNear, stopsFor } from './power';
 	import { STEPS, strip } from './road';
-	import { bottleWords, climbWords, longWords, numbersWords, type Words } from './answer';
-	import { bandName, rows, thanText, thenText, timeText } from './words';
+	import { bottleWords, climbWords, numbersWords, powerWords, type Words } from './answer';
+	import { rows, thanText, thenText, timeText } from './words';
 
 	let {
 		result,
@@ -55,34 +53,28 @@
 	} = $props();
 
 	/** The four tabs. */
-	type Tab = 'numbers' | 'road' | 'howLong' | 'bottles';
-	/** How many steps the hand of "How long" has. */
-	const EFFORT_STEPS = 200;
+	type Tab = 'numbers' | 'road' | 'power' | 'bottles';
 	/** The tab the athlete asked for. */
 	let wanted = $state<Tab>('numbers');
 	/** A known tab name in the address opens it; anything else is ignored. */
 	$effect(() => {
 		const name = page.url.hash.slice(1) as Tab;
-		if (['numbers', 'road', 'howLong', 'bottles'].includes(name)) wanted = name;
+		if (['numbers', 'road', 'power', 'bottles'].includes(name)) wanted = name;
 	});
 	/** The chosen place per sport; the first one until then. */
 	let placeOf = $state<Record<SportId, string>>({});
-	/** The middle of the scale: near threshold, where a few watts change the time most. */
-	let effortStep = $state(EFFORT_STEPS / 2);
+	/** The duration the athlete chose for Power, in seconds; null until one is chosen. */
+	let pickedSeconds = $state<number | null>(null);
 	/** The other day; null until one is chosen. */
 	let picked = $state<number | null>(null);
 	/** Starts the race on the road again. */
 	let start = $state.raw({ race: true });
-	/** The effort the How long picture reports, for the words. */
-	let longEffort = $state<{ output: number; band: number } | null>(null);
 	/** The words lag a drag: they update on release or 500 ms after the last step. */
 	let saidDay = $state<number | null>(null);
-	/** The effort the words speak about. */
-	let saidEffort = $state<{ output: number; band: number } | null>(null);
+	/** The duration the words speak about. */
+	let saidSeconds = $state<number | null>(null);
 	/** Whether the words have spoken before. */
 	let announced = false;
-	/** A new tab speaks its words as soon as its picture reports them. */
-	let freshTab = false;
 
 	/** The last year; null until it is read. */
 	const data = $derived(result?.ok ? result.value : null);
@@ -121,38 +113,46 @@
 	const tabs = $derived.by((): { id: Tab; name: string }[] => [
 		{ id: 'numbers', name: 'Numbers' },
 		...(places.length ? [{ id: 'road' as const, name: watts ? 'Climbs' : 'Races' }] : []),
-		...(past && hasEffortScale(past) ? [{ id: 'howLong' as const, name: 'How long' }] : []),
+		{ id: 'power', name: watts ? 'Power' : 'Pace' },
 		{ id: 'bottles', name: 'Bottles' }
 	]);
 	/** The tab that is open. */
 	const tab = $derived(tabs.some(({ id }) => id === wanted) ? wanted : 'numbers');
 
+	/** The durations to choose from. */
+	const stops = $derived(stopsFor(past?.unit ?? 'watts'));
+	/** The number of the chosen duration: the nearest one this sport has. */
+	const stop = $derived(
+		pickedSeconds === null ? openingStop(stops, now?.curve ?? null) : stopNear(stops, pickedSeconds)
+	);
+
 	/* ---- the picture's day, and the words' day a drag behind ---- */
 	const wordsDay = $derived(saidDay ?? day);
+	/** The duration the words speak about, in seconds. */
+	const wordsSeconds = $derived(saidSeconds ?? stops[stop] ?? OPENING_SECONDS);
 	/** What the athlete could do on the day the words speak about. */
 	const thenWords = $derived(data && past ? sideOn(data, sport, wordsDay) : null);
 	/** That day inside a sentence. */
 	const thanWords = $derived(data ? thanText(wordsDay, data.today) : '');
 	$effect(() => {
 		const currentDay = day;
-		const currentEffort = longEffort;
-		if (!announced || freshTab) {
+		const currentSeconds = stops[stop]!;
+		if (!announced) {
 			announced = true;
-			freshTab = false;
 			saidDay = currentDay;
-			saidEffort = currentEffort;
+			saidSeconds = currentSeconds;
 			return;
 		}
 		const timer = setTimeout(() => {
 			saidDay = currentDay;
-			saidEffort = currentEffort;
+			saidSeconds = currentSeconds;
 		}, 500);
 		return () => clearTimeout(timer);
 	});
 	/** On a release, a jump or a choice, the words speak at once. */
 	function announceNow() {
 		saidDay = day;
-		saidEffort = longEffort;
+		saidSeconds = stops[stop]!;
 	}
 
 	/* ---- what the open tab shows ---- */
@@ -168,8 +168,6 @@
 	const nowSeconds = $derived(seconds(now));
 	/** The time on the other day, in seconds. */
 	const thenSeconds = $derived(seconds(then));
-	/** The zones of today for "How long"; null without a threshold. */
-	const scale = $derived(tab === 'howLong' && past && now ? effortScale(past, now) : null);
 	/** What the Numbers compare on the words' day. */
 	const wordsTable = $derived(
 		tab === 'numbers' && data && now && thenWords
@@ -196,16 +194,13 @@
 				watts === true && thenSecondsWords !== null && thenWords!.todaysWeight
 			);
 		}
-		if (tab === 'howLong') {
-			const effort = saidEffort;
-			if (!effort) return { line: '', big: '--', more: [] };
-			const text = watts
-				? `${Math.round(effort.output)} W`
-				: `${formatClock(1000 / effort.output)} /km`;
-			const holdNow = now.curve ? holdTime(now.curve, effort.output) : null;
-			const holdThen = thenWords?.curve ? holdTime(thenWords.curve, effort.output) : null;
-			return longWords(text, bandName(effort.band), holdNow, holdThen, thanWords);
-		}
+		if (tab === 'power')
+			return powerWords(
+				wordsSeconds,
+				outputAt(now, wordsSeconds),
+				thenWords && outputAt(thenWords, wordsSeconds),
+				past.unit
+			);
 		return bottleWords(loadOn(data, data.today), loadOn(data, wordsDay), thanWords);
 	});
 
@@ -213,9 +208,8 @@
 	const missing = $derived.by(() => {
 		if (!now || tab === 'numbers' || tab === 'bottles') return null;
 		const threshold = watts ? 'Add your FTP' : 'Add your threshold pace';
-		if (tab === 'howLong') return now.threshold === null || !scale ? threshold : null;
 		if (now.curve === null) return threshold;
-		return watts && now.weightKg === null ? 'Add your weight' : null;
+		return tab === 'road' && watts && now.weightKg === null ? 'Add your weight' : null;
 	});
 
 	/* ---- the places, for the panel ---- */
@@ -251,7 +245,6 @@
 	function chooseTab(id: Tab) {
 		wanted = id;
 		start = { race: true };
-		freshTab = true;
 		announceNow();
 	}
 	/** The row of tabs on the page. */
@@ -359,19 +352,16 @@
 					<NumbersView {low} rows={table} {other} sport={iconSport} />
 				{:else if tab === 'road' && place}
 					<RoadView {low} sport={iconSport} {place} now={nowSeconds} then={thenSeconds} {start} />
-				{:else if tab === 'howLong' && now && then}
-					<HowLongView
+				{:else if tab === 'power' && now && then}
+					<PowerView
 						{low}
-						sport={iconSport}
 						unit={past.unit}
 						{now}
 						{then}
-						{scale}
-						step={effortStep}
-						last={EFFORT_STEPS}
-						than={thanWords}
-						onStep={(step) => (effortStep = step)}
-						onEffort={(effort) => (longEffort = effort)}
+						{stops}
+						{stop}
+						{other}
+						onStop={(next) => (pickedSeconds = stops[next]!)}
 						onRelease={announceNow}
 					/>
 				{:else if tab === 'bottles'}

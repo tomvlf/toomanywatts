@@ -21,7 +21,7 @@ export const THRESHOLD_SECONDS = 3600;
 export const ENDURANCE_FADE = 0.06 / 1.06;
 /** The curve is only carried on past an effort of at least this length. */
 export const CARRY_ON_FROM_SECONDS = 1200;
-/** "How long" stops counting here and says "4 h +". */
+/** The longest duration an output is shown for. */
 export const LONGEST_HOLD_SECONDS = 4 * 3600;
 /** A climb or race estimated to take longer than this is not shown. */
 export const LONGEST_EVENT_SECONDS = 8 * 3600;
@@ -89,29 +89,6 @@ export function outputFor(curve: HoldCurve, seconds: number): number | null {
 	const [a, b] = [curve[next - 1]!, curve[next]!];
 	const share = Math.log(seconds / a.seconds) / Math.log(b.seconds / a.seconds);
 	return a.output * (b.output / a.output) ** share;
-}
-
-/** How long an output can be held: a time, or only a bound where the curve ends. */
-export type Hold = Readonly<{ kind: 'about' | 'under' | 'over'; seconds: number }>;
-
-/** The longest time the curve holds at least `output`. */
-export function holdTime(curve: HoldCurve, output: number): Hold | null {
-	if (!usable(output)) return null;
-	const [first, last] = [curve[0]!, curve.at(-1)!];
-	if (output > first.output) return { kind: 'under', seconds: first.seconds };
-	let seconds: number;
-	if (output <= last.output) {
-		if (!carriesOn(curve)) return { kind: 'over', seconds: last.seconds };
-		seconds = last.seconds * (last.output / output) ** (1 / ENDURANCE_FADE);
-	} else {
-		const next = curve.findIndex((point) => point.output < output);
-		const [a, b] = [curve[next - 1]!, curve[next]!];
-		const share = Math.log(output / a.output) / Math.log(b.output / a.output);
-		seconds = a.seconds * (b.seconds / a.seconds) ** share;
-	}
-	return seconds > LONGEST_HOLD_SECONDS
-		? { kind: 'over', seconds: LONGEST_HOLD_SECONDS }
-		: { kind: 'about', seconds };
 }
 
 /**

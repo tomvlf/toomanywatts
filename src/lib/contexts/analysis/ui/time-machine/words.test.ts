@@ -2,13 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Figure } from '../../application/queries/time-machine';
 import {
-	bandName,
-	bandText,
 	dateText,
-	effortAt,
 	gapText,
-	holdText,
 	monthNames,
+	outputText,
 	placeText,
 	rows,
 	thenText,
@@ -93,43 +90,8 @@ describe('climbs and races', () => {
 	});
 });
 
-describe('how long', () => {
-	const about = (seconds: number) => holdText({ kind: 'about', seconds });
-	it('gets coarser as it gets longer', () => {
-		expect([0.4, 45, 59.7, 750, 584, 590, 5369, 5400, 6000, 14_400].map(about)).toEqual([
-			'1 s',
-			'45 s',
-			'1 min',
-			'13 min',
-			'9.5 min',
-			'10 min',
-			'89 min',
-			'1 h 30',
-			'1 h 40',
-			'4 h'
-		]);
-	});
-	it('says where the curve ends', () => {
-		expect(holdText({ kind: 'over', seconds: 14_400 })).toBe('4 h +');
-		expect(holdText({ kind: 'over', seconds: 300 })).toBe('5 min +');
-		expect(holdText({ kind: 'under', seconds: 5 })).toBe('< 5 s');
-		expect(holdText(null)).toBe('--');
-	});
-	it('names seven bands and their ranges', () => {
-		expect([0, 6].map(bandName)).toEqual(['Very easy', 'Sprint']);
-		const zone = (low: number | null, high: number | null) => ({ id: '1', name: '', low, high });
-		expect(bandText(zone(null, 139), 'watts')).toBe('up to 139');
-		expect(bandText(zone(140, 193), 'watts')).toBe('140–193');
-		expect(bandText(zone(385, null), 'watts')).toBe('385 and up');
-		expect(bandText(zone(null, 387), 'pace')).toBe('6:27 or slower');
-		expect(bandText(zone(387, 342), 'pace')).toBe('5:42–6:27');
-		expect(bandText(zone(270, null), 'pace')).toBe('4:30 or faster');
-	});
-	it('reads an effort from the scale', () => {
-		const scale = { zones: [], edges: [70, 140, 194] };
-		expect(effortAt(scale, 0, 'watts')).toEqual({ band: 0, output: 70, text: '70 W' });
-		expect(effortAt(scale, 0.75, 'watts')).toEqual({ band: 1, output: 167, text: '167 W' });
-		expect(effortAt(scale, 1, 'watts')).toMatchObject({ band: 1, output: 194 });
-		expect(effortAt({ zones: [], edges: [2, 4] }, 1, 'pace').text).toBe('4:10 /km');
-	});
+it('writes watts and paces', () => {
+	expect(outputText(261.6, 'watts')).toBe('262 W');
+	expect(outputText(1000 / 290, 'pace')).toBe('4:50 /km');
+	expect(outputText(null, 'watts')).toBe('--');
 });

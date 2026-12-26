@@ -2,16 +2,8 @@
 // The words and figures of the Time machine.
 import { formatClock } from '$lib/shared-kernel/units';
 import { formatDayNumber } from '$lib/shared-kernel/format';
-import type { TrainingZone } from '../../application/dto';
-import type {
-	EffortScale,
-	Figure,
-	Hold,
-	Place,
-	SportPast
-} from '../../application/queries/time-machine';
+import type { Figure, Place, SportPast } from '../../application/queries/time-machine';
 import { pull } from './road';
-import { zoneName } from '../zone-names';
 
 /** Whether the sport is measured by power or by pace. */
 type Unit = SportPast['unit'];
@@ -108,47 +100,9 @@ export const gapText = (now: number | null, then: number | null) => {
 	return gap ? `+${formatClock(gap)}` : '';
 };
 
-/* ---- how long ---- */
-/** The effort's word, from the seven zone names shared with the Athlete page. */
-export const bandName = (index: number) => zoneName(index);
-/** The range of a band, without the unit the hand shows; paces read from fast to slow. */
-export function bandText({ low, high }: TrainingZone, unit: Unit): string {
-	if (unit === 'watts') {
-		if (low === null) return `up to ${high}`;
-		return high === null ? `${low} and up` : `${low}–${high}`;
-	}
-	if (low === null) return `${formatClock(high!)} or slower`;
-	return high === null
-		? `${formatClock(low)} or faster`
-		: `${formatClock(high)}–${formatClock(low)}`;
-}
-/** An effort with its zone and its words. */
-export type Effort = Readonly<{ band: number; output: number; text: string }>;
-/** The effort at a share of the scale: every band is equally tall. */
-export function effortAt({ edges }: EffortScale, share: number, unit: Unit): Effort {
-	const count = edges.length - 1;
-	const band = Math.min(count - 1, Math.floor(share * count));
-	const [low, high] = [edges[band]!, edges[band + 1]!];
-	const output = low + (high - low) * (share * count - band);
-	return {
-		band,
-		output,
-		text: unit === 'watts' ? `${Math.round(output)} W` : `${pace(output)} /km`
-	};
-}
-/** How long an effort lasts, in words. */
-export function holdText(hold: Hold | null): string {
-	if (!hold) return NONE;
-	const { kind, seconds } = hold;
-	if (kind === 'under') return `< ${durationText(seconds)}`;
-	return kind === 'over' ? `${durationText(seconds)} +` : durationText(seconds);
-}
-/** A duration in words: seconds, minutes, then hours and tens of minutes. */
-export function durationText(seconds: number): string {
-	if (seconds < 59.5) return `${Math.max(1, Math.round(seconds))} s`;
-	if (seconds < 585) return `${Math.round(seconds / 30) / 2} min`;
-	if (seconds < 5370) return `${Math.round(seconds / 60)} min`;
-	const tens = Math.round(seconds / 600);
-	const [hours, minutes] = [Math.floor(tens / 6), (tens % 6) * 10];
-	return minutes ? `${hours} h ${minutes}` : `${hours} h`;
+/* ---- power and pace ---- */
+/** An output as text: "262 W" or "4:50 /km". */
+export function outputText(output: number | null, unit: Unit): string {
+	if (output === null) return NONE;
+	return unit === 'watts' ? `${Math.round(output)} W` : `${pace(output)} /km`;
 }

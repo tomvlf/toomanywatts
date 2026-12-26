@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// What the keys of a slider do, shared by the day and the effort.
+// What the keys of a slider do, shared by the day and the duration.
 
 const BY: Readonly<Record<string, number>> = {
 	ArrowLeft: -1,

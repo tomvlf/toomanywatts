@@ -5,7 +5,6 @@ import {
 	bestsOn,
 	eventSeconds,
 	holdCurve,
-	holdTime,
 	outputFor,
 	type HoldCurve,
 	type HoldPoint
@@ -72,25 +71,18 @@ describe('the curve', () => {
 	});
 });
 
-describe('how long', () => {
-	it('is the inverse of the curve', () => {
-		for (const seconds of [20, 60, 700, 1200, 2400, 3600, 9000]) {
-			const hold = holdTime(ride, outputFor(ride, seconds)!)!;
-			expect(hold.kind).toBe('about');
-			expect(hold.seconds).toBeCloseTo(seconds, 3);
-		}
+describe('what is held for a time', () => {
+	it('is exact at a known point and between its neighbours elsewhere', () => {
+		expect(outputFor(ride, 1200)).toBe(277);
+		expect(outputFor(ride, 700)!).toBeLessThan(325);
+		expect(outputFor(ride, 700)!).toBeGreaterThan(277);
 	});
-	it('gives the longest time on a flat stretch', () => {
-		expect(holdTime(holdCurve(points({ 1200: 200 }), 263)!, 263)!.seconds).toBeCloseTo(3600);
+	it('fades past an effort of 20 minutes or more', () => {
+		expect(outputFor(ride, 7200)!).toBeCloseTo(263 * 2 ** (-0.06 / 1.06), 6);
 	});
-	it('gives a bound where the curve ends', () => {
-		expect(holdTime(ride, 951)).toEqual({ kind: 'under', seconds: 5 });
-		expect(holdTime(ride, 120)).toEqual({ kind: 'over', seconds: 4 * 3600 });
-		expect(holdTime(holdCurve(points({ 60: 500, 300: 325 }), null)!, 200)).toEqual({
-			kind: 'over',
-			seconds: 300
-		});
-		expect(holdTime(ride, 0)).toBeNull();
+	it('is unknown outside the curve', () => {
+		expect(outputFor(ride, 4)).toBeNull();
+		expect(outputFor(holdCurve(points({ 60: 500, 300: 325 }), null)!, 400)).toBeNull();
 	});
 });
 
