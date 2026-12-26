@@ -259,9 +259,9 @@ approved amounts keep their own sources. New rule ID: `goal-route`.
 | ----------------------- | ----------- |
 | 1 Start on a climb      | Built       |
 | 2 Start on an activity  | Built       |
-| 3 Climbs you never rode | Not started |
-| 4 Routes page           | Not started |
-| 5 GPX as goal           | Not started |
+| 3 Climbs you never rode | Built       |
+| 4 Routes page           | Built       |
+| 5 GPX as goal           | Built       |
 | 6 Finish                | Not started |
 
 ### What step 5b found (2026-12-26)
@@ -272,14 +272,14 @@ approved amounts keep their own sources. New rule ID: `goal-route`.
 | Estimate                                             | Rides | Middle error | Within 10% |
 | ---------------------------------------------------- | ----- | ------------ | ---------- |
 | The rule of section 6                                | 58    | 19.4%        | 8          |
-| The same, corrected by the last 10 long rides before | 55    | 7.6%         | 35         |
+| The same, corrected by the last 10 long rides before | 55    | 7.7%         | 34         |
 
 The rule is mostly too fast (-18.8% in the middle). By kind: road 8.2% (only 3 rides), gravel 17.7% (5), mountain bike
 21.4% (38). The error stays when the watts really ridden are used, so the ground is the likely cause, not the effort.
 
-The limit was 10%, so nothing is built on the rule yet. Proposed: multiply the estimate by the middle of (moving time /
+The limit was 10%, so the rule changed: multiply the estimate by the middle of (moving time /
 estimate) over the athlete's last 10 rides of three hours or more, once there are at least 3; without them, show the
-plain estimate. This is a change of the approved rule and needs the owner's yes.
+plain estimate. The owner approved this, and the design of the Routes page, on 2026-12-26.
 
 ### Different from the plan
 
@@ -289,3 +289,7 @@ plain estimate. This is a change of the approved rule and needs the owner's yes.
   shows once the sheet is fully open.
 - Phase 3 found an older bug: a road that is not a whole number of 10 m steps long got a false steep spike in its last
   metres. Fixed in `shared-kernel/elevation-profile.ts` for every course.
+- Phase 5: a missing weight or FTP is asked in the setup's own sheet, as in the prototype. The scene behind the season is
+  the poster's landscape, not the hills of the route itself as in the prototype.
+- Phase 5: `goalTemplateFor` in `route-goal.ts` is the plan's `templateOf`. The form hands over the estimated route itself
+  instead of a `routeId`, so the plan that is saved is exactly the one the athlete saw.

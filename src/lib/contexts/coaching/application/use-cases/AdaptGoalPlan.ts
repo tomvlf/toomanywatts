@@ -15,7 +15,7 @@ import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-po
 import type { PlanRepository } from '../../domain/ports';
 import type { Plan, PlanAdaptedAuditEntry, PlanWeek, PlannedSession } from '../../domain/model';
 import { goalProgress, goalStart } from '../../domain/services/goal-progress';
-import { getGoalTemplate } from '../../domain/services/goal-templates';
+import { goalTemplateFor } from '../../domain/services/route-goal';
 import { chosenByHand, vacatedDays } from '../../domain/services/athlete-change';
 import { goalBaseline } from '../../domain/services/goal-assessment';
 import type { PhaseSeason } from '../../domain/services/phase-policy';
@@ -103,7 +103,7 @@ export function AdaptGoalPlan(deps: {
 			return err(`Plan ${input.planId} is not goal-directed; use the legacy adaptation use cases.`);
 		if (!plan.goalRequirements || !plan.goalDays)
 			return err(`Plan ${input.planId} has no goal requirements or days; cannot adapt.`);
-		const template = getGoalTemplate(plan.goalTemplateId ?? '');
+		const template = goalTemplateFor(plan);
 		if (!template.ok) return err(`Cannot adapt goal plan: ${template.error}`);
 
 		// The phase-policy season of the saved plan; the policy derives every

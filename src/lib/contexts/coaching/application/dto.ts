@@ -40,11 +40,15 @@ export type {
 	GoalAssessment,
 	GoalGap,
 	GoalPlannedSession,
+	GoalRoute,
 	GoalSessionRole,
 	GoalTemplate,
 	CapacityVector,
 	GuardrailWarning
 } from '../domain/goal-model';
+
+/** What the coach says about a route of the athlete's own. */
+export type { MissingForRoute, RouteEstimate } from './use-cases/EstimateRoute';
 
 /** Goal plan request and preview, re-exported for the UI layer. */
 export type {

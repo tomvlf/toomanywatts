@@ -289,6 +289,10 @@ export const GOAL_RULE_IDS = [
 		explanation: 'Assigns deterministic session roles per weekday'
 	},
 	{ id: 'goal-taper', explanation: 'Shortens the last days before the goal and keeps them easy' },
+	{
+		id: 'goal-route',
+		explanation: "Reads what to train for from the time the athlete's own route takes"
+	},
 	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' },
 	{
 		id: 'multi-day-stages',

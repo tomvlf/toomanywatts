@@ -8,6 +8,7 @@
 import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
 import { speedFromPower } from '$lib/shared-kernel/road-model';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
+import type { GoalRoute, GoalTemplate } from '../goal-model';
 import {
 	CENTURY_LONGEST_SESSION_MINUTES,
 	CENTURY_WEEKLY_MINUTES,
@@ -16,7 +17,8 @@ import {
 	HOLIDAY_RIDES_LONGEST_SESSION_MINUTES,
 	HOLIDAY_RIDES_WEEKLY_MINUTES,
 	MOUNTAIN_STAGE_5_LONGEST_SESSION_MINUTES,
-	MOUNTAIN_STAGE_5_WEEKLY_MINUTES
+	MOUNTAIN_STAGE_5_WEEKLY_MINUTES,
+	getGoalTemplate
 } from './goal-templates';
 
 /** The share of FTP a rider holds all day long: steady, not racing. */
@@ -117,3 +119,55 @@ export function routeRequirement(minutes: number): RouteRequirement {
 		intensityMinutes: Math.round(weeklyMinutes * ROUTE_HARD_SHARE)
 	};
 }
+
+/** Rides of at least this many minutes say how long days go: their pace is not that of a short ride. */
+export const LONG_RIDE_MINUTES = 180;
+/** The correction looks at this many of the newest long rides. */
+export const OWN_RIDES = 10;
+/** With fewer long rides than this there is no correction: one odd day would decide everything. */
+export const OWN_RIDES_LEAST = 3;
+
+/**
+ * How much slower or faster than the plain estimate this athlete really rides long days: 1.2 means a
+ * fifth longer. Each number is the time a long ride took, divided by the plain estimate for that same
+ * road, newest first. The middle one counts, so a single odd day changes little. Rough ground, wind and
+ * riding easier than the rule assumes are all in it, without knowing which.
+ */
+export function ownPace(ratios: readonly number[]): number {
+	const usable = ratios.filter((ratio) => Number.isFinite(ratio) && ratio > 0).slice(0, OWN_RIDES);
+	if (usable.length < OWN_RIDES_LEAST) return 1;
+	const sorted = usable.toSorted((a, b) => a - b);
+	const half = sorted.length >> 1;
+	return sorted.length % 2 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2;
+}
+
+/**
+ * The id a plan for the athlete's own road is saved with. It is no template: the list of goals does not
+ * hold it, so the AI advisor cannot ask for it either.
+ */
+export const ROUTE_GOAL_ID = 'gpx-route';
+
+/** The goal of a plan for the athlete's own road, in the shape the planner knows. */
+function routeTemplate(route: GoalRoute): Result<GoalTemplate> {
+	const { weeklyMinutes, longestSessionMinutes, intensityMinutes } = route.required;
+	if (
+		![weeklyMinutes, longestSessionMinutes, intensityMinutes].every(
+			(minutes) => Number.isFinite(minutes) && minutes > 0
+		)
+	)
+		return err('goal-route: the training for this route is unknown.');
+	return ok({
+		id: ROUTE_GOAL_ID,
+		version: 1,
+		name: 'Your route',
+		sport: 'ride',
+		stages: 1,
+		required: { weeklyMinutes, longestSessionMinutes, intensityMinutes, loadByMethod: [] }
+	});
+}
+
+/** The numbers a goal plan trains for: those of the athlete's own road, or of the template they chose. */
+export const goalTemplateFor = (
+	goal: Readonly<{ goalTemplateId?: string; goalRoute?: GoalRoute }>
+): Result<GoalTemplate> =>
+	goal.goalRoute ? routeTemplate(goal.goalRoute) : getGoalTemplate(goal.goalTemplateId ?? '');

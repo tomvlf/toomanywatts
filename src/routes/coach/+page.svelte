@@ -11,6 +11,7 @@
 	} from '$lib/contexts/coaching/application/use-cases/AdaptAfterMissedSessions';
 	import type { PlanningEvidence } from '$lib/contexts/coaching/application/dto';
 	import type { GoalWarningsDto } from '$lib/contexts/coaching/application/queries/goal-warnings';
+	import RoutePicker from '$lib/contexts/outdoor/ui/routes/RoutePicker.svelte';
 	import PlanSetup from '$lib/contexts/coaching/ui/PlanSetup.svelte';
 	import type { GoalPlanFormInput, GoalTemplate } from '$lib/contexts/coaching/application/dto';
 	import { planSportOptions } from '$lib/contexts/coaching/ui/plan-sports';
@@ -95,6 +96,8 @@
 	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
 	/** The sheet another page asked for, opened once the plan shows; goal plans have none. */
 	let asked = page.state.coachSheet;
+	/** The route that the Routes page asked to make a goal of; the setup opens with it. */
+	let askedRoute = page.state.goalRoute ?? null;
 	/** Opens the sheet that another page asked for. */
 	function openAsked() {
 		if (asked && !goalDirected) {
@@ -403,6 +406,7 @@
 			overview = refreshed.value;
 			resetMessage = '';
 			changing = false;
+			askedRoute = null;
 			state = 'ready';
 			// The setup is gone, and the focus with it: the reactive block below brings
 			// the new road's heading into view once the road has rendered.
@@ -419,6 +423,21 @@
 		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
 		await showSavedPlan();
 		return ok(undefined);
+	}
+
+	/** How long one of the athlete's own routes takes them, and what it asks. */
+	async function estimateRoute(id: string) {
+		return (await application()).estimateGoalRoute(id);
+	}
+
+	/** Save the FTP or weight that such an estimate still needs, from today on. */
+	async function saveRider(field: 'ftp' | 'weight', value: number) {
+		return (await application()).editThreshold({
+			sport: 'ride',
+			effectiveFrom: new Date(Date.now()).toISOString().slice(0, 10),
+			field: field === 'ftp' ? 'ftp' : 'weightKg',
+			value
+		});
 	}
 
 	/** Preview an event's plan: a read-only assessment and the weeks it would save. */
@@ -459,7 +478,7 @@
 	 * The change setup is open; it closes once a replacement plan is saved. The earlier plan
 	 * and its history stay saved; the coach always shows the newest plan.
 	 */
-	let changing = false;
+	let changing = askedRoute !== null;
 	/** The road on the page. */
 	let road: CoachRoad | undefined;
 
@@ -498,6 +517,18 @@
 
 <h1 class="visually-hidden">Coach</h1>
 
+{#snippet routes({
+	chosen,
+	busy,
+	pick
+}: {
+	chosen: string | null;
+	busy: boolean;
+	pick: (id: string) => void;
+})}
+	<RoutePicker {chosen} disabled={busy} onpick={pick} />
+{/snippet}
+
 {#if state === 'loading'}
 	<p role="status" aria-live="polite">Loading…</p>
 {:else if state === 'error'}
@@ -519,6 +550,10 @@
 				{createGoal}
 				{previewGoal}
 				{goalTemplates}
+				{estimateRoute}
+				{saveRider}
+				{routes}
+				route={askedRoute}
 				{history}
 				suggested={suggestedDays}
 			/>
@@ -529,7 +564,13 @@
 {:else if overview && changing}
 	<section class="changing" aria-labelledby="changing-heading">
 		<h2 id="changing-heading" class="visually-hidden">Change goal or days</h2>
-		<button class="row back" onclick={() => (changing = false)}>
+		<button
+			class="row back"
+			onclick={() => {
+				changing = false;
+				askedRoute = null;
+			}}
+		>
 			<CoachIcon name="back" size={20} />
 			<b>Back</b>
 		</button>
@@ -540,6 +581,10 @@
 				{createGoal}
 				{previewGoal}
 				{goalTemplates}
+				{estimateRoute}
+				{saveRider}
+				{routes}
+				route={askedRoute}
 				{history}
 				current={overview.plan}
 			/>

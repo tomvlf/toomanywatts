@@ -25,10 +25,8 @@ import {
 	type GoalPlanPreview,
 	type GoalPlanRunner
 } from '../contexts/coaching/application/use-cases/GoalPlan';
-import {
-	GOAL_TEMPLATES,
-	getGoalTemplate
-} from '../contexts/coaching/domain/services/goal-templates';
+import { GOAL_TEMPLATES } from '../contexts/coaching/domain/services/goal-templates';
+import { goalTemplateFor } from '../contexts/coaching/domain/services/route-goal';
 
 /** The goal-based use cases and form-level commands, bound to real ports. */
 export type GoalCoaching = Readonly<{
@@ -47,7 +45,8 @@ export type GoalCoaching = Readonly<{
  * catalog comes from the Workouts goal-catalog ACL. The athlete
  * chooses a template explicitly by id; an unknown id fails with
  * `goal-template-unavailable`, never invented constants, and the goal's
- * sport always comes from the chosen template.
+ * sport always comes from the chosen template. A road of the athlete's own
+ * brings its numbers along instead.
  */
 export function composeGoalCoaching(deps: {
 	/** Reads what the athlete did before. */
@@ -86,7 +85,10 @@ export function composeGoalCoaching(deps: {
 		templates: GOAL_TEMPLATES,
 		/** Shows what a goal plan would look like; nothing is saved. */
 		async previewGoal(input) {
-			const matched = getGoalTemplate(input.templateId);
+			const matched = goalTemplateFor({
+				goalTemplateId: input.templateId,
+				goalRoute: input.route
+			});
 			if (!matched.ok) return matched;
 			return preview({
 				goal: { ...input.goal, sport: matched.value.sport },
@@ -99,7 +101,10 @@ export function composeGoalCoaching(deps: {
 		},
 		/** Makes a goal plan and saves it. */
 		async createGoal(input) {
-			const matched = getGoalTemplate(input.templateId);
+			const matched = goalTemplateFor({
+				goalTemplateId: input.templateId,
+				goalRoute: input.route
+			});
 			if (!matched.ok) return matched;
 			return generate({
 				id: deps.newId(),
@@ -110,6 +115,7 @@ export function composeGoalCoaching(deps: {
 				timeZone: input.timeZone,
 				days: input.days,
 				template: matched.value,
+				...(input.route ? { route: input.route } : {}),
 				replaces: input.replaces,
 				source: input.source
 			});

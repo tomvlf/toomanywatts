@@ -4,7 +4,7 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import type { GeneratePlanInput, Plan, PlanGeneratedAuditEntry } from '../../domain/model';
 import type { GoalHistoryEntry, GoalWorkoutReference } from '../../domain/goal-ports';
-import type { GoalRequirements } from '../../domain/goal-model';
+import type { GoalRequirements, GoalRoute } from '../../domain/goal-model';
 import { MemoryPlanRepository, memoryWorkoutCatalog } from '../../domain/memory';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
@@ -48,7 +48,7 @@ const workouts: readonly GoalWorkoutReference[] = [
 	{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15 }
 ];
 
-async function seedGoalPlan(repo: MemoryPlanRepository) {
+async function seedGoalPlan(repo: MemoryPlanRepository, route?: GoalRoute) {
 	const generate = GenerateGoalPlan({
 		history: new MemoryGoalHistoryReader(history(180)),
 		catalog: new MemoryGoalWorkoutCatalog(workouts),
@@ -64,7 +64,8 @@ async function seedGoalPlan(repo: MemoryPlanRepository) {
 		goalDate: '2027-01-18',
 		timeZone: UTC,
 		days,
-		template: GRAN_FONDO_TEMPLATE
+		template: GRAN_FONDO_TEMPLATE,
+		...(route && { route })
 	});
 	if (!created.ok) throw Error(created.error);
 	const saved = await repo.get('plan-1');
@@ -83,6 +84,30 @@ function adaptDeps(repo: MemoryPlanRepository, bus: EventBus, weeklyMinutes: num
 }
 
 describe('AdaptGoalPlan', () => {
+	it("keeps planning for the athlete's own road, also when the route is long gone", async () => {
+		const repo = new MemoryPlanRepository();
+		const required = { weeklyMinutes: 600, longestSessionMinutes: 260, intensityMinutes: 120 };
+		// Nothing here can read a route: the plan has to do with its own frozen copy.
+		const plan = await seedGoalPlan(repo, {
+			routeId: 'removed',
+			name: 'Round the lake',
+			lengthM: 120_000,
+			climbedM: 1500,
+			estimatedMinutes: 380,
+			required
+		});
+		const result = await adaptDeps(
+			repo,
+			new EventBus(),
+			60
+		)({ planId: plan.id }, { id: 'adapt-route', explanation: 'A ride was saved.' });
+		expect(result).toMatchObject({ ok: true, value: { planRevision: plan.revision + 1 } });
+		const saved = await repo.get(plan.id);
+		if (!saved.ok || !saved.value) throw Error('plan missing');
+		expect(saved.value.goalRoute).toEqual(plan.goalRoute);
+		expect(saved.value.goalAssessment?.required).toMatchObject(required);
+	});
+
 	it('replans future weeks from updated history and preserves past sessions', async () => {
 		const repo = new MemoryPlanRepository();
 		const plan = await seedGoalPlan(repo);

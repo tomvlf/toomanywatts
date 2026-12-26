@@ -167,8 +167,8 @@ recalculation never race for a revision.
 
 ### Plan setup on the Coach page (`PlanSetup`)
 
-- Three answers and nothing else: a poster per goal (every template in
-  `GOAL_TEMPLATES`, plus "Get fitter" without an event), its day, and the weekdays you
+- Three answers and nothing else: a poster per goal ("Your route" first, every template in
+  `GOAL_TEMPLATES`, and "Get fitter" without an event last), its day, and the weekdays you
   can train. The first plan and "Change goal or days" use the same setup; a change
   starts from the saved plan and begins tomorrow, so today's session stays as it was.
 - The goal picks the planner, so there is no question about planning modes. An event is
@@ -547,6 +547,21 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   policy labels taper: each session is 55% of its normal length, at most one is hard and
   none in the last two days, and the last one is short and easy. Its roles follow from the
   plan's start, goal and weekdays alone.
+
+### Implemented use case: EstimateRoute
+
+- Makes a road of the athlete's own a goal (rule `goal-route`, `domain/services/route-goal.ts`): the time it
+  takes this rider, corrected with their own last long rides, and the training read between the approved goals.
+  It saves nothing. Without an FTP or a weight it makes no estimate and says which one is missing; the setup
+  then asks for it.
+- `GoalRouteReader` (`infrastructure/acl/goal-route-reader.ts`) reads the road from Outdoor, the athlete and
+  their past rides from Analysis, and the bike from Riding. It hands over heights and distances, never places.
+  At most 20 past rides are opened, one at a time, and each ride's answer is kept while the app is open.
+- The answer goes into the plan as `goalRoute`, a frozen copy: renaming or removing the route, or a new FTP,
+  changes nothing about a saved plan. `goalTemplateFor` gives the numbers of that copy, or of the chosen
+  template, to preview, generation and `AdaptGoalPlan`. "Change goal or days" estimates again and keeps the
+  frozen copy when the route is gone.
+- `gpx-route` is not in `GOAL_TEMPLATES`, so the AI advisor cannot choose it.
 
 ### Implemented use case: AdaptGoalPlan
 

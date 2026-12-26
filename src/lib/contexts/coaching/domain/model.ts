@@ -11,6 +11,7 @@ import type {
 	GoalAssessment,
 	GoalAvailableDay,
 	GoalRequirements,
+	GoalRoute,
 	GuardrailWarning,
 	PlanningMode
 } from './goal-model';
@@ -262,6 +263,8 @@ export type Plan = Readonly<{
 	goalStart?: CapacityVector;
 	/** The template the goal-based plan was generated from; the change-goal form preselects it. */
 	goalTemplateId?: string;
+	/** The athlete's own road, on a plan made for one; its numbers replace those of a template. */
+	goalRoute?: GoalRoute;
 }>;
 
 /** A null session is an explained recommendation to do no planned work, not a lookup failure. */

@@ -451,7 +451,22 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 			confidence,
 			weeks: z.array(week),
 			workoutIds: z.array(text),
-			appliedRules: rules
+			appliedRules: rules,
+			// Only on plans made for a road of the athlete's own.
+			goalRoute: z.optional(
+				z.object({
+					routeId: text,
+					name: z.nullable(text),
+					lengthM: number,
+					climbedM: number,
+					estimatedMinutes: number,
+					required: z.object({
+						weeklyMinutes: number,
+						longestSessionMinutes: number,
+						intensityMinutes: number
+					})
+				})
+			)
 		})
 	],
 	// A track or route row carries exactly one geometry: the compact encoded segments

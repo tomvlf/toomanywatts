@@ -14,19 +14,20 @@ const paints = (shapes: readonly Shape[]) =>
 	shapes.flatMap((shape) => [shape.fill, shape.stroke].filter((name) => name !== undefined));
 
 describe('posterGoals', () => {
-	it('gives every approved template a poster of its own, and training without an event last', () => {
+	it('puts your own route first, then a poster for every approved template, and no event last', () => {
 		const goals = posterGoals(GOAL_TEMPLATES);
 		expect(goals.map((goal) => goal.id)).toEqual(ids);
+		expect(goals[0]).toMatchObject({ name: 'Your route', size: 'GPX', template: null });
 		expect(goals.at(-1)).toMatchObject({ name: 'Get fitter', template: null });
 		for (const template of GOAL_TEMPLATES) expect(posterFor(goals, template.id)).toBeDefined();
 	});
 
 	it('offers a faster aim on its event instead of a second poster', () => {
 		const goals = posterGoals(GOAL_TEMPLATES);
-		expect(goals[0]!.template?.id).toBe('gran-fondo');
-		expect(goals[0]!.faster?.id).toBe('gran-fondo-perform');
-		expect(posterFor(goals, 'gran-fondo-perform')).toBe(goals[0]);
-		expect(goals.slice(1).every((goal) => goal.faster === null)).toBe(true);
+		expect(goals[1]!.template?.id).toBe('gran-fondo');
+		expect(goals[1]!.faster?.id).toBe('gran-fondo-perform');
+		expect(posterFor(goals, 'gran-fondo-perform')).toBe(goals[1]);
+		expect(goals.toSpliced(1, 1).every((goal) => goal.faster === null)).toBe(true);
 	});
 
 	it('still shows a template that has no art yet, under its own name', () => {
@@ -35,13 +36,14 @@ describe('posterGoals', () => {
 		expect(goals).toHaveLength(ids.length + 1);
 		expect(goals.at(-2)).toMatchObject({ id: 'triathlon', name: 'Triathlon', size: '' });
 		// A faster aim whose event is gone stands on its own rather than disappearing.
-		expect(posterGoals([GOAL_TEMPLATES[1]!])[0]!.template?.id).toBe('gran-fondo-perform');
+		expect(posterGoals([GOAL_TEMPLATES[1]!])[1]!.template?.id).toBe('gran-fondo-perform');
 	});
 });
 
 it('gives a saved plan the art of its goal, and one without a known goal the art of its kind', () => {
 	const art = (plan: Parameters<typeof planArt>[1]) => planArt(GOAL_TEMPLATES, plan);
 	expect(art({ goalTemplateId: 'marathon', planningMode: 'goal-directed' })).toBe('marathon');
+	expect(art({ goalTemplateId: 'gpx-route', planningMode: 'goal-directed' })).toBe('gpx-route');
 	expect(art({ goalTemplateId: 'gone', planningMode: 'goal-directed' })).toBe('gran-fondo');
 	expect(art({ planningMode: 'legacy' })).toBe('fitness');
 	expect(art({})).toBe('fitness');

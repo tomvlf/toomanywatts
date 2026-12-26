@@ -537,7 +537,15 @@ it('round-trips a goal-directed plan with all optional goal fields through expor
 		timeZone: 'Europe/Paris',
 		goalRequirements: { sport: 'ride' },
 		goalDays: [{ weekday: 2, sport: 'ride' }, { weekday: 4 }],
-		goalTemplateId: 'gran-fondo',
+		goalTemplateId: 'gpx-route',
+		goalRoute: {
+			routeId: 'route-1',
+			name: null,
+			lengthM: 120_000,
+			climbedM: 1500,
+			estimatedMinutes: 385,
+			required: { weeklyMinutes: 608, longestSessionMinutes: 263, intensityMinutes: 122 }
+		},
 		goalAssessment: {
 			required: {
 				weeklyMinutes: 540,

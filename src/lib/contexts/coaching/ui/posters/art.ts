@@ -22,6 +22,19 @@ export const POSTER_BOX = { width: 390, height: 620 } as const;
 
 /** The portrait posters: one flat landscape per goal. */
 export const POSTER_ART: Readonly<Record<PosterId, readonly Shape[]>> = {
+	'gpx-route': [
+		path('M0 372 74 300 128 340 196 262 262 330 318 292 390 352V620H0z', 'route-far'),
+		path('M0 436C70 392 120 430 190 388S318 400 390 362V620H0z', 'route-ground-1'),
+		path('M0 506C90 462 180 508 262 470S350 462 390 470V620H0z', 'route-ground-2'),
+		path('M0 566C90 532 200 556 390 526V620H0z', 'route-ground-3'),
+		{
+			d: 'M60 620C150 588 306 582 270 540S128 512 176 470 268 440 236 396',
+			stroke: 'route-road',
+			width: 9
+		},
+		rect(233, 336, 5, 62, 'route-ground-3'),
+		path('M238 336h40l-10 13 10 13h-40z', 'route-flag')
+	],
 	'gran-fondo': [
 		circle(282, 262, 62, 'fondo-sun'),
 		path('M0 350C60 300 110 330 170 296S300 250 390 318V620H0z', 'fondo-hill-1'),

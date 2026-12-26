@@ -121,6 +121,29 @@ export type GoalTemplate = Readonly<{
 	required: CapacityVector;
 }>;
 
+/**
+ * A road of the athlete's own as the goal of a plan, frozen on the day it was chosen: renaming or
+ * removing the route later changes nothing about the plan. It holds no place on the map.
+ */
+export type GoalRoute = Readonly<{
+	/** The saved route it came from. */
+	routeId: ID;
+	/** The name of the route on that day; null when it had none. */
+	name: string | null;
+	/** Its length, in metres. */
+	lengthM: number;
+	/** The metres it climbs. */
+	climbedM: number;
+	/** How long it should take this athlete, in minutes without stops. */
+	estimatedMinutes: number;
+	/** What to train for: minutes a week, the longest ride and hard minutes a week. */
+	required: Readonly<{
+		weeklyMinutes: number;
+		longestSessionMinutes: number;
+		intensityMinutes: number;
+	}>;
+}>;
+
 /** Input for generating a goal-based plan. Weekdays only, no minutes. */
 export type GenerateGoalPlanInput = Readonly<{
 	/** The unique name of the new plan. */
@@ -137,6 +160,8 @@ export type GenerateGoalPlanInput = Readonly<{
 	timeZone: string;
 	/** The days the athlete can train. */
 	days: readonly GoalAvailableDay[];
+	/** The athlete's own road, when that is the goal. */
+	route?: GoalRoute;
 	/** The plan this one replaces after a mode switch; the old plan stays saved. */
 	replaces?: ID;
 	/** AI-authored plans record who asked; absent on the athlete's own form. */

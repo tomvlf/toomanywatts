@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-import { ok, type Result } from '$lib/shared-kernel/types';
+import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
+import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type {
 	GoalHistoryEntry,
 	GoalHistoryReader,
+	GoalRoad,
+	GoalRouteReader,
 	GoalWorkoutCatalog,
-	GoalWorkoutReference
+	GoalWorkoutReference,
+	PastLongRide
 } from './goal-ports';
 
 /**
@@ -47,5 +51,46 @@ export class MemoryGoalWorkoutCatalog implements GoalWorkoutCatalog {
 	/** Read the workouts. */
 	async list(): Promise<Result<readonly GoalWorkoutReference[]>> {
 		return ok(structuredClone(this.workouts));
+	}
+}
+
+/** In-memory fake for the routes and past rides behind a route goal. */
+export class MemoryGoalRouteReader implements GoalRouteReader {
+	/** How often the road of a past ride was read, for a test to check. */
+	reads = 0;
+
+	constructor(
+		/** What the fake holds; a test may change it afterwards. */
+		readonly stored: {
+			/** The saved routes, by id. */
+			roads: Readonly<Record<ID, GoalRoad>>;
+			/** The athlete today. */
+			rider: Readonly<{ ftpWatts: number | null; riderKg: number | null; bikeKg: number }>;
+			/** Past rides, newest first; one without points has no measured heights. */
+			rides: readonly (PastLongRide & Readonly<{ points?: readonly ProfilePoint[] }>)[];
+		}
+	) {}
+
+	/** The road of a saved route. */
+	async road(routeId: ID): Promise<Result<GoalRoad>> {
+		const road = this.stored.roads[routeId];
+		return road ? ok(road) : err('This route is no longer stored.');
+	}
+
+	/** The athlete today. */
+	async rider() {
+		return ok(this.stored.rider);
+	}
+
+	/** The long rides of the past. */
+	async longRides(leastMinutes: number): Promise<Result<readonly PastLongRide[]>> {
+		return ok(this.stored.rides.filter((ride) => ride.movingMinutes >= leastMinutes));
+	}
+
+	/** The road of one past ride. */
+	async ridden(activityId: ID): Promise<Result<readonly ProfilePoint[]>> {
+		this.reads++;
+		const points = this.stored.rides.find((ride) => ride.id === activityId)?.points;
+		return points ? ok(points) : err('This activity has no measured elevation to ride.');
 	}
 }

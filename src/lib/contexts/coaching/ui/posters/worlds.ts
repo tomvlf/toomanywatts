@@ -115,6 +115,24 @@ const parasol = (x: number, y: number, u: number, fill: Paint): Shape[] =>
 
 /** The landscape of each goal. */
 export const WORLDS: Readonly<Record<PosterId, World>> = {
+	'gpx-route': {
+		finish: 'flag',
+		flag: 'route-flag',
+		pole: 'route-ground-3',
+		road: 'route-road',
+		back: (v) => [
+			...row(v.w / (130 * v.u) + 1, (i) =>
+				summit(
+					(i * 130 + 40) * v.u,
+					v.far - (16 + mix(i, 37) * 62) * v.u,
+					(110 + mix(i) * 36) * v.u,
+					v.far + 120 * v.u,
+					'route-far'
+				)
+			),
+			hill(v, v.far + 78 * v.u, 46, 100, 2.4, 'route-rest')
+		]
+	},
 	'gran-fondo': {
 		finish: 'flag',
 		flag: 'fondo-flag',

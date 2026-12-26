@@ -104,4 +104,25 @@ describe('composeGoalCoaching', () => {
 		if (!latest.ok) throw new Error('latest read failed');
 		expect(latest.value).toBeNull();
 	});
+
+	it("plans for the athlete's own road and freezes its numbers in the plan", async () => {
+		const { plans, goalCoaching } = compose();
+		const route = {
+			routeId: 'lake',
+			name: 'Round the lake',
+			lengthM: 120_000,
+			climbedM: 1500,
+			estimatedMinutes: 385,
+			required: { weeklyMinutes: 608, longestSessionMinutes: 263, intensityMinutes: 122 }
+		};
+		const input: GoalPlanFormInput = { ...formInput, templateId: 'gpx-route', route };
+		const previewed = await goalCoaching.previewGoal(input);
+		if (!previewed.ok) throw new Error(previewed.error);
+		expect(previewed.value.assessment.required.weeklyMinutes).toBe(608);
+		expect(await goalCoaching.createGoal(input)).toEqual({ ok: true, value: 'plan-1' });
+		const saved = await plans.get('plan-1');
+		if (!saved.ok || !saved.value) throw new Error('plan was not saved');
+		expect(saved.value).toMatchObject({ goalTemplateId: 'gpx-route', goalRoute: route });
+		expect(saved.value.goalAssessment?.assumptions.map(({ id }) => id)).toContain('goal-route');
+	});
 });
