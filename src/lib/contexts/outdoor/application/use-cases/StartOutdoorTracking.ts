@@ -67,23 +67,13 @@ export const StartOutdoorTracking =
 		const sport = getSport(sportId(input.sport), input.registry);
 		if (!sport.ok) return sport;
 		if (!sport.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
-		const baseRecorder = RecordTrackPoint({
+		const recorder = RecordTrackPoint({
 			processor: deps.processor,
 			sport: sport.value.id,
 			...(input.registry && { registry: input.registry }),
-			...(input.batchSize && { batchSize: input.batchSize })
+			...(input.batchSize && { batchSize: input.batchSize }),
+			...(input.onBatch && { onBatch: input.onBatch })
 		});
-		// A flush from pause or save must deliver its points too, or the last buffered
-		// fixes of the session would never reach a cockpit's sample buffer.
-		const recorder: typeof baseRecorder = {
-			...baseRecorder,
-			/** Hands over the gathered points and passes them on to be saved. */
-			async flush() {
-				const batch = await baseRecorder.flush();
-				if (batch.ok && batch.value) input.onBatch?.(batch.value.points);
-				return batch;
-			}
-		};
 		/** Tells the screen the newest state. */
 		const publish = () => input.onChange?.(recorder.live());
 		/** Whether any fix arrived; after one, a refusal no longer ends the session. */
@@ -113,7 +103,6 @@ export const StartOutdoorTracking =
 				located = true;
 				void recorder.record(input.transform?.(fix.value) ?? fix.value).then((batch) => {
 					if (!batch.ok) input.onError?.(batch.error);
-					else if (batch.value) input.onBatch?.(batch.value.points);
 					publish();
 				});
 			},
