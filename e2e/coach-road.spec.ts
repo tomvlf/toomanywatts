@@ -594,6 +594,17 @@ test.describe('reduced motion', () => {
 		await expect(backPill(page)).toBeHidden();
 	});
 
+	test('a road that gets taller or shorter keeps its week', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 640 });
+		await seed(page);
+		await expectAtToday(page);
+		for (const height of [844, 640]) {
+			await page.setViewportSize({ width: 390, height });
+			await page.waitForTimeout(300);
+			await expectAtToday(page);
+		}
+	});
+
 	test('the page works: arrows move the road and the pill returns', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await seed(page);

@@ -871,7 +871,8 @@ main.bleed > .lib {
 	*::after {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
-		transition-duration: 0.01ms !important;
+		/* Not 0.01ms: that still delays a size set by code until after it is read. */
+		transition-duration: 0s !important;
 		scroll-behavior: auto !important;
 	}
 }
