@@ -19,4 +19,4 @@ Check by hand, because no test can:
   [Intervals.icu](https://www.intervals.icu/). Zwift's page shows its price only to a browser with a
   region, so that one comes from press reports.
 - The counts: 2,407 climbs (`static/climbs/manifest.json`), 19 runs and over 3,400 rides without
-  copies (`static/workouts/index.json.gz`). `tests/agentic/welcome.test.ts` fails when they are off.
+  copies (`static/workouts/index.json.gz`). `e2e-pwa/welcome.spec.ts` fails when they are off.

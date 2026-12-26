@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { gunzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 /** Nothing stored: somebody who was never here. */
@@ -65,4 +66,26 @@ test('the welcome page works with the keyboard only and at 360 px', async ({ pag
 	await expect(question).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(page.getByText('ANT+ does not work.')).toBeVisible();
+});
+
+test('the welcome page counts what the app holds', async ({ page, request }) => {
+	await page.goto('/welcome');
+	const climbs = (await (await request.get('/climbs/manifest.json')).json()) as {
+		count: number;
+		packs: unknown[];
+	};
+	expect(climbs.packs).toHaveLength(9);
+	await expect(page.locator('.climbs')).toContainText(
+		`${climbs.count.toLocaleString('en-US')} named climbs in nine countries`
+	);
+	const packed = await (await request.get('/workouts/index.json.gz')).body();
+	// A server may unpack it on the way.
+	const text = (packed[0] === 0x1f ? gunzipSync(packed) : packed).toString();
+	const workouts = JSON.parse(text) as { sport: string; outline: string }[];
+	const different = (sport: string) =>
+		new Set(workouts.filter((row) => row.sport === sport).map((row) => row.outline)).size;
+	expect(different('ride') + different('run')).toBeGreaterThan(3400);
+	await expect(page.locator('.lacks')).toContainText(
+		`Many running workouts: there are ${different('run')}`
+	);
 });
