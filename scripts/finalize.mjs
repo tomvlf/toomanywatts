@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { BUNDLED_PACKAGES } from './bundled-packages.mjs';
@@ -106,6 +106,11 @@ for (const [entry, page] of [
 	worker = worker.replace(listed, `$1${revision.slice(0, 32)}`);
 }
 writeFileSync(workerPath, worker);
+
+// On an error page Kit asks this file whether a newer version is out, and then loads the address
+// again. The service worker answers with the installed version until the rider applies the update,
+// so an address that version does not know would reload for ever. Updates go by the worker alone.
+rmSync('build/_app/version.json');
 
 const bytes = readdirSync('build', { recursive: true })
 	.filter((file) => file.endsWith('.js'))
