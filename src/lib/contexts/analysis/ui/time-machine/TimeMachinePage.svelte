@@ -440,8 +440,9 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
-		/* A share of the height between the page switch and the tab bar, at least 26.875rem. */
-		height: max(26.875rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
+		/* A share of the height between the page switch and the tab bar, at least 26.875rem;
+		   it grows when the numbers need more rows. */
+		min-height: max(26.875rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
 	}
 	.says {
 		position: relative;
@@ -605,7 +606,6 @@
 			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
 		}
 		.art {
-			height: auto;
 			min-height: 430px;
 		}
 		.panel {
@@ -666,7 +666,7 @@
 	/* Low landscape phones: the picture keeps its minimum height and the page scrolls. */
 	@media (max-height: 480px) {
 		.art {
-			height: 430px;
+			min-height: 430px;
 		}
 		.says h1 {
 			font-size: 2rem;

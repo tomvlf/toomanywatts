@@ -35,6 +35,9 @@ export interface GpxImportInput {
 	segments: readonly (readonly GpxImportPoint[])[];
 }
 
+/** A strap without skin contact writes 0; no heart beats at 0, so nothing was measured. */
+const heartRate = (value: number | null | undefined) => value || null;
+
 /** The 20-minute best of the samples, by the same rules as the analysis power curve. */
 const twentyMinutes = (samples: readonly ImportedSample[]) =>
 	bestMeanPower(everySecond(samples.map(({ at, power }) => ({ at, value: power }))), 1200);
@@ -57,7 +60,7 @@ function importedFromSamples(
 			power: sample.power,
 			speedMps: sample.speed,
 			grade: null,
-			hr: sample.hr,
+			hr: heartRate(sample.hr),
 			cadence: sample.cadence
 		});
 		if (sample.lat === null || sample.lng === null) {
@@ -159,7 +162,7 @@ export function importedFromGpx(
 					power: reading(point.power),
 					speedMps: null,
 					grade: null,
-					hr: reading(point.hr),
+					hr: heartRate(point.hr),
 					cadence: reading(point.cadence)
 				};
 				measured ||= sample.power !== null || sample.hr !== null || sample.cadence !== null;

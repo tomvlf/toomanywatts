@@ -55,11 +55,20 @@ for (const [name, width, height] of [
 		await expect(page.getByText('7 of 7 numbers better')).toBeVisible();
 		await expect(page.getByRole('row', { name: /FTP/ })).toHaveText(/255, better\s*FTP\s*232/);
 		await expect(page.getByRole('tabpanel').getByRole('row')).toHaveCount(8);
+		// The picture has room for the last row too.
+		const bottom = (selector: string) =>
+			page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom);
+		expect(await bottom('#time-stage .pull li:last-child b')).toBeLessThanOrEqual(
+			await bottom('#time-stage')
+		);
 
 		await tab(page, 'Climbs').click();
 		await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? faster/);
 		await expect(page.getByText('21 km, 1569 m up, estimate')).toBeVisible();
-		await page.locator('.spots').getByRole('button', { name: /Mur de Huy/ }).click();
+		await page
+			.locator('.spots')
+			.getByRole('button', { name: /Mur de Huy/ })
+			.click();
 		await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)|As fast/);
 
 		await tab(page, 'How long').click();
@@ -138,7 +147,10 @@ test('a run starts on its first known day, with races instead of climbs', async 
 	await expect(tab(page, 'Races')).toHaveAttribute('aria-selected', 'true');
 	await expect(day(page)).toHaveAttribute('aria-valuetext', '1 March 2026');
 	await expect(quick(page, 'Year ago')).toBeDisabled();
-	await page.locator('.spots').getByRole('button', { name: /Marathon/ }).click();
+	await page
+		.locator('.spots')
+		.getByRole('button', { name: /Marathon/ })
+		.click();
 	await expect(big(page)).toHaveText(/\d+:\d\d(:\d\d)? (faster|slower)/);
 	// Before that day there is no other runner, and nothing is made up.
 	await day(page).press('Home');
@@ -208,7 +220,10 @@ test('the race runs once, and not at all with reduced motion', async ({ page }) 
 	expect(await badge.getAttribute('transform')).toBe(settled);
 
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.locator('.spots').getByRole('button', { name: /40 km flat/ }).click();
+	await page
+		.locator('.spots')
+		.getByRole('button', { name: /40 km flat/ })
+		.click();
 	const still = await badge.getAttribute('transform');
 	await page.waitForTimeout(300);
 	expect(await badge.getAttribute('transform')).toBe(still);
