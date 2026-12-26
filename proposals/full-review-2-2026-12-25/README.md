@@ -104,16 +104,25 @@ parts are built: Coach "Your week" and pulling down to close, and Climbs "Want t
 | 51 ✔ | medium             | `outdoor/domain/services/imported.ts`                                                                                                                              | The same as 12 for imported files: a strap that lost contact writes 0, which counted as a heart rate, so average and heart-rate load came out too low                                                                                                                                                                                                                                                                                                          | proven (test)                                                                                          | 0 becomes "not measured" for new imports; stored activities stay as they are                                                                                                                                                                      |
 | 52 ✔ | medium             | `analysis/ui/time-machine/NumbersView.svelte`, `TimeMachinePage.svelte`                                                                                            | On a phone the Numbers picture cuts off every row after the sixth, so the "5 min" row was never visible while the words above count it ("7 of 7")                                                                                                                                                                                                                                                                                                              | proven (browser test at 390 and 360 px)                                                                | The picture grows with its rows; about 40 px taller with seven rows                                                                                                                                                                               |
 
-### Smaller leads, seen in the code only and not worked out
+### Smaller leads
 
-- Holding or pausing a ride can return while a batch of samples is still being written.
-- One impossible value refuses a whole FIT file, and a GPX file with a part of one point is refused as well.
-- When the phone's clock jumps back during an outdoor ride, positions are dropped until it catches up.
-- Runs imported as GPX have no pace load. French and Italian Strava names are only partly recognised.
-- `ConnectDevice` can throw when saving the device fails.
-- Checking for old map tiles walks through the whole tile cache for every tile stored.
-- `/climbs/…` and the goal warnings on the Coach page still carry explanatory text.
-- The twelve month names on the Time machine nearly touch on a desktop.
+Worked out and fixed on 2026-12-26, on branch `platform/review-small-fixes`. Each bug had a test that failed first.
+
+- Pausing, holding or finishing an outdoor ride now waits for the GPS point that is still being worked out.
+- FIT and TCX: a reading that cannot be real counts as not measured; before, the whole file was refused.
+  GPX: a piece of a single point is left out. Wrong or unordered times still refuse the file.
+- When the phone sets its clock back during a ride, time carries on. It was worse than noted: the whole
+  recording stopped until the clock caught up, indoors as well.
+- Runs imported as GPX or TCX get their speed from the path, so pace and load can be worked out. Only new
+  imports: runs that are already stored stay as they are. Rides keep no speed, as before.
+- Strava: the English, French and Italian names of rides and runs on Strava's help page about sport types
+  are known. Nobody publishes the names that the export itself uses, so other spellings may still be
+  missing; the activity file then decides.
+- `ConnectDevice`: a device that cannot be saved stays connected, with a note in the device list.
+- Old map tiles are cleared once every 50 stored tiles, so up to 49 more than 1,000 can be kept for a while.
+- The page of a climb and the goal warnings no longer carry explanatory text.
+- The twelve month names on the Time machine are a size smaller on a desktop, 5 px or more apart.
+- Finding 48, the open part: the week's day buttons are read out as "Thursday 4 February".
 - Left as they are, because joining them would not make the code simpler: two sport icon sets (different
   drawings), the best-window loops, and the two worker wrappers for making a plan.
 
