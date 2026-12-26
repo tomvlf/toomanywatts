@@ -14,6 +14,7 @@ const isOn = (read: Result<boolean>) => read.ok && read.value;
  * page, so a discarded ride returns to the same choices.
  */
 export class StartChoices {
+	/** The threshold as typed: watts, or a pace. */
 	threshold = $state('');
 	/** The simulator instead of real sensors; a planned session cannot be simulated. */
 	simulate = $state(false);
@@ -23,19 +24,26 @@ export class StartChoices {
 	prefilled = $state(false);
 	/** The stored routes and own climbs on offer, and the choice: '' rides free, else `kind:id`. */
 	courses = $state.raw<CourseOption[]>([]);
+	/** Why the roads could not be read, in words. */
 	coursesError = $state('');
+	/** The chosen road; empty for a free ride. */
 	courseChoice = $state('');
+	/** Whether to ride with virtual gears. */
 	shiftingOn = $state(false);
 	/** Shown only when shifting is on and no body weight was ever entered. */
 	weightNeeded = $state(false);
+	/** The body weight as typed, in kilograms. */
 	bodyWeight = $state('');
 	/** Countdown beeps are opt-in; the page creates the sound from the Start tap so it may play. */
 	beep = $state(isOn(countdownBeep()()));
 	/** A lit screen costs battery, so the wake lock is opt-in and remembered on this device. */
 	keepAwake = $state(isOn(keepScreenOn()()));
 
+	/** The ride. */
 	#session: RideSession;
+	/** The sport the fields were filled for. */
 	#sport = '';
+	/** Whether the roads were read before. */
 	#coursesRead = false;
 
 	constructor(session: RideSession) {

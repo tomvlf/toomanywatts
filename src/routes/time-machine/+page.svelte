@@ -11,7 +11,9 @@
 
 	/** It starts on the sport chosen last, if this app knows it. */
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
+	/** The last year; null while it is read. */
 	let result = $state.raw<Result<TimeMachine> | null>(null);
+	/** The number of the newest reading; older answers are ignored. */
 	let ticket = 0;
 	/** Read a year of summaries; what shows now stays until the new year is in. */
 	async function load() {

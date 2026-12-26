@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells which part of the app a task belongs to. It compares the words of the task with the words
+ * that each part listed.
+ */
+
 import { readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+/** The folder with the list of words of each part. */
 const root = '.github/agents/routes';
+/** The parts with their words. */
 export const routes = Object.fromEntries(
 	readdirSync(root)
 		.filter((file) => file.endsWith('.json'))

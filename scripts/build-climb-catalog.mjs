@@ -8,10 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'fflate';
 import { loadLib } from './lib/load-ts.mjs';
 
+/** The full path of a file in this project. */
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+/** The folder with the known climbs. */
 const DATA = root('src/lib/contexts/analysis/data/climbs');
+/** The folder the app downloads them from. */
 const OUT = root('static/climbs');
+/** Checks the climbs, and finds the part of the map they cover. */
 const { parseClimbCatalogEntries, catalogBBox } = await loadLib('formats/climb-catalog.ts');
+/** Makes the small files for the climbs page. */
 const { encodeClimbGround, encodeClimbMap, splitSide, thinRoad } =
 	await loadLib('formats/climb-map.ts');
 /** How far a drawn road may lie from the real one, in metres. */
@@ -19,10 +24,15 @@ const ROAD_TOLERANCE_M = 20;
 /** The most the climbs page may fetch for its climbs. */
 const MAP_LIMIT_BYTES = 500 * 1024;
 
+/** One file for each country. */
 const files = (await readdir(DATA)).filter((name) => /^[a-z]{2}\.json$/.test(name)).sort();
+/** What was made for each country. */
 const packs = [];
+/** The climbs of all countries. */
 const everyClimb = [];
+/** How many climbs there are. */
 let count = 0;
+/** A short code that changes when a climb changes. */
 const hash = createHash('sha256');
 
 await rm(OUT, { recursive: true, force: true });
@@ -71,8 +81,10 @@ for (const file of files) {
 
 /** Heights by climb ID, sampled once by scripts/sample-climb-heights.mjs. */
 const heights = JSON.parse(await readFile(join(DATA, '../climb-heights.json'), 'utf8'));
+/** Land, rivers and towns. */
 const ground = JSON.parse(await readFile(join(DATA, '../ground.json'), 'utf8'));
 
+/** What the climbs page needs to know of one climb. */
 function mapClimb(entry) {
 	const split = entry.variant ? { name: entry.name, side: entry.variant } : splitSide(entry.name);
 	const profile = heights[entry.id] ?? null;
@@ -100,13 +112,16 @@ async function writeHashed(name, value) {
 	await writeFile(join(OUT, file), bytes);
 	return { file, bytes, digest };
 }
+/** The file with all climbs for the map. */
 const map = await writeHashed('map', encodeClimbMap(everyClimb.map(mapClimb)));
 if (map.bytes.length > MAP_LIMIT_BYTES) {
 	console.error(`climb catalog: the map is ${map.bytes.length} bytes, over its limit`);
 	process.exit(1);
 }
+/** The file with land, rivers and towns. */
 const land = await writeHashed('ground', encodeClimbGround(ground));
 
+/** The list of all files, which the app reads first. */
 const manifest = {
 	format: 1,
 	version: hash.digest('hex').slice(0, 16),
@@ -116,6 +131,7 @@ const manifest = {
 	packs
 };
 await writeFile(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, '\t')}\n`);
+/** The size of all files together, in bytes. */
 const total = packs.reduce((sum, pack) => sum + pack.bytes, 0);
 console.log(
 	`climb catalog: ${count} climbs in ${packs.length} packs, ${(total / 1024).toFixed(1)} KiB gzip; map ${(map.bytes.length / 1024).toFixed(1)} KiB, ground ${(land.bytes.length / 1024).toFixed(1)} KiB`

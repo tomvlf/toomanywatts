@@ -48,6 +48,7 @@
 	});
 	/** The start screen's choices live with the page, so a discarded ride returns to them. */
 	const choices = new StartChoices(session);
+	/** Rides that were not saved, for example after the browser was closed. */
 	const unsaved = new UnsavedRides(session, openActivity);
 	onMount(() => unsaved.load());
 	// Back closes an open sheet first; only then does it ask about the ride.
@@ -62,8 +63,11 @@
 	});
 	onDestroy(() => setRideFocus(false));
 
+	/** The planned workout the rider came for. */
 	let link = $derived(page.state.plannedSession);
+	/** The workout the rider came for. */
 	let workoutLink = $derived(page.state.workoutId);
+	/** The chosen sport. */
 	let sport = $state(sportId(page.state.sport ?? selectedSport.id));
 	/**
 	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
@@ -75,9 +79,11 @@
 		if (page.state.sport) sport = sportId(page.state.sport);
 		if (page.state.sport || page.state.plannedSession) sportChosen = !!page.state.sport;
 	});
+	/** What the app knows about the chosen sport. */
 	let selected = $derived(getSport(sport));
 	/** The sport the ride on screen runs, once one has started; the radios' before that. */
 	let riding = $derived(getSport(session.sport || sport));
+	/** Whether this device can tell where it is. */
 	const gpsAvailable =
 		typeof navigator !== 'undefined' && isSecureContext && !!navigator.geolocation;
 	/** The ridden line the finish screen engraves, handed over from the riding screen. */
@@ -88,6 +94,7 @@
 	let refusal = $state<{ field: 'threshold' | 'course' | 'weight'; message: string } | null>(null);
 	/** The full map dialog, opened from an outside ride's Map button; Leaflet loads on first tap. */
 	let mapOpen = $state(false);
+	/** The large map on the page. */
 	let mapDialog = $state<HTMLDialogElement | null>(null);
 	$effect(() => {
 		if (!mapDialog) return;
@@ -99,6 +106,7 @@
 		void session.live.fixes;
 		return session.active && session.mode === 'outdoor' ? session.active.path() : [];
 	});
+	/** Where the rider is now; null when unknown. */
 	let mapPosition = $derived.by(() => {
 		void session.live.fixes;
 		return session.mode === 'outdoor' && session.active ? session.active.where() : null;
@@ -107,17 +115,20 @@
 	/** What the sheet's opener names: the connected sensors, the simulator, or none. */
 	let deviceRows = $state<ConnectionDto[]>([]);
 	onMount(() => {
+		/** Stops following the sensors. */
 		let stop = () => {};
 		void devices().then((app) => {
 			stop = app.status.subscribe((next) => (deviceRows = next));
 		});
 		return () => stop();
 	});
+	/** The names of the connected sensors. */
 	let connectedNames = $derived(
 		deviceRows
 			.filter((row) => row.state === 'connected')
 			.map((row) => row.device?.name ?? row.protocol)
 	);
+	/** The words on the button for the options. */
 	let optionsLabel = $derived(
 		choices.simulate
 			? 'Simulator'
@@ -136,8 +147,11 @@
 
 	/** The shelf on offer, loaded from the page's link, the radios and the sheet's choices. */
 	let shelf = $state.raw<ShelfState | null>(null);
+	/** True while the start screen is being read. */
 	let shelfLoading = $state(false);
+	/** Why the planned workout could not be read, in words. */
 	let planError = $state('');
+	/** The number of the newest reading; older answers are ignored. */
 	let loadGen = 0;
 	$effect(() => {
 		const descriptor = selected;
@@ -182,6 +196,7 @@
 			});
 	});
 
+	/** Checks that this is still the workout the coach advises for today. */
 	async function checkPlannedSession(link: NonNullable<App.PageState['plannedSession']>) {
 		const result = await (await application()).coachOverview();
 		if (!result.ok) return result;

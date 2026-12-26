@@ -16,8 +16,11 @@
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
 
+	/** The track; null while it is read. */
 	let track = $state.raw<Track | null>(null);
+	/** Why the track cannot be shown, in words. */
 	let missing = $state('');
+	/** True once the reader left the page. */
 	let disposed = false;
 
 	onMount(() => {
@@ -32,10 +35,12 @@
 		};
 	});
 
+	/** The points of the line on the map. */
 	let path = $derived.by(() => {
 		if (!track) return [];
 		return displayPath(track.segments.flatMap((segment) => segment.points));
 	});
+	/** Distance, climbing and time; null until the track is read. */
 	let totals = $derived(track ? readTrackTotals(track) : null);
 </script>
 

@@ -47,31 +47,45 @@
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
+	/** The plan with the coach's decision for today; null while it is read. */
 	let overview: CoachOverviewDto | null = null;
+	/** Goes up when the plan is replaced; older answers are then ignored. */
 	let overviewVersion = 0;
+	/** What was removed, in words. */
 	let resetMessage = '';
+	/** Why the plan could not be read, in words. */
 	let errorMessage = '';
+	/** Why the recorder could not be opened, in words. */
 	let launchError = '';
 	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
 	let inputs: { wellness: CheckIn | null; coverage: Coverage | null } | null = null;
+	/** Why the check-in could not be read, in words. */
 	let inputsError = '';
 	// Saved history feeds the setup's preview; generation re-reads it at submit.
 	let history: readonly PlanningEvidence[] | null = null;
+	/** Why earlier training could not be read, in words. */
 	let historyError = '';
 	// Undefined until read, so the first plan's setup starts from your usual days.
 	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
+	/** Why the usual training days could not be found, in words. */
 	let suggestionError = '';
 	// Form, heart rate and threshold estimates load beside the overview; a failure says so.
 	let signals: PlanSignals = NO_SIGNALS;
+	/** The coach's warnings about a goal plan. */
 	let goalWarnings: GoalWarningsDto | null = null;
+	/** True while those warnings are being worked out. */
 	let goalWarningsChecking = false;
+	/** Why the warnings could not be worked out, in words. */
 	let goalWarningsError = '';
+	/** The number of the newest question; older answers are ignored. */
 	let goalWarningsRequest = 0;
 	/** Owner-approved goal templates; the plan setup shows a poster for each. */
 	let goalTemplates: readonly GoalTemplate[] = [];
 	/** The day on the road with the activities behind it; read again for every overview. */
 	let day: CoachDay | null = null;
+	/** Why today could not be read, in words. */
 	let dayError = '';
+	/** The number of the newest reading; older answers are ignored. */
 	let dayRequest = 0;
 	/** Focus the road's heading once it exists after a save (the overview load is async). */
 	let focusRoad = false;
@@ -81,6 +95,7 @@
 	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
 	/** The sheet another page asked for, opened once the plan shows; goal plans have none. */
 	let asked = page.state.coachSheet;
+	/** Opens the sheet that another page asked for. */
 	function openAsked() {
 		if (asked && !goalDirected) {
 			coachSheet = 'plan';
@@ -92,6 +107,7 @@
 	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
 	$: if (overview && day) openAsked();
 	$: report = overview && !goalDirected ? roadReport(overview.plan, overview.audit) : null;
+	/** Reads form, heart rate and estimates. */
 	async function loadSignals(value: CoachOverviewDto | null) {
 		if (!value) return;
 		const read = await readSignals(await application(), value.plan);
@@ -124,6 +140,7 @@
 	$: void loadDay(overview);
 	// After a save, focus the road's heading once the road and its overview exist.
 	$: if (focusRoad && day && road) focusSavedRoad();
+	/** Gives the road the keyboard after a save. */
 	function focusSavedRoad() {
 		focusRoad = false;
 		road?.focusHeading();
@@ -149,6 +166,7 @@
 	// Opening a planned workout also stores a library copy, so it can be ridden offline later.
 	const readWorkout = plannedWorkoutReader();
 
+	/** Opens the recorder with a planned workout. */
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
 		try {
@@ -221,6 +239,7 @@
 		}
 	}
 
+	/** Works out the warnings again, because the athlete asked. */
 	const recheckGoalWarnings = () => {
 		// The explicit recheck button always appends a fresh audit; page visits
 		// de-duplicate on the plan revision and local day.
@@ -234,6 +253,7 @@
 		// One read at a time; a change during a read asks for one more, so the last read wins.
 		let reading = false;
 		let again = false;
+		/** Reads the plan; a change during the reading makes it read once more. */
 		const readOverview = async () => {
 			if (reading) {
 				again = true;
@@ -265,6 +285,7 @@
 			}
 		};
 		void readOverview();
+		/** Reads the check-in and since when everything was recorded. */
 		const readInputs = () =>
 			void application()
 				.then((app) => app.readAthleteInputs())
@@ -354,8 +375,10 @@
 			return err(error instanceof Error ? error.message : String(error));
 		}
 	}
+	/** Saves how the athlete feels. */
 	const saveWellness = (answers: WellnessAnswers) =>
 		saveInput((app) => app.checkInWellness(answers));
+	/** Saves since when every session is in the app. */
 	const saveCoverage = (since: string | null) =>
 		saveInput((app) => app.declareRecordingCoverage(since));
 
@@ -411,6 +434,7 @@
 		return created;
 	}
 
+	/** Removes the plan after the athlete typed the confirmation. */
 	async function resetPlan(confirmation: string): Promise<Result<number>> {
 		try {
 			const result = await (await application()).resetCoachingPlan(confirmation);
@@ -436,6 +460,7 @@
 	 * and its history stay saved; the coach always shows the newest plan.
 	 */
 	let changing = false;
+	/** The road on the page. */
 	let road: CoachRoad | undefined;
 
 	/**

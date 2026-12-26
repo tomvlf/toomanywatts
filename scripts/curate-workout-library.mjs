@@ -10,9 +10,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLib } from './lib/load-ts.mjs';
 
+/** The folder for the workouts. */
 const LIBRARY = fileURLToPath(
 	new URL('../src/lib/contexts/workouts/data/library/', import.meta.url)
 );
+/** The project the workouts come from. */
 const REPOSITORY = 'https://github.com/conmi-8/domestique';
 
 /** Folders follow the calibrated profile: domestique file names do not always match content. */
@@ -27,20 +29,28 @@ const CATEGORY = {
 	test: 'test'
 };
 
+/** The folder with a copy of that project. */
 const source = process.argv[2];
 if (!source) {
 	console.error('Usage: node scripts/curate-workout-library.mjs <domestique checkout>');
 	process.exit(2);
 }
+/** The exact version of that project. */
 const commit = execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], {
 	encoding: 'utf8'
 }).trim();
+/** Reads a workout file. */
 const { zwoToSwf } = await loadLib('formats/zwo-swf.ts');
+/** Finds out what kind of workout it is. */
 const { calibrate } = await loadLib('formats/workout-index.ts');
+/** The folder in that project with the workouts. */
 const directory = join(source, 'src/workouts');
 
+/** The files of each kind. */
 const files = Object.fromEntries(Object.values(CATEGORY).map((category) => [category, []]));
+/** The files that were left out, for each reason. */
 const skipped = {};
+/** Leaves a file out, and notes why. */
 const skip = (reason, name) => (skipped[reason] ??= []).push(name);
 for (const name of (await readdir(directory)).filter((file) => file.endsWith('.zwo')).sort()) {
 	const xml = await readFile(join(directory, name), 'utf8');

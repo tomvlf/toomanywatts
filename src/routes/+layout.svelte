@@ -25,6 +25,7 @@
 	import '@fontsource-variable/figtree';
 	import './base.css';
 	import './schemes.css';
+	/** The page that is open. */
 	let { children } = $props();
 	/** Apply the saved scheme before the first render; unreadable storage follows the device. */
 	function applySavedScheme() {
@@ -32,11 +33,13 @@
 		applyColorScheme(saved.ok ? saved.value.choice : 'system');
 	}
 	if (typeof document !== 'undefined') applySavedScheme();
+	/** Why the app cannot work offline, in words. */
 	let error = $state(''),
 		update = $state<() => void>(),
 		refusal = $state(''),
 		/** Another tab applied an update; this tab still runs the previous version. */
 		older = $state(false),
+		/** The browser's offer to install the app; empty when there is none. */
 		install = $state<Event & { prompt: () => Promise<void> }>(),
 		failures = $state<string[]>([]);
 	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
@@ -99,6 +102,7 @@
 	});
 	/** Where the page that Back returns to was scrolled; null on every other navigation. */
 	let returnTo: number | null = null;
+	/** Stops the scrolling that is still going on. */
 	let stopScroll: (() => void) | undefined;
 	beforeNavigate((navigation) => {
 		if (closeSheetOnBack(navigation)) return;

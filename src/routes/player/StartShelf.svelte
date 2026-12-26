@@ -29,21 +29,27 @@
 		onoptions,
 		above
 	}: {
+		/** The records to show. */
 		records: readonly ShelfRecord[];
+		/** True while a ride is being started; the buttons are then off. */
 		busy: boolean;
 		/** True while the shelf's records are still loading; shows a placeholder disc. */
 		loading?: boolean;
+		/** The chosen sport. */
 		sport: string;
 		/** The radios hide when a planned session was opened. */
 		showSport: boolean;
 		/** What is connected: "KICKR Core, Heart rate", "Simulator" or "No sensors". */
 		optionsLabel: string;
+		/** Starts a record. */
 		onplay: (record: ShelfRecord) => void;
+		/** Opens the sensors and options. */
 		onoptions: () => void;
 		/** Unsaved rides and messages, over the shelf. */
 		above?: Snippet;
 	} = $props();
 
+	/** The row of records on the page. */
 	let shelf = $state<HTMLDivElement | null>(null);
 	/** A new first record is what is up next: show it, wherever the shelf was scrolled. */
 	const first = $derived(records[0]?.id);

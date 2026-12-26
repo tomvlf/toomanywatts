@@ -5,14 +5,20 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The full path of a file in this project. */
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+/** The folder for the climbs. */
 const DATA = root('src/lib/contexts/analysis/data/climbs');
+/** The folder for files that were downloaded before. */
 const CACHE = root('.cache/cycletrip');
+/** The exact version of the list. */
 const COMMIT = '02251d7';
+/** The address of the list. */
 const BASE = `https://raw.githubusercontent.com/cycletrip/european-climbs-dataset/${COMMIT}/data`;
 await mkdir(DATA, { recursive: true });
 await mkdir(CACHE, { recursive: true });
 
+/** Reads a file, and downloads it only the first time. */
 async function fetchText(name) {
 	const cached = join(CACHE, name);
 	try {
@@ -27,6 +33,7 @@ async function fetchText(name) {
 	return text;
 }
 
+/** Reads a table that is stored as text with commas (CSV). */
 function csvRows(text) {
 	const rows = [];
 	let row = [];
@@ -59,6 +66,7 @@ function csvRows(text) {
 	return rows;
 }
 
+/** The distance between two places, in metres. */
 function haversineMetres(a, b) {
 	const rad = Math.PI / 180;
 	const dLat = (b.lat - a.lat) * rad;
@@ -66,6 +74,7 @@ function haversineMetres(a, b) {
 	return 6_371_000 * Math.sqrt(dLat * dLat + dLng * dLng);
 }
 
+/** Puts points along a road at equal distances, in metres. */
 function resampleLine(coordinates, spacingM = 200) {
 	if (!Array.isArray(coordinates) || coordinates.length < 2) return [];
 	const points = coordinates
@@ -95,10 +104,15 @@ function resampleLine(coordinates, spacingM = 200) {
 	return out;
 }
 
+/** The table with the climbs. */
 const csv = csvRows(await fetchText('climbs.csv'));
+/** The names of the columns. */
 const header = csv.shift();
+/** The place of each column. */
 const columns = Object.fromEntries(header.map((name, index) => [name, index]));
+/** The roads on the map. */
 const geojson = JSON.parse(await fetchText('sides.geojson'));
+/** The road of each side of a climb. */
 const bySide = new Map();
 for (const feature of geojson.features ?? []) {
 	const props = feature.properties ?? {};
@@ -106,15 +120,20 @@ for (const feature of geojson.features ?? []) {
 	bySide.set(key, feature.geometry?.coordinates ?? []);
 }
 
+/** The climbs of each country. */
 const imported = new Map();
 for (const row of csv) {
+	/** The text in one column. */
 	const get = (name) => row[columns[name]]?.trim() ?? '';
 	const slug = get('climb_slug');
 	const side = get('side');
 	const country = get('country').toUpperCase();
 	const coordinates = bySide.get(`${slug}|${side}`);
 	if (!slug || !side || !country || !coordinates) continue;
-	const sideId = side.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+	const sideId = side
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '');
 	const climb = {
 		id: `cycletrip:${slug}:${sideId}`,
 		name: get('climb_name') || slug,
@@ -148,7 +167,14 @@ for (const [country, entries] of imported) {
 		// A first import starts with no manual source file.
 	}
 	const byId = new Map([...manual, ...entries].map((entry) => [entry.id, entry]));
-	await writeFile(file, `${JSON.stringify([...byId.values()].sort((a, b) => a.id.localeCompare(b.id)), null, '\t')}\n`);
+	await writeFile(
+		file,
+		`${JSON.stringify(
+			[...byId.values()].sort((a, b) => a.id.localeCompare(b.id)),
+			null,
+			'\t'
+		)}\n`
+	);
 }
 await writeFile(
 	join(DATA, 'SOURCE.json'),
@@ -166,4 +192,6 @@ await writeFile(
 		'\t'
 	)}\n`
 );
-console.log(`CycleTrip imported: ${[...imported.values()].reduce((sum, entries) => sum + entries.length, 0)} sides`);
+console.log(
+	`CycleTrip imported: ${[...imported.values()].reduce((sum, entries) => sum + entries.length, 0)} sides`
+);

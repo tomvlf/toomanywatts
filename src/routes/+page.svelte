@@ -53,34 +53,49 @@
 	/** The coach's day and its note; `day` is null without a plan. */
 	type Plan = TodayPlan;
 
+	/** Today. */
 	let now = $state(localDay(Date.now()));
+	/** The coach's day. */
 	let plan = $state.raw<Read<Plan>>();
+	/** This week. */
 	let calendarWeek = $state.raw<Read<PlanCalendarWeek>>();
+	/** All activities. */
 	let activities = $state.raw<Read<readonly ActivityListItemDto[]>>();
+	/** Fitness, fatigue and form of each day. */
 	let load = $state.raw<Read<readonly PmcPoint[]>>();
 	/** The last ride's route; null when it has none. */
 	let route = $state.raw<Read<RidePicture>>();
+	/** The land around the route; null until it is made. */
 	let land = $state.raw<Land | null>(null);
+	/** Why a page could not be opened, in words. */
 	let launchError = $state('');
 	/** What could not be read, by tile. */
 	let failures = $state.raw<Readonly<Record<string, string>>>({});
+	/** The day whose workout was not recorded, when the athlete tapped it. */
 	let unrecorded = $state.raw<RoadDay | null>(null);
 
+	/** The newest activity. */
 	const lastRide = $derived(activities && lastActivity(activities));
+	/** Whether the athlete is new: no plan and no activities. */
 	const first = $derived(plan?.day === null && !!activities && !lastRide);
+	/** What the first tile shows. */
 	const card = $derived(
 		plan && (plan.day || activities) ? homeToday({ ...plan, last: lastRide ?? null }) : null
 	);
 	/** Today needs the plan, and without one the last activity too. */
 	const cardFailed = $derived(plan === null || (plan?.day === null && activities === null));
+	/** The days of this week. */
 	const days = $derived(
 		plan && calendarWeek ? homeWeek(calendarWeek, plan.day?.road ?? null) : null
 	);
+	/** Whether something is still being read. */
 	const loading = $derived(
 		[plan, calendarWeek, activities, load].some((read) => read === undefined)
 	);
+	/** Everything that went wrong, in one line. */
 	const alerts = $derived([launchError, ...Object.values(failures)].filter(Boolean).join(' '));
 
+	/** Notes what went wrong with a tile. */
 	function fail(tile: string, message: string) {
 		failures = { ...failures, [tile]: message };
 		return null;
@@ -109,11 +124,13 @@
 			: { ok: false, error: 'This week is not in the calendar.' };
 	}
 
+	/** Reads the form of each day. */
 	async function readForm(app: App): Promise<Result<readonly PmcPoint[]>> {
 		const progress = await app.combinedProgress();
 		return progress.ok ? { ok: true, value: progress.value.pmc[0]?.days ?? [] } : progress;
 	}
 
+	/** The activity whose route is shown. */
 	let routeOf = '';
 	/** The last ride's route, then the land around it. Only after everything else is on screen. */
 	async function readRoute(id: string, active: () => boolean) {
@@ -137,6 +154,7 @@
 		// One read at a time; a change during a read asks for one more, so the last read wins.
 		let reading = false;
 		let again = false;
+		/** Reads everything; a change during the reading makes it read once more. */
 		const refresh = async () => {
 			again = true;
 			if (reading) return;
@@ -166,6 +184,7 @@
 			reading = false;
 		};
 		void refresh();
+		/** Reads again after something changed. */
 		const changed = () => void refresh();
 		const stops = [
 			onNewDay(changed),
@@ -185,6 +204,7 @@
 		};
 	});
 
+	/** Opens another page, and tells when that fails. */
 	async function open(where: () => Promise<void>) {
 		launchError = '';
 		try {
@@ -193,6 +213,7 @@
 			launchError = `Couldn't open that page. Try again. ${String(cause)}`;
 		}
 	}
+	/** Opens the workout library with a question. */
 	const openLibrary = (library: LibraryPreset) =>
 		open(() => goto(resolve('/library'), { state: { library } }));
 
@@ -216,6 +237,7 @@
 					return goto(resolve('/coach'));
 			}
 		});
+	/** A button for a tile; null when there is nothing to do. */
 	const button = (action: HomeAction | null) =>
 		action && {
 			label: action.label,
@@ -223,6 +245,7 @@
 			go: () => void go(action)
 		};
 
+	/** Opens what belongs to a day of the week. */
 	function openDay(index: number) {
 		const day = days![index]!;
 		const target = dayTarget(day, calendarWeek!.days[index]!);

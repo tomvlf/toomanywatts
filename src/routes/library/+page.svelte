@@ -8,6 +8,7 @@
 
 	/** What another page asked to open on, read once: later choices are the rider's own. */
 	const preset = page.state.library;
+	/** The question on the page: sport, feel and minutes. */
 	let choice = $state({
 		sport: preset?.sport ?? sportId(selectedSport.id),
 		feel: preset?.feel ?? 'medium',
