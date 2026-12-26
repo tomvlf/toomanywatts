@@ -13,6 +13,7 @@ npm run dev
 Use the displayed HTTPS URL. The development certificate is self-signed. Test installation and offline use with `npm run build && npm run preview` on localhost.
 
 ```sh
+npm run test:impacted   # only what your changes can break
 npm run check
 npm run test:e2e
 npm run test:e2e:pwa
