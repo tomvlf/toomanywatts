@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Adds the climbs the athlete named to the list of known climbs.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	AthleteClimbRepository,

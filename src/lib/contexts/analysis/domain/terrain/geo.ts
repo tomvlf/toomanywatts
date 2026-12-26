@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Measures distances on the map: between two points, and from a point to a line.
+ */
+
 import { EARTH_RADIUS_M, haversineMetres } from '$lib/shared-kernel/distance';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
+/** Turns degrees into radians, the unit that the calculations need. */
 const RADIANS = Math.PI / 180;
 
 /**

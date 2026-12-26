@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out what the page of one activity shows beside the plain numbers.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { trainedMinutes } from './activity-summary';
@@ -13,17 +17,24 @@ export type PowerBandId = 'z1z2' | 'z3' | 'z4' | 'z5plus' | 'z1' | 'z2' | 'z5' |
  * matching the stored bands (Z1-Z2 at or below 75%, Z4+ above 90%, Z5+ above 105%).
  */
 export type PowerBand = Readonly<{
+	/** The unique name of the band. */
 	id: PowerBandId;
+	/** Its short name, such as "Z3". */
 	zone: string;
+	/** Its full name. */
 	name: string;
+	/** Where it begins, in percent of the FTP; null for the lowest. */
 	fromPercent: number | null;
+	/** Where it ends, in percent of the FTP; null for the highest. */
 	toPercent: number | null;
+	/** Minutes in this band. */
 	minutes: number;
 }>;
 
 /** Minutes with measured power split into bands; the total counts only seconds with power. */
 export type PowerBands = Readonly<{ totalMinutes: number; bands: readonly PowerBand[] }>;
 
+/** The stored minutes this works with. */
 type StoredZones = Pick<
 	Recording,
 	'zoneMinutesTotal' | 'z1z2Minutes' | 'z4plusMinutes' | 'z5plusMinutes'
@@ -83,9 +94,11 @@ export function powerBands(recording: StoredZones): PowerBands | null {
 
 /** One threshold an analysis used, and where it came from. */
 export type UsedThreshold = Readonly<{
+	/** The threshold; null when none was used. */
 	value: number | null;
 	/** Start date of the Athlete history entry that supplied it, when it came from history. */
 	effectiveFrom: number | null;
+	/** Whether it was estimated and not typed. */
 	estimated: boolean;
 }>;
 
@@ -93,13 +106,17 @@ export type UsedThreshold = Readonly<{
 export type CalculationNotes = Readonly<{
 	/** Null until the background analysis has run on this recording. */
 	analysis: AnalysisMarker | null;
+	/** The FTP that was used. */
 	ftp: UsedThreshold;
+	/** The threshold pace that was used. */
 	paceSeconds: UsedThreshold;
+	/** The threshold heart rate that was used. */
 	hr: UsedThreshold;
 	/** History entries the marker names that are no longer stored. */
 	missingEntries: number;
 }>;
 
+/** What is shown for a threshold that was not used. */
 const unused: UsedThreshold = { value: null, effectiveFrom: null, estimated: false };
 
 /**
@@ -191,11 +208,15 @@ export const CURVE_WINDOW_DAYS = 42;
 
 /** One duration of this activity's power curve beside the best of the weeks before it. */
 export type CurveRow = Readonly<{
+	/** The length of the effort, in seconds. */
 	seconds: number;
+	/** The best average power of this activity, in watts. */
 	value: number;
 	/** Null when no earlier activity in the window recorded this duration. */
 	best: number | null;
+	/** The activity with that best value; null without one. */
 	bestId: ID | null;
+	/** When that was, in Unix milliseconds; null without one. */
 	bestAt: number | null;
 }>;
 
@@ -249,10 +270,13 @@ export const EARLIER_RIDES = 5;
 
 /** An earlier ride of the same workout, from its stored summary. */
 export type EarlierRide = Readonly<{
+	/** The unique name of the activity. */
 	id: ID;
+	/** When it was, in Unix milliseconds. */
 	recordedAt: number;
 	/** Measured seconds; null when the summary has no duration. */
 	activeSeconds: number | null;
+	/** The training load; null when unknown. */
 	tss: number | null;
 }>;
 

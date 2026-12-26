@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Does the calculations for the page of one activity in the background.
+ */
+
 import type { Result } from '$lib/shared-kernel/types';
 import type { ActivityStreamsInput, ActivityStreamsPort } from '../domain/ports';
 import type { LapStats } from '../domain/activity-streams/laps';

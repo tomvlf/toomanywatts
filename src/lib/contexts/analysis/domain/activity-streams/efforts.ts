@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds where in a ride the best efforts were.
+ */
+
 import type { Observation } from '../model';
 
 /** The best average power over one duration and where it happened, in session-clock seconds. */

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Runs in the background and finds climbs.
+ */
+
 import { analyzeTrackTerrain, type AnalyzeRequest } from '../../domain/terrain/analyze';
 import { createClimbIndex, type KnownClimbSync } from '../../domain/terrain/climbGroups';
 import { ok } from '$lib/shared-kernel/types';

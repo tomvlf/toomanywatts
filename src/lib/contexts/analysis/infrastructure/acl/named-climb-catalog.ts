@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Reads the files with known climbs, and checks them first.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
 	catalogBoxesIntersect,
@@ -47,7 +51,9 @@ export function parseNamedClimbManifest(
 
 /** Reuse the format's geographic intersection for a track against a pack box. */
 export function namedPackIntersects(
+	/** The first part of the map. */
 	a: { south: number; west: number; north: number; east: number },
+	/** The second part of the map. */
 	b: { south: number; west: number; north: number; east: number }
 ): boolean {
 	return catalogBoxesIntersect(a, b);

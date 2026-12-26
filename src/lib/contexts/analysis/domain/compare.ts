@@ -28,6 +28,7 @@ export const LONGEST_EVENT_SECONDS = 8 * 3600;
 /** Shorter efforts are left out: one-second peaks are noise, and so is GPS speed under a minute. */
 export const SHORTEST_EFFORT_SECONDS = { watts: 5, pace: 60 } as const;
 
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 
 /** One duration and the output held for it. */
@@ -40,6 +41,7 @@ export type HoldCurve = readonly HoldPoint[];
 /** The UTC day number of a moment. */
 export const dayOf = (at: number) => Math.floor(at / DAY_MS);
 
+/** Whether a value is a real number above zero. */
 const usable = (value: number) => Number.isFinite(value) && value > 0;
 
 /** The best output per duration over the 90 days ending with `day`, that day included. */
@@ -72,6 +74,7 @@ export function holdCurve(bests: readonly HoldPoint[], threshold: number | null)
 	return curve.length ? curve : null;
 }
 
+/** Whether the curve has an effort long enough to carry on from. */
 const carriesOn = (curve: HoldCurve) => curve.at(-1)!.seconds >= CARRY_ON_FROM_SECONDS;
 
 /** Output held for `seconds`; null outside what the curve knows. */

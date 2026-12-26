@@ -144,6 +144,7 @@ export type SummaryPart = Readonly<{ text: string; label: string }>;
  * is left out; one that part of the activities lack gets a `+`, read out as "at least".
  */
 export function summaryParts(
+	/** The totals to write. */
 	totals: Readonly<{ activities: number; distanceM: Total; elevationGainM: Total }>
 ): SummaryPart[] {
 	if (!totals.activities) return [{ text: 'No activities', label: 'No activities' }];
@@ -158,6 +159,7 @@ export function summaryParts(
 		{ text: count, label: count }
 	];
 }
+/** A total, and how many activities did not measure it. */
 type Total = Readonly<{ sum: number | null; missing: number }>;
 
 /** The main value in the least room, for inside a block: "70.6", "1:05". */

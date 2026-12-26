@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Loads the known climbs, but only of the countries where the athlete rode.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	NamedClimbCatalogBBox,
@@ -13,17 +17,21 @@ import {
 } from '../acl/named-climb-catalog';
 import { forgetOlderClimbFiles } from './climb-files';
 
+/** Downloads a file. */
 type FetchFile = (url: string) => Promise<Response>;
 /** Same stalled-link timeout and redirect/cache policy as every other outbound call. */
 const REQUEST_TIMEOUT_MS = 60_000;
+/** Downloads a file from the app's own website. */
 const fetchStatic = (url: string) =>
 	fetch(url, {
 		redirect: 'error',
 		cache: 'no-store',
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 	});
+/** A larger file is refused, in bytes. */
 const MAX_PACK_BYTES = 67_108_864;
 
+/** Unpacks a file and reads what is in it. */
 async function readJson(response: Response): Promise<unknown> {
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.length > MAX_PACK_BYTES) throw Error('Named-climb catalog file is too large.');

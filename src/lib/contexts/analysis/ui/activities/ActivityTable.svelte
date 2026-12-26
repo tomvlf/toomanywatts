@@ -34,21 +34,32 @@
 		filters = '',
 		place = $bindable(LIST_START)
 	}: {
+		/** The activities. */
 		items: readonly ActivityListItemDto[];
+		/** What the table is, for people who hear the page. */
 		label: string;
+		/** The columns to show. */
 		columns?: readonly ColumnKey[];
 		/** Names the filters that chose `items`; under other ones the list starts over. */
 		filters?: string;
+		/** How far the reader is in the table. */
 		place?: ListPlace;
 	} = $props();
 
+	/** The column the table is sorted by. */
 	const sortKey = $derived(place.sortKey);
+	/** Whether the largest comes first. */
 	const descending = $derived(place.descending);
+	/** How many rows may be shown. */
 	const shown = $derived(rowsShown(place, filters));
+	/** How many rows are on the page now. */
 	const drawn = $derived(rowsDrawn(place, filters, innerHeight));
 
+	/** The columns that are shown. */
 	const visible = $derived(visibleColumns(columns));
+	/** The activities in the chosen order. */
 	const rows = $derived(sortActivities(items, sortKey, descending));
+	/** The totals under the columns. */
 	const totals = $derived(columnTotals(items));
 	// The rest of the list follows the first screen a few rows at a time, each its own task.
 	$effect(() => {
@@ -56,6 +67,7 @@
 		const timer = setTimeout(() => (place = drawMore(place, filters, drawn)), 0);
 		return () => clearTimeout(timer);
 	});
+	/** Whether there is a total to show. */
 	const hasTotals = $derived(visible.some((column) => column.total));
 
 	/** A new column starts with the largest or latest value; repeating reverses it. */
@@ -68,6 +80,7 @@
 		};
 	}
 
+	/** The words in one cell. */
 	const numeric = (column: Column, item: ActivityListItemDto) => {
 		const value = column.value(item);
 		return formatCell(column.key, typeof value === 'number' ? value : null);

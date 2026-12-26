@@ -22,6 +22,7 @@ export const HIGHEST_PLAUSIBLE_HR = 220;
 /** Activities are scored again once the range moved this many bpm from the one they used. */
 export const HEART_RANGE_TOLERANCE = 5;
 
+/** The middle value of a list; one strange value hardly changes it. */
 const median = (values: readonly number[]) => {
 	const sorted = [...values].sort((a, b) => a - b);
 	const middle = sorted.length >> 1;

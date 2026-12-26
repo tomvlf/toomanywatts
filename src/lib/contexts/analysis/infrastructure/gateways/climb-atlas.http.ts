@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Loads the files for the climbs page. They come from the app's own website and hold no data of the
+ * athlete.
+ */
+
 import { err, type Result } from '$lib/shared-kernel/types';
 import type { AtlasGround, CatalogClimb, ClimbAtlasPort } from '../../domain/terrain/atlas';
 import { forgetOlderClimbFiles } from './climb-files';
 import { keptWorker, type WorkerLike } from '../kept-worker';
 import type { AtlasMessage } from '../workers/climb-atlas.codec.worker';
 
+/** A download may take this long, in milliseconds. */
 const REQUEST_TIMEOUT_MS = 60_000;
 /** Both files are read once per visit; then the worker's memory is free. */
 const ATLAS_IDLE_MS = 5_000;
 
+/** Downloads a file. */
 const fetchStatic = (url: string) =>
 	fetch(url, { redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+/** Starts the background worker. */
 const spawnAtlasWorker = (): WorkerLike =>
 	new Worker(new URL('../workers/climb-atlas.codec.worker.ts', import.meta.url), {
 		type: 'module'

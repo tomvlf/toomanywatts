@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Makes the chart of an activity small enough to draw quickly.
+ */
+
 import { normalizedPower } from '$lib/shared-kernel/load-math';
 import type { Observation } from '../model';
 import { rangeStats, stepRuns, type LapStats } from './laps';
@@ -24,6 +28,7 @@ export type Timeline = Readonly<{
 	x: readonly number[];
 	/** The first sample's timestamp (ms), to join other streams such as the GPS track. */
 	startAt: number;
+	/** How many seconds one point of the chart stands for. */
 	bucketSeconds: number;
 	/** Seconds from the first to the end of the last sample. */
 	duration: number;
@@ -35,6 +40,7 @@ export type Timeline = Readonly<{
 	laps: readonly Readonly<{ step: number; from: number; to: number }>[];
 }>;
 
+/** The order in which the lines are drawn. */
 const ORDER: readonly TimelineChannel[] = [
 	'power',
 	'target',
@@ -45,6 +51,7 @@ const ORDER: readonly TimelineChannel[] = [
 	'elevation'
 ];
 
+/** Makes one value for each line of the chart. */
 const perChannel = <T>(make: (channel: TimelineChannel) => T) =>
 	Object.fromEntries(ORDER.map((channel) => [channel, make(channel)])) as Record<
 		TimelineChannel,
@@ -153,9 +160,15 @@ export function splits(
 
 /** A span the athlete selected on the timeline, with its measured averages and NP. */
 export type RangeSummary = Readonly<{
+	/** Where the selection begins, in seconds. */
 	from: number;
+	/** Where it ends, in seconds. */
 	to: number;
+	/** Its averages. */
 	stats: LapStats;
+	/**
+	 * The normalized power, in watts: an average in which hard moments count more. Null when unknown.
+	 */
 	normalizedPower: number | null;
 	/** Mean measured speed, km/h; null when no speed was recorded in the span. */
 	avgSpeed: number | null;

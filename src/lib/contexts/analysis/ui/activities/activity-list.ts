@@ -26,15 +26,19 @@ export type ColumnKey =
 
 /** One column of the activities table. */
 export type Column = Readonly<{
+	/** The unique name of the column. */
 	key: ColumnKey;
 	/** Header text; `long` names it in the column picker and for screen readers. */
 	label: string;
+	/** The full name. */
 	long: string;
+	/** Whether it holds numbers. */
 	numeric: boolean;
 	/** Always shown: the row needs its date and title to be found and opened. */
 	fixed?: boolean;
 	/** Summed in the totals row. */
 	total?: boolean;
+	/** Takes the value out of an activity. */
 	value(item: ActivityListItemDto): number | string | null;
 }>;
 
@@ -146,12 +150,17 @@ export const activityTitle = (item: ActivityListItemDto) => item.name ?? item.ki
 
 /** List-only filters; null or empty means not filtering on it. */
 export type ListFilters = Readonly<{
+	/** The words to look for. */
 	search: string;
 	/** Local calendar days, inclusive. */
 	from: string | null;
+	/** The last day; null means no limit. */
 	to: string | null;
+	/** The shortest distance, in kilometres; null means no limit. */
 	minKm: number | null;
+	/** The longest distance, in kilometres; null means no limit. */
 	maxKm: number | null;
+	/** The least metres climbed; null means no limit. */
 	minElevation: number | null;
 }>;
 
@@ -167,8 +176,11 @@ export const NO_FILTERS: ListFilters = {
 
 /** How far a reader is in the list: its order, and the rows shown for one set of filters. */
 export type ListPlace = Readonly<{
+	/** The column the list is sorted by. */
 	sortKey: ColumnKey;
+	/** Whether the largest comes first. */
 	descending: boolean;
+	/** How many rows may be shown. */
 	shown: number;
 	/** How many of those are on the page: the first screen at once, the others right after. */
 	drawn: number;
@@ -227,6 +239,7 @@ export function activeFilterCount(filters: ListFilters): number {
 	].filter(Boolean).length;
 }
 
+/** The names of days and months. */
 type DateNames = Readonly<{ weekdays: readonly string[]; months: readonly string[] }>;
 
 /** The 7 weekday and 12 month names, made once per search instead of per activity. */
@@ -299,6 +312,7 @@ export function sortActivities(
 	return sortByValue(items, column.value, descending);
 }
 
+/** Sorts by any value; missing ones come last. */
 function sortByValue(
 	items: readonly ActivityListItemDto[],
 	value: Column['value'],
@@ -320,9 +334,13 @@ function sortByValue(
 export type SortId = 'newest' | 'oldest' | 'longest' | 'farthest' | 'climbing' | 'load';
 /** The orders to choose from; the first is where it starts. */
 export const SORTS: readonly Readonly<{
+	/** The unique name of the order. */
 	id: SortId;
+	/** Its name on screen. */
 	label: string;
+	/** The value to sort by. */
 	value: Column['value'];
+	/** Whether the smallest comes first. */
 	up?: boolean;
 }>[] = [
 	{ id: 'newest', label: 'Newest', value: (item) => item.recordedAt },
@@ -341,10 +359,13 @@ export function sortBy(items: readonly ActivityListItemDto[], id: SortId): Activ
 
 /** What the search dialog keeps for coming back to it. */
 export type Search = Readonly<{
+	/** The words and limits. */
 	filters: ListFilters;
+	/** The order. */
 	sort: SortId;
 	/** Rows shown, and how far they were scrolled. */
 	shown: number;
+	/** How far the list was scrolled, in pixels. */
 	top: number;
 	/** The order and the rows of the table that a wide screen shows. */
 	table: ListPlace;
@@ -384,7 +405,9 @@ export function columnTotals(
 /** A value and its unit, shown smaller; null value means `--`. */
 export type Formatted = Readonly<{ value: string; unit: string }>;
 
+/** What is shown for a missing value. */
 const MISSING: Formatted = { value: '--', unit: '' };
+/** A number with a fixed number of decimals. */
 const number = (value: number, digits = 0) => formatNumber(value, digits, true);
 
 /** One cell's display; totals use whole units because their precision is not the rows'. */

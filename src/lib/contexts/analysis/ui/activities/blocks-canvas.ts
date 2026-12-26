@@ -49,7 +49,9 @@ export type SportColor = 'ride' | 'run' | 'other';
 export const sportColor = (sport: string): SportColor =>
 	sport === 'ride' || sport === 'run' ? sport : 'other';
 
+/** How round the corners are, in pixels. */
 const RADIUS: Readonly<Record<Unit, number>> = { week: 10, month: 3, year: 2 };
+/** The space between two blocks, in pixels. */
 const SPACE: Readonly<Record<Unit, number>> = { week: 2, month: 2, year: 1 };
 /** Height of the outline of an activity without a measured time. */
 const UNMEASURED = 4;
@@ -59,6 +61,7 @@ export function paint(
 	pen: CanvasRenderingContext2D,
 	blocks: readonly Drawn[],
 	unit: Unit,
+	/** The size of the drawing, and where its floor is, in pixels. */
 	size: Readonly<{ width: number; height: number; floor: number }>,
 	colors: Readonly<Record<SportColor, string>>
 ) {

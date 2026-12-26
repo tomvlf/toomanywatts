@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The questions a page can ask the background worker about one activity.
+ */
+
 import { everySecond } from '$lib/shared-kernel/load-math';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { lapStats } from './laps';
@@ -16,15 +20,25 @@ import type { ActivityStreamsInput, TimeSpan } from '../ports';
  * holds nothing) answers with an error instead of computing over the wrong samples.
  */
 export type ActivityMessage =
+	/** Here is the activity to work with. */
 	| Readonly<{ type: 'load'; input: ActivityStreamsInput }>
+	/** What are the averages of each part of the workout? */
 	| Readonly<{ type: 'laps'; id: ID; lapSteps: readonly number[] }>
+	/** What does the chart show? */
 	| Readonly<{ type: 'timeline'; id: ID; budget: number }>
+	/** What are the averages of each fixed stretch of time? */
 	| Readonly<{ type: 'splits'; id: ID; length: number }>
+	/** What are the averages of the whole activity? */
 	| Readonly<{ type: 'measured'; id: ID; ftp: number | null }>
+	/** What are the averages of these stretches? */
 	| Readonly<{ type: 'ranges'; id: ID; spans: readonly TimeSpan[] }>
+	/** Where were the best efforts? */
 	| Readonly<{ type: 'bests'; id: ID; durations: readonly number[] }>
+	/** How long was the heart in each zone? */
 	| Readonly<{ type: 'heartZones'; id: ID; zones: readonly HeartBounds[] }>
+	/** What does the land around the route look like? */
 	| Readonly<{ type: 'land'; id: ID; points: readonly LandPoint[] }>
+	/** How long was each power held? */
 	| Readonly<{ type: 'distribution'; id: ID; budget: number }>;
 
 /** The error a stream request gets before the worker has an activity. */

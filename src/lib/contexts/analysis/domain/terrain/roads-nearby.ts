@@ -21,20 +21,26 @@ export type RoadUse = Readonly<{ id: ID; sport: SportId }>;
 
 /** What the roads worker is told: more tracks, or a question about those it holds. */
 export type RoadsMessage =
+	/** Here are more tracks. */
 	| Readonly<{ kind: 'roads-add'; tracks: readonly RoadTrack[] }>
+	/** Which activities used the road at this spot? */
 	| Readonly<{ kind: 'roads-near'; sport: SportId; spot: RoadSpot }>;
 
 /** Holds the lines of every activity while the map is open, away from the page. */
 export interface RoadSearchPort {
 	/** Make it ready; true when it is new and so still needs the tracks. */
 	start(): Result<boolean>;
+	/** Add tracks. */
 	add(tracks: readonly RoadTrack[]): Result<void>;
+	/** The activities that used the road at a spot. */
 	near(sport: SportId, spot: RoadSpot): Promise<Result<readonly RoadUse[]>>;
+	/** Forget everything and stop. */
 	close(): void;
 }
 
 /** Two rides on one road lie this far apart on GPS, in metres. */
 const GPS_METRES = 15;
+/** The distance around the world at its widest, in metres. */
 const WORLD_METRES = 40_075_016.7;
 /** Lines keep their shape to this share of the world: 1.5 m at 51 degrees north. */
 const TOLERANCE = 2 ** -24;
@@ -46,6 +52,7 @@ export function spotAt(x: number, y: number, reach: number): RoadSpot {
 	return { x, y, radius: Math.max(reach, GPS_METRES * metre) };
 }
 
+/** One activity as it is held in memory. */
 type Held = Readonly<{ id: ID; sport: SportId; box: WorldBox; lines: readonly Int32Array[] }>;
 
 /** Whether any leg of the line comes within the spot. */

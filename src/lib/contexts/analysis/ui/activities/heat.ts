@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Colors and words for the calendar in which busy days are darker.
+ */
+
 import type { DayTotals, HeatLevel, HeatMetric } from '../../application/queries/activity-calendar';
 import { HEAT_LIMITS } from '../../application/queries/activity-calendar';
 

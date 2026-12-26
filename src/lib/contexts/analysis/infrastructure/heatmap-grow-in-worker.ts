@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws the heatmap in the background, so the page stays smooth.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
 	detailTransfers,

@@ -10,7 +10,9 @@
 const CELLS = 2 ** 20;
 /** Cells are kept as bitmaps, one per zoom-14 tile of 64 by 64 cells. */
 const TILE_BITS = 6;
+/** How many cells there are along one side of a tile. */
 const TILE_CELLS = 2 ** TILE_BITS;
+/** How many tiles there are along one edge of the world. */
 const TILES = CELLS / TILE_CELLS;
 /** Metres round the parallel at the equator, on the mean earth radius. */
 const EQUATOR_M = 40_030_229;
@@ -29,8 +31,11 @@ const metresPerWorld = (y: number) => EQUATOR_M / Math.cosh(Math.PI * (1 - 2 * y
 
 /** One connected line on the world square, entirely new road or entirely known. */
 export type RoadStretch = Readonly<{
+	/** The points from left to right. */
 	xs: readonly number[];
+	/** The points from top to bottom. */
 	ys: readonly number[];
+	/** Whether it is new road. */
 	fresh: boolean;
 }>;
 

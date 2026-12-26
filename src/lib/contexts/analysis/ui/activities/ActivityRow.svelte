@@ -28,14 +28,19 @@
 		day,
 		as = 'log'
 	}: {
+		/** The activity. */
 		item: ActivityListItemDto;
 		/** Its local day; null when the activity has no date. */
 		day: CalendarDay | null;
+		/** Where the row stands; it decides what is shown. */
 		as?: 'log' | 'dated' | 'day';
 	} = $props();
 
+	/** The distance in kilometres; null when unknown. */
 	const km = $derived(item.distanceM === null ? null : item.distanceM / 1000);
+	/** The time in minutes; null when unknown. */
 	const minutes = $derived(item.durationMinutes);
+	/** The time in words. */
 	const time = $derived(formatTime(minutes));
 	/** Under the title: what the value on the right does not say already. */
 	const more = $derived(

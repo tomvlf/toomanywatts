@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Compares the heart rate at the same effort with what is normal for this athlete. A higher one can
+ * mean tiredness, heat or illness.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { fitLine, HR_ESTIMATE_SPAN_DAYS, MIN_POINTS, MIN_R2 } from './hr-estimate';
 
@@ -15,13 +20,18 @@ export const LONG_MINUTES = 90;
 /** Decoupling under this percentage marks an aerobic base that holds (Friel). */
 export const DECOUPLING_MARK = 5;
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
 /** One dated activity: its steady stretches (watts or hill-adjusted m/s against heart rate). */
 export type AerobicHistory = Readonly<{
+	/** The unique name of the activity. */
 	recordingId: ID;
+	/** When it was, in Unix milliseconds. */
 	at: number;
+	/** How long, in minutes; null when unknown. */
 	durationMinutes: number | null;
+	/** The stretches in which the effort hardly changed. */
 	stretches: readonly Readonly<{ value: number; hr: number }>[];
 	/** Percent drop in effort per heartbeat from the first to the second half; null if unknown. */
 	decoupling: number | null;
@@ -38,10 +48,15 @@ export type AerobicSignals = Readonly<{
 	raised: boolean;
 	/** The newest session of 90 minutes or more with a decoupling value; null without one. */
 	decoupling: Readonly<{
+		/** The unique name of the activity. */
 		recordingId: ID;
+		/** When it was, in Unix milliseconds. */
 		at: number;
+		/** How long, in minutes. */
 		durationMinutes: number;
+		/** How much the effort per heartbeat dropped, in percent. */
 		percent: number;
+		/** Whether the drop is below the mark. */
 		underMark: boolean;
 	}> | null;
 }>;

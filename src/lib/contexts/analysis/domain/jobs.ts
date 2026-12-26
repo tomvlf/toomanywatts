@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps track of which activities still have to be worked out.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 
@@ -41,19 +45,27 @@ export type ThresholdSource = 'session' | 'history' | 'none';
 export type AnalysisJob = Readonly<{
 	/** `${kind}:${targetId}` */
 	id: ID;
+	/** What kind of work it is. */
 	kind: AnalysisKind;
 	/** Recording ID for performance, track ID for terrain. */
 	targetId: ID;
+	/** Whether it waits, is done or has failed. */
 	state: 'pending' | 'done' | 'failed';
 	/** The version that produced a done job (PERFORMANCE_VERSION for performance); 0 before any run. */
 	version: number;
+	/** How many times it was tried. */
 	attempts: number;
+	/** What went wrong the last time; null when nothing did. */
 	lastError: string | null;
+	/** When this row last changed, in Unix milliseconds. */
 	updatedAt: number;
 	/** Performance jobs record these when done, so a threshold change finds them. */
 	sport?: SportId;
+	/** When the activity was, in Unix milliseconds; null when unknown. */
 	recordedAt?: number | null;
+	/** Where its thresholds came from. */
 	thresholdSource?: ThresholdSource;
+	/** With which list of known climbs it was compared. */
 	catalogVersion?: string;
 }>;
 
@@ -63,8 +75,11 @@ export type AnalysisJob = Readonly<{
  * the first ride up a hill starts its group, and later rides join it.
  */
 export type AnalysisSources = Readonly<{
+	/** Activities to work out. */
 	performance: readonly ID[];
+	/** Tracks to search for climbs. */
 	terrain: readonly ID[];
+	/** Tracks to compare with the known climbs. */
 	named?: readonly ID[];
 }>;
 /** Rows to write and job IDs to delete, applied in one transaction. */
@@ -91,8 +106,11 @@ export function pendingJob(kind: AnalysisKind, targetId: ID, now: number): Analy
 export function finishedPerformanceJob(
 	targetId: ID,
 	details: Readonly<{
+		/** The sport. */
 		sport: SportId;
+		/** When the activity was, in Unix milliseconds; null when unknown. */
 		recordedAt: number | null;
+		/** Where its thresholds came from. */
 		thresholdSource: ThresholdSource;
 	}>,
 	now: number
@@ -251,7 +269,9 @@ export function failedAttempt(job: AnalysisJob, error: string, now: number): Ana
 
 /** Counts for the status line; failures keep their reasons. */
 export type AnalysisStatus = Readonly<{
+	/** How many pieces of work are waiting. */
 	pending: number;
+	/** The work that failed, and why. */
 	failed: readonly Pick<AnalysisJob, 'kind' | 'targetId' | 'lastError'>[];
 }>;
 

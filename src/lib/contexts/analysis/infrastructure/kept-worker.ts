@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file A worker is a helper that calculates in the background. This file keeps one ready for the next
+ * question, and stops it when nothing happens.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /** The slice of a Worker this helper drives; tests pass a double. */
 export type WorkerLike = {
+	/** Called with every answer. */
 	onmessage: ((event: MessageEvent) => void) | null;
+	/** Called when the worker breaks down. */
 	onerror: ((event: ErrorEvent) => void) | null;
+	/** Called when an answer cannot be read. */
 	onmessageerror: ((event: MessageEvent) => void) | null;
+	/** Send a message. */
 	postMessage(message: unknown, transfer?: Transferable[]): void;
+	/** Stop the worker. */
 	terminate(): void;
 };
 
@@ -36,7 +46,9 @@ export type KeptWorker<Reply> = Readonly<{
  * start a worker themselves, so state synced into one is never silently lost midway.
  */
 export function keptWorker<Reply>(options: {
+	/** Starts the worker. */
 	spawn: () => WorkerLike;
+	/** Stop after this many milliseconds without work. */
 	idleMs: number;
 	/** The honest error for a worker that crashed or sent an unreadable reply. */
 	failure: string;

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Puts the known climbs and the athlete's own climbs together in one list.
+ */
+
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { areaOf, type Area } from './areas';
@@ -14,19 +18,25 @@ type ClimbShape = Readonly<{
 	name: string | null;
 	/** "from Bédoin", "north side", or null. */
 	side: string | null;
+	/** The area it is in; null outside every area. */
 	area: Area | null;
+	/** How heavy it is. */
 	category: ClimbCategory;
+	/** Its length, in metres. */
 	lengthM: number;
+	/** Metres climbed; null when unknown. */
 	gainM: number | null;
 	/** True when the gain is ours from a height grid, not published or ridden. */
 	gainSampled: boolean;
 	/** Percent; null without a gain. */
 	avgGrade: number | null;
+	/** The steepest part, in percent; null when unknown. */
 	maxGrade: number | null;
 	/** Heights in decimetres at equal distances, foot to top; null when unknown. */
 	heights: Int16Array | null;
 	/** Foot to top on the Web Mercator world square: x and y in turn. */
 	road: Float64Array;
+	/** The rectangle on the map around it. */
 	box: WorldBox;
 	/** Lower case without accents: name, side, aliases, area and category. */
 	words: string;
@@ -38,7 +48,9 @@ export type CatalogClimb = ClimbShape & Readonly<{ name: string }>;
 /** One climb of the page: a catalog climb with the athlete's rides on it, or one of their own. */
 export type AtlasClimb = ClimbShape &
 	Readonly<{
+		/** How many times it was ridden. */
 		rides: number;
+		/** The best time, in milliseconds; null when unknown. */
 		bestMs: number | null;
 		/** When it was last ridden, in Unix ms; null when never or undated. */
 		lastMs: number | null;
@@ -52,14 +64,19 @@ export type AtlasClimb = ClimbShape &
 
 /** The ground of the map on the world square: x and y in turn. */
 export type AtlasGround = Readonly<{
+	/** The outlines of the land. */
 	land: readonly Float64Array[];
+	/** The lines of the rivers. */
 	rivers: readonly Float64Array[];
+	/** The towns with their places. */
 	towns: readonly Readonly<{ name: string; x: number; y: number; big: boolean }>[];
 }>;
 
 /** The published climbs and the ground under them, read without the athlete's data. */
 export interface ClimbAtlasPort {
+	/** All known climbs. */
 	climbs(): Promise<Result<readonly CatalogClimb[]>>;
+	/** The land, rivers and towns. */
 	ground(): Promise<Result<AtlasGround>>;
 }
 
@@ -83,6 +100,7 @@ export function worldRoad(points: readonly LatLng[]): Float64Array {
 	return road;
 }
 
+/** The rectangle around a road. */
 function boxOf(road: Float64Array): WorldBox {
 	let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
 	for (let i = 0; i < road.length; i += 2) {
@@ -96,17 +114,27 @@ function boxOf(road: Float64Array): WorldBox {
 
 /** A climb's own facts, before its area, box, grade and search words are worked out. */
 export type ClimbFacts<Name extends string | null = string | null> = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** The name on screen. */
 	name: Name;
+	/** Which side of the climb it is; null when there is one side. */
 	side: string | null;
+	/** Other names for the same climb. */
 	aliases: readonly string[];
 	/** The published category; null works it out from length and grade. */
 	category: ClimbCategory;
+	/** Its length, in metres. */
 	lengthM: number;
+	/** Metres climbed; null when unknown. */
 	gainM: number | null;
+	/** Whether the metres climbed come from a height map. */
 	gainSampled: boolean;
+	/** The steepest part, in percent; null when unknown. */
 	maxGrade: number | null;
+	/** Heights from foot to top; null when unknown. */
 	heights: Int16Array | null;
+	/** The road from foot to top. */
 	road: readonly LatLng[];
 }>;
 
@@ -140,12 +168,15 @@ export type ClimbRides = Pick<AtlasClimb, 'rides' | 'bestMs' | 'lastMs'>;
 /** A hill the athlete's rides found: its own climb, or the detected form of a catalog one. */
 export type DetectedHill = ClimbRides &
 	Readonly<{
+		/** The unique name of the ascent that was found. */
 		climbId: ID;
 		/** The catalog climb that names it, if any. */
 		namedClimbId: ID | null;
+		/** What is known about the hill. */
 		facts: ClimbFacts;
 	}>;
 
+/** The values of a climb that was never ridden. */
 const NEVER: ClimbRides = { rides: 0, bestMs: null, lastMs: null };
 
 /**

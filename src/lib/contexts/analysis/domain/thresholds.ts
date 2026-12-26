@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The athlete's thresholds with their dates. A threshold is the effort someone can hold for about
+ * an hour, and it changes over the years.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type { Thresholds } from './model';
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
 /**
@@ -14,6 +20,7 @@ const dayMs = 86_400_000;
 export type ThresholdEntry = Readonly<{
 	/** `${sport}:${YYYY-MM-DD}`, so a sport has at most one entry per date. */
 	id: ID;
+	/** The sport. */
 	sport: SportId;
 	/** UTC midnight of the first day these values apply, in milliseconds. */
 	effectiveFrom: number;
@@ -50,6 +57,7 @@ export type ThresholdEntry = Readonly<{
 /** The values one entry can hold. */
 export type ThresholdValueField = 'ftp' | 'paceSeconds' | 'hr' | 'weightKg';
 
+/** The field that remembers where each value comes from. */
 const origins = { ftp: 'ftpOrigin', paceSeconds: 'paceOrigin', hr: 'hrOrigin' } as const;
 
 /**
@@ -97,6 +105,7 @@ export function bodyWeightAt(entries: readonly ThresholdEntry[], at: number): nu
 
 /** Thresholds in effect at one moment, with the entries they came from for audit. */
 export type ResolvedThresholds = Readonly<{
+	/** The thresholds. */
 	thresholds: Thresholds;
 	/** IDs of the entries that supplied a value, newest first; empty when none applied. */
 	sources: readonly ID[];
@@ -118,6 +127,7 @@ export function parseUtcDate(date: string): number | null {
 /** Midnight UTC of the day containing `at`. */
 export const utcMidnight = (at: number) => Math.floor(at / dayMs) * dayMs;
 
+/** The thresholds that can be looked up. */
 const fields = ['ftp', 'paceSeconds', 'hr'] as const;
 
 /**

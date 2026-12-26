@@ -29,6 +29,7 @@ export const D_PRIME_RANGE = { min: 50, max: 600 } as const;
 /** Plausible threshold pace in seconds per kilometre (2:30 to 12:00). */
 export const PACE_RANGE = { min: 150, max: 720 } as const;
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
 /** One dated run and the best pace (seconds/km) it holds for each duration. */
@@ -36,14 +37,19 @@ export type RunPaceCurve = Readonly<{ recordingId: ID; at: number; paceCurve: re
 
 /** A best effort an estimate rests on, shown to the athlete for review. */
 export type PaceBasis = Readonly<{
+	/** The unique name of the activity. */
 	recordingId: ID;
+	/** When it was, in Unix milliseconds. */
 	at: number;
+	/** How long the effort was, in seconds. */
 	seconds: number;
+	/** Its pace, in seconds per kilometre. */
 	paceSeconds: number;
 }>;
 
 /** A threshold pace suggestion, where it came from and from which date it would apply. */
 export type PaceEstimate = Readonly<{
+	/** Which of the two ways gave the estimate. */
 	source: 'critical-speed' | 'thirty-minute-test';
 	/** Threshold pace in whole seconds per kilometre. */
 	paceSeconds: number;
@@ -51,11 +57,14 @@ export type PaceEstimate = Readonly<{
 	effectiveFrom: number;
 	/** Metres; only for critical speed. */
 	dPrimeMetres: number | null;
+	/** The efforts it comes from. */
 	basis: readonly PaceBasis[];
 }>;
 
+/** Whether an effort has a usable value. */
 const valid = (effort: Effort | undefined): effort is Effort =>
 	!!effort && Number.isFinite(effort.value) && effort.value > 0;
+/** A time in words, such as "20 min". */
 const minutes = (seconds: number) => `${seconds / 60} min`;
 
 /**

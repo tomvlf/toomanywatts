@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What is saved about a climb that was found in a ride.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { ClimbCategory, SteepestWindow } from './stats';
 
 /** One detected climb of one saved track, as the climbs page and CSV export read it. */
 export type StoredClimb = Readonly<{
+	/** The unique name of the climb. */
 	id: ID;
+	/** The GPS track it was found on. */
 	trackId: ID;
 	/**
 	 * The same climb across rides: climbs whose paths match share it (see climbGroups).
@@ -21,19 +27,29 @@ export type StoredClimb = Readonly<{
 	elapsedMs?: number | null;
 	/** Inclusive fix indexes in the saved track's flattened point stream. */
 	startIdx: number;
+	/** The last point of the climb on the track. */
 	endIdx: number;
 	/** Metres from the start of the climb's uninterrupted span to its ends. */
 	startM: number;
+	/** Metres from the start of the stretch to the top. */
 	endM: number;
+	/** Its length, in metres. */
 	lengthM: number;
 	/** Net rise, cumulative metres up and down, and average grade in percent. */
 	gain: number;
+	/** Metres down inside the climb. */
 	loss: number;
+	/** The average steepness, in percent. */
 	avgGrade: number;
+	/** The steepest 100 metres; null when the climb is shorter. */
 	steepest100: SteepestWindow | null;
+	/** The steepest 500 metres; null when the climb is shorter. */
 	steepest500: SteepestWindow | null;
+	/** The steepest 1,000 metres; null when the climb is shorter. */
 	steepest1000: SteepestWindow | null;
+	/** A number for how hard the climb is: higher is harder. */
 	fiets: number;
+	/** How heavy it is. */
 	category: ClimbCategory;
 	/** Capped path for the map and the profile brackets. */
 	polyline: readonly LatLng[];

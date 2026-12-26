@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Draws hills around a route, made from the heights the athlete rode over.
+ */
 
 /** One point of the route on the drawing plane, with its measured altitude in metres. */
 export type LandPoint = Readonly<{ x: number; y: number; alt: number }>;
@@ -25,10 +28,13 @@ export type LandBand = Readonly<{
 
 /** Half the drawn land's width and height, in units where the route's longer side is 1.06. */
 const HALF_WIDTH = 2.35;
+/** Half the height. */
 const HALF_HEIGHT = 1.775;
 /** The longer side of a route on the drawing plane. */
 export const LAND_SPAN = 1.06;
+/** How many columns the grid has. */
 const COLUMNS = 104;
+/** How many rows the grid has. */
 const ROWS = 80;
 /** The outermost cells reach this far, so a small route on a wide screen never shows an edge. */
 const FAR = 14;
@@ -38,6 +44,7 @@ export const LAND_LEVELS = 9;
 export const LAND_POINTS = 171;
 /** How far an altitude reaches sideways, and how fast it fades. */
 const REACH = 0.0035;
+/** How fast it fades: higher is faster. */
 const FADE = 1.7;
 
 /** Where a grid line lies on the plane, also between two lines; the outermost ones lie `FAR`. */

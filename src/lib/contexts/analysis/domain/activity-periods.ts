@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out where everything stands on the Activities page.
+ */
+
 import { addDays, addMonths, weekdayIndex, weekStart, type CalendarDay } from './activity-calendar';
 
 /**
@@ -15,11 +19,15 @@ export type Period = Span & Readonly<{ unit: Unit }>;
 
 /** What the periods need of an activity. Undated ones never reach them. */
 export type PeriodItem = Readonly<{
+	/** The unique name of the activity. */
 	id: string;
+	/** The sport. */
 	sport: string;
+	/** The day. */
 	day: CalendarDay;
 	/** Null when no time was measured. */
 	minutes: number | null;
+	/** Whether it came from the simulator. */
 	simulated: boolean;
 }>;
 
@@ -39,6 +47,7 @@ export function periodAt(unit: Unit, day: CalendarDay): Period {
 export const stepPeriod = (period: Period, by: -1 | 1): Period =>
 	periodAt(period.unit, by < 0 ? addDays(period.from, -1) : addDays(period.to, 1));
 
+/** One day in milliseconds. */
 const DAY_MS = 86_400_000;
 /** Whole days from one day to another. */
 export const daysBetween = (from: CalendarDay, to: CalendarDay) =>
@@ -83,11 +92,17 @@ const HEADROOM = 0.97;
 
 /** One activity on the stage: fractions of its width and height, measured from the bottom left. */
 export type Block = Readonly<{
+	/** The unique name of the activity. */
 	id: string;
+	/** The sport; it decides the color. */
 	sport: string;
+	/** The distance from the left. */
 	left: number;
+	/** The width. */
 	width: number;
+	/** The distance from the bottom. */
 	bottom: number;
+	/** The height: longer activities are higher. */
 	height: number;
 	/** No time measured: drawn as a flat outline, so it is seen but claims no length. */
 	unmeasured: boolean;
@@ -128,10 +143,14 @@ export function layoutBlocks(items: readonly PeriodItem[], period: Period): Bloc
 export type Sizes = Readonly<{ heading: number; row: number }>;
 /** One month of the list, newest first; `first` is the index of its first item. */
 export type MonthBox = Readonly<{
+	/** The first day of the month. */
 	month: CalendarDay;
+	/** Where the month begins in the list. */
 	top: number;
+	/** How much room it takes. */
 	height: number;
 	first: number;
+	/** How many activities it has. */
 	count: number;
 }>;
 
@@ -221,13 +240,17 @@ export type RailMark = Readonly<{
 	at: number;
 	/** The months it stands for: index and count in `railMonths`. */
 	start: number;
+	/** How many months it stands for. */
 	count: number;
+	/** The year to write; null for a tick. */
 	year: string | null;
 	/** 0 to 1, against the busiest mark; 0 for a year. */
 	length: number;
 }>;
 
+/** Room for the name of a year, in pixels. */
 const YEAR_PX = 18;
+/** Room for a tick, in pixels. */
 const TICK_PX = 5;
 
 /**

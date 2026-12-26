@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Works out the numbers of one activity: load, best efforts, zones and how the heart kept up.
+ */
+
 import { defaultSport, getSport } from '$lib/shared-kernel/sports';
 import { everySecond, normalizedPower, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -105,6 +109,7 @@ function drift(
 	return ratios[0] ? 100 * (1 - ratios[1] / ratios[0]) : null;
 }
 
+/** Counts the seconds above 105% of the threshold, and notes the first and the last. */
 function measuredHighZone(
 	samples: readonly Observation[],
 	read: (sample: Observation) => number | null,

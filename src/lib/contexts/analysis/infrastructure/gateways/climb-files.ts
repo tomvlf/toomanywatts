@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Keeps the phone tidy: old climb files are thrown away when a newer one arrives.
+ */
 
 /** Where the service worker keeps the climb files (src/service-worker.ts). */
 const CACHE = 'tmw-named-climbs-v1';

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What an activity is made of, second by second and in total, and what the athlete tells about
+ * themselves.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { HeartRange } from '$lib/shared-kernel/load-math';
 import type { LoadStrategy, SportId, SportRegistry } from '$lib/shared-kernel/sports';
@@ -9,20 +14,28 @@ import type { ActivitySummary } from './activity-summary';
 export type Observation = Readonly<{
 	/** Session-aligned milliseconds. Adjacency in the array does not imply adjacent seconds. */
 	at: number;
+	/** Watts; null when not measured. */
 	power: number | null;
+	/** Metres per second; null when not measured. */
 	speedMps: number | null;
 	/** Vertical rise divided by horizontal distance; null means unknown, zero means level. */
 	grade: number | null;
+	/** Heartbeats per minute; null when not measured. */
 	hr: number | null;
+	/** Turns of the pedals, or steps, per minute; null when not measured. */
 	cadence: number | null;
 }>;
 /** Explicit activity calibration in watts, seconds/km and bpm. Absence disables that method. */
 export type Thresholds = { ftp?: number; paceSeconds?: number; hr?: number };
 /** What a performance analysis needs: the sport, the samples and the athlete's thresholds. */
 export type PerformanceInput = {
+	/** The sport. */
 	sport: SportId;
+	/** The known sports. */
 	registry?: SportRegistry;
+	/** The measurements, second by second. */
 	samples: readonly Observation[];
+	/** The athlete's thresholds. */
 	thresholds: Thresholds;
 	/** Resting and maximum heart rate, when both are known. */
 	heartRange?: HeartRange;
@@ -35,7 +48,9 @@ export type HrPowerPoint = { watts: number; hr: number };
 export type HrSpeedPoint = { mps: number; hr: number };
 /** Optional fields let consumers distinguish an unsupported metric from an inconclusive one. */
 export type Performance = {
+	/** The best average power for each duration. */
 	powerCurve?: Effort[];
+	/** The best average pace for each duration. */
 	paceCurve?: Effort[];
 	/** Best mean heart rate in bpm for 10, 20, 30 and 60 minutes, plausible readings only. */
 	hrCurve?: Effort[];
@@ -45,14 +60,26 @@ export type Performance = {
 	hrPower?: HrPowerPoint[];
 	/** Steady 5-minute stretches of hill-adjusted speed and heart rate, for pace sports. */
 	hrSpeed?: HrSpeedPoint[];
+	/** The best efforts. */
 	bestEfforts?: Effort[];
+	/** The fastest time over fixed distances. */
 	distanceEfforts?: { metres: number; seconds: number }[];
+	/** How much the effort per heartbeat dropped, in percent; null when unknown. */
 	decoupling?: number | null;
+	/**
+	 * The Eddington number of this activity: 150 means 150 whole minutes at 150 watts or more.
+	 * Runs count km/h instead of watts. Null when unknown.
+	 */
 	eddington?: number | null;
+	/** The training load; null when unknown. */
 	tss: number | null;
+	/** How the load was measured. */
 	loadMethod: LoadStrategy;
+	/** Why there is no load. */
 	loadReason?: string;
+	/** Measured time above the threshold. */
 	measuredHighZone?: MeasuredHighZone;
+	/** Minutes in each group of zones. */
 	zoneMinutes?: ZoneMinutes;
 	/** Sample totals and averages; distance and ascent may later come from the track. */
 	summary?: ActivitySummary;
@@ -69,7 +96,9 @@ export type MeasuredHighZone = Readonly<{ seconds: number; firstAt: number; last
 
 /** How a stored recording's analysis was produced, for audit and reruns. */
 export type AnalysisMarker = Readonly<{
+	/** The version of the calculations. */
 	version: number;
+	/** When it was worked out, in Unix milliseconds. */
 	analyzedAt: number;
 	/** Session thresholds typed in the cockpit, dated Settings history, or none at all. */
 	thresholdSource: 'session' | 'history' | 'none';
@@ -84,30 +113,46 @@ export type AnalysisMarker = Readonly<{
  * summary can support coaching review even when no raw samples or curve data survive.
  */
 export type Recording = Readonly<{
+	/** The unique name of the activity. */
 	id: ID;
 	/** The title the source gave the activity (an import or a followed workout); absent if none. */
 	name?: string;
 	/** Mountain bike, gravel, indoor and the like, as its source recorded it; absent if not. */
 	kind?: ActivityKind;
+	/** Whether it came from the simulator. */
 	simulated?: boolean;
+	/** The sport. */
 	sport?: SportId;
+	/** How the load was measured. */
 	loadMethod?: LoadStrategy;
+	/** Everything that was worked out from the measurements. */
 	performance?: Performance;
 	/**
 	 * Written with a new recording; storage keeps them apart, so reads of a recording
 	 * never include them. Analysis reads them through RecordingSamplesReader.
 	 */
 	samples?: readonly Observation[];
+	/** Thresholds the athlete typed for this session. */
 	thresholds?: Thresholds;
+	/** The GPS track that belongs to it. */
 	trackId?: ID;
+	/** When it was, in Unix milliseconds; null when unknown. */
 	recordedAt?: number | null;
+	/** The planned session it belongs to; null without one. */
 	plannedSessionId?: ID | null;
+	/** How long, in minutes; null when unknown. */
 	durationMinutes?: number | null;
+	/** The training load; null when unknown. */
 	tss?: number | null;
+	/** Minutes in all zones together; null when unknown. */
 	zoneMinutesTotal?: number | null;
+	/** Easy minutes, in zones 1 and 2; null when unknown. */
 	z1z2Minutes?: number | null;
+	/** Hard minutes, in zone 4 and higher; null when unknown. */
 	z4plusMinutes?: number | null;
+	/** Very hard minutes, in zone 5 and higher; null when unknown. */
 	z5plusMinutes?: number | null;
+	/** How hard it felt, from 0 to 10; null when not given. */
 	sessionRpe?: number | null;
 	/** Measured totals for lists; absent until analysis has run, null when nothing measured. */
 	summary?: ActivitySummary | null;
@@ -137,10 +182,15 @@ export type RecordingAnalysis = Readonly<
 export type WellnessCheckIn = Readonly<{
 	/** UTC date `YYYY-MM-DD`; one check-in per day. */
 	id: string;
+	/** When it was filled in, in Unix milliseconds. */
 	at: number;
+	/** How badly the athlete slept. */
 	sleep: number | null;
+	/** How tired they are. */
 	fatigue: number | null;
+	/** How much stress they have. */
 	stress: number | null;
+	/** How sore their muscles are. */
 	soreness: number | null;
 }>;
 
@@ -151,7 +201,10 @@ export const recordingCoverageId = 'recording-coverage';
  * is recorded in this app. Only this statement lets absence of a recording mean no training.
  */
 export type RecordingCoverage = Readonly<{
+	/** There is only one statement, so its name never changes. */
 	id: typeof recordingCoverageId;
+	/** From which day on, in Unix milliseconds. */
 	since: number;
+	/** When the athlete said it, in Unix milliseconds. */
 	declaredAt: number;
 }>;

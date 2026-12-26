@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Compares a ride with the known climbs in the background.
+ */
+
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { NamedClimbCatalogEntry, NamedClimbMatchCompute } from '../domain/ports';
 import type { TerrainPoint } from '../domain/terrain/climbs';
@@ -11,13 +15,16 @@ export const NAMED_SYNC_CHUNK = 50;
 /** Close the named-climb worker after this long without a request. */
 export const NAMED_IDLE_MS = 15_000;
 
+/** Starts the background worker. */
 const spawnNamedWorker = (): WorkerLike =>
 	new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), { type: 'module' });
 
 /** Keep named-catalog geometry in the terrain worker and post one match request at a time. */
 export function namedClimbsInWorker(
 	deps: {
+		/** Starts the background worker; tests give their own. */
 		spawn?: () => WorkerLike;
+		/** Stop after this many milliseconds without work. */
 		idleMs?: number;
 	} = {}
 ): NamedClimbMatchCompute {

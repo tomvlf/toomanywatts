@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Runs in the background and unpacks the files of the climbs page.
+ */
+
 import { decodeClimbGround, decodeClimbMap, type MapClimb } from '$lib/formats/climb-map';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { shapeClimb, type AtlasGround, type CatalogClimb } from '../../domain/terrain/atlas';
@@ -8,9 +12,11 @@ import type { ClimbCategory } from '../../domain/terrain/stats';
 /** A gzipped file of the climbs page, to unpack and prepare away from the page. */
 export type AtlasMessage = Readonly<{ kind: 'climbs' | 'ground'; bytes: ArrayBuffer }>;
 
+/** The weight of a climb, in the words the app uses. */
 const categoryOf = ({ category }: MapClimb): ClimbCategory =>
 	category === null || category === 'HC' ? category : `Cat ${category}`;
 
+/** Makes one climb ready for the page. */
 const prepare = (climb: MapClimb): CatalogClimb =>
 	shapeClimb({
 		...climb,
@@ -25,6 +31,7 @@ function worldLine(line: readonly number[]): Float64Array {
 	return world;
 }
 
+/** Unpacks a file and reads what is in it. */
 async function unpack(bytes: ArrayBuffer): Promise<unknown> {
 	const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
 	// A server may already have unpacked it on the way here.
@@ -33,6 +40,7 @@ async function unpack(bytes: ArrayBuffer): Promise<unknown> {
 	return JSON.parse(await new Response(stream).text());
 }
 
+/** Does what was asked: the climbs, or the ground under them. */
 async function answer({
 	kind,
 	bytes

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Searches one GPS track for climbs.
+ */
+
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { detectClimbs, type Climb, type TerrainPoint } from './climbs';
@@ -6,7 +10,9 @@ import type { ClimbGroupMerge, ClimbGroupRef, ClimbIndex } from './climbGroups';
 
 /** One terrain analysis request to the worker: the points of one track. */
 export type AnalyzeRequest = Readonly<{
+	/** What is asked. */
 	kind: 'analyze';
+	/** The points of the track; null marks a gap. */
 	points: readonly (TerrainPoint | null)[];
 	/** The analyzed track, so its own previously stored climbs never match it again. */
 	trackId?: ID;
@@ -14,6 +20,7 @@ export type AnalyzeRequest = Readonly<{
 
 /** Everything one track's terrain analysis produces, before it is stored. */
 export type TrackAnalysis = Readonly<{
+	/** The climbs that were found. */
 	climbs: readonly Climb[];
 	/** Group of each climb, in climb order; empty when no climb index was offered. */
 	climbGroups: readonly ClimbGroupRef[];

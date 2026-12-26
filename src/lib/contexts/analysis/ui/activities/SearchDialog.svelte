@@ -28,21 +28,31 @@
 		wide,
 		close
 	}: {
+		/** All activities. */
 		items: readonly ActivityListItemDto[];
 		/** Kept by the page, so coming back shows the same results. */
 		search: Search;
+		/** The columns to show. */
 		columns: ColumnKey[];
+		/** Whether the page is wide. */
 		wide: boolean;
+		/** Closes the dialog. */
 		close: () => void;
 	} = $props();
 
 	/** Rows shown at a time below 900 px. */
 	const PAGE = 50;
+	/** The box to type in. */
 	let field = $state<HTMLInputElement>();
+	/** Whether the limits are open. */
 	let more = $state(untrack(() => activeFilterCount({ ...search.filters, search: '' }) > 0));
+	/** The words and limits. */
 	const filters = $derived(search.filters);
+	/** The activities that match. */
 	const found = $derived(filterActivities(items, filters, localDay));
+	/** The same activities in the chosen order. */
 	const rows = $derived(wide ? [] : sortBy(found, search.sort));
+	/** Changes the words or a limit, and starts at the first page. */
 	const set = (change: Partial<ListFilters>) =>
 		(search = { ...search, filters: { ...filters, ...change }, shown: PAGE });
 	/** Number input to filter value: empty or not a number means no limit. */
@@ -53,6 +63,7 @@
 	/** One removable chip per filter, so a filtered list never looks incomplete. */
 	const chips = $derived.by(() => {
 		const { from, to, minKm, maxKm, minElevation } = filters;
+		/** The limits that are in use, with what takes each one away. */
 		const active: { label: string; clear: Partial<ListFilters> }[] = [];
 		if (from) active.push({ label: `From ${dayShort(from)}`, clear: { from: null } });
 		if (to) active.push({ label: `To ${dayShort(to)}`, clear: { to: null } });
@@ -67,6 +78,7 @@
 		const sheet = field?.closest('dialog');
 		if (!sheet) return;
 		sheet.scrollTop = search.top;
+		/** Remembers how far the results were scrolled. */
 		const scrolled = () => sheet.open && (search = { ...search, top: sheet.scrollTop });
 		sheet.addEventListener('scroll', scrolled, { passive: true });
 		return () => sheet.removeEventListener('scroll', scrolled);

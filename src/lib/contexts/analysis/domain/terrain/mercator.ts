@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns places on the round world into places on a flat map, the way most web maps do.
+ */
+
 /** Tile edge in pixels; line tolerances are measured in these pixels. */
 export const TILE_SIZE = 256;
 
+/** The flat map ends here, in degrees: the poles do not fit on it. */
 const MAX_LAT = 85.05112878;
 
 /** Web Mercator normalised to the unit square: x east from -180°, y south from the top. */

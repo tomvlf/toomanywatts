@@ -31,9 +31,13 @@ export type GrowColours = Readonly<{ heat: readonly Rgb[]; fresh: Rgb }>;
 export type GrowFrame = Readonly<{
 	/** World square coordinates of the top left corner. */
 	left: number;
+	/** The same for the top edge. */
 	top: number;
+	/** How wide the whole world would be, in pixels. */
 	scale: number;
+	/** The width of the picture, in pixels. */
 	width: number;
+	/** The height of the picture, in pixels. */
 	height: number;
 	/** Picture pixels per CSS pixel; lines keep their width on the screen. */
 	density: number;
@@ -49,9 +53,11 @@ const MOST = 63;
 const WIDE = 10;
 /** A line in CSS pixels; street by street it grows to the width of a road, in metres. */
 const LINE_PX = 1.4;
+/** The width of a real road, in metres. */
 const ROAD_M = 6;
 /** New road is this much wider, in CSS pixels. */
 const FRESH_PX = 1.2;
+/** The distance around the world at its widest, in metres. */
 const EQUATOR_M = 40_030_229;
 
 /** Opaque RGBA as one little-endian number, how ImageData lies in memory. */
@@ -72,13 +78,19 @@ function palette(heat: readonly Rgb[]): Uint32Array {
 
 /** Roads that are drawn in the same way: the whole overview, or one piece of street detail. */
 type Source = Readonly<{
+	/** The points of all lines, x and y in turn. */
 	coords: Int32Array | Uint16Array;
+	/** Where each line begins. */
 	starts: Uint32Array;
+	/** Which lines are new road. */
 	fresh: Uint8Array;
+	/** How many lines there are up to each month. */
 	ends: Uint32Array;
 	/** World square per step of a coordinate, and where they count from. */
 	step: number;
+	/** The left edge of the roads. */
 	x: number;
+	/** The top edge of the roads. */
 	y: number;
 }>;
 /** The part of the picture one source fills, in pixels; the right and bottom edge are outside. */
@@ -304,9 +316,13 @@ export const detailTransfers = (detail: HeatmapDetail): ArrayBuffer[] =>
  * frames, which get one reply each.
  */
 export type GrowRequest =
+	/** Here are the roads to draw. */
 	| Readonly<{ kind: 'roads'; roads: GrowRoads; colours: GrowColours }>
+	/** Here is more detail for one piece. */
 	| Readonly<{ kind: 'detail'; detail: HeatmapDetail }>
+	/** Draw this part of the map. */
 	| Readonly<{ kind: 'frame'; id: number; frame: GrowFrame }>;
+/** The finished picture, with the number of its question. */
 export type GrowReply = Readonly<{ id: number; picture: Result<ImageBitmap> }>;
 
 /** Draws roads off the main thread. */

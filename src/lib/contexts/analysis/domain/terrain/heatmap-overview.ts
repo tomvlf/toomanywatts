@@ -27,6 +27,7 @@ export type WorldBox = Readonly<{ west: number; north: number; east: number; sou
 
 /** Every road of one sport by month, new road marked. */
 export type HeatmapOverview = Readonly<{
+	/** The sport. */
 	sport: SportId;
 	/** Year * 12 + month (0 to 11) of the first month; null without any dated activity. */
 	firstMonth: number | null;
@@ -59,6 +60,7 @@ export type StoredHeatmapOverview = HeatmapOverview &
 	Readonly<{
 		/** `overview:v<version>:<sport>:<inputHash>`; one live row per sport. */
 		id: string;
+		/** When it was made, in Unix milliseconds. */
 		builtAt: number;
 	}>;
 
@@ -77,19 +79,25 @@ export function heatmapDetailId(overviewId: string, piece: number): string {
 
 /** What one build makes of a sport's tracks: the overview and its street detail. */
 export type HeatmapMaps = Readonly<{
+	/** The map of all roads. */
 	overview: HeatmapOverview;
+	/** The same roads in detail, piece by piece. */
 	details: readonly HeatmapDetail[];
 }>;
 
 /** One activity's GPS lines as lat,lng pairs, with its month or null when it has no date. */
 export type OverviewActivity = Readonly<{
+	/** The month; null without a date. */
 	month: number | null;
+	/** The lines on the map. */
 	lines: readonly ArrayLike<number>[];
 }>;
 
 /** Takes activities oldest first, undated ones last. */
 export type HeatmapOverviewBuilder = Readonly<{
+	/** Add one activity. */
 	add(activity: OverviewActivity): Result<void>;
+	/** Finish the map. */
 	finish(): HeatmapMaps;
 }>;
 
@@ -100,6 +108,7 @@ const SAMPLE_STEP = 2 ** -17;
 /** Rides reach further now and then; home is the middle of where they go. */
 const HOME_SHARE = 0.96;
 
+/** One activity: where it began, and points along the way. */
 type Outing = { start: readonly [number, number]; xs: number[]; ys: number[] };
 
 /**
@@ -138,8 +147,11 @@ function homeBox(outings: readonly Outing[]): WorldBox | null {
 
 /** Start one sport's overview, or every sport's under `ALL_SPORTS`. */
 export function createHeatmapOverviewBuilder(input: {
+	/** The sport. */
 	sport: SportId;
+	/** The most points the map may hold. */
 	maxPoints?: number;
+	/** The most points the detail may hold. */
 	maxDetailPoints?: number;
 }): Result<HeatmapOverviewBuilder> {
 	if (input.sport !== ALL_SPORTS) {
@@ -278,9 +290,13 @@ export function heatmapMapsTransfers({ overview, details }: HeatmapMaps): ArrayB
  * its GPS segments as stored encoded polylines; `overview-end` gets the one reply.
  */
 export type HeatmapOverviewRequest =
+	/** Begin a map for this sport. */
 	| Readonly<{ kind: 'overview-begin'; sport: SportId }>
 	| Readonly<{
+			/** Add these tracks. */
 			kind: 'overview-add';
+			/** The tracks with their months. */
 			tracks: readonly Readonly<{ month: number | null; segments: readonly string[] }>[];
 	  }>
+	/** That was all; send the map. */
 	| Readonly<{ kind: 'overview-end' }>;

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Finds climbs in the background.
+ */
+
 import { err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ClimbRepository } from '../domain/ports';
 import type { KnownClimb } from '../domain/terrain/climbGroups';
@@ -13,6 +17,7 @@ export const TERRAIN_IDLE_MS = 15_000;
 /** One track's analysis against the stored climbs this adapter supplies itself. */
 export type TerrainJob = (request: AnalyzeRequest) => Promise<Result<TrackAnalysis>>;
 
+/** Starts the background worker. */
 const spawnTerrainWorker = (): WorkerLike =>
 	new Worker(new URL('./workers/terrain.worker.ts', import.meta.url), { type: 'module' });
 
@@ -27,7 +32,9 @@ const spawnTerrainWorker = (): WorkerLike =>
 export function terrainInWorker(deps: {
 	/** Stored climbs the worker groups new climbs against. */
 	climbs: Pick<ClimbRepository, 'ids' | 'get'>;
+	/** Starts the background worker; tests give their own. */
 	spawn?: () => WorkerLike;
+	/** Stop after this many milliseconds without work. */
 	idleMs?: number;
 }): TerrainJob {
 	const worker = keptWorker<TrackAnalysis>({

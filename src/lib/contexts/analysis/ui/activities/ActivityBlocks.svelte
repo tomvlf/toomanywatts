@@ -27,35 +27,54 @@
 		itemOf,
 		pick
 	}: {
+		/** The week, month or year. */
 		period: Period;
+		/** The activities as blocks. */
 		blocks: readonly Block[];
 		/** One per button; its columns are `start` to `start + count - 1` of the period. */
 		columns: readonly {
+			/** The first column under the button. */
 			start: number;
+			/** How many columns it covers. */
 			count: number;
+			/** The words under it. */
 			label: string;
+			/** What it is, for people who hear the page. */
 			name: string;
+			/** Whether today is in it. */
 			now: boolean;
+			/** Whether it has no activity. */
 			empty: boolean;
 		}[];
 		/** Height of the stage now and at its largest, in CSS pixels. */
 		height: number;
+		/** The largest height. */
 		full: number;
 		/** The days whose activities are on screen in the list. */
 		here: { left: number; width: number } | null;
+		/** Finds an activity by its unique name. */
 		itemOf: (id: string) => ActivityListItemDto | undefined;
 		/** A column was chosen, by its index in `columns`. */
 		pick: (index: number) => void;
 	} = $props();
 
+	/** The drawing on the page. */
 	let canvas = $state<HTMLCanvasElement>();
+	/** Its width, in pixels. */
 	let width = $state(0);
+	/** The blocks as they are drawn now. */
 	let drawn: Drawn[] = [];
+	/** The blocks where the movement began. */
 	let from: Drawn[] = [];
+	/** When the movement began, in milliseconds. */
 	let started = 0;
+	/** The number of the drawing that is waiting; 0 when none is. */
 	let frame = 0;
+	/** The colors, read once. */
 	let colors: ReturnType<typeof readColors> | undefined;
+	/** Whether the athlete wants little movement on screen. */
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** Reads the colors of the sports. */
 	const readColors = (element: Element) =>
 		cssColors(element, {
 			ride: '--color-activities-ride',
@@ -65,12 +84,14 @@
 
 	/** Room for the icon and value inside a block of a week. */
 	const LABEL_PX = 44;
+	/** The blocks with room for a value. */
 	const labelled = $derived(
 		period.unit === 'week' && height >= full * 0.75
 			? blocks.filter((block) => block.height * full > LABEL_PX)
 			: []
 	);
 
+	/** Draws the blocks. */
 	function draw() {
 		const pen = canvas?.getContext('2d');
 		if (!canvas || !pen || !width || !full) return;
@@ -84,6 +105,7 @@
 		paint(pen, drawn, period.unit, { width, height, floor: full }, colors);
 	}
 
+	/** Draws one step of the movement. */
 	function move(now: number) {
 		const t = Math.min(1, (now - started) / MOVE_MS);
 		drawn = blend(from, blocks, t);

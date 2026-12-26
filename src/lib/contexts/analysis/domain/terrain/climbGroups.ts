@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Decides whether two rides went up the same hill.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { haversineMetres } from '$lib/shared-kernel/distance';
@@ -19,6 +23,7 @@ export type ClimbMatchOptions = Readonly<{
 	 * top, and at the same foot alone or when either climb is faint.
 	 */
 	minTopGainShare: number;
+	/** The same share when only the foot is shared. */
 	minFootGainShare: number;
 	/** Spacing in metres the stored paths are resampled to before matching. */
 	stepM: number;
@@ -51,6 +56,7 @@ export const CLIMB_MATCH: ClimbMatchOptions = Object.freeze({
 
 /** One climb as grouping compares it. */
 export type ClimbShape = Readonly<{
+	/** The line on the map. */
 	polyline: readonly LatLng[];
 	/** Metres climbed. */
 	gain: number;
@@ -61,7 +67,9 @@ export type ClimbShape = Readonly<{
 /** A stored climb the terrain worker holds for grouping: its shape and group only. */
 export type KnownClimb = ClimbShape &
 	Readonly<{
+		/** The unique name of the climb. */
 		id: ID;
+		/** The track it was found on. */
 		trackId: ID;
 		/** Group of the stored climb; absent means the climb is its own group. */
 		groupId?: ID;
@@ -69,8 +77,11 @@ export type KnownClimb = ClimbShape &
 
 /** Update the known climbs a long-lived terrain worker holds between requests. */
 export type KnownClimbSync = Readonly<{
+	/** What is sent: a change to the known climbs. */
 	kind: 'climb-sync';
+	/** Climbs to add. */
 	add: readonly KnownClimb[];
+	/** Climbs to forget. */
 	remove: readonly ID[];
 }>;
 
@@ -85,7 +96,9 @@ export type ClimbGroupMerge = Readonly<{ from: ID; to: ID }>;
 
 /** Group assignments for this ride and any old group IDs its paths connected. */
 export type ClimbGrouping = Readonly<{
+	/** The group of each climb. */
 	groups: readonly ClimbGroupRef[];
+	/** Groups that turn out to be one. */
 	merges: readonly ClimbGroupMerge[];
 }>;
 
@@ -115,8 +128,10 @@ export function resampleByDistance(path: readonly LatLng[], stepM: number): LatL
 	return output;
 }
 
+/** A rectangle on the map, in degrees. */
 type Box = Readonly<{ minLat: number; maxLat: number; minLng: number; maxLng: number }>;
 
+/** The rectangle around a line. */
 function boxOf(path: readonly LatLng[]): Box {
 	let minLat = Infinity;
 	let maxLat = -Infinity;
@@ -162,12 +177,19 @@ function coveredShare(
 	return match ? match.coverage : null;
 }
 
+/** A climb, made ready for comparing. */
 type Prepared = Readonly<{
+	/** The track it was found on; null when unknown. */
 	trackId: ID | null;
+	/** The group it is in. */
 	group: ID | number;
+	/** Its line, with points at equal distances. */
 	path: LatLng[];
+	/** The rectangle around it. */
 	box: Box;
+	/** Metres climbed. */
 	gain: number;
+	/** Whether it is just too small to count alone. */
 	faint: boolean;
 }>;
 
@@ -188,8 +210,11 @@ function sameClimb(a: Prepared, b: Prepared, options: ClimbMatchOptions): boolea
 
 /** Stored climbs prepared once for matching, kept across rides by the terrain worker. */
 export type ClimbIndex = Readonly<{
+	/** Add a climb. */
 	add(climb: KnownClimb): void;
+	/** Forget a climb. */
 	remove(id: ID): void;
+	/** How many climbs are held. */
 	readonly size: number;
 	/**
 	 * Group each new climb of one ride against the held climbs of other tracks and

@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Tells how old a threshold is, and suggests a better one.
+ */
+
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { ESTIMATE_MIN_CHANGE, ESTIMATE_SPAN_DAYS } from './ftp-estimate';
 import { utcMidnight, type ThresholdEntry } from './thresholds';
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
 /**
@@ -19,18 +24,23 @@ export type ThresholdField = 'ftp' | 'paceSeconds' | 'hr';
 
 /** One threshold in effect now, where it came from and how it moved. */
 export type ThresholdFact = Readonly<{
+	/** Which threshold it is. */
 	field: ThresholdField;
+	/** Its value. */
 	value: number;
 	/** UTC midnight of the entry that supplies it. */
 	since: number;
+	/** Whether the athlete typed it or accepted an estimate. */
 	origin: 'typed' | 'estimate';
 	/** Whole days between `since` and now. */
 	ageDays: number;
+	/** Whether it is old enough to check again. */
 	stale: boolean;
 	/** The value in effect COMPARE_DAYS ago; null when none was. */
 	earlier: number | null;
 }>;
 
+/** Whether a value was typed or estimated. */
 const originOf = (entry: ThresholdEntry, field: ThresholdField): 'typed' | 'estimate' =>
 	(field === 'ftp' && entry.ftpOrigin === 'estimate') ||
 	(field === 'paceSeconds' && entry.paceOrigin === 'estimate') ||
@@ -79,6 +89,7 @@ export function thresholdFact(
 
 /** A threshold the athlete's recent efforts support, for them to review. */
 export type ThresholdEstimate = Readonly<{
+	/** The estimated value. */
 	value: number;
 	/** UTC midnight of the oldest effort it rests on. */
 	basisFrom: number;
@@ -86,6 +97,7 @@ export type ThresholdEstimate = Readonly<{
 
 /** An estimate the athlete may adopt, dated so that it actually takes effect. */
 export type ThresholdSuggestion = Readonly<{
+	/** The suggested value. */
 	value: number;
 	/** UTC midnight to save it from. */
 	effectiveFrom: number;

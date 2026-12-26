@@ -28,25 +28,39 @@
 		open,
 		close
 	}: {
+		/** The week, month or year. */
 		period: Period;
+		/** Its totals. */
 		summary: PeriodSummary;
+		/** All activities. */
 		items: readonly ActivityListItemDto[];
+		/** The chosen day. */
 		day: CalendarDay;
+		/** Today. */
 		today: CalendarDay;
 		/** Show the period of this kind around a day on the page. */
 		open: (unit: Unit, day: CalendarDay) => void;
+		/** Closes the dialog. */
 		close: () => void;
 	} = $props();
 
+	/** The year; null for a week or a month. */
 	const year = $derived(period.unit === 'year' ? Number(period.from.slice(0, 4)) : null);
+	/** The months of the year. */
 	const months = $derived(year === null ? null : yearSummary(items, year, today, localDay));
+	/** The totals of each day. */
 	const days = $derived(year === null ? null : dailyTotals(items, localDay));
+	/** What the calendar shows: load, time or number. */
 	let metric = $state<HeatMetric>('load');
+	/** The chosen day in the calendar. */
 	let selected = $state(untrack(() => day));
+	/** The calendar on the page. */
 	let heatmap = $state<HTMLElement>();
 
+	/** The totals as rows. */
 	const measured = $derived.by(() => {
 		const { totals, activeDays } = summary;
+		/** One row. */
 		const row = (name: string, total: { sum: number | null; missing: number }, text: string) => ({
 			name,
 			text,

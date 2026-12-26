@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Remembers which figure the athlete chose for the Athlete page.
+ */
+
 import { err, ok } from '$lib/shared-kernel/types';
 import type { BodyChoice, BodyChoiceStore } from '../../domain/ports';
 
 /** The localStorage key that holds the chosen figure. */
 export const BODY_CHOICE_KEY = 'tmw.athlete.body';
+/** The part of the browser's storage that is used. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 /** Reading the browser property can throw (blocked storage), so resolve it per call. */

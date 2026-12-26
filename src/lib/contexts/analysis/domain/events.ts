@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file The messages the analysis sends to the rest of the app.
+ */
+
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 declare module '$lib/shared-kernel/events' {
+	/** Adds these messages to the app's message board. */
 	interface EventMap {
+		/** The athlete told how they feel today. */
 		WellnessCheckedIn: { id: ID; at: number };
 		/** Overnight readings of these local days were stored or changed. */
 		MorningReadingsRecorded: { days: readonly string[]; at: number };
+		/** The athlete said since when every activity is recorded. */
 		RecordingCoverageDeclared: { since: number | null; at: number };
+		/** The athlete told how hard an activity felt. */
 		SessionEffortRated: { id: ID; sessionRpe: number | null };
 		/** Thresholds of this sport may differ for activities on or after `from` (UTC midnight). */
 		ThresholdsChanged: { sport: SportId; from: number };
@@ -27,11 +35,15 @@ declare module '$lib/shared-kernel/events' {
 		HeatmapRefreshed: { built: number };
 		/** The queue ran out of pending work, was paused, or stopped on a storage error. */
 		AnalysisQueueDrained: {
+			/** How many pieces of work were done. */
 			analyzed: number;
 			/** Recordings among the analyzed jobs; only these can change training load. */
 			recordings: number;
+			/** How many failed. */
 			failed: number;
+			/** How many are still waiting. */
 			remaining: number;
+			/** What stopped the work; null when nothing did. */
 			error: string | null;
 		};
 	}

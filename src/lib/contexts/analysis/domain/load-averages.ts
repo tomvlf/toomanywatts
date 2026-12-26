@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Turns daily training load into fitness and fatigue.
+ */
 
 /**
  * Fitness and fatigue time constants in days (Banister model, Allen 2019), the same for
  * everyone. Personal constants need repeated performance tests to fit, which are not here.
  */
 export const CHRONIC_DAYS = 42;
+/** Fatigue looks back about this many days. */
 const ACUTE_DAYS = 7;
 
 /** Fitness (`ctl`) and fatigue (`atl`): exponentially weighted averages of daily load. */

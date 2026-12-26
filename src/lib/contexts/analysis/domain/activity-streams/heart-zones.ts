@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Counts how long the heart was in each training zone.
+ */
+
 import type { Observation } from '../model';
 
 /** Inclusive bounds in bpm; null is open-ended (domain/zones.ts). */

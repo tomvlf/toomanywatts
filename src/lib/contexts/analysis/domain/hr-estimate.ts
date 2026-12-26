@@ -58,8 +58,10 @@ export const MIN_R2 = 0.3;
 /** One recording contributes at most this many stretches. */
 export const MAX_POINTS_PER_RECORDING = 48;
 
+/** One day in milliseconds. */
 const dayMs = 86_400_000;
 
+/** A heart rate that can be real; null otherwise. */
 const reading = (hr: number | null) =>
 	hr !== null && hr >= HR_READING_RANGE.min && hr <= HR_READING_RANGE.max ? hr : null;
 
@@ -139,15 +141,21 @@ export const steadyHrSpeed = (
 
 /** One dated activity and what its analysis stored about heart rate. */
 export type HrHistory = Readonly<{
+	/** The unique name of the activity. */
 	recordingId: ID;
+	/** When it was, in Unix milliseconds. */
 	at: number;
+	/** The best average heart rate for several durations. */
 	hrCurve?: readonly Effort[];
+	/** Steady stretches with power and heart rate. */
 	hrPower?: readonly HrPowerPoint[];
+	/** Steady stretches with speed and heart rate. */
 	hrSpeed?: readonly HrSpeedPoint[];
 }>;
 
 /** A threshold heart rate suggestion, where it came from and from which date it would apply. */
 export type HrEstimate = Readonly<{
+	/** Which of the three ways gave the estimate. */
 	source: 'hr-at-ftp' | 'hr-at-threshold-pace' | 'best-20-minutes';
 	/** Whole bpm. */
 	hr: number;
@@ -161,16 +169,19 @@ export type HrEstimate = Readonly<{
 	paceSeconds: number | null;
 	/** Both line fits: steady stretches used and fit quality. */
 	points: number | null;
+	/** How well the line fits: 1 is perfect, 0 is not at all. */
 	r2: number | null;
 	/** Best 20 minutes only: the mean heart rate of that effort. */
 	bestHr: number | null;
 }>;
 
+/** Only the activities of the last 90 days. */
 const recent = (items: readonly HrHistory[], now: number) => {
 	const from = now - HR_ESTIMATE_SPAN_DAYS * dayMs;
 	return items.filter((item) => Number.isFinite(item.at) && item.at >= from && item.at <= now);
 };
 
+/** A line through the stretches, and the heart rate it gives. */
 type Fit = Readonly<{ hr: number; points: number; r2: number; used: readonly HrHistory[] }>;
 
 /**
@@ -203,6 +214,7 @@ function fitAt(
 	stretches: (item: HrHistory) => readonly Stretch[],
 	threshold: number,
 	now: number,
+	/** Words for the messages. */
 	words: Readonly<{ what: string; tooEasy: (top: number) => string }>
 ): Result<Fit> {
 	const used = recent(items, now).filter((item) => stretches(item).length);
@@ -231,6 +243,7 @@ function fitAt(
 	return ok({ hr, points: n, r2: Math.round(r2 * 100) / 100, used });
 }
 
+/** Turns a line into an estimate. */
 const fitted = (
 	fit: Fit,
 	source: HrEstimate['source'],
@@ -271,6 +284,7 @@ export function estimateHrAtFtp(
 	return fit.ok ? ok(fitted(fit.value, 'hr-at-ftp', { ftp, paceSeconds: null })) : fit;
 }
 
+/** A speed as a pace, such as "4:30/km". */
 const pace = (mps: number) => {
 	const seconds = Math.round(1000 / mps);
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}/km`;

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What a watch measured at night: rest, sleep and the time between heartbeats.
+ */
 
 /** Where a morning reading came from; only Intervals.icu supplies them so far. */
 export type MorningSource = 'intervals.icu';
@@ -11,12 +14,15 @@ export type MorningSource = 'intervals.icu';
 export type MorningReading = Readonly<{
 	/** The athlete's local day `YYYY-MM-DD`. */
 	id: string;
+	/** Which service gave it. */
 	source: MorningSource;
 	/** When this reading was stored, epoch ms. */
 	at: number;
+	/** Heartbeats per minute at rest; null when not measured. */
 	restingHr: number | null;
 	/** Heart rate variability as rMSSD, ms. */
 	hrv: number | null;
+	/** Seconds of sleep; null when not measured. */
 	sleepSeconds: number | null;
 	/** The source's own 0-100 sleep score. */
 	sleepScore: number | null;
@@ -30,6 +36,7 @@ export const MORNING_RANGES = {
 	sleepScore: { min: 0, max: 100 }
 } as const;
 
+/** The value when it can be real; null otherwise. */
 const inRange = (value: unknown, { min, max }: { min: number; max: number }) =>
 	typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 		? value

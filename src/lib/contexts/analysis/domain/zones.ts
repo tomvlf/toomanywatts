@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Divides effort into training zones, from very easy to as hard as possible.
+ */
+
 import type { SportId } from '$lib/shared-kernel/sports';
 
 /**
@@ -10,6 +14,7 @@ import type { SportId } from '$lib/shared-kernel/sports';
 export type TrainingZone = Readonly<{
 	/** `1` to `4`, `5a`, `5b` or `5c` for heart rate and pace; `1` to `7` for power. */
 	id: string;
+	/** The name on screen. */
 	name: string;
 	/**
 	 * Inclusive lower and upper bound in the threshold's unit (bpm, watts, or seconds per km
@@ -17,9 +22,11 @@ export type TrainingZone = Readonly<{
 	 * no upper one; for pace, zone 1 has no slowest pace and zone 5c no fastest.
 	 */
 	low: number | null;
+	/** The upper edge of the zone; see above. */
 	high: number | null;
 }>;
 
+/** The names of the zones for heart rate and pace. */
 const NAMES = [
 	['1', 'Recovery'],
 	['2', 'Aerobic'],
@@ -48,6 +55,7 @@ const PACE_BOUNDS = [1.29, 1.14, 1.06, 1.0, 0.97, 0.9];
 /** Friel's pace table is a running table. */
 const PACE_SPORTS: readonly SportId[] = ['run'];
 
+/** The names of the zones for power. */
 const POWER_NAMES = [
 	['1', 'Active recovery'],
 	['2', 'Endurance'],
@@ -96,6 +104,7 @@ export function zoneTables(sport: SportId): Readonly<Record<ZoneKind, boolean>> 
 	};
 }
 
+/** Whether a value is a real number above zero. */
 const valid = (value: number) => Number.isFinite(value) && value > 0;
 
 /**

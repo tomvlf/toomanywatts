@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+/**
+ * @file What the analysis needs from the outside: storage, files and background workers. Tests use simple
+ * stand-ins.
+ */
+
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
 import { ok } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
@@ -56,6 +61,7 @@ export type { AnalysisJob } from './jobs';
  * ends that state. `version` names the analysis code that settled it.
  */
 export interface AnalysisSettled {
+	/** Whether nothing was left to do for this version. */
 	holds(version: string): Promise<boolean>;
 	/** Call before looking for work; the result remembers the state unless a write came since. */
 	watch(): (version: string) => Promise<void>;
@@ -181,8 +187,11 @@ export type ClimbWish = Readonly<{
 
 /** The climbs the athlete wants to ride; backed up with the rest of the training data. */
 export interface ClimbWishRepository {
+	/** Every climb on the list. */
 	list(): Promise<ClimbWish[]>;
+	/** Put a climb on the list. */
 	save(wish: ClimbWish): Promise<Result<void>>;
+	/** Take a climb off the list. */
 	remove(id: ID): Promise<Result<void>>;
 }
 
@@ -246,7 +255,9 @@ export type NamedClimbMatchCompute = (
  * climbs JSON fetched on demand (`named-climb-catalog.http.ts`) plus the athlete-named climbs.
  */
 export interface NamedClimbCatalogPort {
+	/** The known climbs near a track. */
 	forTrack(box: NamedClimbCatalogBBox): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
+	/** All known climbs. */
 	list(): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
 }
 
@@ -342,6 +353,7 @@ export interface MorningReadingRepository extends Reader<MorningReading> {
 export interface RecordingCoverageRepository {
 	/** Null means the athlete has not declared complete recording coverage. */
 	get(): Promise<Result<RecordingCoverage | null>>;
+	/** Save what the athlete said. */
 	save(coverage: RecordingCoverage): Promise<Result<void>>;
 	/** Withdraw the declaration; earlier evidence becomes incomplete again. */
 	clear(): Promise<Result<void>>;
@@ -361,7 +373,9 @@ export type BodyChoice = 'woman' | 'man';
  * erase. Never chosen reads as null; anything unknown counts as never chosen.
  */
 export interface BodyChoiceStore {
+	/** The chosen figure; null when none was chosen. */
 	read(): Result<BodyChoice | null>;
+	/** Remember the chosen figure. */
 	write(choice: BodyChoice): Result<void>;
 }
 
@@ -383,6 +397,7 @@ export interface ThresholdHistoryRepository extends Reader<ThresholdEntry> {
 
 /** Background analysis bookkeeping: one job per stored recording and track. */
 export interface AnalysisJobRepository {
+	/** Every piece of work. */
 	list(): Promise<Result<AnalysisJob[]>>;
 	/** Only the pending and failed jobs, without reading the finished ones. */
 	unfinished(): Promise<Result<AnalysisJob[]>>;
@@ -417,9 +432,13 @@ export interface RecordingSamplesReader {
  * ride session itself.
  */
 export type ActivityStreamsInput = Readonly<{
+	/** The unique name of the activity. */
 	id: ID;
+	/** The measurements, second by second. */
 	samples: readonly Observation[];
+	/** The power that was asked at each second. */
 	targets?: readonly (number | null)[];
+	/** The step of the workout at each second. */
 	steps?: readonly (number | null)[];
 }>;
 
