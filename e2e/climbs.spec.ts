@@ -139,7 +139,7 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(stretches.getByRole('row')).toHaveCount(11);
 	await expect(stretches.getByRole('row').nth(1)).toContainText(/0\.0 km\s*0\.5 km\s*\d+\.\d%/);
 	await expect(
-		page.getByRole('img', { name: 'Map of the climb, its start and its top' })
+		page.getByRole('group', { name: 'Map of the climb, its start and its top' })
 	).toBeVisible();
 	await expect(page.locator('path.tmw-climb-detail-line')).toHaveCount(1);
 	await expect(page.locator('path.tmw-climb-start')).toHaveCount(1);
@@ -177,7 +177,7 @@ test('overview, detail, second ride history and 360 px layout', async ({ page })
 	await expect(page.getByRole('heading', { name: 'Climb 1' })).toBeVisible();
 	await expect(page.locator('.profile canvas')).toBeVisible();
 	await expect(
-		page.getByRole('img', { name: 'Map of the climb, its start and its top' })
+		page.getByRole('group', { name: 'Map of the climb, its start and its top' })
 	).toBeVisible();
 	await page.context().setOffline(false);
 

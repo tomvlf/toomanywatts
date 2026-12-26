@@ -5,7 +5,7 @@ import type {
 	GoalRequirements,
 	GenerateGoalPlanInput
 } from '../../domain/goal-model';
-import type { GoalWorkoutReference } from '../../domain/goal-ports';
+import type { GoalHistoryEntry, GoalWorkoutReference } from '../../domain/goal-ports';
 import type { PlanningEvidence } from '../../domain/model';
 import { generateGoalPlan } from '../../domain/services/goal-season-planner';
 import {
@@ -16,7 +16,7 @@ import {
 import { projectCapacity } from '../../domain/services/goal-trajectory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
 import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/services/phase-policy';
-import { buildGoalPlanRecord } from './goal-plan-record';
+import { buildGoalPlanRecord, goalEvidence } from './goal-plan-record';
 
 const UTC = 'UTC';
 const GENERATED_AT = Date.UTC(2026, 11, 21, 12, 0, 0);
@@ -209,4 +209,20 @@ describe('buildGoalPlanRecord', () => {
 	it('is deterministic', () => {
 		expect(makeRecord().record).toEqual(makeRecord().record);
 	});
+});
+
+it('adds up the weekly load of rides with and without a power meter', () => {
+	const entry = (over: Partial<GoalHistoryEntry>) =>
+		({
+			sport: 'ride',
+			loadMethod: 'powerTSS',
+			weeklyMinutes: 200,
+			weeklyTss: 210,
+			longestSessionMinutes: 90,
+			...over
+		}) as GoalHistoryEntry;
+	const load = (history: readonly GoalHistoryEntry[]) =>
+		goalEvidence(history, 'ride', '2026-12-26').recentWeeklyTss;
+	expect(load([entry({}), entry({ loadMethod: 'hrTSS' }), entry({ sport: 'run' })])).toBe(420);
+	expect(load([entry({ weeklyTss: null })])).toBeNull();
 });

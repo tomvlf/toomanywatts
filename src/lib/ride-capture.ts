@@ -30,7 +30,7 @@ import {
 	type RunStep
 } from './contexts/riding/application/use-cases/RunWorkout';
 import { reviewWorkout, type WorkoutReview } from './contexts/riding/domain/ride-review';
-import { normalizedPower } from './shared-kernel/load-math';
+import { everySecond, normalizedPower } from './shared-kernel/load-math';
 import { type CourseController } from './contexts/riding/application/use-cases/RideCourse';
 import { type PressFeedback } from './contexts/riding/application/use-cases/HandleControllerButton';
 import { type ShiftingController } from './contexts/riding/application/use-cases/RideShifting';
@@ -173,7 +173,9 @@ export type { InterruptedRide };
 
 /** Unsaved rides whose tab closed or was killed, newest first; live rides in other tabs excluded. */
 export function interruptedRides(): Promise<Result<InterruptedRide[]>> {
-	return readInterruptedRides(rideCheckpointStore(), liveRides)();
+	return readInterruptedRides(rideCheckpointStore(), liveRides, (message) =>
+		bus.emit('BackgroundTaskFailed', { message })
+	)();
 }
 
 /**
@@ -612,7 +614,8 @@ export async function beginActivity(
 				figures: {
 					seconds: active.samples.length,
 					normalizedPower: normalizedPower(
-						active.samples.map((sample) => ({ at: sample.at, value: sample.power }))
+						// The one-second grid the activity page uses, so both show the same number.
+						everySecond(active.samples).map(({ at, power }) => ({ at, value: power }))
 					),
 					averagePower: computed.value.summary?.avgPower ?? null,
 					load: computed.value.tss,

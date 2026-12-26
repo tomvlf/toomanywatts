@@ -390,6 +390,52 @@ it('leaves an attempt without a saved track or dated recording undated, listed l
 	]);
 });
 
+it('shows no power or heart rate when the climb itself cannot be found in the ride', async () => {
+	const recordings = new MemoryRecordingRepository([
+		{
+			id: 'recording-1',
+			sport: 'ride',
+			trackId: 'track-gone',
+			recordedAt: 1000,
+			samples: [{ at: 1000, power: 250, cadence: 90, hr: 150, speedMps: 8, grade: null }]
+		}
+	]);
+	const attempts = await getClimbAttempts({
+		climbs: memoryClimbRepository([{ ...climb('climb-a', 'track-gone'), groupId: 'g' }]),
+		tracks: memoryTrackRepository([]),
+		recordings,
+		samples: memoryRecordingSamples(recordings)
+	})('climb-a');
+	expect(attempts).toMatchObject({
+		value: [{ avgPowerW: null, maxPowerW: null, avgSpeedMps: null, avgHrBpm: null }]
+	});
+});
+
+it('reads the newest 200 attempts of a climb done more often', async () => {
+	const count = 205;
+	const recordings = new MemoryRecordingRepository(
+		Array.from({ length: count }, (_, i) => ({
+			id: `recording-${i}`,
+			sport: 'ride',
+			trackId: `track-${i}`,
+			recordedAt: (i + 1) * 86_400_000,
+			samples: []
+		}))
+	);
+	const attempts = await getClimbAttempts({
+		climbs: memoryClimbRepository(
+			Array.from({ length: count }, (_, i) => ({ ...climb(`c${i}`, `track-${i}`), groupId: 'g' }))
+		),
+		tracks: memoryTrackRepository([]),
+		recordings,
+		samples: memoryRecordingSamples(recordings)
+	})('c0');
+	if (!attempts.ok) throw Error(attempts.error);
+	expect(attempts.value).toHaveLength(200);
+	expect(attempts.value[0].dateMs).toBe(count * 86_400_000);
+	expect(attempts.value.at(-1)!.dateMs).toBe(6 * 86_400_000);
+});
+
 describe('athlete-named climbs', () => {
 	const grouped = (id: string, trackId: string, groupId: string): StoredClimb => ({
 		...climb(id, trackId),

@@ -53,19 +53,17 @@
 
 	/** Today's form in words; null while the read is still running. */
 	const status = $derived(
-		form === null
-			? null
-			: form.ok
-				? formStatus(form.value)
-				: { word: '--', line: '' }
+		form === null ? null : form.ok ? formStatus(form.value) : { word: '--', line: '' }
 	);
 	const kg = $derived(weight?.ok ? weight.value : null);
 
 	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
 	const mainName = $derived(ride ? 'FTP' : 'Threshold pace');
 	/** A suggestion worth reviewing marks the label; it only ever fills the sheet's form. */
-	const mark = (suggestion: { value: number; comparison: string | null } | null, show: (v: number) => string) =>
-		suggestion && suggestion.comparison !== 'similar' ? `${show(suggestion.value)}?` : null;
+	const mark = (
+		suggestion: { value: number; comparison: string | null } | null,
+		show: (v: number) => string
+	) => (suggestion && suggestion.comparison !== 'similar' ? `${show(suggestion.value)}?` : null);
 
 	/**
 	 * The three labels' text. A value stays empty while its read runs; `--` means the read is
@@ -80,12 +78,7 @@
 				? {
 						hr: {
 							name: 'Threshold heart rate',
-							big:
-								overview === null
-									? ''
-									: view?.hr
-										? `${view.hr.value} bpm`
-										: '--',
+							big: overview === null ? '' : view?.hr ? `${view.hr.value} bpm` : '--',
 							small:
 								limits === null
 									? ''
@@ -105,14 +98,17 @@
 			kg: {
 				name: 'Weight',
 				big:
-					weight === null ? '' : weight.ok && weight.value !== null ? `${weight.value.toFixed(1)} kg` : '--',
+					weight === null
+						? ''
+						: weight.ok && weight.value !== null
+							? `${weight.value.toFixed(1)} kg`
+							: '--',
 				small: 'Weight',
 				mark: null
 			}
 		};
 	});
 
-	const iconSport = $derived(descriptor.ok ? sport : 'ride');
 	/** The words' height, so the labels on the figure start below them. */
 	let wordsHeight = $state(0);
 	/** The prototype's icons for the figure switch. */
@@ -167,7 +163,7 @@
 							onchange={() => onSport(option.id)}
 							aria-label={option.label}
 						/>
-						<span><SportIcon sport={iconSport} label={option.label} /></span>
+						<span><SportIcon sport={option.id} label={option.label} /></span>
 					</label>
 				{/each}
 			</fieldset>

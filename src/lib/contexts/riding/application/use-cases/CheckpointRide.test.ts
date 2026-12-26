@@ -62,9 +62,9 @@ describe('CheckpointRide', () => {
 		// A reload drops every in-memory buffer; only the store survives.
 		const live = memoryLiveRides();
 		const release = live.claim('ride-1');
-		expect(await readInterruptedRides(store, live)()).toEqual({ ok: true, value: [] });
+		expect(await readInterruptedRides(store, live, () => {})()).toEqual({ ok: true, value: [] });
 		release();
-		const recovered = await readInterruptedRides(store, live)();
+		const recovered = await readInterruptedRides(store, live, () => {})();
 		expect(recovered.ok && recovered.value).toHaveLength(1);
 		const [ride] = recovered.ok ? recovered.value : [];
 		expect(ride.samples).toEqual(buffers.samples);

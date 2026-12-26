@@ -98,6 +98,12 @@ it('terminate stops the worker and rejects further batches', async () => {
 			error: 'The GPS worker failed. Stop and retry.'
 		});
 		expect(worker.posted).toHaveLength(0);
+
+		// A batch still waiting when the worker stops gets an answer too.
+		const second = trackProcessor();
+		const pending = second.process({ sport: 'ride', fixes: [] });
+		second.terminate();
+		expect(await pending).toEqual({ ok: false, error: 'GPS recording stopped.' });
 	} finally {
 		vi.unstubAllGlobals();
 	}

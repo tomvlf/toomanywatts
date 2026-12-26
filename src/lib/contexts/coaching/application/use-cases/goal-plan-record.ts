@@ -115,7 +115,10 @@ export function goalEvidence(
 	sport: SportId,
 	today: string
 ): PlanningEvidence {
-	const entry = history.find((item) => sportId(item.sport) === sportId(sport));
+	const entries = history.filter((item) => sportId(item.sport) === sportId(sport));
+	const entry = entries[0];
+	// Someone rides with and without a power meter: the week is both together.
+	const loads = entries.flatMap(({ weeklyTss }) => weeklyTss ?? []);
 	const shown = demonstratedFromHistory(history, sport);
 	return {
 		sport,
@@ -124,7 +127,7 @@ export function goalEvidence(
 		sufficiency: entry ? 'limited' : 'missing',
 		ftpWatts: null,
 		recentWeeklyMinutes: shown.weeklyMinutes,
-		recentWeeklyTss: entry?.weeklyTss ?? null,
+		recentWeeklyTss: loads.length ? loads.reduce((sum, load) => sum + load, 0) : null,
 		longestSessionMinutes: shown.longestSessionMinutes
 	};
 }

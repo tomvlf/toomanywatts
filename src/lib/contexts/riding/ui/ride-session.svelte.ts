@@ -84,6 +84,8 @@ export class RideSession {
 	mode = $state<'indoor' | 'outdoor'>('indoor');
 	// A stopped recorder is retained for save retries, but must no longer accept control changes.
 	busy = $state(false);
+	/** A trainer command waits for its answer: no second one meanwhile, but Pause and Finish work. */
+	#commanding = false;
 	stopped = $state(false);
 	/** Set while the whole ride is paused: recording, workout clock and GPS watch all stop. */
 	paused = $state(false);
@@ -336,8 +338,8 @@ export class RideSession {
 	/** Report command acceptance, not attainment: actual measured output still comes from sensors. */
 	async apply() {
 		const { active, command, target } = this;
-		if (!active || !command || target === null || this.busy) return;
-		this.busy = true;
+		if (!active || !command || target === null || this.busy || this.#commanding) return;
+		this.#commanding = true;
 		this.error = this.status = '';
 		try {
 			const result = await active.control(command, target);
@@ -346,13 +348,13 @@ export class RideSession {
 		} catch (reason) {
 			this.error = `Control failed: ${String(reason)}`;
 		} finally {
-			this.busy = false;
+			this.#commanding = false;
 		}
 	}
 
 	/** One tap or key press changes the target by one step and sends it; no typing mid-interval. */
 	step(direction: StepDirection) {
-		if (!this.command || this.busy) return;
+		if (!this.command || this.busy || this.#commanding) return;
 		const next = stepTarget(this.command, this.target, direction);
 		if (next === null) return;
 		this.target = next;

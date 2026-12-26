@@ -18,18 +18,21 @@ export type InterruptedRide = Readonly<{
 
 /**
  * List unsaved rides that no tab is recording any more, newest first. Slices are read in key
- * order, so each ride's samples and points come back in the order they were recorded.
+ * order, so each ride's samples and points come back in the order they were recorded. A damaged
+ * slice is reported and left out: the rest of the rides can still be saved.
  */
 export function readInterruptedRides(
 	store: RideCheckpointStore<Observation, TrackPoint>,
-	live: LiveRides
+	live: LiveRides,
+	report: (message: string) => void
 ) {
 	return async (): Promise<Result<InterruptedRide[]>> => {
 		const [rows, running] = await Promise.all([store.list(), live.live()]);
 		if (!rows.ok) return rows;
 		if (!running.ok) return running;
+		if (rows.value.unreadable) report('Part of an unsaved ride is unreadable and was left out.');
 		const rides = new Map<string, InterruptedRide>();
-		for (const row of rows.value) {
+		for (const row of rows.value.slices) {
 			if (running.value.has(row.sessionId)) continue;
 			const ride = rides.get(row.sessionId) ?? {
 				session: row.session,

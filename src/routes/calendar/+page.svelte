@@ -37,6 +37,7 @@
 	import { monthOf } from '$lib/contexts/coaching/ui/month-grid';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { readPlan, type TodayPlan } from '../today';
+	import { onNewDay } from '../new-day';
 
 	/**
 	 * The calendar page. /calendar opens this month with today chosen, ?day= that day and its
@@ -272,6 +273,11 @@
 			changed();
 		};
 		const stops = [
+			onNewDay(() => {
+				// The chosen day follows only when it was today.
+				if (chosen === today) chosen = null;
+				changed();
+			}),
 			bus.on('SessionSaved', changed),
 			bus.on('SessionReviewed', changed),
 			bus.on('AnalysisQueueDrained', changed),

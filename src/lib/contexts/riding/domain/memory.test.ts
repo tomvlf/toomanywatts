@@ -45,6 +45,6 @@ describe('memoryCheckpointStore', () => {
 		for (const row of [slice('a', 0), slice('b', 0), slice('a', 1)]) await store.append(row);
 		expect((await store.forget('a')).ok).toBe(true);
 		const left = await store.list();
-		expect(left.ok && left.value.map((row) => row.id)).toEqual(['b/000000']);
+		expect(left.ok && left.value.slices.map((row) => row.id)).toEqual(['b/000000']);
 	});
 });

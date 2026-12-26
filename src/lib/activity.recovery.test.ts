@@ -7,6 +7,7 @@ import { CheckpointRide } from './contexts/riding/application/use-cases/Checkpoi
 import { rideCheckpointStore } from './contexts/persistence/infrastructure/repositories/ride-checkpoints.idb';
 import { recordingRepository } from './contexts/persistence/infrastructure/repositories/training';
 import { recordingSamplesReader } from './contexts/persistence/infrastructure/repositories/analysis-jobs.idb';
+import { bus } from './composition';
 import { withTrainingDB } from './contexts/persistence/infrastructure/db';
 import { discardInterruptedRide, interruptedRides, saveInterruptedRide } from './activity';
 
@@ -98,4 +99,17 @@ it('recovers an outdoor ride that never received a GPS fix and saves it without 
 	});
 	// Saved rides are no longer offered.
 	expect(await interruptedRides()).toEqual({ ok: true, value: [] });
+});
+
+it('still offers the readable part of a ride when one slice is damaged', async () => {
+	const recorded = await rideThenCrash('ride-3', 75);
+	await withTrainingDB((db) =>
+		db.put('riding.checkpoints', { id: 'ride-4/000000', sessionId: 'ride-4' } as never)
+	);
+	const reported: string[] = [];
+	const stop = bus.on('BackgroundTaskFailed', ({ message }) => void reported.push(message));
+	const found = await interruptedRides();
+	stop();
+	expect(found.ok && found.value.map((ride) => ride.samples)).toEqual([recorded]);
+	expect(reported).toEqual(['Part of an unsaved ride is unreadable and was left out.']);
 });

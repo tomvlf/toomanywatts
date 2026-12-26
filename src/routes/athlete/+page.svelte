@@ -21,6 +21,7 @@
 	import ThresholdSheet from '$lib/contexts/analysis/ui/athlete/ThresholdSheet.svelte';
 	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
 	import { err, type Result } from '$lib/shared-kernel/types';
+	import { onNewDay } from '../new-day';
 
 	const sports = Object.values(SPORTS);
 	/**
@@ -91,15 +92,13 @@
 		void ask((app) => Promise.resolve(app.bodyChoice.read())).then((result) => {
 			if (result.ok && result.value) who = result.value;
 		});
-		/** An installed app stays open overnight: "Today" follows the date when it returns. */
-		const onVisible = () => {
-			if (document.hidden || utcDay() === today) return;
+		const newDay = () => {
 			today = utcDay();
 			void readToday();
 			void readView();
 		};
-		document.addEventListener('visibilitychange', onVisible);
 		const stop = [
+			onNewDay(newDay),
 			bus.on('ThresholdsChanged', () => void readView()),
 			bus.on('PastWeightsRecorded', () => void readView()),
 			bus.on('MorningReadingsRecorded', () => void readToday()),
@@ -112,7 +111,6 @@
 		];
 		return () => {
 			setBleed(false);
-			document.removeEventListener('visibilitychange', onVisible);
 			for (const off of stop) off();
 		};
 	});

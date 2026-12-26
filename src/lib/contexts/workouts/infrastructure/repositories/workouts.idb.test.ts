@@ -20,3 +20,18 @@ it('seeds once without overwriting old rows and reopens a native run in IndexedD
 	expect(await reopened.get(run.id)).toEqual(run);
 	expect(await reopened.list()).toHaveLength(4);
 });
+
+it('adds the built-in workouts again after a failed first try', async () => {
+	const store = workoutStore();
+	let fail = true;
+	const library = workouts({
+		...store,
+		appendMissing: async (rows) => {
+			if (fail) throw new Error('Storage is busy.');
+			await store.appendMissing(rows);
+		}
+	});
+	await expect(library.list()).rejects.toThrow('Storage is busy.');
+	fail = false;
+	expect((await library.list()).length).toBeGreaterThanOrEqual(builtins.length);
+});

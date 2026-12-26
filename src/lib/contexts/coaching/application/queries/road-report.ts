@@ -98,7 +98,8 @@ const NOT_A_GUARDRAIL_RUN = new Set([
 	'plan-replanned',
 	'match-undone',
 	'ai-revision',
-	'athlete-change'
+	'athlete-change',
+	'athlete-undo'
 ]);
 
 const isGuardrailRun = (entry: AuditEntry): entry is PlanAdaptedAuditEntry =>

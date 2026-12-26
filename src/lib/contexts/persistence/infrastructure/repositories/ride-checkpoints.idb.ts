@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { err, ok } from '$lib/shared-kernel/types';
+import { ok } from '$lib/shared-kernel/types';
 import type { Observation } from '../../../analysis/application/dto';
 import type { TrackPoint } from '../../../outdoor/application/dto';
 import type { RideCheckpoint, RideCheckpointStore } from '../../../riding/domain/ports';
@@ -33,9 +33,8 @@ export function rideCheckpointStore(
 		async list() {
 			try {
 				const rows: unknown[] = await withTrainingDB((db) => db.getAll('riding.checkpoints'), open);
-				const bad = rows.find((row) => !isCheckpoint(row));
-				if (bad !== undefined) return err('A recovery copy of an unsaved ride is unreadable.');
-				return ok(rows as Checkpoint[]);
+				const slices = rows.filter(isCheckpoint);
+				return ok({ slices, unreadable: rows.length - slices.length });
 			} catch (error) {
 				return storageError('Reading unsaved rides', error);
 			}

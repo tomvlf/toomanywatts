@@ -131,11 +131,12 @@ export function memoryCheckpointStore<Sample = unknown, Point = unknown>(): Ride
 		},
 		async list() {
 			if (store.fail) return err(store.fail);
-			return ok(
-				[...store.rows.values()]
+			return ok({
+				slices: [...store.rows.values()]
 					.sort((left, right) => (left.id < right.id ? -1 : 1))
-					.map((row) => structuredClone(row))
-			);
+					.map((row) => structuredClone(row)),
+				unreadable: 0
+			});
 		},
 		async forget(sessionId: string) {
 			if (store.fail) return err(store.fail);

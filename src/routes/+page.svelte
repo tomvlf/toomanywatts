@@ -41,6 +41,7 @@
 	import TodayTile from '$lib/contexts/workouts/ui/library/TodayTile.svelte';
 	import type { RidePicture } from './activity/route-picture';
 	import { readPlan, type App, type TodayPlan } from './today';
+	import { onNewDay } from './new-day';
 
 	/**
 	 * Home: what is there for me today, in five tiles that are each another page's own picture.
@@ -166,11 +167,8 @@
 		};
 		void refresh();
 		const changed = () => void refresh();
-		const onNewDay = () => {
-			if (document.visibilityState === 'visible' && localDay(Date.now()) !== now) changed();
-		};
-		document.addEventListener('visibilitychange', onNewDay);
 		const stops = [
+			onNewDay(changed),
 			bus.on('SessionSaved', changed),
 			bus.on('SessionReviewed', changed),
 			bus.on('AnalysisQueueDrained', changed),
@@ -183,7 +181,6 @@
 		return () => {
 			active = false;
 			setBleed(false);
-			document.removeEventListener('visibilitychange', onNewDay);
 			for (const stop of stops) stop();
 		};
 	});

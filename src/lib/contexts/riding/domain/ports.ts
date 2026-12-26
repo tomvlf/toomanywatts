@@ -89,8 +89,10 @@ export type RideCheckpoint<Sample = unknown, Point = unknown> = Readonly<{
 export interface RideCheckpointStore<Sample = unknown, Point = unknown> {
 	/** Add one slice; resolves after it is committed. */
 	append(checkpoint: RideCheckpoint<Sample, Point>): Promise<Result<void>>;
-	/** Every stored slice of every unsaved ride, ordered by ID. */
-	list(): Promise<Result<readonly RideCheckpoint<Sample, Point>[]>>;
+	/** Every readable slice of every unsaved ride, ordered by ID, and how many were unreadable. */
+	list(): Promise<
+		Result<Readonly<{ slices: readonly RideCheckpoint<Sample, Point>[]; unreadable: number }>>
+	>;
 	/** Drop every slice of one ride, after it was saved or deliberately discarded. */
 	forget(sessionId: ID): Promise<Result<void>>;
 }

@@ -11,7 +11,6 @@ import type {
 	RecordingRepository,
 	RecordingSamplesReader
 } from '../../domain/ports';
-import type { RecordingSummary } from '../../domain/recording-summary';
 import {
 	climbGroupId as groupOf,
 	groupClimbs,
@@ -656,18 +655,13 @@ function max(values: readonly number[]): number | null {
 	return extent(values)?.[1] ?? null;
 }
 
-/** Resolve a recording only when it explicitly links to the attempt's track. */
-function findRecording(
-	recordings: readonly RecordingSummary[],
-	trackId: ID
-): RecordingSummary | undefined {
-	return recordings.find((recording) => recording.trackId === trackId);
-}
-
 /** Convert relative session timestamps to the track clock while preserving already absolute fixtures. */
 function absoluteSampleTime(track: Track, at: number): number {
 	return at < track.startedAt ? track.startedAt + at : at;
 }
+
+/** The newest attempts one climb's page reads; more would keep a phone busy for seconds. */
+const MAX_ATTEMPTS = 200;
 
 /** Aggregate one ride's ride-over-climb measurements into a sortable, null-safe attempt row. */
 export const getClimbAttempts =
@@ -684,31 +678,32 @@ export const getClimbAttempts =
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			const attempts: ClimbAttemptDto[] = [];
 			const tracks = new Map<ID, Track | undefined>();
-			for (const candidate of members.slice(0, 200)) {
+			const byTrack = new Map(recordings.map((row) => [row.trackId, row]));
+			/** When the athlete climbed it; unknown sorts last. */
+			const climbedAt = ({ trackId }: { trackId: ID }) =>
+				byTrack.get(trackId)?.recordedAt ?? -Infinity;
+			members.sort((a, b) => climbedAt(b) - climbedAt(a) || 0);
+			for (const candidate of members.slice(0, MAX_ATTEMPTS)) {
 				if (!tracks.has(candidate.trackId))
 					tracks.set(candidate.trackId, await deps.tracks.get(candidate.trackId));
 				const track = tracks.get(candidate.trackId);
-				const recording = findRecording(recordings, candidate.trackId);
+				const recording = byTrack.get(candidate.trackId);
 				const samplesResult = recording
 					? await deps.samples.get(recording.id)
 					: { ok: true as const, value: null };
 				if (!samplesResult.ok) return err(samplesResult.error);
 				const samples = samplesResult.value ?? [];
+				const points = track ? flattenTrack(track) : [];
+				const from = points[candidate.startIdx];
+				const to = points[candidate.endIdx];
+				// Without the ascent's own seconds nothing is known; the whole ride is not the climb.
 				const windowSamples =
-					track && candidate
-						? (() => {
-								const points = flattenTrack(track);
-								const from = points[candidate.startIdx];
-								const to = points[candidate.endIdx];
-								if (!from || !to) return samples;
-								const relativeFrom = from.at;
-								const relativeTo = to.at;
-								return samples.filter((sample) => {
-									const at = absoluteSampleTime(track, sample.at);
-									return at >= relativeFrom && at <= relativeTo;
-								});
-							})()
-						: samples;
+					track && from && to
+						? samples.filter((sample) => {
+								const at = absoluteSampleTime(track, sample.at);
+								return at >= from.at && at <= to.at;
+							})
+						: [];
 				const powers = windowSamples
 					.map((sample) => sample.power)
 					.filter((value): value is number => value != null);

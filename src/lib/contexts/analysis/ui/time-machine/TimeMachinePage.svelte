@@ -279,6 +279,7 @@
 		<p class="state" role="alert">{result.error}</p>
 	{:else if !data || !past || !quick}
 		<div class="empty">
+			<h1 class="visually-hidden">Time machine</h1>
 			<p>Ride for a month, then meet yourself here</p>
 			<a class="go" href={resolve('/activities')}>Activities</a>
 		</div>
@@ -340,7 +341,7 @@
 						sport={iconSport}
 						now={loadOn(data, data.today)}
 						then={loadOn(data, day)}
-						other={other}
+						{other}
 						{most}
 					/>
 				{/if}
@@ -372,18 +373,18 @@
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-							<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
-										{#each scene.art as { shapes, clip }, index (index)}
-											{#if clip}
-												<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
-												<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
-											{:else}
-												<Shapes {shapes} />
-											{/if}
-										{/each}
-										<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
-										<Shapes shapes={scene.flag} />
-										<Shapes shapes={scene.fore} />
+								<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
+									{#each scene.art as { shapes, clip }, index (index)}
+										{#if clip}
+											<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
+											<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
+										{:else}
+											<Shapes {shapes} />
+										{/if}
+									{/each}
+									<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
+									<Shapes shapes={scene.flag} />
+									<Shapes shapes={scene.fore} />
 								</svg>
 								<span>{row.name}</span>
 								<b>{row.better === null ? '--' : timeText(row.better)}</b>

@@ -4,6 +4,37 @@ import type { LiveRides } from '../../domain/ports';
 
 type Locks = Pick<LockManager, 'request' | 'query'>;
 const prefix = 'tmw:ride:';
+/** Tells the other tabs that a ride started here. One per tab: a tab does not hear itself. */
+let channel: BroadcastChannel | undefined;
+const rideChannel = () =>
+	typeof BroadcastChannel === 'undefined'
+		? undefined
+		: (channel ??= new BroadcastChannel('tmw:ride'));
+
+/**
+ * Follow the rides other tabs record; the answer is whether one runs now. Waiting in line for
+ * a ride's lock ends exactly when that tab saves, discards or closes, also when it is killed.
+ */
+export function ridesElsewhere(
+	locks: () => Locks | undefined = () => globalThis.navigator?.locks,
+	messages: () => Pick<BroadcastChannel, 'addEventListener'> | undefined = rideChannel
+): () => boolean {
+	const running = new Set<string>();
+	const api = locks();
+	if (!api) return () => false;
+	const follow = (name: unknown) => {
+		if (typeof name !== 'string' || !name.startsWith(prefix) || running.has(name)) return;
+		running.add(name);
+		const over = () => void running.delete(name);
+		void api.request(name, { mode: 'shared' }, over).catch(over);
+	};
+	messages()?.addEventListener('message', ({ data }) => follow(data));
+	void api
+		.query()
+		.then(({ held = [] }) => held.forEach(({ name }) => follow(name)))
+		.catch(() => {});
+	return () => running.size > 0;
+}
 
 /**
  * Each recording tab holds a Web Lock named after its ride. The browser frees a lock when its
@@ -19,7 +50,12 @@ export function browserLiveRides(
 			if (!api) return () => {};
 			let release = () => {};
 			const held = new Promise<void>((resolve) => (release = resolve));
-			void api.request(prefix + sessionId, () => held).catch(() => {});
+			void api
+				.request(prefix + sessionId, () => {
+					rideChannel()?.postMessage(prefix + sessionId);
+					return held;
+				})
+				.catch(() => {});
 			return () => release();
 		},
 		async live() {

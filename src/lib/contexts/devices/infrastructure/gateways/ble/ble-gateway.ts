@@ -103,6 +103,8 @@ export function bleGateway(
 	let device: BleDevice | null = null;
 	let session: Session | null = null;
 	let closing = false;
+	/** Counts connects, so one that finishes late knows whether a newer one took the device. */
+	let attempts = 0;
 	/** Timestamp once per notification so all listeners receive the same normalized sample. */
 	const emit = (readings: Readings) => {
 		const sample = sensorSample(clock.now(), readings);
@@ -148,17 +150,35 @@ export function bleGateway(
 	}
 	/**
 	 * Bound the wait for both GATT connection and profile setup. Disconnect an already open
-	 * server on failure; the deadline resolves the wait but cannot abort the browser promise.
+	 * server on failure; the deadline resolves the wait but cannot abort the browser promise, so
+	 * a link that comes up after it is dropped instead of feeding the app beside a newer one.
 	 */
 	async function open(picked: BleDevice): Promise<Result<Session>> {
 		const gatt = picked.gatt;
 		if (!gatt) return err('This device has no GATT server.');
+		const attempt = ++attempts;
+		let expired = false;
+		/** Release the device again, unless a newer connect uses the same link by now. */
+		const dropLate = () => {
+			if (attempt === attempts && gatt.connected) gatt.disconnect();
+			return err('Connecting timed out.');
+		};
 		const opened = new Promise<Result<Session>>((resolve) => {
-			const cancel = clock.after(CONNECT_TIMEOUT_MS, () => resolve(err('Connecting timed out.')));
+			const cancel = clock.after(CONNECT_TIMEOUT_MS, () => {
+				expired = true;
+				resolve(err('Connecting timed out.'));
+			});
 			gatt
 				.connect()
-				.then((server) => profile.open(server, emit, clock, notice, press))
-				.then(resolve, (reason: unknown) => resolve(err(failure(reason))))
+				.then((server) => (expired ? dropLate() : profile.open(server, emit, clock, notice, press)))
+				.then((result) => {
+					if (expired && result.ok) {
+						result.value.close();
+						dropLate();
+					}
+					resolve(result);
+				})
+				.catch((reason: unknown) => resolve(err(failure(reason))))
 				.finally(cancel);
 		});
 		const result = await opened;

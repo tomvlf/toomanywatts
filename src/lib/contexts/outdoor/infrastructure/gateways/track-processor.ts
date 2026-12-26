@@ -22,11 +22,13 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 		waiting.get(data.id)?.(data.result);
 		waiting.delete(data.id);
 	};
-	worker.onerror = worker.onmessageerror = () => {
+	/** Answer every waiting batch, so nothing waits for a worker that is gone. */
+	const fail = (message: string) => {
 		failed = true;
-		for (const resolve of waiting.values()) resolve(err('The GPS worker failed. Stop and retry.'));
+		for (const resolve of waiting.values()) resolve(err(message));
 		waiting.clear();
 	};
+	worker.onerror = worker.onmessageerror = () => fail('The GPS worker failed. Stop and retry.');
 	return {
 		failed: () => failed,
 		async process(message: TrackRequest): Promise<WorkerReply> {
@@ -38,8 +40,8 @@ export function trackProcessor(): TrackProcessor & { terminate(): void } {
 			});
 		},
 		terminate() {
-			failed = true;
 			worker.terminate();
+			fail('GPS recording stopped.');
 		}
 	};
 }
