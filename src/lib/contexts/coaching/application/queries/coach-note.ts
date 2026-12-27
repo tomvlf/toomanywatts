@@ -55,8 +55,11 @@ const CHECK_LINES: Readonly<Record<string, (checkin: CheckIn | null) => string>>
 			: `Wellness score ${checkin.wellness} of 28: keep today easy.`,
 	'guardrail-hrv-below-baseline': () => 'HRV is below your usual: keep today easy.',
 	'guardrail-yesterday-hard': () => 'Yesterday was harder than planned: keep today easy.',
-	'guardrail-high-zone-time': () => 'Many hard minutes in 48 h: keep today easy.',
-	'guardrail-high-session-rpe': () => 'A recent session felt very hard: keep today easy.',
+	'guardrail-today-hard': () =>
+		'Recent training was harder than planned: keep the next hard day easy.',
+	'guardrail-high-zone-time': () => 'Many hard minutes in 48 h: keep the next hard day easy.',
+	'guardrail-high-session-rpe': () =>
+		'A recent session felt very hard: keep the next hard day easy.',
 	'guardrail-weekly-load-spike': () => 'Last week went well over plan.',
 	'guardrail-polarization-breach': () => 'Few easy minutes in the last 7 days.',
 	'guardrail-training-monotony': () => 'Your days are too much alike.'
@@ -68,6 +71,7 @@ const HELD_REASONS: Readonly<Record<string, string>> = {
 	'guardrail-hooper-load': 'Your wellness score is high.',
 	'guardrail-hrv-below-baseline': 'HRV is below your usual.',
 	'guardrail-yesterday-hard': 'Yesterday was harder than planned.',
+	'guardrail-today-hard': 'Recent training was harder than planned.',
 	'guardrail-high-zone-time': 'You had many hard minutes in 48 h.',
 	'guardrail-high-session-rpe': 'A recent session felt very hard.'
 };

@@ -14,8 +14,8 @@
  * 4. recovery  — short easy session when the week is loaded
  *
  * Multi-day goals (stages > 1) deliberately train back-to-back load: when two
- * selected days are consecutive, the hard session lands on the day after the long one. Guardrail warnings about
- * hard-day spacing are expected and warning-only; the athlete stays in control.
+ * selected days are consecutive, the hard session lands on the day after the long one. Hard-day
+ * spacing warnings are expected and warning-only; measured daily load can still ease a later session.
  *
  * In the taper the roles come from goal-taper.ts instead, for single-day and
  * multi-day goals alike: every session is TAPER_TARGET_DEFAULT of the same role's

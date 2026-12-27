@@ -52,6 +52,12 @@ export const ROAD_CHECKS: readonly Readonly<{
 		unavailable: ['guardrail-yesterday-hard-unavailable']
 	},
 	{
+		id: 'today',
+		name: 'Today’s load',
+		fired: ['guardrail-today-hard'],
+		unavailable: ['guardrail-today-hard-unavailable']
+	},
+	{
 		id: 'high-zone',
 		name: 'High-zone time, 48 h',
 		fired: ['guardrail-high-zone-time'],

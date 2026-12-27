@@ -31,7 +31,7 @@ export const SORENESS_LIMIT = 6;
 /** Hooper load (sleep + fatigue + stress + soreness) threshold. */
 export const HOOPER_LOAD_LIMIT = 18;
 
-/** Yesterday's load threshold as a fraction of its planned or average daily load. */
+/** Daily load threshold as a fraction of its planned or average daily load. */
 export const YESTERDAY_HARD_FRACTION = 1.5;
 
 /** Mean session RPE (CR-10) over three days that keeps today easy. */

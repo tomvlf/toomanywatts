@@ -27,8 +27,8 @@ import { comparable, loadSpikes } from './sport-load';
 
 // Every rule and number here has its source and label in docs/coach-evidence.md.
 
-/** What a breach asks of the plan: an easy today, a lighter next week, or an easier mix. */
-export type GuardrailScope = 'today' | 'next-week' | 'mix';
+/** What a breach asks of the plan: an easy today or tomorrow, a lighter next week, or an easier mix. */
+export type GuardrailScope = 'today' | 'next-day' | 'next-week' | 'mix';
 
 /**
  * One check that did not pass, or a figure that is only shown. A check without a finding ran
@@ -103,9 +103,9 @@ export function highZoneMinutes(
 }
 
 /**
- * Run every guardrail on validated evidence, for both planning modes: legacy adaptation acts on
- * the findings, a goal plan only shows them. Nothing here reads or changes the schedule beyond
- * the prescriptions it compares with.
+ * Run every guardrail on validated evidence, for both planning modes. Legacy adaptation acts on
+ * the findings; a goal plan acts on daily load and shows its other findings as warnings. Nothing
+ * here reads or changes the schedule beyond the prescriptions it compares with.
  */
 export function evaluateGuardrails(input: {
 	/** The plan. */
@@ -178,6 +178,28 @@ export function evaluateGuardrails(input: {
 			`Yesterday’s ${daily.breaches.join(', ')} exceeded ${YESTERDAY_HARD_FRACTION} times the greater of planned daily load and one seventh of the containing week's TSS target, or of its scheduled load without a target.`,
 			'today',
 			'yesterday'
+		);
+
+	// Today's measured load protects tomorrow without waiting for the day to end. A measured
+	// breach stays valid without complete coverage: missing recordings cannot lower it.
+	const todayLoad = loadSpikes(
+		plan.weeks.find((week) => week.startDate <= today && today <= week.endDate),
+		between(todayStart, at),
+		today
+	);
+	if (!coveredFrom(todayStart) || todayLoad.incomplete)
+		unavailable(
+			'guardrail-today-hard-unavailable',
+			'Today’s comparison needs compatible measured and planned load for each sport; complete coverage is needed to clear it.',
+			'next-day',
+			'today'
+		);
+	if (todayLoad.breaches.length)
+		breach(
+			'guardrail-today-hard',
+			`Today’s recorded ${todayLoad.breaches.join(', ')} exceeded ${YESTERDAY_HARD_FRACTION} times the greater of planned daily load and one seventh of the containing week's TSS target, or of its scheduled load without a target.`,
+			'next-day',
+			'today'
 		);
 
 	// A rolling period ending now, not the last two calendar days. Rides count against FTP, runs

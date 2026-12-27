@@ -446,11 +446,12 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   coverage or null measurements make the relevant guardrail unavailable rather
   than zero.
 - `domain/services/guardrails.ts` evaluates every guardrail once for both planning modes:
-  yesterday load, rolling 48-hour high-zone time, seven-day polarization, weekly TSS spike,
-  monotony and strain, same-day soreness, Hooper score, HRV and three-day session-RPE. The
-  thresholds are in `guardrail-evaluators.ts`, and `adaptation-evidence.ts` rejects malformed
-  evidence. Legacy adaptation acts on the findings, goal plans only show them. Applied
-  and unavailable rules are both persisted in the adaptation audit.
+  yesterday and today load, rolling 48-hour high-zone time, seven-day polarization, weekly TSS
+  spike, monotony and strain, same-day soreness, Hooper score, HRV and three-day session-RPE.
+  The thresholds are in `guardrail-evaluators.ts`, and `adaptation-evidence.ts` rejects malformed
+  evidence. Legacy adaptation acts on the findings. Goal plans act on daily load through
+  `AdaptGoalPlan` and show their other findings as warnings. Applied and unavailable rules are
+  both persisted in the adaptation audit.
 - HRV check (`domain/services/hrv-baseline.ts`, rule `guardrail-hrv-below-baseline`):
   the 7-day mean of ln rMSSD below the 60-day median minus half its robust (MAD-based) deviation
   replaces today's hard session with an existing easy one. Morning readings arrive with
@@ -517,7 +518,8 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   Warning audits use their own deterministic ID sequence and do not increment the plan
   revision. Legacy adaptation automation dispatches by planning mode (see below);
   direct legacy use-case calls on goal-directed plans are rejected and point to
-  `AdaptGoalPlan`. Legacy-plan behavior is unchanged.
+  `AdaptGoalPlan`. Legacy plans also use the new today-load check to ease tomorrow; their other
+  behavior is unchanged.
 - Production composition binds the public Analysis evidence query and Workouts catalog
   query through Coaching ACLs. `/coach` shows goal warnings in a collapsible
   keyboard-accessible section with warning/unavailable text and a recheck action. It
@@ -579,8 +581,14 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   week's level lies between the average and the line. It is worked out from the start every
   time, so repeated replans cannot compound. A plan saved before `goalStart` existed recovers it
   from its first week.
-- When the fresh prescription matches the saved future sessions exactly, nothing is
-  written (`null` result). Otherwise it saves one new revision with an atomic
+- Daily load guardrails (`guardrail-yesterday-hard`, `guardrail-today-hard`,
+  `guardrail-high-zone-time` and `guardrail-high-session-rpe`) can ease the next hard
+  session with an existing easy workout or withhold it. Today's measured TSS breach can
+  fire without complete coverage or RPE/zone data; missing recordings cannot lower it.
+  Other goal warnings remain read-only. Later replans preserve a session already eased
+  by daily load instead of turning it back into hard work.
+- When neither the fresh prescription nor daily load changes the saved future sessions,
+  nothing is written (`null` result). Otherwise it saves one new revision with an atomic
   `plan-adapted` audit (trigger ID, explanation, changed sessions, unavailable rules)
   and emits `PlanAdapted`. The audit ID is keyed to the trigger, so a replay returns
   the saved result without writing again.
@@ -590,8 +598,9 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   `plan-adapted` writes on goal plans, so the guard lives at the use-case level.
 - Weeks and session roles always come from the plan's own seven-day weeks, so replanning
   halfway a week keeps the roles of the days that are left. Sessions that are no longer
-  open, and open ones the AI advisor changed, stay as saved. A changed confidence alone
-  also saves a revision, because it decides whether hard days carry a warning.
+  open, open ones the AI advisor changed, and sessions already eased by daily load stay
+  as saved. A changed confidence alone also saves a revision, because it decides whether
+  hard days carry a warning.
 
 ### Planning-mode dispatch in coaching automation
 
@@ -601,8 +610,9 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   missed-session inference, evidence refresh and replanning are legacy-only, because the
   evidence recheck already recalculates a goal plan before its warnings. Opening the app
   recalculates a goal plan at most once per local day.
-- Goal-mode steps replan via `AdaptGoalPlan` and re-evaluate warnings via
-  `EvaluateGoalWarnings`; legacy-mode steps keep their existing behavior unchanged.
+- Goal-mode steps replan and apply daily load via `AdaptGoalPlan`, then re-evaluate warnings
+  via `EvaluateGoalWarnings`; legacy-mode steps keep their existing dispatch and also evaluate
+  today's load for tomorrow.
 - Automatic writes share one queue, so adaptation, warnings and matching never
   compete for the same plan revision. Failures are reported through the app-shell
   error event.

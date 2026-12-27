@@ -9,9 +9,8 @@ import type { AuditSource } from './model';
  * Goal-based coaching plans an event; a plan without one stays with the legacy
  * season planner. The athlete picks a structured goal, start date, goal date and
  * recurring weekdays — no minutes are entered. The coach proposes session role,
- * duration, intensity and workout for every selected local weekday. Goal
- * guardrails are warning-only: they never block, mutate, replace, withhold or
- * replan a goal plan.
+ * duration, intensity and workout for every selected local weekday. Daily load
+ * guardrails can ease a future goal session; its other guardrails remain warning-only.
  */
 
 /** Which planner made a plan; the goal the athlete picks decides it. */
@@ -88,7 +87,7 @@ export type GoalAssessment = Readonly<{
 /** Stable policy identifier plus the explanation captured when the decision was made. */
 export type AppliedRule = Readonly<{ id: string; explanation: string }>;
 
-/** Warning-only guardrail outcome for goal-based plans. Never mutates the plan. */
+/** Guardrail outcome shown for goal-based plans; daily load may also adapt the plan separately. */
 export type GuardrailWarning = Readonly<{
 	/** The unique name of the warning. */
 	id: string;

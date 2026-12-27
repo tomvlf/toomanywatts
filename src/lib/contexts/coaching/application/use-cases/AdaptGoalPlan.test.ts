@@ -4,8 +4,12 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import type { GeneratePlanInput, Plan, PlanGeneratedAuditEntry } from '../../domain/model';
 import type { GoalHistoryEntry, GoalWorkoutReference } from '../../domain/goal-ports';
-import type { GoalRequirements, GoalRoute } from '../../domain/goal-model';
-import { MemoryPlanRepository, memoryWorkoutCatalog } from '../../domain/memory';
+import type { GoalAvailableDay, GoalRequirements, GoalRoute } from '../../domain/goal-model';
+import {
+	MemoryPlanRepository,
+	memoryAdaptationEvidenceReader,
+	memoryWorkoutCatalog
+} from '../../domain/memory';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../../domain/goal-memory';
 import { GRAN_FONDO_TEMPLATE } from '../../domain/services/goal-templates';
 import { phaseOnDate, phaseOnWeek, type PhaseSeason } from '../../domain/services/phase-policy';
@@ -16,6 +20,13 @@ import { GeneratePlan } from './GeneratePlan';
 const UTC = 'UTC';
 const genClock = fixedClock(Date.parse('2026-12-21T12:00:00Z'));
 const adaptClock = fixedClock(Date.parse('2027-01-04T12:00:00Z'));
+const noEvidenceReader = () =>
+	memoryAdaptationEvidenceReader({
+		recordings: [],
+		wellness: [],
+		recordingsComplete: false,
+		wellnessComplete: false
+	});
 
 const goal: GoalRequirements = {
 	sport: 'ride'
@@ -48,7 +59,11 @@ const workouts: readonly GoalWorkoutReference[] = [
 	{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15 }
 ];
 
-async function seedGoalPlan(repo: MemoryPlanRepository, route?: GoalRoute) {
+async function seedGoalPlan(
+	repo: MemoryPlanRepository,
+	route?: GoalRoute,
+	availableDays: readonly GoalAvailableDay[] = days
+) {
 	const generate = GenerateGoalPlan({
 		history: new MemoryGoalHistoryReader(history(180)),
 		catalog: new MemoryGoalWorkoutCatalog(workouts),
@@ -63,7 +78,7 @@ async function seedGoalPlan(repo: MemoryPlanRepository, route?: GoalRoute) {
 		startDate: '2026-12-21',
 		goalDate: '2027-01-18',
 		timeZone: UTC,
-		days,
+		days: availableDays,
 		template: GRAN_FONDO_TEMPLATE,
 		...(route && { route })
 	});
@@ -78,6 +93,7 @@ function adaptDeps(repo: MemoryPlanRepository, bus: EventBus, weeklyMinutes: num
 		repo,
 		history: new MemoryGoalHistoryReader(history(weeklyMinutes)),
 		catalog: new MemoryGoalWorkoutCatalog(workouts),
+		evidence: noEvidenceReader(),
 		clock: adaptClock,
 		bus
 	});
@@ -235,6 +251,7 @@ describe('AdaptGoalPlan', () => {
 				repo,
 				history: new MemoryGoalHistoryReader(history(300)),
 				catalog,
+				evidence: noEvidenceReader(),
 				clock: fixedClock(Date.parse(`${today}T12:00:00Z`)),
 				bus: new EventBus()
 			})({ planId: plan.id }, { id: 'adapt-taper', explanation: 'New ride.' });
@@ -356,6 +373,7 @@ describe('AdaptGoalPlan', () => {
 			repo,
 			history: new MemoryGoalHistoryReader(history(60)),
 			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			evidence: noEvidenceReader(),
 			clock: fixedClock(Date.parse(`${today}T12:00:00Z`)),
 			bus: new EventBus()
 		});
@@ -375,6 +393,121 @@ describe('AdaptGoalPlan', () => {
 		expect(kept, 'the completed session of today must survive the rewrite').toBeDefined();
 		expect(kept?.status).toBe('completed');
 		expect(kept?.completedBy).toEqual({ recordingId: 'recording-1', match: 'linked' });
+	});
+
+	it('eases tomorrow after a heavy ride today and keeps the reduction on later replans', async () => {
+		const repo = new MemoryPlanRepository();
+		const base = await seedGoalPlan(repo, undefined, [
+			{ weekday: 1, sport: 'ride' },
+			{ weekday: 2, sport: 'ride' },
+			{ weekday: 3, sport: 'ride' }
+		]);
+		const sessions = base.weeks.flatMap((week) => week.sessions);
+		const today = sessions.find((session) => session.date === '2027-01-04');
+		const tomorrow = sessions.find((session) => session.date === '2027-01-05');
+		if (!today || !tomorrow) throw Error('consecutive sessions missing');
+		expect(tomorrow.intensity).toBe('hard');
+		const heavyPlan: Plan = {
+			...base,
+			id: 'plan-heavy',
+			weeks: base.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.map((session) =>
+					session.id === today.id
+						? {
+								...session,
+								status: 'completed' as const,
+								intensity: 'hard' as const,
+								workoutId: 'tempo-60',
+								minutes: 60,
+								estimatedTss: 70,
+								completedBy: { recordingId: 'heavy-ride', match: 'linked' as const }
+							}
+						: session
+				)
+			}))
+		};
+		const audit = await repo.listAudit(base.id);
+		if (!audit.ok) throw Error(audit.error);
+		const generated = audit.value.find(
+			(entry): entry is PlanGeneratedAuditEntry => entry.kind === 'plan-generated'
+		);
+		if (!generated) throw Error('generated audit missing');
+		const copied = await repo.saveGenerated(heavyPlan, {
+			...generated,
+			id: 'generated-heavy',
+			planId: heavyPlan.id
+		});
+		expect(copied.ok).toBe(true);
+		const adapt = AdaptGoalPlan({
+			repo,
+			history: new MemoryGoalHistoryReader(history(180)),
+			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			evidence: memoryAdaptationEvidenceReader({
+				recordings: [
+					{
+						id: 'heavy-ride',
+						sport: 'ride',
+						loadMethod: 'powerTSS',
+						recordedAt: Date.parse('2027-01-04T11:00:00Z'),
+						plannedSessionId: today.id,
+						durationMinutes: 120,
+						tss: 200,
+						zoneMinutesTotal: null,
+						z1z2Minutes: null,
+						z4plusMinutes: null,
+						z5plusMinutes: null,
+						sessionRpe: null
+					}
+				],
+				wellness: [],
+				recordingsComplete: false,
+				wellnessComplete: false
+			}),
+			clock: adaptClock,
+			bus: new EventBus()
+		});
+		const result = await adapt(
+			{ planId: heavyPlan.id },
+			{ id: 'heavy-ride', explanation: 'A heavy ride was saved.' }
+		);
+		expect(result.ok).toBe(true);
+		if (!result.ok || !result.value) throw Error('daily load did not adapt the goal plan');
+		expect(result.value.planRevision).toBe(heavyPlan.revision + 1);
+		expect(result.value.audit.changedSessionIds).toContain(tomorrow.id);
+		expect(result.value.audit.appliedRules.map((rule) => rule.id)).toEqual(
+			expect.arrayContaining(['guardrail-today-hard', 'goal-load-adaptation'])
+		);
+		const saved = await repo.get(heavyPlan.id);
+		if (!saved.ok || !saved.value) throw Error('adapted plan missing');
+		const eased = saved.value.weeks
+			.flatMap((week) => week.sessions)
+			.find((session) => session.id === tomorrow.id);
+		expect(eased).toMatchObject({
+			status: 'planned',
+			workoutId: 'easy-90',
+			intensity: 'easy',
+			minutes: 90,
+			estimatedTss: 60
+		});
+		const replay = await adapt(
+			{ planId: heavyPlan.id },
+			{ id: 'heavy-ride', explanation: 'A heavy ride was saved.' }
+		);
+		expect(replay).toEqual(result);
+		const second = await adapt(
+			{ planId: heavyPlan.id },
+			{ id: 'heavy-ride-recheck', explanation: 'The same evidence was checked again.' }
+		);
+		expect(second).toEqual(ok(null));
+		const afterRecheck = await repo.get(heavyPlan.id);
+		if (!afterRecheck.ok || !afterRecheck.value) throw Error('rechecked plan missing');
+		expect(afterRecheck.value.revision).toBe(heavyPlan.revision + 1);
+		expect(
+			afterRecheck.value.weeks
+				.flatMap((week) => week.sessions)
+				.find((session) => session.id === tomorrow.id)?.intensity
+		).toBe('easy');
 	});
 
 	it('rejects a plan with a blank timezone instead of rejecting', async () => {

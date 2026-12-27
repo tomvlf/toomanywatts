@@ -47,6 +47,7 @@ it('reports every check from the newest run: fired, unavailable, otherwise clear
 	expect(report.checkedAt).toBe(20);
 	expect(report.checks.map((check) => [check.id, check.state])).toEqual([
 		['yesterday', 'clear'],
+		['today', 'clear'],
 		['high-zone', 'clear'],
 		['polarization', 'unavailable'],
 		['spike', 'clear'],
@@ -57,7 +58,9 @@ it('reports every check from the newest run: fired, unavailable, otherwise clear
 		['session-rpe', 'clear'],
 		['strain', 'info']
 	]);
-	expect(report.checks[4]!.rule).toEqual(rule('guardrail-training-monotony'));
+	expect(report.checks.find((check) => check.id === 'monotony')?.rule).toEqual(
+		rule('guardrail-training-monotony')
+	);
 	expect(report.checks[0]!.rule).toBeNull();
 });
 
@@ -83,10 +86,10 @@ it('ignores writes that run no guardrails', () => {
 
 it('leaves the zone mix out for a plan without zone targets instead of calling it clear', () => {
 	const report = roadReport({ polarizationTargets: null }, [adapted(10, [])]);
-	expect(report.checks).toHaveLength(8);
+	expect(report.checks).toHaveLength(9);
 	expect(report.checks.map((check) => check.id)).not.toContain('polarization');
 });
 
-it('lists nine checks with distinct ids', () => {
-	expect(new Set(ROAD_CHECKS.map((check) => check.id)).size).toBe(9);
+it('lists ten checks with distinct ids', () => {
+	expect(new Set(ROAD_CHECKS.map((check) => check.id)).size).toBe(10);
 });

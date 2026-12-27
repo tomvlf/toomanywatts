@@ -65,6 +65,25 @@ const rule = (id: string, explanation: string): AppliedRule => ({ id, explanatio
 const isOpenHard = (session: PlannedSession): boolean =>
 	session.status === 'planned' && session.intensity === 'hard';
 
+/** Daily load rules that may also ease a goal-directed plan; its other warnings stay read-only. */
+const GOAL_LOAD_RULES: ReadonlySet<string> = new Set([
+	'guardrail-yesterday-hard',
+	'guardrail-high-zone-time',
+	'guardrail-high-session-rpe',
+	'guardrail-today-hard'
+]);
+const GOAL_LOAD_AUDIT_RULES: ReadonlySet<string> = new Set([
+	...GOAL_LOAD_RULES,
+	'guardrail-yesterday-hard-unavailable',
+	'guardrail-high-zone-time-unavailable',
+	'guardrail-session-rpe-unavailable',
+	'guardrail-today-hard-unavailable'
+]);
+
+/** Whether a later goal replan must preserve this daily-load reduction. */
+export const goalLoadAdapted = (session: PlannedSession): boolean =>
+	session.appliedRules.some(({ id }) => GOAL_LOAD_RULES.has(id));
+
 /** The athlete chose this session's day, by moving it there or by adding it. */
 const placedByAthlete = (session: PlannedSession): boolean =>
 	session.appliedRules.some(({ id }) => id === 'athlete-move' || id === 'athlete-add');
@@ -278,11 +297,17 @@ class Schedule {
 			this.rules.push(rule(ruleId, `${explanation} No eligible hard session remained to change.`));
 	}
 
+	/** Act on one day's hard slot, logging a no-op rather than borrowing another day's session. */
+	keepDayEasy(date: string, ruleId: string, explanation: string): void {
+		const day = date === this.today ? 'today' : date === addDays(this.today, 1) ? 'tomorrow' : date;
+		const hard = this.sessions.find((item) => item.date === date && isOpenHard(item));
+		if (hard) this.replaceHardSession(hard.id, ruleId, `${explanation} Keep ${day} easy.`);
+		else this.rules.push(rule(ruleId, `${explanation} No hard session is scheduled ${day}.`));
+	}
+
 	/** Act only on today's hard slot, logging a no-op rather than borrowing another day's session. */
 	keepTodayEasy(ruleId: string, explanation: string): void {
-		const hard = this.sessions.find((item) => item.date === this.today && isOpenHard(item));
-		if (hard) this.replaceHardSession(hard.id, ruleId, `${explanation} Keep today easy.`);
-		else this.rules.push(rule(ruleId, `${explanation} No hard session is scheduled today.`));
+		this.keepDayEasy(this.today, ruleId, explanation);
 	}
 }
 
@@ -534,8 +559,7 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 	const invalid = validate(input);
 	if (invalid) return err(invalid);
 	const { plan, evidence, at } = input;
-	// This service plans in UTC days, whatever frame an older plan claims.
-	const calendar = planCalendar({}, at);
+	const calendar = planCalendar(plan, at);
 	if (!calendar.ok) return calendar;
 	const { today } = calendar.value;
 	const conflict = contradiction(input, today);
@@ -549,35 +573,72 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		input.workouts
 	);
 	reconcile(schedule, input);
-	const breaches = findings.filter(({ outcome }) => outcome === 'breach');
+	const goalLoadOnly = plan.planningMode === 'goal-directed';
+	const breaches = findings.filter(
+		({ outcome, ruleId }) => outcome === 'breach' && (!goalLoadOnly || GOAL_LOAD_RULES.has(ruleId))
+	);
+	// All daily findings share one goal target, so several breaches cannot cascade into
+	// ease-and-then-ease-again changes on consecutive days. A measured breach today puts
+	// that target tomorrow; otherwise the first open hard slot today or tomorrow is used.
+	const goalDay = goalLoadOnly
+		? breaches.some(({ scope }) => scope === 'next-day')
+			? addDays(today, 1)
+			: schedule.sessions
+					.filter(
+						(session) =>
+							(session.date === today || session.date === addDays(today, 1)) && isOpenHard(session)
+					)
+					.sort((a, b) => a.date.localeCompare(b.date))[0]?.date
+		: undefined;
 	for (const finding of breaches) {
-		if (finding.scope === 'today') schedule.keepTodayEasy(finding.ruleId, finding.explanation);
-		if (finding.scope === 'mix') easeMix(schedule, finding, today);
+		if (goalLoadOnly) {
+			if ((finding.scope === 'today' || finding.scope === 'next-day') && goalDay)
+				schedule.keepDayEasy(goalDay, finding.ruleId, finding.explanation);
+		} else {
+			if (finding.scope === 'today') schedule.keepTodayEasy(finding.ruleId, finding.explanation);
+			if (finding.scope === 'next-day')
+				schedule.keepDayEasy(addDays(today, 1), finding.ruleId, finding.explanation);
+			if (finding.scope === 'mix') easeMix(schedule, finding, today);
+		}
 	}
 	const loadBreaches = breaches.filter(({ scope }) => scope === 'next-week');
 	if (loadBreaches.length) reduceNextWeek(schedule, loadBreaches, today);
-	spaceHardSessions(schedule, today);
-	// Figures without a limit go into the audit and change nothing.
-	for (const { outcome, ruleId, explanation } of findings)
-		if (outcome === 'info') schedule.rules.push(rule(ruleId, explanation));
+	if (!goalLoadOnly) {
+		spaceHardSessions(schedule, today);
+		// Figures without a limit go into the audit and change nothing.
+		for (const { outcome, ruleId, explanation } of findings)
+			if (outcome === 'info') schedule.rules.push(rule(ruleId, explanation));
 
-	if (plan.weeks.some((week) => week.phase === 'taper' && week.endDate >= today))
+		if (plan.weeks.some((week) => week.phase === 'taper' && week.endDate >= today))
+			schedule.rules.push(
+				rule(
+					'taper-integrity',
+					'Adaptation does not add or move sessions during taper; any guardrail action only maintains or reduces the existing taper load.'
+				)
+			);
 		schedule.rules.push(
 			rule(
-				'taper-integrity',
-				'Adaptation does not add or move sessions during taper; any guardrail action only maintains or reduces the existing taper load.'
+				'ramp-rate',
+				'Adaptation adds no sessions or training load; missed work is not redistributed and all changes preserve the existing ramp ceiling.'
 			)
 		);
-	schedule.rules.push(
-		rule(
-			'ramp-rate',
-			'Adaptation adds no sessions or training load; missed work is not redistributed and all changes preserve the existing ramp ceiling.'
-		)
-	);
+	}
 
 	const { weeks, changed } = schedule;
 	const revised =
 		changed.size > 0 || weeks.some((week, index) => totalsChanged(plan.weeks[index], week));
+	if (
+		goalLoadOnly &&
+		weeks
+			.flatMap((week) => week.sessions)
+			.some((session) => changed.has(session.id) && goalLoadAdapted(session))
+	)
+		schedule.rules.push(
+			rule(
+				'goal-load-adaptation',
+				'Daily load eased the next hard goal session; other goal warnings remain read-only and later replans preserve this reduction.'
+			)
+		);
 	return ok({
 		plan: {
 			...plan,
@@ -589,7 +650,10 @@ export function adaptPlan(input: AdaptivePlanInput): Result<AdaptivePlanResult> 
 		},
 		appliedRules: schedule.rules,
 		unavailableRules: findings
-			.filter(({ outcome }) => outcome === 'unavailable')
+			.filter(
+				({ outcome, ruleId }) =>
+					outcome === 'unavailable' && (!goalLoadOnly || GOAL_LOAD_AUDIT_RULES.has(ruleId))
+			)
 			.map(({ ruleId, explanation }) => rule(ruleId, explanation)),
 		missedSessionIds: [
 			...input.confirmedMissedSessionIds,

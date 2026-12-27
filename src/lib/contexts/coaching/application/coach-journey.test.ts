@@ -5,6 +5,7 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock } from '$lib/shared-kernel/types';
 import {
 	MemoryPlanRepository,
+	memoryAdaptationEvidenceReader,
 	memoryPlanningHistoryReader,
 	memoryWorkoutCatalog
 } from '../domain/memory';
@@ -105,6 +106,12 @@ const adaptOn = (repo: MemoryPlanRepository, day: string, activeWeeks = 8) =>
 		repo,
 		history: new MemoryGoalHistoryReader(history(activeWeeks)),
 		catalog: goalCatalog,
+		evidence: memoryAdaptationEvidenceReader({
+			recordings: [],
+			wellness: [],
+			recordingsComplete: false,
+			wellnessComplete: false
+		}),
 		clock: evening(day),
 		bus: new EventBus()
 	})({ planId: 'goal' }, { id: `adapt-${day}`, explanation: 'Review.' });

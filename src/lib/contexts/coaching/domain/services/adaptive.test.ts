@@ -216,6 +216,80 @@ describe('adaptive reconciliation and guardrails', () => {
 		expect(result.value.appliedRules.map((item) => item.id)).toContain('guardrail-soreness');
 	});
 
+	it.each([
+		{ kind: 'high-zone', z5plusMinutes: 30, sessionRpe: null, complete: false },
+		{ kind: 'RPE', z5plusMinutes: 0, sessionRpe: 8, complete: true }
+	] as const)('eases tomorrow in a goal plan after hard $kind evidence today', (measure) => {
+		const seeded = seedPlan();
+		const today = seeded.weeks
+			.flatMap((week) => week.sessions)
+			.find((session) => session.date === '2026-01-08');
+		if (!today) throw Error('today session missing');
+		const plan: Plan = {
+			...seeded,
+			planningMode: 'goal-directed',
+			dateFrame: 'local',
+			timeZone: 'UTC',
+			weeks: seeded.weeks.map((week) => ({
+				...week,
+				sessions: week.sessions.flatMap((session) =>
+					session.id === today.id
+						? [
+								{
+									...session,
+									status: 'completed' as const,
+									completedBy: { recordingId: 'hard-today', match: 'linked' as const }
+								},
+								{ ...session, id: 'tomorrow', date: '2026-01-09' }
+							]
+						: [session]
+				)
+			}))
+		};
+		const result = adaptPlan({
+			plan,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: {
+				recordings: [
+					{
+						id: 'hard-today',
+						recordedAt: Date.parse('2026-01-08T08:00:00Z'),
+						plannedSessionId: today.id,
+						durationMinutes: 60,
+						tss: null,
+						zoneMinutesTotal: 60,
+						z1z2Minutes: 30,
+						z4plusMinutes: 30,
+						z5plusMinutes: measure.z5plusMinutes,
+						sessionRpe: measure.sessionRpe
+					}
+				],
+				wellness: [],
+				recordingsComplete: measure.complete,
+				wellnessComplete: false
+			},
+			workouts
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const sessions = result.value.plan.weeks.flatMap((week) => week.sessions);
+		expect(sessions.find((session) => session.id === today.id)).toMatchObject({
+			status: 'completed',
+			intensity: 'hard'
+		});
+		expect(sessions.find((session) => session.id === 'tomorrow')).toMatchObject({
+			status: 'planned',
+			intensity: 'easy'
+		});
+		expect(result.value.appliedRules.map((rule) => rule.id)).toEqual(
+			expect.arrayContaining([
+				measure.kind === 'high-zone' ? 'guardrail-high-zone-time' : 'guardrail-high-session-rpe',
+				'goal-load-adaptation'
+			])
+		);
+	});
+
 	it("replaces today's hard work when HRV is below the athlete's own baseline", () => {
 		const plan = seedPlan();
 		// 53 normal mornings, then a week clearly lower.
