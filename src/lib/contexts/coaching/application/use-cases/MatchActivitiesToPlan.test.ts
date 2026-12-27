@@ -9,8 +9,10 @@ import {
 	memoryWorkoutCatalog
 } from '../../domain/memory';
 import type { DoneActivity, GeneratePlanInput, Plan, RecordingSummary } from '../../domain/model';
+import { reviewedSessionIds } from '../../domain/services/review-history';
 import { GeneratePlan } from './GeneratePlan';
 import { MatchActivitiesToPlan } from './MatchActivitiesToPlan';
+import { RemoveDeletedActivity } from './RemoveDeletedActivity';
 import { UnlinkSessionMatch } from './UnlinkSessionMatch';
 
 const input: GeneratePlanInput = {
@@ -137,6 +139,80 @@ it('undoes a wrong pair, never pairs it again, and refuses to undo anything else
 	expect((await unlink('plan', id)).ok).toBe(false);
 	expect((await unlink('plan', 'nope')).ok).toBe(false);
 	expect((await unlink('missing-plan', id)).ok).toBe(false);
+});
+
+it('reopens sessions completed by a deleted activity and invalidates their old reviews', async () => {
+	const { repo, match, bus, plan } = await setup(
+		[activity('import-1', '2026-01-01', 35)],
+		[summary('import-1', 35)]
+	);
+	await match('plan');
+	const completed = await repo.get('plan');
+	if (!completed.ok || !completed.value) throw Error('plan missing');
+	const session = sessionOn(completed.value, '2026-01-01');
+	const before = await repo.listAudit('plan');
+	const review = before.ok
+		? before.value.find((entry) => entry.kind === 'session-reviewed')
+		: undefined;
+	if (!review || review.kind !== 'session-reviewed') throw Error('review missing');
+	const adapted = vi.fn();
+	bus.on('PlanAdapted', adapted);
+	const remove = RemoveDeletedActivity(repo, clock, bus);
+	const trigger = { id: 'delete-1', explanation: 'The athlete deleted the activity.' };
+
+	expect(await remove('plan', 'import-1', trigger)).toEqual({ ok: true, value: true });
+	const saved = await repo.get('plan');
+	if (!saved.ok || !saved.value) throw Error('plan missing');
+	expect(saved.value.revision).toBe(plan.revision + 2);
+	expect(sessionOn(saved.value, '2026-01-01')).toMatchObject({ status: 'planned' });
+	expect(sessionOn(saved.value, '2026-01-01')).not.toHaveProperty('completedBy');
+	const audit = await repo.listAudit('plan');
+	if (!audit.ok) throw Error(audit.error);
+	const deletion = audit.value.find(
+		(entry) => entry.kind === 'plan-adapted' && entry.appliedRules[0]?.id === 'activity-deleted'
+	);
+	expect(deletion).toMatchObject({
+		kind: 'plan-adapted',
+		changedSessionIds: [session.id],
+		invalidatedReviewIds: [review.id]
+	});
+	expect(reviewedSessionIds(audit.value).has(session.id)).toBe(false);
+	expect(adapted).toHaveBeenCalledTimes(1);
+	expect(await remove('plan', 'import-1', trigger)).toEqual({ ok: true, value: false });
+	expect(await remove('plan', 'another-activity', trigger)).toEqual({ ok: true, value: false });
+	expect((await remove('missing', 'import-1', trigger)).ok).toBe(false);
+});
+
+it('invalidates a deleted activity review even when its session was already reopened', async () => {
+	const { repo, match, bus } = await setup(
+		[activity('import-1', '2026-01-01', 35)],
+		[summary('import-1', 35)]
+	);
+	await match('plan');
+	const completed = await repo.get('plan');
+	if (!completed.ok || !completed.value) throw Error('plan missing');
+	const session = sessionOn(completed.value, '2026-01-01');
+	await UnlinkSessionMatch(repo, clock, bus)('plan', session.id);
+	const before = await repo.listAudit('plan');
+	const review = before.ok
+		? before.value.find((entry) => entry.kind === 'session-reviewed')
+		: undefined;
+	if (!review) throw Error('review missing');
+
+	expect(
+		await RemoveDeletedActivity(repo, clock, bus)('plan', 'import-1', {
+			id: 'delete-after-unlink',
+			explanation: 'The athlete deleted the activity.'
+		})
+	).toEqual({ ok: true, value: true });
+	const audit = await repo.listAudit('plan');
+	if (!audit.ok) throw Error(audit.error);
+	expect(
+		audit.value.find(
+			(entry) => entry.kind === 'plan-adapted' && entry.appliedRules[0]?.id === 'activity-deleted'
+		)
+	).toMatchObject({ changedSessionIds: [], invalidatedReviewIds: [review.id] });
+	expect(reviewedSessionIds(audit.value).has(session.id)).toBe(false);
 });
 
 it('reports unreadable plans and activities instead of matching nothing', async () => {

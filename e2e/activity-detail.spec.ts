@@ -616,6 +616,174 @@ test('on a phone the sheet steps through three heights and rates in one tap', as
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
+test('Delete activity asks first and removes the activity and its owned local data', async ({
+	page
+}) => {
+	await page.goto('/activity/delete-me');
+	await expect(page.getByRole('alert').filter({ hasText: 'Activity not found.' })).toBeVisible();
+	const plan = {
+		id: 'plan',
+		goal: { id: 'goal', name: 'Fondo', date: '2027-03-01', priority: 'A' },
+		startDate: '2026-12-07',
+		generatedAt: at('2026-12-07'),
+		revision: 2,
+		phase: 'base',
+		periodization: 'linear',
+		availability: [{ weekday: 4, minutes: 60, sport: 'ride' }],
+		polarizationTargets: null,
+		evidence: {
+			asOf: null,
+			sufficiency: 'missing',
+			ftpWatts: null,
+			recentWeeklyMinutes: null,
+			recentWeeklyTss: null,
+			longestSessionMinutes: null
+		},
+		confidence: 'low',
+		weeks: [
+			{
+				id: 'week',
+				startDate: '2026-12-07',
+				endDate: '2026-12-13',
+				phase: 'base',
+				targetMinutes: 60,
+				scheduledMinutes: 30,
+				targetTss: null,
+				scheduledTss: null,
+				rampRate: 0.05,
+				sessions: [
+					{
+						id: 'planned',
+						date: '2026-12-10',
+						status: 'completed',
+						phase: 'base',
+						workoutId: 'endurance',
+						minutes: 30,
+						intensity: 'easy',
+						estimatedTss: null,
+						appliedRules: [],
+						completedBy: { recordingId: 'delete-me', match: 'same-day' }
+					}
+				],
+				appliedRules: []
+			}
+		],
+		workoutIds: ['endurance'],
+		appliedRules: []
+	};
+	await seed(page, {
+		'analysis.recordings': [
+			{
+				id: 'delete-me',
+				sport: 'ride',
+				trackId: 'delete-track',
+				recordedAt: at('2026-12-10'),
+				durationMinutes: 10
+			},
+			{ id: 'remaining', sport: 'ride', recordedAt: at('2026-12-11'), durationMinutes: 20 }
+		],
+		'analysis.samples': [{ id: 'delete-me', samples: [] }],
+		'riding.sessions': [
+			{ id: 'delete-session', recordingId: 'delete-me', mode: 'outdoor', sport: 'ride' }
+		],
+		'outdoor.tracks': [
+			{
+				id: 'delete-track',
+				sport: 'ride',
+				startedAt: at('2026-12-10'),
+				status: 'saved',
+				segments: []
+			}
+		],
+		'analysis.jobs': [
+			{ id: 'performance:delete-me' },
+			{ id: 'terrain:delete-track' },
+			{ id: 'named:delete-track' }
+		],
+		'analysis.climbs': [{ id: 'delete-climb', trackId: 'delete-track' }],
+		'analysis.namedAttempts': [{ id: 'delete-attempt', trackId: 'delete-track' }],
+		'coaching.plan': [plan],
+		'workouts.items': [
+			{ id: 'endurance', name: 'Endurance', sport: 'ride', steps: [{ minutes: 30, percent: 60 }] }
+		]
+	});
+	await page.reload();
+	await page.getByRole('button', { name: 'Delete activity' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Delete activity' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('Coach will recalculate from the activities that remain.');
+	await dialog.getByRole('button', { name: 'Keep activity' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/\/activity\/delete-me$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ride');
+
+	await page.getByRole('button', { name: 'Delete activity' }).click();
+	await dialog.getByRole('button', { name: 'Delete activity', exact: true }).click();
+	await expect(page).toHaveURL(/\/activities$/);
+	const remaining = await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const read = async (store: string) =>
+			new Promise<unknown[]>((resolve, reject) => {
+				const request = db.transaction(store).objectStore(store).getAllKeys();
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+		const result = {
+			recordings: await read('analysis.recordings'),
+			samples: await read('analysis.samples'),
+			sessions: await read('riding.sessions'),
+			tracks: await read('outdoor.tracks'),
+			jobs: await read('analysis.jobs'),
+			climbs: await read('analysis.climbs'),
+			attempts: await read('analysis.namedAttempts')
+		};
+		db.close();
+		return result;
+	});
+	expect(remaining.recordings).toEqual(['remaining']);
+	expect(remaining.samples).toEqual([]);
+	expect(remaining.sessions).toEqual([]);
+	expect(remaining.tracks).toEqual([]);
+	expect(remaining.climbs).toEqual([]);
+	expect(remaining.attempts).toEqual([]);
+	expect(remaining.jobs).not.toContain('performance:delete-me');
+	expect(remaining.jobs).not.toContain('terrain:delete-track');
+	expect(remaining.jobs).not.toContain('named:delete-track');
+	const coachState = () =>
+		page.evaluate(async () => {
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const open = indexedDB.open('tmw');
+				open.onsuccess = () => resolve(open.result);
+				open.onerror = () => reject(open.error);
+			});
+			const request = <T>(make: () => IDBRequest<T>) =>
+				new Promise<T>((resolve, reject) => {
+					const call = make();
+					call.onsuccess = () => resolve(call.result);
+					call.onerror = () => reject(call.error);
+				});
+			const tx = db.transaction(['coaching.plan', 'coaching.audit']);
+			const saved = await request(() => tx.objectStore('coaching.plan').get('plan'));
+			const audit = await request(() => tx.objectStore('coaching.audit').getAll());
+			db.close();
+			return {
+				plan: saved,
+				rules: audit.flatMap(
+					(entry) => entry.appliedRules?.map((rule: { id: string }) => rule.id) ?? []
+				)
+			};
+		});
+	await expect.poll(async () => (await coachState()).rules).toContain('activity-deleted');
+	await expect.poll(async () => (await coachState()).rules).toContain('evidence-refreshed');
+	const coached = await coachState();
+	expect(coached.plan.weeks[0].sessions[0].status).toBe('planned');
+	expect(coached.plan.weeks[0].sessions[0].completedBy).toBeUndefined();
+});
+
 test('Start on an outside ride rides the same road on the trainer', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/activity/hilly');
@@ -664,6 +832,9 @@ test('Start on an outside ride rides the same road on the trainer', async ({ pag
 	await page.reload();
 	const button = page.getByRole('button', { name: 'Start', exact: true });
 	await expect(button).toBeVisible();
+	const box = await button.boundingBox();
+	expect(box?.height).toBe(44);
+	expect(box?.width).toBeLessThan(200);
 	// Half open the sheet shows the button; the smallest phone has room for it once fully open.
 	const grip = page.getByRole('button', { name: 'Resize the sheet' });
 	await grip.press('Enter');

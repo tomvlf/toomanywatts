@@ -55,6 +55,7 @@
 		rating,
 		links,
 		onstart,
+		ondelete,
 		climbHref
 	}: {
 		/** The name of the activity. */
@@ -109,6 +110,8 @@
 		links: Snippet;
 		/** Does the same workout or road again; null when there is nothing to repeat. */
 		onstart: (() => unknown) | null;
+		/** Ask before deleting this activity. */
+		ondelete: (() => unknown) | null;
 		/** The address of a climb's page. */
 		climbHref: (climbId: string) => string;
 	} = $props();
@@ -434,7 +437,21 @@
 					</div>
 				{/each}
 			</dl>
-			{#if onstart}<button type="button" class="go start" onclick={onstart}>Start</button>{/if}
+			{#if onstart || ondelete}
+				<div class="actions">
+					{#if onstart}<button type="button" class="go start" onclick={onstart}>Start</button>{/if}
+					{#if ondelete}
+						<button
+							type="button"
+							class="go quiet delete"
+							aria-label="Delete activity"
+							onclick={ondelete}
+						>
+							Delete
+						</button>
+					{/if}
+				</div>
+			{/if}
 			{@render belongs()}
 			{@render notices()}
 			{@render rating()}
@@ -629,9 +646,18 @@
 		line-height: 1.1;
 		letter-spacing: -0.02em;
 	}
-	.start {
-		width: 100%;
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
 		margin-bottom: 1rem;
+	}
+	.actions .go {
+		min-height: 44px;
+		padding-inline: 1.25rem;
+	}
+	.delete {
+		color: var(--color-danger);
 	}
 	.three dt {
 		color: var(--color-muted);

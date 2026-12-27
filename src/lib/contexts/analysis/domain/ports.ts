@@ -40,7 +40,7 @@ export type { AthleteNamedClimb } from './terrain/athleteClimbs';
 export type { NamedClimbCatalogBBox, NamedClimbCatalogEntry } from './terrain/namedCatalog';
 
 /**
- * Read access to the saved activities. `list` reads every curve of every activity, so only a
+ * Access to the saved activities. `list` reads every curve of every activity, so only a
  * page that compares all curves may use it. Production: the training reader in persistence.
  */
 export interface RecordingRepository extends Reader<Recording> {
@@ -48,11 +48,14 @@ export interface RecordingRepository extends Reader<Recording> {
 	summaries(): Promise<RecordingSummary[]>;
 	/** These activities in full; an ID that is gone is left out. */
 	many(ids: readonly ID[]): Promise<Recording[]>;
+	/** Delete an activity and its owned local data; false means the activity is already gone. */
+	delete(id: ID): Promise<Result<boolean>>;
 }
 /** The making of the summaries and outlines, shared with the storage that keeps them. */
 export { SUMMARY_SHAPE, summarizeRecording, type RecordingSummary } from './recording-summary';
 export { OUTLINE_SHAPE, outlineClimbs, outlinePages } from './terrain/rows';
 export type { ClimbOutline, StoredClimb } from './terrain/rows';
+export { jobId } from './jobs';
 export type { AnalysisJob } from './jobs';
 
 /**

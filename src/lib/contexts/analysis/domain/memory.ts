@@ -64,6 +64,11 @@ export class MemoryRecordingRepository implements RecordingRepository, SessionEf
 		return (await this.list()).filter(({ id }) => ids.includes(id));
 	}
 
+	/** Remove the in-memory recording and report whether it existed. */
+	async delete(id: ID): Promise<Result<boolean>> {
+		return ok(this.recordings.delete(id));
+	}
+
 	/** The samples a recording was saved with, for the samples reader fake. */
 	samplesOf(id: ID): Recording['samples'] | null {
 		return structuredClone(this.recordings.get(id)?.samples ?? null);

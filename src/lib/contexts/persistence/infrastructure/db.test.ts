@@ -42,6 +42,7 @@ it('applies append-only migrations in filename order and timestamps each one', a
 			);
 			expect([...db.transaction('analysis.climbs').store.indexNames]).toContain('groupId');
 			expect([...db.transaction('analysis.jobs').store.indexNames]).toContain('state');
+			expect([...db.transaction('analysis.recordings').store.indexNames]).toContain('trackId');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('recordingId');
 			expect([...db.transaction('riding.sessions').store.indexNames]).toContain('workoutId');
 		}, open);
@@ -149,7 +150,12 @@ it('never reruns a migration whose version was renumbered after it applied', asy
 		upgrade(db) {
 			db.createObjectStore(migrationsStore, { keyPath: 'name' });
 			// Stores every device at this version has, which later migrations clear.
-			for (const name of ['analysis.climbs', 'analysis.segments', 'analysis.jobs'] as const)
+			for (const name of [
+				'analysis.recordings',
+				'analysis.climbs',
+				'analysis.segments',
+				'analysis.jobs'
+			] as const)
 				db.createObjectStore(name, { keyPath: 'id' });
 		}
 	});

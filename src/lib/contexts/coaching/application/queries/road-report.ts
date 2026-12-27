@@ -115,6 +115,7 @@ const NOT_A_GUARDRAIL_RUN = new Set([
 	'evidence-refreshed',
 	'plan-replanned',
 	'match-undone',
+	'activity-deleted',
 	'ai-revision',
 	'athlete-change',
 	'athlete-undo'

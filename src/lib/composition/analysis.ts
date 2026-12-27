@@ -48,6 +48,7 @@ import {
 	RunAnalysisQueue,
 	type AnalysisQueue
 } from '../contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
+import { DeleteActivity } from '../contexts/analysis/application/use-cases/DeleteActivity';
 import { DeclareRecordingCoverage } from '../contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
 import { RateSessionEffort } from '../contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
 import {
@@ -108,6 +109,7 @@ export function composeAnalysis(
 	const recordMorning = RecordMorningReadings(morning, clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, clock, bus);
 	const rateEffort = RateSessionEffort(bindings.recordingRepository, effort, bus);
+	const deleteActivity = DeleteActivity(bindings.recordingRepository, clock, bus);
 	const recordThreshold = RecordThresholdEntry(thresholds, clock, bus);
 	const recordPastWeights = RecordPastWeights(thresholds, clock, bus);
 	const recordEstimatedPace = RecordEstimatedPace(thresholds, clock, bus);
@@ -337,6 +339,11 @@ export function composeAnalysis(
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
+		deleteActivity: async (id: ID) => {
+			const deleted = await analysisQueue.afterCurrent(() => deleteActivity(id));
+			if (deleted.ok) heatmapRefresh.request();
+			return deleted;
+		},
 		/** Earlier rides of the same workout, among the candidates riding found. */
 		earlierRides: readEarlierRides(bindings.recordingRepository),
 		/** One activity's samples for its page; laps and later charts compute in a kept worker. */

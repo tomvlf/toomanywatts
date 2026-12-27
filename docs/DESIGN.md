@@ -523,6 +523,8 @@ skyline in zone colors, with its target dashed, takes the map's place.
   "Tiles unavailable", where tiles cannot load. Without altitudes the ground is one plain tint.
 - "How did it feel?" saves on one tap, and the same tap again takes it back. A guess is only outlined; it
   is never stored.
+- Start is a compact 44 px action beside Delete, not a full-width button. Delete opens a confirmation
+  sheet; only its explicit Delete activity button removes local data and recalculates Coach.
 - A missing value shows `--`, a missing load says why, a part of the page that cannot be read says so
   while the rest still shows.
 - The moving cursor is its own layer, so sliding never redraws the map or the chart.

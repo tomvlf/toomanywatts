@@ -306,6 +306,11 @@ section for the feature you are changing.
 - The activity detail compares the power curve with the best of the same sport's earlier
   activities in the 42 days before (`curveComparison`), simulated ones excluded; an undated
   activity, or a duration nothing earlier recorded, has no best.
+- Delete activity asks for confirmation, then `DeleteActivity` removes the recording and its
+  owned samples, ride session, analysis jobs and derived data in one storage transaction. A GPS
+  track and its terrain rows stay while another recording references that track. The analysis
+  queue finishes its current job before the delete and reconciles afterward; `ActivityDeleted`
+  asks Coaching to reopen affected completions, refresh evidence and recalculate future weeks.
 - `earlierRides` keeps, of the rides riding found for the same workout, the five newest
   recorded before this one, real with real and simulated with simulated, from stored
   summaries. The page adds a "Last time" column to the laps table: the same step's average

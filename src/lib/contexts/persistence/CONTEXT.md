@@ -31,7 +31,9 @@ digests store and an index on job state, so the pending notice reads no finished
 ride but no page showed them. A backup that still holds them restores without them.
 `workouts-002` (v36) adds `workouts.saved`, the workouts saved for later; the app moves the list
 there from localStorage at its next start, so backups hold it. `analysis-019` (v37) adds
-`analysis.wishes`, the catalog climbs the athlete wants to ride.
+`analysis.wishes`, the catalog climbs the athlete wants to ride. `analysis-020` (v38) indexes
+recordings by `trackId`, so deleting one activity can tell whether another still shares its GPS
+track without reading the whole history.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackup` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 
@@ -52,6 +54,11 @@ Storage quota: the browser's estimated usage and capacity for this origin, not a
 A RecordStorePort (devices, tracks, routes) also reads in pages (`listAfter`: rows after an ID, in ID order, one read transaction each), so a long read never deserializes every row in one task. Outdoor's TrackStartReader walks the tracks' `identity` index with a key cursor, so start times come without reading a row.
 
 Persistence provides typed readers for recordings, tracks, routes, and conversations, an idempotent IndexedDB repository for saved ride sessions (indexed by recording ID since `riding-002`, so a recording finds its session by one row), and a coaching repository for plans and audit entries. Plan creation, adaptation and reviewed session completion update the plan and audit in one transaction; decision and review audit writes are idempotent. Plans are indexed by generation time to retrieve the newest plan, and audit entries are indexed by plan ID and returned in stable time order. After Coaching's typed reset confirmation, one transaction clears both coaching stores and returns the number of plans removed; no other store is included. The adapters implement the owning contexts' public ports; the workouts and devices routes keep their existing bindings to `tmw`.
+
+Activity deletion takes the storage write lock and uses one transaction for the recording, samples,
+ride session, jobs, summaries and owned terrain rows. It deletes a GPS track, its jobs, climbs,
+named attempts and heatmap cache only when no other recording references the track; a missing
+activity returns false and writes nothing.
 
 ## Do not
 

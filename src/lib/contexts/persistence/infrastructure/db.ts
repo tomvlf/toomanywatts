@@ -90,7 +90,9 @@ export interface Schema extends DBSchema {
 		indexes: { planId: string };
 	};
 	/** The activities, without their readings of every second. */
-	'analysis.recordings': RepositoryRow<RecordingRepository>;
+	'analysis.recordings': RepositoryRow<RecordingRepository> & {
+		indexes: { trackId: string };
+	};
 	/** Morning answers on sleep, fatigue, stress and soreness. */
 	'analysis.wellness': RepositoryRow<WellnessRepository>;
 	/** Resting heart rate, heart rate variability and sleep. */

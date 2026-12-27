@@ -15,6 +15,7 @@ import type {
 } from '../../domain/ports';
 import { isOpen, pairSessions } from '../../domain/services/session-match';
 import { buildSessionReview } from '../../domain/services/session-review';
+import { invalidatedReviewIds } from '../../domain/services/review-history';
 import '../../domain/events';
 
 /** Whether a value is unknown, or a number of zero or more. */
@@ -47,9 +48,11 @@ export function MatchActivitiesToPlan(
 				(pair) => `${pair.plannedSessionId}\u0000${pair.recordingId}`
 			)
 		);
+		const invalidated = invalidatedReviewIds(audit.value);
 		const taken = new Set<ID>(
 			audit.value.flatMap((entry) =>
 				entry.kind === 'session-reviewed' &&
+				!invalidated.has(entry.id) &&
 				!undone.has(`${entry.plannedSessionId}\u0000${entry.recordingId}`)
 					? [entry.recordingId]
 					: []
