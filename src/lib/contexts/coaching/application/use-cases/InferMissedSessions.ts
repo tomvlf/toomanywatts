@@ -7,6 +7,7 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { AdaptationEvidenceReader, Clock, PlanRepository } from '../../domain/ports';
 import { dateTimestamp } from '../../domain/services/dates';
 import { inferMissedSessions } from '../../domain/services/inferred-miss';
+import { reviewedSessionIds } from '../../domain/services/review-history';
 import type {
 	AdaptAfterMissedSessionsInput,
 	AdaptAfterMissedSessionsResult,
@@ -60,11 +61,7 @@ export function InferMissedSessions(
 		// from the next. Plan days are UTC labels, so the day frame is UTC too.
 		const coveredFrom =
 			typeof since === 'number' ? new Date(since + DAY - 1).toISOString().slice(0, 10) : null;
-		const reviewed = new Set(
-			audit.value.flatMap((entry) =>
-				entry.kind === 'session-reviewed' ? [entry.plannedSessionId] : []
-			)
-		);
+		const reviewed = reviewedSessionIds(audit.value);
 		const today = new Date(at).toISOString().slice(0, 10);
 		const ids = inferMissedSessions(
 			read.value,

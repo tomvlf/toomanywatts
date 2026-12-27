@@ -39,6 +39,7 @@ import { CoachingAutomation } from '../contexts/coaching/application/use-cases/C
 import { EstimateRoute } from '../contexts/coaching/application/use-cases/EstimateRoute';
 import { InferMissedSessions } from '../contexts/coaching/application/use-cases/InferMissedSessions';
 import { MatchActivitiesToPlan } from '../contexts/coaching/application/use-cases/MatchActivitiesToPlan';
+import { RemoveDeletedActivity } from '../contexts/coaching/application/use-cases/RemoveDeletedActivity';
 import {
 	RevisePlan,
 	type RevisePlanInput,
@@ -131,6 +132,7 @@ export function composeCoaching(bindings: Bindings) {
 		bus
 	);
 	const unlinkMatch = UnlinkSessionMatch(bindings.planRepository, clock, bus);
+	const removeDeletedActivity = RemoveDeletedActivity(bindings.planRepository, clock, bus);
 	const adapt = bindings.adaptAfterMissedSessions(
 		bindings.planRepository,
 		adaptationEvidenceReader,
@@ -342,6 +344,25 @@ export function composeCoaching(bindings: Bindings) {
 	});
 	/** Follow the analysis and the calendar. Called last, so analysis hears its own events first. */
 	const follow = () => {
+		bus.on('ActivityDeleted', ({ id, at }) => {
+			const triggerId = `activity-deleted:${id}:${at}`;
+			const explanation = `Coach reread training history after activity ${id} was deleted.`;
+			void coaching.onLatest('Deleted activity removal failed', {
+				legacy: (planId) => removeDeletedActivity(planId, id, { id: triggerId, explanation }),
+				goal: (planId) => removeDeletedActivity(planId, id, { id: triggerId, explanation })
+			});
+			void coaching.onLatest('Session matching failed', {
+				legacy: (planId) => matchActivities(planId),
+				goal: (planId) => matchActivities(planId)
+			});
+			void inferLatest();
+			void refreshLatestEvidence(triggerId, explanation);
+			void recheck(triggerId, `Coach checked the plan after activity ${id} was deleted.`);
+			void replanLatest(
+				triggerId,
+				`Coach recalculated the weeks after today after activity ${id} was deleted.`
+			);
+		});
 		// One coaching recheck per finished run, not one per analyzed activity.
 		bus.on('AnalysisQueueDrained', ({ recordings }) => {
 			if (!recordings) return;

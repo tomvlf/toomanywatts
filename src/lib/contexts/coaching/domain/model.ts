@@ -475,6 +475,8 @@ export type PlanAdaptedAuditEntry = AuditEntryBase &
 		missedSessionIds: readonly ID[];
 		/** The sessions that changed. */
 		changedSessionIds: readonly ID[];
+		/** Earlier session reviews invalidated because their activity was deleted. */
+		invalidatedReviewIds?: readonly ID[];
 		/** The checks that could not run, and why. */
 		unavailableRules: readonly AppliedRule[];
 		/** One line per changed session or weekly target, for replans. */

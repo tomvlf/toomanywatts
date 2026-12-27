@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application, integrations, selectedSport } from '$lib/composition';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
@@ -23,6 +24,7 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import { workoutTitles } from '$lib/planned-workout';
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 	import { COURSE_KINDS, type CourseSource } from '$lib/contexts/riding/application/dto';
 	import { getSport, sportId } from '$lib/shared-kernel/sports';
 	import { loadLand } from '../route-picture';
@@ -76,6 +78,9 @@
 	let connected = $state(false);
 	/** How far the calculation is; null when it is done. */
 	let job = $state<Readonly<{ state: string; error: string | null }> | null>(null);
+	let confirmingDelete = $state(false);
+	let deleting = $state(false);
+	let deleteFailure = $state('');
 
 	/** The planned workout this activity did and its week. A simulated one counts in neither. */
 	let belongsTo = $state.raw<readonly SheetLink[]>([]);
@@ -193,6 +198,26 @@
 	);
 	/** What to show when nothing was measured. */
 	const nothing = $derived(picture && !picture.series ? 'No samples' : null);
+
+	/** Delete after confirmation, show a failure, or return to the activity list. */
+	async function removeActivity() {
+		deleting = true;
+		deleteFailure = '';
+		try {
+			const result = await (await application()).deleteActivity(record.id);
+			if (!result.ok) {
+				deleteFailure = result.error;
+				deleting = false;
+				return;
+			}
+		} catch (error) {
+			deleteFailure = `Couldn’t delete this activity: ${String(error)}`;
+			deleting = false;
+			return;
+		}
+		confirmingDelete = false;
+		await goto(resolve('/activities'));
+	}
 </script>
 
 <MapSheet
@@ -227,6 +252,10 @@
 	}}
 	{nothing}
 	onstart={again && (() => startAgain(again))}
+	ondelete={() => {
+		deleteFailure = '';
+		confirmingDelete = true;
+	}}
 	climbHref={(id) => resolve('/climbs/[id]', { id })}
 >
 	{#snippet belongs()}
@@ -293,3 +322,36 @@
 		</SheetDialog>
 	{/snippet}
 </MapSheet>
+
+<Sheet title="Delete activity" bind:open={confirmingDelete}>
+	<p>Delete this activity from this device? This cannot be undone.</p>
+	<p>Coach will recalculate from the activities that remain.</p>
+	{#if deleteFailure}<p role="alert">{deleteFailure}</p>{/if}
+	<div class="confirm">
+		<button type="button" class="go danger" disabled={deleting} onclick={removeActivity}>
+			{deleting ? 'Deleting…' : 'Delete activity'}
+		</button>
+		<button
+			type="button"
+			class="go quiet"
+			disabled={deleting}
+			onclick={() => (confirmingDelete = false)}
+		>
+			Keep activity
+		</button>
+	</div>
+</Sheet>
+
+<style>
+	.confirm {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-top: 1.5rem;
+	}
+	.danger {
+		border: 2px solid var(--color-danger);
+		background: var(--color-surface);
+		color: var(--color-danger);
+	}
+</style>

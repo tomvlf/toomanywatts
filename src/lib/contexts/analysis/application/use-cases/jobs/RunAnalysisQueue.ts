@@ -74,6 +74,8 @@ export type AnalysisQueue = Readonly<{
 	retryFailed(): Promise<Result<number>>;
 	/** How much work is waiting, done or failed. */
 	status(): Promise<Result<AnalysisStatus>>;
+	/** Hold the queue, wait for the current job, run one change, then reconcile. */
+	afterCurrent<T>(change: () => Promise<T>): Promise<T>;
 	/** One target's job, or null before reconciliation has seen it. */
 	job(kind: AnalysisKind, targetId: ID): Promise<Result<AnalysisJob | null>>;
 }>;
@@ -359,6 +361,18 @@ export function RunAnalysisQueue(deps: {
 		async status() {
 			const jobs = await deps.jobs.unfinished();
 			return jobs.ok ? ok(summarizeJobs(jobs.value)) : jobs;
+		},
+		/** Run a storage change while analysis is held, then start reconciliation. */
+		async afterCurrent<T>(change: () => Promise<T>): Promise<T> {
+			pauses.add('recalculate');
+			try {
+				if (running) await running;
+				return await change();
+			} finally {
+				pauses.delete('recalculate');
+				dirty = true;
+				void queue.kick();
+			}
 		},
 		/** The state of one job. */
 		async job(kind, targetId) {

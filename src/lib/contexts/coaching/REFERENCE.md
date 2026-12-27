@@ -269,8 +269,9 @@ recalculation never race for a revision.
   atomically at the expected revision. The audit ID is keyed to the trigger, so
   a replay returns the saved result. `PlanReplanned` is emitted only after a new save.
 - Production composition runs it after every saved session review (refresh,
-  then guardrails, then replan) and after background analysis finishes newly
-  analyzed activities, which also follows a threshold change. It shares the
+  then guardrails, then replan), after background analysis finishes newly
+  analyzed activities, and after an activity is deleted; threshold changes also
+  refresh the evidence first. It shares the
   automatic coaching queue; failures are reported through the app-shell error
   event. `/coach` shows "Plan recalculated" with the change count above the
   weeks when the shown revision came from a replan, and lists the changes in
@@ -410,6 +411,11 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   session is `planned` again, the pair is kept in `rejectedMatches` so it is never
   made again, and a `plan-adapted` audit entry with rule `match-undone` records it at
   the next revision. The calendar's day card offers the Unlink button.
+- `RemoveDeletedActivity` reopens every session whose `completedBy` names the deleted
+  recording, whether the match was linked or same-day. Its `activity-deleted` audit names
+  the earlier review IDs it invalidates, so missed-session checks and later matching do not
+  treat the deleted activity as evidence. Deletion then follows the usual matching, evidence
+  refresh, guardrail and future-week recalculation queue.
 - All runs go through the coaching automation queue, so matching, guardrails and
   replans never compete for the same plan revision.
 

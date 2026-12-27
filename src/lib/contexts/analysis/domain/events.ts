@@ -16,6 +16,8 @@ declare module '$lib/shared-kernel/events' {
 		RecordingCoverageDeclared: { since: number | null; at: number };
 		/** The athlete told how hard an activity felt. */
 		SessionEffortRated: { id: ID; sessionRpe: number | null };
+		/** An activity and its owned local data were deleted. */
+		ActivityDeleted: { id: ID; at: number };
 		/** Thresholds of this sport may differ for activities on or after `from` (UTC midnight). */
 		ThresholdsChanged: { sport: SportId; from: number };
 		/**

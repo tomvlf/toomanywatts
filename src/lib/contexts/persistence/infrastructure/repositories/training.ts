@@ -7,6 +7,7 @@ import type { RecordingRepository } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
 import { sharedRows } from '../shared-rows';
 import { rebuildSummaries, storedSummaries, summariesFromRows, withSport } from '../digests';
+import { activityDeletionStore } from './activity-deletion.idb';
 export { planRepository } from './plan.idb';
 
 /** The drawer with the activities. */
@@ -28,6 +29,7 @@ const summaries = sharedRows(name, async () => {
 export const recordingRepository = (): RecordingRepository => ({
 	list,
 	summaries,
+	delete: activityDeletionStore().delete,
 	/** Preserve undefined for missing rows instead of constructing a default record. */
 	get: (id) =>
 		withTrainingDB(async (db) => {

@@ -16,6 +16,7 @@ import { adaptPlan } from '../../domain/services/adaptive';
 import { dateTimestamp } from '../../domain/services/dates';
 import { guardrailEvidenceFrom } from '../../domain/services/guardrails';
 import { planCalendar } from '../../domain/services/plan-day';
+import { reviewedSessionIds } from '../../domain/services/review-history';
 import '../../domain/events';
 
 /** Which sessions of which plan the athlete confirmed as missed. */
@@ -99,12 +100,8 @@ export const AdaptAfterMissedSessions =
 		);
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
 		// A persisted review is stronger evidence than a later missed-session claim.
-		const reviewedSessionIds = new Set(
-			existingAudit.value.flatMap((entry) =>
-				entry.kind === 'session-reviewed' ? [entry.plannedSessionId] : []
-			)
-		);
-		const contradictorySession = missedSessionIds.find((id) => reviewedSessionIds.has(id));
+		const reviewed = reviewedSessionIds(existingAudit.value);
+		const contradictorySession = missedSessionIds.find((id) => reviewed.has(id));
 		if (contradictorySession)
 			return err(
 				`Session ${contradictorySession} already has a saved review and cannot be marked missed.`

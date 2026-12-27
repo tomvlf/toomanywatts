@@ -40,7 +40,7 @@ morning readings) and the aerobic signals are specified in
 [REFERENCE.md](./REFERENCE.md). Read the section for the feature you are changing; do
 not read the whole file.
 
-- Events: WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated
+- Events: WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated ActivityDeleted
   ThresholdsChanged WeightsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   WishForClimb GetClimbAttempts GetClimbAtlas GetClimbTimes GetClimbHeights GetClimbGround GetNamedClimb
@@ -48,7 +48,7 @@ not read the whole file.
   RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps FindActivitiesOnRoad RecordThresholdEntry RecordPastWeights EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
-  RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams
+  RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams DeleteActivity
 - Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository ClimbWishRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
 
 ## Do not

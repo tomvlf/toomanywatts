@@ -114,7 +114,7 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `missed-session-no-make-up`                   | A confirmed miss stays missed; its load is not moved                                                                                                                                                                                                                                              | Missed work is not made up, as in `ramp-rate`                                                                                                                                                                                                                                    | product choice |
 | `coverage-inferred-miss`                      | Under declared coverage, a session with no activity of its sport on its day or grace day, once both have ended, counts as missed; the adaptation re-checks the grace period and the no-activity claim instead of trusting the caller                                                              | `MISS_GRACE_DAYS`; all day comparisons use the plan's UTC calendar                                                                                                                                                                                                               | product choice |
 
-### Session matching and review (`session-review.ts`, `MatchActivitiesToPlan`, `UnlinkSessionMatch`)
+### Session matching and review (`session-review.ts`, `MatchActivitiesToPlan`, `UnlinkSessionMatch`, `RemoveDeletedActivity`)
 
 | Rule                        | What it does                                                                                       | Basis                                    | Label          |
 | --------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------- |
@@ -128,6 +128,7 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `session-short`             | Shorter than planned; no make-up minutes                                                           | Missed work is not made up               | product choice |
 | `session-over`              | Longer than planned; recovery is kept                                                              | Same as `session-short`                  | product choice |
 | `match-undone`              | The athlete said the activity was not that session; the pair is never matched again                | The athlete's word wins                  | record         |
+| `activity-deleted`          | Deleting an activity reopens its completed sessions and invalidates their earlier reviews          | Deleted data is not training evidence    | record         |
 
 ### Audit triggers
 
