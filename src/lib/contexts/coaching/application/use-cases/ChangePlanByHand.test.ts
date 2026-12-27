@@ -117,6 +117,12 @@ async function goalPlan() {
 			repo,
 			history: new MemoryGoalHistoryReader(history(60)),
 			catalog: new MemoryGoalWorkoutCatalog(workouts),
+			evidence: memoryAdaptationEvidenceReader({
+				recordings: [],
+				wellness: [],
+				recordingsComplete: false,
+				wellnessComplete: false
+			}),
 			clock: noon(TODAY),
 			bus: new EventBus()
 		})({ planId: 'plan' }, { id, explanation: 'After a ride.' });

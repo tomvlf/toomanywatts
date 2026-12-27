@@ -5,20 +5,19 @@
 
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import {
-	calendarDayDiff,
-	epochToCalendarDay,
-	validateTimeZone
-} from '$lib/shared-kernel/calendar-core';
+import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import type { ClockPort } from '$lib/shared-kernel/types';
 import type { GoalHistoryReader, GoalWorkoutCatalog } from '../../domain/goal-ports';
-import type { PlanRepository } from '../../domain/ports';
+import type { AdaptationEvidenceReader, PlanRepository } from '../../domain/ports';
 import type { Plan, PlanAdaptedAuditEntry, PlanWeek, PlannedSession } from '../../domain/model';
 import { goalProgress, goalStart } from '../../domain/services/goal-progress';
 import { goalTemplateFor } from '../../domain/services/route-goal';
 import { chosenByHand, vacatedDays } from '../../domain/services/athlete-change';
 import { goalBaseline } from '../../domain/services/goal-assessment';
 import type { PhaseSeason } from '../../domain/services/phase-policy';
+import { adaptPlan, goalLoadAdapted } from '../../domain/services/adaptive';
+import { guardrailEvidenceFrom } from '../../domain/services/guardrails';
+import { planCalendar } from '../../domain/services/plan-day';
 import { goalEvidence, goalPlanWeek, goalWeekIndex, toPlannedSession } from './goal-plan-record';
 import type { GoalPlanRunner } from './GoalPlan';
 import '../../domain/events';
@@ -47,11 +46,11 @@ const synchronousGoalPlan: GoalPlanRunner = async (input) =>
 /**
  * Adapt a goal-directed plan: re-run the pure goal planner for the remaining slots
  * from the athlete's updated 56-day history, preserve every past session, and save
- * one new revision with an atomic adaptation audit. When the fresh prescription
- * matches the saved future sessions exactly, nothing is written. Past sessions and
- * sessions the AI advisor changed are kept; the goal day itself never receives a session. Sessions dated today
- * or earlier are kept exactly as saved, so a session completed earlier today is
- * never dropped by a rewrite.
+ * one new revision with an atomic adaptation audit. Daily load guardrails can also ease
+ * the next hard session. When neither the fresh prescription nor daily load changes anything,
+ * nothing is written. Past sessions, sessions the AI advisor changed and earlier load reductions
+ * are kept; the goal day itself never receives a session. Sessions dated today or earlier are
+ * kept exactly as saved, so a session completed earlier today is never dropped by a rewrite.
  */
 export function AdaptGoalPlan(deps: {
 	/** The plans. */
@@ -60,6 +59,8 @@ export function AdaptGoalPlan(deps: {
 	history: GoalHistoryReader;
 	/** The workouts to choose from. */
 	catalog: GoalWorkoutCatalog;
+	/** The measured load and wellness evidence for daily guardrails. */
+	evidence: AdaptationEvidenceReader;
 	/** The current time. */
 	clock: ClockPort;
 	/** Announces what happened. */
@@ -123,12 +124,11 @@ export function AdaptGoalPlan(deps: {
 		if (previous) return ok({ planRevision: previous.toRevision, audit: previous });
 
 		// A plan restored from an older backup can carry a blank or invalid
-		// timezone; reject it explicitly instead of letting the calendar
-		// arithmetic throw (epochToCalendarDay rejects blank zones).
+		// timezone; reject it explicitly instead of guessing a calendar day.
 		const timeZone = plan.timeZone ?? 'UTC';
-		const zone = validateTimeZone(timeZone);
-		if (!zone.ok) return err(`Cannot adapt goal plan: ${zone.error}`);
-		const today = epochToCalendarDay(at, zone.timeZone);
+		const calendar = planCalendar(plan, at);
+		if (!calendar.ok) return err(`Cannot adapt goal plan: ${calendar.error}`);
+		const { today } = calendar.value;
 		if (calendarDayDiff(today, plan.goal.date) <= 0) return ok(null);
 
 		const historyResult = await deps.history.get(timeZone, today);
@@ -168,9 +168,14 @@ export function AdaptGoalPlan(deps: {
 		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
 		// Only sessions after today are regenerated. Every saved session dated today or
 		// earlier, including one completed earlier today, is kept exactly as saved. So is a
-		// later one that is no longer open or that the athlete or the advisor chose.
+		// later one that is no longer open, that the athlete or the advisor chose, or that
+		// daily load already eased; a replan must not turn that reduction back into hard work.
 		const kept = savedSessions.filter(
-			(session) => session.date <= today || session.status !== 'planned' || chosenByHand(session)
+			(session) =>
+				session.date <= today ||
+				session.status !== 'planned' ||
+				chosenByHand(session) ||
+				goalLoadAdapted(session)
 		);
 		const keptIds = new Set(kept.map((session) => session.id));
 		const keptDates = new Set([...kept.map((session) => session.date), ...vacatedDays(plan)]);
@@ -189,8 +194,9 @@ export function AdaptGoalPlan(deps: {
 		const futureDates = new Set(future.map((session) => session.date));
 		const removed = replaceable.filter((session) => !futureDates.has(session.date));
 		// Confidence decides whether a hard day carries a warning, so its change is saved too.
-		if (changed.length === 0 && removed.length === 0 && assessment.confidence === plan.confidence)
-			return ok(null);
+		// Daily load is checked below even when the fresh prescription itself is unchanged.
+		const prescriptionChanged =
+			changed.length > 0 || removed.length > 0 || assessment.confidence !== plan.confidence;
 
 		// Weeks entirely before today stay saved; the current and later weeks take their
 		// targets from the fresh prescription, which counts the same plan weeks.
@@ -224,41 +230,77 @@ export function AdaptGoalPlan(deps: {
 			goalAssessment: assessment,
 			goalStart: started ? goalStart(plan) : demonstrated
 		};
+		const evidenceResult = await deps.evidence.get(
+			guardrailEvidenceFrom(updated, calendar.value),
+			at
+		);
+		if (!evidenceResult.ok)
+			return err(`Cannot read goal adaptation evidence: ${evidenceResult.error}`);
+		const adapted = adaptPlan({
+			plan: updated,
+			at,
+			confirmedMissedSessionIds: [],
+			evidence: evidenceResult.value,
+			workouts: catalogResult.value
+		});
+		if (!adapted.ok) return err(`Cannot adapt goal daily load: ${adapted.error}`);
+		const loadChanged = adapted.value.plan.revision !== updated.revision;
+		if (!prescriptionChanged && !loadChanged) return ok(null);
+		// The planner and its daily-load check share one revision and one atomic audit.
+		const finalPlan: Plan = {
+			...adapted.value.plan,
+			revision: plan.revision + 1,
+			appliedRules: [...result.appliedRules, ...adapted.value.appliedRules]
+		};
+		const changedSessionIds = [
+			...new Set([
+				...changed.map((session) => session.id),
+				...removed.map((session) => session.id),
+				...adapted.value.changedSessionIds
+			])
+		].sort();
+		const finalSessions = finalPlan.weeks.flatMap((week) => week.sessions);
 		const auditEntry: PlanAdaptedAuditEntry = {
 			id: audit.id,
 			planId: plan.id,
 			at,
 			kind: 'plan-adapted',
 			fromRevision: plan.revision,
-			toRevision: updated.revision,
+			toRevision: finalPlan.revision,
 			missedSessionIds: [],
-			changedSessionIds: [...new Set([...changed, ...removed].map((session) => session.id))].sort(),
-			unavailableRules: result.emptySlots
-				.filter((empty) => empty.date > today)
-				.map((empty) => empty.rule),
-			confidence: updated.confidence,
-			explanation: audit.explanation,
-			appliedRules: result.appliedRules,
-			changes: [
-				...changed.map((session) => ({
-					date: session.date,
-					text: `${session.intensity}, ${session.minutes} min`
-				})),
-				...removed.map((session) => ({ date: session.date, text: 'removed' }))
-			]
+			changedSessionIds,
+			unavailableRules: [
+				...result.emptySlots.filter((empty) => empty.date > today).map((empty) => empty.rule),
+				...adapted.value.unavailableRules
+			],
+			confidence: finalPlan.confidence,
+			explanation: [
+				audit.explanation,
+				...adapted.value.appliedRules.map((item) => `${item.id}: ${item.explanation}`)
+			].join('\n'),
+			appliedRules: finalPlan.appliedRules,
+			changes: changedSessionIds
+				.map((id) => {
+					const before = savedSessions.find((session) => session.id === id);
+					const after = finalSessions.find((session) => session.id === id);
+					return {
+						date: after?.date ?? before?.date ?? today,
+						text: after ? `${after.intensity}, ${after.minutes} min` : 'removed'
+					};
+				})
 				.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
 				.map(({ date, text }) => `${date}: ${text}`)
 		};
-		const saved = await deps.repo.saveAdapted(updated, auditEntry, plan.revision);
+		const saved = await deps.repo.saveAdapted(finalPlan, auditEntry, plan.revision);
 		if (!saved.ok) return err(`Cannot save goal adaptation: ${saved.error}`);
 		if (saved.value) {
 			deps.bus.emit('PlanAdapted', {
 				id: auditEntry.id,
 				planId: plan.id,
-				revision: updated.revision,
+				revision: finalPlan.revision,
 				auditId: auditEntry.id
 			});
 		}
-		return ok({ planRevision: updated.revision, audit: auditEntry });
+		return ok({ planRevision: finalPlan.revision, audit: auditEntry });
 	}
 }

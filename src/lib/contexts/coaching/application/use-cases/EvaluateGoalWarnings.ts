@@ -114,7 +114,7 @@ export const EvaluateGoalWarnings =
 					{
 						id: 'goal-warning-only',
 						explanation:
-							'Guardrail breaches produce warnings only; they never mutate the plan or advance its revision.'
+							'This warning evaluation never mutates the plan or advances its revision; AdaptGoalPlan saves daily-load adaptation separately.'
 					}
 				],
 				warnings: evaluated.value

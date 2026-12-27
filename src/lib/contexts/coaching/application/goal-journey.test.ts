@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock } from '$lib/shared-kernel/types';
 import { MemoryGoalHistoryReader, MemoryGoalWorkoutCatalog } from '../domain/goal-memory';
-import { MemoryPlanRepository } from '../domain/memory';
+import { MemoryPlanRepository, memoryAdaptationEvidenceReader } from '../domain/memory';
 import type { Plan, PlannedSession } from '../domain/model';
 import { GRAN_FONDO_TEMPLATE } from '../domain/services/goal-templates';
 import { AdaptGoalPlan } from './use-cases/AdaptGoalPlan';
@@ -111,6 +111,12 @@ async function season(
 			repo,
 			history: history(rides, today),
 			catalog,
+			evidence: memoryAdaptationEvidenceReader({
+				recordings: [],
+				wellness: [],
+				recordingsComplete: false,
+				wellnessComplete: false
+			}),
 			clock: fixedClock(at(today)),
 			bus: new EventBus()
 		})({ planId: 'goal' }, { id: `ride-${today}`, explanation: 'Ride.' });

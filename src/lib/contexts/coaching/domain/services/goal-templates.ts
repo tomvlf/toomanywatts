@@ -293,7 +293,10 @@ export const GOAL_RULE_IDS = [
 		id: 'goal-route',
 		explanation: "Reads what to train for from the time the athlete's own route takes"
 	},
-	{ id: 'goal-warning-only', explanation: 'Guardrail breaches warn; never mutate the plan' },
+	{
+		id: 'goal-warning-only',
+		explanation: 'This warning evaluation never mutates the plan; daily-load adaptation is separate'
+	},
 	{
 		id: 'multi-day-stages',
 		explanation:

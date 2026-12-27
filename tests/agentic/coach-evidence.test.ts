@@ -84,6 +84,8 @@ it('finds the coach rules it checks', () => {
 	for (const known of [
 		'guardrail-hrv-below-baseline',
 		'guardrail-yesterday-hard',
+		'guardrail-today-hard',
+		'goal-load-adaptation',
 		'matched-session-completed',
 		'session-spike-cap',
 		'coverage-inferred-miss'
@@ -136,6 +138,8 @@ it('keeps rule wording and documented numbers in step with the code', () => {
 		['session-spike-cap', ['110%', '30 days']],
 		['recovery-week', ['70%']],
 		['guardrail-yesterday-hard', ['1.5', "week's TSS target"]],
+		['guardrail-today-hard', ['1.5', "week's TSS target", 'tomorrow']],
+		['goal-load-adaptation', ['read-only', 'preserve']],
 		['guardrail-high-zone-time', ['25 minutes', '105%']],
 		['guardrail-training-monotony', ['2.0']],
 		['guardrail-soreness', ['6 or more']],

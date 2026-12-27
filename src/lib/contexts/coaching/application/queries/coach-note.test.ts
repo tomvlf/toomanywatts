@@ -87,8 +87,17 @@ describe('coachNote', () => {
 		],
 		['guardrail-hrv-below-baseline', null, 'HRV is below your usual: keep today easy.'],
 		['guardrail-yesterday-hard', null, 'Yesterday was harder than planned: keep today easy.'],
-		['guardrail-high-zone-time', null, 'Many hard minutes in 48 h: keep today easy.'],
-		['guardrail-high-session-rpe', null, 'A recent session felt very hard: keep today easy.'],
+		[
+			'guardrail-today-hard',
+			null,
+			'Recent training was harder than planned: keep the next hard day easy.'
+		],
+		['guardrail-high-zone-time', null, 'Many hard minutes in 48 h: keep the next hard day easy.'],
+		[
+			'guardrail-high-session-rpe',
+			null,
+			'A recent session felt very hard: keep the next hard day easy.'
+		],
 		['guardrail-weekly-load-spike', null, 'Last week went well over plan.'],
 		['guardrail-polarization-breach', null, 'Few easy minutes in the last 7 days.'],
 		['guardrail-training-monotony', null, 'Your days are too much alike.']

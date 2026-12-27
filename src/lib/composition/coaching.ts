@@ -276,6 +276,7 @@ export function composeCoaching(bindings: Bindings) {
 		repo: bindings.planRepository,
 		history: goalHistory,
 		catalog: goalCatalog,
+		evidence: adaptationEvidenceReader,
 		clock,
 		bus,
 		runPlan: goalPlanInWorker
