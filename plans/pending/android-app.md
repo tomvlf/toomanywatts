@@ -165,6 +165,11 @@ adapters; ~120k LOC unchanged.
   `android.yml`. The native BLE side implements the existing Web Bluetooth interfaces
   (`BleApi`) over a raw-byte `BleTransport` plugin instead of a new `DeviceGateway`,
   so every protocol gateway, the detector and the codecs are shared unchanged.
+- 2026-12-28 — Phase 3 merged to `main` as PR #41 (CI + Android green). The in-app
+  note for PWA↔app switchers (owner decision: no backup-file migration; activities via
+  FIT/Intervals.icu, plans/settings/wellness recreated) is in Settings › Backups with an
+  e2e test. Phase 4 release still waits for the owner's store accounts and signing keys;
+  the manual screen-off and BLE hardware protocols also remain with the owner's devices.
 
 ---
 
