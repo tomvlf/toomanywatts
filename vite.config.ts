@@ -46,10 +46,7 @@ export default defineConfig(({ command, isPreview }) =>
 								'client/workouts/*.json.gz',
 								// Named-climb manifest is local and small; individual packs stay
 								// on demand until a matching track asks for one.
-								'client/climbs/manifest.json',
-								// The public welcome page and what it loads, so /welcome opens offline too.
-								'client/welcome.html',
-								'client/welcome-assets/*'
+								'client/climbs/manifest.json'
 							]
 						},
 						manifest: {

@@ -259,6 +259,15 @@ they measure. Look at `app/welcome.html` beside the real page.
 6. Check at 390×844, 360×640 and 1392×850: words over the pictures readable (AA), every drawn person
    anatomically right at large size, nothing moving with reduced motion.
 
+**Correction, 2026-12-28, on `vibe/pwa-welcome-offline` (chosen with the repo owner).** Item 3 is
+reverted: the two `globPatterns` lines are out again. The app-shell context keeps the welcome page
+out of the precache and lets `/welcome` through to the network; the cache audit in
+`e2e-pwa/shell.spec.ts` admits only listed static paths and turned CI red on the new entries; the
+precache added 1.1 MB to every install; and it would not have served `/welcome` offline anyway (only
+`/welcome.html`, which nothing links to). The item's goal — a rider who opens `/welcome` later gets
+no network error — already holds without it: offline the service worker answers `/welcome` with the
+app shell, pinned by a test in `e2e-pwa/welcome.spec.ts`.
+
 **Clean-up.** Search first; remove only what nothing references any more.
 
 - The old scenes and `Shape` drawings: `src/lib/ui/poster/` (`Shapes.svelte`, `shapes.ts`), `WORLDS`
