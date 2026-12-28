@@ -4,6 +4,9 @@
 	"private": true,
 	"type": "module",
 	"license": "Apache-2.0",
+	"engines": {
+		"node": ">=24"
+	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
@@ -14,6 +17,9 @@
 		"prebuild": "node scripts/build-workout-index.mjs && node scripts/build-climb-catalog.mjs",
 		"build": "vite build && node scripts/finalize.mjs",
 		"preview": "vite preview",
+		"android:icons": "node scripts/android-icons.mjs",
+		"android:sync": "npm run build && npx cap sync android",
+		"android:build": "npm run android:icons && npm run android:sync && cd android && ./gradlew assembleDebug",
 		"prepare": "svelte-kit sync",
 		"check": "npm run lint && npm run test:unit && npm run test:agentic && npm run build",
 		"check:prepush": "npm run lint && npm run test:unit -- --coverage && npm run test:agentic && npm run build && npm run test:e2e:pwa && sh scripts/container.sh optional",
@@ -38,6 +44,8 @@
 		"format": "prettier --write ."
 	},
 	"devDependencies": {
+		"@capacitor/android": "^9.2.1",
+		"@capacitor/cli": "^9.2.1",
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/figtree": "^5.3.1",
 		"@playwright/test": "^1.65.1",
