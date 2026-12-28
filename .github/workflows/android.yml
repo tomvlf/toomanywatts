@@ -24,8 +24,7 @@ on:
       - 'scripts/android-icons.mjs'
   workflow_dispatch:
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -61,20 +60,11 @@ jobs:
       - name: Build debug APK
         run: |
           cd android
-          set -o pipefail
-          gradle assembleDebug --stacktrace --console=plain 2>&1 | tee /tmp/tmw-gradle.log
-      # On a failure, commit the gradle output to the branch so it can be read
-      # without actions log permissions (removed again after diagnosing).
-      - name: Save the build log to the repo
-        if: failure()
-        run: |
-          cp /tmp/tmw-gradle.log android/build-log.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/build-log.txt
-          git commit -m "ci: gradle build log" || true
-          BRANCH="${{ github.event.pull_request.head.ref || github.ref_name }}"
-          git push origin "HEAD:refs/heads/$BRANCH" || true
+          if ! gradle assembleDebug --stacktrace --console=plain > /tmp/tmw-gradle.log 2>&1; then
+            grep -E "error|FAILURE|What went wrong|Caused by|Exception|SDK" /tmp/tmw-gradle.log \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
