@@ -1,14 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// Climbs and races: the place's poster fills the picture under the words, and two badges ride
+	// Climbs and races: the place's landscape fills the picture under the words, and two badges ride
 	// up its road, the faster one at the flag. The gap is said in the page's words, not on the
-	// picture. Ported from docs/prototypes/time-machine/1-sunny-side.html and tm.js.
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	// picture. The landscape is TIME.place of src/lib/ui/art; the badges stay the page's own.
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { TIME, type TimePlace } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Place } from '../../application/queries/time-machine';
 	import Badge from './Badge.svelte';
-	import { poster } from './places';
-	import { ease, race, spotAt, STEPS, strip } from './road';
+	import { mountOf, poster } from './places';
+	import { ease, race, spotAt } from './road';
 
 	let {
 		low,
@@ -34,8 +35,6 @@
 
 	/** How long the race on screen lasts, in milliseconds. */
 	const RACE_MS = 1400;
-	/** A unique name, so two pictures on one page do not mix. */
-	const uid = $props.id();
 	/** The width, in pixels. */
 	let w = $state(0);
 	/** The height, in pixels. */
@@ -63,8 +62,21 @@
 
 	/** The height of the whole picture, in pixels. */
 	const artH = $derived(low + h);
-	/** Only a new place or size draws the poster again; a drag moves what is on the road. */
+	/** The road the badges ride; only a new place or size draws the landscape again. */
 	const scene = $derived(w > 0 && h > 0 ? poster(place.id, w, h) : null);
+	/** The landscape, drawn for the whole picture with the road's own box under the words. */
+	const art = $derived(
+		scene
+			? TIME.place(place.id as TimePlace, {
+					w,
+					h: artH,
+					top: low,
+					u: w > 500 ? 1.89 : 1,
+					road: scene.points.map(([x, y]) => ({ x, y, w: scene.wide(y) / 2 })),
+					mount: mountOf(place.id, w, h)
+				})
+			: null
+	);
 	/** Where both riders are on the road. */
 	const both = $derived(race(now, then, ease(t)));
 	/** Today is a little larger. */
@@ -80,28 +92,13 @@
 				)
 			: []
 	);
-	/** A color of this place. */
-	const tint = (role: string) => `var(--poster-${place.id}-${role})`;
 </script>
 
 <div class="road" bind:clientWidth={w} bind:clientHeight={h}>
-	{#if scene}
-		<svg viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<!-- The poster's own sky above it, under the words. -->
-			<path d="M0 0H{w}V{low + 2}H0z" fill={tint('sky-1')} />
+	{#if art && scene}
+		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
+		<svg viewBox="0 0 {w} {artH}" aria-hidden="true" class="badges">
 			<g transform="translate(0 {low})">
-				{#each scene.art as { shapes, clip }, index (index)}
-					{#if clip}
-						<clipPath id="{uid}-{index}"><path d={clip} /></clipPath>
-						<g clip-path="url(#{uid}-{index})"><Shapes {shapes} /></g>
-					{:else}
-						<Shapes {shapes} />
-					{/if}
-				{/each}
-				<path d={strip(scene, STEPS, 1.6 * scene.u)} fill={tint('edge')} />
-				<path d={strip(scene, STEPS, 0)} fill={tint('road')} />
-				<Shapes shapes={scene.flag} />
-				<Shapes shapes={scene.fore} />
 				{#each riders as { who, r, at } (who)}
 					<Badge {who} {sport} x={at[0]} y={at[1]} {r} />
 				{/each}
@@ -116,7 +113,8 @@
 		flex: 1;
 		min-height: 200px;
 	}
-	.road > svg {
+	.road > :global(.fill),
+	.road > .badges {
 		position: absolute;
 		inset: 0;
 		width: 100%;

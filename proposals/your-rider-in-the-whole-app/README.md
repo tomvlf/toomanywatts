@@ -2,7 +2,7 @@
 
 Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
 
-**Status 2026-12-28: steps 0 to 3 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
+**Status 2026-12-28: steps 0 to 3 and 5 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
 
 ## Continue here
 
@@ -13,7 +13,7 @@ Every drawing in the app becomes as rich as the prototype "Your rider". Home get
 | 2    | Library                          | **Done**: new scene, rider and buttons in `TimeAndEffort.svelte`; looked at phone and desktop, medium and hard |
 | 3    | Goal tiles                       | **Done**: `PosterTile` measures and draws `POSTERS.draw` in its own task; the crop `--up` is gone; looked at the wall on phone and desktop |
 | 4    | Opened goal and the Coach road   | **Drawings still to make** (part 2)                            |
-| 5    | Time machine                     | Drawing ready, wiring described below                          |
+| 5    | Time machine                     | **Done**: all four views draw `TIME.*` with the page's badges, rows, pins and marks on top; list pictures are the prototype's webp thumbnails, precached; looked at all four tabs on a phone |
 | 6    | Athlete                          | Drawing ready, wiring described below                          |
 | 7    | Routes                           | Drawing ready, wiring described below                          |
 | 8    | Train                            | Drawing ready, wiring described below                          |

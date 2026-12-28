@@ -8,9 +8,17 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
+	import alpe from './thumbs/alpe.webp';
+	import city from './thumbs/city.webp';
+	import five from './thumbs/five.webp';
+	import flat from './thumbs/flat.webp';
+	import galibier from './thumbs/galibier.webp';
+	import halfway from './thumbs/halfway.webp';
+	import huy from './thumbs/huy.webp';
+	import ten from './thumbs/ten.webp';
+	import ventoux from './thumbs/ventoux.webp';
 	import {
 		figuresOn,
 		firstKnownDay,
@@ -30,9 +38,7 @@
 	import NumbersView from './NumbersView.svelte';
 	import PowerView from './PowerView.svelte';
 	import RoadView from './RoadView.svelte';
-	import { poster } from './places';
 	import { OPENING_SECONDS, openingStop, stopNear, stopsFor } from './power';
-	import { STEPS, strip } from './road';
 	import { bottleWords, climbWords, numbersWords, powerWords, type Words } from './answer';
 	import { rows, thanText, thenText, timeText } from './words';
 
@@ -300,8 +306,18 @@
 	const artSky = $derived(
 		tab === 'road' && place ? `var(--poster-${place.id}-sky-1)` : 'var(--time-sky)'
 	);
-	/** A place's poster as a small thumbnail for the wide place rows. */
-	const thumb = (id: string) => poster(id, 60, 44);
+	/** A place's picture as a small thumbnail for the wide place rows, photographed from the prototype. */
+	const thumbs: Readonly<Record<string, string>> = {
+		ventoux,
+		alpe,
+		galibier,
+		huy,
+		flat,
+		five,
+		ten,
+		halfway,
+		city
+	};
 </script>
 
 <div class="time">
@@ -396,25 +412,14 @@
 				{#if tab === 'road'}
 					<div class="spots" role="group" aria-label="Where" bind:this={chips}>
 						{#each placeRows as row (row.id)}
-							{@const scene = thumb(row.id)}
 							<button
 								type="button"
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-								<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
-									{#each scene.art as { shapes, clip }, index (index)}
-										{#if clip}
-											<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
-											<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
-										{:else}
-											<Shapes {shapes} />
-										{/if}
-									{/each}
-									<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
-									<Shapes shapes={scene.flag} />
-									<Shapes shapes={scene.fore} />
-								</svg>
+								{#if thumbs[row.id]}
+									<img class="thumb" src={thumbs[row.id]} alt="" width="60" height="44" />
+								{/if}
 								<span>{row.name}</span>
 								<b>{row.better === null ? '--' : timeText(row.better)}</b>
 							</button>

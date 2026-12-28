@@ -817,24 +817,29 @@ function finish(id: string, { gate, pole }: World, [x, y]: Point, u: number): Sh
 /** The places that have a poster. */
 export const POSTERS = Object.keys(WORLDS);
 
+/**
+ * The mountain a place climbs at one size: middle, summit, foot and half its width, in pixels.
+ * Null for a road without a mountain. The same box `poster` draws with.
+ */
+export function mountOf(id: string, w: number, h: number): Mount | null {
+	const world = WORLDS[id];
+	if (!world?.mount) return null;
+	const [x, top, base, half] = world.mount;
+	return {
+		// In a low picture the flag stands beside the words instead of under them.
+		x: w * (h < 230 ? Math.max(x, 0.72) : x),
+		// Below the name of the place.
+		top: Math.max(h * top, 66),
+		base: h * base,
+		half: Math.min(w * half, h * 1.15) * (w > 700 ? 1.05 : 0.95)
+	};
+}
+
 /** The poster of a place at one size, with the road through it. */
 export function poster(id: string, w: number, h: number): Poster {
 	const world = WORLDS[id]!;
 	const u = Math.min(1.7, Math.max(0.62, h / 390));
-	const [x, top, base, half] = world.mount ?? [0, 0, 0, 0];
-	const box: Box = {
-		w,
-		h,
-		u,
-		mount: {
-			// In a low picture the flag stands beside the words instead of under them.
-			x: w * (h < 230 ? Math.max(x, 0.72) : x),
-			// Below the name of the place.
-			top: Math.max(h * top, 66),
-			base: h * base,
-			half: Math.min(w * half, h * 1.15) * (w > 700 ? 1.05 : 0.95)
-		}
-	};
+	const box: Box = { w, h, u, mount: mountOf(id, w, h) ?? { x: 0, top: 0, base: 0, half: 0 } };
 	const points = smooth(world.route(box), world.curved);
 	const end = points.at(-1)!;
 	const land: Land = { ...box, road: points, end };
