@@ -276,7 +276,7 @@
 		}
 	};
 	const bottleIcon = () =>
-		`<svg viewBox="-6 -25 12 26" width="15" height="32" aria-hidden="true">${F.bottle([0, 0], 0, water(), F.WHO[who])}</svg>`;
+		`<svg viewBox="-6 -25 12 26" width="15" height="32" aria-hidden="true">${HOME.bottle(who, water())}</svg>`;
 
 	/** Draws the page. `way` is 1 for a later day and -1 for an earlier one: the land then moves past. */
 	const show = (way = 0) => {

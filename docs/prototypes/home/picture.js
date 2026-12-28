@@ -184,5 +184,7 @@ globalThis.HOME = (() => {
 			: `${mid}${D.fill('M27 7.500A7 7 0 1 0 33.500 17A8.400 8.400 0 0 1 27 7.500z', '#fff')}</g>`;
 		return `<rect width="${w}" height="${h}" fill="${sky}"/>${hills}<rect y="${h - 5}" width="${w}" height="5" fill="${land}"/>`;
 	};
-	return { picture, tile };
+	/** The bottle in the balloon with the form, standing on [0, 0]; 12 wide and 25 high. */
+	const bottle = (who, water) => F.bottle([0, 0], 0, water, F.WHO[who]);
+	return { picture, tile, bottle };
 })();

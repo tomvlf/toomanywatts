@@ -1,0 +1,230 @@
+# Your rider, in the whole app
+
+Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
+
+**Status 2026-12-28: plan, part 1. Nothing in the app has changed yet.** Start at "Continue here".
+
+## Continue here
+
+| Step | What                             | State                                                          |
+| ---- | -------------------------------- | -------------------------------------------------------------- |
+| 0    | Kit into the app                 | Script and files ready, tried in a real build                  |
+| 1    | Home                             | All files ready in `kit/home`; see "Not checked yet" in step 1 |
+| 2    | Library                          | Drawing ready, wiring described below                          |
+| 3    | Goal tiles                       | Drawing ready, wiring described below                          |
+| 4    | Opened goal and the Coach road   | **Drawings still to make** (part 2)                            |
+| 5    | Time machine                     | Drawing ready, wiring described below                          |
+| 6    | Athlete                          | Drawing ready, wiring described below                          |
+| 7    | Routes                           | Drawing ready, wiring described below                          |
+| 8    | Train                            | Drawing ready, wiring described below                          |
+| 9    | Empty pages and "page not found" | Drawing ready, wiring described below                          |
+| 10   | Welcome page, clean-up, docs     | **Still to work out** (part 2)                                 |
+
+Do the steps in this order, one commit per step. Each step leaves a working app, so you can stop after any of them. When a step is finished, change its state in this table.
+
+## Sources, the first one wins
+
+1. `AGENTS.md`, the blocking constraints.
+2. This plan.
+3. The prototype `docs/prototypes/home/rider.html`: every drawing, today's next to the new one. Open it in a browser.
+4. Home alone: `docs/prototypes/home/16-your-rider-2.html?state=ready|done|rest|new|missed|held|goal|bare|warn&as=hard|easy|long|medium|run&day=0-6&who=woman&hour=20`.
+5. The other pages: `docs/prototypes/home/app/phone-<name>.html` and `desk-<name>.html`. Add `?now` to see today's drawing.
+6. In each file of `docs/prototypes/home/app/*.js`, the code below the line `/* ==== Only for the copied pages` shows exactly which inputs a drawing gets on the real page. Read it before you wire a page.
+
+## What the owner decided
+
+- "Your rider" is the new Home. Tiles goes.
+- All drawings in the app go to the same level.
+- Home first, then page by page.
+- No explaining text on screens (`docs/DESIGN.md`).
+- People must be anatomically right. An arm that bent the wrong way was sent back. Look at every drawn person at large size: elbows, knees, wrists, thumbs.
+
+Choices made in this plan, which the owner may still change:
+
+- No sunset and no bike lights: the app does not know the place, so it cannot know the sunset.
+- "Swap with today" uses the calendar's own change of the plan, with Undo.
+- A missed workout in the past opens its own page. It cannot move: the app refuses a day that is over.
+- Many short repeats share one label, such as "10 × 90 s".
+- The rows "Last ride" and the goal show only on wide screens. On a phone they are in the picture and the week.
+- On Train the turntable is new, but the record stays the app's own.
+
+## Before you start
+
+1. Make your own worktree and branch from the newest `origin/main`; the main checkout stays clean. Run `npm ci` in it.
+2. `npm run route -- "<the step>"`, and read the `CONTEXT.md` it names.
+3. Read `docs/DESIGN.md`.
+4. Use the npm scripts, or `node scripts/one-at-a-time.mjs npx …`, for tests, `svelte-check` and Playwright. All worktrees share one lock.
+5. After each step: `npm run test:impacted`. Push only when the owner asks, with `npm run land`.
+
+## How a drawing gets into the app
+
+- A drawing is a plain JavaScript function that returns SVG as text. `port.mjs` copies it from the prototype to `src/lib/ui/art/<name>.js`, with its types.
+- `src/lib/ui/art/Drawing.svelte` is the only place that puts that text on the page. `tests/agentic/drawings.test.ts` guards this.
+- Give a drawing only numbers, booleans and fixed names. Never a title, a name or anything from a file.
+- Words, numbers, links and buttons stay normal HTML on top of the drawing.
+- Change a drawing in `docs/prototypes/home`, then run `port.mjs` again. Never edit the copy.
+
+### Traps, all met while trying this
+
+1. No `{...rest}` and no `class={x}` on an element in new components. Svelte then adds the library `clsx` and `npm run build` stops with "credits.json libraries differ from the bundle". Write `class="a {x}"`.
+2. No hex colors in `.svelte` or `.ts`: `tests/agentic/color-tokens.test.ts` refuses them. Add a token to `src/routes/base.css`. Only `src/lib/ui/art/*.js` holds literal colors.
+3. `tsconfig.json` needs `"exclude": ["src/lib/ui/art/*.js"]`, else `svelte-check` reads the JavaScript instead of the types.
+4. Real workouts have 16 to 79 steps, not 5. Use `hillsOf` from `kit/home/hills.ts`; do not draw the raw steps.
+5. A snippet with the same name as a variable in the script hides that variable.
+6. A dev server says "Offline support unavailable". That is its certificate, not your change.
+7. The browser reports two blocked items (script eval, inline style) on every page of today's app. The drawings add none.
+8. Measure an element before you draw: the functions need its width and height in pixels. Do not draw while they are 0.
+
+## Step 0: the kit
+
+1. `node proposals/your-rider-in-the-whole-app/port.mjs home`. Names: home, library, posters, time, athlete, routes, train, empty, welcome. Without a name it copies all. It also brings what a drawing needs, `Drawing.svelte` and the guard test. Copy per step only what that step uses.
+2. `tsconfig.json`: the `exclude` of trap 3.
+3. `src/routes/base.css`, before `--poster-paper`: `--home-sign: #0f5f4c;` and `--home-shadow: #0d1b2a;`.
+4. `src/lib/shared-kernel/format.ts`: export `formatTime(at, timeZone?)`, which returns `format('time', timeZone).format(at)`, with a comment and a test.
+5. `e2e/impact.json`: in `code`, a row for `"src/lib/ui/art/"` with home, workouts, coaching, time-machine, analysis, routes, start-shelf, activities, heatmap and app-shell. Follow the form of the rows that are there.
+6. `docs/DESIGN.md`: colors come from tokens, except in `src/lib/ui/art`.
+
+Commit together with step 1, so no unused code lands.
+
+## Step 1: Home
+
+Copy from `proposals/your-rider-in-the-whole-app/kit/home`:
+
+| File                                                                                                    | To                                      |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `hills.ts`, `hills.test.ts`, `day-view.ts`, `day-view.test.ts`, `HomeFrame.svelte`, `DayPicture.svelte` | `src/lib/contexts/app-shell/ui/home/`   |
+| `WeekLands.svelte`, `week-words.ts`                                                                     | `src/lib/contexts/coaching/ui/road/`    |
+| `page.svelte`                                                                                           | `src/routes/+page.svelte` (replaces it) |
+| `home.spec.ts`                                                                                          | `e2e/home.spec.ts` (replaces it)        |
+
+Then:
+
+1. Remove the old Tiles components in `src/lib/contexts/app-shell/ui/home/` that nothing uses any more. Search for each name in `src`, `tests` and `e2e` first. Do the same for exports of `application/queries/home.ts` that only Tiles used.
+2. Let `WeekStrip.svelte` in `coaching/ui/road` use `dayTime` and `daySaid` of `week-words.ts`, so Coach and Home say the same words.
+3. Update the Home row in the look table of `docs/DESIGN.md`: prototype 16, and the thing you move is the day.
+
+What each part shows:
+
+| Part             | Meaning                                                   |
+| ---------------- | --------------------------------------------------------- |
+| Landscape        | The kind of day                                           |
+| Hills            | The workout: wider is longer, higher is harder            |
+| Pose             | How it will feel                                          |
+| Bottle           | Form: empty is tired, full is fresh                       |
+| Road sign        | Days to the goal, opens Coach                             |
+| Small landscapes | The week: taller is longer, a mark says what became of it |
+
+**Checked** in a trial worktree: `svelte-check`, ESLint, 20 unit tests, a real build, and the page with a test season at 390×844, 360×640 and 1392×850 (today, a done day, another day). It looked like the prototype.
+
+**Not checked yet**, do this first:
+
+- `home.spec.ts` was written last and has never run. Expect to correct some expected words. The Saturday of the test season showed "Easy ride, 1 h 24" and Sunday 45 minutes, because the coach shortens them. The spec still expects "Long ride" and "1 h" there, so correct the spec, not the page.
+- `page.svelte` got three last changes: the threshold is read from `thresholds.value.thresholds.ftp`, the rows use the width of the page, and one function was renamed. `HomeFrame.svelte` now measures `.room`, so a low window scrolls and does not squash the picture. Run `svelte-check` and look at 360×640 with a message above the picture.
+- Look at these states beside the prototype: held back, rest, goal day, first visit, no plan, Swap and Undo.
+- On an unreadable plan there is no picture, so no Form link. The page shows `--` and the message.
+- These may also need new words: `coaching`, `app-shell`, `navigation`, `routes`, `workouts` and `history-reads` in `e2e/`.
+
+## Step 2: Library
+
+`workouts/ui/library/TimeAndEffort.svelte`
+
+- Replace the drawn `scenery`, `ground` and `was` by `LIBRARY.scene(feel, { w, h, y, foot, floor: 'var(--scene-foot)', s })`. `y(x)` is `placed.y((x - PAD) / (w - 2 * PAD))`. `s` is 1.46 when `w > 420`, else 1. `foot` is the y in the path `M-9 <foot>h` that `land()` in `scenes.ts` makes.
+- Rider: `LIBRARY.stand` and `LIBRARY.rider`. Move it with the `move` prop of `Drawing`, so dragging does not draw the scene again.
+- Another effort: fade between two still scenes instead of the old morph.
+- Handle: a chip of 54×26 at `translate(at, y(at) + 24 * s)`, with a ring of 3 px in `var(--scene-foot)`, no middle icon.
+- Effort buttons: the same scene with `s: .42, small: true`, viewBox 96×92, `fit="xMidYMax slice"`.
+- Sizes: scene 390×469 and 480×850.
+- Tests: `scenes.test.ts`, `e2e/workouts.spec.ts` (it counts paths).
+
+## Step 3: goal tiles
+
+`coaching/ui/posters/PosterTile.svelte`, used by the wall in `PlanSetup.svelte`
+
+- Measure the tile and draw `POSTERS.draw(art, w, h)`. CSS: `margin: 0; height: 100%; aspect-ratio: auto`. The crop `--up` goes.
+- Adjust the rules `.wall :global(.poster svg)` in `PlanSetup.svelte`. Keep the view transition `setup-poster`.
+- Nine goals at once are heavy (752 KB of SVG, 0.3 to 0.4 s on a slow phone). Draw them one by one in separate tasks.
+- Sizes: 174×140 and 104×124 on a phone, 110×480 on a desktop. Much taller phone sizes stretch the hills.
+- The opened goal (`PosterScene`) keeps the old drawing until step 4.
+
+## Step 5: Time machine
+
+`analysis/ui/time-machine/`. The badges, lines, circles and texts stay as they are, on top. The page inks stay too.
+
+- `RoadView`: `TIME.place(place.id, { w, h: artH, top: low, u: w > 500 ? 1.89 : 1, road: points.map(([x, y]) => ({ x, y, w: wide(y) / 2 })), mount })`. `mount` comes from the `-face` shape in `places.ts`: the x and top of the peak, the base and half the width; null without a mountain.
+- `NumbersView`: `TIME.numbers`, with the crest points of `scene.road` mirrored (`w - x`) and the measured rows.
+- `PowerView`: `TIME.power`, with the points of both lines, `scale.foot` and the boxes of `.says > *`.
+- `BottlesView`: `TIME.bottles`, a pair with a year ago first: `{ x, y, k: s, level }`. `level` is the y in the bottle's `path.level`.
+- List pictures: `docs/prototypes/home/app/thumbs/<id>.webp`, imported through Vite. Add `webp` to the files the service worker keeps, in `vite.config.ts`.
+- Sizes on a phone: climbs 390×455, numbers 390×500, power 390×468, bottles 390×490. On a desktop all 736×850.
+
+## Step 6: Athlete
+
+`analysis/ui/athlete/BodyScene.svelte`
+
+- `ATHLETE.room({ w, h, floor: box.y(404), pane: { x: box.cx, y: box.y(190), r: box.high * .46 }, who, run: !ride, kg, full, labels })`.
+- `labels` come from `placed`: left, top and size. `full` is `bottleFill` of the newest day; pass it from `AthletePanel`.
+- The label buttons stay HTML; the drawing makes the dotted lines.
+- Up to 500 px wide: `.says .more { max-width: 8.2rem }`.
+- Sizes: 390×544 and 736×850. Tests: `e2e/analysis.spec.ts` and the body layout tests.
+
+## Step 7: Routes
+
+`outdoor/ui/routes/RouteLand.svelte`, used in `RoutesPage.svelte`
+
+- The heights become a list of `[land.x(i), land.y(i)]`. `way` is a new prop: the top of `.cut` inside the picture, plus 24.
+- `ROUTES.land` returns the back, `part(a, b)` in pixels and the front. Without heights: `ROUTES.none(w, h)`.
+- Hide `.cut::before`. Sizes: 390×421 and 736×850.
+
+## Step 8: Train
+
+`src/routes/player/StartShelf.svelte`
+
+- In `.art`, from back to front: `TRAIN.deck(w, h)`, the `RecordDisc` of today, `TRAIN.arm({ w, h, world, button })`, `.hit`.
+- The disc is scaled .8 on a phone and .66 on a wide screen. Button radius: 104 × .5 × .8 and 132 × .5 × .66.
+- `world`: a workout or a course is `hills`, a free ride is `room`, outside is `outside`.
+- The riding screen and the finish do not change: they must stay light.
+
+## Step 9: empty pages
+
+| Page           | Where                                                         | Drawing         |
+| -------------- | ------------------------------------------------------------- | --------------- |
+| Time machine   | `.empty` in `analysis/ui/time-machine/TimeMachinePage.svelte` | `EMPTY.meet`    |
+| Activities     | `.message` in `analysis/ui/ActivitiesPage.svelte`             | `EMPTY.wall`    |
+| Heatmap        | the empty message in `analysis/ui/HeatmapPage.svelte`         | `EMPTY.glow`    |
+| Page not found | `src/routes/+error.svelte`                                    | `EMPTY.deadEnd` |
+
+The CSS is in the lower part of `docs/prototypes/home/app/empty.js`. Its two inks (`#3a1f0b`, night `#160b28`) become tokens. Sizes: 390×735 and 1152×850, error page 390×787.
+
+## Part 2, still to make
+
+### Step 4: opened goal and Coach road
+
+No finished drawings exist for these. Coach and the opened Gran fondo in the prototype are only single pictures (`app/coach.js`, the lower part of `app/posters.js`). Make in `docs/prototypes/home/app/`:
+
+- `goals.js` (`GOALS`): for each of the nine goals the colors, far land, trees, finish and rider or runner. The colors of today are in `src/routes/base.css`, the `--poster-*` tokens. Reuse `P`, `F`, `L` and `WORLDS`.
+- `season.js` (`SEASON`): the opened goal (356×304 and 1070×336) and the season card of Coach. The back stands still; only the land changes shape, in 560 ms.
+- `road.js` (`ROAD`): the moving Coach road. Take the hills from `roadFrame` in `coaching/ui/road/road.ts`, so the numbers and buttons keep their places. Move the rider with a transform. Draw the still parts once.
+
+Then add the three names to `FILES` in `port.mjs`, write their types in `kit/art/`, and wire `PosterScene`, `RoadScene`, `CoachRoad` and `SeasonHill`. Keep `road.test.ts` and `road.golden.json` green. Measure with the processor slowed 6×: no task over 50 ms while the road moves. If that fails, keep today's moving road and use the new drawing only when it stands still. Show the owner the new pictures before you build them in.
+
+### Step 10: welcome page and clean-up
+
+- `static/welcome.html` has two `<svg class="land">` and a strict security policy: no inline scripts. Idea, not tried: a script file made from the drawings, `static/welcome-assets/land.js`, loaded with `defer`, with today's landscape as the fallback. `WELCOME` holds the drawings.
+- Remove old scenes, `Shape` drawings and `--poster-*` tokens that nothing uses any more. Search first.
+- `docs/DESIGN.md`: Home is no longer the exception to tiles, and pictures no longer take their colors from tokens.
+- The comment in `CoachIcon.svelte` that the security policy forbids `{@html}` is wrong; correct it.
+- Useful but optional: a script that photographs the built app beside the prototype, starting from `docs/prototypes/home/app/freeze.spec.ts`.
+
+## For every step
+
+- [ ] Looks like the prototype at 390×844, 360×640 and 1392×850.
+- [ ] Every drawn person checked at large size.
+- [ ] Unknown values show `--`; the drawing never invents a number.
+- [ ] Works with the keyboard and a screen reader; the drawing itself is hidden from it.
+- [ ] Nothing moves with reduced motion.
+- [ ] Words on the picture are readable (AA), targets are at least 44 px.
+- [ ] Opens at most 0.15 s later than before with the processor slowed 6×.
+- [ ] `npm run test:impacted` and `npm run build` pass.
+- [ ] The table at the top is up to date.
+
+Not in this plan: the screen while you ride, Calendar, Settings, and drawings for other sports than riding and running.
