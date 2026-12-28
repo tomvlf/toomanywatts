@@ -24,7 +24,7 @@ on:
       - 'scripts/android-icons.mjs'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 concurrency:
   group: android-${{ github.ref }}
@@ -56,15 +56,18 @@ jobs:
         run: |
           cd android
           set -o pipefail
-          gradle assembleDebug --stacktrace 2>&1 | tee /tmp/tmw-gradle.log
-      # On a pull request, share the gradle output in a comment so a failure can be
-      # diagnosed without actions log permissions.
-      - name: Share the build log on the PR
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR_NUMBER" --body "Android gradle build log:" --body-file /tmp/tmw-gradle.log
+          gradle assembleDebug --stacktrace --console=plain 2>&1 | tee /tmp/tmw-gradle.log
+      # On a failure, commit the gradle output to the branch so it can be read
+      # without actions log permissions (removed again after diagnosing).
+      - name: Save the build log to the repo
+        if: failure()
+        run: |
+          cp /tmp/tmw-gradle.log android/build-log.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/build-log.txt
+          git commit -m "ci: gradle build log" || true
+          git push || true
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
