@@ -34,7 +34,10 @@ const FILES = {
 	routes: ['app/routes.js', 'ROUTES'],
 	train: ['app/train.js', 'TRAIN'],
 	empty: ['app/empty.js', 'EMPTY'],
-	welcome: ['app/welcome.js', 'WELCOME']
+	welcome: ['app/welcome.js', 'WELCOME'],
+	goals: ['app/goals.js', 'GOALS'],
+	season: ['app/season.js', 'SEASON'],
+	road: ['app/road.js', 'ROAD']
 };
 
 /** The code without comments, to see which other drawings it uses. */

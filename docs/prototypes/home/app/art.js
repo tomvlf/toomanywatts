@@ -138,7 +138,7 @@ globalThis.A = (() => {
 		'click',
 		(e) => {
 			const el = e.target.closest('a, button');
-			if (!el || el.getAttribute('href')?.startsWith('#')) return;
+			if (!el || el.matches('.stop, .pill') || el.getAttribute('href')?.startsWith('#')) return;
 			e.preventDefault();
 			e.stopPropagation();
 			const sheet = el.closest('dialog');

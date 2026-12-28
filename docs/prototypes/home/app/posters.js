@@ -1291,140 +1291,35 @@ globalThis.POSTERS = (() => {
 	/* The opened goal: the season ahead as one road through the same land. */
 	const card = A.one('svg[aria-label^="Season climb"]');
 	if (!card) return;
-	const { fill, line, n, dice } = D;
-	const { range, cloud, birds, pines, group, grass, hotAir, clamp } = P;
 	const [, , w, h] = card.getAttribute('viewBox').split(' ').map(Number);
 	const paths = A.all('path', card).map((p) => ({
 		d: p.getAttribute('d'),
 		color: p.getAttribute('fill') ?? '',
 		dash: p.getAttribute('stroke-dasharray')
 	}));
-	const layers = paths.filter((p) => /ground-/.test(p.color));
-	const road = A.points(paths.filter((p) => p.dash && /^M[\d.]+ [\d.]+L/.test(p.d)).pop().d);
-	const y = L.heightOf(road);
-	const [gx, gy] = road[road.length - 1];
-	const [sx] = road[0];
-	const high = Math.min(...road.map(([, v]) => v));
-	const wide = w > 600;
-	const u = wide ? 1.35 : 1;
-	const roll = dice(12);
-	const below = L.heightOf(A.points(layers[1].d).slice(1, -1));
-	const wood = range(wide ? 120 : 44, () => {
-		const x = roll() * w;
-		return [x, y(x) + 14 * u + roll() * Math.max(4, below(x) - y(x) + 10), (13 + roll() * 12) * u];
-	}).sort((a, b) => a[1] - b[1]);
-	const k = wide ? 0.42 : 0.32;
-	/* The whole bike fits on the picture, on the slope of the road. */
-	const start = clamp(sx + 60 * k, 100 * k, w);
+	/** ?goal=trail and so on shows the land of another goal. */
+	const look = GOALS[new URLSearchParams(location.search).get('goal')] ?? GOALS.fondo;
+	const points = A.points(
+		paths.filter((p) => p.dash && /^M[\d.]+ [\d.]+L/.test(p.d)).pop().d
+	).slice(1);
+	const layers = paths.filter((p) => /ground-/.test(p.color)).map((p) => p.d);
+	const high = Math.min(...points.map(([, v]) => v));
+	const words = A.all('*').filter(
+		(el) => !el.children.length && el.textContent.trim() === 'Gran fondo' && A.box(el, card).h
+	);
+	/** Where the title above the picture ends. */
+	const title = Math.max(
+		...words.map((el) => A.box(el, card)).map((b) => (b.y < h / 2 ? b.y + b.h : 0))
+	);
 	A.replace(
 		card,
 		w,
 		h,
-		L.sky(w, h, '#ffc65c', '#ffdc97', '#ffeec6') +
-			L.sun(w * 0.7, high + (wide ? 6 : 2), 34 * u, '#fff6dc', '#fff1c9') +
-			cloud(w * (wide ? 0.42 : 0.62), high - 46 * u, 0.9 * u, '#fff3d4') +
-			cloud(w * 0.86, high - 18 * u, 1.1 * u, '#fff3d4', '#ffe4b0') +
-			birds(
-				[
-					[w * 0.5, high - 6],
-					[w * 0.53, high - 11]
-				],
-				'#b5674a',
-				u
-			) +
-			(wide
-				? [
-						[0.08, 34, 0.12, 0.13, 12],
-						[0.27, 58, 0.1, 0.1, 21],
-						[0.5, 40, 0.13, 0.13, 9],
-						[0.92, 26, 0.13, 0.14, 5]
-					]
-				: [
-						[0.14, 40, 0.3, 0.3, 12],
-						[0.48, 62, 0.22, 0.22, 21],
-						[0.93, 34, 0.32, 0.32, 5]
-					]
-			)
-				.map(([x, dy, l, r, seed]) =>
-					L.peak({
-						x: w * x,
-						y: high - 74 * u + dy * u,
-						base: gy + 26,
-						left: w * l,
-						right: w * r,
-						seed,
-						tones: ['#ffcb87', '#fcb873', '#f29f68', '#e98d5e'],
-						snow: ['#fff8e8', '#ffdcb2'],
-						cap: 0.36
-					})
-				)
-				.join('') +
-			(wide ? group(w * 0.37, high - 62, 1.1, hotAir()) : '') +
-			layers
-				.map(
-					(p, i) =>
-						fill(p.d, p.color) +
-						(i === 0
-							? pines(wood, '#8a3b41', '#aa4f45')
-							: i === 1
-								? grass(
-										range(wide ? 60 : 24, (j) => [
-											(j * w) / (wide ? 59 : 23),
-											below((j * w) / (wide ? 59 : 23)) + 4,
-											7 + ((j * 7) % 6)
-										]),
-										'#6b2a3c'
-									)
-								: '')
-				)
-				.join('') +
-			(wide
-				? group(w * 0.41, y(w * 0.41) + 24, 0.7, L.church('#ffe6c4', '#dba57f', '#7d2f3c')) +
-					group(
-						w * 0.445,
-						y(w * 0.445) + 26,
-						0.66,
-						L.house('#fff0d6', '#dba57f', '#7d2f3c', '#ffd98a')
-					) +
-					group(
-						w * 0.37,
-						y(w * 0.37) + 25,
-						0.66,
-						L.house('#ffe6c4', '#dba57f', '#8f3a40', '#ffd98a')
-					)
-				: '') +
-			line(
-				`M-10 ${n(road[0][1] + 3)}L${road.map(([a, b]) => `${n(a)} ${n(b + 3)}`).join('L')}H${w + 10}`,
-				'#4c2238',
-				10 * u,
-				'opacity=".32"'
-			) +
-			line(
-				`M-10 ${n(road[0][1])}L${road.map(([a, b]) => `${n(a)} ${n(b)}`).join('L')}H${w + 10}`,
-				'#ffe9c9',
-				9 * u
-			) +
-			line(
-				`M-10 ${n(road[0][1])}L${road.map(([a, b]) => `${n(a)} ${n(b)}`).join('L')}H${w + 10}`,
-				'#d99b80',
-				7 * u
-			) +
-			line(
-				`M-10 ${n(road[0][1])}L${road.map(([a, b]) => `${n(a)} ${n(b)}`).join('L')}H${w + 10}`,
-				'#fff0d3',
-				1 * u,
-				'stroke-dasharray="6 7"'
-			) +
-			L.people(
-				gx - 44 * u,
-				gx - 18 * u,
-				3,
-				['#7d2f3c', '#e2694a', '#5b2140', '#fbd08a'],
-				0.9 * u,
-				() => gy - 3
-			) +
-			group(gx - 4 * u, gy, 0.42 * u, L.arch('#e5301f', '#b0221a')) +
-			group(gx - 27 * u, gy - 1, 0.6 * u, L.flag('#fbb13c')) +
-			`<g transform="${L.ride((x) => y(x) - 1, start, k)}" style="color:#2c0f22">${F.shadow('steady')}${F.rider('steady', 'man', { water: 1 })}</g>`
+		SEASON.back(look, { w, h, high, title }) + SEASON.land(look, { w, h, layers, points, water: 1 })
 	);
+	if (look !== GOALS.fondo)
+		for (const el of words.filter((item) => A.box(item, card).y < h / 2)) {
+			el.textContent = look.name;
+			el.style.color = look.ink;
+		}
 })();
