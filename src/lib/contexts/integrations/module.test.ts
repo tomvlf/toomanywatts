@@ -4,7 +4,11 @@ import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	fakeFitEncoder,
+	fixedOAuthPkce,
 	memoryConnectionStore,
+	memoryOAuthConfigSource,
+	memoryOAuthExchange,
+	memoryPendingOAuthStore,
 	memoryUploadLedger,
 	memoryUploadSources,
 	memoryActivityImporter,
@@ -21,8 +25,9 @@ import {
 } from './domain/ports';
 import { integrations } from './module';
 
-it('composes connect, status and upload over one store', async () => {
-	const app = integrations({
+/** The composition deps, with the OAuth ports faked. */
+function deps() {
+	return {
 		gateway: scriptedIntervalsGateway().gateway,
 		store: memoryConnectionStore(),
 		ledger: memoryUploadLedger(),
@@ -40,8 +45,16 @@ it('composes connect, status and upload over one store', async () => {
 		morning: memoryMorningReadings().readings,
 		pastWeights: memoryPastWeights().weights,
 		weightImport: memoryWeightImport(),
-		remoteFtp: memoryRemoteFtp()
-	});
+		remoteFtp: memoryRemoteFtp(),
+		oauthConfig: memoryOAuthConfigSource(),
+		oauthExchange: memoryOAuthExchange().exchange,
+		pendingOAuth: memoryPendingOAuthStore(),
+		pkce: fixedOAuthPkce({ state: 's', verifier: 'v', challenge: 'ch' })
+	};
+}
+
+it('composes connect, status and upload over one store', async () => {
+	const app = integrations(deps());
 	await app.connect('key');
 	expect(app.connection()).toMatchObject(ok({ athleteId: 'i1' }));
 	expect(app.uploadStatus('a')).toEqual(ok(null));
@@ -58,7 +71,27 @@ it('composes connect, status and upload over one store', async () => {
 	expect(app.syncStatus()).toEqual(ok(null));
 	expect((await app.sync()).ok).toBe(true);
 	expect(app.syncStatus()).toMatchObject(ok({ athleteId: 'i1' }));
-	expect(app.disconnect()).toEqual(ok(undefined));
+	expect(await app.disconnect()).toEqual(ok(undefined));
 	// Without a key nothing syncs.
 	expect(await app.sync({ force: true })).toEqual(ok(null));
+});
+
+it('composes the OAuth flow over the same ports', async () => {
+	const app = integrations(deps());
+	expect(await app.oauthConfig()).toEqual(ok({ clientId: '42' }));
+	const begun = await app.beginOAuth('https://app.example');
+	expect(begun.ok).toBe(true);
+	const url = new URL(begun.ok ? begun.value : '');
+	expect(url.searchParams.get('client_id')).toBe('42');
+	expect(url.searchParams.get('state')).toBe('s');
+	// The whole flow completes through the composed ports and stores the connection.
+	const completed = await app.completeOAuth({ code: 'code-1', state: 's' });
+	expect(completed).toMatchObject(ok({ athleteId: 'i1' }));
+	expect(app.connection()).toMatchObject(ok({ athleteId: 'i1' }));
+});
+
+it('hides OAuth when the deployment has no configuration', async () => {
+	const app = integrations({ ...deps(), oauthConfig: memoryOAuthConfigSource(null) });
+	expect(await app.oauthConfig()).toEqual(ok(null));
+	expect((await app.beginOAuth('https://app.example')).ok).toBe(false);
 });

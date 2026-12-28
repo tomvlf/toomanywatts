@@ -7,8 +7,9 @@ const connection = {
 	athleteName: null,
 	connectedAt: 0,
 	keyHint: 'abcd',
-	key: 'k'
+	credential: { kind: 'apiKey', key: 'k' } as const
 };
+const apiKey = (key: string) => ({ kind: 'apiKey', key }) as const;
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
 	new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
 
@@ -23,7 +24,7 @@ function setup(response: Response | Error, online = true) {
 describe('intervalsGateway', () => {
 	it('asks for the key owner with Basic auth, no cookies and no redirects', async () => {
 		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
-		expect(await gateway.athlete('secret')).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
+		expect(await gateway.athlete(apiKey('secret'))).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('https://intervals.icu/api/v1/athlete/0');
 		expect(url).not.toContain('secret');
@@ -33,6 +34,31 @@ describe('intervalsGateway', () => {
 			redirect: 'error',
 			cache: 'no-store'
 		});
+	});
+
+	it('uses Bearer auth for an OAuth access token', async () => {
+		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
+		const credential = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
+		expect(await gateway.athlete(credential)).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).not.toContain('test-token-never-real');
+		expect(init).toMatchObject({
+			headers: { Authorization: 'Bearer test-token-never-real' }
+		});
+	});
+
+	it('revokes an OAuth token with DELETE and never for an API key', async () => {
+		const oauth = { ...connection, credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const };
+		const { gateway, fetch } = setup(reply(200, {}));
+		expect(await gateway.revoke(oauth)).toEqual({ ok: true, value: undefined });
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).toBe('https://intervals.icu/api/v1/disconnect-app');
+		expect(init.method).toBe('DELETE');
+		expect(init).toMatchObject({ headers: { Authorization: 'Bearer test-token-never-real' } });
+		const keyOnly = setup(reply(200, {}));
+		expect(await keyOnly.gateway.revoke(connection)).toEqual({ ok: true, value: undefined });
+		expect(keyOnly.fetch).not.toHaveBeenCalled();
+		expect((await setup(reply(401, {})).gateway.revoke(oauth)).ok).toBe(false);
 	});
 
 	it('uploads one file with its name and external ID', async () => {
@@ -60,8 +86,8 @@ describe('intervalsGateway', () => {
 	it('reports a failed or unreadable upload', async () => {
 		expect((await setup(reply(500, {})).gateway.upload(connection, fileOf())).ok).toBe(false);
 		expect((await setup(reply(200, 'x')).gateway.upload(connection, fileOf())).ok).toBe(false);
-		expect((await setup(reply(200, 'x')).gateway.athlete('k')).ok).toBe(false);
-		expect((await setup(reply(401, {})).gateway.athlete('k')).ok).toBe(false);
+		expect((await setup(reply(200, 'x')).gateway.athlete(apiKey('k'))).ok).toBe(false);
+		expect((await setup(reply(401, {})).gateway.athlete(apiKey('k'))).ok).toBe(false);
 	});
 });
 
@@ -72,7 +98,7 @@ describe('request', () => {
 
 	it('sends nothing offline', async () => {
 		const fetch = vi.fn();
-		expect(await request(deps(fetch, false), 'k', '/athlete/0')).toEqual({
+		expect(await request(deps(fetch, false), apiKey('k'), '/athlete/0')).toEqual({
 			ok: false,
 			error: 'Intervals.icu is unavailable offline.'
 		});
@@ -81,14 +107,14 @@ describe('request', () => {
 
 	it('never leaves the Intervals.icu origin, whatever the path', async () => {
 		const fetch = vi.fn(async (_url: string) => reply(200, {}));
-		await request({ fetch, online: () => true }, 'k', '@evil.example/');
+		await request({ fetch, online: () => true }, apiKey('k'), '@evil.example/');
 		expect(new URL(fetch.mock.calls[0][0]).origin).toBe('https://intervals.icu');
 	});
 
 	it('names network failures and timeouts', async () => {
 		const down = await request(
 			deps(() => Promise.reject(new TypeError('fetch'))),
-			'k',
+			apiKey('k'),
 			'/x'
 		);
 		expect(down).toEqual({
@@ -97,7 +123,7 @@ describe('request', () => {
 		});
 		const slow = await request(
 			deps(() => Promise.reject(new DOMException('slow', 'TimeoutError'))),
-			'k',
+			apiKey('k'),
 			'/x'
 		);
 		expect(!slow.ok && slow.error).toMatch(/did not answer in time/);
@@ -127,7 +153,7 @@ it('uses the browser fetch and connectivity by default', async () => {
 	const fetch = vi.fn(async () => reply(200, { id: 'i1' }));
 	vi.stubGlobal('fetch', fetch);
 	try {
-		expect((await intervalsGateway().athlete('k')).ok).toBe(true);
+		expect((await intervalsGateway().athlete(apiKey('k'))).ok).toBe(true);
 		expect(fetch).toHaveBeenCalledOnce();
 	} finally {
 		vi.unstubAllGlobals();

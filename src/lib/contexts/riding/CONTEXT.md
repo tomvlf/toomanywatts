@@ -132,6 +132,12 @@ body + bike kg)`, capped at 2000 W. The grade is 0 % on a free ride and the cour
 - Ports: ClockPort RideSessionRepository RideSessionReader RideCheckpointStore LiveRides
   CourseProfiles BikeWeightStore CockpitChoiceStore ScreenWakeGateway
 
+The cockpit's screen wake lock has a native counterpart: `nativeScreenWake`
+(`infrastructure/gateways/screen-wake-native.ts`) drives the recorder plugin's
+`setScreenOn` with the browser gateway's opt-in semantics — a refusal is reported, never
+stops the ride, and the hold is retaken when the page becomes visible. The player page
+picks the gateway per platform; `screenWake` stays the browser default.
+
 ## Do not
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.

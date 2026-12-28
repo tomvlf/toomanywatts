@@ -16,6 +16,9 @@ import { browserTileCache } from './infrastructure/gateways/tile-cache.browser';
 export { register } from './infrastructure/module';
 /** Register the offline service worker; the shell calls it once on supported browsers. */
 export { register as registerServiceWorker } from './infrastructure/pwa/register';
+/** Which platform runs the app: a plain browser or a native shell. */
+export { currentPlatform, isNative } from './infrastructure/gateways/platform';
+export type { AppPlatform } from './infrastructure/gateways/platform';
 
 /** Give Settings the current basemap, including a storage failure it must report. */
 export const basemap = () => readBasemap(localBasemapStore());

@@ -440,3 +440,85 @@ test('FTP and weight arrive as dated thresholds with the first sync, then read a
 	await expect(sheet.getByRole('textbox', { name: 'Body weight' })).toHaveValue('70.4');
 	await expect(sheet.getByRole('listitem').filter({ hasText: '74.0 kg' })).not.toHaveCount(0);
 });
+
+/** A stand-in for the optional same-origin OAuth routes and the intervals.icu side of the flow. */
+async function fakeOAuth(page: Page, config: { clientId: string } | null = { clientId: '42' }) {
+	const sent: Request[] = [];
+	// The same-origin config route: a 404 means the deployment has no OAuth route.
+	await page.route('**/api/intervals-oauth/config', (route) =>
+		config ? route.fulfill({ json: config }) : route.fulfill({ status: 404, json: {} })
+	);
+	await page.route('**/api/intervals-oauth/exchange', async (route) => {
+		const request = route.request();
+		sent.push(request);
+		const body = request.postDataJSON() as { code: string; code_verifier: string };
+		if (body.code !== 'fake-code' || body.code_verifier.length < 43)
+			return route.fulfill({ status: 400, json: { error: 'invalid_grant' } });
+		return route.fulfill({ json: { access_token: 'test-token-never-real' } });
+	});
+	// The authorize endpoint redirects back to the registered redirect_uri with a code
+	// and the same state, exactly like the real provider does.
+	await page.route('https://intervals.icu/oauth/authorize**', async (route) => {
+		const request = route.request();
+		sent.push(request);
+		const url = new URL(request.url());
+		const state = url.searchParams.get('state') ?? '';
+		const redirectUri = url.searchParams.get('redirect_uri') ?? '';
+		return route.fulfill({
+			status: 302,
+			headers: { location: `${redirectUri}?code=fake-code&state=${state}` }
+		});
+	});
+	// The API side accepts the OAuth bearer token and nothing else.
+	await page.route('https://intervals.icu/api/v1/**', async (route) => {
+		const request = route.request();
+		sent.push(request);
+		if (request.headers().authorization !== 'Bearer test-token-never-real')
+			return route.fulfill({ status: 401, headers: cors, json: {} });
+		if (new URL(request.url()).pathname === '/api/v1/athlete/0')
+			return route.fulfill({ headers: cors, json: { id: 'i77', name: 'Test Rider' } });
+		return route.fulfill({ headers: cors, json: {} });
+	});
+	return sent;
+}
+
+test('connect with OAuth: no key pasted, the code leaves the URL, the token goes nowhere else', async ({
+	page
+}) => {
+	const sent = await fakeOAuth(page);
+	const card = await openSettings(page, 'intervals');
+	const button = card.getByRole('button', { name: 'Connect with Intervals.icu' });
+	await expect(button).toBeVisible();
+	await button.click();
+	// The flow returns to the callback route and finishes there.
+	await expect(page.getByRole('heading', { name: 'Intervals.icu sign-in' })).toBeVisible();
+	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	// The single-use code never stays in the address bar.
+	expect(page.url()).not.toContain('code=');
+	expect(page.url()).not.toContain('state=');
+	// The connection is stored as an OAuth credential, never as a pasted key.
+	const stored = await page.evaluate(() =>
+		JSON.parse(localStorage.getItem('tmw.intervals.connection') ?? '{}')
+	);
+	expect(stored.credential?.kind).toBe('oauth');
+	expect(JSON.stringify(stored)).not.toContain('fake-code');
+	// The token appears only in requests to intervals.icu or the app's own origin.
+	const appHost = new URL(page.url()).host;
+	for (const request of sent) {
+		const haystack = JSON.stringify(request.headers()) + (request.postData() ?? '');
+		if (!haystack.includes('test-token-never-real')) continue;
+		expect(['intervals.icu', appHost]).toContain(new URL(request.url()).host);
+	}
+	// Settings shows the connected account.
+	const again = await openSettings(page, 'intervals');
+	await expect(again).toContainText('Test Rider');
+});
+
+test('without the OAuth route the button stays hidden and the API key still works', async ({
+	page
+}) => {
+	await fakeOAuth(page, null);
+	const card = await openSettings(page, 'intervals');
+	await expect(card.getByRole('button', { name: 'Connect with Intervals.icu' })).toBeHidden();
+	await expect(card.getByLabel('API key')).toBeVisible();
+});

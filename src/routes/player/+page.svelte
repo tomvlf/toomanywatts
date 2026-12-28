@@ -19,8 +19,7 @@
 	import RideOptions from './RideOptions.svelte';
 	import StartShelf from './StartShelf.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
-	import { screenWake } from '$lib/contexts/riding/module';
-	import { application, devices, outdoor, selectedSport } from '$lib/composition';
+	import { application, devices, outdoor, screenWake, selectedSport } from '$lib/composition';
 	import { StartChoices } from './start-choices.svelte';
 	import { UnsavedRides } from './unsaved-rides.svelte';
 	import { loadShelf, type ShelfRecord, type ShelfState } from './shelf';

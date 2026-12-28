@@ -4,6 +4,15 @@
 
 Shell: the app remains usable in every browser where the static shell works. Check capabilities only for the feature being used: Bluetooth, Serial and Geolocation report unavailable or denied states and keep indoor, simulator and manual fallbacks usable. Navigation is one set of groups (`NAV_GROUPS` in `nav.ts`) in two forms, of which one shows, so each link exists once at any width. Below 1100px: five tabs (Home, Coach, Train, Activities, Athlete), a bar at the bottom of a phone and a rail on the left from 700px. The large Train button opens a sheet (`TrainSheet.svelte`: today's session, a free ride, the Library, Routes); the pages of the other tabs stand in a switch above the page (`PageSwitch.svelte`), with Settings behind Athlete and Privacy behind Settings. From 1100px: a sidebar that links every page. A new page joins a group, never a sixth tab (rules: "Getting around" in docs/DESIGN.md). A page outside the nav marks the page it belongs to (`BELONGS`). Prompt for updates outside rides only. Lazy Leaflet and dependency-free Canvas 2D.
 
+A native Android shell (Capacitor: `capacitor.config.ts`, `android/`) wraps the same
+static build as an additional target. `isNative()`
+(`infrastructure/gateways/platform.ts`) detects the Capacitor global the shell injects
+into the WebView, without importing the native runtime into the web bundle, so the
+licenses build is unchanged until a native plugin is actually used. The Android scheme
+is HTTPS, so the WebView is a secure context and the meta CSP's `connect-src 'self'`
+keeps matching. The service worker stays unregistered on a native shell: updates ship
+with the app, never mid-ride.
+
 Back, in the layout for every page: it closes an open sheet before it leaves the page
 (`closeSheetOnBack`; a dialog the address opens carries `data-in-address` and is left to the router),
 and on a page whose list loads late it scrolls to the old place once the page is high enough

@@ -13,6 +13,15 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
+// `npm run land` exports the resolved npm config as npm_config_* environment variables. A child
+// `npm ci` then reads npm_config_allow_scripts as CLI-level policy and refuses the project
+// install (npm 11.19, EALLOWSCRIPTS) — this crashed every land whose merge changed the lockfile
+// for users with allow-scripts in ~/.npmrc. The child re-reads .npmrc itself, so drop the
+// inherited copy: the user's allow-scripts policy still applies via the .npmrc layer (disallowed
+// scripts are skipped with a warning instead of crashing the land).
+for (const key of Object.keys(process.env))
+	if (/^npm_config_allow_scripts$/i.test(key)) delete process.env[key];
+
 const args = process.argv.slice(2);
 const option = (/** @type {string} */ name) =>
 	args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);

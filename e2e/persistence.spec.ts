@@ -58,6 +58,17 @@ test('already persistent storage is not requested again and offers no button', a
 	).toBe(0);
 });
 
+test('the backups panel explains switching between the app and the browser', async ({
+	page
+}) => {
+	const backup = await openSettings(page, 'backups');
+	await expect(
+		backup.getByRole('heading', { name: 'Switching between the app and the browser?' })
+	).toBeVisible();
+	await expect(backup.getByText('Reimport your activities')).toBeVisible();
+	await expect(backup.getByText('Intervals.icu sync')).toBeVisible();
+});
+
 test('exports, confirms erasure, and restores local data from Settings', async ({ page }) => {
 	await page.addInitScript(() => {
 		Reflect.deleteProperty(window, 'showOpenFilePicker');
