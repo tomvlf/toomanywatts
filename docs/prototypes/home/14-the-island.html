@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The island</title>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="app.css" />
+		<link rel="stylesheet" href="second.css" />
+		<style>
+			/* Every ride adds a piece of land. Today's piece hangs above its place until it is ridden. */
+			.pic {
+				background: #1b7f9f;
+			}
+			.words {
+				color: #fff;
+			}
+			.pic a,
+			.pic [role='button'] {
+				cursor: pointer;
+			}
+			.goal {
+				translate: -50% 0;
+			}
+			.tile {
+				position: absolute;
+				translate: -50% -50%;
+				width: 64px;
+				height: 52px;
+				border-radius: 14px;
+			}
+			.next {
+				position: absolute;
+				display: flex;
+				align-items: center;
+				gap: 0.2rem;
+				translate: -50% -50%;
+				min-height: 0;
+				padding: 0.1rem 0.5rem;
+				border-radius: 99px;
+				background: #fff;
+				color: var(--ink);
+				font-size: 0.875rem;
+				font-weight: 700;
+				pointer-events: none;
+			}
+			.next.today {
+				background: #ffc93c;
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				.now {
+					animation: land 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+				}
+				@keyframes land {
+					from {
+						translate: 0 -60px;
+						opacity: 0;
+					}
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main"></main>
+		<script src="core.js"></script>
+		<script src="second.js"></script>
+		<script src="drawings.js"></script>
+		<script src="island.js"></script>
+	</body>
+</html>

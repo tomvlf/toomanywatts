@@ -1,0 +1,284 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Your rider</title>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="app.css" />
+		<link rel="stylesheet" href="second.css" />
+		<style>
+			/* The person from the Athlete page does what today asks. Every kind of day has its own place. */
+			:root {
+				--ink: #0d3338;
+			}
+			.words h1 {
+				max-width: 15rem;
+			}
+			.goal {
+				top: 1.25rem;
+				right: var(--pad);
+			}
+			/* What your body says: a speech balloon at the rider's head. */
+			.says {
+				border-radius: 18px;
+				translate: -100% -50%;
+			}
+			.says::after {
+				content: '';
+				position: absolute;
+				left: 100%;
+				top: 50%;
+				width: 14px;
+				height: 16px;
+				translate: -3px -40%;
+				background: inherit;
+				clip-path: polygon(0 0, 100% 70%, 0 100%);
+			}
+			.says.after {
+				translate: 0 -50%;
+			}
+			.says.after::after {
+				left: auto;
+				right: 100%;
+				top: 0;
+				translate: 5px 30%;
+				scale: -1 1;
+			}
+			.says.above {
+				translate: -40% -100%;
+			}
+			.says.above::after {
+				left: 40%;
+				top: 100%;
+				translate: -50% -3px;
+				width: 18px;
+				height: 14px;
+				clip-path: polygon(0 0, 100% 0, 50% 100%);
+			}
+			@media (min-width: 900px) {
+				.words h1 {
+					max-width: none;
+				}
+				.goal {
+					display: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main"></main>
+		<script src="core.js"></script>
+		<script src="second.js"></script>
+		<script src="drawings.js"></script>
+		<script>
+			{
+				const { $, hm, icon, n1 } = H;
+				const { fill, line } = D;
+				/** Each day's place: sky, sun disc, far, middle, near, road, stones, trees. */
+				const PLACES = {
+					hard: [
+						'#ffcf4a',
+						'#ffdf86',
+						'#fbb53a',
+						'#ee8f34',
+						'#a83e2c',
+						'#8b5147',
+						'#b0776a',
+						'#c9602c'
+					],
+					medium: [
+						'#d3ea9b',
+						'#e4f3c1',
+						'#abd672',
+						'#82c05c',
+						'#35703f',
+						'#efe6c8',
+						'#fff',
+						'#4b9148'
+					],
+					easy: [
+						'#a6def2',
+						'#c9edf8',
+						'#a5d98a',
+						'#7cc56f',
+						'#3f9a5c',
+						'#efe2c6',
+						'#fff',
+						'#2f7f55'
+					],
+					long: [
+						'#ffb8a6',
+						'#ffd0c3',
+						'#f2937f',
+						'#c9657c',
+						'#5d3b7a',
+						'#e9d5e0',
+						'#fff',
+						'#8a4a86'
+					],
+					run: [
+						'#ffd0dd',
+						'#ffe3ea',
+						'#f7a8bf',
+						'#e07f9f',
+						'#c4516f',
+						'#d8637f',
+						'#fff',
+						'#b34a6b'
+					],
+					rest: [
+						'#cdc3f8',
+						'#dfd8fc',
+						'#a99be9',
+						'#8b7ade',
+						'#5b49b4',
+						'#7361cc',
+						'#fff',
+						'#6a57c6'
+					],
+					done: [
+						'#86d9bf',
+						'#b0e8d6',
+						'#5cc0a4',
+						'#3aa58b',
+						'#146b60',
+						'#dff3ea',
+						'#fff',
+						'#1f8573'
+					],
+					new: ['#a6def2', '#c9edf8', '#a5d98a', '#7cc56f', '#3f9a5c', '#efe2c6', '#fff', '#2f7f55']
+				};
+				/** A row of poplars on a line. */
+				const poplars = (list, color) =>
+					list
+						.map(
+							([x, y, s]) =>
+								fill(
+									`M${n1(x)} ${n1(y)}v${n1(-s * 0.2)}C${n1(x - s * 0.22)} ${n1(y - s * 0.26)} ${n1(x - s * 0.17)} ${n1(y - s * 0.8)} ${n1(x)} ${n1(y - s)}C${n1(x + s * 0.17)} ${n1(y - s * 0.8)} ${n1(x + s * 0.22)} ${n1(y - s * 0.26)} ${n1(x)} ${n1(y - s * 0.2)}z`,
+									color
+								) + line(`M${n1(x)} ${n1(y + 3)}V${n1(y - s * 0.3)}`, color, s * 0.05)
+						)
+						.join('');
+				/** A soft ridge across the page. */
+				const ridge = (w, h, y, amp, wave, off) => {
+					let d = `M0 ${h}`;
+					for (let x = 0; x <= w + 16; x += 16)
+						d += `L${x} ${n1(y - amp * (Math.sin(x / wave + off) + 0.4 * Math.sin((x / wave) * 2.3 + off)))}`;
+					return `${d}V${h}z`;
+				};
+				/** A church and a few houses, far away. */
+				const village = (x, y, s, color) =>
+					fill(
+						`M${x} ${y}v${-s * 0.5}l${s * 0.22} ${-s * 0.2}l${s * 0.22} ${s * 0.2}v${s * 0.5}zM${x + s * 0.5} ${y}v${-s * 0.9}l${s * 0.13} ${-s * 0.62}l${s * 0.13} ${s * 0.62}v${s * 0.35}h${s * 0.5}v${s * 0.55}zM${x + s * 1.34} ${y}v${-s * 0.42}l${s * 0.2} ${-s * 0.18}l${s * 0.2} ${s * 0.18}v${s * 0.42}z`,
+						color
+					);
+				const kind = () => {
+					const phase = H.phase();
+					if (phase !== 'train') return phase;
+					const s = H.session();
+					if (s.sport === 'run') return 'run';
+					return s.effort === 'easy' && s.min >= 120 ? 'long' : s.effort;
+				};
+				const paint = () => {
+					const pic = $('.pic');
+					const [w, h] = [pic.clientWidth, pic.clientHeight];
+					const wide = innerWidth >= 900;
+					const what = kind();
+					const [sky, sun, far, mid, near, road, stone, tree] = PLACES[what];
+					const foot = wide ? h * 0.13 : h - $('.card').offsetTop + 12;
+					const low = h - foot;
+					const top = $('.words').offsetHeight + (wide ? 14 : 22);
+					// The rider is as large as the room between the words and the card allows.
+					const k = Math.min(
+						(w - 36) / 172,
+						(low - top) / ({ done: 206, rest: 214 }[what] ?? 194),
+						3.4
+					);
+					const steep = what === 'hard' ? (wide ? 9 : 8) : 0;
+					const cx = w / 2;
+					const base = low - 34 * 0 - (steep ? w * 0.02 : 0);
+					const slope = Math.tan((steep * Math.PI) / 180);
+					const ground = (x) => base - (x - cx) * slope;
+					const down = (y0, color) =>
+						fill(
+							`M-2 ${n1(ground(-2) + y0)}L${w + 2} ${n1(ground(w + 2) + y0)}V${h + 2}H-2z`,
+							color
+						);
+					const horizon = base - (wide ? 92 : 74);
+					const r = Math.min(w * 0.46, (low - top) * 0.52);
+					const trees = [];
+					const step = wide ? 96 : 58;
+					for (let x = step * 0.4; x < w; x += step)
+						trees.push([x, (steep ? ground(x) : base) - 8, (wide ? 96 : 62) + ((x * 7) % 17)]);
+					// Cobbles on a hard day; a smooth path on the others.
+					let stones = '';
+					if (what === 'hard')
+						for (let row = 0; row < 3; row++)
+							for (let x = -20 + (row % 2) * 9; x < w + 20; x += 18)
+								stones += `<rect x="${x}" y="${n1(4 + row * 9)}" width="15.500" height="7" rx="3" fill="${(x + row) % 4 > 1 ? stone : '#9d6458'}"/>`;
+					const extra = {
+						done: (() => {
+							const roll = D.dice(7);
+							const free = $('.words').offsetHeight + 8;
+							return Array.from({ length: wide ? 90 : 54 }, () => {
+								const [x, y] = [roll() * w, free + roll() * (base - free - 40)];
+								return `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(5 + roll() * 5)}" height="${n1(4 + roll() * 7)}" rx="1.5" transform="rotate(${Math.round(roll() * 180)} ${n1(x)} ${n1(y)})" fill="${['#fbb13c', '#f0533f', '#fff', '#0f7f86'][Math.floor(roll() * 4)]}"/>`;
+							}).join('');
+						})()
+					}[what];
+					const figure =
+						what === 'rest'
+							? D.hammock(tree)
+							: what === 'run'
+								? D.runner()
+								: D.rider(
+										{ hard: 'climb', done: 'won', medium: 'steady', long: 'steady' }[what] ?? 'easy'
+									);
+					const shift = what === 'rest' ? -57 : what === 'run' ? -42 : -49.5;
+					$('.pic > svg').setAttribute('viewBox', `0 0 ${w} ${h}`);
+					$('.pic > svg').innerHTML =
+						`<rect width="${w}" height="${h}" fill="${sky}"/><circle cx="${n1(cx)}" cy="${n1(base - 94 * k)}" r="${n1(r)}" fill="${sun}"/>${what === 'done' ? extra : ''}${fill(ridge(w, h, horizon - 8, 13, 84, 0.6), far)}${what === 'rest' ? '' : village(w * (wide ? 0.13 : 0.06), horizon - 2, wide ? 52 : 36, mid)}${steep ? '' : fill(ridge(w, h, horizon + 24, 8, 120, 2.2), mid)}${what === 'rest' ? '' : poplars(trees, tree)}${down(-8, tree)}${down(0, road)}<g transform="translate(${n1(cx)} ${n1(base)}) rotate(${-steep}) translate(${n1(-cx)} 0)">${stones}</g>${down(what === 'hard' ? 33 : wide ? 30 : 22, near)}<g transform="translate(${n1(cx)} ${n1(base)}) rotate(${-steep}) scale(${n1(k * 100) / 100}) translate(${shift} -34)">${what === 'rest' ? '' : '<ellipse cx="50" cy="35.500" rx="78" ry="3" fill="#0d3338" opacity=".2"/>'}${figure}</g>`;
+					// The balloon stands at the back of the head.
+					const says = $('.says');
+					if (says) {
+						const after = what === 'done';
+						const mouth = {
+							hard: [66, -142],
+							medium: [58, -132],
+							long: [58, -132],
+							easy: [52, -138],
+							run: [30, -132],
+							rest: [21, -72],
+							done: [64, -118]
+						}[what] ?? [52, -138];
+						const p = D.turn([(mouth[0] + shift) * k, (mouth[1] - 34) * k], -steep);
+						const wideAs = says.offsetWidth + 14;
+						const above = what === 'rest';
+						says.classList.toggle('after', after);
+						says.classList.toggle('above', above);
+						says.style.left = `${n1(above ? cx + p[0] : after ? Math.min(cx + p[0], w - wideAs) : Math.max(cx + p[0], wideAs))}px`;
+						says.style.top = `${n1(Math.max(base + p[1], $('.words').offsetHeight + 34))}px`;
+					}
+				};
+				H.draw(() => {
+					const t = S.today();
+					const w = H.week();
+					$('#main').innerHTML =
+						`<section class="pic"><svg aria-hidden="true"></svg><div class="words"><h1>${t.title}</h1><p class="sub">${t.line}</p></div>${
+							H.known
+								? `<button type="button" class="pill goal" data-go="Coach" aria-label="${H.goal.name}, ${H.goal.days} days">${icon.flag(18)}${H.goal.days} days</button><button type="button" class="pill says" data-form>${H.form.word}</button>`
+								: ''
+						}</section><section class="card">${
+							H.known
+								? `<div class="head"><b>This week</b><span>${hm(w.done)} of ${hm(w.plan)}</span></div><div class="week">${S.week()}</div>`
+								: ''
+						}<div class="act">${t.act}</div>${S.rows(['week', 'form'])}</section>`;
+					paint();
+				});
+				S.fit($('#main'), paint);
+			}
+		</script>
+	</body>
+</html>
