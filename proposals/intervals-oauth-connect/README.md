@@ -101,6 +101,28 @@ Scripts and full outputs: [probes/probe-token-endpoint.mjs](./probes/probe-token
 - A hybrid (app tries the direct exchange first, falls back to the same-origin route when
   deployed) is the most robust but the most code.
 
+## 2c. Authoritative doc readings (full threads read 2026-12-28)
+
+The three posts linked from the application form were read in full (Discourse JSON). Findings
+that change or confirm the plan — including one real bug found and fixed:
+
+| Finding (source: first post of thread 2759 unless noted) | Impact |
+| --- | --- |
+| **Scope format is comma-separated, one variant per scope, WRITE implies READ** — example `ACTIVITY:READ,WELLNESS:WRITE` | **Bug found & fixed**: `OAUTH_SCOPES` used spaces; now `ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:READ,SETTINGS:READ` with an exact-value test. D3 is answered from the doc. |
+| Token response shape: `{ token_type: "Bearer", access_token, scope, athlete: { id, name } }` | Phase 0 step 3 answered from the doc; `oauth-route.http.ts` already accepts `access_token`. The athlete id/name arrive in the response (the extra `gateway.athlete` verification stays as belt-and-braces). |
+| Public clients + PKCE confirmed verbatim: "Public clients that use PKCE can omit client_secret"; "Require PKCE" rejects challenge-less authorizations | D1 recommendation (public client + Require PKCE) is exactly the documented path. |
+| **localhost rule**: the automatic localhost redirect exception does **not** apply to public clients — register exact localhost URIs too — but **the port of a registered `http://localhost`/`127.0.0.1` redirect is ignored** | D2 refined: register `http://localhost/settings/intervals/callback` once and any dev port works. Our dev server is HTTPS — whether the port-ignore covers `https://localhost` too must be tested; register both variants to be safe. |
+| **Rate limits (thread 609, first post)**: OAuth client apps default to **100 requests/user/day, used to calculate a per-APP total (min 5000/day, max 50000 at 500 users)**; 15-min rolling limit = 1/8 of daily (min 2500); extra 10 req/s per IP; `X-RateLimit-*` headers + 429/`Retry-After`; limits visible on the Manage App page and raisable via support@intervals.icu. API-key callers get 5000/day **per key**. | **Major design impact — new phase 2b**: the current background sync (idle + online + every 15 min + on connect, several requests per run) was designed under per-user API-key limits. Under OAuth the budget is per app, so the sync cadence needs a rate-limit-aware redesign (instrument first, then decide cadence/budget with the owner; honor `X-RateLimit-Remaining`/`Retry-After` — 429 handling already exists). |
+| **Cloudflare note (thread 609)**: intervals.icu is behind Cloudflare, which "considers requests from some client libraries suspicious and maybe challenge or block them. The easy fix is to change the user agent to look like a browser." | Phase 3 checklist addition: the Worker's server-to-server exchange must send a browser-like `User-Agent`, or Cloudflare may challenge/block it. Browser-originated API calls are unaffected (real browser UAs). |
+| Approval vs make-public clarified (thread 2759 p4): an approved app + its consent link lets **anyone** connect; "make public" only controls listing in the Intervals.icu app directory. A privacy policy is required for the public listing. | Multi-user works immediately after approval — no waiting for a "public" step. The repo already has a `/privacy` page to point at for the listing. |
+| Multiple access tokens per app are now supported ("one for each time they authorise it"); the most recent scopes apply to all tokens | Multi-device use works; re-authorizing with different scopes changes scopes for all tokens — reconnect copy should mention this. |
+| Revocation confirmed: `DELETE /api/v1/disconnect-app` with Bearer (also stops webhooks) | Disconnect design confirmed. |
+| Webhooks exist (self-serve on the Manage App page) | Not used: they would need server endpoints, which constraint #1 forbids; the app polls instead. |
+| Commercial use OK, no fees or user limits; generative-AI processing of the athlete's own data answered "Yes" (thread 2759 p4) | No terms blocker for the app's business model or the AI chat context. |
+| Strava data is not available via the API; Garmin-sourced data may be blocked soon (thread 609 updates) | Import already skips what the API cannot deliver; failures are reported, never faked. |
+| Optional: an activity URL template + `external_id` lets Intervals.icu link back to the app from activity pages (cookbook thread 80090) | Nice-to-have for a later phase; the app already sends `external_id` (`toomanywatts:<id>`). |
+| Application form in practice (Kuko example, thread 2759 p4): name, website, privacy policy URL, scopes, redirect URIs (dev + staging + prod), webhooks later | Use this as the checklist when filling in `/oauth/apply`. |
+
 ## 3. Current repo security surfaces (verified in code, 2026-12-28)
 
 - **Credential storage**: localStorage key `tmw.intervals.connection`
@@ -224,11 +246,15 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
 - **D1 — Register the OAuth app** at `https://intervals.icu/oauth/apply` (approval
   wait). Choose **public client + "Require PKCE"** (recommended: no secret exists
   anywhere) vs confidential client (secret only in Worker env).
-- **D2 — Redirect URIs to register**: the official custom domain + the HTTPS localhost
-  dev origin. No wildcards exist, so **self-hosters must register their own app**
-  (own approval wait) or stay on BYOK. Decide and document.
-- **D3 — Scopes**: recommend the minimum the app already uses — activity read/write,
-  wellness read, calendar read, settings read. Confirm exact scope strings in phase 0.
+- **D2 — Redirect URIs to register** (refined by §2c): production
+  `https://<domain>/settings/intervals/callback` plus `http://localhost/settings/intervals/callback`
+  — the **port of a registered localhost redirect is ignored**, so one localhost entry covers
+  every dev port. Register an `https://localhost/...` variant too until tested whether the
+  port-ignore covers HTTPS dev. No wildcards exist, so **self-hosters must register their own
+  app** (own approval wait) or stay on BYOK. Decide and document.
+- **D3 — Scopes: answered from the authoritative doc (§2c)** —
+  `ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:READ,SETTINGS:READ` (comma-separated, WRITE implies
+  READ). Confirm the management page accepts exactly these when registering.
 - **D4 — Approve the constraint #1 amendment** (§7) and the platform-file touches
   (`cloudflare.config.ts`, optionally `Caddyfile`/`nginx.conf`/`src/service-worker.ts`,
   `AGENTS.md`).

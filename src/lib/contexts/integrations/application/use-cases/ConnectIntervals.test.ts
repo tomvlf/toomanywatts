@@ -113,7 +113,8 @@ describe('BeginOAuthConnect', () => {
 		expect(url.searchParams.get('state')).toBe('state-1');
 		expect(url.searchParams.get('code_challenge')).toBe('challenge-1');
 		expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-		expect(url.searchParams.get('scope')).toBeTruthy();
+		// Comma-separated per the authoritative doc; WRITE implies READ.
+		expect(url.searchParams.get('scope')).toBe('ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:READ,SETTINGS:READ');
 		expect(pending.read()).toEqual(
 			ok({
 				state: 'state-1',

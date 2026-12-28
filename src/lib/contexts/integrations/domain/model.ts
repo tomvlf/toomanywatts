@@ -26,10 +26,11 @@ export const OAUTH_EXCHANGE_PATH = '/api/intervals-oauth/exchange';
 /** The optional same-origin route that hands the browser the public client_id from Worker env. */
 export const OAUTH_CONFIG_PATH = '/api/intervals-oauth/config';
 /**
- * The scopes this app requests. Exact strings are owner decision D3 in
- * proposals/intervals-oauth-connect — confirm them against the registered app before release.
+ * The scopes this app requests. Format per the authoritative OAuth doc (forum thread 2759,
+ * first post): comma-separated, one variant per scope, and WRITE implies READ — so
+ * ACTIVITY:WRITE covers both importing and uploading. CHATS and LIBRARY are not needed.
  */
-export const OAUTH_SCOPES = 'ACTIVITY:READ ACTIVITY:WRITE WELLNESS:READ CALENDAR:READ SETTINGS:READ';
+export const OAUTH_SCOPES = 'ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:READ,SETTINGS:READ';
 
 /** Prefix of every external ID this app gives Intervals.icu, so a re-upload never duplicates. */
 export const EXTERNAL_ID_PREFIX = 'toomanywatts:';

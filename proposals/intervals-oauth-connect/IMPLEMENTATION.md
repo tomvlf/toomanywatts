@@ -7,6 +7,7 @@
 | 0 — probes + decisions | **Done 2026-12-28** | Probes 1–2 committed; D5 decided (option C); D1–D4 still open (owner) |
 | 1 — domain + use cases | **Done 2026-12-28** (commit `feat(integrations): …phase 1`) | Credential union, Begin/CompleteOAuthConnect, async DisconnectIntervals with best-effort revoke, backward-compatible localStorage parsing, Basic/Bearer gateway. 160 ctx tests, full unit suite, agentic, lint, build all green. Not yet wired into `module.ts` (phase 2). |
 | 2 — infrastructure + UI | **Done 2026-12-28** (commit `feat(integrations): …phase 2`) | Async PKCE port + production `browserOAuthPkce` (RFC 7636 vector tested), `OAuthConfigSource` port, `oauth-route.http.ts` (config + exchange vs same-origin routes, 404 → hidden), `oauth-pending.local.ts` (sessionStorage), use cases read config via the source, wired through `module.ts` + `composition/integrations.ts`, settings button + callback route (query stripped before any await), page title registered, e2e OAuth flow + absence tests in `e2e/integrations.spec.ts` (9/9 green), SW proven safe by new `tests/agentic/service-worker-oauth.test.ts` (no CODEOWNERS edit needed). Real-provider testing still needs D1. |
+| 2b — rate-limit-aware sync | **Not started — added 2026-12-28** after reading the authoritative API doc (README §2c): OAuth budgets are per app (min 5000/day), current sync cadence was designed per API key. Needs owner design input (D6). |
 | 3 — exchange route (Worker) | Not started | Needs D4 (owner approval of `cloudflare.config.ts` etc.) |
 | 4 — security verification | Not started | Includes `no-secrets.test.ts` repo guard |
 | 5 — docs + constraint amendment | Not started | Needs D4 (AGENTS.md is CODEOWNERS) |
@@ -105,10 +106,10 @@ output committed as `.txt` next to them):
    `probes/authorize-endpoint.txt`). Result: fake client_id yields a generic JS-rendered
    HTML page (status 200, no server redirect); real rejection/consent behavior only
    confirmable with a registered app (step 3).
-3. `probe-token-shape.md` — **manual, owner only, after D1**: complete one real flow with
-   the owner's test account against a registered scratch redirect URI; write down only
-   the token response **field names** (e.g. `access_token`, athlete id field) — never
-   values. Redact everything sensitive before committing.
+3. `probe-token-shape.md` — **answered from the authoritative doc (README §2c)**: the token
+   response is `{ token_type: "Bearer", access_token, scope, athlete: { id, name } }`.
+   No manual probe needed unless the live response differs; if the owner completes a real
+   flow (step below), record only field names, never values.
 
 **Exit criteria:** D1–D4 answered in writing (D5 decided: option C); probes + outputs
 committed (probes 1–2 done 2026-12-28); README §8 updated with the answers.
@@ -250,6 +251,35 @@ unchanged; `csp.test.ts` unmodified and green.
 
 ---
 
+## Phase 2b — Rate-limit-aware sync for OAuth connections (added 2026-12-28 from README §2c)
+
+The authoritative API doc (thread 609) sets OAuth client apps a **per-app** daily budget
+(default 100/user, min 5000/day total, max 50000; 15-min rolling = 1/8 of daily; 10 req/s per
+IP; `X-RateLimit-*` headers; raisable via support@intervals.icu). The current background sync
+(idle + online + every 15 min + on connect, several requests per run) was designed under
+per-user API-key limits (5000/day **per key**), so under OAuth it can exhaust the app budget.
+This phase makes sync respect the budget. **Design decisions need the owner** — instrument
+first, then propose cadence/budget numbers.
+
+1. **Instrument**: count the requests one sync run makes today (unit test with the scripted
+   gateway + a comment in `SyncIntervals.ts`), and log `X-RateLimit-Remaining` when present
+   (the gateway already surfaces 429/`Retry-After`; extend `intervals.http.ts` to read the
+   headers without logging any credential).
+2. **Design with the owner**: choose a sync cadence and a daily request budget that fit the
+   OAuth limits (e.g. less frequent background sync, coalesced triggers, per-day budget with
+   honest "limit reached, retrying tomorrow" status). Options to present: (a) keep cadence,
+   ask support@intervals.icu for a higher app limit; (b) reduce cadence to fit the default;
+   (c) hybrid. Record the choice in README §8 as D6.
+3. **Implement** the chosen design in `SyncIntervals` + composition triggers, with tests:
+   budget exhausted → sync defers with an honest status; `Retry-After` honored; no request
+   storm after reconnect.
+4. **Document** the chosen limits and the support-request option in
+   `integrations/CONTEXT.md` and the Settings sync-status copy.
+
+**Commit:** `feat(integrations): rate-limit-aware sync for OAuth connections (phase 2b)`.
+
+---
+
 ## Phase 3 — The optional same-origin exchange route (platform; owner-reviewed files)
 
 Implements decision D5 = option C (decided 2026-12-28). This route is the robustness
@@ -273,6 +303,9 @@ not depend on the undocumented browser CORS echo found by the phase-0 probe (REA
      `client_id` from env; **no secret** (public client). If D1 chose confidential: read
      `INTERVALS_CLIENT_SECRET` from env (set via `wrangler secret put` / dashboard —
      README §10 runbook), never from the repo;
+   - **send a browser-like `User-Agent` on the upstream request** — intervals.icu sits
+     behind Cloudflare, which challenges/blocks "suspicious" client libraries (README §2c,
+     thread 609 Cloudflare note);
    - return the upstream status with a **sanitized** body: map upstream errors to generic
      messages (`invalid_grant` → "The code was refused; start the connection again.",
      rate limit → the existing wait message, etc.). **Never forward upstream error bodies
