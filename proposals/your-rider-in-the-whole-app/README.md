@@ -114,15 +114,19 @@ What each part shows:
 | Road sign        | Days to the goal, opens Coach                             |
 | Small landscapes | The week: taller is longer, a mark says what became of it |
 
-**Checked** in a trial worktree: `svelte-check`, ESLint, 20 unit tests, a real build, and the page with a test season at 390×844, 360×640 and 1392×850 (today, a done day, another day). It looked like the prototype.
+**Checked** in a trial worktree: `svelte-check`, ESLint, 20 unit tests, a real build, all 14 tests of `home.spec.ts`, and the page with a test season at 390×844, 360×640 and 1392×850 (today, a done day, another day). It looked like the prototype. Swap, Undo, held back, no plan, first visit and an unreadable plan pass their tests.
 
 **Not checked yet**, do this first:
 
-- `home.spec.ts` was written last and has never run. Expect to correct some expected words. The Saturday of the test season showed "Easy ride, 1 h 24" and Sunday 45 minutes, because the coach shortens them. The spec still expects "Long ride" and "1 h" there, so correct the spec, not the page.
-- `page.svelte` got three last changes: the threshold is read from `thresholds.value.thresholds.ftp`, the rows use the width of the page, and one function was renamed. `HomeFrame.svelte` now measures `.room`, so a low window scrolls and does not squash the picture. Run `svelte-check` and look at 360×640 with a message above the picture.
-- Look at these states beside the prototype: held back, rest, goal day, first visit, no plan, Swap and Undo.
+- Look at these states beside the prototype: held back, rest, goal day, first visit and no plan. The tests read their words, but nobody has looked at the pictures in the app.
+- Look at 360×640 with a message above the picture. `HomeFrame.svelte` now measures `.room`, so the page should scroll and not squash the picture.
+- These may need new words, because they start on Home: `coaching`, `app-shell`, `navigation`, `routes`, `workouts` and `history-reads` in `e2e/`.
+
+Good to know:
+
+- "Swap with today" shows only when the coach's rules let the two days trade places. Else the button says "See the workout". In the test season Saturday can swap and Sunday cannot.
+- The coach shortens days, so the test season shows other times on Home than in its own table: Saturday 1 h 24, Sunday 45 min.
 - On an unreadable plan there is no picture, so no Form link. The page shows `--` and the message.
-- These may also need new words: `coaching`, `app-shell`, `navigation`, `routes`, `workouts` and `history-reads` in `e2e/`.
 
 ## Step 2: Library
 
