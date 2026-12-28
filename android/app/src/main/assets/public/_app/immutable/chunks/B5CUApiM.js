@@ -1,0 +1,1 @@
+import{t as e}from"./DRPodcTv.js";function t(t){let n=()=>`${e(Date.now())} ${new Date().toISOString().slice(0,10)}`,r=n(),i=()=>{document.hidden||n()===r||(r=n(),t())};return document.addEventListener(`visibilitychange`,i),()=>document.removeEventListener(`visibilitychange`,i)}export{t};

@@ -1,0 +1,1 @@
+import{Q as e}from"./CBZ5cDhp.js";var t=e({on:!1});function n(e){t.on=e}export{n,t};
