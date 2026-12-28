@@ -40,7 +40,41 @@ one PlannedCalendar copy with its fetch time, and shown read-only on the Calenda
 outline bars on the month grid and the day's card, plus one line with the copy's fetch time and
 the Refresh button (`ui/IntervalsCalendarBar.svelte`) — at the bottom of the card of a day that
 has such a workout, and under the grid on desktop or when no day of the shown month has one.
-The coach never reads, merges or changes them; this app never writes to the Intervals.icu calendar.
+Events carrying TMW's `toomanywatts:plan:` external ID prefix are the coach's own synced sessions:
+`SyncPlanToIntervals` creates, updates and deletes those, and the read-only display filters them out
+(the coach's calendar already draws them). Every other event stays read-only: the coach never reads,
+merges or changes them, and the app never writes to them. Owner decision 2026-12-28 allowed writing
+the marked events.
+
+SyncPlanToIntervals: pushes the coach's plan — every session still `planned` and dated today or
+later, ride and run only — as WORKOUT events upserted in one bulk request by external ID
+`toomanywatts:plan:<planId>:session:<sessionId>`. A ZWO file (percent steps) or ERG file (absolute
+watts) is attached when the workout's steps can be encoded; otherwise the event goes without a file
+and the reason is reported. One NOTE-category manifest event per plan
+(`toomanywatts:plan:<planId>:manifest`) carries the full plan JSON in its description: a session's
+workout file replaces its description on the Intervals side, and a description-only update wipes
+the parsed workout steps (verified against the real API), so the import payload cannot ride on the
+session events. It then deletes marked remote events the plan no longer pushes — stale sessions and
+stale manifests alike, listed in both categories, at most 20 per run; events without the prefix are
+never touched. Sessions whose workout cannot be read locally are **deferred**: their remote events
+stay desired (a local read failure never deletes remote data), the manifest is not rewritten
+without them, and the store stays unwritten so the next run retries. With no local plan but a
+marker for the account, a reset cleans every marked event off the calendar (desired set empty,
+capped per run) and clears the marker once clean; the reset dialog warns about this. PlanSyncState
+(localStorage `tmw.intervals.planSync`: athlete, plan ID, revision, time) skips an unchanged
+revision and is written only when no stale marked event remains and nothing is deferred, so a
+capped or failed delete is retried.
+
+ImportPlanFromIntervals: on a fresh instance, scans today-370 to today+370 for NOTE-category
+manifest events (`toomanywatts:plan:<planId>:manifest`) — the wide back-window matters because the
+manifest dates from its last push and an unchanged plan is never re-pushed — parses the plan JSON
+in their descriptions, imports the most recently **generated** plan (generation time, never revision
+numbers compared across plans) through Coaching's ImportPlan command (weeks re-derived as 7-day
+microcycles with targets equal to the scheduled sums, evidence missing, confidence low, original
+plan and session IDs kept), and refuses during a ride, without a key, or when a local plan exists.
+Damaged manifests and older plans are reported, never silently dropped. A successful import writes
+PlanSyncState for the imported revision, so the next background sync does not push until the local
+plan changes — a fresh instance never rewrites or wipes the copy it just imported.
 
 ImportThresholds: on request, cycling FTP (sport settings whose `types` include Ride) is saved
 as of today and the newest weighing of the last 90 days (wellness `weight`) as of its day, both
@@ -65,7 +99,8 @@ runs only within SyncIntervals; ImportThresholds keeps the current weight up to 
 SyncIntervals (background, with a saved key): runs when the app is idle after start, when the
 device is back online, every 15 minutes while open (a run is due once an hour, 5 minutes after a
 failure) and right after connecting. It skips during a ride, a local import or offline. In order:
-ImportHistory from the saved import's first day (the last 7 days if none), RefreshPlannedWorkouts,
+ImportHistory from the saved import's first day (the last 7 days if none), SyncPlanToIntervals
+(pushes the coach's plan, see above), RefreshPlannedWorkouts,
 ImportThresholds, ImportWellness, ImportPastWeights, then UploadActivity for every activity recorded here (it has a Riding session;
 imports have none) since the key was saved that the UploadLedger lacks for this athlete. A ride
 that starts ends the run before its next request. The first failure ends the run and is kept in
@@ -73,19 +108,24 @@ SyncStatus (localStorage `tmw.intervals.sync`) for Settings; a refused key stops
 the athlete connects again.
 
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
-  IntervalsHistoryImported IntervalsPlannedRefreshed IntervalsSynced
+  IntervalsHistoryImported IntervalsPlannedRefreshed IntervalsSynced IntervalsPlanSynced
+  IntervalsPlanImported
 - Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
   RefreshPlannedWorkouts ImportThresholds ImportWellness ImportPastWeights SyncIntervals
+  SyncPlanToIntervals ImportPlanFromIntervals
 - Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder MorningReadings
   ImportStateStore ActivityImporter PlannedStore RideThresholds RideInProgress Clock
-  SyncStatusStore UploadCandidates PastWeights WeightImportStore
+  SyncStatusStore UploadCandidates PastWeights WeightImportStore PlanSource WorkoutExportSource
+  PlanImporter PlanSyncStore
 
 ## Do not
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers or telemetry, no request
 without a saved key or during a ride, and no upload of an activity that was not recorded here. Never send the key to another origin,
-put it in a backup or show it back in full. Planned workouts from Intervals.icu are read-only:
-never push plans or change the coach's plan from them. Null readings show `--`, never fake success.
+put it in a backup or show it back in full. Only calendar events carrying TMW's `toomanywatts:plan:`
+external ID prefix may be written; every other Intervals.icu event stays read-only and is never
+modified or deleted. Importing a plan never overwrites an existing local plan. Null readings show
+`--`, never fake success.
 
 Never exceed 50 ms ride tasks. Batch IndexedDB writes, parse large files in codec workers and keep
 imports resumable. Preserve AA contrast, keyboard focus, reduced motion and >=16 px targets.

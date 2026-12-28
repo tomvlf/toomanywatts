@@ -4,14 +4,16 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { memoryConnectionStore, memoryPlannedStore } from '../../domain/ports';
 import { readPlannedWorkouts } from './planned';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
 const workout = {
 	id: 'e',
 	day: '2026-12-18',
 	name: 'VO2',
 	type: null,
 	movingSeconds: null,
-	load: null
+	load: null,
+	externalId: null,
+	description: null
 };
 const calendar = {
 	athleteId: 'i1',
@@ -27,6 +29,17 @@ it('shows the connected athlete’s copy for a stretch of days', () => {
 		ok({ fetchedAt: 5, oldest: '2026-12-10', newest: '2027-02-11', workouts: [workout] })
 	);
 	expect(read('2026-12-01', '2026-12-07')).toMatchObject(ok({ workouts: [] }));
+});
+
+it('hides the coach’s own synced events, which the coaching calendar already draws', () => {
+	const own = { ...workout, id: 'own', externalId: 'toomanywatts:plan:p1:session:s1' };
+	const foreign = { ...workout, id: 'foreign', externalId: 'someone-elses-event' };
+	const read = readPlannedWorkouts(
+		memoryConnectionStore(connection),
+		memoryPlannedStore({ ...calendar, workouts: [own, foreign, workout] })
+	);
+	const view = read('2026-12-15', '2026-12-21');
+	expect(view.ok && view.value?.workouts.map((row) => row.id)).toEqual(['foreign', 'e']);
 });
 
 it('shows nothing without a link, for another athlete or before a fetch', () => {
