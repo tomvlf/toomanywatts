@@ -19,7 +19,9 @@
 	import RideOptions from './RideOptions.svelte';
 	import StartShelf from './StartShelf.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
-	import { screenWake } from '$lib/contexts/riding/module';
+	import { nativeScreenWake, screenWake } from '$lib/contexts/riding/module';
+	import { recorderPlugin } from '$lib/contexts/devices/infrastructure/gateways/recorder-plugin';
+	import { isNative } from '$lib/contexts/app-shell/module';
 	import { application, devices, outdoor, selectedSport } from '$lib/composition';
 	import { StartChoices } from './start-choices.svelte';
 	import { UnsavedRides } from './unsaved-rides.svelte';
@@ -34,10 +36,12 @@
 		selectedSport.id = sport;
 		await goto(resolve('/activity/[id]', { id }), { replace });
 	}
+	/** The wake lock for this platform: the native recorder plugin on a shell, the browser's on the web. */
+	const wakePlugin = isNative() ? recorderPlugin() : undefined;
 	/** The ride on this cockpit, from start to save or discard. */
 	const session = new RideSession({
 		capture: () => import('$lib/activity'),
-		screen: screenWake,
+		screen: wakePlugin ? () => nativeScreenWake(wakePlugin) : screenWake,
 		// The saved ride takes the cockpit's place: Back goes to the page before the ride, not to
 		// a start screen for a session that is done.
 		open: (id, sport) => openActivity(id, sport, true),

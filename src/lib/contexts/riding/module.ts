@@ -42,3 +42,5 @@ export const bikeWeight = () => readBikeWeight(localBikeWeightStore());
 export const chooseBikeWeight = () => ChooseBikeWeight(localBikeWeightStore());
 /** The browser's screen wake lock, taken only for a ride the rider opted in for. */
 export const screenWake = () => browserScreenWake();
+/** The native shell's wake lock; the player page picks one gateway per platform. */
+export { nativeScreenWake } from './infrastructure/gateways/screen-wake-native';

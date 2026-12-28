@@ -9,11 +9,9 @@ import type {
 	LocationFailureReason,
 	LocationGateway
 } from '../../../outdoor/domain/ports';
-import { ok, err } from '$lib/shared-kernel/types';
+import { fixClock } from '$lib/shared-kernel/fix-clock';
+import { err, ok } from '$lib/shared-kernel/types';
 import { browserClock } from './clock';
-
-/** Deliver at most one position per this many milliseconds, so roughly one a second. */
-const MIN_SPACING_MS = 900;
 
 /**
  * GeolocationPositionError codes from the W3C spec, read as numbers so a plain error object
@@ -50,27 +48,8 @@ export function locationFailure(
  */
 export const locationGateway: LocationGateway = (() => {
 	let watch: number | undefined;
-	/** The time of the last delivered position. */
-	let last = -Infinity;
-	/** Milliseconds added to the phone's position times since its clock was set back during a ride. */
-	let shift = 0;
-	/** How far the ride's clock runs ahead of the phone's; 0 unless the phone set its clock back. */
-	const setBack = () => browserClock.now() - Date.now();
-	/**
-	 * The time of a position on the ride's own clock, or null when it comes too soon or is an old
-	 * one. A time that goes back is an old position, unless the phone's clock was set back.
-	 */
-	function rideTime(timestamp: number): number | null {
-		if (timestamp + shift <= last) {
-			const now = setBack();
-			// A few milliseconds of difference are only the time between two readings.
-			if (now - shift >= MIN_SPACING_MS) shift = now;
-		}
-		const at = timestamp + shift;
-		if (at - last < MIN_SPACING_MS) return null;
-		last = at;
-		return at;
-	}
+	/** The ride clock, shared with the native gateway through one pure implementation. */
+	const clock = fixClock(() => browserClock.now());
 	return {
 		/** Request one low-power fix after rider opt-in, reporting missing GPS or permission errors. */
 		locate: () =>
@@ -94,10 +73,7 @@ export const locationGateway: LocationGateway = (() => {
 			if (watch !== undefined) return err('Location is already running.');
 			// Admit the first fix immediately. Only a ride whose clock was corrected goes on from the
 			// position before its pause, or the positions after it would seem older.
-			if (setBack() < MIN_SPACING_MS) {
-				last = -Infinity;
-				shift = 0;
-			}
+			clock.start();
 			// A watch may deliver its first fix synchronously, before the id is assigned;
 			// a let-binding keeps that delivery inside the guard instead of throwing.
 			let id: number;
@@ -106,7 +82,7 @@ export const locationGateway: LocationGateway = (() => {
 					({ coords, timestamp }) => {
 						// A delivery racing with stop() must not resurrect the session.
 						if (watch !== id) return;
-						const at = rideTime(timestamp);
+						const at = clock.rideTime(timestamp);
 						if (at === null) return;
 						// Keep browser metres and m/s, including null altitude or speed when unavailable.
 						onFix({
