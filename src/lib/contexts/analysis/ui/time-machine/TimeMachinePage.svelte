@@ -8,6 +8,8 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { EMPTY } from '$lib/ui/art/empty.js';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import alpe from './thumbs/alpe.webp';
@@ -58,6 +60,9 @@
 		onSport: (id: SportId) => void;
 	} = $props();
 
+	/** The size of the page, for the picture of the empty state. */
+	let width = $state(0);
+	let height = $state(0);
 	/** The four tabs. */
 	type Tab = 'numbers' | 'road' | 'power' | 'bottles';
 	/** The tab the athlete asked for. */
@@ -320,12 +325,19 @@
 	};
 </script>
 
-<div class="time">
+<div class="time" bind:clientWidth={width} bind:clientHeight={height}>
 	{#if result === null}
 		<p class="state" role="status">Loading…</p>
 	{:else if !result.ok}
 		<p class="state" role="alert">{result.error}</p>
 	{:else if !data || !past || !quick}
+		{#if width > 0 && height > 0}
+			<Drawing
+				art={EMPTY.meet(width, height, width > 700)}
+				box={[0, 0, width, height]}
+				class="fill"
+			/>
+		{/if}
 		<div class="empty">
 			<h1 class="visually-hidden">Time machine</h1>
 			<p>Ride for a month, then meet yourself here</p>
@@ -447,6 +459,7 @@
 	.time {
 		--pad: 1.25rem;
 		container: time / inline-size;
+		position: relative;
 		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -454,6 +467,12 @@
 		background: var(--color-bg);
 		color: var(--color-text);
 		line-height: 1.4;
+	}
+	.time > :global(.fill) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 	}
 	.time,
 	.time :global(*) {
@@ -619,23 +638,40 @@
 		font-size: 1.0625rem;
 	}
 	.empty {
-		display: grid;
-		justify-items: center;
-		gap: 1.5rem;
-		margin: auto;
-		padding: 2rem;
+		position: relative;
+		z-index: 1;
+		display: block;
+		margin: 0;
+		padding: 2rem 1.25rem;
+		text-align: left;
 	}
 	.empty p {
-		margin: 0;
+		margin: 0 0 1.1rem;
 		max-width: 20rem;
-		font-size: 1.75rem;
-		font-weight: 700;
-		line-height: 1.15;
-		letter-spacing: -0.02em;
-		text-align: center;
+		color: var(--empty-ink);
+		font-size: 1.85rem;
+		font-weight: 800;
+		line-height: 1.08;
+		letter-spacing: -0.03em;
+		text-align: left;
 		text-wrap: balance;
 	}
+	.empty .go {
+		background: var(--empty-ink);
+		color: var(--poster-paper);
+	}
+	/* On the fixed-color picture the focus ring keeps the picture's ink, in every scheme. */
+	.empty :focus-visible {
+		outline-color: var(--empty-ink);
+	}
 	@container time (min-width: 43.25rem) {
+		.empty {
+			padding: 3.4rem 2.2rem;
+		}
+		.empty p {
+			max-width: 30rem;
+			font-size: 3rem;
+		}
 		.frame {
 			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
 		}

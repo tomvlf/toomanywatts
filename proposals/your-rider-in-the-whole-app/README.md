@@ -2,7 +2,7 @@
 
 Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
 
-**Status 2026-12-28: steps 0 to 3 and 5 to 8 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
+**Status 2026-12-28: steps 0 to 3 and 5 to 9 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
 
 ## Continue here
 
@@ -17,7 +17,7 @@ Every drawing in the app becomes as rich as the prototype "Your rider". Home get
 | 6    | Athlete                          | **Done**: `BodyScene` draws `ATHLETE.room` with the labels' measured boxes; `full` is the newest day's `bottleFill`; `.says .more` keeps 8.2rem up to 500 px of picture; looked at 390×544, 360×640 and 736×850 next to the prototype, man and woman, ride and run, full and empty |
 | 7    | Routes                           | **Done**: `RouteLand` draws `ROUTES.land` in three layers (back, the stretch between the handles, front) with the heights as `[land.x(i), land.y(i)]` and `way` measured from `.cut`; without heights `ROUTES.none`; `.cut::before` is gone; handles align with the flags to the pixel; looked at 390×421, 360×640 and 736×850 next to the prototype, whole route, a part, no routes and no heights |
 | 8    | Train                            | **Done**: `ShelfDisc` draws `TRAIN.deck` under the record and `TRAIN.arm` over it, for the picture's own box, with the play button scaled .8/.66 to the drawn radius; `world` follows the record's kind (workout and course hills, free room, outside outside); a too-short picture shrinks the whole assembly uniformly; looked at 390×844, 360×640, 844×390 and 1392×850 next to the prototype, all three worlds; the riding screen and the finish are unchanged |
-| 9    | Empty pages and "page not found" | Drawing ready, wiring described below                          |
+| 9    | Empty pages and "page not found" | **Done**: `EMPTY.meet` draws behind `.empty` in Time machine, `EMPTY.wall` behind `.message` in Activities, `EMPTY.glow` in Heatmap (the map's canvases hide with `display: none`, their inline `visibility` beats `hidden`), `EMPTY.deadEnd` fixed behind `+error.svelte`; the two inks are the tokens `--empty-ink` and `--empty-night`; time machine, heatmap and the error page are pixel-identical to the prototype, activities differs only in the fixed brown inks; looked at 390×844 and 1392×850 next to the prototype |
 | 10   | Welcome page, clean-up, docs     | **Still to work out** (part 2)                                 |
 
 Do the steps in this order, one commit per step. Each step leaves a working app, so you can stop after any of them. When a step is finished, change its state in this table.

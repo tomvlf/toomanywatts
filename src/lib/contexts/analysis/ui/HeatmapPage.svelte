@@ -35,6 +35,8 @@ the activities that used it.
 	import { resolve } from '$app/paths';
 	import { application, bus, openHeatmapGrow } from '$lib/composition';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { EMPTY } from '$lib/ui/art/empty.js';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
 	import { SPORTS } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -119,6 +121,9 @@ the activities that used it.
 	const words = $derived(timeline ? wordsAt(timeline, index) : null);
 	/** Whether there are no roads at all. */
 	const isEmpty = $derived(shown !== null && !shown.all);
+	/** The size of the page, for the picture of the empty state. */
+	let width = $state(0);
+	let height = $state(0);
 
 	/** Goes to another month. */
 	function choose(next: number) {
@@ -308,7 +313,19 @@ the activities that used it.
 	</svg>
 {/snippet}
 
-<div class="heatmap">
+<div
+	class="heatmap"
+	class:night={isEmpty}
+	bind:clientWidth={width}
+	bind:clientHeight={height}
+>
+	{#if isEmpty && width > 0 && height > 0}
+		<Drawing
+			art={EMPTY.glow(width, height, width > 700)}
+			box={[0, 0, width, height]}
+			class="fill"
+		/>
+	{/if}
 	<div class="page">
 		<h1 class="visually-hidden">Heatmap</h1>
 		<div class="picture">
@@ -467,8 +484,33 @@ the activities that used it.
 		min-height: 0;
 		margin-inline: 0;
 		container: heatmap / inline-size;
+		position: relative;
 		color: var(--heatmap-ink);
 		background: var(--heatmap-land-1);
+	}
+	.heatmap > :global(.fill) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	/* No roads yet: the first glowing road at night takes the place of the map. */
+	.night {
+		background: var(--empty-night);
+	}
+	.night :global(.map) {
+		/* display, not visibility: the map's canvases set their own visibility once placed. */
+		display: none;
+	}
+	.night .message {
+		inset: 1.5rem auto auto 1.25rem;
+		z-index: 1;
+		width: min(26rem, calc(100% - 2.5rem));
+		margin: 0;
+	}
+	.night .message .action {
+		width: auto;
+		padding-inline: 2rem;
 	}
 	.page {
 		--pad: 1.25rem;
@@ -668,6 +710,10 @@ the activities that used it.
 		text-align: start;
 	}
 	@container heatmap (min-width: 43.25rem) {
+		.night .message {
+			inset: 3rem auto auto 2.2rem;
+			width: min(26rem, calc(100% - 4.4rem));
+		}
 		.page {
 			--pad: 2rem;
 		}
