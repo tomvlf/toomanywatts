@@ -43,8 +43,14 @@ jobs:
       - run: npx cap sync android
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21'}
-      - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: '9.8.2'}
+      # Use the exact Gradle binary verified in the local build instead of a
+      # setup action, so CI and local builds run the same toolchain.
+      - name: Install Gradle 9.8.2
+        run: |
+          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.8.2-bin.zip
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/gradle.zip').extractall('/tmp/gradle')"
+          chmod +x /tmp/gradle/gradle-9.8.2/bin/gradle
+          echo "/tmp/gradle/gradle-9.8.2/bin" >> "$GITHUB_PATH"
       # The runner image does not carry the compile SDK; install it explicitly so the
       # build is deterministic (variables.gradle targets SDK 37). GitHub runners already
       # provide the cmdline-tools under ANDROID_HOME, so no setup action is needed.
