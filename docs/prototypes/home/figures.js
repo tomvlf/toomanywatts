@@ -1095,7 +1095,7 @@ globalThis.F = (() => {
 			]),
 			'#fff3df',
 			1.4
-		)}${lower(knee, [103, 5], 34, c, false, 'bare')}${arm(shoulder, [39, 11], c, false, { way: 1, watch: true })}${hand([39, 11], 96, c, false)}</g>`;
+		)}${lower(knee, [103, 5], 34, c, false, 'bare')}${arm(shoulder, [41, 10], c, false, { way: -1, one: 28.5, two: 26, watch: true })}${hand([41, 10], 82, c, false)}</g>`;
 	};
 
 	return {
