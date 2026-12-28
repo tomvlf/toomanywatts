@@ -19,7 +19,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
-      - run: npm run test:agentic
+      - name: Run agentic tests
+        run: |
+          if ! npm run test:agentic > /tmp/tmw-agentic.log 2>&1; then
+            grep -E "FAIL|AssertionError|expected|Error|Test Files|Tests " /tmp/tmw-agentic.log \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
       - run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
