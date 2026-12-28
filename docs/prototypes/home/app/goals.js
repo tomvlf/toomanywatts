@@ -245,6 +245,7 @@ globalThis.GOALS = (() => {
 	];
 	/** Trees by kind, in the color of their hill, with light on one side. */
 	const PINES = (light) => (list) => pines(list, 'currentColor', light);
+	/** Trees with a round crown. */
 	const ROUND = (light, trunk) => (list) =>
 		trees(
 			list.map(([x, y, h]) => [x, y, h * 0.82]),
@@ -252,6 +253,7 @@ globalThis.GOALS = (() => {
 			light,
 			trunk
 		);
+	/** Tall, narrow trees. */
 	const SLIM = (light) => (list) => poplars(list, 'currentColor', light, 'currentColor', 0.05);
 	/** Some hills with one kind of tree, some with the other. */
 	const MIXED = (one, two) => (list, j) => (j % 3 === 1 ? two(list) : one(list));

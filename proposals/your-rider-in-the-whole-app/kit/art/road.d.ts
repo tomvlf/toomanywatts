@@ -6,8 +6,8 @@ export type SpotAt = (
 	place: number,
 	at: number
 ) => Readonly<{ d: number; s: number; x: number; y: number }>;
-/** The land of a season. */
-export interface RoadLand {
+/** The land of a season: a drawing and the function that moves it. */
+export interface RoadDrawing {
 	/** The drawing, made once. It is empty until `move` has placed everything. */
 	readonly art: string;
 	/** The box it is made for. */
@@ -39,7 +39,7 @@ export const ROAD: {
 			/** The land of the goal. */
 			look: GoalLook;
 		}>
-	): RoadLand;
+	): RoadDrawing;
 	/** The stone of one week: its middle, its foot and its height, in pixels. */
 	stone(
 		input: Readonly<{

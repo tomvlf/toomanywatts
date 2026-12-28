@@ -100,6 +100,7 @@ globalThis.ROAD = (() => {
 		});
 		/** A path that `move` fills in. */
 		const hole = (name, color, more = '') => `<path data-is="${name}" fill="${color}" ${more}/>`;
+		/** The four empty parts of a piece of road. */
 		const road = (name, [shadow, edge, line]) =>
 			`<g data-is="${name}">${hole('shadow', shadow, 'opacity=".34"')}${hole('edge', edge)}${hole('top', edge)}${hole('line', line)}</g>`;
 		const ground = hills
@@ -135,6 +136,7 @@ globalThis.ROAD = (() => {
 		let parts = null;
 		/** The road pieces of one hill. */
 		const roadOf = (g) => ROAD_PARTS.map((name) => g.querySelector(`[data-is="${name}"]`));
+		/** Finds everything that moves in a drawing on the page. */
 		const collect = (svg) => ({
 			far: svg.querySelector('[data-is="far"]'),
 			goal: svg.querySelector('[data-is="goal"]'),
@@ -149,6 +151,7 @@ globalThis.ROAD = (() => {
 			})),
 			weeks: weeks.map((_, i) => svg.querySelector(`[data-week="${i}"]`))
 		});
+		/** Writes a value on the page, only when it changed. */
 		const put = (el, name, value) => {
 			if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 		};
@@ -183,6 +186,7 @@ globalThis.ROAD = (() => {
 					dashes += L.ribbon([on(p, at), on(p + 0.06, at)], 0.09);
 			put(line, 'd', dashes);
 		};
+		/** Places everything for a bike at `at`; the drawing must be on the page. */
 		const move = (svg, at) => {
 			if (svg !== host) [host, parts] = [svg, collect(svg)];
 			put(

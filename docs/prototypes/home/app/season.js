@@ -56,6 +56,7 @@ globalThis.SEASON = (() => {
 		})
 			.filter(([x]) => props.every((p) => Math.abs(p.x - x) > 32 * u))
 			.sort((a, b) => a[1] - b[1]);
+		/** A line through points, `dy` lower. */
 		const track = (list, dy = 0) => `M${list.map(([a, b]) => `${n(a)} ${n(b + dy)}`).join('L')}`;
 		const whole = [[-12, points[0][1]], ...points, [w + 12, gy]];
 		const behind = done === null ? [] : whole.slice(0, done + 2);
@@ -78,7 +79,7 @@ globalThis.SEASON = (() => {
 				? line(track(behind), look.old.edge, 9 * u) + line(track(behind), look.old.top, 7 * u)
 				: '') +
 			group(gx - 20 * u, gy + 1, 0.42 * u, look.finish()) +
-			`<g color="${look.dark}" transform="${L.ride((at) => y(at) - 1, x, k)}">${
+			`<g data-is="me" color="${look.dark}" transform="${L.ride((at) => y(at) - 1, x, k)}">${
 				run ? F.runShadow() + F.runner(who) : F.shadow('steady') + F.rider('steady', who, { water })
 			}</g>`
 		);

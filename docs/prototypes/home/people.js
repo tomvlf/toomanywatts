@@ -817,6 +817,7 @@ globalThis.B = (() => {
 		};
 		/** Both arms; `far` is the one that swings forward, so its lower half is behind the body. */
 		const elbow = (far) => (far ? [-24 * wide - 0.6, -117.4] : [25 * wide + 0.8, -116]);
+		/** The part of an arm above the elbow. */
 		const upper = (far) => {
 			const arm = limb([(far ? -17.4 : 17.4) * wide, -139.6], elbow(far), [
 				[-0.13, 2],
@@ -847,6 +848,7 @@ globalThis.B = (() => {
 				)
 			);
 		};
+		/** The lower half of the arm that swings back, in front of the body for us. */
 		const back = () => {
 			const lower = limb(
 				elbow(false),

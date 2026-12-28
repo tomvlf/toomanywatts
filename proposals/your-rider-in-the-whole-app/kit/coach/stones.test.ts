@@ -24,13 +24,42 @@ const landFor = (own: RoadSeason) =>
 		started: own.started,
 		look: GOALS.trail
 	});
-/** The drawing on a page, with the bike at `at`. */
+/** The drawing on a page, with the bike at each of these places after another. */
 function drawn(own: RoadSeason, ...places: number[]) {
 	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 	const land = landFor(own);
 	svg.innerHTML = land.art;
 	for (const at of places) land.move(svg, at);
 	return svg;
+}
+
+/**
+ * Everything an eye can see: each visible element with its attributes, hidden subtrees left out.
+ * The drawings number their ids per page (`sun12`, `cut4`); those numbers do not matter, and neither
+ * does an attribute a hidden element keeps from an earlier place.
+ */
+function seen(svg: SVGElement): string {
+	const out: string[] = [];
+	const walk = (el: Element, hidden: boolean) => {
+		const nowHidden = hidden || el.getAttribute('display') === 'none';
+		if (!nowHidden) {
+			const attrs = [...el.attributes]
+				.filter((a) => !(a.name === 'display' && a.value === 'inline'))
+				.map((a) => {
+					const value =
+						a.name === 'id'
+							? a.value.replace(/\d+$/, '')
+							: a.value.replace(/url\(#([a-z]+)\d+\)/g, 'url(#$1)');
+					return `${a.name}=${value}`;
+				})
+				.sort()
+				.join(' ');
+			out.push(`${el.tagName} ${attrs}`);
+		}
+		for (const child of el.children) walk(child, nowHidden);
+	};
+	walk(svg, false);
+	return out.join('\n');
 }
 
 describe('the button of a week', () => {
@@ -75,7 +104,7 @@ describe('the land', () => {
 	});
 
 	it('draws the same place the same way, however you came there', () => {
-		expect(drawn(season, 7, 18, 1, 9).innerHTML).toBe(drawn(season, 9).innerHTML);
+		expect(seen(drawn(season, 7, 18, 1, 9))).toBe(seen(drawn(season, 9)));
 	});
 
 	it.each<[string, RoadSeason, number]>([

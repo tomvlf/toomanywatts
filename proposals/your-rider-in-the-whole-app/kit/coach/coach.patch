@@ -1,3 +1,58 @@
+diff --git a/e2e/coach-road.spec.ts b/e2e/coach-road.spec.ts
+index 126cc007..fdcba0cf 100644
+--- a/e2e/coach-road.spec.ts
++++ b/e2e/coach-road.spec.ts
+@@ -804,17 +804,39 @@ test('the week strip tells a day without a recording from a missed one', async (
+ 	await expect(missed).not.toContainText('?');
+ });
+ 
+-test('the rider on the season hill has a border and the icon of the sport', async ({ page }) => {
++test('the season hill shows you on your way, in the land of the goal', async ({ page }) => {
+ 	await page.setViewportSize({ width: 1392, height: 850 });
+ 	await seed(page);
+-	const rider = sidePanel(page)
+-		.getByRole('img', { name: 'Your season as a climb' })
+-		.locator('g:has(> circle):has(.glyph)');
+-	await expect(rider).toHaveCount(1);
+-	// A colour that does not exist would leave the border away.
+-	expect(await rider.locator('> circle').evaluate((el) => getComputedStyle(el).stroke)).toMatch(
+-		/^(rgb|color|oklch)/
+-	);
+-	// The season is on the bike: two wheels.
+-	await expect(rider.locator('.glyph circle')).toHaveCount(2);
++	const hill = sidePanel(page).locator('.hill');
++	await expect(hill.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
++	// Week 7 of 17: past the start, not yet halfway.
++	const box = (await hill.boundingBox())!;
++	const me = (await hill.locator('[data-is="me"]').boundingBox())!;
++	const share = (me.x + me.width / 2 - box.x) / box.width;
++	expect(share).toBeGreaterThan(0.3);
++	expect(share).toBeLessThan(0.5);
++});
++
++test('the land is drawn and follows the road, also after a change of size', async ({ page }) => {
++	await page.setViewportSize({ width: 390, height: 844 });
++	await seed(page);
++	const land = page.locator('.pull svg.land');
++	/** The line of the nearest hill and the places of all stones. */
++	const look = () =>
++		land.evaluate((svg) => ({
++			hills: [...svg.querySelectorAll('[data-hill] > [data-is="ground"]')].filter(
++				(path) => (path.getAttribute('d') ?? '').length > 100
++			).length,
++			stones: [...svg.querySelectorAll('[data-week]')].map((g) => g.getAttribute('transform'))
++		}));
++	await expect.poll(async () => (await look()).hills).toBeGreaterThan(3);
++	const before = await look();
++	await pull(page).press('ArrowUp');
++	await expect.poll(async () => (await look()).stones).not.toEqual(before.stones);
++	// Another size makes a new drawing, and that one has to move too.
++	await page.setViewportSize({ width: 412, height: 800 });
++	await expect.poll(async () => (await look()).hills).toBeGreaterThan(3);
++	const turned = await look();
++	await pull(page).press('ArrowUp');
++	await expect.poll(async () => (await look()).stones).not.toEqual(turned.stones);
+ });
 diff --git a/src/lib/contexts/coaching/ui/PlanSetup.svelte b/src/lib/contexts/coaching/ui/PlanSetup.svelte
 index cca6baf3..200c7bea 100644
 --- a/src/lib/contexts/coaching/ui/PlanSetup.svelte
@@ -278,10 +333,10 @@ index b4785783..8af88c84 100644
  			current={overview.current}
  			me={hillMe}
 diff --git a/src/lib/contexts/coaching/ui/road/RoadScene.svelte b/src/lib/contexts/coaching/ui/road/RoadScene.svelte
-index c87c42a1..d47926e8 100644
+index c87c42a1..5874aa19 100644
 --- a/src/lib/contexts/coaching/ui/road/RoadScene.svelte
 +++ b/src/lib/contexts/coaching/ui/road/RoadScene.svelte
-@@ -3,13 +3,13 @@
+@@ -3,13 +3,14 @@
  	import { on } from 'svelte/events';
  	import { onMount, untrack } from 'svelte';
  	import type { RoadSeason, RoadSize, RoadFrame } from './road';
@@ -295,12 +350,13 @@ index c87c42a1..d47926e8 100644
 +	import Drawing from '$lib/ui/art/Drawing.svelte';
 +	import { ROAD } from '$lib/ui/art/road.js';
 +	import { landOf } from '../posters/land';
++	import RoadLand from './RoadLand.svelte';
  	import CoachIcon from './CoachIcon.svelte';
 -	import SportGlyph from '../SportGlyph.svelte';
  	import type { PosterId } from '../posters/poster';
  
  	/**
-@@ -26,6 +26,7 @@
+@@ -26,6 +27,7 @@
  		weeks,
  		currentWeek,
  		sport = 'ride',
@@ -308,7 +364,7 @@ index c87c42a1..d47926e8 100644
  		rideToken = '',
  		cardHeight = 0,
  		wide = false,
-@@ -60,6 +61,8 @@
+@@ -60,6 +62,8 @@
  		currentWeek: number | null;
  		/** The plan's first sport: the rider and the stop under the bike show it. */
  		sport?: string;
@@ -317,7 +373,7 @@ index c87c42a1..d47926e8 100644
  		/** Height of today's card: on narrow it sets the road's floor (plan section 13). */
  		cardHeight?: number;
  		/** The page shows the panel beside the road (its own width, not the window's or the road's). */
-@@ -330,10 +333,30 @@
+@@ -330,10 +334,24 @@
  		});
  	});
  
@@ -341,18 +397,12 @@ index c87c42a1..d47926e8 100644
 +			look: landOf(art)
 +		});
 +	});
-+	/** The part of the page that holds the land. */
-+	let ground = $state<HTMLElement>();
-+	$effect(() => {
-+		const svg = ground?.querySelector('svg');
-+		if (land && svg) land.move(svg, at);
-+	});
 +	/** You, seen from behind. */
 +	const rider = $derived(ROAD.rider(who, sport === 'run'));
  </script>
  
  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a scroll area must take focus, so the arrow keys can move the road) -->
-@@ -352,58 +375,20 @@
+@@ -352,58 +370,20 @@
  >
  	<div id="track">
  		<div class="stage" bind:this={stage}>
@@ -398,9 +448,9 @@ index c87c42a1..d47926e8 100644
 -					</g>
 -				{/if}
 -			</svg>
-+			<div class="ground" bind:this={ground}>
-+				{#if land}<Drawing art={land.art} box={land.box} class="land" />{/if}
-+			</div>
++			{#key land}
++				{#if land}<RoadLand {land} {at} />{/if}
++			{/key}
  			<div id="stops">
  				{#if frame}
  					{#each frame.stops as stop (stop.index)}
@@ -418,7 +468,7 @@ index c87c42a1..d47926e8 100644
  							style:--s={stop.scale}
  							style:z-index={stop.here ? 1 : 0}
  							aria-current={stop.here ? 'true' : undefined}
-@@ -451,12 +436,13 @@
+@@ -451,12 +431,13 @@
  			{#if frame}
  				<span
  					class="rider"
@@ -434,25 +484,22 @@ index c87c42a1..d47926e8 100644
  				</span>
  			{/if}
  			<header class="head" bind:clientHeight={headHeight}>
-@@ -511,13 +497,13 @@
+@@ -511,14 +492,6 @@
  		background: var(--sky, var(--color-surface));
  		user-select: none;
  	}
 -	.stage > svg {
-+	.ground {
- 		position: absolute;
+-		position: absolute;
 -		left: 0;
 -		top: 0;
-+		inset: 0;
-+	}
-+	.ground :global(.land) {
- 		width: 100%;
- 		height: 100%;
+-		width: 100%;
+-		height: 100%;
 -		overflow: visible;
- 	}
+-	}
  	.head {
  		position: absolute;
-@@ -569,16 +555,10 @@
+ 		z-index: 3;
+@@ -569,16 +542,10 @@
  		flex: none;
  		width: var(--size, 40px);
  		height: var(--size, 40px);
@@ -471,7 +518,7 @@ index c87c42a1..d47926e8 100644
  	}
  	.stop span {
  		display: grid;
-@@ -597,25 +577,28 @@
+@@ -597,25 +564,28 @@
  		font-size: 1.25rem;
  		line-height: 1.1;
  	}
