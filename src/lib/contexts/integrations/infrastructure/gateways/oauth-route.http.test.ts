@@ -69,6 +69,10 @@ describe('oauthRouteGateway exchange', () => {
 		expect(await gateway.exchange(input)).toEqual(ok({ accessToken: 'test-token-never-real' }));
 	});
 
+	it('reports an unreadable token reply', async () => {
+		expect((await setup(reply(200, 'not json')).gateway.exchange(input)).ok).toBe(false);
+	});
+
 	it('reports a missing route, a missing token and failures without storing anything', async () => {
 		expect(await setup(reply(404, {})).gateway.exchange(input)).toEqual(err(OAUTH_NOT_CONFIGURED));
 		expect((await setup(reply(200, {})).gateway.exchange(input)).ok).toBe(false);

@@ -51,7 +51,11 @@ publishes `WorkoutAdded` only after verifying the stored row.
   workouts load offline once the app is installed. Before the first install, or if a chunk cannot
   load, the catalog lists local workouts only and says the library is unavailable.
 - Events: WorkoutAdded
-- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog GetWorkoutProfile
+- Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog GetWorkoutProfile ReadWorkoutExport
+- `ReadWorkoutExport(ids)` is the one query that intentionally exposes workout steps: it projects
+  them for the workout files attached to calendar events pushed to Intervals.icu. Library workouts
+  load read-only through the library like `GetWorkoutProfile`; IDs that cannot be resolved are
+  absent from the result, and the caller skips those sessions with a reason.
 - `GetWorkoutProfile(workoutId)` samples the stored steps (SWF-shaped in
   `domain/services/profile.ts`) to a 1 s target series per sport with a zone per sample and
   per-step segments for tiles. Zones use the calibrated floors (%FTP for rides, % of threshold

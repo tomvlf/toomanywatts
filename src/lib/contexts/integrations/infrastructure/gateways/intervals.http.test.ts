@@ -21,6 +21,24 @@ function setup(response: Response | Error, online = true) {
 	return { gateway: intervalsGateway({ fetch, online: () => online }), fetch };
 }
 
+describe('request header handling', () => {
+	it('accepts Headers instances and header arrays, keeping the credential authoritative', async () => {
+		const { fetch } = setup(reply(200, {}));
+		const deps = { fetch, online: () => true };
+		await request(deps, apiKey('k'), '/athlete/i9/events', {
+			headers: new Headers({ 'X-Custom': 'one', Authorization: 'Bearer forged' })
+		});
+		await request(deps, apiKey('k'), '/athlete/i9/events', { headers: [['X-Custom', 'two']] });
+		const first = fetch.mock.calls[0][1].headers as Record<string, string>;
+		const second = fetch.mock.calls[1][1].headers as Record<string, string>;
+		expect(first['x-custom']).toBe('one'); // Headers instances normalize names to lowercase
+		expect(second['X-Custom']).toBe('two');
+		// A caller-supplied Authorization header never replaces the credential.
+		expect(first.Authorization).toBe(`Basic ${btoa('API_KEY:k')}`);
+		expect(second.Authorization).toBe(`Basic ${btoa('API_KEY:k')}`);
+	});
+});
+
 describe('intervalsGateway', () => {
 	it('asks for the key owner with Basic auth, no cookies and no redirects', async () => {
 		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
@@ -213,8 +231,17 @@ describe('calendar and threshold requests', () => {
 			oldest: '2026-12-10',
 			newest: '2027-02-11',
 			category: 'WORKOUT',
-			fields: 'id,start_date_local,name,type,moving_time,icu_training_load'
+			fields: 'id,start_date_local,name,type,moving_time,icu_training_load,external_id,description'
 		});
+	});
+
+	it('reads the NOTE category for plan manifests', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		expect(
+			await gateway.plannedWorkouts(connection, '2026-12-10', '2027-02-11', 'NOTE')
+		).toEqual({ ok: true, value: [] });
+		const url = new URL(fetch.mock.calls[0][0]);
+		expect(url.searchParams.get('category')).toBe('NOTE');
 	});
 
 	it('reads sport settings and wellness', async () => {
@@ -265,4 +292,93 @@ it.each([
 ])('says whether HTTP %i concerns one activity', async (status, scope) => {
 	const file = await setup(reply(status, {})).gateway.fitFile(connection, 'a');
 	expect(file.ok ? null : file.scope).toBe(scope);
+});
+
+describe('calendar event writes', () => {
+	const draft = {
+		externalId: 'toomanywatts:plan:p1:session:s1',
+		day: '2026-12-20',
+		name: 'VO2 5x4',
+		type: 'Ride',
+		movingSeconds: 3600,
+		load: 82,
+		description: 'Synced from TMW; edits here are overwritten on the next sync.',
+		filename: 'vo2.zwo',
+		fileContents: '<workout_file/>'
+	};
+
+	it('upserts the events in one bulk request with the API field names', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		expect(await gateway.upsertEvents(connection, [draft])).toEqual({ ok: true, value: undefined });
+		const [url, init] = fetch.mock.calls[0];
+		const sent = new URL(url);
+		expect(sent.pathname).toBe('/api/v1/athlete/i9/events/bulk');
+		expect(sent.searchParams.get('upsert')).toBe('true');
+		expect(init.method).toBe('POST');
+		expect(init.headers).toMatchObject({
+			'Content-Type': 'application/json',
+			Authorization: `Basic ${btoa('API_KEY:k')}`
+		});
+		expect(JSON.parse(init.body as string)).toEqual([
+			{
+				category: 'WORKOUT',
+				external_id: 'toomanywatts:plan:p1:session:s1',
+				start_date_local: '2026-12-20T00:00:00',
+				name: 'VO2 5x4',
+				type: 'Ride',
+				moving_time: 3600,
+				icu_training_load: 82,
+				description: draft.description,
+				filename: 'vo2.zwo',
+				file_contents: '<workout_file/>'
+			}
+		]);
+	});
+
+	it('omits null fields and sends nothing for an empty list', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		const bare = { ...draft, type: null, movingSeconds: null, load: null };
+		expect(await gateway.upsertEvents(connection, [bare])).toEqual({ ok: true, value: undefined });
+		const body = JSON.parse(fetch.mock.calls[0][1].body as string);
+		expect(body[0]).not.toHaveProperty('type');
+		expect(body[0]).not.toHaveProperty('moving_time');
+		expect(body[0]).not.toHaveProperty('icu_training_load');
+		const empty = setup(reply(200, []));
+		expect(await empty.gateway.upsertEvents(connection, [])).toEqual({ ok: true, value: undefined });
+		expect(empty.fetch).not.toHaveBeenCalled();
+	});
+
+	it('maps a NOTE manifest draft with its category and without null fields', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		const manifest = {
+			externalId: 'toomanywatts:plan:p1:manifest',
+			category: 'NOTE' as const,
+			day: '2026-12-17',
+			name: 'TMW plan data',
+			type: null,
+			movingSeconds: null,
+			load: null,
+			description: '{"v":1}'
+		};
+		expect(await gateway.upsertEvents(connection, [manifest])).toEqual({ ok: true, value: undefined });
+		expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toEqual([
+			{
+				category: 'NOTE',
+				external_id: 'toomanywatts:plan:p1:manifest',
+				start_date_local: '2026-12-17T00:00:00',
+				name: 'TMW plan data',
+				description: '{"v":1}'
+			}
+		]);
+	});
+
+	it('reports a failed upsert and deletes one event by its id', async () => {
+		expect((await setup(reply(500, {})).gateway.upsertEvents(connection, [draft])).ok).toBe(false);
+		const { gateway, fetch } = setup(reply(200, {}));
+		expect(await gateway.deleteEvent(connection, 'e 1')).toEqual({ ok: true, value: undefined });
+		const [url, init] = fetch.mock.calls[0];
+		expect(new URL(url).pathname).toBe('/api/v1/athlete/i9/events/e%201');
+		expect(init.method).toBe('DELETE');
+		expect((await setup(reply(404, {})).gateway.deleteEvent(connection, 'e')).ok).toBe(false);
+	});
 });

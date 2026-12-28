@@ -4,6 +4,7 @@
  */
 
 import { ok, type Result } from '$lib/shared-kernel/types';
+import { PLAN_EXTERNAL_PREFIX } from '../../domain/plan-sync';
 import { plannedBetween, type PlannedWorkout } from '../../domain/planned';
 import type { ConnectionStore, PlannedStore } from '../../domain/ports';
 
@@ -36,6 +37,11 @@ export const readPlannedWorkouts =
 			fetchedAt: calendar.fetchedAt,
 			oldest: calendar.oldest,
 			newest: calendar.newest,
-			workouts: plannedBetween(calendar, from, to)
+			// The coach's own synced events are already drawn by the coaching calendar; only
+			// other people's planned workouts show here as read-only gray outlines.
+			workouts: plannedBetween(calendar, from, to).filter(
+				(workout) =>
+					workout.externalId === null || !workout.externalId.startsWith(PLAN_EXTERNAL_PREFIX)
+			)
 		});
 	};

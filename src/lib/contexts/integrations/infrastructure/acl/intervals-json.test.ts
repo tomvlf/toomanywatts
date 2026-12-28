@@ -74,7 +74,9 @@ it('reads planned workouts, nulling missing numbers and dropping undated rows', 
 				name: 'VO2 5x4',
 				type: 'Ride',
 				moving_time: 3600,
-				icu_training_load: 82
+				icu_training_load: 82,
+				external_id: 'toomanywatts:plan:p1:session:s1',
+				description: 'coach session'
 			},
 			{ id: 9, start_date_local: '2026-12-19T00:00:00', moving_time: -1 },
 			{ id: 10, start_date_local: 'soon' },
@@ -88,9 +90,20 @@ it('reads planned workouts, nulling missing numbers and dropping undated rows', 
 				name: 'VO2 5x4',
 				type: 'Ride',
 				movingSeconds: 3600,
-				load: 82
+				load: 82,
+				externalId: 'toomanywatts:plan:p1:session:s1',
+				description: 'coach session'
 			},
-			{ id: '9', day: '2026-12-19', name: 'Workout', type: null, movingSeconds: null, load: null }
+			{
+				id: '9',
+				day: '2026-12-19',
+				name: 'Workout',
+				type: null,
+				movingSeconds: null,
+				load: null,
+				externalId: null,
+				description: null
+			}
 		])
 	);
 	expect(parsePlannedWorkouts({}).ok).toBe(false);

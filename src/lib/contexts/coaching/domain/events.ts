@@ -9,6 +9,8 @@ declare module '$lib/shared-kernel/events' {
 	interface EventMap {
 		/** A new plan was saved. */
 		PlanGenerated: { id: ID; revision: number; auditId: ID };
+		/** A plan was imported from Intervals.icu and saved as the first local revision. */
+		PlanImported: { planId: ID };
 		/** All plans were deleted. */
 		PlanReset: { plans: number };
 		/** The coach changed the plan. */

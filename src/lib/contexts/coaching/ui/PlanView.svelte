@@ -60,6 +60,8 @@
 					return 'Training history updated';
 				if (isReplan(entry)) return 'Plan recalculated';
 				return entry.fromRevision === entry.toRevision ? 'Plan reviewed' : 'Plan adapted';
+			case 'plan-imported':
+				return 'Plan imported';
 		}
 	}
 </script>

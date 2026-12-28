@@ -28,6 +28,21 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    // Release signing activates only when the release workflow provides the keystore via
+    // environment variables. Without them the release build stays unsigned, which is exactly
+    // what the F-Droid build server needs (it signs its own packages).
+    def keystoreFile = System.getenv('TMW_KEYSTORE_FILE')
+    if (keystoreFile != null) {
+        signingConfigs {
+            release {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('TMW_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('TMW_KEY_ALIAS')
+                keyPassword System.getenv('TMW_KEY_PASSWORD')
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.release
+    }
 }
 
 dependencies {

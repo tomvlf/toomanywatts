@@ -99,7 +99,9 @@ export function parsePlannedWorkouts(body: unknown): Result<PlannedWorkout[]> {
 					name: text(row.name) ?? 'Workout',
 					type: text(row.type),
 					movingSeconds: count(row.moving_time),
-					load: count(row.icu_training_load)
+					load: count(row.icu_training_load),
+					externalId: text(row.external_id),
+					description: text(row.description)
 				}
 			];
 		})

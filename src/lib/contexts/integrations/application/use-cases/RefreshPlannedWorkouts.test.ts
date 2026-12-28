@@ -19,7 +19,9 @@ const workout = {
 	name: 'VO2',
 	type: 'Ride',
 	movingSeconds: 3600,
-	load: 80
+	load: 80,
+	externalId: null,
+	description: null
 };
 
 function setup(

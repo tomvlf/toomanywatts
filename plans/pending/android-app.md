@@ -463,8 +463,13 @@ Drafts prepared in `docs/android-release.md` (runbook + dependency audit),
 `docs/fdroid/app.toomanywatts.tmw.yml`. The audit removed the unused Google services
 Gradle plugin; Capacitor is MIT (not Apache-2.0 as once assumed). Still blocked on the
 owner: signing keys, store accounts, policy hosting/contact email, and the manual device
-protocols (§2.5, §3.4). Open for the agent: a verified reproducible F-Droid build and a
-signed-APK release workflow once secrets exist.
+protocols (§2.5, §3.4). Prepared and verified on `vibe/android-release-workflow`: the signed
+release workflow (`.github/workflows/release-android.yml`, env-based Gradle signing verified
+with a throwaway keystore and `apksigner`) and the F-Droid build verification — the native
+build works offline, but `npm ci` (web build and the `capacitor-android` library) requires
+registry.npmjs.org, which F-Droid build servers do not allow, so the web assets and the
+Capacitor library must be committed for an npm-free Gradle build; that binary commit needs
+the owner's git access.
 
 
 ## Open questions for the implementing agent to answer in the PR

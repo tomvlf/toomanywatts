@@ -64,4 +64,10 @@ it('waits for a ride, needs a connection and reports a failed request as it is',
 		record: async () => ok([])
 	};
 	expect(await ImportWellness({ ...deps(), morning: unreadable })()).toEqual(err('disk'));
+	const brokenStore = {
+		read: () => err('disk'),
+		write: () => ok(undefined),
+		clear: () => ok(undefined)
+	};
+	expect(await ImportWellness({ ...deps(), store: brokenStore })()).toEqual(err('disk'));
 });

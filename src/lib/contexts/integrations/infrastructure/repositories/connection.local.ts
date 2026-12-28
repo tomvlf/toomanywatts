@@ -12,6 +12,7 @@ import type {
 	ConnectionStore,
 	ImportStateStore,
 	PlannedStore,
+	PlanSyncStore,
 	RemoteFtp,
 	RemoteFtpStore,
 	SyncStatusStore,
@@ -19,6 +20,7 @@ import type {
 	WeightImportStore
 } from '../../domain/ports';
 import type { SyncStatus } from '../../domain/sync';
+import type { PlanSyncState } from '../../domain/ports';
 import type { WeightImport } from '../../domain/weights';
 import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
 
@@ -39,6 +41,8 @@ export const SYNC_KEY = 'tmw.intervals.sync';
 export const WEIGHTS_KEY = 'tmw.intervals.weights';
 /** Where the last threshold power seen there is kept. */
 export const FTP_KEY = 'tmw.intervals.ftp';
+/** Where the last pushed or imported coach plan revision is kept. */
+export const PLAN_SYNC_KEY = 'tmw.intervals.planSync';
 /** The three things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -227,7 +231,9 @@ function parsePlanned(raw: unknown): PlannedCalendar | null {
 						name: value.name,
 						type: text(value.type) ? value.type : null,
 						movingSeconds: amount(value.movingSeconds),
-						load: amount(value.load)
+						load: amount(value.load),
+						externalId: text(value.externalId) ? value.externalId : null,
+						description: text(value.description) ? value.description : null
 					}
 				]
 			: []
@@ -296,6 +302,40 @@ export function localRemoteFtp(
 	return {
 		read: () => readJson(storage, FTP_KEY, parseRemoteFtp),
 		write: (seen) => writeJson(storage, FTP_KEY, seen)
+	};
+}
+
+/** Check the saved plan push; null when something is missing. */
+function parsePlanSyncState(raw: unknown): PlanSyncState | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const row = raw as Record<string, unknown>;
+	if (
+		!text(row.athleteId) ||
+		!text(row.planId) ||
+		typeof row.revision !== 'number' ||
+		!Number.isInteger(row.revision) ||
+		row.revision < 1 ||
+		!time(row.syncedAt)
+	)
+		return null;
+	return {
+		athleteId: row.athleteId,
+		planId: row.planId,
+		revision: row.revision,
+		syncedAt: row.syncedAt
+	};
+}
+
+/**
+ * The last pushed or imported plan revision beside the link; a damaged entry pushes again, it
+ * never blocks. Writing null clears the marker after a reset cleaned the calendar.
+ */
+export function localPlanSyncStore(
+	storage: () => Storage | undefined = browserStorage
+): PlanSyncStore {
+	return {
+		read: () => readJson(storage, PLAN_SYNC_KEY, parsePlanSyncState),
+		write: (state) => writeJson(storage, PLAN_SYNC_KEY, state)
 	};
 }
 

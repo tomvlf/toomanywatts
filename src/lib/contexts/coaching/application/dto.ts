@@ -23,6 +23,10 @@ export { VOLUME_TIERS } from '../domain/services/season-input';
 export type { PlanPreviewDto } from './use-cases/PreviewPlan';
 export type { PlanPreviewWeek, PreviewSession } from './queries/preview-week';
 export type { SetupDay, SetupSeason } from './queries/setup-season';
+/** The plan-sync projection the integrations ACL adapter reads; its structural mirror lives there. */
+export type { PlanSyncDto, PlanSyncSession } from './queries/plan-sync';
+/** The import command's input, re-exported so the integrations ACL adapter can map to it. */
+export type { ImportPlanInput } from './use-cases/ImportPlan';
 export { resetToken } from '../domain/confirmation';
 
 /**

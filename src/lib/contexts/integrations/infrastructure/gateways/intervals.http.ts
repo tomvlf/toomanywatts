@@ -61,6 +61,14 @@ function scopeOf(status: number): { scope?: 'activity' | 'server' } {
 	return [401, 403, 408, 429].includes(status) ? {} : { scope: 'activity' };
 }
 
+/** The init's headers as a plain record, so a call can add its own (e.g. Content-Type). */
+function headerRecord(init: HeadersInit | undefined): Record<string, string> {
+	if (!init) return {};
+	if (init instanceof Headers) return Object.fromEntries(init.entries());
+	if (Array.isArray(init)) return Object.fromEntries(init);
+	return { ...init };
+}
+
 /**
  * Send one request to Intervals.icu. Only this origin is ever contacted; the credential
  * travels in the Authorization header, never in a URL; cookies, redirects and the HTTP
@@ -79,7 +87,11 @@ export async function request(
 	try {
 		response = await deps.fetch(url, {
 			...init,
-			headers: { Accept: 'application/json', Authorization: authorization(credential) },
+			headers: {
+				Accept: 'application/json',
+				...headerRecord(init.headers),
+				Authorization: authorization(credential)
+			},
 			credentials: 'omit',
 			redirect: 'error',
 			cache: 'no-store',
@@ -177,15 +189,61 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			const body = await json(response.value);
 			return body.ok ? parseActivities(body.value) : body;
 		},
-		/** Asks for the planned workouts in a period. */
-		async plannedWorkouts(connection, oldest, newest) {
+		/** Asks for the planned workouts in a period, in one event category. */
+		async plannedWorkouts(connection, oldest, newest, category = 'WORKOUT') {
 			const query = new URLSearchParams({
 				oldest,
 				newest,
-				category: 'WORKOUT',
-				fields: 'id,start_date_local,name,type,moving_time,icu_training_load'
+				category,
+				fields: 'id,start_date_local,name,type,moving_time,icu_training_load,external_id,description'
 			});
 			return readJson(connection, `/events?${query}`, parsePlannedWorkouts);
+		},
+		/**
+		 * Creates or updates the events in one bulk upsert by external ID. Null fields are
+		 * omitted, never zero-filled; a workout file rides along when one was encoded. The HTTP
+		 * status is the answer — the reply body is not parsed (plan step 3.3 verifies the API's
+		 * reply shape against the real service).
+		 */
+		async upsertEvents(connection, events) {
+			if (events.length === 0) return ok(undefined);
+			const body = events.map((event) => ({
+				category: event.category ?? 'WORKOUT',
+				external_id: event.externalId,
+				start_date_local: `${event.day}T00:00:00`,
+				name: event.name,
+				...(event.type !== null && { type: event.type }),
+				...(event.movingSeconds !== null && { moving_time: event.movingSeconds }),
+				...(event.load !== null && { icu_training_load: event.load }),
+				description: event.description,
+				...(event.filename !== undefined && {
+					filename: event.filename,
+					file_contents: event.fileContents
+				})
+			}));
+			const response = await request(
+				deps,
+				connection.credential,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/events/bulk?upsert=true`,
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(body)
+				}
+			);
+			if (!response.ok) return response;
+			return ok(undefined);
+		},
+		/** Deletes one event; only TMW-marked events are ever passed here. */
+		async deleteEvent(connection, eventId) {
+			const response = await request(
+				deps,
+				connection.credential,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/events/${encodeURIComponent(eventId)}`,
+				{ method: 'DELETE' }
+			);
+			if (!response.ok) return response;
+			return ok(undefined);
 		},
 		rideFtp: (connection) => readJson(connection, '/sport-settings', parseRideFtp),
 		/** Asks for the newest weight in a period. */
