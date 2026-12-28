@@ -1,0 +1,63 @@
+Production fix applied 2026-12-28 with owner approval
+
+Configuration verification after PATCH
+- Branch: main
+- Auto build: true
+- Previews: false
+- Build command: npm run build && npm run test:cloudflare
+- Deploy command: npx cf deploy build
+- Root directory: /
+- NODE_VERSION: 24 (non-secret)
+
+Fresh production build
+- Build UUID: 90634ba8-eab2-4a1d-9e58-8a3f1f403a05
+- Commit: d734c9984f233d953e84185a09ffd94c4d030e5c
+- Created: 2026-12-28T19:15:07.452Z
+- Stopped: 2026-12-28T19:16:16.384Z
+- Outcome: success
+
+Key Cloudflare log lines
+Success: Finished initializing build environment
+Detected the following tools from environment: nodejs@24.24.0, npm@10.9.2
+Installing nodejs 24.24.0
+Installing project dependencies: npm clean-install --progress=false
+added 373 packages, and audited 374 packages in 9s
+Executing user build command: npm run build && npm run test:cloudflare
+✓ built in 2.67s
+✓ built in 2.88s
+✓ built in 121.6983ms
+> toomanywatts@0.0.1 test:cloudflare
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+Success: Build command completed
+Executing user deploy command: npx cf deploy build
+│  Uploaded 149 of 149 assets
+│  ✨ Success! Uploaded 149 files (107 already uploaded) (2.44 sec)
+│  Uploaded toomanywatts (7.26 sec)
+│  Current Version ID: 9292c141-f370-40bf-ab10-f67b589a00e0
+◆  Deploy complete
+Success: Deploy command completed
+✨ Success! Build completed.
+
+Build stages
+- initializing: 2026-12-28T19:15:09.855Z to 19:15:25.093Z
+- cloning: 19:15:25.093Z to 19:15:29.307Z
+- installing_tools_and_deps: 19:15:29.307Z to 19:15:43.512Z
+- building: 19:15:43.512Z to 19:15:59.054Z
+- deploying: 19:15:59.054Z to 19:16:16.384Z
+
+Active deployment read back through the Workers API
+- Deployment ID: 5e3389cc-3406-404a-abd0-0c6c3032366e
+- Created: 2026-12-28T19:16:08.350314Z
+- Version ID: 9292c141-f370-40bf-ab10-f67b589a00e0
+- Traffic: 100 percent
+
+Live origin checks
+- https://toomanywatts.eu and https://www.toomanywatts.eu return HTTP 200.
+- CSP, NEL {"max_age":0}, Permissions-Policy, Referrer-Policy and
+  X-Content-Type-Options headers are present.
+- Immutable application JavaScript returns Cache-Control: public, max-age=31536000, immutable.
+- Live HTML differs from a separate local build only in SvelteKit's per-build version timestamp,
+  generated bootstrap variable name, bootstrap filename and corresponding CSP hashes. Application
+  entry hashes and the remaining markup match; this is expected build metadata, not different app code.

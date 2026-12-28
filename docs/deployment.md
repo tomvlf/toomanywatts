@@ -25,7 +25,7 @@ Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf
 | ----------------- | ------------------------------------------ |
 | Production branch | `main`                                     |
 | Root directory    | `/`                                        |
-| Build variable    | `NODE_VERSION=22`                          |
+| Build variable    | `NODE_VERSION=24`                          |
 | Build command     | `npm run build && npm run test:cloudflare` |
 | Deploy command    | `npx cf deploy build`                      |
 | Preview builds    | Disabled                                   |
