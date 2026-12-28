@@ -1,0 +1,345 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import { EventBus } from '$lib/shared-kernel/events';
+import { err, ok } from '$lib/shared-kernel/types';
+import type { PlannedWorkout } from '../../domain/planned';
+import type { PlanSyncDto } from '../../domain/plan-sync';
+import { parseManifestPayload } from '../../domain/plan-sync';
+import type { WorkoutExportDto } from '../../domain/workout-file';
+import {
+	memoryConnectionStore,
+	memoryPlanSource,
+	memoryPlanSyncStore,
+	memoryWorkoutExportSource,
+	scriptedIntervalsGateway,
+	type ItemResult,
+	type PlanSyncState
+} from '../../domain/ports';
+import { SyncPlanToIntervals } from './SyncPlanToIntervals';
+
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const now = 1_700_000_000_000;
+const today = '2026-12-17';
+
+const rideWorkout: WorkoutExportDto = {
+	id: 'w1',
+	name: 'Sweet spot',
+	sport: 'ride',
+	steps: [{ minutes: 60, percent: 80, kind: 'percent' }]
+};
+const runWorkout: WorkoutExportDto = {
+	id: 'w2',
+	name: 'Easy run',
+	sport: 'run',
+	steps: [{ minutes: 30, percent: 60, kind: 'percent' }]
+};
+
+const plan: PlanSyncDto = {
+	id: 'p1',
+	revision: 2,
+	goal: { id: 'g1', name: 'Gran fondo', date: '2027-06-01', priority: 'A' },
+	startDate: '2026-12-01',
+	phase: 'base',
+	periodization: 'linear',
+	generatedAt: 1,
+	sessions: [
+		{
+			id: 's-past',
+			date: '2026-12-10',
+			workoutId: 'w1',
+			sport: 'ride',
+			minutes: 60,
+			intensity: 'easy',
+			phase: 'base',
+			estimatedTss: 60,
+			status: 'completed'
+		},
+		{
+			id: 's-today',
+			date: '2026-12-17',
+			workoutId: 'w1',
+			sport: 'ride',
+			minutes: 60,
+			intensity: 'hard',
+			phase: 'base',
+			estimatedTss: 75,
+			status: 'planned'
+		},
+		{
+			id: 's-null',
+			date: '2026-12-18',
+			workoutId: 'w2',
+			sport: 'run',
+			minutes: 30,
+			intensity: 'easy',
+			phase: 'base',
+			estimatedTss: null,
+			status: 'planned'
+		}
+	]
+};
+
+/** One remote calendar event; foreign events carry no TMW prefix. */
+const remote = (id: string, externalId: string | null): PlannedWorkout => ({
+	id,
+	day: today,
+	name: 'Remote',
+	type: 'Ride',
+	movingSeconds: 60,
+	load: null,
+	externalId,
+	description: null
+});
+
+function setup(
+	options: {
+		plan?: PlanSyncDto | null;
+		workouts?: readonly WorkoutExportDto[];
+		remote?: readonly PlannedWorkout[];
+		notes?: readonly PlannedWorkout[];
+		state?: PlanSyncState | null;
+		riding?: boolean;
+		connected?: boolean;
+		upsert?: ItemResult<void>;
+		remove?: ItemResult<void>;
+	} = {}
+) {
+	const fake = scriptedIntervalsGateway({
+		planned: ok(options.remote ?? []),
+		plannedNotes: ok(options.notes ?? []),
+		upsert: options.upsert,
+		remove: options.remove
+	});
+	const bus = new EventBus();
+	const events: unknown[] = [];
+	bus.on('IntervalsPlanSynced', (data) => events.push(data));
+	const syncStore = memoryPlanSyncStore(options.state ?? null);
+	const sync = SyncPlanToIntervals({
+		gateway: fake.gateway,
+		store: memoryConnectionStore(options.connected === false ? null : connection),
+		planSource: memoryPlanSource(options.plan === undefined ? plan : options.plan),
+		workoutExport: memoryWorkoutExportSource(options.workouts ?? [rideWorkout, runWorkout]),
+		planSync: syncStore,
+		clock: { now: () => now },
+		riding: () => options.riding ?? false,
+		bus
+	});
+	return { sync, calls: fake.calls, syncStore, events };
+}
+
+it('pushes future planned sessions with files and a manifest, and reports every skip', async () => {
+	const { sync, calls, syncStore, events } = setup();
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value).toMatchObject({ pushed: 3, deleted: 0 });
+	expect(result.value?.skipped).toHaveLength(2);
+	expect(calls.upsert).toHaveLength(1);
+	const [first, second, manifest] = calls.upsert[0].events;
+	expect(first).toMatchObject({
+		externalId: 'toomanywatts:plan:p1:session:s-today',
+		name: 'Sweet spot',
+		type: 'Ride',
+		movingSeconds: 3600,
+		load: 75
+	});
+	expect(first.filename?.endsWith('.zwo')).toBe(true);
+	expect(first.fileContents).toContain('<workout_file>');
+	expect(first.description).toContain('Too Many Watts coach plan');
+	expect(first.description).not.toContain('---tmw-plan---');
+	expect(second).toMatchObject({
+		externalId: 'toomanywatts:plan:p1:session:s-null',
+		load: null
+	});
+	expect(second).not.toHaveProperty('filename');
+	// The manifest rides in the same bulk upsert as a NOTE event and carries the full plan JSON.
+	expect(manifest).toMatchObject({
+		externalId: 'toomanywatts:plan:p1:manifest',
+		category: 'NOTE',
+		name: 'TMW plan data',
+		load: null
+	});
+	const parsed = parseManifestPayload(manifest.description ?? null);
+	expect(parsed.ok).toBe(true);
+	if (!parsed.ok || !parsed.value) return;
+	expect(parsed.value.plan.id).toBe('p1');
+	expect(parsed.value.plan.revision).toBe(2);
+	expect(parsed.value.sessions.map((session) => session.id)).toEqual(['s-today', 's-null']);
+	expect(parsed.value.sessions[0].workoutName).toBe('Sweet spot');
+	expect(parsed.value.sessions[1].estimatedTss).toBe(null);
+	expect(syncStore.read()).toEqual(
+		ok({ athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: now })
+	);
+	expect(events).toHaveLength(1);
+});
+
+it('sends nothing when the revision is unchanged, unless forced', async () => {
+	const state: PlanSyncState = { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: 1 };
+	const quiet = setup({ state });
+	expect(await quiet.sync({ today })).toEqual(ok(null));
+	expect(quiet.calls.upsert).toHaveLength(0);
+	expect(quiet.calls.planned).toHaveLength(0);
+	const forced = setup({ state });
+	expect((await forced.sync({ today, force: true })).ok).toBe(true);
+	expect(forced.calls.upsert).toHaveLength(1);
+});
+
+it('refuses during a ride, without a key, and is quiet without a plan', async () => {
+	const riding = setup({ riding: true });
+	expect(await riding.sync({ today })).toEqual(err('Intervals.icu waits until the ride ends.'));
+	expect(riding.calls.upsert).toHaveLength(0);
+	const unlinked = setup({ connected: false });
+	expect(await unlinked.sync({ today })).toEqual(err('Connect Intervals.icu in Settings first.'));
+	const empty = setup({ plan: null });
+	expect(await empty.sync({ today })).toEqual(ok(null));
+	expect(empty.calls.upsert).toHaveLength(0);
+});
+
+it('deletes stale marked events and never touches foreign ones', async () => {
+	const { sync, calls } = setup({
+		remote: [
+			remote('r1', 'toomanywatts:plan:p1:session:s-gone'),
+			remote('r2', 'someone-elses-event'),
+			remote('r3', null)
+		],
+		notes: [
+			remote('r4', 'toomanywatts:plan:p2:manifest'),
+			remote('r5', 'someone-elses-note')
+		]
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value?.deleted).toBe(2);
+	expect(calls.remove).toEqual([
+		{ athleteId: 'i1', eventId: 'r1' },
+		{ athleteId: 'i1', eventId: 'r4' }
+	]);
+});
+
+it('caps deletes per run and does not forget the rest', async () => {
+	const stale = Array.from({ length: 25 }, (_, index) =>
+		remote(`r${index}`, `toomanywatts:plan:p1:session:old-${index}`)
+	);
+	const { sync, calls, syncStore } = setup({ remote: stale });
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(calls.remove).toHaveLength(20);
+	expect(result.value?.deleted).toBe(20);
+	expect(syncStore.read()).toEqual(ok(null));
+	expect(result.value?.skipped.join(' ')).toContain('remain');
+});
+
+it('collects a delete failure and retries next time instead of forgetting', async () => {
+	const { sync, syncStore } = setup({
+		remote: [remote('r1', 'toomanywatts:plan:p1:session:s-gone')],
+		remove: err('nope')
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value?.deleted).toBe(0);
+	expect(result.value?.skipped.join(' ')).toContain('Could not delete stale event r1');
+	expect(syncStore.read()).toEqual(ok(null));
+});
+
+it('stops on an upsert failure without deleting or writing the store', async () => {
+	const { sync, calls, syncStore } = setup({
+		remote: [remote('r1', 'toomanywatts:plan:p1:session:s-gone')],
+		upsert: err('offline')
+	});
+	expect(await sync({ today })).toEqual(err('offline'));
+	expect(calls.remove).toHaveLength(0);
+	expect(syncStore.read()).toEqual(ok(null));
+});
+
+it('defers a session whose workout cannot be read and never deletes its remote event', async () => {
+	const { sync, calls, syncStore } = setup({
+		workouts: [rideWorkout],
+		remote: [remote('r9', 'toomanywatts:plan:p1:session:s-null')],
+		notes: [remote('r8', 'toomanywatts:plan:p1:manifest')]
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	// Only the readable session is pushed; the manifest is not rewritten without the deferred one.
+	expect(result.value?.pushed).toBe(1);
+	expect(result.value?.deleted).toBe(0);
+	expect(result.value?.skipped.join(' ')).toContain('Workout "w2" could not be read');
+	expect(result.value?.skipped.join(' ')).toContain('left untouched');
+	// The deferred session's event and the previous manifest stay desired, so nothing is deleted.
+	expect(calls.remove).toHaveLength(0);
+	expect(calls.upsert[0].events.map((event) => event.externalId)).toEqual([
+		'toomanywatts:plan:p1:session:s-today'
+	]);
+	// The store is not written while anything is deferred: the next run retries the push.
+	expect(syncStore.read()).toEqual(ok(null));
+});
+
+it('cleans every marked event off the calendar after a reset, then clears the marker', async () => {
+	const state: PlanSyncState = { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: 1 };
+	const { sync, calls, syncStore } = setup({
+		plan: null,
+		state,
+		remote: [remote('r1', 'toomanywatts:plan:p1:session:s-today'), remote('r2', 'foreign-event')],
+		notes: [remote('r3', 'toomanywatts:plan:p1:manifest')]
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value).toMatchObject({ pushed: 0, deleted: 2 });
+	expect(calls.upsert).toHaveLength(0);
+	expect(calls.remove).toEqual([
+		{ athleteId: 'i1', eventId: 'r1' },
+		{ athleteId: 'i1', eventId: 'r3' }
+	]);
+	// Calendar clean: the marker is cleared, so the next run does nothing at all.
+	expect(syncStore.read()).toEqual(ok(null));
+	const again = await sync({ today });
+	expect(again).toEqual(ok(null));
+	expect(calls.remove).toHaveLength(2);
+});
+
+it('does nothing without a plan when this account never had a marker', async () => {
+	const { sync, calls } = setup({ plan: null });
+	expect(await sync({ today })).toEqual(ok(null));
+	expect(calls.planned).toHaveLength(0);
+	expect(calls.remove).toHaveLength(0);
+});
+
+it('keeps a marker of another athlete from triggering a cleanup', async () => {
+	const state: PlanSyncState = { athleteId: 'i-other', planId: 'p1', revision: 2, syncedAt: 1 };
+	const { sync, calls } = setup({ plan: null, state });
+	expect(await sync({ today })).toEqual(ok(null));
+	expect(calls.planned).toHaveLength(0);
+});
+
+it('clears stale events and the manifest when no session is pushable anymore', async () => {
+	const done: PlanSyncDto = {
+		...plan,
+		revision: 3,
+		sessions: plan.sessions.map((session) => ({ ...session, status: 'completed' as const }))
+	};
+	const { sync, calls } = setup({
+		plan: done,
+		remote: [remote('r1', 'toomanywatts:plan:p1:session:s-today')],
+		notes: [remote('r2', 'toomanywatts:plan:p1:manifest')]
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value).toMatchObject({ pushed: 0, deleted: 2 });
+	expect(calls.upsert).toHaveLength(0);
+	expect(calls.remove).toEqual([
+		{ athleteId: 'i1', eventId: 'r1' },
+		{ athleteId: 'i1', eventId: 'r2' }
+	]);
+});
+
+it('shares one run between concurrent calls', async () => {
+	const { sync, calls } = setup();
+	const [first, second] = await Promise.all([sync({ today }), sync({ today, force: true })]);
+	expect(second).toBe(first);
+	expect(calls.upsert).toHaveLength(1);
+});

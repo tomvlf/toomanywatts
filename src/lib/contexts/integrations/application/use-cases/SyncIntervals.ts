@@ -24,12 +24,15 @@ import type {
 	UploadLedger
 } from '../../domain/ports';
 import type { HistoryImport } from './ImportHistory';
+import type { PlanSyncOutcome } from './SyncPlanToIntervals';
 import '../../domain/events';
 
 /** The athlete-facing operations one sync runs, in order; each reports its own failure. */
 export type SyncOperations = Readonly<{
 	/** Fetches new activities. */
 	importHistory: (input: { from: string }) => Promise<Result<HistoryImport>>;
+	/** Pushes the coach's plan to the calendar. */
+	syncPlan: () => Promise<Result<PlanSyncOutcome | null>>;
 	/** Fetches the planned workouts. */
 	refreshPlanned: () => Promise<Result<Readonly<{ workouts: readonly unknown[] }>>>;
 	/** Fetches threshold power and weight. */
@@ -42,9 +45,9 @@ export type SyncOperations = Readonly<{
 
 /**
  * Sync with Intervals.icu in the background, as a saved key allows (AGENTS.md rule 3): import
- * new activities (resuming the history import, or the last week the first time), refresh the
- * planned workouts, thresholds and weight, then upload every activity recorded here since the
- * key was saved that this athlete does not have yet. One run at a time; never during a ride,
+ * new activities (resuming the history import, or the last week the first time), push the
+ * coach's plan to the calendar, refresh the planned workouts, thresholds and weight, then upload
+ * every activity recorded here since the key was saved that this athlete does not have yet. One run at a time; never during a ride,
  * and a ride that starts stops the run before its next request. The first failure that holds
  * for every request ends the run; one activity that fails alone is passed over. Both are kept
  * for the Settings panel; a refused key stops syncing until the athlete
@@ -115,6 +118,10 @@ export function SyncIntervals(
 		if (imported.value.stopped?.why === 'failure') return fail(imported.value.stopped.message);
 		if (pausedForRide()) return ok(null);
 
+		const planSync = await ops.syncPlan();
+		if (!planSync.ok) return fail(planSync.error);
+		if (pausedForRide()) return ok(null);
+
 		const planned = await ops.refreshPlanned();
 		if (!planned.ok) return fail(planned.error);
 		const thresholds = await ops.importThresholds();
@@ -156,7 +163,9 @@ export function SyncIntervals(
 		const outcome: SyncOutcome = {
 			imported: imported.value.imported,
 			uploaded,
-			plannedWorkouts: planned.value.workouts.length
+			plannedWorkouts: planned.value.workouts.length,
+			planPushed: planSync.value?.pushed ?? 0,
+			planDeleted: planSync.value?.deleted ?? 0
 		};
 		deps.status.write({ ...started, lastOkAt: deps.clock.now(), lastError: problem });
 		deps.bus.emit('IntervalsSynced', outcome);
