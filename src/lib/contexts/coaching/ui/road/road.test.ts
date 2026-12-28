@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { measureRoad, roadFrame, type RoadSeason, type RoadSize } from './road';
@@ -13,7 +12,6 @@ const golden = JSON.parse(
 	frames: Array<Record<string, unknown> & { at: number }>;
 }>;
 
-const short = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
 const one = (value: number) => +value.toFixed(1);
 
@@ -21,11 +19,6 @@ const one = (value: number) => +value.toFixed(1);
 function mine(size: RoadSize, season: RoadSeason, at: number) {
 	const f = roadFrame(size, season, at);
 	return {
-		hills: f.ridges.map((r) => [r.d, r.fill]),
-		ridden: f.ridden,
-		dots: f.dots,
-		flag: [f.flag.x, f.flag.y - f.flag.lift, f.flag.scale, -f.flag.x, -f.flag.y],
-		beads: f.beads.map((b) => [b.x, b.y, one(b.r), one(b.ring)]),
 		stops: f.stops.map((s) => [
 			s.index,
 			one(s.x),
@@ -37,19 +30,15 @@ function mine(size: RoadSize, season: RoadSeason, at: number) {
 			s.opacity
 		]),
 		end: f.end && [one(f.end.x), one(f.end.y)],
-		rider: [one(f.rider.x), f.rider.y, one(f.rider.turn)],
-		far: [one(f.far.x), one(f.far.y)]
+		rider: [one(f.rider.x), f.rider.y, one(f.rider.turn)]
 	};
 }
 
 /** Long paths as a fingerprint, numbers to four decimals. */
 function pack(frame: Record<string, unknown>) {
 	return {
-		hills: `${(frame.hills as unknown[]).length} ${short(JSON.stringify(frame.hills))}`,
-		ridden: short(frame.ridden as string),
-		dots: short(frame.dots as string),
 		...Object.fromEntries(
-			['flag', 'beads', 'stops', 'end', 'rider', 'far'].map((key) => [
+			['stops', 'end', 'rider'].map((key) => [
 				key,
 				JSON.parse(JSON.stringify(frame[key], (_, v) => (typeof v === 'number' ? round(v) : v)))
 			])
@@ -84,11 +73,10 @@ describe('road geometry', () => {
 
 	it('handles edge cases without NaN', () => {
 		const size = measureRoad(390, 780, 200, 80, false);
-		// Not started: no ridden road
+		// Not started: the first week is under the bike
 		const notStarted: RoadSeason = { minutes: [100, 200], current: null, now: 1, started: false };
 		const frame1 = roadFrame(size, notStarted, 1);
-		expect(frame1.ridden).toBe('');
-		expect(frame1.dots).toBeTruthy();
+		expect(frame1.under).toBe(0);
 
 		// Finished: bike at the flag
 		const finished: RoadSeason = { minutes: [100, 200], current: null, now: 3, started: true };
@@ -114,7 +102,7 @@ describe('road geometry', () => {
 		};
 		const frame5 = roadFrame(size, manyWeeks, 31);
 		expect(JSON.stringify(frame5)).not.toContain('NaN');
-		expect(frame5.stops.length + frame5.beads.length).toBeGreaterThan(0);
+		expect(frame5.stops.length).toBeGreaterThan(0);
 	});
 
 	it('keeps a positive step when a tall card leaves no room on a short screen', () => {

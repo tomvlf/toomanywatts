@@ -53,7 +53,8 @@
 		route = null,
 		history = null,
 		current = null,
-		suggested = []
+		suggested = [],
+		who = 'man'
 	}: {
 		/** Save a plan without an event. */
 		create: (input: GeneratePlanInput) => Promise<Result<void>>;
@@ -79,6 +80,8 @@
 		current?: PlanDto | null;
 		/** Training days read from recent history; a first plan starts from them. */
 		suggested?: GeneratePlanInput['availability'];
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: 'man' | 'woman';
 	} = $props();
 
 	/** The three questions. */
@@ -586,7 +589,7 @@
 	<div class="card">
 		{#if goal && step !== 'goal'}
 			<div class="scene" style:view-transition-name={morphing ? null : 'setup-poster'}>
-				<PosterScene art={goal.art} {season} {full} title={head} overlap={SHEET_OVERLAP} />
+				<PosterScene art={goal.art} {season} {full} title={head} overlap={SHEET_OVERLAP} {who} />
 				<div class="head" bind:clientHeight={head}>
 					<div class="bar">
 						<button

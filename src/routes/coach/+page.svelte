@@ -251,6 +251,13 @@
 
 	/** Load one deterministic overview for the day and plan views, independently of advisory chat. */
 	onMount(() => {
+		// Who is on the road: only for the drawing, so a failed read changes nothing.
+		void application()
+			.then((app) => app.bodyChoice.read())
+			.then((choice) => {
+				if (choice.ok && choice.value) who = choice.value;
+			})
+			.catch(() => {});
 		// The local read may finish after navigation; ignore its outcome once this view is gone.
 		let active = true;
 		// One read at a time; a change during a read asks for one more, so the last read wins.
@@ -481,6 +488,8 @@
 	let changing = askedRoute !== null;
 	/** The road on the page. */
 	let road: CoachRoad | undefined;
+	/** Who is on the road, as chosen on the Athlete page. */
+	let who: 'man' | 'woman' = 'man';
 
 	/**
 	 * Apply the checks with or without confirmed misses, then reload the saved
@@ -551,6 +560,7 @@
 				{previewGoal}
 				{goalTemplates}
 				{estimateRoute}
+				{who}
 				{saveRider}
 				{routes}
 				route={askedRoute}
@@ -582,6 +592,7 @@
 				{previewGoal}
 				{goalTemplates}
 				{estimateRoute}
+				{who}
 				{saveRider}
 				{routes}
 				route={askedRoute}
@@ -597,6 +608,7 @@
 		overview={day.road}
 		{art}
 		{note}
+		{who}
 		form={signals.form}
 		{readWorkout}
 		onStart={() => overview && card.sessionId && openSession(overview.plan.id, card.sessionId)}

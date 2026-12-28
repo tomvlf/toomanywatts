@@ -2,7 +2,7 @@
 
 Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
 
-**Status 2026-12-28: steps 0 to 3, 5, 6 and 7 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
+**Status 2026-12-28: steps 0 to 3, 5, 6 and 7 are built in (branch `vibe/your-rider-whole-app`); steps 4 and 10 are built on branch `vibe/part2-coach-road`, to land after part 1.** Start at "Continue here".
 
 ## Continue here
 
@@ -12,7 +12,7 @@ Every drawing in the app becomes as rich as the prototype "Your rider". Home get
 | 1    | Home                             | **Done**: built in, all specs green; looked at 390×844, 360×640 and 1392×850, today and another day |
 | 2    | Library                          | **Done**: new scene, rider and buttons in `TimeAndEffort.svelte`; looked at phone and desktop, medium and hard |
 | 3    | Goal tiles                       | **Done**: `PosterTile` measures and draws `POSTERS.draw` in its own task; the crop `--up` is gone; looked at the wall on phone and desktop |
-| 4    | Opened goal and the Coach road   | **Drawings still to make** (part 2)                            |
+| 4    | Opened goal and the Coach road   | **Done** on `vibe/part2-coach-road`: wiring applied, the two overlaps with step 3 hand-merged; lint, 729 unit tests and 66 coaching specs green; looked at 390×844, 360×640 and 1392×850 |
 | 5    | Time machine                     | **Done**: all four views draw `TIME.*` with the page's badges, rows, pins and marks on top; list pictures are the prototype's webp thumbnails, precached; looked at all four tabs on a phone |
 | 6    | Athlete                          | **Done**: `BodyScene` draws `ATHLETE.room` with the labels' measured boxes; `full` is the newest day's `bottleFill`; `.says .more` keeps 8.2rem up to 500 px of picture; looked at 390×544, 360×640 and 736×850 next to the prototype, man and woman, ride and run, full and empty |
 | 7    | Routes                           | **Done**: `RouteLand` draws `ROUTES.land` in three layers (back, the stretch between the handles, front) with the heights as `[land.x(i), land.y(i)]` and `way` measured from `.cut`; without heights `ROUTES.none`; `.cut::before` is gone; handles align with the flags to the pixel; looked at 390×421, 360×640 and 736×850 next to the prototype, whole route, a part, no routes and no heights |
@@ -199,25 +199,83 @@ Good to know:
 
 The CSS is in the lower part of `docs/prototypes/home/app/empty.js`. Its two inks (`#3a1f0b`, night `#160b28`) become tokens. Sizes: 390×735 and 1152×850, error page 390×787.
 
-## Part 2, still to make
+## Part 2
 
 ### Step 4: opened goal and Coach road
 
-No finished drawings exist for these. Coach and the opened Gran fondo in the prototype are only single pictures (`app/coach.js`, the lower part of `app/posters.js`). Make in `docs/prototypes/home/app/`:
+The drawings exist: `app/goals.js` (nine places), `app/road.js` (the moving road) and `app/season.js` (the opened goal and the season card). Look at `phone-coach.html` and `phone-goal-fondo.html` in `docs/prototypes/home/app`, with `?goal=fondo|century|holiday|mountain|half|marathon|trail|route|fitness`, `?week=`, `?who=woman`.
 
-- `goals.js` (`GOALS`): for each of the nine goals the colors, far land, trees, finish and rider or runner. The colors of today are in `src/routes/base.css`, the `--poster-*` tokens. Reuse `P`, `F`, `L` and `WORLDS`.
-- `season.js` (`SEASON`): the opened goal (356×304 and 1070×336) and the season card of Coach. The back stands still; only the land changes shape, in 560 ms.
-- `road.js` (`ROAD`): the moving Coach road. Take the hills from `roadFrame` in `coaching/ui/road/road.ts`, so the numbers and buttons keep their places. Move the rider with a transform. Draw the still parts once.
+The wiring into the app is in `kit/coach`: four new files and `coach.patch` for the changed ones.
+Copy the new files where the table says, then `git apply` the patch after steps 0 and 1.
 
-Then add the three names to `FILES` in `port.mjs`, write their types in `kit/art/`, and wire `PosterScene`, `RoadScene`, `CoachRoad` and `SeasonHill`. Keep `road.test.ts` and `road.golden.json` green. Measure with the processor slowed 6×: no task over 50 ms while the road moves. If that fails, keep today's moving road and use the new drawing only when it stands still. Show the owner the new pictures before you build them in.
+| File                          | To                                      |
+| ----------------------------- | --------------------------------------- |
+| `land.ts`                     | `src/lib/contexts/coaching/ui/posters/` |
+| `stones.ts`, `stones.test.ts` | `src/lib/contexts/coaching/ui/road/`    |
+| `RoadLand.svelte`             | `src/lib/contexts/coaching/ui/road/`    |
+
+`RoadLand.svelte` fixes the fault the first wiring had. `ROAD.land(...)` returns a drawing whose
+hills, road and stones are empty paths until `move(svg, at)` writes into them, and `move` looks its
+parts up in the page once and keeps them. The first wiring let `{@html}` replace the inside of the
+same `<svg>` when a new drawing was made (another size, another season): `move` then wrote into the
+old, detached parts, and on the real Coach page only the sky, the rider and the words were drawn.
+`RoadLand` holds one drawing for exactly as long as its component lives, and `RoadScene` wraps it in
+`{#key land}`, so a new drawing gets a new component and a new piece of page.
+
+Checked in a trial worktree with steps 0 and 1 applied; evidence and probes in `checks/coach/`.
+`svelte-check` and ESLint clean, the unit tests green, all 38 tests of `e2e/coach-road.spec.ts` pass,
+among them *the land is drawn and follows the road, also after a change of size*, which fails on the
+first wiring. With the processor slowed 6× on the production build, moving the road made one task of
+50 ms, at the limit; on the dev server 51 ms, 1 ms over. The margin is thin: measure again when
+building the step in, and if a task goes over 50 ms while the road moves, keep today's moving road
+and use the new drawing only when it stands still. Show the owner the photographs in `checks/coach/`
+before building the step in.
 
 ### Step 10: welcome page and clean-up
 
-- `static/welcome.html` has two `<svg class="land">` and a strict security policy: no inline scripts. Idea, not tried: a script file made from the drawings, `static/welcome-assets/land.js`, loaded with `defer`, with today's landscape as the fallback. `WELCOME` holds the drawings.
-- Remove old scenes, `Shape` drawings and `--poster-*` tokens that nothing uses any more. Search first.
-- `docs/DESIGN.md`: Home is no longer the exception to tiles, and pictures no longer take their colors from tokens.
-- The comment in `CoachIcon.svelte` that the security policy forbids `{@html}` is wrong; correct it.
-- Useful but optional: a script that photographs the built app beside the prototype, starting from `docs/prototypes/home/app/freeze.spec.ts`.
+**The welcome page.** `static/welcome.html` keeps its two `<svg class="land">` as the fallback and
+gets its pictures from a script made from the drawings at build time. `WELCOME` holds the drawings
+(`app/welcome.js`); the glue below its `/* ==== Only for the copied pages` line shows exactly what
+they measure. Look at `app/welcome.html` beside the real page.
+
+1. Extend `scripts/finalize.mjs`, which already post-processes `build/`: bundle the modules `WELCOME`
+   needs — `welcome` and the closure of its imports (`draw`, `figures`, `places`, `lands`) — into one
+   classic script `build/welcome-assets/land.js`, an IIFE without imports, so the CSP's
+   `script-src 'self'` admits it without a hash, and inject `<script src="welcome-assets/land.js"
+   defer></script>` into `build/welcome.html`. The inline `<svg class="land">` stay as the fallback
+   when the script does not run.
+2. `land.js` does what that glue does, without its `?now` mode (prototype-only): measure the boxes the
+   drawings ask for (`.acts`, the front `.phone`, the `li` steps, the `h2`, the `.go` button), replace
+   each `.land` with `WELCOME.opening(...)` in `.hero` and `WELCOME.evening(...)` in `.start`, and draw
+   again when a `ResizeObserver` reports another size.
+3. Add `client/welcome.html` and `client/welcome-assets/*` to the service worker's `globPatterns` in
+   `vite.config.ts`, so the page and its script open offline too. A first visit is always online, but
+   a rider who opens `/welcome` later must not get a network error.
+4. Add `welcome` to the pages that get the defense-in-depth meta CSP in `finalize.mjs` (`200`,
+   `privacy` and `index` today).
+5. When every other step has landed, re-shoot the phone screenshots the page shows
+   (`welcome-assets/home-phone.webp` and the others whose pages changed) from the built app and update
+   their `alt` text; `docs/prototypes/home/app/freeze.spec.ts` shows how pages are photographed.
+6. Check at 390×844, 360×640 and 1392×850: words over the pictures readable (AA), every drawn person
+   anatomically right at large size, nothing moving with reduced motion.
+
+**Clean-up.** Search first; remove only what nothing references any more.
+
+- The old scenes and `Shape` drawings: `src/lib/ui/poster/` (`Shapes.svelte`, `shapes.ts`), `WORLDS`
+  and `finishShapes` in `coaching/ui/posters/worlds.ts`, the Library's old `scenes.ts` — once steps 2
+  to 9 have replaced their users. `ridge.ts` stays: `PosterScene` and `SeasonHill` still take their
+  geometry from it.
+- The `--poster-*` tokens in `src/routes/base.css` that nothing uses any more.
+- `docs/DESIGN.md`: Home is no longer the exception to "no grid of equal tiles" (its row in the look
+  table was updated in step 1), and the Color section no longer gives a picture's colors as `--poster-*`
+  tokens — pictures hold their colors in `src/lib/ui/art/*.js`, the exception step 0 added to the
+  token rule.
+- The comment in `CoachIcon.svelte` ("Built as elements, not strings, because the CSP forbids
+  `{@html}`") is wrong: the CSP forbids inline scripts and eval, not `{@html}`. What guards `{@html}`
+  is `tests/agentic/drawings.test.ts`, which allows it only for our own drawings, as `Drawing.svelte`
+  does. Correct the comment.
+- Useful but optional: a script that photographs the built app beside the prototype, starting from
+  `docs/prototypes/home/app/freeze.spec.ts`.
 
 ## For every step
 

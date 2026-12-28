@@ -804,17 +804,39 @@ test('the week strip tells a day without a recording from a missed one', async (
 	await expect(missed).not.toContainText('?');
 });
 
-test('the rider on the season hill has a border and the icon of the sport', async ({ page }) => {
+test('the season hill shows you on your way, in the land of the goal', async ({ page }) => {
 	await page.setViewportSize({ width: 1392, height: 850 });
 	await seed(page);
-	const rider = sidePanel(page)
-		.getByRole('img', { name: 'Your season as a climb' })
-		.locator('g:has(> circle):has(.glyph)');
-	await expect(rider).toHaveCount(1);
-	// A colour that does not exist would leave the border away.
-	expect(await rider.locator('> circle').evaluate((el) => getComputedStyle(el).stroke)).toMatch(
-		/^(rgb|color|oklch)/
-	);
-	// The season is on the bike: two wheels.
-	await expect(rider.locator('.glyph circle')).toHaveCount(2);
+	const hill = sidePanel(page).locator('.hill');
+	await expect(hill.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
+	// Week 7 of 17: past the start, not yet halfway.
+	const box = (await hill.boundingBox())!;
+	const me = (await hill.locator('[data-is="me"]').boundingBox())!;
+	const share = (me.x + me.width / 2 - box.x) / box.width;
+	expect(share).toBeGreaterThan(0.3);
+	expect(share).toBeLessThan(0.5);
+});
+
+test('the land is drawn and follows the road, also after a change of size', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seed(page);
+	const land = page.locator('.pull svg.land');
+	/** The line of the nearest hill and the places of all stones. */
+	const look = () =>
+		land.evaluate((svg) => ({
+			hills: [...svg.querySelectorAll('[data-hill] > [data-is="ground"]')].filter(
+				(path) => (path.getAttribute('d') ?? '').length > 100
+			).length,
+			stones: [...svg.querySelectorAll('[data-week]')].map((g) => g.getAttribute('transform'))
+		}));
+	await expect.poll(async () => (await look()).hills).toBeGreaterThan(3);
+	const before = await look();
+	await pull(page).press('ArrowUp');
+	await expect.poll(async () => (await look()).stones).not.toEqual(before.stones);
+	// Another size makes a new drawing, and that one has to move too.
+	await page.setViewportSize({ width: 412, height: 800 });
+	await expect.poll(async () => (await look()).hills).toBeGreaterThan(3);
+	const turned = await look();
+	await pull(page).press('ArrowUp');
+	await expect.poll(async () => (await look()).stones).not.toEqual(turned.stones);
 });
