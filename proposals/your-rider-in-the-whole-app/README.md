@@ -6,19 +6,19 @@ Every drawing in the app becomes as rich as the prototype "Your rider". Home get
 
 ## Continue here
 
-| Step | What                             | State                                                          |
-| ---- | -------------------------------- | -------------------------------------------------------------- |
-| 0    | Kit into the app                 | Script and files ready, tried in a real build                  |
-| 1    | Home                             | All files ready in `kit/home`; see "Not checked yet" in step 1 |
-| 2    | Library                          | Drawing ready, wiring described below                          |
-| 3    | Goal tiles                       | Drawing ready, wiring described below                          |
-| 4    | Opened goal and the Coach road   | **Drawings still to make** (part 2)                            |
-| 5    | Time machine                     | Drawing ready, wiring described below                          |
-| 6    | Athlete                          | Drawing ready, wiring described below                          |
-| 7    | Routes                           | Drawing ready, wiring described below                          |
-| 8    | Train                            | Drawing ready, wiring described below                          |
-| 9    | Empty pages and "page not found" | Drawing ready, wiring described below                          |
-| 10   | Welcome page, clean-up, docs     | **Still to work out** (part 2)                                 |
+| Step | What                             | State                                                                    |
+| ---- | -------------------------------- | ------------------------------------------------------------------------ |
+| 0    | Kit into the app                 | Script and files ready, tried in a real build                            |
+| 1    | Home                             | All files ready in `kit/home`; see "Not checked yet" in step 1           |
+| 2    | Library                          | Drawing ready, wiring described below                                    |
+| 3    | Goal tiles                       | Drawing ready, wiring described below                                    |
+| 4    | Opened goal and the Coach road   | Drawings ready; first wiring in `kit/coach`, **known fault**, see step 4 |
+| 5    | Time machine                     | Drawing ready, wiring described below                                    |
+| 6    | Athlete                          | Drawing ready, wiring described below                                    |
+| 7    | Routes                           | Drawing ready, wiring described below                                    |
+| 8    | Train                            | Drawing ready, wiring described below                                    |
+| 9    | Empty pages and "page not found" | Drawing ready, wiring described below                                    |
+| 10   | Welcome page, clean-up, docs     | **Still to work out** (part 2)                                           |
 
 Do the steps in this order, one commit per step. Each step leaves a working app, so you can stop after any of them. When a step is finished, change its state in this table.
 
@@ -203,13 +203,11 @@ The CSS is in the lower part of `docs/prototypes/home/app/empty.js`. Its two ink
 
 ### Step 4: opened goal and Coach road
 
-No finished drawings exist for these. Coach and the opened Gran fondo in the prototype are only single pictures (`app/coach.js`, the lower part of `app/posters.js`). Make in `docs/prototypes/home/app/`:
+The drawings exist: `app/goals.js` (nine places), `app/road.js` (the moving road) and `app/season.js` (the opened goal and the season card). Look at `phone-coach.html` and `phone-goal.html` in `docs/prototypes/home/app`, with `?goal=fondo|century|holiday|mountain|half|marathon|trail|route|fitness`, `?week=`, `?who=woman`.
 
-- `goals.js` (`GOALS`): for each of the nine goals the colors, far land, trees, finish and rider or runner. The colors of today are in `src/routes/base.css`, the `--poster-*` tokens. Reuse `P`, `F`, `L` and `WORLDS`.
-- `season.js` (`SEASON`): the opened goal (356×304 and 1070×336) and the season card of Coach. The back stands still; only the land changes shape, in 560 ms.
-- `road.js` (`ROAD`): the moving Coach road. Take the hills from `roadFrame` in `coaching/ui/road/road.ts`, so the numbers and buttons keep their places. Move the rider with a transform. Draw the still parts once.
+A first wiring into the app is in `kit/coach`: three new files and `coach.patch` for the changed ones (`git apply` it after steps 0 and 1). `svelte-check` and ESLint are clean and 36 of the 37 tests of `e2e/coach-road.spec.ts` pass.
 
-Then add the three names to `FILES` in `port.mjs`, write their types in `kit/art/`, and wire `PosterScene`, `RoadScene`, `CoachRoad` and `SeasonHill`. Keep `road.test.ts` and `road.golden.json` green. Measure with the processor slowed 6×: no task over 50 ms while the road moves. If that fails, keep today's moving road and use the new drawing only when it stands still. Show the owner the new pictures before you build them in.
+**Known fault, found in a screenshot and not by a test:** on the real Coach page the hills, the road and the stones stay invisible; only the sky, the rider and the words are drawn. `ROAD.land(...).move(svg, at)` in `RoadScene.svelte` does not reach the drawing. In the prototype it works.
 
 ### Step 10: welcome page and clean-up
 

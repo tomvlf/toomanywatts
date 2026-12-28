@@ -37,6 +37,8 @@ export const SEASON: {
 			who?: 'man' | 'woman';
 			/** How full the bottles are, from 0 to 1. */
 			water?: number;
+			/** You run instead of ride; by default as the goal says. */
+			run?: boolean;
 		}>
 	): string;
 };

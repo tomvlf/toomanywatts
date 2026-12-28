@@ -33,7 +33,7 @@ globalThis.SEASON = (() => {
 	 */
 	const land = (
 		look,
-		{ w, h, layers, points, done = null, me = null, who = 'man', water = 0.5 }
+		{ w, h, layers, points, done = null, me = null, who = 'man', water = 0.5, run = look.run }
 	) => {
 		const u = scaleOf(w, h);
 		const y = L.heightOf(points);
@@ -79,9 +79,7 @@ globalThis.SEASON = (() => {
 				: '') +
 			group(gx - 20 * u, gy + 1, 0.42 * u, look.finish()) +
 			`<g color="${look.dark}" transform="${L.ride((at) => y(at) - 1, x, k)}">${
-				look.run
-					? F.runShadow() + F.runner(who)
-					: F.shadow('steady') + F.rider('steady', who, { water })
+				run ? F.runShadow() + F.runner(who) : F.shadow('steady') + F.rider('steady', who, { water })
 			}</g>`
 		);
 	};
