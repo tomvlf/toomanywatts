@@ -1,0 +1,36 @@
+# DRAFT F-Droid metadata for the fdroiddata merge request.
+# Copy to fdroiddata/metadata/app.toomanywatts.tmw.yml and fill every TODO at release time
+# (see docs/android-release.md for the build and audit requirements).
+# schema fields follow the fdroiddata conventions in force at submission time.
+
+name: Too Many Watts
+summary: Offline ride recording, training plans and a deterministic coach
+description: |-
+  Too Many Watts is a local-first cycling and running trainer. Rides, workouts, plans and
+  the deterministic coach all live on your phone and work offline.
+
+  - GPS ride recording, also with the screen off on Android, plus routes and climbs
+  - Training plans and a deterministic coach that adapts your week to what you ride
+  - Bluetooth smart trainers and sensors: FTMS/FE-C trainers, power meters, cadence and
+    speed sensors, heart-rate straps, with ERG and resistance control
+  - Ride analysis: terrain, efforts and progress over time
+  - Optional Intervals.icu sync, chosen Strava uploads and an optional AI chat with your
+    own API key
+
+  No accounts, no analytics, no telemetry: your data stays on your device except when you
+  explicitly choose to sync or upload. Location is used only while you record a ride;
+  Bluetooth only to connect sensors you pick.
+author: tomvlf
+web: https://github.com/tomvlf/toomanywatts
+source: https://github.com/tomvlf/toomanywatts
+issues: https://github.com/tomvlf/toomanywatts/issues
+categories:
+  - Health & Fitness
+license: Apache-2.0
+
+# TODO at release time:
+# versionName / versionCode — match android/app/build.gradle defaultConfig
+# version / versionCode style fields as required by the fdroiddata schema in force
+# sizes and hashes — compute from the APK the F-Droid build server produces
+# icon — add the app icon (static/icons/512.png) to fdroiddata icons/
+# Auto update: direct-APK channel; set update check mode to none unless a repo is hosted

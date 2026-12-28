@@ -1,0 +1,115 @@
+# Android release runbook (phase 4)
+
+Status: **DRAFT prepared 2026-12-28.** Signing keys and store accounts belong to the owner;
+every step here is ready to execute once they exist. Companion documents:
+[privacy policy](privacy-policy.md), [Play Store listing](play-store-listing.md),
+[F-Droid metadata draft](fdroid/app.toomanywatts.tmw.yml).
+
+## Channels
+
+| Channel          | Artifact                                        | Signing                              | Updates                          |
+| ---------------- | ----------------------------------------------- | ------------------------------------ | -------------------------------- |
+| Play Store       | release AAB/APK                                 | Play app signing (upload key, owner) | staged rollout from Play Console |
+| Direct APK       | signed `app-release.apk` on GitHub Releases     | separate release key (owner)         | manual release uploads           |
+| F-Droid          | APK built from source by the F-Droid build server | none needed from us                | fdroiddata versions              |
+
+## Signing keys (owner)
+
+- Use **separate keys per channel**; never sign a release with the debug keystore.
+- Generate an upload key, for example:
+  `keytool -genkeypair -v -keystore tmw-upload.jks -alias tmw -keyalg RSA -keysize 2048 -validity 10000`
+- Store keys and passwords in a password manager plus one offline encrypted backup.
+  **Never** commit them to this repository, paste them into PRs, or print them in CI logs.
+- Key storage locations (owner fills in): Play upload key — …; direct-APK key — …
+- No signing workflow exists yet. If CI should build signed APKs later, use GitHub secrets
+  (names only, values set by the owner): `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+## Build a release APK (local or CI)
+
+```sh
+npm ci
+npm run build
+npx cap sync android
+# Add a signingConfig to the release buildType in android/app/build.gradle,
+# reading keystore path and passwords from environment variables (never committed).
+cd android && gradle assembleRelease
+# Artifact: android/app/build/outputs/apk/release/app-release.apk
+```
+
+Bump `versionCode` / `versionName` in `android/app/build.gradle` (`defaultConfig`) per release
+(today: `1` / `1.0`). The Android CI workflow (`.github/workflows/android.yml`) pins the
+toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;android-37.2` +
+`build-tools;37.0.0` — use the same versions for release builds.
+
+## Play Store (owner account)
+
+1. Create the app in Play Console with the upload key; start on the **internal testing track**.
+2. Listing texts: [play-store-listing.md](play-store-listing.md). Host the
+   [privacy policy](privacy-policy.md) on the project site and paste its URL into the console
+   (placeholders in the draft must be filled first).
+3. **Data safety form**: no data collected; no data shared with third parties except at the
+   user's explicit action (Intervals.icu sync, chosen Strava uploads, chosen LLM API, opt-in
+   OpenStreetMap tiles); all traffic uses HTTPS; the user can delete all data in app
+   (Settings › Erase local data) or by uninstalling.
+4. **Background location declaration**: location is used only while the user actively records
+   a ride, through a foreground service of type `location` that keeps recording with the
+   screen off. No location access exists when no ride is recording, and
+   `ACCESS_BACKGROUND_LOCATION` is deliberately **not** requested.
+5. Release path: internal track → close testing on the owner's devices (manual protocols in
+   `plans/pending/android-app.md` §2.5 and §3.4, results recorded in the PR) → staged rollout.
+
+## Direct APK
+
+- Publish the signed `app-release.apk` on GitHub Releases (or the project site); users allow
+  installs from unknown sources on their device.
+- **Update policy: store and release uploads only.** The app never updates itself and never
+  activates an update during a ride — the same rule the service worker follows on the web.
+
+## F-Droid
+
+- Metadata draft: [fdroid/app.toomanywatts.tmw.yml](fdroid/app.toomanywatts.tmw.yml). Copy it
+  into `fdroiddata` (`metadata/app.toomanywatts.tmw.yml`) and fill the release-time fields
+  marked TODO (version, sizes, hashes, icon) when submitting the merge request.
+- Reproducible build inputs: Node 24 (`package.json` engines), `npm ci` with the committed
+  lockfile, JDK 21, Android SDK `platforms;android-37.2` + `build-tools;37.0.0`, Gradle 9.8.2,
+  AGP as pinned in `android/build.gradle`.
+- **Open:** F-Droid build servers build offline against allowed repositories; the web build
+  needs npm packages. Before submission, choose and verify one approach: a vendored npm cache,
+  or committing the built web assets. This needs a verified build, not just documentation.
+- Dependency audit below must stay clean; re-run it before every submission.
+
+## Dependency audit (2026-12-28)
+
+JavaScript dependencies bundled into the app (from `package.json` + installed licenses):
+
+| Package              | License      |
+| -------------------- | ------------ |
+| @tmcw/togeojson      | BSD-2-Clause |
+| @xmldom/xmldom       | MIT          |
+| browser-fs-access    | Apache-2.0   |
+| downsample-lttb      | MIT          |
+| fflate               | MIT          |
+| fit-file-parser      | MIT          |
+| idb                  | ISC          |
+| leaflet              | BSD-2-Clause |
+| zod                  | MIT          |
+
+Native bridge: `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` 9.2.1 — **MIT**
+(the plan assumed Apache-2.0; the packages actually declare MIT, verified from their
+`package.json`). Android/Gradle: AndroidX appcompat, coordinatorlayout, core-splashscreen
+(Apache-2.0) and `capacitor-android` (MIT); the Android Gradle plugin is build-time only.
+
+**No Firebase or other Google services, no play-services-location** (the recorder uses the
+framework `LocationManager`), no analytics or crash-reporting SDKs. The Google services
+Gradle plugin was removed from `android/build.gradle` in the release-docs PR; the app has no
+push notifications. Test-only dependencies (JUnit, Espresso) are not packaged. Re-verify with
+`npm ls --omit=dev` and `gradle dependencies` before the F-Droid submission.
+
+## Open tasks
+
+- [ ] owner: create the signing keys and store accounts; fill in the key storage locations
+- [ ] owner: host the privacy policy and fill the contact email in the drafts
+- [ ] owner: run the manual device protocols (plan §2.5 screen-off, §3.4 BLE) and record results
+- [ ] agent: verify the reproducible F-Droid build approach (vendored npm cache or committed assets)
+- [ ] agent: signed-APK release workflow for GitHub Releases (only after secrets exist)

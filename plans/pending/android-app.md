@@ -170,6 +170,12 @@ adapters; ~120k LOC unchanged.
   FIT/Intervals.icu, plans/settings/wellness recreated) is in Settings › Backups with an
   e2e test. Phase 4 release still waits for the owner's store accounts and signing keys;
   the manual screen-off and BLE hardware protocols also remain with the owner's devices.
+- 2026-12-28 — Switcher note merged as PR #43. Phase 4 documents drafted on
+  `vibe/android-release-docs`: release runbook with per-channel signing and the dependency
+  audit (`docs/android-release.md`), privacy policy and Play listing drafts, F-Droid
+  metadata draft. The audit removed the unused Google services Gradle plugin (no Firebase
+  anywhere in the tree) and corrected the Capacitor license to MIT. Execution still waits
+  for the owner's keys/accounts; the reproducible F-Droid build remains an open agent task.
 
 ---
 
@@ -441,15 +447,25 @@ events: 'notification' { id, service, characteristic, bytes }, 'disconnect' { id
 - Manual hardware protocol (real trainer + heart-rate strap) is deferred to the
   owner; record results in the PR when run.
 
-## Phase 4 — Release (brief until started)
+## Phase 4 — Release (documents drafted 2026-12-28; execution waits for the owner)
 
-- Direct APK: signed release builds on the project site + Git releases.
+- Direct APK: signed release builds on the project site and Git releases.
 - Play Store: listing, privacy policy, background-location declaration, internal track.
 - F-Droid: reproducible build docs, `fdroiddata` metadata, dependency audit (no
   proprietary deps anywhere — re-audit every plugin added since phase 1).
-- In-app switcher note: activities reimport via FIT/Intervals sync; plans and settings
-  are recreated (owner decision: no backup-file migration).
+- In-app switcher note: **done** (PR #43, Settings › Backups); activities reimport via
+  FIT/Intervals sync; plans and settings are recreated (owner decision: no backup-file
+  migration).
 - Signing keys per channel, storage documented; updates never mid-ride.
+
+Drafts prepared in `docs/android-release.md` (runbook + dependency audit),
+`docs/privacy-policy.md`, `docs/play-store-listing.md` and
+`docs/fdroid/app.toomanywatts.tmw.yml`. The audit removed the unused Google services
+Gradle plugin; Capacitor is MIT (not Apache-2.0 as once assumed). Still blocked on the
+owner: signing keys, store accounts, policy hosting/contact email, and the manual device
+protocols (§2.5, §3.4). Open for the agent: a verified reproducible F-Droid build and a
+signed-APK release workflow once secrets exist.
+
 
 ## Open questions for the implementing agent to answer in the PR
 
