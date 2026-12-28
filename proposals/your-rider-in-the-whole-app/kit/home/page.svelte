@@ -213,7 +213,7 @@
 		const choice = app.bodyChoice.read();
 		if (choice.ok && choice.value) who = choice.value;
 		const thresholds = await app.readCurrentThresholds('ride');
-		if (thresholds.ok) ftp = thresholds.value.thresholds.ftp;
+		if (thresholds.ok) ftp = thresholds.value.thresholds.ftp ?? null;
 	}
 
 	/** Reads everything again; the page sets it when it opens. */

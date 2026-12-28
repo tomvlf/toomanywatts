@@ -73,7 +73,7 @@ test('draws the hills of the real workout, with one name on each', async ({ page
 	await home(page);
 	await expect(today(page).locator('.peak')).toHaveText([/^20 min/, /^20 min/]);
 	await day(page, 'Saturday 6 February').click();
-	await expect(title(page, 'Long ride')).toBeVisible();
+	await expect(title(page, 'Easy ride')).toBeVisible();
 	// An easy or long day has nothing to count.
 	await expect(today(page).locator('.peak')).toHaveCount(0);
 });
@@ -144,20 +144,21 @@ test('a session the coach holds back has no Start', async ({ page }) => {
 
 test('another day trades places with today, and Undo takes it back', async ({ page }) => {
 	await home(page);
-	await day(page, 'Sunday 7 February').click();
+	await day(page, 'Saturday 6 February').click();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(today(page)).toContainText('Sunday, 1 h');
+	await expect(today(page)).toContainText('Saturday, 1 h 24');
+	// Only a day that the coach's rules let trade places offers it; Sunday does not.
 	await button(page, 'Swap with today').click();
 
 	await expect(page.getByRole('status').filter({ hasText: 'Swapped' })).toBeVisible();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(today(page)).toContainText('done at 13:00');
-	await expect(day(page, 'Sunday 7 February')).toHaveAccessibleName(/hard ride, 1:15/);
+	await expect(today(page)).toContainText('done at 13:24');
+	await expect(day(page, 'Saturday 6 February')).toHaveAccessibleName(/hard ride, 1:15/);
 
 	await button(page, 'Undo').click();
 	await expect(page.getByRole('status').filter({ hasText: 'Undone' })).toBeVisible();
 	await expect(title(page, 'Hard ride')).toBeVisible();
-	await expect(day(page, 'Sunday 7 February')).toHaveAccessibleName(/easy ride, 1:00/);
+	await expect(day(page, 'Saturday 6 February')).toHaveAccessibleName(/easy ride, 1:24/);
 });
 
 test('Today, the arrow keys and a swipe move the day', async ({ page }) => {
@@ -178,7 +179,7 @@ test('Today, the arrow keys and a swipe move the day', async ({ page }) => {
 	await page.mouse.down();
 	await page.mouse.move(120, 255);
 	await page.mouse.up();
-	await expect(title(page, 'Long ride')).toBeVisible();
+	await expect(title(page, 'Easy ride')).toBeVisible();
 	// One screen on a usual phone: nothing to scroll sideways.
 	expect(await page.locator('.home').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
@@ -240,7 +241,7 @@ test('asks nothing of another site', async ({ page }) => {
 	});
 	await home(page);
 	await day(page, 'Saturday 6 February').click();
-	await expect(title(page, 'Long ride')).toBeVisible();
+	await expect(title(page, 'Easy ride')).toBeVisible();
 	expect(outside).toEqual([]);
 });
 
