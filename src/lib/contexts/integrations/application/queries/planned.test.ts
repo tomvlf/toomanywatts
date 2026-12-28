@@ -4,7 +4,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { memoryConnectionStore, memoryPlannedStore } from '../../domain/ports';
 import { readPlannedWorkouts } from './planned';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
 const workout = {
 	id: 'e',
 	day: '2026-12-18',

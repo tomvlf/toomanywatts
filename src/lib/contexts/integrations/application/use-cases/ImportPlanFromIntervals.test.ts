@@ -21,7 +21,13 @@ import {
 } from '../../domain/ports';
 import { ImportPlanFromIntervals } from './ImportPlanFromIntervals';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 const now = Date.parse('2026-12-19T10:00:00Z');
 
 const plan: PlanSyncDto = {
