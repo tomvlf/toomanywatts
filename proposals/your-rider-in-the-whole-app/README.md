@@ -276,6 +276,20 @@ they measure. Look at `app/welcome.html` beside the real page.
   does. Correct the comment.
 - Useful but optional: a script that photographs the built app beside the prototype, starting from
   `docs/prototypes/home/app/freeze.spec.ts`.
+Found on `vibe/part2-coach-road`, 2026-12-28, with steps 0 to 7 and 4 built in — re-run this search
+after steps 8 and 9 land, before landing this branch:
+
+- Removed: the dead Tiles leftovers `TodayTile.svelte`, `EffortScene.svelte` and `EffortPicks.svelte`
+  in `workouts/ui/library/` (nothing imports them since step 1 rebuilt Home and step 2 rebuilt the
+  Library's effort buttons).
+- Still used, so kept: `Shapes.svelte` and `shapes.ts` (ai-chat, the climbs map, the Time machine,
+  `PlanSetup`), `WORLDS`/`worlds.ts` (the Time machine's `places.ts`, `art/time.js`), `scenes.ts`
+  (`TimeAndEffort.svelte` still reads its colors) and the `--poster-*` tokens (Athlete, the Time
+  machine's badges, `places.test.ts`). The Color section of `docs/DESIGN.md` therefore keeps its
+  `--poster-*` wording for now; reword it when the tokens go.
+- Done: the tiles exception is out of `docs/DESIGN.md` (Home has been one landscape since step 1),
+  the `CoachIcon.svelte` comment is corrected, and the welcome screenshots are re-shot from the
+  built app (`checks/welcome/shoot-welcome.spec.ts`).
 
 ## For every step
 

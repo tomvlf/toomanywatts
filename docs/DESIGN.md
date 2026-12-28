@@ -75,8 +75,6 @@ type, shapes, color and movement below, and the seven rules.
   changes its grid is a child of the root.
 - Side padding is 1.25 rem on phones and 1.5 to 2 rem on wide. Space separates things first, a hairline
   (`--color-border`) second, a box last. No cards in cards, no grid of equal tiles.
-  **Home is the one exception to tiles**: each of its tiles is another page's own picture with that page's
-  own data, and leads there. They differ in size, today's is by far the largest and holds the one button.
 
 ### Type
 
@@ -268,7 +266,7 @@ than a row of figures. The table is not an extra: it is the accessible alternati
 
 **Don't**
 
-- Open with a stats strip, a dashboard of tiles (Home apart, see Layout) or two charts of equal weight.
+- Open with a stats strip, a dashboard of tiles or two charts of equal weight.
 - Offer a picture or chart with no list or table behind it, or one that holds different data.
 - Push the answer or the button below the first screen.
 - Draw more than four or five lines on one chart. Split it or let the user pick series.
