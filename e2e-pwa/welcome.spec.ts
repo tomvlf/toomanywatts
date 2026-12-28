@@ -89,3 +89,19 @@ test('the welcome page counts what the app holds', async ({ page, request }) => 
 		`Many running workouts: there are ${different('run')}`
 	);
 });
+
+test('offline, the installed app answers /welcome, never a network error', async ({
+	page,
+	context
+}) => {
+	// The welcome page marks itself seen, so the app opens from it and installs the worker.
+	await page.goto('/welcome');
+	await page.getByRole('link', { name: 'Open the app' }).first().click();
+	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+	await context.setOffline(true);
+	// A network error would fail the goto itself; the worker answers with the app shell instead.
+	await page.goto('/welcome');
+	await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+	await expect(page.getByText('You appear to be offline')).toBeVisible();
+});
