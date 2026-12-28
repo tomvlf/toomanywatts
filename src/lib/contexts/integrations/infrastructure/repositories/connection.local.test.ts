@@ -280,4 +280,10 @@ describe('localPlanSyncStore', () => {
 		expect(storage.items.has(PLAN_SYNC_KEY)).toBe(false);
 		expect(store.read()).toEqual(ok(null));
 	});
+
+	it('reports unavailable browser storage when constructed without one', async () => {
+		const { localPlanSyncStore } = await import('./connection.local');
+		// Node has no localStorage global, so the default browser storage is absent.
+		expect(localPlanSyncStore().read().ok).toBe(false);
+	});
 });

@@ -40,10 +40,12 @@ function parseErg(contents: string): { minutes: number; watts: number }[] {
 		});
 }
 
-/** Unwraps a successful file outcome, or fails the test. */
-function fileOf(result: ReturnType<typeof encodeWorkoutFile>): { filename: string; contents: string } {
-	if (!result.ok || !('filename' in result.value)) throw Error('expected an encoded file');
-	return result.value;
+/** Returns the encoded file, or fails the test when the outcome is a skip. */
+function fileOf(
+	outcome: ReturnType<typeof encodeWorkoutFile>
+): { filename: string; contents: string } {
+	if (!('filename' in outcome)) throw Error('expected an encoded file');
+	return outcome;
 }
 
 describe('encodeWorkoutFile .zwo', () => {
@@ -127,19 +129,16 @@ describe('encodeWorkoutFile .erg', () => {
 describe('encodeWorkoutFile skips', () => {
 	it('skips a run, and any other non-ride sport', () => {
 		expect(encodeWorkoutFile({ ...ride(percents()), sport: 'run' })).toEqual({
-			ok: true,
-			value: { skip: 'Sport "run" has no workout-file encoder in v1.' }
+			skip: 'Sport "run" has no workout-file encoder in v1.'
 		});
 		expect(encodeWorkoutFile({ ...ride(percents()), sport: 'swim' })).toEqual({
-			ok: true,
-			value: { skip: 'Sport "swim" has no workout-file encoder in v1.' }
+			skip: 'Sport "swim" has no workout-file encoder in v1.'
 		});
 	});
 
 	it('skips a workout without a usable single-line name', () => {
 		const reason = {
-			ok: true,
-			value: { skip: 'The workout has no usable single-line name, and a name is never fabricated.' }
+			skip: 'The workout has no usable single-line name, and a name is never fabricated.'
 		};
 		expect(encodeWorkoutFile(ride(percents(), '  '))).toEqual(reason);
 		expect(encodeWorkoutFile(ride(percents(), 'two\nlines'))).toEqual(reason);
@@ -147,15 +146,13 @@ describe('encodeWorkoutFile skips', () => {
 
 	it('skips a workout without steps', () => {
 		expect(encodeWorkoutFile(ride([]))).toEqual({
-			ok: true,
-			value: { skip: 'The workout has no steps, so there is nothing to encode.' }
+			skip: 'The workout has no steps, so there is nothing to encode.'
 		});
 	});
 
 	it('skips pace and heart-rate targets', () => {
 		const reason = {
-			ok: true,
-			value: { skip: 'Pace and heart-rate step targets have no workout-file encoder in v1.' }
+			skip: 'Pace and heart-rate step targets have no workout-file encoder in v1.'
 		};
 		expect(encodeWorkoutFile(ride([{ minutes: 5, kind: 'pace', min: 240, max: 300 }]))).toEqual(
 			reason
@@ -174,37 +171,24 @@ describe('encodeWorkoutFile skips', () => {
 				])
 			)
 		).toEqual({
-			ok: true,
-			value: { skip: 'Steps mixing percent and absolute watts have no workout-file encoder in v1.' }
+			skip: 'Steps mixing percent and absolute watts have no workout-file encoder in v1.'
 		});
 	});
 
 	it('skips steps the file format cannot represent, naming the step', () => {
 		expect(encodeWorkoutFile(ride([{ minutes: 5, kind: 'percent', percent: 0 }]))).toEqual({
-			ok: true,
-			value: {
-				skip: 'Step 1 cannot be written to a .zwo file: its duration or percent is not representable.'
-			}
+			skip: 'Step 1 cannot be written to a .zwo file: its duration or percent is not representable.'
 		});
 		expect(encodeWorkoutFile(ride([{ minutes: 0, kind: 'percent', percent: 80 }]))).toEqual({
-			ok: true,
-			value: {
-				skip: 'Step 1 cannot be written to a .zwo file: its duration or percent is not representable.'
-			}
+			skip: 'Step 1 cannot be written to a .zwo file: its duration or percent is not representable.'
 		});
 		expect(encodeWorkoutFile(ride([{ minutes: 5, kind: 'power', watts: -10 }]))).toEqual({
-			ok: true,
-			value: {
-				skip: 'Step 1 cannot be written to an .erg file: its duration or watts is not representable.'
-			}
+			skip: 'Step 1 cannot be written to an .erg file: its duration or watts is not representable.'
 		});
 		expect(
 			encodeWorkoutFile(ride([{ minutes: Number.NaN, kind: 'power', watts: 200 }]))
 		).toEqual({
-			ok: true,
-			value: {
-				skip: 'Step 1 cannot be written to an .erg file: its duration or watts is not representable.'
-			}
+			skip: 'Step 1 cannot be written to an .erg file: its duration or watts is not representable.'
 		});
 	});
 });

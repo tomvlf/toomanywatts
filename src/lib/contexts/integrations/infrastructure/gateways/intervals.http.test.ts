@@ -21,6 +21,24 @@ function setup(response: Response | Error, online = true) {
 	return { gateway: intervalsGateway({ fetch, online: () => online }), fetch };
 }
 
+describe('request header handling', () => {
+	it('accepts Headers instances and header arrays, keeping the credential authoritative', async () => {
+		const { fetch } = setup(reply(200, {}));
+		const deps = { fetch, online: () => true };
+		await request(deps, apiKey('k'), '/athlete/i9/events', {
+			headers: new Headers({ 'X-Custom': 'one', Authorization: 'Bearer forged' })
+		});
+		await request(deps, apiKey('k'), '/athlete/i9/events', { headers: [['X-Custom', 'two']] });
+		const first = fetch.mock.calls[0][1].headers as Record<string, string>;
+		const second = fetch.mock.calls[1][1].headers as Record<string, string>;
+		expect(first['x-custom']).toBe('one'); // Headers instances normalize names to lowercase
+		expect(second['X-Custom']).toBe('two');
+		// A caller-supplied Authorization header never replaces the credential.
+		expect(first.Authorization).toBe(`Basic ${btoa('API_KEY:k')}`);
+		expect(second.Authorization).toBe(`Basic ${btoa('API_KEY:k')}`);
+	});
+});
+
 describe('intervalsGateway', () => {
 	it('asks for the key owner with Basic auth, no cookies and no redirects', async () => {
 		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));

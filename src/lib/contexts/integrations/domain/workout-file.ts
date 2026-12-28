@@ -53,36 +53,36 @@ type PowerStep = Extract<ExportStep, { kind: 'power' }>;
  * Encode one workout into the file attached to its Intervals.icu event. A ride workout whose steps
  * are all percentages becomes a .zwo Zwift file; all absolute watts becomes an .erg text file.
  * Everything else — another sport, a missing name, pace or heart-rate targets, mixed kinds, no
- * steps, values the format cannot represent — is a normal outcome `ok({skip: reason})`, so the
+ * steps, values the format cannot represent — is a normal outcome `{skip: reason}`, so the
  * event can still be pushed without a file. No FTP lookup happens here: percents stay percents
  * and watts stay watts.
  */
 export function encodeWorkoutFile(
 	workout: WorkoutExportDto
-): Result<{ filename: string; contents: string } | { skip: string }> {
+): { filename: string; contents: string } | { skip: string } {
 	if (workout.sport !== 'ride')
-		return ok({ skip: `Sport "${workout.sport}" has no workout-file encoder in v1.` });
+		return { skip: `Sport "${workout.sport}" has no workout-file encoder in v1.` };
 	if (!workout.name.trim() || /[\r\n]/.test(workout.name))
-		return ok({
+		return {
 			skip: 'The workout has no usable single-line name, and a name is never fabricated.'
-		});
+		};
 	if (!workout.steps.length)
-		return ok({ skip: 'The workout has no steps, so there is nothing to encode.' });
+		return { skip: 'The workout has no steps, so there is nothing to encode.' };
 	const kinds = new Set(workout.steps.map((step) => step.kind));
 	if (kinds.has('pace') || kinds.has('hr'))
-		return ok({ skip: 'Pace and heart-rate step targets have no workout-file encoder in v1.' });
+		return { skip: 'Pace and heart-rate step targets have no workout-file encoder in v1.' };
 	if (kinds.size !== 1)
-		return ok({
+		return {
 			skip: 'Steps mixing percent and absolute watts have no workout-file encoder in v1.'
-		});
+		};
 	const zwo = kinds.has('percent');
 	const encoded = zwo ? encodeZwo(workout) : encodeErg(workout);
 	// An unencodable step is a skip carrying the encoder's reason, never an exception or a fake file.
-	if (!encoded.ok) return ok({ skip: encoded.error });
-	return ok({
+	if (!encoded.ok) return { skip: encoded.error };
+	return {
 		filename: `${fileBase(workout.name)}.${zwo ? 'zwo' : 'erg'}`,
 		contents: encoded.value
-	});
+	};
 }
 
 /**
