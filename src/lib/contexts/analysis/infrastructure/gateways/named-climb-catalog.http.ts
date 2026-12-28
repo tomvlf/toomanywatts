@@ -89,7 +89,11 @@ export function httpNamedClimbCatalog(
 			pack = remember(
 				(async () => {
 					try {
-						const response = await fetchFile(`${base}${file}`);
+						let response = await fetchFile(`${base}${file}`);
+						// The Android build packs .json.gz assets decompressed under the .json name
+						// (AGP mergeAssets); readJson accepts both encodings.
+						if (response.status === 404 && file.endsWith('.json.gz'))
+							response = await fetchFile(`${base}${file.replace(/\.json\.gz$/, '.json')}`);
 						if (!response.ok)
 							return err(`Named-climb catalog pack returned HTTP ${response.status}.`);
 						const parsed = parseNamedClimbPack(await readJson(response));

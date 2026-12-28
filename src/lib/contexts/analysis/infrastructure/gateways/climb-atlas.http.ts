@@ -42,7 +42,11 @@ export function httpClimbAtlas(
 
 	/** Fetches one file; an error page counts as a failure. */
 	async function get(url: string): Promise<Response> {
-		const response = await fetchFile(url);
+		let response = await fetchFile(url);
+		// The Android build packs .json.gz assets decompressed under the .json name (AGP
+		// mergeAssets); the worker's unpack accepts plain JSON as well as gzip.
+		if (response.status === 404 && url.endsWith('.json.gz'))
+			response = await fetchFile(url.replace(/\.json\.gz$/, '.json'));
 		if (!response.ok) throw Error(`HTTP ${response.status}`);
 		return response;
 	}

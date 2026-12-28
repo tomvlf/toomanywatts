@@ -45,7 +45,11 @@ export function httpWorkoutLibrary(
 	/** Fetches one file of the library. */
 	async function load(file: string): Promise<Result<unknown>> {
 		try {
-			const response = await fetchFile(`${base}${file}`);
+			let response = await fetchFile(`${base}${file}`);
+			// The Android build packs .json.gz assets decompressed under the .json name (AGP
+			// mergeAssets), so a missing gzipped file is retried under the plain JSON name.
+			if (response.status === 404 && file.endsWith('.json.gz'))
+				response = await fetchFile(`${base}${file.replace(/\.json\.gz$/, '.json')}`);
 			if (!response.ok) return err(`Workout library returned HTTP ${response.status}.`);
 			return ok(await readJson(response));
 		} catch (error) {

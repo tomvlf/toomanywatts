@@ -50,6 +50,15 @@ Bump `versionCode` / `versionName` in `android/app/build.gradle` (`defaultConfig
 toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;android-37.2` +
 `build-tools;37.0.0` — use the same versions for release builds.
 
+**Why the APK holds plain `.json` instead of `.json.gz`:** AGP's `mergeAssets` packs the
+`.json.gz` files from `android/app/src/main/assets/public/` decompressed, under the `.json`
+name (verified with AGP 9.4.1: the merged assets and the APK contain `workouts/index.json`
+and `climbs/*.json`, never the `.gz`). The web gateways therefore fetch each
+`*.json.gz` file first and, on HTTP 404, retry the same path with the `.json` name
+(`workout-library.http.ts`, `named-climb-catalog.http.ts`, `climb-atlas.http.ts`); every
+reader already accepts plain JSON as well as gzip. The browser target keeps using the
+`.json.gz` files from the service-worker precache unchanged.
+
 ## Play Store (owner account)
 
 1. Create the app in Play Console with the upload key; start on the **internal testing track**.

@@ -40,6 +40,23 @@ it('reads the file the manifest names once, and hands its bytes to the worker', 
 	expect(fetchFile).toHaveBeenLastCalledWith('/climbs/ground-0123abcd.json.gz');
 });
 
+it('retries the plain .json file name when the Android build packed it decompressed', async () => {
+	const { posted, spawn } = answering(ok([]));
+	const fetchFile = vi.fn(async (url: string) => {
+		if (url.endsWith('manifest.json')) return Response.json(manifest);
+		if (url.endsWith('.json')) return new Response('plain');
+		return new Response('', { status: 404 });
+	});
+	const atlas = httpClimbAtlas(fetchFile, spawn);
+	expect(await atlas.climbs()).toEqual(ok([]));
+	expect(fetchFile.mock.calls.map(([url]) => url)).toEqual([
+		'/climbs/manifest.json',
+		'/climbs/map-0123abcd.json.gz',
+		'/climbs/map-0123abcd.json'
+	]);
+	expect(posted).toMatchObject([{ kind: 'climbs' }]);
+});
+
 it('refuses an older manifest or another address, and tries again after a failure', async () => {
 	const { spawn } = answering(ok([]));
 	let answer: () => Response = () => Response.json({ packs: [] });
