@@ -136,7 +136,6 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	{#if readable}
 		<div class="page">
 			<TimeAndEffort
-				sport={choice.sport}
 				bind:feel={choice.feel}
 				bind:minutes={choice.minutes}
 				{counts}

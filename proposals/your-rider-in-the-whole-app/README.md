@@ -2,7 +2,7 @@
 
 Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
 
-**Status 2026-12-28: steps 0 and 1 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
+**Status 2026-12-28: steps 0 to 2 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
 
 ## Continue here
 
@@ -10,7 +10,7 @@ Every drawing in the app becomes as rich as the prototype "Your rider". Home get
 | ---- | -------------------------------- | -------------------------------------------------------------- |
 | 0    | Kit into the app                 | **Done**, committed with step 1                                |
 | 1    | Home                             | **Done**: built in, all specs green; looked at 390×844, 360×640 and 1392×850, today and another day |
-| 2    | Library                          | Drawing ready, wiring described below                          |
+| 2    | Library                          | **Done**: new scene, rider and buttons in `TimeAndEffort.svelte`; looked at phone and desktop, medium and hard |
 | 3    | Goal tiles                       | Drawing ready, wiring described below                          |
 | 4    | Opened goal and the Coach road   | **Drawings still to make** (part 2)                            |
 | 5    | Time machine                     | Drawing ready, wiring described below                          |
