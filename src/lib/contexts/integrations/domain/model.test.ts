@@ -35,3 +35,24 @@ describe('API keys', () => {
 		expect(parseApiKey('x'.repeat(201)).ok).toBe(false);
 	});
 });
+
+describe('credentials', () => {
+	it('hints the secret part of either kind without revealing it', async () => {
+		const { credentialHint, credentialSecret } = await import('./model');
+		const apiKey = { kind: 'apiKey', key: 'secret-abcd' } as const;
+		const oauth = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
+		expect(credentialSecret(apiKey)).toBe('secret-abcd');
+		expect(credentialSecret(oauth)).toBe('test-token-never-real');
+		expect(credentialHint(apiKey)).toBe('abcd');
+		expect(credentialHint(oauth)).toBe('real');
+	});
+
+	it('points the OAuth endpoints at the one Intervals.icu origin and the app itself', async () => {
+		const { INTERVALS_AUTHORIZE_URL, OAUTH_CALLBACK_PATH, OAUTH_EXCHANGE_PATH, OAUTH_CONFIG_PATH, INTERVALS_ORIGIN } =
+			await import('./model');
+		expect(new URL(INTERVALS_AUTHORIZE_URL).origin).toBe(INTERVALS_ORIGIN);
+		expect(OAUTH_CALLBACK_PATH.startsWith('/')).toBe(true);
+		expect(OAUTH_EXCHANGE_PATH.startsWith('/api/')).toBe(true);
+		expect(OAUTH_CONFIG_PATH.startsWith('/api/')).toBe(true);
+	});
+});

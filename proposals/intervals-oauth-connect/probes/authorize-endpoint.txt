@@ -1,0 +1,20 @@
+Probe: intervals.icu OAuth authorize endpoint behavior
+target: https://intervals.icu/oauth/authorize
+query (all values fake): response_type=code&client_id=probe-fake-client-id&redirect_uri=https%3A%2F%2Fprobe.invalid%2Fsettings%2Fintervals%2Fcallback&scope=ACTIVITY%3AREAD+ACTIVITY%3AWRITE+WELLNESS%3AREAD+CALENDAR%3AREAD+SETTINGS%3AREAD&state=probe-fake-state&code_challenge=lHFrGgoLrojzbSOpm-xiGdlQKM9Yj3IYfRZKbSFCyWc&code_challenge_method=S256
+fake S256 challenge shape: 43 chars, base64url no padding
+time: 2026-12-28T07:17:35.923Z
+
+=== GET authorize (fake client_id, redirect not followed) ===
+status: 200 
+header names: cf-cache-status, cf-ray, content-encoding, content-type, date, last-modified, nel, report-to, server, vary, via, x-robots-tag
+location: (none)
+content-type: text/html
+body shape: non-JSON body (HTML or text), 4836 chars; /login|signin|error/i test: no match (body not recorded)
+
+=== notes ===
+- A fake client_id is expected to be rejected; the interesting shapes are the status code, whether it redirects to a login page, and the error body shape. The exact accepted scope format is confirmed separately in phase 0 step 3 (owner, with a real registered app).
+
+=== supplementary check (curl, same fake request) ===
+HTML <title>: "Intervals.icu" (generic — the page is JS-rendered; a fake client_id
+produces no server-side redirect and no server-rendered error text. The real
+rejection/consent behavior can only be confirmed with a registered app, phase 0 step 3.)

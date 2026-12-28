@@ -6,7 +6,7 @@
  */
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import type { StoredConnection, UploadRecord } from '../../domain/model';
+import { credentialHint, type StoredConnection, type StoredCredential, type UploadRecord } from '../../domain/model';
 import { isDay, type ImportState } from '../../domain/history';
 import type {
 	ConnectionStore,
@@ -82,17 +82,36 @@ function writeJson(storage: () => Storage | undefined, key: string, value: unkno
 	}
 }
 
-/** Check the saved key and account; null when something is missing. */
+/**
+ * Check one stored credential. Entries saved before the credential union carry a bare
+ * `key` field; they read as API-key connections so an app update never loses a link.
+ */
+function parseCredential(row: Record<string, unknown>): StoredCredential | null {
+	const raw = row.credential;
+	if (raw && typeof raw === 'object') {
+		const credential = raw as Record<string, unknown>;
+		if (credential.kind === 'apiKey' && text(credential.key))
+			return { kind: 'apiKey', key: credential.key };
+		if (credential.kind === 'oauth' && text(credential.accessToken))
+			return { kind: 'oauth', accessToken: credential.accessToken };
+		return null;
+	}
+	return text(row.key) ? { kind: 'apiKey', key: row.key } : null;
+}
+
+/** Check the saved credential and account; null when something is missing. */
 function parseConnection(raw: unknown): StoredConnection | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;
-	if (!text(row.key) || !text(row.athleteId) || !time(row.connectedAt)) return null;
+	if (!text(row.athleteId) || !time(row.connectedAt)) return null;
+	const credential = parseCredential(row);
+	if (!credential) return null;
 	return {
-		key: row.key,
 		athleteId: row.athleteId,
 		athleteName: text(row.athleteName) ? row.athleteName : null,
 		connectedAt: row.connectedAt,
-		keyHint: text(row.keyHint) ? row.keyHint : row.key.slice(-4)
+		keyHint: text(row.keyHint) ? row.keyHint : credentialHint(credential),
+		credential
 	};
 }
 

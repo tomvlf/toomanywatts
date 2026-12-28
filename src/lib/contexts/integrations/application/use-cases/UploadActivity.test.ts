@@ -19,7 +19,7 @@ const connection = {
 	athleteName: null,
 	connectedAt: 0,
 	keyHint: 'abcd',
-	key: 'k-abcd'
+	credential: { kind: 'apiKey', key: 'k-abcd' } as const
 };
 const ride: UploadSource = {
 	id: 'ride-1',

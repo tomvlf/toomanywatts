@@ -4,7 +4,7 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { memoryConnectionStore, memoryImportState } from '../../domain/ports';
 import { readImportStatus } from './history';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
 const state = { athleteId: 'i1', from: '2026-01-01', next: '2026-02-01', seen: [] };
 
 it('reports the connected athlete’s import only', () => {
