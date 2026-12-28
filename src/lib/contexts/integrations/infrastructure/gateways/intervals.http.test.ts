@@ -7,9 +7,8 @@ const connection = {
 	athleteName: null,
 	connectedAt: 0,
 	keyHint: 'abcd',
-	credential: { kind: 'apiKey', key: 'k' } as const
+	key: 'k'
 };
-const apiKey = (key: string) => ({ kind: 'apiKey', key }) as const;
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
 	new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
 
@@ -24,7 +23,7 @@ function setup(response: Response | Error, online = true) {
 describe('intervalsGateway', () => {
 	it('asks for the key owner with Basic auth, no cookies and no redirects', async () => {
 		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
-		expect(await gateway.athlete(apiKey('secret'))).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
+		expect(await gateway.athlete('secret')).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('https://intervals.icu/api/v1/athlete/0');
 		expect(url).not.toContain('secret');
@@ -34,31 +33,6 @@ describe('intervalsGateway', () => {
 			redirect: 'error',
 			cache: 'no-store'
 		});
-	});
-
-	it('uses Bearer auth for an OAuth access token', async () => {
-		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
-		const credential = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
-		expect(await gateway.athlete(credential)).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
-		const [url, init] = fetch.mock.calls[0];
-		expect(url).not.toContain('test-token-never-real');
-		expect(init).toMatchObject({
-			headers: { Authorization: 'Bearer test-token-never-real' }
-		});
-	});
-
-	it('revokes an OAuth token with DELETE and never for an API key', async () => {
-		const oauth = { ...connection, credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const };
-		const { gateway, fetch } = setup(reply(200, {}));
-		expect(await gateway.revoke(oauth)).toEqual({ ok: true, value: undefined });
-		const [url, init] = fetch.mock.calls[0];
-		expect(url).toBe('https://intervals.icu/api/v1/disconnect-app');
-		expect(init.method).toBe('DELETE');
-		expect(init).toMatchObject({ headers: { Authorization: 'Bearer test-token-never-real' } });
-		const keyOnly = setup(reply(200, {}));
-		expect(await keyOnly.gateway.revoke(connection)).toEqual({ ok: true, value: undefined });
-		expect(keyOnly.fetch).not.toHaveBeenCalled();
-		expect((await setup(reply(401, {})).gateway.revoke(oauth)).ok).toBe(false);
 	});
 
 	it('uploads one file with its name and external ID', async () => {
@@ -86,8 +60,8 @@ describe('intervalsGateway', () => {
 	it('reports a failed or unreadable upload', async () => {
 		expect((await setup(reply(500, {})).gateway.upload(connection, fileOf())).ok).toBe(false);
 		expect((await setup(reply(200, 'x')).gateway.upload(connection, fileOf())).ok).toBe(false);
-		expect((await setup(reply(200, 'x')).gateway.athlete(apiKey('k'))).ok).toBe(false);
-		expect((await setup(reply(401, {})).gateway.athlete(apiKey('k'))).ok).toBe(false);
+		expect((await setup(reply(200, 'x')).gateway.athlete('k')).ok).toBe(false);
+		expect((await setup(reply(401, {})).gateway.athlete('k')).ok).toBe(false);
 	});
 });
 
@@ -98,7 +72,7 @@ describe('request', () => {
 
 	it('sends nothing offline', async () => {
 		const fetch = vi.fn();
-		expect(await request(deps(fetch, false), apiKey('k'), '/athlete/0')).toEqual({
+		expect(await request(deps(fetch, false), 'k', '/athlete/0')).toEqual({
 			ok: false,
 			error: 'Intervals.icu is unavailable offline.'
 		});
@@ -107,14 +81,14 @@ describe('request', () => {
 
 	it('never leaves the Intervals.icu origin, whatever the path', async () => {
 		const fetch = vi.fn(async (_url: string) => reply(200, {}));
-		await request({ fetch, online: () => true }, apiKey('k'), '@evil.example/');
+		await request({ fetch, online: () => true }, 'k', '@evil.example/');
 		expect(new URL(fetch.mock.calls[0][0]).origin).toBe('https://intervals.icu');
 	});
 
 	it('names network failures and timeouts', async () => {
 		const down = await request(
 			deps(() => Promise.reject(new TypeError('fetch'))),
-			apiKey('k'),
+			'k',
 			'/x'
 		);
 		expect(down).toEqual({
@@ -123,7 +97,7 @@ describe('request', () => {
 		});
 		const slow = await request(
 			deps(() => Promise.reject(new DOMException('slow', 'TimeoutError'))),
-			apiKey('k'),
+			'k',
 			'/x'
 		);
 		expect(!slow.ok && slow.error).toMatch(/did not answer in time/);
@@ -153,7 +127,7 @@ it('uses the browser fetch and connectivity by default', async () => {
 	const fetch = vi.fn(async () => reply(200, { id: 'i1' }));
 	vi.stubGlobal('fetch', fetch);
 	try {
-		expect((await intervalsGateway().athlete(apiKey('k'))).ok).toBe(true);
+		expect((await intervalsGateway().athlete('k')).ok).toBe(true);
 		expect(fetch).toHaveBeenCalledOnce();
 	} finally {
 		vi.unstubAllGlobals();
@@ -213,8 +187,17 @@ describe('calendar and threshold requests', () => {
 			oldest: '2026-12-10',
 			newest: '2027-02-11',
 			category: 'WORKOUT',
-			fields: 'id,start_date_local,name,type,moving_time,icu_training_load'
+			fields: 'id,start_date_local,name,type,moving_time,icu_training_load,external_id,description'
 		});
+	});
+
+	it('reads the NOTE category for plan manifests', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		expect(
+			await gateway.plannedWorkouts(connection, '2026-12-10', '2027-02-11', 'NOTE')
+		).toEqual({ ok: true, value: [] });
+		const url = new URL(fetch.mock.calls[0][0]);
+		expect(url.searchParams.get('category')).toBe('NOTE');
 	});
 
 	it('reads sport settings and wellness', async () => {
@@ -265,4 +248,93 @@ it.each([
 ])('says whether HTTP %i concerns one activity', async (status, scope) => {
 	const file = await setup(reply(status, {})).gateway.fitFile(connection, 'a');
 	expect(file.ok ? null : file.scope).toBe(scope);
+});
+
+describe('calendar event writes', () => {
+	const draft = {
+		externalId: 'toomanywatts:plan:p1:session:s1',
+		day: '2026-12-20',
+		name: 'VO2 5x4',
+		type: 'Ride',
+		movingSeconds: 3600,
+		load: 82,
+		description: 'Synced from TMW; edits here are overwritten on the next sync.',
+		filename: 'vo2.zwo',
+		fileContents: '<workout_file/>'
+	};
+
+	it('upserts the events in one bulk request with the API field names', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		expect(await gateway.upsertEvents(connection, [draft])).toEqual({ ok: true, value: undefined });
+		const [url, init] = fetch.mock.calls[0];
+		const sent = new URL(url);
+		expect(sent.pathname).toBe('/api/v1/athlete/i9/events/bulk');
+		expect(sent.searchParams.get('upsert')).toBe('true');
+		expect(init.method).toBe('POST');
+		expect(init.headers).toMatchObject({
+			'Content-Type': 'application/json',
+			Authorization: `Basic ${btoa('API_KEY:k')}`
+		});
+		expect(JSON.parse(init.body as string)).toEqual([
+			{
+				category: 'WORKOUT',
+				external_id: 'toomanywatts:plan:p1:session:s1',
+				start_date_local: '2026-12-20T00:00:00',
+				name: 'VO2 5x4',
+				type: 'Ride',
+				moving_time: 3600,
+				icu_training_load: 82,
+				description: draft.description,
+				filename: 'vo2.zwo',
+				file_contents: '<workout_file/>'
+			}
+		]);
+	});
+
+	it('omits null fields and sends nothing for an empty list', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		const bare = { ...draft, type: null, movingSeconds: null, load: null };
+		expect(await gateway.upsertEvents(connection, [bare])).toEqual({ ok: true, value: undefined });
+		const body = JSON.parse(fetch.mock.calls[0][1].body as string);
+		expect(body[0]).not.toHaveProperty('type');
+		expect(body[0]).not.toHaveProperty('moving_time');
+		expect(body[0]).not.toHaveProperty('icu_training_load');
+		const empty = setup(reply(200, []));
+		expect(await empty.gateway.upsertEvents(connection, [])).toEqual({ ok: true, value: undefined });
+		expect(empty.fetch).not.toHaveBeenCalled();
+	});
+
+	it('maps a NOTE manifest draft with its category and without null fields', async () => {
+		const { gateway, fetch } = setup(reply(200, []));
+		const manifest = {
+			externalId: 'toomanywatts:plan:p1:manifest',
+			category: 'NOTE' as const,
+			day: '2026-12-17',
+			name: 'TMW plan data',
+			type: null,
+			movingSeconds: null,
+			load: null,
+			description: '{"v":1}'
+		};
+		expect(await gateway.upsertEvents(connection, [manifest])).toEqual({ ok: true, value: undefined });
+		expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toEqual([
+			{
+				category: 'NOTE',
+				external_id: 'toomanywatts:plan:p1:manifest',
+				start_date_local: '2026-12-17T00:00:00',
+				name: 'TMW plan data',
+				description: '{"v":1}'
+			}
+		]);
+	});
+
+	it('reports a failed upsert and deletes one event by its id', async () => {
+		expect((await setup(reply(500, {})).gateway.upsertEvents(connection, [draft])).ok).toBe(false);
+		const { gateway, fetch } = setup(reply(200, {}));
+		expect(await gateway.deleteEvent(connection, 'e 1')).toEqual({ ok: true, value: undefined });
+		const [url, init] = fetch.mock.calls[0];
+		expect(new URL(url).pathname).toBe('/api/v1/athlete/i9/events/e%201');
+		expect(init.method).toBe('DELETE');
+		expect((await setup(reply(404, {})).gateway.deleteEvent(connection, 'e')).ok).toBe(false);
+	});
 });
