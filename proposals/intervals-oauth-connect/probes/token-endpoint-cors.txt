@@ -1,0 +1,30 @@
+Probe: intervals.icu OAuth token endpoint CORS behavior
+target: https://intervals.icu/api/oauth/token
+simulated browser origin: https://probe.invalid (fake)
+time: 2026-12-28T07:17:26.382Z
+
+=== OPTIONS preflight (browser CORS check) ===
+status: 200 
+access-control-* headers: (none)
+content-type: (none)
+all header names: cf-cache-status, cf-ray, content-length, date, nel, report-to, server, via
+body shape: non-JSON body, 0 chars (not recorded)
+
+=== POST with fake code + Origin header ===
+status: 422 
+access-control-* headers: [ 'access-control-allow-origin' ]
+  access-control-allow-origin: https://probe.invalid
+content-type: application/json;charset=utf-8
+all header names: access-control-allow-origin, cf-cache-status, cf-ray, content-length, content-type, date, nel, report-to, server, via
+body shape: JSON object, top-level keys: status, error; error code: Failed to convert value of type 'java.lang.String' to required type 'int'; nested exception is java.lang.NumberFormatException: For input string: "probe-fake-client-id"
+
+=== POST with fake code, no Origin header (server-to-server shape) ===
+status: 422 
+access-control-* headers: [ 'access-control-allow-origin' ]
+  access-control-allow-origin: *
+content-type: application/json;charset=utf-8
+all header names: access-control-allow-origin, cf-cache-status, cf-ray, content-length, content-type, date, nel, report-to, server, via
+body shape: JSON object, top-level keys: status, error; error code: Failed to convert value of type 'java.lang.String' to required type 'int'; nested exception is java.lang.NumberFormatException: For input string: "probe-fake-client-id"
+
+=== verdict ===
+If the OPTIONS/POST responses above show no access-control-allow-origin header, a browser SPA cannot call this endpoint cross-origin: the same-origin exchange route (option C) is required. Recorded per phase 0 of IMPLEMENTATION.md.
