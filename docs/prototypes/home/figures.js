@@ -89,6 +89,50 @@ globalThis.F = (() => {
 		}
 	};
 
+	/* Others on the road, each in a kit and on a frame of their own. */
+	Object.assign(WHO, {
+		gold: {
+			...WHO.man,
+			kit: '#f2b02e',
+			kitLight: '#ffd06b',
+			kitDark: '#3a3140',
+			kitDeep: '#261f2b',
+			ink: '#261f2b',
+			red: '#2f7fd0',
+			redLight: '#74b3ee',
+			redDark: '#1f5c9c',
+			yellow: '#ffffff',
+			yellowDark: '#d8dfe6'
+		},
+		rose: {
+			...WHO.woman,
+			kit: '#e8568a',
+			kitLight: '#ff8fb4',
+			kitDark: '#8d2456',
+			kitDeep: '#651640',
+			ink: '#3d0d28',
+			red: '#f7f3ea',
+			redLight: '#ffffff',
+			redDark: '#cfc6b4'
+		},
+		sky: {
+			...WHO.man,
+			skin: '#b98058',
+			skinLight: '#d09a72',
+			skinShade: '#a06a45',
+			skinDeep: '#7d4c2e',
+			kit: '#3f8fd6',
+			kitLight: '#7dbcf2',
+			kitDark: '#1c4f86',
+			kitDeep: '#123a66',
+			ink: '#0c2540',
+			red: '#3bb58a',
+			redLight: '#7ddcb9',
+			redDark: '#22805f',
+			hair: '#1f1713'
+		}
+	});
+
 	/* ---- the bike ---- */
 	const REAR = [0, 0];
 	const FRONT = [99, 0];
@@ -639,6 +683,32 @@ globalThis.F = (() => {
 					line(`M${p(-5.8, -3.4)}Q${p(-5.4, 0.4)} ${p(-3.6, 2.6)}`, c.white, 0.9))
 		);
 	};
+	/** A gloved fist round the low part of the bar, seen from the back of the hand. */
+	const onDrop = ([x, y], c, far) => {
+		const p = (a, b) => at([x + a, y + b]);
+		const skin = far ? c.skinShade : c.skin;
+		return (
+			// The fingers go round the bar from the front and end below it.
+			line(`M${p(3.4, -2)}Q${p(6.4, -0.4)} ${p(4.6, 2.6)}`, skin, 2.8) +
+			line(`M${p(1.8, -0.6)}Q${p(4.4, 1.2)} ${p(2.6, 3.8)}`, skin, 2.8) +
+			line(`M${p(-0.4, 0.2)}Q${p(2, 2)} ${p(0.2, 4.4)}`, skin, 2.7) +
+			(far
+				? ''
+				: line(
+						`M${p(3, -0.2)}Q${p(4.8, 1)} ${p(3.6, 3)}M${p(1, 0.8)}Q${p(2.8, 2)} ${p(1.4, 3.9)}`,
+						c.skinDeep,
+						0.5
+					)) +
+			fill(
+				`M${p(-5.6, -4.8)}C${p(-3, -6.2)} ${p(1.6, -5.8)} ${p(3.8, -3.6)}C${p(5.2, -2.2)} ${p(5, -0.4)} ${p(3.4, 0.4)}C${p(1.2, 1.6)} ${p(-1.4, 2.2)} ${p(-3.4, 1.2)}C${p(-5.4, 0.2)} ${p(-6.6, -3.6)} ${p(-5.6, -4.8)}z`,
+				far ? c.kitDeep : c.kitDark
+			) +
+			(far
+				? ''
+				: line(`M${p(-3, -4.4)}Q${p(0.4, -4.4)} ${p(2.8, -2.2)}`, c.kitLight, 0.9) +
+					line(`M${p(-5.2, -4.6)}Q${p(-5.2, -1.4)} ${p(-3.4, 1)}`, c.white, 0.9))
+		);
+	};
 	/** A hand that points along the arm: a fist, or open with spread fingers. */
 	const hand = (wrist, way, c, far, { open = false, glove = false } = {}) => {
 		const f = (x, y) => at(add(wrist, turn([x, y], way)));
@@ -908,6 +978,17 @@ globalThis.F = (() => {
 			round: 1.5,
 			pitch: 18
 		},
+		/** Low over the bar and out of the saddle: everything there is. */
+		sprint: {
+			hip: [44, -88],
+			lean: 15,
+			hand: [96.4, -40.6],
+			crank: 34,
+			look: 0,
+			round: 1.2,
+			pitch: 24,
+			low: true
+		},
 		/** Both arms up: done. */
 		won: { hip: [21, -73.5], lean: 75, crank: 88, look: -10, round: 0.1, pitch: 0, up: true },
 		/** Standing still with one foot on the ground. */
@@ -942,11 +1023,33 @@ globalThis.F = (() => {
 			farPitch
 		};
 	};
+	/** What holds the bike indoors: a heavy flywheel on legs, a block and a mat. */
+	const trainer = (c) =>
+		fill('M-46 30H142C144 30 145 34 143 34H-47C-49 34 -48 30 -46 30z', '#2a2f3a') +
+		line('M-44 31.300H140', '#5a6373', 0.8) +
+		fill('M84 26C85 22 90 21 99 21C108 21 113 22 114 26L116 30.500H82z', '#3a4250') +
+		line('M88 24.500C92 23 106 23 110 24.500', '#6c7789', 0.8) +
+		fill(
+			'M-34 30.500C-34 27.500 -31 26.500 -28 26L-8 21L4 6L12 21L28 26C31 26.500 34 27.500 34 30.500z',
+			'#3a4250'
+		) +
+		line('M-28 28.500L-6 23M28 28.500L10 23', '#6c7789', 1) +
+		dot([1, 5], 21, '#222833') +
+		ring([1, 5], 17.5, 2, '#4d5868') +
+		ring([1, 5], 11.5, 0.8, '#4d5868') +
+		fill(
+			'M-13 -5A17.500 17.500 0 0 1 3 -12.500L2 -7.500A12.500 12.500 0 0 0 -8.500 -2z',
+			'#8fa0b5',
+			'opacity=".5"'
+		) +
+		dot([1, 5], 6, c.kitDark) +
+		line('M-3.500 1.500L-1.500 7L1 3L3.500 7L5.500 1.500', c.white, 1.1) +
+		dot([22, 19], 1.4, '#6df0a0');
 	/** The rider on the bike. `water` fills the bottles, `number` pins one to the jersey, `night` gives clear lenses. */
 	const rider = (
 		pose = 'steady',
 		who = 'man',
-		{ water = 0.5, lamp = false, number = false, night = false } = {}
+		{ water = 0.5, lamp = false, number = false, night = false, indoor = false } = {}
 	) => {
 		const c = { ...WHO[who], night };
 		const j = joints(pose);
@@ -954,10 +1057,14 @@ globalThis.F = (() => {
 		const top = pose === 'easy' || pose === 'wait';
 		const reach = (target, far) => {
 			const from = add(j.shoulder, far ? [3.5, -0.5] : [0, 0]);
-			const wrist = add(target, top ? [-5.4, -3.6] : [-6.2, -2.2]);
+			const wrist = add(target, top ? [-5.4, -3.6] : j.low ? [-5, -2.6] : [-6.2, -2.2]);
 			return (
 				arm(from, wrist, c, far, { way: -1, watch: !far }) +
-				(top ? hand(wrist, 38, c, far, { glove: true }) : onHood(target, c, far))
+				(top
+					? hand(wrist, 38, c, far, { glove: true })
+					: j.low
+						? onDrop(target, c, far)
+						: onHood(target, c, far))
 			);
 		};
 		const raised = (wrist, far) =>
@@ -967,7 +1074,7 @@ globalThis.F = (() => {
 		const far = j.up
 			? raised(add(j.shoulder, [-26, -50]), true)
 			: reach(add(j.hand, [2.6, -1]), true);
-		return `<g>${b.behind}${leg(j.hip, j.farFoot, j.farPitch, c, true)}${b.wheels}${j.up ? '' : far}${b.body}${b.drive}${j.up ? far : ''}${neckOf(j.neck, j.skull, c)}${head(j.skull, j.look, c)}${b.near}${seat(j.hip, c)}${leg(j.hip, j.nearFoot, j.nearPitch, c, false)}${torso(j.hip, j.neck, c, { round: j.round, number })}${collar(j.neck, j.skull, c)}${near}</g>`;
+		return `<g>${b.behind}${leg(j.hip, j.farFoot, j.farPitch, c, true)}${indoor ? trainer(c) + wheel(FRONT, c, false) : b.wheels}${j.up ? '' : far}${b.body}${b.drive}${j.up ? far : ''}${neckOf(j.neck, j.skull, c)}${head(j.skull, j.look, c)}${b.near}${seat(j.hip, c)}${leg(j.hip, j.nearFoot, j.nearPitch, c, false)}${torso(j.hip, j.neck, c, { round: j.round, number })}${collar(j.neck, j.skull, c)}${near}</g>`;
 	};
 	/** The shadow of rider and bike on the road, from the same joints. */
 	const shadow = (pose) => {
@@ -989,7 +1096,10 @@ globalThis.F = (() => {
 		return `<g>${b.behind}${b.wheels}${b.body}${b.drive}${b.near}</g>`;
 	};
 	/** The runner, the same person, between two steps. */
-	const runner = (who = 'man', { up = false, night = false } = {}) => {
+	const runner = (
+		who = 'man',
+		{ up = false, night = false, trail = false, number = false } = {}
+	) => {
 		const c = { ...WHO[who], night };
 		const hip = [40, -58];
 		const neck = add(hip, turn([49, 0], -82));
@@ -1004,7 +1114,45 @@ globalThis.F = (() => {
 				arm(add(shoulder, [1.4, 0]), add(shoulder, [29, -48]), c, false, { way: -1, watch: true })
 			: arm(shoulder, [35, -62.5], c, false, { way: -1, watch: true, lit: -1 }) +
 				hand([35, -62.5], 40, c, false);
-		return `<g>${leg(hip, [-7, 5.4], 58, c, true, { run: true })}${farArm}${neckOf(neck, skull, c)}${head(skull, up ? -8 : 0, c, 'cap')}${seat(hip, c, true)}${leg(hip, [72, 0], -10, c, false, { run: true })}${torso(hip, neck, c, { round: 0, run: true })}${collar(neck, skull, c)}${nearArm}</g>`;
+		/* A vest with two soft bottles, and light poles. */
+		const pole = (from, to, far) =>
+			line(`M${at(from)}L${at(to)}`, far ? c.metalDark : c.metal, 1.1) +
+			line(`M${at(from)}L${at(mix(from, to, 0.1))}`, far ? c.carbonLight : c.carbon, 2.2) +
+			line(`M${at(mix(from, to, 0.93))}L${at(to)}`, c.red, 1.6);
+		const vest = trail
+			? fill(
+					'M42 -108C35 -107 30.500 -101 30.500 -91C30.500 -84 32 -78 34.500 -74.500C37 -73 40.500 -73.500 42 -75C40.500 -83 41 -98 44.500 -107z',
+					c.red
+				) +
+				line('M33 -101C31.800 -94 32.300 -84 34.700 -77', c.redLight, 1.2) +
+				line('M36.500 -104C35 -95 35 -84 37 -76', c.redDark, 0.9) +
+				fill(
+					'M44 -107.500C47.500 -103 51.500 -100 53.500 -94C54.500 -90 54 -86 52.500 -84L49 -85C50 -90 48.500 -95 44.500 -99C42.500 -101 41.500 -104 42 -107z',
+					c.red
+				) +
+				fill(
+					'M49.500 -96.500H54.500C55.200 -94 55.200 -88 54.500 -85.500H50C49.200 -88 49 -94 49.500 -96.500z',
+					'#f4fbff'
+				) +
+				fill(
+					'M49.300 -92H55C55 -89.500 54.800 -87 54.500 -85.500H50C49.400 -87.500 49.300 -89.500 49.300 -92z',
+					c.drink
+				) +
+				line('M50.500 -97.500H53.500', c.ink, 1.6) +
+				line('M36 -83C41 -81 48 -81.500 52.500 -84', c.redDark, 1.4)
+			: '';
+		const bib = number
+			? fill('M44.500 -88L57.500 -86L55.500 -72L43 -74z', c.white) +
+				line(
+					'M47.500 -83L48.500 -77M51 -82.500C54.500 -83 54 -79.500 51.500 -79C54.500 -78.500 53.500 -75 50 -76',
+					c.ink,
+					1.3
+				)
+			: '';
+		const poles = trail
+			? [pole([71, -90], [90, 22], true), pole([35, -63], [-22, 24], false)]
+			: ['', ''];
+		return `<g>${poles[0]}${leg(hip, [-7, 5.4], 58, c, true, { run: true })}${farArm}${neckOf(neck, skull, c)}${head(skull, up ? -8 : 0, c, 'cap')}${seat(hip, c, true)}${leg(hip, [72, 0], -10, c, false, { run: true })}${torso(hip, neck, c, { round: 0, run: true })}${collar(neck, skull, c)}${vest}${bib}${poles[1]}${nearArm}</g>`;
 	};
 
 	/** A cat, curled up asleep. Its middle lies on [0, 0]. */

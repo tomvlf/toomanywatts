@@ -24,6 +24,61 @@
 				: {};
 	};
 
+	/* The menu of the app, as on the copied pages in app/, where the other drawings are. */
+	const MENU = [
+		['Home', 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', 'tab'],
+		['Coach', 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z', 'tab gap'],
+		['Calendar', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'wide'],
+		['Chat', 'M4 5h16v11H10l-5 4v-4H4z', 'wide'],
+		['Train', 'M13 2L4 14h7l-1 8 9-12h-7z', 'tab train gap'],
+		['Library', 'M4 5h4v15H4zM10 5h4v15h-4zM16.5 5.5l3.8-1 3.2 14-3.8 1z', 'wide'],
+		['Routes', 'M6 21c-8-9 12-8 8-14M5 21h2M14 10a3 3 0 1 0 0-6 3 3 0 1 0 0 6z', 'wide'],
+		['Activities', 'M3 12h4l3-7 4 14 3-7h4', 'tab gap'],
+		['Climbs', 'M2 20l7-12 4 6 3-4 6 10z', 'wide'],
+		['Heatmap', 'M3 7h18M3 12h18M3 17h18M7 3v18M12 3v18M17 3v18', 'wide'],
+		['Athlete', 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM4 21a8 8 0 0 1 16 0', 'tab gap'],
+		['Time machine', 'M4.4 13.5a8 8 0 1 0 1.2-6L4 9.5M4 4.5v5h5M12.5 8v5l3.2 2', 'wide'],
+		['Settings', 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4', 'wide foot'],
+		['Privacy', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'wide']
+	];
+	/** Where a name in the menu or on a button leads: a page with new drawings. */
+	const PAGES = {
+		Coach: 'coach',
+		Train: 'train',
+		Library: 'library-hard',
+		Routes: 'routes',
+		Athlete: 'athlete',
+		'Time machine': 'time-numbers'
+	};
+	const menu = $('.app-nav');
+	menu.removeAttribute('aria-hidden');
+	menu.setAttribute('role', 'navigation');
+	menu.setAttribute('aria-label', 'Main');
+	menu.innerHTML = `<img src="app-icon.webp" width="36" height="36" alt="">${MENU.map(
+		([name, d, kind]) => {
+			const art = H.line(`<path d="${d}"/>`, 22, 1.8);
+			const here = name === 'Home' ? ' data-here aria-current="page"' : ` data-go="${name}"`;
+			return `<span class="${kind}" role="link" tabindex="0"${here}>${kind.includes('train') ? `<i>${art}</i><em class="wide">Train</em>` : art + name}</span>`;
+		}
+	).join('')}`;
+	/** Opens the copy of another page; false when there is none. */
+	const walk = (name) => {
+		const size = matchMedia('(min-width: 900px)').matches ? 'desk' : 'phone';
+		if (PAGES[name]) location.href = `app/${size}-${PAGES[name]}.html`;
+		return Boolean(PAGES[name]);
+	};
+	document.addEventListener(
+		'click',
+		(e) => {
+			const name = e.target.closest?.('[data-go]')?.dataset.go;
+			if (name && walk(name)) e.stopImmediatePropagation();
+		},
+		true
+	);
+	menu.addEventListener('keydown', (e) => e.key === 'Enter' && e.target.click());
+	// The page around the prototype shows which page you are on.
+	if (window.parent !== window) window.parent.postMessage({ page: 'home' }, '*');
+
 	const kindOf = (s) =>
 		!s
 			? 'rest'

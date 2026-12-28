@@ -229,6 +229,9 @@ globalThis.P = (() => {
 		const [top, low] = v.dark ? ['#2b3a86', '#a597dd'] : [day, noon];
 		return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient><rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(v.x1 - v.x0 + 120)}" height="${n(v.foot - v.y0 + 8)}" fill="url(#${id})"/>`;
 	};
+	/** A cloud of a place; `v.calm` keeps the left half, with the words, empty. */
+	const drift = (v, x, y, s, color, shade) =>
+		v.calm && x < v.x0 + (v.x1 - v.x0) * 0.62 ? '' : cloud(x, y, s, color, shade);
 	/** Sun, clouds and birds: only when it is light. */
 	const daylight = (v, art) => (v.dark ? '' : art);
 	/** The ground from one height down to the next, following the slope of the road. */
@@ -749,7 +752,7 @@ globalThis.P = (() => {
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.8, v.peak + 26], 40, '#fff3cf') +
-							cloud(v.x0 + 6, v.peak + 44, 1.1, '#fff3d4') +
+							drift(v, v.x0 + 6, v.peak + 44, 1.1, '#fff3d4') +
 							cloud(v.x1 - 44, v.peak + 74, 0.9, '#fff3d4')
 					) +
 					crags(v, -62, 34, 17, 4, '#ffc37a') +
@@ -825,7 +828,7 @@ globalThis.P = (() => {
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.84, v.peak + 14], 27, '#fbfde6') +
-							cloud(v.x0 + 14, v.peak + 40, 1, '#fbfdee') +
+							drift(v, v.x0 + 14, v.peak + 40, 1, '#fbfdee') +
 							cloud(v.x1 - 60, v.peak + 62, 0.85, '#fbfdee')
 					) +
 					ridge(v, -64, 9, 38, 0.6, '#b2d980') +
@@ -925,7 +928,7 @@ globalThis.P = (() => {
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.8, v.peak + 6], 25, '#f6fcf2') +
-							cloud(v.x0 + 5, v.peak + 32, 1.2, '#fff', '#d5eef8') +
+							drift(v, v.x0 + 5, v.peak + 32, 1.2, '#fff', '#d5eef8') +
 							cloud(v.x1 - 66, v.peak + 60, 0.95, '#fff', '#d5eef8') +
 							birds(
 								[
@@ -1023,8 +1026,8 @@ globalThis.P = (() => {
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.2, v.peak + 62], 33, '#fff6dc') +
-							cloud(v.x0 + 4, v.peak + 34, 1.1, '#fff0dc') +
-							cloud(v.x0 + 86, v.peak + 14, 0.8, '#fff0dc') +
+							drift(v, v.x0 + 4, v.peak + 34, 1.1, '#fff0dc') +
+							drift(v, v.x0 + 86, v.peak + 14, 0.8, '#fff0dc') +
 							group(Math.min(v.x1 - 34, 158), Math.min(v.peak + 46, -141), 1.12, hotAir()) +
 							birds(
 								[
@@ -1115,7 +1118,7 @@ globalThis.P = (() => {
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.72, v.peak + 50], 34, '#fff8f1') +
-							cloud(v.x0 + 10, v.peak + 40, 1.1, '#fff5f6') +
+							drift(v, v.x0 + 10, v.peak + 40, 1.1, '#fff5f6') +
 							cloud(v.x1 - 48, v.peak + 14, 0.9, '#fff5f6') +
 							birds(
 								[
@@ -1544,6 +1547,22 @@ globalThis.P = (() => {
 
 	return {
 		SCENES,
+		hut,
+		mill,
+		village,
+		cow,
+		bale,
+		barge,
+		duck,
+		mas,
+		rabbit,
+		birch,
+		heather,
+		poppies,
+		reeds,
+		gable,
+		shed,
+		lights,
 		night,
 		beams,
 		hotAir,

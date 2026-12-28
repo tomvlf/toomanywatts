@@ -4,10 +4,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Your rider, second version</title>
+		<title>Your rider, in the whole app</title>
 		<meta
 			name="claude:search"
-			content="A clickable prototype for the home page of a cycling and running training app: an illustrated rider in a landscape that shows what today asks. The page shows it live in a phone or desktop frame, explains in nine small pictures what each thing in the drawing tells you, and opens sixteen situations, such as a hard ride, a rest day in a hammock, after the ride and the goal day. Flat, colorful illustrations."
+			content="A clickable proposal for new illustrations in a cycling and running training app: the same illustrated rider and flat, colorful landscapes on every page. It puts the drawings of today next to the new ones for the home page, the coach, goals, the workout library, routes, the athlete page, the time machine, the empty pages and the public welcome page, and opens each page live in a phone or desktop frame."
 		/>
 		<style>
 			@font-face {
@@ -103,39 +103,56 @@
 				width: min(100% - 2 * clamp(1rem, 4vw, 3.5rem), 84rem);
 				margin-inline: auto;
 			}
-			/* The live prototype, and around it what each thing in the picture says. */
-			.stage {
+			.top {
+				padding-block: 1.5rem clamp(1.5rem, 2.6vw, 2.25rem);
+			}
+			.top p {
+				margin-top: 0.6rem;
+				font-size: 1.1875rem;
+			}
+			/* The live prototype stays in view beside the drawings; a desktop gets the full width. */
+			.two {
+				padding-top: 1rem;
+				display: grid;
+				grid-template-columns: minmax(20rem, 27rem) 1fr;
+				align-items: start;
+				gap: clamp(1.75rem, 3.4vw, 3.25rem);
+			}
+			.two.desk {
+				grid-template-columns: 1fr;
+			}
+			.desk .side {
+				display: contents;
+			}
+			.desk .top {
+				order: -1;
+				padding-block: 1rem 0;
+			}
+			.try {
+				position: sticky;
+				top: 1rem;
+				display: grid;
+				gap: 0.75rem;
+				padding: 1rem;
+				border-radius: 28px;
 				background: var(--stage);
 				color: var(--on);
 				transition: background-color 0.3s;
 			}
-			.stage .wrap {
-				display: grid;
-				grid-template-columns: minmax(20rem, 26rem) 1fr;
-				grid-template-rows: auto 1fr;
-				gap: 1.5rem clamp(1.75rem, 4vw, 3.75rem);
-				padding-block: clamp(1.25rem, 2.6vw, 2rem) 2rem;
-			}
-			.stage.desk .wrap {
-				grid-template-columns: 1fr;
-			}
-			.try {
-				display: grid;
-				align-content: start;
-				gap: 1rem;
-				grid-row: 1 / span 2;
-			}
-			.stage.desk .try {
-				grid-row: auto;
-			}
-			header p {
-				margin-top: 0.5rem;
+			.desk .try {
+				position: static;
 			}
 			.tools {
 				display: flex;
 				flex-wrap: wrap;
 				justify-content: center;
 				gap: 0.5rem;
+			}
+			.tools select {
+				flex: 1 1 100%;
+			}
+			.desk .tools select {
+				flex: 0 1 auto;
 			}
 			.tools button,
 			select {
@@ -150,12 +167,23 @@
 					system-ui,
 					sans-serif;
 			}
-			.sizes {
+			select {
+				appearance: none;
+				padding-right: 2.75rem;
+				background: #fff
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%231d1a2b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l5 5 5-5'/%3E%3C/svg%3E")
+					no-repeat right 1.125rem center;
+				text-overflow: ellipsis;
+			}
+			.switch {
 				display: flex;
 				border-radius: 99px;
 				background: #fff;
 			}
-			.sizes [aria-pressed='true'] {
+			.switch button {
+				border-radius: 99px;
+			}
+			.switch [aria-pressed='true'] {
 				background: #1d1a2b;
 				color: #fff;
 			}
@@ -169,14 +197,27 @@
 				left: 50%;
 				transform-origin: 0 0;
 				border: 0;
-				background: #fff;
+				/* The color of the edge, so that rounding never shows a light line between the two. */
+				background: #1d1a2b;
 				box-shadow: 0 0 0 10px #1d1a2b;
 			}
-			.tells {
+			/* Two pairs in a row; a group of one takes half of it. */
+			#list {
 				display: grid;
-				grid-template-columns: repeat(3, 1fr);
-				align-content: start;
-				gap: 1.35rem clamp(1rem, 1.8vw, 1.75rem);
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+				gap: clamp(2.25rem, 4vw, 3.25rem) clamp(1rem, 2vw, 1.75rem);
+			}
+			.group:not(.single) {
+				grid-column: 1 / -1;
+			}
+			.group h2 {
+				margin-bottom: 1rem;
+				font-size: clamp(1.5rem, 2.4vw, 2rem);
+			}
+			.pairs {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1rem, 2vw, 1.75rem);
 			}
 			.pick {
 				display: block;
@@ -186,32 +227,47 @@
 				line-height: 1.35;
 			}
 			.pick img {
-				margin-bottom: 0.6rem;
 				border-radius: 16px;
+			}
+			/* Current on the left, new on the right. */
+			.both {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 4px;
+				border-radius: 16px;
+			}
+			.both img:first-child {
+				border-radius: 16px 3px 3px 16px;
+			}
+			.both img:last-child {
+				border-radius: 3px 16px 16px 3px;
 			}
 			.pick b {
 				display: block;
+				margin-top: 0.6rem;
 				font-size: 1.0625rem;
 				font-weight: 750;
 				line-height: 1.2;
 				letter-spacing: -0.015em;
 			}
-			.pick span {
+			.pick b + span {
 				display: block;
 				margin-top: 0.15rem;
 				font-size: 0.9375rem;
 			}
-			.pick[aria-current='true'] img {
+			.pick[aria-current='true'] :is(.both, .one) {
+				border-radius: 16px;
 				box-shadow:
-					0 0 0 3px var(--under),
+					0 0 0 3px var(--bg),
 					0 0 0 6px currentColor;
 			}
-			.stage {
-				--under: var(--stage);
+			main section {
+				padding-top: clamp(3rem, 6vw, 5rem);
 			}
-			section {
-				--under: var(--bg);
-				padding-top: clamp(2.5rem, 5vw, 4.25rem);
+			.tells {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+				gap: 1.6rem clamp(1rem, 1.8vw, 1.75rem);
 			}
 			.all {
 				display: grid;
@@ -224,7 +280,7 @@
 			}
 			.notes {
 				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 				gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
 			}
 			.notes p {
@@ -233,9 +289,6 @@
 			footer {
 				padding-block: 2.5rem 3.5rem;
 				color: var(--soft);
-			}
-			.poster {
-				display: none;
 			}
 			.over {
 				width: 100%;
@@ -262,8 +315,6 @@
 			.over select {
 				flex: 0 1 auto;
 				border: 1px solid var(--line);
-				background: var(--bg);
-				color: var(--ink);
 			}
 			.over button {
 				padding: 0 0.85rem;
@@ -279,36 +330,24 @@
 				background: #fff;
 			}
 			@media (max-width: 1199px) {
-				.tells {
-					grid-template-columns: repeat(2, 1fr);
-				}
-				.tells li:last-child {
-					grid-column: 1 / -1;
-				}
 				.all {
 					grid-template-columns: repeat(4, 1fr);
 				}
 			}
+			/* On a phone the prototype opens over the page. */
 			@media (max-width: 899px) {
-				.stage .wrap {
+				.two {
 					grid-template-columns: 1fr;
-					grid-template-rows: none;
 				}
 				.try {
 					display: none;
 				}
-				.poster {
-					display: block;
-					width: min(68vw, 20rem);
-					margin-inline: auto;
-					padding: 0;
+				.pick[aria-current='true'] :is(.both, .one) {
+					box-shadow: none;
 				}
-				.poster img {
-					border-radius: 32px;
-					box-shadow: 0 0 0 7px #1d1a2b;
-				}
-				.tells {
-					margin-top: 0.75rem;
+				/* The drawings of a wide screen cannot be tried here. */
+				.pairs li:has([data-screen]) {
+					display: none;
 				}
 				.all {
 					grid-template-columns: repeat(2, 1fr);
@@ -324,73 +363,94 @@
 				}
 			}
 			@media (prefers-reduced-motion: reduce) {
-				.stage {
+				.try {
 					transition: none;
 				}
 			}
 		</style>
 	</head>
 	<body>
-		<div class="stage" id="stage">
-			<div class="wrap">
-				<div class="try">
+		<main class="wrap">
+			<div class="two" id="two">
+				<div class="try" id="try">
 					<div class="tools">
-						<div class="sizes" role="group" aria-label="Screen size">
+						<div class="switch" role="group" aria-label="Screen size">
 							<button type="button" data-size="phone" aria-pressed="true">Phone</button
-							><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+							><button type="button" data-size="desk" aria-pressed="false">Desktop</button>
 						</div>
-						<select data-day aria-label="Situation"></select>
+						<div class="switch" role="group" aria-label="Drawings">
+							<button type="button" data-when="current" aria-pressed="false">Current</button
+							><button type="button" data-when="new" aria-pressed="true">New</button>
+						</div>
+						<select data-page aria-label="Page"></select>
 					</div>
 					<div class="fit" id="fit">
 						<iframe class="frame" id="frame" title="Prototype"></iframe>
 					</div>
 				</div>
-				<header>
-					<h1>Your rider, second version</h1>
-					<p>Tap a picture to open it. The rider and the numbers are samples, not yours.</p>
-				</header>
-				<button type="button" class="poster" data-id="hard" aria-label="Try the prototype">
-					<img src="thumbs/rider/hard.webp" width="390" height="844" alt="" />
-				</button>
-				<ul class="tells" id="tells"></ul>
+				<div class="side">
+					<header class="top">
+						<h1>Your rider, in the whole app</h1>
+						<p>Every drawing: current on the left, new on the right. Tap one to try it.</p>
+					</header>
+					<div id="list"></div>
+				</div>
 			</div>
-		</div>
-		<main class="wrap">
 			<section>
-				<h2>Every situation</h2>
+				<h2>What Home tells you</h2>
+				<ul class="tells" id="tells"></ul>
+			</section>
+			<section>
+				<h2>Home in every situation</h2>
 				<ul class="all" id="all"></ul>
 			</section>
 			<section>
 				<h2>Good to know</h2>
 				<div class="notes">
 					<div>
-						<h3>Quick to use</h3>
+						<h3>The same numbers in the same place</h3>
 						<p>
-							Start is one tap. Form, this week and the goal are on the first screen, also on a
-							small phone. A script checked this on three screen sizes; no people have tested it
-							yet.
+							The pages are copies of the app with sample data; only the new Home has another sample
+							workout. Hills, roads and bottles keep the size the app gives them. Links between the
+							redrawn pages work, most other buttons do not.
 						</p>
 					</div>
 					<div>
-						<h3>Light enough for a slow phone</h3>
+						<h3>What moved a little</h3>
 						<p>
-							With the processor slowed six times, riding to another day still ran at about 60
-							frames a second. Measured in a test browser, not on a real phone.
+							On two empty pages the words went from the middle to the top. On Athlete the figure
+							stands a little more to the right. The slider in the Library and the play button in
+							Train became smaller. On a phone the welcome page is a little longer.
 						</p>
 					</div>
 					<div>
-						<h3>Less good</h3>
+						<h3>Left as it is</h3>
 						<p>
-							On a small phone the hills, the rider and the sign stand close together. And all easy
-							days have the same low hills, so there only the words and the week show how long it
-							is.
+							The screen while you ride, because it has to stay light and quiet. And the pages
+							without drawings: Calendar, Climbs, your activities, the heatmap itself, Chat and
+							Settings.
+						</p>
+					</div>
+					<div>
+						<h3>Heavier than today</h3>
+						<p>
+							With the processor slowed six times, a page needs up to 0.15 seconds more to open, and
+							the nine goals together almost 0.4. The app can draw most of it beforehand, so that a
+							phone only has to show it.
 						</p>
 					</div>
 					<div>
 						<h3>Not drawn yet</h3>
 						<p>
-							Sports other than riding and running, and two workouts on one day. Sunset is fixed at
-							16:42 here; the app still has to work that out.
+							The plan and the opened card of the eight other goals, a runner in the Library, and
+							sports other than riding and running. On Home, sunset is fixed at 16:42.
+						</p>
+					</div>
+					<div>
+						<h3>Not tried by people</h3>
+						<p>
+							A script checked the pages on a phone and a desktop size in a test browser. Nobody has
+							used them on a real phone yet.
 						</p>
 					</div>
 				</div>
@@ -409,151 +469,12 @@
 		</footer>
 		<dialog class="over" id="over" aria-label="Prototype">
 			<div>
-				<select data-day aria-label="Situation"></select>
+				<select data-page aria-label="Page"></select>
+				<button type="button" id="over-when">Current</button>
 				<button type="button" id="over-close">Close</button>
 			</div>
 			<iframe id="over-frame" title="Prototype"></iframe>
 		</dialog>
-		<script>
-			{
-				// Each situation: what the prototype opens with, its name, and the color around it.
-				const DAYS = {
-					hard: ['as=hard', 'Hard ride', '#ffd98f'],
-					medium: ['as=medium', 'Medium ride', '#d3ea9f'],
-					easy: ['as=easy', 'Easy ride', '#b5e2f5'],
-					long: ['as=long', 'Long ride', '#ffcfae'],
-					run: ['as=run', 'Easy run', '#ffcfdd'],
-					rest: ['state=rest', 'Rest day', '#d3ccf8'],
-					night: ['as=hard&hour=19', 'After dark', '#b9c0ee'],
-					done: ['state=done', 'After your ride', '#ffd98f'],
-					goal: ['state=goal', 'Goal day', '#c4e7f6'],
-					held: ['state=held', 'Too sore to go hard', '#ecc9a0'],
-					saturday: ['as=hard&day=5', 'A look at Saturday', '#ffcfae'],
-					missed: ['state=missed&day=1', 'Nobody rode', '#cfd8da'],
-					free: ['state=bare', 'No plan', '#b5e2f5'],
-					new: ['state=new', 'First visit', '#fbdcc2'],
-					woman: ['as=long&who=woman&hour=10', 'As a woman', '#ffcfae'],
-					slate: ['as=hard&scheme=slate', 'Dark colors', '#ffd98f']
-				};
-				// Each thing in the picture: its cut, the situation it opens, and what it tells you.
-				const TELLS = [
-					[
-						'place',
-						'medium',
-						'The place is the kind of day',
-						'Rock is hard, lavender is long, a garden is rest.'
-					],
-					['hills', 'hard', 'The hills are your workout', 'Wider is longer, higher is harder.'],
-					['pose', 'easy', 'The rider shows how it feels', 'Pushing, cruising or lying down.'],
-					[
-						'bottle',
-						'goal',
-						'The bottle is your form',
-						'Empty is tired, full is fresh, like on Athlete.'
-					],
-					['sign', 'run', 'The road sign is your goal', 'The days to go. Tap it for the coach.'],
-					[
-						'week',
-						'saturday',
-						'Your week is seven small views',
-						'Taller is longer. Tap a day and you ride there.'
-					],
-					['dark', 'long', 'When you are back', 'And if it gets dark on the way.'],
-					[
-						'barrier',
-						'held',
-						'A closed road is “not today”',
-						'The button offers an easy ride instead.'
-					],
-					['flags', 'done', 'A flag for each part you held', 'After the ride, with a crowd.']
-				];
-				const $ = (id) => document.getElementById(id);
-				const all = (selector) => [...document.querySelectorAll(selector)];
-				const small = matchMedia('(max-width: 899px)');
-				const still = matchMedia('(prefers-reduced-motion: reduce)');
-				let at = 'hard';
-				let size = 'phone';
-
-				$('tells').innerHTML = TELLS.map(
-					([cut, id, name, line]) =>
-						`<li><button type="button" class="pick" data-id="${id}"><img src="thumbs/rider/cut-${cut}.webp" width="720" height="450" alt=""><b>${name}</b><span>${line}</span></button></li>`
-				).join('');
-				$('all').innerHTML = Object.entries(DAYS)
-					.map(
-						([id, [, name]]) =>
-							`<li><button type="button" class="pick" data-id="${id}"><img src="thumbs/rider/${id}.webp" width="390" height="844" loading="lazy" alt=""><b>${name}</b></button></li>`
-					)
-					.join('');
-				all('[data-day]').forEach(
-					(box) =>
-						(box.innerHTML = Object.entries(DAYS)
-							.map(([id, [, name]]) => `<option value="${id}">${name}</option>`)
-							.join(''))
-				);
-
-				const fit = () => {
-					const [w, h] = size === 'phone' ? [390, 844] : [1392, 850];
-					const scale = Math.min(($('fit').clientWidth - 24) / w, (innerHeight - 124) / h, 1);
-					Object.assign($('frame').style, {
-						width: `${w}px`,
-						height: `${h}px`,
-						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
-						borderRadius: size === 'phone' ? '44px' : '16px'
-					});
-					$('fit').style.height = `${h * scale + 24}px`;
-				};
-				const load = () => {
-					const frame = $(small.matches ? 'over-frame' : 'frame');
-					const [query, name] = DAYS[at];
-					const address = `16-your-rider-2.html?${query.includes('scheme') ? '' : 'scheme=sage&'}${query}`;
-					if (frame.getAttribute('src') !== address) frame.src = address;
-					frame.title = `Prototype: ${name}`;
-				};
-				/** Shows a situation; `open` also brings it into view, or opens it over the page on a phone. */
-				const show = (id, open) => {
-					at = id;
-					all('.pick').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === at)));
-					all('[data-day]').forEach((box) => (box.value = at));
-					document.documentElement.style.setProperty('--stage', DAYS[at][2]);
-					if (!small.matches) {
-						fit();
-						load();
-						if (open) $('stage').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
-					} else if (open) {
-						load();
-						if (!$('over').open) $('over').showModal();
-					}
-				};
-				const fromHash = () => {
-					const id = location.hash.slice(1);
-					return Object.hasOwn(DAYS, id) ? id : null;
-				};
-				const choose = (id) => {
-					show(id, true);
-					history.replaceState(null, '', `#${id}`);
-				};
-				document.addEventListener('click', (e) => {
-					const id = e.target.closest('[data-id]')?.dataset.id;
-					if (id) choose(id);
-				});
-				all('[data-day]').forEach((box) => (box.onchange = () => choose(box.value)));
-				all('[data-size]').forEach((button) => {
-					button.onclick = () => {
-						size = button.dataset.size;
-						$('stage').classList.toggle('desk', size === 'desktop');
-						all('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-						fit();
-					};
-				});
-				$('over-close').onclick = () => $('over').close();
-				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
-				addEventListener('hashchange', () => fromHash() && show(fromHash(), true));
-				small.addEventListener('change', () => show(at));
-				const sizer = new ResizeObserver(() => !small.matches && fit());
-				sizer.observe($('fit'));
-				addEventListener('resize', () => !small.matches && fit());
-				show(fromHash() ?? 'hard', Boolean(fromHash()));
-			}
-		</script>
+		<script src="rider-page.js"></script>
 	</body>
 </html>
