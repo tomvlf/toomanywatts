@@ -224,8 +224,14 @@
 		color: var(--color-text);
 		line-height: 1.4;
 	}
-	.athlete,
-	.athlete :global(*) {
+	.athlete {
+		box-sizing: border-box;
+		min-width: 0;
+	}
+	/* A reset, not an override: :global keeps the descendant rule at one class of specificity,
+	 * so a component's own minimum still wins. At the old specificity it beat the labels'
+	 * 7rem pills and shrank them to their content. */
+	:global(.athlete *) {
 		box-sizing: border-box;
 		min-width: 0;
 	}
@@ -245,8 +251,11 @@
 		flex-direction: column;
 		/* The picture's own width drives its words, as in the prototype. */
 		container: art / inline-size;
-		/* A share of the height between the page switch and the tab bar, at least 27.5rem. */
-		height: max(27.5rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
+		/* A share of the height between the page switch and the tab bar. The minimum keeps the
+		 * picture at least 520px tall: that is where the label mapping (body-layout.ts) reaches
+		 * the cap its geometry is calibrated at, and the room draws the figure at a fixed scale,
+		 * so on a shorter picture the figure would rise into the words instead of shrinking. */
+		height: max(32.5rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
 	}
 	.says {
 		position: relative;
@@ -254,10 +263,13 @@
 		padding: 0.6rem var(--pad) 0;
 		pointer-events: none;
 	}
+	/* No margins on the words: base.css gives h1 a bottom margin and the browser gives p its
+	 * own, and those pushed the heading down over the figure's head. */
 	.says .line {
 		display: flex;
 		align-items: center;
 		min-height: 44px;
+		margin: 0;
 		padding-right: 100px;
 		font-size: 1.125rem;
 		font-weight: 600;
@@ -265,6 +277,7 @@
 	}
 	.says h1 {
 		max-width: 62%;
+		margin: 0;
 		font-size: clamp(2.1rem, 11cqw, 2.75rem);
 		font-weight: 750;
 		line-height: 1;
@@ -273,7 +286,7 @@
 	}
 	.says .more {
 		max-width: 9rem;
-		margin-top: 0.4rem;
+		margin: 0.4rem 0 0;
 		font-size: 1.0625rem;
 	}
 	.switch {

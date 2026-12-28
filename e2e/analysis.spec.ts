@@ -875,7 +875,9 @@ async function seedYear(page: Page) {
 }
 
 for (const [name, size] of [
+	['a small phone', { width: 360, height: 640 }],
 	['a phone', { width: 360, height: 740 }],
+	['a tall phone', { width: 390, height: 844 }],
 	['a desktop', { width: 1440, height: 900 }]
 ] as const)
 	test(`Your body keeps its picture and its three labels whole on ${name}`, async ({ page }) => {
@@ -903,6 +905,44 @@ for (const [name, size] of [
 				).toBe(true);
 			boxes.push(box);
 		}
+		// The heading never crosses the drawn figure's head: no line of it touches the head,
+		// which sits at the top middle of the figure the room draws.
+		const head = await page.evaluate(() => {
+			let best: { left: number; right: number; top: number; height: number } | null = null;
+			let k = 0;
+			for (const g of document.querySelectorAll<SVGGElement>('.art g[transform]')) {
+				const scale = /scale\(([\d.]+)\)/.exec(g.getAttribute('transform') ?? '')?.[1];
+				const rect = g.getBoundingClientRect();
+				if (scale && rect.height > 100 && (!best || rect.height > best.height)) {
+					best = { left: rect.left, right: rect.right, top: rect.top, height: rect.height };
+					k = Number(scale);
+				}
+			}
+			if (!best) return null;
+			const cx = (best.left + best.right) / 2;
+			return { left: cx - 13 * k, right: cx + 13 * k, top: best.top - 2, bottom: best.top + 36 * k };
+		});
+		expect(head).not.toBeNull();
+		const lines = await page.evaluate(() => {
+			const h1 = document.querySelector('.says h1');
+			if (!h1) return [];
+			const range = document.createRange();
+			range.selectNodeContents(h1);
+			return [...range.getClientRects()].map((r) => ({
+				left: r.left,
+				right: r.right,
+				top: r.top,
+				bottom: r.bottom
+			}));
+		});
+		for (const line of lines)
+			expect(
+				line.right <= head!.left ||
+					head!.right <= line.left ||
+					line.bottom <= head!.top ||
+					head!.bottom <= line.top,
+				`the heading crosses the figure's head: ${JSON.stringify(line)} against ${JSON.stringify(head)}`
+			).toBe(true);
 		// The zones table stands on the page, under the picture or beside it.
 		await expect(
 			page.getByRole('region', { name: 'Training zones' }).getByRole('table')

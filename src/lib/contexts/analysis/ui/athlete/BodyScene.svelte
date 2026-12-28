@@ -55,6 +55,11 @@
 	});
 	$effect(() => {
 		if (!host) return;
+		// The labels' text and the picture's size decide the buttons' size; read them here so
+		// the effect runs again when they change and measures the buttons that are then shown.
+		void labels;
+		void w;
+		void h;
 		const element = host;
 		// Reads no state it writes: the measured sizes replace the defaults wholesale.
 		const measure = () => {
@@ -72,6 +77,11 @@
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
+		// A label grows when its value arrives or the webfont loads, and the picture does not
+		// resize then; observe the buttons themselves so their places follow their size.
+		for (const button of element.querySelectorAll<HTMLElement>('button.part')) {
+			observer.observe(button);
+		}
 		return () => observer.disconnect();
 	});
 
