@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+# Signed release APK for the direct-APK channel (phase 4 of the Android plan).
+# Manual dispatch only. One-time setup (owner, see docs/android-release.md):
+#   1. Create a release keystore and store it base64-encoded as the repository secret
+#      TMW_KEYSTORE_BASE64, plus TMW_KEYSTORE_PASSWORD, TMW_KEY_ALIAS, TMW_KEY_PASSWORD.
+#   2. Bump versionCode/versionName in android/app/build.gradle.
+#   3. Dispatch this workflow with the matching release tag. The workflow refuses to run
+#      without the secrets and never prints them; the keystore is deleted from the runner.
+name: Android release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v1.0.0), matching versionName in android/app/build.gradle
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      # Same pinned toolchain as android.yml, so release and CI builds match.
+      - name: Install Gradle 9.8.2
+        run: |
+          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.8.2-bin.zip
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/gradle.zip').extractall('/tmp/gradle')"
+          chmod +x /tmp/gradle/gradle-9.8.2/bin/gradle
+          echo "/tmp/gradle/gradle-9.8.2/bin" >> "$GITHUB_PATH"
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+      - run: node scripts/android-icons.mjs
+      - name: Check signing secrets and decode the keystore
+        env:
+          TMW_KEYSTORE_BASE64: ${{ secrets.TMW_KEYSTORE_BASE64 }}
+          TMW_KEYSTORE_PASSWORD: ${{ secrets.TMW_KEYSTORE_PASSWORD }}
+          TMW_KEY_ALIAS: ${{ secrets.TMW_KEY_ALIAS }}
+          TMW_KEY_PASSWORD: ${{ secrets.TMW_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TMW_KEYSTORE_BASE64" ] || [ -z "$TMW_KEYSTORE_PASSWORD" ] || [ -z "$TMW_KEY_ALIAS" ] || [ -z "$TMW_KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are not configured. Add TMW_KEYSTORE_BASE64, TMW_KEYSTORE_PASSWORD, TMW_KEY_ALIAS and TMW_KEY_PASSWORD as repository secrets first (see docs/android-release.md)."
+            exit 1
+          fi
+          printf '%s' "$TMW_KEYSTORE_BASE64" | base64 -d > /tmp/tmw-release.jks
+          chmod 600 /tmp/tmw-release.jks
+      - name: Build signed release APK
+        env:
+          TMW_KEYSTORE_FILE: /tmp/tmw-release.jks
+          TMW_KEYSTORE_PASSWORD: ${{ secrets.TMW_KEYSTORE_PASSWORD }}
+          TMW_KEY_ALIAS: ${{ secrets.TMW_KEY_ALIAS }}
+          TMW_KEY_PASSWORD: ${{ secrets.TMW_KEY_PASSWORD }}
+        run: |
+          cd android
+          gradle assembleRelease --console=plain
+      - name: Verify the APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Too Many Watts ${{ inputs.tag }}
+          files: android/app/build/outputs/apk/release/app-release.apk
+          token: ${{ secrets.GITHUB_TOKEN }}
+          generate_release_notes: true
+      - name: Remove the keystore from the runner
+        if: always()
+        run: rm -f /tmp/tmw-release.jks
