@@ -158,6 +158,13 @@ adapters; ~120k LOC unchanged.
   Kotlin Gradle plugin and the build cannot be changed blind. Deferred: compiling the
   Java sources (no JDK/Android SDK locally — the Android CI workflow compiles them on the
   phase 2 PR), the manual screen-off test protocol, BLE (phase 3).
+- 2026-12-28 — Phases 1–2 merged to `main` as PRs #39 and #40; CI, Android APK build
+  and the post-merge `main` runs all green. Phase 3 started on `vibe/android-ble`:
+  phases 1–2 had also required Node 24 (`.npmrc` `engine-strict` + Capacitor CLI 9),
+  build-time generated launcher icons, and an actionlint/shellcheck quoting fix in
+  `android.yml`. The native BLE side implements the existing Web Bluetooth interfaces
+  (`BleApi`) over a raw-byte `BleTransport` plugin instead of a new `DeviceGateway`,
+  so every protocol gateway, the detector and the codecs are shared unchanged.
 
 ---
 
@@ -354,14 +361,80 @@ Fix = { at: number, lat: number, lng: number,
 devices; all automated checks green; `riding/CONTEXT.md` and `outdoor/CONTEXT.md`
 updated; manual protocol results recorded.
 
-## Phase 3 — Native BLE (later; keep this brief until started)
+## Phase 3 — Native BLE (started 2026-12-28)
 
 - Binding: native passes **raw GATT bytes only**; FTMS/FEC/OBC parsing
   (`fec.ts`/`ftms.ts`/`obc.ts`, `command-channel.ts`) stays TypeScript untouched.
-- Proposed: a `BleTransport` plugin (scan/connect/write/notify) behind a new
-  `DeviceGateway` implementation selected via `GatewayLookup`; in-memory fake +
-  colocated tests per repo rules; framework Bluetooth APIs only (F-Droid).
-- Full task breakdown to be written when the owner starts this phase.
+- Design (stronger sharing than the original proposal): every gateway depends on the
+  Web Bluetooth interfaces in `gateways/ble/web-bluetooth.ts` through one dependency,
+  `BleDeps.bluetooth`. The native side implements **that same interface** over a
+  `BleTransport` plugin, so the FTMS/FE-C/HRS/CSCS/CPS/RSCS/OBC gateways, the detector,
+  the command channel and all codecs run **unchanged** on Android. No new
+  `DeviceGateway` and no `GatewayLookup` change: `devices()` just receives a different
+  `bluetooth` resolver, selected in `src/lib/composition.ts` like phases 1–2.
+  Framework Bluetooth APIs only (F-Droid); in-memory fake + colocated tests per repo
+  rules.
+
+### 3.1 Bridge contract (binding spec — both sides implement against this)
+
+Plugin name: `BleTransport`. All methods async; bytes are `number[]` (unsigned, raw
+GATT payload — no parsing natively).
+
+```
+isSupported() -> { supported: boolean }              // adapter present
+requestPermissions() -> { granted: boolean }         // BLUETOOTH_SCAN/CONNECT (+location ≤ Android 11)
+pickDevice({ filters, optionalServices })            // native scan + picker dialog
+  -> { ok: true, value: { id, name } }
+   | { ok: false, error: { reason: 'cancelled'|'refused'|'unavailable', message } }
+listDevices() -> { devices: { id, name }[] }         // bonded + picked this session; no picker
+connect(id) / disconnect(id)
+discover(id) -> { ok, value: { services: [{ uuid, characteristics: string[] }] } }  // full GATT table
+read(id, service, characteristic) -> { ok, value: { bytes } }
+write(id, service, characteristic, bytes, withResponse)
+startNotifications(id, service, characteristic) / stopNotifications(...)
+events: 'notification' { id, service, characteristic, bytes }, 'disconnect' { id }
+```
+
+- UUIDs on the wire are full lowercase 128-bit; the adapter expands 16-bit aliases
+  with the existing `uuid()` helper and caches the GATT table per connection, so
+  `getPrimaryService`/`getCharacteristic` stay pure lookups like on the web.
+- Notifications re-enter the web interfaces as `characteristicvaluechanged` events
+  with a fresh `DataView`, so the shared `notify()` helper works unmodified.
+- Reconnect without a picker uses `listDevices()` (bonded + picked this session); a
+  device not listed gets the honest "pick it again" error, never a silent reconnect.
+
+### 3.2 TypeScript native adapter (implement first, testable without hardware)
+- **Create** `gateways/ble/ble-transport.ts`: the plugin contract above plus
+  `bleTransportPlugin(global)` reading `Capacitor.Plugins.BleTransport` (same
+  injection pattern as `recorder-plugin.ts`; no Capacitor import).
+- **Create** `gateways/ble/ble-native.ts`: `nativeBluetooth(plugin)` returning a
+  `BleApi` whose devices/servers/services/characteristics are `EventTarget`
+  implementations over the plugin. In-memory fake plugin + colocated tests: pick,
+  connect, discover, read, write, notify, disconnect mapping, alias expansion, GATT
+  cache behavior, cancellation and unsupported-adapter errors.
+- **Modify** `devices/module.ts`: accept `bluetooth?: () => BleApi | undefined` and
+  pass it into `bluetoothDevices(...)`; the web default stays unchanged.
+- **Create** `src/lib/composition/ble.ts` and **modify** `src/lib/composition.ts`:
+  select native vs `browserBluetooth` via `isNative()` and hand it to `devices()`.
+
+### 3.3 Java transport (framework Bluetooth only — F-Droid)
+- **Create** `android/app/src/main/java/app/toomanywatts/tmw/BleTransportPlugin.java`:
+  `BluetoothManager`/`BluetoothLeScanner` scan with service/name filters, an
+  `AlertDialog` picker (thin native UI), framework GATT connect/discover/read/write/
+  notify, bonded-device listing, runtime permissions. No play-services, no Kotlin
+  (the generated project has no Kotlin plugin — Java like phase 2).
+- **Modify** `AndroidManifest.xml`: `BLUETOOTH`, `BLUETOOTH_ADMIN` (maxSdk 30),
+  `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`.
+- **Acceptance**: the Android CI workflow compiles it; on-device tests are deferred
+  to the owner (CI never touches hardware, per the context rules).
+
+### 3.4 Docs and checks
+- Update `devices/CONTEXT.md` (native transport paragraph, mirroring the phase 2 GPS
+  paragraph) and this file's decision log.
+- `CTX=devices npm run test:unit:ctx`, `npm run test:agentic`, `npm run lint`,
+  coverage floors unchanged (new TS files near-fully covered), `npm run test:impacted`.
+- Manual hardware protocol (real trainer + heart-rate strap) is deferred to the
+  owner; record results in the PR when run.
 
 ## Phase 4 — Release (brief until started)
 

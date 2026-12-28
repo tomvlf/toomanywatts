@@ -22,6 +22,7 @@ import { ControllerHaptic } from './application/use-cases/ControllerHaptic';
 import { GetConnectionStatus } from './application/queries/GetConnectionStatus';
 import { browserClock } from './infrastructure/gateways/clock';
 import { bluetoothDevices } from './infrastructure/gateways/ble';
+import type { BleApi } from './infrastructure/gateways/ble/web-bluetooth';
 import { deviceRegistry } from './infrastructure/repositories/devices.idb';
 export { register } from './infrastructure/module';
 
@@ -32,6 +33,7 @@ export function devices({
 	clock = browserClock,
 	sport,
 	registry: sports,
+	bluetooth: bluetoothApi,
 	extra
 }: {
 	/** Announces connections, readings and presses. */
@@ -44,11 +46,15 @@ export function devices({
 	sport?: SportId;
 	/** The known sports. */
 	registry?: SportRegistry;
+	/** Resolve the Bluetooth API lazily; defaults to Web Bluetooth, the shell passes its native one. */
+	bluetooth?: () => BleApi | undefined;
 	/** Defaults to the Web Bluetooth gateways. */
 	extra?: readonly DeviceGateway[];
 }) {
 	// All use cases must share the same gateway instance for a protocol: it owns the live link.
-	const bluetooth = extra ? undefined : bluetoothDevices({ clock, registry: sports });
+	const bluetooth = extra
+		? undefined
+		: bluetoothDevices({ clock, registry: sports, bluetooth: bluetoothApi });
 	const all = new Map<Protocol, DeviceGateway>(
 		[
 			SimulatedTrainerGateway({ clock, sport, registry: sports }),

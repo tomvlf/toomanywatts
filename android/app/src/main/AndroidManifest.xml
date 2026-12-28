@@ -50,6 +50,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Bluetooth for sensors (phase 3): framework APIs only, no play-services. Scanning is
+         never used to derive location, hence neverForLocation on Android 12+. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- The app stays fully usable on phones without Bluetooth (constraint 7). -->
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <!-- ACCESS_BACKGROUND_LOCATION is deliberately not requested yet: a location
          foreground service covers screen-off recording. Play declaration in phase 4. -->
 </manifest>

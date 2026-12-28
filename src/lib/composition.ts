@@ -12,6 +12,7 @@ import type { DevicesApp } from './contexts/devices/module';
 import { openHeatmapGrowInWorker } from './contexts/analysis/infrastructure/heatmap-grow-in-worker';
 import { defaultSport } from './shared-kernel/sports';
 import { backgroundFailure, bus, loadOnce } from './composition/shared';
+import { bluetooth } from './composition/ble';
 
 /*
  * What pages and the shell may reach. The parts live in `composition/`, one file per context;
@@ -43,6 +44,6 @@ onUpgradeBlocked(() =>
 /** Settings and the cockpit share one set of connections, loaded only when needed. */
 export const devices = loadOnce<DevicesApp>(() =>
 	import('./contexts/devices/module').then((mod) =>
-		mod.devices({ bus, store: recordStore('devices.saved') })
+		mod.devices({ bus, store: recordStore('devices.saved'), bluetooth })
 	)
 );
