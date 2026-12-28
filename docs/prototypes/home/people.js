@@ -13,6 +13,10 @@ globalThis.B = (() => {
 	/** A closed shape from one half: down the right side and back up the left. */
 	const both = (half) => blob([...half, ...flip(half).reverse()]);
 
+	/** A circle as a path. */
+	const circleAt = (x, y, r) =>
+		`M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0z`;
+
 	/* ---- from behind ---- */
 	/** A helmet seen from behind, its middle on [0, 0]. */
 	const helmetBack = (c) => {
@@ -795,6 +799,343 @@ globalThis.B = (() => {
 			tail
 		};
 	};
+	/**
+	 * The runner seen from behind, with the ground on y = 0: the right foot carries, the left one has
+	 * just left the ground and shows its sole. The right arm swings back, the left one forward.
+	 */
+	const runBehind = (who = 'man') => {
+		const c = WHO[who];
+		const her = who === 'woman';
+		const wide = her ? 0.88 : 1;
+		/** A limb from a to b through [share of the way, half its width]. */
+		const limb = (a, b, widths) => {
+			const q = beside(a, b);
+			return blob([
+				...widths.map(([t, half]) => q(t, half)),
+				...[...widths].reverse().map(([t, half]) => q(t, -half))
+			]);
+		};
+		/** Both arms; `far` is the one that swings forward, so its lower half is behind the body. */
+		const elbow = (far) => (far ? [-24 * wide - 0.6, -117.4] : [25 * wide + 0.8, -116]);
+		const upper = (far) => {
+			const arm = limb([(far ? -17.4 : 17.4) * wide, -139.6], elbow(far), [
+				[-0.13, 2],
+				[0.02, 4.7],
+				[0.16, 5.4],
+				[0.45, 4.9],
+				[0.8, 4.1],
+				[1.06, 3.7],
+				[1.16, 1.8]
+			]);
+			return (
+				fill(arm, c.skin) +
+				inside(
+					arm,
+					line(
+						far ? `M-13 -140L${-19.4 * wide} -114` : `M${24.6 * wide} -142L${30.4 * wide} -112`,
+						c.skinShade,
+						5
+					) +
+						fold(
+							[far ? -26 : 22, -118],
+							[far ? -24 : 25, -116.6],
+							[far ? -21 : 28, -118.4],
+							0.8,
+							c.skinDeep,
+							'opacity=".5"'
+						)
+				)
+			);
+		};
+		const back = () => {
+			const lower = limb(
+				elbow(false),
+				[21.6 * wide + 0.6, -102.6],
+				[
+					[-0.1, 3.4],
+					[0.3, 3.7],
+					[0.8, 2.7],
+					[1.1, 2.4]
+				]
+			);
+			const [x, y] = [21 * wide + 0.6, -99.8];
+			return (
+				fill(lower, c.skinShade) +
+				fill(
+					blob([
+						[x - 3.4, y - 2.6],
+						[x + 0.4, y - 4],
+						[x + 3.6, y - 2],
+						[x + 3.4, y + 2.4],
+						[x + 0.2, y + 3.8],
+						[x - 3, y + 2.2]
+					]),
+					c.skin
+				) +
+				fold([x - 1.4, y - 1.6], [x + 0.8, y], [x - 0.6, y + 2], 0.7, c.skinDeep, 'opacity=".5"') +
+				line(`M${x - 1.6} ${y - 4.8}L${x + 4} ${y - 4}`, c.ink, 2, flat)
+			);
+		};
+		const forward = fill(
+			limb(
+				elbow(true),
+				[-13, -128],
+				[
+					[-0.1, 3.4],
+					[0.4, 3.6],
+					[1, 2.6]
+				]
+			),
+			c.skinShade
+		);
+		/* The leg that carries, on the right. */
+		const carry = () => {
+			const thigh = blob([
+				[1, -92],
+				[1.8, -76],
+				[3.2, -62],
+				[4, -52],
+				[4.4, -46],
+				[11.8, -46],
+				[13.4, -53],
+				[15.4, -66],
+				[16.6, -80],
+				[16, -94]
+			]);
+			const calf = blob([
+				[4.2, -51],
+				[3, -43],
+				[2.4, -34],
+				[3.4, -23],
+				[4.4, -14],
+				[4.6, -5],
+				[9.4, -5],
+				[10, -14],
+				[12.2, -24],
+				[13.8, -34],
+				[13.2, -43],
+				[11.8, -51]
+			]);
+			const sock = cuffed(
+				[
+					[10.8, -15],
+					[10, -9],
+					[10, -4]
+				],
+				[
+					[4.2, -4],
+					[4.2, -9],
+					[3.8, -15]
+				]
+			);
+			return (
+				fill(calf, c.skin) +
+				inside(
+					calf,
+					line('M14.400 -52C15 -36 12.600 -22 10 -8', c.skinShade, 5) +
+						fold([7.4, -44], [8.4, -34], [7.6, -22], 0.9, c.skinDeep, 'opacity=".5"') +
+						fold([4.6, -42], [4, -34], [5.4, -25], 0.9, c.skinLight)
+				) +
+				fill(thigh, c.skin) +
+				inside(
+					thigh,
+					line('M17 -72C16.400 -60 14.600 -52 12.600 -44', c.skinShade, 5) +
+						fold([4.6, -50], [8, -47.6], [12, -50.6], 0.9, c.skinDeep, 'opacity=".55"') +
+						fold([6, -60], [6.8, -54], [6, -50], 0.8, c.skinDeep, 'opacity=".4"') +
+						fold([11.4, -60], [11.2, -54], [11.8, -50], 0.8, c.skinDeep, 'opacity=".4"')
+				) +
+				fill(sock, c.white) +
+				line('M4 -12.600Q7.300 -11.400 10.800 -12.600', c.kit, 1.5, flat) +
+				fill(
+					'M2.800 -2C2 -6 2.800 -9.600 3.800 -11.800C5.800 -10.400 8.800 -10.400 10.600 -11.800C11.800 -9.600 12.600 -6 11.800 -2z',
+					c.red
+				) +
+				fill(
+					'M9 -10.700C10.400 -8 10.600 -5 10 -2H11.800C12.600 -6 11.800 -9.600 10.600 -11.800z',
+					c.redDark
+				) +
+				line('M7.200 -10.200V-4.600', c.white, 1.3) +
+				fill(
+					'M2.200 -3.400C5 -2.400 9.600 -2.400 12.400 -3.400L12.900 -.900C10 .700 4.600 .700 1.700 -.900z',
+					c.white
+				) +
+				line('M2.200 -.500C5 .700 9.600 .700 12.400 -.500', c.ink, 0.9)
+			);
+		};
+		/* The leg behind, on the left: the heel comes up and the sole looks at us. */
+		const swing = () => {
+			const thigh = blob([
+				[-1, -92],
+				[-2, -76],
+				[-3.4, -63],
+				[-4.6, -54],
+				[-6, -49.6],
+				[-12.4, -49.6],
+				[-14.2, -55],
+				[-15.8, -68],
+				[-16.6, -80],
+				[-16, -94]
+			]);
+			const calf = blob([
+				[-4.4, -56],
+				[-3.4, -49],
+				[-4.2, -41],
+				[-5.6, -34],
+				[-11.6, -34],
+				[-13.6, -42],
+				[-14.2, -50],
+				[-12.8, -57]
+			]);
+			const sole =
+				'M-13 -31C-13.400 -36.600 -4.200 -36.600 -4.400 -31C-4.600 -26.600 -2.800 -23 -2.800 -17.600C-2.800 -12 -5.400 -9.600 -8.400 -9.600C-11.600 -9.600 -13.800 -12.400 -13.600 -17.600C-13.400 -23 -12.600 -26.600 -13 -31z';
+			return (
+				fill(thigh, c.skin) +
+				inside(thigh, line('M-3 -76C-3.600 -66 -5 -56 -7 -50', c.skinShade, 5)) +
+				fill(calf, c.skin) +
+				inside(
+					calf,
+					line('M-3.200 -58C-2.200 -48 -4 -40 -5.600 -32', c.skinShade, 4) +
+						fold([-9, -53], [-8.4, -47], [-9, -40], 0.9, c.skinDeep, 'opacity=".5"')
+				) +
+				fold([-12.2, -56], [-8.6, -54], [-5, -56], 0.9, c.skinDeep, 'opacity=".55"') +
+				fill('M-12.400 -40.500Q-8.600 -39.200 -5 -40.500L-4.900 -32H-12.600z', c.white) +
+				line('M-12.500 -38.600Q-8.600 -37.300 -4.900 -38.600', c.kit, 1.5, flat) +
+				fill(
+					'M-13 -31C-13.600 -35 -12.800 -37 -12 -37.600C-9.800 -36.400 -7.400 -36.400 -5.400 -37.600C-4.600 -37 -3.800 -35 -4.400 -31z',
+					c.red
+				) +
+				fill(sole, c.white) +
+				inside(
+					sole,
+					fill(
+						'M-11.800 -30.600C-11.800 -34.400 -5.600 -34.400 -5.600 -30.600C-5.800 -27 -5.400 -26 -5.400 -24.600H-11.600C-11.400 -26 -11.600 -27 -11.800 -30.600zM-11.800 -22.600H-4.800C-4.400 -21 -4.100 -19.600 -4.100 -17.600C-4.100 -13 -6 -10.900 -8.400 -10.900C-10.900 -10.900 -12.500 -13.200 -12.300 -17.600C-12.200 -19.600 -12.100 -21 -11.800 -22.600z',
+						c.yellow
+					) +
+						line(
+							'M-13 -29H-4M-13 -26.800H-4M-14 -20H-2M-14 -17.400H-2M-14 -14.800H-2',
+							c.ink,
+							0.7,
+							'opacity=".55"'
+						) +
+						line('M-3 -34C-3.600 -26 -1.600 -22 -2.600 -10', c.whiteShade, 1.8)
+				)
+			);
+		};
+		const shorts = `M${-13.6 * wide} -104H${13.6 * wide}C17.600 -97 18.600 -85 19 -71.600L2.800 -68.600C1.800 -73 .900 -76.600 0 -79.600C-.900 -76.600 -1.800 -73.600 -2.800 -70.400L-18.800 -73.200C-18.600 -86 -17.600 -97 ${-13.6 * wide} -104z`;
+		const half = [
+			[5.6, -148.4],
+			[11 * wide, -145.8],
+			[18 * wide, -143],
+			[20.4 * wide, -137.6],
+			[17.4 * wide, -128],
+			[16 * wide, -119],
+			[13.4 * wide, -109],
+			[13.8 * wide, -101],
+			[15, -98]
+		];
+		const skin = `M0 -146.400L${at(half[0])}${flow(half)}H-15L${at(flip(half)[8])}${flow(flip(half).reverse())}z`;
+		const edge = [
+			[7.4, -147.6],
+			[12.6 * wide, -145.4],
+			[11.4 * wide, -138],
+			[13.6 * wide, -131.6],
+			[17.2 * wide, -127.4],
+			[16.2 * wide, -119],
+			[13.9 * wide, -109],
+			[14.2 * wide, -101],
+			[15.4, -94.6]
+		];
+		const shirt = `M0 -140.400C3.600 -140.600 6 -143 ${at(edge[0])}${flow(edge)}H-15.200L${at(flip(edge)[8])}${flow(flip(edge).reverse())}C-6 -143 -3.600 -140.600 0 -140.400z`;
+		const cap =
+			'M-10 -158.600C-10.800 -168.400 -6.800 -173 0 -173C6.800 -173 10.800 -168.400 10 -158.600C6 -156.400 -6 -156.400 -10 -158.600z';
+		const head =
+			fill('M-4.800 -152H4.800L5.800 -143.600C3 -141.800 -3 -141.800 -5.800 -143.600z', c.skin) +
+			fill(
+				'M1.800 -152H4.800L5.800 -143.600C4.600 -142.800 3.400 -142.600 2.600 -142.500z',
+				c.skinShade
+			) +
+			fill(circleAt(-9.7, -157.4, 2.2) + circleAt(9.7, -157.4, 2.2), c.skinShade) +
+			fill(
+				'M-9.400 -161C-10 -154.600 -7.200 -149.800 -4 -148.600C-2 -149.600 2 -149.600 4 -148.600C7.200 -149.800 10 -154.600 9.400 -161z',
+				c.hair
+			) +
+			line(
+				'M-6 -157C-6 -153.600 -5 -151.400 -3.800 -150.200M0 -156.600V-151M5.600 -157C5.600 -153.600 4.800 -151.400 3.800 -150.200',
+				c.hairLight,
+				0.7,
+				'opacity=".7"'
+			) +
+			fill(cap, c.white) +
+			inside(
+				cap,
+				fill('M3.600 -174C8 -170 8.400 -160 7 -156H12V-174z', c.whiteShade) +
+					line(
+						'M0 -173.400V-166M-6.600 -171C-7.400 -167 -7.200 -162 -6.800 -157M6.600 -171C7.400 -167 7.200 -162 6.800 -157',
+						c.whiteShade,
+						0.8
+					) +
+					line('M-11 -159.400C-6 -157 6 -157 11 -159.400', c.kit, 2.6)
+			) +
+			fill(
+				'M-4.400 -158C-4.400 -164.600 4.400 -164.600 4.400 -158C2 -157.400 -2 -157.400 -4.400 -158z',
+				c.hair
+			) +
+			dot([0, -172.6], 1, c.kit) +
+			(her
+				? fill(
+						'M-2.200 -160.600C1 -162.600 4.600 -160.600 6.600 -156C8.800 -151 7.600 -146 10.600 -140.600C5.600 -141.400 2.400 -145.600 1.600 -150.600C1 -154.600 -1 -157 -2.200 -160.600z',
+						c.hair
+					) +
+					line('M1.600 -159.400C4.600 -156 4.400 -149 7.400 -143.600', c.hairLight, 0.9) +
+					line('M-1.600 -160.200L2.800 -161.200', c.red, 1.8)
+				: '');
+		return (
+			`<ellipse cx="2" cy="1" rx="25" ry="3.600" fill="currentColor" opacity=".28"/>` +
+			forward +
+			carry() +
+			swing() +
+			fill(shorts, c.kitDark) +
+			inside(
+				shorts,
+				line('M19.800 -106C18 -96 19 -84 19.600 -68', c.kitDeep, 6) +
+					line('M-16.800 -104C-19 -94 -19.400 -84 -19.600 -70', c.kit, 3) +
+					line('M-19.600 -75.400L-2.400 -72.600M2.400 -70.800L20 -74', c.white, 0.9, flat) +
+					fold([0.4, -98], [-0.6, -88], [0, -79], 0.9, c.kitDeep) +
+					fold([4, -84], [8.6, -80], [13.6, -82], 1.1, c.kitDeep, 'opacity=".7"') +
+					fold([-13, -84], [-8.6, -81.6], [-4, -85], 1.1, c.kitDeep, 'opacity=".7"')
+			) +
+			fill(skin, c.skin) +
+			inside(
+				skin,
+				line(`M${21 * wide} -146C${19 * wide} -132 ${17 * wide} -120 15 -100`, c.skinShade, 5)
+			) +
+			back() +
+			fill(shirt, c.kit) +
+			inside(
+				shirt,
+				line(
+					`M${18.4 * wide} -132C${16 * wide} -120 ${13 * wide} -110 16 -96`,
+					c.kitDark,
+					7,
+					'opacity=".75"'
+				) +
+					line('M-24 -116.600Q0 -112.600 24 -116.600', c.white, 4, flat) +
+					line('M-24 -112.900Q0 -108.900 24 -112.900', c.yellow, 1.5, flat) +
+					fold([0, -139], [-0.8, -128], [0, -119], 0.9, c.kitDark, 'opacity=".7"') +
+					fold([-5.6, -136], [-10.4, -131], [-9.4, -124], 1.2, c.kitDark, 'opacity=".55"') +
+					fold([5.6, -136], [10.4, -131], [9.4, -124], 1.2, c.kitDark, 'opacity=".7"') +
+					fold([-12, -106], [-6, -103], [1, -104.6], 1, c.kitDark, 'opacity=".5"')
+			) +
+			line(
+				'M0 -140.400C3.600 -140.600 6 -143 7.400 -147.600M0 -140.400C-3.600 -140.600 -6 -143 -7.400 -147.600',
+				c.white,
+				1.1
+			) +
+			head +
+			upper(true) +
+			upper(false)
+		);
+	};
 	/** The rider or the runner from the front, standing with the soles on y = 0. */
 	const front = (who = 'man', { run = false } = {}) => {
 		const c = WHO[who];
@@ -1186,6 +1527,7 @@ globalThis.B = (() => {
 		);
 	};
 	return {
+		runBehind,
 		other,
 		flip,
 		both,

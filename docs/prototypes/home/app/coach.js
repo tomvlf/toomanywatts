@@ -50,7 +50,10 @@
 	const placeOf = (i) => (i === current ? now : i + 1);
 
 	/* ---- the land and you ---- */
-	const look = GOALS.fondo;
+	const query = new URLSearchParams(location.search);
+	/** ?goal=trail and so on shows the land of another goal. */
+	const name = GOALS[query.get('goal')] ? query.get('goal') : 'fondo';
+	const look = GOALS[name];
 	const land = ROAD.land({ size, spot, goal, weeks, current, now, wide, look });
 	const svg = A.replace(one('#land'), w, h, land.art);
 	svg.style.overflow = 'hidden';
@@ -61,7 +64,7 @@
 	you.setAttribute('aria-hidden', 'true');
 	const tall = 120 * 0.56 * (wide ? 1.3 : 1);
 	you.style.cssText = `position:absolute;left:0;top:0;z-index:2;width:${n(tall)}px;height:${n(tall)}px;margin:${n((-tall * 110) / 120)}px 0 0 ${n(-tall / 2)}px;overflow:visible;pointer-events:none;will-change:transform;transform-origin:50% ${n((100 * 110) / 120)}%`;
-	you.innerHTML = ROAD.rider('man');
+	you.innerHTML = ROAD.rider(query.get('who') ?? 'man', look.run);
 	one('#stops').after(you);
 
 	/* ---- the weeks beside the road: the words of the page on the stones of the drawing ---- */
@@ -88,7 +91,13 @@
 			el.style.display = shown ? '' : 'none';
 			if (!shown) return;
 			const stone = ROAD.stone({ minutes, most, place: placeOf(i), at, spot, u: wide ? 1.3 : 1 });
-			const left = p.x > size.mid;
+			/* The words stand on the inside of the bend, or on the other side when your head is there. */
+			const me2 = spot(at, at);
+			const inner = p.x > size.mid;
+			const reach = stone.x + (inner ? -1 : 1) * (stone.high / 2 + 50);
+			const behindYou =
+				!here && p.d > 0 && me2.y - p.y < tall * 1.55 && Math.abs(reach - me2.x) < 50 + tall * 0.18;
+			const left = behindYou ? !inner : inner;
 			const across = here ? 60 : Math.max(24, stone.high);
 			el.classList.toggle('left', left);
 			el.classList.toggle('here', here);
@@ -136,7 +145,12 @@
 		if (Math.abs(rest - at()) * size.step > 1.5) rollTo(rest);
 	});
 	back?.addEventListener('click', () => rollTo(now));
-	rollTo(Number(new URLSearchParams(location.search).get('week')) || now, 'instant');
+	rollTo(Number(query.get('week')) || now, 'instant');
+	if (name !== 'fondo') {
+		one('h1', stage).textContent = look.name;
+		stage.style.setProperty('--g3', look.ground[2]);
+		one('.head', stage).style.color = look.ink;
+	}
 	draw();
 
 	/* ---- the whole season as one hill, beside the road on a computer ---- */

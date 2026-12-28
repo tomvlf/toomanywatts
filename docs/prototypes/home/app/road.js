@@ -54,7 +54,14 @@ globalThis.ROAD = (() => {
 		/* ---- what stands on the hills ---- */
 		/** Groups of trees and other things; each stands `aside` of the road, a share `deep` down the hill. */
 		const things = hills.map((hill, i) => {
-			if (!i) return [];
+			// Around the finish: a village, trees and a wood on both sides.
+			if (!i)
+				return look.end.map(({ aside, deep, size: k, art, grows = 1 }) => ({
+					aside: aside * u,
+					deep,
+					grows,
+					art: group(0, 0, Math.round((k ?? 1) * u * 100) / 100, art())
+				}));
 			const roll = dice(40 + hill.j);
 			const list = [];
 			const extra = look.extras[hill.j % look.extras.length];
@@ -171,7 +178,7 @@ globalThis.ROAD = (() => {
 			put(surface, 'fill', color);
 			// The dashes lie still on the road, so they come towards you with it.
 			let dashes = '';
-			if (s > 0.2)
+			if (s > 0.2 && !look.trail)
 				for (let p = Math.ceil(from / 0.14) * 0.14; p + 0.06 < to; p += 0.14)
 					dashes += L.ribbon([on(p, at), on(p + 0.06, at)], 0.09);
 			put(line, 'd', dashes);
@@ -285,8 +292,10 @@ globalThis.ROAD = (() => {
 			high: Math.max(5.5, across * 1.13)
 		};
 	};
-	/** You, seen from behind, with the wheels on [0, 0]; the page moves this along the road. */
-	const rider = (who = 'man') =>
-		`<g color="#1d0818" transform="translate(0 -34)">${B.behindShadow()}${B.behind(who)}</g>`;
+	/** You, seen from behind, with the wheels or the foot on [0, 0]; the page moves this along the road. */
+	const rider = (who = 'man', run = false) =>
+		run
+			? `<g color="#1d0818">${B.runBehind(who)}</g>`
+			: `<g color="#1d0818" transform="translate(0 -34)">${B.behindShadow()}${B.behind(who)}</g>`;
 	return { land, stone, rider, blend };
 })();
