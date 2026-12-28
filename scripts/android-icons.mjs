@@ -7,15 +7,17 @@
  * `android:build` and the Android CI workflow both run this before Gradle.
  */
 
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const res = 'android/app/src/main/res';
 const icon = 'static/icons/1024.png';
+// Git does not track empty directories, so a fresh checkout has no mipmap folders:
+// create them instead of looking for existing ones.
+const densities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
 
-for (const dir of readdirSync(res, { withFileTypes: true })) {
-	if (!dir.isDirectory() || !dir.name.startsWith('mipmap-')) continue;
-	const target = join(res, dir.name);
+for (const density of densities) {
+	const target = join(res, `mipmap-${density}`);
 	mkdirSync(target, { recursive: true });
 	for (const name of ['ic_launcher.png', 'ic_launcher_round.png'])
 		copyFileSync(icon, join(target, name));

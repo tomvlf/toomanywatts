@@ -43,3 +43,10 @@ playwright-report
 # (the Android CI workflow bootstraps both).
 /android/app/src/main/res/mipmap-*/ic_launcher*.png
 /android/gradle/wrapper/gradle-wrapper.jar
+
+# Native shell build outputs (android/.gitignore covers git; ESLint reads only the
+# root file, so the generated gradle trees must be listed here too).
+/android/build/
+/android/app/build/
+/android/.gradle/
+/android/local.properties
