@@ -917,11 +917,6 @@
 			grid-template-columns: repeat(4, 1fr);
 			grid-auto-rows: 15rem;
 		}
-		.wall :global(.poster svg) {
-			height: 100%;
-			aspect-ratio: auto;
-			margin: 0;
-		}
 		[data-section='date'],
 		[data-section='days'] {
 			width: min(100%, 34rem);
@@ -998,13 +993,6 @@
 		[data-step='date'] .wall :global(.poster b),
 		[data-step='days'] .wall :global(.poster b) {
 			font-size: 0.875rem;
-		}
-		/* As on a phone: the sky keeps room for the name above the subject. */
-		[data-step='date'] .wall :global(.poster svg),
-		[data-step='days'] .wall :global(.poster svg) {
-			height: auto;
-			aspect-ratio: 390 / 620;
-			margin-top: calc(var(--up) * -100%);
 		}
 		[data-step='date'] .wall :global(.poster small),
 		[data-step='days'] .wall :global(.poster small) {
