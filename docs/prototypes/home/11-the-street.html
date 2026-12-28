@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The street</title>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="app.css" />
+		<link rel="stylesheet" href="second.css" />
+		<style>
+			/* This week is a street of seven houses: the longer the ride, the taller the house. */
+			:root {
+				--ink: #2b2a2e;
+				--sky: #f6e7c6;
+			}
+			.pic {
+				background: var(--sky);
+			}
+			.days {
+				position: absolute;
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+			}
+			.days button {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: flex-end;
+				gap: 1px;
+				padding-bottom: 0.35rem;
+				font-size: 0.875rem;
+				font-weight: 600;
+				line-height: 1.15;
+				color: #fff;
+				text-align: center;
+			}
+			.days b {
+				font-size: 0.875rem;
+				font-weight: 750;
+				letter-spacing: -0.03em;
+			}
+			.days .now {
+				font-weight: 800;
+			}
+			.days .now span {
+				margin: -0.1rem 0;
+				padding: 0.1rem 0.5rem;
+				border-radius: 99px;
+				background: #f0ae2c;
+				color: var(--ink);
+			}
+			/* The weather is your form. */
+			.weather {
+				position: absolute;
+				top: 6.7rem;
+				right: 0.9rem;
+				width: 10rem;
+				height: 4.75rem;
+				color: var(--ink);
+				font-weight: 700;
+				text-align: center;
+			}
+			.weather svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+			}
+			.weather span {
+				position: absolute;
+				inset: auto 0 0.8rem;
+			}
+			.goal {
+				translate: -50% -100%;
+			}
+			@media (min-width: 900px) {
+				.days button {
+					padding-bottom: 0.8rem;
+					font-size: 1.125rem;
+				}
+				.days b {
+					font-size: 1.125rem;
+				}
+				.weather {
+					top: 2rem;
+					right: 2.5rem;
+					width: 14rem;
+					height: 6.65rem;
+					font-size: 1.25rem;
+				}
+				.weather span {
+					bottom: 1.4rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main"></main>
+		<script src="core.js"></script>
+		<script src="second.js"></script>
+		<script src="drawings.js"></script>
+		<script src="street.js"></script>
+	</body>
+</html>
