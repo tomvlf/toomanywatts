@@ -25,6 +25,7 @@ import type { ElsewhereItem } from '../contexts/coaching/application/queries/cal
 import { readGoalWarnings as readGoalWarningAudit } from '../contexts/coaching/application/queries/goal-warnings';
 import { MoveDays } from '../contexts/coaching/application/queries/move-days';
 import { GetPlanCalendar } from '../contexts/coaching/application/queries/plan-calendar';
+import { readPlanForSync } from '../contexts/coaching/application/queries/plan-sync';
 import { withPlanningEvidence } from '../contexts/coaching/application/queries/planning-history';
 import { QuickWorkouts } from '../contexts/coaching/application/queries/quick-workouts';
 import { ReadCoachRoad } from '../contexts/coaching/application/queries/read-coach-road';
@@ -38,6 +39,7 @@ import {
 import { CoachingAutomation } from '../contexts/coaching/application/use-cases/CoachingAutomation';
 import { EstimateRoute } from '../contexts/coaching/application/use-cases/EstimateRoute';
 import { InferMissedSessions } from '../contexts/coaching/application/use-cases/InferMissedSessions';
+import { ImportPlan, type ImportPlanInput } from '../contexts/coaching/application/use-cases/ImportPlan';
 import { MatchActivitiesToPlan } from '../contexts/coaching/application/use-cases/MatchActivitiesToPlan';
 import { RemoveDeletedActivity } from '../contexts/coaching/application/use-cases/RemoveDeletedActivity';
 import {
@@ -107,6 +109,8 @@ export function composeCoaching(bindings: Bindings) {
 	// One change the athlete makes on the calendar, in the same serialized queue as every
 	// other coach write, so a change by hand and a recalculation never race for a revision.
 	const changeByHand = ChangePlanByHand(bindings.planRepository, workoutCatalog, clock, bus);
+	// The import write shares the serialized queue, so an import can never race a coach write.
+	const importPlan = ImportPlan({ plans: bindings.planRepository, clock, bus });
 	// Automatic coaching writes share one queue, so an evidence refresh, a
 	// guardrail check and a replan never compete for the same plan revision.
 	const coaching = CoachingAutomation({
@@ -503,7 +507,11 @@ export function composeCoaching(bindings: Bindings) {
 		readRecordingForCoaching: bindings.analysisRecordingQueries.readRecordingForCoaching(
 			bindings.recordingRepository
 		),
-		readCoachingAdaptationEvidence: adaptationEvidenceQuery
+		readCoachingAdaptationEvidence: adaptationEvidenceQuery,
+		/** The newest plan projected for the Intervals.icu push. */
+		readPlanForSync: readPlanForSync(bindings.planRepository),
+		/** Import a plan from Intervals.icu on a fresh instance; serialized like every coach write. */
+		importPlan: (input: ImportPlanInput) => coaching.serialize(() => importPlan(input))
 	};
 	return { operations, recheck, follow };
 }

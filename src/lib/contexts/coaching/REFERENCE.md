@@ -651,6 +651,26 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   activities are excluded. The preview cannot verify that the effort was
   maximal and does not update FTP, targets or plans.
 
+### Implemented use case: ImportPlan
+
+Saves a plan imported from Intervals.icu onto a fresh instance. Refuses while any local plan
+exists; rebuilds purely and deterministically: sessions sorted by date then ID, grouped into
+7-day microcycles from the plan start (only microcycles holding sessions become weeks; the last
+week may be shorter), weekly targets equal to the scheduled sums (a week's load is null as soon as
+one session's load is null), week phase from its first session, ramp rate 0. Every session is saved
+`planned` with rule `imported-from-intervals`; evidence stays missing, confidence low, availability
+empty, and the original plan and session IDs are kept, with the remote revision in the
+`plan-imported` audit entry. Plan and audit save atomically through `PlanRepository.saveImported`
+(which rejects a competing create) inside the serialized coaching write queue, and `PlanImported`
+is emitted after the save. The input type is re-exported through `application/dto` so the
+integrations ACL adapter can map to it without crossing into the use-case layer.
+
+### Implemented query: readPlanForSync
+
+Projects the newest plan into the flat sync DTO the integrations push reads: every session of every
+week in date order, an absent sport defaulting to ride, null loads preserved, every status carried
+(the integrations side filters which sessions are pushed).
+
 ### Deferred integration
 
 Adaptation is registered in production composition. Without a recording-coverage

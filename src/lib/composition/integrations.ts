@@ -27,13 +27,13 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('../contexts/integrations/infrastructure/acl/outdoor-importer'),
 		import('../contexts/integrations/infrastructure/acl/analysis-thresholds'),
 		import('../contexts/integrations/infrastructure/acl/analysis-morning'),
+		import('../contexts/integrations/infrastructure/acl/coaching-plan-source'),
+		import('../contexts/integrations/infrastructure/acl/workout-export-source'),
+		import('../contexts/integrations/infrastructure/acl/coaching-plan-importer'),
 		import('../contexts/persistence/infrastructure/repositories/training'),
 		import('../contexts/persistence/infrastructure/repositories/analysis-jobs.idb'),
 		import('../contexts/integrations/infrastructure/acl/upload-candidates'),
-		import('../contexts/persistence/infrastructure/repositories/ride-session.idb'),
-		import('../contexts/integrations/infrastructure/gateways/oauth-route.http'),
-		import('../contexts/integrations/infrastructure/repositories/oauth-pending.local'),
-		import('../contexts/integrations/infrastructure/pkce')
+		import('../contexts/persistence/infrastructure/repositories/ride-session.idb')
 	]).then(
 		([
 			mod,
@@ -44,16 +44,15 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			importer,
 			thresholds,
 			morning,
+			planSourceAcl,
+			workoutExportAcl,
+			planImporterAcl,
 			training,
 			jobs,
 			candidates,
-			rides,
-			oauthRoute,
-			pendingLocal,
-			pkce
+			rides
 		]) => {
 			const encoder = fit.workerFitEncoder();
-			const oauth = oauthRoute.oauthRouteGateway();
 			return mod.integrations({
 				gateway: http.intervalsGateway(),
 				store: local.localConnectionStore(),
@@ -95,10 +94,17 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				},
 				weightImport: local.localWeightImport(),
 				remoteFtp: local.localRemoteFtp(),
-				oauthConfig: oauth,
-				oauthExchange: oauth,
-				pendingOAuth: pendingLocal.localPendingOAuthStore(),
-				pkce: pkce.browserOAuthPkce(),
+				// Through Coaching's and Workouts' own queries and command, so their checks apply.
+				planSource: planSourceAcl.coachingPlanSource(
+					async () => (await application()).readPlanForSync()
+				),
+				workoutExport: workoutExportAcl.workoutExportSource(
+					async (ids) => (await application()).readWorkoutExport(ids)
+				),
+				planImporter: planImporterAcl.coachingPlanImporter(
+					async (input) => (await application()).importPlan(input)
+				),
+				planSync: local.localPlanSyncStore(),
 				bus,
 				clock,
 				riding: rideInProgress

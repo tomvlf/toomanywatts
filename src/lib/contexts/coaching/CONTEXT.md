@@ -13,6 +13,7 @@ No workout steps or foreign aggregates are stored in a plan.
 | Term              | Meaning                                                                                                                                                                                        |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plan              | Versioned schedule for a named goal event and date.                                                                                                                                            |
+| Imported plan     | A plan saved by ImportPlan from Intervals.icu markers: original plan and session IDs kept, every session `planned`, weeks re-derived as 7-day microcycles whose targets equal the scheduled sums, evidence missing, confidence low.                                                                                                     |
 | Phase             | Base, build, peak, taper or recovery training purpose.                                                                                                                                         |
 | Microcycle        | Up to seven calendar days of planned sessions and a volume/load budget.                                                                                                                        |
 | TSS               | Training Stress Score: sport- and method-specific load, not a readiness measurement. Unknown values remain null; never combine incompatible load systems.                                      |
@@ -35,7 +36,8 @@ PreviewPlan, GetTodaysSession, RefreshPlanEvidence, ReplanFutureWeeks, GetPlanCa
 ReadActivityWeek (the week and planned session of one activity),
 the coach road and road report queries, GetCoachOverview, ResetCoachingPlan,
 ReviewSession, MatchActivitiesToPlan, UnlinkSessionMatch, RemoveDeletedActivity, InferMissedSessions,
-AdaptAfterMissedSessions, EvaluateGoalWarnings, EstimateRoute (a road of your own as goal) and EstimateCapacity, plus the
+AdaptAfterMissedSessions, EvaluateGoalWarnings, EstimateRoute (a road of your own as goal) and EstimateCapacity,
+ImportPlan and readPlanForSync (the Intervals.icu plan import and its push projection), plus the
 deferred-integration notes.
 Read the section for the use case you are changing; do not read the whole file.
 

@@ -32,13 +32,28 @@ const localToday = () => {
 
 const cors = {
 	'access-control-allow-origin': '*',
-	'access-control-allow-headers': 'authorization, accept',
-	'access-control-allow-methods': 'GET, POST'
+	'access-control-allow-headers': 'authorization, accept, content-type',
+	'access-control-allow-methods': 'GET, POST, DELETE'
 };
 
 /** A stand-in for intervals.icu that records every request the app makes. */
-async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []) {
+async function fakeIntervals(
+	page: Page,
+	history: Record<string, unknown>[] = [],
+	initialEvents: Record<string, unknown>[] = [
+		{
+			id: 501,
+			start_date_local: `${localToday()}T00:00:00`,
+			name: 'Sweet spot 3x12',
+			type: 'Ride',
+			moving_time: 4500,
+			icu_training_load: 85
+		}
+	]
+) {
 	const sent: Request[] = [];
+	// The calendar is stateful: a bulk upsert writes by external_id, a delete removes the row.
+	const events = [...initialEvents];
 	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
 	await page.route('https://intervals.icu/**', async (route) => {
 		const request = route.request();
@@ -58,20 +73,28 @@ async function fakeIntervals(page: Page, history: Record<string, unknown>[] = []
 			});
 			return route.fulfill({ headers: cors, json: listed });
 		}
-		if (url.pathname === '/api/v1/athlete/i77/events')
-			return route.fulfill({
-				headers: cors,
-				json: [
-					{
-						id: 501,
-						start_date_local: `${localToday()}T00:00:00`,
-						name: 'Sweet spot 3x12',
-						type: 'Ride',
-						moving_time: 4500,
-						icu_training_load: 85
-					}
-				]
-			});
+		if (url.pathname === '/api/v1/athlete/i77/events' && request.method() === 'GET') {
+			// Like the real API, a category query returns only that category; rows without a
+			// category are WORKOUT events.
+			const category = url.searchParams.get('category') ?? 'WORKOUT';
+			const listed = events.filter((row) => (row.category ?? 'WORKOUT') === category);
+			return route.fulfill({ headers: cors, json: listed });
+		}
+		if (url.pathname === '/api/v1/athlete/i77/events/bulk' && request.method() === 'POST') {
+			const body = request.postDataJSON() as Record<string, unknown>[];
+			for (const event of body) {
+				const index = events.findIndex((row) => row.external_id === event.external_id);
+				if (index >= 0) events[index] = { ...events[index], ...event };
+				else events.push({ id: 1000 + events.length, ...event });
+			}
+			return route.fulfill({ headers: cors, json: events });
+		}
+		const deleted = url.pathname.match(/^\/api\/v1\/athlete\/i77\/events\/(\d+)$/);
+		if (deleted && request.method() === 'DELETE') {
+			const index = events.findIndex((row) => String(row.id) === deleted[1]);
+			if (index >= 0) events.splice(index, 1);
+			return route.fulfill({ headers: cors, json: {} });
+		}
 		if (url.pathname === '/api/v1/athlete/i77/sport-settings')
 			return route.fulfill({ headers: cors, json: [{ types: ['Ride', 'VirtualRide'], ftp: 265 }] });
 		if (url.pathname === '/api/v1/athlete/i77/wellness')
@@ -170,7 +193,7 @@ test('a saved key syncs in the background and uploads only rides recorded here',
 	await page.clock.install({ time: connectAt });
 	const sent = await fakeIntervals(page);
 	const card = await openSettings(page, 'intervals');
-	await expect(card).toContainText('syncs activities, plans, thresholds and wellness');
+	await expect(card).toContainText("syncs activities, the coach's plan");
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
@@ -441,84 +464,214 @@ test('FTP and weight arrive as dated thresholds with the first sync, then read a
 	await expect(sheet.getByRole('listitem').filter({ hasText: '74.0 kg' })).not.toHaveCount(0);
 });
 
-/** A stand-in for the optional same-origin OAuth routes and the intervals.icu side of the flow. */
-async function fakeOAuth(page: Page, config: { clientId: string } | null = { clientId: '42' }) {
-	const sent: Request[] = [];
-	// The same-origin config route: a 404 means the deployment has no OAuth route.
-	await page.route('**/api/intervals-oauth/config', (route) =>
-		config ? route.fulfill({ json: config }) : route.fulfill({ status: 404, json: {} })
-	);
-	await page.route('**/api/intervals-oauth/exchange', async (route) => {
-		const request = route.request();
-		sent.push(request);
-		const body = request.postDataJSON() as { code: string; code_verifier: string };
-		if (body.code !== 'fake-code' || body.code_verifier.length < 43)
-			return route.fulfill({ status: 400, json: { error: 'invalid_grant' } });
-		return route.fulfill({ json: { access_token: 'test-token-never-real' } });
+/** A coach plan with one future session on a percent-based library workout. */
+async function seedPlan(page: Page) {
+	await seed(page, {
+		'coaching.plan': [
+			{
+				id: 'plan-e2e',
+				goal: { id: 'goal-e2e', name: 'E2E fondo', date: '2027-06-01', priority: 'B' },
+				startDate: '2026-12-01',
+				generatedAt: Date.now(),
+				revision: 1,
+				phase: 'base',
+				periodization: 'linear',
+				availability: [],
+				polarizationTargets: null,
+				evidence: {
+					asOf: null,
+					sufficiency: 'missing',
+					ftpWatts: null,
+					recentWeeklyMinutes: null,
+					recentWeeklyTss: null,
+					longestSessionMinutes: null
+				},
+				confidence: 'low',
+				weeks: [
+					{
+						id: 'week-e2e',
+						startDate: '2026-12-17',
+						endDate: '2026-12-23',
+						phase: 'base',
+						targetMinutes: 45,
+						scheduledMinutes: 45,
+						targetTss: null,
+						scheduledTss: null,
+						rampRate: 0,
+						appliedRules: [],
+						sessions: [
+							{
+								id: 'session-e2e',
+								date: '2026-12-20',
+								status: 'planned',
+								phase: 'base',
+								workoutId: 'library:z2_steady_68pct_45min',
+								minutes: 45,
+								intensity: 'easy',
+								estimatedTss: null,
+								sport: 'ride',
+								appliedRules: []
+							}
+						]
+					}
+				],
+				workoutIds: ['library:z2_steady_68pct_45min'],
+				appliedRules: []
+			}
+		]
 	});
-	// The authorize endpoint redirects back to the registered redirect_uri with a code
-	// and the same state, exactly like the real provider does.
-	await page.route('https://intervals.icu/oauth/authorize**', async (route) => {
-		const request = route.request();
-		sent.push(request);
-		const url = new URL(request.url());
-		const state = url.searchParams.get('state') ?? '';
-		const redirectUri = url.searchParams.get('redirect_uri') ?? '';
-		return route.fulfill({
-			status: 302,
-			headers: { location: `${redirectUri}?code=fake-code&state=${state}` }
-		});
-	});
-	// The API side accepts the OAuth bearer token and nothing else.
-	await page.route('https://intervals.icu/api/v1/**', async (route) => {
-		const request = route.request();
-		sent.push(request);
-		if (request.headers().authorization !== 'Bearer test-token-never-real')
-			return route.fulfill({ status: 401, headers: cors, json: {} });
-		if (new URL(request.url()).pathname === '/api/v1/athlete/0')
-			return route.fulfill({ headers: cors, json: { id: 'i77', name: 'Test Rider' } });
-		return route.fulfill({ headers: cors, json: {} });
-	});
-	return sent;
 }
 
-test('connect with OAuth: no key pasted, the code leaves the URL, the token goes nowhere else', async ({
+/** The manifest payload a pushed plan carries, rebuilt here for the import flow. */
+function manifestDescription(revision: number): string {
+	const session = (id: string, date: string) => ({
+		id,
+		date,
+		workoutId: 'library:z2_steady_68pct_45min',
+		workoutName: 'Z2 steady',
+		sport: 'ride',
+		minutes: 45,
+		intensity: 'easy',
+		phase: 'base',
+		estimatedTss: null
+	});
+	return JSON.stringify({
+		v: 1,
+		plan: {
+			id: 'plan-remote',
+			revision,
+			goal: { id: 'goal-remote', name: 'Remote fondo', date: '2027-06-01', priority: 'A' },
+			startDate: '2026-12-01',
+			phase: 'base',
+			periodization: 'linear',
+			generatedAt: 1
+		},
+		sessions: [session('s1', '2026-12-20'), session('s2', '2026-12-21')]
+	});
+}
+
+test('pushes the coach plan with its workout file and manifest, and deletes only stale plan events', async ({
 	page
 }) => {
-	const sent = await fakeOAuth(page);
+	await page.clock.install({ time: new Date('2026-12-19T08:00:00') });
+	const sent = await fakeIntervals(page, [], [
+		{
+			id: 599,
+			start_date_local: '2026-12-20T00:00:00',
+			name: 'Old session',
+			external_id: 'toomanywatts:plan:plan-e2e:session:old',
+			description: null
+		},
+		{
+			id: 598,
+			start_date_local: '2026-12-20T00:00:00',
+			name: 'Someone else',
+			external_id: null,
+			description: null
+		}
+	]);
 	const card = await openSettings(page, 'intervals');
-	const button = card.getByRole('button', { name: 'Connect with Intervals.icu' });
-	await expect(button).toBeVisible();
-	await button.click();
-	// The flow returns to the callback route and finishes there.
-	await expect(page.getByRole('heading', { name: 'Intervals.icu sign-in' })).toBeVisible();
-	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
-	// The single-use code never stays in the address bar.
-	expect(page.url()).not.toContain('code=');
-	expect(page.url()).not.toContain('state=');
-	// The connection is stored as an OAuth credential, never as a pasted key.
-	const stored = await page.evaluate(() =>
-		JSON.parse(localStorage.getItem('tmw.intervals.connection') ?? '{}')
-	);
-	expect(stored.credential?.kind).toBe('oauth');
-	expect(JSON.stringify(stored)).not.toContain('fake-code');
-	// The token appears only in requests to intervals.icu or the app's own origin.
-	const appHost = new URL(page.url()).host;
-	for (const request of sent) {
-		const haystack = JSON.stringify(request.headers()) + (request.postData() ?? '');
-		if (!haystack.includes('test-token-never-real')) continue;
-		expect(['intervals.icu', appHost]).toContain(new URL(request.url()).host);
-	}
-	// Settings shows the connected account.
-	const again = await openSettings(page, 'intervals');
-	await expect(again).toContainText('Test Rider');
+	await seedPlan(page);
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Connect' }).click();
+	await expect(card.getByText(/Connected to Intervals.icu/)).toBeVisible();
+	await card.getByRole('button', { name: 'Sync plan now' }).click();
+	await expect(card.getByText(/Plan synced: 2 event\(s\)/)).toBeVisible();
+
+	const bulk = sent.find((request) => new URL(request.url()).pathname.endsWith('/events/bulk'));
+	expect(bulk).toBeDefined();
+	const body = bulk!.postDataJSON() as Record<string, unknown>[];
+	expect(body).toHaveLength(2);
+	expect(body[0]).toMatchObject({
+		category: 'WORKOUT',
+		external_id: 'toomanywatts:plan:plan-e2e:session:session-e2e',
+		start_date_local: '2026-12-20T00:00:00',
+		type: 'Ride',
+		moving_time: 2700
+	});
+	// A null load is omitted, never zero-filled; the human line and the ZWO file ride along.
+	expect(body[0]).not.toHaveProperty('icu_training_load');
+	expect(body[0].description).toContain('Too Many Watts coach plan');
+	expect(body[0].description).not.toContain('---tmw-plan---');
+	expect(body[0].filename).toMatch(/\.zwo$/);
+	expect(body[0].file_contents).toContain('<workout_file>');
+	// The full plan JSON rides in one NOTE-category manifest event, without a workout file.
+	expect(body[1]).toMatchObject({
+		category: 'NOTE',
+		external_id: 'toomanywatts:plan:plan-e2e:manifest',
+		name: 'TMW plan data'
+	});
+	expect(body[1]).not.toHaveProperty('filename');
+	expect(body[1].description).toContain('"id":"plan-e2e"');
+	expect(body[1].description).toContain('"id":"session-e2e"');
+
+	// Only the stale marked event is deleted; the foreign event is never touched.
+	await expect
+		.poll(() =>
+			sent
+				.filter((request) => request.method() === 'DELETE')
+				.map((request) => new URL(request.url()).pathname)
+		)
+		.toEqual(['/api/v1/athlete/i77/events/599']);
 });
 
-test('without the OAuth route the button stays hidden and the API key still works', async ({
+test('imports a plan from the calendar onto a fresh instance, then refuses a second import', async ({
 	page
 }) => {
-	await fakeOAuth(page, null);
+	await page.clock.install({ time: new Date('2026-12-19T08:00:00') });
+	const sent = await fakeIntervals(page, [], [
+		{
+			id: 701,
+			category: 'NOTE',
+			start_date_local: '2026-12-19T00:00:00',
+			name: 'TMW plan data',
+			external_id: 'toomanywatts:plan:plan-remote:manifest',
+			description: manifestDescription(3)
+		},
+		{
+			id: 702,
+			start_date_local: '2026-12-20T00:00:00',
+			name: 'Z2 steady',
+			type: 'Ride',
+			moving_time: 2700,
+			external_id: 'toomanywatts:plan:plan-remote:session:s1',
+			description: 'Synced from TMW; edits here are overwritten on the next sync.'
+		}
+	]);
 	const card = await openSettings(page, 'intervals');
-	await expect(card.getByRole('button', { name: 'Connect with Intervals.icu' })).toBeHidden();
-	await expect(card.getByLabel('API key')).toBeVisible();
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Connect' }).click();
+	await expect(card.getByText(/Connected to Intervals.icu/)).toBeVisible();
+	await card.getByRole('button', { name: 'Import plan' }).click();
+	await expect(card.getByText('Plan imported: 2 session(s).')).toBeVisible();
+	// The import marker stops the background sync from re-pushing (and wiping) the imported plan.
+	expect(
+		sent.filter((request) => new URL(request.url()).pathname.endsWith('/events/bulk'))
+	).toHaveLength(0);
+
+	const stored = await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		const read = (store: string) =>
+			new Promise<Record<string, unknown>[]>((resolve, reject) => {
+				const request = db.transaction(store).objectStore(store).getAll();
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+		const plans = await read('coaching.plan');
+		const audits = await read('coaching.audit');
+		db.close();
+		return { plans, audits };
+	});
+	expect(stored.plans).toHaveLength(1);
+	expect(stored.plans[0]).toMatchObject({ id: 'plan-remote', revision: 1, confidence: 'low' });
+	expect(stored.audits.some((entry) => entry.kind === 'plan-imported')).toBe(true);
+	// A local plan now exists, so a second import is refused in the UI.
+	await expect(card.getByRole('button', { name: 'Import plan' })).toBeDisabled();
+	expect(
+		sent.filter((request) => request.method() === 'DELETE')
+	).toHaveLength(0);
 });
