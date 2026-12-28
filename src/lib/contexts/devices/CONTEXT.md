@@ -40,6 +40,18 @@ share the pure ride clock `shared-kernel/fix-clock.ts`, so throttling and clock-
 behavior is identical on web and native. Composition selects the gateway per platform
 (`composition/outdoor.ts`).
 
+The Bluetooth gateways likewise have a native transport for the Android shell:
+`infrastructure/gateways/ble/ble-native.ts` implements the very same Web Bluetooth
+interfaces (`web-bluetooth.ts`) over the `BleTransport` plugin contract
+(`ble-transport.ts`, injected like the recorder plugin). The Java plugin in `android/`
+moves raw GATT bytes only — scan/pick, connect, discover, read, write and notifications —
+so every profile above, the detector, the command channel and the ACL codecs run
+unchanged on Android; notifications re-enter as `characteristicvaluechanged` events and
+link loss as `gattserverdisconnected`. Reconnections without a picker use bonded devices
+plus ones picked this session; anything else gets the honest pick-again error. Composition
+selects the resolver per platform (`composition/ble.ts`), and the web path stays the
+existing `browserBluetooth` default.
+
 ## Fixtures and hardware
 Codec tests replay recorded byte traces from `infrastructure/__fixtures__/*.json` and assert decode and encode byte-exactly. Each file names its source. `__fixtures__/fake-bluetooth.ts` is a scripted GATT peripheral for gateway tests. CI never touches hardware.
 
