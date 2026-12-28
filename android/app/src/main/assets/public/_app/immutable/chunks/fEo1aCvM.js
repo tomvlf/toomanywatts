@@ -1,0 +1,1 @@
+var e=e=>Math.round(e*10)/10;function t(t,n){let{width:r,height:i,top:a,foot:o,side:s}=n,c=Math.max(1,t.length-1),l=Math.min(...t),u=Math.max(150,Math.max(...t)-l),d=t=>e(s+t/c*(r-2*s)),f=n=>e(i-o-(t[n]-l)/u*Math.max(0,i-o-a));return{x:d,y:f,area(e,t){let n=`M${d(e)} ${i}`;for(let r=e;r<=t;r++)n+=`L${d(r)} ${f(r)}`;return`${n}L${d(t)} ${i}Z`}}}export{t};
