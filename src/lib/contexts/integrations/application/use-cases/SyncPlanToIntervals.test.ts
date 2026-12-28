@@ -12,8 +12,12 @@ import {
 	memoryPlanSyncStore,
 	memoryWorkoutExportSource,
 	scriptedIntervalsGateway,
+	type ConnectionStore,
 	type ItemResult,
-	type PlanSyncState
+	type PlanSource,
+	type PlanSyncState,
+	type PlanSyncStore,
+	type WorkoutExportSource
 } from '../../domain/ports';
 import { SyncPlanToIntervals } from './SyncPlanToIntervals';
 
@@ -104,30 +108,41 @@ function setup(
 		remote?: readonly PlannedWorkout[];
 		notes?: readonly PlannedWorkout[];
 		state?: PlanSyncState | null;
-		riding?: boolean;
+		riding?: boolean | (() => boolean);
 		connected?: boolean;
 		upsert?: ItemResult<void>;
 		remove?: ItemResult<void>;
+		plannedError?: string;
+		notesError?: string;
+		store?: ConnectionStore;
+		planSyncStore?: PlanSyncStore;
+		planSource?: PlanSource;
+		workoutExport?: WorkoutExportSource;
 	} = {}
 ) {
 	const fake = scriptedIntervalsGateway({
-		planned: ok(options.remote ?? []),
-		plannedNotes: ok(options.notes ?? []),
+		planned: options.plannedError ? err(options.plannedError) : ok(options.remote ?? []),
+		plannedNotes: options.notesError ? err(options.notesError) : ok(options.notes ?? []),
 		upsert: options.upsert,
 		remove: options.remove
 	});
 	const bus = new EventBus();
 	const events: unknown[] = [];
 	bus.on('IntervalsPlanSynced', (data) => events.push(data));
-	const syncStore = memoryPlanSyncStore(options.state ?? null);
+	const syncStore = options.planSyncStore ?? memoryPlanSyncStore(options.state ?? null);
 	const sync = SyncPlanToIntervals({
 		gateway: fake.gateway,
-		store: memoryConnectionStore(options.connected === false ? null : connection),
-		planSource: memoryPlanSource(options.plan === undefined ? plan : options.plan),
-		workoutExport: memoryWorkoutExportSource(options.workouts ?? [rideWorkout, runWorkout]),
+		store:
+			options.store ?? memoryConnectionStore(options.connected === false ? null : connection),
+		planSource:
+			options.planSource ?? memoryPlanSource(options.plan === undefined ? plan : options.plan),
+		workoutExport:
+			options.workoutExport ??
+			memoryWorkoutExportSource(options.workouts ?? [rideWorkout, runWorkout]),
 		planSync: syncStore,
 		clock: { now: () => now },
-		riding: () => options.riding ?? false,
+		riding: () =>
+			typeof options.riding === 'function' ? options.riding() : options.riding ?? false,
 		bus
 	});
 	return { sync, calls: fake.calls, syncStore, events };
@@ -348,4 +363,112 @@ it('shares one run between concurrent calls', async () => {
 	const [first, second] = await Promise.all([sync({ today }), sync({ today, force: true })]);
 	expect(second).toBe(first);
 	expect(calls.upsert).toHaveLength(1);
+});
+
+it('reports a connection store read failure', async () => {
+	const { sync } = setup({
+		store: { read: () => err('disk'), write: () => ok(undefined), clear: () => ok(undefined) }
+	});
+	expect(await sync({ today })).toEqual(err('disk'));
+});
+
+it('reports a sync marker read failure', async () => {
+	const { sync } = setup({
+		planSyncStore: { read: () => err('disk'), write: () => ok(undefined) }
+	});
+	expect(await sync({ today })).toEqual(err('disk'));
+});
+
+it('reports a plan source failure', async () => {
+	const { sync } = setup({ planSource: { latest: async () => err('coach broke') } });
+	expect(await sync({ today })).toEqual(err('coach broke'));
+});
+
+it('reports a workout export failure', async () => {
+	const { sync } = setup({ workoutExport: { get: async () => err('workouts broke') } });
+	expect(await sync({ today })).toEqual(err('workouts broke'));
+});
+
+it('reports a workout listing failure', async () => {
+	const { sync } = setup({ plannedError: 'offline' });
+	expect(await sync({ today })).toEqual(err('offline'));
+});
+
+it('reports a note listing failure', async () => {
+	const { sync } = setup({ notesError: 'offline' });
+	expect(await sync({ today })).toEqual(err('offline'));
+});
+
+it('stops deleting when a ride starts mid-run and retries the rest next time', async () => {
+	let checks = 0;
+	const { sync, calls, syncStore } = setup({
+		remote: [
+			remote('r1', 'toomanywatts:plan:p1:session:old-1'),
+			remote('r2', 'toomanywatts:plan:p1:session:old-2'),
+			remote('r3', 'toomanywatts:plan:p1:session:old-3')
+		],
+		// The first check opens the run; the third stops the delete loop after one deletion.
+		riding: () => ++checks >= 3
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value?.deleted).toBe(1);
+	expect(calls.remove).toEqual([{ athleteId: 'i1', eventId: 'r1' }]);
+	expect(result.value?.skipped.join(' ')).toContain('remain');
+	// The marker is not written while stale events remain, so the next run retries them.
+	expect(syncStore.read()).toEqual(ok(null));
+});
+
+it('reports a marker write failure after a clean push', async () => {
+	const { sync, calls } = setup({
+		planSyncStore: { read: () => ok(null), write: () => err('disk') }
+	});
+	expect(await sync({ today })).toEqual(err('disk'));
+	expect(calls.upsert).toHaveLength(1);
+});
+
+it('reports a listing failure during a reset cleanup', async () => {
+	const state: PlanSyncState = { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: 1 };
+	const { sync } = setup({ plan: null, state, plannedError: 'offline' });
+	expect(await sync({ today })).toEqual(err('offline'));
+});
+
+it('reports a marker clear failure after a reset cleanup', async () => {
+	const state: PlanSyncState = { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: 1 };
+	const { sync } = setup({
+		plan: null,
+		planSyncStore: { read: () => ok(state), write: () => err('disk') }
+	});
+	expect(await sync({ today })).toEqual(err('disk'));
+});
+
+it('keeps the marker when a reset cleanup cannot finish within the delete cap', async () => {
+	const state: PlanSyncState = { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: 1 };
+	const stale = Array.from({ length: 25 }, (_, index) =>
+		remote(`r${index}`, `toomanywatts:plan:p1:session:old-${index}`)
+	);
+	const { sync, calls, syncStore } = setup({ plan: null, state, remote: stale });
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value?.deleted).toBe(20);
+	expect(calls.remove).toHaveLength(20);
+	expect(result.value?.skipped.join(' ')).toContain('remain');
+	// The marker stays while events remain, so the next run retries the other five.
+	expect(syncStore.read()).toEqual(ok(state));
+});
+
+it('turns an unexpected throw into a reported failure', async () => {
+	const { sync } = setup({
+		planSource: {
+			latest: async () => {
+				throw new Error('boom');
+			}
+		}
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(false);
+	if (result.ok) return;
+	expect(result.error).toContain('Intervals.icu plan sync failed');
 });

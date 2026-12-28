@@ -230,3 +230,36 @@ it('keeps the import when the sync marker cannot be saved, and says so', async (
 	expect(drafts).toHaveLength(1);
 	expect(result.value.skipped.join(' ')).toContain('sync marker could not be saved');
 });
+
+const baseDeps = () => ({
+	gateway: scriptedIntervalsGateway().gateway,
+	store: memoryConnectionStore(connection),
+	planSource: memoryPlanSource(),
+	planImporter: memoryPlanImporter().importer,
+	planSync: memoryPlanSyncStore(),
+	clock: fixedClock(now),
+	riding: () => false,
+	bus: new EventBus()
+});
+
+it('reports a store read failure', async () => {
+	const run = ImportPlanFromIntervals({
+		...baseDeps(),
+		store: { read: () => err('disk'), write: () => ok(undefined), clear: () => ok(undefined) }
+	});
+	expect(await run()).toEqual(err('disk'));
+});
+
+it('reports a plan source failure', async () => {
+	const run = ImportPlanFromIntervals({
+		...baseDeps(),
+		planSource: { latest: async () => err('coach broke') }
+	});
+	expect(await run()).toEqual(err('coach broke'));
+});
+
+it('reports a calendar read failure', async () => {
+	const gateway = scriptedIntervalsGateway({ plannedNotes: err('offline') }).gateway;
+	const run = ImportPlanFromIntervals({ ...baseDeps(), gateway });
+	expect(await run()).toEqual(err('offline'));
+});

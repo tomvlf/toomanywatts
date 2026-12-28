@@ -98,16 +98,15 @@ export const ImportPlanFromIntervals =
 			}
 			payloads.push(parsed.value);
 		}
-		if (payloads.length === 0)
+		// Several plans on the remote: the newest wins, the others are reported as left out.
+		// No readable manifest at all answers null here.
+		const best = newestManifest(payloads);
+		if (best === null)
 			return err(
 				skipped.length > 0
 					? `No readable Too Many Watts plan was found on the Intervals.icu calendar. ${skipped[0]}`
 					: 'No Too Many Watts plan was found on the Intervals.icu calendar.'
 			);
-
-		// Several plans on the remote: the newest wins, the others are reported as left out.
-		const best = newestManifest(payloads);
-		if (best === null) return err('No Too Many Watts plan was found on the Intervals.icu calendar.');
 		if (payloads.length > 1) {
 			for (const payload of payloads) {
 				if (payload.plan.id !== best.plan.id || payload.plan.revision !== best.plan.revision)
@@ -117,9 +116,8 @@ export const ImportPlanFromIntervals =
 			}
 		}
 		const draft = manifestToPlanDraft(best, now);
-		if (!draft.ok) return draft;
 
-		const imported = await deps.planImporter.import(draft.value);
+		const imported = await deps.planImporter.import(draft);
 		if (!imported.ok) return imported;
 		// Mark the imported revision as already on the remote calendar: the remote events carry the
 		// same plan and session IDs, so the next background sync must not push until the local plan
@@ -136,7 +134,7 @@ export const ImportPlanFromIntervals =
 			);
 		const outcome: PlanImportOutcome = {
 			planId: imported.value.planId,
-			sessions: draft.value.sessions.length,
+			sessions: draft.sessions.length,
 			skipped
 		};
 		deps.bus.emit('IntervalsPlanImported', outcome);

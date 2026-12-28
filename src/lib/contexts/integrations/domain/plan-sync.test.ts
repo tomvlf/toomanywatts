@@ -127,6 +127,20 @@ describe('encodeManifestPayload and parseManifestPayload', () => {
 		expect(parseManifestPayload(JSON.stringify(noGoal)).ok).toBe(false);
 	});
 
+	it('rejects non-object plans, goals and sessions, and an empty plan id', () => {
+		const broken = (mutate: (row: Record<string, unknown>) => void) => {
+			const row = payload() as unknown as Record<string, unknown>;
+			mutate(row);
+			return parseManifestPayload(JSON.stringify(row)).ok;
+		};
+		expect(broken((row) => (row.plan = 'x'))).toBe(false);
+		expect(broken((row) => ((row.plan as Record<string, unknown>).id = ''))).toBe(false);
+		expect(broken((row) => ((row.plan as Record<string, unknown>).goal = 'x'))).toBe(false);
+		expect(broken((row) => ((row.plan as Record<string, unknown>).goal = []))).toBe(false);
+		expect(broken((row) => (row.sessions = [null]))).toBe(false);
+		expect(broken((row) => (row.sessions = ['text']))).toBe(false);
+	});
+
 	it('rejects invalid plan fields', () => {
 		const cases: [string, unknown][] = [
 			['revision', 0],
@@ -202,15 +216,13 @@ describe('newestManifest', () => {
 
 describe('manifestToPlanDraft', () => {
 	it('carries the plan fields and marks every session planned', () => {
-		const result = manifestToPlanDraft(payload(), 123);
-		expect(result.ok).toBe(true);
-		if (!result.ok) return;
-		expect(result.value.planId).toBe('p1');
-		expect(result.value.remoteRevision).toBe(2);
-		expect(result.value.importedAt).toBe(123);
-		expect(result.value.goal.name).toBe('Gran fondo');
-		expect(result.value.sessions).toHaveLength(1);
-		expect(result.value.sessions[0]).toMatchObject({
+		const draft = manifestToPlanDraft(payload(), 123);
+		expect(draft.planId).toBe('p1');
+		expect(draft.remoteRevision).toBe(2);
+		expect(draft.importedAt).toBe(123);
+		expect(draft.goal.name).toBe('Gran fondo');
+		expect(draft.sessions).toHaveLength(1);
+		expect(draft.sessions[0]).toMatchObject({
 			id: 's1',
 			workoutName: 'Sweet spot',
 			status: 'planned'
@@ -226,11 +238,9 @@ describe('manifestToPlanDraft', () => {
 				markedSession({ id: 'b', date: '2026-12-21', minutes: 99 })
 			]
 		};
-		const result = manifestToPlanDraft(duplicated, 0);
-		expect(result.ok).toBe(true);
-		if (!result.ok) return;
-		expect(result.value.sessions.map((session) => session.id)).toEqual(['a', 'b']);
-		expect(result.value.sessions[1].minutes).toBe(30);
+		const draft = manifestToPlanDraft(duplicated, 0);
+		expect(draft.sessions.map((session) => session.id)).toEqual(['a', 'b']);
+		expect(draft.sessions[1].minutes).toBe(30);
 	});
 });
 

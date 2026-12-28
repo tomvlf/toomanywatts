@@ -195,26 +195,18 @@ export const SyncPlanToIntervals =
 			}
 			const drafts: PlannedEventDraft[] = [];
 			for (const event of mapped.events) {
-				const known = meta.get(event.externalId);
-				if (!known) {
-					drafts.push(event);
-					continue;
-				}
+				// Every mapped event references a readable workout, so meta always holds its entry.
+				const known = meta.get(event.externalId)!;
 				const encoded = encodeWorkoutFile(known.workout);
-				if (!encoded.ok) {
-					drafts.push(event);
-					skipped.push(`Session ${known.sessionId}: no workout file attached (${encoded.error})`);
-					continue;
-				}
-				if ('filename' in encoded.value) {
+				if ('filename' in encoded) {
 					drafts.push({
 						...event,
-						filename: encoded.value.filename,
-						fileContents: encoded.value.contents
+						filename: encoded.filename,
+						fileContents: encoded.contents
 					});
 				} else {
 					drafts.push(event);
-					skipped.push(`Session ${known.sessionId}: no workout file attached (${encoded.value.skip})`);
+					skipped.push(`Session ${known.sessionId}: no workout file attached (${encoded.skip})`);
 				}
 			}
 

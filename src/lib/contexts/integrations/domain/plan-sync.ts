@@ -428,7 +428,7 @@ export function newestManifest(
 export function manifestToPlanDraft(
 	payload: PlanManifestPayload,
 	importedAt: number
-): Result<ImportedPlanDraft> {
+): ImportedPlanDraft {
 	const seen = new Set<ID>();
 	const sessions: ImportedSession[] = [];
 	for (const session of payload.sessions) {
@@ -437,7 +437,7 @@ export function manifestToPlanDraft(
 		sessions.push({ ...session, status: 'planned' });
 	}
 	sessions.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-	return ok({
+	return {
 		planId: payload.plan.id,
 		remoteRevision: payload.plan.revision,
 		importedAt,
@@ -447,7 +447,7 @@ export function manifestToPlanDraft(
 		periodization: payload.plan.periodization,
 		generatedAt: payload.plan.generatedAt,
 		sessions
-	});
+	};
 }
 
 /** The human-readable line of a session event: what the plan is, and that edits are overwritten. */
