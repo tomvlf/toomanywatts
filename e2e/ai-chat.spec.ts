@@ -359,3 +359,56 @@ test('a ride in another tab closes the chat here too', async ({ page, context })
 	await page.reload();
 	await expect(page.getByLabel('Message')).toBeVisible();
 });
+
+test('the Intervals.icu credential never reaches the AI provider', async ({ page }) => {
+	// A connected Intervals.icu account whose OAuth token is a sentinel, plus the fake
+	// provider connection the other tests seed.
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'tmw.intervals.connection',
+			JSON.stringify({
+				athleteId: 'i77',
+				athleteName: 'Test Rider',
+				connectedAt: 1,
+				keyHint: 'real',
+				credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+			})
+		);
+		localStorage.setItem(
+			'tmw.ai.mistral.connection',
+			JSON.stringify({
+				provider: 'mistral',
+				model: 'mistral-small-latest',
+				connectedAt: 1,
+				keyHint: 'fake',
+				key: 'fake'
+			})
+		);
+	});
+	// The background sync a stored connection starts must not leave the browser either.
+	await page.route('https://intervals.icu/**', (route) =>
+		route.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*' }, json: {} })
+	);
+	// The provider gateway records everything it is asked to send, then answers.
+	await page.route('**/gateways/provider.ts*', (route) =>
+		route.fulfill({
+			contentType: 'application/javascript',
+			body: `
+export function providerGateway() {
+	return { async *stream(messages, tools, signal) {
+		window.__aiPayload = JSON.stringify({ messages, tools });
+		yield { ok: true, value: { kind: 'text', text: 'Noted.' } };
+	} };
+}`
+		})
+	);
+	await page.goto('/chat');
+	await ask(page, 'How is my training?');
+	await expect(page.getByRole('heading', { name: 'Noted.' })).toBeVisible();
+	const payload = await page.evaluate(
+		() => (window as unknown as { __aiPayload?: string }).__aiPayload
+	);
+	expect(payload, 'the provider gateway was never called').toBeTruthy();
+	expect(payload).not.toContain('test-token-never-real');
+	expect(payload).not.toMatch(/accessToken|apiKey|client_secret|credential|intervals/i);
+});

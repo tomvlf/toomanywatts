@@ -9,7 +9,7 @@
 | 2 — infrastructure + UI | **Done 2026-12-28** (commit `feat(integrations): …phase 2`) | Async PKCE port + production `browserOAuthPkce` (RFC 7636 vector tested), `OAuthConfigSource` port, `oauth-route.http.ts` (config + exchange vs same-origin routes, 404 → hidden), `oauth-pending.local.ts` (sessionStorage), use cases read config via the source, wired through `module.ts` + `composition/integrations.ts`, settings button + callback route (query stripped before any await), page title registered, e2e OAuth flow + absence tests in `e2e/integrations.spec.ts` (9/9 green), SW proven safe by new `tests/agentic/service-worker-oauth.test.ts` (no CODEOWNERS edit needed). Real-provider testing still needs D1. |
 | 2b — rate-limit-aware sync | **Not started — added 2026-12-28** after reading the authoritative API doc (README §2c): OAuth budgets are per app (min 5000/day), current sync cadence was designed per API key. Needs owner design input (D6). |
 | 3 — exchange route (Worker) | Not started | Needs D4 (owner approval of `cloudflare.config.ts` etc.) |
-| 4 — security verification | Not started | Includes `no-secrets.test.ts` repo guard |
+| 4 — security verification | **Done 2026-12-28** (commit `test(security): …phase 4`) | New `tests/agentic/no-credential-access.test.ts` (AI surfaces stay credential-free: imports, tool registries, attachment kinds, prompt inputs), `tests/agentic/no-secrets.test.ts` (repo guard: sensitive filenames, literal secret assignments, `.dev.vars` now gitignored), `tests/agentic/backup-excludes-credentials.test.ts` (only integrations touches `tmw.intervals.*`; backup path never touches web storage; codec net covers the credential field names), `src/lib/contexts/integrations/credential-in-errors.test.ts` (sentinel credentials driven through every gateway/use-case failure path incl. upstream bodies that echo the token — no error, URL, body or DTO carries it), e2e `ai-chat.spec.ts` (AI provider payload never contains the token). `csp.test.ts` unmodified and green. |
 | 5 — docs + constraint amendment | Not started | Needs D4 (AGENTS.md is CODEOWNERS) |
 
 Plan for the implementing agent. Read [README.md](./README.md) first; it contains the
@@ -402,13 +402,18 @@ explicitly documented accepted residual risk.
 - [ ] D1–D4 answered (D5 decided: option C); phase-0 probes committed.
 - [ ] OAuth connect works in the mocked e2e flow and manually against the owner's test
       account (manual step, owner).
-- [ ] BYOK path unchanged and still the default when the route or config is absent.
-- [ ] `csp.test.ts` unmodified and green; `no-ai-mutation` green; new isolation tests green.
-- [ ] No credential in any error, log, URL (after strip), backup, or AI payload — proven
-      by tests, not by reading code.
+- [x] BYOK path unchanged and still the default when the route or config is absent
+      (e2e `without the OAuth route the button stays hidden and the API key still works`).
+- [x] `csp.test.ts` unmodified and green; `no-ai-mutation` green; new isolation tests green
+      (phase 4: `no-credential-access.test.ts`).
+- [x] No credential in any error, log, URL (after strip), backup, or AI payload — proven
+      by tests, not by reading code (phase 4: `credential-in-errors.test.ts`,
+      `backup-excludes-credentials.test.ts`, `no-secrets.test.ts`, e2e AI-payload test).
 - [ ] Disconnect revokes server-side (best effort) and always clears locally; erase
       clears; reconnect is one click; `CONNECTION_KEY` rename guarded by a test.
-- [ ] `npm run check` green; coverage floors not lowered; impacted tests green.
+- [x] `npm run check` green; coverage floors not lowered; impacted tests green
+      (phase 4 verified 2026-12-28: lint, 3745 unit, 114 agentic, coverage exit 0 with zero
+      uncovered statements in integrations, build, impacted incl. ai-chat browser specs).
 - [ ] `CONTEXT.md` and AGENTS.md updated; owner approved every platform-file diff.
 
 ## Notes for the implementing agent
