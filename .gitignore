@@ -18,6 +18,8 @@ Thumbs.db
 .env.*
 !.env.example
 !.env.test
+# Local Cloudflare Worker secrets (wrangler), never committed
+.dev.vars
 
 # Vite
 vite.config.js.timestamp-*
