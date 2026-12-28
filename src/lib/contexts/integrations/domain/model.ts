@@ -28,9 +28,12 @@ export const OAUTH_CONFIG_PATH = '/api/intervals-oauth/config';
 /**
  * The scopes this app requests. Format per the authoritative OAuth doc (forum thread 2759,
  * first post): comma-separated, one variant per scope, and WRITE implies READ — so
- * ACTIVITY:WRITE covers both importing and uploading. CHATS and LIBRARY are not needed.
+ * ACTIVITY:WRITE covers both importing and uploading, and CALENDAR:WRITE covers both reading
+ * the calendar and pushing the coach's plan to it (SyncPlanToIntervals). CHATS and LIBRARY are
+ * not needed. Owner decision 2026-12-28: CALENDAR:WRITE replaces CALENDAR:READ so OAuth
+ * connections can sync the plan too.
  */
-export const OAUTH_SCOPES = 'ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:READ,SETTINGS:READ';
+export const OAUTH_SCOPES = 'ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
 
 /** Prefix of every external ID this app gives Intervals.icu, so a re-upload never duplicates. */
 export const EXTERNAL_ID_PREFIX = 'toomanywatts:';

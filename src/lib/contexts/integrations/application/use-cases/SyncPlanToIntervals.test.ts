@@ -17,7 +17,13 @@ import {
 } from '../../domain/ports';
 import { SyncPlanToIntervals } from './SyncPlanToIntervals';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 const now = 1_700_000_000_000;
 const today = '2026-12-17';
 

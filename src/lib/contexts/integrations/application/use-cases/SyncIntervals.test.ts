@@ -19,7 +19,7 @@ const connection: StoredConnection = {
 	athleteName: null,
 	connectedAt: Date.parse('2026-12-10T08:00:00Z'),
 	keyHint: 'abcd',
-	key: 'secret-abcd'
+	credential: { kind: 'apiKey', key: 'secret-abcd' }
 };
 const finished = {
 	imported: 2,

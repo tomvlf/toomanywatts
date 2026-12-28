@@ -7,7 +7,17 @@
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { SportId } from '$lib/shared-kernel/sports';
-import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
+import { credentialSecret } from './model';
+import type {
+	IntervalsAthlete,
+	OAuthClientConfig,
+	OAuthPkcePair,
+	OAuthTokenResponse,
+	PendingOAuth,
+	StoredConnection,
+	StoredCredential,
+	UploadRecord
+} from './model';
 import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
@@ -52,8 +62,13 @@ export type UploadReceipt = Readonly<{ remoteId: string | null; created: boolean
  * failure (offline, refused key, rate limit, unreadable reply) comes back as its own message.
  */
 export interface IntervalsGateway {
-	/** The athlete the key belongs to; also proves the key works. */
-	athlete(key: string): Promise<Result<IntervalsAthlete>>;
+	/** The athlete the credential belongs to; also proves the credential works. */
+	athlete(credential: StoredCredential): Promise<Result<IntervalsAthlete>>;
+	/**
+	 * Revoke an OAuth token server-side (DELETE /api/v1/disconnect-app). API-key
+	 * connections have nothing to revoke and answer ok without a request.
+	 */
+	revoke(connection: StoredConnection): Promise<Result<void>>;
 	/** Send one activity. */
 	upload(connection: StoredConnection, file: UploadFile): Promise<ItemResult<UploadReceipt>>;
 	/** Activities that started between two local days, both inclusive. */
@@ -263,14 +278,52 @@ export interface ActivityImporter {
 	finish(): Promise<void>;
 }
 
-/** The link and its key in this browser only: never in IndexedDB or backups. */
+/** The link and its credential in this browser only: never in IndexedDB or backups. */
 export interface ConnectionStore {
-	/** The saved key and account; null when there is none. */
+	/** The saved credential and account; null when there is none. */
 	read(): Result<StoredConnection | null>;
-	/** Save a key and account. */
+	/** Save a credential and account. */
 	write(connection: StoredConnection): Result<void>;
 	/** Forget them. */
 	clear(): Result<void>;
+}
+
+/**
+ * Exchanges an OAuth authorization code for a token. Production: the optional
+ * same-origin route (OAUTH_EXCHANGE_PATH) that forwards to Intervals.icu server-to-server;
+ * the browser never calls the Intervals.icu token endpoint directly.
+ */
+export interface OAuthExchange {
+	/** Swap the code for a token through the same-origin route. */
+	exchange(input: {
+		code: string;
+		verifier: string;
+		/** Byte-identical to the redirect_uri of the authorize request. */
+		redirectUri: string;
+		clientId: string;
+	}): Promise<Result<OAuthTokenResponse>>;
+}
+
+/** A connect attempt in progress; sessionStorage-backed so it dies with the tab. */
+export interface PendingOAuthStore {
+	/** The attempt in progress; null when there is none. */
+	read(): Result<PendingOAuth | null>;
+	/** Remember an attempt. */
+	write(pending: PendingOAuth): Result<void>;
+	/** Forget the attempt. */
+	clear(): Result<void>;
+}
+
+/** Generates the PKCE pair and CSRF state for one connect attempt (crypto-backed). */
+export interface OAuthPkce {
+	/** A fresh state, verifier and S256 challenge; async because Web Crypto is. */
+	generate(): Promise<OAuthPkcePair>;
+}
+
+/** Reads the public OAuth client configuration from the optional same-origin route. */
+export interface OAuthConfigSource {
+	/** The configuration; null when this deployment has no OAuth route configured. */
+	read(): Promise<Result<OAuthClientConfig | null>>;
 }
 
 /** Which local activities this browser uploaded, kept beside the connection. */
@@ -530,18 +583,63 @@ export function memoryConnectionStore(initial: StoredConnection | null = null): 
 	let stored = initial;
 	return {
 		read: () => ok(stored),
-		/** Remembers the key. */
+		/** Remembers the credential. */
 		write(connection) {
 			stored = connection;
 			return ok(undefined);
 		},
-		/** Forgets the key. */
+		/** Forgets the credential. */
 		clear() {
 			stored = null;
 			return ok(undefined);
 		}
 	};
 }
+
+/** Scriptable in-memory OAuth exchange for tests; records every call. */
+export function memoryOAuthExchange(answer: Result<OAuthTokenResponse> = ok({ accessToken: 'test-token-never-real' })) {
+	const calls: { code: string; verifier: string; redirectUri: string; clientId: string }[] = [];
+	const exchange: OAuthExchange = {
+		/** Answers with the scripted result and records the call. */
+		async exchange(input) {
+			calls.push(input);
+			return answer;
+		}
+	};
+	return { exchange, calls };
+}
+
+/** In-memory pending-OAuth store for tests. */
+export function memoryPendingOAuthStore(initial: PendingOAuth | null = null): PendingOAuthStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		/** Remembers the attempt. */
+		write(pending) {
+			stored = pending;
+			return ok(undefined);
+		},
+		/** Forgets the attempt. */
+		clear() {
+			stored = null;
+			return ok(undefined);
+		}
+	};
+}
+
+/** Fixed PKCE pair for tests; production generates real random values. */
+export const fixedOAuthPkce = (pair: OAuthPkcePair): OAuthPkce => ({
+	/** Always the same pair. */
+	generate: () => Promise.resolve(pair)
+});
+
+/** Fixed OAuth client configuration for tests. */
+export const memoryOAuthConfigSource = (
+	config: OAuthClientConfig | null = { clientId: '42' }
+): OAuthConfigSource => ({
+	/** Always the same answer. */
+	read: () => Promise.resolve(ok(config))
+});
 
 /** Keep one record per activity and athlete, the newest upload winning, as the local adapter does. */
 export function memoryUploadLedger(initial: readonly UploadRecord[] = []): UploadLedger {
@@ -580,6 +678,8 @@ export function scriptedIntervalsGateway(
 	answers: {
 		/** The answer about the account. */
 		athlete?: Result<IntervalsAthlete>;
+		/** The answer to a revoke call. */
+		revoke?: Result<void>;
 		/** The answer to an upload. */
 		upload?: Result<UploadReceipt>;
 		/** Listed activities; a window gets those whose local start day falls inside it. */
@@ -606,6 +706,7 @@ export function scriptedIntervalsGateway(
 ) {
 	const calls: {
 		athlete: string[];
+		revoke: string[];
 		upload: { athleteId: string; file: UploadFile }[];
 		activities: [Day, Day][];
 		fitFile: string[];
@@ -617,6 +718,7 @@ export function scriptedIntervalsGateway(
 		wellness: [Day, Day][];
 	} = {
 		athlete: [],
+		revoke: [],
 		upload: [],
 		activities: [],
 		fitFile: [],
@@ -628,10 +730,16 @@ export function scriptedIntervalsGateway(
 		wellness: []
 	};
 	const gateway: IntervalsGateway = {
-		/** The account that belongs to the key. */
-		async athlete(key) {
-			calls.athlete.push(key);
+		/** The account that belongs to the credential. */
+		async athlete(credential) {
+			calls.athlete.push(credentialSecret(credential));
 			return answers.athlete ?? ok({ id: 'i1', name: 'Athlete' });
+		},
+		/** Pretends to revoke an OAuth token; API keys need no request. */
+		async revoke(connection) {
+			if (connection.credential.kind !== 'oauth') return ok(undefined);
+			calls.revoke.push(connection.athleteId);
+			return answers.revoke ?? ok(undefined);
 		},
 		/** Pretends to upload a file. */
 		async upload(connection, file) {
