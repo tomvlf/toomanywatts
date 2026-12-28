@@ -499,10 +499,21 @@ export type GoalWarningAuditEntry = AuditEntryBase &
 		/** The warnings. */
 		warnings: readonly GuardrailWarning[];
 	}>;
+/** Audit entry written when a plan is imported from Intervals.icu as the first local revision. */
+export type PlanImportedAuditEntry = AuditEntryBase &
+	Readonly<{
+		/** The kind of entry. */
+		kind: 'plan-imported';
+		/** The remote the plan was imported from. */
+		source: 'intervals.icu';
+		/** The plan revision on the remote. */
+		remoteRevision: number;
+	}>;
 /** Every kind of entry in the coach audit log, the trail behind each coaching change. */
 export type AuditEntry =
 	| PlanGeneratedAuditEntry
 	| CoachDecisionAuditEntry
 	| SessionReviewAuditEntry
 	| PlanAdaptedAuditEntry
-	| GoalWarningAuditEntry;
+	| GoalWarningAuditEntry
+	| PlanImportedAuditEntry;

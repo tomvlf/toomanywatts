@@ -13,6 +13,7 @@ import type {
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
+	PlanImportedAuditEntry,
 	PlanningEvidence,
 	RecordingSummary,
 	SessionReviewAuditEntry,
@@ -48,12 +49,23 @@ export class MemoryPlanRepository implements PlanRepository {
 
 	/** Reject duplicate IDs and mismatched audits before installing either half of a generation. */
 	async saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>> {
+		return this.insertNew(plan, audit);
+	}
+
+	/** Reject duplicate IDs and mismatched audits before installing either half of an import. */
+	async saveImported(plan: Plan, audit: PlanImportedAuditEntry): Promise<Result<void>> {
+		return this.insertNew(plan, audit);
+	}
+
+	/** Install a new plan and its audit together, rejecting duplicate IDs and foreign audits. */
+	private insertNew(
+		plan: Plan,
+		audit: PlanGeneratedAuditEntry | PlanImportedAuditEntry
+	): Result<void> {
 		if (this.plans.has(plan.id)) return err(`Plan ${plan.id} already exists.`);
 		if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
-		const savedPlan = structuredClone(plan);
-		const savedAudit = structuredClone(audit);
-		this.plans.set(plan.id, savedPlan);
-		this.audit.push(savedAudit);
+		this.plans.set(plan.id, structuredClone(plan));
+		this.audit.push(structuredClone(audit));
 		return ok(undefined);
 	}
 
