@@ -4,6 +4,7 @@ import {
 	fakeFitEncoder,
 	fixedOAuthPkce,
 	memoryConnectionStore,
+	memoryOAuthConfigSource,
 	memoryOAuthExchange,
 	memoryPendingOAuthStore,
 	memoryUploadLedger,
@@ -79,7 +80,10 @@ it('fakes the OAuth exchange, pending attempt and PKCE pair', async () => {
 	pending.clear();
 	expect(pending.read()).toEqual(ok(null));
 	const pair = { state: 's', verifier: 'v', challenge: 'ch' };
-	expect(fixedOAuthPkce(pair).generate()).toEqual(pair);
+	expect(await fixedOAuthPkce(pair).generate()).toEqual(pair);
+	const config = memoryOAuthConfigSource({ clientId: '42' });
+	expect(await config.read()).toEqual(ok({ clientId: '42' }));
+	expect(await memoryOAuthConfigSource(null).read()).toEqual(ok(null));
 });
 
 it('scripts history: listing by window, files and failures', async () => {

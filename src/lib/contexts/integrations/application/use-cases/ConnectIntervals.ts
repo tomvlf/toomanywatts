@@ -15,13 +15,13 @@ import {
 	keyHint,
 	parseApiKey,
 	type IntervalsConnection,
-	type OAuthClientConfig,
 	type StoredConnection
 } from '../../domain/model';
 import type {
 	Clock,
 	ConnectionStore,
 	IntervalsGateway,
+	OAuthConfigSource,
 	OAuthExchange,
 	OAuthPkce,
 	PendingOAuthStore,
@@ -81,8 +81,8 @@ export const ConnectIntervals =
  */
 export const BeginOAuthConnect =
 	(deps: {
-		/** The public client configuration, served by the optional route from Worker env. */
-		config: OAuthClientConfig;
+		/** Reads the public client configuration from the optional same-origin route. */
+		config: OAuthConfigSource;
 		/** Remembers the attempt (sessionStorage-backed). */
 		pending: PendingOAuthStore;
 		/** Generates the PKCE pair and state. */
@@ -93,11 +93,13 @@ export const BeginOAuthConnect =
 		clock: Clock;
 	}) =>
 	/** `origin` is the app's own origin, e.g. https://app.example. */
-	(origin: string): Result<string> => {
+	async (origin: string): Promise<Result<string>> => {
 		if (deps.riding()) return err('Intervals.icu waits until the ride ends.');
-		if (!/^\d+$/.test(deps.config.clientId))
+		const config = await deps.config.read();
+		if (!config.ok) return config;
+		if (!config.value || !/^\d+$/.test(config.value.clientId))
 			return err('OAuth sign-in is not configured on this deployment.');
-		const pair = deps.pkce.generate();
+		const pair = await deps.pkce.generate();
 		// Derived once here and reused byte-identically in the token exchange: a mismatch
 		// between the two redirect_uri values is a top cause of exchange failures.
 		const redirectUri = `${origin}${OAUTH_CALLBACK_PATH}`;
@@ -110,7 +112,7 @@ export const BeginOAuthConnect =
 		if (!saved.ok) return saved;
 		const url = new URL(INTERVALS_AUTHORIZE_URL);
 		url.searchParams.set('response_type', 'code');
-		url.searchParams.set('client_id', deps.config.clientId);
+		url.searchParams.set('client_id', config.value.clientId);
 		url.searchParams.set('redirect_uri', redirectUri);
 		url.searchParams.set('scope', OAUTH_SCOPES);
 		url.searchParams.set('state', pair.state);
@@ -127,7 +129,8 @@ export const BeginOAuthConnect =
  */
 export const CompleteOAuthConnect =
 	(deps: {
-		config: OAuthClientConfig;
+		/** Reads the public client configuration from the optional same-origin route. */
+		config: OAuthConfigSource;
 		pending: PendingOAuthStore;
 		/** Exchanges the code for a token via the same-origin route. */
 		exchange: OAuthExchange;
@@ -144,11 +147,15 @@ export const CompleteOAuthConnect =
 		if (input.state !== pending.state)
 			return err('The sign-in answer did not match this browser; start again from Settings.');
 		if (!input.code) return err('Intervals.icu sent no code; start again from Settings.');
+		const config = await deps.config.read();
+		if (!config.ok) return config;
+		if (!config.value || !/^\d+$/.test(config.value.clientId))
+			return err('OAuth sign-in is not configured on this deployment.');
 		const exchanged = await deps.exchange.exchange({
 			code: input.code,
 			verifier: pending.verifier,
 			redirectUri: pending.redirectUri,
-			clientId: deps.config.clientId
+			clientId: config.value.clientId
 		});
 		if (!exchanged.ok) {
 			deps.pending.clear();

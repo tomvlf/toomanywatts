@@ -25,6 +25,7 @@ export const PAGE_TITLES: Readonly<Record<string, string>> = {
 	'/privacy': 'Privacy',
 	'/routes': 'Routes',
 	'/settings': 'Settings',
+	'/settings/intervals/callback': 'Intervals.icu sign-in',
 	'/time-machine': 'Time machine',
 	'/tracks/[id]': 'GPS track',
 	'/workout/[id]': 'Workout'

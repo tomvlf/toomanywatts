@@ -5,10 +5,12 @@ import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	fixedOAuthPkce,
 	memoryConnectionStore,
+	memoryOAuthConfigSource,
 	memoryOAuthExchange,
 	memoryPendingOAuthStore,
 	scriptedIntervalsGateway
 } from '../../domain/ports';
+import type { OAuthClientConfig } from '../../domain/model';
 import {
 	BeginOAuthConnect,
 	CompleteOAuthConnect,
@@ -16,7 +18,6 @@ import {
 	DisconnectIntervals
 } from './ConnectIntervals';
 
-const config = { clientId: '42' };
 const pair = { state: 'state-1', verifier: 'verifier-1', challenge: 'challenge-1' };
 
 function setup(answer?: Parameters<typeof scriptedIntervalsGateway>[0], riding = false) {
@@ -89,10 +90,10 @@ describe('ConnectIntervals', () => {
 });
 
 describe('BeginOAuthConnect', () => {
-	function begin(riding = false, clientId = '42') {
+	async function begin(riding = false, config: OAuthClientConfig | null = { clientId: '42' }) {
 		const pending = memoryPendingOAuthStore();
-		const result = BeginOAuthConnect({
-			config: { clientId },
+		const result = await BeginOAuthConnect({
+			config: memoryOAuthConfigSource(config),
 			pending,
 			pkce: fixedOAuthPkce(pair),
 			riding: () => riding,
@@ -101,8 +102,8 @@ describe('BeginOAuthConnect', () => {
 		return { result, pending };
 	}
 
-	it('builds the authorize URL and remembers the attempt', () => {
-		const { result, pending } = begin();
+	it('builds the authorize URL and remembers the attempt', async () => {
+		const { result, pending } = await begin();
 		expect(result.ok).toBe(true);
 		const url = new URL(result.ok ? result.value : '');
 		expect(url.origin + url.pathname).toBe('https://intervals.icu/oauth/authorize');
@@ -123,19 +124,21 @@ describe('BeginOAuthConnect', () => {
 		);
 	});
 
-	it('refuses during a ride and without a numeric client id, storing nothing', () => {
-		expect(begin(true).result.ok).toBe(false);
-		expect(begin(true).pending.read()).toEqual(ok(null));
-		expect(begin(false, 'not-a-number').result.ok).toBe(false);
-		expect(begin(false, 'not-a-number').pending.read()).toEqual(ok(null));
-		expect(begin(false, '').result.ok).toBe(false);
+	it('refuses during a ride and without a valid configuration, storing nothing', async () => {
+		expect((await begin(true)).result.ok).toBe(false);
+		expect((await begin(true)).pending.read()).toEqual(ok(null));
+		expect((await begin(false, { clientId: 'not-a-number' })).result.ok).toBe(false);
+		expect((await begin(false, { clientId: 'not-a-number' })).pending.read()).toEqual(ok(null));
+		expect((await begin(false, null)).result.ok).toBe(false);
+		expect((await begin(false, { clientId: '' })).result.ok).toBe(false);
 	});
 });
 
 describe('CompleteOAuthConnect', () => {
 	function oauthSetup(
 		answers?: Parameters<typeof scriptedIntervalsGateway>[0],
-		exchangeAnswer?: Parameters<typeof memoryOAuthExchange>[0]
+		exchangeAnswer?: Parameters<typeof memoryOAuthExchange>[0],
+		config: OAuthClientConfig | null = { clientId: '42' }
 	) {
 		const { gateway, calls } = scriptedIntervalsGateway(answers);
 		const store = memoryConnectionStore();
@@ -150,7 +153,7 @@ describe('CompleteOAuthConnect', () => {
 		});
 		const { exchange, calls: exchangeCalls } = memoryOAuthExchange(exchangeAnswer);
 		const complete = CompleteOAuthConnect({
-			config,
+			config: memoryOAuthConfigSource(config),
 			pending,
 			exchange,
 			gateway,
@@ -210,6 +213,14 @@ describe('CompleteOAuthConnect', () => {
 		expect((await badToken.complete({ code: 'code-1', state: 'state-1' })).ok).toBe(false);
 		expect(badToken.store.read()).toEqual(ok(null));
 		expect(badToken.pending.read()).toEqual(ok(null));
+	});
+
+	it('stores nothing when the deployment lost its OAuth configuration mid-flow', async () => {
+		const unconfigured = oauthSetup(undefined, undefined, null);
+		const result = await unconfigured.complete({ code: 'code-1', state: 'state-1' });
+		expect(result.ok).toBe(false);
+		expect(unconfigured.exchangeCalls).toEqual([]);
+		expect(unconfigured.store.read()).toEqual(ok(null));
 	});
 
 	it('never puts the token in an error message', async () => {

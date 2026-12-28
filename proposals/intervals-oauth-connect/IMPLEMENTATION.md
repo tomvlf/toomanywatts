@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 0 — probes + decisions | **Done 2026-12-28** | Probes 1–2 committed; D5 decided (option C); D1–D4 still open (owner) |
 | 1 — domain + use cases | **Done 2026-12-28** (commit `feat(integrations): …phase 1`) | Credential union, Begin/CompleteOAuthConnect, async DisconnectIntervals with best-effort revoke, backward-compatible localStorage parsing, Basic/Bearer gateway. 160 ctx tests, full unit suite, agentic, lint, build all green. Not yet wired into `module.ts` (phase 2). |
-| 2 — infrastructure + UI | Not started | Needs D1 (client_id) for real testing; wiring of the new ports into `module.ts`; callback route; settings UI; e2e |
+| 2 — infrastructure + UI | **Done 2026-12-28** (commit `feat(integrations): …phase 2`) | Async PKCE port + production `browserOAuthPkce` (RFC 7636 vector tested), `OAuthConfigSource` port, `oauth-route.http.ts` (config + exchange vs same-origin routes, 404 → hidden), `oauth-pending.local.ts` (sessionStorage), use cases read config via the source, wired through `module.ts` + `composition/integrations.ts`, settings button + callback route (query stripped before any await), page title registered, e2e OAuth flow + absence tests in `e2e/integrations.spec.ts` (9/9 green), SW proven safe by new `tests/agentic/service-worker-oauth.test.ts` (no CODEOWNERS edit needed). Real-provider testing still needs D1. |
 | 3 — exchange route (Worker) | Not started | Needs D4 (owner approval of `cloudflare.config.ts` etc.) |
 | 4 — security verification | Not started | Includes `no-secrets.test.ts` repo guard |
 | 5 — docs + constraint amendment | Not started | Needs D4 (AGENTS.md is CODEOWNERS) |

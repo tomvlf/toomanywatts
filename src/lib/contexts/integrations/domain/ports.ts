@@ -10,6 +10,7 @@ import type { SportId } from '$lib/shared-kernel/sports';
 import { credentialSecret } from './model';
 import type {
 	IntervalsAthlete,
+	OAuthClientConfig,
 	OAuthPkcePair,
 	OAuthTokenResponse,
 	PendingOAuth,
@@ -297,8 +298,14 @@ export interface PendingOAuthStore {
 
 /** Generates the PKCE pair and CSRF state for one connect attempt (crypto-backed). */
 export interface OAuthPkce {
-	/** A fresh state, verifier and S256 challenge. */
-	generate(): OAuthPkcePair;
+	/** A fresh state, verifier and S256 challenge; async because Web Crypto is. */
+	generate(): Promise<OAuthPkcePair>;
+}
+
+/** Reads the public OAuth client configuration from the optional same-origin route. */
+export interface OAuthConfigSource {
+	/** The configuration; null when this deployment has no OAuth route configured. */
+	read(): Promise<Result<OAuthClientConfig | null>>;
 }
 
 /** Which local activities this browser uploaded, kept beside the connection. */
@@ -496,7 +503,15 @@ export function memoryPendingOAuthStore(initial: PendingOAuth | null = null): Pe
 /** Fixed PKCE pair for tests; production generates real random values. */
 export const fixedOAuthPkce = (pair: OAuthPkcePair): OAuthPkce => ({
 	/** Always the same pair. */
-	generate: () => pair
+	generate: () => Promise.resolve(pair)
+});
+
+/** Fixed OAuth client configuration for tests. */
+export const memoryOAuthConfigSource = (
+	config: OAuthClientConfig | null = { clientId: '42' }
+): OAuthConfigSource => ({
+	/** Always the same answer. */
+	read: () => Promise.resolve(ok(config))
 });
 
 /** Keep one record per activity and athlete, the newest upload winning, as the local adapter does. */
