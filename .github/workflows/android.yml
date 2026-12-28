@@ -25,6 +25,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pull-requests: write
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -51,7 +52,19 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - run: node scripts/android-icons.mjs
-      - run: cd android && gradle assembleDebug
+      - name: Build debug APK
+        run: |
+          cd android
+          set -o pipefail
+          gradle assembleDebug --stacktrace 2>&1 | tee /tmp/tmw-gradle.log
+      # On a pull request, share the gradle output in a comment so a failure can be
+      # diagnosed without actions log permissions.
+      - name: Share the build log on the PR
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --body "Android gradle build log:" --body-file /tmp/tmw-gradle.log
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
