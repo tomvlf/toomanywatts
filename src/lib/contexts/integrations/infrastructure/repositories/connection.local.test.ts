@@ -171,7 +171,9 @@ describe('localPlannedStore', () => {
 			name: 'Z2',
 			type: 'Ride',
 			movingSeconds: 60,
-			load: 1
+			load: 1,
+			externalId: 'toomanywatts:plan:p1:session:s1',
+			description: 'coach session'
 		};
 		const calendar = {
 			athleteId: 'i1',
@@ -246,4 +248,42 @@ it('keeps the FTP last seen on Intervals.icu and drops a damaged one', () => {
 	expect(store.read()).toEqual(ok({ athleteId: 'i1', watts: 250 }));
 	storage.items.set(FTP_KEY, '{"athleteId":"i1","watts":"many"}');
 	expect(store.read()).toEqual(ok(null));
+});
+
+describe('localPlanSyncStore', () => {
+	it('round-trips the last push and reads a damaged entry as never pushed', async () => {
+		const { localPlanSyncStore, PLAN_SYNC_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localPlanSyncStore(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		const state = { athleteId: 'i1', planId: 'p1', revision: 3, syncedAt: 5 };
+		expect(store.write(state)).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok(state));
+		for (const bad of [
+			{ ...state, revision: 0 },
+			{ ...state, revision: 1.5 },
+			{ ...state, syncedAt: 'x' },
+			{ athleteId: 'i1', planId: 'p1' },
+			3
+		]) {
+			storage.items.set(PLAN_SYNC_KEY, JSON.stringify(bad));
+			expect(store.read()).toEqual(ok(null));
+		}
+	});
+
+	it('clears the marker when null is written', async () => {
+		const { localPlanSyncStore, PLAN_SYNC_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localPlanSyncStore(() => storage);
+		store.write({ athleteId: 'i1', planId: 'p1', revision: 3, syncedAt: 5 });
+		expect(store.write(null)).toEqual(ok(undefined));
+		expect(storage.items.has(PLAN_SYNC_KEY)).toBe(false);
+		expect(store.read()).toEqual(ok(null));
+	});
+
+	it('reports unavailable browser storage when constructed without one', async () => {
+		const { localPlanSyncStore } = await import('./connection.local');
+		// Node has no localStorage global, so the default browser storage is absent.
+		expect(localPlanSyncStore().read().ok).toBe(false);
+	});
 });

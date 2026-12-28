@@ -7,12 +7,14 @@ import {
 	memoryOAuthConfigSource,
 	memoryOAuthExchange,
 	memoryPendingOAuthStore,
+	memoryPlanSource,
 	memoryUploadLedger,
 	memoryActivityImporter,
 	memoryImportState,
 	memoryUploadSources,
 	scriptedIntervalsGateway
 } from './ports';
+import type { PlanSyncDto } from './plan-sync';
 import { err, ok } from '$lib/shared-kernel/types';
 
 const connection = {
@@ -30,6 +32,25 @@ it('stores and clears a connection in memory', () => {
 	expect(store.read()).toEqual({ ok: true, value: connection });
 	store.clear();
 	expect(store.read()).toEqual({ ok: true, value: null });
+});
+
+it('replaces the stored plan in memory', async () => {
+	const source = memoryPlanSource();
+	expect(await source.latest()).toEqual(ok(null));
+	const dto: PlanSyncDto = {
+		id: 'p1',
+		revision: 1,
+		goal: { id: 'g1', name: 'G', date: '2027-06-01', priority: 'A' },
+		startDate: '2026-12-01',
+		phase: 'base',
+		periodization: 'linear',
+		generatedAt: 1,
+		sessions: []
+	};
+	source.set(dto);
+	expect(await source.latest()).toEqual(ok(dto));
+	source.set(null);
+	expect(await source.latest()).toEqual(ok(null));
 });
 
 it('keeps one upload per activity and athlete', () => {

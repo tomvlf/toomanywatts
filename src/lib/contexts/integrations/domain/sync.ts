@@ -40,6 +40,10 @@ export type SyncOutcome = Readonly<{
 	uploaded: number;
 	/** Planned workouts in the copy. */
 	plannedWorkouts: number;
+	/** Calendar events the coach's plan push created or updated. */
+	planPushed: number;
+	/** Stale marked events the plan push deleted. */
+	planDeleted: number;
 }>;
 
 /**

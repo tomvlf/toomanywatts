@@ -8,6 +8,7 @@ import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { rideSessionReader } from '../contexts/persistence/infrastructure/repositories/ride-session.idb';
 import { readWorkoutSessions } from '../contexts/riding/application/queries/session-workout';
 import { readLibrary } from '../contexts/workouts/application/queries/library';
+import { readWorkoutExport } from '../contexts/workouts/application/queries/workout-export';
 import { GetWorkout } from '../contexts/workouts/application/use-cases/GetWorkout';
 import { ListCatalog } from '../contexts/workouts/application/use-cases/ListCatalog';
 import { ListWorkouts } from '../contexts/workouts/application/use-cases/ListWorkouts';
@@ -26,6 +27,8 @@ export function composeWorkouts(bindings: Bindings) {
 		get: GetWorkout(bindings.repo, undefined, bindings.workoutLibrary),
 		listCatalog: ListCatalog(bindings.repo, bindings.workoutLibrary),
 		readLibrary: readLibrary(bindings.repo, bindings.workoutLibrary),
+		/** Workout steps for the files attached to events pushed to Intervals.icu. */
+		readWorkoutExport: readWorkoutExport(bindings.repo, bindings.workoutLibrary),
 		saveWorkout: SaveWorkout(bindings.repo, bus),
 		/** Saved workout IDs (Phase 7). */
 		readSavedWorkouts: saved.read,

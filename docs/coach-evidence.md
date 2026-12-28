@@ -145,6 +145,12 @@ session); HRV morning readings and activity-to-session matching use local days b
 | `athlete-add`              | The athlete added this workout from the catalog; replans keep it                                                                                                                                             | The athlete decides                                                     | record |
 | `athlete-undo`             | The athlete put back the plan from before a change the AI advisor made; saved as a new revision, only while the sessions it changed still stand as it left them                                              | The athlete decides                                                     | record |
 
+### Plan import (`ImportPlan`)
+
+| Rule | What it does | Basis | Label |
+| --- | --- | --- | --- |
+| `imported-from-intervals` | Records that the plan was imported from Intervals.icu on a fresh instance: the original plan and session IDs are kept, every session is saved as planned, weeks are re-derived as 7-day microcycles whose targets equal the scheduled sums, and evidence, availability and polarization stay missing. It records an import, not training science. | Product choice of the intervals-plan-sync plan, session 2026-12-28; the audit entry states what was not carried over | product choice |
+
 ### Goal-based coaching (`goal-templates.ts`, `route-goal.ts`, `goal-assessment.ts`, `goal-trajectory.ts`, `goal-progress.ts`, `goal-season-planner.ts`, `goal-plan-in-worker.ts`)
 
 Goal-based coaching is opt-in beside legacy coaching. The athlete picks an approved goal

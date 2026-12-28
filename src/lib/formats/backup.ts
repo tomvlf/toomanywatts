@@ -420,7 +420,8 @@ const aggregateSchemas = new Map<string, z.ZodMiniType>([
 				'coach-decision-made',
 				'session-reviewed',
 				'plan-adapted',
-				'goal-warnings'
+				'goal-warnings',
+				'plan-imported'
 			]),
 			sport,
 			explanation: text,

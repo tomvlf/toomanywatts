@@ -65,3 +65,11 @@ it('finishes without a run when no file was imported', async () => {
 	await outdoorActivityImporter(open).finish();
 	expect(open).not.toHaveBeenCalled();
 });
+
+it('passes a failed local import through as it is', async () => {
+	const run = { import: vi.fn(async () => err('corrupt fit')), close: vi.fn() };
+	const bytes = new Uint8Array([1]);
+	expect(await outdoorActivityImporter(async () => ok(run)).importFile('a.fit', bytes)).toEqual(
+		err('corrupt fit')
+	);
+});

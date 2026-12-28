@@ -18,6 +18,10 @@ declare module '$lib/shared-kernel/events' {
 		IntervalsHistoryImported: { imported: number; through: string | null; complete: boolean };
 		/** A background sync finished without a failure. */
 		IntervalsSynced: { imported: number; uploaded: number; plannedWorkouts: number };
+		/** The coach's plan was pushed to the Intervals.icu calendar. */
+		IntervalsPlanSynced: { pushed: number; deleted: number; skipped: readonly string[] };
+		/** A coach plan was imported from the Intervals.icu calendar onto this device. */
+		IntervalsPlanImported: { planId: string; sessions: number; skipped: readonly string[] };
 	}
 }
 export {};

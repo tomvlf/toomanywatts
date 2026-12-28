@@ -29,7 +29,8 @@
 	<h2 id="reset-plan-heading">Reset coaching plan</h2>
 	<p id="reset-plan-warning">
 		Deletes every saved coaching plan and its history from this device. Activities, thresholds and
-		settings stay.
+		settings stay. If this plan was synced to Intervals.icu, its calendar events are deleted there
+		on the next sync too.
 	</p>
 	<form onsubmit={submit}>
 		<label>

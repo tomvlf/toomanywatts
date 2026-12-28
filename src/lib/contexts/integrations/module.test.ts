@@ -16,11 +16,15 @@ import {
 	memoryMorningReadings,
 	memoryPastWeights,
 	memoryPlannedStore,
+	memoryPlanImporter,
+	memoryPlanSource,
+	memoryPlanSyncStore,
 	memoryRemoteFtp,
 	memoryRideThresholds,
 	memorySyncStatus,
 	memoryUploadCandidates,
 	memoryWeightImport,
+	memoryWorkoutExportSource,
 	scriptedIntervalsGateway
 } from './domain/ports';
 import { integrations } from './module';
@@ -46,6 +50,10 @@ function deps() {
 		pastWeights: memoryPastWeights().weights,
 		weightImport: memoryWeightImport(),
 		remoteFtp: memoryRemoteFtp(),
+		planSource: memoryPlanSource(),
+		workoutExport: memoryWorkoutExportSource(),
+		planImporter: memoryPlanImporter().importer,
+		planSync: memoryPlanSyncStore(),
 		oauthConfig: memoryOAuthConfigSource(),
 		oauthExchange: memoryOAuthExchange().exchange,
 		pendingOAuth: memoryPendingOAuthStore(),

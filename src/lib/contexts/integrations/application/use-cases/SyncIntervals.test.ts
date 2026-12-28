@@ -43,6 +43,7 @@ function setup(over: { riding?: () => boolean; connected?: boolean } = {}) {
 	bus.on('IntervalsSynced', synced);
 	const ops = {
 		importHistory: vi.fn(async () => ok(finished)),
+		syncPlan: vi.fn(async () => ok({ pushed: 2, deleted: 1, skipped: [] })),
 		refreshPlanned: vi.fn(async () => ok({ workouts: [1, 2, 3] })),
 		importThresholds: vi.fn(async () => ok({})),
 		upload: vi.fn(async () => ok({}))
@@ -67,17 +68,33 @@ function setup(over: { riding?: () => boolean; connected?: boolean } = {}) {
 	return { sync, ops, status, synced };
 }
 
-it('imports the last week, refreshes, then uploads only new activities recorded since connecting', async () => {
+it('imports the last week, pushes the plan, refreshes, then uploads only new activities recorded since connecting', async () => {
 	const { sync, ops, status, synced } = setup();
-	expect(await sync()).toEqual(ok({ imported: 2, uploaded: 1, plannedWorkouts: 3 }));
+	expect(await sync()).toEqual(
+		ok({ imported: 2, uploaded: 1, plannedWorkouts: 3, planPushed: 2, planDeleted: 1 })
+	);
 	expect(ops.importHistory).toHaveBeenCalledWith({ from: '2026-12-13' });
+	expect(ops.syncPlan).toHaveBeenCalled();
 	expect(ops.refreshPlanned).toHaveBeenCalled();
 	expect(ops.importThresholds).toHaveBeenCalled();
 	expect(ops.upload.mock.calls).toEqual([['new']]);
+	// The plan push runs after the history import and before the planned-workout refresh.
+	expect(ops.syncPlan.mock.invocationCallOrder[0]).toBeGreaterThan(
+		ops.importHistory.mock.invocationCallOrder[0]
+	);
+	expect(ops.syncPlan.mock.invocationCallOrder[0]).toBeLessThan(
+		ops.refreshPlanned.mock.invocationCallOrder[0]
+	);
 	expect(status.read()).toEqual(
 		ok({ athleteId: 'i1', lastRunAt: now, lastOkAt: now, lastError: null, refused: false })
 	);
-	expect(synced).toHaveBeenCalledWith({ imported: 2, uploaded: 1, plannedWorkouts: 3 });
+	expect(synced).toHaveBeenCalledWith({
+		imported: 2,
+		uploaded: 1,
+		plannedWorkouts: 3,
+		planPushed: 2,
+		planDeleted: 1
+	});
 	// Within the hour nothing runs again unless forced.
 	expect(await sync()).toEqual(ok(null));
 	expect(ops.importHistory).toHaveBeenCalledTimes(1);
@@ -107,6 +124,15 @@ it('keeps the first failure, and a refused key stops syncing until reconnecting'
 	expect(status.read()).toMatchObject(ok({ refused: true }));
 	expect(await sync({ force: true })).toEqual(ok(null));
 	expect(ops.importHistory).toHaveBeenCalledTimes(2);
+});
+
+it('stops when the plan push fails, before the refresh', async () => {
+	const { sync, ops, status } = setup();
+	ops.syncPlan.mockResolvedValueOnce(err('Calendar refused') as never);
+	expect(await sync()).toEqual(err('Calendar refused'));
+	expect(ops.refreshPlanned).not.toHaveBeenCalled();
+	expect(ops.upload).not.toHaveBeenCalled();
+	expect(status.read()).toMatchObject(ok({ lastError: 'Calendar refused', lastOkAt: null }));
 });
 
 it('stops before the next request when a ride starts, and runs one sync at a time', async () => {
@@ -149,7 +175,9 @@ it('runs extra steps after thresholds, and reports a step that throws', async ()
 it('passes over one activity that cannot be uploaded and says so', async () => {
 	const { sync, ops, status } = setup();
 	ops.upload.mockResolvedValueOnce({ ok: false, error: 'No samples.', scope: 'activity' } as never);
-	expect(await sync()).toEqual(ok({ imported: 2, uploaded: 0, plannedWorkouts: 3 }));
+	expect(await sync()).toEqual(
+		ok({ imported: 2, uploaded: 0, plannedWorkouts: 3, planPushed: 2, planDeleted: 1 })
+	);
 	expect(status.read()).toMatchObject(ok({ lastOkAt: now, lastError: 'No samples.' }));
 	// The run reached its end, so the next one waits the usual hour.
 	expect(await sync()).toEqual(ok(null));

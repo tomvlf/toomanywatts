@@ -4,6 +4,7 @@
  */
 
 import type { EventBus } from '$lib/shared-kernel/events';
+import { ok } from '$lib/shared-kernel/types';
 import type {
 	ActivityImporter,
 	Clock,
@@ -19,12 +20,16 @@ import type {
 	OAuthExchange,
 	OAuthPkce,
 	PastWeights,
+	PlanImporter,
+	PlanSource,
+	PlanSyncStore,
 	PendingOAuthStore,
 	RideInProgress,
 	SyncStatusStore,
 	UploadCandidates,
 	UploadLedger,
 	UploadSourceReader,
+	WorkoutExportSource,
 	WeightImportStore
 } from './domain/ports';
 import { SyncIntervals } from './application/use-cases/SyncIntervals';
@@ -39,6 +44,8 @@ import { readIntervalsConnection, readUploadStatus } from './application/queries
 import { ImportHistory } from './application/use-cases/ImportHistory';
 import { readImportStatus } from './application/queries/history';
 import { RefreshPlannedWorkouts } from './application/use-cases/RefreshPlannedWorkouts';
+import { SyncPlanToIntervals } from './application/use-cases/SyncPlanToIntervals';
+import { ImportPlanFromIntervals } from './application/use-cases/ImportPlanFromIntervals';
 import { ImportThresholds } from './application/use-cases/ImportThresholds';
 import { ImportPastWeights } from './application/use-cases/ImportPastWeights';
 import { ImportWellness } from './application/use-cases/ImportWellness';
@@ -84,6 +91,14 @@ export type IntegrationsDeps = Readonly<{
 	weightImport: WeightImportStore;
 	/** The FTP last seen on Intervals.icu, so only a change there is taken over. */
 	remoteFtp: RemoteFtpStore;
+	/** The newest coach plan for a push, through Coaching's own query. */
+	planSource: PlanSource;
+	/** Workout structures for the files attached to pushed events, through Workouts' own query. */
+	workoutExport: WorkoutExportSource;
+	/** Coaching's command that saves an imported plan. */
+	planImporter: PlanImporter;
+	/** The last pushed plan revision beside the link. */
+	planSync: PlanSyncStore;
 	/** Reads the public OAuth client configuration from the optional same-origin route. */
 	oauthConfig: OAuthConfigSource;
 	/** Exchanges an OAuth code for a token through the same-origin route. */
@@ -98,6 +113,8 @@ export type IntegrationsDeps = Readonly<{
 export function integrations(deps: IntegrationsDeps) {
 	const importHistory = ImportHistory(deps);
 	const refreshPlanned = RefreshPlannedWorkouts(deps);
+	const syncPlan = SyncPlanToIntervals(deps);
+	const importPlan = ImportPlanFromIntervals(deps);
 	const importThresholds = ImportThresholds(deps);
 	const upload = UploadActivity(deps);
 	const importWellness = ImportWellness(deps);
@@ -131,6 +148,10 @@ export function integrations(deps: IntegrationsDeps) {
 		importHistory,
 		importStatus: readImportStatus(deps.store, deps.state),
 		refreshPlanned,
+		/** Push the coach's plan to the calendar; force skips the unchanged-revision check. */
+		syncPlan: (input?: { force?: boolean }) => syncPlan(input),
+		/** Import a coach plan from the calendar onto a fresh instance. */
+		importPlan: () => importPlan(),
 		planned: readPlannedWorkouts(deps.store, deps.planned),
 		importThresholds,
 		/** Background sync; composition decides when, the use case decides whether. */
@@ -138,12 +159,20 @@ export function integrations(deps: IntegrationsDeps) {
 		importPastWeights,
 		sync: SyncIntervals(deps, {
 			importHistory,
+			syncPlan,
 			refreshPlanned,
 			importThresholds,
 			more: [importWellness, importPastWeights],
 			upload
 		}),
-		syncStatus: () => deps.status.read()
+		syncStatus: () => deps.status.read(),
+		/** The last pushed plan revision beside the link. */
+		planSyncStatus: () => deps.planSync.read(),
+		/** Whether a coaching plan exists locally; import is refused while one does. */
+		hasPlan: async () => {
+			const latest = await deps.planSource.latest();
+			return latest.ok ? ok(latest.value !== null) : latest;
+		}
 	};
 }
 

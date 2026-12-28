@@ -6,8 +6,10 @@
 import { addDays, type Day } from './history';
 
 /**
- * A workout planned on the athlete's Intervals.icu calendar. Read-only here: it is shown
- * beside the coach's plan, never merged into it, and nothing here changes it.
+ * A workout planned on the athlete's Intervals.icu calendar. Shown beside the coach's plan,
+ * never merged into it. Events carrying TMW's `toomanywatts:plan:` external ID prefix are the
+ * coach's own synced sessions (created, updated and deleted by SyncPlanToIntervals); every other
+ * event is read-only here.
  */
 export type PlannedWorkout = Readonly<{
 	/** The unique name of the planned workout there. */
@@ -22,6 +24,10 @@ export type PlannedWorkout = Readonly<{
 	movingSeconds: number | null;
 	/** The training load Intervals.icu expects; null when unknown. */
 	load: number | null;
+	/** The event's external ID, when one was set; TMW's own events carry the plan prefix. */
+	externalId: string | null;
+	/** The event description, when set; a TMW plan manifest carries the plan JSON in it. */
+	description: string | null;
 }>;
 
 /** The fetched calendar stretch and when it was fetched; kept until the next refresh. */

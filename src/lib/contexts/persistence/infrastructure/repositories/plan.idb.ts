@@ -39,39 +39,10 @@ export function planRepository(): PlanRepository {
 				return storageError('Reading the latest plan', error);
 			}
 		},
-		/** Insert a new plan and its matching audit entry; duplicate IDs are generation conflicts. */
-		async saveGenerated(plan, audit) {
-			if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
-			try {
-				return await withStorageWrite(() =>
-					withTrainingDB(async (db) => {
-						const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
-						const plans = tx.objectStore('coaching.plan');
-						const audits = tx.objectStore('coaching.audit');
-						/** Check both keys before issuing either insert so a conflict leaves both stores intact. */
-						const write = async (): Promise<Result<void>> => {
-							if ((await plans.getKey(plan.id)) !== undefined)
-								return err(`Plan ${plan.id} already exists.`);
-							if ((await audits.getKey(audit.id)) !== undefined)
-								return err(`Audit entry ${audit.id} already exists.`);
-							await Promise.all([plans.add(plan), audits.add(audit)]);
-							return ok(undefined);
-						};
-						// Explicitly abort thrown failures and wait for commit even if both requests succeeded.
-						const [result] = await Promise.all([
-							write().catch((error: unknown) => {
-								abortTransaction(tx);
-								throw error;
-							}),
-							tx.done
-						]);
-						return result;
-					})
-				);
-			} catch (error) {
-				return storageError('Saving a plan and its audit entry', error);
-			}
-		},
+		/** Insert a new plan and its matching audit entry; duplicate IDs are creation conflicts. */
+		saveGenerated: (plan, audit) => insertPlanAndAudit(plan, audit),
+		/** Insert an imported plan and its audit entry; duplicate IDs are creation conflicts. */
+		saveImported: (plan, audit) => insertPlanAndAudit(plan, audit),
 		/** Add a decision to an existing plan without advancing its revision. */
 		recordDecision: (audit) => appendAudit(audit, 'Recording a coach decision'),
 		/** Warning results append an audit only; the plan store is never written. */
@@ -138,6 +109,43 @@ export function planRepository(): PlanRepository {
 			}
 		}
 	};
+}
+
+/**
+ * Insert a new plan and its matching audit entry in one transaction. Both keys are checked
+ * before either insert so a conflict leaves both stores intact.
+ */
+async function insertPlanAndAudit(plan: PlanDto, audit: AuditEntry): Promise<Result<void>> {
+	if (audit.planId !== plan.id) return err('Audit entry does not belong to the plan.');
+	try {
+		return await withStorageWrite(() =>
+			withTrainingDB(async (db) => {
+				const tx = db.transaction(['coaching.plan', 'coaching.audit'], 'readwrite');
+				const plans = tx.objectStore('coaching.plan');
+				const audits = tx.objectStore('coaching.audit');
+				/** Check both keys before issuing either insert so a conflict leaves both stores intact. */
+				const write = async (): Promise<Result<void>> => {
+					if ((await plans.getKey(plan.id)) !== undefined)
+						return err(`Plan ${plan.id} already exists.`);
+					if ((await audits.getKey(audit.id)) !== undefined)
+						return err(`Audit entry ${audit.id} already exists.`);
+					await Promise.all([plans.add(plan), audits.add(audit)]);
+					return ok(undefined);
+				};
+				// Explicitly abort thrown failures and wait for commit even if both requests succeeded.
+				const [result] = await Promise.all([
+					write().catch((error: unknown) => {
+						abortTransaction(tx);
+						throw error;
+					}),
+					tx.done
+				]);
+				return result;
+			})
+		);
+	} catch (error) {
+		return storageError('Saving a plan and its audit entry', error);
+	}
 }
 
 /**

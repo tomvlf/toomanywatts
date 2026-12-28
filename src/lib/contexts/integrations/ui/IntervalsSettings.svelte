@@ -7,6 +7,9 @@
 		ImportProgress,
 		ImportStatus,
 		IntervalsConnection,
+		PlanImportOutcome,
+		PlanSyncOutcome,
+		PlanSyncState,
 		OAuthClientConfig,
 		SyncStatus,
 		ThresholdImport
@@ -27,6 +30,10 @@
 		importHistory,
 		importThresholds,
 		readSyncStatus,
+		syncPlan,
+		importPlan,
+		readPlanSync,
+		readHasPlan,
 		readOAuthConfig,
 		beginOAuth
 	}: {
@@ -51,6 +58,14 @@
 		importThresholds: () => Promise<Result<ThresholdImport>>;
 		/** The last background sync; absent hides the row. */
 		readSyncStatus?: () => Promise<Result<SyncStatus | null>>;
+		/** Pushes the coach's plan to the calendar; force skips the unchanged check. */
+		syncPlan: (input?: { force?: boolean }) => Promise<Result<PlanSyncOutcome | null>>;
+		/** Imports a coach plan from the calendar onto this instance. */
+		importPlan: () => Promise<Result<PlanImportOutcome>>;
+		/** The last pushed plan revision beside the link. */
+		readPlanSync: () => Promise<Result<PlanSyncState | null>>;
+		/** Whether a coaching plan exists locally; import is refused while one does. */
+		readHasPlan: () => Promise<Result<boolean>>;
 		/** The public OAuth client configuration; null hides the OAuth button. */
 		readOAuthConfig?: () => Promise<Result<OAuthClientConfig | null>>;
 		/** Starts the OAuth flow; the UI navigates to the returned authorize URL. */
@@ -59,6 +74,10 @@
 
 	/** How the last sync went. */
 	let sync = $state<SyncStatus | null>(null);
+
+	/** The last pushed plan revision, and whether a local plan exists. */
+	let planSync = $state<PlanSyncState | null>(null);
+	let hasPlan = $state(false);
 
 	/** The connected account; null when there is none. */
 	let connection = $state<IntervalsConnection | null>(null);
@@ -85,6 +104,12 @@
 		});
 		readSyncStatus?.().then((read) => {
 			if (read.ok) sync = read.value;
+		});
+		readPlanSync().then((read) => {
+			if (read.ok) planSync = read.value;
+		});
+		readHasPlan().then((read) => {
+			if (read.ok) hasPlan = read.value;
 		});
 		readOAuthConfig?.().then((read) => {
 			if (read.ok) oauthConfig = read.value;
@@ -143,6 +168,38 @@
 		window.location.assign(result.value);
 	}
 
+	/** Push the coach's plan now, skipping the unchanged-revision check. */
+	async function pushPlan() {
+		busy = true;
+		error = status = '';
+		const result = await syncPlan({ force: true });
+		busy = false;
+		if (!result.ok) {
+			error = result.error;
+			return;
+		}
+		const outcome = result.value;
+		status = outcome
+			? `Plan synced: ${outcome.pushed} event(s), ${outcome.deleted} removed.`
+			: 'Plan already synced.';
+		const read = await readPlanSync();
+		if (read.ok) planSync = read.value;
+	}
+
+	/** Import the plan from the calendar onto this instance. */
+	async function pullPlan() {
+		busy = true;
+		error = status = '';
+		const result = await importPlan();
+		busy = false;
+		if (!result.ok) {
+			error = result.error;
+			return;
+		}
+		status = `Plan imported: ${result.value.sessions} session(s).`;
+		hasPlan = true;
+	}
+
 	/** A moment in words. */
 	const formatTime = (at: number) => formatDateTime(at, 'day');
 </script>
@@ -150,8 +207,9 @@
 <div class="intervals">
 	<p id="intervals-disclosure">
 		The key or sign-in stays in this browser, sent only to <strong>intervals.icu</strong>, never
-		backed up. Connected, the app syncs activities, plans, thresholds and wellness both ways in
-		the background.
+		backed up. Connected, the app syncs activities, the coach's plan (planned workouts with
+		workout files), thresholds and wellness both ways in the background. Edits made on the
+		Intervals.icu calendar are overwritten on the next sync.
 	</p>
 	{#if !loaded}
 		<p>Loading…</p>
@@ -163,12 +221,23 @@
 			<dd>…{connection.keyHint}</dd>
 			<dt>Connected</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
+			<dt>Plan synced</dt>
+			<dd>{planSync ? `${formatDate(planSync.syncedAt)} · rev ${planSync.revision}` : '--'}</dd>
 			{#if readSyncStatus}
 				<dt>Synced</dt>
 				<dd>{sync?.lastOkAt ? formatTime(sync.lastOkAt) : '--'}</dd>
 			{/if}
 		</dl>
 		{#if sync?.lastError}<p role="alert">{sync.lastError}</p>{/if}
+		<div class="plan-actions">
+			<button type="button" onclick={pushPlan} disabled={busy || !online}>
+				Sync plan now
+			</button>
+			<button type="button" onclick={pullPlan} disabled={busy || !online || hasPlan}>
+				Import plan
+			</button>
+		</div>
+		{#if hasPlan}<p>Import needs an empty plan: reset it in Coach first.</p>{/if}
 		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 		<IntervalsThresholds {importThresholds} {online} />
@@ -216,6 +285,11 @@
 	button {
 		min-height: 44px;
 		justify-self: start;
+	}
+	.plan-actions {
+		display: flex;
+		gap: 0.5rem;
+		margin-block: 0.5rem;
 	}
 	.or {
 		margin: 0.25rem 0;

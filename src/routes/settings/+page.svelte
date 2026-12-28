@@ -513,6 +513,10 @@ athlete.
 		)}
 		importThresholds={async () => (await integrations()).importThresholds()}
 		readSyncStatus={async () => (await integrations()).syncStatus()}
+		syncPlan={async (input) => (await integrations()).syncPlan(input)}
+		importPlan={async () => (await integrations()).importPlan()}
+		readPlanSync={async () => (await integrations()).planSyncStatus()}
+		readHasPlan={async () => (await integrations()).hasPlan()}
 		readOAuthConfig={async () => (await integrations()).oauthConfig()}
 		beginOAuth={async (origin) => (await integrations()).beginOAuth(origin)}
 	/>

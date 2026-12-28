@@ -175,6 +175,41 @@ it('does not create a plan when its generated audit ID is already in use', async
 	expect(await repo.get('other')).toEqual(ok(null));
 });
 
+it('atomically imports a plan and its audit, and rejects duplicate IDs', async () => {
+	const repo = planRepository();
+	const imported: Parameters<PlanRepository['saveImported']>[1] = {
+		id: 'plan:imported:1',
+		planId: plan.id,
+		at: 1,
+		kind: 'plan-imported',
+		source: 'intervals.icu',
+		remoteRevision: 4,
+		confidence: 'low',
+		explanation: 'Imported from Intervals.icu (remote revision 4).',
+		appliedRules: []
+	};
+	expect(await repo.saveImported(plan, imported)).toEqual(ok(undefined));
+	expect(await repo.get(plan.id)).toEqual(ok(plan));
+	expect(await repo.listAudit(plan.id)).toEqual(ok([imported]));
+	// A second import of the same plan ID is refused, and so is a reused audit ID.
+	expect(await repo.saveImported(plan, { ...imported, id: 'other-audit' })).toEqual(
+		err('Plan plan already exists.')
+	);
+	const other = { ...plan, id: 'other' };
+	expect(await repo.saveImported(other, { ...imported, planId: 'other' })).toEqual(
+		err('Audit entry plan:imported:1 already exists.')
+	);
+	expect(await repo.get('other')).toEqual(ok(null));
+	// An audit belonging to a different plan is refused before anything is written.
+	expect(
+		await repo.saveImported(
+			{ ...plan, id: 'third' },
+			{ ...imported, id: 'third-audit', planId: 'elsewhere' }
+		)
+	).toEqual(err('Audit entry does not belong to the plan.'));
+	expect(await repo.get('third')).toEqual(ok(null));
+});
+
 it('returns the newest plan and resolves generation-time ties by descending ID', async () => {
 	const repo = planRepository();
 	const older = { ...plan, id: 'older', generatedAt: 1 };

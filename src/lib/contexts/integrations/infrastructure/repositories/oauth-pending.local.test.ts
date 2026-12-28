@@ -87,4 +87,13 @@ describe('localPendingOAuthStore failure paths', () => {
 		}));
 		expect(store.clear().ok).toBe(false);
 	});
+
+	it('reports unavailable browser storage on clear', () => {
+		expect(localPendingOAuthStore(() => undefined).clear().ok).toBe(false);
+	});
+
+	it('reports unavailable browser storage when constructed without one', () => {
+		// Node has no sessionStorage global, so the default browser storage is absent.
+		expect(localPendingOAuthStore().read().ok).toBe(false);
+	});
 });

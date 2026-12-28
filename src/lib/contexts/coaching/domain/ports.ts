@@ -14,6 +14,7 @@ import type {
 	Plan,
 	PlanAdaptedAuditEntry,
 	PlanGeneratedAuditEntry,
+	PlanImportedAuditEntry,
 	PlanningEvidence,
 	RecordingSummary,
 	SessionReviewAuditEntry,
@@ -41,6 +42,8 @@ export interface PlanRepository {
 	getLatest(): Promise<Result<Plan | null>>;
 	/** Create the plan and its audit entry atomically; reject an existing plan ID. */
 	saveGenerated(plan: Plan, audit: PlanGeneratedAuditEntry): Promise<Result<void>>;
+	/** Create an imported plan and its audit entry atomically; reject an existing plan ID. */
+	saveImported(plan: Plan, audit: PlanImportedAuditEntry): Promise<Result<void>>;
 	/** Add a deterministic decision audit once; return false when it already exists. */
 	recordDecision(audit: CoachDecisionAuditEntry): Promise<Result<boolean>>;
 	/** Append warning results only; false means the same evaluation was already recorded. */
