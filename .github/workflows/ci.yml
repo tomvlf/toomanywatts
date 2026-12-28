@@ -26,9 +26,14 @@ jobs:
               | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
-      - run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
+      - name: Lint workflows
+        run: |
+          curl -fsSL -o /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          if ! /tmp/actionlint -no-color .github/workflows/*.yml > /tmp/actionlint.log 2>&1; then
+            while IFS= read -r line; do echo "::error::$line"; done < /tmp/actionlint.log
+            exit 1
+          fi
   unit:
     runs-on: ubuntu-latest
     steps:
