@@ -1,4 +1,4 @@
-FROM docker.io/library/node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS build
+FROM docker.io/library/node:26@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS build
 WORKDIR /app
 COPY package*.json .npmrc ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
