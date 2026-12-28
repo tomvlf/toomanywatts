@@ -147,6 +147,17 @@ adapters; ~120k LOC unchanged.
   APK build itself (no JDK/Android SDK in the implementing environment), hardware back
   button, safe-area and status-bar tuning, splash artwork, and on-device CSP/CORS checks
   (intervals.icu and the LLM API must accept the `https://localhost` WebView origin).
+- 2026-12-28 — Phase 1 opened as PR #39 through the GitHub connector (the environment has
+  no git push credentials and the connector pushes text only, so the commit was
+  restructured: XML launch screen, build-time generated icons and wrapper jar; branch
+  `vibe/android-app-shell`). Phase 2 implemented on `vibe/android-recorder`: the pure ride
+  clock moved to `shared-kernel/fix-clock.ts` (one implementation for both GPS gateways),
+  the native `LocationGateway` and `ScreenWakeGateway` adapters with fakes and colocated
+  tests, and platform selection in `composition/outdoor.ts` and the player page. The
+  native side is written in **Java**, not Kotlin: the generated Android project has no
+  Kotlin Gradle plugin and the build cannot be changed blind. Deferred: compiling the
+  Java sources (no JDK/Android SDK locally — the Android CI workflow compiles them on the
+  phase 2 PR), the manual screen-off test protocol, BLE (phase 3).
 
 ---
 
