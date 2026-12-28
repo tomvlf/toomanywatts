@@ -25,6 +25,7 @@
 		facts,
 		art = 'gran-fondo',
 		sport = 'ride',
+		who = 'man',
 		weeks = [],
 		current = null,
 		me = 0,
@@ -57,6 +58,8 @@
 		art?: PosterId;
 		/** The plan's sport. */
 		sport?: string;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: 'man' | 'woman';
 		/** All weeks of the plan. */
 		weeks?: readonly RoadWeek[];
 		/** The week with today in it; null before the start and after the end. */
@@ -207,7 +210,7 @@
 
 	<h3>Your season</h3>
 	{#if weeks.length}
-		<SeasonHill {art} {sport} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
+		<SeasonHill {art} {sport} {who} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
 	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">

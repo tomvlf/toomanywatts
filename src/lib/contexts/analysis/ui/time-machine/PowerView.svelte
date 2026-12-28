@@ -1,15 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	// Power, or Pace for a run: what the athlete holds for a chosen time, today and on the other
-	// day. Two lines, time across and output up. Today's line is white with a dark edge and the
-	// other day's is dark, like the riders' badges on the other tabs. Sliding sideways chooses the
-	// time; both values stand on their own line, and the gap between them is the page's big number.
+	// day. Two lines, time across and output up, over the land TIME.power draws from their points.
+	// Sliding sideways chooses the time; both values stand on their own line, and the gap between
+	// them is the page's big number. The axis, the dots and the time marks stay the page's own.
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { TIME, type TimeBox } from '$lib/ui/art/time.js';
 	import { n } from '$lib/ui/poster/shapes';
 	import { formatSpan } from '$lib/shared-kernel/units';
 	import { outputAt, type Side } from '../../application/queries/time-machine';
-	import { gapPath, labelAt, linePath, powerScale, stopNear, type Unit } from './power';
+	import { labelAt, linePoints, powerScale, stopNear, type Unit } from './power';
 	import { keyStep } from './slider';
-	import { dune } from './sunny';
 	import { outputText } from './words';
 
 	let {
@@ -43,9 +44,11 @@
 		onRelease: () => void;
 	} = $props();
 
+	/** The picture's box; the drawing covers it from under the words down. */
+	let root = $state<HTMLElement>();
 	/** The width, in pixels. */
 	let w = $state(0);
-	/** The height, in pixels. */
+	/** The height below the words, in pixels. */
 	let h = $state(0);
 	/** How much larger everything is on a wide screen. */
 	const u = $derived(w > 700 ? 1.7 : 1);
@@ -108,6 +111,48 @@
 			: []
 	);
 
+	/** The words on the picture, as boxes the drawing's clouds stay away from. */
+	let words = $state.raw<readonly TimeBox[]>([]);
+	$effect(() => {
+		// Re-measure when the pins move or grow, and when the picture changes size.
+		void labels;
+		void timeLeft;
+		void widths;
+		void w;
+		void h;
+		void low;
+		if (!root || !w || !h) return;
+		const base = root.getBoundingClientRect();
+		words = [
+			// The page's own words stand on the sky above the picture.
+			{ x: 0, y: 0, w, h: low },
+			...[...root.querySelectorAll('.pin')].map((el) => {
+				const box = el.getBoundingClientRect();
+				return {
+					x: box.left - base.left,
+					y: box.top - base.top + low,
+					w: box.width,
+					h: box.height
+				};
+			})
+		];
+	});
+
+	/** The land under the lines; null until the scale and the words are known. */
+	const art = $derived(
+		scale && now.curve
+			? TIME.power({
+					w,
+					h: artH,
+					now: linePoints(now.curve, scale),
+					then: then.curve ? linePoints(then.curve, scale) : [],
+					foot: scale.foot,
+					words,
+					run: unit === 'pace'
+				})
+			: null
+	);
+
 	/** The picture in one sentence, for people who hear the page. */
 	const spoken = $derived(
 		`${formatSpan(seconds)}. Today ${outputText(nowOutput, unit)}. ${other} ${outputText(thenOutput, unit)}`
@@ -141,41 +186,18 @@
 	}
 </script>
 
-<div class="power" bind:clientWidth={w} bind:clientHeight={h}>
+<div class="power" bind:this={root} bind:clientWidth={w} bind:clientHeight={h}>
 	{#if scale && now.curve}
+		{#if art}
+			<Drawing {art} box={[0, 0, w, artH]} class="land" />
+		{/if}
 		<svg class="scene" viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<rect width={w} height={artH} fill="var(--time-sky)" />
-			<path d={dune(w, artH, scale.foot - 6 * u, 34 * u, 3.2)} fill="var(--time-far)" />
-			{#if then.curve}
-				<path d={gapPath(now.curve, then.curve, scale)} fill="var(--time-near)" />
-			{/if}
-			<rect y={scale.foot} width={w} height={artH - scale.foot} fill="var(--time-shade)" />
+			<!-- The chosen time's axis, the dots on the lines and the marks stay the page's own. -->
 			<path
 				d="M{n(x)} {n(Math.min(...labels.map(({ y }) => y), scale.foot))}V{n(scale.foot)}"
 				stroke="var(--time-ink)"
 				stroke-width="2"
 			/>
-			<g fill="none" stroke-linejoin="round" stroke-linecap="round">
-				{#if then.curve}
-					<path
-						class="line then"
-						d={linePath(then.curve, scale)}
-						stroke="var(--time-ink)"
-						stroke-width={small > 1 ? 4 : 2.5}
-					/>
-				{/if}
-				<path
-					d={linePath(now.curve, scale)}
-					stroke="var(--time-ink)"
-					stroke-width={small > 1 ? 9 : 5.5}
-				/>
-				<path
-					class="line now"
-					d={linePath(now.curve, scale)}
-					stroke="var(--poster-paper)"
-					stroke-width={small > 1 ? 4.5 : 2.5}
-				/>
-			</g>
 			{#each labels as { who, y } (who)}
 				<circle
 					cx={n(x)}
@@ -248,6 +270,7 @@
 		flex: 1;
 		min-height: 260px;
 	}
+	.power > :global(.land),
 	.scene {
 		position: absolute;
 		inset: 0;

@@ -1,10 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { RoadDay } from '../../application/queries/coach-road';
-	import { kindLabel } from '../../application/queries/coach-road';
-	import { formatDate, shortHours } from '$lib/shared-kernel/format';
-	import { sportLabel } from '../../application/dto';
+	import { formatDate } from '$lib/shared-kernel/format';
 	import CoachIcon from './CoachIcon.svelte';
+	import { daySaid, dayTime } from './week-words';
 
 	/**
 	 * WeekStrip: seven day buttons with what each day is: done, still to come, not recorded,
@@ -32,35 +31,6 @@
 	/** The minutes of the longest session. */
 	const top = $derived(Math.max(1, ...days.map((d) => d.session?.minutes ?? 0)));
 
-	/** Ridden time of a done day: its session's own, else everything recorded. */
-	const doneMinutes = (day: RoadDay) => day.session?.done ?? day.riddenMinutes;
-
-	/** The line under the mark. */
-	function time(day: RoadDay): string {
-		if (day.mark === 'done') return shortHours(doneMinutes(day));
-		if (day.mark === 'open') return '--';
-		if (day.mark === 'goal') return 'Goal';
-		if (day.session) return shortHours(day.session.minutes);
-		return planned ? 'Rest' : '';
-	}
-
-	/** The same in words. */
-	function said({ mark, session, ...day }: RoadDay): string {
-		if (mark === 'goal') return 'goal day';
-		if (!session)
-			return mark === 'done'
-				? `done, ${shortHours(day.riddenMinutes)}`
-				: planned
-					? 'rest'
-					: 'no activity';
-		const name = kindLabel(session.kind, session.sport, sportLabel).toLowerCase();
-		if (mark === 'done') return `${name}, done, ${shortHours(session.done ?? day.riddenMinutes)}`;
-		if (mark === 'missed') return `${name}, missed, ${shortHours(session.minutes)}`;
-		if (mark === 'held') return `${name}, held back, ${shortHours(session.minutes)}`;
-		if (mark === 'open') return `${name}, nothing recorded`;
-		return `${name}, ${shortHours(session.minutes)}`;
-	}
-
 	/** The height of a day's bar, in pixels. */
 	const barHeight = (day: RoadDay) => Math.round(12 + 34 * ((day.session?.minutes ?? 0) / top));
 </script>
@@ -75,7 +45,10 @@
 			data-kind={day.session?.kind}
 			data-status={day.mark}
 			aria-pressed={chosen === undefined ? undefined : chosen === day.d}
-			aria-label="{formatDate(day.date, 'weekdayDayLong')}{day.today ? ', today' : ''}: {said(day)}"
+			aria-label="{formatDate(day.date, 'weekdayDayLong')}{day.today ? ', today' : ''}: {daySaid(
+				day,
+				planned
+			)}"
 			onclick={() => ontap?.(day.d)}
 		>
 			<b>{formatDate(day.date, 'weekdayShort')}</b>
@@ -90,7 +63,7 @@
 					<CoachIcon name="flag" size={24} />
 				{/if}
 			</i>
-			<span class="num">{time(day)}</span>
+			<span class="num">{dayTime(day, planned)}</span>
 		</button>
 	{/each}
 </div>

@@ -49,7 +49,10 @@ for (const [width, height] of [
 		// The long name takes two lines; its disc stays as high as its neighbours.
 		const tops = await plays.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
 		expect(new Set(tops.map(Math.round)).size).toBe(1);
-		await expect(plays.first()).toBeInViewport({ ratio: 1 });
+		// The play button carries the prototype's CSS scale, and Chromium's IntersectionObserver
+		// reports a hair under 1 for fractionally transformed elements (float precision), while the
+		// button is fully in view; 0.999 still catches any button actually pushed out of view.
+		await expect(plays.first()).toBeInViewport({ ratio: 0.999 });
 		await expect(page.getByRole('button', { name: 'No sensors' })).toBeInViewport();
 	});
 }

@@ -35,6 +35,8 @@ export default defineConfig(({ command, isPreview }) =>
 								'client/_app/immutable/**/*.{js,css}',
 								// The app's typeface, self-hosted so it draws the same offline.
 								'client/_app/immutable/**/figtree-*.woff2',
+								// The place thumbnails of the Time machine's wide rows, offline too.
+								'client/_app/immutable/**/*.webp',
 								'client/icons/*.png',
 								'client/manifest.webmanifest',
 								// Licenses & credits in Settings links here; it must open offline too.
@@ -44,7 +46,10 @@ export default defineConfig(({ command, isPreview }) =>
 								'client/workouts/*.json.gz',
 								// Named-climb manifest is local and small; individual packs stay
 								// on demand until a matching track asks for one.
-								'client/climbs/manifest.json'
+								'client/climbs/manifest.json',
+								// The public welcome page and what it loads, so /welcome opens offline too.
+								'client/welcome.html',
+								'client/welcome-assets/*'
 							]
 						},
 						manifest: {

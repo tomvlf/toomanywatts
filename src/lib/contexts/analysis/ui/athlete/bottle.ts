@@ -120,6 +120,12 @@ const CAP: readonly Omit<BottlePart, 'clipped'>[] = [
 ];
 
 /**
+ * The height of the water's surface in the bottle's own units, as the drink path starts it:
+ * 230 when empty, 52 when full, plus the tilt of a waving surface.
+ */
+export const levelOf = (fill01: number, wave: boolean) => 230 - fill01 * 178 + (wave ? 5 : 0);
+
+/**
  * The bottle at one fill level, in paint order. `wave` adds the surface tilt and the three
  * measure ticks of the big bottle; the shelf bottles are still.
  */

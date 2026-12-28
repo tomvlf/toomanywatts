@@ -95,6 +95,31 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 	let panel = $state<HTMLElement>();
 	/** Where the words over the picture end, in pixels. */
 	let words = $state(0);
+	/** The picture, to measure where the handles stand. */
+	let art = $state<HTMLElement>();
+	/** The height of the picture, in pixels. */
+	let artHeight = $state(0);
+	/** The bar with the two handles; null when the route is too short for a part. */
+	let bar = $state<HTMLElement>();
+	/** The top of the bar inside the picture, in pixels. */
+	let barTop = $state(0);
+	$effect(() => {
+		if (!art) return;
+		const element = art;
+		// Reads no state it writes: the measured top replaces the last one wholesale.
+		const measure = () => {
+			barTop = bar ? bar.offsetTop : 0;
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+	/**
+	 * The middle of the road, where the handles slide: the top of their bar plus half its height.
+	 * Without handles (a route too short for a part) the road keeps the place they would have.
+	 */
+	const way = $derived(bar ? barTop + 24 : artHeight - 32);
 
 	/** Put a route in the picture, whole. */
 	async function pick(id: string) {
@@ -180,12 +205,13 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 {#snippet addFirst()}<span class="go">Add GPX</span>{/snippet}
 
 <div class="routes" aria-busy={!routes && !problem}>
-	<section class="art" aria-label="Route">
+	<section class="art" aria-label="Route" bind:this={art} bind:clientHeight={artHeight}>
 		<RouteLand
 			shape={route?.shape ?? null}
 			from={steps ? part.from / steps : 0}
 			to={steps ? part.to / steps : 1}
 			top={words}
+			{way}
 		/>
 		{#if routes}
 			<div class="words" bind:offsetHeight={words}>
@@ -220,7 +246,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 				</svg>
 			</button>
 			{#if route.shape && steps > LEAST_STEPS}
-				<div class="cut">
+				<div class="cut" bind:this={bar}>
 					<!-- At the end of the road both handles lie on each other; the one that can move is on top. -->
 					<input
 						type="range"
@@ -390,15 +416,6 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 		inset: auto 1.25rem 0.5rem;
 		height: 48px;
 		isolation: isolate;
-	}
-	.cut::before {
-		content: '';
-		position: absolute;
-		inset: 22px 0 auto;
-		height: 4px;
-		border-radius: 9px;
-		background: var(--poster-paper);
-		opacity: 0.5;
 	}
 	.cut input {
 		position: absolute;

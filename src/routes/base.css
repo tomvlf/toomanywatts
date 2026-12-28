@@ -144,6 +144,9 @@
 	--color-sheet-contour: rgb(72 98 58 / 0.26);
 	--color-sheet-casing: #ffffff;
 	--color-sheet-tile-wash: rgb(255 255 255 / 0.2);
+	/* Home's own drawing: the green of its road sign and the color of every cast shadow. */
+	--home-sign: #0f5f4c;
+	--home-shadow: #0d1b2a;
 	/*
 	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
 	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
@@ -515,6 +518,13 @@
 	/* OpenStreetMap at night (ui/map/night.ts): its light ground, and its names. */
 	--heatmap-night-ground: #20122f;
 	--heatmap-night-names: #c3aede;
+	/*
+	 * The empty pages (proposals/your-rider-in-the-whole-app, step 9): pictures for pages with
+	 * nothing to show yet. Ink is the words and the buttons on the light pictures; night is the
+	 * sky of the heatmap's first road. Fixed in every scheme, like the pictures.
+	 */
+	--empty-ink: #3a1f0b;
+	--empty-night: #160b28;
 	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);

@@ -7,6 +7,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application, bus } from '$lib/composition';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { EMPTY } from '$lib/ui/art/empty.js';
 	import {
 		buttonSpans,
 		columnsOf,
@@ -191,6 +193,10 @@
 	let left = $state(0);
 	/** Whether the page is wide. */
 	const wide = $derived((box?.width ?? 0) >= 900);
+	/** Whether the empty state shows its picture: no activities, and the page is measured. */
+	const showWall = $derived(
+		status === 'ready' && !items.length && !!box && box.width > 0 && box.height > 0
+	);
 	/** How much larger the reader has set the text. */
 	const zoom = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 	/** A size that grows with the text. */
@@ -405,8 +411,15 @@
 	{/if}
 {/snippet}
 
-<div class="activities-page" bind:contentRect={box}>
+<div class="activities-page" class:wall={showWall} bind:contentRect={box}>
 	{#if status !== 'ready' || !items.length}
+		{#if showWall && box}
+			<Drawing
+				art={EMPTY.wall(box.width, box.height, box.width > 700)}
+				box={[0, 0, box.width, box.height]}
+				class="fill"
+			/>
+		{/if}
 		<div class="message">
 			<h1>Activities</h1>
 			{#if status === 'reading'}
@@ -515,11 +528,30 @@
 		--pad: 1rem;
 		--rail: 58px;
 		container: activities / inline-size;
+		position: relative;
 		background: var(--color-surface);
 		color: var(--color-text-strong);
 	}
+	.activities-page > :global(.fill) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
 	.message {
+		position: relative;
+		z-index: 1;
 		padding: 1rem var(--pad);
+	}
+	/* On the fixed-color wall the words keep the picture's ink, in every scheme. */
+	.wall .message {
+		color: var(--empty-ink);
+	}
+	.wall .message a {
+		color: var(--empty-ink);
+	}
+	.wall .message :focus-visible {
+		outline-color: var(--empty-ink);
 	}
 	.message h1 {
 		margin: 0 0 1rem;

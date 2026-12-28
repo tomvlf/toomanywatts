@@ -2,23 +2,23 @@
 
 Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
 
-**Status 2026-12-28: the plan is complete, parts 1 and 2. Nothing in the app has changed yet.** Start at "Continue here".
+**Status 2026-12-28: the plan is complete, steps 0 to 10 built in (branch `vibe/your-rider-whole-app`).**
 
 ## Continue here
 
-| Step | What                             | State                                                                    |
-| ---- | -------------------------------- | ------------------------------------------------------------------------ |
-| 0    | Kit into the app                 | Script and files ready, tried in a real build                            |
-| 1    | Home                             | All files ready in `kit/home`; see "Not checked yet" in step 1           |
-| 2    | Library                          | Drawing ready, wiring described below                                    |
-| 3    | Goal tiles                       | Drawing ready, wiring described below                                    |
-| 4    | Opened goal and the Coach road   | Drawings and wiring ready in `kit/coach`; checked, see step 4            |
-| 5    | Time machine                     | Drawing ready, wiring described below                                    |
-| 6    | Athlete                          | Drawing ready, wiring described below                                    |
-| 7    | Routes                           | Drawing ready, wiring described below                                    |
-| 8    | Train                            | Drawing ready, wiring described below                                    |
-| 9    | Empty pages and "page not found" | Drawing ready, wiring described below                                    |
-| 10   | Welcome page, clean-up, docs     | Described below                                                          |
+| Step | What                             | State                                                          |
+| ---- | -------------------------------- | -------------------------------------------------------------- |
+| 0    | Kit into the app                 | **Done**, committed with step 1                                |
+| 1    | Home                             | **Done**: built in, all specs green; looked at 390×844, 360×640 and 1392×850, today and another day |
+| 2    | Library                          | **Done**: new scene, rider and buttons in `TimeAndEffort.svelte`; looked at phone and desktop, medium and hard |
+| 3    | Goal tiles                       | **Done**: `PosterTile` measures and draws `POSTERS.draw` in its own task; the crop `--up` is gone; looked at the wall on phone and desktop |
+| 4    | Opened goal and the Coach road   | **Done**: wiring merged from `vibe/part2-coach-road`, the overlaps with steps 3, 8 and 9 hand-merged; looked at 390×844, 360×640 and 1392×850 |
+| 5    | Time machine                     | **Done**: all four views draw `TIME.*` with the page's badges, rows, pins and marks on top; list pictures are the prototype's webp thumbnails, precached; looked at all four tabs on a phone |
+| 6    | Athlete                          | **Done**: `BodyScene` draws `ATHLETE.room` with the labels' measured boxes; `full` is the newest day's `bottleFill`; `.says .more` keeps 8.2rem up to 500 px of picture; looked at 390×544, 360×640 and 736×850 next to the prototype, man and woman, ride and run, full and empty |
+| 7    | Routes                           | **Done**: `RouteLand` draws `ROUTES.land` in three layers (back, the stretch between the handles, front) with the heights as `[land.x(i), land.y(i)]` and `way` measured from `.cut`; without heights `ROUTES.none`; `.cut::before` is gone; handles align with the flags to the pixel; looked at 390×421, 360×640 and 736×850 next to the prototype, whole route, a part, no routes and no heights |
+| 8    | Train                            | **Done**: `ShelfDisc` draws `TRAIN.deck` under the record and `TRAIN.arm` over it, for the picture's own box, with the play button scaled .8/.66 to the drawn radius; `world` follows the record's kind (workout and course hills, free room, outside outside); a too-short picture shrinks the whole assembly uniformly; looked at 390×844, 360×640, 844×390 and 1392×850 next to the prototype, all three worlds; the riding screen and the finish are unchanged |
+| 9    | Empty pages and "page not found" | **Done**: `EMPTY.meet` draws behind `.empty` in Time machine, `EMPTY.wall` behind `.message` in Activities, `EMPTY.glow` in Heatmap (the map's canvases hide with `display: none`, their inline `visibility` beats `hidden`), `EMPTY.deadEnd` fixed behind `+error.svelte`; the two inks are the tokens `--empty-ink` and `--empty-night`; time machine, heatmap and the error page are pixel-identical to the prototype, activities differs only in the fixed brown inks; looked at 390×844 and 1392×850 next to the prototype |
+| 10   | Welcome page, clean-up, docs     | **Done**: the welcome page draws from a bundled `land.js` (merged from `vibe/part2-coach-road`); the clean-up search re-run after steps 8 and 9 landed, see step 10 |
 
 Do the steps in this order, one commit per step. Each step leaves a working app, so you can stop after any of them. When a step is finished, change its state in this table.
 
@@ -276,6 +276,34 @@ they measure. Look at `app/welcome.html` beside the real page.
   does. Correct the comment.
 - Useful but optional: a script that photographs the built app beside the prototype, starting from
   `docs/prototypes/home/app/freeze.spec.ts`.
+Found on `vibe/part2-coach-road`, 2026-12-28, with steps 0 to 7 and 4 built in:
+
+- Removed: the dead Tiles leftovers `TodayTile.svelte`, `EffortScene.svelte` and `EffortPicks.svelte`
+  in `workouts/ui/library/` (nothing imports them since step 1 rebuilt Home and step 2 rebuilt the
+  Library's effort buttons).
+- Still used, so kept: `Shapes.svelte` and `shapes.ts` (ai-chat, the climbs map, the Time machine,
+  `PlanSetup`), `WORLDS`/`worlds.ts` (the Time machine's `places.ts`, `art/time.js`), `scenes.ts`
+  (`TimeAndEffort.svelte` still reads its colors) and the `--poster-*` tokens (Athlete, the Time
+  machine's badges, `places.test.ts`). The Color section of `docs/DESIGN.md` therefore keeps its
+  `--poster-*` wording for now; reword it when the tokens go.
+- Done: the tiles exception is out of `docs/DESIGN.md` (Home has been one landscape since step 1),
+  the `CoachIcon.svelte` comment is corrected, and the welcome screenshots are re-shot from the
+  built app (`checks/welcome/shoot-welcome.spec.ts`).
+
+Re-run on `vibe/your-rider-whole-app`, 2026-12-28, with every step 0 to 10 built in:
+
+- Removed: `Shapes.svelte` in `src/lib/ui/poster/` (nothing imports it any more; `shapes.ts` stays —
+  the Time machine, the posters and the road still take `n`, `paint` and the `Shape` type from it),
+  and `art.ts` and `worlds.ts` in `coaching/ui/posters/` (only their own test imported them since
+  steps 3 and 4 replaced the goal tiles and the opened goal).
+- Kept: `scenes.ts` (`TimeAndEffort.svelte` still reads its profiles, places and colors) and every
+  `--poster-*` token. A scan of what live code names found only the ten `*-glow` tokens unused, but
+  `tests/agentic/color-schemes.test.ts` keeps them as the posters' accent colors on dark schemes,
+  so they are part of the design system, not dead code. `docs/DESIGN.md` keeps its `--poster-*`
+  wording.
+- `posters.test.ts` keeps the `posterGoals` and `planArt` tests and now guards only the colors live
+  code names; the old art's drawing tests went with the art. The Time machine's `places.test.ts`
+  still guards its own tokens both ways.
 
 ## For every step
 

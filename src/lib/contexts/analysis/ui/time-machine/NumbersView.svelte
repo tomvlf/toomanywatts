@@ -2,11 +2,13 @@
 <script lang="ts">
 	// Numbers: a road runs from top to bottom between a shaded side (the other day, left) and a
 	// sunny side (today, right). Each row pushes it towards the loser; the pill with the row's name
-	// follows it. The picture is hidden from screen readers; a real table says the same.
-	// Ported from docs/prototypes/time-machine/1-sunny-side.html.
+	// follows it. The landscape is TIME.numbers of src/lib/ui/art; the rows and their words stay
+	// the page's own. The picture is hidden from screen readers; a real table says the same.
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { TIME } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import Badge from './Badge.svelte';
-	import { sunScene } from './sunny';
+	import { roadCenter, roadWide } from './sunny';
 	import type { Row } from './words';
 
 	let {
@@ -25,11 +27,11 @@
 		sport: SportId;
 	} = $props();
 
-	/** A unique name, so two pictures on one page do not mix. */
-	const uid = $props.id();
+	/** The picture's box; the drawing covers it from under the words down. */
+	let root = $state<HTMLElement>();
 	/** The width, in pixels. */
 	let w = $state(0);
-	/** The height, in pixels. */
+	/** The height below the words, in pixels. */
 	let h = $state(0);
 	/** The wide-screen unit of the prototype. */
 	const u = $derived(w > 700 ? 1.7 : 1);
@@ -37,42 +39,53 @@
 	const artH = $derived(low + h);
 	/** The height at which the rows begin. */
 	const from = $derived(low + 56 * u);
-	/** The picture; null until the size is known. */
-	const scene = $derived(
-		w > 0 && h > 0 && rows.length
-			? sunScene(
-					w,
-					artH,
-					low,
-					rows.map((row) => row.by),
-					u
-				)
+	/** The list of rows, measured for the drawing. */
+	let list = $state<HTMLElement>();
+	/** The rows as the drawing needs them: the middle of each name pill and the edges beside it. */
+	let measured = $state.raw<readonly { y: number; left: number; right: number; then: number }[]>([]);
+
+	// The rows are HTML; the drawing needs their places in the picture, measured on the page.
+	$effect(() => {
+		if (!root || !list || !w || !h || !rows.length) return;
+		const base = root.getBoundingClientRect();
+		measured = [...list.children].map((li) => {
+			const pill = li.querySelector('b')!.getBoundingClientRect();
+			const now = li.querySelector('.now')!.getBoundingClientRect();
+			const then = li.querySelector('.then')!.getBoundingClientRect();
+			return {
+				y: pill.top - base.top + pill.height / 2 + low,
+				left: pill.right - base.left,
+				right: now.left - base.left,
+				then: then.right - base.left
+			};
+		});
+	});
+
+	/** The crest of the road, mirrored as the prototype reads it, with half its width. */
+	const crest = $derived(
+		w > 0 && rows.length
+			? roadCenter(w, from, artH, rows.map((row) => row.by), u).map(([x, y]) => ({
+					x: w - x,
+					y,
+					w: roadWide(y, from, artH, u) / 2
+				}))
+			: []
+	);
+	/** The landscape; null until the size and the rows are known. */
+	const art = $derived(
+		w > 0 && h > 0 && rows.length && measured.length
+			? TIME.numbers({ w, h: artH, road: crest, rows: measured, run: sport === 'run' })
 			: null
 	);
 	/** The names stay near the middle: at most 15% of the width. */
 	const near = (by: number) => Math.min(15, Math.max(-15, by));
 </script>
 
-<div class="numbers" bind:clientWidth={w} bind:clientHeight={h}>
-	{#if scene}
-		<svg viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<g transform="translate({w} 0) scale(-1 1)">
-				<rect width={w} height={artH} fill="var(--time-sky)" />
-				<circle cx={scene.sun.cx} cy={scene.sun.cy} r={scene.sun.r} fill="var(--time-sun)" />
-				{#each scene.lit as dune, i (i)}
-					<path d={dune.d} fill="var(--time-{dune.tone})" />
-				{/each}
-				<clipPath id={uid}><path d={scene.shade} /></clipPath>
-				<g clip-path="url(#{uid})">
-					<rect width={w} height={artH} fill="var(--time-shade)" />
-					{#each scene.shaded as dune, i (i)}
-						<path d={dune.d} fill="var(--time-{dune.tone})" />
-					{/each}
-				</g>
-				<path d={scene.edge} fill="var(--time-edge)" />
-				<path d={scene.road} fill="var(--time-road)" />
-			</g>
-		</svg>
+<div class="numbers" bind:this={root} bind:clientWidth={w} bind:clientHeight={h}>
+	{#if w > 0 && h > 0 && rows.length}
+		{#if art}
+			<Drawing {art} box={[0, 0, w, artH]} class="fill" />
+		{/if}
 		<div class="who" aria-hidden="true" style:top="{from - 34}px">
 			<span class="then">
 				{other}
@@ -87,7 +100,7 @@
 				Today
 			</span>
 		</div>
-		<ul class="pull" style:margin-top="{56 * u}px">
+		<ul class="pull" style:margin-top="{56 * u}px" bind:this={list}>
 			{#each rows as row (row.name)}
 				<li>
 					<span class="then" class:won={row.won === 'then'}>{row.then}</span>
@@ -128,7 +141,8 @@
 		display: flex;
 		flex-direction: column;
 	}
-	.numbers > svg {
+	/* The drawing covers the whole picture, words included, as the old svg did. */
+	.numbers > :global(.fill) {
 		position: absolute;
 		inset: 0;
 		width: 100%;

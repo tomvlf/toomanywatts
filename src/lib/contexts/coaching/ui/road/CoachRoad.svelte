@@ -22,6 +22,7 @@
 		overview,
 		art,
 		note = null,
+		who = 'man',
 		form = null,
 		readWorkout,
 		onStart,
@@ -40,6 +41,8 @@
 		art: PosterId;
 		/** What the coach says about today. */
 		note?: CoachNote | null;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: 'man' | 'woman';
 		/** Fitness, fatigue and form; null when unknown. */
 		form?: CombinedFormDto | null;
 		/** Reads the name and the shape of a workout. */
@@ -189,6 +192,7 @@
 		weeks={overview.weeks}
 		currentWeek={overview.current}
 		sport={overview.sport}
+		{who}
 		rideToken={overview.planId}
 		{cardHeight}
 		{wide}
@@ -218,6 +222,7 @@
 				facts={overview.facts}
 				{art}
 				sport={overview.sport}
+				{who}
 				weeks={overview.weeks}
 				current={overview.current}
 				me={hillMe}
@@ -244,6 +249,7 @@
 			facts={overview.facts}
 			{art}
 			sport={overview.sport}
+			{who}
 			weeks={overview.weeks}
 			current={overview.current}
 			me={hillMe}

@@ -8,9 +8,19 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { EMPTY } from '$lib/ui/art/empty.js';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
+	import alpe from './thumbs/alpe.webp';
+	import city from './thumbs/city.webp';
+	import five from './thumbs/five.webp';
+	import flat from './thumbs/flat.webp';
+	import galibier from './thumbs/galibier.webp';
+	import halfway from './thumbs/halfway.webp';
+	import huy from './thumbs/huy.webp';
+	import ten from './thumbs/ten.webp';
+	import ventoux from './thumbs/ventoux.webp';
 	import {
 		figuresOn,
 		firstKnownDay,
@@ -30,9 +40,7 @@
 	import NumbersView from './NumbersView.svelte';
 	import PowerView from './PowerView.svelte';
 	import RoadView from './RoadView.svelte';
-	import { poster } from './places';
 	import { OPENING_SECONDS, openingStop, stopNear, stopsFor } from './power';
-	import { STEPS, strip } from './road';
 	import { bottleWords, climbWords, numbersWords, powerWords, type Words } from './answer';
 	import { rows, thanText, thenText, timeText } from './words';
 
@@ -52,6 +60,9 @@
 		onSport: (id: SportId) => void;
 	} = $props();
 
+	/** The size of the page, for the picture of the empty state. */
+	let width = $state(0);
+	let height = $state(0);
 	/** The four tabs. */
 	type Tab = 'numbers' | 'road' | 'power' | 'bottles';
 	/** The tab the athlete asked for. */
@@ -300,16 +311,33 @@
 	const artSky = $derived(
 		tab === 'road' && place ? `var(--poster-${place.id}-sky-1)` : 'var(--time-sky)'
 	);
-	/** A place's poster as a small thumbnail for the wide place rows. */
-	const thumb = (id: string) => poster(id, 60, 44);
+	/** A place's picture as a small thumbnail for the wide place rows, photographed from the prototype. */
+	const thumbs: Readonly<Record<string, string>> = {
+		ventoux,
+		alpe,
+		galibier,
+		huy,
+		flat,
+		five,
+		ten,
+		halfway,
+		city
+	};
 </script>
 
-<div class="time">
+<div class="time" bind:clientWidth={width} bind:clientHeight={height}>
 	{#if result === null}
 		<p class="state" role="status">Loading…</p>
 	{:else if !result.ok}
 		<p class="state" role="alert">{result.error}</p>
 	{:else if !data || !past || !quick}
+		{#if width > 0 && height > 0}
+			<Drawing
+				art={EMPTY.meet(width, height, width > 700)}
+				box={[0, 0, width, height]}
+				class="fill"
+			/>
+		{/if}
 		<div class="empty">
 			<h1 class="visually-hidden">Time machine</h1>
 			<p>Ride for a month, then meet yourself here</p>
@@ -396,25 +424,14 @@
 				{#if tab === 'road'}
 					<div class="spots" role="group" aria-label="Where" bind:this={chips}>
 						{#each placeRows as row (row.id)}
-							{@const scene = thumb(row.id)}
 							<button
 								type="button"
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-								<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
-									{#each scene.art as { shapes, clip }, index (index)}
-										{#if clip}
-											<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
-											<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
-										{:else}
-											<Shapes {shapes} />
-										{/if}
-									{/each}
-									<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
-									<Shapes shapes={scene.flag} />
-									<Shapes shapes={scene.fore} />
-								</svg>
+								{#if thumbs[row.id]}
+									<img class="thumb" src={thumbs[row.id]} alt="" width="60" height="44" />
+								{/if}
 								<span>{row.name}</span>
 								<b>{row.better === null ? '--' : timeText(row.better)}</b>
 							</button>
@@ -442,6 +459,7 @@
 	.time {
 		--pad: 1.25rem;
 		container: time / inline-size;
+		position: relative;
 		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -449,6 +467,12 @@
 		background: var(--color-bg);
 		color: var(--color-text);
 		line-height: 1.4;
+	}
+	.time > :global(.fill) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 	}
 	.time,
 	.time :global(*) {
@@ -614,23 +638,40 @@
 		font-size: 1.0625rem;
 	}
 	.empty {
-		display: grid;
-		justify-items: center;
-		gap: 1.5rem;
-		margin: auto;
-		padding: 2rem;
+		position: relative;
+		z-index: 1;
+		display: block;
+		margin: 0;
+		padding: 2rem 1.25rem;
+		text-align: left;
 	}
 	.empty p {
-		margin: 0;
+		margin: 0 0 1.1rem;
 		max-width: 20rem;
-		font-size: 1.75rem;
-		font-weight: 700;
-		line-height: 1.15;
-		letter-spacing: -0.02em;
-		text-align: center;
+		color: var(--empty-ink);
+		font-size: 1.85rem;
+		font-weight: 800;
+		line-height: 1.08;
+		letter-spacing: -0.03em;
+		text-align: left;
 		text-wrap: balance;
 	}
+	.empty .go {
+		background: var(--empty-ink);
+		color: var(--poster-paper);
+	}
+	/* On the fixed-color picture the focus ring keeps the picture's ink, in every scheme. */
+	.empty :focus-visible {
+		outline-color: var(--empty-ink);
+	}
 	@container time (min-width: 43.25rem) {
+		.empty {
+			padding: 3.4rem 2.2rem;
+		}
+		.empty p {
+			max-width: 30rem;
+			font-size: 3rem;
+		}
 		.frame {
 			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
 		}
