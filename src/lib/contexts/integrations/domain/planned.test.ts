@@ -8,7 +8,9 @@ const workout = (id: string, day: string, name: string) => ({
 	name,
 	type: 'Ride',
 	movingSeconds: 3600,
-	load: 60
+	load: 60,
+	externalId: null,
+	description: null
 });
 
 it('fetches last week and the next eight weeks', () => {

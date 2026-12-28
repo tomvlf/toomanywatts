@@ -7,20 +7,12 @@
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { SportId } from '$lib/shared-kernel/sports';
-import { credentialSecret } from './model';
-import type {
-	IntervalsAthlete,
-	OAuthClientConfig,
-	OAuthPkcePair,
-	OAuthTokenResponse,
-	PendingOAuth,
-	StoredConnection,
-	StoredCredential,
-	UploadRecord
-} from './model';
+import type { IntervalsAthlete, StoredConnection, UploadRecord } from './model';
 import type { FitActivity, UploadSource } from './upload';
 import type { Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
+import type { ImportedPlanDraft, PlanEventCategory, PlanSyncDto, PlannedEventDraft } from './plan-sync';
+import type { WorkoutExportDto } from './workout-file';
 import type { DatedThreshold } from './thresholds';
 import type { SyncStatus } from './sync';
 import type { Weighing, WeightImport } from './weights';
@@ -60,13 +52,8 @@ export type UploadReceipt = Readonly<{ remoteId: string | null; created: boolean
  * failure (offline, refused key, rate limit, unreadable reply) comes back as its own message.
  */
 export interface IntervalsGateway {
-	/** The athlete the credential belongs to; also proves the credential works. */
-	athlete(credential: StoredCredential): Promise<Result<IntervalsAthlete>>;
-	/**
-	 * Revoke an OAuth token server-side (DELETE /api/v1/disconnect-app). API-key
-	 * connections have nothing to revoke and answer ok without a request.
-	 */
-	revoke(connection: StoredConnection): Promise<Result<void>>;
+	/** The athlete the key belongs to; also proves the key works. */
+	athlete(key: string): Promise<Result<IntervalsAthlete>>;
 	/** Send one activity. */
 	upload(connection: StoredConnection, file: UploadFile): Promise<ItemResult<UploadReceipt>>;
 	/** Activities that started between two local days, both inclusive. */
@@ -84,8 +71,24 @@ export interface IntervalsGateway {
 	plannedWorkouts(
 		connection: StoredConnection,
 		oldest: Day,
-		newest: Day
+		newest: Day,
+		/** The event category to read; WORKOUT for the calendar copy, NOTE for plan manifests. */
+		category?: PlanEventCategory
 	): Promise<Result<readonly PlannedWorkout[]>>;
+	/**
+	 * Create or update calendar events in one bulk request, upserting by each event's external
+	 * ID. Only events carrying TMW's plan prefix are ever sent. The HTTP status is the answer;
+	 * the reply body is not needed (step 3.3 of the plan verifies the API's reply shape).
+	 */
+	upsertEvents(
+		connection: StoredConnection,
+		events: readonly PlannedEventDraft[]
+	): Promise<ItemResult<void>>;
+	/**
+	 * Delete one calendar event by its Intervals.icu ID. Only events carrying TMW's plan prefix
+	 * are ever deleted; athlete-created events are untouchable.
+	 */
+	deleteEvent(connection: StoredConnection, eventId: string): Promise<ItemResult<void>>;
 	/** Cycling FTP from the athlete's Ride sport settings; null when none is set. */
 	rideFtp(connection: StoredConnection): Promise<Result<number | null>>;
 	/** The newest weighed day between two local days; null when none has a weight. */
@@ -260,52 +263,14 @@ export interface ActivityImporter {
 	finish(): Promise<void>;
 }
 
-/** The link and its credential in this browser only: never in IndexedDB or backups. */
+/** The link and its key in this browser only: never in IndexedDB or backups. */
 export interface ConnectionStore {
-	/** The saved credential and account; null when there is none. */
+	/** The saved key and account; null when there is none. */
 	read(): Result<StoredConnection | null>;
-	/** Save a credential and account. */
+	/** Save a key and account. */
 	write(connection: StoredConnection): Result<void>;
 	/** Forget them. */
 	clear(): Result<void>;
-}
-
-/**
- * Exchanges an OAuth authorization code for a token. Production: the optional
- * same-origin route (OAUTH_EXCHANGE_PATH) that forwards to Intervals.icu server-to-server;
- * the browser never calls the Intervals.icu token endpoint directly.
- */
-export interface OAuthExchange {
-	/** Swap the code for a token through the same-origin route. */
-	exchange(input: {
-		code: string;
-		verifier: string;
-		/** Byte-identical to the redirect_uri of the authorize request. */
-		redirectUri: string;
-		clientId: string;
-	}): Promise<Result<OAuthTokenResponse>>;
-}
-
-/** A connect attempt in progress; sessionStorage-backed so it dies with the tab. */
-export interface PendingOAuthStore {
-	/** The attempt in progress; null when there is none. */
-	read(): Result<PendingOAuth | null>;
-	/** Remember an attempt. */
-	write(pending: PendingOAuth): Result<void>;
-	/** Forget the attempt. */
-	clear(): Result<void>;
-}
-
-/** Generates the PKCE pair and CSRF state for one connect attempt (crypto-backed). */
-export interface OAuthPkce {
-	/** A fresh state, verifier and S256 challenge; async because Web Crypto is. */
-	generate(): Promise<OAuthPkcePair>;
-}
-
-/** Reads the public OAuth client configuration from the optional same-origin route. */
-export interface OAuthConfigSource {
-	/** The configuration; null when this deployment has no OAuth route configured. */
-	read(): Promise<Result<OAuthClientConfig | null>>;
 }
 
 /** Which local activities this browser uploaded, kept beside the connection. */
@@ -377,6 +342,115 @@ export function memorySyncStatus(initial: SyncStatus | null = null): SyncStatusS
 
 /** True while a ride runs: integrations sends nothing then. */
 export type RideInProgress = () => boolean;
+
+/**
+ * The newest coach plan for a push, read through Coaching's own query (its ACL adapter maps the
+ * DTO). Null when no plan exists; a read failure stays an error.
+ */
+export interface PlanSource {
+	/** The newest plan, or null when none exists. */
+	latest(): Promise<Result<PlanSyncDto | null>>;
+}
+
+/** In-memory plan source for tests; `set` simulates a coach write between calls. */
+export function memoryPlanSource(
+	initial: PlanSyncDto | null = null
+): PlanSource & {
+	/** Replaces the plan; tests use it to simulate a coach write. */
+	set(plan: PlanSyncDto | null): void;
+} {
+	let stored = initial;
+	return {
+		/** The stored plan. */
+		latest: async () => ok(stored),
+		/** Replaces the stored plan. */
+		set(plan) {
+			stored = plan;
+		}
+	};
+}
+
+/**
+ * Workout structures for the files attached to pushed events, read through Workouts' own query
+ * (its ACL adapter maps the DTO). Workouts that cannot be resolved are absent from the result;
+ * the caller detects them by ID and skips those sessions with a reason.
+ */
+export interface WorkoutExportSource {
+	/** The resolved workouts in the requested order; unresolved IDs are absent. */
+	get(ids: readonly ID[]): Promise<Result<readonly WorkoutExportDto[]>>;
+}
+
+/** In-memory workout export source for tests; answers the requested IDs from `initial`. */
+export function memoryWorkoutExportSource(
+	initial: readonly WorkoutExportDto[] = []
+): WorkoutExportSource {
+	return {
+		/** The requested workouts that `initial` holds. */
+		get: async (ids) => ok(initial.filter((workout) => ids.includes(workout.id)))
+	};
+}
+
+/**
+ * The coaching command that saves an imported plan. The write stays in Coaching (its own
+ * repository, audit and event); integrations only carries the draft across its ACL adapter.
+ */
+export interface PlanImporter {
+	/**
+	 * Saves the draft through Coaching's command. Answers the plan ID and the local revision it
+	 * was saved with, so the caller can mark that revision as already on the remote calendar.
+	 */
+	import(draft: ImportedPlanDraft): Promise<Result<{ planId: ID; revision: number }>>;
+}
+
+/** In-memory plan importer for tests; records every draft it was given. */
+export function memoryPlanImporter(initial?: { planId: ID; revision?: number }) {
+	const drafts: ImportedPlanDraft[] = [];
+	const importer: PlanImporter = {
+		/** Records the draft and answers the scripted plan ID and revision (1 by default). */
+		async import(draft) {
+			drafts.push(draft);
+			return ok({ planId: initial?.planId ?? draft.planId, revision: initial?.revision ?? 1 });
+		}
+	};
+	return { importer, drafts };
+}
+
+/**
+ * What one plan push or import wrote beside the link, in localStorage; one state per athlete. An
+ * import writes it too, marking the remote calendar as already carrying that revision, so a fresh
+ * instance never re-pushes (and never wipes) the plan it just imported.
+ */
+export type PlanSyncState = Readonly<{
+	/** The account the plan was pushed to. */
+	athleteId: string;
+	/** The plan that was pushed. */
+	planId: ID;
+	/** Its revision at push time; a newer revision is pushed again. */
+	revision: number;
+	/** When the push finished, in Unix milliseconds. */
+	syncedAt: number;
+}>;
+
+/** The last pushed plan revision per athlete, beside the link in localStorage. */
+export interface PlanSyncStore {
+	/** The last push or import marker; null when there was none. */
+	read(): Result<PlanSyncState | null>;
+	/** Remember a push or import; null clears the marker after a reset cleanup. */
+	write(state: PlanSyncState | null): Result<void>;
+}
+
+/** In-memory plan sync store for tests. */
+export function memoryPlanSyncStore(initial: PlanSyncState | null = null): PlanSyncStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		/** Remembers the push, or clears the marker when null. */
+		write(state) {
+			stored = state;
+			return ok(undefined);
+		}
+	};
+}
 
 /** In-memory planned-workout store for tests. */
 export function memoryPlannedStore(initial: PlannedCalendar | null = null): PlannedStore {
@@ -456,63 +530,18 @@ export function memoryConnectionStore(initial: StoredConnection | null = null): 
 	let stored = initial;
 	return {
 		read: () => ok(stored),
-		/** Remembers the credential. */
+		/** Remembers the key. */
 		write(connection) {
 			stored = connection;
 			return ok(undefined);
 		},
-		/** Forgets the credential. */
+		/** Forgets the key. */
 		clear() {
 			stored = null;
 			return ok(undefined);
 		}
 	};
 }
-
-/** Scriptable in-memory OAuth exchange for tests; records every call. */
-export function memoryOAuthExchange(answer: Result<OAuthTokenResponse> = ok({ accessToken: 'test-token-never-real' })) {
-	const calls: { code: string; verifier: string; redirectUri: string; clientId: string }[] = [];
-	const exchange: OAuthExchange = {
-		/** Answers with the scripted result and records the call. */
-		async exchange(input) {
-			calls.push(input);
-			return answer;
-		}
-	};
-	return { exchange, calls };
-}
-
-/** In-memory pending-OAuth store for tests. */
-export function memoryPendingOAuthStore(initial: PendingOAuth | null = null): PendingOAuthStore {
-	let stored = initial;
-	return {
-		read: () => ok(stored),
-		/** Remembers the attempt. */
-		write(pending) {
-			stored = pending;
-			return ok(undefined);
-		},
-		/** Forgets the attempt. */
-		clear() {
-			stored = null;
-			return ok(undefined);
-		}
-	};
-}
-
-/** Fixed PKCE pair for tests; production generates real random values. */
-export const fixedOAuthPkce = (pair: OAuthPkcePair): OAuthPkce => ({
-	/** Always the same pair. */
-	generate: () => Promise.resolve(pair)
-});
-
-/** Fixed OAuth client configuration for tests. */
-export const memoryOAuthConfigSource = (
-	config: OAuthClientConfig | null = { clientId: '42' }
-): OAuthConfigSource => ({
-	/** Always the same answer. */
-	read: () => Promise.resolve(ok(config))
-});
 
 /** Keep one record per activity and athlete, the newest upload winning, as the local adapter does. */
 export function memoryUploadLedger(initial: readonly UploadRecord[] = []): UploadLedger {
@@ -551,8 +580,6 @@ export function scriptedIntervalsGateway(
 	answers: {
 		/** The answer about the account. */
 		athlete?: Result<IntervalsAthlete>;
-		/** The answer to a revoke call. */
-		revoke?: Result<void>;
 		/** The answer to an upload. */
 		upload?: Result<UploadReceipt>;
 		/** Listed activities; a window gets those whose local start day falls inside it. */
@@ -561,6 +588,12 @@ export function scriptedIntervalsGateway(
 		files?: Readonly<Record<string, ItemResult<Uint8Array<ArrayBuffer>>>>;
 		/** The answer about planned workouts. */
 		planned?: Result<readonly PlannedWorkout[]>;
+		/** The answer about planned workouts in the NOTE category (plan manifests). */
+		plannedNotes?: Result<readonly PlannedWorkout[]>;
+		/** The answer to a bulk event upsert. */
+		upsert?: ItemResult<void>;
+		/** The answer to one event deletion. */
+		remove?: ItemResult<void>;
 		/** The answer about threshold power. */
 		ftp?: Result<number | null>;
 		/** The answer about the newest weight. */
@@ -573,36 +606,32 @@ export function scriptedIntervalsGateway(
 ) {
 	const calls: {
 		athlete: string[];
-		revoke: string[];
 		upload: { athleteId: string; file: UploadFile }[];
 		activities: [Day, Day][];
 		fitFile: string[];
 		planned: [Day, Day][];
+		upsert: { athleteId: string; events: readonly PlannedEventDraft[] }[];
+		remove: { athleteId: string; eventId: string }[];
 		weight: [Day, Day][];
 		weights: [Day, Day][];
 		wellness: [Day, Day][];
 	} = {
 		athlete: [],
-		revoke: [],
 		upload: [],
 		activities: [],
 		fitFile: [],
 		planned: [],
+		upsert: [],
+		remove: [],
 		weight: [],
 		weights: [],
 		wellness: []
 	};
 	const gateway: IntervalsGateway = {
-		/** The account that belongs to the credential. */
-		async athlete(credential) {
-			calls.athlete.push(credentialSecret(credential));
+		/** The account that belongs to the key. */
+		async athlete(key) {
+			calls.athlete.push(key);
 			return answers.athlete ?? ok({ id: 'i1', name: 'Athlete' });
-		},
-		/** Pretends to revoke an OAuth token; API keys need no request. */
-		async revoke(connection) {
-			if (connection.credential.kind !== 'oauth') return ok(undefined);
-			calls.revoke.push(connection.athleteId);
-			return answers.revoke ?? ok(undefined);
 		},
 		/** Pretends to upload a file. */
 		async upload(connection, file) {
@@ -626,10 +655,21 @@ export function scriptedIntervalsGateway(
 			calls.fitFile.push(id);
 			return answers.files?.[id] ?? err(`No file for ${id}.`);
 		},
-		/** The planned workouts in a period. */
-		async plannedWorkouts(_connection, oldest, newest) {
+		/** The planned workouts in a period, in one event category. */
+		async plannedWorkouts(_connection, oldest, newest, category?) {
 			calls.planned.push([oldest, newest]);
+			if (category === 'NOTE') return answers.plannedNotes ?? ok([]);
 			return answers.planned ?? ok([]);
+		},
+		/** Records the bulk upsert; answers as scripted. */
+		async upsertEvents(connection, events) {
+			calls.upsert.push({ athleteId: connection.athleteId, events });
+			return answers.upsert ?? ok(undefined);
+		},
+		/** Records the deletion; answers as scripted. */
+		async deleteEvent(connection, eventId) {
+			calls.remove.push({ athleteId: connection.athleteId, eventId });
+			return answers.remove ?? ok(undefined);
 		},
 		rideFtp: async () => answers.ftp ?? ok(null),
 		/** The newest weight in a period. */
