@@ -1,0 +1,32 @@
+
+> toomanywatts@0.0.1 test:e2e:pwa
+> node scripts/one-at-a-time.mjs playwright test -c playwright.pwa.config.ts
+
+
+Running 23 tests using 5 workers
+
+  ✓   2 e2e-pwa/import.spec.ts:6:1 › imports a Strava archive fully offline from the precached shell (4.9s)
+  ✓   3 e2e-pwa/shell.spec.ts:8:1 › installable shell stays private and usable offline (5.2s)
+  ✓   4 e2e-pwa/settings.spec.ts:5:1 › Settings reloads offline with every panel and reports the app as offline-ready (5.5s)
+  ✓   5 e2e-pwa/welcome.spec.ts:10:1 › a first visit starts at the welcome page, and the app opens from then on (5.7s)
+  ✓   7 e2e-pwa/welcome.spec.ts:32:1 › from the welcome page the app opens at once, and a link into the app stays there (962ms)
+  ✓   8 e2e-pwa/welcome.spec.ts:48:1 › somebody with the app from before the welcome page is not sent away (394ms)
+  ✓   9 e2e-pwa/welcome.spec.ts:55:1 › the welcome page works with the keyboard only and at 360 px (365ms)
+  ✓  10 e2e-pwa/welcome.spec.ts:71:1 › the welcome page counts what the app holds (414ms)
+  ✓   1 e2e-pwa/tiles.spec.ts:19:1 › viewed OpenStreetMap tiles stay available offline until the opt-out (9.1s)
+  ✓   6 e2e-pwa/shell.spec.ts:68:1 › named-climb packs stay available after they were fetched online (5.8s)
+  ✓  11 e2e-pwa/welcome.spec.ts:93:1 › offline, the installed app answers /welcome, never a network error (5.4s)
+  ✓  13 e2e-pwa/shell.spec.ts:82:1 › cockpit stays within the 50 ms steady-state task budget (6.0s)
+  ✓  14 e2e-pwa/shell.spec.ts:98:1 › update requires an explicit action outside the cockpit (612ms)
+  ✓  12 e2e-pwa/tiles.spec.ts:114:1 › the activity map keeps its viewed tiles offline (9.3s)
+  ✓  15 e2e-pwa/shell.spec.ts:119:1 › a refused update says to close the cockpit and never reloads the tab later (889ms)
+  ✓  16 e2e-pwa/shell.spec.ts:146:1 › the service worker refuses to update while a cockpit tab is open, and says so (4.9s)
+  ✓  17 e2e-pwa/shell.spec.ts:163:1 › a tab left on an older version asks for a reload and loads its next page whole (5.8s)
+  ✓  18 e2e-pwa/shell.spec.ts:201:1 › an unknown address says so and never reloads for a newer version (5.8s)
+  ✓  19 e2e-pwa/shell.spec.ts:213:1 › the heatmap keeps serving its stored roads offline (6.0s)
+  ✓  20 e2e-pwa/shell.spec.ts:268:1 › the calibrated library works offline without having been opened online (5.5s)
+  ✓  21 e2e-pwa/shell.spec.ts:302:1 › a running simulated workout stays within the 50 ms task budget (9.1s)
+  ✓  22 e2e-pwa/shell.spec.ts:328:1 › the typeface loads offline (5.1s)
+  ✓  23 e2e-pwa/shell.spec.ts:344:1 › a slow server does not delay an installed app, and file pages stay themselves (5.4s)
+
+  23 passed (1.1m)

@@ -1,0 +1,17 @@
+v24.24.0
+11.21.3
+
+> toomanywatts@0.0.1 prepare
+> svelte-kit sync
+
+
+added 373 packages, and audited 374 packages in 6s
+
+102 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   workerd@1.20261216.1 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.

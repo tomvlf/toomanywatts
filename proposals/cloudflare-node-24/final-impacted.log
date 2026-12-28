@@ -1,0 +1,46 @@
+
+> toomanywatts@0.0.1 test:impacted
+> node scripts/one-at-a-time.mjs node scripts/test-impacted.mjs --no-e2e
+
+17 changed files since origin/main (d734c998)
+Unit tests: none
+Browser specs: none
+Also touches the offline build: CI runs those tests (test:e2e:pwa).
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/var/home/tom/Visual Studio/tmw/tmw-cloudflare-fix[39m
+
+ [32m✓[39m tests/agentic/color-schemes.test.ts [2m([22m[2m55 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/agentic/color-tokens.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 61[2mms[22m[39m
+ [32m✓[39m tests/agentic/one-ride.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m tests/agentic/license.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 137[2mms[22m[39m
+ [32m✓[39m tests/agentic/no-secrets.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 232[2mms[22m[39m
+ [32m✓[39m tests/agentic/boundaries.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/agentic/coach-evidence.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/agentic/no-ai-mutation.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/agentic/one-frame.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/agentic/context-map.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/agentic/drawings.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/agentic/no-credential-access.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/agentic/backup-excludes-credentials.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/agentic/routing.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/agentic/impact.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/agentic/welcome.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/agentic/backup-audit-kinds.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/agentic/csp.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/agentic/migration-versions.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/agentic/deployment-node.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m tests/agentic/service-worker-oauth.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/agentic/documented.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 1548[2mms[22m[39m
+   [33m[2m✓[22m[39m explains every function and type in a comment[33m 1542[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m22 passed[39m[22m[90m (22)[39m
+[2m      Tests [22m [1m[32m118 passed[39m[22m[90m (118)[39m
+[2m   Start at [22m 20:20:41
+[2m   Duration [22m 2.08s[2m (tests 43%, import 31%, transform 12%, setup 11%, worker 2%)[22m
+
+Passed: architecture tests (3 s)
+
+svelte-check found 0 errors and 0 warnings
+Passed: types (15 s)
+
+Passed: lint (1 s)
