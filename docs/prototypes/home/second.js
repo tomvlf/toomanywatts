@@ -93,7 +93,7 @@ globalThis.S = (() => {
 					['week', 'data-go="Calendar"', 'This week', hm(w.done), `of ${hm(w.plan)}`],
 					['form', 'data-form', 'Form', form.word, H.minus(form.form)],
 					['last', 'data-last', last.word, `${last.km} km`, last.title],
-					['goal', 'data-go="Coach"', goal.name, `${goal.days} days`, goal.date]
+					...(goal ? [['goal', 'data-go="Coach"', goal.name, `${goal.days} days`, goal.date]] : [])
 				]
 			: [
 					['goal', 'data-go="Coach"', 'Goal', 'Make a plan', ''],

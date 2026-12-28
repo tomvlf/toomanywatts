@@ -1,0 +1,559 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Your rider, second version</title>
+		<meta
+			name="claude:search"
+			content="A clickable prototype for the home page of a cycling and running training app: an illustrated rider in a landscape that shows what today asks. The page shows it live in a phone or desktop frame, explains in nine small pictures what each thing in the drawing tells you, and opens sixteen situations, such as a hard ride, a rest day in a hammock, after the ride and the goal day. Flat, colorful illustrations."
+		/>
+		<style>
+			@font-face {
+				font-family: Figtree;
+				src: url(figtree.woff2) format('woff2');
+				font-weight: 300 900;
+			}
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #16151c);
+				--ink: light-dark(#1d1a2b, #f3f1f8);
+				--soft: light-dark(#5b566b, #b7b2c6);
+				--line: light-dark(#dedbe6, #35323f);
+				--stage: #ffd98f;
+				--on: #1d1a2b;
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					1.0625rem/1.5 Figtree,
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.08;
+				letter-spacing: -0.03em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2.125rem, 4.2vw, 3.25rem);
+				font-weight: 800;
+			}
+			h2 {
+				margin-bottom: 1.25rem;
+				font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+				font-weight: 800;
+			}
+			h3 {
+				font-size: 1.375rem;
+				font-weight: 750;
+			}
+			p {
+				max-width: 66ch;
+			}
+			ul {
+				list-style: none;
+			}
+			a {
+				color: inherit;
+				text-underline-offset: 0.18em;
+			}
+			button {
+				min-height: 44px;
+				border: 0;
+				background: none;
+				color: inherit;
+				font: inherit;
+				cursor: pointer;
+			}
+			:focus-visible {
+				outline: 3px solid currentColor;
+				outline-offset: 3px;
+			}
+			img {
+				display: block;
+				width: 100%;
+				height: auto;
+			}
+			.wrap {
+				width: min(100% - 2 * clamp(1rem, 4vw, 3.5rem), 84rem);
+				margin-inline: auto;
+			}
+			/* The live prototype, and around it what each thing in the picture says. */
+			.stage {
+				background: var(--stage);
+				color: var(--on);
+				transition: background-color 0.3s;
+			}
+			.stage .wrap {
+				display: grid;
+				grid-template-columns: minmax(20rem, 26rem) 1fr;
+				grid-template-rows: auto 1fr;
+				gap: 1.5rem clamp(1.75rem, 4vw, 3.75rem);
+				padding-block: clamp(1.25rem, 2.6vw, 2rem) 2rem;
+			}
+			.stage.desk .wrap {
+				grid-template-columns: 1fr;
+			}
+			.try {
+				display: grid;
+				align-content: start;
+				gap: 1rem;
+				grid-row: 1 / span 2;
+			}
+			.stage.desk .try {
+				grid-row: auto;
+			}
+			header p {
+				margin-top: 0.5rem;
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5rem;
+			}
+			.tools button,
+			select {
+				min-height: 44px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: #fff;
+				color: #1d1a2b;
+				font:
+					650 1rem/1.2 Figtree,
+					system-ui,
+					sans-serif;
+			}
+			.sizes {
+				display: flex;
+				border-radius: 99px;
+				background: #fff;
+			}
+			.sizes [aria-pressed='true'] {
+				background: #1d1a2b;
+				color: #fff;
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+			}
+			.frame {
+				position: absolute;
+				top: 0;
+				left: 50%;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				box-shadow: 0 0 0 10px #1d1a2b;
+			}
+			.tells {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				align-content: start;
+				gap: 1.35rem clamp(1rem, 1.8vw, 1.75rem);
+			}
+			.pick {
+				display: block;
+				width: 100%;
+				padding: 0;
+				text-align: left;
+				line-height: 1.35;
+			}
+			.pick img {
+				margin-bottom: 0.6rem;
+				border-radius: 16px;
+			}
+			.pick b {
+				display: block;
+				font-size: 1.0625rem;
+				font-weight: 750;
+				line-height: 1.2;
+				letter-spacing: -0.015em;
+			}
+			.pick span {
+				display: block;
+				margin-top: 0.15rem;
+				font-size: 0.9375rem;
+			}
+			.pick[aria-current='true'] img {
+				box-shadow:
+					0 0 0 3px var(--under),
+					0 0 0 6px currentColor;
+			}
+			.stage {
+				--under: var(--stage);
+			}
+			section {
+				--under: var(--bg);
+				padding-top: clamp(2.5rem, 5vw, 4.25rem);
+			}
+			.all {
+				display: grid;
+				grid-template-columns: repeat(8, 1fr);
+				gap: 1.75rem clamp(0.75rem, 1.4vw, 1.25rem);
+			}
+			.all b {
+				font-size: 1rem;
+				font-weight: 650;
+			}
+			.notes {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+				gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
+			}
+			.notes p {
+				margin-top: 0.5rem;
+			}
+			footer {
+				padding-block: 2.5rem 3.5rem;
+				color: var(--soft);
+			}
+			.poster {
+				display: none;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.5rem;
+				padding: 0.3rem 0.35rem 0.3rem 0.5rem;
+			}
+			.over select {
+				flex: 0 1 auto;
+				border: 1px solid var(--line);
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over button {
+				padding: 0 0.85rem;
+				font-weight: 700;
+			}
+			.over :focus-visible {
+				outline-offset: -3px;
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 1199px) {
+				.tells {
+					grid-template-columns: repeat(2, 1fr);
+				}
+				.tells li:last-child {
+					grid-column: 1 / -1;
+				}
+				.all {
+					grid-template-columns: repeat(4, 1fr);
+				}
+			}
+			@media (max-width: 899px) {
+				.stage .wrap {
+					grid-template-columns: 1fr;
+					grid-template-rows: none;
+				}
+				.try {
+					display: none;
+				}
+				.poster {
+					display: block;
+					width: min(68vw, 20rem);
+					margin-inline: auto;
+					padding: 0;
+				}
+				.poster img {
+					border-radius: 32px;
+					box-shadow: 0 0 0 7px #1d1a2b;
+				}
+				.tells {
+					margin-top: 0.75rem;
+				}
+				.all {
+					grid-template-columns: repeat(2, 1fr);
+				}
+				/* Only the drawing, so that the list stays short. */
+				.all img {
+					aspect-ratio: 390 / 500;
+					object-fit: cover;
+					object-position: top;
+				}
+				.all [data-id='slate'] img {
+					object-position: bottom;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.stage {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="stage" id="stage">
+			<div class="wrap">
+				<div class="try">
+					<div class="tools">
+						<div class="sizes" role="group" aria-label="Screen size">
+							<button type="button" data-size="phone" aria-pressed="true">Phone</button
+							><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+						</div>
+						<select data-day aria-label="Situation"></select>
+					</div>
+					<div class="fit" id="fit">
+						<iframe class="frame" id="frame" title="Prototype"></iframe>
+					</div>
+				</div>
+				<header>
+					<h1>Your rider, second version</h1>
+					<p>Tap a picture to open it. The rider and the numbers are samples, not yours.</p>
+				</header>
+				<button type="button" class="poster" data-id="hard" aria-label="Try the prototype">
+					<img src="thumbs/rider/hard.webp" width="390" height="844" alt="" />
+				</button>
+				<ul class="tells" id="tells"></ul>
+			</div>
+		</div>
+		<main class="wrap">
+			<section>
+				<h2>Every situation</h2>
+				<ul class="all" id="all"></ul>
+			</section>
+			<section>
+				<h2>Good to know</h2>
+				<div class="notes">
+					<div>
+						<h3>Quick to use</h3>
+						<p>
+							Start is one tap. Form, this week and the goal are on the first screen, also on a
+							small phone. A script checked this on three screen sizes; no people have tested it
+							yet.
+						</p>
+					</div>
+					<div>
+						<h3>Light enough for a slow phone</h3>
+						<p>
+							With the processor slowed six times, riding to another day still ran at about 60
+							frames a second. Measured in a test browser, not on a real phone.
+						</p>
+					</div>
+					<div>
+						<h3>Less good</h3>
+						<p>
+							On a small phone the hills, the rider and the sign stand close together. And all easy
+							days have the same low hills, so there only the words and the week show how long it
+							is.
+						</p>
+					</div>
+					<div>
+						<h3>Not drawn yet</h3>
+						<p>
+							Sports other than riding and running, and two workouts on one day. Sunset is fixed at
+							16:42 here; the app still has to work that out.
+						</p>
+					</div>
+				</div>
+			</section>
+		</main>
+		<footer class="wrap">
+			<p>
+				Looked at for the drawings: flat
+				<a href="https://dribbble.com/search/cyclist-illustration">cyclists</a>,
+				<a href="https://dribbble.com/search/road-cyclist-vector">road bikes</a>,
+				<a href="https://dribbble.com/search/runner-illustration">runners</a>,
+				<a href="https://dribbble.com/search/hammock-illustration">hammocks</a> and
+				<a href="https://dribbble.com/search/flat-landscape-hills-illustration">hills</a> on
+				Dribbble. Everything here is drawn new.
+			</p>
+		</footer>
+		<dialog class="over" id="over" aria-label="Prototype">
+			<div>
+				<select data-day aria-label="Situation"></select>
+				<button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				// Each situation: what the prototype opens with, its name, and the color around it.
+				const DAYS = {
+					hard: ['as=hard', 'Hard ride', '#ffd98f'],
+					medium: ['as=medium', 'Medium ride', '#d3ea9f'],
+					easy: ['as=easy', 'Easy ride', '#b5e2f5'],
+					long: ['as=long', 'Long ride', '#ffcfae'],
+					run: ['as=run', 'Easy run', '#ffcfdd'],
+					rest: ['state=rest', 'Rest day', '#d3ccf8'],
+					night: ['as=hard&hour=19', 'After dark', '#b9c0ee'],
+					done: ['state=done', 'After your ride', '#ffd98f'],
+					goal: ['state=goal', 'Goal day', '#c4e7f6'],
+					held: ['state=held', 'Too sore to go hard', '#ecc9a0'],
+					saturday: ['as=hard&day=5', 'A look at Saturday', '#ffcfae'],
+					missed: ['state=missed&day=1', 'Nobody rode', '#cfd8da'],
+					free: ['state=bare', 'No plan', '#b5e2f5'],
+					new: ['state=new', 'First visit', '#fbdcc2'],
+					woman: ['as=long&who=woman&hour=10', 'As a woman', '#ffcfae'],
+					slate: ['as=hard&scheme=slate', 'Dark colors', '#ffd98f']
+				};
+				// Each thing in the picture: its cut, the situation it opens, and what it tells you.
+				const TELLS = [
+					[
+						'place',
+						'medium',
+						'The place is the kind of day',
+						'Rock is hard, lavender is long, a garden is rest.'
+					],
+					['hills', 'hard', 'The hills are your workout', 'Wider is longer, higher is harder.'],
+					['pose', 'easy', 'The rider shows how it feels', 'Pushing, cruising or lying down.'],
+					[
+						'bottle',
+						'goal',
+						'The bottle is your form',
+						'Empty is tired, full is fresh, like on Athlete.'
+					],
+					['sign', 'run', 'The road sign is your goal', 'The days to go. Tap it for the coach.'],
+					[
+						'week',
+						'saturday',
+						'Your week is seven small views',
+						'Taller is longer. Tap a day and you ride there.'
+					],
+					['dark', 'long', 'When you are back', 'And if it gets dark on the way.'],
+					[
+						'barrier',
+						'held',
+						'A closed road is “not today”',
+						'The button offers an easy ride instead.'
+					],
+					['flags', 'done', 'A flag for each part you held', 'After the ride, with a crowd.']
+				];
+				const $ = (id) => document.getElementById(id);
+				const all = (selector) => [...document.querySelectorAll(selector)];
+				const small = matchMedia('(max-width: 899px)');
+				const still = matchMedia('(prefers-reduced-motion: reduce)');
+				let at = 'hard';
+				let size = 'phone';
+
+				$('tells').innerHTML = TELLS.map(
+					([cut, id, name, line]) =>
+						`<li><button type="button" class="pick" data-id="${id}"><img src="thumbs/rider/cut-${cut}.webp" width="720" height="450" alt=""><b>${name}</b><span>${line}</span></button></li>`
+				).join('');
+				$('all').innerHTML = Object.entries(DAYS)
+					.map(
+						([id, [, name]]) =>
+							`<li><button type="button" class="pick" data-id="${id}"><img src="thumbs/rider/${id}.webp" width="390" height="844" loading="lazy" alt=""><b>${name}</b></button></li>`
+					)
+					.join('');
+				all('[data-day]').forEach(
+					(box) =>
+						(box.innerHTML = Object.entries(DAYS)
+							.map(([id, [, name]]) => `<option value="${id}">${name}</option>`)
+							.join(''))
+				);
+
+				const fit = () => {
+					const [w, h] = size === 'phone' ? [390, 844] : [1392, 850];
+					const scale = Math.min(($('fit').clientWidth - 24) / w, (innerHeight - 124) / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					$('fit').style.height = `${h * scale + 24}px`;
+				};
+				const load = () => {
+					const frame = $(small.matches ? 'over-frame' : 'frame');
+					const [query, name] = DAYS[at];
+					const address = `16-your-rider-2.html?${query.includes('scheme') ? '' : 'scheme=sage&'}${query}`;
+					if (frame.getAttribute('src') !== address) frame.src = address;
+					frame.title = `Prototype: ${name}`;
+				};
+				/** Shows a situation; `open` also brings it into view, or opens it over the page on a phone. */
+				const show = (id, open) => {
+					at = id;
+					all('.pick').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === at)));
+					all('[data-day]').forEach((box) => (box.value = at));
+					document.documentElement.style.setProperty('--stage', DAYS[at][2]);
+					if (!small.matches) {
+						fit();
+						load();
+						if (open) $('stage').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+					} else if (open) {
+						load();
+						if (!$('over').open) $('over').showModal();
+					}
+				};
+				const fromHash = () => {
+					const id = location.hash.slice(1);
+					return Object.hasOwn(DAYS, id) ? id : null;
+				};
+				const choose = (id) => {
+					show(id, true);
+					history.replaceState(null, '', `#${id}`);
+				};
+				document.addEventListener('click', (e) => {
+					const id = e.target.closest('[data-id]')?.dataset.id;
+					if (id) choose(id);
+				});
+				all('[data-day]').forEach((box) => (box.onchange = () => choose(box.value)));
+				all('[data-size]').forEach((button) => {
+					button.onclick = () => {
+						size = button.dataset.size;
+						$('stage').classList.toggle('desk', size === 'desktop');
+						all('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+						fit();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				addEventListener('hashchange', () => fromHash() && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				addEventListener('resize', () => !small.matches && fit());
+				show(fromHash() ?? 'hard', Boolean(fromHash()));
+			}
+		</script>
+	</body>
+</html>
