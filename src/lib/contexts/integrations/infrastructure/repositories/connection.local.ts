@@ -6,12 +6,13 @@
  */
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import { credentialHint, type StoredConnection, type StoredCredential, type UploadRecord } from '../../domain/model';
+import type { StoredConnection, UploadRecord } from '../../domain/model';
 import { isDay, type ImportState } from '../../domain/history';
 import type {
 	ConnectionStore,
 	ImportStateStore,
 	PlannedStore,
+	PlanSyncStore,
 	RemoteFtp,
 	RemoteFtpStore,
 	SyncStatusStore,
@@ -19,6 +20,7 @@ import type {
 	WeightImportStore
 } from '../../domain/ports';
 import type { SyncStatus } from '../../domain/sync';
+import type { PlanSyncState } from '../../domain/ports';
 import type { WeightImport } from '../../domain/weights';
 import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
 
@@ -39,6 +41,8 @@ export const SYNC_KEY = 'tmw.intervals.sync';
 export const WEIGHTS_KEY = 'tmw.intervals.weights';
 /** Where the last threshold power seen there is kept. */
 export const FTP_KEY = 'tmw.intervals.ftp';
+/** Where the last pushed or imported coach plan revision is kept. */
+export const PLAN_SYNC_KEY = 'tmw.intervals.planSync';
 /** The three things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -82,36 +86,17 @@ function writeJson(storage: () => Storage | undefined, key: string, value: unkno
 	}
 }
 
-/**
- * Check one stored credential. Entries saved before the credential union carry a bare
- * `key` field; they read as API-key connections so an app update never loses a link.
- */
-function parseCredential(row: Record<string, unknown>): StoredCredential | null {
-	const raw = row.credential;
-	if (raw && typeof raw === 'object') {
-		const credential = raw as Record<string, unknown>;
-		if (credential.kind === 'apiKey' && text(credential.key))
-			return { kind: 'apiKey', key: credential.key };
-		if (credential.kind === 'oauth' && text(credential.accessToken))
-			return { kind: 'oauth', accessToken: credential.accessToken };
-		return null;
-	}
-	return text(row.key) ? { kind: 'apiKey', key: row.key } : null;
-}
-
-/** Check the saved credential and account; null when something is missing. */
+/** Check the saved key and account; null when something is missing. */
 function parseConnection(raw: unknown): StoredConnection | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const row = raw as Record<string, unknown>;
-	if (!text(row.athleteId) || !time(row.connectedAt)) return null;
-	const credential = parseCredential(row);
-	if (!credential) return null;
+	if (!text(row.key) || !text(row.athleteId) || !time(row.connectedAt)) return null;
 	return {
+		key: row.key,
 		athleteId: row.athleteId,
 		athleteName: text(row.athleteName) ? row.athleteName : null,
 		connectedAt: row.connectedAt,
-		keyHint: text(row.keyHint) ? row.keyHint : credentialHint(credential),
-		credential
+		keyHint: text(row.keyHint) ? row.keyHint : row.key.slice(-4)
 	};
 }
 
@@ -227,7 +212,9 @@ function parsePlanned(raw: unknown): PlannedCalendar | null {
 						name: value.name,
 						type: text(value.type) ? value.type : null,
 						movingSeconds: amount(value.movingSeconds),
-						load: amount(value.load)
+						load: amount(value.load),
+						externalId: text(value.externalId) ? value.externalId : null,
+						description: text(value.description) ? value.description : null
 					}
 				]
 			: []
@@ -296,6 +283,40 @@ export function localRemoteFtp(
 	return {
 		read: () => readJson(storage, FTP_KEY, parseRemoteFtp),
 		write: (seen) => writeJson(storage, FTP_KEY, seen)
+	};
+}
+
+/** Check the saved plan push; null when something is missing. */
+function parsePlanSyncState(raw: unknown): PlanSyncState | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const row = raw as Record<string, unknown>;
+	if (
+		!text(row.athleteId) ||
+		!text(row.planId) ||
+		typeof row.revision !== 'number' ||
+		!Number.isInteger(row.revision) ||
+		row.revision < 1 ||
+		!time(row.syncedAt)
+	)
+		return null;
+	return {
+		athleteId: row.athleteId,
+		planId: row.planId,
+		revision: row.revision,
+		syncedAt: row.syncedAt
+	};
+}
+
+/**
+ * The last pushed or imported plan revision beside the link; a damaged entry pushes again, it
+ * never blocks. Writing null clears the marker after a reset cleaned the calendar.
+ */
+export function localPlanSyncStore(
+	storage: () => Storage | undefined = browserStorage
+): PlanSyncStore {
+	return {
+		read: () => readJson(storage, PLAN_SYNC_KEY, parsePlanSyncState),
+		write: (state) => writeJson(storage, PLAN_SYNC_KEY, state)
 	};
 }
 

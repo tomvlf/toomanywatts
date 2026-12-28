@@ -7,7 +7,9 @@
 		ImportProgress,
 		ImportStatus,
 		IntervalsConnection,
-		OAuthClientConfig,
+		PlanImportOutcome,
+		PlanSyncOutcome,
+		PlanSyncState,
 		SyncStatus,
 		ThresholdImport
 	} from '../application/dto';
@@ -27,8 +29,10 @@
 		importHistory,
 		importThresholds,
 		readSyncStatus,
-		readOAuthConfig,
-		beginOAuth
+		syncPlan,
+		importPlan,
+		readPlanSync,
+		readHasPlan
 	}: {
 		/** Asks which account is connected. */
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
@@ -51,14 +55,22 @@
 		importThresholds: () => Promise<Result<ThresholdImport>>;
 		/** The last background sync; absent hides the row. */
 		readSyncStatus?: () => Promise<Result<SyncStatus | null>>;
-		/** The public OAuth client configuration; null hides the OAuth button. */
-		readOAuthConfig?: () => Promise<Result<OAuthClientConfig | null>>;
-		/** Starts the OAuth flow; the UI navigates to the returned authorize URL. */
-		beginOAuth?: (origin: string) => Promise<Result<string>>;
+		/** Pushes the coach's plan to the calendar; force skips the unchanged check. */
+		syncPlan: (input?: { force?: boolean }) => Promise<Result<PlanSyncOutcome | null>>;
+		/** Imports a coach plan from the calendar onto this instance. */
+		importPlan: () => Promise<Result<PlanImportOutcome>>;
+		/** The last pushed plan revision beside the link. */
+		readPlanSync: () => Promise<Result<PlanSyncState | null>>;
+		/** Whether a coaching plan exists locally; import is refused while one does. */
+		readHasPlan: () => Promise<Result<boolean>>;
 	} = $props();
 
 	/** How the last sync went. */
 	let sync = $state<SyncStatus | null>(null);
+
+	/** The last pushed plan revision, and whether a local plan exists. */
+	let planSync = $state<PlanSyncState | null>(null);
+	let hasPlan = $state(false);
 
 	/** The connected account; null when there is none. */
 	let connection = $state<IntervalsConnection | null>(null);
@@ -74,8 +86,6 @@
 	let status = $state('');
 	/** Whether there is a connection to the internet. */
 	let online = $state(globalThis.navigator?.onLine !== false);
-	/** The public OAuth client configuration; null when this deployment has no OAuth route. */
-	let oauthConfig = $state<OAuthClientConfig | null>(null);
 
 	$effect(() => {
 		readConnection().then((read) => {
@@ -86,8 +96,11 @@
 		readSyncStatus?.().then((read) => {
 			if (read.ok) sync = read.value;
 		});
-		readOAuthConfig?.().then((read) => {
-			if (read.ok) oauthConfig = read.value;
+		readPlanSync().then((read) => {
+			if (read.ok) planSync = read.value;
+		});
+		readHasPlan().then((read) => {
+			if (read.ok) hasPlan = read.value;
 		});
 		/** Ask the browser again whether there is a connection. */
 		const update = () => (online = navigator.onLine);
@@ -126,21 +139,39 @@
 			return;
 		}
 		connection = null;
-		status = 'Disconnected. This browser forgot the connection; your activities stay.';
+		status = 'Disconnected. The key is gone from this browser; your activities stay.';
 	}
 
-	/** Start the OAuth flow: the browser navigates to Intervals.icu and comes back here. */
-	async function startOAuth() {
-		if (!beginOAuth) return;
+	/** Push the coach's plan now, skipping the unchanged-revision check. */
+	async function pushPlan() {
 		busy = true;
 		error = status = '';
-		const result = await beginOAuth(window.location.origin);
+		const result = await syncPlan({ force: true });
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
 			return;
 		}
-		window.location.assign(result.value);
+		const outcome = result.value;
+		status = outcome
+			? `Plan synced: ${outcome.pushed} event(s), ${outcome.deleted} removed.`
+			: 'Plan already synced.';
+		const read = await readPlanSync();
+		if (read.ok) planSync = read.value;
+	}
+
+	/** Import the plan from the calendar onto this instance. */
+	async function pullPlan() {
+		busy = true;
+		error = status = '';
+		const result = await importPlan();
+		busy = false;
+		if (!result.ok) {
+			error = result.error;
+			return;
+		}
+		status = `Plan imported: ${result.value.sessions} session(s).`;
+		hasPlan = true;
 	}
 
 	/** A moment in words. */
@@ -149,9 +180,10 @@
 
 <div class="intervals">
 	<p id="intervals-disclosure">
-		The key or sign-in stays in this browser, sent only to <strong>intervals.icu</strong>, never
-		backed up. Connected, the app syncs activities, plans, thresholds and wellness both ways in
-		the background.
+		Key stays in this browser, sent only to <strong>intervals.icu</strong>, never backed up.
+		Connected, the app syncs activities, the coach's plan (planned workouts with workout files),
+		thresholds and wellness both ways in the background. Edits made on the Intervals.icu calendar
+		are overwritten on the next sync.
 	</p>
 	{#if !loaded}
 		<p>Loading…</p>
@@ -163,22 +195,27 @@
 			<dd>…{connection.keyHint}</dd>
 			<dt>Connected</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
+			<dt>Plan synced</dt>
+			<dd>{planSync ? `${formatDate(planSync.syncedAt)} · rev ${planSync.revision}` : '--'}</dd>
 			{#if readSyncStatus}
 				<dt>Synced</dt>
 				<dd>{sync?.lastOkAt ? formatTime(sync.lastOkAt) : '--'}</dd>
 			{/if}
 		</dl>
 		{#if sync?.lastError}<p role="alert">{sync.lastError}</p>{/if}
+		<div class="plan-actions">
+			<button type="button" onclick={pushPlan} disabled={busy || !online}>
+				Sync plan now
+			</button>
+			<button type="button" onclick={pullPlan} disabled={busy || !online || hasPlan}>
+				Import plan
+			</button>
+		</div>
+		{#if hasPlan}<p>Import needs an empty plan: reset it in Coach first.</p>{/if}
 		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 		<IntervalsThresholds {importThresholds} {online} />
 	{:else}
-		{#if oauthConfig && beginOAuth}
-			<button type="button" onclick={startOAuth} disabled={busy || !online}>
-				Connect with Intervals.icu
-			</button>
-			<p class="or">or paste an API key:</p>
-		{/if}
 		<form onsubmit={submit}>
 			<label for="intervals-key">API key</label>
 			<input
@@ -217,9 +254,10 @@
 		min-height: 44px;
 		justify-self: start;
 	}
-	.or {
-		margin: 0.25rem 0;
-		font-size: 0.9rem;
+	.plan-actions {
+		display: flex;
+		gap: 0.5rem;
+		margin-block: 0.5rem;
 	}
 	dl {
 		display: grid;

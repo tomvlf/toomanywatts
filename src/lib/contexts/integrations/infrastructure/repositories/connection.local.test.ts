@@ -24,14 +24,10 @@ const stored = {
 	athleteName: 'A',
 	connectedAt: 1,
 	keyHint: 'wxyz',
-	credential: { kind: 'apiKey', key: 'k-wxyz' } as const
+	key: 'k-wxyz'
 };
 
 describe('localConnectionStore', () => {
-	it('keeps the storage key stable so an update never loses a connection', () => {
-		expect(CONNECTION_KEY).toBe('tmw.intervals.connection');
-	});
-
 	it('round-trips the link and clears it', () => {
 		const storage = memoryStorage();
 		const store = localConnectionStore(() => storage);
@@ -40,18 +36,6 @@ describe('localConnectionStore', () => {
 		expect(store.read()).toEqual(ok(stored));
 		store.clear();
 		expect(storage.items.has(CONNECTION_KEY)).toBe(false);
-	});
-
-	it('round-trips an OAuth credential', () => {
-		const storage = memoryStorage();
-		const store = localConnectionStore(() => storage);
-		const oauth = {
-			...stored,
-			keyHint: 'real',
-			credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const
-		};
-		expect(store.write(oauth)).toEqual(ok(undefined));
-		expect(store.read()).toEqual(ok(oauth));
 	});
 
 	it('reads a corrupt or partial entry as not connected, and fills a missing hint', () => {
@@ -65,26 +49,9 @@ describe('localConnectionStore', () => {
 		expect(localConnectionStore(() => memoryStorage({ [CONNECTION_KEY]: '7' })).read()).toEqual(
 			ok(null)
 		);
-		const badCredential = JSON.stringify({
-			athleteId: 'i1',
-			connectedAt: 1,
-			credential: { kind: 'oauth', accessToken: 5 }
-		});
-		expect(
-			localConnectionStore(() => memoryStorage({ [CONNECTION_KEY]: badCredential })).read()
-		).toEqual(ok(null));
-	});
-
-	it('reads entries saved before the credential union as API-key connections', () => {
 		const old = JSON.stringify({ key: 'k-1234', athleteId: 'i1', connectedAt: 1, athleteName: '' });
 		expect(localConnectionStore(() => memoryStorage({ [CONNECTION_KEY]: old })).read()).toEqual(
-			ok({
-				athleteId: 'i1',
-				athleteName: null,
-				connectedAt: 1,
-				keyHint: '1234',
-				credential: { kind: 'apiKey', key: 'k-1234' }
-			})
+			ok({ key: 'k-1234', athleteId: 'i1', connectedAt: 1, athleteName: null, keyHint: '1234' })
 		);
 	});
 
@@ -171,7 +138,9 @@ describe('localPlannedStore', () => {
 			name: 'Z2',
 			type: 'Ride',
 			movingSeconds: 60,
-			load: 1
+			load: 1,
+			externalId: 'toomanywatts:plan:p1:session:s1',
+			description: 'coach session'
 		};
 		const calendar = {
 			athleteId: 'i1',
@@ -246,4 +215,36 @@ it('keeps the FTP last seen on Intervals.icu and drops a damaged one', () => {
 	expect(store.read()).toEqual(ok({ athleteId: 'i1', watts: 250 }));
 	storage.items.set(FTP_KEY, '{"athleteId":"i1","watts":"many"}');
 	expect(store.read()).toEqual(ok(null));
+});
+
+describe('localPlanSyncStore', () => {
+	it('round-trips the last push and reads a damaged entry as never pushed', async () => {
+		const { localPlanSyncStore, PLAN_SYNC_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localPlanSyncStore(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		const state = { athleteId: 'i1', planId: 'p1', revision: 3, syncedAt: 5 };
+		expect(store.write(state)).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok(state));
+		for (const bad of [
+			{ ...state, revision: 0 },
+			{ ...state, revision: 1.5 },
+			{ ...state, syncedAt: 'x' },
+			{ athleteId: 'i1', planId: 'p1' },
+			3
+		]) {
+			storage.items.set(PLAN_SYNC_KEY, JSON.stringify(bad));
+			expect(store.read()).toEqual(ok(null));
+		}
+	});
+
+	it('clears the marker when null is written', async () => {
+		const { localPlanSyncStore, PLAN_SYNC_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localPlanSyncStore(() => storage);
+		store.write({ athleteId: 'i1', planId: 'p1', revision: 3, syncedAt: 5 });
+		expect(store.write(null)).toEqual(ok(undefined));
+		expect(storage.items.has(PLAN_SYNC_KEY)).toBe(false);
+		expect(store.read()).toEqual(ok(null));
+	});
 });

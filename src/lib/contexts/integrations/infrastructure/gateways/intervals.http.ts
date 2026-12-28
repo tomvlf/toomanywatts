@@ -5,7 +5,7 @@
 
 import { KEY_REFUSED } from '../../domain/sync';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import { INTERVALS_API, type StoredConnection, type StoredCredential } from '../../domain/model';
+import { INTERVALS_API, type StoredConnection } from '../../domain/model';
 import type { IntervalsGateway, ItemResult } from '../../domain/ports';
 import {
 	parseActivities,
@@ -36,11 +36,8 @@ const browser: HttpDeps = {
 	online: () => globalThis.navigator?.onLine !== false
 };
 
-/** Basic auth for a pasted personal API key, Bearer for an OAuth access token. */
-const authorization = (credential: StoredCredential): string =>
-	credential.kind === 'apiKey'
-		? `Basic ${btoa(`API_KEY:${credential.key}`)}`
-		: `Bearer ${credential.accessToken}`;
+/** Basic authentication with the fixed user name Intervals.icu documents for personal keys. */
+const authorization = (key: string) => `Basic ${btoa(`API_KEY:${key}`)}`;
 
 /** Say what went wrong in the athlete's terms; the key never appears in a message. */
 export function failure(response: Pick<Response, 'status' | 'headers'>): string {
@@ -61,14 +58,21 @@ function scopeOf(status: number): { scope?: 'activity' | 'server' } {
 	return [401, 403, 408, 429].includes(status) ? {} : { scope: 'activity' };
 }
 
+/** The init's headers as a plain record, so a call can add its own (e.g. Content-Type). */
+function headerRecord(init: HeadersInit | undefined): Record<string, string> {
+	if (!init) return {};
+	if (init instanceof Headers) return Object.fromEntries(init.entries());
+	if (Array.isArray(init)) return Object.fromEntries(init);
+	return { ...init };
+}
+
 /**
- * Send one request to Intervals.icu. Only this origin is ever contacted; the credential
- * travels in the Authorization header, never in a URL; cookies, redirects and the HTTP
- * cache are off.
+ * Send one request to Intervals.icu. Only this origin is ever contacted; the key travels in
+ * the Authorization header, never in a URL; cookies, redirects and the HTTP cache are off.
  */
 export async function request(
 	deps: HttpDeps,
-	credential: StoredCredential,
+	key: string,
 	path: string,
 	init: RequestInit = {}
 ): Promise<ItemResult<Response>> {
@@ -79,7 +83,11 @@ export async function request(
 	try {
 		response = await deps.fetch(url, {
 			...init,
-			headers: { Accept: 'application/json', Authorization: authorization(credential) },
+			headers: {
+				Accept: 'application/json',
+				Authorization: authorization(key),
+				...headerRecord(init.headers)
+			},
 			credentials: 'omit',
 			redirect: 'error',
 			cache: 'no-store',
@@ -116,27 +124,18 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		parse: (body: unknown) => Result<T>
 	): Promise<Result<T>> {
 		const athlete = `/athlete/${encodeURIComponent(connection.athleteId)}`;
-		const response = await request(deps, connection.credential, `${athlete}${path}`);
+		const response = await request(deps, connection.key, `${athlete}${path}`);
 		if (!response.ok) return response;
 		const body = await json(response.value);
 		return body.ok ? parse(body.value) : body;
 	}
 	return {
-		/** Asks which account belongs to the credential. */
-		async athlete(credential) {
-			const response = await request(deps, credential, '/athlete/0');
+		/** Asks which account belongs to the key. */
+		async athlete(key) {
+			const response = await request(deps, key, '/athlete/0');
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseAthlete(body.value) : body;
-		},
-		/** Revokes an OAuth token server-side; API-key connections need no request. */
-		async revoke(connection) {
-			if (connection.credential.kind !== 'oauth') return ok(undefined);
-			const response = await request(deps, connection.credential, '/disconnect-app', {
-				method: 'DELETE'
-			});
-			if (!response.ok) return err(response.error);
-			return ok(undefined);
 		},
 		/** Uploads one activity file. */
 		async upload(connection, file) {
@@ -153,7 +152,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			});
 			const response = await request(
 				deps,
-				connection.credential,
+				connection.key,
 				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`,
 				{ method: 'POST', body: form }
 			);
@@ -170,22 +169,68 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 			});
 			const response = await request(
 				deps,
-				connection.credential,
+				connection.key,
 				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`
 			);
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseActivities(body.value) : body;
 		},
-		/** Asks for the planned workouts in a period. */
-		async plannedWorkouts(connection, oldest, newest) {
+		/** Asks for the planned workouts in a period, in one event category. */
+		async plannedWorkouts(connection, oldest, newest, category = 'WORKOUT') {
 			const query = new URLSearchParams({
 				oldest,
 				newest,
-				category: 'WORKOUT',
-				fields: 'id,start_date_local,name,type,moving_time,icu_training_load'
+				category,
+				fields: 'id,start_date_local,name,type,moving_time,icu_training_load,external_id,description'
 			});
 			return readJson(connection, `/events?${query}`, parsePlannedWorkouts);
+		},
+		/**
+		 * Creates or updates the events in one bulk upsert by external ID. Null fields are
+		 * omitted, never zero-filled; a workout file rides along when one was encoded. The HTTP
+		 * status is the answer — the reply body is not parsed (plan step 3.3 verifies the API's
+		 * reply shape against the real service).
+		 */
+		async upsertEvents(connection, events) {
+			if (events.length === 0) return ok(undefined);
+			const body = events.map((event) => ({
+				category: event.category ?? 'WORKOUT',
+				external_id: event.externalId,
+				start_date_local: `${event.day}T00:00:00`,
+				name: event.name,
+				...(event.type !== null && { type: event.type }),
+				...(event.movingSeconds !== null && { moving_time: event.movingSeconds }),
+				...(event.load !== null && { icu_training_load: event.load }),
+				description: event.description,
+				...(event.filename !== undefined && {
+					filename: event.filename,
+					file_contents: event.fileContents
+				})
+			}));
+			const response = await request(
+				deps,
+				connection.key,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/events/bulk?upsert=true`,
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(body)
+				}
+			);
+			if (!response.ok) return response;
+			return ok(undefined);
+		},
+		/** Deletes one event; only TMW-marked events are ever passed here. */
+		async deleteEvent(connection, eventId) {
+			const response = await request(
+				deps,
+				connection.key,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/events/${encodeURIComponent(eventId)}`,
+				{ method: 'DELETE' }
+			);
+			if (!response.ok) return response;
+			return ok(undefined);
 		},
 		rideFtp: (connection) => readJson(connection, '/sport-settings', parseRideFtp),
 		/** Asks for the newest weight in a period. */
@@ -211,7 +256,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		async fitFile(connection, activityId) {
 			const response = await request(
 				deps,
-				connection.credential,
+				connection.key,
 				`/activity/${encodeURIComponent(activityId)}/fit-file`
 			);
 			if (!response.ok) return response;
