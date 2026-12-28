@@ -34,7 +34,9 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		w >= WIDE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
 	);
 	$effect(() => {
+		// The compact steps below change the card's bottom with its height, so follow both.
 		void h;
+		void high;
 		if (card) under = parseFloat(getComputedStyle(card).bottom) || 0;
 	});
 </script>
@@ -52,12 +54,13 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		flex: 1;
 		min-height: 0;
 		margin-inline: 0;
-		overflow: hidden auto;
+		/* The page never scrolls: a short window shrinks the picture first (DESIGN.md rule 4). */
+		overflow: hidden;
 	}
-	/* A low window scrolls a little instead of losing the picture. */
+	/* The room is exactly the height the page has, however low the window is. */
 	.room {
 		position: relative;
-		min-height: max(100%, 34rem);
+		height: 100%;
 		overflow: hidden;
 	}
 	.card {
@@ -73,11 +76,36 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		color: var(--color-text);
 		box-shadow: 0 10px 30px var(--color-lift);
 	}
+	/* On a phone the card never grows past the room; the last resort is its own scroll. */
+	@container home (max-width: 43.24rem) {
+		.card {
+			align-content: start;
+			max-height: calc(100% - 1.1rem);
+			overflow-y: auto;
+		}
+	}
 	@container home (max-height: 43rem) and (max-width: 43.24rem) {
 		.card {
 			gap: 0.7rem;
 			padding: 0.85rem 1rem;
 			bottom: 0.9rem;
+			max-height: calc(100% - 0.9rem);
+		}
+	}
+	@container home (max-height: 36rem) and (max-width: 43.24rem) {
+		.card {
+			gap: 0.55rem;
+			padding: 0.75rem 0.9rem;
+			bottom: 0.6rem;
+			max-height: calc(100% - 0.6rem);
+		}
+	}
+	@container home (max-height: 30rem) and (max-width: 43.24rem) {
+		.card {
+			gap: 0.45rem;
+			padding: 0.6rem 0.8rem;
+			bottom: 0.5rem;
+			max-height: calc(100% - 0.5rem);
 		}
 	}
 	@container home (min-width: 43.25rem) {

@@ -169,11 +169,68 @@
 </script>
 
 <section class="card" aria-label={longDate(day.date)}>
-	<p class="when">{dayName(day.date, today)}</p>
-	{#each day.items as item (item.key)}
-		{#if item.session}
-			{#await workout(item.session.workoutId) then found}
-				{@const line = sessionLine(item, found.title)}
+	<!-- The card's middle scrolls by itself when the window is short; the day's actions
+	     stay pinned under it, so Start never falls below the first screen. -->
+	<div class="scroll">
+		<p class="when">{dayName(day.date, today)}</p>
+		{#each day.items as item (item.key)}
+			{#if item.session}
+				{#await workout(item.session.workoutId) then found}
+					{@const line = sessionLine(item, found.title)}
+					<div class="item">
+						<div class="line">
+							<h2>
+								{#if item.state === 'done'}
+									<span class="tick">
+										<svg
+											width="24"
+											height="24"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="3.4"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+										>
+											<path d="M5 12.500l4.500 4.500L19 7.500" />
+										</svg>
+									</span>
+								{/if}
+								{#if item.activityId}
+									<a href={resolve('/activity/[id]', { id: item.activityId })}>{item.name}</a>
+								{:else}
+									<a href={resolve('/workout/[id]', { id: item.session.workoutId })}>{item.name}</a>
+								{/if}
+							</h2>
+							<b>{hours(item.minutes)}</b>
+						</div>
+						{#if line}<p class:note={lineIsWarn(item)}>{line}</p>{/if}
+						{#if item.session.movedFrom}
+							<p class="moved">Moved from {shortDay(item.session.movedFrom)}</p>
+						{/if}
+						{#if found.blocks?.length}
+							<div class="shape"><EffortShape blocks={found.blocks} gap={2} /></div>
+						{/if}
+						{#if underNote(item)}<p class="note">{underNote(item)}</p>{/if}
+						{#if itemActs(item).length}
+							<div class="item-acts">
+								{#each itemActs(item) as act (act)}
+									<button
+										type="button"
+										class="tool"
+										disabled={saving}
+										aria-label="{ACT_LABEL[act]} {item.name.toLowerCase()}"
+										onclick={() => run(act, item)}
+									>
+										{ACT_LABEL[act]}
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/await}
+			{:else}
 				<div class="item">
 					<div class="line">
 						<h2>
@@ -197,91 +254,38 @@
 							{#if item.activityId}
 								<a href={resolve('/activity/[id]', { id: item.activityId })}>{item.name}</a>
 							{:else}
-								<a href={resolve('/workout/[id]', { id: item.session.workoutId })}>{item.name}</a>
+								{item.name}
 							{/if}
 						</h2>
 						<b>{hours(item.minutes)}</b>
 					</div>
-					{#if line}<p class:note={lineIsWarn(item)}>{line}</p>{/if}
-					{#if item.session.movedFrom}
-						<p class="moved">Moved from {shortDay(item.session.movedFrom)}</p>
-					{/if}
-					{#if found.blocks?.length}
-						<div class="shape"><EffortShape blocks={found.blocks} gap={2} /></div>
-					{/if}
-					{#if underNote(item)}<p class="note">{underNote(item)}</p>{/if}
-					{#if itemActs(item).length}
-						<div class="item-acts">
-							{#each itemActs(item) as act (act)}
-								<button
-									type="button"
-									class="tool"
-									disabled={saving}
-									aria-label="{ACT_LABEL[act]} {item.name.toLowerCase()}"
-									onclick={() => run(act, item)}
-								>
-									{ACT_LABEL[act]}
-								</button>
-							{/each}
-						</div>
+					{#if item.state === 'elsewhere'}
+						<p>
+							Planned in Intervals.icu · <span class="visually-hidden">load</span>
+							{item.load == null ? '--' : Math.round(item.load)}
+						</p>
+					{:else if item.simulated}
+						<p>Simulated</p>
 					{/if}
 				</div>
-			{/await}
-		{:else}
+			{/if}
+		{/each}
+		{#if day.goal}
 			<div class="item">
 				<div class="line">
-					<h2>
-						{#if item.state === 'done'}
-							<span class="tick">
-								<svg
-									width="24"
-									height="24"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="3.4"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M5 12.500l4.500 4.500L19 7.500" />
-								</svg>
-							</span>
-						{/if}
-						{#if item.activityId}
-							<a href={resolve('/activity/[id]', { id: item.activityId })}>{item.name}</a>
-						{:else}
-							{item.name}
-						{/if}
-					</h2>
-					<b>{hours(item.minutes)}</b>
+					<h2>{day.goal}</h2>
+					{#if daysLeft != null && daysLeft >= 0}
+						<b>{daysLeft === 0 ? 'Today' : `${daysLeft} days`}</b>
+					{/if}
 				</div>
-				{#if item.state === 'elsewhere'}
-					<p>
-						Planned in Intervals.icu · <span class="visually-hidden">load</span>
-						{item.load == null ? '--' : Math.round(item.load)}
-					</p>
-				{:else if item.simulated}
-					<p>Simulated</p>
-				{/if}
 			</div>
 		{/if}
-	{/each}
-	{#if day.goal}
-		<div class="item">
-			<div class="line">
-				<h2>{day.goal}</h2>
-				{#if daysLeft != null && daysLeft >= 0}
-					<b>{daysLeft === 0 ? 'Today' : `${daysLeft} days`}</b>
-				{/if}
+		{#if !day.items.length && !day.goal}
+			<div class="item">
+				<h2>{day.date < today || planned ? 'Rest' : 'Nothing planned'}</h2>
 			</div>
-		</div>
-	{/if}
-	{#if !day.items.length && !day.goal}
-		<div class="item">
-			<h2>{day.date < today || planned ? 'Rest' : 'Nothing planned'}</h2>
-		</div>
-	{/if}
+		{/if}
+	</div>
 	{#if acts}
 		<div class="acts">
 			{#if isToday && start}
@@ -311,12 +315,22 @@
 <style>
 	.card {
 		--title: 1.75rem;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
 		margin-top: 0.75rem;
 		padding: 1.1rem 1.25rem 1.25rem;
 		border-radius: 26px 26px 0 0;
 		background: var(--color-surface);
 		color: var(--color-text);
 		box-shadow: 0 10px 30px var(--color-lift);
+	}
+	/* The middle gives way first on a short window; the actions below it never move. */
+	.scroll {
+		flex: 0 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	.when {
 		margin: 0;
@@ -382,6 +396,7 @@
 	}
 	.acts {
 		display: flex;
+		flex: none;
 		flex-wrap: wrap;
 		gap: 0.6rem;
 		margin-top: 1rem;
@@ -415,8 +430,17 @@
 		flex: 0 1 auto;
 	}
 	.intervals-card {
+		flex: none;
 		margin-top: 1rem;
 		color: var(--color-muted);
+	}
+	/* On a phone the card keeps enough room for its words and actions; when even that
+	   does not fit beside the month, the page scrolls instead of squeezing the card. */
+	@container calendar-page (max-width: 899px) {
+		.card {
+			box-sizing: border-box;
+			min-height: 10rem;
+		}
 	}
 	/* On desktop the same line stands under the grid, not on the card. */
 	@container calendar-page (min-width: 900px) {

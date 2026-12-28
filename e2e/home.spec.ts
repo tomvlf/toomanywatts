@@ -184,6 +184,28 @@ test('Today, the arrow keys and a swipe move the day', async ({ page }) => {
 	expect(await page.locator('.home').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
+test('fits one phone screen without scrolling', async ({ page }) => {
+	for (const vp of [
+		{ width: 360, height: 640 },
+		{ width: 390, height: 844 }
+	]) {
+		await page.setViewportSize(vp);
+		await home(page);
+		// The page never scrolls vertically: a short window shrinks the picture instead.
+		expect(await page.locator('.home').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+		// The main button stands fully inside the room above the tab bar, without scrolling.
+		const main = await page.locator('main').boundingBox();
+		const start = await button(page, 'Start').boundingBox();
+		expect(main).not.toBeNull();
+		expect(start).not.toBeNull();
+		expect(start!.y).toBeGreaterThanOrEqual(main!.y);
+		expect(start!.y + start!.height).toBeLessThanOrEqual(main!.y + main!.height);
+		// The week and its days are on the same screen.
+		const weekBox = await week(page).boundingBox();
+		expect(weekBox!.y + weekBox!.height).toBeLessThanOrEqual(main!.y + main!.height);
+	}
+});
+
 test('a past day without a recording asks, and never says missed', async ({ page }) => {
 	await home(page, '2027-02-05');
 	const open = day(page, 'Thursday 4 February');
