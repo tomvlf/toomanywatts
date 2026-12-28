@@ -108,9 +108,9 @@ public class RideRecorderService extends Service implements LocationListener {
                 location.getTime(),
                 location.getLatitude(),
                 location.getLongitude(),
-                location.hasAccuracy() ? location.getAccuracy() : null,
-                location.hasAltitude() ? location.getAltitude() : null,
-                location.hasSpeed() ? location.getSpeed() : null
+                location.hasAccuracy() ? Double.valueOf(location.getAccuracy()) : null,
+                location.hasAltitude() ? Double.valueOf(location.getAltitude()) : null,
+                location.hasSpeed() ? Double.valueOf(location.getSpeed()) : null
         );
         synchronized (buffer) {
             buffer.addLast(fix);
