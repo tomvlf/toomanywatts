@@ -2,23 +2,19 @@
 // Pages that have nothing to show yet, and the page that does not exist. Each gets a picture that
 // says what will come: you meet yourself, the first frame waits, a road lights up, the road ends.
 // The words stand at the top left, as on every other page.
-(() => {
-	if (A.now) return;
+globalThis.EMPTY = (() => {
 	const { fill, line, n, dice } = D;
 	const { range, cloud, birds, pines, trees, group, grass, circle, box, poly, poppies } = P;
-	const u = A.phone ? 1 : 1.75;
-	/** Lays a picture under everything in `host`. */
-	const under = (host, w, h, art, style = 'position:absolute;inset:0') => {
-		host.insertAdjacentHTML(
-			'afterbegin',
-			`<svg class="new" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="${style};width:${w}px;height:${h}px;z-index:0">${art}</svg>`
-		);
-		return host.firstElementChild;
-	};
+	/** How large things are drawn: 1 on a phone, 1.75 on a computer. */
+	let [u, phone] = [1, true];
+	/** The land under a line, over the whole width. */
 	const land = (y, w, h, color) => fill(L.under(y, -10, w + 10, h + 10, 4 * u), color);
+	/** The mirror image of a drawing around x. */
 	const mirrored = (x, art) => `<g transform="translate(${n(2 * x)} 0) scale(-1 1)">${art}</g>`;
+	/** A rider or runner of k pixels per centimetre with the feet on x, y. */
 	const rider = (x, y, k, art, more = '') =>
 		`<g transform="translate(${n(x)} ${n(y)}) scale(${n(k * 1000) / 1000}) ${more} translate(-49.5 -34)" color="#2a1020">${art}</g>`;
+	/** Olive trees; each [x, y, height]. */
 	const olive = (list) =>
 		list
 			.map(([x, y, s]) => group(x, y, s / 26, trees([[0, 0, 26]], '#8a7434', '#ad9445', '#7a3f2c')))
@@ -26,6 +22,7 @@
 
 	/* ---- the Time machine: you, and you in a month ---- */
 	const meet = (w, h) => {
+		const aura = D.id('aura');
 		const horizon = h - 214 * u;
 		const way = h - 66 * u;
 		const [hill, near] = [
@@ -56,6 +53,7 @@
 			],
 			{ flat: true }
 		);
+		/** A color between two colors: share 0 is a, 1 is b. */
 		const mix = (a, b, share) =>
 			`#${[1, 3, 5]
 				.map((i) =>
@@ -73,16 +71,18 @@
 			])
 		);
 		const k = 0.82 * u;
-		const [me, then] = [A.phone ? 88 : w * 0.2, A.phone ? w - 86 : w * 0.8];
+		const [me, then] = [phone ? 88 : w * 0.2, phone ? w - 86 : w * 0.8];
 		const roll = dice(8);
+		/** The first row of hills. */
 		const m1 = (x) => horizon + 34 * u + hill(x);
+		/** The second row of hills, close to the road. */
 		const m2 = (x) => way - 34 * u + near(x);
 		return (
 			L.sky(w, horizon + 30 * u, '#ffc673', '#ffd694', '#ffeccb') +
 			L.sun(w * 0.8, horizon - 62 * u, 30 * u, '#fff6dc', '#fff3cf') +
 			cloud(
-				w * (A.phone ? 0.12 : 0.46),
-				horizon - (A.phone ? 128 : 140) * u,
+				w * (phone ? 0.12 : 0.46),
+				horizon - (phone ? 128 : 140) * u,
 				0.9 * u,
 				'#fff0d2',
 				'#ffdba6'
@@ -155,7 +155,7 @@
 				`M-4 ${n(way - 1 * u)}H${w + 4}`,
 				'#e2a97e',
 				1.4 * u,
-				`style="stroke-linecap:butt" stroke-dasharray="${n(13 * u)} ${n(11 * u)}"`
+				`stroke-linecap="butt" stroke-dasharray="${n(13 * u)} ${n(11 * u)}"`
 			) +
 			range(30, (i) => {
 				const x = 10 * u + (i * (w - 20 * u)) / 29;
@@ -166,8 +166,8 @@
 				);
 			}).join('') +
 			// You today, and you in a month, who waits.
-			`<radialGradient id="aura"><stop offset="0" stop-color="#fffdf4" stop-opacity=".95"/><stop offset=".55" stop-color="#fff6dc" stop-opacity=".5"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient>` +
-			`<ellipse cx="${n(then)}" cy="${n(way - 62 * u)}" rx="${n(104 * u)}" ry="${n(96 * u)}" fill="url(#aura)"/>` +
+			`<radialGradient id="${aura}"><stop offset="0" stop-color="#fffdf4" stop-opacity=".95"/><stop offset=".55" stop-color="#fff6dc" stop-opacity=".5"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient>` +
+			`<ellipse cx="${n(then)}" cy="${n(way - 62 * u)}" rx="${n(104 * u)}" ry="${n(96 * u)}" fill="url(#${aura})"/>` +
 			`<g opacity=".9">${rider(then, way + 3 * u, k, F.shadow('wait') + F.rider('wait', 'later', { water: 1 }), 'scale(-1 1)')}</g>` +
 			rider(me, way + 3 * u, k, F.shadow('steady') + F.rider('steady', 'man', { water: 0.6 })) +
 			land((x) => way + 24 * u + near(x + 30), w, h, `url(#${ground})`) +
@@ -230,11 +230,13 @@
 		(s ? '' : '');
 	/** A picture with only its lines: the ride that will fill it is not there yet. */
 	const frame = (x, y, w, h, s, nail, faint = 1) => {
-		const inner = L.id('blank');
+		const inner = D.id('blank');
 		const [a, b, c, d] = [x - w / 2, y - h / 2, w, h];
 		const t = 7 * s;
 		const dash = `stroke-dasharray="${n(5 * s)} ${n(5 * s)}"`;
+		/** A height on the frame: 0 is its top, 1 its foot. */
 		const py = (v) => b + d * v;
+		/** A width on the frame: 0 is its left side, 1 its right side. */
 		const px = (v) => a + c * v;
 		return (
 			`<g opacity="${faint}">` +
@@ -291,19 +293,21 @@
 			`</g>`
 		);
 	};
+	/** Activities without a ride: a room with your bike and three empty frames on the wall. */
 	const wall = (w, h) => {
-		const floor = h - (A.phone ? 118 : 100) * u;
+		const floor = h - (phone ? 118 : 100) * u;
 		const rail = floor - 74 * u;
-		const [cx, cy] = [w * 0.5, A.phone ? 338 : h * 0.37];
+		const [cx, cy] = [w * 0.5, phone ? 338 : h * 0.37];
 		const gap = 30 * u;
 		const boards = range(Math.ceil(w / gap) + 8, (i) => {
 			const x = cx + (i - Math.ceil(w / gap / 2) - 3.5) * gap;
+			/** Where the same board ends, close to you. */
 			const near = (v) => cx + (v - cx) * 1.55;
 			return [x, near(x), x + gap, near(x + gap), i];
 		});
-		const k = (A.phone ? 1.24 : 1.18) * u;
-		const shelf = w * (A.phone ? 0.13 : 0.24);
-		const [bike, base] = [w * (A.phone ? 0.6 : 0.5), floor + 34 * u];
+		const k = (phone ? 1.24 : 1.18) * u;
+		const shelf = w * (phone ? 0.13 : 0.24);
+		const [bike, base] = [w * (phone ? 0.6 : 0.5), floor + 34 * u];
 		return (
 			`<rect width="${w}" height="${h}" fill="#e7f0e2"/>` +
 			line(
@@ -355,10 +359,10 @@
 				'#fff6dc',
 				'opacity=".4"'
 			) +
-			frame(w * (A.phone ? -0.02 : 0.24), cy + 16 * u, 96 * u, 76 * u, 0.8 * u, cy - 46 * u, 0.6) +
-			frame(w * (A.phone ? 1.02 : 0.76), cy + 16 * u, 96 * u, 76 * u, 0.8 * u, cy - 46 * u, 0.6) +
+			frame(w * (phone ? -0.02 : 0.24), cy + 16 * u, 96 * u, 76 * u, 0.8 * u, cy - 46 * u, 0.6) +
+			frame(w * (phone ? 1.02 : 0.76), cy + 16 * u, 96 * u, 76 * u, 0.8 * u, cy - 46 * u, 0.6) +
 			frame(cx, cy, 206 * u, 142 * u, 1.1 * u, cy - 92 * u) +
-			group(w * (A.phone ? 0.93 : 0.8), floor + 12 * u, 1.24 * u, plant()) +
+			group(w * (phone ? 0.93 : 0.8), floor + 12 * u, 1.24 * u, plant()) +
 			// The bike is ready, and the cat already looks.
 			`<ellipse cx="${n(bike + 8 * k)}" cy="${n(base)}" rx="${n(88 * k)}" ry="${n(5 * k)}" fill="#6b4a2c" opacity=".22"/>` +
 			`<g transform="translate(${n(bike - 49.5 * k)} ${n(base - 34 * k)}) scale(${n(k * 1000) / 1000})">${F.alone('man', { water: 1 })}</g>` +
@@ -374,14 +378,15 @@
 				'#a8703f'
 			) +
 			group(shelf + 2 * u, rail - 44 * u, 1.24 * u, F.helmet([0, 0], 0, F.WHO.man)) +
-			`<ellipse cx="${n(w * (A.phone ? 0.16 : 0.265))}" cy="${n(base + 14 * u)}" rx="${n(28 * u)}" ry="${n(4 * u)}" fill="#6b4a2c" opacity=".22"/>` +
-			group(w * (A.phone ? 0.17 : 0.27), base + 12 * u, 1.7 * u, B.catSits())
+			`<ellipse cx="${n(w * (phone ? 0.16 : 0.265))}" cy="${n(base + 14 * u)}" rx="${n(28 * u)}" ry="${n(4 * u)}" fill="#6b4a2c" opacity=".22"/>` +
+			group(w * (phone ? 0.17 : 0.27), base + 12 * u, 1.7 * u, B.catSits())
 		);
 	};
 
 	/* ---- the heatmap: the road behind you glows, the road ahead is still dark ---- */
 	const glow = (w, h) => {
-		const horizon = h - 300 * u * (A.phone ? 1 : 0.86);
+		const lamps = D.id('lamps');
+		const horizon = h - 300 * u * (phone ? 1 : 0.86);
 		const s = u;
 		const road = L.way(
 			[
@@ -395,7 +400,7 @@
 				[0.27, 238, 3.4],
 				[0.42, 260, 2.2],
 				[0.62, 274, 1.4]
-			].map(([x, up, wide]) => [w * x, h - up * s * (A.phone ? 1 : 0.88), wide * s * 0.8]),
+			].map(([x, up, wide]) => [w * x, h - up * s * (phone ? 1 : 0.88), wide * s * 0.8]),
 			110
 		);
 		const here = 28;
@@ -418,8 +423,10 @@
 			])
 		];
 		const roll = dice(17);
+		/** Whether a thing of size r keeps clear of the road. */
 		const free = (x, y, r) =>
 			road.every((p) => Math.abs(p.x - x) > r + p.w * 1.1 || Math.abs(p.y - y) > r * 0.5 + 7 * s);
+		/** A road as the line through its middle. */
 		const paths = (list) => `M${list.map((p) => `${n(p.x)} ${n(p.y)}`).join('L')}`;
 		const others = [
 			L.way(
@@ -454,13 +461,13 @@
 			w * (0.52 + roll() * 0.42),
 			horizon + 6 * s - roll() ** 2 * 24 * s
 		]);
-		const [mx, my] = [w * 0.8, A.phone ? 258 : h * 0.17];
+		const [mx, my] = [w * 0.8, phone ? 258 : h * 0.17];
 		return (
 			L.sky(w, horizon + 40 * s, '#160b28', '#24123f', '#4a2360') +
 			fill(
-				range(A.phone ? 90 : 190, () => {
+				range(phone ? 90 : 190, () => {
 					const [x, y] = [roll() * w, roll() * (horizon - 30 * s)];
-					return Math.hypot(x - mx, y - my) > 44 * s && (y > 210 || x > w * 0.7 || !A.phone)
+					return Math.hypot(x - mx, y - my) > 44 * s && (y > 210 || x > w * 0.7 || !phone)
 						? circle(x, y, (0.5 + roll() ** 4 * 1.1) * Math.sqrt(s))
 						: '';
 				}).join(''),
@@ -473,7 +480,7 @@
 			F.dot([mx - 5 * s, my - 4 * s], 3.4 * s, '#ecd9a8') +
 			F.dot([mx + 6 * s, my + 3 * s], 2.4 * s, '#ecd9a8') +
 			F.dot([mx - 1 * s, my + 8 * s], 1.7 * s, '#ecd9a8') +
-			`<radialGradient id="town"><stop offset="0" stop-color="#ff9a5a" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a5a" stop-opacity="0"/></radialGradient><ellipse cx="${n(w * 0.73)}" cy="${n(horizon)}" rx="${n(w * 0.36)}" ry="${n(58 * s)}" fill="url(#town)"/>` +
+			`<radialGradient id="${lamps}"><stop offset="0" stop-color="#ff9a5a" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a5a" stop-opacity="0"/></radialGradient><ellipse cx="${n(w * 0.73)}" cy="${n(horizon)}" rx="${n(w * 0.36)}" ry="${n(58 * s)}" fill="url(#${lamps})"/>` +
 			[
 				[0.12, 96, 0.3, 5],
 				[0.4, 64, 0.24, 11],
@@ -597,9 +604,9 @@
 
 	/* ---- a page that does not exist: the road ends at a lake ---- */
 	const deadEnd = (w, h) => {
-		const horizon = h - 262 * u * (A.phone ? 1 : 0.84);
+		const horizon = h - 262 * u * (phone ? 1 : 0.84);
 		const way = h - 84 * u;
-		const end = A.phone ? w * 0.63 : w * 0.56;
+		const end = phone ? w * 0.63 : w * 0.56;
 		const [hill, mid] = [
 			L.waves(6, [
 				[8 * u, 58 * u],
@@ -612,7 +619,7 @@
 		];
 		const roll = dice(33);
 		const k = 0.94 * u;
-		const me = A.phone ? 92 : w * 0.36;
+		const me = phone ? 92 : w * 0.36;
 		/** The bank with the broken road on it; right of it lies the water. */
 		const bank = poly([
 			[-10, h + 10],
@@ -635,7 +642,7 @@
 			[end + 8 * u, way + 8 * u],
 			[end + 17 * u, way + 15 * u]
 		];
-		const glints = range(A.phone ? 26 : 60, () => {
+		const glints = range(phone ? 26 : 60, () => {
 			const [x, y] = [roll() * w, horizon + (44 + roll() * 200) * u];
 			const wide = (8 + roll() * 22) * u;
 			return x > w * 0.1 ? `M${n(x)} ${n(y)}h${n(wide)}` : '';
@@ -760,7 +767,7 @@
 				`M-10 ${n(way - 1.5 * u)}H${n(end - 4 * u)}`,
 				'#f6faee',
 				1.8 * u,
-				`style="stroke-linecap:butt" stroke-dasharray="${n(15 * u)} ${n(12 * u)}"`
+				`stroke-linecap="butt" stroke-dasharray="${n(15 * u)} ${n(12 * u)}"`
 			) +
 			line(
 				`M${n(end - 45 * u)} ${n(way + 13 * u)}l${n(4 * u)} ${n(-6 * u)}l${n(-2 * u)} ${n(-4 * u)}`,
@@ -813,33 +820,59 @@
 		);
 	};
 
-	/* ---- put them in the pages ---- */
+	/** Makes a picture that fits a page of w by h pixels, `wide` on a computer. */
+	const sized =
+		(draw) =>
+		(w, h, wide = w > 700) => {
+			[u, phone] = wide ? [1.75, false] : [1, true];
+			return draw(w, h);
+		};
+	return { meet: sized(meet), wall: sized(wall), glow: sized(glow), deadEnd: sized(deadEnd) };
+})();
+
+/* ==== Only for the copied pages: reads the old drawing and puts the new one in its place. ==== */
+(() => {
+	if (A.now) return;
+	/** Lays a picture under everything in `host`. */
+	const under = (host, w, h, art, style = 'position:absolute;inset:0') => {
+		host.insertAdjacentHTML(
+			'afterbegin',
+			`<svg class="new" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="${style};width:${w}px;height:${h}px;z-index:0">${art}</svg>`
+		);
+		return host.firstElementChild;
+	};
 	const size = (el) => [Math.round(el.clientWidth), Math.round(el.clientHeight)];
 	if (A.page === 'time-new') {
 		const host = A.one('.time');
 		A.css(
 			`.time{position:relative;display:block!important;overflow:hidden}.time .empty{position:relative;z-index:1;display:block!important;justify-items:start!important;min-height:0!important;padding:${A.phone ? '2rem 1.25rem' : '3.4rem 2.2rem'}!important;text-align:left!important}.time .empty p{max-width:${A.phone ? '20rem' : '30rem'};margin:0 0 1.1rem!important;color:#3a1f0b;font-size:${A.phone ? '1.85rem' : '3rem'}!important;font-weight:800;line-height:1.08;letter-spacing:-.03em;text-align:left}.time .empty .go{background:#3a1f0b!important;color:#fff!important}`
 		);
-		under(host, ...size(host), meet(...size(host)));
+		under(host, ...size(host), EMPTY.meet(...size(host), !A.phone));
 	}
 	if (A.page === 'activities-new') {
 		const host = A.one('.activities-page');
 		A.css(
 			'.activities-page{position:relative;overflow:hidden}.activities-page .message{position:relative;z-index:1}'
 		);
-		under(host, ...size(host), wall(...size(host)));
+		under(host, ...size(host), EMPTY.wall(...size(host), !A.phone));
 	}
 	if (A.page === 'heatmap-new') {
 		const host = A.one('.heatmap');
 		A.css(
 			`.heatmap{position:relative;overflow:hidden;background:#160b28}.heatmap .map{visibility:hidden}.heatmap .map img{visibility:hidden!important}.heatmap .page,.heatmap .picture{background:none!important}.heatmap .message{z-index:1;top:${A.phone ? '1.5rem' : '3rem'}!important;bottom:auto!important;left:${A.phone ? '1.25rem' : '2.2rem'}!important;right:auto!important;transform:none!important;inset-block:${A.phone ? '1.5rem' : '3rem'} auto!important;margin:0!important}.heatmap .message .action{width:auto;padding-inline:2rem}`
 		);
-		under(host, ...size(host), glow(...size(host)));
+		under(host, ...size(host), EMPTY.glow(...size(host), !A.phone));
 	}
 	if (A.page === 'error') {
 		const [w, h] = A.phone ? [390, 787] : [1152, 850];
 		const host = A.one('main');
 		A.css('.error-page{position:relative;z-index:1}');
-		under(host, w, h, deadEnd(w, h), `position:fixed;top:0;left:${A.phone ? 0 : 240}px`);
+		under(
+			host,
+			w,
+			h,
+			EMPTY.deadEnd(w, h, !A.phone),
+			`position:fixed;top:0;left:${A.phone ? 0 : 240}px`
+		);
 	}
 })();

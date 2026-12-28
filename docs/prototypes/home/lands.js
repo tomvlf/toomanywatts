@@ -4,12 +4,9 @@
 // stands in it (a house, a tree, an arch) is drawn in centimetres on [0, 0] and scaled. Load after
 // people.js.
 globalThis.L = (() => {
-	const { fill, line, n, dice, mix } = D;
+	const { fill, line, n, dice, mix, id } = D;
 	const { leaf, inside, dot, ring, flow } = F;
 	const { circle, box, poly, range, clamp } = P;
-	let made = 0;
-	/** A name that is used once on the page. */
-	const id = (name) => `${name}${++made}`;
 	/** A color that changes from top to bottom; stops are [share, color, opacity]. */
 	const shadeDown = (stops, { flat = false } = {}) => {
 		const name = id('sh');
@@ -80,6 +77,7 @@ globalThis.L = (() => {
 		const roll = dice(seed);
 		const high = base - y;
 		const STEPS = 9;
+		/** One edge of the mountain, from the top down; `dir` is -1 for the left one. */
 		const side = (wide, dir) =>
 			range(STEPS + 1, (i) => {
 				const t = i / STEPS;
@@ -100,6 +98,7 @@ globalThis.L = (() => {
 		});
 		/** From the middle ridge (0) to the left (-1) or the right edge (1), a share t down. */
 		const spot = (t, u) => mix(down(spine, t), down(u < 0 ? l : r, t), Math.abs(u));
+		/** A flat piece of rock between a few places on the mountain. */
 		const facet = (list) => poly(list.map(([t, u]) => spot(t, u)));
 		const [sunlit, warm, shade, deep] = tones;
 		const whole = poly([...l, ...[...r].reverse()]);
@@ -140,12 +139,14 @@ globalThis.L = (() => {
 		);
 		if (snow) {
 			const [white, cool] = snow;
+			/** The lower edge of the snow, in teeth. */
 			const teeth = (dir, count) =>
 				range(count + 1, (i) => [
 					cap * (i % 2 ? 1.28 + roll() * 0.34 : 0.7 + roll() * 0.18) * (i === 0 ? 1.08 : 1),
 					dir * (i / count)
 				]);
 			const [a, b] = [teeth(-1, 6), teeth(1, 5)];
+			/** The snow on one side of the mountain. */
 			const cut = (list, points) =>
 				poly([
 					...points.filter((_, i) => i / STEPS < cap * 0.8),
@@ -193,7 +194,9 @@ globalThis.L = (() => {
 			const s = (i / (count - 1)) * (places.length - 1);
 			const q = Math.min(places.length - 2, Math.floor(s));
 			const f = s - q;
+			/** One of the places around this stretch; at the ends the last one counts again. */
 			const p = (o) => places[clamp(q + o, 0, places.length - 1)];
+			/** One coordinate on a smooth line through the places. */
 			const smooth = (c) =>
 				0.5 *
 				(2 * p(0)[c] +
@@ -323,8 +326,48 @@ globalThis.L = (() => {
 		return art;
 	};
 
+	/** The height of a line of points at x; before the first and after the last point it stays level. */
+	const heightOf = (list) => (x) => {
+		const i = list.findIndex(([px]) => px >= x);
+		if (i <= 0) return list[i < 0 ? list.length - 1 : 0][1];
+		const [[x0, y0], [x1, y1]] = [list[i - 1], list[i]];
+		return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0 || 1);
+	};
+	/**
+	 * The view that figures.js and places.js draw in: a rider of `k` pixels per centimetre whose
+	 * back wheel starts at `left` and stands on `low`; `top` is where the words above it end.
+	 */
+	const view = (w, h, { k, left, low, top, peak = top + 8, slope = 0, foot = -30, ...rest }) => ({
+		move: `translate(${n(left + 33.5 * k)} ${n(low - 34 * k)}) scale(${Math.round(k * 1000) / 1000})`,
+		tilt: slope ? `rotate(${-slope} 49.500 34)` : '',
+		v: {
+			x0: -33.5 - left / k,
+			x1: -33.5 + (w - left) / k,
+			y0: 34 - low / k,
+			y1: 34 + (h - low) / k,
+			clear: 34 - (low - top) / k,
+			foot,
+			peak: 34 - (low - peak) / k,
+			rise: (x) => -(x - 49.5) * Math.tan((slope * Math.PI) / 180),
+			who: 'man',
+			water: 0.6,
+			dark: false,
+			...rest
+		}
+	});
+	/** Puts a bike of `k` pixels per centimetre with both wheels on the line y(x), around x. */
+	const ride = (y, x, k) => {
+		const from = x - 49.5 * k;
+		let to = x + 49.5 * k;
+		for (let i = 0; i < 8; i++)
+			to = from + Math.sqrt(Math.max(1, (99 * k) ** 2 - (y(to) - y(from)) ** 2));
+		const angle = (Math.atan2(y(to) - y(from), to - from) * 180) / Math.PI;
+		return `translate(${n(from)} ${n(y(from))}) rotate(${n(angle)}) scale(${Math.round(k * 1000) / 1000}) translate(0 -34)`;
+	};
 	return {
-		id,
+		heightOf,
+		view,
+		ride,
 		shadeDown,
 		sky,
 		sun,

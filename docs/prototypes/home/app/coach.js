@@ -19,7 +19,7 @@
 		.filter((p) => p.getAttribute('d').startsWith('M-2 '))
 		.map((p) => {
 			const list = A.points(p.getAttribute('d')).slice(1, -1);
-			return { list, y: A.heightOf(list), color: p.getAttribute('fill') };
+			return { list, y: L.heightOf(list), color: p.getAttribute('fill') };
 		});
 	const place = (value, unit = '') =>
 		value
@@ -306,7 +306,7 @@
 		.reverse()
 		.join('');
 	const foot = spot(-0.2);
-	const you = `<g transform="translate(${n(foot.x)} ${n(foot.y)}) scale(${n(0.56 * u * 100) / 100}) translate(0 -34)" style="color:#1d0818">${B.behindShadow()}${B.behind('man')}</g>`;
+	const you = `<g transform="translate(${n(foot.x)} ${n(foot.y)}) scale(${n(0.56 * u * 100) / 100}) translate(0 -34)" color="#1d0818">${B.behindShadow()}${B.behind('man')}</g>`;
 	const ground = hills[hills.length - 1];
 	const front =
 		grass(
@@ -377,7 +377,7 @@
 	const ridden = own.filter((p) => p.stroke && !p.dash && /^M[\d.]+ [\d.]+L/.test(p.d))[0];
 	const coming = own.find((p) => p.dash);
 	const all2 = [...(ridden ? A.points(ridden.d) : []), ...A.points(coming.d)];
-	const ground2 = A.heightOf(all2);
+	const ground2 = L.heightOf(all2);
 	const [gx, gy] = all2[all2.length - 1];
 	const done2 = ridden ? A.points(ridden.d).filter(([x]) => x < ex - 2) : [];
 	const text = all('text', card)

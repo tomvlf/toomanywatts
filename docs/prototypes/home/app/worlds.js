@@ -34,7 +34,9 @@ globalThis.WORLDS = (() => {
 			t -= (0.2 * t + 0.8 * t ** bow - share) / (0.2 + 0.8 * bow * Math.max(t, 0.001) ** (bow - 1));
 		return m.top + (base - m.top) * Math.max(0, t);
 	};
+	/** The land under a line, over the whole width. */
 	const land = (f, y, color) => fill(L.under(y, -10, f.w + 10, f.h + 10), color);
+	/** A wavy height made of a few waves, each [height, length]. */
 	const wave = (seed, ...parts) => L.waves(seed, parts);
 
 	/* ---- Mont Ventoux: the bald giant with its tower ---- */
@@ -170,6 +172,7 @@ globalThis.WORLDS = (() => {
 			(best, p) => (p.y > m.top + 112 * u && p.y < m.top + 146 * u && p.x < best.x ? p : best),
 			{ x: 1e9, y: 0 }
 		);
+		/** People beside the road, with their arms up or a flag. */
 		const fans = (count, seed, cx, cy, rx, ry, tones) => {
 			const roll = dice(seed);
 			return range(count, () => [cx + (roll() - 0.5) * 2 * rx, cy + (roll() - 0.5) * 2 * ry])
@@ -188,6 +191,7 @@ globalThis.WORLDS = (() => {
 		};
 		const edge = edgeOf(m, m.base + 6 * u, 1.14);
 		const lift = [m.x + 30 * u, edge(m.x + 30 * u)];
+		/** Something that stands on the slope of the mountain, `dx` from its top. */
 		const stand = (dx, s, art) => group(m.x + dx * u, edge(m.x + dx * u) + 2.4 * u, s * u, art);
 		return {
 			sky: ['#2b62b8', '#4a86d2', '#a5cdf2'],
@@ -582,6 +586,7 @@ globalThis.WORLDS = (() => {
 			['#d98a24', '#f2b244', '#5e2f20'],
 			['#8e3b26', '#b1502f', '#4a2118']
 		];
+		/** Houses next to each other; each [x, y, scale, which one]. */
 		const row = (list) =>
 			list
 				.map(([x, y, s, k]) =>
@@ -742,10 +747,12 @@ globalThis.WORLDS = (() => {
 		const { w, h, u } = f;
 		const far = f.end[1] + (h - f.end[1]) * 0.17;
 		const eye = [w * 0.56, far - 16 * u];
+		/** From a share of the land, 0 far away and 1 close by, to a height. */
 		const Y = (t) => far + (h - far) * t;
 		/** A strip of land between two heights, with rows that run to one point far away. */
 		const strip = (t0, t1, ground, rows = null, count = 26) => {
 			const [a, b] = [Y(t0), Y(t1)];
+			/** Where a row over the land crosses this height on its way to the far point. */
 			const at0 = (x, y) => eye[0] + ((x - eye[0]) * (y - eye[1])) / (h - eye[1]);
 			return (
 				fill(box(-4, a, w + 8, b - a + 1), ground) +
@@ -768,6 +775,7 @@ globalThis.WORLDS = (() => {
 					: '')
 			);
 		};
+		/** Flowers or heads over a strip of the land. */
 		const heads = (t0, t1, colors, count, seed) => {
 			const roll = dice(seed);
 			return colors
@@ -783,6 +791,7 @@ globalThis.WORLDS = (() => {
 				)
 				.join('');
 		};
+		/** A strip of water with its light. */
 		const water = (t0, t1) =>
 			fill(box(-4, Y(t0), w + 8, Y(t1) - Y(t0)), '#8fd3f0') +
 			fill(box(-4, Y(t0), w + 8, 1.2 * u), '#4f9c50') +
@@ -905,10 +914,12 @@ globalThis.WORLDS = (() => {
 		fill('M-4 -34H4L3 -43H-3z', lit) +
 		fill('M-5 -43H5L0 -47z', dark) +
 		line('M0 -34V-43', dark, 0.7);
+	/** A bench beside the road. */
 	const bench = (wood, dark) =>
 		line('M-11 0V-7M11 0V-7M-11 -7V-15M11 -7V-15', dark, 1.5) +
 		line('M-14 -7.500H14', wood, 2.2) +
 		line('M-13.500 -11.500H13.500M-13.500 -14.800H13.500', wood, 1.7);
+	/** A sailing boat. */
 	const sail = (hull, one, two) =>
 		fill('M-15 0H16L11 7H-10z', hull) +
 		line('M0 0V-36', '#5b4a44', 1.2) +
@@ -925,6 +936,7 @@ globalThis.WORLDS = (() => {
 			wave(7, [5 * u, 66 * u], [2 * u, 29 * u])
 		];
 		const pond = [w * 0.5, f.road.length ? h * 0.79 : 0];
+		/** A strip of short grass. */
 		const lawn = (y, light) =>
 			fill(
 				range(9, (i) => {
@@ -939,6 +951,7 @@ globalThis.WORLDS = (() => {
 			(x) => far + 46 * u + b(x),
 			(x) => far + 92 * u + c(x)
 		];
+		/** Leaves out what would stand on the road. */
 		const clear = (list) =>
 			list.filter(
 				([x, y, s]) => Math.abs(x - pond[0]) > 64 * u || Math.abs(y - pond[1]) > 21 * u || s < 0
@@ -1058,6 +1071,7 @@ globalThis.WORLDS = (() => {
 		const shore = end[1] - 2 * u;
 		const towers = [w * 0.075, w * 0.485, w * 0.895];
 		const top = deck - 38 * u;
+		/** The height of the bridge's cable at x. */
 		const sag = (x) => {
 			const i = x < towers[0] ? -1 : x < towers[1] ? 0 : x < towers[2] ? 1 : 2;
 			const [p, q] =
@@ -1069,8 +1083,10 @@ globalThis.WORLDS = (() => {
 			const t = (x - p) / (q - p);
 			return top + 4 * t * (1 - t) * (deck - top - 4 * u);
 		};
+		/** The cable along the whole bridge, `dy` lower. */
 		const cable = (dy) =>
 			`M${range(Math.ceil(w / (4 * u)) + 2, (i) => `${n(i * 4 * u)} ${n(sag(i * 4 * u) + dy)}`).join('L')}`;
+		/** A row of towers. */
 		const skyline = (seed, y, low, high, wide, wall, glass) => {
 			const roll = dice(seed);
 			let art = '';
@@ -1256,6 +1272,7 @@ globalThis.WORLDS = (() => {
 			fill('M-6 -60H6L0 -67z', '#5b2338') +
 			line('M0 -67V-71', '#5b2338', 1) +
 			fill('M-2 0V-6a2 2 0 0 1 4 0V0z', '#5b2338');
+		/** A beach hut. */
 		const hut = (color, dark) =>
 			fill(box(-7, -12, 14, 12), color) +
 			fill(box(1.5, -12, 5.5, 12), dark) +
@@ -1386,6 +1403,7 @@ globalThis.WORLDS = (() => {
 		const { w, h, u, end } = f;
 		const y0 = end[1] + 2 * u;
 		const roll = dice(27);
+		/** A row of city blocks. */
 		const block = (seed, low, high, wide, y, wall, side, glass, share) => {
 			const r = dice(seed);
 			let art = '';
@@ -1424,6 +1442,7 @@ globalThis.WORLDS = (() => {
 			wave(15, [4 * u, 70 * u], [2 * u, 22 * u])
 		];
 		const tones = ['#ffd34d', '#ffffff', '#e4342b', '#6a56c8', '#2c98a0', '#ff8a5c', '#3a1230'];
+		/** People along the road, from one share of it to another. */
 		const crowd = (from, to, side, size) =>
 			f.road
 				.slice(Math.floor(f.road.length * from), Math.floor(f.road.length * to))

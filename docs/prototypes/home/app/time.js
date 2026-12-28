@@ -2,39 +2,18 @@
 // The Time machine: today beside a year ago. Every picture keeps what the app measures: the edge
 // between shadow and sun, the place of both riders on the road, the power at every length of time
 // and the two bottles (large is fit, full is fresh).
-(() => {
-	if (A.now) return;
+globalThis.TIME = (() => {
 	const { fill, line, n } = D;
-	const { range, group } = P;
-	/** On the pages about running you are on foot. */
-	const run = A.one('input[name="time-sport"][value="run"]')?.checked;
-	const me = (pose, who, more) => (run ? F.runner(who) : F.rider(pose, who, more));
+	const { range, group, cloud, birds, pines, trees, grass, circle, poly } = P;
+	/** You: on the bike, or on foot on the pages about running. */
+	const me = (run, pose, who, more) => (run ? F.runner(who) : F.rider(pose, who, more));
 	/** On a slope a bike leans with the road; a runner stays upright. */
-	const onSlope = (y, x, k) =>
+	const onSlope = (run, y, x, k) =>
 		run
 			? `translate(${n(x - 50 * k)} ${n(y(x) + 1.5 * k)}) scale(${n(k * 1000) / 1000}) translate(0 -34)`
-			: A.ride(y, x, k);
+			: L.ride(y, x, k);
 
 	/* ---- the climbs and the races ---- */
-	const picture = A.one('.road svg');
-	/** The road of the app: its middle and half its width, from the start to the flag. */
-	const roadOf = (g) => {
-		const path = A.all('path', g)
-			.filter(
-				(p) => /-road\)/.test(p.getAttribute('fill') ?? '') && p.getAttribute('d').length > 900
-			)
-			.pop();
-		const list = A.points(path.getAttribute('d'));
-		const half = list.length / 2;
-		return range(half, (i) => {
-			const [a, b] = [list[i], list[2 * half - 1 - i]];
-			return {
-				x: (a[0] + b[0]) / 2,
-				y: (a[1] + b[1]) / 2,
-				w: Math.hypot(a[0] - b[0], a[1] - b[1]) / 2
-			};
-		});
-	};
 	/** A strip along the road, `out` pixels wider and `down` pixels lower. */
 	const strip = (road, out = 0, down = 0, scale = 1) => {
 		const [l, r] = [[], []];
@@ -48,6 +27,7 @@
 		});
 		return P.poly([...l, ...r.reverse()]);
 	};
+	/** The whole road: its edge, its surface and its white line. */
 	const way = (road, c, u) =>
 		fill(strip(road, 1.3 * u, 2.4 * u), c.edge) +
 		fill(strip(road, 0.9 * u, 0), c.edge) +
@@ -59,10 +39,17 @@
 			0.8 * u,
 			`stroke-dasharray="${n(5 * u)} ${n(6 * u)}"`
 		);
-	/** One place as a picture of w by h pixels, on the road that the app gives. */
-	const scene = (id, { w, h, u, road, mount = null }) => {
+	/**
+	 * One place of `worlds.js` as a picture of w by h pixels. `road` is the middle and half the width
+	 * of the road, from the start to the flag, as { x, y, w }; it lies in a box that starts `top`
+	 * pixels below the top of the picture. `mount` is the mountain that the road climbs: the x and
+	 * the top of its peak, the height of its foot and half its width. `u` is the size of things.
+	 */
+	const place = (id, { w, h: full, top: down = 0, u, road, mount = null }) => {
+		const h = full - down;
 		const end = [road[road.length - 1].x, road[road.length - 1].y];
 		const sparse = road.filter((_, i) => i % 6 === 0);
+		/** Whether a thing of size r keeps clear of the road. */
 		const free = (x, y, r) => sparse.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > (r + p.w) ** 2);
 		const top = end[1] - 2 * u;
 		const f = {
@@ -75,87 +62,25 @@
 			mount: mount ?? { x: end[0], top, base: h, half: 290 * u }
 		};
 		const art = WORLDS[id](f);
-		return {
-			sky: art.sky,
-			picture:
-				art.back +
-				art.land +
-				art.mark +
-				way(road, art.road, u) +
-				(art.after ?? '') +
-				(art.gate
-					? art.gate
-					: group(end[0], end[1], 0.7 * u, L.flag(art.flag[0], art.flag[1], 46))) +
-				art.fore
-		};
+		const [name, defs] = L.shadeDown([
+			[0, art.sky[0]],
+			[0.36, art.sky[0]],
+			[0.56, art.sky[1]],
+			[0.86, art.sky[2]],
+			[1, art.sky[2]]
+		]);
+		return (
+			`${defs}<rect width="${w}" height="${full}" fill="url(#${name})"/><g transform="translate(0 ${n(down)})">` +
+			art.back +
+			art.land +
+			art.mark +
+			way(road, art.road, u) +
+			(art.after ?? '') +
+			(art.gate ? art.gate : group(end[0], end[1], 0.7 * u, L.flag(art.flag[0], art.flag[1], 46))) +
+			art.fore +
+			'</g>'
+		);
 	};
-	const ID = {
-		ventoux: 'ventoux',
-		alpe: 'alpe',
-		galibier: 'galibier',
-		huy: 'huy',
-		flat: 'flat',
-		five: 'five',
-		ten: 'ten',
-		halfway: 'halfway',
-		city: 'city'
-	};
-	if (picture) {
-		const [, , w, h] = picture.getAttribute('viewBox').split(' ').map(Number);
-		const g = A.one('g[transform^="translate(0"]', picture);
-		const oy = Number(g.getAttribute('transform').match(/translate\(0[ ,]([\d.]+)/)[1]);
-		const id = A.one('path', picture)
-			.getAttribute('fill')
-			.match(/--poster-(\w+)-/)[1];
-		if (WORLDS[ID[id]]) {
-			const u = w > 500 ? 1.89 : 1;
-			const road = roadOf(g);
-			const face = A.all('path', g).find(
-				(p) => /-face\)/.test(p.getAttribute('fill') ?? '') && p.getAttribute('d').length > 700
-			);
-			let mount = null;
-			if (face) {
-				const list = A.points(face.getAttribute('d'));
-				const peak = list.reduce((a, b) => (b[1] < a[1] ? b : a));
-				mount = {
-					x: peak[0],
-					top: peak[1],
-					base: list[0][1],
-					half: (list[list.length - 1][0] - list[0][0]) / 2
-				};
-			}
-			const art = scene(ID[id], { w, h: h - oy, u, road, mount });
-			const badges = A.all('.badge', g)
-				.map((b) => b.outerHTML)
-				.join('');
-			const [name, defs] = L.shadeDown([
-				[0, art.sky[0]],
-				[0.36, art.sky[0]],
-				[0.56, art.sky[1]],
-				[0.86, art.sky[2]],
-				[1, art.sky[2]]
-			]);
-			A.replace(
-				picture,
-				w,
-				h,
-				`${defs}<rect width="${w}" height="${h}" fill="url(#${name})"/><g transform="translate(0 ${n(oy)})">${art.picture}${badges}</g>`
-			);
-		}
-	}
-
-	/* The little pictures in the list on a wide screen: a piece of the same landscapes. */
-	for (const old of A.all('.spots svg.thumb')) {
-		const id = old.innerHTML.match(/--poster-(\w+?)-/)?.[1];
-		if (!ID[id]) continue;
-		const img = Object.assign(new Image(), {
-			src: `thumbs/${ID[id]}.webp`,
-			alt: '',
-			className: old.getAttribute('class')
-		});
-		old.replaceWith(img);
-	}
-
 	/** A rider in the colors of the shade, for a year ago. */
 	const blendHex = (a, b, share) =>
 		`#${[1, 3, 5]
@@ -167,6 +92,7 @@
 					.padStart(2, '0')
 			)
 			.join('')}`;
+	/** The colors of a person, mixed with one other color: somebody in the shade. */
 	const tint = (who, color, share) =>
 		Object.fromEntries(
 			Object.entries(F.WHO[who]).map(([key, v]) => [
@@ -175,53 +101,35 @@
 			])
 		);
 	F.WHO.shade = tint('man', '#4c2238', 0.74);
+	/** The land under a line, down to `floor`. */
 	const land = (y, w, floor, color) => fill(L.under(y, -10, w + 10, floor), color);
-	const { cloud, birds, pines, trees, grass, circle, poly } = P;
 
 	/* ---- the numbers: the road is the crest between the shadow side and the sunny side ---- */
-	const numbers = A.one('.numbers > svg');
-	if (numbers) {
-		const [, , w, h] = numbers.getAttribute('viewBox').split(' ').map(Number);
+	/**
+	 * `road` is the crest as { x, y, w } from the top down; `rows` are the numbers from the top down:
+	 * the height `y` of each, and in x the end of its label (`left`), the start of the number of today
+	 * (`right`) and the end of the number of a year ago (`then`).
+	 */
+	const numbers = ({ w, h, road, rows, run = false }) => {
 		const u = w > 500 ? 1.7 : 1;
-		const crest = A.points(
-			A.all('path', numbers)
-				.filter((p) => p.getAttribute('fill') === 'var(--time-road)')
-				.pop()
-				.getAttribute('d')
-		).map(([x, y]) => [w - x, y]);
-		const half = crest.length / 2;
-		const road = range(half, (i) => {
-			const [a, b] = [crest[i], crest[crest.length - 1 - i]];
-			return {
-				x: (a[0] + b[0]) / 2,
-				y: (a[1] + b[1]) / 2,
-				w: Math.hypot(a[0] - b[0], a[1] - b[1]) / 2
-			};
-		});
+		const half = road.length;
 		const [x0, y0] = [road[0].x, road[0].y];
+		/** The place on the crest at one height. */
 		const at = (y) => road.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a));
-		const shade = L.id('shade');
-		const rows = A.all('.pull li').map((li) => {
-			const [pill, now, then] = ['b', '.now', '.then'].map((s) => A.box(A.one(s, li), numbers));
-			return {
-				y: pill.y + pill.h / 2,
-				left: pill.x + pill.w,
-				right: now.x,
-				pill: pill.x,
-				then: then.x + then.w
-			};
-		});
+		const shade = D.id('shade');
 		/** The far edge of the sunny side; the dark side keeps the edge of the app. */
 		const rim = L.waves(6, [
 			[3.4 * u, 34 * u],
 			[1.6 * u, 13 * u]
 		]);
+		/** The top of the sunny side at x. */
 		const sunny = (x) => y0 - (17 * u * (x - x0)) / (w - x0) + (x > x0 + 6 * u ? rim(x) : 0);
 		/** A side ridge that runs down from the crest: a lit back and a shaded flank. */
 		const rib = (y, dir, drop, thick, light, dark) => {
 			const p = at(y);
 			const long = dir > 0 ? w - p.x + 20 : p.x + 20;
 			const [px, py] = [p.x + dir * p.w * 0.6, p.y];
+			/** A place on the side ridge: `a` of its length, `b` of the way down. */
 			const q = (a, b, extra = 0) => `${n(px + dir * long * a)} ${n(py + drop * b + extra)}`;
 			return (
 				fill(
@@ -234,6 +142,7 @@
 				)
 			);
 		};
+		/** A few side ridges under each other. */
 		const ribs = (dir, count, light, dark) =>
 			range(count, (i) => {
 				const y = y0 + ((i + 0.35) / count) * (h - y0) * 0.98;
@@ -241,6 +150,7 @@
 				return rib(y, dir, (34 + 56 * near) * u, (9 + 20 * near) * u, light, dark);
 			}).join('');
 		const roll = D.dice(11);
+		/** Whether a thing of size r keeps clear of the crest. */
 		const free = (x, y, r) => road.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > (r + p.w) ** 2);
 		/** Pines on the dark side, between the numbers and the road. */
 		const wood = range(90, () => {
@@ -256,6 +166,7 @@
 			.sort((a, b) => a[1] - b[1]);
 		/** One thing to see on the sunny side beside every number. */
 		const mid = (i, share = 0.5) => rows[i].left + (rows[i].right - rows[i].left) * share;
+		/** Cypresses; each [x, y, height]. */
 		const cypress = (list) =>
 			fill(
 				list
@@ -276,6 +187,7 @@
 					.join(''),
 				'#a07a38'
 			);
+		/** Olive trees; each [x, y, height]. */
 		const olive = (list) =>
 			list
 				.map(([x, y, s]) =>
@@ -355,51 +267,48 @@
 				dark(x) * t
 			);
 		};
-		A.replace(
-			numbers,
-			w,
-			h,
+		return (
 			`<defs><clipPath id="${shade}">${fill(poly([[-10, h + 10], ...range(41, (i) => [(x0 * i) / 40, back((x0 * i) / 40)]), ...road.map((p) => [p.x, p.y]), [road[half - 1].x, h + 10]]), '#000')}</clipPath></defs>` +
-				L.sky(w, y0 + 6 * u, '#ffc673', '#ffd490', '#ffe9c2') +
-				L.sun(rideNow + 13 * u, y0 - 62 * u, 27 * u, '#fff6dc', '#fff3cf') +
-				cloud(w * 0.76, y0 - 126 * u, 0.7 * u, '#fff0d2', '#ffdba6') +
-				birds(
-					[
-						[w * 0.72, y0 - 92 * u],
-						[w * 0.755, y0 - 98 * u],
-						[w * 0.76, y0 - 88 * u]
-					],
-					'#b0603f',
-					0.8 * u
-				) +
-				`<g transform="translate(${n(2 * (x0 + 56 * u))} 0) scale(-1 1)">${L.peak({ x: x0 + 56 * u, y: y0 - 76 * u, base: y0 + 6 * u, left: 98 * u, right: 92 * u, seed: 8, tones: ['#f8b981', '#efa572', '#d98a72', '#c77768'], snow: ['#fff8ea', '#f2cdb6'], cap: 0.36 })}</g>` +
-				`<g transform="translate(${n(2 * w)} 0) scale(-1 1)">${L.peak({ x: w + 6 * u, y: y0 - 52 * u, base: y0 + 6 * u, left: 92 * u, right: 88 * u, seed: 3, tones: ['#fac18b', '#f2af7c', '#e2977a', '#d3866f'], snow: ['#fff8ea', '#f2cdb6'], cap: 0.3 })}</g>` +
-				fill(
-					L.under((x) => sunny(x) - 7 * u + L.waves(17, [[3 * u, 26 * u]])(x), -10, w + 10, h),
-					'#f9bd84'
-				) +
-				fill(L.under(sunny, -10, w + 10, h + 10, 4 * u), '#f29b61') +
-				`<g transform="translate(${n(rideNow - 49.5 * 0.4 * u)} ${n(sunny(rideNow) + 0.6 * u - 34 * 0.4 * u)}) scale(${0.4 * u})">${me('steady', 'man', { water: 0.7 })}</g>` +
-				ribs(1, 6, '#f7ad74', '#e98a50') +
-				things +
-				`<g clip-path="url(#${shade})"><rect x="-10" y="${n(y0 - 40 * u)}" width="${w + 20}" height="${n(h)}" fill="#4c2238"/>${ribs(-1, 6, '#5f2e46', '#3c192b')}${pines(wood, '#331324', '#46203a')}</g>` +
-				`<g transform="translate(${n(rideThen - 49.5 * 0.2 * u)} ${n(back(rideThen) + 0.5 * u - 34 * 0.2 * u)}) scale(${0.2 * u})">${me('steady', 'shade', { water: 0.3 })}</g>` +
-				way(road, { top: '#ffeccf', low: '#d98d63', edge: '#8a3a3c', dash: '#e2a97e' }, 0.9 * u)
+			L.sky(w, y0 + 6 * u, '#ffc673', '#ffd490', '#ffe9c2') +
+			L.sun(rideNow + 13 * u, y0 - 62 * u, 27 * u, '#fff6dc', '#fff3cf') +
+			cloud(w * 0.76, y0 - 126 * u, 0.7 * u, '#fff0d2', '#ffdba6') +
+			birds(
+				[
+					[w * 0.72, y0 - 92 * u],
+					[w * 0.755, y0 - 98 * u],
+					[w * 0.76, y0 - 88 * u]
+				],
+				'#b0603f',
+				0.8 * u
+			) +
+			`<g transform="translate(${n(2 * (x0 + 56 * u))} 0) scale(-1 1)">${L.peak({ x: x0 + 56 * u, y: y0 - 76 * u, base: y0 + 6 * u, left: 98 * u, right: 92 * u, seed: 8, tones: ['#f8b981', '#efa572', '#d98a72', '#c77768'], snow: ['#fff8ea', '#f2cdb6'], cap: 0.36 })}</g>` +
+			`<g transform="translate(${n(2 * w)} 0) scale(-1 1)">${L.peak({ x: w + 6 * u, y: y0 - 52 * u, base: y0 + 6 * u, left: 92 * u, right: 88 * u, seed: 3, tones: ['#fac18b', '#f2af7c', '#e2977a', '#d3866f'], snow: ['#fff8ea', '#f2cdb6'], cap: 0.3 })}</g>` +
+			fill(
+				L.under((x) => sunny(x) - 7 * u + L.waves(17, [[3 * u, 26 * u]])(x), -10, w + 10, h),
+				'#f9bd84'
+			) +
+			fill(L.under(sunny, -10, w + 10, h + 10, 4 * u), '#f29b61') +
+			`<g transform="translate(${n(rideNow - 49.5 * 0.4 * u)} ${n(sunny(rideNow) + 0.6 * u - 34 * 0.4 * u)}) scale(${0.4 * u})">${me(run, 'steady', 'man', { water: 0.7 })}</g>` +
+			ribs(1, 6, '#f7ad74', '#e98a50') +
+			things +
+			`<g clip-path="url(#${shade})"><rect x="-10" y="${n(y0 - 40 * u)}" width="${w + 20}" height="${n(h)}" fill="#4c2238"/>${ribs(-1, 6, '#5f2e46', '#3c192b')}${pines(wood, '#331324', '#46203a')}</g>` +
+			`<g transform="translate(${n(rideThen - 49.5 * 0.2 * u)} ${n(back(rideThen) + 0.5 * u - 34 * 0.2 * u)}) scale(${0.2 * u})">${me(run, 'steady', 'shade', { water: 0.3 })}</g>` +
+			way(road, { top: '#ffeccf', low: '#d98d63', edge: '#8a3a3c', dash: '#e2a97e' }, 0.9 * u)
 		);
-	}
+	};
 
 	/* ---- the power: today's line is the crest of the mountain, last year's lies below it ---- */
-	const power = A.one('.power svg.scene');
-	if (power) {
-		const [, , w, h] = power.getAttribute('viewBox').split(' ').map(Number);
+	/**
+	 * `now` and `then` are the two lines as points [x, y], from the shortest to the longest time;
+	 * `foot` is where the ground with the times starts, and `words` are the boxes { x, y, w, h } that
+	 * clouds stay away from.
+	 */
+	const power = ({ w, h, now, then, foot, words = [], run = false }) => {
 		const u = w > 500 ? 1.7 : 1;
-		const [then, now] = ['then', 'now'].map((s) =>
-			A.points(A.one(`path.line.${s}`, power).getAttribute('d'))
-		);
 		const [x0, x1] = [now[0][0], now[now.length - 1][0]];
 		/** The land goes on where the lines stop: down behind the start, flat after the end. */
 		const on = (list) => {
-			const y = A.heightOf(list);
+			const y = L.heightOf(list);
 			return (x) =>
 				x < x0
 					? list[0][1] + (x0 - x) * 0.5
@@ -408,7 +317,6 @@
 						: y(x);
 		};
 		const [low, top] = [on(then), on(now)];
-		const foot = Number(A.one('rect[height]:not([height="' + h + '"])', power).getAttribute('y'));
 		const body = L.under(low, -10, w + 10, h + 10, 2 * u);
 		const roll = D.dice(23);
 		const [rock, rockDefs] = L.shadeDown([
@@ -420,6 +328,7 @@
 		const flank = (x, long, lean, wide) => {
 			const y = low(x);
 			const d = foot - y;
+			/** A place on the flank: `a` of its width, `b` of the way down. */
 			const p = (a, b) => `${n(x + a * wide + lean * b * d)} ${n(y + b * d * long)}`;
 			return (
 				fill(
@@ -449,6 +358,7 @@
 			'#f2a27f',
 			'opacity=".7"'
 		);
+		/** A row of trees across the picture. */
 		const forest = (y, count, size, seed) => {
 			const dice = D.dice(seed);
 			return range(count, (i) => [
@@ -468,10 +378,6 @@
 			.sort((a, b) => a[1] - b[1]);
 		const k = 0.36 * u;
 		const at = w * 0.3;
-		const old = (selector) =>
-			A.all(selector, power)
-				.map((el) => el.outerHTML)
-				.join('');
 		const crest = `M${now.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}`;
 		const below = `M${then.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}`;
 		const far = L.waves(9, [
@@ -480,104 +386,76 @@
 		]);
 		const valley = Math.min(foot - 60 * u, low(x1) - 4 * u);
 		/* What floats in the air stays away from the words. */
-		const words = A.all('.says > *').map((el) => A.box(el, power));
 		const air = (x, y, r, art) =>
 			words.some((b) => x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h)
 				? ''
 				: art;
-		A.replace(
-			power,
-			w,
-			h,
+		return (
 			rockDefs +
-				L.sky(w, valley + 20 * u, '#ffc673', '#ffd592', '#ffeccb') +
-				L.sun(w * 0.8, h * (w > 500 ? 0.27 : 0.36), 25 * u, '#fff6dc', '#fff3cf') +
-				air(w * 0.52, h * 0.3, 18 * u, cloud(w * 0.52, h * 0.3, 0.85 * u, '#fff0d2', '#ffdba6')) +
-				cloud(w * 0.86, h * (w > 500 ? 0.38 : 0.52), 0.7 * u, '#fff0d2', '#ffdba6') +
-				birds(
-					[
-						[w * 0.6, h * 0.4],
-						[w * 0.64, h * 0.385],
-						[w * 0.645, h * 0.41]
-					],
-					'#b0603f',
-					0.8 * u
-				) +
-				air(
-					w * 0.62,
-					h * (w > 500 ? 0.4 : 0.16),
-					20 * u,
-					group(w * 0.62, h * (w > 500 ? 0.44 : 0.2), 0.62 * u, P.hotAir())
-				) +
+			L.sky(w, valley + 20 * u, '#ffc673', '#ffd592', '#ffeccb') +
+			L.sun(w * 0.8, h * (w > 500 ? 0.27 : 0.36), 25 * u, '#fff6dc', '#fff3cf') +
+			air(w * 0.52, h * 0.3, 18 * u, cloud(w * 0.52, h * 0.3, 0.85 * u, '#fff0d2', '#ffdba6')) +
+			cloud(w * 0.86, h * (w > 500 ? 0.38 : 0.52), 0.7 * u, '#fff0d2', '#ffdba6') +
+			birds(
 				[
-					[0.56, 92, 0.24, 4],
-					[0.98, 118, 0.3, 12],
-					[0.76, 74, 0.2, 7]
-				]
-					.map(
-						([x, up, s, seed]) =>
-							`<g transform="translate(${n(2 * w * x)} 0) scale(-1 1)">${L.peak({ x: w * x, y: valley - up * u, base: valley + 24 * u, left: w * s, right: w * s, seed, tones: ['#fac18b', '#f2af7c', '#e59b7c', '#d78c74'], snow: ['#fff8ea', '#f4d3bb'], cap: 0.32 })}</g>`
-					)
-					.join('') +
-				fill(
-					L.under((x) => valley + 2 * u + far(x), -10, w + 10, h),
-					'#ee9c6f'
-				) +
-				pines(forest(valley + 10 * u, 34, 12, 5), '#d57f5f', '#e08d68') +
-				// What you gained, as a strip of sunny grass over last year's mountain.
-				fill(L.under(top, -10, w + 10, h + 10, 2 * u), '#ffb54d') +
-				fill(body, `url(#${rock})`) +
-				flanks +
-				boulders +
-				pines(slope, '#5f2747', '#86405a') +
-				line(below, '#3a1f0b', 2.6 * u, 'opacity=".9"') +
-				line(crest, '#3a1f0b', 6.4 * u) +
-				line(crest, '#fff3dc', 3.8 * u) +
-				line(crest, '#e2a97e', 0.7 * u, `stroke-dasharray="${n(4 * u)} ${n(5 * u)}"`) +
-				`<g transform="${onSlope((x) => top(x) - 2.4 * u, at, k)}">${me('steady', 'man', { water: 0.7 })}</g>` +
-				pines(forest(foot + 3 * u, 30, 24, 14), '#4c2238', '#642f49') +
-				`<rect x="-2" y="${n(foot)}" width="${w + 4}" height="${n(h - foot + 4)}" fill="#4c2238"/>` +
-				grass(
-					range(Math.ceil(w / (9 * u)), (i) => [
-						i * 9 * u,
-						foot + 1.5 * u,
-						(5 + ((i * 7) % 5)) * u
-					]),
-					'#4c2238'
-				) +
-				old('path[stroke="var(--time-ink)"]:not(.line):not(g path)') +
-				old('circle') +
-				old('text')
+					[w * 0.6, h * 0.4],
+					[w * 0.64, h * 0.385],
+					[w * 0.645, h * 0.41]
+				],
+				'#b0603f',
+				0.8 * u
+			) +
+			air(
+				w * 0.62,
+				h * (w > 500 ? 0.4 : 0.16),
+				20 * u,
+				group(w * 0.62, h * (w > 500 ? 0.44 : 0.2), 0.62 * u, P.hotAir())
+			) +
+			[
+				[0.56, 92, 0.24, 4],
+				[0.98, 118, 0.3, 12],
+				[0.76, 74, 0.2, 7]
+			]
+				.map(
+					([x, up, s, seed]) =>
+						`<g transform="translate(${n(2 * w * x)} 0) scale(-1 1)">${L.peak({ x: w * x, y: valley - up * u, base: valley + 24 * u, left: w * s, right: w * s, seed, tones: ['#fac18b', '#f2af7c', '#e59b7c', '#d78c74'], snow: ['#fff8ea', '#f4d3bb'], cap: 0.32 })}</g>`
+				)
+				.join('') +
+			fill(
+				L.under((x) => valley + 2 * u + far(x), -10, w + 10, h),
+				'#ee9c6f'
+			) +
+			pines(forest(valley + 10 * u, 34, 12, 5), '#d57f5f', '#e08d68') +
+			// What you gained, as a strip of sunny grass over last year's mountain.
+			fill(L.under(top, -10, w + 10, h + 10, 2 * u), '#ffb54d') +
+			fill(body, `url(#${rock})`) +
+			flanks +
+			boulders +
+			pines(slope, '#5f2747', '#86405a') +
+			line(below, '#3a1f0b', 2.6 * u, 'opacity=".9"') +
+			line(crest, '#3a1f0b', 6.4 * u) +
+			line(crest, '#fff3dc', 3.8 * u) +
+			line(crest, '#e2a97e', 0.7 * u, `stroke-dasharray="${n(4 * u)} ${n(5 * u)}"`) +
+			`<g transform="${onSlope(run, (x) => top(x) - 2.4 * u, at, k)}">${me(run, 'steady', 'man', { water: 0.7 })}</g>` +
+			pines(forest(foot + 3 * u, 30, 24, 14), '#4c2238', '#642f49') +
+			`<rect x="-2" y="${n(foot)}" width="${w + 4}" height="${n(h - foot + 4)}" fill="#4c2238"/>` +
+			grass(
+				range(Math.ceil(w / (9 * u)), (i) => [i * 9 * u, foot + 1.5 * u, (5 + ((i * 7) % 5)) * u]),
+				'#4c2238'
+			)
 		);
-	}
+	};
 
 	/* ---- the bottles: large is fit, full is fresh ---- */
-	const bottles = A.one('.bottles svg');
-	if (bottles) {
-		const [, , w, h] = bottles.getAttribute('viewBox').split(' ').map(Number);
+	/**
+	 * `pair` is the bottle of a year ago and the one of today, as the app places them: the corner x and
+	 * y, the size `k` (1 is 120 by 240 pixels) and the height `level` of the water in those units.
+	 */
+	const bottles = ({ w, h, pair, run = false }) => {
 		const u = w > 500 ? 1.7 : 1;
-		/** Both bottles as the app places them: corner, size and the height of the water. */
-		const pair = A.all('g[transform]', bottles)
-			.filter((g) => A.one('clipPath', g))
-			.map((g) => {
-				const [x, y, k] = g
-					.getAttribute('transform')
-					.match(/-?[\d.]+(?:e-?\d+)?/g)
-					.map(Number);
-				return {
-					x,
-					y,
-					k,
-					level: Number(
-						A.one('path.level', g)
-							.getAttribute('d')
-							.match(/^M10 ([\d.]+)/)[1]
-					)
-				};
-			});
 		/** One drinking bottle in the 120 by 240 units of the app. */
 		const flask = ({ x, y, k, level }, seed) => {
-			const [clip, glass, drink, cap] = ['clip', 'glass', 'drink', 'cap'].map((name) => L.id(name));
+			const [clip, glass, drink, cap] = ['clip', 'glass', 'drink', 'cap'].map((name) => D.id(name));
 			const body =
 				'M22 62C22 50 30 47 34 42H86C90 47 98 50 98 62V108C98 114 91 117 91 123C91 129 98 132 98 138V214C98 226 92 232 82 232H38C28 232 22 226 22 214V138C22 132 29 129 29 123C29 117 22 114 22 108z';
 			const water = level - 3;
@@ -695,9 +573,11 @@
 			[0.45, 1.05]
 		].map(([a, b]) => [w * a, ground - 6 * u + b * (wall - ground + 10 * u)]);
 		const road = L.way(bends, 80).map((p, i) => ({ ...p, w: (2 + 34 * (i / 79) ** 1.7) * u }));
+		/** Whether a thing of size r keeps clear of the road. */
 		const free = (x, y, r) =>
 			road.every((p) => Math.abs(p.x - x) > r + p.w * 1.05 || Math.abs(p.y - y) > r * 0.5 + 6 * u);
 		const roll = D.dice(31);
+		/** Trees over a strip of the land, larger when they are near. */
 		const wood = (count, y0, y1, size) =>
 			range(count, () => {
 				const y = y0 + roll() * (y1 - y0);
@@ -728,6 +608,7 @@
 			});
 			return art;
 		})();
+		/** A daisy in the grass. */
 		const daisy = (x, y, s) =>
 			line(
 				`M${n(x)} ${n(y)}q${n(-1.5 * s)} ${n(-6 * s)} ${n(0.6 * s)} ${n(-12 * s)}`,
@@ -743,140 +624,267 @@
 			) +
 			F.dot([x + 0.6 * s, y - 12.5 * s], 1.9 * s, '#ffc83d');
 		const rider = road[Math.round(79 * (w > 500 ? 0.33 : 0.46))];
+		return (
+			L.sky(w, ground, '#cfe77a', '#def09c', '#f4f9d3') +
+			L.sun(w * 0.9, ground - 96 * u, 19 * u, '#fffde8', '#fffbd0') +
+			cloud(w * 0.68, ground - 150 * u, 0.8 * u, '#f4fbd2', '#d9eda0') +
+			cloud(
+				w * (w > 500 ? 0.47 : 0.62),
+				ground - (w > 500 ? 62 : 118) * u,
+				0.62 * u,
+				'#f4fbd2',
+				'#d9eda0'
+			) +
+			birds(
+				[
+					[w * 0.62, ground - 100 * u],
+					[w * 0.655, ground - 106 * u],
+					[w * 0.66, ground - 96 * u]
+				],
+				'#6b9a5e',
+				0.8 * u
+			) +
+			L.peak({
+				x: w * 0.98,
+				y: ground - 78 * u,
+				base: ground + 12 * u,
+				left: 96 * u,
+				right: 90 * u,
+				seed: 6,
+				tones: ['#b9dd8e', '#a9d183', '#8fc07c', '#80b273'],
+				snow: ['#fbffe9', '#d9eeb9'],
+				cap: 0.34
+			}) +
+			L.peak({
+				x: w * 0.68,
+				y: ground - 92 * u,
+				base: ground + 12 * u,
+				left: 104 * u,
+				right: 110 * u,
+				seed: 19,
+				tones: ['#b3da89', '#a3cd7e', '#89bb77', '#7aad6e'],
+				snow: ['#fbffe9', '#d9eeb9'],
+				cap: 0.36
+			}) +
+			land(
+				(x) => ground - 12 * u + hill(x) + (x < w * 0.5 ? (w * 0.5 - x) * 0.02 : 0),
+				w,
+				h,
+				'#a5d078'
+			) +
+			pines(
+				range(Math.ceil(w / (11 * u)), (i) => {
+					const x = (i + 0.3 + ((i * 7) % 5) * 0.1) * 11 * u;
+					return x < w * 0.46
+						? [x, ground - 1 * u + hill(x), (9 + ((i * 11) % 4)) * u]
+						: [x, ground - 6 * u + hill(x), (13 + ((i * 11) % 8)) * u];
+				}),
+				'#7dbb6a',
+				'#93cb79'
+			) +
+			land((x) => ground + 5 * u + near(x), w, h, '#83c065') +
+			L.tufts(
+				() => ground + 14 * u,
+				0,
+				w,
+				wall - ground - 20 * u,
+				70,
+				4,
+				'#a3d67d',
+				0.9 * u,
+				(x, y) => free(x, y, 6 * u)
+			) +
+			fill(
+				L.ribbon(
+					road.map((p) => ({ ...p, y: p.y + 2 * u })),
+					1.14,
+					0.55
+				),
+				'#5f9c55'
+			) +
+			fill(L.ribbon(road, 1.06, 0.55), '#f3f6e6') +
+			fill(L.ribbon(road, 0.97, 0.55), '#8b9ba1') +
+			fill(L.dashes(road, 4), '#f3f6e6') +
+			group(
+				w * 0.13,
+				ground + 24 * u,
+				0.62 * u,
+				L.chalet('#c07a4a', '#6b3a2f', '#f3ecd6', '#ffe9a6')
+			) +
+			[
+				[0.26, 40, 0.5],
+				[0.34, 47, 0.56],
+				[0.2, 60, 0.6]
+			]
+				.map(([x, y, s], i) =>
+					group(w * x, ground + y * u, s * u, P.cow(['#4a3a34', '#8a5a3c', '#4a3a34'][i]))
+				)
+				.join('') +
+			pines(wood(46, ground + 14 * u, wall - 6 * u, 27), '#2f7a50', '#4d9b62') +
+			group(
+				rider.x - 0.3 * 40 * u,
+				rider.y + 1 * u - 34 * 0.27 * u,
+				0.27 * u,
+				me(run, 'easy', 'man', { water: 0.6 })
+			) +
+			// The wall you put them on.
+			`<rect x="-2" y="${n(wall - 3 * u)}" width="${w + 4}" height="${n(h - wall + 6 * u)}" fill="#8f8b74"/>` +
+			stones +
+			`<rect x="-2" y="${n(wall - 3 * u)}" width="${w + 4}" height="${n(13 * u)}" rx="${n(3 * u)}" fill="#efebd9"/><rect x="-2" y="${n(wall + 7 * u)}" width="${w + 4}" height="${n(4 * u)}" fill="#b5b099"/>` +
+			line(
+				range(
+					Math.ceil(w / (62 * u)) + 1,
+					(i) => `M${n((i * 62 + 30) * u)} ${n(wall - 2 * u)}l${n(-4 * u)} ${n(11 * u)}`
+				).join(''),
+				'#c4bfa7',
+				1.4 * u
+			) +
+			grass(
+				[
+					[0.02, 15],
+					[0.06, 11],
+					[0.43, 13],
+					[0.47, 9],
+					[0.93, 14],
+					[0.97, 18]
+				].map(([x, s]) => [w * x, wall + 1 * u, s * u]),
+				'#3f8f4f'
+			) +
+			daisy(w * 0.445, wall + 1 * u, 1.2 * u) +
+			daisy(w * 0.03, wall + 1 * u, 1.4 * u) +
+			daisy(w * 0.955, wall + 1 * u, 1.3 * u) +
+			flask(pair[0], 7) +
+			flask(pair[1], 12)
+		);
+	};
+	return { place, numbers, power, bottles };
+})();
+
+/* ==== Only for the copied pages: reads the old drawing and puts the new one in its place. ==== */
+(() => {
+	if (A.now) return;
+	const { range } = P;
+	const run = Boolean(A.one('input[name="time-sport"][value="run"]')?.checked);
+	/** The middle and half the width of a road that is drawn as a closed shape. */
+	const middle = (list) =>
+		range(list.length / 2, (i) => {
+			const [a, b] = [list[i], list[list.length - 1 - i]];
+			return {
+				x: (a[0] + b[0]) / 2,
+				y: (a[1] + b[1]) / 2,
+				w: Math.hypot(a[0] - b[0], a[1] - b[1]) / 2
+			};
+		});
+	const size = (svg) => svg.getAttribute('viewBox').split(' ').slice(2).map(Number);
+
+	const picture = A.one('.road svg');
+	if (picture) {
+		const [w, h] = size(picture);
+		const g = A.one('g[transform^="translate(0"]', picture);
+		const id = A.one('path', picture)
+			.getAttribute('fill')
+			.match(/--poster-(\w+)-/)[1];
+		const road = middle(
+			A.points(
+				A.all('path', g)
+					.filter(
+						(p) => /-road\)/.test(p.getAttribute('fill') ?? '') && p.getAttribute('d').length > 900
+					)
+					.pop()
+					.getAttribute('d')
+			)
+		);
+		const face = A.all('path', g).find(
+			(p) => /-face\)/.test(p.getAttribute('fill') ?? '') && p.getAttribute('d').length > 700
+		);
+		let mount = null;
+		if (face) {
+			const list = A.points(face.getAttribute('d'));
+			const peak = list.reduce((a, b) => (b[1] < a[1] ? b : a));
+			mount = {
+				x: peak[0],
+				top: peak[1],
+				base: list[0][1],
+				half: (list[list.length - 1][0] - list[0][0]) / 2
+			};
+		}
+		const top = Number(g.getAttribute('transform').match(/translate\(0[ ,]([\d.]+)/)[1]);
+		const badges = A.all('.badge', g)
+			.map((b) => b.outerHTML)
+			.join('');
 		A.replace(
-			bottles,
+			picture,
 			w,
 			h,
-			L.sky(w, ground, '#cfe77a', '#def09c', '#f4f9d3') +
-				L.sun(w * 0.9, ground - 96 * u, 19 * u, '#fffde8', '#fffbd0') +
-				cloud(w * 0.68, ground - 150 * u, 0.8 * u, '#f4fbd2', '#d9eda0') +
-				cloud(
-					w * (w > 500 ? 0.47 : 0.62),
-					ground - (w > 500 ? 62 : 118) * u,
-					0.62 * u,
-					'#f4fbd2',
-					'#d9eda0'
-				) +
-				birds(
-					[
-						[w * 0.62, ground - 100 * u],
-						[w * 0.655, ground - 106 * u],
-						[w * 0.66, ground - 96 * u]
-					],
-					'#6b9a5e',
-					0.8 * u
-				) +
-				L.peak({
-					x: w * 0.98,
-					y: ground - 78 * u,
-					base: ground + 12 * u,
-					left: 96 * u,
-					right: 90 * u,
-					seed: 6,
-					tones: ['#b9dd8e', '#a9d183', '#8fc07c', '#80b273'],
-					snow: ['#fbffe9', '#d9eeb9'],
-					cap: 0.34
-				}) +
-				L.peak({
-					x: w * 0.68,
-					y: ground - 92 * u,
-					base: ground + 12 * u,
-					left: 104 * u,
-					right: 110 * u,
-					seed: 19,
-					tones: ['#b3da89', '#a3cd7e', '#89bb77', '#7aad6e'],
-					snow: ['#fbffe9', '#d9eeb9'],
-					cap: 0.36
-				}) +
-				land(
-					(x) => ground - 12 * u + hill(x) + (x < w * 0.5 ? (w * 0.5 - x) * 0.02 : 0),
-					w,
-					h,
-					'#a5d078'
-				) +
-				pines(
-					range(Math.ceil(w / (11 * u)), (i) => {
-						const x = (i + 0.3 + ((i * 7) % 5) * 0.1) * 11 * u;
-						return x < w * 0.46
-							? [x, ground - 1 * u + hill(x), (9 + ((i * 11) % 4)) * u]
-							: [x, ground - 6 * u + hill(x), (13 + ((i * 11) % 8)) * u];
-					}),
-					'#7dbb6a',
-					'#93cb79'
-				) +
-				land((x) => ground + 5 * u + near(x), w, h, '#83c065') +
-				L.tufts(
-					() => ground + 14 * u,
-					0,
-					w,
-					wall - ground - 20 * u,
-					70,
-					4,
-					'#a3d67d',
-					0.9 * u,
-					(x, y) => free(x, y, 6 * u)
-				) +
-				fill(
-					L.ribbon(
-						road.map((p) => ({ ...p, y: p.y + 2 * u })),
-						1.14,
-						0.55
-					),
-					'#5f9c55'
-				) +
-				fill(L.ribbon(road, 1.06, 0.55), '#f3f6e6') +
-				fill(L.ribbon(road, 0.97, 0.55), '#8b9ba1') +
-				fill(L.dashes(road, 4), '#f3f6e6') +
-				group(
-					w * 0.13,
-					ground + 24 * u,
-					0.62 * u,
-					L.chalet('#c07a4a', '#6b3a2f', '#f3ecd6', '#ffe9a6')
-				) +
-				[
-					[0.26, 40, 0.5],
-					[0.34, 47, 0.56],
-					[0.2, 60, 0.6]
-				]
-					.map(([x, y, s], i) =>
-						group(w * x, ground + y * u, s * u, P.cow(['#4a3a34', '#8a5a3c', '#4a3a34'][i]))
-					)
-					.join('') +
-				pines(wood(46, ground + 14 * u, wall - 6 * u, 27), '#2f7a50', '#4d9b62') +
-				group(
-					rider.x - 0.3 * 40 * u,
-					rider.y + 1 * u - 34 * 0.27 * u,
-					0.27 * u,
-					me('easy', 'man', { water: 0.6 })
-				) +
-				// The wall you put them on.
-				`<rect x="-2" y="${n(wall - 3 * u)}" width="${w + 4}" height="${n(h - wall + 6 * u)}" fill="#8f8b74"/>` +
-				stones +
-				`<rect x="-2" y="${n(wall - 3 * u)}" width="${w + 4}" height="${n(13 * u)}" rx="${n(3 * u)}" fill="#efebd9"/><rect x="-2" y="${n(wall + 7 * u)}" width="${w + 4}" height="${n(4 * u)}" fill="#b5b099"/>` +
-				line(
-					range(
-						Math.ceil(w / (62 * u)) + 1,
-						(i) => `M${n((i * 62 + 30) * u)} ${n(wall - 2 * u)}l${n(-4 * u)} ${n(11 * u)}`
-					).join(''),
-					'#c4bfa7',
-					1.4 * u
-				) +
-				grass(
-					[
-						[0.02, 15],
-						[0.06, 11],
-						[0.43, 13],
-						[0.47, 9],
-						[0.93, 14],
-						[0.97, 18]
-					].map(([x, s]) => [w * x, wall + 1 * u, s * u]),
-					'#3f8f4f'
-				) +
-				daisy(w * 0.445, wall + 1 * u, 1.2 * u) +
-				daisy(w * 0.03, wall + 1 * u, 1.4 * u) +
-				daisy(w * 0.955, wall + 1 * u, 1.3 * u) +
-				flask(pair[0], 7) +
-				flask(pair[1], 12)
+			`${TIME.place(id, { w, h, top, u: w > 500 ? 1.89 : 1, road, mount })}<g transform="translate(0 ${top})">${badges}</g>`
 		);
+	}
+	/* The little pictures in the list on a wide screen: a piece of the same landscapes. */
+	for (const old of A.all('.spots svg.thumb')) {
+		const id = old.innerHTML.match(/--poster-(\w+?)-/)?.[1];
+		if (!WORLDS[id]) continue;
+		const img = Object.assign(new Image(), {
+			src: `thumbs/${id}.webp`,
+			alt: '',
+			className: old.getAttribute('class')
+		});
+		old.replaceWith(img);
+	}
+
+	const numbers = A.one('.numbers > svg');
+	if (numbers) {
+		const [w, h] = size(numbers);
+		const crest = A.points(
+			A.all('path', numbers)
+				.filter((p) => p.getAttribute('fill') === 'var(--time-road)')
+				.pop()
+				.getAttribute('d')
+		).map(([x, y]) => [w - x, y]);
+		const rows = A.all('.pull li').map((li) => {
+			const [pill, now, then] = ['b', '.now', '.then'].map((s) => A.box(A.one(s, li), numbers));
+			return { y: pill.y + pill.h / 2, left: pill.x + pill.w, right: now.x, then: then.x + then.w };
+		});
+		A.replace(numbers, w, h, TIME.numbers({ w, h, road: middle(crest), rows, run }));
+	}
+
+	const power = A.one('.power svg.scene');
+	if (power) {
+		const [w, h] = size(power);
+		const [then, now] = ['then', 'now'].map((s) =>
+			A.points(A.one(`path.line.${s}`, power).getAttribute('d'))
+		);
+		const foot = Number(A.one('rect[height]:not([height="' + h + '"])', power).getAttribute('y'));
+		const words = A.all('.says > *').map((el) => A.box(el, power));
+		const old = (selector) =>
+			A.all(selector, power)
+				.map((el) => el.outerHTML)
+				.join('');
+		A.replace(
+			power,
+			w,
+			h,
+			TIME.power({ w, h, now, then, foot, words, run }) +
+				old('path[stroke="var(--time-ink)"]:not(.line):not(g path)') +
+				old('circle') +
+				old('text')
+		);
+	}
+
+	const bottles = A.one('.bottles svg');
+	if (bottles) {
+		const [w, h] = size(bottles);
+		const pair = A.all('g[transform]', bottles)
+			.filter((g) => A.one('clipPath', g))
+			.map((g) => {
+				const [x, y, k] = g
+					.getAttribute('transform')
+					.match(/-?[\d.]+(?:e-?\d+)?/g)
+					.map(Number);
+				const level = A.one('path.level', g)
+					.getAttribute('d')
+					.match(/^M10 ([\d.]+)/)[1];
+				return { x, y, k, level: Number(level) };
+			});
+		A.replace(bottles, w, h, TIME.bottles({ w, h, pair, run }));
 	}
 })();

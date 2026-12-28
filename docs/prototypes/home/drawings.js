@@ -3,16 +3,27 @@
 // from the side. They are built from joints, so one drawing takes every pose. Units are centimetres
 // of a real bike: the hubs lie on y = 0, the ground on y = 34, the rear hub on x = 0.
 globalThis.D = (() => {
+	/** Rounds to one decimal, so the drawings stay short. */
 	const n = (v) => Math.round(v * 10) / 10;
+	/** A point as text, for a path. */
 	const at = (p) => `${n(p[0])} ${n(p[1])}`;
+	/** Two points added together. */
 	const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+	/** The way from b to a. */
 	const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+	/** A point k times as far from the middle. */
 	const mul = (a, k) => [a[0] * k, a[1] * k];
+	/** How long a line from the middle to a point is. */
 	const long = (a) => Math.hypot(a[0], a[1]);
+	/** The same direction, exactly one long. */
 	const unit = (a) => mul(a, 1 / (long(a) || 1));
+	/** The direction at a right angle to this one. */
 	const side = (a) => [a[1], -a[0]];
+	/** A point between a and b: 0 is a, 1 is b. */
 	const mix = (a, b, t) => add(a, mul(sub(b, a), t));
+	/** Degrees in the measure the computer counts with. */
 	const rad = (deg) => (deg * Math.PI) / 180;
+	/** Turns a point around the middle, in degrees. */
 	const turn = ([x, y], deg) => {
 		const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
 		return [x * c - y * s, x * s + y * c];
@@ -31,7 +42,9 @@ globalThis.D = (() => {
 	const limb = (a, b, ra, rb, up = 0, down = 0, where = 0.35) => {
 		const way = sub(b, a);
 		const s = unit(side(way));
+		/** A point of the limb: `t` of the way along it, `out` beside its middle. */
 		const p = (t, out) => add(add(a, mul(way, t)), mul(s, out));
+		/** How thick the limb is at `t` of the way. */
 		const wide = (t) => ra + (rb - ra) * t;
 		return `M${at(p(0, ra))}C${at(p(where * 0.6, wide(where) + up))} ${at(p(where + 0.3, wide(where + 0.3) + up * 0.7))} ${at(p(1, rb))}A${n(rb)} ${n(rb)} 0 0 1 ${at(p(1, -rb))}C${at(p(where + 0.3, -wide(where + 0.3) - down * 0.7))} ${at(p(where * 0.6, -wide(where) - down))} ${at(p(0, -ra))}A${n(ra)} ${n(ra)} 0 0 1 ${at(p(0, ra))}z`;
 	};
@@ -43,9 +56,14 @@ globalThis.D = (() => {
 		const y = Math.sqrt(Math.max(0, one * one - x * x));
 		return add(add(a, mul(u, x)), mul(side(u), y * way));
 	};
+	/** A filled shape. */
 	const fill = (d, color, more = '') => `<path d="${d}" fill="${color}" ${more}/>`;
+	/** A stroke along a line, with round ends unless `more` asks for others. */
 	const line = (d, color, w, more = '') =>
-		`<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+		`<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"${more.includes('stroke-linecap') ? '' : ' stroke-linecap="round"'} stroke-linejoin="round" ${more}/>`;
+	let made = 0;
+	/** A name for a clip or a gradient that no other drawing on the page has. */
+	const id = (name) => `${name}${++made}`;
 
 	/** The Athlete page's own colors. */
 	const KIT = {
@@ -73,7 +91,9 @@ globalThis.D = (() => {
 	const CRANK = [41, 7];
 	const R = 33.5;
 
+	/** A shoe on the ankle, turned by `pitch` degrees. */
 	const shoe = (ankle, pitch, c, dark) => {
+		/** A point of the shoe, turned along with it. */
 		const f = (x, y) => add(ankle, turn([x, y], pitch));
 		const upper = [
 			[-5, 1],
@@ -129,7 +149,7 @@ globalThis.D = (() => {
 				`M${at(add(sockTop, mul(unit(side(sub(ankle, knee))), 4.4)))}L${at(add(sockTop, mul(unit(side(sub(ankle, knee))), -4.6)))}`,
 				dark ? c.kitDark : c.kit,
 				1.8,
-				'style="stroke-linecap:butt"'
+				'stroke-linecap="butt"'
 			) +
 			shoe(ankle, pitch, c, dark) +
 			fill(limb(hip, hem, 10.8, 8.4, 1.4, 1), dark ? c.kitDeep : c.kitDark) +
@@ -137,7 +157,7 @@ globalThis.D = (() => {
 				`M${at(add(hem, mul(unit(side(sub(knee, hip))), 8)))}L${at(add(hem, mul(unit(side(sub(knee, hip))), -8)))}`,
 				dark ? c.kitDark : c.kit,
 				2.6,
-				'style="stroke-linecap:butt"'
+				'stroke-linecap="butt"'
 			)
 		);
 	};
@@ -155,7 +175,7 @@ globalThis.D = (() => {
 				`M${at(add(hem, mul(across, 5.7)))}L${at(add(hem, mul(across, -5.7)))}`,
 				dark ? '#cfdedc' : c.white,
 				2.8,
-				'style="stroke-linecap:butt"'
+				'stroke-linecap="butt"'
 			) +
 			(glove
 				? fill(
@@ -167,6 +187,7 @@ globalThis.D = (() => {
 	};
 	/** The head without a face, as on the Athlete page. */
 	const head = (mid, tilt, c, { helmet = true } = {}) => {
+		/** A point of the head, tilted along with it. */
 		const p = (x, y) => at(add(mid, turn([x * 1.08, y * 1.08], tilt)));
 		return (
 			fill(
@@ -203,6 +224,7 @@ globalThis.D = (() => {
 		const u = unit(way);
 		const s = side(u);
 		const l = long(way);
+		/** A point of the body: `t` of the way from hip to neck, `v` beside the spine. */
 		const p = (t, v) => add(add(hip, mul(way, t)), mul(s, v));
 		const back = [
 			p(-0.13, 5.5),
@@ -221,20 +243,22 @@ globalThis.D = (() => {
 			p(-0.08, -6)
 		];
 		const shape = blob([...back, ...front]);
-		const id = `t${n(hip[0])}${n(neck[1])}`.replace(/\W/g, '');
-		return `<clipPath id="${id}"><path d="${shape}"/></clipPath>${fill(shape, c.kit)}<g clip-path="url(#${id})">${line(
+		const name = id('torso');
+		return `<clipPath id="${name}"><path d="${shape}"/></clipPath>${fill(shape, c.kit)}<g clip-path="url(#${name})">${line(
 			`M${at(p(0.86, -10))}Q${at(p(0.5, -7))} ${at(p(0.08, -9))}`,
 			c.kitDark,
 			7,
 			'opacity=".42"'
-		)}${line(`M${at(p(0.2, -14))}L${at(p(0.17, 20))}`, c.white, l * 0.09, 'style="stroke-linecap:butt"')}${line(`M${at(p(0.02, -14))}L${at(p(-0.02, 20))}`, c.kitDark, l * 0.26, 'style="stroke-linecap:butt"')}${line(`M${at(p(1.05, -9))}L${at(p(1.05, 9))}`, c.kitDark, 4.4, 'style="stroke-linecap:butt"')}</g>`;
+		)}${line(`M${at(p(0.2, -14))}L${at(p(0.17, 20))}`, c.white, l * 0.09, 'stroke-linecap="butt"')}${line(`M${at(p(0.02, -14))}L${at(p(-0.02, 20))}`, c.kitDark, l * 0.26, 'stroke-linecap="butt"')}${line(`M${at(p(1.05, -9))}L${at(p(1.05, 9))}`, c.kitDark, 4.4, 'stroke-linecap="butt"')}</g>`;
 	};
 
+	/** The spokes of one wheel. */
 	const spokes = (mid, count) =>
 		Array.from({ length: count }, (_, i) => {
 			const a = (i / count) * Math.PI * 2;
 			return `M${at(mid)}L${at(add(mid, [Math.cos(a) * 30, Math.sin(a) * 30]))}`;
 		}).join('');
+	/** One wheel with its tire, rim and spokes. */
 	const wheel = (mid, c) =>
 		`<circle cx="${mid[0]}" cy="${mid[1]}" r="${R - 1.4}" fill="none" stroke="${c.tire}" stroke-width="2.9"/><circle cx="${mid[0]}" cy="${mid[1]}" r="${R - 4}" fill="none" stroke="${c.rim}" stroke-width="2.2"/>${line(spokes(mid, 20), c.rim, 0.45, 'opacity=".75"')}<circle cx="${mid[0]}" cy="${mid[1]}" r="2.3" fill="${c.tire}"/>`;
 	/** The bike behind the near leg. */
@@ -253,7 +277,7 @@ globalThis.D = (() => {
 				// The bottle in its cage.
 				line('M56.500 -7.600L66 -17.800', c.white, 7) +
 				line('M67.200 -19L69 -21', c.ink, 4.4) +
-				line('M59 -10.400L60.800 -12.200', c.yellow, 7, 'style="stroke-linecap:butt"') +
+				line('M59 -10.400L60.800 -12.200', c.yellow, 7, 'stroke-linecap="butt"') +
 				// Saddle.
 				fill(
 					'M7 -66C12 -67.500 18 -65.500 24 -65.200C30 -65 34 -65.400 36.500 -64C36 -61.800 30 -61.600 24 -61.200C16 -60.800 11 -60.400 8 -62C6.200 -63 5.800 -65.400 7 -66z',
@@ -314,6 +338,7 @@ globalThis.D = (() => {
 	const rider = (pose = 'steady', c = KIT) => {
 		const p = POSES[pose];
 		const b = bike(c, p.crank);
+		/** Where the ankle is when the pedal stands at this angle. */
 		const foot = (angle, pitch) => {
 			const pedal = add(CRANK, turn([17.2, 0], angle));
 			return sub(add(pedal, [0, -2]), turn([12, 12.4], pitch));
@@ -373,6 +398,7 @@ globalThis.D = (() => {
 		bend,
 		fill,
 		line,
+		id,
 		KIT,
 		rider,
 		runner,

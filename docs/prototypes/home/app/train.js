@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The shelf of the ride page: every record lies on a turntable, with its needle at the start. The
-// ring keeps the intervals of the app: longer is longer, wider is harder. The label in the middle is a small round world
-// that tells what kind of ride it is: over the hills, in a room, or outside.
-(() => {
-	if (A.now || A.page !== 'train') return;
+// app keeps drawing the record itself with its intervals; the turntable lies under it, and the label
+// and the arm over it. The label is a small round world that tells what kind of ride it is: over the
+// hills, in a room, or outside.
+globalThis.TRAIN = (() => {
 	const { fill, line, n, dice } = D;
 	const { range, poplars, trees, cloud, circle, box } = P;
 	const { dot, ring } = F;
@@ -14,6 +14,7 @@
 	const hills = (r, high, count, seed, color) => {
 		const roll = dice(seed);
 		const list = range(count, () => high * (0.35 + roll() * 0.65));
+		/** A point at angle `a` and distance `q` from the middle. */
 		const at = (a, q) => `${n(Math.sin(a) * q)} ${n(-Math.cos(a) * q)}`;
 		let d = '';
 		for (let i = 0; i <= 120; i++) {
@@ -24,16 +25,18 @@
 		}
 		return fill(`${d}z`, color);
 	};
+	/** A mountain with a white top. */
 	const peak = (white) =>
 		fill('M-13 1L-3 -20L0 -24L4 -18L13 1z', '#c9705a') +
 		fill('M0 -24L4 -18L13 1H2L-2 -9z', '#a64f52') +
 		fill('M-3 -20L0 -24L4 -18L2 -14L0 -17L-3 -13z', white);
+	/** A cypress of this height. */
 	const cypress = (s) =>
 		fill(F.leaf([0, 1], [-0.4, -s * 0.5], [0, -s], s * 0.15), '#7a5a2c') +
 		fill(F.leaf([-0.4, 0], [-1, -s * 0.5], [-0.2, -s * 0.9], s * 0.07), '#a07a38');
-	/* What the three records tell: hard over the hills, inside, outside. */
-	const WORLD = [
-		(r, edge, s) =>
+	/** The label of each kind of ride, around a play button of radius r and up to `edge`. */
+	const WORLD = {
+		hills: (r, edge, s) =>
 			dot([0, 0], edge, '#ffd08a') +
 			stand(-52, r + 19 * s, 1, dot([0, 0], 6.4 * s, '#fff3d0')) +
 			[-116, -84, 58, 92, 128, 168, 208]
@@ -56,7 +59,7 @@
 				0.168 * s,
 				`<g transform="translate(-49.5 -34)">${F.rider('climb', 'man', { water: 0.6 })}</g>`
 			),
-		(r, edge, s) =>
+		room: (r, edge, s) =>
 			dot([0, 0], edge, '#cfe6e2') +
 			// Boards on the wall, then the floor.
 			line(
@@ -138,7 +141,7 @@
 				0.168 * s,
 				`<g transform="translate(-49.5 -34)">${F.rider('steady', 'man', { water: 0.6, indoor: true })}</g>`
 			),
-		(r, edge, s) =>
+		outside: (r, edge, s) =>
 			dot([0, 0], edge, '#a9dcf2') +
 			stand(-64, r + 19 * s, 1, dot([0, 0], 6 * s, '#fff7d6')) +
 			[
@@ -172,106 +175,78 @@
 				0.168 * s,
 				`<g transform="translate(-49.5 -34)">${F.rider('steady', 'man', { water: 0.6 })}</g>`
 			)
-	];
-	/* The first record is today's workout, as the app draws it: minutes, color of the zone, power. */
-	const [soft, blue, green] = ['#98a2b9', '#5fa8ee', '#5fcf94'];
-	const WORKOUT = [
-		...range(15, (i) => [i, i + 1, i < 3 ? soft : blue, 0.4 + 0.0118 * i]),
-		[15, 35, green, 0.7],
-		[35, 40, blue, 0.42],
-		[40, 60, green, 0.7],
-		[60, 65, blue, 0.44],
-		...range(10, (i) => [65 + i, 66 + i, soft, 0.433 - 0.0073 * i])
-	];
-	const strip = ([from, to, color, power], inner, deep) => {
-		const [a, b] = [(from / 75) * 6.28319 - 1.5708, (to / 75) * 6.28319 - 1.5708 - 0.014];
-		const q = inner + deep * power;
-		const at = (angle, far) => `${n(Math.cos(angle) * far)} ${n(Math.sin(angle) * far)}`;
-		const wide = b - a > Math.PI ? 1 : 0;
-		return (
-			fill(
-				`M${at(a, inner)}L${at(a, q)}A${n(q)} ${n(q)} 0 ${wide} 1 ${at(b, q)}L${at(b, inner)}A${n(inner)} ${n(inner)} 0 ${wide} 0 ${at(a, inner)}z`,
-				color
-			) +
-			line(
-				`M${at(a + 0.012, q - 1.6)}A${n(q - 1.6)} ${n(q - 1.6)} 0 ${wide} 1 ${at(b - 0.012, q - 1.6)}`,
-				'#ffffff',
-				1.4,
-				'opacity=".4"'
-			) +
-			line(
-				`M${at(a + 0.012, inner + 1.4)}A${n(inner + 1.4)} ${n(inner + 1.4)} 0 ${wide} 1 ${at(b - 0.012, inner + 1.4)}`,
-				'#1b0b22',
-				1.6,
-				'opacity=".22"'
-			)
-		);
 	};
-	const discs = A.all('.disc-wrap').map((wrap) => ({ wrap, image: A.one('img', wrap) }));
-	discs.forEach(({ wrap, image }, at) => {
-		const [w, h] = [parseFloat(image.style.width), parseFloat(image.style.height)];
-		/* The sizes of record.ts. */
+	/** Where the record lies in a box of w by h pixels, with the sizes of the app's record.ts. */
+	const measure = (w, h) => {
 		const r = Math.min(w, h) / 2 - 16;
-		const hub = r * 0.6 - 6;
 		const [cx, cy] = [w / 2, h / 2 + 6];
-		const [top, low] = [cy - r - 44, cy + r + 30];
-		const layer = (art, z) =>
-			`<svg class="new" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="position:absolute;left:0;top:0;width:${w}px;height:${h}px;z-index:${z};overflow:visible;pointer-events:none">${art}</svg>`;
-		const [deck, deckDefs] = L.shadeDown([
-			[0, '#4a2a5a'],
-			[0.5, '#3f234d'],
-			[1, '#341b41']
-		]);
-		const [metal, metalDefs] = L.shadeDown([
+		return { r, hub: r * 0.6 - 6, cx, cy, top: cy - r - 44, low: cy + r + 30 };
+	};
+	/** Polished metal, for the plate and the arm. */
+	const chrome = () =>
+		L.shadeDown([
 			[0, '#cbb9d6'],
 			[0.45, '#8f7a9f'],
 			[0.55, '#b7a3c4'],
 			[1, '#6b557b']
 		]);
+	/** The turntable under the record. */
+	const deck = (w, h) => {
+		const { r, cx, cy, top, low } = measure(w, h);
+		const [wood, woodDefs] = L.shadeDown([
+			[0, '#4a2a5a'],
+			[0.5, '#3f234d'],
+			[1, '#341b41']
+		]);
+		const [metal, metalDefs] = chrome();
+		/** A slot, a button or a slider on the deck. */
 		const slot = (x, y, wide, high, color) =>
 			`<rect x="${n(x)}" y="${n(y)}" width="${n(wide)}" height="${n(high)}" rx="${n(Math.min(wide, high) / 2)}" fill="${color}"/>`;
-		wrap.insertAdjacentHTML(
-			'afterbegin',
-			layer(
-				deckDefs +
-					metalDefs +
-					`<rect x="2" y="${n(top + 12)}" width="${n(w - 4)}" height="${n(low - top + 2)}" rx="26" fill="#170a1e" opacity=".55"/>` +
-					`<rect x="0" y="${n(top + 7)}" width="${w}" height="${n(low - top)}" rx="26" fill="#25112f"/>` +
-					`<rect x="0" y="${n(top)}" width="${w}" height="${n(low - top)}" rx="26" fill="url(#${deck})"/>` +
-					`<rect x="1.2" y="${n(top + 1.2)}" width="${n(w - 2.4)}" height="${n(low - top - 2.4)}" rx="25" fill="none" stroke="#7a5590" stroke-width="1.2" opacity=".55"/>` +
-					// Start and speed on the left, the slider on the right, a lamp that is on.
-					dot([26, low - 27], 13, '#25112f') +
-					dot([26, low - 28], 11.4, `url(#${metal})`) +
-					dot([26, low - 28], 7.6, '#8f7a9f') +
-					line(`M26 ${n(low - 34)}v5`, '#fff4ff', 1.8) +
-					slot(48, low - 18, 15, 7, '#25112f') +
-					slot(48, low - 18.6, 8, 7, '#cbb9d6') +
-					dot([72, low - 14.6], 2.2, '#7df0a8') +
-					dot([72, low - 14.6], 4.6, '#7df0a8', 'opacity=".25"') +
-					slot(w - 27, low - 78, 8, 58, '#25112f') +
-					line(range(7, (i) => `M${n(w - 34)} ${n(low - 72 + i * 7.6)}h4`).join(''), '#7a5590', 1) +
-					slot(w - 33, low - 54, 20, 10, '#cbb9d6') +
-					line(`M${n(w - 29)} ${n(low - 49)}h12`, '#6b557b', 1.2) +
-					// The middle for small records.
-					dot([24, top + 26], 10, '#25112f') +
-					dot([24, top + 25], 8.6, `url(#${metal})`) +
-					dot([24, top + 25], 2.4, '#25112f') +
-					// The plate, with its dots.
-					dot([cx, cy + 5], r + 8.5, '#1a0b22', 'opacity=".5"') +
-					dot([cx, cy], r + 8, `url(#${metal})`) +
-					dot([cx, cy], r + 5.4, '#4a3558') +
-					fill(
-						range(96, (i) => {
-							const a = (i / 96) * 6.2832;
-							return circle(cx + Math.cos(a) * (r + 3.4), cy + Math.sin(a) * (r + 3.4), 0.95);
-						}).join(''),
-						'#d9c8e4',
-						'opacity=".75"'
-					),
-				0
+		return (
+			woodDefs +
+			metalDefs +
+			`<rect x="2" y="${n(top + 12)}" width="${n(w - 4)}" height="${n(low - top + 2)}" rx="26" fill="#170a1e" opacity=".55"/>` +
+			`<rect x="0" y="${n(top + 7)}" width="${w}" height="${n(low - top)}" rx="26" fill="#25112f"/>` +
+			`<rect x="0" y="${n(top)}" width="${w}" height="${n(low - top)}" rx="26" fill="url(#${wood})"/>` +
+			`<rect x="1.2" y="${n(top + 1.2)}" width="${n(w - 2.4)}" height="${n(low - top - 2.4)}" rx="25" fill="none" stroke="#7a5590" stroke-width="1.2" opacity=".55"/>` +
+			// Start and speed on the left, the slider on the right, a lamp that is on.
+			dot([26, low - 27], 13, '#25112f') +
+			dot([26, low - 28], 11.4, `url(#${metal})`) +
+			dot([26, low - 28], 7.6, '#8f7a9f') +
+			line(`M26 ${n(low - 34)}v5`, '#fff4ff', 1.8) +
+			slot(48, low - 18, 15, 7, '#25112f') +
+			slot(48, low - 18.6, 8, 7, '#cbb9d6') +
+			dot([72, low - 14.6], 2.2, '#7df0a8') +
+			dot([72, low - 14.6], 4.6, '#7df0a8', 'opacity=".25"') +
+			slot(w - 27, low - 78, 8, 58, '#25112f') +
+			line(range(7, (i) => `M${n(w - 34)} ${n(low - 72 + i * 7.6)}h4`).join(''), '#7a5590', 1) +
+			slot(w - 33, low - 54, 20, 10, '#cbb9d6') +
+			line(`M${n(w - 29)} ${n(low - 49)}h12`, '#6b557b', 1.2) +
+			// The middle for small records.
+			dot([24, top + 26], 10, '#25112f') +
+			dot([24, top + 25], 8.6, `url(#${metal})`) +
+			dot([24, top + 25], 2.4, '#25112f') +
+			// The plate, with its dots.
+			dot([cx, cy + 5], r + 8.5, '#1a0b22', 'opacity=".5"') +
+			dot([cx, cy], r + 8, `url(#${metal})`) +
+			dot([cx, cy], r + 5.4, '#4a3558') +
+			fill(
+				range(96, (i) => {
+					const a = (i / 96) * 6.2832;
+					return circle(cx + Math.cos(a) * (r + 3.4), cy + Math.sin(a) * (r + 3.4), 0.95);
+				}).join(''),
+				'#d9c8e4',
+				'opacity=".75"'
 			)
 		);
-		image.style.display = 'none';
+	};
+	/**
+	 * What lies on the record: light, the label with its `world` (hills, room or outside) around the
+	 * play button of radius `button`, and the arm with its needle on the first second of the ride.
+	 */
+	const arm = ({ w, h, world: kind, button }) => {
+		const { r, hub, cx, cy, top } = measure(w, h);
+		const [metal, metalDefs] = chrome();
 		/** Light on the vinyl: two soft wedges, as on a real record. */
 		const shine = (deg) =>
 			[26, 19, 12, 6]
@@ -284,67 +259,69 @@
 					);
 				})
 				.join('');
-		const button = (A.phone ? 104 : 132) * 0.5 * (A.phone ? 0.8 : 0.66);
 		const world = button + 5;
-		const clip = L.id('label');
+		const clip = D.id('label');
 		const [px, py] = [w - 34, top + 28];
 		const [hx, hy] = [cx + 7, cy - r + 9];
-		wrap.insertAdjacentHTML(
-			'beforeend',
-			layer(
-				`<g transform="translate(${n(cx)} ${n(cy)})">` +
-					dot([0, 0], r, '#1b0b22') +
-					range(15, (i) =>
-						ring(
-							[0, 0],
-							hub + 10 + i * 4,
-							i % 4 ? 0.6 : 1.2,
-							'#ffffff',
-							`opacity="${i % 4 ? 0.05 : 0.07}"`
-						)
-					).join('') +
-					shine(-52) +
-					shine(128) +
-					(at ? '' : WORKOUT.map((piece) => strip(piece, r * 0.6, r - 6 - r * 0.6)).join('')) +
-					ring([0, 0], r - 1, 1.6, '#ffffff', 'opacity=".16"') +
-					ring([0, 0], r - 4.6, 1, '#000000', 'opacity=".35"') +
-					// The label.
-					`<clipPath id="${clip}"><circle r="${n(hub - 1)}"/></clipPath>` +
-					dot([0, 0], hub, '#fff6e8') +
-					`<g clip-path="url(#${clip})">${WORLD[at % 3](world, hub - 2.6, (hub - world) / 34)}</g>` +
-					ring([0, 0], hub - 1.3, 2.6, '#fff6e8') +
-					ring([0, 0], hub, 0.8, '#1b0b22', 'opacity=".5"') +
-					`</g>` +
-					// The arm: from its foot in the corner to the start of the ride at the top.
-					line(
-						`M${n(px + 1)} ${n(py + 4)}C${n(px - 34)} ${n(py + 2)} ${n(hx + 62)} ${n(hy - 6)} ${n(hx + 10)} ${n(hy + 3)}`,
-						'#170a1e',
-						5,
-						'opacity=".4"'
-					) +
-					dot([px, py + 2], 20, '#25112f', 'opacity=".8"') +
-					dot([px, py], 19, `url(#${metal})`) +
-					dot([px, py], 14.5, '#5a4069') +
-					ring([px, py], 14.5, 1, '#cbb9d6', 'opacity=".5"') +
-					line(`M${n(px + 6)} ${n(py)}L${n(px + 22)} ${n(py + 1.5)}`, '#e9dcf0', 4) +
-					`<rect x="${n(px + 15)}" y="${n(py - 6.5)}" width="13" height="14" rx="3" fill="#cbb9d6"/><rect x="${n(px + 22)}" y="${n(py - 6.5)}" width="6" height="14" rx="3" fill="#8f7a9f"/>` +
-					line(
-						`M${n(px + 4)} ${n(py)}C${n(px - 34)} ${n(py - 3)} ${n(hx + 62)} ${n(hy - 12)} ${n(hx + 12)} ${n(hy - 3)}`,
-						'#8f7a9f',
-						4.6
-					) +
-					line(
-						`M${n(px + 4)} ${n(py - 0.8)}C${n(px - 34)} ${n(py - 3.8)} ${n(hx + 62)} ${n(hy - 12.8)} ${n(hx + 12)} ${n(hy - 3.8)}`,
-						'#f3eaf7',
-						2.4
-					) +
-					dot([px, py], 7, '#e9dcf0') +
-					dot([px, py], 3, '#6b557b') +
-					// Its head, with the needle on the first second of the ride.
-					`<g transform="translate(${n(hx)} ${n(hy)}) rotate(-9)">${fill('M16 -8L-8 -7C-10 -7 -11 -6 -11 -4V4C-11 6 -10 7 -8 7L16 5z', '#f3eaf7')}${fill('M16 0L-11 .500V4C-11 6 -10 7 -8 7L16 5z', '#b7a3c4')}${fill('M-8 7L-7 12L-3 7z', '#f0533f')}${line('M2 -5V4M7 -5V4', '#8f7a9f', 1)}${dot([-6, 0], 1.5, '#6b557b')}</g>`,
-				2
-			)
+		return (
+			metalDefs +
+			`<g transform="translate(${n(cx)} ${n(cy)})">` +
+			shine(-52) +
+			shine(128) +
+			ring([0, 0], r - 1, 1.6, '#ffffff', 'opacity=".16"') +
+			// The label.
+			`<clipPath id="${clip}"><circle r="${n(hub - 1)}"/></clipPath>` +
+			dot([0, 0], hub, '#fff6e8') +
+			`<g clip-path="url(#${clip})">${WORLD[kind](world, hub - 2.6, (hub - world) / 34)}</g>` +
+			ring([0, 0], hub - 1.3, 2.6, '#fff6e8') +
+			ring([0, 0], hub, 0.8, '#1b0b22', 'opacity=".5"') +
+			`</g>` +
+			// The arm: from its foot in the corner to the start of the ride at the top.
+			line(
+				`M${n(px + 1)} ${n(py + 4)}C${n(px - 34)} ${n(py + 2)} ${n(hx + 62)} ${n(hy - 6)} ${n(hx + 10)} ${n(hy + 3)}`,
+				'#170a1e',
+				5,
+				'opacity=".4"'
+			) +
+			dot([px, py + 2], 20, '#25112f', 'opacity=".8"') +
+			dot([px, py], 19, `url(#${metal})`) +
+			dot([px, py], 14.5, '#5a4069') +
+			ring([px, py], 14.5, 1, '#cbb9d6', 'opacity=".5"') +
+			line(`M${n(px + 6)} ${n(py)}L${n(px + 22)} ${n(py + 1.5)}`, '#e9dcf0', 4) +
+			`<rect x="${n(px + 15)}" y="${n(py - 6.5)}" width="13" height="14" rx="3" fill="#cbb9d6"/><rect x="${n(px + 22)}" y="${n(py - 6.5)}" width="6" height="14" rx="3" fill="#8f7a9f"/>` +
+			line(
+				`M${n(px + 4)} ${n(py)}C${n(px - 34)} ${n(py - 3)} ${n(hx + 62)} ${n(hy - 12)} ${n(hx + 12)} ${n(hy - 3)}`,
+				'#8f7a9f',
+				4.6
+			) +
+			line(
+				`M${n(px + 4)} ${n(py - 0.8)}C${n(px - 34)} ${n(py - 3.8)} ${n(hx + 62)} ${n(hy - 12.8)} ${n(hx + 12)} ${n(hy - 3.8)}`,
+				'#f3eaf7',
+				2.4
+			) +
+			dot([px, py], 7, '#e9dcf0') +
+			dot([px, py], 3, '#6b557b') +
+			// Its head, with the needle on the first second of the ride.
+			`<g transform="translate(${n(hx)} ${n(hy)}) rotate(-9)">${fill('M16 -8L-8 -7C-10 -7 -11 -6 -11 -4V4C-11 6 -10 7 -8 7L16 5z', '#f3eaf7')}${fill('M16 0L-11 .500V4C-11 6 -10 7 -8 7L16 5z', '#b7a3c4')}${fill('M-8 7L-7 12L-3 7z', '#f0533f')}${line('M2 -5V4M7 -5V4', '#8f7a9f', 1)}${dot([-6, 0], 1.5, '#6b557b')}</g>`
 		);
+	};
+	return { deck, arm };
+})();
+
+/* ==== Only for the copied pages: reads the old drawing and puts the new one in its place. ==== */
+(() => {
+	if (A.now || A.page !== 'train') return;
+	/* How far the round button reaches: it is drawn smaller than it can be pressed. */
+	const button = A.phone ? 104 * 0.5 * 0.8 : 132 * 0.5 * 0.66;
+	A.all('.disc-wrap').forEach((wrap, i) => {
+		const image = A.one('img', wrap);
+		const [w, h] = [parseFloat(image.style.width), parseFloat(image.style.height)];
+		const layer = (art, z) =>
+			`<svg class="new" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="position:absolute;left:0;top:0;width:${w}px;height:${h}px;z-index:${z};overflow:visible;pointer-events:none">${art}</svg>`;
+		image.style.zIndex = 1;
+		wrap.insertAdjacentHTML('afterbegin', layer(TRAIN.deck(w, h), 0));
+		const world = ['hills', 'room', 'outside'][i % 3];
+		wrap.insertAdjacentHTML('beforeend', layer(TRAIN.arm({ w, h, world, button }), 2));
 	});
 	A.css(`.album .hit{scale:${A.phone ? 0.8 : 0.66};z-index:3}`);
 })();

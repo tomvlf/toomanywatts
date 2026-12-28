@@ -50,44 +50,6 @@ globalThis.A = (() => {
 		}
 		return list;
 	};
-	/** The height of a line of points at x. */
-	const heightOf = (list) => (x) => {
-		const i = list.findIndex(([px]) => px >= x);
-		if (i <= 0) return list[i < 0 ? list.length - 1 : 0][1];
-		const [[x0, y0], [x1, y1]] = [list[i - 1], list[i]];
-		return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0 || 1);
-	};
-	/**
-	 * The view that figures.js and places.js draw in: a rider of `k` pixels per centimetre whose
-	 * back wheel starts at `left` and stands on `low`; `top` is where the words above it end.
-	 */
-	const view = (w, h, { k, left, low, top, peak = top + 8, slope = 0, foot = -30, ...rest }) => ({
-		move: `translate(${D.n(left + 33.5 * k)} ${D.n(low - 34 * k)}) scale(${Math.round(k * 1000) / 1000})`,
-		tilt: slope ? `rotate(${-slope} 49.500 34)` : '',
-		v: {
-			x0: -33.5 - left / k,
-			x1: -33.5 + (w - left) / k,
-			y0: 34 - low / k,
-			y1: 34 + (h - low) / k,
-			clear: 34 - (low - top) / k,
-			foot,
-			peak: 34 - (low - peak) / k,
-			rise: (x) => -(x - 49.5) * Math.tan((slope * Math.PI) / 180),
-			who: 'man',
-			water: 0.6,
-			dark: false,
-			...rest
-		}
-	});
-	/** Puts a bike of `k` pixels per centimetre with both wheels on the line y(x), around x. */
-	const ride = (y, x, k) => {
-		const from = x - 49.5 * k;
-		let to = x + 49.5 * k;
-		for (let i = 0; i < 8; i++)
-			to = from + Math.sqrt(Math.max(1, (99 * k) ** 2 - (y(to) - y(from)) ** 2));
-		const angle = (Math.atan2(y(to) - y(from), to - from) * 180) / Math.PI;
-		return `translate(${D.n(from)} ${D.n(y(from))}) rotate(${D.n(angle)}) scale(${Math.round(k * 1000) / 1000}) translate(0 -34)`;
-	};
 	return {
 		page,
 		size,
@@ -98,10 +60,7 @@ globalThis.A = (() => {
 		box,
 		replace,
 		css,
-		points,
-		heightOf,
-		view,
-		ride
+		points
 	};
 })();
 

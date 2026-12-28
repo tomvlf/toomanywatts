@@ -2,13 +2,13 @@
 // The Library: how hard is a landscape, how long is how far you are along its road. The same four
 // places as on Home, in full above and small on the buttons. The road keeps the shape that the app
 // gives it, so the slider still runs along it.
-(() => {
-	if (A.now || !/^library/.test(A.page)) return;
+globalThis.LIBRARY = (() => {
 	const { fill, line, n, dice } = D;
 	const { range, cloud, birds, pines, poplars, group, grass, circle, poly, clamp } = P;
 
 	/** The road itself: a light top, a shaded lower edge and a bright line along the far side. */
 	const track = ({ y, w, s }, c) => {
+		/** A stripe along the road, from `a` to `b` below its far edge. */
 		const strip = (a, b) =>
 			`${L.along((x) => y(x) + a * s, -10, w + 10, 3)}${range(Math.ceil((w + 20) / 3) + 1, (i) => {
 				const x = w + 10 - i * 3;
@@ -47,6 +47,7 @@
 			)
 		);
 	};
+	/** The land under a line, over the whole width. */
 	const sheet = (y, { w, h }, color) => fill(L.under(y, -10, w + 10, h + 10), color);
 
 	/* ---- easy: the towpath beside the canal ---- */
@@ -182,7 +183,7 @@
 					) +
 					group(w * 0.905, g + 27 * s, 0.72 * s, P.cow()) +
 					group(w * 0.71, g + 24 * s, 0.56 * s, P.cow('#8a5a3c'))) +
-			floor(f, 'var(--poster-century-ground-3)', 5)
+			floor(f, f.floor, 5)
 		);
 	};
 
@@ -236,6 +237,7 @@
 			(x) => foot - 98 * s - (x / w) * 26 * s + a(x),
 			(x) => foot - 78 * s - (x / w) * 18 * s + b(x)
 		];
+		/** A row of pines on a line: `gap` between them, `low` to `high` tall, up to `deep` below it. */
 		const wood = (line0, gap, low, high, deep, dark, light, free = () => true) => {
 			const list = [];
 			for (let x = -8 * s; x < w + 10 * s; x += gap * s * (0.75 + roll() * 0.5)) {
@@ -249,6 +251,7 @@
 				light
 			);
 		};
+		/** Mist over the land under a line. */
 		const mist = (yy, share) =>
 			fill(
 				L.under((x) => yy(x), -10, w + 10, foot, 8),
@@ -342,7 +345,7 @@
 						'#17402a',
 						'#24583a'
 					)) +
-			floor(f, 'var(--poster-trail-ground-3)', 8)
+			floor(f, f.floor, 8)
 		);
 	};
 
@@ -358,6 +361,7 @@
 			[6 * s, 52 * s],
 			[3 * s, 21 * s]
 		]);
+		/** The rock below the road. */
 		const lower = (x) => y(x) + (26 + (1 - x / w) * -10) * s + mid(x) * 0.6;
 		const top = w * 0.888;
 		// On a tall screen the mountains are higher too.
@@ -488,7 +492,7 @@
 						'#fff0d0',
 						1.3 * s
 					)) +
-			floor(f, 'var(--poster-fondo-ground-3)', 4)
+			floor(f, f.floor, 4)
 		);
 	};
 	/** Short marks over a slope. */
@@ -637,13 +641,36 @@
 						'#ffe9d0',
 						1.4 * s
 					)) +
-			floor(f, 'var(--poster-wall-ground-3, var(--poster-fitness-ground-3))', 6)
+			floor(f, f.floor, 6)
 		);
 	};
 
 	const ART = { easy, medium, hard, 'all-out': allOut };
 	const POSE = { easy: 'easy', medium: 'steady', hard: 'climb', 'all-out': 'sprint' };
+	/** The color of the rider's shadow on each road. */
 	const DARK = { easy: '#174a3a', medium: '#173a22', hard: '#3a1228', 'all-out': '#2c0606' };
+	/** How far the rider's middle lies from the handle on the road, so that the wheels stand well. */
+	const ASIDE = { easy: 0, medium: -7, hard: 7, 'all-out': 5 };
+	/**
+	 * The land of one effort. `f` holds: w and h in pixels, y(x) the height of the road at x, `foot`
+	 * where the dark ground starts, `floor` the color of that ground, `s` the size of things (1 on a
+	 * phone, 1.46 on a computer, 0.42 on a button) and `small` for a button.
+	 */
+	const scene = (kind, f) => ART[kind](f);
+	/** The rider for one effort, in centimetres; place it with `stand`. */
+	const rider = (kind, who = 'man') =>
+		`<g color="${DARK[kind]}">${F.shadow(POSE[kind])}${F.rider(POSE[kind], who, { water: 0.6 })}</g>`;
+	/** Where the rider stands when the handle is at x: its middle, and the transform of its drawing. */
+	const stand = (kind, { w, y, s }, x) => {
+		const at = clamp(x + ASIDE[kind] * s, 0, w);
+		return { x: at, move: L.ride((p) => y(p) + 1.5 * s, at, w > 420 ? 0.82 : 0.52) };
+	};
+	return { scene, rider, stand };
+})();
+
+/* ==== Only for the copied pages: reads the old drawing and puts the new one in its place. ==== */
+(() => {
+	if (A.now || !/^library/.test(A.page)) return;
 	/** The road and the ground of an old drawing. */
 	const read = (svg) => {
 		const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
@@ -653,53 +680,34 @@
 		return {
 			w,
 			h,
-			y: A.heightOf(A.points(road.getAttribute('d'))),
+			y: L.heightOf(A.points(road.getAttribute('d'))),
 			foot: Number(ground.getAttribute('d').match(/^M-9 ([\d.]+)h/)[1]),
 			floor: ground.getAttribute('fill')
 		};
 	};
-
 	const kind = A.page.slice(8);
 	const old = A.one('svg.scene');
-	const big = read(old);
-	const s = big.w > 420 ? 1.46 : 1;
+	const big = { ...read(old), s: 1 };
+	if (big.w > 420) big.s = 1.46;
 	const handle = A.one('.ask > .rider');
 	const x = Number(handle.style.transform.match(/translate\(([\d.]+)px/)[1]);
-	// The app moves the handle off the road by half its height; the rider stands on the road itself.
-	const at = clamp(
-		{ easy: x, medium: x - 7 * s, hard: x + 7 * s, 'all-out': x + 5 * s }[kind],
-		0,
-		big.w
-	);
-	const k = big.w > 420 ? 0.82 : 0.52;
+	const { x: at, move } = LIBRARY.stand(kind, big, x);
 	A.replace(
 		old,
 		big.w,
 		big.h,
-		ART[kind]({ ...big, s }).replaceAll(
-			'var(--poster-wall-ground-3, var(--poster-fitness-ground-3))',
-			big.floor
-		) +
-			`<g transform="${A.ride((p) => big.y(p) + 1.5 * s, at, k)}" style="color:${DARK[kind]}">${F.shadow(POSE[kind])}${F.rider(POSE[kind], 'man', { water: 0.6 })}</g>`
+		`${LIBRARY.scene(kind, big)}<g transform="${move}">${LIBRARY.rider(kind)}</g>`
 	);
 	// The handle: small, under the wheels.
 	A.css(
 		`.ask > .rider{top:-13px!important;left:-27px!important;width:54px!important;height:26px!important;gap:12px!important;box-shadow:0 0 0 3px var(--scene-foot)!important}.ask > .rider > svg:nth-child(2){display:none}`
 	);
-	handle.style.transform = `translate(${at}px, ${big.y(at) + 24 * s}px)`;
+	handle.style.transform = `translate(${at}px, ${big.y(at) + 24 * big.s}px)`;
 	const tiles = A.all('.feel button svg');
-	for (const [i, id] of Object.keys(ART).entries()) {
-		const tile = tiles[i];
-		const small = read(tile);
-		A.replace(
-			tile,
-			small.w,
-			small.h,
-			ART[id]({ ...small, s: 0.42, small: true }).replaceAll(
-				'var(--poster-wall-ground-3, var(--poster-fitness-ground-3))',
-				small.floor
-			),
-			{ slice: 'xMidYMax slice' }
-		);
+	for (const [i, id] of ['easy', 'medium', 'hard', 'all-out'].entries()) {
+		const small = read(tiles[i]);
+		A.replace(tiles[i], small.w, small.h, LIBRARY.scene(id, { ...small, s: 0.42, small: true }), {
+			slice: 'xMidYMax slice'
+		});
 	}
 })();

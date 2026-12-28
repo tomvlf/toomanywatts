@@ -3,18 +3,23 @@
 // figures.js, so the land and the rider share one scale. The highest hills are the workout itself:
 // as wide as it is long, as high as it is hard. Load after figures.js.
 globalThis.P = (() => {
-	const { fill, line, n, at, dice } = D;
+	const { fill, line, n, at, dice, id } = D;
 	const { leaf, inside, dot, ring } = F;
+	/** Keeps a number between a and b. */
 	const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+	/** A list made by calling `fn` for 0, 1, 2 and so on. */
 	const range = (count, fn) => Array.from({ length: count }, (_, i) => fn(i));
 
 	/* ---- small things ---- */
 	const circle = (x, y, r) =>
 		`M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0z`;
+	/** A rectangle as a path. */
 	const box = (x, y, w, h) => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}z`;
+	/** A shape with straight sides through a list of points. */
 	const poly = (points) => `M${points.map(at).join('L')}z`;
 	/** A flat-bottomed cloud. */
 	const cloud = (x, y, s, color = '#fff', shade = '') => {
+		/** A size of the cloud, scaled along. */
 		const u = (v) => n(v * s);
 		const d = `M${n(x)} ${n(y)}a${u(6)} ${u(6)} 0 0 1 ${u(3)} ${u(-11)}a${u(11)} ${u(11)} 0 0 1 ${u(20)} ${u(-5)}a${u(9)} ${u(9)} 0 0 1 ${u(15)} ${u(6)}a${u(5.4)} ${u(5.4)} 0 0 1 ${u(4)} ${u(10)}z`;
 		return (
@@ -61,6 +66,7 @@ globalThis.P = (() => {
 		);
 	/** Slim poplars, bent by the wind; each [x, y, height]. */
 	const poplars = (list, dark, light, trunk = dark, lean = 0.06) => {
+		/** The crown of one tree, from a share `a` to a share `b` of its height. */
 		const crown = (x, y, h, a, b) => {
 			const t = x + h * lean;
 			return `M${n(x)} ${n(y - h * 0.14)}C${n(x - h * a)} ${n(y - h * 0.24)} ${n(t - h * a * 0.9)} ${n(y - h * 0.8)} ${n(t)} ${n(y - h)}C${n(t + h * b * 0.9)} ${n(y - h * 0.8)} ${n(x + h * b)} ${n(y - h * 0.24)} ${n(x)} ${n(y - h * 0.14)}z`;
@@ -82,6 +88,7 @@ globalThis.P = (() => {
 	};
 	/** Pines in four tiers; each [x, y, height]. */
 	const pines = (list, dark, light) => {
+		/** One side of a pine, as four tiers. */
 		const tiers = (x, y, h, side) =>
 			range(4, (i) => {
 				const [top, low, w] = [
@@ -145,7 +152,9 @@ globalThis.P = (() => {
 	 */
 	const stage = (v, steps, { sharp = false, seed = 3, rough = 1 } = {}) => {
 		const total = steps.reduce((sum, [m]) => sum + m, 0);
+		/** Where a minute of the workout lies, from left to right. */
 		const X = (min) => v.x0 + (min / total) * (v.x1 - v.x0);
+		/** How high an effort is, from 0 to 1, for a share of FTP. */
 		const share = (p) =>
 			p < 0.75 ? clamp((p - 0.38) / 0.54, 0.05, 1) ** 1.25 : Math.min(1, 0.95 + (p - 0.82) * 0.4);
 		const parts = [];
@@ -160,12 +169,16 @@ globalThis.P = (() => {
 			roll() * 6,
 			(rough * 2.4) / (i + 1)
 		]);
+		/** Small bumps, so that no hill is perfectly smooth. */
 		const noise = (x) => bumps.reduce((s, [f, off, amp]) => s + Math.sin(x * f + off) * amp, 0);
+		/** How high the workout is at x, with soft slopes between its parts. */
 		const height = (x) => {
 			let i = parts.findIndex((p) => x < p.b);
 			if (i < 0) i = parts.length - 1;
 			const now = parts[i];
+			/** How wide the slope beside a part is. */
 			const wide = (p) => Math.min((p.b - p.a) * (sharp ? 0.3 : 0.5), 34);
+			/** Starts and ends softly; t runs from 0 to 1. */
 			const ease = (t) => t * t * (3 - 2 * t);
 			const next = parts[i + 1];
 			const last = parts[i - 1];
@@ -179,6 +192,7 @@ globalThis.P = (() => {
 			}
 			return now.high;
 		};
+		/** The line of the hills at x, from the top. */
 		const y = (x) => v.foot - height(clamp(x, v.x0, v.x1)) * (v.foot - v.peak) + noise(x);
 		const xs = [];
 		for (let x = v.x0 - 8; x <= v.x1 + 8; x += sharp ? 2.6 + roll() * 4.4 : 3.4) xs.push(x);
@@ -225,9 +239,11 @@ globalThis.P = (() => {
 			d += `L${n(x)} ${n(y - amp * (roll() * 1.4 - 0.2))}`;
 		return fill(`${d}V${v.foot + 60}z`, color);
 	};
-	const sky = (v, day, noon, id) => {
+	/** The sky of a place, by day or by night. */
+	const sky = (v, day, noon) => {
 		const [top, low] = v.dark ? ['#2b3a86', '#a597dd'] : [day, noon];
-		return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient><rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(v.x1 - v.x0 + 120)}" height="${n(v.foot - v.y0 + 8)}" fill="url(#${id})"/>`;
+		const name = id('sky');
+		return `<linearGradient id="${name}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient><rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(v.x1 - v.x0 + 120)}" height="${n(v.foot - v.y0 + 8)}" fill="url(#${name})"/>`;
 	};
 	/** A cloud of a place; `v.calm` keeps the left half, with the words, empty. */
 	const drift = (v, x, y, s, color, shade) =>
@@ -240,13 +256,16 @@ globalThis.P = (() => {
 			`M${n(v.x0 - 60)} ${n(y + v.rise(v.x0 - 60))}L${n(v.x1 + 60)} ${n(y + v.rise(v.x1 + 60))}V${n(v.y1 + 60)}H${n(v.x0 - 60)}z`,
 			color
 		);
+	/** The height of the road at x, with `y` added. */
 	const on = (v, x, y = 0) => y + v.rise(x);
+	/** Things along the whole width: `fn` gets the place and a dice for each. */
 	const spread = (v, step, seed, fn) => {
 		const roll = dice(seed);
 		const list = [];
 		for (let x = v.x0 - 10; x < v.x1 + 10; x += step * (0.6 + roll() * 0.8)) list.push(fn(x, roll));
 		return list;
 	};
+	/** A drawing moved to x, y and scaled by s. */
 	const group = (x, y, s, inner, more = '') =>
 		`<g transform="translate(${n(x)} ${n(y)}) scale(${s}) ${more}">${inner}</g>`;
 
@@ -263,6 +282,7 @@ globalThis.P = (() => {
 
 	/** A Flemish post mill; the sails stand still at `turn` degrees. */
 	const mill = (wood, dark, sail, turn = 18) => {
+		/** One sail of the mill, turned by some degrees. */
 		const arm = (deg) =>
 			`<g transform="translate(0 -37) rotate(${deg})">${line('M0 0V-30', dark, 1.3)}${fill(box(0.6, -29, 6, 23), sail)}${line('M.600 -29h6v23h-6zM.600 -24.400h6M.600 -19.800h6M.600 -15.200h6M.600 -10.600h6M3.600 -29v23', dark, 0.5)}</g>`;
 		return (
@@ -338,6 +358,7 @@ globalThis.P = (() => {
 			'#24506e',
 			0.6
 		);
+	/** A duck on the water. */
 	const duck = (head = '#1f7a5a', body = '#b98d63') =>
 		fill(
 			'M-4.600 -.600C-4.600 -3.600 0 -4 3.400 -2.800L6.400 -4.400L5.200 0C2.600 1.800 -4 1.800 -4.600 -.600z',
@@ -493,6 +514,7 @@ globalThis.P = (() => {
 			light
 		);
 
+	/** Reeds along the water. */
 	const reeds = (list, y) =>
 		line(
 			list.map((x, i) => `M${n(x)} ${y}q1 -20 ${2 + (i % 3)} ${-32 - (i % 4) * 5}`).join(''),
@@ -518,6 +540,7 @@ globalThis.P = (() => {
 		fill(list.map(([x, y, h]) => circle(x, y - h, 0.8)).join(''), '#3a2130');
 	/** Small flags on a string from a to b. */
 	const bunting = ([x0, y0], [x1, y1], sag, colors) => {
+		/** A point of the string, `t` of the way along. */
 		const spot = (t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 4 * sag * t * (1 - t)];
 		const count = Math.max(4, Math.round((x1 - x0) / 13));
 		return (
@@ -612,6 +635,7 @@ globalThis.P = (() => {
 		d += `V0z`;
 		const cols = w > 32 ? 3 : 2;
 		const pane = w * 0.17;
+		/** Where column `c` of windows starts. */
 		const at2 = (c) => x + (w * (c + 1)) / (cols + 1) - pane / 2;
 		return (
 			fill(d, wall) +
@@ -668,8 +692,11 @@ globalThis.P = (() => {
 				.map((t) => {
 					const w = t.b - t.a;
 					const deep = v.foot - t.y;
+					/** A place on the rock tower: 0 is its left side, 1 its right side. */
 					const X = (u) => t.a + w * u;
+					/** A height on the rock tower: 0 is its top, 1 its foot. */
 					const Y = (u) => t.y + deep * u;
+					/** A small step aside, always different, so that the edge looks broken. */
 					const jag = (u) => (roll() - 0.5) * w * u;
 					// The shaded right side, split from the lit side by a broken edge.
 					const edge = range(7, (i) => [X(0.52 + i * 0.012) + jag(0.16), Y(0.02 + i * 0.13)]);
@@ -748,7 +775,7 @@ globalThis.P = (() => {
 				crest: '#fff1d6',
 				stage: s,
 				back:
-					sky(v, '#ffc95e', '#ffeab8', 'dusk') +
+					sky(v, '#ffc95e', '#ffeab8') +
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.8, v.peak + 26], 40, '#fff3cf') +
@@ -824,7 +851,7 @@ globalThis.P = (() => {
 				crest: '#f8fde0',
 				stage: s,
 				back:
-					sky(v, '#c4e384', '#f3f9d6', 'noon') +
+					sky(v, '#c4e384', '#f3f9d6') +
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.84, v.peak + 14], 27, '#fbfde6') +
@@ -924,7 +951,7 @@ globalThis.P = (() => {
 				crest: '#ffffff',
 				stage: s,
 				back:
-					sky(v, '#86d1f0', '#e3f6fb', 'day') +
+					sky(v, '#86d1f0', '#e3f6fb') +
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.8, v.peak + 6], 25, '#f6fcf2') +
@@ -1022,7 +1049,7 @@ globalThis.P = (() => {
 				crest: '#fff1dc',
 				stage: s,
 				back:
-					sky(v, '#ffb98f', '#ffeec9', 'early') +
+					sky(v, '#ffb98f', '#ffeec9') +
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.2, v.peak + 62], 33, '#fff6dc') +
@@ -1114,7 +1141,7 @@ globalThis.P = (() => {
 				crest: '#fff4f4',
 				stage: s,
 				back:
-					sky(v, '#ffbfd2', '#fff1ee', 'heath') +
+					sky(v, '#ffbfd2', '#fff1ee') +
 					daylight(
 						v,
 						dot([v.x0 + (v.x1 - v.x0) * 0.72, v.peak + 50], 34, '#fff8f1') +
@@ -1184,6 +1211,7 @@ globalThis.P = (() => {
 	/** The garden at the end of the day: a hammock, lights and the bike against the shed. */
 	SCENES.rest = (v) => {
 		const top = Math.max(-152, v.clear + 48);
+		/** The crown of one garden tree; `m` is -1 for its mirror image. */
 		const crown = (x, m) =>
 			fill(
 				circle(x, top, 42) +
@@ -1215,6 +1243,7 @@ globalThis.P = (() => {
 				).join(''),
 				'#9d90ea'
 			);
+		/** The trunk of one garden tree with a branch; `m` is -1 for its mirror image. */
 		const trunk = (x, m) =>
 			fill(
 				`M${x - 7} 32C${x - 4} 0 ${x - 5} -60 ${x - 6} ${n(top + 20)}H${x + 5}C${x + 4} -60 ${x + 3} 0 ${x + 8} 32z`,
@@ -1230,7 +1259,7 @@ globalThis.P = (() => {
 			ink: '#2a1f5e',
 			lawn: true,
 			back:
-				sky(v, '#bdb2f4', '#fbe2ec', 'evening') +
+				sky(v, '#bdb2f4', '#fbe2ec') +
 				fill(
 					`M${n(v.x0 + (v.x1 - v.x0) * 0.62)} ${n(v.clear + 8)}a17 17 0 1 0 17 23a20 20 0 0 1 -17 -23z`,
 					'#fff8e2'
@@ -1307,6 +1336,7 @@ globalThis.P = (() => {
 	/** The front door: the bike is ready, the helmet hangs on the bars, you are still inside. */
 	SCENES.new = (v) => {
 		const top = Math.max(-182, v.clear + 14);
+		/** A window of the house, with its shutters. */
 		const window = (x) =>
 			group(
 				x,
@@ -1343,10 +1373,11 @@ globalThis.P = (() => {
 					) +
 					fill(range(6, (i) => circle(-20 + i * 8, -7 - ((i * 3) % 4), 1.7)).join(''), '#ffc93d')
 			);
+		const bricks = id('bricks');
 		return {
 			ink: '#4a1d14',
 			back:
-				`<pattern id="bricks" width="40" height="15" patternUnits="userSpaceOnUse"><rect width="40" height="15" fill="#fde6d2"/><path d="M0 .500H40M0 8H40M10 .500V8M30 8V15" stroke="#f4cfb2" stroke-width="1" fill="none"/></pattern><rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(v.x1 - v.x0 + 120)}" height="${n(v.y1 - v.y0)}" fill="url(#bricks)"/>` +
+				`<pattern id="${bricks}" width="40" height="15" patternUnits="userSpaceOnUse"><rect width="40" height="15" fill="#fde6d2"/><path d="M0 .500H40M0 8H40M10 .500V8M30 8V15" stroke="#f4cfb2" stroke-width="1" fill="none"/></pattern><rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(v.x1 - v.x0 + 120)}" height="${n(v.y1 - v.y0)}" fill="url(#${bricks})"/>` +
 				(v.x0 < -92 ? window(-112) : '') +
 				window(v.x1 > 215 ? 178 : 160) +
 				// The door, with its frame, light and step.
@@ -1434,7 +1465,7 @@ globalThis.P = (() => {
 		return {
 			ink: '#10333f',
 			back:
-				sky(v, '#8fd6f2', '#effaff', 'feast') +
+				sky(v, '#8fd6f2', '#effaff') +
 				cloud(v.x0 + 20, y + 58, 1.1, '#fff') +
 				cloud(v.x1 - 70, y + 50, 0.9, '#fff') +
 				`<g transform="translate(0 -20)">${houses}</g>` +
@@ -1519,8 +1550,10 @@ globalThis.P = (() => {
 		);
 	};
 	/** The beam of the front light and the glow of the rear one. */
-	const beams = () =>
-		`<radialGradient id="glow"><stop offset="0" stop-color="#ff4a3a" stop-opacity=".85"/><stop offset="1" stop-color="#ff4a3a" stop-opacity="0"/></radialGradient><linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6cf" stop-opacity=".95"/><stop offset="1" stop-color="#fff6cf" stop-opacity="0"/></linearGradient><path d="M107 -47L230 -58V38L107 -43z" fill="url(#beam)"/><circle cx="2.600" cy="-55" r="13" fill="url(#glow)"/>`;
+	const beams = () => {
+		const [glow, beam] = [id('glow'), id('beam')];
+		return `<radialGradient id="${glow}"><stop offset="0" stop-color="#ff4a3a" stop-opacity=".85"/><stop offset="1" stop-color="#ff4a3a" stop-opacity="0"/></radialGradient><linearGradient id="${beam}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6cf" stop-opacity=".95"/><stop offset="1" stop-color="#fff6cf" stop-opacity="0"/></linearGradient><path d="M107 -47L230 -58V38L107 -43z" fill="url(#${beam})"/><circle cx="2.600" cy="-55" r="13" fill="url(#${glow})"/>`;
+	};
 	/** The road the wheels stand on, and the ground in front of it. */
 	const road = (v, c) => {
 		const roll = dice(41);

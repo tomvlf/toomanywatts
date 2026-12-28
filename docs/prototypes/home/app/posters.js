@@ -4,21 +4,7 @@
 globalThis.POSTERS = (() => {
 	const { fill, line, n, dice } = D;
 	const { leaf, inside, dot, ring } = F;
-	const {
-		circle,
-		box,
-		poly,
-		group,
-		range,
-		cloud,
-		birds,
-		pines,
-		poplars,
-		grass,
-		trees,
-		bunting,
-		clamp
-	} = P;
+	const { circle, box, poly, group, range, cloud, birds, pines, grass, trees, bunting } = P;
 
 	/** The shape of a poster: tall, wide or small, with the place of the person in it. */
 	const form = (w, h) => {
@@ -27,8 +13,8 @@ globalThis.POSTERS = (() => {
 		const top = tall ? 108 : small ? 38 : 58;
 		return { w, h, tall, small, top };
 	};
+	/** A drawing in centimetres, moved to its place on the poster. */
 	const scene = (move, art) => `<g transform="${move}">${art}</g>`;
-	const paper = (f, art) => art;
 
 	/* ---- your route: a map with a red line and a pin ---- */
 	const route = (f) => {
@@ -43,6 +29,7 @@ globalThis.POSTERS = (() => {
 					folds: 4
 				};
 		const z = small ? 3 : 5;
+		/** How far this fold of the map stands forward. */
 		const edge = (i) => (i % 2 ? z : 0);
 		const panels = range(m.folds, (i) => {
 			const [a, b] = [i / m.folds, (i + 1) / m.folds];
@@ -60,7 +47,9 @@ globalThis.POSTERS = (() => {
 						[m.x + m.w * a, m.y + m.h - z + edge(i)]
 					]);
 		});
+		/** From a share of the map's width to the poster. */
 		const X = (u) => m.x + m.w * u;
+		/** From a share of the map's height to the poster. */
 		const Y = (u) => m.y + m.h * u;
 		const s = small ? 0.62 : tall ? 1 : 0.92;
 		const pts = tall
@@ -99,6 +88,7 @@ globalThis.POSTERS = (() => {
 			const [x, y] = tall ? [X(0.86 - i * 0.02), Y(0.14)] : [X(0.9), Y(0.86)];
 			return `M${n(x - (10 + i * 9) * s)} ${n(y)}a${n((10 + i * 9) * s)} ${n((6 + i * 6) * s)} 0 1 0 ${n((20 + i * 18) * s)} 0a${n((10 + i * 9) * s)} ${n((6 + i * 6) * s)} 0 1 0 ${n(-(20 + i * 18) * s)} 0`;
 		}).join('');
+		/** A few roofs of a village on the map. */
 		const town = (x, y) =>
 			fill(
 				range(7, (i) =>
@@ -135,6 +125,7 @@ globalThis.POSTERS = (() => {
 			line(way, '#ffffff', 7.4 * s) +
 			line(way, '#e23a2a', 4.2 * s);
 		const whole = panels.join('');
+		/** The red pin at the end of the route. */
 		const pin = (x, y, k) =>
 			group(
 				x,
@@ -146,8 +137,9 @@ globalThis.POSTERS = (() => {
 					dot([0, -33], 6.4, '#fff') +
 					line('M-9 -38A10 10 0 0 1 -3 -44', '#ff9d8c', 2.2)
 			);
+		/** A small rider on the map. */
 		const rider = (x, y, k) =>
-			`<g transform="translate(${n(x)} ${n(y)}) scale(${k}) translate(-50 -34)" style="color:#17212b">${F.shadow('steady')}${F.rider('steady', 'man', { water: 0.6 })}</g>`;
+			`<g transform="translate(${n(x)} ${n(y)}) scale(${k}) translate(-50 -34)" color="#17212b">${F.shadow('steady')}${F.rider('steady', 'man', { water: 0.6 })}</g>`;
 		return (
 			L.sky(w, h, '#f7c948', '#fbd768', '#f3bb35') +
 			(tall
@@ -180,7 +172,7 @@ globalThis.POSTERS = (() => {
 	const fondo = (f) => {
 		const { w, h, tall, small, top } = f;
 		const k = tall ? 0.6 : small ? 0.36 : 0.385;
-		const { v, move, tilt } = A.view(w, h, {
+		const { v, move, tilt } = L.view(w, h, {
 			k,
 			left: tall ? 5 : w - 166 * k - (small ? 8 : 6),
 			low: tall ? h * 0.74 : h - (small ? 12 : 13),
@@ -211,6 +203,7 @@ globalThis.POSTERS = (() => {
 						]
 		});
 		const p = P.SCENES.hard(v);
+		/** Another rider of the bunch, some way behind or ahead. */
 		const mate = (x, who, pose) =>
 			`<g transform="translate(${x} ${n(v.rise(49.5 + x))})"><g transform="${tilt}">${F.shadow(pose)}${F.rider(pose, who, { water: 0.6 })}</g></g>`;
 		return (
@@ -219,7 +212,7 @@ globalThis.POSTERS = (() => {
 				p.back +
 					P.crest(p.stage, p.crest) +
 					P.road(v, p.road) +
-					`<g style="color:#2c0f22">${tall ? '' : (small ? '' : mate(-196, 'sky', 'climb')) + mate(small ? -112 : -98, 'rose', 'climb')}${mate(0, 'man', 'climb')}</g>` +
+					`<g color="#2c0f22">${tall ? '' : (small ? '' : mate(-196, 'sky', 'climb')) + mate(small ? -112 : -98, 'rose', 'climb')}${mate(0, 'man', 'climb')}</g>` +
 					p.front(tall ? 56 : 48)
 			) +
 			(tall
@@ -243,7 +236,7 @@ globalThis.POSTERS = (() => {
 	/** The road one bend lower, with someone who still has to pass the hairpin. */
 	const hairpin = (f, who, tones, wood, more = {}) => {
 		const { w, h } = f;
-		const { v, move, tilt } = A.view(w, h, {
+		const { v, move, tilt } = L.view(w, h, {
 			k: 0.62,
 			left: 2,
 			low: h - 18,
@@ -263,7 +256,7 @@ globalThis.POSTERS = (() => {
 				wood[1]
 			) +
 				P.road(v, tones) +
-				`<g style="color:#1d0818"><g transform="${tilt}">${F.shadow('climb')}${F.rider('climb', who, { water: 0.4, ...more })}</g></g>`
+				`<g color="#1d0818"><g transform="${tilt}">${F.shadow('climb')}${F.rider('climb', who, { water: 0.4, ...more })}</g></g>`
 		)}</g>`;
 	};
 
@@ -272,7 +265,7 @@ globalThis.POSTERS = (() => {
 		const { w, h, tall, small, top } = f;
 		const k = tall ? 0.6 : small ? 0.36 : 0.4;
 		const left = tall ? 4 : small ? w - 166 * k - 6 : w - 166 * k - 34;
-		const { v, move } = A.view(w, h, {
+		const { v, move } = L.view(w, h, {
 			k,
 			left,
 			low: tall ? h * 0.74 : h - 12,
@@ -282,6 +275,7 @@ globalThis.POSTERS = (() => {
 			steps: [[60, 0.45]]
 		});
 		const p = P.SCENES.easy(v);
+		/** The road sign with 100 on it. */
 		const sign = (x, y, s) =>
 			group(
 				x,
@@ -310,7 +304,7 @@ globalThis.POSTERS = (() => {
 				) +
 				P.road(v, p.road) +
 				(tall ? '' : small ? '' : sign(158, 27, 0.98)) +
-				`<g style="color:#0d3338">${F.shadow('steady')}${F.rider('steady', 'woman', { water: 0.7 })}</g>` +
+				`<g color="#0d3338">${F.shadow('steady')}${F.rider('steady', 'woman', { water: 0.7 })}</g>` +
 				p.front(tall ? 74 : 50) +
 				(tall
 					? sign(112, 88, 1.05) +
@@ -338,6 +332,7 @@ globalThis.POSTERS = (() => {
 		}).join('');
 		const k = tall ? 0.52 : small ? 0.33 : 0.37;
 		const low = tall ? h * 0.83 : h - 9;
+		/** A parasol in the sand. */
 		const parasol = (x, y, s) =>
 			group(
 				x,
@@ -361,6 +356,7 @@ globalThis.POSTERS = (() => {
 					line('M0 -79.500V-83', '#fff6ea', 2.4)
 				}</g>` + `<ellipse cx="4" cy="0" rx="24" ry="4" fill="#7a2c3e" opacity=".16"/>`
 			);
+		/** A sailing boat. */
 		const boat = (x, y, s) =>
 			group(
 				x,
@@ -373,6 +369,7 @@ globalThis.POSTERS = (() => {
 					fill('M-1.500 -32C-8 -22 -11 -13 -11.500 -7H-1.500z', '#ffd9c2') +
 					line('M-18 5h9M4 6h12', '#a6e0ea', 1.2)
 			);
+		/** An island, with a lighthouse when `light` is true. */
 		const isle = (x, y, s, light) =>
 			group(
 				x,
@@ -520,7 +517,7 @@ globalThis.POSTERS = (() => {
 		const snow = ['#ffffff', '#cfe0f7'];
 		const k = tall ? 0.58 : small ? 0.35 : 0.38;
 		const low = tall ? h * 0.76 : h - 12;
-		const { v, move, tilt } = A.view(w, h, {
+		const { v, move, tilt } = L.view(w, h, {
 			k,
 			left: tall ? 7 : w - 166 * k - 6,
 			low,
@@ -529,6 +526,7 @@ globalThis.POSTERS = (() => {
 			steps: [[1, 1]]
 		});
 		const roll = dice(14);
+		/** The ridge that the road climbs to. */
 		const ledge = (x) =>
 			base -
 			(tall ? 34 : 18) +
@@ -670,7 +668,7 @@ globalThis.POSTERS = (() => {
 						near: '#142e58',
 						far: '#0e2347'
 					}) +
-					`<g style="color:#071633"><g transform="${tilt}">${F.shadow('climb')}${F.rider('climb', 'gold', { number: true, water: 0.4 })}</g></g>` +
+					`<g color="#071633"><g transform="${tilt}">${F.shadow('climb')}${F.rider('climb', 'gold', { number: true, water: 0.4 })}</g></g>` +
 					grass(
 						P.spread(v, 9, 17, (x, r) => [x, P.on(v, x, tall ? 56 : 50), 9 + r() * 9]),
 						'#0b1d3d'
@@ -731,12 +729,14 @@ globalThis.POSTERS = (() => {
 						: '')
 		);
 	};
+	/** Half marathon: over the old bridge into the city. */
 	const half = (f) => {
 		const { w, h, tall, small } = f;
 		const deck = tall ? h * 0.72 : h - (small ? 20 : 24);
 		const k = tall ? 0.62 : small ? 0.36 : 0.41;
 		const s = tall ? 1.25 : small ? 0.72 : 1;
 		const roll = dice(11);
+		/** One row of houses and towers. */
 		const row = (seed, base, size, colors, caps) => {
 			const r = dice(seed);
 			let art = '';
@@ -855,7 +855,7 @@ globalThis.POSTERS = (() => {
 					)
 				)
 				.join('') +
-			`<g transform="translate(${n(tall ? w * 0.5 : w * (small ? 0.52 : 0.6))} ${n(deck + 3 * s)}) scale(${k}) translate(-42 -34)" style="color:#0b443e">${F.runShadow()}${F.runner('woman', { number: true })}</g>` +
+			`<g transform="translate(${n(tall ? w * 0.5 : w * (small ? 0.52 : 0.6))} ${n(deck + 3 * s)}) scale(${k}) translate(-42 -34)" color="#0b443e">${F.runShadow()}${F.runner('woman', { number: true })}</g>` +
 			(tall
 				? fill(
 						L.under((x) => h - 26 + Math.sin(x / 19) * 5, -10, w + 10, h + 10),
@@ -876,6 +876,7 @@ globalThis.POSTERS = (() => {
 		const s = tall ? 1.3 : small ? 0.72 : 1;
 		const k = tall ? 0.64 : small ? 0.36 : 0.41;
 		const r0 = dice(21);
+		/** One row of the city behind the finish. */
 		const city = (base, size, colors, step) => {
 			let art = '';
 			for (let x = -8; x < w + 8;) {
@@ -924,6 +925,7 @@ globalThis.POSTERS = (() => {
 			const [x, y] = [roll() * w, (tall ? 120 : 26) + roll() * (road - (tall ? 160 : 46))];
 			return { x, y, c: Math.floor(roll() * 4), t: Math.round(roll() * 180) };
 		}).filter(({ x, y }) => tall || x > w * 0.58 || y > (small ? 42 : 62));
+		/** A row of people along the road; some have their arms up. */
 		const fansAt = (y, size, seed) => {
 			const r = dice(seed);
 			let art = '';
@@ -995,8 +997,8 @@ globalThis.POSTERS = (() => {
 				: '') +
 			(tall
 				? ''
-				: `<g transform="translate(${n(small ? w * 0.27 : w * 0.38)} ${n(road + 1)}) scale(${k * 0.94}) translate(-42 -34)" style="color:#1e1249">${F.runShadow()}${F.runner('woman', { number: true })}</g>`) +
-			`<g transform="translate(${n(tall ? w * 0.5 : w * (small ? 0.68 : 0.74))} ${n(road + (tall ? 30 : 4))}) scale(${k}) translate(-42 -34)" style="color:#1e1249">${F.runShadow()}${F.runner('man', { number: true, up: true })}</g>` +
+				: `<g transform="translate(${n(small ? w * 0.27 : w * 0.38)} ${n(road + 1)}) scale(${k * 0.94}) translate(-42 -34)" color="#1e1249">${F.runShadow()}${F.runner('woman', { number: true })}</g>`) +
+			`<g transform="translate(${n(tall ? w * 0.5 : w * (small ? 0.68 : 0.74))} ${n(road + (tall ? 30 : 4))}) scale(${k}) translate(-42 -34)" color="#1e1249">${F.runShadow()}${F.runner('man', { number: true, up: true })}</g>` +
 			bits
 				.map(
 					({ x, y, c, t }) =>
@@ -1013,7 +1015,7 @@ globalThis.POSTERS = (() => {
 		const low = tall ? h * 0.76 : h - 13;
 		const s = tall ? 1.2 : small ? 0.66 : 0.9;
 		const slope = 9;
-		const { v, move, tilt } = A.view(w, h, {
+		const { v, move, tilt } = L.view(w, h, {
 			k,
 			left: tall ? 18 : w * (small ? 0.4 : 0.56),
 			low,
@@ -1023,6 +1025,7 @@ globalThis.POSTERS = (() => {
 		});
 		const base = tall ? h * 0.6 : h * 0.84;
 		const green = ['#bcd88f', '#a8c77c', '#86ad66', '#739b5a'];
+		/** A row of pines across the poster. */
 		const wood = (y, count, size, seed) => {
 			const r = dice(seed);
 			return range(count, (i) => [
@@ -1032,6 +1035,7 @@ globalThis.POSTERS = (() => {
 			]).sort((a, b) => a[1] - b[1]);
 		};
 		const fx = tall ? w * 0.3 : w * 0.34;
+		/** A boulder. */
 		const rock = (x, y, z) =>
 			group(
 				x,
@@ -1127,7 +1131,7 @@ globalThis.POSTERS = (() => {
 								fill('M-4 -46H20L27 -40L20 -34H-4z', '#e8553a') +
 								line('M3 -40H17M13 -43.500L17 -40L13 -36.500', '#fff', 1.8)
 						)) +
-					`<g style="color:#14301f"><g transform="${tilt}">${F.runShadow()}${F.runner('man', { trail: true })}</g></g>` +
+					`<g color="#14301f"><g transform="${tilt}">${F.runShadow()}${F.runner('man', { trail: true })}</g></g>` +
 					grass(
 						P.spread(v, 8, 17, (x, r) => [x, P.on(v, x, tall ? 58 : 49), 9 + r() * 9]),
 						'#1b3d2a'
@@ -1231,7 +1235,9 @@ globalThis.POSTERS = (() => {
 			fill(
 				range(tall ? 8 : 14, (i) => {
 					const [a, b] = [(i * 2) / (tall ? 16 : 28), (i * 2 + 1) / (tall ? 16 : 28)];
+					/** Where a board of the floor starts, at the wall. */
 					const wide2 = (u) => w * (u - 0.5) * 2.2 + w / 2;
+					/** Where the same board ends, close to you. */
 					const near = (u) => w * (u - 0.5) * 3.6 + w / 2;
 					return poly([
 						[wide2(a), floor],
@@ -1260,15 +1266,14 @@ globalThis.POSTERS = (() => {
 			`<g transform="translate(${n(tall ? w * 0.56 : w * (small ? 0.5 : 0.68))} ${n(floor + (tall ? 26 : 6))}) scale(${k}) translate(-47 -34)">${F.rider('steady', 'man', { indoor: true, water: 0.4 })}</g>`
 		);
 	};
-	void clamp;
-	void poplars;
-	void paper;
 
 	const ART = { route, fondo, century, holiday, mountain, half, marathon, trail, fitness };
 	/** One poster for a box of w by h pixels. */
 	const draw = (id, w, h) => ART[id](form(w, h));
-	return { draw, ART, tower };
+	return { draw, tower };
 })();
+
+/* ==== Only for the copied pages: reads the old drawing and puts the new one in its place. ==== */
 (() => {
 	if (A.now || !/^goal/.test(A.page)) return;
 	for (const tile of A.all('.poster')) {
@@ -1296,14 +1301,14 @@ globalThis.POSTERS = (() => {
 	}));
 	const layers = paths.filter((p) => /ground-/.test(p.color));
 	const road = A.points(paths.filter((p) => p.dash && /^M[\d.]+ [\d.]+L/.test(p.d)).pop().d);
-	const y = A.heightOf(road);
+	const y = L.heightOf(road);
 	const [gx, gy] = road[road.length - 1];
 	const [sx] = road[0];
 	const high = Math.min(...road.map(([, v]) => v));
 	const wide = w > 600;
 	const u = wide ? 1.35 : 1;
 	const roll = dice(12);
-	const below = A.heightOf(A.points(layers[1].d).slice(1, -1));
+	const below = L.heightOf(A.points(layers[1].d).slice(1, -1));
 	const wood = range(wide ? 120 : 44, () => {
 		const x = roll() * w;
 		return [x, y(x) + 14 * u + roll() * Math.max(4, below(x) - y(x) + 10), (13 + roll() * 12) * u];
@@ -1420,6 +1425,6 @@ globalThis.POSTERS = (() => {
 			) +
 			group(gx - 4 * u, gy, 0.42 * u, L.arch('#e5301f', '#b0221a')) +
 			group(gx - 27 * u, gy - 1, 0.6 * u, L.flag('#fbb13c')) +
-			`<g transform="${A.ride((x) => y(x) - 1, start, k)}" style="color:#2c0f22">${F.shadow('steady')}${F.rider('steady', 'man', { water: 1 })}</g>`
+			`<g transform="${L.ride((x) => y(x) - 1, start, k)}" style="color:#2c0f22">${F.shadow('steady')}${F.rider('steady', 'man', { water: 1 })}</g>`
 	);
 })();

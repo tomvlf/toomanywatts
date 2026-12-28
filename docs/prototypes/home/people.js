@@ -4,10 +4,11 @@
 // y = 34, the middle of the bike on x = 0. From the front the soles stand on y = 0. Load after
 // figures.js.
 globalThis.B = (() => {
-	const { add, turn, blob, fill, line, n, at } = D;
+	const { add, turn, blob, fill, line, n, at, id } = D;
 	const { WHO, leaf, fold, inside, beside, wave, flow, cuffed, dot, flat } = F;
 	/** The same art on the other side. */
 	const other = (art) => `<g transform="scale(-1 1)">${art}</g>`;
+	/** The mirror image of a list of points. */
 	const flip = (points) => points.map(([x, y]) => [-x, y]);
 	/** A closed shape from one half: down the right side and back up the left. */
 	const both = (half) => blob([...half, ...flip(half).reverse()]);
@@ -407,6 +408,7 @@ globalThis.B = (() => {
 		fill(shape, c.skin) + inside(shape, line(shade, c.skinShade, 5) + more);
 	/** A relaxed hand beside the right thigh, thumb to the front, hanging from [x, y]. */
 	const handDown = ([x, y], c, far) => {
+		/** A point of the hand, counted from the wrist. */
 		const p = (a, b) => `${n(x + a)} ${n(y + b)}`;
 		const [skin, shade] = far ? [c.skinShade, '#dfa480'] : [c.skin, c.skinShade];
 		return (
@@ -528,6 +530,7 @@ globalThis.B = (() => {
 	/** A sock around the right ankle, up to `top`. */
 	const sockFront = (top, c, her) => {
 		const k = her ? 0.95 : 1;
+		/** A width of the sock, narrower for a woman. */
 		const X = (x) => 9.4 + (x - 9.4) * k;
 		const w = top < -20 ? [4.1, 14.8] : [5.4, 12.8];
 		const shape = `M${at([X(w[0]), top])}Q${at([9.4, top + 1.2])} ${at([X(w[1]), top])}${flow([
@@ -669,8 +672,10 @@ globalThis.B = (() => {
 	/** The head from the front, the chin at y = -152. `wear` is a helmet, a cap or hair. */
 	const headFront = (c, her, wear) => {
 		const jaw = her ? 0.92 : 1;
+		/** A width of the face, narrower for a woman. */
 		const X = (x) => n(x * jaw);
 		const face = `M${X(-8)} -171C${X(-8.4)} -164 ${X(-7.8)} -159 ${X(-5.8)} -155.600C${X(-4)} -152.600 ${X(-2.2)} -151.600 0 -151.600C${X(2.2)} -151.600 ${X(4)} -152.600 ${X(5.8)} -155.600C${X(7.8)} -159 ${X(8.4)} -164 ${X(8)} -171C${X(6)} -178 ${X(-6)} -178 ${X(-8)} -171z`;
+		/** One ear; `s` is -1 for the left one. */
 		const ear = (s) =>
 			`<ellipse cx="${n(8.5 * jaw * s)}" cy="-163.400" rx="1.500" ry="2.800" fill="${s > 0 ? c.skinShade : c.skin}"/>`;
 		const glasses = `M${X(-8)} -167.200C${X(-4)} -168.400 ${X(4)} -168.400 ${X(8)} -167.200C${X(8.2)} -164.600 ${X(7.2)} -161.600 ${X(4.6)} -161.200C${X(2.6)} -161 ${X(1.4)} -162 ${X(0.8)} -163.200C${X(0.4)} -164 ${X(-0.4)} -164 ${X(-0.8)} -163.200C${X(-1.4)} -162 ${X(-2.6)} -161 ${X(-4.6)} -161.200C${X(-7.2)} -161.600 ${X(-8.2)} -164.600 ${X(-8)} -167.200z`;
@@ -844,10 +849,10 @@ globalThis.B = (() => {
 						[17.2, -86.6]
 					]
 		)}Q9 -83.800 0 -83.600`;
-		const mirror = (d) => {
-			/* The right half and the same path turned over. */
-			const id = `v${n(d.length)}${who}`;
-			return `<clipPath id="${id}"><path d="${d}z"/><path d="${d}z" transform="scale(-1 1)"/></clipPath>`;
+		/** Draws only inside a shape and its mirror image. */
+		const mirror = (d, art) => {
+			const name = id('both');
+			return `<clipPath id="${name}"><path d="${d}z"/><path d="${d}z" transform="scale(-1 1)"/></clipPath><g clip-path="url(#${name})">${art}</g>`;
 		};
 		const hips = 'M-6 -93H6L4 -78.400Q0 -76.600 -4 -78.400z';
 		const w = her ? 1.2 : 0;
@@ -855,6 +860,7 @@ globalThis.B = (() => {
 			? /* Loose shorts with a slit. */
 				`M0 -92H${n(15 + w)}C${n(17.4 + w)} -84 ${n(19 + w)} -76 ${n(19.6 + w)} -67.500C14 -65.500 7 -65.800 1.800 -68L.400 -79z`
 			: `M0 -92H${n(15 + w)}C${n(17.4 + w)} -84 ${n(18 + w)} -72 ${n(16.6 + w * 0.8)} -59.500C12 -58 7 -58.200 3.600 -59.800L.600 -79z`;
+		/** One leg of the shorts. */
 		const shorts = (far) =>
 			fill(shortLeg, c.kitDark) +
 			inside(
@@ -917,7 +923,10 @@ globalThis.B = (() => {
 			line('M-24 -115.200Q0 -112.600 24 -115.200', c.white, 5, flat) +
 			line('M-24 -111.600Q0 -109 24 -111.600', c.yellow, 1.2, flat);
 		const jersey = run
-			? `${mirror(singlet)}<g clip-path="url(#v${n(singlet.length)}${who})"><rect x="-26" y="-150" width="52" height="66" fill="${c.kit}"/>${shading}${bands}${chest}</g>` +
+			? mirror(
+					singlet,
+					`<rect x="-26" y="-150" width="52" height="66" fill="${c.kit}"/>${shading}${bands}${chest}`
+				) +
 				line(
 					`M0 -139.500C3.400 -139.500 5.600 -142 6.600 -147.600M0 -139.500C-3.400 -139.500 -5.600 -142 -6.600 -147.600`,
 					c.white,
@@ -968,6 +977,7 @@ globalThis.B = (() => {
 	/** The bike packed for a holiday: bags, a rolled mat and a straw hat on the saddle. */
 	const packed = (who = 'man') => {
 		const c = WHO[who];
+		/** One travel bag with its lid and strap. */
 		const bag = (x, y, w, h, color, dark, light) =>
 			fill(
 				`M${x} ${y + 3}Q${x} ${y} ${x + 3} ${y}H${x + w - 3}Q${x + w} ${y} ${x + w} ${y + 3}L${x + w - 1.5} ${y + h - 4}Q${x + w - 2} ${y + h} ${x + w - 6} ${y + h}H${x + 6}Q${x + 2} ${y + h} ${x + 1.5} ${y + h - 4}z`,
@@ -1013,6 +1023,7 @@ globalThis.B = (() => {
 		fill(
 			[0, 120, 240]
 				.map((d) => {
+					/** A point of the fan's blade, turned along with it. */
 					const p = (x, y) => at(add([0, -46], turn([x, y], d)));
 					return `M${p(0, 0)}C${p(8, -4)} ${p(16, -10)} ${p(13, -17)}C${p(4, -20)} ${p(-3, -10)} ${p(0, 0)}z`;
 				})
@@ -1032,6 +1043,7 @@ globalThis.B = (() => {
 		) +
 		dot([0, -46], 3.6, dark);
 
+	/** Text for 0, 1, 2 and so on, joined together. */
 	const range2 = (count, fn) => Array.from({ length: count }, (_, i) => fn(i)).join('');
 	/** The cat, sitting on y = 0 and looking up at somebody on its right; about 32 cm high. */
 	const catSits = (fur = '#f2a03d', dark = '#cf7a1f', light = '#ffd9a0') => {

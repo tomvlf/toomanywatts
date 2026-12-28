@@ -4,12 +4,11 @@
 // y = 0, the ground on y = 34, the rear hub on x = 0 and the front hub on x = 99. Faces stay empty,
 // as on the Athlete page. Load after drawings.js.
 globalThis.F = (() => {
-	const { add, sub, mul, unit, side, mix, turn, blob, bend, fill, line, n, at } = D;
-	let made = 0;
+	const { add, sub, mul, unit, side, mix, turn, blob, bend, fill, line, n, at, id } = D;
 	/** Draws only inside a shape. */
 	const inside = (shape, drawing) => {
-		const id = `cut${++made}`;
-		return `<clipPath id="${id}"><path d="${shape}"/></clipPath><g clip-path="url(#${id})">${drawing}</g>`;
+		const name = id('cut');
+		return `<clipPath id="${name}"><path d="${shape}"/></clipPath><g clip-path="url(#${name})">${drawing}</g>`;
 	};
 	/** Points beside a bone: a share of its length, then centimetres to its front (or its top). */
 	const beside = (a, b) => {
@@ -37,9 +36,11 @@ globalThis.F = (() => {
 	const fold = (a, b, c, wide, color, more = '') => fill(leaf(a, b, c, wide), color, more);
 	/** A sleeve or a sock: smooth sides, straight ends. */
 	const cuffed = (one, two) => `M${at(one[0])}${flow(one)}L${at(two[0])}${flow(two)}z`;
-	const flat = 'style="stroke-linecap:butt"';
+	const flat = 'stroke-linecap="butt"';
+	/** A filled circle. */
 	const dot = ([x, y], r, color, more = '') =>
 		`<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="${color}" ${more}/>`;
+	/** The outline of a circle. */
 	const ring = ([x, y], r, w, color, more = '') =>
 		`<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" ${more}/>`;
 
@@ -138,15 +139,17 @@ globalThis.F = (() => {
 	const FRONT = [99, 0];
 	const CRANK = [41, 7];
 
+	/** One wheel: tire, rim, spokes and, at the back, the gears. */
 	const wheel = (mid, c, rear) => {
 		const [x, y] = mid;
+		/** A point at angle `a` and distance `r` from the hub. */
 		const ray = (a, r) => `${n(x + Math.cos(a) * r)} ${n(y + Math.sin(a) * r)}`;
 		let spokes = '';
 		for (let i = 0; i < 24; i++) {
 			const a = (i / 24) * Math.PI * 2;
 			spokes += `M${ray(a + (i % 2 ? 1.2 : -1.2), 2.7)}L${ray(a, 27)}`;
 		}
-		return `${dot(mid, 27, '#fff', 'opacity=".16"')}<g class="roll" style="transform-origin:${x}px ${y}px">${line(spokes, c.carbonLight, 0.42)}${ring(mid, 28.5, 3.6, c.rim)}${ring(mid, 28.5, 1.7, c.white, `stroke-dasharray="15 44.700 7 112.300" opacity=".92" ${flat}`)}${line(`M${ray(1.7, 25.4)}L${ray(1.7, 22.6)}`, c.metal, 0.8)}</g>${ring(mid, 30.9, 1.5, c.tan)}${ring(mid, 32.3, 2.5, c.carbon)}${line(`M${ray(-2.5, 32.9)}A32.900 32.900 0 0 1 ${ray(-1.2, 32.9)}`, '#fff', 0.7, 'opacity=".38"')}${line(`M${ray(-2.7, 29.2)}A29.200 29.200 0 0 1 ${ray(-1.7, 29.2)}`, '#fff', 0.8, 'opacity=".3"')}${ring(mid, 7, 1.7, c.metalDark, `stroke-dasharray="2 .8" ${flat}`)}${line(`M${ray(0.3, 7)}L${ray(0.3 + Math.PI, 7)}M${ray(1.35, 7)}L${ray(1.35 + Math.PI, 7)}M${ray(2.4, 7)}L${ray(2.4 + Math.PI, 7)}`, c.metalDark, 0.8)}${
+		return `${dot(mid, 27, '#fff', 'opacity=".16"')}<g transform="translate(${x} ${y})"><g class="roll"><g transform="translate(${-x} ${-y})">${line(spokes, c.carbonLight, 0.42)}${ring(mid, 28.5, 3.6, c.rim)}${ring(mid, 28.5, 1.7, c.white, `stroke-dasharray="15 44.700 7 112.300" opacity=".92" ${flat}`)}${line(`M${ray(1.7, 25.4)}L${ray(1.7, 22.6)}`, c.metal, 0.8)}</g></g></g>${ring(mid, 30.9, 1.5, c.tan)}${ring(mid, 32.3, 2.5, c.carbon)}${line(`M${ray(-2.5, 32.9)}A32.900 32.900 0 0 1 ${ray(-1.2, 32.9)}`, '#fff', 0.7, 'opacity=".38"')}${line(`M${ray(-2.7, 29.2)}A29.200 29.200 0 0 1 ${ray(-1.7, 29.2)}`, '#fff', 0.8, 'opacity=".3"')}${ring(mid, 7, 1.7, c.metalDark, `stroke-dasharray="2 .8" ${flat}`)}${line(`M${ray(0.3, 7)}L${ray(0.3 + Math.PI, 7)}M${ray(1.35, 7)}L${ray(1.35 + Math.PI, 7)}M${ray(2.4, 7)}L${ray(2.4 + Math.PI, 7)}`, c.metalDark, 0.8)}${
 			rear
 				? dot(mid, 5.6, c.metalDark) +
 					ring(mid, 4.9, 0.5, c.metal) +
@@ -158,6 +161,7 @@ globalThis.F = (() => {
 	/** A frame tube with a lit upper side and a shaded lower one. */
 	const tube = (a, b, ra, rb, c) => {
 		const p = beside(a, b);
+		/** One long stripe on the tube, between two shares of its thickness. */
 		const strip = (top, low, color, more) =>
 			fill(
 				`M${at(p(0, ra * top))}L${at(p(1, rb * top))}L${at(p(1, rb * low))}L${at(p(0, ra * low))}z`,
@@ -174,6 +178,7 @@ globalThis.F = (() => {
 	/** A bottle standing on [x, y], leaning over by some degrees; `full` runs from 0 to 1. */
 	const BOTTLE =
 		'M-3.500 0C-4 0 -4.200 -.4 -4.200 -1V-9.200C-4.200 -10.300 -3.400 -10.500 -3.400 -11.400C-3.400 -12.300 -4.200 -12.500 -4.200 -13.600V-15.200C-4.200 -16.900 -3 -17.200 -2.600 -18H2.600C3 -17.200 4.200 -16.900 4.200 -15.200V-13.600C4.200 -12.500 3.400 -12.300 3.400 -11.400C3.400 -10.500 4.200 -10.300 4.200 -9.200V-1C4.200 -.4 4 0 3.500 0z';
+	/** The bottle on its foot, leaning over by some degrees; `full` runs from 0 to 1. */
 	const bottle = ([x, y], lean, full, c, k = 1) =>
 		`<g transform="translate(${n(x)} ${n(y)}) rotate(${lean}) scale(${k})">${fill('M-2.900 -18.200V-20.300C-2.900 -21 -2.400 -21.300 -1.900 -21.300H1.900C2.400 -21.300 2.900 -21 2.900 -20.300V-18.200z', c.ink)}${fill('M-1.200 -21.300V-23C-1.200 -23.700 1.200 -23.700 1.200 -23V-21.300z', c.yellow)}${fill(BOTTLE, '#f4fbff')}${inside(
 			BOTTLE,
@@ -182,7 +187,9 @@ globalThis.F = (() => {
 
 	/** The bike in layers: what lies behind the rider, the bike itself and the near crank. */
 	const bike = (c, { crank = 38, water = 0.5, lamp = false } = {}) => {
+		/** Where the pedal is when the crank stands at this angle. */
 		const pedalAt = (angle) => add(CRANK, turn([17.2, 0], angle));
+		/** One crank, from the axle to the pedal. */
 		const arm = (angle, near) => {
 			const p = beside(CRANK, pedalAt(angle));
 			return (
@@ -192,12 +199,15 @@ globalThis.F = (() => {
 				) + (near ? line(`M${at(p(0.12, 0.7))}L${at(p(0.9, 0.4))}`, c.metalDark, 0.6) : '')
 			);
 		};
+		/** One pedal, always level. */
 		const pedal = (angle, near) => {
 			const [x, y] = pedalAt(angle);
 			return `<rect x="${n(x - 4.6)}" y="${n(y - 1.3)}" width="9.200" height="2.700" rx="1.200" fill="${near ? c.carbon : c.carbonLight}"/>${dot([x, y], 0.8, c.metal)}`;
 		};
+		/** One side of the bars with its hood and brake lever. */
 		const bars = (dx, dy, near) =>
 			`<g transform="translate(${dx} ${dy})">${line('M102.800 -57C105.300 -52.400 105 -46.600 102.400 -42.400', near ? c.metalDark : c.carbonLight, 1.7)}${line('M89.400 -52.300L96.600 -52.900C102.600 -52.700 103.800 -45.800 99.800 -41.200C97.600 -38.600 93.600 -38.100 88.200 -38.300', near ? c.carbon : c.carbonLight, 3)}${near ? line('M91.200 -53.400L92 -51.300M93.900 -53.700L94.700 -51.500M100.600 -49.900L103.100 -49.300M100.200 -46.500L102.600 -45.200M98.600 -42.300L100.300 -40.200M95.300 -39.700L96.100 -37.200M91.700 -39.700L91.900 -37.100', c.carbonLight, 0.6) + ring([88.3, -38.3], 1, 0.7, c.metal) : ''}${fill('M94.400 -53.600C96.600 -56.200 99.300 -57.400 100.800 -60.200C101.800 -62.100 105 -61.300 104.800 -58.600C104.600 -55.200 103 -52.600 100.500 -50.800C98.400 -51.100 96 -51.900 94.400 -53.600z', near ? c.ink : c.carbonLight)}${near ? line('M97.600 -54.800C99.600 -56 101.300 -57.300 102.400 -59.400', c.carbonLight, 0.7) : ''}</g>`;
+		/** A bottle cage on the frame. */
 		const cage = (a, lean) =>
 			`<g transform="translate(${at(a)}) rotate(${lean})">${line('M4.600 -1.500V-14M4.600 -11.200C1 -12.200 -2 -11.600 -4.600 -12.400M4.600 -3C1 -4 -2 -3.200 -4.600 -4.600M-4.600 -4.600L-4.400 -.200C-2 .700 2 .700 4.600 -.500', c.ink, 0.9)}</g>`;
 		return {
@@ -314,6 +324,7 @@ globalThis.F = (() => {
 	/* ---- the body ---- */
 	/** A cycling shoe on its ankle; x runs to the toes, y to the sole. */
 	const rideShoe = (ankle, pitch, c, far) => {
+		/** A point of the shoe, turned along with it. */
 		const f = (x, y) => at(add(ankle, turn([x, y], pitch)));
 		const upper = `M${f(-5.4, -1)}C${f(-6.4, 2.6)} ${f(-7.6, 6)} ${f(-6.8, 10.6)}C${f(-3, 12.2)} ${f(3, 11.4)} ${f(8, 12.2)}C${f(12, 12.8)} ${f(17, 12.8)} ${f(19.2, 11.6)}C${f(19.8, 9.4)} ${f(17, 7.8)} ${f(13.6, 7)}C${f(9.6, 6)} ${f(7, 3.6)} ${f(4.8, -0.4)}C${f(2, 1.4)} ${f(-2.4, 1.2)} ${f(-5.4, -1)}z`;
 		const [main, dark, light] = far
@@ -352,6 +363,7 @@ globalThis.F = (() => {
 	};
 	/** A running shoe with a thick sole. */
 	const runShoe = (ankle, pitch, c, far) => {
+		/** A point of the shoe, turned along with it. */
 		const f = (x, y) => at(add(ankle, turn([x, y], pitch)));
 		const upper = `M${f(-5.6, -0.6)}C${f(-7.2, 2)} ${f(-8, 5.4)} ${f(-7.4, 9)}L${f(19, 10)}C${f(20.4, 7.6)} ${f(17, 5.6)} ${f(13, 5)}C${f(9.4, 4.2)} ${f(7, 2)} ${f(5, -1.6)}C${f(2, 0.8)} ${f(-2, 1.4)} ${f(-5.6, -0.6)}z`;
 		return (
@@ -389,6 +401,7 @@ globalThis.F = (() => {
 	};
 	/** A bare foot, relaxed. */
 	const bareFoot = (ankle, pitch, c, far) => {
+		/** A point of the bare foot, turned along with it. */
 		const f = (x, y) => at(add(ankle, turn([x, y], pitch)));
 		const shape = `M${f(-3.6, -2)}C${f(-4.4, 2)} ${f(-6.4, 5)} ${f(-5.4, 8.4)}C${f(-4, 10.4)} ${f(0, 9)} ${f(4, 9)}C${f(8, 9.2)} ${f(12, 10.6)} ${f(17, 10)}C${f(19.4, 9.4)} ${f(18.8, 7)} ${f(16.4, 6.4)}C${f(11, 5)} ${f(6.4, 3)} ${f(3.8, -2)}z`;
 		return (
@@ -406,6 +419,7 @@ globalThis.F = (() => {
 				: line(`M${f(15.6, 6.6)}L${f(15, 8.4)}M${f(13.4, 6)}L${f(13, 7.8)}`, c.skinDeep, 0.6))
 		);
 	};
+	/** The colors of a leg: the far one is darker. */
 	const tones = (c, far) =>
 		far
 			? {
@@ -453,6 +467,7 @@ globalThis.F = (() => {
 			[K(top, 4.5), K(top + 0.14, 4.1), K(0.94, 3.8), K(1.04, 4)],
 			[K(1.04, -3.9), K(0.93, -3.9), K(top + 0.14, -4.5), K(top, shod === 'run' ? -4.6 : -5.5)]
 		);
+		/** A line straight across the leg, `t` of the way down. */
 		const across = (t, v = 7) => `M${at(K(t, v))}L${at(K(t, -v))}`;
 		const skinPart =
 			fill(calf, skin) +
@@ -660,6 +675,7 @@ globalThis.F = (() => {
 	};
 	/** A gloved hand over the hood, with its fingers on the lever. */
 	const onHood = ([x, y], c, far) => {
+		/** A point of the hand, counted from the wrist. */
 		const p = (a, b) => at([x + a, y + b]);
 		const skin = far ? c.skinShade : c.skin;
 		return (
@@ -685,6 +701,7 @@ globalThis.F = (() => {
 	};
 	/** A gloved fist round the low part of the bar, seen from the back of the hand. */
 	const onDrop = ([x, y], c, far) => {
+		/** A point of the hand, counted from the wrist. */
 		const p = (a, b) => at([x + a, y + b]);
 		const skin = far ? c.skinShade : c.skin;
 		return (
@@ -711,6 +728,7 @@ globalThis.F = (() => {
 	};
 	/** A hand that points along the arm: a fist, or open with spread fingers. */
 	const hand = (wrist, way, c, far, { open = false, glove = false } = {}) => {
+		/** A point of the hand, turned along with it. */
 		const f = (x, y) => at(add(wrist, turn([x, y], way)));
 		const skin = far ? c.skinShade : c.skin;
 		const fingers = open
@@ -765,6 +783,7 @@ globalThis.F = (() => {
 			P(0.3, -9.4),
 			P(low + 0.05, -9.6)
 		])}${flow(hem)}z`;
+		/** A line across the jersey, a little bent, as cloth goes around a body. */
 		const over = (t, bow = 1.6, v = 18) =>
 			wave([P(t + 0.02, v), P(t - bow / 50, 0), P(t + 0.02, -v)]);
 		return `${
@@ -839,6 +858,7 @@ globalThis.F = (() => {
 			),
 			c.kitDark
 		) + fold(add(hip, [-10.6, -4]), add(hip, [-13, 5]), add(hip, [-3, 10.6]), 1.8, c.kitDeep);
+	/** The neck, from the body to the head. */
 	const neckOf = (neck, skull, c) => {
 		const N = beside(add(neck, mul(unit(sub(neck, skull)), 4)), skull);
 		const shape = cuffed([N(0, 5.6), N(0.5, 5), N(1, 5.6)], [N(1, -5), N(0.5, -4.6), N(0, -5.6)]);
@@ -847,6 +867,7 @@ globalThis.F = (() => {
 			inside(shape, line(wave([N(0.2, -4), N(0.6, -2), N(0.95, 4)]), c.skinShade, 6))
 		);
 	};
+	/** The collar of the jersey around the neck. */
 	const collar = (neck, skull, c) => {
 		const N = beside(add(neck, mul(unit(sub(neck, skull)), 4)), skull);
 		const shape = cuffed(
@@ -864,6 +885,7 @@ globalThis.F = (() => {
 	};
 	/** The helmet, also without a head in it. */
 	const helmet = (mid, tilt, c) => {
+		/** A point of the head, tilted along with it. */
 		const p = (x, y) => at(add(mid, turn([x * 1.06, y * 1.06], tilt)));
 		const shell = `M${p(13.6, -4.6)}C${p(14.6, -8.4)} ${p(11.4, -13.4)} ${p(5.4, -15.6)}C${p(-1.6, -18)} ${p(-9.6, -15.4)} ${p(-13.4, -9.4)}C${p(-15, -6.6)} ${p(-16.4, -3.4)} ${p(-15.6, -1)}C${p(-13, 0.4)} ${p(-10, 0.2)} ${p(-8, -1)}C${p(-5, -2.8)} ${p(-1, -4.2)} ${p(3, -4.8)}C${p(7, -5.6)} ${p(11, -5.2)} ${p(13.6, -4.6)}z`;
 		return (
@@ -882,6 +904,7 @@ globalThis.F = (() => {
 	};
 	/** The head, turned by some degrees: helmet, cap or bare hair. The face stays empty. */
 	const head = (mid, tilt, c, wear = 'helmet') => {
+		/** A point of the head, tilted along with it. */
 		const p = (x, y) => at(add(mid, turn([x * 1.06, y * 1.06], tilt)));
 		const face = `M${p(9, -7)}C${p(10.8, -4)} ${p(11.2, -1.4)} ${p(11.2, 1)}C${p(11.2, 3.6)} ${p(10.6, 5)} ${p(10.4, 6.6)}C${p(10.4, 9.4)} ${p(8.8, 11.8)} ${p(6, 12)}C${p(2.8, 12.2)} ${p(-0.6, 10.4)} ${p(-3, 7.4)}L${p(-7.6, 2)}L${p(-8, -8)}L${p(2, -12)}z`;
 		const glasses = `M${p(12.6, -2.6)}C${p(13, 0.2)} ${p(12.4, 3)} ${p(10.8, 3.4)}C${p(8.4, 3.8)} ${p(5.6, 2.6)} ${p(4, 0.4)}C${p(3.4, -0.6)} ${p(3.2, -2)} ${p(3.6, -3)}z`;
@@ -1006,6 +1029,7 @@ globalThis.F = (() => {
 	/** Where the rider's parts are, for the drawing and for its shadow. */
 	const joints = (pose) => {
 		const p = POSES[pose];
+		/** Where the ankle is when the pedal stands at this angle. */
 		const foot = (angle, pitch) => {
 			const pedal = add(CRANK, turn([17.2, 0], angle));
 			return sub(add(pedal, [0, -1.4]), turn([12, 14.4], pitch));
@@ -1055,6 +1079,7 @@ globalThis.F = (() => {
 		const j = joints(pose);
 		const b = bike(c, { crank: j.crank, water, lamp });
 		const top = pose === 'easy' || pose === 'wait';
+		/** An arm that reaches for the bars, with its hand on them. */
 		const reach = (target, far) => {
 			const from = add(j.shoulder, far ? [3.5, -0.5] : [0, 0]);
 			const wrist = add(target, top ? [-5.4, -3.6] : j.low ? [-5, -2.6] : [-6.2, -2.2]);
@@ -1067,6 +1092,7 @@ globalThis.F = (() => {
 						: onHood(target, c, far))
 			);
 		};
+		/** An arm in the air, with an open hand. */
 		const raised = (wrist, far) =>
 			hand(wrist, far ? -112 : -58, c, far, { open: true, glove: true }) +
 			arm(add(j.shoulder, far ? [-1, 0] : [1.4, 0]), wrist, c, far, { way: far ? 1 : -1 });
@@ -1079,6 +1105,7 @@ globalThis.F = (() => {
 	/** The shadow of rider and bike on the road, from the same joints. */
 	const shadow = (pose) => {
 		const j = joints(pose);
+		/** Where the knee is above this foot. */
 		const knee = (foot) => bend(j.hip, foot, 44.5, 43.5, 1);
 		const [a, b] = [knee(j.nearFoot), knee(j.farFoot)];
 		const hands = j.up
@@ -1186,12 +1213,14 @@ globalThis.F = (() => {
 		const shoulder = [31, -40];
 		const skull = [10.5, -52];
 		const farKnee = [108, -64];
+		/** The ropes from one end of the hammock. */
 		const rope = (x, y, ends) =>
 			line(ends.map(([a, b]) => `M${x} ${y}L${a} ${b}`).join(''), '#fff3df', 0.9);
 		const back =
 			'M-6 -51C16 -40 36 -34 57 -34C78 -34 98 -39 120 -50C112 -30 88 -12 57 -12C26 -12 2 -30 -6 -51z';
 		const front =
 			'M-6 -51C14 -34 34 -26.500 57 -26.500C80 -26.500 100 -33.500 120 -50C115 -20 90 1 57 1C24 1 -1 -20 -6 -51z';
+		/** A stripe on the cloth of the hammock. */
 		const stripes = (y, color, w) =>
 			line(
 				`M-12 ${-52 + y}C12 ${-34 + y} 34 ${-26 + y} 57 ${-26 + y}C80 ${-26 + y} 102 ${-34 + y} 126 ${-52 + y}`,

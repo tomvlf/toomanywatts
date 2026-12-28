@@ -190,28 +190,10 @@
 	};
 
 	/* ---- the week ---- */
-	const TILE = {
-		hard: ['#ffd98a', '#ee7a3f', '#4b1f36'],
-		medium: ['#d8ec9f', '#4f9a52', '#1e4a34'],
-		easy: ['#a9def4', '#6fbf73', '#236b55'],
-		long: ['#ffd3ae', '#6f6bc9', '#2c2a6b'],
-		run: ['#ffd3df', '#d9688c', '#7a2c50'],
-		rest: ['#cfc6f7', '#a99be9', '#5b49b4']
-	};
 	const tile = (kind, steps, high) => {
 		// As wide as the day is on this screen, so that nothing is cut off.
 		const w = innerWidth >= 900 ? 48 : Math.max(44, Math.round((innerWidth - 80) / 7));
-		const h = high;
-		const mid = `<g transform="translate(${n1(w / 2 - 24)} 0)">`;
-		if (kind === 'goal')
-			return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="${w}" height="${h}" fill="#a5dcf3"/>${mid}<path d="M18 ${h}V9" stroke="#10333f" stroke-width="2.400" stroke-linecap="round"/><path d="M18 9h16v11H18z" fill="#fff"/><path d="M18 9h4v3.700h-4zM26 9h4v3.700h-4zM22 12.700h4v3.600h-4zM30 12.700h4v3.600h-4zM18 16.300h4V20h-4zM26 16.300h4V20h-4z" fill="#10333f"/></g><rect y="${h - 5}" width="${w}" height="5" fill="#5f6d74"/></svg>`;
-		const [sky, hill, land] = TILE[kind];
-		const s = steps && P.stage({ x0: 0, x1: w, foot: h - 5, peak: 7 }, steps, { rough: 0 });
-		// The hills of the workout, or a moon on a rest day.
-		const hills = s
-			? D.fill(s.shape, hill) + D.line(s.crest, '#fff', 1.6, 'opacity=".85"')
-			: `${mid}${D.fill('M27 7.500A7 7 0 1 0 33.500 17A8.400 8.400 0 0 1 27 7.500z', '#fff')}</g>`;
-		return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="${w}" height="${h}" fill="${sky}"/>${hills}<rect y="${h - 5}" width="${w}" height="5" fill="${land}"/></svg>`;
+		return `<svg viewBox="0 0 ${w} ${high}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${HOME.tile(kind, steps, w, high)}</svg>`;
 	};
 	const strip = () => {
 		const days = H.days.slice(0, 7);
@@ -240,61 +222,6 @@
 	};
 
 	/* ---- the picture ---- */
-	const POSE = { hard: 'climb', medium: 'steady', easy: 'easy', long: 'steady', goal: 'wait' };
-	/** Who is in the picture: the drawing, where the balloon points to, and on which side it stands. */
-	const cast = (l, pose) => {
-		const c = F.WHO[who];
-		if (l.absent) return { art: F.alone(who, { water: water() }), mouth: null };
-		if (l.kind === 'rest') return { art: F.lounger(who), mouth: [6, -70], where: 'above' };
-		if (l.kind === 'new')
-			return {
-				art:
-					F.alone(who, { water: 1 }) +
-					F.helmet([98, -66], 26, c) +
-					F.rideShoe([137, 15], 2, c, true) +
-					F.rideShoe([146, 18], -5, c, false),
-				mouth: [0, 0]
-			};
-		if (l.kind === 'run')
-			return {
-				art: F.runShadow() + F.runner(who, { up: l.done, night: l.dark }),
-				mouth: l.done ? [72, -118] : [34, -124],
-				where: l.done ? 'after' : ''
-			};
-		const j = F.joints(pose);
-		return {
-			art:
-				F.shadow(pose) +
-				(l.lamp ? P.beams() : '') +
-				F.rider(pose, who, {
-					water: water(),
-					number: l.kind === 'goal',
-					lamp: l.lamp,
-					night: l.dark
-				}),
-			mouth: [j.skull[0] + (l.done ? 19 : -18), j.skull[1] - 2],
-			where: l.done ? 'after' : ''
-		};
-	};
-	/** What happened, on top of the place: flags and cheers after the ride, a barrier when it waits. */
-	const extras = (l, v, place) => {
-		if (l.done && place.stage)
-			return {
-				land:
-					P.flags(place.stage) +
-					(l.kind === 'hard' ? P.crowd(v, -6, place.fans, 5) + P.crowd(v, 5, place.fans, 23) : ''),
-				near: P.confetti(v, ['#fbb13c', '#f0533f', '#ffffff', '#1d8388'])
-			};
-		if (l.held)
-			return {
-				land:
-					P.cloud(v.x0 + 52, v.clear + 34, 1.5, '#b3a7b6') +
-					P.cloud(v.x0 + 4, v.clear + 46, 1.7, '#8d8398') +
-					P.cloud(v.x1 - 86, v.clear + 48, 1.9, '#8d8398'),
-				near: `<g transform="translate(155 ${n1(P.on(v, 155, 32))}) rotate(-7) scale(.92)">${P.barrier()}</g>`
-			};
-		return { land: '', near: '' };
-	};
 	/** The size the picture was drawn for. */
 	let drawn = '';
 	const size = () => {
@@ -308,91 +235,44 @@
 		const part = (name) => pic.querySelector(name);
 		const [w, h] = [pic.clientWidth, pic.clientHeight];
 		const wide = innerWidth >= 900;
-		const l = { ...look(), ...light(H.session()) };
 		const small = h < 620 && !wide;
-		const low = wide ? h * 0.86 : $('.card').offsetTop - (small ? 24 : 38);
-		const top = part('.words').offsetHeight;
+		const l = { ...look(), ...light(H.session()) };
 		const written = l.s && l.s.effort !== 'easy' && !l.held && !l.done && !l.absent;
-		const label = written ? (small ? 24 : wide ? 56 : 42) : 8;
-		// The rider is as large as the room between the words and the card allows.
-		const k = P.clamp(
-			Math.min(
-				(w - (wide ? 230 : 92)) / 166,
-				(low - top - label - (small ? 12 : 26)) / (l.done ? 204 : l.kind === 'goal' ? 216 : 182)
-			),
-			0.4,
-			4.4
+		const [sign, says] = [part('.sign'), part('.says')];
+		const art = HOME.picture(
+			{ ...l, who, water: water(), written },
+			{
+				w,
+				h,
+				wide,
+				card: $('.card').offsetTop,
+				words: part('.words').offsetHeight,
+				sign: Boolean(sign),
+				balloon: says ? says.offsetWidth : 0
+			}
 		);
-		// On a short screen the rider is small and stands further in, so that the balloon fits behind.
-		const left = (w - 166 * k) * (wide || w - 166 * k > 130 ? 0.42 : 0.2);
-		const slope = l.kind === 'hard' ? 7 : 0;
-		const v = {
-			x0: -33.5 - left / k,
-			x1: -33.5 + (w - left) / k,
-			y0: 34 - low / k,
-			y1: 34 + (h - low) / k,
-			clear: 34 - (low - top) / k,
-			foot: -30,
-			peak: 34 - (low - top - label - 8 - (l.done ? 24 * k : 0)) / k,
-			steps: l.steps,
-			who,
-			water: water(),
-			dark: l.dark,
-			rise: (x) => -(x - 49.5) * Math.tan((slope * Math.PI) / 180)
-		};
-		const px = (x, y) => [left + (x + 33.5) * k, low + (y - 34) * k];
-		const place = P.SCENES[l.kind](v);
-		pic.style.setProperty('--ink', l.dark ? '#ffffff' : place.ink);
+		pic.style.setProperty('--ink', art.ink);
 		pic.classList.toggle('absent', !!l.absent);
-		// A hammock and a parked bike belong to their place; a rider goes along.
-		pic.classList.toggle('stays', !!l.absent || l.kind === 'rest' || l.kind === 'new');
-		const move = `translate(${n1(left + 33.5 * k)} ${n1(low - 34 * k)}) scale(${Math.round(k * 1000) / 1000})`;
-		const tilt = slope ? `rotate(${-slope} 49.500 34)` : '';
-		const pose = l.done ? 'won' : l.held ? 'wait' : POSE[l.kind];
-		const { art, mouth, where } = cast(l, pose);
-		const more = extras(l, v, place);
-		// The road sign: right of the front wheel, or behind the saddle when the road is closed.
-		const sign = part('.sign');
-		let pole = '';
-		if (sign) {
-			const size = Math.max(small ? 54 : 64, 35 * k);
-			const X = l.held
-				? -33.5 + (size / 2 + 6 - left) / k
-				: Math.min(156, v.x1 - (size / 2 + 6) / k);
-			const foot = 26 + v.rise(X);
-			const board = l.kind === 'rest' ? -16 : l.held ? foot - 78 : foot - 32;
-			const [x, y] = px(X, board);
-			sign.style.cssText = `--size:${n1(size)}px;left:${n1(x)}px;top:${n1(y)}px`;
-			if (l.kind !== 'rest')
-				pole =
-					D.line(`M${n1(X)} ${n1(foot)}V${n1(board - 4)}`, '#e6edeb', 3.4) +
-					D.line(`M${n1(X + 1)} ${n1(foot)}V${n1(board - 4)}`, '#a5b5b1', 1.3);
-		}
+		pic.classList.toggle('stays', art.stays);
+		if (sign)
+			sign.style.cssText = `--size:${n1(art.sign.size)}px;left:${n1(art.sign.x)}px;top:${n1(art.sign.y)}px`;
 		const [land, rider, front] = pic.querySelectorAll('svg.layer:not(.before)');
 		for (const svg of [land, rider, front]) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-		land.innerHTML = `<g transform="${move}">${place.back}${place.stage ? P.crest(place.stage, place.crest) : ''}${place.over ?? ''}${more.land}${place.road ? P.road(v, place.road) : ''}${l.dark ? P.night(v, place) + (place.stage ? P.crest(place.stage, '#fff3cf') : '') : ''}${pole}</g>`;
-		rider.innerHTML = `<g transform="${move}"><g transform="${tilt}">${art}</g>${more.near}</g>`;
-		front.innerHTML = `<g transform="${move}"${l.dark ? ' opacity=".45"' : ''}>${place.front(52)}</g>`;
+		land.innerHTML = art.land;
+		rider.innerHTML = art.rider;
+		front.innerHTML = art.front;
 		// Words on the hills.
-		part('.peaks').innerHTML =
-			place.stage && written
-				? place.stage.tops
-						.map((t, i) => {
-							const [x, y] = px(t.x, t.y);
-							return `<span class="peak" style="left:${n1(x)}px;top:${n1(y - 7)}px">${t.min} min${small || i ? '' : `<small>${l.s.target}</small>`}</span>`;
-						})
-						.join('')
-				: '';
-		// The balloon stands behind the head.
-		const says = part('.says');
-		if (says) says.hidden = !mouth;
-		if (says && mouth) {
-			const p = D.turn([mouth[0] - 49.5, mouth[1] - 34], -slope);
-			const [x, y] = px(p[0] + 49.5, p[1] + 34);
-			const room = says.offsetWidth;
-			says.className = `pill says ${where ?? ''}`;
-			says.style.left = `${n1(where === 'after' ? Math.min(x + 8, w - room - 10) : where === 'above' ? Math.max(x, room * 0.3 + 10) : Math.max(x - 10, room + 10))}px`;
-			says.style.top = `${n1(where === 'above' ? y - 12 : where === 'after' ? y + Math.max(26, 12 * k) : y)}px`;
+		part('.peaks').innerHTML = art.tops
+			.map(
+				(t, i) =>
+					`<span class="peak" style="left:${n1(t.x)}px;top:${n1(t.y)}px">${t.min} min${small || i ? '' : `<small>${l.s.target}</small>`}</span>`
+			)
+			.join('');
+		if (says) says.hidden = !art.says;
+		if (says && art.says) {
+			says.className = `pill says ${art.says.where}`;
+			says.style.left = `${n1(art.says.x)}px`;
+			says.style.top = `${n1(art.says.y)}px`;
 		}
 	};
 	const bottleIcon = () =>
