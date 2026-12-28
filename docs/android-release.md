@@ -46,7 +46,7 @@ cd android && gradle assembleRelease
 ```
 
 Bump `versionCode` / `versionName` in `android/app/build.gradle` (`defaultConfig`) per release
-(today: `1` / `1.0`). The Android CI workflow (`.github/workflows/android.yml`) pins the
+(today: `2` / `1.1`). The Android CI workflow (`.github/workflows/android.yml`) pins the
 toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;android-37.2` +
 `build-tools;37.0.0` — use the same versions for release builds.
 
