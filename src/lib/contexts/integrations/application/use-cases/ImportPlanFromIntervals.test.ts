@@ -116,9 +116,18 @@ it('imports the plan from its manifest event and marks the revision as already s
 	expect(drafts[0].sessions.map((row) => row.id)).toEqual(['s1', 's2']);
 	expect(drafts[0].sessions.every((row) => row.status === 'planned')).toBe(true);
 	expect(events).toEqual([{ planId: 'p1', sessions: 2, skipped: [] }]);
-	// The marker stops the next background sync from re-pushing (and wiping) the imported plan.
+	// The marker stops the next background sync from re-pushing (and wiping) the imported plan,
+	// and records the listed day range so a later reset cleanup finds every event seen here.
+	const marked = localDay(now);
 	expect(planSync.read()).toEqual(
-		ok({ athleteId: 'i1', planId: 'p1', revision: 1, syncedAt: now })
+		ok({
+			athleteId: 'i1',
+			planId: 'p1',
+			revision: 1,
+			syncedAt: now,
+			oldestDay: addDays(marked, -370),
+			newestDay: addDays(marked, 370)
+		})
 	);
 });
 

@@ -615,6 +615,86 @@ test('pushes the coach plan with its workout file and manifest, and deletes only
 		.toEqual(['/api/v1/athlete/i77/events/599']);
 });
 
+test('resetting the coach deletes the plan events on Intervals.icu right away', async ({
+	page
+}) => {
+	await page.clock.install({ time: new Date('2026-12-19T08:00:00') });
+	// A marker from an old push, so connecting does not push or delete anything by itself.
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'tmw.intervals.planSync',
+			JSON.stringify({
+				athleteId: 'i77',
+				planId: 'plan-e2e',
+				revision: 1,
+				syncedAt: Date.UTC(2026, 9, 20, 12),
+				oldestDay: '2026-10-20',
+				newestDay: '2026-12-23'
+			})
+		);
+	});
+	const sent = await fakeIntervals(page, [], [
+		{
+			id: 601,
+			start_date_local: '2026-10-20T00:00:00',
+			name: 'Old session',
+			external_id: 'toomanywatts:plan:plan-e2e:session:session-e2e',
+			description: null
+		},
+		{
+			id: 602,
+			start_date_local: '2026-10-20T00:00:00',
+			name: 'TMW plan data',
+			category: 'NOTE',
+			external_id: 'toomanywatts:plan:plan-e2e:manifest',
+			description: '{}'
+		},
+		{
+			id: 603,
+			start_date_local: '2026-10-20T00:00:00',
+			name: 'Someone else',
+			external_id: null,
+			description: null
+		}
+	]);
+	const card = await openSettings(page, 'intervals');
+	await seedPlan(page);
+	const since = await page.evaluate(() => Date.now());
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Connect' }).click();
+	await expect(card.getByText(/Connected to Intervals.icu/)).toBeVisible();
+	await syncFinished(page, since);
+	// The connect sync saw the unchanged revision and deleted nothing.
+	expect(sent.filter((request) => request.method() === 'DELETE')).toHaveLength(0);
+
+	// Reset the plan on the Coach page; no sync button is pressed anywhere in this flow.
+	await page.goto('/coach');
+	await expect(page.getByRole('region', { name: 'Today', exact: true })).toBeVisible();
+	const sheet = (title: string | RegExp) =>
+		page.locator('dialog').filter({ has: page.getByRole('heading', { name: title }) });
+	await page.getByRole('button', { name: 'Your plan' }).click();
+	await sheet('Your plan').getByRole('button', { name: 'Reset plan' }).click();
+	const reset = sheet('Reset plan');
+	await expect(reset).toContainText('deleted there right away');
+	await reset.getByLabel('Type RESET to confirm').fill('RESET');
+	await reset.getByRole('button', { name: 'Reset plan', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'New plan' })).toBeVisible();
+
+	// The reset itself triggered the cleanup: both marked events are deleted, the foreign one stays.
+	await expect
+		.poll(
+			() =>
+				sent
+					.filter((request) => request.method() === 'DELETE')
+					.map((request) => new URL(request.url()).pathname),
+			{ timeout: 30_000 }
+		)
+		.toEqual(['/api/v1/athlete/i77/events/601', '/api/v1/athlete/i77/events/602']);
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('tmw.intervals.planSync')))
+		.toBeNull();
+});
+
 test('imports a plan from the calendar onto a fresh instance, then refuses a second import', async ({
 	page
 }) => {

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { addDays, localDay } from './history';
 import {
 	encodeManifestPayload,
+	eventDayRange,
 	isManifestExternalId,
 	manifestToPlanDraft,
 	newestManifest,
+	planDeleteWindow,
 	planExternalId,
 	planManifestExternalId,
 	planToEvents,
@@ -325,5 +328,65 @@ describe('staleRemoteIds', () => {
 		];
 		const desired = new Set(['toomanywatts:plan:p1:session:kept']);
 		expect(staleRemoteIds(remote, desired)).toEqual(['r1', 'r2']);
+	});
+});
+
+describe('planDeleteWindow', () => {
+	const today = '2026-12-17';
+
+	it('answers the standard sliding window without a marker', () => {
+		expect(planDeleteWindow(today, null)).toEqual({
+			oldest: addDays(today, -31),
+			newest: addDays(today, 370)
+		});
+	});
+
+	it('reaches the marker event days beyond the standard window', () => {
+		expect(
+			planDeleteWindow(today, {
+				syncedAt: 1,
+				oldestDay: addDays(today, -60),
+				newestDay: addDays(today, 500)
+			})
+		).toEqual({ oldest: addDays(today, -60), newest: addDays(today, 500) });
+	});
+
+	it('never narrows the standard window when the marker range sits inside it', () => {
+		expect(
+			planDeleteWindow(today, {
+				syncedAt: 1,
+				oldestDay: addDays(today, -5),
+				newestDay: addDays(today, 5)
+			})
+		).toEqual({ oldest: addDays(today, -31), newest: addDays(today, 370) });
+	});
+
+	it('falls back to the last push day for an old marker without event days', () => {
+		const syncedAt = Date.UTC(2020, 0, 15, 12);
+		expect(planDeleteWindow(today, { syncedAt })).toEqual({
+			oldest: localDay(syncedAt),
+			newest: addDays(today, 370)
+		});
+	});
+
+	it('falls back to the manifest search window for a recent push without event days', () => {
+		const syncedAt = Date.UTC(2026, 11, 1, 12);
+		expect(planDeleteWindow(today, { syncedAt }).oldest).toBe(addDays(today, -370));
+	});
+});
+
+describe('eventDayRange', () => {
+	it('spans the written days, including today', () => {
+		expect(eventDayRange('2026-12-17', ['2026-12-20', '2026-12-18'])).toEqual({
+			oldestDay: '2026-12-17',
+			newestDay: '2026-12-20'
+		});
+	});
+
+	it('answers today for a push without events', () => {
+		expect(eventDayRange('2026-12-17', [])).toEqual({
+			oldestDay: '2026-12-17',
+			newestDay: '2026-12-17'
+		});
 	});
 });
