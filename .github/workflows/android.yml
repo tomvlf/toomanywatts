@@ -67,7 +67,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add android/build-log.txt
           git commit -m "ci: gradle build log" || true
-          git push || true
+          BRANCH="${{ github.event.pull_request.head.ref || github.ref_name }}"
+          git push origin "HEAD:refs/heads/$BRANCH" || true
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
