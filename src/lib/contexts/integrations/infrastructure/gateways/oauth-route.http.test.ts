@@ -78,3 +78,24 @@ describe('oauthRouteGateway exchange', () => {
 		expect((await setup(reply(200, {}), false).gateway.exchange(input)).ok).toBe(false);
 	});
 });
+
+describe('oauthRouteGateway defaults and timeouts', () => {
+	it('uses the browser defaults when no deps are given', async () => {
+		const fetchMock = vi.fn(async () => reply(200, { clientId: '42' }));
+		vi.stubGlobal('fetch', fetchMock);
+		try {
+			const gateway = oauthRouteGateway();
+			expect(await gateway.read()).toEqual(ok({ clientId: '42' }));
+			expect(fetchMock).toHaveBeenCalledOnce();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('names a timeout honestly', async () => {
+		const { gateway } = setup(new DOMException('slow', 'TimeoutError'));
+		expect(await gateway.read()).toEqual(
+			err('The OAuth route did not answer in time. Try again later.')
+		);
+	});
+});

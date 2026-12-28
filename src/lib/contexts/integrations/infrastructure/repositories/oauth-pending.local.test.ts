@@ -67,3 +67,24 @@ describe('localPendingOAuthStore', () => {
 		expect(blocked.write(attempt).ok).toBe(false);
 	});
 });
+
+describe('localPendingOAuthStore failure paths', () => {
+	it('reports a throwing storage getter', () => {
+		const store = localPendingOAuthStore(() => {
+			throw new Error('denied');
+		});
+		expect(store.read().ok).toBe(false);
+		expect(store.write(attempt).ok).toBe(false);
+	});
+
+	it('reports a removeItem failure on clear', () => {
+		const store = localPendingOAuthStore(() => ({
+			getItem: () => null,
+			setItem: () => {},
+			removeItem: () => {
+				throw new DOMException('denied', 'SecurityError');
+			}
+		}));
+		expect(store.clear().ok).toBe(false);
+	});
+});

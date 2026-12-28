@@ -133,6 +133,25 @@ describe('BeginOAuthConnect', () => {
 		expect((await begin(false, null)).result.ok).toBe(false);
 		expect((await begin(false, { clientId: '' })).result.ok).toBe(false);
 	});
+
+	it('reports a config read failure and a pending-store write failure', async () => {
+		const configDown = await BeginOAuthConnect({
+			config: { read: () => Promise.resolve(err('config down')) },
+			pending: memoryPendingOAuthStore(),
+			pkce: fixedOAuthPkce(pair),
+			riding: () => false,
+			clock: fixedClock(5)
+		})('https://app.example');
+		expect(configDown).toEqual(err('config down'));
+		const quota = await BeginOAuthConnect({
+			config: memoryOAuthConfigSource(),
+			pending: { ...memoryPendingOAuthStore(), write: () => err('quota') },
+			pkce: fixedOAuthPkce(pair),
+			riding: () => false,
+			clock: fixedClock(5)
+		})('https://app.example');
+		expect(quota).toEqual(err('quota'));
+	});
 });
 
 describe('CompleteOAuthConnect', () => {
@@ -222,6 +241,46 @@ describe('CompleteOAuthConnect', () => {
 		expect(result.ok).toBe(false);
 		expect(unconfigured.exchangeCalls).toEqual([]);
 		expect(unconfigured.store.read()).toEqual(ok(null));
+	});
+
+	it('reports a pending read failure, a config failure and a store write failure', async () => {
+		const { gateway } = scriptedIntervalsGateway();
+		const attempt = {
+			state: 'state-1',
+			verifier: 'verifier-1',
+			redirectUri: 'https://app.example/settings/intervals/callback',
+			createdAt: 1
+		};
+		const base = {
+			config: memoryOAuthConfigSource(),
+			exchange: memoryOAuthExchange().exchange,
+			gateway,
+			bus: new EventBus(),
+			clock: fixedClock(5)
+		};
+		const input = { code: 'code-1', state: 'state-1' };
+		// pending.read() fails
+		const readDown = await CompleteOAuthConnect({
+			...base,
+			pending: { ...memoryPendingOAuthStore(attempt), read: () => err('storage down') },
+			store: memoryConnectionStore()
+		})(input);
+		expect(readDown).toEqual(err('storage down'));
+		// config.read() fails, before any exchange
+		const configDown = await CompleteOAuthConnect({
+			...base,
+			config: { read: () => Promise.resolve(err('config down')) },
+			pending: memoryPendingOAuthStore(attempt),
+			store: memoryConnectionStore()
+		})(input);
+		expect(configDown).toEqual(err('config down'));
+		// store.write() fails after a successful exchange and token check
+		const writeDown = await CompleteOAuthConnect({
+			...base,
+			pending: memoryPendingOAuthStore(attempt),
+			store: { ...memoryConnectionStore(), write: () => err('quota') }
+		})(input);
+		expect(writeDown).toEqual(err('quota'));
 	});
 
 	it('never puts the token in an error message', async () => {
