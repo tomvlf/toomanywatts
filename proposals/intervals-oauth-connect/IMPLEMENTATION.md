@@ -1,5 +1,16 @@
 # Implementation plan — Intervals.icu OAuth connect
 
+## Status tracker (updated by whoever works on this)
+
+| Phase | State | Notes |
+| --- | --- | --- |
+| 0 — probes + decisions | **Done 2026-12-28** | Probes 1–2 committed; D5 decided (option C); D1–D4 still open (owner) |
+| 1 — domain + use cases | **Done 2026-12-28** (commit `feat(integrations): …phase 1`) | Credential union, Begin/CompleteOAuthConnect, async DisconnectIntervals with best-effort revoke, backward-compatible localStorage parsing, Basic/Bearer gateway. 160 ctx tests, full unit suite, agentic, lint, build all green. Not yet wired into `module.ts` (phase 2). |
+| 2 — infrastructure + UI | Not started | Needs D1 (client_id) for real testing; wiring of the new ports into `module.ts`; callback route; settings UI; e2e |
+| 3 — exchange route (Worker) | Not started | Needs D4 (owner approval of `cloudflare.config.ts` etc.) |
+| 4 — security verification | Not started | Includes `no-secrets.test.ts` repo guard |
+| 5 — docs + constraint amendment | Not started | Needs D4 (AGENTS.md is CODEOWNERS) |
+
 Plan for the implementing agent. Read [README.md](./README.md) first; it contains the
 research, the threat model and the owner decisions D1–D5 (D5 decided: option C).
 **Do not start before D1–D4 are answered.** **D5 is DECIDED (2026-12-28): option C** — the same-origin exchange

@@ -2,7 +2,10 @@
 import { expect, it } from 'vitest';
 import {
 	fakeFitEncoder,
+	fixedOAuthPkce,
 	memoryConnectionStore,
+	memoryOAuthExchange,
+	memoryPendingOAuthStore,
 	memoryUploadLedger,
 	memoryActivityImporter,
 	memoryImportState,
@@ -16,7 +19,7 @@ const connection = {
 	athleteName: null,
 	connectedAt: 1,
 	keyHint: 'abcd',
-	key: 'abcd'
+	credential: { kind: 'apiKey', key: 'abcd' } as const
 };
 
 it('stores and clears a connection in memory', () => {
@@ -43,10 +46,40 @@ it('finds sources, encodes and answers without a network', async () => {
 	const empty = { sport: 'ride', startedAt: 0, samples: [], laps: [] };
 	expect((await fakeFitEncoder.encode(empty)).ok).toBe(false);
 	const { gateway, calls } = scriptedIntervalsGateway();
-	expect(await gateway.athlete('k')).toEqual({ ok: true, value: { id: 'i1', name: 'Athlete' } });
+	const credential = { kind: 'apiKey', key: 'k' } as const;
+	expect(await gateway.athlete(credential)).toEqual({ ok: true, value: { id: 'i1', name: 'Athlete' } });
 	const file = { filename: 'a.fit', bytes: new Uint8Array(1), name: 'n', externalId: 'e' };
 	expect((await gateway.upload(connection, file)).ok).toBe(true);
 	expect(calls).toMatchObject({ athlete: ['k'], upload: [{ athleteId: 'i1', file }] });
+});
+
+it('revokes OAuth tokens but never sends a request for API keys', async () => {
+	const { gateway, calls } = scriptedIntervalsGateway();
+	expect(await gateway.revoke(connection)).toEqual(ok(undefined));
+	expect(calls.revoke).toEqual([]);
+	const oauth = { ...connection, credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const };
+	expect(await gateway.revoke(oauth)).toEqual(ok(undefined));
+	expect(calls.revoke).toEqual(['i1']);
+	const refused = scriptedIntervalsGateway({ revoke: err('down') }).gateway;
+	expect(await refused.revoke(oauth)).toEqual(err('down'));
+});
+
+it('fakes the OAuth exchange, pending attempt and PKCE pair', async () => {
+	const { exchange, calls } = memoryOAuthExchange();
+	const input = { code: 'c', verifier: 'v', redirectUri: 'https://app.example/cb', clientId: '42' };
+	expect(await exchange.exchange(input)).toEqual(ok({ accessToken: 'test-token-never-real' }));
+	expect(calls).toEqual([input]);
+	const failing = memoryOAuthExchange(err('refused')).exchange;
+	expect(await failing.exchange(input)).toEqual(err('refused'));
+	const pending = memoryPendingOAuthStore();
+	expect(pending.read()).toEqual(ok(null));
+	const attempt = { state: 's', verifier: 'v', redirectUri: 'https://app.example/cb', createdAt: 1 };
+	pending.write(attempt);
+	expect(pending.read()).toEqual(ok(attempt));
+	pending.clear();
+	expect(pending.read()).toEqual(ok(null));
+	const pair = { state: 's', verifier: 'v', challenge: 'ch' };
+	expect(fixedOAuthPkce(pair).generate()).toEqual(pair);
 });
 
 it('scripts history: listing by window, files and failures', async () => {

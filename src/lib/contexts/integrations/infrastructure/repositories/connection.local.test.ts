@@ -24,10 +24,14 @@ const stored = {
 	athleteName: 'A',
 	connectedAt: 1,
 	keyHint: 'wxyz',
-	key: 'k-wxyz'
+	credential: { kind: 'apiKey', key: 'k-wxyz' } as const
 };
 
 describe('localConnectionStore', () => {
+	it('keeps the storage key stable so an update never loses a connection', () => {
+		expect(CONNECTION_KEY).toBe('tmw.intervals.connection');
+	});
+
 	it('round-trips the link and clears it', () => {
 		const storage = memoryStorage();
 		const store = localConnectionStore(() => storage);
@@ -36,6 +40,18 @@ describe('localConnectionStore', () => {
 		expect(store.read()).toEqual(ok(stored));
 		store.clear();
 		expect(storage.items.has(CONNECTION_KEY)).toBe(false);
+	});
+
+	it('round-trips an OAuth credential', () => {
+		const storage = memoryStorage();
+		const store = localConnectionStore(() => storage);
+		const oauth = {
+			...stored,
+			keyHint: 'real',
+			credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const
+		};
+		expect(store.write(oauth)).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok(oauth));
 	});
 
 	it('reads a corrupt or partial entry as not connected, and fills a missing hint', () => {
@@ -49,9 +65,26 @@ describe('localConnectionStore', () => {
 		expect(localConnectionStore(() => memoryStorage({ [CONNECTION_KEY]: '7' })).read()).toEqual(
 			ok(null)
 		);
+		const badCredential = JSON.stringify({
+			athleteId: 'i1',
+			connectedAt: 1,
+			credential: { kind: 'oauth', accessToken: 5 }
+		});
+		expect(
+			localConnectionStore(() => memoryStorage({ [CONNECTION_KEY]: badCredential })).read()
+		).toEqual(ok(null));
+	});
+
+	it('reads entries saved before the credential union as API-key connections', () => {
 		const old = JSON.stringify({ key: 'k-1234', athleteId: 'i1', connectedAt: 1, athleteName: '' });
 		expect(localConnectionStore(() => memoryStorage({ [CONNECTION_KEY]: old })).read()).toEqual(
-			ok({ key: 'k-1234', athleteId: 'i1', connectedAt: 1, athleteName: null, keyHint: '1234' })
+			ok({
+				athleteId: 'i1',
+				athleteName: null,
+				connectedAt: 1,
+				keyHint: '1234',
+				credential: { kind: 'apiKey', key: 'k-1234' }
+			})
 		);
 	});
 

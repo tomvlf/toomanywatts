@@ -58,7 +58,7 @@ it('composes connect, status and upload over one store', async () => {
 	expect(app.syncStatus()).toEqual(ok(null));
 	expect((await app.sync()).ok).toBe(true);
 	expect(app.syncStatus()).toMatchObject(ok({ athleteId: 'i1' }));
-	expect(app.disconnect()).toEqual(ok(undefined));
+	expect(await app.disconnect()).toEqual(ok(undefined));
 	// Without a key nothing syncs.
 	expect(await app.sync({ force: true })).toEqual(ok(null));
 });

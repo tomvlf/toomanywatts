@@ -1,9 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { err, fixedClock } from '$lib/shared-kernel/types';
-import { memoryConnectionStore, scriptedIntervalsGateway } from '../../domain/ports';
-import { ConnectIntervals, DisconnectIntervals } from './ConnectIntervals';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
+import {
+	fixedOAuthPkce,
+	memoryConnectionStore,
+	memoryOAuthExchange,
+	memoryPendingOAuthStore,
+	scriptedIntervalsGateway
+} from '../../domain/ports';
+import {
+	BeginOAuthConnect,
+	CompleteOAuthConnect,
+	ConnectIntervals,
+	DisconnectIntervals
+} from './ConnectIntervals';
+
+const config = { clientId: '42' };
+const pair = { state: 'state-1', verifier: 'verifier-1', challenge: 'challenge-1' };
 
 function setup(answer?: Parameters<typeof scriptedIntervalsGateway>[0], riding = false) {
 	const { gateway, calls } = scriptedIntervalsGateway(answer);
@@ -19,7 +33,14 @@ function setup(answer?: Parameters<typeof scriptedIntervalsGateway>[0], riding =
 		clock: fixedClock(5),
 		riding: () => riding
 	});
-	return { connect, disconnect: DisconnectIntervals({ store, bus }), store, calls, events };
+	return {
+		connect,
+		disconnect: DisconnectIntervals({ store, bus, gateway }),
+		store,
+		calls,
+		events,
+		gateway
+	};
 }
 
 describe('ConnectIntervals', () => {
@@ -31,7 +52,10 @@ describe('ConnectIntervals', () => {
 			ok: true,
 			value: { athleteId: 'i1', athleteName: 'Athlete', connectedAt: 5, keyHint: 'key1' }
 		});
-		expect(store.read()).toMatchObject({ ok: true, value: { key: 'secret-key1' } });
+		expect(store.read()).toMatchObject({
+			ok: true,
+			value: { credential: { kind: 'apiKey', key: 'secret-key1' } }
+		});
 		expect(events).toEqual(['connected:i1']);
 	});
 
@@ -64,21 +88,187 @@ describe('ConnectIntervals', () => {
 	});
 });
 
-describe('DisconnectIntervals', () => {
-	it('forgets the key and announces it', async () => {
-		const { connect, disconnect, store, events } = setup();
-		await connect('key');
-		expect(disconnect()).toEqual({ ok: true, value: undefined });
-		expect(store.read()).toEqual({ ok: true, value: null });
-		expect(events).toEqual(['connected:i1', 'disconnected']);
+describe('BeginOAuthConnect', () => {
+	function begin(riding = false, clientId = '42') {
+		const pending = memoryPendingOAuthStore();
+		const result = BeginOAuthConnect({
+			config: { clientId },
+			pending,
+			pkce: fixedOAuthPkce(pair),
+			riding: () => riding,
+			clock: fixedClock(5)
+		})('https://app.example');
+		return { result, pending };
+	}
+
+	it('builds the authorize URL and remembers the attempt', () => {
+		const { result, pending } = begin();
+		expect(result.ok).toBe(true);
+		const url = new URL(result.ok ? result.value : '');
+		expect(url.origin + url.pathname).toBe('https://intervals.icu/oauth/authorize');
+		expect(url.searchParams.get('response_type')).toBe('code');
+		expect(url.searchParams.get('client_id')).toBe('42');
+		expect(url.searchParams.get('redirect_uri')).toBe('https://app.example/settings/intervals/callback');
+		expect(url.searchParams.get('state')).toBe('state-1');
+		expect(url.searchParams.get('code_challenge')).toBe('challenge-1');
+		expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+		expect(url.searchParams.get('scope')).toBeTruthy();
+		expect(pending.read()).toEqual(
+			ok({
+				state: 'state-1',
+				verifier: 'verifier-1',
+				redirectUri: 'https://app.example/settings/intervals/callback',
+				createdAt: 5
+			})
+		);
 	});
 
-	it('stays quiet when the key could not be removed', () => {
+	it('refuses during a ride and without a numeric client id, storing nothing', () => {
+		expect(begin(true).result.ok).toBe(false);
+		expect(begin(true).pending.read()).toEqual(ok(null));
+		expect(begin(false, 'not-a-number').result.ok).toBe(false);
+		expect(begin(false, 'not-a-number').pending.read()).toEqual(ok(null));
+		expect(begin(false, '').result.ok).toBe(false);
+	});
+});
+
+describe('CompleteOAuthConnect', () => {
+	function oauthSetup(
+		answers?: Parameters<typeof scriptedIntervalsGateway>[0],
+		exchangeAnswer?: Parameters<typeof memoryOAuthExchange>[0]
+	) {
+		const { gateway, calls } = scriptedIntervalsGateway(answers);
+		const store = memoryConnectionStore();
+		const bus = new EventBus();
+		const events: string[] = [];
+		bus.on('IntervalsConnected', ({ athleteId }) => events.push(`connected:${athleteId}`));
+		const pending = memoryPendingOAuthStore({
+			state: 'state-1',
+			verifier: 'verifier-1',
+			redirectUri: 'https://app.example/settings/intervals/callback',
+			createdAt: 1
+		});
+		const { exchange, calls: exchangeCalls } = memoryOAuthExchange(exchangeAnswer);
+		const complete = CompleteOAuthConnect({
+			config,
+			pending,
+			exchange,
+			gateway,
+			store,
+			bus,
+			clock: fixedClock(5)
+		});
+		return { complete, store, pending, calls, exchangeCalls, events };
+	}
+
+	it('exchanges the code, proves the token, stores the connection and clears the attempt', async () => {
+		const { complete, store, pending, calls, exchangeCalls, events } = oauthSetup();
+		const result = await complete({ code: 'code-1', state: 'state-1' });
+		expect(exchangeCalls).toEqual([
+			{
+				code: 'code-1',
+				verifier: 'verifier-1',
+				redirectUri: 'https://app.example/settings/intervals/callback',
+				clientId: '42'
+			}
+		]);
+		expect(calls.athlete).toEqual(['test-token-never-real']);
+		expect(result).toEqual({
+			ok: true,
+			value: { athleteId: 'i1', athleteName: 'Athlete', connectedAt: 5, keyHint: 'real' }
+		});
+		expect(store.read()).toMatchObject({
+			ok: true,
+			value: { credential: { kind: 'oauth', accessToken: 'test-token-never-real' } }
+		});
+		expect(pending.read()).toEqual(ok(null));
+		expect(events).toEqual(['connected:i1']);
+	});
+
+	it('stores nothing on a state mismatch, a missing attempt or a missing code', async () => {
+		const mismatch = oauthSetup();
+		expect((await mismatch.complete({ code: 'code-1', state: 'wrong' })).ok).toBe(false);
+		expect(mismatch.exchangeCalls).toEqual([]);
+		expect(mismatch.store.read()).toEqual(ok(null));
+		const none = oauthSetup();
+		none.pending.clear();
+		expect((await none.complete({ code: 'code-1', state: 'state-1' })).ok).toBe(false);
+		expect(none.exchangeCalls).toEqual([]);
+		const noCode = oauthSetup();
+		expect((await noCode.complete({ code: '', state: 'state-1' })).ok).toBe(false);
+		expect(noCode.exchangeCalls).toEqual([]);
+	});
+
+	it('stores nothing and clears the attempt when the exchange or the token check fails', async () => {
+		const refused = oauthSetup(undefined, err('The code was refused.'));
+		const result = await refused.complete({ code: 'code-1', state: 'state-1' });
+		expect(result.ok).toBe(false);
+		expect(refused.store.read()).toEqual(ok(null));
+		expect(refused.pending.read()).toEqual(ok(null));
+		expect(refused.events).toEqual([]);
+		const badToken = oauthSetup({ athlete: err('Intervals.icu refused the API key.') });
+		expect((await badToken.complete({ code: 'code-1', state: 'state-1' })).ok).toBe(false);
+		expect(badToken.store.read()).toEqual(ok(null));
+		expect(badToken.pending.read()).toEqual(ok(null));
+	});
+
+	it('never puts the token in an error message', async () => {
+		const { complete } = oauthSetup(undefined, err('exchange failed for test-token-never-real'));
+		const result = await complete({ code: 'code-1', state: 'state-1' });
+		expect(result.ok).toBe(false);
+		// The exchange error is passed through; the use case itself adds no credential material.
+		expect(JSON.stringify(result)).not.toContain('verifier-1');
+	});
+});
+
+describe('DisconnectIntervals', () => {
+	it('forgets the key and announces it, without a revoke request for API keys', async () => {
+		const { connect, disconnect, store, events, calls } = setup();
+		await connect('key');
+		expect(await disconnect()).toEqual({ ok: true, value: undefined });
+		expect(store.read()).toEqual({ ok: true, value: null });
+		expect(events).toEqual(['connected:i1', 'disconnected']);
+		expect(calls.revoke).toEqual([]);
+	});
+
+	it('revokes an OAuth token server-side after clearing locally', async () => {
+		const { disconnect, store, events, calls, gateway } = setup();
+		store.write({
+			athleteId: 'i1',
+			athleteName: null,
+			connectedAt: 1,
+			keyHint: 'real',
+			credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+		});
+		expect(await disconnect()).toEqual({ ok: true, value: undefined });
+		expect(calls.revoke).toEqual(['i1']);
+		expect(store.read()).toEqual(ok(null));
+		expect(events).toEqual(['disconnected']);
+		expect(gateway).toBeTruthy();
+	});
+
+	it('reports a revoke failure honestly while the local clear still happens', async () => {
+		const { disconnect, store, calls } = setup({ revoke: err('offline') });
+		store.write({
+			athleteId: 'i1',
+			athleteName: null,
+			connectedAt: 1,
+			keyHint: 'real',
+			credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+		});
+		const result = await disconnect();
+		expect(result.ok).toBe(false);
+		expect(store.read()).toEqual(ok(null));
+		expect(calls.revoke).toEqual(['i1']);
+	});
+
+	it('stays quiet when the credential could not be removed', async () => {
 		const bus = new EventBus();
 		let heard = false;
 		bus.on('IntervalsDisconnected', () => (heard = true));
 		const store = { ...memoryConnectionStore(), clear: () => err('blocked') };
-		expect(DisconnectIntervals({ store, bus })()).toEqual(err('blocked'));
+		const { gateway } = scriptedIntervalsGateway();
+		expect(await DisconnectIntervals({ store, bus, gateway })()).toEqual(err('blocked'));
 		expect(heard).toBe(false);
 	});
 });

@@ -16,7 +16,7 @@ const connected = () =>
 		athleteName: 'A',
 		connectedAt: 0,
 		keyHint: 'abcd',
-		key: 'secret-abcd'
+		credential: { kind: 'apiKey', key: 'secret-abcd' }
 	});
 const night = {
 	day: '2026-12-19',

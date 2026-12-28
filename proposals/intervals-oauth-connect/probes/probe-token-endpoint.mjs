@@ -36,7 +36,7 @@ async function describe(label, response) {
 	console.log('all header names:', Object.keys(headers).sort().join(', '));
 
 	const text = await response.text();
-	let shape = '(empty body)';
+	let shape;
 	try {
 		const parsed = JSON.parse(text);
 		if (parsed && typeof parsed === 'object') {

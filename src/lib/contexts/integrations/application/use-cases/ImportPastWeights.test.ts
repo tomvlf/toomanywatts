@@ -9,7 +9,7 @@ import {
 } from '../../domain/ports';
 import { ImportPastWeights } from './ImportPastWeights';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 7, keyHint: 'k', key: 'k' };
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 7, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
 const weighings = ok([
 	{ day: '2026-12-20', kg: 72 },
 	{ day: '2025-08-26', kg: 74.5 },

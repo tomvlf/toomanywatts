@@ -71,7 +71,7 @@ async function main() {
 		}
 		console.log('content-type:', headers['content-type'] ?? '(none)');
 		const text = await response.text();
-		let shape = `(empty body)`;
+		let shape;
 		try {
 			const parsed = JSON.parse(text);
 			shape =
