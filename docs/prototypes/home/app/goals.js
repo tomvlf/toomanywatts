@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The places of the goals, as far as the moving road and the season need them: the sky, the far
 // land, the colors of the hills and what stands on them. Load after lands.js.
+//
+// `far` draws the land behind the hills for { w, h, y, u }: y is its top and u how large things are.
+// `flat` is a low picture with a title above it, and `sun` the height of the sun there.
 globalThis.GOALS = (() => {
 	const { cloud, birds, pines, trees, poplars, group, hotAir, box, circle, range } = P;
 	const { fill, line, dice, n } = D;
@@ -31,20 +34,10 @@ globalThis.GOALS = (() => {
 		road: { top: ['#f0c193', '#dca083', '#c98a80'], edge: '#fff0d8', line: '#fff0d8' },
 		old: { top: '#ffe2b6', edge: '#fff6e6', line: '#e9b98a' },
 		sky: (w, h) => L.sky(w, h, '#ffc65c', '#ffd98f', '#ffeec6'),
-		far: ({ w, h, y, u, wide }) =>
-			L.sun(w * 0.76, y - 6 * u, 50 * u, '#fff6dc', '#fff1c9') +
-			cloud(w * 0.02, y, 1.5 * u, '#fff3d4', '#ffe4b0') +
-			cloud(w * 0.52, y - 52 * u, 0.95 * u, '#fff3d4') +
-			cloud(w * 0.86, y + 32 * u, 1.1 * u, '#fff3d4', '#ffe4b0') +
-			birds(
-				[
-					[w * 0.42, y - 14 * u],
-					[w * 0.45, y - 8 * u],
-					[w * 0.39, y - 6 * u]
-				],
-				'#b5674a',
-				u
-			) +
+		far: ({ w, h, y, u, wide, sun, flat, narrow = Math.min(1, (h * 1.7) / w) }) =>
+			L.sun(w * 0.76, sun ?? y - 6 * u, 50 * u, '#fff6dc', '#fff1c9') +
+			clouds({ w, y: y + 6 * u, u, flat }, '#fff3d4', '#ffe4b0') +
+			flock({ w, y, u, flat }, '#b5674a') +
 			[
 				[0.93, 6, 0.42, 0.34, 5],
 				[0.1, 4, 0.36, 0.4, 12],
@@ -56,8 +49,8 @@ globalThis.GOALS = (() => {
 						x: w * x,
 						y: y + (4 + dy) * u,
 						base: y + 190 * u,
-						left: w * l,
-						right: w * r,
+						left: w * l * narrow,
+						right: w * r * narrow,
 						seed,
 						tones: ['#ffcb87', '#fcb873', '#f29f68', '#e98d5e'],
 						snow: ['#fff8e8', '#ffdcb2'],
@@ -77,7 +70,7 @@ globalThis.GOALS = (() => {
 				),
 				'#e28a5c'
 			)}</g>` +
-			group(w * (wide ? 0.2 : 0.17), y - 22 * u, 0.9 * u, hotAir()),
+			(flat ? '' : group(w * (wide ? 0.2 : 0.17), y - 22 * u, 0.9 * u, hotAir())),
 		trees: (list) => pines(list, 'currentColor', '#ffb98a2e'),
 		finish: () =>
 			L.people(-66, -26, 3, ['#7d2f3c', '#e2694a', '#5b2140', '#fbd08a'], 1.9, () => -3) +
@@ -165,23 +158,23 @@ globalThis.GOALS = (() => {
 			color
 		)}</g>`;
 	/** Clouds left, in the middle and right. */
-	const clouds = ({ w, y, u }, light, shade) =>
-		cloud(w * 0.03, y - 6 * u, 1.4 * u, light, shade) +
-		cloud(w * 0.5, y - 54 * u, 0.95 * u, light) +
+	const clouds = ({ w, y, u, flat }, light, shade) =>
+		cloud(w * 0.03, y + (flat ? 34 : -6) * u, 1.4 * u, light, shade) +
+		cloud(w * (flat ? 0.56 : 0.5), y + (flat ? 22 : -54) * u, 0.95 * u, light) +
 		cloud(w * 0.86, y + 22 * u, 1.05 * u, light, shade);
 	/** Three birds. */
-	const flock = ({ w, y, u }, color) =>
+	const flock = ({ w, y, u, flat }, color) =>
 		birds(
 			[
-				[w * 0.42, y - 14 * u],
-				[w * 0.45, y - 8 * u],
-				[w * 0.39, y - 6 * u]
+				[w * 0.42, y + (flat ? 24 : -14) * u],
+				[w * 0.45, y + (flat ? 30 : -8) * u],
+				[w * 0.39, y + (flat ? 32 : -6) * u]
 			],
 			color,
 			u
 		);
 	/** Mountains in the distance; each [x, y, left, right, seed]. */
-	const peaks = ({ w, y, u }, tones, snow, cap = 0.36) =>
+	const peaks = ({ w, h, y, u, narrow = Math.min(1, (h * 1.7) / w) }, tones, snow, cap = 0.36) =>
 		[
 			[0.93, 6, 0.42, 0.34, 5],
 			[0.1, 4, 0.36, 0.4, 12],
@@ -193,8 +186,8 @@ globalThis.GOALS = (() => {
 					x: w * x,
 					y: y + (4 + dy) * u,
 					base: y + 190 * u,
-					left: w * l,
-					right: w * r,
+					left: w * l * narrow,
+					right: w * r * narrow,
 					seed,
 					tones,
 					snow,
@@ -203,7 +196,8 @@ globalThis.GOALS = (() => {
 			)
 			.join('');
 	/** Houses, towers and spires of a city, in one color, with lit windows if asked. */
-	const skyline = ({ w, y, u }, low, color, seed, size = 1, lit = '') => {
+	const skyline = ({ w, y, u, flat }, low, color, seed, full = 1, lit = '') => {
+		const size = full * (flat ? 0.74 : 1);
 		const roll = dice(seed);
 		let [d, glass] = ['', ''];
 		for (let x = -20; x < w + 20;) {
@@ -310,7 +304,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#fff0c4', edge: '#fffdf4', line: '#dcbf7f' },
 		sky: (w, h) => L.sky(w, h, '#8fd6f2', '#c4ebf8', '#f1fbff'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y - 6 * f.u, 46 * f.u, '#fffbe6', '#fffdf0') +
+			L.sun(f.w * 0.76, f.sun ?? f.y - 6 * f.u, 46 * f.u, '#fffbe6', '#fffdf0') +
 			clouds(f, '#ffffff', '#dff2fb') +
 			flock(f, '#3f7c93') +
 			ridge(f, 96, '#c3e6b2', 4, 8) +
@@ -460,7 +454,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#ffe9b0', edge: '#fffaf0', line: '#dcae58' },
 		sky: (w, h) => L.sky(w, h, '#2456a6', '#5a8ad0', '#bcd6f5'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y - 10 * f.u, 34 * f.u, '#fff6dc', '#dfeafb') +
+			L.sun(f.w * 0.76, f.sun ?? f.y - 10 * f.u, 34 * f.u, '#fff6dc', '#dfeafb') +
 			clouds(f, '#dfeafb', '#bfd4f2') +
 			flock(f, '#dfeafb') +
 			peaks(f, ['#8fb0e2', '#7ea1d8', '#5880c2', '#456bae'], ['#ffffff', '#d3e2f8'], 0.46) +
@@ -503,7 +497,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#fff0c0', edge: '#fffdf4', line: '#dcbb62' },
 		sky: (w, h) => L.sky(w, h, '#bfe5d6', '#d9f1e6', '#f4fbf4'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y - 16 * f.u, 42 * f.u, '#fffdf0', '#fffdf4') +
+			L.sun(f.w * 0.76, f.sun ?? f.y - 16 * f.u, 42 * f.u, '#fffdf0', '#fffdf4') +
 			clouds({ ...f, y: f.y - 20 * f.u }, '#ffffff', '#e3f4ec') +
 			flock(f, '#4f9f8d') +
 			skyline(f, 104, '#aadcc9', 3, 1.25) +
@@ -544,7 +538,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#ffe6ac', edge: '#fffaf0', line: '#dcab52' },
 		sky: (w, h) => L.sky(w, h, '#e9e4fb', '#ddd3fa', '#fbeef0'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y - 16 * f.u, 42 * f.u, '#fbb13c', '#ffe3b0') +
+			L.sun(f.w * 0.76, f.sun ?? f.y - 16 * f.u, 42 * f.u, '#fbb13c', '#ffe3b0') +
 			clouds({ ...f, y: f.y - 20 * f.u }, '#ffffff', '#efe9fd') +
 			flock(f, '#8a76cc') +
 			skyline(f, 104, '#d3c8f5', 13, 1.3) +
@@ -586,7 +580,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#fdeec6', edge: '#c9a46c', line: '#c9a46c' },
 		sky: (w, h) => L.sky(w, h, '#cfe29a', '#e6f0c0', '#f7f9e0'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y - 6 * f.u, 44 * f.u, '#fffbe0', '#fffbe6') +
+			L.sun(f.w * 0.76, f.sun ?? f.y - 6 * f.u, 44 * f.u, '#fffbe0', '#fffbe6') +
 			clouds(f, '#fbfdee', '#e6f0c4') +
 			flock(f, '#5c8f55') +
 			peaks(f, ['#bcd992', '#abcd84', '#8fb970', '#7ca863'], ['#f7fbe6', '#dcebb8'], 0.2) +
@@ -647,7 +641,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#ffd9cf', edge: '#e23a2a', line: '#e23a2a' },
 		sky: (w, h) => L.sky(w, h, '#f7c948', '#fbdc7c', '#fff3c8'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y - 6 * f.u, 46 * f.u, '#fffbe6', '#fff6d0') +
+			L.sun(f.w * 0.76, f.sun ?? f.y - 6 * f.u, 46 * f.u, '#fffbe6', '#fff6d0') +
 			clouds(f, '#fff6d8', '#fbe3a0') +
 			flock(f, '#a9812a') +
 			ridge(f, 92, '#e9cf6c', 14, 13) +
@@ -694,7 +688,7 @@ globalThis.GOALS = (() => {
 		old: { top: '#ffe2a8', edge: '#fffaf0', line: '#e5a352' },
 		sky: (w, h) => L.sky(w, h, '#ff7a56', '#ff9d76', '#ffcfa6'),
 		far: (f) =>
-			L.sun(f.w * 0.76, f.y + 4 * f.u, 48 * f.u, '#ffe9b8', '#ffdca0') +
+			L.sun(f.w * 0.76, f.sun ?? f.y + 4 * f.u, 48 * f.u, '#ffe9b8', '#ffdca0') +
 			clouds({ ...f, y: f.y - 20 * f.u }, '#ffc3a0', '#ffae88') +
 			flock(f, '#a5301c') +
 			skyline(f, 104, '#f58a64', 17, 1.25) +

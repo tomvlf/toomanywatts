@@ -3,8 +3,7 @@
 // words come from the same sums as the page itself (road.ts); the drawing comes from road.js.
 (() => {
 	if (A.now || A.page !== 'coach') return;
-	const { fill, line, n, dice } = D;
-	const { group, range, cloud, pines } = P;
+	const { n } = D;
 	const { one, all } = A;
 	const [stage, pull] = [one('.stage'), one('.pull')];
 	const { w, h } = A.box(stage);
@@ -163,67 +162,21 @@
 		dash: p.getAttribute('stroke-dasharray'),
 		stroke: p.getAttribute('stroke')
 	}));
-	const [ex, ey] = place(one('g', card).getAttribute('transform'));
-	const layers = own.filter((p) => /ground-/.test(p.color));
-	const ridden = own.filter((p) => p.stroke && !p.dash && /^M[\d.]+ [\d.]+L/.test(p.d))[0];
+	const [ex] = place(one('g', card).getAttribute('transform'));
+	const layers = own.filter((p) => /ground-/.test(p.color)).map((p) => p.d);
+	const ridden = own.find((p) => p.stroke && !p.dash && /^M[\d.]+ [\d.]+L/.test(p.d));
 	const coming = own.find((p) => p.dash);
-	const all2 = [...(ridden ? A.points(ridden.d) : []), ...A.points(coming.d)];
-	const ground2 = L.heightOf(all2);
-	const [gx, gy] = all2[all2.length - 1];
-	const done2 = ridden ? A.points(ridden.d).filter(([x]) => x < ex - 2) : [];
+	const points = [...(ridden ? A.points(ridden.d) : []), ...A.points(coming.d)];
+	const me3 = points.findIndex(([x]) => x >= ex);
 	const text = all('text', card)
 		.map((el) => el.outerHTML)
 		.join('');
-	const roll = dice(5);
-	const wood = range(46, () => [roll() * cw, 0, 9 + roll() * 9])
-		.map(([x, , t]) => [x, ground2(x) + 14 + roll() * 26, t])
-		.filter(([, y]) => y < ch - 36)
-		.sort((a, b) => a[1] - b[1]);
-	const track = (list) => `M${list.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}`;
 	A.replace(
 		card,
 		cw,
 		ch,
-		L.sky(cw, ch, '#ffc65c', '#ffe3a8') +
-			L.sun(cw * 0.72, 34, 24, '#fff6dc', '#fff1c9') +
-			cloud(18, 34, 0.8, '#fff3d4') +
-			cloud(cw * 0.42, 24, 0.6, '#fff3d4') +
-			[
-				[0.16, 34, 0.24, 0.26, 12],
-				[0.5, 50, 0.2, 0.2, 21],
-				[0.93, 30, 0.26, 0.3, 5]
-			]
-				.map(([x, y, l, r, seed]) =>
-					L.peak({
-						x: cw * x,
-						y,
-						base: 118,
-						left: cw * l,
-						right: cw * r,
-						seed,
-						tones: ['#ffcb87', '#fcb873', '#f29f68', '#e98d5e'],
-						snow: ['#fff8e8', '#ffdcb2'],
-						cap: 0.36
-					})
-				)
-				.join('') +
-			layers
-				.map((p, i) => fill(p.d, p.color) + (i === 0 ? pines(wood, '#7b2f3c', '#9d4642') : ''))
-				.join('') +
-			line(track(all2.map(([x, y]) => [x, y + 2.4])), '#4c2238', 7, 'opacity=".35"') +
-			line(track(all2), '#dca083', 6.4) +
-			line(track(all2), '#fff0d3', 0.9, 'stroke-dasharray="4 5"') +
-			(ridden
-				? line(
-						`M-8 ${n(done2[0][1])}L${track(done2).slice(1)}L${n(ex)} ${n(ground2(ex))}`,
-						'#fff0d3',
-						6.4
-					)
-				: '') +
-			group(gx - 4, gy + 2, 0.32, L.arch('#e5301f', '#b0221a')) +
-			group(gx - 24, gy + 1, 0.46, L.flag('#fbb13c')) +
-			`<g transform="translate(${n(ex)} ${n(ground2(ex) - 2)}) scale(.23) translate(-50 -34)">${F.rider('steady', 'man', { water: 0.5 })}</g>` +
+		SEASON.back(look, { w: cw, h: ch, high: Math.min(...points.map(([, y]) => y)) }) +
+			SEASON.land(look, { w: cw, h: ch, layers, points, done: me3, me: me3 }) +
 			text
 	);
-	void ey;
 })();

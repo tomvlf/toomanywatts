@@ -4,7 +4,7 @@
 // Where a week lies on the page comes from the app's own road (road.ts), so the weeks, the words and
 // the drawing always agree. Load after goals.js.
 globalThis.ROAD = (() => {
-	const { fill, dice } = D;
+	const { dice } = D;
 	const { range, clamp, group, poly } = P;
 	/** Weeks between two hills, as in road.ts. */
 	const HILL = 1.35;
