@@ -513,8 +513,10 @@ athlete.
 		)}
 		importThresholds={async () => (await integrations()).importThresholds()}
 		readSyncStatus={async () => (await integrations()).syncStatus()}
-		readOAuthConfig={async () => (await integrations()).oauthConfig()}
-		beginOAuth={async (origin) => (await integrations()).beginOAuth(origin)}
+		syncPlan={async (input) => (await integrations()).syncPlan(input)}
+		importPlan={async () => (await integrations()).importPlan()}
+		readPlanSync={async () => (await integrations()).planSyncStatus()}
+		readHasPlan={async () => (await integrations()).hasPlan()}
 	/>
 </SettingsPanel>
 <SettingsPanel id="ai" title="Chat" {current} onclose={close}>

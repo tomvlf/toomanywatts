@@ -114,6 +114,36 @@ export type WorkoutCatalogDto = Readonly<{
 	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
 }>;
 
+/**
+ * One step of a workout export: its minutes and optional cadence, plus the target exactly as
+ * authored — a percentage of threshold, a power in watts, a pace range in seconds per kilometre,
+ * or a heart-rate range in beats per minute. Nothing is converted or inferred.
+ */
+export type ExportStep = Readonly<{ minutes: number; cadence?: number }> &
+	(
+		| Readonly<{ kind: 'percent'; percent: number }>
+		| Readonly<{ kind: 'power'; watts: number }>
+		| Readonly<{ kind: 'pace'; min: number; max: number }>
+		| Readonly<{ kind: 'hr'; min: number; max: number }>
+	);
+
+/**
+ * A workout with its steps, for export to another context (the Intervals.icu plan sync).
+ * This is the one projection that intentionally exposes steps — the catalog DTOs above expose
+ * IDs, never steps. Structurally identical to the integrations-side export DTO; the consuming
+ * context's ACL adapter maps between them.
+ */
+export type WorkoutExportDto = Readonly<{
+	/** The unique name of the workout. */
+	id: ID;
+	/** The name on screen. */
+	name: string;
+	/** The sport it is for. */
+	sport: SportId;
+	/** The steps, in order, with targets as authored. */
+	steps: readonly ExportStep[];
+}>;
+
 /** One workout as the library page shows it. */
 export type LibraryWorkoutDto = Readonly<{
 	/** The unique name of the workout. */
