@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
       - uses: actions/setup-node@v5
-        with: {node-version: 22, cache: npm}
+        with: {node-version: 24, cache: npm}
       # The web build is the webDir of the native shell; it must succeed first.
       - run: npm ci
       - run: npm run build
