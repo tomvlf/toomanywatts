@@ -45,8 +45,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '9.8.2'}
       # The runner image does not carry the compile SDK; install it explicitly so the
-      # build is deterministic (variables.gradle targets SDK 37).
-      - uses: android-actions/setup-android@v3
+      # build is deterministic (variables.gradle targets SDK 37). GitHub runners already
+      # provide the cmdline-tools under ANDROID_HOME, so no setup action is needed.
       - run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
