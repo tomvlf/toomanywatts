@@ -2,7 +2,9 @@
 <script lang="ts">
 	/**
 	 * The line icons of the coach page prototype, same paths and stroke widths.
-	 * Built as elements, not strings, because the CSP forbids {@html}.
+	 * Built as elements, not strings: {@html} is reserved for the drawings of src/lib/ui/art, which
+	 * tests/agentic/drawings.test.ts guards in Drawing.svelte alone. The CSP itself forbids inline
+	 * scripts and eval, not {@html}.
 	 */
 	let {
 		name,
