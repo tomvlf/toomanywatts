@@ -54,6 +54,21 @@ describe('named-climb catalog gateway', () => {
 		]);
 	});
 
+	it('retries the plain .json pack name when the Android build packed it decompressed', async () => {
+		const fetchFile = vi.fn(async (url: string) => {
+			if (url === '/climbs/manifest.json') return new Response(JSON.stringify(manifest));
+			if (url === '/climbs/be.json') return new Response(JSON.stringify([entry]));
+			return new Response('', { status: 404 });
+		});
+		const catalog = httpNamedClimbCatalog(fetchFile);
+		expect(await catalog.list()).toEqual({ ok: true, value: [entry] });
+		expect(fetchFile.mock.calls.map(([url]) => url)).toEqual([
+			'/climbs/manifest.json',
+			'/climbs/be.json.gz',
+			'/climbs/be.json'
+		]);
+	});
+
 	it('distinguishes an unavailable offline catalog and retries', async () => {
 		let online = false;
 		const catalog = httpNamedClimbCatalog(async (url) => {
