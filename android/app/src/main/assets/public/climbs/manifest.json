@@ -1,0 +1,154 @@
+{
+	"format": 1,
+	"version": "51345b25acfc89f7",
+	"count": 2407,
+	"map": "map-1922cca1.json.gz",
+	"ground": "ground-14f348e6.json.gz",
+	"packs": [
+		{
+			"country": "AD",
+			"file": "ad-1406bd5a.json.gz",
+			"hash": "1406bd5aa6d0a9ff0ef695de6924a602152e96e3e2ced518a1d87ef62f472ec4",
+			"bytes": 10106,
+			"count": 10,
+			"bbox": {
+				"south": 42.43615,
+				"west": 1.419741,
+				"north": 42.63240971360122,
+				"east": 1.7323316657546202
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "BE",
+			"file": "be-c8320a4e.json.gz",
+			"hash": "c8320a4e81a000400c6ea38ff913f12b7c645b3ec8b5724767d4ccbffac8ff34",
+			"bytes": 155131,
+			"count": 510,
+			"bbox": {
+				"south": 49.94667,
+				"west": 2.7354857,
+				"north": 51.1891601,
+				"east": 6.32054
+			},
+			"licences": [
+				"ODbL-1.0",
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "DE",
+			"file": "de-7e804693.json.gz",
+			"hash": "7e804693e69e671ec944377b55fa58f13cb86a8e9a0d045981834f9afb378d4b",
+			"bytes": 72662,
+			"count": 74,
+			"bbox": {
+				"south": 47.69525,
+				"west": 5.9494,
+				"north": 51.87134,
+				"east": 15.036146
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "ES",
+			"file": "es-8742b0ab.json.gz",
+			"hash": "8742b0abdc5470606b82d548ab9b49673c356fbb25927721af7e0080e94e005c",
+			"bytes": 256393,
+			"count": 264,
+			"bbox": {
+				"south": 28.030755890503546,
+				"west": -17.263549,
+				"north": 43.62404,
+				"east": 3.186134227882179
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "FR",
+			"file": "fr-8a532a6d.json.gz",
+			"hash": "8a532a6db2d6ec41b4b92d043e8479bd4907c190ef6a847f5f33f55e2a11b180",
+			"bytes": 522721,
+			"count": 474,
+			"bbox": {
+				"south": 41.704809,
+				"west": -3.849182,
+				"north": 48.569203,
+				"east": 9.445471686684103
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "IT",
+			"file": "it-b86d4b69.json.gz",
+			"hash": "b86d4b699e31c831f3136cae9d8911b60e3a5a52774834acba559435976b923a",
+			"bytes": 590875,
+			"count": 490,
+			"bbox": {
+				"south": 37.156127,
+				"west": 6.701639,
+				"north": 47.081653,
+				"east": 15.557123
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "LU",
+			"file": "lu-1dc62e7c.json.gz",
+			"hash": "1dc62e7ce2e47ccd48370eab08f24b505b9b6ec63af2912d0fe30504aa2e63ac",
+			"bytes": 21750,
+			"count": 57,
+			"bbox": {
+				"south": 49.84794,
+				"west": 5.9417,
+				"north": 50.12503,
+				"east": 6.24141
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "NL",
+			"file": "nl-7a9b082b.json.gz",
+			"hash": "7a9b082bcd4fa12df34bbff8acdf2316fd985f277764bbcfca4db93702d68016",
+			"bytes": 55643,
+			"count": 446,
+			"bbox": {
+				"south": 50.75356,
+				"west": 4.1683459,
+				"north": 53.2959,
+				"east": 7.0077324
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		},
+		{
+			"country": "PL",
+			"file": "pl-c0f5af46.json.gz",
+			"hash": "c0f5af46a13e8135d26e22c0c4891a2296bc7b7748a89ff9b6aa8dfb26453469",
+			"bytes": 59105,
+			"count": 82,
+			"bbox": {
+				"south": 49.102310073755525,
+				"west": 15.340273758932646,
+				"north": 51.019048,
+				"east": 22.646288
+			},
+			"licences": [
+				"CC-BY-4.0"
+			]
+		}
+	]
+}
