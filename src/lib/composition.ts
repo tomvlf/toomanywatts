@@ -21,6 +21,7 @@ export { application } from './composition/application';
 export { advisor, ai, ask, chats, previewPlanFromAi } from './composition/advisor';
 export { integrations, startIntervalsSync } from './composition/integrations';
 export { outdoor } from './composition/outdoor';
+export { screenWake } from './composition/screen-wake';
 export { bus, loadOnce, rideInProgress } from './composition/shared';
 export type {
 	AnalysisJobRepositories,

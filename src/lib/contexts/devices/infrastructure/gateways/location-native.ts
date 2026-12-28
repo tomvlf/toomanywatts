@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The outdoor LocationGateway on the native ride recorder. The Kotlin foreground
+ * @file The outdoor LocationGateway on the native ride recorder. The Java foreground
  * service owns GPS while the screen is off; this adapter only translates between the
  * plugin contract and the port, sharing the web gateway's ride clock so both platforms
  * throttle and timestamp fixes exactly the same way.
@@ -16,6 +16,7 @@ import { fixClock } from '$lib/shared-kernel/fix-clock';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { RecorderFix, RideRecorderPlugin } from './recorder-plugin';
 
+/** The outdoor LocationGateway on the native ride recorder plugin. */
 export function nativeLocationGateway(
 	plugin: RideRecorderPlugin,
 	now: () => number = () => Date.now()
@@ -55,6 +56,7 @@ export function nativeLocationGateway(
 	};
 
 	return {
+		/** Request one low-power fix through the plugin, without starting a recording. */
 		async locate() {
 			try {
 				const found = await plugin.locate();
@@ -63,6 +65,7 @@ export function nativeLocationGateway(
 				return err(`Cannot locate: ${String(cause)}`);
 			}
 		},
+		/** Start recording; asynchronous startup results arrive through the callback. */
 		start(onFix, options) {
 			if (watching) return err('Location is already running.');
 			watching = true;
@@ -89,6 +92,7 @@ export function nativeLocationGateway(
 			});
 			return ok(undefined);
 		},
+		/** Stop recording; no callback may run after stop returns. */
 		stop() {
 			if (!watching) return;
 			// No callback may run after stop returns: every delivery checks `watching`.

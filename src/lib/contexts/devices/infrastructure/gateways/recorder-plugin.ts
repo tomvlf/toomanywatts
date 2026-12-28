@@ -19,6 +19,7 @@ export type RecorderFix = {
 /** Why the native side could not deliver, using the outdoor domain's reasons. */
 export type RecorderFailure = { reason: 'refused' | 'unavailable' | 'timeout'; message: string };
 
+/** A native result: a value on success, a reasoned failure on error. */
 export type RecorderResult<T> = { ok: true; value: T } | { ok: false; error: RecorderFailure };
 
 /** The native ride recorder, as injected by the Android shell into `Capacitor.Plugins`. */
