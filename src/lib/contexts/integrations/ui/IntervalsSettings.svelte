@@ -7,6 +7,7 @@
 		ImportProgress,
 		ImportStatus,
 		IntervalsConnection,
+		OAuthClientConfig,
 		SyncStatus,
 		ThresholdImport
 	} from '../application/dto';
@@ -25,7 +26,9 @@
 		readImportStatus,
 		importHistory,
 		importThresholds,
-		readSyncStatus
+		readSyncStatus,
+		readOAuthConfig,
+		beginOAuth
 	}: {
 		/** Asks which account is connected. */
 		readConnection: () => Promise<Result<IntervalsConnection | null>>;
@@ -48,6 +51,10 @@
 		importThresholds: () => Promise<Result<ThresholdImport>>;
 		/** The last background sync; absent hides the row. */
 		readSyncStatus?: () => Promise<Result<SyncStatus | null>>;
+		/** The public OAuth client configuration; null hides the OAuth button. */
+		readOAuthConfig?: () => Promise<Result<OAuthClientConfig | null>>;
+		/** Starts the OAuth flow; the UI navigates to the returned authorize URL. */
+		beginOAuth?: (origin: string) => Promise<Result<string>>;
 	} = $props();
 
 	/** How the last sync went. */
@@ -67,6 +74,8 @@
 	let status = $state('');
 	/** Whether there is a connection to the internet. */
 	let online = $state(globalThis.navigator?.onLine !== false);
+	/** The public OAuth client configuration; null when this deployment has no OAuth route. */
+	let oauthConfig = $state<OAuthClientConfig | null>(null);
 
 	$effect(() => {
 		readConnection().then((read) => {
@@ -76,6 +85,9 @@
 		});
 		readSyncStatus?.().then((read) => {
 			if (read.ok) sync = read.value;
+		});
+		readOAuthConfig?.().then((read) => {
+			if (read.ok) oauthConfig = read.value;
 		});
 		/** Ask the browser again whether there is a connection. */
 		const update = () => (online = navigator.onLine);
@@ -114,7 +126,21 @@
 			return;
 		}
 		connection = null;
-		status = 'Disconnected. The key is gone from this browser; your activities stay.';
+		status = 'Disconnected. This browser forgot the connection; your activities stay.';
+	}
+
+	/** Start the OAuth flow: the browser navigates to Intervals.icu and comes back here. */
+	async function startOAuth() {
+		if (!beginOAuth) return;
+		busy = true;
+		error = status = '';
+		const result = await beginOAuth(window.location.origin);
+		busy = false;
+		if (!result.ok) {
+			error = result.error;
+			return;
+		}
+		window.location.assign(result.value);
 	}
 
 	/** A moment in words. */
@@ -123,8 +149,9 @@
 
 <div class="intervals">
 	<p id="intervals-disclosure">
-		Key stays in this browser, sent only to <strong>intervals.icu</strong>, never backed up.
-		Connected, the app syncs activities, plans, thresholds and wellness both ways in the background.
+		The key or sign-in stays in this browser, sent only to <strong>intervals.icu</strong>, never
+		backed up. Connected, the app syncs activities, plans, thresholds and wellness both ways in
+		the background.
 	</p>
 	{#if !loaded}
 		<p>Loading…</p>
@@ -146,6 +173,12 @@
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 		<IntervalsThresholds {importThresholds} {online} />
 	{:else}
+		{#if oauthConfig && beginOAuth}
+			<button type="button" onclick={startOAuth} disabled={busy || !online}>
+				Connect with Intervals.icu
+			</button>
+			<p class="or">or paste an API key:</p>
+		{/if}
 		<form onsubmit={submit}>
 			<label for="intervals-key">API key</label>
 			<input
@@ -183,6 +216,10 @@
 	button {
 		min-height: 44px;
 		justify-self: start;
+	}
+	.or {
+		margin: 0.25rem 0;
+		font-size: 0.9rem;
 	}
 	dl {
 		display: grid;

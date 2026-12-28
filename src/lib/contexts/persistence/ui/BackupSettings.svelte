@@ -91,6 +91,12 @@ The Backups panel of Settings.
 	</form>
 	<p role="status">{status}</p>
 	{#if error}<p role="alert">{error}</p>{/if}
+	<h3>Switching between the app and the browser?</h3>
+	<p>
+		The Android app and the browser version keep separate data. Reimport your activities with a
+		FIT file or an Intervals.icu sync; coach plans, settings and wellness history are recreated.
+		Backups keep a copy — they are not a way to move data between the two.
+	</p>
 </section>
 
 <style>

@@ -30,7 +30,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('../contexts/persistence/infrastructure/repositories/training'),
 		import('../contexts/persistence/infrastructure/repositories/analysis-jobs.idb'),
 		import('../contexts/integrations/infrastructure/acl/upload-candidates'),
-		import('../contexts/persistence/infrastructure/repositories/ride-session.idb')
+		import('../contexts/persistence/infrastructure/repositories/ride-session.idb'),
+		import('../contexts/integrations/infrastructure/gateways/oauth-route.http'),
+		import('../contexts/integrations/infrastructure/repositories/oauth-pending.local'),
+		import('../contexts/integrations/infrastructure/pkce')
 	]).then(
 		([
 			mod,
@@ -44,9 +47,13 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			training,
 			jobs,
 			candidates,
-			rides
+			rides,
+			oauthRoute,
+			pendingLocal,
+			pkce
 		]) => {
 			const encoder = fit.workerFitEncoder();
+			const oauth = oauthRoute.oauthRouteGateway();
 			return mod.integrations({
 				gateway: http.intervalsGateway(),
 				store: local.localConnectionStore(),
@@ -88,6 +95,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				},
 				weightImport: local.localWeightImport(),
 				remoteFtp: local.localRemoteFtp(),
+				oauthConfig: oauth,
+				oauthExchange: oauth,
+				pendingOAuth: pendingLocal.localPendingOAuthStore(),
+				pkce: pkce.browserOAuthPkce(),
 				bus,
 				clock,
 				riding: rideInProgress

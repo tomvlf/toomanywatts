@@ -15,7 +15,7 @@ import {
 import type { ImportState, RemoteActivity } from '../../domain/history';
 import { ImportHistory, type ImportProgress } from './ImportHistory';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
 /** Noon on 17 Dec 2026, local time: the import's today. */
 const now = new Date(2026, 11, 17, 12).getTime();
 const ride = (id: string, day: string, extra: Partial<RemoteActivity> = {}): RemoteActivity => ({

@@ -11,7 +11,7 @@ import {
 } from '../../domain/ports';
 import { RefreshPlannedWorkouts } from './RefreshPlannedWorkouts';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', key: 'k' };
+const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
 const now = new Date(2026, 11, 17, 12).getTime();
 const workout = {
 	id: 'e1',

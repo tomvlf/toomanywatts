@@ -31,8 +31,28 @@ FTMS Start/Resume is **bike only**. Treadmills never receive automatic start, sp
 
 OpenBikeControl (MIT, `github.com/OpenBikeControl/openbikecontrol-protocol`) is BLE only here: the controller advertises service `d273f680-d548-419d-b9d1-fa0472345229` and the app is the central; the mDNS/TCP transport cannot run in a browser. `acl/obc.ts` decodes Button State notifications (`0x01`, then ID and state pairs: 0 released, 1 pressed, 2-255 analog) and refuses odd or wrong-type bodies; it encodes App Info (`0x04`) and haptic requests (`0x03`). The gateway (DeviceKind `controller`) writes App Info with the button IDs TMW handles (a refusal is a notice; every button then still arrives), subscribes to Button State and publishes only the press edge (`domain/services/press-edges.ts`: released → pressed, or a new Gear Set gear, 1-based: `0x02` is gear 1, `0x01` no change) as `ControllerButton { id, protocol, button, value }`. Malformed messages, releases and repeats are dropped. `haptic(pattern)` writes the haptic characteristic when the controller has one; `ControllerHaptic` refuses when no controller is connected. A reconnect restores only the button subscription, never a command. The detector ranks `obc` last, so a trainer that also offered it connects as a trainer. Only controllers that advertise the OBC service over BLE appear: whether a bridge app such as BikeControl does this for Zwift Click/Play, Di2 or AXS was not confirmed (December 2026); the Zwift-proprietary protocol is not implemented.
 
-## Fixtures and hardware
+The outdoor GPS gateways have a native counterpart for the Android shell:
+`infrastructure/gateways/location-native.ts` implements the outdoor `LocationGateway` port
+over the `RideRecorder` plugin contract (`recorder-plugin.ts`, injected by the shell into
+`Capacitor.Plugins`, never imported into the web bundle). The Java foreground service in
+`android/` owns GPS while the screen is off and buffers fixes for `drain()`; both gateways
+share the pure ride clock `shared-kernel/fix-clock.ts`, so throttling and clock-shift
+behavior is identical on web and native. Composition selects the gateway per platform
+(`composition/outdoor.ts`).
 
+The Bluetooth gateways likewise have a native transport for the Android shell:
+`infrastructure/gateways/ble/ble-native.ts` implements the very same Web Bluetooth
+interfaces (`web-bluetooth.ts`) over the `BleTransport` plugin contract
+(`ble-transport.ts`, injected like the recorder plugin). The Java plugin in `android/`
+moves raw GATT bytes only — scan/pick, connect, discover, read, write and notifications —
+so every profile above, the detector, the command channel and the ACL codecs run
+unchanged on Android; notifications re-enter as `characteristicvaluechanged` events and
+link loss as `gattserverdisconnected`. Reconnections without a picker use bonded devices
+plus ones picked this session; anything else gets the honest pick-again error. Composition
+selects the resolver per platform (`composition/ble.ts`), and the web path stays the
+existing `browserBluetooth` default.
+
+## Fixtures and hardware
 Codec tests replay recorded byte traces from `infrastructure/__fixtures__/*.json` and assert decode and encode byte-exactly. Each file names its source. `__fixtures__/fake-bluetooth.ts` is a scripted GATT peripheral for gateway tests. CI never touches hardware.
 
 Manual run with a real trainer: wake the trainer, close other apps holding it (Zwift, the vendor app), then run `TMW_HARDWARE=1 npx playwright test e2e/devices.spec.ts` in a desktop session. Pick the trainer in the Chromium chooser within 60 s. The test sets ERG 150 W and waits for live power. To check by hand instead, run `npm run dev`, open Settings › Devices over HTTPS, connect, apply ERG, then switch the trainer off to watch the badge go to Reconnecting and back.

@@ -15,7 +15,11 @@ import type {
 	FitEncoder,
 	IntervalsGateway,
 	MorningReadings,
+	OAuthConfigSource,
+	OAuthExchange,
+	OAuthPkce,
 	PastWeights,
+	PendingOAuthStore,
 	RideInProgress,
 	SyncStatusStore,
 	UploadCandidates,
@@ -24,7 +28,12 @@ import type {
 	WeightImportStore
 } from './domain/ports';
 import { SyncIntervals } from './application/use-cases/SyncIntervals';
-import { ConnectIntervals, DisconnectIntervals } from './application/use-cases/ConnectIntervals';
+import {
+	BeginOAuthConnect,
+	CompleteOAuthConnect,
+	ConnectIntervals,
+	DisconnectIntervals
+} from './application/use-cases/ConnectIntervals';
 import { UploadActivity } from './application/use-cases/UploadActivity';
 import { readIntervalsConnection, readUploadStatus } from './application/queries/connection';
 import { ImportHistory } from './application/use-cases/ImportHistory';
@@ -75,6 +84,14 @@ export type IntegrationsDeps = Readonly<{
 	weightImport: WeightImportStore;
 	/** The FTP last seen on Intervals.icu, so only a change there is taken over. */
 	remoteFtp: RemoteFtpStore;
+	/** Reads the public OAuth client configuration from the optional same-origin route. */
+	oauthConfig: OAuthConfigSource;
+	/** Exchanges an OAuth code for a token through the same-origin route. */
+	oauthExchange: OAuthExchange;
+	/** Remembers one OAuth connect attempt (sessionStorage-backed). */
+	pendingOAuth: PendingOAuthStore;
+	/** Generates the PKCE pair and state per connect attempt. */
+	pkce: OAuthPkce;
 }>;
 
 /** Compose the Intervals.icu operations pages call; adapters stay behind the ports. */
@@ -89,6 +106,26 @@ export function integrations(deps: IntegrationsDeps) {
 		connect: ConnectIntervals(deps),
 		disconnect: DisconnectIntervals(deps),
 		connection: readIntervalsConnection(deps.store),
+		/** The public OAuth client configuration; null hides the OAuth button. */
+		oauthConfig: () => deps.oauthConfig.read(),
+		/** Starts the OAuth flow; the UI navigates to the returned authorize URL. */
+		beginOAuth: BeginOAuthConnect({
+			config: deps.oauthConfig,
+			pending: deps.pendingOAuth,
+			pkce: deps.pkce,
+			riding: deps.riding,
+			clock: deps.clock
+		}),
+		/** Finishes the OAuth flow from the callback route. */
+		completeOAuth: CompleteOAuthConnect({
+			config: deps.oauthConfig,
+			pending: deps.pendingOAuth,
+			exchange: deps.oauthExchange,
+			gateway: deps.gateway,
+			store: deps.store,
+			bus: deps.bus,
+			clock: deps.clock
+		}),
 		uploadStatus: readUploadStatus(deps.store, deps.ledger),
 		upload,
 		importHistory,

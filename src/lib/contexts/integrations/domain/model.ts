@@ -13,6 +13,25 @@ export const INTERVALS_ORIGIN = 'https://intervals.icu';
 /** The base URL of the Intervals.icu API. */
 export const INTERVALS_API = `${INTERVALS_ORIGIN}/api/v1`;
 
+/**
+ * OAuth endpoints, per the Intervals.icu OAuth documentation (forum thread 2759).
+ * The token endpoint is called server-to-server by the optional same-origin exchange
+ * route; the browser only ever talks to its own origin (see proposals/intervals-oauth-connect).
+ */
+export const INTERVALS_AUTHORIZE_URL = `${INTERVALS_ORIGIN}/oauth/authorize`;
+/** The app's own callback route; must be registered exactly at Intervals.icu (no wildcards). */
+export const OAUTH_CALLBACK_PATH = '/settings/intervals/callback';
+/** The optional same-origin route that forwards the code exchange (absent = OAuth hidden). */
+export const OAUTH_EXCHANGE_PATH = '/api/intervals-oauth/exchange';
+/** The optional same-origin route that hands the browser the public client_id from Worker env. */
+export const OAUTH_CONFIG_PATH = '/api/intervals-oauth/config';
+/**
+ * The scopes this app requests. Format per the authoritative OAuth doc (forum thread 2759,
+ * first post): comma-separated, one variant per scope, and WRITE implies READ — so
+ * ACTIVITY:WRITE covers both importing and uploading. CHATS and LIBRARY are not needed.
+ */
+export const OAUTH_SCOPES = 'ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:READ,SETTINGS:READ';
+
 /** Prefix of every external ID this app gives Intervals.icu, so a re-upload never duplicates. */
 export const EXTERNAL_ID_PREFIX = 'toomanywatts:';
 
@@ -41,8 +60,40 @@ export type IntervalsConnection = Readonly<{
 	keyHint: string;
 }>;
 
-/** The stored link, key included. Only the gateway reads `key`. */
-export type StoredConnection = IntervalsConnection & Readonly<{ key: string }>;
+/**
+ * How this browser proves who it is to Intervals.icu: a pasted personal API key
+ * (Basic auth) or an OAuth access token from the connect flow (Bearer auth).
+ * Only the gateway reads the secret part; everything else sees `keyHint`.
+ */
+export type StoredCredential = Readonly<
+	| { kind: 'apiKey'; key: string }
+	| { kind: 'oauth'; accessToken: string }
+>;
+
+/** The secret part of a credential; never shown, logged or put in a URL. */
+export const credentialSecret = (credential: StoredCredential): string =>
+	credential.kind === 'apiKey' ? credential.key : credential.accessToken;
+
+/** The stored link, credential included. Only the gateway reads the credential. */
+export type StoredConnection = IntervalsConnection & Readonly<{ credential: StoredCredential }>;
+
+/** The public OAuth client configuration, served by the optional route from Worker env. */
+export type OAuthClientConfig = Readonly<{ clientId: string }>;
+
+/** One PKCE pair plus the CSRF state, generated per connect attempt. */
+export type OAuthPkcePair = Readonly<{ state: string; verifier: string; challenge: string }>;
+
+/** A connect attempt in progress; kept in sessionStorage so it dies with the tab. */
+export type PendingOAuth = Readonly<{
+	state: string;
+	verifier: string;
+	/** Byte-identical to the redirect_uri sent to the authorize endpoint. */
+	redirectUri: string;
+	createdAt: number;
+}>;
+
+/** What the token exchange returns; the use case only needs the access token. */
+export type OAuthTokenResponse = Readonly<{ accessToken: string }>
 
 /** Intervals.icu keys are short tokens; refuse anything that cannot be one before sending it. */
 export function parseApiKey(raw: string): Result<string> {
@@ -55,6 +106,10 @@ export function parseApiKey(raw: string): Result<string> {
 
 /** The last four characters of an API key: enough to recognise it, never the key itself. */
 export const keyHint = (key: string): string => key.slice(-4);
+
+/** The last four characters of a credential's secret part, for display only. */
+export const credentialHint = (credential: StoredCredential): string =>
+	keyHint(credentialSecret(credential));
 
 /** One local activity this browser uploaded, for the athlete the upload went to. */
 export type UploadRecord = Readonly<{
