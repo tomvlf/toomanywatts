@@ -10,7 +10,7 @@ Back does.
 	import { page } from '$app/state';
 	import { bus, selectedSport } from '$lib/composition';
 	import { getSport } from '$lib/shared-kernel/sports';
-	import { colorScheme, registerServiceWorker } from '$lib/contexts/app-shell/module';
+	import { colorScheme, isNative, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
@@ -65,7 +65,9 @@ Back does.
 			failures = addBackgroundFailure(failures, message);
 		});
 		const stopScheme = onDeviceSchemeChange(applySavedScheme);
-		if (isSecureContext && 'serviceWorker' in navigator)
+		// A native shell bundles the app with the app itself: updates ship with it, never
+		// mid-ride, so there is no service worker to register or to refuse.
+		if (isSecureContext && 'serviceWorker' in navigator && !isNative())
 			void registerServiceWorker(bus, {
 				waiting: (apply) => (update = apply),
 				refused: () =>

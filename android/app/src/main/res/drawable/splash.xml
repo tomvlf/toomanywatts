@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brand-colored launch screen, matching the app's theme-color. A text drawable so
+     the native project stays pushable as text only; no bitmap splash is committed. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#f4f7fa" />
+</shape>
