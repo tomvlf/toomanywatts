@@ -11,7 +11,7 @@
 	import type { HeartLimits } from '../../application/queries/heart-limits';
 	import type { CombinedFormDto } from '../../application/queries/progress';
 	import type { SportZones, ThresholdOverview } from '../../application/dto';
-	import { formStatus } from './bottle';
+	import { bottleFill, formStatus } from './bottle';
 	import type { Body } from './body';
 	import type { LabelField } from './body-layout';
 	import BodyScene from './BodyScene.svelte';
@@ -68,6 +68,8 @@
 	);
 	/** The weight in kilograms; null when unknown. */
 	const kg = $derived(weight?.ok ? weight.value : null);
+	/** The water in the bottle on the floor: the newest day's form, empty while unknown. */
+	const full = $derived(form === null ? 0 : form.ok ? bottleFill(form.value) : 0);
 
 	/** The main threshold as text. */
 	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
@@ -198,7 +200,7 @@
 					</label>
 				{/each}
 			</fieldset>
-			<BodyScene {who} {ride} {kg} {labels} {wordsHeight} onLabel={onField} />
+			<BodyScene {who} {ride} {kg} {full} {labels} {wordsHeight} onLabel={onField} />
 		</div>
 		<div class="panel">
 			{#if form && !form.ok}<p role="alert">{form.error}</p>{/if}
@@ -241,6 +243,8 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
+		/* The picture's own width drives its words, as in the prototype. */
+		container: art / inline-size;
 		/* A share of the height between the page switch and the tab bar, at least 27.5rem. */
 		height: max(27.5rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
 	}
@@ -371,6 +375,13 @@
 		.says h1 {
 			max-width: 40%;
 			font-size: 2rem;
+		}
+	}
+	/* Up to 500 px of picture the line under the heading stays narrow, as in the prototype;
+	 * last so it also wins on a wide page whose picture column is narrow. */
+	@container art (max-width: 500px) {
+		.says .more {
+			max-width: 8.2rem;
 		}
 	}
 </style>

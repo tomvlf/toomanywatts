@@ -1,17 +1,20 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// The picture of Your body: the circle, the floor, the figure on its scales, the dotted lead
-	// lines and the three labels, which are the buttons that open the threshold sheets. The
-	// picture is decoration; everything it says is in the labels. Ported from
-	// docs/prototypes/time-machine/a1-your-body.html.
-	import { body, SHAPES, type Body as Figure } from './body';
-	import Body from './Body.svelte';
+	// The picture of Your body: the room with the round window, the figure on the scale, the cat
+	// and the bottle that holds the day's form, and the dotted lead lines to the three labels. The
+	// labels are the buttons that open the threshold sheets and stay HTML; the room is ATHLETE.room
+	// of src/lib/ui/art and draws the lines to their boxes. The picture is decoration; everything
+	// it says is in the labels.
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { ATHLETE, type AthleteLabel } from '$lib/ui/art/athlete.js';
+	import type { Body as Figure } from './body';
 	import { figureBox, placeLabels, type LabelField, type LabelSize } from './body-layout';
 
 	let {
 		who,
 		ride,
 		kg,
+		full,
 		labels,
 		wordsHeight = 0,
 		onLabel
@@ -20,8 +23,10 @@
 		who: Figure;
 		/** Whether the figure is dressed for a ride. */
 		ride: boolean;
-		/** The weight in kg; null leaves the scales' needle at zero. */
+		/** The weight in kg; null leaves the scales' needle in the middle. */
 		kg: number | null;
+		/** The water in the bottle on the floor, from 0 to 1: the newest day's form. */
+		full: number;
 		/** The three labels' accessible name, big text, small text and optional mark; one may be absent. */
 		labels: Partial<
 			Record<
@@ -36,8 +41,6 @@
 		onLabel: (field: LabelField) => void;
 	} = $props();
 
-	/** A unique name, so two pictures on one page do not mix. */
-	const uid = $props.id();
 	/** The width, in pixels. */
 	let w = $state(0);
 	/** The height, in pixels. */
@@ -74,33 +77,40 @@
 
 	/** Where the figure stands; null until the size is known. */
 	const box = $derived(w > 0 && h > 0 ? figureBox(w, h) : null);
-	/** The parts of the figure. */
-	const figure = $derived(body(who, ride, kg));
+	/** Every label's place, whether or not its button exists. */
+	const all = $derived(box ? placeLabels(w, h, sizes, wordsHeight) : []);
 	/** Only the labels that exist; a sport without a heart rate sensor has no heart label. */
-	const placed = $derived(
-		box ? placeLabels(w, h, sizes, wordsHeight).filter((label) => labels[label.field]) : []
+	const placed = $derived(all.filter((label) => labels[label.field]));
+	/** The boxes the drawing runs its dotted lines to, one per label place. */
+	const boxes = $derived.by(() => {
+		const record = {} as Record<LabelField, AthleteLabel>;
+		for (const label of all) {
+			const size = sizes[label.field];
+			record[label.field] = { x: label.left, y: label.top, w: size.width, h: size.height };
+		}
+		return record;
+	});
+	/** The room, drawn again only when its size, figure or numbers change. */
+	const art = $derived(
+		box
+			? ATHLETE.room({
+					w,
+					h,
+					floor: box.y(404),
+					pane: { x: box.cx, y: box.y(190), r: box.high * 0.46 },
+					who,
+					run: !ride,
+					kg,
+					full,
+					labels: boxes
+				})
+			: null
 	);
 </script>
 
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h} bind:this={host}>
-	{#if box}
-		<svg viewBox="0 0 {w} {h}" aria-hidden="true">
-			<defs>
-				<clipPath id="{uid}-leg"><path d={SHAPES[who].leg} /></clipPath>
-				<clipPath id="{uid}-arm"><path d={SHAPES[who].arm} /></clipPath>
-				<clipPath id="{uid}-torso"><path d={SHAPES[who].torso} /></clipPath>
-			</defs>
-			<circle cx={box.cx} cy={box.y(190)} r={box.high * 0.46} fill="var(--body-far)" />
-			<rect y={box.y(404)} width={w} height={h - box.y(404)} fill="var(--body-floor)" />
-			<g transform="translate({box.cx - 100 * box.z} {box.top}) scale({box.z})">
-				<Body parts={figure} clipPrefix={uid} />
-			</g>
-			<g stroke="var(--body-ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 6">
-				{#each placed as label (label.field)}
-					<path d="M{label.line[0][0]} {label.line[0][1]}L{label.line[1][0]} {label.line[1][1]}" />
-				{/each}
-			</g>
-		</svg>
+	{#if art}
+		<Drawing {art} box={[0, 0, w, h]} class="fill" />
 		<section aria-label="Training thresholds">
 			{#each placed as label (label.field)}
 				{@const text = labels[label.field]!}
@@ -129,7 +139,7 @@
 		position: absolute;
 		inset: 0;
 	}
-	.scene > svg {
+	.scene > :global(.fill) {
 		position: absolute;
 		inset: 0;
 		width: 100%;
