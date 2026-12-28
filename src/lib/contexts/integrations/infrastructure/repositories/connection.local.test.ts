@@ -281,6 +281,31 @@ describe('localPlanSyncStore', () => {
 		expect(store.read()).toEqual(ok(null));
 	});
 
+	it('keeps the event-day range and drops a damaged optional day without voiding the marker', async () => {
+		const { localPlanSyncStore, PLAN_SYNC_KEY } = await import('./connection.local');
+		const storage = memoryStorage();
+		const store = localPlanSyncStore(() => storage);
+		const state = {
+			athleteId: 'i1',
+			planId: 'p1',
+			revision: 3,
+			syncedAt: 5,
+			oldestDay: '2026-10-01',
+			newestDay: '2027-06-01'
+		};
+		store.write(state);
+		expect(store.read()).toEqual(ok(state));
+		// A damaged optional day is dropped, not voiding the marker: the reset cleanup must still run.
+		storage.items.set(PLAN_SYNC_KEY, JSON.stringify({ ...state, oldestDay: 'not-a-day' }));
+		expect(store.read()).toEqual(
+			ok({ athleteId: 'i1', planId: 'p1', revision: 3, syncedAt: 5, newestDay: '2027-06-01' })
+		);
+		storage.items.set(PLAN_SYNC_KEY, JSON.stringify({ ...state, newestDay: 42 }));
+		expect(store.read()).toEqual(
+			ok({ athleteId: 'i1', planId: 'p1', revision: 3, syncedAt: 5, oldestDay: '2026-10-01' })
+		);
+	});
+
 	it('reports unavailable browser storage when constructed without one', async () => {
 		const { localPlanSyncStore } = await import('./connection.local');
 		// Node has no localStorage global, so the default browser storage is absent.
