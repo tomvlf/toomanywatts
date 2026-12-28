@@ -21,9 +21,17 @@ every step here is ready to execute once they exist. Companion documents:
 - Store keys and passwords in a password manager plus one offline encrypted backup.
   **Never** commit them to this repository, paste them into PRs, or print them in CI logs.
 - Key storage locations (owner fills in): Play upload key — …; direct-APK key — …
-- No signing workflow exists yet. If CI should build signed APKs later, use GitHub secrets
-  (names only, values set by the owner): `ANDROID_KEYSTORE_BASE64`,
-  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- **CI release workflow** (`.github/workflows/release-android.yml`, manual dispatch): the
+  owner creates the repository secrets below once, then dispatches the workflow with the
+  release tag. It builds, signs, verifies the APK signature with `apksigner`, publishes the
+  GitHub release and deletes the keystore from the runner. It refuses to run while any
+  secret is missing and never prints secret values.
+  - `TMW_KEYSTORE_BASE64` — the release keystore, base64-encoded
+  - `TMW_KEYSTORE_PASSWORD` — keystore password
+  - `TMW_KEY_ALIAS` / `TMW_KEY_PASSWORD` — key alias and key password
+  Bump `versionCode`/`versionName` in `android/app/build.gradle` to match the tag before
+  dispatching. The Gradle build signs only when `TMW_KEYSTORE_FILE` is set; otherwise the
+  release APK stays unsigned, which is what the F-Droid build server needs.
 
 ## Build a release APK (local or CI)
 
@@ -74,9 +82,18 @@ toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;andro
 - Reproducible build inputs: Node 24 (`package.json` engines), `npm ci` with the committed
   lockfile, JDK 21, Android SDK `platforms;android-37.2` + `build-tools;37.0.0`, Gradle 9.8.2,
   AGP as pinned in `android/build.gradle`.
-- **Open:** F-Droid build servers build offline against allowed repositories; the web build
-  needs npm packages. Before submission, choose and verify one approach: a vendored npm cache,
-  or committing the built web assets. This needs a verified build, not just documentation.
+- **Verified 2026-12-28 (local builds):** the native Gradle build succeeds with `--offline`
+  once dependencies are cached, and its Maven dependencies come from Google Maven and Maven
+  Central (F-Droid-allowed hosts). Two npm dependencies remain: the web build (`npm ci`,
+  proven to fail offline with `ENOTCACHED` against `registry.npmjs.org`, which F-Droid build
+  servers do not allow) and the native library itself (`capacitor.settings.gradle` points
+  `:capacitor-android` at `node_modules/@capacitor/android`).
+- **Required before submission:** make the Gradle build npm-free — commit the built web
+  assets and vendor the Capacitor Android library (or an equivalent committed copy), so
+  `gradle assembleRelease` runs with no `npm ci`. Committing the prebuilt assets includes
+  binary files (icons, fonts); that commit needs a git client with push access (the agent
+  environment can only push text). After that, re-run the offline build from a clean
+  checkout to confirm, then submit the fdroiddata merge request with the metadata draft.
 - Dependency audit below must stay clean; re-run it before every submission.
 
 ## Dependency audit (2026-12-28)
@@ -111,5 +128,6 @@ push notifications. Test-only dependencies (JUnit, Espresso) are not packaged. R
 - [ ] owner: create the signing keys and store accounts; fill in the key storage locations
 - [ ] owner: host the privacy policy and fill the contact email in the drafts
 - [ ] owner: run the manual device protocols (plan §2.5 screen-off, §3.4 BLE) and record results
-- [ ] agent: verify the reproducible F-Droid build approach (vendored npm cache or committed assets)
-- [ ] agent: signed-APK release workflow for GitHub Releases (only after secrets exist)
+- [ ] owner: push the prebuilt web assets and the vendored Capacitor Android library (binary
+  files need a git client with push access), then agent re-verifies the offline F-Droid build
+- [ ] agent: dispatch `.github/workflows/release-android.yml` once the TMW_* secrets exist
