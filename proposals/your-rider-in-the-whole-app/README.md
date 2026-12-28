@@ -276,8 +276,7 @@ they measure. Look at `app/welcome.html` beside the real page.
   does. Correct the comment.
 - Useful but optional: a script that photographs the built app beside the prototype, starting from
   `docs/prototypes/home/app/freeze.spec.ts`.
-Found on `vibe/part2-coach-road`, 2026-12-28, with steps 0 to 7 and 4 built in — re-run this search
-after steps 8 and 9 land, before landing this branch:
+Found on `vibe/part2-coach-road`, 2026-12-28, with steps 0 to 7 and 4 built in:
 
 - Removed: the dead Tiles leftovers `TodayTile.svelte`, `EffortScene.svelte` and `EffortPicks.svelte`
   in `workouts/ui/library/` (nothing imports them since step 1 rebuilt Home and step 2 rebuilt the
@@ -290,6 +289,21 @@ after steps 8 and 9 land, before landing this branch:
 - Done: the tiles exception is out of `docs/DESIGN.md` (Home has been one landscape since step 1),
   the `CoachIcon.svelte` comment is corrected, and the welcome screenshots are re-shot from the
   built app (`checks/welcome/shoot-welcome.spec.ts`).
+
+Re-run on `vibe/your-rider-whole-app`, 2026-12-28, with every step 0 to 10 built in:
+
+- Removed: `Shapes.svelte` in `src/lib/ui/poster/` (nothing imports it any more; `shapes.ts` stays —
+  the Time machine, the posters and the road still take `n`, `paint` and the `Shape` type from it),
+  and `art.ts` and `worlds.ts` in `coaching/ui/posters/` (only their own test imported them since
+  steps 3 and 4 replaced the goal tiles and the opened goal).
+- Kept: `scenes.ts` (`TimeAndEffort.svelte` still reads its profiles, places and colors) and every
+  `--poster-*` token. A scan of what live code names found only the ten `*-glow` tokens unused, but
+  `tests/agentic/color-schemes.test.ts` keeps them as the posters' accent colors on dark schemes,
+  so they are part of the design system, not dead code. `docs/DESIGN.md` keeps its `--poster-*`
+  wording.
+- `posters.test.ts` keeps the `posterGoals` and `planArt` tests and now guards only the colors live
+  code names; the old art's drawing tests went with the art. The Time machine's `places.test.ts`
+  still guards its own tokens both ways.
 
 ## For every step
 
