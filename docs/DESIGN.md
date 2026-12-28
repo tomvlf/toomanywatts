@@ -15,7 +15,9 @@ Scope and precedence:
   them in the interface.
 - Colors come only from the tokens in [src/routes/base.css](../src/routes/base.css), which
   [src/routes/schemes.css](../src/routes/schemes.css) overrides for each selectable color scheme.
-  Never write a literal color in a component: add a token to base.css. A surface token gets a value in
+  Never write a literal color in a component: add a token to base.css. The one exception is
+  `src/lib/ui/art/`, the copied drawings, which hold their own literal colors; everything that
+  places them on a page still takes its colors from tokens. A surface token gets a value in
   every scheme block that needs one; a picture's tokens are fixed ("Color" below). Canvas and Leaflet
   read tokens through `cssColors` and redraw on `onColorSchemeChange`
   ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)). `tests/agentic/color-tokens.test.ts` rejects
@@ -36,7 +38,7 @@ design a new page.
 | Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done    | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
 | Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                           | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
 | Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`          |
-| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages                           | Nothing; tap a tile      | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
+| Home         | What is there for me today? | Today as one landscape: the workout as hills, the week as small lands       | Choose a day             | `docs/prototypes/home/16-your-rider-2.html`; built in `app-shell/ui/home/`                |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of

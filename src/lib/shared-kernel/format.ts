@@ -82,6 +82,9 @@ export const formatDayNumber = (day: number, form: DateForm = 'date') =>
 export const formatDateTime = (at: number, form: DateForm = 'date', timeZone?: string) =>
 	`${formatDate(at, form, timeZone)}, ${format('time', timeZone).format(at)}`;
 
+/** A clock time in words: "18:04", in the viewer's time zone unless one is given. */
+export const formatTime = (at: number, timeZone?: string) => format('time', timeZone).format(at);
+
 /** Whole hours and minutes, rounded before the split so 119.7 minutes is 2 h, never "1 h 60". */
 function split(minutes: number) {
 	const whole = Math.round(minutes);

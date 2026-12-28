@@ -136,7 +136,7 @@ test('unsupported browser APIs do not block the app, only Bluetooth and GPS acti
 	});
 
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Your first ride' })).toBeVisible();
 	await expect(page.getByText(/Unsupported platform/i)).toHaveCount(0);
 
 	const devices = await openSettings(page, 'devices');
@@ -331,12 +331,12 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 		Date.now = () => Date.UTC(2026, 11, 12, 12);
 	});
 	await page.goto('/');
-	// Without any load the bottle is empty and leads to the import.
-	await expect(page.getByRole('link', { name: 'No load yet Import rides' })).toHaveAttribute(
+	// A first visit without any load leads to the import.
+	await expect(page.getByRole('link', { name: 'Old rides Add them' })).toHaveAttribute(
 		'href',
 		'/settings#import'
 	);
-	// A ride on 10 December and a run the next day: one series across both sports.
+	// Two weeks of rides, and a run the day before today: one series across both sports.
 	await page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const request = indexedDB.open('tmw');
@@ -345,14 +345,15 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 		});
 		const tx = db.transaction('analysis.recordings', 'readwrite');
 		const recordings = tx.objectStore('analysis.recordings');
-		recordings.put({
-			id: 'ride-10',
-			sport: 'ride',
-			loadMethod: 'powerTSS',
-			recordedAt: Date.UTC(2026, 11, 10, 10),
-			durationMinutes: 150,
-			tss: 100
-		});
+		for (let day = 1; day <= 10; day++)
+			recordings.put({
+				id: `ride-${day}`,
+				sport: 'ride',
+				loadMethod: 'powerTSS',
+				recordedAt: Date.UTC(2026, 11, day, 10),
+				durationMinutes: 90,
+				tss: 100
+			});
 		recordings.put({
 			id: 'run-11',
 			sport: 'run',
@@ -368,9 +369,9 @@ test('Home shows form from every sport’s load added up', async ({ page }) => {
 		db.close();
 	});
 	await page.reload();
-	// Today, the 12th, has no activity: a rest day that lets fatigue come down.
-	const form = page.getByRole('link', { name: /Form/ });
-	await expect(form).toHaveAccessibleName(/Form −13$/);
+	// Today, the 12th, has no activity: the form of the combined load says how today feels.
+	const form = page.getByRole('link', { name: /^Form: / });
+	await expect(form).toHaveAccessibleName('Form: Very tired');
 	await expect(form).toHaveAttribute('href', '/time-machine#bottles');
 });
 

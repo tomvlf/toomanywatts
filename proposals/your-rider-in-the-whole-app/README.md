@@ -2,14 +2,14 @@
 
 Every drawing in the app becomes as rich as the prototype "Your rider". Home gets the new page first, then the other pages follow one by one.
 
-**Status 2026-12-28: plan, part 1. Nothing in the app has changed yet.** Start at "Continue here".
+**Status 2026-12-28: steps 0 and 1 are built in (branch `vibe/your-rider-whole-app`).** Start at "Continue here".
 
 ## Continue here
 
 | Step | What                             | State                                                          |
 | ---- | -------------------------------- | -------------------------------------------------------------- |
-| 0    | Kit into the app                 | Script and files ready, tried in a real build                  |
-| 1    | Home                             | All files ready in `kit/home`; see "Not checked yet" in step 1 |
+| 0    | Kit into the app                 | **Done**, committed with step 1                                |
+| 1    | Home                             | **Done**: built in, all specs green; looked at 390×844, 360×640 and 1392×850, today and another day |
 | 2    | Library                          | Drawing ready, wiring described below                          |
 | 3    | Goal tiles                       | Drawing ready, wiring described below                          |
 | 4    | Opened goal and the Coach road   | **Drawings still to make** (part 2)                            |

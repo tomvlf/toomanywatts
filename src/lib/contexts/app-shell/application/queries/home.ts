@@ -23,12 +23,9 @@ import type {
 import type { LibraryPreset } from '$lib/contexts/workouts/application/dto';
 
 /**
- * What the home page's tiles say. Pure: the route supplies what it read, every date comes in,
+ * What the home page says. Pure: the route supplies what it read, every date comes in,
  * and today follows the coach's own card, so Home never offers a session the coach holds back.
  */
-
-/** The landscape behind today, by effort; a day without a session to ride has no road. */
-export type HomeScene = Readonly<{ id: 'easy' | 'medium' | 'hard'; road: boolean }>;
 
 /** Where a button goes. */
 export type HomeAction = Readonly<
@@ -48,18 +45,14 @@ export type HomeAction = Readonly<
 		)
 >;
 
-/** The Today tile. */
+/** What today says and does. */
 export type HomeToday = Readonly<{
-	/** The small line above the title. */
-	kicker: 'Today' | 'Welcome';
 	/** What today is about. */
 	title: string;
 	/** The line below it. */
 	line: string;
 	/** A check's warning beside a session that is still offered. */
 	warning: string | null;
-	/** The landscape that is drawn. */
-	scene: HomeScene;
 	/** Filled; null on a day whose only action is the quiet one. */
 	main: HomeAction | null;
 	/** The second, less visible button; null when there is none. */
@@ -88,14 +81,7 @@ const library = (
 	minutes = USUAL_MINUTES
 ): HomeAction => ({ kind: 'library', label, preset: { sport, feel, minutes } });
 
-/** The landscape of an easy day. */
-const EASY: HomeScene = { id: 'easy', road: true };
-/** A landscape without a road, for a day without a session. */
-const EMPTY_ROAD: HomeScene = { id: 'easy', road: false };
-/** The landscape of a hard day. */
-const CLIMB: HomeScene = { id: 'hard', road: true };
-
-/** The Today tile, from the coach's card; without a plan, from the last activity alone. */
+/** What today says and does, from the coach's card; without a plan, from the last activity alone. */
 export function homeToday({
 	day,
 	note,
@@ -108,19 +94,17 @@ export function homeToday({
 	/** The last activity, if there is one. */
 	last: ActivityListItemDto | null;
 }>): HomeToday {
-	const base = { kicker: 'Today', line: '', warning: null, main: null, quiet: null } as const;
+	const base = { line: '', warning: null, main: null, quiet: null } as const;
 	if (!day) {
 		const sport = last?.sport ?? sportId();
 		const free = { main: rideNow(sport), quiet: library('Pick one', sport, 'medium') };
 		return last
-			? { ...base, ...free, title: 'Free day', scene: { id: 'medium', road: true } }
+			? { ...base, ...free, title: 'Free day' }
 			: {
 					...base,
 					...free,
-					kicker: 'Welcome',
 					title: `Your first ${labelOf(sport).toLowerCase()}`,
-					line: 'No plan needed',
-					scene: EASY
+					line: 'No plan needed'
 				};
 	}
 
@@ -136,7 +120,6 @@ export function homeToday({
 				title: card.title,
 				line: [card.big, card.sub].filter((part) => part && part !== '--').join(', '),
 				warning: note?.tone === 'warn' ? note.text : null,
-				scene: hard ? CLIMB : EASY,
 				main: {
 					kind: 'start',
 					label: 'Start',
@@ -147,14 +130,10 @@ export function homeToday({
 			};
 		}
 		case 'done': {
-			const session = day.road.weeks
-				.flatMap((week) => week.days)
-				.find((item) => item.today)?.session;
 			return {
 				...base,
 				title: 'Done',
 				line: card.big,
-				scene: session?.kind === 'hard' ? CLIMB : EASY,
 				main: card.recordingId
 					? {
 							kind: 'activity',
@@ -169,7 +148,6 @@ export function homeToday({
 				...base,
 				title: card.title,
 				line: note?.text ?? card.sub,
-				scene: EASY,
 				main: library(`${labelOf(sport)} easy`, sport, 'easy'),
 				quiet: { kind: 'coach', label: 'Why' }
 			};
@@ -178,7 +156,6 @@ export function homeToday({
 				...base,
 				title: card.title,
 				line: day.road.goal.name,
-				scene: CLIMB,
 				main: rideNow(sport)
 			};
 		case 'over':
@@ -186,12 +163,11 @@ export function homeToday({
 				...base,
 				title: card.title,
 				line: card.sub,
-				scene: CLIMB,
 				main: { kind: 'coach', label: 'New goal' }
 			};
 		case 'rest':
 		case 'not-started':
-			return { ...base, title: card.title, line: card.sub, scene: EMPTY_ROAD, quiet: anyway };
+			return { ...base, title: card.title, line: card.sub, quiet: anyway };
 	}
 }
 
