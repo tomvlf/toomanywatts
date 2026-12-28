@@ -318,11 +318,19 @@ function parsePlanSyncState(raw: unknown): PlanSyncState | null {
 		!time(row.syncedAt)
 	)
 		return null;
+	// The event-day range is optional: older markers lack it, and a damaged optional field is
+	// dropped rather than voiding the whole marker — a voided marker would skip the reset cleanup.
+	const oldestDay =
+		typeof row.oldestDay === 'string' && isDay(row.oldestDay) ? row.oldestDay : undefined;
+	const newestDay =
+		typeof row.newestDay === 'string' && isDay(row.newestDay) ? row.newestDay : undefined;
 	return {
 		athleteId: row.athleteId,
 		planId: row.planId,
 		revision: row.revision,
-		syncedAt: row.syncedAt
+		syncedAt: row.syncedAt,
+		...(oldestDay ? { oldestDay } : {}),
+		...(newestDay ? { newestDay } : {})
 	};
 }
 

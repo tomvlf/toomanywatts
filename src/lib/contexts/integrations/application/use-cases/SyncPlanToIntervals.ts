@@ -9,12 +9,12 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import { addDays, localDay, type Day } from '../../domain/history';
+import { localDay, type Day } from '../../domain/history';
 import type { StoredConnection } from '../../domain/model';
 import {
 	encodeManifestPayload,
-	PLAN_SYNC_DAYS_AHEAD,
-	PLAN_SYNC_DAYS_BACK,
+	eventDayRange,
+	planDeleteWindow,
 	planExternalId,
 	planManifestExternalId,
 	planToEvents,
@@ -81,19 +81,27 @@ export const SyncPlanToIntervals =
 
 		/**
 		 * Lists the remote stretch in both categories and deletes the marked events outside
-		 * `desired`, capped per run; failures are collected in `skipped`, never thrown.
+		 * `desired`, capped per run; failures are collected in `skipped`, never thrown. The stretch
+		 * is anchored to the sync marker's recorded event days, so ageing events stay deletable.
 		 */
 		const deleteStale = async (
 			connection: StoredConnection,
-			today: Day,
+			range: { oldest: Day; newest: Day },
 			desired: ReadonlySet<string>,
 			skipped: string[]
 		): Promise<Result<{ deleted: number; remaining: number }>> => {
-			const oldest = addDays(today, -PLAN_SYNC_DAYS_BACK);
-			const newest = addDays(today, PLAN_SYNC_DAYS_AHEAD);
-			const remoteWorkouts = await deps.gateway.plannedWorkouts(connection, oldest, newest);
+			const remoteWorkouts = await deps.gateway.plannedWorkouts(
+				connection,
+				range.oldest,
+				range.newest
+			);
 			if (!remoteWorkouts.ok) return remoteWorkouts;
-			const remoteNotes = await deps.gateway.plannedWorkouts(connection, oldest, newest, 'NOTE');
+			const remoteNotes = await deps.gateway.plannedWorkouts(
+				connection,
+				range.oldest,
+				range.newest,
+				'NOTE'
+			);
 			if (!remoteNotes.ok) return remoteNotes;
 			const stale = staleRemoteIds([...remoteWorkouts.value, ...remoteNotes.value], desired);
 			let deleted = 0;
@@ -112,10 +120,10 @@ export const SyncPlanToIntervals =
 		 */
 		const cleanup = async (
 			connection: StoredConnection,
-			today: Day
+			range: { oldest: Day; newest: Day }
 		): Promise<Result<PlanSyncOutcome>> => {
 			const skipped: string[] = [];
-			const removed = await deleteStale(connection, today, new Set<string>(), skipped);
+			const removed = await deleteStale(connection, range, new Set<string>(), skipped);
 			if (!removed.ok) return removed;
 			if (removed.value.remaining > 0) {
 				skipped.push(
@@ -144,6 +152,8 @@ export const SyncPlanToIntervals =
 			const previous = deps.planSync.read();
 			if (!previous.ok) return previous;
 			const state = previous.value;
+			// The delete listings reach the marker's recorded event days, not just a sliding window.
+			const deleteRange = planDeleteWindow(today, state);
 			const found = await deps.planSource.latest();
 			if (!found.ok) return found;
 			const plan = found.value;
@@ -152,7 +162,7 @@ export const SyncPlanToIntervals =
 			// never had our events and there is nothing to do.
 			if (!plan) {
 				if (!state || state.athleteId !== connection.athleteId) return ok(null);
-				return cleanup(connection, today);
+				return cleanup(connection, deleteRange);
 			}
 			if (
 				!input.force &&
@@ -243,7 +253,7 @@ export const SyncPlanToIntervals =
 			const desired = new Set(drafts.map((draft) => draft.externalId));
 			for (const id of deferred) desired.add(id);
 			if (drafts.length > 0 || deferred.size > 0) desired.add(manifestId);
-			const removed = await deleteStale(connection, today, desired, skipped);
+			const removed = await deleteStale(connection, deleteRange, desired, skipped);
 			if (!removed.ok) return removed;
 			const deleted = removed.value.deleted;
 
@@ -254,7 +264,9 @@ export const SyncPlanToIntervals =
 					athleteId: connection.athleteId,
 					planId: plan.id,
 					revision: plan.revision,
-					syncedAt: deps.clock.now()
+					syncedAt: deps.clock.now(),
+					// The written day range anchors later delete listings, so nothing ages out.
+					...eventDayRange(today, drafts.map((draft) => draft.day))
 				});
 				if (!written.ok) return written;
 			} else if (removed.value.remaining > 0) {

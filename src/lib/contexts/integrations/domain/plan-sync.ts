@@ -15,7 +15,7 @@
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import { isValidCalendarDay } from '$lib/shared-kernel/calendar-core';
-import type { Day } from './history';
+import { addDays, localDay, type Day } from './history';
 
 /** Prefix of the external ID every plan event carries, so only our own events are ever written. */
 export const PLAN_EXTERNAL_PREFIX = 'toomanywatts:plan:';
@@ -54,6 +54,49 @@ export const PLAN_SYNC_DAYS_AHEAD = 370;
  * back covers the common "new phone months later" case. The push window stays PLAN_SYNC_DAYS_BACK.
  */
 export const PLAN_MANIFEST_DAYS_BACK = 370;
+
+/** The earlier of two calendar days. */
+const earlierDay = (a: Day, b: Day): Day => (a < b ? a : b);
+/** The later of two calendar days. */
+const laterDay = (a: Day, b: Day): Day => (a < b ? b : a);
+
+/**
+ * The date window a delete listing must cover so no pushed event is missed. The standard window
+ * slides with today and would lose anything older than PLAN_SYNC_DAYS_BACK: the manifest is dated
+ * at its last push and session events age, so a reset would leave them on the calendar forever.
+ * The window therefore also reaches the marker's recorded event days, and is never narrower than
+ * the standard window. A marker saved before those fields existed falls back to its last push day
+ * (the manifest's date), reaching PLAN_MANIFEST_DAYS_BACK back.
+ */
+export function planDeleteWindow(
+	today: Day,
+	marker: { syncedAt: number; oldestDay?: Day; newestDay?: Day } | null
+): { oldest: Day; newest: Day } {
+	const oldest = addDays(today, -PLAN_SYNC_DAYS_BACK);
+	const newest = addDays(today, PLAN_SYNC_DAYS_AHEAD);
+	if (!marker) return { oldest, newest };
+	const reachedBack =
+		marker.oldestDay ??
+		earlierDay(addDays(today, -PLAN_MANIFEST_DAYS_BACK), localDay(marker.syncedAt));
+	return {
+		oldest: earlierDay(reachedBack, oldest),
+		newest: laterDay(marker.newestDay ?? newest, newest)
+	};
+}
+
+/**
+ * The day range one push wrote its events with, kept in the marker so later delete listings stay
+ * anchored to it. `today` is included so a push without events still records a valid range.
+ */
+export function eventDayRange(
+	today: Day,
+	days: readonly Day[]
+): { oldestDay: Day; newestDay: Day } {
+	return {
+		oldestDay: days.reduce(earlierDay, today),
+		newestDay: days.reduce(laterDay, today)
+	};
+}
 
 /** Every phase a plan moves through; also validates untrusted manifest data. */
 const PHASES = ['base', 'build', 'peak', 'taper', 'recovery'] as const;
