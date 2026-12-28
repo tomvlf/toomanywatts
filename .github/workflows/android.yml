@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+# The native Android shell: build the same static app Capacitor wraps and assemble a
+# debug APK. Release signing and store uploads stay out of CI until phase 4.
+# Mirroring ci.yml conventions: Node 22, npm ci, checkout without persisted credentials.
+# Binaries are generated, not committed (see .gitignore): the launcher icons come from
+# scripts/android-icons.mjs, and Gradle itself is installed here because the wrapper
+# jar is not committed either.
+name: Android
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/android-icons.mjs'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/android-icons.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 22, cache: npm}
+      # The web build is the webDir of the native shell; it must succeed first.
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '9.8.2'}
+      - run: node scripts/android-icons.mjs
+      - run: cd android && gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
