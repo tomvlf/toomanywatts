@@ -76,9 +76,11 @@ toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;andro
 
 ## F-Droid
 
-- Metadata draft: [fdroid/app.toomanywatts.tmw.yml](fdroid/app.toomanywatts.tmw.yml). Copy it
-  into `fdroiddata` (`metadata/app.toomanywatts.tmw.yml`) and fill the release-time fields
-  marked TODO (version, sizes, hashes, icon) when submitting the merge request.
+- Metadata (final): [fdroid/app.toomanywatts.tmw.yml](fdroid/app.toomanywatts.tmw.yml) —
+  versionName 1.0 / versionCode 1 pinned to a main commit, `subdir: android` for the Gradle
+  project. Copy it to `fdroiddata/metadata/app.toomanywatts.tmw.yml` and add the icon as
+  `fdroiddata/icons/app.toomanywatts.tmw.png` (from `static/icons/512.png`). No sizes or
+  hashes go in metadata — F-Droid computes them at build time.
 - Reproducible build inputs: Node 24 (`package.json` engines), `npm ci` with the committed
   lockfile, JDK 21, Android SDK `platforms;android-37.2` + `build-tools;37.0.0`, Gradle 9.8.2,
   AGP as pinned in `android/build.gradle`.
@@ -130,7 +132,7 @@ push notifications. Test-only dependencies (JUnit, Espresso) are not packaged. R
 - [ ] owner: create the signing keys and store accounts; fill in the key storage locations
 - [ ] owner: host the privacy policy and fill the contact email in the drafts
 - [ ] owner: run the manual device protocols (plan §2.5 screen-off, §3.4 BLE) and record results
-- [ ] owner: push branch `vibe/fdroid-offline-build` (web assets, launcher icons and the
-  vendored Capacitor library are committed and verified with a clean offline clone); then
-  submit the fdroiddata merge request with the metadata draft
+- [ ] owner: submit the fdroiddata merge request with the final metadata
+  (`docs/fdroid/app.toomanywatts.tmw.yml`) and the icon (`fdroiddata/icons/app.toomanywatts.tmw.png`);
+  needs a GitLab account for fdroiddata
 - [ ] agent: dispatch `.github/workflows/release-android.yml` once the TMW_* secrets exist
