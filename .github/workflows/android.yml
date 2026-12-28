@@ -54,8 +54,8 @@ jobs:
       # build is deterministic (variables.gradle targets SDK 37). GitHub runners already
       # provide the cmdline-tools under ANDROID_HOME, so no setup action is needed.
       - run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
       - run: node scripts/android-icons.mjs
       - name: Build debug APK
         run: |
