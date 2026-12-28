@@ -1,0 +1,1 @@
+import"./DTTldmrr.js";import"./BJrq4JX6.js";import"./D6jLVgcX.js";var e=15,t=40075016.7;function n(n,r,i){let a=Math.cosh(Math.PI*(1-2*r))/t;return{x:n,y:r,radius:Math.max(i,e*a)}}export{n as t};

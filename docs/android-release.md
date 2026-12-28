@@ -88,12 +88,14 @@ toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;andro
   proven to fail offline with `ENOTCACHED` against `registry.npmjs.org`, which F-Droid build
   servers do not allow) and the native library itself (`capacitor.settings.gradle` points
   `:capacitor-android` at `node_modules/@capacitor/android`).
-- **Required before submission:** make the Gradle build npm-free — commit the built web
-  assets and vendor the Capacitor Android library (or an equivalent committed copy), so
-  `gradle assembleRelease` runs with no `npm ci`. Committing the prebuilt assets includes
-  binary files (icons, fonts); that commit needs a git client with push access (the agent
-  environment can only push text). After that, re-run the offline build from a clean
-  checkout to confirm, then submit the fdroiddata merge request with the metadata draft.
+- **Implemented and verified 2026-12-28:** the web assets, launcher icons and Capacitor
+  config under `android/app/src/main/assets/` are committed, the Capacitor Android library
+  is vendored under `android/vendor/capacitor-android` (see its README), and
+  `android/settings.gradle` uses the vendored module. A clean clone **without node_modules**
+  then builds with `gradle --offline assembleRelease` — no npm registry needed. The remaining
+  step is the owner pushing that commit (branch `vibe/fdroid-offline-build`; it contains
+  binary assets, and the agent environment can only push text). CI re-verifies the normal
+  build on the PR; afterwards, submit the fdroiddata merge request with the metadata draft.
 - Dependency audit below must stay clean; re-run it before every submission.
 
 ## Dependency audit (2026-12-28)
@@ -128,6 +130,7 @@ push notifications. Test-only dependencies (JUnit, Espresso) are not packaged. R
 - [ ] owner: create the signing keys and store accounts; fill in the key storage locations
 - [ ] owner: host the privacy policy and fill the contact email in the drafts
 - [ ] owner: run the manual device protocols (plan §2.5 screen-off, §3.4 BLE) and record results
-- [ ] owner: push the prebuilt web assets and the vendored Capacitor Android library (binary
-  files need a git client with push access), then agent re-verifies the offline F-Droid build
+- [ ] owner: push branch `vibe/fdroid-offline-build` (web assets, launcher icons and the
+  vendored Capacitor library are committed and verified with a clean offline clone); then
+  submit the fdroiddata merge request with the metadata draft
 - [ ] agent: dispatch `.github/workflows/release-android.yml` once the TMW_* secrets exist

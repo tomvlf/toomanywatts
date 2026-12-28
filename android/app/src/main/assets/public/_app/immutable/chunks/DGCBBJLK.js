@@ -1,0 +1,1 @@
+function e(e,t){let n=Math.sin(Math.max(-85.05112878,Math.min(85.05112878,e))*Math.PI/180);return[t/360+.5,.5-Math.log((1+n)/(1-n))/(4*Math.PI)]}export{e as t};
