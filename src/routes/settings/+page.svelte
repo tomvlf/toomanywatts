@@ -517,6 +517,8 @@ athlete.
 		importPlan={async () => (await integrations()).importPlan()}
 		readPlanSync={async () => (await integrations()).planSyncStatus()}
 		readHasPlan={async () => (await integrations()).hasPlan()}
+		readOAuthConfig={async () => (await integrations()).oauthConfig()}
+		beginOAuth={async (origin) => (await integrations()).beginOAuth(origin)}
 	/>
 </SettingsPanel>
 <SettingsPanel id="ai" title="Chat" {current} onclose={close}>
