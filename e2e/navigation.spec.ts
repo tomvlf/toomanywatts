@@ -118,11 +118,11 @@ test('the Train sheet starts today’s session, or puts the free ride first', as
 	await expect(records.nth(1)).toHaveAccessibleName(/Sweet spot/i);
 });
 
-test('on a phone on its side Activities shows its totals and its list', async ({ page }) => {
+test('on a phone on its side Activities shows its views and its list', async ({ page }) => {
 	await page.setViewportSize({ width: 844, height: 390 });
 	await importRides(page, 2);
 	await page.goto('/activities');
-	await expect(page.getByRole('group', { name: 'Period' })).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('group', { name: 'Activities view' })).toBeInViewport({ ratio: 1 });
 	await expect(
 		page.getByRole('region', { name: 'Activities', exact: true }).getByRole('link').first()
 	).toBeInViewport();

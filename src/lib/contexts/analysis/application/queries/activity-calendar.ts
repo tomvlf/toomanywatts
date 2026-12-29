@@ -69,7 +69,8 @@ export type {
 	Sizes,
 	Span,
 	Unit,
-	View
+	View,
+	ViewUnit
 } from '../../domain/activity-periods';
 
 /**
