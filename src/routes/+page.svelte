@@ -16,7 +16,6 @@
 		whenWord,
 		type HomeAction
 	} from '$lib/contexts/app-shell/application/queries/home';
-	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import {
 		dayButtons,
 		dayView,
@@ -27,6 +26,7 @@
 	import DayPicture from '$lib/contexts/app-shell/ui/home/DayPicture.svelte';
 	import { hillsOf, type Hills } from '$lib/contexts/app-shell/ui/home/hills';
 	import HomeFrame from '$lib/contexts/app-shell/ui/home/HomeFrame.svelte';
+	import { overflowWhenNeeded } from '$lib/ui/overflow';
 	import {
 		localDay,
 		type ActivityListItemDto
@@ -219,7 +219,6 @@
 	/** Reads everything again; the page sets it when it opens. */
 	let refresh = async () => {};
 	onMount(() => {
-		setBleed(true);
 		let active = true;
 		// One read at a time; a change during a read asks for one more, so the last read wins.
 		let reading = false;
@@ -273,7 +272,6 @@
 		];
 		return () => {
 			active = false;
-			setBleed(false);
 			clearInterval(minute);
 			for (const stop of stops) stop();
 		};
@@ -403,7 +401,7 @@
 {#if alerts}<p class="alert" role="alert">{alerts}</p>{/if}
 
 <HomeFrame>
-	{#snippet picture(foot, wide)}
+	{#snippet picture(foot, wide, reportWords)}
 		{#if view}
 			<DayPicture
 				{at}
@@ -419,6 +417,7 @@
 					? { word: formStatus(today).word, href: `${resolve('/time-machine')}#bottles` }
 					: null}
 				{foot}
+				{reportWords}
 				{wide}
 				{leaving}
 				onstep={(way) => show(at + way)}
@@ -430,35 +429,37 @@
 
 	{#snippet panel()}
 		{#if !first}
-			<div class="head">
-				<h2><a href={resolve('/calendar')}>This week</a></h2>
-				{#if calendarWeek}<span>{weekTime(calendarWeek)}</span>{/if}
+			<div class="week-scroll" data-overflow="auto" use:overflowWhenNeeded>
+				<div class="head">
+					<h2><a href={resolve('/calendar')}>This week</a></h2>
+					{#if calendarWeek}<span>{weekTime(calendarWeek)}</span>{/if}
+				</div>
+				{#if days}
+					<WeekLands
+						{days}
+						land={(day) => ({
+							kind:
+								day.mark === 'goal'
+									? 'goal'
+									: day.session
+										? landOf(day.session)
+										: day.ridden
+											? 'easy'
+											: 'rest',
+							steps: day.session
+								? (hills.get(day.session.workoutId)?.steps ?? [[day.session.minutes, 0.6]])
+								: day.ridden
+									? [[60, 0.56]]
+									: null
+						})}
+						chosen={at}
+						planned={!!plan?.day}
+						ontap={show}
+					/>
+				{:else if plan === null || calendarWeek === null}
+					<p>--</p>
+				{/if}
 			</div>
-			{#if days}
-				<WeekLands
-					{days}
-					land={(day) => ({
-						kind:
-							day.mark === 'goal'
-								? 'goal'
-								: day.session
-									? landOf(day.session)
-									: day.ridden
-										? 'easy'
-										: 'rest',
-						steps: day.session
-							? (hills.get(day.session.workoutId)?.steps ?? [[day.session.minutes, 0.6]])
-							: day.ridden
-								? [[60, 0.56]]
-								: null
-					})}
-					chosen={at}
-					planned={!!plan?.day}
-					ontap={show}
-				/>
-			{:else if plan === null || calendarWeek === null}
-				<p>--</p>
-			{/if}
 		{/if}
 		{#if other}
 			<div class="act">
@@ -607,6 +608,35 @@
 	/* On a phone the last ride and the goal are in the picture and the week. */
 	.rows.more {
 		display: none;
+	}
+	.week-scroll {
+		display: contents;
+	}
+	@container home (max-width: 43.24rem) {
+		/* Only the week yields inside a constrained phone card; actions stay in normal flow. */
+		.week-scroll {
+			display: grid;
+			flex: 1 1 auto;
+			align-content: start;
+			gap: inherit;
+			min-height: 2lh;
+			overflow-y: auto;
+		}
+		:global(.week-scroll[data-overflow='clip']) {
+			overflow-y: clip;
+		}
+		.act,
+		.changed,
+		.rows {
+			flex: none;
+		}
+	}
+	@container home (max-height: 18rem) and (max-width: 43.24rem) {
+		/* When text constrains the card, actions precede the week in the same normal flow. */
+		.act,
+		.changed {
+			order: -1;
+		}
 	}
 	@container home (min-width: 43.25rem) {
 		.rows.more {

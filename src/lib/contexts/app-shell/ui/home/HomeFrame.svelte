@@ -11,8 +11,8 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		picture,
 		panel
 	}: {
-		/** The picture; it gets the top of the card in pixels, and whether the page is wide. */
-		picture: Snippet<[foot: number, wide: boolean]>;
+		/** The picture; it gets the card top, wide state, and a reporter for its words' height. */
+		picture: Snippet<[foot: number, wide: boolean, reportWords: (height: number) => void]>;
 		/** The week, the buttons and the rows. */
 		panel: Snippet;
 	} = $props();
@@ -27,12 +27,18 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 	let high = $state(0);
 	/** The room under the card, in pixels. */
 	let under = $state(0);
+	/** The height of the title and words that the phone card must not cover. */
+	let words = $state(0);
 	/** The card on the page. */
 	let card = $state<HTMLElement>();
 	/** Whether there is room for the panel beside the picture. */
 	const wide = $derived(
 		w >= WIDE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
 	);
+	/** Keep the card below the measured words rather than guessing a percentage for every text size. */
+	function reportWords(height: number) {
+		words = height;
+	}
 	$effect(() => {
 		// The compact steps below change the card's bottom with its height, so follow both.
 		void h;
@@ -42,8 +48,8 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 </script>
 
 <div class="home" bind:clientWidth={w}>
-	<div class="room" bind:clientHeight={h}>
-		{#if h && high}{@render picture(h - high - under, wide)}{/if}
+	<div class="room" bind:clientHeight={h} style:--words-height={words ? `${words}px` : undefined}>
+		{#if h && high}{@render picture(h - high - under, wide, reportWords)}{/if}
 		<section class="card" bind:this={card} bind:offsetHeight={high}>{@render panel()}</section>
 	</div>
 </div>
@@ -64,6 +70,7 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		overflow: hidden;
 	}
 	.card {
+		box-sizing: border-box;
 		position: absolute;
 		inset: auto 0.75rem 1.1rem;
 		display: grid;
@@ -76,11 +83,12 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		color: var(--color-text);
 		box-shadow: 0 10px 30px var(--color-lift);
 	}
-	/* On a phone the card never grows past the room; the last resort is its own scroll. */
+	/* On a phone the card leaves room for the picture and title; its own scroll is the last resort. */
 	@container home (max-width: 43.24rem) {
 		.card {
-			align-content: start;
-			max-height: calc(100% - 1.1rem);
+			display: flex;
+			flex-direction: column;
+			max-height: calc(100% - var(--words-height, 8rem) - 1.1rem);
 			overflow-y: auto;
 		}
 	}
@@ -89,7 +97,7 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 			gap: 0.7rem;
 			padding: 0.85rem 1rem;
 			bottom: 0.9rem;
-			max-height: calc(100% - 0.9rem);
+			max-height: calc(100% - var(--words-height, 8rem) - 0.9rem);
 		}
 	}
 	@container home (max-height: 36rem) and (max-width: 43.24rem) {
@@ -97,7 +105,7 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 			gap: 0.55rem;
 			padding: 0.75rem 0.9rem;
 			bottom: 0.6rem;
-			max-height: calc(100% - 0.6rem);
+			max-height: calc(100% - var(--words-height, 8rem) - 0.6rem);
 		}
 	}
 	@container home (max-height: 30rem) and (max-width: 43.24rem) {
@@ -105,15 +113,20 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 			gap: 0.45rem;
 			padding: 0.6rem 0.8rem;
 			bottom: 0.5rem;
-			max-height: calc(100% - 0.5rem);
+			max-height: calc(100% - var(--words-height, 8rem) - 0.5rem);
+		}
+	}
+	/* When the words and a usable card cannot both fit, keep the actions and let the title give way. */
+	@container home (max-height: 10rem) and (max-width: 43.24rem) {
+		.card {
+			max-height: calc(70% - 0.5rem);
 		}
 	}
 	@container home (min-width: 43.25rem) {
 		.card {
 			inset: 0 0 0 auto;
-			box-sizing: border-box;
 			width: 25rem;
-			align-content: center;
+			align-content: safe center;
 			gap: 1.75rem;
 			padding: 2rem;
 			border-radius: 0;
