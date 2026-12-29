@@ -85,8 +85,11 @@ test('blocks and rail: totals switch periods, list shows every activity', async 
 	]);
 	await page.reload();
 
+	// The tab already names the page: keep its heading for assistive technology, not on screen.
+	const title = page.getByRole('heading', { name: 'Activities', includeHidden: true });
+	await expect(title).toHaveCount(1);
+	await expect(title).toHaveCSS('clip-path', 'inset(50%)');
 	// The page opens on the full list, without a chart or a week total.
-	await expect(page.getByRole('heading', { name: 'Activities' })).toBeVisible();
 	const views = page.getByRole('group', { name: 'Activities view' });
 	await expect(views.getByRole('button')).toHaveCount(3);
 	await expect(views.getByRole('button', { name: /^List/ })).toHaveAttribute(
