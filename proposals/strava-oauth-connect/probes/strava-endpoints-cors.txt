@@ -1,0 +1,118 @@
+Probe: Strava OAuth + API endpoint CORS behavior
+simulated browser origin: https://probe.invalid (fake)
+time: 2026-12-29T12:34:59.444Z
+
+=== OPTIONS preflight /oauth/token (content-type) ===
+status: 200 OK
+access-control-* headers: [
+  'access-control-allow-headers',
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-headers: content-type
+  access-control-allow-methods: POST
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: (none)
+body shape: non-JSON body, 0 chars (not recorded)
+
+=== OPTIONS preflight /oauth/token (authorization,content-type) ===
+status: 200 OK
+access-control-* headers: [
+  'access-control-allow-headers',
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-headers: authorization,content-type
+  access-control-allow-methods: POST
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: (none)
+body shape: non-JSON body, 0 chars (not recorded)
+
+=== POST /oauth/token grant_type=authorization_code (fake code) ===
+status: 400 Bad Request
+access-control-* headers: [
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-methods: POST
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: application/json; charset=utf-8
+body shape: JSON object, top-level keys: message, errors; message: "Bad Request"; errors[]: {resource:Application, field:client_id, code:invalid}
+
+=== POST /oauth/token grant_type=refresh_token (fake token) ===
+status: 400 Bad Request
+access-control-* headers: [
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-methods: POST
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: application/json; charset=utf-8
+body shape: JSON object, top-level keys: message, errors; message: "Bad Request"; errors[]: {resource:Application, field:client_id, code:invalid}
+
+=== GET /api/v3/athlete with fake Bearer + Origin ===
+status: 401 Unauthorized
+access-control-* headers: [
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-methods: GET, POST, PUT, DELETE
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: application/json; charset=utf-8
+body shape: JSON object, top-level keys: message, errors; message: "Authorization Error"; errors[]: {resource:Athlete, field:access_token, code:invalid}
+
+=== OPTIONS preflight /api/v3/athlete (authorization) ===
+status: 200 OK
+access-control-* headers: [
+  'access-control-allow-headers',
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-headers: authorization
+  access-control-allow-methods: GET, POST, PUT, DELETE
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: (none)
+body shape: non-JSON body, 0 chars (not recorded)
+
+=== OPTIONS preflight /api/v3/uploads (authorization) ===
+status: 200 OK
+access-control-* headers: [
+  'access-control-allow-headers',
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-headers: authorization
+  access-control-allow-methods: GET, POST, PUT, DELETE
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: (none)
+body shape: non-JSON body, 0 chars (not recorded)
+
+=== POST /oauth/deauthorize (fake token) ===
+status: 401 Unauthorized
+access-control-* headers: [
+  'access-control-allow-methods',
+  'access-control-allow-origin',
+  'access-control-max-age'
+]
+  access-control-allow-methods: POST
+  access-control-allow-origin: *
+  access-control-max-age: 600
+content-type: application/json; charset=utf-8
+body shape: JSON object, top-level keys: message, errors; message: "Authorization Error"; errors[]: {resource:Athlete, field:access_token, code:invalid}
+
+=== verdict ===
+If the responses above show access-control-allow-origin on both preflight and actual requests (including the authorization header), a browser SPA can call these endpoints directly cross-origin today. The client_secret requirement still keeps the code exchange and refresh server-side (see README §4).
