@@ -294,10 +294,15 @@
 		if (!planId) return;
 		try {
 			const moves = await (await application()).moveDays(planId, session);
-			const free = moves.ok && moves.value.some(({ date }) => date === now);
+			if (!moves.ok) {
+				problem = `${moves.error} [session=${session} plan=${planId} date=${day.date}]`;
+				return;
+			}
+			const free = moves.value.some(({ date }) => date === now);
 			if (free && untrack(() => chosen) === day.date) swappable = session;
-		} catch {
-			// Then the button stays "See the workout", which always works.
+		} catch (cause) {
+			// The fallback "See the workout" still works; the reason stays visible.
+			problem = `Couldn't check the swap: ${String(cause)} [session=${session} plan=${planId}]`;
 		}
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
