@@ -291,26 +291,12 @@
 	async function askSwap(day: RoadDay) {
 		const session = day.session!.id;
 		const planId = plan?.day?.road.planId;
-		console.log('[askSwap] start', { session, planId, now, chosen: untrack(() => chosen), dayDate: day.date });
-		if (!planId) {
-			console.log('[askSwap] no planId, returning early');
-			return;
-		}
+		if (!planId) return;
 		try {
 			const moves = await (await application()).moveDays(planId, session);
-			console.log('[askSwap] moves result', {
-				ok: moves.ok,
-				error: moves.ok ? null : moves.error,
-				dates: moves.ok ? moves.value.map((m) => m.date) : null,
-				now,
-				includesNow: moves.ok ? moves.value.some(({ date }) => date === now) : null
-			});
 			const free = moves.ok && moves.value.some(({ date }) => date === now);
-			console.log('[askSwap] free check', { free, chosen: untrack(() => chosen), dayDate: day.date, match: untrack(() => chosen) === day.date });
 			if (free && untrack(() => chosen) === day.date) swappable = session;
-			console.log('[askSwap] done', { swappable: untrack(() => swappable) });
-		} catch (e) {
-			console.log('[askSwap] caught error', e instanceof Error ? e.message : String(e));
+		} catch {
 			// Then the button stays "See the workout", which always works.
 		}
 	}
