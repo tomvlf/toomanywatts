@@ -429,8 +429,22 @@ test('month days open activities and retired week links open the list', async ({
 	const [single, first, second] = times as number[];
 	await seedRecordings(page, [
 		{ id: 'single', sport: 'ride', recordedAt: single, durationMinutes: 60, tss: 40 },
+		{
+			id: 'single-sim',
+			sport: 'ride',
+			recordedAt: single + 3_600_000,
+			durationMinutes: 10,
+			simulated: true
+		},
 		{ id: 'first', sport: 'ride', recordedAt: first, durationMinutes: 90, tss: 80 },
-		{ id: 'second', sport: 'run', recordedAt: second + 3_600_000, durationMinutes: 30, tss: 20 }
+		{ id: 'second', sport: 'run', recordedAt: second + 3_600_000, durationMinutes: 30, tss: 20 },
+		{
+			id: 'multi-sim',
+			sport: 'run',
+			recordedAt: second + 7_200_000,
+			durationMinutes: 10,
+			simulated: true
+		}
 	]);
 	await page.reload();
 
@@ -439,21 +453,22 @@ test('month days open activities and retired week links open the list', async ({
 	await expect(page.getByRole('button', { name: /Thursday 24 December/ })).toBeDisabled();
 	await expect(page.getByRole('button', { name: /Thursday 24 December/ })).toBeInViewport();
 
-	// One activity on a day goes straight to its detail page.
+	// One real activity goes straight to its detail page, even with a simulated companion.
 	await page.getByRole('button', { name: /Tuesday 22 December/ }).click();
 	await expect(page).toHaveURL(/\/activity\/single$/);
 	await page.goBack();
 	await expect(page).toHaveURL(/unit=month/);
 
-	// Several activities on a day open the day sheet, whose rows are activity links.
+	// Several real activities open the day sheet; its simulated companion stays in the full list.
 	await page.getByRole('button', { name: /Wednesday 23 December/ }).click();
 	const dialog = page.getByRole('dialog', { name: 'Wednesday 23 December 2026' });
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('link')).toHaveCount(2);
+	await expect(dialog.getByText('Simulated')).toHaveCount(0);
 	await dialog.getByRole('link').first().click();
 	await expect(page).toHaveURL(/\/activity\//);
 
-	// The Numbers heatmap replaces its sheet with the same multi-activity day sheet.
+	// The Numbers heatmap replaces its sheet with the same filtered multi-activity day sheet.
 	await page.goto('/activities?unit=year&day=2026-12-01');
 	await page.getByRole('button', { name: /^Numbers/ }).click();
 	const numbers = page.getByRole('dialog');
@@ -461,8 +476,28 @@ test('month days open activities and retired week links open the list', async ({
 	const daySheet = page.getByRole('dialog', { name: 'Wednesday 23 December 2026' });
 	await expect(daySheet).toBeVisible();
 	await expect(daySheet.getByRole('link')).toHaveCount(2);
+	await expect(daySheet.getByText('Simulated')).toHaveCount(0);
+	await daySheet.getByRole('link').first().click();
+	await expect(page).toHaveURL(/\/activity\//);
+	await page.goBack();
+	await expect(daySheet).toBeVisible();
+	await expect(daySheet.getByRole('link')).toHaveCount(2);
+	await expect(daySheet.getByRole('heading')).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(daySheet).toHaveCount(0);
+
+	// An empty heatmap day gives an explicit result, including from the keyboard.
+	await page.getByRole('button', { name: /^Numbers/ }).click();
+	const emptyNumbers = page.getByRole('dialog');
+	const emptyDay = emptyNumbers.locator('[data-day="2026-12-21"]');
+	await emptyDay.focus();
+	await page.keyboard.press('Enter');
+	const emptySheet = page.getByRole('dialog', { name: 'Monday 21 December 2026' });
+	await expect(emptySheet).toBeVisible();
+	await expect(emptySheet.getByRole('status')).toHaveText('No activities');
+	await expect(emptySheet.getByRole('link')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(emptySheet).toHaveCount(0);
 
 	// A bookmark for the removed week view is a list, never a week chart.
 	await page.goto('/activities?unit=week&day=2026-12-22');

@@ -246,14 +246,16 @@ section for the feature you are changing.
   without a chart or week total. The explicit Month and Year views draw blocks from summaries only
   (`readActivityCalendar`, never samples), grouped by the device's local calendar rather than the
   UTC days of the PMC. A Month day opens its only real activity directly or a sheet when several
-  exist; Year opens Month. The Numbers sheet's year heatmap shades days by load, time or count at
-  fixed bounds (load 50/100/150 TSS, time 30/60/90 min, count 2/3/4), with "not measured" never
+  exist; Year opens Month. The Numbers heatmap uses the same real-activity filter, and a day with
+  none opens an explicit empty day sheet. The Numbers sheet's year heatmap shades days by load, time
+  or count at fixed bounds (load 50/100/150 TSS, time 30/60/90 min, count 2/3/4), with "not measured" never
   treated as a rest day. Partial sums name how many activities lacked the value. An analyzed
   activity without load says why from its stored analysis marker only: no samples, no threshold in
   effect on its date (linking to Athlete thresholds), or thresholds without the needed measurement;
-  an unanalyzed one counts as pending, never as missing. Simulated and undated recordings are
-  listed but never counted in period totals. View, day and columns are kept
-  in the URL; retired week links open List, and arrow keys move the selected day.
+  an unanalyzed one counts as pending, never as missing. Simulated recordings are listed but never
+  counted in period totals or shown in day sheets; undated recordings are listed under "No date".
+  View, day and columns are kept in the URL; retired week links open List, and arrow keys move the
+  selected day.
 - The activity page (`/activity/[id]`) reads `readActivityDetail`, summaries only (never
   samples): the recording, its sport descriptor, measured seconds, four power bands
   derived from the stored zone minutes (Z1-Z2 up to 75% FTP, Z3 to 90%, Z4 to 105%,

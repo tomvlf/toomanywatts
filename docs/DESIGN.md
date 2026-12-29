@@ -660,7 +660,8 @@ same list; a rail along the right edge takes you to any month. One `day` decides
 chart, the list position and the rail agree on the same day. A month has one button per day. Its
 single real activity opens directly, several open the day sheet, and an empty day is disabled. On
 narrow screens the month scrolls horizontally to keep day targets usable and the selected day in
-view.
+view. The Numbers heatmap uses the same real-activity filter; a day with none opens an explicit
+empty day sheet.
 
 **What differs from the rules above**
 
@@ -676,7 +677,7 @@ view.
 **What stays the same**
 
 - Missing values show `--`; a partial total carries a `+` and is read out as "at least".
-- Simulated activities are labelled and never counted in totals or drawn as blocks.
+- Simulated activities are labelled and never counted in totals, drawn as blocks or shown in day sheets.
 - Undated activities sit at the end of the list under "No date".
 - Letters, buttons, dates, numbers and sheets are the app's (`Sheet.svelte`, `format.ts`).
 - The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.

@@ -299,11 +299,11 @@
 			(item) => item.recordedAt !== null && localDay(item.recordedAt) === day && !item.simulated
 		);
 	}
-	/** Opens a day's activities, or its only activity directly. */
-	function openDay(day: CalendarDay) {
+	/** Opens a day sheet for zero or several real activities, or its only activity directly. */
+	function openDay(day: CalendarDay, replace = false) {
 		const there = realOnDay(day);
-		if (there.length > 1) open('day', day);
-		else if (there.length === 1) void goto(resolve('/activity/[id]', { id: there[0].id }));
+		if (there.length === 1) void goto(resolve('/activity/[id]', { id: there[0].id }));
+		else open('day', day, replace);
 	}
 	/** Opens what is under a block: a year opens a month; a month day opens its activities. */
 	function closer(index: number) {
@@ -341,9 +341,7 @@
 	}
 	/** A Numbers day replaces that sheet, rather than stacking a day sheet on top of it. */
 	function openDayFromNumbers(day: CalendarDay) {
-		const there = realOnDay(day);
-		if (there.length > 1) open('day', day, true);
-		else if (there.length === 1) void goto(resolve('/activity/[id]', { id: there[0].id }));
+		openDay(day, true);
 	}
 
 	// Coming back to the page shows the same place in it, once the activities are there.
@@ -582,7 +580,7 @@
 	{/await}
 {:else if sheet === 'day' && page.state.activitiesDay}
 	{@const day = page.state.activitiesDay}
-	<DayDialog {day} items={dated.slice(...rangeOf(days, { from: day, to: day }))} {close} />
+	<DayDialog {day} items={realOnDay(day)} {close} />
 {/if}
 
 <style>
