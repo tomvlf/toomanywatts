@@ -281,10 +281,6 @@ const D = (() => {
 				line('M41 7L82 -37', c.frame, 5) +
 				line('M79 -48L83.2 -34.5', c.frame, 4.8) +
 				line('M26.2 -44.6L21 -62', c.tire, 2.8) +
-				// The bottle in its cage.
-				line('M56.500 -7.600L66 -17.800', c.white, 7) +
-				line('M67.200 -19L69 -21', c.ink, 4.4) +
-				line('M59 -10.400L60.800 -12.200', c.yellow, 7, 'stroke-linecap="butt"') +
 				// Saddle.
 				fill(
 					'M7 -66C12 -67.500 18 -65.500 24 -65.200C30 -65 34 -65.400 36.500 -64C36 -61.800 30 -61.600 24 -61.200C16 -60.800 11 -60.400 8 -62C6.200 -63 5.800 -65.400 7 -66z',
@@ -610,7 +606,7 @@ const F = (() => {
 		)}</g>`;
 
 	/** The bike in layers: what lies behind the rider, the bike itself and the near crank. */
-	const bike = (c, { crank = 38, water = 0.5, lamp = false } = {}) => {
+	const bike = (c, { crank = 38, lamp = false } = {}) => {
 		/** Where the pedal is when the crank stands at this angle. */
 		const pedalAt = (angle) => add(CRANK, turn([17.2, 0], angle));
 		/** One crank, from the axle to the pedal. */
@@ -631,9 +627,6 @@ const F = (() => {
 		/** One side of the bars with its hood and brake lever. */
 		const bars = (dx, dy, near) =>
 			`<g transform="translate(${dx} ${dy})">${line('M102.800 -57C105.300 -52.400 105 -46.600 102.400 -42.400', near ? c.metalDark : c.carbonLight, 1.7)}${line('M89.400 -52.300L96.600 -52.900C102.600 -52.700 103.800 -45.800 99.800 -41.200C97.600 -38.600 93.600 -38.100 88.200 -38.300', near ? c.carbon : c.carbonLight, 3)}${near ? line('M91.200 -53.400L92 -51.300M93.900 -53.700L94.700 -51.500M100.600 -49.900L103.100 -49.300M100.200 -46.500L102.600 -45.200M98.600 -42.300L100.300 -40.200M95.300 -39.700L96.100 -37.200M91.700 -39.700L91.900 -37.100', c.carbonLight, 0.6) + ring([88.3, -38.3], 1, 0.7, c.metal) : ''}${fill('M94.400 -53.600C96.600 -56.200 99.300 -57.400 100.800 -60.200C101.800 -62.100 105 -61.300 104.800 -58.600C104.600 -55.200 103 -52.600 100.500 -50.800C98.400 -51.100 96 -51.900 94.400 -53.600z', near ? c.ink : c.carbonLight)}${near ? line('M97.600 -54.800C99.600 -56 101.300 -57.300 102.400 -59.400', c.carbonLight, 0.7) : ''}</g>`;
-		/** A bottle cage on the frame. */
-		const cage = (a, lean) =>
-			`<g transform="translate(${at(a)}) rotate(${lean})">${line('M4.600 -1.500V-14M4.600 -11.200C1 -12.200 -2 -11.600 -4.600 -12.400M4.600 -3C1 -4 -2 -3.200 -4.600 -4.600M-4.600 -4.600L-4.400 -.200C-2 .700 2 .700 4.600 -.500', c.ink, 0.9)}</g>`;
 		return {
 			pedal: pedalAt,
 			behind: bars(1.9, -1.2, false) + arm(crank + 180, false) + pedal(crank + 180, false),
@@ -664,11 +657,6 @@ const F = (() => {
 				`<g transform="translate(66.800 -21.600) rotate(-47.300)">${line('M0 -1.500H3M1.500 -1.500V1.700M5 1.700V-1.500L6.700 .900L8.400 -1.500V1.700M10.200 -1.500L11.200 1.700L12.400 -.600L13.600 1.700L14.600 -1.500', c.white, 0.8)}</g>` +
 				dot([81.7, -41.8], 1.2, c.white) +
 				dot(CRANK, 3.6, c.redDark) +
-				// Two bottles.
-				bottle([57.6, -5.4], 42.4, water, c, 1.02) +
-				cage([57.6, -5.4], 42.4) +
-				bottle([42.3, -11.6], -14.6, water, c, 0.94) +
-				cage([42.3, -11.6], -14.6) +
 				// Seat post, saddle and its bag.
 				tube([27.2, -45], [21.6, -60.4], 1.5, 1.4, {
 					frame: c.carbon,
@@ -1493,15 +1481,15 @@ const F = (() => {
 		dot([1, 5], 6, c.kitDark) +
 		line('M-3.500 1.500L-1.500 7L1 3L3.500 7L5.500 1.500', c.white, 1.1) +
 		dot([22, 19], 1.4, '#6df0a0');
-	/** The rider on the bike. `water` fills the bottles, `number` pins one to the jersey, `night` gives clear lenses. */
+	/** The rider on the bike. `number` pins one to the jersey, `night` gives clear lenses. */
 	const rider = (
 		pose = 'steady',
 		who = 'man',
-		{ water = 0.5, lamp = false, number = false, night = false, indoor = false } = {}
+		{ lamp = false, number = false, night = false, indoor = false } = {}
 	) => {
 		const c = { ...WHO[who], night };
 		const j = joints(pose);
-		const b = bike(c, { crank: j.crank, water, lamp });
+		const b = bike(c, { crank: j.crank, lamp });
 		const top = pose === 'easy' || pose === 'wait';
 		/** An arm that reaches for the bars, with its hand on them. */
 		const reach = (target, far) => {
@@ -1542,8 +1530,8 @@ const F = (() => {
 	const runShadow = () =>
 		`<g transform="matrix(1 0 -.42 -.115 14.280 37.910)" opacity=".26">${line('M40 -58L82 -43L72 2L88 8M40 -58L31 -14L-7 6L-14 20', 'currentColor', 13)}${line('M40 -58L47 -106', 'currentColor', 22)}${line('M46 -100L22 -84L35 -62M46 -100L56 -78L71 -90', 'currentColor', 8)}${dot([52, -124], 13, 'currentColor')}</g>`;
 	/** The bike alone, for a day at home. */
-	const alone = (who = 'man', { water = 1, crank = 200 } = {}) => {
-		const b = bike(WHO[who], { crank, water });
+	const alone = (who = 'man', { crank = 200 } = {}) => {
+		const b = bike(WHO[who], { crank });
 		return `<g>${b.behind}${b.wheels}${b.body}${b.drive}${b.near}</g>`;
 	};
 	/** The runner, the same person, between two steps. */
