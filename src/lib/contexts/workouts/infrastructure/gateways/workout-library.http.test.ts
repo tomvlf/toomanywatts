@@ -68,6 +68,29 @@ it('accepts a body the server already decompressed', async () => {
 	expect((await library.index()).ok).toBe(true);
 });
 
+it('retries the plain .json name when the Android build packed the file decompressed', async () => {
+	const files: Record<string, string> = {
+		'/workouts/index.json': JSON.stringify([entry]),
+		'/workouts/endurance.json': JSON.stringify({ [entry.id]: document })
+	};
+	const fetchFile = vi.fn(async (url: string) =>
+		url in files ? new Response(files[url]) : new Response('', { status: 404 })
+	);
+	const library = httpWorkoutLibrary(fetchFile);
+
+	expect(await library.index()).toMatchObject({ ok: true, value: [{ id: entry.id }] });
+	expect(await library.get(entry.id)).toMatchObject({
+		ok: true,
+		value: { id: entry.id, steps: [{ minutes: 60, percent: 65 }] }
+	});
+	expect(fetchFile.mock.calls.map(([url]) => url)).toEqual([
+		'/workouts/index.json.gz',
+		'/workouts/index.json',
+		'/workouts/endurance.json.gz',
+		'/workouts/endurance.json'
+	]);
+});
+
 it('reports an offline failure and retries later instead of caching it', async () => {
 	let online = false;
 	const library = httpWorkoutLibrary(async () => {

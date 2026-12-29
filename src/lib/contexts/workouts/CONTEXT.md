@@ -49,7 +49,9 @@ publishes `WorkoutAdded` only after verifying the stored row.
   draws Home's Today with the same landscapes (`behindWords`): it knows no coach types.
 - Offline: the service worker precaches `/workouts/*.json.gz`, so the catalog and library
   workouts load offline once the app is installed. Before the first install, or if a chunk cannot
-  load, the catalog lists local workouts only and says the library is unavailable.
+  load, the catalog lists local workouts only and says the library is unavailable. The native
+  build packs these files decompressed as `.json`, so the gateway retries the `.json` name on a
+  404 (see docs/android-release.md).
 - Events: WorkoutAdded
 - Use cases/queries: ListWorkouts GetWorkout SaveWorkout ListCatalog ReadWorkoutCatalog GetWorkoutProfile ReadWorkoutExport
 - `ReadWorkoutExport(ids)` is the one query that intentionally exposes workout steps: it projects

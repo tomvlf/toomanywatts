@@ -795,3 +795,33 @@ design-level issues; the owner approved all four recommendations. Implemented:
 Verified: integrations 218 tests, coaching 719, workouts 204, persistence 140, lint clean,
 agentic 100 passed, impacted tests green, `e2e/integrations.spec.ts` 9 passed (the import flow now
 also asserts no bulk push happens after an import).
+
+---
+
+## Addendum 2026-12-28: reset deletion fix (PR #59)
+
+Owner report: the plan did not always get deleted on Intervals.icu when resetting the coach.
+Root cause: remote deletion lists events in a window that slid with today (31 days back), so the
+manifest (dated at its last push) and aged session events were never listed; the marker was then
+cleared and no later sync retried them. Second cause: nothing listened to `PlanReset`, and the
+next sync no-opped inside the one-hour window or shared the in-flight run.
+
+Fix (owner approved both recommendations):
+
+1. `PlanSyncState` records the written event days (`oldestDay`/`newestDay`, optional so older
+   markers still read); every delete listing reaches them via `planDeleteWindow`, never narrower
+   than the standard window. Legacy markers fall back to their last push day plus the 370-day
+   manifest window; imports record the listed range; the localStorage parser drops a damaged
+   optional day instead of voiding the marker, which would skip the cleanup.
+2. Composition answers `PlanReset` by joining any in-flight run and then forcing a fresh sync, so
+   the cleanup sees the reset; ride/offline/no-key guards unchanged, and the existing
+   idle/online/15-min triggers retry a skipped run. Reset dialog wording updated to match.
+
+Verified: full unit suite with coverage exits 0 (integrations stays at 100% lines), lint and
+build clean, 114 agentic tests, integrations e2e 12/12 including a new flow that resets the coach
+and sees both marked events deleted on the fake Intervals.icu without pressing any sync button,
+coaching reset e2e green.
+
+Known limit: events orphaned by the old bug (marker already cleared while they remained) are
+tracked by no marker, so no sync can find them; the owner checks the calendar once by hand after
+the merge. Everything pushed from now on is covered by the recorded day range.
