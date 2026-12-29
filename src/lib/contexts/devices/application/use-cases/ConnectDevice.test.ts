@@ -82,7 +82,7 @@ it('reconnects after a dropout and restores the last ERG target', async () => {
 	expect(board.get('simulator')).toMatchObject({ state: 'reconnecting', sample: null });
 	await clock.advance(0);
 	expect(board.get('simulator')).toMatchObject({ state: 'reconnecting', attempt: 1 });
-	await clock.advance(1000);
+	await clock.advance(1500);
 	expect(board.get('simulator')?.state).toBe('connected');
 	expect(sim.target).toEqual({ mode: 'erg', value: 250 });
 	expect(events).toEqual([

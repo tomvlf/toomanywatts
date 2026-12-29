@@ -59,6 +59,40 @@ MatthieuJoulot/open_cycling and leematos/ride-gpx (climb UX patterns), PascalFew
 (segment history presentation); stevehollx/climb-analyzer (no license) and GoldenCheetah
 (GPL) were not consulted.
 
+## Device codecs — clean-room from public specifications
+
+The Bluetooth device codecs in `src/lib/contexts/devices/infrastructure/acl/` (`ftms.ts`,
+`gatt-sensors.ts`, `fec.ts`) and the reconnect policy (`domain/services/reconnector.ts`)
+are **clean-room implementations written from the public standards**, not ports of any
+prior codebase. The protocol facts they implement — service/characteristic UUIDs, flag bit
+layouts, field scaling factors, control op codes, ANT message framing — come from these
+public specifications:
+
+| Specification | Publisher | What it defines |
+| --- | --- | --- |
+| Fitness Machine Service 1.0 (FTMS) | Bluetooth SIG | `ftms.ts`: Indoor Bike Data 0x2AD2, Treadmill Data 0x2ACD, Feature 0x2ACC, Control Point 0x2AD9, Supported Power/Speed/Incline Range 0x2AD8/0x2AD4/0x2AD5, Machine Status 0x2ADA |
+| Heart Rate Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: Heart Rate Measurement 0x2A37 |
+| Cycling Speed and Cadence Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: CSC Measurement 0x2A5B |
+| Cycling Power Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: Cycling Power Measurement 0x2A63 |
+| Running Speed and Cadence Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: RSC Measurement 0x2A53 |
+| ANT+ FE-C Device Profile | ANT+ Alliance | `fec.ts`: data pages 16/25/48/49/51, tunnel UUIDs `6e40fec1…` |
+| ANT Message Protocol and Usage | ANT+ Alliance | `fec.ts`: sync byte 0xA4, broadcast/acknowledged framing, XOR checksum |
+
+Test fixtures in `infrastructure/__fixtures__/` are byte traces **constructed from these
+specifications**, not recorded from any other project's test suite.
+
+The following permissively-licensed projects were consulted as **architectural reference
+only** during the clean-room rewrite — no code was copied from them:
+
+| Project | License | What was referenced |
+| --- | --- | --- |
+| [blairj09/lactic](https://github.com/blairj09/lactic) | MIT | Table-driven approach to flag-ordered field parsing |
+| [evanjt/veloq](https://github.com/evanjt/veloq) | Apache-2.0 | Pure-function parser structure for GATT profiles |
+| [konradmichalik/kadenz](https://github.com/konradmichalik/kadenz) | MIT | Field-definition-table pattern for FTMS Indoor Bike Data |
+| [incyclist/devices](https://github.com/incyclist/devices) | MIT | Confirmation of TACx FE-C tunnel UUIDs and ANT page numbers |
+| [zacharyedwardbull/pycycling](https://github.com/zacharyedwardbull/pycycling) | MIT | FTMS control point op code enumeration |
+| [dudanov/python-pyftms](https://github.com/dudanov/python-pyftms) | Apache-2.0 | FTMS model structure reference |
+
 Reference only for the heatmap, nothing copied: the route heatmap draws each ride as a
 line into a per-pixel pass count in a worker and colours it on a logarithmic scale, written
 for this project. Douglas-Peucker simplification and Web Mercator tiles are textbook
