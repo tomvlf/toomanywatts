@@ -462,6 +462,7 @@ test('month days open activities and retired week links open the list', async ({
 	await expect(daySheet).toBeVisible();
 	await expect(daySheet.getByRole('link')).toHaveCount(2);
 	await page.keyboard.press('Escape');
+	await expect(daySheet).toHaveCount(0);
 
 	// A bookmark for the removed week view is a list, never a week chart.
 	await page.goto('/activities?unit=week&day=2026-12-22');
