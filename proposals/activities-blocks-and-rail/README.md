@@ -11,6 +11,11 @@ typeface, the shared sheet, dates and numbers. Where this plan names Figtree fil
 own date format, the frame wins.
 Context: `analysis`, with small changes in `app-shell` (layout, tokens, credits). Branch: `analysis/activities-blocks-and-rail`.
 
+> **Current revision:** the owner later changed `/activities` to open on a full List with an explicit
+> List / Month / Year switch and no week view. Month days open activities or a day sheet directly.
+> The current behavior and design rules in `docs/DESIGN.md` supersede the week-based details below;
+> this document remains the historical implementation plan.
+
 The owner picked prototype 11, "Blocks and rail". `/activities` becomes one page that answers two questions: how is
 it going, and where is that old ride. Week, month and year totals are always on top and are also the switch. Every
 activity is a block, as tall as it was long. Below the blocks lies everything you ever did, and a rail along the edge

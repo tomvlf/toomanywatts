@@ -94,8 +94,8 @@ export function columnLabel(unit: Unit, day: CalendarDay, wide: boolean): string
 }
 
 /**
- * The accessible name of a block button. A day in a week: "Thursday 24 December, 2 h 27".
- * A week button in a month: "14 to 20 December, 6 h 57". A month in a year: "June, 38 h 10".
+ * The accessible name of a block button. A day in a week or month: "Thursday 24 December, 2 h 27".
+ * A month in a year: "June, 38 h 10".
  * An empty column is disabled and needs no name.
  */
 export function blockButtonName(
@@ -108,8 +108,12 @@ export function blockButtonName(
 	if (unit === 'year') {
 		return `${formatDate(from, 'month')}, ${time}`;
 	}
+	if (from === to) {
+		// A day button in a week or month view opens that day's activities.
+		return `${formatDate(from, 'weekdayDayLong')}, ${time}`;
+	}
 	if (unit === 'month') {
-		// A week button inside a month view
+		// Keep range names for callers that still have a multi-day span.
 		const sameMonth = from.slice(0, 7) === to.slice(0, 7);
 		const monthName = formatDate(to, 'month');
 		if (sameMonth) {
@@ -117,7 +121,7 @@ export function blockButtonName(
 		}
 		return `${formatDate(from, 'day')} to ${formatDate(to, 'day')}, ${time}`;
 	}
-	// A day in a week view
+	// Legacy multi-day week span; the page itself has no week view.
 	return `${formatDate(from, 'weekdayDayLong')}, ${time}`;
 }
 

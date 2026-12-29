@@ -242,17 +242,19 @@ section for the feature you are changing.
   then "Climb N"; the UI offers naming only when no catalog name applies. Named-climb
   pages label such climbs "Named by you" with a measured, not published, distance and
   no third-party attribution. Names never leave the device.
-- The `/activities` page lists every saved recording and shows it as a week, month or
-  year heatmap. It reads summaries only (`readActivityCalendar`, never samples) and
-  groups days by the device's local calendar, unlike the UTC days of the PMC. Days are
-  shaded by load, time or count at fixed bounds (load 50/100/150 TSS, time 30/60/90
-  min, count 2/3/4). A day whose activities measured none of the chosen metric is
-  shaded as "not measured", never as a rest day, and partial sums name how many
-  activities lacked the value. An analyzed activity without load says why, from its
-  stored analysis marker only: no samples, no threshold in effect on its date (linking
-  to the Athlete thresholds), or thresholds without the measurement they need; an
-  unanalyzed one counts as pending, never as missing. Simulated and undated recordings
-  are listed but never counted on a day. View, day and metric are kept in the URL; arrow keys move the
+- The `/activities` page lists every saved recording, newest first, and opens on that full List
+  without a chart or week total. The explicit Month and Year views draw blocks from summaries only
+  (`readActivityCalendar`, never samples), grouped by the device's local calendar rather than the
+  UTC days of the PMC. A Month day opens its only real activity directly or a sheet when several
+  exist; Year opens Month. The Numbers heatmap uses the same real-activity filter, and a day with
+  none opens an explicit empty day sheet. The Numbers sheet's year heatmap shades days by load, time
+  or count at fixed bounds (load 50/100/150 TSS, time 30/60/90 min, count 2/3/4), with "not measured" never
+  treated as a rest day. Partial sums name how many activities lacked the value. An analyzed
+  activity without load says why from its stored analysis marker only: no samples, no threshold in
+  effect on its date (linking to Athlete thresholds), or thresholds without the needed measurement;
+  an unanalyzed one counts as pending, never as missing. Simulated recordings are listed but never
+  counted in period totals or shown in day sheets; undated recordings are listed under "No date".
+  View, day and columns are kept in the URL; retired week links open List, and arrow keys move the
   selected day.
 - The activity page (`/activity/[id]`) reads `readActivityDetail`, summaries only (never
   samples): the recording, its sport descriptor, measured seconds, four power bands

@@ -85,14 +85,16 @@ test('blocks and rail: totals switch periods, list shows every activity', async 
 	]);
 	await page.reload();
 
-	// The page opens on this week with three period totals.
+	// The page opens on the full list, without a chart or a week total.
 	await expect(page.getByRole('heading', { name: 'Activities' })).toBeVisible();
-	const totals = page.getByRole('group', { name: 'Period' });
-	await expect(totals.getByRole('button')).toHaveCount(3);
-	await expect(totals.getByRole('button', { name: /This week/ })).toHaveAttribute(
+	const views = page.getByRole('group', { name: 'Activities view' });
+	await expect(views.getByRole('button')).toHaveCount(3);
+	await expect(views.getByRole('button', { name: /^List/ })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
+	await expect(views.getByRole('button', { name: /This week/ })).toHaveCount(0);
+	await expect(page.locator('canvas')).toHaveCount(0);
 
 	// The list region shows every activity, the simulation labelled.
 	const list = page.getByRole('region', { name: 'Activities' });
@@ -100,25 +102,26 @@ test('blocks and rail: totals switch periods, list shows every activity', async 
 	await expect(list.getByRole('link')).toHaveCount(5);
 	await expect(list.getByText('Simulated')).toHaveCount(1);
 
-	// Switch to month view via the totals.
-	await totals.getByRole('button', { name: /December/ }).click();
-	await expect(totals.getByRole('button', { name: /December/ })).toHaveAttribute(
+	// Switch to month view via the explicit views switch.
+	await views.getByRole('button', { name: /^Month/ }).click();
+	await expect(views.getByRole('button', { name: /^Month/ })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
 	await expect(page).toHaveURL(/unit=month/);
 
 	// Switch to year view.
-	await totals.getByRole('button', { name: /2026/ }).click();
-	await expect(totals.getByRole('button', { name: /2026/ })).toHaveAttribute(
+	await views.getByRole('button', { name: /^Year/ }).click();
+	await expect(views.getByRole('button', { name: /^Year/ })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
 	await expect(page).toHaveURL(/unit=year/);
 
-	// Back to week.
-	await totals.getByRole('button', { name: /This week/ }).click();
+	// Back to the uncharted list.
+	await views.getByRole('button', { name: /^List/ }).click();
 	await expect(page).toHaveURL(/\/activities$/);
+	await expect(page.locator('canvas')).toHaveCount(0);
 });
 
 test('blocks and rail: earlier/later navigation and today button', async ({ page }) => {
@@ -128,7 +131,7 @@ test('blocks and rail: earlier/later navigation and today button', async ({ page
 	await page.goto('/activities');
 	await opened(page);
 
-	const times = await page.evaluate(`[${noon('2026-12-10')}, ${noon('2026-12-24')}]`);
+	const times = await page.evaluate(`[${noon('2026-11-10')}, ${noon('2026-12-24')}]`);
 	const [old, today] = times as number[];
 	await seedRecordings(page, [
 		{ id: 'old', sport: 'ride', recordedAt: old, durationMinutes: 60, tss: 40 },
@@ -136,13 +139,16 @@ test('blocks and rail: earlier/later navigation and today button', async ({ page
 	]);
 	await page.reload();
 
-	// Step to an earlier week: the arrows land on the newest day of that week.
-	await page.getByRole('button', { name: /Earlier week/ }).click();
-	await expect(page).toHaveURL(/day=2026-12-20/);
+	// Month keeps its own earlier/later navigation; List does not show week arrows.
+	const views = page.getByRole('group', { name: 'Activities view' });
+	await views.getByRole('button', { name: /^Month/ }).click();
+	await page.getByRole('button', { name: /Earlier month/ }).click();
+	await expect(page).toHaveURL(/day=2026-11-30/);
 
-	// Today returns to the current week.
+	// Today returns to the current month, not to a week.
 	await page.getByRole('button', { name: 'Today' }).click();
-	await expect(page).toHaveURL(/\/activities$/);
+	await expect(page).toHaveURL(/unit=month/);
+	await expect(page).not.toHaveURL(/day=/);
 });
 
 test('blocks and rail: numbers dialog shows totals and month breakdown for year', async ({
@@ -186,10 +192,10 @@ test('blocks and rail: numbers dialog shows totals and month breakdown for year'
 	]);
 	await page.reload();
 
-	const totals = page.getByRole('group', { name: 'Period' });
+	const views = page.getByRole('group', { name: 'Activities view' });
 
 	// A month shows its totals and the split by kind.
-	await totals.getByRole('button', { name: /December/ }).click();
+	await views.getByRole('button', { name: /^Month/ }).click();
 	await page.getByRole('button', { name: /Numbers/ }).click();
 	let dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
@@ -202,7 +208,7 @@ test('blocks and rail: numbers dialog shows totals and month breakdown for year'
 	await expect(dialog).toBeHidden();
 
 	// A year adds the month breakdown and the heatmap.
-	await totals.getByRole('button', { name: /2026/ }).click();
+	await views.getByRole('button', { name: /^Year/ }).click();
 	await page.getByRole('button', { name: /Numbers/ }).click();
 	dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
@@ -211,6 +217,12 @@ test('blocks and rail: numbers dialog shows totals and month breakdown for year'
 	await expect(dialog.getByRole('region', { name: '2026 activity heatmap' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
+
+	// A heatmap day uses the same activity link, never the retired week view.
+	await page.getByRole('button', { name: /^Numbers/ }).click();
+	dialog = page.getByRole('dialog');
+	await dialog.locator('[data-day="2026-12-20"]').click();
+	await expect(page).toHaveURL(/\/activity\/dec$/);
 });
 
 test('blocks and rail: search dialog finds activities by text and filters', async ({ page }) => {
@@ -392,12 +404,117 @@ test('blocks and rail: missing values show -- and partial totals show +', async 
 	]);
 	await page.reload();
 
-	// The line under the totals says that part of the distance is missing, and so does the sheet.
+	// The chart summary says that part of the distance is missing, and so does the sheet.
+	await page
+		.getByRole('group', { name: 'Activities view' })
+		.getByRole('button', { name: /^Month/ })
+		.click();
 	const numbers = page.getByRole('button', { name: /^Numbers/ });
 	await expect(numbers).toContainText('30 km+');
 	await expect(numbers).toContainText('at least 30 km');
 	await numbers.click();
 	await expect(page.getByRole('dialog').getByText('1 not measured').first()).toBeVisible();
+});
+
+test('month days open activities and retired week links open the list', async ({ page }) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
+	await page.goto('/activities');
+	await opened(page);
+
+	const times = await page.evaluate(
+		`[${noon('2026-12-22')}, ${noon('2026-12-23')}, ${noon('2026-12-23')}]`
+	);
+	const [single, first, second] = times as number[];
+	await seedRecordings(page, [
+		{ id: 'single', sport: 'ride', recordedAt: single, durationMinutes: 60, tss: 40 },
+		{
+			id: 'single-sim',
+			sport: 'ride',
+			recordedAt: single + 3_600_000,
+			durationMinutes: 10,
+			simulated: true
+		},
+		{ id: 'first', sport: 'ride', recordedAt: first, durationMinutes: 90, tss: 80 },
+		{ id: 'second', sport: 'run', recordedAt: second + 3_600_000, durationMinutes: 30, tss: 20 },
+		{
+			id: 'multi-sim',
+			sport: 'run',
+			recordedAt: second + 7_200_000,
+			durationMinutes: 10,
+			simulated: true
+		}
+	]);
+	await page.reload();
+
+	const views = page.getByRole('group', { name: 'Activities view' });
+	await views.getByRole('button', { name: /^Month/ }).click();
+	await expect(page.getByRole('button', { name: /Thursday 24 December/ })).toBeDisabled();
+	await expect(page.getByRole('button', { name: /Thursday 24 December/ })).toBeInViewport();
+
+	// One real activity goes straight to its detail page, even with a simulated companion.
+	await page.getByRole('button', { name: /Tuesday 22 December/ }).click();
+	await expect(page).toHaveURL(/\/activity\/single$/);
+	await page.goBack();
+	await expect(page).toHaveURL(/unit=month/);
+
+	// Several real activities open the day sheet; its simulated companion stays in the full list.
+	await page.getByRole('button', { name: /Wednesday 23 December/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Wednesday 23 December 2026' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole('link')).toHaveCount(2);
+	await expect(dialog.getByText('Simulated')).toHaveCount(0);
+	await dialog.getByRole('link').first().click();
+	await expect(page).toHaveURL(/\/activity\//);
+
+	// The Numbers heatmap replaces its sheet with the same filtered multi-activity day sheet.
+	await page.goto('/activities?unit=year&day=2026-12-01');
+	await page.getByRole('button', { name: /^Numbers/ }).click();
+	const numbers = page.getByRole('dialog');
+	await numbers.locator('[data-day="2026-12-23"]').click();
+	const daySheet = page.getByRole('dialog', { name: 'Wednesday 23 December 2026' });
+	await expect(daySheet).toBeVisible();
+	await expect(daySheet.getByRole('link')).toHaveCount(2);
+	await expect(daySheet.getByText('Simulated')).toHaveCount(0);
+	await daySheet.getByRole('link').first().click();
+	await expect(page).toHaveURL(/\/activity\//);
+	await page.goBack();
+	await expect(daySheet).toBeVisible();
+	await expect(daySheet.getByRole('link')).toHaveCount(2);
+	await expect(daySheet.getByRole('heading')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(daySheet).toHaveCount(0);
+
+	// An empty heatmap day gives an explicit result, including from the keyboard.
+	await page.getByRole('button', { name: /^Numbers/ }).click();
+	const emptyNumbers = page.getByRole('dialog');
+	const emptyDay = emptyNumbers.locator('[data-day="2026-12-21"]');
+	await emptyDay.focus();
+	await page.keyboard.press('Enter');
+	const emptySheet = page.getByRole('dialog', { name: 'Monday 21 December 2026' });
+	await expect(emptySheet).toBeVisible();
+	await expect(emptySheet.getByRole('status')).toHaveText('No activities');
+	await expect(emptySheet.getByRole('link')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(emptySheet).toHaveCount(0);
+
+	// A bookmark for the removed week view is a list, never a week chart.
+	await page.goto('/activities?unit=week&day=2026-12-22');
+	await expect(views.getByRole('button', { name: /^List/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(page.locator('canvas')).toHaveCount(0);
+	await expect(page).not.toHaveURL(/unit=week/);
+
+	await page.goto('/activities?view=week&day=2026-12-22');
+	await expect(views.getByRole('button', { name: /^List/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(page.locator('canvas')).toHaveCount(0);
+	await expect(page).not.toHaveURL(/view=week/);
 });
 
 /** 260 rides, one a day, of which every 26th has another name. */

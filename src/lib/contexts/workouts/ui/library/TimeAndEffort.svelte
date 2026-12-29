@@ -450,6 +450,22 @@ hard.
 			0 0 0 3px var(--scene-foot),
 			0 0 0 6px var(--poster-paper);
 	}
+	/* On a smartphone the scene yields room to the workout list below it. */
+	@media (max-width: 479px) {
+		.ask {
+			padding-bottom: 1.5rem;
+		}
+		.climb {
+			flex-basis: 96px;
+		}
+		.bars {
+			height: 32px;
+			margin-bottom: 0.6rem;
+		}
+		.feel button {
+			height: 64px;
+		}
+	}
 	@media (max-height: 700px) {
 		.big {
 			font-size: 3.6rem;

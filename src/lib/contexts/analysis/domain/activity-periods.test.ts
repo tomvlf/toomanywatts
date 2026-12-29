@@ -54,22 +54,19 @@ describe('periods', () => {
 			to: '2026-12-31'
 		});
 	});
-	it('gives a month one button per week and joins a lone day at either end', () => {
-		// November 2026 starts on a Sunday and ends on a Monday.
-		expect(buttonSpans(periodAt('month', '2026-11-10'))).toEqual([
-			{ start: 0, count: 8 },
-			{ start: 8, count: 7 },
-			{ start: 15, count: 7 },
-			{ start: 22, count: 8 }
-		]);
+	it('gives every drawn column its own button, including each month day', () => {
+		const november = periodAt('month', '2026-11-10');
+		expect(buttonSpans(november)).toEqual(
+			columnsOf(november).map((_, start) => ({ start, count: 1 }))
+		);
 		for (let m = 0; m < 48; m++) {
 			const period = periodAt(
 				'month',
 				`${2024 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-01`
 			);
 			const spans = buttonSpans(period);
-			expect(spans.reduce((sum, span) => sum + span.count, 0)).toBe(columnsOf(period).length);
-			expect(Math.min(...spans.map((span) => span.count))).toBeGreaterThan(1);
+			expect(spans).toHaveLength(columnsOf(period).length);
+			expect(spans.every((span) => span.count === 1)).toBe(true);
 		}
 	});
 });
@@ -206,10 +203,9 @@ describe('where you are', () => {
 		});
 		expect(zoomIn(year, { from: '2026-12-01', to: '2026-12-31' }, TODAY)?.day).toBe(TODAY);
 		const month = { unit: 'month', day: '2026-06-30', hold: true } as const;
-		expect(zoomIn(month, { from: '2026-06-10', to: '2026-06-10' }, TODAY)).toMatchObject({
-			unit: 'week',
-			day: '2026-06-14'
-		});
-		expect(zoomIn({ ...month, unit: 'week' }, { from: TODAY, to: TODAY }, TODAY)).toBeNull();
+		expect(zoomIn(month, { from: '2026-06-10', to: '2026-06-10' }, TODAY)).toBeNull();
+		expect(
+			zoomIn({ unit: 'list', day: TODAY, hold: false }, { from: TODAY, to: TODAY }, TODAY)
+		).toBeNull();
 	});
 });

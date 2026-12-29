@@ -41,6 +41,8 @@
 	let dialog = $state<HTMLDialogElement>();
 	/** Its heading on screen. */
 	let heading = $state<HTMLElement>();
+	/** Whether this sheet is being removed rather than closed by the reader. */
+	let disposed = false;
 
 	$effect(() => {
 		if (!dialog || dialog.open === open) return;
@@ -49,8 +51,12 @@
 			(first?.() ?? heading)?.focus();
 		} else dialog.close();
 	});
-	// A sheet that is taken away while open still gives the focus back.
-	onMount(() => () => dialog?.close());
+	// A sheet that is taken away while open still gives the focus back. Its delayed close event
+	// must not ask the page to go Back: another sheet may already have replaced it.
+	onMount(() => () => {
+		disposed = true;
+		dialog?.close();
+	});
 
 	/** Whether a pointer event fell on the backdrop: the dialog's own padding is not beside it. */
 	function beside(event: MouseEvent) {
@@ -122,7 +128,7 @@
 	}}
 	onclose={() => {
 		// This event comes after the close: a sheet opened again by then stays open.
-		if (dialog?.open) return;
+		if (disposed || dialog?.open) return;
 		if (open) open = false;
 		onclose?.();
 	}}

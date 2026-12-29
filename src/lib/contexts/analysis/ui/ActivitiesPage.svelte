@@ -27,8 +27,8 @@
 		type ActivityListItemDto,
 		type CalendarDay,
 		type Period,
-		type Unit,
-		type View
+		type View,
+		type ViewUnit
 	} from '../application/queries/activity-calendar';
 	import {
 		DEFAULT_COLUMNS,
@@ -43,8 +43,8 @@
 	import {
 		blockButtonName,
 		columnLabel,
+		formatCount,
 		formatTimePartial,
-		periodName,
 		periodTitle,
 		summaryParts
 	} from './activities/labels';
@@ -54,25 +54,26 @@
 	import TimeRail from './activities/TimeRail.svelte';
 
 	/**
-	 * Every activity as "Blocks and rail" (DESIGN.md): week, month and year totals that are also
-	 * the switch, one block per activity, below them everything ever done, and a rail to any month.
-	 * One day decides all of it. Reads stored summaries only.
+	 * The full list is the default. Month and Year add the blocks chart; one day still decides
+	 * the chart, the list position and the rail. Reads stored summaries only.
 	 */
-	const UNITS: readonly Unit[] = ['week', 'month', 'year'];
+	const VIEWS: readonly ViewUnit[] = ['list', 'month', 'year'];
+	const CHART_UNITS = ['month', 'year'] as const;
 	/** Today. */
 	let today = $state(localDay(Date.now()));
 
 	/** The address of the page. */
 	const { searchParams: address } = page.url;
-	/** The period the address asks for. */
+	/** The screen the address asks for; retired week and unknown links open the list. */
 	const unitAsked = address.get('unit') ?? address.get('view');
+	const initialUnit = VIEWS.find((unit) => unit === unitAsked) ?? 'list';
 	/** The day the address asks for. */
-	const dayAsked = address.get('view') === 'list' ? null : address.get('day');
+	const dayAsked = address.get('day');
 	/** The same day, when it is a real one. */
 	const day = dayAsked && isCalendarDay(dayAsked) ? dayAsked : null;
 	/** `hold`: the page went to this day itself, so scrolling there must not change it. */
 	let view = $state.raw<View>({
-		unit: UNITS.find((unit) => unit === unitAsked) ?? 'week',
+		unit: initialUnit,
 		day: day ?? untrack(() => today),
 		hold: day !== null
 	});
@@ -127,27 +128,34 @@
 		};
 	});
 
+	// List uses a month only as a harmless anchor for the rail and dialogs; it draws no chart.
+	const chartUnit = $derived(view.unit === 'list' ? 'month' : view.unit);
 	// The period: its first day is a plain value, so scrolling within it recomputes nothing.
-	const from = $derived(periodAt(view.unit, view.day).from);
-	/** The shown week, month or year. */
-	const period = $derived(periodAt(view.unit, from));
+	const from = $derived(periodAt(chartUnit, view.day).from);
+	/** The shown month or year. */
+	const period = $derived(periodAt(chartUnit, from));
 	/** The activities in it. */
 	const inside = $derived(days.slice(...rangeOf(days, period)));
 	/** The same activities as blocks. */
 	const blocks = $derived(layoutBlocks(inside, period));
-	/** The time of this week, month and year. */
-	const totals = $derived(
-		UNITS.map((unit) => {
+	/** The List / Month / Year switch, with a count or the current period's time. */
+	const totals = $derived.by(() => {
+		const count = formatCount(shown.length);
+		const charts = CHART_UNITS.map((unit) => {
 			const around = periodAt(unit, view.day);
 			const { activities, movingSeconds: time } = summaryOf(around).totals;
 			const minutes = time.sum === null ? null : time.sum / 60;
 			return {
 				unit,
-				name: periodName(around, today),
+				name: unit === 'month' ? 'Month' : 'Year',
 				time: formatTimePartial(activities ? minutes : 0, time.missing)
 			};
-		})
-	);
+		});
+		return [
+			{ unit: 'list' as const, name: 'List', time: { text: String(shown.length), label: count } },
+			...charts
+		];
+	});
 	/** The buttons over the blocks. */
 	const buttons = $derived.by(() => {
 		const parts = columnsOf(period);
@@ -221,10 +229,12 @@
 	const key = $derived(sports.length > 1 ? px(wide ? 60 : 44) : 0);
 	/** The height of the column names. */
 	const names = $derived(px(44));
-	/** Where the first month begins. */
-	const lead = $derived(wide ? key + names : full + LABELS + key);
-	/** Where the list comes out from under the total. */
-	const edge = $derived(wide ? names : low + LABELS);
+	/** Where the first month begins; List has no chart covering its rows. */
+	const lead = $derived(
+		view.unit === 'list' ? (wide ? key + names : key) : wide ? key + names : full + LABELS + key
+	);
+	/** Where the list comes out from under the chart. */
+	const edge = $derived(view.unit === 'list' ? 0 : wide ? names : low + LABELS);
 
 	// The list, and what of it is on screen
 	let log = $state<ActivityLog>();
@@ -232,6 +242,10 @@
 	let place = $state.raw({ top: 0, first: -1, last: -1 });
 	/** The height of the blocks now. */
 	const stage = $derived(wide ? full : Math.max(low, full - place.top));
+	/** Where the month rail starts in each layout. */
+	const railTop = $derived(
+		view.unit === 'list' ? (wide ? 56 : key + 10) : wide ? 56 : stage + LABELS + 10
+	);
 	/** Which part of the period is on screen. */
 	const here = $derived(
 		days[place.first] && days[place.last]
@@ -247,6 +261,12 @@
 		const day = to.top < 8 ? today : (days[to.first]?.day ?? today);
 		if (day !== view.day) view = { ...view, day };
 	}
+	/** Shows one of the three screens, keeping the selected day. */
+	function show(unit: ViewUnit) {
+		view = unit === 'list' ? { ...view, unit, hold: false } : { ...view, unit };
+		if (unit === 'list') void log?.goTo(view.day);
+		say();
+	}
 	/** Goes to another day or period. */
 	function go(to: Partial<View>) {
 		view = { ...view, hold: true, ...to };
@@ -255,8 +275,12 @@
 	}
 	/** Say where a button or the rail went; scrolling stays silent. */
 	function say() {
-		const { time } = totals[UNITS.indexOf(view.unit)];
-		said = `${periodTitle(period, today)}, ${time.label}`;
+		if (view.unit === 'list') {
+			said = `All activities, ${formatCount(shown.length)}`;
+			return;
+		}
+		const total = totals.find((total) => total.unit === view.unit);
+		if (total) said = `${periodTitle(period, today)}, ${total.time.label}`;
 	}
 	/** Goes one period back or forward. */
 	function step(by: -1 | 1) {
@@ -269,14 +293,27 @@
 		void log?.restore(0);
 		say();
 	}
-	/** Opens what is under a block: a month, a week, a day or an activity. */
+	/** The real activities on a day; simulations stay in the full list only. */
+	function realOnDay(day: CalendarDay) {
+		return dated.filter(
+			(item) => item.recordedAt !== null && localDay(item.recordedAt) === day && !item.simulated
+		);
+	}
+	/** Opens a day sheet for zero or several real activities, or its only activity directly. */
+	function openDay(day: CalendarDay, replace = false) {
+		const there = realOnDay(day);
+		if (there.length === 1) void goto(resolve('/activity/[id]', { id: there[0].id }));
+		else open('day', day, replace);
+	}
+	/** Opens what is under a block: a year opens a month; a month day opens its activities. */
 	function closer(index: number) {
 		const { middle } = buttons[index];
-		const next = zoomIn(view, middle, today);
-		if (next) return go(next);
-		const there = inside.filter((item) => item.day === middle.from && !item.simulated);
-		if (there.length > 1) open('day', middle.from);
-		else void goto(resolve('/activity/[id]', { id: there[0].id }));
+		if (view.unit === 'year') {
+			const next = zoomIn(view, middle, today);
+			if (next) go(next);
+			return;
+		}
+		openDay(middle.from);
 	}
 	/** Shows a sport or leaves it out. */
 	function toggle(sport: string) {
@@ -293,10 +330,18 @@
 		if (page.state.activitiesSheet) history.back();
 	}
 	/** Opens a dialog. */
-	function open(activitiesSheet: App.PageState['activitiesSheet'], activitiesDay?: CalendarDay) {
+	function open(
+		activitiesSheet: App.PageState['activitiesSheet'],
+		activitiesDay?: CalendarDay,
+		replace = false
+	) {
 		restored = true;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
-		void goto('', { shallow: true, state: { activitiesSheet, activitiesDay } });
+		void goto('', { shallow: true, replace, state: { activitiesSheet, activitiesDay } });
+	}
+	/** A Numbers day replaces that sheet, rather than stacking a day sheet on top of it. */
+	function openDayFromNumbers(day: CalendarDay) {
+		openDay(day, true);
 	}
 
 	// Coming back to the page shows the same place in it, once the activities are there.
@@ -312,7 +357,11 @@
 			// Closing a dialog comes by here too; then the page is as the reader left it.
 			if (restored) return;
 			restored = true;
-			view = kept.view;
+			// An explicit address wins over a snapshot from another view; plain Back keeps its place.
+			const asked = page.url.searchParams.get('unit') ?? page.url.searchParams.get('view');
+			const fromAddress = asked === null ? null : (VIEWS.find((unit) => unit === asked) ?? 'list');
+			const restoredUnit = VIEWS.includes(kept.view.unit) ? kept.view.unit : 'list';
+			view = { ...kept.view, unit: fromAddress ?? restoredUnit };
 			for (const sport of kept.hidden) hidden.add(sport);
 			search = kept.search;
 			waiting = kept.top;
@@ -332,7 +381,7 @@
 	$effect(() => {
 		// No URLSearchParams here: the values are an enum, ISO days and column keys.
 		const parts: string[] = [];
-		if (view.unit !== 'week') parts.push(`unit=${view.unit}`);
+		if (view.unit !== 'list') parts.push(`unit=${view.unit}`);
 		if (view.day !== today) parts.push(`day=${view.day}`);
 		if (columns.length !== DEFAULT_COLUMNS.length) parts.push(`cols=${columns.join(',')}`);
 		const text = parts.length ? `?${parts.join('&')}` : '';
@@ -437,38 +486,47 @@
 			{/if}
 		</div>
 	{:else}
-		<div class="frame" style:--lead="{full + LABELS}px">
+		<div
+			class="frame"
+			class:list={view.unit === 'list'}
+			style:--lead="{view.unit === 'list' ? 0 : full + LABELS}px"
+		>
 			<div class="panel">
 				<PeriodHead
 					unit={view.unit}
 					{totals}
+					title={periodTitle(period, today)}
 					summary={summaryParts(summaryOf(period).totals)}
 					earlier={days.length > 0 && period.from > days[days.length - 1].day}
 					later={period.to < end}
-					show={(unit) => {
-						view = { ...view, unit };
-						say();
-					}}
+					{show}
 					{step}
 					search={() => open('search')}
 					numbers={() => open('numbers')}
 				/>
-				<div class="stage" bind:clientHeight={left}>
-					<div class="ground" style:height="{stage + LABELS}px">
-						<ActivityBlocks
-							{period}
-							{blocks}
-							columns={buttons}
-							height={stage}
-							{full}
-							{here}
-							itemOf={(id) => byId.get(id)}
-							pick={closer}
-						/>
+				{#if view.unit !== 'list'}
+					<div class="stage" bind:clientHeight={left}>
+						<div
+							class="ground"
+							class:scrollable={period.unit === 'month'}
+							style:height="{stage + LABELS}px"
+						>
+							<ActivityBlocks
+								{period}
+								{blocks}
+								columns={buttons}
+								height={stage}
+								{full}
+								{here}
+								day={view.day}
+								itemOf={(id) => byId.get(id)}
+								pick={closer}
+							/>
+						</div>
 					</div>
-				</div>
+				{/if}
 			</div>
-			<div class="body" style:--rail-top="{wide ? 56 : stage + LABELS + 10}px">
+			<div class="body" style:--rail-top="{railTop}px">
 				<ActivityLog
 					items={dated}
 					{days}
@@ -490,7 +548,8 @@
 						minutes={minutesByMonth}
 						shown={period}
 						day={view.day}
-						pick={(month) => go({ day: railDay(month, view.unit, today) })}
+						pick={(month) =>
+							go({ day: railDay(month, view.unit === 'list' ? 'month' : view.unit, today) })}
 					/>
 				{/if}
 				{#if away}<button type="button" class="today" onclick={toToday}>Today</button>{/if}
@@ -516,11 +575,12 @@
 				go({ unit, day: today >= day && today <= to ? today : to });
 				close();
 			}}
+			openDay={openDayFromNumbers}
 		/>
 	{/await}
 {:else if sheet === 'day' && page.state.activitiesDay}
 	{@const day = page.state.activitiesDay}
-	<DayDialog {day} items={dated.slice(...rangeOf(days, { from: day, to: day }))} {close} />
+	<DayDialog {day} items={realOnDay(day)} {close} />
 {/if}
 
 <style>
@@ -568,6 +628,13 @@
 		flex-direction: column;
 		height: 100%;
 	}
+	.frame.list {
+		flex-direction: column;
+	}
+	.frame.list .panel {
+		width: auto;
+		border-right: 0;
+	}
 	.panel {
 		display: flex;
 		flex: none;
@@ -583,6 +650,10 @@
 		box-sizing: border-box;
 		padding: 0 var(--pad);
 		background: var(--color-surface);
+	}
+	.ground.scrollable {
+		overflow-x: auto;
+		overflow-y: hidden;
 	}
 	.body {
 		position: relative;

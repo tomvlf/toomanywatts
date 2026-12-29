@@ -651,20 +651,24 @@ every tab.
 ## Blocks and rail: the activities page
 
 `/activities` follows prototype 11 of `docs/prototypes/activities/` ("Blocks and rail"), chosen by
-the owner, the way `/activity/[id]` and `/athlete` follow theirs. The full plan lives in
+the owner, with the owner's later list-first revision described below. The full plan lives in
 `proposals/activities-blocks-and-rail/README.md`. Where it and the rest of this document disagree,
 this section wins, for this page only.
 
-**Layout.** The page answers two questions: how is it going, and where is that old ride. Week,
-month and year totals are always on top and are also the switch. Every activity is a block on a
-canvas, as tall as it was long. Below the blocks lies everything you ever did as a scrollable list
-with month headings, and a rail along the right edge takes you to any month. One `day` decides
-everything: the totals, the blocks, the list position and the rail agree on the same day.
+**Layout.** The page opens on **List**: everything you ever did as a scrollable list with month
+headings, without a diagram or a week total. An explicit **List / Month / Year** switch chooses the
+screen. Month and Year show every activity as a block on a canvas, as tall as it was long, above the
+same list; a rail along the right edge takes you to any month. One `day` decides everything: the
+chart, the list position and the rail agree on the same day. A month has one button per day. Its
+single real activity opens directly, several open the day sheet, and an empty day is disabled. On
+narrow screens the month scrolls horizontally to keep day targets usable and the selected day in
+view. The Numbers heatmap uses the same real-activity filter; a day with none opens an explicit
+empty day sheet.
 
 **What differs from the rules above**
 
-- Rule 1: blocks and totals come first; the list is the table. The picture (blocks on canvas) is
-  the data, and the list behind it carries every activity with its numbers.
+- Rule 1: List is the default and needs no picture. In Month and Year the picture (blocks on canvas)
+  is the data, and the list behind it carries every activity with its numbers.
 - Rule 2: no customize drawer. Search, filters, sort and column choice live in the Search sheet;
   the Numbers sheet holds the period's totals, the split by kind and, for a year, the month list
   and heatmap.
@@ -675,7 +679,7 @@ everything: the totals, the blocks, the list position and the rail agree on the 
 **What stays the same**
 
 - Missing values show `--`; a partial total carries a `+` and is read out as "at least".
-- Simulated activities are labelled and never counted in totals or drawn as blocks.
+- Simulated activities are labelled and never counted in totals, drawn as blocks or shown in day sheets.
 - Undated activities sit at the end of the list under "No date".
 - Letters, buttons, dates, numbers and sheets are the app's (`Sheet.svelte`, `format.ts`).
 - The page is full bleed (base.css `main.bleed`), keyboard operable, and respects reduced motion.
