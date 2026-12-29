@@ -60,7 +60,7 @@ it('claims and finds nothing without Web Locks', async () => {
 it('follows rides in other tabs until their lock is free, whatever happened to the tab', async () => {
 	const waiting = new Map<string, () => void>();
 	let hear = (_: { data: unknown }) => {};
-	const riding = ridesElsewhere(
+	const { active, settled } = ridesElsewhere(
 		() =>
 			({
 				query: async () => ({ held: [{ name: 'tmw:ride:early' }, { name: 'other-lock' }] }),
@@ -74,13 +74,40 @@ it('follows rides in other tabs until their lock is free, whatever happened to t
 			}) as unknown as LockManager,
 		() => ({ addEventListener: (_: string, listener: never) => (hear = listener) }) as never
 	);
-	expect(riding()).toBe(false);
-	await new Promise((resolve) => setTimeout(resolve));
+	expect(active()).toBe(false);
+	await settled;
 	// A ride that started before this tab opened.
-	expect(riding()).toBe(true);
+	expect(active()).toBe(true);
 	hear({ data: 'tmw:ride:later' });
 	waiting.get('tmw:ride:early')!();
-	expect(riding()).toBe(true);
+	expect(active()).toBe(true);
 	waiting.get('tmw:ride:later')!();
-	expect(riding()).toBe(false);
+	expect(active()).toBe(false);
+});
+
+it('settled resolves once the first lock query completes, so a fresh page can await it', async () => {
+	let resolveQuery: (value: { held: Array<{ name: string }> }) => void = () => {};
+	const queryPromise = new Promise<{ held: Array<{ name: string }> }>((resolve) => {
+		resolveQuery = resolve;
+	});
+	// The shared lock request stays pending: the ride's exclusive lock is still held.
+	const { active, settled } = ridesElsewhere(
+		() =>
+			({
+				query: () => queryPromise,
+				request: () => new Promise<void>(() => {})
+			}) as unknown as LockManager,
+		() => undefined
+	);
+	// Before the query resolves, no ride is known yet.
+	expect(active()).toBe(false);
+	resolveQuery({ held: [{ name: 'tmw:ride:x' }] });
+	await settled;
+	expect(active()).toBe(true);
+});
+
+it('settled resolves immediately without Web Locks', async () => {
+	const { active, settled } = ridesElsewhere(() => undefined);
+	await settled;
+	expect(active()).toBe(false);
 });
