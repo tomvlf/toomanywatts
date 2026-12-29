@@ -17,6 +17,10 @@
 	} from '$lib/contexts/analysis/application/dto';
 	import type { Body } from '$lib/contexts/analysis/ui/athlete/body';
 	import type { LabelField } from '$lib/contexts/analysis/ui/athlete/body-layout';
+	import {
+		acceptNotice,
+		acceptSuggestion
+	} from '$lib/contexts/analysis/ui/athlete/accept-suggestion';
 	import AthletePanel from '$lib/contexts/analysis/ui/athlete/AthletePanel.svelte';
 	import ThresholdSheet from '$lib/contexts/analysis/ui/athlete/ThresholdSheet.svelte';
 	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
@@ -124,6 +128,7 @@
 		];
 		return () => {
 			setBleed(false);
+			clearTimeout(noticeTimer);
 			for (const off of stop) off();
 		};
 	});
@@ -132,10 +137,22 @@
 	let fieldOpen = $state(false);
 	/** Which value the sheet is about. */
 	let field = $state<LabelField>('main');
+	/** True while a suggestion is being saved; the marks are then off. */
+	let accepting = $state(false);
+	/** What the last tap on a mark did; null when none has been tapped. */
+	let notice = $state<{ ok: boolean; text: string } | null>(null);
+	/** Lets the message go after six seconds, like the calendar's toast. */
+	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Clears the message now and cancels its timer. */
+	function clearNotice() {
+		clearTimeout(noticeTimer);
+		notice = null;
+	}
 
 	/** Shows another sport, and remembers it. */
 	function chooseSport(id: SportId) {
 		sport = selectedSport.id = id;
+		clearNotice();
 		void readView();
 	}
 	/** The figure changes the drawing only; a failed write leaves the choice until the page closes. */
@@ -148,6 +165,29 @@
 		await tick();
 		field = next;
 		fieldOpen = true;
+	}
+
+	/* ---- one tap on a mark accepts the suggestion it shows ---- */
+	/**
+	 * Saves the shown suggestion for one label in one tap: the same dated entry the sheet
+	 * saves after Use and Save. The announced change makes the page reread the values.
+	 */
+	async function acceptField(next: LabelField) {
+		const id = sport;
+		const overview = views[id]?.overview;
+		if (accepting || !overview?.ok) return;
+		const input = acceptSuggestion(overview.value, next);
+		if (!input) return;
+		accepting = true;
+		clearNotice();
+		const saved = await ask((app) => app.editThreshold(input));
+		accepting = false;
+		// A sport chosen while the save ran shows its own values and no stale message.
+		if (id === sport) {
+			notice = acceptNotice(overview.value, next, saved);
+			clearTimeout(noticeTimer);
+			noticeTimer = setTimeout(() => (notice = null), 6000);
+		}
 	}
 </script>
 
@@ -163,6 +203,8 @@
 	zones={view?.zones ?? null}
 	weight={view?.weight ?? null}
 	onField={openField}
+	onAccept={acceptField}
+	{accepting}
 />
 
 <!-- Thresholds are dated here only; the cockpit's per-session values never edit them. -->
@@ -182,3 +224,39 @@
 	estimateHr={(id) => ask((app) => app.readHrEstimates(id))}
 	recordHr={(input) => ask((app) => app.recordEstimatedHr(input))}
 />
+
+<!-- What a tap on a mark did: the calendar's toast, above the tab bar, gone after six seconds. -->
+{#if notice}
+	<p class="toast" role={notice.ok ? 'status' : 'alert'}>{notice.text}</p>
+{/if}
+
+<style>
+	.toast {
+		position: fixed;
+		z-index: 40;
+		left: 50%;
+		bottom: calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem);
+		translate: -50% 0;
+		max-width: calc(100vw - 2rem);
+		margin: 0;
+		padding: 0.6rem 1.1rem;
+		border-radius: 1.25rem;
+		background: var(--color-text);
+		color: var(--color-surface);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.35;
+		text-align: center;
+		box-shadow: 0 8px 24px var(--color-lift);
+		pointer-events: none;
+	}
+	.toast[role='alert'] {
+		background: var(--color-warn-soft);
+		color: var(--color-warn-text);
+	}
+	@media (min-width: 700px) {
+		.toast {
+			bottom: 1rem;
+		}
+	}
+</style>

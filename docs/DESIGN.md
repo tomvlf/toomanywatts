@@ -583,8 +583,9 @@ kit for a ride, hair and shoes for a run), with the day's form in words at the t
 the status word and its line). The sport switch and the figure switch (woman or man, kept on the
 device) stand in the picture's top right. Three labels on the figure are the buttons: threshold
 heart rate with the measured resting and highest heart rate under it, FTP or threshold pace (with
-watts per kg when both are known), and weight. Each opens the threshold sheet; a suggestion shows
-as a mark that only fills the form. Below the picture on a phone and beside it on a wide screen,
+watts per kg when both are known), and weight. Each label's value opens the threshold sheet;
+a suggestion shows as a mark on the label, and tapping the mark saves it in one tap, as the
+sheet's Use and Save would. Below the picture on a phone and beside it on a wide screen,
 one zones table shows seven rows with watts or min/km and heart rate together, and "Not medical
 advice" under it.
 
@@ -597,8 +598,9 @@ advice" under it.
 
 **What stays the same**
 
-- Missing values show `--` on their own; an empty page says "No load yet"; suggestions never save
-  by themselves, and removing a dated value asks first and leaves the date's other values.
+- Missing values show `--` on their own; an empty page says "No load yet"; a suggestion saves
+  only on the tap of its mark, never by itself, and removing a dated value asks first and
+  leaves the date's other values.
 - The bottle and its scene live on the Bottles tab of the Time machine; the Home tile and the
   activity's "Fitness and form" link lead there.
 

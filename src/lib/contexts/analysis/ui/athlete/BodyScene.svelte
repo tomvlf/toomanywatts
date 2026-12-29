@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	// The picture of Your body: the room with the round window, the figure on the scale, the cat
-	// and the bottle that holds the day's form, and the dotted lead lines to the three labels. The
-	// labels are the buttons that open the threshold sheets and stay HTML; the room is ATHLETE.room
-	// of src/lib/ui/art and draws the lines to their boxes. The picture is decoration; everything
-	// it says is in the labels.
+	// and the bottle that holds the day's form, and the dotted lead lines to the three labels. Each
+	// label is a value button that opens the threshold sheet and, when the app suggests a better
+	// value, a mark button that accepts the suggestion in one tap; both stay HTML, and the room is
+	// ATHLETE.room of src/lib/ui/art, which draws the lines to their boxes. The picture is
+	// decoration; everything it says is in the labels.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { ATHLETE, type AthleteLabel } from '$lib/ui/art/athlete.js';
 	import type { Body as Figure } from './body';
@@ -17,7 +18,9 @@
 		full,
 		labels,
 		wordsHeight = 0,
-		onLabel
+		onLabel,
+		onAccept,
+		accepting = false
 	}: {
 		/** The chosen figure. */
 		who: Figure;
@@ -27,18 +30,30 @@
 		kg: number | null;
 		/** The water in the bottle on the floor, from 0 to 1: the newest day's form. */
 		full: number;
-		/** The three labels' accessible name, big text, small text and optional mark; one may be absent. */
+		/**
+		 * The three labels' accessible name, big text, small text and optional mark; one may be
+		 * absent. The mark is the suggestion's pill: its words and the hidden rest of its name.
+		 */
 		labels: Partial<
 			Record<
 				LabelField,
 				/** The words of one label. */
-				{ name: string; big: string; small: string; mark: string | null }
+				{
+					name: string;
+					big: string;
+					small: string;
+					mark: { text: string; suffix: string } | null;
+				}
 			>
 		>;
 		/** The height of the words above the picture; the labels start below them. */
 		wordsHeight?: number;
-		/** Called when a label is tapped. */
+		/** Called when a label's value is tapped: open its sheet. */
 		onLabel: (field: LabelField) => void;
+		/** Called when a label's mark is tapped: accept the suggestion in one tap. */
+		onAccept: (field: LabelField) => void;
+		/** True while a suggestion is being saved; the marks are then off. */
+		accepting?: boolean;
 	} = $props();
 
 	/** The width, in pixels. */
@@ -55,8 +70,8 @@
 	});
 	$effect(() => {
 		if (!host) return;
-		// The labels' text and the picture's size decide the buttons' size; read them here so
-		// the effect runs again when they change and measures the buttons that are then shown.
+		// The labels' text and the picture's size decide the labels' size; read them here so
+		// the effect runs again when they change and measures the labels that are then shown.
 		void labels;
 		void w;
 		void h;
@@ -68,9 +83,9 @@
 				main: { width: 140, height: 60 },
 				kg: { width: 140, height: 60 }
 			};
-			for (const button of element.querySelectorAll<HTMLElement>('button.part')) {
-				const field = button.dataset.field as LabelField;
-				next[field] = { width: button.offsetWidth, height: button.offsetHeight };
+			for (const part of element.querySelectorAll<HTMLElement>('.part')) {
+				const field = part.dataset.field as LabelField;
+				next[field] = { width: part.offsetWidth, height: part.offsetHeight };
 			}
 			sizes = next;
 		};
@@ -78,9 +93,9 @@
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
 		// A label grows when its value arrives or the webfont loads, and the picture does not
-		// resize then; observe the buttons themselves so their places follow their size.
-		for (const button of element.querySelectorAll<HTMLElement>('button.part')) {
-			observer.observe(button);
+		// resize then; observe the labels themselves so their places follow their size.
+		for (const part of element.querySelectorAll<HTMLElement>('.part')) {
+			observer.observe(part);
 		}
 		return () => observer.disconnect();
 	});
@@ -124,20 +139,29 @@
 		<section aria-label="Training thresholds">
 			{#each placed as label (label.field)}
 				{@const text = labels[label.field]!}
-				<button
-					type="button"
+				<div
 					class="part"
 					data-field={label.field}
 					style:left="{label.left}px"
 					style:top="{label.top}px"
-					onclick={() => onLabel(label.field)}
 				>
-					<span class="visually-hidden">{text.name}</span>
-					<b>
-						{text.big}{#if text.mark}<mark>{text.mark}</mark>{/if}
-					</b>
-					<small>{text.small}</small>
-				</button>
+					<button type="button" class="value" onclick={() => onLabel(label.field)}>
+						<span class="visually-hidden">{text.name}</span>
+						<b>{text.big}</b>
+						<small>{text.small}</small>
+					</button>
+					{#if text.mark}
+						<button
+							type="button"
+							class="mark"
+							disabled={accepting}
+							onclick={() => onAccept(label.field)}
+						>
+							<span class="pill">{text.mark.text}</span>
+							<span class="visually-hidden">{text.mark.suffix}</span>
+						</button>
+					{/if}
+				</div>
 			{/each}
 		</section>
 	{/if}
@@ -157,31 +181,59 @@
 	}
 	.part {
 		position: absolute;
-		display: grid;
-		align-content: center;
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
 		min-width: 7rem;
 		min-height: 60px;
 		padding: 0.4rem 0.9rem;
-		border: 0;
 		border-radius: 18px;
 		background: var(--poster-paper);
 		color: var(--body-ink);
-		text-align: left;
-		line-height: 1.2;
 		box-shadow: 0 6px 18px color-mix(in srgb, var(--body-ink) 16%, transparent);
 	}
-	.part b {
+	.value {
+		display: grid;
+		align-content: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		line-height: 1.2;
+		text-align: left;
+		cursor: pointer;
+	}
+	.value b {
 		font-size: 1.5rem;
 		font-weight: 750;
 		letter-spacing: -0.03em;
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}
-	.part small {
+	.value small {
 		font-size: 0.875rem;
 	}
-	.part mark {
-		margin-left: 0.4rem;
+	/* The mark keeps its small pill looks inside a 44 px tap target. */
+	.mark {
+		flex: none;
+		display: grid;
+		place-items: center;
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 99px;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.mark:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.mark .pill {
 		padding: 0.05rem 0.5rem;
 		border-radius: 99px;
 		background: var(--color-warn-soft);
@@ -189,17 +241,20 @@
 		font-size: 0.9375rem;
 		font-weight: 650;
 		letter-spacing: 0;
-		vertical-align: middle;
+		white-space: nowrap;
 	}
 	@container athlete (min-width: 43.25rem) {
 		.part {
 			padding: 0.7rem 1.2rem;
 			border-radius: 22px;
 		}
-		.part b {
+		.value b {
 			font-size: 2.25rem;
 		}
-		.part small {
+		.value small {
+			font-size: 1rem;
+		}
+		.mark .pill {
 			font-size: 1rem;
 		}
 	}

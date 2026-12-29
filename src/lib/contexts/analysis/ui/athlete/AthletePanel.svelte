@@ -2,15 +2,17 @@
 <script lang="ts">
 	// The Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): what the
 	// athlete's body can do today and nothing about the past. The picture stands first with the
-	// day's form in words; the three labels on the figure are the buttons that open the threshold
-	// sheets, and the panel under it on a phone and to its right on a wide screen holds the zones
-	// table. The figure's switch changes the drawing and nothing else.
+	// day's form in words; the three labels on the figure open the threshold sheets, and a
+	// label's mark accepts the app's suggestion in one tap. The panel under the picture on a
+	// phone and to its right on a wide screen holds the zones table. The figure's switch changes
+	// the drawing and nothing else.
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HeartLimits } from '../../application/queries/heart-limits';
 	import type { CombinedFormDto } from '../../application/queries/progress';
 	import type { SportZones, ThresholdOverview } from '../../application/dto';
+	import { suggestionMark } from './accept-suggestion';
 	import { bottleFill, formStatus } from './bottle';
 	import type { Body } from './body';
 	import type { LabelField } from './body-layout';
@@ -29,7 +31,9 @@
 		overview,
 		zones,
 		weight,
-		onField
+		onField,
+		onAccept,
+		accepting = false
 	}: {
 		/** The sports to choose from. */
 		sports: readonly Sport[];
@@ -53,6 +57,10 @@
 		weight: Result<number | null> | null;
 		/** Open the sheet for one label: the main threshold, heart rate or weight. */
 		onField: (field: LabelField) => void;
+		/** Accept the suggestion on one label's mark in one tap. */
+		onAccept: (field: LabelField) => void;
+		/** True while a suggestion is being saved; the marks are then off. */
+		accepting?: boolean;
 	} = $props();
 
 	/** What the app knows about this sport. */
@@ -75,16 +83,11 @@
 	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
 	/** The name of the main threshold. */
 	const mainName = $derived(ride ? 'FTP' : 'Threshold pace');
-	/** A suggestion worth reviewing marks the label; it only ever fills the sheet's form. */
-	const mark = (
-		/** A better value the app found; null when there is none. */
-		suggestion: { value: number; comparison: string | null } | null,
-		show: (v: number) => string
-	) => (suggestion && suggestion.comparison !== 'similar' ? `${show(suggestion.value)}?` : null);
 
 	/**
 	 * The three labels' text. A value stays empty while its read runs; `--` means the read is
 	 * done and the value is missing. A sport without a heart rate sensor has no heart label.
+	 * A suggestion worth accepting marks the label with a pill that saves it in one tap.
 	 */
 	const labels = $derived.by(() => {
 		const view = overview?.ok ? overview.value : null;
@@ -102,7 +105,7 @@
 									: limits.ok
 										? `${limits.value.resting ?? '--'} rest, ${limits.value.highest ?? '--'} highest`
 										: '--',
-							mark: view ? mark(view.hrSuggestion, (v) => `${v} bpm`) : null
+							mark: view ? suggestionMark(view, 'hr') : null
 						}
 					}
 				: {}),
@@ -110,7 +113,7 @@
 				name: mainName,
 				big: overview === null ? '' : primary ? showMain(primary.value) : '--',
 				small: overview === null ? '' : perKg ? `FTP, ${perKg} W per kg` : mainName,
-				mark: view ? mark(view.suggestion, showMain) : null
+				mark: view ? suggestionMark(view, 'main') : null
 			},
 			kg: {
 				name: 'Weight',
@@ -200,7 +203,17 @@
 					</label>
 				{/each}
 			</fieldset>
-			<BodyScene {who} {ride} {kg} {full} {labels} {wordsHeight} onLabel={onField} />
+			<BodyScene
+				{who}
+				{ride}
+				{kg}
+				{full}
+				{labels}
+				{wordsHeight}
+				onLabel={onField}
+				{onAccept}
+				{accepting}
+			/>
 		</div>
 		<div class="panel">
 			{#if form && !form.ok}<p role="alert">{form.error}</p>{/if}
