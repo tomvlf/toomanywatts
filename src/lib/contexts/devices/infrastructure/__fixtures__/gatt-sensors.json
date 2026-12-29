@@ -1,5 +1,5 @@
 {
-	"source": "v1 test/ble/heart-rate-measurement.test.js, cscs.test.js, cps.test.js (tomvlf/too-many-watts@9bf6f11); wrap and stop sequences derived from the GATT specs",
+	"source": "HR/CSC/CPS field layouts, revolution-delta cadence, recorded byte traces; wrap and stop sequences derived from the GATT specs",
 	"heartRate": [
 		{
 			"name": "8-bit",

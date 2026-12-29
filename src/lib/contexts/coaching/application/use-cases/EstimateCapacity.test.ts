@@ -64,7 +64,7 @@ it.each([
 	}
 );
 
-it('ends at the scripted endpoint or the v1 hard ceiling, whichever comes first', () => {
+it('ends at the scripted endpoint or the hard ceiling, whichever comes first', () => {
 	const preview = (referenceFtpWatts: number) =>
 		EstimateCapacity({
 			...input,

@@ -18,10 +18,8 @@ const PERMISSIVE = new Set([
 	'0BSD',
 	'Unlicense'
 ]);
-/** Clean-room debt kept from the AGPL/GPL era until the ported logic is reimplemented. */
-const KNOWN_NON_PERMISSIVE = new Set(['GPL-3.0-only', 'AGPL-3.0-only']);
 const SPDX_IDS =
-	/\b(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|MPL-2\.0|0BSD|Unlicense|GPL-[23]\.0-only|AGPL-3\.0-only|GPL-[23]\.0|AGPL-3\.0|LGPL-[23]\.0)\b/g;
+	/\b(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|MPL-2\.0|0BSD|Unlicense)\b/g;
 
 function* walk(dir: string): Generator<string> {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -56,12 +54,12 @@ it('every source file carries an Apache-2.0 SPDX header', () => {
 	expect(missing, missing.join('\n')).toEqual([]);
 });
 
-it('THIRD-PARTY.md exists and records only permissive or known-debt SPDX ids', () => {
+it('THIRD-PARTY.md exists and records only permissive SPDX ids', () => {
 	const thirdParty = readFileSync('THIRD-PARTY.md', 'utf8');
 	expect(thirdParty).toContain('Apache-2.0');
 	const ids = Array.from(new Set(thirdParty.match(SPDX_IDS) ?? []));
-	const unknown = ids.filter((id) => !PERMISSIVE.has(id) && !KNOWN_NON_PERMISSIVE.has(id));
-	expect(unknown, 'new external sources must use a permissive SPDX id').toEqual([]);
+	const unknown = ids.filter((id) => !PERMISSIVE.has(id));
+	expect(unknown, 'external sources must use a permissive SPDX id').toEqual([]);
 	expect(ids.length).toBeGreaterThan(0);
 });
 

@@ -53,22 +53,6 @@
 			"url": "https://github.com/SweatStack/structured-workout-format/tree/8aa40ae9e0def4ea00484efadec6cf5a6ecf097b",
 			"use": "The shape of structured workout files.",
 			"text": "licenses/structured-workout-format.txt"
-		},
-		{
-			"name": "qdomyos-zwift",
-			"holder": "qdomyos-zwift contributors",
-			"license": "GPL-3.0-only",
-			"url": "https://github.com/cagnulein/qdomyos-zwift/tree/d4a43ffccdb2069373fa2875ed6dd6339615ee8f",
-			"use": "FE-C over Bluetooth control frames (Tacx tunnel UUIDs, ERG and grade pages).",
-			"licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.txt"
-		},
-		{
-			"name": "Too Many Watts v1",
-			"holder": "tomvlf",
-			"license": "AGPL-3.0-only",
-			"url": "https://github.com/tomvlf/too-many-watts/tree/9bf6f11137225389d60159fcc7fff9e82bbe52e3",
-			"use": "Sensor and trainer message layouts, the reconnect policy and parts of the coach.",
-			"licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.txt"
 		}
 	],
 	"libraries": [

@@ -632,7 +632,7 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   no estimate. The caller must identify the relevant effort; the estimate
   does not establish that a test was maximal or measure a threshold directly.
 - Builds a bounded ramp preview from a known reference FTP and an explicit
-  watt ceiling. Uses the v1 warm-up and 6- or 3-percentage-point progression;
+  watt ceiling. Uses a warm-up and 6- or 3-percentage-point progression;
   ends before exceeding the ceiling or the scripted endpoint. Does not
   start a ride, control a trainer, or update FTP, targets or plans.
 - Compares requested volume separately with calendar capacity and observed

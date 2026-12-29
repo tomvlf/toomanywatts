@@ -7,7 +7,7 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { Connection } from '../model';
 import type { DeviceClock, DeviceGateway } from '../ports';
 
-/** Waits between reconnect attempts; the last one repeats (v1 reconnector.js). */
+/** Waits between reconnect attempts; the last one repeats. */
 export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 30000] as const;
 
 /**

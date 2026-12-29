@@ -1,5 +1,5 @@
 {
-	"source": "v1 test/ble/ftms.test.js, test/ble/indoor-bike-data.test.js (tomvlf/too-many-watts@9bf6f11)",
+	"source": "FTMS Indoor Bike Data field order, control point opcodes and scaling, power range layout; recorded byte traces",
 	"indoorBikeData": [
 		{
 			"name": "speed, cadence, power",

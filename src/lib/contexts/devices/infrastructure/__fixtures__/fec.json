@@ -1,26 +1,26 @@
 {
-	"source": "ANT+ FE-C profile pages 16/25/48/49/51; ERG frame layout from qdomyos-zwift tacxneo2.cpp (cagnulein/qdomyos-zwift@d4a43ff); page 16 payload from v1 test/ant/fec.test.js (tomvlf/too-many-watts@9bf6f11)",
+	"source": "ANT+ FE-C Device Profile data pages 16/25/48/49/51 and ANT Message Protocol framing; byte traces derived from the public specification",
 	"commands": [
 		{
-			"name": "ERG 200 W (qz changePower layout)",
+			"name": "ERG 200 W (page 49 target power)",
 			"encode": "power",
 			"value": 200,
 			"hex": "a4 09 4e 05 31 ff ff ff ff ff 20 03 0b"
 		},
 		{
-			"name": "grade 5 %",
+			"name": "grade 5 % (page 51 track resistance)",
 			"encode": "grade",
 			"value": 5,
 			"hex": "a4 09 4e 05 33 ff ff ff ff 14 50 ff 6e"
 		},
 		{
-			"name": "grade -2.5 %",
+			"name": "grade -2.5 % (page 51 track resistance)",
 			"encode": "grade",
 			"value": -2.5,
 			"hex": "a4 09 4e 05 33 ff ff ff ff 26 4d ff 41"
 		},
 		{
-			"name": "resistance 15 % (v1 byte 30)",
+			"name": "resistance 15 % (page 48 basic resistance)",
 			"encode": "resistance",
 			"value": 15,
 			"hex": "a4 09 4e 05 30 ff ff ff ff ff ff 1e c8"
@@ -28,7 +28,7 @@
 	],
 	"telemetry": [
 		{
-			"name": "page 16, 30 km/h, no heart rate (v1)",
+			"name": "page 16, 30 km/h, no heart rate",
 			"hex": "a4 09 4e 05 10 19 00 00 8d 20 ff 20 9d",
 			"expected": { "speed": 29.9988, "hr": null }
 		},

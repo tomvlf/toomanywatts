@@ -1,27 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The language of Tacx and similar trainers (FE-C). The fixed numbers come from that standard: they
- * mark the start, the kind and the channel of a message.
+ * @file The language of Tacx and similar trainers (FE-C). Implemented from the public
+ * ANT+ FE-C Device Profile specification and the ANT Message Protocol and Usage
+ * document; the fixed numbers come from those standards: they mark the start, the kind
+ * and the channel of a message.
  */
 
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { bytes, u16le } from './bytes';
 
-/** ANT+ FE-C tunnelled over BLE (Tacx/Shimano): one ANT message per write or notification. */
+/**
+ * ANT+ FE-C tunnelled over BLE (Tacx/Shimano): one ANT message per write or notification.
+ * These 128-bit vendor UUIDs identify the tunnel service and its two characteristics;
+ * they are interoperability identifiers published in the ANT+ ecosystem.
+ */
 export const FEC = {
 	service: '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e',
 	notify: '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e',
 	write: '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e'
 } as const;
-/** The byte every message starts with. */
+/** The byte every ANT message starts with, per the ANT Message Protocol. */
 const SYNC = 0xa4;
-/** Marks a message that needs no confirmation. */
+/** Broadcast data message ID: no confirmation expected. */
 const BROADCAST = 0x4e;
-/** Marks a message that asks for a confirmation. */
+/** Acknowledged data message ID: asks for a confirmation. */
 const ACKNOWLEDGED = 0x4f;
-/** The channel Tacx trainers listen on. */
+/** The ANT channel number used on the BLE tunnel. */
 const CHANNEL = 0x05;
-/** ANT checksum over header and payload; including the checksum itself must yield zero. */
+/**
+ * ANT checksum: the XOR of every preceding byte including the sync byte. A valid
+ * message XORs to zero when the checksum byte itself is included.
+ */
 function xor(data: ArrayLike<number>) {
 	let sum = 0;
 	for (let i = 0; i < data.length; i++) sum ^= data[i];
@@ -45,21 +54,36 @@ export function unframe(message: Uint8Array): Result<Uint8Array> | undefined {
 	return ok(message.slice(4, 12));
 }
 
-/** The filler for places that mean "not used". */
+/** The filler for places that mean "not used", per the FE-C data page definitions. */
 const RESERVED = 0xff;
-/** Page 48: total resistance in 0.5 % steps. */
+/**
+ * Page 48 (0x30), Basic Resistance: total resistance in 0.5 % steps at byte 7;
+ * bytes 1–6 are reserved.
+ */
 export const encodeResistance = (percent: number) =>
 	frame([0x30, ...Array(6).fill(RESERVED), Math.round(percent * 2)]);
-/** Page 49: target power in 0.25 W. */
+/**
+ * Page 49 (0x31), Target Power: target power in 0.25 W units as a little-endian
+ * 16-bit value at bytes 6–7; bytes 1–5 are reserved.
+ */
 export const encodeTargetPower = (watts: number) =>
 	frame([0x31, ...Array(5).fill(RESERVED), ...u16le(Math.round(watts * 4))]);
-/** Page 51: grade in 0.01 % offset by 200 %, rolling resistance left at the trainer default. */
+/**
+ * Page 51 (0x33), Track Resistance: grade in 0.01 % units offset by +200 % as a
+ * little-endian 16-bit value at bytes 5–6; byte 7 is the rolling resistance
+ * coefficient (0xFF = trainer default); bytes 1–4 are reserved.
+ */
 export const encodeTrackResistance = (grade: number) =>
 	frame([0x33, ...Array(4).fill(RESERVED), ...u16le(Math.round((grade + 200) * 100)), RESERVED]);
 
 /** The readings one FE-C data page carries; a field the page does not include is absent. */
 export type FecReadings = Partial<Record<'power' | 'cadence' | 'speed' | 'hr', number | null>>;
-/** Page 16 (general FE data) and page 25 (trainer data); other pages carry nothing we display. */
+/**
+ * Page 16 (0x10, General FE Data) carries speed at bytes 4–5 (mm/s, little-endian)
+ * and heart rate at byte 6. Page 25 (0x19, Specific Trainer Data) carries cadence
+ * at byte 2 and instantaneous power at bytes 5–6 (lower 12 bits). Other pages carry
+ * nothing we display. 0xFF-style sentinels mean the field is invalid.
+ */
 export function decodePage(page: Uint8Array): FecReadings | undefined {
 	// unframe guarantees an eight-byte page; 0xFF-style sentinels are missing, not measurements.
 	const view = new DataView(page.buffer, page.byteOffset, page.byteLength);

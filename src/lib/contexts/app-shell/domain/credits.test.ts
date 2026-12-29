@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CREDITS } from './credits';
 
-const SPDX = /^(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|ODbL-1\.0|GPL-3\.0-only|AGPL-3\.0-only)$/;
+const SPDX = /^(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|ODbL-1\.0)$/;
 /** The Open Font License covers typefaces only (THIRD-PARTY.md, Fonts). */
 const FONT = /^@fontsource(-variable)?\//;
 const pkg: { license: string; dependencies: Record<string, string> } = JSON.parse(
@@ -28,15 +28,11 @@ describe('credits', () => {
 		}
 	});
 
-	it('reproduces each permissive ported license and links the copyleft ones', () => {
+	it('reproduces each ported license text', () => {
 		for (const entry of CREDITS.ported) {
-			if (entry.text) {
-				const text = readFileSync(entry.text, 'utf8');
-				expect(text, entry.name).toContain(`${entry.license} License`);
-			} else {
-				expect(entry.license, entry.name).toMatch(/GPL/);
-				expect(entry.licenseUrl, entry.name).toMatch(/^https:\/\/www\.gnu\.org\/licenses\//);
-			}
+			expect(entry.text, entry.name).toBeTruthy();
+			const text = readFileSync(entry.text, 'utf8');
+			expect(text, entry.name).toContain(`${entry.license} License`);
 		}
 	});
 

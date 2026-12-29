@@ -211,7 +211,7 @@ export const encodeSpeed = (kmh: number) => bytes(OP.speed, ...u16le(Math.round(
 /** Pack a validated treadmill incline as signed tenths of a percent. */
 export const encodeIncline = (percent: number) =>
 	bytes(OP.incline, ...s16le(Math.round(percent * 10)));
-/** Resistance level as one unsigned byte in percent, as v1 trainers accept (spec: 0.1 resolution). */
+/** Resistance level as one unsigned byte in percent, as most trainers accept (spec: 0.1 resolution). */
 export const encodeResistance = (percent: number) => bytes(OP.resistance, Math.round(percent));
 /** Encode a nonnegative bike ERG target in whole watts. */
 export const encodePower = (watts: number) => bytes(OP.power, ...u16le(Math.round(watts)));

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Import the pinned CycleTrip public climb dataset; no proprietary or v1 catalog data is read.
+// Import the pinned CycleTrip public climb dataset; no proprietary catalog data is read.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

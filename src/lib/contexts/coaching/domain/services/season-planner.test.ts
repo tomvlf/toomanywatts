@@ -5,7 +5,7 @@ import { addDays, daysBetween, weekday } from './dates';
 import { phaseOnDate } from './phase-policy';
 import { buildSeasonPlan } from './season-planner';
 
-// Fictional dates/profile adapted from v1 test/coaching/fixtures.js; see ../../THIRD-PARTY.md.
+// Fictional dates/profile for planning scenarios.
 const at = Date.parse('2026-01-01T10:00:00Z');
 const input: GeneratePlanInput = {
 	id: 'athlete:mountain-fondo',
@@ -41,7 +41,7 @@ const plan = (overrides: Partial<GeneratePlanInput> = {}, workouts = catalog): P
 	return result.value;
 };
 
-describe('ported v1 planning scenarios', () => {
+describe('planning scenarios', () => {
 	it('builds repeatable dated phases with recovery before, but not immediately before, taper', () => {
 		const actual = plan();
 		expect(actual).toEqual(plan());

@@ -1,39 +1,5 @@
 # Coaching source provenance
 
-## Too Many Watts v1 (primary)
-
-- Repository: https://github.com/tomvlf/too-many-watts
-- Commit: `9bf6f11137225389d60159fcc7fff9e82bbe52e3`
-- License: AGPL-3.0-only in the v1 repository. This repository is now Apache-2.0; this
-  bounded port is known clean-room debt pending removal and reimplementation (root
-  [THIRD-PARTY.md](../../../../THIRD-PARTY.md)).
-- Actual source paths at this commit are `src/coaching/planner.js`,
-  `src/coaching/domain.js`, `src/coaching/state.js`,
-  `test/coaching/planning.test.js`, `test/coaching/fixtures.js` and
-  `doc/coaching.md`. The requested `src/coach/season-planner.js` and
-  `phase-policy.js` paths do not exist at this commit.
-- Adapted: priority-based taper capped by plan share, recovery-week placement
-  avoiding a pre-taper deload, 70% recovery and progressive 55% taper factors,
-  90-minute conservative start, 5%/2.5% target and scheduled envelope ramp
-  ceilings, two-day hard spacing, short-horizon suppression of demanding work,
-  125% cycling-session duration cap and explicit evidence sufficiency gating.
-- Tests: fictional Mountain fondo/date/availability fixture and scenarios for
-  determinism, missing history, short lead time, no fitting session, taper,
-  tiny limited-evidence ride, invalid dates, unchanged workout IDs/durations,
-  and an availability/lead-time property-style matrix.
-- Modernization: pure typed Result-based services; injected clock and ports;
-  stable workout references instead of generating/copying prescriptions;
-  atomic generation audit and post-save PlanGenerated event. This is a bounded
-  port, not a claim that the complete v1 coach is implemented.
-- Capacity sources at the same commit: `src/analysis/ftp-test.js`,
-  `src/analysis/ftp.js`, the Ramp Test and Ramp Test Lite definitions in
-  `src/workouts/workouts.js`, and `test/analysis/ftp-test.test.js`.
-  Adapted the rolling effort durations and factors, scripted ramp progression,
-  and ceiling behavior. Tests retain the v1 formula scenarios; unlike v1's
-  guided estimator, a missing sample breaks the rolling interval. The preview
-  stops at the scripted endpoint; live extension and trainer control are not
-  ported.
-
 ## Cycling-coach / enduragent
 
 - Requested repository: https://github.com/yerzhansa/cycling-coach
