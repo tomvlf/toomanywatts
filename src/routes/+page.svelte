@@ -292,13 +292,22 @@
 		const session = day.session!.id;
 		const planId = plan?.day?.road.planId;
 		if (!planId) return;
-		try {
-			const moves = await (await application()).moveDays(planId, session);
-			const free = moves.ok && moves.value.some(({ date }) => date === now);
-			if (free && untrack(() => chosen) === day.date) swappable = session;
-		} catch {
-			// Then the button stays "See the workout", which always works.
+		// A cold start can return incomplete IndexedDB reads; retry a few times
+		// before falling back to the always-working "See the workout" button.
+		for (let attempt = 0; attempt < 4; attempt++) {
+			try {
+				const moves = await (await application()).moveDays(planId, session);
+				if (moves.ok) {
+					const free = moves.value.some(({ date }) => date === now);
+					if (free && untrack(() => chosen) === day.date) swappable = session;
+					return;
+				}
+			} catch {
+				// Fall through to the retry.
+			}
+			if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
 		}
+		// All attempts failed; the fallback button stays, which always works.
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
 	async function change(what: Undo, words: string) {
