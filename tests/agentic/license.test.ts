@@ -110,8 +110,10 @@ it('Android bundled licenses.txt matches the web build', () => {
 		return;
 	}
 	const web = readFileSync(LICENSES_FILE, 'utf8').replace(/\r\n/g, '\n');
+	// The build script prefixes a BOM for browser UTF-8 detection; file copies may drop it.
+	const stripBom = (text: string) => text.replace(/^\uFEFF/, '');
 	expect(
-		shipped === web,
+		stripBom(shipped) === stripBom(web),
 		'Android licenses.txt is stale: run npm run android:sync or copy static/licenses.txt'
 	).toBe(true);
 });
