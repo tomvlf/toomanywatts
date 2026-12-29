@@ -11,6 +11,8 @@ import { addDays, addMonths, weekdayIndex, weekStart, type CalendarDay } from '.
  * the page only draws. Lengths in the list are CSS pixels; blocks are fractions of the stage.
  */
 export type Unit = 'week' | 'month' | 'year';
+/** The three screens of the Activities page; periods still use `Unit` below. */
+export type ViewUnit = 'list' | 'month' | 'year';
 
 /** The first and last day of something, both included. */
 export type Span = Readonly<{ from: CalendarDay; to: CalendarDay }>;
@@ -65,22 +67,9 @@ export function columnsOf(period: Period): Span[] {
 	});
 }
 
-/**
- * The columns one button covers. In a month a finger needs more than a day's width, so a button
- * covers a week; a single day at either end joins the week beside it.
- */
+/** One button per drawn column: days in a week or month, months in a year. */
 export function buttonSpans(period: Period): { start: number; count: number }[] {
-	const columns = columnsOf(period);
-	if (period.unit !== 'month') return columns.map((_, start) => ({ start, count: 1 }));
-	const spans: { start: number; count: number }[] = [];
-	columns.forEach((column, index) => {
-		const last = spans.at(-1);
-		const monday = weekdayIndex(column.from) === 0;
-		if (!last || (monday && last.count > 1 && index < columns.length - 1))
-			spans.push({ start: index, count: 1 });
-		else last.count++;
-	});
-	return spans;
+	return columnsOf(period).map((_, start) => ({ start, count: 1 }));
 }
 
 /** The least minutes a full-height column stands for, so one short ride never fills the stage. */
@@ -325,16 +314,15 @@ export function hereSpan(
 	return { left: start / days, width: (end - start) / days };
 }
 
-/** Kept by the page: what is shown, and whether scrolling may change the day. */
-export type View = Readonly<{ unit: Unit; day: CalendarDay; hold: boolean }>;
+/** Kept by the page: which screen is shown, and whether scrolling may change the day. */
+export type View = Readonly<{ unit: ViewUnit; day: CalendarDay; hold: boolean }>;
 
-/** One level closer: a year opens a month, a month a week. A week has no closer level: null. */
+/** One level closer: a year opens a month. Month days open activities in the page itself. */
 export function zoomIn(view: View, column: Span, today: CalendarDay): View | null {
-	if (view.unit === 'week') return null;
-	const to =
-		view.unit === 'year' ? periodAt('month', column.from).to : periodAt('week', column.from).to;
+	if (view.unit !== 'year') return null;
+	const to = periodAt('month', column.from).to;
 	return {
-		unit: view.unit === 'year' ? 'month' : 'week',
+		unit: 'month',
 		day: to > today && column.from <= today ? today : to,
 		hold: true
 	};

@@ -3,8 +3,10 @@
 	import { onMount, untrack } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import {
+		daysBetween,
 		type ActivityListItemDto,
 		type Block,
+		type CalendarDay,
 		type Period
 	} from '../../application/queries/activity-calendar';
 	import { MOVE_MS, blend, paint, sportColor, type Drawn } from './blocks-canvas';
@@ -24,10 +26,11 @@
 		height,
 		full,
 		here,
+		day,
 		itemOf,
 		pick
 	}: {
-		/** The week, month or year. */
+		/** The month or year shown by the page; week remains in the shared period helpers. */
 		period: Period;
 		/** The activities as blocks. */
 		blocks: readonly Block[];
@@ -52,6 +55,8 @@
 		full: number;
 		/** The days whose activities are on screen in the list. */
 		here: { left: number; width: number } | null;
+		/** The selected day, kept in view when the month is wider than its screen. */
+		day: CalendarDay;
 		/** Finds an activity by its unique name. */
 		itemOf: (id: string) => ActivityListItemDto | undefined;
 		/** A column was chosen, by its index in `columns`. */
@@ -60,6 +65,8 @@
 
 	/** The drawing on the page. */
 	let canvas = $state<HTMLCanvasElement>();
+	/** Its scrollable stage, whose parent is the month's horizontal scroller. */
+	let stage = $state<HTMLElement>();
 	/** Its width, in pixels. */
 	let width = $state(0);
 	/** The blocks as they are drawn now. */
@@ -84,12 +91,31 @@
 
 	/** Room for the icon and value inside a block of a week. */
 	const LABEL_PX = 44;
+	/** A month day remains a real target; narrow screens scroll the chart instead of shrinking it. */
+	const MIN_MONTH_COLUMN = 20;
 	/** The blocks with room for a value. */
 	const labelled = $derived(
 		period.unit === 'week' && height >= full * 0.75
 			? blocks.filter((block) => block.height * full > LABEL_PX)
 			: []
 	);
+
+	/** Keep the selected day visible without changing the list's own scroll position. */
+	function revealDay() {
+		const scroller = stage?.parentElement;
+		if (!scroller || period.unit !== 'month' || !width || !columns.length) return;
+		const index = Math.max(0, Math.min(columns.length - 1, daysBetween(period.from, day)));
+		const column = width / columns.length;
+		const target = index * column - (scroller.clientWidth - column) / 2;
+		scroller.scrollLeft = Math.max(
+			0,
+			Math.min(target, scroller.scrollWidth - scroller.clientWidth)
+		);
+	}
+	$effect(() => {
+		void [period.unit, period.from, day, width, columns.length];
+		untrack(revealDay);
+	});
 
 	/** Draws the blocks. */
 	function draw() {
@@ -143,7 +169,14 @@
 	});
 </script>
 
-<div class="stage" style:--full="{full}px" style:height="{height}px" bind:clientWidth={width}>
+<div
+	class="stage"
+	style:--full="{full}px"
+	style:height="{height}px"
+	style:min-width={period.unit === 'month' ? `${columns.length * MIN_MONTH_COLUMN}px` : '0'}
+	bind:this={stage}
+	bind:clientWidth={width}
+>
 	<canvas bind:this={canvas} aria-hidden="true"></canvas>
 	{#key `${period.unit} ${period.from}`}
 		{#each labelled as block (block.id)}
@@ -173,7 +206,7 @@
 			style:width="{here.width * 100}%"
 		></div>
 	{/if}
-	<div class="columns" class:weeks={period.unit === 'month'}>
+	<div class="columns" class:days={period.unit === 'month'}>
 		{#each columns as column, index (column.start)}
 			<button
 				type="button"
@@ -258,7 +291,7 @@
 		font-weight: 600;
 		line-height: 1.45rem;
 	}
-	.weeks button {
+	.days button {
 		justify-content: flex-start;
 		padding-left: 2px;
 	}

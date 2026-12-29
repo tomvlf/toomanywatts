@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Unit } from '../../application/queries/activity-calendar';
+	import type { ViewUnit } from '../../application/queries/activity-calendar';
 	import type { SummaryPart } from './labels';
 
-	/** The title, the week, month and year totals that are also the switch, and what the shown one holds. */
+	/** The view switch, the current chart period, and the tools around the activity list. */
 	let {
 		unit,
 		totals,
+		title,
 		summary,
 		earlier,
 		later,
@@ -15,19 +16,21 @@
 		search,
 		numbers
 	}: {
-		/** Which period is shown. */
-		unit: Unit;
-		/** The totals on the three buttons. */
-		totals: readonly { unit: Unit; name: string; time: SummaryPart }[];
-		/** What the shown period holds. */
+		/** Which screen is shown. */
+		unit: ViewUnit;
+		/** One switch button per screen, with its useful count or time. */
+		totals: readonly { unit: ViewUnit; name: string; time: SummaryPart }[];
+		/** The current month or year, shown above a chart. */
+		title: string;
+		/** What the shown chart period holds. */
 		summary: readonly SummaryPart[];
 		/** Whether there is anything before or after the shown period. */
 		earlier: boolean;
 		/** Whether there is anything after it. */
 		later: boolean;
-		/** Shows a week, a month or a year. */
-		show: (unit: Unit) => void;
-		/** Goes one period back or forward. */
+		/** Shows List, Month or Year. */
+		show: (unit: ViewUnit) => void;
+		/** Goes one chart period back or forward. */
 		step: (by: -1 | 1) => void;
 		/** Opens the search. */
 		search: () => void;
@@ -45,12 +48,19 @@
 <header>
 	<h1>Activities</h1>
 	<div class="tools">
-		<button type="button" aria-label="Earlier {unit}" disabled={!earlier} onclick={() => step(-1)}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-		</button>
-		<button type="button" aria-label="Later {unit}" disabled={!later} onclick={() => step(1)}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-		</button>
+		{#if unit !== 'list'}
+			<button
+				type="button"
+				aria-label="Earlier {unit}"
+				disabled={!earlier}
+				onclick={() => step(-1)}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+			</button>
+			<button type="button" aria-label="Later {unit}" disabled={!later} onclick={() => step(1)}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+			</button>
+		{/if}
 		<button type="button" aria-label="Search" aria-haspopup="dialog" onclick={search}>
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				<path d="M4 11a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM16 16l5 5" />
@@ -58,7 +68,7 @@
 		</button>
 	</div>
 </header>
-<div class="totals" role="group" aria-label="Period">
+<div class="totals" role="group" aria-label="Activities view">
 	{#each totals as total (total.unit)}
 		<button type="button" aria-pressed={total.unit === unit} onclick={() => show(total.unit)}>
 			<span class="name">{total.name}</span>
@@ -66,11 +76,16 @@
 		</button>
 	{/each}
 </div>
-<button type="button" class="sum" aria-haspopup="dialog" onclick={numbers}>
-	<span class="visually-hidden">Numbers:</span>
-	{#each summary as part (part.text)}<span>{@render said(part)}</span>{/each}
-	<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-</button>
+{#if unit !== 'list'}
+	<div class="period-line">
+		<span class="period-title">{title}</span>
+		<button type="button" class="sum" aria-haspopup="dialog" onclick={numbers}>
+			<span class="visually-hidden">Numbers:</span>
+			{#each summary as part (part.text)}<span>{@render said(part)}</span>{/each}
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+		</button>
+	</div>
+{/if}
 
 <style>
 	header {
@@ -125,6 +140,8 @@
 		margin: 0.35rem calc(var(--pad) - 0.5rem) 0;
 	}
 	.totals button {
+		box-sizing: border-box;
+		min-height: 64px;
 		padding: 0.45rem 0.6rem;
 		overflow: hidden;
 		border-radius: 14px;
@@ -145,25 +162,42 @@
 		text-overflow: ellipsis;
 	}
 	.totals b {
+		display: block;
+		overflow: hidden;
 		/* Three totals share the width, so large text grows only until one would be cut off. */
 		font-size: min(1.375rem, max(22px, 6.4vw));
 		font-weight: 750;
 		line-height: 1.2;
 		letter-spacing: -0.03em;
+		text-overflow: ellipsis;
 	}
 	.totals [aria-pressed='true'],
 	.totals [aria-pressed='true'] .name {
 		background: var(--color-text-strong);
 		color: var(--color-surface);
 	}
+	.period-line {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.75rem;
+		min-height: 36px;
+		padding: 0 var(--pad);
+	}
+	.period-title {
+		color: var(--color-text-strong);
+		font-size: 1rem;
+		font-weight: 700;
+	}
 	.sum {
 		display: flex;
 		flex: none;
 		align-items: center;
-		align-self: start;
 		gap: 1.1rem;
 		height: 36px;
-		padding: 0 var(--pad);
+		margin-left: auto;
+		padding: 0;
 		background: none;
 		color: var(--color-muted);
 		font-size: 0.9375rem;
@@ -195,13 +229,19 @@
 		.totals b {
 			font-size: 1.75rem;
 		}
+		.period-line {
+			min-height: 48px;
+		}
 		.sum {
 			height: 48px;
 			font-size: 1rem;
 		}
 	}
-	/* Narrow phones: the line keeps to one row. */
+	/* Narrow phones: the line keeps to one row where it can. */
 	@container activities (max-width: 359px) {
+		.period-title {
+			font-size: 0.9375rem;
+		}
 		.sum {
 			gap: 0.7rem;
 			font-size: 0.875rem;

@@ -9,8 +9,7 @@
 		type ActivityListItemDto,
 		type CalendarDay,
 		type HeatMetric,
-		type Period,
-		type Unit
+		type Period
 	} from '../../application/queries/activity-calendar';
 	import { HEAT_COLORS, METRICS, legend } from './heat';
 	import { formatDistance, formatTime, formatUp, periodTitle } from './labels';
@@ -26,9 +25,10 @@
 		day,
 		today,
 		open,
+		openDay,
 		close
 	}: {
-		/** The week, month or year. */
+		/** The month or year shown by the page. */
 		period: Period;
 		/** Its totals. */
 		summary: PeriodSummary;
@@ -38,8 +38,10 @@
 		day: CalendarDay;
 		/** Today. */
 		today: CalendarDay;
-		/** Show the period of this kind around a day on the page. */
-		open: (unit: Unit, day: CalendarDay) => void;
+		/** Show a month or year around a day on the page. */
+		open: (unit: 'month' | 'year', day: CalendarDay) => void;
+		/** Open a day's activities, or its only activity directly. */
+		openDay: (day: CalendarDay) => void;
 		/** Closes the dialog. */
 		close: () => void;
 	} = $props();
@@ -76,9 +78,9 @@
 		];
 	});
 
-	/** Arrow keys walk through the days; a tap or Enter opens the week. */
+	/** Arrow keys walk through the days; a tap or Enter opens that day's activities. */
 	async function pick(to: CalendarDay, focus = false) {
-		if (!focus) return open('week', to);
+		if (!focus) return openDay(to);
 		selected = to;
 		await tick();
 		heatmap?.querySelector<HTMLElement>(`[data-day="${to}"]`)?.focus();

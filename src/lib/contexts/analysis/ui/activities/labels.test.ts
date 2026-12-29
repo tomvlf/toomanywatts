@@ -175,7 +175,10 @@ describe('blockButtonName', () => {
 		);
 	});
 
-	it('names a week button in a month', () => {
+	it('names a month day and retains range names for multi-day callers', () => {
+		expect(blockButtonName('month', '2026-12-24', '2026-12-24', 147)).toBe(
+			'Thursday 24 December, 2 h 27'
+		);
 		expect(blockButtonName('month', '2026-12-14', '2026-12-20', 417)).toBe(
 			'14 to 20 December, 6 h 57'
 		);
