@@ -7,22 +7,11 @@ hard.
 <script lang="ts">
 	import { hours } from '$lib/shared-kernel/format';
 	import { onMount, untrack, type Snippet } from 'svelte';
-	import type { SportId } from '$lib/shared-kernel/sports';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
-	import { paint, type Shape } from '$lib/ui/poster/shapes';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { LIBRARY } from '$lib/ui/art/library.js';
+	import { paint } from '$lib/ui/poster/shapes';
 	import { FEELS, type Feel } from '../../application/dto';
-	import {
-		back,
-		front,
-		land,
-		place,
-		profile,
-		sceneColors,
-		small,
-		stand,
-		type SceneBox
-	} from './scenes';
-	import LibraryIcon, { sportIcon } from './LibraryIcon.svelte';
+	import { place, profile, sceneColors, type SceneBox } from './scenes';
 	import { bigLength } from './length';
 
 	/**
@@ -30,14 +19,11 @@ hard.
 	 * effort. A real range input lies invisibly over it; the rider on the road shows where it stands.
 	 */
 	let {
-		sport,
 		feel = $bindable(),
 		minutes = $bindable(),
 		counts,
 		top
 	}: {
-		/** The chosen sport. */
-		sport: SportId;
 		/** The chosen effort. */
 		feel: Feel;
 		/** The chosen length in minutes. */
@@ -52,8 +38,8 @@ hard.
 	const PAD = 42;
 	/** The slider starts below the page's buttons. */
 	const SLIDER_TOP = 64;
-	/** How long the road takes to change shape, in milliseconds. */
-	const MORPH_MS = 520;
+	/** How long the old scene fades out when another effort is chosen, in milliseconds. */
+	const FADE_MS = 450;
 
 	/** The whole block. */
 	let ask: HTMLElement;
@@ -63,14 +49,14 @@ hard.
 	let tape: HTMLElement;
 	/** The size of the drawing; null until it is measured. */
 	let box = $state.raw<SceneBox | null>(null);
-	/** The road as it stands now; it moves to the chosen effort's own shape. */
+	/** The road as it stands now; it takes the chosen effort's own shape at once. */
 	let heights = $state.raw(untrack(() => profile(feel)));
 	/** The scene that is fading out, with a number so each change starts its own fade. */
-	let was = $state.raw<{ id: number; shapes: readonly Shape[] } | null>(null);
+	let was = $state.raw<{ id: number; art: string } | null>(null);
 	/** The effort that is drawn now. */
 	let drawn = untrack(() => feel);
-	/** The number of the planned drawing step, to cancel it. */
-	let clock = 0;
+	/** Ends the fade of the old scene. */
+	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	/** Where the chosen length lies between 20 and 180 minutes, from 0 to 1. */
 	const share = $derived((minutes - 20) / 160);
@@ -78,26 +64,38 @@ hard.
 	const placed = $derived(box && place(heights, box));
 	/** The colors of this landscape. */
 	const colors = $derived(sceneColors(feel));
-	/** What lies behind the road. */
-	const scenery = $derived(box ? back(feel, box) : []);
-	/** The road and what stands around it. */
-	const ground = $derived(
-		box && placed
-			? [...stand(feel, box, placed), ...land(feel, box, placed), ...front(feel, box, placed)]
-			: []
-	);
-	/** Where the rider stands, leaning with the slope. */
-	const rider = $derived.by(() => {
-		if (!placed) return '';
-		const lean = Math.atan2(
-			placed.y(share + 0.02) - placed.y(share - 0.02),
-			placed.x(share + 0.02) - placed.x(share - 0.02)
-		);
-		const up = 20;
-		const x = placed.x(share) + Math.sin(lean) * up;
-		const y = placed.y(share) - Math.cos(lean) * up;
-		return `translate(${x}px, ${y}px) rotate(${Math.max(-0.45, Math.min(0.35, lean))}rad)`;
+	/** The size of things in the drawing: larger on a wide page. */
+	const s = $derived(box && box.w > 420 ? 1.46 : 1);
+	/** The height of the road at a pixel x, over the whole width. */
+	const roadY = $derived.by(() => {
+		if (!box || !placed) return null;
+		const { w } = box;
+		const at = placed;
+		return (x: number) => at.y((x - PAD) / (w - PAD * 2));
 	});
+	/** The whole landscape, drawn once per effort and size. */
+	const scene = $derived(
+		box && roadY
+			? LIBRARY.scene(feel, {
+					w: box.w,
+					h: box.h,
+					y: roadY,
+					foot: box.foot,
+					floor: 'var(--scene-foot)',
+					s
+				})
+			: null
+	);
+	/** Where the handle and the rider stand at the chosen length. */
+	const handle = $derived(
+		box && roadY && placed ? LIBRARY.stand(feel, { w: box.w, y: roadY, s }, placed.x(share)) : null
+	);
+	/** The rider, drawn once per effort; only its transform moves while dragging. */
+	const riderArt = $derived(LIBRARY.rider(feel));
+	/** The handle's place on the road. */
+	const chip = $derived(
+		handle && roadY ? `translate(${handle.x}px, ${roadY(handle.x) + 24 * s}px)` : null
+	);
 	/** One bar for each length: the higher, the more workouts there are. */
 	const bars = $derived.by(() => {
 		if (!box || !counts.length) return [];
@@ -115,8 +113,40 @@ hard.
 			};
 		});
 	});
-	/** The icon on the rider. */
-	const icon = $derived(sportIcon(sport));
+
+	/** The small scenes on the effort buttons, drawn once and kept. */
+	const buttonScenes: Partial<Record<Feel, string>> = {};
+	/** The small scene on an effort's button. */
+	function buttonScene(id: Feel): string {
+		let found = buttonScenes[id];
+		if (!found) {
+			const w = 96;
+			const h = 92;
+			const small: SceneBox = {
+				w,
+				h,
+				u: 0.42,
+				far: h * 0.42,
+				pad: 0,
+				low: h * 0.62,
+				rise: h * (id === 'all-out' ? 0.34 : 0.4),
+				foot: h * 0.62,
+				thin: true
+			};
+			const at = place(profile(id), small);
+			found = LIBRARY.scene(id, {
+				w,
+				h,
+				y: (x) => at.y(x / w),
+				foot: small.foot,
+				floor: paint(sceneColors(id).ground3),
+				s: 0.42,
+				small: true
+			});
+			buttonScenes[id] = found;
+		}
+		return found;
+	}
 
 	/** Measure the block and work out where everything goes. */
 	function measure() {
@@ -141,44 +171,29 @@ hard.
 		if (JSON.stringify(next) !== JSON.stringify(box)) box = next;
 	}
 
-	/** Another effort: the old scenery fades while the road itself rises or falls to the new one. */
+	/** Another effort: the old scene fades out over the new one, which stands still. */
 	function choose(next: Feel) {
 		if (next === feel) return;
-		const old = [...scenery, ...ground];
+		const old = scene;
+		const id = (was?.id ?? 0) + 1;
+		drawn = next;
 		feel = next;
-		move(old);
-	}
-	/**
-	 * Let the road change slowly into the new one, or at once for people who asked for less movement.
-	 */
-	function move(old: readonly Shape[]) {
-		drawn = feel;
-		cancelAnimationFrame(clock);
-		const to = profile(feel);
-		if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			heights = to;
+		heights = profile(next);
+		clearTimeout(fadeTimer);
+		if (!old || matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			was = null;
 			return;
 		}
-		was = { id: (was?.id ?? 0) + 1, shapes: old };
-		const from = heights;
-		let began: number | null = null;
-		/** Draw one moment of that change. */
-		const step = (now: number) => {
-			began ??= now;
-			const t = Math.min(1, (now - began) / MORPH_MS);
-			const left = (1 - t) ** 3;
-			heights = t < 1 ? to.map((value, i) => value + (from[i]! - value) * left) : to;
-			if (t < 1) clock = requestAnimationFrame(step);
-			else was = null;
-		};
-		clock = requestAnimationFrame(step);
+		was = { id, art: old };
+		fadeTimer = setTimeout(() => {
+			if (was?.id === id) was = null;
+		}, FADE_MS);
 	}
 	// A choice made elsewhere, such as the one Back restores, shows its own road at once.
 	$effect(() => {
 		if (feel === drawn) return;
 		drawn = feel;
-		cancelAnimationFrame(clock);
+		clearTimeout(fadeTimer);
 		was = null;
 		heights = profile(feel);
 	});
@@ -190,7 +205,7 @@ hard.
 		void document.fonts?.ready.then(measure);
 		return () => {
 			observer.disconnect();
-			cancelAnimationFrame(clock);
+			clearTimeout(fadeTimer);
 		};
 	});
 </script>
@@ -202,20 +217,22 @@ hard.
 	style:--scene-ink={paint(colors.ink)}
 	style:--scene-foot={paint(colors.ground3)}
 >
-	{#if box}
-		<svg class="scene" viewBox="0 0 {box.w} {box.h}" aria-hidden="true">
-			<Shapes shapes={scenery} />
-			<Shapes shapes={ground} />
-			{#key was?.id}
-				{#if was}<g class="was"><Shapes shapes={was.shapes} /></g>{/if}
-			{/key}
-		</svg>
+	{#if box && scene}
+		<Drawing art={scene} box={[0, 0, box.w, box.h]} class="scene" />
+		{#key was?.id}
+			{#if was}
+				<Drawing art={was.art} box={[0, 0, box.w, box.h]} class="was" />
+			{/if}
+		{/key}
+		{#if handle}
+			<Drawing art={riderArt} box={[0, 0, box.w, box.h]} move={handle.move} class="who" />
+		{/if}
 	{/if}
 	<div class="top">{@render top()}</div>
 	<label class="big" for="time" bind:this={number}>
 		{#each bigLength(minutes) as part, i (i)}{#if part.unit}<small>{part.text}</small>{:else}<span>
-					{part.text}
-				</span>{/if}{/each}
+				{part.text}
+			</span>{/if}{/each}
 	</label>
 	<div class="climb"></div>
 	<div class="bars" bind:this={tape}>
@@ -246,17 +263,14 @@ hard.
 		aria-valuetext={minutes >= 180 ? '3 h or more' : hours(minutes)}
 		style:height={box ? `${box.foot + 6 - SLIDER_TOP}px` : null}
 	/>
-	<span class="rider" aria-hidden="true" style:transform={rider}>
+	<span class="rider" aria-hidden="true" style:transform={chip}>
 		<svg viewBox="0 0 7 12" width="7" height="12"><path d="M6 1 1 6l5 5" /></svg>
-		{#if icon}<LibraryIcon name={icon} size={26} />{/if}
 		<svg viewBox="0 0 7 12" width="7" height="12"><path d="m1 1 5 5-5 5" /></svg>
 	</span>
 	<div class="feel" role="group" aria-label="How hard">
 		{#each FEELS as { id, label } (id)}
 			<button type="button" aria-pressed={feel === id} onclick={() => choose(id)}>
-				<svg viewBox="0 0 96 92" aria-hidden="true" preserveAspectRatio="xMidYMax slice">
-					<Shapes shapes={small(id, 96, 92)} />
-				</svg>
+				<Drawing art={buttonScene(id)} box={[0, 0, 96, 92]} fit="xMidYMax slice" class="pick" />
 				<span>{label}</span>
 			</button>
 		{/each}
@@ -281,13 +295,16 @@ hard.
 	.ask > * {
 		position: relative;
 	}
-	.ask > .scene {
+	/* The drawings lie over the whole block; only their transforms move. */
+	.ask > :global(.scene),
+	.ask > :global(.was),
+	.ask > :global(.who) {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 	}
-	.was {
+	.ask > :global(.was) {
 		animation: fade 0.45s ease-out forwards;
 	}
 	@keyframes fade {
@@ -372,20 +389,21 @@ hard.
 	.ask input:focus-visible {
 		outline: none;
 	}
+	/* The handle: a small chip under the rider's wheels, with no icon in it. */
 	.ask > .rider {
 		position: absolute;
-		top: -22px;
-		left: -36px;
+		top: -13px;
+		left: -27px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 4px;
-		width: 72px;
-		height: 44px;
+		gap: 12px;
+		width: 54px;
+		height: 26px;
 		border-radius: 99px;
 		background: var(--poster-paper);
 		color: var(--poster-ink);
-		box-shadow: 0 0 0 4px var(--scene-foot);
+		box-shadow: 0 0 0 3px var(--scene-foot);
 		pointer-events: none;
 		will-change: transform;
 	}
@@ -418,7 +436,7 @@ hard.
 		color: var(--poster-paper);
 		font-weight: 650;
 	}
-	.feel svg {
+	.feel button :global(.pick) {
 		position: absolute;
 		inset: 0;
 		width: 100%;

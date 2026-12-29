@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createServer, request } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../e2e/settings-panel';
@@ -349,7 +350,8 @@ test('a slow server does not delay an installed app, and file pages stay themsel
 	const slow = createServer((incoming, response) => {
 		setTimeout(() => {
 			const target = new URL(incoming.url ?? '/', baseURL);
-			request(target, (answer) => {
+			const transport = target.protocol === 'https:' ? httpsRequest : httpRequest;
+			transport(target, (answer) => {
 				response.writeHead(answer.statusCode ?? 502, answer.headers);
 				answer.pipe(response);
 			})

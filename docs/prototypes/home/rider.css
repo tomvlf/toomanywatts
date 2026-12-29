@@ -1,0 +1,383 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Home prototype 16: the rider in the place of the day, and the week as seven small landscapes. */
+.pic {
+	color: var(--ink);
+	background: var(--sky);
+}
+.pic > svg {
+	overflow: visible;
+	/* The colour of every cast shadow. */
+	color: #0d1b2a;
+}
+.pic .pill,
+.pic .care {
+	color: #16282c;
+}
+.words h1 {
+	max-width: 17rem;
+}
+/* What a hill is: written on its top. */
+.peak {
+	position: absolute;
+	translate: -50% -100%;
+	font-size: 0.9375rem;
+	font-weight: 750;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	text-align: center;
+	white-space: nowrap;
+	pointer-events: none;
+}
+.peak small {
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 550;
+}
+/* What your body says, with your bottle: a full bottle is a fresh rider. */
+.says {
+	min-height: 44px;
+	padding: 0 0.9rem 0 0.6rem;
+	border-radius: 16px;
+	gap: 0.4rem;
+	translate: -100% -50%;
+	box-shadow: 0 4px 14px rgb(16 24 32 / 0.14);
+}
+.says svg {
+	overflow: visible;
+}
+.says::after {
+	content: '';
+	position: absolute;
+	left: 100%;
+	top: 50%;
+	width: 13px;
+	height: 15px;
+	translate: -2px -30%;
+	background: inherit;
+	clip-path: polygon(0 0, 100% 72%, 0 100%);
+}
+.says.after {
+	translate: 0 -50%;
+}
+.says.after::after {
+	left: auto;
+	right: 100%;
+	translate: 2px -30%;
+	scale: -1 1;
+}
+.says.above {
+	translate: -30% -100%;
+}
+.says.above::after {
+	left: 30%;
+	top: 100%;
+	width: 18px;
+	height: 13px;
+	translate: -50% -2px;
+	clip-path: polygon(0 0, 100% 0, 40% 100%);
+}
+/* The goal: a road sign with the days left. */
+.sign {
+	position: absolute;
+	display: grid;
+	place-items: center;
+	width: var(--size);
+	height: var(--size);
+	translate: -50% -100%;
+	border-radius: 20%;
+	overflow: hidden;
+	border: calc(var(--size) * 0.05) solid #fff;
+	/* The chequered flag on top: this is the day you ride for. */
+	padding-top: calc(var(--size) * 0.14);
+	background:
+		repeating-conic-gradient(#16282c 0 25%, #fff 0 50%) 0 0 / calc(var(--size) * 0.14)
+			calc(var(--size) * 0.14) repeat-x,
+		#0f5f4c;
+	background-clip: padding-box;
+	color: #fff;
+	box-shadow:
+		0 0 0 1px rgb(16 24 32 / 0.18),
+		0 6px 14px rgb(16 24 32 / 0.2);
+	text-align: center;
+}
+.sign b {
+	display: block;
+	width: min-content;
+	font-size: max(0.875rem, calc(var(--size) * 0.21));
+	font-weight: 650;
+	line-height: 0.98;
+}
+.sign b::first-line {
+	font-size: calc(var(--size) * 0.42);
+	font-weight: 800;
+	letter-spacing: -0.04em;
+}
+/* The week as seven landscapes: taller is longer, the hills are the workout. */
+.strip {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	align-items: end;
+	gap: 4px;
+	margin-inline: -2px;
+}
+.strip button {
+	display: grid;
+	gap: 0.3rem;
+	min-width: 0;
+	border-radius: 12px;
+	font-size: 0.875rem;
+	line-height: 1.15;
+	text-align: center;
+	color: var(--muted);
+}
+.strip i {
+	position: relative;
+	display: block;
+	height: var(--h);
+	margin-bottom: 0.2rem;
+	border-radius: 11px;
+}
+.strip i svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+}
+.strip em {
+	position: absolute;
+	left: 50%;
+	top: -8px;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	translate: -50% 0;
+	border-radius: 50%;
+	background: var(--text);
+	color: var(--surface);
+	box-shadow: 0 0 0 2px var(--surface);
+	font-style: normal;
+	font-weight: 750;
+}
+.strip b {
+	display: block;
+	font-weight: 550;
+	color: var(--text);
+}
+.strip .now b {
+	font-weight: 800;
+}
+.strip [aria-pressed='true'] i {
+	box-shadow:
+		0 0 0 2px var(--surface),
+		0 0 0 5px var(--text);
+}
+.strip .open i,
+.strip .missed i {
+	filter: grayscale(0.85);
+	opacity: 0.75;
+}
+/* The menu, as in the app: on a wide screen every page, in groups. */
+.app-nav span {
+	cursor: pointer;
+}
+.app-nav img {
+	display: none;
+}
+@media (min-width: 900px) {
+	:root {
+		--side: 240px;
+	}
+	.app-nav {
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+		padding: 1.5rem 1rem;
+	}
+	.app-nav img {
+		display: block;
+		flex: none;
+		margin: 0 0 1.5rem 0.5rem;
+		border-radius: 9px;
+	}
+	.app-nav span {
+		flex: none;
+		padding: 0 0.75rem;
+		border-radius: 0.6rem;
+		font-size: 1rem;
+		font-weight: 650;
+	}
+	.app-nav [data-here] {
+		font-weight: 650;
+	}
+	.app-nav [data-here] svg {
+		stroke-width: 1.8;
+	}
+	.app-nav .gap {
+		margin-top: 1rem;
+	}
+	.app-nav .foot {
+		margin-top: auto;
+	}
+	.words h1 {
+		max-width: none;
+	}
+	.peak {
+		font-size: 1.1875rem;
+	}
+	.peak small {
+		font-size: 1rem;
+	}
+	.strip {
+		gap: 6px;
+	}
+	.strip button {
+		font-size: 0.9375rem;
+	}
+	.card {
+		gap: 1.75rem;
+	}
+}
+@media (max-height: 700px) and (max-width: 899px) {
+	.card {
+		gap: 0.7rem;
+		padding: 0.85rem 1rem;
+		bottom: 0.9rem;
+	}
+}
+/* It gets dark before the ride is done: the lights on the bike are on. */
+.late {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin-top: 0.15rem;
+}
+/* Nobody was there: the place without colour, and only the bike. */
+.absent .land,
+.absent .near {
+	filter: grayscale(0.82);
+}
+.says[hidden] {
+	display: none;
+}
+/* To another day: the land moves past, the rider stays and the wheels turn. */
+.pic {
+	touch-action: pan-y;
+}
+.pic.old .words,
+.pic.old .peaks,
+.pic.old .sign,
+.pic.old .says {
+	visibility: hidden;
+}
+.pic.ride {
+	background: none;
+}
+.pic.old .land,
+.pic.old .near {
+	animation: leave 0.72s cubic-bezier(0.35, 0.05, 0.2, 1) both;
+}
+.pic.old.stays .who {
+	animation: leave 0.72s cubic-bezier(0.35, 0.05, 0.2, 1) both;
+}
+/* The rider of the last picture keeps riding until the new pose takes over. */
+.pic.ride .before {
+	animation: swap 0.5s both;
+}
+.pic.ride .land,
+.pic.ride .near {
+	animation: come 0.72s cubic-bezier(0.35, 0.05, 0.2, 1) both;
+}
+.pic.ride .land {
+	mask: linear-gradient(calc(90deg * var(--way)), transparent, #000 16%);
+}
+.pic.ride .who:not(.before) {
+	animation: fade 0.16s 0.3s linear reverse both;
+}
+.pic.ride.stays .who:not(.before) {
+	animation: come 0.72s cubic-bezier(0.35, 0.05, 0.2, 1) both;
+}
+.pic.ride .peaks,
+.pic.ride .sign,
+.pic.ride .says {
+	animation: fade 0.3s 0.26s ease-out reverse both;
+}
+.pic.ride .words {
+	animation: fade 0.3s ease-out reverse both;
+}
+.pic.ride .roll,
+.pic.off .roll {
+	animation: roll 0.72s cubic-bezier(0.35, 0.05, 0.2, 1);
+}
+.pic.arrive .roll {
+	animation: roll 0.95s cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+.pic.arrive .who {
+	animation: arrive 0.95s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+}
+.pic.arrive .says,
+.pic.arrive .sign {
+	animation: fade 0.35s 0.6s ease-out reverse both;
+}
+.pic.off .who {
+	animation: off 0.54s cubic-bezier(0.6, 0, 0.9, 0.5) both;
+}
+.pic.off .says {
+	visibility: hidden;
+}
+@keyframes come {
+	from {
+		transform: translateX(calc(100% * var(--way)));
+	}
+}
+@keyframes leave {
+	to {
+		transform: translateX(calc(-70% * var(--way)));
+	}
+}
+@keyframes fade {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes swap {
+	0%,
+	90% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+@keyframes roll {
+	from {
+		rotate: calc(-1.6turn * var(--way, 1));
+	}
+}
+@keyframes arrive {
+	from {
+		transform: translateX(-75%);
+	}
+}
+@keyframes off {
+	to {
+		transform: translateX(110%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pic *,
+	.pic {
+		animation: none !important;
+	}
+}
+/* A check asks for care: said once, under the line of today. */
+.care {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin-top: 0.5rem;
+	padding: 0.35rem 0.7rem;
+	border-radius: 12px;
+	background: var(--paper);
+	font-weight: 600;
+}

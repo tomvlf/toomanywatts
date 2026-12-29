@@ -1,0 +1,480 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Your rider, in the whole app</title>
+		<meta
+			name="claude:search"
+			content="A clickable proposal for new illustrations in a cycling and running training app: the same illustrated rider and flat, colorful landscapes on every page. It puts the drawings of today next to the new ones for the home page, the coach, goals, the workout library, routes, the athlete page, the time machine, the empty pages and the public welcome page, and opens each page live in a phone or desktop frame."
+		/>
+		<style>
+			@font-face {
+				font-family: Figtree;
+				src: url(figtree.woff2) format('woff2');
+				font-weight: 300 900;
+			}
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #16151c);
+				--ink: light-dark(#1d1a2b, #f3f1f8);
+				--soft: light-dark(#5b566b, #b7b2c6);
+				--line: light-dark(#dedbe6, #35323f);
+				--stage: #ffd98f;
+				--on: #1d1a2b;
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					1.0625rem/1.5 Figtree,
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.08;
+				letter-spacing: -0.03em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2.125rem, 4.2vw, 3.25rem);
+				font-weight: 800;
+			}
+			h2 {
+				margin-bottom: 1.25rem;
+				font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+				font-weight: 800;
+			}
+			h3 {
+				font-size: 1.375rem;
+				font-weight: 750;
+			}
+			p {
+				max-width: 66ch;
+			}
+			ul {
+				list-style: none;
+			}
+			a {
+				color: inherit;
+				text-underline-offset: 0.18em;
+			}
+			button {
+				min-height: 44px;
+				border: 0;
+				background: none;
+				color: inherit;
+				font: inherit;
+				cursor: pointer;
+			}
+			:focus-visible {
+				outline: 3px solid currentColor;
+				outline-offset: 3px;
+			}
+			img {
+				display: block;
+				width: 100%;
+				height: auto;
+			}
+			.wrap {
+				width: min(100% - 2 * clamp(1rem, 4vw, 3.5rem), 84rem);
+				margin-inline: auto;
+			}
+			.top {
+				padding-block: 1.5rem clamp(1.5rem, 2.6vw, 2.25rem);
+			}
+			.top p {
+				margin-top: 0.6rem;
+				font-size: 1.1875rem;
+			}
+			/* The live prototype stays in view beside the drawings; a desktop gets the full width. */
+			.two {
+				padding-top: 1rem;
+				display: grid;
+				grid-template-columns: minmax(20rem, 27rem) 1fr;
+				align-items: start;
+				gap: clamp(1.75rem, 3.4vw, 3.25rem);
+			}
+			.two.desk {
+				grid-template-columns: 1fr;
+			}
+			.desk .side {
+				display: contents;
+			}
+			.desk .top {
+				order: -1;
+				padding-block: 1rem 0;
+			}
+			.try {
+				position: sticky;
+				top: 1rem;
+				display: grid;
+				gap: 0.75rem;
+				padding: 1rem;
+				border-radius: 28px;
+				background: var(--stage);
+				color: var(--on);
+				transition: background-color 0.3s;
+			}
+			.desk .try {
+				position: static;
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5rem;
+			}
+			.tools select {
+				flex: 1 1 100%;
+			}
+			.desk .tools select {
+				flex: 0 1 auto;
+			}
+			.tools button,
+			select {
+				min-height: 44px;
+				padding: 0 1rem;
+				border: 0;
+				border-radius: 99px;
+				background: #fff;
+				color: #1d1a2b;
+				font:
+					650 1rem/1.2 Figtree,
+					system-ui,
+					sans-serif;
+			}
+			select {
+				appearance: none;
+				padding-right: 2.75rem;
+				background: #fff
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%231d1a2b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l5 5 5-5'/%3E%3C/svg%3E")
+					no-repeat right 1.125rem center;
+				text-overflow: ellipsis;
+			}
+			.switch {
+				display: flex;
+				border-radius: 99px;
+				background: #fff;
+			}
+			.switch button {
+				border-radius: 99px;
+			}
+			.switch [aria-pressed='true'] {
+				background: #1d1a2b;
+				color: #fff;
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+			}
+			.frame {
+				position: absolute;
+				top: 0;
+				left: 50%;
+				transform-origin: 0 0;
+				border: 0;
+				/* The color of the edge, so that rounding never shows a light line between the two. */
+				background: #1d1a2b;
+				box-shadow: 0 0 0 10px #1d1a2b;
+			}
+			/* Two pairs in a row; a group of one takes half of it. */
+			#list {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+				gap: clamp(2.25rem, 4vw, 3.25rem) clamp(1rem, 2vw, 1.75rem);
+			}
+			.group:not(.single) {
+				grid-column: 1 / -1;
+			}
+			.group h2 {
+				margin-bottom: 1rem;
+				font-size: clamp(1.5rem, 2.4vw, 2rem);
+			}
+			.pairs {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+				gap: 1.75rem clamp(1rem, 2vw, 1.75rem);
+			}
+			.pick {
+				display: block;
+				width: 100%;
+				padding: 0;
+				text-align: left;
+				line-height: 1.35;
+			}
+			.pick img {
+				border-radius: 16px;
+			}
+			/* Current on the left, new on the right. */
+			.both {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 4px;
+				border-radius: 16px;
+			}
+			.both img:first-child {
+				border-radius: 16px 3px 3px 16px;
+			}
+			.both img:last-child {
+				border-radius: 3px 16px 16px 3px;
+			}
+			.pick b {
+				display: block;
+				margin-top: 0.6rem;
+				font-size: 1.0625rem;
+				font-weight: 750;
+				line-height: 1.2;
+				letter-spacing: -0.015em;
+			}
+			.pick b + span {
+				display: block;
+				margin-top: 0.15rem;
+				font-size: 0.9375rem;
+			}
+			.pick[aria-current='true'] :is(.both, .one) {
+				border-radius: 16px;
+				box-shadow:
+					0 0 0 3px var(--bg),
+					0 0 0 6px currentColor;
+			}
+			main section {
+				padding-top: clamp(3rem, 6vw, 5rem);
+			}
+			.tells {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+				gap: 1.6rem clamp(1rem, 1.8vw, 1.75rem);
+			}
+			.all {
+				display: grid;
+				grid-template-columns: repeat(8, 1fr);
+				gap: 1.75rem clamp(0.75rem, 1.4vw, 1.25rem);
+			}
+			.all b {
+				font-size: 1rem;
+				font-weight: 650;
+			}
+			.notes {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+				gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
+			}
+			.notes p {
+				margin-top: 0.5rem;
+			}
+			footer {
+				padding-block: 2.5rem 3.5rem;
+				color: var(--soft);
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.5rem;
+				padding: 0.3rem 0.35rem 0.3rem 0.5rem;
+			}
+			.over select {
+				flex: 0 1 auto;
+				border: 1px solid var(--line);
+			}
+			.over button {
+				padding: 0 0.85rem;
+				font-weight: 700;
+			}
+			.over :focus-visible {
+				outline-offset: -3px;
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (max-width: 1199px) {
+				.all {
+					grid-template-columns: repeat(4, 1fr);
+				}
+			}
+			/* On a phone the prototype opens over the page. */
+			@media (max-width: 899px) {
+				.two {
+					grid-template-columns: 1fr;
+				}
+				.try {
+					display: none;
+				}
+				.pick[aria-current='true'] :is(.both, .one) {
+					box-shadow: none;
+				}
+				/* The drawings of a wide screen cannot be tried here. */
+				.pairs li:has([data-screen]) {
+					display: none;
+				}
+				.all {
+					grid-template-columns: repeat(2, 1fr);
+				}
+				/* Only the drawing, so that the list stays short. */
+				.all img {
+					aspect-ratio: 390 / 500;
+					object-fit: cover;
+					object-position: top;
+				}
+				.all [data-id='slate'] img {
+					object-position: bottom;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.try {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main class="wrap">
+			<div class="two" id="two">
+				<div class="try" id="try">
+					<div class="tools">
+						<div class="switch" role="group" aria-label="Screen size">
+							<button type="button" data-size="phone" aria-pressed="true">Phone</button
+							><button type="button" data-size="desk" aria-pressed="false">Desktop</button>
+						</div>
+						<div class="switch" role="group" aria-label="Drawings">
+							<button type="button" data-when="current" aria-pressed="false">Current</button
+							><button type="button" data-when="new" aria-pressed="true">New</button>
+						</div>
+						<select data-page aria-label="Page"></select>
+					</div>
+					<div class="fit" id="fit">
+						<iframe class="frame" id="frame" title="Prototype"></iframe>
+					</div>
+				</div>
+				<div class="side">
+					<header class="top">
+						<h1>Your rider, in the whole app</h1>
+						<p>Every drawing: current on the left, new on the right. Tap one to try it.</p>
+					</header>
+					<div id="list"></div>
+				</div>
+			</div>
+			<section>
+				<h2>What Home tells you</h2>
+				<ul class="tells" id="tells"></ul>
+			</section>
+			<section>
+				<h2>Home in every situation</h2>
+				<ul class="all" id="all"></ul>
+			</section>
+			<section>
+				<h2>Good to know</h2>
+				<div class="notes">
+					<div>
+						<h3>The same numbers in the same place</h3>
+						<p>
+							The pages are copies of the app with sample data; only the new Home has another sample
+							workout. Hills, roads and bottles keep the size the app gives them. Links between the
+							redrawn pages work, most other buttons do not.
+						</p>
+					</div>
+					<div>
+						<h3>What moved a little</h3>
+						<p>
+							On two empty pages the words went from the middle to the top. On Athlete the figure
+							stands a little more to the right. The slider in the Library and the play button in
+							Train became smaller. On a phone the welcome page is a little longer.
+						</p>
+					</div>
+					<div>
+						<h3>Left as it is</h3>
+						<p>
+							The screen while you ride, because it has to stay light and quiet. And the pages
+							without drawings: Calendar, Climbs, your activities, the heatmap itself, Chat and
+							Settings.
+						</p>
+					</div>
+					<div>
+						<h3>Heavier than today</h3>
+						<p>
+							With the processor slowed six times, a page needs up to 0.15 seconds more to open, and
+							the nine goals together almost 0.4. The app can draw most of it beforehand, so that a
+							phone only has to show it.
+						</p>
+					</div>
+					<div>
+						<h3>Not drawn yet</h3>
+						<p>
+							The plan and the opened card of the eight other goals, a runner in the Library, and
+							sports other than riding and running. On Home, sunset is fixed at 16:42.
+						</p>
+					</div>
+					<div>
+						<h3>Not tried by people</h3>
+						<p>
+							A script checked the pages on a phone and a desktop size in a test browser. Nobody has
+							used them on a real phone yet.
+						</p>
+					</div>
+				</div>
+			</section>
+		</main>
+		<footer class="wrap">
+			<p>
+				Looked at for the drawings: flat
+				<a href="https://dribbble.com/search/cyclist-illustration">cyclists</a>,
+				<a href="https://dribbble.com/search/road-cyclist-vector">road bikes</a>,
+				<a href="https://dribbble.com/search/runner-illustration">runners</a>,
+				<a href="https://dribbble.com/search/hammock-illustration">hammocks</a> and
+				<a href="https://dribbble.com/search/flat-landscape-hills-illustration">hills</a> on
+				Dribbble. Everything here is drawn new.
+			</p>
+		</footer>
+		<dialog class="over" id="over" aria-label="Prototype">
+			<div>
+				<select data-page aria-label="Page"></select>
+				<button type="button" id="over-when">Current</button>
+				<button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script src="rider-page.js"></script>
+	</body>
+</html>

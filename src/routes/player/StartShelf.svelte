@@ -2,21 +2,24 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { SPORTS } from '$lib/shared-kernel/sports';
+	import type { TrainWorld } from '$lib/ui/art/train.js';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
 	import type { RideDisc } from '$lib/contexts/riding/ui/record/ride-pieces';
 	import type { ShelfRecord } from './shelf';
+	import ShelfDisc from './ShelfDisc.svelte';
 
 	/**
 	 * The start shelf: "Up next" with the Ride/Run radios, the records on offer — each a disc at
-	 * rest with a play button in its label, its name and one line — and the button that opens the
-	 * sensors and options sheet, naming what is connected. Phones show one record and swipe;
-	 * from 900 px, or on a phone on its side, they stand side by side; more than three scroll
+	 * rest on its turntable, with a play button in its label, its name and one line — and the button
+	 * that opens the sensors and options sheet, naming what is connected. Phones show one record and
+	 * swipe; from 900 px, or on a phone on its side, they stand side by side; more than three scroll
 	 * sideways with the next one peeking in, and the arrow keys move between the play buttons.
 	 * While a start is busy every play button is disabled. The sizes are the prototype's
 	 * (docs/prototypes/ride/p07-record.js, px / 16). The root is the size container, so what
 	 * the queries change sits on `.stage` inside it: an element cannot query itself.
 	 * The root also carries the `record` class, so base.css lets it fill the bleed cell.
+	 * Each record's picture is ShelfDisc: the turntable and the arm are TRAIN of src/lib/ui/art.
 	 */
 	let {
 		records,
@@ -51,6 +54,13 @@
 
 	/** The row of records on the page. */
 	let shelf = $state<HTMLDivElement | null>(null);
+	/** The width of the whole shelf; the wide layout starts at 900 px, as in the CSS. */
+	let rootW = $state(0);
+	/** How far the play buttons are scaled down to the drawn ones. */
+	const scale = $derived(rootW >= 900 ? 0.66 : 0.8);
+	/** What the label of a record shows, from what its play button starts. */
+	const worldOf = (kind: ShelfRecord['kind']): TrainWorld =>
+		kind === 'workout' || kind === 'course' ? 'hills' : kind === 'free' ? 'room' : 'outside';
 	/** A new first record is what is up next: show it, wherever the shelf was scrolled. */
 	const first = $derived(records[0]?.id);
 	$effect(() => {
@@ -76,7 +86,7 @@
 	}
 </script>
 
-<div class="record start">
+<div class="record start" bind:clientWidth={rootW}>
 	<div class="stage">
 		<div class="above">{@render above?.()}</div>
 		<div class="head">
@@ -101,28 +111,16 @@
 		<div class="shelf" class:many={records.length > 3} role="list" bind:this={shelf}>
 			{#each records as record (record.id)}
 				<div class="album" role="listitem">
-					<div class="art">
-						<RecordDisc
-							disc={record.disc ?? EMPTY}
-							road={record.road ?? false}
-							ring={false}
-							reading={null}
-							label={{ value: '', sub: '' }}
-							history={[]}
-							count={0}
-							flush
-						/>
-						<button
-							type="button"
-							class="hit"
-							aria-label={`Start ${record.name}`}
-							disabled={busy || !!record.reason}
-							onclick={() => onplay(record)}
-							onkeydown={move}
-						>
-							<Icon name="play" size={48} />
-						</button>
-					</div>
+					<ShelfDisc
+						disc={record.disc}
+						road={record.road ?? false}
+						world={worldOf(record.kind)}
+						name={record.name}
+						{scale}
+						disabled={busy || !!record.reason}
+						onplay={() => onplay(record)}
+						onkeydown={move}
+					/>
 					<p class="meta">
 						<b title={record.name}>{record.name}</b>
 						<span>{record.line}</span>
@@ -282,35 +280,6 @@
 		position: relative;
 		min-height: 0;
 	}
-	.hit {
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		translate: -50% -50%;
-		/* Large text must not let the button cover the name below the disc. */
-		width: min(6.5rem, max(104px, 20cqh));
-		aspect-ratio: 1;
-		margin-top: 0.375rem;
-		padding: 0;
-		display: grid;
-		place-items: center;
-		border: 0;
-		border-radius: 50%;
-		background: var(--color-record-ink);
-		color: var(--color-record-bg);
-		cursor: pointer;
-	}
-	.hit:active:not(:disabled) {
-		background: color-mix(in srgb, var(--color-record-ink) 55%, var(--color-record-muted));
-	}
-	.hit:disabled {
-		opacity: 0.45;
-		cursor: default;
-	}
-	.hit:focus-visible {
-		outline: 3px solid var(--color-record-mark);
-		outline-offset: 3px;
-	}
 	.meta {
 		margin: 0;
 		max-width: none;
@@ -414,9 +383,6 @@
 		.meta span {
 			font-size: 1.375rem;
 		}
-		.hit {
-			width: 8.25rem;
-		}
 	}
 	/* The prototype has no heading here: the discs get the height, Ride and Run stand in the corner. */
 	@container start (min-width: 900px) and (min-height: 600px) {
@@ -472,14 +438,6 @@
 		.meta span {
 			margin: 0;
 			font-size: 1rem;
-		}
-		.hit {
-			width: 3.75rem;
-			height: 3.75rem;
-		}
-		.hit :global(svg) {
-			width: 2rem;
-			height: 2rem;
 		}
 		.setup {
 			min-height: 3rem;

@@ -46,9 +46,18 @@ cd android && gradle assembleRelease
 ```
 
 Bump `versionCode` / `versionName` in `android/app/build.gradle` (`defaultConfig`) per release
-(today: `1` / `1.0`). The Android CI workflow (`.github/workflows/android.yml`) pins the
+(today: `2` / `1.1`). The Android CI workflow (`.github/workflows/android.yml`) pins the
 toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;android-37.2` +
 `build-tools;37.0.0` — use the same versions for release builds.
+
+**Why the APK holds plain `.json` instead of `.json.gz`:** AGP's `mergeAssets` packs the
+`.json.gz` files from `android/app/src/main/assets/public/` decompressed, under the `.json`
+name (verified with AGP 9.4.1: the merged assets and the APK contain `workouts/index.json`
+and `climbs/*.json`, never the `.gz`). The web gateways therefore fetch each
+`*.json.gz` file first and, on HTTP 404, retry the same path with the `.json` name
+(`workout-library.http.ts`, `named-climb-catalog.http.ts`, `climb-atlas.http.ts`); every
+reader already accepts plain JSON as well as gzip. The browser target keeps using the
+`.json.gz` files from the service-worker precache unchanged.
 
 ## Play Store (owner account)
 
@@ -76,9 +85,11 @@ toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;andro
 
 ## F-Droid
 
-- Metadata draft: [fdroid/app.toomanywatts.tmw.yml](fdroid/app.toomanywatts.tmw.yml). Copy it
-  into `fdroiddata` (`metadata/app.toomanywatts.tmw.yml`) and fill the release-time fields
-  marked TODO (version, sizes, hashes, icon) when submitting the merge request.
+- Metadata (final): [fdroid/app.toomanywatts.tmw.yml](fdroid/app.toomanywatts.tmw.yml) —
+  versionName 1.0 / versionCode 1 pinned to a main commit, `subdir: android` for the Gradle
+  project. Copy it to `fdroiddata/metadata/app.toomanywatts.tmw.yml` and add the icon as
+  `fdroiddata/icons/app.toomanywatts.tmw.png` (from `static/icons/512.png`). No sizes or
+  hashes go in metadata — F-Droid computes them at build time.
 - Reproducible build inputs: Node 24 (`package.json` engines), `npm ci` with the committed
   lockfile, JDK 21, Android SDK `platforms;android-37.2` + `build-tools;37.0.0`, Gradle 9.8.2,
   AGP as pinned in `android/build.gradle`.
@@ -88,12 +99,14 @@ toolchain: Node 24, JDK 21 (temurin), Gradle 9.8.2, Android SDK `platforms;andro
   proven to fail offline with `ENOTCACHED` against `registry.npmjs.org`, which F-Droid build
   servers do not allow) and the native library itself (`capacitor.settings.gradle` points
   `:capacitor-android` at `node_modules/@capacitor/android`).
-- **Required before submission:** make the Gradle build npm-free — commit the built web
-  assets and vendor the Capacitor Android library (or an equivalent committed copy), so
-  `gradle assembleRelease` runs with no `npm ci`. Committing the prebuilt assets includes
-  binary files (icons, fonts); that commit needs a git client with push access (the agent
-  environment can only push text). After that, re-run the offline build from a clean
-  checkout to confirm, then submit the fdroiddata merge request with the metadata draft.
+- **Implemented and verified 2026-12-28:** the web assets, launcher icons and Capacitor
+  config under `android/app/src/main/assets/` are committed, the Capacitor Android library
+  is vendored under `android/vendor/capacitor-android` (see its README), and
+  `android/settings.gradle` uses the vendored module. A clean clone **without node_modules**
+  then builds with `gradle --offline assembleRelease` — no npm registry needed. The remaining
+  step is the owner pushing that commit (branch `vibe/fdroid-offline-build`; it contains
+  binary assets, and the agent environment can only push text). CI re-verifies the normal
+  build on the PR; afterwards, submit the fdroiddata merge request with the metadata draft.
 - Dependency audit below must stay clean; re-run it before every submission.
 
 ## Dependency audit (2026-12-28)
@@ -128,6 +141,7 @@ push notifications. Test-only dependencies (JUnit, Espresso) are not packaged. R
 - [ ] owner: create the signing keys and store accounts; fill in the key storage locations
 - [ ] owner: host the privacy policy and fill the contact email in the drafts
 - [ ] owner: run the manual device protocols (plan §2.5 screen-off, §3.4 BLE) and record results
-- [ ] owner: push the prebuilt web assets and the vendored Capacitor Android library (binary
-  files need a git client with push access), then agent re-verifies the offline F-Droid build
+- [ ] owner: submit the fdroiddata merge request with the final metadata
+  (`docs/fdroid/app.toomanywatts.tmw.yml`) and the icon (`fdroiddata/icons/app.toomanywatts.tmw.png`);
+  needs a GitLab account for fdroiddata
 - [ ] agent: dispatch `.github/workflows/release-android.yml` once the TMW_* secrets exist

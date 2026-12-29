@@ -292,7 +292,7 @@ async function walk(browser, file, view) {
 			} else if (n === 6) await tap('[data-go="Calendar"]');
 			else if (n === 9) await tap('[data-go="Calendar"]');
 			else if (n === 1 && view === 'small') await tap('[data-day="1"]');
-			else await tap(n === 10 ? '.last' : '[data-last]');
+			else await tap(n === 10 ? '.last' : n === 16 ? '.strip [data-see="1"]' : '[data-last]');
 			if (![6, 9].includes(n)) await must('25.4 km');
 		}
 	};
@@ -311,9 +311,31 @@ async function walk(browser, file, view) {
 		await look(name);
 	}
 	const more = ['warn', 'missed', 'held', 'goal', 'bare'];
-	for (const state of ['done', 'rest', 'new', ...(n === 10 ? more : [])]) {
+	for (const state of ['done', 'rest', 'new', ...([10, 16].includes(n) ? more : [])]) {
 		await open(`?state=${state}`);
 		await look(`state-${state}`);
+	}
+	// Every kind of day, every day of the week and the evening.
+	if (n === 16) {
+		for (const query of [
+			'as=medium',
+			'as=easy',
+			'as=long',
+			'as=run',
+			'as=hard&hour=19',
+			'as=easy&hour=20',
+			'as=run&hour=20',
+			'who=woman',
+			'scheme=slate'
+		]) {
+			await open(`?${query}`);
+			await look(query.replace(/\W/g, '-'));
+		}
+		await open('?state=missed');
+		for (const day of [0, 1, 2, 5, 6]) {
+			await tap(`.strip [data-see="${day}"]`);
+			await look(`day-${day}`);
+		}
 	}
 	if (n === 10) {
 		await open('?state=missed');

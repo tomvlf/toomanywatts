@@ -3,13 +3,14 @@
 	import { on } from 'svelte/events';
 	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
-	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
+	import { measureRoad, roadFrame, roadRests, spot, weekUnder, goalPlace } from './road';
+	import { stoneStop } from './stones';
 	import { hours } from '$lib/shared-kernel/format';
-	import { WORLDS, finishShapes } from '../posters/worlds';
-	import { paint } from '$lib/ui/poster/shapes';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { ROAD } from '$lib/ui/art/road.js';
+	import { landOf } from '../posters/land';
+	import RoadLand from './RoadLand.svelte';
 	import CoachIcon from './CoachIcon.svelte';
-	import SportGlyph from '../SportGlyph.svelte';
 	import type { PosterId } from '../posters/poster';
 
 	/**
@@ -26,6 +27,7 @@
 		weeks,
 		currentWeek,
 		sport = 'ride',
+		who = 'man',
 		rideToken = '',
 		cardHeight = 0,
 		wide = false,
@@ -60,6 +62,8 @@
 		currentWeek: number | null;
 		/** The plan's first sport: the rider and the stop under the bike show it. */
 		sport?: string;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: 'man' | 'woman';
 		/** Height of today's card: on narrow it sets the road's floor (plan section 13). */
 		cardHeight?: number;
 		/** The page shows the panel beside the road (its own width, not the window's or the road's). */
@@ -330,10 +334,24 @@
 		});
 	});
 
-	/** The landscape of the goal. */
-	const world = $derived(WORLDS[art]);
-	/** The color of the road. */
-	const paintRoad = $derived(paint(world.road));
+	/** The land of this season: drawn once for each size, after that only moved. */
+	const land = $derived.by(() => {
+		if (!size) return null;
+		const sized = size;
+		return ROAD.land({
+			size: sized,
+			spot: (place, bike) => spot(sized, place, bike),
+			goal,
+			weeks: season.minutes,
+			current: season.current,
+			now,
+			started: season.started,
+			wide,
+			look: landOf(art)
+		});
+	});
+	/** You, seen from behind. */
+	const rider = $derived(ROAD.rider(who, sport === 'run'));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a scroll area must take focus, so the arrow keys can move the road) -->
@@ -352,58 +370,20 @@
 >
 	<div id="track">
 		<div class="stage" bind:this={stage}>
-			<svg id="far" aria-hidden="true">
-				{#if size}
-					<g transform="translate(-40 0)">
-						<Shapes shapes={world.back(size.view)} />
-					</g>
-				{/if}
-			</svg>
-			<svg id="land" aria-hidden="true">
-				{#if frame}
-					{#each frame.ridges as ridge, i (i)}
-						<path d={ridge.d} fill={ridge.fill} />
-					{/each}
-					{#if frame.ridden}
-						<path
-							d={frame.ridden}
-							fill={paintRoad}
-							stroke={paintRoad}
-							stroke-width="2"
-							stroke-linejoin="round"
-						/>
-					{/if}
-					{#if frame.dots}
-						<path d={frame.dots} fill={paintRoad} />
-					{/if}
-					{#each frame.beads as bead (bead.index)}
-						<circle
-							cx={bead.x}
-							cy={bead.y}
-							r={bead.r}
-							fill={bead.index < (currentWeek ?? 0) ? 'var(--paper)' : 'var(--g3)'}
-							stroke="var(--paper)"
-							stroke-width={bead.ring}
-						/>
-					{/each}
-					<g
-						transform="translate({frame.flag.x} {frame.flag.y - frame.flag.lift}) scale({frame.flag
-							.scale}) translate({-frame.flag.x} {-frame.flag.y})"
-					>
-						<Shapes shapes={finishShapes(world, frame.flag.x, frame.flag.y)} />
-					</g>
-				{/if}
-			</svg>
+			{#key land}
+				{#if land}<RoadLand {land} {at} />{/if}
+			{/key}
 			<div id="stops">
 				{#if frame}
 					{#each frame.stops as stop (stop.index)}
+						{@const place = size ? stoneStop(stop, size, season, at, wide) : stop}
 						<button
 							class="stop"
-							class:left={stop.left}
+							class:left={place.left}
 							class:done={stop.index < (currentWeek ?? 0)}
 							class:here={stop.here}
-							style:transform="translate({stop.x}px, {stop.y}px)"
-							style:--size="{stop.size}px"
+							style:transform="translate({place.x}px, {place.y}px)"
+							style:--size="{place.size}px"
 							style:--s={stop.scale}
 							style:z-index={stop.here ? 1 : 0}
 							aria-current={stop.here ? 'true' : undefined}
@@ -451,12 +431,13 @@
 			{#if frame}
 				<span
 					class="rider"
+					class:wide
 					id="rider"
 					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm
 						? 0
-						: frame.rider.turn}deg)"
+						: frame.rider.turn / 2}deg)"
 				>
-					<SportGlyph {sport} size={34} />
+					<Drawing art={rider} box={[-60, -176, 120, 184]} />
 				</span>
 			{/if}
 			<header class="head" bind:clientHeight={headHeight}>
@@ -511,14 +492,6 @@
 		background: var(--sky, var(--color-surface));
 		user-select: none;
 	}
-	.stage > svg {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 100%;
-		height: 100%;
-		overflow: visible;
-	}
 	.head {
 		position: absolute;
 		z-index: 3;
@@ -569,16 +542,10 @@
 		flex: none;
 		width: var(--size, 40px);
 		height: var(--size, 40px);
-		border-radius: 50%;
-		background: var(--g3, var(--color-surface-sunken));
-		box-shadow: 0 0 0 calc(4px * var(--s, 1)) var(--paper, var(--color-surface));
+		color: var(--poster-ink);
 		font-size: max(13px, calc(1.0625rem * var(--s, 1)));
 		font-style: normal;
-		font-weight: 700;
-	}
-	.stop.done i {
-		background: var(--paper, var(--color-surface));
-		color: var(--ink, var(--color-text));
+		font-weight: 800;
 	}
 	.stop span {
 		display: grid;
@@ -597,24 +564,27 @@
 		font-size: 1.25rem;
 		line-height: 1.1;
 	}
+	/* The wheels stand on the road: the drawing is 184 high, of which 8 are below the ground. */
 	.rider {
+		--tall: 103px;
 		position: absolute;
 		z-index: 2;
 		left: 0;
 		top: 0;
-		display: grid;
-		place-items: center;
-		width: 60px;
-		height: 60px;
-		margin: -30px 0 0 -30px;
-		border-radius: 50%;
-		background: var(--paper, var(--color-surface));
-		box-shadow:
-			0 0 0 5px var(--g3, var(--color-surface-sunken)),
-			0 0 0 9px var(--paper, var(--color-surface));
-		color: var(--ink, var(--color-text));
+		width: calc(var(--tall) * 0.652);
+		height: var(--tall);
+		margin: calc(var(--tall) * -0.9565) 0 0 calc(var(--tall) * -0.326);
+		transform-origin: 50% 95.65%;
 		pointer-events: none;
 		will-change: transform;
+	}
+	.rider.wide {
+		--tall: 134px;
+	}
+	.rider :global(svg) {
+		width: 100%;
+		height: 100%;
+		overflow: visible;
 	}
 	.round {
 		flex: none;

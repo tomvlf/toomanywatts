@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>From the saddle</title>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="app.css" />
+		<link rel="stylesheet" href="second.css" />
+		<style>
+			/* What you see when you sit on the bike: today painted on the road, the facts on the computer. */
+			:root {
+				--ink: #10201d;
+			}
+			.pic {
+				background: #4b5059;
+			}
+			.unit {
+				position: absolute;
+				display: grid;
+				width: 11.75rem;
+				padding: 0.6rem;
+				border-radius: 20px;
+				background: #14181f;
+				box-shadow:
+					inset 0 0 0 1.5px #3b424d,
+					10px 14px 0 rgb(10 14 20 / 0.34);
+				translate: -50% 0;
+			}
+			.unit > * {
+				background: #dfe9d8;
+				color: var(--ink);
+			}
+			.unit > :first-child {
+				border-radius: 11px 11px 0 0;
+			}
+			.unit > :last-child {
+				border-radius: 0 0 11px 11px;
+			}
+			.unit .big {
+				display: grid;
+				gap: 0.15rem;
+				padding: 0.5rem 0.65rem 0.55rem;
+			}
+			.big b {
+				font-size: 2.25rem;
+				font-weight: 780;
+				line-height: 1;
+				letter-spacing: -0.045em;
+			}
+			.big .long {
+				font-size: 1.75rem;
+				line-height: 2.25rem;
+			}
+			.big span {
+				font-size: 0.9375rem;
+				font-weight: 550;
+			}
+			.big .bars {
+				margin-top: 0.3rem;
+			}
+			.small .bars {
+				display: none;
+			}
+			.unit .row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.5rem;
+				padding: 0 0.65rem;
+				border-top: 1.5px solid #14181f;
+				font-size: 0.9375rem;
+				white-space: nowrap;
+			}
+			.row b {
+				font-weight: 750;
+				letter-spacing: -0.02em;
+			}
+			@media (min-width: 900px) {
+				.unit {
+					width: 17.5rem;
+					padding: 0.85rem;
+					border-radius: 28px;
+				}
+				.unit > :first-child {
+					border-radius: 16px 16px 0 0;
+				}
+				.unit > :last-child {
+					border-radius: 0 0 16px 16px;
+				}
+				.unit .big {
+					padding: 0.9rem 1rem;
+				}
+				.big b {
+					font-size: 3.5rem;
+				}
+				.big .long {
+					font-size: 2.75rem;
+					line-height: 3.5rem;
+				}
+				.big span {
+					font-size: 1.125rem;
+				}
+				.unit .row {
+					min-height: 58px;
+					padding: 0 1rem;
+					font-size: 1.125rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main"></main>
+		<script src="core.js"></script>
+		<script src="second.js"></script>
+		<script src="drawings.js"></script>
+		<script src="saddle.js"></script>
+	</body>
+</html>

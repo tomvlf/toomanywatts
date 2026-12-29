@@ -1,0 +1,10 @@
+# Gitleaks configuration for CI secret scanning (see .github/workflows/ci.yml).
+# The CI lint job runs `gitleaks detect --config .gitleaks.toml`.
+[allowlist]
+description = "Known false positives, not credentials"
+paths = [
+  # Capacitor's own public SDK verification token, shipped unchanged in the public
+  # @capacitor/android npm package and vendored here unmodified. It identifies the
+  # SDK to Capacitor's servers; it is not a user or project credential.
+  '''android/vendor/capacitor-android/.*/verification\.properties''',
+]

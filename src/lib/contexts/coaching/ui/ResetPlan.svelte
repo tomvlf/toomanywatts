@@ -30,7 +30,7 @@
 	<p id="reset-plan-warning">
 		Deletes every saved coaching plan and its history from this device. Activities, thresholds and
 		settings stay. If this plan was synced to Intervals.icu, its calendar events are deleted there
-		on the next sync too.
+		right away — offline or mid-ride, on the next sync.
 	</p>
 	<form onsubmit={submit}>
 		<label>

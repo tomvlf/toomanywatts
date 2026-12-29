@@ -35,6 +35,7 @@
 		"land": "node scripts/one-at-a-time.mjs --lock=land node scripts/land.mjs",
 		"route": "node scripts/agent-route.mjs",
 		"licenses": "node scripts/build-licenses.mjs",
+		"welcome-land": "node scripts/welcome-land.mjs",
 		"climbs:import": "node scripts/import-cycletrip.mjs",
 		"climbs:index": "node scripts/build-climb-catalog.mjs",
 		"workouts:index": "node scripts/build-workout-index.mjs",

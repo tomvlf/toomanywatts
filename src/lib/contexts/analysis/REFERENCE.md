@@ -479,7 +479,9 @@ section for the feature you are changing.
   `hrSuggestion`: heart rate at FTP or at threshold pace when it can be read, otherwise
   the best-20 estimate, compared with the saved threshold HR as higher, lower or similar
   (within 2%), never as stronger or weaker. "Use" only fills the form's heart rate field,
-  keeping that date's other values; nothing is saved until the athlete saves. Coach links
+  keeping that date's other values; nothing is saved until the athlete saves. The mark on a
+  label saves the suggestion in one tap instead: the same dated entry Use and Save would
+  save through EditThreshold, announced for rescoring. Coach links
   to Athlete for each planned sport whose FTP, pace or heart rate estimate differs from
   the saved value by more than 2%.
 - Your body (`/athlete`) reads the day's all-sports form (`readCombinedForm`) for its words,
@@ -487,7 +489,8 @@ section for the feature you are changing.
   null under 7; the second highest peak up to 220, simulated activities excluded; both hidden
   when they contradict) and the figure choice (`BodyChoiceStore`, localStorage
   `tmw.athlete.body`, `woman` or `man`, outside backups, cleared by the local erase). Its three
-  labels open the threshold sheet; its zones table is `readCurrentZones`.
+  labels open the threshold sheet, and a label's mark accepts the shown suggestion in one
+  tap; its zones table is `readCurrentZones`.
 - Morning readings (`RecordMorningReadings`, store `analysis.morning`, migration
   analysis-014, v29): one reading per local day from a connected service (Intervals.icu),
   with resting HR (30-120), HRV as rMSSD ms (5-300), sleep seconds (0-86 400) and the

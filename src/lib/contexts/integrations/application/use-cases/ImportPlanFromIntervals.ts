@@ -121,12 +121,16 @@ export const ImportPlanFromIntervals =
 		if (!imported.ok) return imported;
 		// Mark the imported revision as already on the remote calendar: the remote events carry the
 		// same plan and session IDs, so the next background sync must not push until the local plan
-		// changes — a fresh instance must never rewrite or wipe the copy it just imported.
+		// changes — a fresh instance must never rewrite or wipe the copy it just imported. The
+		// marker also records the listed day range, so a later reset cleanup still finds every
+		// event this import could see, however old the manifest is.
 		const marked = deps.planSync.write({
 			athleteId: connection.athleteId,
 			planId: imported.value.planId,
 			revision: imported.value.revision,
-			syncedAt: now
+			syncedAt: now,
+			oldestDay: oldest,
+			newestDay: newest
 		});
 		if (!marked.ok)
 			skipped.push(

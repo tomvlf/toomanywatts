@@ -111,12 +111,17 @@ const SAMPLES = 120;
 const times = ({ from, to }: PowerScale) =>
 	Array.from({ length: SAMPLES + 1 }, (_, i) => from * (to / from) ** (i / SAMPLES));
 
+/** The points of one line, only where the curve knows an output. */
+export function linePoints(curve: HoldCurve, scale: PowerScale): [number, number][] {
+	return times(scale).flatMap((seconds) => {
+		const output = outputFor(curve, seconds);
+		return output === null ? [] : [[scale.x(seconds), scale.y(output)] as [number, number]];
+	});
+}
+
 /** One line, drawn only where the curve knows an output; empty when it knows none. */
 export function linePath(curve: HoldCurve, scale: PowerScale): string {
-	const points = times(scale).flatMap((seconds) => {
-		const output = outputFor(curve, seconds);
-		return output === null ? [] : [`${n(scale.x(seconds))} ${n(scale.y(output))}`];
-	});
+	const points = linePoints(curve, scale).map(([x, y]) => `${n(x)} ${n(y)}`);
 	return points.length ? `M${points.join('L')}` : '';
 }
 

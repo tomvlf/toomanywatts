@@ -1,3 +1,9 @@
 include ':app'
 
-apply from: 'capacitor.settings.gradle'
+// Vendored Capacitor Android library (MIT, @capacitor/android 9.2.1): the F-Droid build
+// server has no npm registry access, so the native dependency must come from the
+// repository instead of node_modules. `npx cap sync` still generates
+// capacitor.settings.gradle, but it is intentionally not applied here.
+// See android/vendor/capacitor-android/README.md for provenance and update steps.
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('vendor/capacitor-android/capacitor')

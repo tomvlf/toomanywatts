@@ -1,0 +1,9 @@
+{
+	"appId": "app.toomanywatts.tmw",
+	"appName": "Too Many Watts",
+	"webDir": "build",
+	"backgroundColor": "#f4f7fa",
+	"server": {
+		"androidScheme": "https"
+	}
+}

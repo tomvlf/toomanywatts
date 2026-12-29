@@ -3,14 +3,11 @@ import { test, expect } from '@playwright/test';
 test('browse and reopen a saved workout on mobile', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
 	await page.goto('/');
-	// The first visit offers the Library's efforts; one opens the Library on that effort.
-	await page
-		.getByRole('region', { name: 'Workouts' })
-		.getByRole('button', { name: 'Hard' })
-		.click();
+	// The first visit offers the Library; its button opens the Library on an effort.
+	await page.getByRole('button', { name: 'Pick one', exact: true }).click();
 	await expect(page).toHaveURL(/\/library$/);
 	await expect(
-		page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Hard' })
+		page.getByRole('group', { name: 'How hard' }).getByRole('button', { name: 'Medium' })
 	).toHaveAttribute('aria-pressed', 'true');
 	const workout = page.getByRole('region', { name: 'Workouts' }).getByRole('link').first();
 	const name = await workout.locator('b').innerText();

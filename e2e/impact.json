@@ -64,6 +64,18 @@
 		"src/lib/formats/backup": ["persistence"],
 		"src/lib/activity": ["riding", "ride-record", "outdoor"],
 		"src/lib/planned-workout": ["home", "calendar"],
-		"src/lib/ride-": ["riding", "ride-record", "outdoor"]
+		"src/lib/ride-": ["riding", "ride-record", "outdoor"],
+		"src/lib/ui/art/": [
+			"home",
+			"workouts",
+			"coaching",
+			"time-machine",
+			"analysis",
+			"routes",
+			"start-shelf",
+			"activities",
+			"heatmap",
+			"app-shell"
+		]
 	}
 }

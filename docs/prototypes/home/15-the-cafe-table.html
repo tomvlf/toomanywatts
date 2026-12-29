@@ -1,0 +1,318 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>The café table</title>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="app.css" />
+		<link rel="stylesheet" href="second.css" />
+		<style>
+			/* What lies on the table before a ride: the paper, a coffee, the week's stamp card, a ticket. */
+			:root {
+				--ink: #35172b;
+				--print: #d43d5c;
+				--pink: #f9c3c6;
+			}
+			.pic {
+				background: #1f6a53;
+			}
+			/* Everything lies flat and throws the same short shadow. */
+			.pic > :not(svg) {
+				position: absolute;
+				box-shadow: 5px 7px 0 rgb(8 40 30 / 0.32);
+			}
+			.pic button {
+				transition: translate 0.15s;
+			}
+			.pic button:active {
+				translate: 1px 2px;
+			}
+			.paper {
+				top: 1rem;
+				left: 0.85rem;
+				display: flex;
+				flex-direction: column;
+				width: min(20.75rem, calc(100% - 3.4rem));
+				padding: 0.75rem 1rem 0.9rem;
+				background:
+					linear-gradient(90deg, #f3b2b8 0 1px, transparent 1px) 50% 0 / 100% 100%,
+					var(--pink);
+				rotate: -1.6deg;
+			}
+			.mast {
+				font-size: 1.1875rem;
+				font-weight: 900;
+				letter-spacing: -0.03em;
+				line-height: 1;
+				text-align: center;
+				text-transform: uppercase;
+			}
+			.date {
+				margin-top: 0.45rem;
+				padding-block: 0.15rem;
+				border-block: 1.5px solid var(--ink);
+				font-size: 0.875rem;
+				font-weight: 600;
+				text-align: center;
+			}
+			.paper h1 {
+				margin-top: 0.6rem;
+				font-size: 3.25rem;
+				font-weight: 850;
+			}
+			.paper .sub {
+				margin-top: 0.25rem;
+			}
+			.photo {
+				flex: 1;
+				width: 100%;
+				min-height: 0;
+				margin-top: 0.9rem;
+				overflow: visible;
+			}
+			.columns {
+				flex: none;
+				height: 34px;
+				margin-top: 0.7rem;
+				background: repeating-linear-gradient(var(--ink) 0 3px, transparent 3px 8px);
+				opacity: 0.32;
+				-webkit-mask: linear-gradient(90deg, #000 0 47%, transparent 47% 53%, #000 53%);
+				mask: linear-gradient(90deg, #000 0 47%, transparent 47% 53%, #000 53%);
+			}
+			/* The coffee, with your form on the biscuit. */
+			.pic > .coffee {
+				right: -2.9rem;
+				width: 11.5rem;
+				height: 11.5rem;
+				border-radius: 50%;
+				color: #fff;
+				font-weight: 750;
+			}
+			.coffee svg {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				overflow: visible;
+			}
+			.coffee span {
+				position: absolute;
+				left: 0;
+				bottom: 0.1rem;
+				padding: 0.5rem 1.05rem;
+				background: #d8352a;
+				white-space: nowrap;
+				rotate: -7deg;
+				box-shadow: 3px 4px 0 rgb(8 40 30 / 0.3);
+				/* A wrapper with crimped ends. */
+				clip-path: none;
+			}
+			.coffee span::before,
+			.coffee span::after {
+				content: '';
+				position: absolute;
+				top: 0;
+				bottom: 0;
+				width: 8px;
+				background:
+					conic-gradient(from 45deg at 0 50%, #0000 25%, #b3261d 0) 0 0 / 5px 6px repeat-y,
+					#b3261d;
+			}
+			.coffee span::before {
+				left: 0;
+			}
+			.coffee span::after {
+				right: 0;
+			}
+			/* The last ride, as a photo. */
+			.photo-last {
+				left: 0.75rem;
+				display: grid;
+				width: 6.4rem;
+				padding: 0.4rem 0.4rem 0.3rem;
+				background: #fff;
+				color: var(--ink);
+				font-size: 0.9375rem;
+				font-weight: 750;
+				text-align: center;
+				rotate: -5deg;
+			}
+			.photo-last i {
+				display: block;
+				height: 4.3rem;
+				margin-bottom: 0.2rem;
+				overflow: hidden;
+			}
+			.photo-last svg {
+				width: 100%;
+				height: 100%;
+				overflow: visible;
+			}
+			/* The goal, as a ticket. */
+			.ticket {
+				left: 7.7rem;
+				display: grid;
+				align-content: center;
+				gap: 0.1rem;
+				width: 7.9rem;
+				height: 4.4rem;
+				padding-left: 2.1rem;
+				background: #ffc93c;
+				color: var(--ink);
+				font-size: 0.9375rem;
+				font-weight: 600;
+				line-height: 1.15;
+				rotate: 3deg;
+				border-radius: 6px;
+			}
+			.ticket b {
+				width: fit-content;
+				font-size: 1.375rem;
+				font-weight: 800;
+				letter-spacing: -0.03em;
+			}
+			.ticket::before {
+				content: '';
+				position: absolute;
+				left: 1.35rem;
+				top: 0.35rem;
+				bottom: 0.35rem;
+				border-left: 3px dotted var(--ink);
+				opacity: 0.55;
+			}
+			/* The week, as a stamp card. */
+			.stamps {
+				left: 0.8rem;
+				right: 0.8rem;
+				padding: 0.65rem 0.5rem 0.55rem;
+				border-radius: 12px;
+				background: #fff8ea;
+				color: var(--ink);
+				rotate: 0.8deg;
+			}
+			.stamps .head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				width: 100%;
+				margin-block: -0.6rem -0.25rem;
+				padding: 0 0.5rem;
+				font-size: 1rem;
+			}
+			.stamps .week button {
+				color: var(--ink);
+				font-weight: 550;
+			}
+			.stamps .week i {
+				width: 40px;
+				height: 40px;
+				box-shadow: inset 0 0 0 1.6px rgb(53 23 43 / 0.45);
+				color: var(--ink);
+			}
+			.stamps .week .off i {
+				box-shadow: none;
+			}
+			.stamps .week .off i::before {
+				width: 14px;
+				height: 2px;
+				border-radius: 0;
+				background: rgb(53 23 43 / 0.45);
+			}
+			.stamps .week .did i {
+				background: #1f6a53;
+				color: #fff8ea;
+				rotate: -12deg;
+				box-shadow:
+					inset 0 0 0 2px #1f6a53,
+					inset 0 0 0 3.5px #fff8ea;
+			}
+			.stamps .week .now:not(.did) i {
+				box-shadow: inset 0 0 0 3px var(--print);
+			}
+			@media (min-width: 900px) {
+				/* The table takes the whole page; the buttons lie on it. */
+				.pic {
+					right: 0;
+				}
+				.card {
+					inset: auto auto 2.75rem;
+					padding: 1.1rem;
+					border-radius: 26px;
+					box-shadow: 0 10px 30px rgb(16 24 32 / 0.2);
+				}
+				.paper {
+					top: 2.2rem;
+					left: 2.6rem;
+					padding: 1.4rem 1.8rem 1.6rem;
+				}
+				.mast {
+					font-size: 2rem;
+				}
+				.date {
+					font-size: 1.0625rem;
+				}
+				.paper h1 {
+					margin-top: 1rem;
+					font-size: 5.75rem;
+				}
+				.paper .sub {
+					font-size: 1.5rem;
+				}
+				.columns {
+					height: 52px;
+					margin-top: 1rem;
+				}
+				.pic > .coffee {
+					right: auto;
+					width: 15.5rem;
+					height: 15.5rem;
+					font-size: 1.25rem;
+				}
+				.coffee span {
+					left: -2rem;
+					bottom: 0.6rem;
+					padding: 0.6rem 1.4rem;
+				}
+				.photo-last {
+					width: 13rem;
+					padding: 0.7rem 0.7rem 0.5rem;
+					font-size: 1.375rem;
+				}
+				.ticket {
+					width: 15.5rem;
+					height: 6.6rem;
+					padding-left: 3.6rem;
+					font-size: 1.125rem;
+				}
+				.ticket::before {
+					left: 2.4rem;
+				}
+				.ticket b {
+					font-size: 2.125rem;
+				}
+				.stamps {
+					right: auto;
+					padding: 1.1rem 1rem 0.9rem;
+				}
+				.stamps .head {
+					margin-bottom: 0.2rem;
+					font-size: 1.125rem;
+				}
+				.stamps .week i {
+					width: 56px;
+					height: 56px;
+					font-size: 1rem;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main id="main"></main>
+		<script src="core.js"></script>
+		<script src="second.js"></script>
+		<script src="drawings.js"></script>
+		<script src="cafe.js"></script>
+	</body>
+</html>

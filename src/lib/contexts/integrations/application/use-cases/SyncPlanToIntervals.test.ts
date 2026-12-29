@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, ok } from '$lib/shared-kernel/types';
+import { addDays, localDay } from '../../domain/history';
 import type { PlannedWorkout } from '../../domain/planned';
 import type { PlanSyncDto } from '../../domain/plan-sync';
 import { parseManifestPayload } from '../../domain/plan-sync';
@@ -90,9 +91,9 @@ const plan: PlanSyncDto = {
 };
 
 /** One remote calendar event; foreign events carry no TMW prefix. */
-const remote = (id: string, externalId: string | null): PlannedWorkout => ({
+const remote = (id: string, externalId: string | null, day: string = today): PlannedWorkout => ({
 	id,
-	day: today,
+	day,
 	name: 'Remote',
 	type: 'Ride',
 	movingSeconds: 60,
@@ -189,7 +190,14 @@ it('pushes future planned sessions with files and a manifest, and reports every 
 	expect(parsed.value.sessions[0].workoutName).toBe('Sweet spot');
 	expect(parsed.value.sessions[1].estimatedTss).toBe(null);
 	expect(syncStore.read()).toEqual(
-		ok({ athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: now })
+		ok({
+			athleteId: 'i1',
+			planId: 'p1',
+			revision: 2,
+			syncedAt: now,
+			oldestDay: today,
+			newestDay: '2026-12-18'
+		})
 	);
 	expect(events).toHaveLength(1);
 });
@@ -471,4 +479,85 @@ it('turns an unexpected throw into a reported failure', async () => {
 	expect(result.ok).toBe(false);
 	if (result.ok) return;
 	expect(result.error).toContain('Intervals.icu plan sync failed');
+});
+
+it('deletes events older than the sliding window on a reset, anchored to the marker', async () => {
+	// Pushed 60 days ago: the sliding 31-day back window would never list these events again.
+	const oldDay = addDays(today, -60);
+	const state: PlanSyncState = {
+		athleteId: 'i1',
+		planId: 'p1',
+		revision: 2,
+		syncedAt: now - 60 * 86_400_000,
+		oldestDay: oldDay,
+		newestDay: addDays(today, 30)
+	};
+	const { sync, calls, syncStore } = setup({
+		plan: null,
+		state,
+		remote: [remote('r1', 'toomanywatts:plan:p1:session:s-old', oldDay)],
+		notes: [remote('r2', 'toomanywatts:plan:p1:manifest', oldDay)]
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value?.deleted).toBe(2);
+	expect(calls.remove).toEqual([
+		{ athleteId: 'i1', eventId: 'r1' },
+		{ athleteId: 'i1', eventId: 'r2' }
+	]);
+	// The listing reached back to the marker's oldest day, not just 31 days.
+	expect(calls.planned[0][0] <= oldDay).toBe(true);
+	expect(syncStore.read()).toEqual(ok(null));
+});
+
+it('reaches back to the last push day for a marker saved without event days', async () => {
+	const syncedAt = now - 60 * 86_400_000;
+	const oldDay = localDay(syncedAt);
+	const state: PlanSyncState = { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt };
+	const { sync, calls } = setup({
+		plan: null,
+		state,
+		notes: [remote('r2', 'toomanywatts:plan:p1:manifest', oldDay)]
+	});
+	const result = await sync({ today });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.value?.deleted).toBe(1);
+	expect(calls.planned[0][0] <= oldDay).toBe(true);
+});
+
+it('records the furthest written day, so far-future sessions stay deletable', async () => {
+	const far = addDays(today, 500);
+	const farPlan: PlanSyncDto = {
+		...plan,
+		revision: 3,
+		sessions: [{ ...plan.sessions[1], id: 's-far', date: far }]
+	};
+	const pushed = setup({ plan: farPlan });
+	expect((await pushed.sync({ today })).ok).toBe(true);
+	const marked = pushed.syncStore.read();
+	expect(marked).toEqual(
+		ok({
+			athleteId: 'i1',
+			planId: 'p1',
+			revision: 3,
+			syncedAt: now,
+			oldestDay: today,
+			newestDay: far
+		})
+	);
+	if (!marked.ok || !marked.value) return;
+	// A later reset lists far enough forward to find and delete that event.
+	const reset = setup({
+		plan: null,
+		state: marked.value,
+		remote: [remote('r9', 'toomanywatts:plan:p1:session:s-far', far)]
+	});
+	const cleaned = await reset.sync({ today });
+	expect(cleaned.ok).toBe(true);
+	if (!cleaned.ok) return;
+	expect(cleaned.value?.deleted).toBe(1);
+	expect(reset.calls.planned[0][1] >= far).toBe(true);
+	expect(reset.calls.remove).toEqual([{ athleteId: 'i1', eventId: 'r9' }]);
 });

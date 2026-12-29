@@ -242,8 +242,14 @@
 		gap: 2px;
 		width: 100%;
 		height: 100%;
+		/* The flag stands over the slot, not in its flow: an in-flow flag would inflate
+		   the min-content of every week row (fr rows equalize), and with it the month's
+		   minimum height, squeezing the day card off a small phone's first screen. */
+		position: relative;
 	}
 	.day .slot .flag {
+		position: absolute;
+		inset: 0;
 		margin: auto;
 		color: var(--color-effort-hard);
 	}
@@ -357,6 +363,10 @@
 		}
 		.day .slot {
 			position: relative;
+		}
+		/* On desktop the flag keeps its place in the row beside the bars. */
+		.day .slot .flag {
+			position: static;
 		}
 		.day .bar {
 			min-height: 24px;

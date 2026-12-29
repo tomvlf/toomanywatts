@@ -15,7 +15,9 @@ Scope and precedence:
   them in the interface.
 - Colors come only from the tokens in [src/routes/base.css](../src/routes/base.css), which
   [src/routes/schemes.css](../src/routes/schemes.css) overrides for each selectable color scheme.
-  Never write a literal color in a component: add a token to base.css. A surface token gets a value in
+  Never write a literal color in a component: add a token to base.css. The one exception is
+  `src/lib/ui/art/`, the copied drawings, which hold their own literal colors; everything that
+  places them on a page still takes its colors from tokens. A surface token gets a value in
   every scheme block that needs one; a picture's tokens are fixed ("Color" below). Canvas and Leaflet
   read tokens through `cssColors` and redraw on `onColorSchemeChange`
   ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)). `tests/agentic/color-tokens.test.ts` rejects
@@ -36,7 +38,7 @@ design a new page.
 | Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done    | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
 | Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                           | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
 | Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`          |
-| Home         | What is there for me today? | Today's effort as a landscape, tiles of other pages                           | Nothing; tap a tile      | `docs/prototypes/home/10-tiles.html`; built in `app-shell/ui/home/`                        |
+| Home         | What is there for me today? | Today as one landscape: the workout as hills, the week as small lands       | Choose a day             | `docs/prototypes/home/16-your-rider-2.html`; built in `app-shell/ui/home/`                |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
@@ -73,8 +75,6 @@ type, shapes, color and movement below, and the seven rules.
   changes its grid is a child of the root.
 - Side padding is 1.25 rem on phones and 1.5 to 2 rem on wide. Space separates things first, a hairline
   (`--color-border`) second, a box last. No cards in cards, no grid of equal tiles.
-  **Home is the one exception to tiles**: each of its tiles is another page's own picture with that page's
-  own data, and leads there. They differ in size, today's is by far the largest and holds the one button.
 
 ### Type
 
@@ -266,7 +266,7 @@ than a row of figures. The table is not an extra: it is the accessible alternati
 
 **Don't**
 
-- Open with a stats strip, a dashboard of tiles (Home apart, see Layout) or two charts of equal weight.
+- Open with a stats strip, a dashboard of tiles or two charts of equal weight.
 - Offer a picture or chart with no list or table behind it, or one that holds different data.
 - Push the answer or the button below the first screen.
 - Draw more than four or five lines on one chart. Split it or let the user pick series.
@@ -583,8 +583,9 @@ kit for a ride, hair and shoes for a run), with the day's form in words at the t
 the status word and its line). The sport switch and the figure switch (woman or man, kept on the
 device) stand in the picture's top right. Three labels on the figure are the buttons: threshold
 heart rate with the measured resting and highest heart rate under it, FTP or threshold pace (with
-watts per kg when both are known), and weight. Each opens the threshold sheet; a suggestion shows
-as a mark that only fills the form. Below the picture on a phone and beside it on a wide screen,
+watts per kg when both are known), and weight. Each label's value opens the threshold sheet;
+a suggestion shows as a mark on the label, and tapping the mark saves it in one tap, as the
+sheet's Use and Save would. Below the picture on a phone and beside it on a wide screen,
 one zones table shows seven rows with watts or min/km and heart rate together, and "Not medical
 advice" under it.
 
@@ -597,8 +598,9 @@ advice" under it.
 
 **What stays the same**
 
-- Missing values show `--` on their own; an empty page says "No load yet"; suggestions never save
-  by themselves, and removing a dated value asks first and leaves the date's other values.
+- Missing values show `--` on their own; an empty page says "No load yet"; a suggestion saves
+  only on the tap of its mark, never by itself, and removing a dated value asks first and
+  leaves the date's other values.
 - The bottle and its scene live on the Bottles tab of the Time machine; the Home tile and the
   activity's "Fitness and form" link lead there.
 
@@ -617,7 +619,10 @@ across and output up, both logarithmic; the athlete slides sideways to a duratio
 value on their lines, and the gap between the lines is the big number) and **Bottles** (today's and
 the other day's bottle on Athlete's forest road or track). Below the tabs: the places on Climbs,
 the year as an orange hill of fitness with the other day's badge on it, and Year ago, Best and
-Month ago. The score is gone: the words say who wins on every tab.
+Month ago. On a phone the picture and panel share the available height: the tabs, year and quick
+days stay on the first screen, and the picture yields and scrolls inside itself only when its larger
+content cannot fit. Short landscape keeps the side panel but uses compact horizontal place chips.
+The score is gone: the words say who wins on every tab.
 
 **What differs from the rules above**
 

@@ -1,0 +1,643 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Home page: five new ideas</title>
+		<meta
+			name="claude:search"
+			content="A gallery of five illustrated, clickable prototypes for the home page of a cycling and running training app: a street of houses, a rider in a landscape, the view over the handlebar, an island that grows, and a café table with a sports paper. Tap a poster to try it live in a phone or desktop frame, and switch the kind of day and light or dark colors. Includes a recommendation, where to find each fact, strengths and weaknesses, and sources."
+		/>
+		<style>
+			@font-face {
+				font-family: Figtree;
+				src: url(figtree.woff2) format('woff2');
+				font-weight: 300 900;
+			}
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #16151c);
+				--ink: light-dark(#1d1a2b, #f3f1f8);
+				--soft: light-dark(#5b566b, #b7b2c6);
+				--line: light-dark(#dedbe6, #35323f);
+				--stage: #f6e7c6;
+				--on: #1d1a2b;
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					1.0625rem/1.5 Figtree,
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ol {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.08;
+				letter-spacing: -0.03em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2.25rem, 5vw, 3.5rem);
+				font-weight: 800;
+			}
+			h2 {
+				margin-bottom: 1.25rem;
+				font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+				font-weight: 800;
+			}
+			h3 {
+				font-size: 1.375rem;
+				font-weight: 750;
+			}
+			p {
+				max-width: 66ch;
+			}
+			a {
+				color: inherit;
+				text-underline-offset: 0.18em;
+			}
+			button {
+				min-height: 44px;
+				border: 0;
+				background: none;
+				color: inherit;
+				font: inherit;
+				cursor: pointer;
+			}
+			:focus-visible {
+				outline: 3px solid var(--ink);
+				outline-offset: 3px;
+			}
+			.wrap {
+				width: min(100% - 2 * clamp(1rem, 4vw, 3.5rem), 82rem);
+				margin-inline: auto;
+			}
+			header {
+				padding-block: clamp(1.5rem, 3.4vw, 2.5rem) 1.5rem;
+			}
+			header p {
+				margin-top: 0.5rem;
+				color: var(--soft);
+			}
+			.posters {
+				display: grid;
+				grid-template-columns: repeat(6, 1fr);
+				gap: clamp(0.75rem, 1.6vw, 1.5rem);
+				padding-bottom: 2.5rem;
+				list-style: none;
+			}
+			.posters button {
+				display: block;
+				width: 100%;
+				padding: 0;
+				text-align: left;
+			}
+			.posters img {
+				display: block;
+				width: 100%;
+				height: auto;
+				margin-bottom: 0.7rem;
+				border-radius: 20px;
+				box-shadow: 0 0 0 1px var(--line);
+			}
+			.posters [aria-current='true'] img {
+				box-shadow:
+					0 0 0 4px var(--bg),
+					0 0 0 8px var(--ink);
+			}
+			.posters b {
+				display: block;
+				font-size: 1.1875rem;
+				font-weight: 750;
+				line-height: 1.2;
+				letter-spacing: -0.02em;
+			}
+			.posters span {
+				display: block;
+				margin-top: 0.15rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+				line-height: 1.35;
+			}
+			.stage {
+				display: grid;
+				justify-items: center;
+				gap: 1.25rem;
+				padding: 1.5rem 1rem 1.75rem;
+				background: var(--stage);
+				color: var(--on);
+				transition: background-color 0.3s;
+				scroll-margin-top: 0;
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.6rem;
+			}
+			.tools button,
+			select {
+				min-height: 46px;
+				padding: 0 1.15rem;
+				border: 0;
+				border-radius: 99px;
+				background: #fff;
+				color: #1d1a2b;
+				font:
+					650 1rem/1.2 Figtree,
+					system-ui,
+					sans-serif;
+			}
+			.tools :focus-visible {
+				outline-color: currentColor;
+			}
+			.sizes {
+				display: flex;
+				border-radius: 99px;
+				background: #fff;
+			}
+			.sizes [aria-pressed='true'] {
+				background: #1d1a2b;
+				color: #fff;
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+			}
+			.frame {
+				position: absolute;
+				top: 0;
+				left: 50%;
+				transform-origin: 0 0;
+				border: 0;
+				background: #fff;
+				box-shadow: 0 0 0 10px #1d1a2b;
+			}
+			section {
+				padding-top: clamp(2.75rem, 6vw, 5rem);
+			}
+			.advice {
+				display: grid;
+				grid-template-columns: 1.35fr 1fr 1fr;
+				gap: 1.75rem clamp(1.5rem, 4vw, 3.5rem);
+			}
+			.advice h2 {
+				margin-bottom: 0.75rem;
+			}
+			.advice h3 {
+				margin-bottom: 0.4rem;
+			}
+			.advice > :first-child {
+				font-size: 1.1875rem;
+			}
+			.each {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+				gap: 2.25rem clamp(1.5rem, 4vw, 3.5rem);
+			}
+			.each article {
+				padding-top: 0.9rem;
+				border-top: 6px solid var(--mark);
+			}
+			.each p {
+				margin-top: 0.55rem;
+			}
+			.each b {
+				font-weight: 700;
+			}
+			.from {
+				color: var(--soft);
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+			}
+			th,
+			td {
+				padding: 0.85rem 1.25rem 0.85rem 0;
+				border-bottom: 1px solid var(--line);
+				text-align: left;
+				vertical-align: top;
+			}
+			th {
+				font-weight: 700;
+			}
+			td:first-child {
+				font-weight: 700;
+			}
+			.small {
+				margin-top: 1rem;
+				color: var(--soft);
+				font-size: 0.9375rem;
+			}
+			footer {
+				padding-block: 3.5rem;
+			}
+			.over {
+				width: 100%;
+				height: 100%;
+				max-width: 100%;
+				max-height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over[open] {
+				display: grid;
+				grid-template-rows: auto 1fr;
+			}
+			.over div {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.5rem;
+				padding: 0.3rem 0.35rem 0.3rem 1rem;
+			}
+			.over select {
+				flex: 0 1 auto;
+				border: 1px solid var(--line);
+				background: var(--bg);
+				color: var(--ink);
+			}
+			.over button {
+				padding: 0 0.85rem;
+				font-weight: 700;
+			}
+			.over iframe {
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: #fff;
+			}
+			@media (min-width: 1100px) {
+				/* Three above, two below, both rows full. */
+				#each {
+					grid-template-columns: repeat(6, 1fr);
+				}
+				#each article {
+					grid-column: span 2;
+				}
+				#each article:nth-child(n + 4) {
+					grid-column: span 3;
+				}
+			}
+			@media (max-width: 899px) {
+				.posters {
+					grid-template-columns: 1fr 1fr;
+					gap: 1.75rem 1rem;
+				}
+				.stage {
+					display: none;
+				}
+				.advice {
+					grid-template-columns: 1fr;
+				}
+				.stack thead {
+					display: none;
+				}
+				.stack tr {
+					display: grid;
+					padding-block: 0.9rem;
+					border-bottom: 1px solid var(--line);
+				}
+				.stack td {
+					display: grid;
+					grid-template-columns: 6rem 1fr;
+					padding: 0.2rem 0;
+					border: 0;
+				}
+				.stack td::before {
+					content: attr(data-l);
+					color: var(--soft);
+					font-weight: 400;
+				}
+				.stack td:first-child {
+					display: block;
+					font-size: 1.1875rem;
+				}
+				.stack td:first-child::before {
+					content: none;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.stage {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="wrap">
+			<h1>Five new home pages</h1>
+			<p>Tap one to try it. The rider and the numbers are samples, not yours.</p>
+		</header>
+		<ol class="posters wrap" id="posters"></ol>
+		<div class="stage" id="stage">
+			<div class="tools">
+				<div class="sizes" role="group" aria-label="Screen size">
+					<button type="button" data-size="phone" aria-pressed="true">Phone</button
+					><button type="button" data-size="desktop" aria-pressed="false">Desktop</button>
+				</div>
+				<select data-pick="day" aria-label="Kind of day"></select>
+				<select data-pick="scheme" aria-label="Colors">
+					<option value="sage">Light</option>
+					<option value="slate">Dark</option>
+				</select>
+			</div>
+			<div class="fit" id="fit"><iframe class="frame" id="frame" title="Prototype"></iframe></div>
+		</div>
+		<main class="wrap">
+			<section class="advice">
+				<div>
+					<h2>My pick: The street</h2>
+					<p>
+						It is the only one where the picture is your week itself. A longer ride is a taller
+						house, the lights go on when you have ridden, and today’s door is open. So it looks
+						different every day, and it looks like home.
+					</p>
+				</div>
+				<div>
+					<h3>More cheer at first sight</h3>
+					<p>Your rider. You know what kind of day it is before you read a word.</p>
+				</div>
+				<div>
+					<h3>Best on a big screen</h3>
+					<p>
+						The café table. Every fact is a thing you can pick up, and nothing feels like a list.
+					</p>
+				</div>
+			</section>
+			<section>
+				<h2>Where to look</h2>
+				<table class="stack">
+					<thead>
+						<tr id="heads"></tr>
+					</thead>
+					<tbody id="rows"></tbody>
+				</table>
+			</section>
+			<section>
+				<h2>One by one</h2>
+				<div class="each" id="each"></div>
+			</section>
+			<section>
+				<h2>Good to know</h2>
+				<div class="each">
+					<div>
+						<h3>As quick to use as Tiles</h3>
+						<p>
+							Start takes one tap on all five. Form, this week and the goal are on the first screen
+							without scrolling, also on a small phone. A script checked this on three screen sizes;
+							no people have tested it yet.
+						</p>
+					</div>
+					<div>
+						<h3>Light enough for a slow phone</h3>
+						<p>
+							With the processor slowed six times, the longest single task was 66 ms or less on
+							these five, and 639 ms on the Tiles prototype. Measured once, in a test browser.
+						</p>
+					</div>
+					<div>
+						<h3>Not drawn yet</h3>
+						<p>
+							A missed workout, a day the coach holds back, the goal day itself, and rides without a
+							plan. Those come after you pick one.
+						</p>
+					</div>
+				</div>
+			</section>
+		</main>
+		<footer class="wrap"></footer>
+		<dialog class="over" id="over" aria-labelledby="over-name">
+			<div>
+				<strong id="over-name"></strong>
+				<select data-pick="day" aria-label="Kind of day"></select>
+				<button type="button" id="over-close">Close</button>
+			</div>
+			<iframe id="over-frame" title="Prototype"></iframe>
+		</dialog>
+		<script>
+			{
+				const LIST = [
+					{
+						n: 11,
+						id: 'the-street',
+						name: 'The street',
+						line: 'Your week as seven houses',
+						color: '#f0d69a',
+						look: [
+							'The house with the open door',
+							'Taller is longer; lights on is done',
+							'The weather',
+							'The chapel on the hill',
+							'Tap the house of that day'
+						],
+						good: 'one picture that is your week, and changes every day.',
+						bad: 'a week with much rest is mostly trees.',
+						from: 'Neil Stevens’ <a href="https://weandthecolor.com/?p=37160">prints of the spring classics</a> and Crayonfire’s <a href="https://www.core77.com/posts/20138/crayonfires-tour-de-france-posters-20138">Tour posters</a>: flat shapes, few colors, tiny riders.'
+					},
+					{
+						n: 12,
+						id: 'your-rider',
+						name: 'Your rider',
+						line: 'You, doing what today asks',
+						color: '#ffcf4a',
+						look: [
+							'What the rider does, and the color',
+							'Seven rings',
+							'What the rider says',
+							'The flag',
+							'Tap a ring with a check'
+						],
+						good: 'you feel the day before you read it. Try a rest day.',
+						bad: 'it is the figure of your Athlete page, so the two look related.',
+						from: '<a href="https://www.sketch.com/blog/gentler-streak/">Gentler Streak</a>, whose makers draw a figure to make you feel good and welcome.'
+					},
+					{
+						n: 13,
+						id: 'from-the-saddle',
+						name: 'From the saddle',
+						line: 'Today painted on the road',
+						color: '#8d95a3',
+						look: [
+							'The words on the road',
+							'Above the button',
+							'The bike computer',
+							'The bike computer',
+							'The bike computer'
+						],
+						good: 'all numbers sit together, where a rider expects them.',
+						bad: 'paint on cobbles is harder to read than on asphalt.',
+						from: 'The handlebar in the <a href="https://apps.apple.com/us/app/zwift-companion/id934083691">Zwift Companion</a> app, and Alpe d’Huez, where <a href="https://road.cc/feature/why-alpe-dhuez-is-the-tour-de-frances-most-iconic-climb-even-if-it-isnt-the-best">nearly every metre is covered in paint</a>.'
+					},
+					{
+						n: 14,
+						id: 'the-island',
+						name: 'The island',
+						line: 'Every ride adds a piece of land',
+						color: '#4fb0c6',
+						look: [
+							'The piece that floats',
+							'Dotted pieces are still to come',
+							'Above the button',
+							'The lighthouse; your boat is on its way',
+							'Tap its piece'
+						],
+						good: 'it shows months of work, and you want to see what comes next.',
+						bad: 'today is a small part of it, and a new island is small.',
+						from: '<a href="https://apps.apple.com/us/app/id866450515">Forest</a>, where focus grows trees, and the landscapes of the game <a href="https://store.steampowered.com/app/1455840/">Dorfromantik</a>.'
+					},
+					{
+						n: 15,
+						id: 'the-cafe-table',
+						name: 'The café table',
+						line: 'The paper, a coffee and your week',
+						color: '#6fb39c',
+						look: [
+							'The front page',
+							'The stamp card',
+							'The biscuit, and how full the cup is',
+							'The ticket',
+							'The photo'
+						],
+						good: 'every fact has its own thing, and the paper says what counts.',
+						bad: 'it has the most things on one screen.',
+						from: 'The pink paper <a href="https://www.cyclingnews.com/features/giro-ditalia-90-years-of-the-maglia-rosa/">behind the Giro’s pink jersey</a>, and Oura, which compares its Today page to <a href="https://ouraring.com/blog/new-oura-app-experience/">a front page</a>.'
+					},
+					{ n: 10, id: 'tiles', name: 'Tiles', line: 'What you have now', color: '#d9d4e6' }
+				];
+				const DAYS = [
+					['as=hard', 'Hard ride'],
+					['as=easy', 'Easy ride'],
+					['as=long', 'Long ride'],
+					['as=run', 'Run'],
+					['state=done', 'After your ride'],
+					['state=rest', 'Rest day'],
+					['state=new', 'First visit']
+				];
+				const HEADS = ['', 'Today', 'This week', 'Form', 'Goal', 'Last ride'];
+				const $ = (id) => document.getElementById(id);
+				const all = (selector) => [...document.querySelectorAll(selector)];
+				const small = matchMedia('(max-width: 899px)');
+				const still = matchMedia('(prefers-reduced-motion: reduce)');
+				const picked = { day: DAYS[0][0], scheme: 'sage' };
+				let at = 0;
+				let size = 'phone';
+				const address = () =>
+					`${LIST[at].n}-${LIST[at].id}.html?${picked.day}&scheme=${picked.scheme}`;
+
+				$('posters').innerHTML = LIST.map(
+					({ n, id, name, line }, i) =>
+						`<li><button type="button" data-i="${i}"><img src="thumbs/${n}-${id}.webp" width="390" height="844" alt=""><b>${name}</b><span>${line}</span></button></li>`
+				).join('');
+				all('[data-pick="day"]').forEach(
+					(box) =>
+						(box.innerHTML = DAYS.map(
+							([value, text]) => `<option value="${value}">${text}</option>`
+						).join(''))
+				);
+				$('heads').innerHTML = HEADS.map((text) => `<th scope="col">${text}</th>`).join('');
+				$('rows').innerHTML = LIST.filter((p) => p.look)
+					.map(
+						(p) =>
+							`<tr><td>${p.name}</td>${p.look.map((text, i) => `<td data-l="${HEADS[i + 1]}">${text}</td>`).join('')}</tr>`
+					)
+					.join('');
+				$('each').innerHTML = LIST.filter((p) => p.look)
+					.map(
+						(p) =>
+							`<article style="--mark:${p.color}"><h3>${p.name}</h3><p><b>Good:</b> ${p.good}</p><p><b>Less good:</b> ${p.bad}</p><p class="from">${p.from}</p></article>`
+					)
+					.join('');
+
+				const fit = () => {
+					const [w, h] = size === 'phone' ? [390, 844] : [1392, 850];
+					const scale = Math.min(($('fit').clientWidth - 24) / w, (innerHeight - 130) / h, 1);
+					Object.assign($('frame').style, {
+						width: `${w}px`,
+						height: `${h}px`,
+						transform: `translateY(12px) scale(${scale}) translateX(-50%)`,
+						borderRadius: size === 'phone' ? '44px' : '16px'
+					});
+					$('fit').style.height = `${h * scale + 24}px`;
+				};
+				const load = () => {
+					const frame = $(small.matches ? 'over-frame' : 'frame');
+					if (frame.getAttribute('src') !== address()) frame.src = address();
+					frame.title = `Prototype: ${LIST[at].name}`;
+				};
+				const show = (i, open) => {
+					at = i;
+					all('[data-i]').forEach((b) =>
+						b.setAttribute('aria-current', String(Number(b.dataset.i) === at))
+					);
+					document.documentElement.style.setProperty('--stage', LIST[at].color);
+					if (!small.matches) {
+						load();
+						fit();
+						if (open) $('stage').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+					} else if (open) {
+						load();
+						$('over-name').textContent = LIST[at].name;
+						if (!$('over').open) $('over').showModal();
+					}
+				};
+				const fromHash = () => LIST.findIndex(({ id }) => `#${id}` === location.hash);
+				$('posters').onclick = (e) => {
+					const b = e.target.closest('[data-i]');
+					if (!b) return;
+					show(Number(b.dataset.i), true);
+					history.replaceState(null, '', `#${LIST[at].id}`);
+				};
+				all('[data-pick]').forEach((box) => {
+					box.onchange = () => {
+						picked[box.dataset.pick] = box.value;
+						all(`[data-pick="${box.dataset.pick}"]`).forEach((other) => (other.value = box.value));
+						load();
+					};
+				});
+				all('[data-size]').forEach((button) => {
+					button.onclick = () => {
+						size = button.dataset.size;
+						all('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+						fit();
+					};
+				});
+				$('over-close').onclick = () => $('over').close();
+				$('over').addEventListener('close', () => $('over-frame').removeAttribute('src'));
+				addEventListener('hashchange', () => fromHash() >= 0 && show(fromHash(), true));
+				small.addEventListener('change', () => show(at));
+				const sizer = new ResizeObserver(() => !small.matches && fit());
+				sizer.observe($('fit'));
+				addEventListener('resize', () => !small.matches && fit());
+				show(Math.max(0, fromHash()), fromHash() >= 0);
+			}
+		</script>
+	</body>
+</html>

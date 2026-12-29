@@ -17,5 +17,6 @@
 		"playwright.config.ts",
 		"eslint.config.js",
 		"prettier.config.js"
-	]
+	],
+	"exclude": ["src/lib/ui/art/*.js"]
 }

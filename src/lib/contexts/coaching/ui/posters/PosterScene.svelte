@@ -3,11 +3,12 @@
 	import { untrack } from 'svelte';
 	import type { SetupSeason } from '../../application/dto';
 	import { hours } from '$lib/shared-kernel/format';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { SEASON } from '$lib/ui/art/season.js';
+	import { landOf } from './land';
 	import { tone, type PosterId } from './poster';
 	import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';
 	import { paint } from '$lib/ui/poster/shapes';
-	import { WORLDS, finishShapes, type View } from './worlds';
 
 	/**
 	 * The chosen poster as a landscape, with the season as its front hill: scheduled minutes per
@@ -19,7 +20,8 @@
 		season,
 		full,
 		title,
-		overlap = 26
+		overlap = 26,
+		who = 'man'
 	}: {
 		/** The poster to draw. */
 		art: PosterId;
@@ -31,6 +33,8 @@
 		title: number;
 		/** How far the sheet below covers the scene. */
 		overlap?: number;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: 'man' | 'woman';
 	} = $props();
 
 	/** How long the hill takes to change, in milliseconds. */
@@ -42,8 +46,8 @@
 	/** The widths of the two labels, in pixels. */
 	let pills = $state<Record<'peak' | 'goal', number>>({ peak: 0, goal: 0 });
 
-	/** The landscape of this goal. */
-	const world = $derived(WORLDS[art]);
+	/** The land of this goal. */
+	const look = $derived(landOf(art));
 	/** The outline the hill moves to. */
 	const target = $derived(
 		season
@@ -83,32 +87,21 @@
 	const pad = $derived(Math.max(22, w * 0.035));
 	/** Where the hill stands in the picture. */
 	const place = $derived(ridge(shape, w, h, title, overlap, pad));
-	/** The size of the landscape. */
-	const view = $derived<View>({
-		w,
-		h,
-		u: Math.min(1.35, Math.max(0.8, h / 440)),
-		far: Math.max(place.high + (place.low - place.high) * 0.2, title + 104 * Math.max(0.8, h / 440))
-	});
-	// Drawn once per size: only what stands on the season moves with it.
-	const backdrop = $derived(ready ? world.back(view) : []);
-	/** The point of the outline at a part of the width. */
-	const at = (share: number) =>
-		Math.min(
-			POINTS - 1,
-			Math.max(0, Math.round(((share * w - pad) / (w - pad * 2)) * (POINTS - 1)))
-		);
-	/** What stands on the hill, such as trees. */
-	const standing = $derived(
-		ready && world.stand
-			? world.stand(view, {
-					y: (share) => place.ys[at(share)]!,
-					free: (share) => Math.abs(share * w - place.x(place.peak)) > 84
+	/** The sky and the far land: drawn once for each size, the hill moves in front of it. */
+	const backdrop = $derived(ready ? SEASON.back(look, { w, h, high: place.high, title }) : '');
+	/** The hill with its road, the finish and you at the start. */
+	const hill = $derived(
+		ready
+			? SEASON.land(look, {
+					w,
+					h,
+					layers: place.layers,
+					points: place.ys.map((y, i) => [place.x(i), y] as const),
+					who,
+					water: 1
 				})
-			: []
+			: ''
 	);
-	/** The drawing at the goal. */
-	const end = $derived(finishShapes(world, place.x(POINTS - 1), place.ys[POINTS - 1]!));
 
 	/** A week's place along the hill, where 0.5 is halfway between week one and week two. */
 	const along = (week: number) =>
@@ -136,10 +129,7 @@
 	);
 	/** Centered over the peak, but beside the goal's marker rather than over it. */
 	const inside = (x: number, width: number) =>
-		Math.max(
-			12,
-			Math.min(place.x(POINTS - 1) - (world.finish === 'gate' ? 64 : 40) - width, x - width / 2)
-		);
+		Math.max(12, Math.min(place.x(POINTS - 1) - 64 - width, x - width / 2));
 	/** What the picture shows, for people who hear the page. */
 	const label = $derived(
 		season?.peak
@@ -150,9 +140,9 @@
 
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h}>
 	{#if ready}
+		<Drawing art={backdrop} box={[0, 0, w, h]} class="layer" />
+		<Drawing art={hill} box={[0, 0, w, h]} class="layer" />
 		<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label}>
-			<Shapes shapes={backdrop} />
-			<Shapes shapes={standing} />
 			{#if short}
 				<path
 					d={`M0 ${place.high}H${w}`}
@@ -162,14 +152,6 @@
 					stroke-linecap="round"
 				/>
 			{/if}
-			{#each place.layers as layer, index (index)}
-				<path
-					d={layer}
-					fill={paint(tone(art, `ground-${index + 1}`))}
-					stroke={world.lanes && index ? paint(world.lanes) : undefined}
-					stroke-width="2.5"
-				/>
-			{/each}
 			{#each phases as phase (phase.from)}
 				{#if phase.from > 0}
 					<path
@@ -184,33 +166,6 @@
 					<text x={phase.middle} y={place.low - 11} text-anchor="middle">{phase.name}</text>
 				{/if}
 			{/each}
-			<path
-				d={place.road}
-				fill="none"
-				stroke={paint(world.road)}
-				stroke-width={world.dashes ? 12 : 7}
-				stroke-linejoin="round"
-				stroke-linecap="round"
-				stroke-dasharray={season ? undefined : world.dashes ? '1 19' : '1 13'}
-			/>
-			{#if world.dashes && season}
-				<path
-					d={place.road}
-					fill="none"
-					stroke={paint(world.dashes)}
-					stroke-width="2.5"
-					stroke-dasharray="9 11"
-				/>
-			{/if}
-			<Shapes shapes={end} />
-			<circle
-				cx={place.x(0)}
-				cy={place.ys[0]}
-				r="8"
-				fill={paint('paper')}
-				stroke={paint(tone(art, 'ground-3'))}
-				stroke-width="4"
-			/>
 		</svg>
 		{#if short}
 			<span
@@ -241,8 +196,10 @@
 		inset: 0;
 		overflow: hidden;
 	}
-	svg {
-		display: block;
+	svg,
+	.scene :global(.layer) {
+		position: absolute;
+		inset: 0;
 		width: 100%;
 		height: 100%;
 	}

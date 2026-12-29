@@ -1,0 +1,52 @@
+
+> toomanywatts@0.0.1 test:agentic
+> vitest run tests/agentic
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/var/home/tom/Visual Studio/tmw/tmw-cloudflare-fix[39m
+
+ [32m✓[39m tests/agentic/service-worker-oauth.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/agentic/migration-versions.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/agentic/backup-audit-kinds.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/agentic/color-tokens.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 129[2mms[22m[39m
+ [31m❯[39m tests/agentic/deployment-node.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 8[2mms[22m[39m
+[31m   [31m×[31m keeps the recorded Cloudflare runtimes compatible with package engines[39m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/agentic/no-credential-access.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/agentic/csp.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/agentic/boundaries.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/agentic/backup-excludes-credentials.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/agentic/one-frame.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/agentic/welcome.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/agentic/color-schemes.test.ts [2m([22m[2m55 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+ [32m✓[39m tests/agentic/one-ride.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+ [32m✓[39m tests/agentic/drawings.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/agentic/coach-evidence.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m tests/agentic/no-ai-mutation.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/agentic/no-secrets.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 324[2mms[22m[39m
+   [33m[2m✓[22m[39m commits no literal secret assignments[33m 318[2mms[22m[39m
+ [32m✓[39m tests/agentic/license.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 258[2mms[22m[39m
+ [32m✓[39m tests/agentic/context-map.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/agentic/impact.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/agentic/routing.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/agentic/documented.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 825[2mms[22m[39m
+   [33m[2m✓[22m[39m explains every function and type in a comment[33m 820[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/agentic/deployment-node.test.ts[2m > [22mkeeps the recorded Cloudflare runtimes compatible with package engines
+[31m[1mAssertionError[22m: docs/deployment.md must satisfy Node >=24: expected 22 to be greater than or equal to 24[39m
+[36m [2m❯[22m tests/agentic/deployment-node.test.ts:[2m24:69[22m[39m
+    [90m 22|[39m  [35mfor[39m ([35mconst[39m [file[33m,[39m version] [35mof[39m [33mObject[39m[33m.[39m[34mentries[39m(runtimes)) {
+    [90m 23|[39m   [34mexpect[39m(version[33m,[39m [32m`[39m[36m${[39mfile[36m}[39m[32m must declare its Node major`[39m)[33m.[39m[34mtoBeDefined[39m()[33m;[39m
+    [90m 24|[39m   expect(Number(version), `${file} must satisfy Node >=${minimum}`).to…
+    [90m   |[39m                                                                     [31m^[39m
+    [90m 25|[39m    [33mNumber[39m(minimum)
+    [90m 26|[39m   )[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m21 passed[39m[22m[90m (22)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m117 passed[39m[22m[90m (118)[39m
+[2m   Start at [22m 20:11:09
+[2m   Duration [22m 1.62s[2m (import 30%, transform 29%, tests 26%, setup 13%, worker 2%)[22m

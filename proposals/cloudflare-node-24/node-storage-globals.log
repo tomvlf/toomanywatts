@@ -1,0 +1,8 @@
+default node: v26.7.0
+default sessionStorage: object
+default localStorage: (node:705320) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+undefined
+node 24: v24.24.0
+node 24 sessionStorage: undefined
+node 24 localStorage: undefined

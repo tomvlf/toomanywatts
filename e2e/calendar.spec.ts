@@ -156,6 +156,27 @@ test('the empty calendar fits a small phone', async ({ page }) => {
 	}
 });
 
+test('the chosen day keeps its actions on the first screen of a small phone', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 640 });
+	await openSeeded(page);
+	// The dev server cannot register its service worker (self-signed certificate); the banner
+	// that reports it takes room no installed app gives it, so hide it for the measurement.
+	await page.waitForTimeout(600);
+	await page.addStyleTag({ content: 'main > p { display: none !important; }' });
+	const main = page.locator('main');
+	// The page itself never scrolls: a short window shrinks the day card, whose middle
+	// scrolls by itself while its actions stay pinned under it.
+	expect(await main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+	const room = (await main.boundingBox())!;
+	// The month grid stays whole on the same screen.
+	const grid = (await page.locator('.grid').boundingBox())!;
+	expect(grid.y + grid.height).toBeLessThanOrEqual(room.y + room.height);
+	// The chosen day's actions stand fully inside the room above the tab bar.
+	const acts = (await page.locator('.card .acts').boundingBox())!;
+	expect(acts.y).toBeGreaterThanOrEqual(room.y);
+	expect(acts.y + acts.height).toBeLessThanOrEqual(room.y + room.height);
+});
+
 test('the month shows every status, the chosen week line and the flag', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await openSeeded(page);

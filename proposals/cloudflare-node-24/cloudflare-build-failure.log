@@ -1,0 +1,40 @@
+Cloudflare Workers Builds failure evidence, collected 2026-12-28
+
+Latest main build at investigation time
+Build: ba28f289-5642-49ce-ac9e-3c6f9ccdb590
+Commit: d734c9984f233d953e84185a09ffd94c4d030e5c
+Created: 2026-12-28T18:36:34.639Z
+Stopped: 2026-12-28T18:38:48.461Z
+Outcome: fail
+
+Detected the following tools from environment: nodejs@22.24.0, npm@10.9.2
+Installing nodejs 22.24.0
+Installing project dependencies: npm clean-install --progress=false
+npm error code EBADENGINE
+npm error engine Unsupported engine
+npm error engine Not compatible with your version of node/npm: toomanywatts@0.0.1
+npm error notsup Not compatible with your version of node/npm: toomanywatts@0.0.1
+npm error notsup Required: {"node":">=24"}
+npm error notsup Actual:   {"npm":"10.9.9","node":"v22.24.0"}
+Failed: error occurred while installing tools or dependencies
+
+Full redesign merge build
+Build: 0594bdad-565c-46e6-8d5a-ebadef66b1cc
+Commit: 0c7e6e13fdc7c4ff1aace35b4ec9185ffbeb12e3
+Created: 2026-12-28T16:52:18.950Z
+Stopped: 2026-12-28T16:52:49.103Z
+Outcome: fail
+
+Detected the following tools from environment: nodejs@22.24.0, npm@10.9.2
+Installing project dependencies: npm clean-install --progress=false
+npm error code EBADENGINE
+npm error notsup Required: {"node":">=24"}
+npm error notsup Actual:   {"npm":"10.9.9","node":"v22.24.0"}
+Failed: error occurred while installing tools or dependencies
+
+Last successful build before the failures
+Build: fcfc6ccb-5fe5-416e-9bdd-6dd2e49b397b
+Commit: 7660d4cd6a7be770a8325f4fa55397bc363a8fca
+Created: 2026-12-27T22:09:31.348Z
+Stopped: 2026-12-27T22:10:35.616Z
+Outcome: success

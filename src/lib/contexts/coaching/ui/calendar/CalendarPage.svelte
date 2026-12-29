@@ -390,7 +390,9 @@
 		line-height: 1.5;
 	}
 	.page {
-		flex: 1 0 auto;
+		/* Exactly the height the page has: a short window shrinks the day card, which
+		   scrolls by itself, instead of the page scrolling (DESIGN.md rule 4's principle). */
+		flex: 1 1 auto;
 		display: flex;
 		flex-direction: column;
 		min-height: 0;

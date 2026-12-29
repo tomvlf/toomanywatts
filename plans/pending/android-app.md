@@ -465,11 +465,12 @@ Gradle plugin; Capacitor is MIT (not Apache-2.0 as once assumed). Still blocked 
 owner: signing keys, store accounts, policy hosting/contact email, and the manual device
 protocols (§2.5, §3.4). Prepared and verified on `vibe/android-release-workflow`: the signed
 release workflow (`.github/workflows/release-android.yml`, env-based Gradle signing verified
-with a throwaway keystore and `apksigner`) and the F-Droid build verification — the native
-build works offline, but `npm ci` (web build and the `capacitor-android` library) requires
-registry.npmjs.org, which F-Droid build servers do not allow, so the web assets and the
-Capacitor library must be committed for an npm-free Gradle build; that binary commit needs
-the owner's git access.
+with a throwaway keystore and `apksigner`). The F-Droid build is solved and verified on
+`vibe/fdroid-offline-build`: web assets, launcher icons and the Capacitor config are
+committed under `android/app/src/main/assets/` and `res/mipmap-*`, the Capacitor Android
+library is vendored under `android/vendor/capacitor-android`, and a clean clone without
+node_modules builds with `gradle --offline assembleRelease` — no npm registry needed. The
+only remaining step is the owner pushing that branch (it contains binaries).
 
 
 ## Open questions for the implementing agent to answer in the PR

@@ -116,11 +116,9 @@ const todayOf = (input: Season) => {
 describe('Today', () => {
 	it('welcomes a first visit and needs no plan', () => {
 		expect(homeToday({ day: null, note: null, last: null })).toEqual({
-			kicker: 'Welcome',
 			title: 'Your first ride',
 			line: 'No plan needed',
 			warning: null,
-			scene: { id: 'easy', road: true },
 			main: { kind: 'ride', label: 'Start', sport: 'ride' },
 			quiet: {
 				kind: 'library',
@@ -132,9 +130,7 @@ describe('Today', () => {
 
 	it('is a free day in the last sport without a plan', () => {
 		expect(homeToday({ day: null, note: null, last: listed({ sport: 'run' }) })).toMatchObject({
-			kicker: 'Today',
 			title: 'Free day',
-			scene: { id: 'medium' },
 			main: { label: 'Start', sport: 'run' },
 			quiet: { preset: { sport: 'run' } }
 		});
@@ -148,7 +144,6 @@ describe('Today', () => {
 				title: 'Hard ride',
 				line: '1 h 15, 4 × 8 min',
 				warning: null,
-				scene: { id: 'hard', road: true },
 				main: { kind: 'start', label: 'Start', planId: 'plan', plannedSessionId: 'today' },
 				quiet: { label: 'Change', preset: { sport: 'ride', feel: 'hard', minutes: 75 } }
 			});
@@ -161,7 +156,6 @@ describe('Today', () => {
 			// The only session of its week is also its longest.
 			title: 'Long run',
 			line: '40 min',
-			scene: { id: 'easy' },
 			quiet: { preset: { sport: 'run', feel: 'easy', minutes: 40 } }
 		});
 	});
@@ -197,25 +191,22 @@ describe('Today', () => {
 		expect(finished(by)).toMatchObject({
 			title: 'Done',
 			line: '1 h',
-			scene: { id: 'hard' },
 			main: { kind: 'activity', label: 'See the ride', id: `a-${TODAY}` },
 			quiet: null
 		});
 		expect(finished().main).toBeNull();
 	});
 
-	it('leaves the road out on a day without a session', () => {
+	it('offers only the quiet button on a day without a session', () => {
 		const rest = todayOf({ sessions: [session({ date: '2027-02-06', intensity: 'easy' })] });
 		expect(rest).toMatchObject({
 			title: 'Rest day',
 			line: 'Next: Saturday, long ride, 1 h 15',
-			scene: { id: 'easy', road: false },
 			main: null,
 			quiet: { label: 'Ride anyway' }
 		});
 		expect(todayOf({ today: '2027-01-31' })).toMatchObject({
 			title: 'Starts tomorrow',
-			scene: { road: false },
 			main: null,
 			quiet: { label: 'Ride anyway' }
 		});

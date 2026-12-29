@@ -155,4 +155,18 @@ export function startIntervalsSync() {
 	globalThis.addEventListener('online', () => quietly());
 	setInterval(() => quietly(), 15 * 60_000);
 	bus.on('IntervalsConnected', () => quietly(true));
+	// A coach reset deletes the local plan; the remote cleanup runs right away instead of
+	// waiting for the next scheduled run. First join any run already in flight, then force a
+	// fresh one: the cleanup must see the reset, not share a run that started before it, and
+	// the one-hour window between syncs must not skip it. The usual guards apply: never during
+	// a ride, never offline, never without a saved key; a skipped run is picked up by the
+	// triggers above.
+	bus.on('PlanReset', () => {
+		void (async () => {
+			await syncIntervals();
+			await syncIntervals(true);
+		})().catch((error: unknown) =>
+			backgroundFailure(`Cannot sync with Intervals.icu: ${String(error)}`)
+		);
+	});
 }

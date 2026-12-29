@@ -2,16 +2,18 @@
 <script lang="ts">
 	// The Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): what the
 	// athlete's body can do today and nothing about the past. The picture stands first with the
-	// day's form in words; the three labels on the figure are the buttons that open the threshold
-	// sheets, and the panel under it on a phone and to its right on a wide screen holds the zones
-	// table. The figure's switch changes the drawing and nothing else.
+	// day's form in words; the three labels on the figure open the threshold sheets, and a
+	// label's mark accepts the app's suggestion in one tap. The panel under the picture on a
+	// phone and to its right on a wide screen holds the zones table. The figure's switch changes
+	// the drawing and nothing else.
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HeartLimits } from '../../application/queries/heart-limits';
 	import type { CombinedFormDto } from '../../application/queries/progress';
 	import type { SportZones, ThresholdOverview } from '../../application/dto';
-	import { formStatus } from './bottle';
+	import { suggestionMark } from './accept-suggestion';
+	import { bottleFill, formStatus } from './bottle';
 	import type { Body } from './body';
 	import type { LabelField } from './body-layout';
 	import BodyScene from './BodyScene.svelte';
@@ -29,7 +31,9 @@
 		overview,
 		zones,
 		weight,
-		onField
+		onField,
+		onAccept,
+		accepting = false
 	}: {
 		/** The sports to choose from. */
 		sports: readonly Sport[];
@@ -53,6 +57,10 @@
 		weight: Result<number | null> | null;
 		/** Open the sheet for one label: the main threshold, heart rate or weight. */
 		onField: (field: LabelField) => void;
+		/** Accept the suggestion on one label's mark in one tap. */
+		onAccept: (field: LabelField) => void;
+		/** True while a suggestion is being saved; the marks are then off. */
+		accepting?: boolean;
 	} = $props();
 
 	/** What the app knows about this sport. */
@@ -68,21 +76,18 @@
 	);
 	/** The weight in kilograms; null when unknown. */
 	const kg = $derived(weight?.ok ? weight.value : null);
+	/** The water in the bottle on the floor: the newest day's form, empty while unknown. */
+	const full = $derived(form === null ? 0 : form.ok ? bottleFill(form.value) : 0);
 
 	/** The main threshold as text. */
 	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
 	/** The name of the main threshold. */
 	const mainName = $derived(ride ? 'FTP' : 'Threshold pace');
-	/** A suggestion worth reviewing marks the label; it only ever fills the sheet's form. */
-	const mark = (
-		/** A better value the app found; null when there is none. */
-		suggestion: { value: number; comparison: string | null } | null,
-		show: (v: number) => string
-	) => (suggestion && suggestion.comparison !== 'similar' ? `${show(suggestion.value)}?` : null);
 
 	/**
 	 * The three labels' text. A value stays empty while its read runs; `--` means the read is
 	 * done and the value is missing. A sport without a heart rate sensor has no heart label.
+	 * A suggestion worth accepting marks the label with a pill that saves it in one tap.
 	 */
 	const labels = $derived.by(() => {
 		const view = overview?.ok ? overview.value : null;
@@ -100,7 +105,7 @@
 									: limits.ok
 										? `${limits.value.resting ?? '--'} rest, ${limits.value.highest ?? '--'} highest`
 										: '--',
-							mark: view ? mark(view.hrSuggestion, (v) => `${v} bpm`) : null
+							mark: view ? suggestionMark(view, 'hr') : null
 						}
 					}
 				: {}),
@@ -108,7 +113,7 @@
 				name: mainName,
 				big: overview === null ? '' : primary ? showMain(primary.value) : '--',
 				small: overview === null ? '' : perKg ? `FTP, ${perKg} W per kg` : mainName,
-				mark: view ? mark(view.suggestion, showMain) : null
+				mark: view ? suggestionMark(view, 'main') : null
 			},
 			kg: {
 				name: 'Weight',
@@ -198,7 +203,17 @@
 					</label>
 				{/each}
 			</fieldset>
-			<BodyScene {who} {ride} {kg} {labels} {wordsHeight} onLabel={onField} />
+			<BodyScene
+				{who}
+				{ride}
+				{kg}
+				{full}
+				{labels}
+				{wordsHeight}
+				onLabel={onField}
+				{onAccept}
+				{accepting}
+			/>
 		</div>
 		<div class="panel">
 			{#if form && !form.ok}<p role="alert">{form.error}</p>{/if}
@@ -222,8 +237,14 @@
 		color: var(--color-text);
 		line-height: 1.4;
 	}
-	.athlete,
-	.athlete :global(*) {
+	.athlete {
+		box-sizing: border-box;
+		min-width: 0;
+	}
+	/* A reset, not an override: :global keeps the descendant rule at one class of specificity,
+	 * so a component's own minimum still wins. At the old specificity it beat the labels'
+	 * 7rem pills and shrank them to their content. */
+	:global(.athlete *) {
 		box-sizing: border-box;
 		min-width: 0;
 	}
@@ -241,8 +262,13 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
-		/* A share of the height between the page switch and the tab bar, at least 27.5rem. */
-		height: max(27.5rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
+		/* The picture's own width drives its words, as in the prototype. */
+		container: art / inline-size;
+		/* A share of the height between the page switch and the tab bar. The minimum keeps the
+		 * picture at least 520px tall: that is where the label mapping (body-layout.ts) reaches
+		 * the cap its geometry is calibrated at, and the room draws the figure at a fixed scale,
+		 * so on a shorter picture the figure would rise into the words instead of shrinking. */
+		height: max(32.5rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.74));
 	}
 	.says {
 		position: relative;
@@ -250,10 +276,13 @@
 		padding: 0.6rem var(--pad) 0;
 		pointer-events: none;
 	}
+	/* No margins on the words: base.css gives h1 a bottom margin and the browser gives p its
+	 * own, and those pushed the heading down over the figure's head. */
 	.says .line {
 		display: flex;
 		align-items: center;
 		min-height: 44px;
+		margin: 0;
 		padding-right: 100px;
 		font-size: 1.125rem;
 		font-weight: 600;
@@ -261,6 +290,7 @@
 	}
 	.says h1 {
 		max-width: 62%;
+		margin: 0;
 		font-size: clamp(2.1rem, 11cqw, 2.75rem);
 		font-weight: 750;
 		line-height: 1;
@@ -269,7 +299,7 @@
 	}
 	.says .more {
 		max-width: 9rem;
-		margin-top: 0.4rem;
+		margin: 0.4rem 0 0;
 		font-size: 1.0625rem;
 	}
 	.switch {
@@ -371,6 +401,13 @@
 		.says h1 {
 			max-width: 40%;
 			font-size: 2rem;
+		}
+	}
+	/* Up to 500 px of picture the line under the heading stays narrow, as in the prototype;
+	 * last so it also wins on a wide page whose picture column is narrow. */
+	@container art (max-width: 500px) {
+		.says .more {
+			max-width: 8.2rem;
 		}
 	}
 </style>

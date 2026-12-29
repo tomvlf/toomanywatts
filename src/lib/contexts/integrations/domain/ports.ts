@@ -482,6 +482,16 @@ export type PlanSyncState = Readonly<{
 	revision: number;
 	/** When the push finished, in Unix milliseconds. */
 	syncedAt: number;
+	/**
+	 * The earliest calendar day an event was written with; delete listings reach back to it, so
+	 * ageing events never fall out of the window. Absent on markers saved by older versions.
+	 */
+	oldestDay?: Day;
+	/**
+	 * The latest calendar day an event was written with; delete listings reach forward to it.
+	 * Absent on markers saved by older versions.
+	 */
+	newestDay?: Day;
 }>;
 
 /** The last pushed plan revision per athlete, beside the link in localStorage. */

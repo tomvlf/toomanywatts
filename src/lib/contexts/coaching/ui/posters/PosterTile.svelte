@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { POSTERS as DRAW } from '$lib/ui/art/posters.js';
 	import { paint } from '$lib/ui/poster/shapes';
-	import { POSTER_ART, POSTER_BOX } from './art';
 	import { POSTERS, tone, type PosterId } from './poster';
 
 	/** A goal as its poster: a button in the plan setup, a link to the coach on Home. */
@@ -34,30 +34,48 @@
 		onclick?: () => void;
 	} = $props();
 
+	/** The tile's width and height in pixels; 0 until it is measured. */
+	let w = $state(0);
+	let h = $state(0);
+	/** The drawing, as text; empty until it is made. */
+	let drawn = $state('');
+
 	/** The colors of this poster. */
-	const look = $derived(
-		`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))};--up:${POSTERS[art].crop}`
-	);
+	const look = $derived(`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))}`);
+
+	// Nine posters at once are heavy, so each tile draws in its own task, after it is measured.
+	$effect(() => {
+		if (!w || !h) return;
+		const palette = POSTERS[art].palette;
+		const timer = setTimeout(() => {
+			drawn = DRAW.draw(palette, Math.round(w), Math.round(h));
+		}, 0);
+		return () => clearTimeout(timer);
+	});
 </script>
 
 {#snippet picture()}
-	<svg
-		viewBox={`0 0 ${POSTER_BOX.width} ${POSTER_BOX.height}`}
-		preserveAspectRatio="xMidYMax slice"
-		aria-hidden="true"
-	>
-		<Shapes shapes={POSTER_ART[art]} />
-	</svg>
+	{#if drawn && w && h}
+		<Drawing art={drawn} box={[0, 0, w, h]} class="fill" />
+	{/if}
 	<b>{name}</b>
 	{#if note}<small>{note}</small>{/if}
 {/snippet}
 
 <!-- `poster` is a stable class: the setup restyles its tiles per step. -->
 {#if href}
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the route resolves it -->
-	<a class="poster" {href} style={look} style:view-transition-name={transition}>
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- the route resolves it -->
+	<a
+		class="poster"
+		{href}
+		style={look}
+		style:view-transition-name={transition}
+		bind:clientWidth={w}
+		bind:clientHeight={h}
+	>
 		{@render picture()}
 	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button
 		type="button"
@@ -67,6 +85,8 @@
 		style={look}
 		style:view-transition-name={transition}
 		{onclick}
+		bind:clientWidth={w}
+		bind:clientHeight={h}
 	>
 		{@render picture()}
 	</button>
@@ -91,14 +111,13 @@
 		text-align: left;
 		text-decoration: none;
 	}
-	.poster svg {
+	/* The drawing fills the tile exactly; it was made for this box. */
+	.poster :global(.fill) {
 		position: absolute;
 		z-index: -1;
-		top: 0;
-		left: 0;
+		inset: 0;
 		width: 100%;
-		aspect-ratio: 390 / 620;
-		margin-top: calc(var(--up) * -100%);
+		height: 100%;
 	}
 	.poster b {
 		font-size: var(--tile-title, 1.25rem);

@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// Bottles: the other day's bottle left, today's right, on Athlete's own scene — a forest road
-	// for a ride, a track for a run. Taller is fitter against the fittest day of the shown year,
-	// fuller is fresher. Fitness and form count every sport, so the sport only changes the scene.
-	// Ported from docs/prototypes/time-machine/1-sunny-side.html and tm.js.
+	// Bottles: the other day's bottle left, today's right, on the land TIME.bottles draws — a road
+	// through the woods for a ride, a track for a run. Taller is fitter against the fittest day of
+	// the shown year, fuller is fresher. Fitness and form count every sport, so the sport only
+	// changes the scene. The name pins stay the page's own.
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { TIME } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
-	import Bottle from '../athlete/Bottle.svelte';
-	import { forestScene, trackScene, bottleFill, SCENE_TOKENS } from '../athlete/bottle';
+	import { bottleFill, levelOf } from '../athlete/bottle';
 	import type { DayLoad } from './answer';
 
 	let {
@@ -31,11 +32,9 @@
 		most: number;
 	} = $props();
 
-	/** A unique name, so two pictures on one page do not mix. */
-	const uid = $props.id();
 	/** The width, in pixels. */
 	let w = $state(0);
-	/** The height, in pixels. */
+	/** The height below the words, in pixels. */
 	let h = $state(0);
 	/** How much larger everything is on a wide screen. */
 	const u = $derived(w > 700 ? 1.7 : 1);
@@ -51,12 +50,6 @@
 	const left = $derived(w * (w > 700 ? 0.36 : 0.27));
 	/** The middle of the other bottle. */
 	const right = $derived(w * (w > 700 ? 0.72 : 0.74));
-	/** The parts of the picture behind. */
-	const scene = $derived(
-		w > 0 && h > 0 ? (sport === 'ride' ? forestScene(w, artH) : trackScene(w, artH)) : []
-	);
-	/** The colors of that picture. */
-	const tokens = $derived(SCENE_TOKENS[sport === 'ride' ? 'ride' : 'run']);
 
 	/** The bottle's scale: taller is fitter, and a day without a load keeps the smallest height. */
 	const scaleOf = (load: DayLoad | null) =>
@@ -66,39 +59,28 @@
 		load ? bottleFill({ ctl: load.fitness, tsb: load.form }) : 0;
 
 	/** Puts a bottle on the floor. */
-	const stand = (load: DayLoad | null, x: number, id: string) => {
+	const stand = (load: DayLoad | null, x: number) => {
 		const s = (size / 232) * scaleOf(load);
-		return { s, x: x - 60 * s, y: foot - 232 * s, id, load };
+		return { s, x: x - 60 * s, y: foot - 232 * s, load };
 	};
-	/** The two bottles: the other day on the left, today on the right. */
-	const stands = $derived([stand(then, left, `${uid}-then`), stand(now, right, `${uid}-now`)]);
+	/** The two bottles as the drawing wants them: a year ago first, then today. */
+	const pair = $derived(
+		[stand(then, left), stand(now, right)].map(({ s, x, y, load }) => ({
+			x,
+			y,
+			k: s,
+			level: levelOf(fillOf(load), true)
+		}))
+	);
+	/** The land and both bottles; null until the size is known. */
+	const art = $derived(
+		w > 0 && h > 0 ? TIME.bottles({ w, h: artH, pair, run: sport === 'run' }) : null
+	);
 </script>
 
 <div class="bottles" bind:clientWidth={w} bind:clientHeight={h}>
-	{#if w > 0 && h > 0}
-		<svg viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<rect
-				width={w}
-				height={artH}
-				fill="var(--athlete-hero-{sport === 'ride' ? 'ride' : 'run'})"
-			/>
-			{#each scene as part, i (i)}
-				<path d={part.d} fill="var({tokens[part.role] ?? '--athlete-ink'})" />
-			{/each}
-			{#each stands as stand (stand.id)}
-				<ellipse
-					cx={stand.x + 60 * stand.s}
-					cy={foot}
-					rx={50 * stand.s}
-					ry={4 * stand.s}
-					fill="var(--time-ink)"
-					opacity=".25"
-				/>
-				<g transform="translate({stand.x} {stand.y}) scale({stand.s})">
-					<Bottle fill={fillOf(stand.load)} wave clipId={stand.id} />
-				</g>
-			{/each}
-		</svg>
+	{#if art}
+		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
 		<span class="pin name then" aria-hidden="true" style:left="{left}px">{other}</span>
 		<span class="pin name" aria-hidden="true" style:left="{right}px">Today</span>
 	{/if}
@@ -110,7 +92,7 @@
 		flex: 1;
 		min-height: 260px;
 	}
-	.bottles > svg {
+	.bottles > :global(.fill) {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -132,5 +114,10 @@
 	.pin.then {
 		background: var(--athlete-ink);
 		color: var(--poster-paper);
+	}
+	@media (max-height: 700px) and (max-width: 999px) {
+		.bottles {
+			min-height: 200px;
+		}
 	}
 </style>

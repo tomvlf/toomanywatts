@@ -4,6 +4,7 @@
  */
 
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
+import type { PosterName } from '$lib/ui/art/posters.js';
 import type { Paint } from '$lib/ui/poster/shapes';
 
 /**
@@ -27,28 +28,25 @@ type Poster = Readonly<{
 	name: string;
 	/** How big the goal is, in words. */
 	size: string;
-	/** The start of this poster's `--poster-*` tokens. */
-	palette: string;
-	/** Share of the art above the button's top edge, so the subject shows below the title. */
-	crop: number;
+	/** The start of this poster's `--poster-*` tokens, and the name its drawing knows. */
+	palette: PosterName;
 }>;
 
 /** Adding a goal takes a name, its art, a landscape and its colors; a test asks for all four. */
 export const POSTERS: Readonly<Record<PosterId, Poster>> = {
-	'gpx-route': { name: 'Your route', size: 'GPX', palette: 'route', crop: 0.287 },
-	'gran-fondo': { name: 'Gran fondo', size: '120 km', palette: 'fondo', crop: 0.287 },
-	century: { name: '100 km ride', size: 'One day', palette: 'century', crop: 0.22 },
-	'holiday-rides': { name: 'Holiday rides', size: '60 km a day', palette: 'holiday', crop: 0.287 },
+	'gpx-route': { name: 'Your route', size: 'GPX', palette: 'route' },
+	'gran-fondo': { name: 'Gran fondo', size: '120 km', palette: 'fondo' },
+	century: { name: '100 km ride', size: 'One day', palette: 'century' },
+	'holiday-rides': { name: 'Holiday rides', size: '60 km a day', palette: 'holiday' },
 	'mountain-stage-5': {
 		name: 'Mountain stage race',
 		size: '5 days',
-		palette: 'mountain',
-		crop: 0.17
+		palette: 'mountain'
 	},
-	'half-marathon': { name: 'Half marathon', size: '21 km', palette: 'half', crop: 0.287 },
-	marathon: { name: 'Marathon', size: '42 km', palette: 'marathon', crop: 0.22 },
-	'trail-stage-5': { name: 'Trail stage race', size: '5 days', palette: 'trail', crop: 0.287 },
-	fitness: { name: 'Get fitter', size: 'No event', palette: 'fitness', crop: 0.287 }
+	'half-marathon': { name: 'Half marathon', size: '21 km', palette: 'half' },
+	marathon: { name: 'Marathon', size: '42 km', palette: 'marathon' },
+	'trail-stage-5': { name: 'Trail stage race', size: '5 days', palette: 'trail' },
+	fitness: { name: 'Get fitter', size: 'No event', palette: 'fitness' }
 };
 
 /** Templates that are another aim for the same event, offered as an option of its poster. */

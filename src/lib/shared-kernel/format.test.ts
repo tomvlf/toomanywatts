@@ -7,6 +7,7 @@ import {
 	formatKm,
 	formatKmRange,
 	formatNumber,
+	formatTime,
 	hours,
 	shortHours
 } from './format';
@@ -36,6 +37,11 @@ describe('formatDate', () => {
 	});
 	it('reads a day number', () => {
 		expect(formatDayNumber(0)).toBe('1 Jan 1970');
+	});
+	it('writes a clock time in the time zone it is given', () => {
+		const late = Date.UTC(2027, 1, 4, 23, 30);
+		expect(formatTime(late, 'UTC')).toBe('23:30');
+		expect(formatTime(late, 'Europe/Brussels')).toBe('00:30');
 	});
 });
 

@@ -8,9 +8,19 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Shapes from '$lib/ui/poster/Shapes.svelte';
+	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { EMPTY } from '$lib/ui/art/empty.js';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
+	import alpe from './thumbs/alpe.webp';
+	import city from './thumbs/city.webp';
+	import five from './thumbs/five.webp';
+	import flat from './thumbs/flat.webp';
+	import galibier from './thumbs/galibier.webp';
+	import halfway from './thumbs/halfway.webp';
+	import huy from './thumbs/huy.webp';
+	import ten from './thumbs/ten.webp';
+	import ventoux from './thumbs/ventoux.webp';
 	import {
 		figuresOn,
 		firstKnownDay,
@@ -30,9 +40,7 @@
 	import NumbersView from './NumbersView.svelte';
 	import PowerView from './PowerView.svelte';
 	import RoadView from './RoadView.svelte';
-	import { poster } from './places';
 	import { OPENING_SECONDS, openingStop, stopNear, stopsFor } from './power';
-	import { STEPS, strip } from './road';
 	import { bottleWords, climbWords, numbersWords, powerWords, type Words } from './answer';
 	import { rows, thanText, thenText, timeText } from './words';
 
@@ -52,6 +60,9 @@
 		onSport: (id: SportId) => void;
 	} = $props();
 
+	/** The size of the page, for the picture of the empty state. */
+	let width = $state(0);
+	let height = $state(0);
 	/** The four tabs. */
 	type Tab = 'numbers' | 'road' | 'power' | 'bottles';
 	/** The tab the athlete asked for. */
@@ -300,16 +311,33 @@
 	const artSky = $derived(
 		tab === 'road' && place ? `var(--poster-${place.id}-sky-1)` : 'var(--time-sky)'
 	);
-	/** A place's poster as a small thumbnail for the wide place rows. */
-	const thumb = (id: string) => poster(id, 60, 44);
+	/** A place's picture as a small thumbnail for the wide place rows, photographed from the prototype. */
+	const thumbs: Readonly<Record<string, string>> = {
+		ventoux,
+		alpe,
+		galibier,
+		huy,
+		flat,
+		five,
+		ten,
+		halfway,
+		city
+	};
 </script>
 
-<div class="time">
+<div class="time" bind:clientWidth={width} bind:clientHeight={height}>
 	{#if result === null}
 		<p class="state" role="status">Loading…</p>
 	{:else if !result.ok}
 		<p class="state" role="alert">{result.error}</p>
 	{:else if !data || !past || !quick}
+		{#if width > 0 && height > 0}
+			<Drawing
+				art={EMPTY.meet(width, height, width > 700)}
+				box={[0, 0, width, height]}
+				class="fill"
+			/>
+		{/if}
 		<div class="empty">
 			<h1 class="visually-hidden">Time machine</h1>
 			<p>Ride for a month, then meet yourself here</p>
@@ -396,25 +424,14 @@
 				{#if tab === 'road'}
 					<div class="spots" role="group" aria-label="Where" bind:this={chips}>
 						{#each placeRows as row (row.id)}
-							{@const scene = thumb(row.id)}
 							<button
 								type="button"
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-								<svg class="thumb" viewBox="0 0 60 44" aria-hidden="true">
-									{#each scene.art as { shapes, clip }, index (index)}
-										{#if clip}
-											<clipPath id="thumb-{row.id}-{index}"><path d={clip} /></clipPath>
-											<g clip-path="url(#thumb-{row.id}-{index})"><Shapes {shapes} /></g>
-										{:else}
-											<Shapes {shapes} />
-										{/if}
-									{/each}
-									<path d={strip(scene, STEPS, 0)} fill="var(--poster-{row.id}-road)" />
-									<Shapes shapes={scene.flag} />
-									<Shapes shapes={scene.fore} />
-								</svg>
+								{#if thumbs[row.id]}
+									<img class="thumb" src={thumbs[row.id]} alt="" width="60" height="44" />
+								{/if}
 								<span>{row.name}</span>
 								<b>{row.better === null ? '--' : timeText(row.better)}</b>
 							</button>
@@ -442,13 +459,22 @@
 	.time {
 		--pad: 1.25rem;
 		container: time / inline-size;
-		flex: 1 0 auto;
+		position: relative;
+		flex: 1;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		margin-inline: 0;
+		overflow-y: auto;
 		background: var(--color-bg);
 		color: var(--color-text);
 		line-height: 1.4;
+	}
+	.time > :global(.fill) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 	}
 	.time,
 	.time :global(*) {
@@ -460,18 +486,19 @@
 	}
 	.frame {
 		flex: 1;
-		display: grid;
-		grid-template: 'art' auto 'panel' auto / minmax(0, 1fr);
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
 	}
 	.art {
 		grid-area: art;
 		position: relative;
-		overflow: hidden;
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-x: hidden;
+		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
-		/* A share of the height between the page switch and the tab bar, at least 26.875rem;
-		   it grows when the numbers need more rows. */
-		min-height: max(26.875rem, calc((100dvh - var(--switch-height) - 3.5rem - 1px) * 0.62));
 	}
 	.says {
 		position: relative;
@@ -483,6 +510,7 @@
 		display: flex;
 		align-items: center;
 		min-height: 44px;
+		margin: 0;
 		padding-right: 100px;
 		font-size: 1.125rem;
 		font-weight: 600;
@@ -490,6 +518,7 @@
 	}
 	.says h1 {
 		max-width: 80%;
+		margin: 0;
 		font-size: clamp(2.1rem, 11cqw, 2.75rem);
 		font-weight: 750;
 		line-height: 1;
@@ -497,7 +526,7 @@
 		text-wrap: balance;
 	}
 	.says .more {
-		margin-top: 0.4rem;
+		margin: 0.4rem 0 0;
 		font-size: 1.0625rem;
 	}
 	.sport {
@@ -544,9 +573,12 @@
 	}
 	.panel {
 		grid-area: panel;
+		flex: 0 0 auto;
 		display: grid;
 		align-content: start;
 		gap: 0.9rem;
+		max-height: 100%;
+		overflow-y: auto;
 		padding: 0.9rem var(--pad) 1.25rem;
 	}
 	.what {
@@ -614,31 +646,72 @@
 		font-size: 1.0625rem;
 	}
 	.empty {
-		display: grid;
-		justify-items: center;
-		gap: 1.5rem;
-		margin: auto;
-		padding: 2rem;
+		position: relative;
+		z-index: 1;
+		display: block;
+		margin: 0;
+		padding: 2rem 1.25rem;
+		text-align: left;
 	}
 	.empty p {
-		margin: 0;
+		margin: 0 0 1.1rem;
 		max-width: 20rem;
-		font-size: 1.75rem;
-		font-weight: 700;
-		line-height: 1.15;
-		letter-spacing: -0.02em;
-		text-align: center;
+		color: var(--empty-ink);
+		font-size: 1.85rem;
+		font-weight: 800;
+		line-height: 1.08;
+		letter-spacing: -0.03em;
+		text-align: left;
 		text-wrap: balance;
 	}
+	.empty .go {
+		background: var(--empty-ink);
+		color: var(--poster-paper);
+	}
+	/* On the fixed-color picture the focus ring keeps the picture's ink, in every scheme. */
+	.empty :focus-visible {
+		outline-color: var(--empty-ink);
+	}
+	/* Short phones give the picture less room first; the controls stay in one screen. */
+	@media (max-height: 700px) and (max-width: 999px) {
+		.panel {
+			gap: 0.55rem;
+			padding: 0.55rem var(--pad) 0.3rem;
+		}
+		.what button {
+			padding-inline: 0.2rem;
+		}
+		.says {
+			padding-top: 0.35rem;
+		}
+		.says .line {
+			min-height: 32px;
+		}
+		.says h1 {
+			font-size: 2rem;
+		}
+		.says .more {
+			margin-top: 0.25rem;
+			font-size: 1rem;
+		}
+	}
 	@container time (min-width: 43.25rem) {
+		.empty {
+			padding: 3.4rem 2.2rem;
+		}
+		.empty p {
+			max-width: 30rem;
+			font-size: 3rem;
+		}
 		.frame {
+			display: grid;
 			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
 		}
 		.art {
-			min-height: 430px;
+			min-height: 0;
 		}
 		.panel {
-			max-height: 100dvh;
+			max-height: 100%;
 			overflow-y: auto;
 			padding: 1.5rem 1.5rem 2rem;
 			gap: 1.25rem;
@@ -692,13 +765,56 @@
 			color: var(--color-text);
 		}
 	}
-	/* Low landscape phones: the picture keeps its minimum height and the page scrolls. */
+	/* Low landscape phones keep the side panel, but use the compact controls there too. */
 	@media (max-height: 480px) {
 		.art {
-			min-height: 430px;
+			min-height: 0;
+		}
+		.says {
+			padding: 0.35rem 1.25rem 0;
+		}
+		.says .line {
+			min-height: 30px;
 		}
 		.says h1 {
 			font-size: 2rem;
+		}
+		.sport {
+			top: 0.6rem;
+			right: 1.25rem;
+		}
+		.panel {
+			grid-auto-rows: max-content;
+			gap: 0.55rem;
+			padding: 0.75rem 1rem;
+		}
+		.what button {
+			min-height: 44px;
+		}
+		.spots {
+			display: flex;
+			gap: 0.5rem;
+			margin-inline: -1rem;
+			padding: 3px 1rem;
+			overflow-x: auto;
+		}
+		.spots button {
+			min-height: 44px;
+			padding: 0 1rem;
+			border-radius: 99px;
+			background: var(--color-surface);
+			text-align: center;
+		}
+		.spots .thumb,
+		.spots b {
+			display: none;
+		}
+		.spots span {
+			flex: none;
+		}
+		.spots [aria-pressed='true'] {
+			background: var(--color-text);
+			color: var(--color-surface);
 		}
 	}
 </style>
