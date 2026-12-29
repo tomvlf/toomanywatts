@@ -527,6 +527,7 @@ athlete.
 		connect={thenRead(async (key, model) => (await ai()).connect(key, model), read.assistant)}
 		chooseModel={async (model) => (await ai()).chooseModel(model)}
 		disconnect={thenRead(async () => (await ai()).disconnect(), read.assistant)}
+		listModels={async (key) => (await ai()).listModels(key)}
 	/>
 	<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
 </SettingsPanel>
