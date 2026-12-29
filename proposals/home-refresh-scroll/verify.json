@@ -1,0 +1,2658 @@
+[
+  {
+    "width": 360,
+    "height": 480,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 274.9375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 62,
+      "maximumWeekScroll": 62,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 90,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 148,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 274.9375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 62,
+      "maximumWeekScroll": 62,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 90,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 104,
+          "scroll": 496,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 265.84375,
+      "cardOverflow": 14,
+      "maximumCardScroll": 14,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 97,
+      "maximumWeekScroll": 97,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 62,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 143,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 265.84375,
+      "cardOverflow": 14,
+      "maximumCardScroll": 14,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 97,
+      "maximumWeekScroll": 97,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 62,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 99,
+          "scroll": 837,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 24,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 256.75,
+      "cardOverflow": 128,
+      "maximumCardScroll": 128,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 173,
+      "maximumWeekScroll": 173,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 74,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 138,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 24,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 256.75,
+      "cardOverflow": 128,
+      "maximumCardScroll": 128,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 173,
+      "maximumWeekScroll": 173,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 74,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 53,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 86,
+          "scroll": 1339,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 238.546875,
+      "cardOverflow": 125,
+      "maximumCardScroll": 125,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 72,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 128,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 238.546875,
+      "cardOverflow": 125,
+      "maximumCardScroll": 125,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 72,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 59,
+          "scroll": 2381,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 334.21875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 3,
+      "maximumWeekScroll": 3,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 149,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 149,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 313.9375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 23,
+      "maximumWeekScroll": 23,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 129,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 125,
+          "scroll": 496,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 304.84375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 72,
+      "maximumWeekScroll": 72,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 87,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 164,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 304.84375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 72,
+      "maximumWeekScroll": 72,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 87,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 120,
+          "scroll": 837,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 24,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 295.75,
+      "cardOverflow": 89,
+      "maximumCardScroll": 89,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 173,
+      "maximumWeekScroll": 173,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 74,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 159,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 24,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 295.75,
+      "cardOverflow": 89,
+      "maximumCardScroll": 89,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 173,
+      "maximumWeekScroll": 173,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 74,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 53,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 107,
+          "scroll": 1339,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 277.546875,
+      "cardOverflow": 98,
+      "maximumCardScroll": 98,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 84,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 149,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 360,
+    "height": 540,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 277.546875,
+      "cardOverflow": 98,
+      "maximumCardScroll": 98,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 84,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 80,
+          "scroll": 2381,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 362.21875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 152,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 149,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 320,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 17,
+      "maximumWeekScroll": 17,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 135,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 147,
+          "scroll": 496,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 323.046875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 54,
+      "maximumWeekScroll": 54,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 105,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 174,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 323.046875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 54,
+      "maximumWeekScroll": 54,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 105,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 130,
+          "scroll": 837,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 24,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 313.9375,
+      "cardOverflow": 71,
+      "maximumCardScroll": 71,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 173,
+      "maximumWeekScroll": 173,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 74,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 169,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 24,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 313.9375,
+      "cardOverflow": 71,
+      "maximumCardScroll": 71,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 173,
+      "maximumWeekScroll": 173,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 74,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 53,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 116,
+          "scroll": 1339,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 295.75,
+      "cardOverflow": 85,
+      "maximumCardScroll": 85,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 89,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 159,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 360,
+    "height": 568,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 295.75,
+      "cardOverflow": 85,
+      "maximumCardScroll": 85,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 89,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 89,
+          "scroll": 2381,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 434.21875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 193,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 152,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 149,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 320,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 17,
+      "maximumWeekScroll": 17,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 135,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 61,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 202,
+          "scroll": 496,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 145,
+      "weekOverflow": 1,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 158,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 169,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 145,
+      "weekOverflow": 1,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 158,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 125,
+          "scroll": 837,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 24,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 427.34375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 130,
+      "maximumWeekScroll": 130,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 117,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 128,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 24,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 427.34375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 130,
+      "maximumWeekScroll": 130,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 117,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 53,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 75,
+          "scroll": 1339,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 405.78125,
+      "cardOverflow": 112,
+      "maximumCardScroll": 112,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 226,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 121,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 405.78125,
+      "cardOverflow": 112,
+      "maximumCardScroll": 112,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 226,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 51,
+          "scroll": 2381,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 534.21875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 283.4,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 154,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 149,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 320,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 17,
+      "maximumWeekScroll": 17,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 135,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 84,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 279,
+          "scroll": 496,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 452,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 197,
+      "weekOverflow": 1,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 158,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 217,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 145,
+      "weekOverflow": 1,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 158,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 55,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 214,
+          "scroll": 837,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 24,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 480,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 78,
+      "maximumWeekScroll": 78,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 169,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 175,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 24,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 480,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 78,
+      "maximumWeekScroll": 78,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 169,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 53,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 122,
+          "scroll": 1339,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 482.78125,
+      "cardOverflow": 35,
+      "maximumCardScroll": 35,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 226,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 144,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 740,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 482.78125,
+      "cardOverflow": 35,
+      "maximumCardScroll": 35,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 226,
+      "weekOverflow": 200,
+      "maximumWeekScroll": 200,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 74,
+          "scroll": 2381,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 638.21875,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 374.6,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 156,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 149,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 320,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 97,
+      "weekOverflow": 17,
+      "maximumWeekScroll": 17,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 135,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 108,
+          "scroll": 149,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 359,
+          "scroll": 496,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 556,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 301,
+      "weekOverflow": 1,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 158,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 217,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 145,
+      "weekOverflow": 1,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 158,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 77,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 296,
+          "scroll": 837,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 24,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 480,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 78,
+      "maximumWeekScroll": 78,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 169,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 279,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 24,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 480,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 139,
+      "weekOverflow": 78,
+      "maximumWeekScroll": 78,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 169,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 61,
+          "scroll": 372,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 218,
+          "scroll": 1339,
+          "top": 0,
+          "line": 37.2,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 562.859375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 226,
+      "weekOverflow": 155,
+      "maximumWeekScroll": 155,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 144,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 168,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 562.859375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 226,
+      "weekOverflow": 155,
+      "maximumWeekScroll": 155,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 144,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 98,
+          "scroll": 2381,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 320,
+    "height": 640,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 118,
+      "weekOverflow": 36,
+      "maximumWeekScroll": 36,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 121,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 169,
+          "scroll": 310,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 320,
+    "height": 640,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 118,
+      "weekOverflow": 36,
+      "maximumWeekScroll": 36,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 121,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 310,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 125,
+          "scroll": 930,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 320,
+    "height": 640,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 405.78125,
+      "cardOverflow": 172,
+      "maximumCardScroll": 172,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 286,
+      "weekOverflow": 198,
+      "maximumWeekScroll": 198,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 121,
+          "scroll": 694,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 320,
+    "height": 640,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 405.78125,
+      "cardOverflow": 172,
+      "maximumCardScroll": 172,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 286,
+      "weekOverflow": 198,
+      "maximumWeekScroll": 198,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 694,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 51,
+          "scroll": 2678,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 556,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 298,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 161,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 217,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 400,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 142,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "clip",
+      "weekClientHeight": 161,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 84,
+          "scroll": 217,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 289,
+          "scroll": 744,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 562.859375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 229,
+      "weekOverflow": 160,
+      "maximumWeekScroll": 160,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 141,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 168,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 562.859375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 229,
+      "weekOverflow": 160,
+      "maximumWeekScroll": 160,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 141,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 645,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 98,
+          "scroll": 2083,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 297,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 86,
+      "maximumWeekScroll": 86,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 79,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 93,
+          "scroll": 93,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 253.484375,
+      "cardOverflow": 27,
+      "maximumCardScroll": 27,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 121,
+      "weekOverflow": 103,
+      "maximumWeekScroll": 103,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 62,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 44,
+          "scroll": 93,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 93,
+          "scroll": 372,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "font": 32,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 253.484375,
+      "cardOverflow": 45,
+      "maximumCardScroll": 45,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 76,
+      "weekOverflow": 121,
+      "maximumWeekScroll": 121,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 137,
+          "scroll": 298,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "font": 32,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 253.484375,
+      "cardOverflow": 45,
+      "maximumCardScroll": 45,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 76,
+      "weekOverflow": 121,
+      "maximumWeekScroll": 121,
+      "weekOverflowStyle": "auto",
+      "weekClientHeight": 99,
+      "weekDisplay": "grid",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": false,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 70,
+          "scroll": 298,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 67,
+          "scroll": 1041,
+          "top": 0,
+          "line": 49.6,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": true
+  },
+  {
+    "width": 1392,
+    "height": 850,
+    "font": 16,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 775.609375,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 0,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "visible",
+      "weekClientHeight": 0,
+      "weekDisplay": "contents",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 74,
+          "scroll": 74,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 1392,
+    "height": 850,
+    "font": 16,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 527.640625,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 0,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "visible",
+      "weekClientHeight": 0,
+      "weekDisplay": "contents",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 74,
+          "scroll": 74,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 248,
+          "scroll": 248,
+          "top": 0,
+          "line": 24.8,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 1392,
+    "height": 850,
+    "font": 20,
+    "mode": "shell",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 757,
+      "cardOverflow": 0,
+      "maximumCardScroll": 0,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 0,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "visible",
+      "weekClientHeight": 0,
+      "weekDisplay": "contents",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 93,
+          "scroll": 93,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  },
+  {
+    "width": 1392,
+    "height": 850,
+    "font": 20,
+    "mode": "tall",
+    "metrics": {
+      "docOverflow": 0,
+      "mainOverflow": 0,
+      "homeHeight": 447,
+      "cardOverflow": 70,
+      "maximumCardScroll": 70,
+      "cardOverflowStyle": "auto",
+      "cardInsideRoom": true,
+      "pictureFoot": 0,
+      "weekOverflow": 0,
+      "maximumWeekScroll": 0,
+      "weekOverflowStyle": "visible",
+      "weekClientHeight": 0,
+      "weekDisplay": "contents",
+      "startInside": true,
+      "noOverlap": true,
+      "titleVisible": true,
+      "notices": [
+        {
+          "name": "shell-notices",
+          "client": 93,
+          "scroll": 93,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        },
+        {
+          "name": "P",
+          "client": 310,
+          "scroll": 310,
+          "top": 0,
+          "line": 31,
+          "overflow": "auto",
+          "firstLineVisible": true
+        }
+      ]
+    },
+    "failures": [],
+    "titleFallback": false
+  }
+]

@@ -162,7 +162,7 @@ test('the chosen day keeps its actions on the first screen of a small phone', as
 	// The dev server cannot register its service worker (self-signed certificate); the banner
 	// that reports it takes room no installed app gives it, so hide it for the measurement.
 	await page.waitForTimeout(600);
-	await page.addStyleTag({ content: 'main > p { display: none !important; }' });
+	await page.addStyleTag({ content: 'main > .shell-notices > p { display: none !important; }' });
 	const main = page.locator('main');
 	// The page itself never scrolls: a short window shrinks the day card, whose middle
 	// scrolls by itself while its actions stay pinned under it.

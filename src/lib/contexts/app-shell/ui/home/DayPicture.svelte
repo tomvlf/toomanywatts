@@ -24,6 +24,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		goal = null,
 		form = null,
 		foot,
+		reportWords,
 		wide,
 		leaving = false,
 		onstep
@@ -50,6 +51,8 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		form?: Readonly<{ word: string; href: string }> | null;
 		/** The top of the card over the picture, in pixels. */
 		foot: number;
+		/** Report the title block's height so the phone card never covers it. */
+		reportWords: (height: number) => void;
 		/** Whether the card stands beside the picture. */
 		wide: boolean;
 		/** The ride is starting: the rider sets off. */
@@ -66,6 +69,8 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	let h = $state(0);
 	/** The height of the words above it, in pixels. */
 	let words = $state(0);
+	$effect(() => reportWords(words));
+	onDestroy(() => reportWords(0));
 	/** The width of the balloon with the form, in pixels. */
 	let balloon = $state(0);
 	/** Whether the page has just opened: the rider then rides in. */
@@ -249,7 +254,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	h1 {
 		margin: 0;
 		max-width: 17rem;
-		font-size: 2.75rem;
+		font-size: clamp(2rem, 10cqw + 1rem, 2.75rem);
 		font-weight: 780;
 		line-height: 1;
 		letter-spacing: -0.04em;

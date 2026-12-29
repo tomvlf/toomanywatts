@@ -1,0 +1,137 @@
+[
+  {
+    "width": 360,
+    "height": 640,
+    "font": 16,
+    "metrics": {
+      "clientHeight": 152,
+      "scrollHeight": 152,
+      "rectHeight": 152.15625,
+      "maximumScrollTop": 0,
+      "data": "clip",
+      "children": [
+        {
+          "top": 0,
+          "bottom": 44,
+          "height": 44
+        },
+        {
+          "top": 51.1875,
+          "bottom": 152.15625,
+          "height": 100.96875
+        }
+      ],
+      "flex": "1 1 auto",
+      "minHeight": "49.5938px",
+      "overflow": "clip"
+    }
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "font": 20,
+    "metrics": {
+      "clientHeight": 158,
+      "scrollHeight": 159,
+      "rectHeight": 158.125,
+      "maximumScrollTop": 0,
+      "data": "clip",
+      "children": [
+        {
+          "top": 0,
+          "bottom": 44,
+          "height": 44
+        },
+        {
+          "top": 53,
+          "bottom": 158.125,
+          "height": 105.125
+        }
+      ],
+      "flex": "1 1 auto",
+      "minHeight": "62px",
+      "overflow": "clip"
+    }
+  },
+  {
+    "width": 360,
+    "height": 844,
+    "font": 20,
+    "metrics": {
+      "clientHeight": 158,
+      "scrollHeight": 159,
+      "rectHeight": 158.125,
+      "maximumScrollTop": 0,
+      "data": "clip",
+      "children": [
+        {
+          "top": 0,
+          "bottom": 44,
+          "height": 44
+        },
+        {
+          "top": 53,
+          "bottom": 158.125,
+          "height": 105.125
+        }
+      ],
+      "flex": "1 1 auto",
+      "minHeight": "62px",
+      "overflow": "clip"
+    }
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "font": 20,
+    "metrics": {
+      "clientHeight": 161,
+      "scrollHeight": 161,
+      "rectHeight": 160.84375,
+      "maximumScrollTop": 0,
+      "data": "clip",
+      "children": [
+        {
+          "top": 0,
+          "bottom": 44,
+          "height": 44
+        },
+        {
+          "top": 53,
+          "bottom": 160.84375,
+          "height": 107.84375
+        }
+      ],
+      "flex": "1 1 auto",
+      "minHeight": "62px",
+      "overflow": "clip"
+    }
+  },
+  {
+    "width": 360,
+    "height": 480,
+    "font": 32,
+    "metrics": {
+      "clientHeight": 99,
+      "scrollHeight": 299,
+      "rectHeight": 99.1875,
+      "maximumScrollTop": 200,
+      "data": "auto",
+      "children": [
+        {
+          "top": 0,
+          "bottom": 169.265625,
+          "height": 169.265625
+        },
+        {
+          "top": 183.65625,
+          "bottom": 298.359375,
+          "height": 114.703125
+        }
+      ],
+      "flex": "1 1 auto",
+      "minHeight": "99.1875px",
+      "overflow": "auto"
+    }
+  }
+]

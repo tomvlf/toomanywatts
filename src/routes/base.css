@@ -813,7 +813,7 @@ main.wrap:focus {
 /*
  * Full bleed (DESIGN.md "Map and sheet"): the page fills the screen beside the sidebar or rail, or
  * above the tab bar on phones. App notices keep their own height above it; when they
- * leave less than the page needs, it scrolls.
+ * leave less than the page needs, it scrolls. Home bounds its notices instead, below.
  */
 :root:has(main.bleed) body > div {
 	display: flex;
@@ -833,6 +833,56 @@ main.wrap.bleed {
 main.bleed > * {
 	flex: none;
 	margin-inline: 1rem;
+}
+/* The persistent wrapper leaves every other route's notice DOM and flex items unchanged. */
+.shell-notices {
+	display: contents;
+}
+main.bleed > .shell-notices > * {
+	flex: none;
+	margin-inline: 1rem;
+}
+/* Home keeps the outer shell still. Shell notices share one bounded region and a route alert yields
+   beside it, while the page keeps enough room for its picture and actions instead of collapsing. */
+main.bleed:has(> .home) {
+	overflow-y: hidden;
+}
+main.bleed:has(> .home) > .shell-notices {
+	display: block;
+}
+main.bleed:has(> .home) > :is(.shell-notices, p) {
+	flex: 0 1 auto;
+	min-height: 0;
+	margin-block: 0;
+	overflow-y: auto;
+}
+main.bleed:has(> .home) > .shell-notices > * {
+	margin-inline: 0;
+}
+main.bleed:has(> .home) > .shell-notices > p {
+	margin-block: 0;
+}
+main.bleed:has(> .home) > .shell-notices > button {
+	display: block;
+	min-height: 44px;
+}
+/* A route alert keeps one line. Shell notices also keep their first line inside the real components'
+   top border and padding, and shell buttons keep their target. */
+main.bleed:has(> .home) > p {
+	min-height: 1lh;
+}
+main.bleed:has(> .home) > .shell-notices:has(> :not(.net:empty)) {
+	min-height: max(44px, calc(1lh + 0.6rem + 1px));
+}
+main.bleed:has(> .home) > .home {
+	flex: 1 0 auto;
+	min-height: min(20rem, 77%);
+}
+/* On a short screen the title may give way before the actions and readable notices do. */
+@media (max-height: 600px) {
+	main.bleed:has(> .home) > .home {
+		min-height: min(20rem, 65%);
+	}
 }
 /* The activities page fills the bleed area completely: no side margin, it grows. */
 main.bleed > .activities-page {

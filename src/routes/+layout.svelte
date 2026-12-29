@@ -133,7 +133,8 @@ Back does.
 	}
 	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
 	const bleed = $derived(
-		page.route.id === '/activity/[id]' ||
+		page.route.id === '/' ||
+			page.route.id === '/activity/[id]' ||
 			page.route.id === '/activities' ||
 			page.route.id === '/climbs' ||
 			page.route.id === '/player' ||
@@ -152,15 +153,7 @@ Back does.
 	}
 </script>
 
-<svelte:head>
-	<!-- An unknown address has no route; the error page names itself. -->
-	{#if page.route.id}<title>{PAGE_TITLES[page.route.id]}</title>{/if}
-</svelte:head>
-<svelte:window onbeforeinstallprompt={offer} />
-<a class="skip-link" href="#main-content">Skip to content</a>
-<Backdrop hidden={bleed || page.url.pathname.startsWith('/player')} />
-{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
-<main id="main-content" class="wrap" class:bleed tabindex="-1">
+{#snippet shellNotices()}
 	<ConnectionStatus />
 	{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
 	<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
@@ -178,5 +171,17 @@ Back does.
 			<button onclick={() => location.reload()}>Reload</button>
 		</p>
 	{/if}
+{/snippet}
+
+<svelte:head>
+	<!-- An unknown address has no route; the error page names itself. -->
+	{#if page.route.id}<title>{PAGE_TITLES[page.route.id]}</title>{/if}
+</svelte:head>
+<svelte:window onbeforeinstallprompt={offer} />
+<a class="skip-link" href="#main-content">Skip to content</a>
+<Backdrop hidden={bleed || page.url.pathname.startsWith('/player')} />
+{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
+<main id="main-content" class="wrap" class:bleed tabindex="-1">
+	<div class="shell-notices">{@render shellNotices()}</div>
 	{@render children()}
 </main>
