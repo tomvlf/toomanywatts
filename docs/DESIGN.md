@@ -619,10 +619,12 @@ across and output up, both logarithmic; the athlete slides sideways to a duratio
 value on their lines, and the gap between the lines is the big number) and **Bottles** (today's and
 the other day's bottle on Athlete's forest road or track). Below the tabs: the places on Climbs,
 the year as an orange hill of fitness with the other day's badge on it, and Year ago, Best and
-Month ago. On a phone the picture and panel share the available height: the tabs, year and quick
-days stay on the first screen, and the picture yields and scrolls inside itself only when its larger
-content cannot fit. Short landscape keeps the side panel but uses compact horizontal place chips.
-The score is gone: the words say who wins on every tab.
+Month ago. On a phone the picture and panel share the available height: compact spacing follows the
+page's actual height, the tabs, year and quick days stay on the first screen, and the picture yields
+and scrolls inside itself only when its larger content cannot fit. Its SVG keeps the same scale as
+its viewBox, so the picture remains full width instead of leaving side bands. Short landscape keeps
+the side panel but uses compact horizontal place chips. The score is gone: the words say who wins on
+every tab.
 
 **What differs from the rules above**
 

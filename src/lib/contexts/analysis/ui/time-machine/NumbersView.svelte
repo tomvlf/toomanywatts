@@ -5,6 +5,7 @@
 	// follows it. The landscape is TIME.numbers of src/lib/ui/art; the rows and their words stay
 	// the page's own. The picture is hidden from screen readers; a real table says the same.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { observeHeight } from '$lib/ui/height';
 	import { TIME } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import Badge from './Badge.svelte';
@@ -44,6 +45,11 @@
 	/** The rows as the drawing needs them: the middle of each name pill and the edges beside it. */
 	let measured = $state.raw<readonly { y: number; left: number; right: number; then: number }[]>([]);
 
+	$effect(() => {
+		if (!root) return;
+		return observeHeight(root, (height) => (h = height));
+	});
+
 	// The rows are HTML; the drawing needs their places in the picture, measured on the page.
 	$effect(() => {
 		if (!root || !list || !w || !h || !rows.length) return;
@@ -81,7 +87,7 @@
 	const near = (by: number) => Math.min(15, Math.max(-15, by));
 </script>
 
-<div class="numbers" bind:this={root} bind:clientWidth={w} bind:clientHeight={h}>
+<div class="numbers" bind:this={root} bind:clientWidth={w}>
 	{#if w > 0 && h > 0 && rows.length}
 		{#if art}
 			<Drawing {art} box={[0, 0, w, artH]} class="fill" />
@@ -146,7 +152,8 @@
 		position: absolute;
 		inset: 0;
 		width: 100%;
-		height: 100%;
+		height: auto;
+		bottom: auto;
 	}
 	.who {
 		position: absolute;
@@ -221,7 +228,7 @@
 			font-size: 1.25rem;
 		}
 	}
-	@media (max-height: 700px) and (max-width: 999px) {
+	@container time (max-height: 43rem) and (max-width: 999px) {
 		.pull li {
 			font-size: 1rem;
 			line-height: 1.2;

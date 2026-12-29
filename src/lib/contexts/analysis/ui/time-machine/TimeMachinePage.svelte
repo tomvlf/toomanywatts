@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { observeHeight } from '$lib/ui/height';
 	import { EMPTY } from '$lib/ui/art/empty.js';
 	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -260,8 +261,14 @@
 	}
 	/** The row of tabs on the page. */
 	let tablist = $state<HTMLElement>();
+	/** The words above the picture. */
+	let says = $state<HTMLElement>();
 	/** The height of the words, in pixels. */
 	let low = $state(0);
+	$effect(() => {
+		if (!says) return;
+		return observeHeight(says, (height) => (low = height));
+	});
 	/** Lets the keyboard go from tab to tab. */
 	async function tabKey(event: KeyboardEvent) {
 		const by: Record<string, number> = {
@@ -353,7 +360,7 @@
 				style:color={artInk}
 				style:background={artSky}
 			>
-				<div class="says" aria-live="polite" bind:clientHeight={low}>
+				<div class="says" aria-live="polite" bind:this={says}>
 					<p class="line">{words.line}</p>
 					<h1><span class="visually-hidden">Time machine: </span>{words.big}</h1>
 					{#each words.more as more (more)}
@@ -458,7 +465,7 @@
 <style>
 	.time {
 		--pad: 1.25rem;
-		container: time / inline-size;
+		container: time / size;
 		position: relative;
 		flex: 1;
 		min-height: 0;
@@ -673,7 +680,7 @@
 		outline-color: var(--empty-ink);
 	}
 	/* Short phones give the picture less room first; the controls stay in one screen. */
-	@media (max-height: 700px) and (max-width: 999px) {
+	@container time (max-height: 43rem) and (max-width: 999px) {
 		.panel {
 			gap: 0.55rem;
 			padding: 0.55rem var(--pad) 0.3rem;

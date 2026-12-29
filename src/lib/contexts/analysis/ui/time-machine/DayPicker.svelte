@@ -222,7 +222,7 @@
 			display: none;
 		}
 	}
-	@media (max-height: 700px) {
+	@container time (max-height: 43rem) {
 		.when {
 			padding-block: 0.4rem 0.5rem;
 		}

@@ -5,6 +5,7 @@
 	// Sliding sideways chooses the time; both values stand on their own line, and the gap between
 	// them is the page's big number. The axis, the dots and the time marks stay the page's own.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { observeHeight } from '$lib/ui/height';
 	import { TIME, type TimeBox } from '$lib/ui/art/time.js';
 	import { n } from '$lib/ui/poster/shapes';
 	import { formatSpan } from '$lib/shared-kernel/units';
@@ -50,6 +51,10 @@
 	let w = $state(0);
 	/** The height below the words, in pixels. */
 	let h = $state(0);
+	$effect(() => {
+		if (!root) return;
+		return observeHeight(root, (height) => (h = height));
+	});
 	/** How much larger everything is on a wide screen. */
 	const u = $derived(w > 700 ? 1.7 : 1);
 	/** The same for text and dots, which grow less. */
@@ -186,7 +191,7 @@
 	}
 </script>
 
-<div class="power" bind:this={root} bind:clientWidth={w} bind:clientHeight={h}>
+<div class="power" bind:this={root} bind:clientWidth={w}>
 	{#if scale && now.curve}
 		{#if art}
 			<Drawing {art} box={[0, 0, w, artH]} class="land" />
@@ -275,7 +280,8 @@
 		position: absolute;
 		inset: 0;
 		width: 100%;
-		height: 100%;
+		height: auto;
+		bottom: auto;
 	}
 	.grip {
 		position: absolute;
@@ -307,7 +313,7 @@
 		background: var(--time-ink);
 		color: var(--poster-paper);
 	}
-	@media (max-height: 700px) and (max-width: 999px) {
+	@container time (max-height: 43rem) and (max-width: 999px) {
 		.power {
 			min-height: 220px;
 		}

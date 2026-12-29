@@ -5,6 +5,7 @@
 	// the shown year, fuller is fresher. Fitness and form count every sport, so the sport only
 	// changes the scene. The name pins stay the page's own.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { observeHeight } from '$lib/ui/height';
 	import { TIME } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { bottleFill, levelOf } from '../athlete/bottle';
@@ -32,10 +33,16 @@
 		most: number;
 	} = $props();
 
+	/** The picture's box. */
+	let root = $state<HTMLElement>();
 	/** The width, in pixels. */
 	let w = $state(0);
 	/** The height below the words, in pixels. */
 	let h = $state(0);
+	$effect(() => {
+		if (!root) return;
+		return observeHeight(root, (height) => (h = height));
+	});
 	/** How much larger everything is on a wide screen. */
 	const u = $derived(w > 700 ? 1.7 : 1);
 	/** The height of the whole picture, in pixels. */
@@ -78,7 +85,7 @@
 	);
 </script>
 
-<div class="bottles" bind:clientWidth={w} bind:clientHeight={h}>
+<div class="bottles" bind:this={root} bind:clientWidth={w}>
 	{#if art}
 		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
 		<span class="pin name then" aria-hidden="true" style:left="{left}px">{other}</span>
@@ -96,7 +103,8 @@
 		position: absolute;
 		inset: 0;
 		width: 100%;
-		height: 100%;
+		height: auto;
+		bottom: auto;
 	}
 	.pin {
 		position: absolute;
@@ -115,7 +123,7 @@
 		background: var(--athlete-ink);
 		color: var(--poster-paper);
 	}
-	@media (max-height: 700px) and (max-width: 999px) {
+	@container time (max-height: 43rem) and (max-width: 999px) {
 		.bottles {
 			min-height: 200px;
 		}

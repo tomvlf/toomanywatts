@@ -20,6 +20,23 @@ async function open(page: Page, rows?: Parameters<typeof seedAthlete>[1]) {
 }
 const year = () => ({ recordings: recordings(), thresholds: thresholds() });
 
+/** The SVG and its viewBox must use the same scale, or `meet` leaves side bands. */
+async function expectFullWidthDrawings(page: Page) {
+	const art = await page.locator('#time-stage').boundingBox();
+	expect(art).not.toBeNull();
+	const drawings = page.locator('#time-stage > div > svg[viewBox]');
+	expect(await drawings.count()).toBeGreaterThan(0);
+	for (const drawing of await drawings.all()) {
+		const box = await drawing.boundingBox();
+		const viewBox = (await drawing.getAttribute('viewBox'))!.split(' ').map(Number);
+		expect(box).not.toBeNull();
+		expect(viewBox).toHaveLength(4);
+		expect(Math.abs(box!.width - art!.width)).toBeLessThan(1);
+		expect(Math.abs(box!.width - viewBox[2]!)).toBeLessThan(1);
+		expect(Math.abs(box!.height - viewBox[3]!)).toBeLessThan(1);
+	}
+}
+
 test('an empty app says how to start, without tabs', async ({ page }) => {
 	await open(page);
 	await expect(page.getByRole('tab')).toHaveCount(0);
@@ -117,6 +134,8 @@ test('keeps the comparison controls on the first screen on every tab', async ({ 
 	await page.addStyleTag({ content: 'main > p { display: none !important; }' });
 	for (const viewport of [
 		{ width: 360, height: 640 },
+		{ width: 360, height: 740 },
+		{ width: 360, height: 800 },
 		{ width: 390, height: 844 },
 		{ width: 844, height: 390 },
 		{ width: 1392, height: 850 }
@@ -136,6 +155,7 @@ test('keeps the comparison controls on the first screen on every tab', async ({ 
 			await expect
 				.poll(() => page.locator('.art').evaluate((el) => el.scrollHeight - el.clientHeight))
 				.toBe(0);
+			await expectFullWidthDrawings(page);
 			for (const label of ['Year ago', 'Best', 'Month ago']) {
 				const target = await quick(page, label).boundingBox();
 				expect(target).not.toBeNull();
@@ -169,6 +189,7 @@ test('keeps the day controls reachable with enlarged text', async ({ page }) => 
 			await expect
 				.poll(() => page.locator('.what').evaluate((el) => el.scrollWidth - el.clientWidth))
 				.toBe(0);
+			await expectFullWidthDrawings(page);
 			for (const label of ['Year ago', 'Best', 'Month ago']) {
 				const target = await quick(page, label).boundingBox();
 				expect(target).not.toBeNull();

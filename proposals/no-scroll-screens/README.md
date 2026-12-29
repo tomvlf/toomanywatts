@@ -64,7 +64,8 @@ already scales the rider down to 0.4 — so the floor bought nothing but scrolli
 The Time machine was the other intentional exception when this audit was written. Its later
 follow-up keeps the tabs, year and quick-date controls on the first screen at phone and landscape
 sizes; the picture is the internal scroll fallback when enlarged content cannot fit. See
-[the Time machine record](../time-machine-no-scroll/README.md) and its screenshots.
+[the first Time machine record](../time-machine-no-scroll/README.md), its screenshots, and the
+[full-width follow-up](../time-machine-full-width/README.md).
 
 ## Still scrolling, by design
 

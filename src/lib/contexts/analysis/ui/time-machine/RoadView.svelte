@@ -4,6 +4,7 @@
 	// up its road, the faster one at the flag. The gap is said in the page's words, not on the
 	// picture. The landscape is TIME.place of src/lib/ui/art; the badges stay the page's own.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import { observeHeight } from '$lib/ui/height';
 	import { TIME, type TimePlace } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Place } from '../../application/queries/time-machine';
@@ -35,12 +36,19 @@
 
 	/** How long the race on screen lasts, in milliseconds. */
 	const RACE_MS = 1400;
+	/** The picture's box. */
+	let root = $state<HTMLElement>();
 	/** The width, in pixels. */
 	let w = $state(0);
 	/** The height, in pixels. */
 	let h = $state(0);
 	/** How far the race is; 1 is at the flag. */
 	let t = $state(1);
+
+	$effect(() => {
+		if (!root) return;
+		return observeHeight(root, (height) => (h = height));
+	});
 
 	$effect(() => {
 		if (!start.race || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -94,7 +102,7 @@
 	);
 </script>
 
-<div class="road" bind:clientWidth={w} bind:clientHeight={h}>
+<div class="road" bind:this={root} bind:clientWidth={w}>
 	{#if art && scene}
 		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
 		<svg viewBox="0 0 {w} {artH}" aria-hidden="true" class="badges">
@@ -118,9 +126,10 @@
 		position: absolute;
 		inset: 0;
 		width: 100%;
-		height: 100%;
+		height: auto;
+		bottom: auto;
 	}
-	@media (max-height: 700px) and (max-width: 999px) {
+	@container time (max-height: 43rem) and (max-width: 999px) {
 		.road {
 			min-height: 170px;
 		}

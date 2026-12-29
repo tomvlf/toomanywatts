@@ -67,4 +67,5 @@ On /athlete the first screen was checked visually: the figure with its three lab
 on the first screen, and only the zones table below it scrolls into view. The /time-machine row
 above records the later follow-up: its earlier 152/284/19/161 px page scrolls are superseded;
 the tabs, year and quick days now stay on the first screen, with only the picture allowed to scroll
-internally when enlarged content cannot fit. See [the Time machine record](../time-machine-no-scroll/README.md).
+internally when enlarged content cannot fit. See [the first Time machine record](../time-machine-no-scroll/README.md)
+and the [full-width follow-up](../time-machine-full-width/README.md).
