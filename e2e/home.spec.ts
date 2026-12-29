@@ -475,7 +475,17 @@ test('a constrained phone keeps other-day actions and Undo reachable', async ({ 
 	await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
 	await day(page, 'Saturday 6 February').click();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 60_000 });
+	// Diagnostic: name the buttons actually present when the swap button is missing.
+	const swap = button(page, 'Swap with today');
+	try {
+		await expect(swap).toBeVisible({ timeout: 30_000 });
+	} catch (error) {
+		const labels = await page.getByRole('button').allTextContents();
+		const alerts = await page.locator('[role="alert"]').allTextContents();
+		throw new Error(
+			`Swap button missing. Buttons: ${JSON.stringify(labels.map((s) => s.trim()).filter(Boolean))}. Alerts: ${JSON.stringify(alerts)}. ${String(error)}`
+		);
+	}
 	const expectReachable = async (name: string) => {
 		const target = button(page, name);
 		await expect(target).toBeVisible();
