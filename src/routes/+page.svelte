@@ -287,38 +287,31 @@
 		chosen = day.today ? null : day.date;
 		if (!day.today && day.mark === 'planned') void askSwap(day);
 	}
-	/** Asks whether the workout of a day can move to today. Retries while the plan is still
-	 * loading and surfaces failures instead of swallowing them, so the button never silently
-	 * never appears. */
+	/** Asks whether the workout of a day can move to today. */
 	async function askSwap(day: RoadDay) {
 		const session = day.session!.id;
-		// The plan read and the day click can race: wait briefly for planId to appear.
-		let planId: string | undefined;
-		for (let attempt = 0; attempt < 20; attempt++) {
-			planId = plan?.day?.road.planId;
-			if (planId) break;
-			await new Promise((resolve) => setTimeout(resolve, 250));
-			if (untrack(() => chosen) !== day.date) return; // The rider moved on.
-		}
+		const planId = plan?.day?.road.planId;
+		console.log('[askSwap] start', { session, planId, now, chosen: untrack(() => chosen), dayDate: day.date });
 		if (!planId) {
-			problem = 'Couldn’t check whether this workout can move: the plan did not load.';
+			console.log('[askSwap] no planId, returning early');
 			return;
 		}
-		// One retry for a transient read failure; a persistent failure is shown.
-		for (let attempt = 0; attempt < 2; attempt++) {
-			try {
-				const moves = await (await application()).moveDays(planId, session);
-				if (!moves.ok) {
-					if (attempt === 1) problem = `Couldn’t check the move: ${moves.error}`;
-					continue;
-				}
-				const free = moves.value.some(({ date }) => date === now);
-				if (free && untrack(() => chosen) === day.date) swappable = session;
-				return;
-			} catch (cause) {
-				if (attempt === 1)
-					problem = `Couldn’t check the move: ${cause instanceof Error ? cause.message : String(cause)}`;
-			}
+		try {
+			const moves = await (await application()).moveDays(planId, session);
+			console.log('[askSwap] moves result', {
+				ok: moves.ok,
+				error: moves.ok ? null : moves.error,
+				dates: moves.ok ? moves.value.map((m) => m.date) : null,
+				now,
+				includesNow: moves.ok ? moves.value.some(({ date }) => date === now) : null
+			});
+			const free = moves.ok && moves.value.some(({ date }) => date === now);
+			console.log('[askSwap] free check', { free, chosen: untrack(() => chosen), dayDate: day.date, match: untrack(() => chosen) === day.date });
+			if (free && untrack(() => chosen) === day.date) swappable = session;
+			console.log('[askSwap] done', { swappable: untrack(() => swappable) });
+		} catch (e) {
+			console.log('[askSwap] caught error', e instanceof Error ? e.message : String(e));
+			// Then the button stays "See the workout", which always works.
 		}
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
