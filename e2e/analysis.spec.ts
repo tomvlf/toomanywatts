@@ -541,8 +541,10 @@ test('Athlete estimates threshold heart rate from rides and saves it only when c
 		db.close();
 	});
 	await page.reload();
-	// The row marks the suggestion; Use only fills the sheet's form.
-	await expect(hrRow).toContainText('172 bpm?');
+	// The label's mark offers the suggestion in one tap; the sheet's Use only fills the form.
+	await expect(
+		panel.getByRole('button', { name: 'Use 172 bpm as your new threshold heart rate' })
+	).toBeVisible();
 	await hrRow.click();
 	const sheet = page.getByRole('dialog', { name: 'Threshold heart rate' });
 	await sheet.getByRole('button', { name: 'Use 172' }).click();
@@ -685,8 +687,8 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 	const panel = page.getByRole('region', { name: 'Training thresholds' });
 	const ftpRow = panel.getByRole('button', { name: /^FTP/ });
 	await expect(ftpRow).toContainText('280 W');
-	// The row marks the suggestion; the sheet's fact card gives the value and its age.
-	await expect(ftpRow).toContainText('247 W?');
+	// The label's mark offers the suggestion in one tap; the sheet's fact card gives value and age.
+	await expect(panel.getByRole('button', { name: 'Use 247 W as your new FTP' })).toBeVisible();
 	await ftpRow.click();
 	const sheet = page.getByRole('dialog', { name: 'FTP' });
 	const fact = sheet.getByRole('definition');
@@ -715,6 +717,73 @@ test('Athlete flags a stale FTP, suggests one from recent rides and previews it 
 			name: 'Bike zones'
 		})
 	).toBeVisible();
+});
+
+test('Athlete accepts a suggested FTP in one tap on its mark, without opening the sheet', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+	await page.goto('/athlete');
+	// Wait for the first load so the database exists before seeding it.
+	await expect(page.getByRole('heading', { name: 'No load yet' })).toBeVisible();
+	await page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const open = indexedDB.open('tmw');
+			open.onsuccess = () => resolve(open.result);
+			open.onerror = () => reject(open.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(['analysis.recordings', 'analysis.thresholds'], 'readwrite');
+			tx.objectStore('analysis.thresholds').put({
+				id: 'ride:2026-06-01',
+				sport: 'ride',
+				effectiveFrom: Date.parse('2026-06-01T00:00:00Z'),
+				ftp: 280,
+				paceSeconds: null,
+				hr: null,
+				enteredAt: 0
+			});
+			// 95% of the 260 W 20-minute best is 247 W, more than 2% under the saved 280 W.
+			tx.objectStore('analysis.recordings').put({
+				id: 'hard-ride',
+				sport: 'ride',
+				recordedAt: Date.parse('2026-11-02T08:00:00Z'),
+				durationMinutes: 60,
+				performance: {
+					tss: null,
+					loadMethod: 'powerTSS',
+					powerCurve: [{ seconds: 1200, value: 260 }]
+				}
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	});
+	await page.reload();
+
+	const panel = page.getByRole('region', { name: 'Training thresholds' });
+	const ftpRow = panel.getByRole('button', { name: /^FTP/ });
+	await expect(ftpRow).toContainText('280 W');
+	const mark = panel.getByRole('button', { name: 'Use 247 W as your new FTP' });
+	await expect(mark).toBeVisible();
+	await mark.click();
+	// The tap saves the suggestion as the sheet's Use and Save would, and no editor opens.
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Saved FTP 247 W from 2 Nov 2026' })
+	).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(ftpRow).toContainText('247 W');
+	// The suggestion is the value in effect now, so its mark is gone.
+	await expect(panel.getByRole('button', { name: /^Use / })).toHaveCount(0);
+	// The saved entry keeps the suggestion's date and survives a reload.
+	await page.reload();
+	await expect(ftpRow).toContainText('247 W');
+	await ftpRow.click();
+	const sheet = page.getByRole('dialog', { name: 'FTP' });
+	const fact = sheet.getByRole('definition');
+	await expect(fact.nth(0)).toHaveText('247 W');
+	await expect(fact.nth(1)).toHaveText('2 Nov 2026');
 });
 
 test('an imported activity is analyzed in the background and its page reads the stored result', async ({
@@ -885,7 +954,8 @@ for (const [name, size] of [
 		await seedYear(page);
 		const artBox = (await page.locator('.art').boundingBox())!;
 		const labels = page.getByRole('region', { name: 'Training thresholds' });
-		const parts = await labels.getByRole('button').all();
+		// Each label is one box holding its value button and, when suggested, its mark button.
+		const parts = await labels.locator('.part').all();
 		await expect(parts).toHaveLength(3);
 		const boxes: { x: number; y: number; width: number; height: number }[] = [];
 		for (const part of parts) {
