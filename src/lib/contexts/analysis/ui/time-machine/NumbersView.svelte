@@ -222,8 +222,13 @@
 		}
 	}
 	@media (max-height: 700px) and (max-width: 999px) {
+		.pull li {
+			font-size: 1rem;
+			line-height: 1.2;
+		}
 		.pull .won {
 			font-size: 1.375rem;
+			line-height: 1.1;
 		}
 	}
 </style>

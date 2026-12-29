@@ -120,4 +120,9 @@
 		width: 100%;
 		height: 100%;
 	}
+	@media (max-height: 700px) and (max-width: 999px) {
+		.road {
+			min-height: 170px;
+		}
+	}
 </style>

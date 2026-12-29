@@ -115,4 +115,9 @@
 		background: var(--athlete-ink);
 		color: var(--poster-paper);
 	}
+	@media (max-height: 700px) and (max-width: 999px) {
+		.bottles {
+			min-height: 200px;
+		}
+	}
 </style>

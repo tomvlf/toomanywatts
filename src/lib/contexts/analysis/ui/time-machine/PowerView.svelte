@@ -307,4 +307,9 @@
 		background: var(--time-ink);
 		color: var(--poster-paper);
 	}
+	@media (max-height: 700px) and (max-width: 999px) {
+		.power {
+			min-height: 220px;
+		}
+	}
 </style>

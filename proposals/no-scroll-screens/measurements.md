@@ -58,11 +58,13 @@ card's middle scrolls by itself while its actions stay pinned.
 | /routes | 0 | 0 | 0 | 0 | — |
 | /activities | 17 | 21 | 17 | 21 | yes: the list below the blocks is a scrollable list |
 | /athlete | 317 | 470 | 216 | 266 | yes: the zones table stands below the picture on a phone (DESIGN.md) |
-| /time-machine | 152 | 284 | 19 | 161 | yes: the year hill and quick days stand below the tabs (DESIGN.md) |
+| /time-machine | 0 | 0 | 0 | 0 | picture may scroll internally at 125%; the day controls stay visible |
 | /library | 778 | 852 | 730 | 794 | yes: a list of workouts |
 | /workouts | 778 | 852 | 730 | 794 | yes: a list of workouts |
 | /settings | 959 (doc) | 1547 (doc) | 753 (doc) | 993 (doc) | yes: the long settings map |
 
-On /athlete and /time-machine the first screen was checked visually: the figure with its
-three labels, respectively the answer with its tabs, stands fully on the first screen;
-only the content their design places below it scrolls into view.
+On /athlete the first screen was checked visually: the figure with its three labels stands fully
+on the first screen, and only the zones table below it scrolls into view. The /time-machine row
+above records the later follow-up: its earlier 152/284/19/161 px page scrolls are superseded;
+the tabs, year and quick days now stay on the first screen, with only the picture allowed to scroll
+internally when enlarged content cannot fit. See [the Time machine record](../time-machine-no-scroll/README.md).

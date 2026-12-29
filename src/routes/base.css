@@ -840,9 +840,10 @@ main.bleed > .activities-page {
 	min-height: 0;
 	margin: 0;
 }
-/* The Time machine fills the bleed area and scrolls with its panel. */
+/* The Time machine fills the bleed area; its picture scrolls, not the page. */
 main.bleed > .time {
-	flex: 1 0 auto;
+	flex: 1;
+	min-height: 0;
 	margin-inline: 0;
 }
 /* The record cockpit fills its bleed cell entirely, edge to edge. */
