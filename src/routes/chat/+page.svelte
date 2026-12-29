@@ -118,6 +118,7 @@
 				connect={async (key, model) => (await ai()).connect(key, model)}
 				chooseModel={async (model) => (await ai()).chooseModel(model)}
 				disconnect={async () => (await ai()).disconnect()}
+				listModels={async (key) => (await ai()).listModels(key)}
 				onconnect={() => void check().then(done)}
 			/>
 		{/snippet}

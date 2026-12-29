@@ -19,6 +19,7 @@ import {
 	ConnectAiProvider,
 	DisconnectAiProvider
 } from './application/use-cases/ConnectAiProvider';
+import { ListAiModels } from './application/use-cases/ListAiModels';
 import { AcceptProposal } from './application/use-cases/AcceptProposal';
 import { AskAdvisor } from './application/use-cases/AskAdvisor';
 import { advisorPrompt } from './application/prompt';
@@ -52,7 +53,8 @@ export function aiChat(deps: AiChatDeps) {
 		connect: ConnectAiProvider(deps),
 		disconnect: DisconnectAiProvider(deps),
 		chooseModel: ChooseAiModel(deps),
-		connection: readAiConnection(deps.store)
+		connection: readAiConnection(deps.store),
+		listModels: ListAiModels(deps)
 	};
 }
 
