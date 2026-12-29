@@ -19,6 +19,16 @@ Disconnect or Erase stops it. Nothing runs during a ride. Failures (offline, ref
 malformed reply) are reported, never retried silently or shown as success. Remote data is
 untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
 
+OAuth connections additionally spend from a daily request budget (owner decision D6, phase 2b,
+`proposals/intervals-oauth-connect/`): the gateway counts every request per local day (default 80;
+the documented limits apply until the owner shares the Manage App page limits), honors
+`X-RateLimit-Remaining` (which can only lower the local count) and `Retry-After`, and refuses
+requests without network I/O once the budget is spent. An exhausted budget fails the run with an
+honest message and defers SyncIntervals until next local midnight; the message appears in the
+Settings sync-status alert (`role="alert"`), which needed no UI change. API-key connections keep
+their per-key limits and are not budgeted. Erase clears the budget like every other
+`tmw.intervals.*` key, and backups never touch web storage.
+
 Upload: one stored ride or run the athlete chose on its activity page. The FIT file holds the
 recorded seconds plus, per second, the latest GPS point at most 2 s older (never interpolated);
 it is encoded in a codec worker. Simulated rides and other sports are refused. Intervals.icu

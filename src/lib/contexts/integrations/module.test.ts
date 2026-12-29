@@ -103,3 +103,16 @@ it('hides OAuth when the deployment has no configuration', async () => {
 	expect(await app.oauthConfig()).toEqual(ok(null));
 	expect((await app.beginOAuth('https://app.example')).ok).toBe(false);
 });
+
+it('counts the requests one background sync run makes (phase 2b instrumentation)', async () => {
+	const scripted = scriptedIntervalsGateway();
+	const app = integrations({ ...deps(), gateway: scripted.gateway });
+	await app.connect('key');
+	const count = () =>
+		Object.values(scripted.calls).reduce((total, rows) => total + rows.length, 0);
+	const before = count();
+	expect((await app.sync()).ok).toBe(true);
+	// One idle run through the real use cases over the scripted gateway makes 14 requests;
+	// heavy runs add FIT files, uploads and plan deletes (see SyncIntervals.ts).
+	expect(count() - before).toBe(14);
+});

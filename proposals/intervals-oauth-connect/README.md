@@ -263,6 +263,13 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   intervals.icu-documented behavior and fits the free tier. Options A and hybrid are
   rejected: A relies on the undocumented CORS echo (§2b), which the forum says should
   not exist; hybrid inherits that fragility on its first leg.
+- **D6 — DECIDED 2026-12-29: hybrid** (phase 2b). Keep the ~hourly background sync
+  cadence, but add a per-day request budget (start ~80 requests/day) that honors
+  `X-RateLimit-Remaining`/`Retry-After`, funnels every trigger through the existing due
+  check, and defers with an honest Settings status ("limit reached, retrying tomorrow")
+  when the budget is exhausted. Chosen over (a) asking support@intervals.icu for a higher
+  app limit and (b) reducing the cadence, which would delay activity uploads and plan
+  pushes. Documented defaults apply until the owner shares the Manage App page limits.
 
 ## 9. What this proposal deliberately does NOT do
 

@@ -61,7 +61,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			const encoder = fit.workerFitEncoder();
 			const oauth = oauthRoute.oauthRouteGateway();
 			return mod.integrations({
-				gateway: http.intervalsGateway(),
+				gateway: http.intervalsGateway(undefined, {
+					store: local.localSyncBudget(),
+					now: () => clock.now()
+				}),
 				store: local.localConnectionStore(),
 				ledger: local.localUploadLedger(),
 				sources: source.uploadSourceReader({
