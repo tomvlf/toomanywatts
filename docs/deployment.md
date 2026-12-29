@@ -23,7 +23,9 @@ The Cloudflare deployment serves the static SPA as assets, plus an optional Work
 passes through to the assets. There is no database or binding, and request logging stays
 disabled. Without the `INTERVALS_CLIENT_ID` environment variable the routes answer 404, the app
 hides the OAuth button and keeps the API-key BYOK flow; static-only hosts, including
-self-hosters, stay on BYOK. The routes are stateless and forward the authorization code
+self-hosters, stay on BYOK. OAuth sign-in also needs a registered exact redirect URI (D2) on the
+Intervals.icu app; without it or without the route, BYOK remains fully supported. The routes are
+stateless and forward the authorization code
 server-to-server with a browser-like user agent; upstream error bodies are never forwarded.
 Activating them on Cloudflare needs the config-driven deploy flow and the env var set in the
 dashboard — the assets-only deploy commands below are under review for that (phase 3 activation
