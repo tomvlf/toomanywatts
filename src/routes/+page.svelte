@@ -287,17 +287,38 @@
 		chosen = day.today ? null : day.date;
 		if (!day.today && day.mark === 'planned') void askSwap(day);
 	}
-	/** Asks whether the workout of a day can move to today. */
+	/** Asks whether the workout of a day can move to today. Retries while the plan is still
+	 * loading and surfaces failures instead of swallowing them, so the button never silently
+	 * never appears. */
 	async function askSwap(day: RoadDay) {
 		const session = day.session!.id;
-		const planId = plan?.day?.road.planId;
-		if (!planId) return;
-		try {
-			const moves = await (await application()).moveDays(planId, session);
-			const free = moves.ok && moves.value.some(({ date }) => date === now);
-			if (free && untrack(() => chosen) === day.date) swappable = session;
-		} catch {
-			// Then the button stays "See the workout", which always works.
+		// The plan read and the day click can race: wait briefly for planId to appear.
+		let planId: string | undefined;
+		for (let attempt = 0; attempt < 20; attempt++) {
+			planId = plan?.day?.road.planId;
+			if (planId) break;
+			await new Promise((resolve) => setTimeout(resolve, 250));
+			if (untrack(() => chosen) !== day.date) return; // The rider moved on.
+		}
+		if (!planId) {
+			problem = 'Couldn’t check whether this workout can move: the plan did not load.';
+			return;
+		}
+		// One retry for a transient read failure; a persistent failure is shown.
+		for (let attempt = 0; attempt < 2; attempt++) {
+			try {
+				const moves = await (await application()).moveDays(planId, session);
+				if (!moves.ok) {
+					if (attempt === 1) problem = `Couldn’t check the move: ${moves.error}`;
+					continue;
+				}
+				const free = moves.value.some(({ date }) => date === now);
+				if (free && untrack(() => chosen) === day.date) swappable = session;
+				return;
+			} catch (cause) {
+				if (attempt === 1)
+					problem = `Couldn’t check the move: ${cause instanceof Error ? cause.message : String(cause)}`;
+			}
 		}
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
