@@ -8,7 +8,7 @@ RUN npm run build
 RUN find build -type f -size +1k \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' \
   -o -name '*.svg' -o -name '*.txt' -o -name '*.webmanifest' \) -exec gzip -9 -k {} +
 
-FROM docker.io/library/nginx:alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+FROM docker.io/library/nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/build/ /site/
