@@ -45,10 +45,10 @@
 	{/if}
 {/snippet}
 
-<header>
-	<h1>Activities</h1>
-	<div class="tools">
-		{#if unit !== 'list'}
+<h1 class="visually-hidden">Activities</h1>
+{#if unit !== 'list'}
+	<header>
+		<div class="tools">
 			<button
 				type="button"
 				aria-label="Earlier {unit}"
@@ -60,21 +60,23 @@
 			<button type="button" aria-label="Later {unit}" disabled={!later} onclick={() => step(1)}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 			</button>
-		{/if}
-		<button type="button" aria-label="Search" aria-haspopup="dialog" onclick={search}>
-			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M4 11a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM16 16l5 5" />
-			</svg>
-		</button>
+		</div>
+	</header>
+{/if}
+<div class="totals-row">
+	<div class="totals" role="group" aria-label="Activities view">
+		{#each totals as total (total.unit)}
+			<button type="button" aria-pressed={total.unit === unit} onclick={() => show(total.unit)}>
+				<span class="name">{total.name}</span>
+				<b>{@render said(total.time)}</b>
+			</button>
+		{/each}
 	</div>
-</header>
-<div class="totals" role="group" aria-label="Activities view">
-	{#each totals as total (total.unit)}
-		<button type="button" aria-pressed={total.unit === unit} onclick={() => show(total.unit)}>
-			<span class="name">{total.name}</span>
-			<b>{@render said(total.time)}</b>
-		</button>
-	{/each}
+	<button type="button" class="search" aria-label="Search" aria-haspopup="dialog" onclick={search}>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M4 11a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM16 16l5 5" />
+		</svg>
+	</button>
 </div>
 {#if unit !== 'list'}
 	<div class="period-line">
@@ -88,20 +90,6 @@
 {/if}
 
 <style>
-	header {
-		display: flex;
-		flex-wrap: wrap;
-		flex: none;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0.35rem var(--pad) 0;
-	}
-	h1 {
-		margin: 0;
-		font-size: 1.75rem;
-		font-weight: 750;
-		letter-spacing: -0.03em;
-	}
 	button {
 		border: 0;
 		color: var(--color-text-strong);
@@ -115,13 +103,23 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
+	header {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: flex-end;
+		padding: 0.35rem var(--pad) 0;
+	}
 	.tools {
 		display: flex;
+		flex: none;
 		gap: 0.5rem;
 	}
-	.tools button {
+	.tools button,
+	.search {
 		display: grid;
 		place-items: center;
+		flex: none;
 		width: 44px;
 		height: 44px;
 		padding: 0;
@@ -132,17 +130,24 @@
 		opacity: 0.35;
 		cursor: default;
 	}
+	.totals-row {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0.35rem var(--pad) 0;
+	}
 	.totals {
 		display: grid;
-		flex: none;
+		flex: 1;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 4px;
-		margin: 0.35rem calc(var(--pad) - 0.5rem) 0;
+		min-width: 0;
 	}
 	.totals button {
 		box-sizing: border-box;
-		min-height: 64px;
-		padding: 0.45rem 0.6rem;
+		min-height: 52px;
+		padding: 0.3rem 0.5rem;
 		overflow: hidden;
 		border-radius: 14px;
 		background: none;
@@ -164,10 +169,10 @@
 	.totals b {
 		display: block;
 		overflow: hidden;
-		/* Three totals share the width, so large text grows only until one would be cut off. */
-		font-size: min(1.375rem, max(22px, 6.4vw));
+		/* Keep the three totals compact so the list has more room. */
+		font-size: 1.1875rem;
 		font-weight: 750;
-		line-height: 1.2;
+		line-height: 1.15;
 		letter-spacing: -0.03em;
 		text-overflow: ellipsis;
 	}
@@ -218,16 +223,16 @@
 	}
 	@container activities (min-width: 900px) {
 		header {
-			padding-top: 1.25rem;
+			padding-top: 0.75rem;
 		}
-		.totals {
-			margin-top: 1rem;
+		.totals-row {
+			margin-top: 0.75rem;
 		}
 		.totals button {
-			padding: 0.7rem 0.9rem;
+			padding: 0.4rem 0.7rem;
 		}
 		.totals b {
-			font-size: 1.75rem;
+			font-size: 1.25rem;
 		}
 		.period-line {
 			min-height: 48px;

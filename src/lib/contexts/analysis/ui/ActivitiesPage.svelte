@@ -470,7 +470,7 @@
 			/>
 		{/if}
 		<div class="message">
-			<h1>Activities</h1>
+			<h1 class="visually-hidden">Activities</h1>
 			{#if status === 'reading'}
 				<p role="status">Reading activities...</p>
 			{:else if status === 'failed'}
