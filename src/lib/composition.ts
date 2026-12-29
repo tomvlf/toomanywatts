@@ -23,7 +23,7 @@ export { advisor, ai, ask, chats, previewPlanFromAi } from './composition/adviso
 export { integrations, startIntervalsSync } from './composition/integrations';
 export { outdoor } from './composition/outdoor';
 export { screenWake } from './composition/screen-wake';
-export { bus, loadOnce, rideInProgress } from './composition/shared';
+export { bus, loadOnce, rideInProgress, ridesSettled } from './composition/shared';
 export type {
 	AnalysisJobRepositories,
 	AthleteInputRepositories,

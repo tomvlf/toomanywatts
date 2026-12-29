@@ -21,14 +21,16 @@ const rideChannel = () =>
 /**
  * Follow the rides other tabs record; the answer is whether one runs now. Waiting in line for
  * a ride's lock ends exactly when that tab saves, discards or closes, also when it is killed.
+ * `settled` resolves once the first lock query has completed: a page that checks on mount must
+ * await it, because the query is async and a fresh page load has not heard any broadcast yet.
  */
 export function ridesElsewhere(
 	locks: () => Locks | undefined = () => globalThis.navigator?.locks,
 	messages: () => Pick<BroadcastChannel, 'addEventListener'> | undefined = rideChannel
-): () => boolean {
+): { active: () => boolean; settled: Promise<void> } {
 	const running = new Set<string>();
 	const api = locks();
-	if (!api) return () => false;
+	if (!api) return { active: () => false, settled: Promise.resolve() };
 	/** Watches a ride in another tab until it ends. */
 	const follow = (name: unknown) => {
 		if (typeof name !== 'string' || !name.startsWith(prefix) || running.has(name)) return;
@@ -38,11 +40,11 @@ export function ridesElsewhere(
 		void api.request(name, { mode: 'shared' }, over).catch(over);
 	};
 	messages()?.addEventListener('message', ({ data }) => follow(data));
-	void api
+	const settled = api
 		.query()
 		.then(({ held = [] }) => held.forEach(({ name }) => follow(name)))
 		.catch(() => {});
-	return () => running.size > 0;
+	return { active: () => running.size > 0, settled };
 }
 
 /**
