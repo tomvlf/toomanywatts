@@ -59,13 +59,19 @@ already scales the rider down to 0.4 — so the floor bought nothing but scrolli
   and the day's actions stand inside `main`. (The dev server's service-worker banner is
   hidden for the measurement; no installed app shows it.)
 
+## Time machine follow-up
+
+The Time machine was the other intentional exception when this audit was written. Its later
+follow-up keeps the tabs, year and quick-date controls on the first screen at phone and landscape
+sizes; the picture is the internal scroll fallback when enlarged content cannot fit. See
+[the Time machine record](../time-machine-no-scroll/README.md) and its screenshots.
+
 ## Still scrolling, by design
 
-Lists (Library, Workouts, Settings, the Activities list) scroll; the Athlete's zones table
-and the Time machine's lower panel stand below their first screens per their DESIGN.md
-sections. Coach, Chat, the player's start shelf, Climbs, Heatmap and Routes fit at every
-measured size. At 125% text on a 360×640 phone the Calendar page scrolls as the last
-resort — month plus a usable card physically no longer fit.
+Lists (Library, Workouts, Settings, the Activities list) scroll; the Athlete's zones table stands
+below its first screen per its DESIGN.md section. Coach, Chat, the player's start shelf, Climbs,
+Heatmap and Routes fit at every measured size. At 125% text on a 360×640 phone the Calendar page
+scrolls as the last resort — month plus a usable card physically no longer fit.
 
 ## Observed while verifying (not fixed here)
 

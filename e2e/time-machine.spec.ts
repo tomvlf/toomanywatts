@@ -55,6 +55,8 @@ for (const [name, width, height] of [
 		await expect(page.getByText('7 of 7 numbers better')).toBeVisible();
 		await expect(page.getByRole('row', { name: /FTP/ })).toHaveText(/232\s*FTP\s*255, better/);
 		await expect(page.getByRole('tabpanel').getByRole('row')).toHaveCount(8);
+		// The dev server's service-worker banner is not present in the installed app.
+		await page.addStyleTag({ content: 'main > p { display: none !important; }' });
 		// The picture has room for the last row too.
 		const bottom = (selector: string) =>
 			page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom);
@@ -107,6 +109,75 @@ for (const [name, width, height] of [
 			await expect(quick(page, 'Month ago')).toBeInViewport({ ratio: 1 });
 		}
 	});
+
+test('keeps the comparison controls on the first screen on every tab', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page, year());
+	// The dev server's service-worker banner is not present in the installed app.
+	await page.addStyleTag({ content: 'main > p { display: none !important; }' });
+	for (const viewport of [
+		{ width: 360, height: 640 },
+		{ width: 390, height: 844 },
+		{ width: 844, height: 390 },
+		{ width: 1392, height: 850 }
+	]) {
+		await page.setViewportSize(viewport);
+		for (const name of ['Numbers', 'Climbs', 'Power', 'Bottles']) {
+			await tab(page, name).click();
+			const main = page.locator('main');
+			const box = await main.boundingBox();
+			expect(box).not.toBeNull();
+			await expect.poll(() => main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+			await expect
+				.poll(() =>
+					page.locator('main > .time').evaluate((el) => el.scrollHeight - el.clientHeight)
+				)
+				.toBe(0);
+			await expect
+				.poll(() => page.locator('.art').evaluate((el) => el.scrollHeight - el.clientHeight))
+				.toBe(0);
+			for (const label of ['Year ago', 'Best', 'Month ago']) {
+				const target = await quick(page, label).boundingBox();
+				expect(target).not.toBeNull();
+				expect(target!.y).toBeGreaterThanOrEqual(box!.y);
+				expect(target!.y + target!.height).toBeLessThanOrEqual(box!.y + box!.height);
+			}
+		}
+	}
+});
+
+test('keeps the day controls reachable with enlarged text', async ({ page }) => {
+	await open(page, year());
+	await page.addStyleTag({ content: 'main > p { display: none !important; }' });
+	for (const viewport of [
+		{ width: 360, height: 640 },
+		{ width: 390, height: 844 }
+	]) {
+		await page.setViewportSize(viewport);
+		await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
+		for (const name of ['Numbers', 'Climbs', 'Power', 'Bottles']) {
+			await tab(page, name).click();
+			const main = page.locator('main');
+			const box = await main.boundingBox();
+			expect(box).not.toBeNull();
+			await expect.poll(() => main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+			await expect
+				.poll(() =>
+					page.locator('main > .time').evaluate((el) => el.scrollHeight - el.clientHeight)
+				)
+				.toBe(0);
+			await expect
+				.poll(() => page.locator('.what').evaluate((el) => el.scrollWidth - el.clientWidth))
+				.toBe(0);
+			for (const label of ['Year ago', 'Best', 'Month ago']) {
+				const target = await quick(page, label).boundingBox();
+				expect(target).not.toBeNull();
+				expect(target!.y).toBeGreaterThanOrEqual(box!.y);
+				expect(target!.y + target!.height).toBeLessThanOrEqual(box!.y + box!.height);
+			}
+		}
+	}
+});
 
 test('tabs and days work from the keyboard, and the day stays when the tab changes', async ({
 	page
