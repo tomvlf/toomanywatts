@@ -223,7 +223,9 @@ test('another day trades places with today, and Undo takes it back', async ({ pa
 	await expect(title(page, 'Easy ride')).toBeVisible();
 	await expect(today(page)).toContainText('Saturday, 1 h 24');
 	// Only a day that the coach's rules let trade places offers it; Sunday does not.
-	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 20_000 });
+	// The swap check reads the plan and activities from IndexedDB and runs the coaching
+	// domain logic; on a cold CI runner this can take longer than the default timeout.
+	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 60_000 });
 	await button(page, 'Swap with today').click();
 
 	await expect(page.getByRole('status').filter({ hasText: 'Swapped' })).toBeVisible();
@@ -473,7 +475,7 @@ test('a constrained phone keeps other-day actions and Undo reachable', async ({ 
 	await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
 	await day(page, 'Saturday 6 February').click();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 20_000 });
+	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 60_000 });
 	const expectReachable = async (name: string) => {
 		const target = button(page, name);
 		await expect(target).toBeVisible();

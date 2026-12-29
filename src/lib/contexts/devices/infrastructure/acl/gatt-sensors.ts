@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The languages of heart rate straps, speed and cadence sensors, power meters and footpods. Bike
- * sensors do not send a speed: they send how often the wheel has turned so far, and this file works
- * out the speed from two of those counts.
+ * @file Codecs for the Bluetooth SIG sensor profiles: Heart Rate (0x180D), Cycling
+ * Speed and Cadence (0x1816), Cycling Power (0x1818) and Running Speed and Cadence
+ * (0x1814). Wheel and crank counters are cumulative; rates are derived from the delta
+ * between successive notifications. Field layouts and scaling come from the public
+ * Bluetooth SIG characteristic specifications.
  */
 
 import { ok, err, type Result } from '$lib/shared-kernel/types';
 import { reader } from './bytes';
 
-/** Bluetooth SIG sensor services. */
+/** Service and measurement characteristic assigned numbers (Bluetooth SIG). */
 export const GATT = {
 	heartRate: { service: 0x180d, measurement: 0x2a37 },
 	cadenceSpeed: { service: 0x1816, measurement: 0x2a5b },
@@ -16,111 +18,152 @@ export const GATT = {
 	cyclingPower: { service: 0x1818, measurement: 0x2a63 }
 } as const;
 
-/** RSC Measurement: speed in 1/256 m/s, cadence in steps/minute (both feet). */
+/* --------------------------------------------------------------------------
+ * Heart Rate Measurement (0x2A37, HRS 1.0 §3.1)
+ * ------------------------------------------------------------------------ */
+
+/**
+ * Decode a Heart Rate Measurement. Flags bit 0 selects uint8 (clear) or uint16 (set)
+ * for the bpm value. Energy-expended and R-R interval fields, when present, follow
+ * but are not surfaced here.
+ */
+export function decodeHeartRate(data: Uint8Array): Result<number> {
+	try {
+		const read = reader(data);
+		const flags = read.u8();
+		const bpm = (flags & 0x01) !== 0 ? read.u16() : read.u8();
+		return ok(bpm);
+	} catch {
+		return err('Truncated heart rate measurement.');
+	}
+}
+
+/* --------------------------------------------------------------------------
+ * Running Speed and Cadence (0x2A53, RSCS 1.0 §3.1)
+ * ------------------------------------------------------------------------ */
+
+/** Instantaneous speed (km/h) and cadence (steps/min, both feet) from a footpod. */
 export function decodeRsc(data: Uint8Array): Result<{ speed: number; cadence: number }> {
 	try {
 		const read = reader(data);
 		const flags = read.u8();
+		// Instantaneous speed: uint16 in 1/256 m/s; convert to km/h.
 		const speed = (read.u16() / 256) * 3.6;
 		const cadence = read.u8();
-		if (flags & 1) read.skip(2); // Stride length
-		if (flags & 2) read.skip(4); // Total distance
+		// Optional stride length (uint16 cm) and total distance (uint32 in 0.1 m) follow.
+		if (flags & 0x01) read.skip(2);
+		if (flags & 0x02) read.skip(4);
 		return ok({ speed, cadence });
 	} catch {
 		return err('Truncated running speed and cadence measurement.');
 	}
 }
 
-/** Heart Rate Measurement: flag bit 0 selects a 16-bit value. */
-export function decodeHeartRate(data: Uint8Array): Result<number> {
-	try {
-		const read = reader(data);
-		return ok(read.u8() & 1 ? read.u16() : read.u8());
-	} catch {
-		return err('Truncated heart rate measurement.');
-	}
-}
+/* --------------------------------------------------------------------------
+ * Cycling Speed and Cadence (0x2A5B, CSCS 1.0 §3.1)
+ * Cycling Power Measurement (0x2A63, CPS 1.0 §3.1)
+ * ------------------------------------------------------------------------ */
 
-/** Cumulative count and last event's 16-bit device tick, not the notification's arrival time. */
+/** A cumulative counter and the sensor's own timestamp of the last event (1/1024 s). */
 export type Revolutions = Readonly<{ revs: number; time: number }>;
-/**
- * Raw wheel and crank counters from one CSC notification; null when the sensor did not send
- * that part. Rates come later from `revolutionRate`.
- */
+
+/** Raw counters from one notification; null for a part the sensor did not include. */
 export type CscMeasurement = Readonly<{ wheel: Revolutions | null; crank: Revolutions | null }>;
-/** CSC Measurement: wheel uint32 + uint16 (1/1024 s), crank uint16 + uint16 (1/1024 s). */
+
+/**
+ * Decode a CSC Measurement. Flags bit 0 announces wheel revolutions (uint32 count +
+ * uint16 event time in 1/1024 s); bit 1 announces crank revolutions (uint16 + uint16).
+ */
 export function decodeCsc(data: Uint8Array): Result<CscMeasurement> {
 	try {
 		const read = reader(data);
 		const flags = read.u8();
-		const wheel = flags & 1 ? { revs: read.u32(), time: read.u16() } : null;
-		const crank = flags & 2 ? { revs: read.u16(), time: read.u16() } : null;
+		const wheel = (flags & 0x01) !== 0 ? { revs: read.u32(), time: read.u16() } : null;
+		const crank = (flags & 0x02) !== 0 ? { revs: read.u16(), time: read.u16() } : null;
 		return ok({ wheel, crank });
 	} catch {
 		return err('Truncated speed and cadence measurement.');
 	}
 }
 
-/** One Cycling Power notification: watts plus the optional wheel and crank counters. */
+/** One Cycling Power notification: instantaneous watts plus optional wheel/crank counters. */
 export type PowerMeasurement = CscMeasurement & Readonly<{ power: number }>;
-/** Cycling Power Measurement: signed watts, then optional fields; wheel time is 1/2048 s. */
+
+/**
+ * Decode a Cycling Power Measurement. Layout: uint16 flags, sint16 instantaneous
+ * power, then optional fields in flag order — pedal power balance (uint8, bit 0),
+ * accumulated torque (uint16, bit 2), wheel revolutions (uint32 + uint16, bit 4),
+ * crank revolutions (uint16 + uint16, bit 5). Optional fields before the counters
+ * shift their byte offsets, so each is consumed in sequence.
+ */
 export function decodeCyclingPower(data: Uint8Array): Result<PowerMeasurement> {
 	try {
 		const read = reader(data);
 		const flags = read.u16();
 		const power = read.s16();
-		// Pedal balance and accumulated torque, if present, shift the counter offsets.
-		if (flags & 0x01) read.skip(1);
-		if (flags & 0x04) read.skip(2);
-		const wheel = flags & 0x10 ? { revs: read.u32(), time: read.u16() } : null;
-		const crank = flags & 0x20 ? { revs: read.u16(), time: read.u16() } : null;
+		if (flags & 0x0001) read.skip(1); // pedal power balance
+		if (flags & 0x0004) read.skip(2); // accumulated torque
+		const wheel = (flags & 0x0010) !== 0 ? { revs: read.u32(), time: read.u16() } : null;
+		const crank = (flags & 0x0020) !== 0 ? { revs: read.u16(), time: read.u16() } : null;
 		return ok({ power, wheel, crank });
 	} catch {
 		return err('Truncated cycling power measurement.');
 	}
 }
 
-/** No new revolution for this long counts as a measured stop (0), not a missing reading. */
+/* --------------------------------------------------------------------------
+ * Revolution rate derivation
+ * ------------------------------------------------------------------------ */
+
+/** No new revolution within this window counts as a measured stop (0), not missing data. */
 export const STOPPED_AFTER_MS = 3000;
+
 /**
- * Turns cumulative revolution counters into revolutions per second. The first event only sets a
- * baseline (null, not zero); no new revolution for STOPPED_AFTER_MS is a measured stop (0).
+ * Create a function that converts successive cumulative-counter readings into a rate
+ * (revolutions per second). The first reading establishes a baseline and yields null —
+ * a single counter value says nothing about speed. Counters wrap; the delta computation
+ * assumes less than one full span elapses between observations. If no new revolution
+ * arrives within STOPPED_AFTER_MS of the last usable event, the rate becomes 0 (a real
+ * stop), while repeated identical packets leave the previous rate untouched.
  */
 export function revolutionRate({
 	revBits,
 	ticksPerSecond
 }: {
-	/** How large the sensor's counter is: after the highest number it starts at 0 again. */
+	/** Counter width: 16 for crank, 32 for wheel. Determines the wrap modulus. */
 	revBits: 16 | 32;
-	/** How finely the sensor counts time. */
+	/** Sensor time units per second (1024 for CSC/CPS event times). */
 	ticksPerSecond: number;
 }) {
 	const revSpan = 2 ** revBits;
-	let last: (Revolutions & { at: number }) | null = null;
-	let rate: number | null = null;
-	/** Feed successive packets from one counter, using local arrival time only to detect a stop. */
+	const tickSpan = 0x10000;
+	let previous: (Revolutions & { arrivedAt: number }) | null = null;
+	let currentRate: number | null = null;
+
 	return (event: Revolutions, now: number): number | null => {
-		if (!last) {
-			last = { ...event, at: now };
+		if (previous === null) {
+			previous = { ...event, arrivedAt: now };
 			return null;
 		}
-		// Each counter wraps independently; assume less than one full span between observations.
-		const revs = (event.revs - last.revs + revSpan) % revSpan;
-		const seconds = ((event.time - last.time + 0x10000) % 0x10000) / ticksPerSecond;
-		if (revs === 0 || seconds === 0) {
-			// Repeated packets must not reset the age of the last usable event.
-			if (now - last.at >= STOPPED_AFTER_MS) rate = 0;
-			return rate;
+		const revs = (event.revs - previous.revs + revSpan) % revSpan;
+		const ticks = (event.time - previous.time + tickSpan) % tickSpan;
+		if (revs === 0 || ticks === 0) {
+			// No progress: report a stop only once the last real event has aged out.
+			if (now - previous.arrivedAt >= STOPPED_AFTER_MS) currentRate = 0;
+			return currentRate;
 		}
-		last = { ...event, at: now };
-		rate = revs / seconds;
-		return rate;
+		previous = { ...event, arrivedAt: now };
+		currentRate = revs / (ticks / ticksPerSecond);
+		return currentRate;
 	};
 }
-/** Wheel circumference for speed from wheel revolutions: 2.105 m, a common 700x25C road wheel. */
+
+/** Wheel circumference in metres for a common 700x25C road wheel; used for speed derivation. */
 export const DEFAULT_WHEEL_CIRCUMFERENCE_M = 2.105;
-/** Convert crank revolutions per second to rpm without treating the baseline as zero. */
+
+/** Convert revolutions per second to rpm; null stays null (baseline not yet established). */
 export const rpm = (perSecond: number | null) => (perSecond === null ? null : perSecond * 60);
-/** Convert wheel revolutions per second using circumference in metres, preserving missing rates. */
+
+/** Convert wheel revolutions per second to km/h given a circumference in metres. */
 export const kmh = (perSecond: number | null, circumference = DEFAULT_WHEEL_CIRCUMFERENCE_M) =>
 	perSecond === null ? null : perSecond * circumference * 3.6;

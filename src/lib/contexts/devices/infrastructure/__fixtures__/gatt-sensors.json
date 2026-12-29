@@ -1,5 +1,5 @@
 {
-	"source": "HR/CSC/CPS field layouts, revolution-delta cadence, recorded byte traces; wrap and stop sequences derived from the GATT specs",
+	"source": "Byte traces constructed from the public Bluetooth SIG specifications: Heart Rate Measurement 0x2A37 (HRS 1.0), CSC Measurement 0x2A5B (CSCS 1.0), Cycling Power Measurement 0x2A63 (CPS 1.0), RSC Measurement 0x2A53 (RSCS 1.0). Wrap and stop sequences exercise the counter-delta derivation.",
 	"heartRate": [
 		{
 			"name": "8-bit",

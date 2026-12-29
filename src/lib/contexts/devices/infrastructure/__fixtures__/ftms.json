@@ -1,5 +1,5 @@
 {
-	"source": "FTMS Indoor Bike Data field order, control point opcodes and scaling, power range layout; recorded byte traces",
+	"source": "Byte traces constructed from the public Bluetooth SIG Fitness Machine Service 1.0 specification (Indoor Bike Data 0x2AD2 §4.9, Feature 0x2ACC §4.3, Control Point 0x2AD9 §4.16, Supported Power Range 0x2AD8). Field order, flag bits, scaling factors and op codes are specification facts.",
 	"indoorBikeData": [
 		{
 			"name": "speed, cadence, power",

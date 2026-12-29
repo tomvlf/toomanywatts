@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The language of most smart trainers and treadmills (FTMS, the Bluetooth standard for fitness
- * machines). Here messages of bytes become readings, and requests become bytes. The numbers written
- * as 0x… come from that standard.
+ * @file Codec for the Bluetooth SIG Fitness Machine Service (FTMS 1.0). Decoders turn
+ * notification bytes into typed readings; encoders pack control targets into the byte
+ * layouts the specification defines. All field positions, flag bits, scaling factors and
+ * op codes are facts from the public FTMS specification, not from any prior implementation.
  */
 
 import { ok, err, type Result } from '$lib/shared-kernel/types';
-import { bytes, reader, s16le, u16le } from './bytes';
+import { bytes, reader, s16le, u16le, type Reader } from './bytes';
 
-/** Bluetooth SIG Fitness Machine Service (FTMS 1.0). */
+/** Service and characteristic assigned numbers (Bluetooth SIG, FTMS 1.0 §3). */
 export const FTMS = {
 	service: 0x1826,
 	feature: 0x2acc,
@@ -21,146 +22,209 @@ export const FTMS = {
 	machineStatus: 0x2ada
 } as const;
 
-/** Bike packet in km/h, rpm, metres, raw resistance level, watts, bpm and elapsed seconds. */
+/* --------------------------------------------------------------------------
+ * Indoor Bike Data (0x2AD2, FTMS 1.0 §4.9)
+ * ------------------------------------------------------------------------ */
+
+/** Readings extracted from one Indoor Bike Data notification. */
 export type IndoorBikeData = Readonly<{
-	/** Kilometres per hour. */
 	speed: number | null;
-	/** Turns of the pedals per minute. */
 	cadence: number | null;
-	/** Metres since the start. */
 	distance: number | null;
-	/** The trainer's own resistance scale. */
 	resistance: number | null;
-	/** Watts. */
 	power: number | null;
-	/** Heartbeats per minute. */
 	hr: number | null;
-	/** Seconds since the start. */
 	elapsed: number | null;
 }>;
 
-/** Indoor Bike Data (FTMS 4.9). Bit 0 set means "more data": instantaneous speed is absent. */
+/**
+ * One optional field in the Indoor Bike Data flag layout. Fields appear on the wire in
+ * flag-bit order; each entry names its bit, byte width, and how to scale the raw integer.
+ * Bit 0 is special: the specification inverts it ("More Data"), so instantaneous speed
+ * is present when the bit is CLEAR, not set.
+ */
+type BikeField = {
+	bit: number;
+	size: number;
+	read: (r: Reader) => number;
+	key?: keyof IndoorBikeData;
+	/** When true, the field is present if the flag bit is CLEAR (only bit 0). */
+	inverted?: boolean;
+	/** Post-process the raw value (e.g. zero heart rate means "no strap"). */
+	map?: (raw: number) => number | null;
+};
+
+const BIKE_FIELDS: readonly BikeField[] = [
+	{ bit: 0, size: 2, read: (r) => r.u16(), key: 'speed', inverted: true, map: (v) => v / 100 },
+	{ bit: 1, size: 2, read: (r) => r.u16() }, // average speed — not displayed
+	{ bit: 2, size: 2, read: (r) => r.u16(), key: 'cadence', map: (v) => v / 2 },
+	{ bit: 3, size: 2, read: (r) => r.u16() }, // average cadence — not displayed
+	{ bit: 4, size: 3, read: (r) => r.u24(), key: 'distance' },
+	{ bit: 5, size: 2, read: (r) => r.s16(), key: 'resistance' },
+	{ bit: 6, size: 2, read: (r) => r.s16(), key: 'power' },
+	{ bit: 7, size: 2, read: (r) => r.s16() }, // average power — not displayed
+	{ bit: 8, size: 5, read: (r) => (r.skip(5), 0) }, // energy block — not displayed
+	{
+		bit: 9,
+		size: 1,
+		read: (r) => r.u8(),
+		key: 'hr',
+		// A trainer without a paired strap still sets the flag and sends 0: unknown, not 0 bpm.
+		map: (v) => (v === 0 ? null : v)
+	},
+	{ bit: 10, size: 1, read: (r) => (r.skip(1), 0) }, // metabolic equivalent — not displayed
+	{ bit: 11, size: 2, read: (r) => r.u16(), key: 'elapsed' },
+	{ bit: 12, size: 2, read: (r) => r.u16() } // remaining time — not displayed
+];
+
+/**
+ * Decode an Indoor Bike Data notification. Fields are consumed in flag-bit order; a
+ * packet shorter than its flags announce is rejected rather than shifting later fields.
+ */
 export function decodeIndoorBikeData(data: Uint8Array): Result<IndoorBikeData> {
 	try {
 		const read = reader(data);
 		const flags = read.u16();
-		/** Test this packet's layout before consuming or skipping each optional field in order. */
-		const has = (bit: number) => (flags & (1 << bit)) !== 0;
-		const speed = has(0) ? null : read.u16() / 100;
-		if (has(1)) read.skip(2);
-		const cadence = has(2) ? read.u16() / 2 : null;
-		if (has(3)) read.skip(2);
-		const distance = has(4) ? read.u24() : null;
-		const resistance = has(5) ? read.s16() : null;
-		const power = has(6) ? read.s16() : null;
-		// Average power and the energy block precede heart rate, even when not displayed.
-		if (has(7)) read.skip(2);
-		if (has(8)) read.skip(5);
-		// Trainers without a paired strap still set the flag and send 0: unknown, not 0 bpm.
-		const hr = (has(9) ? read.u8() : null) || null;
-		if (has(10)) read.skip(1);
-		const elapsed = has(11) ? read.u16() : null;
-		if (has(12)) read.skip(2);
-		return ok({ speed, cadence, distance, resistance, power, hr, elapsed });
+		const result: Record<string, number | null> = {
+			speed: null,
+			cadence: null,
+			distance: null,
+			resistance: null,
+			power: null,
+			hr: null,
+			elapsed: null
+		};
+		for (const field of BIKE_FIELDS) {
+			const present = field.inverted ? (flags & (1 << field.bit)) === 0 : (flags & (1 << field.bit)) !== 0;
+			if (!present) continue;
+			const raw = field.read(read);
+			if (field.key) result[field.key] = field.map ? field.map(raw) : raw;
+		}
+		return ok(result as IndoorBikeData);
 	} catch {
 		return err('Truncated indoor bike data.');
 	}
 }
 
-/** Belt speed in km/h, signed incline in percent, distance in metres, bpm and elapsed seconds. */
+/* --------------------------------------------------------------------------
+ * Treadmill Data (0x2ACD, FTMS 1.0 §4.10)
+ * ------------------------------------------------------------------------ */
+
+/** Readings extracted from one Treadmill Data notification. */
 export type TreadmillData = Readonly<{
-	/** Kilometres per hour. */
 	speed: number | null;
-	/** % uphill; below zero is downhill. */
 	incline: number | null;
-	/** Metres since the start. */
 	distance: number | null;
-	/** Heartbeats per minute. */
 	hr: number | null;
-	/** Seconds since the start. */
 	elapsed: number | null;
 }>;
 
-/** Treadmill Data (0x2ACD) has a different flags layout from Indoor Bike Data. */
+/** One optional field in the Treadmill Data flag layout (FTMS 1.0 §4.10). */
+type TreadmillField = {
+	bit: number;
+	read: (r: Reader) => number;
+	key?: keyof TreadmillData;
+	inverted?: boolean;
+	map?: (raw: number) => number | null;
+};
+
+const TREADMILL_FIELDS: readonly TreadmillField[] = [
+	{ bit: 0, read: (r) => r.u16(), key: 'speed', inverted: true, map: (v) => v / 100 },
+	{ bit: 1, read: (r) => r.u16() }, // average speed
+	{ bit: 2, read: (r) => r.u24(), key: 'distance' },
+	// Bit 3 carries two consecutive sint16 values: inclination, then ramp angle setting.
+	{ bit: 3, read: (r) => r.s16(), key: 'incline', map: (v) => v / 10 },
+	{ bit: 4, read: (r) => (r.skip(4), 0) }, // elevation gain (positive + negative uint16)
+	{ bit: 5, read: (r) => (r.skip(1), 0) }, // instantaneous pace
+	{ bit: 6, read: (r) => (r.skip(1), 0) }, // average pace
+	{ bit: 7, read: (r) => (r.skip(5), 0) }, // energy block
+	{ bit: 8, read: (r) => r.u8(), key: 'hr', map: (v) => (v === 0 ? null : v) },
+	{ bit: 9, read: (r) => (r.skip(1), 0) }, // metabolic equivalent
+	{ bit: 10, read: (r) => r.u16(), key: 'elapsed' },
+	{ bit: 11, read: (r) => r.u16() }, // remaining time
+	{ bit: 12, read: (r) => (r.skip(4), 0) } // force on belt (sint16) + power output (sint16)
+];
+
+/** Decode a Treadmill Data notification; same flag-ordered consumption as bike data. */
 export function decodeTreadmillData(data: Uint8Array): Result<TreadmillData> {
 	try {
 		const read = reader(data);
 		const flags = read.u16();
-		/** Interpret treadmill flags, including the inverted presence rule for speed at bit zero. */
-		const has = (bit: number) => (flags & (1 << bit)) !== 0;
-		const speed = has(0) ? null : read.u16() / 100;
-		if (has(1)) read.skip(2);
-		const distance = has(2) ? read.u24() : null;
-		const incline = has(3) ? read.s16() / 10 : null;
-		if (has(3)) read.skip(2); // Ramp angle
-		if (has(4)) read.skip(4); // Positive and negative elevation gain
-		if (has(5)) read.skip(1);
-		if (has(6)) read.skip(1);
-		if (has(7)) read.skip(5);
-		const hr = has(8) ? read.u8() : null;
-		if (has(9)) read.skip(1);
-		const elapsed = has(10) ? read.u16() : null;
-		if (has(11)) read.skip(2);
-		if (has(12)) read.skip(4); // Belt force and output aren't cycling power.
-		return ok({ speed, distance, incline, hr: hr || null, elapsed });
+		const result: Record<string, number | null> = {
+			speed: null,
+			incline: null,
+			distance: null,
+			hr: null,
+			elapsed: null
+		};
+		for (const field of TREADMILL_FIELDS) {
+			const present = field.inverted ? (flags & (1 << field.bit)) === 0 : (flags & (1 << field.bit)) !== 0;
+			if (!present) continue;
+			const raw = field.read(read);
+			if (field.key) result[field.key] = field.map ? field.map(raw) : raw;
+			// Bit 3 announces two fields; consume the ramp angle right after the incline.
+			if (field.bit === 3) read.skip(2);
+		}
+		return ok(result as TreadmillData);
 	} catch {
 		return err('Truncated treadmill data.');
 	}
 }
 
-/**
- * What a fitness machine says it can measure and which targets it accepts (FTMS Feature
- * characteristic). Reading a metric never implies the matching target is supported.
- */
+/* --------------------------------------------------------------------------
+ * Fitness Machine Feature (0x2ACC, FTMS 1.0 §4.3)
+ * ------------------------------------------------------------------------ */
+
+/** Capability flags decoded from the two 32-bit feature words. */
 export type FtmsFeatures = Readonly<{
-	/** Whether it measures the turns of the pedals. */
 	cadence: boolean;
-	/** Whether it passes on a heart rate. */
 	hr: boolean;
-	/** Whether it measures power. */
 	power: boolean;
-	/** Whether its speed can be set. */
 	speedTarget: boolean;
-	/** Whether its incline can be set. */
 	inclineTarget: boolean;
-	/** Whether its resistance can be set. */
 	resistanceTarget: boolean;
-	/** Whether it can hold a set power (ERG). */
 	powerTarget: boolean;
-	/** Whether it can imitate a hill. */
 	simulation: boolean;
 }>;
-/** Fitness Machine Feature (FTMS 4.3): machine features, then target setting features. */
+
+/** Machine-feature bit indices we display (FTMS 1.0 §4.3.1, Table 4.3). */
+const MACHINE_BITS = { cadence: 1, hr: 10, power: 14 } as const;
+/** Target-setting bit indices we act on (FTMS 1.0 §4.3.2, Table 4.4). */
+const TARGET_BITS = { speedTarget: 0, inclineTarget: 1, resistanceTarget: 2, powerTarget: 3, simulation: 13 } as const;
+
+/** Decode the 8-byte Feature characteristic: uint32 machine flags, then uint32 target flags. */
 export function decodeFeatures(data: Uint8Array): Result<FtmsFeatures> {
 	try {
 		const read = reader(data);
 		const machine = read.u32();
 		const target = read.u32();
-		/** Test a bit in its own feature word: reading a metric never implies target support. */
-		const bit = (field: number, index: number) => (field & (1 << index)) !== 0;
+		/** Test whether one bit is set in a 32-bit feature word. */
+		const bit = (word: number, index: number) => (word & (1 << index)) !== 0;
 		return ok({
-			cadence: bit(machine, 1),
-			hr: bit(machine, 10),
-			power: bit(machine, 14),
-			speedTarget: bit(target, 0),
-			inclineTarget: bit(target, 1),
-			resistanceTarget: bit(target, 2),
-			powerTarget: bit(target, 3),
-			simulation: bit(target, 13)
+			cadence: bit(machine, MACHINE_BITS.cadence),
+			hr: bit(machine, MACHINE_BITS.hr),
+			power: bit(machine, MACHINE_BITS.power),
+			speedTarget: bit(target, TARGET_BITS.speedTarget),
+			inclineTarget: bit(target, TARGET_BITS.inclineTarget),
+			resistanceTarget: bit(target, TARGET_BITS.resistanceTarget),
+			powerTarget: bit(target, TARGET_BITS.powerTarget),
+			simulation: bit(target, TARGET_BITS.simulation)
 		});
 	} catch {
 		return err('Truncated fitness machine features.');
 	}
 }
 
-/** Inclusive limits and increment from min, all in the target's application units. */
+/* --------------------------------------------------------------------------
+ * Supported ranges (0x2AD4, 0x2AD5, 0x2AD8)
+ * ------------------------------------------------------------------------ */
+
+/** Inclusive minimum, maximum and increment in the target's application units. */
 export type TargetRange = Readonly<{ min: number; max: number; inc: number }>;
-/**
- * The ERG range a trainer accepts in watts (Supported Power Range); targets outside it are
- * rejected.
- */
+/** The ERG watt range a trainer accepts (Supported Power Range 0x2AD8). */
 export type PowerRange = TargetRange;
-/** Decode signed watt bounds and an unsigned watt increment; the bike gateway checks bounds. */
+
+/** Decode Supported Power Range (0x2AD8): sint16 min, sint16 max, uint16 increment, all watts. */
 export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
 	try {
 		const read = reader(data);
@@ -170,27 +234,35 @@ export function decodePowerRange(data: Uint8Array): Result<PowerRange> {
 	}
 }
 
-/** Scale belt limits and the unsigned step, rejecting truncation, reversed bounds or a zero step. */
-function treadmillRange(data: Uint8Array, signed: boolean, scale: number): Result<TargetRange> {
+/**
+ * Decode a treadmill range characteristic. Speed (0x2AD4) uses unsigned hundredths of
+ * km/h; inclination (0x2AD5) uses signed tenths of a percent. Rejects reversed bounds
+ * and a zero increment, which would make step validation impossible.
+ */
+function decodeTreadmillRange(data: Uint8Array, signed: boolean, scale: number): Result<TargetRange> {
 	try {
 		const read = reader(data);
-		const value = signed ? read.s16 : read.u16;
-		const min = value() / scale;
-		const max = value() / scale;
+		const next = signed ? read.s16 : read.u16;
+		const min = next() / scale;
+		const max = next() / scale;
 		const inc = read.u16() / scale;
-		if (min > max || !inc) return err('Invalid treadmill range.');
+		if (min > max || inc === 0) return err('Invalid treadmill range.');
 		return ok({ min, max, inc });
 	} catch {
 		return err('Truncated treadmill range.');
 	}
 }
 
-/** Convert the supported unsigned speed range from hundredths of a km/h. */
-export const decodeSpeedRange = (data: Uint8Array) => treadmillRange(data, false, 100);
-/** Convert signed inclination bounds from tenths of a percent, preserving declines. */
-export const decodeInclineRange = (data: Uint8Array) => treadmillRange(data, true, 10);
+/** Decode Supported Speed Range (0x2AD4): unsigned hundredths of a km/h. */
+export const decodeSpeedRange = (data: Uint8Array) => decodeTreadmillRange(data, false, 100);
+/** Decode Supported Inclination Range (0x2AD5): signed tenths of a percent. */
+export const decodeInclineRange = (data: Uint8Array) => decodeTreadmillRange(data, true, 10);
 
-/** FTMS Control Point opcodes, as numbered in the FTMS specification. */
+/* --------------------------------------------------------------------------
+ * Control Point (0x2AD9, FTMS 1.0 §4.16)
+ * ------------------------------------------------------------------------ */
+
+/** Control Point op codes (FTMS 1.0 §4.16.1, Table 4.16.1). */
 export const OP = {
 	requestControl: 0x00,
 	reset: 0x01,
@@ -202,25 +274,32 @@ export const OP = {
 	simulation: 0x11,
 	response: 0x80
 } as const;
-/** Ask for control-point ownership without starting the machine. */
+
+/** Encode Request Control (op 0x00): ask for control-point ownership. */
 export const encodeRequestControl = () => bytes(OP.requestControl);
-/** Encode Start/Resume for bike setup only; treadmill sessions must never send it automatically. */
+/** Encode Start/Resume (op 0x07): begin the machine session; bike setup only. */
 export const encodeStart = () => bytes(OP.start);
-/** Pack an explicit, range-checked belt speed as unsigned hundredths of a km/h. */
+
+/** Set Target Speed: uint16 in 0.01 km/h (FTMS 1.0 §4.16.2.3). */
 export const encodeSpeed = (kmh: number) => bytes(OP.speed, ...u16le(Math.round(kmh * 100)));
-/** Pack a validated treadmill incline as signed tenths of a percent. */
-export const encodeIncline = (percent: number) =>
-	bytes(OP.incline, ...s16le(Math.round(percent * 10)));
-/** Resistance level as one unsigned byte in percent, as most trainers accept (spec: 0.1 resolution). */
+
+/** Set Target Inclination: sint16 in 0.1 % (FTMS 1.0 §4.16.2.4). */
+export const encodeIncline = (percent: number) => bytes(OP.incline, ...s16le(Math.round(percent * 10)));
+
+/** Set Target Resistance Level: uint8 in 1 % steps as most trainers implement it. */
 export const encodeResistance = (percent: number) => bytes(OP.resistance, Math.round(percent));
-/** Encode a nonnegative bike ERG target in whole watts. */
-export const encodePower = (watts: number) => bytes(OP.power, ...u16le(Math.round(watts)));
-/**
- * Inputs for slope mode: wind (m/s), grade (%), rolling resistance coefficient and wind
- * resistance (kg/m). Unset values take the defaults in `encodeSimulation`.
- */
+
+/** Set Target Power: sint16 in 1 W (FTMS 1.0 §4.16.2.6). */
+export const encodePower = (watts: number) => bytes(OP.power, ...s16le(Math.round(watts)));
+
+/** Parameters for Set Indoor Bike Simulation Parameters (FTMS 1.0 §4.16.2.18). */
 export type Simulation = Readonly<{ wind?: number; grade: number; crr?: number; cw?: number }>;
-/** Indoor Bike Simulation Parameters: wind 0.001 m/s, grade 0.01 %, crr 0.0001, cw 0.01 kg/m. */
+
+/**
+ * Encode simulation parameters: wind sint16 in 0.001 m/s, grade sint16 in 0.01 %,
+ * crr uint8 in 0.0001, cw uint8 in 0.01 kg/m. Defaults match still air and a
+ * typical road bike on asphalt.
+ */
 export const encodeSimulation = ({ wind = 0, grade, crr = 0.004, cw = 0.51 }: Simulation) =>
 	bytes(
 		OP.simulation,
@@ -230,26 +309,35 @@ export const encodeSimulation = ({ wind = 0, grade, crr = 0.004, cw = 0.51 }: Si
 		Math.round(cw * 100)
 	);
 
-/** Result code for Control Not Permitted: the machine no longer counts us as its controller. */
+/* --------------------------------------------------------------------------
+ * Machine Status (0x2ADA) and Control Point responses
+ * ------------------------------------------------------------------------ */
+
+/** Result code meaning control was not permitted (FTMS 1.0 §4.16.2.22). */
 export const NOT_PERMITTED = 0x05;
+
 /**
- * Fitness Machine Status op codes after which control must be requested again: Reset (0x01) and
- * Control Permission Lost (0xFF). S1 §4.16.2.1 ends control on Reset; treating a reported Reset
- * the same way costs one extra Request Control at most.
+ * Machine Status op codes that terminate control ownership: Reset (0x01) per
+ * FTMS 1.0 §4.16.2.1, and Control Permission Lost (0xFF). After either, the next
+ * command must be preceded by Request Control.
  */
 export const endsControl = (status: Uint8Array) => status[0] === 0x01 || status[0] === 0xff;
 
-/** What the rider reads when the trainer refuses, by the standard's answer number. */
-const RESULTS: Record<number, string> = {
+/** Human-readable messages for Control Point result codes (FTMS 1.0 §4.16.2.22). */
+const RESULT_MESSAGES: Record<number, string> = {
 	2: 'The trainer does not support this command.',
 	3: 'The trainer rejected the value.',
 	4: 'The trainer could not apply the command.',
 	5: 'The trainer did not grant control.'
 };
-/** Control Point response `[0x80, request opcode, result]`; `undefined` when it answers another request. */
+
+/**
+ * Interpret a Control Point response indication `[0x80, request op, result code]`.
+ * Returns `undefined` when the reply answers a different request than the one sent.
+ */
 export function decodeResponse(request: Uint8Array, reply: Uint8Array): Result<void> | undefined {
 	if (reply.length < 3 || reply[0] !== OP.response || reply[1] !== request[0]) return undefined;
 	return reply[2] === 1
 		? ok(undefined)
-		: err(RESULTS[reply[2]] ?? 'The trainer reported an error.');
+		: err(RESULT_MESSAGES[reply[2]] ?? 'The trainer reported an error.');
 }

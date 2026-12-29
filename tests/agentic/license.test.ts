@@ -99,3 +99,49 @@ it('ships an up-to-date licenses.txt for Licenses & credits in Settings', () => 
 		true
 	);
 });
+
+it('Android bundled licenses.txt matches the web build', () => {
+	const android = 'android/app/src/main/assets/public/licenses.txt';
+	let shipped: string;
+	try {
+		shipped = readFileSync(android, 'utf8').replace(/\r\n/g, '\n');
+	} catch {
+		// The Android assets are a Capacitor build artifact; absence is fine until the first sync.
+		return;
+	}
+	const web = readFileSync(LICENSES_FILE, 'utf8').replace(/\r\n/g, '\n');
+	// The build script prefixes a BOM for browser UTF-8 detection; file copies may drop it.
+	const stripBom = (text: string) => text.replace(/^\uFEFF/, '');
+	expect(
+		stripBom(shipped) === stripBom(web),
+		'Android licenses.txt is stale: run npm run android:sync or copy static/licenses.txt'
+	).toBe(true);
+});
+
+it('no shipped file references a copyleft licence', () => {
+	// Match SPDX copyleft identifiers and specific copyleft repo/commit references,
+	// not the word "copyleft" used in prose descriptions.
+	const COPYLEFT =
+		/\b(AGPL-3\.0|LGPL-[23]\.0|GPL-[23]\.0|GNU AFFERO GENERAL PUBLIC|GNU LESSER GENERAL PUBLIC|GNU GENERAL PUBLIC|qdomyos-zwift|cagnulein\/qdomyos|9bf6f11137225389d60159fcc7fff9e82bbe52e3|d4a43ffccdb2069373fa2875ed6dd6339615ee8f)\b/i;
+	const SHIPPED = ['static/licenses.txt', 'THIRD-PARTY.md', 'LICENSE', 'README.md'];
+	const violations: string[] = [];
+	for (const file of SHIPPED) {
+		let text: string;
+		try {
+			text = readFileSync(file, 'utf8');
+		} catch {
+			continue;
+		}
+		const match = text.match(COPYLEFT);
+		if (match) violations.push(`${file}: found "${match[0]}"`);
+	}
+	// Also scan the Android bundled copy when present.
+	try {
+		const android = readFileSync('android/app/src/main/assets/public/licenses.txt', 'utf8');
+		const match = android.match(COPYLEFT);
+		if (match) violations.push(`android licenses.txt: found "${match[0]}"`);
+	} catch {
+		// Not synced yet; the match test above covers it.
+	}
+	expect(violations, violations.join('\n')).toEqual([]);
+});

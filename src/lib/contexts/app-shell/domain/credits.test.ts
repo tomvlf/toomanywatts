@@ -31,6 +31,7 @@ describe('credits', () => {
 	it('reproduces each ported license text', () => {
 		for (const entry of CREDITS.ported) {
 			expect(entry.text, entry.name).toBeTruthy();
+			if (!entry.text) throw new Error(`${entry.name} has no license text file.`);
 			const text = readFileSync(entry.text, 'utf8');
 			expect(text, entry.name).toContain(`${entry.license} License`);
 		}
