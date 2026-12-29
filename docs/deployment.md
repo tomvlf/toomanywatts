@@ -17,7 +17,19 @@ For a different static host, deploy the contents of `build/`, serve `/privacy` f
 
 ## Cloudflare Workers
 
-The Cloudflare deployment serves the existing static SPA as assets only: it has no Worker script, database or bindings. The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf` from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html`, `/welcome` from `welcome.html` and unmatched paths from `index.html` (the same shell as `200.html`).
+The Cloudflare deployment serves the static SPA as assets, plus an optional Worker entry
+(`worker/index.ts`, phase 3) that answers only the same-origin Intervals.icu OAuth routes
+`GET /api/intervals-oauth/config` and `POST /api/intervals-oauth/exchange`; every other request
+passes through to the assets. There is no database or binding, and request logging stays
+disabled. Without the `INTERVALS_CLIENT_ID` environment variable the routes answer 404, the app
+hides the OAuth button and keeps the API-key BYOK flow; static-only hosts, including
+self-hosters, stay on BYOK. The routes are stateless and forward the authorization code
+server-to-server with a browser-like user agent; upstream error bodies are never forwarded.
+Activating them on Cloudflare needs the config-driven deploy flow and the env var set in the
+dashboard — the assets-only deploy commands below are under review for that (phase 3 activation
+pending). The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf`
+from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html`, `/welcome` from
+`welcome.html` and unmatched paths from `index.html` (the same shell as `200.html`).
 
 Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf/toomanywatts`. Pushes to `main` automatically build and deploy the static site without waiting for GitHub CI. Preview builds are disabled. Configure the connection in **Workers & Pages** > **toomanywatts** > **Settings** > **Builds**:
 
