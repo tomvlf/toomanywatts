@@ -8,7 +8,7 @@
 	import ActivityRow from './ActivityRow.svelte';
 	import { dayTitle } from './labels';
 
-	/** The activities of a day that has more than one. */
+	/** The real activities of a day, or an explicit empty state. */
 	let {
 		day,
 		items,
@@ -16,7 +16,7 @@
 	}: {
 		/** The day. */
 		day: CalendarDay;
-		/** Its activities. */
+		/** Its real activities; empty when the day has none. */
 		items: readonly ActivityListItemDto[];
 		/** Closes the dialog. */
 		close: () => void;
@@ -24,11 +24,15 @@
 </script>
 
 <Sheet title={dayTitle(day)} open inAddress onclose={close}>
-	<ul>
-		{#each items as item (item.id)}
-			<li><ActivityRow {item} {day} as="day" /></li>
-		{/each}
-	</ul>
+	{#if items.length}
+		<ul>
+			{#each items as item (item.id)}
+				<li><ActivityRow {item} {day} as="day" /></li>
+			{/each}
+		</ul>
+	{:else}
+		<p role="status">No activities</p>
+	{/if}
 </Sheet>
 
 <style>
@@ -36,5 +40,9 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	p {
+		margin: 0;
+		color: var(--color-muted);
 	}
 </style>
