@@ -49,4 +49,10 @@ let riding = false;
 bus.on('RideStarted', () => (riding = true));
 bus.on('RideEnded', () => (riding = false));
 /** Whether a ride runs in this tab or another, so integrations and AI send nothing then. */
-export const rideInProgress = () => riding || elsewhere();
+export const rideInProgress = () => riding || elsewhere.active();
+/**
+ * Resolves once the first cross-tab lock query has completed. A page that checks `rideInProgress`
+ * on mount must await this first: the query is async, and a fresh page load has not heard any
+ * broadcast from a ride that started before it opened.
+ */
+export const ridesSettled: Promise<void> = elsewhere.settled;

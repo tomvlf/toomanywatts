@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { ai, application, bus, rideInProgress } from '$lib/composition';
+	import { ai, application, bus, rideInProgress, ridesSettled } from '$lib/composition';
 	import AiSettings from '$lib/contexts/ai-chat/ui/AiSettings.svelte';
 	import ChatIcon from '$lib/contexts/ai-chat/ui/ChatIcon.svelte';
 	import ChatPage, { type Blocked } from '$lib/contexts/ai-chat/ui/ChatPage.svelte';
@@ -49,6 +49,8 @@
 
 	/** Checks whether a question can be asked now. */
 	async function check() {
+		// A fresh page load has not heard any ride broadcast; wait for the first lock query.
+		await ridesSettled;
 		if (rideInProgress()) return void (blocked = 'riding');
 		const connection = (await ai()).connection();
 		if (!connection.ok) failure = connection.error;
