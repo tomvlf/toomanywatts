@@ -668,7 +668,7 @@ export const LIBRARY = (() => {
 	/** Where the rider stands when the handle is at x: its middle, and the transform of its drawing. */
 	const stand = (kind, { w, y, s }, x) => {
 		const at = clamp(x + ASIDE[kind] * s, 0, w);
-		return { x: at, move: L.ride((p) => y(p) + 1.5 * s, at, w > 420 ? 0.82 : 0.52) };
+		return { x: at, move: L.ride((p) => y(p) + 1.5 * s, at, w > 420 ? 0.68 : 0.42) };
 	};
 	return { scene, rider, stand };
 })();
