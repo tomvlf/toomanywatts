@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
-import { getSport, registerSports, sportId, SPORTS } from './sports';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from './locale';
+import { getSport, registerSports, sportId, sportName, SPORTS } from './sports';
 import { formatPace } from './units';
 import { pace } from './value-objects';
 
@@ -32,4 +33,19 @@ it('formats positive pace with minute carry, not zero-filled gaps', () => {
 	expect(pace(300)).toEqual({ ok: true, value: 300 });
 	expect(formatPace(299.8)).toBe('5:00 min/km');
 	expect(formatPace(null)).toBe('--');
+});
+
+describe('sport names in other locales', () => {
+	afterEach(() => setLocale('en'));
+
+	it('speaks French and Dutch, keeps custom labels and English after switching back', () => {
+		setLocale('fr');
+		expect(sportName('ride', 'Ride')).toBe('Vélo');
+		expect(sportName('run', 'Run')).toBe('Course à pied');
+		expect(sportName('skating', 'Skating')).toBe('Skating');
+		setLocale('nl');
+		expect(sportName('ride', 'Ride')).toBe('Fietsrit');
+		setLocale('en');
+		expect(sportName('ride', 'Ride')).toBe('Ride');
+	});
 });
