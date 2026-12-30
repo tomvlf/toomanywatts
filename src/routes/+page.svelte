@@ -291,27 +291,33 @@
 	async function askSwap(day: RoadDay) {
 		const planId = plan?.day?.road.planId;
 		if (!planId || !calendarWeek) return;
-		// Use the calendar's session ID rather than the road view's: both come from
-		// GetPlanCalendar's repository read, the same source moveDays reads, so the
-		// ID always matches. The road overview is built from a separate read that can
-		// disagree on slow machines.
 		const calendarDay = calendarWeek.days.find((d) => d.date === day.date);
 		const session = calendarDay?.sessions.find((s) => s.status === 'planned');
 		if (!session) return;
-		// A cold start can return incomplete IndexedDB reads; retry a few times
-		// before falling back to the always-working "See the workout" button.
 		for (let attempt = 0; attempt < 4; attempt++) {
 			try {
-				const moves = await (await application()).moveDays(planId, session.id);
+				const app = await application();
+				const moves = await app.moveDays(planId, session.id);
 				if (moves.ok) {
 					const free = moves.value.some(({ date }) => date === now);
 					if (free && untrack(() => chosen) === day.date) swappable = session.id;
 					return;
 				}
-			} catch {
-				// Fall through to the retry.
+				// Diagnostic: capture what the repository actually returns.
+				const overview = await app.coachOverview();
+				const available =
+					overview.ok && overview.value
+						? overview.value.plan.weeks
+								.flatMap((w) => w.sessions)
+								.map((s) => `${s.id}@${s.date}`)
+								.join(' | ')
+						: 'overview failed';
+				problem = `${moves.error} [want=${session.id} plan=${planId} repoHas=${available}]`;
+				return;
+			} catch (cause) {
+				problem = `Swap check threw: ${String(cause)}`;
+				return;
 			}
-			if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
 		}
 		// All attempts failed; the fallback button stays, which always works.
 	}
