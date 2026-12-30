@@ -75,6 +75,7 @@
 			"url": "https://github.com/GoogleChromeLabs/browser-fs-access"
 		},
 		{ "name": "buffer", "license": "MIT", "url": "https://github.com/feross/buffer" },
+		{ "name": "clsx", "license": "MIT", "url": "https://github.com/lukeed/clsx" },
 		{ "name": "devalue", "license": "MIT", "url": "https://github.com/sveltejs/devalue" },
 		{
 			"name": "downsample-lttb",
