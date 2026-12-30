@@ -6,6 +6,7 @@
 	import { application, bus } from '$lib/composition';
 	import type { HomePerson } from '$lib/ui/art/home.js';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { retryUntilOk } from '$lib/shared-kernel/retry';
 	import {
 		activitySize,
 		dayTarget,
@@ -294,20 +295,16 @@
 		if (!planId) return;
 		// A cold start can return incomplete IndexedDB reads; retry a few times
 		// before falling back to the always-working "See the workout" button.
-		for (let attempt = 0; attempt < 4; attempt++) {
-			try {
-				const moves = await (await application()).moveDays(planId, session);
-				if (moves.ok) {
-					const free = moves.value.some(({ date }) => date === now);
-					if (free && untrack(() => chosen) === day.date) swappable = session;
-					return;
-				}
-			} catch {
-				// Fall through to the retry.
-			}
-			if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
+		const moves = await retryUntilOk(
+			async () => (await application()).moveDays(planId, session),
+			4,
+			500
+		);
+		if (moves.ok) {
+			const free = moves.value.some(({ date }) => date === now);
+			if (free && untrack(() => chosen) === day.date) swappable = session;
 		}
-		// All attempts failed; the fallback button stays, which always works.
+		// When every attempt failed, the fallback button stays, which always works.
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
 	async function change(what: Undo, words: string) {
