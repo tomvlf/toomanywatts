@@ -810,8 +810,12 @@ test('the season hill shows you on your way, in the land of the goal', async ({ 
 	const hill = sidePanel(page).locator('.hill');
 	await expect(hill.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
 	// Week 7 of 17: past the start, not yet halfway.
+	// The me marker is drawn after the hill image; wait for it before measuring,
+	// because on a cold CI runner the SVG can still be rendering.
+	const meMarker = hill.locator('[data-is="me"]');
+	await expect(meMarker).toBeVisible();
 	const box = (await hill.boundingBox())!;
-	const me = (await hill.locator('[data-is="me"]').boundingBox())!;
+	const me = (await meMarker.boundingBox())!;
 	const share = (me.x + me.width / 2 - box.x) / box.width;
 	expect(share).toBeGreaterThan(0.3);
 	expect(share).toBeLessThan(0.5);

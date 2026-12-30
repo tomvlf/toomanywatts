@@ -23,6 +23,24 @@ const day = (page: Page, name: string) => week(page).getByRole('button', { name 
 /** A button on the page. */
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+/**
+ * Expect the swap button, naming every button and alert actually present when it is
+ * missing, so a CI failure shows what rendered instead of just "element not found".
+ */
+async function expectSwapButton(page: Page) {
+	const swap = button(page, 'Swap with today');
+	try {
+		await expect(swap).toBeVisible({ timeout: 30_000 });
+	} catch (error) {
+		const labels = await page.getByRole('button').allTextContents();
+		const alerts = await page.locator('[role="alert"]').allTextContents();
+		throw new Error(
+			`Swap button missing. Buttons: ${JSON.stringify(labels.map((s) => s.trim()).filter(Boolean))}. Alerts: ${JSON.stringify(alerts)}`,
+			{ cause: error }
+		);
+	}
+}
+
 /** Seed a season and open Home on `day`, by default the Thursday with a hard ride of 1 h 15. */
 async function home(page: Page, date = '2027-02-04', season?: Season) {
 	await installCoachClock(page, date);
@@ -225,7 +243,7 @@ test('another day trades places with today, and Undo takes it back', async ({ pa
 	// Only a day that the coach's rules let trade places offers it; Sunday does not.
 	// The swap check reads the plan and activities from IndexedDB and runs the coaching
 	// domain logic; on a cold CI runner this can take longer than the default timeout.
-	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 60_000 });
+	await expectSwapButton(page);
 	await button(page, 'Swap with today').click();
 
 	await expect(page.getByRole('status').filter({ hasText: 'Swapped' })).toBeVisible();
@@ -475,7 +493,7 @@ test('a constrained phone keeps other-day actions and Undo reachable', async ({ 
 	await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
 	await day(page, 'Saturday 6 February').click();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(button(page, 'Swap with today')).toBeVisible({ timeout: 60_000 });
+	await expectSwapButton(page);
 	const expectReachable = async (name: string) => {
 		const target = button(page, name);
 		await expect(target).toBeVisible();

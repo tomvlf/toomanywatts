@@ -289,23 +289,35 @@
 	}
 	/** Asks whether the workout of a day can move to today. */
 	async function askSwap(day: RoadDay) {
-		const session = day.session!.id;
 		const planId = plan?.day?.road.planId;
-		if (!planId) return;
-		// A cold start can return incomplete IndexedDB reads; retry a few times
-		// before falling back to the always-working "See the workout" button.
+		if (!planId || !calendarWeek) return;
+		const calendarDay = calendarWeek.days.find((d) => d.date === day.date);
+		const session = calendarDay?.sessions.find((s) => s.status === 'planned');
+		if (!session) return;
 		for (let attempt = 0; attempt < 4; attempt++) {
 			try {
-				const moves = await (await application()).moveDays(planId, session);
+				const app = await application();
+				const moves = await app.moveDays(planId, session.id);
 				if (moves.ok) {
 					const free = moves.value.some(({ date }) => date === now);
-					if (free && untrack(() => chosen) === day.date) swappable = session;
+					if (free && untrack(() => chosen) === day.date) swappable = session.id;
 					return;
 				}
-			} catch {
-				// Fall through to the retry.
+				// Diagnostic: capture what the repository actually returns.
+				const overview = await app.coachOverview();
+				const available =
+					overview.ok && overview.value
+						? overview.value.plan.weeks
+								.flatMap((w) => w.sessions)
+								.map((s) => `${s.id}@${s.date}`)
+								.join(' | ')
+						: 'overview failed';
+				problem = `${moves.error} [want=${session.id} plan=${planId} repoHas=${available}]`;
+				return;
+			} catch (cause) {
+				problem = `Swap check threw: ${String(cause)}`;
+				return;
 			}
-			if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
 		}
 		// All attempts failed; the fallback button stays, which always works.
 	}
@@ -376,7 +388,12 @@
 					day: other,
 					target: dayTarget(other, calendarWeek.days[other.d]!),
 					today: now,
-					swaps: swappable === other.session?.id,
+					// Compare against the calendar's session ID, the same source askSwap uses.
+					swaps:
+						swappable ===
+						calendarWeek.days
+							.find((d) => d.date === other.date)
+							?.sessions.find((s) => s.status === 'planned')?.id,
 					planned: !!plan?.day,
 					marks: !!plan?.day && plan.day.overview.plan.planningMode !== 'goal-directed'
 				})
@@ -387,8 +404,13 @@
 		switch (button.kind) {
 			case 'today':
 				return show(days!.find((day) => day.today)!.d);
-			case 'swap':
-				return void change({ kind: 'move', sessionId: button.sessionId, to: now }, 'Swapped');
+			case 'swap': {
+				// Use the calendar's session ID, the same source askSwap and moveDays read.
+				const calendarDay = calendarWeek?.days.find((d) => d.date === other?.date);
+				const session = calendarDay?.sessions.find((s) => s.status === 'planned');
+				if (!session) return;
+				return void change({ kind: 'move', sessionId: session.id, to: now }, 'Swapped');
+			}
 			case 'activity':
 				return void open(() => goto(resolve('/activity/[id]', { id: button.id })));
 			case 'workout':
