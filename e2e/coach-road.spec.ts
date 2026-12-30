@@ -810,10 +810,13 @@ test('the season hill shows you on your way, in the land of the goal', async ({ 
 	const hill = sidePanel(page).locator('.hill');
 	await expect(hill.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
 	// Week 7 of 17: past the start, not yet halfway.
-	// The me marker is drawn after the hill image; wait for it before measuring,
-	// because on a cold CI runner the SVG can still be rendering.
+	// The me marker is an SVG element drawn after the hill image; on a cold CI
+	// runner its bounding box can be null even when toBeVisible passes, because
+	// the SVG has not been laid out yet. Poll until it has a real box.
 	const meMarker = hill.locator('[data-is="me"]');
-	await expect(meMarker).toBeVisible();
+	await expect
+		.poll(async () => (await meMarker.boundingBox()) !== null, { timeout: 30_000 })
+		.toBe(true);
 	const box = (await hill.boundingBox())!;
 	const me = (await meMarker.boundingBox())!;
 	const share = (me.x + me.width / 2 - box.x) / box.width;
