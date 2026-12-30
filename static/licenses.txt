@@ -1,4 +1,4 @@
-Too Many Watts: licenses and notices
+﻿Too Many Watts: licenses and notices
 
 Too Many Watts is licensed under the Apache License 2.0. Source: https://github.com/tomvlf/toomanywatts
 It includes the data, adapted code and libraries below, each under its own license.
