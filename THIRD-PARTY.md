@@ -157,4 +157,4 @@ permissive; nothing copyleft is bundled or built into the shipped app.
 | workbox-routing                   | dev     | MIT            |
 | workbox-strategies                | dev     | MIT            |
 
-<!-- CI status check -->
+<!-- CI status check 2 -->
