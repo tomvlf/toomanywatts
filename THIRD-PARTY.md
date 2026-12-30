@@ -156,3 +156,5 @@ permissive; nothing copyleft is bundled or built into the shipped app.
 | workbox-precaching                | dev     | MIT            |
 | workbox-routing                   | dev     | MIT            |
 | workbox-strategies                | dev     | MIT            |
+
+<!-- CI status check -->
