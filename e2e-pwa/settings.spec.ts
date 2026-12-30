@@ -8,16 +8,16 @@ test('Settings reloads offline with every panel and reports the app as offline-r
 }) => {
 	await page.goto('/');
 	await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
-	const app = await openSettings(page, 'app');
-	await expect(app).toContainText(/Works offline\s*Ready/);
-	await expect(app).toContainText(/Installed\s*No/);
+	const status = await openSettings(page, 'status');
+	await expect(status).toContainText(/Works offline\s*Ready/);
+	await expect(status).toContainText(/Installed\s*No/);
 
 	await context.setOffline(true);
 	await page.reload();
 	await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-	await expect(app).toContainText(/Works offline\s*Ready/);
+	await expect(status).toContainText(/Works offline\s*Ready/);
 	await expect(page.locator('main a[aria-haspopup="dialog"]')).toHaveCount(16);
-	await expect(page.getByRole('link', { name: /^App/ })).toContainText('Works offline');
+	await expect(page.getByRole('link', { name: /^Status/ })).toContainText('Works offline');
 	// Local controls still answer offline; nothing here waits on a server.
 	const map = await openSettings(page, 'map');
 	await expect(map.getByLabel('OpenStreetMap tiles')).toBeEnabled();

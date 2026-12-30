@@ -67,7 +67,7 @@ page (Backdrop), hidden on the ride screen, in forced-colors mode and in print.
 
 Settings page: one route drawn as a map of the athlete's data. Comes in: remembered devices with
 their switch, files, permissions. Stays on this device: the activity count, then storage,
-analysis, snapshots, bike weight, color scheme, app, licenses and, last and apart, erase. Goes out:
+analysis, snapshots, bike weight, color scheme, status, licenses and, last and apart, erase. Goes out:
 Intervals.icu, Chat, map tiles, backups and the climbs CSV. Every card shows its live
 state in words, also a failure reason, and a line to the middle: solid when data may flow, dashed
 when not. The line repeats the words, so it is hidden from assistive technology. A card opens its
@@ -91,6 +91,16 @@ the layout then says to close the cockpit, and the request and its reload are dr
 other tab hears that its version was replaced (a controller change after the first install):
 it says "Reload to finish the update", drops its stale Apply update, and loads its next page
 whole, because its route code may be gone from the device. It never reloads on its own.
+
+Status (`/settings#status`, the former App panel): the app's own state, in live rows. The
+Version row names the build this install runs (`__TMW_BUILD__` in vite.config.ts: commit and
+build day, `--` when the build could not know), so two installs can be compared — an old
+service worker keeps serving the build it installed, and nothing else makes that visible.
+Installed, Works offline and Update come from `app-status.ts`, which only reads the browser
+and never installs, updates or reloads. The named-climb catalog row (analysis context,
+`NamedClimbStatus.svelte`) shows which catalog this install holds: its version and climb count,
+or the honest error when it is unavailable offline; a silent catalog skew is what left the
+same hill named on one install and unnamed on another.
 
 Opening a page: once installed, the service worker answers navigations with its own precached
 HTML, so a weak signal never delays a page; the server is asked only for files the app does not

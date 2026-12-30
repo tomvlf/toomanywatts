@@ -70,6 +70,13 @@ export function withAthleteClimbs(
 			if (!shipped.ok) return shipped;
 			if (!own.ok) return own;
 			return ok([...shipped.value, ...own.value]);
+		},
+		/**
+		 * The shipped catalog's own status: the athlete's names are local, not part of the
+		 * catalog a release ships, so they are not counted in it.
+		 */
+		describe() {
+			return catalog.describe();
 		}
 	};
 }

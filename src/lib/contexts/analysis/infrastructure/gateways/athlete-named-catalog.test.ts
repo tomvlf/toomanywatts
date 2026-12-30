@@ -73,10 +73,23 @@ describe('withAthleteClimbs', () => {
 	it('keeps an unavailable pack an error rather than a partial catalog', async () => {
 		const offline: NamedClimbCatalogPort = {
 			forTrack: async () => err('Named-climb catalog unavailable (offline).'),
-			list: async () => err('Named-climb catalog unavailable (offline).')
+			list: async () => err('Named-climb catalog unavailable (offline).'),
+			describe: async () => err('Named-climb catalog unavailable (offline).')
 		};
 		const catalog = withAthleteClimbs(offline, memoryAthleteClimbRepository([own]));
 		expect(await catalog.forTrack(box)).toMatchObject({ ok: false });
 		expect(await catalog.list()).toMatchObject({ ok: false });
+		expect(await catalog.describe()).toMatchObject({ ok: false });
+	});
+
+	it('describes the shipped catalog as it is, without the athlete’s own names', async () => {
+		const catalog = withAthleteClimbs(
+			memoryNamedClimbCatalog([shipped], { version: 'abc123', count: 2407, packs: 9 }),
+			memoryAthleteClimbRepository([own])
+		);
+		expect(await catalog.describe()).toEqual({
+			ok: true,
+			value: { version: 'abc123', count: 2407, packs: 9 }
+		});
 	});
 });

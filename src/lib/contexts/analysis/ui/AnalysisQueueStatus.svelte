@@ -90,7 +90,11 @@ Shows how many activities still have to be calculated, and lets the reader try f
 			<ul>
 				{#each current.failed as failure (`${failure.kind}:${failure.targetId}`)}
 					<li>
-						{failure.kind === 'terrain' ? 'GPS track' : 'Activity'}
+						{failure.kind === 'terrain'
+							? 'GPS track'
+							: failure.kind === 'named'
+								? 'Named climbs'
+								: 'Activity'}
 						<code>{failure.targetId}</code>: {failure.lastError ?? '--'}
 					</li>
 				{/each}

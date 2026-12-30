@@ -11,7 +11,7 @@ export const PANELS = {
 	snapshots: 'Snapshots',
 	bike: 'Bike',
 	colors: 'Color scheme',
-	app: 'App',
+	status: 'Status',
 	licenses: 'Licenses & credits',
 	erase: 'Erase local data',
 	intervals: 'Intervals.icu',

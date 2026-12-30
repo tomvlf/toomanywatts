@@ -3,10 +3,23 @@
  * @file Finds out whether the app is installed, works offline and is up to date.
  */
 
+import { formatDate } from '$lib/shared-kernel/format';
+
+/**
+ * The build this page runs, injected at build time (`__TMW_BUILD__` in vite.config.ts). Two
+ * installs that look the same can run different builds — an old service worker keeps serving
+ * the one it installed — so the status names it to make the difference visible. A part the
+ * build could not know is null and shows `--`, never a guess.
+ */
+declare const __TMW_BUILD__: Readonly<{ sha: string | null; date: string | null }>;
+/** The build's identity; unknown parts are null rather than invented. */
+const buildId: Readonly<{ sha: string | null; date: string | null }> =
+	typeof __TMW_BUILD__ === 'undefined' ? { sha: null, date: null } : __TMW_BUILD__;
+
 /** One row of the app's status. */
 export interface AppStatusRow {
 	/** What the row is about. */
-	id: 'install' | 'offline' | 'update';
+	id: 'version' | 'install' | 'offline' | 'update';
 	/** Its name on screen. */
 	label: string;
 	/** The state in words; null when the browser could not say, shown as `--`. */
@@ -14,6 +27,9 @@ export interface AppStatusRow {
 	/** What it means, or what to do. */
 	detail: string;
 }
+
+/** The build the status names: its commit and the day it was built, when the build knows them. */
+export type Build = Readonly<{ sha: string | null; date: string | null }>;
 
 /** What the probe reads from the browser. Reading never installs, updates or reloads. */
 export interface AppProbe {
@@ -36,10 +52,29 @@ export const browserAppProbe = (): AppProbe => ({
 });
 
 /**
- * Report install, offline and update state for Settings. The actions stay on the shell's
- * own buttons, which also keep an update from being applied during a ride.
+ * The build in words, `44ed74c3 · 30 Dec 2026`, so two installs can be compared; a part the
+ * build could not know stays out rather than being guessed, and nothing known shows `--`.
  */
-export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
+export const buildValue = (build: Build): string | null => {
+	const when = build.date ? formatDate(build.date) : null;
+	const words = [build.sha, when].filter((part): part is string => part != null);
+	return words.length ? words.join(' · ') : null;
+};
+
+/**
+ * Report the build, install, offline and update state for Settings. The actions stay on the
+ * shell's own buttons, which also keep an update from being applied during a ride.
+ */
+export async function readAppStatus(
+	probe: AppProbe,
+	build: Build = buildId
+): Promise<AppStatusRow[]> {
+	const version: AppStatusRow = {
+		id: 'version',
+		label: 'Version',
+		value: buildValue(build),
+		detail: ''
+	};
 	const install: AppStatusRow = probe.installed
 		? {
 				id: 'install',
@@ -56,6 +91,7 @@ export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
 	const worker = probe.serviceWorker;
 	if (!worker)
 		return [
+			version,
 			install,
 			{
 				id: 'offline',
@@ -102,5 +138,5 @@ export async function readAppStatus(probe: AppProbe): Promise<AppStatusRow[]> {
 						value: 'None waiting',
 						detail: ''
 					};
-	return [install, offline, update];
+	return [version, install, offline, update];
 }
