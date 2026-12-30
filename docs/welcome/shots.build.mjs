@@ -18,12 +18,18 @@ const PICTURES = [
 	['climbs-phone', 640],
 	['climb-phone', 640],
 	['heatmap-phone', 640],
+	['calendar-phone', 640],
+	['library-phone', 640],
+	['activity-phone', 640],
 	['time-desk', 600, stage],
 	['time-climbs-desk', 600, stage],
 	['time-power-desk', 600, stage],
 	['time-bottles-desk', 600, stage],
 	['coach-desk', 1400, page],
 	['heatmap-desk', 1400, page],
+	['calendar-desk', 1400, page],
+	['library-desk', 1400, page],
+	['activity-desk', 1400, page],
 	['ride-desk', 1600]
 ];
 await Promise.all(
