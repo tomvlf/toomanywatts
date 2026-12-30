@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { en } from './messages/en';
 import { NAV_FOOTER, NAV_GROUPS, PAGES, holds, isCurrent, switchFor, type PageId } from './nav';
 
 const ids = Object.keys(PAGES) as PageId[];
@@ -9,7 +10,7 @@ const lit = (pathname: string) =>
 
 describe('main navigation', () => {
 	it('has five tabs, and every page in one of them or under Settings', () => {
-		expect(NAV_GROUPS.map(({ pages }) => PAGES[pages[0]].label)).toEqual([
+		expect(NAV_GROUPS.map(({ pages }) => en.pages[pages[0]])).toEqual([
 			'Home',
 			'Coach',
 			'Train',

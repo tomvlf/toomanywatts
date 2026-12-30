@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * @file The app's menu: which pages exist, how they are grouped, and which one is on screen.
+ * The name each page shows lives in the messages catalog (`pages` group), so the menu speaks
+ * the active language; this file holds only addresses and structure.
  */
 
-/** Every page the navigation links to, under the name and icon it has everywhere. */
+/** Every page the navigation links to, under its address and icon. */
 export const PAGES = {
-	home: { href: '/', label: 'Home' },
-	coach: { href: '/coach', label: 'Coach' },
-	calendar: { href: '/calendar', label: 'Calendar' },
-	chat: { href: '/chat', label: 'Chat' },
-	train: { href: '/player', label: 'Train' },
-	library: { href: '/library', label: 'Library' },
-	routes: { href: '/routes', label: 'Routes' },
-	activities: { href: '/activities', label: 'Activities' },
-	climbs: { href: '/climbs', label: 'Climbs' },
-	heatmap: { href: '/heatmap', label: 'Heatmap' },
-	athlete: { href: '/athlete', label: 'Athlete' },
-	timeMachine: { href: '/time-machine', label: 'Time machine' },
-	settings: { href: '/settings', label: 'Settings' },
-	privacy: { href: '/privacy', label: 'Privacy' }
+	home: { href: '/' },
+	coach: { href: '/coach' },
+	calendar: { href: '/calendar' },
+	chat: { href: '/chat' },
+	train: { href: '/player' },
+	library: { href: '/library' },
+	routes: { href: '/routes' },
+	activities: { href: '/activities' },
+	climbs: { href: '/climbs' },
+	heatmap: { href: '/heatmap' },
+	athlete: { href: '/athlete' },
+	timeMachine: { href: '/time-machine' },
+	settings: { href: '/settings' },
+	privacy: { href: '/privacy' }
 } as const;
 /** The short name of a page in the menu. */
 export type PageId = keyof typeof PAGES;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from './locale';
 import {
 	formatDate,
 	formatDateTime,
@@ -66,4 +67,36 @@ it('sets thousands apart', () => {
 it('writes a distance and a part of a road', () => {
 	expect([42_000, 8_420, 99_960, 120_400].map(formatKm)).toEqual(['42', '8.4', '100', '120']);
 	expect(formatKmRange(12_000, 34_500)).toBe('12 to 34.5 km');
+});
+
+describe('other locales', () => {
+	afterEach(() => setLocale('en'));
+
+	it('writes French dates, durations and numbers in French forms', () => {
+		setLocale('fr');
+		expect(formatDate('2027-02-04')).toBe('4 févr. 2027');
+		expect(formatDate('2027-02-04', 'weekdayDay')).toBe('jeu. 4 févr.');
+		expect(hours(45)).toBe('45 min');
+		expect(hours(75)).toBe('1 h 15');
+		expect(formatNumber(1304.6)).toBe('1\u202F305');
+		expect(formatNumber(56.93, 1)).toBe('56,9');
+		expect(formatKmRange(12_000, 34_500)).toBe('12 à 34,5 km');
+	});
+
+	it('writes Dutch dates, durations and numbers in Dutch forms', () => {
+		setLocale('nl');
+		expect(formatDate('2027-02-04')).toBe('4 feb 2027');
+		expect(hours(75)).toBe('1 u 15');
+		expect(formatNumber(1304.6)).toBe('1.305');
+		expect(formatNumber(56.93, 1)).toBe('56,9');
+		expect(formatKmRange(12_000, 34_500)).toBe('12 tot 34,5 km');
+	});
+
+	it('keeps English unchanged after switching back', () => {
+		setLocale('fr');
+		setLocale('en');
+		expect(formatDate('2027-02-04')).toBe('4 Feb 2027');
+		expect(hours(75)).toBe('1 h 15');
+		expect(formatKmRange(12_000, 34_500)).toBe('12 to 34.5 km');
+	});
 });

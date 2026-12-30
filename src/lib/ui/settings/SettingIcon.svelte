@@ -19,6 +19,8 @@ One icon of the Settings page.
 		heart: 'M12 20C5 15 3 11.5 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5c0 3-2 6.5-9 11.5z',
 		import: 'M12 3v12M7.5 10.5L12 15l4.5-4.5M4 17v4h16v-4',
 		intervals: 'M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5',
+		language:
+			'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z',
 		licenses: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
 		permissions: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
 		power: 'M13 2L4 14h7l-1 8 9-12h-7z',

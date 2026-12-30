@@ -25,8 +25,10 @@ athlete.
 		basemap,
 		chooseBasemap,
 		chooseColorScheme,
+		chooseLanguage,
 		colorScheme,
-		credits
+		credits,
+		language
 	} from '$lib/contexts/app-shell/module';
 	import {
 		createSnapshot,
@@ -49,6 +51,9 @@ athlete.
 	import ColorSchemeSettings from '$lib/contexts/app-shell/ui/ColorSchemeSettings.svelte';
 	import { colorSchemeName } from '$lib/contexts/app-shell/ui/color-scheme-names';
 	import CreditsSettings from '$lib/contexts/app-shell/ui/CreditsSettings.svelte';
+	import LanguageSettings from '$lib/contexts/app-shell/ui/LanguageSettings.svelte';
+	import { LANGUAGE_NAMES } from '$lib/contexts/app-shell/ui/language-names';
+	import { messages } from '$lib/contexts/app-shell/ui/messages';
 	import StravaImport from '$lib/contexts/app-shell/ui/StravaImport.svelte';
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
 	import { pickerCancelled } from '$lib/contexts/devices/ui/permission-copy';
@@ -89,6 +94,8 @@ athlete.
 
 	/* The open panel is the fragment of the address: Back closes it, and links can open it. */
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	const current = $derived(page.url.hash.slice(1));
 	/** The previous history entry is this page without a panel, so Back is a clean close. */
 	let opened = false;
@@ -118,6 +125,8 @@ athlete.
 	let bike = $state.raw(bikeWeight()());
 	/** The color scheme. */
 	let scheme = $state.raw(colorScheme()());
+	/** The language. */
+	let tongue = $state.raw(language()());
 	/** Whether map pictures are allowed. */
 	let tiles = $state.raw(basemap()());
 	/** How the app is installed and whether it works offline. */
@@ -167,6 +176,10 @@ athlete.
 		/** The color scheme. */
 		scheme() {
 			scheme = colorScheme()();
+		},
+		/** The language. */
+		language() {
+			tongue = language()();
 		},
 		/** Whether map pictures are allowed. */
 		tiles() {
@@ -320,6 +333,16 @@ athlete.
 			'colors',
 			'Color scheme',
 			scheme.ok ? colorSchemeName(scheme.value.choice) : 'Can’t read'
+		],
+		[
+			'language',
+			'language',
+			m.language_title,
+			tongue.ok
+				? tongue.value.choice === 'system'
+					? m.language_system
+					: LANGUAGE_NAMES[tongue.value.choice]
+				: 'Can’t read'
 		],
 		['status', 'app', 'Status', appValue(app)],
 		['licenses', 'licenses', 'Licenses', 'Apache 2.0']
@@ -489,6 +512,12 @@ athlete.
 	<ColorSchemeSettings
 		readColorScheme={colorScheme()}
 		chooseColorScheme={thenRead(chooseColorScheme(), read.scheme)}
+	/>
+</SettingsPanel>
+<SettingsPanel id="language" title={m.language_title} {current} onclose={close}>
+	<LanguageSettings
+		readLanguage={language()}
+		chooseLanguage={thenRead(chooseLanguage(), read.language)}
 	/>
 </SettingsPanel>
 <SettingsPanel id="status" title="Status" {current} onclose={close}>

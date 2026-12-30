@@ -5,6 +5,7 @@
  */
 
 import { err, ok, type Result } from './types';
+import { getLocale, type Locale } from './locale';
 
 /** Open identifiers. Built-ins: ride, run. */
 export type SportId = string;
@@ -120,4 +121,19 @@ export function getSport(id: SportId, registry: SportRegistry = SPORTS): Result<
 	return Object.hasOwn(registry, key) && registry[key].id === key
 		? ok(registry[key])
 		: err(`Unsupported sport: ${id}`);
+}
+
+/** The on-screen names of the built-in sports, per locale. */
+const SPORT_NAMES: Record<Locale, Record<string, string>> = {
+	en: { ride: 'Ride', run: 'Run' },
+	fr: { ride: 'Vélo', run: 'Course à pied' },
+	nl: { ride: 'Fietsrit', run: 'Loop' }
+};
+
+/**
+ * The name a sport shows on screen in the active locale. Sports without their own word in a
+ * locale (custom registrations) keep the registry label, so a name is never missing.
+ */
+export function sportName(id: SportId, label: string, locale: Locale = getLocale()): string {
+	return SPORT_NAMES[locale][sportId(id)] ?? label;
 }

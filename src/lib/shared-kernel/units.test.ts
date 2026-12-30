@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
-import { formatClock, formatMetres, formatSpan, reading } from './units';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from './locale';
+import { formatClock, formatMetres, formatPace, formatSpan, reading } from './units';
 
 it('formats elapsed time as m:ss or h:mm:ss and keeps missing time as --', () => {
 	expect(formatClock(0)).toBe('0:00');
@@ -33,4 +34,27 @@ it('labels distances in metres or kilometres', () => {
 it('keeps a measured zero distinct from a missing reading', () => {
 	expect(reading(0, 'W')).toBe('0 W');
 	expect(reading(null, 'W')).toBe('--');
+});
+
+describe('other locales', () => {
+	afterEach(() => setLocale('en'));
+
+	it('writes Dutch durations with its own hour word and French decimals with a comma', () => {
+		setLocale('nl');
+		expect(formatSpan(90)).toBe('1 min 30 s');
+		expect(formatSpan(3600 + 15 * 60)).toBe('1 u 15 min');
+		expect(formatSpan(3600)).toBe('1 u');
+		expect(formatMetres(1609)).toBe('1,6 km');
+		setLocale('fr');
+		expect(formatSpan(3600 + 15 * 60)).toBe('1 h 15 min');
+		expect(formatMetres(1609)).toBe('1,6 km');
+		expect(formatPace(270)).toBe('4:30 min/km');
+	});
+
+	it('keeps English unchanged after switching back', () => {
+		setLocale('nl');
+		setLocale('en');
+		expect(formatSpan(3600 + 15 * 60)).toBe('1 h 15 min');
+		expect(formatMetres(1609)).toBe('1.6 km');
+	});
 });

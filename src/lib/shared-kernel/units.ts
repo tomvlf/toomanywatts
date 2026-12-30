@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * @file How measurements are written on screen: "250 W", "4:30" per kilometre, "1:05:20", "12.3 km". A
- * missing value always reads "--", so it can never be mistaken for a real zero.
+ * missing value always reads "--", so it can never be mistaken for a real zero. The unit words
+ * follow the active locale (Dutch writes "u" for an hour); the symbols stay international.
  */
+
+import { formatNumber } from './format';
+import { unitWords } from './locale';
 
 /** Display a measured zero with its unit, reserving the placeholder for missing data. */
 export const reading = (value: number | null, unit: string) =>
@@ -13,7 +17,7 @@ export function formatPace(secondsPerKm: number | null) {
 	if (secondsPerKm === null || !Number.isFinite(secondsPerKm) || secondsPerKm <= 0) return '--';
 	// Round before splitting so a fractional 59.9 seconds carries into the next minute.
 	const seconds = Math.round(secondsPerKm);
-	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min/km`;
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} ${unitWords().perKm}`;
 }
 
 /** Elapsed time as h:mm:ss, or m:ss under an hour; `--` when nothing was measured. */
@@ -28,18 +32,19 @@ export function formatClock(seconds: number | null | undefined) {
 
 /** A duration label for efforts and curves: 5 s, 1 min 30 s, 20 min, 1 h 15 min. */
 export function formatSpan(seconds: number) {
+	const { hour, minute, second } = unitWords();
 	const total = Math.round(seconds);
-	if (total < 60) return `${total} s`;
+	if (total < 60) return `${total} ${second}`;
 	const h = Math.floor(total / 3600);
 	const m = Math.floor((total % 3600) / 60);
 	const s = total % 60;
-	if (h) return m ? `${h} h ${m} min` : `${h} h`;
-	return s ? `${m} min ${s} s` : `${m} min`;
+	if (h) return m ? `${h} ${hour} ${m} ${minute}` : `${h} ${hour}`;
+	return s ? `${m} ${minute} ${s} ${second}` : `${m} ${minute}`;
 }
 
 /** Distance labels: metres under a kilometre, otherwise kilometres with up to one decimal. */
 export function formatMetres(metres: number) {
 	if (metres < 1000) return `${Math.round(metres)} m`;
 	const km = Math.round(metres / 100) / 10;
-	return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
+	return `${formatNumber(km, 1)} km`;
 }

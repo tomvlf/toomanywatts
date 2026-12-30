@@ -7,10 +7,13 @@ import { ChooseBasemap } from './application/use-cases/ChooseBasemap';
 import { readBasemap } from './application/queries/basemap';
 import { readColorScheme } from './application/queries/color-scheme';
 import { readCredits } from './application/queries/credits';
+import { readLanguage } from './application/queries/language';
 import { ChooseColorScheme } from './application/use-cases/ChooseColorScheme';
+import { ChooseLanguage } from './application/use-cases/ChooseLanguage';
 import type { TileLayerDto } from './application/dto';
 import { localBasemapStore } from './infrastructure/repositories/basemap.local';
 import { localColorSchemeStore } from './infrastructure/repositories/color-scheme.local';
+import { localLanguageStore } from './infrastructure/repositories/language.local';
 import { browserTileCache } from './infrastructure/gateways/tile-cache.browser';
 
 export { register } from './infrastructure/module';
@@ -37,5 +40,9 @@ export function basemapTiles(): TileLayerDto | null {
 export const colorScheme = () => readColorScheme(localColorSchemeStore());
 /** Bind the Settings chooser to the device-local preference. */
 export const chooseColorScheme = () => ChooseColorScheme(localColorSchemeStore());
+/** Give the shell and Settings the saved language, including a storage failure. */
+export const language = () => readLanguage(localLanguageStore());
+/** Bind the Settings chooser to the device-local preference. */
+export const chooseLanguage = () => ChooseLanguage(localLanguageStore());
 /** Licenses & credits for Settings: fixed at build time, so nothing to read or fail. */
 export const credits = readCredits;
