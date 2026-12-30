@@ -31,12 +31,20 @@
 
 	/** Whether there is no difference to judge. */
 	const same = (row: SheetRow) => !row.delta || row.delta.better === null;
+
+	/** The largest value in the list; bars are sized against it. */
+	const max = $derived(Math.max(1, ...list.rows.map((row) => row.value ?? 0)));
+	/** A row's bar width as a share of the largest, 0 to 1. */
+	const share = (row: SheetRow) => (row.value === null ? 0 : row.value / max);
 </script>
 
 {#snippet cells(row: SheetRow)}
 	{@const [value, unit] = show(channel, row.value, pace)}
 	<span class="name">
 		<b>{row.name}</b>{#if row.sub}<small>{row.sub}</small>{/if}
+	</span>
+	<span class="bar" aria-hidden="true">
+		<i class={channel} style:width={`${share(row) * 100}%`}></i>
 	</span>
 	<span>{formatClock(row.seconds)}</span>
 	<span>
@@ -56,6 +64,7 @@
 <h2>{list.title}</h2>
 <div class="rows" class:versus={list.versus} role="group" aria-label={list.title}>
 	<div class="row head" aria-hidden="true">
+		<span></span>
 		<span></span>
 		<span>Time</span>
 		<span>{channelLabel}</span>
@@ -84,7 +93,7 @@
 <style>
 	.row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 3.4rem 4.2rem;
+		grid-template-columns: minmax(0, 1fr) 3rem 3.4rem 4.2rem;
 		align-items: center;
 		gap: 0.5rem;
 		box-sizing: border-box;
@@ -99,7 +108,7 @@
 		text-align: right;
 	}
 	.versus .row {
-		grid-template-columns: minmax(0, 1fr) 3.4rem 4.2rem 4rem;
+		grid-template-columns: minmax(0, 1fr) 3rem 3.4rem 4.2rem 4rem;
 	}
 	.head {
 		min-height: 32px;
@@ -108,6 +117,34 @@
 	}
 	.name {
 		text-align: left;
+	}
+	.bar {
+		display: block;
+		height: 8px;
+		border-radius: 4px;
+		background: var(--color-surface-sunken);
+		overflow: hidden;
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		border-radius: 4px;
+		min-width: 2px;
+	}
+	.bar i.power {
+		background: var(--color-sheet-power);
+	}
+	.bar i.hr {
+		background: var(--color-sheet-hr);
+	}
+	.bar i.speed {
+		background: var(--color-sheet-speed);
+	}
+	.bar i.cadence {
+		background: var(--color-sheet-cadence);
+	}
+	.bar i.elevation {
+		background: var(--color-sheet-elevation);
 	}
 	b {
 		font-weight: 600;
@@ -145,10 +182,17 @@
 	button[aria-pressed='true'] :is(small, .good, .bad) {
 		color: inherit;
 	}
+	button[aria-pressed='true'] .bar {
+		background: var(--color-surface);
+	}
 	@container sheet-page (max-width: 560px) {
 		.row {
+			grid-template-columns: minmax(0, 1fr) 2.5rem 3.4rem 4.2rem;
 			gap: 0.3rem;
 			font-size: 15px;
+		}
+		.versus .row {
+			grid-template-columns: minmax(0, 1fr) 2.5rem 3.4rem 4.2rem 4rem;
 		}
 		.head {
 			font-size: 14px;

@@ -501,9 +501,13 @@ skyline in zone colors, with its target dashed, takes the map's place.
 
 - The look: the sheet stands on the left on wide screens, and the picture is a map, with a chart along the
   bottom.
-- Rule 1: the map comes first, then three headline numbers, then one list of the activity's own parts:
-  climbs, intervals, kilometres or equal times. The sheet's lists show the same data as the drawings;
-  the full sortable tables are in the "Charts and tables" dialog at the end of the sheet.
+- Rule 1: the map comes first, then the headline stats — the key numbers at a glance, the way
+  Strava leads with them: distance, time, speed or pace, climbing, and power or heart rate on a
+  route; time, power, normalized power and load indoors. Each row of the activity's own parts
+  (climbs, intervals, kilometres or equal times) carries a proportional bar in its channel's color,
+  sized against the largest value in the list, so the list reads at a glance like Strava's splits.
+  The sheet's lists show the same data as the drawings; the full sortable tables are in the
+  "Charts and tables" dialog at the end of the sheet.
 - Rule 2: the four route colors are direct choices on the map. A customize drawer still belongs to the
   charts in "Charts and tables".
 - Rule 7: "On this device only" stands in the "How this is calculated" dialog. The disclosure before

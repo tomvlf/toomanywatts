@@ -49,28 +49,45 @@ export function sheetTotals(
 /** One label and value of the headline or the full list. */
 export type NamedNumber = readonly [name: string, value: string];
 
-/** The three numbers under the title: the route's, or the effort's when there is no route. */
+/** The numbers under the title: the key stats at a glance, the way Strava leads with them. */
 export function headline(
-	detail: Pick<ActivityDetailDto, 'recording'>,
+	detail: Pick<ActivityDetailDto, 'recording' | 'sport'>,
 	totals: SheetTotals,
 	measured: MeasuredSummary | null
 ): NamedNumber[] {
+	const pace = detail.sport?.unit === 'pace';
+	const summary = detail.recording.summary;
+	const power = measured?.avgPower ?? summary?.avgPower ?? null;
+	const hr = measured?.avgHr ?? summary?.avgHr ?? null;
 	const time: NamedNumber = ['Time', formatClock(totals.seconds)];
-	if (totals.distanceKm !== null && detail.recording.trackId)
-		return [
+
+	// Outdoor: distance, time, speed, climbing, then power or heart rate.
+	if (totals.distanceKm !== null && detail.recording.trackId) {
+		const stats: NamedNumber[] = [
 			['Distance', `${tenths(totals.distanceKm)} km`],
 			time,
+			[pace ? 'Pace' : 'Speed', text(show('speed', totals.speed, pace))],
 			['Climbing', text(show('elevation', totals.climbedM, false))]
 		];
-	const power = measured?.avgPower ?? detail.recording.summary?.avgPower ?? null;
-	const hr = measured?.avgHr ?? detail.recording.summary?.avgHr ?? null;
-	return [
-		time,
-		power === null && hr !== null
-			? ['Heart rate', text(show('hr', hr, false))]
-			: ['Power', text(show('power', power, false))],
-		['Load', whole(loadOf(detail.recording))]
-	];
+		if (power !== null) stats.push(['Power', text(show('power', power, false))]);
+		else if (hr !== null) stats.push(['Heart rate', text(show('hr', hr, false))]);
+		return stats;
+	}
+
+	// Indoor: time, the effort, normalized power when known, and the load.
+	const stats: NamedNumber[] = [time];
+	if (power !== null) {
+		stats.push(['Power', text(show('power', power, false))]);
+		if (measured?.normalizedPower != null)
+			stats.push(['Normalized', text(show('power', measured.normalizedPower, false))]);
+	} else if (hr !== null) {
+		stats.push(['Heart rate', text(show('hr', hr, false))]);
+	} else {
+		// Neither power nor heart rate was measured; the absence shows, never a zero.
+		stats.push(['Power', '--']);
+	}
+	stats.push(['Load', whole(loadOf(detail.recording))]);
+	return stats;
 }
 
 /** The training load; null when unknown. */
