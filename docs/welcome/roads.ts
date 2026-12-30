@@ -186,3 +186,8 @@ export async function seedRides(page: Page, today: string) {
 		db.close();
 	}, rides(today));
 }
+
+/** One ride for the welcome page's activity picture: the Kwaremont, Paterberg and Koppenberg. */
+export function welcomeRide(today: string) {
+	return track(100, Date.parse(`${today}T09:00:00Z`) - 2 * 86_400_000, ['kwaremont', 'paterberg', 'koppenberg'], 1);
+}
