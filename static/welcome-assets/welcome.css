@@ -160,8 +160,10 @@ header {
 	position: relative;
 	z-index: 1;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 1rem;
+	row-gap: 0.5rem;
 	padding: 1rem var(--side);
 }
 .brand {
@@ -181,6 +183,41 @@ header {
 header nav {
 	display: none;
 	gap: 0.5rem;
+}
+/* The language switcher stays visible at every width: native names wide, short codes on phones. */
+header .lang {
+	display: flex;
+	gap: 0.25rem;
+}
+.lang a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 0.625rem;
+	border-radius: 99px;
+	color: var(--muted);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+.lang a:hover {
+	color: var(--ink);
+	text-decoration: underline;
+}
+.lang a[aria-current='true'] {
+	background: var(--sunken);
+	color: var(--ink);
+}
+.lang .short {
+	display: none;
+}
+@media (max-width: 699px) {
+	.lang .full {
+		display: none;
+	}
+	.lang .short {
+		display: inline;
+	}
 }
 nav a {
 	display: inline-flex;
