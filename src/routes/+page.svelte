@@ -290,36 +290,28 @@
 	/** Asks whether the workout of a day can move to today. */
 	async function askSwap(day: RoadDay) {
 		const planId = plan?.day?.road.planId;
-		if (!planId || !calendarWeek) return;
-		const calendarDay = calendarWeek.days.find((d) => d.date === day.date);
-		const session = calendarDay?.sessions.find((s) => s.status === 'planned');
-		if (!session) return;
-		for (let attempt = 0; attempt < 4; attempt++) {
-			try {
-				const app = await application();
-				const moves = await app.moveDays(planId, session.id);
-				if (moves.ok) {
-					const free = moves.value.some(({ date }) => date === now);
-					if (free && untrack(() => chosen) === day.date) swappable = session.id;
-					return;
-				}
-				// Diagnostic: capture what the repository actually returns.
-				const overview = await app.coachOverview();
-				const available =
-					overview.ok && overview.value
-						? overview.value.plan.weeks
-								.flatMap((w) => w.sessions)
-								.map((s) => `${s.id}@${s.date}`)
-								.join(' | ')
-						: 'overview failed';
-				problem = `${moves.error} [want=${session.id} plan=${planId} repoHas=${available}]`;
-				return;
-			} catch (cause) {
-				problem = `Swap check threw: ${String(cause)}`;
-				return;
+		if (!planId) return;
+		try {
+			const app = await application();
+			// Re-read the current plan: adaptOnOpen regenerates future session IDs
+			// when the app has been open for a few seconds, so the ID from the
+			// initial render can be stale by the time the athlete taps a day.
+			const overview = await app.coachOverview();
+			if (!overview.ok || !overview.value) return;
+			const current = overview.value.plan.weeks
+				.flatMap((w) => w.sessions)
+				.find((s) => s.date === day.date && s.status === 'planned');
+			if (!current) return;
+			const moves = await app.moveDays(planId, current.id);
+			if (moves.ok) {
+				const free = moves.value.some(({ date }) => date === now);
+				// Store the date, not the session ID: adaptOnOpen can regenerate
+				// session IDs while the page is open, but dates stay stable.
+				if (free && untrack(() => chosen) === day.date) swappable = day.date;
 			}
+		} catch {
+			// The fallback "See the workout" button stays, which always works.
 		}
-		// All attempts failed; the fallback button stays, which always works.
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
 	async function change(what: Undo, words: string) {
@@ -388,12 +380,9 @@
 					day: other,
 					target: dayTarget(other, calendarWeek.days[other.d]!),
 					today: now,
-					// Compare against the calendar's session ID, the same source askSwap uses.
-					swaps:
-						swappable ===
-						calendarWeek.days
-							.find((d) => d.date === other.date)
-							?.sessions.find((s) => s.status === 'planned')?.id,
+					// swappable holds a date, not a session ID: adaptOnOpen can regenerate
+					// session IDs while the page is open, but dates stay stable.
+					swaps: swappable === other.date,
 					planned: !!plan?.day,
 					marks: !!plan?.day && plan.day.overview.plan.planningMode !== 'goal-directed'
 				})
@@ -405,11 +394,21 @@
 			case 'today':
 				return show(days!.find((day) => day.today)!.d);
 			case 'swap': {
-				// Use the calendar's session ID, the same source askSwap and moveDays read.
-				const calendarDay = calendarWeek?.days.find((d) => d.date === other?.date);
-				const session = calendarDay?.sessions.find((s) => s.status === 'planned');
-				if (!session) return;
-				return void change({ kind: 'move', sessionId: session.id, to: now }, 'Swapped');
+				// Re-read the current plan: adaptOnOpen may have regenerated session
+				// IDs since the page loaded, so the rendered ID can be stale.
+				void (async () => {
+					const app = await application();
+					const overview = await app.coachOverview();
+					if (!overview.ok || !overview.value) return;
+					const current = overview.value.plan.weeks
+						.flatMap((w) => w.sessions)
+						.find((s) => s.date === other?.date && s.status === 'planned');
+					if (!current) return;
+					const planId = plan?.day?.road.planId;
+					if (!planId) return;
+					await change({ kind: 'move', sessionId: current.id, to: now }, 'Swapped');
+				})();
+				return;
 			}
 			case 'activity':
 				return void open(() => goto(resolve('/activity/[id]', { id: button.id })));
