@@ -158,3 +158,5 @@ permissive; nothing copyleft is bundled or built into the shipped app.
 | workbox-strategies                | dev     | MIT            |
 
 <!-- CI status check -->
+
+<!-- final CI verify -->
