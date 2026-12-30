@@ -26,8 +26,17 @@ export type VolumeTier = 'low' | 'medium' | 'high';
 export type AppliedRule = Readonly<{ id: string; explanation: string }>;
 /** The UTC calendar date ends the planning horizon; the event itself is not a workout slot. */
 export type GoalEvent = Readonly<{ id: ID; name: string; date: string; priority: 'A' | 'B' | 'C' }>;
-/** One sport per weekday (Sunday = 0); minutes are an upper bound, not a booking. */
-export type Availability = Readonly<{ weekday: number; minutes: number; sport?: SportId }>;
+/**
+ * One sport per weekday (Sunday = 0); minutes are an upper bound, not a booking. At most one
+ * day may carry `longest`: the day the athlete says can hold the week's longest session.
+ */
+export type Availability = Readonly<{
+	weekday: number;
+	minutes: number;
+	sport?: SportId;
+	/** True on the day that can be the longest; the planner puts the longest session there. */
+	longest?: boolean;
+}>;
 /** Legacy untagged data means cycling with powerTSS. Other sports need an explicit method. */
 export type LoadSource = Readonly<{ sport?: SportId; loadMethod?: LoadStrategy }>;
 /** Explicit percentages of total measured zone time, leaving room for Z3. */

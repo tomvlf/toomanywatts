@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { calendarDayWeekday } from '$lib/shared-kernel/calendar-core';
 import type { CapacityVector, GoalAvailableDay, GoalRequirements } from '../goal-model';
 import type { GoalWorkoutReference } from '../goal-ports';
 import { expandGoalSlots, groupSlotsByWeek, type GoalSlot } from './goal-slots';
@@ -98,6 +99,36 @@ describe('expandGoalSlots', () => {
 		const result = expandGoalSlots(days, '2026-12-21', '2027-01-04', '');
 		expect(result.ok).toBe(false);
 	});
+
+	it('carries the longest-day mark onto the marked weekday’s slots only', () => {
+		const expanded = slots(
+			[
+				{ weekday: 2, longest: true },
+				{ weekday: 4 }
+			],
+			'2026-12-21',
+			'2027-01-04',
+			UTC
+		);
+		expect(expanded.filter((slot) => slot.longest).map((slot) => slot.date)).toEqual([
+			'2026-12-22',
+			'2026-12-29'
+		]);
+	});
+
+	it('rejects a second marked day', () => {
+		const result = expandGoalSlots(
+			[
+				{ weekday: 2, longest: true },
+				{ weekday: 4, longest: true }
+			],
+			'2026-12-21',
+			'2027-01-04',
+			UTC
+		);
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toBe('Only one training day can be the longest.');
+	});
 });
 
 describe('groupSlotsByWeek', () => {
@@ -188,6 +219,44 @@ describe('prescribeWeek', () => {
 		const a = prescribeWeek(expanded, weekTarget, demonstrated);
 		const b = prescribeWeek(expanded, weekTarget, demonstrated);
 		expect(a).toEqual(b);
+	});
+
+	it('gives the long role to the marked day, and says so', () => {
+		const expanded = slots(
+			[
+				{ weekday: 2, sport: 'ride' },
+				{ weekday: 4, sport: 'ride' },
+				{ weekday: 6, sport: 'ride', longest: true }
+			],
+			'2026-12-21',
+			'2026-12-28',
+			UTC
+		);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated);
+		// The marked day ends the week with the long session; the first free slot takes the
+		// intensity, so the mark moves roles instead of dropping one.
+		expect(prescriptions.map((prescription) => prescription.role)).toEqual([
+			'intensity',
+			'endurance',
+			'long'
+		]);
+		expect(prescriptions[2]!.appliedRules[0]!.explanation).toContain(
+			'the day the athlete marked as the one that can be the longest'
+		);
+	});
+
+	it('keeps the back-to-back stage load on the day after the marked long one', () => {
+		const expanded = slots(
+			[
+				{ weekday: 6, sport: 'ride', longest: true },
+				{ weekday: 0, sport: 'ride' }
+			],
+			'2026-12-26',
+			'2027-01-02',
+			UTC
+		);
+		const prescriptions = prescribeWeek(expanded, weekTarget, demonstrated, 2);
+		expect(prescriptions.map((prescription) => prescription.role)).toEqual(['long', 'intensity']);
 	});
 });
 
@@ -600,5 +669,69 @@ describe('multi-day goals (stages > 1)', () => {
 		});
 		expect(result.appliedRules.map((rule) => rule.id)).toContain('multi-day-stages');
 		expect(result.sessions.length).toBeGreaterThan(0);
+	});
+});
+
+describe('the day that can be the longest', () => {
+	const demonstrated = makeCapacity({ weeklyMinutes: 120, longestSessionMinutes: 90 });
+	const required = makeCapacity({
+		weeklyMinutes: 240,
+		longestSessionMinutes: 180,
+		intensityMinutes: 45
+	});
+	const workouts: readonly GoalWorkoutReference[] = [
+		{ id: 'easy-60', sport: 'ride', minutes: 60, intensity: 'easy', estimatedTss: 40 },
+		{ id: 'easy-90', sport: 'ride', minutes: 90, intensity: 'easy', estimatedTss: 60 },
+		{ id: 'endurance-120', sport: 'ride', minutes: 120, intensity: 'easy', estimatedTss: 80 },
+		{ id: 'long-180', sport: 'ride', minutes: 180, intensity: 'easy', estimatedTss: 120 },
+		{ id: 'tempo-60', sport: 'ride', minutes: 60, intensity: 'hard', estimatedTss: 70 },
+		{ id: 'tempo-90', sport: 'ride', minutes: 90, intensity: 'hard', estimatedTss: 100 },
+		{ id: 'recovery-30', sport: 'ride', minutes: 30, intensity: 'easy', estimatedTss: 15 }
+	];
+	const tuesdayThursday = (longest?: boolean): GoalAvailableDay[] => [
+		{ weekday: 2, sport: 'ride' },
+		{ weekday: 4, sport: 'ride' },
+		{ weekday: 6, sport: 'ride', ...(longest && { longest: true }) }
+	];
+
+	it('puts every week’s long session on the marked day', () => {
+		const input: GoalPlanInput = {
+			goal: granFondoGoal,
+			days: tuesdayThursday(true),
+			startDay: '2026-12-21',
+			goalDay: '2027-03-15',
+			timeZone: UTC,
+			demonstrated,
+			required,
+			workouts
+		};
+		const marked = plan(input);
+		const longs = marked.sessions.filter((session) => session.role === 'long');
+		expect(longs.length).toBeGreaterThan(0);
+		for (const session of longs) expect(calendarDayWeekday(session.date)).toBe(6);
+
+		// Without a mark the week's first slot — Tuesday — is the long one.
+		const plain = plan({ ...input, days: tuesdayThursday() });
+		const plainLongs = plain.sessions.filter((session) => session.role === 'long');
+		expect(plainLongs.length).toBeGreaterThan(0);
+		for (const session of plainLongs) expect(calendarDayWeekday(session.date)).toBe(2);
+	});
+
+	it('rejects two marked days', () => {
+		const result = generateGoalPlan({
+			goal: granFondoGoal,
+			days: [
+				{ weekday: 2, sport: 'ride', longest: true },
+				{ weekday: 4, sport: 'ride', longest: true }
+			],
+			startDay: '2026-12-21',
+			goalDay: '2027-03-15',
+			timeZone: UTC,
+			demonstrated,
+			required,
+			workouts
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toBe('Only one training day can be the longest.');
 	});
 });

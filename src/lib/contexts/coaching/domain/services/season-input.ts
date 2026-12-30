@@ -71,6 +71,8 @@ export function invalidSeasonInput(
 		new Set(input.availability.map((day) => day.weekday)).size !== input.availability.length
 	)
 		return 'Availability must contain unique weekdays (0-6) with positive, finite minutes.';
+	if (input.availability.filter((day) => day.longest).length > 1)
+		return 'Only one training day can be the longest.';
 	// Legacy aliases and current sport IDs must not supply two competing baselines.
 	const histories = [input.evidence, ...(input.sportEvidence ?? [])];
 	if (new Set(histories.map((item) => sportId(item.sport))).size !== histories.length)

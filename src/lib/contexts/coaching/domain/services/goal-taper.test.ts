@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { calendarDayWeekday } from '$lib/shared-kernel/calendar-core';
 import type { CapacityVector, GoalPlannedSession, GoalTemplate } from '../goal-model';
 import type { GoalWorkoutReference } from '../goal-ports';
 import { daysBetween } from './dates';
@@ -87,6 +88,29 @@ describe('goal plan taper', () => {
 		expect(lastWeek[0]!.appliedRules.map((rule) => rule.explanation)).toEqual([
 			"Taper session on 2027-04-15: role 'intensity', 67 min, cut to 55% of its normal 122 min but never under 20; the taper's only hard session."
 		]);
+	});
+
+	it('gives the taper’s long session to the marked day, keeping the goal eve short', () => {
+		const marked = plan(GRAN_FONDO_TEMPLATE, [2, 4, 6], '2026-12-23', {
+			days: [{ weekday: 2, longest: true }, { weekday: 4 }, { weekday: 6 }]
+		});
+		const longs = marked.sessions
+			.filter((session) => daysToGoal(session) <= 14 && session.role === 'long')
+			.map((session) => session.date);
+		// Tuesday is the day the athlete marked; the taper's long sessions move to it.
+		expect(longs.length).toBeGreaterThan(0);
+		for (const date of longs) expect(calendarDayWeekday(date)).toBe(2);
+		// Without the mark the taper's long session follows the week's first slot instead.
+		const plain = plan(GRAN_FONDO_TEMPLATE, [2, 4, 6], '2026-12-23');
+		const plainLongs = plain.sessions
+			.filter((session) => daysToGoal(session) <= 14 && session.role === 'long')
+			.map((session) => session.date);
+		expect(plainLongs.length).toBeGreaterThan(0);
+		for (const date of plainLongs) expect(calendarDayWeekday(date)).not.toBe(2);
+		// The day before the goal stays a short, easy session with the mark too.
+		const eve = marked.sessions.filter((session) => daysToGoal(session) === 1);
+		expect(eve.map((session) => session.intensity)).toEqual(['easy']);
+		expect(eve[0]!.minutes).toBeLessThan(90);
 	});
 
 	describe.each(GOAL_TEMPLATES.map((template) => [template.id, template] as const))(

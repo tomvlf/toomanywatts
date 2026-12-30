@@ -67,6 +67,13 @@ test('creates a plan for an event in three taps and saves what it showed', async
 	await expect(said).not.toHaveText(before!);
 	expect((await readState(page)).plans).toHaveLength(0);
 
+	// Saturday can be the longest day: the week's longest ride moves to it, off Tuesday.
+	const longest = page.getByRole('group', { name: 'Longest day' });
+	await expect(longest.getByRole('radio', { name: 'None' })).toBeChecked();
+	await longest.getByRole('radio', { name: 'Saturday' }).check();
+	await expect(week.getByRole('button', { name: /^Saturday, long, / })).toBeVisible();
+	await expect(week.getByRole('button', { name: /^Tuesday, hard, / })).toBeVisible();
+
 	await page.getByText('Season details', { exact: true }).click();
 	const shown = await page
 		.getByRole('table', { name: 'Weeks' })
@@ -84,6 +91,8 @@ test('creates a plan for an event in three taps and saves what it showed', async
 	expect(plan.appliedRules.map(({ id }: { id: string }) => id)).toContain('goal-growth-fast');
 	expect(plan.goal).toMatchObject({ name: 'Gran fondo', date: '2027-03-18' });
 	expect(plan.goalDays.map((day: { weekday: number }) => day.weekday)).toEqual([2, 4, 6, 0]);
+	// The saved days keep the mark, so later replanning keeps Saturday as the long day.
+	expect(plan.goalDays).toContainEqual({ weekday: 6, longest: true });
 	expect(
 		plan.weeks.map((item: { scheduledMinutes: number }) =>
 			String(Math.round(item.scheduledMinutes))

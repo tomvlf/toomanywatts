@@ -588,6 +588,11 @@ test('creates a plan capped by its days with the selected periodization and goal
 		choose: [/^Biggest goal/, /^Block/]
 	});
 	await trainingDays(page, { Monday: 250, Thursday: 250 });
+	// Monday can be the longest day; the coach plans it after Thursday each week.
+	await page
+		.getByRole('group', { name: 'Longest day' })
+		.getByRole('radio', { name: 'Monday' })
+		.check();
 	await expand(page, 'Season details');
 	await expect(page.getByLabel('Season summary')).toContainText(/Most per week\s*8 h 20/);
 
@@ -602,6 +607,29 @@ test('creates a plan capped by its days with the selected periodization and goal
 	await expect(
 		weeks.getByText('Weekly volume is capped at 500 minutes by the minutes per training day.')
 	).toBeVisible();
+	// The marked day reached the planner: its rule and its mark are part of the saved plan.
+	await expect(weeks.getByText(/marked one training day \(weekday 1/)).toBeVisible();
+	const saved = await page.evaluate(async () => {
+		const request = indexedDB.open('tmw');
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const read = <T>(value: IDBRequest<T>) =>
+			new Promise<T>((resolve, reject) => {
+				value.onsuccess = () => resolve(value.result);
+				value.onerror = () => reject(value.error);
+			});
+		const plans = await read(db.transaction('coaching.plan', 'readonly').objectStore('coaching.plan').getAll());
+		db.close();
+		return plans;
+	});
+	expect(saved[0]!.availability).toContainEqual({
+		weekday: 1,
+		minutes: 250,
+		sport: 'ride',
+		longest: true
+	});
 	await expect(weeks.getByText('block phase template')).toBeVisible();
 	// Priority A starts the taper fourteen days before the goal, a week earlier than B.
 	await expect(

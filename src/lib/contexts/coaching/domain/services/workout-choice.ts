@@ -62,9 +62,15 @@ export class WorkoutChoice {
 	/**
 	 * Prefer permitted intensity, then duration, then the stable workout ID. Calibrated rows
 	 * within 85% of the longest fitting option of their intensity count as an equal fit, so
-	 * phase emphasis and variety decide; uncalibrated rows keep longest-first.
+	 * phase emphasis and variety decide; uncalibrated rows keep longest-first. With
+	 * `longestFirst` — the day the athlete said can be the longest — the most minutes decide
+	 * before intensity, and an easy workout wins a length tie, as a long day is endurance work.
 	 */
-	best(candidates: readonly WorkoutReference[], phase: Phase): WorkoutReference | undefined {
+	best(
+		candidates: readonly WorkoutReference[],
+		phase: Phase,
+		longestFirst = false
+	): WorkoutReference | undefined {
 		/** The longest workout available at this intensity, in minutes. */
 		const longest = (intensity: WorkoutReference['intensity']) =>
 			Math.max(
@@ -87,10 +93,16 @@ export class WorkoutChoice {
 					!!workout.emphasis &&
 					workout.emphasis === this.lastHardEmphasis
 			);
+		/** What the day asks to see first: the next hard session, or the longest ride. */
+		const preference = longestFirst
+			? (a: WorkoutReference, b: WorkoutReference) =>
+					b.minutes - a.minutes || Number(a.intensity === 'hard') - Number(b.intensity === 'hard')
+			: (a: WorkoutReference, b: WorkoutReference) =>
+					Number(b.intensity === 'hard') - Number(a.intensity === 'hard') ||
+					bucket(b) - bucket(a);
 		return [...candidates].sort(
 			(a, b) =>
-				Number(b.intensity === 'hard') - Number(a.intensity === 'hard') ||
-				bucket(b) - bucket(a) ||
+				preference(a, b) ||
 				rank(a) - rank(b) ||
 				repeatsHard(a) - repeatsHard(b) ||
 				(this.uses.get(a.id) ?? 0) - (this.uses.get(b.id) ?? 0) ||

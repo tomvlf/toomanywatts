@@ -30,6 +30,8 @@ export type GoalSlot = Readonly<{
 	weekday: number;
 	/** The sport selected for this weekday, if any. */
 	sport?: string;
+	/** True when the athlete marked this weekday as the one that can be the longest. */
+	longest?: boolean;
 }>;
 
 /**
@@ -65,13 +67,22 @@ export function expandGoalSlots(
 		}
 		sportByWeekday.set(day.weekday, day.sport);
 	}
+	// One day can be the longest; a second mark is a contradiction, not a longer week.
+	if (days.filter((day) => day.longest).length > 1)
+		return err('Only one training day can be the longest.');
+	const longestByWeekday = new Set(days.filter((day) => day.longest).map((day) => day.weekday));
 
 	const slots: GoalSlot[] = [];
 	for (let offset = 0; offset < totalDays; offset++) {
 		const date = addDaysToCalendarDay(startDay, offset);
 		const weekday = calendarDayWeekday(date);
 		if (sportByWeekday.has(weekday)) {
-			slots.push({ date, weekday, sport: sportByWeekday.get(weekday) });
+			slots.push({
+				date,
+				weekday,
+				sport: sportByWeekday.get(weekday),
+				...(longestByWeekday.has(weekday) && { longest: true })
+			});
 		}
 	}
 	return ok(slots);

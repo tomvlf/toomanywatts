@@ -106,8 +106,8 @@ type Progress = {
 
 /** One sport's load ceiling for a week, spent as sessions are chosen. */
 type LoadBudget = SportProfile & { targetTss: number | null; remainingTss: number | null };
-/** One day that can get a session. */
-type Slot = Readonly<{ date: string; minutes: number; sport: string }>;
+/** One day that can get a session. `longest` marks the day the athlete says can be the longest. */
+type Slot = Readonly<{ date: string; minutes: number; sport: string; longest?: boolean }>;
 /** The dates of one plan week and how much training its phase allows. */
 type WeekFrame = Readonly<{
 	/** Its first day. */
@@ -215,6 +215,14 @@ function seasonRules(season: Season): AppliedRule[] {
 			rule(
 				'short-lead-time',
 				'Less than 21 days remain: do not compress hard build work into the available days.'
+			)
+		);
+	const longDay = season.input.availability.find((day) => day.longest);
+	if (longDay)
+		rules.push(
+			rule(
+				'longest-day',
+				`The athlete marked one training day (weekday ${longDay.weekday}, ${longDay.minutes} min at most) as the day that can be the longest: every week plans it after the other days and gives it the longest whole workout that fits the minutes they leave, within its own availability and the session spike cap. A preference, not a promise: no other day is shortened to make it so.`
 			)
 		);
 	if (season.workouts.some((workout) => workout.emphasis))
@@ -420,6 +428,10 @@ function fillSlots(
 	const rules: AppliedRule[] = [];
 	const hard = hardWork(kept);
 	let remaining = week.minutes;
+	// The day the athlete marked as the one that can be the longest is planned after the others,
+	// so it takes the minutes they leave (the last share is everything still open, within its own
+	// availability and the session spike cap) and no other day is shortened to fund it.
+	const ordered = [...slots].sort((a, b) => Number(!!a.longest) - Number(!!b.longest));
 	// Freeze exposure at week start so a long selection cannot justify a second increase later
 	// in the same week. When replanning, only completed past sessions are exposure; an
 	// unconfirmed past prescription proves nothing.
@@ -427,7 +439,7 @@ function fillSlots(
 		(session) =>
 			counts(session) && (from === null || session.status === 'completed' || session.date >= from)
 	);
-	for (const [index, slot] of slots.entries()) {
+	for (const [index, slot] of ordered.entries()) {
 		const budget = budgets.find((item) => item.sport === slot.sport)!;
 		const { remainingTss } = budget;
 		const phase = phaseOnDate(input, slot.date);
@@ -437,7 +449,7 @@ function fillSlots(
 		const longest = longestBefore(slot.date, budget, planned);
 		const minutesCap = Math.min(
 			slot.minutes,
-			Math.floor(remaining / (slots.length - index)),
+			Math.floor(remaining / (ordered.length - index)),
 			Math.floor(longest.minutes * sessionSpikeLimit(slot.sport))
 		);
 		// A known load budget requires a comparable estimate even for easy work. With no
@@ -455,7 +467,7 @@ function fillSlots(
 						workout.estimatedTss !== null &&
 						workout.estimatedTss <= remainingTss))
 		);
-		const selected = progress.choice.best(candidates, phase);
+		const selected = progress.choice.best(candidates, phase, !!slot.longest);
 		if (!selected) {
 			rules.push(
 				rule(
@@ -476,6 +488,13 @@ function fillSlots(
 				`${phase}: ${selected.intensity} session.${!supported ? ' Conservative choice because evidence is incomplete.' : ''}`
 			)
 		];
+		if (slot.longest)
+			appliedRules.push(
+				rule(
+					'longest-day',
+					`${slot.date} is the day the athlete said can be the longest: planned after the other days, it takes the longest whole workout that fits its ${minutesCap}-minute ceiling.`
+				)
+			);
 		progress.choice.used(selected.id);
 		if (selected.emphasis)
 			appliedRules.push(
@@ -537,7 +556,16 @@ function planWeek(
 	const slots = frame.dates.flatMap((date) => {
 		if ((from !== null && date < from) || keptDates.has(date)) return [];
 		const available = input.availability.find((day) => day.weekday === weekday(date));
-		return available ? [{ date, minutes: available.minutes, sport: sportId(available.sport) }] : [];
+		return available
+			? [
+					{
+						date,
+						minutes: available.minutes,
+						sport: sportId(available.sport),
+						longest: available.longest
+					}
+				]
+			: [];
 	});
 	const keptMinutes = total(kept.filter(counts).map((item) => item.minutes));
 	const envelope = frame.taper
