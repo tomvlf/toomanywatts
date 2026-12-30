@@ -278,11 +278,28 @@ export interface NamedClimbCatalogPort {
 	forTrack(box: NamedClimbCatalogBBox): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
 	/** All known climbs. */
 	list(): Promise<Result<readonly NamedClimbCatalogEntry[]>>;
+	/**
+	 * Which catalog this install holds: the version of its list and how many climbs it
+	 * names, so Settings can show it. Unavailable offline is an error, never an empty
+	 * catalog posing as success.
+	 */
+	describe(): Promise<Result<NamedClimbCatalogStatus>>;
+}
+
+/** What the catalog's manifest says about itself, as the status shows it. */
+export interface NamedClimbCatalogStatus {
+	/** The version of the catalog list, changed whenever its content changes. */
+	version: string;
+	/** How many climbs the catalog names. */
+	count: number;
+	/** How many country packs hold them. */
+	packs: number;
 }
 
 /** In-memory catalog for tests; no fetch and no implicit fallback catalogue. */
 export function memoryNamedClimbCatalog(
-	entries: readonly NamedClimbCatalogEntry[] = []
+	entries: readonly NamedClimbCatalogEntry[] = [],
+	status: NamedClimbCatalogStatus = { version: 'memory', count: entries.length, packs: 1 }
 ): NamedClimbCatalogPort & { entries(): readonly NamedClimbCatalogEntry[] } {
 	return {
 		/** The climbs that may lie on a track; this stand-in gives all of them. */
@@ -292,6 +309,10 @@ export function memoryNamedClimbCatalog(
 		/** All climbs in the catalog. */
 		async list() {
 			return ok([...entries]);
+		},
+		/** The status this stand-in was given. */
+		async describe() {
+			return ok({ ...status });
 		},
 		entries: () => [...entries]
 	};

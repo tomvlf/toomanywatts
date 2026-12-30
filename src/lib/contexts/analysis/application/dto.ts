@@ -14,6 +14,7 @@ export type { ClimbCategory, SteepestWindow } from '../domain/terrain/stats';
 export type { ClimbFilter } from './queries/climbs';
 export type { ResolvedThresholds, ThresholdEntry } from '../domain/thresholds';
 export type { AnalysisJob, AnalysisStatus } from '../domain/jobs';
+export type { NamedClimbCatalogStatus } from '../domain/ports';
 export type {
 	RecalculationChoice,
 	RecalculationOutcome

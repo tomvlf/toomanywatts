@@ -3,9 +3,23 @@ import { defineConfig } from 'vitest/config';
 import { withPwa as SvelteKitPWA } from '@vite-pwa/sveltekit';
 import ssl from '@vitejs/plugin-basic-ssl';
 import kit from './kit.config.js';
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { bundledPackages } from './scripts/bundled-packages.mjs';
 import thresholds from './tests/coverage.json' with { type: 'json' };
+
+/** The commit this build was made from; null when git could not say (never invented). */
+const buildSha = (): string | null => {
+	try {
+		return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+			.toString()
+			.trim();
+	} catch {
+		return null;
+	}
+};
+/** Baked into the bundle as `__TMW_BUILD__`; Settings shows it so two installs can be compared. */
+const buildId = { sha: buildSha(), date: new Date().toISOString().slice(0, 10) };
 
 export default defineConfig(({ command, isPreview }) =>
 	isPreview
@@ -14,6 +28,7 @@ export default defineConfig(({ command, isPreview }) =>
 				preview: { host: '0.0.0.0', port: 4173, allowedHosts: ['coding.vanliefde.eu'] }
 			}
 		: {
+				define: { __TMW_BUILD__: JSON.stringify(buildId) },
 				resolve: { alias: { $lib: resolve('src/lib') } },
 				// Workers bundle their own packages; record them for licenses.txt like the client's.
 				worker: { plugins: () => [bundledPackages()] },

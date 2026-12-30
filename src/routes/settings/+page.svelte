@@ -41,6 +41,7 @@ athlete.
 	import { bikeWeight, chooseBikeWeight } from '$lib/contexts/riding/module';
 	import AiSettings from '$lib/contexts/ai-chat/ui/AiSettings.svelte';
 	import AnalysisQueueStatus from '$lib/contexts/analysis/ui/AnalysisQueueStatus.svelte';
+	import NamedClimbStatus from '$lib/contexts/analysis/ui/NamedClimbStatus.svelte';
 	import { ftpNotice } from '$lib/contexts/analysis/ui/ftp-notice';
 	import ClimbsExport from '$lib/contexts/analysis/ui/ClimbsExport.svelte';
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
@@ -320,7 +321,7 @@ athlete.
 			'Color scheme',
 			scheme.ok ? colorSchemeName(scheme.value.choice) : 'Can’t read'
 		],
-		['app', 'app', 'App', appValue(app)],
+		['status', 'app', 'Status', appValue(app)],
 		['licenses', 'licenses', 'Licenses', 'Apache 2.0']
 	]);
 </script>
@@ -490,8 +491,9 @@ athlete.
 		chooseColorScheme={thenRead(chooseColorScheme(), read.scheme)}
 	/>
 </SettingsPanel>
-<SettingsPanel id="app" title="App" {current} onclose={close}>
+<SettingsPanel id="status" title="Status" {current} onclose={close}>
 	<AppStatus />
+	<NamedClimbStatus status={async () => (await application()).namedClimbCatalog()} />
 </SettingsPanel>
 <SettingsPanel id="licenses" title="Licenses & credits" {current} onclose={close}>
 	<CreditsSettings credits={credits()} />

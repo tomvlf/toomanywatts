@@ -218,6 +218,9 @@ describe('named-climb projections', () => {
 			},
 			async list() {
 				return { ok: false as const, error: 'Named-climb catalog unavailable offline.' };
+			},
+			async describe() {
+				return { ok: false as const, error: 'Named-climb catalog unavailable offline.' };
 			}
 		};
 		expect(

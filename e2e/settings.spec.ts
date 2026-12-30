@@ -20,7 +20,7 @@ test('shows what comes in, stays and goes out on a 360 px phone, each one tap fr
 		/^\s*Snapshots/,
 		/^\s*Bike weight/,
 		/^\s*Color scheme/,
-		/^\s*App/,
+		/^\s*Status/,
 		/^\s*Licenses/,
 		/^\s*Erase local data/
 	]);
@@ -57,9 +57,9 @@ test('shows what comes in, stays and goes out on a 360 px phone, each one tap fr
 test('a double click on Close closes the panel and stays on Settings', async ({ page }) => {
 	await page.goto('/athlete');
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await card(page, 'app').click();
-	await settingsPanel(page, 'app').getByRole('button', { name: 'Close', exact: true }).dblclick();
-	await expect(settingsPanel(page, 'app')).toBeHidden();
+	await card(page, 'status').click();
+	await settingsPanel(page, 'status').getByRole('button', { name: 'Close', exact: true }).dblclick();
+	await expect(settingsPanel(page, 'status')).toBeHidden();
 	await card(page, 'bike').click();
 	await expect(settingsPanel(page, 'bike')).toBeVisible();
 	await expect(page).toHaveURL(/\/settings#bike$/);

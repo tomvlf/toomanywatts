@@ -193,7 +193,16 @@ export function composeTerrain(bindings: Bindings) {
 		/** The sports that have such an overview, and so a map of their own; also `ALL_SPORTS`. */
 		listHeatmapSports: () => terrain.heatmapOverviews.sports()
 	};
-	return { operations, readTrack, analyzeTerrain, matchNamed, heatmapRefresh, clearHeatmaps };
+	return {
+		operations,
+		readTrack,
+		analyzeTerrain,
+		matchNamed,
+		heatmapRefresh,
+		clearHeatmaps,
+		/** Which named-climb catalog this install holds, for the Settings status. */
+		namedClimbCatalog: () => namedCatalog.describe()
+	};
 }
 /** Everything about climbs and the heatmap that pages can use. */
 export type Terrain = ReturnType<typeof composeTerrain>;

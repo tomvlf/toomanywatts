@@ -140,6 +140,17 @@ export function httpNamedClimbCatalog(
 				entries.push(...loaded.value);
 			}
 			return ok(entries);
+		},
+		/** Which catalog this install holds, from the manifest; an honest error when offline. */
+		async describe() {
+			const found = await loadManifest();
+			return found.ok
+				? ok({
+						version: found.value.version,
+						count: found.value.count,
+						packs: found.value.packs.length
+					})
+				: found;
 		}
 	};
 }

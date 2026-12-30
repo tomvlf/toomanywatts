@@ -109,4 +109,26 @@ describe('named-climb catalog gateway', () => {
 			error: expect.stringContaining('too large')
 		});
 	});
+
+	it('describes the catalog from the manifest alone, without loading any pack', async () => {
+		const fetchFile = vi.fn(async (url: string) =>
+			url === '/climbs/manifest.json' ? new Response(JSON.stringify(manifest)) : new Response('')
+		);
+		const catalog = httpNamedClimbCatalog(fetchFile);
+		expect(await catalog.describe()).toEqual({
+			ok: true,
+			value: { version: 'test', count: 1, packs: 1 }
+		});
+		expect(fetchFile.mock.calls.map(([url]) => url)).toEqual(['/climbs/manifest.json']);
+	});
+
+	it('describes an unavailable catalog as the error it is, never as an empty one', async () => {
+		const catalog = httpNamedClimbCatalog(async () => {
+			throw new TypeError('Failed to fetch');
+		});
+		expect(await catalog.describe()).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('Connect once to load it')
+		});
+	});
 });

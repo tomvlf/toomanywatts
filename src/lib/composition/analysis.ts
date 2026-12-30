@@ -99,7 +99,7 @@ import type { Terrain } from './terrain';
 /** Load, fitness and thresholds, the athlete's own inputs, and the queue that analyzes rides. */
 export function composeAnalysis(
 	bindings: Bindings,
-	{ readTrack, analyzeTerrain, matchNamed, heatmapRefresh, clearHeatmaps }: Terrain,
+	{ readTrack, analyzeTerrain, matchNamed, heatmapRefresh, clearHeatmaps, namedClimbCatalog }: Terrain,
 	/** Let the coach look again after the athlete added evidence. */
 	recheck: (evidenceId: ID, explanation: string) => Promise<void>
 ) {
@@ -355,6 +355,8 @@ export function composeAnalysis(
 		activities: readActivityCalendar(bindings.recordingRepository, { thresholds }),
 		/** Pending work and failures of the background analysis, with their reasons. */
 		analysisStatus: () => analysisQueue.status(),
+		/** Which named-climb catalog this install holds, so Settings can show it. */
+		namedClimbCatalog,
 		/** One recording's or track's analysis job, or null before the queue has seen it. */
 		analysisJob: analysisQueue.job,
 		/** Give failed analyses fresh attempts and start them. */
