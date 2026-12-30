@@ -79,21 +79,55 @@ describe('sheetTotals', () => {
 describe('headline', () => {
 	const totals = sheetTotals(detail({ summary }), null);
 
-	it('leads a route with distance, time and climbing', () => {
-		expect(headline(detail({ summary, trackId: 't' }), totals, null)).toEqual([
+	it('leads a route with distance, time, speed, climbing and power', () => {
+		expect(headline(detail({ summary, trackId: 't' }), totals, measured)).toEqual([
 			['Distance', '62.0 km'],
 			['Time', '2:08:06'],
-			['Climbing', '725 m']
+			['Speed', '29.0 km/h'],
+			['Climbing', '725 m'],
+			['Power', '181 W']
 		]);
 	});
 
-	it('leads anything else with time, effort and load', () => {
-		expect(headline(detail({ tss: 75.5 }), totals, measured).slice(1)).toEqual([
+	it('leads a route without power with heart rate instead', () => {
+		const noPower = { ...summary, avgPower: null };
+		const heart = { ...measured, avgPower: null };
+		expect(headline(detail({ summary: noPower, trackId: 't' }), totals, heart)).toEqual([
+			['Distance', '62.0 km'],
+			['Time', '2:08:06'],
+			['Speed', '29.0 km/h'],
+			['Climbing', '725 m'],
+			['Heart rate', '145 bpm']
+		]);
+	});
+
+	it('reads pace in a pace sport on a route', () => {
+		const run = detail(
+			{ summary: { ...summary, avgPower: null, avgSpeedKmh: 11.68 }, trackId: 't' },
+			{ sport: { unit: 'pace' } as never }
+		);
+		expect(headline(run, sheetTotals(run, null), null)).toEqual([
+			['Distance', '62.0 km'],
+			['Time', '2:08:06'],
+			['Pace', '5:08 /km'],
+			['Climbing', '725 m'],
+			['Heart rate', '145 bpm']
+		]);
+	});
+
+	it('leads an indoor ride with time, power, normalized and load', () => {
+		expect(headline(detail({ tss: 75.5 }), totals, measured)).toEqual([
+			['Time', '2:08:06'],
 			['Power', '181 W'],
+			['Normalized', '213 W'],
 			['Load', '76']
 		]);
-		const heart = { ...measured, avgPower: null };
-		expect(headline(detail({}), totals, heart).slice(1)).toEqual([
+	});
+
+	it('leads anything else with time, heart rate and load when there is no power', () => {
+		const heart = { ...measured, avgPower: null, normalizedPower: null };
+		expect(headline(detail({}), totals, heart)).toEqual([
+			['Time', '2:08:06'],
 			['Heart rate', '145 bpm'],
 			['Load', '--']
 		]);

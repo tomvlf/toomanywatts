@@ -429,7 +429,7 @@
 					{@render neighbour(newer, 'next')}
 				</nav>
 			</div>
-			<dl class="three" aria-label="Activity summary">
+			<dl class="headline" aria-label="Activity summary">
 				{#each headline as [name, value] (name)}
 					<div>
 						<dt>{name}</dt>
@@ -628,23 +628,31 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
-	.three {
-		display: grid;
-		grid-template-columns: repeat(3, auto);
-		justify-content: space-between;
+	.headline {
+		display: flex;
+		gap: 1.25rem;
 		/* Tight, so Start below still shows when the sheet is half open on a phone. */
 		margin: 0.5rem 0 0.7rem;
+		padding-bottom: 0.25rem;
+		overflow-x: auto;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
 	}
-	.three div {
+	.headline::-webkit-scrollbar {
+		display: none;
+	}
+	.headline div {
 		display: flex;
 		flex-direction: column-reverse;
+		flex: none;
 	}
-	.three dd {
+	.headline dd {
 		margin: 0;
-		font-size: 1.6rem;
+		font-size: 1.45rem;
 		font-weight: 700;
 		line-height: 1.1;
 		letter-spacing: -0.02em;
+		white-space: nowrap;
 	}
 	.actions {
 		display: flex;
@@ -659,9 +667,10 @@
 	.delete {
 		color: var(--color-danger);
 	}
-	.three dt {
+	.headline dt {
 		color: var(--color-muted);
-		font-size: 14px;
+		font-size: 13px;
+		white-space: nowrap;
 	}
 	.strip {
 		flex: none;
