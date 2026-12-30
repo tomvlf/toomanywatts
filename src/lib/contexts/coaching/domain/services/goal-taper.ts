@@ -73,15 +73,19 @@ export function planGoalTaper(
 
 	const roles = new Map<string, GoalSessionRole>();
 	for (const week of groupSlotsByWeek(slots, season.startDate))
-		week.forEach(({ date }, index) => {
+		week.forEach((slot, index) => {
+			const { date } = slot;
 			if (date < startDay) return;
+			// The taper's long session goes to the day the athlete marked as the one that can
+			// be the longest when it is in the taper; without a mark the week's first slot has it.
+			const marked = week.some((item) => item.longest);
 			roles.set(
 				date,
 				date === lastDay
 					? 'recovery'
 					: date === hardDay
 						? 'intensity'
-						: index === 0 && early(date)
+						: (marked ? slot.longest : index === 0) && early(date)
 							? 'long'
 							: week.length >= 3 && index === week.length - 1
 								? 'recovery'

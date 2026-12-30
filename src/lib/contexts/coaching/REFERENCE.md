@@ -55,6 +55,12 @@ revision with rule `athlete-undo`, and refuses once one of those sessions change
   The shared registry resolves sport IDs (including `Ride`/`Run`); unknown
   requested sports return an error. Legacy unspecified sport/method means
   ride/powerTSS. New non-cycling estimates require explicit methods.
+  At most one entry may carry `longest: true`: the weekday the athlete says can
+  be the longest. The marked day is planned after the week's other days and
+  takes the longest whole workout that fits the minutes they leave, within its
+  own availability and the session spike cap; the plan audits rule
+  `longest-day`, and no other day is shortened to fund it. A second marked day
+  is an input error.
 - A reviewed threshold-pace estimate (critical speed or a 30-minute test from
   Analysis) calibrates running like a typed pace; the plan audits
   `estimated-threshold` and confidence stays medium at most.
@@ -171,6 +177,10 @@ recalculation never race for a revision.
   `GOAL_TEMPLATES`, and "Get fitter" without an event last), its day, and the weekdays you
   can train. The first plan and "Change goal or days" use the same setup; a change
   starts from the saved plan and begins tomorrow, so today's session stays as it was.
+  Beside the week, "Longest day" pills mark one chosen day as the one that can be the
+  longest (none by default; taking a day away clears its mark): whichever planner the goal
+  picks, the week's longest session goes to the marked day when it fits, and the saved plan
+  keeps the mark with its days.
 - The goal picks the planner, so there is no question about planning modes. An event is
   planned by `CreateGoalPlan` toward what its template asks for, from weekdays alone.
   "Get fitter" is planned by `GeneratePlan` within each day's minutes and sport, which
@@ -551,10 +561,16 @@ match: 'same-day' }`. An activity already reviewed for this plan is never paired
   requirements and available days. The saved evidence describes only the goal
   sport's own history; another sport's history is never borrowed, and missing stays
   missing. The planner runs in the planning worker in the browser.
+- Session roles (`goal-session-prescription`) are deterministic per week: the long
+  session — always easy — goes to the weekday the athlete marked as the one that can
+  be the longest (`GoalAvailableDay.longest`, at most one day); without a mark the
+  week's first slot has it. The other slots fill intensity, recovery and endurance.
+  At most one day may be marked; a second is an input error.
 - The taper (`goal-taper`, `domain/services/goal-taper.ts`) covers the days the phase
   policy labels taper: each session is 55% of its normal length, at most one is hard and
   none in the last two days, and the last one is short and easy. Its roles follow from the
-  plan's start, goal and weekdays alone.
+  plan's start, goal and weekdays alone — the marked longest day included, when it is
+  in the taper and early enough for a long session.
 
 ### Implemented use case: EstimateRoute
 

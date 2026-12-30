@@ -30,6 +30,11 @@ export type GoalAvailableDay = Readonly<{
 	weekday: number;
 	/** The sport of that day; missing means the sport of the goal. */
 	sport?: SportId;
+	/**
+	 * True on the one day the athlete says can hold the week's longest session; the long
+	 * session role goes there instead of the week's first day.
+	 */
+	longest?: boolean;
 }>;
 
 /** Capacity vector for goal assessment: required, demonstrated, projected. */

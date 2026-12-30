@@ -324,6 +324,93 @@ describe('plans capped by their training days', () => {
 	});
 });
 
+describe('the day that can be the longest', () => {
+	/** A week whose days have room for clearly different session lengths. */
+	const roomy: GeneratePlanInput = {
+		...input,
+		availability: [
+			{ weekday: 0, minutes: 240 },
+			{ weekday: 2, minutes: 60 },
+			{ weekday: 4, minutes: 60 }
+		],
+		evidence: {
+			...input.evidence,
+			recentWeeklyMinutes: 360,
+			recentWeeklyTss: 260,
+			longestSessionMinutes: 200
+		}
+	};
+	/** Whole easy rides of clearly different lengths, and one short hard ride. */
+	const lengths: readonly WorkoutReference[] = [
+		{ id: 'easy-60', minutes: 60, intensity: 'easy', estimatedTss: 40 },
+		{ id: 'easy-120', minutes: 120, intensity: 'easy', estimatedTss: 80 },
+		{ id: 'easy-180', minutes: 180, intensity: 'easy', estimatedTss: 120 },
+		{ id: 'easy-240', minutes: 240, intensity: 'easy', estimatedTss: 160 },
+		{ id: 'tempo-60', minutes: 60, intensity: 'hard', estimatedTss: 70 }
+	];
+	/** The same season with one weekday marked as the one that can be the longest. */
+	const marked = (weekday: number, workouts = lengths): Plan =>
+		plan(
+			{
+				...roomy,
+				availability: roomy.availability.map((day) => ({
+					...day,
+					...(day.weekday === weekday && { longest: true })
+				}))
+			},
+			workouts
+		);
+
+	it('gives the marked day the week’s longest session and audits why', () => {
+		const actual = marked(0);
+		expect(actual.appliedRules.some((rule) => rule.id === 'longest-day')).toBe(true);
+		for (const week of actual.weeks) {
+			const long = week.sessions.find((session) => weekday(session.date) === 0);
+			if (!long) continue;
+			expect(long.appliedRules.some((rule) => rule.id === 'longest-day')).toBe(true);
+			// No other day of the week outgrows the marked one.
+			for (const session of week.sessions)
+				if (weekday(session.date) !== 0) expect(session.minutes).toBeLessThanOrEqual(long.minutes);
+		}
+		// The first week shows the mark at work: the marked day takes the longest whole
+		// workout the week's budget leaves it, not the equal share it gets without the mark.
+		const first = actual.weeks[0]!;
+		const sunday = first.sessions.find((session) => weekday(session.date) === 0)!;
+		expect(sunday.workoutId).toBe('easy-180');
+		const plain = plan(roomy, lengths);
+		const unmarked = plain.weeks[0]!.sessions.find((session) => weekday(session.date) === 0)!;
+		expect(unmarked.minutes).toBeLessThan(sunday.minutes);
+		// The mark moves minutes around; it never raises the week's ceiling.
+		expect(first.targetMinutes).toBe(plain.weeks[0]!.targetMinutes);
+	});
+
+	it('keeps the marked day honest when nothing longer fits its own availability', () => {
+		// Tuesday can be the longest by name, but its own 60 minutes cap every session on it.
+		const actual = marked(2);
+		for (const week of actual.weeks) {
+			const long = week.sessions.find((session) => weekday(session.date) === 2);
+			if (long) expect(long.minutes).toBeLessThanOrEqual(60);
+		}
+		expect(actual.weeks[0].targetMinutes).toBeLessThanOrEqual(360);
+	});
+
+	it('rejects two days marked as the longest', () => {
+		const twice = buildSeasonPlan(
+			{
+				...input,
+				availability: [
+					{ weekday: 0, minutes: 90, longest: true },
+					{ weekday: 6, minutes: 180, longest: true }
+				]
+			},
+			catalog,
+			at
+		);
+		expect(twice.ok).toBe(false);
+		if (!twice.ok) expect(twice.error).toBe('Only one training day can be the longest.');
+	});
+});
+
 describe('coach plan review fixes', () => {
 	/** The taper target percentage the planner wrote into its own audit rule. */
 	const taperPct = (p: Plan): number => {

@@ -55,7 +55,8 @@ const NOTED_RULES = new Set([
 	'volume-feasibility',
 	'missing-evidence',
 	'short-lead-time',
-	'estimated-threshold'
+	'estimated-threshold',
+	'longest-day'
 ]);
 
 /** Keep planning pure while letting browser composition run it off the UI thread. */

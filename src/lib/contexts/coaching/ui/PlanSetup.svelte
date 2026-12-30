@@ -21,6 +21,7 @@
 	import { setupSeason } from '../application/queries/setup-season';
 	import { EstimateCapacity } from '../application/use-cases/EstimateCapacity';
 	import DayLimits from './DayLimits.svelte';
+	import LongestDay from './LongestDay.svelte';
 	import MonthPicker from './MonthPicker.svelte';
 	import PlanOptions from './PlanOptions.svelte';
 	import SeasonDetails from './SeasonDetails.svelte';
@@ -173,15 +174,25 @@
 	);
 	/** The chosen days in the order of the week. */
 	const chosenDays = $derived(WEEK.filter((day) => days.includes(day.weekday)));
+	/** The day the saved plan marked as the one that can be the longest, when it has one. */
+	const savedLongest = untrack(() =>
+		saved
+			? (saved.availability.find((day) => day.longest) ??
+				saved.goalDays?.find((day) => day.longest))
+			: undefined
+	);
+	/** The day that can be the longest; null when the coach decides. */
+	let longest = $state<number | null>(savedLongest?.weekday ?? null);
 
 	// An important goal unless the athlete says otherwise.
 	let priority = $state<GeneratePlanInput['goal']['priority']>(saved?.goal.priority ?? 'B');
-	/** The chosen days with their minutes and sport. */
+	/** The chosen days with their minutes, sport and longest-day mark. */
 	const availability = $derived(
 		chosenDays.map(({ weekday }) => ({
 			weekday,
 			minutes: minutes[weekday] ?? 0,
-			sport: sports[weekday]!
+			sport: sports[weekday]!,
+			...(weekday === longest && { longest: true })
 		}))
 	);
 	// Each chosen sport is planned from its own history, never another sport's.
@@ -248,7 +259,7 @@
 		startDate: start,
 		goalDate: date,
 		timeZone: zone,
-		days: chosenDays.map(({ weekday }) => ({ weekday })),
+		days: chosenDays.map(({ weekday }) => ({ weekday, ...(weekday === longest && { longest: true }) })),
 		...(saved && { replaces: saved.id })
 	});
 
@@ -545,9 +556,11 @@
 		if (step === 'days') void show('date');
 		else morph(() => show('goal'), null, goalId);
 	}
-	/** Adds or takes away a training day. */
-	const toggle = (weekday: number) =>
-		(days = days.includes(weekday) ? days.filter((day) => day !== weekday) : [...days, weekday]);
+	/** Adds or takes away a training day; a day taken away can no longer be the longest. */
+	const toggle = (weekday: number) => {
+		days = days.includes(weekday) ? days.filter((day) => day !== weekday) : [...days, weekday];
+		if (longest !== null && !days.includes(longest)) longest = null;
+	};
 
 	/** True while the plan is saved. */
 	let saving = $state(false);
@@ -671,6 +684,9 @@
 					<h3 id="setup-days" tabindex="-1">Which days can you train?</h3>
 					<fieldset disabled={saving}>
 						<WeekPicker chosen={days} planned={season?.days ?? []} {toggle} />
+						{#if days.length}
+							<LongestDay chosen={days} bind:longest />
+						{/if}
 						{#if !template && days.length}
 							<DayLimits chosen={days} sports={sportOptions} bind:minutes bind:sport={sports} />
 						{/if}

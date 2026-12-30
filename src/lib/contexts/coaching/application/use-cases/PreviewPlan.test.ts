@@ -72,6 +72,22 @@ it('states the ceiling, the tier gap and the missing evidence in the planner’s
 	);
 });
 
+it('states the marked longest day among the notes, only when there is one', async () => {
+	const marked: GeneratePlanInput = {
+		...input,
+		availability: input.availability.map((day) => ({
+			...day,
+			...(day.weekday === 6 && { longest: true })
+		}))
+	};
+	const preview = await PreviewPlan(memoryWorkoutCatalog(workouts), clock)(marked);
+	if (!preview.ok) throw Error(preview.error);
+	expect(preview.value.notes.map((note) => note.id)).toContain('longest-day');
+	const plain = await PreviewPlan(memoryWorkoutCatalog(workouts), clock)(input);
+	if (!plain.ok) throw Error(plain.error);
+	expect(plain.value.notes.map((note) => note.id)).not.toContain('longest-day');
+});
+
 it('counts hard sessions and their minutes once history supports them', async () => {
 	const supported: GeneratePlanInput = {
 		...input,

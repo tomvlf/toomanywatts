@@ -7,7 +7,8 @@
  * recovery) to dated slots, and derives duration and intensity
  * from the goal trajectory and demonstrated capacity.
  *
- * Role priority within a week (first slot gets first pick):
+ * Role priority within a week (first slot gets first pick, unless the athlete marked a day
+ * as the one that can be the longest — that day takes the long role):
  * 1. long      — the week's longest session, always easy, builds endurance
  * 2. intensity — hard session when the trajectory targets intensity minutes
  * 3. endurance — easy aerobic volume
@@ -84,8 +85,8 @@ export function prescribeWeek(
 		}
 		const role =
 			stages > 1
-				? assignMultiDayRole(sorted, i, target, demonstrated, usedRoles)
-				: assignRole(sorted.length, i, target, demonstrated, usedRoles);
+				? assignMultiDayRole(sorted, i, target, usedRoles)
+				: assignRole(sorted, i, target, usedRoles);
 		usedRoles.add(role);
 
 		const minutes = deriveMinutes(role, target, demonstrated, slotsPerWeek);
@@ -99,7 +100,7 @@ export function prescribeWeek(
 			appliedRules: [
 				{
 					id: 'goal-session-prescription',
-					explanation: `Role '${role}' assigned to ${slot.date} (${slot.weekday}). Duration ${minutes} min derived from trajectory target (${target.weeklyMinutes ?? '?'} min/wk) and demonstrated capacity (${demonstrated.weeklyMinutes ?? '?'} min/wk).`
+					explanation: `Role '${role}' assigned to ${slot.date} (${slot.weekday})${role === 'long' && slot.longest ? ', the day the athlete marked as the one that can be the longest' : ''}. Duration ${minutes} min derived from trajectory target (${target.weeklyMinutes ?? '?'} min/wk) and demonstrated capacity (${demonstrated.weeklyMinutes ?? '?'} min/wk).`
 				},
 				...(stages > 1
 					? [
@@ -150,52 +151,66 @@ function prescribeTaperSession(
 }
 
 /**
- * Multi-day role assignment: the first slot takes the long session; when the
- * next selected day is the consecutive calendar day, the next hard role
- * (intensity) lands on it to train back-to-back stage load.
+ * Multi-day role assignment: the long session goes to the athlete's marked day (the first
+ * slot without a mark); when the next selected day is the consecutive calendar day, the next
+ * hard role (intensity) lands on it to train back-to-back stage load.
  * Anything else falls back to the default weekly role order.
  */
 function assignMultiDayRole(
 	sorted: readonly GoalSlot[],
 	index: number,
 	target: CapacityVector,
-	demonstrated: CapacityVector,
 	usedRoles: ReadonlySet<GoalSessionRole>
 ): GoalSessionRole {
-	if (index === 0 && !usedRoles.has('long')) return 'long';
+	const longSlot = longOf(sorted);
+	if (sorted[index] === longSlot && !usedRoles.has('long')) return 'long';
 	const previous = sorted[index - 1];
 	const consecutive = previous !== undefined && addDays(previous.date, 1) === sorted[index]!.date;
 	if (consecutive) {
 		if (!usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) return 'intensity';
 	}
-	return assignRole(sorted.length, index, target, demonstrated, usedRoles);
+	return assignRole(sorted, index, target, usedRoles);
 }
 
+/** The slot the athlete marked as the one that can be the longest; the first slot by default. */
+const longOf = (sorted: readonly GoalSlot[]): GoalSlot =>
+	sorted.find((slot) => slot.longest) ?? sorted[0]!;
+
 /**
- * Assign a session role deterministically based on slot position and targets.
- * The first slot of the week gets the long session; subsequent slots fill
- * intensity, endurance, recovery in priority order.
+ * Assign a session role deterministically based on the athlete's marked long day, slot
+ * position and targets. The long session — the week's longest, always easy — goes to the
+ * marked day; without one the first slot builds the week's endurance base. Subsequent slots
+ * fill intensity (the first one that is not the long day), recovery at the end of a 3+ slot
+ * week the long day does not end, and endurance.
  */
 function assignRole(
-	totalSlots: number,
+	sorted: readonly GoalSlot[],
 	index: number,
 	target: CapacityVector,
-	demonstrated: CapacityVector,
 	usedRoles: ReadonlySet<GoalSessionRole>
 ): GoalSessionRole {
-	const isLast = index === totalSlots - 1;
+	const longSlot = longOf(sorted);
 
-	// First slot: long session (builds the week's endurance base).
-	if (index === 0 && !usedRoles.has('long')) return 'long';
+	// The marked long day, or the first slot, takes the long session (builds endurance).
+	if (sorted[index] === longSlot && !usedRoles.has('long')) return 'long';
 
-	// Last slot of a 3+ slot week: recovery (so the week
-	// always ends easy when there are enough slots).
-	if (totalSlots >= 3 && isLast && !usedRoles.has('recovery')) {
+	// Last slot of a 3+ slot week: recovery (so the week ends easy when there are enough
+	// slots), unless the marked long day ends the week instead.
+	if (
+		sorted.length >= 3 &&
+		index === sorted.length - 1 &&
+		sorted[index] !== longSlot &&
+		!usedRoles.has('recovery')
+	) {
 		return 'recovery';
 	}
 
-	// Second slot: intensity when the trajectory targets intensity minutes.
-	if (index === 1 && !usedRoles.has('intensity') && (target.intensityMinutes ?? 0) > 0) {
+	// The first slot that is not the long one: intensity when the trajectory targets it.
+	if (
+		index === sorted.findIndex((slot) => slot !== longSlot) &&
+		!usedRoles.has('intensity') &&
+		(target.intensityMinutes ?? 0) > 0
+	) {
 		return 'intensity';
 	}
 

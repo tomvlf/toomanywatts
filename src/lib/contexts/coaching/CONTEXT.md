@@ -24,7 +24,7 @@ No workout steps or foreign aggregates are stored in a plan.
 | Audit entry       | Reasoning saved atomically with a generated plan, including week/session rules. AI-authored revisions also record source, model, tool call id and any guardrail rule ids the change overrides. |
 | Evidence refresh  | A new plan revision whose only change is the saved evidence, reread from Analysis's planning history. Sessions and targets are unchanged.                                                      |
 | Confidence        | Low with missing, limited or stale evidence; medium with supported recent evidence and sport-specific calibration. Never certainty.                                                            |
-| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride.                                                                                                      |
+| Availability      | One sport and maximum minutes by weekday, with Sunday = 0. Absent sport defaults to ride. At most one day may be marked `longest`: the day the athlete says can be the longest, which the planner gives the week's longest session when it fits.                                                                                   |
 | Workout reference | Stable foreign workout ID plus duration/intensity/load metadata supplied through a port. Never an inline workout copy.                                                                         |
 
 ## Use-case reference
