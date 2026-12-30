@@ -450,10 +450,11 @@ hard.
 			0 0 0 3px var(--scene-foot),
 			0 0 0 6px var(--poster-paper);
 	}
-	/* On a smartphone the scene yields room to the workout list below it. */
+	/* On a smartphone the scene yields room to the workout list below it. The list's white box
+	 * reaches 1.6rem over this block's foot, so the padding keeps a small gap under the buttons. */
 	@media (max-width: 479px) {
 		.ask {
-			padding-bottom: 1.5rem;
+			padding-bottom: 2rem;
 		}
 		.climb {
 			flex-basis: 96px;
