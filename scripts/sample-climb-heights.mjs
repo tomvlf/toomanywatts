@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Heights along the catalog's climbs, from Copernicus EU-DEM through api.opentopodata.org. Run by
 // hand; the result is committed and the app itself never asks a height service. Only the
-// catalog's public roads are sent, never a ridden track.
+// catalog's public roads are sent, never a ridden track. A re-run keeps the profiles already in
+// climb-heights.json and only asks for the useful climbs that are missing there.
 // The service allows 100 points a request, one request a second and 1,000 a day. Every answer is
 // kept in the cache folder, so running it again the next day continues.
 // Usage: node scripts/sample-climb-heights.mjs <cache folder> [most requests, default 950]
@@ -27,9 +28,9 @@ const STEP_M = 25;
 /** How many heights are kept for each climb. */
 const HEIGHT_POINTS = 61;
 /** On a shorter road without a published gain the grid is no better than a guess. */
-const UNPUBLISHED_FLOOR_M = 1000;
+const UNPUBLISHED_FLOOR_M = 500;
 /** A sampled rise farther than this share from the published one is of another road. */
-const MOST_OFF = 0.1;
+const MOST_OFF = 0.25;
 
 /** All known climbs. */
 const climbs = readdirSync(new URL('climbs/', DATA))
@@ -64,10 +65,13 @@ function places({ checkpoints: road }) {
 
 /** The file with the answer for a climb. */
 const file = (climb) => join(cache, `${climb.id.replace(/\W+/g, '-')}.json`);
-/** The climbs whose height is useful. */
-const wanted = climbs.filter(
-	(climb) => climb.published?.gainM != null || climb.lengthM >= UNPUBLISHED_FLOOR_M
-);
+/** The profiles an earlier run kept; a re-run adds to them and never drops them. */
+const heightsFile = new URL('climb-heights.json', DATA);
+const kept = existsSync(heightsFile) ? JSON.parse(readFileSync(heightsFile, 'utf8')) : {};
+/** A climb whose height is useful: a published gain, or long enough for the grid to mean something. */
+const useful = (climb) => climb.published?.gainM != null || climb.lengthM >= UNPUBLISHED_FLOOR_M;
+/** The useful climbs an earlier run did not keep. */
+const wanted = climbs.filter((climb) => kept[climb.id] === undefined && useful(climb));
 // The Low Countries and Luxembourg first, then the biggest climbs.
 const NEAR = new Set(['BE', 'NL', 'LU']);
 /** The climbs that were not asked yet. */
@@ -120,9 +124,9 @@ function smoothed(raw, total) {
 		return near.reduce((sum, value) => sum + value, 0) / near.length;
 	});
 }
-/** The heights that are good enough to keep. */
-const stored = {};
-/** How many were kept, refused or still wait. */
+/** The heights that are good enough to keep, beside the ones earlier runs kept. */
+const stored = { ...kept };
+/** How many were kept now, refused or still wait. */
 const count = { stored: 0, sampledGain: 0, refused: 0, waiting: 0 };
 for (const climb of wanted) {
 	if (!existsSync(file(climb))) {
@@ -154,8 +158,9 @@ for (const climb of wanted) {
 const rows = Object.keys(stored)
 	.sort()
 	.map((id) => `${JSON.stringify(id)}:${JSON.stringify(stored[id])}`);
-writeFileSync(new URL('climb-heights.json', DATA), `{\n${rows.join(',\n')}\n}\n`);
+writeFileSync(heightsFile, `{\n${rows.join(',\n')}\n}\n`);
 console.log(
-	`${count.stored} stored (${count.sampledGain} with our own gain), ${count.refused} refused, ` +
-		`${count.waiting} not asked yet, ${climbs.length - wanted.length} skipped as too short`
+	`${count.stored} newly stored (${count.sampledGain} with our own gain), ${count.refused} refused, ` +
+		`${count.waiting} not asked yet, ${Object.keys(kept).length} kept from earlier runs, ` +
+		`${climbs.filter((climb) => !useful(climb)).length} skipped as too short`
 );
