@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from './messages';
 
 	/**
 	 * The one line about the Intervals.icu copy on this device: when it was fetched, and a
@@ -23,6 +24,9 @@
 		refresh: () => Promise<Result<unknown>>;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this bar on a switch. */
+	const m = messages();
+
 	/** True while fetching. */
 	let busy = $state(false);
 	/** What went wrong, in words. */
@@ -43,7 +47,7 @@
 
 <div class="line">
 	<p>Intervals.icu, {when}</p>
-	<button type="button" class="round" aria-label="Refresh" onclick={run} disabled={busy || !online}>
+	<button type="button" class="round" aria-label={m.refresh} onclick={run} disabled={busy || !online}>
 		<svg
 			width="20"
 			height="20"

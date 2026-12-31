@@ -3,6 +3,7 @@
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { IntervalsConnection, UploadOutcome, UploadRecord } from '../application/dto';
+	import { messages } from './messages';
 
 	/**
 	 * Upload this one activity to Intervals.icu when the athlete asks. Shown only while this
@@ -24,6 +25,9 @@
 		/** Sends it. */
 		upload: (id: string) => Promise<Result<UploadOutcome>>;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts this section on a switch. */
+	const m = messages();
 
 	/** Whether an account is connected. */
 	let connected = $state(false);
@@ -66,26 +70,24 @@
 			return;
 		}
 		uploaded = result.value;
-		status = result.value.created
-			? 'Uploaded to Intervals.icu.'
-			: 'Intervals.icu already had this activity; nothing was duplicated.';
+		status = result.value.created ? m.uploaded_ok : m.uploaded_duplicate;
 	}
 </script>
 
 {#if connected}
 	<section class="upload" aria-labelledby="intervals-upload-heading">
 		<h2 id="intervals-upload-heading">Intervals.icu</h2>
-		<p id="intervals-upload-disclosure">Sends samples and GPS track to intervals.icu</p>
-		{#if uploaded}<p>Uploaded {formatDateTime(uploaded.uploadedAt)}</p>{/if}
+		<p id="intervals-upload-disclosure">{m.upload_disclosure}</p>
+		{#if uploaded}<p>{m.uploaded_at(formatDateTime(uploaded.uploadedAt))}</p>{/if}
 		<button
 			type="button"
 			onclick={send}
 			disabled={busy || !online}
 			aria-describedby="intervals-upload-disclosure"
 		>
-			{busy ? 'Uploading…' : uploaded ? 'Upload again' : 'Upload'}
+			{busy ? m.uploading : uploaded ? m.upload_again : m.upload}
 		</button>
-		{#if !online}<p>Offline</p>{/if}
+		{#if !online}<p>{m.offline}</p>{/if}
 		<p role="status">{status}</p>
 		<p role="alert">{error}</p>
 	</section>

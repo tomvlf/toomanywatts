@@ -9,9 +9,12 @@ The panel of Settings that shows how much room the data takes.
 	import type { StorageQuota } from '../application/dto';
 	import type { GetStorageQuota } from '../application/use-cases/GetStorageQuota';
 	import { bytes } from './bytes';
+	import { messages } from './messages';
 
 	/** What the page gives this component. */
 	let { getQuota }: { getQuota: ReturnType<typeof GetStorageQuota> } = $props();
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 	/** The answer; undefined until it is read. */
 	let quota = $state<StorageQuota>();
 	// A passive read and an explicit persistence request have different progress messages.
@@ -41,18 +44,18 @@ The panel of Settings that shows how much room the data takes.
 </script>
 
 <section aria-labelledby="storage-quota-heading">
-	<h2 id="storage-quota-heading">Storage</h2>
+	<h2 id="storage-quota-heading">{m.storage_heading}</h2>
 	<div role="status">
 		{#if pending}
-			<p>Loading…</p>
+			<p>{m.loading}</p>
 		{:else if quota}
 			<p>{bytes(quota.usageBytes)} / {bytes(quota.quotaBytes)}</p>
 			{#if quota.persistent}
-				<p>Persistent</p>
+				<p>{m.persistent}</p>
 			{:else if quota.lastRequest && !quota.lastRequest.granted}
-				<p>Not persistent (denied {formatDate(quota.lastRequest.at)})</p>
+				<p>{m.not_persistent_denied(formatDate(quota.lastRequest.at))}</p>
 			{:else}
-				<p>Not persistent</p>
+				<p>{m.not_persistent}</p>
 			{/if}
 		{/if}
 	</div>
@@ -61,7 +64,7 @@ The panel of Settings that shows how much room the data takes.
 	{/if}
 	{#if quota && !quota.persistent}
 		<button type="button" onclick={() => refresh(true)} disabled={pending !== null}>
-			Make persistent
+			{m.make_persistent}
 		</button>
 	{/if}
 </section>
