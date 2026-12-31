@@ -60,6 +60,9 @@ export const nl: Messages = {
 	up_to_date: 'Bijgewerkt',
 	import_runs_while_open:
 		'De import loopt zolang de app openstaat. Laat dit tabblad open staan, dan gaat hij vanzelf verder. Sluiten pauzeert hem; de volgende keer gaat hij verder waar hij gebleven was.',
+	import_months: (done, total) =>
+		`${p(done, { one: '1 maand', other: `${done} maanden` })} van ${p(total, { one: '1 maand', other: `${total} maanden` })} geïmporteerd`,
+	not_connected: 'Niet verbonden',
 	stopped_with: (message) => `Gestopt: ${message}`,
 	skipped_count: (n) => p(n, { one: '1 overgeslagen', other: `${n} overgeslagen` }),
 

@@ -153,3 +153,22 @@ export function resumeFrom(state: ImportState | null, from: Day, today: Day): Da
 	const recheck = addDays(today, -(RECHECK_DAYS - 1));
 	return recheck > state.from ? recheck : state.from;
 }
+
+/**
+ * Whole calendar months from one day to a later one, never negative. A month counts once
+ * its day has passed, so 18 Jul to 3 Jul the next year is 11 months, not 12.
+ */
+export function monthsBetween(from: Day, to: Day): number {
+	const [y1, m1, d1] = from.split('-').map(Number);
+	const [y2, m2, d2] = to.split('-').map(Number);
+	const months = (y2 - y1) * 12 + (m2 - m1);
+	return Math.max(0, d2 < d1 ? months - 1 : months);
+}
+
+/** Days from one calendar day to a later one, never negative. */
+export function daysBetween(from: Day, to: Day): number {
+	return Math.max(
+		0,
+		Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+	);
+}

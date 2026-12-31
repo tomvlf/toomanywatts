@@ -60,6 +60,9 @@ export const fr: Messages = {
 	up_to_date: 'À jour',
 	import_runs_while_open:
 		'L’importation fonctionne tant que l’application est ouverte. Laissez cet onglet ouvert et elle continue toute seule. Le fermer la met en pause ; à la prochaine ouverture, elle reprend où elle s’était arrêtée.',
+	import_months: (done, total) =>
+		`${p(done, { one: '1 mois', other: `${done} mois` })} sur ${p(total, { one: '1 mois', other: `${total} mois` })} importés`,
+	not_connected: 'Non connecté',
 	stopped_with: (message) => `Arrêté : ${message}`,
 	skipped_count: (n) => p(n, { one: '1 ignorée', other: `${n} ignorées` }),
 

@@ -81,7 +81,12 @@ activity in localStorage, so a stop, ride, closed tab or failure resumes without
 finished import rechecks the last 7 days next time. The first failed request stops the run, unless
 a transient network failure is still inside the gateway's retry backoff (D8). The Settings panel
 follows the saved range and the sync status live (5 s polling), marks a finished import up to date
-and explains that the import runs while the app is open (en/fr/nl words).
+and explains that the import runs while the app is open (en/fr/nl words). The import also shows as
+a progress bar from the first day to today — the filled part is what is imported, with the months
+in words beside it (`importMonths` in application/queries/history.ts, `ImportProgressBar.svelte`) —
+and the Settings status panel mirrors the same status as rows: the connected athlete, the last
+sync and its error, the plan sync, and the import range with the same bar (`IntervalsStatus.svelte`,
+followed live the same way).
 
 PlannedWorkout: a WORKOUT event from the athlete's Intervals.icu calendar. Fetched only when the
 athlete presses Refresh on the Calendar (last 7 days to 56 days ahead), kept in localStorage as

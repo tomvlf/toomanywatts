@@ -6,7 +6,7 @@
 export type { IntervalsConnection, OAuthClientConfig, UploadRecord } from '../domain/model';
 export type { UploadOutcome } from './use-cases/UploadActivity';
 export type { HistoryImport, ImportProgress } from './use-cases/ImportHistory';
-export type { ImportStatus } from './queries/history';
+export type { ImportStatus, ImportMonths } from './queries/history';
 export type { PlannedView, PlannedWorkout } from './queries/planned';
 export type { ThresholdImport } from './use-cases/ImportThresholds';
 export type { ThresholdChange } from '../domain/thresholds';
