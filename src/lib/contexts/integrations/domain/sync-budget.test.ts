@@ -49,7 +49,7 @@ it('lets the server header only lower the local remaining', () => {
 	expect(applyServerRemaining(budget, '7.9').remaining).toBe(7);
 });
 
-it('lets only the initial catch-up import surpass the daily budget (D7)', () => {
+it('lets a catch-up surpass the daily budget until a run has reached today (D7)', () => {
 	const seeded = {
 		athleteId: 'i1',
 		from: '2024-03-05',
@@ -60,14 +60,16 @@ it('lets only the initial catch-up import surpass the daily budget (D7)', () => 
 	expect(initialImportMaySurpass(seeded, 'i1')).toBe(true);
 	// Another athlete's catch-up exempts nothing here.
 	expect(initialImportMaySurpass(seeded, 'i2')).toBe(false);
-	// A catch-up that reached today is over.
+	// A catch-up that reached today is over: the run wrote false.
 	expect(initialImportMaySurpass({ ...seeded, initial: false }, 'i1')).toBe(false);
-	// An import that never was an initial catch-up (API key, manual) stays budgeted.
+	// States saved before D7 carry no field and count as still catching up; the first run
+	// that reaches today clears them, so an import already running when D7 shipped resumes
+	// at full speed without reconnecting.
 	expect(
 		initialImportMaySurpass(
-			{ athleteId: 'i1', from: '2026-12-01', next: '2026-12-01', seen: [] },
+			{ athleteId: 'i1', from: '2024-03-05', next: '2025-06-01', seen: ['a', 'b'] },
 			'i1'
 		)
-	).toBe(false);
+	).toBe(true);
 	expect(initialImportMaySurpass(null, 'i1')).toBe(false);
 });
