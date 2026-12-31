@@ -160,8 +160,10 @@ header {
 	position: relative;
 	z-index: 1;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 1rem;
+	row-gap: 0.5rem;
 	padding: 1rem var(--side);
 }
 .brand {
@@ -181,6 +183,41 @@ header {
 header nav {
 	display: none;
 	gap: 0.5rem;
+}
+/* The language switcher stays visible at every width: native names wide, short codes on phones. */
+header .lang {
+	display: flex;
+	gap: 0.25rem;
+}
+.lang a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 0.625rem;
+	border-radius: 99px;
+	color: var(--muted);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+.lang a:hover {
+	color: var(--ink);
+	text-decoration: underline;
+}
+.lang a[aria-current='true'] {
+	background: var(--sunken);
+	color: var(--ink);
+}
+.lang .short {
+	display: none;
+}
+@media (max-width: 699px) {
+	.lang .full {
+		display: none;
+	}
+	.lang .short {
+		display: inline;
+	}
 }
 nav a {
 	display: inline-flex;
@@ -240,7 +277,10 @@ section {
 .ride,
 .fit,
 .climbs,
-.heat {
+.heat,
+.calendar,
+.library,
+.activity {
 	display: grid;
 	align-items: center;
 	gap: 2.5rem;
@@ -320,9 +360,27 @@ section {
 	background: #d7e6a5;
 	color: #1d3312;
 }
+.calendar {
+	--focus: #2b5fb0;
+	background: #e7edf6;
+	color: #1f3047;
+}
+.library {
+	--focus: #3d6b2f;
+	background: #e9f2de;
+	color: #24401c;
+}
+.activity {
+	--focus: #5b4b8a;
+	background: #ece8f4;
+	color: #2b2340;
+}
 /* On a phone the season fills a phone; from 700 px it is the desktop page. */
 .plan picture,
-.heat picture {
+.heat picture,
+.calendar picture,
+.library picture,
+.activity picture {
 	justify-self: center;
 	max-width: 20rem;
 }
@@ -544,7 +602,10 @@ footer nav {
 	}
 	.plan picture,
 	.heat picture,
-	.ride picture {
+	.ride picture,
+	.calendar picture,
+	.library picture,
+	.activity picture {
 		max-width: none;
 	}
 	.fit {
@@ -582,7 +643,10 @@ footer nav {
 	}
 	.plan,
 	.ride,
-	.heat {
+	.heat,
+	.calendar,
+	.library,
+	.activity {
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		gap: clamp(2.5rem, 5vw, 5rem);
 	}

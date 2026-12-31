@@ -1,0 +1,1 @@
+import"./GNgatG-m.js";

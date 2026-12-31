@@ -1,1 +1,0 @@
-import{Ga as e}from"./D6jLVgcX.js";var t=6e4;function n(n,r){let i,a,o=()=>{i=void 0,clearTimeout(a)};return e(e=>{(!e||e.includes(n))&&o()}),async()=>{let e=i??=r();clearTimeout(a),a=setTimeout(o,t),a.unref?.();try{return[...await e]}catch(t){throw i===e&&o(),t}}}export{n as t};
