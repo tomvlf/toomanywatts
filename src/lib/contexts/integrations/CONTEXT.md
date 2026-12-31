@@ -73,11 +73,17 @@ de-duplicates by file hash (HTTP 200 = already had it, 201 = new); the UploadLed
 upload only after that answer, per activity and athlete, in localStorage beside the link.
 
 ImportHistory: from a day the athlete picks, in 90-day windows (`GET /athlete/{id}/activities`
-with `oldest`/`newest` and `limit=200`), oldest first, one generated FIT (`/activity/{id}/fit-file`, gunzipped
-when needed) at a time through Outdoor's activity import, which detects duplicates by start and
-sport. A list reply of 50 rows or more looks truncated by a server row cap, so the window halves
-(never below 7 days) and is re-listed; no activity is silently missed (owner decision 2026-12-31,
-sync efficiency). All files of one run share one Outdoor import run (`openImportSession`), closed however
+with `oldest`/`newest` and `limit=200`), oldest first, activity files through Outdoor's activity
+import, which detects duplicates by start and sport. When several files are pending, one bulk
+request (`POST /athlete/{id}/download-fit-files`, ids comma-separated like every array parameter
+here) carries a ZIP of up to 50 generated FIT files, unpacked in a codec worker
+(`fit-zip.codec.worker.ts`) and matched to activities by the id in each entry name; a single
+pending file, a failed request or archive, or an activity the archive leaves out (the API docs
+say Strava-sourced activities are not included) is fetched one at a time (`/activity/{id}/fit-file`,
+gunzipped when needed), so the import never depends on the bulk optimization (owner decision
+2026-12-31). A list reply of 50 rows or more looks truncated by a server row cap, so the window
+halves (never below 7 days) and is re-listed; no activity is silently missed (owner decision
+2026-12-31, sync efficiency). All files of one run share one Outdoor import run (`openImportSession`), closed however
 the run ends, so analysis holds and FTP is estimated once per history import, not per file. Activities with our external ID, Strava stubs, non-ride/run types and manual entries are
 skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs, plus `initial`
 marking a catch-up that has not reached today — absent counts as catching up, false as finished)

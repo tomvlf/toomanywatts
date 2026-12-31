@@ -320,8 +320,18 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   (f) a 429 answer carrying `Retry-After` is waited out as the server asks, at most
   twice with each wait capped at a minute, before the same honest error returns. A bulk
   FIT-ZIP download for the history import (`POST /athlete/{id}/download-fit-files`) was
-  researched too but is deferred: the endpoint is undocumented and needs a live test
-  with the owner's account first.
+  researched alongside but deferred to D10: the endpoint is undocumented and needed a
+  live test with the owner's account first.
+- **D10 — DECIDED 2026-12-31: the history import downloads FIT files in bulk.** The
+  per-file download made a 15-year history cost one request per activity. Owner decision:
+  when several files are pending in a window, one `POST /athlete/{id}/download-fit-files`
+  request (ids comma-separated, the way this API takes every array parameter) carries a
+  ZIP of up to 50 generated FIT files, unpacked in a codec worker and matched to
+  activities by the id in each entry name. The endpoint is undocumented (OpenAPI spec
+  only), so the import never depends on it: a single pending file, a failed request or
+  archive, or an activity the archive leaves out (the spec says Strava-sourced activities
+  are not included) is fetched one at a time exactly as before, and a bulk failure holds
+  for the rest of the run. Progress is still saved after every activity.
 
 ## 9. What this proposal deliberately does NOT do
 

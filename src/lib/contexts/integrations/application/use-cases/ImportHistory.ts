@@ -8,6 +8,7 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import {
 	addDays,
 	decide,
+	FIT_FILE_BATCH,
 	isDay,
 	localDay,
 	MIN_WINDOW_DAYS,
@@ -17,7 +18,8 @@ import {
 	windowFrom,
 	WINDOW_DAYS,
 	type Day,
-	type ImportState
+	type ImportState,
+	type RemoteActivity
 } from '../../domain/history';
 import type {
 	ActivityImporter,
@@ -25,6 +27,7 @@ import type {
 	ConnectionStore,
 	ImportStateStore,
 	IntervalsGateway,
+	ItemResult,
 	RideInProgress
 } from '../../domain/ports';
 import '../../domain/events';
@@ -69,8 +72,11 @@ const failure = (message: string): Stop => ({ why: 'failure', message });
 
 /**
  * Import the athlete's Intervals.icu history in windows (WINDOW_DAYS, halved when a list
- * reply looks truncated), oldest first, one activity file at a time through the local
- * importer. Progress is saved after every activity, so a
+ * reply looks truncated), oldest first, activity files through the local importer. When
+ * several files are pending, one bulk archive request carries up to FIT_FILE_BATCH of them;
+ * a single file, a failed archive or an activity the archive leaves out (Strava-sourced
+ * ones, per the API doc) is fetched one at a time, so the import never depends on the bulk
+ * optimization (owner decision 2026-12-31). Progress is saved after every activity, so a
  * stop, a closed tab or a failure resumes where it was, and no activity is fetched twice.
  * The run stops at the first failure that holds for every request (offline, refused key, rate
  * limit, full storage), when a ride starts or when the athlete stops it. An activity whose file
@@ -124,6 +130,12 @@ export const ImportHistory = (deps: {
 			initial: previous?.initial !== false
 		};
 		const seen = new Set(state.seen);
+		// Bulk download state for the whole run: bytes a bulk archive carried, the ids a
+		// bulk call already covered, and whether bulk has failed. A failed or partial
+		// archive never breaks the import — those files come one at a time, as before.
+		const bulkBytes = new Map<string, Uint8Array<ArrayBuffer>>();
+		const bulkTried = new Set<string>();
+		let bulkDown = false;
 		const totals = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
 		const reasons: string[] = [];
 		let through: Day | null = null;
@@ -186,6 +198,41 @@ export const ImportHistory = (deps: {
 						imported: totals.imported
 					});
 				report();
+				/** The file of one activity: from a bulk archive when it carries one, else alone. */
+				const fileOf = async (
+					row: RemoteActivity
+				): Promise<ItemResult<Uint8Array<ArrayBuffer>>> => {
+					const carried = bulkBytes.get(row.id);
+					if (carried) {
+						bulkBytes.delete(row.id);
+						return ok(carried);
+					}
+					if (bulkDown || bulkTried.has(row.id)) return deps.gateway.fitFile(connection, row.id);
+					// One bulk request for this row and the next pending ones. A single file is
+					// cheaper one at a time, and a failed or partial archive never breaks the
+					// import: those files come one at a time, as before (owner decision
+					// 2026-12-31, bulk FIT download).
+					const ids: string[] = [];
+					for (const candidate of rows) {
+						if (ids.length >= FIT_FILE_BATCH) break;
+						if (seen.has(candidate.id) || bulkTried.has(candidate.id)) continue;
+						if (decide(candidate).kind === 'skip') continue;
+						ids.push(candidate.id);
+					}
+					if (ids.length < 2) return deps.gateway.fitFile(connection, row.id);
+					const bulk = await deps.gateway.fitFiles(connection, ids);
+					for (const id of ids) bulkTried.add(id);
+					if (bulk.ok) for (const entry of bulk.value) bulkBytes.set(entry.id, entry.bytes);
+					else bulkDown = true;
+					const got = bulkBytes.get(row.id);
+					if (got) {
+						bulkBytes.delete(row.id);
+						return ok(got);
+					}
+					// The archive did not carry this activity (the API leaves Strava-sourced
+					// ones out): fetch it one at a time.
+					return deps.gateway.fitFile(connection, row.id);
+				};
 				for (const row of rows) {
 					if (seen.has(row.id)) {
 						done++;
@@ -199,7 +246,7 @@ export const ImportHistory = (deps: {
 						totals.skipped++;
 						reasons.push(`${label}: ${decision.reason}`);
 					} else {
-						const file = await deps.gateway.fitFile(connection, row.id);
+						const file = await fileOf(row);
 						if (!file.ok) {
 							const passed =
 								file.scope === 'activity' || (file.scope === 'server' && row.id === stuck);

@@ -12,7 +12,7 @@ import {
 	SYNC_BUDGET_EXHAUSTED,
 	type SyncBudget
 } from '../../domain/sync-budget';
-import { localDay } from '../../domain/history';
+import { localDay, type BulkFitFile } from '../../domain/history';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection, type StoredCredential } from '../../domain/model';
 import type { IntervalsGateway, ItemResult, SyncBudgetStore } from '../../domain/ports';
@@ -28,6 +28,7 @@ import {
 	parseUploadReceipt
 } from '../acl/intervals-json';
 import { inflate } from '../acl/fit-bytes';
+import { matchFitFileNames, workerFitUnzip, type FitUnzip } from '../acl/fit-zip';
 
 /** A reply slower than this counts as unreachable rather than leaving the page waiting. */
 export const REQUEST_TIMEOUT_MS = 60_000;
@@ -71,6 +72,8 @@ export type HttpDeps = Readonly<{
 	fetch: Fetch;
 	online: () => boolean;
 	sleep: Sleep;
+	/** Unpacks a bulk FIT archive off the main thread; a codec worker in the browser. */
+	unzip?: FitUnzip;
 	/** The OAuth daily budget; present only when the gateway enforces it. */
 	budget?: SyncBudgetContext;
 }>;
@@ -238,6 +241,8 @@ export function intervalsGateway(
 	budget?: SyncBudgetContext
 ): IntervalsGateway {
 	const http: HttpDeps = budget ? { ...deps, budget } : deps;
+	/** Unpacks bulk archives off the main thread; tests replace it with a fake. */
+	const unzip: FitUnzip = http.unzip ?? workerFitUnzip();
 	/** True when this connection's initial history import may surpass the daily budget (D7). */
 	const initialImportExempt = (connection: StoredConnection): boolean =>
 		http.budget?.initialImport?.(connection.athleteId) === true;
@@ -438,6 +443,45 @@ export function intervalsGateway(
 			}
 			const file = await inflate(bytes);
 			return file.ok ? file : { ...file, scope: 'activity' };
+		},
+		/**
+		 * Downloads the generated FIT files of several activities as one ZIP archive and
+		 * unpacks it off the main thread. The API documents neither a size limit nor the
+		 * entry naming, so entries that match no requested id are left out and any failure
+		 * answers with an error: the caller then fetches the files one at a time, and the
+		 * import never depends on this optimization (owner decision 2026-12-31). The ids
+		 * go comma-separated, the way this API takes every array parameter (the activity
+		 * list's `fields` works the same way).
+		 */
+		async fitFiles(connection, activityIds) {
+			if (!activityIds.length) return ok([]);
+			const query = new URLSearchParams({ ids: activityIds.join(',') });
+			const response = await request(
+				http,
+				connection.credential,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/download-fit-files?${query}`,
+				{ method: 'POST' },
+				{ exempt: initialImportExempt(connection) }
+			);
+			if (!response.ok) return response;
+			let bytes;
+			try {
+				bytes = new Uint8Array(await response.value.arrayBuffer());
+			} catch {
+				return err('The activity file download broke off. Try again.');
+			}
+			const inflated = await unzip(bytes);
+			if (!inflated.ok) return { ...inflated, scope: 'server' };
+			const matched = matchFitFileNames(
+				inflated.value.map((entry) => entry.name),
+				activityIds
+			);
+			const files: BulkFitFile[] = [];
+			for (const entry of inflated.value) {
+				const id = matched.get(entry.name);
+				if (id) files.push({ id, bytes: entry.bytes });
+			}
+			return ok(files);
 		}
 	};
 }
