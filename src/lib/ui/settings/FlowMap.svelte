@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
+	import { messages } from '$lib/ui/messages';
 	import { flowWires, type Box, type Side, type Wire } from './flow-wires';
 
 	/**
@@ -10,6 +11,8 @@
 	 */
 	let { incoming, here, outgoing }: { incoming: Snippet; here: Snippet; outgoing: Snippet } =
 		$props();
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 
 	/** The drawn blocks: the whole map, the two lists of cards and the middle. */
 	let map: HTMLElement, inList: HTMLElement, hereBox: HTMLElement, outList: HTMLElement;
@@ -77,15 +80,15 @@
 			{/each}
 		</svg>
 		<section class="side" aria-labelledby="flow-in">
-			<h2 id="flow-in">Comes in</h2>
+			<h2 id="flow-in">{m.flow_comes_in}</h2>
 			<ul bind:this={inList}>{@render incoming()}</ul>
 		</section>
 		<section class="here" aria-labelledby="flow-here" bind:this={hereBox}>
-			<h2 id="flow-here">Stays on this device</h2>
+			<h2 id="flow-here">{m.flow_stays}</h2>
 			{@render here()}
 		</section>
 		<section class="side" aria-labelledby="flow-out" bind:this={outColumn}>
-			<h2 id="flow-out">Goes out</h2>
+			<h2 id="flow-out">{m.flow_goes_out}</h2>
 			<ul bind:this={outList}>{@render outgoing()}</ul>
 		</section>
 	</div>

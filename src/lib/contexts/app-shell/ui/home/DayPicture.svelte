@@ -9,6 +9,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	import { onDestroy, onMount } from 'svelte';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { HOME, type HomePerson, type HomePicture } from '$lib/ui/art/home.js';
+	import { messages } from '../messages';
 	import type { DayView } from './day-view';
 	import { labelsOn, type HillName } from './hills';
 
@@ -61,6 +62,8 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		onstep?: (way: 1 | -1) => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 	/** How long the ride to another day lasts, in ms; the style below uses the same time. */
 	const RIDE_MS = 720;
 	/** The width of the picture, in pixels. */
@@ -134,7 +137,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	class:fresh
 	class:ride={old}
 	class:leaving
-	aria-label="Today"
+	aria-label={m.day_today}
 	bind:clientWidth={w}
 	bind:clientHeight={h}
 	style:--ink={picture?.ink}
@@ -207,7 +210,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 			class="says {picture?.says?.where ?? ''}"
 			class:hidden={!picture}
 			href={form.href}
-			aria-label="Form: {form.word}"
+			aria-label={m.form_label(form.word)}
 			bind:offsetWidth={balloon}
 			style:left="{picture?.says?.x ?? 0}px"
 			style:top="{picture?.says?.y ?? 0}px"

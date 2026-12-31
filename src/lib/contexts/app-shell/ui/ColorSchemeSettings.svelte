@@ -4,6 +4,7 @@
 	import type { ColorSchemeChoice, ColorSchemeDto } from '../application/dto';
 	import { applyColorScheme } from './color-scheme-dom';
 	import { COLOR_SCHEMES, colorSchemeName } from './color-scheme-names';
+	import { messages } from './messages';
 
 	/**
 	 * Color scheme chooser: one radio per palette, each with a live preview drawn from the
@@ -22,6 +23,8 @@
 		apply?: (choice: ColorSchemeChoice) => unknown;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts the panel on a switch. */
+	const m = messages();
 	// localStorage is synchronous, so the stored choice is read once while mounting.
 	// svelte-ignore state_referenced_locally
 	const found = readColorScheme();
@@ -45,9 +48,9 @@
 </script>
 
 <section aria-labelledby="color-scheme-heading">
-	<h2 id="color-scheme-heading">Color scheme</h2>
+	<h2 id="color-scheme-heading">{m.color_scheme_title}</h2>
 	<fieldset aria-labelledby="color-scheme-heading">
-		{#each COLOR_SCHEMES as [value, label] (value)}
+		{#each COLOR_SCHEMES as value (value)}
 			<label class="option">
 				<span class="preview" aria-hidden="true">
 					{#each value === 'system' ? ['sage', 'slate'] : [value] as scheme (scheme)}
@@ -66,12 +69,12 @@
 						disabled={!found.ok}
 						onchange={choose}
 					/>
-					{label}
+					{colorSchemeName(value)}
 				</span>
 			</label>
 		{/each}
 	</fieldset>
-	<p role="status">Color scheme: {colorSchemeName(choice)}.</p>
+	<p role="status">{m.color_scheme_status(colorSchemeName(choice))}</p>
 	<p role="alert">{error}</p>
 </section>
 

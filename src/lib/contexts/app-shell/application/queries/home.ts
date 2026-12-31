@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file Decides the words and buttons on the Home page: what to do today, how the week looks, and how far
- * away the goal is.
+ * @file Decides the data of the Home page: what to do today, how the week looks, and how far
+ * away the goal is. The words those data carry live in `ui/home/home-words.ts`, because the
+ * UI layer reads the messages catalog and this layer may not (eslint zones).
  */
 
-import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
-import { getSport, sportId, type SportId } from '$lib/shared-kernel/sports';
+import type { SportId } from '$lib/shared-kernel/sports';
 import type { ID } from '$lib/shared-kernel/types';
 import type { ActivityListItemDto } from '$lib/contexts/analysis/application/queries/activity-calendar';
-import { todaysSport, type CoachDay } from '$lib/contexts/coaching/application/queries/coach-day';
-import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
 import {
 	dayMark,
 	type RoadDay,
 	type RoadOverview
 } from '$lib/contexts/coaching/application/queries/coach-road';
-import { formatDate, hours } from '$lib/shared-kernel/format';
 import type {
 	PlanCalendarDay,
 	PlanCalendarWeek
@@ -25,6 +22,7 @@ import type { LibraryPreset } from '$lib/contexts/workouts/application/dto';
 /**
  * What the home page says. Pure: the route supplies what it read, every date comes in,
  * and today follows the coach's own card, so Home never offers a session the coach holds back.
+ * The words are built in `ui/home/home-words.ts`.
  */
 
 /** Where a button goes. */
@@ -58,118 +56,6 @@ export type HomeToday = Readonly<{
 	/** The second, less visible button; null when there is none. */
 	quiet: HomeAction | null;
 }>;
-
-/** The length offered when nothing says how long. */
-const USUAL_MINUTES = 60;
-
-/** The name of a sport on screen. */
-const labelOf = (sport: SportId) => {
-	const known = getSport(sport);
-	return known.ok ? known.value.label : sport;
-};
-/** A button that starts right away. */
-const rideNow = (sport: SportId): HomeAction => ({
-	kind: 'ride',
-	label: 'Start',
-	sport
-});
-/** A button that opens the library with workouts of this sport, effort and length. */
-const library = (
-	label: string,
-	sport: SportId,
-	feel: LibraryPreset['feel'],
-	minutes = USUAL_MINUTES
-): HomeAction => ({ kind: 'library', label, preset: { sport, feel, minutes } });
-
-/** What today says and does, from the coach's card; without a plan, from the last activity alone. */
-export function homeToday({
-	day,
-	note,
-	last
-}: Readonly<{
-	/** The coach's day; null only when there is no plan, never when it could not be read. */
-	day: CoachDay | null;
-	/** What the coach says about today, if anything. */
-	note: CoachNote | null;
-	/** The last activity, if there is one. */
-	last: ActivityListItemDto | null;
-}>): HomeToday {
-	const base = { line: '', warning: null, main: null, quiet: null } as const;
-	if (!day) {
-		const sport = last?.sport ?? sportId();
-		const free = { main: rideNow(sport), quiet: library('Pick one', sport, 'medium') };
-		return last
-			? { ...base, ...free, title: 'Free day' }
-			: {
-					...base,
-					...free,
-					title: `Your first ${labelOf(sport).toLowerCase()}`,
-					line: 'No plan needed'
-				};
-	}
-
-	const { card } = day.road;
-	const sport = todaysSport(day);
-	const anyway = library(`${labelOf(sport)} anyway`, sport, 'easy');
-	switch (card.state) {
-		case 'ride': {
-			const session = day.overview.decision.session!;
-			const hard = session.intensity === 'hard';
-			return {
-				...base,
-				title: card.title,
-				line: [card.big, card.sub].filter((part) => part && part !== '--').join(', '),
-				warning: note?.tone === 'warn' ? note.text : null,
-				main: {
-					kind: 'start',
-					label: 'Start',
-					planId: day.road.planId,
-					plannedSessionId: session.id
-				},
-				quiet: library('Change', sport, hard ? 'hard' : 'easy', session.minutes)
-			};
-		}
-		case 'done': {
-			return {
-				...base,
-				title: 'Done',
-				line: card.big,
-				main: card.recordingId
-					? {
-							kind: 'activity',
-							label: `See the ${labelOf(sport).toLowerCase()}`,
-							id: card.recordingId
-						}
-					: null
-			};
-		}
-		case 'held':
-			return {
-				...base,
-				title: card.title,
-				line: note?.text ?? card.sub,
-				main: library(`${labelOf(sport)} easy`, sport, 'easy'),
-				quiet: { kind: 'coach', label: 'Why' }
-			};
-		case 'goal-day':
-			return {
-				...base,
-				title: card.title,
-				line: day.road.goal.name,
-				main: rideNow(sport)
-			};
-		case 'over':
-			return {
-				...base,
-				title: card.title,
-				line: card.sub,
-				main: { kind: 'coach', label: 'New goal' }
-			};
-		case 'rest':
-		case 'not-started':
-			return { ...base, title: card.title, line: card.sub, quiet: anyway };
-	}
-}
 
 /** Real activities of a calendar day: a simulated one is practice, not training. */
 const ridden = (day: PlanCalendarDay) => day.activities.filter((activity) => !activity.simulated);
@@ -234,22 +120,3 @@ export function dayTarget(day: RoadDay, calendar: PlanCalendarDay): HomeDayTarge
 export const lastActivity = (items: readonly ActivityListItemDto[]): ActivityListItemDto | null =>
 	items.find((item) => !item.simulated && item.recordedAt !== null) ?? null;
 
-/** When an activity was, in one or two words: "Yesterday", "Tuesday", "12 Dec". */
-export function whenWord(day: string, today: string): string {
-	const ago = calendarDayDiff(day, today);
-	if (ago === 0) return 'Today';
-	if (ago === 1) return 'Yesterday';
-	return formatDate(day, ago > 1 && ago <= 6 ? 'weekday' : 'day');
-}
-
-/** An activity in one number: its distance, else its time, else `--`. */
-export const activitySize = ({ distanceM, durationMinutes }: ActivityListItemDto): string =>
-	distanceM === null ? hours(durationMinutes) : `${(distanceM / 1000).toFixed(1)} km`;
-
-/** How far the goal is: "73 days", "Tomorrow", "Today", or "Done" once it has passed. */
-export function goalWhen(date: string, today: string): string {
-	const days = calendarDayDiff(today, date);
-	if (days > 1) return `${days} days`;
-	if (days === 1) return 'Tomorrow';
-	return days === 0 ? 'Today' : 'Done';
-}

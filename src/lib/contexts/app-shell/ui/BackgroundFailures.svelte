@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { messages as words } from './messages';
+
 	/**
 	 * Failures of background work that follows a committed change: analysis, FTP estimates,
 	 * coaching checks. The change itself is kept, so say so, show each distinct cause and
@@ -7,17 +9,19 @@
 	 * message in the layout.
 	 */
 	let { messages, ondismiss }: { messages: readonly string[]; ondismiss: () => void } = $props();
+	/** The active language's words; the layout re-mounts the shell on a switch. */
+	const m = words();
 </script>
 
 {#if messages.length}
 	<div class="failures" role="alert">
 		<p>
-			<strong>Background work failed.</strong>
+			<strong>{m.background_failed}</strong>
 		</p>
 		<ul>
 			{#each messages as message (message)}<li>{message}</li>{/each}
 		</ul>
-		<button type="button" onclick={ondismiss}>Dismiss</button>
+		<button type="button" onclick={ondismiss}>{m.dismiss}</button>
 	</div>
 {/if}
 

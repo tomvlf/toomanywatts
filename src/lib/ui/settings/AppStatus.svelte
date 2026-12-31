@@ -5,11 +5,14 @@ Shows whether the app is installed, works offline and is up to date.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { messages } from '$lib/ui/messages';
 	import SettingRow from './SettingRow.svelte';
 	import { browserAppProbe, readAppStatus, type AppProbe, type AppStatusRow } from './app-status';
 
 	/** How to ask the browser; tests give their own. */
 	let { probe }: { probe?: () => AppProbe } = $props();
+	/** The active language's words; the layout re-mounts the panel on a switch. */
+	const m = messages();
 	/** The rows; null while they are being read. */
 	let rows = $state<AppStatusRow[] | null>(null);
 
@@ -35,5 +38,5 @@ Shows whether the app is installed, works offline and is up to date.
 		{/each}
 	</div>
 {:else}
-	<p role="status">Reading app state...</p>
+	<p role="status">{m.app_status_reading}</p>
 {/if}

@@ -291,7 +291,7 @@ athlete.
 	/** What stands under the name of a sensor. */
 	const deviceState = (device: DeviceCard) =>
 		switching === device.id
-			? { on: false, text: 'Connecting…' }
+			? { on: false, text: m.connecting }
 			: !device.on && refused[device.id]
 				? { on: false, text: refused[device.id]!, problem: true }
 				: device;
@@ -324,15 +324,15 @@ athlete.
 	const tilesState = $derived(tilesCard(tiles));
 	/** Everything that is kept on this device, with its present value. */
 	const kept = $derived<[string, SettingIconName, string, string][]>([
-		['storage', 'storage', 'Storage', storageValue(quota)],
-		['analysis', 'analysis', 'Analysis', analysisValue(analysis)],
-		['snapshots', 'snapshots', 'Snapshots', snapshotsValue(snapshots)],
-		['bike', 'bike', 'Bike weight', bikeValue(bike)],
+		['storage', 'storage', m.settings_storage, storageValue(quota)],
+		['analysis', 'analysis', m.settings_analysis, analysisValue(analysis)],
+		['snapshots', 'snapshots', m.settings_snapshots, snapshotsValue(snapshots)],
+		['bike', 'bike', m.settings_bike_weight, bikeValue(bike)],
 		[
 			'colors',
 			'colors',
-			'Color scheme',
-			scheme.ok ? colorSchemeName(scheme.value.choice) : 'Can’t read'
+			m.color_scheme_title,
+			scheme.ok ? colorSchemeName(scheme.value.choice) : m.cant_read
 		],
 		[
 			'language',
@@ -342,10 +342,10 @@ athlete.
 				? tongue.value.choice === 'system'
 					? m.language_system
 					: LANGUAGE_NAMES[tongue.value.choice]
-				: 'Can’t read'
+				: m.cant_read
 		],
-		['status', 'app', 'Status', appValue(app)],
-		['licenses', 'licenses', 'Licenses', 'Apache 2.0']
+		['status', 'app', m.settings_status, appValue(app)],
+		['licenses', 'licenses', m.licenses, 'Apache 2.0']
 	]);
 </script>
 
@@ -364,7 +364,7 @@ athlete.
 	}}
 />
 
-<h1 class="visually-hidden">Settings</h1>
+<h1 class="visually-hidden">{m.pages.settings}</h1>
 {#if notice}<p role="status">{notice}</p>{/if}
 <FlowMap>
 	{#snippet incoming()}
@@ -389,31 +389,31 @@ athlete.
 		{/each}
 		<FlowCard
 			icon="add"
-			title="Devices"
+			title={m.settings_devices}
 			panel="devices"
-			state={{ on: false, text: shown.more ? `${shown.more} more` : 'Bluetooth or simulator' }}
-			action="Add"
+			state={{ on: false, text: shown.more ? m.devices_more(shown.more) : m.devices_none }}
+			action={m.action_add}
 		/>
 		<FlowCard
 			icon="import"
-			title="Files"
+			title={m.settings_files}
 			panel="import"
 			state={importCard(running, imported)}
-			action="Import"
+			action={m.import_title}
 		/>
 		<FlowCard
 			icon="permissions"
-			title="Permissions"
+			title={m.settings_permissions}
 			panel="permissions"
 			state={permissionsCard(permissions)}
-			action="Open"
+			action={m.action_open}
 		/>
 	{/snippet}
 
 	{#snippet here()}
 		<p class="total">
 			<span class="number">{activities === null ? '--' : formatNumber(activities)}</span>
-			{activities === 1 ? 'activity' : 'activities'}
+			{m.activities_word(activities ?? 0)}
 		</p>
 		<ul class="rows">
 			{#each kept as [id, icon, title, value] (id)}
@@ -425,7 +425,7 @@ athlete.
 			{/each}
 			<li class="erase">
 				<a href="#erase" aria-haspopup="dialog">
-					<SettingIcon name="erase" /><span class="name">Erase local data</span>
+					<SettingIcon name="erase" /><span class="name">{m.erase_local_data}</span>
 				</a>
 			</li>
 		</ul>
@@ -437,53 +437,53 @@ athlete.
 			title="Intervals.icu"
 			panel="intervals"
 			state={intervalsState}
-			action={intervals?.ok && intervals.value ? 'Open' : 'Connect'}
+			action={intervals?.ok && intervals.value ? m.action_open : m.action_connect}
 		/>
 		<FlowCard
 			icon="ai"
-			title="Chat"
+			title={m.pages.chat}
 			panel="ai"
 			state={aiState}
-			action={assistant?.ok && assistant.value ? 'Open' : 'Connect'}
+			action={assistant?.ok && assistant.value ? m.action_open : m.action_connect}
 		/>
 		<FlowCard
 			icon="tiles"
-			title="Map background"
+			title={m.basemap_title}
 			panel="map"
 			state={tilesState}
-			action={tilesState.on ? 'Open' : 'Turn on'}
+			action={tilesState.on ? m.action_open : m.action_turn_on}
 		/>
 		<FlowCard
 			icon="backup"
-			title="Backups"
+			title={m.settings_backups}
 			panel="backups"
-			state={{ on: false, text: 'A file you keep' }}
-			action="Back up"
+			state={{ on: false, text: m.backups_state }}
+			action={m.action_back_up}
 		/>
 		<FlowCard
 			icon="climbs"
-			title="Climbs"
+			title={m.pages.climbs}
 			panel="climbs"
-			state={{ on: false, text: 'A CSV file you keep' }}
-			action="Export"
+			state={{ on: false, text: m.climbs_state }}
+			action={m.action_export}
 		/>
 	{/snippet}
 </FlowMap>
 
-<SettingsPanel id="devices" title="Devices" {current} onclose={close}>
+<SettingsPanel id="devices" title={m.settings_devices} {current} onclose={close}>
 	<DevicePicker onchange={(known) => (saved = known)} />
 </SettingsPanel>
-<SettingsPanel id="import" title="Import" {current} onclose={close} keep>
+<SettingsPanel id="import" title={m.import_title} {current} onclose={close} keep>
 	<StravaImport {importActivities} />
 </SettingsPanel>
-<SettingsPanel id="permissions" title="Permissions" {current} onclose={close}>
+<SettingsPanel id="permissions" title={m.settings_permissions} {current} onclose={close}>
 	<PermissionStatus />
 </SettingsPanel>
 
-<SettingsPanel id="storage" title="Storage" {current} onclose={close}>
+<SettingsPanel id="storage" title={m.settings_storage} {current} onclose={close}>
 	<StorageQuota getQuota={thenRead(storageQuota(), read.storage)} />
 </SettingsPanel>
-<SettingsPanel id="analysis" title="Analysis" {current} onclose={close}>
+<SettingsPanel id="analysis" title={m.settings_analysis} {current} onclose={close}>
 	<AnalysisQueueStatus
 		status={async () => (await application()).analysisStatus()}
 		retry={thenRead(async () => (await application()).retryFailedAnalysis(), read.analysis)}
@@ -495,7 +495,7 @@ athlete.
 		)}
 	/>
 </SettingsPanel>
-<SettingsPanel id="snapshots" title="Snapshots" {current} onclose={close}>
+<SettingsPanel id="snapshots" title={m.settings_snapshots} {current} onclose={close}>
 	{#key restoreRevision}
 		<SnapshotsSettings
 			createSnapshot={thenRead(createSnapshot(bus), read.snapshots)}
@@ -505,10 +505,10 @@ athlete.
 		/>
 	{/key}
 </SettingsPanel>
-<SettingsPanel id="bike" title="Bike" {current} onclose={close}>
+<SettingsPanel id="bike" title={m.settings_bike} {current} onclose={close}>
 	<BikeSetting read={bikeWeight()} choose={thenRead(chooseBikeWeight(), read.bike)} />
 </SettingsPanel>
-<SettingsPanel id="colors" title="Color scheme" {current} onclose={close}>
+<SettingsPanel id="colors" title={m.color_scheme_title} {current} onclose={close}>
 	<ColorSchemeSettings
 		readColorScheme={colorScheme()}
 		chooseColorScheme={thenRead(chooseColorScheme(), read.scheme)}
@@ -520,14 +520,14 @@ athlete.
 		chooseLanguage={thenRead(chooseLanguage(), read.language)}
 	/>
 </SettingsPanel>
-<SettingsPanel id="status" title="Status" {current} onclose={close}>
+<SettingsPanel id="status" title={m.settings_status} {current} onclose={close}>
 	<AppStatus />
 	<NamedClimbStatus status={async () => (await application()).namedClimbCatalog()} />
 </SettingsPanel>
-<SettingsPanel id="licenses" title="Licenses & credits" {current} onclose={close}>
+<SettingsPanel id="licenses" title={m.settings_licenses_credits} {current} onclose={close}>
 	<CreditsSettings credits={credits()} />
 </SettingsPanel>
-<SettingsPanel id="erase" title="Erase local data" {current} onclose={close} keep>
+<SettingsPanel id="erase" title={m.erase_local_data} {current} onclose={close} keep>
 	<EraseSettings eraseAllData={eraseAllData()} />
 </SettingsPanel>
 
@@ -552,7 +552,7 @@ athlete.
 		beginOAuth={async (origin) => (await integrations()).beginOAuth(origin)}
 	/>
 </SettingsPanel>
-<SettingsPanel id="ai" title="Chat" {current} onclose={close}>
+<SettingsPanel id="ai" title={m.pages.chat} {current} onclose={close}>
 	<AiSettings
 		readConnection={async () => (await ai()).connection()}
 		connect={thenRead(async (key, model) => (await ai()).connect(key, model), read.assistant)}
@@ -560,12 +560,12 @@ athlete.
 		disconnect={thenRead(async () => (await ai()).disconnect(), read.assistant)}
 		listModels={async (key) => (await ai()).listModels(key)}
 	/>
-	<p class="links"><a href={resolve('/chat')}>Open chat</a></p>
+	<p class="links"><a href={resolve('/chat')}>{m.open_chat}</a></p>
 </SettingsPanel>
-<SettingsPanel id="map" title="Map background" {current} onclose={close}>
+<SettingsPanel id="map" title={m.basemap_title} {current} onclose={close}>
 	<BasemapSettings readBasemap={basemap()} chooseBasemap={thenRead(chooseBasemap(), read.tiles)} />
 </SettingsPanel>
-<SettingsPanel id="backups" title="Backups" {current} onclose={close} keep>
+<SettingsPanel id="backups" title={m.settings_backups} {current} onclose={close} keep>
 	<BackupSettings
 		exportBackup={exportBackup()}
 		importBackup={importBackup(bus)}
@@ -575,7 +575,7 @@ athlete.
 		}}
 	/>
 </SettingsPanel>
-<SettingsPanel id="climbs" title="Climbs" {current} onclose={close}>
+<SettingsPanel id="climbs" title={m.pages.climbs} {current} onclose={close}>
 	<ClimbsExport exportClimbsCsv={async () => (await application()).exportClimbsCsv()} />
 </SettingsPanel>
 

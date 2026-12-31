@@ -8,6 +8,7 @@
 		type ChartColumns,
 		type ChartSort
 	} from './chart-table';
+	import { messages } from './messages';
 
 	/**
 	 * The data behind a canvas chart as a sortable table (DESIGN.md rules 1 and 6), one
@@ -30,6 +31,9 @@
 		caption: string;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
+
 	/** Whether the table is folded open. */
 	let open = $state(false);
 	// Newest or longest first: the latest day is usually the question.
@@ -39,7 +43,7 @@
 	/** The rows in the chosen order; none while the table is closed. */
 	const rows = $derived(open ? sortChartRows(chartRows(data), sort) : []);
 	/** The titles of the columns. */
-	const headers = $derived([time ? 'Date' : 'Duration', ...labels]);
+	const headers = $derived([time ? m.chart_date : m.chart_duration, ...labels]);
 
 	/** Sort by a column; the same column again turns the order around. */
 	function by(column: number) {
@@ -51,11 +55,11 @@
 </script>
 
 <details bind:open>
-	<summary>Table ({count})</summary>
+	<summary>{m.chart_table(count)}</summary>
 	{#if open}
 		<div class="table-wrap">
 			<table>
-				<caption class="sr-only">{caption}, sortable by every column</caption>
+				<caption class="sr-only">{m.chart_sortable(caption)}</caption>
 				<thead>
 					<tr>
 						{#each headers as header, i (header)}
