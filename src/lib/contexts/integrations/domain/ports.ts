@@ -78,6 +78,12 @@ export interface IntervalsGateway {
 		oldest: Day,
 		newest: Day
 	): Promise<Result<readonly RemoteActivity[]>>;
+	/**
+	 * The local day of the athlete's oldest activity, or null when there are none. One wide
+	 * list request with minimal fields, so a full history import starts at the true beginning
+	 * instead of spending the daily request budget on empty windows.
+	 */
+	oldestActivityDay(connection: StoredConnection): Promise<Result<Day | null>>;
 	/** One activity as a FIT file Intervals.icu generates from its data. */
 	fitFile(
 		connection: StoredConnection,
@@ -741,6 +747,7 @@ export function scriptedIntervalsGateway(
 		revoke: string[];
 		upload: { athleteId: string; file: UploadFile }[];
 		activities: [Day, Day][];
+		oldestActivityDay: string[];
 		fitFile: string[];
 		planned: [Day, Day][];
 		upsert: { athleteId: string; events: readonly PlannedEventDraft[] }[];
@@ -753,6 +760,7 @@ export function scriptedIntervalsGateway(
 		revoke: [],
 		upload: [],
 		activities: [],
+		oldestActivityDay: [],
 		fitFile: [],
 		planned: [],
 		upsert: [],
@@ -789,6 +797,14 @@ export function scriptedIntervalsGateway(
 					return day >= oldest && day <= newest;
 				})
 			);
+		},
+		/** The oldest activity's day, from the same scripted list; a failed list fails the probe. */
+		async oldestActivityDay(connection) {
+			calls.oldestActivityDay.push(connection.athleteId);
+			const listed = answers.activities ?? ok([]);
+			if (!listed.ok) return listed;
+			const days = listed.value.map((row) => row.startLocal.slice(0, 10)).sort();
+			return ok(days.at(0) ?? null);
 		},
 		/** The original file of one activity. */
 		async fitFile(_connection, id) {

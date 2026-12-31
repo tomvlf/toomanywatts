@@ -119,6 +119,24 @@ export function integrations(deps: IntegrationsDeps) {
 	const upload = UploadActivity(deps);
 	const importWellness = ImportWellness(deps);
 	const importPastWeights = ImportPastWeights(deps);
+	const sync = SyncIntervals(deps, {
+		importHistory,
+		syncPlan,
+		refreshPlanned,
+		importThresholds,
+		more: [importWellness, importPastWeights],
+		upload
+	});
+	const completeOAuth = CompleteOAuthConnect({
+		config: deps.oauthConfig,
+		pending: deps.pendingOAuth,
+		exchange: deps.oauthExchange,
+		gateway: deps.gateway,
+		store: deps.store,
+		state: deps.state,
+		bus: deps.bus,
+		clock: deps.clock
+	});
 	return {
 		connect: ConnectIntervals(deps),
 		disconnect: DisconnectIntervals(deps),
@@ -133,16 +151,17 @@ export function integrations(deps: IntegrationsDeps) {
 			riding: deps.riding,
 			clock: deps.clock
 		}),
-		/** Finishes the OAuth flow from the callback route. */
-		completeOAuth: CompleteOAuthConnect({
-			config: deps.oauthConfig,
-			pending: deps.pendingOAuth,
-			exchange: deps.oauthExchange,
-			gateway: deps.gateway,
-			store: deps.store,
-			bus: deps.bus,
-			clock: deps.clock
-		}),
+		/**
+		 * Finishes the OAuth flow from the callback route. A successful connect starts the
+		 * sync at once: the callback page loads fresh, so the background triggers may not be
+		 * listening yet, and the seeded import should not wait for them. The sync never
+		 * rejects — failures are kept in the sync status for Settings.
+		 */
+		completeOAuth: async (input: { code: string; state: string }) => {
+			const result = await completeOAuth(input);
+			if (result.ok) void sync({ force: true });
+			return result;
+		},
 		uploadStatus: readUploadStatus(deps.store, deps.ledger),
 		upload,
 		importHistory,
@@ -157,14 +176,7 @@ export function integrations(deps: IntegrationsDeps) {
 		/** Background sync; composition decides when, the use case decides whether. */
 		importWellness,
 		importPastWeights,
-		sync: SyncIntervals(deps, {
-			importHistory,
-			syncPlan,
-			refreshPlanned,
-			importThresholds,
-			more: [importWellness, importPastWeights],
-			upload
-		}),
+		sync,
 		syncStatus: () => deps.status.read(),
 		/** The last pushed plan revision beside the link. */
 		planSyncStatus: () => deps.planSync.read(),

@@ -7,7 +7,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { IntervalsAthlete } from '../../domain/model';
 import type { UploadReceipt } from '../../domain/ports';
-import { isDay, type RemoteActivity } from '../../domain/history';
+import { isDay, type Day, type RemoteActivity } from '../../domain/history';
 import type { PlannedWorkout } from '../../domain/planned';
 import type { Weighing } from '../../domain/weights';
 import type { RemoteWellness } from '../../domain/wellness';
@@ -77,6 +77,20 @@ export function parseActivities(body: unknown): Result<RemoteActivity[]> {
 			];
 		})
 	);
+}
+
+/**
+ * `GET /athlete/{id}/activities?oldest=…&fields=start_date_local`: the earliest local day in
+ * the list, or null when the athlete has no activities. Rows without a readable day are
+ * dropped rather than guessed.
+ */
+export function parseOldestActivityDay(body: unknown): Result<Day | null> {
+	if (!Array.isArray(body)) return err('Intervals.icu sent an unreadable activity list.');
+	const days = body
+		.map((value) => text(record(value)?.start_date_local)?.slice(0, 10))
+		.filter((day): day is Day => typeof day === 'string' && isDay(day))
+		.sort();
+	return ok(days.at(0) ?? null);
 }
 
 /** A number that is zero or more, or null. */

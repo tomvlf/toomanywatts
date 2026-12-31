@@ -203,6 +203,31 @@ describe('history requests', () => {
 		expect((await setup(reply(200, 'x')).gateway.activities(connection, 'a', 'b')).ok).toBe(false);
 	});
 
+	it('finds the oldest activity day in one wide request with minimal fields', async () => {
+		const { gateway, fetch } = setup(
+			reply(200, [
+				{ start_date_local: '2026-01-10T08:00:00' },
+				{ start_date_local: '2024-03-05T18:30:00' },
+				{ start_date_local: '2025-06-01T07:00:00' },
+				{ start_date_local: 'not-a-day' }
+			])
+		);
+		expect(await gateway.oldestActivityDay(connection)).toEqual({ ok: true, value: '2024-03-05' });
+		const url = new URL(fetch.mock.calls[0][0]);
+		expect(url.pathname).toBe('/api/v1/athlete/i9/activities');
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			oldest: '1970-01-01',
+			fields: 'start_date_local'
+		});
+		// No activities, an unreadable list and an HTTP error are reported honestly.
+		expect(await setup(reply(200, [])).gateway.oldestActivityDay(connection)).toEqual({
+			ok: true,
+			value: null
+		});
+		expect((await setup(reply(200, {})).gateway.oldestActivityDay(connection)).ok).toBe(false);
+		expect((await setup(reply(500, [])).gateway.oldestActivityDay(connection)).ok).toBe(false);
+	});
+
 	it('downloads the generated FIT file', async () => {
 		const { gateway, fetch } = setup(new Response(new Uint8Array([14, 16])));
 		expect(await gateway.fitFile(connection, 'a 1')).toEqual({

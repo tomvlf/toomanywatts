@@ -30,6 +30,14 @@ const localToday = () => {
 	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
+/** The local day `n` days before today, as `YYYY-MM-DD`. */
+const daysAgo = (n: number) => {
+	const date = new Date();
+	date.setDate(date.getDate() - n);
+	const pad = (v: number) => String(v).padStart(2, '0');
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
 const cors = {
 	'access-control-allow-origin': '*',
 	'access-control-allow-headers': 'authorization, accept, content-type',
@@ -757,7 +765,12 @@ test('imports a plan from the calendar onto a fresh instance, then refuses a sec
 });
 
 /** A stand-in for the optional same-origin OAuth routes and the intervals.icu side of the flow. */
-async function fakeOAuth(page: Page, config: { clientId: string } | null = { clientId: '42' }) {
+async function fakeOAuth(
+	page: Page,
+	config: { clientId: string } | null = { clientId: '42' },
+	history: Record<string, unknown>[] = [],
+	files: Record<string, Buffer> = {}
+) {
 	const sent: Request[] = [];
 	// The same-origin config route: a 404 means the deployment has no OAuth route.
 	await page.route('**/api/intervals-oauth/config', (route) =>
@@ -790,9 +803,31 @@ async function fakeOAuth(page: Page, config: { clientId: string } | null = { cli
 		sent.push(request);
 		if (request.headers().authorization !== 'Bearer test-token-never-real')
 			return route.fulfill({ status: 401, headers: cors, json: {} });
-		if (new URL(request.url()).pathname === '/api/v1/athlete/0')
+		const url = new URL(request.url());
+		if (url.pathname === '/api/v1/athlete/0')
 			return route.fulfill({ headers: cors, json: { id: 'i77', name: 'Test Rider' } });
-		return route.fulfill({ headers: cors, json: {} });
+		if (url.pathname === '/api/v1/athlete/i77/activities' && request.method() === 'GET') {
+			// The oldest-activity probe omits `newest` (the API defaults it to now).
+			const oldest = url.searchParams.get('oldest') ?? '0000-01-01';
+			const newest = (url.searchParams.get('newest') ?? '9999-12-31').slice(0, 10);
+			const listed = history.filter((row) => {
+				const day = String(row.start_date_local).slice(0, 10);
+				return day >= oldest && day <= newest;
+			});
+			return route.fulfill({ headers: cors, json: listed });
+		}
+		if (/^\/api\/v1\/activity\/[^/]+\/fit-file$/.test(url.pathname)) {
+			const id = url.pathname.split('/')[4];
+			const bytes = files[id];
+			return bytes
+				? route.fulfill({ headers: cors, body: bytes, contentType: 'application/octet-stream' })
+				: route.fulfill({ status: 404, headers: cors, json: {} });
+		}
+		// Empty lists keep the rest of the sync (plan, thresholds, wellness) answering cleanly.
+		return route.fulfill({
+			headers: cors,
+			json: request.method() === 'GET' ? [] : {}
+		});
 	});
 	return sent;
 }
@@ -827,6 +862,63 @@ test('connect with OAuth: no key pasted, the code leaves the URL, the token goes
 	// Settings shows the connected account.
 	const again = await openSettings(page, 'intervals');
 	await expect(again).toContainText('Test Rider');
+});
+
+test('connect with OAuth starts a full history import from the oldest activity', async ({
+	page
+}) => {
+	// Two sports, so the shared fixture dates cannot collide as duplicates.
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	const run = await readFile('src/lib/formats/__fixtures__/run.fit');
+	const sent = await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'h1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Old ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			},
+			{
+				id: 'h2',
+				start_date_local: `${daysAgo(30)}T08:00:00`,
+				type: 'Run',
+				name: 'Old run',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ h1: ride, h2: run }
+	);
+	const card = await openSettings(page, 'intervals');
+	await card.getByRole('button', { name: 'Connect with Intervals.icu' }).click();
+	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	// The connect probes the whole history in one wide request…
+	const lists = () =>
+		sent
+			.filter(
+				(request) =>
+					request.method() === 'GET' &&
+					new URL(request.url()).pathname === '/api/v1/athlete/i77/activities'
+			)
+			.map((request) => new URL(request.url()).searchParams.get('oldest'));
+	await expect.poll(lists).toContain('1970-01-01');
+	// …and the import the connect starts begins at the oldest activity, not the last week.
+	await expect.poll(lists).toContain(daysAgo(60));
+	// Both activities were fetched and stored.
+	await expect
+		.poll(
+			() =>
+				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
+		)
+		.toBe(2);
+	// The imported activities reach the app under their Intervals.icu names.
+	await page.goto('/activities');
+	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
 });
 
 test('without the OAuth route the button stays hidden and the API key still works', async ({

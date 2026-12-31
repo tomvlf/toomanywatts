@@ -20,6 +20,7 @@ import {
 import {
 	fixedOAuthPkce,
 	memoryConnectionStore,
+	memoryImportState,
 	memoryOAuthConfigSource,
 	memoryPendingOAuthStore
 } from './domain/ports';
@@ -255,6 +256,7 @@ describe('connect and disconnect use-case failure paths', () => {
 				exchange: overrides.exchange ?? oauthRouteGateway(scripted(() => http(500)).deps),
 				gateway: overrides.gateway ?? intervalsGateway(scripted(() => http(401)).deps),
 				store: memoryConnectionStore(),
+				state: memoryImportState(),
 				bus: new EventBus(),
 				clock: fixedClock(1)
 			});
@@ -342,6 +344,7 @@ describe('connect and disconnect use-case failure paths', () => {
 				scripted(() => jsonResponse(200, { id: 'i77', name: 'Test Rider' })).deps
 			),
 			store: memoryConnectionStore(),
+			state: memoryImportState(),
 			bus: new EventBus(),
 			clock: fixedClock(1)
 		});

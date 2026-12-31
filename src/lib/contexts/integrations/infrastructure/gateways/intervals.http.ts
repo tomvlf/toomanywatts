@@ -20,6 +20,7 @@ import {
 	parseActivities,
 	parseAthlete,
 	parseLatestWeight,
+	parseOldestActivityDay,
 	parseWeights,
 	parseWellness,
 	parsePlannedWorkouts,
@@ -33,6 +34,12 @@ export const REQUEST_TIMEOUT_MS = 60_000;
 
 /** Only what the import reads, so a month of activities stays a small reply. */
 export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
+
+/**
+ * How far back the oldest-activity probe looks. One request covers any range, so this is
+ * early enough for any realistic imported history; the API defaults `newest` to now.
+ */
+const OLDEST_PROBE_DAY = '1970-01-01';
 
 /** Sends a request and waits for the answer. */
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -227,6 +234,24 @@ export function intervalsGateway(
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseActivities(body.value) : body;
+		},
+		/**
+		 * Asks for every activity's start day in one wide request (newest defaults to now per
+		 * the API), so a full history import can start at the athlete's true first day.
+		 */
+		async oldestActivityDay(connection) {
+			const query = new URLSearchParams({
+				oldest: OLDEST_PROBE_DAY,
+				fields: 'start_date_local'
+			});
+			const response = await request(
+				http,
+				connection.credential,
+				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`
+			);
+			if (!response.ok) return response;
+			const body = await json(response.value);
+			return body.ok ? parseOldestActivityDay(body.value) : body;
 		},
 		/** Asks for the planned workouts in a period, in one event category. */
 		async plannedWorkouts(connection, oldest, newest, category = 'WORKOUT') {

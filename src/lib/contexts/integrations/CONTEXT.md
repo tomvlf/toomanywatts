@@ -33,8 +33,13 @@ their per-key limits and are not budgeted. Erase clears the budget like every ot
 OAuth connect (phases 1–2): BeginOAuthConnect starts the PKCE flow (state and verifier kept in
 sessionStorage through PendingOAuthStore, public client config read through OAuthConfigSource) and
 CompleteOAuthConnect exchanges the code through OAuthExchange, then stores the credential union.
-The Settings button stays hidden when the deployment has no route. The optional same-origin
-exchange route (phase 3, `worker/index.ts` on Cloudflare, activation pending) forwards the code
+A successful OAuth connect also seeds the history import at the athlete's oldest activity day
+(one wide list request through IntervalsGateway.oldestActivityDay; a launch-year fallback when
+the probe fails) and the module kicks a forced sync at once, so connecting pulls the whole
+history instead of only the last week — the callback page loads fresh, so the background
+triggers may not be listening yet. The Settings button stays hidden when the deployment has no
+route. The optional same-origin exchange route (phase 3, `worker/index.ts` on Cloudflare,
+activated with `INTERVALS_CLIENT_ID` set on the production version) forwards the code
 server-to-server; without it or without `INTERVALS_CLIENT_ID` every route call answers 404, the
 button stays hidden and BYOK works unchanged. DisconnectIntervals revokes an OAuth token
 server-side best effort and always clears locally. Invariants unchanged: localStorage only, never
