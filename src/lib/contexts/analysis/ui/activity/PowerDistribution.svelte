@@ -3,6 +3,10 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { DistributionBin } from '../../application/queries/activity-streams';
 	import { binLabel, distributionTakeaway, visibleBins } from './distribution';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * Time in each power bin, as a sortable table whose last column is the bar (DESIGN.md
@@ -45,14 +49,14 @@
 </script>
 
 <section aria-labelledby="distribution-heading">
-	<h2 id="distribution-heading">Power distribution</h2>
+	<h2 id="distribution-heading">{m.power_distribution}</h2>
 	<p>{distributionTakeaway(rows)}</p>
 	<div class="table-wrap">
 		<table>
-			<caption class="sr-only">Time with power in {width} W bins, sortable</caption>
+			<caption class="sr-only">{m.time_with_power_bins(width)}</caption>
 			<thead>
 				<tr>
-					{#each [{ key: 'from', label: 'Power' }, { key: 'seconds', label: 'Time' }] as const as { key, label } (key)}
+					{#each [{ key: 'from', label: m.stat_power }, { key: 'seconds', label: m.stat_time }] as const as { key, label } (key)}
 						<th
 							scope="col"
 							aria-sort={column === key ? (descending ? 'descending' : 'ascending') : undefined}
@@ -60,7 +64,7 @@
 							<button type="button" onclick={() => sort(key)}>{label}</button>
 						</th>
 					{/each}
-					<th scope="col">Share of time with power</th>
+					<th scope="col">{m.share_of_time_with_power}</th>
 				</tr>
 			</thead>
 			<tbody>

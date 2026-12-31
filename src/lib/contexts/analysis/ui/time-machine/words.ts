@@ -4,6 +4,7 @@ import { formatClock } from '$lib/shared-kernel/units';
 import { formatDayNumber } from '$lib/shared-kernel/format';
 import type { Figure, Place, SportPast } from '../../application/queries/time-machine';
 import { pull } from './road';
+import { messages } from '../messages';
 
 /** Whether the sport is measured by power or by pace. */
 type Unit = SportPast['unit'];
@@ -21,10 +22,10 @@ export const monthNames = (from: number, span: number): string[] =>
 	}).filter((name, m, all) => name !== all[m - 1]);
 /** Who the other one is. */
 export const thenText = (day: number, today: number) =>
-	day === today - 365 ? 'A year ago' : dateText(day);
+	day === today - 365 ? messages().a_year_ago : dateText(day);
 /** The other day in a sentence: "a year ago" or "4 Feb". */
 export const thanText = (day: number, today: number) => {
-	if (day === today - 365) return 'a year ago';
+	if (day === today - 365) return messages().a_year_ago_lower;
 	const [d, month] = dateText(day).split(' ');
 	return `${d} ${month === 'September' ? 'Sept' : month?.slice(0, 3)}`;
 };
@@ -35,15 +36,19 @@ export const timeText = formatClock;
 const pace = (speed: number) => formatClock(1000 / speed);
 
 /* ---- numbers ---- */
-const bestName = (seconds: number) => (seconds < 60 ? 'Sprint' : `${seconds / 60} min`);
+const bestName = (seconds: number) => {
+	const m = messages();
+	return seconds < 60 ? m.sprint : m.min_n(seconds / 60);
+};
 /** The name of a number. */
 function figureName(figure: Figure, unit: Unit): string {
+	const m = messages();
 	if (figure.kind === 'best') return bestName(figure.seconds);
 	const names = {
-		fitness: 'Fitness',
-		hours: 'Hours a week',
-		threshold: unit === 'watts' ? 'FTP' : 'Pace',
-		perKg: figure.kind === 'perKg' && figure.todaysWeight ? 'W per today’s kg' : 'W per kg'
+		fitness: m.fitness,
+		hours: m.hours_a_week,
+		threshold: unit === 'watts' ? m.ftp : m.stat_pace,
+		perKg: figure.kind === 'perKg' && figure.todaysWeight ? m.w_per_todays_kg : m.w_per_kg
 	};
 	return names[figure.kind];
 }
@@ -90,9 +95,10 @@ export function rows(now: readonly Figure[], then: readonly Figure[], unit: Unit
 /* ---- climbs and races ---- */
 /** What stands under the name of a place. */
 export function placeText({ metres, up }: Place): string {
-	if (up === null) return 'Estimate';
+	const m = messages();
+	if (up === null) return m.estimate;
 	const km = (metres / 1000).toFixed(metres < 10_000 ? 1 : 0);
-	return `${km} km, ${up} m up, estimate`;
+	return m.place_estimate(km, String(up));
 }
 /** The difference in time, such as "+1:20"; empty without one. */
 export const gapText = (now: number | null, then: number | null) => {

@@ -2,13 +2,15 @@
 <script lang="ts">
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { ZoneBar } from './sheet-numbers';
+	import { messages } from '../messages';
 
 	/** Time in zones: name, range and time in text; the bar and its hue repeat them. */
 	let { zones }: { zones: readonly ZoneBar[] } = $props();
+	const m = messages();
 </script>
 
-<section aria-label="Time in zones">
-	<h2>Time in zones</h2>
+<section aria-label={m.time_in_zones}>
+	<h2>{m.time_in_zones}</h2>
 	<ul>
 		{#each zones as zone (zone.id)}
 			<li>

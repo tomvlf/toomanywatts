@@ -10,6 +10,10 @@
 		type HeatMetric
 	} from '../../application/queries/activity-calendar';
 	import { HEAT_COLORS, describeTotals } from './heat';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * A year of days as week columns, Monday at the top. One cell is in the tab order;
@@ -39,28 +43,26 @@
 
 	/** The weeks of the year, each with seven days. */
 	const weeks = $derived(yearWeeks(year));
-	/** The names of the months. */
-	const months = [
-		'Jan',
-		'Feb',
-		'Mar',
-		'Apr',
-		'May',
-		'Jun',
-		'Jul',
-		'Aug',
-		'Sep',
-		'Oct',
-		'Nov',
-		'Dec'
-	];
-	/** The column in which each month begins. */
+	/** The column in which each month begins, named in the active locale. */
 	const monthColumns = $derived(
-		months.map((name, index) => {
+		Array.from({ length: 12 }, (_, index) => {
 			const first = `${year}-${String(index + 1).padStart(2, '0')}-01`;
-			return { name, column: weeks.findIndex((week) => week.includes(first)) + 1 };
+			return {
+				name: formatDate(first, 'monthShort'),
+				column: weeks.findIndex((week) => week.includes(first)) + 1
+			};
 		})
 	);
+	/** Short weekday names for the labelled rows (Mon, Wed, Fri), in the active locale. */
+	const weekdayRow = [
+		formatDate('2024-01-01', 'weekdayShort'),
+		'',
+		formatDate('2024-01-03', 'weekdayShort'),
+		'',
+		formatDate('2024-01-05', 'weekdayShort'),
+		'',
+		''
+	];
 	/** How many days each arrow key moves. */
 	const steps: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
 
@@ -98,7 +100,7 @@
 	}
 </script>
 
-<div class="heatmap" role="region" aria-label="{year} activity heatmap">
+<div class="heatmap" role="region" aria-label={m.year_heatmap(String(year))}>
 	<!-- Taps between cells pick the nearest day; each day stays a keyboard-reachable button. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="layout" style:--columns={weeks.length} onclick={tapNearest}>
@@ -107,10 +109,10 @@
 				{month.name}
 			</span>
 		{/each}
-		{#each ['Mon', '', 'Wed', '', 'Fri', '', ''] as name, row (row)}
+		{#each weekdayRow as name, row (row)}
 			<span class="weekday" aria-hidden="true" style:grid-row={row + 2}>{name}</span>
 		{/each}
-		<div class="grid" role="group" aria-label="Days of {year}">
+		<div class="grid" role="group" aria-label={m.days_of_year(String(year))}>
 			{#each weeks as week, w (w)}
 				{#each week as day, d (d)}
 					{#if day}

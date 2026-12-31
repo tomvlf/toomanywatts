@@ -5,6 +5,10 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Timeline } from '../../application/queries/activity-streams';
 	import { CHANNELS, extent, panels, readout } from './timeline-chart';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * The whole activity on one Canvas 2D chart (DESIGN.md rule 1): stacked panels share one
@@ -294,8 +298,8 @@
 </script>
 
 <section aria-labelledby="timeline-heading">
-	<h2 id="timeline-heading">Through the activity</h2>
-	<p class="legend" aria-label="Chart lines">
+	<h2 id="timeline-heading">{m.through_the_activity}</h2>
+	<p class="legend" aria-label={m.chart_lines}>
 		{#each line.channels as channel (channel)}
 			<span>
 				<span
@@ -306,18 +310,18 @@
 				{CHANNELS[channel].label}
 			</span>
 		{/each}
-		{#if line.laps.length}<span><span class="chip lap"></span> Workout steps</span>{/if}
+		{#if line.laps.length}<span><span class="chip lap"></span> {m.workout_steps}</span>{/if}
 	</p>
 	<canvas
 		bind:this={canvas}
 		style="height: {height}px"
 		role="slider"
 		tabindex="0"
-		aria-label="Activity timeline, {formatClock(line.duration)} long"
+		aria-label={m.activity_timeline(formatClock(line.duration))}
 		aria-valuemin={0}
 		aria-valuemax={last}
 		aria-valuenow={index ?? 0}
-		aria-valuetext={text || 'Use the arrow keys to read the activity second by second'}
+		aria-valuetext={text || m.arrow_keys_hint}
 		onpointermove={(event) => move(at(event))}
 		onpointerdown={pointerdown}
 		onpointerup={pointerup}
@@ -329,11 +333,11 @@
 	</p>
 	{#if anchor !== null && !dragging}
 		<p class="note" aria-live="polite">
-			From {formatClock(line.x[anchor])}…
+			{m.anchor_from(formatClock(line.x[anchor]))}
 		</p>
 	{/if}
 	{#if selection}
-		<button type="button" class="clear" onclick={clear}>Clear</button>
+		<button type="button" class="clear" onclick={clear}>{m.clear}</button>
 	{/if}
 </section>
 

@@ -7,22 +7,26 @@ import type { Land, TimeSpan } from '../../application/queries/activity-streams'
 import type { RoutePlane } from '../../application/queries/route-spans';
 import type { Pad } from './sheet-chart';
 import { bucketAt, type SheetSeries } from './sheet-series';
+import { messages } from '../messages';
 
 /** What the route's colour can say. */
 export type RouteColor = 'grade' | 'power' | 'hr' | 'speed';
 
 /** The key beside the choices: a swatch token and its text; only the ends of a ramp have one. */
 export const colorKey = (color: RouteColor): readonly (readonly [string, `--${string}`])[] => {
+	const m = messages();
 	if (color === 'grade')
 		return [
-			['Under 3%', '--color-sheet-grade-1'],
-			['3 to 6%', '--color-sheet-grade-2'],
-			['6 to 9%', '--color-sheet-grade-3'],
-			['Over 9%', '--color-sheet-grade-4']
+			[m.key_under_3, '--color-sheet-grade-1'],
+			[m.key_3_to_6, '--color-sheet-grade-2'],
+			[m.key_6_to_9, '--color-sheet-grade-3'],
+			[m.key_over_9, '--color-sheet-grade-4']
 		];
-	const [low, high] = { power: ['Easy', 'Hard'], hr: ['Low', 'High'], speed: ['Slow', 'Fast'] }[
-		color
-	];
+	const [low, high] = {
+		power: [m.legend_easy, m.legend_hard],
+		hr: [m.legend_low, m.legend_high],
+		speed: [m.legend_slow, m.legend_fast]
+	}[color];
 	return [
 		[low, '--color-sheet-ramp-1'],
 		['', '--color-sheet-ramp-2'],

@@ -16,6 +16,10 @@
 	import Hill from './Hill.svelte';
 	import HillSlider from './HillSlider.svelte';
 	import { nameOf } from './words';
+	import { messages } from '../../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/** One climb: its hill, its numbers, a name if it has none, and every time up it. */
 	let {
@@ -129,7 +133,7 @@
 	</i>
 	<b>{clock(ms)}</b>
 	<small>
-		{#if isBest(time)}Best{:else if late}Joined late{:else if ms !== null && climb.bestMs !== null}+{clock(
+		{#if isBest(time)}{m.best}{:else if late}{m.joined_late}{:else if ms !== null && climb.bestMs !== null}+{clock(
 				ms - climb.bestMs
 			)}{/if}
 	</small>
@@ -144,24 +148,28 @@
 	{:else}
 		<div class="above"><Hill {climb} width={300} height={150} /></div>
 	{/if}
-	{#if road}<button class="go start" onclick={() => onstart(road)}>Start</button>{/if}
+	{#if road}<button class="go start" onclick={() => onstart(road)}>{m.start}</button>{/if}
 	<dl class="facts">
 		<div>
-			<dt>Length</dt>
+			<dt>{m.stat_length}</dt>
 			<dd>{formatMetres(climb.lengthM)}</dd>
 		</div>
 		<div>
-			<dt>Up</dt>
+			<dt>{m.stat_up}</dt>
 			<dd>
-				{climb.gainM === null ? '--' : `${climb.gainSampled ? 'about ' : ''}${metres(climb.gainM)}`}
+				{climb.gainM === null
+					? '--'
+					: climb.gainSampled
+						? m.about_x(metres(climb.gainM))
+						: metres(climb.gainM)}
 			</dd>
 		</div>
 		<div>
-			<dt>Average</dt>
+			<dt>{m.stat_average}</dt>
 			<dd>{climb.avgGrade === null ? '--' : percent(climb.avgGrade)}</dd>
 		</div>
 		<div>
-			<dt>Steepest</dt>
+			<dt>{m.stat_steepest}</dt>
 			<dd>{climb.maxGrade === null ? '--' : percent(climb.maxGrade)}</dd>
 		</div>
 	</dl>
@@ -173,7 +181,7 @@
 			}}
 		>
 			<label>
-				Name
+				{m.stat_name}
 				<input
 					autocomplete="off"
 					required
@@ -182,9 +190,9 @@
 					bind:value={draft}
 				/>
 			</label>
-			{#if failed}<p id="climb-name-error" role="alert">Couldn’t save the name. {failed}</p>{/if}
+			{#if failed}<p id="climb-name-error" role="alert">{m.couldnt_save_name(failed)}</p>{/if}
 			<button class="go quiet" disabled={saving || !draft.trim() || draft.trim() === climb.name}>
-				Save name
+				{m.save_name}
 			</button>
 			{#if climb.name}
 				<button
@@ -193,28 +201,28 @@
 					disabled={saving}
 					onclick={() => rename(async (own) => (await application()).removeClimbName(own))}
 				>
-					Remove name
+					{m.remove_name}
 				</button>
 			{/if}
 		</form>
 	{:else if !climb.rides}
 		<button class="go quiet wish" aria-pressed={climb.wished} aria-disabled={saving} onclick={wish}>
-			{climb.wished ? 'On your list' : 'Want to ride'}
+			{climb.wished ? m.on_your_list : m.want_to_ride}
 		</button>
 		{#if failed}<p class="failed" role="alert">{failed}</p>{/if}
 	{/if}
 	{#if climb.rides}
 		<dl class="duo">
 			<div>
-				<dt>Your best</dt>
+				<dt>{m.your_best}</dt>
 				<dd>{clock(climb.bestMs)}</dd>
 			</div>
 			<div>
-				<dt>Last ride</dt>
+				<dt>{m.last_ride}</dt>
 				<dd>{clock(list[0]?.ms ?? null)}</dd>
 			</div>
 		</dl>
-		<h3>Your times</h3>
+		<h3>{m.your_times}</h3>
 		{#if times && !times.ok}<p role="alert">{times.error}</p>{/if}
 		<ol class="times">
 			{#each list as time (time.id)}
@@ -232,9 +240,9 @@
 		</ol>
 	{/if}
 	{#if climbId}
-		<a class="numbers" href={resolve('/climbs/[id]', { id: climbId })}>All numbers</a>
+		<a class="numbers" href={resolve('/climbs/[id]', { id: climbId })}>{m.all_numbers}</a>
 	{:else if !climb.own}
-		<a class="numbers" href={resolve('/named-climbs/[id]', { id })}>All numbers</a>
+		<a class="numbers" href={resolve('/named-climbs/[id]', { id })}>{m.all_numbers}</a>
 	{/if}
 </Sheet>
 

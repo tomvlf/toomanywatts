@@ -2,6 +2,10 @@
 <script lang="ts">
 	import type { StoredClimb, SteepestWindow } from '../../application/dto';
 	import { km, percent } from './palette';
+	import { messages } from '../messages';
+
+	/** The table's words. */
+	const m = messages();
 
 	/**
 	 * Steepest fixed windows with their position inside the climb. It is the accessible
@@ -12,21 +16,21 @@
 
 	/** The three stretches with their names. */
 	let windows = $derived<readonly Readonly<{ label: string; value: SteepestWindow | null }>[]>([
-		{ label: 'Steepest 100 m', value: climb.steepest100 },
-		{ label: 'Steepest 500 m', value: climb.steepest500 },
-		{ label: 'Steepest 1 km', value: climb.steepest1000 }
+		{ label: m.steepest_window('100 m'), value: climb.steepest100 },
+		{ label: m.steepest_window('500 m'), value: climb.steepest500 },
+		{ label: m.steepest_window('1 km'), value: climb.steepest1000 }
 	]);
 </script>
 
 <section aria-labelledby="steepest-heading">
-	<h2 id="steepest-heading">Steepest windows</h2>
+	<h2 id="steepest-heading">{m.steepest_windows}</h2>
 	<div class="table-wrap">
-		<table aria-label="Steepest climb windows">
+		<table aria-label={m.steepest_climb_windows}>
 			<thead>
 				<tr>
-					<th scope="col">Window</th>
-					<th scope="col">Grade</th>
-					<th scope="col">Position</th>
+					<th scope="col">{m.stat_window}</th>
+					<th scope="col">{m.stat_grade}</th>
+					<th scope="col">{m.stat_position}</th>
 				</tr>
 			</thead>
 			<tbody>

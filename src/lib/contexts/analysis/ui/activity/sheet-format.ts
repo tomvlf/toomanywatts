@@ -5,6 +5,7 @@
 
 import { formatNumber } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
+import { messages } from '../messages';
 
 /** The measured channels the map-and-sheet page names, colours and reads out. */
 export type SheetChannel = 'power' | 'hr' | 'speed' | 'cadence' | 'elevation';
@@ -74,11 +75,13 @@ export function show(
 export const text = ([value, unit]: Shown) => (unit ? `${value} ${unit}` : value);
 
 /** A channel's name as the page says it. */
-export const channelName = (channel: SheetChannel, pace: boolean) =>
-	({
-		power: 'Power',
-		hr: 'Heart rate',
-		speed: pace ? 'Pace' : 'Speed',
-		cadence: 'Cadence',
-		elevation: 'Elevation'
-	})[channel];
+export const channelName = (channel: SheetChannel, pace: boolean) => {
+	const m = messages();
+	return {
+		power: m.stat_power,
+		hr: m.stat_heart_rate,
+		speed: pace ? m.stat_pace : m.stat_speed,
+		cadence: m.stat_cadence,
+		elevation: m.stat_elevation
+	}[channel];
+};

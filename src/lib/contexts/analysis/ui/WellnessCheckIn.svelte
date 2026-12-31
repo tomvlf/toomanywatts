@@ -3,6 +3,10 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { WellnessCheckIn } from '../application/dto';
 	import type { WellnessAnswers } from '../application/use-cases/monitoring/RecordWellnessCheckIn';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * The prototype's check-in form: four questions, seven 44 px buttons each,
@@ -24,10 +28,10 @@
 
 	// Hooper items: 1 is always the best answer, 7 the worst.
 	const questions = [
-		{ key: 'sleep', label: 'How well did you sleep?', low: 'Very well', high: 'Very badly' },
-		{ key: 'fatigue', label: 'How tired are you?', low: 'Not at all', high: 'Extremely' },
-		{ key: 'stress', label: 'How stressed are you?', low: 'Not at all', high: 'Extremely' },
-		{ key: 'soreness', label: 'How sore are your muscles?', low: 'Not at all', high: 'Extremely' }
+		{ key: 'sleep', label: m.wellness_sleep, low: m.very_well, high: m.very_badly },
+		{ key: 'fatigue', label: m.wellness_fatigue, low: m.not_at_all, high: m.extremely },
+		{ key: 'stress', label: m.wellness_stress, low: m.not_at_all, high: m.extremely },
+		{ key: 'soreness', label: m.wellness_soreness, low: m.not_at_all, high: m.extremely }
 	] as const;
 	/** The numbers to choose from. */
 	const scale = [1, 2, 3, 4, 5, 6, 7];
@@ -57,7 +61,7 @@
 		const result = await save({ ...answers });
 		saving = false;
 		if (result.ok) onsaved?.();
-		else errorMessage = `Couldn’t save your check-in. ${result.error}`;
+		else errorMessage = m.couldnt_save_checkin(result.error);
 	}
 </script>
 
@@ -72,7 +76,7 @@
 							type="radio"
 							name={question.key}
 							{value}
-							aria-label={`${value} of 7${value === 1 ? `, ${question.low}` : value === 7 ? `, ${question.high}` : ''}`}
+							aria-label={m.scale_aria(value, question.low, question.high)}
 							bind:group={answers[question.key]}
 						/>
 						<span aria-hidden="true">{value}</span>
@@ -85,7 +89,7 @@
 		</fieldset>
 	{/each}
 	<button type="submit" class="go" disabled={saving || !answered}>
-		{saving ? 'Saving…' : 'Save'}
+		{saving ? m.saving : m.save}
 	</button>
 	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
 </form>

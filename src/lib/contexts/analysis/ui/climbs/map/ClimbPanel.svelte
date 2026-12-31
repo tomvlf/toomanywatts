@@ -10,6 +10,10 @@ The list next to the climbs map. On a phone it can be dragged to three heights.
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { messages } from '../../messages';
+
+	/** The panel's words. */
+	const m = messages();
 
 	/**
 	 * The list over the map: from below on a narrow page, where its header drags it or a button
@@ -70,7 +74,7 @@ The list next to the climbs map. On a phone it can be dragged to three heights.
 	class:wide
 	class:dragging={dragged !== null}
 	style:height={dragged === null || wide ? null : `${dragged}px`}
-	aria-label="Climbs on the map"
+	aria-label={m.climbs_on_the_map}
 	bind:this={panel}
 	bind:clientHeight={height}
 >
@@ -93,7 +97,7 @@ The list next to the climbs map. On a phone it can be dragged to three heights.
 		{#if !wide}
 			<button
 				type="button"
-				aria-label={size === 'tall' ? 'Smaller list' : 'Bigger list'}
+				aria-label={size === 'tall' ? m.smaller_list : m.bigger_list}
 				onclick={() => (size = size === 'half' ? 'tall' : 'half')}
 			>
 				<svg

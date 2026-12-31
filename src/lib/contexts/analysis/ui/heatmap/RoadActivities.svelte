@@ -1,10 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
-	import { SPORTS } from '$lib/shared-kernel/sports';
+	import { formatDate } from '$lib/shared-kernel/format';
+	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ActivityOnRoad } from '../../application/dto';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/** The activities that used the tapped road, newest first; each opens its own page. */
 	let {
@@ -32,15 +36,14 @@
 </script>
 
 {#if !found}
-	<p role="status">Looking…</p>
+	<p role="status">{m.looking}</p>
 {:else if !found.ok}
 	<p role="alert">{found.error}</p>
 {:else if !found.value.length}
-	<p role="status">No activities here</p>
+	<p role="status">{m.no_activities_here}</p>
 {:else}
 	<p class="count" role="status">
-		{formatNumber(found.value.length)}
-		{found.value.length === 1 ? 'activity' : 'activities'}
+		{m.activities_count(found.value.length)}
 	</p>
 	<ul>
 		{#each rows as row (row.id)}
@@ -48,7 +51,7 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
 				<a href={page(row)} onclick={onleave}>
 					<span>
-						{row.name ?? SPORTS[row.sport]?.label ?? row.sport}
+						{row.name ?? sportName(row.sport, SPORTS[row.sport]?.label ?? row.sport)}
 						<small>{formatDate(row.at)}</small>
 					</span>
 					<b>{row.distanceM === null ? '--' : `${(row.distanceM / 1000).toFixed(1)} km`}</b>
@@ -60,7 +63,7 @@
 		{/each}
 	</ul>
 	{#if rows.length < found.value.length}
-		<button type="button" onclick={() => (all = true)}>Show all</button>
+		<button type="button" onclick={() => (all = true)}>{m.show_all}</button>
 	{/if}
 {/if}
 

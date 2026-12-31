@@ -19,6 +19,7 @@
 	import PowerDistribution from '$lib/contexts/analysis/ui/activity/PowerDistribution.svelte';
 	import PowerHeartRate from '$lib/contexts/analysis/ui/activity/PowerHeartRate.svelte';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from '$lib/contexts/analysis/ui/messages';
 
 	/**
 	 * Every channel on one timeline, with the selected span's summary and, for an activity with
@@ -58,10 +59,11 @@
 	type View = 'distribution' | 'heart';
 	/** The extra charts that are shown. */
 	let views = $state.raw<ReadonlySet<View>>(new Set());
+	const m = messages();
 	/** The names of the extra charts. */
 	const VIEWS: Readonly<Record<View, string>> = {
-		distribution: 'Power distribution',
-		heart: 'Heart rate against power'
+		distribution: m.power_distribution,
+		heart: m.heart_rate_against_power
 	};
 	/** Optional views this activity has data for. */
 	const offered = $derived(
@@ -94,31 +96,31 @@
 
 <div class="tools">
 	<button type="button" aria-haspopup="dialog" onclick={() => (customizing = true)}>
-		Customize{hidden.size + views.size ? ` (${hidden.size + views.size})` : ''}
+		{m.customize}{hidden.size + views.size ? ` (${hidden.size + views.size})` : ''}
 	</button>
 </div>
 {#if hidden.size || views.size}
-	<ul class="chips" aria-label="Active activity choices">
+	<ul class="chips" aria-label={m.active_activity_choices}>
 		{#each [...hidden] as channel (channel)}
 			<li>
 				<button type="button" onclick={() => (hidden = toggle(hidden, channel, false))}>
-					Hidden: {CHANNELS[channel].label} ×
+					{m.hidden_channel(CHANNELS[channel].label)}
 				</button>
 			</li>
 		{/each}
 		{#each [...views] as view (view)}
 			<li>
 				<button type="button" onclick={() => (views = toggle(views, view, false))}>
-					Showing: {VIEWS[view]} ×
+					{m.showing_view(VIEWS[view])}
 				</button>
 			</li>
 		{/each}
 	</ul>
 {/if}
-<Sheet title="Customize activity" bind:open={customizing}>
+<Sheet title={m.customize_activity} bind:open={customizing}>
 	<form method="dialog" class="choices">
 		<fieldset>
-			<legend>Chart lines</legend>
+			<legend>{m.chart_lines}</legend>
 			{#each full.channels as channel (channel)}
 				{@const only = !hidden.has(channel) && shown.channels.length === 1}
 				<label>
@@ -134,7 +136,7 @@
 		</fieldset>
 		{#if offered.length}
 			<fieldset>
-				<legend>More views</legend>
+				<legend>{m.more_views}</legend>
 				{#each offered as view (view)}
 					<label>
 						<input
@@ -156,10 +158,10 @@
 						views = new Set();
 					}}
 				>
-					Reset
+					{m.reset}
 				</button>
 			{/if}
-			<button>Done</button>
+			<button>{m.done}</button>
 		</div>
 	</form>
 </Sheet>
@@ -167,16 +169,16 @@
 {#if range?.ok}
 	<RangeStats range={range.value} {watts} />
 {:else if range}
-	<p role="alert">Couldn’t summarize the selection: {range.error}</p>
+	<p role="alert">{m.couldnt_summarize(range.error)}</p>
 {/if}
 {#if views.size && distribution}
 	{#await distribution}
-		<p role="status">Loading…</p>
+		<p role="status">{m.loading}</p>
 	{:then result}
 		{#if !result.ok}
 			<p role="alert">{result.error}</p>
 		{:else if !result.value}
-			<p>No power</p>
+			<p>{m.no_power}</p>
 		{:else}
 			{#if views.has('distribution')}
 				<PowerDistribution bins={result.value.bins} width={result.value.width} />

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 import type { HeatmapOverview } from '../../application/dto';
+import { messages } from '../messages';
 
 /** The timeline under the heatmap: months, bars, words and speeds, without any DOM. */
 
@@ -114,10 +115,11 @@ const NEW_KM = 0.5;
 
 /** The words for one month, on the map and for a screen reader. */
 export function wordsAt(timeline: Timeline, index: number) {
+	const m = messages();
 	const name = monthName(timeline.first + index);
-	const roads = `${kilometres(timeline.total[index])} km of roads`;
+	const roads = m.km_of_roads(kilometres(timeline.total[index]));
 	const gained = timeline.gain[index];
 	const isNew = gained >= NEW_KM;
-	const news = isNew ? `${kilometres(gained)} km new` : 'Nothing new';
+	const news = isNew ? m.km_new(kilometres(gained)) : m.nothing_new;
 	return { name, roads, isNew, news, spoken: `${name}, ${roads}, ${news}` };
 }

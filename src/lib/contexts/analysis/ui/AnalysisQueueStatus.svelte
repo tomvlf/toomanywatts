@@ -8,6 +8,10 @@ Shows how many activities still have to be calculated, and lets the reader try f
 	import { bus } from '$lib/composition';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { AnalysisStatus } from '../application/dto';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		status,
@@ -37,7 +41,7 @@ Shows how many activities still have to be calculated, and lets the reader try f
 			current = result.value;
 			remaining = result.value.pending;
 			loadError = '';
-		} else loadError = `Couldn’t read the analysis status. ${result.error}`;
+		} else loadError = m.couldnt_read_status(result.error);
 	}
 
 	/** Starts the failed ones again. */
@@ -47,7 +51,7 @@ Shows how many activities still have to be calculated, and lets the reader try f
 		retryError = '';
 		const result = await retry();
 		retrying = false;
-		if (!result.ok) retryError = `Couldn’t restart the analysis. ${result.error}`;
+		if (!result.ok) retryError = m.couldnt_restart_analysis(result.error);
 		await load();
 	}
 
@@ -70,37 +74,37 @@ Shows how many activities still have to be calculated, and lets the reader try f
 </script>
 
 <section aria-labelledby="analysis-heading">
-	<h2 id="analysis-heading">Analysis</h2>
+	<h2 id="analysis-heading">{m.analysis}</h2>
 	{#if loadError}
 		<p role="alert">{loadError}</p>
 	{:else if current === null}
-		<p role="status">Loading…</p>
+		<p role="status">{m.loading}</p>
 	{:else}
 		<p role="status" aria-live="polite">
 			{#if remaining}
-				{remaining} left
+				{m.left_count(remaining)}
 			{:else if current.failed.length}
-				Done, with failures
+				{m.done_with_failures}
 			{:else}
-				Done
+				{m.done}
 			{/if}
 		</p>
 		{#if current.failed.length}
-			<h3>Failed: {current.failed.length}</h3>
+			<h3>{m.failed_count(current.failed.length)}</h3>
 			<ul>
 				{#each current.failed as failure (`${failure.kind}:${failure.targetId}`)}
 					<li>
 						{failure.kind === 'terrain'
-							? 'GPS track'
+							? m.gps_track
 							: failure.kind === 'named'
-								? 'Named climbs'
-								: 'Activity'}
+								? m.named_climbs
+								: m.activity}
 						<code>{failure.targetId}</code>: {failure.lastError ?? '--'}
 					</li>
 				{/each}
 			</ul>
 			<button type="button" disabled={retrying} onclick={tryAgain}>
-				{retrying ? 'Restarting…' : 'Retry'}
+				{retrying ? m.restarting : m.retry}
 			</button>
 			{#if retryError}<p role="alert">{retryError}</p>{/if}
 		{/if}

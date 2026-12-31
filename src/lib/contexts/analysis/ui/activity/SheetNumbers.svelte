@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { NumberGroup } from './sheet-numbers';
+	import { messages } from '../messages';
 
 	/** Every number of the activity, in groups. */
 	let { groups }: { groups: readonly NumberGroup[] } = $props();
+	const m = messages();
 </script>
 
-<h2>All numbers</h2>
+<h2>{m.all_numbers}</h2>
 <div class="groups">
 	{#each groups as group (group.name)}
 		<section>

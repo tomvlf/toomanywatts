@@ -11,7 +11,7 @@
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { EMPTY } from '$lib/ui/art/empty.js';
-	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportName, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import alpe from './thumbs/alpe.webp';
 	import city from './thumbs/city.webp';
@@ -44,6 +44,10 @@
 	import { OPENING_SECONDS, openingStop, stopNear, stopsFor } from './power';
 	import { bottleWords, climbWords, numbersWords, powerWords, type Words } from './answer';
 	import { rows, thanText, thenText, timeText } from './words';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		result,
@@ -123,10 +127,10 @@
 	const place = $derived(places.find(({ id }) => id === placeOf[sport]) ?? places[0]);
 	/** The tabs that this sport has. */
 	const tabs = $derived.by((): { id: Tab; name: string }[] => [
-		{ id: 'numbers', name: 'Numbers' },
-		...(places.length ? [{ id: 'road' as const, name: watts ? 'Climbs' : 'Races' }] : []),
-		{ id: 'power', name: watts ? 'Power' : 'Pace' },
-		{ id: 'bottles', name: 'Bottles' }
+		{ id: 'numbers', name: m.tab_numbers },
+		...(places.length ? [{ id: 'road' as const, name: watts ? m.climbs : m.races }] : []),
+		{ id: 'power', name: watts ? m.stat_power : m.stat_pace },
+		{ id: 'bottles', name: m.bottles }
 	]);
 	/** The tab that is open. */
 	const tab = $derived(tabs.some(({ id }) => id === wanted) ? wanted : 'numbers');
@@ -219,9 +223,9 @@
 	/** What today lacks for the open tab; it is entered on Athlete. */
 	const missing = $derived.by(() => {
 		if (!now || tab === 'numbers' || tab === 'bottles') return null;
-		const threshold = watts ? 'Add your FTP' : 'Add your threshold pace';
+		const threshold = watts ? m.add_ftp : m.add_threshold_pace;
 		if (now.curve === null) return threshold;
-		return tab === 'road' && watts && now.weightKg === null ? 'Add your weight' : null;
+		return tab === 'road' && watts && now.weightKg === null ? m.add_weight : null;
 	});
 
 	/* ---- the places, for the panel ---- */
@@ -334,7 +338,7 @@
 
 <div class="time" bind:clientWidth={width} bind:clientHeight={height}>
 	{#if result === null}
-		<p class="state" role="status">Loading…</p>
+		<p class="state" role="status">{m.loading}</p>
 	{:else if !result.ok}
 		<p class="state" role="alert">{result.error}</p>
 	{:else if !data || !past || !quick}
@@ -346,9 +350,9 @@
 			/>
 		{/if}
 		<div class="empty">
-			<h1 class="visually-hidden">Time machine</h1>
-			<p>Ride for a month, then meet yourself here</p>
-			<a class="go" href={resolve('/activities')}>Activities</a>
+			<h1 class="visually-hidden">{m.time_machine}</h1>
+			<p>{m.ride_for_a_month}</p>
+			<a class="go" href={resolve('/activities')}>{m.activities}</a>
 		</div>
 	{:else}
 		<div class="frame">
@@ -362,13 +366,13 @@
 			>
 				<div class="says" aria-live="polite" bind:this={says}>
 					<p class="line">{words.line}</p>
-					<h1><span class="visually-hidden">Time machine: </span>{words.big}</h1>
+					<h1><span class="visually-hidden">{m.time_machine_colon}</span>{words.big}</h1>
 					{#each words.more as more (more)}
 						<p class="more">{more}</p>
 					{/each}
 				</div>
 				<fieldset class="sport">
-					<legend class="visually-hidden">Sport</legend>
+					<legend class="visually-hidden">{m.sport}</legend>
 					{#each sports as option (option.id)}
 						<label>
 							<input
@@ -377,9 +381,11 @@
 								value={option.id}
 								checked={sport === option.id}
 								onchange={() => chooseSport(option.id)}
-								aria-label={option.label}
+								aria-label={sportName(option.id, option.label)}
 							/>
-							<span><SportIcon sport={option.id} label={option.label} /></span>
+							<span>
+								<SportIcon sport={option.id} label={sportName(option.id, option.label)} />
+							</span>
 						</label>
 					{/each}
 				</fieldset>
@@ -412,7 +418,7 @@
 				{#if missing}<a class="go missing" href={resolve('/athlete')}>{missing}</a>{/if}
 			</div>
 			<div class="panel">
-				<div class="what" role="tablist" aria-label="Compare" bind:this={tablist}>
+				<div class="what" role="tablist" aria-label={m.compare} bind:this={tablist}>
 					{#each tabs as { id, name } (id)}
 						<button
 							type="button"
@@ -429,7 +435,7 @@
 					{/each}
 				</div>
 				{#if tab === 'road'}
-					<div class="spots" role="group" aria-label="Where" bind:this={chips}>
+					<div class="spots" role="group" aria-label={m.where} bind:this={chips}>
 						{#each placeRows as row (row.id)}
 							<button
 								type="button"

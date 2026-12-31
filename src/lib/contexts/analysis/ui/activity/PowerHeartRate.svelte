@@ -4,6 +4,10 @@
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import type { DistributionBin, PowerHrPoint } from '../../application/queries/activity-streams';
 	import { binLabel, driftTakeaway } from './distribution';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * Heart rate against power, first half as circles and second half as squares, so the
@@ -123,29 +127,28 @@
 </script>
 
 <section aria-labelledby="power-hr-heading">
-	<h2 id="power-hr-heading">Heart rate against power</h2>
+	<h2 id="power-hr-heading">{m.heart_rate_against_power}</h2>
 	{#if points.length}
 		<p>{driftTakeaway(bins)}</p>
-		<p class="legend" aria-label="Chart marks">
-			<span><span class="mark early"></span> First half</span>
-			<span><span class="mark late"></span> Second half</span>
+		<p class="legend" aria-label={m.chart_marks}>
+			<span><span class="mark early"></span> {m.first_half}</span>
+			<span><span class="mark late"></span> {m.second_half}</span>
 		</p>
 		<figure>
 			<canvas bind:this={canvas} style="height: {HEIGHT}px" aria-hidden="true"></canvas>
 			<figcaption class="sr-only">
-				Heart rate against power, first half as circles, second half as squares. The table below
-				lists the same comparison per power bin.
+				{m.power_hr_caption}
 			</figcaption>
 		</figure>
 		<div class="table-wrap">
 			<table>
-				<caption class="sr-only">Mean heart rate per power bin, first and second half</caption>
+				<caption class="sr-only">{m.mean_hr_per_power_bin}</caption>
 				<thead>
 					<tr>
-						<th scope="col">Power</th>
-						<th scope="col">First half</th>
-						<th scope="col">Second half</th>
-						<th scope="col">Change</th>
+						<th scope="col">{m.stat_power}</th>
+						<th scope="col">{m.first_half}</th>
+						<th scope="col">{m.second_half}</th>
+						<th scope="col">{m.change_noun}</th>
 					</tr>
 				</thead>
 				<tbody>

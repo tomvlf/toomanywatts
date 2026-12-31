@@ -6,6 +6,12 @@
 import { formatClock, formatPace } from '$lib/shared-kernel/units';
 import type { RunStep, RunTarget, WorkoutLap } from '../../../riding/application/dto';
 import type { LapStats } from '../../application/queries/activity-streams';
+import { messages, type Messages } from '../messages';
+
+/** The catalog keys that hold a plain word. */
+type Word = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
+/** Read a word when it is shown, so a language switch re-mounts with the new words. */
+const w = (key: Word): string => messages()[key];
 
 /** One row of the laps table: what was prescribed, what was ridden, what was measured. */
 export type LapRow = Readonly<{
@@ -70,11 +76,17 @@ export function previousPower(
 	});
 }
 
-/** The names of the parts of a workout. */
+/** The names of the parts of a workout; read when shown. */
 const phases: Record<RunStep['phase'], string> = {
-	warmup: 'Warm-up',
-	main: 'Work',
-	cooldown: 'Cool-down'
+	get warmup() {
+		return w('warm_up');
+	},
+	get main() {
+		return w('work');
+	},
+	get cooldown() {
+		return w('cool_down');
+	}
 };
 
 /**
@@ -154,10 +166,11 @@ export function lapsTakeaway(
 	stats: readonly (LapStats | null)[] | null,
 	steps: readonly RunStep[] | null
 ): string {
+	const m = messages();
 	const completed = laps.filter((lap) => lap.status === 'completed').length;
 	const skipped = laps.filter((lap) => lap.status === 'skipped').length;
-	let text = `${completed} of ${laps.length} ${laps.length === 1 ? 'step' : 'steps'} completed`;
-	if (skipped) text += `, ${skipped} skipped`;
+	let text = m.steps_completed(completed, laps.length);
+	if (skipped) text += `, ${m.skipped_count(skipped)}`;
 	let power = 0,
 		target = 0;
 	laps.forEach((lap, i) => {
@@ -167,7 +180,6 @@ export function lapsTakeaway(
 		power += measured.avgPower * measured.seconds;
 		target += measured.avgTarget * measured.seconds;
 	});
-	if (target > 0)
-		text += `. Work steps averaged ${Math.round((power / target) * 100)}% of their targets`;
+	if (target > 0) text += `. ${m.work_steps_averaged(Math.round((power / target) * 100))}`;
 	return `${text}.`;
 }

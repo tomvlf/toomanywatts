@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * Save every detected climb as a CSV file on this device. The file is written locally
@@ -43,10 +47,10 @@
 				return;
 			}
 			await save(csv.value);
-			done = 'Climbs exported as climbs.csv.';
+			done = m.climbs_exported;
 		} catch (cause) {
 			if (!(cause instanceof DOMException && cause.name === 'AbortError'))
-				error = `Cannot export climbs: ${String(cause)}`;
+				error = m.cannot_export_climbs(String(cause));
 		} finally {
 			exporting = false;
 		}
@@ -54,9 +58,9 @@
 </script>
 
 <section aria-labelledby="climbs-export-heading">
-	<h2 id="climbs-export-heading">Climbs</h2>
+	<h2 id="climbs-export-heading">{m.climbs}</h2>
 	<button type="button" disabled={exporting} onclick={exportCsv}>
-		{exporting ? 'Exporting…' : 'Export CSV'}
+		{exporting ? m.exporting : m.export_csv}
 	</button>
 	<p role="status">{done}</p>
 	<p role="alert">{error}</p>

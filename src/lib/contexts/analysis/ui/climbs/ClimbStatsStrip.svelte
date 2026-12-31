@@ -2,6 +2,10 @@
 <script lang="ts">
 	import type { ClimbDetailDto } from '../../application/dto';
 	import { categoryColor, clock, km, metres, percent } from './palette';
+	import { messages } from '../messages';
+
+	/** The strip's words. */
+	const m = messages();
 
 	/**
 	 * Exact climb summary strip for the detail page. It carries distance, gain, average
@@ -11,17 +15,17 @@
 	let { detail }: { detail: ClimbDetailDto } = $props();
 </script>
 
-<dl class="training-stats" aria-label="Climb summary">
+<dl class="training-stats" aria-label={m.climb_summary}>
 	<div>
-		<dt>Distance</dt>
+		<dt>{m.stat_distance}</dt>
 		<dd>{km(detail.climb.lengthM)}</dd>
 	</div>
 	<div>
-		<dt>Gain</dt>
+		<dt>{m.stat_gain}</dt>
 		<dd>{metres(detail.climb.gain)}</dd>
 	</div>
 	<div>
-		<dt>Average grade</dt>
+		<dt>{m.stat_average_grade}</dt>
 		<dd>{percent(detail.climb.avgGrade)}</dd>
 	</div>
 	<div>
@@ -29,23 +33,23 @@
 		<dd>{detail.climb.fiets.toFixed(1)}</dd>
 	</div>
 	<div>
-		<dt>Category</dt>
+		<dt>{m.stat_category}</dt>
 		<dd>
 			{#if detail.climb.category}
 				<span class="badge" style="background: {categoryColor(detail.climb.category)}">
 					{detail.climb.category}
 				</span>
 			{:else}
-				<span class="badge none">Uncategorized</span>
+				<span class="badge none">{m.stat_uncategorized}</span>
 			{/if}
 		</dd>
 	</div>
 	<div>
-		<dt>Times climbed</dt>
+		<dt>{m.stat_times_climbed}</dt>
 		<dd>{detail.timesClimbed}</dd>
 	</div>
 	<div>
-		<dt>Best time</dt>
+		<dt>{m.stat_best_time}</dt>
 		<dd>{clock(detail.bestTimeMs)}</dd>
 	</div>
 </dl>

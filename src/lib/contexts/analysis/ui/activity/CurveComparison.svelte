@@ -5,6 +5,7 @@
 	import { formatSpan } from '$lib/shared-kernel/units';
 	import type { CurveRow } from '../../application/queries/activity-detail';
 	import { curveTakeaway, ofBest } from './curve';
+	import { messages } from '../messages';
 
 	/**
 	 * This activity's best powers beside the best of the weeks before, as one sortable table
@@ -12,15 +13,16 @@
 	 * duration with nothing earlier to compare shows `--`.
 	 */
 	let { rows, days }: { rows: readonly CurveRow[]; days: number } = $props();
+	const m = messages();
 
 	/** The columns that can be sorted. */
 	type Column = 'seconds' | 'value' | 'best' | 'ofBest';
 	/** The columns with their names. */
 	const columns: readonly { key: Column; label: string }[] = $derived([
-		{ key: 'seconds', label: 'Duration' },
-		{ key: 'value', label: 'This activity' },
-		{ key: 'best', label: `Best of ${days} days before` },
-		{ key: 'ofBest', label: '% of that best' }
+		{ key: 'seconds', label: m.stat_duration },
+		{ key: 'value', label: m.this_activity },
+		{ key: 'best', label: m.best_of_days(days) },
+		{ key: 'ofBest', label: m.pct_of_best }
 	]);
 	/** The column the table is sorted by. */
 	let column = $state<Column>('seconds');
@@ -52,12 +54,12 @@
 </script>
 
 <section aria-labelledby="curve-heading">
-	<h2 id="curve-heading">Against your recent best</h2>
+	<h2 id="curve-heading">{m.against_recent_best}</h2>
 	<p>{curveTakeaway(rows, days)}</p>
 	<div class="table-wrap">
 		<table>
 			<caption class="sr-only">
-				Best power per duration, this activity and the {days} days before, sortable
+				{m.curve_caption(days)}
 			</caption>
 			<thead>
 				<tr>
@@ -81,7 +83,7 @@
 							{#if row.best === null || row.bestId === null}--{:else}
 								{Math.round(row.best)} W
 								<a class="when" href={resolve('/activity/[id]', { id: row.bestId })}>
-									{row.bestAt === null ? 'that ride' : formatDate(row.bestAt)}
+									{row.bestAt === null ? m.that_ride : formatDate(row.bestAt)}
 								</a>
 							{/if}
 						</td>
