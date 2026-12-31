@@ -155,8 +155,8 @@ export const en = {
 	at_least: (text: string) => `at least ${text}`,
 	/** Climbing as the summary line writes it: "575 m up". */
 	climbing_up: (metres: string) => `${metres} m up`,
-	earlier_unit: (unit: string) => `Earlier ${unit}`,
-	later_unit: (unit: string) => `Later ${unit}`,
+	earlier_unit: (unit: string) => `Earlier ${unit.toLowerCase()}`,
+	later_unit: (unit: string) => `Later ${unit.toLowerCase()}`,
 	activities_view: 'Activities view',
 	clear_all: 'Clear all',
 	columns: 'Columns',

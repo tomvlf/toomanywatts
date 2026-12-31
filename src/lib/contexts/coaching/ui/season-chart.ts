@@ -36,6 +36,12 @@ export function phaseName(phase: Phase): string {
 	return messages()[PHASE_KEY[phase]];
 }
 
+/** The phase's name as a standalone label, with a capital first letter. */
+export function phaseTitle(phase: Phase): string {
+	const name = phaseName(phase);
+	return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /** What the phase is for, in the active locale. */
 export function phaseWhy(phase: Phase): string {
 	const m = messages();

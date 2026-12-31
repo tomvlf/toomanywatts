@@ -8,7 +8,7 @@
 		SetupSeason
 	} from '../application/dto';
 	import { hours } from '$lib/shared-kernel/format';
-	import { phaseName, weekRange, wholeMinutes } from './season-chart';
+	import { phaseTitle, weekRange, wholeMinutes } from './season-chart';
 	import { messages } from './messages';
 
 	/**
@@ -83,8 +83,8 @@
 	/** The weeks in the chosen order. */
 	const sorted = $derived(
 		[...weeks].sort((a, b) => {
-			const left = sortKey === 'phase' ? phaseName(a.phase) : a[sortKey];
-			const right = sortKey === 'phase' ? phaseName(b.phase) : b[sortKey];
+			const left = sortKey === 'phase' ? phaseTitle(a.phase) : a[sortKey];
+			const right = sortKey === 'phase' ? phaseTitle(b.phase) : b[sortKey];
 			const order = left < right ? -1 : left > right ? 1 : a.number - b.number;
 			return ascending ? order : -order;
 		})
@@ -194,7 +194,7 @@
 					{#each sorted as week (week.number)}
 						<tr>
 							<th scope="row">{week.number} <small>{weekRange(week)}</small></th>
-							<td>{phaseName(week.phase)}</td>
+							<td>{phaseTitle(week.phase)}</td>
 							<td>{week.targetMinutes}</td>
 							<td>{wholeMinutes(week.scheduledMinutes)}</td>
 							<td>{wholeMinutes(week.hardMinutes)}</td>

@@ -53,6 +53,8 @@ export const en = {
 	week: 'Week',
 	weeks: 'Weeks',
 	load: 'Load',
+	/** Lowercase inside a sentence: the calendar card's screen-reader word before the number. */
+	load_low: 'load',
 	changes: 'Changes',
 	month: 'Month',
 	calendar: 'Calendar',
@@ -84,12 +86,12 @@ export const en = {
 	kind_hard_low: 'hard',
 	kind_long_low: 'long',
 
-	/** The parts of a season, as the charts name them. */
-	phase_base: 'Base',
-	phase_build: 'Build',
-	phase_peak: 'Peak',
-	phase_recovery: 'Recovery',
-	phase_taper: 'Taper',
+	/** The parts of a season: lowercase inline; `phaseTitle()` capitalizes standalone labels. */
+	phase_base: 'base',
+	phase_build: 'build',
+	phase_peak: 'peak',
+	phase_recovery: 'recovery',
+	phase_taper: 'taper',
 	phase_base_why: 'Base: mostly easy endurance work to build the aerobic engine.',
 	phase_build_why: 'Build: sweet spot and threshold work join the endurance rides.',
 	phase_peak_why: 'Peak: the most specific, hardest work before the taper.',

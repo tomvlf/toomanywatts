@@ -264,7 +264,7 @@
 					</div>
 					{#if item.state === 'elsewhere'}
 						<p>
-							{m.planned_in_intervals} · <span class="visually-hidden">{m.load}</span>
+							{m.planned_in_intervals} · <span class="visually-hidden">{m.load_low}</span>
 							{item.load == null ? '--' : Math.round(item.load)}
 						</p>
 					{:else if item.simulated}
