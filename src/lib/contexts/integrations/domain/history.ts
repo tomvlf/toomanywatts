@@ -25,6 +25,8 @@ export const WINDOW_DAYS = 90;
 export const TRUNCATION_ROWS = 50;
 /** A window never shrinks below this many days while splitting. */
 export const MIN_WINDOW_DAYS = 7;
+/** At most this many activity files one bulk download request asks for. */
+export const FIT_FILE_BATCH = 50;
 /** A finished import looks this far back again next time, for activities that synced late. */
 export const RECHECK_DAYS = 7;
 /**
@@ -76,6 +78,22 @@ export type RemoteActivity = Readonly<{
 	source: string | null;
 	/** Null for a manual entry: there is no recorded file to import. */
 	fileType: string | null;
+}>;
+
+/** One entry of a bulk FIT archive as the codec worker hands it over: its name and bytes. */
+export type FitZipEntry = Readonly<{
+	/** The entry name inside the archive, which carries the activity id. */
+	name: string;
+	/** The unpacked FIT bytes. */
+	bytes: Uint8Array<ArrayBuffer>;
+}>;
+
+/** One activity's generated FIT file from a bulk archive, keyed by its activity id. */
+export type BulkFitFile = Readonly<{
+	/** The activity this file belongs to. */
+	id: string;
+	/** The unpacked FIT bytes. */
+	bytes: Uint8Array<ArrayBuffer>;
 }>;
 
 /** Intervals.icu activity types this app imports, and the local sport each becomes. */

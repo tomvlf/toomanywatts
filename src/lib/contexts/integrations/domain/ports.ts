@@ -19,7 +19,7 @@ import type {
 	UploadRecord
 } from './model';
 import type { FitActivity, UploadSource } from './upload';
-import type { Day, ImportState, RemoteActivity } from './history';
+import type { BulkFitFile, Day, ImportState, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { ImportedPlanDraft, PlanEventCategory, PlanSyncDto, PlannedEventDraft } from './plan-sync';
 import type { WorkoutExportDto } from './workout-file';
@@ -89,6 +89,15 @@ export interface IntervalsGateway {
 		connection: StoredConnection,
 		activityId: string
 	): Promise<ItemResult<Uint8Array<ArrayBuffer>>>;
+	/**
+	 * The generated FIT files of several activities in one bulk request, keyed by activity
+	 * id. Activities the archive does not carry are absent from the answer; an error answer
+	 * means the caller should fetch the files one at a time instead.
+	 */
+	fitFiles(
+		connection: StoredConnection,
+		activityIds: readonly string[]
+	): Promise<ItemResult<readonly BulkFitFile[]>>;
 	/** Workouts planned on the Intervals.icu calendar between two local days, inclusive. */
 	plannedWorkouts(
 		connection: StoredConnection,
@@ -732,6 +741,8 @@ export function scriptedIntervalsGateway(
 		activities?: Result<readonly RemoteActivity[]>;
 		/** FIT bytes per activity ID; a missing one answers with an error. */
 		files?: Readonly<Record<string, ItemResult<Uint8Array<ArrayBuffer>>>>;
+		/** The answer to a bulk FIT download; default refuses, so tests use single files. */
+		fitFiles?: ItemResult<readonly BulkFitFile[]>;
 		/** The answer about planned workouts. */
 		planned?: Result<readonly PlannedWorkout[]>;
 		/** The answer about planned workouts in the NOTE category (plan manifests). */
@@ -757,6 +768,7 @@ export function scriptedIntervalsGateway(
 		activities: [Day, Day][];
 		oldestActivityDay: string[];
 		fitFile: string[];
+		fitFiles: string[][];
 		planned: [Day, Day][];
 		upsert: { athleteId: string; events: readonly PlannedEventDraft[] }[];
 		remove: { athleteId: string; eventIds: string[] }[];
@@ -771,6 +783,7 @@ export function scriptedIntervalsGateway(
 		activities: [],
 		oldestActivityDay: [],
 		fitFile: [],
+		fitFiles: [],
 		planned: [],
 		upsert: [],
 		remove: [],
@@ -820,6 +833,11 @@ export function scriptedIntervalsGateway(
 		async fitFile(_connection, id) {
 			calls.fitFile.push(id);
 			return answers.files?.[id] ?? err(`No file for ${id}.`);
+		},
+		/** The generated FIT files of several activities in one bulk request. */
+		async fitFiles(_connection, ids) {
+			calls.fitFiles.push([...ids]);
+			return answers.fitFiles ?? err('No bulk answer scripted.');
 		},
 		/** The planned workouts in a period, in one event category. */
 		async plannedWorkouts(_connection, oldest, newest, category?) {

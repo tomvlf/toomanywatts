@@ -795,7 +795,9 @@ async function fakeOAuth(
 	page: Page,
 	config: { clientId: string } | null = { clientId: '42' },
 	history: Record<string, unknown>[] = [],
-	files: Record<string, Buffer> = {}
+	files: Record<string, Buffer> = {},
+	/** A bulk FIT archive to answer download-fit-files with, or 'fail' to refuse it. */
+	bulk?: Buffer | 'fail'
 ) {
 	const sent: Request[] = [];
 	// The same-origin config route: a 404 means the deployment has no OAuth route.
@@ -848,6 +850,11 @@ async function fakeOAuth(
 			return bytes
 				? route.fulfill({ headers: cors, body: bytes, contentType: 'application/octet-stream' })
 				: route.fulfill({ status: 404, headers: cors, json: {} });
+		}
+		if (bulk && url.pathname === '/api/v1/athlete/i77/download-fit-files' && request.method() === 'POST') {
+			return bulk === 'fail'
+				? route.fulfill({ status: 500, headers: cors, json: {} })
+				: route.fulfill({ headers: cors, body: bulk, contentType: 'application/zip' });
 		}
 		// Empty lists keep the rest of the sync (plan, thresholds, wellness) answering cleanly.
 		return route.fulfill({
@@ -949,6 +956,109 @@ test('connect with OAuth starts a full history import from the oldest activity',
 	await page.goto('/activities');
 	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
+});
+
+test('bulk FIT download imports a window in one request and fetches the rest alone', async ({
+	page
+}) => {
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	// The archive carries b1 and b2 (plus an entry that matches nothing); b3 is not in it.
+	const bulk = await readFile('e2e/fixtures/intervals-bulk-fit.zip');
+	const sent = await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'b1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Bulk ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			},
+			{
+				id: 'b2',
+				start_date_local: `${daysAgo(30)}T08:00:00`,
+				type: 'Run',
+				name: 'Bulk run',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			},
+			{
+				id: 'b3',
+				start_date_local: `${daysAgo(10)}T08:00:00`,
+				type: 'Ride',
+				name: 'Bulk duplicate',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ b3: ride },
+		bulk
+	);
+	const card = await openSettings(page, 'intervals');
+	await card.getByRole('button', { name: 'Connect with Intervals.icu' }).click();
+	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	await waitStored(page, ['b1', 'b2', 'b3']);
+	// One bulk request carried the window; only the activity it lacked came one at a time.
+	const bulks = sent.filter((request) =>
+		new URL(request.url()).pathname.endsWith('/download-fit-files')
+	);
+	expect(bulks).toHaveLength(1);
+	expect(new URL(bulks[0].url()).searchParams.get('ids')).toBe('b1,b2,b3');
+	expect(
+		sent
+			.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file'))
+			.map((request) => new URL(request.url()).pathname)
+	).toEqual(['/api/v1/activity/b3/fit-file']);
+	// b1 and b2 came from the archive; b3 holds the same fixture bytes as b1, so it is
+	// already here. The imported activities reach the app under their Intervals.icu names.
+	await page.goto('/activities');
+	await expect(page.getByRole('link', { name: 'Bulk ride' }).first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Bulk run' }).first()).toBeVisible();
+});
+
+test('a failed bulk download falls back to one file at a time', async ({ page }) => {
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	const run = await readFile('src/lib/formats/__fixtures__/run.fit');
+	const sent = await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'b1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Bulk ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			},
+			{
+				id: 'b2',
+				start_date_local: `${daysAgo(30)}T08:00:00`,
+				type: 'Run',
+				name: 'Bulk run',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ b1: ride, b2: run },
+		'fail'
+	);
+	const card = await openSettings(page, 'intervals');
+	await card.getByRole('button', { name: 'Connect with Intervals.icu' }).click();
+	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	await waitStored(page, ['b1', 'b2']);
+	// The bulk request failed once; both files then came one at a time and still imported.
+	expect(
+		sent.filter((request) => new URL(request.url()).pathname.endsWith('/download-fit-files'))
+	).toHaveLength(1);
+	expect(
+		sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file'))
+	).toHaveLength(2);
+	await page.goto('/activities');
+	await expect(page.getByRole('link', { name: 'Bulk ride' }).first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Bulk run' }).first()).toBeVisible();
 });
 
 test('the initial import surpasses an exhausted daily OAuth budget (D7)', async ({ page }) => {

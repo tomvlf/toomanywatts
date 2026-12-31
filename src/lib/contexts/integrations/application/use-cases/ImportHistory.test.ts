@@ -12,7 +12,7 @@ import {
 	type ImportStateStore,
 	type ItemResult
 } from '../../domain/ports';
-import type { ImportState, RemoteActivity } from '../../domain/history';
+import type { BulkFitFile, ImportState, RemoteActivity } from '../../domain/history';
 import { addDays } from '../../domain/history';
 import { ImportHistory, type ImportProgress } from './ImportHistory';
 
@@ -35,6 +35,7 @@ function setup(
 	options: {
 		activities?: Result<readonly RemoteActivity[]>;
 		files?: Record<string, ItemResult<Uint8Array<ArrayBuffer>>>;
+		fitFiles?: ItemResult<readonly BulkFitFile[]>;
 		state?: ImportStateStore;
 		store?: ConnectionStore;
 		importer?: ActivityImporter;
@@ -43,7 +44,8 @@ function setup(
 ) {
 	const { gateway, calls } = scriptedIntervalsGateway({
 		activities: options.activities,
-		files: options.files
+		files: options.files,
+		fitFiles: options.fitFiles
 	});
 	const state = options.state ?? memoryImportState();
 	const fake = memoryActivityImporter();
@@ -125,6 +127,83 @@ describe('ImportHistory', () => {
 		]);
 		expect(calls.fitFile).toHaveLength(60);
 		expect(state.read()).toMatchObject(ok({ next: '2026-12-18', initial: false }));
+	});
+
+	it('fetches several pending files in one bulk request', async () => {
+		const { run, calls, names } = setup({
+			activities: ok([
+				ride('a', '2026-12-01'),
+				ride('b', '2026-12-02'),
+				ride('c', '2026-12-03')
+			]),
+			fitFiles: ok([
+				{ id: 'a', bytes: new Uint8Array([1]) },
+				{ id: 'b', bytes: new Uint8Array([2]) },
+				{ id: 'c', bytes: new Uint8Array([3]) }
+			])
+		});
+		const result = await run({ from: '2026-12-01' });
+		expect(result.ok).toBe(true);
+		expect(calls.fitFiles).toEqual([['a', 'b', 'c']]);
+		expect(calls.fitFile).toEqual([]);
+		expect(names).toEqual(['intervals-a.fit', 'intervals-b.fit', 'intervals-c.fit']);
+	});
+
+	it('fetches one at a time what the bulk archive did not carry', async () => {
+		const { run, calls, names } = setup({
+			activities: ok([
+				ride('a', '2026-12-01'),
+				ride('b', '2026-12-02'),
+				ride('c', '2026-12-03')
+			]),
+			files: { c: file },
+			// The archive carries a and b only, like Strava-sourced activities being left out.
+			fitFiles: ok([
+				{ id: 'a', bytes: new Uint8Array([1]) },
+				{ id: 'b', bytes: new Uint8Array([2]) }
+			])
+		});
+		const result = await run({ from: '2026-12-01' });
+		expect(result.ok).toBe(true);
+		expect(calls.fitFiles).toEqual([['a', 'b', 'c']]);
+		expect(calls.fitFile).toEqual(['c']);
+		expect(names).toEqual(['intervals-a.fit', 'intervals-b.fit', 'intervals-c.fit']);
+	});
+
+	it('falls back to one file at a time when bulk fails, and does not retry it', async () => {
+		const { run, calls, names } = setup({
+			activities: ok([
+				ride('a1', '2026-09-01'),
+				ride('a2', '2026-09-02'),
+				ride('b1', '2026-11-01'),
+				ride('b2', '2026-11-02')
+			]),
+			files: { a1: file, a2: file, b1: file, b2: file },
+			fitFiles: err('no bulk today')
+		});
+		const result = await run({ from: '2026-08-01' });
+		expect(result.ok).toBe(true);
+		// Two windows with two pending files each: one bulk attempt in the first, then the
+		// failure holds for the rest of the run and every file comes one at a time.
+		expect(calls.fitFiles).toEqual([['a1', 'a2']]);
+		expect(calls.fitFile).toEqual(['a1', 'a2', 'b1', 'b2']);
+		expect(names).toEqual([
+			'intervals-a1.fit',
+			'intervals-a2.fit',
+			'intervals-b1.fit',
+			'intervals-b2.fit'
+		]);
+	});
+
+	it('fetches a single pending file one at a time, without a bulk request', async () => {
+		const { run, calls } = setup({
+			activities: ok([ride('a', '2026-12-01')]),
+			files: { a: file },
+			fitFiles: ok([{ id: 'a', bytes: new Uint8Array([1]) }])
+		});
+		expect((await run({ from: '2026-12-01' })).ok).toBe(true);
+		expect(calls.fitFiles).toEqual([]);
+		expect(calls.fitFile).toEqual(['a']);
 	});
 
 	it('hands each activity name and kind to the local import', async () => {

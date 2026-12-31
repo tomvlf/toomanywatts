@@ -768,3 +768,97 @@ describe('initial import budget exemption (D7)', () => {
 		expect(store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
 	});
 });
+
+describe('bulk FIT download (owner decision 2026-12-31)', () => {
+	const oauth = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
+	const oauthConnection = { ...connection, credential: oauth };
+	const entries = (rows: [string, number[]][]) =>
+		ok(rows.map(([name, bytes]) => ({ name, bytes: new Uint8Array(bytes) })));
+
+	function setupBulk(
+		response: Response,
+		unzipResult: ReturnType<typeof entries> | { ok: false; error: string },
+		budget?: { store: ReturnType<typeof memorySyncBudget>; initialImport?: (athleteId: string) => boolean }
+	) {
+		const fetch = vi.fn(async (_url: string, _init: RequestInit) => response);
+		const unzip = vi.fn(async () => unzipResult);
+		const gateway = intervalsGateway(
+			{ fetch, online: () => true, sleep: noWait, unzip },
+			budget && {
+				store: budget.store,
+				now: () => Date.parse('2026-12-29T10:00:00Z'),
+				...(budget.initialImport && { initialImport: budget.initialImport })
+			}
+		);
+		return { gateway, fetch, unzip };
+	}
+
+	it('posts the ids comma-separated and returns only the matched files', async () => {
+		const { gateway, fetch, unzip } = setupBulk(
+			new Response(new Uint8Array([1, 2, 3]), { status: 200 }),
+			entries([
+				['i1_Ride.fit', [1]],
+				['i2_Run.fit', [2]],
+				['i9_Unknown.fit', [9]]
+			])
+		);
+		expect(await gateway.fitFiles(connection, ['i1', 'i2'])).toEqual(
+			ok([
+				{ id: 'i1', bytes: new Uint8Array([1]) },
+				{ id: 'i2', bytes: new Uint8Array([2]) }
+			])
+		);
+		const [url, init] = fetch.mock.calls[0];
+		const sent = new URL(url);
+		expect(sent.pathname).toBe('/api/v1/athlete/i9/download-fit-files');
+		expect(sent.searchParams.get('ids')).toBe('i1,i2');
+		expect(init.method).toBe('POST');
+		expect(unzip).toHaveBeenCalledOnce();
+	});
+
+	it('answers an empty id list without any request', async () => {
+		const { gateway, fetch } = setupBulk(new Response(new Uint8Array()), entries([]));
+		expect(await gateway.fitFiles(connection, [])).toEqual(ok([]));
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('reports a failed request and a broken archive', async () => {
+		const failed = await setupBulk(reply(500, {}), entries([])).gateway.fitFiles(connection, [
+			'i1'
+		]);
+		expect(failed.ok).toBe(false);
+		const broken = await setupBulk(new Response(new Uint8Array([1])), {
+			ok: false,
+			error: 'Invalid ZIP: end record missing'
+		}).gateway.fitFiles(connection, ['i1']);
+		expect(broken).toEqual({ ok: false, error: 'Invalid ZIP: end record missing', scope: 'server' });
+		const broke = {
+			ok: true,
+			status: 200,
+			arrayBuffer: () => Promise.reject(new TypeError('network'))
+		} as unknown as Response;
+		expect(await setupBulk(broke, entries([])).gateway.fitFiles(connection, ['i1'])).toEqual({
+			ok: false,
+			error: 'The activity file download broke off. Try again.'
+		});
+	});
+
+	it('lets the initial import surpass the budget, like the single-file download', async () => {
+		const store = memorySyncBudget({ day: '2026-12-29', remaining: 0 });
+		const { gateway, fetch } = setupBulk(
+			new Response(new Uint8Array([1])),
+			entries([['i1_Ride.fit', [1]]]),
+			{ store, initialImport: () => true }
+		);
+		expect((await gateway.fitFiles(oauthConnection, ['i1'])).ok).toBe(true);
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
+		// Without the exemption the same call is refused before any network I/O.
+		const budgeted = setupBulk(new Response(new Uint8Array([1])), entries([]), { store });
+		expect(await budgeted.gateway.fitFiles(oauthConnection, ['i1'])).toEqual({
+			ok: false,
+			error: SYNC_BUDGET_EXHAUSTED
+		});
+		expect(budgeted.fetch).not.toHaveBeenCalled();
+	});
+});

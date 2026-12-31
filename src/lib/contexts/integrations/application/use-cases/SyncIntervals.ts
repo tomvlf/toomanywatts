@@ -65,7 +65,8 @@ export type SyncOperations = Readonly<{
  * Request count per run (measured with the scripted gateway in module.test.ts): a steady-state
  * run makes 2-3 requests (the 7-day activity recheck, the incremental wellness read, and
  * occasionally the throttled planned-workouts and FTP reads); the first run after connecting
- * adds the one-time past-weights request. Heavy runs add one FIT file per imported activity,
+ * adds the one-time past-weights request. Heavy runs add one bulk FIT archive per batch of
+ * pending files (or one file at a time when the archive fails or leaves an activity out),
  * one upload per recorded activity and one bulk plan delete.
  */
 export function SyncIntervals(
