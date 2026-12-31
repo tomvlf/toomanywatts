@@ -17,7 +17,7 @@
   FIT preserves only the normalized ride/run subset, not device/developer metadata; unknown
   sport/start time remains null and prevents export rather than defaulting to cycling.
   GPX accepts one track/route with two or more points per segment and keeps gaps separate.
-  These codecs do not yet provide end-user import/export flows.
+  The end-user flows are provided by their respective contexts; codec work stays in lazy workers.
 - Calibrated workout catalog: SWF schema and ZWO→SWF converter, 303 curated domestique rides and
   10 native runs, and a build-time index (about 46 KiB gzip, lazy, chunked by category) with
   TSS at threshold, IF, zone split, difficulty and emphasis. The Library page lists and filters
@@ -83,9 +83,11 @@
 - `@vite-pwa/sveltekit` 2 exports `withPwa` and rejects TypeScript input for `injectManifest`. `buildSW` compiles `src/service-worker.ts` and injects `self.__WB_MANIFEST` into `service-worker.js`. Kit's separate worker registration is disabled. Preview uses Vite's static mode against the finalized build rather than Kit's intermediate server output.
 - CI runs the small full unit suite even for single-context PRs so cross-context coverage floors remain meaningful. The three context browser shards use HTTPS dev; PWA tests use production assets.
 
-## Deliberately not implemented
+## Remaining limitations
 
-Trainer protocols, live per-sample ride charting, planning and adaptation, editing, quota, snapshots and destructive controls remain contracts or shells. Saved-track analysis is implemented end to end: terrain climbs and segments in the worker with the climbs page (capped Canvas 2D profile, sortable paged table, Leaflet map, segment history and CSV export) and the worker-computed, locally cached heat-cell map on `/heatmap`. Outdoor tracking is implemented end to end: permission-gated ~1 Hz watch, worker-side cleaning with auto-pause, batched writes, GPX/ZIP route import, saved track pages and the lazy Leaflet map on the offline grid or opt-in OpenStreetMap tiles. Tracks and routes stay local and never enter the service-worker precache. There is no training upload, provider endpoint, usable API-key field, model call or chat persistence. Chat streams only in tests; its production gateway fails closed. Knowledge notes and attachment contracts are not yet connected to a provider. All sensor and advice paths need real-device testing before use.
+The current known items are route navigation in the cockpit and manual low-power phone profiling.
+Sensor and advice paths still need real-device testing. See `TODO.md` for the verified open and
+partial tasks; the feature descriptions above describe the current implementation.
 
 ## Next tasks
 

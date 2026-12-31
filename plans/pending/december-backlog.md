@@ -1,8 +1,9 @@
 # December backlog: licence debt, devices, Plan section, climbs, cockpit, Intervals.icu, heatmap
 
-Ticket: `TODO.md` (Q7). Requested 2026-12-16 as 17 items. Status: **approved 2026-12-16 (first
-gate answered, see the decision log). Executing.** Q4, Q6 and Q14 are parked by the owner; their
-steps wait.
+Ticket: `TODO.md` (Q7). Requested 2026-12-16 as 17 items. Status: **mostly complete; see
+`TODO.md` for the verified open and parked items.** The original approval and decision log are
+retained below for context. The findings and phases are the original research record, not current
+execution instructions.
 
 Researched 2026-12-16 on `main` @ `a2bbc5f`, with v1 (`tomvlf/too-many-watts` @ HEAD, AGPL-3.0) and
 OpenAthlete (`openathleteorg/openathlete`, AGPL-3.0) read as references only. Both are copyleft, so
@@ -158,4 +159,4 @@ Q14 answered 2026-12-16: orange lines on the normal map, stronger where more rid
 
 ## Progress
 
-See `TODO.md`.
+Current open and parked items are listed in `TODO.md`; completed steps remain in git history.
