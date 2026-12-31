@@ -8,7 +8,7 @@ Back does.
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { bus, selectedSport } from '$lib/composition';
+	import { bus, selectedSport, startIntervalsSync } from '$lib/composition';
 	import { getSport, sportName } from '$lib/shared-kernel/sports';
 	import { colorScheme, isNative, language, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
@@ -71,6 +71,10 @@ Back does.
 	 * only when the athlete tries to use them.
 	 */
 	onMount(() => {
+		// A saved Intervals.icu key consents to background sync (AGENTS.md rule 3): start the
+		// triggers on every page at app start, so an unfinished history import resumes by
+		// itself instead of waiting for a page that composes the whole application.
+		startIntervalsSync();
 		const stop = bus.on('pwa:error', (message) => (error = message));
 		const stopFailures = bus.on('BackgroundTaskFailed', ({ message }) => {
 			failures = addBackgroundFailure(failures, message);

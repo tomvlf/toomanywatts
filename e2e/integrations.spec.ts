@@ -394,6 +394,7 @@ test('nothing is asked of Intervals.icu while a ride runs in another tab', async
 test('the calendar shows Intervals.icu workouts read-only, synced after connecting', async ({
 	page
 }) => {
+	test.setTimeout(120000);
 	const sent = await fakeIntervals(page);
 	await connect(page);
 	await synced(sent);
@@ -444,10 +445,11 @@ test('the calendar shows Intervals.icu workouts read-only, synced after connecti
 	await expect(page.locator('main section[aria-label]')).toContainText('Sweet spot 3x12');
 	expect(sent).toHaveLength(fetched);
 
-	// A failed refresh shows its error, never a silent success.
+	// A failed refresh shows its error, never a silent success. The gateway first retries the
+	// drop through its backoff (owner decision D8), so the error takes ~43 s to appear.
 	await page.route('https://intervals.icu/**', (route) => route.abort());
 	await refresh.click();
-	await expect(bar.locator('p[role="alert"]')).not.toHaveCount(0);
+	await expect(bar.locator('p[role="alert"]')).not.toHaveCount(0, { timeout: 60000 });
 });
 
 test('FTP and weight arrive as dated thresholds with the first sync, then read as unchanged', async ({
@@ -1089,6 +1091,135 @@ test('a legacy import state resumes at full speed without reconnecting (D7)', as
 	await page.reload();
 	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
+});
+
+test('the import resumes by itself when the app opens during a catch-up (D8)', async ({
+	page
+}) => {
+	test.setTimeout(90000);
+	// A previous session was closed mid-import: the saved state is still catching up and the
+	// last run started a minute ago but never finished. Opening any page must resume the
+	// import at once, without the athlete pressing anything (owner decision D8).
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	const sent = await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'h1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Old ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ h1: ride }
+	);
+	await page.addInitScript(
+		({ from }) => {
+			try {
+				localStorage.setItem(
+					'tmw.intervals.connection',
+					JSON.stringify({
+						athleteId: 'i77',
+						athleteName: 'Test Rider',
+						connectedAt: Date.now() - 3_600_000,
+						keyHint: 'oauth',
+						credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+					})
+				);
+				localStorage.setItem(
+					'tmw.intervals.import',
+					JSON.stringify({ athleteId: 'i77', from, next: from, seen: [], initial: true })
+				);
+				// The interrupted run: started a minute ago, never finished, no error kept.
+				localStorage.setItem(
+					'tmw.intervals.sync',
+					JSON.stringify({
+						athleteId: 'i77',
+						lastRunAt: Date.now() - 60_000,
+						lastOkAt: null,
+						lastError: null,
+						refused: false
+					})
+				);
+			} catch {
+				// About:blank has no storage; the app origin does.
+			}
+		},
+		{ from: daysAgo(60) }
+	);
+	// The home page, not Settings: the shell starts the sync triggers on every page.
+	await page.goto('/');
+	// Without D8 the due gate would wait an hour after the interrupted run; with it the
+	// catch-up resumes at once and fetches the activity file.
+	await expect
+		.poll(
+			() =>
+				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length,
+			{ timeout: 45000 }
+		)
+		.toBe(1);
+	await waitStored(page, ['h1']);
+});
+
+test('a brief connection drop does not stop the import (D8)', async ({ page }) => {
+	test.setTimeout(90000);
+	// One file request fails as if the connection dropped for a moment; the gateway waits and
+	// retries (owner decision D8), so the run continues instead of stopping.
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'h1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Old ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ h1: ride }
+	);
+	// The first file request drops; later ones fall through to the fake above.
+	let dropped = false;
+	await page.route('https://intervals.icu/api/v1/activity/*/fit-file', async (route) => {
+		if (!dropped) {
+			dropped = true;
+			return route.abort();
+		}
+		return route.fallback();
+	});
+	await page.addInitScript(
+		({ from }) => {
+			try {
+				localStorage.setItem(
+					'tmw.intervals.connection',
+					JSON.stringify({
+						athleteId: 'i77',
+						athleteName: 'Test Rider',
+						connectedAt: Date.now() - 3_600_000,
+						keyHint: 'oauth',
+						credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+					})
+				);
+				localStorage.setItem(
+					'tmw.intervals.import',
+					JSON.stringify({ athleteId: 'i77', from, next: from, seen: [], initial: true })
+				);
+			} catch {
+				// About:blank has no storage; the app origin does.
+			}
+		},
+		{ from: daysAgo(60) }
+	);
+	await page.goto('/');
+	// The dropped request is retried after the first backoff wait and the activity lands.
+	await waitStored(page, ['h1']);
+	expect(dropped).toBe(true);
 });
 
 test('without the OAuth route the button stays hidden and the API key still works', async ({

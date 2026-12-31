@@ -31,6 +31,13 @@ import { inflate } from '../acl/fit-bytes';
 
 /** A reply slower than this counts as unreachable rather than leaving the page waiting. */
 export const REQUEST_TIMEOUT_MS = 60_000;
+/**
+ * How long a request waits before retrying a transient network failure (owner decision D8):
+ * a brief connection drop must not kill a long history import. After these waits the failure
+ * is reported honestly, as before. Server answers (HTTP statuses) and timeouts are not
+ * retried: a timeout already waited a full minute, and an answer is the server's own word.
+ */
+export const RETRY_WAITS_MS: readonly number[] = [3_000, 10_000, 30_000];
 
 /** Only what the import reads, so a month of activities stays a small reply. */
 export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
@@ -43,10 +50,13 @@ const OLDEST_PROBE_DAY = '1970-01-01';
 
 /** Sends a request and waits for the answer. */
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+/** Waits between attempts; the real timer in the browser, a recorded fake in tests. */
+type Sleep = (ms: number) => Promise<void>;
 /** The network calls the gateway makes, replaceable in tests. */
 export type HttpDeps = Readonly<{
 	fetch: Fetch;
 	online: () => boolean;
+	sleep: Sleep;
 	/** The OAuth daily budget; present only when the gateway enforces it. */
 	budget?: SyncBudgetContext;
 }>;
@@ -66,7 +76,8 @@ export type SyncBudgetContext = Readonly<{
 /** The real browser. Tests use a stand-in. */
 const browser: HttpDeps = {
 	fetch: (url, init) => globalThis.fetch(url, init),
-	online: () => globalThis.navigator?.onLine !== false
+	online: () => globalThis.navigator?.onLine !== false,
+	sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 };
 
 /** Basic auth for a pasted personal API key, Bearer for an OAuth access token. */
@@ -108,6 +119,9 @@ function headerRecord(init: HeadersInit | undefined): Record<string, string> {
  * cache are off. `opts.exempt` keeps the request out of the daily budget entirely (the
  * initial history import, owner decision D7): it is neither counted nor refused by the
  * local budget, and still answers to the server's own limits.
+ * A transient network failure — the browser offline, or no answer at all — is retried after
+ * the RETRY_WAITS_MS backoff (owner decision D8), so a brief drop does not stop a run; when
+ * the waits are spent the same honest error returns as without the retry.
  */
 export async function request(
 	deps: HttpDeps,
@@ -118,47 +132,59 @@ export async function request(
 ): Promise<ItemResult<Response>> {
 	// The base carries a path, so nothing appended to it can change the host.
 	const url = `${INTERVALS_API}${path}`;
-	if (!deps.online()) return err('Intervals.icu is unavailable offline.');
 	// OAuth connections spend from the daily request budget (owner decision D6): the request
 	// is counted when it is sent, and the response's X-RateLimit-Remaining header can only
 	// lower the local count. API keys keep their own per-key limits and are not budgeted.
 	// A storage failure fails open: sync keeps working and the next successful write resumes.
 	const budget = credential.kind === 'oauth' && opts.exempt !== true ? deps.budget : undefined;
-	let spent: SyncBudget | null = null;
-	if (budget) {
-		const stored = budget.store.read();
-		const current = budgetFor(stored.ok ? stored.value : null, localDay(budget.now()));
-		if (!budgetAllows(current)) return err(SYNC_BUDGET_EXHAUSTED);
-		spent = spendRequest(current);
-		budget.store.write(spent);
+	for (let attempt = 0; ; attempt++) {
+		if (!deps.online()) {
+			const wait = RETRY_WAITS_MS[attempt];
+			if (wait === undefined) return err('Intervals.icu is unavailable offline.');
+			await deps.sleep(wait);
+			continue;
+		}
+		let spent: SyncBudget | null = null;
+		if (budget) {
+			const stored = budget.store.read();
+			const current = budgetFor(stored.ok ? stored.value : null, localDay(budget.now()));
+			if (!budgetAllows(current)) return err(SYNC_BUDGET_EXHAUSTED);
+			spent = spendRequest(current);
+			budget.store.write(spent);
+		}
+		let response: Response;
+		try {
+			response = await deps.fetch(url, {
+				...init,
+				headers: {
+					Accept: 'application/json',
+					...headerRecord(init.headers),
+					Authorization: authorization(credential)
+				},
+				credentials: 'omit',
+				redirect: 'error',
+				cache: 'no-store',
+				referrerPolicy: 'no-referrer',
+				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+			});
+		} catch (cause) {
+			// A timeout already waited a full minute; it is not retried (owner decision D8).
+			if (cause instanceof DOMException && cause.name === 'TimeoutError')
+				return err('Intervals.icu did not answer in time. Try again later.');
+			const wait = RETRY_WAITS_MS[attempt];
+			if (wait === undefined)
+				return err('Cannot reach Intervals.icu. Check the connection and try again.');
+			await deps.sleep(wait);
+			continue;
+		}
+		if (budget && spent) {
+			budget.store.write(
+				applyServerRemaining(spent, response.headers.get('X-RateLimit-Remaining'))
+			);
+		}
+		if (!response.ok) return { ok: false, error: failure(response), ...scopeOf(response.status) };
+		return { ok: true, value: response };
 	}
-	let response: Response;
-	try {
-		response = await deps.fetch(url, {
-			...init,
-			headers: {
-				Accept: 'application/json',
-				...headerRecord(init.headers),
-				Authorization: authorization(credential)
-			},
-			credentials: 'omit',
-			redirect: 'error',
-			cache: 'no-store',
-			referrerPolicy: 'no-referrer',
-			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-		});
-	} catch (cause) {
-		if (cause instanceof DOMException && cause.name === 'TimeoutError')
-			return err('Intervals.icu did not answer in time. Try again later.');
-		return err('Cannot reach Intervals.icu. Check the connection and try again.');
-	}
-	if (budget && spent) {
-		budget.store.write(
-			applyServerRemaining(spent, response.headers.get('X-RateLimit-Remaining'))
-		);
-	}
-	if (!response.ok) return { ok: false, error: failure(response), ...scopeOf(response.status) };
-	return { ok: true, value: response };
 }
 
 /** Read a JSON reply; a body that is not JSON is reported, not treated as empty. */
