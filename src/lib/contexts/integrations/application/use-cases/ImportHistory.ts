@@ -114,7 +114,9 @@ export const ImportHistory = (deps: {
 			athleteId: connection.athleteId,
 			from: previous && previous.from < input.from ? previous.from : input.from,
 			next: start,
-			seen: previous?.seen ?? []
+			seen: previous?.seen ?? [],
+			// The initial catch-up keeps its budget exemption across runs (owner decision D7).
+			...(previous?.initial === true && { initial: true })
 		};
 		const seen = new Set(state.seen);
 		const totals = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
@@ -208,7 +210,13 @@ export const ImportHistory = (deps: {
 					if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
 					report();
 				}
-				state = { ...state, next: addDays(window.newest, 1) };
+				// Reaching today ends the initial catch-up: from the next run on, every request
+				// spends from the daily budget again (owner decision D7).
+				state = {
+					...state,
+					next: addDays(window.newest, 1),
+					...(window.newest === today && state.initial === true ? { initial: false } : {})
+				};
 				const kept = save();
 				if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
 				through = window.newest;

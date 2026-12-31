@@ -32,7 +32,6 @@ export const en = {
 	import_needs_empty: 'Import needs an empty plan: reset it in Coach first.',
 	disconnect: 'Disconnect',
 	connect_with_intervals: 'Connect with Intervals.icu',
-	or_paste_key: 'or paste an API key:',
 	api_key_label: 'API key',
 	checking: 'Checking…',
 	connect: 'Connect',

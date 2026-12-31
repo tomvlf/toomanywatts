@@ -4,6 +4,7 @@
  */
 
 import type { IntegrationsApp } from '../contexts/integrations/module';
+import { initialImportMaySurpass } from '../contexts/integrations/domain/sync-budget';
 import {
 	bus,
 	clock,
@@ -63,7 +64,13 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			return mod.integrations({
 				gateway: http.intervalsGateway(undefined, {
 					store: local.localSyncBudget(),
-					now: () => clock.now()
+					now: () => clock.now(),
+					// The initial full history import may surpass the daily budget (owner
+					// decision D7): exempt while the seeded catch-up has not reached today.
+					initialImport: (athleteId) => {
+						const read = local.localImportState().read();
+						return read.ok && initialImportMaySurpass(read.value, athleteId);
+					}
 				}),
 				store: local.localConnectionStore(),
 				ledger: local.localUploadLedger(),

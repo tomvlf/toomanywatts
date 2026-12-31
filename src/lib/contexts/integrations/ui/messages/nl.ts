@@ -31,7 +31,6 @@ export const nl: Messages = {
 	import_needs_empty: 'Importeren vereist een leeg plan: zet het eerst terug in Coach.',
 	disconnect: 'Verbinding verbreken',
 	connect_with_intervals: 'Verbinden met Intervals.icu',
-	or_paste_key: 'of plak een API-sleutel:',
 	api_key_label: 'API-sleutel',
 	checking: 'Controleren…',
 	connect: 'Verbinden',

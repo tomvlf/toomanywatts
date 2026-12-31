@@ -147,6 +147,18 @@ describe('localImportState', () => {
 		const state = { athleteId: 'i1', from: '2026-01-01', next: '2026-02-01', seen: ['a'] };
 		store.write(state);
 		expect(store.read()).toEqual(ok(state));
+		// The initial catch-up flag round-trips both ways; a non-boolean is dropped.
+		for (const initial of [true, false]) {
+			const flagged = { ...state, initial };
+			expect(
+				localImportState(() => memoryStorage({ [IMPORT_KEY]: JSON.stringify(flagged) })).read()
+			).toEqual(ok(flagged));
+		}
+		expect(
+			localImportState(() =>
+				memoryStorage({ [IMPORT_KEY]: JSON.stringify({ ...state, initial: 'yes' }) })
+			).read()
+		).toEqual(ok(state));
 		const mixed = JSON.stringify({ ...state, seen: ['a', 3, ''] });
 		expect(localImportState(() => memoryStorage({ [IMPORT_KEY]: mixed })).read()).toEqual(
 			ok({ ...state, seen: ['a'] })

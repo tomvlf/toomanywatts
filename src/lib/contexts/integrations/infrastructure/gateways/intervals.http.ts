@@ -52,7 +52,16 @@ export type HttpDeps = Readonly<{
 }>;
 
 /** Where the OAuth daily request budget lives and how to read the current moment. */
-export type SyncBudgetContext = Readonly<{ store: SyncBudgetStore; now: () => number }>;
+export type SyncBudgetContext = Readonly<{
+	store: SyncBudgetStore;
+	now: () => number;
+	/**
+	 * True while this athlete's initial full history import is still catching up, so its
+	 * activity list and file requests may surpass the daily budget (owner decision D7).
+	 * Composition answers it from the saved import state.
+	 */
+	initialImport?: (athleteId: string) => boolean;
+}>;
 
 /** The real browser. Tests use a stand-in. */
 const browser: HttpDeps = {
@@ -96,13 +105,16 @@ function headerRecord(init: HeadersInit | undefined): Record<string, string> {
 /**
  * Send one request to Intervals.icu. Only this origin is ever contacted; the credential
  * travels in the Authorization header, never in a URL; cookies, redirects and the HTTP
- * cache are off.
+ * cache are off. `opts.exempt` keeps the request out of the daily budget entirely (the
+ * initial history import, owner decision D7): it is neither counted nor refused by the
+ * local budget, and still answers to the server's own limits.
  */
 export async function request(
 	deps: HttpDeps,
 	credential: StoredCredential,
 	path: string,
-	init: RequestInit = {}
+	init: RequestInit = {},
+	opts: { exempt?: boolean } = {}
 ): Promise<ItemResult<Response>> {
 	// The base carries a path, so nothing appended to it can change the host.
 	const url = `${INTERVALS_API}${path}`;
@@ -111,7 +123,7 @@ export async function request(
 	// is counted when it is sent, and the response's X-RateLimit-Remaining header can only
 	// lower the local count. API keys keep their own per-key limits and are not budgeted.
 	// A storage failure fails open: sync keeps working and the next successful write resumes.
-	const budget = credential.kind === 'oauth' ? deps.budget : undefined;
+	const budget = credential.kind === 'oauth' && opts.exempt !== true ? deps.budget : undefined;
 	let spent: SyncBudget | null = null;
 	if (budget) {
 		const stored = budget.store.read();
@@ -167,6 +179,9 @@ export function intervalsGateway(
 	budget?: SyncBudgetContext
 ): IntervalsGateway {
 	const http: HttpDeps = budget ? { ...deps, budget } : deps;
+	/** True when this connection's initial history import may surpass the daily budget (D7). */
+	const initialImportExempt = (connection: StoredConnection): boolean =>
+		http.budget?.initialImport?.(connection.athleteId) === true;
 	/** GET one JSON resource under the connected athlete and parse it. */
 	async function readJson<T>(
 		connection: StoredConnection,
@@ -229,7 +244,9 @@ export function intervalsGateway(
 			const response = await request(
 				http,
 				connection.credential,
-				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`
+				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`,
+				{},
+				{ exempt: initialImportExempt(connection) }
 			);
 			if (!response.ok) return response;
 			const body = await json(response.value);
@@ -237,7 +254,8 @@ export function intervalsGateway(
 		},
 		/**
 		 * Asks for every activity's start day in one wide request (newest defaults to now per
-		 * the API), so a full history import can start at the athlete's true first day.
+		 * the API), so a full history import can start at the athlete's true first day. The
+		 * probe sets up the initial import, so it may surpass the daily budget too (D7).
 		 */
 		async oldestActivityDay(connection) {
 			const query = new URLSearchParams({
@@ -247,7 +265,9 @@ export function intervalsGateway(
 			const response = await request(
 				http,
 				connection.credential,
-				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`
+				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`,
+				{},
+				{ exempt: true }
 			);
 			if (!response.ok) return response;
 			const body = await json(response.value);
@@ -334,7 +354,9 @@ export function intervalsGateway(
 			const response = await request(
 				http,
 				connection.credential,
-				`/activity/${encodeURIComponent(activityId)}/fit-file`
+				`/activity/${encodeURIComponent(activityId)}/fit-file`,
+				{},
+				{ exempt: initialImportExempt(connection) }
 			);
 			if (!response.ok) return response;
 			let bytes;

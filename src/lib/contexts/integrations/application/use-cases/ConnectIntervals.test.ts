@@ -235,7 +235,7 @@ describe('CompleteOAuthConnect', () => {
 		expect(result.ok).toBe(true);
 		expect(calls.oldestActivityDay).toEqual(['i1']);
 		expect(state.read()).toEqual(
-			ok({ athleteId: 'i1', from: '2024-03-05', next: '2024-03-05', seen: [] })
+			ok({ athleteId: 'i1', from: '2024-03-05', next: '2024-03-05', seen: [], initial: true })
 		);
 	});
 
@@ -248,7 +248,8 @@ describe('CompleteOAuthConnect', () => {
 				athleteId: 'i1',
 				from: FULL_HISTORY_FALLBACK_DAY,
 				next: FULL_HISTORY_FALLBACK_DAY,
-				seen: []
+				seen: [],
+				initial: true
 			})
 		);
 		const stored = store.read();

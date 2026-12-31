@@ -764,6 +764,29 @@ test('imports a plan from the calendar onto a fresh instance, then refuses a sec
 	).toHaveLength(0);
 });
 
+/**
+ * Waits until the import state lists these Intervals.icu activities as seen. The state is
+ * saved only after each file's store transaction committed, so once they are all seen the
+ * activities page cannot race the import and miss one.
+ */
+async function waitStored(page: Page, ids: string[]) {
+	await expect
+		.poll(
+			async () => {
+				const raw = await page.evaluate(() => localStorage.getItem('tmw.intervals.import'));
+				if (!raw) return [] as string[];
+				try {
+					const seen = (JSON.parse(raw) as { seen?: string[] }).seen ?? [];
+					return ids.filter((id) => seen.includes(id));
+				} catch {
+					return [] as string[];
+				}
+			},
+			{ timeout: 15000 }
+		)
+		.toEqual(ids);
+}
+
 /** A stand-in for the optional same-origin OAuth routes and the intervals.icu side of the flow. */
 async function fakeOAuth(
 	page: Page,
@@ -839,6 +862,8 @@ test('connect with OAuth: no key pasted, the code leaves the URL, the token goes
 	const card = await openSettings(page, 'intervals');
 	const button = card.getByRole('button', { name: 'Connect with Intervals.icu' });
 	await expect(button).toBeVisible();
+	// OAuth is possible here, so the pasted-key option stays hidden (owner decision 2026-12-31).
+	await expect(card.getByLabel('API key')).toHaveCount(0);
 	await button.click();
 	// The flow returns to the callback route and finishes there.
 	await expect(page.getByRole('heading', { name: 'Intervals.icu sign-in' })).toBeVisible();
@@ -915,7 +940,73 @@ test('connect with OAuth starts a full history import from the oldest activity',
 				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
 		)
 		.toBe(2);
+	// Both files are stored before the page reads them, so the list cannot race the import.
+	await waitStored(page, ['h1', 'h2']);
 	// The imported activities reach the app under their Intervals.icu names.
+	await page.goto('/activities');
+	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
+});
+
+test('the initial import surpasses an exhausted daily OAuth budget (D7)', async ({ page }) => {
+	// Two sports, so the shared fixture dates cannot collide as duplicates.
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	const run = await readFile('src/lib/formats/__fixtures__/run.fit');
+	const sent = await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'h1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Old ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			},
+			{
+				id: 'h2',
+				start_date_local: `${daysAgo(30)}T08:00:00`,
+				type: 'Run',
+				name: 'Old run',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ h1: ride, h2: run }
+	);
+	const card = await openSettings(page, 'intervals');
+	// One request of the daily budget is left; the connect's athlete proof spends it.
+	await page.evaluate((today) => {
+		localStorage.setItem('tmw.intervals.syncBudget', JSON.stringify({ day: today, remaining: 1 }));
+	}, localToday());
+	await card.getByRole('button', { name: 'Connect with Intervals.icu' }).click();
+	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
+	// With the budget at zero, the probe and the import still run (D7)…
+	const lists = () =>
+		sent
+			.filter(
+				(request) =>
+					request.method() === 'GET' &&
+					new URL(request.url()).pathname === '/api/v1/athlete/i77/activities'
+			)
+			.map((request) => new URL(request.url()).searchParams.get('oldest'));
+	await expect.poll(lists).toContain('1970-01-01');
+	await expect.poll(lists).toContain(daysAgo(60));
+	await expect
+		.poll(
+			() =>
+				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
+		)
+		.toBe(2);
+	// …and only the athlete proof spent from the budget.
+	const budget = await page.evaluate(() =>
+		JSON.parse(localStorage.getItem('tmw.intervals.syncBudget') ?? '{}')
+	);
+	expect(budget).toEqual({ day: localToday(), remaining: 0 });
+	// Both files are stored before the page reads them, so the list cannot race the import.
+	await waitStored(page, ['h1', 'h2']);
+	// Both activities were stored.
 	await page.goto('/activities');
 	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();

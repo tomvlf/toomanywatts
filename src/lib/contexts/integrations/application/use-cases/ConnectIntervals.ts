@@ -185,7 +185,9 @@ export const CompleteOAuthConnect =
 		// finds that day; when the probe fails, the fallback day still covers the whole
 		// history — windows before the first activity cost one list request each, and the
 		// import saves its progress and resumes within the daily request budget. An athlete
-		// without activities needs no seeding.
+		// without activities needs no seeding. The seed marks the import as the initial
+		// catch-up, whose requests may surpass the daily budget (owner decision D7) until a
+		// run reaches today.
 		const oldest = await deps.gateway.oldestActivityDay(connection);
 		const from = oldest.ok ? oldest.value : FULL_HISTORY_FALLBACK_DAY;
 		if (from) {
@@ -193,7 +195,8 @@ export const CompleteOAuthConnect =
 				athleteId: connection.athleteId,
 				from,
 				next: from,
-				seen: []
+				seen: [],
+				initial: true
 			});
 			if (!seeded.ok) return seeded;
 		}
