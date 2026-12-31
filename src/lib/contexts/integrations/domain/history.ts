@@ -134,6 +134,13 @@ export type ImportState = Readonly<{
 	seen: readonly string[];
 	/** The activity the last run stopped at with a server error; a second time it is passed over. */
 	stuck?: string;
+	/**
+	 * True while the first import after an OAuth connect is still catching up on the whole
+	 * history; its requests may surpass the daily request budget (owner decision D7). Seeded
+	 * at connect, carried across runs, cleared once a run reaches today. Absent when the
+	 * import never was an initial catch-up (API-key connects, manual imports).
+	 */
+	initial?: boolean;
 }>;
 
 /**

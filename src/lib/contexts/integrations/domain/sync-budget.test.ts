@@ -5,6 +5,7 @@ import {
 	budgetAllows,
 	budgetFor,
 	DAILY_OAUTH_REQUEST_BUDGET,
+	initialImportMaySurpass,
 	initialSyncBudget,
 	spendRequest
 } from './sync-budget';
@@ -46,4 +47,27 @@ it('lets the server header only lower the local remaining', () => {
 	expect(applyServerRemaining(budget, 'not-a-number')).toEqual(budget);
 	expect(applyServerRemaining(budget, '-3')).toEqual(budget);
 	expect(applyServerRemaining(budget, '7.9').remaining).toBe(7);
+});
+
+it('lets only the initial catch-up import surpass the daily budget (D7)', () => {
+	const seeded = {
+		athleteId: 'i1',
+		from: '2024-03-05',
+		next: '2024-03-05',
+		seen: [],
+		initial: true
+	};
+	expect(initialImportMaySurpass(seeded, 'i1')).toBe(true);
+	// Another athlete's catch-up exempts nothing here.
+	expect(initialImportMaySurpass(seeded, 'i2')).toBe(false);
+	// A catch-up that reached today is over.
+	expect(initialImportMaySurpass({ ...seeded, initial: false }, 'i1')).toBe(false);
+	// An import that never was an initial catch-up (API key, manual) stays budgeted.
+	expect(
+		initialImportMaySurpass(
+			{ athleteId: 'i1', from: '2026-12-01', next: '2026-12-01', seen: [] },
+			'i1'
+		)
+	).toBe(false);
+	expect(initialImportMaySurpass(null, 'i1')).toBe(false);
 });

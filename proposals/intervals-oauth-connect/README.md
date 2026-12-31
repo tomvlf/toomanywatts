@@ -277,6 +277,14 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   when the budget is exhausted. Chosen over (a) asking support@intervals.icu for a higher
   app limit and (b) reducing the cadence, which would delay activity uploads and plan
   pushes. Documented defaults apply until the owner shares the Manage App page limits.
+- **D7 — DECIDED 2026-12-31: the initial import may surpass the daily budget.** The D6
+  budget throttled the full history import after an OAuth connect to ~80 requests a day,
+  so a multi-year history crawled for weeks (API-key imports never had this problem — keys
+  are not budgeted). Owner decision: the initial catch-up import (activity lists, FIT
+  files, and the connect probe that seeds it) is exempt from the local budget until a run
+  reaches today (`ImportState.initial`, cleared on completion); every other request stays
+  budgeted, and the server's own limits (429, `Retry-After`) still apply to exempt
+  requests and are reported honestly.
 
 ## 9. What this proposal deliberately does NOT do
 

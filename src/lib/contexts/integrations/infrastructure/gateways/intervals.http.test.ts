@@ -467,3 +467,77 @@ describe('OAuth daily request budget (phase 2b)', () => {
 		expect(keyed.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
 	});
 });
+
+describe('initial import budget exemption (D7)', () => {
+	const oauth = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
+	const oauthConnection = { ...connection, credential: oauth };
+	const now = Date.parse('2026-12-29T10:00:00Z');
+	function setupExempt(
+		remaining: number,
+		response: Response,
+		initialImport?: (athleteId: string) => boolean
+	) {
+		const store = memorySyncBudget({ day: '2026-12-29', remaining });
+		const fetch = vi.fn(async () => response);
+		const gateway = intervalsGateway(
+			{ fetch, online: () => true },
+			{ store, now: () => now, ...(initialImport && { initialImport }) }
+		);
+		return { gateway, fetch, store };
+	}
+
+	it('lets the initial import list activities and fetch files past an exhausted budget', async () => {
+		const asked: string[] = [];
+		const listed = setupExempt(0, reply(200, []), (athleteId) => {
+			asked.push(athleteId);
+			return true;
+		});
+		expect(
+			(await listed.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).ok
+		).toBe(true);
+		expect(listed.fetch).toHaveBeenCalledOnce();
+		// The predicate was asked about this connection's athlete, and nothing was spent.
+		expect(asked).toEqual(['i9']);
+		expect(listed.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
+		const file = setupExempt(0, new Response(new Uint8Array([14, 16])), () => true);
+		expect((await file.gateway.fitFile(oauthConnection, 'a')).ok).toBe(true);
+		expect(file.fetch).toHaveBeenCalledOnce();
+		expect(file.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
+	});
+
+	it('keeps every other request budgeted while the initial import is exempt', async () => {
+		const { gateway, fetch, store } = setupExempt(
+			0,
+			reply(200, { id: 'i9', name: 'Ann' }),
+			() => true
+		);
+		expect(await gateway.athlete(oauth)).toEqual({ ok: false, error: SYNC_BUDGET_EXHAUSTED });
+		expect(fetch).not.toHaveBeenCalled();
+		expect(store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
+	});
+
+	it('budgets the import path again when the catch-up is over or never started', async () => {
+		const over = setupExempt(0, reply(200, []), () => false);
+		expect(await over.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).toEqual({
+			ok: false,
+			error: SYNC_BUDGET_EXHAUSTED
+		});
+		expect(over.fetch).not.toHaveBeenCalled();
+		// No predicate at all: the list spends from the budget like any other request.
+		const plain = setupExempt(5, reply(200, []));
+		expect(
+			(await plain.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).ok
+		).toBe(true);
+		expect(plain.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 4 }));
+	});
+
+	it('lets the connect probe surpass the budget too', async () => {
+		const { gateway, fetch, store } = setupExempt(
+			0,
+			reply(200, [{ start_date_local: '2024-03-05T08:00:00' }])
+		);
+		expect(await gateway.oldestActivityDay(oauthConnection)).toEqual(ok('2024-03-05'));
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
+	});
+});

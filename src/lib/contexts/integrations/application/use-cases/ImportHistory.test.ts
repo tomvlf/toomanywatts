@@ -382,4 +382,56 @@ describe('ImportHistory', () => {
 		// Once the run ends, a new run is accepted again.
 		expect((await run({ from: '2026-12-01' })).ok).toBe(true);
 	});
+
+	it('keeps the initial catch-up flag until a run reaches today, then clears it (D7)', async () => {
+		const state = memoryImportState({
+			athleteId: 'i1',
+			from: '2026-11-01',
+			next: '2026-11-01',
+			seen: [],
+			initial: true
+		});
+		const activities = ok([ride('a', '2026-11-20'), ride('b', '2026-12-10')]);
+		// A ride starts after the first file, stopping the run before today.
+		let riding = false;
+		const importer: ActivityImporter = {
+			importFile: async () => {
+				riding = true;
+				return ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] });
+			},
+			finish: async () => {}
+		};
+		const first = setup({
+			state,
+			activities,
+			files: { a: file, b: file },
+			importer,
+			riding: () => riding
+		});
+		const stopped = await first.run({ from: '2026-11-01' });
+		expect(stopped.ok && stopped.value.stopped?.why).toBe('ride');
+		// The first window finished, but today was not reached: the flag survives the stop.
+		expect(state.read()).toEqual(
+			ok({
+				athleteId: 'i1',
+				from: '2026-11-01',
+				next: '2026-12-02',
+				seen: ['a'],
+				initial: true
+			})
+		);
+		// The next run resumes, reaches today and clears the flag, so later runs are budgeted.
+		const second = setup({ state, activities, files: { a: file, b: file } });
+		const done = await second.run({ from: '2026-11-01' });
+		expect(done.ok && done.value.complete).toBe(true);
+		expect(state.read()).toEqual(
+			ok({
+				athleteId: 'i1',
+				from: '2026-11-01',
+				next: '2026-12-18',
+				seen: ['a', 'b'],
+				initial: false
+			})
+		);
+	});
 });
