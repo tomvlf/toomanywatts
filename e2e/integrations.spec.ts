@@ -1012,6 +1012,85 @@ test('the initial import surpasses an exhausted daily OAuth budget (D7)', async 
 	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
 });
 
+test('a legacy import state resumes at full speed without reconnecting (D7)', async ({
+	page
+}) => {
+	test.setTimeout(90000);
+	// The athlete connected before D7: the saved import state has no initial field and the
+	// daily budget is spent, yet the catch-up must resume at full speed.
+	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	const run = await readFile('src/lib/formats/__fixtures__/run.fit');
+	const sent = await fakeOAuth(
+		page,
+		{ clientId: '42' },
+		[
+			{
+				id: 'h1',
+				start_date_local: `${daysAgo(60)}T08:00:00`,
+				type: 'Ride',
+				name: 'Old ride',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			},
+			{
+				id: 'h2',
+				start_date_local: `${daysAgo(30)}T08:00:00`,
+				type: 'Run',
+				name: 'Old run',
+				source: 'UPLOAD',
+				file_type: 'fit'
+			}
+		],
+		{ h1: ride, h2: run }
+	);
+	await page.addInitScript(
+		({ today, from }) => {
+			try {
+				localStorage.setItem(
+					'tmw.intervals.connection',
+					JSON.stringify({
+						athleteId: 'i77',
+						athleteName: 'Test Rider',
+						connectedAt: Date.now(),
+						keyHint: 'oauth',
+						credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+					})
+				);
+				localStorage.setItem(
+					'tmw.intervals.import',
+					JSON.stringify({ athleteId: 'i77', from, next: from, seen: [] })
+				);
+				localStorage.setItem(
+					'tmw.intervals.syncBudget',
+					JSON.stringify({ day: today, remaining: 0 })
+				);
+			} catch {
+				// About:blank has no storage; the app origin does.
+			}
+		},
+		{ today: localToday(), from: daysAgo(60) }
+	);
+	await page.goto('/activities');
+	// The background sync starts on idle and imports despite the spent budget…
+	await expect
+		.poll(
+			() =>
+				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length,
+			{ timeout: 45000 }
+		)
+		.toBe(2);
+	await waitStored(page, ['h1', 'h2']);
+	// …without spending from the budget.
+	const budget = await page.evaluate(() =>
+		JSON.parse(localStorage.getItem('tmw.intervals.syncBudget') ?? '{}')
+	);
+	expect(budget).toEqual({ day: localToday(), remaining: 0 });
+	// Both activities were stored.
+	await page.reload();
+	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
+});
+
 test('without the OAuth route the button stays hidden and the API key still works', async ({
 	page
 }) => {

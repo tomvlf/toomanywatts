@@ -115,8 +115,9 @@ export const ImportHistory = (deps: {
 			from: previous && previous.from < input.from ? previous.from : input.from,
 			next: start,
 			seen: previous?.seen ?? [],
-			// The initial catch-up keeps its budget exemption across runs (owner decision D7).
-			...(previous?.initial === true && { initial: true })
+			// Catching up until a run has reached today; a finished import stays finished,
+			// and a legacy state without the field counts as catching up (owner decision D7).
+			initial: previous?.initial !== false
 		};
 		const seen = new Set(state.seen);
 		const totals = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
@@ -210,12 +211,13 @@ export const ImportHistory = (deps: {
 					if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
 					report();
 				}
-				// Reaching today ends the initial catch-up: from the next run on, every request
-				// spends from the daily budget again (owner decision D7).
+				// Reaching today ends the catch-up: from the next run on, every request spends
+				// from the daily budget again (owner decision D7). Legacy states without the
+				// field are cleared here too.
 				state = {
 					...state,
 					next: addDays(window.newest, 1),
-					...(window.newest === today && state.initial === true ? { initial: false } : {})
+					...(window.newest === today && state.initial !== false ? { initial: false } : {})
 				};
 				const kept = save();
 				if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));

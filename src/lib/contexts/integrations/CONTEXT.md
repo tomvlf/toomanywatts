@@ -27,13 +27,16 @@ the documented limits apply until the owner shares the Manage App page limits), 
 requests without network I/O once the budget is spent. An exhausted budget fails the run with an
 honest message and defers SyncIntervals until next local midnight; the message appears in the
 Settings sync-status alert (`role="alert"`), which needed no UI change. API-key connections keep
-their per-key limits and are not budgeted. Owner decision D7 (2026-12-31) exempts the initial
-full history import after an OAuth connect: while the seeded catch-up has not reached today
-(`ImportState.initial`), its activity-list, FIT-file and connect-probe requests neither spend
-from nor are refused by the budget, so connecting pulls the whole history instead of crawling
-at 80 requests a day; the server's own limits (429, `Retry-After`) still apply to exempt
-requests and are reported honestly. Once a run reaches today the flag clears and every request
-spends from the budget again. Erase clears the budget like every other `tmw.intervals.*` key,
+their per-key limits and are not budgeted. Owner decision D7 (2026-12-31, revised the same
+day) lets a catch-up import surpass the budget until a run has explicitly reached today
+(`ImportState.initial = false`): while the import is still catching up — the field is absent
+or true — its activity-list, FIT-file and connect-probe requests neither spend from nor are
+refused by the budget, so connecting pulls the whole history instead of crawling at 80
+requests a day. States saved before D7 carry no field and count as still catching up, so an
+import already running when D7 shipped resumes at full speed without reconnecting; the first
+run that reaches today writes false and every request is budgeted again from then on. The
+server's own limits (429, `Retry-After`) still apply to exempt requests and are reported
+honestly. Erase clears the budget like every other `tmw.intervals.*` key,
 and backups never touch web storage.
 
 OAuth connect (phases 1–2): BeginOAuthConnect starts the PKCE flow (state and verifier kept in
@@ -68,7 +71,8 @@ when needed) at a time through Outdoor's activity import, which detects duplicat
 sport. All files of one run share one Outdoor import run (`openImportSession`), closed however
 the run ends, so analysis holds and FTP is estimated once per history import, not per file. Activities with our external ID, Strava stubs, non-ride/run types and manual entries are
 skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs, plus `initial`
-marking the unfinished initial catch-up of D7) is saved after every
+marking a catch-up that has not reached today — absent counts as catching up, false as finished)
+is saved after every
 activity in localStorage, so a stop, ride, closed tab or failure resumes without refetching; a
 finished import rechecks the last 7 days next time. The first failed request stops the run.
 

@@ -4,11 +4,13 @@
  * OAuth client app per day rather than per pasted key, so background sync must spend its
  * requests from one budget that resets each local day.
  *
- * Owner decision D7 (2026-12-31) revises D6 for one case: the initial full history import
- * after an OAuth connect may surpass the daily budget, so connecting pulls the whole history
- * instead of crawling at 80 requests a day. Only that catch-up is exempt — once a run reaches
- * today, every request spends from the budget again. Exempt requests still answer to the
- * server's own limits (429, Retry-After), which are reported honestly.
+ * Owner decision D7 (2026-12-31, revised the same day): a catch-up import may surpass the
+ * daily budget until a run has explicitly reached today (`ImportState.initial = false`).
+ * States saved before D7 carry no field and count as still catching up, so an import that
+ * was already running when D7 shipped resumes at full speed without reconnecting; the first
+ * run that reaches today writes false and every request is budgeted again from then on.
+ * Exempt requests still answer to the server's own limits (429, Retry-After), which are
+ * reported honestly.
  */
 
 import type { Day, ImportState } from './history';
@@ -59,10 +61,10 @@ export function applyServerRemaining(budget: SyncBudget, header: string | null):
 }
 
 /**
- * Whether this athlete's initial full history import may surpass the daily budget (owner
- * decision D7): only while the first import after an OAuth connect is still catching up —
- * seeded at the oldest activity day and not yet reached today. Another athlete's state,
- * a finished catch-up, or an import that never was initial changes nothing.
+ * Whether this athlete's import may surpass the daily budget (owner decision D7): only while
+ * it is still catching up — `initial` is absent (a state saved before D7) or true, and becomes
+ * false once a run has reached today. Another athlete's state, a finished import, or no state
+ * at all changes nothing.
  */
 export const initialImportMaySurpass = (state: ImportState | null, athleteId: string): boolean =>
-	state?.athleteId === athleteId && state.initial === true;
+	state?.athleteId === athleteId && state.initial !== false;

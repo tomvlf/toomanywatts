@@ -285,6 +285,10 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   reaches today (`ImportState.initial`, cleared on completion); every other request stays
   budgeted, and the server's own limits (429, `Retry-After`) still apply to exempt
   requests and are reported honestly.
+  **Revised the same day**: the exemption now lasts until a run has *explicitly* reached
+  today (`initial = false`); states saved before D7 carry no field and count as still
+  catching up, so an import already running when D7 shipped resumes at full speed without
+  reconnecting — the first run that reaches today writes false and budgeting resumes.
 
 ## 9. What this proposal deliberately does NOT do
 

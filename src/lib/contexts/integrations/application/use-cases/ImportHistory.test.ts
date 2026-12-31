@@ -87,7 +87,13 @@ describe('ImportHistory', () => {
 			})
 		);
 		expect(state.read()).toEqual(
-			ok({ athleteId: 'i1', from: '2026-11-01', next: '2026-12-18', seen: ['a', 'b', 'c'] })
+			ok({
+				athleteId: 'i1',
+				from: '2026-11-01',
+				next: '2026-12-18',
+				seen: ['a', 'b', 'c'],
+				initial: false
+			})
 		);
 		expect(progress.at(-1)).toEqual({
 			oldest: '2026-12-02',
@@ -429,6 +435,71 @@ describe('ImportHistory', () => {
 				athleteId: 'i1',
 				from: '2026-11-01',
 				next: '2026-12-18',
+				seen: ['a', 'b'],
+				initial: false
+			})
+		);
+	});
+
+	it('clears a legacy state without the flag when a run reaches today (D7)', async () => {
+		// Saved before D7: no initial field, still catching up years behind.
+		const state = memoryImportState({
+			athleteId: 'i1',
+			from: '2026-11-01',
+			next: '2026-11-01',
+			seen: []
+		});
+		const { run } = setup({
+			state,
+			activities: ok([ride('a', '2026-11-20')]),
+			files: { a: file }
+		});
+		const result = await run({ from: '2026-11-01' });
+		expect(result.ok && result.value.complete).toBe(true);
+		// The run that reached today wrote false, so later runs are budgeted again.
+		expect(state.read()).toEqual(
+			ok({
+				athleteId: 'i1',
+				from: '2026-11-01',
+				next: '2026-12-18',
+				seen: ['a'],
+				initial: false
+			})
+		);
+	});
+
+	it('keeps a finished import finished across a stopped run (D7)', async () => {
+		// A finished import (initial: false) whose athlete re-imports from an earlier day.
+		const state = memoryImportState({
+			athleteId: 'i1',
+			from: '2026-11-15',
+			next: '2026-12-18',
+			seen: ['a'],
+			initial: false
+		});
+		let riding = false;
+		const importer: ActivityImporter = {
+			importFile: async () => {
+				riding = true;
+				return ok({ imported: 1, duplicates: 0, skipped: 0, failed: 0, reasons: [] });
+			},
+			finish: async () => {}
+		};
+		const { run } = setup({
+			state,
+			activities: ok([ride('b', '2026-11-20')]),
+			files: { b: file },
+			importer,
+			riding: () => riding
+		});
+		const stopped = await run({ from: '2026-11-01' });
+		expect(stopped.ok && stopped.value.stopped?.why).toBe('ride');
+		// The finished flag survives the stop: the next run stays budgeted.
+		expect(state.read()).toEqual(
+			ok({
+				athleteId: 'i1',
+				from: '2026-11-01',
+				next: '2026-12-02',
 				seen: ['a', 'b'],
 				initial: false
 			})

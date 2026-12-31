@@ -516,7 +516,7 @@ describe('initial import budget exemption (D7)', () => {
 		expect(store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
 	});
 
-	it('budgets the import path again when the catch-up is over or never started', async () => {
+	it('budgets the import path again once the catch-up is over', async () => {
 		const over = setupExempt(0, reply(200, []), () => false);
 		expect(await over.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).toEqual({
 			ok: false,
