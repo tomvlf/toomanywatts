@@ -6,7 +6,7 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { localDay } from '../../domain/history';
-import { keptWeights, weightYears, type Weighing } from '../../domain/weights';
+import { keptWeights, weightRange } from '../../domain/weights';
 import type {
 	Clock,
 	ConnectionStore,
@@ -18,10 +18,10 @@ import type {
 
 /**
  * Bring the weights of the last ten years from Intervals.icu into Analysis, each on its own
- * day, once per connection. ImportThresholds keeps the current weight up to date; this fills
- * the days before. Nothing is saved until every year is in, so a failure or a ride that starts
- * leaves it for the next sync. Returns how many days got a weight, or null when there was
- * nothing to do or a ride cut in.
+ * day, once per connection, in ONE request over the whole span. ImportThresholds keeps the
+ * current weight up to date; this fills the days before. Nothing is saved until the request
+ * has answered, so a failure or a ride that starts leaves it for the next sync. Returns how
+ * many days got a weight, or null when there was nothing to do or a ride cut in.
  */
 export const ImportPastWeights =
 	(deps: {
@@ -48,14 +48,11 @@ export const ImportPastWeights =
 		if (!done.ok) return done;
 		if (done.value?.athleteId === athleteId && done.value.connectedAt === connectedAt)
 			return ok(null);
-		const weighings: Weighing[] = [];
-		for (const { oldest, newest } of weightYears(localDay(deps.clock.now()))) {
-			if (deps.riding()) return ok(null);
-			const year = await deps.gateway.weights(linked.value, oldest, newest);
-			if (!year.ok) return year;
-			weighings.push(...year.value);
-		}
+		const { oldest, newest } = weightRange(localDay(deps.clock.now()));
+		const fetched = await deps.gateway.weights(linked.value, oldest, newest);
+		if (!fetched.ok) return fetched;
 		if (deps.riding()) return ok(null);
+		const weighings = fetched.value;
 		const saved = await deps.pastWeights.record(
 			keptWeights(weighings).map(({ day, kg }) => ({ day, weightKg: kg }))
 		);

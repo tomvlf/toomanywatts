@@ -238,7 +238,7 @@
 
 	/** Fetch the Intervals.icu copy again, only when the athlete presses Refresh. */
 	async function refreshPlanned() {
-		return (await integrations()).refreshPlanned();
+		return (await integrations()).refreshPlanned({ force: true });
 	}
 
 	/** Reads the calendar. */

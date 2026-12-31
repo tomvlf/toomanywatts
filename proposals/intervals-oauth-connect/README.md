@@ -277,6 +277,7 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   when the budget is exhausted. Chosen over (a) asking support@intervals.icu for a higher
   app limit and (b) reducing the cadence, which would delay activity uploads and plan
   pushes. Documented defaults apply until the owner shares the Manage App page limits.
+  (The default was raised to 1,000/day by D9 once the app was approved.)
 - **D7 — DECIDED 2026-12-31: the initial import may surpass the daily budget.** The D6
   budget throttled the full history import after an OAuth connect to ~80 requests a day,
   so a multi-year history crawled for weeks (API-key imports never had this problem — keys
@@ -302,6 +303,25 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   starts the sync triggers on every page at app start; (d) the Settings panel follows the
   saved import range and sync status live (5 s polling), marks a finished import up to date
   and explains that the import runs while the app is open.
+- **D9 — DECIDED 2026-12-31: sync efficiency (safe wins).** Deep research into the
+  Intervals.icu API (OpenAPI spec plus forum threads) showed the steady-state sync spent
+  far more requests than needed and the history import crawled in small windows. Owner
+  decision, scope "safe wins", budget raised now that the OAuth app is approved:
+  (a) the daily budget default rises from 80 to 1,000 requests (still far under the
+  server's own limits); (b) the history import walks 90-day windows instead of 31-day
+  ones, asks `limit=200` on the activity list, and halves a window (never below 7 days)
+  when a reply of 50+ rows looks truncated by a server row cap, so no activity is
+  silently missed; (c) past weights import in one range request instead of ten yearly
+  ones; (d) planned workouts and the FTP sport-settings read are reused while their
+  stored copy is younger than 6 hours — the Calendar Refresh and Settings Update buttons
+  still force a fresh read, and the weight is still read every run; (e) stale plan events
+  are deleted in one bulk request (`PUT /athlete/{id}/events/bulk-delete`, numeric ids
+  only, so API-key connections keep working) instead of up to 20 individual deletes;
+  (f) a 429 answer carrying `Retry-After` is waited out as the server asks, at most
+  twice with each wait capped at a minute, before the same honest error returns. A bulk
+  FIT-ZIP download for the history import (`POST /athlete/{id}/download-fit-files`) was
+  researched too but is deferred: the endpoint is undocumented and needs a live test
+  with the owner's account first.
 
 ## 9. What this proposal deliberately does NOT do
 

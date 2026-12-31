@@ -314,11 +314,16 @@ function parseWeightImport(raw: unknown): WeightImport | null {
 	return text(athleteId) && time(connectedAt) ? { athleteId, connectedAt } : null;
 }
 
-/** Check the saved threshold power. */
+/** Check the saved threshold power; markers saved before the sync-efficiency change have no fetchedAt. */
 function parseRemoteFtp(raw: unknown): RemoteFtp | null {
 	if (!raw || typeof raw !== 'object') return null;
-	const { athleteId, watts } = raw as Record<string, unknown>;
-	return text(athleteId) && amount(watts) ? { athleteId, watts: watts as number } : null;
+	const { athleteId, watts, fetchedAt } = raw as Record<string, unknown>;
+	if (!text(athleteId) || !amount(watts)) return null;
+	return {
+		athleteId,
+		watts: watts as number,
+		...(typeof fetchedAt === 'number' && Number.isFinite(fetchedAt) ? { fetchedAt } : {})
+	};
 }
 
 /** The FTP last seen on Intervals.icu; a damaged entry takes the current one over again. */

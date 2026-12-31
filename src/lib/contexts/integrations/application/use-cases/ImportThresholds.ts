@@ -5,7 +5,7 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { addDays, localDay } from '../../domain/history';
-import { thresholdUpdates, type ThresholdChange } from '../../domain/thresholds';
+import { THRESHOLDS_FRESH_MS, thresholdUpdates, type ThresholdChange } from '../../domain/thresholds';
 import type {
 	Clock,
 	ConnectionStore,
@@ -27,6 +27,10 @@ export type ThresholdImport = Readonly<{ ftp: ThresholdChange; weight: Threshold
  * saved again; an entry the athlete has on that day keeps its other values. Each save goes
  * through Analysis's own threshold command, with its plausibility checks. An FTP is taken over
  * once, when it is new or changed on Intervals.icu: a value the athlete typed here later stays.
+ * A background run reuses the last seen FTP while its marker is younger than
+ * THRESHOLDS_FRESH_MS instead of spending a request every run (owner decision 2026-12-31,
+ * sync efficiency); `force` always fetches, as the Settings Update button does. The weight
+ * is fetched every run: it changes daily and drives watts per kilo.
  */
 export const ImportThresholds =
 	(deps: {
@@ -43,7 +47,7 @@ export const ImportThresholds =
 		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
-	async (): Promise<Result<ThresholdImport>> => {
+	async (input: { force?: boolean } = {}): Promise<Result<ThresholdImport>> => {
 		if (deps.riding()) return err('Intervals.icu waits until the ride ends.');
 		const linked = deps.store.read();
 		if (!linked.ok) return linked;
@@ -52,7 +56,17 @@ export const ImportThresholds =
 		const today = localDay(now);
 		// Analysis dates thresholds by UTC day; never date an FTP after today's UTC day.
 		const utcToday = new Date(now).toISOString().slice(0, 10);
-		const ftp = await deps.gateway.rideFtp(linked.value);
+		const { athleteId } = linked.value;
+		const seen = deps.remoteFtp.read();
+		if (!seen.ok) return seen;
+		const marker = seen.value;
+		const ftpFresh =
+			!input.force &&
+			marker !== null &&
+			marker.athleteId === athleteId &&
+			marker.fetchedAt !== undefined &&
+			now - marker.fetchedAt < THRESHOLDS_FRESH_MS;
+		const ftp = ftpFresh && marker ? ok(marker.watts) : await deps.gateway.rideFtp(linked.value);
 		if (!ftp.ok) return ftp;
 		const weight = await deps.gateway.latestWeight(
 			linked.value,
@@ -69,12 +83,9 @@ export const ImportThresholds =
 		if (!history.ok) return history;
 		const current = weighed ? await deps.thresholds.weightOn(weighed.day) : ok(null);
 		if (!current.ok) return current;
-		const { athleteId } = linked.value;
-		const seen = deps.remoteFtp.read();
-		if (!seen.ok) return seen;
 		const watts = ftp.value === null ? null : Math.round(ftp.value);
 		const known =
-			watts !== null && seen.value?.athleteId === athleteId && seen.value.watts === watts;
+			watts !== null && marker?.athleteId === athleteId && marker.watts === watts;
 		const plan = thresholdUpdates(
 			history.value,
 			current.value,
@@ -85,8 +96,9 @@ export const ImportThresholds =
 			const saved = await deps.thresholds.record(entry);
 			if (!saved.ok) return err(`Intervals.icu values were not saved: ${saved.error}`);
 		}
-		if (watts !== null && !known) {
-			const kept = deps.remoteFtp.write({ athleteId, watts });
+		// Remember what we saw and when, so a background run can reuse it while it is fresh.
+		if (watts !== null && !ftpFresh) {
+			const kept = deps.remoteFtp.write({ athleteId, watts, fetchedAt: now });
 			if (!kept.ok) return kept;
 		}
 		return ok({ ftp: known ? { kind: 'unchanged', value: watts } : plan.ftp, weight: plan.weight });

@@ -81,8 +81,9 @@ export const SyncPlanToIntervals =
 
 		/**
 		 * Lists the remote stretch in both categories and deletes the marked events outside
-		 * `desired`, capped per run; failures are collected in `skipped`, never thrown. The stretch
-		 * is anchored to the sync marker's recorded event days, so ageing events stay deletable.
+		 * `desired`, capped per run, in one bulk request; failures are collected in `skipped`,
+		 * never thrown. The stretch is anchored to the sync marker's recorded event days, so
+		 * ageing events stay deletable.
 		 */
 		const deleteStale = async (
 			connection: StoredConnection,
@@ -104,14 +105,17 @@ export const SyncPlanToIntervals =
 			);
 			if (!remoteNotes.ok) return remoteNotes;
 			const stale = staleRemoteIds([...remoteWorkouts.value, ...remoteNotes.value], desired);
-			let deleted = 0;
-			for (const id of stale.slice(0, PLAN_DELETE_CAP)) {
-				if (deps.riding()) break;
-				const removed = await deps.gateway.deleteEvent(connection, id);
-				if (removed.ok) deleted++;
-				else skipped.push(`Could not delete stale event ${id}: ${removed.error}`);
+			const capped = stale.slice(0, PLAN_DELETE_CAP);
+			if (capped.length === 0) return ok({ deleted: 0, remaining: 0 });
+			// One bulk request deletes the capped stretch. A ride that started stops the run
+			// before the request; a failure is reported and retried next run, never forgotten.
+			if (deps.riding()) return ok({ deleted: 0, remaining: stale.length });
+			const removed = await deps.gateway.deleteEvents(connection, capped);
+			if (!removed.ok) {
+				skipped.push(`Could not delete ${capped.length} stale event(s): ${removed.error}`);
+				return ok({ deleted: 0, remaining: stale.length });
 			}
-			return ok({ deleted, remaining: stale.length - deleted });
+			return ok({ deleted: capped.length, remaining: stale.length - capped.length });
 		};
 
 		/**

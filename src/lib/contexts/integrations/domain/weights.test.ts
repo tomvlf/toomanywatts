@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { addDays } from './history';
-import { keptWeights, weightYears, WEIGHT_YEARS } from './weights';
+import { keptWeights, weightRange, WEIGHT_YEARS } from './weights';
 
-it('asks for ten years without a gap or an overlap', () => {
-	const years = weightYears('2026-12-25');
-	expect(years).toHaveLength(WEIGHT_YEARS);
-	expect(years[0]).toEqual({ oldest: '2025-12-26', newest: '2026-12-25' });
-	for (const [index, year] of years.slice(1).entries())
-		expect(addDays(year.newest, 1)).toBe(years[index]!.oldest);
+it('asks for ten years up to today in one range', () => {
+	expect(weightRange('2026-12-25')).toEqual({ oldest: '2016-12-28', newest: '2026-12-25' });
+	expect(WEIGHT_YEARS).toBe(10);
 });
 
 it('keeps the first weight, changes at least a week apart, and the newest', () => {

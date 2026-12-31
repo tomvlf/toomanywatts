@@ -83,3 +83,35 @@ it('sends nothing during a ride or without a link', async () => {
 		expect(calls.planned).toEqual([]);
 	}
 });
+
+it('reuses a fresh copy in the background and fetches when forced, stale or another athlete', async () => {
+	const workout2 = { ...workout, id: 'e2' };
+	const fresh = {
+		athleteId: 'i1',
+		fetchedAt: now - 1000,
+		oldest: '2026-12-10',
+		newest: '2027-02-11',
+		workouts: [workout]
+	};
+	// Background run with a fresh copy: no request, the copy is returned as it is.
+	const background = setup({ planned: memoryPlannedStore(fresh), answer: { planned: ok([workout2]) } });
+	expect(await background.refresh()).toEqual(ok(fresh));
+	expect(background.calls.planned).toEqual([]);
+	// The athlete's own Refresh forces a fetch.
+	expect((await background.refresh({ force: true })).ok).toBe(true);
+	expect(background.calls.planned).toHaveLength(1);
+	// A stale copy is fetched again in the background.
+	const stale = setup({
+		planned: memoryPlannedStore({ ...fresh, fetchedAt: now - 7 * 3_600_000 }),
+		answer: { planned: ok([workout2]) }
+	});
+	expect((await stale.refresh()).ok).toBe(true);
+	expect(stale.calls.planned).toHaveLength(1);
+	// A copy belonging to another athlete never suppresses the fetch.
+	const other = setup({
+		planned: memoryPlannedStore({ ...fresh, athleteId: 'i2' }),
+		answer: { planned: ok([workout2]) }
+	});
+	expect((await other.refresh()).ok).toBe(true);
+	expect(other.calls.planned).toHaveLength(1);
+});

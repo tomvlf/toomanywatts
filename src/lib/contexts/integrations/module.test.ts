@@ -110,14 +110,20 @@ it('hides OAuth when the deployment has no configuration', async () => {
 });
 
 it('counts the requests one background sync run makes (phase 2b instrumentation)', async () => {
-	const scripted = scriptedIntervalsGateway();
+	const scripted = scriptedIntervalsGateway({ ftp: ok(250) });
 	const app = integrations({ ...deps(), gateway: scripted.gateway });
 	await app.connect('key');
 	const count = () =>
 		Object.values(scripted.calls).reduce((total, rows) => total + rows.length, 0);
 	const before = count();
 	expect((await app.sync()).ok).toBe(true);
-	// One idle run through the real use cases over the scripted gateway makes 14 requests;
-	// heavy runs add FIT files, uploads and plan deletes (see SyncIntervals.ts).
-	expect(count() - before).toBe(14);
+	// The first run after connecting makes 6 requests through the real use cases over the
+	// scripted gateway: 1 activity recheck, 1 planned workouts, 1 FTP, 1 weight, 1 wellness
+	// and 1 past-weights span (ten years in one request). Steady-state runs make 2-3; heavy
+	// runs add FIT files or bulk ZIPs, uploads and the bulk plan delete (see SyncIntervals.ts).
+	expect(count() - before).toBe(6);
+	// A second run straight away reuses the fresh planned copy and FTP marker: only the
+	// activity recheck, the weight and the incremental wellness read remain.
+	expect((await app.sync({ force: true })).ok).toBe(true);
+	expect(count() - before).toBe(6 + 3);
 });

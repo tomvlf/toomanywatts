@@ -13,8 +13,18 @@ export { addDays };
 /** A calendar day as Intervals.icu takes it: `YYYY-MM-DD` in the athlete's local time. */
 export type Day = string;
 
-/** One import request covers at most this many days, so a long history arrives in steps. */
-export const WINDOW_DAYS = 31;
+/**
+ * One import request covers at most this many days, so a long history arrives in steps.
+ * Widened from 31 to 90 on 2026-12-31 (sync efficiency): the developer confirmed on the
+ * forum that any oldest/newest range works, and a window's reply stays small because the
+ * import reads only a few fields. A window that comes back suspiciously full is halved by
+ * the import (TRUNCATION_ROWS), so an undocumented server row cap cannot silently truncate.
+ */
+export const WINDOW_DAYS = 90;
+/** A list reply with this many rows may be truncated by a server row cap: halve the window. */
+export const TRUNCATION_ROWS = 50;
+/** A window never shrinks below this many days while splitting. */
+export const MIN_WINDOW_DAYS = 7;
 /** A finished import looks this far back again next time, for activities that synced late. */
 export const RECHECK_DAYS = 7;
 /**
@@ -39,10 +49,14 @@ export function localDay(at: number): Day {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** The window that starts at `from`: 31 days, or fewer when today comes first. */
-export function windowFrom(from: Day, today: Day): Readonly<{ oldest: Day; newest: Day }> | null {
+/** The window that starts at `from`: `days` days, or fewer when today comes first. */
+export function windowFrom(
+	from: Day,
+	today: Day,
+	days: number = WINDOW_DAYS
+): Readonly<{ oldest: Day; newest: Day }> | null {
 	if (from > today) return null;
-	const end = addDays(from, WINDOW_DAYS - 1);
+	const end = addDays(from, days - 1);
 	return { oldest: from, newest: end < today ? end : today };
 }
 

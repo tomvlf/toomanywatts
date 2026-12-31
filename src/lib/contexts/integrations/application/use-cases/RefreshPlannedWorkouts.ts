@@ -6,7 +6,7 @@
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
 import { localDay } from '../../domain/history';
-import { plannedRange, type PlannedCalendar } from '../../domain/planned';
+import { PLANNED_FRESH_MS, plannedRange, type PlannedCalendar } from '../../domain/planned';
 import type {
 	Clock,
 	ConnectionStore,
@@ -20,6 +20,9 @@ import '../../domain/events';
  * Fetch the workouts planned on Intervals.icu from last week to eight weeks ahead and keep
  * them on this device, replacing the previous copy only once the new one arrived. They are
  * shown read-only beside the coach's plan; the coach never reads or changes them.
+ * A background run reuses a copy younger than PLANNED_FRESH_MS instead of spending a request
+ * (owner decision 2026-12-31, sync efficiency); `force` always fetches, as the Calendar's
+ * own Refresh button does.
  */
 export const RefreshPlannedWorkouts =
 	(deps: {
@@ -36,12 +39,23 @@ export const RefreshPlannedWorkouts =
 		/** Tells whether a ride is going on; nothing is sent then. */
 		riding: RideInProgress;
 	}) =>
-	async (): Promise<Result<PlannedCalendar>> => {
+	async (input: { force?: boolean } = {}): Promise<Result<PlannedCalendar>> => {
 		if (deps.riding()) return err('Intervals.icu waits until the ride ends.');
 		const linked = deps.store.read();
 		if (!linked.ok) return linked;
 		if (!linked.value) return err('Connect Intervals.icu in Settings first.');
 		const now = deps.clock.now();
+		if (!input.force) {
+			const stored = deps.planned.read();
+			if (!stored.ok) return stored;
+			const copy = stored.value;
+			if (
+				copy &&
+				copy.athleteId === linked.value.athleteId &&
+				now - copy.fetchedAt < PLANNED_FRESH_MS
+			)
+				return ok(copy);
+		}
 		const { oldest, newest } = plannedRange(localDay(now));
 		const fetched = await deps.gateway.plannedWorkouts(linked.value, oldest, newest);
 		if (!fetched.ok) return fetched;

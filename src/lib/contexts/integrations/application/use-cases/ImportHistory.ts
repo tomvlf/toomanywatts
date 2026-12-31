@@ -10,9 +10,12 @@ import {
 	decide,
 	isDay,
 	localDay,
+	MIN_WINDOW_DAYS,
 	remoteKind,
 	resumeFrom,
+	TRUNCATION_ROWS,
 	windowFrom,
+	WINDOW_DAYS,
 	type Day,
 	type ImportState
 } from '../../domain/history';
@@ -65,8 +68,9 @@ type Stop = NonNullable<HistoryImport['stopped']>;
 const failure = (message: string): Stop => ({ why: 'failure', message });
 
 /**
- * Import the athlete's Intervals.icu history in 31-day windows, oldest first, one activity
- * file at a time through the local importer. Progress is saved after every activity, so a
+ * Import the athlete's Intervals.icu history in windows (WINDOW_DAYS, halved when a list
+ * reply looks truncated), oldest first, one activity file at a time through the local
+ * importer. Progress is saved after every activity, so a
  * stop, a closed tab or a failure resumes where it was, and no activity is fetched twice.
  * The run stops at the first failure that holds for every request (offline, refused key, rate
  * limit, full storage), when a ride starts or when the athlete stops it. An activity whose file
@@ -149,11 +153,26 @@ export const ImportHistory = (deps: {
 
 		/** Goes through the history one period at a time. */
 		const importWindows = async (): Promise<Result<HistoryImport>> => {
-			for (let window = windowFrom(start, today); window; window = windowFrom(state.next, today)) {
+			// Windows start at WINDOW_DAYS and halve when a list reply looks truncated by a
+			// server row cap (TRUNCATION_ROWS rows or more), so no activity is silently
+			// missed; the smaller size holds for the rest of the run (owner decision
+			// 2026-12-31, sync efficiency).
+			let windowDays = WINDOW_DAYS;
+			for (
+				let window = windowFrom(start, today, windowDays);
+				window;
+				window = windowFrom(state.next, today, windowDays)
+			) {
 				const pause = interrupted();
 				if (pause) return finish(pause);
 				const listed = await deps.gateway.activities(connection, window.oldest, window.newest);
 				if (!listed.ok) return finish(failure(listed.error));
+				if (listed.value.length >= TRUNCATION_ROWS && windowDays > MIN_WINDOW_DAYS) {
+					// Possibly cut off by a server row cap: retry this stretch in smaller
+					// windows. state.next has not moved, so the loop re-derives it smaller.
+					windowDays = Math.max(MIN_WINDOW_DAYS, Math.floor(windowDays / 2));
+					continue;
+				}
 				// Oldest first, so a stopped run has imported a contiguous stretch of history.
 				const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
 				let done = 0;

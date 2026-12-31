@@ -20,13 +20,16 @@ Disconnect or Erase stops it. Nothing runs during a ride. Failures (offline, ref
 malformed reply) are reported, never shown as success. Transient network failures — the browser
 offline, or no answer at all — are retried after a 3 s / 10 s / 30 s backoff before the same
 honest error returns (owner decision D8, 2026-12-31), so a brief connection drop does not stop a
-long import; timeouts (which already waited a full minute) and server answers are not retried.
-Remote data is
+long import; timeouts (which already waited a full minute) and server answers are not retried. One
+server answer is the exception: a 429 carrying a `Retry-After` header is waited out as the server
+asks, at most twice with each wait capped at a minute, so a long import rides out the rolling rate
+limit instead of stopping on it (owner decision 2026-12-31, sync efficiency). Remote data is
 untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
 
 OAuth connections additionally spend from a daily request budget (owner decision D6, phase 2b,
-`proposals/intervals-oauth-connect/`): the gateway counts every request per local day (default 80;
-the documented limits apply until the owner shares the Manage App page limits), honors
+`proposals/intervals-oauth-connect/`): the gateway counts every request per local day (default
+1,000 — raised from 80 on 2026-12-31 now that the owner's OAuth app is approved, still far under
+the server's own limits), honors
 `X-RateLimit-Remaining` (which can only lower the local count) and `Retry-After`, and refuses
 requests without network I/O once the budget is spent. An exhausted budget fails the run with an
 honest message and defers SyncIntervals until next local midnight; the message appears in the
@@ -69,10 +72,12 @@ it is encoded in a codec worker. Simulated rides and other sports are refused. I
 de-duplicates by file hash (HTTP 200 = already had it, 201 = new); the UploadLedger notes the
 upload only after that answer, per activity and athlete, in localStorage beside the link.
 
-ImportHistory: from a day the athlete picks, in 31-day windows (`GET /athlete/{id}/activities`
-with `oldest`/`newest`), oldest first, one generated FIT (`/activity/{id}/fit-file`, gunzipped
+ImportHistory: from a day the athlete picks, in 90-day windows (`GET /athlete/{id}/activities`
+with `oldest`/`newest` and `limit=200`), oldest first, one generated FIT (`/activity/{id}/fit-file`, gunzipped
 when needed) at a time through Outdoor's activity import, which detects duplicates by start and
-sport. All files of one run share one Outdoor import run (`openImportSession`), closed however
+sport. A list reply of 50 rows or more looks truncated by a server row cap, so the window halves
+(never below 7 days) and is re-listed; no activity is silently missed (owner decision 2026-12-31,
+sync efficiency). All files of one run share one Outdoor import run (`openImportSession`), closed however
 the run ends, so analysis holds and FTP is estimated once per history import, not per file. Activities with our external ID, Strava stubs, non-ride/run types and manual entries are
 skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs, plus `initial`
 marking a catch-up that has not reached today — absent counts as catching up, false as finished)
@@ -88,8 +93,10 @@ and the Settings status panel mirrors the same status as rows: the connected ath
 sync and its error, the plan sync, and the import range with the same bar (`IntervalsStatus.svelte`,
 followed live the same way).
 
-PlannedWorkout: a WORKOUT event from the athlete's Intervals.icu calendar. Fetched only when the
-athlete presses Refresh on the Calendar (last 7 days to 56 days ahead), kept in localStorage as
+PlannedWorkout: a WORKOUT event from the athlete's Intervals.icu calendar. Fetched on the
+Calendar's Refresh (last 7 days to 56 days ahead, always fresh) and by the background sync, which
+reuses the stored copy while it is younger than 6 hours instead of spending a request every run
+(owner decision 2026-12-31, sync efficiency), kept in localStorage as
 one PlannedCalendar copy with its fetch time, and shown read-only on the Calendar page: gray
 outline bars on the month grid and the day's card, plus one line with the copy's fetch time and
 the Refresh button (`ui/IntervalsCalendarBar.svelte`) — at the bottom of the card of a day that
@@ -109,7 +116,9 @@ and the reason is reported. One NOTE-category manifest event per plan
 workout file replaces its description on the Intervals side, and a description-only update wipes
 the parsed workout steps (verified against the real API), so the import payload cannot ride on the
 session events. It then deletes marked remote events the plan no longer pushes — stale sessions and
-stale manifests alike, listed in both categories, at most 20 per run; events without the prefix are
+stale manifests alike, listed in both categories — in one bulk request (`PUT
+/athlete/{id}/events/bulk-delete`, numeric ids only, so API-key connections work too), at most 20
+per run; events without the prefix are
 never touched. Sessions whose workout cannot be read locally are **deferred**: their remote events
 stay desired (a local read failure never deletes remote data), the manifest is not rewritten
 without them, and the store stays unwritten so the next run retries. With no local plan but a
@@ -130,7 +139,10 @@ Damaged manifests and older plans are reported, never silently dropped. A succes
 PlanSyncState for the imported revision, so the next background sync does not push until the local
 plan changes — a fresh instance never rewrites or wipes the copy it just imported.
 
-ImportThresholds: on request, cycling FTP (sport settings whose `types` include Ride) is saved
+ImportThresholds: on request — the Settings Update button forces a fresh read; a background run
+reuses the saved FTP marker while it is younger than 6 hours but still reads the newest weight
+every run, because weight changes daily and drives watts per kilo (owner decision 2026-12-31, sync
+efficiency) — cycling FTP (sport settings whose `types` include Ride) is saved
 as of today and the newest weighing of the last 90 days (wellness `weight`) as of its day, both
 as dated ride entries through Analysis's RecordThresholdEntry (its range checks and
 ThresholdsChanged apply). Days are clamped to today's UTC day, which Analysis requires. A value
@@ -143,7 +155,7 @@ detection and MorningReadingsRecorded apply). The subjective fields (soreness, f
 mood) are never requested: Intervals.icu documents no scale for them. It runs only within
 SyncIntervals; a failure is the sync's to report, never retried silently.
 
-ImportPastWeights: the wellness `weight` of the last ten years, one request a year, once per
+ImportPastWeights: the wellness `weight` of the last ten years in one range request, once per
 connection (`tmw.intervals.weights` holds the athlete ID and when they connected; connecting again
 fetches them again). Kept are the first weighing, a changed weight at least a week after the last one
 kept, and the newest, each on its own day, in one batch through Analysis's RecordPastWeights: a day that has

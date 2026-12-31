@@ -35,10 +35,12 @@ export type SyncOperations = Readonly<{
 	importHistory: (input: { from: string }) => Promise<Result<HistoryImport>>;
 	/** Pushes the coach's plan to the calendar. */
 	syncPlan: () => Promise<Result<PlanSyncOutcome | null>>;
-	/** Fetches the planned workouts. */
-	refreshPlanned: () => Promise<Result<Readonly<{ workouts: readonly unknown[] }>>>;
-	/** Fetches threshold power and weight. */
-	importThresholds: () => Promise<Result<unknown>>;
+	/** Fetches the planned workouts; a background run reuses a fresh copy. */
+	refreshPlanned: (input?: {
+		force?: boolean;
+	}) => Promise<Result<Readonly<{ workouts: readonly unknown[] }>>>;
+	/** Fetches threshold power and weight; a background run reuses a fresh FTP marker. */
+	importThresholds: (input?: { force?: boolean }) => Promise<Result<unknown>>;
 	/** Optional extra steps (wellness), run after thresholds and before uploads. */
 	more?: readonly (() => Promise<Result<unknown>>)[];
 	/** Sends one activity. */
@@ -56,13 +58,15 @@ export type SyncOperations = Readonly<{
  * connects again. Without a key, or when the last run is under an hour old, nothing happens
  * (`ok(null)`); `force` skips the hour.
  *
- * Request budget (owner decision D6, phase 2b): every HTTP request of an OAuth connection is
- * counted per local day in the gateway (intervals.http.ts), which refuses requests without
- * network I/O once the daily budget is spent; an exhausted budget fails the run with
- * SYNC_BUDGET_EXHAUSTED and defers it until next local midnight. One idle run today makes 14
- * requests through the real use cases (measured with the scripted gateway in module.test.ts);
- * heavy runs add one FIT file per imported activity, one upload per recorded activity and up
- * to 20 plan deletes.
+ * Request budget (owner decision D6, phase 2b, raised to 1000/day on 2026-12-31): every HTTP
+ * request of an OAuth connection is counted per local day in the gateway (intervals.http.ts),
+ * which refuses requests without network I/O once the daily budget is spent; an exhausted
+ * budget fails the run with SYNC_BUDGET_EXHAUSTED and defers it until next local midnight.
+ * Request count per run (measured with the scripted gateway in module.test.ts): a steady-state
+ * run makes 2-3 requests (the 7-day activity recheck, the incremental wellness read, and
+ * occasionally the throttled planned-workouts and FTP reads); the first run after connecting
+ * adds the one-time past-weights request. Heavy runs add one FIT file per imported activity,
+ * one upload per recorded activity and one bulk plan delete.
  */
 export function SyncIntervals(
 	deps: {
