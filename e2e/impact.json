@@ -16,6 +16,7 @@
 		"package.json",
 		"package-lock.json",
 		"vite.config.ts",
+		"vite.cf.config.ts",
 		"kit.config.js",
 		"playwright.config.ts"
 	],

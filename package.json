@@ -16,6 +16,7 @@
 		"dev": "vite dev",
 		"prebuild": "node scripts/build-workout-index.mjs && node scripts/build-climb-catalog.mjs",
 		"build": "vite build && node scripts/finalize.mjs",
+		"build:cf": "node scripts/build-cf.mjs",
 		"preview": "vite preview",
 		"android:icons": "node scripts/android-icons.mjs",
 		"android:sync": "npm run build && npx cap sync android",
@@ -48,6 +49,7 @@
 	"devDependencies": {
 		"@capacitor/android": "^9.2.1",
 		"@capacitor/cli": "^9.2.1",
+		"@cloudflare/vite-plugin": "2.2.3",
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/figtree": "^5.3.1",
 		"@playwright/test": "^1.65.1",
