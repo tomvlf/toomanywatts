@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, it } from 'vitest';
+import {
+	applyServerRemaining,
+	budgetAllows,
+	budgetFor,
+	DAILY_OAUTH_REQUEST_BUDGET,
+	initialSyncBudget,
+	spendRequest
+} from './sync-budget';
+
+it('starts each local day with a full budget', () => {
+	expect(initialSyncBudget('2026-12-29')).toEqual({
+		day: '2026-12-29',
+		remaining: DAILY_OAUTH_REQUEST_BUDGET
+	});
+	// A stored budget from another day, or none at all, starts fresh.
+	expect(budgetFor(null, '2026-12-29')).toEqual(initialSyncBudget('2026-12-29'));
+	expect(budgetFor(initialSyncBudget('2026-12-28'), '2026-12-29')).toEqual(
+		initialSyncBudget('2026-12-29')
+	);
+	expect(budgetFor(initialSyncBudget('2026-12-29'), '2026-12-29')).toEqual(
+		initialSyncBudget('2026-12-29')
+	);
+});
+
+it('spends one request per call and stops at zero', () => {
+	let budget = initialSyncBudget('2026-12-29');
+	expect(budgetAllows(budget)).toBe(true);
+	budget = spendRequest(budget);
+	expect(budget.remaining).toBe(DAILY_OAUTH_REQUEST_BUDGET - 1);
+	const nearlyEmpty = { ...budget, remaining: 1 };
+	expect(budgetAllows(nearlyEmpty)).toBe(true);
+	const empty = spendRequest(nearlyEmpty);
+	expect(empty.remaining).toBe(0);
+	expect(budgetAllows(empty)).toBe(false);
+	expect(spendRequest(empty).remaining).toBe(0);
+});
+
+it('lets the server header only lower the local remaining', () => {
+	const budget = { day: '2026-12-29' as const, remaining: 40 };
+	expect(applyServerRemaining(budget, null)).toEqual(budget);
+	expect(applyServerRemaining(budget, '79')).toEqual(budget); // a higher bucket changes nothing
+	expect(applyServerRemaining(budget, '12').remaining).toBe(12);
+	expect(applyServerRemaining(budget, '0').remaining).toBe(0);
+	expect(applyServerRemaining(budget, 'not-a-number')).toEqual(budget);
+	expect(applyServerRemaining(budget, '-3')).toEqual(budget);
+	expect(applyServerRemaining(budget, '7.9').remaining).toBe(7);
+});

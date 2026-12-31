@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
+import { ok } from '$lib/shared-kernel/types';
+import { memorySyncBudget } from '../../domain/ports';
+import {
+	DAILY_OAUTH_REQUEST_BUDGET,
+	SYNC_BUDGET_EXHAUSTED,
+	type SyncBudget
+} from '../../domain/sync-budget';
 import { failure, intervalsGateway, json, request } from './intervals.http';
 
 const connection = {
@@ -380,5 +387,58 @@ describe('calendar event writes', () => {
 		expect(new URL(url).pathname).toBe('/api/v1/athlete/i9/events/e%201');
 		expect(init.method).toBe('DELETE');
 		expect((await setup(reply(404, {})).gateway.deleteEvent(connection, 'e')).ok).toBe(false);
+	});
+});
+
+describe('OAuth daily request budget (phase 2b)', () => {
+	const oauth = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
+	const now = Date.parse('2026-12-29T10:00:00Z');
+	function setupBudget(initial: SyncBudget | null, response: Response) {
+		const store = memorySyncBudget(initial);
+		const fetch = vi.fn(async () => response);
+		const gateway = intervalsGateway({ fetch, online: () => true }, { store, now: () => now });
+		return { gateway, fetch, store };
+	}
+
+	it('counts each OAuth request and refuses without network I/O once the budget is spent', async () => {
+		const { gateway, store } = setupBudget(null, reply(200, { id: 'i9', name: 'Ann' }));
+		expect((await gateway.athlete(oauth)).ok).toBe(true);
+		expect(store.read()).toEqual(
+			ok({ day: '2026-12-29', remaining: DAILY_OAUTH_REQUEST_BUDGET - 1 })
+		);
+		const empty = setupBudget({ day: '2026-12-29', remaining: 0 }, reply(200, {}));
+		const refused = await empty.gateway.athlete(oauth);
+		expect(refused).toEqual({ ok: false, error: SYNC_BUDGET_EXHAUSTED });
+		expect(empty.fetch).not.toHaveBeenCalled();
+		// The refusal never carries the credential or an upstream reply.
+		expect(JSON.stringify(refused)).not.toContain('test-token-never-real');
+	});
+
+	it('lets the server remaining header only lower the local count', async () => {
+		const lower = setupBudget(
+			{ day: '2026-12-29', remaining: 40 },
+			reply(200, { id: 'i9', name: 'Ann' }, { 'X-RateLimit-Remaining': '12' })
+		);
+		expect((await lower.gateway.athlete(oauth)).ok).toBe(true);
+		// One request spent, then the header lowered the count further.
+		expect(lower.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 12 }));
+		const higher = setupBudget(
+			{ day: '2026-12-29', remaining: 40 },
+			reply(200, { id: 'i9', name: 'Ann' }, { 'X-RateLimit-Remaining': '79' })
+		);
+		await higher.gateway.athlete(oauth);
+		expect(higher.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 39 }));
+	});
+
+	it('starts a fresh budget on a new local day and never budgets API keys', async () => {
+		const fresh = setupBudget({ day: '2026-12-28', remaining: 0 }, reply(200, { id: 'i9' }));
+		expect((await fresh.gateway.athlete(oauth)).ok).toBe(true);
+		expect(fresh.store.read()).toEqual(
+			ok({ day: '2026-12-29', remaining: DAILY_OAUTH_REQUEST_BUDGET - 1 })
+		);
+		const keyed = setupBudget({ day: '2026-12-29', remaining: 0 }, reply(200, { id: 'i9' }));
+		expect((await keyed.gateway.athlete(apiKey('k'))).ok).toBe(true);
+		expect(keyed.fetch).toHaveBeenCalledOnce();
+		expect(keyed.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 0 }));
 	});
 });

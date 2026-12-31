@@ -25,6 +25,7 @@ import type { ImportedPlanDraft, PlanEventCategory, PlanSyncDto, PlannedEventDra
 import type { WorkoutExportDto } from './workout-file';
 import type { DatedThreshold } from './thresholds';
 import type { SyncStatus } from './sync';
+import type { SyncBudget } from './sync-budget';
 import type { Weighing, WeightImport } from './weights';
 import type { RemoteWellness } from './wellness';
 
@@ -388,6 +389,27 @@ export function memorySyncStatus(initial: SyncStatus | null = null): SyncStatusS
 		/** Remembers the outcome of the last sync. */
 		write(status) {
 			stored = status;
+			return ok(undefined);
+		}
+	};
+}
+
+/** The OAuth daily request budget beside the link in localStorage; outside backups (D6). */
+export interface SyncBudgetStore {
+	/** The stored budget; null when there was none. */
+	read(): Result<SyncBudget | null>;
+	/** Remember the budget. */
+	write(budget: SyncBudget): Result<void>;
+}
+
+/** In-memory sync budget for tests. */
+export function memorySyncBudget(initial: SyncBudget | null = null): SyncBudgetStore {
+	let stored = initial;
+	return {
+		read: () => ok(stored),
+		/** Remembers the budget. */
+		write(budget) {
+			stored = budget;
 			return ok(undefined);
 		}
 	};

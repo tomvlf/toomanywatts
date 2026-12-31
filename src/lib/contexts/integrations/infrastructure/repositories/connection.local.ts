@@ -15,11 +15,13 @@ import type {
 	PlanSyncStore,
 	RemoteFtp,
 	RemoteFtpStore,
+	SyncBudgetStore,
 	SyncStatusStore,
 	UploadLedger,
 	WeightImportStore
 } from '../../domain/ports';
 import type { SyncStatus } from '../../domain/sync';
+import type { SyncBudget } from '../../domain/sync-budget';
 import type { PlanSyncState } from '../../domain/ports';
 import type { WeightImport } from '../../domain/weights';
 import type { PlannedCalendar, PlannedWorkout } from '../../domain/planned';
@@ -43,6 +45,8 @@ export const WEIGHTS_KEY = 'tmw.intervals.weights';
 export const FTP_KEY = 'tmw.intervals.ftp';
 /** Where the last pushed or imported coach plan revision is kept. */
 export const PLAN_SYNC_KEY = 'tmw.intervals.planSync';
+/** Where the OAuth daily request budget is kept. */
+export const SYNC_BUDGET_KEY = 'tmw.intervals.syncBudget';
 /** The three things this file needs from the browser's storage. */
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -267,7 +271,8 @@ function parseSyncStatus(raw: unknown): SyncStatus | null {
 		lastRunAt: row.lastRunAt,
 		lastOkAt: time(row.lastOkAt) ? row.lastOkAt : null,
 		lastError: text(row.lastError) ? row.lastError : null,
-		refused: row.refused === true
+		refused: row.refused === true,
+		...(time(row.deferredUntil) ? { deferredUntil: row.deferredUntil } : {})
 	};
 }
 
@@ -278,6 +283,26 @@ export function localSyncStatus(
 	return {
 		read: () => readJson(storage, SYNC_KEY, parseSyncStatus),
 		write: (status) => writeJson(storage, SYNC_KEY, status)
+	};
+}
+
+/** Check the saved OAuth daily budget; null when something is missing. */
+function parseSyncBudget(raw: unknown): SyncBudget | null {
+	if (!raw || typeof raw !== 'object') return null;
+	const row = raw as Record<string, unknown>;
+	if (!text(row.day) || !isDay(row.day)) return null;
+	if (typeof row.remaining !== 'number' || !Number.isInteger(row.remaining) || row.remaining < 0)
+		return null;
+	return { day: row.day, remaining: row.remaining };
+}
+
+/** The OAuth daily request budget beside the link; a damaged entry starts the day fresh. */
+export function localSyncBudget(
+	storage: () => Storage | undefined = browserStorage
+): SyncBudgetStore {
+	return {
+		read: () => readJson(storage, SYNC_BUDGET_KEY, parseSyncBudget),
+		write: (budget) => writeJson(storage, SYNC_BUDGET_KEY, budget)
 	};
 }
 

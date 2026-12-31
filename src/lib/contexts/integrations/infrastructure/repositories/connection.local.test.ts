@@ -4,9 +4,13 @@ import { ok } from '$lib/shared-kernel/types';
 import {
 	CONNECTION_KEY,
 	FTP_KEY,
+	SYNC_BUDGET_KEY,
+	SYNC_KEY,
 	UPLOADS_KEY,
 	localConnectionStore,
 	localRemoteFtp,
+	localSyncBudget,
+	localSyncStatus,
 	localUploadLedger
 } from './connection.local';
 
@@ -310,5 +314,59 @@ describe('localPlanSyncStore', () => {
 		const { localPlanSyncStore } = await import('./connection.local');
 		// Node has no localStorage global, so the default browser storage is absent.
 		expect(localPlanSyncStore().read().ok).toBe(false);
+	});
+});
+
+describe('localSyncBudget', () => {
+	it('keeps the storage key stable and round-trips the daily budget', () => {
+		expect(SYNC_BUDGET_KEY).toBe('tmw.intervals.syncBudget');
+		const storage = memoryStorage();
+		const store = localSyncBudget(() => storage);
+		expect(store.read()).toEqual(ok(null));
+		const budget = { day: '2026-12-29', remaining: 79 };
+		expect(store.write(budget)).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok(budget));
+	});
+
+	it('reads a damaged budget as missing so the day starts fresh', () => {
+		expect(localSyncBudget(() => memoryStorage({ [SYNC_BUDGET_KEY]: '{' })).read()).toEqual(
+			ok(null)
+		);
+		for (const damaged of [
+			{ day: 'not-a-day', remaining: 3 },
+			{ day: '2026-12-29', remaining: -1 },
+			{ day: '2026-12-29', remaining: 1.5 }
+		]) {
+			expect(
+				localSyncBudget(() =>
+					memoryStorage({ [SYNC_BUDGET_KEY]: JSON.stringify(damaged) })
+				).read()
+			).toEqual(ok(null));
+		}
+	});
+});
+
+describe('localSyncStatus deferral', () => {
+	it('round-trips a budget deferral and reads older statuses without one', () => {
+		const storage = memoryStorage();
+		const store = localSyncStatus(() => storage);
+		const status = {
+			athleteId: 'i1',
+			lastRunAt: 1,
+			lastOkAt: null,
+			lastError: 'budget used up',
+			refused: false,
+			deferredUntil: 999
+		};
+		expect(store.write(status)).toEqual(ok(undefined));
+		expect(store.read()).toEqual(ok(status));
+		// A status saved before deferrals existed reads without the field.
+		storage.items.set(
+			SYNC_KEY,
+			JSON.stringify({ athleteId: 'i1', lastRunAt: 1, lastOkAt: 1, lastError: null, refused: false })
+		);
+		expect(store.read()).toEqual(
+			ok({ athleteId: 'i1', lastRunAt: 1, lastOkAt: 1, lastError: null, refused: false })
+		);
 	});
 });

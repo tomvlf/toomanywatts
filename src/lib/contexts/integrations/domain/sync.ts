@@ -30,6 +30,8 @@ export type SyncStatus = Readonly<{
 	lastError: string | null;
 	/** Set when Intervals.icu refused the key: no more syncs until the athlete connects again. */
 	refused: boolean;
+	/** When a budget deferral ends (next local midnight); absent or null when none is active. */
+	deferredUntil?: number | null;
 }>;
 
 /** What one background sync did. */
@@ -61,6 +63,9 @@ export function syncDue(
 	const own = status?.athleteId === athleteId ? status : null;
 	// A refusal recorded before this connection belongs to an older key.
 	if (own?.refused && own.lastRunAt >= connectedAt) return false;
+	// A budget deferral suppresses background runs until next local midnight. A forced run
+	// still goes, and the gateway refuses its requests without network I/O.
+	if (!force && own?.deferredUntil && now < own.deferredUntil) return false;
 	if (force || !own || own.lastRunAt < connectedAt) return true;
 	const stopped = own.lastError !== null && (own.lastOkAt ?? 0) < own.lastRunAt;
 	return now - own.lastRunAt >= (stopped ? RETRY_AFTER_MS : SYNC_INTERVAL_MS);
@@ -68,3 +73,9 @@ export function syncDue(
 
 /** The first day a background import asks for when none ran before: the last week. */
 export const firstSyncDay = (today: Day): Day => addDays(today, -(FIRST_SYNC_DAYS - 1));
+
+/** The start of the next local day; a budget deferral lasts until then. */
+export function nextLocalDayStart(at: number): number {
+	const date = new Date(at);
+	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+}
