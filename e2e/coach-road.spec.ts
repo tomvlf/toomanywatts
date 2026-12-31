@@ -809,19 +809,22 @@ test('the season hill shows you on your way, in the land of the goal', async ({ 
 	await seed(page);
 	const hill = sidePanel(page).locator('.hill');
 	await expect(hill.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
-	// Week 7 of 17: past the start, not yet halfway.
-	// The me marker is an SVG element drawn after the hill image; on a cold CI
-	// runner its bounding box can be null even when toBeVisible passes, because
-	// the SVG has not been laid out yet. Poll until it has a real box.
+	// Week 7 of 17: past the start, not yet halfway. The hill animates on load and a cold
+	// runner may not have laid the SVG out yet, so read both boxes inside one poll: the
+	// marker node can be replaced between two reads, which used to fail on a null box.
 	const meMarker = hill.locator('[data-is="me"]');
 	await expect
-		.poll(async () => (await meMarker.boundingBox()) !== null, { timeout: 30_000 })
+		.poll(
+			async () => {
+				const box = await hill.boundingBox();
+				const me = await meMarker.boundingBox();
+				if (!box || !me) return false;
+				const share = (me.x + me.width / 2 - box.x) / box.width;
+				return share > 0.3 && share < 0.5;
+			},
+			{ timeout: 30_000 }
+		)
 		.toBe(true);
-	const box = (await hill.boundingBox())!;
-	const me = (await meMarker.boundingBox())!;
-	const share = (me.x + me.width / 2 - box.x) / box.width;
-	expect(share).toBeGreaterThan(0.3);
-	expect(share).toBeLessThan(0.5);
 });
 
 test('the land is drawn and follows the road, also after a change of size', async ({ page }) => {

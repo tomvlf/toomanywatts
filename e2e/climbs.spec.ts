@@ -340,10 +340,10 @@ test('a climb never ridden can be started when its heights are known', async ({ 
 	await page.getByRole('button', { name: 'Search climbs' }).click();
 	const all = page.getByRole('dialog', { name: 'All climbs' });
 	const start = page.getByRole('button', { name: 'Start', exact: true });
-	// The measured heights of this climb are over a quarter off its published gain, so they were refused.
-	await all.getByRole('searchbox').fill('muziekberg');
-	await all.getByRole('button', { name: /Muziekberg/ }).click();
-	const unknown = page.getByRole('dialog', { name: 'Muziekberg' });
+	// Both grids see a pitch no trainer road may have on this road, so its heights were refused.
+	await all.getByRole('searchbox').fill('stoner');
+	await all.getByRole('button', { name: /Dori/ }).click();
+	const unknown = page.getByRole('dialog', { name: /Dori/ });
 	await expect(unknown.getByRole('button', { name: 'Want to ride' })).toBeVisible();
 	await expect(unknown.getByText('Steepest')).toBeVisible();
 	await expect(start).toHaveCount(0);
