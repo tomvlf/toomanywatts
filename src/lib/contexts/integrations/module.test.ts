@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import {
@@ -96,6 +96,11 @@ it('composes the OAuth flow over the same ports', async () => {
 	const completed = await app.completeOAuth({ code: 'code-1', state: 's' });
 	expect(completed).toMatchObject(ok({ athleteId: 'i1' }));
 	expect(app.connection()).toMatchObject(ok({ athleteId: 'i1' }));
+	// The connect kicks the sync at once: the callback page loads fresh, so the background
+	// triggers may not be listening yet.
+	await vi.waitFor(() =>
+		expect(app.syncStatus()).toMatchObject(ok({ athleteId: 'i1', lastRunAt: 1 }))
+	);
 });
 
 it('hides OAuth when the deployment has no configuration', async () => {

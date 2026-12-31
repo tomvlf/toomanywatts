@@ -7,6 +7,7 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
+import { FULL_HISTORY_FALLBACK_DAY } from '../../domain/history';
 import {
 	INTERVALS_AUTHORIZE_URL,
 	OAUTH_CALLBACK_PATH,
@@ -20,6 +21,7 @@ import {
 import type {
 	Clock,
 	ConnectionStore,
+	ImportStateStore,
 	IntervalsGateway,
 	OAuthConfigSource,
 	OAuthExchange,
@@ -126,6 +128,8 @@ export const BeginOAuthConnect =
  * the code through the optional same-origin route, proves the token by asking Intervals.icu
  * which athlete it belongs to, and only then stores the connection. Every failure stores
  * nothing and clears the attempt: codes are single-use, so a retry starts from Settings.
+ * A successful connect also seeds the history import at the athlete's first day, so the
+ * sync the connect announces pulls all activities instead of only the last week.
  */
 export const CompleteOAuthConnect =
 	(deps: {
@@ -136,6 +140,8 @@ export const CompleteOAuthConnect =
 		exchange: OAuthExchange;
 		gateway: IntervalsGateway;
 		store: ConnectionStore;
+		/** Remembers how far the history import got; seeded here for a full first import. */
+		state: ImportStateStore;
 		bus: EventBus;
 		clock: Clock;
 	}) =>
@@ -174,6 +180,23 @@ export const CompleteOAuthConnect =
 			keyHint: credentialHint(credential),
 			credential
 		};
+		// Seed the history import at the athlete's first day, so the sync this connect
+		// announces pulls all activities instead of only the last week. One wide list request
+		// finds that day; when the probe fails, the fallback day still covers the whole
+		// history — windows before the first activity cost one list request each, and the
+		// import saves its progress and resumes within the daily request budget. An athlete
+		// without activities needs no seeding.
+		const oldest = await deps.gateway.oldestActivityDay(connection);
+		const from = oldest.ok ? oldest.value : FULL_HISTORY_FALLBACK_DAY;
+		if (from) {
+			const seeded = deps.state.write({
+				athleteId: connection.athleteId,
+				from,
+				next: from,
+				seen: []
+			});
+			if (!seeded.ok) return seeded;
+		}
 		const saved = deps.store.write(connection);
 		if (!saved.ok) return saved;
 		deps.pending.clear();

@@ -17,6 +17,12 @@ export type Day = string;
 export const WINDOW_DAYS = 31;
 /** A finished import looks this far back again next time, for activities that synced late. */
 export const RECHECK_DAYS = 7;
+/**
+ * Where a full history import starts when the oldest-activity probe failed: the year
+ * Intervals.icu launched. Windows before the athlete's first activity cost one list request
+ * each; the import saves its progress and resumes within the daily request budget.
+ */
+export const FULL_HISTORY_FALLBACK_DAY: Day = '2015-01-01';
 
 /** What a calendar day looks like as text. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

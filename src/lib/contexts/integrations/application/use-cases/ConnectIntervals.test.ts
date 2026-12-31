@@ -5,11 +5,25 @@ import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	fixedOAuthPkce,
 	memoryConnectionStore,
+	memoryImportState,
 	memoryOAuthConfigSource,
 	memoryOAuthExchange,
 	memoryPendingOAuthStore,
 	scriptedIntervalsGateway
 } from '../../domain/ports';
+import { FULL_HISTORY_FALLBACK_DAY, type Day } from '../../domain/history';
+import type { RemoteActivity } from '../../domain/history';
+
+/** One listed activity on a day, as the scripted gateway answers it. */
+const remote = (id: string, day: Day): RemoteActivity => ({
+	id,
+	startLocal: `${day}T08:00:00`,
+	type: 'Ride',
+	name: `Ride ${id}`,
+	externalId: null,
+	source: 'UPLOAD',
+	fileType: 'fit'
+});
 import type { OAuthClientConfig } from '../../domain/model';
 import {
 	BeginOAuthConnect,
@@ -172,20 +186,22 @@ describe('CompleteOAuthConnect', () => {
 			createdAt: 1
 		});
 		const { exchange, calls: exchangeCalls } = memoryOAuthExchange(exchangeAnswer);
+		const state = memoryImportState();
 		const complete = CompleteOAuthConnect({
 			config: memoryOAuthConfigSource(config),
 			pending,
 			exchange,
 			gateway,
 			store,
+			state,
 			bus,
 			clock: fixedClock(5)
 		});
-		return { complete, store, pending, calls, exchangeCalls, events };
+		return { complete, store, pending, state, calls, exchangeCalls, events };
 	}
 
 	it('exchanges the code, proves the token, stores the connection and clears the attempt', async () => {
-		const { complete, store, pending, calls, exchangeCalls, events } = oauthSetup();
+		const { complete, store, pending, state, calls, exchangeCalls, events } = oauthSetup();
 		const result = await complete({ code: 'code-1', state: 'state-1' });
 		expect(exchangeCalls).toEqual([
 			{
@@ -196,6 +212,9 @@ describe('CompleteOAuthConnect', () => {
 			}
 		]);
 		expect(calls.athlete).toEqual(['test-token-never-real']);
+		// The oldest-activity probe ran; with no activities listed, nothing is seeded.
+		expect(calls.oldestActivityDay).toEqual(['i1']);
+		expect(state.read()).toEqual(ok(null));
 		expect(result).toEqual({
 			ok: true,
 			value: { athleteId: 'i1', athleteName: 'Athlete', connectedAt: 5, keyHint: 'real' }
@@ -206,6 +225,64 @@ describe('CompleteOAuthConnect', () => {
 		});
 		expect(pending.read()).toEqual(ok(null));
 		expect(events).toEqual(['connected:i1']);
+	});
+
+	it('seeds the history import at the oldest activity day, so the first sync pulls everything', async () => {
+		const { complete, state, calls } = oauthSetup({
+			activities: ok([remote('b', '2026-01-10'), remote('a', '2024-03-05'), remote('c', '2025-06-01')])
+		});
+		const result = await complete({ code: 'code-1', state: 'state-1' });
+		expect(result.ok).toBe(true);
+		expect(calls.oldestActivityDay).toEqual(['i1']);
+		expect(state.read()).toEqual(
+			ok({ athleteId: 'i1', from: '2024-03-05', next: '2024-03-05', seen: [] })
+		);
+	});
+
+	it('seeds the fallback day when the oldest-activity probe fails, and still connects', async () => {
+		const { complete, store, state, events } = oauthSetup({ activities: err('offline') });
+		const result = await complete({ code: 'code-1', state: 'state-1' });
+		expect(result.ok).toBe(true);
+		expect(state.read()).toEqual(
+			ok({
+				athleteId: 'i1',
+				from: FULL_HISTORY_FALLBACK_DAY,
+				next: FULL_HISTORY_FALLBACK_DAY,
+				seen: []
+			})
+		);
+		const stored = store.read();
+		expect(stored.ok && stored.value?.athleteId).toBe('i1');
+		expect(events).toEqual(['connected:i1']);
+	});
+
+	it('stores no connection when seeding the import state fails', async () => {
+		const { gateway } = scriptedIntervalsGateway({
+			activities: ok([remote('a', '2024-03-05')])
+		});
+		const attempt = {
+			state: 'state-1',
+			verifier: 'verifier-1',
+			redirectUri: 'https://app.example/settings/intervals/callback',
+			createdAt: 1
+		};
+		const events: string[] = [];
+		const bus = new EventBus();
+		bus.on('IntervalsConnected', () => events.push('connected'));
+		const store = memoryConnectionStore();
+		const result = await CompleteOAuthConnect({
+			config: memoryOAuthConfigSource(),
+			pending: memoryPendingOAuthStore(attempt),
+			exchange: memoryOAuthExchange().exchange,
+			gateway,
+			store,
+			state: { ...memoryImportState(), write: () => err('quota') },
+			bus,
+			clock: fixedClock(5)
+		})({ code: 'code-1', state: 'state-1' });
+		expect(result).toEqual(err('quota'));
+		expect(store.read()).toEqual(ok(null));
+		expect(events).toEqual([]);
 	});
 
 	it('stores nothing on a state mismatch, a missing attempt or a missing code', async () => {
@@ -255,6 +332,7 @@ describe('CompleteOAuthConnect', () => {
 			config: memoryOAuthConfigSource(),
 			exchange: memoryOAuthExchange().exchange,
 			gateway,
+			state: memoryImportState(),
 			bus: new EventBus(),
 			clock: fixedClock(5)
 		};
