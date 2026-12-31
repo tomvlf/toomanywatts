@@ -4,11 +4,11 @@
  */
 
 import type { EventMap } from '$lib/shared-kernel/events';
+import { messages } from './messages';
 
 /** What an automatic FTP estimate changed, in plain words. */
 export function ftpNotice({ changed, ftp, raised }: EventMap['FtpEstimated']): string {
-	const current = ftp === null ? 'no current FTP' : `current FTP ${ftp} W`;
-	return raised
-		? `A ride beat your FTP: ${current} (estimated). See Athlete.`
-		: `FTP estimated from your rides: ${changed} ${changed === 1 ? 'entry' : 'entries'} updated, ${current}. See Athlete.`;
+	const m = messages();
+	const current = ftp === null ? m.no_current_ftp : m.current_ftp(ftp);
+	return raised ? m.ftp_raised(current) : m.ftp_reestimated(changed, current);
 }

@@ -7,15 +7,18 @@ The page on which the athlete makes a workout.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
-	import { defaultSport } from '$lib/shared-kernel/sports';
+	import { defaultSport, sportName } from '$lib/shared-kernel/sports';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { draftDrawing, draftStep, editorSports, type DraftStep } from '../application/editor';
+	import { messages } from './messages';
 	import WorkoutPicture from './WorkoutPicture.svelte';
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** The sports, each with what its steps can ask. */
 	const sports = editorSports();
 	/** The words for each kind of target. */
-	const labels = { pace: 'Pace', hr: 'Heart rate', power: 'Power' };
+	const labels = { pace: m.target_pace, hr: m.target_hr, power: m.target_power };
 	/** The sport the page starts with. */
 	const initial = sports.find((entry) => entry.id === defaultSport) ?? sports[0];
 	/** The chosen sport. */
@@ -86,17 +89,17 @@ The page on which the athlete makes a workout.
 		<div class="tools"><BackButton href={resolve('/library')} /></div>
 		<WorkoutPicture
 			{drawing}
-			label="The workout so far"
-			threshold={sport.id === 'ride' && ftp ? `FTP ${Math.round(ftp)} W` : 'Threshold'}
+			label={m.picture_draft_label}
+			threshold={sport.id === 'ride' && ftp ? m.threshold_ftp(Math.round(ftp)) : m.threshold}
 		/>
 	</div>
 	<form onsubmit={save}>
-		<h1>Workout editor</h1>
+		<h1>{m.editor_title}</h1>
 		<fieldset disabled={saving}>
 			<div class="row">
-				<label>Workout name <input required bind:value={name} /></label>
+				<label>{m.workout_name} <input required bind:value={name} /></label>
 				<label>
-					Sport
+					{m.sport}
 					<select
 						value={sport.id}
 						onchange={(event) => {
@@ -106,17 +109,17 @@ The page on which the athlete makes a workout.
 						}}
 					>
 						{#each sports as option (option.id)}
-							<option value={option.id}>{option.label}</option>
+							<option value={option.id}>{sportName(option.id, option.label)}</option>
 						{/each}
 					</select>
 				</label>
 			</div>
 			{#each steps as step, index (step)}
 				<fieldset class="step">
-					<legend>Step {index + 1}</legend>
+					<legend>{m.step_legend(index + 1)}</legend>
 					<div class="row">
 						<label>
-							Minutes
+							{m.minutes}
 							<input
 								type="number"
 								min="0"
@@ -127,7 +130,7 @@ The page on which the athlete makes a workout.
 							/>
 						</label>
 						<label>
-							Target
+							{m.target}
 							<select
 								value={step.kind}
 								onchange={(event) =>
@@ -139,22 +142,22 @@ The page on which the athlete makes a workout.
 							</select>
 						</label>
 						{#if step.kind === 'pace'}
-							<label>Fastest (m:ss/km) <input required bind:value={step.from} /></label>
-							<label>Slowest (m:ss/km) <input required bind:value={step.to} /></label>
+							<label>{m.fastest_pace} <input required bind:value={step.from} /></label>
+							<label>{m.slowest_pace} <input required bind:value={step.to} /></label>
 						{:else if step.kind === 'hr'}
 							<label>
-								Minimum (bpm) <input required inputmode="numeric" bind:value={step.from} />
+								{m.minimum_bpm} <input required inputmode="numeric" bind:value={step.from} />
 							</label>
 							<label>
-								Maximum (bpm) <input required inputmode="numeric" bind:value={step.to} />
+								{m.maximum_bpm} <input required inputmode="numeric" bind:value={step.to} />
 							</label>
 						{:else}
-							<label>Power (W) <input required inputmode="numeric" bind:value={step.from} /></label>
+							<label>{m.power_watts} <input required inputmode="numeric" bind:value={step.from} /></label>
 						{/if}
 					</div>
 					{#if steps.length > 1}
 						<button type="button" class="remove" onclick={() => steps.splice(index, 1)}>
-							Remove step {index + 1}
+							{m.remove_step(index + 1)}
 						</button>
 					{/if}
 				</fieldset>
@@ -166,9 +169,9 @@ The page on which the athlete makes a workout.
 					class="go quiet"
 					onclick={() => steps.push({ kind: sport.kinds[0], from: '', to: '' })}
 				>
-					Add step
+					{m.add_step}
 				</button>
-				<button type="submit" class="go">{saving ? 'Saving…' : 'Save workout'}</button>
+				<button type="submit" class="go">{saving ? m.saving : m.save_workout}</button>
 			</div>
 		</fieldset>
 	</form>

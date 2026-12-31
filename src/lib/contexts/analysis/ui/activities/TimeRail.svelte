@@ -9,6 +9,10 @@
 		type Span
 	} from '../../application/queries/activity-calendar';
 	import { monthTitle } from './labels';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * Every month since the first activity along the edge, newest on top: a tick as long as its
@@ -87,7 +91,7 @@
 	class="rail"
 	role="slider"
 	tabindex="0"
-	aria-label="Month"
+	aria-label={m.month}
 	aria-orientation="vertical"
 	aria-valuemin={0}
 	aria-valuemax={months.length - 1}

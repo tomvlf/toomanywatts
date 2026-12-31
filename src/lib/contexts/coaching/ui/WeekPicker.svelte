@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
+	import { effortName } from '$lib/shared-kernel/effort';
 	import type { SetupDay } from '../application/dto';
 	import { hours, shortHours } from '$lib/shared-kernel/format';
-	import { WEEK } from './weekdays';
+	import { weekDays } from './weekdays';
+	import { messages } from './messages';
 
 	/**
 	 * The week as seven day buttons. A chosen day shows what it becomes in the season's biggest
@@ -22,24 +23,38 @@
 		toggle: (weekday: number) => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
+	/** The days of the week with their names on screen. */
+	const days = weekDays();
 	/** The words for each kind of session. */
-	const KIND = { ...EFFORT_NAMES, long: 'Long' } as const;
+	const KIND = {
+		easy: effortName('easy'),
+		hard: effortName('hard'),
+		long: m.kind_long
+	} as const;
+	/** The same words in lower case, for the button's aria-label. */
+	const KIND_LOW = {
+		easy: m.kind_easy_low,
+		hard: m.kind_hard_low,
+		long: m.kind_long_low
+	} as const;
 	/** The minutes of the longest day. */
 	const top = $derived(Math.max(1, ...planned.map((day) => day.minutes)));
 </script>
 
-<div class="week" role="group" aria-label="Training days">
-	{#each WEEK as { label, weekday } (weekday)}
+<div class="week" role="group" aria-label={m.training_days}>
+	{#each days as { label, short, weekday } (weekday)}
 		{@const on = chosen.includes(weekday)}
 		{@const day = on ? planned.find((item) => item.weekday === weekday) : undefined}
 		<button
 			type="button"
 			aria-pressed={on}
-			aria-label={day ? `${label}, ${KIND[day.kind].toLowerCase()}, ${hours(day.minutes)}` : label}
+			aria-label={day ? m.day_kind_aria(label, KIND_LOW[day.kind], hours(day.minutes)) : label}
 			data-kind={day?.kind}
 			onclick={() => toggle(weekday)}
 		>
-			<b>{label.slice(0, 3)}</b>
+			<b>{short}</b>
 			<span class="bar" aria-hidden="true">
 				<i style:height={day ? `${(day.minutes / top) * 100}%` : '0'}></i>
 			</span>
@@ -48,7 +63,7 @@
 				<span>{day ? KIND[day.kind] : planned.length ? '--' : '\u00a0'}</span>
 				<small aria-hidden="true">{day ? shortHours(day.minutes) : '\u00a0'}</small>
 			{:else}
-				<span class="off" aria-hidden="true">Off</span>
+				<span class="off" aria-hidden="true">{m.off}</span>
 				<small>&nbsp;</small>
 			{/if}
 		</button>

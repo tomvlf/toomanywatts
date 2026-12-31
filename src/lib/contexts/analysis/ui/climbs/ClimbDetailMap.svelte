@@ -10,6 +10,10 @@ The map of one climb, with its start and its top.
 	import { categoryColor } from './palette';
 	import type { ClimbDetailDto } from '../../application/dto';
 	import 'leaflet/dist/leaflet.css';
+	import { messages } from '../messages';
+
+	/** The map's words. */
+	const m = messages();
 
 	/**
 	 * The climb alone, fitted to the view, with its start and top marked. Leaflet loads
@@ -108,23 +112,18 @@ The map of one climb, with its start and its top.
 </script>
 
 <section aria-labelledby="climb-map-heading">
-	<h2 id="climb-map-heading">Map</h2>
+	<h2 id="climb-map-heading">{m.map}</h2>
 	<div class="frame">
-		<div
-			class="map"
-			bind:this={container}
-			role="group"
-			aria-label="Map of the climb, its start and its top"
-		></div>
+		<div class="map" bind:this={container} role="group" aria-label={m.map_of_climb}></div>
 		<p class="attribution" hidden={!tiles}>
 			<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
 				{tiles?.attribution}
 			</a><span role="status">
-				{tilesFailed ? ' · Tiles unavailable, showing the offline grid' : ''}
+				{tilesFailed ? m.tiles_unavailable_offline : ''}
 			</span>
 		</p>
 	</div>
-	<p class="legend">○ start · ● top</p>
+	<p class="legend">{m.map_legend}</p>
 </section>
 
 <style>

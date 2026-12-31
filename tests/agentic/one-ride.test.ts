@@ -21,8 +21,9 @@ const where = (pattern: RegExp, allowed: readonly string[] = []) =>
 
 it('writes dates and numbers only through the shared formatters', () => {
 	expect(
-		where(/\.toLocale(?:Date|Time)?String\(|new Intl\.(?:DateTimeFormat|NumberFormat)\b/, [
+		where(/\.toLocale(?:Date|Time)?String\(|new Intl\.(?:DateTimeFormat|NumberFormat|PluralRules)\b/, [
 			'src/lib/shared-kernel/format.ts',
+			'src/lib/shared-kernel/locale.ts',
 			// Reads the parts of a date in a time zone; it writes nothing a person sees.
 			'src/lib/shared-kernel/calendar-core.ts'
 		])

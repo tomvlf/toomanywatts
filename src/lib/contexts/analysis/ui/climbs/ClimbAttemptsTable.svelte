@@ -4,6 +4,10 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { ClimbAttemptDto } from '../../application/dto';
+	import { messages } from '../messages';
+
+	/** The table's words. */
+	const m = messages();
 
 	/**
 	 * Sortable attempt ledger: date, duration and every measured output stay local.
@@ -14,12 +18,12 @@
 
 	/** The columns with their names. */
 	const columns = [
-		{ key: 'date', label: 'Date' },
-		{ key: 'duration', label: 'Duration' },
-		{ key: 'power', label: 'Avg / max power' },
-		{ key: 'speed', label: 'Avg speed' },
-		{ key: 'vam', label: 'VAM' },
-		{ key: 'hr', label: 'HR' }
+		{ key: 'date', label: m.stat_date },
+		{ key: 'duration', label: m.stat_duration },
+		{ key: 'power', label: m.avg_max_power },
+		{ key: 'speed', label: m.avg_speed },
+		{ key: 'vam', label: m.vam },
+		{ key: 'hr', label: m.stat_hr }
 	] as const;
 	/** The columns that can be sorted. */
 	type SortKey = (typeof columns)[number]['key'];
@@ -90,7 +94,7 @@
 </script>
 
 <div class="table-wrap">
-	<table aria-label="Climb attempts, newest first">
+	<table aria-label={m.climb_attempts}>
 		<thead>
 			<tr>
 				{#each columns as column (column.key)}
@@ -112,7 +116,7 @@
 					<td>
 						{#if attempt.activityId}
 							<a href={resolve('/activity/[id]', { id: attempt.activityId })}>
-								{attempt.dateMs == null ? 'Open activity' : formatDate(attempt.dateMs)}
+								{attempt.dateMs == null ? m.open_activity : formatDate(attempt.dateMs)}
 							</a>
 						{:else}
 							{formatDate(attempt.dateMs)}

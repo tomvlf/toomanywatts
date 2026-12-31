@@ -1,6 +1,13 @@
 # The welcome page
 
-`static/welcome.html` with its files in `static/welcome-assets`, served at `/welcome`.
+`static/welcome.html` with its files in `static/welcome-assets`, served at `/welcome`, plus the
+French and Dutch copies at `/welcome/fr/` and `/welcome/nl/`.
+
+The pages are generated: `scripts/welcome/page.html` is the template with `{{key}}` placeholders
+and the words live in `src/lib/contexts/app-shell/ui/messages/welcome/{en,fr,nl}.ts`. After
+changing either, run `npm run welcome-i18n`; `scripts/finalize.mjs` refuses a stale copy. See
+`docs/i18n.md` for the pattern and for adding a language. Asset addresses in the template are
+root-absolute so every copy resolves the same files.
 
 Take the pictures again after a screen on it changed:
 

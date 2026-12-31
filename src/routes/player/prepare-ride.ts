@@ -8,6 +8,7 @@
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { sportId, type SportDescriptor } from '$lib/shared-kernel/sports';
 import type { Result } from '$lib/shared-kernel/types';
+import { messages } from '$lib/contexts/riding/ui/messages';
 import type { RideRequest, RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 import type { StartChoices } from './start-choices.svelte';
 import type { PlannedLink, ShelfRecord } from './shelf';
@@ -41,6 +42,7 @@ export type PrepareInput = Readonly<{
 
 /** Checks everything, and tells what to start. */
 export async function prepareRide(input: PrepareInput): Promise<RideRequest | null> {
+	const m = messages();
 	const { session, choices, record, descriptor, value } = input;
 	const pace = descriptor.unit === 'pace';
 	const { threshold, hr } = choices;
@@ -55,7 +57,7 @@ export async function prepareRide(input: PrepareInput): Promise<RideRequest | nu
 			result.value.minutes !== record.prescription?.minutes ||
 			sportId(result.value.sport) !== record.sport
 		) {
-			input.onPlanError(result.ok ? 'The planned workout has changed.' : result.error);
+			input.onPlanError(result.ok ? m.plan_changed : result.error);
 			return null;
 		}
 	}
@@ -73,10 +75,7 @@ export async function prepareRide(input: PrepareInput): Promise<RideRequest | nu
 	const profile = record.course ? await loadCourse(record.course) : null;
 	if (session.disposed) return null;
 	if (profile && !profile.ok) {
-		input.onSheetError(
-			'course',
-			`Cannot ride this course: ${profile.error} Choose another course or ride free.`
-		);
+		input.onSheetError('course', m.cannot_ride_course(profile.error));
 		return null;
 	}
 	// Shifting needs rider plus bike mass before the ride starts; a typed weight is saved first.
@@ -92,28 +91,20 @@ export async function prepareRide(input: PrepareInput): Promise<RideRequest | nu
 			const typed = choices.bodyWeight.trim();
 			const kg = Number(typed.replace(',', '.'));
 			if (!typed || !Number.isFinite(kg)) {
-				input.onSheetError(
-					'weight',
-					'Enter your body weight in kg to shift virtual gears, or turn shifting off.'
-				);
+				input.onSheetError('weight', m.enter_weight);
 				return null;
 			}
 			const saved = await saveBodyWeight(record.sport, kg);
 			if (session.disposed) return null;
 			if (!saved.ok) {
-				input.onSheetError('weight', `Cannot save your body weight: ${saved.error}`);
+				input.onSheetError('weight', m.cannot_save_weight(saved.error));
 				return null;
 			}
 		}
 		const read = await shiftingMass();
 		if (session.disposed) return null;
 		if (!read.ok || read.value === null) {
-			input.onSheetError(
-				'weight',
-				read.ok
-					? 'Enter your body weight in kg to shift virtual gears, or turn shifting off.'
-					: `Cannot read your weight: ${read.error}`
-			);
+			input.onSheetError('weight', read.ok ? m.enter_weight : m.cannot_read_weight(read.error));
 			choices.weightNeeded = read.ok;
 			return null;
 		}

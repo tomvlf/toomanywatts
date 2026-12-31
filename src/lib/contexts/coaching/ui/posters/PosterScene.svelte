@@ -9,6 +9,7 @@
 	import { tone, type PosterId } from './poster';
 	import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';
 	import { paint } from '$lib/ui/poster/shapes';
+	import { messages } from '../messages';
 
 	/**
 	 * The chosen poster as a landscape, with the season as its front hill: scheduled minutes per
@@ -37,6 +38,8 @@
 		who?: 'man' | 'woman';
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** How long the hill takes to change, in milliseconds. */
 	const TIME = 560;
 	/** The width of the picture, in pixels. */
@@ -125,7 +128,7 @@
 	const short = $derived(!!season?.peak && wanted !== null && season.peak.minutes < wanted);
 	/** The hours of the biggest week, in words. */
 	const peak = $derived(
-		season?.peak ? `${hours(season.peak.minutes)}${w < 340 ? '' : ' a week'}` : null
+		season?.peak ? (w < 340 ? hours(season.peak.minutes) : m.a_week(hours(season.peak.minutes))) : null
 	);
 	/** Centered over the peak, but beside the goal's marker rather than over it. */
 	const inside = (x: number, width: number) =>
@@ -133,8 +136,12 @@
 	/** What the picture shows, for people who hear the page. */
 	const label = $derived(
 		season?.peak
-			? `Season climb: ${season.weeks.length} weeks, biggest week ${hours(season.peak.minutes)}, week ${season.peak.week}`
-			: 'Season climb, not planned yet'
+			? m.season_climb_label(
+					season.weeks.length,
+					hours(season.peak.minutes),
+					season.peak.week
+				)
+			: m.season_climb_empty
 	);
 </script>
 
@@ -174,9 +181,8 @@
 				style:left="12px"
 				style:top={`${place.high - 15}px`}
 			>
-				Goal {hours(wanted!)}
-			</span>
-		{/if}
+				{m.goal_hours(hours(wanted!))}
+			</span>		{/if}
 		{#if peak}
 			<span
 				class="pill"

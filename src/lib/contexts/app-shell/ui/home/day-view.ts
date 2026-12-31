@@ -6,6 +6,7 @@
  */
 import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import { formatDate, formatTime, hours } from '$lib/shared-kernel/format';
+import { sportName } from '$lib/shared-kernel/sports';
 import type { ID } from '$lib/shared-kernel/types';
 import type { HomeKind, HomeLook } from '$lib/ui/art/home.js';
 import { sportLabel } from '$lib/contexts/coaching/application/dto';
@@ -16,6 +17,7 @@ import {
 	type RoadDaySession
 } from '$lib/contexts/coaching/application/queries/coach-road';
 import type { HomeDayTarget, HomeToday } from '../../application/queries/home';
+import { messages } from '../messages';
 import type { Hills } from './hills';
 
 /** What the drawing of a day needs, without who is in it and how full the bottle is. */
@@ -76,10 +78,11 @@ export function todayView({
 	/** The time now, in ms. */
 	now: number;
 }>): DayView {
+	const m = messages();
 	const { title, line } = card;
 	if (first) return { look: { kind: 'new' }, title, line };
 	if (!day)
-		return { look: { kind: 'easy', steps: EASY_HOUR }, title, line: line || 'Ride what you like' };
+		return { look: { kind: 'easy', steps: EASY_HOUR }, title, line: line || m.ride_what_you_like };
 
 	const session = day.road.weeks.flatMap((week) => week.days).find((item) => item.today)?.session;
 	switch (day.road.card.state) {
@@ -94,7 +97,7 @@ export function todayView({
 					written: offered.intensity === 'hard' && !!hills?.names.length
 				},
 				title,
-				line: `${hours(offered.minutes)}, done at ${formatTime(now + offered.minutes * 60_000)}`
+				line: m.done_at(hours(offered.minutes), formatTime(now + offered.minutes * 60_000))
 			};
 		}
 		case 'done':
@@ -119,10 +122,11 @@ export function todayView({
 
 /** The name of a day beside today: "Yesterday", "Tomorrow" or "Saturday". */
 export function dayWord(date: string, today: string): string {
+	const m = messages();
 	const ahead = calendarDayDiff(today, date);
-	if (ahead === 0) return 'Today';
-	if (ahead === 1) return 'Tomorrow';
-	return ahead === -1 ? 'Yesterday' : formatDate(date, 'weekday');
+	if (ahead === 0) return m.day_today;
+	if (ahead === 1) return m.day_tomorrow;
+	return ahead === -1 ? m.day_yesterday : formatDate(date, 'weekday');
 }
 
 /** Another day of this week. */
@@ -144,41 +148,39 @@ export function dayView({
 	/** Whether there is a plan: without one an empty day is not called rest. */
 	planned: boolean;
 }>): DayView {
+	const m = messages();
 	const when = dayWord(day.date, today);
 	const { session, mark } = day;
-	if (mark === 'goal') return { look: { kind: 'goal' }, title: goal ?? 'Goal day', line: when };
+	if (mark === 'goal') return { look: { kind: 'goal' }, title: goal ?? m.goal_day, line: when };
 	if (!session) {
 		if (mark === 'done')
 			return {
 				look: { kind: 'easy', steps: EASY_HOUR, done: true },
-				title: 'Done',
-				line: `${when}, ${hours(day.riddenMinutes)}`
+				title: m.done,
+				line: m.line_when(when, hours(day.riddenMinutes))
 			};
-		const empty = day.date < today ? 'No activity' : 'Free day';
-		return { look: { kind: 'rest' }, title: planned ? 'Rest day' : empty, line: when };
+		const empty = day.date < today ? m.no_activity : m.free_day;
+		return { look: { kind: 'rest' }, title: planned ? m.rest_day : empty, line: when };
 	}
 	const look = { kind: landOf(session), steps: stepsOf(hills, session.minutes) };
 	const title = kindLabel(session.kind, session.sport, sportLabel);
 	switch (mark) {
 		case 'done': {
-			const line = `${when}, ${hours(session.done ?? day.riddenMinutes)}`;
+			const line = m.line_when(when, hours(session.done ?? day.riddenMinutes));
 			return { look: { ...look, done: true }, title, line };
 		}
 		case 'held':
-			return { look: { ...look, held: true }, title, line: `${when}, held back` };
+			return { look: { ...look, held: true }, title, line: m.held_back(when) };
 		case 'missed':
-			return { look: { ...look, absent: true }, title, line: `${when}, missed` };
+			return { look: { ...look, absent: true }, title, line: m.missed(when) };
 		case 'open':
-			return { look: { ...look, absent: true }, title, line: `${when}, nothing recorded` };
+			return { look: { ...look, absent: true }, title, line: m.nothing_recorded(when) };
 		default: {
 			const written = session.intensity === 'hard' && !!hills?.names.length;
-			return { look: { ...look, written }, title, line: `${when}, ${hours(session.minutes)}` };
+			return { look: { ...look, written }, title, line: m.line_when(when, hours(session.minutes)) };
 		}
 	}
 }
-
-/** The way back to today, on every other day. */
-const BACK: DayButton = { kind: 'today', label: 'Today' };
 
 /** The buttons of another day, the main one first. A past workout cannot move: that day is over. */
 export function dayButtons({
@@ -202,31 +204,37 @@ export function dayButtons({
 	/** Whether this plan lets the athlete say that a session was missed. */
 	marks: boolean;
 }>): readonly DayButton[] {
+	const m = messages();
+	/** The way back to today, on every other day. */
+	const BACK: DayButton = { kind: 'today', label: m.day_today };
 	const { session } = day;
-	const sport = session ? sportLabel(session.sport).toLowerCase() : 'activity';
+	/** The sport in words, or the generic activity word without a session. */
+	const sport = session
+		? sportName(session.sport, sportLabel(session.sport))
+		: m.activity_word;
 	switch (day.mark) {
 		case 'done':
 			return target.kind === 'activity'
-				? [{ kind: 'activity', id: target.id, label: `See the ${sport}` }, BACK]
-				: [{ kind: 'calendar', label: 'See the day' }, BACK];
+				? [{ kind: 'activity', id: target.id, label: m.see_sport(sport) }, BACK]
+				: [{ kind: 'calendar', label: m.see_day }, BACK];
 		case 'planned':
 			return swaps
-				? [{ kind: 'swap', sessionId: session!.id, label: 'Swap with today' }, BACK]
-				: [{ kind: 'workout', id: session!.workoutId, label: 'See the workout' }, BACK];
+				? [{ kind: 'swap', sessionId: session!.id, label: m.swap_today }, BACK]
+				: [{ kind: 'workout', id: session!.workoutId, label: m.see_workout }, BACK];
 		case 'missed':
-			return [{ kind: 'workout', id: session!.workoutId, label: 'See the workout' }, BACK];
+			return [{ kind: 'workout', id: session!.workoutId, label: m.see_workout }, BACK];
 		case 'open':
 			return [
-				{ kind: 'import', label: `Import the ${sport}` },
-				marks ? { kind: 'missed', label: 'I missed it' } : BACK
+				{ kind: 'import', label: m.import_sport(sport) },
+				marks ? { kind: 'missed', label: m.missed_it } : BACK
 			];
 		case 'held':
-			return [{ kind: 'coach', label: 'Why' }, BACK];
+			return [{ kind: 'coach', label: m.why }, BACK];
 		case 'goal':
-			return [{ kind: 'coach', label: 'See the plan' }, BACK];
+			return [{ kind: 'coach', label: m.see_plan }, BACK];
 		default:
 			return planned && day.date > today
-				? [{ kind: 'calendar', label: 'Add a workout' }, BACK]
+				? [{ kind: 'calendar', label: m.add_workout }, BACK]
 				: [BACK];
 	}
 }

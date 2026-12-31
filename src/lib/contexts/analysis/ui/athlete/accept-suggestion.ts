@@ -9,10 +9,17 @@ import { formatClock } from '$lib/shared-kernel/units';
 import type { Result } from '$lib/shared-kernel/types';
 import type { ThresholdEditInput, ThresholdOverview } from '../../application/dto';
 import type { LabelField } from './body-layout';
+import { messages } from '../messages';
 
 /** The name of the value a label holds, in words, lowercase for a sentence. */
-const fieldName = (overview: ThresholdOverview, field: LabelField): string =>
-	field === 'hr' ? 'threshold heart rate' : overview.unit === 'pace' ? 'threshold pace' : 'FTP';
+const fieldName = (overview: ThresholdOverview, field: LabelField): string => {
+	const m = messages();
+	return field === 'hr'
+		? m.threshold_heart_rate_lower
+		: overview.unit === 'pace'
+			? m.threshold_pace_lower
+			: m.ftp;
+};
 
 /** A value as its label shows it: watts, minutes per kilometre or bpm. */
 const showValue = (overview: ThresholdOverview, field: LabelField, value: number): string =>
@@ -51,11 +58,12 @@ export function suggestionMark(
 	overview: ThresholdOverview,
 	field: LabelField
 ): Readonly<{ text: string; suffix: string }> | null {
+	const m = messages();
 	const input = acceptSuggestion(overview, field);
 	if (!input || input.value === null) return null;
 	return {
-		text: `Use ${showValue(overview, field, input.value)}`,
-		suffix: ` as your new ${fieldName(overview, field)}`
+		text: m.use_value(showValue(overview, field, input.value)),
+		suffix: m.as_your_new(fieldName(overview, field))
 	};
 }
 
@@ -68,11 +76,16 @@ export function acceptNotice(
 	field: LabelField,
 	saved: Result<unknown>
 ): Readonly<{ ok: boolean; text: string }> | null {
+	const m = messages();
 	const input = acceptSuggestion(overview, field);
 	if (!input || input.value === null) return null;
 	if (!saved.ok) return { ok: false, text: saved.error };
 	return {
 		ok: true,
-		text: `Saved ${fieldName(overview, field)} ${showValue(overview, field, input.value)} from ${formatDate(input.effectiveFrom, 'date', 'UTC')}`
+		text: m.saved_notice(
+			fieldName(overview, field),
+			showValue(overview, field, input.value),
+			formatDate(input.effectiveFrom, 'date', 'UTC')
+		)
 	};
 }

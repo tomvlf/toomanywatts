@@ -8,6 +8,10 @@
 	import type { SportZones } from '../../application/dto';
 	import { zoneName } from '../zone-names';
 	import { zoneRangeShort } from './zones-text';
+	import { messages } from '../messages';
+
+	/** The table's words. */
+	const m = messages();
 
 	let {
 		sport,
@@ -40,17 +44,17 @@
 	);
 </script>
 
-<section aria-label="Training zones">
+<section aria-label={m.training_zones}>
 	{#if zones && !zones.ok}
 		<p role="alert">{zones.error}</p>
 	{:else}
 		<table>
-			<caption class="visually-hidden">{ride ? 'Bike zones' : 'Run zones'}</caption>
+			<caption class="visually-hidden">{ride ? m.bike_zones : m.run_zones}</caption>
 			<thead>
 				<tr>
-					<th><span class="visually-hidden">Zone</span></th>
-					<th>{ride ? 'Watts' : 'Min/km'}</th>
-					{#if usesHr}<th>Heart</th>{/if}
+					<th><span class="visually-hidden">{m.zone}</span></th>
+					<th>{ride ? m.watts : m.min_per_km}</th>
+					{#if usesHr}<th>{m.heart}</th>{/if}
 				</tr>
 			</thead>
 			<tbody>
@@ -66,7 +70,7 @@
 				{/each}
 			</tbody>
 		</table>
-		<p class="note">Not medical advice</p>
+		<p class="note">{m.not_medical_advice}</p>
 	{/if}
 </section>
 

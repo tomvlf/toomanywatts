@@ -4,7 +4,13 @@
  */
 
 import type { AuditEntry, CoachDecision, Plan } from '../domain/model';
-import { getSport, sportId, type LoadStrategy, type SportId } from '$lib/shared-kernel/sports';
+import {
+	getSport,
+	sportId,
+	sportName,
+	type LoadStrategy,
+	type SportId
+} from '$lib/shared-kernel/sports';
 export type {
 	AppliedRule,
 	AuditEntry,
@@ -72,11 +78,14 @@ export type CoachOverviewDto = Readonly<{
 	audit: readonly AuditEntry[];
 }>;
 
-/** Resolve plan and recommendation labels, retaining the normalized ID for an unknown sport. */
+/**
+ * Resolve plan and recommendation labels, retaining the normalized ID for an unknown sport.
+ * The name follows the active locale; a sport without its own word keeps its registry label.
+ */
 export function sportLabel(sport?: SportId): string {
 	const id = sportId(sport);
 	const result = getSport(id);
-	return result.ok ? result.value.label : id;
+	return result.ok ? sportName(id, result.value.label) : id;
 }
 
 /** Display explicit methods by name without implying a TSS method when the coach chose none. */

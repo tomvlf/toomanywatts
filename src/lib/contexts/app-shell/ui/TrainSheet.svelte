@@ -5,6 +5,7 @@
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { TrainToday } from '../application/queries/train-today';
+	import { messages } from './messages';
 	import NavIcon from './NavIcon.svelte';
 
 	/**
@@ -25,6 +26,8 @@
 		readToday: () => Promise<Result<TrainToday | null>>;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts the sheet on a switch. */
+	const m = messages();
 	/** The name and sport of a ride without a plan, asked again each time the sheet opens. */
 	const free = $derived.by(() => {
 		void open;
@@ -63,15 +66,15 @@
 	</svg>
 {/snippet}
 
-<Sheet title="Train" bind:open>
+<Sheet title={m.pages.train} bind:open>
 	{#if today && !today.ok}
-		<p role="alert">Couldn't read your plan. {today.error}</p>
+		<p role="alert">{m.train_read_fail(today.error)}</p>
 	{/if}
 	<ul>
 		{#if today === null}
 			<li aria-busy="true">
 				<span class="row-loading">
-					{@render row('calendar', 'Today', '…')}
+					{@render row('calendar', m.day_today, '…')}
 				</span>
 			</li>
 		{:else if today.ok && today.value}
@@ -81,7 +84,7 @@
 					href={resolve('/player')}
 					onclick={(event) => start(event, { plannedSession: { planId, plannedSessionId } })}
 				>
-					{@render row('calendar', 'Today', line)}
+					{@render row('calendar', m.day_today, line)}
 				</a>
 			</li>
 		{/if}
@@ -95,12 +98,12 @@
 		</li>
 		<li>
 			<a href={resolve('/library')} onclick={() => (open = false)}>
-				{@render row('library', 'Library')}
+				{@render row('library', m.pages.library)}
 			</a>
 		</li>
 		<li>
 			<a href={resolve('/routes')} onclick={() => (open = false)}>
-				{@render row('routes', 'Routes')}
+				{@render row('routes', m.pages.routes)}
 			</a>
 		</li>
 	</ul>

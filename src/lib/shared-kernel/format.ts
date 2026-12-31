@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// The app's one way to write a date, a duration and a large number. The words of the app are
-// English, so its dates are too, whatever the browser's language. Clocks, paces and distances
-// stand in units.ts. tests/agentic/one-ride.test.ts keeps other formatters out.
+// The app's one way to write a date, a duration and a large number, in the active locale's own
+// words and order. English keeps its fixed en-GB forms whatever the browser's region; French and
+// Dutch follow their own CLDR conventions. Clocks, paces and distances stand in units.ts.
+// tests/agentic/one-ride.test.ts keeps other formatters out.
 
-const LOCALE = 'en-GB';
+import { getLocale, intlTag, unitWords } from './locale';
+
 /** One day in milliseconds, to turn a day number into a moment. */
 const DAY_MS = 86_400_000;
 
-/** Every way the app writes a date, with an example of each. */
+/** Every way the app writes a date, with an example of each (English forms). */
 const FORMS = {
 	/** "Thursday" */
 	weekday: { weekday: 'long' },
@@ -41,16 +43,17 @@ const FORMS = {
 /** The name of one of those ways. */
 export type DateForm = keyof typeof FORMS;
 
-/** Formatters made so far, by form and time zone: making one is slow, using it is fast. */
+/** Formatters made so far, by locale, form and time zone: making one is slow, using it is fast. */
 const formats = new Map<string, Intl.DateTimeFormat>();
-/** Get the formatter for a form and time zone, making it only once. */
+/** Get the formatter for a form and time zone in the active locale, making it only once. */
 function format(form: DateForm | 'time', timeZone?: string): Intl.DateTimeFormat {
-	const key = `${form} ${timeZone ?? ''}`;
+	const tag = intlTag(getLocale());
+	const key = `${tag} ${form} ${timeZone ?? ''}`;
 	let found = formats.get(key);
 	if (!found) {
 		const options: Intl.DateTimeFormatOptions =
 			form === 'time' ? { hour: '2-digit', minute: '2-digit' } : FORMS[form];
-		found = new Intl.DateTimeFormat(LOCALE, { ...options, timeZone });
+		found = new Intl.DateTimeFormat(tag, { ...options, timeZone });
 		formats.set(key, found);
 	}
 	return found;
@@ -69,6 +72,7 @@ export function formatDate(
 	const at = day ? Date.parse(`${when}T12:00:00Z`) : when;
 	if (at == null || !Number.isFinite(at)) return '--';
 	// en-GB puts a comma after a short weekday and none after a long one; the app never does.
+	// French and Dutch write no comma in these forms either, so the strip is safe for all.
 	return format(form, day ? 'UTC' : timeZone)
 		.format(at)
 		.replace(',', '');
@@ -96,9 +100,10 @@ const two = (value: number) => String(value).padStart(2, '0');
 /** Minutes as the app says them: "45 min", "4 h", "6 h 58", "--" when unknown. */
 export function hours(minutes: number | null | undefined): string {
 	if (minutes == null || !Number.isFinite(minutes)) return '--';
+	const { hour, minute } = unitWords();
 	const { h, m } = split(minutes);
-	if (!h) return `${m} min`;
-	return m ? `${h} h ${two(m)}` : `${h} h`;
+	if (!h) return `${m} ${minute}`;
+	return m ? `${h} ${hour} ${two(m)}` : `${h} ${hour}`;
 }
 
 /** The same in the least room, for a day's column: "45", "6:58", "--" when unknown. */
@@ -113,10 +118,11 @@ const numbers = new Map<string, Intl.NumberFormat>();
 
 /** A number with its thousands apart: "1,305", or with `digits` decimals at most (`fixed`: always). */
 export function formatNumber(value: number, digits = 0, fixed = false): string {
-	const key = `${digits} ${fixed}`;
+	const tag = intlTag(getLocale());
+	const key = `${tag} ${digits} ${fixed}`;
 	let found = numbers.get(key);
 	if (!found) {
-		found = new Intl.NumberFormat(LOCALE, {
+		found = new Intl.NumberFormat(tag, {
 			minimumFractionDigits: fixed ? digits : 0,
 			maximumFractionDigits: digits
 		});
@@ -136,4 +142,4 @@ export function formatKm(metres: number): string {
 
 /** A part of a road, counted from its start: "12 to 34.5 km". */
 export const formatKmRange = (fromM: number, toM: number): string =>
-	`${formatKm(fromM)} to ${formatKm(toM)} km`;
+	`${formatKm(fromM)} ${unitWords().to} ${formatKm(toM)} km`;

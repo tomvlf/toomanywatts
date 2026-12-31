@@ -1,11 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { kindLabel } from '$lib/contexts/coaching/application/queries/coach-road';
 	import { hours } from '$lib/shared-kernel/format';
 	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
-	import { sportLabel } from '$lib/contexts/coaching/application/dto';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { weekdayLong } from './format';
+	import { messages } from '../messages';
 
 	/**
 	 * The Add sheet: the few catalog workouts a free day offers — an easy ride, a hard ride,
@@ -33,20 +32,22 @@
 		onpick: (row: QuickWorkout) => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The title: "Add to today", or the name of the day. */
-	const title = $derived(day === today ? 'Add to today' : `Add to ${weekdayLong(day)}`);
+	const title = $derived(day === today ? m.add_to_today : m.add_to_day(weekdayLong(day)));
 </script>
 
 <Sheet {title} bind:open>
 	{#if rows == null}
-		<p class="loading" role="status">Loading…</p>
+		<p class="loading" role="status">{m.loading}</p>
 	{:else}
 		<ul class="rows">
 			{#each rows as row (row.workout.id)}
 				<li>
 					<button type="button" disabled={saving} onclick={() => onpick(row)}>
 						<b>{hours(row.workout.minutes)}</b>
-						<span>{kindLabel(row.intensity, row.sport, sportLabel)}</span>
+						<span>{m.kind_sport(row.intensity, row.sport)}</span>
 					</button>
 				</li>
 			{/each}

@@ -4,6 +4,10 @@
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { PowerBand, PowerBands } from '../../application/queries/activity-detail';
 	import { bandRange, bandsTakeaway, share } from './power-bands';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * Time in power zones (seven from the samples, or the four stored bands) as one table whose last column is the bar, so the
@@ -48,22 +52,22 @@
 </script>
 
 <section aria-labelledby="bands-heading">
-	<h2 id="bands-heading">Where the time went</h2>
+	<h2 id="bands-heading">{m.where_time_went}</h2>
 	{#if bands}
 		<p>{bandsTakeaway(bands)}</p>
 		<div class="table-wrap">
 			<table>
-				<caption class="sr-only">Time in power zones, sortable by zone and time</caption>
+				<caption class="sr-only">{m.time_in_power_zones}</caption>
 				<thead>
 					<tr>
 						<th scope="col" aria-sort={ariaSort('zone')}>
-							<button type="button" onclick={() => sort('zone')}>Zone</button>
+							<button type="button" onclick={() => sort('zone')}>{m.stat_zone}</button>
 						</th>
-						<th scope="col">Range</th>
+						<th scope="col">{m.stat_range}</th>
 						<th scope="col" aria-sort={ariaSort('minutes')}>
-							<button type="button" onclick={() => sort('minutes')}>Time</button>
+							<button type="button" onclick={() => sort('minutes')}>{m.stat_time}</button>
 						</th>
-						<th scope="col">Share</th>
+						<th scope="col">{m.stat_share}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -86,7 +90,7 @@
 			</table>
 		</div>
 	{:else if analyzed}
-		<p>-- · <a href={resolve('/athlete')}>Set FTP</a></p>
+		<p>-- · <a href={resolve('/athlete')}>{m.set_ftp}</a></p>
 	{:else}
 		<p>--</p>
 	{/if}

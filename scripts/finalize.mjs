@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { BUNDLED_PACKAGES } from './bundled-packages.mjs';
 import { isFirstVisit } from './first-visit.mjs';
 import { bundle } from './welcome-land.mjs';
+import { LOCALES as WELCOME_LOCALES, renderLocale } from './welcome-i18n.mjs';
 
 // licenses.txt must carry the license of every package that ships, and nothing stale.
 const shipped = new Set(JSON.parse(readFileSync(BUNDLED_PACKAGES, 'utf8')).map((pkg) => pkg.name));
@@ -24,6 +25,12 @@ if (uncredited.length || unshipped.length)
 // The welcome page's script is generated and committed; refuse a stale copy, as with credits.json.
 if (readFileSync('static/welcome-assets/land.js', 'utf8') !== bundle())
 	throw Error('static/welcome-assets/land.js is stale: run npm run welcome-land.');
+
+// The welcome page in every language is generated and committed too; refuse stale copies.
+for (const locale of WELCOME_LOCALES) {
+	if (readFileSync(locale.out, 'utf8') !== renderLocale(locale.code))
+		throw Error(`${locale.out} is stale: run npm run welcome-i18n.`);
+}
 
 // Kit's bootstrap needs document.currentScript, so keep a classic external script.
 const base = process.env.TMW_BASE ?? '';
@@ -82,7 +89,7 @@ const metaCsp = csp
 			directive && !/^(frame-ancestors|base-uri|form-action|report-uri|sandbox)\b/.test(directive)
 	)
 	.join('; ');
-for (const page of ['200', 'privacy', 'index', 'welcome']) {
+for (const page of ['200', 'privacy', 'index', 'welcome', 'welcome/fr/index', 'welcome/nl/index']) {
 	const path = `build/${page}.html`;
 	writeFileSync(
 		path,

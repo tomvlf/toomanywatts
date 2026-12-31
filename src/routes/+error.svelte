@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { EMPTY } from '$lib/ui/art/empty.js';
+	import { messages } from '$lib/contexts/app-shell/ui/messages';
 
 	/**
 	 * The app shell's own error page (DESIGN.md): when a lazy route cannot load, offline or
@@ -12,6 +13,7 @@
 	 * Behind the words stands the dead end of EMPTY.deadEnd, fixed under the whole content
 	 * area, from the sidebar to the tab bar.
 	 */
+	const m = messages();
 	let offline = $state(false);
 	/** The size of the content area, for the picture behind the words. */
 	let width = $state(0);
@@ -44,16 +46,16 @@
 </div>
 
 <section class="error-page">
-	<h1>{page.status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
-	<p>{page.error?.message ?? 'This page could not be loaded.'}</p>
+	<h1>{page.status === 404 ? m.error_not_found : m.error_went_wrong}</h1>
+	<p>{page.error?.message ?? m.error_load_failed}</p>
 	{#if offline}
-		<p role="status">You appear to be offline. Reconnect to your network, then reload.</p>
+		<p role="status">{m.error_offline}</p>
 	{:else}
-		<p>The address may be wrong, or the app may need a reload.</p>
+		<p>{m.error_address}</p>
 	{/if}
 	<div class="actions">
-		<a class="go" href={resolve('/')}>Home</a>
-		<button type="button" class="go quiet" onclick={() => window.location.reload()}>Reload</button>
+		<a class="go" href={resolve('/')}>{m.pages.home}</a>
+		<button type="button" class="go quiet" onclick={() => window.location.reload()}>{m.reload}</button>
 	</div>
 </section>
 

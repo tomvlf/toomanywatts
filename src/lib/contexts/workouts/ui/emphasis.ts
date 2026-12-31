@@ -3,16 +3,16 @@
  * @file The words for each kind of effort.
  */
 
-import { EMPHASIS_NAMES } from '$lib/shared-kernel/effort';
+import { emphasisName } from '$lib/shared-kernel/effort';
 import type { LibraryWorkoutDto } from '../application/dto';
-
-/** What each kind of effort is called on screen. */
-export const emphasisLabels = EMPHASIS_NAMES;
+import { messages } from './messages';
 
 /** The effort a library row shows. Local workouts have no calibrated effort, so they say whose they are. */
-export const effortLabel = (item: Pick<LibraryWorkoutDto, 'emphasis' | 'source'>): string =>
-	item.emphasis
-		? emphasisLabels[item.emphasis]
+export const effortLabel = (item: Pick<LibraryWorkoutDto, 'emphasis' | 'source'>): string => {
+	const m = messages();
+	return item.emphasis
+		? emphasisName(item.emphasis)
 		: item.source === 'basic'
-			? 'Basic'
-			: 'Your workout';
+			? m.basic
+			: m.your_workout;
+};

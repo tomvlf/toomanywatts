@@ -4,7 +4,7 @@
  */
 
 import type { PlanPreviewWeek } from '../../application/dto';
-import { PHASES } from '../season-chart';
+import { phaseTitle } from '../season-chart';
 import { n } from '$lib/ui/poster/shapes';
 
 /** Points along the season's outline; enough for smooth slopes on the widest screen. */
@@ -127,7 +127,7 @@ export function phaseSpans(weeks: readonly Pick<PlanPreviewWeek, 'phase'>[]): Ph
 	const spans: { name: string; from: number; weeks: number }[] = [];
 	weeks.forEach(({ phase }, index) => {
 		const last = spans.at(-1);
-		const name = PHASES[phase].name;
+		const name = phaseTitle(phase);
 		if (last && (phase === 'recovery' || last.name === name)) last.weeks += 1;
 		else spans.push({ name, from: index, weeks: 1 });
 	});

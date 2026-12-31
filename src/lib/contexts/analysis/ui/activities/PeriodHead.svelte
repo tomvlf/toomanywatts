@@ -2,6 +2,10 @@
 <script lang="ts">
 	import type { ViewUnit } from '../../application/queries/activity-calendar';
 	import type { SummaryPart } from './labels';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/** The view switch, the current chart period, and the tools around the activity list. */
 	let {
@@ -45,26 +49,31 @@
 	{/if}
 {/snippet}
 
-<h1 class="visually-hidden">Activities</h1>
+<h1 class="visually-hidden">{m.activities}</h1>
 {#if unit !== 'list'}
 	<header>
 		<div class="tools">
 			<button
 				type="button"
-				aria-label="Earlier {unit}"
+				aria-label={m.earlier_unit(unit === 'year' ? m.year : m.month)}
 				disabled={!earlier}
 				onclick={() => step(-1)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 			</button>
-			<button type="button" aria-label="Later {unit}" disabled={!later} onclick={() => step(1)}>
+			<button
+				type="button"
+				aria-label={m.later_unit(unit === 'year' ? m.year : m.month)}
+				disabled={!later}
+				onclick={() => step(1)}
+			>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 			</button>
 		</div>
 	</header>
 {/if}
 <div class="totals-row">
-	<div class="totals" role="group" aria-label="Activities view">
+	<div class="totals" role="group" aria-label={m.activities_view}>
 		{#each totals as total (total.unit)}
 			<button type="button" aria-pressed={total.unit === unit} onclick={() => show(total.unit)}>
 				<span class="name">{total.name}</span>
@@ -72,7 +81,13 @@
 			</button>
 		{/each}
 	</div>
-	<button type="button" class="search" aria-label="Search" aria-haspopup="dialog" onclick={search}>
+	<button
+		type="button"
+		class="search"
+		aria-label={m.search}
+		aria-haspopup="dialog"
+		onclick={search}
+	>
 		<svg viewBox="0 0 24 24" aria-hidden="true">
 			<path d="M4 11a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM16 16l5 5" />
 		</svg>
@@ -82,7 +97,7 @@
 	<div class="period-line">
 		<span class="period-title">{title}</span>
 		<button type="button" class="sum" aria-haspopup="dialog" onclick={numbers}>
-			<span class="visually-hidden">Numbers:</span>
+			<span class="visually-hidden">{m.numbers}</span>
 			{#each summary as part (part.text)}<span>{@render said(part)}</span>{/each}
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 		</button>

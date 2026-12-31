@@ -3,6 +3,7 @@
 	import type { MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { dayName } from './format';
+	import { messages } from '../messages';
 
 	/**
 	 * The Move sheet: the days a workout can move to, each a button with the day, what the
@@ -29,11 +30,14 @@
 		/** Called with the chosen day. */
 		onpick: (day: string) => void;
 	} = $props();
+
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 </script>
 
 <Sheet {title} bind:open>
 	{#if days == null}
-		<p class="loading" role="status">Loading…</p>
+		<p class="loading" role="status">{m.loading}</p>
 	{:else}
 		<ul class="rows">
 			{#each days as day (day.date)}
@@ -44,7 +48,7 @@
 							{day.hold}
 							{#if day.warning}<small>{day.warning}</small>{/if}
 						</span>
-						{#if day.best}<em>Best</em>{/if}
+						{#if day.best}<em>{m.best}</em>{/if}
 					</button>
 				</li>
 			{/each}

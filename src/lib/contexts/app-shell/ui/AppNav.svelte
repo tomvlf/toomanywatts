@@ -3,6 +3,7 @@
 	import { asset, resolve } from '$app/paths';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { TrainToday } from '../application/queries/train-today';
+	import { messages } from './messages';
 	import NavIcon from './NavIcon.svelte';
 	import PageSwitch from './PageSwitch.svelte';
 	import TrainSheet from './TrainSheet.svelte';
@@ -26,18 +27,20 @@
 		/** Asks the coach for today's session. */
 		readToday: () => Promise<Result<TrainToday | null>>;
 	} = $props();
+	/** The active language's words; the layout re-mounts the navigation on a switch. */
+	const m = messages();
 	/** Whether the Train sheet is open. */
 	let training = $state(false);
 </script>
 
 {#snippet link(id: PageId)}
 	<a href={resolve(PAGES[id].href)} aria-current={isCurrent(pathname, id) ? 'page' : undefined}>
-		<NavIcon name={id} /><span>{PAGES[id].label}</span>
+		<NavIcon name={id} /><span>{m.pages[id]}</span>
 	</a>
 {/snippet}
 
-<nav class="sidebar" aria-label="Main">
-	<a class="brand" href={resolve('/')} aria-label="Start page">
+<nav class="sidebar" aria-label={m.nav_main}>
+	<a class="brand" href={resolve('/')} aria-label={m.nav_start_page}>
 		<img src={asset('icons/192.png')} alt="" width="36" height="36" />
 	</a>
 	{#each NAV_GROUPS as { pages, side } (pages[0])}
@@ -52,7 +55,7 @@
 	</ul>
 </nav>
 
-<nav class="tabs" aria-label="Main">
+<nav class="tabs" aria-label={m.nav_main}>
 	<ul>
 		{#each NAV_GROUPS as group (group.pages[0])}
 			{@const id = group.pages[0]}
@@ -61,7 +64,7 @@
 				{#if id === 'train'}
 					<button
 						type="button"
-						aria-label="Train"
+						aria-label={m.nav_train}
 						aria-haspopup="dialog"
 						aria-current={here ? 'true' : undefined}
 						onclick={() => (training = true)}
@@ -73,7 +76,7 @@
 						href={resolve(PAGES[id].href)}
 						aria-current={here ? (PAGES[id].href === pathname ? 'page' : 'true') : undefined}
 					>
-						<NavIcon name={id} /><span>{PAGES[id].label}</span>
+						<NavIcon name={id} /><span>{m.pages[id]}</span>
 					</a>
 				{/if}
 			</li>

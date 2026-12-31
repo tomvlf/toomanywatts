@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from './locale';
 import { isActivityKind, kindLabel } from './activity-kind';
 
 it('names a kind for its sport, and falls back to the sport label', () => {
@@ -13,4 +14,20 @@ it('accepts only known kinds from storage', () => {
 	expect(isActivityKind('gravel')).toBe(true);
 	expect(isActivityKind('swim')).toBe(false);
 	expect(isActivityKind(undefined)).toBe(false);
+});
+
+describe('kind labels in other locales', () => {
+	afterEach(() => setLocale('en'));
+
+	it('speaks French and Dutch, and keeps English after switching back', () => {
+		setLocale('fr');
+		expect(kindLabel('ride', 'mtb', 'Vélo')).toBe('Sortie VTT');
+		expect(kindLabel('run', 'indoor', 'Course à pied')).toBe('Course sur tapis');
+		expect(kindLabel('ride', null, 'Vélo')).toBe('Vélo');
+		setLocale('nl');
+		expect(kindLabel('ride', 'gravel', 'Fietsrit')).toBe('Gravelrit');
+		expect(kindLabel('run', 'trail', 'Loop')).toBe('Trailrun');
+		setLocale('en');
+		expect(kindLabel('ride', 'mtb', 'Ride')).toBe('Mountain bike ride');
+	});
 });

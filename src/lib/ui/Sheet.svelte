@@ -4,6 +4,7 @@
 	// phones and a side panel from 900 px. Title focused on opening, Escape and a tap beside it
 	// close it, and the browser returns focus to where it came from.
 	import { onMount, type Snippet } from 'svelte';
+	import { messages } from '$lib/ui/messages';
 
 	/** What the page gives this component. */
 	let {
@@ -36,6 +37,9 @@
 		/** What is in it. */
 		children: Snippet;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 
 	/** The panel on screen. */
 	let dialog = $state<HTMLDialogElement>();
@@ -135,7 +139,7 @@
 >
 	<div class="sheet-top">
 		<h2 bind:this={heading} tabindex="-1">{title}</h2>
-		<button type="button" class="round" aria-label="Close" onclick={() => (open = false)}>
+		<button type="button" class="round" aria-label={m.close} onclick={() => (open = false)}>
 			<svg
 				viewBox="0 0 24 24"
 				width="22"

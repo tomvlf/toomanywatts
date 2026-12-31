@@ -10,6 +10,7 @@ the button's width times the scale.
 <script lang="ts">
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { TRAIN, type TrainWorld } from '$lib/ui/art/train.js';
+	import { messages } from '$lib/contexts/riding/ui/messages';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
 	import type { RideDisc } from '$lib/contexts/riding/ui/record/ride-pieces';
@@ -42,6 +43,8 @@ the button's width times the scale.
 		onkeydown: (event: KeyboardEvent) => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** The empty record: vinyl only. */
 	const EMPTY: RideDisc = { pieces: [], total: 3600, at: null };
 
@@ -87,7 +90,7 @@ the button's width times the scale.
 			type="button"
 			class="hit"
 			style:scale
-			aria-label={`Start ${name}`}
+			aria-label={m.start_named(name)}
 			{disabled}
 			onclick={onplay}
 			{onkeydown}

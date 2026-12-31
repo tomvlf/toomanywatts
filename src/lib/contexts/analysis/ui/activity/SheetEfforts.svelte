@@ -2,21 +2,23 @@
 <script lang="ts">
 	import type { SheetFocus } from './sheet-focus.svelte';
 	import type { EffortRow } from './sheet-numbers';
+	import { messages } from '../messages';
 
 	/** Best efforts beside the best of the weeks before; each selects where it happened. */
 	let { efforts, focus }: { efforts: readonly EffortRow[]; focus: SheetFocus } = $props();
+	const m = messages();
 </script>
 
-<section aria-label="Best efforts">
-	<h2>Best efforts</h2>
-	<div role="group" aria-label="Beside the six weeks before">
+<section aria-label={m.best_efforts}>
+	<h2>{m.best_efforts}</h2>
+	<div role="group" aria-label={m.beside_six_weeks_before}>
 		{#each efforts as effort (effort.id)}
 			<button
 				type="button"
 				disabled={!effort.span}
 				aria-pressed={focus.picked?.id === effort.id}
 				onclick={() =>
-					focus.toggle({ id: effort.id, name: `Best ${effort.label}`, span: effort.span })}
+					focus.toggle({ id: effort.id, name: m.best_x(effort.label), span: effort.span })}
 			>
 				<span>{effort.label}</span>
 				<i>

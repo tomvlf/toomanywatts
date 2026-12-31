@@ -8,6 +8,7 @@ The large picture of a workout.
 	import { THRESHOLD_HEIGHT } from '$lib/ui/effort/shape';
 	import type { WorkoutDrawing } from '../application/queries/profile-blocks';
 	import type { WorkoutProfileDto } from '../application/queries/workout-profile';
+	import { messages } from './messages';
 	import { cursorHover } from './viz/profile-chart';
 	import { keyboardTime } from './viz/profile-table';
 
@@ -34,6 +35,8 @@ The large picture of a workout.
 		time?: number | null;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** What is asked under the cursor, in words. */
 	const readout = $derived(profile ? cursorHover(profile, time) : '');
 
@@ -72,7 +75,7 @@ The large picture of a workout.
 			aria-valuemin={0}
 			aria-valuemax={profile.seconds}
 			aria-valuenow={time ?? 0}
-			aria-valuetext={readout || 'Before the first step'}
+			aria-valuetext={readout || m.before_first_step}
 			{onkeydown}
 			onpointerdown={follow}
 			onpointermove={follow}

@@ -8,20 +8,24 @@ The page of one workout.
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
-	import { EFFORT_NAMES, effortOf } from '$lib/shared-kernel/effort';
+	import { effortName, effortOf, emphasisName } from '$lib/shared-kernel/effort';
 	import { hours } from '$lib/shared-kernel/format';
+	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import type { WorkoutCatalogItemDto, WorkoutDto } from '../application/dto';
 	import { drawingOf } from '../application/queries/profile-blocks';
 	import type { ProfileSegment, WorkoutProfileDto } from '../application/queries/workout-profile';
-	import { emphasisLabels } from './emphasis';
 	import LibraryIcon from './library/LibraryIcon.svelte';
+	import { messages } from './messages';
 	import { segmentFill, zoneName } from './viz/palette';
 	import { formatValue } from './viz/profile-chart';
 	import { stepRows } from './viz/steps';
 	import WorkoutPicture from './WorkoutPicture.svelte';
+
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 
 	/** One workout: its shape as the picture, what it asks in three numbers, and its steps. */
 	let { id }: { id: string } = $props();
@@ -93,11 +97,10 @@ The page of one workout.
 	function kindOf(opened: WorkoutDto): string {
 		const kind = entry?.emphasis ?? null;
 		const effort = kind ? effortOf(kind) : opened.trainingIntensity;
-		const sport = effort
-			? `${EFFORT_NAMES[effort]} ${opened.sportLabel.toLowerCase()}`
-			: opened.sportLabel;
-		const trains = kind ? emphasisLabels[kind] : '';
-		return trains && trains !== 'VO2 max'
+		const label = sportName(opened.sport, opened.sportLabel);
+		const sport = effort ? `${effortName(effort)} ${label.toLowerCase()}` : label;
+		const trains = kind ? emphasisName(kind) : '';
+		return trains && kind !== 'vo2'
 			? `${sport}, ${trains.toLowerCase()}`
 			: [sport, trains].filter(Boolean).join(', ');
 	}
@@ -149,9 +152,9 @@ The page of one workout.
 		<div class="message">
 			<BackButton href={resolve('/library')} />
 			{#if workout}
-				<p role="alert">Couldn’t open the workout. {workout.error}</p>
+				<p role="alert">{m.open_failed(workout.error)}</p>
 			{:else}
-				<p role="status">Opening workout…</p>
+				<p role="status">{m.opening}</p>
 			{/if}
 		</div>
 	{:else}
@@ -163,7 +166,7 @@ The page of one workout.
 				<button
 					type="button"
 					class="save"
-					aria-label="Save"
+					aria-label={m.save}
 					aria-pressed={isSaved}
 					onclick={toggleSave}
 				>
@@ -174,8 +177,8 @@ The page of one workout.
 				<WorkoutPicture
 					drawing={drawingOf(sampled, ftp)}
 					profile={sampled}
-					label="{title}, target profile"
-					threshold={opened.sport === 'ride' && ftp ? `FTP ${Math.round(ftp)} W` : 'Threshold'}
+					label={m.picture_label(title)}
+					threshold={opened.sport === 'ride' && ftp ? m.threshold_ftp(Math.round(ftp)) : m.threshold}
 					bind:time
 				/>
 			{:else if profile && !profile.ok}
@@ -188,23 +191,23 @@ The page of one workout.
 			<p class="kind">{kindOf(opened)}</p>
 			<dl class="numbers">
 				<div>
-					<dt>Time</dt>
+					<dt>{m.time}</dt>
 					<dd>{hours(opened.minutes)}</dd>
 				</div>
 				<div>
-					<dt>Load</dt>
+					<dt>{m.load}</dt>
 					<dd>{entry?.estimatedTss == null ? '--' : Math.round(entry.estimatedTss)}</dd>
 				</div>
 				<div>
-					<dt>Target</dt>
+					<dt>{m.target}</dt>
 					<dd>{sampled ? targetRange(sampled) : '--'}</dd>
 				</div>
 			</dl>
-			<button type="button" class="go" onclick={() => openRide(opened.id)}>Start</button>
+			<button type="button" class="go" onclick={() => openRide(opened.id)}>{m.start}</button>
 			{#if saveError}<p role="alert">{saveError}</p>{/if}
 
 			<section class="structure" aria-labelledby="steps-heading">
-				<h2 id="steps-heading">Steps</h2>
+				<h2 id="steps-heading">{m.steps}</h2>
 				<ol>
 					{#if sampled && entry}
 						{#each rows as row (row.start)}
@@ -244,18 +247,18 @@ The page of one workout.
 			<dl class="facts">
 				{#if entry}
 					<div>
-						<dt>Intensity factor</dt>
+						<dt>{m.intensity_factor}</dt>
 						<dd>{entry.if == null ? '--' : entry.if.toFixed(2)}</dd>
 					</div>
 				{/if}
 				{#if sampled && cadenceRange(sampled)}
 					<div>
-						<dt>Cadence</dt>
+						<dt>{m.cadence}</dt>
 						<dd>{cadenceRange(sampled)}</dd>
 					</div>
 				{/if}
 			</dl>
-			<a class="devices" href={resolve('/settings#devices')}>Connect devices</a>
+			<a class="devices" href={resolve('/settings#devices')}>{m.connect_devices}</a>
 		</div>
 	{/if}
 </div>

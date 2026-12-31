@@ -48,6 +48,10 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	import OrderSelect from './OrderSelect.svelte';
 	import PlaceBar from './PlaceBar.svelte';
 	import { countHere, riddenOf } from './words';
+	import { messages } from '../../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		tiles = null,
@@ -146,14 +150,14 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	/** The title above the list. */
 	const title = $derived(
 		!atlas
-			? 'Climbs'
-			: (area?.name ?? (place === EVERYWHERE ? 'Everywhere' : countHere(inView.length)))
+			? m.climbs
+			: (area?.name ?? (place === EVERYWHERE ? m.everywhere : countHere(inView.length)))
 	);
 	/** The words under the title. */
 	const line = $derived.by(() => {
-		if (!atlas) return error ? '' : 'Loading…';
-		if (analyzing) return 'Analyzing your rides…';
-		return inView.length ? riddenOf(inView) : 'Zoom out or pick a place';
+		if (!atlas) return error ? '' : m.loading;
+		if (analyzing) return m.analyzing_rides;
+		return inView.length ? riddenOf(inView) : m.zoom_out_or_pick;
 	});
 
 	/** The part of the map that holds these climbs. */
@@ -281,7 +285,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	class:short
 	style:--map-foot={wide ? '0px' : `${panelHeight}px`}
 >
-	<h1 class="visually-hidden">Climbs</h1>
+	<h1 class="visually-hidden">{m.climbs}</h1>
 	<ClimbsCanvas
 		bind:this={map}
 		{climbs}
@@ -312,7 +316,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 			onmore={areas.length > PLACES ? () => step({ climbsSheet: 'places' }) : null}
 		/>
 		<div class="zoom" class:wide>
-			{#each [['Zoom in', 'M12 5v14M5 12h14'], ['Zoom out', 'M5 12h14']] as [name, d], i (name)}
+			{#each [[m.zoom_in, 'M12 5v14M5 12h14'], [m.zoom_out, 'M5 12h14']] as [name, d], i (name)}
 				<button
 					type="button"
 					aria-label={name}
@@ -338,12 +342,12 @@ The Climbs page: a map with every climb, and a list beside or under it.
 		{#if error}
 			<div class="notice" role="alert">
 				<p>{error}</p>
-				<button type="button" class="go" onclick={load}>Try again</button>
+				<button type="button" class="go" onclick={load}>{m.try_again}</button>
 			</div>
 		{:else if atlas?.catalogError}
 			<div class="notice" role="status">
-				<p>Connect once to load all climbs</p>
-				<button type="button" class="go quiet" onclick={load}>Try again</button>
+				<p>{m.connect_once_climbs}</p>
+				<button type="button" class="go quiet" onclick={load}>{m.try_again}</button>
 			</div>
 		{/if}
 		{#if listed.length > 1}
@@ -352,7 +356,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 		<ClimbRows
 			climbs={listed}
 			of={[looking, place, order]}
-			label="Climbs on the map"
+			label={m.climbs_on_the_map}
 			onopen={openClimb}
 			onpoint={(climb) => (pointed = climb?.id ?? null)}
 		/>
@@ -367,7 +371,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 		onclose={() => page.state.climbsSheet && back()}
 	/>
 {:else if sheet === 'places'}
-	<Sheet title="Places" open inAddress onclose={() => page.state.climbsSheet && back()}>
+	<Sheet title={m.places} open inAddress onclose={() => page.state.climbsSheet && back()}>
 		<ul class="all-places">
 			{#each areas as { id, name, climbs: count } (id)}
 				<li>

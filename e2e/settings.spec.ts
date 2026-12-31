@@ -20,6 +20,7 @@ test('shows what comes in, stays and goes out on a 360 px phone, each one tap fr
 		/^\s*Snapshots/,
 		/^\s*Bike weight/,
 		/^\s*Color scheme/,
+		/^\s*Language/,
 		/^\s*Status/,
 		/^\s*Licenses/,
 		/^\s*Erase local data/

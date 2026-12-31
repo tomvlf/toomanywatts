@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { WEEK } from './weekdays';
+	import { weekDays } from './weekdays';
+	import { messages } from './messages';
 
 	/**
 	 * The day of the week that can be the longest: none, or one of the chosen days, as pills.
@@ -16,19 +17,21 @@
 		longest: number | null;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The chosen days in the order of the week. */
-	const days = $derived(WEEK.filter((day) => chosen.includes(day.weekday)));
+	const days = $derived(weekDays().filter((day) => chosen.includes(day.weekday)));
 	/** Picks the marked day, or none. */
 	const pick = (weekday: number | null) => () => (longest = weekday);
 </script>
 
 <fieldset class="longest">
-	<legend>Longest day</legend>
+	<legend>{m.longest_day}</legend>
 	<label>
 		<input type="radio" name="longest-day" checked={longest === null} onclick={pick(null)} />
-		None
+		{m.none}
 	</label>
-	{#each days as { label, weekday } (weekday)}
+	{#each days as { label, short, weekday } (weekday)}
 		<label>
 			<input
 				type="radio"
@@ -37,7 +40,7 @@
 				checked={longest === weekday}
 				onclick={pick(weekday)}
 			/>
-			{label.slice(0, 3)}
+			{short}
 		</label>
 	{/each}
 </fieldset>

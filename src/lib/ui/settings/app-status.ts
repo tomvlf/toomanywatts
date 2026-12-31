@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * @file Finds out whether the app is installed, works offline and is up to date.
+ * The words come from the shared UI messages catalog, read inside the function body.
  */
 
 import { formatDate } from '$lib/shared-kernel/format';
+import { messages } from '$lib/ui/messages';
 
 /**
  * The build this page runs, injected at build time (`__TMW_BUILD__` in vite.config.ts). Two
@@ -16,6 +18,17 @@ declare const __TMW_BUILD__: Readonly<{ sha: string | null; date: string | null 
 const buildId: Readonly<{ sha: string | null; date: string | null }> =
 	typeof __TMW_BUILD__ === 'undefined' ? { sha: null, date: null } : __TMW_BUILD__;
 
+/** The state of a row as a word-free code, so other texts can react to it in any language. */
+export type AppStatusState =
+	| 'known'
+	| 'unknown'
+	| 'yes'
+	| 'no'
+	| 'ready'
+	| 'not-ready'
+	| 'unavailable'
+	| 'none';
+
 /** One row of the app's status. */
 export interface AppStatusRow {
 	/** What the row is about. */
@@ -26,6 +39,9 @@ export interface AppStatusRow {
 	value: string | null;
 	/** What it means, or what to do. */
 	detail: string;
+	/** The same state as a code: 'known'/'unknown' for version, 'yes'/'no' for install,
+	 * 'ready'/'not-ready'/'unavailable' for offline, 'ready'/'none'/'unknown' for update. */
+	state: AppStatusState;
 }
 
 /** The build the status names: its commit and the day it was built, when the build knows them. */
@@ -69,24 +85,29 @@ export async function readAppStatus(
 	probe: AppProbe,
 	build: Build = buildId
 ): Promise<AppStatusRow[]> {
+	const m = messages();
+	const versionValue = buildValue(build);
 	const version: AppStatusRow = {
 		id: 'version',
-		label: 'Version',
-		value: buildValue(build),
-		detail: ''
+		label: m.status_version,
+		value: versionValue,
+		detail: '',
+		state: versionValue === null ? 'unknown' : 'known'
 	};
 	const install: AppStatusRow = probe.installed
 		? {
 				id: 'install',
-				label: 'Installed',
-				value: 'Yes',
-				detail: ''
+				label: m.status_installed,
+				value: m.status_yes,
+				detail: '',
+				state: 'yes'
 			}
 		: {
 				id: 'install',
-				label: 'Installed',
-				value: 'No',
-				detail: 'Use Install app at the top when offered.'
+				label: m.status_installed,
+				value: m.status_no,
+				detail: m.status_install_hint,
+				state: 'no'
 			};
 	const worker = probe.serviceWorker;
 	if (!worker)
@@ -95,23 +116,26 @@ export async function readAppStatus(
 			install,
 			{
 				id: 'offline',
-				label: 'Works offline',
-				value: 'Not available',
-				detail: ''
+				label: m.status_offline,
+				value: m.status_offline_unavailable,
+				detail: '',
+				state: 'unavailable'
 			}
 		];
 	const offline: AppStatusRow = worker.controller
 		? {
 				id: 'offline',
-				label: 'Works offline',
-				value: 'Ready',
-				detail: ''
+				label: m.status_offline,
+				value: m.status_offline_ready,
+				detail: '',
+				state: 'ready'
 			}
 		: {
 				id: 'offline',
-				label: 'Works offline',
-				value: 'Not ready yet',
-				detail: 'Reload once while online.'
+				label: m.status_offline,
+				value: m.status_offline_not_ready,
+				detail: m.status_offline_hint,
+				state: 'not-ready'
 			};
 	const registration = await worker.getRegistration().then(
 		(found) => ({ found }),
@@ -121,22 +145,25 @@ export async function readAppStatus(
 		registration === null
 			? {
 					id: 'update',
-					label: 'Update',
+					label: m.status_update,
 					value: null,
-					detail: ''
+					detail: '',
+					state: 'unknown'
 				}
 			: registration.found?.waiting
 				? {
 						id: 'update',
-						label: 'Update',
-						value: 'Ready to apply',
-						detail: 'Use Apply update at the top (never during a ride).'
+						label: m.status_update,
+						value: m.status_update_ready,
+						detail: m.status_update_hint,
+						state: 'ready'
 					}
 				: {
 						id: 'update',
-						label: 'Update',
-						value: 'None waiting',
-						detail: ''
+						label: m.status_update,
+						value: m.status_update_none,
+						detail: '',
+						state: 'none'
 					};
 	return [version, install, offline, update];
 }

@@ -7,7 +7,7 @@
 	// and the dated values with remove. Saving and removing touch this field only: a date's
 	// other values stay. Estimates stay tools that save only when the athlete chooses one.
 	import { tick, untrack } from 'svelte';
-	import { getSport, type SportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportName, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 	import type {
@@ -27,6 +27,10 @@
 	import HrEstimate from '../HrEstimate.svelte';
 	import PaceEstimate from '../PaceEstimate.svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		sport,
@@ -81,17 +85,19 @@
 	/** Whether this sport uses a heart rate sensor. */
 	const usesHr = $derived(descriptor.ok && descriptor.value.outdoorSensors.includes('hr'));
 	/** The name of the sport. */
-	const label = $derived(descriptor.ok ? descriptor.value.label : sport);
+	const label = $derived(
+		descriptor.ok ? sportName(descriptor.value.id, descriptor.value.label) : sport
+	);
 
 	/** The name of the value. */
 	const fieldName = $derived(
 		field === 'main'
 			? pace
-				? 'Threshold pace'
-				: 'FTP'
+				? m.threshold_pace
+				: m.ftp
 			: field === 'hr'
-				? 'Threshold heart rate'
-				: 'Body weight'
+				? m.threshold_heart_rate
+				: m.body_weight
 	);
 	/** The unit of the value. */
 	const unit = $derived(field === 'main' ? (pace ? '/km' : 'W') : field === 'hr' ? 'bpm' : 'kg');
@@ -158,7 +164,7 @@
 		const mine = ++loadTicket;
 		const read = await (field === 'kg' ? weights() : history(sport));
 		if (mine !== loadTicket) return;
-		loadError = read.ok ? '' : `Couldn’t read your thresholds. ${read.error}`;
+		loadError = read.ok ? '' : m.couldnt_read_thresholds(read.error);
 		entries = read.ok ? read.value : null;
 	}
 
@@ -183,21 +189,17 @@
 	/** Parse the dial; anything unreadable is reported, never guessed. */
 	function parse(): Result<number> {
 		const text = value.trim();
-		if (!text) return err('Enter a value.');
+		if (!text) return err(m.enter_value);
 		if (valueField === 'paceSeconds') {
 			const parts = /^(\d+):([0-5]\d)$/.exec(text);
-			return parts
-				? ok(Number(parts[1]) * 60 + Number(parts[2]))
-				: err('Enter threshold pace as m:ss, for example 4:30.');
+			return parts ? ok(Number(parts[1]) * 60 + Number(parts[2])) : err(m.enter_pace);
 		}
 		if (valueField === 'weightKg')
 			return /^\d+([.,]\d+)?$/.test(text)
 				? ok(Number(text.replace(',', '.')))
-				: err('Enter body weight in kg, for example 72.5.');
+				: err(m.enter_weight);
 		if (/^\d+$/.test(text)) return ok(Number(text));
-		return err(
-			valueField === 'hr' ? 'Enter threshold heart rate in whole bpm.' : 'Enter FTP in whole watts.'
-		);
+		return err(valueField === 'hr' ? m.enter_hr : m.enter_ftp);
 	}
 	/** The value in the box, or what is wrong with it. */
 	const parsed = $derived(parse());
@@ -209,7 +211,7 @@
 	/** The name of the sport that holds the value. */
 	const targetLabel = $derived.by(() => {
 		const found = getSport(target);
-		return found.ok ? found.value.label : target;
+		return found.ok ? sportName(found.value.id, found.value.label) : target;
 	});
 
 	/** The date's entry as saving leaves it, for the preview. */
@@ -260,12 +262,15 @@
 
 	/** The change over 90 days in plain words; pace is compared in seconds per km. */
 	function changeText(f: ThresholdFact): string {
-		if (f.earlier === null) return 'New in the last 90 days';
+		if (f.earlier === null) return m.change_new;
 		const delta = f.value - f.earlier;
-		if (delta === 0) return 'Same as 90 days ago';
+		if (delta === 0) return m.change_same;
 		if (f.field === 'paceSeconds')
-			return `${Math.abs(delta)} s/km ${delta < 0 ? 'faster' : 'slower'} than 90 days ago`;
-		return `${delta > 0 ? '+' : '−'}${Math.abs(delta)} ${f.field === 'hr' ? 'bpm' : 'W'} on 90 days ago`;
+			return m.change_pace(Math.abs(delta), delta < 0 ? m.faster : m.slower);
+		return m.change_value(
+			`${delta > 0 ? '+' : '−'}${Math.abs(delta)}`,
+			f.field === 'hr' ? 'bpm' : 'W'
+		);
 	}
 
 	/* ---- actions ---- */
@@ -317,7 +322,7 @@
 		}
 		await apply(
 			{ sport: target, effectiveFrom: from, field: valueField, value: parsed.value },
-			'Saved'
+			m.saved
 		);
 	}
 
@@ -330,7 +335,7 @@
 				field: valueField,
 				value: null
 			},
-			'Removed'
+			m.removed
 		);
 		// The button that had focus is gone with its row.
 		await tick();
@@ -365,32 +370,34 @@
 		{#if fact}
 			<dl class="fact">
 				<div>
-					<dt>In effect</dt>
+					<dt>{m.in_effect}</dt>
 					<dd>{show(fact.value)} {unit}</dd>
 				</div>
 				<div>
-					<dt>Since</dt>
+					<dt>{m.since}</dt>
 					<dd>
-						{formatDate(fact.since, 'date', 'UTC')}{fact.origin === 'estimate' ? ', estimated' : ''}
+						{formatDate(fact.since, 'date', 'UTC')}{fact.origin === 'estimate'
+							? m.estimated_suffix
+							: ''}
 					</dd>
 				</div>
 				<div>
-					<dt>Change</dt>
+					<dt>{m.change_noun}</dt>
 					<dd>{changeText(fact)}</dd>
 				</div>
 				{#if fact.stale}<div>
-						<dt>Age</dt>
-						<dd>Set {fact.ageDays} days ago</dd>
+						<dt>{m.age}</dt>
+						<dd>{m.set_days_ago(fact.ageDays)}</dd>
 					</div>{/if}
 			</dl>
 		{:else if field === 'kg' && currentWeight !== null}
 			<dl class="fact">
 				<div>
-					<dt>In effect</dt>
+					<dt>{m.in_effect}</dt>
 					<dd>{show(currentWeight)} kg</dd>
 				</div>
 				{#if past[0]}<div>
-						<dt>Since</dt>
+						<dt>{m.since}</dt>
 						<dd>{formatDate(past[0].effectiveFrom, 'date', 'UTC')}</dd>
 					</div>{/if}
 			</dl>
@@ -401,12 +408,11 @@
 				<p>
 					<b>{show(showSuggestion.value)} {unit}</b>
 					<span>
-						From {formatDate(showSuggestion.effectiveFrom, 'date', 'UTC')}, based on your last 90
-						days
+						{m.suggestion_from(formatDate(showSuggestion.effectiveFrom, 'date', 'UTC'))}
 					</span>
 				</p>
 				<button type="button" class="go" onclick={useSuggestion}>
-					Use {show(showSuggestion.value)}
+					{m.use_value(show(showSuggestion.value))}
 				</button>
 			</div>
 		{/if}
@@ -422,7 +428,7 @@
 					type="button"
 					class="round"
 					disabled={stepBase === null}
-					aria-label={field === 'main' && pace ? 'Slower' : 'Less'}
+					aria-label={field === 'main' && pace ? m.slower_word : m.less}
 					onclick={() => step(field === 'main' && pace ? 1 : -1)}
 				>
 					<svg
@@ -453,7 +459,7 @@
 					type="button"
 					class="round"
 					disabled={stepBase === null}
-					aria-label={field === 'main' && pace ? 'Faster' : 'More'}
+					aria-label={field === 'main' && pace ? m.faster_word : m.more}
 					onclick={() => step(field === 'main' && pace ? -1 : 1)}
 				>
 					<svg
@@ -471,7 +477,7 @@
 				</button>
 			</div>
 			<label class="from">
-				From
+				{m.from}
 				<input
 					type="date"
 					max={today}
@@ -492,7 +498,7 @@
 							{@const after = zoneThreshold(v.after)}
 							<ul>
 								{#if v.replaces && v.replaces[valueField] != null}
-									<li>Replaces {formatDate(v.replaces.effectiveFrom, 'date', 'UTC')}</li>
+									<li>{m.replaces(formatDate(v.replaces.effectiveFrom, 'date', 'UTC'))}</li>
 								{/if}
 								<li>
 									{v.nextFrom === null
@@ -500,15 +506,15 @@
 										: `${formatDate(from)} → ${formatDate(v.nextFrom, 'date', 'UTC')}`}
 								</li>
 								<li>
-									{v.rescored
-										? `Recalculates ${v.rescored} ${targetLabel} ${v.rescored === 1 ? 'activity' : 'activities'}`
-										: 'No load change'}
+									{v.rescored ? m.recalculates(v.rescored, targetLabel) : m.no_load_change}
 								</li>
 								{#if field !== 'kg' && (before != null || after != null)}
 									<li>
-										Zones {before === after
-											? showZone(after)
-											: `${showZone(before)} → ${showZone(after)}`}
+										{m.zones_change(
+											before === after
+												? showZone(after)
+												: `${showZone(before)} → ${showZone(after)}`
+										)}
 									</li>
 								{/if}
 							</ul>
@@ -518,7 +524,7 @@
 			</div>
 
 			<button type="submit" class="go" disabled={busy || !from || !entries}>
-				{busy ? 'Saving…' : 'Save'}
+				{busy ? m.saving : m.save}
 			</button>
 		</form>
 
@@ -528,13 +534,13 @@
 		</div>
 
 		{#if past.length}
-			<h3>Earlier</h3>
+			<h3>{m.earlier}</h3>
 			<ul class="past">
 				{#each past as entry (entry.id)}
 					{@const date = formatDate(entry.effectiveFrom, 'date', 'UTC')}
 					<li>
 						<span>{date}</span>
-						<b>{pastValue(entry)}{estimated(entry) ? ' (estimated)' : ''}</b>
+						<b>{pastValue(entry)}{estimated(entry) ? m.estimated_paren : ''}</b>
 						{#if confirming === entry.id}
 							<button
 								type="button"
@@ -542,7 +548,7 @@
 								onclick={() => void confirmRemove(entry)}
 								{@attach takeFocus}
 							>
-								Remove {date}
+								{m.remove_date(date)}
 							</button>
 							<button
 								type="button"
@@ -552,13 +558,13 @@
 									confirming = null;
 								}}
 							>
-								Keep
+								{m.keep}
 							</button>
 						{:else}
 							<button
 								type="button"
 								class="round quiet"
-								aria-label="Remove {fieldName} from {date}"
+								aria-label={m.remove_field_from(fieldName, date)}
 								disabled={busy}
 								onclick={() => (confirming = entry.id)}
 								{@attach returnTo === entry.id && takeFocus}

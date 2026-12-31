@@ -8,6 +8,7 @@ The screen after a ride: how it went, and save or throw away.
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
 	import { elapsed, zoneOfPercent } from '../cockpit';
+	import { messages } from '../messages';
 	import { stepLength } from '../workout';
 	import { workoutDisc, type RiddenRecord } from './ride-pieces';
 	import Icon from './Icon.svelte';
@@ -35,6 +36,8 @@ The screen after a ride: how it went, and save or throw away.
 		ondiscard: () => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this screen on a switch. */
+	const m = messages();
 	/** What the ride came to; null while riding. */
 	let review = $derived(session.review);
 	/** The record at rest. */
@@ -64,14 +67,14 @@ The screen after a ride: how it went, and save or throw away.
 		const fast =
 			speed === null ? null : pace ? formatPace(1000 / speed) : `${(speed * 3.6).toFixed(1)} km/h`;
 		const power = f.averagePower === null || pace ? null : `${Math.round(f.averagePower)} W`;
-		if (power) return fast ? `${power} average, ${fast}` : `${power} average`;
-		return fast ? `${fast} average` : '';
+		if (power) return fast ? `${m.average(power)}, ${fast}` : m.average(power);
+		return fast ? m.average(fast) : '';
 	});
 
 	/** One line: the on-target count, or the averages when no interval had a watt target. */
 	let line = $derived(
 		review?.workout?.onTarget
-			? `${review.workout.onTarget.count} of ${review.workout.onTarget.total} on target`
+			? m.on_target(review.workout.onTarget.count, review.workout.onTarget.total)
 			: averages
 	);
 
@@ -79,28 +82,28 @@ The screen after a ride: how it went, and save or throw away.
 	let figures = $derived.by(() => {
 		const f = review?.figures;
 		if (!f) return [];
-		const time = { label: 'Time', value: elapsed(f.seconds) };
+		const time = { label: m.figure_time, value: elapsed(f.seconds) };
 		if (kind === 'free' && f.normalizedPower === null) {
 			return [
 				time,
-				{ label: 'Distance', value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
-				{ label: 'Load', value: f.load === null ? '--' : String(Math.round(f.load)) }
+				{ label: m.figure_distance, value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
+				{ label: m.figure_load, value: f.load === null ? '--' : String(Math.round(f.load)) }
 			];
 		}
 		if (kind === 'workout' || kind === 'free') {
 			return [
 				time,
 				{
-					label: 'Normalized power',
+					label: m.figure_normalized_power,
 					value: f.normalizedPower === null ? '--' : `${Math.round(f.normalizedPower)} W`
 				},
-				{ label: 'Load', value: f.load === null ? '--' : String(Math.round(f.load)) }
+				{ label: m.figure_load, value: f.load === null ? '--' : String(Math.round(f.load)) }
 			];
 		}
 		return [
-			{ label: 'Distance', value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
+			{ label: m.figure_distance, value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
 			time,
-			{ label: 'Climbed', value: f.climbedM === null ? '--' : formatMetres(f.climbedM) }
+			{ label: m.figure_climbed, value: f.climbedM === null ? '--' : formatMetres(f.climbedM) }
 		];
 	});
 
@@ -129,17 +132,20 @@ The screen after a ride: how it went, and save or throw away.
 				asked !== null && session.ftp ? zoneOfPercent((asked / session.ftp) * 100) : null;
 			const judgement =
 				row.seconds === 0
-					? 'Skipped'
+					? m.skipped
 					: row.cutShort
-						? 'Unfinished'
+						? m.unfinished
 						: row.onTarget === true
-							? 'On target'
+							? m.on_target_word
 							: row.onTarget === false && row.gap !== null
 								? `${row.gap < 0 ? '−' : '+'}${Math.abs(row.gap)} W`
 								: '--';
 			return {
 				color: `var(--night-zone-${zone || 'none'})`,
-				prescription: `${asked === null ? `Interval ${row.interval}` : `${Math.round(asked)} W`} for ${stepLength(step?.seconds ?? row.seconds)}`,
+				prescription: m.prescription(
+					asked === null ? m.interval_n(row.interval) : `${Math.round(asked)} W`,
+					stepLength(step?.seconds ?? row.seconds)
+				),
 				average: row.average === null ? '--' : `${Math.round(row.average)} W`,
 				judgement,
 				good: row.onTarget === true && !row.cutShort
@@ -156,7 +162,7 @@ The screen after a ride: how it went, and save or throw away.
 	/** Discard asks first; the ride is unsaved until the save commits. */
 	let asked = $state(false);
 	/** The words on the save button. */
-	let saveLabel = $derived(session.error && session.stopped ? 'Retry save' : 'Save ride');
+	let saveLabel = $derived(session.error && session.stopped ? m.retry_save : m.save_ride);
 </script>
 
 {#if review}
@@ -179,8 +185,8 @@ The screen after a ride: how it went, and save or throw away.
 			</div>
 			<!-- A scrolling region needs to be reachable by keyboard. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div class="f-body" role="region" aria-label="Your ride" tabindex="0">
-				<h1>{review.name || (kind === 'outside' ? 'Outside' : pace ? 'Free run' : 'Free ride')}</h1>
+			<div class="f-body" role="region" aria-label={m.your_ride} tabindex="0">
+				<h1>{review.name || (kind === 'outside' ? m.outside : pace ? m.free_run : m.free_ride)}</h1>
 				{#if line}<p class="f-line">{line}</p>{/if}
 				<dl class="f-big">
 					{#each figures as figure (figure.label)}
@@ -212,9 +218,9 @@ The screen after a ride: how it went, and save or throw away.
 			<div class="f-act">
 				{#if session.error}<p class="f-error" role="alert">{session.error}</p>{/if}
 				{#if asked}
-					<p class="f-ask">Discard this ride?</p>
-					<button type="button" class="go" onclick={() => (asked = false)}>Keep</button>
-					<button type="button" class="quiet bad" onclick={ondiscard}>Discard</button>
+					<p class="f-ask">{m.discard_ride_question}</p>
+					<button type="button" class="go" onclick={() => (asked = false)}>{m.keep}</button>
+					<button type="button" class="quiet bad" onclick={ondiscard}>{m.discard}</button>
 				{:else}
 					<button
 						type="button"
@@ -224,7 +230,7 @@ The screen after a ride: how it went, and save or throw away.
 					>
 						{saveLabel}
 					</button>
-					<button type="button" class="quiet" onclick={() => (asked = true)}>Discard</button>
+					<button type="button" class="quiet" onclick={() => (asked = true)}>{m.discard}</button>
 				{/if}
 			</div>
 		</div>

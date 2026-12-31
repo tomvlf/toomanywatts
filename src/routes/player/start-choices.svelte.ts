@@ -7,6 +7,7 @@ import { application } from '$lib/composition';
 import type { CourseOption } from '$lib/activity';
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
 import type { Result } from '$lib/shared-kernel/types';
+import { messages } from '$lib/contexts/riding/ui/messages';
 import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 import { countdownBeep, keepScreenOn } from '$lib/contexts/riding/module';
 
@@ -88,7 +89,7 @@ export class StartChoices {
 			.catch((cause: unknown) => {
 				// The fields stay blank and editable; say why they were not filled in.
 				if (!this.#session.disposed)
-					this.#session.error = `Cannot read your saved thresholds: ${String(cause)}`;
+					this.#session.error = messages().cannot_read_thresholds(String(cause));
 			});
 	}
 
@@ -105,7 +106,7 @@ export class StartChoices {
 		const listed = await listCourses();
 		if (this.#session.disposed) return;
 		if (!listed.ok) {
-			this.coursesError = `Cannot list courses: ${listed.error}`;
+			this.coursesError = messages().cannot_list_courses_with(listed.error);
 			return;
 		}
 		this.coursesError = '';
@@ -120,7 +121,7 @@ export class StartChoices {
 		const { shiftingMass } = await import('$lib/activity');
 		const mass = await shiftingMass();
 		if (this.#session.disposed) return;
-		if (!mass.ok) this.#session.error = `Cannot read your weight: ${mass.error}`;
+		if (!mass.ok) this.#session.error = messages().cannot_read_weight(mass.error);
 		else this.weightNeeded = mass.value === null;
 	}
 }

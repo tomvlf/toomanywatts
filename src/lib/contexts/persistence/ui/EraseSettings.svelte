@@ -6,9 +6,12 @@ The panel of Settings that erases everything.
 <script lang="ts">
 	import { eraseToken } from '../application/dto';
 	import type { EraseAllData } from '../application/use-cases/EraseAllData';
+	import { messages } from './messages';
 
 	/** What the page gives this component. */
 	let { eraseAllData }: { eraseAllData: ReturnType<typeof EraseAllData> } = $props();
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 	/** The word the athlete typed. */
 	let confirmation = $state('');
 	/** True while it is erasing. */
@@ -25,10 +28,10 @@ The panel of Settings that erases everything.
 	async function erase(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;
-		status = 'Erasing local data...';
+		status = m.erasing;
 		error = '';
 		const result = await eraseAllData(confirmation);
-		status = result.ok ? `Erased ${result.value.records} local records. Reloading Settings...` : '';
+		status = result.ok ? m.erased_status(result.value.records) : '';
 		if (!result.ok) error = result.error;
 		confirmation = '';
 		busy = false;
@@ -36,11 +39,11 @@ The panel of Settings that erases everything.
 </script>
 
 <section aria-labelledby="erase-heading">
-	<h2 id="erase-heading">Erase local data</h2>
-	<p id="erase-warning">Deletes everything on this device.</p>
+	<h2 id="erase-heading">{m.erase_heading}</h2>
+	<p id="erase-warning">{m.erase_warning}</p>
 	<form onsubmit={erase}>
 		<label>
-			Type {eraseToken} to confirm
+			{m.type_to_confirm(eraseToken)}
 			<input
 				bind:value={confirmation}
 				aria-describedby="erase-warning"
@@ -49,7 +52,7 @@ The panel of Settings that erases everything.
 				disabled={busy}
 			/>
 		</label>
-		<button type="submit" disabled={busy}>Erase</button>
+		<button type="submit" disabled={busy}>{m.erase}</button>
 	</form>
 	<p role="status">{status}</p>
 	{#if error}<p role="alert">{error}</p>{/if}

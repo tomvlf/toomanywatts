@@ -6,6 +6,10 @@ Lets the athlete have numbers calculated again, for example after a rule in the 
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { RecalculationChoice, RecalculationOutcome } from '../application/dto';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		recalculate
@@ -31,10 +35,6 @@ Lets the athlete have numbers calculated again, for example after a rule in the 
 	/** Whether anything is chosen. */
 	const chosen = $derived(ftp || performance || terrain || heatmap);
 
-	/** A number with the right word: one entry, two entries. */
-	const plural = (count: number, one: string, many: string) =>
-		`${count} ${count === 1 ? one : many}`;
-
 	/** Starts what was chosen, and tells what will happen. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -44,60 +44,54 @@ Lets the athlete have numbers calculated again, for example after a rule in the 
 		const result = await recalculate({ ftp, performance, terrain, heatmap });
 		busy = false;
 		if (!result.ok) {
-			errorMessage = `Couldn’t start the recalculation. ${result.error}`;
+			errorMessage = m.couldnt_start_recalc(result.error);
 			return;
 		}
 		const ftpNote = ftp
 			? result.value.ftpChanged
-				? `Updated ${plural(result.value.ftpChanged, 'estimated FTP entry', 'estimated FTP entries')}; their rides are rescored.`
-				: 'The estimated FTP history was already up to date.'
+				? m.ftp_updated(result.value.ftpChanged)
+				: m.ftp_up_to_date
 			: '';
 		const parts: string[] = [];
-		if (performance)
-			parts.push(
-				`load and power for ${plural(result.value.performance, 'activity', 'activities')}`
-			);
-		if (terrain)
-			parts.push(`climbs for ${plural(result.value.terrain, 'GPS track', 'GPS tracks')}`);
-		const queued = parts.length
-			? `Recalculating ${parts.join(' and ')} in the background; progress shows under Analysis.`
-			: '';
-		const heat = heatmap ? 'The heatmap is rebuilt in the background.' : '';
+		if (performance) parts.push(m.recalc_load_power(result.value.performance));
+		if (terrain) parts.push(m.recalc_climbs(result.value.terrain));
+		const queued = parts.length ? m.recalc_queued(parts.join(` ${m.and} `)) : '';
+		const heat = heatmap ? m.heatmap_rebuilt : '';
 		successMessage = [ftpNote, queued, heat].filter(Boolean).join(' ');
 	}
 </script>
 
-<section aria-label="Recalculate">
+<section aria-label={m.recalculate}>
 	<form onsubmit={submit}>
 		<fieldset disabled={busy}>
-			<legend>Recalculate</legend>
+			<legend>{m.recalculate}</legend>
 			<label>
 				<input type="checkbox" bind:checked={ftp} />
 				<span>
-					<strong>FTP estimates</strong>
+					<strong>{m.ftp_estimates}</strong>
 				</span>
 			</label>
 			<label>
 				<input type="checkbox" bind:checked={performance} />
 				<span>
-					<strong>Load and power</strong>
+					<strong>{m.load_and_power}</strong>
 				</span>
 			</label>
 			<label>
 				<input type="checkbox" bind:checked={terrain} />
 				<span>
-					<strong>Climbs</strong>
+					<strong>{m.climbs}</strong>
 				</span>
 			</label>
 			<label>
 				<input type="checkbox" bind:checked={heatmap} />
 				<span>
-					<strong>Heatmap</strong>
+					<strong>{m.heatmap}</strong>
 				</span>
 			</label>
 		</fieldset>
 		<button type="submit" disabled={busy || !chosen}>
-			{busy ? 'Starting…' : 'Recalculate'}
+			{busy ? m.starting : m.recalculate}
 		</button>
 	</form>
 	{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}

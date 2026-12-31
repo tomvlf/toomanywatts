@@ -10,6 +10,10 @@
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { bottleFill, levelOf } from '../athlete/bottle';
 	import type { DayLoad } from './answer';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		low,
@@ -89,7 +93,7 @@
 	{#if art}
 		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
 		<span class="pin name then" aria-hidden="true" style:left="{left}px">{other}</span>
-		<span class="pin name" aria-hidden="true" style:left="{right}px">Today</span>
+		<span class="pin name" aria-hidden="true" style:left="{right}px">{m.today}</span>
 	{/if}
 </div>
 

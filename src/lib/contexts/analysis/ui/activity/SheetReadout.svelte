@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { SheetChannel, Shown } from './sheet-format';
+	import { messages } from '../messages';
 
 	/** The live line above the chart: a moment, the selected span, or the whole activity. */
 	let {
@@ -15,12 +16,13 @@
 		/** Present while something is selected. */
 		onclear: (() => void) | null;
 	} = $props();
+	const m = messages();
 </script>
 
-<div class="readout" role="group" aria-label="Readings">
+<div class="readout" role="group" aria-label={m.readings}>
 	<span class="scope">
 		<b>{scope}</b>
-		{#if onclear}<button type="button" onclick={onclear}>Clear</button>{/if}
+		{#if onclear}<button type="button" onclick={onclear}>{m.clear}</button>{/if}
 	</span>
 	{#each values as { channel, name, shown } (channel)}
 		<span class="value">

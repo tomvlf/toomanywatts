@@ -4,6 +4,10 @@
 	import { resolve } from '$app/paths';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { EarlierRide } from '../../application/queries/activity-detail';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * This ride beside the earlier rides of the same workout, newest first, from stored
@@ -29,31 +33,29 @@
 	const time = (seconds: number | null) => (seconds === null ? '--' : formatClock(seconds));
 	/** How many earlier rides there are, in words. */
 	const takeaway = $derived(
-		rides.length === 0
-			? 'This is the first ride of this workout saved on this device.'
-			: `${rides.length === limit ? `The ${limit} newest` : rides.length === 1 ? 'One' : `${rides.length}`} earlier ${rides.length === 1 ? 'ride' : 'rides'} of this workout saved on this device.`
+		rides.length === 0 ? m.first_ride_of_workout : m.earlier_rides_takeaway(rides.length, limit)
 	);
 </script>
 
 <section aria-labelledby="earlier-heading">
-	<h2 id="earlier-heading">Same workout before</h2>
+	<h2 id="earlier-heading">{m.same_workout_before}</h2>
 	<p>{takeaway}</p>
 	{#if rides.length}
 		<div class="table-wrap">
 			<table>
 				<caption class="sr-only">
-					This ride and earlier rides of the same workout, newest first
+					{m.earlier_rides_caption}
 				</caption>
 				<thead>
 					<tr>
-						<th scope="col">Ride</th>
-						<th scope="col">Time</th>
-						<th scope="col">TSS</th>
+						<th scope="col">{m.ride}</th>
+						<th scope="col">{m.stat_time}</th>
+						<th scope="col">{m.tss}</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr class="current">
-						<th scope="row">This ride</th>
+						<th scope="row">{m.this_ride}</th>
 						<td>{time(current.activeSeconds)}</td>
 						<td>{tss(current.tss)}</td>
 					</tr>

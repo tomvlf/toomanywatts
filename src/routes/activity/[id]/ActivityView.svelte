@@ -26,7 +26,8 @@
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { COURSE_KINDS, type CourseSource } from '$lib/contexts/riding/application/dto';
-	import { getSport, sportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
+	import { messages } from '$lib/contexts/analysis/ui/messages';
 	import { loadLand } from '../route-picture';
 	import { startAgain } from '../../start-road';
 	import { againFrom } from './again';
@@ -34,6 +35,7 @@
 
 	/** One saved activity on the map and sheet, with what the app can do with it. */
 	let { detail }: { detail: ActivityDetailDto } = $props();
+	const m = messages();
 
 	// The basemap is an app-shell setting; Analysis only receives the tiles to draw.
 	const tiles = basemapTiles();
@@ -43,7 +45,13 @@
 	/** Whether this sport is measured by pace. */
 	const pace = $derived(detail.sport?.unit === 'pace');
 	/** The name of the sport. */
-	const sportLabel = $derived(detail.sport?.label ?? record.sport ?? 'Activity');
+	const sportLabel = $derived(
+		detail.sport
+			? sportName(detail.sport.id, detail.sport.label)
+			: record.sport
+				? sportName(record.sport, record.sport)
+				: m.activity
+	);
 
 	/** The samples and the route; null while they are read. */
 	let picture = $state.raw<ActivityPicture | null>(null);
@@ -57,7 +65,7 @@
 	let followed = $state.raw<CourseSource | null>();
 	/** Where an indoor ride took place on screen: "indoor on Mur du Loup". */
 	const course = $derived(
-		followed ? `indoor on ${record.name ?? COURSE_KINDS[followed.kind]}` : ''
+		followed ? m.indoor_on(record.name ?? COURSE_KINDS[followed.kind]) : ''
 	);
 	/** What Start repeats, once the workout, the road and the track are known; null for nothing. */
 	const again = $derived(
@@ -95,7 +103,7 @@
 			...(planned && title
 				? [
 						{
-							name: `Planned: ${title}`,
+							name: m.planned_colon(title),
 							value: hours(planned.minutes),
 							href: resolve('/workout/[id]', { id: planned.workoutId })
 						}
@@ -112,7 +120,7 @@
 				if (live) belongsTo = links;
 			},
 			(error: unknown) => {
-				if (live) weekFailure = `Couldn’t read the week: ${String(error)}`;
+				if (live) weekFailure = m.couldnt_read_week(String(error));
 			}
 		);
 		void (async () => {
@@ -123,7 +131,7 @@
 				const made = await loadLand(loaded);
 				if (live) land = made;
 			} catch (error) {
-				if (live) failure = `Couldn’t read this activity: ${String(error)}`;
+				if (live) failure = m.couldnt_read_activity(String(error));
 			}
 		})();
 		void (async () => {
@@ -149,7 +157,7 @@
 
 	/** The title of the page. */
 	const title = $derived(
-		`${record.name ?? picture?.workout?.name ?? sportLabel}${record.simulated ? ' (simulated)' : ''}`
+		`${record.name ?? picture?.workout?.name ?? sportLabel}${record.simulated ? m.simulated_suffix : ''}`
 	);
 	/** The day, and the road of an indoor ride. */
 	const when = $derived(
@@ -166,7 +174,7 @@
 		const sport = getSport(sportId(other.sport));
 		return {
 			href: resolve('/activity/[id]', { id: other.id }),
-			label: `${sport.ok ? sport.value.label : other.sport}, ${formatDateTime(other.recordedAt, 'weekdayDate')}`
+			label: `${sport.ok ? sportName(sport.value.id, sport.value.label) : other.sport}, ${formatDateTime(other.recordedAt, 'weekdayDate')}`
 		};
 	};
 
@@ -197,7 +205,7 @@
 				}))
 	);
 	/** What to show when nothing was measured. */
-	const nothing = $derived(picture && !picture.series ? 'No samples' : null);
+	const nothing = $derived(picture && !picture.series ? m.no_samples : null);
 
 	/** Delete after confirmation, show a failure, or return to the activity list. */
 	async function removeActivity() {
@@ -211,7 +219,7 @@
 				return;
 			}
 		} catch (error) {
-			deleteFailure = `Couldn’t delete this activity: ${String(error)}`;
+			deleteFailure = m.couldnt_delete_activity(String(error));
 			deleting = false;
 			return;
 		}
@@ -259,16 +267,17 @@
 	climbHref={(id) => resolve('/climbs/[id]', { id })}
 >
 	{#snippet belongs()}
-		{#if belongsTo.length}<SheetLinks label="Belongs to" links={belongsTo} />{/if}
+		{#if belongsTo.length}<SheetLinks label={m.belongs_to} links={belongsTo} />{/if}
 	{/snippet}
 	{#snippet notices()}
 		{#if job?.state === 'failed'}
 			<p role="alert">
-				Couldn’t analyze this activity: {job.error ?? 'no reason recorded'}. Retry it in
-				<a href={resolve('/settings#analysis')}>Settings</a>.
+				{m.couldnt_analyze(job.error ?? m.no_reason_recorded)}
+				{m.retry_in}
+				<a href={resolve('/settings#analysis')}>{m.settings}</a>.
 			</p>
 		{:else if job}
-			<p role="status">Analyzing…</p>
+			<p role="status">{m.analyzing}</p>
 		{/if}
 		{#each [failure, weekFailure, ...(picture?.problems ?? [])].filter(Boolean) as problem (problem)}
 			<p role="alert">{problem}</p>
@@ -285,7 +294,7 @@
 	{/snippet}
 	{#snippet links()}
 		{#if connected && !record.simulated}
-			<SheetDialog label="Send to Intervals.icu">
+			<SheetDialog label={m.send_to_intervals}>
 				<UploadToIntervals
 					activityId={record.id}
 					readConnection={async () => (await integrations()).connection()}
@@ -295,41 +304,41 @@
 			</SheetDialog>
 		{/if}
 		{#if climbsApart.length}
-			<SheetDialog label="Climbs"><SheetLinks label="Climbs" links={climbsApart} /></SheetDialog>
+			<SheetDialog label={m.climbs}><SheetLinks label={m.climbs} links={climbsApart} /></SheetDialog>
 		{/if}
 		{#if record.trackId}
-			<a class="pill" href={resolve('/tracks/[id]', { id: record.trackId })}>Open GPS track</a>
+			<a class="pill" href={resolve('/tracks/[id]', { id: record.trackId })}>{m.open_gps_track}</a>
 		{/if}
 		<a
 			class="pill"
 			href="{resolve('/time-machine')}#bottles"
 			onclick={() => (selectedSport.id = sportId(record.sport))}
 		>
-			Fitness and form
+			{m.fitness_and_form}
 		</a>
 		{#if picture}
-			<SheetDialog label="Charts and tables" large>
+			<SheetDialog label={m.charts_and_tables} large>
 				{#await import('./ActivityTables.svelte') then { default: ActivityTables }}
 					<ActivityTables {detail} picture={picture!} />
 				{:catch error}
-					<p role="alert">Couldn’t load the charts: {String(error)}</p>
+					<p role="alert">{m.couldnt_load_charts(String(error))}</p>
 				{/await}
 			</SheetDialog>
 		{/if}
-		<SheetDialog label="How this is calculated">
+		<SheetDialog label={m.how_calculated}>
 			<CalculationNotes {detail} />
-			<p>On this device only</p>
+			<p>{m.on_this_device_only}</p>
 		</SheetDialog>
 	{/snippet}
 </MapSheet>
 
-<Sheet title="Delete activity" bind:open={confirmingDelete}>
-	<p>Delete this activity from this device? This cannot be undone.</p>
-	<p>Coach will recalculate from the activities that remain.</p>
+<Sheet title={m.delete_activity} bind:open={confirmingDelete}>
+	<p>{m.delete_this_activity}</p>
+	<p>{m.coach_recalculate}</p>
 	{#if deleteFailure}<p role="alert">{deleteFailure}</p>{/if}
 	<div class="confirm">
 		<button type="button" class="go danger" disabled={deleting} onclick={removeActivity}>
-			{deleting ? 'Deleting…' : 'Delete activity'}
+			{deleting ? m.deleting : m.delete_activity}
 		</button>
 		<button
 			type="button"
@@ -337,7 +346,7 @@
 			disabled={deleting}
 			onclick={() => (confirmingDelete = false)}
 		>
-			Keep activity
+			{m.keep_activity}
 		</button>
 	</div>
 </Sheet>

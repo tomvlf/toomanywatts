@@ -9,14 +9,17 @@ Back does.
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { bus, selectedSport } from '$lib/composition';
-	import { getSport } from '$lib/shared-kernel/sports';
-	import { colorScheme, isNative, registerServiceWorker } from '$lib/contexts/app-shell/module';
+	import { getSport, sportName } from '$lib/shared-kernel/sports';
+	import { colorScheme, isNative, language, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
 	import { bleed as coachBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import { scrollWhenHighEnough } from '$lib/contexts/app-shell/ui/late-scroll';
 	import { PAGE_TITLES } from '$lib/contexts/app-shell/ui/page-titles';
+	import { catalogs } from '$lib/contexts/app-shell/ui/messages';
+	import { applyLanguageChoice } from '$lib/contexts/app-shell/ui/language-dom';
+	import { locale } from '$lib/ui/i18n.svelte';
 	import { closeSheetOnBack } from '$lib/ui/back';
 	import Backdrop from '$lib/contexts/app-shell/ui/Backdrop.svelte';
 	import ConnectionStatus from '$lib/contexts/app-shell/ui/ConnectionStatus.svelte';
@@ -38,10 +41,18 @@ Back does.
 		applyColorScheme(saved.ok ? saved.value.choice : 'system');
 	}
 	if (typeof document !== 'undefined') applySavedScheme();
+	/** Speak the saved language before the first render; unreadable storage follows the browser. */
+	function applySavedLanguage() {
+		const saved = language()();
+		applyLanguageChoice(saved.ok ? saved.value.choice : 'system');
+	}
+	if (typeof document !== 'undefined') applySavedLanguage();
+	/** The active language's words, reactive: the layout itself is not re-mounted on a switch. */
+	const m = $derived(catalogs[locale.active]);
 	/** Why the app cannot work offline, in words. */
 	let error = $state(''),
 		update = $state<() => void>(),
-		refusal = $state(''),
+		refusal = $state(false),
 		/** Another tab applied an update; this tab still runs the previous version. */
 		older = $state(false),
 		/** The browser's offer to install the app; empty when there is none. */
@@ -70,12 +81,11 @@ Back does.
 		if (isSecureContext && 'serviceWorker' in navigator && !isNative())
 			void registerServiceWorker(bus, {
 				waiting: (apply) => (update = apply),
-				refused: () =>
-					(refusal = 'A ride cockpit is open in another tab. Close the ride cockpit to update.'),
+				refused: () => (refusal = true),
 				replaced: () => {
 					older = true;
 					update = undefined;
-					refusal = '';
+					refusal = false;
 				}
 			});
 		// Chromium grants or refuses silently; Settings shows the outcome and a retry.
@@ -93,7 +103,7 @@ Back does.
 	 */
 	function applyUpdate() {
 		if (!update || page.url.pathname.startsWith('/player')) return;
-		refusal = '';
+		refusal = false;
 		update();
 	}
 	/**
@@ -126,8 +136,9 @@ Back does.
 	/** A ride without a session, in the sport last looked at. */
 	function freeRide() {
 		const sport = getSport(selectedSport.id);
+		const name = sport.ok ? sportName(sport.value.id, sport.value.label) : sportName('ride', 'Ride');
 		return {
-			label: `Free ${sport.ok ? sport.value.label.toLowerCase() : 'ride'}`,
+			label: m.free_sport(name),
 			sport: selectedSport.id
 		};
 	}
@@ -155,33 +166,37 @@ Back does.
 
 {#snippet shellNotices()}
 	<ConnectionStatus />
-	{#if error}<p role="alert">Offline support unavailable: {error}</p>{/if}
+	{#if error}<p role="alert">{m.offline_unavailable(error)}</p>{/if}
 	<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
 	{#if !page.url.pathname.startsWith('/player')}
 		<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />
 	{/if}
-	{#if install}<button onclick={promptInstall}>Install app</button>{/if}
+	{#if install}<button onclick={promptInstall}>{m.install_app}</button>{/if}
 	{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
-			Apply update
+			{m.apply_update}
 		</button>{/if}
-	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{refusal}</p>{/if}
+	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{m.update_refusal}</p>{/if}
 	{#if older && !page.url.pathname.startsWith('/player')}
 		<p role="status">
-			Updated in another tab
-			<button onclick={() => location.reload()}>Reload</button>
+			{m.updated_other_tab}
+			<button onclick={() => location.reload()}>{m.reload}</button>
 		</p>
 	{/if}
 {/snippet}
 
 <svelte:head>
 	<!-- An unknown address has no route; the error page names itself. -->
-	{#if page.route.id}<title>{PAGE_TITLES[page.route.id]}</title>{/if}
+	{#if page.route.id}<title>{m[PAGE_TITLES[page.route.id]]}</title>{/if}
 </svelte:head>
 <svelte:window onbeforeinstallprompt={offer} />
-<a class="skip-link" href="#main-content">Skip to content</a>
+<a class="skip-link" href="#main-content">{m.skip_to_content}</a>
 <Backdrop hidden={bleed || page.url.pathname.startsWith('/player')} />
-{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
-<main id="main-content" class="wrap" class:bleed tabindex="-1">
-	<div class="shell-notices">{@render shellNotices()}</div>
-	{@render children()}
-</main>
+<!-- A language switch re-mounts the navigation and the page, so every component reads its
+     words and every date and number formats itself in the new locale. -->
+{#key locale.active}
+	{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
+	<main id="main-content" class="wrap" class:bleed tabindex="-1">
+		<div class="shell-notices">{@render shellNotices()}</div>
+		{@render children()}
+	</main>
+{/key}

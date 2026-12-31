@@ -6,6 +6,7 @@ The field with which the athlete adds a route from a file.
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from './messages';
 
 	/** The stored route, as this component needs it. */
 	type ImportedRoute = Readonly<{ id: string; name: string | null }>;
@@ -23,6 +24,9 @@ The field with which the athlete adds a route from a file.
 		/** What to press; without it the field shows the browser's own file button. */
 		face?: Snippet;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts this field on a switch. */
+	const m = messages();
 
 	/** The codec's input limit, checked before the file is read into memory. */
 	const MAX_BYTES = 268_435_456;
@@ -46,7 +50,7 @@ The field with which the athlete adds a route from a file.
 		error = '';
 		stored = null;
 		if (file.size > MAX_BYTES) {
-			error = 'That file is larger than 256 MiB. Choose a smaller GPX file.';
+			error = m.file_too_large;
 			return;
 		}
 		busy = true;
@@ -55,10 +59,9 @@ The field with which the athlete adds a route from a file.
 			if (result.ok) {
 				stored = result.value;
 				onimported?.(result.value);
-			} else
-				error = `Could not import the route: ${sentence(result.error)} Choose another GPX file.`;
+			} else error = m.import_failed(sentence(result.error));
 		} catch (cause) {
-			error = `Cannot read that file: ${String(cause)}`;
+			error = m.read_failed(String(cause));
 		} finally {
 			busy = false;
 		}
@@ -67,7 +70,7 @@ The field with which the athlete adds a route from a file.
 
 <div class="gpx-import">
 	<label class:face={!!face}>
-		{#if face}{@render face()}{:else}Import a GPX route{/if}
+		{#if face}{@render face()}{:else}{m.import_gpx_route}{/if}
 		<input
 			type="file"
 			class:visually-hidden={!!face}
@@ -76,10 +79,8 @@ The field with which the athlete adds a route from a file.
 			onchange={pick}
 		/>
 	</label>
-	{#if busy}<p role="status">Reading the route…</p>{/if}
-	{#if stored}<p role="status" class:visually-hidden={!!face}>
-			Saved {stored.name ? `“${stored.name}”` : ''}
-		</p>{/if}
+	{#if busy}<p role="status">{m.reading_route}</p>{/if}
+	{#if stored}<p role="status" class:visually-hidden={!!face}>{m.saved_route(stored.name)}</p>{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 </div>
 

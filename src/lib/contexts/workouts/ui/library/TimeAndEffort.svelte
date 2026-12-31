@@ -6,11 +6,13 @@ hard.
 -->
 <script lang="ts">
 	import { hours } from '$lib/shared-kernel/format';
+	import { effortName } from '$lib/shared-kernel/effort';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { LIBRARY } from '$lib/ui/art/library.js';
 	import { paint } from '$lib/ui/poster/shapes';
 	import { FEELS, type Feel } from '../../application/dto';
+	import { messages } from '../messages';
 	import { place, profile, sceneColors, type SceneBox } from './scenes';
 	import { bigLength } from './length';
 
@@ -34,6 +36,8 @@ hard.
 		top: Snippet;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** The road's margin on both sides; the slider's thumb is as wide as the two together. */
 	const PAD = 42;
 	/** The slider starts below the page's buttons. */
@@ -213,7 +217,7 @@ hard.
 <section
 	class="ask"
 	bind:this={ask}
-	aria-label="Time and effort"
+	aria-label={m.time_and_effort}
 	style:--scene-ink={paint(colors.ink)}
 	style:--scene-foot={paint(colors.ground3)}
 >
@@ -259,19 +263,19 @@ hard.
 		max="180"
 		step="5"
 		bind:value={minutes}
-		aria-label="How long"
-		aria-valuetext={minutes >= 180 ? '3 h or more' : hours(minutes)}
+		aria-label={m.how_long}
+		aria-valuetext={minutes >= 180 ? m.three_hours_or_more : hours(minutes)}
 		style:height={box ? `${box.foot + 6 - SLIDER_TOP}px` : null}
 	/>
 	<span class="rider" aria-hidden="true" style:transform={chip}>
 		<svg viewBox="0 0 7 12" width="7" height="12"><path d="M6 1 1 6l5 5" /></svg>
 		<svg viewBox="0 0 7 12" width="7" height="12"><path d="m1 1 5 5-5 5" /></svg>
 	</span>
-	<div class="feel" role="group" aria-label="How hard">
-		{#each FEELS as { id, label } (id)}
+	<div class="feel" role="group" aria-label={m.how_hard}>
+		{#each FEELS as { id } (id)}
 			<button type="button" aria-pressed={feel === id} onclick={() => choose(id)}>
 				<Drawing art={buttonScene(id)} box={[0, 0, 96, 92]} fit="xMidYMax slice" class="pick" />
-				<span>{label}</span>
+				<span>{effortName(id)}</span>
 			</button>
 		{/each}
 	</div>

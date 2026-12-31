@@ -1,0 +1,488 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Generated into static/welcome.html, static/welcome/fr/index.html and static/welcome/nl/index.html
+     by scripts/welcome-i18n.mjs from this template and the welcome message modules. Do not edit the
+     generated copies: edit this file or the messages, then run npm run welcome-i18n. -->
+<html lang="{{lang}}">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{{meta_title}}</title>
+		<meta name="description" content="{{meta_description}}" />
+		<link rel="canonical" href="{{url}}" />
+		<link rel="alternate" hreflang="en" href="https://toomanywatts.eu/welcome" />
+		<link rel="alternate" hreflang="fr" href="https://toomanywatts.eu/welcome/fr/" />
+		<link rel="alternate" hreflang="nl" href="https://toomanywatts.eu/welcome/nl/" />
+		<link rel="alternate" hreflang="x-default" href="https://toomanywatts.eu/welcome" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="{{meta_og_title}}" />
+		<meta property="og:description" content="{{meta_og_description}}" />
+		<meta property="og:url" content="{{url}}" />
+		<meta property="og:image" content="https://toomanywatts.eu/welcome-assets/share.jpg" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#ffd08a" />
+		<link rel="icon" href="/icons/192.png" />
+		<link
+			rel="preload"
+			href="/welcome-assets/figtree.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link rel="stylesheet" href="/welcome-assets/welcome.css" />
+		<!-- Remembers that this page was seen, so the app's address opens the app from now on. -->
+		<script src="/welcome-assets/seen.js"></script>
+		<!-- The page's drawings, bundled from the app's own art by scripts/welcome-land.mjs. -->
+		<script src="/welcome-assets/land.js" defer></script>
+	</head>
+	<body>
+		<a class="skip" href="#main">{{chrome_skip}}</a>
+
+		<div class="hero">
+			<svg class="land" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+				<circle cx="830" cy="430" r="120" fill="#fff1d0" />
+				<path
+					fill="#f0955c"
+					d="M0 520C150 470 300 480 450 520S720 470 860 440s330 10 580 90v370H0z"
+				/>
+				<path fill="#dd7a50" d="M0 600c190-60 330-20 520 0s300-80 500-70 300 60 420 40v330H0z" />
+				<path fill="#c65f45" d="M0 660c240-50 420 30 640 10s330-80 520-60 190 40 280 30v260H0z" />
+				<path fill="#8a3b41" d="M0 740c210-40 390 20 600 20s360-70 540-60 220 30 300 20v180H0z" />
+				<path fill="#4c2238" d="M0 840c260-50 380 0 560 10s520-60 880-30v80H0z" />
+			</svg>
+			<header>
+				<a class="brand" href="#main"
+					><img src="/icons/192.png" width="36" height="36" alt="" />Too Many Watts</a
+				>
+				<nav aria-label="{{chrome_nav_aria}}">
+					<a href="#what">{{chrome_nav_what}}</a>
+					<a href="#compare">{{chrome_nav_compare}}</a>
+					<a href="#start">{{chrome_nav_start}}</a>
+				</nav>
+				<nav class="lang" aria-label="{{chrome_lang_aria}}">
+					<a href="/welcome" hreflang="en" {{current_en}}><span class="full">English</span><span class="short">EN</span></a>
+					<a href="/welcome/fr/" hreflang="fr" {{current_fr}}><span class="full">Français</span><span class="short">FR</span></a>
+					<a href="/welcome/nl/" hreflang="nl" {{current_nl}}><span class="full">Nederlands</span><span class="short">NL</span></a>
+				</nav>
+				<a class="go small" href="/">{{chrome_open_app}}</a>
+			</header>
+			<main id="main" class="pitch" tabindex="-1">
+				<div class="say">
+					<h1>{{hero_h1}}</h1>
+					<p>{{hero_p}}</p>
+					<div class="acts">
+						<a class="go" href="/">{{chrome_open_app}}</a>
+						<a class="go quiet" href="#start">{{chrome_nav_start}}</a>
+					</div>
+				</div>
+				<div class="phones">
+					<img
+						class="phone back"
+						src="/welcome-assets/ride-phone.webp"
+						width="640"
+						height="1313"
+						alt="{{hero_alt_ride}}"
+					/>
+					<img
+						class="phone"
+						src="/welcome-assets/home-phone.webp"
+						width="640"
+						height="1313"
+						alt="{{hero_alt_home}}"
+					/>
+				</div>
+			</main>
+		</div>
+
+		<section id="what" class="plan">
+			<div class="text">
+				<h2>{{what_h2}}</h2>
+				<p>{{what_p}}</p>
+				<p class="note">{{what_note}}</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="/welcome-assets/coach-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="/welcome-assets/coach-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="{{what_alt}}"
+				/>
+			</picture>
+		</section>
+
+		<section id="calendar" class="calendar">
+			<div class="text">
+				<h2>{{cal_h2}}</h2>
+				<p>{{cal_p}}</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="/welcome-assets/calendar-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="/welcome-assets/calendar-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="{{cal_alt}}"
+				/>
+			</picture>
+		</section>
+
+		<section class="ride">
+			<div class="text">
+				<h2>{{ride_h2}}</h2>
+				<p>{{ride_p}}</p>
+				<p class="note">{{ride_note}}</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="/welcome-assets/ride-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					src="/welcome-assets/ride-desk.webp"
+					width="1600"
+					height="1000"
+					loading="lazy"
+					alt="{{ride_alt}}"
+				/>
+			</picture>
+		</section>
+
+		<section id="library" class="library">
+			<div class="text">
+				<h2>{{lib_h2}}</h2>
+				<p>{{lib_p}}</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="/welcome-assets/library-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="/welcome-assets/library-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="{{lib_alt}}"
+				/>
+			</picture>
+		</section>
+
+		<section class="fit">
+			<div class="text">
+				<h2>{{fit_h2}}</h2>
+				<p>{{fit_p}}</p>
+			</div>
+			<img
+				class="phone"
+				src="/welcome-assets/athlete-phone.webp"
+				width="640"
+				height="1313"
+				loading="lazy"
+				alt="{{fit_alt}}"
+			/>
+		</section>
+
+		<section id="time-machine" class="time">
+			<div class="text">
+				<h2>{{time_h2}}</h2>
+				<p>{{time_p}}</p>
+			</div>
+			<ul class="ways">
+				<li>
+					<img
+						src="/welcome-assets/time-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="{{time_alt_numbers}}"
+					/>
+					<h3>{{time_h3_numbers}}</h3>
+					<p>{{time_p_numbers}}</p>
+				</li>
+				<li>
+					<img
+						src="/welcome-assets/time-climbs-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="{{time_alt_climbs}}"
+					/>
+					<h3>{{time_h3_climbs}}</h3>
+					<p>{{time_p_climbs}}</p>
+				</li>
+				<li>
+					<img
+						src="/welcome-assets/time-power-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="{{time_alt_power}}"
+					/>
+					<h3>{{time_h3_power}}</h3>
+					<p>{{time_p_power}}</p>
+				</li>
+				<li>
+					<img
+						src="/welcome-assets/time-bottles-desk.webp"
+						width="600"
+						height="769"
+						loading="lazy"
+						alt="{{time_alt_bottles}}"
+					/>
+					<h3>{{time_h3_bottles}}</h3>
+					<p>{{time_p_bottles}}</p>
+				</li>
+			</ul>
+			<p class="credit">{{time_credit}}</p>
+		</section>
+
+		<section id="climbs" class="climbs">
+			<div class="text">
+				<h2>{{climbs_h2}}</h2>
+				<p>{{climbs_p}}</p>
+				<dl>
+					<div>
+						<dt>{{climbs_dt_found}}</dt>
+						<dd>{{climbs_dd_found}}</dd>
+					</div>
+					<div>
+						<dt>{{climbs_dt_named}}</dt>
+						<dd>{{climbs_dd_named}}</dd>
+					</div>
+					<div>
+						<dt>{{climbs_dt_compared}}</dt>
+						<dd>{{climbs_dd_compared}}</dd>
+					</div>
+				</dl>
+				<p class="credit">{{climbs_credit_html}}</p>
+			</div>
+			<div class="pair">
+				<img
+					class="phone"
+					src="/welcome-assets/climbs-phone.webp"
+					width="640"
+					height="1313"
+					loading="lazy"
+					alt="{{climbs_alt_list}}"
+				/>
+				<img
+					class="phone"
+					src="/welcome-assets/climb-phone.webp"
+					width="640"
+					height="1313"
+					loading="lazy"
+					alt="{{climbs_alt_detail}}"
+				/>
+			</div>
+		</section>
+
+		<section id="activity" class="activity">
+			<div class="text">
+				<h2>{{act_h2}}</h2>
+				<p>{{act_p}}</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="/welcome-assets/activity-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="/welcome-assets/activity-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="{{act_alt}}"
+				/>
+			</picture>
+		</section>
+
+		<section id="heatmap" class="heat">
+			<div class="text">
+				<h2>{{heat_h2}}</h2>
+				<p>{{heat_p}}</p>
+				<p class="note">{{heat_note}}</p>
+			</div>
+			<picture>
+				<source
+					media="(max-width: 699px)"
+					srcset="/welcome-assets/heatmap-phone.webp"
+					width="640"
+					height="1313"
+				/>
+				<img
+					class="shot"
+					src="/welcome-assets/heatmap-desk.webp"
+					width="1400"
+					height="1077"
+					loading="lazy"
+					alt="{{heat_alt}}"
+				/>
+			</picture>
+		</section>
+
+		<section class="why">
+			<h2>{{why_h2}}</h2>
+			<dl>
+				<div>
+					<dt>{{why_dt_free}}</dt>
+					<dd>{{why_dd_free_html}}</dd>
+				</div>
+				<div>
+					<dt>{{why_dt_yours}}</dt>
+					<dd>{{why_dd_yours}}</dd>
+				</div>
+				<div>
+					<dt>{{why_dt_offline}}</dt>
+					<dd>{{why_dd_offline}}</dd>
+				</div>
+				<div>
+					<dt>{{why_dt_explained}}</dt>
+					<dd>{{why_dd_explained_html}}</dd>
+				</div>
+			</dl>
+		</section>
+
+		<section id="compare" class="compare">
+			<h2>{{cmp_h2}}</h2>
+			<table>
+				<thead>
+					<tr>
+						<th scope="col">{{cmp_th_app}}</th>
+						<th scope="col">{{cmp_th_price}}</th>
+						<th scope="col">{{cmp_th_for}}</th>
+						<th scope="col">{{cmp_th_tmw}}</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<th scope="row">Zwift</th>
+						<td data-label="{{cmp_label_price}}">{{cmp_zwift_price}}</td>
+						<td data-label="{{cmp_label_for}}">{{cmp_zwift_for}}</td>
+						<td data-label="{{cmp_label_tmw}}">{{cmp_zwift_tmw}}</td>
+					</tr>
+					<tr>
+						<th scope="row">TrainerRoad</th>
+						<td data-label="{{cmp_label_price}}">{{cmp_tr_price}}</td>
+						<td data-label="{{cmp_label_for}}">{{cmp_tr_for}}</td>
+						<td data-label="{{cmp_label_tmw}}">{{cmp_tr_tmw}}</td>
+					</tr>
+					<tr>
+						<th scope="row">Strava</th>
+						<td data-label="{{cmp_label_price}}">{{cmp_strava_price}}</td>
+						<td data-label="{{cmp_label_for}}">{{cmp_strava_for}}</td>
+						<td data-label="{{cmp_label_tmw}}">{{cmp_strava_tmw}}</td>
+					</tr>
+					<tr>
+						<th scope="row">TrainingPeaks</th>
+						<td data-label="{{cmp_label_price}}">{{cmp_tp_price}}</td>
+						<td data-label="{{cmp_label_for}}">{{cmp_tp_for}}</td>
+						<td data-label="{{cmp_label_tmw}}">{{cmp_tp_tmw}}</td>
+					</tr>
+					<tr>
+						<th scope="row">Intervals.icu</th>
+						<td data-label="{{cmp_label_price}}">{{cmp_iv_price}}</td>
+						<td data-label="{{cmp_label_for}}">{{cmp_iv_for}}</td>
+						<td data-label="{{cmp_label_tmw}}">{{cmp_iv_tmw}}</td>
+					</tr>
+				</tbody>
+			</table>
+			<p class="credit">{{cmp_credit}}</p>
+			<div class="lacks">
+				<h3>{{cmp_lacks_h3}}</h3>
+				<ul>
+					<li>{{cmp_lacks_1}}</li>
+					<li>{{cmp_lacks_2}}</li>
+					<li>{{cmp_lacks_3}}</li>
+					<li>{{cmp_lacks_4}}</li>
+				</ul>
+			</div>
+		</section>
+
+		<section id="start" class="start">
+			<svg class="land" viewBox="0 0 1440 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+				<path fill="#3a6cb9" d="M0 420l180-120 150 90 210-190 170 150 190-170 230 200 160-120 150 90v350H0z" />
+				<path fill="#234a86" d="M0 500l220-110 200 100 260-160 240 150 220-110 300 130v200H0z" />
+				<path fill="#1b3a6d" d="M0 560c300-60 500 20 760-20s460-60 680-10v170H0z" />
+			</svg>
+			<h2>{{start_h2}}</h2>
+			<ol>
+				<li>
+					<h3>{{start_1_h3}}</h3>
+					<p>{{start_1_p}}</p>
+					<p>{{start_1_p2_html}}</p>
+				</li>
+				<li>
+					<h3>{{start_2_h3}}</h3>
+					<p>{{start_2_p}}</p>
+				</li>
+				<li>
+					<h3>{{start_3_h3}}</h3>
+					<p>{{start_3_p}}</p>
+				</li>
+				<li>
+					<h3>{{start_4_h3}}</h3>
+					<p>{{start_4_p}}</p>
+				</li>
+			</ol>
+			<a class="go" href="/">{{chrome_open_app}}</a>
+		</section>
+
+		<section class="ask">
+			<h2>{{ask_h2}}</h2>
+			<div>
+				<details>
+					<summary>{{ask_1_summary}}</summary>
+					<p>{{ask_1_p}}</p>
+				</details>
+				<details>
+					<summary>{{ask_2_summary}}</summary>
+					<p>{{ask_2_p}}</p>
+				</details>
+				<details>
+					<summary>{{ask_3_summary}}</summary>
+					<p>{{ask_3_p_html}}</p>
+				</details>
+				<details>
+					<summary>{{ask_4_summary}}</summary>
+					<p>{{ask_4_p}}</p>
+				</details>
+				<details>
+					<summary>{{ask_5_summary}}</summary>
+					<p>{{ask_5_p}}</p>
+				</details>
+			</div>
+		</section>
+
+		<footer>
+			<p>{{foot_note}}</p>
+			<nav aria-label="{{foot_aria}}">
+				<a href="/privacy">{{foot_privacy}}</a>
+				<a href="https://github.com/tomvlf/toomanywatts">{{foot_source}}</a>
+				<a href="https://github.com/tomvlf/toomanywatts/issues">{{foot_report}}</a>
+			</nav>
+		</footer>
+	</body>
+</html>

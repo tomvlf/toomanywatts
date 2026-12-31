@@ -10,11 +10,13 @@
 	} from '$lib/contexts/analysis/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import ClimbAttemptsTable from '$lib/contexts/analysis/ui/climbs/ClimbAttemptsTable.svelte';
+	import { messages } from '$lib/contexts/analysis/ui/messages';
 
 	/** The climb; null while it is read. */
 	let detail = $state<Result<NamedClimbDetailDto | null> | null>(null);
 	/** The unique name of the climb, from the address. */
 	let id = $derived(page.params.id ?? '');
+	const m = messages();
 
 	/** Reads the climb. */
 	async function load(activeId: string) {
@@ -22,7 +24,7 @@
 			const app = await application();
 			detail = await app.getNamedClimb(activeId);
 		} catch (cause) {
-			detail = { ok: false, error: `Cannot open the named climb: ${String(cause)}` };
+			detail = { ok: false, error: m.cannot_open_named_climb(String(cause)) };
 		}
 	}
 
@@ -59,29 +61,29 @@
 <div class="named-climb-detail">
 	<BackButton href={resolve('/climbs')} />
 	{#if detail === null}
-		<p role="status">Loading named climb...</p>
+		<p role="status">{m.loading_named_climb}</p>
 	{:else if !detail.ok}
 		<p role="alert">{detail.error}</p>
 	{:else if !detail.value}
-		<p role="alert">Not found</p>
+		<p role="alert">{m.not_found}</p>
 	{:else}
 		<h1>{detail.value.catalog.name}</h1>
 		{#if detail.value.catalog.own}
-			<p>Named by you</p>
+			<p>{m.named_by_you}</p>
 		{:else if detail.value.catalog.variant}<p>{detail.value.catalog.variant}</p>{/if}
 		<dl>
 			{#if detail.value.catalog.own}
 				<div>
-					<dt>Distance</dt>
+					<dt>{m.stat_distance}</dt>
 					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
 				</div>
 			{:else}
 				<div>
-					<dt>Published distance</dt>
+					<dt>{m.published_distance}</dt>
 					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
 				</div>
 				<div>
-					<dt>Published gain</dt>
+					<dt>{m.published_gain}</dt>
 					<dd>
 						{detail.value.catalog.published?.gainM != null
 							? `${detail.value.catalog.published.gainM} m`
@@ -89,7 +91,7 @@
 					</dd>
 				</div>
 				<div>
-					<dt>Published average grade</dt>
+					<dt>{m.published_average_grade}</dt>
 					<dd>
 						{detail.value.catalog.published?.avgGrade != null
 							? `${detail.value.catalog.published.avgGrade}%`
@@ -98,20 +100,21 @@
 				</div>
 			{/if}
 			<div>
-				<dt>Times ridden</dt>
+				<dt>{m.stat_times_ridden}</dt>
 				<dd>{detail.value.catalog.timesRidden}</dd>
 			</div>
 		</dl>
 		<section aria-labelledby="named-attempts-heading">
-			<h2 id="named-attempts-heading">Attempts</h2>
+			<h2 id="named-attempts-heading">{m.attempts}</h2>
 			{#if detail.value.attempts.length === 0}
-				<p role="status">Not ridden yet</p>
+				<p role="status">{m.not_ridden_yet}</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts(detail.value)} />
 				{@const late = detail.value.attempts.filter((attempt) => attempt.joinedM > 0)}
 				{#if late.length}
 					<p role="note">
-						{late.length === 1 ? '1 partial ascent' : `${late.length} partial ascents`} (not ranked)
+						{m.partial_ascents(late.length)}
+						{m.not_ranked}
 					</p>
 				{/if}
 			{/if}

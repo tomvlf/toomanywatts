@@ -15,6 +15,7 @@ The search panel of the library.
 		type LibraryWorkoutDto
 	} from '../../application/dto';
 	import Sheet from '$lib/ui/Sheet.svelte';
+	import { messages } from '../messages';
 	import LibraryIcon from './LibraryIcon.svelte';
 	import { readRecent, type RecentWorkout } from './recent';
 	import WorkoutRow from './WorkoutRow.svelte';
@@ -33,7 +34,10 @@ The search panel of the library.
 		sport: SportId;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** Examples to start from; a sport without its own starts from an empty field. */
+	// These are queries in the search's own words (domain/services/search.ts), not UI copy.
 	const TRY: Readonly<Record<string, readonly string[]>> = {
 		ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'],
 		run: ['easy', 'long run', 'intervals', 'under 40 min']
@@ -98,13 +102,13 @@ The search panel of the library.
 	}
 </script>
 
-<Sheet title="Search" large bind:open={shown} first={() => field}>
+<Sheet title={m.search} large bind:open={shown} first={() => field}>
 	<div class="field">
 		<input
 			bind:this={field}
 			type="search"
 			placeholder="1 hour easy"
-			aria-label="Search workouts"
+			aria-label={m.search_workouts}
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
@@ -114,7 +118,7 @@ The search panel of the library.
 			{onkeydown}
 		/>
 		{#if asked}
-			<button type="button" class="round" aria-label="Clear" onclick={() => ask('')}>
+			<button type="button" class="round" aria-label={m.clear} onclick={() => ask('')}>
 				<LibraryIcon name="close" />
 			</button>
 		{/if}
@@ -125,14 +129,14 @@ The search panel of the library.
 				<button
 					type="button"
 					class="got"
-					aria-label="Remove {term.label}"
+					aria-label={m.remove_term(term.label)}
 					onclick={() => ask(withoutTerm(typed, term).replace(/\s+/g, ' ').trim())}
 				>
 					{term.label}<LibraryIcon name="close" size={16} />
 				</button>
 			{/each}
 			{#each result.unknown as word, i (i)}
-				<s><span class="visually-hidden">Not used: </span>{word}</s>
+				<s><span class="visually-hidden">{m.not_used}</span>{word}</s>
 			{/each}
 		{:else}
 			{#each TRY[sport] ?? [] as example (example)}
@@ -142,7 +146,7 @@ The search panel of the library.
 		<span class="n" role="status">
 			{#if asked}
 				{formatNumber(result.hits.length)}<span class="visually-hidden">
-					{result.hits.length === 1 ? 'workout' : 'workouts'}
+					{m.workout_word(result.hits.length)}
 				</span>
 			{/if}
 		</span>
@@ -150,7 +154,7 @@ The search panel of the library.
 	{#if asked && !result.hits.length}
 		<p class="none">
 			{result.terms.length > 1
-				? 'No workout has all of these. Remove one.'
+				? m.no_match_all
 				: 'Try a time, like 45 min, or an effort, like easy.'}
 		</p>
 	{:else if asked}
@@ -161,12 +165,12 @@ The search panel of the library.
 			{#key pages}<div {@attach end}></div>{/key}
 		{/if}
 	{:else if recent.length}
-		<h3>Recent</h3>
+		<h3>{m.recent}</h3>
 		<ul class="rows">
 			{#each recent as { item, when } (item.id)}<WorkoutRow {item} note={when} large />{/each}
 		</ul>
 	{:else if popular.length}
-		<h3>Popular lengths</h3>
+		<h3>{m.popular_lengths}</h3>
 		<ul class="rows">
 			{#each popular as item (item.id)}<WorkoutRow {item} large />{/each}
 		</ul>

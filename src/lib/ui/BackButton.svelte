@@ -1,11 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { messages } from '$lib/ui/messages';
+
 	/**
 	 * The one way back on a page that is not in the navigation. It does what the browser's Back
 	 * does, so the page before returns where it was; opened from outside the app, there is no
 	 * such page and it goes to `href`, the page this one belongs to.
 	 */
 	let { href }: { href: string } = $props();
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 
 	/**
 	 * Go back in the browser's history when there is something to go back to. A click that opens a
@@ -21,7 +25,7 @@
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve (resolved by the page) -->
-<a {href} class="back" aria-label="Back" onclick={back}>
+<a {href} class="back" aria-label={m.back} onclick={back}>
 	<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
 		<path d="M19 12H5M11 6l-6 6 6 6" />
 	</svg>

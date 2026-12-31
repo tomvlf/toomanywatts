@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { RoadCard } from '../../application/queries/coach-road';
 	import CoachIcon from './CoachIcon.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * Today's card: title, number, line, note, main button.
@@ -35,16 +36,18 @@
 		onNewGoal?: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The words on the main button; null without a button. */
 	const buttonLabel = $derived(
 		card.button === 'start'
-			? 'Start'
+			? m.start
 			: card.button === 'ride'
-				? 'See the ride'
+				? m.see_ride
 				: card.button === 'open'
-					? 'Open the workout'
+					? m.open_workout
 					: card.button === 'new-goal'
-						? 'New goal'
+						? m.new_goal
 						: null
 	);
 
@@ -59,7 +62,7 @@
 <!-- The last button does what the swipe does. -->
 <section
 	class="card"
-	aria-label="Today"
+	aria-label={m.today}
 	ontouchstart={(event) => {
 		const [{ clientX: x, clientY: y }] = event.touches;
 		lift = event.touches.length === 1 ? { x, y, top: topOf(event) } : null;

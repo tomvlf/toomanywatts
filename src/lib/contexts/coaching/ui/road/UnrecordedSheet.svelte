@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import Sheet from '$lib/ui/Sheet.svelte';
-	import { kindLabel, type RoadDay } from '../../application/queries/coach-road';
+	import type { RoadDay } from '../../application/queries/coach-road';
 	import { formatDate, hours } from '$lib/shared-kernel/format';
-	import { sportLabel } from '../../application/dto';
+	import { messages } from '../messages';
 
 	/** A past day whose session has no recording: import it, or say it was missed. */
 	let {
@@ -19,6 +19,8 @@
 		onmissed?: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	// The sheet slides out with its words still on it.
 	let shown = $state.raw<RoadDay | null>(null);
 	$effect.pre(() => {
@@ -33,16 +35,16 @@
 <Sheet title={weekday} bind:open={() => day !== null, (open) => !open && (day = null)}>
 	{#if session}
 		<p class="workout">
-			<b>{session.title ?? kindLabel(session.kind, session.sport, sportLabel)}</b>
+			<b>{session.title ?? m.kind_sport(session.kind, session.sport)}</b>
 			{hours(session.minutes)}
 		</p>
-		<p>Nothing recorded</p>
+		<p>{m.nothing_recorded}</p>
 		<div class="act">
 			<button type="button" class="go" onclick={onimport}>
-				Import the {sportLabel(session.sport).toLowerCase()}
+				{m.import_sport(m.noun(session.sport))}
 			</button>
 			{#if onmissed}<button type="button" class="go quiet" onclick={onmissed}>
-					I missed it
+					{m.i_missed_it}
 				</button>{/if}
 		</div>
 	{/if}

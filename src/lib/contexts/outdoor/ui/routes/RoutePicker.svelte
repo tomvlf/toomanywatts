@@ -10,6 +10,7 @@ heights is left out: nobody can tell how long it takes.
 	import { formatKm } from '$lib/shared-kernel/format';
 	import type { RouteSummary } from '../../application/dto';
 	import GpxRouteImport from '../GpxRouteImport.svelte';
+	import { messages } from '../messages';
 	import { landOf } from './land';
 
 	/** What the page gives this component. */
@@ -26,6 +27,9 @@ heights is left out: nobody can tell how long it takes.
 		onpick: (id: string) => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this picker on a switch. */
+	const m = messages();
+
 	/** The routes with heights, by name; null while they are read. */
 	let routes = $state.raw<readonly RouteSummary[] | null>(null);
 	/** What went wrong, in words. */
@@ -38,7 +42,7 @@ heights is left out: nobody can tell how long it takes.
 			if (listed.ok) routes = listed.value.filter(({ shape }) => shape);
 			else problem = listed.error;
 		} catch (cause) {
-			problem = `Cannot read your routes: ${String(cause)}`;
+			problem = m.read_routes_failed(String(cause));
 		}
 	}
 	onMount(() => void read());
@@ -51,7 +55,7 @@ heights is left out: nobody can tell how long it takes.
 		problem = '';
 		await read();
 		if (routes?.some((route) => route.id === id)) onpick(id);
-		else problem ||= 'This file has no heights.';
+		else problem ||= m.no_heights;
 	}
 
 	/** The small picture of a route. */
@@ -65,14 +69,14 @@ heights is left out: nobody can tell how long it takes.
 {#snippet add()}
 	<span class="row">
 		<svg class="plus" viewBox="0 0 56 34" aria-hidden="true"><path d="M28 8v18M19 17h18" /></svg>
-		<b>Add GPX</b>
+		<b>{m.add_gpx}</b>
 	</span>
 {/snippet}
 
 <div class="picker" aria-busy={!routes && !problem}>
 	{#if problem}<p role="alert">{problem}</p>{/if}
 	{#if routes?.length}
-		<ul aria-label="Your routes">
+		<ul aria-label={m.your_routes}>
 			{#each routes as route (route.id)}
 				<li>
 					<button
@@ -83,7 +87,7 @@ heights is left out: nobody can tell how long it takes.
 						onclick={() => onpick(route.id)}
 					>
 						<svg viewBox="0 0 56 34" aria-hidden="true"><path d={picture(route)} /></svg>
-						<b>{route.name ?? 'Unnamed route'}</b>
+						<b>{route.name ?? m.unnamed_route}</b>
 						<span>{formatKm(route.lengthM)} km</span>
 					</button>
 				</li>

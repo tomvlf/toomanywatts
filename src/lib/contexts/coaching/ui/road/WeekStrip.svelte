@@ -4,6 +4,7 @@
 	import { formatDate } from '$lib/shared-kernel/format';
 	import CoachIcon from './CoachIcon.svelte';
 	import { daySaid, dayTime } from './week-words';
+	import { messages } from '../messages';
 
 	/**
 	 * WeekStrip: seven day buttons with what each day is: done, still to come, not recorded,
@@ -28,6 +29,8 @@
 		ontap?: (day: number) => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The minutes of the longest session. */
 	const top = $derived(Math.max(1, ...days.map((d) => d.session?.minutes ?? 0)));
 
@@ -45,10 +48,11 @@
 			data-kind={day.session?.kind}
 			data-status={day.mark}
 			aria-pressed={chosen === undefined ? undefined : chosen === day.d}
-			aria-label="{formatDate(day.date, 'weekdayDayLong')}{day.today ? ', today' : ''}: {daySaid(
-				day,
-				planned
-			)}"
+			aria-label={m.day_aria(
+				formatDate(day.date, 'weekdayDayLong'),
+				day.today,
+				daySaid(day, planned)
+			)}
 			onclick={() => ontap?.(day.d)}
 		>
 			<b>{formatDate(day.date, 'weekdayShort')}</b>

@@ -12,6 +12,7 @@ The panel of Settings with the recovery copies.
 	import type { DeleteSnapshot } from '../application/use-cases/DeleteSnapshot';
 	import type { ListSnapshots } from '../application/use-cases/ListSnapshots';
 	import type { RestoreSnapshot } from '../application/use-cases/RestoreSnapshot';
+	import { messages } from './messages';
 
 	/** What the page gives this component. */
 	let {
@@ -29,6 +30,9 @@ The panel of Settings with the recovery copies.
 		/** Puts a copy back. */
 		restoreSnapshot: ReturnType<typeof RestoreSnapshot>;
 	} = $props();
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
+
 	/** True while an action runs; the buttons are then off. */
 	let busy = $state(false);
 	/** The button "Create" on screen. */
@@ -61,10 +65,10 @@ The panel of Settings with the recovery copies.
 	/** Refresh after a successful manual save because retention may also remove an older copy. */
 	async function create() {
 		busy = true;
-		status = 'Creating snapshot...';
+		status = m.creating_snapshot;
 		error = '';
 		const result = await createSnapshot();
-		status = result.ok ? 'Recovery snapshot saved on this device.' : '';
+		status = result.ok ? m.snapshot_saved : '';
 		if (result.ok) await refresh();
 		else error = result.error;
 		busy = false;
@@ -88,11 +92,9 @@ The panel of Settings with the recovery copies.
 		if (!selected) return;
 		busy = true;
 		error = '';
-		status = 'Checking snapshot...';
+		status = m.checking_snapshot;
 		const result = await restoreSnapshot(selected.id, confirmation);
-		status = result.ok
-			? `Snapshot restored: ${result.value.records} data records. A new recovery snapshot was saved.`
-			: '';
+		status = result.ok ? m.snapshot_restored(result.value.records) : '';
 		if (result.ok) {
 			selected = undefined;
 			confirmation = '';
@@ -117,10 +119,10 @@ The panel of Settings with the recovery copies.
 	/** Remove a local copy and move focus off its disappearing action only after success. */
 	async function remove(id: string) {
 		busy = true;
-		status = 'Deleting snapshot...';
+		status = m.deleting_snapshot;
 		error = '';
 		const result = await deleteSnapshot(id);
-		status = result.ok ? 'Recovery snapshot deleted.' : '';
+		status = result.ok ? m.snapshot_deleted : '';
 		if (result.ok) await refresh();
 		else error = result.error;
 		busy = false;
@@ -132,8 +134,10 @@ The panel of Settings with the recovery copies.
 </script>
 
 <section aria-labelledby="snapshots-heading">
-	<h2 id="snapshots-heading">Snapshots</h2>
-	<button bind:this={createButton} type="button" onclick={create} disabled={busy}> Create </button>
+	<h2 id="snapshots-heading">{m.snapshots_heading}</h2>
+	<button bind:this={createButton} type="button" onclick={create} disabled={busy}>
+		{m.create}
+	</button>
 	<p role="status">{status}</p>
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if snapshots?.length}
@@ -141,13 +145,13 @@ The panel of Settings with the recovery copies.
 			{#each snapshots as snapshot (snapshot.id)}
 				<li>
 					<time datetime={snapshot.at}>{formatDateTime(Date.parse(snapshot.at))}</time> —
-					{snapshot.reason}
+					{m.snapshot_reason[snapshot.reason]}
 					<div class="actions">
 						<button type="button" onclick={() => select(snapshot)} disabled={busy}>
-							Restore
+							{m.restore}
 						</button>
 						<button type="button" onclick={() => remove(snapshot.id)} disabled={busy}>
-							Delete
+							{m.delete}
 						</button>
 					</div>
 				</li>
@@ -158,13 +162,10 @@ The panel of Settings with the recovery copies.
 	{/if}
 	{#if selected}
 		<form onsubmit={restore}>
-			<h3>Restore</h3>
-			<p id="snapshot-warning">
-				Replaces all data with
-				<time datetime={selected.at}>{formatDateTime(Date.parse(selected.at))}</time>
-			</p>
+			<h3>{m.restore_heading}</h3>
+			<p id="snapshot-warning">{m.replaces_with(formatDateTime(Date.parse(selected.at)))}</p>
 			<label>
-				Type {restoreToken} to confirm
+				{m.type_to_confirm(restoreToken)}
 				<input
 					bind:this={confirmInput}
 					bind:value={confirmation}
@@ -175,8 +176,8 @@ The panel of Settings with the recovery copies.
 				/>
 			</label>
 			<div class="actions">
-				<button type="submit" disabled={busy}>Restore now</button>
-				<button type="button" onclick={cancel} disabled={busy}>Cancel</button>
+				<button type="submit" disabled={busy}>{m.restore_now}</button>
+				<button type="button" onclick={cancel} disabled={busy}>{m.cancel}</button>
 			</div>
 		</form>
 	{/if}

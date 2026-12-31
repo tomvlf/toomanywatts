@@ -8,6 +8,10 @@ rest.
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { RecordingCoverage } from '../application/dto';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		current,
@@ -45,12 +49,12 @@ rest.
 		const result = await save(value);
 		saving = false;
 		if (!result.ok) {
-			errorMessage = `Couldn’t update your recording history. ${result.error}`;
+			errorMessage = m.couldnt_update_history(result.error);
 			return;
 		}
 		confirmed = false;
 		declared = result.value;
-		successMessage = value === null ? 'Withdrawn.' : 'Saved.';
+		successMessage = value === null ? m.withdrawn : m.saved_dot;
 	}
 
 	/** Saves the date in the box. */
@@ -61,30 +65,30 @@ rest.
 </script>
 
 <section class="coverage" aria-labelledby="coverage-heading">
-	<h2 id="coverage-heading">Complete recording history</h2>
+	<h2 id="coverage-heading">{m.complete_recording_history}</h2>
 	<p class="current" role="status">
 		{#if declared}
-			Since <strong>{formatDate(declared.since, 'date', 'UTC')}</strong>
+			{m.since} <strong>{formatDate(declared.since, 'date', 'UTC')}</strong>
 		{:else}
 			--
 		{/if}
 	</p>
 	<form onsubmit={submit}>
 		<label class="field">
-			<span>Since</span>
+			<span>{m.since}</span>
 			<input type="date" max={today} required bind:value={since} />
 		</label>
 		<label class="confirmation">
 			<input type="checkbox" bind:checked={confirmed} />
-			<span>Every session since then is recorded here</span>
+			<span>{m.every_session_recorded}</span>
 		</label>
 		<div class="actions">
 			<button type="submit" disabled={saving || !confirmed || !since}>
-				{saving ? 'Saving…' : 'Save'}
+				{saving ? m.saving : m.save}
 			</button>
 			{#if declared}
 				<button type="button" class="secondary" disabled={saving} onclick={() => run(null)}>
-					Withdraw
+					{m.withdraw}
 				</button>
 			{/if}
 		</div>

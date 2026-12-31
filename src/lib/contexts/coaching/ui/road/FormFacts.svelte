@@ -1,9 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
+	import { messages } from '../messages';
 
 	/** Fitness, fatigue and form from every sport together; unknown values show `--`. */
 	let { form }: { form: CombinedFormDto | null } = $props();
+
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 
 	/** A whole number with a real minus sign; "--" when unknown. */
 	const whole = (value: number | null | undefined) =>
@@ -16,15 +20,15 @@
 
 <dl class="facts">
 	<div>
-		<dt>Fitness</dt>
+		<dt>{m.fitness}</dt>
 		<dd>{whole(form?.ctl)}</dd>
 	</div>
 	<div>
-		<dt>Fatigue</dt>
+		<dt>{m.fatigue}</dt>
 		<dd>{whole(form?.atl)}</dd>
 	</div>
 	<div>
-		<dt>Form</dt>
+		<dt>{m.form}</dt>
 		<dd>{whole(form?.tsb)}</dd>
 	</div>
 </dl>

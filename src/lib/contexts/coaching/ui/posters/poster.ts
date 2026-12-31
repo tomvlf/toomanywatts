@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The list of posters: which goal has which drawing, name and colors.
+ * @file The list of posters: which goal has which drawing, name and colors. The names and
+ * sizes on screen follow the active locale; read them with `posterName()` and `posterSize()`
+ * inside a component or function, never at module top level.
  */
 
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
 import type { PosterName } from '$lib/ui/art/posters.js';
 import type { Paint } from '$lib/ui/poster/shapes';
+import { messages } from '../messages';
 
 /**
  * The goals that have a poster of their own. `gpx-route` is a road of the athlete's own, and `fitness` is
@@ -22,32 +25,51 @@ export type PosterId =
 	| 'trail-stage-5'
 	| 'fitness';
 
-/** What is known about one poster. */
+/** What is known about one poster's drawing. */
 type Poster = Readonly<{
-	/** The name of the goal. */
-	name: string;
-	/** How big the goal is, in words. */
-	size: string;
 	/** The start of this poster's `--poster-*` tokens, and the name its drawing knows. */
 	palette: PosterName;
 }>;
 
-/** Adding a goal takes a name, its art, a landscape and its colors; a test asks for all four. */
+/** Adding a goal takes its art, a landscape and its colors; a test asks for all of them. */
 export const POSTERS: Readonly<Record<PosterId, Poster>> = {
-	'gpx-route': { name: 'Your route', size: 'GPX', palette: 'route' },
-	'gran-fondo': { name: 'Gran fondo', size: '120 km', palette: 'fondo' },
-	century: { name: '100 km ride', size: 'One day', palette: 'century' },
-	'holiday-rides': { name: 'Holiday rides', size: '60 km a day', palette: 'holiday' },
-	'mountain-stage-5': {
-		name: 'Mountain stage race',
-		size: '5 days',
-		palette: 'mountain'
-	},
-	'half-marathon': { name: 'Half marathon', size: '21 km', palette: 'half' },
-	marathon: { name: 'Marathon', size: '42 km', palette: 'marathon' },
-	'trail-stage-5': { name: 'Trail stage race', size: '5 days', palette: 'trail' },
-	fitness: { name: 'Get fitter', size: 'No event', palette: 'fitness' }
+	'gpx-route': { palette: 'route' },
+	'gran-fondo': { palette: 'fondo' },
+	century: { palette: 'century' },
+	'holiday-rides': { palette: 'holiday' },
+	'mountain-stage-5': { palette: 'mountain' },
+	'half-marathon': { palette: 'half' },
+	marathon: { palette: 'marathon' },
+	'trail-stage-5': { palette: 'trail' },
+	fitness: { palette: 'fitness' }
 };
+
+/** The catalog key of each poster's name and size on screen. */
+const POSTER_KEY = {
+	'gpx-route': 'poster_route',
+	'gran-fondo': 'poster_fondo',
+	century: 'poster_century',
+	'holiday-rides': 'poster_holiday',
+	'mountain-stage-5': 'poster_mountain',
+	'half-marathon': 'poster_half',
+	marathon: 'poster_marathon',
+	'trail-stage-5': 'poster_trail',
+	fitness: 'poster_fitness'
+} as const;
+
+/** The name of the goal a poster stands for, in the active locale. */
+export function posterName(art: PosterId): string {
+	const m = messages();
+	const key = POSTER_KEY[art];
+	return m[`${key}_name`];
+}
+
+/** How big the goal is, in words, in the active locale. */
+export function posterSize(art: PosterId): string {
+	const m = messages();
+	const key = POSTER_KEY[art];
+	return m[`${key}_size`];
+}
 
 /** Templates that are another aim for the same event, offered as an option of its poster. */
 const FASTER: Readonly<Record<string, string>> = { 'gran-fondo': 'gran-fondo-perform' };
@@ -88,12 +110,11 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 		.sort((a, b) => place(a.id) - place(b.id))
 		.map((template): PosterGoal => {
 			const art = isPoster(template.id) ? template.id : 'gran-fondo';
-			const known = isPoster(template.id) ? POSTERS[template.id] : null;
 			return {
 				id: template.id,
 				art,
-				name: known?.name ?? template.name,
-				size: known?.size ?? '',
+				name: isPoster(template.id) ? posterName(template.id) : template.name,
+				size: isPoster(template.id) ? posterSize(template.id) : '',
 				template,
 				faster: byId.get(FASTER[template.id] ?? '') ?? null
 			};
@@ -105,8 +126,8 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 const untemplated = (art: 'gpx-route' | 'fitness'): PosterGoal => ({
 	id: art,
 	art,
-	name: POSTERS[art].name,
-	size: POSTERS[art].size,
+	name: posterName(art),
+	size: posterSize(art),
 	template: null,
 	faster: null
 });

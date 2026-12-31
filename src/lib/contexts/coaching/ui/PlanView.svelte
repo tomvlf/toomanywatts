@@ -1,8 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { formatDate, formatNumber, hours } from '$lib/shared-kernel/format';
+	import { unitWords } from '$lib/shared-kernel/locale';
 	import { resolve } from '$app/paths';
-	import { loadLabel, sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
+	import { sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
+	import { phaseName } from './season-chart';
+	import { messages } from './messages';
 
 	/** Shows the whole plan, week by week, with the coach's last decisions. */
 	let {
@@ -17,6 +20,9 @@
 		/** Workout titles by ID; null while they are read. */
 		titles?: ReadonlyMap<string, string> | null;
 	} = $props();
+
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	// The history arrives oldest first. Reverse only the visible tail, never the source.
 	let recentAudit = $derived([...audit].slice(-20).reverse());
 	// The change that produced the revision on screen, when it was a recalculation.
@@ -31,8 +37,7 @@
 			)
 	);
 	/** How many sessions changed, in words. */
-	const changeSummary = (count: number) =>
-		`${count} ${count === 1 ? 'change' : 'changes'} after today`;
+	const changeSummary = (count: number) => m.changes_after_today(count);
 	/** Whether a decision planned the coming weeks again. */
 	const isReplan = (entry: AuditEntry) =>
 		entry.kind === 'plan-adapted' &&
@@ -45,25 +50,40 @@
 	function auditLabel(entry: AuditEntry): string {
 		switch (entry.kind) {
 			case 'plan-generated':
-				return 'Plan created';
+				return m.audit_plan_created;
 			case 'coach-decision-made':
-				return "Today's decision";
+				return m.audit_today_decision;
 			case 'session-reviewed':
-				return 'Session reviewed';
+				return m.audit_session_reviewed;
 			case 'goal-warnings':
-				return 'Guardrail warnings (no plan change)';
+				return m.audit_goal_warnings;
 			case 'plan-adapted':
 				// An AI revision names its model; the deterministic labels stay for coach writes.
-				if (entry.source?.kind === 'ai') return `Plan revised by AI (${entry.source.model})`;
+				if (entry.source?.kind === 'ai') return m.audit_ai_revised(entry.source.model);
 				// A history reread changes the saved evidence, never a session or target.
 				if (entry.appliedRules.some((rule) => rule.id === 'evidence-refreshed'))
-					return 'Training history updated';
-				if (isReplan(entry)) return 'Plan recalculated';
-				return entry.fromRevision === entry.toRevision ? 'Plan reviewed' : 'Plan adapted';
+					return m.audit_history_updated;
+				if (isReplan(entry)) return m.audit_recalculated;
+				return entry.fromRevision === entry.toRevision ? m.audit_reviewed : m.audit_adapted;
 			case 'plan-imported':
-				return 'Plan imported';
+				return m.audit_imported;
 		}
 	}
+
+	/** The word of a session's status, in the active locale. */
+	function statusWord(status: string): string {
+		return status === 'completed'
+			? m.status_completed
+			: status === 'missed'
+				? m.status_missed
+				: status === 'withheld'
+					? m.status_withheld
+					: m.status_planned;
+	}
+
+	/** The word of a session's intensity, in the active locale. */
+	const intensityWord = (intensity: string) =>
+		intensity === 'hard' ? m.kind_hard_low : m.kind_easy_low;
 </script>
 
 <section class="plan" aria-labelledby="plan-heading">
@@ -78,7 +98,7 @@
 
 	{#if replanned && isReplan(replanned)}
 		<p class="replanned" role="status">
-			Replanned <time datetime={new Date(replanned.at).toISOString()}>
+			{m.replanned} <time datetime={new Date(replanned.at).toISOString()}>
 				{formatDate(replanned.at)}
 			</time>
 			· <a href="#audit-heading">{changeSummary(replanned.changes?.length ?? 0)}</a>
@@ -88,17 +108,17 @@
 	{#each plan.weeks as week (week.id)}
 		<section
 			class="week"
-			aria-label="Week {formatDate(week.startDate)} to {formatDate(week.endDate)}"
+			aria-label={m.week_aria(formatDate(week.startDate), formatDate(week.endDate))}
 		>
 			<header class="week-heading">
 				<h3>{formatDate(week.startDate, 'day')} – {formatDate(week.endDate)}</h3>
-				<p>{week.phase}</p>
-				<p>{hours(week.scheduledMinutes)} of {hours(week.targetMinutes)}</p>
+				<p>{phaseName(week.phase)}</p>
+				<p>{m.of_hours(hours(week.scheduledMinutes), hours(week.targetMinutes))}</p>
 				{#if week.sportLoads?.length}
 					<div>
 						{#each week.sportLoads as load (load.sport)}
 							<p>
-								{sportLabel(load.sport)} · {loadLabel(load.loadMethod)}
+								{sportLabel(load.sport)} · {m.load_method(load.loadMethod)}
 								{load.scheduledTss ?? '--'}/{load.targetTss ?? '--'}
 							</p>
 						{/each}
@@ -114,17 +134,19 @@
 							<time datetime={session.date}>{formatDate(session.date, 'weekdayDay')}</time>
 							<span class="session-label">
 								<strong>
-									{sportLabel(session.sport)} · {session.intensity} · {session.status}
+									{sportLabel(session.sport)} · {intensityWord(session.intensity)} · {statusWord(
+										session.status
+									)}
 								</strong>
 								<small>
 									<a href={resolve('/workout/[id]', { id: session.workoutId })}>
-										{titles?.get(session.workoutId) ?? 'Workout'}
+										{titles?.get(session.workoutId) ?? m.workout}
 									</a>
 								</small>
 							</span>
 							<span class="minutes">{hours(session.minutes)}</span>
 							<span class="load">
-								{loadLabel(session.loadMethod)}
+								{m.load_method(session.loadMethod)}
 								{session.estimatedTss ?? '--'}
 							</span>
 						</li>
@@ -140,7 +162,7 @@
 </section>
 
 <section class="audit" aria-labelledby="audit-heading">
-	<h2 id="audit-heading">History</h2>
+	<h2 id="audit-heading">{m.history}</h2>
 	{#if audit.length}
 		<ol>
 			{#each recentAudit as entry (entry.id)}
@@ -153,30 +175,30 @@
 					</div>
 					{#if entry.kind === 'session-reviewed'}
 						<table class="comparison">
-							<caption>Planned vs. recorded</caption>
+							<caption>{m.planned_vs_recorded}</caption>
 							<thead>
 								<tr>
-									<th scope="col">Measure</th>
-									<th scope="col">Planned</th>
-									<th scope="col">Recorded</th>
+									<th scope="col">{m.measure}</th>
+									<th scope="col">{m.planned}</th>
+									<th scope="col">{m.recorded}</th>
 								</tr>
 							</thead>
 							<tbody>
 								<tr>
-									<th scope="row">Duration</th>
-									<td>{measure(entry.plannedMinutes, ' min')}</td>
-									<td>{measure(entry.actualMinutes, ' min')}</td>
+									<th scope="row">{m.duration}</th>
+									<td>{measure(entry.plannedMinutes, ` ${unitWords().minute}`)}</td>
+									<td>{measure(entry.actualMinutes, ` ${unitWords().minute}`)}</td>
 								</tr>
 								<tr>
-									<th scope="row">Training stress</th>
-									<td>{measure(entry.plannedTss, ` ${loadLabel(entry.plannedLoadMethod)}`)}</td>
-									<td>{measure(entry.actualTss, ` ${loadLabel(entry.loadMethod)}`)}</td>
+									<th scope="row">{m.training_stress}</th>
+									<td>{measure(entry.plannedTss, ` ${m.load_method(entry.plannedLoadMethod)}`)}</td>
+									<td>{measure(entry.actualTss, ` ${m.load_method(entry.loadMethod)}`)}</td>
 								</tr>
 							</tbody>
 						</table>
 					{/if}
 					{#if entry.kind === 'plan-adapted' && entry.changes?.length}
-						<ul class="changes" aria-label="Changes">
+						<ul class="changes" aria-label={m.changes}>
 							{#each entry.changes as change, index (index)}
 								<li>{change}</li>
 							{/each}

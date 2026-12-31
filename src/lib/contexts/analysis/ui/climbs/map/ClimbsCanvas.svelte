@@ -24,6 +24,10 @@
 	import { groundPainter } from './ground';
 	import { byWeight, climbsAt, NAMES_SCALE, type Free } from './marks';
 	import { marksPainter } from './paint-marks';
+	import { messages } from '../../messages';
+
+	/** The map's words. */
+	const m = messages();
 
 	/** The part of the map a climb covers. */
 	type Box = AtlasClimb['box'];
@@ -412,7 +416,7 @@
 	class:bare={!ground}
 	bind:this={frame}
 	role="application"
-	aria-label="Map of the climbs"
+	aria-label={m.map_of_climbs}
 	aria-keyshortcuts="Enter"
 	tabindex="0"
 	data-tiles={tilesDrawn}
@@ -425,7 +429,7 @@
 	<p class="credit">
 		<a href={tiles.attributionUrl} target="_blank" rel="external noopener noreferrer">
 			{tiles.attribution}
-		</a><span role="status">{tilesFailed ? ' · Tiles unavailable' : ''}</span>
+		</a><span role="status">{tilesFailed ? m.tiles_unavailable : ''}</span>
 	</p>
 {/if}
 

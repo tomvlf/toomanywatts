@@ -5,6 +5,12 @@
 
 import { formatClock } from '$lib/shared-kernel/units';
 import type { Timeline, TimelineChannel } from '../../application/queries/activity-streams';
+import { messages, type Messages } from '../messages';
+
+/** The catalog keys that hold a plain word. */
+type Word = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
+/** Read a word when it is shown, so a language switch re-mounts with the new words. */
+const w = (key: Word): string => messages()[key];
 
 /** How a measurement is shown. */
 type ChannelMeta = Readonly<{
@@ -20,16 +26,66 @@ type ChannelMeta = Readonly<{
 	fromZero: boolean;
 }>;
 
-/** Label, unit, precision and colour token of each timeline channel. */
+/** Label, unit, precision and colour token of each timeline channel; labels read when shown. */
 export const CHANNELS: Readonly<Record<TimelineChannel, ChannelMeta>> = {
-	power: { label: 'Power', unit: 'W', digits: 0, token: '--color-series-1', fromZero: true },
-	target: { label: 'Target', unit: 'W', digits: 0, token: '--color-chart-ink', fromZero: true },
-	hr: { label: 'Heart rate', unit: 'bpm', digits: 0, token: '--color-series-5', fromZero: false },
-	cadence: { label: 'Cadence', unit: 'rpm', digits: 0, token: '--color-series-2', fromZero: true },
-	speed: { label: 'Speed', unit: 'km/h', digits: 1, token: '--color-series-3', fromZero: true },
-	grade: { label: 'Grade', unit: '%', digits: 1, token: '--color-series-4', fromZero: false },
+	power: {
+		get label() {
+			return w('stat_power');
+		},
+		unit: 'W',
+		digits: 0,
+		token: '--color-series-1',
+		fromZero: true
+	},
+	target: {
+		get label() {
+			return w('stat_target');
+		},
+		unit: 'W',
+		digits: 0,
+		token: '--color-chart-ink',
+		fromZero: true
+	},
+	hr: {
+		get label() {
+			return w('stat_heart_rate');
+		},
+		unit: 'bpm',
+		digits: 0,
+		token: '--color-series-5',
+		fromZero: false
+	},
+	cadence: {
+		get label() {
+			return w('stat_cadence');
+		},
+		unit: 'rpm',
+		digits: 0,
+		token: '--color-series-2',
+		fromZero: true
+	},
+	speed: {
+		get label() {
+			return w('stat_speed');
+		},
+		unit: 'km/h',
+		digits: 1,
+		token: '--color-series-3',
+		fromZero: true
+	},
+	grade: {
+		get label() {
+			return w('stat_grade');
+		},
+		unit: '%',
+		digits: 1,
+		token: '--color-series-4',
+		fromZero: false
+	},
 	elevation: {
-		label: 'Elevation',
+		get label() {
+			return w('stat_elevation');
+		},
 		unit: 'm',
 		digits: 0,
 		token: '--color-chart-ink',
@@ -79,6 +135,7 @@ export const formatValue = (channel: TimelineChannel, value: number | null) =>
 
 /** What the crosshair reads at one bucket, every drawn channel included, gaps as `--`. */
 export function readout(line: Timeline, index: number): string {
+	const m = messages();
 	const at = line.x[index];
 	if (at === undefined) return '';
 	const span =
@@ -89,7 +146,7 @@ export function readout(line: Timeline, index: number): string {
 		(channel) => `${CHANNELS[channel].label} ${formatValue(channel, line.series[channel][index])}`
 	);
 	const lap = line.laps.findIndex((lap) => at >= lap.from && at < lap.to);
-	return [span, ...(lap >= 0 ? [`Lap ${lap + 1}`] : []), ...values].join(' · ');
+	return [span, ...(lap >= 0 ? [m.lap_n(lap + 1)] : []), ...values].join(' · ');
 }
 
 /** The timeline with one more channel joined in from elsewhere (the GPS elevation). */

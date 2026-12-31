@@ -25,7 +25,8 @@ The chat page.
 	import { chatTitle, splitAnswer, type Conversation, type Sent } from '../application/dto';
 	import type { ChatSession, Thing, Turn } from './chat-session.svelte';
 	import ChatIcon from './ChatIcon.svelte';
-	import { AI_REQUEST_DISCLOSURE } from './disclosure';
+	import { aiRequestDisclosure } from './disclosure';
+	import { messages } from './messages';
 
 	/**
 	 * Chat (docs/prototypes/ai/1-chat.html): one question at a time, the answer in one large
@@ -66,6 +67,11 @@ The chat page.
 		side: Snippet<[open: P | null]>;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
+	/** The disclosure, in the active language. */
+	const disclosure = aiRequestDisclosure();
+
 	/** What is typed. */
 	let text = $state('');
 	/** Which panel is open; null when none is. */
@@ -95,7 +101,7 @@ The chat page.
 	const status = $derived.by(() => {
 		if (!last) return '';
 		if (last.phase === 'reading' || last.phase === 'writing') return reading(last);
-		if (last.phase === 'stopped') return last.text ? '' : 'Stopped';
+		if (last.phase === 'stopped') return last.text ? '' : m.stopped;
 		return last.phase === 'done' ? [last.text, last.summary].filter(Boolean).join(' ') : '';
 	});
 
@@ -104,13 +110,13 @@ The chat page.
 	/** What the app is doing for the answer, in words. */
 	const reading = (turn: Turn<P>) => {
 		const now = turn.used.at(-1);
-		return now ? `Reading ${small(now.name)}` : 'Thinking';
+		return now ? m.reading_name(small(now.name)) : m.thinking;
 	};
 	/** What was used for the answer, in one line. */
 	function usedLine(used: readonly Sent[]): string {
 		const names = [...new Set(used.map((item) => item.name))];
-		if (!names.length) return 'What was sent';
-		return `Used ${small(names[0]!)}${names.length > 1 ? ` and ${names.length - 1} more` : ''}`;
+		if (!names.length) return m.what_was_sent;
+		return m.used_line(small(names[0]!), names.length - 1);
 	}
 
 	/** To the end, but never past the question: an answer is read from its first line. */
@@ -179,7 +185,7 @@ The chat page.
 						disabled={turn.busy}
 						onclick={() => void session.accept(turn)}
 					>
-						{turn.proposal?.kind === 'create' ? 'Make this plan' : 'Change my plan'}
+						{turn.proposal?.kind === 'create' ? m.make_this_plan : m.change_my_plan}
 					</button>
 					<button
 						type="button"
@@ -187,22 +193,22 @@ The chat page.
 						disabled={turn.busy}
 						onclick={() => void session.refuse(turn)}
 					>
-						No
+						{m.no}
 					</button>
 				</div>
 			{:else}
 				<div class="state">
 					<span role="status">
 						{turn.outcome === 'changed'
-							? 'Changed'
+							? m.changed
 							: turn.outcome === 'undone'
-								? 'Put back'
-								: 'Nothing changed'}
+								? m.put_back
+								: m.nothing_changed}
 					</span>
 					{#if turn.outcome === 'changed'}
 						{#if turn.undo}
 							<button type="button" disabled={turn.busy} onclick={() => void session.undo(turn)}>
-								Undo
+								{m.undo}
 							</button>
 						{:else}{@render made(turn.shown.picture as P)}{/if}
 					{/if}
@@ -212,10 +218,10 @@ The chat page.
 	{:else if turn.summary}
 		<p class="was">
 			{turn.summary}. {turn.outcome === 'changed'
-				? 'Changed.'
+				? m.changed_period
 				: turn.outcome === 'undone'
-					? 'Put back.'
-					: 'Not changed.'}
+					? m.put_back_period
+					: m.not_changed_period}
 		</p>
 	{/if}
 	{#if turn.changeError}<p class="bad" role="alert">{turn.changeError}</p>{/if}
@@ -226,20 +232,20 @@ The chat page.
 	<div class="talk">
 		<header>
 			<BackButton href={back} />
-			<h1>Chat</h1>
-			{@render round('clock', 'Earlier chats', () => void openEarlier())}
-			{@render round('pen', 'New chat', () => {
+			<h1>{m.chat_title}</h1>
+			{@render round('clock', m.earlier_chats, () => void openEarlier())}
+			{@render round('pen', m.new_chat, () => {
 				session.clear();
 				box?.focus();
 			})}
 		</header>
 
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroller needs the keyboard) -->
-		<div class="thread" bind:this={thread} tabindex="0" role="region" aria-label="This chat">
+		<div class="thread" bind:this={thread} tabindex="0" role="region" aria-label={m.this_chat}>
 			<div class="inner">
 				{#if !turns.length}
 					<section class="hello">
-						<h2>What’s on your mind?</h2>
+						<h2>{m.whats_on_your_mind}</h2>
 						<div class="starts">
 							{#each starters as starter (starter.text)}
 								<button type="button" disabled={blocked !== null} onclick={() => ask(starter)}>
@@ -259,13 +265,13 @@ The chat page.
 					<article class="it">
 						{#if turn.text || turn.shown || turn.summary}{@render answer(turn)}{/if}
 						{#if turn.phase === 'reading'}<p class="reading">{reading(turn)}</p>{/if}
-						{#if turn.phase === 'stopped'}<p class="muted">Stopped</p>{/if}
+						{#if turn.phase === 'stopped'}<p class="muted">{m.stopped}</p>{/if}
 						{#if turn.phase === 'failed'}
 							<div class="oops">
 								<p role="alert">{turn.error}</p>
 								{#if turn === last && !session.busy}
 									<button type="button" class="go quiet" onclick={() => void session.retry()}>
-										Try again
+										{m.try_again}
 									</button>
 								{/if}
 							</div>
@@ -306,15 +312,15 @@ The chat page.
 						/>
 						<b>
 							{blocked === 'connect'
-								? 'Connect Mistral to ask'
+								? m.connect_mistral_to_ask
 								: blocked === 'offline'
-									? 'No connection'
-									: 'AI is off while you ride'}
+									? m.no_connection
+									: m.ai_off_riding}
 						</b>
 						{#if blocked === 'connect'}
-							<button type="button" class="go" onclick={() => (sheet = 'connect')}>Connect</button>
+							<button type="button" class="go" onclick={() => (sheet = 'connect')}>{m.connect}</button>
 						{:else if blocked === 'offline'}
-							<button type="button" class="go" onclick={onretry}>Try again</button>
+							<button type="button" class="go" onclick={onretry}>{m.try_again}</button>
 						{/if}
 					</div>
 				{:else}
@@ -323,7 +329,7 @@ The chat page.
 							<ChatIcon name={session.thing.icon} size={20} />{session.thing.name}
 							<button
 								type="button"
-								aria-label="Remove {session.thing.name}"
+								aria-label={m.remove_thing(session.thing.name)}
 								onclick={() => {
 									session.thing = null;
 									box?.focus();
@@ -337,7 +343,7 @@ The chat page.
 						<button
 							type="button"
 							class="round add"
-							aria-label="Add a ride or workout"
+							aria-label={m.add_ride_or_workout}
 							disabled={!things.length}
 							onclick={() => (sheet = 'things')}
 						>
@@ -346,28 +352,28 @@ The chat page.
 						<input
 							bind:this={box}
 							bind:value={text}
-							aria-label="Message"
-							placeholder="Message"
+							aria-label={m.message}
+							placeholder={m.message}
 							autocomplete="off"
 							enterkeyhint="send"
 							maxlength="2000"
 						/>
-						<button class="round" aria-label={session.busy ? 'Stop' : 'Send'}>
+						<button class="round" aria-label={session.busy ? m.stop : m.send}>
 							<ChatIcon name={session.busy ? 'stop' : 'send'} />
 						</button>
 					</form>
 				{/if}
 				<button type="button" class="used fine" onclick={() => (sheet = 'about')}>
-					Mistral gets this chat and the data it needs
+					{m.mistral_gets}
 				</button>
 			</div>
 		</footer>
 	</div>
-	<aside aria-label="Your week">{@render side(session.open?.shown?.picture ?? null)}</aside>
+	<aside aria-label={m.your_week}>{@render side(session.open?.shown?.picture ?? null)}</aside>
 </div>
 
 <Sheet
-	title="Talk about"
+	title={m.talk_about}
 	bind:open={() => sheet === 'things', (open) => !open && sheet === 'things' && (sheet = null)}
 >
 	<ul class="rows">
@@ -390,7 +396,7 @@ The chat page.
 </Sheet>
 
 <Sheet
-	title="Earlier"
+	title={m.earlier}
 	bind:open={() => sheet === 'earlier', (open) => !open && sheet === 'earlier' && (sheet = null)}
 >
 	{#if chats?.length}
@@ -414,7 +420,7 @@ The chat page.
 					<button
 						type="button"
 						class="round"
-						aria-label="Delete {chatTitle(chat)}"
+						aria-label={m.delete_chat(chatTitle(chat))}
 						onclick={() => void remove(chat)}
 					>
 						<ChatIcon name="close" size={20} />
@@ -423,25 +429,25 @@ The chat page.
 			{/each}
 		</ul>
 	{:else if chats}
-		<p>No chats yet</p>
+		<p>{m.no_chats_yet}</p>
 	{/if}
 	{#if session.storageError}<p role="alert">{session.storageError}</p>{/if}
 </Sheet>
 
 <Sheet
-	title="What was sent"
+	title={m.what_was_sent}
 	bind:open={() => sheet === 'sent', (open) => !open && sheet === 'sent' && (sheet = null)}
 >
 	{#if sentOf}
 		<dl class="sent">
 			<div>
-				<dt>Your question</dt>
+				<dt>{m.your_question}</dt>
 				<dd>{sentOf.question}</dd>
 			</div>
 			{#if turns.indexOf(sentOf) > 0}
 				<div>
-					<dt>This chat</dt>
-					<dd>What came before it</dd>
+					<dt>{m.this_chat}</dt>
+					<dd>{m.what_came_before}</dd>
 				</div>
 			{/if}
 			{#each sentOf.used as item, index (index)}
@@ -451,19 +457,19 @@ The chat page.
 				</div>
 			{/each}
 		</dl>
-		<p>To api.mistral.ai, with your own key.</p>
+		<p>{m.to_mistral_with_key}</p>
 	{/if}
 </Sheet>
 
 <Sheet
-	title="What goes to Mistral"
+	title={m.what_goes_to_mistral}
 	bind:open={() => sheet === 'about', (open) => !open && sheet === 'about' && (sheet = null)}
 >
-	<p>{AI_REQUEST_DISCLOSURE}</p>
+	<p>{disclosure}</p>
 </Sheet>
 
 <Sheet
-	title="Connect Mistral"
+	title={m.connect_mistral}
 	bind:open={() => sheet === 'connect', (open) => !open && sheet === 'connect' && (sheet = null)}
 >
 	{#if sheet === 'connect'}

@@ -16,12 +16,14 @@
 	import SavedEffortFtpPreview from '$lib/contexts/coaching/ui/SavedEffortFtpPreview.svelte';
 	import ActivityExplorer from './ActivityExplorer.svelte';
 	import type { ActivityPicture } from './load-activity';
+	import { messages } from '$lib/contexts/analysis/ui/messages';
 
 	/**
 	 * The long form behind the sheet: every channel on one timeline and a sortable table for
 	 * each chart (DESIGN.md rule 6). Loaded when it is opened.
 	 */
 	let { detail, picture }: { detail: ActivityDetailDto; picture: ActivityPicture } = $props();
+	const m = messages();
 
 	/** The activity as it is stored. */
 	const record = $derived(detail.recording);
@@ -69,7 +71,7 @@
 	{#if result?.ok && result.value.rows.length}
 		<SplitsTable length={result.value.length} rows={result.value.rows} power={watts} />
 	{:else if result && !result.ok}
-		<p role="alert">Couldn’t compute the splits: {result.error}</p>
+		<p role="alert">{m.couldnt_compute_splits(result.error)}</p>
 	{/if}
 {/await}
 {#if watts}

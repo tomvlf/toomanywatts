@@ -2,6 +2,10 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ClimbNameSource } from '$lib/contexts/analysis/application/dto';
+	import { messages } from '../messages';
+
+	/** The form's words. */
+	const m = messages();
 
 	/**
 	 * "Name this climb": give a local hill that no catalog knows a name of the athlete's
@@ -46,7 +50,7 @@
 		const result = await action();
 		saving = false;
 		if (!result.ok) {
-			errorMessage = `Couldn’t save the name. ${result.error}`;
+			errorMessage = m.couldnt_save_name(result.error);
 			return;
 		}
 		successMessage = done;
@@ -55,15 +59,15 @@
 	/** Saves the name that was typed. */
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		void run(() => save(draft), 'Name saved. Your rides are matched again in the background.');
+		void run(() => save(draft), m.name_saved_background);
 	}
 </script>
 
 {#if nameSource !== 'catalog'}
 	<section class="climb-name" aria-labelledby="climb-name-heading">
-		<h2 id="climb-name-heading">{own ? 'Your name for this climb' : 'Name this climb'}</h2>
+		<h2 id="climb-name-heading">{own ? m.your_name_for_climb : m.name_this_climb}</h2>
 		<form onsubmit={submit}>
-			<label for="climb-name-input">Climb name</label>
+			<label for="climb-name-input">{m.climb_name}</label>
 			<div class="row">
 				<input
 					id="climb-name-input"
@@ -74,16 +78,16 @@
 					bind:value={draft}
 				/>
 				<button type="submit" disabled={saving || !draft.trim() || (own && draft.trim() === name)}>
-					{saving ? 'Saving...' : own ? 'Rename' : 'Save name'}
+					{saving ? m.saving : own ? m.rename : m.save_name}
 				</button>
 				{#if own}
 					<button
 						type="button"
 						class="secondary"
 						disabled={saving}
-						onclick={() => run(remove, 'Name removed.')}
+						onclick={() => run(remove, m.name_removed)}
 					>
-						Remove name
+						{m.remove_name}
 					</button>
 				{/if}
 			</div>

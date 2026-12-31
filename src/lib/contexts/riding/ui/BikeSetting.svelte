@@ -6,6 +6,7 @@ The field for the weight of the bike in Settings.
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from './messages';
 
 	/**
 	 * The bike weight for virtual shifting and the simulator. It stays on this device, outside
@@ -21,6 +22,8 @@ The field for the weight of the bike in Settings.
 		choose: (kg: number) => Result<number>;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 	// Read once on mount; the field then belongs to the rider until they save.
 	const initial = untrack(() => read());
 	/** The typed weight. */
@@ -28,7 +31,7 @@ The field for the weight of the bike in Settings.
 	/** What happened, in words. */
 	let status = $state('');
 	/** What went wrong, in words. */
-	let error = $state(initial.ok ? '' : `Cannot read the bike weight: ${initial.error}`);
+	let error = $state(initial.ok ? '' : m.cannot_read_bike_weight(initial.error));
 
 	/** Save the typed weight. */
 	function save(event: SubmitEvent) {
@@ -41,12 +44,12 @@ The field for the weight of the bike in Settings.
 			return;
 		}
 		kg = String(saved.value);
-		status = `Bike weight ${saved.value} kg saved on this device.`;
+		status = m.bike_weight_saved(saved.value);
 	}
 </script>
 
 <form class="bike" onsubmit={save} novalidate>
-	<label for="bike-weight">Bike weight (kg)</label>
+	<label for="bike-weight">{m.bike_weight}</label>
 	<input
 		id="bike-weight"
 		name="bike-weight"
@@ -57,7 +60,7 @@ The field for the weight of the bike in Settings.
 		aria-invalid={error ? 'true' : undefined}
 	/>
 	<p id="bike-weight-help" class="help">3–30 kg</p>
-	<button type="submit">Save</button>
+	<button type="submit">{m.save}</button>
 	<p role="status">{status}</p>
 	<p role="alert">{error}</p>
 </form>

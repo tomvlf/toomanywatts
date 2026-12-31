@@ -22,6 +22,10 @@
 	import type { EffortRow, NamedNumber, NumberGroup, ZoneBar } from './sheet-numbers';
 	import { averageOf, type SheetRows } from './sheet-rows';
 	import { bucketAt, covered, has, mainChannel, placeOf, type SheetSeries } from './sheet-series';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * The activity as a map with a sheet over it (DESIGN.md "Map and sheet"): the route fills the
@@ -136,10 +140,10 @@
 	const colors = $derived.by(() => {
 		if (!series || !plane) return [];
 		const labels: [RouteColor, string][] = [
-			['grade', 'Gradient'],
-			['power', 'Power'],
-			['hr', 'Heart rate'],
-			['speed', pace ? 'Pace' : 'Speed']
+			['grade', m.gradient],
+			['power', m.stat_power],
+			['hr', m.stat_heart_rate],
+			['speed', pace ? m.stat_pace : m.stat_speed]
 		];
 		return labels.filter(([color]) => series[color].some((value) => value !== null));
 	});
@@ -205,14 +209,14 @@
 		if (!series) return '';
 		/** The place of a moment, in words. */
 		const at = (second: number) => placeOf(series, second);
-		if (focus.mark !== null) return `From ${at(focus.mark)}`;
+		if (focus.mark !== null) return m.scope_from(at(focus.mark));
 		if (focus.cursor !== null)
 			return series.route
 				? `${at(focus.cursor)}, ${formatClock(focus.cursor)}`
 				: formatClock(focus.cursor);
 		if (focus.range)
-			return focus.picked?.name ?? `${at(focus.range.from)} to ${at(focus.range.to)}`;
-		return `Whole ${activity}`;
+			return focus.picked?.name ?? m.between(at(focus.range.from), at(focus.range.to));
+		return m.whole_activity(activity);
 	});
 	/** The numbers above the chart. */
 	const readout = $derived.by(() => {
@@ -234,7 +238,9 @@
 				return {
 					channel,
 					name:
-						channel === 'elevation' && moment === null ? 'Climbing' : channelName(channel, pace),
+						channel === 'elevation' && moment === null
+							? m.stat_climbing
+							: channelName(channel, pace),
 					shown: show(channel, value, pace)
 				};
 			});
@@ -316,21 +322,21 @@
 			values={readout}
 			onclear={focus.range || focus.mark !== null ? () => focus.clear() : null}
 		/>
-		{#if problem}<p role="alert">Couldn’t summarize the selection: {problem}</p>{/if}
+		{#if problem}<p role="alert">{m.couldnt_summarize(problem)}</p>{/if}
 		<SheetChart
 			{series}
 			{lane}
 			{picks}
 			{focus}
 			height={wide ? 118 : 84}
-			label={`${channelName(lane.channel, pace)}; slide to move along the ${activity}`}
+			label={m.slide_along(channelName(lane.channel, pace), activity)}
 			valueText={spoken}
 		/>
 	</div>
 {/snippet}
 
 {#snippet neighbour(link: { href: string; label: string } | null, rel: 'prev' | 'next')}
-	{@const word = rel === 'prev' ? 'Older' : 'Newer'}
+	{@const word = rel === 'prev' ? m.older : m.newer}
 	{@const icon = rel === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
 	{#if link}
 		<!-- eslint-disable svelte/no-navigation-without-resolve (resolved by the page) -->
@@ -345,7 +351,11 @@
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{:else}
-		<button type="button" disabled aria-label={`No ${word.toLowerCase()} activity`}>
+		<button
+			type="button"
+			disabled
+			aria-label={rel === 'prev' ? m.no_older_activity : m.no_newer_activity}
+		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
 		</button>
 	{/if}
@@ -365,7 +375,7 @@
 				{focus}
 				pad={mapPad}
 				corner={wide ? { width: 400, height: 116 } : { width: 0, height: 0 }}
-				label={`Map of ${title}`}
+				label={m.map_of(title)}
 			/>
 		{:else if series}
 			<SheetChart
@@ -377,7 +387,7 @@
 				axis={false}
 				pad={stagePad}
 				height={wide ? height - 206 : height}
-				label={`${channelName(skyline, pace)}; slide to move through the ${activity}`}
+				label={m.slide_through(channelName(skyline, pace), activity)}
 				valueText={spoken}
 			/>
 		{:else if nothing}
@@ -386,7 +396,7 @@
 	</div>
 	<div class="back"><BackButton href={resolve('/activities')} /></div>
 	{#if colors.length}
-		<div class="color" role="group" aria-label="Color the route by">
+		<div class="color" role="group" aria-label={m.color_route_by}>
 			{#each colors as [name, label] (name)}
 				<button type="button" aria-pressed={color === name} onclick={() => (chosen = name)}>
 					{label}
@@ -409,7 +419,7 @@
 			<button
 				type="button"
 				class="grab"
-				aria-label="Resize the sheet"
+				aria-label={m.resize_sheet}
 				onpointerdown={grab}
 				onpointermove={drag}
 				onpointerup={drop}
@@ -424,12 +434,12 @@
 					<h1>{title}</h1>
 					<p class="when">{when}</p>
 				</div>
-				<nav class="walk" aria-label="Other activities">
+				<nav class="walk" aria-label={m.other_activities}>
 					{@render neighbour(older, 'prev')}
 					{@render neighbour(newer, 'next')}
 				</nav>
 			</div>
-			<dl class="headline" aria-label="Activity summary">
+			<dl class="headline" aria-label={m.activity_summary}>
 				{#each headline as [name, value] (name)}
 					<div>
 						<dt>{name}</dt>
@@ -439,15 +449,17 @@
 			</dl>
 			{#if onstart || ondelete}
 				<div class="actions">
-					{#if onstart}<button type="button" class="go start" onclick={onstart}>Start</button>{/if}
+					{#if onstart}<button type="button" class="go start" onclick={onstart}>
+							{m.start}
+						</button>{/if}
 					{#if ondelete}
 						<button
 							type="button"
 							class="go quiet delete"
-							aria-label="Delete activity"
+							aria-label={m.delete_activity}
 							onclick={ondelete}
 						>
-							Delete
+							{m.delete}
 						</button>
 					{/if}
 				</div>

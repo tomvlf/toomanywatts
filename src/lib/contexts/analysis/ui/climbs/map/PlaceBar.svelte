@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { AtlasArea } from '../../../application/dto';
+	import { messages } from '../../messages';
+
+	/** The bar's words. */
+	const m = messages();
 
 	/** Search, and the places the map flies to: where the athlete rode first. */
 	let {
@@ -29,8 +33,8 @@
 	} = $props();
 </script>
 
-<nav class="places" class:wide class:short aria-label="Places">
-	<button type="button" class="search" aria-label="Search climbs" onclick={onsearch}>
+<nav class="places" class:wide class:short aria-label={m.places}>
+	<button type="button" class="search" aria-label={m.search_climbs} onclick={onsearch}>
 		<svg
 			viewBox="0 0 24 24"
 			width="22"
@@ -44,11 +48,11 @@
 			<circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" />
 		</svg>
 	</button>
-	{#each [{ id: 'everywhere', name: 'Everywhere' }, ...places] as { id, name } (id)}
+	{#each [{ id: 'everywhere', name: m.everywhere }, ...places] as { id, name } (id)}
 		<button type="button" aria-pressed={place === id} onclick={() => onplace(id)}>{name}</button>
 	{/each}
 	{#if onmore}<button type="button" aria-haspopup="dialog" onclick={onmore}>
-			More places
+			{m.more_places}
 		</button>{/if}
 </nav>
 

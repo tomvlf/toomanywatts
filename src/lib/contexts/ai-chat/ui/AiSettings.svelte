@@ -7,7 +7,8 @@ The settings of the chat: the key and the model.
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { DEFAULT_AI_MODEL, type AiConnection } from '../application/dto';
-	import { AI_REQUEST_DISCLOSURE } from './disclosure';
+	import { aiRequestDisclosure } from './disclosure';
+	import { messages } from './messages';
 
 	/**
 	 * Connect the AI advisor with the athlete's own Mistral key. The disclosure sits above
@@ -37,6 +38,11 @@ The settings of the chat: the key and the model.
 		/** Called once a key works and is saved. */
 		onconnect?: () => void;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
+	/** The disclosure, in the active language. */
+	const disclosure = aiRequestDisclosure();
 
 	/** The connection; null when there is none. */
 	let connection = $state<AiConnection | null>(null);
@@ -104,7 +110,7 @@ The settings of the chat: the key and the model.
 		}
 		key = '';
 		connection = result.value;
-		status = `Connected to Mistral with model ${result.value.model}.`;
+		status = m.connected_mistral(result.value.model);
 		onconnect?.();
 	}
 
@@ -119,7 +125,7 @@ The settings of the chat: the key and the model.
 			return;
 		}
 		connection = result.value;
-		status = `Model is now ${result.value.model}.`;
+		status = m.model_now(result.value.model);
 	}
 
 	/** Forget the key. */
@@ -134,27 +140,27 @@ The settings of the chat: the key and the model.
 		}
 		connection = null;
 		availableModels = null;
-		status = 'Disconnected. The key is gone from this browser. Your chats stay on this device.';
+		status = m.disconnected_ai;
 	}
 </script>
 
 <div class="ai">
-	<p id="ai-disclosure">{AI_REQUEST_DISCLOSURE}</p>
+	<p id="ai-disclosure">{disclosure}</p>
 	{#if !loaded}
-		<p>Loading…</p>
+		<p>{m.loading}</p>
 	{:else if connection}
 		<dl>
-			<dt>Provider</dt>
+			<dt>{m.provider}</dt>
 			<dd>Mistral</dd>
-			<dt>Model</dt>
+			<dt>{m.model}</dt>
 			<dd>{connection.model}</dd>
-			<dt>Key</dt>
+			<dt>{m.key_label}</dt>
 			<dd>…{connection.keyHint}</dd>
-			<dt>Connected</dt>
+			<dt>{m.connected}</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
 		</dl>
 		<form onsubmit={saveModel}>
-			<label for="ai-model">Model</label>
+			<label for="ai-model">{m.model}</label>
 			{#if availableModels && availableModels.length > 0}
 				<select id="ai-model" bind:value={model} disabled={busy}>
 					{#each availableModels as name (name)}
@@ -164,12 +170,12 @@ The settings of the chat: the key and the model.
 			{:else}
 				<input id="ai-model" bind:value={model} disabled={busy} />
 			{/if}
-			<button type="submit" disabled={busy || !online || !model.trim()}>Save model</button>
+			<button type="submit" disabled={busy || !online || !model.trim()}>{m.save_model}</button>
 		</form>
-		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
+		<button type="button" onclick={unlink} disabled={busy}>{m.disconnect}</button>
 	{:else}
 		<form onsubmit={submit}>
-			<label for="ai-key">API key</label>
+			<label for="ai-key">{m.api_key_label}</label>
 			<input
 				id="ai-key"
 				type="password"
@@ -180,7 +186,7 @@ The settings of the chat: the key and the model.
 				disabled={busy}
 				onblur={() => key.trim() && !availableModels && void fetchModels(key)}
 			/>
-			<label for="ai-model-new">Model</label>
+			<label for="ai-model-new">{m.model}</label>
 			{#if availableModels && availableModels.length > 0}
 				<select id="ai-model-new" bind:value={model} disabled={busy}>
 					{#each availableModels as name (name)}
@@ -191,9 +197,9 @@ The settings of the chat: the key and the model.
 				<input id="ai-model-new" bind:value={model} disabled={busy} />
 			{/if}
 			<button type="submit" disabled={busy || !online || !key.trim()}>
-				{busy ? 'Checking…' : 'Connect'}
+				{busy ? m.checking : m.connect}
 			</button>
-			{#if !online}<p>Offline</p>{/if}
+			{#if !online}<p>{m.offline}</p>{/if}
 		</form>
 	{/if}
 	<p role="status">{status}</p>

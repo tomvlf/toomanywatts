@@ -5,6 +5,15 @@ import {
 	weekdayIndex,
 	type ActivityListItemDto
 } from '../../application/queries/activity-calendar';
+import { messages, type Messages } from '../messages';
+
+/** The catalog keys that hold a plain word (not a function or the zones record). */
+type Word = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
+/**
+ * Read a word when it is shown, not when this module loads: the layout re-mounts the pages on a
+ * language switch, so a getter speaks the new words. Module-level lists keep their shape.
+ */
+const w = (key: Word): string => messages()[key];
 
 /**
  * The activity table's columns, filters, sorting and totals: pure, so the table component
@@ -46,91 +55,139 @@ export type Column = Readonly<{
 export const COLUMNS: readonly Column[] = [
 	{
 		key: 'date',
-		label: 'Date',
-		long: 'Date',
+		get label() {
+			return w('stat_date');
+		},
+		get long() {
+			return w('stat_date');
+		},
 		numeric: false,
 		fixed: true,
 		value: (item) => item.recordedAt
 	},
 	{
 		key: 'title',
-		label: 'Title',
-		long: 'Title',
+		get label() {
+			return w('stat_title');
+		},
+		get long() {
+			return w('stat_title');
+		},
 		numeric: false,
 		fixed: true,
 		value: (item) => activityTitle(item).toLocaleLowerCase()
 	},
 	{
 		key: 'distance',
-		label: 'Dist.',
-		long: 'Distance',
+		get label() {
+			return w('stat_dist_short');
+		},
+		get long() {
+			return w('stat_distance');
+		},
 		numeric: true,
 		total: true,
 		value: (item) => item.distanceM
 	},
 	{
 		key: 'elevation',
-		label: 'Elev.',
-		long: 'Elevation gain',
+		get label() {
+			return w('stat_elev_short');
+		},
+		get long() {
+			return w('stat_elevation_gain');
+		},
 		numeric: true,
 		total: true,
 		value: (item) => item.elevationGainM
 	},
 	{
 		key: 'moving',
-		label: 'Moving time',
-		long: 'Moving time',
+		get label() {
+			return w('stat_moving_time');
+		},
+		get long() {
+			return w('stat_moving_time');
+		},
 		numeric: true,
 		total: true,
 		value: (item) => item.movingSeconds
 	},
 	{
 		key: 'speed',
-		label: 'Speed',
-		long: 'Average speed',
+		get label() {
+			return w('stat_speed');
+		},
+		get long() {
+			return w('stat_average_speed');
+		},
 		numeric: true,
 		value: (item) => item.avgSpeedKmh
 	},
 	{
 		key: 'hr',
-		label: 'HR',
-		long: 'Average heart rate',
+		get label() {
+			return w('stat_hr');
+		},
+		get long() {
+			return w('stat_average_hr');
+		},
 		numeric: true,
 		value: (item) => item.avgHr
 	},
 	{
 		key: 'work',
-		label: 'Work',
-		long: 'Work',
+		get label() {
+			return w('stat_work_short');
+		},
+		get long() {
+			return w('stat_work');
+		},
 		numeric: true,
 		total: true,
 		value: (item) => item.workKj
 	},
 	{
 		key: 'power',
-		label: 'Power',
-		long: 'Average power',
+		get label() {
+			return w('stat_power');
+		},
+		get long() {
+			return w('stat_average_power');
+		},
 		numeric: true,
 		value: (item) => item.avgPower
 	},
 	{
 		key: 'best5s',
-		label: 'Best 5s',
-		long: 'Best 5-second power',
+		get label() {
+			return w('stat_best_5s');
+		},
+		get long() {
+			return w('stat_best_5s_long');
+		},
 		numeric: true,
 		value: (item) => item.best5sWatts
 	},
 	{
 		key: 'best5sKg',
-		label: 'W/kg',
-		long: 'Best 5-second power per kg',
+		get label() {
+			return w('stat_w_per_kg');
+		},
+		get long() {
+			return w('stat_best_5s_kg_long');
+		},
 		numeric: true,
 		value: (item) => item.best5sWattsPerKg
 	},
 	{
 		key: 'load',
-		label: 'Load',
-		long: 'Training load',
+		get label() {
+			return w('stat_load');
+		},
+		get long() {
+			return w('training_load');
+		},
 		numeric: true,
 		total: true,
 		value: (item) => item.tss
@@ -343,12 +400,49 @@ export const SORTS: readonly Readonly<{
 	/** Whether the smallest comes first. */
 	up?: boolean;
 }>[] = [
-	{ id: 'newest', label: 'Newest', value: (item) => item.recordedAt },
-	{ id: 'oldest', label: 'Oldest', value: (item) => item.recordedAt, up: true },
-	{ id: 'longest', label: 'Longest', value: (item) => item.durationMinutes },
-	{ id: 'farthest', label: 'Farthest', value: (item) => item.distanceM },
-	{ id: 'climbing', label: 'Most climbing', value: (item) => item.elevationGainM },
-	{ id: 'load', label: 'Highest load', value: (item) => item.tss }
+	{
+		id: 'newest',
+		get label() {
+			return w('sort_newest');
+		},
+		value: (item) => item.recordedAt
+	},
+	{
+		id: 'oldest',
+		get label() {
+			return w('sort_oldest');
+		},
+		value: (item) => item.recordedAt,
+		up: true
+	},
+	{
+		id: 'longest',
+		get label() {
+			return w('sort_longest');
+		},
+		value: (item) => item.durationMinutes
+	},
+	{
+		id: 'farthest',
+		get label() {
+			return w('sort_farthest');
+		},
+		value: (item) => item.distanceM
+	},
+	{
+		id: 'climbing',
+		get label() {
+			return w('sort_most_climbing');
+		},
+		value: (item) => item.elevationGainM
+	},
+	{
+		id: 'load',
+		get label() {
+			return w('sort_highest_load');
+		},
+		value: (item) => item.tss
+	}
 ];
 
 /** The activities in one of those orders; missing values last. */
