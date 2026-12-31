@@ -9,7 +9,7 @@ every step here is ready to execute once they exist. Companion documents:
 
 | Channel          | Artifact                                        | Signing                              | Updates                          |
 | ---------------- | ----------------------------------------------- | ------------------------------------ | -------------------------------- |
-| Play Store       | release AAB/APK                                 | Play app signing (upload key, owner) | staged rollout from Play Console |
+| Play Store       | signed `app-release.aab` (Internal testing)     | Play upload key (owner)              | automatic Internal testing upload; staged rollout from Play Console |
 | Direct APK       | signed `app-release.apk` on GitHub Releases     | separate release key (owner)         | manual release uploads           |
 | F-Droid          | APK built from source by the F-Droid build server | none needed from us                | fdroiddata versions              |
 
@@ -17,14 +17,15 @@ every step here is ready to execute once they exist. Companion documents:
 
 - Use **separate keys per channel**; never sign a release with the debug keystore.
 - Generate an upload key, for example:
-  `keytool -genkeypair -v -keystore tmw-upload.jks -alias tmw -keyalg RSA -keysize 2048 -validity 10000`
+  `keytool -genkeypair -v -keystore tmw-upload.jks -alias tmw -keyalg RSA -keysize 2048 -validity 10000`.
+  Use `-storetype JKS` when the store and key passwords must differ; PKCS12 requires them to match.
 - Store keys and passwords in a password manager plus one offline encrypted backup.
   **Never** commit them to this repository, paste them into PRs, or print them in CI logs.
 - Key storage locations (owner fills in): Play upload key — …; direct-APK key — …
-- **CI release workflow** (`.github/workflows/release-android.yml`, manual dispatch): the
-  owner creates the repository secrets below once, then dispatches the workflow with the
-  release tag. It builds, signs, verifies the APK signature with `apksigner`, publishes the
-  GitHub release and deletes the keystore from the runner. It refuses to run while any
+- **Direct-APK CI release workflow** (`.github/workflows/release-android.yml`, manual
+  dispatch): the owner creates the repository secrets below once, then dispatches the workflow
+  with the release tag. It builds, signs, verifies the APK signature with `apksigner`, publishes
+  the GitHub release and deletes the keystore from the runner. It refuses to run while any
   secret is missing and never prints secret values.
   - `TMW_KEYSTORE_BASE64` — the release keystore, base64-encoded
   - `TMW_KEYSTORE_PASSWORD` — keystore password
@@ -32,6 +33,38 @@ every step here is ready to execute once they exist. Companion documents:
   Bump `versionCode`/`versionName` in `android/app/build.gradle` to match the tag before
   dispatching. The Gradle build signs only when `TMW_KEYSTORE_FILE` is set; otherwise the
   release APK stays unsigned, which is what the F-Droid build server needs.
+
+### Play Store AAB automation
+
+`.github/workflows/release-play.yml` builds and uploads a signed AAB to the **Internal
+testing** track. It is manual-dispatch only and uses the `play-release` GitHub environment;
+configure that environment with a required reviewer before dispatching. The environment
+secrets are:
+
+- `TMW_PLAY_KEYSTORE_BASE64` — base64-encoded Play upload keystore (not the direct-APK key)
+- `TMW_PLAY_KEYSTORE_PASSWORD`
+- `TMW_PLAY_KEY_ALIAS` / `TMW_PLAY_KEY_PASSWORD`
+- `PLAY_SERVICE_ACCOUNT_JSON` — raw JSON key for a Google Cloud service account
+
+For the service account, enable the Android Publisher API in Google Cloud, create a service
+account and JSON key, then invite its `client_email` in Play Console → Users and permissions
+and grant only the app release/upload permission. The app `app.toomanywatts.tmw` must already
+exist in Play Console. Keep the JSON in the environment secret; never commit it.
+
+To release:
+
+1. Bump `versionCode` and `versionName` in `android/app/build.gradle`; `versionCode` must be
+   higher than the previous Play upload.
+2. In GitHub Actions, choose **Play Store AAB release → Run workflow**, select the commit or
+   tag containing that bump, and enter the same `versionName`.
+3. The workflow checks the version, builds `bundleRelease`, verifies the AAB with `jarsigner`,
+   saves `tmw-play-aab` as an Actions artifact, and uploads it to Internal testing. It never
+   targets production and deletes both credential files afterward.
+
+Play App Signing uses the upload key to verify this AAB and re-signs it with the Play app
+signing key. The AAB is available at
+`android/app/build/outputs/bundle/release/app-release.aab` on the runner and as the workflow
+artifact for manual recovery.
 
 ## Build a release APK (local or CI)
 
@@ -73,8 +106,9 @@ reader already accepts plain JSON as well as gzip. The browser target keeps usin
    a ride, through a foreground service of type `location` that keeps recording with the
    screen off. No location access exists when no ride is recording, and
    `ACCESS_BACKGROUND_LOCATION` is deliberately **not** requested.
-5. Release path: internal track → close testing on the owner's devices (manual protocols in
-   `plans/pending/android-app.md` §2.5 and §3.4, results recorded in the PR) → staged rollout.
+5. Release path: use `release-play.yml` for the internal-track upload → close testing on the
+   owner's devices (manual protocols in `plans/pending/android-app.md` §2.5 and §3.4, results
+   recorded in the PR) → staged rollout from Play Console.
 
 ## Direct APK
 
@@ -144,4 +178,5 @@ push notifications. Test-only dependencies (JUnit, Espresso) are not packaged. R
 - [ ] owner: submit the fdroiddata merge request with the final metadata
   (`docs/fdroid/app.toomanywatts.tmw.yml`) and the icon (`fdroiddata/icons/app.toomanywatts.tmw.png`);
   needs a GitLab account for fdroiddata
-- [ ] agent: dispatch `.github/workflows/release-android.yml` once the TMW_* secrets exist
+- [ ] agent: dispatch `.github/workflows/release-android.yml` once the direct-APK TMW_* secrets exist
+- [ ] agent: dispatch `.github/workflows/release-play.yml` once the play-release environment and Play secrets exist
