@@ -11,6 +11,7 @@ export const PANELS = {
 	snapshots: 'Snapshots',
 	bike: 'Bike',
 	colors: 'Color scheme',
+	language: 'Language',
 	status: 'Status',
 	licenses: 'Licenses & credits',
 	erase: 'Erase local data',
