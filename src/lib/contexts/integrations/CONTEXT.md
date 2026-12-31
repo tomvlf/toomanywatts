@@ -17,7 +17,11 @@ Saving a key is the athlete's consent to sync with Intervals.icu both ways in th
 athlete's own actions (connect, upload a ride, import history, refresh planned workouts and
 thresholds), SyncIntervals runs the same operations by itself. Without a key nothing is sent;
 Disconnect or Erase stops it. Nothing runs during a ride. Failures (offline, refused key, rate limit,
-malformed reply) are reported, never retried silently or shown as success. Remote data is
+malformed reply) are reported, never shown as success. Transient network failures — the browser
+offline, or no answer at all — are retried after a 3 s / 10 s / 30 s backoff before the same
+honest error returns (owner decision D8, 2026-12-31), so a brief connection drop does not stop a
+long import; timeouts (which already waited a full minute) and server answers are not retried.
+Remote data is
 untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
 
 OAuth connections additionally spend from a daily request budget (owner decision D6, phase 2b,
@@ -74,7 +78,10 @@ skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs, plu
 marking a catch-up that has not reached today — absent counts as catching up, false as finished)
 is saved after every
 activity in localStorage, so a stop, ride, closed tab or failure resumes without refetching; a
-finished import rechecks the last 7 days next time. The first failed request stops the run.
+finished import rechecks the last 7 days next time. The first failed request stops the run, unless
+a transient network failure is still inside the gateway's retry backoff (D8). The Settings panel
+follows the saved range and the sync status live (5 s polling), marks a finished import up to date
+and explains that the import runs while the app is open (en/fr/nl words).
 
 PlannedWorkout: a WORKOUT event from the athlete's Intervals.icu calendar. Fetched only when the
 athlete presses Refresh on the Calendar (last 7 days to 56 days ahead), kept in localStorage as
@@ -140,7 +147,10 @@ runs only within SyncIntervals; ImportThresholds keeps the current weight up to 
 
 SyncIntervals (background, with a saved key): runs when the app is idle after start, when the
 device is back online, every 15 minutes while open (a run is due once an hour, 5 minutes after a
-failure) and right after connecting. It skips during a ride, a local import or offline. In order:
+failure) and right after connecting. The shell starts these triggers on every page at app start,
+and the idle-after-start and back-online triggers sync at once while the saved import is still
+catching up (owner decision D8), so an import interrupted by a closed tab resumes by itself on the
+next open; catch-up requests are budget-exempt (D7), so those extra runs spend no budget. It skips during a ride, a local import or offline. In order:
 ImportHistory from the saved import's first day (the last 7 days if none), SyncPlanToIntervals
 (pushes the coach's plan, see above), RefreshPlannedWorkouts,
 ImportThresholds, ImportWellness, ImportPastWeights, then UploadActivity for every activity recorded here (it has a Riding session;

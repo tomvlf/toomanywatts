@@ -106,12 +106,17 @@
 			else error = read.error;
 			loaded = true;
 		});
-		readSyncStatus?.().then((read) => {
-			if (read.ok) sync = read.value;
-		});
-		readPlanSync().then((read) => {
-			if (read.ok) planSync = read.value;
-		});
+		/** How the last sync went; followed live while the panel is open (owner decision D8). */
+		const readSync = () => {
+			void readSyncStatus?.().then((read) => {
+				if (read.ok) sync = read.value;
+			});
+			void readPlanSync().then((read) => {
+				if (read.ok) planSync = read.value;
+			});
+		};
+		readSync();
+		const syncTimer = setInterval(readSync, 5_000);
 		readHasPlan().then((read) => {
 			if (read.ok) hasPlan = read.value;
 		});
@@ -123,6 +128,7 @@
 		addEventListener('online', update);
 		addEventListener('offline', update);
 		return () => {
+			clearInterval(syncTimer);
 			removeEventListener('online', update);
 			removeEventListener('offline', update);
 		};

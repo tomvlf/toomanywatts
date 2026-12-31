@@ -59,6 +59,9 @@ export const en = {
 		`${p(skipped, { one: '1 skipped', other: `${skipped} skipped` })}, ` +
 		`${p(failed, { one: '1 failed', other: `${failed} failed` })}`,
 	up_to_date: 'Up to date',
+	/** Why the range moves on its own while the panel is open (owner decision D8). */
+	import_runs_while_open:
+		'The import runs while the app is open. Leave this tab open and it continues by itself; closing the tab pauses it, and the next open resumes where it stopped.',
 	/** The stop reason itself comes from the import and stays as it is. */
 	stopped_with: (message: string) => `Stopped: ${message}`,
 	skipped_count: (n: number) => p(n, { one: '1 skipped', other: `${n} skipped` }),

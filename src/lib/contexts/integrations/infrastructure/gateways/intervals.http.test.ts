@@ -7,7 +7,10 @@ import {
 	SYNC_BUDGET_EXHAUSTED,
 	type SyncBudget
 } from '../../domain/sync-budget';
-import { failure, intervalsGateway, json, request } from './intervals.http';
+import { failure, intervalsGateway, json, request, RETRY_WAITS_MS } from './intervals.http';
+
+/** No wait between attempts; the retry tests below record their own waits. */
+const noWait = () => Promise.resolve();
 
 const connection = {
 	athleteId: 'i9',
@@ -25,13 +28,13 @@ function setup(response: Response | Error, online = true) {
 		if (response instanceof Error) throw response;
 		return response;
 	});
-	return { gateway: intervalsGateway({ fetch, online: () => online }), fetch };
+	return { gateway: intervalsGateway({ fetch, online: () => online, sleep: noWait }), fetch };
 }
 
 describe('request header handling', () => {
 	it('accepts Headers instances and header arrays, keeping the credential authoritative', async () => {
 		const { fetch } = setup(reply(200, {}));
-		const deps = { fetch, online: () => true };
+		const deps = { fetch, online: () => true, sleep: noWait };
 		await request(deps, apiKey('k'), '/athlete/i9/events', {
 			headers: new Headers({ 'X-Custom': 'one', Authorization: 'Bearer forged' })
 		});
@@ -119,7 +122,11 @@ describe('intervalsGateway', () => {
 const fileOf = () => ({ filename: 'f', bytes: new Uint8Array(), name: 'n', externalId: 'e' });
 
 describe('request', () => {
-	const deps = (fetch: () => Promise<Response>, online = true) => ({ fetch, online: () => online });
+	const deps = (fetch: () => Promise<Response>, online = true) => ({
+		fetch,
+		online: () => online,
+		sleep: noWait
+	});
 
 	it('sends nothing offline', async () => {
 		const fetch = vi.fn();
@@ -132,7 +139,7 @@ describe('request', () => {
 
 	it('never leaves the Intervals.icu origin, whatever the path', async () => {
 		const fetch = vi.fn(async (_url: string) => reply(200, {}));
-		await request({ fetch, online: () => true }, apiKey('k'), '@evil.example/');
+		await request({ fetch, online: () => true, sleep: noWait }, apiKey('k'), '@evil.example/');
 		expect(new URL(fetch.mock.calls[0][0]).origin).toBe('https://intervals.icu');
 	});
 
@@ -152,6 +159,123 @@ describe('request', () => {
 			'/x'
 		);
 		expect(!slow.ok && slow.error).toMatch(/did not answer in time/);
+	});
+});
+
+describe('transient failure retries (D8)', () => {
+	it('waits through a brief offline drop and then sends the request', async () => {
+		let online = false;
+		const waits: number[] = [];
+		const fetch = vi.fn(async () => reply(200, { id: 'i9' }));
+		const result = await request(
+			{
+				fetch,
+				online: () => online,
+				sleep: async (ms: number) => {
+					waits.push(ms);
+					// The connection comes back during the second wait.
+					if (waits.length === 2) online = true;
+				}
+			},
+			apiKey('k'),
+			'/athlete/0'
+		);
+		expect(result.ok).toBe(true);
+		expect(waits).toEqual(RETRY_WAITS_MS.slice(0, 2));
+		expect(fetch).toHaveBeenCalledOnce();
+	});
+
+	it('reports the same offline error once the waits are spent, without sending', async () => {
+		const waits: number[] = [];
+		const fetch = vi.fn(async () => reply(200, {}));
+		const result = await request(
+			{ fetch, online: () => false, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/athlete/0'
+		);
+		expect(result).toEqual({ ok: false, error: 'Intervals.icu is unavailable offline.' });
+		expect(waits).toEqual(RETRY_WAITS_MS);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('retries a request that never reached the server, then succeeds', async () => {
+		const waits: number[] = [];
+		let calls = 0;
+		const fetch = vi.fn(async () => {
+			if (++calls === 1) throw new TypeError('fetch failed');
+			return reply(200, {});
+		});
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/x'
+		);
+		expect(result.ok).toBe(true);
+		expect(waits).toEqual(RETRY_WAITS_MS.slice(0, 1));
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('reports an unreachable server after the waits are spent', async () => {
+		const waits: number[] = [];
+		const fetch = vi.fn(async () => {
+			throw new TypeError('fetch failed');
+		});
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/x'
+		);
+		expect(result).toEqual({
+			ok: false,
+			error: 'Cannot reach Intervals.icu. Check the connection and try again.'
+		});
+		expect(waits).toEqual(RETRY_WAITS_MS);
+		expect(fetch).toHaveBeenCalledTimes(RETRY_WAITS_MS.length + 1);
+	});
+
+	it('does not retry a timeout or a server answer', async () => {
+		const waits: number[] = [];
+		const sleep = async (ms: number) => void waits.push(ms);
+		const slow = await request(
+			{
+				fetch: () => Promise.reject(new DOMException('slow', 'TimeoutError')),
+				online: () => true,
+				sleep
+			},
+			apiKey('k'),
+			'/x'
+		);
+		expect(!slow.ok && slow.error).toMatch(/did not answer in time/);
+		const answered = await request(
+			{ fetch: async () => reply(500, {}), online: () => true, sleep },
+			apiKey('k'),
+			'/x'
+		);
+		expect(answered).toEqual({
+			ok: false,
+			error: 'Intervals.icu answered with an error (HTTP 500).',
+			scope: 'server'
+		});
+		expect(waits).toEqual([]);
+	});
+
+	it('stops retrying when the daily budget runs out mid-retry', async () => {
+		const oauth = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
+		const now = Date.parse('2026-12-29T10:00:00Z');
+		const store = memorySyncBudget({ day: '2026-12-29', remaining: 2 });
+		const waits: number[] = [];
+		const fetch = vi.fn(async () => {
+			throw new TypeError('fetch failed');
+		});
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms), budget: { store, now: () => now } },
+			oauth,
+			'/x'
+		);
+		// Two attempts spent the budget; the third is refused without network I/O.
+		expect(result).toEqual({ ok: false, error: SYNC_BUDGET_EXHAUSTED });
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(waits).toEqual(RETRY_WAITS_MS.slice(0, 2));
 	});
 });
 
@@ -180,6 +304,26 @@ it('uses the browser fetch and connectivity by default', async () => {
 	try {
 		expect((await intervalsGateway().athlete(apiKey('k'))).ok).toBe(true);
 		expect(fetch).toHaveBeenCalledOnce();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('waits with the browser timer between retries by default', async () => {
+	// The default deps sleep through the real timer; stub it to run at once and let the
+	// first attempt fail, so the retry through the browser sleep is exercised too.
+	const fetch = vi
+		.fn()
+		.mockRejectedValueOnce(new TypeError('fetch failed'))
+		.mockResolvedValueOnce(reply(200, { id: 'i1' }));
+	vi.stubGlobal('fetch', fetch);
+	vi.stubGlobal('setTimeout', (fn: () => void) => {
+		fn();
+		return 0;
+	});
+	try {
+		expect((await intervalsGateway().athlete(apiKey('k'))).ok).toBe(true);
+		expect(fetch).toHaveBeenCalledTimes(2);
 	} finally {
 		vi.unstubAllGlobals();
 	}
@@ -421,7 +565,10 @@ describe('OAuth daily request budget (phase 2b)', () => {
 	function setupBudget(initial: SyncBudget | null, response: Response) {
 		const store = memorySyncBudget(initial);
 		const fetch = vi.fn(async () => response);
-		const gateway = intervalsGateway({ fetch, online: () => true }, { store, now: () => now });
+		const gateway = intervalsGateway(
+			{ fetch, online: () => true, sleep: noWait },
+			{ store, now: () => now }
+		);
 		return { gateway, fetch, store };
 	}
 
@@ -480,7 +627,7 @@ describe('initial import budget exemption (D7)', () => {
 		const store = memorySyncBudget({ day: '2026-12-29', remaining });
 		const fetch = vi.fn(async () => response);
 		const gateway = intervalsGateway(
-			{ fetch, online: () => true },
+			{ fetch, online: () => true, sleep: noWait },
 			{ store, now: () => now, ...(initialImport && { initialImport }) }
 		);
 		return { gateway, fetch, store };

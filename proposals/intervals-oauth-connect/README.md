@@ -289,6 +289,19 @@ Everything else in constraint #1 stays unchanged. All other blocking constraints
   today (`initial = false`); states saved before D7 carry no field and count as still
   catching up, so an import already running when D7 shipped resumes at full speed without
   reconnecting — the first run that reaches today writes false and budgeting resumes.
+- **D8 — DECIDED 2026-12-31: the import must survive brief drops and resume by itself.**
+  Owner report: a full history import stopped with "Intervals.icu is unavailable offline"
+  after a momentary connection drop, and reopening the app did not resume it — the due gate
+  waits an hour after an interrupted run, and the sync triggers only started on pages that
+  compose the whole application. Owner decision: (a) the gateway retries transient network
+  failures (the browser offline, or no answer at all) after a 3 s / 10 s / 30 s backoff
+  before reporting the same honest error — timeouts and server answers are not retried;
+  (b) the startup and back-online triggers sync at once while the saved import is still
+  catching up (the D7 predicate), so opening the app resumes the import immediately —
+  catch-up requests are budget-exempt, so the extra runs spend no budget; (c) the shell
+  starts the sync triggers on every page at app start; (d) the Settings panel follows the
+  saved import range and sync status live (5 s polling), marks a finished import up to date
+  and explains that the import runs while the app is open.
 
 ## 9. What this proposal deliberately does NOT do
 

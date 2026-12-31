@@ -58,17 +58,24 @@
 	/** What went wrong, in words. */
 	let error = $state('');
 
+	/** Whether the athlete chose the first day themselves; polling never overwrites that. */
+	let chosen = $state(false);
+
 	/** Read again how far the import got. */
 	async function refresh() {
 		const read = await readStatus();
 		if (!read.ok) error = read.error;
 		else {
 			status = read.value;
-			if (status) from = status.from;
+			if (status && !chosen) from = status.from;
 		}
 	}
 	$effect(() => {
-		refresh();
+		void refresh();
+		// Follow a background import live: the saved range advances while the app is open,
+		// so the panel shows the progress a run makes without the athlete restarting it (D8).
+		const timer = setInterval(() => void refresh(), 5_000);
+		return () => clearInterval(timer);
 	});
 
 	/** Start, or continue, the import from the chosen day. */
@@ -98,17 +105,28 @@
 	<h3 id="intervals-history-heading">{m.import_history}</h3>
 	<p>
 		{#if status?.through}
-			{formatDate(status.from)} – {formatDate(status.through)}
+			{formatDate(status.from)} – {formatDate(status.through)}{#if status.through === today}
+				· {m.up_to_date}{/if}
 		{:else if status}
 			{m.from_since(formatDate(status.from))}
 		{:else}
 			--
 		{/if}
 	</p>
+	{#if status && status.through !== today}
+		<p>{m.import_runs_while_open}</p>
+	{/if}
 	<div class="controls">
 		<label>
 			{m.from_label}
-			<input type="date" bind:value={from} max={today} disabled={running !== null} required />
+			<input
+				type="date"
+				bind:value={from}
+				max={today}
+				disabled={running !== null}
+				oninput={() => (chosen = true)}
+				required
+			/>
 		</label>
 		{#if running}
 			<button type="button" onclick={() => running?.abort()}>{m.stop}</button>

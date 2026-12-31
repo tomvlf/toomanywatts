@@ -58,6 +58,8 @@ export const nl: Messages = {
 		`${p(skipped, { one: '1 overgeslagen', other: `${skipped} overgeslagen` })}, ` +
 		`${p(failed, { one: '1 mislukt', other: `${failed} mislukt` })}`,
 	up_to_date: 'Bijgewerkt',
+	import_runs_while_open:
+		'De import loopt zolang de app openstaat. Laat dit tabblad open staan, dan gaat hij vanzelf verder. Sluiten pauzeert hem; de volgende keer gaat hij verder waar hij gebleven was.',
 	stopped_with: (message) => `Gestopt: ${message}`,
 	skipped_count: (n) => p(n, { one: '1 overgeslagen', other: `${n} overgeslagen` }),
 

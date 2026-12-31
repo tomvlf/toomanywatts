@@ -58,6 +58,8 @@ export const fr: Messages = {
 		`${p(skipped, { one: '1 ignorée', other: `${skipped} ignorées` })}, ` +
 		`${p(failed, { one: '1 en échec', other: `${failed} en échec` })}`,
 	up_to_date: 'À jour',
+	import_runs_while_open:
+		'L’importation fonctionne tant que l’application est ouverte. Laissez cet onglet ouvert et elle continue toute seule. Le fermer la met en pause ; à la prochaine ouverture, elle reprend où elle s’était arrêtée.',
 	stopped_with: (message) => `Arrêté : ${message}`,
 	skipped_count: (n) => p(n, { one: '1 ignorée', other: `${n} ignorées` }),
 

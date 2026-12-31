@@ -150,9 +150,26 @@ async function syncIntervals(force = false) {
 	if (!linked.ok || !linked.value) return;
 	await (await integrations()).sync({ force });
 }
+/**
+ * Whether the connected athlete's history import is still catching up (owner decision D7).
+ * While it is, a trigger may sync at once instead of waiting for the due gate, so opening
+ * the app or coming back online resumes the import immediately (owner decision D8). The
+ * catch-up's requests are exempt from the daily budget, so these extra runs spend none.
+ */
+async function catchingUp(): Promise<boolean> {
+	const local =
+		await import('../contexts/integrations/infrastructure/repositories/connection.local');
+	const linked = local.localConnectionStore().read();
+	if (!linked.ok || !linked.value) return false;
+	const read = local.localImportState().read();
+	return read.ok && initialImportMaySurpass(read.value, linked.value.athleteId);
+}
 /** Whether the triggers below are already running, so that they never start twice. */
 let intervalsSyncStarted = false;
-/** Start the sync triggers once, in the browser: idle after start, online again, every 15 min. */
+/**
+ * Start the sync triggers once, in the browser: idle after start, online again, every 15 min.
+ * The shell calls this on every page at app start, so a saved key syncs from any page.
+ */
 export function startIntervalsSync() {
 	if (intervalsSyncStarted || typeof globalThis.addEventListener !== 'function') return;
 	intervalsSyncStarted = true;
@@ -161,8 +178,19 @@ export function startIntervalsSync() {
 		void syncIntervals(force).catch((error: unknown) =>
 			backgroundFailure(`Cannot sync with Intervals.icu: ${String(error)}`)
 		);
-	whenIdle(() => quietly(), 10_000);
-	globalThis.addEventListener('online', () => quietly());
+	/**
+	 * Syncs at once while the history import is still catching up (owner decision D8), so
+	 * opening the app or coming back online resumes the import without waiting for the due
+	 * gate; otherwise the run waits its turn like any other background sync.
+	 */
+	const resumeCatchUp = () =>
+		void catchingUp()
+			.then((force) => quietly(force))
+			.catch((error: unknown) =>
+				backgroundFailure(`Cannot sync with Intervals.icu: ${String(error)}`)
+			);
+	whenIdle(resumeCatchUp, 10_000);
+	globalThis.addEventListener('online', resumeCatchUp);
 	setInterval(() => quietly(), 15 * 60_000);
 	bus.on('IntervalsConnected', () => quietly(true));
 	// A coach reset deletes the local plan; the remote cleanup runs right away instead of

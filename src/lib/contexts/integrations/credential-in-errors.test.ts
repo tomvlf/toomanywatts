@@ -71,7 +71,8 @@ function scripted(
 		calls.push({ url, init });
 		return handler(url, init);
 	};
-	return { deps: { fetch, online } };
+	// Retries wait no time here; the sweep only checks what failures say.
+	return { deps: { fetch, online, sleep: () => Promise.resolve() } };
 }
 
 const http = (status: number, body = '', headers: Record<string, string> = {}) =>
