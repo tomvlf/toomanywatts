@@ -27,11 +27,18 @@ self-hosters, stay on BYOK. OAuth sign-in also needs a registered exact redirect
 Intervals.icu app; without it or without the route, BYOK remains fully supported. The routes are
 stateless and forward the authorization code
 server-to-server with a browser-like user agent; upstream error bodies are never forwarded.
-Activating them on Cloudflare needs the config-driven deploy flow and the env var set in the
-dashboard — the assets-only deploy commands below are under review for that (phase 3 activation
-pending). The build generates `_headers` from the same CSP as nginx and excludes `.csp.conf`
-from Cloudflare assets. Cloudflare serves `/privacy` from `privacy.html`, `/welcome` from
-`welcome.html` and unmatched paths from `index.html` (the same shell as `200.html`).
+Activating them on Cloudflare needs the env var `INTERVALS_CLIENT_ID` set in the dashboard; without
+it the routes answer 404 and the app hides the OAuth button. The build generates `_headers` from the
+same CSP as nginx and excludes `.csp.conf` from Cloudflare assets (via `build/.assetsignore`).
+Cloudflare serves `/privacy` from `privacy.html`, `/welcome` from `welcome.html` and unmatched paths
+from `index.html` (the same shell as `200.html`).
+
+The Cloudflare deploy uploads a Build Output Specification (`.cloudflare/output`), not the raw
+`build/` directory, because the worker entrypoint needs server-side code alongside the assets.
+`npm run build:cf` (`scripts/build-cf.mjs` + `vite.cf.config.ts`) produces and validates that output:
+a standalone vite build whose `publicDir` is `build/` and whose `@cloudflare/vite-plugin` reads
+`cloudflare.config.ts`. It runs as its own vite invocation because the plugin takes over the Vite
+environments and cannot share a build with SvelteKit. Run `npm run build` first.
 
 Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf/toomanywatts`. Pushes to `main` automatically build and deploy the static site without waiting for GitHub CI. Preview builds are disabled. Configure the connection in **Workers & Pages** > **toomanywatts** > **Settings** > **Builds**:
 
@@ -40,15 +47,15 @@ Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf
 | Production branch | `main`                                     |
 | Root directory    | `/`                                        |
 | Build variable    | `NODE_VERSION=24`                          |
-| Build command     | `npm run build && npm run test:cloudflare` |
-| Deploy command    | `npx cf deploy build`                      |
+| Build command     | `npm run build && npm run test:cloudflare && npm run build:cf` |
+| Deploy command    | `npx cf deploy --prebuilt`                      |
 | Preview builds    | Disabled                                   |
 
 Cloudflare manages the build token; no Cloudflare credentials are needed in GitHub Actions. Keep the **Deploy to Cloudflare** GitHub workflow disabled to avoid duplicate deployments. Do not set `TMW_BASE`: this deployment uses the origin root. Keep Worker logs, traces, Logpush and other optional request logging disabled, and review account-level Cloudflare logging separately. Cloudflare itself receives requests for static assets; app data remains in browser storage.
 
 Serve the Worker through custom domains with Network Error Logging disabled in each Cloudflare zone. Keep `workersDev` and `previewUrls` disabled: the `workers.dev` zone can add network-error reporting headers outside the app's control. The generated `NEL: {"max_age":0}` header clears any earlier policy when a browser next visits the custom domain. The zone setting applies to every hostname in that zone; check it and the response headers after deployment.
 
-Before deploying, validate the built assets locally with `npm run build && npm run test:cloudflare && npx cf deploy ./build --dry-run`. After deployment, check the deployed HTTPS origin (a private window must land on `/welcome`), `/privacy`, a client route and the response security headers; then run `TMW_ORIGIN=https://YOUR-ORIGIN npm run test:e2e:pwa`. A new origin has separate browser storage and does not migrate existing data. Cloudflare Static Assets does not reproduce nginx's `/healthz`, `/api/` 404 or explicit method restrictions; configure equivalent edge rules if those are needed.
+Before deploying, validate the built assets locally with `npm run build && npm run test:cloudflare && npm run build:cf && npx cf deploy --prebuilt --dry-run`. After deployment, check the deployed HTTPS origin (a private window must land on `/welcome`), `/privacy`, a client route and the response security headers; then run `TMW_ORIGIN=https://YOUR-ORIGIN npm run test:e2e:pwa`. A new origin has separate browser storage and does not migrate existing data. Cloudflare Static Assets does not reproduce nginx's `/healthz`, `/api/` 404 or explicit method restrictions; configure equivalent edge rules if those are needed.
 
 ## Pin and verify
 

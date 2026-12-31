@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-FeY38bcfiyxBlRpyBRreCGnId+fnErw2u2BWIHJvplw=' 'sha256-WzcGgX1ccvkBaOUzrTMJHalI+QAwdguSRet1oEc3ECQ='; img-src 'self' https://tile.openstreetmap.org; connect-src 'self' https://tile.openstreetmap.org https://intervals.icu https://api.mistral.ai; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-O6ogIHfQNg46fxXVy/SdGvK/oodnxzLGzGI4a7hsVUg=' 'sha256-NG81nPYRqUgZ7mP9ecGACj/swR9wKQAXRLrIae0yZBQ='; img-src 'self' https://tile.openstreetmap.org; connect-src 'self' https://tile.openstreetmap.org https://intervals.icu https://api.mistral.ai; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: bluetooth=(self), serial=(self), geolocation=(self)
