@@ -242,27 +242,29 @@
 		<IntervalsThresholds {importThresholds} {online} />
 	{:else}
 		{#if oauthConfig && beginOAuth}
+			<!-- OAuth is possible on this deployment, so the pasted-key option stays hidden
+				(owner decision 2026-12-31); without a route the key form is the way in. -->
 			<button type="button" onclick={startOAuth} disabled={busy || !online}>
 				{m.connect_with_intervals}
 			</button>
-			<p class="or">{m.or_paste_key}</p>
+		{:else}
+			<form onsubmit={submit}>
+				<label for="intervals-key">{m.api_key_label}</label>
+				<input
+					id="intervals-key"
+					type="password"
+					autocomplete="off"
+					spellcheck="false"
+					bind:value={key}
+					aria-describedby="intervals-disclosure"
+					disabled={busy}
+				/>
+				<button type="submit" disabled={busy || !online || !key.trim()}>
+					{busy ? m.checking : m.connect}
+				</button>
+				{#if !online}<p>{m.offline}</p>{/if}
+			</form>
 		{/if}
-		<form onsubmit={submit}>
-			<label for="intervals-key">{m.api_key_label}</label>
-			<input
-				id="intervals-key"
-				type="password"
-				autocomplete="off"
-				spellcheck="false"
-				bind:value={key}
-				aria-describedby="intervals-disclosure"
-				disabled={busy}
-			/>
-			<button type="submit" disabled={busy || !online || !key.trim()}>
-				{busy ? m.checking : m.connect}
-			</button>
-			{#if !online}<p>{m.offline}</p>{/if}
-		</form>
 	{/if}
 	<p role="status">{status}</p>
 	<p role="alert">{error}</p>
@@ -289,10 +291,6 @@
 		display: flex;
 		gap: 0.5rem;
 		margin-block: 0.5rem;
-	}
-	.or {
-		margin: 0.25rem 0;
-		font-size: 0.9rem;
 	}
 	dl {
 		display: grid;

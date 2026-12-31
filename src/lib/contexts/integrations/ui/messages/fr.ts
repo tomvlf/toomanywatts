@@ -31,7 +31,6 @@ export const fr: Messages = {
 	import_needs_empty: 'L’import nécessite un plan vide : réinitialisez-le d’abord dans Coach.',
 	disconnect: 'Se déconnecter',
 	connect_with_intervals: 'Se connecter avec Intervals.icu',
-	or_paste_key: 'ou collez une clé API :',
 	api_key_label: 'Clé API',
 	checking: 'Vérification…',
 	connect: 'Connecter',

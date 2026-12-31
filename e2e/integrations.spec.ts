@@ -862,6 +862,8 @@ test('connect with OAuth: no key pasted, the code leaves the URL, the token goes
 	const card = await openSettings(page, 'intervals');
 	const button = card.getByRole('button', { name: 'Connect with Intervals.icu' });
 	await expect(button).toBeVisible();
+	// OAuth is possible here, so the pasted-key option stays hidden (owner decision 2026-12-31).
+	await expect(card.getByLabel('API key')).toHaveCount(0);
 	await button.click();
 	// The flow returns to the callback route and finishes there.
 	await expect(page.getByRole('heading', { name: 'Intervals.icu sign-in' })).toBeVisible();

@@ -45,7 +45,10 @@ the probe fails), marked `initial` so the catch-up may surpass the daily budget 
 module kicks a forced sync at once, so connecting pulls the whole
 history instead of only the last week — the callback page loads fresh, so the background
 triggers may not be listening yet. The Settings button stays hidden when the deployment has no
-route. The optional same-origin exchange route (phase 3, `worker/index.ts` on Cloudflare,
+route; conversely, when OAuth is possible the pasted-key option stays hidden (owner decision
+2026-12-31) — the connect form offers the OAuth button alone, and the key form is the fallback
+only for deployments without a route. Existing key connections keep working; disconnecting one
+leaves the OAuth-only form. The optional same-origin exchange route (phase 3, `worker/index.ts` on Cloudflare,
 activated with `INTERVALS_CLIENT_ID` set on the production version) forwards the code
 server-to-server; without it or without `INTERVALS_CLIENT_ID` every route call answers 404, the
 button stays hidden and BYOK works unchanged. DisconnectIntervals revokes an OAuth token
