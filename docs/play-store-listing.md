@@ -10,25 +10,73 @@ Too Many Watts
 
 ## Short description (max 80 characters)
 
-Offline ride recording, training plans and a deterministic coach.
+```text
+A plan that adapts to you, for running and cycling. See how far you've come.
+```
 
-## Full description
+## Full description (max 4,000 characters)
 
-Too Many Watts is a local-first cycling and running trainer. Everything — rides, workouts,
-plans and the coach — lives on your phone and works offline.
+Plain text, because the Play Console does not render Markdown. Paste it as it is.
 
-- **Ride recording** with GPS, also with the screen off on Android, plus routes and climbs.
-- **Training plans and a deterministic coach** that adapts your week to what you actually ride.
-- **Smart trainers and sensors** over Bluetooth: FTMS and FE-C trainers, power meters,
-  cadence/speed sensors and heart-rate straps, with ERG and resistance control.
-- **Analysis** of your rides: terrain, efforts and progress over time.
-- **Intervals.icu sync** and **chosen Strava uploads**, only when you ask for them.
-- **Optional AI chat** with your own API key, for advice on top of the deterministic coach.
+```text
+What should I do today? And am I getting any better?
 
-Your data is yours: no accounts, no analytics, no telemetry. The app asks for location only
-to record rides you start, and for Bluetooth only to connect sensors you pick.
+Too Many Watts answers both, for runners and cyclists. Tell it your goal and the days you can train, and the coach plans the road to your big day. Then it keeps adjusting that road to the training you really do, and shows you in pictures and plain words how far you've come.
 
-Permissions are explained in the privacy policy linked in the store listing.
+Pick a half marathon, a marathon, a trail stage race, a gran fondo or 100 km on the bike. No big goal? Just get fitter.
+
+A coach that keeps up with you
+
+Life doesn't follow a schedule, so your plan isn't set in stone. After every run or ride, the coach looks at what you did and works out the days ahead again.
+
+• Missed a workout? No guilt and no catching up. The coach carries on from where you are now.
+• Went much harder than planned? If tomorrow was going to be hard too, the coach makes it an easy day or a rest day.
+• Training as planned? The coach keeps building towards your goal, step by step.
+• Busy week? Move, swap or skip a workout yourself, and the coach plans around it.
+
+And it tells you why. The coach isn't AI: it follows clear, written rules that anyone can read. No black box.
+
+AI? Only if you want it
+
+Everything above works without AI, and AI is off from the start. Like to talk your training through? You can switch on a chat, using your own account with the AI company Mistral. Ask about your training, or have it suggest a change to your plan. The chat changes nothing until you say yes.
+
+What else makes it different
+
+• Race your past self. The Time machine puts today next to any day in your past. How much faster would you run a 10 km than last year? How much sooner would you reach the top of Mont Ventoux? See your estimated gain.
+• Watch your map grow. Every run and ride lights up its roads. Press play and see your world get bigger, month by month.
+• It finds your climbs for you. Cyclists just ride: the app spots the hills, times you on each one and keeps your best. It already knows more than 2,400 climbs by name.
+• Your training stays yours. No account, no ads, no tracking. Everything is stored on your phone, and we can't see it.
+
+Outside
+
+Press Start, put your phone in your pocket and go. Your run or ride is recorded with the screen off, even without a signal.
+
+Inside
+
+Running? Connect your Bluetooth treadmill and see your pace, your heart rate and the time left. You stay in charge: the app never starts the belt for you.
+
+Cycling? Connect your smart trainer and pick one of thousands of workouts. The trainer sets the resistance. You can also ride a route or one of your own climbs and feel the slope.
+
+No equipment? You can still plan, record and follow your progress.
+
+Already have years of training?
+
+Bring it with you. Import your Strava export, or FIT and GPX files, or connect Intervals.icu. Your history counts from day one.
+
+Free, and no catch
+
+There is no subscription, and nothing is locked. The code is open source, so anyone can check what the app does.
+
+Good to know
+
+• Works with Bluetooth heart rate straps, running footpods, power meters, cadence sensors, and treadmills and smart trainers that use FTMS (or FE-C on Tacx). ANT+ is not supported.
+• The workout library is mostly for cycling. There are 19 running workouts so far.
+• Your training is only on your phone, so make a backup now and then in Settings. If you remove the app, its data goes too.
+• You need internet only for map backgrounds and for services you choose to use, such as Intervals.icu, Strava uploads or the AI chat.
+• To use the AI chat, you add your own Mistral key, and Mistral may charge you for it. Your questions and the training data needed to answer them then go to Mistral.
+• There are no virtual worlds, online races or followers here. Just you and your training.
+• Too Many Watts is not a medical device and does not give medical advice. If you are ill, injured or unsure, ask a doctor before you train.
+```
 
 ## Category
 

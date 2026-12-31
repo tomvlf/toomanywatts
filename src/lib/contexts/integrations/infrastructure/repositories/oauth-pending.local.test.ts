@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
 import { PENDING_OAUTH_KEY, localPendingOAuthStore } from './oauth-pending.local';
 
@@ -69,6 +69,8 @@ describe('localPendingOAuthStore', () => {
 });
 
 describe('localPendingOAuthStore failure paths', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
 	it('reports a throwing storage getter', () => {
 		const store = localPendingOAuthStore(() => {
 			throw new Error('denied');
@@ -93,7 +95,7 @@ describe('localPendingOAuthStore failure paths', () => {
 	});
 
 	it('reports unavailable browser storage when constructed without one', () => {
-		// Node has no sessionStorage global, so the default browser storage is absent.
+		vi.stubGlobal('sessionStorage', undefined);
 		expect(localPendingOAuthStore().read().ok).toBe(false);
 	});
 });
