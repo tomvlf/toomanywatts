@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { InterruptedRide } from '$lib/activity';
-import { getSport, sportId } from '$lib/shared-kernel/sports';
+import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
+import { messages } from '$lib/contexts/riding/ui/messages';
 import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 
 /** Rides a closed or killed tab left unsaved; offered on the start form until saved or discarded. */
@@ -13,7 +14,7 @@ export class UnsavedRides {
 			const known = getSport(sportId(ride.session.sport));
 			return {
 				id: ride.session.id,
-				label: known.ok ? known.value.label : String(ride.session.sport),
+				label: known.ok ? sportName(known.value.id, known.value.label) : String(ride.session.sport),
 				started: ride.started,
 				seconds: ride.samples.length,
 				simulated: ride.simulated
@@ -42,7 +43,8 @@ export class UnsavedRides {
 				else session.error = found.error;
 			})
 			.catch((cause: unknown) => {
-				if (!session.disposed) session.error = `Cannot look for unsaved rides: ${String(cause)}`;
+				if (!session.disposed)
+					session.error = messages().cannot_look_unsaved(String(cause));
 			});
 	}
 
@@ -59,7 +61,7 @@ export class UnsavedRides {
 			if (!saved.ok) session.error = saved.error;
 			else if (!session.disposed) await this.#open(saved.value, sportId(ride.session.sport));
 		} catch (reason) {
-			session.error = `Cannot save the unsaved ride: ${String(reason)}`;
+			session.error = messages().cannot_save_unsaved(String(reason));
 		} finally {
 			session.busy = false;
 		}
@@ -77,7 +79,7 @@ export class UnsavedRides {
 			if (!dropped.ok) session.error = dropped.error;
 			else this.rides = this.rides.filter((ride) => ride.session.id !== id);
 		} catch (reason) {
-			session.error = `Cannot discard the unsaved ride: ${String(reason)}`;
+			session.error = messages().cannot_discard_unsaved(String(reason));
 		} finally {
 			session.busy = false;
 		}

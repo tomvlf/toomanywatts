@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { BasemapChoice, BasemapDto } from '../application/dto';
+	import { messages } from './messages';
 
 	/**
 	 * Opt-in map tiles. The disclosure is visible before the switch so the athlete knows
@@ -16,6 +17,9 @@
 		/** Saves a new choice. */
 		chooseBasemap: (choice: BasemapChoice) => Promise<Result<BasemapDto>>;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts the panel on a switch. */
+	const m = messages();
 
 	// localStorage is synchronous, so the stored choice is read once while mounting.
 	// svelte-ignore state_referenced_locally
@@ -42,11 +46,8 @@
 </script>
 
 <section aria-labelledby="basemap-heading">
-	<h2 id="basemap-heading">Map background</h2>
-	<p id="basemap-disclosure">
-		Loads tiles from <strong>tile.openstreetmap.org</strong> (it sees the map area and your IP address);
-		cached on this device.
-	</p>
+	<h2 id="basemap-heading">{m.basemap_title}</h2>
+	<p id="basemap-disclosure">{m.basemap_disclosure_a}<strong>tile.openstreetmap.org</strong>{m.basemap_disclosure_b}</p>
 	<label>
 		<input
 			type="checkbox"
@@ -55,9 +56,9 @@
 			aria-describedby="basemap-disclosure"
 			onchange={toggle}
 		/>
-		OpenStreetMap tiles
+		{m.basemap_toggle}
 	</label>
-	<p role="status">{on ? 'Tiles on' : 'Tiles off'}</p>
+	<p role="status">{on ? m.basemap_on : m.basemap_off}</p>
 	<p role="alert">{error}</p>
 </section>
 

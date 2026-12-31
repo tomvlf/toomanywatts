@@ -5,6 +5,10 @@
 	// month lies under a finger.
 	import { onMount } from 'svelte';
 	import { barsOf, playDelay, wordsAt, yearsOf, type Timeline } from './timeline';
+	import { messages } from '../messages';
+
+	/** The timeline's words. */
+	const m = messages();
 
 	let {
 		timeline,
@@ -84,7 +88,7 @@
 />
 
 <div class="time">
-	<button type="button" class="play" aria-label={playing ? 'Pause' : 'Play'} onclick={toggle}>
+	<button type="button" class="play" aria-label={playing ? m.pause : m.play} onclick={toggle}>
 		<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
 			{#if playing}
 				<path d="M8.5 6v12M15.5 6v12" class="pause" />
@@ -122,7 +126,7 @@
 			min="0"
 			max={last}
 			value={index}
-			aria-label="Month"
+			aria-label={m.month}
 			aria-valuetext={spoken}
 			oninput={(event) => choose(event.currentTarget.valueAsNumber)}
 		/>

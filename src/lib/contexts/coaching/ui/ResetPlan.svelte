@@ -2,9 +2,12 @@
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
 	import { resetToken } from '../application/dto';
+	import { messages } from './messages';
 
 	/** Deletes every plan, after the athlete has typed a word to confirm it. */
 	let { resetPlan }: { resetPlan: (confirmation: string) => Promise<Result<number>> } = $props();
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The word the athlete typed. */
 	let confirmation = $state('');
 	/** True while the plans are deleted; the button is then off. */
@@ -26,15 +29,13 @@
 </script>
 
 <section aria-labelledby="reset-plan-heading">
-	<h2 id="reset-plan-heading">Reset coaching plan</h2>
+	<h2 id="reset-plan-heading">{m.reset_coaching_plan}</h2>
 	<p id="reset-plan-warning">
-		Deletes every saved coaching plan and its history from this device. Activities, thresholds and
-		settings stay. If this plan was synced to Intervals.icu, its calendar events are deleted there
-		right away — offline or mid-ride, on the next sync.
+		{m.reset_warning}
 	</p>
 	<form onsubmit={submit}>
 		<label>
-			Type {resetToken} to confirm
+			{m.type_to_confirm(resetToken)}
 			<input
 				bind:value={confirmation}
 				aria-describedby="reset-plan-warning"
@@ -43,7 +44,7 @@
 				disabled={busy}
 			/>
 		</label>
-		<button type="submit" disabled={busy}>{busy ? 'Resetting…' : 'Reset plan'}</button>
+		<button type="submit" disabled={busy}>{busy ? m.resetting : m.reset_plan}</button>
 	</form>
 	{#if error}<p role="alert">{error}</p>{/if}
 </section>

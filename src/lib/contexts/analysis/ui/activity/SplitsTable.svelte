@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { formatClock, formatSpan } from '$lib/shared-kernel/units';
 	import type { Split } from '../../application/queries/activity-streams';
+	import { messages } from '../messages';
 
 	/**
 	 * The timeline's data as fixed splits of the session clock (DESIGN.md rules 1 and 6), for
@@ -14,17 +15,18 @@
 		rows,
 		power = true
 	}: { length: number; rows: readonly Split[]; power?: boolean } = $props();
+	const m = messages();
 
 	/** The columns that can be sorted. */
 	type Column = 'from' | 'seconds' | 'avgPower' | 'maxPower' | 'avgHr' | 'avgCadence';
 	/** All columns with their names and units. */
 	const all: readonly { key: Column; label: string; unit: string }[] = [
-		{ key: 'from', label: 'Split', unit: '' },
-		{ key: 'seconds', label: 'Recorded', unit: '' },
-		{ key: 'avgPower', label: 'Power', unit: ' W' },
-		{ key: 'maxPower', label: 'Max power', unit: ' W' },
-		{ key: 'avgHr', label: 'Heart rate', unit: ' bpm' },
-		{ key: 'avgCadence', label: 'Cadence', unit: ' rpm' }
+		{ key: 'from', label: m.split, unit: '' },
+		{ key: 'seconds', label: m.recorded, unit: '' },
+		{ key: 'avgPower', label: m.stat_power, unit: ' W' },
+		{ key: 'maxPower', label: m.max_power, unit: ' W' },
+		{ key: 'avgHr', label: m.stat_heart_rate, unit: ' bpm' },
+		{ key: 'avgCadence', label: m.stat_cadence, unit: ' rpm' }
 	];
 	/** The columns that fit this sport. */
 	const columns = $derived(
@@ -65,10 +67,10 @@
 </script>
 
 <section aria-labelledby="splits-heading">
-	<h2 id="splits-heading">Splits</h2>
+	<h2 id="splits-heading">{m.splits}</h2>
 	<div class="table-wrap">
 		<table>
-			<caption class="sr-only">Splits of {formatSpan(length)}, sortable by every column</caption>
+			<caption class="sr-only">{m.splits_caption(formatSpan(length))}</caption>
 			<thead>
 				<tr>
 					{#each columns as { key, label } (key)}

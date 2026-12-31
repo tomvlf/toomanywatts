@@ -4,7 +4,11 @@
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { extent } from '$lib/shared-kernel/arrays';
 	import type { ClimbBandProfile, GradeBand } from '../../application/dto';
-	import { GRADE_CLASSES, km } from './palette';
+	import { GRADE_CLASSES, gradeClassLabel, km } from './palette';
+	import { messages } from '../messages';
+
+	/** The profile's words. */
+	const m = messages();
 
 	/**
 	 * The climb alone, the way col sites draw it: fixed-length stretches filled in the scheme's
@@ -13,7 +17,7 @@
 	 */
 	let {
 		profile,
-		label = 'Climb profile',
+		label = m.climb_profile,
 		height = 260
 	}: { profile: ClimbBandProfile; label?: string; height?: number } = $props();
 
@@ -33,7 +37,7 @@
 	/** A steepness in percent; "--" when unknown. */
 	const gradeText = (grade: number | null) => (grade == null ? '--' : `${grade.toFixed(1)}%`);
 	/** From where to where a stretch goes, in words. */
-	const stretch = (band: GradeBand) => `${km(band.startM)} to ${km(band.endM)}`;
+	const stretch = (band: GradeBand) => m.between(km(band.startM), km(band.endM));
 
 	/** The steepest stretch; null when none is known. */
 	const steepest = $derived(
@@ -45,8 +49,15 @@
 	);
 	/** The drawing in one sentence, for people who hear the page. */
 	const summary = $derived(
-		`${label}: ${km(profile.lengthM)} in ${profile.bands.length} stretches` +
-			(steepest ? `, steepest ${gradeText(steepest.grade)} from ${stretch(steepest)}.` : '.')
+		steepest
+			? m.profile_summary_steepest(
+					label,
+					km(profile.lengthM),
+					profile.bands.length,
+					gradeText(steepest.grade),
+					stretch(steepest)
+				)
+			: m.profile_summary_plain(label, km(profile.lengthM), profile.bands.length)
 	);
 
 	/** Reads the colors again, for example after a change to dark. */
@@ -169,8 +180,8 @@
 		context.lineTo(x(profile.lengthM), base);
 		context.stroke();
 		context.fillStyle = colors.ink;
-		context.fillText('Foot', x(0), height - 6);
-		context.fillText(`Top · ${km(profile.lengthM)}`, x(profile.lengthM), height - 6);
+		context.fillText(m.foot, x(0), height - 6);
+		context.fillText(m.top_label(km(profile.lengthM)), x(profile.lengthM), height - 6);
 		context.textAlign = 'start';
 	}
 
@@ -201,19 +212,19 @@
 	<canvas bind:this={canvas} class="canvas" style="--profile-height: {height}px"></canvas>
 </div>
 <p class="legend">
-	{#each GRADE_CLASSES as band, index (band.label)}{#if index}<span aria-hidden="true">
+	{#each GRADE_CLASSES as band, index (index)}{#if index}<span aria-hidden="true">
 				·
 			</span>{/if}<span>
-			<span class="chip" style="background: {band.color}"></span>{band.label}
+			<span class="chip" style="background: {band.color}"></span>{gradeClassLabel(index)}
 		</span>{/each}
 </p>
 <table>
-	<caption>Grade by stretch</caption>
+	<caption>{m.grade_by_stretch}</caption>
 	<thead>
 		<tr>
-			<th scope="col">From</th>
-			<th scope="col">To</th>
-			<th scope="col">Average grade</th>
+			<th scope="col">{m.from}</th>
+			<th scope="col">{m.to}</th>
+			<th scope="col">{m.stat_average_grade}</th>
 		</tr>
 	</thead>
 	<tbody>

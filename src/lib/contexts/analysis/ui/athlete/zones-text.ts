@@ -3,25 +3,29 @@
 // Extracted from the old TrainingZones component; pace reads slowest to fastest.
 import { formatClock, formatPace } from '$lib/shared-kernel/units';
 import type { TrainingZone } from '../../application/dto';
+import { messages } from '../messages';
 
 /** Heart rate zone range in bpm; an open end reads "up to" or "and up". */
 export function bpmRange(zone: TrainingZone): string {
-	if (zone.low === null) return `up to ${zone.high} bpm`;
-	if (zone.high === null) return `${zone.low} bpm and up`;
+	const m = messages();
+	if (zone.low === null) return m.bpm_up_to(String(zone.high));
+	if (zone.high === null) return m.and_up_bpm(String(zone.low));
 	return `${zone.low}–${zone.high} bpm`;
 }
 
 /** Power zone range in watts; an open end reads "up to" or "and up". */
 export function wattsRange(zone: TrainingZone): string {
-	if (zone.low === null) return `up to ${zone.high} W`;
-	if (zone.high === null) return `${zone.low} W and up`;
+	const m = messages();
+	if (zone.low === null) return m.watts_up_to(String(zone.high));
+	if (zone.high === null) return m.watts_and_up(String(zone.low));
 	return `${zone.low}–${zone.high} W`;
 }
 
 /** Pace zone range per km; `low` is the slowest end and `high` the fastest. */
 export function paceRange(zone: TrainingZone): string {
-	if (zone.low === null) return `slower than ${formatPace(zone.high)}`;
-	if (zone.high === null) return `faster than ${formatPace(zone.low)}`;
+	const m = messages();
+	if (zone.low === null) return m.slower_than(formatPace(zone.high));
+	if (zone.high === null) return m.faster_than(formatPace(zone.low));
 	/** Writes a pace without its unit. */
 	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
 	return `${clock(zone.low)}–${formatPace(zone.high)}`;

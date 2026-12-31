@@ -15,6 +15,10 @@ chooses it.
 		HrEstimate,
 		HrEstimates
 	} from '../application/dto';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		sport,
@@ -69,28 +73,26 @@ chooses it.
 			return;
 		}
 		const date = formatDate(item.effectiveFrom, 'date', 'UTC');
-		successMessage = result.value.saved
-			? `Saved ${label} ${item.hr} bpm · ${date}`
-			: `Kept your ${date} value`;
+		successMessage = result.value.saved ? m.saved_hr(label, item.hr, date) : m.kept_value(date);
 		estimates = null;
 		await saved();
 	}
 </script>
 
 <div class="estimates" role="group" aria-labelledby="hr-estimate-heading">
-	<h3 id="hr-estimate-heading">Estimate threshold heart rate</h3>
+	<h3 id="hr-estimate-heading">{m.estimate_threshold_hr}</h3>
 	{#if estimates === null}
 		<button type="button" class="secondary" disabled={reading || busy} onclick={find}>
-			{reading ? 'Loading…' : 'Estimate'}
+			{reading ? m.loading : m.estimate}
 		</button>
 	{:else}
 		{#if estimates.atFtp}
-			<h4>Heart rate at FTP</h4>
+			<h4>{m.heart_rate_at_ftp}</h4>
 			{#if estimates.atFtp.ok}
 				{@const item = estimates.atFtp.value}
-				<p>{item.hr} bpm · {item.ftp} W · {item.points} stretches · r² {item.r2}</p>
+				<p>{item.hr} bpm · {item.ftp} W · {m.stretches_count(item.points)} · r² {item.r2}</p>
 				<button type="button" disabled={busy} onclick={() => keep(item)}>
-					Save {item.hr} bpm
+					{m.save_hr(item.hr)}
 				</button>
 			{:else}
 				<p role="status">{estimates.atFtp.error}</p>
@@ -98,35 +100,39 @@ chooses it.
 		{/if}
 
 		{#if estimates.atPace}
-			<h4>Heart rate at threshold pace</h4>
+			<h4>{m.heart_rate_at_threshold_pace}</h4>
 			{#if estimates.atPace.ok}
 				{@const item = estimates.atPace.value}
 				<p>
-					{item.hr} bpm · {formatPace(item.paceSeconds)} · {item.points} stretches · r² {item.r2}
+					{item.hr} bpm · {formatPace(item.paceSeconds)} · {m.stretches_count(item.points)} · r² {item.r2}
 				</p>
 				<button type="button" disabled={busy} onclick={() => keep(item)}>
-					Save {item.hr} bpm
+					{m.save_hr(item.hr)}
 				</button>
 			{:else}
 				<p role="status">{estimates.atPace.error}</p>
 			{/if}
 		{/if}
 
-		<h4>Best 20 minutes</h4>
+		<h4>{m.best_20_minutes}</h4>
 		{#if estimates.bestTwenty.ok}
 			{@const item = estimates.bestTwenty.value}
 			<p>
-				{item.hr} bpm · 95% of {item.bestHr} bpm · {formatDate(item.effectiveFrom, 'date', 'UTC')}
+				{item.hr} bpm · {m.pct_of_best_hr(item.bestHr)} · {formatDate(
+					item.effectiveFrom,
+					'date',
+					'UTC'
+				)}
 			</p>
 			<button type="button" disabled={busy} onclick={() => keep(item)}>
-				Save {item.hr} bpm
+				{m.save_hr(item.hr)}
 			</button>
 		{:else}
 			<p role="status">{estimates.bestTwenty.error}</p>
 		{/if}
 		<div class="row-actions">
 			<button type="button" class="secondary" disabled={busy} onclick={() => (estimates = null)}>
-				Discard
+				{m.discard}
 			</button>
 		</div>
 	{/if}

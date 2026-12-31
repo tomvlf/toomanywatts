@@ -6,6 +6,7 @@
 	import { landOf } from '../posters/land';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
+	import { messages } from '../messages';
 
 	/**
 	 * The small "Your season" hill: scheduled minutes per week as a ridge,
@@ -36,6 +37,8 @@
 		who?: 'man' | 'woman';
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The picture on the page. */
 	let host: HTMLDivElement;
 	/** Its width, in pixels. */
@@ -94,7 +97,7 @@
 <div class="hill" bind:this={host} bind:clientWidth={w} bind:clientHeight={h}>
 	{#if ready}
 		<Drawing art={drawing} box={[0, 0, w, h]} class="layer" />
-		<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Your season as a climb">
+		<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={m.season_climb_aria}>
 			{#each phases as phase (phase.from)}
 				{#if phase.edge > 0 && phase.share * (w - pad * 2) > phase.name.length * 8 + 8}
 					<text x={place.x(phase.middle)} y={place.low - 11} text-anchor="middle">

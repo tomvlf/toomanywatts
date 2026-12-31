@@ -10,6 +10,7 @@ of separate elements.
 	import { extent } from '$lib/shared-kernel/arrays';
 	import ChartTable from './ChartTable.svelte';
 	import type { ChartColumns } from './chart-table';
+	import { messages } from './messages';
 
 	/** Column zero is elapsed seconds or Unix seconds; remaining columns are bounded series. */
 	let {
@@ -18,6 +19,8 @@ of separate elements.
 		time = false,
 		table
 	}: { data: ChartColumns; labels: readonly string[]; time?: boolean; table?: string } = $props();
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 	/** The surface that is drawn on. */
 	let canvas: HTMLCanvasElement;
 	/** The height in pixels. */
@@ -133,7 +136,7 @@ of separate elements.
 	});
 </script>
 
-<canvas bind:this={canvas} class="chart" aria-label={table ?? 'Performance chart'}></canvas>
+<canvas bind:this={canvas} class="chart" aria-label={table ?? m.performance_chart_label}></canvas>
 {#if table}<ChartTable {data} {labels} {time} caption={table} />{/if}
 
 <style>

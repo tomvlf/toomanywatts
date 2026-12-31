@@ -5,19 +5,31 @@
 
 import { formatClock } from '$lib/shared-kernel/units';
 import type { StoredClimb } from '../../application/dto';
+import { messages } from '../messages';
 
 /**
  * Grade colour classes after gpx-climb-analyzer's palette. Each scheme sets the colours
  * (`--color-grade-N`); CSS uses `color`, Canvas resolves `token` through `cssColors`.
  */
 export const GRADE_CLASSES = [
-	{ max: 3, token: '--color-grade-1', color: 'var(--color-grade-1)', label: 'Under 3%' },
-	{ max: 6, token: '--color-grade-2', color: 'var(--color-grade-2)', label: '3-6%' },
-	{ max: 9, token: '--color-grade-3', color: 'var(--color-grade-3)', label: '6-9%' },
-	{ max: 12, token: '--color-grade-4', color: 'var(--color-grade-4)', label: '9-12%' },
-	{ max: 16, token: '--color-grade-5', color: 'var(--color-grade-5)', label: '12-16%' },
-	{ max: Infinity, token: '--color-grade-6', color: 'var(--color-grade-6)', label: '16% or more' }
+	{ max: 3, token: '--color-grade-1', color: 'var(--color-grade-1)' },
+	{ max: 6, token: '--color-grade-2', color: 'var(--color-grade-2)' },
+	{ max: 9, token: '--color-grade-3', color: 'var(--color-grade-3)' },
+	{ max: 12, token: '--color-grade-4', color: 'var(--color-grade-4)' },
+	{ max: 16, token: '--color-grade-5', color: 'var(--color-grade-5)' },
+	{ max: Infinity, token: '--color-grade-6', color: 'var(--color-grade-6)' }
 ] as const;
+
+/** The name of a grade class in the active locale. */
+export function gradeClassLabel(index: number): string {
+	const m = messages();
+	const band = GRADE_CLASSES[index];
+	if (!band) return '';
+	if (index === 0) return m.grade_under(band.max);
+	const low = GRADE_CLASSES[index - 1]!.max;
+	if (index === GRADE_CLASSES.length - 1) return m.grade_or_more(low);
+	return `${low}-${band.max}%`;
+}
 
 /** Colour of a grade in percent: the first class whose maximum the grade stays below. */
 export const gradeColor = (grade: number) =>

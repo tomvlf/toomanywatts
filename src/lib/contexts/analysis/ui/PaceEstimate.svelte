@@ -14,6 +14,10 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 		PaceEstimate,
 		PaceEstimates
 	} from '../application/dto';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		sport,
@@ -77,35 +81,35 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 		}
 		const date = formatDate(item.effectiveFrom, 'date', 'UTC');
 		successMessage = result.value.saved
-			? `Saved ${label} ${formatPace(item.paceSeconds)} · ${date}`
-			: `Kept your ${date} value`;
+			? m.saved_pace(label, formatPace(item.paceSeconds), date)
+			: m.kept_value(date);
 		estimates = null;
 		await saved();
 	}
 </script>
 
 <div class="estimates" role="group" aria-labelledby="pace-estimate-heading">
-	<h3 id="pace-estimate-heading">Estimate pace</h3>
+	<h3 id="pace-estimate-heading">{m.estimate_pace}</h3>
 	{#if estimates === null}
 		<button type="button" class="secondary" disabled={reading || busy} onclick={find}>
-			{reading ? 'Loading…' : 'Estimate'}
+			{reading ? m.loading : m.estimate}
 		</button>
 	{:else}
-		<h4>Critical speed</h4>
+		<h4>{m.critical_speed}</h4>
 		{#if estimates.criticalSpeed.ok}
 			{@const item = estimates.criticalSpeed.value}
 			<p>{formatPace(item.paceSeconds)} · D′ {item.dPrimeMetres} m</p>
 			<button type="button" disabled={busy} onclick={() => keep(item)}>
-				Save {formatPace(item.paceSeconds)}
+				{m.save_pace(formatPace(item.paceSeconds))}
 			</button>
 		{:else}
 			<p role="status">{estimates.criticalSpeed.error}</p>
 		{/if}
 
-		<h4>30-minute test</h4>
+		<h4>{m.test_30min}</h4>
 		{#if estimates.tests.length}
 			<label class="field">
-				<span>Test run</span>
+				<span>{m.test_run}</span>
 				<select bind:value={chosenTest} disabled={busy}>
 					{#each estimates.tests as test, index (test.basis[0].recordingId)}
 						<option value={index}>
@@ -115,14 +119,14 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 				</select>
 			</label>
 			<button type="button" disabled={busy} onclick={() => keep(estimates!.tests[chosenTest])}>
-				Save
+				{m.save}
 			</button>
 		{:else}
-			<p role="status">No 30-min run in 90 days.</p>
+			<p role="status">{m.no_30min_run}</p>
 		{/if}
 		<div class="row-actions">
 			<button type="button" class="secondary" disabled={busy} onclick={() => (estimates = null)}>
-				Discard
+				{m.discard}
 			</button>
 		</div>
 	{/if}

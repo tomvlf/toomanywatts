@@ -10,6 +10,10 @@
 	import { ATHLETE, type AthleteLabel } from '$lib/ui/art/athlete.js';
 	import type { Body as Figure } from './body';
 	import { figureBox, placeLabels, type LabelField, type LabelSize } from './body-layout';
+	import { messages } from '../messages';
+
+	/** The scene's words. */
+	const m = messages();
 
 	let {
 		who,
@@ -136,7 +140,7 @@
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h} bind:this={host}>
 	{#if art}
 		<Drawing {art} box={[0, 0, w, h]} class="fill" />
-		<section aria-label="Training thresholds">
+		<section aria-label={m.training_thresholds}>
 			{#each placed as label (label.field)}
 				{@const text = labels[label.field]!}
 				<div

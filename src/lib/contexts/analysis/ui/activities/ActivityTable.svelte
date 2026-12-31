@@ -20,6 +20,10 @@
 		type ColumnKey,
 		type ListPlace
 	} from './activity-list';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * Sortable activity table: the title links to the detail page, missing values show `--`
@@ -123,7 +127,7 @@
 							{#if column.key === 'date'}
 								<td class="date">
 									{#if item.recordedAt === null}
-										Undated
+										{m.undated}
 									{:else}
 										<time
 											datetime={new Date(item.recordedAt).toISOString()}
@@ -140,7 +144,7 @@
 											<SportIcon sport={item.sport} kind={item.kind} label={item.kindLabel} />
 										</span>
 										<a href={resolve('/activity/[id]', { id: item.id })}>{activityTitle(item)}</a>
-										{#if item.simulated}<span class="tag">Simulated</span>{/if}
+										{#if item.simulated}<span class="tag">{m.simulated}</span>{/if}
 									</div>
 								</td>
 							{:else}
@@ -161,14 +165,14 @@
 					<tr>
 						{#each visible as column, index (column.key)}
 							{#if index === 0}
-								<th scope="row">Total</th>
+								<th scope="row">{m.total}</th>
 							{:else if column.total}
 								{@const total = totals[column.key]}
 								{@const cell = formatCell(column.key, total?.sum ?? null, true)}
 								<td class="num">
 									{cell.value}{#if cell.unit}<small> {cell.unit}</small>{/if}
 									{#if total && total.counted > 0 && total.counted < items.length}
-										<small class="partial">{total.counted} of {items.length}</small>
+										<small class="partial">{m.counted_of(total.counted, items.length)}</small>
 									{/if}
 								</td>
 							{:else}
@@ -186,11 +190,11 @@
 			class="more"
 			onclick={() => (place = { ...place, filters, shown: shown + PAGE_ROWS })}
 		>
-			Show more ({rows.length - shown} left)
+			{m.show_more_left(rows.length - shown)}
 		</button>
 	{/if}
 {:else}
-	<p>No activities in this period.</p>
+	<p>{m.no_activities_period}</p>
 {/if}
 
 <style>

@@ -3,12 +3,16 @@
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ThresholdChange, ThresholdImport } from '../application/dto';
+	import { messages } from './messages';
 
 	/** Copy cycling FTP and body weight from Intervals.icu into the dated thresholds, on request. */
 	let {
 		importThresholds,
 		online
 	}: { importThresholds: () => Promise<Result<ThresholdImport>>; online: boolean } = $props();
+
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 
 	/** True while fetching. */
 	let busy = $state(false);
@@ -19,10 +23,10 @@
 	/** What happened to one value, in words. */
 	const line = (label: string, unit: string, change: ThresholdChange) =>
 		change.kind === 'saved'
-			? `${label} ${change.value} ${unit} saved from ${formatDate(change.day)}.`
+			? m.threshold_saved(label, change.value, unit, formatDate(change.day))
 			: change.kind === 'unchanged'
-				? `${label} ${change.value} ${unit} is already in your thresholds.`
-				: `Intervals.icu has no ${label.toLowerCase()}.`;
+				? m.threshold_unchanged(label, change.value, unit)
+				: m.threshold_missing(label);
 
 	/** Fetch both values. */
 	async function run() {
@@ -37,13 +41,13 @@
 </script>
 
 <section class="thresholds" aria-labelledby="intervals-thresholds-heading">
-	<h3 id="intervals-thresholds-heading">FTP and weight</h3>
+	<h3 id="intervals-thresholds-heading">{m.ftp_and_weight}</h3>
 	<button type="button" onclick={run} disabled={busy || !online}>
-		{busy ? 'Loading…' : 'Update'}
+		{busy ? m.loading : m.update}
 	</button>
-	{#if !online}<p>Offline</p>{/if}
+	{#if !online}<p>{m.offline}</p>{/if}
 	<p role="status">
-		{#if outcome}{line('FTP', 'W', outcome.ftp)} {line('Weight', 'kg', outcome.weight)}{/if}
+		{#if outcome}{line(m.label_ftp, 'W', outcome.ftp)} {line(m.label_weight, 'kg', outcome.weight)}{/if}
 	</p>
 	<p role="alert">{error}</p>
 </section>

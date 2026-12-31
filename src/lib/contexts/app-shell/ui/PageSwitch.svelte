@@ -3,29 +3,32 @@
 	import { resolve } from '$app/paths';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import NavIcon from './NavIcon.svelte';
+	import { messages } from './messages';
 	import { PAGES, switchFor } from './nav';
 
 	/**
 	 * Above the page while the tab bar or the rail shows: the pages of this tab as a switch, and
 	 * round buttons for what stands beside them. Settings and Privacy are one step deeper and get
 	 * a way back. The sidebar of a wide screen links every page, so there this is gone.
+	 * Read once at init: the layout re-mounts the pages when the language changes.
 	 */
 	let { pathname }: { pathname: string } = $props();
+	const m = messages();
 	/** The pages that belong together with the one on screen. */
 	const group = $derived(switchFor(pathname));
 </script>
 
 {#if pathname === '/settings'}
-	<nav class="page-switch" aria-label="Settings pages">
+	<nav class="page-switch" aria-label={m.page_switch_label(m.pages.settings)}>
 		<BackButton href={resolve('/athlete')} />
-		<a class="word" href={resolve('/privacy')}>Privacy</a>
+		<a class="word" href={resolve('/privacy')}>{m.pages.privacy}</a>
 	</nav>
 {:else if pathname === '/privacy'}
-	<nav class="page-switch" aria-label="Settings pages">
+	<nav class="page-switch" aria-label={m.page_switch_label(m.pages.settings)}>
 		<BackButton href={resolve('/settings')} />
 	</nav>
 {:else if group}
-	<nav class="page-switch" aria-label="{PAGES[group.pages[0]!].label} pages">
+	<nav class="page-switch" aria-label={m.page_switch_label(m.pages[group.pages[0]!])}>
 		{#if group.pages.length > 1}
 			<ul>
 				{#each group.pages as id (id)}
@@ -34,7 +37,7 @@
 							href={resolve(PAGES[id].href)}
 							aria-current={PAGES[id].href === pathname ? 'page' : undefined}
 						>
-							{PAGES[id].label}
+							{m.pages[id]}
 						</a>
 					</li>
 				{/each}
@@ -45,7 +48,7 @@
 				class="round"
 				class:first={index === 0}
 				href={resolve(PAGES[id].href)}
-				aria-label={PAGES[id].label}
+				aria-label={m.pages[id]}
 			>
 				<NavIcon name={id} />
 			</a>

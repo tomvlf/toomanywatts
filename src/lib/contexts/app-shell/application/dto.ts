@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The information about maps, colours and credits that pages may use.
+ * @file The information about maps, colours, language and credits that pages may use.
  */
 
 export type { BasemapChoice } from '../domain/basemap';
 import type { BasemapChoice } from '../domain/basemap';
 export type { ColorScheme, ColorSchemeChoice } from '../domain/color-scheme';
 import type { ColorSchemeChoice } from '../domain/color-scheme';
+export type { LanguageChoice } from '../domain/language';
+import type { LanguageChoice } from '../domain/language';
 
 /** Everything a Leaflet map needs to draw and credit one tile layer. */
 export type TileLayerDto = Readonly<{
@@ -31,6 +33,9 @@ export type BasemapDto = Readonly<{ choice: BasemapChoice; tiles: TileLayerDto |
 
 /** The chosen color scheme; "system" follows the device's light or dark preference. */
 export type ColorSchemeDto = Readonly<{ choice: ColorSchemeChoice }>;
+
+/** The chosen language; "system" follows the browser's languages. */
+export type LanguageDto = Readonly<{ choice: LanguageChoice }>;
 
 export type { DataCredit, LibraryCredit, PortedCredit } from '../domain/credits';
 import type { Credits } from '../domain/credits';

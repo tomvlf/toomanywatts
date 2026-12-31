@@ -6,6 +6,7 @@
 import { formatClock, formatSpan } from '$lib/shared-kernel/units';
 import type { Output, Place, SportPast } from '../../application/queries/time-machine';
 import { outputText, placeText, type Row } from './words';
+import { messages } from '../messages';
 
 /** The words on the picture: a line, the big answer, and the lines under it. */
 export type Words = Readonly<{ line: string; big: string; more: readonly string[] }>;
@@ -17,14 +18,15 @@ export type DayLoad = Readonly<{ fitness: number | null; form: number | null }>;
 
 /** Numbers: who is stronger, and how many of the comparable numbers are better. */
 export function numbersWords(rows: readonly Row[], than: string): Words {
-	const line = `Today or ${than}`;
+	const m = messages();
+	const line = m.today_or(than);
 	const comparable = rows.filter((row) => row.both);
 	if (!comparable.length) return { line, big: NONE, more: [] };
 	const won = comparable.filter((row) => row.won === 'now').length;
 	const lost = comparable.filter((row) => row.won === 'then').length;
-	if (won === lost) return { line, big: 'As strong', more: [] };
-	const big = won > lost ? 'Stronger now' : 'Stronger then';
-	return { line, big, more: [`${Math.max(won, lost)} of ${comparable.length} numbers better`] };
+	if (won === lost) return { line, big: m.as_strong, more: [] };
+	const big = won > lost ? m.stronger_now : m.stronger_then;
+	return { line, big, more: [m.numbers_better(Math.max(won, lost), comparable.length)] };
 }
 
 /** Climbs and races: the place, and the gap in whole seconds. */
@@ -34,10 +36,11 @@ export function climbWords(
 	then: number | null,
 	todaysWeight: boolean
 ): Words {
-	const more = [`${placeText(place)}${todaysWeight ? ', with today’s weight' : ''}`];
+	const m = messages();
+	const more = [`${placeText(place)}${todaysWeight ? m.with_todays_weight : ''}`];
 	if (now === null || then === null) return { line: place.name, big: NONE, more };
 	const gap = Math.round(then) - Math.round(now);
-	const big = !gap ? 'As fast' : `${formatClock(Math.abs(gap))} ${gap > 0 ? 'faster' : 'slower'}`;
+	const big = !gap ? m.as_fast : `${formatClock(Math.abs(gap))} ${gap > 0 ? m.faster : m.slower}`;
 	return { line: place.name, big, more };
 }
 
@@ -53,38 +56,40 @@ export function powerWords(
 	then: Output | null,
 	unit: SportPast['unit']
 ): Words {
+	const m = messages();
 	const watts = unit === 'watts';
-	const line = `${watts ? 'Power' : 'Pace'} for ${formatSpan(seconds)}`;
+	const line = watts ? m.power_for(formatSpan(seconds)) : m.pace_for(formatSpan(seconds));
 	if (!now && !then) return { line, big: NONE, more: [] };
-	const values = `${outputText(now?.output ?? null, unit)}, was ${outputText(then?.output ?? null, unit)}`;
+	const values = `${outputText(now?.output ?? null, unit)}${m.was(outputText(then?.output ?? null, unit))}`;
 	const measured = (!now || now.measured) && (!then || then.measured);
-	const more = [measured ? values : `${values}, estimate`];
+	const more = [measured ? values : `${values}${m.estimate_suffix}`];
 	if (!now || !then) return { line, big: NONE, more };
 	if (watts) {
 		const gap = Math.round(now.output) - Math.round(then.output);
-		return { line, big: gap ? `${gap > 0 ? '+' : '−'}${Math.abs(gap)} W` : 'As strong', more };
+		return { line, big: gap ? `${gap > 0 ? '+' : '−'}${Math.abs(gap)} W` : m.as_strong, more };
 	}
 	// A pace is better when it takes less time.
 	const gap = Math.round(1000 / then.output) - Math.round(1000 / now.output);
 	const size = Math.abs(gap) < 60 ? `${Math.abs(gap)} s` : formatClock(Math.abs(gap));
-	return { line, big: gap ? `${size}/km ${gap > 0 ? 'faster' : 'slower'}` : 'As fast', more };
+	return { line, big: gap ? `${size}/km ${gap > 0 ? m.faster : m.slower}` : m.as_fast, more };
 }
 
 /** Bottles: who is fitter, by the rounded fitness of the two days. */
 export function bottleWords(now: DayLoad | null, then: DayLoad | null, than: string): Words {
-	const line = `Today or ${than}`;
+	const m = messages();
+	const line = m.today_or(than);
 	/** A whole number with a real minus sign, or dashes when it is unknown. */
 	const round = (value: number | null) =>
 		value === null ? NONE : String(Math.round(value)).replace('-', '−');
 	if (now?.fitness == null || then?.fitness == null) return { line, big: NONE, more: [] };
 	const by = Math.round(now.fitness) - Math.round(then.fitness);
-	const big = !by ? 'As fit' : by > 0 ? 'Fitter now' : 'Fitter then';
+	const big = !by ? m.as_fit : by > 0 ? m.fitter_now : m.fitter_then;
 	return {
 		line,
 		big,
 		more: [
-			`Fitness ${round(now.fitness)}, was ${round(then.fitness)}`,
-			`Form ${round(now.form)}, was ${round(then.form)}`
+			m.fitness_was(round(now.fitness), round(then.fitness)),
+			m.form_was(round(now.form), round(then.form))
 		]
 	};
 }

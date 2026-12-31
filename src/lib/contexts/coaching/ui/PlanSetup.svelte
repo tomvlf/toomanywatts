@@ -5,7 +5,6 @@
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
-		sportLabel,
 		type GeneratePlanInput,
 		type GoalPlanFormInput,
 		type GoalPlanPreview,
@@ -33,7 +32,8 @@
 	import PosterTile from './posters/PosterTile.svelte';
 	import { posterFor, posterGoals, tone, type PosterGoal } from './posters/poster';
 	import { paint } from '$lib/ui/poster/shapes';
-	import { WEEK } from './weekdays';
+	import { WEEK, weekDays } from './weekdays';
+	import { messages } from './messages';
 
 	/**
 	 * Plan setup as a poster you climb: pick a goal, pick its day, pick your days. The tapped
@@ -85,6 +85,8 @@
 		who?: 'man' | 'woman';
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The three questions. */
 	type Step = 'goal' | 'date' | 'days';
 	/** How far the sheet lies over the picture, in pixels. */
@@ -173,7 +175,7 @@
 		)
 	);
 	/** The chosen days in the order of the week. */
-	const chosenDays = $derived(WEEK.filter((day) => days.includes(day.weekday)));
+	const chosenDays = $derived(weekDays().filter((day) => days.includes(day.weekday)));
 	/** The day the saved plan marked as the one that can be the longest, when it has one. */
 	const savedLongest = untrack(() =>
 		saved
@@ -225,16 +227,18 @@
 
 	/** What is still missing or wrong in the answers, in the words the athlete sees. */
 	const missing = $derived.by(() => {
-		if (ownRoad && !road) return 'Pick a route.';
-		if (!date) return 'Pick a date.';
-		if (date <= start) return 'The goal date must be after the start date.';
-		if (!days.length) return 'Pick a training day.';
+		if (ownRoad && !road) return m.pick_route;
+		if (!date) return m.pick_date;
+		if (date <= start) return m.date_after_start;
+		if (!days.length) return m.pick_training_day;
 		if (template) return '';
 		const off = availability.find(
 			(day) => !Number.isInteger(day.minutes) || day.minutes < 1 || day.minutes > 1440
 		);
 		if (off)
-			return `${WEEK.find((day) => day.weekday === off.weekday)!.label}: enter 1 to 1440 whole minutes.`;
+			return m.minutes_range(
+				weekDays().find((day) => day.weekday === off.weekday)?.label ?? ''
+			);
 		const capacity = EstimateCapacity({
 			effort: null,
 			ramp: null,
@@ -366,22 +370,21 @@
 		Math.max(season?.peak?.minutes ?? 0, season?.required?.weeklyMinutes ?? FITNESS_SCALE)
 	);
 	/** What a session is called: "ride", "run" or "session". */
-	const session = $derived(template ? sportLabel(template.sport).toLowerCase() : 'session');
+	const session = $derived(template ? m.noun(template.sport) : m.noun('session'));
 	/** "6 h 58", or "6 h 58 of 9 h" when the goal asks for more than the plan reaches. */
 	const reach = (value: number, wanted: number | null | undefined) =>
-		wanted != null && value < wanted ? `${hours(value)} of ${hours(wanted)}` : hours(value);
+		wanted != null && value < wanted ? m.of_hours(hours(value), hours(wanted)) : hours(value);
 
 	/** What these answers lead to, in one line under the week. */
 	const outcome = $derived.by(() => {
 		if (missing) return missing;
-		if (!season) return 'Planning…';
-		if (!season.peak || season.longestMinutes === null) return 'No workout fits these days.';
+		if (!season) return m.planning;
+		if (!season.peak || season.longestMinutes === null) return m.no_workout_fits;
 		const { peak, longestMinutes, required, emptyDays } = season;
-		const empty = `${emptyDays} ${emptyDays === 1 ? 'day stays' : 'days stay'} empty: no ${session} fits.`;
 		return [
-			`Biggest week ${reach(peak.minutes, required?.weeklyMinutes)}.`,
-			`Longest ${session} ${reach(longestMinutes, required?.longestMinutes)}.`,
-			...(emptyDays ? [empty] : [])
+			m.biggest_week_reach(reach(peak.minutes, required?.weeklyMinutes)),
+			m.longest_session_reach(session, reach(longestMinutes, required?.longestMinutes)),
+			...(emptyDays ? [m.days_stay_empty(emptyDays, session)] : [])
 		].join(' ');
 	});
 
@@ -452,10 +455,10 @@
 	/** The question about them, as the title of the sheet. */
 	const lacksTitle = $derived(
 		lacks.length > 1
-			? 'What do you weigh, and what is your FTP?'
+			? m.ask_weight_ftp
 			: lacks[0] === 'ftp'
-				? 'What is your FTP?'
-				: 'What do you weigh?'
+				? m.ask_ftp
+				: m.ask_weight
 	);
 	/** Save the answers, then estimate the same route again. */
 	async function know(event: SubmitEvent) {
@@ -467,7 +470,7 @@
 				const result = await saveRider(field, Number(answers.get(field)));
 				if (!result.ok) return void (routeError = result.error);
 			} catch (cause) {
-				return void (routeError = `Cannot save this: ${String(cause)}`);
+				return void (routeError = m.cannot_save(String(cause)));
 			}
 		}
 		await pickRoute(waiting);
@@ -489,7 +492,7 @@
 				waiting = id;
 			}
 		} catch (cause) {
-			routeError = `Cannot estimate this route: ${String(cause)}`;
+			routeError = m.cannot_estimate(String(cause));
 		} finally {
 			if (estimating === id) estimating = null;
 		}
@@ -582,7 +585,7 @@
 				: await create(fitnessRequest(planName, Date.now()));
 			if (!result.ok) error = result.error;
 		} catch (cause) {
-			error = `Couldn't finish saving the plan. Refresh the page before trying again. ${String(cause)}`;
+			error = m.save_failed(String(cause));
 		} finally {
 			saving = false;
 		}
@@ -608,7 +611,7 @@
 						<button
 							type="button"
 							class="icon back"
-							aria-label={step === 'days' ? 'Back to the date' : 'Back to the goals'}
+							aria-label={step === 'days' ? m.back_to_date : m.back_to_goals}
 							onclick={back}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
@@ -617,7 +620,7 @@
 							<button
 								type="button"
 								class="said"
-								aria-label={`Change the date, ${shortDate(date)}`}
+								aria-label={m.change_date_aria(shortDate(date))}
 								onclick={() => void show('date')}
 							>
 								{shortDate(date)}
@@ -626,7 +629,7 @@
 						<button
 							type="button"
 							class="icon more"
-							aria-label="Options"
+							aria-label={m.options}
 							aria-haspopup="dialog"
 							onclick={() => options?.open()}
 						>
@@ -642,8 +645,8 @@
 					<p class="name" style:--letters={planName.length}>{planName}</p>
 					{#if ownRoad && road}
 						<p class="road">
-							<span>{formatKm(road.lengthM)} km, {formatNumber(road.climbedM)} m up</span>
-							<span>about {hours(road.estimatedMinutes)}</span>
+							<span>{m.road_facts(formatKm(road.lengthM), formatNumber(road.climbedM))}</span>
+							<span>{m.about_hours(hours(road.estimatedMinutes))}</span>
 						</p>
 					{/if}
 				</div>
@@ -652,7 +655,7 @@
 
 		<div class="sheet">
 			<section data-section="goal" aria-labelledby="setup-goal">
-				<h3 id="setup-goal" tabindex="-1">Where are you headed?</h3>
+				<h3 id="setup-goal" tabindex="-1">{m.where_headed}</h3>
 				<div class="wall">
 					{#each goals as item (item.id)}
 						<PosterTile
@@ -670,18 +673,18 @@
 
 			{#if goal}
 				<section data-section="date" aria-labelledby="setup-date">
-					<h3 id="setup-date" tabindex="-1">{template ? 'When is it?' : 'Until when?'}</h3>
+					<h3 id="setup-date" tabindex="-1">{template ? m.when_is_it : m.until_when}</h3>
 					<MonthPicker
 						value={date || null}
 						min={addDaysToCalendarDay(start, 1)}
 						start={addDaysToCalendarDay(start, SEASON_DAYS)}
-						label="Goal date"
+						label={m.goal_date}
 						pick={pickDate}
 					/>
 				</section>
 
 				<section data-section="days" aria-labelledby="setup-days">
-					<h3 id="setup-days" tabindex="-1">Which days can you train?</h3>
+					<h3 id="setup-days" tabindex="-1">{m.which_days}</h3>
 					<fieldset disabled={saving}>
 						<WeekPicker chosen={days} planned={season?.days ?? []} {toggle} />
 						{#if days.length}
@@ -706,7 +709,7 @@
 							disabled={saving || !!missing}
 							onclick={() => void submit()}
 						>
-							{#if saving}Saving…{:else}{saved ? 'Change plan' : 'Create plan'}{/if}
+							{#if saving}{m.saving}{:else}{saved ? m.change_plan : m.create_plan}{/if}
 						</button>
 					</div>
 				</section>
@@ -727,24 +730,24 @@
 		/>
 	{/if}
 
-	<Sheet title={lacks.length ? lacksTitle : 'Your routes'} bind:open={choosing}>
+	<Sheet title={lacks.length ? lacksTitle : m.your_routes} bind:open={choosing}>
 		{#if routeError}<p role="alert">{routeError}</p>{/if}
-		{#if estimating}<p role="status">Estimating…</p>{/if}
+		{#if estimating}<p role="status">{m.estimating}</p>{/if}
 		{#if lacks.length}
 			<form class="know" onsubmit={know}>
 				{#if lacks.includes('weight')}
 					<label>
-						Weight, kg
+						{m.weight_kg}
 						<input name="weight" type="number" step="0.1" min="30" max="250" required />
 					</label>
 				{/if}
 				{#if lacks.includes('ftp')}
 					<label>
-						FTP, W
+						{m.ftp_w}
 						<input name="ftp" type="number" step="1" min="30" max="2500" required />
 					</label>
 				{/if}
-				<button class="go" disabled={!!estimating}>Next</button>
+				<button class="go" disabled={!!estimating}>{m.next}</button>
 			</form>
 		{:else}
 			{@render routes({

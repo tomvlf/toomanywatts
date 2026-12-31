@@ -17,6 +17,7 @@
 		weekdayShort
 	} from './labels';
 	import SportIcon from './SportIcon.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * One activity as a link. In the month list (`log`) it shows its day and, where the list is
@@ -35,6 +36,7 @@
 		/** Where the row stands; it decides what is shown. */
 		as?: 'log' | 'dated' | 'day';
 	} = $props();
+	const m = messages();
 
 	/** The distance in kilometres; null when unknown. */
 	const km = $derived(item.distanceM === null ? null : item.distanceM / 1000);
@@ -45,7 +47,7 @@
 	/** Under the title: what the value on the right does not say already. */
 	const more = $derived(
 		[
-			...(as === 'dated' ? [day ? dayShort(day) : 'No date'] : []),
+			...(as === 'dated' ? [day ? dayShort(day) : m.no_date] : []),
 			km === null ? item.kindLabel : time
 		].join(', ')
 	);
@@ -67,23 +69,23 @@
 	<span class="title">
 		<b>{activityTitle(item)}</b>
 		<small>
-			{#if item.simulated}<span class="tag">Simulated</span>{/if}
+			{#if item.simulated}<span class="tag">{m.simulated}</span>{/if}
 			<span class="more">{more}</span>
 		</small>
 	</span>
 	<span class="value">{mainValue(km, minutes)}</span>
 	{#if as === 'log'}
-		{@render cell('Distance', formatDistance(km), 'distance')}
-		{@render cell('Time', time, 'time')}
-		{@render cell('Climbing', formatUp(item.elevationGainM), 'climbing')}
-		{@render cell('Speed', formatSpeed(item.sport, item.avgSpeedKmh), 'speed')}
-		{@render cell('Heart rate', item.avgHr === null ? '--' : String(Math.round(item.avgHr)), 'hr')}
+		{@render cell(m.stat_distance, formatDistance(km), 'distance')}
+		{@render cell(m.stat_time, time, 'time')}
+		{@render cell(m.stat_climbing, formatUp(item.elevationGainM), 'climbing')}
+		{@render cell(m.stat_speed, formatSpeed(item.sport, item.avgSpeedKmh), 'speed')}
+		{@render cell(m.stat_heart_rate, item.avgHr === null ? '--' : String(Math.round(item.avgHr)), 'hr')}
 		{@render cell(
-			'Power',
+			m.stat_power,
 			item.avgPower === null ? '--' : `${Math.round(item.avgPower)} W`,
 			'power'
 		)}
-		{@render cell('Load', item.tss === null ? '--' : String(Math.round(item.tss)), 'load')}
+		{@render cell(m.stat_load, item.tss === null ? '--' : String(Math.round(item.tss)), 'load')}
 	{/if}
 </a>
 

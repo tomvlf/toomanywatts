@@ -5,6 +5,7 @@
 	import type { SheetFocus } from './sheet-focus.svelte';
 	import { show, type SheetChannel } from './sheet-format';
 	import type { SheetRow, SheetRows } from './sheet-rows';
+	import { messages } from '../messages';
 
 	/** Climbs, intervals or kilometres. A row selects its part everywhere on the page. */
 	let {
@@ -36,6 +37,7 @@
 	const max = $derived(Math.max(1, ...list.rows.map((row) => row.value ?? 0)));
 	/** A row's bar width as a share of the largest, 0 to 1. */
 	const share = (row: SheetRow) => (row.value === null ? 0 : row.value / max);
+	const m = messages();
 </script>
 
 {#snippet cells(row: SheetRow)}
@@ -66,7 +68,7 @@
 	<div class="row head" aria-hidden="true">
 		<span></span>
 		<span></span>
-		<span>Time</span>
+		<span>{m.stat_time}</span>
 		<span>{channelLabel}</span>
 		{#if list.versus}<span>{list.versus}</span>{/if}
 	</div>
@@ -82,7 +84,7 @@
 			</button>
 			{#if row.kind === 'climb' && focus.picked?.id === row.id}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolves it -->
-				<a class="open" href={climbHref(row.id)}>Open climb</a>
+				<a class="open" href={climbHref(row.id)}>{m.open_climb}</a>
 			{/if}
 		{:else}
 			<div class="row">{@render cells(row)}</div>

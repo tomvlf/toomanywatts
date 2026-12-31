@@ -14,18 +14,13 @@
 		type CalendarWeekView,
 		type ElsewhereItem
 	} from '$lib/contexts/coaching/application/queries/calendar-month';
-	import { kindLabel } from '$lib/contexts/coaching/application/queries/coach-road';
 	import {
 		mondayOf,
 		shiftDay,
 		type PlanCalendarDto
 	} from '$lib/contexts/coaching/application/queries/plan-calendar';
-	import {
-		ruleWords,
-		type MoveDayView
-	} from '$lib/contexts/coaching/application/queries/move-days';
+	import type { MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
 	import type { QuickWorkout } from '$lib/contexts/coaching/application/queries/quick-workouts';
-	import { sportLabel } from '$lib/contexts/coaching/application/dto';
 	import type {
 		AthleteChange,
 		ChangePlanByHandResult,
@@ -35,9 +30,13 @@
 	import type { DragHandlers } from '$lib/contexts/coaching/ui/calendar/drag.svelte';
 	import { weekdayLong } from '$lib/contexts/coaching/ui/calendar/format';
 	import { monthOf } from '$lib/contexts/coaching/ui/month-grid';
+	import { messages } from '$lib/contexts/coaching/ui/messages';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { readPlan, type TodayPlan } from '../today';
 	import { onNewDay } from '../new-day';
+
+	/** The active locale's words; the layout re-mounts this page on a language switch. */
+	const m = messages();
 
 	/**
 	 * The calendar page. /calendar opens this month with today chosen, ?day= that day and its
@@ -187,9 +186,7 @@
 	const coachOffers = $derived(decision?.session != null);
 	/** Why the coach's offer could not be read, in words. */
 	const decisionError = $derived(
-		todayRead != null && !todayRead.ok
-			? `Couldn't read the coach's offer for today. ${todayRead.error}`
-			: null
+		todayRead != null && !todayRead.ok ? m.error_coach_offer(todayRead.error) : null
 	);
 	/** Start only when the offered session is on today's card. */
 	const start = $derived.by(() => {
@@ -256,7 +253,7 @@
 				const probe = await app.planCalendar('2000-01-03', '2000-01-09');
 				if (!mine()) return;
 				if (!probe.ok) {
-					loadError = `Couldn't read your calendar. ${probe.error}`;
+					loadError = m.error_calendar(probe.error);
 					return;
 				}
 				target = monthOf(probe.value.today);
@@ -268,7 +265,7 @@
 			if (!mine()) return;
 			if (!result.ok) {
 				// The last good month stays on screen.
-				loadError = `Couldn't read your calendar. ${result.error}`;
+				loadError = m.error_calendar(result.error);
 				return;
 			}
 			loadError = null;
@@ -280,7 +277,7 @@
 			writeAddress();
 		} catch (cause) {
 			if (!mine()) return;
-			loadError = `Couldn't read your calendar. ${String(cause)}`;
+			loadError = m.error_calendar(String(cause));
 		}
 	}
 
@@ -391,29 +388,34 @@
 				}
 			});
 		} catch (cause) {
-			launchError = `Couldn't open the recorder. Try again. ${String(cause)}`;
+			launchError = m.error_recorder(String(cause));
 		}
 	}
 
 	/* ---------- Changing the plan ---------- */
 
-	const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
-	/** A session's name as the card showed it, read before the change redraws. */
-	const itemName = (sessionId: string): string =>
-		weeks
+	/** A session's name as the card showed it, in the active locale. */
+	const nameOf = (item: CalendarItem): string =>
+		item.session ? m.kind_sport(item.session.kind, item.session.sport) : item.name;
+	/** A session's name as the card showed it, read before the change redraws, in lower case. */
+	const itemName = (sessionId: string): string => {
+		const item = weeks
 			.flatMap((week) => week.days)
 			.flatMap((day) => day.items)
-			.find((item) => item.session?.id === sessionId)?.name ?? 'Workout';
+			.find((item) => item.session?.id === sessionId);
+		if (!item) return m.workout;
+		return item.session ? m.kind_sport_low(item.session.kind, item.session.sport) : item.name;
+	};
 
 	/** The message of a move: the swap, or the new day with the rule it goes past. */
 	const moveWords =
 		(day: string) =>
 		(result: ChangePlanByHandResult): { text: string; undo: boolean } => {
 			const swapped = result.swappedWith ? itemName(result.swappedWith.id) : null;
-			if (swapped) return { text: `Swapped with ${lowerFirst(swapped)}`, undo: true };
-			const warning = result.overridden[0] ? ruleWords(result.overridden[0].id) : null;
+			if (swapped) return { text: m.swapped_with(swapped), undo: true };
+			const warning = result.overridden[0] ? m.rule_words(result.overridden[0].id) : null;
 			return {
-				text: `Moved to ${weekdayLong(day)}${warning ? `. ${warning}` : ''}`,
+				text: m.moved_to(weekdayLong(day), warning),
 				undo: true
 			};
 		};
@@ -454,7 +456,7 @@
 			await tick();
 			await reloadSmooth();
 		} catch (cause) {
-			changeError = `Couldn't save the change. ${String(cause)}`;
+			changeError = m.error_save_change(String(cause));
 		} finally {
 			saving = false;
 			applying = false;
@@ -496,7 +498,7 @@
 	async function onmove(item: CalendarItem) {
 		if (!item.session || planId == null || saving) return;
 		moveSessionId = item.session.id;
-		moveTitle = `Move ${item.name.toLowerCase()}`;
+		moveTitle = m.move_title(m.kind_sport_low(item.session.kind, item.session.sport));
 		moveDaysView = null;
 		moveOpen = true;
 		try {
@@ -510,7 +512,7 @@
 			}
 			moveDaysView = days.value;
 		} catch (cause) {
-			changeError = `Couldn't read the days. ${String(cause)}`;
+			changeError = m.error_read_days(String(cause));
 			moveOpen = false;
 		}
 	}
@@ -526,9 +528,9 @@
 	/** Skips a workout. */
 	async function onskip(item: CalendarItem) {
 		if (!item.session) return;
-		const name = item.name;
+		const name = nameOf(item);
 		await apply({ kind: 'skip', sessionId: item.session.id }, () => ({
-			text: `${name} skipped`,
+			text: m.name_skipped(name),
 			undo: true
 		}));
 	}
@@ -536,9 +538,9 @@
 	/** Brings a skipped workout back. */
 	async function onrestore(item: CalendarItem) {
 		if (!item.session) return;
-		const name = item.name;
+		const name = nameOf(item);
 		await apply({ kind: 'restore', sessionId: item.session.id }, () => ({
-			text: `${name} is back`,
+			text: m.name_back(name),
 			undo: true
 		}));
 	}
@@ -546,9 +548,9 @@
 	/** Takes a workout out of the plan. */
 	async function onremove(item: CalendarItem) {
 		if (!item.session) return;
-		const name = item.name;
+		const name = nameOf(item);
 		await apply({ kind: 'remove', sessionId: item.session.id }, () => ({
-			text: `${name} removed`,
+			text: m.name_removed(name),
 			undo: true
 		}));
 	}
@@ -570,7 +572,7 @@
 			}
 			addRows = rows.value;
 		} catch (cause) {
-			changeError = `Couldn't read the workouts. ${String(cause)}`;
+			changeError = m.error_read_workouts(String(cause));
 			addOpen = false;
 		}
 	}
@@ -579,10 +581,10 @@
 	async function onaddpick(row: QuickWorkout) {
 		const day = addDay;
 		addOpen = false;
-		const name = kindLabel(row.intensity, row.sport, sportLabel);
+		const name = m.kind_sport(row.intensity, row.sport);
 		await apply(
 			{ kind: 'add', workoutId: row.workout.id, date: day },
-			() => ({ text: `${name} added`, undo: true }),
+			() => ({ text: m.name_added(name), undo: true }),
 			day
 		);
 	}
@@ -604,7 +606,7 @@
 			await load();
 			await readToday();
 		} catch (cause) {
-			changeError = `Couldn't unlink the session. ${String(cause)}`;
+			changeError = m.error_unlink(String(cause));
 		} finally {
 			saving = false;
 			applying = false;
@@ -623,7 +625,7 @@
 		if (!undo) return;
 		await apply(
 			undo,
-			() => ({ text: 'Undone', undo: false }),
+			() => ({ text: m.undone, undo: false }),
 			undo.kind === 'move' ? undo.to : undefined
 		);
 	}

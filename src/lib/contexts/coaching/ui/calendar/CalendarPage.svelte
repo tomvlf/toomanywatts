@@ -6,7 +6,6 @@
 		CalendarItem,
 		CalendarWeekView
 	} from '$lib/contexts/coaching/application/queries/calendar-month';
-	import { weekLineName } from '$lib/contexts/coaching/application/queries/calendar-month';
 	import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
 	import { daysUntil } from '$lib/contexts/coaching/application/queries/coach-summary';
 	import type { MoveDayView } from '$lib/contexts/coaching/application/queries/move-days';
@@ -16,9 +15,10 @@
 	import AddSheet from './AddSheet.svelte';
 	import DayCard from './DayCard.svelte';
 	import type { DragHandlers } from './drag.svelte';
-	import { monthName } from './format';
+	import { monthName, weekLineName } from './format';
 	import MonthBars from './MonthBars.svelte';
 	import MoveSheet from './MoveSheet.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * The calendar page: the shown month as bars, the chosen day's card beside or under it.
@@ -166,10 +166,12 @@
 		onexpire: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** True once there is something to show. */
 	const ready = $derived(month != null && today != null && chosen != null);
 	/** The name of the month. */
-	const title = $derived(month != null && today != null ? monthName(month, today) : 'Calendar');
+	const title = $derived(month != null && today != null ? monthName(month, today) : m.calendar);
 	/** The chosen day with everything in it. */
 	const chosenDay = $derived(
 		weeks.flatMap((week) => week.days).find((day) => day.date === chosen) ?? null
@@ -212,15 +214,15 @@
 
 <div class="cal">
 	{#if !ready}
-		<h1 class="visually-hidden">Calendar</h1>
-		{#if !loadError}<p class="visually-hidden" role="status">Loading…</p>{/if}
+		<h1 class="visually-hidden">{m.calendar}</h1>
+		{#if !loadError}<p class="visually-hidden" role="status">{m.loading}</p>{/if}
 	{:else if empty}
 		<section class="empty">
-			<h1>Nothing here yet</h1>
-			<a class="go" href={resolve('/coach')}>Make a plan</a>
-			<a class="go quiet" href={resolve('/settings#import')}>Import rides</a>
+			<h1>{m.nothing_here}</h1>
+			<a class="go" href={resolve('/coach')}>{m.make_plan}</a>
+			<a class="go quiet" href={resolve('/settings#import')}>{m.import_rides}</a>
 			{#if !connected}
-				<a class="go quiet" href={resolve('/settings#intervals')}>Connect Intervals.icu</a>
+				<a class="go quiet" href={resolve('/settings#intervals')}>{m.connect_intervals}</a>
 			{/if}
 		</section>
 	{:else}
@@ -228,11 +230,11 @@
 			<section class="month">
 				<header>
 					<h1 aria-live="polite">{title}</h1>
-					<nav class="steps" aria-label="Month">
+					<nav class="steps" aria-label={m.month}>
 						<button
 							type="button"
 							class="round"
-							aria-label="Previous month"
+							aria-label={m.previous_month}
 							onclick={() => onmonth(shift(-1))}
 						>
 							<svg
@@ -249,11 +251,11 @@
 								<path d="M14.500 5.500 8 12l6.500 6.500" />
 							</svg>
 						</button>
-						<button type="button" class="now" onclick={ontoday}>Today</button>
+						<button type="button" class="now" onclick={ontoday}>{m.today}</button>
 						<button
 							type="button"
 							class="round"
-							aria-label="Next month"
+							aria-label={m.next_month}
 							onclick={() => onmonth(shift(1))}
 						>
 							<svg
@@ -291,7 +293,7 @@
 							>
 								<path d="M6 21V4M6 4.500h12l-3 4 3 4H6" />
 							</svg>
-							{daysLeft === 0 ? 'Today' : `${daysLeft} days`}
+							{daysLeft === 0 ? m.today : m.days_count(daysLeft)}
 						</button>
 					{/if}
 				</p>
@@ -339,7 +341,7 @@
 	{#if loadError}
 		<p class="alert" role="alert">
 			{loadError}
-			<button type="button" onclick={onretry}>Try again</button>
+			<button type="button" onclick={onretry}>{m.try_again}</button>
 		</p>
 	{/if}
 	{#if notice}
@@ -359,7 +361,7 @@
 		>
 			<span>{message.text}</span>
 			{#if message.undo}
-				<button type="button" onclick={onundo}>Undo</button>
+				<button type="button" onclick={onundo}>{m.undo}</button>
 			{/if}
 		</div>
 	{/if}

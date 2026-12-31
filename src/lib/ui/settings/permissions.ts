@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * @file Finds out whether the browser allows Bluetooth and location, without asking the user anything.
+ * The words come from the shared UI messages catalog, read inside each function body.
  */
+
+import { messages } from '$lib/ui/messages';
 
 /** What Settings can say about a browser permission without ever opening its prompt. */
 export type PermissionState = 'granted' | 'denied' | 'ask' | 'off' | 'unsupported' | 'unknown';
@@ -33,47 +36,46 @@ export interface PermissionProbe {
 	};
 }
 
-/** The browsers in which Bluetooth works. */
-const BROWSERS = 'Chrome, Edge, Opera, Brave or Samsung Internet on Android or desktop';
-
 /**
  * Web Bluetooth has no site-wide grant: the browser shows its device chooser on every
  * Connect. So the honest states are unsupported, no adapter, or asked each time.
  */
 async function bluetooth(probe: PermissionProbe): Promise<PermissionRow> {
-	const row = { id: 'bluetooth', label: 'Bluetooth' } as const;
+	const m = messages();
+	const row = { id: 'bluetooth', label: m.permission_bluetooth } as const;
 	if (!probe.bluetooth)
 		return {
 			...row,
 			state: 'unsupported',
-			value: 'Not available in this browser',
-			detail: `Use ${BROWSERS}. The simulator works here.`
+			value: m.perm_not_available,
+			detail: m.perm_bluetooth_hint(m.perm_browsers)
 		};
 	const available = await probe.bluetooth.getAvailability?.().catch(() => true);
 	if (available === false)
 		return {
 			...row,
 			state: 'off',
-			value: 'No Bluetooth adapter found',
-			detail: 'Turn Bluetooth on. The simulator still works.'
+			value: m.perm_no_adapter,
+			detail: m.perm_turn_on_hint
 		};
 	return {
 		...row,
 		state: 'ask',
-		value: 'Asked each time you connect',
+		value: m.perm_asked_each_time,
 		detail: ''
 	};
 }
 
 /** Location has a site-wide state the Permissions API reports without asking the user. */
 async function location(probe: PermissionProbe): Promise<PermissionRow> {
-	const row = { id: 'location', label: 'Location' } as const;
+	const m = messages();
+	const row = { id: 'location', label: m.permission_location } as const;
 	if (!probe.geolocation)
 		return {
 			...row,
 			state: 'unsupported',
-			value: 'Not available in this browser',
-			detail: 'Indoor rides still work.'
+			value: m.perm_not_available,
+			detail: m.perm_indoor_works
 		};
 	const state = await probe.permissions
 		?.query({ name: 'geolocation' })
@@ -83,27 +85,27 @@ async function location(probe: PermissionProbe): Promise<PermissionRow> {
 		return {
 			...row,
 			state: 'granted',
-			value: 'Allowed',
+			value: m.perm_allowed,
 			detail: ''
 		};
 	if (state === 'denied')
 		return {
 			...row,
 			state: 'denied',
-			value: 'Blocked for this site',
-			detail: 'Allow it in site settings. Indoor rides still work.'
+			value: m.perm_blocked,
+			detail: m.perm_blocked_hint
 		};
 	if (state === 'prompt')
 		return {
 			...row,
 			state: 'ask',
-			value: 'Not asked yet',
+			value: m.perm_not_asked,
 			detail: ''
 		};
 	return {
 		...row,
 		state: 'unknown',
-		value: 'Not reported by this browser',
+		value: m.perm_not_reported,
 		detail: ''
 	};
 }

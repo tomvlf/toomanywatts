@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { asset } from '$app/paths';
 	import type { CreditsDto, DataCredit } from '../application/dto';
+	import { messages } from './messages';
 
 	/**
 	 * Licenses & credits: the app's own license, the data and code it builds on, and a link to
@@ -9,6 +10,8 @@
 	 * External links open in a new tab, so Settings stays where it was.
 	 */
 	let { credits }: { credits: CreditsDto } = $props();
+	/** The active language's words; the layout re-mounts the panel on a switch. */
+	const m = messages();
 </script>
 
 {#snippet credit(entry: DataCredit)}
@@ -30,29 +33,29 @@
 			Apache 2.0
 		</a>
 		·
-		<a href={credits.app.url} target="_blank" rel="external noopener noreferrer">Source</a>
+		<a href={credits.app.url} target="_blank" rel="external noopener noreferrer">{m.credits_source}</a>
 		·
-		<a href={asset('licenses.txt')} target="_blank" rel="noopener">Licenses</a>
+		<a href={asset('licenses.txt')} target="_blank" rel="noopener">{m.licenses}</a>
 	</p>
 
 	<section aria-labelledby="credits-data-heading">
-		<h3 id="credits-data-heading">Map and workout data</h3>
+		<h3 id="credits-data-heading">{m.credits_data}</h3>
 		<ul>
 			{#each credits.data as entry (entry.name)}{@render credit(entry)}{/each}
 		</ul>
 	</section>
 
 	<section aria-labelledby="credits-ported-heading">
-		<h3 id="credits-ported-heading">Adapted code</h3>
+		<h3 id="credits-ported-heading">{m.credits_ported}</h3>
 		<ul>
 			{#each credits.ported as entry (entry.name)}{@render credit(entry)}{/each}
 		</ul>
 	</section>
 
 	<section aria-labelledby="credits-libraries-heading">
-		<h3 id="credits-libraries-heading">Libraries</h3>
+		<h3 id="credits-libraries-heading">{m.credits_libraries}</h3>
 		<details>
-			<summary>{credits.libraries.length} packages</summary>
+			<summary>{m.credits_packages(credits.libraries.length)}</summary>
 			<ul class="libraries">
 				{#each credits.libraries as library (library.name)}
 					<li>

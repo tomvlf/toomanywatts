@@ -10,6 +10,10 @@
 		type Measured,
 		type YearSummary
 	} from './month-summary';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * A year as month rows, newest first: distance, moving time, climbing, load and the
@@ -34,8 +38,6 @@
 	/** Opens or closes a month. */
 	const toggle = (first: string) =>
 		(open = open.includes(first) ? open.filter((entry) => entry !== first) : [...open, first]);
-	/** A number of activities in words. */
-	const plural = (n: number) => `${formatNumber(n)} ${n === 1 ? 'activity' : 'activities'}`;
 	/** The training load; "--" when unknown. */
 	const loadText = (tss: number | null) => (tss === null ? '--' : formatNumber(tss));
 </script>
@@ -45,26 +47,26 @@
 		{text}{#if measured.sum !== null && unit}<small>{unit}</small>{/if}
 	</span>
 	{#if measured.missing && measured.sum !== null}
-		<span class="missing">{measured.missing} not measured</span>
+		<span class="missing">{m.not_measured_count(measured.missing)}</span>
 	{/if}
 {/snippet}
 
 {#if !summary.totals.activities}
-	<p>No activities in {summary.year}.</p>
+	<p>{m.no_activities_in_year(summary.year)}</p>
 {:else}
-	<dl class="stats" aria-label="Totals of {summary.year}">
+	<dl class="stats" aria-label={m.totals_of_year(String(summary.year))}>
 		<div>
-			<dt>Activities</dt>
+			<dt>{m.activities}</dt>
 			<dd>{formatNumber(summary.totals.activities)}</dd>
 		</div>
 		<div>
-			<dt>Distance</dt>
+			<dt>{m.stat_distance}</dt>
 			<dd>
 				{@render value(summary.totals.distanceM, formatKm(summary.totals.distanceM.sum), 'km')}
 			</dd>
 		</div>
 		<div>
-			<dt>Moving time</dt>
+			<dt>{m.stat_moving_time}</dt>
 			<dd>
 				{@render value(
 					summary.totals.movingSeconds,
@@ -74,7 +76,7 @@
 			</dd>
 		</div>
 		<div>
-			<dt>Elevation</dt>
+			<dt>{m.stat_elevation}</dt>
 			<dd>
 				{@render value(
 					summary.totals.elevationGainM,
@@ -84,22 +86,22 @@
 			</dd>
 		</div>
 		<div>
-			<dt>Load</dt>
+			<dt>{m.stat_load}</dt>
 			<dd>{@render value(summary.totals.tss, loadText(summary.totals.tss.sum), '')}</dd>
 		</div>
 	</dl>
 
-	<div class="scroll" role="region" aria-label="Months of {summary.year}">
+	<div class="scroll" role="region" aria-label={m.months_of_year(String(summary.year))}>
 		<table>
 			<thead>
 				<tr>
-					<th scope="col">Month</th>
-					<th scope="col" class="num">Dist.</th>
-					<th scope="col" class="num">Moving time</th>
-					<th scope="col" class="num">Elev.</th>
-					<th scope="col" class="num">Load</th>
-					<th scope="col">Active days</th>
-					<th scope="col"><span class="visually-hidden">By kind</span></th>
+					<th scope="col">{m.month}</th>
+					<th scope="col" class="num">{m.stat_dist_short}</th>
+					<th scope="col" class="num">{m.stat_moving_time}</th>
+					<th scope="col" class="num">{m.stat_elev_short}</th>
+					<th scope="col" class="num">{m.stat_load}</th>
+					<th scope="col">{m.active_days}</th>
+					<th scope="col"><span class="visually-hidden">{m.by_kind}</span></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -112,7 +114,7 @@
 							<button type="button" class="link" onclick={() => showMonth(month.first)}>
 								{name}
 							</button>
-							<span class="sub">{plural(month.totals.activities)}</span>
+							<span class="sub">{m.activities_count(month.totals.activities)}</span>
 						</th>
 						<td class="num">
 							{@render value(month.totals.distanceM, formatKm(month.totals.distanceM.sum), 'km')}
@@ -141,7 +143,7 @@
 								</span>
 								<span>
 									{month.activeCount}/{month.activeDays.length}<span class="visually-hidden">
-										days with an activity
+										{m.days_with_activity}
 									</span>
 								</span>
 							</span>
@@ -170,7 +172,7 @@
 											stroke-linejoin="round"
 										/>
 									</svg>
-									<span class="visually-hidden">{name} by kind</span>
+									<span class="visually-hidden">{m.name_by_kind(name)}</span>
 								</button>
 							{/if}
 						</td>
@@ -179,16 +181,16 @@
 						<tr class="detail" {id}>
 							<td colspan="7">
 								<table class="kinds">
-									<caption class="visually-hidden">{name} by kind, share of moving time</caption>
+									<caption class="visually-hidden">{m.name_by_kind_share(name)}</caption>
 									<thead>
 										<tr>
-											<th scope="col">Kind</th>
-											<th scope="col">Share of moving time</th>
-											<th scope="col" class="num">Activities</th>
-											<th scope="col" class="num">Dist.</th>
-											<th scope="col" class="num">Moving time</th>
-											<th scope="col" class="num">Elev.</th>
-											<th scope="col" class="num">Load</th>
+											<th scope="col">{m.stat_kind}</th>
+											<th scope="col">{m.share_of_moving_time}</th>
+											<th scope="col" class="num">{m.activities}</th>
+											<th scope="col" class="num">{m.stat_dist_short}</th>
+											<th scope="col" class="num">{m.stat_moving_time}</th>
+											<th scope="col" class="num">{m.stat_elev_short}</th>
+											<th scope="col" class="num">{m.stat_load}</th>
 										</tr>
 									</thead>
 									<tbody>

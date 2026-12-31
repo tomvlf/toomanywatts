@@ -19,6 +19,10 @@
 	import ActivityRow from './ActivityRow.svelte';
 	import ActivityTable from './ActivityTable.svelte';
 	import { dayShort, formatCount } from './labels';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/** Find an activity by its words, dates, distance or climbing: rows on a phone, else a table. */
 	let {
@@ -65,12 +69,12 @@
 		const { from, to, minKm, maxKm, minElevation } = filters;
 		/** The limits that are in use, with what takes each one away. */
 		const active: { label: string; clear: Partial<ListFilters> }[] = [];
-		if (from) active.push({ label: `From ${dayShort(from)}`, clear: { from: null } });
-		if (to) active.push({ label: `To ${dayShort(to)}`, clear: { to: null } });
-		if (minKm !== null) active.push({ label: `At least ${minKm} km`, clear: { minKm: null } });
-		if (maxKm !== null) active.push({ label: `At most ${maxKm} km`, clear: { maxKm: null } });
+		if (from) active.push({ label: m.filter_from(dayShort(from)), clear: { from: null } });
+		if (to) active.push({ label: m.filter_to(dayShort(to)), clear: { to: null } });
+		if (minKm !== null) active.push({ label: m.filter_min_km(minKm), clear: { minKm: null } });
+		if (maxKm !== null) active.push({ label: m.filter_max_km(maxKm), clear: { maxKm: null } });
 		if (minElevation !== null)
-			active.push({ label: `At least ${minElevation} m up`, clear: { minElevation: null } });
+			active.push({ label: m.filter_min_elev(minElevation), clear: { minElevation: null } });
 		return active;
 	});
 
@@ -85,25 +89,25 @@
 	});
 </script>
 
-<Sheet title="Search" large open inAddress first={() => field} onclose={close}>
+<Sheet title={m.search} large open inAddress first={() => field} onclose={close}>
 	<div class="find">
 		<input
 			type="search"
-			aria-label="Search activities"
-			placeholder="june gravel"
+			aria-label={m.search_activities}
+			placeholder={m.search_placeholder}
 			autocomplete="off"
 			value={filters.search}
 			bind:this={field}
 			oninput={(event) => set({ search: event.currentTarget.value })}
 		/>
 		<button type="button" class="soft" aria-expanded={more} onclick={() => (more = !more)}>
-			Filters
+			{m.filters}
 		</button>
 	</div>
 	{#if more}
 		<div class="filters">
 			<label>
-				From
+				{m.from}
 				<input
 					type="date"
 					value={filters.from ?? ''}
@@ -111,7 +115,7 @@
 				/>
 			</label>
 			<label>
-				To
+				{m.to}
 				<input
 					type="date"
 					value={filters.to ?? ''}
@@ -119,7 +123,7 @@
 				/>
 			</label>
 			<label>
-				Min. distance (km)
+				{m.min_distance_km}
 				<input
 					type="number"
 					inputmode="decimal"
@@ -129,7 +133,7 @@
 				/>
 			</label>
 			<label>
-				Max. distance (km)
+				{m.max_distance_km}
 				<input
 					type="number"
 					inputmode="decimal"
@@ -139,7 +143,7 @@
 				/>
 			</label>
 			<label>
-				Min. climbing (m)
+				{m.min_climbing_m}
 				<input
 					type="number"
 					inputmode="numeric"
@@ -151,12 +155,12 @@
 		</div>
 	{/if}
 	{#if chips.length}
-		<ul class="chips" aria-label="Active filters">
+		<ul class="chips" aria-label={m.active_filters}>
 			{#each chips as chip (chip.label)}
 				<li>
 					<button type="button" class="soft" onclick={() => set(chip.clear)}>
 						{chip.label} <span aria-hidden="true">×</span><span class="visually-hidden">
-							, remove
+							{m.remove_suffix}
 						</span>
 					</button>
 				</li>
@@ -165,12 +169,12 @@
 	{/if}
 
 	<div class="bar">
-		<p role="status">{found.length ? formatCount(found.length) : 'No matches'}</p>
+		<p role="status">{found.length ? formatCount(found.length) : m.no_matches}</p>
 		{#if !found.length}
-			<button type="button" class="soft" onclick={() => set(NO_FILTERS)}>Clear all</button>
+			<button type="button" class="soft" onclick={() => set(NO_FILTERS)}>{m.clear_all}</button>
 		{:else if wide}
 			<details>
-				<summary>Columns</summary>
+				<summary>{m.columns}</summary>
 				<div class="columns">
 					{#each COLUMNS.filter((column) => !column.fixed) as column (column.key)}
 						<label>
@@ -189,7 +193,7 @@
 			</details>
 		{:else}
 			<select
-				aria-label="Sort"
+				aria-label={m.sort}
 				value={search.sort}
 				onchange={(event) => (search = { ...search, sort: event.currentTarget.value as SortId })}
 			>
@@ -200,13 +204,13 @@
 	{#if found.length && wide}
 		<ActivityTable
 			items={found}
-			label="Results"
+			label={m.results}
 			{columns}
 			filters={JSON.stringify(filters)}
 			bind:place={() => search.table, (table) => (search = { ...search, table })}
 		/>
 	{:else if found.length}
-		<ul class="rows" aria-label="Results">
+		<ul class="rows" aria-label={m.results}>
 			{#each rows.slice(0, search.shown) as item (item.id)}
 				<li>
 					<ActivityRow
@@ -223,7 +227,7 @@
 				class="soft"
 				onclick={() => (search = { ...search, shown: search.shown + PAGE })}
 			>
-				Show more
+				{m.show_more}
 			</button>
 		{/if}
 	{/if}

@@ -3,6 +3,8 @@
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { tick, untrack } from 'svelte';
 	import { addMonths, monthGrid, monthOf, moveDay } from './month-grid';
+	import { weekDays } from './weekdays';
+	import { messages } from './messages';
 
 	/**
 	 * One month of days to pick from. Arrow keys move by day and week, Page Up and Page Down by
@@ -27,8 +29,10 @@
 		pick: (day: string) => void;
 	} = $props();
 
-	/** The days of the week, from Monday. */
-	const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
+	/** The days of the week, from Monday, with their names on screen. */
+	const WEEKDAYS = weekDays();
 
 	/** The later one of two days. */
 	const latest = (a: string, b: string) => (a > b ? a : b);
@@ -63,21 +67,21 @@
 		<button
 			type="button"
 			class="turn"
-			aria-label="Previous month"
+			aria-label={m.previous_month}
 			disabled={month <= monthOf(min)}
 			onclick={() => turn(-1)}
 		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
 		</button>
 		<strong aria-live="polite">{formatDate(focused, 'monthYear')}</strong>
-		<button type="button" class="turn" aria-label="Next month" onclick={() => turn(1)}>
+		<button type="button" class="turn" aria-label={m.next_month} onclick={() => turn(1)}>
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
 		</button>
 	</div>
 	<table aria-label={label} bind:this={grid}>
 		<thead>
 			<tr>
-				{#each WEEKDAYS as day (day)}<th scope="col" abbr={day}>{day.slice(0, 2)}</th>{/each}
+				{#each WEEKDAYS as day (day.weekday)}<th scope="col" abbr={day.label}>{day.short.slice(0, 2)}</th>{/each}
 			</tr>
 		</thead>
 		<tbody>

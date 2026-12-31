@@ -7,6 +7,7 @@
 import { advisor, application, ask, chats, previewPlanFromAi } from '$lib/composition';
 import type { Proposal } from '$lib/contexts/ai-chat/application/dto';
 import { ChatSession, type Shown } from '$lib/contexts/ai-chat/ui/chat-session.svelte';
+import { messages } from '$lib/contexts/ai-chat/ui/messages';
 import { sportLabel } from '$lib/contexts/coaching/application/dto';
 import { ruleWords } from '$lib/contexts/coaching/application/queries/move-days';
 import { mondayOf, shiftDay } from '$lib/contexts/coaching/application/queries/plan-calendar';
@@ -39,11 +40,12 @@ export type Picture =
 	/** A new plan: its name, one line about it, and whether it replaces the present plan. */
 	| Readonly<{ kind: 'create'; name: string; line: string; replaces: boolean }>;
 
-/** "This week", "Next week", "Week of 4 Jan". */
+/** "This week", "Next week", "Week of 4 Jan". Reads the active locale when called. */
 function weekName(start: string, today: string): string {
+	const m = messages();
 	const current = mondayOf(today);
-	if (start === current) return 'This week';
-	return start === shiftDay(current, 7) ? 'Next week' : `Week of ${formatDate(start, 'day')}`;
+	if (start === current) return m.this_week;
+	return start === shiftDay(current, 7) ? m.next_week : m.week_of(formatDate(start, 'day'));
 }
 
 /** One kind of suggestion. */
@@ -102,17 +104,18 @@ async function showPlan(proposal: Of<'create'>): Promise<Result<Shown<Picture>>>
 	]);
 	if (!size.ok) return size;
 	if (!calendar.ok) return calendar;
+	const m = messages();
 	const { name, date } = command.goal;
-	const line = `${size.value.weeks} weeks, at most ${hours(size.value.biggestWeekMinutes)} a week`;
+	const line = m.plan_line(size.value.weeks, hours(size.value.biggestWeekMinutes));
 	return {
 		ok: true,
 		value: {
-			summary: `A plan for ${name}, ${formatDate(date)}: ${line}`,
+			summary: m.plan_summary(name, formatDate(date), line),
 			proposal,
 			picture: {
 				kind: 'create',
 				name,
-				line: `${formatDate(date)}. ${line}`,
+				line: m.plan_picture_line(formatDate(date), line),
 				replaces: calendar.value.planId !== null
 			}
 		}

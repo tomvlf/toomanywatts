@@ -17,6 +17,7 @@ import {
 	type Sent,
 	type UndoChange
 } from '../application/dto';
+import { messages } from './messages';
 
 /** Something of the athlete a question can be about; it is sent along with that question. */
 export type Thing = Readonly<{
@@ -158,7 +159,7 @@ export class ChatSession<P> {
 			await this.#answer(turn, history, running.signal);
 		} catch (cause) {
 			turn.phase = 'failed';
-			turn.error = `Chat unavailable: ${said(cause)}`;
+			turn.error = messages().chat_unavailable(said(cause));
 		} finally {
 			if (this.#running === running) this.#running = null;
 		}
@@ -207,7 +208,7 @@ export class ChatSession<P> {
 		}
 		if (!turn.text.trim() && !turn.shown) {
 			turn.phase = 'failed';
-			turn.error = 'Mistral sent no answer.';
+			turn.error = messages().no_answer;
 			return;
 		}
 		turn.phase = 'done';
@@ -245,8 +246,7 @@ export class ChatSession<P> {
 			const now = await this.#deps.show($state.snapshot(turn.proposal) as Proposal);
 			if (!now.ok) return now.error;
 			this.#draw(turn, now.value);
-			if (JSON.stringify(now.value.picture) !== seen)
-				return 'Your plan changed. This is what it would be now.';
+			if (JSON.stringify(now.value.picture) !== seen) return messages().plan_changed;
 			const saved = await this.#deps.accept($state.snapshot(turn.proposal) as Proposal);
 			if (!saved.ok) return saved.error;
 			turn.undo = saved.value;

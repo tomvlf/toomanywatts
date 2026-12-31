@@ -5,11 +5,12 @@
 
 import type { Thing } from '$lib/contexts/ai-chat/ui/chat-session.svelte';
 import type { Starter } from '$lib/contexts/ai-chat/ui/ChatPage.svelte';
+import { messages } from '$lib/contexts/ai-chat/ui/messages';
 import {
 	localDay,
 	type ActivityListItemDto
 } from '$lib/contexts/analysis/application/queries/activity-calendar';
-import { activitySize, goalWhen, whenWord } from '$lib/contexts/app-shell/application/queries/home';
+import { activitySize, whenWord } from '$lib/contexts/app-shell/ui/home/home-words';
 import { sportLabel } from '$lib/contexts/coaching/application/dto';
 import { kindLabel } from '$lib/contexts/coaching/application/queries/coach-road';
 import {
@@ -17,25 +18,36 @@ import {
 	type PlanCalendarDto
 } from '$lib/contexts/coaching/application/queries/plan-calendar';
 import { formatDate, hours } from '$lib/shared-kernel/format';
+import { sportName } from '$lib/shared-kernel/sports';
 
 /** Activities offered under the plus. */
 const RECENT = 3;
 /** Questions on an empty chat. */
 const STARTERS = 4;
 
-/** "today", "tomorrow", "Saturday". */
-const dayWord = (day: string, today: string) =>
-	day === today ? 'today' : day === shiftDay(today, 1) ? 'tomorrow' : formatDate(day, 'weekday');
+/** "today", "tomorrow", "Saturday". Reads the active locale when called. */
+const dayWord = (day: string, today: string) => {
+	const m = messages();
+	return day === today
+		? m.day_today
+		: day === shiftDay(today, 1)
+			? m.day_tomorrow
+			: formatDate(day, 'weekday');
+};
 
-/** The text with a small first letter. */
-const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-
-/** "Saturday's ride", "Yesterday's run", "Ride of 12 Dec". */
+/**
+ * "Saturday's ride", "Yesterday's run", "Ride of 12 Dec". The day word comes from app-shell
+ * and the sport's name from the kernel registry, both in the active language; the catalog
+ * only joins them.
+ */
 function activityName(item: ActivityListItemDto, today: string): string {
+	const m = messages();
 	const day = localDay(item.recordedAt!);
-	const sport = item.sportLabel.toLowerCase();
 	const when = whenWord(day, today);
-	return /\d/.test(when) ? `${item.sportLabel} of ${when}` : `${when}’s ${sport}`;
+	const sport = sportName(item.sport, item.sportLabel);
+	return /\d/.test(when)
+		? m.activity_name_date(sport, when)
+		: m.activity_name_day(when, sport);
 }
 
 /** What a question can be about: the last activities, the next workout and the plan. */
@@ -44,6 +56,7 @@ export function chatThings(
 	activities: readonly ActivityListItemDto[],
 	today: string
 ): readonly Thing[] {
+	const m = messages();
 	const recent = activities
 		.filter((item) => !item.simulated && item.recordedAt !== null)
 		.slice(0, RECENT)
@@ -52,7 +65,7 @@ export function chatThings(
 			icon: 'ride',
 			name: activityName(item, today),
 			line: `${formatDate(localDay(item.recordedAt!), 'day')}, ${activitySize(item)}`,
-			asks: ['How did it go?', 'Was it too hard?', 'What do I do differently next time?']
+			asks: [m.ask_how_did_it_go, m.ask_too_hard, m.ask_differently]
 		}));
 	const next = nextSession(calendar);
 	const goal = calendar?.goal;
@@ -63,9 +76,9 @@ export function chatThings(
 					{
 						ref: { kind: 'workout', id: next.workoutId },
 						icon: 'workout',
-						name: `The workout of ${dayWord(next.date, calendar!.today)}`,
+						name: m.workout_of(dayWord(next.date, calendar!.today)),
 						line: `${kindLabel(next.kind, next.sport, sportLabel)}, ${hours(next.minutes)}`,
-						asks: ['Why this workout?', 'What if I only have 45 minutes?', 'What does it train?']
+						asks: [m.ask_why_this_workout, m.ask_only_45, m.ask_what_it_trains]
 					} as const satisfies Thing
 				]
 			: []),
@@ -75,8 +88,8 @@ export function chatThings(
 						ref: { kind: 'plan', id: calendar.planId },
 						icon: 'flag',
 						name: goal.name,
-						line: `Your plan, ${formatDate(goal.date, 'dayLong')}`,
-						asks: ['Will I be ready?', 'Which workouts matter most?', 'Is my plan too much?']
+						line: m.plan_with_date(formatDate(goal.date, 'dayLong')),
+						asks: [m.ask_will_i_be_ready, m.ask_which_matter, m.ask_too_much]
 					} as const satisfies Thing
 				]
 			: [])
@@ -100,22 +113,21 @@ export function chatStarters(
 	calendar: PlanCalendarDto | null,
 	things: readonly Thing[]
 ): readonly Starter[] {
+	const m = messages();
 	const next = nextSession(calendar);
 	const ride = things.find((thing) => thing.ref.kind === 'activity');
 	const goal = calendar?.goal;
-	const ahead = goal && goalWhen(goal.date, calendar.today) !== 'Done';
+	// The goal is still ahead while its day has not passed; comparing words would break in
+	// another language, so the days themselves decide.
+	const ahead = goal && goal.date >= calendar.today;
 	const list: (Starter | null)[] = [
-		next && { icon: 'calendar', text: `I can’t train ${dayWord(next.date, calendar!.today)}` },
-		next && { icon: 'legs', text: 'My legs are tired' },
-		ride ? { icon: 'ride', text: `How was ${rideWords(ride.name)}?`, thing: ride } : null,
-		ahead ? { icon: 'flag', text: `Will I be ready for ${goal.name}?` } : null,
-		ride ? { icon: 'up', text: 'Am I getting fitter?' } : null,
-		{ icon: 'food', text: 'What do I eat on a long ride?' },
-		{ icon: 'legs', text: 'How often should I rest?' }
+		next && { icon: 'calendar', text: m.cant_train(dayWord(next.date, calendar!.today)) },
+		next && { icon: 'legs', text: m.legs_tired },
+		ride ? { icon: 'ride', text: m.how_was(m.ride_words(ride.name)), thing: ride } : null,
+		ahead ? { icon: 'flag', text: m.ready_for(goal.name) } : null,
+		ride ? { icon: 'up', text: m.getting_fitter } : null,
+		{ icon: 'food', text: m.eat_long_ride },
+		{ icon: 'legs', text: m.how_often_rest }
 	];
 	return list.filter((item) => item !== null).slice(0, STARTERS);
 }
-
-/** "Yesterday's ride" and "Ride of 12 Dec" inside a sentence; a weekday keeps its capital. */
-const rideWords = (name: string) =>
-	/^(Today|Yesterday)/.test(name) ? small(name) : / of /.test(name) ? `my ${small(name)}` : name;

@@ -12,6 +12,8 @@
 	import RoadLand from './RoadLand.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import type { PosterId } from '../posters/poster';
+	import { phaseName, type Phase } from '../season-chart';
+	import { messages } from '../messages';
 
 	/**
 	 * The road: a real vertical scroller with a sticky stage. The bike keeps its height;
@@ -56,7 +58,7 @@
 			/** Whether today is in this week. */
 			current: boolean;
 			/** The phase of the season. */
-			phase: string;
+			phase: Phase;
 		}[];
 		/** The week with today in it; null before the start and after the end. */
 		currentWeek: number | null;
@@ -78,6 +80,8 @@
 		onPlan?: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** Whether the athlete wants little movement on screen. */
 	const calm = $derived(
 		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -362,7 +366,7 @@
 	bind:clientHeight={pullHeight}
 	tabindex="0"
 	role="group"
-	aria-label="Your season as a road. Arrow up looks ahead, arrow down looks back."
+	aria-label={m.road_aria}
 	onscroll={onScroll}
 	onscrollend={onScrollEnd}
 	onkeydown={onKeydown}
@@ -377,6 +381,7 @@
 				{#if frame}
 					{#each frame.stops as stop (stop.index)}
 						{@const place = size ? stoneStop(stop, size, season, at, wide) : stop}
+						{@const week = weeks[stop.index]}
 						<button
 							class="stop"
 							class:left={place.left}
@@ -388,11 +393,13 @@
 							style:z-index={stop.here ? 1 : 0}
 							aria-current={stop.here ? 'true' : undefined}
 							onclick={() => onStopClick(stop.index)}
-							aria-label="Week {stop.index + 1}{stop.index === currentWeek
-								? ', this week'
-								: ''}, {weeks[stop.index]?.phase ?? ''}, {hours(
-								weeks[stop.index]?.done ?? null
-							)} of {hours(weeks[stop.index]?.minutes ?? null)}"
+							aria-label={m.stop_aria(
+								stop.index + 1,
+								stop.index === currentWeek,
+								week ? phaseName(week.phase) : '',
+								hours(week?.done ?? null),
+								hours(week?.minutes ?? null)
+							)}
 						>
 							<i>
 								{#if stop.here}
@@ -405,14 +412,12 @@
 							</i>
 							<span style:opacity={stop.opacity}>
 								{#if stop.here}
-									<b>Week {stop.index + 1}</b>
-									{hours(weeks[stop.index]?.done ?? null)} of {hours(
-										weeks[stop.index]?.minutes ?? null
-									)}
+									<b>{m.week_n(stop.index + 1)}</b>
+									{m.of_hours(hours(week?.done ?? null), hours(week?.minutes ?? null))}
 								{:else if stop.index === currentWeek}
-									Today
+									{m.today}
 								{:else}
-									{hours(weeks[stop.index]?.minutes ?? null)}
+									{hours(week?.minutes ?? null)}
 								{/if}
 							</span>
 						</button>
@@ -444,16 +449,14 @@
 				<div>
 					<h1 bind:this={headingEl} tabindex="-1">{goalName}</h1>
 					<p>
-						{goalDays > 1
-							? `${goalDays} days to go`
-							: goalDays === 1
-								? '1 day to go'
-								: goalDays === 0
-									? 'Today'
-									: `${-goalDays} ${goalDays === -1 ? 'day' : 'days'} ago`}
+						{goalDays > 0
+							? m.days_to_go(goalDays)
+							: goalDays === 0
+								? m.today
+								: m.days_ago(-goalDays)}
 					</p>
 				</div>
-				<button class="round" aria-label="Your plan" onclick={onPlan}>
+				<button class="round" aria-label={m.your_plan} onclick={onPlan}>
 					<CoachIcon name="plan" />
 				</button>
 			</header>
@@ -462,7 +465,7 @@
 				hidden={Math.abs(at - now) < 0.5 || run > 0}
 				onclick={() => goTo(now)}
 			>
-				Back to today
+				{m.back_to_today}
 			</button>
 		</div>
 	</div>

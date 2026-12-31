@@ -4,6 +4,7 @@
  * the words on screen: totals and fitness treat every kind of ride as a ride.
  */
 
+import { getLocale, type Locale } from './locale';
 import type { SportId } from './sports';
 
 /**
@@ -18,7 +19,7 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 export const isActivityKind = (value: unknown): value is ActivityKind =>
 	typeof value === 'string' && (ACTIVITY_KINDS as readonly string[]).includes(value);
 
-/** The words on screen for each kind of ride. */
+/** The words on screen for each kind of ride, in English. */
 const RIDE_LABELS: Readonly<Record<ActivityKind, string>> = {
 	road: 'Road ride',
 	mtb: 'Mountain bike ride',
@@ -28,7 +29,8 @@ const RIDE_LABELS: Readonly<Record<ActivityKind, string>> = {
 	trail: 'Trail ride'
 };
 /**
- * The words on screen for each kind of run. Kinds that make no sense for running just say "Run".
+ * The words on screen for each kind of run, in English. Kinds that make no sense for running
+ * just say "Run".
  */
 const RUN_LABELS: Readonly<Record<ActivityKind, string>> = {
 	road: 'Road run',
@@ -39,10 +41,60 @@ const RUN_LABELS: Readonly<Record<ActivityKind, string>> = {
 	trail: 'Trail run'
 };
 
-/** The kind's name for its sport; the sport's own label when there is no kind. */
-export function kindLabel(sport: SportId, kind: ActivityKind | null, sportLabel: string): string {
+/** The ride-kind words on screen, per locale. */
+const RIDE_WORDS: Record<Locale, Record<ActivityKind, string>> = {
+	en: RIDE_LABELS,
+	fr: {
+		road: 'Sortie sur route',
+		mtb: 'Sortie VTT',
+		gravel: 'Sortie gravel',
+		ebike: 'Sortie VAE',
+		indoor: 'Sortie sur home trainer',
+		trail: 'Sortie trail'
+	},
+	nl: {
+		road: 'Wegrit',
+		mtb: 'Mountainbikerit',
+		gravel: 'Gravelrit',
+		ebike: 'E-bikerit',
+		indoor: 'Indoorrit',
+		trail: 'Trailrit'
+	}
+};
+
+/** The run-kind words on screen, per locale. */
+const RUN_WORDS: Record<Locale, Record<ActivityKind, string>> = {
+	en: RUN_LABELS,
+	fr: {
+		road: 'Course sur route',
+		mtb: 'Course à pied',
+		gravel: 'Course gravel',
+		ebike: 'Course à pied',
+		indoor: 'Course sur tapis',
+		trail: 'Course trail'
+	},
+	nl: {
+		road: 'Wegrun',
+		mtb: 'Run',
+		gravel: 'Gravelrun',
+		ebike: 'Run',
+		indoor: 'Indoorrun',
+		trail: 'Trailrun'
+	}
+};
+
+/**
+ * The kind's name for its sport in a locale; the sport's own label when there is no kind.
+ * Pass the sport label already localized (sportName) so the fallback speaks too.
+ */
+export function kindLabel(
+	sport: SportId,
+	kind: ActivityKind | null,
+	sportLabel: string,
+	locale: Locale = getLocale()
+): string {
 	if (!kind) return sportLabel;
-	if (sport === 'ride') return RIDE_LABELS[kind];
-	if (sport === 'run') return RUN_LABELS[kind];
+	if (sport === 'ride') return RIDE_WORDS[locale][kind];
+	if (sport === 'run') return RUN_WORDS[locale][kind];
 	return sportLabel;
 }

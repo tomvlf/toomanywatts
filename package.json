@@ -36,6 +36,7 @@
 		"route": "node scripts/agent-route.mjs",
 		"licenses": "node scripts/build-licenses.mjs",
 		"welcome-land": "node scripts/welcome-land.mjs",
+		"welcome-i18n": "node scripts/welcome-i18n.mjs",
 		"climbs:import": "node scripts/import-cycletrip.mjs",
 		"climbs:index": "node scripts/build-climb-catalog.mjs",
 		"workouts:index": "node scripts/build-workout-index.mjs",

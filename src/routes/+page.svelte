@@ -5,17 +5,22 @@
 	import { resolve } from '$app/paths';
 	import { application, bus } from '$lib/composition';
 	import type { HomePerson } from '$lib/ui/art/home.js';
+	import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
+	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
-		activitySize,
 		dayTarget,
-		goalWhen,
-		homeToday,
 		homeWeek,
 		lastActivity,
-		whenWord,
 		type HomeAction
 	} from '$lib/contexts/app-shell/application/queries/home';
+	import {
+		activitySize,
+		goalWhen,
+		homeToday,
+		whenWord
+	} from '$lib/contexts/app-shell/ui/home/home-words';
+	import { messages } from '$lib/contexts/app-shell/ui/messages';
 	import {
 		dayButtons,
 		dayView,
@@ -54,6 +59,9 @@
 	type Read<T> = T | null | undefined;
 	/** The change that takes the last one back. */
 	type Undo = Parameters<App['changePlanByHand']>[1];
+
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 
 	/** Today. */
 	let now = $state(localDay(Date.now()));
@@ -144,9 +152,11 @@
 	/** The goal while it is still to come. */
 	const goal = $derived.by(() => {
 		const found = plan?.day?.road.goal;
-		const when = found && goalWhen(found.date, plan!.day!.overview.decision.date);
-		return found && when !== 'Today' && when !== 'Done'
-			? { name: found.name, when: when!, href: resolve('/coach') }
+		if (!found || !plan?.day) return null;
+		const decision = plan.day.overview.decision.date;
+		// Shown while the goal is still ahead: tomorrow or later, never on the day or past it.
+		return calendarDayDiff(decision, found.date) >= 1
+			? { name: found.name, when: goalWhen(found.date, decision), href: resolve('/coach') }
 			: null;
 	});
 	/** Whether something is still being read. */
@@ -169,7 +179,7 @@
 		} catch (cause) {
 			result = { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
 		}
-		if (!result.ok) return fail(part, `Couldn't read ${what}. ${result.error}`);
+		if (!result.ok) return fail(part, m.read_fail(what, result.error));
 		if (part in failures)
 			failures = Object.fromEntries(Object.entries(failures).filter(([name]) => name !== part));
 		return result.value;
@@ -182,7 +192,7 @@
 		const current = calendar.value.weeks.find((item) => item.days.some((day) => day.today));
 		return current
 			? { ok: true, value: current }
-			: { ok: false, error: 'This week is not in the calendar.' };
+			: { ok: false, error: m.week_not_in_calendar };
 	}
 
 	/** Reads the form of each day. */
@@ -234,19 +244,19 @@
 				try {
 					const app = await application();
 					const reads = await Promise.all([
-						read('plan', 'your plan', () => readPlan(app)),
-						read('week', 'your week', () => readWeek(app)),
-						read('activities', 'your activities', () => app.activities())
+						read('plan', m.what_plan, () => readPlan(app)),
+						read('week', m.what_week, () => readWeek(app)),
+						read('activities', m.what_activities, () => app.activities())
 					]);
 					if (!active) return;
 					[plan, calendarWeek, activities] = reads;
-					const form = await read('form', 'your form', () => readForm(app));
+					const form = await read('form', m.what_form, () => readForm(app));
 					if (!active) return;
 					load = form;
 					await Promise.all([readHills(), readAthlete(app)]).catch(() => {});
 				} catch (cause) {
 					if (!active) return;
-					fail('app', `Couldn't open your data. ${String(cause)}`);
+					fail('app', m.open_data_fail(String(cause)));
 					plan = calendarWeek = activities = load = null;
 				}
 			}
@@ -314,7 +324,7 @@
 		}
 	}
 	/** Saves a change of the plan, shows today and says what happened. */
-	async function change(what: Undo, words: string) {
+	async function change(what: Undo, words: string, offerUndo = true) {
 		const planId = plan?.day?.road.planId;
 		if (saving || !planId) return;
 		saving = true;
@@ -327,9 +337,9 @@
 			}
 			await refresh();
 			chosen = null;
-			changed = { text: words, undo: words === 'Undone' ? null : result.value.undo };
+			changed = { text: words, undo: offerUndo ? result.value.undo : null };
 		} catch (cause) {
-			problem = `Couldn't save the change. ${String(cause)}`;
+			problem = m.save_fail(String(cause));
 		} finally {
 			saving = false;
 		}
@@ -342,7 +352,7 @@
 			await where();
 		} catch (cause) {
 			leaving = false;
-			problem = `Couldn't open that page. Try again. ${String(cause)}`;
+			problem = m.open_page_fail(String(cause));
 		}
 	}
 	/** What a button of today does. */
@@ -406,7 +416,7 @@
 					if (!current) return;
 					const planId = plan?.day?.road.planId;
 					if (!planId) return;
-					await change({ kind: 'move', sessionId: current.id, to: now }, 'Swapped');
+					await change({ kind: 'move', sessionId: current.id, to: now }, m.swapped);
 				})();
 				return;
 			}
@@ -426,8 +436,8 @@
 	}
 </script>
 
-{#if !view}<h1 class="visually-hidden">Today</h1>{/if}
-{#if loading}<p class="visually-hidden" role="status">Loading…</p>{/if}
+{#if !view}<h1 class="visually-hidden">{m.day_today}</h1>{/if}
+{#if loading}<p class="visually-hidden" role="status">{m.loading}</p>{/if}
 {#if alerts}<p class="alert" role="alert">{alerts}</p>{/if}
 
 <HomeFrame>
@@ -461,7 +471,7 @@
 		{#if !first}
 			<div class="week-scroll" data-overflow="auto" use:overflowWhenNeeded>
 				<div class="head">
-					<h2><a href={resolve('/calendar')}>This week</a></h2>
+					<h2><a href={resolve('/calendar')}>{m.this_week}</a></h2>
 					{#if calendarWeek}<span>{weekTime(calendarWeek)}</span>{/if}
 				</div>
 				{#if days}
@@ -537,28 +547,28 @@
 					<button
 						type="button"
 						disabled={saving}
-						onclick={() => void change(changed!.undo!, 'Undone')}
+						onclick={() => void change(changed!.undo!, m.undone, false)}
 					>
-						Undo
+						{m.undo}
 					</button>
 				{/if}
 			</p>
 		{/if}
 		{#if first}
 			<div class="rows">
-				<a href={resolve('/coach')}><span>Goal</span><b>Make a plan</b></a>
-				<a href={resolve('/settings#import')}><span>Old rides</span><b>Add them</b></a>
+				<a href={resolve('/coach')}><span>{m.goal_word}</span><b>{m.make_plan}</b></a>
+				<a href={resolve('/settings#import')}><span>{m.old_rides}</span><b>{m.add_them}</b></a>
 			</div>
 		{:else if lastRide}
 			<div class="rows more">
 				<a href={resolve('/activity/[id]', { id: lastRide.id })}>
-					<span>Last {lastRide.sportLabel.toLowerCase()}</span>
+					<span>{m.last_sport(sportName(lastRide.sport, lastRide.sportLabel))}</span>
 					<b>{whenWord(localDay(lastRide.recordedAt!), now)}, {activitySize(lastRide)}</b>
 				</a>
 				{#if goal}
 					<a href={resolve('/coach')}><span>{goal.name}</span><b>{goal.when}</b></a>
 				{:else if plan && !plan.day}
-					<a href={resolve('/coach')}><span>Goal</span><b>Make a plan</b></a>
+					<a href={resolve('/coach')}><span>{m.goal_word}</span><b>{m.make_plan}</b></a>
 				{/if}
 			</div>
 		{/if}

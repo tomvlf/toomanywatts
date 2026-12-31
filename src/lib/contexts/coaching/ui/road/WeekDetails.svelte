@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { EffortBlock } from '$lib/shared-kernel/effort';
+	import { effortName } from '$lib/shared-kernel/effort';
+	import { unitWords } from '$lib/shared-kernel/locale';
 	import type { RoadWeek } from '../../application/queries/coach-road';
-	import { kindLabel } from '../../application/queries/coach-road';
 	import { formatDate, hours } from '$lib/shared-kernel/format';
-	import { sportLabel } from '../../application/dto';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
 	import type { PosterId } from '../posters/poster';
 	import WeekStrip from './WeekStrip.svelte';
@@ -12,6 +12,7 @@
 	import SeasonHill from './SeasonHill.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import FormFacts from './FormFacts.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * WeekDetails: one week or the goal. Used in the popup and in the desktop panel.
@@ -81,20 +82,24 @@
 		onwhy?: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	// The tapped day belongs to its week: another week starts at its own day again.
 	let tapped = $state<{ week: number; day: number } | null>(null);
 	/** The tapped day; null when none is tapped in this week. */
 	const picked = $derived(tapped && tapped.week === week?.n ? tapped.day : null);
 
 	/** The title. */
-	const title = $derived(isGoal ? goalName : week?.current ? 'Your week' : `Week ${week?.n ?? ''}`);
+	const title = $derived(
+		isGoal ? goalName : week?.current ? m.your_week : week ? m.week_n(week.n) : ''
+	);
 
 	/** The dates and the time of the week. */
 	const line = $derived(
 		isGoal
 			? goalLabel
 			: week
-				? `${formatDate(week.startDate, 'day')} to ${formatDate(week.endDate, 'day')}, ${week.current ? `${hours(week.done)} of ${hours(week.minutes)}` : hours(week.minutes)}`
+				? `${formatDate(week.startDate, 'day')} ${unitWords().to} ${formatDate(week.endDate, 'day')}, ${week.current ? m.of_hours(hours(week.done), hours(week.minutes)) : hours(week.minutes)}`
 				: ''
 	);
 
@@ -130,6 +135,17 @@
 		};
 	});
 
+	/** The noun of the longest session, for the season facts. */
+	const longestNoun = $derived(
+		facts
+			? facts.longestLabel === 'ride'
+				? m.noun('ride')
+				: facts.longestLabel === 'run'
+					? m.noun('run')
+					: m.noun('session')
+			: ''
+	);
+
 	/** Finds the day with the longest session. */
 	function longestDayIndex(w: RoadWeek): number {
 		let best = 0;
@@ -152,14 +168,14 @@
 	<div class="turn">
 		<button
 			class="round"
-			aria-label="Week before"
+			aria-label={m.week_before}
 			disabled={week?.n === 1}
 			onclick={() => onturn?.(-1)}
 		>
 			<CoachIcon name="back" size={24} />
 		</button>
 		<p class="num">{line}</p>
-		<button class="round" aria-label="Week after" disabled={isGoal} onclick={() => onturn?.(1)}>
+		<button class="round" aria-label={m.week_after} disabled={isGoal} onclick={() => onturn?.(1)}>
 			<CoachIcon name="next" size={24} />
 		</button>
 	</div>
@@ -167,38 +183,42 @@
 	{#if week}
 		<WeekStrip
 			days={week.days}
-			label="Week {week.n}"
+			label={m.week_n(week.n)}
 			chosen={picked}
 			ontap={(d) => (tapped = { week: week.n, day: d })}
 		/>
 		{#if selectedDay}
 			<h3>
-				{selectedDay.today ? 'Today' : formatDate(selectedDay.date, 'weekday')}: {selectedDay.session
-					? kindLabel(selectedDay.session.kind, selectedDay.session.sport, sportLabel).toLowerCase()
+				{selectedDay.today ? m.today : formatDate(selectedDay.date, 'weekday')}: {selectedDay.session
+					? m.kind_sport_low(selectedDay.session.kind, selectedDay.session.sport)
 					: selectedDay.ridden
-						? `not planned, ${hours(selectedDay.riddenMinutes)}`
-						: 'rest'}
+						? m.not_planned(hours(selectedDay.riddenMinutes))
+						: m.rest_low}
 			</h3>
 			{#if selectedDay.session}
 				{#if shape?.blocks}
 					<div class="shape">
-						<EffortShape blocks={shape.blocks} gap={2} label="Effort: {shape.title ?? 'workout'}" />
+						<EffortShape
+							blocks={shape.blocks}
+							gap={2}
+							label={m.effort_label(shape.title ?? m.workout_low)}
+						/>
 					</div>
 				{/if}
 				<dl class="facts">
 					<div>
-						<dt>Time</dt>
+						<dt>{m.time}</dt>
 						<dd>{hours(selectedDay.session.done ?? selectedDay.session.minutes)}</dd>
 					</div>
 					<div>
-						<dt>Load</dt>
+						<dt>{m.load}</dt>
 						<dd>
 							{selectedDay.session.load == null ? '--' : Math.round(selectedDay.session.load)}
 						</dd>
 					</div>
 					<div>
-						<dt>Effort</dt>
-						<dd>{selectedDay.session.intensity === 'hard' ? 'Hard' : 'Easy'}</dd>
+						<dt>{m.effort}</dt>
+						<dd>{effortName(selectedDay.session.intensity)}</dd>
 					</div>
 				</dl>
 				{#if selectedDay.session.title}
@@ -208,37 +228,37 @@
 		{/if}
 	{/if}
 
-	<h3>Your season</h3>
+	<h3>{m.your_season}</h3>
 	{#if weeks.length}
 		<SeasonHill {art} {sport} {who} {weeks} {current} goalAsks={facts?.goalAsks ?? null} {me} />
 	{/if}
 	{#if isGoal && facts}
 		<dl class="facts">
 			<div>
-				<dt>Biggest week</dt>
+				<dt>{m.biggest_week}</dt>
 				<dd>{hours(facts.biggestWeek)}</dd>
 			</div>
 			<div>
-				<dt>Goal asks</dt>
+				<dt>{m.goal_asks}</dt>
 				<dd>{facts.goalAsks != null ? hours(facts.goalAsks) : '--'}</dd>
 			</div>
 			<div>
-				<dt>Longest {facts.longestLabel}</dt>
+				<dt>{m.longest_label(longestNoun)}</dt>
 				<dd>{hours(facts.longestSession)}</dd>
 			</div>
 		</dl>
 	{/if}
 
 	{#if week?.current}
-		<h3>How you are doing</h3>
+		<h3>{m.how_doing}</h3>
 		<FormFacts {form} />
 		<div class="rows">
 			<button class="row" onclick={onfeel}>
-				<b>How do you feel?</b>
+				<b>{m.how_feel}</b>
 				<CoachIcon name="next" />
 			</button>
 			<button class="row" onclick={onwhy}>
-				<b>Why this day</b>
+				<b>{m.why_this_day}</b>
 				<CoachIcon name="next" />
 			</button>
 		</div>

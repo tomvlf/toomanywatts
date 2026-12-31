@@ -17,6 +17,8 @@ import type {
 import { firstWatt } from '../../application/queries/zones';
 import type { TrainingZone } from '../../application/dto';
 import { hundredths, show, signed, tenths, text, whole } from './sheet-format';
+import { messages } from '../messages';
+import type { Messages } from '../messages';
 
 /** The activity's totals: the stored summary, else what the GPS track adds up to. */
 export type SheetTotals = Readonly<{
@@ -55,38 +57,39 @@ export function headline(
 	totals: SheetTotals,
 	measured: MeasuredSummary | null
 ): NamedNumber[] {
+	const m = messages();
 	const pace = detail.sport?.unit === 'pace';
 	const summary = detail.recording.summary;
 	const power = measured?.avgPower ?? summary?.avgPower ?? null;
 	const hr = measured?.avgHr ?? summary?.avgHr ?? null;
-	const time: NamedNumber = ['Time', formatClock(totals.seconds)];
+	const time: NamedNumber = [m.stat_time, formatClock(totals.seconds)];
 
 	// Outdoor: distance, time, speed, climbing, then power or heart rate.
 	if (totals.distanceKm !== null && detail.recording.trackId) {
 		const stats: NamedNumber[] = [
-			['Distance', `${tenths(totals.distanceKm)} km`],
+			[m.stat_distance, `${tenths(totals.distanceKm)} km`],
 			time,
-			[pace ? 'Pace' : 'Speed', text(show('speed', totals.speed, pace))],
-			['Climbing', text(show('elevation', totals.climbedM, false))]
+			[pace ? m.stat_pace : m.stat_speed, text(show('speed', totals.speed, pace))],
+			[m.stat_climbing, text(show('elevation', totals.climbedM, false))]
 		];
-		if (power !== null) stats.push(['Power', text(show('power', power, false))]);
-		else if (hr !== null) stats.push(['Heart rate', text(show('hr', hr, false))]);
+		if (power !== null) stats.push([m.stat_power, text(show('power', power, false))]);
+		else if (hr !== null) stats.push([m.stat_heart_rate, text(show('hr', hr, false))]);
 		return stats;
 	}
 
 	// Indoor: time, the effort, normalized power when known, and the load.
 	const stats: NamedNumber[] = [time];
 	if (power !== null) {
-		stats.push(['Power', text(show('power', power, false))]);
+		stats.push([m.stat_power, text(show('power', power, false))]);
 		if (measured?.normalizedPower != null)
-			stats.push(['Normalized', text(show('power', measured.normalizedPower, false))]);
+			stats.push([m.stat_normalized, text(show('power', measured.normalizedPower, false))]);
 	} else if (hr !== null) {
-		stats.push(['Heart rate', text(show('hr', hr, false))]);
+		stats.push([m.stat_heart_rate, text(show('hr', hr, false))]);
 	} else {
 		// Neither power nor heart rate was measured; the absence shows, never a zero.
-		stats.push(['Power', '--']);
+		stats.push([m.stat_power, '--']);
 	}
-	stats.push(['Load', whole(loadOf(detail.recording))]);
+	stats.push([m.stat_load, whole(loadOf(detail.recording))]);
 	return stats;
 }
 
@@ -110,6 +113,7 @@ export function numberGroups(
 	totals: SheetTotals,
 	measured: MeasuredSummary | null
 ): NumberGroup[] {
+	const m = messages();
 	const { recording, notes } = detail;
 	const pace = detail.sport?.unit === 'pace';
 	const summary = recording.summary;
@@ -118,52 +122,52 @@ export function numberGroups(
 	const power = measured?.avgPower ?? summary?.avgPower ?? null;
 	const groups: NumberGroup[] = [
 		{
-			name: 'Time and distance',
+			name: m.time_and_distance,
 			rows: [
-				['Time', formatClock(totals.seconds)],
-				['Distance', totals.distanceKm === null ? '--' : `${tenths(totals.distanceKm)} km`],
-				['Climbing', text(show('elevation', totals.climbedM, false))],
-				[pace ? 'Average pace' : 'Average speed', speed(totals.speed)],
-				[pace ? 'Fastest pace' : 'Top speed', speed(measured?.maxSpeed)]
+				[m.stat_time, formatClock(totals.seconds)],
+				[m.stat_distance, totals.distanceKm === null ? '--' : `${tenths(totals.distanceKm)} km`],
+				[m.stat_climbing, text(show('elevation', totals.climbedM, false))],
+				[pace ? m.stat_average_pace : m.stat_average_speed, speed(totals.speed)],
+				[pace ? m.stat_fastest_pace : m.stat_top_speed, speed(measured?.maxSpeed)]
 			]
 		}
 	];
 	if (power !== null)
 		groups.push({
-			name: 'Power',
+			name: m.stat_power,
 			rows: [
-				['Average power', text(show('power', power, false))],
-				['Normalized power', text(show('power', measured?.normalizedPower, false))],
-				['Highest power', text(show('power', measured?.maxPower, false))],
-				['Variability', hundredths(measured?.variability)],
-				['Work', withUnit(whole(measured?.workKj ?? summary?.workKj), 'kJ')]
+				[m.stat_average_power, text(show('power', power, false))],
+				[m.stat_normalized_power, text(show('power', measured?.normalizedPower, false))],
+				[m.stat_highest_power, text(show('power', measured?.maxPower, false))],
+				[m.stat_variability, hundredths(measured?.variability)],
+				[m.stat_work, withUnit(whole(measured?.workKj ?? summary?.workKj), 'kJ')]
 			]
 		});
 	groups.push({
-		name: 'Heart and cadence',
+		name: m.heart_and_cadence,
 		rows: [
-			['Average heart rate', text(show('hr', measured?.avgHr ?? summary?.avgHr, false))],
-			['Highest heart rate', text(show('hr', measured?.maxHr, false))],
-			['Heart rate drift', percent(tenths(recording.performance?.decoupling))],
-			['Average cadence', text(show('cadence', measured?.avgCadence, false))]
+			[m.stat_average_hr, text(show('hr', measured?.avgHr ?? summary?.avgHr, false))],
+			[m.stat_highest_hr, text(show('hr', measured?.maxHr, false))],
+			[m.heart_rate_drift, percent(tenths(recording.performance?.decoupling))],
+			[m.stat_average_cadence, text(show('cadence', measured?.avgCadence, false))]
 		]
 	});
 	const used: NamedNumber[] = [];
-	if (notes?.ftp.value != null) used.push(['FTP used', `${whole(notes.ftp.value)} W`]);
+	if (notes?.ftp.value != null) used.push([m.ftp_used, `${whole(notes.ftp.value)} W`]);
 	if (notes?.paceSeconds.value != null)
-		used.push(['Threshold pace used', `${formatClock(notes.paceSeconds.value)} /km`]);
+		used.push([m.threshold_pace_used, `${formatClock(notes.paceSeconds.value)} /km`]);
 	if (notes?.hr.value != null)
-		used.push(['Threshold heart rate used', `${whole(notes.hr.value)} bpm`]);
+		used.push([m.threshold_hr_used, `${whole(notes.hr.value)} bpm`]);
 	const eddington = recording.performance?.eddington;
 	groups.push({
-		name: 'Training load',
+		name: m.training_load,
 		rows: [
-			['Load', whole(loadOf(recording))],
+			[m.stat_load, whole(loadOf(recording))],
 			...(power === null
 				? []
-				: ([['Intensity', hundredths(measured?.intensity)]] as NamedNumber[])),
-			...(used.length ? used : ([['Threshold used', '--']] as NamedNumber[])),
-			...(eddington == null ? [] : ([['Eddington', whole(eddington)]] as NamedNumber[]))
+				: ([[m.stat_intensity, hundredths(measured?.intensity)]] as NamedNumber[])),
+			...(used.length ? used : ([[m.threshold_used, '--']] as NamedNumber[])),
+			...(eddington == null ? [] : ([[m.eddington, whole(eddington)]] as NamedNumber[]))
 		],
 		...(loadOf(recording) === null &&
 			recording.performance?.loadReason && { note: recording.performance.loadReason })
@@ -192,27 +196,29 @@ export type ZoneBar = Readonly<{
 	hue: number;
 }>;
 
-/** Short names that fit beside a bar; the full names are under "Charts and tables". */
-const POWER_NAMES: Readonly<Record<string, readonly [name: string, hue: number]>> = {
-	z1z2: ['Endurance', 2],
-	z1: ['Recovery', 1],
-	z2: ['Endurance', 2],
-	z3: ['Tempo', 3],
-	z4: ['Threshold', 4],
-	z5plus: ['VO₂max', 5],
-	z5: ['VO₂max', 5],
-	z6: ['Anaerobic', 6],
-	z7: ['Sprint', 7]
+/** Short names that fit beside a bar, as keys into the catalog's zone words; the hue stays here. */
+const POWER_NAMES: Readonly<
+	Record<string, readonly [zone: keyof Messages['zones'], hue: number]>
+> = {
+	z1z2: ['endurance', 2],
+	z1: ['recovery', 1],
+	z2: ['endurance', 2],
+	z3: ['tempo', 3],
+	z4: ['threshold', 4],
+	z5plus: ['vo2max', 5],
+	z5: ['vo2max', 5],
+	z6: ['anaerobic', 6],
+	z7: ['sprint', 7]
 };
-/** The names of the heart rate zones. */
-const HEART_NAMES: readonly string[] = [
-	'Recovery',
-	'Aerobic',
-	'Tempo',
-	'Threshold',
-	'Above',
-	'VO₂max',
-	'Anaerobic'
+/** The names of the heart rate zones, as keys into the catalog's zone words. */
+const HEART_NAMES: readonly (keyof Messages['zones'])[] = [
+	'recovery',
+	'aerobic',
+	'tempo',
+	'threshold',
+	'above',
+	'vo2max',
+	'anaerobic'
 ];
 
 /** Each time as a part of the longest, from 0 to 1. */
@@ -222,11 +228,16 @@ const shares = (seconds: readonly number[]) => {
 };
 
 /** "200 to 238", "0 to 145" for the lowest zone, "397 and up" for the highest. */
-const between = (low: number | null, high: number | null) =>
-	high === null ? `${low ?? 0} and up` : `${low ?? 0} to ${high}`;
+const between = (low: number | null, high: number | null) => {
+	const m = messages();
+	return high === null
+		? m.and_up(String(low ?? 0))
+		: m.between(String(low ?? 0), String(high));
+};
 
 /** Time in power zones, in watts of the FTP the analysis used or in % without one. */
 export function powerZoneBars(bands: PowerBands, ftp: number | null): ZoneBar[] {
+	const m = messages();
 	const seconds = bands.bands.map(({ minutes }) => minutes * 60);
 	const size = shares(seconds);
 	return bands.bands.map((band, i) => {
@@ -234,14 +245,14 @@ export function powerZoneBars(bands: PowerBands, ftp: number | null): ZoneBar[] 
 		const from = (limit: number) => (ftp === null ? limit + 1 : firstWatt(limit, ftp));
 		const low = band.fromPercent === null ? null : from(band.fromPercent);
 		const high = band.toPercent === null ? null : from(band.toPercent) - 1;
-		const [name, hue] = POWER_NAMES[band.id] ?? [band.name, 1];
+		const entry = POWER_NAMES[band.id];
 		return {
 			id: band.id,
-			name,
+			name: entry ? m.zones[entry[0]] : band.name,
 			range: `${between(low, high)}${ftp === null ? '%' : ''}`,
 			seconds: seconds[i],
 			share: size[i],
-			hue
+			hue: entry ? entry[1] : 1
 		};
 	});
 }
@@ -251,15 +262,19 @@ export function heartZoneBars(
 	zones: readonly TrainingZone[],
 	seconds: readonly number[]
 ): ZoneBar[] {
+	const m = messages();
 	const size = shares(seconds);
-	return zones.map((zone, i) => ({
-		id: zone.id,
-		name: HEART_NAMES[i] ?? zone.name,
-		range: between(zone.low, zone.high),
-		seconds: seconds[i],
-		share: size[i],
-		hue: i + 1
-	}));
+	return zones.map((zone, i) => {
+		const key = HEART_NAMES[i];
+		return {
+			id: zone.id,
+			name: key ? m.zones[key] : zone.name,
+			range: between(zone.low, zone.high),
+			seconds: seconds[i],
+			share: size[i],
+			hue: i + 1
+		};
+	});
 }
 
 /** Durations the page lists, out of the longer stored curve. */
@@ -285,6 +300,7 @@ export type EffortRow = Readonly<{
 
 /** The stored power curve at the listed durations, with where each effort happened. */
 export function effortRows(curve: readonly CurveRow[], spans: readonly BestSpan[]): EffortRow[] {
+	const m = messages();
 	return EFFORT_SECONDS.flatMap((seconds) => {
 		const row = curve.find((candidate) => candidate.seconds === seconds);
 		if (!row) return [];
@@ -299,7 +315,7 @@ export function effortRows(curve: readonly CurveRow[], spans: readonly BestSpan[
 					row.best === null
 						? '--'
 						: best
-							? `${signed(row.value - row.best)} W, best`
+							? m.best_note(signed(row.value - row.best))
 							: `${Math.round((row.value / row.best) * 100)}%`,
 				share: row.best === null ? null : Math.min(1, row.value / row.best),
 				best,

@@ -9,7 +9,6 @@ import type { IndoorControl } from '$lib/shared-kernel/sports';
 import type { Cockpit, FinishReview, LiveReading } from '$lib/activity';
 import {
 	accumulate,
-	CONTROL_LABELS,
 	NO_TOTALS,
 	shiftKey,
 	stepKey,
@@ -17,6 +16,7 @@ import {
 	type RideTotals,
 	type StepDirection
 } from './cockpit';
+import { messages } from './messages';
 import {
 	type RunStep,
 	type WorkoutController,
@@ -173,7 +173,7 @@ export class RideSession {
 			const request = await prepare();
 			if (request && !this.#disposed) await this.#begin(request);
 		} catch (reason) {
-			this.error = `Cannot start: ${String(reason)}`;
+			this.error = messages().cannot_start(String(reason));
 		} finally {
 			this.busy = false;
 		}
@@ -189,7 +189,8 @@ export class RideSession {
 		this.#sport = request.sport;
 		this.#resistance = request.resistance;
 		const plan = request.plan;
-		this.workoutNotice = plan && !plan.ok ? `Recording without workout steps: ${plan.error}` : '';
+		this.workoutNotice =
+			plan && !plan.ok ? messages().recording_without_workout(plan.error) : '';
 		const result = await capture.beginActivity(
 			request.sport,
 			request.mode,
@@ -251,7 +252,7 @@ export class RideSession {
 				(next) => (this.courseSnapshot = next),
 				request.mass === null
 			);
-			if (!run.ok) this.error = `Recording without the course: ${run.error}`;
+			if (!run.ok) this.error = messages().recording_without_course(run.error);
 			else {
 				this.coursePoints = request.course.points;
 				this.course = run.value;
@@ -264,12 +265,12 @@ export class RideSession {
 				this.course,
 				(next) => (this.shiftingSnapshot = next)
 			);
-			if (!run.ok) this.error = `Recording without virtual shifting: ${run.error}`;
+			if (!run.ok) this.error = messages().recording_without_shifting(run.error);
 			else this.shifting = run.value;
 		}
 		if (plan?.ok) {
 			const run = capture.runWorkout(cockpit, plan.value, (next) => this.#workoutSnapshot(next));
-			if (!run.ok) this.workoutNotice = `Recording without workout steps: ${run.error}`;
+			if (!run.ok) this.workoutNotice = messages().recording_without_workout(run.error);
 			else {
 				this.steps = plan.value.steps;
 				this.workout = run.value;
@@ -322,7 +323,7 @@ export class RideSession {
 				this.#releaseScreen();
 			}
 		} catch (reason) {
-			this.error = `Cannot finish: ${String(reason)}`;
+			this.error = messages().cannot_finish(String(reason));
 		} finally {
 			this.busy = false;
 		}
@@ -346,7 +347,7 @@ export class RideSession {
 				await this.#deps.open(saved.value, this.#sport);
 			}
 		} catch (reason) {
-			this.error = `Cannot open saved activity: ${String(reason)}`;
+			this.error = messages().cannot_open_saved(String(reason));
 		} finally {
 			this.busy = false;
 		}
@@ -361,9 +362,12 @@ export class RideSession {
 		try {
 			const result = await active.control(command, target);
 			if (!result.ok) this.error = result.error;
-			else this.status = `Accepted: ${CONTROL_LABELS[command]} ${target}`;
+			else {
+				const m = messages();
+				this.status = m.accepted(m.control_labels[command], target);
+			}
 		} catch (reason) {
-			this.error = `Control failed: ${String(reason)}`;
+			this.error = messages().control_failed(String(reason));
 		} finally {
 			this.#commanding = false;
 		}
@@ -494,7 +498,7 @@ export class RideSession {
 			const result = await this.active.pause();
 			if (!result.ok) this.error = result.error;
 		} catch (reason) {
-			this.error = `Cannot pause: ${String(reason)}`;
+			this.error = messages().cannot_pause(String(reason));
 		} finally {
 			this.busy = false;
 		}
@@ -513,7 +517,7 @@ export class RideSession {
 			}
 			this.paused = false;
 		} catch (reason) {
-			this.error = `Cannot resume: ${String(reason)}`;
+			this.error = messages().cannot_resume(String(reason));
 		} finally {
 			this.busy = false;
 		}
@@ -530,7 +534,7 @@ export class RideSession {
 			if (!result.ok) this.error = result.error;
 			else this.gpsHeld = true;
 		} catch (reason) {
-			this.error = `Cannot pause GPS: ${String(reason)}`;
+			this.error = messages().cannot_pause_gps(String(reason));
 		} finally {
 			this.busy = false;
 		}
@@ -547,7 +551,7 @@ export class RideSession {
 			if (!result.ok) this.error = result.error;
 			else this.gpsHeld = false;
 		} catch (reason) {
-			this.error = `Cannot resume GPS: ${String(reason)}`;
+			this.error = messages().cannot_resume_gps(String(reason));
 		} finally {
 			this.busy = false;
 		}

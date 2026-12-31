@@ -33,6 +33,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { climbedBetween, type RouteSummary } from '../../application/dto';
 	import GpxRouteImport from '../GpxRouteImport.svelte';
+	import { messages } from '../messages';
 	import { landOf } from './land';
 	import { LEAST_STEPS, metresAt, movePart, stepsOf } from './part';
 	import RouteLand from './RouteLand.svelte';
@@ -51,6 +52,9 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 		ongoal: (id: string) => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
+
 	/** Every stored route, by name; null while they are read. */
 	let routes = $state.raw<readonly RouteSummary[] | null>(null);
 	/** What went wrong, in words. */
@@ -60,7 +64,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 	/** The routes below it. */
 	const others = $derived(routes?.filter((other) => other !== route) ?? []);
 	/** What a route without a name is called. */
-	const nameOf = (item: RouteSummary) => item.name ?? 'Unnamed route';
+	const nameOf = (item: RouteSummary) => item.name ?? m.unnamed_route;
 
 	/** The length of the route in steps of the handles. */
 	const steps = $derived(route ? stepsOf(route.lengthM) : 0);
@@ -84,7 +88,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 			if (listed.ok) routes = listed.value;
 			else problem = listed.error;
 		} catch (cause) {
-			problem = `Cannot read your routes: ${String(cause)}`;
+			problem = m.read_routes_failed(String(cause));
 		}
 	}
 	onMount(() => void read());
@@ -171,11 +175,11 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 		const { id } = route!;
 		try {
 			const saved = await save(id);
-			if (!saved.ok) return void (refused = saved.error ?? 'Cannot save this.');
+			if (!saved.ok) return void (refused = saved.error ?? m.save_failed);
 			more = false;
 			await read();
 		} catch (cause) {
-			refused = `Cannot save this: ${String(cause)}`;
+			refused = m.save_failed_cause(String(cause));
 		}
 	}
 	/** Give the route another name. */
@@ -199,13 +203,13 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 {#snippet add()}
 	<span class="add">
 		<svg viewBox="0 0 56 34" aria-hidden="true"><path d="M28 8v18M19 17h18" /></svg>
-		<b>Add GPX</b>
+		<b>{m.add_gpx}</b>
 	</span>
 {/snippet}
-{#snippet addFirst()}<span class="go">Add GPX</span>{/snippet}
+{#snippet addFirst()}<span class="go">{m.add_gpx}</span>{/snippet}
 
 <div class="routes" aria-busy={!routes && !problem}>
-	<section class="art" aria-label="Route" bind:this={art} bind:clientHeight={artHeight}>
+	<section class="art" aria-label={m.route_picture} bind:this={art} bind:clientHeight={artHeight}>
 		<RouteLand
 			shape={route?.shape ?? null}
 			from={steps ? part.from / steps : 0}
@@ -215,17 +219,17 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 		/>
 		{#if routes}
 			<div class="words" bind:offsetHeight={words}>
-				<h1 bind:this={heading} tabindex="-1">{route ? nameOf(route) : 'No routes'}</h1>
+				<h1 bind:this={heading} tabindex="-1">{route ? nameOf(route) : m.no_routes}</h1>
 				{#if route}
 					<p>
 						<span>{formatKm(toM - fromM)} <small>km</small></span>
-						<span>{climbed === null ? '--' : formatNumber(climbed)} <small>m up</small></span>
+						<span>{climbed === null ? '--' : formatNumber(climbed)} <small>{m.metres_up}</small></span>
 					</p>
 					{#if cut}
 						<button
 							type="button"
 							class="pill"
-							aria-label="Part from {formatKmRange(fromM, toM)}; ride the whole route"
+							aria-label={m.part_ride_whole(formatKmRange(fromM, toM))}
 							onclick={() => void pick(route.id)}
 						>
 							{formatKmRange(fromM, toM)}
@@ -236,7 +240,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 			</div>
 		{/if}
 		{#if route}
-			<button type="button" class="more" aria-label="More for {nameOf(route)}" onclick={openMore}>
+			<button type="button" class="more" aria-label={m.more_for(nameOf(route))} onclick={openMore}>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle
 						cx="19"
@@ -254,7 +258,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 						max={steps}
 						value={part.from}
 						style:z-index={part.from > steps / 2 ? 1 : 0}
-						aria-label="Start of the part"
+						aria-label={m.part_start}
 						aria-valuetext="{formatKm(fromM)} km"
 						oninput={({ currentTarget }) => drag('from', currentTarget)}
 					/>
@@ -264,7 +268,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 						min="0"
 						max={steps}
 						value={part.to}
-						aria-label="Finish of the part"
+						aria-label={m.part_finish}
 						aria-valuetext="{formatKm(toM)} km"
 						oninput={({ currentTarget }) => drag('to', currentTarget)}
 					/>
@@ -273,18 +277,18 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 		{/if}
 	</section>
 
-	<section class="panel" bind:this={panel} aria-label="Your routes">
+	<section class="panel" bind:this={panel} aria-label={m.your_routes}>
 		{#if problem}<p role="alert">{problem}</p>{/if}
 		{#if route?.shape}
-			<button type="button" class="go" onclick={start}>Start</button>
+			<button type="button" class="go" onclick={start}>{m.start}</button>
 			<button type="button" class="go quiet wide" onclick={() => ongoal(route.id)}>
-				Make it my goal
+				{m.make_goal}
 			</button>
 		{:else if route}
-			<p class="why">This file has no heights.</p>
+			<p class="why">{m.no_heights}</p>
 		{/if}
 		{#if others.length}
-			<ul aria-label="Other routes">
+			<ul aria-label={m.other_routes}>
 				{#each others as other (other.id)}
 					<li>
 						<button type="button" class="row" onclick={() => void pick(other.id)}>
@@ -305,18 +309,21 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 </div>
 
 {#if route}
-	<Sheet title={asking ? `Remove ${nameOf(route)}?` : nameOf(route)} bind:open={more}>
+	<Sheet
+		title={asking ? m.remove_route_confirm(nameOf(route)) : nameOf(route)}
+		bind:open={more}
+	>
 		{#if asking}
 			<div class="choices">
-				<button type="button" class="go" onclick={remove}>Remove</button>
-				<button type="button" class="go quiet" onclick={() => (asking = false)}>Keep</button>
+				<button type="button" class="go" onclick={remove}>{m.remove}</button>
+				<button type="button" class="go quiet" onclick={() => (asking = false)}>{m.keep}</button>
 			</div>
 		{:else}
 			<form onsubmit={rename}>
-				<label>Name <input bind:value={name} maxlength="120" autocomplete="off" /></label>
-				<button class="go">Save name</button>
+				<label>{m.name_label} <input bind:value={name} maxlength="120" autocomplete="off" /></label>
+				<button class="go">{m.save_name}</button>
 			</form>
-			<button type="button" class="go quiet wide" onclick={() => (asking = true)}>Remove</button>
+			<button type="button" class="go quiet wide" onclick={() => (asking = true)}>{m.remove}</button>
 		{/if}
 		{#if refused}<p role="alert">{refused}</p>{/if}
 	</Sheet>

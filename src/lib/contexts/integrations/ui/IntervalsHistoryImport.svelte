@@ -3,6 +3,7 @@
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HistoryImport, ImportProgress, ImportStatus } from '../application/dto';
+	import { messages } from './messages';
 
 	/**
 	 * Import past rides and runs from Intervals.icu into this browser. The run is started by
@@ -27,6 +28,9 @@
 		/** Whether there is a connection to the internet. */
 		online: boolean;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 
 	/** At least two digits. */
 	const pad = (n: number) => String(n).padStart(2, '0');
@@ -87,53 +91,53 @@
 
 	/** The result in words. */
 	const counts = (run: HistoryImport) =>
-		`${run.imported} imported, ${run.duplicates} already here, ${run.skipped} skipped, ${run.failed} failed`;
+		m.import_counts(run.imported, run.duplicates, run.skipped, run.failed);
 </script>
 
 <section class="history" aria-labelledby="intervals-history-heading">
-	<h3 id="intervals-history-heading">Import history</h3>
+	<h3 id="intervals-history-heading">{m.import_history}</h3>
 	<p>
 		{#if status?.through}
 			{formatDate(status.from)} – {formatDate(status.through)}
 		{:else if status}
-			From {formatDate(status.from)}…
+			{m.from_since(formatDate(status.from))}
 		{:else}
 			--
 		{/if}
 	</p>
 	<div class="controls">
 		<label>
-			From
+			{m.from_label}
 			<input type="date" bind:value={from} max={today} disabled={running !== null} required />
 		</label>
 		{#if running}
-			<button type="button" onclick={() => running?.abort()}>Stop</button>
+			<button type="button" onclick={() => running?.abort()}>{m.stop}</button>
 		{:else}
 			<button type="button" onclick={start} disabled={!online || !from}>
-				{status ? 'Continue' : 'Import'}
+				{status ? m.continue_import : m.import}
 			</button>
 		{/if}
 	</div>
-	{#if !online && !running}<p>Offline</p>{/if}
+	{#if !online && !running}<p>{m.offline}</p>{/if}
 	<p role="status" aria-live="polite">
 		{#if running && progress}
 			{formatDate(progress.oldest)} – {formatDate(progress.newest)} · {progress.done}/{progress.total}
 			·
-			{progress.imported} imported
+			{m.imported_count(progress.imported)}
 		{:else if running}
-			Loading…
+			{m.loading}
 		{:else if outcome}
 			{counts(outcome)}
-			{#if outcome.complete}· Up to date{:else if outcome.stopped?.why !== 'failure'}{outcome
+			{#if outcome.complete}· {m.up_to_date}{:else if outcome.stopped?.why !== 'failure'}{outcome
 					.stopped?.message}{/if}
 		{/if}
 	</p>
 	<p role="alert">
-		{#if outcome?.stopped?.why === 'failure'}Stopped: {outcome.stopped.message}{/if}{error}
+		{#if outcome?.stopped?.why === 'failure'}{m.stopped_with(outcome.stopped.message)}{/if}{error}
 	</p>
 	{#if outcome?.reasons.length}
 		<details>
-			<summary>{outcome.reasons.length} skipped</summary>
+			<summary>{m.skipped_count(outcome.reasons.length)}</summary>
 			<ul>
 				{#each outcome.reasons as reason, index (index)}<li>{reason}</li>{/each}
 			</ul>

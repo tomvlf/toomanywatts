@@ -4,9 +4,18 @@
  */
 
 import { KEY_REFUSED } from '../../domain/sync';
+import {
+	applyServerRemaining,
+	budgetAllows,
+	budgetFor,
+	spendRequest,
+	SYNC_BUDGET_EXHAUSTED,
+	type SyncBudget
+} from '../../domain/sync-budget';
+import { localDay } from '../../domain/history';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection, type StoredCredential } from '../../domain/model';
-import type { IntervalsGateway, ItemResult } from '../../domain/ports';
+import type { IntervalsGateway, ItemResult, SyncBudgetStore } from '../../domain/ports';
 import {
 	parseActivities,
 	parseAthlete,
@@ -28,7 +37,15 @@ export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source
 /** Sends a request and waits for the answer. */
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 /** The network calls the gateway makes, replaceable in tests. */
-export type HttpDeps = Readonly<{ fetch: Fetch; online: () => boolean }>;
+export type HttpDeps = Readonly<{
+	fetch: Fetch;
+	online: () => boolean;
+	/** The OAuth daily budget; present only when the gateway enforces it. */
+	budget?: SyncBudgetContext;
+}>;
+
+/** Where the OAuth daily request budget lives and how to read the current moment. */
+export type SyncBudgetContext = Readonly<{ store: SyncBudgetStore; now: () => number }>;
 
 /** The real browser. Tests use a stand-in. */
 const browser: HttpDeps = {
@@ -83,6 +100,19 @@ export async function request(
 	// The base carries a path, so nothing appended to it can change the host.
 	const url = `${INTERVALS_API}${path}`;
 	if (!deps.online()) return err('Intervals.icu is unavailable offline.');
+	// OAuth connections spend from the daily request budget (owner decision D6): the request
+	// is counted when it is sent, and the response's X-RateLimit-Remaining header can only
+	// lower the local count. API keys keep their own per-key limits and are not budgeted.
+	// A storage failure fails open: sync keeps working and the next successful write resumes.
+	const budget = credential.kind === 'oauth' ? deps.budget : undefined;
+	let spent: SyncBudget | null = null;
+	if (budget) {
+		const stored = budget.store.read();
+		const current = budgetFor(stored.ok ? stored.value : null, localDay(budget.now()));
+		if (!budgetAllows(current)) return err(SYNC_BUDGET_EXHAUSTED);
+		spent = spendRequest(current);
+		budget.store.write(spent);
+	}
 	let response: Response;
 	try {
 		response = await deps.fetch(url, {
@@ -103,6 +133,11 @@ export async function request(
 			return err('Intervals.icu did not answer in time. Try again later.');
 		return err('Cannot reach Intervals.icu. Check the connection and try again.');
 	}
+	if (budget && spent) {
+		budget.store.write(
+			applyServerRemaining(spent, response.headers.get('X-RateLimit-Remaining'))
+		);
+	}
 	if (!response.ok) return { ok: false, error: failure(response), ...scopeOf(response.status) };
 	return { ok: true, value: response };
 }
@@ -120,7 +155,11 @@ export async function json(response: Response): Promise<Result<unknown>> {
  * The Intervals.icu HTTP gateway. Every request goes to `https://intervals.icu` with the
  * athlete key, and none is made while offline.
  */
-export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
+export function intervalsGateway(
+	deps: HttpDeps = browser,
+	budget?: SyncBudgetContext
+): IntervalsGateway {
+	const http: HttpDeps = budget ? { ...deps, budget } : deps;
 	/** GET one JSON resource under the connected athlete and parse it. */
 	async function readJson<T>(
 		connection: StoredConnection,
@@ -128,7 +167,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		parse: (body: unknown) => Result<T>
 	): Promise<Result<T>> {
 		const athlete = `/athlete/${encodeURIComponent(connection.athleteId)}`;
-		const response = await request(deps, connection.credential, `${athlete}${path}`);
+		const response = await request(http, connection.credential, `${athlete}${path}`);
 		if (!response.ok) return response;
 		const body = await json(response.value);
 		return body.ok ? parse(body.value) : body;
@@ -136,7 +175,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 	return {
 		/** Asks which account belongs to the credential. */
 		async athlete(credential) {
-			const response = await request(deps, credential, '/athlete/0');
+			const response = await request(http, credential, '/athlete/0');
 			if (!response.ok) return response;
 			const body = await json(response.value);
 			return body.ok ? parseAthlete(body.value) : body;
@@ -144,7 +183,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		/** Revokes an OAuth token server-side; API-key connections need no request. */
 		async revoke(connection) {
 			if (connection.credential.kind !== 'oauth') return ok(undefined);
-			const response = await request(deps, connection.credential, '/disconnect-app', {
+			const response = await request(http, connection.credential, '/disconnect-app', {
 				method: 'DELETE'
 			});
 			if (!response.ok) return err(response.error);
@@ -164,7 +203,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 				device_name: 'Too Many Watts'
 			});
 			const response = await request(
-				deps,
+				http,
 				connection.credential,
 				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`,
 				{ method: 'POST', body: form }
@@ -181,7 +220,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 				fields: ACTIVITY_FIELDS
 			});
 			const response = await request(
-				deps,
+				http,
 				connection.credential,
 				`/athlete/${encodeURIComponent(connection.athleteId)}/activities?${query}`
 			);
@@ -222,7 +261,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 				})
 			}));
 			const response = await request(
-				deps,
+				http,
 				connection.credential,
 				`/athlete/${encodeURIComponent(connection.athleteId)}/events/bulk?upsert=true`,
 				{
@@ -237,7 +276,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		/** Deletes one event; only TMW-marked events are ever passed here. */
 		async deleteEvent(connection, eventId) {
 			const response = await request(
-				deps,
+				http,
 				connection.credential,
 				`/athlete/${encodeURIComponent(connection.athleteId)}/events/${encodeURIComponent(eventId)}`,
 				{ method: 'DELETE' }
@@ -268,7 +307,7 @@ export function intervalsGateway(deps: HttpDeps = browser): IntervalsGateway {
 		/** Downloads the original file of one activity. */
 		async fitFile(connection, activityId) {
 			const response = await request(
-				deps,
+				http,
 				connection.credential,
 				`/activity/${encodeURIComponent(activityId)}/fit-file`
 			);

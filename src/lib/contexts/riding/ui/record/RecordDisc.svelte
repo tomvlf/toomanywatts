@@ -24,6 +24,7 @@ Draws the record.
 	import { recordPaint, RECORD_TOKENS } from './paint';
 	import type { RideDisc } from './ride-pieces';
 	import { drawTrackLabel } from './track-label';
+	import { messages } from '../messages';
 
 	/**
 	 * The record itself: the only component that touches a canvas. It draws the vinyl, the
@@ -75,6 +76,8 @@ Draws the record.
 		track?: { path: readonly LatLng[]; position: LatLng | null } | null;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this screen on a switch. */
+	const m = messages();
 	/** The box around the drawing. */
 	let wrapper = $state<HTMLDivElement | null>(null);
 	/** The drawing surface. */
@@ -302,7 +305,7 @@ Draws the record.
 	<canvas class="disc-canvas" class:flush bind:this={canvas} aria-hidden="true"></canvas>
 	<div
 		class="disc-label"
-		class:aim={ring || label.sub.startsWith('of ')}
+		class:aim={ring || label.sub.startsWith(`${m.of} `)}
 		class:empty={!label.value && !label.sub}
 	>
 		<b class="disc-value">{label.value}</b>

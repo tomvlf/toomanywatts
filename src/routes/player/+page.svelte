@@ -5,12 +5,14 @@
 	import { closeSheetOnBack } from '$lib/ui/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { getSport, sportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
 	import { err, ok } from '$lib/shared-kernel/types';
 	import type { ConnectionDto } from '$lib/contexts/devices/application/dto';
 	import { GPS_UNAVAILABLE, gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
 	import { basemapTiles } from '$lib/contexts/app-shell/module';
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
+	import { messages as shellMessages } from '$lib/contexts/app-shell/ui/messages';
+	import { messages } from '$lib/contexts/riding/ui/messages';
 	import InterruptedRides from '$lib/contexts/riding/ui/InterruptedRides.svelte';
 	import LiveRecord from '$lib/contexts/riding/ui/record/LiveRecord.svelte';
 	import type { RiddenRecord } from '$lib/contexts/riding/ui/record/ride-pieces';
@@ -27,6 +29,8 @@
 
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 
 	/** Open a saved ride, as the activity page of its sport. */
 	async function openActivity(id: string, sport: string, replace = false) {
@@ -130,10 +134,10 @@
 	/** The words on the button for the options. */
 	let optionsLabel = $derived(
 		choices.simulate
-			? 'Simulator'
+			? m.simulator
 			: connectedNames.length
 				? connectedNames.join(', ')
-				: 'No sensors'
+				: m.no_sensors
 	);
 
 	// Thresholds and commands belong to one sport. Never reinterpret watts as pace on selection.
@@ -189,7 +193,7 @@
 			})
 			.catch((cause: unknown) => {
 				if (gen !== loadGen || session.disposed) return;
-				planError = `Cannot load the start shelf: ${String(cause)}`;
+				planError = m.cannot_load_shelf(String(cause));
 			})
 			.finally(() => {
 				if (gen === loadGen && !session.disposed) shelfLoading = false;
@@ -202,7 +206,7 @@
 		if (!result.ok) return result;
 		const decision = result.value?.decision;
 		if (decision?.planId !== link.planId || decision.session?.id !== link.plannedSessionId)
-			return err("This session is no longer today's recommendation.");
+			return err(m.session_not_recommended);
 		return ok(decision.session);
 	}
 
@@ -242,7 +246,7 @@
 			try {
 				session.audio = new AudioContext();
 			} catch (cause) {
-				session.error = `Sound is unavailable here: ${String(cause)}`;
+				session.error = m.sound_unavailable(String(cause));
 				return;
 			}
 		}
@@ -256,7 +260,7 @@
 		if (threshold && (!Number.isFinite(value) || value <= 0)) {
 			refusal = {
 				field: 'threshold',
-				message: pace ? 'Enter a positive pace as m:ss.' : 'Enter a positive FTP in watts.'
+				message: pace ? m.enter_positive_pace : m.enter_positive_ftp
 			};
 			optionsOpen = true;
 			return;
@@ -264,7 +268,7 @@
 		// Native validation is off, so this is the one place bad input is reported.
 		const hr = choices.hr;
 		if (hr != null && (!Number.isFinite(hr) || hr < 1)) {
-			refusal = { field: 'threshold', message: 'Enter a positive threshold heart rate in bpm.' };
+			refusal = { field: 'threshold', message: m.enter_positive_hr };
 			optionsOpen = true;
 			return;
 		}
@@ -292,7 +296,11 @@
 {#if selected.ok}
 	{@const descriptor = selected.value}
 	<!-- The heading names the cockpit for screen readers in every state; the screen shows the record. -->
-	<h1 class="visually-hidden">{riding.ok ? riding.value.label : descriptor.label} cockpit</h1>
+	<h1 class="visually-hidden">
+		{m.cockpit_title(
+			riding.ok ? sportName(riding.value.id, riding.value.label) : sportName(descriptor.id, descriptor.label)
+		)}
+	</h1>
 	{#if !session.active}
 		<StartShelf
 			records={shelf?.records ?? []}
@@ -321,12 +329,12 @@
 					ondiscard={(id) => void unsaved.discard(id)}
 				/>
 				{#if shelfLoading}
-					<p role="status">{link ? 'Checking your planned session...' : 'Loading your rides...'}</p>
+					<p role="status">{link ? m.checking_session : m.loading_rides}</p>
 				{/if}
 				{#if session.error}<p class="error" role="alert">{session.error}</p>
 					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
 				{#if planError}
-					<p class="error" role="alert">{planError} <a href={resolve('/coach')}>Coach</a></p>
+					<p class="error" role="alert">{planError} <a href={resolve('/coach')}>{shellMessages().pages.coach}</a></p>
 				{/if}
 				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
 			{/snippet}
@@ -374,14 +382,14 @@
 		<dialog
 			bind:this={mapDialog}
 			class="map-dialog"
-			aria-label="Live map of the recording"
+			aria-label={m.live_map}
 			onclose={() => (mapOpen = false)}
 			onclick={(event) => {
 				if (event.target === mapDialog) mapOpen = false;
 			}}
 		>
-			<MapPane path={mapPath} position={mapPosition} {tiles} label="Live map of the recording" />
-			<button type="button" class="map-close" onclick={() => (mapOpen = false)}>Close</button>
+			<MapPane path={mapPath} position={mapPosition} {tiles} label={m.live_map} />
+			<button type="button" class="map-close" onclick={() => (mapOpen = false)}>{m.close}</button>
 		</dialog>
 	{/if}
 {:else}<p role="alert">{selected.error}</p>{/if}

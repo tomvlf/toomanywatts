@@ -5,6 +5,7 @@
 
 import { formatClock } from '$lib/shared-kernel/units';
 import type { DistributionBin } from '../../application/queries/activity-streams';
+import { messages } from '../messages';
 
 /** Heart rate is compared across the halves only over at least this many matched seconds. */
 export const MIN_MATCHED_SECONDS = 300;
@@ -23,10 +24,11 @@ export function visibleBins(bins: readonly DistributionBin[]): DistributionBin[]
 
 /** The histogram's takeaway: where the most time went. */
 export function distributionTakeaway(bins: readonly DistributionBin[]): string {
+	const m = messages();
 	const total = bins.reduce((sum, bin) => sum + bin.seconds, 0);
-	if (!total) return 'No power was recorded.';
+	if (!total) return m.no_power_recorded;
 	const most = bins.reduce((best, bin) => (bin.seconds > best.seconds ? bin : best));
-	return `Most time at ${binLabel(most)}: ${formatClock(most.seconds)} of ${formatClock(total)} with power.`;
+	return m.most_time_at(binLabel(most), formatClock(most.seconds), formatClock(total));
 }
 
 /**
@@ -48,10 +50,10 @@ export function heartRateDrift(bins: readonly DistributionBin[]): number | null 
 
 /** Plain statement of the drift, or why there is none; never a verdict about health. */
 export function driftTakeaway(bins: readonly DistributionBin[]): string {
+	const m = messages();
 	const drift = heartRateDrift(bins);
-	if (drift === null)
-		return 'Too little time at the same power in both halves to compare heart rate.';
+	if (drift === null) return m.drift_too_little;
 	const bpm = Math.round(Math.abs(drift));
-	if (bpm === 0) return 'At the same power, heart rate was the same in both halves.';
-	return `At the same power, heart rate averaged ${bpm} bpm ${drift > 0 ? 'higher' : 'lower'} in the second half than in the first.`;
+	if (bpm === 0) return m.drift_same;
+	return m.drift_difference(bpm, drift > 0 ? m.higher : m.lower);
 }

@@ -6,10 +6,13 @@ missing catalog is seen instead of silently naming no climb.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { formatNumber } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { NamedClimbCatalogStatus } from '../application/dto';
 	import SettingRow from '$lib/ui/settings/SettingRow.svelte';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		/** Reads the catalog's version and size; unavailable offline is an error. */
@@ -26,16 +29,16 @@ missing catalog is seen instead of silently naming no climb.
 			const read = await status();
 			row = read.ok
 				? {
-						value: `${formatNumber(read.value.count)} climbs`,
-						detail: `Catalog ${read.value.version} · ${read.value.packs} packs`
+						value: m.climbs_count(read.value.count),
+						detail: m.catalog_detail(String(read.value.version), String(read.value.packs))
 					}
-				: { value: 'Unavailable', detail: read.error };
+				: { value: m.unavailable, detail: read.error };
 		})();
 	});
 </script>
 
 {#if row}
-	<SettingRow label="Named climbs" value={row.value} detail={row.detail} />
+	<SettingRow label={m.named_climbs} value={row.value} detail={row.detail} />
 {:else}
-	<p role="status">Reading named climbs…</p>
+	<p role="status">{m.reading_named_climbs}</p>
 {/if}

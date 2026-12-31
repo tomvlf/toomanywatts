@@ -5,6 +5,7 @@
 	import { findClimbs, TABS, type Find } from './all-climbs';
 	import ClimbRows from './ClimbRows.svelte';
 	import OrderSelect from './OrderSelect.svelte';
+	import { messages } from '../../messages';
 
 	/** Every climb in one list, with search. */
 	let {
@@ -29,38 +30,39 @@
 	const found = $derived(findClimbs(climbs, find));
 	/** Whether something was typed. */
 	const searching = $derived(find.text.trim() !== '');
+	const m = messages();
 </script>
 
-<Sheet title="All climbs" open inAddress first={() => field} {onclose}>
+<Sheet title={m.all_climbs} open inAddress first={() => field} {onclose}>
 	<div class="all">
 		<input
 			type="search"
-			aria-label="Search climbs"
-			placeholder="Name or place"
+			aria-label={m.search_climbs}
+			placeholder={m.name_or_place}
 			autocomplete="off"
 			value={find.text}
 			bind:this={field}
 			oninput={(event) => (find = { ...find, text: event.currentTarget.value })}
 		/>
 		<div class="tools">
-			<div class="tabs" role="group" aria-label="Show">
-				{#each TABS as [id, name] (id)}
+			<div class="tabs" role="group" aria-label={m.show}>
+				{#each TABS as tab (tab.id)}
 					<button
 						type="button"
-						aria-pressed={id === (searching ? 'all' : find.tab)}
-						onclick={() => (find = { ...find, text: '', tab: id })}
+						aria-pressed={tab.id === (searching ? 'all' : find.tab)}
+						onclick={() => (find = { ...find, text: '', tab: tab.id })}
 					>
-						{name}
+						{tab.name}
 					</button>
 				{/each}
 			</div>
 			<OrderSelect sort={find.sort} onsort={(sort) => (find = { ...find, sort })} />
 		</div>
 		{#if found.length}
-			<ClimbRows climbs={found} of={find} label="All climbs" {onopen} />
+			<ClimbRows climbs={found} of={find} label={m.all_climbs} {onopen} />
 		{:else}
 			<p role="status">
-				{searching ? `No climb called “${find.text.trim()}”` : 'No climbs yet'}
+				{searching ? m.no_climb_called(find.text.trim()) : m.no_climbs_yet}
 			</p>
 		{/if}
 		<footer>

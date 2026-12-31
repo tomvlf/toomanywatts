@@ -13,6 +13,10 @@
 	import { labelAt, linePoints, powerScale, stopNear, type Unit } from './power';
 	import { keyStep } from './slider';
 	import { outputText } from './words';
+	import { messages } from '../messages';
+
+	/** The view's words. */
+	const m = messages();
 
 	let {
 		low,
@@ -88,7 +92,7 @@
 		const nowOver = nowOutput === null || thenOutput === null || nowOutput >= thenOutput;
 		return [
 			{ who: 'then' as const, name: other, output: thenOutput, over: !nowOver },
-			{ who: 'now' as const, name: 'Today', output: nowOutput, over: nowOver }
+			{ who: 'now' as const, name: m.today, output: nowOutput, over: nowOver }
 		].flatMap(({ who, name, output, over }) => {
 			if (output === null) return [];
 			const at = labelAt(
@@ -160,7 +164,12 @@
 
 	/** The picture in one sentence, for people who hear the page. */
 	const spoken = $derived(
-		`${formatSpan(seconds)}. Today ${outputText(nowOutput, unit)}. ${other} ${outputText(thenOutput, unit)}`
+		m.power_spoken(
+			formatSpan(seconds),
+			outputText(nowOutput, unit),
+			other,
+			outputText(thenOutput, unit)
+		)
 	);
 
 	/** Goes to the duration under the finger. */
@@ -231,7 +240,7 @@
 			class="grip"
 			role="slider"
 			tabindex="0"
-			aria-label="Duration"
+			aria-label={m.stat_duration}
 			aria-valuemin={0}
 			aria-valuemax={stops.length - 1}
 			aria-valuenow={stop}

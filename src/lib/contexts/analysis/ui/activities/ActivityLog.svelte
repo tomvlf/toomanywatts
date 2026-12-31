@@ -13,6 +13,7 @@
 	} from '../../application/queries/activity-calendar';
 	import ActivityRow from './ActivityRow.svelte';
 	import { monthTitle } from './labels';
+	import { messages } from '../messages';
 
 	/**
 	 * Everything ever done, newest first, by month. Each month keeps its heading and its exact
@@ -52,6 +53,7 @@
 		/** The reader moves the list, not the page itself. */
 		onreader: () => void;
 	} = $props();
+	const m = messages();
 
 	/** Rows are filled this far outside the screen. */
 	const REACH = 600;
@@ -159,7 +161,7 @@
 <div
 	class="scroller"
 	role="region"
-	aria-label="Activities"
+	aria-label={m.activities}
 	style:--row="{sizes.row}px"
 	style:--heading="{sizes.heading}px"
 	style:scroll-padding-top="{edge}px"
@@ -188,11 +190,11 @@
 			{/if}
 		</section>
 	{:else}
-		{#if !undated.length}<p class="none">No activities</p>{/if}
+		{#if !undated.length}<p class="none">{m.no_activities}</p>{/if}
 	{/each}
 	{#if undated.length}
 		<section aria-labelledby="activities-undated">
-			<h2 id="activities-undated">No date</h2>
+			<h2 id="activities-undated">{m.no_date}</h2>
 			<ul>
 				{#each undated as item (item.id)}
 					<li><ActivityRow {item} day={null} /></li>

@@ -9,7 +9,8 @@ import {
 	memoryUploadCandidates,
 	memoryUploadLedger
 } from '../../domain/ports';
-import { KEY_REFUSED } from '../../domain/sync';
+import { KEY_REFUSED, nextLocalDayStart } from '../../domain/sync';
+import { SYNC_BUDGET_EXHAUSTED } from '../../domain/sync-budget';
 import type { StoredConnection } from '../../domain/model';
 import { SyncIntervals } from './SyncIntervals';
 
@@ -86,7 +87,7 @@ it('imports the last week, pushes the plan, refreshes, then uploads only new act
 		ops.refreshPlanned.mock.invocationCallOrder[0]
 	);
 	expect(status.read()).toEqual(
-		ok({ athleteId: 'i1', lastRunAt: now, lastOkAt: now, lastError: null, refused: false })
+		ok({ athleteId: 'i1', lastRunAt: now, lastOkAt: now, lastError: null, refused: false, deferredUntil: null })
 	);
 	expect(synced).toHaveBeenCalledWith({
 		imported: 2,
@@ -188,4 +189,23 @@ it('stops uploading when Intervals.icu itself fails', async () => {
 	ops.upload.mockResolvedValueOnce(err('Offline') as never);
 	expect(await sync()).toEqual(err('Offline'));
 	expect(status.read()).toMatchObject(ok({ lastOkAt: null, lastError: 'Offline' }));
+});
+
+it('defers until next local midnight when the OAuth budget is exhausted', async () => {
+	const { sync, ops, status } = setup();
+	ops.importHistory.mockResolvedValue(err(SYNC_BUDGET_EXHAUSTED) as never);
+	expect(await sync()).toEqual(err(SYNC_BUDGET_EXHAUSTED));
+	const deferred = status.read();
+	expect(deferred).toMatchObject(ok({ lastError: SYNC_BUDGET_EXHAUSTED, refused: false }));
+	expect(deferred.ok && deferred.value?.deferredUntil).toBe(nextLocalDayStart(now));
+	// Background triggers stay quiet while the deferral lasts.
+	expect(await sync()).toEqual(ok(null));
+	expect(ops.importHistory).toHaveBeenCalledTimes(1);
+	// A forced run (reconnect, "sync now") goes, but fails honestly again.
+	expect(await sync({ force: true })).toEqual(err(SYNC_BUDGET_EXHAUSTED));
+	expect(ops.importHistory).toHaveBeenCalledTimes(2);
+	// A later successful run clears the deferral.
+	ops.importHistory.mockResolvedValue(ok(finished) as never);
+	expect((await sync({ force: true })).ok).toBe(true);
+	expect(status.read()).toMatchObject(ok({ lastError: null, deferredUntil: null }));
 });

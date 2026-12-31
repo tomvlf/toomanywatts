@@ -5,6 +5,10 @@
 	import type { RunStep, WorkoutLap } from '../../../riding/application/dto';
 	import type { LapStats } from '../../application/queries/activity-streams';
 	import { lapRows, lapsTakeaway, type LapRow, type PreviousLaps } from './laps';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * How a structured workout went, one row per lap in ride order (DESIGN.md rule 1's table):
@@ -43,14 +47,14 @@
 	type Column = 'order' | 'ridden' | 'target' | 'power' | 'before' | 'ofTarget' | 'hr' | 'cadence';
 	/** The columns with their names. */
 	const columns: readonly { key: Column; label: string }[] = $derived([
-		{ key: 'order', label: 'Step' },
-		{ key: 'ridden', label: 'Ridden' },
-		{ key: 'target', label: 'Target' },
-		{ key: 'power', label: 'Power' },
-		...(previous ? [{ key: 'before' as const, label: 'Last time' }] : []),
-		{ key: 'ofTarget', label: '% of target' },
-		{ key: 'hr', label: 'Heart rate' },
-		{ key: 'cadence', label: 'Cadence' }
+		{ key: 'order', label: m.col_step },
+		{ key: 'ridden', label: m.ridden },
+		{ key: 'target', label: m.stat_target },
+		{ key: 'power', label: m.stat_power },
+		...(previous ? [{ key: 'before' as const, label: m.last_time }] : []),
+		{ key: 'ofTarget', label: m.pct_of_target },
+		{ key: 'hr', label: m.stat_heart_rate },
+		{ key: 'cadence', label: m.stat_cadence }
 	]);
 	/** The column the table is sorted by. */
 	let column = $state<Column>('order');
@@ -80,9 +84,9 @@
 	}
 	/** How each step ended, in words. */
 	const statusLabel: Record<LapRow['status'], string> = {
-		completed: 'Completed',
-		skipped: 'Skipped',
-		unfinished: 'Unfinished'
+		completed: m.status_completed,
+		skipped: m.skipped,
+		unfinished: m.unfinished
 	};
 	/** A number with its unit; "--" when unknown. */
 	const unit = (value: number | null, suffix: string) =>
@@ -90,7 +94,7 @@
 </script>
 
 <section aria-labelledby="laps-heading">
-	<h2 id="laps-heading">How the workout went</h2>
+	<h2 id="laps-heading">{m.how_the_workout_went}</h2>
 	<p>
 		{name ?? '--'}: {lapsTakeaway(laps, stats, steps)}
 	</p>
@@ -98,7 +102,7 @@
 	<div class="table-wrap">
 		<table>
 			<caption class="sr-only">
-				Workout steps in ride order, sortable by every numeric column
+				{m.laps_caption}
 			</caption>
 			<thead>
 				<tr>
@@ -110,8 +114,8 @@
 							<button type="button" onclick={() => sort(key)}>{label}</button>
 						</th>
 					{/each}
-					<th scope="col">Prescribed</th>
-					<th scope="col">Status</th>
+					<th scope="col">{m.prescribed}</th>
+					<th scope="col">{m.status}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -138,7 +142,7 @@
 	</div>
 	{#if previous}
 		<p class="muted">
-			Last time: <a href={resolve('/activity/[id]', { id: previous.id })}>{previous.when}</a>
+			{m.last_time}: <a href={resolve('/activity/[id]', { id: previous.id })}>{previous.when}</a>
 			{#if previous.error}· {previous.error}{/if}
 		</p>
 	{/if}

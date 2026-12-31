@@ -6,6 +6,7 @@
 	import AiSettings from '$lib/contexts/ai-chat/ui/AiSettings.svelte';
 	import ChatIcon from '$lib/contexts/ai-chat/ui/ChatIcon.svelte';
 	import ChatPage, { type Blocked } from '$lib/contexts/ai-chat/ui/ChatPage.svelte';
+	import { messages } from '$lib/contexts/ai-chat/ui/messages';
 	import {
 		localDay,
 		type ActivityListItemDto
@@ -25,6 +26,9 @@
 	 * Chat: reads the plan and the last activities on this device for its opening questions and the
 	 * week beside it. Nothing of that is sent until the athlete asks something.
 	 */
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
+
 	let calendar = $state.raw<PlanCalendarDto | null>(null);
 	/** The activities the athlete can ask about. */
 	let activities = $state.raw<readonly ActivityListItemDto[]>([]);
@@ -80,7 +84,7 @@
 		/** Checks and reads everything again. */
 		const refresh = () =>
 			void Promise.all([check(), read()])
-				.catch((cause) => (failure = `Couldn't open your data. ${String(cause)}`))
+				.catch((cause) => (failure = m.couldnt_open_data(String(cause))))
 				.finally(() => (ready = true));
 		/** Checks only whether a question can be asked. */
 		const look = () => void check().catch(() => {});
@@ -128,7 +132,7 @@
 		{#snippet change(picture: Picture, now: boolean)}
 			{#if picture.kind === 'revise'}
 				{#each picture.weeks.slice(0, 2) as item (item.name)}
-					{#if picture.weeks.length > 1 || item.name !== 'This week'}
+					{#if picture.weeks.length > 1 || item.name !== m.this_week}
 						<p class="name">{item.name}</p>
 					{/if}
 					<WeekBars week={now ? item.now : item.then} top={picture.top} label={item.name} />
@@ -138,20 +142,20 @@
 					{#each picture.warnings as warning (warning)}
 						<p class="check warn"><ChatIcon name="warn" size={20} />{warning}</p>
 					{:else}
-						<p class="check"><ChatIcon name="check" size={20} width={3} />Fits the coach’s rules</p>
+						<p class="check"><ChatIcon name="check" size={20} width={3} />{m.fits_rules}</p>
 					{/each}
 				{/if}
 			{:else}
 				<p class="plan">{picture.name}</p>
 				<p>{picture.line}</p>
 				{#if picture.replaces && !now}
-					<p class="check warn"><ChatIcon name="warn" size={20} />Takes the place of your plan</p>
+					<p class="check warn"><ChatIcon name="warn" size={20} />{m.takes_place}</p>
 				{/if}
 			{/if}
 		{/snippet}
 
 		{#snippet made(picture: Picture)}
-			{#if picture.kind === 'create'}<a href={resolve('/coach')}>Open Coach</a>{/if}
+			{#if picture.kind === 'create'}<a href={resolve('/coach')}>{m.open_coach}</a>{/if}
 		{/snippet}
 
 		{#snippet side(open: Picture | null)}
@@ -161,24 +165,24 @@
 				<h2 class="total">{hours(shown.minutes)}</h2>
 				<p class="when">
 					{then
-						? then.name === 'This week'
-							? 'If you say yes'
-							: `${then.name}, if you say yes`
-						: 'This week'}
+						? then.name === m.this_week
+							? m.if_say_yes
+							: m.say_yes_named(then.name)
+						: m.this_week}
 				</p>
 				<div class="big">
 					<WeekBars
 						week={shown}
 						top={open?.kind === 'revise' ? open.top : longestDay([shown])}
-						label="Your week"
+						label={m.your_week}
 					/>
 				</div>
 			{/if}
 		{/snippet}
 	</ChatPage>
 {:else}
-	<h1 class="visually-hidden">Chat</h1>
-	<p role="status">Loading…</p>
+	<h1 class="visually-hidden">{m.chat_title}</h1>
+	<p role="status">{m.loading}</p>
 {/if}
 
 <style>

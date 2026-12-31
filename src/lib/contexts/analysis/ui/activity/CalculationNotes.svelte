@@ -4,6 +4,10 @@
 	import { reserveFits } from '$lib/shared-kernel/load-math';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type { ActivityDetailDto, UsedThreshold } from '../../application/queries/activity-detail';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * What the stored numbers rest on, behind "How this is calculated" (DESIGN.md rules 2 and 7):
@@ -30,18 +34,18 @@
 	});
 	/** Each way of calculating in words. */
 	const methods: Record<string, string> = {
-		powerTSS: 'power against FTP (fourth-power mean of 30-second averages)',
-		rTSS: 'running speed against threshold pace, adjusted for grade',
-		hrTSS: 'heart rate against threshold heart rate',
-		none: 'none: nothing this activity measured had a threshold to compare with'
+		powerTSS: m.method_power_tss,
+		rTSS: m.method_r_tss,
+		hrTSS: m.method_hr_tss,
+		none: m.method_none
 	};
 
 	/** Where a threshold came from, in words. */
 	function source(used: UsedThreshold) {
 		if (used.value === null) return '';
-		const estimated = used.estimated ? ', estimated from your rides' : '';
-		if (used.effectiveFrom === null) return ` (typed for this session${estimated})`;
-		return ` (Athlete history from ${formatDate(used.effectiveFrom, 'date', 'UTC')}${estimated})`;
+		const estimated = used.estimated ? m.estimated_from_rides : '';
+		if (used.effectiveFrom === null) return m.source_typed(estimated);
+		return m.source_history(formatDate(used.effectiveFrom, 'date', 'UTC'), estimated);
 	}
 </script>
 
@@ -56,37 +60,37 @@
 			<dl>
 				{#if !pace}
 					<div>
-						<dt>FTP</dt>
+						<dt>{m.ftp}</dt>
 						<dd>{notes.ftp.value === null ? '--' : `${notes.ftp.value} W`}{source(notes.ftp)}</dd>
 					</div>
 				{:else}
 					<div>
-						<dt>Threshold pace</dt>
+						<dt>{m.threshold_pace}</dt>
 						<dd>{formatPace(notes.paceSeconds.value)}{source(notes.paceSeconds)}</dd>
 					</div>
 				{/if}
 				<div>
-					<dt>Threshold heart rate</dt>
+					<dt>{m.threshold_heart_rate}</dt>
 					<dd>{notes.hr.value === null ? '--' : `${notes.hr.value} bpm`}{source(notes.hr)}</dd>
 				</div>
 				{#if range}
 					<div>
-						<dt>Resting and maximum heart rate</dt>
-						<dd>{range.resting} and {range.max} bpm</dd>
+						<dt>{m.resting_max_hr}</dt>
+						<dd>{m.resting_and_max(range.resting, range.max)}</dd>
 					</div>
 				{/if}
 				{#if method}
 					<div>
-						<dt>Load method</dt>
-						<dd>{method}: {methods[method] ?? 'unknown method'}</dd>
+						<dt>{m.load_method}</dt>
+						<dd>{method}: {methods[method] ?? m.unknown_method}</dd>
 					</div>
 				{/if}
 			</dl>
 			{#if notes.missingEntries}
-				<p>Thresholds changed · reanalyzing</p>
+				<p>{m.thresholds_changed_reanalyzing}</p>
 			{/if}
 		{:else}
-			<p>Not analyzed yet.</p>
+			<p>{m.not_analyzed_yet}</p>
 		{/if}
 	{/if}
 </div>

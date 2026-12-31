@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatDate, formatNumber, hours, shortHours } from '$lib/shared-kernel/format';
 import { formatPace } from '$lib/shared-kernel/units';
+import { unitWords } from '$lib/shared-kernel/locale';
+import { messages } from '../messages';
 import {
 	addDays,
 	weekStart,
@@ -26,7 +28,7 @@ export function formatTimePartial(
 ): { text: string; label: string } {
 	const text = formatTime(minutes);
 	if (minutes === null || missing === 0) return { text, label: text };
-	return { text: `${text}+`, label: `at least ${text}` };
+	return { text: `${text}+`, label: messages().at_least(text) };
 }
 
 /** Distance in kilometres: "70.6 km", "375 km", or `--`. */
@@ -36,12 +38,12 @@ export const formatDistance = (km: number | null): string =>
 /** Climbing in metres: "575 m up", or `--`. */
 export function formatClimbing(metres: number | null): string {
 	if (metres === null) return '--';
-	return `${formatNumber(metres)} m up`;
+	return messages().climbing_up(formatNumber(metres));
 }
 
 /** Activity count: "4 activities", "1 activity". */
 export function formatCount(count: number): string {
-	return `${formatNumber(count)} ${count === 1 ? 'activity' : 'activities'}`;
+	return messages().activities_count(count);
 }
 
 /** A week as its dates: "7–13 Dec", "28 Dec – 3 Jan", with `year` also "7–13 Dec 2025". */
@@ -57,12 +59,13 @@ function weekDates(from: CalendarDay, to: CalendarDay, year = false): string {
  * year. Weeks and months carry no year: the year stands beside them.
  */
 export function periodName(period: Period, today: CalendarDay): string {
+	const m = messages();
 	const { unit, from, to } = period;
 	if (unit === 'year') return from.slice(0, 4);
 	if (unit === 'month') return formatDate(from, 'month');
 	const thisWeek = weekStart(today);
-	if (from === thisWeek) return 'This week';
-	if (from === addDays(thisWeek, -7)) return 'Last week';
+	if (from === thisWeek) return m.this_week;
+	if (from === addDays(thisWeek, -7)) return m.last_week;
 	return weekDates(from, to);
 }
 
@@ -104,6 +107,7 @@ export function blockButtonName(
 	to: CalendarDay,
 	minutes: number | null
 ): string {
+	const toWord = unitWords().to;
 	const time = formatTime(minutes);
 	if (unit === 'year') {
 		return `${formatDate(from, 'month')}, ${time}`;
@@ -117,9 +121,9 @@ export function blockButtonName(
 		const sameMonth = from.slice(0, 7) === to.slice(0, 7);
 		const monthName = formatDate(to, 'month');
 		if (sameMonth) {
-			return `${Number(from.slice(8, 10))} to ${Number(to.slice(8, 10))} ${monthName}, ${time}`;
+			return `${Number(from.slice(8, 10))} ${toWord} ${Number(to.slice(8, 10))} ${monthName}, ${time}`;
 		}
-		return `${formatDate(from, 'day')} to ${formatDate(to, 'day')}, ${time}`;
+		return `${formatDate(from, 'day')} ${toWord} ${formatDate(to, 'day')}, ${time}`;
 	}
 	// Legacy multi-day week span; the page itself has no week view.
 	return `${formatDate(from, 'weekdayDayLong')}, ${time}`;
@@ -151,12 +155,18 @@ export function summaryParts(
 	/** The totals to write. */
 	totals: Readonly<{ activities: number; distanceM: Total; elevationGainM: Total }>
 ): SummaryPart[] {
-	if (!totals.activities) return [{ text: 'No activities', label: 'No activities' }];
+	const m = messages();
+	if (!totals.activities)
+		return [{ text: m.no_activities, label: m.no_activities }];
 	/** One total; a plus sign shows that some activities have no value. */
 	const part = (total: Total, text: string): SummaryPart[] =>
 		total.sum === null
 			? []
-			: [total.missing ? { text: `${text}+`, label: `at least ${text}` } : { text, label: text }];
+			: [
+					total.missing
+						? { text: `${text}+`, label: m.at_least(text) }
+						: { text, label: text }
+				];
 	const count = formatCount(totals.activities);
 	return [
 		...part(totals.distanceM, formatDistance((totals.distanceM.sum ?? 0) / 1000)),

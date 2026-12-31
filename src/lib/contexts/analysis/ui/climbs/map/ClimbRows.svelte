@@ -5,6 +5,10 @@
 	import { clock } from '../palette';
 	import Hill from './Hill.svelte';
 	import { factsOf, nameOf } from './words';
+	import { messages } from '../../messages';
+
+	/** The rows' words. */
+	const m = messages();
 
 	/** Climbs as rows: the hill, the name and the best time; more come as the end comes near. */
 	let {
@@ -61,7 +65,7 @@
 					<small>{factsOf(climb)}</small>
 				</span>
 				{#if climb.rides}
-					<b><span class="visually-hidden">Best</span> {clock(climb.bestMs)}</b>
+					<b><span class="visually-hidden">{m.best}</span> {clock(climb.bestMs)}</b>
 				{:else if climb.wished}
 					<svg
 						viewBox="0 0 24 24"
@@ -69,7 +73,7 @@
 						height="22"
 						fill="currentColor"
 						role="img"
-						aria-label="On your list"
+						aria-label={m.on_your_list}
 					>
 						<path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.5L6 21V4a1 1 0 0 1 1-1z" />
 					</svg>

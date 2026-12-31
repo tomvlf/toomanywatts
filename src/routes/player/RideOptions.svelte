@@ -7,7 +7,7 @@
 	import type { ConnectionDto, Protocol } from '$lib/contexts/devices/application/dto';
 	import ConnectAnyButton from '$lib/contexts/devices/ui/ConnectAnyButton.svelte';
 	import GpxRouteImport from '$lib/contexts/outdoor/ui/GpxRouteImport.svelte';
-	import { CONTROL_LABELS } from '$lib/contexts/riding/ui/cockpit';
+	import { messages } from '$lib/contexts/riding/ui/messages';
 	import { paceText } from '$lib/contexts/riding/ui/record/live-view';
 	import type { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
 	import { chooseCountdownBeep, chooseKeepScreenOn } from '$lib/contexts/riding/module';
@@ -64,19 +64,8 @@
 		onimported?: ((route: { id: string; name: string | null }) => void) | null;
 	} = $props();
 
-	/** The names of the kinds of sensors. */
-	const names: Partial<Record<Protocol, string>> = {
-		simulator: 'Simulator',
-		ftms: 'Smart trainer (FTMS)',
-		'fec-ble': 'Tacx / FE-C (Bluetooth)',
-		'ant-fec': 'ANT+ dongle',
-		hrs: 'Heart rate strap',
-		cscs: 'Speed / cadence sensor',
-		cps: 'Power meter',
-		rscs: 'Running footpod',
-		obc: 'Controller'
-	};
-
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** The sensors and how they are connected. */
 	let rows = $state<ConnectionDto[]>([]);
 	/** True while a sensor is being disconnected. */
@@ -121,7 +110,7 @@
 		busy = true;
 		message = '';
 		const result = await (await devices()).disconnect(protocol);
-		message = result.ok ? 'Disconnected.' : result.error;
+		message = result.ok ? m.disconnected : result.error;
 		busy = false;
 	}
 
@@ -149,19 +138,19 @@
 	const ridden = $derived(session.thresholds);
 </script>
 
-<Sheet title="Sensors and options" night bind:open>
+<Sheet title={m.sensors_options} night bind:open>
 	{#each connected as row (row.protocol)}
 		<div class="row">
 			<span>
-				<b>{names[row.protocol] ?? row.protocol}</b>
+				<b>{m.sensor_names[row.protocol] ?? row.protocol}</b>
 				{#if row.device?.name}<small>{row.device.name}</small>{/if}
 			</span>
 			<button type="button" class="pill" disabled={busy} onclick={() => disconnect(row.protocol)}>
-				Disconnect
+				{m.disconnect}
 			</button>
 		</div>
 	{:else}
-		<p class="row quiet">No sensor connected.</p>
+		<p class="row quiet">{m.no_sensor_connected}</p>
 	{/each}
 	<div class="row connect">
 		<ConnectAnyButton />
@@ -170,14 +159,14 @@
 	{#if starting && choices}
 		{#if simulatorOffered}
 			<label class="row">
-				<span>Simulator</span>
+				<span>{m.simulator}</span>
 				<input type="checkbox" bind:checked={choices.simulate} />
 			</label>
 		{/if}
 		{#if courseOffered}
 			{#if courses.length}
 				<div class="row">
-					<label for="options-course">Course</label>
+					<label for="options-course">{m.course}</label>
 					<select
 						id="options-course"
 						value={courseValue}
@@ -204,7 +193,7 @@
 		{/if}
 		{#if shiftingOffered}
 			<label class="row">
-				<span>Virtual shifting</span>
+				<span>{m.virtual_shifting}</span>
 				<input
 					type="checkbox"
 					bind:checked={choices.shiftingOn}
@@ -213,7 +202,7 @@
 			</label>
 			{#if choices.shiftingOn && choices.weightNeeded}
 				<div class="row">
-					<label for="options-weight">Body weight (kg)</label>
+					<label for="options-weight">{m.body_weight}</label>
 					<input
 						id="options-weight"
 						type="text"
@@ -228,7 +217,7 @@
 			{/if}
 		{/if}
 		<label class="row">
-			<span>Sound cues</span>
+			<span>{m.sound_cues}</span>
 			<input
 				type="checkbox"
 				bind:checked={choices.beep}
@@ -236,7 +225,7 @@
 			/>
 		</label>
 		<label class="row">
-			<span>Keep screen on</span>
+			<span>{m.keep_screen_on}</span>
 			<input
 				type="checkbox"
 				bind:checked={choices.keepAwake}
@@ -244,18 +233,18 @@
 			/>
 		</label>
 		<div class="row">
-			<label for="options-threshold">{pace ? 'Threshold pace (m:ss/km)' : 'FTP (W)'}</label>
+			<label for="options-threshold">{pace ? m.threshold_pace_field : m.ftp_field}</label>
 			<input
 				id="options-threshold"
 				type="text"
 				inputmode="decimal"
 				autocomplete="off"
 				bind:value={choices.threshold}
-				placeholder={pace ? 'm:ss' : 'Watts'}
+				placeholder={pace ? m.placeholder_pace : m.placeholder_watts}
 			/>
 		</div>
 		<div class="row">
-			<label for="options-hr">Threshold heart rate (bpm)</label>
+			<label for="options-hr">{m.threshold_hr_field}</label>
 			<input id="options-hr" type="number" min="1" bind:value={choices.hr} />
 		</div>
 		{#if refusal?.field === 'threshold'}
@@ -264,25 +253,25 @@
 	{:else}
 		{#if view && session.workout}
 			<label class="row">
-				<span>Trainer holds the target</span>
+				<span>{m.trainer_holds}</span>
 				<input type="checkbox" checked={view.erg} onchange={toggleErg} />
 			</label>
 			{#if ergError}<p class="row message" role="alert">{ergError}</p>{/if}
 		{/if}
 		{#if manual}
 			<div class="row">
-				<label for="options-control">Control</label>
+				<label for="options-control">{m.control}</label>
 				<select
 					id="options-control"
 					bind:value={session.command}
 					onchange={() => (session.target = null)}
 				>
-					<option value={undefined}>Select control</option>
-					{#each controls as key (key)}<option value={key}>{CONTROL_LABELS[key]}</option>{/each}
+					<option value={undefined}>{m.select_control}</option>
+					{#each controls as key (key)}<option value={key}>{m.control_labels[key]}</option>{/each}
 				</select>
 			</div>
 			<div class="row">
-				<label for="options-target">Target</label>
+				<label for="options-target">{m.target}</label>
 				<span class="target-field">
 					<input id="options-target" type="number" step="any" bind:value={session.target} />
 					<button
@@ -291,7 +280,7 @@
 						disabled={session.busy || !session.command || session.target === null}
 						onclick={() => void session.apply()}
 					>
-						Apply target
+						{m.apply_target}
 					</button>
 				</span>
 			</div>
@@ -299,10 +288,10 @@
 		{/if}
 		<div class="row">
 			{#if pace}
-				<span>Threshold pace</span>
+				<span>{m.threshold_pace}</span>
 				<b>{ridden?.paceSeconds ? paceText(ridden.paceSeconds) : '--'}</b>
 			{:else}
-				<span>FTP</span>
+				<span>{m.ftp}</span>
 				<b>{session.ftp === null ? '--' : `${session.ftp} W`}</b>
 			{/if}
 		</div>

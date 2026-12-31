@@ -9,10 +9,12 @@ import { localDay } from '../../domain/history';
 import {
 	firstSyncDay,
 	KEY_REFUSED,
+	nextLocalDayStart,
 	syncDue,
 	type SyncOutcome,
 	type SyncStatus
 } from '../../domain/sync';
+import { SYNC_BUDGET_EXHAUSTED } from '../../domain/sync-budget';
 import type {
 	Clock,
 	ConnectionStore,
@@ -53,6 +55,14 @@ export type SyncOperations = Readonly<{
  * for the Settings panel; a refused key stops syncing until the athlete
  * connects again. Without a key, or when the last run is under an hour old, nothing happens
  * (`ok(null)`); `force` skips the hour.
+ *
+ * Request budget (owner decision D6, phase 2b): every HTTP request of an OAuth connection is
+ * counted per local day in the gateway (intervals.http.ts), which refuses requests without
+ * network I/O once the daily budget is spent; an exhausted budget fails the run with
+ * SYNC_BUDGET_EXHAUSTED and defers it until next local midnight. One idle run today makes 14
+ * requests through the real use cases (measured with the scripted gateway in module.test.ts);
+ * heavy runs add one FIT file per imported activity, one upload per recorded activity and up
+ * to 20 plan deletes.
  */
 export function SyncIntervals(
 	deps: {
@@ -95,13 +105,23 @@ export function SyncIntervals(
 			lastRunAt: now,
 			lastOkAt: own?.lastOkAt ?? null,
 			lastError: null,
-			refused: false
+			refused: false,
+			deferredUntil: own?.deferredUntil ?? null
 		};
 		const kept = deps.status.write(started);
 		if (!kept.ok) return kept;
 		/** Stores what went wrong, so Settings can show it. */
 		const fail = (message: string): Result<SyncOutcome | null> => {
-			deps.status.write({ ...started, lastError: message, refused: message === KEY_REFUSED });
+			// An exhausted OAuth budget defers the whole sync until next local midnight; any
+			// other failure keeps a deferral that is already active.
+			const deferredUntil =
+				message === SYNC_BUDGET_EXHAUSTED ? nextLocalDayStart(deps.clock.now()) : started.deferredUntil;
+			deps.status.write({
+				...started,
+				lastError: message,
+				refused: message === KEY_REFUSED,
+				deferredUntil
+			});
 			return err(message);
 		};
 		/** True when a ride has started meanwhile. */
@@ -167,7 +187,12 @@ export function SyncIntervals(
 			planPushed: planSync.value?.pushed ?? 0,
 			planDeleted: planSync.value?.deleted ?? 0
 		};
-		deps.status.write({ ...started, lastOkAt: deps.clock.now(), lastError: problem });
+		deps.status.write({
+			...started,
+			lastOkAt: deps.clock.now(),
+			lastError: problem,
+			deferredUntil: null
+		});
 		deps.bus.emit('IntervalsSynced', outcome);
 		return ok(outcome);
 	}

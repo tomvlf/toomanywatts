@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { SPORTS } from '$lib/shared-kernel/sports';
+	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
 	import type { TrainWorld } from '$lib/ui/art/train.js';
+	import { messages } from '$lib/contexts/riding/ui/messages';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
 	import type { RideDisc } from '$lib/contexts/riding/ui/record/ride-pieces';
@@ -52,6 +53,8 @@
 		above?: Snippet;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** The row of records on the page. */
 	let shelf = $state<HTMLDivElement | null>(null);
 	/** The width of the whole shelf; the wide layout starts at 900 px, as in the CSS. */
@@ -90,9 +93,9 @@
 	<div class="stage">
 		<div class="above">{@render above?.()}</div>
 		<div class="head">
-			<h2>Up next</h2>
+			<h2>{m.up_next}</h2>
 			{#if showSport}
-				<div class="sports" role="radiogroup" aria-label="Sport">
+				<div class="sports" role="radiogroup" aria-label={m.sport}>
 					{#each Object.values(SPORTS) as option (option.id)}
 						<label class="sport">
 							<input
@@ -102,7 +105,7 @@
 								checked={sport === option.id}
 								onchange={() => (sport = option.id)}
 							/>
-							<span>{option.label}</span>
+							<span>{sportName(option.id, option.label)}</span>
 						</label>
 					{/each}
 				</div>
@@ -129,7 +132,7 @@
 				</div>
 			{:else}
 				{#if loading}
-					<div class="album" role="listitem" aria-busy="true" aria-label="Loading rides">
+					<div class="album" role="listitem" aria-busy="true" aria-label={m.loading_rides}>
 						<div class="art">
 							<RecordDisc
 								disc={EMPTY}
@@ -143,7 +146,7 @@
 							/>
 						</div>
 						<p class="meta">
-							<b class="loading-text">Loading…</b>
+							<b class="loading-text">{m.loading}</b>
 							<span></span>
 						</p>
 					</div>
@@ -153,7 +156,7 @@
 		<button
 			type="button"
 			class="setup"
-			aria-label={`Sensors and options: ${optionsLabel}`}
+			aria-label={m.sensors_options_label(optionsLabel)}
 			onclick={onoptions}
 		>
 			<Icon name="tune" />

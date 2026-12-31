@@ -16,6 +16,7 @@ import type {
 import type { DistanceSpan, PlacedClimb } from '../../application/queries/route-spans';
 import { previousPower, targetLabel, type PreviousLaps } from './laps';
 import { signed, tenths, whole, type SheetChannel } from './sheet-format';
+import { messages } from '../messages';
 
 /** The comparison at the end of a row; `better` is null when there is no difference to judge. */
 export type RowDelta = Readonly<{ text: string; better: boolean | null; at: number | null }>;
@@ -64,11 +65,12 @@ const minus = (seconds: number) => `${seconds < 0 ? '−' : '+'}${formatClock(Ma
 
 /** One date for the whole column when every row compares with the same day. */
 function versus(deltas: readonly (RowDelta | null)[]): string | null {
+	const m = messages();
 	const days = new Set(
 		deltas.flatMap((delta) => (delta?.at == null ? [] : [formatDate(delta.at, 'day')]))
 	);
 	if (!deltas.some((delta) => delta)) return null;
-	return days.size === 1 ? `vs ${[...days][0]}` : 'vs last';
+	return days.size === 1 ? m.vs_date([...days][0]) : m.vs_last;
 }
 
 /** The ride's climbs beside the last time each was ridden; faster is better. */
@@ -77,6 +79,7 @@ export function climbRows(
 	summaries: readonly RangeSummary[],
 	channel: SheetChannel
 ): SheetRows {
+	const m = messages();
 	const rows = climbs.map((climb, i): SheetRow => {
 		const seconds = climb.durationMs === null ? null : climb.durationMs / 1000;
 		const gap =
@@ -84,7 +87,7 @@ export function climbRows(
 		return {
 			id: climb.id,
 			name: climb.name,
-			sub: `${tenths(climb.distanceM / 1000)} km at ${tenths(climb.avgGrade)}%`,
+			sub: m.km_at_grade(tenths(climb.distanceM / 1000), tenths(climb.avgGrade)),
 			kind: 'climb',
 			span: climb.span,
 			seconds,
@@ -93,14 +96,14 @@ export function climbRows(
 				gap === null
 					? null
 					: {
-							text: Math.abs(gap) < 1 ? 'Same' : minus(gap),
+							text: Math.abs(gap) < 1 ? m.same : minus(gap),
 							better: Math.abs(gap) < 1 ? null : gap < 0,
 							at: climb.previous!.dateMs
 						}
 		};
 	});
 	return {
-		title: 'Climbs',
+		title: m.climbs,
 		versus: versus(rows.map(({ delta }) => delta)),
 		rows
 	};
@@ -113,6 +116,7 @@ export function distanceRows(
 	climbs: readonly (number | null)[],
 	channel: SheetChannel
 ): SheetRows {
+	const m = messages();
 	const each = spans.length > 0 && Math.abs(spans[0].toKm - spans[0].fromKm - 1) < 0.1;
 	const rows = spans.map((span, i): SheetRow => {
 		const length = span.toKm - span.fromKm;
@@ -122,11 +126,11 @@ export function distanceRows(
 		return {
 			id: `km-${span.fromKm}`,
 			name: short
-				? `Last ${length < 0.995 ? `${Math.round(length * 100) * 10} m` : `${tenths(length)} km`}`
+				? m.last_x(length < 0.995 ? `${Math.round(length * 100) * 10} m` : `${tenths(length)} km`)
 				: each
-					? `Km ${Math.round(span.fromKm) + 1}`
-					: `Km ${Math.round(span.fromKm)} to ${Math.round(span.toKm)}`,
-			sub: up === null || up === undefined ? null : `${whole(up)} m up`,
+					? m.km_n(Math.round(span.fromKm) + 1)
+					: m.km_n_to_m(Math.round(span.fromKm), Math.round(span.toKm)),
+			sub: up === null || up === undefined ? null : m.m_up(whole(up)),
 			kind: 'road',
 			span: { from: span.from, to: span.to },
 			seconds: summaries[i]?.stats.seconds ?? null,
@@ -134,7 +138,7 @@ export function distanceRows(
 			delta: null
 		};
 	});
-	return { title: 'Kilometres', versus: null, rows };
+	return { title: m.kilometres, versus: null, rows };
 }
 
 /** Equal times for an activity without a route, climbs or a workout. */
@@ -143,8 +147,9 @@ export function timeRows(
 	summaries: readonly RangeSummary[],
 	channel: SheetChannel
 ): SheetRows {
+	const m = messages();
 	return {
-		title: 'Splits',
+		title: m.splits,
 		versus: null,
 		rows: spans.flatMap((span, i): SheetRow[] => {
 			const summary = summaries[i];
@@ -153,7 +158,7 @@ export function timeRows(
 			return [
 				{
 					id: `at-${span.from}`,
-					name: `${formatClock(span.from)} to ${formatClock(span.to)}`,
+					name: m.between(formatClock(span.from), formatClock(span.to)),
 					sub: null,
 					kind: 'road',
 					span,
@@ -206,6 +211,7 @@ export function intervalRows(
 	runs: Timeline['laps']
 ): SheetRows {
 	const { laps, steps, stats, ftp, previous } = workout;
+	const m = messages();
 	const spans = lapSpans(laps, runs);
 	const before = previousPower(laps, previous);
 	// The shared rule: the step of each lap, named as the cockpit names it.
@@ -218,18 +224,18 @@ export function intervalRows(
 		const work = role?.kind === 'work';
 		const name =
 			!role || role.kind === 'unknown'
-				? `Step ${lap.index + 1}`
+				? m.step_n(lap.index + 1)
 				: role.kind === 'warmup'
-					? 'Warm-up'
+					? m.warm_up
 					: role.kind === 'cooldown'
-						? 'Cool-down'
+						? m.cool_down
 						: role.kind === 'work'
-							? `Interval ${role.interval}`
-							: 'Easy';
+							? m.interval_n(role.interval!)
+							: m.step_easy;
 		const target = step ? targetLabel(step.from, step.to, ftp) : '--';
 		const state =
-			lap.status === 'completed' ? null : lap.status === 'skipped' ? 'Skipped' : 'Unfinished';
-		const sub = [work && target !== '--' ? `Target ${target}` : null, state].filter(Boolean);
+			lap.status === 'completed' ? null : lap.status === 'skipped' ? m.skipped : m.unfinished;
+		const sub = [work && target !== '--' ? m.target_x(target) : null, state].filter(Boolean);
 		const gap = power === null || before[i] === null ? null : Math.round(power) - before[i]!;
 		return {
 			id: `lap-${i}`,
@@ -243,14 +249,14 @@ export function intervalRows(
 				gap === null
 					? null
 					: {
-							text: gap === 0 ? 'Same' : `${signed(gap)} W`,
+							text: gap === 0 ? m.same : `${signed(gap)} W`,
 							better: gap === 0 ? null : gap > 0,
 							at: previous?.recordedAt ?? null
 						}
 		};
 	});
 	return {
-		title: 'Intervals',
+		title: m.intervals,
 		versus: versus(rows.map(({ delta }) => delta)),
 		rows
 	};

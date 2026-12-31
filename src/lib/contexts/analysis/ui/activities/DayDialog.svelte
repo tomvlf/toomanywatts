@@ -7,6 +7,7 @@
 	} from '../../application/queries/activity-calendar';
 	import ActivityRow from './ActivityRow.svelte';
 	import { dayTitle } from './labels';
+	import { messages } from '../messages';
 
 	/** The real activities of a day, or an explicit empty state. */
 	let {
@@ -21,6 +22,7 @@
 		/** Closes the dialog. */
 		close: () => void;
 	} = $props();
+	const m = messages();
 </script>
 
 <Sheet title={dayTitle(day)} open inAddress onclose={close}>
@@ -31,7 +33,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p role="status">No activities</p>
+		<p role="status">{m.no_activities}</p>
 	{/if}
 </Sheet>
 

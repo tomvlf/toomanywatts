@@ -10,6 +10,7 @@ when the athlete allowed that in Settings.
 	import type { LatLng } from '$lib/shared-kernel/value-objects';
 	import type { CircleMarker, Map as LeafletMap, Polyline, TileLayer } from 'leaflet';
 	import type { TileLayerDto } from '../application/dto';
+	import { messages } from './messages';
 
 	/**
 	 * Map pane: Leaflet renders the recorded path, a planned route and the live position.
@@ -21,7 +22,7 @@ when the athlete allowed that in Settings.
 		route = [],
 		position = null,
 		tiles = null,
-		label = 'Map'
+		label
 	}: {
 		/** The recorded or imported line, solid. */
 		path?: LatLng[];
@@ -34,6 +35,9 @@ when the athlete allowed that in Settings.
 		/** What the map shows, for a screen reader. */
 		label?: string;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 
 	// Svelte resets the binding to null when the pane unmounts before Leaflet has loaded.
 	let container: HTMLDivElement | null = null;
@@ -133,13 +137,13 @@ when the athlete allowed that in Settings.
 </script>
 
 <div class="frame">
-	<div class="map" role="img" aria-label={label} bind:this={container}></div>
+	<div class="map" role="img" aria-label={label ?? m.map_label} bind:this={container}></div>
 	<!-- Always rendered and hidden without tiles: cheaper than an if-block in three maps. -->
 	<p class="attribution" hidden={!tiles}>
 		<a href={tiles?.attributionUrl} target="_blank" rel="external noopener noreferrer">
 			{tiles?.attribution}
 		</a><span role="status">
-			{tilesFailed ? ' · Tiles unavailable, showing the offline grid' : ''}
+			{tilesFailed ? ` · ${m.map_tiles_unavailable}` : ''}
 		</span>
 	</p>
 </div>

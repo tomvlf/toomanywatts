@@ -6,6 +6,7 @@ What the athlete sees while the ride is paused: continue, finish or throw away.
 <script lang="ts">
 	import { elapsed } from '../cockpit';
 	import type { RideSession } from '../ride-session.svelte';
+	import { messages } from '../messages';
 	import Icon from './Icon.svelte';
 
 	/**
@@ -27,6 +28,8 @@ What the athlete sees while the ride is paused: continue, finish or throw away.
 		onoptions: () => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this screen on a switch. */
+	const m = messages();
 	/** The discard question, asked locally or because the rider tried to leave mid-ride. */
 	let asked = $state(false);
 	/** Whether the question "throw away?" is on screen. */
@@ -55,32 +58,31 @@ What the athlete sees while the ride is paused: continue, finish or throw away.
 	}
 </script>
 
-<section class="paused" aria-label="Ride paused">
+<section class="paused" aria-label={m.ride_paused}>
 	<div class="p-head">
 		<h2>
-			{#if !ask}Paused{:else if session.leavingTo}Discard this ride and leave?{:else}Discard this
-				ride?{/if}
+			{#if !ask}{m.paused}{:else if session.leavingTo}{m.discard_and_leave_question}{:else}{m.discard_ride_question}{/if}
 		</h2>
 		<p>{elapsed(session.live.seconds)}</p>
 		{#if !ask}
-			<button type="button" class="tune" aria-label="Sensors and options" onclick={onoptions}>
+			<button type="button" class="tune" aria-label={m.sensors_options} onclick={onoptions}>
 				<Icon name="tune" />
 			</button>
 		{/if}
 	</div>
 	{#if ask}
-		<button type="button" class="go" bind:this={goEl} onclick={keepRiding}>Keep riding</button>
+		<button type="button" class="go" bind:this={goEl} onclick={keepRiding}>{m.keep_riding}</button>
 		<button type="button" class="quiet bad" onclick={() => session.discard()}>
-			{session.leavingTo ? 'Discard and leave' : 'Discard'}
+			{session.leavingTo ? m.discard_and_leave : m.discard}
 		</button>
 	{:else}
 		<button type="button" class="go" bind:this={goEl} onclick={resume}>
-			<Icon name="play" />Resume
+			<Icon name="play" />{m.resume}
 		</button>
 		<div class="p-two">
-			<button type="button" class="quiet" disabled={!recorded} onclick={onfinish}>Finish</button>
+			<button type="button" class="quiet" disabled={!recorded} onclick={onfinish}>{m.finish}</button>
 			<button type="button" class="quiet" disabled={!recorded} onclick={() => (asked = true)}>
-				Discard
+				{m.discard}
 			</button>
 		</div>
 	{/if}

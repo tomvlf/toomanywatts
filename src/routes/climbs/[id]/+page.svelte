@@ -19,6 +19,7 @@
 	import ClimbDetailMap from '$lib/contexts/analysis/ui/climbs/ClimbDetailMap.svelte';
 	import ClimbAttemptsTable from '$lib/contexts/analysis/ui/climbs/ClimbAttemptsTable.svelte';
 	import ClimbNameForm from '$lib/contexts/analysis/ui/climbs/ClimbNameForm.svelte';
+	import { messages } from '$lib/contexts/analysis/ui/messages';
 
 	/**
 	 * One climb detail page: a lazy map of the climb leads, exact stats follow, the climb's
@@ -26,6 +27,7 @@
 	 * fixed steepest windows provide the exact adjacent table, and a table lists every attempt.
 	 */
 	const tiles = basemapTiles();
+	const m = messages();
 	/** The climb; null while it is read. */
 	let detail = $state<Result<ClimbDetailDto | null> | null>(null);
 	/** The times on this climb; null while they are read. */
@@ -51,7 +53,7 @@
 			const history = await app.getClimbAttempts(activeId);
 			if (activeId === id) attempts = history;
 		} catch (cause) {
-			if (activeId === id) detail = { ok: false, error: `Cannot open the climb: ${String(cause)}` };
+			if (activeId === id) detail = { ok: false, error: m.cannot_open_climb(String(cause)) };
 		}
 	}
 
@@ -92,39 +94,39 @@
 <div class="climbs-detail-page">
 	<BackButton href={resolve('/climbs')} />
 	{#if detail === null}
-		<p role="status">Opening climb...</p>
+		<p role="status">{m.opening_climb}</p>
 	{:else if !detail.ok}
-		<p role="alert">Couldn't open the climb. {detail.error}</p>
+		<p role="alert">{m.couldnt_open_climb(detail.error)}</p>
 	{:else if !detail.value}
-		<p role="alert">Not found</p>
+		<p role="alert">{m.not_found}</p>
 	{:else}
 		<h1>{detail.value.name}</h1>
 		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
 		{#if detail.value.profile}
 			{@const course = { kind: 'climb' as const, id: detail.value.climb.id }}
-			<button class="go start" onclick={() => startRoad(course)}>Start</button>
+			<button class="go start" onclick={() => startRoad(course)}>{m.start}</button>
 		{/if}
 		<ClimbDetailMap detail={detail.value} {tiles} />
 		<ClimbStatsStrip detail={detail.value} />
 
 		<section aria-labelledby="climb-profile-heading">
-			<h2 id="climb-profile-heading">How steep each stretch is</h2>
+			<h2 id="climb-profile-heading">{m.how_steep_each_stretch}</h2>
 			{#if detail.value.profile}
 				<ClimbBandProfile profile={detail.value.profile} label={detail.value.name} />
 			{:else}
-				<p role="note">No elevation data</p>
+				<p role="note">{m.no_elevation_data}</p>
 			{/if}
 		</section>
 
 		<ClimbSteepestWindows climb={detail.value.climb} />
 		<section aria-labelledby="attempts-heading">
-			<h2 id="attempts-heading">Attempts</h2>
+			<h2 id="attempts-heading">{m.attempts}</h2>
 			{#if attempts === null}
-				<p role="status">Loading attempt history...</p>
+				<p role="status">{m.loading_attempt_history}</p>
 			{:else if !attempts.ok}
-				<p role="alert">Couldn't load attempt history. {attempts.error}</p>
+				<p role="alert">{m.couldnt_load_attempts(attempts.error)}</p>
 			{:else if attempts.value.length === 0}
-				<p role="status">No attempts</p>
+				<p role="status">{m.no_attempts}</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts.value} />
 			{/if}

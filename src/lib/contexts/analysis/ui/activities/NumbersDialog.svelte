@@ -16,6 +16,10 @@
 	import MonthList from './MonthList.svelte';
 	import { yearSummary, type PeriodSummary } from './month-summary';
 	import YearHeatmap from './YearHeatmap.svelte';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/** Every total of a period, what was not measured, and the split by kind; a year also by month and day. */
 	let {
@@ -70,11 +74,15 @@
 		});
 		const { movingSeconds: time, distanceM: distance, elevationGainM: up, tss } = totals;
 		return [
-			row('Time', time, formatTime(time.sum === null ? null : time.sum / 60)),
-			row('Distance', distance, formatDistance(distance.sum === null ? null : distance.sum / 1000)),
-			row('Climbing', up, formatUp(up.sum)),
-			row('Load', tss, tss.sum === null ? '--' : formatNumber(tss.sum)),
-			{ name: 'Active days', text: String(activeDays.size), missing: 0 }
+			row(m.stat_time, time, formatTime(time.sum === null ? null : time.sum / 60)),
+			row(
+				m.stat_distance,
+				distance,
+				formatDistance(distance.sum === null ? null : distance.sum / 1000)
+			),
+			row(m.stat_climbing, up, formatUp(up.sum)),
+			row(m.stat_load, tss, tss.sum === null ? '--' : formatNumber(tss.sum)),
+			{ name: m.active_days, text: String(activeDays.size), missing: 0 }
 		];
 	});
 
@@ -91,7 +99,7 @@
 	{#if months && days && year !== null}
 		<MonthList summary={months} selected={day} showMonth={(first) => open('month', first)} />
 		<div class="chart" bind:this={heatmap}>
-			<div class="metrics" role="group" aria-label="Heatmap metric">
+			<div class="metrics" role="group" aria-label={m.heatmap_metric}>
 				{#each Object.entries(METRICS) as [id, entry] (id)}
 					<button
 						type="button"
@@ -103,7 +111,7 @@
 				{/each}
 			</div>
 			<YearHeatmap {days} {year} {metric} {selected} {today} {pick} />
-			<ul class="legend" aria-label="{METRICS[metric].label} legend">
+			<ul class="legend" aria-label={m.legend(METRICS[metric].label)}>
 				{#each legend(metric) as entry (entry.level)}
 					<li>
 						<i
@@ -116,7 +124,7 @@
 			</ul>
 		</div>
 	{:else if !summary.totals.activities}
-		<p>No activities</p>
+		<p>{m.no_activities}</p>
 	{:else}
 		<dl>
 			{#each measured as row (row.name)}
@@ -124,7 +132,7 @@
 					<dt>{row.name}</dt>
 					<dd>
 						{row.text}
-						{#if row.missing}<small>{row.missing} not measured</small>{/if}
+						{#if row.missing}<small>{m.not_measured_count(row.missing)}</small>{/if}
 					</dd>
 				</div>
 			{/each}
@@ -132,10 +140,10 @@
 		<table>
 			<thead>
 				<tr>
-					<th scope="col">Kind</th>
-					<th scope="col">Activities</th>
-					<th scope="col">Time</th>
-					<th scope="col">Distance</th>
+					<th scope="col">{m.stat_kind}</th>
+					<th scope="col">{m.activities}</th>
+					<th scope="col">{m.stat_time}</th>
+					<th scope="col">{m.stat_distance}</th>
 				</tr>
 			</thead>
 			<tbody>

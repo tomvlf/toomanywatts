@@ -16,6 +16,7 @@
 	} from '../application/dto';
 	import IntervalsHistoryImport from './IntervalsHistoryImport.svelte';
 	import IntervalsThresholds from './IntervalsThresholds.svelte';
+	import { messages } from './messages';
 
 	/**
 	 * Connect Intervals.icu with the athlete's own API key. The disclosure sits above the key
@@ -71,6 +72,9 @@
 		/** Starts the OAuth flow; the UI navigates to the returned authorize URL. */
 		beginOAuth?: (origin: string) => Promise<Result<string>>;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 
 	/** How the last sync went. */
 	let sync = $state<SyncStatus | null>(null);
@@ -137,7 +141,7 @@
 		}
 		key = '';
 		connection = result.value;
-		status = `Connected to Intervals.icu as ${result.value.athleteName ?? result.value.athleteId}.`;
+		status = m.connected_as(result.value.athleteName ?? result.value.athleteId);
 	}
 
 	/** Forget the key. */
@@ -151,7 +155,7 @@
 			return;
 		}
 		connection = null;
-		status = 'Disconnected. This browser forgot the connection; your activities stay.';
+		status = m.disconnected;
 	}
 
 	/** Start the OAuth flow: the browser navigates to Intervals.icu and comes back here. */
@@ -180,8 +184,8 @@
 		}
 		const outcome = result.value;
 		status = outcome
-			? `Plan synced: ${outcome.pushed} event(s), ${outcome.deleted} removed.`
-			: 'Plan already synced.';
+			? m.plan_sync_status(outcome.pushed, outcome.deleted)
+			: m.plan_already_synced;
 		const read = await readPlanSync();
 		if (read.ok) planSync = read.value;
 	}
@@ -196,7 +200,7 @@
 			error = result.error;
 			return;
 		}
-		status = `Plan imported: ${result.value.sessions} session(s).`;
+		status = m.plan_imported(result.value.sessions);
 		hasPlan = true;
 	}
 
@@ -205,51 +209,46 @@
 </script>
 
 <div class="intervals">
-	<p id="intervals-disclosure">
-		The key or sign-in stays in this browser, sent only to <strong>intervals.icu</strong>, never
-		backed up. Connected, the app syncs activities, the coach's plan (planned workouts with
-		workout files), thresholds and wellness both ways in the background. Edits made on the
-		Intervals.icu calendar are overwritten on the next sync.
-	</p>
+	<p id="intervals-disclosure">{m.intervals_disclosure('intervals.icu')}</p>
 	{#if !loaded}
-		<p>Loading…</p>
+		<p>{m.loading}</p>
 	{:else if connection}
 		<dl>
-			<dt>Athlete</dt>
+			<dt>{m.athlete}</dt>
 			<dd>{connection.athleteName ?? '--'} ({connection.athleteId})</dd>
-			<dt>Key</dt>
+			<dt>{m.key_label}</dt>
 			<dd>…{connection.keyHint}</dd>
-			<dt>Connected</dt>
+			<dt>{m.connected}</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
-			<dt>Plan synced</dt>
-			<dd>{planSync ? `${formatDate(planSync.syncedAt)} · rev ${planSync.revision}` : '--'}</dd>
+			<dt>{m.plan_synced}</dt>
+			<dd>{planSync ? m.plan_synced_value(formatDate(planSync.syncedAt), planSync.revision) : '--'}</dd>
 			{#if readSyncStatus}
-				<dt>Synced</dt>
+				<dt>{m.synced}</dt>
 				<dd>{sync?.lastOkAt ? formatTime(sync.lastOkAt) : '--'}</dd>
 			{/if}
 		</dl>
 		{#if sync?.lastError}<p role="alert">{sync.lastError}</p>{/if}
 		<div class="plan-actions">
 			<button type="button" onclick={pushPlan} disabled={busy || !online}>
-				Sync plan now
+				{m.sync_plan_now}
 			</button>
 			<button type="button" onclick={pullPlan} disabled={busy || !online || hasPlan}>
-				Import plan
+				{m.import_plan}
 			</button>
 		</div>
-		{#if hasPlan}<p>Import needs an empty plan: reset it in Coach first.</p>{/if}
-		<button type="button" onclick={unlink} disabled={busy}>Disconnect</button>
+		{#if hasPlan}<p>{m.import_needs_empty}</p>{/if}
+		<button type="button" onclick={unlink} disabled={busy}>{m.disconnect}</button>
 		<IntervalsHistoryImport readStatus={readImportStatus} {importHistory} {online} />
 		<IntervalsThresholds {importThresholds} {online} />
 	{:else}
 		{#if oauthConfig && beginOAuth}
 			<button type="button" onclick={startOAuth} disabled={busy || !online}>
-				Connect with Intervals.icu
+				{m.connect_with_intervals}
 			</button>
-			<p class="or">or paste an API key:</p>
+			<p class="or">{m.or_paste_key}</p>
 		{/if}
 		<form onsubmit={submit}>
-			<label for="intervals-key">API key</label>
+			<label for="intervals-key">{m.api_key_label}</label>
 			<input
 				id="intervals-key"
 				type="password"
@@ -260,9 +259,9 @@
 				disabled={busy}
 			/>
 			<button type="submit" disabled={busy || !online || !key.trim()}>
-				{busy ? 'Checking…' : 'Connect'}
+				{busy ? m.checking : m.connect}
 			</button>
-			{#if !online}<p>Offline</p>{/if}
+			{#if !online}<p>{m.offline}</p>{/if}
 		</form>
 	{/if}
 	<p role="status">{status}</p>

@@ -4,6 +4,10 @@
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { km } from '../palette';
 	import { gradesOf, hillShapes, outlineOf } from './hill';
+	import { messages } from '../../messages';
+
+	/** The slider's words. */
+	const m = messages();
 
 	/** The hill, and the grade, distance and height at one point of it. */
 	let { heights, lengthM }: { heights: Int16Array; lengthM: number } = $props();
@@ -58,11 +62,11 @@
 	class="hill"
 	role="slider"
 	tabindex="0"
-	aria-label="Along the climb"
+	aria-label={m.along_the_climb}
 	aria-valuemin="0"
 	aria-valuemax={last}
 	aria-valuenow={at}
-	aria-valuetext="{where}, {grade}, {high} high"
+	aria-valuetext={m.hill_valuetext(where, grade, high)}
 	onpointerdown={(event) => {
 		event.currentTarget.setPointerCapture(event.pointerId);
 		point(event);
@@ -76,7 +80,9 @@
 	<span class="pin" style:left="{share * 100}%" style:top="{(outline[at][1] / HEIGHT) * 100}%"
 	></span>
 </div>
-<p class="read" aria-hidden="true"><b>{grade}</b><span>at {where}</span><span>{high} high</span></p>
+<p class="read" aria-hidden="true">
+	<b>{grade}</b><span>{m.at_where(where)}</span><span>{m.metres_high(high)}</span>
+</p>
 
 <style>
 	.hill {

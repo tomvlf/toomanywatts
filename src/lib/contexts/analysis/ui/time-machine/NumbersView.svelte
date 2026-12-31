@@ -11,6 +11,10 @@
 	import Badge from './Badge.svelte';
 	import { roadCenter, roadWide } from './sunny';
 	import type { Row } from './words';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		low,
@@ -43,7 +47,9 @@
 	/** The list of rows, measured for the drawing. */
 	let list = $state<HTMLElement>();
 	/** The rows as the drawing needs them: the middle of each name pill and the edges beside it. */
-	let measured = $state.raw<readonly { y: number; left: number; right: number; then: number }[]>([]);
+	let measured = $state.raw<readonly { y: number; left: number; right: number; then: number }[]>(
+		[]
+	);
 
 	$effect(() => {
 		if (!root) return;
@@ -70,7 +76,13 @@
 	/** The crest of the road, mirrored as the prototype reads it, with half its width. */
 	const crest = $derived(
 		w > 0 && rows.length
-			? roadCenter(w, from, artH, rows.map((row) => row.by), u).map(([x, y]) => ({
+			? roadCenter(
+					w,
+					from,
+					artH,
+					rows.map((row) => row.by),
+					u
+				).map(([x, y]) => ({
 					x: w - x,
 					y,
 					w: roadWide(y, from, artH, u) / 2
@@ -103,7 +115,7 @@
 				<svg viewBox="0 0 44 44" width="28" height="28">
 					<Badge who="now" {sport} x={22} y={22} r={14} />
 				</svg>
-				Today
+				{m.today}
 			</span>
 		</div>
 		<ul class="pull" style:margin-top="{56 * u}px" bind:this={list}>
@@ -117,23 +129,27 @@
 		</ul>
 	{/if}
 	<table class="visually-hidden">
-		<caption>{other} and you today</caption>
+		<caption>{m.other_and_today(other)}</caption>
 		<thead>
 			<tr>
 				<th scope="col">{other}</th>
-				<th scope="col">Number</th>
-				<th scope="col">Today</th>
+				<th scope="col">{m.stat_number}</th>
+				<th scope="col">{m.today}</th>
 			</tr>
 		</thead>
 		<tbody>
 			{#each rows as row (row.name)}
 				<tr>
 					<td class:won={row.won === 'then'}>
-						{row.then}{#if row.won === 'then'}<span class="visually-hidden">, better</span>{/if}
+						{row.then}{#if row.won === 'then'}<span class="visually-hidden">
+								{m.better_suffix}
+							</span>{/if}
 					</td>
 					<th scope="row">{row.name}</th>
 					<td class:won={row.won === 'now'}>
-						{row.now}{#if row.won === 'now'}<span class="visually-hidden">, better</span>{/if}
+						{row.now}{#if row.won === 'now'}<span class="visually-hidden">
+								{m.better_suffix}
+							</span>{/if}
 					</td>
 				</tr>
 			{/each}

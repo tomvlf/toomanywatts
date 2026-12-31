@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { RoadCheck, RoadReport } from '../application/queries/road-report';
+	import { messages } from './messages';
 
 	/**
 	 * The guardrails as a road report. Each state has its own sign shape as well as its word:
@@ -10,6 +11,8 @@
 	 */
 	let { report }: { report: RoadReport } = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** How many checks turned out a certain way. */
 	const count = (state: RoadCheck['state']) =>
 		report.checks.filter((check) => check.state === state).length;
@@ -18,22 +21,16 @@
 	/** The result of all checks in one line. */
 	const heading = $derived(
 		report.checkedAt === null
-			? 'Road report: not checked yet'
-			: `Road report: ${[
-					`${count('clear')} clear`,
-					count('unavailable') ? `${count('unavailable')} cannot be checked` : null,
-					count('fired') ? `${count('fired')} reached a limit` : null
-				]
-					.filter(Boolean)
-					.join(', ')}`
+			? m.report_not_checked
+			: m.report_heading(count('clear'), count('unavailable'), count('fired'))
 	);
 	/** The words for each result. */
-	const WORD = {
-		clear: 'clear',
-		unavailable: 'cannot be checked',
-		fired: 'limit reached',
-		info: 'for information'
-	} as const;
+	const WORD = $derived({
+		clear: m.state_clear,
+		unavailable: m.state_unavailable,
+		fired: m.state_fired,
+		info: m.state_info
+	} as const);
 </script>
 
 <section class="road" aria-labelledby="road-heading">
@@ -41,7 +38,7 @@
 	{#if report.checkedAt === null}
 		<p class="note">--</p>
 	{:else}
-		<p class="note">{when} · not medical advice</p>
+		<p class="note">{m.not_medical_line(when ?? '')}</p>
 		<ul>
 			{#each report.checks as check (check.id)}
 				<li class="road-check {check.state}">

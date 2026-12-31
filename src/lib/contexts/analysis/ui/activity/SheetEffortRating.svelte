@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * How hard it felt, 1 to 10. One tap saves and tapping the saved number again clears it. The
@@ -22,17 +26,17 @@
 
 	// Borg CR-10 anchors, used by the session-RPE method (Foster).
 	const ANCHORS = [
-		'Rest',
-		'Very easy',
-		'Easy',
-		'Moderate',
-		'Somewhat hard',
-		'Hard',
-		'Hard',
-		'Very hard',
-		'Very hard',
-		'Nearly maximal',
-		'Maximal'
+		m.anchor_rest,
+		m.anchor_very_easy,
+		m.anchor_easy,
+		m.anchor_moderate,
+		m.anchor_somewhat_hard,
+		m.anchor_hard,
+		m.anchor_hard,
+		m.anchor_very_hard,
+		m.anchor_very_hard,
+		m.anchor_nearly_maximal,
+		m.anchor_maximal
 	];
 	/** The numbers to choose from. */
 	const scale = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -58,7 +62,7 @@
 		const result = await save(next);
 		saving = false;
 		if (result.ok) saved = next;
-		else error = `Couldn’t save the rating. ${result.error}`;
+		else error = m.couldnt_save_rating(result.error);
 	}
 
 	/** Moves between the buttons with the arrow keys. */
@@ -73,8 +77,8 @@
 
 <section aria-labelledby="feel-heading">
 	<div class="top">
-		<b id="feel-heading">How did it feel?</b>
-		<output>{saved === null ? 'Not rated' : `${saved}, ${ANCHORS[saved]?.toLowerCase()}`}</output>
+		<b id="feel-heading">{m.how_did_it_feel}</b>
+		<output>{saved === null ? m.not_rated : `${saved}, ${ANCHORS[saved]?.toLowerCase()}`}</output>
 	</div>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (arrows move between the buttons) -->
 	<div class="scale" role="group" aria-labelledby="feel-heading" bind:this={row} onkeydown={walk}>

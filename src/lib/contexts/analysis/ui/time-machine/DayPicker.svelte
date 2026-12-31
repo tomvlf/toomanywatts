@@ -10,6 +10,10 @@
 	import { area } from './road';
 	import { keyStep, stepAt } from './slider';
 	import { dateText, monthNames } from './words';
+	import { messages } from '../messages';
+
+	/** The picker's words. */
+	const m = messages();
 
 	let {
 		data,
@@ -64,9 +68,9 @@
 	const x = $derived(Math.min(w - 13, Math.max(13, ((day - data.from) / span) * w)));
 	/** The buttons with their days. */
 	const buttons = $derived([
-		{ name: 'Year ago', at: quick.yearAgo },
-		{ name: 'Best', at: quick.best },
-		{ name: 'Month ago', at: quick.monthAgo }
+		{ name: m.year_ago, at: quick.yearAgo },
+		{ name: m.best, at: quick.best },
+		{ name: m.month_ago, at: quick.monthAgo }
 	]);
 	/** Up to twelve month names under the hill, each once; the shown one is underlined. */
 	const months = $derived(
@@ -97,12 +101,12 @@
 	}
 </script>
 
-<section class="when" aria-label="The other you">
+<section class="when" aria-label={m.the_other_you}>
 	<div
 		class="track"
 		role="slider"
 		tabindex="0"
-		aria-label="Compare with"
+		aria-label={m.compare_with}
 		aria-valuemin={0}
 		aria-valuemax={last}
 		aria-valuenow={day - data.from}

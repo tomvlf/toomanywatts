@@ -4,11 +4,16 @@
  * middle of the record, the title and its line, the large figure, the figures row, the buttons
  * and the slider, and the one note line. The components only render this; the unit tests live
  * here. Missing values are `--`, never a guess.
+ *
+ * The words come from the message catalog, read inside each function body: these functions run
+ * once per recorded second, never per animation frame.
  */
 
+import { unitWords } from '$lib/shared-kernel/locale';
 import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
 import { elapsed } from '../cockpit';
+import { messages } from '../messages';
 import type { RunStep, RunView } from '../../application/use-cases/RunWorkout';
 import type { CourseSnapshot } from '../../application/use-cases/RideCourse';
 import type { ShiftingSnapshot } from '../../application/use-cases/RideShifting';
@@ -53,17 +58,17 @@ export type NoteState = Readonly<{
  * session's status. Null when there is nothing to say.
  */
 export function noteOf(s: NoteState): Note | null {
+	const m = messages();
 	if (s.error) return { text: s.error, alert: true };
 	if (s.trainer) return { text: s.trainer, alert: true };
 	if (s.refused) return { text: s.refused, alert: true };
-	if (s.bailout === 'workout')
-		return { text: 'Low cadence: light resistance until you pedal above 60 rpm.', alert: false };
-	if (s.bailout === 'gears') return { text: 'Pedal ≥ 60 rpm to resume ERG', alert: false };
-	if (s.waitingGps) return { text: 'Waiting for GPS', alert: false };
-	if (s.autoPaused) return { text: 'Auto-paused', alert: false };
+	if (s.bailout === 'workout') return { text: m.note_low_cadence, alert: false };
+	if (s.bailout === 'gears') return { text: m.note_pedal_resume, alert: false };
+	if (s.waitingGps) return { text: m.note_waiting_gps, alert: false };
+	if (s.autoPaused) return { text: m.note_auto_paused, alert: false };
 	if (s.workoutNotice) return { text: s.workoutNotice, alert: false };
 	if (s.controllerNotice) return { text: s.controllerNotice, alert: false };
-	if (s.ergOff) return { text: 'ERG off: you set the resistance.', alert: false };
+	if (s.ergOff) return { text: m.note_erg_off, alert: false };
 	if (s.gearsEnd) return { text: s.gearsEnd, alert: false };
 	if (s.status) return { text: s.status, alert: false };
 	return null;
@@ -81,18 +86,18 @@ export function trainerRefusalOf(
 	/** The state of the virtual gears. */
 	shifting: { trainer: { error: string | null } } | null | undefined
 ): string | null {
-	if (snapshot?.trainer.error) return `Trainer: ${snapshot.trainer.error}`;
-	if (course?.trainer.error) return `Trainer: ${course.trainer.error}`;
-	if (shifting?.trainer.error) return `Shifting refused: ${shifting.trainer.error}`;
+	const m = messages();
+	if (snapshot?.trainer.error) return m.trainer_refused(snapshot.trainer.error);
+	if (course?.trainer.error) return m.trainer_refused(course.trainer.error);
+	if (shifting?.trainer.error) return m.shifting_refused(shifting.trainer.error);
 	return null;
 }
 
 /** The end of the gear table in words, or null while a shift is still possible. */
 export function gearsEndOf(shifting: ShiftingSnapshot | null): string | null {
 	if (!shifting?.limited) return null;
-	return shifting.gear === 0
-		? 'Lowest gear: there is no easier one.'
-		: 'Highest gear: there is no harder one.';
+	const m = messages();
+	return shifting.gear === 0 ? m.gears_lowest : m.gears_highest;
 }
 
 /** One button beside the large one, or the large one itself. */
@@ -213,18 +218,19 @@ export type WorkoutState = Readonly<{
 
 /** A pace as riders say it on the cockpit: "5:10 /km". */
 export function paceText(secondsPerKm: number): string {
-	return formatPace(secondsPerKm).replace(' min/km', ' /km');
+	return formatPace(secondsPerKm).replace(` ${unitWords().perKm}`, ' /km');
 }
 
 /** A pace without its unit, for the label's large value; the sub names the unit: "5:10". */
 function paceValue(secondsPerKm: number): string {
-	return formatPace(secondsPerKm).replace(' min/km', '');
+	return formatPace(secondsPerKm).replace(` ${unitWords().perKm}`, '');
 }
 
 /** A resolved target as the cockpit says it: "250 W", "65% FTP", "6:20 /km". */
 export function targetText(target: RunView['target'], pace: boolean): string {
+	const m = messages();
 	if (target.watts !== null) return `${Math.round(target.watts)} W`;
-	if (target.percent !== null) return `${target.percent}% ${pace ? 'threshold' : 'FTP'}`;
+	if (target.percent !== null) return `${target.percent}% ${pace ? m.threshold_word : m.ftp}`;
 	if (target.pace !== null) return paceText(target.pace);
 	if (target.hr !== null) return `${Math.round(target.hr)} bpm`;
 	return '--';
@@ -232,18 +238,20 @@ export function targetText(target: RunView['target'], pace: boolean): string {
 
 /** The title of the current step: its role among the workout's intervals. */
 export function stepTitle(roles: readonly StepRole[] | null, view: RunView): string {
+	const m = messages();
 	const role = roles?.[view.index];
 	const work = roles?.filter((r) => r.kind === 'work').length ?? 0;
-	if (!role || role.kind === 'unknown') return `Step ${view.index + 1} of ${view.count}`;
-	if (role.kind === 'work') return `Interval ${role.interval} of ${work}`;
-	if (role.kind === 'easy') return 'Easy';
-	if (role.kind === 'warmup') return 'Warm-up';
-	return 'Cool-down';
+	if (!role || role.kind === 'unknown') return m.step_of(view.index + 1, view.count);
+	if (role.kind === 'work') return m.interval_of(role.interval, work);
+	if (role.kind === 'easy') return m.step_easy;
+	if (role.kind === 'warmup') return m.warmup;
+	return m.cooldown;
 }
 
 /** The line under the title: what comes next, or "then Finish" on the last step. */
 function nextLine(view: RunView, steps: readonly RunStep[] | null, pace: boolean): string {
-	if (!view.next) return 'then Finish';
+	const m = messages();
+	if (!view.next) return m.then_finish;
 	const step = steps?.[view.index + 1];
 	if (
 		step &&
@@ -251,8 +259,11 @@ function nextLine(view: RunView, steps: readonly RunStep[] | null, pace: boolean
 		step.to.watts !== null &&
 		step.from.watts !== step.to.watts
 	)
-		return `then ${Math.round((step.from.watts * view.bias) / 100)} to ${Math.round((step.to.watts * view.bias) / 100)} W`;
-	return `then ${targetText(view.next.target, pace)}`;
+		return m.then_ramp(
+			Math.round((step.from.watts * view.bias) / 100),
+			Math.round((step.to.watts * view.bias) / 100)
+		);
+	return m.then_target(targetText(view.next.target, pace));
 }
 
 /** How far a running target still counts as on it: a third of the pace gap's 10%. */
@@ -265,13 +276,14 @@ export const paceSlack: Slack = (target) => target * 0.033;
  * large button is Finish and there are no step buttons or slider.
  */
 export function workoutView(s: WorkoutState): LiveView {
+	const m = messages();
 	const { view } = s;
 	const pace = s.pace;
 	const cadenceUnit = pace ? 'spm' : 'rpm';
 	/** The small numbers under the disc. */
 	const figures = (): Figure[] => [
-		measured('Cadence', s.cadence, cadenceUnit),
-		measured('Heart', s.hr, 'bpm')
+		measured(m.figure_cadence, s.cadence, cadenceUnit),
+		measured(m.figure_heart, s.hr, 'bpm')
 	];
 
 	if (view.done) {
@@ -279,16 +291,16 @@ export function workoutView(s: WorkoutState): LiveView {
 			middle: 'label',
 			label: {
 				value: pace ? (s.speedMps ? paceValue(1000 / s.speedMps) : '--') : num(s.power),
-				sub: pace ? 'min/km' : 'watts',
+				sub: pace ? m.min_km : m.watts,
 				ring: false
 			},
-			title: 'Workout done',
-			sub: 'Keep riding or finish',
+			title: m.workout_done,
+			sub: m.keep_riding_or_finish,
 			subStrong: false,
 			big: { value: elapsed(s.seconds), unit: '' },
-			figures: [...figures(), { label: 'Time', value: elapsed(s.seconds) }],
+			figures: [...figures(), { label: m.figure_time, value: elapsed(s.seconds) }],
 			buttons: [],
-			large: { action: 'finish', label: 'Finish', name: 'Finish', keys: '' },
+			large: { action: 'finish', label: m.finish, name: m.finish, keys: '' },
 			slider: null
 		};
 	}
@@ -301,7 +313,7 @@ export function workoutView(s: WorkoutState): LiveView {
 	if (target.watts !== null) {
 		label = {
 			value: num(s.power),
-			sub: `of ${Math.round(target.watts)} W`,
+			sub: `${m.of} ${Math.round(target.watts)} W`,
 			ring: true
 		};
 		if (s.power !== null) {
@@ -310,22 +322,22 @@ export function workoutView(s: WorkoutState): LiveView {
 		}
 	} else if (target.pace !== null && s.speedMps !== null && s.speedMps > 0) {
 		const now = 1000 / s.speedMps;
-		label = { value: paceValue(now), sub: `of ${paceText(target.pace)}`, ring: true };
+		label = { value: paceValue(now), sub: `${m.of} ${paceText(target.pace)}`, ring: true };
 		feel = feelOf({ value: now, target: target.pace }, paceSlack);
 		gap = Math.round(Math.abs(now - target.pace));
 	} else if (target.pace !== null) {
-		label = { value: '--', sub: `of ${paceText(target.pace)}`, ring: true };
+		label = { value: '--', sub: `${m.of} ${paceText(target.pace)}`, ring: true };
 	} else if (target.percent !== null) {
 		label = {
 			value: num(s.power),
-			sub: `of ${target.percent}% ${pace ? 'threshold' : 'FTP'}`,
+			sub: `${m.of} ${target.percent}% ${pace ? m.threshold_word : m.ftp}`,
 			ring: false
 		};
 	} else if (pace) {
 		// A running workout without a pace target still reads as pace; running has no power meter.
-		label = { value: s.speedMps ? paceValue(1000 / s.speedMps) : '--', sub: 'min/km', ring: false };
+		label = { value: s.speedMps ? paceValue(1000 / s.speedMps) : '--', sub: m.min_km, ring: false };
 	} else {
-		label = { value: num(s.power), sub: 'watts', ring: false };
+		label = { value: num(s.power), sub: m.watts, ring: false };
 	}
 
 	// The line under the title: the under/over judgement while there is a reading to judge,
@@ -334,8 +346,8 @@ export function workoutView(s: WorkoutState): LiveView {
 	let subStrong = false;
 	if (feel === 'under' || feel === 'over') {
 		subStrong = true;
-		if (target.watts !== null) sub = `${gap} W ${feel}`;
-		else sub = `${formatClock(gap)} ${feel === 'under' ? 'faster' : 'slower'}`;
+		if (target.watts !== null) sub = `${gap} W ${m[feel]}`;
+		else sub = `${formatClock(gap)} ${feel === 'under' ? m.faster : m.slower}`;
 	}
 
 	return {
@@ -347,19 +359,19 @@ export function workoutView(s: WorkoutState): LiveView {
 		big: { value: elapsed(view.remaining), unit: '' },
 		figures: [
 			...figures(),
-			{ label: 'To go', value: elapsed(Math.max(0, view.total - view.elapsed)) }
+			{ label: m.figure_to_go, value: elapsed(Math.max(0, view.total - view.elapsed)) }
 		],
 		buttons: [
-			{ action: 'back', label: '', name: 'Back', keys: 'ArrowLeft' },
-			{ action: 'skip', label: '', name: 'Skip', keys: 'ArrowRight' },
-			{ action: 'extend', label: '+1 min', name: 'One minute more', keys: '+' }
+			{ action: 'back', label: '', name: m.back, keys: 'ArrowLeft' },
+			{ action: 'skip', label: '', name: m.skip, keys: 'ArrowRight' },
+			{ action: 'extend', label: m.plus_one_min, name: m.one_minute_more, keys: '+' }
 		],
-		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		large: { action: 'pause', label: m.pause, name: m.pause, keys: 'Space' },
 		slider: view.erg
-			? { action: 'intensity', label: 'Intensity', min: 75, max: 125, step: 1, value: view.bias }
+			? { action: 'intensity', label: m.intensity, min: 75, max: 125, step: 1, value: view.bias }
 			: {
 					action: 'resistance',
-					label: 'Resistance',
+					label: m.resistance,
 					min: 0,
 					max: 100,
 					step: 5,
@@ -410,45 +422,48 @@ export type CourseState = Readonly<{
  * speed, the gear buttons with virtual shifting, and the slope-felt slider.
  */
 export function courseView(s: CourseState): LiveView {
+	const m = messages();
 	const snap = s.snapshot;
 	/** The small numbers under the disc. */
 	const figures = (): Figure[] => [
-		measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
-		measured('Heart', s.hr, 'bpm'),
-		s.shifting ? { label: 'Gear', value: s.shifting.label } : speedFigure('Speed', s.speedMps)
+		measured(m.figure_cadence, s.cadence, s.pace ? 'spm' : 'rpm'),
+		measured(m.figure_heart, s.hr, 'bpm'),
+		s.shifting
+			? { label: m.figure_gear, value: s.shifting.label }
+			: speedFigure(m.figure_speed, s.speedMps)
 	];
 	if (snap.done) {
 		return {
 			middle: 'label',
-			label: { value: num(s.power), sub: 'watts', ring: false },
-			title: 'Course done',
-			sub: 'Keep riding or finish',
+			label: { value: num(s.power), sub: m.watts, ring: false },
+			title: m.course_done,
+			sub: m.keep_riding_or_finish,
 			subStrong: false,
 			big: { value: elapsed(s.seconds), unit: '' },
 			figures: figures(),
 			buttons: [],
-			large: { action: 'finish', label: 'Finish', name: 'Finish', keys: '' },
+			large: { action: 'finish', label: m.finish, name: m.finish, keys: '' },
 			slider: null
 		};
 	}
 	return {
 		middle: 'label',
-		label: { value: num(s.power), sub: 'watts', ring: false },
+		label: { value: num(s.power), sub: m.watts, ring: false },
 		title: gradeText(snap.grade),
-		sub: s.nextGrade === null ? 'then Finish' : `then ${gradeText(s.nextGrade)}`,
+		sub: s.nextGrade === null ? m.then_finish : m.then_target(gradeText(s.nextGrade)),
 		subStrong: false,
 		big: distanceBig(Math.max(0, snap.lengthM - snap.distanceM)),
 		figures: figures(),
 		buttons: s.shifting
 			? [
-					{ action: 'easier', label: '', name: 'Easier gear', keys: 'ArrowDown' },
-					{ action: 'harder', label: '', name: 'Harder gear', keys: 'ArrowUp' }
+					{ action: 'easier', label: '', name: m.easier_gear, keys: 'ArrowDown' },
+					{ action: 'harder', label: '', name: m.harder_gear, keys: 'ArrowUp' }
 				]
 			: [],
-		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		large: { action: 'pause', label: m.pause, name: m.pause, keys: 'Space' },
 		slider: {
 			action: 'slope',
-			label: 'Slope felt',
+			label: m.slope_felt,
 			min: 0,
 			max: 100,
 			step: 10,
@@ -488,16 +503,17 @@ export type FreeState = Readonly<{
  * shifting, else the chosen control's less and more when one is set.
  */
 export function freeView(s: FreeState): LiveView {
+	const m = messages();
 	const erg = !s.pace && s.command === 'erg' && s.target !== null;
 	let label: Label;
-	if (erg) label = { value: num(s.power), sub: `of ${s.target} W`, ring: true };
+	if (erg) label = { value: num(s.power), sub: `${m.of} ${s.target} W`, ring: true };
 	else if (s.pace)
 		label = {
 			value: s.speedMps ? paceValue(1000 / s.speedMps) : '--',
-			sub: 'min/km',
+			sub: m.min_km,
 			ring: false
 		};
-	else label = { value: num(s.power), sub: 'watts', ring: false };
+	else label = { value: num(s.power), sub: m.watts, ring: false };
 
 	// The line below the title: the distance, or the under/over judgement with a target.
 	let sub = s.distanceM === null ? '--' : formatMetres(s.distanceM);
@@ -505,37 +521,39 @@ export function freeView(s: FreeState): LiveView {
 	if (erg && s.power !== null && s.target !== null) {
 		const feel = feelOf({ value: s.power, target: s.target });
 		if (feel !== 'on') {
-			sub = `${Math.round(Math.abs(s.power - s.target))} W ${feel}`;
+			sub = `${Math.round(Math.abs(s.power - s.target))} W ${m[feel]}`;
 			subStrong = true;
 		}
 	}
 
 	const buttons: Button[] = s.shifting
 		? [
-				{ action: 'easier', label: '', name: 'Easier gear', keys: 'ArrowDown' },
-				{ action: 'harder', label: '', name: 'Harder gear', keys: 'ArrowUp' }
+				{ action: 'easier', label: '', name: m.easier_gear, keys: 'ArrowDown' },
+				{ action: 'harder', label: '', name: m.harder_gear, keys: 'ArrowUp' }
 			]
 		: s.command
 			? [
-					{ action: 'less', label: '', name: 'Less', keys: '-' },
-					{ action: 'more', label: '', name: 'More', keys: '+' }
+					{ action: 'less', label: '', name: m.less, keys: '-' },
+					{ action: 'more', label: '', name: m.more, keys: '+' }
 				]
 			: [];
 
 	return {
 		middle: 'label',
 		label,
-		title: s.pace ? 'Free run' : 'Free ride',
+		title: s.pace ? m.free_run : m.free_ride,
 		sub,
 		subStrong,
 		big: { value: elapsed(s.seconds), unit: '' },
 		figures: [
-			measured('Cadence', s.cadence, s.pace ? 'spm' : 'rpm'),
-			measured('Heart', s.hr, 'bpm'),
-			s.shifting ? { label: 'Gear', value: s.shifting.label } : speedFigure('Speed', s.speedMps)
+			measured(m.figure_cadence, s.cadence, s.pace ? 'spm' : 'rpm'),
+			measured(m.figure_heart, s.hr, 'bpm'),
+			s.shifting
+				? { label: m.figure_gear, value: s.shifting.label }
+				: speedFigure(m.figure_speed, s.speedMps)
 		],
 		buttons,
-		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		large: { action: 'pause', label: m.pause, name: m.pause, keys: 'Space' },
 		slider: null
 	};
 }
@@ -566,28 +584,31 @@ export type OutsideState = Readonly<{
  * heart and time, and the Map button beside Pause.
  */
 export function outsideView(s: OutsideState): LiveView {
+	const m = messages();
 	const grade = s.grade === null ? '--' : gradeText(s.grade);
 	const distance = s.distanceM === null ? '--' : formatMetres(s.distanceM);
 	// The large figure: the speed, or the pace when running, its unit small beside it.
 	const big = s.pace
 		? s.speedMps
-			? { value: paceValue(1000 / s.speedMps), unit: '/km' }
+			? { value: paceValue(1000 / s.speedMps), unit: m.per_km }
 			: { value: '--', unit: '' }
 		: (speedParts(s.speedMps) ?? { value: '--', unit: '' });
 	return {
 		middle: 'map',
 		label: { value: '', sub: '', ring: false },
-		title: 'Outside',
+		title: m.outside,
 		sub: `${grade}, ${distance}`,
 		subStrong: false,
 		big,
 		figures: [
-			s.pace ? measured('Cadence', s.cadence, 'spm') : measured('Power', s.power, 'W'),
-			measured('Heart', s.hr, 'bpm'),
-			{ label: 'Time', value: elapsed(s.seconds) }
+			s.pace
+				? measured(m.figure_cadence, s.cadence, 'spm')
+				: measured(m.figure_power, s.power, 'W'),
+			measured(m.figure_heart, s.hr, 'bpm'),
+			{ label: m.figure_time, value: elapsed(s.seconds) }
 		],
-		buttons: [{ action: 'map', label: '', name: 'Map', keys: '' }],
-		large: { action: 'pause', label: 'Pause', name: 'Pause', keys: 'Space' },
+		buttons: [{ action: 'map', label: '', name: m.map, keys: '' }],
+		large: { action: 'pause', label: m.pause, name: m.pause, keys: 'Space' },
 		slider: null
 	};
 }

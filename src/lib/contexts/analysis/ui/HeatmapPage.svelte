@@ -26,7 +26,6 @@ the activities that used it.
 </script>
 
 <script lang="ts">
-	import { formatNumber } from '$lib/shared-kernel/format';
 	// The heatmap, "Watch it grow": every road on one map, and a timeline to play or slide
 	// through the months it took. It opens from a small stored overview that a background
 	// refresh keeps current; the plan is proposals/heatmap-watch-it-grow.
@@ -38,7 +37,7 @@ the activities that used it.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { EMPTY } from '$lib/ui/art/empty.js';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
-	import { SPORTS } from '$lib/shared-kernel/sports';
+	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
 		ALL_SPORTS,
@@ -62,6 +61,10 @@ the activities that used it.
 	} from './heatmap/timeline';
 	import { streetDetail } from './heatmap/street-detail';
 	import type { MapSize } from './map/viewport';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/** OpenStreetMap when the athlete turned it on in Settings. */
 	let { tiles = null }: { tiles?: TileLayerDto | null } = $props();
@@ -274,7 +277,10 @@ the activities that used it.
 	/** Whether the list of months is open. */
 	let monthsOpen = $state(false);
 	/** The name of a sport. */
-	const label = (id: SportId) => SPORTS[id]?.label ?? 'All sports';
+	const label = (id: SportId) => {
+		const desc = SPORTS[id];
+		return desc ? sportName(desc.id, desc.label) : m.all_sports;
+	};
 	/** The sports to choose from. */
 	const choices = $derived([
 		ALL_SPORTS,
@@ -292,9 +298,6 @@ the activities that used it.
 		if (place === 'home') map?.goHome();
 		else if (shown?.all) map?.goTo(shown.all);
 	}
-	/** A number with the right word: one activity, two activities. */
-	const counted = (count: number, one: string, more: string) =>
-		`${formatNumber(count)} ${count === 1 ? one : more}`;
 </script>
 
 {#snippet icon(d: string)}
@@ -313,12 +316,7 @@ the activities that used it.
 	</svg>
 {/snippet}
 
-<div
-	class="heatmap"
-	class:night={isEmpty}
-	bind:clientWidth={width}
-	bind:clientHeight={height}
->
+<div class="heatmap" class:night={isEmpty} bind:clientWidth={width} bind:clientHeight={height}>
 	{#if isEmpty && width > 0 && height > 0}
 		<Drawing
 			art={EMPTY.glow(width, height, width > 700)}
@@ -327,7 +325,7 @@ the activities that used it.
 		/>
 	{/if}
 	<div class="page">
-		<h1 class="visually-hidden">Heatmap</h1>
+		<h1 class="visually-hidden">{m.heatmap}</h1>
 		<div class="picture">
 			<GrowMap
 				bind:this={map}
@@ -350,16 +348,16 @@ the activities that used it.
 			/>
 			{#if error}
 				<div class="message" role="alert">
-					<h2>The map can’t be read</h2>
+					<h2>{m.map_cant_be_read}</h2>
 					<p>{error}</p>
-					<button type="button" class="action" onclick={() => load(sport)}>Try again</button>
+					<button type="button" class="action" onclick={() => load(sport)}>{m.try_again}</button>
 				</div>
 			{:else if preparing && !shown}
-				<div class="message" role="status"><h2>Preparing your map…</h2></div>
+				<div class="message" role="status"><h2>{m.preparing_map}</h2></div>
 			{:else if isEmpty}
 				<div class="message">
-					<h2>Every ride lights up a road</h2>
-					<a class="action" href="{resolve('/settings')}#import">Import rides</a>
+					<h2>{m.every_ride_lights_up}</h2>
+					<a class="action" href="{resolve('/settings')}#import">{m.import_rides}</a>
 				</div>
 			{:else if shown}
 				<div class="tools">
@@ -375,7 +373,7 @@ the activities that used it.
 						{label(sport)}
 					</button>
 					{#if moved}
-						<button type="button" class="round" aria-label="Back" onclick={() => map?.goHome()}>
+						<button type="button" class="round" aria-label={m.back} onclick={() => map?.goHome()}>
 							{@render icon('M9 7 4 12l5 5M4.5 12H15a5 5 0 0 1 5 5v1')}
 						</button>
 					{/if}
@@ -383,12 +381,17 @@ the activities that used it.
 						<button
 							type="button"
 							class="round"
-							aria-label="Zoom out"
+							aria-label={m.zoom_out}
 							onclick={() => map?.zoomOut()}
 						>
 							{@render icon('M5 12h14')}
 						</button>
-						<button type="button" class="round" aria-label="Zoom in" onclick={() => map?.zoomIn()}>
+						<button
+							type="button"
+							class="round"
+							aria-label={m.zoom_in}
+							onclick={() => map?.zoomIn()}
+						>
 							{@render icon('M12 5v14M5 12h14')}
 						</button>
 					</div>
@@ -403,14 +406,14 @@ the activities that used it.
 						<p>{words.roads}</p>
 						<p class:new={words.isNew}>{words.news}</p>
 					{:else}
-						<h2>Your roads</h2>
-						<p>{kilometres(shown.undated.km)} km of roads</p>
+						<h2>{m.your_roads}</h2>
+						<p>{m.km_of_roads(kilometres(shown.undated.km))}</p>
 					{/if}
 					{#if drawError}
-						<p role="alert">The map can’t be drawn: {drawError} Reload the page to try again.</p>
+						<p role="alert">{m.map_cant_be_drawn(drawError)}</p>
 					{/if}
 					{#if streetError}
-						<p role="alert">Streets show less exactly: {streetError}</p>
+						<p role="alert">{m.streets_less_exact(streetError)}</p>
 					{/if}
 				</div>
 			{/if}
@@ -421,9 +424,9 @@ the activities that used it.
 	</div>
 </div>
 
-<Sheet title="Sport" bind:open={sportOpen}>
+<Sheet title={m.sport} bind:open={sportOpen}>
 	<fieldset>
-		<legend class="visually-hidden">Sport</legend>
+		<legend class="visually-hidden">{m.sport}</legend>
 		{#each choices as id (id)}
 			<label class="row">
 				<input
@@ -437,32 +440,32 @@ the activities that used it.
 			</label>
 		{/each}
 	</fieldset>
-	<h3>Go to</h3>
-	<button type="button" class="row" onclick={() => goTo('home')}>Where I ride most</button>
-	<button type="button" class="row" onclick={() => goTo('all')}>Everywhere</button>
+	<h3>{m.go_to}</h3>
+	<button type="button" class="row" onclick={() => goTo('home')}>{m.where_i_ride_most}</button>
+	<button type="button" class="row" onclick={() => goTo('all')}>{m.everywhere}</button>
 	{#if shown?.undated.activities}
-		<p class="note">No date: {counted(shown.undated.activities, 'activity', 'activities')}</p>
+		<p class="note">{m.no_date_count(m.activities_count(shown.undated.activities))}</p>
 	{/if}
 	{#if shown?.capped}
-		<p class="note">Too many points: the newest roads may be missing.</p>
+		<p class="note">{m.too_many_points}</p>
 	{/if}
 </Sheet>
 
-<Sheet title="On this road" bind:open={roadOpen} onclose={() => (spot = null)}>
+<Sheet title={m.on_this_road} bind:open={roadOpen} onclose={() => (spot = null)}>
 	{#if spot}
 		{@const place = spot}
 		<RoadActivities found={byThen} onleave={() => (left = { sport, chosen, view, spot: place })} />
 	{/if}
 </Sheet>
 
-<Sheet title="Months" bind:open={monthsOpen}>
+<Sheet title={m.months} bind:open={monthsOpen}>
 	{#if timeline && monthsOpen}
 		<table>
 			<thead>
 				<tr>
-					<th scope="col">Month</th>
-					<th scope="col">New km</th>
-					<th scope="col">Total km</th>
+					<th scope="col">{m.month}</th>
+					<th scope="col">{m.new_km}</th>
+					<th scope="col">{m.total_km}</th>
 				</tr>
 			</thead>
 			<tbody>

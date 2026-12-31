@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { WeekBars } from '../../application/queries/week-bars';
 	import { formatDate, hours, shortHours } from '$lib/shared-kernel/format';
+	import { messages } from '../messages';
 
 	/**
 	 * WeekBars: a week as seven bars, one height for one length of time. It only shows; the day
@@ -20,18 +21,19 @@
 		label: string;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The whole week in words, for people who hear the page. */
 	const said = $derived(
 		week.days
 			.flatMap((day) => {
 				const name = formatDate(day.date, 'weekday');
 				return [
-					...day.bars.map(
-						(bar) =>
-							`${name} ${bar.kind === 'other' ? 'activity' : bar.kind} ${hours(bar.minutes)}${bar.done ? ', done' : ''}`
+					...day.bars.map((bar) =>
+						m.bar_said(name, bar.kind, hours(bar.minutes), bar.done)
 					),
-					...(day.left !== null && !day.bars.length ? [`${name} free`] : []),
-					...(day.goal ? [`${name} goal`] : [])
+					...(day.left !== null && !day.bars.length ? [m.said_free(name)] : []),
+					...(day.goal ? [m.said_goal(name)] : [])
 				];
 			})
 			.join('; ')
@@ -40,7 +42,7 @@
 	const height = (minutes: number | null) => (minutes ?? 0) / top;
 </script>
 
-<div class="strip" role="img" aria-label="{label}: {said || 'nothing planned'}">
+<div class="strip" role="img" aria-label={m.bars_aria(label, said)}>
 	{#each week.days as day (day.date)}
 		<div class="day" class:now={day.today}>
 			<span class="col">
@@ -53,7 +55,7 @@
 			</span>
 			<b>{formatDate(day.date, 'weekdayShort')}</b>
 			<small>
-				{#if day.bars.length}{shortHours(day.minutes)}{:else if day.goal}Goal{/if}
+				{#if day.bars.length}{shortHours(day.minutes)}{:else if day.goal}{m.goal}{/if}
 			</small>
 		</div>
 	{/each}

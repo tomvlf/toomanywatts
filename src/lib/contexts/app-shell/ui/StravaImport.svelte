@@ -9,6 +9,7 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { progressView, type PhaseProgress } from './import-progress';
+	import { messages } from './messages';
 
 	/** What the page gives this component. */
 	let {
@@ -17,6 +18,9 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 		/** Bound import use case; the page owns composition and the outdoor app. */
 		importActivities: (source: ImportSource) => Promise<Result<ImportSummary>>;
 	} = $props();
+
+	/** The active language's words; the layout re-mounts the panel on a switch. */
+	const m = messages();
 
 	/** True while an import runs. */
 	let busy = $state(false);
@@ -43,7 +47,7 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 		const zip = file.name.toLowerCase().endsWith('.zip');
 		// The codec limit, checked before reading the file into memory; an archive is read in parts.
 		if (!zip && file.size > 268_435_456) {
-			error = 'That file is larger than 256 MiB. Import a smaller one.';
+			error = m.import_too_large;
 			return;
 		}
 		busy = true;
@@ -57,7 +61,7 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 			if (result.ok) summary = result.value;
 			else error = result.error;
 		} catch (cause) {
-			error = `Cannot read that file: ${String(cause)}`;
+			error = m.import_read_fail(String(cause));
 		} finally {
 			stop();
 			progress = null;
@@ -122,26 +126,26 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 	const summaryLine = $derived(
 		summary
 			? [
-					`${summary.imported} imported`,
-					...(summary.duplicates ? [`${summary.duplicates} duplicates skipped`] : []),
-					...(summary.skipped ? [`${summary.skipped} skipped`] : []),
-					...(summary.failed ? [`${summary.failed} failed`] : [])
+					m.import_imported(summary.imported),
+					...(summary.duplicates ? [m.import_duplicates(summary.duplicates)] : []),
+					...(summary.skipped ? [m.import_skipped(summary.skipped)] : []),
+					...(summary.failed ? [m.import_failed(summary.failed)] : [])
 				].join(', ')
 			: ''
 	);
 </script>
 
 <section aria-labelledby="import-heading">
-	<h2 id="import-heading">Import</h2>
+	<h2 id="import-heading">{m.import_title}</h2>
 	<label>
-		Strava ZIP, FIT or GPX
+		{m.import_formats}
 		<input type="file" accept=".zip,.fit,.fit.gz,.gpx" disabled={busy} onchange={pick} />
 	</label>
 	{#if busy}
 		<div class="import-progress">
 			<!-- Announces each step once; the counts below change too often to read aloud. -->
 			<p id="import-step" aria-live="polite">
-				{view?.label ?? (steps === 2 ? 'Unpacking…' : 'Reading…')}
+				{view?.label ?? (steps === 2 ? m.import_unpacking : m.import_reading)}
 			</p>
 			{#if progress && view}
 				<progress
@@ -164,7 +168,7 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if summary}
-		<h3>Summary</h3>
+		<h3>{m.import_summary}</h3>
 		<p>{summaryLine}</p>
 		{#if summary.reasons.length}
 			<ul>
@@ -174,9 +178,9 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 			</ul>
 		{/if}
 		{#if summary.imported}
-			<a href={resolve('/activities')}>View</a>
+			<a href={resolve('/activities')}>{m.import_view}</a>
 		{:else}
-			<p>Nothing new.</p>
+			<p>{m.import_nothing_new}</p>
 		{/if}
 	{/if}
 </section>

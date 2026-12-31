@@ -46,15 +46,15 @@ it('says what the device holds in one short value per row', () => {
 });
 
 it('puts a waiting update before the offline state', () => {
-	const rows = (offline: string, update: string | null) =>
+	const rows = (offline: 'ready' | 'not-ready', update: 'ready' | 'none' | 'unknown') =>
 		[
-			{ id: 'offline', value: offline },
-			{ id: 'update', value: update }
+			{ id: 'offline', value: 'x', state: offline },
+			{ id: 'update', value: null, state: update }
 		] as AppStatusRow[];
 	expect(appValue(null)).toBe('--');
-	expect(appValue(rows('Ready', 'Ready to apply'))).toBe('Update ready');
-	expect(appValue(rows('Ready', null))).toBe('Works offline');
-	expect(appValue(rows('Not ready yet', 'None waiting'))).toBe('Not offline yet');
+	expect(appValue(rows('ready', 'ready'))).toBe('Update ready');
+	expect(appValue(rows('ready', 'none'))).toBe('Works offline');
+	expect(appValue(rows('not-ready', 'none'))).toBe('Not offline yet');
 });
 
 it('names a blocked permission and only draws a solid line for a granted one', () => {

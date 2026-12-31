@@ -5,10 +5,12 @@
 
 import {
 	SPORTS,
+	sportName,
 	type LoadStrategy,
 	type SportId,
 	type SportRegistry
 } from '$lib/shared-kernel/sports';
+import { messages } from './messages';
 
 /** A sport the plan form offers per training day, with the load method its history uses. */
 export type PlanSportOption = Readonly<{
@@ -28,14 +30,15 @@ export type PlanSportOption = Readonly<{
  * fill. A sport without load has nothing for the coach to plan against.
  */
 export function planSportOptions(registry: SportRegistry = SPORTS): PlanSportOption[] {
+	const m = messages();
 	return Object.values(registry).flatMap((sport) =>
 		sport.load === 'none'
 			? []
 			: [
 					{
 						value: sport.id,
-						label: sport.label,
-						noun: `${sport.label.toLowerCase()}s`,
+						label: sportName(sport.id, sport.label),
+						noun: m.sport_noun(sport.id, sport.label),
 						method: sport.load
 					}
 				]

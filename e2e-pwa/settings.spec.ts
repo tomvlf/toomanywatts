@@ -16,7 +16,8 @@ test('Settings reloads offline with every panel and reports the app as offline-r
 	await page.reload();
 	await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 	await expect(status).toContainText(/Works offline\s*Ready/);
-	await expect(page.locator('main a[aria-haspopup="dialog"]')).toHaveCount(16);
+	// Every panel opens offline: the kept rows, the erase row and the flow cards, language included.
+	await expect(page.locator('main a[aria-haspopup="dialog"]')).toHaveCount(17);
 	await expect(page.getByRole('link', { name: /^Status/ })).toContainText('Works offline');
 	// Local controls still answer offline; nothing here waits on a server.
 	const map = await openSettings(page, 'map');

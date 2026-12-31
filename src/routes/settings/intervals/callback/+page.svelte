@@ -11,9 +11,12 @@ referrer. The flow itself runs in CompleteOAuthConnect; this page only shows its
 	import { resolve } from '$app/paths';
 	import { integrations } from '$lib/composition/integrations';
 	import type { IntervalsConnection } from '$lib/contexts/integrations/application/dto';
+	import { messages } from '$lib/contexts/app-shell/ui/messages';
 
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 	/** What the page says while the flow runs. */
-	let status = $state('Finishing the sign-in with Intervals.icu…');
+	let status = $state(m.callback_finishing);
 	/** What went wrong, in words. */
 	let error = $state('');
 	/** The connected account once the flow succeeded. */
@@ -30,14 +33,14 @@ referrer. The flow itself runs in CompleteOAuthConnect; this page only shows its
 
 		if (denied) {
 			status = '';
-			error = 'The sign-in was cancelled on Intervals.icu. Nothing was connected.';
+			error = m.callback_cancelled;
 			return;
 		}
 		void (async () => {
 			const result = await (await integrations()).completeOAuth({ code, state });
 			if (result.ok) {
 				connection = result.value;
-				status = `Connected to Intervals.icu as ${result.value.athleteName ?? result.value.athleteId}.`;
+				status = m.callback_connected(result.value.athleteName ?? result.value.athleteId);
 			} else {
 				status = '';
 				error = result.error;
@@ -47,13 +50,13 @@ referrer. The flow itself runs in CompleteOAuthConnect; this page only shows its
 </script>
 
 <div class="callback">
-	<h1>Intervals.icu sign-in</h1>
+	<h1>{m.title_intervals_callback}</h1>
 	{#if connection}
 		<p role="status">{status}</p>
-		<p><a href={resolve('/settings')}>Back to Settings</a></p>
+		<p><a href={resolve('/settings')}>{m.callback_back}</a></p>
 	{:else if error}
 		<p role="alert">{error}</p>
-		<p><a href={resolve('/settings')}>Back to Settings</a> to try again.</p>
+		<p><a href={resolve('/settings')}>{m.callback_back}</a> {m.callback_try_again}</p>
 	{:else}
 		<p role="status">{status}</p>
 	{/if}

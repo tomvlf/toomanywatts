@@ -7,6 +7,7 @@
 	} from '../application/use-cases/AdaptAfterMissedSessions';
 	import { sportLabel, type AuditEntry, type PlanDto } from '../application/dto';
 	import type { Result } from '$lib/shared-kernel/types';
+	import { messages } from './messages';
 
 	/** Lets the athlete say which sessions they missed, and lets the coach check the plan again. */
 	let {
@@ -27,6 +28,8 @@
 		) => Promise<Result<AdaptAfterMissedSessionsResult>>;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	// Selection is explicit user evidence; no absent recording is inferred as a miss.
 	let selectedSessionIds = $state<string[]>([]);
 	// A separate confirmation prevents a checkbox selection alone from revising the plan.
@@ -85,28 +88,28 @@
 		if (action === 'missed') {
 			selectedSessionIds = [];
 			confirmed = false;
-			successMessage = 'Plan adapted.';
+			successMessage = m.plan_adapted;
 		} else {
 			const { fromRevision, toRevision } = result.value.audit;
-			successMessage = fromRevision === toRevision ? 'No plan changes.' : 'Plan updated.';
+			successMessage = fromRevision === toRevision ? m.no_changes : m.plan_updated;
 		}
 	}
 </script>
 
 <section class="adaptation" aria-labelledby="review-heading">
-	<h2 id="review-heading">Review load</h2>
+	<h2 id="review-heading">{m.review_load}</h2>
 	<button type="button" disabled={saving !== null} onclick={() => runAdaptation('review', [])}>
-		{saving === 'review' ? 'Reviewing…' : 'Review'}
+		{saving === 'review' ? m.reviewing : m.review}
 	</button>
 
-	<h2>Missed sessions</h2>
+	<h2>{m.missed_sessions}</h2>
 
 	{#if eligibleSessions.length === 0}
 		<p>--</p>
 	{:else}
 		<form onsubmit={submit}>
 			<fieldset>
-				<legend>Past sessions</legend>
+				<legend>{m.past_sessions}</legend>
 				<ul>
 					{#each eligibleSessions as session (session.id)}
 						<li>
@@ -114,13 +117,13 @@
 								<input
 									type="checkbox"
 									value={session.id}
-									aria-label={`Confirm missed ${sportLabel(session.sport)} session on ${session.date}`}
+									aria-label={m.confirm_missed_aria(sportLabel(session.sport), session.date)}
 									bind:group={selectedSessionIds}
 								/>
 								<span>
 									<strong>
 										{formatDate(session.date, 'weekdayDay')} · {sportLabel(session.sport)}
-										{session.intensity}
+										{session.intensity === 'hard' ? m.kind_hard_low : m.kind_easy_low}
 									</strong>
 									<small>{hours(session.minutes)}</small>
 								</span>
@@ -132,14 +135,14 @@
 
 			<label class="confirmation">
 				<input type="checkbox" bind:checked={confirmed} />
-				<span>I missed these</span>
+				<span>{m.i_missed_these}</span>
 			</label>
 
 			<button
 				type="submit"
 				disabled={saving !== null || !confirmed || selectedSessionIds.length === 0}
 			>
-				{saving === 'missed' ? 'Updating…' : 'Adapt plan'}
+				{saving === 'missed' ? m.updating : m.adapt_plan}
 			</button>
 		</form>
 	{/if}

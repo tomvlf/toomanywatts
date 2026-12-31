@@ -2,13 +2,16 @@
 <script lang="ts">
 	import type { Recording } from '../../analysis/application/dto';
 	import { formatClock, formatMetres, formatPace, formatSpan } from '$lib/shared-kernel/units';
-	import { getSport, sportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
+	import { messages } from './messages';
 	import PerformanceChart from './PerformanceChart.svelte';
 	/**
 	 * `summary` shows the sport heading and headline numbers; the activity page leaves it off
 	 * because its own stats strip already leads the page.
 	 */
 	let { record, summary = true }: { record: Recording; summary?: boolean } = $props();
+	/** The active language's words; the layout re-mounts the page on a switch. */
+	const m = messages();
 	// Both detail and progress render saved results. The record's sport, not the last picker
 	// selection, decides which fields are meaningful and which units apply to each effort.
 	let found = $derived(getSport(sportId(record.sport)));
@@ -20,17 +23,21 @@
 	{@const pace = sport.unit === 'pace'}
 	{@const curve = pace ? data?.paceCurve : data?.powerCurve}
 	{#if summary}
-		<h2>{sport.label}{record.simulated ? ' (simulated)' : ''}</h2>
+		<h2>
+			{record.simulated
+				? m.metrics_simulated(sportName(sport.id, sport.label))
+				: sportName(sport.id, sport.label)}
+		</h2>
 		<dl class="training-stats">
 			<div>
-				<dt>Active time</dt>
+				<dt>{m.metrics_active_time}</dt>
 				<dd>
 					{formatClock(record.durationMinutes == null ? null : record.durationMinutes * 60)}
 				</dd>
 			</div>
 			{#if sport.metrics.includes('load')}
 				<div>
-					<dt>Estimated load</dt>
+					<dt>{m.metrics_estimated_load}</dt>
 					<dd>
 						{record.tss == null ? '--' : `${Math.round(record.tss)} ${record.loadMethod ?? 'TSS'}`}
 					</dd>
@@ -52,7 +59,7 @@
 		{#if data?.loadReason && sport.metrics.includes('load')}<p>{data.loadReason}</p>{/if}
 	{/if}
 	{#if sport.metrics.includes(pace ? 'paceCurve' : 'powerCurve')}
-		<h2>{pace ? 'Pace curve' : 'Power curve'}</h2>
+		<h2>{pace ? m.metrics_pace_curve : m.metrics_power_curve}</h2>
 		{#if curve?.length}
 			{#if curve.length > 1}
 				{#key record.id}
@@ -73,7 +80,7 @@
 		{:else}<p>--</p>{/if}
 	{/if}
 	{#if sport.metrics.includes('bestEfforts') && data?.distanceEfforts?.length}
-		<h2>Best efforts by distance</h2>
+		<h2>{m.metrics_best_efforts}</h2>
 		<dl class="training-stats">
 			{#each data.distanceEfforts as effort (effort.metres)}
 				<div>

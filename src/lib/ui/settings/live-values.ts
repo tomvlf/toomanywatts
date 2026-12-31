@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * @file The short texts on the Settings page, such as "3 left" or "Can't read".
+ * The words come from the shared UI messages catalog, read inside each function body.
  */
 
 import type { AiConnection } from '$lib/contexts/ai-chat/application/dto';
@@ -12,6 +13,7 @@ import type { IntervalsConnection, SyncStatus } from '$lib/contexts/integrations
 import type { SnapshotInfo, StorageQuota } from '$lib/contexts/persistence/application/dto';
 import { bytes } from '$lib/contexts/persistence/ui/bytes';
 import type { Result } from '$lib/shared-kernel/types';
+import { messages } from '$lib/ui/messages';
 import type { AppStatusRow } from './app-status';
 import type { PermissionRow } from './permissions';
 
@@ -32,7 +34,7 @@ type Read<T> = Result<T> | null;
 const row =
 	<T>(show: (value: T) => string) =>
 	(read: Read<T>): string =>
-		read === null ? '--' : read.ok ? show(read.value) : 'Can’t read';
+		read === null ? '--' : read.ok ? show(read.value) : messages().cant_read;
 
 /** One card: a failed read shows its reason on the card, not only in the panel behind it. */
 const card =
@@ -45,21 +47,24 @@ const card =
 				: { on: false, text: read.error, problem: true };
 
 /** The text of anything that is switched off. */
-const OFF: CardState = { on: false, text: 'Off' };
+const off = (): CardState => ({ on: false, text: messages().off });
 
 /** How much room the app's data takes. */
-export const storageValue = row((quota: StorageQuota) =>
-	quota.persistent ? bytes(quota.usageBytes) : `${bytes(quota.usageBytes)}, not persistent`
-);
+export const storageValue = row((quota: StorageQuota) => {
+	const m = messages();
+	const size = bytes(quota.usageBytes);
+	return quota.persistent ? size : m.storage_not_persistent(size);
+});
 
 /** How many activities still have to be analysed. */
-export const analysisValue = row(({ pending, failed }: AnalysisStatus) =>
-	pending ? `${pending} left` : failed.length ? `${failed.length} failed` : 'Done'
-);
+export const analysisValue = row(({ pending, failed }: AnalysisStatus) => {
+	const m = messages();
+	return pending ? m.analysis_left(pending) : failed.length ? m.analysis_failed(failed.length) : m.analysis_done;
+});
 
 /** How many recovery copies there are. */
 export const snapshotsValue = row((list: readonly SnapshotInfo[]) =>
-	list.length ? String(list.length) : 'None'
+	list.length ? String(list.length) : messages().snapshots_none
 );
 
 /** The weight of the bike. */
@@ -67,21 +72,27 @@ export const bikeValue = row((kg: number) => `${kg} kg`);
 
 /** The one app state worth a glance: an update that waits, else whether it works offline. */
 export function appValue(rows: readonly AppStatusRow[] | null): string {
-	/** The current value of one row; null when it is unknown. */
-	const value = (id: AppStatusRow['id']) => rows?.find((found) => found.id === id)?.value ?? null;
-	if (value('update') === 'Ready to apply') return 'Update ready';
-	const offline = value('offline');
-	return offline === null ? '--' : offline === 'Ready' ? 'Works offline' : 'Not offline yet';
+	const m = messages();
+	/** The row of one id; undefined while nothing is read. */
+	const row = (id: AppStatusRow['id']) => rows?.find((found) => found.id === id);
+	if (row('update')?.state === 'ready') return m.app_update_ready;
+	const offline = row('offline');
+	if (!offline) return '--';
+	return offline.state === 'ready' ? m.status_offline : m.app_not_offline;
 }
 
 /** Blocked or missing permissions by name; otherwise the app asks when it needs one. */
 export function permissionsCard(rows: readonly PermissionRow[] | null): CardState {
+	const m = messages();
 	if (!rows) return { on: false, text: '--' };
 	const missing = rows.filter(({ state }) => ['denied', 'off', 'unsupported'].includes(state));
 	if (missing.length)
-		return { on: false, text: missing.map(({ label, value }) => `${label}: ${value}`).join('. ') };
+		return {
+			on: false,
+			text: missing.map(({ label, value }) => m.permission_state(label, value)).join('. ')
+		};
 	const on = rows.some(({ state }) => state === 'granted');
-	return { on, text: on ? 'Location allowed' : 'Asks first' };
+	return { on, text: on ? m.permissions_location_allowed : m.permissions_asks_first };
 }
 
 /** How far one import phase is, as the import events report it. */
@@ -94,12 +105,16 @@ const share = (phase: Phase | null) => (phase?.total ? phase.done / phase.total 
 
 /** The running import in whole percent, else how many activities the last one added. */
 export function importCard(running: RunningImport | null, imported: number | null): CardState {
+	const m = messages();
 	if (running) {
 		const saved = share(running.saving);
 		const done = running.reading ? (share(running.reading) + saved) / 2 : saved;
-		return { on: true, text: `Importing ${Math.floor(100 * done)}%` };
+		return { on: true, text: m.import_importing(Math.floor(100 * done)) };
 	}
-	return { on: false, text: imported === null ? 'Strava ZIP, FIT or GPX' : `${imported} imported` };
+	return {
+		on: false,
+		text: imported === null ? m.import_formats : m.import_imported(imported)
+	};
 }
 
 /** What goes to Intervals.icu, or why the last sync failed. */
@@ -108,20 +123,20 @@ export const intervalsCard = (
 	sync: SyncStatus | null
 ): CardState =>
 	card((link: IntervalsConnection | null) => {
-		if (!link) return OFF;
+		if (!link) return off();
 		return sync?.lastError
 			? { on: !sync.refused, text: sync.lastError, problem: true }
-			: { on: true, text: 'Activities, plans, thresholds, wellness, both ways' };
+			: { on: true, text: messages().intervals_both_ways };
 	})(connection);
 
 /** What goes to the AI service, when a key is saved. */
 export const aiCard = card((link: AiConnection | null) =>
-	link ? { on: true, text: 'Your question, one item, plan and summaries' } : OFF
+	link ? { on: true, text: messages().ai_goes_out } : off()
 );
 
 /** What goes to the map website, when map pictures are on. */
 export const tilesCard = card(({ tiles }: BasemapDto) =>
-	tiles ? { on: true, text: 'Map area and IP address' } : OFF
+	tiles ? { on: true, text: messages().tiles_goes_out } : off()
 );
 
 /** One remembered or live device on the map. */
@@ -139,14 +154,17 @@ export type DeviceCard = CardState &
 		usable: boolean;
 	}>;
 
-/** What a device is, in the words of the map. */
-const KINDS: Record<DeviceKind, string> = {
-	trainer: 'Trainer',
-	hr: 'Heart rate',
-	csc: 'Speed and cadence',
-	cps: 'Power meter',
-	footpod: 'Footpod',
-	controller: 'Controller'
+/** What a device is, in the words of the map, in the active language. */
+const kinds = (): Record<DeviceKind, string> => {
+	const m = messages();
+	return {
+		trainer: m.kind_trainer,
+		hr: m.kind_hr,
+		csc: m.kind_csc,
+		cps: m.kind_cps,
+		footpod: m.kind_footpod,
+		controller: m.kind_controller
+	};
 };
 
 /** A phone shows this many devices before the rest move into the Devices panel. */
@@ -157,12 +175,14 @@ export function deviceCards(
 	rows: readonly ConnectionDto[],
 	saved: readonly SavedDevice[]
 ): { cards: DeviceCard[]; more: number } {
+	const m = messages();
+	const KINDS = kinds();
 	const live = rows.flatMap((link): DeviceCard[] => {
 		if (!link.device || link.state === 'disconnected') return [];
 		const { id, name, kind } = link.device;
-		const what = link.protocol === 'simulator' ? 'Simulated' : KINDS[kind];
+		const what = link.protocol === 'simulator' ? m.simulated : KINDS[kind];
 		const connected = link.state === 'connected';
-		const text = link.notice ?? `${what}, ${link.state}`;
+		const text = link.notice ?? m.device_text(what, m.device_state(link.state));
 		return [
 			{
 				id,
@@ -182,7 +202,7 @@ export function deviceCards(
 		.map(({ id, name, kind, protocol }): DeviceCard => {
 			const usable = retiredProtocolNotice(protocol) === null;
 			const error = rows.find((link) => link.device?.id === id)?.error;
-			const what = protocol === 'simulator' ? 'Simulated' : KINDS[kind];
+			const what = protocol === 'simulator' ? m.simulated : KINDS[kind];
 			return {
 				id,
 				name,
@@ -190,7 +210,7 @@ export function deviceCards(
 				protocol,
 				usable,
 				on: false,
-				text: error ?? (usable ? what : 'No longer supported'),
+				text: error ?? (usable ? what : m.device_retired),
 				problem: !!error || !usable
 			};
 		});

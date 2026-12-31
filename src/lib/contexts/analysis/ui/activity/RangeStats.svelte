@@ -2,9 +2,11 @@
 <script lang="ts">
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { RangeSummary } from '../../application/queries/activity-streams';
+	import { messages } from '../messages';
 
 	/** The span selected on the timeline, summarized from its samples in the worker. */
 	let { range, watts }: { range: RangeSummary; watts: boolean } = $props();
+	const m = messages();
 
 	/** A whole number with its unit; "--" when unknown. */
 	const whole = (value: number | null, unit: string) =>
@@ -12,25 +14,25 @@
 	/** The numbers to show. */
 	const items = $derived(
 		[
-			{ label: 'Recorded', value: formatClock(range.stats.seconds) },
-			watts && { label: 'Average power', value: whole(range.stats.avgPower, 'W') },
-			watts && { label: 'Normalized power', value: whole(range.normalizedPower, 'W') },
-			watts && { label: 'Max power', value: whole(range.stats.maxPower, 'W') },
+			{ label: m.recorded, value: formatClock(range.stats.seconds) },
+			watts && { label: m.stat_average_power, value: whole(range.stats.avgPower, 'W') },
+			watts && { label: m.stat_normalized_power, value: whole(range.normalizedPower, 'W') },
+			watts && { label: m.max_power, value: whole(range.stats.maxPower, 'W') },
 			range.stats.avgTarget !== null && {
-				label: 'Target',
+				label: m.stat_target,
 				value: whole(range.stats.avgTarget, 'W')
 			},
-			{ label: 'Heart rate', value: whole(range.stats.avgHr, 'bpm') },
-			{ label: 'Cadence', value: whole(range.stats.avgCadence, 'rpm') }
+			{ label: m.stat_heart_rate, value: whole(range.stats.avgHr, 'bpm') },
+			{ label: m.stat_cadence, value: whole(range.stats.avgCadence, 'rpm') }
 		].filter((item): item is { label: string; value: string } => !!item)
 	);
 </script>
 
 <section class="range" aria-labelledby="range-heading" aria-live="polite">
 	<h3 id="range-heading">
-		Selected {formatClock(range.from)}–{formatClock(range.to)}
+		{m.selected_range(formatClock(range.from), formatClock(range.to))}
 	</h3>
-	<dl aria-label="Selected span">
+	<dl aria-label={m.selected_span}>
 		{#each items as item (item.label)}
 			<div>
 				<dt>{item.label}</dt>

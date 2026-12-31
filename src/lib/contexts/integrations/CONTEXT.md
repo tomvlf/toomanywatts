@@ -2,11 +2,12 @@
 
 ## Glossary, subdomains, aggregates and invariants
 
-IntervalsConnection: the athlete ID Intervals.icu returned for a key, plus that key (BYOK). The key
+IntervalsConnection: the athlete ID Intervals.icu returned, plus the credential — a union of a
+pasted API key (BYOK, Basic auth) or an OAuth access token (Bearer; phases 1–2). The credential
 lives in this browser's localStorage only: never in IndexedDB, backups, URLs, logs or caches. It is
 sent only to `https://intervals.icu` (`INTERVALS_ORIGIN`, also in the CSP `connect-src`) in the
-Authorization header (Basic, user `API_KEY`), with cookies omitted. Erase clears it; Disconnect
-removes it and keeps imported history.
+Authorization header, with cookies omitted. Erase clears it; Disconnect removes it and keeps
+imported history, and for OAuth also revokes the token server-side best effort.
 
 ExternalId: `toomanywatts:<local activity id>`. Uploads carry it, so a repeat upload updates the
 remote activity instead of duplicating it, and an import skips activities that started here.
@@ -18,6 +19,27 @@ thresholds), SyncIntervals runs the same operations by itself. Without a key not
 Disconnect or Erase stops it. Nothing runs during a ride. Failures (offline, refused key, rate limit,
 malformed reply) are reported, never retried silently or shown as success. Remote data is
 untrusted input: it passes an ACL that drops malformed rows and keeps missing values null.
+
+OAuth connections additionally spend from a daily request budget (owner decision D6, phase 2b,
+`proposals/intervals-oauth-connect/`): the gateway counts every request per local day (default 80;
+the documented limits apply until the owner shares the Manage App page limits), honors
+`X-RateLimit-Remaining` (which can only lower the local count) and `Retry-After`, and refuses
+requests without network I/O once the budget is spent. An exhausted budget fails the run with an
+honest message and defers SyncIntervals until next local midnight; the message appears in the
+Settings sync-status alert (`role="alert"`), which needed no UI change. API-key connections keep
+their per-key limits and are not budgeted. Erase clears the budget like every other
+`tmw.intervals.*` key, and backups never touch web storage.
+
+OAuth connect (phases 1–2): BeginOAuthConnect starts the PKCE flow (state and verifier kept in
+sessionStorage through PendingOAuthStore, public client config read through OAuthConfigSource) and
+CompleteOAuthConnect exchanges the code through OAuthExchange, then stores the credential union.
+The Settings button stays hidden when the deployment has no route. The optional same-origin
+exchange route (phase 3, `worker/index.ts` on Cloudflare, activation pending) forwards the code
+server-to-server; without it or without `INTERVALS_CLIENT_ID` every route call answers 404, the
+button stays hidden and BYOK works unchanged. DisconnectIntervals revokes an OAuth token
+server-side best effort and always clears locally. Invariants unchanged: localStorage only, never
+in backups, erase clears every `tmw.intervals.*` key, and AI surfaces never receive credentials
+(`withoutKey` in ai-chat strips them from connection reads).
 
 Upload: one stored ride or run the athlete chose on its activity page. The FIT file holds the
 recorded seconds plus, per second, the latest GPS point at most 2 s older (never interpolated);
@@ -110,13 +132,14 @@ the athlete connects again.
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
   IntervalsHistoryImported IntervalsPlannedRefreshed IntervalsSynced IntervalsPlanSynced
   IntervalsPlanImported
-- Use cases (including planned): ConnectIntervals DisconnectIntervals UploadActivity ImportHistory
-  RefreshPlannedWorkouts ImportThresholds ImportWellness ImportPastWeights SyncIntervals
-  SyncPlanToIntervals ImportPlanFromIntervals
+- Use cases (including planned): ConnectIntervals DisconnectIntervals BeginOAuthConnect
+  CompleteOAuthConnect UploadActivity ImportHistory RefreshPlannedWorkouts ImportThresholds
+  ImportWellness ImportPastWeights SyncIntervals SyncPlanToIntervals ImportPlanFromIntervals
 - Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder MorningReadings
   ImportStateStore ActivityImporter PlannedStore RideThresholds RideInProgress Clock
-  SyncStatusStore UploadCandidates PastWeights WeightImportStore PlanSource WorkoutExportSource
-  PlanImporter PlanSyncStore
+  SyncStatusStore SyncBudgetStore UploadCandidates PastWeights WeightImportStore PlanSource
+  WorkoutExportSource PlanImporter PlanSyncStore OAuthConfigSource OAuthExchange OAuthPkce
+  PendingOAuthStore
 
 ## Do not
 

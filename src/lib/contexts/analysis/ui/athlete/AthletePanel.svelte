@@ -6,7 +6,7 @@
 	// label's mark accepts the app's suggestion in one tap. The panel under the picture on a
 	// phone and to its right on a wide screen holds the zones table. The figure's switch changes
 	// the drawing and nothing else.
-	import { getSport, type Sport, type SportId } from '$lib/shared-kernel/sports';
+	import { getSport, sportName, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HeartLimits } from '../../application/queries/heart-limits';
@@ -19,6 +19,10 @@
 	import BodyScene from './BodyScene.svelte';
 	import SportIcon from './SportIcon.svelte';
 	import ZonesBoth from './ZonesBoth.svelte';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		sports,
@@ -82,7 +86,7 @@
 	/** The main threshold as text. */
 	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
 	/** The name of the main threshold. */
-	const mainName = $derived(ride ? 'FTP' : 'Threshold pace');
+	const mainName = $derived(ride ? m.ftp : m.threshold_pace);
 
 	/**
 	 * The three labels' text. A value stays empty while its read runs; `--` means the read is
@@ -97,13 +101,16 @@
 			...(usesHr
 				? {
 						hr: {
-							name: 'Threshold heart rate',
+							name: m.threshold_heart_rate,
 							big: overview === null ? '' : view?.hr ? `${view.hr.value} bpm` : '--',
 							small:
 								limits === null
 									? ''
 									: limits.ok
-										? `${limits.value.resting ?? '--'} rest, ${limits.value.highest ?? '--'} highest`
+										? m.rest_highest(
+												`${limits.value.resting ?? '--'}`,
+												`${limits.value.highest ?? '--'}`
+											)
 										: '--',
 							mark: view ? suggestionMark(view, 'hr') : null
 						}
@@ -112,18 +119,18 @@
 			main: {
 				name: mainName,
 				big: overview === null ? '' : primary ? showMain(primary.value) : '--',
-				small: overview === null ? '' : perKg ? `FTP, ${perKg} W per kg` : mainName,
+				small: overview === null ? '' : perKg ? m.ftp_per_kg(perKg) : mainName,
 				mark: view ? suggestionMark(view, 'main') : null
 			},
 			kg: {
-				name: 'Weight',
+				name: m.weight,
 				big:
 					weight === null
 						? ''
 						: weight.ok && weight.value !== null
 							? `${weight.value.toFixed(1)} kg`
 							: '--',
-				small: 'Weight',
+				small: m.weight,
 				mark: null
 			}
 		};
@@ -163,16 +170,16 @@
 			style:background="var(--body-sky)"
 		>
 			<div class="says" bind:clientHeight={wordsHeight}>
-				<p class="line">Today</p>
+				<p class="line">{m.today}</p>
 				{#if status}
-					<h1><span class="visually-hidden">Athlete: </span>{status.word}</h1>
+					<h1><span class="visually-hidden">{m.athlete_colon}</span>{status.word}</h1>
 					<p class="more">{status.line}</p>
 				{:else}
-					<p class="more" role="status">Loading…</p>
+					<p class="more" role="status">{m.loading}</p>
 				{/if}
 			</div>
 			<fieldset class="switch sport">
-				<legend class="visually-hidden">Sport</legend>
+				<legend class="visually-hidden">{m.sport}</legend>
 				{#each sports as option (option.id)}
 					<label>
 						<input
@@ -181,14 +188,14 @@
 							value={option.id}
 							checked={sport === option.id}
 							onchange={() => onSport(option.id)}
-							aria-label={option.label}
+							aria-label={sportName(option.id, option.label)}
 						/>
-						<span><SportIcon sport={option.id} label={option.label} /></span>
+						<span><SportIcon sport={option.id} label={sportName(option.id, option.label)} /></span>
 					</label>
 				{/each}
 			</fieldset>
 			<fieldset class="switch who">
-				<legend class="visually-hidden">Body</legend>
+				<legend class="visually-hidden">{m.body}</legend>
 				{#each Object.entries(WHO) as [id, d] (id)}
 					<label>
 						<input
@@ -197,7 +204,7 @@
 							value={id}
 							checked={who === id}
 							onchange={() => onWho(id as Body)}
-							aria-label={id === 'woman' ? 'Woman' : 'Man'}
+							aria-label={id === 'woman' ? m.woman : m.man}
 						/>
 						<span>{@render switchIcon(d)}</span>
 					</label>

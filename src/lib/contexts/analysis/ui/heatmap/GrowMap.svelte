@@ -22,6 +22,10 @@
 		type MapView
 	} from '../map/viewport';
 	import { drawLand, landPlace, landSquare } from './land';
+	import { messages } from '../messages';
+
+	/** The map's words. */
+	const m = messages();
 
 	let {
 		renderer,
@@ -343,7 +347,7 @@
 	class="map"
 	bind:this={frame}
 	role="application"
-	aria-label="Map of your roads"
+	aria-label={m.map_of_your_roads}
 	aria-keyshortcuts="Enter"
 	tabindex={home ? 0 : -1}
 	data-tiles={tilesDrawn}
@@ -357,7 +361,7 @@
 	<p class="credit">
 		<a href={tiles.attributionUrl} target="_blank" rel="external noopener noreferrer">
 			{tiles.attribution}
-		</a><span role="status">{tilesFailed ? ' · Tiles unavailable' : ''}</span>
+		</a><span role="status">{tilesFailed ? m.tiles_unavailable : ''}</span>
 	</p>
 {/if}
 

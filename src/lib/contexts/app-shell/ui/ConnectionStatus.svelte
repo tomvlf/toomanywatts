@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { messages } from './messages';
+
+	/** The active language's words; the layout re-mounts the shell on a switch. */
+	const m = messages();
 
 	/**
 	 * Offline honesty for the whole shell (DESIGN.md rule 3): when the browser reports no
@@ -31,7 +35,7 @@
 				<path d="M3 3l18 18" />
 				<circle cx="12" cy="19" r="1.4" />
 			</svg>
-			<strong>Offline</strong>
+			<strong>{m.offline}</strong>
 		</p>
 	{/if}
 </div>

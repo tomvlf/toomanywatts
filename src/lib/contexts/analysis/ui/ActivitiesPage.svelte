@@ -52,6 +52,10 @@
 	import PeriodHead from './activities/PeriodHead.svelte';
 	import SearchDialog from './activities/SearchDialog.svelte';
 	import TimeRail from './activities/TimeRail.svelte';
+	import { messages } from './messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	/**
 	 * The full list is the default. Month and Year add the blocks chart; one day still decides
@@ -147,12 +151,12 @@
 			const minutes = time.sum === null ? null : time.sum / 60;
 			return {
 				unit,
-				name: unit === 'month' ? 'Month' : 'Year',
+				name: unit === 'month' ? m.month : m.year,
 				time: formatTimePartial(activities ? minutes : 0, time.missing)
 			};
 		});
 		return [
-			{ unit: 'list' as const, name: 'List', time: { text: String(shown.length), label: count } },
+			{ unit: 'list' as const, name: m.list, time: { text: String(shown.length), label: count } },
 			...charts
 		];
 	});
@@ -276,11 +280,11 @@
 	/** Say where a button or the rail went; scrolling stays silent. */
 	function say() {
 		if (view.unit === 'list') {
-			said = `All activities, ${formatCount(shown.length)}`;
+			said = m.all_activities_count(formatCount(shown.length));
 			return;
 		}
 		const total = totals.find((total) => total.unit === view.unit);
-		if (total) said = `${periodTitle(period, today)}, ${total.time.label}`;
+		if (total) said = m.period_with_total(periodTitle(period, today), total.time.label);
 	}
 	/** Goes one period back or forward. */
 	function step(by: -1 | 1) {
@@ -437,7 +441,7 @@
 
 {#snippet aboveList()}
 	{#if key}
-		<div class="key" role="group" aria-label="Sports" style:height="{key}px">
+		<div class="key" role="group" aria-label={m.sports} style:height="{key}px">
 			{#each sports as [sport, label] (sport)}
 				<button
 					type="button"
@@ -453,9 +457,11 @@
 	{#if wide}
 		<div class="names" aria-hidden="true" style:height="{names}px">
 			<span></span><span></span><span></span>
-			<span>Distance</span><span>Time</span><span class="from-620">Climbing</span>
-			<span class="from-951">Speed</span><span class="from-951">Heart rate</span>
-			<span class="from-786">Power</span><span class="from-702">Load</span>
+			<span>{m.stat_distance}</span><span>{m.stat_time}</span><span class="from-620">
+				{m.stat_climbing}
+			</span>
+			<span class="from-951">{m.stat_speed}</span><span class="from-951">{m.stat_heart_rate}</span>
+			<span class="from-786">{m.stat_power}</span><span class="from-702">{m.stat_load}</span>
 		</div>
 	{/if}
 {/snippet}
@@ -470,18 +476,20 @@
 			/>
 		{/if}
 		<div class="message">
-			<h1 class="visually-hidden">Activities</h1>
+			<h1 class="visually-hidden">{m.activities}</h1>
 			{#if status === 'reading'}
-				<p role="status">Reading activities...</p>
+				<p role="status">{m.reading_activities}</p>
 			{:else if status === 'failed'}
 				<p role="alert">{error}</p>
-				<button type="button" onclick={() => ((status = 'reading'), void load())}>Try again</button>
+				<button type="button" onclick={() => ((status = 'reading'), void load())}>
+					{m.try_again}
+				</button>
 			{:else}
-				<p>Your first activity goes here</p>
+				<p>{m.first_activity_goes_here}</p>
 				<ul>
-					<li><a href={resolve('/player')}>Record one</a></li>
-					<li><a href={resolve('/settings#import')}>Import files</a></li>
-					<li><a href={resolve('/settings#intervals')}>Connect Intervals.icu</a></li>
+					<li><a href={resolve('/player')}>{m.record_one}</a></li>
+					<li><a href={resolve('/settings#import')}>{m.import_files}</a></li>
+					<li><a href={resolve('/settings#intervals')}>{m.connect_intervals}</a></li>
 				</ul>
 			{/if}
 		</div>
@@ -552,7 +560,7 @@
 							go({ day: railDay(month, view.unit === 'list' ? 'month' : view.unit, today) })}
 					/>
 				{/if}
-				{#if away}<button type="button" class="today" onclick={toToday}>Today</button>{/if}
+				{#if away}<button type="button" class="today" onclick={toToday}>{m.today}</button>{/if}
 			</div>
 		</div>
 		<p class="visually-hidden" aria-live="polite">{said}</p>
