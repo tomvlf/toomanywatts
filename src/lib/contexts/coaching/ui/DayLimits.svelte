@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { SportId } from '$lib/shared-kernel/sports';
+	import { unitWords } from '$lib/shared-kernel/locale';
 	import SportGlyph from './SportGlyph.svelte';
 	import type { PlanSportOption } from './plan-sports';
-	import { WEEK } from './weekdays';
+	import { weekDays } from './weekdays';
+	import { messages } from './messages';
 
 	/** The most minutes and the sport of each chosen day; the coach never plans more. */
 	let {
@@ -22,6 +24,11 @@
 		sport: Record<number, SportId>;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
+	/** The chosen days with their names on screen. */
+	const days = $derived(weekDays().filter((day) => chosen.includes(day.weekday)));
+
 	/** One press adds or takes away this many minutes. */
 	const STEP = 15;
 	/** The most minutes in a day: 24 hours. */
@@ -34,14 +41,14 @@
 	};
 </script>
 
-<ul aria-label="Most time per day">
-	{#each WEEK.filter((day) => chosen.includes(day.weekday)) as { label, weekday } (weekday)}
+<ul aria-label={m.most_time_per_day}>
+	{#each days as { label, short, weekday } (weekday)}
 		<li>
-			<span class="day">{label.slice(0, 3)}</span>
+			<span class="day">{short}</span>
 			<span class="minutes">
 				<button
 					type="button"
-					aria-label={`${label}, 15 minutes less`}
+					aria-label={m.minutes_less(label)}
 					disabled={(minutes[weekday] ?? 0) <= STEP}
 					onclick={() => nudge(weekday, -1)}
 				>
@@ -53,13 +60,13 @@
 						inputmode="numeric"
 						min="1"
 						max={LIMIT}
-						aria-label={`${label}, most minutes`}
+						aria-label={m.most_minutes(label)}
 						bind:value={minutes[weekday]}
-					/> min
+					/> {unitWords().minute}
 				</label>
 				<button
 					type="button"
-					aria-label={`${label}, 15 minutes more`}
+					aria-label={m.minutes_more(label)}
 					disabled={(minutes[weekday] ?? 0) >= LIMIT}
 					onclick={() => nudge(weekday, 1)}
 				>
@@ -67,7 +74,7 @@
 				</button>
 			</span>
 			<fieldset>
-				<legend class="visually-hidden">{label} sport</legend>
+				<legend class="visually-hidden">{m.day_sport(label)}</legend>
 				{#each sports as option (option.value)}
 					<label title={option.label}>
 						<input

@@ -11,6 +11,7 @@
 	import type { EffortBlock } from '$lib/shared-kernel/effort';
 	import { dayName, longDate, shortDay } from './format';
 	import EffortShape from '$lib/ui/effort/EffortShape.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * The chosen day's card: its name, every item with its second line and workout shape,
@@ -77,6 +78,8 @@
 		onadd: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** Whether the card shows today. */
 	const isToday = $derived(day.date === today);
 	/** Only a planned workout from today on can change; a past day is a fact. */
@@ -112,20 +115,20 @@
 			case 'done': {
 				const parts = [
 					title,
-					plannedDiffers(item) ? `Planned ${hours(item.plannedMinutes)}` : null
+					plannedDiffers(item) ? m.planned_hours(hours(item.plannedMinutes)) : null
 				];
 				return parts.filter(Boolean).join('. ') || null;
 			}
 			case 'planned':
 				return title;
 			case 'held':
-				return 'Held back by your coach';
+				return m.held_back;
 			case 'open':
-				return 'Not recorded';
+				return m.not_recorded;
 			case 'missed':
-				return 'Not done';
+				return m.not_done;
 			case 'skipped':
-				return 'Skipped';
+				return m.skipped;
 			default:
 				return null;
 		}
@@ -140,13 +143,13 @@
 		item.key === noteItem && coachOffers && note?.tone === 'warn' ? note.text : null;
 
 	/** The actions one session item offers, per the plan's card table. */
-	const ACT_LABEL = {
-		move: 'Move',
-		skip: 'Skip',
-		remove: 'Remove',
-		restore: 'Put back',
-		unlink: 'Unlink'
-	} as const;
+	const ACT_LABEL = $derived({
+		move: m.act_move,
+		skip: m.act_skip,
+		remove: m.act_remove,
+		restore: m.act_restore,
+		unlink: m.act_unlink
+	} as const);
 	/** One of the actions. */
 	type Act = keyof typeof ACT_LABEL;
 	/** Which actions a workout offers now. */
@@ -207,7 +210,7 @@
 						</div>
 						{#if line}<p class:note={lineIsWarn(item)}>{line}</p>{/if}
 						{#if item.session.movedFrom}
-							<p class="moved">Moved from {shortDay(item.session.movedFrom)}</p>
+							<p class="moved">{m.moved_from(shortDay(item.session.movedFrom))}</p>
 						{/if}
 						{#if found.blocks?.length}
 							<div class="shape"><EffortShape blocks={found.blocks} gap={2} /></div>
@@ -220,7 +223,7 @@
 										type="button"
 										class="tool"
 										disabled={saving}
-										aria-label="{ACT_LABEL[act]} {item.name.toLowerCase()}"
+										aria-label={m.act_aria(ACT_LABEL[act], item.name.toLowerCase())}
 										onclick={() => run(act, item)}
 									>
 										{ACT_LABEL[act]}
@@ -261,11 +264,11 @@
 					</div>
 					{#if item.state === 'elsewhere'}
 						<p>
-							Planned in Intervals.icu · <span class="visually-hidden">load</span>
+							{m.planned_in_intervals} · <span class="visually-hidden">{m.load}</span>
 							{item.load == null ? '--' : Math.round(item.load)}
 						</p>
 					{:else if item.simulated}
-						<p>Simulated</p>
+						<p>{m.simulated}</p>
 					{/if}
 				</div>
 			{/if}
@@ -275,14 +278,14 @@
 				<div class="line">
 					<h2>{day.goal}</h2>
 					{#if daysLeft != null && daysLeft >= 0}
-						<b>{daysLeft === 0 ? 'Today' : `${daysLeft} days`}</b>
+						<b>{daysLeft === 0 ? m.today : m.days_count(daysLeft)}</b>
 					{/if}
 				</div>
 			</div>
 		{/if}
 		{#if !day.items.length && !day.goal}
 			<div class="item">
-				<h2>{day.date < today || planned ? 'Rest' : 'Nothing planned'}</h2>
+				<h2>{day.date < today || planned ? m.rest : m.nothing_planned}</h2>
 			</div>
 		{/if}
 	</div>
@@ -293,17 +296,17 @@
 					<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
 						<path d="M1 1.500v13L13 8z" />
 					</svg>
-					Start
+					{m.start}
 				</button>
 			{/if}
 			{#if isToday && !start && hasPlanned}
-				<a class="go quiet" href={resolve('/coach')}>Coach</a>
+				<a class="go quiet" href={resolve('/coach')}>{m.coach}</a>
 			{/if}
 			{#if canAdd}
-				<button type="button" class="go quiet" onclick={onadd} disabled={saving}>Add</button>
+				<button type="button" class="go quiet" onclick={onadd} disabled={saving}>{m.add}</button>
 			{/if}
 			{#if !planned && day.date >= today}
-				<a class="go quiet" href={resolve('/coach')}>Make a plan</a>
+				<a class="go quiet" href={resolve('/coach')}>{m.make_plan}</a>
 			{/if}
 		</div>
 	{/if}

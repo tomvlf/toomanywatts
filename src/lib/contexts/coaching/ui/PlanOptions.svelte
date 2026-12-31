@@ -4,6 +4,7 @@
 	import type { GeneratePlanInput } from '../application/dto';
 	import { seasonShapes } from '../application/queries/season-shapes';
 	import { PHASES } from './season-chart';
+	import { messages } from './messages';
 
 	/**
 	 * Everything about a plan that has a sound default, in a sheet.
@@ -42,6 +43,8 @@
 		dated: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** Whether the sheet is open. */
 	let shown = $state(false);
 	/** The goal date when the sheet opened. */
@@ -53,67 +56,67 @@
 	}
 
 	/** How important a goal can be, and how many days of rest it gets before it. */
-	const PRIORITIES = [
-		{ value: 'A', label: 'Biggest goal', taper: 14 },
-		{ value: 'B', label: 'Important', taper: 7 },
-		{ value: 'C', label: 'Just training', taper: 3 }
-	] as const;
+	const PRIORITIES = $derived([
+		{ value: 'A', label: m.priority_a, taper: 14 },
+		{ value: 'B', label: m.priority_b, taper: 7 },
+		{ value: 'C', label: m.priority_c, taper: 3 }
+	] as const);
 	/** The ways a season can build up. */
-	const SHAPES = [
-		{ value: 'linear', label: 'Linear' },
-		{ value: 'block', label: 'Block' },
-		{ value: 'reverse-linear', label: 'Reverse-linear' },
-		{ value: 'polarized', label: 'Polarized' },
-		{ value: 'pyramidal', label: 'Pyramidal' }
-	] as const;
+	const SHAPES = $derived([
+		{ value: 'linear', label: m.shape_linear },
+		{ value: 'block', label: m.shape_block },
+		{ value: 'reverse-linear', label: m.shape_reverse },
+		{ value: 'polarized', label: m.shape_polarized },
+		{ value: 'pyramidal', label: m.shape_pyramidal }
+	] as const);
 	/** The names of the stages on screen. */
-	const FOCUS = {
-		base: 'base',
-		aerobic: 'aerobic',
-		threshold: 'threshold',
-		vo2max: 'VO2max',
-		race: 'race-specific'
-	} as const;
+	const FOCUS = $derived({
+		base: m.focus_base,
+		aerobic: m.focus_aerobic,
+		threshold: m.focus_threshold,
+		vo2max: m.focus_vo2max,
+		race: m.focus_race
+	} as const);
 	/** The stages of each way to build up. */
 	const stages = Object.fromEntries(seasonShapes().map((shape) => [shape.id, shape.stages]));
 </script>
 
-<Sheet title="Options" bind:open={shown} onclose={() => date !== before && dated()}>
+<Sheet title={m.options} bind:open={shown} onclose={() => date !== before && dated()}>
 	<form method="dialog">
 		{#if aims}
 			<fieldset>
-				<legend>Aim</legend>
+				<legend>{m.aim}</legend>
 				<label class="card">
 					<input type="radio" name="aim" value={false} bind:group={fast} />
-					<span class="title">Finish</span>
+					<span class="title">{m.finish}</span>
 				</label>
 				<label class="card">
 					<input type="radio" name="aim" value={true} bind:group={fast} />
-					<span class="title">Go for a time</span>
+					<span class="title">{m.go_for_time}</span>
 				</label>
 			</fieldset>
 		{/if}
 		<label>
-			Goal name
+			{m.goal_name}
 			<input maxlength="100" placeholder={usualName} bind:value={name} />
 		</label>
 		<div class="dates">
-			<label>Start date <input type="date" required bind:value={start} /></label>
-			<label>Goal date <input type="date" bind:value={date} /></label>
+			<label>{m.start_date} <input type="date" required bind:value={start} /></label>
+			<label>{m.goal_date} <input type="date" bind:value={date} /></label>
 		</div>
 		{#if fitness}
 			<fieldset>
-				<legend>Importance</legend>
+				<legend>{m.importance}</legend>
 				{#each PRIORITIES as option (option.value)}
 					<label class="card">
 						<input type="radio" name="priority" value={option.value} bind:group={priority} />
 						<span class="title">{option.label}</span>
-						<span class="sub">{option.taper}-day taper</span>
+						<span class="sub">{m.taper_days(option.taper)}</span>
 					</label>
 				{/each}
 			</fieldset>
 			<fieldset>
-				<legend>Season shape</legend>
+				<legend>{m.season_shape}</legend>
 				{#each SHAPES as option (option.value)}
 					<label class="card">
 						<input
@@ -130,14 +133,14 @@
 						</span>
 						<span class="sub">
 							{stages[option.value]
-								.map((stage) => `${Math.round(stage.share * 100)}% ${FOCUS[stage.focus]}`)
+								.map((stage) => m.shape_stage(Math.round(stage.share * 100), FOCUS[stage.focus]))
 								.join(', ')}
 						</span>
 					</label>
 				{/each}
 			</fieldset>
 		{/if}
-		<button class="go">Done</button>
+		<button class="go">{m.done}</button>
 	</form>
 </Sheet>
 

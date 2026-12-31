@@ -11,6 +11,7 @@ mark says what became of it. Tapping one shows that day.
 	import type { RoadDay } from '../../application/queries/coach-road';
 	import CoachIcon from './CoachIcon.svelte';
 	import { daySaid, dayTime } from './week-words';
+	import { messages } from '../messages';
 
 	let {
 		days,
@@ -34,6 +35,8 @@ mark says what became of it. Tapping one shows that day.
 		ontap: (day: number) => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The height of a day without a workout, in pixels. */
 	const LOW = 22;
 	/** The width of the strip, in pixels. */
@@ -63,7 +66,7 @@ mark says what became of it. Tapping one shows that day.
 	}
 </script>
 
-<div class="week" role="group" aria-label="This week" bind:this={strip} bind:clientWidth={w}>
+<div class="week" role="group" aria-label={m.this_week} bind:this={strip} bind:clientWidth={w}>
 	{#each days as day (day.date)}
 		{@const high = highOf(day)}
 		{@const { kind, steps } = land(day)}
@@ -72,10 +75,11 @@ mark says what became of it. Tapping one shows that day.
 			class:today={day.today}
 			class:gone={day.mark === 'open' || day.mark === 'missed'}
 			aria-pressed={chosen === day.d}
-			aria-label="{formatDate(day.date, 'weekdayDayLong')}{day.today ? ', today' : ''}: {daySaid(
-				day,
-				planned
-			)}"
+			aria-label={m.day_aria(
+				formatDate(day.date, 'weekdayDayLong'),
+				day.today,
+				daySaid(day, planned)
+			)}
 			onclick={() => ontap(day.d)}
 			onkeydown={(event) => keydown(event, day.d)}
 		>
@@ -91,7 +95,7 @@ mark says what became of it. Tapping one shows that day.
 					<em>?</em>
 				{/if}
 			</i>
-			<b>{day.today ? 'Today' : formatDate(day.date, 'weekdayShort')}</b>
+			<b>{day.today ? m.today : formatDate(day.date, 'weekdayShort')}</b>
 			<span>{dayTime(day, planned)}</span>
 		</button>
 	{/each}

@@ -45,6 +45,10 @@
 	import { NO_SIGNALS, readSignals, type PlanSignals } from './signals';
 	import { plannedWorkoutReader, workoutTitles } from '$lib/planned-workout';
 	import { onNewDay } from '../new-day';
+	import { messages } from '$lib/contexts/coaching/ui/messages';
+
+	/** The active locale's words; the layout re-mounts this page on a language switch. */
+	const m = messages();
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
 	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
@@ -175,7 +179,7 @@
 		try {
 			await goto(resolve('/player'), { state: { plannedSession: { planId, plannedSessionId } } });
 		} catch (error) {
-			launchError = `Couldn't open the recorder. Try again. ${String(error)}`;
+			launchError = m.error_recorder(String(error));
 		}
 	}
 
@@ -374,8 +378,7 @@
 			if (!saved.ok) return saved;
 			const refreshed = await app.coachOverview();
 			if (refreshed.ok && refreshed.value) overview = refreshed.value;
-			else
-				launchError = `Your input was saved, but Coach couldn't reload. Refresh to see the result.`;
+			else launchError = m.error_reload_after_save;
 			// The note reads today's check-in from inputs: refresh them or it keeps
 			// the pre-save values.
 			const inputs2 = await app.readAthleteInputs();
@@ -419,7 +422,7 @@
 			// the new road's heading into view once the road has rendered.
 			focusRoad = true;
 		} catch (cause) {
-			errorMessage = `Your plan was saved. Refresh to see it. ${String(cause)}`;
+			errorMessage = m.error_saved_refresh(String(cause));
 			state = 'error';
 		}
 	}
@@ -427,7 +430,7 @@
 	/** Create a plan without an event, then show it. */
 	async function createPlan(input: GeneratePlanInput): Promise<Result<void>> {
 		const created = await (await application()).generatePlan(input);
-		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
+		if (!created.ok) return err(m.error_create_plan(created.error));
 		await showSavedPlan();
 		return ok(undefined);
 	}
@@ -455,7 +458,7 @@
 	/** Create an event's plan, then show it like any other. */
 	async function createGoal(input: GoalPlanFormInput): Promise<Result<string>> {
 		const created = await (await application()).createGoalPlan(input);
-		if (!created.ok) return err(`Couldn't create a plan. ${created.error}`);
+		if (!created.ok) return err(m.error_create_plan(created.error));
 		await showSavedPlan();
 		return created;
 	}
@@ -471,12 +474,12 @@
 			changing = false;
 			launchError = '';
 			errorMessage = '';
-			resetMessage = `Removed ${result.value} coaching plan${result.value === 1 ? '' : 's'} and the saved history. Activities, thresholds and settings were kept.`;
+			resetMessage = m.plans_removed(result.value);
 			state = 'empty';
 			return result;
 		} catch (error) {
 			return err(
-				`Couldn't reset the coaching plan. ${error instanceof Error ? error.message : String(error)}`
+				m.error_reset(error instanceof Error ? error.message : String(error))
 			);
 		}
 	}
@@ -501,30 +504,23 @@
 		try {
 			const app = await application();
 			const adapted = await app.adaptAfterMissedSessions(input);
-			if (!adapted.ok)
-				return err(`Couldn't complete the plan review. ${adapted.error} Refresh and try again.`);
+			if (!adapted.ok) return err(m.error_review(adapted.error));
 
 			const refreshed = await app.coachOverview();
-			if (!refreshed.ok)
-				return err(
-					`The review was saved, but Coach couldn't reload. Refresh to see the result. ${refreshed.error}`
-				);
-			if (!refreshed.value)
-				return err('The review was saved, but the plan is no longer available. Refresh the page.');
+			if (!refreshed.ok) return err(m.error_review_reload(refreshed.error));
+			if (!refreshed.value) return err(m.error_review_gone);
 
 			overview = refreshed.value;
 			return adapted;
 		} catch (error) {
 			return err(
-				`We couldn't finish the adaptation. Refresh the page and try again. ${
-					error instanceof Error ? error.message : String(error)
-				}`
+				m.error_adaptation(error instanceof Error ? error.message : String(error))
 			);
 		}
 	}
 </script>
 
-<h1 class="visually-hidden">Coach</h1>
+<h1 class="visually-hidden">{m.coach}</h1>
 
 {#snippet routes({
 	chosen,
@@ -539,12 +535,12 @@
 {/snippet}
 
 {#if state === 'loading'}
-	<p role="status" aria-live="polite">Loading…</p>
+	<p role="status" aria-live="polite">{m.loading}</p>
 {:else if state === 'error'}
 	<p role="alert">{errorMessage}</p>
 {:else if state === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
-		<h2 id="empty-heading" class="visually-hidden">New plan</h2>
+		<h2 id="empty-heading" class="visually-hidden">{m.new_plan}</h2>
 		{#if resetMessage}<p role="status">{resetMessage}</p>{/if}
 		{#if historyError}
 			<p role="alert">{historyError}</p>
@@ -568,12 +564,12 @@
 				suggested={suggestedDays}
 			/>
 		{:else}
-			<p role="status">Loading…</p>
+			<p role="status">{m.loading}</p>
 		{/if}
 	</section>
 {:else if overview && changing}
 	<section class="changing" aria-labelledby="changing-heading">
-		<h2 id="changing-heading" class="visually-hidden">Change goal or days</h2>
+		<h2 id="changing-heading" class="visually-hidden">{m.change_goal_days}</h2>
 		<button
 			class="row back"
 			onclick={() => {
@@ -582,7 +578,7 @@
 			}}
 		>
 			<CoachIcon name="back" size={20} />
-			<b>Back</b>
+			<b>{m.back}</b>
 		</button>
 		{#key overview.plan.id}
 			<PlanSetup
@@ -621,7 +617,7 @@
 	/>
 	{#if coachSheet === 'feel'}
 		<Sheet
-			title="How do you feel?"
+			title={m.how_feel}
 			open={coachSheet === 'feel'}
 			onclose={() => (coachSheet = null)}
 		>
@@ -632,11 +628,11 @@
 					onsaved={() => (coachSheet = null)}
 				/>
 			{:else}
-				<p role="alert">{inputsError || 'Loading…'}</p>
+				<p role="alert">{inputsError || m.loading}</p>
 			{/if}
 		</Sheet>
 	{:else if coachSheet === 'why'}
-		<Sheet title="Why this day" open={coachSheet === 'why'} onclose={() => (coachSheet = null)}>
+		<Sheet title={m.why_this_day} open={coachSheet === 'why'} onclose={() => (coachSheet = null)}>
 			<ul class="rows">
 				{#each whyReasons as reason (reason.text)}
 					<li class="row">{reason.text}</li>
@@ -645,7 +641,7 @@
 		</Sheet>
 	{:else if coachSheet === 'plan'}
 		<Sheet
-			title="Your plan"
+			title={m.your_plan}
 			open={coachSheet === 'plan'}
 			onclose={() => {
 				coachSheet = null;
@@ -666,33 +662,33 @@
 						changing = true;
 					}}
 				>
-					<b>Change goal or days</b>
+					<b>{m.change_goal_days}</b>
 				</button>
 				<button class="row" onclick={() => (planSheet = 'weeks')}>
-					<b>All {overview?.plan.weeks.length ?? 0} weeks</b>
+					<b>{m.all_weeks(overview?.plan.weeks.length ?? 0)}</b>
 				</button>
 				<button class="row" onclick={() => (planSheet = 'checks')}>
-					<b>Checks</b>
+					<b>{m.checks}</b>
 				</button>
 				<button class="row" onclick={() => (planSheet = 'heart')}>
-					<b>Heart rate</b>
+					<b>{m.heart_rate}</b>
 				</button>
 				<button class="row" onclick={() => (planSheet = 'coverage')}>
-					<b>Recording coverage</b>
+					<b>{m.recording_coverage}</b>
 				</button>
 				{#if !goalDirected}
 					<button class="row" onclick={() => (planSheet = 'missed')}>
-						<b>Missed sessions</b>
+						<b>{m.missed_sessions}</b>
 					</button>
 				{/if}
 				<button class="row" onclick={() => (planSheet = 'reset')}>
-					<b>Reset plan</b>
+					<b>{m.reset_plan}</b>
 				</button>
 			</div>
 		</Sheet>
 		{#if planSheet === 'weeks' && overview}
 			<Sheet
-				title="All {overview.plan.weeks.length} weeks"
+				title={m.all_weeks(overview.plan.weeks.length)}
 				open={true}
 				onclose={() => (planSheet = null)}
 			>
@@ -706,7 +702,7 @@
 				{/await}
 			</Sheet>
 		{:else if planSheet === 'checks' && overview}
-			<Sheet title="Checks" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title={m.checks} open={true} onclose={() => (planSheet = null)}>
 				{#if goalDirected}
 					<GoalWarnings
 						view={goalWarnings}
@@ -719,7 +715,7 @@
 				{/if}
 			</Sheet>
 		{:else if planSheet === 'heart'}
-			<Sheet title="Heart rate" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title={m.heart_rate} open={true} onclose={() => (planSheet = null)}>
 				{#if signals.heartError}<p role="alert">{signals.heartError}</p>{/if}
 				{#if !signals.heartError || signals.aerobic.length || signals.moved.length}
 					<AthleteSignals
@@ -730,7 +726,7 @@
 				{/if}
 			</Sheet>
 		{:else if planSheet === 'coverage' && overview}
-			<Sheet title="Recording coverage" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title={m.recording_coverage} open={true} onclose={() => (planSheet = null)}>
 				{#if inputs}
 					<RecordingCoverage
 						current={inputs.coverage}
@@ -738,11 +734,11 @@
 						save={saveCoverage}
 					/>
 				{:else}
-					<p role="alert">{inputsError || 'Loading…'}</p>
+					<p role="alert">{inputsError || m.loading}</p>
 				{/if}
 			</Sheet>
 		{:else if planSheet === 'missed' && overview}
-			<Sheet title="Missed sessions" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title={m.missed_sessions} open={true} onclose={() => (planSheet = null)}>
 				<ConfirmMissedSessions
 					plan={overview.plan}
 					audit={overview.audit}
@@ -751,7 +747,7 @@
 				/>
 			</Sheet>
 		{:else if planSheet === 'reset'}
-			<Sheet title="Reset plan" open={true} onclose={() => (planSheet = null)}>
+			<Sheet title={m.reset_plan} open={true} onclose={() => (planSheet = null)}>
 				<ResetPlan {resetPlan} />
 			</Sheet>
 		{/if}
@@ -759,7 +755,7 @@
 {:else if overview && dayError}
 	<p role="alert">{dayError}</p>
 {:else if overview}
-	<p role="status">Loading…</p>
+	<p role="status">{m.loading}</p>
 {/if}
 
 <style>

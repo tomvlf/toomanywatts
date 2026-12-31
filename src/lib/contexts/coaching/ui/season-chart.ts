@@ -1,50 +1,57 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file Names and colors for the parts of a season.
+ * @file Names and colors for the parts of a season. The names follow the active locale; read
+ * them with `phaseName()` inside a component or function, never at module top level.
  */
 
 import { formatDate } from '$lib/shared-kernel/format';
 import type { PlanPreviewWeek } from '../application/dto';
+import { messages } from './messages';
 
 /** One of the parts of a season. */
-type Phase = PlanPreviewWeek['phase'];
+export type Phase = PlanPreviewWeek['phase'];
 
-/** Phase names, letters and colors; the letter and the name carry the meaning, not the color. */
+/** Phase letters and colors; the letter and the name carry the meaning, not the color. */
 export const PHASES: Readonly<
-	/** The name, letter, color and meaning of each part. */
-	Record<Phase, Readonly<{ name: string; letter: string; color: string; why: string }>>
+	Record<Phase, Readonly<{ letter: string; color: string }>>
 > = {
-	base: {
-		name: 'Base',
-		letter: 'B',
-		color: 'var(--color-series-1)',
-		why: 'Base: mostly easy endurance work to build the aerobic engine.'
-	},
-	build: {
-		name: 'Build',
-		letter: 'U',
-		color: 'var(--color-series-3)',
-		why: 'Build: sweet spot and threshold work join the endurance rides.'
-	},
-	peak: {
-		name: 'Peak',
-		letter: 'P',
-		color: 'var(--color-series-5)',
-		why: 'Peak: the most specific, hardest work before the taper.'
-	},
-	recovery: {
-		name: 'Recovery',
-		letter: 'R',
-		color: 'var(--color-series-2)',
-		why: 'Recovery: every fourth week drops to 70% of the prior weeks to absorb the training.'
-	},
-	taper: {
-		name: 'Taper',
-		letter: 'T',
-		color: 'var(--color-series-4)',
-		why: 'Taper: volume steps down toward 55% of the last normal week, so you arrive fresh.'
-	}
+	base: { letter: 'B', color: 'var(--color-series-1)' },
+	build: { letter: 'U', color: 'var(--color-series-3)' },
+	peak: { letter: 'P', color: 'var(--color-series-5)' },
+	recovery: { letter: 'R', color: 'var(--color-series-2)' },
+	taper: { letter: 'T', color: 'var(--color-series-4)' }
 };
+
+/** The catalog key of each phase's name and meaning. */
+const PHASE_KEY = {
+	base: 'phase_base',
+	build: 'phase_build',
+	peak: 'phase_peak',
+	recovery: 'phase_recovery',
+	taper: 'phase_taper'
+} as const;
+
+/** The phase's name on screen, in the active locale. */
+export function phaseName(phase: Phase): string {
+	return messages()[PHASE_KEY[phase]];
+}
+
+/** What the phase is for, in the active locale. */
+export function phaseWhy(phase: Phase): string {
+	const m = messages();
+	switch (phase) {
+		case 'base':
+			return m.phase_base_why;
+		case 'build':
+			return m.phase_build_why;
+		case 'peak':
+			return m.phase_peak_why;
+		case 'recovery':
+			return m.phase_recovery_why;
+		case 'taper':
+			return m.phase_taper_why;
+	}
+}
 
 /** Whole minutes for display; the planner may schedule a library workout's half minute. */
 export const wholeMinutes = (minutes: number): number => Math.round(minutes);

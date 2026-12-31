@@ -13,6 +13,7 @@
 	import TodayCard from './TodayCard.svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import WeekDetails from './WeekDetails.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * The Coach page: road and card or panel side by side, which sheet is open,
@@ -70,6 +71,8 @@
 		onWhy?: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The season in the form the road needs. */
 	const season = $derived(toRoadSeason(overview));
 
@@ -130,18 +133,18 @@
 	/** Opens a week over the page. */
 	function openSheet(weekIndex: number) {
 		shownWeek = weekIndex;
-		sheetTitle = weekIndex >= overview.weeks.length ? overview.goal.name : `Week ${weekIndex + 1}`;
+		sheetTitle = weekIndex >= overview.weeks.length ? overview.goal.name : m.week_n(weekIndex + 1);
 		sheetOpen = true;
 	}
 
 	/** What the card's last button opens: "Your week", "Week 9, 6 h 10" or "Your season". */
 	const weekButton = $derived.by(() => {
 		if (!narrow || shownWeek === null) return null;
-		if (!currentRoadWeek) return 'Your season';
+		if (!currentRoadWeek) return m.your_season;
 		const { n, current, minutes, done } = currentRoadWeek;
-		if (current) return 'Your week';
+		if (current) return m.your_week;
 		const past = overview.current !== null && shownWeek < overview.current;
-		return `Week ${n}, ${hours(past ? done : minutes)}`;
+		return m.week_with_hours(n, hours(past ? done : minutes));
 	});
 
 	/** Closes the week. */
@@ -213,7 +216,7 @@
 				{onNewGoal}
 			/>
 		</div>
-		<aside class="side" aria-label="The week under the bike">
+		<aside class="side" aria-label={m.week_under_bike}>
 			<WeekDetails
 				week={currentRoadWeek}
 				isGoal={shownWeek !== null && shownWeek >= overview.weeks.length}
@@ -258,7 +261,7 @@
 			onturn={(by) => {
 				const next = Math.max(0, Math.min(overview.weeks.length, (shownWeek ?? 0) + by));
 				shownWeek = next;
-				sheetTitle = next >= overview.weeks.length ? overview.goal.name : `Week ${next + 1}`;
+				sheetTitle = next >= overview.weeks.length ? overview.goal.name : m.week_n(next + 1);
 				scene?.goToWeek(next);
 				onWeekChange?.(next);
 			}}

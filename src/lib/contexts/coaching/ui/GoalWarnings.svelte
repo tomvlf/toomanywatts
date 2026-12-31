@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { GoalWarningsDto } from '../application/queries/goal-warnings';
+	import { messages } from './messages';
 
 	/** Shows the warnings about a goal plan. They never change the plan. */
 	let {
@@ -20,6 +21,8 @@
 		recheck: () => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The real warnings. */
 	const warnings = $derived(view?.warnings.filter(({ status }) => status !== 'info') ?? []);
 	/** Facts that are not a warning. */
@@ -30,35 +33,34 @@
 
 <section class="warnings" aria-labelledby="goal-warnings-heading">
 	<div class="head">
-		<h2 id="goal-warnings-heading">Guardrail warnings</h2>
+		<h2 id="goal-warnings-heading">{m.guardrail_warnings}</h2>
 		<button type="button" onclick={recheck} disabled={checking}>
-			{checking ? 'Checking…' : 'Recheck warnings'}
+			{checking ? m.checking : m.recheck_warnings}
 		</button>
 	</div>
 
 	{#if error}
 		<p class="error" role="alert">
-			Couldn't check the guardrails. Your plan is unchanged. {error}
+			{m.check_failed(error)}
 		</p>
 	{:else if checking && !view}
-		<p role="status">Checking…</p>
+		<p role="status">{m.checking}</p>
 	{:else if view}
-		<p class="note">{when} · not medical advice</p>
+		<p class="note">{m.not_medical_line(when ?? '')}</p>
 		{#if warnings.length === 0}
-			<p>No warnings</p>
+			<p>{m.no_warnings}</p>
 		{:else}
 			<details class="warning-details">
 				<summary>
 					<span class="closed-label">
-						Show {warnings.length}
-						{warnings.length === 1 ? 'warning' : 'warnings'}
+						{m.show_warnings(warnings.length)}
 					</span>
-					<span class="open-label">Hide warnings</span>
+					<span class="open-label">{m.hide_warnings}</span>
 				</summary>
 				<ul>
 					{#each warnings as warning (warning.id)}
 						<li class="warning-item {warning.status}">
-							<strong>{warning.status === 'warning' ? 'Warning' : 'Data unavailable'}</strong>
+							<strong>{warning.status === 'warning' ? m.warning : m.data_unavailable}</strong>
 							<p>{warning.explanation}</p>
 							<code>{warning.ruleId}</code>
 						</li>

@@ -5,6 +5,7 @@
 	import { shortHours } from '$lib/shared-kernel/format';
 	import { addMonths, monthOf, moveDay } from '../month-grid';
 	import { dragBars, type DragHandlers } from './drag.svelte';
+	import { messages } from '../messages';
 
 	/**
 	 * The month as Monday-to-Sunday weeks of day buttons. One tab stop: arrows, Home, End,
@@ -43,8 +44,10 @@
 		onmonth: (month: string) => void;
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The first letters of the days, from Monday. */
-	const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+	const WEEKDAYS = m.weekday_letters;
 	/** The grid on the page. */
 	let grid = $state<HTMLDivElement>();
 

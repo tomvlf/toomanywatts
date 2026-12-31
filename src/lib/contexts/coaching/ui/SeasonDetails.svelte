@@ -8,7 +8,8 @@
 		SetupSeason
 	} from '../application/dto';
 	import { hours } from '$lib/shared-kernel/format';
-	import { PHASES, weekRange, wholeMinutes } from './season-chart';
+	import { phaseName, weekRange, wholeMinutes } from './season-chart';
+	import { messages } from './messages';
 
 	/**
 	 * The numbers behind the climb, closed until asked for: totals, what the goal asks for beside
@@ -36,6 +37,8 @@
 		notes?: readonly AppliedRule[];
 	} = $props();
 
+	/** The active locale's words; the layout re-mounts this on a language switch. */
+	const m = messages();
 	/** The weeks of the season. */
 	const weeks = $derived(season.weeks);
 	/** Minutes as hours in words; "--" when unknown. */
@@ -48,19 +51,19 @@
 	const capacity = $derived(
 		assessment && [
 			{
-				label: 'Biggest week',
+				label: m.biggest_week,
 				goal: assessment.required.weeklyMinutes,
 				now: assessment.demonstrated.weeklyMinutes,
 				plan: season.peak?.minutes
 			},
 			{
-				label: 'Longest session',
+				label: m.longest_session,
 				goal: assessment.required.longestSessionMinutes,
 				now: assessment.demonstrated.longestSessionMinutes,
 				plan: season.longestMinutes
 			},
 			{
-				label: 'Hard minutes a week',
+				label: m.hard_minutes_week,
 				goal: assessment.required.intensityMinutes,
 				now: assessment.demonstrated.intensityMinutes,
 				plan: season.peak && Math.max(...weeks.map((week) => week.hardMinutes))
@@ -80,8 +83,8 @@
 	/** The weeks in the chosen order. */
 	const sorted = $derived(
 		[...weeks].sort((a, b) => {
-			const left = sortKey === 'phase' ? PHASES[a.phase].name : a[sortKey];
-			const right = sortKey === 'phase' ? PHASES[b.phase].name : b[sortKey];
+			const left = sortKey === 'phase' ? phaseName(a.phase) : a[sortKey];
+			const right = sortKey === 'phase' ? phaseName(b.phase) : b[sortKey];
 			const order = left < right ? -1 : left > right ? 1 : a.number - b.number;
 			return ascending ? order : -order;
 		})
@@ -92,59 +95,61 @@
 		sortKey = key;
 	}
 	/** The columns of the table. */
-	const columns: readonly { key: SortKey; label: string }[] = [
-		{ key: 'number', label: 'Week' },
-		{ key: 'phase', label: 'Phase' },
-		{ key: 'targetMinutes', label: 'Target (min)' },
-		{ key: 'scheduledMinutes', label: 'Scheduled (min)' },
-		{ key: 'hardMinutes', label: 'Hard (min)' },
-		{ key: 'sessions', label: 'Sessions' }
-	];
+	const columns = $derived(
+		[
+			{ key: 'number', label: m.week },
+			{ key: 'phase', label: m.phase },
+			{ key: 'targetMinutes', label: m.target_min },
+			{ key: 'scheduledMinutes', label: m.scheduled_min },
+			{ key: 'hardMinutes', label: m.hard_min },
+			{ key: 'sessions', label: m.sessions }
+		] as readonly { key: SortKey; label: string }[]
+	);
 </script>
 
 <details>
-	<summary>Season details</summary>
+	<summary>{m.season_details}</summary>
 	<div class="body">
-		<dl class="training-stats" aria-label="Season summary">
+		<dl class="training-stats" aria-label={m.season_summary}>
 			<div>
-				<dt>Weeks</dt>
+				<dt>{m.weeks}</dt>
 				<dd>{weeks.length}</dd>
 			</div>
 			<div>
-				<dt>Total</dt>
+				<dt>{m.total}</dt>
 				<dd>{hours(total)}</dd>
 			</div>
 			<div>
-				<dt>Hard sessions</dt>
+				<dt>{m.hard_sessions}</dt>
 				<dd>{hard}</dd>
 			</div>
 			{#if most !== null}
 				<div>
-					<dt>Most per week</dt>
+					<dt>{m.most_per_week}</dt>
 					<dd>{hours(most)}</dd>
 				</div>
 			{/if}
 			{#each recent as item (item.noun)}
 				<div>
-					<dt>Recent {item.noun}</dt>
-					<dd>{item.minutes === null ? '--' : `${hours(item.minutes)} a week`}</dd>
+					<dt>{m.recent_noun(item.noun)}</dt>
+					<dd>{item.minutes === null ? '--' : m.a_week(hours(item.minutes))}</dd>
 				</div>
 			{/each}
 			<div>
-				<dt>Confidence</dt>
-				<dd>{confidence}</dd>
+				<dt>{m.confidence}</dt>
+				<dd>{confidence === 'low' ? m.confidence_low : m.confidence_medium}</dd>
 			</div>
 		</dl>
 
 		{#if capacity}
 			<div class="scroll">
-				<table aria-label="Goal, now and plan">
+				<table aria-label={m.goal_now_plan_aria}>
 					<thead>
 						<tr>
 							<td></td>
-							<th scope="col">Goal</th>
-							<th scope="col">Last 8 weeks</th>
-							<th scope="col">This plan</th>
+							<th scope="col">{m.goal}</th>
+							<th scope="col">{m.last_8_weeks}</th>
+							<th scope="col">{m.this_plan}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -168,7 +173,7 @@
 		{/if}
 
 		<div class="scroll">
-			<table aria-label="Weeks">
+			<table class="weeks" aria-label={m.weeks}>
 				<thead>
 					<tr>
 						{#each columns as column (column.key)}
@@ -189,11 +194,11 @@
 					{#each sorted as week (week.number)}
 						<tr>
 							<th scope="row">{week.number} <small>{weekRange(week)}</small></th>
-							<td>{PHASES[week.phase].name}</td>
+							<td>{phaseName(week.phase)}</td>
 							<td>{week.targetMinutes}</td>
 							<td>{wholeMinutes(week.scheduledMinutes)}</td>
 							<td>{wholeMinutes(week.hardMinutes)}</td>
-							<td>{week.sessions}{week.emptyDays ? ` (${week.emptyDays} empty)` : ''}</td>
+							<td>{week.sessions}{week.emptyDays ? m.empty_days(week.emptyDays) : ''}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -248,7 +253,7 @@
 		font-weight: 600;
 	}
 	th:first-child,
-	[aria-label='Weeks'] :is(th, td):nth-child(2) {
+	.weeks :is(th, td):nth-child(2) {
 		text-align: start;
 	}
 	small {
