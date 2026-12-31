@@ -240,10 +240,7 @@ it('deletes stale marked events and never touches foreign ones', async () => {
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	expect(result.value?.deleted).toBe(2);
-	expect(calls.remove).toEqual([
-		{ athleteId: 'i1', eventId: 'r1' },
-		{ athleteId: 'i1', eventId: 'r4' }
-	]);
+	expect(calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r1', 'r4'] }]);
 });
 
 it('caps deletes per run and does not forget the rest', async () => {
@@ -254,7 +251,8 @@ it('caps deletes per run and does not forget the rest', async () => {
 	const result = await sync({ today });
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
-	expect(calls.remove).toHaveLength(20);
+	expect(calls.remove).toHaveLength(1);
+	expect(calls.remove[0].eventIds).toHaveLength(20);
 	expect(result.value?.deleted).toBe(20);
 	expect(syncStore.read()).toEqual(ok(null));
 	expect(result.value?.skipped.join(' ')).toContain('remain');
@@ -269,7 +267,7 @@ it('collects a delete failure and retries next time instead of forgetting', asyn
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	expect(result.value?.deleted).toBe(0);
-	expect(result.value?.skipped.join(' ')).toContain('Could not delete stale event r1');
+	expect(result.value?.skipped.join(' ')).toContain('Could not delete 1 stale event(s)');
 	expect(syncStore.read()).toEqual(ok(null));
 });
 
@@ -319,15 +317,12 @@ it('cleans every marked event off the calendar after a reset, then clears the ma
 	if (!result.ok) return;
 	expect(result.value).toMatchObject({ pushed: 0, deleted: 2 });
 	expect(calls.upsert).toHaveLength(0);
-	expect(calls.remove).toEqual([
-		{ athleteId: 'i1', eventId: 'r1' },
-		{ athleteId: 'i1', eventId: 'r3' }
-	]);
+	expect(calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r1', 'r3'] }]);
 	// Calendar clean: the marker is cleared, so the next run does nothing at all.
 	expect(syncStore.read()).toEqual(ok(null));
 	const again = await sync({ today });
 	expect(again).toEqual(ok(null));
-	expect(calls.remove).toHaveLength(2);
+	expect(calls.remove).toHaveLength(1);
 });
 
 it('does nothing without a plan when this account never had a marker', async () => {
@@ -360,10 +355,7 @@ it('clears stale events and the manifest when no session is pushable anymore', a
 	if (!result.ok) return;
 	expect(result.value).toMatchObject({ pushed: 0, deleted: 2 });
 	expect(calls.upsert).toHaveLength(0);
-	expect(calls.remove).toEqual([
-		{ athleteId: 'i1', eventId: 'r1' },
-		{ athleteId: 'i1', eventId: 'r2' }
-	]);
+	expect(calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r1', 'r2'] }]);
 });
 
 it('shares one run between concurrent calls', async () => {
@@ -407,7 +399,7 @@ it('reports a note listing failure', async () => {
 	expect(await sync({ today })).toEqual(err('offline'));
 });
 
-it('stops deleting when a ride starts mid-run and retries the rest next time', async () => {
+it('stops before the bulk delete when a ride starts mid-run and retries next time', async () => {
 	let checks = 0;
 	const { sync, calls, syncStore } = setup({
 		remote: [
@@ -415,14 +407,14 @@ it('stops deleting when a ride starts mid-run and retries the rest next time', a
 			remote('r2', 'toomanywatts:plan:p1:session:old-2'),
 			remote('r3', 'toomanywatts:plan:p1:session:old-3')
 		],
-		// The first check opens the run; the third stops the delete loop after one deletion.
-		riding: () => ++checks >= 3
+		// The first check opens the run; the second, just before the bulk delete, stops it.
+		riding: () => ++checks >= 2
 	});
 	const result = await sync({ today });
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
-	expect(result.value?.deleted).toBe(1);
-	expect(calls.remove).toEqual([{ athleteId: 'i1', eventId: 'r1' }]);
+	expect(result.value?.deleted).toBe(0);
+	expect(calls.remove).toHaveLength(0);
 	expect(result.value?.skipped.join(' ')).toContain('remain');
 	// The marker is not written while stale events remain, so the next run retries them.
 	expect(syncStore.read()).toEqual(ok(null));
@@ -461,7 +453,8 @@ it('keeps the marker when a reset cleanup cannot finish within the delete cap', 
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	expect(result.value?.deleted).toBe(20);
-	expect(calls.remove).toHaveLength(20);
+	expect(calls.remove).toHaveLength(1);
+	expect(calls.remove[0].eventIds).toHaveLength(20);
 	expect(result.value?.skipped.join(' ')).toContain('remain');
 	// The marker stays while events remain, so the next run retries the other five.
 	expect(syncStore.read()).toEqual(ok(state));
@@ -502,10 +495,7 @@ it('deletes events older than the sliding window on a reset, anchored to the mar
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	expect(result.value?.deleted).toBe(2);
-	expect(calls.remove).toEqual([
-		{ athleteId: 'i1', eventId: 'r1' },
-		{ athleteId: 'i1', eventId: 'r2' }
-	]);
+	expect(calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r1', 'r2'] }]);
 	// The listing reached back to the marker's oldest day, not just 31 days.
 	expect(calls.planned[0][0] <= oldDay).toBe(true);
 	expect(syncStore.read()).toEqual(ok(null));
@@ -559,5 +549,5 @@ it('records the furthest written day, so far-future sessions stay deletable', as
 	if (!cleaned.ok) return;
 	expect(cleaned.value?.deleted).toBe(1);
 	expect(reset.calls.planned[0][1] >= far).toBe(true);
-	expect(reset.calls.remove).toEqual([{ athleteId: 'i1', eventId: 'r9' }]);
+	expect(reset.calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r9'] }]);
 });

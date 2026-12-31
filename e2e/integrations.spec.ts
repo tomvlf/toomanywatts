@@ -41,7 +41,7 @@ const daysAgo = (n: number) => {
 const cors = {
 	'access-control-allow-origin': '*',
 	'access-control-allow-headers': 'authorization, accept, content-type',
-	'access-control-allow-methods': 'GET, POST, DELETE'
+	'access-control-allow-methods': 'GET, POST, PUT, DELETE'
 };
 
 /** A stand-in for intervals.icu that records every request the app makes. */
@@ -60,7 +60,7 @@ async function fakeIntervals(
 	]
 ) {
 	const sent: Request[] = [];
-	// The calendar is stateful: a bulk upsert writes by external_id, a delete removes the row.
+	// The calendar is stateful: a bulk upsert writes by external_id, a bulk delete removes rows.
 	const events = [...initialEvents];
 	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
 	await page.route('https://intervals.icu/**', async (route) => {
@@ -97,26 +97,33 @@ async function fakeIntervals(
 			}
 			return route.fulfill({ headers: cors, json: events });
 		}
-		const deleted = url.pathname.match(/^\/api\/v1\/athlete\/i77\/events\/(\d+)$/);
-		if (deleted && request.method() === 'DELETE') {
-			const index = events.findIndex((row) => String(row.id) === deleted[1]);
-			if (index >= 0) events.splice(index, 1);
+		if (url.pathname === '/api/v1/athlete/i77/events/bulk-delete' && request.method() === 'PUT') {
+			const body = request.postDataJSON() as { id: number }[];
+			for (const doomed of body) {
+				const index = events.findIndex((row) => Number(row.id) === doomed.id);
+				if (index >= 0) events.splice(index, 1);
+			}
 			return route.fulfill({ headers: cors, json: {} });
 		}
 		if (url.pathname === '/api/v1/athlete/i77/sport-settings')
 			return route.fulfill({ headers: cors, json: [{ types: ['Ride', 'VirtualRide'], ftp: 265 }] });
-		if (url.pathname === '/api/v1/athlete/i77/wellness')
-			return route.fulfill({
-				headers: cors,
-				json: url.searchParams.get('fields')?.includes('hrv')
-					? [{ id: url.searchParams.get('newest'), restingHR: 47, hrv: 64, sleepSecs: 26_100 }]
-					: [
-							{
-								id: url.searchParams.get('newest'),
-								weight: url.searchParams.get('newest') === localToday() ? 70.4 : 74
-							}
-						]
-			});
+		if (url.pathname === '/api/v1/athlete/i77/wellness') {
+			if (url.searchParams.get('fields')?.includes('hrv'))
+				return route.fulfill({
+					headers: cors,
+					json: [{ id: url.searchParams.get('newest'), restingHR: 47, hrv: 64, sleepSecs: 26_100 }]
+				});
+			// Like the real API, the reply holds every weighing inside the asked range: two
+			// past years at 74 kg and the newest day, which is 70.4 kg when it is today.
+			const oldest = url.searchParams.get('oldest')!;
+			const newest = url.searchParams.get('newest')!;
+			const rows = [
+				{ id: daysAgo(400), weight: 74 },
+				{ id: daysAgo(200), weight: 74 },
+				{ id: newest, weight: newest === localToday() ? 70.4 : 74 }
+			].filter((row) => row.id >= oldest && row.id <= newest);
+			return route.fulfill({ headers: cors, json: rows });
+		}
 		if (url.pathname === '/api/v1/activity/r1/fit-file')
 			return route.fulfill({ headers: cors, body: ride, contentType: 'application/octet-stream' });
 		if (url.pathname === '/api/v1/athlete/i77/activities' && request.method() === 'POST')
@@ -126,13 +133,20 @@ async function fakeIntervals(
 	return sent;
 }
 
-/** The sync that connecting starts has fetched thresholds, wellness and ten years of weights. */
+/** The sync that connecting starts has fetched thresholds, wellness and the past weights. */
 async function synced(sent: Request[]) {
 	await expect
 		.poll(
 			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/wellness')).length
 		)
-		.toBe(12);
+		.toBe(3);
+}
+
+/** The bulk-delete requests sent so far, as their parsed bodies. */
+function bulkDeletes(sent: Request[]) {
+	return sent
+		.filter((request) => new URL(request.url()).pathname.endsWith('/events/bulk-delete'))
+		.map((request) => request.postDataJSON());
 }
 
 /** A background sync finished without a failure at or after this moment. */
@@ -337,7 +351,8 @@ test('imports history in windows, lists skips and continues without refetching',
 	const lists = sent
 		.slice(before)
 		.filter((request) => request.method() === 'GET' && request.url().includes('/activities?'));
-	expect(lists).toHaveLength(2);
+	// 45 days back fits in one 90-day window, so one list request.
+	expect(lists).toHaveLength(1);
 
 	// A second run looks back a week only and fetches no file it has seen.
 	await history.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -616,13 +631,7 @@ test('pushes the coach plan with its workout file and manifest, and deletes only
 	expect(body[1].description).toContain('"id":"session-e2e"');
 
 	// Only the stale marked event is deleted; the foreign event is never touched.
-	await expect
-		.poll(() =>
-			sent
-				.filter((request) => request.method() === 'DELETE')
-				.map((request) => new URL(request.url()).pathname)
-		)
-		.toEqual(['/api/v1/athlete/i77/events/599']);
+	await expect.poll(() => bulkDeletes(sent)).toEqual([[{ id: 599 }]]);
 });
 
 test('resetting the coach deletes the plan events on Intervals.icu right away', async ({
@@ -675,7 +684,7 @@ test('resetting the coach deletes the plan events on Intervals.icu right away', 
 	await expect(card.getByText(/Connected to Intervals.icu/)).toBeVisible();
 	await syncFinished(page, since);
 	// The connect sync saw the unchanged revision and deleted nothing.
-	expect(sent.filter((request) => request.method() === 'DELETE')).toHaveLength(0);
+	expect(bulkDeletes(sent)).toHaveLength(0);
 
 	// Reset the plan on the Coach page; no sync button is pressed anywhere in this flow.
 	await page.goto('/coach');
@@ -692,14 +701,8 @@ test('resetting the coach deletes the plan events on Intervals.icu right away', 
 
 	// The reset itself triggered the cleanup: both marked events are deleted, the foreign one stays.
 	await expect
-		.poll(
-			() =>
-				sent
-					.filter((request) => request.method() === 'DELETE')
-					.map((request) => new URL(request.url()).pathname),
-			{ timeout: 30_000 }
-		)
-		.toEqual(['/api/v1/athlete/i77/events/601', '/api/v1/athlete/i77/events/602']);
+		.poll(() => bulkDeletes(sent), { timeout: 30_000 })
+		.toEqual([[{ id: 601 }, { id: 602 }]]);
 	await expect
 		.poll(() => page.evaluate(() => localStorage.getItem('tmw.intervals.planSync')))
 		.toBeNull();
@@ -761,9 +764,7 @@ test('imports a plan from the calendar onto a fresh instance, then refuses a sec
 	expect(stored.audits.some((entry) => entry.kind === 'plan-imported')).toBe(true);
 	// A local plan now exists, so a second import is refused in the UI.
 	await expect(card.getByRole('button', { name: 'Import plan' })).toBeDisabled();
-	expect(
-		sent.filter((request) => request.method() === 'DELETE')
-	).toHaveLength(0);
+	expect(bulkDeletes(sent)).toHaveLength(0);
 });
 
 /**

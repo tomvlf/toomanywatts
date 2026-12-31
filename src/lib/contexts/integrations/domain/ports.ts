@@ -107,10 +107,13 @@ export interface IntervalsGateway {
 		events: readonly PlannedEventDraft[]
 	): Promise<ItemResult<void>>;
 	/**
-	 * Delete one calendar event by its Intervals.icu ID. Only events carrying TMW's plan prefix
-	 * are ever deleted; athlete-created events are untouchable.
+	 * Delete calendar events by their Intervals.icu IDs, in one bulk request. Only events
+	 * carrying TMW's plan prefix are ever deleted; athlete-created events are untouchable.
 	 */
-	deleteEvent(connection: StoredConnection, eventId: string): Promise<ItemResult<void>>;
+	deleteEvents(
+		connection: StoredConnection,
+		eventIds: readonly string[]
+	): Promise<ItemResult<void>>;
 	/** Cycling FTP from the athlete's Ride sport settings; null when none is set. */
 	rideFtp(connection: StoredConnection): Promise<Result<number | null>>;
 	/** The newest weighed day between two local days; null when none has a weight. */
@@ -179,7 +182,12 @@ export interface WeightImportStore {
 }
 
 /** The cycling FTP last seen on Intervals.icu, beside the link in localStorage. */
-export type RemoteFtp = Readonly<{ athleteId: string; watts: number }>;
+export type RemoteFtp = Readonly<{
+	athleteId: string;
+	watts: number;
+	/** When it was seen; absent in markers saved before the sync-efficiency change. */
+	fetchedAt?: number;
+}>;
 /** Remembers the last threshold power seen on the website. */
 export interface RemoteFtpStore {
 	/** The last one seen. */
@@ -730,7 +738,7 @@ export function scriptedIntervalsGateway(
 		plannedNotes?: Result<readonly PlannedWorkout[]>;
 		/** The answer to a bulk event upsert. */
 		upsert?: ItemResult<void>;
-		/** The answer to one event deletion. */
+		/** The answer to a bulk event deletion. */
 		remove?: ItemResult<void>;
 		/** The answer about threshold power. */
 		ftp?: Result<number | null>;
@@ -751,7 +759,8 @@ export function scriptedIntervalsGateway(
 		fitFile: string[];
 		planned: [Day, Day][];
 		upsert: { athleteId: string; events: readonly PlannedEventDraft[] }[];
-		remove: { athleteId: string; eventId: string }[];
+		remove: { athleteId: string; eventIds: string[] }[];
+		ftp: string[];
 		weight: [Day, Day][];
 		weights: [Day, Day][];
 		wellness: [Day, Day][];
@@ -765,6 +774,7 @@ export function scriptedIntervalsGateway(
 		planned: [],
 		upsert: [],
 		remove: [],
+		ftp: [],
 		weight: [],
 		weights: [],
 		wellness: []
@@ -822,12 +832,16 @@ export function scriptedIntervalsGateway(
 			calls.upsert.push({ athleteId: connection.athleteId, events });
 			return answers.upsert ?? ok(undefined);
 		},
-		/** Records the deletion; answers as scripted. */
-		async deleteEvent(connection, eventId) {
-			calls.remove.push({ athleteId: connection.athleteId, eventId });
+		/** Records the bulk deletion; answers as scripted. */
+		async deleteEvents(connection, eventIds) {
+			calls.remove.push({ athleteId: connection.athleteId, eventIds: [...eventIds] });
 			return answers.remove ?? ok(undefined);
 		},
-		rideFtp: async () => answers.ftp ?? ok(null),
+		/** Records the threshold power request; answers as scripted. */
+		async rideFtp(connection) {
+			calls.ftp.push(connection.athleteId);
+			return answers.ftp ?? ok(null);
+		},
 		/** The newest weight in a period. */
 		async latestWeight(_connection, oldest, newest) {
 			calls.weight.push([oldest, newest]);

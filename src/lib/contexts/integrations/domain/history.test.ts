@@ -44,8 +44,12 @@ describe('days', () => {
 		expect(daysBetween('2026-05-10', '2026-01-01')).toBe(0);
 		expect(daysBetween('2026-01-01', '2026-01-01')).toBe(0);
 	});
-	it('cuts history into 31-day windows that end today', () => {
+	it('cuts history into 90-day windows that end today, and honors a custom size', () => {
 		expect(windowFrom('2026-01-01', '2026-12-17')).toEqual({
+			oldest: '2026-01-01',
+			newest: '2026-03-31'
+		});
+		expect(windowFrom('2026-01-01', '2026-12-17', 31)).toEqual({
 			oldest: '2026-01-01',
 			newest: '2026-01-31'
 		});

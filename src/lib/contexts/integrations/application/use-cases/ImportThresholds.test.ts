@@ -107,8 +107,11 @@ it('takes an FTP over once: a value typed here later stays until it changes ther
 	const remoteFtp = memoryRemoteFtp();
 	const memory = memoryRideThresholds();
 	const typed = { day: '2026-12-17', ftp: 270, paceSeconds: null, hr: null, weightKg: null };
+	// Forced runs, as the athlete's own Update does, always fetch.
 	const sync = (ftp: number) =>
-		setup({ remoteFtp, thresholds: memory.thresholds, answer: { ftp: ok(ftp) } }).run();
+		setup({ remoteFtp, thresholds: memory.thresholds, answer: { ftp: ok(ftp) } }).run({
+			force: true
+		});
 	await sync(250);
 	expect(memory.entries.get('2026-12-17')?.ftp).toBe(250);
 	memory.entries.set(typed.day, typed);
@@ -116,6 +119,39 @@ it('takes an FTP over once: a value typed here later stays until it changes ther
 	expect(memory.entries.get('2026-12-17')?.ftp).toBe(270);
 	await sync(255);
 	expect(memory.entries.get('2026-12-17')?.ftp).toBe(255);
+});
+
+it('reuses a fresh FTP marker in the background and fetches when forced, stale or another athlete', async () => {
+	const memory = memoryRideThresholds([
+		{ day: '2026-12-01', ftp: 250, paceSeconds: null, hr: 170, weightKg: null }
+	]);
+	const marker = { athleteId: 'i1', watts: 250, fetchedAt: now - 1000 };
+	// Fresh marker: no FTP request, the marker value reports unchanged.
+	const fresh = setup({
+		remoteFtp: memoryRemoteFtp(marker),
+		thresholds: memory.thresholds,
+		answer: { ftp: ok(999), weight: ok(null) }
+	});
+	expect(await fresh.run()).toMatchObject(ok({ ftp: { kind: 'unchanged', value: 250 } }));
+	expect(fresh.calls.ftp).toEqual([]);
+	expect(fresh.calls.weight).toHaveLength(1); // the weight is still fetched every run
+	// Forced: fetches even with a fresh marker.
+	expect((await fresh.run({ force: true })).ok).toBe(true);
+	expect(fresh.calls.ftp).toHaveLength(1);
+	// Stale marker: fetched again in the background.
+	const stale = setup({
+		remoteFtp: memoryRemoteFtp({ ...marker, fetchedAt: now - 7 * 3_600_000 }),
+		thresholds: memoryRideThresholds().thresholds,
+		answer: { ftp: ok(260), weight: ok(null) }
+	});
+	expect((await stale.run()).ok).toBe(true);
+	expect(stale.calls.ftp).toHaveLength(1);
+	// A marker without fetchedAt (saved before the change) or of another athlete: fetches.
+	for (const remoteFtp of [
+		memoryRemoteFtp({ athleteId: 'i1', watts: 250 }),
+		memoryRemoteFtp({ ...marker, athleteId: 'i2' })
+	])
+		expect((await setup({ remoteFtp, answer: { ftp: ok(260) } }).run()).ok).toBe(true);
 });
 
 it('reports an unusable note of the last seen FTP', async () => {

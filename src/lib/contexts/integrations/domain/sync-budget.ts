@@ -16,8 +16,11 @@
 import type { Day, ImportState } from './history';
 
 /** Requests one OAuth connection may make per local day; documented defaults apply until the
- * owner shares the Manage App page limits (README §2c). */
-export const DAILY_OAUTH_REQUEST_BUDGET = 80;
+ * owner shares the Manage App page limits (README §2c). Raised from 80 to 1000 on
+ * 2026-12-31 (owner decision): the documented server-side minimum for an OAuth app is
+ * 5000 requests/day pooled per app, so 1000 stays well under it while letting a
+ * catch-up import and an always-open app sync without stalling. */
+export const DAILY_OAUTH_REQUEST_BUDGET = 1000;
 
 /** The athlete-facing message when the daily OAuth budget is exhausted; the sync status shows
  * it verbatim, so it never contains a credential or an upstream reply. */

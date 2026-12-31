@@ -7,7 +7,15 @@ import {
 	SYNC_BUDGET_EXHAUSTED,
 	type SyncBudget
 } from '../../domain/sync-budget';
-import { failure, intervalsGateway, json, request, RETRY_WAITS_MS } from './intervals.http';
+import {
+	failure,
+	intervalsGateway,
+	json,
+	RATE_LIMIT_MAX_WAIT_MS,
+	RATE_LIMIT_RETRIES,
+	request,
+	RETRY_WAITS_MS
+} from './intervals.http';
 
 /** No wait between attempts; the retry tests below record their own waits. */
 const noWait = () => Promise.resolve();
@@ -279,6 +287,70 @@ describe('transient failure retries (D8)', () => {
 	});
 });
 
+describe('rate-limit retries (sync efficiency)', () => {
+	it('waits out a 429 as the Retry-After header asks, then succeeds', async () => {
+		const waits: number[] = [];
+		let calls = 0;
+		const fetch = vi.fn(async () => {
+			if (++calls === 1) return reply(429, {}, { 'Retry-After': '30' });
+			return reply(200, { id: 'i9' });
+		});
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/x'
+		);
+		expect(result.ok).toBe(true);
+		expect(waits).toEqual([30_000]);
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('caps a long Retry-After wait at one minute', async () => {
+		const waits: number[] = [];
+		let calls = 0;
+		const fetch = vi.fn(async () => {
+			if (++calls === 1) return reply(429, {}, { 'Retry-After': '3600' });
+			return reply(200, {});
+		});
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/x'
+		);
+		expect(result.ok).toBe(true);
+		expect(waits).toEqual([RATE_LIMIT_MAX_WAIT_MS]);
+	});
+
+	it('reports the honest error once the rate-limit waits are spent', async () => {
+		const waits: number[] = [];
+		const fetch = vi.fn(async () => reply(429, {}, { 'Retry-After': '5' }));
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/x'
+		);
+		expect(result).toEqual({
+			ok: false,
+			error: 'Intervals.icu asks to wait 5 s before the next request.'
+		});
+		expect(waits).toEqual([5_000, 5_000]);
+		expect(fetch).toHaveBeenCalledTimes(RATE_LIMIT_RETRIES + 1);
+	});
+
+	it('does not retry a 429 without a Retry-After header', async () => {
+		const waits: number[] = [];
+		const fetch = vi.fn(async () => reply(429, {}));
+		const result = await request(
+			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms) },
+			apiKey('k'),
+			'/x'
+		);
+		expect(!result.ok && result.error).toMatch(/limiting requests/);
+		expect(waits).toEqual([]);
+		expect(fetch).toHaveBeenCalledOnce();
+	});
+});
+
 describe('failure', () => {
 	const of = (status: number, headers: Record<string, string> = {}) =>
 		failure(new Response(null, { status, headers }));
@@ -341,7 +413,8 @@ describe('history requests', () => {
 		expect(Object.fromEntries(url.searchParams)).toEqual({
 			oldest: '2026-12-01',
 			newest: '2026-12-31T23:59:59',
-			fields: 'id,start_date_local,type,name,external_id,source,file_type'
+			fields: 'id,start_date_local,type,name,external_id,source,file_type',
+			limit: '200'
 		});
 		expect((await setup(reply(500, [])).gateway.activities(connection, 'a', 'b')).ok).toBe(false);
 		expect((await setup(reply(200, 'x')).gateway.activities(connection, 'a', 'b')).ok).toBe(false);
@@ -548,14 +621,21 @@ describe('calendar event writes', () => {
 		]);
 	});
 
-	it('reports a failed upsert and deletes one event by its id', async () => {
+	it('reports a failed upsert and bulk-deletes events by their numeric ids', async () => {
 		expect((await setup(reply(500, {})).gateway.upsertEvents(connection, [draft])).ok).toBe(false);
 		const { gateway, fetch } = setup(reply(200, {}));
-		expect(await gateway.deleteEvent(connection, 'e 1')).toEqual({ ok: true, value: undefined });
+		expect(await gateway.deleteEvents(connection, ['123', '456'])).toEqual({
+			ok: true,
+			value: undefined
+		});
 		const [url, init] = fetch.mock.calls[0];
-		expect(new URL(url).pathname).toBe('/api/v1/athlete/i9/events/e%201');
-		expect(init.method).toBe('DELETE');
-		expect((await setup(reply(404, {})).gateway.deleteEvent(connection, 'e')).ok).toBe(false);
+		expect(new URL(url).pathname).toBe('/api/v1/athlete/i9/events/bulk-delete');
+		expect(init.method).toBe('PUT');
+		expect(JSON.parse(init.body as string)).toEqual([{ id: 123 }, { id: 456 }]);
+		expect((await setup(reply(404, {})).gateway.deleteEvents(connection, ['123'])).ok).toBe(false);
+		// A non-numeric id is refused honestly instead of sending a null id.
+		const refused = await setup(reply(200, {})).gateway.deleteEvents(connection, ['abc']);
+		expect(refused.ok).toBe(false);
 	});
 });
 

@@ -48,6 +48,12 @@ export type PlannedCalendar = Readonly<{
 export const PLANNED_DAYS_BACK = 7;
 /** How many days ahead a refresh reads. */
 export const PLANNED_DAYS_AHEAD = 56;
+/**
+ * A background refresh reuses the saved copy while it is younger than this, instead of
+ * spending a request every run (owner decision 2026-12-31, sync efficiency). The athlete's
+ * own Refresh on the Calendar always fetches.
+ */
+export const PLANNED_FRESH_MS = 6 * 3_600_000;
 
 /** The days a planned-workout refresh reads around `today`. */
 export const plannedRange = (today: Day): Readonly<{ oldest: Day; newest: Day }> => ({

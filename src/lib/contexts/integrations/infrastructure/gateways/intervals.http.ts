@@ -38,9 +38,23 @@ export const REQUEST_TIMEOUT_MS = 60_000;
  * retried: a timeout already waited a full minute, and an answer is the server's own word.
  */
 export const RETRY_WAITS_MS: readonly number[] = [3_000, 10_000, 30_000];
+/**
+ * How often a 429 answer carrying a Retry-After header is waited out before the failure is
+ * reported (owner decision 2026-12-31, sync efficiency): the server asks for a pause, so a
+ * long import rides out the rolling limit instead of stopping on it.
+ */
+export const RATE_LIMIT_RETRIES = 2;
+/** A Retry-After wait is capped at this many milliseconds, so a run never sleeps for hours. */
+export const RATE_LIMIT_MAX_WAIT_MS = 60_000;
 
-/** Only what the import reads, so a month of activities stays a small reply. */
+/** Only what the import reads, so a window of activities stays a small reply. */
 export const ACTIVITY_FIELDS = 'id,start_date_local,type,name,external_id,source,file_type';
+/**
+ * The row limit asked for on an activity list. The API documents no maximum; the import
+ * halves a window whose reply reaches TRUNCATION_ROWS, so an undocumented server cap cannot
+ * silently truncate a window (owner decision 2026-12-31, sync efficiency).
+ */
+export const ACTIVITY_LIMIT = 200;
 
 /**
  * How far back the oldest-activity probe looks. One request covers any range, so this is
@@ -121,7 +135,9 @@ function headerRecord(init: HeadersInit | undefined): Record<string, string> {
  * local budget, and still answers to the server's own limits.
  * A transient network failure — the browser offline, or no answer at all — is retried after
  * the RETRY_WAITS_MS backoff (owner decision D8), so a brief drop does not stop a run; when
- * the waits are spent the same honest error returns as without the retry.
+ * the waits are spent the same honest error returns as without the retry. A 429 answer with
+ * a Retry-After header is waited out as the server asks, at most RATE_LIMIT_RETRIES times,
+ * each wait capped at RATE_LIMIT_MAX_WAIT_MS.
  */
 export async function request(
 	deps: HttpDeps,
@@ -137,10 +153,13 @@ export async function request(
 	// lower the local count. API keys keep their own per-key limits and are not budgeted.
 	// A storage failure fails open: sync keeps working and the next successful write resumes.
 	const budget = credential.kind === 'oauth' && opts.exempt !== true ? deps.budget : undefined;
-	for (let attempt = 0; ; attempt++) {
+	let attempt = 0;
+	let rateLimited = 0;
+	for (;;) {
 		if (!deps.online()) {
 			const wait = RETRY_WAITS_MS[attempt];
 			if (wait === undefined) return err('Intervals.icu is unavailable offline.');
+			attempt++;
 			await deps.sleep(wait);
 			continue;
 		}
@@ -174,6 +193,7 @@ export async function request(
 			const wait = RETRY_WAITS_MS[attempt];
 			if (wait === undefined)
 				return err('Cannot reach Intervals.icu. Check the connection and try again.');
+			attempt++;
 			await deps.sleep(wait);
 			continue;
 		}
@@ -182,7 +202,20 @@ export async function request(
 				applyServerRemaining(spent, response.headers.get('X-RateLimit-Remaining'))
 			);
 		}
-		if (!response.ok) return { ok: false, error: failure(response), ...scopeOf(response.status) };
+		if (!response.ok) {
+			// A 429 with a Retry-After header is the server asking for a pause, not a verdict:
+			// wait as asked and try again, bounded, so a long import rides out the rolling
+			// limit. When the waits are spent the same honest error returns as before.
+			if (response.status === 429 && rateLimited < RATE_LIMIT_RETRIES) {
+				const wait = Number(response.headers.get('Retry-After'));
+				if (Number.isFinite(wait) && wait > 0) {
+					rateLimited++;
+					await deps.sleep(Math.min(wait * 1000, RATE_LIMIT_MAX_WAIT_MS));
+					continue;
+				}
+			}
+			return { ok: false, error: failure(response), ...scopeOf(response.status) };
+		}
 		return { ok: true, value: response };
 	}
 }
@@ -265,7 +298,8 @@ export function intervalsGateway(
 			const query = new URLSearchParams({
 				oldest,
 				newest: `${newest}T23:59:59`,
-				fields: ACTIVITY_FIELDS
+				fields: ACTIVITY_FIELDS,
+				limit: String(ACTIVITY_LIMIT)
 			});
 			const response = await request(
 				http,
@@ -344,13 +378,24 @@ export function intervalsGateway(
 			if (!response.ok) return response;
 			return ok(undefined);
 		},
-		/** Deletes one event; only TMW-marked events are ever passed here. */
-		async deleteEvent(connection, eventId) {
+		/**
+		 * Deletes events in one bulk request; only TMW-marked events are ever passed here.
+		 * The body carries numeric ids only: an external_id would have to come from the
+		 * calling OAuth application, which an API-key connection does not have.
+		 */
+		async deleteEvents(connection, eventIds) {
+			const ids = eventIds.map(Number);
+			if (ids.some((id) => !Number.isFinite(id)))
+				return err('A calendar event id was not a number; nothing was deleted.');
 			const response = await request(
 				http,
 				connection.credential,
-				`/athlete/${encodeURIComponent(connection.athleteId)}/events/${encodeURIComponent(eventId)}`,
-				{ method: 'DELETE' }
+				`/athlete/${encodeURIComponent(connection.athleteId)}/events/bulk-delete`,
+				{
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(ids.map((id) => ({ id })))
+				}
 			);
 			if (!response.ok) return response;
 			return ok(undefined);

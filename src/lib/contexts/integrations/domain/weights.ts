@@ -5,11 +5,11 @@
 
 import { addDays, type Day } from './history';
 
-/** How many years of weights to fetch, one request a year. */
+/** How many years of weights to fetch. */
 export const WEIGHT_YEARS = 10;
 /** Weights are kept at most this often: daily ups and downs are water, not training. */
 export const WEIGHT_STEP_DAYS = 7;
-/** Days in one request. */
+/** Days in one year of the span. */
 const YEAR_DAYS = 365;
 
 /** A day on the scales. */
@@ -21,12 +21,14 @@ export type Weighing = Readonly<{ day: Day; kg: number }>;
  */
 export type WeightImport = Readonly<{ athleteId: string; connectedAt: number }>;
 
-/** The years to ask for, newest first, without a gap or an overlap. */
-export const weightYears = (today: Day): Readonly<{ oldest: Day; newest: Day }>[] =>
-	Array.from({ length: WEIGHT_YEARS }, (_, back) => ({
-		oldest: addDays(today, -(back + 1) * YEAR_DAYS + 1),
-		newest: addDays(today, -back * YEAR_DAYS)
-	}));
+/**
+ * The whole span to ask for in ONE request: the last WEIGHT_YEARS years up to today. The
+ * wellness endpoint takes a date range, so ten years of weighings cost one request, not ten.
+ */
+export const weightRange = (today: Day): Readonly<{ oldest: Day; newest: Day }> => ({
+	oldest: addDays(today, -WEIGHT_YEARS * YEAR_DAYS + 1),
+	newest: today
+});
 
 /**
  * The weighings worth keeping, oldest first: the first one, then a changed weight at least a

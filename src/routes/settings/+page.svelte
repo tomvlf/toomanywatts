@@ -549,7 +549,7 @@ athlete.
 			read.activities,
 			read.storage
 		)}
-		importThresholds={async () => (await integrations()).importThresholds()}
+		importThresholds={async () => (await integrations()).importThresholds({ force: true })}
 		readSyncStatus={async () => (await integrations()).syncStatus()}
 		syncPlan={async (input) => (await integrations()).syncPlan(input)}
 		importPlan={async () => (await integrations()).importPlan()}

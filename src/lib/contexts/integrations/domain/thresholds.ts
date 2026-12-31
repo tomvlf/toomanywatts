@@ -36,6 +36,13 @@ export type ThresholdChange =
 	/** The website has no value. */
 	| Readonly<{ kind: 'missing' }>;
 
+/**
+ * A background run reuses the last FTP seen on Intervals.icu while its marker is younger
+ * than this, instead of spending a request every run (owner decision 2026-12-31, sync
+ * efficiency). The athlete's own Update in Settings always fetches.
+ */
+export const THRESHOLDS_FRESH_MS = 6 * 3_600_000;
+
 /** A weight with one decimal. */
 const roundWeight = (kg: number) => Math.round(kg * 10) / 10;
 

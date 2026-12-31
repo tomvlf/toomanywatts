@@ -13,6 +13,7 @@ import {
 	type ItemResult
 } from '../../domain/ports';
 import type { ImportState, RemoteActivity } from '../../domain/history';
+import { addDays } from '../../domain/history';
 import { ImportHistory, type ImportProgress } from './ImportHistory';
 
 const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
@@ -62,17 +63,15 @@ function setup(
 }
 
 describe('ImportHistory', () => {
-	it('walks 31-day windows oldest first and stores each file once', async () => {
+	it('walks 90-day windows oldest first and stores each file once', async () => {
 		const { run, calls, state, names, events } = setup({
 			activities: ok([ride('b', '2026-12-03'), ride('a', '2026-11-20'), ride('c', '2026-12-16')]),
 			files: { a: file, b: file, c: file }
 		});
 		const progress: ImportProgress[] = [];
 		const result = await run({ from: '2026-11-01', onProgress: (row) => progress.push(row) });
-		expect(calls.activities).toEqual([
-			['2026-11-01', '2026-12-01'],
-			['2026-12-02', '2026-12-17']
-		]);
+		// From 1 Nov the 90-day window already reaches today (17 Dec), so one list call.
+		expect(calls.activities).toEqual([['2026-11-01', '2026-12-17']]);
 		expect(names).toEqual(['intervals-a.fit', 'intervals-b.fit', 'intervals-c.fit']);
 		expect(result).toEqual(
 			ok({
@@ -96,13 +95,36 @@ describe('ImportHistory', () => {
 			})
 		);
 		expect(progress.at(-1)).toEqual({
-			oldest: '2026-12-02',
+			oldest: '2026-11-01',
 			newest: '2026-12-17',
-			done: 2,
-			total: 2,
+			done: 3,
+			total: 3,
 			imported: 3
 		});
 		expect(events).toEqual([{ imported: 3, through: '2026-12-17', complete: true }]);
+	});
+
+	it('halves a window whose list reply looks truncated by a server row cap', async () => {
+		// 60 rides inside the first 90-day window: 30 in its first half, 30 in its second.
+		const first = Array.from({ length: 30 }, (_, i) => ride(`a${i}`, addDays('2026-09-01', i)));
+		const second = Array.from({ length: 30 }, (_, i) => ride(`b${i}`, addDays('2026-10-16', i)));
+		const files = Object.fromEntries([...first, ...second].map((row) => [row.id, file]));
+		const { run, calls, state } = setup({
+			activities: ok([...first, ...second]),
+			files
+		});
+		const result = await run({ from: '2026-09-01' });
+		expect(result.ok).toBe(true);
+		// The first 90-day reply (60 rows) looked truncated, so the run halved the window to
+		// 45 days and re-listed; each half then fit under the truncation threshold.
+		expect(calls.activities).toEqual([
+			['2026-09-01', '2026-11-29'],
+			['2026-09-01', '2026-10-15'],
+			['2026-10-16', '2026-11-29'],
+			['2026-11-30', '2026-12-17']
+		]);
+		expect(calls.fitFile).toHaveLength(60);
+		expect(state.read()).toMatchObject(ok({ next: '2026-12-18', initial: false }));
 	});
 
 	it('hands each activity name and kind to the local import', async () => {
@@ -392,12 +414,12 @@ describe('ImportHistory', () => {
 	it('keeps the initial catch-up flag until a run reaches today, then clears it (D7)', async () => {
 		const state = memoryImportState({
 			athleteId: 'i1',
-			from: '2026-11-01',
-			next: '2026-11-01',
+			from: '2026-08-01',
+			next: '2026-08-01',
 			seen: [],
 			initial: true
 		});
-		const activities = ok([ride('a', '2026-11-20'), ride('b', '2026-12-10')]);
+		const activities = ok([ride('a', '2026-09-15'), ride('b', '2026-12-10')]);
 		// A ride starts after the first file, stopping the run before today.
 		let riding = false;
 		const importer: ActivityImporter = {
@@ -414,26 +436,26 @@ describe('ImportHistory', () => {
 			importer,
 			riding: () => riding
 		});
-		const stopped = await first.run({ from: '2026-11-01' });
+		const stopped = await first.run({ from: '2026-08-01' });
 		expect(stopped.ok && stopped.value.stopped?.why).toBe('ride');
-		// The first window finished, but today was not reached: the flag survives the stop.
+		// The first 90-day window finished, but today was not reached: the flag survives the stop.
 		expect(state.read()).toEqual(
 			ok({
 				athleteId: 'i1',
-				from: '2026-11-01',
-				next: '2026-12-02',
+				from: '2026-08-01',
+				next: '2026-10-30',
 				seen: ['a'],
 				initial: true
 			})
 		);
 		// The next run resumes, reaches today and clears the flag, so later runs are budgeted.
 		const second = setup({ state, activities, files: { a: file, b: file } });
-		const done = await second.run({ from: '2026-11-01' });
+		const done = await second.run({ from: '2026-08-01' });
 		expect(done.ok && done.value.complete).toBe(true);
 		expect(state.read()).toEqual(
 			ok({
 				athleteId: 'i1',
-				from: '2026-11-01',
+				from: '2026-08-01',
 				next: '2026-12-18',
 				seen: ['a', 'b'],
 				initial: false
@@ -487,20 +509,20 @@ describe('ImportHistory', () => {
 		};
 		const { run } = setup({
 			state,
-			activities: ok([ride('b', '2026-11-20')]),
-			files: { b: file },
+			activities: ok([ride('b1', '2026-11-20'), ride('b2', '2026-12-10')]),
+			files: { b1: file, b2: file },
 			importer,
 			riding: () => riding
 		});
-		const stopped = await run({ from: '2026-11-01' });
+		const stopped = await run({ from: '2026-08-01' });
 		expect(stopped.ok && stopped.value.stopped?.why).toBe('ride');
 		// The finished flag survives the stop: the next run stays budgeted.
 		expect(state.read()).toEqual(
 			ok({
 				athleteId: 'i1',
-				from: '2026-11-01',
-				next: '2026-12-02',
-				seen: ['a', 'b'],
+				from: '2026-08-01',
+				next: '2026-10-30',
+				seen: ['a', 'b1'],
 				initial: false
 			})
 		);
