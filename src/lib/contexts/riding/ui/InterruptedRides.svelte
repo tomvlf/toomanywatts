@@ -6,6 +6,7 @@ Offers rides that were cut off, to save or to throw away.
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { elapsed } from './cockpit';
+	import { messages } from './messages';
 
 	/** A ride whose tab closed while recording, as `readInterruptedRides` offers it to save. */
 	export type RecoverableRide = Readonly<{
@@ -37,6 +38,8 @@ Offers rides that were cut off, to save or to throw away.
 		ondiscard: (id: string) => void;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** Discarding drops a ride for good, so it takes a second, deliberate tap. */
 	let confirming = $state<string | null>(null);
 	/** The day and time in words. */
@@ -45,17 +48,16 @@ Offers rides that were cut off, to save or to throw away.
 
 {#if rides.length}
 	<section class="recover" aria-labelledby="recover-title">
-		<h2 id="recover-title">{rides.length === 1 ? 'An unsaved ride' : 'Unsaved rides'}</h2>
+		<h2 id="recover-title">{m.unsaved_rides(rides.length)}</h2>
 		<ul>
 			{#each rides as ride (ride.id)}
 				<li>
 					<p>
-						<strong>{ride.label}</strong>, started {when(ride.started)}: {elapsed(ride.seconds)}
-						recorded{ride.simulated ? ', simulated' : ''}
+						<strong>{ride.label}</strong>{m.ride_detail(when(ride.started), elapsed(ride.seconds), ride.simulated)}
 					</p>
 					{#if confirming === ride.id}
-						<div class="actions" role="group" aria-label="Confirm discard">
-							<p>Discard for good?</p>
+						<div class="actions" role="group" aria-label={m.confirm_discard}>
+							<p>{m.discard_for_good}</p>
 							<button
 								class="danger"
 								disabled={busy}
@@ -64,15 +66,15 @@ Offers rides that were cut off, to save or to throw away.
 									ondiscard(ride.id);
 								}}
 							>
-								Yes, discard
+								{m.yes_discard}
 							</button>
-							<button class="secondary" onclick={() => (confirming = null)}>Keep it</button>
+							<button class="secondary" onclick={() => (confirming = null)}>{m.keep_it}</button>
 						</div>
 					{:else}
 						<div class="actions">
-							<button disabled={busy} onclick={() => onsave(ride.id)}>Save this ride</button>
+							<button disabled={busy} onclick={() => onsave(ride.id)}>{m.save_this_ride}</button>
 							<button class="secondary" disabled={busy} onclick={() => (confirming = ride.id)}>
-								Discard
+								{m.discard}
 							</button>
 						</div>
 					{/if}

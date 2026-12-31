@@ -8,6 +8,7 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { LibraryWorkoutDto } from '../../application/dto';
 	import Sheet from '$lib/ui/Sheet.svelte';
+	import { messages } from '../messages';
 	import LibraryIcon from './LibraryIcon.svelte';
 	import { readRecent, type RecentWorkout } from './recent';
 	import WorkoutRow from './WorkoutRow.svelte';
@@ -32,6 +33,8 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 		sport: SportId;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 	/** Whether the panel is open. */
 	let shown = $state(false);
 	/** The workouts ridden lately. */
@@ -43,16 +46,16 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 	const here = $derived(local.filter((item) => item.sport === sport));
 	/** The groups in the panel, in order. */
 	const groups = $derived([
-		{ title: 'Recent', rows: recent.map(({ item, when }) => ({ item, note: when })) },
+		{ title: m.recent, rows: recent.map(({ item, when }) => ({ item, note: when })) },
 		{
-			title: 'Saved',
+			title: m.saved,
 			rows: savedIds
 				.map((id) => all.find((item) => item.id === id || item.id === `library:${id}`))
 				.filter((item) => item !== undefined && item.sport === sport)
 				.map((item) => ({ item: item!, note: undefined }))
 		},
-		{ title: 'Made by you', rows: rows(here.filter((item) => item.source === 'own')) },
-		{ title: 'Basics', rows: rows(here.filter((item) => item.source === 'basic')) }
+		{ title: m.made_by_you, rows: rows(here.filter((item) => item.source === 'own')) },
+		{ title: m.basics, rows: rows(here.filter((item) => item.source === 'basic')) }
 	]);
 	/** The rows of one group, without a remark. */
 	function rows(items: readonly LibraryWorkoutDto[]) {
@@ -68,7 +71,7 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 	}
 </script>
 
-<Sheet title="Yours" bind:open={shown}>
+<Sheet title={m.yours} bind:open={shown}>
 	{#each groups as { title, rows } (title)}
 		{#if rows.length}
 			<h3>{title}</h3>
@@ -77,5 +80,5 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 			</ul>
 		{/if}
 	{/each}
-	<a class="go quiet" href={resolve('/editor')}><LibraryIcon name="plus" />Create workout</a>
+	<a class="go quiet" href={resolve('/editor')}><LibraryIcon name="plus" />{m.create_workout}</a>
 </Sheet>

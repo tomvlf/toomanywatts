@@ -9,9 +9,10 @@ import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { GPS_UNAVAILABLE } from '$lib/contexts/app-shell/ui/permission-help';
 import type { CourseProfile, CourseSource, WorkoutPlan } from '$lib/activity';
 import type { SportDescriptor } from '$lib/shared-kernel/sports';
-import { sportId } from '$lib/shared-kernel/sports';
+import { sportId, sportName } from '$lib/shared-kernel/sports';
 import type { Result } from '$lib/shared-kernel/types';
 import { isCourseKind } from '$lib/contexts/riding/application/dto';
+import { messages } from '$lib/contexts/riding/ui/messages';
 import { courseDisc, workoutDisc, type RideDisc } from '$lib/contexts/riding/ui/record/ride-pieces';
 
 /** The planned-session link the page was opened with. */
@@ -131,7 +132,7 @@ export function todayRecord(input: {
 		id: `today-${session.id}`,
 		kind: 'workout',
 		name: input.name || session.workoutId,
-		line: `Today, ${hours(session.minutes)}`,
+		line: messages().today_line(hours(session.minutes)),
 		sport: sportId(session.sport),
 		mode: 'indoor',
 		workoutId: session.workoutId,
@@ -157,7 +158,7 @@ export function unreadRecord(
 	return {
 		id: `planned-${planned.id}`,
 		kind: 'workout',
-		name: `Planned ${descriptor.label.toLowerCase()}`,
+		name: messages().planned_sport(sportName(descriptor.id, descriptor.label).toLowerCase()),
 		line,
 		sport: sportId(planned.sport),
 		mode: 'indoor',
@@ -176,7 +177,7 @@ export function courseLine(profile: CourseProfile): string {
 		gain += Math.max(0, profile.points[i].alt - profile.points[i - 1].alt);
 	}
 	const grade = profile.lengthM > 0 ? ((gain / profile.lengthM) * 100).toFixed(1) : '0.0';
-	return `${km} km at ${grade}%`;
+	return messages().course_line(km, grade);
 }
 
 /** The unique name of a road's record; a part of a road is another road than the whole. */
@@ -207,11 +208,12 @@ export function courseRecord(input: {
 
 /** The free record: always on offer, an empty record, no plan. */
 export function freeRecord(sport: string, descriptor: SportDescriptor): ShelfRecord {
+	const m = messages();
 	return {
 		id: `free-${sport}`,
 		kind: 'free',
-		name: `Free ${descriptor.label.toLowerCase()}`,
-		line: 'Indoor',
+		name: m.free_sport(sportName(descriptor.id, descriptor.label).toLowerCase()),
+		line: m.indoor,
 		sport,
 		mode: 'indoor',
 		disc: null
@@ -225,11 +227,12 @@ export function outsideRecord(
 	gpsAvailable: boolean
 ): ShelfRecord | null {
 	if (!descriptor.outdoorSensors.includes('gps')) return null;
+	const m = messages();
 	return {
 		id: `outside-${sport}`,
 		kind: 'outside',
-		name: 'Outside',
-		line: 'GPS on',
+		name: m.outside,
+		line: m.gps_on,
 		sport,
 		mode: 'outdoor',
 		disc: null,
@@ -340,22 +343,23 @@ function ftpFor(threshold: string, descriptor: SportDescriptor): number | null {
  * line; the link is checked against today's recommendation, as the start form did.
  */
 export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<ShelfState> {
+	const m = messages();
 	const notices: string[] = [];
 	const overview = await deps.coachOverview().catch(() => null);
 	if (!overview?.ok && overview !== null) notices.push(overview.error);
-	else if (overview === null) notices.push('Cannot read your planned session.');
+	else if (overview === null) notices.push(m.cannot_read_planned);
 	const decision = overview?.ok ? (overview.value?.decision ?? null) : null;
 
 	// The link names a planned session; it must still be today's recommendation.
 	let prescription: CoachDecision['session'] = null;
 	let planError = '';
 	if (input.link) {
-		if (!decision) planError = 'Cannot read your planned session.';
+		if (!decision) planError = m.cannot_read_planned;
 		else if (
 			decision.planId !== input.link.planId ||
 			decision.session?.id !== input.link.plannedSessionId
 		)
-			planError = 'This session is no longer today’s recommendation.';
+			planError = m.session_not_recommended;
 		else prescription = decision.session;
 	}
 
@@ -379,7 +383,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		if (!firstId) return;
 		const meta = await deps.getWorkout(firstId).catch(() => null);
 		if (!meta?.ok) {
-			notices.push(meta ? meta.error : 'Cannot read the workout.');
+			notices.push(meta ? meta.error : m.cannot_read_workout);
 			return;
 		}
 		leadSport = sportId(meta.value.sport);
@@ -387,7 +391,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		if (leadSport !== input.sport) return;
 		const plan = await deps.loadPlan(firstId, ftp).catch(() => null);
 		if (!plan?.ok) {
-			notices.push(plan ? plan.error : 'Cannot load the workout.');
+			notices.push(plan ? plan.error : m.cannot_load_workout);
 			return;
 		}
 		opened = openedRecord({
@@ -413,10 +417,10 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		leadSport ??= sportId(session.sport);
 		const meta = await deps.getWorkout(session.workoutId).catch(() => null);
 		if (!meta?.ok) {
-			notices.push(meta ? meta.error : 'Cannot read the workout.');
+			notices.push(meta ? meta.error : m.cannot_read_workout);
 		} else {
 			const plan = await deps.loadPlan(session.workoutId, ftp).catch(() => null);
-			if (!plan?.ok) notices.push(plan ? plan.error : 'Cannot load the workout.');
+			if (!plan?.ok) notices.push(plan ? plan.error : m.cannot_load_workout);
 			else
 				today = todayRecord({
 					decision,
@@ -430,7 +434,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 				session,
 				{ planId: decision.planId, plannedSessionId: session.id },
 				input.descriptor,
-				`Today, ${hours(session.minutes)}`
+				m.today_line(hours(session.minutes))
 			);
 	};
 
@@ -442,7 +446,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		if (!input.course || !input.descriptor.indoorControl.includes('slope')) return;
 		const profile = await deps.loadCourse(input.course).catch(() => null);
 		if (!profile?.ok) {
-			notices.push(profile ? profile.error : 'Cannot load the course.');
+			notices.push(profile ? profile.error : m.cannot_load_course);
 			return;
 		}
 		const { name, lengthM } = profile.value;
@@ -458,7 +462,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		if (!input.descriptor.indoorControl.includes('slope')) return;
 		const listed = await deps.listCourses().catch(() => null);
 		if (!listed?.ok) {
-			notices.push(listed ? listed.error : 'Cannot list courses.');
+			notices.push(listed ? listed.error : m.cannot_list_courses);
 			return;
 		}
 		courses = listed.value;
@@ -469,7 +473,7 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		if (!chosen || !option) return;
 		const profile = await deps.loadCourse(chosen).catch(() => null);
 		if (!profile?.ok) {
-			notices.push(profile ? profile.error : 'Cannot load the course.');
+			notices.push(profile ? profile.error : m.cannot_load_course);
 			return;
 		}
 		course = courseRecord({ option, profile: profile.value, sport: input.sport });

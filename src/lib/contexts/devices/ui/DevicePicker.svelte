@@ -17,6 +17,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 	import ConnectionBadge from './ConnectionBadge.svelte';
 	import ConnectAnyButton from './ConnectAnyButton.svelte';
 	import { afterRefusal, pickerReason } from './permission-copy';
+	import { messages } from './messages';
 
 	/** What the page gives this component. */
 	let {
@@ -26,18 +27,8 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		onchange?: (saved: readonly SavedDevice[]) => void;
 	} = $props();
 
-	/** The name of each kind of device in the list. */
-	const names: Record<Protocol, string> = {
-		simulator: 'Simulator (no hardware)',
-		ftms: 'Smart trainer or treadmill (FTMS)',
-		'fec-ble': 'Tacx / FE-C over Bluetooth',
-		'ant-fec': 'ANT+ USB dongle',
-		hrs: 'Heart rate strap',
-		cscs: 'Speed / cadence sensor',
-		cps: 'Power meter',
-		rscs: 'Running footpod (RSC)',
-		obc: 'Controller (OpenBikeControl)'
-	};
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 	/** The unit behind the number for each way of steering. */
 	const units: Record<ControlMode, string> = {
 		erg: 'W',
@@ -46,16 +37,8 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		speed: 'km/h',
 		incline: '%'
 	};
-	/** The name of each way of steering. */
-	const labels: Record<ControlMode, string> = {
-		erg: 'ERG',
-		resistance: 'Resistance',
-		slope: 'Slope',
-		speed: 'Speed',
-		incline: 'Incline'
-	};
 	/** All ways of steering. */
-	const modes = Object.keys(labels) as ControlMode[];
+	const modes = Object.keys(m.controls) as ControlMode[];
 	/** The kinds of device this browser can use. */
 	let protocols = $state<Protocol[]>([]);
 	/** The connections as they are now. */
@@ -111,7 +94,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		message = '';
 		help = null;
 		const result = await task();
-		message = result.ok ? done : (result.error ?? 'Failed.');
+		message = result.ok ? done : (result.error ?? m.failed);
 		if (!result.ok) help = afterRefusal(message);
 		busy = false;
 	}
@@ -127,7 +110,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		});
 	/** End just the selected protocol's session, leaving its saved entry available. */
 	const disconnect = (protocol: Protocol) =>
-		run(async () => (await devices()).disconnect(protocol), 'Disconnected.');
+		run(async () => (await devices()).disconnect(protocol), m.disconnected);
 	/** Capture the mode and target together so the confirmation reflects the submitted units. */
 	function apply() {
 		const target = value;
@@ -135,7 +118,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		if (target === undefined) return;
 		return run(
 			async () => (await devices()).setMode(selected, target),
-			`Sent ${target} ${units[selected]}.`
+			m.sent(target, units[selected])
 		);
 	}
 	/** Refresh the known-device list after removal; live rows come from a separate subscription. */
@@ -147,21 +130,21 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 </script>
 
 <section aria-labelledby="devices-title">
-	<h2 id="devices-title">Devices</h2>
+	<h2 id="devices-title">{m.devices}</h2>
 	<ConnectAnyButton onchange={reread} />
 	<details class="advanced">
-		<summary>Choose type</summary>
+		<summary>{m.choose_type}</summary>
 		<div class="row">
 			<label>
-				Device type
+				{m.device_type}
 				<select bind:value={chosen}>
 					{#each protocols as protocol (protocol)}<option value={protocol}>
-							{names[protocol]}
+							{m.protocols[protocol]}
 						</option>{/each}
 				</select>
 			</label>
 			<button onclick={connect} disabled={busy} aria-describedby="picker-reason">
-				Connect type
+				{m.connect_type}
 			</button>
 		</div>
 		<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
@@ -169,22 +152,22 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 	</details>
 
 	{#each rows.filter((row) => row.state !== 'disconnected' || row.error) as row (row.protocol)}
-		<article aria-label={row.device?.name ?? names[row.protocol]}>
+		<article aria-label={row.device?.name ?? m.protocols[row.protocol]}>
 			<header>
-				<strong>{row.device?.name ?? names[row.protocol]}</strong>
+				<strong>{row.device?.name ?? m.protocols[row.protocol]}</strong>
 				<ConnectionBadge {row} />
 			</header>
 			{#if row.error}<p role="alert">{row.error}</p>{/if}
 			{#if row.notice}<p role="status">{row.notice}</p>{/if}
 			{#if row.protocol === 'obc'}
-				<p class="reason">Buttons only</p>
+				<p class="reason">{m.buttons_only}</p>
 			{:else}<dl>
 					<div>
-						<dt>Power</dt>
+						<dt>{m.power}</dt>
 						<dd data-metric="power">{reading(row.sample?.power ?? null, 'W')}</dd>
 					</div>
 					<div>
-						<dt>Cadence</dt>
+						<dt>{m.cadence}</dt>
 						<dd data-metric="cadence">
 							{reading(
 								row.sample?.cadence ?? null,
@@ -193,16 +176,16 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 						</dd>
 					</div>
 					<div>
-						<dt>Heart rate</dt>
+						<dt>{m.heart_rate}</dt>
 						<dd data-metric="hr">{reading(row.sample?.hr ?? null, 'bpm')}</dd>
 					</div>
 					<div>
-						<dt>Speed</dt>
+						<dt>{m.speed}</dt>
 						<dd data-metric="speed">{reading(row.sample?.speed ?? null, 'km/h')}</dd>
 					</div>
 				</dl>{/if}
 			{#if row.state !== 'disconnected'}
-				<button onclick={() => disconnect(row.protocol)} disabled={busy}>Disconnect</button>
+				<button onclick={() => disconnect(row.protocol)} disabled={busy}>{m.disconnect}</button>
 			{/if}
 		</article>
 	{/each}
@@ -210,37 +193,37 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 	{#if supported.length}
 		<div class="row">
 			<label>
-				Trainer mode
+				{m.trainer_mode}
 				<select bind:value={() => mode, (next: ControlMode) => (selectedMode = next)}>
 					{#each supported as option (option)}
-						<option value={option}>{labels[option]} ({units[option]})</option>
+						<option value={option}>{m.controls[option]} ({units[option]})</option>
 					{/each}
 				</select>
 			</label>
 			<label>
-				Target <input
+				{m.target} <input
 					type="number"
 					bind:value
 					step={mode === 'speed' ? 0.01 : mode === 'incline' ? 0.1 : mode === 'erg' ? 5 : 0.5}
 				/>
 			</label>
-			<button onclick={apply} disabled={busy || value === undefined}>Apply</button>
+			<button onclick={apply} disabled={busy || value === undefined}>{m.apply}</button>
 		</div>
 	{:else if rows.some((row) => row.state === 'connected' && row.device?.kind === 'trainer')}
-		<p>Telemetry only</p>
+		<p>{m.telemetry_only}</p>
 	{/if}
 	<p role="status">{message}</p>
 	{#if help}<p class="help">{help}</p>{/if}
 
 	{#if saved.length}
-		<h3>Known</h3>
+		<h3>{m.known}</h3>
 		<ul class="known">
 			{#each saved as device (device.id)}
 				{@const retired = retiredProtocolNotice(device.protocol)}
 				<li>
-					<span>{device.name} <small>{names[device.protocol] ?? '--'}</small></span>
+					<span>{device.name} <small>{m.protocols[device.protocol] ?? '--'}</small></span>
 					{#if retired}<p class="help">{retired}</p>{/if}
-					<button onclick={() => forget(device.id)}>Forget</button>
+					<button onclick={() => forget(device.id)}>{m.forget}</button>
 				</li>
 			{/each}
 		</ul>

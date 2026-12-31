@@ -3,6 +3,7 @@
  * @file The words beside the picture of a workout.
  */
 
+import { unitWords } from '$lib/shared-kernel/locale';
 import { formatClock } from '$lib/shared-kernel/units';
 import type { ProfileSample, WorkoutProfileDto } from '../../application/queries/workout-profile';
 
@@ -15,7 +16,7 @@ export function formatValue(profile: WorkoutProfileDto, value: number | null): s
 		case 'percent':
 			return `${Math.round(value)}%`;
 		case 'pace':
-			return `${formatClock(value)} min/km`;
+			return `${formatClock(value)} ${unitWords().perKm}`;
 		case 'hr':
 			return `${Math.round(value)} bpm`;
 	}

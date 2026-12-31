@@ -8,6 +8,7 @@ the needle shows where the athlete is.
 	import { stepRoles } from '../../application/queries/workout-steps';
 	import type { RunView } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
+	import { messages } from '../messages';
 	import { countdownCue, workoutKey, type WorkoutAction } from '../workout';
 	import { wattSlack, type Reading } from './record';
 	import {
@@ -66,6 +67,8 @@ the needle shows where the athlete is.
 		errorHelp?: ((error: string) => string | null) | null;
 	} = $props();
 
+	/** The active language's words; the layout re-mounts this screen on a switch. */
+	const m = messages();
 	/** The state of the workout; missing without one. */
 	let snapshot = $derived(session.snapshot);
 	/** The current step; null without a workout. */
@@ -485,7 +488,7 @@ the needle shows where the athlete is.
 <svelte:window {onkeydown} />
 
 {#if model && disc}
-	<div class="record" role="region" aria-label="Live ride">
+	<div class="record" role="region" aria-label={m.live_ride}>
 		<div class="ride" inert={panelOpen}>
 			<div class="disc">
 				<RecordDisc

@@ -3,6 +3,7 @@
  * @file The keys and the beeps during a workout.
  */
 
+import { unitWords } from '$lib/shared-kernel/locale';
 import type { RunView } from '../application/use-cases/RunWorkout';
 
 /** What a workout key or button asks for; `workoutKey` maps keys to it. */
@@ -67,11 +68,12 @@ export function countdownCue(before: RunView | null, now: RunView): 'short' | 'l
 
 /** Step durations as riders say them: "45 s", "4 min", "4 min 30 s", "1 h 5 min". */
 export function stepLength(seconds: number): string {
+	const { hour, minute, second } = unitWords();
 	const total = Math.max(0, Math.round(seconds));
 	const h = Math.floor(total / 3600);
 	const m = Math.floor((total % 3600) / 60);
 	const s = total % 60;
-	if (h) return m ? `${h} h ${m} min` : `${h} h`;
-	if (m) return s ? `${m} min ${s} s` : `${m} min`;
-	return `${s} s`;
+	if (h) return m ? `${h} ${hour} ${m} ${minute}` : `${h} ${hour}`;
+	if (m) return s ? `${m} ${minute} ${s} ${second}` : `${m} ${minute}`;
+	return `${s} ${second}`;
 }

@@ -10,7 +10,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { application, selectedSport } from '$lib/composition';
-	import { SPORTS } from '$lib/shared-kernel/sports';
+	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
 		lengthCounts,
@@ -19,6 +19,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		type LibraryPreset
 	} from '../../application/dto';
 	import { effortLabel } from '../emphasis';
+	import { messages } from '../messages';
 	import LibraryIcon, { sportIcon } from './LibraryIcon.svelte';
 	import LibrarySearch from './LibrarySearch.svelte';
 	import TimeAndEffort from './TimeAndEffort.svelte';
@@ -29,6 +30,9 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 
 	/** What the page is asked. */
 	let { choice = $bindable() }: { choice: LibraryPreset } = $props();
+
+	/** The active language's words; the layout re-mounts this page on a switch. */
+	const m = messages();
 
 	/** The library as it was read; null while loading. */
 	let result = $state.raw<Result<LibraryDto> | null>(null);
@@ -90,28 +94,28 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 </script>
 
 {#snippet tools()}
-	<h1>Library</h1>
+	<h1>{m.library_title}</h1>
 	<div class="tools">
-		<div class="sport" role="group" aria-label="Sport">
+		<div class="sport" role="group" aria-label={m.sport}>
 			{#each Object.values(SPORTS) as sport (sport.id)}
 				{@const icon = sportIcon(sport.id)}
 				<button
 					type="button"
 					aria-pressed={choice.sport === sport.id}
-					aria-label={sport.label}
+					aria-label={sportName(sport.id, sport.label)}
 					onclick={() => {
 						selectedSport.id = sport.id;
 						choice = { ...choice, sport: sport.id };
 					}}
 				>
-					{#if icon}<LibraryIcon name={icon} />{:else}{sport.label.slice(0, 2)}{/if}
+					{#if icon}<LibraryIcon name={icon} />{:else}{sportName(sport.id, sport.label).slice(0, 2)}{/if}
 				</button>
 			{/each}
 		</div>
 		<button
 			type="button"
 			class="round"
-			aria-label="Search"
+			aria-label={m.search}
 			disabled={!library}
 			onclick={() => void searchSheet?.open()}
 		>
@@ -120,13 +124,13 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		<button
 			type="button"
 			class="round"
-			aria-label="Yours"
+			aria-label={m.yours}
 			disabled={!library}
 			onclick={() => void yoursSheet?.open()}
 		>
 			<LibraryIcon name="mark" />
 		</button>
-		<a class="round create" href={resolve('/editor')} aria-label="Create workout">
+		<a class="round create" href={resolve('/editor')} aria-label={m.create_workout}>
 			<LibraryIcon name="plus" />
 		</a>
 	</div>
@@ -141,18 +145,18 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 				{counts}
 				top={tools}
 			/>
-			<section class="answer" aria-label="Workouts" aria-busy={!result}>
+			<section class="answer" aria-label={m.workouts} aria-busy={!result}>
 				{#if !result}
 					<div class="waiting"></div>
 				{:else if !current}
-					<p>No workouts here yet.</p>
+					<p>{m.no_workouts}</p>
 				{:else}
 					<a
 						class="hero"
 						href={resolve('/workout/[id]', { id: current.id })}
 						aria-label="{current.name}, {effortLabel(current)}, {hours(
 							current.minutes
-						)}, {current.load ?? '--'} load"
+						)}, {current.load ?? '--'} {m.load.toLowerCase()}"
 					>
 						<span class="shape">
 							<EffortShape blocks={blocksOf(current)} width={600} height={120} gap={2} />
@@ -160,15 +164,15 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 						<b>{current.name}</b>
 						<em>{hours(current.minutes)}</em>
 						<small>{effortLabel(current)}</small>
-						<small>{current.load ?? '--'} load</small>
+						<small>{current.load ?? '--'} {m.load.toLowerCase()}</small>
 					</a>
 					<div class="act">
 						<button type="button" class="go" onclick={start}>
-							<LibraryIcon name="play" size={18} />Start
+							<LibraryIcon name="play" size={18} />{m.start}
 						</button>
 						{#if picks.length > 1}
 							<button type="button" class="go quiet" onclick={another}>
-								<LibraryIcon name="mix" size={20} />Another
+								<LibraryIcon name="mix" size={20} />{m.another}
 							</button>
 						{/if}
 					</div>
@@ -185,12 +189,12 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 			{#if result && !result.ok}
 				<p class="note" role="alert">{result.error}</p>
 			{:else}
-				<p class="note" role="status">The library is not on this device yet.</p>
+				<p class="note" role="status">{m.library_not_on_device}</p>
 			{/if}
-			<button type="button" class="go" onclick={load}>Try again</button>
+			<button type="button" class="go" onclick={load}>{m.try_again}</button>
 			{#if library?.local.length}
-				<section aria-label="Workouts">
-					<h2>On this device</h2>
+				<section aria-label={m.workouts}>
+					<h2>{m.on_this_device}</h2>
 					<ul class="rows">
 						{#each library.local as item (item.id)}<WorkoutRow {item} />{/each}
 					</ul>

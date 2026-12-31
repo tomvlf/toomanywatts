@@ -6,12 +6,15 @@ The button "Connect a device", with what went wrong and what to do about it belo
 <script lang="ts">
 	import { devices } from '$lib/composition';
 	import { afterRefusal, anyPickerReason, pickerCancelled } from './permission-copy';
+	import { messages } from './messages';
 
 	/**
 	 * The one Connect button: opens a single browser picker for every supported device (only from
 	 * this click), and the app detects the type. Failures keep the browser's words plus a next step.
 	 */
 	let { onchange = () => {} }: { onchange?: () => void } = $props();
+	/** The active language's words; the layout re-mounts this panel on a switch. */
+	const m = messages();
 	/** A unique name, to tie the button to its explanation for screen readers. */
 	const id = $props.id();
 	/** True while the browser's list is open; the button is then off. */
@@ -30,9 +33,9 @@ The button "Connect a device", with what went wrong and what to do about it belo
 		busy = true;
 		message = '';
 		help = null;
-		message = 'Waiting for the browser’s device list...';
+		message = m.waiting_picker;
 		const result = await (await devices()).connectAny();
-		if (result.ok) message = `Connected ${result.value.device?.name ?? 'the device'}.`;
+		if (result.ok) message = m.connected(result.value.device?.name ?? m.the_device);
 		else if (pickerCancelled(result.error)) message = '';
 		else {
 			message = result.error;
@@ -45,7 +48,7 @@ The button "Connect a device", with what went wrong and what to do about it belo
 
 <div class="connect-any">
 	<button type="button" onclick={connect} disabled={busy} aria-describedby="{id}-reason">
-		Connect a device
+		{m.connect_device}
 	</button>
 	<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
 	<p id="{id}-reason" class="reason">{anyPickerReason(bluetoothAvailable)}</p>
