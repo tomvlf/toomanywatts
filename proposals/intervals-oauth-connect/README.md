@@ -1,12 +1,14 @@
 # Connect Intervals.icu with OAuth — no pasted keys, optional, leak-proof
 
-Status: **implemented in code; activation and owner steps pending** (2026-12-29). Phases 0–4 are
-done and merged to `main` (PR #42, #47; phase 2b rate-limit budget included). Phase 3 (the
-optional same-origin exchange route) is committed on `oauth_intervals` with deployment tests
-green but not yet merged: activating it needs the config-driven deploy pipeline and the
-`INTERVALS_CLIENT_ID` env var. Deferred owner steps: D1 app registration with Require PKCE and
-D2 redirect URIs for real-provider testing, a manual test against the owner's test account, and
-the AGENTS.md constraint #1 amendment (phase 5 — owner-approved and applied 2026-12-29). The original
+Status: **implemented, deployed and activated** (2026-12-31). Phases 0–5 are merged to `main`
+(PR #42, #47, #87, #89, #90). The exchange route lives in `worker/index.ts`, deployed through the
+config-driven pipeline (`npm run build:cf` + `cf deploy --prebuilt --force`, see
+`docs/deployment.md`); `INTERVALS_CLIENT_ID=3051` is set on the production version, so
+`GET /api/intervals-oauth/config` answers `{"clientId":"3051"}` and the app shows the OAuth
+button. Owner steps done: D1 app registration (client id 3051, Require PKCE, public client),
+D2 redirect URIs, and the AGENTS.md constraint #1 amendment (phase 5, owner-approved). Remaining
+owner step: the manual test against the owner's test account (Settings → Intervals.icu → Connect).
+The original
 forum-verified research of 2026-12-28 remains in §2a/§2b; the owner approved the optional
 minimal server endpoint (see §7).
 
