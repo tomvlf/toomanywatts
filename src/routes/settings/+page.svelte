@@ -58,6 +58,7 @@ athlete.
 	import DevicePicker from '$lib/contexts/devices/ui/DevicePicker.svelte';
 	import { pickerCancelled } from '$lib/contexts/devices/ui/permission-copy';
 	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
+	import IntervalsStatus from '$lib/contexts/integrations/ui/IntervalsStatus.svelte';
 	import BackupSettings from '$lib/contexts/persistence/ui/BackupSettings.svelte';
 	import EraseSettings from '$lib/contexts/persistence/ui/EraseSettings.svelte';
 	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
@@ -523,6 +524,12 @@ athlete.
 <SettingsPanel id="status" title={m.settings_status} {current} onclose={close}>
 	<AppStatus />
 	<NamedClimbStatus status={async () => (await application()).namedClimbCatalog()} />
+	<IntervalsStatus
+		readConnection={async () => (await integrations()).connection()}
+		readSyncStatus={async () => (await integrations()).syncStatus()}
+		readImportStatus={async () => (await integrations()).importStatus()}
+		readPlanSync={async () => (await integrations()).planSyncStatus()}
+	/>
 </SettingsPanel>
 <SettingsPanel id="licenses" title={m.settings_licenses_credits} {current} onclose={close}>
 	<CreditsSettings credits={credits()} />

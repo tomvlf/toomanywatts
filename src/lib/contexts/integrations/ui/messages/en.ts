@@ -62,6 +62,11 @@ export const en = {
 	/** Why the range moves on its own while the panel is open (owner decision D8). */
 	import_runs_while_open:
 		'The import runs while the app is open. Leave this tab open and it continues by itself; closing the tab pauses it, and the next open resumes where it stopped.',
+	/** The progress bar's words: months imported of the whole span. */
+	import_months: (done: number, total: number) =>
+		`${p(done, { one: '1 month', other: `${done} months` })} of ${p(total, { one: '1 month', other: `${total} months` })} imported`,
+	/** The status panel's row when no Intervals.icu account is linked. */
+	not_connected: 'Not connected',
 	/** The stop reason itself comes from the import and stays as it is. */
 	stopped_with: (message: string) => `Stopped: ${message}`,
 	skipped_count: (n: number) => p(n, { one: '1 skipped', other: `${n} skipped` }),

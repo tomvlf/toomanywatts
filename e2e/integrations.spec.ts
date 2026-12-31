@@ -1222,6 +1222,68 @@ test('a brief connection drop does not stop the import (D8)', async ({ page }) =
 	expect(dropped).toBe(true);
 });
 
+test('the status panel and the intervals panel show the import progress bar and errors', async ({
+	page
+}) => {
+	// A refused key blocks every run, even a forced one, so the seeded mid-import state
+	// stays put while both panels are read.
+	await fakeOAuth(page, { clientId: '42' });
+	await page.addInitScript(
+		({ from, next }) => {
+			try {
+				localStorage.setItem(
+					'tmw.intervals.connection',
+					JSON.stringify({
+						athleteId: 'i77',
+						athleteName: 'Test Rider',
+						connectedAt: Date.now() - 3_600_000,
+						keyHint: 'oauth',
+						credential: { kind: 'oauth', accessToken: 'test-token-never-real' }
+					})
+				);
+				localStorage.setItem(
+					'tmw.intervals.import',
+					JSON.stringify({ athleteId: 'i77', from, next, seen: [], initial: true })
+				);
+				localStorage.setItem(
+					'tmw.intervals.sync',
+					JSON.stringify({
+						athleteId: 'i77',
+						lastRunAt: Date.now() - 60_000,
+						lastOkAt: null,
+						lastError:
+							'Intervals.icu refused the API key. Check it in Settings there, then connect again.',
+						refused: true
+					})
+				);
+			} catch {
+				// About:blank has no storage; the app origin does.
+			}
+		},
+		{ from: daysAgo(400), next: daysAgo(200) }
+	);
+	// The status panel mirrors the sync settings: athlete, error, range and the bar.
+	const status = await openSettings(page, 'status');
+	await expect(status.getByText('Test Rider (i77)')).toBeVisible();
+	await expect(status.getByRole('alert').filter({ hasText: 'refused the API key' })).toBeVisible();
+	await expect(status.getByRole('progressbar')).toBeVisible();
+	// 199 of the 400 days are imported, so the bar reads 50 percent.
+	await expect(status.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+	await expect(status.getByText(/\d+ months of \d+ months imported/)).toBeVisible();
+	// The intervals panel shows the same bar and the same error.
+	const intervals = await openSettings(page, 'intervals');
+	await expect(intervals.getByRole('progressbar')).toBeVisible();
+	await expect(intervals.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+	await expect(
+		intervals.getByRole('alert').filter({ hasText: 'refused the API key' })
+	).toBeVisible();
+});
+
+test('the status panel says when no Intervals.icu account is connected', async ({ page }) => {
+	const panel = await openSettings(page, 'status');
+	await expect(panel.getByText('Not connected')).toBeVisible();
+});
+
 test('without the OAuth route the button stays hidden and the API key still works', async ({
 	page
 }) => {

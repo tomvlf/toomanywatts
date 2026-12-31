@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addDays,
+	daysBetween,
 	decide,
 	isDay,
 	localDay,
+	monthsBetween,
 	resumeFrom,
 	windowFrom,
 	type RemoteActivity
@@ -24,6 +26,23 @@ describe('days', () => {
 	it('reads the local day of an instant', () => {
 		const at = new Date(2026, 0, 5, 23, 30).getTime();
 		expect(localDay(at)).toBe('2026-01-05');
+	});
+	it('counts whole calendar months, and only once their day has passed', () => {
+		expect(monthsBetween('2012-07-18', '2026-12-31')).toBe(173);
+		expect(monthsBetween('2012-07-18', '2019-07-03')).toBe(83);
+		expect(monthsBetween('2012-07-18', '2019-07-18')).toBe(84);
+		expect(monthsBetween('2026-01-01', '2026-01-31')).toBe(0);
+		expect(monthsBetween('2026-01-01', '2026-02-01')).toBe(1);
+		expect(monthsBetween('2026-01-31', '2026-02-28')).toBe(0);
+		expect(monthsBetween('2026-05-10', '2026-01-01')).toBe(0);
+		expect(monthsBetween('2026-01-01', '2026-01-01')).toBe(0);
+	});
+	it('counts days between calendar days, never negative', () => {
+		expect(daysBetween('2026-01-01', '2026-01-31')).toBe(30);
+		expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+		expect(daysBetween('2024-02-28', '2024-03-01')).toBe(2);
+		expect(daysBetween('2026-05-10', '2026-01-01')).toBe(0);
+		expect(daysBetween('2026-01-01', '2026-01-01')).toBe(0);
 	});
 	it('cuts history into 31-day windows that end today', () => {
 		expect(windowFrom('2026-01-01', '2026-12-17')).toEqual({

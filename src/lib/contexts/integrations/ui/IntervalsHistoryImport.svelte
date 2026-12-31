@@ -3,6 +3,7 @@
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HistoryImport, ImportProgress, ImportStatus } from '../application/dto';
+	import ImportProgressBar from './ImportProgressBar.svelte';
 	import { messages } from './messages';
 
 	/**
@@ -113,6 +114,9 @@
 			--
 		{/if}
 	</p>
+	{#if status}
+		<ImportProgressBar {status} {today} />
+	{/if}
 	{#if status && status.through !== today}
 		<p>{m.import_runs_while_open}</p>
 	{/if}
