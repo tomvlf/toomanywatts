@@ -43,6 +43,12 @@ expect(worker.observability?.enabled === false, 'observability must stay disable
 expect(worker.workersDev === false && worker.previewUrls === false, 'workersDev and previewUrls must stay off');
 expect(worker.manifest?.mainModule === 'index.js', 'worker manifest must point at index.js');
 
+// The env bindings must be declared: without ASSETS the worker's pass-through throws
+// (error 1101) on every client route, and without INTERVALS_CLIENT_ID the OAuth route
+// stays absent. The secret's value is set outside the config, never in the repo.
+expect(worker.env?.ASSETS?.type === 'assets', 'env must declare the ASSETS assets binding');
+expect(worker.env?.INTERVALS_CLIENT_ID?.type === 'secret', 'env must declare INTERVALS_CLIENT_ID as a secret');
+
 // The bundle is the OAuth route worker, bundled from cloudflare.config.ts's entrypoint.
 const bundle = readFileSync(`${WORKER}/bundle/index.js`, 'utf8');
 expect(bundle.includes('/api/intervals-oauth/exchange'), 'bundle lacks the OAuth exchange route');
