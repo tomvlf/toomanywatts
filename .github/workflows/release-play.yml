@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# Signed Play Store AAB release. Manual dispatch is the release gate; the
+# play-release environment requires owner approval before its secrets are available.
+# One-time setup and the release procedure are in docs/android-release.md.
+name: Play Store AAB release
+
+on:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: Expected versionName in android/app/build.gradle (for example 1.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-store-aab-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: play-release
+    steps:
+      - name: Check out the selected release ref
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Check the Android version
+        env:
+          EXPECTED_VERSION_NAME: ${{ inputs.versionName }}
+        run: |
+          set -euo pipefail
+          version_name="$(sed -n 's/^[[:space:]]*versionName "\([^"]*\)"[[:space:]]*$/\1/p' android/app/build.gradle)"
+          if [ -z "$version_name" ]; then
+            echo "::error::Could not read versionName from android/app/build.gradle."
+            exit 1
+          fi
+          if [ "$version_name" != "$EXPECTED_VERSION_NAME" ]; then
+            echo "::error::versionName is $version_name, but the dispatch input is $EXPECTED_VERSION_NAME. Select the ref containing the intended version bump and enter the same versionName."
+            exit 1
+          fi
+          printf 'Building Android versionName %s from %s\n' "$version_name" "$GITHUB_REF"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Gradle 9.8.2
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/tmw-gradle.zip https://services.gradle.org/distributions/gradle-9.8.2-bin.zip
+          echo '21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607  /tmp/tmw-gradle.zip' | sha256sum -c -
+          rm -rf /tmp/tmw-gradle
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/tmw-gradle.zip').extractall('/tmp/tmw-gradle')"
+          chmod +x /tmp/tmw-gradle/gradle-9.8.2/bin/gradle
+          echo "/tmp/tmw-gradle/gradle-9.8.2/bin" >> "$GITHUB_PATH"
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+      - run: node scripts/android-icons.mjs
+      - name: Prepare Play signing and upload credentials
+        env:
+          TMW_PLAY_KEYSTORE_BASE64: ${{ secrets.TMW_PLAY_KEYSTORE_BASE64 }}
+          TMW_PLAY_KEYSTORE_PASSWORD: ${{ secrets.TMW_PLAY_KEYSTORE_PASSWORD }}
+          TMW_PLAY_KEY_ALIAS: ${{ secrets.TMW_PLAY_KEY_ALIAS }}
+          TMW_PLAY_KEY_PASSWORD: ${{ secrets.TMW_PLAY_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TMW_PLAY_KEYSTORE_BASE64" ] || [ -z "$TMW_PLAY_KEYSTORE_PASSWORD" ] || [ -z "$TMW_PLAY_KEY_ALIAS" ] || [ -z "$TMW_PLAY_KEY_PASSWORD" ] || [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Missing Play release secrets in the play-release environment. See docs/android-release.md."
+            exit 1
+          fi
+          printf '%s' "$TMW_PLAY_KEYSTORE_BASE64" | base64 --decode > /tmp/tmw-play-upload.jks
+          chmod 600 /tmp/tmw-play-upload.jks
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > /tmp/tmw-play-service-account.json
+          chmod 600 /tmp/tmw-play-service-account.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          credentials = json.loads(Path('/tmp/tmw-play-service-account.json').read_text())
+          required = ('client_email', 'private_key', 'token_uri')
+          missing = [key for key in required if not credentials.get(key)]
+          if missing:
+              raise SystemExit('Play service-account JSON is missing: ' + ', '.join(missing))
+          PY
+      - name: Build signed release AAB
+        env:
+          TMW_KEYSTORE_FILE: /tmp/tmw-play-upload.jks
+          TMW_KEYSTORE_PASSWORD: ${{ secrets.TMW_PLAY_KEYSTORE_PASSWORD }}
+          TMW_KEY_ALIAS: ${{ secrets.TMW_PLAY_KEY_ALIAS }}
+          TMW_KEY_PASSWORD: ${{ secrets.TMW_PLAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gradle -p android bundleRelease --console=plain --no-daemon
+      - name: Verify the AAB signature
+        run: |
+          set -euo pipefail
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$aab"
+          jarsigner -verify "$aab" > /tmp/tmw-play-aab-verify.log 2>&1
+          grep -q 'jar verified' /tmp/tmw-play-aab-verify.log
+          echo "Signed AAB verified: $aab"
+      - name: Save the AAB as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tmw-play-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the AAB to Play Internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJson: /tmp/tmw-play-service-account.json
+          packageName: app.toomanywatts.tmw
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          releaseName: ${{ inputs.versionName }}
+          tracks: internal
+          status: completed
+      - name: Remove release credentials from the runner
+        if: always()
+        run: |
+          rm -f /tmp/tmw-play-upload.jks /tmp/tmw-play-service-account.json

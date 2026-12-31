@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # The native Android shell: build the same static app Capacitor wraps and assemble a
-# debug APK. Release signing and store uploads stay out of CI until phase 4.
+# debug APK. Signed Play Store AAB releases use release-play.yml separately.
 # Mirroring ci.yml conventions: Node 22, npm ci, checkout without persisted credentials.
 # Binaries are generated, not committed (see .gitignore): the launcher icons come from
 # scripts/android-icons.mjs, and Gradle itself is installed here because the wrapper
