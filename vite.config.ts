@@ -30,6 +30,10 @@ export default defineConfig(({ command, isPreview }) =>
 		: {
 				define: { __TMW_BUILD__: JSON.stringify(buildId) },
 				resolve: { alias: { $lib: resolve('src/lib') } },
+				build: {
+					// A small font would end up inside the stylesheet, where the security policy blocks it.
+					assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? false : undefined)
+				},
 				// Workers bundle their own packages; record them for licenses.txt like the client's.
 				worker: { plugins: () => [bundledPackages()] },
 				plugins: [

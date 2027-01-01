@@ -1,16 +1,16 @@
 
 				{
-					__sveltekit_16yibwe = {
+					__sveltekit_8m3n76 = {
 						base: new URL(".", location).pathname.slice(0, -1),
-						version: "1798812584385"
+						version: "1798813091046"
 					};
 
 					const element = document.currentScript.parentElement;
 
 					const ready = (async () => {
 						const kit = await import("./_app/immutable/entry/start.M4LL6zzZ.js");
-						kit.init(__sveltekit_16yibwe);
-						const app = await import("./_app/immutable/entry/app.C32NXr4q.js");
+						kit.init(__sveltekit_8m3n76);
+						const app = await import("./_app/immutable/entry/app.CMwuAU4Y.js");
 						return { app, start: (...args) => kit.start(app, ...args) };
 					})();
 
