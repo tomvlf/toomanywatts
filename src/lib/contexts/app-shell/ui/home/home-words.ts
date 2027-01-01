@@ -9,6 +9,7 @@
 import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import { formatDate, formatKm, hours } from '$lib/shared-kernel/format';
 import { getSport, sportId, sportName, type SportId } from '$lib/shared-kernel/sports';
+import { formatPace } from '$lib/shared-kernel/units';
 import type { ActivityListItemDto } from '$lib/contexts/analysis/application/queries/activity-calendar';
 import { todaysSport, type CoachDay } from '$lib/contexts/coaching/application/queries/coach-day';
 import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
@@ -80,7 +81,7 @@ export function homeToday({
 				warning: note?.tone === 'warn' ? note.text : null,
 				main: {
 					kind: 'start',
-					label: m.action_start,
+					label: sport === 'swim' ? m.action_pool : m.action_start,
 					planId: day.road.planId,
 					plannedSessionId: session.id
 				},
@@ -136,6 +137,20 @@ export function whenWord(day: string, today: string): string {
 	if (ago === 0) return m.day_today;
 	if (ago === 1) return m.day_yesterday;
 	return formatDate(day, ago > 1 && ago <= 6 ? 'weekday' : 'day');
+}
+
+/** The target of the first hard part, in the unit of the sport of the day. */
+export function targetOf(
+	kind: string | undefined,
+	share: number | undefined,
+	ftp: number | null,
+	css: number | null
+): string {
+	if (!share || share <= 0) return '';
+	if (kind?.startsWith('swim'))
+		return css ? formatPace(css / share, 100).replace(' min/', ' /') : '';
+	if (kind === 'run') return '';
+	return ftp ? `${Math.round((ftp * share) / 5) * 5} W` : '';
 }
 
 /** An activity in one number: its distance, else its time, else `--`. */

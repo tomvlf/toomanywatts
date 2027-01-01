@@ -53,7 +53,7 @@ describe('paint', () => {
 			still(...blocks),
 			'week',
 			{ width: 100, height: 200, floor: 250 },
-			{ ride: 'r', run: 'u', other: 'o' }
+			{ ride: 'r', run: 'u', swim: 's', other: 'o' }
 		);
 		return pen;
 	};
@@ -69,6 +69,11 @@ describe('paint', () => {
 		expect(pen.fill).not.toHaveBeenCalled();
 	});
 	it('gives every unknown sport the shared color', () => {
-		expect(['ride', 'run', 'rowing'].map(sportColor)).toEqual(['ride', 'run', 'other']);
+		expect(['ride', 'run', 'swim', 'rowing'].map(sportColor)).toEqual([
+			'ride',
+			'run',
+			'swim',
+			'other'
+		]);
 	});
 });

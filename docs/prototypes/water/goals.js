@@ -225,6 +225,7 @@ globalThis.WATERGOALS = (() => {
 			light,
 			trunk
 		);
+	/** Draw a row of firs in one light color for a distant water shore. */
 	const FIR = (light) => (list) =>
 		pines(
 			list.map(([x, y, h]) => [x, y * 0.3, h]),
@@ -287,7 +288,7 @@ globalThis.WATERGOALS = (() => {
 		name: '1,500 m',
 		place: 'In the pool',
 		ink: '#07353d',
-		ground: ['#86e3e6', '#3cc0cd', '#1b94aa'],
+		ground: ['#86e3e6', '#3cc0cd', '#16798c'],
 		wood: ['#4fb39a', '#2f8f74', '#1d6f5a'],
 		rim: '#ffffff',
 		dark: '#0d5a6c',

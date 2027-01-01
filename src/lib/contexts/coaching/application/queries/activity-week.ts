@@ -26,7 +26,11 @@ export const ReadActivityWeek =
 		planCalendar: (from: string, to: string) => Promise<Result<PlanCalendarDto>>,
 		dayOf: (time: number) => string
 	) =>
-	async (activityId: ID, recordedAt: number): Promise<Result<ActivityWeek>> => {
+	async (
+		activityId: ID,
+		recordedAt: number,
+		plannedSessionId?: ID | null
+	): Promise<Result<ActivityWeek>> => {
 		const day = dayOf(recordedAt);
 		const read = await planCalendar(day, day);
 		if (!read.ok) return read;
@@ -34,7 +38,10 @@ export const ReadActivityWeek =
 		// The activity's own day first; a session moved to another day still counts in its week.
 		const session = week.days
 			.flatMap(({ sessions }) => sessions)
-			.find(({ recordingId }) => recordingId === activityId);
+			.find(
+				({ id, recordingId }) =>
+					recordingId === activityId || (plannedSessionId != null && id === plannedSessionId)
+			);
 		return ok({
 			day,
 			weekStart: week.start,

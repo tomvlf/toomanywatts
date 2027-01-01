@@ -192,6 +192,21 @@
 	--poster-trail-ground-2: #2a5636;
 	--poster-trail-ground-3: #1b3d2a;
 	--poster-trail-road: #f3e3b2;
+	--poster-swim1500-sky: #8fdfe0;
+	--poster-swim1500-ink: #07353d;
+	--poster-swim1500-ground-1: #86e3e6;
+	--poster-swim1500-ground-2: #3cc0cd;
+	--poster-swim1500-ground-3: #16798c;
+	--poster-open3-sky: #9fd2f5;
+	--poster-open3-ink: #12344f;
+	--poster-open3-ground-1: #86cbdf;
+	--poster-open3-ground-2: #3f9fc0;
+	--poster-open3-ground-3: #1d6c91;
+	--poster-open5-sky: #ff9f6b;
+	--poster-open5-ink: #5a1f2c;
+	--poster-open5-ground-1: #e6a07c;
+	--poster-open5-ground-2: #7d6c94;
+	--poster-open5-ground-3: #23507f;
 	--poster-fitness-sky: #ff6f4e;
 	--poster-fitness-ink: #2d0b05;
 	--poster-fitness-track-1: #f4603f;
@@ -297,10 +312,11 @@
 	/*
 	 * Activities page "Blocks and rail" (proposals/activities-blocks-and-rail): sport colors
 	 * for blocks, icon tiles and sport buttons. Each is >= 3:1 on --color-surface in every
-	 * scheme; --color-activities-ink is >= 4.5:1 on each of the three.
+	 * scheme; --color-activities-ink is >= 4.5:1 on each of the four.
 	 */
 	--color-activities-ride: #c97600;
 	--color-activities-run: #ec3f76;
+	--color-activities-swim: #4b8fea;
 	--color-activities-other: #0a90a4;
 	--color-activities-ink: #14181c;
 	/*

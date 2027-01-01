@@ -9,7 +9,7 @@ The chat page.
 	/** A question to start with, about something of the athlete or about nothing in particular. */
 	export type Starter = Readonly<{
 		/** The drawing beside it. */
-		icon: 'calendar' | 'flag' | 'food' | 'legs' | 'ride' | 'up';
+		icon: 'calendar' | 'flag' | 'food' | 'legs' | 'ride' | 'swim' | 'up';
 		/** The question. */
 		text: string;
 		/** What it is about; missing when it is about nothing in particular. */

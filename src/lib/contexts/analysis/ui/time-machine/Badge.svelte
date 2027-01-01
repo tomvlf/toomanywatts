@@ -3,7 +3,7 @@
 	// The round rider badge of the Time machine: today white with dark ink, the other day ink with
 	// white. An SVG group, so it stands on any picture; colors are the fixed --time-* tokens.
 	import type { SportId } from '$lib/shared-kernel/sports';
-	import SportIcon from '../athlete/SportIcon.svelte';
+	import SportIcon from '$lib/ui/SportIcon.svelte';
 
 	let {
 		who,
@@ -29,7 +29,7 @@
 	<circle class="ring" r={r + 2.5} />
 	<circle class="face" {r} />
 	<g transform="translate({-r * 0.7} {-r * 0.7})">
-		<SportIcon {sport} label="" size={r * 1.4} />
+		<SportIcon {sport} label="" size={r * 1.4} decorative />
 	</g>
 </g>
 

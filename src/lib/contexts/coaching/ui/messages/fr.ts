@@ -5,13 +5,16 @@
  */
 
 import { pluralForms } from '$lib/shared-kernel/locale';
+import { sportNoun } from '$lib/shared-kernel/sports';
 import type { Messages } from './en';
 
 const p = pluralForms('fr');
 
 /** The noun a sport goes by inside a sentence; all of them are feminine here. */
 const nounOf = (sport: string): string =>
-	sport === 'ride' ? 'sortie' : sport === 'run' ? 'course à pied' : 'séance';
+	sport === 'ride' || sport === 'run' || sport === 'swim'
+		? sportNoun(sport, sport, 1, 'fr')
+		: 'séance';
 /** The word a session's kind goes by, agreeing with those feminine nouns. */
 const kindOf = (kind: string): string =>
 	kind === 'long' ? 'longue' : kind === 'hard' ? 'difficile' : 'facile';
@@ -47,6 +50,7 @@ export const fr: Messages = {
 	workout_low: 'séance',
 	back: 'Retour',
 	start: 'Démarrer',
+	at_pool: 'À la piscine',
 	add: 'Ajouter',
 	done: 'Terminé',
 	next: 'Suivant',
@@ -114,6 +118,12 @@ export const fr: Messages = {
 	poster_trail_size: '5 jours',
 	poster_fitness_name: 'Se mettre en forme',
 	poster_fitness_size: 'Sans événement',
+	goal_swim_1500_name: 'Nage de 1 500 m',
+	goal_swim_1500_size: '1 500 m',
+	goal_open_water_3_name: 'Nage en eau libre de 3 km',
+	goal_open_water_3_size: '3 km',
+	goal_open_water_5_name: 'Nage en eau libre de 5 km',
+	goal_open_water_5_size: '5 km',
 
 	day_aria: (date, isToday, said) => `${date}${isToday ? ", aujourd'hui" : ''} : ${said}`,
 	said_goal_day: "jour d'objectif",
@@ -430,5 +440,7 @@ export const fr: Messages = {
 	rule_words: (rule) => RULE_WORDS[rule] ?? "Plus que votre coach ne l'avait prévu",
 
 	sport_noun: (sport, label) =>
-		sport === 'ride' ? 'sorties' : sport === 'run' ? 'courses à pied' : label
+		sport === 'ride' || sport === 'run' || sport === 'swim'
+			? sportNoun(sport, label, 2, 'fr')
+			: label
 };

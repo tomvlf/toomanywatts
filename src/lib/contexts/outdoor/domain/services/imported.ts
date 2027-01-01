@@ -5,6 +5,8 @@
  */
 
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
+import { swimDetails, type SwimDetails, type SwimLength } from '$lib/shared-kernel/swim';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { bestMeanPower, everySecond } from '$lib/shared-kernel/load-math';
 import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
 import { segmentSpeeds } from './track-speed';
@@ -34,6 +36,10 @@ export interface FitImportInput {
 	startedAt: number | null;
 	/** The readings, oldest first. */
 	samples: readonly FitImportSample[];
+	poolLength?: number | null;
+	lengths?: readonly SwimLength[];
+	distanceM?: number | null;
+	durationSeconds?: number | null;
 }
 /** One decoded GPX track point. */
 export interface GpxImportPoint {
@@ -68,12 +74,14 @@ function importedFromSamples(
 	filename: string,
 	sport: SportId,
 	startedAt: number,
-	samples: FitImportInput['samples']
+	samples: FitImportInput['samples'],
+	swim?: SwimDetails,
+	endedAtOverride?: number
 ): ImportEntry {
 	const imported: ImportedSample[] = [];
 	const segments: TrackSegment[] = [];
 	let points: TrackPoint[] = [];
-	let endedAt = startedAt;
+	let endedAt = endedAtOverride ?? startedAt;
 	for (const sample of samples) {
 		endedAt = Math.max(endedAt, sample.at);
 		imported.push({
@@ -110,9 +118,60 @@ function importedFromSamples(
 			endedAt,
 			samples: imported,
 			segments,
-			twentyMinuteWatts: twentyMinutes(imported)
+			twentyMinuteWatts: twentyMinutes(imported),
+			...(swim && { swim })
 		}
 	};
+}
+
+/** Build one-second speed samples when a swim FIT file contains lengths but no record samples. */
+function synthesizedSwim(
+	activity: FitImportInput,
+	details: SwimDetails
+): Result<{ startedAt: number; endedAt: number; samples: FitImportSample[] }> {
+	const firstLength = details.lengths.find((length) => length.startedAt !== null);
+	const startedAt = activity.startedAt ?? firstLength?.startedAt ?? null;
+	if (startedAt === null) return err('The swim has no start time.');
+	const samples: FitImportSample[] = [];
+	let cursor = startedAt;
+	let endedAt = startedAt;
+	/** Append one synthesized sample, refusing unbounded input before memory runs out. */
+	const append = (at: number, speed: number | null) => {
+		if (samples.length >= 5_000_000) throw new RangeError('The swim has too many seconds.');
+		samples.push({ at, power: null, hr: null, cadence: null, speed, lat: null, lng: null, alt: null });
+	};
+	try {
+		if (details.lengths.length) {
+			for (const length of details.lengths) {
+				const start = length.startedAt ?? cursor;
+				const seconds = length.seconds ??
+					(length.endedAt !== null ? (length.endedAt - start) / 1000 : null);
+				if (start < cursor || seconds === null || seconds <= 0)
+					return err('The swim lengths have invalid or unordered times.');
+				const end = length.endedAt ?? start + seconds * 1000;
+				const duration = (end - start) / 1000;
+				const metres = length.rest ? 0 : length.metres;
+				if (duration <= 0 || metres === null || metres < 0)
+					return err('The swim lengths have invalid distance or duration.');
+				const speed = length.rest ? null : metres / duration;
+				for (let at = start; at < end; at += 1000) append(at, speed);
+				cursor = end;
+				endedAt = Math.max(endedAt, end);
+			}
+		} else if (details.distanceM !== null && details.durationSeconds !== null) {
+			if (details.distanceM < 0 || details.durationSeconds <= 0)
+				return err('The swim has invalid distance or duration.');
+			const end = startedAt + details.durationSeconds * 1000;
+			const speed = details.distanceM / details.durationSeconds;
+			for (let at = startedAt; at < end; at += 1000) append(at, speed);
+			endedAt = end;
+		}
+	} catch (error) {
+		return err(error instanceof Error ? error.message : String(error));
+	}
+	return samples.length
+		? ok({ startedAt, endedAt, samples })
+		: err('The swim has no measurable lengths or duration.');
 }
 
 /**
@@ -124,13 +183,28 @@ export function importedFromFit(
 	sport: SportId,
 	activity: FitImportInput
 ): ImportEntry {
+	const details = swimDetails(activity);
+	if (sport === 'swim' && details && !activity.samples.length) {
+		const synthesized = synthesizedSwim(activity, details);
+		if (!synthesized.ok)
+			return { ok: false, kind: 'failed', filename, reason: synthesized.error };
+		return importedFromSamples(
+			filename,
+			sport,
+			synthesized.value.startedAt,
+			synthesized.value.samples,
+			details,
+			synthesized.value.endedAt
+		);
+	}
 	if (!activity.samples.length)
 		return { ok: false, kind: 'failed', filename, reason: 'The FIT file has no samples.' };
 	return importedFromSamples(
 		filename,
 		sport,
 		activity.startedAt ?? activity.samples[0].at,
-		activity.samples
+		activity.samples,
+		details
 	);
 }
 

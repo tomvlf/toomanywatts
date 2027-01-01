@@ -26,7 +26,15 @@ export type WorkoutStep =
 	/** A step with its own target. Cadence is turns of the pedals, or steps, per minute. */
 	| Readonly<{ minutes: number; target: StepTarget; percent?: never; cadence?: number }>
 	/** A step as a percentage of what the athlete can hold for about an hour. */
-	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>;
+	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>
+	| Readonly<{
+			metres: number;
+			percent: number;
+			restSeconds?: number;
+			minutes?: never;
+			target?: never;
+			cadence?: never;
+		}>;
 
 /** Authored surface specificity of a workout template. Never inferred from names, tags or steps. */
 export type WorkoutSurface = 'road' | 'gravel' | 'mtb';
@@ -118,7 +126,7 @@ export type SwfWorkout = Readonly<{
 	/** What it is about. */
 	description?: string;
 	/** The sport. */
-	sport: 'cycling' | 'running';
+	sport: 'cycling' | 'running' | 'swimming';
 	/** The parts, in order. */
 	content: readonly SwfItem[];
 }>;
@@ -146,6 +154,13 @@ export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
  * The naming fields (name, shape, effortSeconds, efforts, outline, copyOf) are always
  * present but null when the index predates them or the value is malformed (5.2).
  */
+export type DistanceCalibration = Readonly<{
+	timeNumerator: number;
+	loadNumerator: number;
+	restSeconds: number;
+}>;
+
+/** One calibrated workout row in the generated library catalog. */
 export type CatalogEntry = Readonly<{
 	/** The unique name of the workout. */
 	id: ID;
@@ -167,8 +182,12 @@ export type CatalogEntry = Readonly<{
 	copyOf: string | null;
 	/** The group it belongs to. */
 	category: LibraryCategory;
-	/** How long it takes, in minutes. */
-	durationMin: number;
+	/** Timed work in minutes; null when the workout has only distance efforts. */
+	durationMin: number | null;
+	/** Distance sums that resolve duration and load with the athlete's CSS. */
+	distance?: DistanceCalibration | null;
+	/** An authored Coach time slot, never an estimated workout duration. */
+	planningMinutes?: number;
 	/** The training load for an athlete who follows it; null when unknown. */
 	tssAtFtp: number | null;
 	/** The average intensity, where 1 is what can be held for an hour; null when unknown. */

@@ -7,7 +7,7 @@ const facts = { today: '2026-12-25', weekday: 'Friday', canSuggest: true } as co
 it('names today, its weekday and every sport with its own unit', () => {
 	const prompt = advisorPrompt(facts);
 	expect(prompt).toContain('Today is Friday 2026-12-25.');
-	expect(prompt).toContain('ride (W), run (min/km)');
+	expect(prompt).toContain('ride (W), run (min/km), swim (min/100 m)');
 	expect(prompt).toContain('keep them separate');
 });
 

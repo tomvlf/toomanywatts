@@ -50,6 +50,10 @@ import {
 	type AnalysisQueue
 } from '../contexts/analysis/application/use-cases/jobs/RunAnalysisQueue';
 import { DeleteActivity } from '../contexts/analysis/application/use-cases/DeleteActivity';
+import {
+	AddTypedSwim,
+	type TypedSwimInput
+} from '../contexts/analysis/application/use-cases/AddTypedSwim';
 import { DeclareRecordingCoverage } from '../contexts/analysis/application/use-cases/monitoring/DeclareRecordingCoverage';
 import { RateSessionEffort } from '../contexts/analysis/application/use-cases/monitoring/RateSessionEffort';
 import {
@@ -106,7 +110,13 @@ export function composeAnalysis(
 	recheck: (evidenceId: ID, explanation: string) => Promise<void>
 ) {
 	const { terrain } = bindings;
-	const { wellness, coverage, effort, thresholds, morning } = bindings.athleteInputs;
+	const { wellness, coverage, effort, typedSwims, thresholds, morning } = bindings.athleteInputs;
+	const addTypedSwim = AddTypedSwim({
+		writer: typedSwims,
+		thresholds,
+		newId: () => crypto.randomUUID(),
+		bus
+	});
 	const recordWellness = RecordWellnessCheckIn(wellness, clock, bus);
 	const recordMorning = RecordMorningReadings(morning, clock, bus);
 	const declareCoverage = DeclareRecordingCoverage(coverage, clock, bus);
@@ -345,6 +355,16 @@ export function composeAnalysis(
 		activity: readActivity(bindings.recordingRepository),
 		/** One activity with its power bands, calculation notes and neighbours, from summaries only. */
 		activityDetail: readActivityDetail(bindings.recordingRepository, thresholds),
+		addTypedSwim: async (input: TypedSwimInput) => {
+			const saved = await analysisQueue.afterCurrent(() => addTypedSwim(input));
+			if (saved.ok && saved.value.planId && saved.value.plannedSessionId)
+				bus.emit('SessionSaved', {
+					id: saved.value.id,
+					planId: saved.value.planId,
+					plannedSessionId: saved.value.plannedSessionId
+				});
+			return saved;
+		},
 		deleteActivity: async (id: ID) => {
 			const deleted = await analysisQueue.afterCurrent(() => deleteActivity(id));
 			if (deleted.ok) heatmapRefresh.request();

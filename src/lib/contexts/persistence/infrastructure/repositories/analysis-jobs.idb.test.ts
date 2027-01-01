@@ -35,6 +35,7 @@ const analysis = {
 it('lists the keys of stored recordings and tracks and applies job changes together', async () => {
 	await withTrainingDB(async (db) => {
 		await db.put('analysis.recordings', { id: 'ride', sport: 'ride', samples: [] });
+		await db.put('analysis.recordings', { id: 'typed', sport: 'swim', typed: true, tss: 20 });
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
 	});
 	const jobs = analysisJobRepository();
@@ -99,6 +100,15 @@ it('stores the analysis on the recording with its finished job, keeping other fi
 it('deletes the job of a recording that no longer exists', async () => {
 	await analysisJobRepository().apply({ upsert: [job], remove: [] });
 	expect(await recordingAnalysisWriter().save('ride', analysis, job)).toEqual(ok(false));
+	expect(await analysisJobRepository().list()).toEqual(ok([]));
+});
+
+it('never lets background analysis overwrite a typed swim', async () => {
+	const typed = { id: 'ride', sport: 'swim', typed: true as const, tss: 20, sessionRpe: 7 };
+	await withTrainingDB((db) => db.put('analysis.recordings', typed));
+	await analysisJobRepository().apply({ upsert: [job], remove: [] });
+	expect(await recordingAnalysisWriter().save('ride', analysis, job)).toEqual(ok(false));
+	expect(await withTrainingDB((db) => db.get('analysis.recordings', 'ride'))).toEqual(typed);
 	expect(await analysisJobRepository().list()).toEqual(ok([]));
 });
 

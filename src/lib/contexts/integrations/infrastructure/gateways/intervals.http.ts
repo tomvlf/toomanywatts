@@ -382,6 +382,7 @@ export function intervalsGateway(
 				name: event.name,
 				...(event.type !== null && { type: event.type }),
 				...(event.movingSeconds !== null && { moving_time: event.movingSeconds }),
+				...(event.distanceM != null && { distance: event.distanceM }),
 				...(event.load !== null && { icu_training_load: event.load }),
 				description: event.description,
 				...(event.filename !== undefined && {

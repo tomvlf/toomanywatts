@@ -7,6 +7,10 @@ it('names a kind for its sport, and falls back to the sport label', () => {
 	expect(kindLabel('ride', 'mtb', 'Ride')).toBe('Mountain bike ride');
 	expect(kindLabel('run', 'indoor', 'Run')).toBe('Indoor run');
 	expect(kindLabel('ride', null, 'Ride')).toBe('Ride');
+	expect(kindLabel('swim', 'pool', 'Swim')).toBe('Pool swim');
+	expect(kindLabel('swim', 'open-water', 'Swim')).toBe('Open-water swim');
+	expect(kindLabel('swim', 'on-water', 'Swim')).toBe('Swim');
+	expect(kindLabel('ride', 'pool', 'Ride')).toBe('Ride');
 	expect(kindLabel('rowing', 'indoor', 'rowing')).toBe('rowing');
 });
 

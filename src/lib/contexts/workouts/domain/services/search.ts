@@ -46,20 +46,21 @@ const total = (h: string, m?: string) =>
 const near = (minutes: number) => ({
 	label: hours(minutes),
 	near: minutes,
-	test: (item: PickableItem) => Math.abs(item.minutes - minutes) <= Math.max(5, minutes * 0.08)
+	test: (item: PickableItem) =>
+		item.minutes !== null && Math.abs(item.minutes - minutes) <= Math.max(5, minutes * 0.08)
 });
 
 /** A wish for at most this length. */
 const under = (minutes: number) => ({
 	label: `Under ${hours(minutes)}`,
-	test: (item: PickableItem) => item.minutes <= minutes
+	test: (item: PickableItem) => item.minutes !== null && item.minutes <= minutes
 });
 
 /** A wish for at least this length. */
 const over = (minutes: number) => ({
 	label: `Over ${hours(minutes)}`,
 	near: minutes,
-	test: (item: PickableItem) => item.minutes >= minutes
+	test: (item: PickableItem) => item.minutes !== null && item.minutes >= minutes
 });
 
 /** A wish for certain kinds of effort. */

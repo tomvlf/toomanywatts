@@ -28,6 +28,7 @@ export const uploadCandidates = (deps: {
 				.filter(
 					(row) =>
 						!row.simulated &&
+						!row.typed &&
 						typeof row.recordedAt === 'number' &&
 						row.recordedAt >= since &&
 						deps.sports.includes(row.sport ?? 'ride')

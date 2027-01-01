@@ -68,6 +68,7 @@ globalThis.WATERLIB = (() => {
 	};
 	/** The line of light on the water, and the dark ground with its weeds where the bars stand. */
 	const edge = (y, { w, s }, color = '#fff') => line(L.along(y, -10, w + 10, 3), color, 1.7 * s);
+	/** Draw the underwater floor and optional weeds beneath a library scene. */
 	const bottom = (f, seed, weed = f.floor, grows = true) => {
 		const { w, h, s, foot, small } = f;
 		const roll = dice(seed);
@@ -791,6 +792,7 @@ globalThis.WATERLIB = (() => {
 	const redCoast = (f, sea, boats) => {
 		const { w, s, foot, small } = f;
 		const shirts = ['#ffd34d', '#ffffff', '#1d8388', '#6a56c8', '#ff8a5c', '#3f8fd6', '#5a0f12'];
+		/** Follow the slightly uneven quay edge across the rowing scene. */
 		const quay = (x) => sea - (13 + 2 * Math.sin(x / (40 * s))) * s;
 		const wide = f.h > 600;
 		return (
@@ -932,6 +934,7 @@ globalThis.WATERLIB = (() => {
 		swim: { easy: 'easy', medium: 'steady', hard: 'steady', 'all-out': 'fast' },
 		row: { easy: 'finish', medium: 'easy', hard: 'drive', 'all-out': 'catch' }
 	};
+	/** Choose and draw the water library scene for a sport and intensity. */
 	const scene = (sport, kind, f) =>
 		ART[sport][kind]({ ...f, floor: FLOOR[sport][kind] }, surface(kind, f));
 	/** You for one effort, in centimetres, with your own splashes; place it with `stand`. */

@@ -279,3 +279,63 @@ it('reads a heart rate of 0 as a strap that lost contact, not as a measurement',
 	for (const entry of [fit, gpx])
 		expect(entry.ok && entry.activity.samples.map(({ hr }) => hr)).toEqual([null, 140]);
 });
+
+describe('swim import', () => {
+	const length = (at: number, seconds: number, metres: number, rest = false) => ({
+		startedAt: start + at * 1000,
+		endedAt: start + (at + seconds) * 1000,
+		seconds,
+		metres: rest ? 0 : metres,
+		strokes: null,
+		rest
+	});
+
+	it('synthesizes average speed per pool length and keeps rest unmeasured', () => {
+		const lengths = [length(0, 50, 100), length(50, 50, 100), length(100, 30, 0, true), length(130, 100, 100)];
+		const entry = importedFromFit('pool.fit', 'swim', {
+			startedAt: start,
+			samples: [],
+			poolLength: 100,
+			lengths,
+			distanceM: 300,
+			durationSeconds: 230
+		});
+		expect(entry.ok).toBe(true);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity.startedAt).toBe(start);
+		expect(entry.activity.endedAt).toBe(start + 230_000);
+		expect(entry.activity.samples).toHaveLength(230);
+		expect(entry.activity.samples[0].speedMps).toBe(2);
+		expect(entry.activity.samples[100].speedMps).toBeNull();
+		expect(entry.activity.samples[130].speedMps).toBe(1);
+		expect(entry.activity.samples.filter((sample) => sample.speedMps === null)).toHaveLength(30);
+		expect(entry.activity.swim).toMatchObject({ poolLength: 100, distanceM: 300, lengths });
+		expect(entry.activity.segments).toEqual([]);
+	});
+
+	it('uses session distance and duration when lengths are absent', () => {
+		const entry = importedFromFit('session.fit', 'swim', {
+			startedAt: start,
+			samples: [],
+			poolLength: 25,
+			distanceM: 1000,
+			durationSeconds: 600
+		});
+		expect(entry.ok).toBe(true);
+		if (!entry.ok) throw new Error(entry.reason);
+		expect(entry.activity.samples).toHaveLength(600);
+		expect(entry.activity.samples[0].speedMps).toBeCloseTo(1000 / 600);
+		expect(entry.activity.endedAt).toBe(start + 600_000);
+		expect(entry.activity.swim?.lengths).toEqual([]);
+	});
+
+	it('refuses a swim without measurable time or distance', () => {
+		expect(
+			importedFromFit('empty.fit', 'swim', {
+				startedAt: start,
+				samples: [],
+				poolLength: 25
+			})
+		).toMatchObject({ ok: false, kind: 'failed' });
+	});
+});

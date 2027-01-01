@@ -23,6 +23,7 @@ import type {
 	WorkoutShape
 } from '../domain/model';
 import { validateStep } from '../domain/services/targets';
+import { isDistanceStep, workoutMetrics } from '../domain/services/distance';
 export type {
 	Workout,
 	WorkoutStep,
@@ -59,7 +60,7 @@ export type LibraryPreset = Readonly<{ sport: SportId; feel: Feel; minutes: numb
 /** A workout with what the list shows: minutes, sport and targets. */
 export type WorkoutDto = Workout & {
 	/** How long it takes, in minutes. */
-	readonly minutes: number;
+	readonly minutes: number | null;
 	/** The sport's name on screen. */
 	readonly sportLabel: string;
 	/** The target of each step, in words. */
@@ -80,8 +81,10 @@ export type WorkoutCatalogItemDto = Readonly<{
 	sport: Workout['sport'];
 	/** The name on screen. */
 	title: string;
-	/** How long it takes, in minutes. */
-	minutes: number;
+	/** How long it takes, in minutes; null when CSS is needed and unknown. */
+	minutes: number | null;
+	/** An authored Coach time slot, never an estimated workout duration. */
+	planningMinutes?: number;
 	/** Whether the coach treats it as easy or hard; null when unknown. */
 	trainingIntensity: 'easy' | 'hard' | null;
 	/** The training load it should give; null when unknown. */
@@ -121,13 +124,19 @@ export type WorkoutCatalogDto = Readonly<{
  * authored — a percentage of threshold, a power in watts, a pace range in seconds per kilometre,
  * or a heart-rate range in beats per minute. Nothing is converted or inferred.
  */
-export type ExportStep = Readonly<{ minutes: number; cadence?: number }> &
-	(
-		| Readonly<{ kind: 'percent'; percent: number }>
-		| Readonly<{ kind: 'power'; watts: number }>
-		| Readonly<{ kind: 'pace'; min: number; max: number }>
-		| Readonly<{ kind: 'hr'; min: number; max: number }>
-	);
+export type ExportStep =
+	| Readonly<{ minutes: number; cadence?: number; kind: 'percent'; percent: number }>
+	| Readonly<{ minutes: number; cadence?: number; kind: 'power'; watts: number }>
+	| Readonly<{ minutes: number; cadence?: number; kind: 'pace'; min: number; max: number }>
+	| Readonly<{ minutes: number; cadence?: number; kind: 'hr'; min: number; max: number }>
+	| Readonly<{
+			metres: number;
+			restSeconds?: number;
+			minutes?: never;
+			cadence?: never;
+			kind: 'percent';
+			percent: number;
+		}>;
 
 /**
  * A workout with its steps, for export to another context (the Intervals.icu plan sync).
@@ -154,8 +163,8 @@ export type LibraryWorkoutDto = Readonly<{
 	sport: SportId;
 	/** The name on screen. */
 	name: string;
-	/** Whole minutes. */
-	minutes: number;
+	/** Whole minutes; null when the athlete's CSS is unknown. */
+	minutes: number | null;
 	/** Whole load points; null shows as `--`. */
 	load: number | null;
 	/** The kind of effort it trains; null when unknown. */
@@ -192,11 +201,17 @@ export type LibraryDto = Readonly<{
  * Give the library, detail page and save response the same duration and target labels.
  * Keep original sport IDs and intervals intact so displaying legacy records is not a migration.
  */
-export function describeWorkout(workout: Workout, registry: SportRegistry = SPORTS): WorkoutDto {
+export function describeWorkout(
+	workout: Workout,
+	registry: SportRegistry = SPORTS,
+	paceSeconds?: number | null
+): WorkoutDto {
 	const sport = getSport(workout.sport, registry);
 	/** Preserve relative targets without guessing a threshold. Uninterpretable steps stay visible. */
 	function label(step: WorkoutStep) {
 		if (!sport.ok) return '--';
+		if (isDistanceStep(step))
+			return `${step.metres} m at ${step.percent}% CSS${step.restSeconds ? ` + ${step.restSeconds}s rest` : ''}`;
 		if (step.percent !== undefined && !step.target && Number.isFinite(step.percent))
 			// Ramps expand to fractions like 51.5625%; the label rounds to 0.1%, the step stays exact.
 			return `${Math.round(step.percent * 10) / 10}% of threshold ${sport.value.unit === 'watts' ? 'power' : 'speed'}`;
@@ -206,14 +221,14 @@ export function describeWorkout(workout: Workout, registry: SportRegistry = SPOR
 			case 'power':
 				return `${target.watts} W`;
 			case 'pace':
-				return `${formatPace(target.min).split(' ')[0]}–${formatPace(target.max)}`;
+				return `${formatPace(target.min, sport.value.paceMetres ?? 1000).split(' ')[0]}–${formatPace(target.max, sport.value.paceMetres ?? 1000)}`;
 			case 'hr':
 				return `${target.min}–${target.max} bpm`;
 		}
 	}
 	return {
 		...workout,
-		minutes: workout.steps.reduce((sum, step) => sum + step.minutes, 0),
+		minutes: workoutMetrics(workout, paceSeconds).minutes,
 		sportLabel: sport.ok ? sport.value.label : workout.sport,
 		targets: workout.steps.map(label)
 	};

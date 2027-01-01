@@ -7,6 +7,7 @@
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
 import type { SportId } from '$lib/shared-kernel/sports';
+import type { SwimLength } from '$lib/shared-kernel/swim';
 import { FIT_SPORT_CODES } from './fit-sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -38,6 +39,8 @@ export interface ActivityLap {
 	endedAt: number | null;
 }
 
+export type { SwimLength } from '$lib/shared-kernel/swim';
+
 /**
  * One recorded activity in a device-neutral shape instead of raw FIT messages. The Strava
  * import hands it to the outdoor context, which stores it; encodeFit writes it back out.
@@ -53,6 +56,10 @@ export interface ParsedActivity {
 	samples: ActivitySample[];
 	/** The laps the rider or the device marked. */
 	laps: ActivityLap[];
+	poolLength?: number | null;
+	lengths?: SwimLength[];
+	distanceM?: number | null;
+	durationSeconds?: number | null;
 }
 
 /** FIT sub-sports that name a kind of ride or run; every other one stays null. */
@@ -75,7 +82,10 @@ const SUB_SPORT_KINDS: Readonly<Record<string, ActivityKind>> = {
 	virtual_activity: 'indoor',
 	treadmill: 'indoor',
 	indoor_running: 'indoor',
-	trail: 'trail'
+	trail: 'trail',
+	lap_swimming: 'pool',
+	open_water: 'open-water',
+	indoor_rowing: 'indoor'
 };
 
 /** The display kind a FIT session's sub-sport names; null for generic or unknown ones. */
@@ -105,8 +115,25 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 		return err('Multi-session FIT activities must be imported separately.');
 	const session = data.sessions?.[0];
 	const records = data.records ?? [];
-	if (!records.length || records.length > FORMAT_LIMITS.points)
-		return err('FIT needs 1 to 5,000,000 timestamped records.');
+	const poolLength = finite(session?.pool_length);
+	const lengths: SwimLength[] = (data.lengths ?? []).map((length) => {
+		const rest = length.length_type !== 'active';
+		const seconds = finite(length.total_elapsed_time ?? length.total_timer_time);
+		const speed = finite(length.avg_speed);
+		return {
+			startedAt: timestamp(length.start_time),
+			endedAt: timestamp(length.timestamp),
+			seconds,
+			metres: rest
+				? 0
+				: (speed !== null && seconds !== null ? speed * seconds : poolLength),
+			strokes: finite(length.total_strokes),
+			rest
+		};
+	});
+	const sessionDistance = finite(session?.total_distance);
+	if ((!records.length && !lengths.length && sessionDistance === null) || records.length > FORMAT_LIMITS.points || lengths.length > FORMAT_LIMITS.points)
+		return err('FIT needs records or swim lengths, within the 5,000,000 point limit.');
 	const samples: ActivitySample[] = [];
 	for (const record of records) {
 		const at = timestamp(record.timestamp);
@@ -115,7 +142,6 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 			return err('FIT has unordered timestamps.');
 		const lat = finite(record.position_lat);
 		const lng = finite(record.position_long);
-		/** False when the place cannot exist on Earth; then neither number can be trusted. */
 		const onEarth = Math.abs(lat ?? 0) <= 90 && Math.abs(lng ?? 0) <= 180;
 		samples.push({
 			at,
@@ -128,15 +154,26 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 			alt: finite(record.enhanced_altitude ?? record.altitude)
 		});
 	}
+	const lengthDistance = lengths.length && lengths.every((length) => length.metres !== null)
+		? lengths.reduce((sum, length) => sum + (length.metres ?? 0), 0)
+		: null;
+	const startedAt = timestamp(session?.start_time) ?? lengths[0]?.startedAt ?? null;
+	const endedAt = timestamp(session?.timestamp) ?? lengths.at(-1)?.endedAt ?? samples.at(-1)?.at ?? null;
+	const durationSeconds = finite(session?.total_elapsed_time ?? session?.total_timer_time) ??
+		(startedAt !== null && endedAt !== null ? (endedAt - startedAt) / 1000 : null);
 	return ok({
-		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : null,
+		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : session?.sport === 'swimming' ? 'swim' : null,
 		kind: subSportKind(session?.sub_sport),
-		startedAt: timestamp(session?.start_time),
+		startedAt,
 		samples,
 		laps: (data.laps ?? []).map((lap) => ({
 			startedAt: timestamp(lap.start_time),
 			endedAt: timestamp(lap.timestamp)
-		}))
+		})),
+		...(poolLength !== null && { poolLength }),
+		...(lengths.length && { lengths }),
+		...(lengthDistance !== null || sessionDistance !== null ? { distanceM: lengthDistance ?? sessionDistance } : {}),
+		...(durationSeconds !== null && { durationSeconds })
 	});
 }
 
@@ -220,21 +257,27 @@ function measurement(
 /** Encode the normalized subset only, not a lossless copy of device/developer metadata. */
 export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 	try {
+		const startedAt = activity.startedAt;
+		const lengths = activity.lengths ?? [];
+		const swimSummary =
+			activity.sport === 'swim' &&
+			(lengths.length > 0 || activity.distanceM != null || activity.durationSeconds != null);
 		if (
 			!Object.hasOwn(FIT_SPORT_CODES, activity.sport ?? '') ||
-			activity.startedAt === null ||
-			!activity.samples.length ||
+			startedAt === null ||
+			(!activity.samples.length && !swimSummary) ||
 			activity.samples.length > FORMAT_LIMITS.points ||
+			lengths.length > FORMAT_LIMITS.points ||
 			activity.laps.length > FORMAT_LIMITS.points
 		)
-			return err('FIT export needs a known sport, a start time and 1 to 5,000,000 samples.');
+			return err('FIT export needs a known sport, a start time and samples or a swim summary.');
 		const encoder = new FitEncoder();
 		encoder.writeMessage(0, [
 			field(0, FitBaseType.Enum, 4, 1),
 			field(1, FitBaseType.Uint16, 255, 2),
-			timeField(4, activity.startedAt)
+			timeField(4, startedAt)
 		]);
-		let previous = activity.startedAt;
+		let previous = startedAt;
 		for (const sample of activity.samples) {
 			if (sample.at < previous) return err('FIT samples must follow the activity start in order.');
 			previous = sample.at;
@@ -248,22 +291,99 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 			measurement(fields, 78, sample.alt, FitBaseType.Uint32, 4, -500, 858992958.8, 5, 500);
 			encoder.writeMessage(20, fields);
 		}
+		for (const [index, length] of lengths.entries()) {
+			const fields: FitEncoderField[] = [];
+			if (length.startedAt !== null) {
+				if (length.startedAt < startedAt) return err('FIT length starts before the activity.');
+				fields.push(timeField(2, length.startedAt));
+				previous = Math.max(previous, length.startedAt);
+			}
+			if (length.seconds !== null) {
+				if (length.seconds < 0) return err('FIT length duration cannot be negative.');
+				measurement(fields, 3, length.seconds, FitBaseType.Uint32, 4, 0, 4294967.294, 1000);
+			}
+			measurement(fields, 5, length.strokes, FitBaseType.Uint16, 2, 0, 65534);
+			if (length.metres !== null && length.seconds !== null && length.seconds > 0)
+				measurement(
+					fields,
+					6,
+					length.metres / length.seconds,
+					FitBaseType.Uint16,
+					2,
+					0,
+					65.534,
+					1000
+				);
+			fields.push(field(12, FitBaseType.Enum, length.rest ? 0 : 1, 1));
+			if (length.endedAt !== null) {
+				if (length.endedAt < (length.startedAt ?? startedAt))
+					return err('FIT length ends before it starts.');
+				fields.push(timeField(253, length.endedAt));
+				previous = Math.max(previous, length.endedAt);
+			}
+			measurement(fields, 254, index, FitBaseType.Uint16, 2, 0, 65534);
+			encoder.writeMessage(101, fields);
+		}
+		if (activity.durationSeconds !== null && activity.durationSeconds !== undefined) {
+			if (!Number.isFinite(activity.durationSeconds) || activity.durationSeconds < 0)
+				return err('FIT duration cannot be negative.');
+			previous = Math.max(previous, startedAt + activity.durationSeconds * 1000);
+		}
 		for (const lap of activity.laps) {
 			if (
 				lap.startedAt === null ||
 				lap.endedAt === null ||
-				lap.startedAt < activity.startedAt ||
+				lap.startedAt < startedAt ||
 				lap.endedAt < lap.startedAt ||
 				lap.endedAt > previous
 			)
 				return err('FIT lap needs start/end timestamps inside the activity.');
 			encoder.writeMessage(19, [timeField(2, lap.startedAt), timeField(253, lap.endedAt)]);
 		}
-		encoder.writeMessage(18, [
-			timeField(2, activity.startedAt),
+		const session = [
+			timeField(2, startedAt),
 			timeField(253, previous),
 			field(5, FitBaseType.Enum, FIT_SPORT_CODES[activity.sport!], 1)
-		]);
+		];
+		const subSport = activity.kind === 'pool' ? 17 : activity.kind === 'open-water' ? 18 : null;
+		if (subSport !== null) session.push(field(6, FitBaseType.Enum, subSport, 1));
+		measurement(
+			session,
+			7,
+			activity.durationSeconds ?? null,
+			FitBaseType.Uint32,
+			4,
+			0,
+			4294967.294,
+			1000
+		);
+		const lengthDistance = lengths.length && lengths.every((length) => length.metres !== null)
+			? lengths.reduce((sum, length) => sum + (length.metres ?? 0), 0)
+			: null;
+		measurement(
+			session,
+			9,
+			activity.distanceM ?? lengthDistance,
+			FitBaseType.Uint32,
+			4,
+			0,
+			42949672.94,
+			100
+		);
+		measurement(session, 44, activity.poolLength ?? null, FitBaseType.Uint16, 2, 0, 655.34, 100);
+		if (lengths.length) {
+			measurement(session, 33, lengths.length, FitBaseType.Uint16, 2, 0, 65534);
+			measurement(
+				session,
+				47,
+				lengths.filter((length) => !length.rest).length,
+				FitBaseType.Uint16,
+				2,
+				0,
+				65534
+			);
+		}
+		encoder.writeMessage(18, session);
 		encoder.writeMessage(34, [timeField(253, previous), field(1, FitBaseType.Uint16, 1, 2)]);
 		const bytes = encoder.close();
 		return bytes.length <= FORMAT_LIMITS.inputBytes

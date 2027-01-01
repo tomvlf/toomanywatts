@@ -37,7 +37,17 @@ const FILES = {
 	welcome: ['app/welcome.js', 'WELCOME'],
 	goals: ['app/goals.js', 'GOALS'],
 	season: ['app/season.js', 'SEASON'],
-	road: ['app/road.js', 'ROAD']
+	road: ['app/road.js', 'ROAD'],
+	swimmers: ['../water/swimmers.js', 'W'],
+	waters: ['../water/waters.js', 'WATERS'],
+	water: ['../water/picture.js', 'WATER'],
+	fronts: ['../water/fronts.js', 'FRONTS'],
+	behind: ['../water/behind.js', 'AFT'],
+	'water-posters': ['../water/posters.js', 'WATERPOSTERS'],
+	'water-goals': ['../water/goals.js', 'WATERGOALS'],
+	'water-library': ['../water/library.js', 'WATERLIB'],
+	'water-time': ['../water/time.js', 'WATERTIME'],
+	'water-train': ['../water/train.js', 'WATERTRAIN']
 };
 
 /** The code without comments, to see which other drawings it uses. */

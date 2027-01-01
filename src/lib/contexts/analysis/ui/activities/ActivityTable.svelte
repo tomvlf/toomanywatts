@@ -3,7 +3,7 @@
 	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import type { ActivityListItemDto } from '../../application/queries/activity-calendar';
-	import SportIcon from './SportIcon.svelte';
+	import SportIcon from '$lib/ui/SportIcon.svelte';
 	import {
 		DEFAULT_COLUMNS,
 		LIST_START,
@@ -145,6 +145,7 @@
 										</span>
 										<a href={resolve('/activity/[id]', { id: item.id })}>{activityTitle(item)}</a>
 										{#if item.simulated}<span class="tag">{m.simulated}</span>{/if}
+										{#if item.typed}<span class="tag">{m.typed_in}</span>{/if}
 									</div>
 								</td>
 							{:else}

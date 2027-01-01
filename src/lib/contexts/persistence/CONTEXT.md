@@ -65,6 +65,12 @@ activity returns false and writes nothing. The same transaction remembers the de
 `analysis.deleted`, unless another copy stays, the activity was simulated or it has no date. Storing
 the same activity again forgets it.
 
+Typed swims use `typed-swim.idb.ts` in the same `analysis.recordings` store as imports, with their
+summary digest in the same transaction. They have no performance source or upload candidate.
+When a watch swim arrives on the same local day with distance within 20%, `saveAll` deletes the
+typed row, samples and job and inserts the watch row in one transaction, preserving plan link and
+RPE. Ordinary import identities omit typed rows so they cannot suppress that replacement.
+
 ## Do not
 
 Never bypass [the platform constraints](../../../../AGENTS.md). No servers, app-state volumes, telemetry, training data in SW caches or keys in backups. Only chosen uploads or capped explicit attachments + selected conversation via origin-bound BYOK; visible disclosure, stream sanitized replies, unavailable offline. AI reads only; Coach deterministic, not medical. No eval or inline scripts. Require typed confirmation for restore/erase and permission for BLE, Serial and GPS. HTTPS Chromium only, no iOS; report unsupported platforms and failures. Null readings show `--`, never fake success.

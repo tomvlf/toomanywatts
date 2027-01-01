@@ -7,7 +7,13 @@
 
 import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import { flattenSwf, percentOf, type SwfIntensity, type SwfWorkout } from './swf';
+import {
+	flattenSwf,
+	percentOf,
+	type FlatSwfStep,
+	type SwfIntensity,
+	type SwfWorkout
+} from './swf';
 import { outlineOf, shortName, fullTitle, type WorkoutShape } from './workout-naming';
 
 /** The categories the workout library is grouped and loaded by, in display order. */
@@ -39,12 +45,23 @@ export type IndexSource = Readonly<{
 	workout: SwfWorkout;
 	/** Words to find it by. */
 	tags?: readonly string[];
+	/** An authored Coach time slot, never an estimated workout duration. */
+	planningMinutes?: number;
 }>;
 
 /** Load and intensity of one workout followed exactly at threshold = 100. Unknown stays null. */
+export type DistanceCalibration = Readonly<{
+	timeNumerator: number;
+	loadNumerator: number;
+	restSeconds: number;
+}>;
+
+/** The calculated time, load, intensity, zones, and classification of one workout. */
 export type Calibration = Readonly<{
-	/** Length in minutes. */
-	durationMin: number;
+	/** Timed work in minutes; null for a workout with only distance efforts. */
+	durationMin: number | null;
+	/** Distance sums resolved with the athlete's CSS; null for timed-only workouts. */
+	distance: DistanceCalibration | null;
 	/** Training load when ridden exactly as written; 100 points is one hour at threshold. */
 	tssAtFtp: number | null;
 	/** Average intensity as a share of threshold: 1 means as hard as you can keep up for an hour. */
@@ -62,7 +79,7 @@ export type IndexEntry = Readonly<
 	{
 		/** The unique name of the workout. */
 		id: string;
-		sport: 'ride' | 'run';
+		sport: 'ride' | 'run' | 'swim';
 		/** The complete title (D2), for every other screen. */
 		title: string;
 		/** The short name (D2), for the library where the effort stands beside it. Originals only. */
@@ -80,9 +97,11 @@ export type IndexEntry = Readonly<
 		/** The group it is listed under. */
 		category: IndexCategory;
 		/** Which calculation gave the load: from power for rides, from pace for runs. */
-		loadMethod: 'powerTSS' | 'rTSS';
+		loadMethod: 'powerTSS' | 'rTSS' | 'sTSS';
 		/** Words to find it by. */
 		tags: readonly string[];
+		/** An authored Coach time slot, never an estimated workout duration. */
+		planningMinutes?: number;
 	} & Calibration
 >;
 
@@ -129,6 +148,17 @@ const PROFILES = {
 			['threshold', 95, 600],
 			['tempo', 88, 900]
 		],
+		recoveryIf: 0.72,
+		easyIf: 0.82,
+		hardIf: 0.9,
+		hardFloor: 94
+	},
+	swimming: {
+		sport: 'swim',
+		quantity: 'speed',
+		loadMethod: 'sTSS',
+		zones: [],
+		bands: [],
 		recoveryIf: 0.72,
 		easyIf: 0.82,
 		hardIf: 0.9,
@@ -209,16 +239,131 @@ function emphasisOf(
  * Simulate a workout at threshold = 100 with 1 s resolution and classify it. Distance
  * volumes cannot be timed without a pace, so they fail rather than being estimated.
  */
+const SWIM_EMPHASIS: Readonly<Record<IndexCategory, Emphasis>> = {
+	recovery: 'recovery',
+	endurance: 'endurance',
+	tempo: 'tempo',
+	sweetspot: 'sweetspot',
+	threshold: 'threshold',
+	vo2max: 'vo2',
+	anaerobic: 'anaerobic',
+	test: 'test'
+};
+
+/** Calibrate timed and distance swimming steps without inventing a pace for missing CSS. */
+function calibrateSwim(
+	workout: SwfWorkout,
+	category: IndexCategory,
+	flat: readonly FlatSwfStep[]
+): Result<Calibration> {
+	let timedSeconds = 0;
+	let timedWorkSeconds = 0;
+	let restSeconds = 0;
+	let timeNumerator = 0;
+	let loadNumerator = 0;
+	let timedLoad = 0;
+	let knownSeconds = 0;
+	let workSeconds = 0;
+	let cubicSeconds = 0;
+	let hasDistance = false;
+	let timedLoadKnown = true;
+	for (const step of flat) {
+		const seconds = step.seconds;
+		const metres = step.metres;
+		if (step.effort === 'rest') {
+			if (seconds === null) return err('Swim rest must be measured in seconds.');
+			restSeconds += seconds;
+			timedSeconds += seconds;
+			continue;
+		}
+		if (metres !== null) {
+			hasDistance = true;
+			if (!step.intensity || step.intensity.type === 'ramp')
+				return err('Swim distance steps need a constant or range speed target.');
+			const at = sampler(step.intensity, 'speed', 1);
+			const percent = at(0);
+			if (percent === null || percent <= 0)
+				return err('Swim distance steps need a speed target relative to CSS.');
+			const intensity = percent / 100;
+			const referenceSeconds = metres / intensity;
+			timeNumerator += referenceSeconds;
+			loadNumerator += metres * intensity ** 2;
+			workSeconds += referenceSeconds;
+			knownSeconds += referenceSeconds;
+			cubicSeconds += intensity ** 3 * referenceSeconds;
+			continue;
+		}
+		if (seconds === null) return err('Swim step has no duration or distance.');
+		timedSeconds += seconds;
+		timedWorkSeconds += seconds;
+		workSeconds += seconds;
+		const at = sampler(step.intensity, 'speed', Math.round(seconds));
+		let known = false;
+		for (let second = 0; second < Math.round(seconds); second++) {
+			const percent = at(second);
+			if (percent === null) continue;
+			const intensity = percent / 100;
+			known = true;
+			knownSeconds += 1;
+			cubicSeconds += intensity ** 3;
+			timedLoad += (intensity ** 3 * 1) / 36;
+		}
+		if (!known) timedLoadKnown = false;
+	}
+	if (!timedSeconds && !hasDistance) return err('Workout has no timed or distance steps.');
+	const coverage = workSeconds > 0 ? knownSeconds / workSeconds : 0;
+	const intensity = coverage >= 0.8 && knownSeconds > 0 ? Math.cbrt(cubicSeconds / knownSeconds) : null;
+	const loadKnown = coverage >= 0.8 && knownSeconds > 0;
+	const durationMin = hasDistance
+		? timedWorkSeconds > 0
+			? round(timedWorkSeconds / 60, 1)
+			: null
+		: round(timedSeconds / 60, 1);
+	const tssAtFtp = !loadKnown || (hasDistance && timedWorkSeconds === 0)
+		? null
+		: timedLoadKnown
+			? round(timedLoad, 1)
+			: null;
+	const difficulty: Difficulty | null =
+		intensity === null
+			? null
+			: intensity < PROFILES.swimming.easyIf
+				? 'easy'
+				: intensity >= PROFILES.swimming.hardIf
+					? 'hard'
+					: 'moderate';
+	return ok({
+		durationMin,
+		distance: hasDistance
+			? {
+					timeNumerator: round(timeNumerator, 6),
+					loadNumerator: round(loadNumerator, 6),
+					restSeconds
+				}
+			: null,
+		tssAtFtp,
+		if: intensity === null ? null : round(intensity, 3),
+		zones: [],
+		difficulty,
+		emphasis: category === 'test' || /\b(critical swim|test)\b/i.test(workout.title)
+			? 'test'
+			: SWIM_EMPHASIS[category]
+	});
+}
+
+/** Calculate a workout's library metadata using the rules for its sport. */
 export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<Calibration> {
 	const profile = PROFILES[workout.sport];
 	const flat = flattenSwf(workout);
 	if (!flat.ok) return flat;
+	if (workout.sport === 'swimming') return calibrateSwim(workout, category, flat.value);
 	const values: (number | null)[] = [];
 	for (const step of flat.value) {
-		if (step.seconds === null) return err('Distance steps cannot be calibrated without a pace.');
-		const seconds = Math.round(step.seconds);
-		const at = sampler(step.intensity, profile.quantity, seconds);
-		for (let second = 0; second < seconds; second++) values.push(at(second));
+		const seconds = step.seconds;
+		if (seconds === null) return err('Distance steps cannot be calibrated without a pace.');
+		const rounded = Math.round(seconds);
+		const at = sampler(step.intensity, profile.quantity, rounded);
+		for (let second = 0; second < rounded; second++) values.push(at(second));
 	}
 	if (!values.length) return err('Workout has no timed steps.');
 	const stress =
@@ -253,6 +398,7 @@ export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<
 					: 'moderate';
 	return ok({
 		durationMin: round(values.length / 60, 1),
+		distance: null,
 		tssAtFtp: stress === null ? null : round(stress, 1),
 		if: intensity === null ? null : round(intensity, 3),
 		zones,
@@ -283,6 +429,11 @@ export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<Worko
 		if (!/^library:[a-z0-9][a-z0-9_.-]*$/.test(source.id))
 			return err(`Invalid workout ID: ${source.id}`);
 		if (seen.has(source.id)) return err(`Duplicate workout ID: ${source.id}`);
+		if (
+			source.planningMinutes !== undefined &&
+			(!Number.isFinite(source.planningMinutes) || source.planningMinutes <= 0)
+		)
+			return err(`Invalid planning slot for ${source.id}.`);
 		if (!isCategory(source.category))
 			return err(`Unknown category "${source.category}" for ${source.id}`);
 		seen.add(source.id);
@@ -296,7 +447,7 @@ export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<Worko
 		// Build the copy key from sport + flattened steps.
 		const flat = flattenSwf(source.workout);
 		const stepKey = flat.ok
-			? `${profile.sport}:${JSON.stringify(flat.value.map((s) => [s.seconds, s.intensity ? JSON.stringify(s.intensity) : null]))}`
+			? `${profile.sport}:${JSON.stringify(flat.value.map((s) => [s.seconds, s.metres, s.effort, s.intensity ? JSON.stringify(s.intensity) : null]))}`
 			: `${profile.sport}:${source.id}`;
 		const copyOf = copyKeys.get(stepKey) ?? null;
 		if (!copyOf) copyKeys.set(stepKey, source.id);
@@ -318,6 +469,9 @@ export function buildWorkoutIndex(sources: readonly IndexSource[]): Result<Worko
 			category: source.category,
 			loadMethod: profile.loadMethod,
 			tags: [...(source.tags ?? [])],
+			...(source.planningMinutes !== undefined && {
+				planningMinutes: source.planningMinutes
+			}),
 			...calibration.value,
 			...naming
 		};

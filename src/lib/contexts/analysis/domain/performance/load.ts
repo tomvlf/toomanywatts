@@ -34,7 +34,50 @@ const stress = (
 	threshold: number
 ) => intensityStress(samples.map(read), threshold);
 
+/** Score swimming from speed relative to CSS, with intensity cubed and rest excluded by the caller. */
+export function swimDistanceStress(
+	distanceM: number,
+	seconds: number,
+	thresholdSpeed: number
+): number | null {
+	if (
+		![distanceM, seconds, thresholdSpeed].every(Number.isFinite) ||
+		distanceM <= 0 ||
+		seconds <= 0 ||
+		thresholdSpeed <= 0
+	)
+		return null;
+	return ((distanceM / seconds / thresholdSpeed) ** 3 * seconds) / 36;
+}
+
 // Keep calibration conversions here so no adapter needs to know a sport ID.
+const swimStress = (input: PerformanceInput, thresholdSpeed: number): number | null => {
+	const lengths = input.swim?.lengths ?? [];
+	if (lengths.length) {
+		let total = 0;
+		let active = 0;
+		for (const length of lengths) {
+			if (length.rest) continue;
+			const seconds = length.seconds ??
+				(length.startedAt !== null && length.endedAt !== null
+					? (length.endedAt - length.startedAt) / 1000
+					: null);
+			if (seconds === null || length.metres === null) return null;
+			const score = swimDistanceStress(length.metres, seconds, thresholdSpeed);
+			if (score === null) return null;
+			total += score;
+			active++;
+		}
+		return active ? total : 0;
+	}
+	const measured = input.samples.filter((sample) => sample.speedMps !== null);
+	if (!measured.length || measured.length < input.samples.length * 0.8) return null;
+	return measured.reduce((total, sample) => {
+		const speed = sample.speedMps ?? 0;
+		return speed > 0 ? total + (speed / thresholdSpeed) ** 3 / 36 : total;
+	}, 0);
+};
+
 const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 	/** Apply the normalized effort ratio to the duration of the sampled activity. */
 	powerTSS: ({ samples, thresholds }) =>
@@ -47,6 +90,10 @@ const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 	/** Convert threshold seconds/km to m/s before comparing against graded speed. */
 	rTSS: ({ samples, thresholds }) =>
 		thresholds.paceSeconds ? stress(samples, adjustedSpeed, 1000 / thresholds.paceSeconds) : null,
+	sTSS: (input) =>
+		input.thresholds.paceSeconds
+			? swimStress(input, 1000 / input.thresholds.paceSeconds)
+			: null,
 	/**
 	 * Heart rate reserve when resting and maximum heart rate are known, because heart rate
 	 * starts well above zero and squaring it overrates easy work; otherwise the squared ratio.
@@ -63,7 +110,7 @@ const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 				: stress(samples, (s) => s.hr, thresholds.hr)
 };
 /** The order in which the ways of measuring are tried. */
-const order: readonly LoadStrategy[] = ['powerTSS', 'rTSS', 'hrTSS'];
+const order: readonly LoadStrategy[] = ['powerTSS', 'rTSS', 'sTSS', 'hrTSS'];
 
 /**
  * Start at the descriptor's preferred method and skip incompatible fallbacks. Preserve the
@@ -72,7 +119,8 @@ const order: readonly LoadStrategy[] = ['powerTSS', 'rTSS', 'hrTSS'];
 export function load(sport: SportDescriptor, input: PerformanceInput): Load {
 	const chain = order.includes(sport.load) ? order.slice(order.indexOf(sport.load)) : [sport.load];
 	for (const method of chain) {
-		if (method === 'rTSS' && sport.unit !== 'pace') continue;
+		if (method === 'rTSS' && (sport.unit !== 'pace' || sport.id === 'swim')) continue;
+		if (method === 'sTSS' && sport.id !== 'swim') continue;
 		if (method === 'hrTSS' && !sport.outdoorSensors.includes('hr')) continue;
 		const tss = adapters[method]?.(input);
 		if (tss != null) return { tss, loadMethod: method };

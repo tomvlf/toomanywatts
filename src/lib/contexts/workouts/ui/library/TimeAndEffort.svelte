@@ -9,7 +9,9 @@ hard.
 	import { effortName } from '$lib/shared-kernel/effort';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { LIBRARY } from '$lib/ui/art/library.js';
+	import { LIBRARY, type LibraryLand } from '$lib/ui/art/library.js';
+	import type { WATERLIB } from '$lib/ui/art/water-library.js';
+	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import { paint } from '$lib/ui/poster/shapes';
 	import { FEELS, type Feel } from '../../application/dto';
 	import { messages } from '../messages';
@@ -24,7 +26,9 @@ hard.
 		feel = $bindable(),
 		minutes = $bindable(),
 		counts,
-		top
+		top,
+		sport,
+		who = 'man'
 	}: {
 		/** The chosen effort. */
 		feel: Feel;
@@ -34,6 +38,10 @@ hard.
 		counts: readonly number[];
 		/** The page's title and tools, standing on the sky. */
 		top: Snippet;
+		/** The sport whose landscape this is. */
+		sport: string;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: 'man' | 'woman';
 	} = $props();
 
 	/** The active language's words; the layout re-mounts this page on a switch. */
@@ -61,6 +69,22 @@ hard.
 	let drawn = untrack(() => feel);
 	/** Ends the fade of the old scene. */
 	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The water drawing, loaded only for a sport on the water. */
+	let waterArt = $state<typeof WATERLIB | null>(null);
+	const water = $derived(waterSport(sport) ? sport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		was = null;
+		clearTimeout(fadeTimer);
+		if (water)
+			void waterDrawing(water, 'library').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 
 	/** Where the chosen length lies between 20 and 180 minutes, from 0 to 1. */
 	const share = $derived((minutes - 20) / 160);
@@ -68,8 +92,11 @@ hard.
 	const placed = $derived(box && place(heights, box));
 	/** The colors of this landscape. */
 	const colors = $derived(sceneColors(feel));
-	/** The size of things in the drawing: larger on a wide page. */
-	const s = $derived(box && box.w > 420 ? 1.46 : 1);
+	/** The ground below the water or road. */
+	const floor = $derived.by(() => {
+		if (waterSport(sport) && waterArt) return waterArt.FLOOR[sport][feel];
+		return paint(colors.ground3);
+	});
 	/** The height of the road at a pixel x, over the whole width. */
 	const roadY = $derived.by(() => {
 		if (!box || !placed) return null;
@@ -77,28 +104,45 @@ hard.
 		const at = placed;
 		return (x: number) => at.y((x - PAD) / (w - PAD * 2));
 	});
+	/** The measured land that both the ordinary and water drawings read. */
+	const land = $derived.by((): LibraryLand | null => {
+		if (!box || !roadY) return null;
+		return {
+			w: box.w,
+			h: box.h,
+			y: roadY,
+			foot: box.foot,
+			floor: 'var(--scene-foot)',
+			s: box.w > 420 ? 1.46 : 1
+		};
+	});
 	/** The whole landscape, drawn once per effort and size. */
-	const scene = $derived(
-		box && roadY
-			? LIBRARY.scene(feel, {
-					w: box.w,
-					h: box.h,
-					y: roadY,
-					foot: box.foot,
-					floor: 'var(--scene-foot)',
-					s
-				})
-			: null
-	);
+	const scene = $derived.by(() => {
+		if (!land) return null;
+		if (waterSport(sport)) return waterArt?.scene(sport, feel, land) ?? null;
+		return LIBRARY.scene(feel, land);
+	});
 	/** Where the handle and the rider stand at the chosen length. */
-	const handle = $derived(
-		box && roadY && placed ? LIBRARY.stand(feel, { w: box.w, y: roadY, s }, placed.x(share)) : null
-	);
+	const handle = $derived.by(() => {
+		if (!land || !placed) return null;
+		if (waterSport(sport)) return waterArt?.stand(sport, feel, land, placed.x(share)) ?? null;
+		return LIBRARY.stand(feel, { w: land.w, y: land.y, s: land.s }, placed.x(share));
+	});
 	/** The rider, drawn once per effort; only its transform moves while dragging. */
-	const riderArt = $derived(LIBRARY.rider(feel));
-	/** The handle's place on the road. */
+	const riderArt = $derived.by(() => {
+		if (waterSport(sport)) return waterArt?.rider(sport, feel, who) ?? '';
+		return LIBRARY.rider(feel, who);
+	});
+	/** The water that lies over the swimmer, still while the swimmer moves. */
+	const over = $derived.by(() => {
+		if (!land || !waterSport(sport)) return '';
+		return waterArt?.over(sport, feel, land) ?? '';
+	});
+	/** The handle's place on the road or water. */
 	const chip = $derived(
-		handle && roadY ? `translate(${handle.x}px, ${roadY(handle.x) + 24 * s}px)` : null
+		handle && roadY
+			? `translate(${handle.x}px, ${(handle.y ?? roadY(handle.x)) + (waterSport(sport) ? 30 : 24) * (land?.s ?? 1)}px)`
+			: null
 	);
 	/** One bar for each length: the higher, the more workouts there are. */
 	const bars = $derived.by(() => {
@@ -118,11 +162,12 @@ hard.
 		});
 	});
 
-	/** The small scenes on the effort buttons, drawn once and kept. */
-	const buttonScenes: Partial<Record<Feel, string>> = {};
+	/** The small scenes on the effort buttons, drawn once per sport and kept. */
+	const buttonScenes: Partial<Record<string, string>> = {};
 	/** The small scene on an effort's button. */
 	function buttonScene(id: Feel): string {
-		let found = buttonScenes[id];
+		const key = `${sport}:${id}`;
+		let found = buttonScenes[key];
 		if (!found) {
 			const w = 96;
 			const h = 92;
@@ -138,16 +183,21 @@ hard.
 				thin: true
 			};
 			const at = place(profile(id), small);
-			found = LIBRARY.scene(id, {
+			const floor = waterSport(sport) && waterArt ? waterArt.FLOOR[sport][id] : paint(sceneColors(id).ground3);
+			const land: LibraryLand = {
 				w,
 				h,
 				y: (x) => at.y(x / w),
 				foot: small.foot,
-				floor: paint(sceneColors(id).ground3),
+				floor,
 				s: 0.42,
 				small: true
-			});
-			buttonScenes[id] = found;
+			};
+			found = waterSport(sport)
+				? waterArt?.scene(sport, id, land)
+				: LIBRARY.scene(id, land);
+			if (!found) return '';
+			buttonScenes[key] = found;
 		}
 		return found;
 	}
@@ -219,7 +269,7 @@ hard.
 	bind:this={ask}
 	aria-label={m.time_and_effort}
 	style:--scene-ink={paint(colors.ink)}
-	style:--scene-foot={paint(colors.ground3)}
+	style:--scene-foot={floor}
 >
 	{#if box && scene}
 		<Drawing art={scene} box={[0, 0, box.w, box.h]} class="scene" />
@@ -230,6 +280,9 @@ hard.
 		{/key}
 		{#if handle}
 			<Drawing art={riderArt} box={[0, 0, box.w, box.h]} move={handle.move} class="who" />
+		{/if}
+		{#if over}
+			<Drawing art={over} box={[0, 0, box.w, box.h]} class="over" />
 		{/if}
 	{/if}
 	<div class="top">{@render top()}</div>
@@ -302,7 +355,8 @@ hard.
 	/* The drawings lie over the whole block; only their transforms move. */
 	.ask > :global(.scene),
 	.ask > :global(.was),
-	.ask > :global(.who) {
+	.ask > :global(.who),
+	.ask > :global(.over) {
 		position: absolute;
 		inset: 0;
 		width: 100%;

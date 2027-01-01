@@ -4,7 +4,7 @@ import { placesFor } from '../../application/queries/time-machine';
 import { placeRoad, PLACES } from './places';
 
 it('has a road for every place, and no others', () => {
-	const ids = ['ride', 'run'].flatMap((sport) => placesFor(sport).map(({ id }) => id));
+	const ids = ['ride', 'run', 'swim'].flatMap((sport) => placesFor(sport).map(({ id }) => id));
 	expect([...PLACES].sort()).toEqual(ids.sort());
 });
 

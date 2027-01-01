@@ -1,0 +1,39 @@
+{
+	"version": "0.4.0",
+	"title": "8 \u00d7 100 m CSS",
+	"description": "Eight 100 m efforts at critical swim speed.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "repeat",
+			"count": 8,
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "distance",
+						"value": 100
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 100,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 20
+					}
+				}
+			]
+		}
+	]
+}

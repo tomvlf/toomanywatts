@@ -62,6 +62,7 @@ it('formats values per axis', () => {
 	expect(formatValue(ride, 100)).toBe('100%');
 	const paceRun = { ...ride, axis: 'pace' as const, sport: 'run' };
 	expect(formatValue(paceRun, 270)).toBe('4:30 min/km');
+	expect(formatValue({ ...paceRun, sport: 'swim' }, 600)).toBe('1:00 /100 m');
 	const wattsRide = { ...ride, axis: 'watts' as const };
 	expect(formatValue(wattsRide, 187.5)).toBe('188 W');
 	const hrRun = { ...ride, axis: 'hr' as const };

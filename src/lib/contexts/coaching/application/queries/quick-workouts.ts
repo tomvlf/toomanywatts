@@ -22,7 +22,9 @@ export type QuickWorkout = Readonly<{
 const TARGETS: readonly { sport: SportId; intensity: 'easy' | 'hard'; minutes: number }[] = [
 	{ sport: 'ride', intensity: 'easy', minutes: 45 },
 	{ sport: 'ride', intensity: 'hard', minutes: 60 },
-	{ sport: 'run', intensity: 'easy', minutes: 40 }
+	{ sport: 'run', intensity: 'easy', minutes: 40 },
+	{ sport: 'swim', intensity: 'easy', minutes: 40 },
+	{ sport: 'swim', intensity: 'hard', minutes: 30 }
 ];
 
 /** At most this many minutes off a row's target. */
@@ -42,6 +44,8 @@ export const QuickWorkouts =
 			const match = listed.value
 				.filter(
 					(workout) =>
+						!workout.planningSlot &&
+						workout.emphasis !== 'test' &&
 						(workout.sport ?? 'ride') === target.sport &&
 						workout.intensity === target.intensity &&
 						Math.abs(workout.minutes - target.minutes) <= WITHIN

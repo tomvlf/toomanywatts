@@ -30,13 +30,21 @@ it('keeps unknown calibration as null rather than zero', () => {
 
 it.each([
 	['a non-library ID', { id: 'z2-45' }],
-	['an unsupported sport', { sport: 'swim' }],
+	['an unsupported sport', { sport: 'curling' }],
 	['a blank title', { title: '   ' }],
 	['an unknown category', { category: 'gravel' }],
 	['a load method that does not match the sport', { loadMethod: 'rTSS' }],
 	['a missing duration', { durationMin: 0 }]
 ])('rejects the whole index for %s', (_, change) => {
 	expect(decodeIndex([{ ...row, ...change }]).ok).toBe(false);
+});
+
+it('keeps a valid authored planning slot and rejects a malformed one', () => {
+	expect(decodeIndex([{ ...row, planningMinutes: 60 }])).toMatchObject({
+		ok: true,
+		value: [{ planningMinutes: 60, durationMin: 45 }]
+	});
+	expect(decodeIndex([{ ...row, planningMinutes: 0 }]).ok).toBe(false);
 });
 
 it('refuses a chunk document whose sport disagrees with the index', () => {
@@ -83,8 +91,8 @@ it('refuses a chunk document in a sport the library format does not map', () => 
 	expect(
 		decodeLibraryWorkout(entry, {
 			version: '0.4.0',
-			sport: 'swimming',
-			title: 'Swim',
+			sport: 'rowing' as 'swimming',
+			title: 'Row',
 			content: []
 		}).ok
 	).toBe(false);

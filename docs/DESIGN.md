@@ -582,15 +582,16 @@ this document disagree, this section wins, for this page only.
 
 **Layout.** The page answers one question: what can the athlete's body do today, and nothing about
 the past. The picture fills the art: a figure on the scales, dressed for the sport (a helmet and
-kit for a ride, hair and shoes for a run), with the day's form in words at the top left ("Today",
+kit for a ride, hair and shoes for a run, a cap and goggles for a swim), with the day's form in words at the top left ("Today",
 the status word and its line). The sport switch and the figure switch (woman or man, kept on the
 device) stand in the picture's top right. Three labels on the figure are the buttons: threshold
 heart rate with the measured resting and highest heart rate under it, FTP or threshold pace (with
 watts per kg when both are known), and weight. Each label's value opens the threshold sheet;
 a suggestion shows as a mark on the label, and tapping the mark saves it in one tap, as the
 sheet's Use and Save would. Below the picture on a phone and beside it on a wide screen,
-one zones table shows seven rows with watts or min/km and heart rate together, and "Not medical
-advice" under it.
+one zones table shows seven rows with watts or the sport's pace unit (min/km, or min/100 m for
+swimming) and heart rate together, and "Not medical advice" under it. Swimming has no authored pace
+zone table, so those cells stay `--` rather than borrowing the running zones.
 
 **What differs from the rules above**
 
@@ -657,6 +658,10 @@ every tab.
 the owner, with the owner's later list-first revision described below. The full plan lives in
 `proposals/activities-blocks-and-rail/README.md`. Where it and the rest of this document disagree,
 this section wins, for this page only.
+
+`/activities/swim` types a swim with date, distance, duration and optional RPE. Without CSS its load
+stays `--`; a matching watch import on the same local day and within 20% of its distance replaces the
+typed row while preserving its plan link and RPE.
 
 **Layout.** The page opens on **List**: everything you ever did as a scrollable list with month
 headings, without a diagram or a week total. An explicit **List / Month / Year** switch chooses the
@@ -839,7 +844,7 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 
 | Context                | Surfaces                                                                                                                                                                      | Rules that matter most                                                                                                                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/library`, `/editor`                                                                                                                          | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
+| workouts               | `/workouts`, `/workouts/[id]`, `/workout/[id]`, `/pool/[id]`, `/library`, `/editor`                                                                                                                          | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
 | riding (via app-shell) | `/player` (The record)                                                                                                                                                        | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                             | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                         | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |

@@ -4,6 +4,7 @@
 The small line drawings of the chat.
 -->
 <script lang="ts">
+	import { sportIconPath } from '$lib/ui/sport-icon';
 	/** The line icons of the chat prototype. Elements, not strings: the CSP forbids {@html}. */
 	let {
 		name,
@@ -24,6 +25,7 @@ The small line drawings of the chat.
 			| 'pen'
 			| 'plus'
 			| 'ride'
+			| 'swim'
 			| 'send'
 			| 'stop'
 			| 'up'
@@ -78,6 +80,8 @@ The small line drawings of the chat.
 		<path d="M12 5v14M5 12h14" />
 	{:else if name === 'ride'}
 		<path d="M3 13h4l3-8 4 14 3-6h4" />
+	{:else if name === 'swim'}
+		<path d={sportIconPath('swim')} />
 	{:else if name === 'send'}
 		<path d="M12 19V5M6 11l6-6 6 6" />
 	{:else if name === 'stop'}

@@ -5,7 +5,8 @@
 	import { hours } from '$lib/shared-kernel/format';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { SEASON } from '$lib/ui/art/season.js';
-	import { landOf } from './land';
+	import type { GoalLook } from '$lib/ui/art/goals.js';
+	import { landOf, loadLand } from './land';
 	import { tone, type PosterId } from './poster';
 	import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';
 	import { paint } from '$lib/ui/poster/shapes';
@@ -49,8 +50,22 @@
 	/** The widths of the two labels, in pixels. */
 	let pills = $state<Record<'peak' | 'goal', number>>({ peak: 0, goal: 0 });
 
-	/** The land of this goal. */
-	const look = $derived(landOf(art));
+	/** The land of this goal, with its water drawing when it has one. */
+	let look = $state<GoalLook>(untrack(() => landOf(art)));
+	$effect(() => {
+		let active = true;
+		look = landOf(art);
+		void loadLand(art)
+			.then((value) => {
+				if (active) look = value;
+			})
+			.catch(() => {
+				if (active) look = landOf(art);
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** The outline the hill moves to. */
 	const target = $derived(
 		season
@@ -91,7 +106,9 @@
 	/** Where the hill stands in the picture. */
 	const place = $derived(ridge(shape, w, h, title, overlap, pad));
 	/** The sky and the far land: drawn once for each size, the hill moves in front of it. */
-	const backdrop = $derived(ready ? SEASON.back(look, { w, h, high: place.high, title }) : '');
+	const backdrop = $derived(
+		ready && !look.season ? SEASON.back(look, { w, h, high: place.high, title }) : ''
+	);
 	/** The hill with its road, the finish and you at the start. */
 	const hill = $derived(
 		ready

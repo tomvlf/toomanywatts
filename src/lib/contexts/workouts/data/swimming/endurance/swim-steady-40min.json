@@ -1,0 +1,24 @@
+{
+	"version": "0.4.0",
+	"title": "Steady swim 40 min",
+	"description": "Forty steady minutes; duration does not depend on CSS.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "step",
+			"volume": {
+				"type": "constant",
+				"quantity": "duration",
+				"value": 2400
+			},
+			"intensity": {
+				"type": "constant",
+				"quantity": "speed",
+				"value": {
+					"percent": 70,
+					"of": "threshold"
+				}
+			}
+		}
+	]
+}

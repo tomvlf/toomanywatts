@@ -563,4 +563,59 @@ describe('coach plan review fixes', () => {
 			late.appliedRules.find((item) => item.id === 'session-spike-cap')?.explanation
 		).toContain('planning reference');
 	});
+
+	it('gives a swimmer without CSS easy swims and one honest first-week CSS test', () => {
+		const swimmer: GeneratePlanInput = {
+			...input,
+			availability: [{ weekday: 1, minutes: 90, sport: 'swim' }],
+			evidence: {
+				sport: 'swim',
+				loadMethod: 'sTSS',
+				asOf: null,
+				sufficiency: 'missing',
+				ftpWatts: null,
+				thresholdPaceSeconds: null,
+				recentWeeklyMinutes: 60,
+				recentWeeklyTss: null,
+				longestSessionMinutes: 90
+			},
+			sportEvidence: []
+		};
+		const workouts: readonly WorkoutReference[] = [
+			{
+				id: 'swim-easy-30',
+				sport: 'swim',
+				minutes: 30,
+				intensity: 'easy',
+				estimatedTss: null,
+				loadMethod: 'sTSS',
+				emphasis: 'endurance'
+			},
+			{
+				id: 'swim-css-test',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test',
+				planningSlot: 'css-test'
+			}
+		];
+		const result = buildSeasonPlan(swimmer, workouts, at);
+		if (!result.ok) throw Error(result.error);
+		const sessions = result.value.weeks.flatMap((week) => week.sessions);
+		const tests = sessions.filter((session) => session.workoutId === 'swim-css-test');
+		expect(tests).toHaveLength(1);
+		expect(tests[0]).toMatchObject({ minutes: 60, estimatedTss: null, intensity: 'hard' });
+		expect(
+			result.value.weeks[0]?.sessions.some((session) => session.workoutId === 'swim-css-test')
+		).toBe(true);
+		expect(sessions.some((session) => session.workoutId === 'swim-easy-30')).toBe(true);
+		expect(
+			sessions.filter((session) => session.workoutId !== 'swim-css-test').every((session) => session.workoutId === 'swim-easy-30')
+		).toBe(true);
+		expect(
+			tests[0]?.appliedRules.find((item) => item.id === 'css-test-first-week')?.explanation
+		).toContain('planning choice, not an estimated swim duration');
+	});
 });

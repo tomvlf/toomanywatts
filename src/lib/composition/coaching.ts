@@ -61,6 +61,7 @@ import { workoutTitleReader } from '../contexts/coaching/infrastructure/acl/work
 import { goalPlanInWorker } from '../contexts/coaching/infrastructure/goal-plan-in-worker';
 import { planInWorker } from '../contexts/coaching/infrastructure/plan-in-worker';
 import { readWorkoutCatalog } from '../contexts/workouts/application/queries/workout-catalog';
+import type { PaceSecondsReader } from '../contexts/workouts/domain/services/distance';
 import { type ID, err, ok } from '../shared-kernel/types';
 import { outdoor } from './outdoor';
 import { bus, clock, backgroundFailure, tracks, whenIdle } from './shared';
@@ -83,8 +84,13 @@ export function composeCoaching(bindings: Bindings) {
 			bindings.athleteInputs.thresholds
 		)
 	);
+	/** Read the swimmer's current CSS as seconds per 100 metres for workout calibration. */
+	const readPace: PaceSecondsReader = async () => {
+		const result = await readThresholdsInEffect(bindings.athleteInputs.thresholds)('swim', clock.now());
+		return result.ok ? ok(result.value.thresholds.paceSeconds ?? null) : result;
+	};
 	const workoutCatalog = workoutsCatalogReader(
-		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)
+		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary, readPace)
 	);
 	const refreshEvidence = bindings.refreshPlanEvidence(
 		bindings.planRepository,
@@ -247,7 +253,7 @@ export function composeCoaching(bindings: Bindings) {
 		readGoalHistory(bindings.recordingRepository, clock)
 	);
 	const goalCatalog = goalWorkoutCatalogReader(
-		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary)
+		readWorkoutCatalog(bindings.repo, bindings.workoutLibrary, readPace)
 	);
 	const goalCoaching = composeGoalCoaching({
 		history: goalHistory,
@@ -348,6 +354,19 @@ export function composeCoaching(bindings: Bindings) {
 	});
 	/** Follow the analysis and the calendar. Called last, so analysis hears its own events first. */
 	const follow = () => {
+		bus.on('TypedSwimRecorded', ({ id, plannedSessionId }) => {
+			const triggerId = `typed-swim:${id}:${clock.now()}`;
+			if (!plannedSessionId)
+				void coaching.onLatest('Session matching failed', {
+					legacy: (planId) => matchActivities(planId),
+					goal: (planId) => matchActivities(planId)
+				});
+			void refreshLatestEvidence(
+				triggerId,
+				`Coach reread training history after typed swim ${id} was saved.`
+			);
+			void recheck(triggerId, `Coach checked the plan after typed swim ${id} was saved.`);
+		});
 		bus.on('ActivityDeleted', ({ id, at }) => {
 			const triggerId = `activity-deleted:${id}:${at}`;
 			const explanation = `Coach reread training history after activity ${id} was deleted.`;
@@ -413,7 +432,7 @@ export function composeCoaching(bindings: Bindings) {
 		/** The road, today's card and the activities behind them, for one loaded overview. */
 		coachRoad: ReadCoachRoad(
 			doneActivities,
-			workoutTitleReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary))
+			workoutTitleReader(readWorkoutCatalog(bindings.repo, bindings.workoutLibrary, readPace))
 		),
 		/**
 		 * Read the athlete's saved history at submit time, so a stale page can never

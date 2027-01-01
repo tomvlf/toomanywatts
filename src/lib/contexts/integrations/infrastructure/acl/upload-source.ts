@@ -31,6 +31,7 @@ export const uploadSourceReader = (deps: {
 		try {
 			const recording = await deps.recordings.get(activityId);
 			if (!recording) return ok(null);
+			if (recording.typed) return err('Typed activities are not uploaded.');
 			if (recording.recordedAt == null)
 				return err('This activity has no start time, so it cannot be uploaded.');
 			const samples = await deps.samples.get(activityId);
@@ -50,6 +51,7 @@ export const uploadSourceReader = (deps: {
 				sport: sportId(recording.sport),
 				startedAt: recording.recordedAt,
 				simulated: recording.simulated === true,
+				typed: recording.typed === true,
 				samples: (samples.value ?? []).map((sample) => ({
 					at: sample.at,
 					power: sample.power,

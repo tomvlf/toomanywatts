@@ -166,6 +166,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];
 	const emptySlots: { date: string; rule: AppliedRule }[] = [];
+	let cssTestUsed = elapsed !== 0;
 
 	for (let weekIndex = 0; weekIndex < weeks.length; weekIndex++) {
 		const weekSlots = weeks[weekIndex]!;
@@ -186,25 +187,50 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 			if (prescription.slot.date < firstDay) continue;
 			allRules.push(...prescription.appliedRules);
 
-			const workout = matchWorkout(
-				prescription,
-				goal,
-				workouts,
-				phaseOnDate(season, prescription.slot.date),
-				elapsed + weekIndex + index
-			);
+			const slotSport = sportId(prescription.slot.sport ?? goal.sport);
+			const cssTest =
+				!cssTestUsed && weekIndex === 0
+					? workouts.find(
+							(workout) =>
+								workout.planningSlot === 'css-test' &&
+								sportId(workout.sport) === slotSport &&
+								workout.minutes <= prescription.minutes
+						)
+					: undefined;
+			const workout =
+				cssTest ??
+				matchWorkout(
+					prescription,
+					goal,
+					workouts,
+					phaseOnDate(season, prescription.slot.date),
+					elapsed + weekIndex + index
+				);
+			const appliedRules = cssTest
+				? [
+						...prescription.appliedRules,
+						{
+							id: 'css-test-first-week',
+							explanation: `No CSS is known: the first-week 400 m + 200 m test establishes it; the ${cssTest.minutes}-minute slot is a planning choice, not an estimated swim duration.`
+						}
+					]
+				: prescription.appliedRules;
+			if (cssTest) {
+				cssTestUsed = true;
+				allRules.push(appliedRules[appliedRules.length - 1]!);
+			}
 			if (workout) {
 				sessions.push({
 					id: `${season.startDate}-${prescription.slot.date}-${prescription.role}`,
 					date: prescription.slot.date,
-					sport: sportId(prescription.slot.sport ?? goal.sport),
+					sport: slotSport,
 					role: prescription.role,
 					workoutId: workout.id,
 					minutes: workout.minutes,
 					intensity: workout.intensity,
-					estimatedTss: workout.estimatedTss,
-					...(workout.loadMethod ? { loadMethod: workout.loadMethod } : {}),
-					appliedRules: prescription.appliedRules
+					estimatedTss: cssTest ? null : workout.estimatedTss,
+					...(workout.loadMethod && !cssTest ? { loadMethod: workout.loadMethod } : {}),
+					appliedRules
 				});
 			} else {
 				emptySlots.push({
@@ -265,7 +291,10 @@ function matchWorkout(
 	// Filter by sport and intensity.
 	const candidates = workouts.filter(
 		(w) =>
-			sportId(w.sport) === sport && w.intensity === prescription.intensity && w.emphasis !== 'test'
+			!w.planningSlot &&
+			sportId(w.sport) === sport &&
+			w.intensity === prescription.intensity &&
+			w.emphasis !== 'test'
 	);
 
 	if (candidates.length === 0) return null;

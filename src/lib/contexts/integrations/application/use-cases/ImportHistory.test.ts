@@ -163,7 +163,7 @@ describe('ImportHistory', () => {
 		const { run, calls } = setup({
 			activities: ok([
 				ride('a', '2026-12-01'),
-				ride('swim', '2026-12-02', { type: 'Swim' }),
+				ride('walk', '2026-12-02', { type: 'Walk' }),
 				ride('b', '2026-12-03')
 			]),
 			fitFiles: ok(['a', 'b'].map((id) => ({ id, bytes: new Uint8Array([1]) })))
@@ -517,6 +517,7 @@ describe('ImportHistory', () => {
 			from: '2026-08-01',
 			next: '2026-08-01',
 			seen: [],
+			rules: IMPORT_RULES,
 			initial: true
 		});
 		const activities = ok([ride('a', '2026-09-15'), ride('b', '2026-12-10')]);
@@ -571,7 +572,8 @@ describe('ImportHistory', () => {
 			athleteId: 'i1',
 			from: '2026-11-01',
 			next: '2026-11-01',
-			seen: []
+			seen: [],
+			rules: IMPORT_RULES
 		});
 		const { run } = setup({
 			state,
@@ -600,6 +602,7 @@ describe('ImportHistory', () => {
 			from: '2026-11-15',
 			next: '2026-12-18',
 			seen: ['a'],
+			rules: IMPORT_RULES,
 			initial: false
 		});
 		let riding = false;
@@ -662,6 +665,64 @@ describe('ImportHistory', () => {
 		]);
 	});
 
+	it('retakes swims skipped under older rules without fetching handled rides again', async () => {
+		const state = memoryImportState({
+			...finished,
+			rules: IMPORT_RULES - 1,
+			seen: ['old-swim', 'old-ride']
+		});
+		const { run, calls, names } = setup({
+			state,
+			activities: ok([
+				ride('old-swim', '2026-11-20', { type: 'Swim' }),
+				ride('old-ride', '2026-11-20')
+			]),
+			files: { 'old-swim': file, 'old-ride': file }
+		});
+		expect(await run({ from: '2026-11-01' })).toMatchObject(ok({ imported: 1, complete: true }));
+		expect(names).toEqual(['intervals-old-swim.fit']);
+		expect(calls.fitFile).toEqual(['old-swim']);
+		const saved = state.read();
+		expect(saved.ok).toBe(true);
+		if (saved.ok) {
+			expect(saved.value).not.toHaveProperty('retake');
+			expect(saved.value).not.toHaveProperty('retaken');
+		}
+	});
+
+	it('remembers retaken swims when an interrupted catch-up resumes', async () => {
+		const state = memoryImportState({
+			athleteId: 'i1',
+			from: '2026-11-01',
+			next: '2026-11-01',
+			seen: ['a', 'b'],
+			rules: IMPORT_RULES,
+			retake: ['swim'],
+			initial: true
+		});
+		const { run, calls } = setup({
+			state,
+			activities: ok([
+				ride('a', '2026-11-20', { type: 'Swim' }),
+				ride('b', '2026-11-21', { type: 'Swim' })
+			]),
+			files: { a: file, b: { ok: false, error: 'down', scope: 'server' } },
+			fitFiles: { ok: false, error: 'bulk down', scope: 'server' }
+		});
+		expect(await run({ from: '2026-11-01' })).toMatchObject(
+			ok({ complete: false, stopped: { why: 'failure' } })
+		);
+		expect(state.read()).toMatchObject(ok({ retaken: ['a'], stuck: 'b' }));
+		expect(await run({ from: '2026-11-01' })).toMatchObject(ok({ complete: true, failed: 1 }));
+		expect(calls.fitFile).toEqual(['a', 'b', 'b']);
+		const saved = state.read();
+		expect(saved.ok).toBe(true);
+		if (saved.ok) {
+			expect(saved.value).not.toHaveProperty('retake');
+			expect(saved.value).not.toHaveProperty('retaken');
+		}
+	});
+
 	it('fetches no file of an activity that is here', async () => {
 		const { run, calls } = setup({
 			activities: ok([ride('a', '2026-12-01'), ride('b', '2026-12-02'), ride('c', '2026-12-03')]),
@@ -682,10 +743,10 @@ describe('ImportHistory', () => {
 	});
 
 	it('keeps a note of an old activity that is not here, such as a deleted one', async () => {
-		const state = memoryImportState({ ...finished, rules: undefined, seen: ['deleted', 'swim'] });
+		const state = memoryImportState({ ...finished, rules: undefined, seen: ['deleted', 'hike'] });
 		const { run, calls } = setup({
 			state,
-			activities: ok([ride('deleted', '2026-11-20'), ride('swim', '2026-11-21', { type: 'Swim' })])
+			activities: ok([ride('deleted', '2026-11-20'), ride('hike', '2026-11-21', { type: 'Hike' })])
 		});
 		await run({ from: '2026-11-01' });
 		expect(calls.fitFile).toEqual([]);

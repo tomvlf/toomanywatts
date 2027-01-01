@@ -25,7 +25,7 @@ it('rejects distance steps instead of inventing a duration', () => {
 	);
 	expect(result).toEqual({
 		ok: false,
-		error: 'Library steps need a duration; distance steps are not supported yet.'
+		error: 'Distance steps are only available for swimming.'
 	});
 });
 
@@ -52,6 +52,46 @@ it('expands a ramp into one-minute steps at each part midpoint', () => {
 			steps: [
 				{ minutes: 1, percent: 40 },
 				{ minutes: 1, percent: 80 }
+			]
+		}
+	});
+});
+
+it('converts swimming distance and attaches the following rest', () => {
+	const result = swfToWorkout({
+		title: '10 × 100 m',
+		sport: 'swimming',
+		content: [
+			{
+				type: 'repeat',
+				count: 2,
+				content: [
+					{
+						type: 'step',
+						volume: { type: 'constant', quantity: 'distance', value: 100 },
+						intensity: {
+							type: 'constant',
+							quantity: 'speed',
+							value: { percent: 90, of: 'threshold' }
+						}
+					},
+					{
+						type: 'step',
+						effort: 'rest',
+						volume: { type: 'constant', quantity: 'duration', value: 20 }
+					}
+				]
+			}
+		]
+	});
+	expect(result).toEqual({
+		ok: true,
+		value: {
+			name: '10 × 100 m',
+			sport: 'swim',
+			steps: [
+				{ metres: 100, percent: 90, restSeconds: 20 },
+				{ metres: 100, percent: 90, restSeconds: 20 }
 			]
 		}
 	});

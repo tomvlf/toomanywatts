@@ -7,6 +7,9 @@
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { TIME, type TimeBox } from '$lib/ui/art/time.js';
+	import type { WATERTIME } from '$lib/ui/art/water-time.js';
+	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
+	import type { SportId } from '$lib/shared-kernel/sports';
 	import { n } from '$lib/ui/poster/shapes';
 	import { formatSpan } from '$lib/shared-kernel/units';
 	import { outputAt, type Side } from '../../application/queries/time-machine';
@@ -20,7 +23,9 @@
 
 	let {
 		low,
+		sport,
 		unit,
+		paceMetres,
 		now,
 		then,
 		stops,
@@ -31,8 +36,12 @@
 	}: {
 		/** The height under the words on the picture. */
 		low: number;
+		/** The chosen sport. */
+		sport: SportId;
 		/** Whether the sport is measured by power or by pace. */
 		unit: Unit;
+		/** The distance a displayed pace describes, in metres. */
+		paceMetres: number;
 		/** What the athlete can do today. */
 		now: Side;
 		/** What the athlete could do on the other day. */
@@ -103,7 +112,7 @@
 				curves,
 				scale
 			);
-			return [{ who, name, text: outputText(output, unit), y: scale.y(output), ...at }];
+			return [{ who, name, text: outputText(output, unit, paceMetres), y: scale.y(output), ...at }];
 		});
 	});
 	/** The left edge of the chosen time on the axis, which stays inside the picture. */
@@ -147,28 +156,43 @@
 		];
 	});
 
+	/** The water drawing, loaded only for a sport on the water. */
+	let waterArt = $state<typeof WATERTIME | null>(null);
+	const water = $derived(waterSport(sport) ? sport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (water)
+			void waterDrawing(water, 'time').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** The land under the lines; null until the scale and the words are known. */
-	const art = $derived(
-		scale && now.curve
-			? TIME.power({
-					w,
-					h: artH,
-					now: linePoints(now.curve, scale),
-					then: then.curve ? linePoints(then.curve, scale) : [],
-					foot: scale.foot,
-					words,
-					run: unit === 'pace'
-				})
-			: null
-	);
+	const art = $derived.by(() => {
+		if (!scale || !now.curve || !then.curve) return null;
+		const room = {
+			w,
+			h: artH,
+			now: linePoints(now.curve, scale),
+			then: then.curve ? linePoints(then.curve, scale) : [],
+			foot: scale.foot,
+			words,
+			run: unit === 'pace'
+		};
+		if (waterSport(sport)) return waterArt?.power(sport, room) ?? null;
+		return TIME.power(room);
+	});
 
 	/** The picture in one sentence, for people who hear the page. */
 	const spoken = $derived(
 		m.power_spoken(
 			formatSpan(seconds),
-			outputText(nowOutput, unit),
+			outputText(nowOutput, unit, paceMetres),
 			other,
-			outputText(thenOutput, unit)
+			outputText(thenOutput, unit, paceMetres)
 		)
 	);
 

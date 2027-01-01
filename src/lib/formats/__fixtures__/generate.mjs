@@ -48,12 +48,83 @@ function activity(sport, sparse = false) {
 	return encoder.close();
 }
 
+function poolSwim() {
+	const encoder = new FitEncoder();
+	encoder.writeMessage(0, [f(0, T.Enum, 1, 4), f(4, T.Uint32, 4, start)]);
+	const lengths = [
+		{ at: 0, seconds: 50, active: true, speed: 2000, strokes: 20 },
+		{ at: 50, seconds: 50, active: true, speed: 2000, strokes: 20 },
+		{ at: 100, seconds: 30, active: false, speed: 0, strokes: 0 },
+		{ at: 130, seconds: 100, active: true, speed: 1000, strokes: 40 }
+	];
+	for (const length of lengths) {
+		encoder.writeMessage(101, [
+			f(2, T.Uint32, 4, start + length.at),
+			f(253, T.Uint32, 4, start + length.at + length.seconds),
+			f(3, T.Uint32, 4, length.seconds * 1000),
+			f(5, T.Uint16, 2, length.strokes),
+			f(6, T.Uint16, 2, length.speed),
+			f(12, T.Enum, 1, length.active ? 1 : 0)
+		]);
+	}
+	encoder.writeMessage(18, [
+		f(2, T.Uint32, 4, start),
+		f(253, T.Uint32, 4, start + 230),
+		f(5, T.Enum, 1, 5),
+		f(6, T.Enum, 1, 17),
+		f(7, T.Uint32, 4, 230000),
+		f(9, T.Uint32, 4, 30000),
+		f(44, T.Uint16, 2, 10000)
+	]);
+	return encoder.close();
+}
+
+function sessionSwim() {
+	const encoder = new FitEncoder();
+	encoder.writeMessage(0, [f(0, T.Enum, 1, 4), f(4, T.Uint32, 4, start)]);
+	encoder.writeMessage(18, [
+		f(2, T.Uint32, 4, start),
+		f(253, T.Uint32, 4, start + 600),
+		f(5, T.Enum, 1, 5),
+		f(6, T.Enum, 1, 17),
+		f(7, T.Uint32, 4, 600000),
+		f(9, T.Uint32, 4, 100000),
+		f(44, T.Uint16, 2, 2500)
+	]);
+	return encoder.close();
+}
+
+function openWaterSwim() {
+	const encoder = new FitEncoder();
+	encoder.writeMessage(0, [f(0, T.Enum, 1, 4), f(4, T.Uint32, 4, start)]);
+	for (let second = 0; second < 4; second++) {
+		encoder.writeMessage(20, [
+			f(253, T.Uint32, 4, start + second),
+			f(73, T.Uint32, 4, 1500),
+			f(0, T.Sint32, 4, Math.round((51 / 180) * 2 ** 31)),
+			f(1, T.Sint32, 4, Math.round((4 / 180) * 2 ** 31))
+		]);
+	}
+	encoder.writeMessage(18, [
+		f(2, T.Uint32, 4, start),
+		f(253, T.Uint32, 4, start + 3),
+		f(5, T.Enum, 1, 5),
+		f(6, T.Enum, 1, 18),
+		f(7, T.Uint32, 4, 3000),
+		f(9, T.Uint32, 4, 600)
+	]);
+	return encoder.close();
+}
+
 /** @type {[string, Uint8Array][]} */
 const fixtures = [
 	['ride.fit', activity(2)],
 	['run.fit', activity(1)],
 	['missing.fit', activity(2, true)],
-	['unknown-sport.fit', activity(5)]
+	['unknown-sport.fit', activity(0)],
+	['pool-swim.fit', poolSwim()],
+	['session-swim.fit', sessionSwim()],
+	['open-water-swim.fit', openWaterSwim()]
 ];
 for (const [name, bytes] of fixtures) {
 	writeFileSync(new URL(name, import.meta.url), bytes);
@@ -102,7 +173,7 @@ writeFileSync(
 		],
 		'activities/101.fit.gz': [gzipSync(activity(2)), options],
 		'activities/102.gpx': [strToU8(RUN_GPX), options],
-		// The swim's file carries no session sport, so the manifest decides: an honest skip.
+		// The machine file and the manifest both identify this as a swim.
 		'activities/103.fit.gz': [gzipSync(activity(5)), options]
 	})
 );
@@ -127,6 +198,6 @@ writeFileSync(
 		],
 		'activities/101.fit.gz': [gzipSync(activity(2)), options],
 		'activities/102.gpx': [strToU8(NL_RUN_GPX), options],
-		'activities/103.fit.gz': [gzipSync(activity(5)), options]
+		'activities/103.fit.gz': [gzipSync(activity(0)), options]
 	})
 );

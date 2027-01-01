@@ -8,7 +8,8 @@
 	import { hours } from '$lib/shared-kernel/format';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { ROAD } from '$lib/ui/art/road.js';
-	import { landOf } from '../posters/land';
+	import type { GoalLook } from '$lib/ui/art/goals.js';
+	import { landOf, loadLand } from '../posters/land';
 	import RoadLand from './RoadLand.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import type { PosterId } from '../posters/poster';
@@ -109,6 +110,8 @@
 	let size = $state<RoadSize | null>(null);
 	/** Everything to draw now. */
 	let frame = $state.raw<RoadFrame | null>(null);
+	/** The land, moved directly in the same frame as the road. */
+	let landScene = $state<RoadLand>();
 	/** The bike's place on the road, kept reactive for the "Back to today" pill. */
 	let at = $state(1);
 	/** The last week reported to the parent, so a still bike does not re-report. */
@@ -137,6 +140,8 @@
 		if (!size) return;
 		at = place();
 		frame = roadFrame(size, season, at);
+		landScene?.move(at);
+		if (riderElement) goalLook.stroke?.(riderElement, at);
 		// Report the week under the bike, but not during the opening ride.
 		if (run <= 0) {
 			const under = weekUnder(season, at);
@@ -338,6 +343,23 @@
 		});
 	});
 
+	/** The land of this goal, with its water drawing when it has one. */
+	let goalLook = $state<GoalLook>(untrack(() => landOf(art)));
+	$effect(() => {
+		let active = true;
+		goalLook = landOf(art);
+		void loadLand(art)
+			.then((value) => {
+				if (active) goalLook = value;
+			})
+			.catch(() => {
+				if (active) goalLook = landOf(art);
+			});
+		return () => {
+			active = false;
+		};
+	});
+
 	/** The land of this season: drawn once for each size, after that only moved. */
 	const land = $derived.by(() => {
 		if (!size) return null;
@@ -351,11 +373,12 @@
 			now,
 			started: season.started,
 			wide,
-			look: landOf(art)
+			look: goalLook
 		});
 	});
-	/** You, seen from behind. */
-	const rider = $derived(ROAD.rider(who, sport === 'run'));
+	/** You, seen from behind, with the stroke of a sport on the water. */
+	const rider = $derived(goalLook.you?.(who) ?? ROAD.rider(who, sport === 'run'));
+	let riderElement = $state<HTMLElement>();
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a scroll area must take focus, so the arrow keys can move the road) -->
@@ -375,22 +398,30 @@
 	<div id="track">
 		<div class="stage" bind:this={stage}>
 			{#key land}
-				{#if land}<RoadLand {land} {at} />{/if}
+				{#if land}<RoadLand bind:this={landScene} {land} {at} split={!!goalLook.water} />{/if}
 			{/key}
 			<div id="stops">
 				{#if frame}
 					{#each frame.stops as stop (stop.index)}
-						{const place = $derived(size ? stoneStop(stop, size, season, at, wide) : stop)}
+						{const place = $derived(
+							size ? stoneStop(stop, size, season, at, wide, goalLook.water?.wide ?? 1) : stop
+						)}
 						{const week = $derived(weeks[stop.index])}
 						<button
 							class={[
 								'stop',
-								{ left: place.left, done: stop.index < (currentWeek ?? 0), here: stop.here }
+								{
+									left: place.left,
+									done: stop.index < (currentWeek ?? 0),
+									here: stop.here,
+									water: !!goalLook.water
+								}
 							]}
 							style:transform="translate({place.x}px, {place.y}px)"
 							style:--size="{place.size}px"
+							style:--scale={place.size / 40}
 							style:--s={stop.scale}
-							style:z-index={stop.here ? 1 : 0}
+							style:z-index={goalLook.water || stop.here ? 1 : 0}
 							aria-current={stop.here ? 'true' : undefined}
 							onclick={() => onStopClick(stop.index)}
 							aria-label={m.stop_aria(
@@ -435,13 +466,17 @@
 			{/if}
 			{#if frame}
 				<span
-					class={['rider', { wide }]}
+					class={['rider', { wide, water: !!goalLook.water }]}
 					id="rider"
+					bind:this={riderElement}
 					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm
 						? 0
 						: frame.rider.turn / 2}deg)"
 				>
-					<Drawing art={rider} box={[-60, -176, 120, 184]} />
+					<Drawing
+						art={rider}
+						box={goalLook.water ? [-60, -110, 120, 120] : [-60, -176, 120, 184]}
+					/>
 				</span>
 			{/if}
 			<header class="head" bind:clientHeight={headHeight}>
@@ -549,6 +584,14 @@
 		font-style: normal;
 		font-weight: 800;
 	}
+	button.stop.water i {
+		width: 40px;
+		height: 40px;
+		transform: translateX(calc((var(--size, 40px) - 40px) / 2)) scale(var(--scale, 1));
+	}
+	button.stop.water.left i {
+		transform: translateX(calc((40px - var(--size, 40px)) / 2)) scale(var(--scale, 1));
+	}
 	.stop span {
 		display: grid;
 		padding: 0.1rem 0.6rem;
@@ -557,6 +600,12 @@
 		font-weight: 650;
 		line-height: 1.2;
 		white-space: nowrap;
+	}
+	button.stop.water span {
+		transform: translateX(calc(var(--size, 40px) - 40px));
+	}
+	button.stop.water.left span {
+		transform: translateX(calc(40px - var(--size, 40px)));
 	}
 	.stop.here span {
 		margin-inline: 0.75rem;
@@ -582,6 +631,17 @@
 	}
 	.rider.wide {
 		--tall: 134px;
+	}
+	.rider.water {
+		--tall: 67.2px;
+		z-index: 0;
+		width: var(--tall);
+		height: var(--tall);
+		margin: calc(var(--tall) * -0.9167) 0 0 calc(var(--tall) * -0.5);
+		transform-origin: 50% 91.67%;
+	}
+	.rider.water.wide {
+		--tall: 87.36px;
 	}
 	.rider :global(svg) {
 		width: 100%;

@@ -167,15 +167,25 @@ const WORLDS: Readonly<Record<string, World>> = {
 	}
 };
 
-/** The places that have a road. */
-export const PLACES = Object.keys(WORLDS);
+/** A water race uses the lane geometry of an existing flat road; WATERTIME draws the water around it. */
+const WATER_ROADS: Readonly<Record<string, string>> = {
+	swim1500: 'flat',
+	open3: 'five',
+	open5: 'ten'
+};
+
+/** The ordinary or water world of a place. */
+const worldOf = (id: string): World | undefined => WORLDS[id] ?? WORLDS[WATER_ROADS[id]!];
+
+/** The places that have a road or a lane. */
+export const PLACES = [...Object.keys(WORLDS), ...Object.keys(WATER_ROADS)];
 
 /**
  * The mountain a place climbs at one size: middle, summit, foot and half its width, in pixels.
  * Null for a road without a mountain. The road of `placeRoad` runs up it.
  */
 export function mountOf(id: string, w: number, h: number): Mount | null {
-	const world = WORLDS[id];
+	const world = worldOf(id);
 	if (!world?.mount) return null;
 	const [x, top, base, half] = world.mount;
 	return {
@@ -190,7 +200,7 @@ export function mountOf(id: string, w: number, h: number): Mount | null {
 
 /** The road through a place at one size. */
 export function placeRoad(id: string, w: number, h: number): PlaceRoad {
-	const world = WORLDS[id]!;
+	const world = worldOf(id)!;
 	const u = Math.min(1.7, Math.max(0.62, h / 390));
 	const mount = mountOf(id, w, h) ?? { x: 0, top: 0, base: 0, half: 0 };
 	const points = smooth(world.route({ w, h, u, mount }), world.curved);

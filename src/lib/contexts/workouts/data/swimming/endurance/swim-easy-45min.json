@@ -1,0 +1,24 @@
+{
+	"version": "0.4.0",
+	"title": "Easy swim 45 min",
+	"description": "Forty-five easy minutes; duration does not depend on CSS.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "step",
+			"volume": {
+				"type": "constant",
+				"quantity": "duration",
+				"value": 2700
+			},
+			"intensity": {
+				"type": "constant",
+				"quantity": "speed",
+				"value": {
+					"percent": 70,
+					"of": "threshold"
+				}
+			}
+		}
+	]
+}

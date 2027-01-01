@@ -6,8 +6,9 @@
 import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activity-identity';
 import { ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
-import type { Recording } from '../../../analysis/application/dto';
-import type { ImportedActivityStore } from '../../../outdoor/application/dto';
+import { jobId, type Recording } from '../../../analysis/application/dto';
+import { isTypedSwimReplacement } from '$lib/shared-kernel/typed-swim';
+import type { ImportedActivityStore, ImportedBundle } from '../../../outdoor/application/dto';
 import type { Track, TrackRow } from '../../../outdoor/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
@@ -52,6 +53,7 @@ export function importedActivityStore(
 					}
 					const identities = new Map<string, { startedAt: number; sport: string }>();
 					for (const row of recordings) {
+						if (row.typed) continue;
 						let startedAt = recordingStart(row);
 						// Undated legacy rows keep their first sample apart since the samples split.
 						if (startedAt === null) {
@@ -133,6 +135,7 @@ export function importedActivityStore(
 								'analysis.samples',
 								'analysis.digests',
 								'analysis.deleted',
+								'analysis.jobs',
 								'outdoor.tracks'
 							],
 							'readwrite'
@@ -146,13 +149,17 @@ export function importedActivityStore(
 							const recordings = tx.objectStore('analysis.recordings');
 							const deleted = tx.objectStore('analysis.deleted');
 							// Another tab or a saved ride came in between: look again, in this transaction.
-							const stored = new Set(
-								(await recordings.count()) === counted
+							const storedRows =
+								(await recordings.count()) === counted &&
+								!bundles.some(({ recording }) => sportId(recording.sport) === 'swim')
 									? []
-									: (await recordings.getAll()).flatMap((row) => {
-											const at = recordingStart(row);
-											return at === null ? [] : [activityIdentity(at, row.sport ?? 'ride')];
-										})
+									: await recordings.getAll();
+							const stored = new Set(
+								storedRows.flatMap((row) => {
+									if (row.typed) return [];
+									const at = recordingStart(row);
+									return at === null ? [] : [activityIdentity(at, row.sport ?? 'ride')];
+								})
 							);
 							/** The identities of one activity; none when its start is unknown. */
 							const identities = (row: Recording) => {
@@ -163,7 +170,33 @@ export function importedActivityStore(
 								identities(recording).some((identity) => stored.has(identity))
 							);
 							const fresh = bundles.filter((bundle) => !here.includes(bundle));
-							for (const { recording, track } of fresh) {
+							const prepared: ImportedBundle[] = [];
+							let replaced = false;
+							for (const bundle of fresh) {
+								const replacements = storedRows.filter((row) =>
+									isTypedSwimReplacement(row, bundle.recording)
+								);
+								const linked = replacements.find((row) => row.plannedSessionId);
+								const recording: Recording = replacements.length
+									? {
+											...bundle.recording,
+											...(bundle.recording.planId == null && linked?.planId
+												? { planId: linked.planId }
+												: {}),
+											...(bundle.recording.plannedSessionId == null && linked?.plannedSessionId
+												? { plannedSessionId: linked.plannedSessionId }
+												: {}),
+											...(bundle.recording.sessionRpe == null && linked?.sessionRpe != null
+												? { sessionRpe: linked.sessionRpe }
+												: {})
+										}
+									: bundle.recording;
+								for (const row of replacements) {
+									await recordings.delete(row.id);
+									await tx.objectStore('analysis.samples').delete(row.id);
+									await tx.objectStore('analysis.jobs').delete(jobId('performance', row.id));
+									replaced = true;
+								}
 								// The summary row stays small; samples go to their own store.
 								const split = splitRecording(recording);
 								await recordings.add(split.recording);
@@ -171,12 +204,14 @@ export function importedActivityStore(
 									await tx
 										.objectStore('analysis.samples')
 										.add({ id: recording.id, samples: recording.samples ?? [] });
-								if (track) await tx.objectStore('outdoor.tracks').add(encodeTrack(track));
+								if (bundle.track) await tx.objectStore('outdoor.tracks').add(encodeTrack(bundle.track));
 								for (const identity of identities(recording)) await deleted.delete(identity);
+								prepared.push({ ...bundle, recording });
 							}
+							if (replaced) await dropSummaries(tx);
 							await keepSummaries(
 								tx,
-								fresh.map(({ recording }) => recording)
+								prepared.map(({ recording }) => recording)
 							);
 							const total = await recordings.count();
 							return { total, skipped: here.map(({ recording }) => recording.id) };

@@ -29,6 +29,8 @@ export const fr: Messages = {
 
 	title_home: 'Accueil',
 	title_activities: 'Activités',
+	title_swim: 'Saisir une nage',
+	title_pool: 'À la piscine',
 	title_activity: 'Activité',
 	title_athlete: 'Athlète',
 	title_calendar: 'Calendrier',
@@ -173,6 +175,7 @@ export const fr: Messages = {
 	form_label: (word) => `Forme : ${word}`,
 
 	action_start: 'Démarrer',
+	action_pool: 'À la piscine',
 	pick_one: 'Choisir une séance',
 	first_sport: (sport) => `${sport} : première fois`,
 	no_plan_needed: 'Aucun plan nécessaire',

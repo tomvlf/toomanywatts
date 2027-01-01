@@ -79,6 +79,18 @@ describe('the numbers', () => {
 			{ name: '20 min', now: '4:40', then: '4:39', won: 'then' }
 		]);
 	});
+	it('shows swim distance per week and pace per 100 metres', () => {
+		const swim = (css: number, best: number): Figure[] => [
+			{ kind: 'kilometres', value: 14 },
+			{ kind: 'threshold', value: 100 / css },
+			{ kind: 'distance', metres: 400, value: 100 / best }
+		];
+		expect(rows(swim(125, 120), swim(130, 125), 'pace', 100)).toMatchObject([
+			{ name: 'Km a week', now: '14.0', then: '14.0', won: null },
+			{ name: 'Pace', now: '2:05', then: '2:10', won: 'now' },
+			{ name: '400 m', now: '2:00', then: '2:05', won: 'now' }
+		]);
+	});
 });
 
 describe('climbs and races', () => {
@@ -93,6 +105,7 @@ describe('climbs and races', () => {
 it('writes watts and paces', () => {
 	expect(outputText(261.6, 'watts')).toBe('262 W');
 	expect(outputText(1000 / 290, 'pace')).toBe('4:50 /km');
+	expect(outputText(100 / 125, 'pace', 100)).toBe('2:05 /100 m');
 	expect(outputText(null, 'watts')).toBe('--');
 });
 

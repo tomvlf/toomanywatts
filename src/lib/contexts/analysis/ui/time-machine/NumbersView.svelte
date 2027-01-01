@@ -7,6 +7,8 @@
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { TIME } from '$lib/ui/art/time.js';
+	import type { WATERTIME } from '$lib/ui/art/water-time.js';
+	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import Badge from './Badge.svelte';
 	import { roadCenter, roadWide } from './sunny';
@@ -89,12 +91,27 @@
 				}))
 			: []
 	);
+	/** The water drawing, loaded only for a sport on the water. */
+	let waterArt = $state<typeof WATERTIME | null>(null);
+	const water = $derived(waterSport(sport) ? sport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (water)
+			void waterDrawing(water, 'time').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** The landscape; null until the size and the rows are known. */
-	const art = $derived(
-		w > 0 && h > 0 && rows.length && measured.length
-			? TIME.numbers({ w, h: artH, road: crest, rows: measured, run: sport === 'run' })
-			: null
-	);
+	const art = $derived.by(() => {
+		if (!(w > 0 && h > 0 && rows.length && measured.length)) return null;
+		const room = { w, h: artH, road: crest, rows: measured, run: sport === 'run' };
+		if (waterSport(sport)) return waterArt?.numbers(sport, room) ?? null;
+		return TIME.numbers(room);
+	});
 	/** The names stay near the middle: at most 15% of the width. */
 	const near = (by: number) => Math.min(15, Math.max(-15, by));
 </script>

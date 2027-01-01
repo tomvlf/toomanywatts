@@ -16,10 +16,11 @@ import { GetWorkoutProfile, type WorkoutProfileDto } from './application/queries
  */
 export const workoutProfile = async (
 	workoutId: ID,
-	ftp: number | null = null
+	ftp: number | null = null,
+	paceSeconds: number | null = null
 ): Promise<Result<WorkoutProfileDto>> => {
 	const runtime = workoutsRuntime();
 	return runtime
-		? GetWorkoutProfile(runtime.reader, SPORTS, runtime.library, { ftp })(workoutId)
+		? GetWorkoutProfile(runtime.reader, SPORTS, runtime.library, { ftp, paceSeconds })(workoutId)
 		: err('Workout storage is not ready yet.');
 };

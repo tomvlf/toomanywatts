@@ -99,8 +99,11 @@
 				? m.threshold_heart_rate
 				: m.body_weight
 	);
+	const paceMetres = $derived(descriptor.ok ? (descriptor.value.paceMetres ?? 1000) : 1000);
 	/** The unit of the value. */
-	const unit = $derived(field === 'main' ? (pace ? '/km' : 'W') : field === 'hr' ? 'bpm' : 'kg');
+	const unit = $derived(
+		field === 'main' ? (pace ? (paceMetres === 1000 ? '/km' : `/${paceMetres} m`) : 'W') : field === 'hr' ? 'bpm' : 'kg'
+	);
 
 	/** The entry value this sheet edits. */
 	const valueField = $derived(
@@ -133,7 +136,7 @@
 	/** A moment as a date, such as 2026-12-26. */
 	const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
 	/** A pace as minutes and seconds. */
-	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
+	const clock = (seconds: number) => formatPace(seconds, paceMetres).split(' ')[0];
 	/** A value as the dial shows it. */
 	const show = (v: number) =>
 		valueField === 'paceSeconds'
@@ -196,7 +199,9 @@
 		if (!text) return err(m.enter_value);
 		if (valueField === 'paceSeconds') {
 			const parts = /^(\d+):([0-5]\d)$/.exec(text);
-			return parts ? ok(Number(parts[1]) * 60 + Number(parts[2])) : err(m.enter_pace);
+			return parts
+				? ok(((Number(parts[1]) * 60 + Number(parts[2])) * 1000) / paceMetres)
+				: err(m.enter_pace);
 		}
 		if (valueField === 'weightKg')
 			return /^\d+([.,]\d+)?$/.test(text)
@@ -261,16 +266,19 @@
 			: field === 'hr'
 				? `${v} bpm`
 				: pace
-					? formatPace(v)
+					? formatPace(v, paceMetres)
 					: `${v} W`;
 
-	/** The change over 90 days in plain words; pace is compared in seconds per km. */
+	/** The change over 90 days in plain words, in the sport's own pace unit. */
 	function changeText(f: ThresholdFact): string {
 		if (f.earlier === null) return m.change_new;
 		const delta = f.value - f.earlier;
 		if (delta === 0) return m.change_same;
-		if (f.field === 'paceSeconds')
-			return m.change_pace(Math.abs(delta), delta < 0 ? m.faster : m.slower);
+		if (f.field === 'paceSeconds') {
+			const displayed = (delta * paceMetres) / 1000;
+			const absolute = Math.round(Math.abs(displayed) * 10) / 10;
+			return m.change_pace(absolute, displayed < 0 ? m.faster : m.slower, paceMetres);
+		}
 		return m.change_value(
 			`${delta > 0 ? '+' : '−'}${Math.abs(delta)}`,
 			f.field === 'hr' ? 'bpm' : 'W'
@@ -283,7 +291,8 @@
 	/** Makes the value one step higher or lower. */
 	function step(by: number) {
 		if (stepBase === null) return;
-		const next = stepBase + by * (field === 'kg' ? 0.1 : 1);
+		const next =
+			stepBase + by * (field === 'kg' ? 0.1 : valueField === 'paceSeconds' ? 1000 / paceMetres : 1);
 		if (next <= 0) return;
 		value = show(next);
 		touched = true;
@@ -355,7 +364,7 @@
 	const past = $derived((entries ?? []).filter((e) => e[valueField] != null));
 	/** An earlier value as text. */
 	const pastValue = (e: ThresholdEntry) =>
-		valueField === 'paceSeconds' ? formatPace(e.paceSeconds) : `${show(e[valueField]!)} ${unit}`;
+		valueField === 'paceSeconds' ? formatPace(e.paceSeconds, paceMetres) : `${show(e[valueField]!)} ${unit}`;
 	/** Whether an earlier value was estimated. */
 	const estimated = (e: ThresholdEntry) =>
 		(field === 'main'

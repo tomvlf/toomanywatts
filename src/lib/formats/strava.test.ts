@@ -124,14 +124,14 @@ describe('activities.csv manifest', () => {
 	it('keeps unmapped types as file-deferred rows and skips only missing files', () => {
 		const result = parseActivitiesCsv(
 			'Activity Date,Activity Type,Filename\n' +
-				'"Oct 2, 2024",Swim,activities/3.fit.gz\n' +
+				'"Oct 2, 2024",Curling,activities/3.fit.gz\n' +
 				'"Oct 3, 2024",Hike,\n' +
 				'"Oct 4, 2024",,activities/5.fit.gz\n'
 		);
 		expect(result).toMatchObject({
 			ok: true,
 			value: [
-				{ ok: true, filename: 'activities/3.fit.gz', type: 'Swim', sport: null },
+				{ ok: true, filename: 'activities/3.fit.gz', type: 'Curling', sport: null },
 				{ ok: false, reason: 'No activity file in the export.' },
 				// Without any type the file's own metadata must decide the sport.
 				{ ok: true, filename: 'activities/5.fit.gz', type: null, sport: null }
@@ -193,10 +193,31 @@ describe('activities.csv manifest', () => {
 		});
 	});
 
+	it('normalizes localized swim names and keeps their pool or open-water kind', () => {
+		const result = parseActivitiesCsv(
+			'Activity Type,Filename\n' +
+				'Natación,activities/1.fit.gz\n' +
+				'Natação,activities/2.fit.gz\n' +
+				'Nage en eau libre,activities/3.fit.gz\n' +
+				'Openwaterzwemmen,activities/4.fit.gz\n' +
+				'Pool Swim,activities/5.fit.gz'
+		);
+		expect(result).toMatchObject({
+			ok: true,
+			value: [
+				{ ok: true, sport: 'swim', kind: null },
+				{ ok: true, sport: 'swim', kind: null },
+				{ ok: true, sport: 'swim', kind: 'open-water' },
+				{ ok: true, sport: 'swim', kind: 'open-water' },
+				{ ok: true, sport: 'swim', kind: 'pool' }
+			]
+		});
+	});
+
 	it('maps an unregistered type once its sport is in the registry', () => {
 		const registry = registerSports({
-			id: 'swim',
-			label: 'Swim',
+			id: 'curling',
+			label: 'Curling',
 			indoorControl: [],
 			outdoorSensors: ['hr'],
 			metrics: [],
@@ -206,10 +227,10 @@ describe('activities.csv manifest', () => {
 		});
 		if (!registry.ok) throw new Error(registry.error);
 		const result = parseActivitiesCsv(
-			'Activity Type,Filename\nSwim,activities/3.fit.gz',
+			'Activity Type,Filename\nCurling,activities/3.fit.gz',
 			registry.value
 		);
-		expect(result).toMatchObject({ ok: true, value: [{ ok: true, sport: 'swim' }] });
+		expect(result).toMatchObject({ ok: true, value: [{ ok: true, sport: 'curling' }] });
 	});
 
 	it('rejects manifests without a recognizable file column, malformed quotes and no rows alike', () => {
@@ -353,9 +374,9 @@ describe('Strava bulk export archive', () => {
 			time: Date.parse('2026-01-02T08:00:00Z')
 		});
 		expect(swim).toMatchObject({
-			ok: false,
-			kind: 'skipped',
-			reason: 'Unsupported activity type: Swim'
+			ok: true,
+			sport: 'swim',
+			file: { kind: 'fit', activity: { sport: 'swim' } }
 		});
 		expect(hike).toMatchObject({
 			ok: false,

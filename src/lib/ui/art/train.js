@@ -65,7 +65,18 @@ export const TRAIN = (() => {
 				0.168 * s,
 				`<g transform="translate(-49.5 -34)">${F.rider('climb', 'man', { water: 0.6 })}</g>`
 			),
-		room: (r, edge, s) =>
+		/** `who` is the person in the room, on a bike or on another machine. */
+		room: (
+			r,
+			edge,
+			s,
+			who = stand(
+				8,
+				r + 0.4 * s,
+				0.168 * s,
+				`<g transform="translate(-49.5 -34)">${F.rider('steady', 'man', { water: 0.6, indoor: true })}</g>`
+			)
+		) =>
 			dot([0, 0], edge, '#cfe6e2') +
 			// Boards on the wall, then the floor.
 			line(
@@ -141,12 +152,7 @@ export const TRAIN = (() => {
 				0.3 * s,
 				`<g transform="translate(0 -34)">${B.fan('#fff3ea', '#46606a', '#9ad0cb')}</g>`
 			) +
-			stand(
-				8,
-				r + 0.4 * s,
-				0.168 * s,
-				`<g transform="translate(-49.5 -34)">${F.rider('steady', 'man', { water: 0.6, indoor: true })}</g>`
-			),
+			who,
 		outside: (r, edge, s) =>
 			dot([0, 0], edge, '#a9dcf2') +
 			stand(-64, r + 19 * s, 1, dot([0, 0], 6 * s, '#fff7d6')) +
@@ -182,6 +188,8 @@ export const TRAIN = (() => {
 				`<g transform="translate(-49.5 -34)">${F.rider('steady', 'man', { water: 0.6 })}</g>`
 			)
 	};
+	/** What the worlds of another sport are made of. */
+	const parts = { stand, hills, room: WORLD.room };
 	/** Where the record lies in a box of w by h pixels, with the sizes of the app's record.ts. */
 	const measure = (w, h) => {
 		const r = Math.min(w, h) / 2 - 16;
@@ -247,8 +255,8 @@ export const TRAIN = (() => {
 		);
 	};
 	/**
-	 * What lies on the record: light, the label with its `world` (hills, room or outside) around the
-	 * play button of radius `button`, and the arm with its needle on the first second of the ride.
+	 * What lies on the record: light, the label with its `world` (hills, room or outside, or the
+	 * drawing of another sport's world) around the play button of radius `button`, and the arm with its needle on the first second of the ride.
 	 */
 	const arm = ({ w, h, world: kind, button }) => {
 		const { r, hub, cx, cy, top } = measure(w, h);
@@ -278,7 +286,7 @@ export const TRAIN = (() => {
 			// The label.
 			`<clipPath id="${clip}"><circle r="${n(hub - 1)}"/></clipPath>` +
 			dot([0, 0], hub, '#fff6e8') +
-			`<g clip-path="url(#${clip})">${WORLD[kind](world, hub - 2.6, (hub - world) / 34)}</g>` +
+			`<g clip-path="url(#${clip})">${(WORLD[kind] ?? kind)(world, hub - 2.6, (hub - world) / 34)}</g>` +
 			ring([0, 0], hub - 1.3, 2.6, '#fff6e8') +
 			ring([0, 0], hub, 0.8, '#1b0b22', 'opacity=".5"') +
 			`</g>` +
@@ -311,5 +319,5 @@ export const TRAIN = (() => {
 			`<g transform="translate(${n(hx)} ${n(hy)}) rotate(-9)">${fill('M16 -8L-8 -7C-10 -7 -11 -6 -11 -4V4C-11 6 -10 7 -8 7L16 5z', '#f3eaf7')}${fill('M16 0L-11 .500V4C-11 6 -10 7 -8 7L16 5z', '#b7a3c4')}${fill('M-8 7L-7 12L-3 7z', '#f0533f')}${line('M2 -5V4M7 -5V4', '#8f7a9f', 1)}${dot([-6, 0], 1.5, '#6b557b')}</g>`
 		);
 	};
-	return { deck, arm };
+	return { deck, arm, parts };
 })();

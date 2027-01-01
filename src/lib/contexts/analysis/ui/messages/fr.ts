@@ -45,6 +45,13 @@ export const fr: Messages = {
 	remove: 'Retirer',
 	estimate: 'Estimation',
 	optional: 'Facultatif',
+	add_typed_swim: 'Saisir une nage',
+	typed_in: 'Saisi',
+	typed_swim: 'Nage saisie',
+	distance_metres: 'Distance (mètres)',
+	duration_minutes: 'Durée (minutes)',
+	session_effort: 'Effort ressenti (RPE, facultatif)',
+	typed_swim_load_help: 'La charge utilise distance, temps et CSS. Sans CSS elle reste -- ; le RPE est conservé pour Coach.',
 
 	stat_distance: 'Distance',
 	stat_time: 'Temps',
@@ -420,6 +427,7 @@ export const fr: Messages = {
 	form_was: (now, then) => `Fraîcheur ${now}, était ${then}`,
 	fitness: 'Forme',
 	hours_a_week: 'Heures par semaine',
+	kilometres_a_week: 'Km par semaine',
 	w_per_todays_kg: 'W par kg d’aujourd’hui',
 	w_per_kg: 'W par kg',
 	sprint: 'Sprint',
@@ -588,7 +596,8 @@ export const fr: Messages = {
 	enter_ftp: 'Saisissez la FTP en watts entiers.',
 	change_new: 'Nouveau au cours des 90 derniers jours',
 	change_same: 'Identique à il y a 90 jours',
-	change_pace: (abs, direction) => `${abs} s/km ${direction} qu’il y a 90 jours`,
+	change_pace: (abs, direction, metres) =>
+		`${abs} s/${metres === 1000 ? 'km' : `${metres} m`} ${direction} qu’il y a 90 jours`,
 	change_value: (signedDelta, unit) => `${signedDelta} ${unit} par rapport à il y a 90 jours`,
 	estimated_suffix: ', estimé',
 	set_days_ago: (n) => `Défini il y a ${n} jours`,
@@ -700,6 +709,8 @@ export const fr: Messages = {
 	saved_pace: (label, pace, date) => `${label} ${pace} enregistré · ${date}`,
 	save_pace: (pace) => `Enregistrer ${pace}`,
 	test_30min: 'Test de 30 minutes',
+	css_title: 'Vitesse critique de nage (CSS)',
+	css_basis: (basis) => `À partir de ${basis}`,
 
 	/** Search dialog, activity table and period-head words. */
 	filter_from: (date) => `Du ${date}`,
@@ -767,9 +778,11 @@ export const fr: Messages = {
 	/** Athlete zones table column words. */
 	bike_zones: 'Zones vélo',
 	run_zones: 'Zones course à pied',
+	swim_zones: 'Zones natation',
 	zone: 'Zone',
 	watts: 'Watts',
 	min_per_km: 'Min/km',
+	min_per_100m: 'Min/100 m',
 	unread_workout: 'La séance n’a pas pu être lue',
 	unread_track: 'Le tracé GPS n’a pas pu être lu',
 	unread_samples: 'Les mesures n’ont pas pu être lues',

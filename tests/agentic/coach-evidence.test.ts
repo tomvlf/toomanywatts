@@ -52,6 +52,7 @@ const METHOD_FILES = [
 	'src/lib/contexts/analysis/domain/ftp-estimate.ts',
 	'src/lib/contexts/analysis/domain/threshold-review.ts',
 	'src/lib/contexts/analysis/domain/pace-estimate.ts',
+	'src/lib/contexts/analysis/domain/css-estimate.ts',
 	'src/lib/contexts/analysis/domain/hr-estimate.ts',
 	'src/lib/contexts/analysis/domain/heart-range.ts',
 	'src/lib/contexts/analysis/domain/rpe-estimate.ts',

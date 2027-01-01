@@ -7,6 +7,8 @@ mark says what became of it. Tapping one shows that day.
 <script lang="ts">
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { HOME, type HomeKind, type HomeSteps } from '$lib/ui/art/home.js';
+	import type { WATER } from '$lib/ui/art/water.js';
+	import { waterDrawing, waterKind } from '$lib/ui/art/water-load';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { RoadDay } from '../../application/queries/coach-road';
 	import CoachIcon from './CoachIcon.svelte';
@@ -37,6 +39,31 @@ mark says what became of it. Tapping one shows that day.
 
 	/** The active locale's words; the layout re-mounts this on a language switch. */
 	const m = messages();
+	/** The water drawing, loaded only when this week has a day on the water. */
+	let waterArt = $state<typeof WATER | null>(null);
+	const sport = $derived.by(() => {
+		for (const day of days) {
+			const own = waterKind(land(day).kind);
+			if (own) return own;
+		}
+		return null;
+	});
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (sport)
+			void waterDrawing(sport, 'home').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
+	/** One day's tile; a water day waits for its own drawing, other days stay on HOME. */
+	const tile = (kind: Exclude<HomeKind, 'new'>, steps: HomeSteps | null, width: number, height: number) =>
+		waterKind(kind)
+			? (waterArt?.tile(kind, steps, width, height) ?? '')
+			: HOME.tile(kind, steps, width, height);
 	/** The height of a day without a workout, in pixels. */
 	const LOW = 22;
 	/** The width of the strip, in pixels. */
@@ -84,7 +111,7 @@ mark says what became of it. Tapping one shows that day.
 		>
 			<i style:height="{high}px">
 				{#if w}
-					<Drawing art={HOME.tile(kind, steps, each, high)} box={[0, 0, each, high]} class="land" />
+					<Drawing art={tile(kind, steps, each, high)} box={[0, 0, each, high]} class="land" />
 				{/if}
 				{#if day.mark === 'done'}
 					<em><CoachIcon name="check" size={13} /></em>

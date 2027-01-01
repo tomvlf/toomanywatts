@@ -138,6 +138,7 @@ export function AnalyzeRecording(deps: {
 			deps.trackGrades &&
 			descriptor.ok &&
 			descriptor.value.unit === 'pace' &&
+			sport === 'run' &&
 			samples.some((sample) => sample.speedMps !== null) &&
 			samples.every((sample) => sample.grade === null)
 		) {
@@ -161,6 +162,7 @@ export function AnalyzeRecording(deps: {
 					registry: deps.registry ?? SPORTS,
 					samples,
 					thresholds,
+					...(recording.swim && { swim: recording.swim }),
 					...known
 				});
 			} catch (error) {
@@ -169,7 +171,7 @@ export function AnalyzeRecording(deps: {
 			if (!result.ok) return result;
 			fields = recordingFields(result.value);
 		}
-		if (recording.trackId && deps.trackTotals) {
+		if (recording.trackId && deps.trackTotals && sport !== 'swim') {
 			const totals = await deps.trackTotals(recording.trackId);
 			if (!totals.ok) return totals;
 			const summary = withTrack(fields.summary ?? null, totals.value);

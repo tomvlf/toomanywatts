@@ -8,36 +8,47 @@ import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Workout, WorkoutStep } from '../../domain/model';
 import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
 import type { ExportStep, WorkoutExportDto } from '../dto';
+import { isDistanceStep } from '../../domain/services/distance';
 
 /**
  * Project one stored step to its export shape: the target kind exactly as authored (a threshold
  * percentage, watts, a pace range in seconds per kilometre or a heart-rate range in bpm), with
  * cadence carried when present and never invented.
  */
-function toExportStep(step: WorkoutStep): ExportStep {
+function toExportStep(step: WorkoutStep): Result<ExportStep> {
+	if (isDistanceStep(step))
+		return ok({
+			metres: step.metres,
+			...(step.restSeconds !== undefined ? { restSeconds: step.restSeconds } : {}),
+			kind: 'percent',
+			percent: step.percent
+		});
+	const minutes = step.minutes;
+	if (typeof minutes !== 'number') return err('Workout step has no duration or distance.');
 	const cadence = step.cadence === undefined ? {} : { cadence: step.cadence };
 	if (step.percent !== undefined)
-		return { minutes: step.minutes, kind: 'percent', percent: step.percent, ...cadence };
+		return ok({ minutes, kind: 'percent', percent: step.percent, ...cadence });
 	const { target } = step;
+	if (!target) return err('Workout step has no target.');
 	switch (target.kind) {
 		case 'power':
-			return { minutes: step.minutes, kind: 'power', watts: target.watts, ...cadence };
+			return ok({ minutes, kind: 'power', watts: target.watts, ...cadence });
 		case 'pace':
-			return {
-				minutes: step.minutes,
+			return ok({
+				minutes,
 				kind: 'pace',
 				min: target.min,
 				max: target.max,
 				...cadence
-			};
+			});
 		case 'hr':
-			return {
-				minutes: step.minutes,
+			return ok({
+				minutes,
 				kind: 'hr',
 				min: target.min,
 				max: target.max,
 				...cadence
-			};
+			});
 	}
 }
 
@@ -63,13 +74,20 @@ export const readWorkoutExport =
 					const loaded = await library.get(id);
 					if (loaded.ok) workout = loaded.value ?? undefined;
 				}
-				if (workout)
+				if (workout) {
+					const steps: ExportStep[] = [];
+					for (const step of workout.steps) {
+						const converted = toExportStep(step);
+						if (!converted.ok) return converted;
+						steps.push(converted.value);
+					}
 					found.push({
 						id: workout.id,
 						name: workout.name,
 						sport: workout.sport,
-						steps: workout.steps.map(toExportStep)
+						steps
 					});
+				}
 			}
 			return ok(found);
 		} catch (error) {

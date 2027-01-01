@@ -8,6 +8,7 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import type { ThresholdHistoryRepository } from '../../../domain/ports';
 import { PACE_RANGE } from '../../../domain/pace-estimate';
+import { CSS_RANGE } from '../../../domain/css-estimate';
 import { thresholdEntryId, utcMidnight, type ThresholdEntry } from '../../../domain/thresholds';
 import '../../../domain/events';
 
@@ -46,11 +47,8 @@ export function RecordEstimatedPace(
 		if (!Number.isFinite(effectiveFrom) || utcMidnight(effectiveFrom) !== effectiveFrom)
 			return err('The estimate has an invalid start date.');
 		if (effectiveFrom > utcMidnight(now)) return err('The estimate starts in the future.');
-		if (
-			!Number.isInteger(paceSeconds) ||
-			paceSeconds < PACE_RANGE.min ||
-			paceSeconds > PACE_RANGE.max
-		)
+		const range = sport.value.id === 'swim' ? CSS_RANGE : PACE_RANGE;
+		if (!Number.isInteger(paceSeconds) || paceSeconds < range.min || paceSeconds > range.max)
 			return err('The estimated pace is outside the plausible range.');
 		const id = thresholdEntryId(sport.value.id, effectiveFrom);
 		let existing: ThresholdEntry | undefined;

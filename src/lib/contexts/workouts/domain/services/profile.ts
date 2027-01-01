@@ -15,6 +15,7 @@ import type {
 	Workout,
 	WorkoutStep
 } from '../model';
+import { distanceStepSeconds, isDistanceStep } from './distance';
 
 /** Training zone Z1..Z7, counted from the sport's zone floors; unzoned seconds stay null. */
 export type Zone = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -69,6 +70,10 @@ export type ProfileSegment = Readonly<{
 	toValue: number | null;
 	/** Zone of the segment's most intense endpoint. */
 	zone: Zone | null;
+	/** Distance of a swim effort; null for a step measured in time. */
+	metres?: number | null;
+	/** Whether this segment is rest between swim efforts. */
+	rest?: boolean;
 }>;
 
 /** Zone band edges in axis units; the top band's `to` is open-ended (null). */
@@ -89,7 +94,7 @@ export type WorkoutProfile = Readonly<{
 }>;
 
 /** Athlete thresholds used to resolve the display axis; missing values stay honest, never guessed. */
-export type ProfileThresholds = Readonly<{ ftp: number | null }>;
+export type ProfileThresholds = Readonly<{ ftp: number | null; paceSeconds?: number | null }>;
 
 /**
  * Zone floors as % of threshold, lower bounds of Z2..Z7. They match the calibrated index:
@@ -229,6 +234,10 @@ type FlatStep = Readonly<{
 	intensity: SwfIntensity | null;
 	/** Turns of the pedals, or steps, per minute; null when free. */
 	cadence: number | null;
+	/** Distance of a swim effort; null for a step measured in time. */
+	metres?: number | null;
+	/** Whether this is rest between swim efforts. */
+	rest?: boolean;
 }>;
 
 /** Expand sections and repeats into timed steps. Distance volumes and bad structure fail honestly. */
@@ -236,30 +245,56 @@ function flattenItems(
 	items: readonly SwfItem[],
 	phase: ProfilePhase,
 	depth: number,
-	out: FlatStep[]
+	out: FlatStep[],
+	options: Readonly<{ sport: SwfWorkout['sport']; paceSeconds?: number | null }>
 ): string | null {
 	if (depth > MAX_DEPTH) return 'Workout structure is nested too deeply.';
 	for (const item of items) {
 		if (item.type === 'section') {
-			const error = flattenItems(item.content, item.phase, depth + 1, out);
+			const error = flattenItems(item.content, item.phase, depth + 1, out, options);
 			if (error) return error;
 		} else if (item.type === 'repeat') {
 			if (!Number.isInteger(item.count) || item.count < 1 || item.count > MAX_REPEAT)
 				return 'Repeat counts must be whole numbers between 1 and 100.';
 			for (let round = 0; round < item.count; round++) {
-				const error = flattenItems(item.content, phase, depth + 1, out);
+				const error = flattenItems(item.content, phase, depth + 1, out, options);
 				if (error) return error;
 			}
 		} else if (item.type === 'step') {
-			if (item.volume?.quantity === 'distance')
-				return 'Distance steps cannot be sampled without a pace.';
-			if (!item.volume) continue; // A step without duration occupies no time on the profile.
+			if (item.volume?.quantity === 'distance') {
+				if (options.sport !== 'swimming') return 'Distance steps are only available for swimming.';
+				if (!item.intensity || item.intensity.type === 'ramp')
+					return 'Swim distance steps need a constant or range speed target.';
+				const intensity = item.intensity;
+				const from = percentOf(
+					intensity.type === 'constant' ? intensity.value : intensity.min
+				);
+				const to = percentOf(intensity.type === 'constant' ? intensity.value : intensity.max);
+				const percent = from === null || to === null ? null : (from + to) / 2;
+				const seconds = distanceStepSeconds(
+					{ metres: item.volume.value, percent: percent ?? NaN },
+					options.paceSeconds
+				);
+				if (seconds === null) return 'Distance steps need a CSS threshold and relative speed.';
+				out.push({
+					phase,
+					seconds: Math.max(1, Math.round(seconds)),
+					intensity: item.intensity,
+					cadence: item.cadence != null && item.cadence > 0 ? item.cadence : null,
+					metres: item.volume.value,
+					rest: false
+				});
+				continue;
+			}
+			if (!item.volume) continue;
 			if (!positive(item.volume.value)) return 'Step durations must be greater than zero.';
 			out.push({
 				phase,
 				seconds: Math.max(1, Math.round(item.volume.value)),
 				intensity: item.intensity ?? null,
-				cadence: item.cadence != null && item.cadence > 0 ? item.cadence : null
+				cadence: item.cadence != null && item.cadence > 0 ? item.cadence : null,
+				metres: null,
+				rest: item.effort === 'rest'
 			});
 		}
 	}
@@ -325,7 +360,8 @@ type DraftSegment = Omit<ProfileSegment, 'fromValue' | 'toValue'>;
 function sampleSteps(
 	flat: readonly FlatStep[],
 	unit: 'watts' | 'pace',
-	thresholds: ProfileThresholds
+	thresholds: ProfileThresholds,
+	zoned: boolean
 ): WorkoutProfile {
 	const axisTargets: ProfileTarget[] = [];
 	const samples: ProfileSample[] = [];
@@ -349,16 +385,21 @@ function sampleSteps(
 			cadence: step.cadence,
 			from: first,
 			to: last,
-			zone: maxZone(
-				zoneOfTarget(first, unit, thresholds.ftp),
-				zoneOfTarget(last, unit, thresholds.ftp)
-			)
+			zone: zoned
+				? maxZone(
+						zoneOfTarget(first, unit, thresholds.ftp),
+						zoneOfTarget(last, unit, thresholds.ftp)
+					)
+				: null,
+			metres: step.metres ?? null,
+			rest: step.rest === true
 		});
 		t += step.seconds;
 	}
 	const axis = resolveAxis(unit, axisTargets, thresholds.ftp);
 	/** The training zone a goal falls in. */
-	const zone = (target: ProfileTarget) => zoneOfTarget(target, unit, thresholds.ftp);
+	const zone = (target: ProfileTarget) =>
+		zoned ? zoneOfTarget(target, unit, thresholds.ftp) : null;
 	return {
 		axis,
 		seconds: t,
@@ -372,7 +413,7 @@ function sampleSteps(
 			fromValue: axisValue(segment.from, axis, thresholds.ftp),
 			toValue: axisValue(segment.to, axis, thresholds.ftp)
 		})),
-		bands: zoneBands(axis, unit, thresholds.ftp)
+		bands: zoned ? zoneBands(axis, unit, thresholds.ftp) : []
 	};
 }
 
@@ -385,13 +426,23 @@ export function sampleSwfProfile(
 	workout: SwfWorkout,
 	thresholds: ProfileThresholds = { ftp: null }
 ): Result<WorkoutProfile> {
-	if (workout.sport !== 'cycling' && workout.sport !== 'running')
+	if (workout.sport !== 'cycling' && workout.sport !== 'running' && workout.sport !== 'swimming')
 		return err(`Unsupported sport: ${workout.sport}`);
 	const flat: FlatStep[] = [];
-	const error = flattenItems(workout.content, 'main', 1, flat);
+	const error = flattenItems(workout.content, 'main', 1, flat, {
+		sport: workout.sport,
+		paceSeconds: thresholds.paceSeconds
+	});
 	if (error) return err(error);
 	if (!flat.length) return err('Workout has no timed steps.');
-	return ok(sampleSteps(flat, workout.sport === 'cycling' ? 'watts' : 'pace', thresholds));
+	return ok(
+		sampleSteps(
+			flat,
+			workout.sport === 'cycling' ? 'watts' : 'pace',
+			thresholds,
+			workout.sport !== 'swimming'
+		)
+	);
 }
 
 /** One stored step re-expressed as an SWF intensity; targets keep their own measurement unit. */
@@ -449,6 +500,25 @@ export function sampleWorkoutProfile(
 	const unit = sport.unit;
 	const items: SwfItem[] = [];
 	for (const [index, step] of workout.steps.entries()) {
+		if (isDistanceStep(step)) {
+			if (sport.id !== 'swim') return err('Distance steps are only available for swimming.');
+			const seconds = distanceStepSeconds(step, thresholds.paceSeconds);
+			if (seconds === null) return err(`Workout ${workout.id} step ${index + 1} needs a CSS threshold.`);
+			const intensity = nativeIntensity({ minutes: seconds / 60, percent: step.percent }, unit);
+			if (!intensity.ok) return err(`Workout ${workout.id} step ${index + 1}: ${intensity.error}`);
+			items.push({
+				type: 'step',
+				volume: { type: 'constant', quantity: 'distance', value: step.metres },
+				intensity: intensity.value
+			});
+			if (step.restSeconds)
+				items.push({
+					type: 'step',
+					effort: 'rest',
+					volume: { type: 'constant', quantity: 'duration', value: step.restSeconds }
+				});
+			continue;
+		}
 		if (!Number.isFinite(step.minutes) || step.minutes <= 0)
 			return err(`Workout ${workout.id} step ${index + 1} has an invalid duration in minutes.`);
 		const intensity = nativeIntensity(step, unit);
@@ -465,7 +535,11 @@ export function sampleWorkoutProfile(
 		});
 	}
 	return sampleSwfProfile(
-		{ title: workout.name, sport: unit === 'watts' ? 'cycling' : 'running', content: items },
+		{
+			title: workout.name,
+			sport: unit === 'watts' ? 'cycling' : sport.id === 'swim' ? 'swimming' : 'running',
+			content: items
+		},
 		thresholds
 	);
 }

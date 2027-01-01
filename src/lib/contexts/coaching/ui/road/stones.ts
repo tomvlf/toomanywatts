@@ -20,7 +20,8 @@ export function stoneStop(
 	size: RoadSize,
 	season: RoadSeason,
 	at: number,
-	wide: boolean
+	wide: boolean,
+	lane = 1
 ): StoneStop {
 	if (stop.here) return stop;
 	const u = wide ? 1.3 : 1;
@@ -31,7 +32,8 @@ export function stoneStop(
 		place,
 		at,
 		spot: (week, bike) => spot(size, week, bike),
-		u
+		u,
+		lane
 	});
 	const [week, bike] = [spot(size, place, at), spot(size, at, at)];
 	const across = Math.max(24, stone.high);

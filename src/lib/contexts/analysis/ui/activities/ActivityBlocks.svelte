@@ -11,7 +11,7 @@
 	} from '../../application/queries/activity-calendar';
 	import { MOVE_MS, blend, paint, sportColor, type Drawn } from './blocks-canvas';
 	import { blockValue } from './labels';
-	import SportIcon from './SportIcon.svelte';
+	import SportIcon from '$lib/ui/SportIcon.svelte';
 
 	/**
 	 * The activities of one period as blocks on a canvas, as tall as they were long, with a real
@@ -86,6 +86,7 @@
 		cssColors(element, {
 			ride: '--color-activities-ride',
 			run: '--color-activities-run',
+			swim: '--color-activities-swim',
 			other: '--color-activities-other'
 		});
 

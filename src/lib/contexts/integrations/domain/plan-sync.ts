@@ -148,6 +148,8 @@ export type PlanSyncSession = Readonly<{
 	sport: SportId;
 	/** Planned minutes. */
 	minutes: number;
+	/** Prescribed metres when every step has a distance; null when unknown. */
+	distanceM?: number | null;
 	/** Easy or hard. */
 	intensity: 'easy' | 'hard';
 	/** The phase of the plan at this session. */
@@ -172,6 +174,8 @@ export type PlanSyncSessionDraft = Readonly<{
 	sport: SportId;
 	/** Planned minutes. */
 	minutes: number;
+	/** Prescribed metres when every step has a distance; null when unknown. */
+	distanceM?: number | null;
 	/** Easy or hard. */
 	intensity: 'easy' | 'hard';
 	/** The phase of the plan at this session. */
@@ -231,6 +235,8 @@ export type PlannedEventDraft = Readonly<{
 	type: string | null;
 	/** How long it should take, in seconds; null when unknown. */
 	movingSeconds: number | null;
+	/** Prescribed distance in metres; null when the workout does not state it. */
+	distanceM?: number | null;
 	/** The training load it should give; null when unknown, never 0. */
 	load: number | null;
 	/** The human-readable description; session events may omit it when a file replaces it. */
@@ -269,6 +275,8 @@ export type ImportedSession = Readonly<{
 	sport: SportId;
 	/** Planned minutes. */
 	minutes: number;
+	/** Prescribed metres when every step has a distance; null when unknown. */
+	distanceM?: number | null;
 	/** Easy or hard. */
 	intensity: 'easy' | 'hard';
 	/** The phase of the plan at this session. */
@@ -337,6 +345,7 @@ export function encodeManifestPayload(
 			workoutName: session.workoutName,
 			sport: session.sport,
 			minutes: session.minutes,
+			distanceM: session.distanceM ?? null,
 			intensity: session.intensity,
 			phase: session.phase,
 			estimatedTss: session.estimatedTss
@@ -387,13 +396,15 @@ function parseSession(value: unknown): Result<PlanSyncSession> {
 	if (typeof value !== 'object' || value === null)
 		return err('The manifest has a session that is not an object.');
 	const s = value as Record<string, unknown>;
-	const { id, date, workoutId, workoutName, sport, minutes, intensity, phase, estimatedTss } = s;
+	const { id, date, workoutId, workoutName, sport, minutes, distanceM, intensity, phase, estimatedTss } = s;
 	if (!isText(id)) return err('The manifest has a session with an invalid id.');
 	if (!isDay(date)) return err(`The manifest session ${id} has an invalid date.`);
 	if (!isText(workoutId)) return err(`The manifest session ${id} has an invalid workout id.`);
 	if (!isText(workoutName)) return err(`The manifest session ${id} has an invalid workout name.`);
 	if (!isText(sport)) return err(`The manifest session ${id} has an invalid sport.`);
 	if (!isPositiveNumber(minutes)) return err(`The manifest session ${id} has invalid minutes.`);
+	if (distanceM !== undefined && distanceM !== null && !isNumberAtLeast(distanceM, 0))
+		return err(`The manifest session ${id} has an invalid distance.`);
 	if (intensity !== 'easy' && intensity !== 'hard')
 		return err(`The manifest session ${id} has an invalid intensity.`);
 	if (!isPhase(phase)) return err(`The manifest session ${id} has an invalid phase.`);
@@ -406,6 +417,7 @@ function parseSession(value: unknown): Result<PlanSyncSession> {
 		workoutName,
 		sport,
 		minutes,
+		...(distanceM !== undefined && { distanceM }),
 		intensity,
 		phase,
 		estimatedTss
@@ -543,7 +555,8 @@ function descriptionLine(plan: PlanSyncDto, session: PlanSyncSessionDraft): stri
 export function planToEvents(
 	plan: PlanSyncDto,
 	workoutNames: ReadonlyMap<ID, string>,
-	today: Day
+	today: Day,
+	distances: ReadonlyMap<ID, number> = new Map()
 ): {
 	events: PlannedEventDraft[];
 	skipped: string[];
@@ -567,9 +580,9 @@ export function planToEvents(
 			);
 			continue;
 		}
-		if (session.sport !== 'ride' && session.sport !== 'run') {
+		if (session.sport !== 'ride' && session.sport !== 'run' && session.sport !== 'swim') {
 			skipped.push(
-				`Session ${session.id} on ${session.date}: sport "${session.sport}" is not synced; only ride and run are.`
+				`Session ${session.id} on ${session.date}: sport "${session.sport}" is not synced; only ride, run and swim are.`
 			);
 			continue;
 		}
@@ -588,6 +601,7 @@ export function planToEvents(
 			workoutName: name,
 			sport: session.sport,
 			minutes: session.minutes,
+			distanceM: distances.get(session.workoutId) ?? null,
 			intensity: session.intensity,
 			phase: session.phase,
 			estimatedTss: session.estimatedTss
@@ -597,8 +611,9 @@ export function planToEvents(
 			externalId: planExternalId(plan.id, session.id),
 			day: session.date,
 			name,
-			type: session.sport === 'ride' ? 'Ride' : 'Run',
+			type: session.sport === 'ride' ? 'Ride' : session.sport === 'run' ? 'Run' : 'Swim',
 			movingSeconds: session.minutes * 60,
+			distanceM: distances.get(session.workoutId) ?? null,
 			load: session.estimatedTss,
 			description: descriptionLine(plan, session)
 		});

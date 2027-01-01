@@ -59,19 +59,29 @@ for (const category of await categories(join(DATA, 'library'))) {
 			});
 	}
 }
-for (const category of await categories(join(DATA, 'running'))) {
-	const directory = join(DATA, 'running', category);
-	for (const name of (await readdir(directory)).filter((file) => file.endsWith('.json')).sort()) {
-		let json;
-		try {
-			json = JSON.parse(await readFile(join(directory, name), 'utf8'));
-		} catch (error) {
-			skip(name, error.message);
-			continue;
+for (const sport of ['running', 'swimming']) {
+	for (const category of await categories(join(DATA, sport))) {
+		const directory = join(DATA, sport, category);
+		for (const name of (await readdir(directory)).filter((file) => file.endsWith('.json')).sort()) {
+			let json;
+			try {
+				json = JSON.parse(await readFile(join(directory, name), 'utf8'));
+			} catch (error) {
+				skip(name, error.message);
+				continue;
+			}
+			const { planningMinutes, ...document } = json;
+			const parsed = parseSwf(document);
+			if (!parsed.ok) skip(name, parsed.error);
+			else
+				sources.push({
+					id: idOf(name.slice(0, -5)),
+					category,
+					workout: parsed.value,
+					tags: [],
+					...(planningMinutes !== undefined && { planningMinutes })
+				});
 		}
-		const parsed = parseSwf(json);
-		if (!parsed.ok) skip(name, parsed.error);
-		else sources.push({ id: idOf(name.slice(0, -5)), category, workout: parsed.value, tags: [] });
 	}
 }
 

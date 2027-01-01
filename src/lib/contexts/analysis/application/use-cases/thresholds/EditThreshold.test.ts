@@ -82,7 +82,7 @@ it.each([
 		'Choose today or an earlier date.'
 	],
 	[{ ...at, effectiveFrom: 'soon', field: 'hr', value: null }, 'Choose a valid start date.'],
-	[{ ...at, sport: 'swim', field: 'hr', value: null }, 'Unsupported sport: swim'],
+	[{ ...at, sport: 'curling', field: 'hr', value: null }, 'Unsupported sport: curling'],
 	[{ ...at, field: 'paceSeconds', value: null }, 'This threshold entry no longer exists.'],
 	[
 		{ ...at, effectiveFrom: '2026-04-01', field: 'ftp', value: null },

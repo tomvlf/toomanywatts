@@ -50,7 +50,15 @@ export const landOf = ({
 	kind,
 	sport
 }: Pick<RoadDaySession, 'kind' | 'sport'>): Exclude<HomeKind, 'new'> =>
-	sport === 'run' ? 'run' : kind;
+	sport === 'run'
+		? 'run'
+		: sport === 'swim'
+			? kind === 'hard'
+				? 'swimhard'
+				: kind === 'easy' || kind === 'long'
+					? 'swim'
+					: 'swimmedium'
+			: kind;
 
 /** An hour of easy riding, for a day without a known workout. */
 const EASY_HOUR = [[60, 0.56]] as const;

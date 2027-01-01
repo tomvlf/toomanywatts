@@ -29,7 +29,11 @@ export function advisorPrompt({
 	registry = SPORTS
 }: PromptFacts): string {
 	const sports = Object.values(registry)
-		.map((sport) => `${sport.id} (${sport.unit === 'pace' ? 'min/km' : 'W'})`)
+		.map((sport) => {
+			const metres = sport.paceMetres ?? 1000;
+			const unit = sport.unit === 'pace' ? `min/${metres === 1000 ? 'km' : `${metres} m`}` : 'W';
+			return `${sport.id} (${unit})`;
+		})
 		.join(', ');
 	return [
 		'You are the training advisor inside the Too Many Watts app.',

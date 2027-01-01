@@ -25,7 +25,11 @@ PMC is per sport and method and runs to today: a day without an activity is rest
 so fitness and fatigue decay through breaks. An unscored activity is left out and
 counted, and the 42/7-day estimate (the same constants for everyone) carries on. An
 all-sports PMC (readCombinedProgress) adds every scored activity once, whatever its sport and
-method, and names the sports and methods it added; it is a rougher estimate. The Athlete page
+method, and names the sports and methods it added; it is a rougher estimate. Swimming sTSS uses
+cubic speed relative to CSS per active pool length, excluding rest. CSS comes from the best
+200/400 m efforts in 90 days, with slower 800/1,500 m evidence when present. A typed swim uses
+distance and time with the CSS in effect on its date; without CSS its RPE is preserved but load
+stays null. Typed recordings are excluded from background analysis and every upload path. The Athlete page
 (Your body) reads its newest point (readCombinedForm) for the day's words, Coach reads the same,
 and Home its days (`formStatus` in `ui/athlete/bottle.ts`), because fatigue carries across sports.
 
@@ -40,17 +44,17 @@ morning readings) and the aerobic signals are specified in
 [REFERENCE.md](./REFERENCE.md). Read the section for the feature you are changing; do
 not read the whole file.
 
-- Events: WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated ActivityDeleted
+- Events: WellnessCheckedIn RecordingCoverageDeclared SessionEffortRated TypedSwimRecorded ActivityDeleted
   ThresholdsChanged WeightsChanged FtpEstimated AnalysisProgress AnalysisQueueDrained
 - Use cases (including planned): ComputePerformance AnalyzeTrackTerrain GetClimbs GetClimb
   WishForClimb GetClimbAttempts GetClimbAtlas GetClimbTimes GetClimbHeights GetClimbGround GetNamedClimb
-  RecordWellnessCheckIn DeclareRecordingCoverage
+  RecordWellnessCheckIn DeclareRecordingCoverage AddTypedSwim
   RateSessionEffort BuildHeatmapOverview GetHeatmapOverview RefreshHeatmaps FindActivitiesOnRoad RecordThresholdEntry RecordPastWeights EditThreshold RecordEstimatedPace
   RecordEstimatedHr
   EstimateFtpHistory RaiseFtpFromRecording AnalyzeRecording RunAnalysisQueue
   RecalculateAnalysis ReadActivityCalendar ReadActivityDetail OpenActivityStreams DeleteActivity
   ReadDoubles
-- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter ClimbRepository ClimbWishRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
+- Ports: RecordingRepository WellnessRepository RecordingCoverageRepository SessionEffortWriter TypedSwimWriter ClimbRepository ClimbWishRepository HeatmapOverviewRepository ThresholdHistoryRepository AnalysisJobRepository RecordingAnalysisWriter RecordingSamplesReader ActivityStreamsPort RoadSearchPort
 
 ## Do not
 

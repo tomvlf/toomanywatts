@@ -15,6 +15,7 @@ globalThis.WATER = (() => {
 		rowmedium: { pose: 'drive', from: -98, to: 162, foot: -16, up: 96, down: 62 },
 		rowhard: { pose: 'catch', from: -84, to: 166, foot: -16, up: 96, down: 62 }
 	};
+	/** Whether this Home day has its own swimming or rowing picture. */
 	const isWater = (kind) => kind in DAYS;
 	/** The swimmer in the water, with the surface over everything that is under it. */
 	const swimming = (look, day, v, place) => {
@@ -125,6 +126,7 @@ globalThis.WATER = (() => {
 			where: 'after'
 		};
 	};
+	/** Build the Home picture for a water day, or delegate other days to the original art. */
 	const picture = (look, size) => {
 		const day = DAYS[look.kind];
 		if (!day) return before.picture(look, size);
@@ -156,6 +158,7 @@ globalThis.WATER = (() => {
 			dark: look.dark,
 			rise: () => 0
 		};
+		/** Convert centimetres in the scene to pixels on the Home card. */
 		const px = (x, y) => [left + x * k, zero + y * k];
 		const place = WATERS.SCENES[look.kind](v);
 		const figure = swim ? swimming(look, day, v, place) : rowing(look, day, v, place);
@@ -261,6 +264,7 @@ globalThis.WATER = (() => {
 		const [sky, hill, sea] = TILE[kind];
 		const y = h - 9;
 		const s = P.stage({ x0: 0, x1: w, foot: y + 1, peak: 7 }, steps, { rough: 0 });
+		/** Build a repeated small-wave path across the week tile. */
 		const waves = (at0) => `M-3 ${at0}${'q3 -2.600 6 0t6 0'.repeat(Math.ceil(w / 12) + 1)}`;
 		const who = kind.startsWith('swim')
 			? F.dot([w / 2 + 4, y - 0.4], 3, '#fbb13c') +

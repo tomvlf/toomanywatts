@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// The zones table of Your body: seven rows, zone, Watts or Min/km and Heart together, each
+	// The zones table of Your body: seven rows, zone, watts or pace and heart together, each
 	// range as the prototype writes it. A missing threshold shows `--` in its own column; a sport
 	// without a heart rate sensor has no Heart column. "Not medical advice" stays under it.
 	import { getSport, type SportId } from '$lib/shared-kernel/sports';
@@ -30,6 +30,8 @@
 	const descriptor = $derived(getSport(sport));
 	/** Whether this sport is measured in watts. */
 	const ride = $derived(descriptor.ok && descriptor.value.unit === 'watts');
+	/** Whether pace is shown per 100 metres rather than per kilometre. */
+	const swim = $derived(sport === 'swim');
 	/** The zones for power or pace; null when unknown. */
 	const main = $derived(zones?.ok ? (ride ? zones.value.power : zones.value.pace) : null);
 	/** The zones for heart rate; null when unknown. */
@@ -49,11 +51,13 @@
 		<p role="alert">{zones.error}</p>
 	{:else}
 		<table>
-			<caption class="visually-hidden">{ride ? m.bike_zones : m.run_zones}</caption>
+			<caption class="visually-hidden">
+				{ride ? m.bike_zones : swim ? m.swim_zones : m.run_zones}
+			</caption>
 			<thead>
 				<tr>
 					<th><span class="visually-hidden">{m.zone}</span></th>
-					<th>{ride ? m.watts : m.min_per_km}</th>
+					<th>{ride ? m.watts : swim ? m.min_per_100m : m.min_per_km}</th>
 					{#if usesHr}<th>{m.heart}</th>{/if}
 				</tr>
 			</thead>

@@ -431,9 +431,14 @@
 	}
 	onMount(() => {
 		void load();
-		return bus.on('AnalysisQueueDrained', ({ analyzed }) => {
+		const analyzed = bus.on('AnalysisQueueDrained', ({ analyzed }) => {
 			if (analyzed) void load();
 		});
+		const typed = bus.on('TypedSwimRecorded', () => void load());
+		return () => {
+			analyzed();
+			typed();
+		};
 	});
 </script>
 
@@ -488,6 +493,7 @@
 				<p>{m.first_activity_goes_here}</p>
 				<ul>
 					<li><a href={resolve('/player')}>{m.record_one}</a></li>
+					<li><a href={resolve('/activities/swim')}>{m.add_typed_swim}</a></li>
 					<li><a href={resolve('/settings#import')}>{m.import_files}</a></li>
 					<li><a href={resolve('/settings#intervals')}>{m.connect_intervals}</a></li>
 				</ul>
@@ -499,6 +505,7 @@
 			style:--lead="{view.unit === 'list' ? 0 : full + LABELS}px"
 		>
 			<div class="panel">
+				<a class="add-swim" href={resolve('/activities/swim')}>{m.add_typed_swim}</a>
 				<PeriodHead
 					unit={view.unit}
 					{totals}
@@ -646,6 +653,13 @@
 		flex: none;
 		flex-direction: column;
 	}
+	.add-swim {
+		align-self: flex-end;
+		margin: 0.5rem var(--pad);
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+	}
 	/* Takes no room of its own: it lies on top of the list, which scrolls away under it. */
 	.stage {
 		position: relative;
@@ -697,6 +711,9 @@
 	}
 	.key [data-sport='run'] i {
 		background: var(--color-activities-run);
+	}
+	.key [data-sport='swim'] i {
+		background: var(--color-activities-swim);
 	}
 	.key [aria-pressed='false'] {
 		color: var(--color-muted);

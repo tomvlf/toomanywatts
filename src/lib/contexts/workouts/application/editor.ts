@@ -14,7 +14,9 @@ export function editorSports(registry: SportRegistry = SPORTS) {
 	return Object.values(registry).map((sport) => ({
 		id: sport.id,
 		label: sport.label,
-		kinds: targetKinds(sport)
+		kinds: targetKinds(sport),
+		paceMetres: sport.paceMetres ?? 1000,
+		distance: sport.id === 'swim'
 	}));
 }
 
@@ -28,6 +30,10 @@ export interface DraftStep {
 	from: string;
 	/** The typed upper end of a range. */
 	to: string;
+	distance?: boolean;
+	metres?: number;
+	percent?: number;
+	restSeconds?: number;
 }
 
 /** Parse pace as m:ss per km. Invalid text must reach validation, not roll over into more minutes. */
@@ -48,10 +54,23 @@ export const MAX_STEP_MINUTES = 24 * 60;
  * Translate one draft to the selected target shape. NaN marks a missing or malformed
  * input for SaveWorkout's indexed validation; it must not become a persisted default.
  */
-export function draftStep({ minutes, kind, from, to }: DraftStep): WorkoutStep {
+export function draftStep(
+	{ minutes, kind, from, to, distance, metres, percent, restSeconds }: DraftStep,
+	paceMetres = 1000
+): WorkoutStep {
+	if (distance)
+		return {
+			metres: metres ?? NaN,
+			percent: percent ?? NaN,
+			...(restSeconds !== undefined && { restSeconds })
+		};
 	const target: StepTarget =
 		kind === 'pace'
-			? { kind, min: seconds(from), max: seconds(to) }
+			? {
+					kind,
+					min: (seconds(from) * 1000) / paceMetres,
+					max: (seconds(to) * 1000) / paceMetres
+				}
 			: kind === 'hr'
 				? { kind, min: integer(from), max: integer(to) }
 				: { kind, watts: integer(from) };
@@ -67,13 +86,19 @@ export function draftDrawing(
 	sportId: SportId,
 	drafts: readonly DraftStep[],
 	ftp: number | null,
+	paceSeconds: number | null = null,
 	registry: SportRegistry = SPORTS
 ): WorkoutDrawing {
 	const sport = registry[sportId];
 	/** Works out what these steps look like for this athlete. */
 	const sample = (steps: readonly WorkoutStep[]) =>
-		sampleWorkoutProfile({ id: 'draft', name: 'Draft', sport: sportId, steps }, sport, { ftp });
-	const ready = drafts.map(draftStep).filter((step) => sample([step]).ok);
+		sampleWorkoutProfile({ id: 'draft', name: 'Draft', sport: sportId, steps }, sport, {
+			ftp,
+			paceSeconds
+		});
+	const ready = drafts
+		.map((step) => draftStep(step, sport.paceMetres))
+		.filter((step) => sample([step]).ok);
 	const profile = sample(ready);
 	return profile.ok ? drawingOf(profile.value, ftp) : { blocks: [], ofThreshold: false };
 }

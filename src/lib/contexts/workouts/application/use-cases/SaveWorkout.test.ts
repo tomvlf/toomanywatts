@@ -85,7 +85,9 @@ it('derives supported targets from descriptors and does not guess unknown sport 
 	const registry = { hike };
 	const repo = memoryWorkouts();
 	const save = SaveWorkout(repo, new EventBus(), registry);
-	expect(editorSports(registry)).toEqual([{ id: 'hike', label: 'Hike', kinds: ['pace'] }]);
+	expect(editorSports(registry)).toEqual([
+		{ id: 'hike', label: 'Hike', kinds: ['pace'], paceMetres: 1000, distance: false }
+	]);
 	expect((await save({ ...run, sport: 'hike' })).ok).toBe(false);
 	expect((await save({ ...run, sport: 'hike', steps: run.steps.slice(0, 1) })).ok).toBe(true);
 	expect(await GetWorkout(repo)(run.id)).toMatchObject({

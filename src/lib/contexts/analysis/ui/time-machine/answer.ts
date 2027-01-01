@@ -5,7 +5,7 @@
 
 import { formatClock, formatSpan } from '$lib/shared-kernel/units';
 import type { Output, Place, SportPast } from '../../application/queries/time-machine';
-import { outputText, placeText, type Row } from './words';
+import { outputText, paceUnit, placeText, type Row } from './words';
 import { messages } from '../messages';
 
 /** The words on the picture: a line, the big answer, and the lines under it. */
@@ -46,7 +46,7 @@ export function climbWords(
 
 /**
  * Power or pace: what the athlete holds for a duration, and how much more or less that is than on
- * the other day. The gap is taken between the shown whole watts or seconds per kilometre, so the
+ * the other day. The gap is taken between the shown whole watts or seconds per pace distance, so the
  * three numbers always add up. It is an estimate unless both days have a best effort of exactly
  * this duration.
  */
@@ -54,13 +54,14 @@ export function powerWords(
 	seconds: number,
 	now: Output | null,
 	then: Output | null,
-	unit: SportPast['unit']
+	unit: SportPast['unit'],
+	paceMetres = 1000
 ): Words {
 	const m = messages();
 	const watts = unit === 'watts';
 	const line = watts ? m.power_for(formatSpan(seconds)) : m.pace_for(formatSpan(seconds));
 	if (!now && !then) return { line, big: NONE, more: [] };
-	const values = `${outputText(now?.output ?? null, unit)}${m.was(outputText(then?.output ?? null, unit))}`;
+	const values = `${outputText(now?.output ?? null, unit, paceMetres)}${m.was(outputText(then?.output ?? null, unit, paceMetres))}`;
 	const measured = (!now || now.measured) && (!then || then.measured);
 	const more = [measured ? values : `${values}${m.estimate_suffix}`];
 	if (!now || !then) return { line, big: NONE, more };
@@ -69,9 +70,14 @@ export function powerWords(
 		return { line, big: gap ? `${gap > 0 ? '+' : '−'}${Math.abs(gap)} W` : m.as_strong, more };
 	}
 	// A pace is better when it takes less time.
-	const gap = Math.round(1000 / then.output) - Math.round(1000 / now.output);
+	const gap =
+		Math.round(paceMetres / then.output) - Math.round(paceMetres / now.output);
 	const size = Math.abs(gap) < 60 ? `${Math.abs(gap)} s` : formatClock(Math.abs(gap));
-	return { line, big: gap ? `${size}/km ${gap > 0 ? m.faster : m.slower}` : m.as_fast, more };
+	return {
+		line,
+		big: gap ? `${size}/${paceUnit(paceMetres)} ${gap > 0 ? m.faster : m.slower}` : m.as_fast,
+		more
+	};
 }
 
 /** Bottles: who is fitter, by the rounded fitness of the two days. */

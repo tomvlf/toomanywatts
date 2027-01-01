@@ -22,8 +22,9 @@ export const ANALYSIS_VERSION = 2;
  * 6: stored peak heart rate; heart rate load from the heart rate reserve when it is known.
  * 7: decoupling from normalized power or hill-adjusted speed, and ascent of tracks recorded
  * by the phone only from rises of 10 m or more.
+ * 8: swimming load from active pool lengths and distance efforts from those lengths.
  */
-export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 7);
+export const PERFORMANCE_VERSION = Math.max(ANALYSIS_VERSION, 8);
 /** The version a finished job of this kind must carry to count as current. */
 export const jobVersion = (kind: 'performance' | 'terrain') =>
 	kind === 'performance' ? PERFORMANCE_VERSION : ANALYSIS_VERSION;

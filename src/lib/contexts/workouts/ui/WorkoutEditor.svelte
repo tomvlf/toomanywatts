@@ -39,13 +39,17 @@ The page on which the athlete makes a workout.
 	let saving = $state(false);
 	/** The power the athlete can hold for about an hour; null when unknown. */
 	let ftp = $state<number | null>(null);
+	let paceSeconds = $state<number | null>(null);
 
 	$effect(() => {
 		const { id } = sport;
 		let active = true;
 		void (async () => {
 			const read = await (await application()).readCurrentThresholds(id);
-			if (active) ftp = read.ok ? (read.value.thresholds.ftp ?? null) : null;
+			if (active) {
+				ftp = read.ok ? (read.value.thresholds.ftp ?? null) : null;
+				paceSeconds = read.ok ? (read.value.thresholds.paceSeconds ?? null) : null;
+			}
 		})();
 		return () => {
 			active = false;
@@ -53,7 +57,7 @@ The page on which the athlete makes a workout.
 	});
 
 	/** The workout so far; a step joins the picture once it is complete. */
-	const drawing = $derived(draftDrawing(sport.id, steps, ftp));
+	const drawing = $derived(draftDrawing(sport.id, steps, ftp, paceSeconds));
 
 	/** Keep duration but clear values that would change meaning under a different target or sport. */
 	function resetTarget(step: DraftStep, kind: DraftStep['kind']) {
@@ -74,7 +78,7 @@ The page on which the athlete makes a workout.
 				id: crypto.randomUUID(),
 				name: name.trim(),
 				sport: sport.id,
-				steps: steps.map(draftStep)
+				steps: steps.map((step) => draftStep(step, sport.paceMetres))
 			});
 			if (!result.ok) {
 				error = result.error;
@@ -110,8 +114,10 @@ The page on which the athlete makes a workout.
 						value={sport.id}
 						onchange={(event) => {
 							sport = sports[event.currentTarget.selectedIndex];
-							for (const step of steps)
+							for (const step of steps) {
+								if (!sport.distance) step.distance = false;
 								if (!sport.kinds.includes(step.kind)) resetTarget(step, sport.kinds[0]);
+							}
 						}}
 					>
 						{#each sports as option (option.id)}
@@ -123,43 +129,64 @@ The page on which the athlete makes a workout.
 			{#each steps as step, index (step)}
 				<fieldset class="step">
 					<legend>{m.step_legend(index + 1)}</legend>
+					{#if sport.distance}
+						<label class="distance-toggle">
+							<input type="checkbox" bind:checked={step.distance} />
+							{m.distance_step}
+						</label>
+					{/if}
 					<div class="row">
-						<label>
-							{m.minutes}
-							<input
-								type="number"
-								min="0"
-								max={MAX_STEP_MINUTES}
-								step="any"
-								inputmode="decimal"
-								required
-								bind:value={step.minutes}
-							/>
-						</label>
-						<label>
-							{m.target}
-							<select
-								value={step.kind}
-								onchange={(event) =>
-									resetTarget(step, sport.kinds[event.currentTarget.selectedIndex])}
-							>
-								{#each sport.kinds as kind (kind)}
-									<option value={kind}>{labels[kind]}</option>
-								{/each}
-							</select>
-						</label>
-						{#if step.kind === 'pace'}
-							<label>{m.fastest_pace} <input required bind:value={step.from} /></label>
-							<label>{m.slowest_pace} <input required bind:value={step.to} /></label>
-						{:else if step.kind === 'hr'}
+						{#if step.distance}
 							<label>
-								{m.minimum_bpm} <input required inputmode="numeric" bind:value={step.from} />
+								{m.metres}
+								<input type="number" min="1" step="1" inputmode="numeric" required bind:value={step.metres} />
 							</label>
 							<label>
-								{m.maximum_bpm} <input required inputmode="numeric" bind:value={step.to} />
+								{m.percent_css}
+								<input type="number" min="1" step="any" inputmode="decimal" required bind:value={step.percent} />
+							</label>
+							<label>
+								{m.rest_seconds}
+								<input type="number" min="0" step="1" inputmode="numeric" bind:value={step.restSeconds} />
 							</label>
 						{:else}
-							<label>{m.power_watts} <input required inputmode="numeric" bind:value={step.from} /></label>
+							<label>
+								{m.minutes}
+								<input
+									type="number"
+									min="0"
+									max={MAX_STEP_MINUTES}
+									step="any"
+									inputmode="decimal"
+									required
+									bind:value={step.minutes}
+								/>
+							</label>
+							<label>
+								{m.target}
+								<select
+									value={step.kind}
+									onchange={(event) =>
+										resetTarget(step, sport.kinds[event.currentTarget.selectedIndex])}
+								>
+									{#each sport.kinds as kind (kind)}
+										<option value={kind}>{labels[kind]}</option>
+									{/each}
+								</select>
+							</label>
+							{#if step.kind === 'pace'}
+								<label>{m.fastest_pace(sport.paceMetres)} <input required bind:value={step.from} /></label>
+								<label>{m.slowest_pace(sport.paceMetres)} <input required bind:value={step.to} /></label>
+							{:else if step.kind === 'hr'}
+								<label>
+									{m.minimum_bpm} <input required inputmode="numeric" bind:value={step.from} />
+								</label>
+								<label>
+									{m.maximum_bpm} <input required inputmode="numeric" bind:value={step.to} />
+								</label>
+							{:else}
+								<label>{m.power_watts} <input required inputmode="numeric" bind:value={step.from} /></label>
+							{/if}
 						{/if}
 					</div>
 					{#if steps.length > 1}
@@ -238,6 +265,17 @@ The page on which the athlete makes a workout.
 		min-width: 0;
 		color: var(--color-muted);
 		font-size: 0.9375rem;
+	}
+	.distance-toggle {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.distance-toggle input {
+		width: 24px;
+		min-height: 24px;
+		margin: 0;
 	}
 	input,
 	select {

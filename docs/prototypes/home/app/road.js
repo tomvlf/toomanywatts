@@ -52,6 +52,14 @@ globalThis.ROAD = (() => {
 		const u = wide ? 1.3 : 1;
 		/** How much wider than a road the lane on water is. */
 		const across = look.water?.wide ?? 1;
+		/** Water keeps sub-pixel movement out of the DOM; a pixel, 1% and 5% are enough. */
+		const px = (v) => (look.water ? Math.round(v) : r1(v));
+		/** Quantize scale so tiny water movements do not repeatedly change the SVG. */
+		const scale = (v) => (look.water ? Math.round(v * 100) / 100 : Math.round(v * 1000) / 1000);
+		/** Quantize opacity to reduce attribute writes while the water moves. */
+		const fade = (v) => (look.water ? Math.round(v * 20) / 20 : r1(v));
+		/** Quantize the depth used for water colors to avoid imperceptible color updates. */
+		const tint = (colors, s) => tone(colors, look.water ? Math.round(s * 20) / 20 : s);
 		/** The hills from the goal to the start. */
 		const hills = [{ place: goal, seed: 0.4, j: 0 }];
 		for (let j = Math.floor((goal - 0.9) / HILL); j >= 0; j--)
@@ -172,7 +180,7 @@ globalThis.ROAD = (() => {
 		const pave = ([shadow, edge, surface, line], from, to, at, s, color) => {
 			if (to - from < 0.01) return [shadow, edge, surface, line].forEach((el) => put(el, 'd', ''));
 			const long = Math.abs(spot(from, at).y - spot(to, at).y);
-			const count = Math.round(clamp(long / 6, 3, 26));
+			const count = Math.round(clamp(long / (look.water ? 8 : 6), 3, look.water ? 20 : 26));
 			const points = range(count + 1, (i) => on(from + ((to - from) * i) / count, at));
 			put(
 				shadow,
@@ -192,31 +200,33 @@ globalThis.ROAD = (() => {
 			// A swimmer has floats on both sides of the lane.
 			if (look.water?.floats) {
 				if (s > 0.2)
-					for (let p = Math.ceil(from / 0.2) * 0.2; p < to; p += 0.2) {
+					for (let p = Math.ceil(from / 0.25) * 0.25; p < to; p += 0.25) {
 						const { x, y, w: half } = on(p, at);
 						const r = half * 0.11;
 						for (const side of [-1, 1])
-							dashes += `M${r1(x + side * half * 1.14 - r)} ${r1(y)}a${r1(r)} ${r1(r * 0.7)} 0 1 1 ${r1(2 * r)} 0a${r1(r)} ${r1(r * 0.7)} 0 1 1 ${r1(-2 * r)} 0z`;
+							dashes += `M${px(x + side * half * 1.14 - r)} ${px(y)}a${r1(r)} ${r1(r * 0.7)} 0 1 1 ${r1(2 * r)} 0a${r1(r)} ${r1(r * 0.7)} 0 1 1 ${r1(-2 * r)} 0z`;
 					}
 			} else if (s > 0.2 && !look.trail)
 				for (let p = Math.ceil(from / 0.14) * 0.14; p + 0.06 < to; p += 0.14)
 					dashes += L.ribbon([on(p, at), on(p + 0.06, at)], 0.09);
 			put(line, 'd', dashes);
 		};
-		/** Places everything for a bike at `at`; the drawing must be on the page. */
-		const move = (svg, at) => {
+		/** Places everything for a bike at `at`; water can move half the hills and weeks per frame. */
+		const move = (svg, at, part = null) => {
 			if (svg !== host) [host, parts] = [svg, collect(svg)];
-			put(
-				parts.far,
-				'transform',
-				`translate(${r1(-Math.sin(at * 0.75) * 16)} ${r1((1 - (at - 1) / (goal - 1)) * 54)})`
-			);
+			if (part === null || part === 0)
+				put(
+					parts.far,
+					'transform',
+					`translate(${px(-Math.sin(at * 0.75) * 16)} ${px((1 - (at - 1) / (goal - 1)) * 54)})`
+				);
 			/** The lowest place of the road that is still on the page. */
 			const low = at - (h - me) / step - 0.7;
 			hills.forEach((hill, i) => {
+				if (part !== null && i % 2 !== part) return;
 				const el = parts.hills[i];
 				const p = spot(hill.place, at);
-				const shown = p.y <= h + 60;
+				const shown = p.y <= h + 60 && (!look.water || p.y > -250);
 				if (shown !== el.shown) {
 					el.shown = shown;
 					put(el.g, 'display', shown ? 'inline' : 'none');
@@ -226,16 +236,16 @@ globalThis.ROAD = (() => {
 					? topOf(size, p, p.y, 6 + 14 * p.s, 80 + 150 * p.s, hill.seed, look.water)
 					: topOf(size, p, p.y + 3, 8 + 7 * p.s, 90 + 140 * p.s, hill.seed, look.water);
 				const line = [];
-				for (let x = -OUT; x < w + OUT + 22; x += 22) line.push([x, r1(y(x))]);
+				for (let x = -OUT; x < w + OUT + 22; x += 22) line.push([x, px(y(x))]);
 				const floor = h + OUT;
 				put(
 					el.ground,
 					'd',
 					`M${-OUT} ${floor}L${line.map(([a, b]) => `${a} ${b}`).join('L')}V${floor}z`
 				);
-				put(el.ground, 'fill', i ? tone(look.ground, p.s) : look.ground[0]);
-				put(el.ground, 'stroke-width', `${r1((2 + 2.6 * p.s) * u)}`);
-				put(el.g, 'color', tone(look.wood, p.s));
+				put(el.ground, 'fill', i ? tint(look.ground, p.s) : look.ground[0]);
+				put(el.ground, 'stroke-width', `${px((2 + 2.6 * p.s) * u)}`);
+				put(el.g, 'color', tint(look.wood, p.s));
 				/* The side of the hill away from the sun lies in the shade. */
 				const k = Math.min(1.1, p.s) * u;
 				const [cx, cy] = [p.x + 4, y(p.x)];
@@ -258,34 +268,38 @@ globalThis.ROAD = (() => {
 					const q = spot(place, at);
 					const x = q.x + aside * q.s;
 					const size2 = grows ? q.s : (12 + 64 * q.s) / 76;
-					const seen = x > -90 * u && x < w + 90 * u;
+					const thingY = q.y + (y(x) - p.y);
+					const seen =
+						x > -90 * u && x < w + 90 * u && (!look.water || (thingY > -32 && thingY < h + 32));
 					const thing = el.things[t];
 					put(thing, 'display', seen ? 'inline' : 'none');
 					if (seen)
-						put(
-							thing,
-							'transform',
-							`translate(${r1(x)} ${r1(q.y + (y(x) - p.y))}) scale(${Math.round(size2 * 1000) / 1000})`
-						);
+						put(thing, 'transform', `translate(${px(x)} ${px(thingY)}) scale(${scale(size2)})`);
 				});
 				const from = Math.max(low, i + 1 < hills.length ? hills[i + 1].place : low);
 				const cut = clamp(started ? now : from, from, Math.max(from, hill.place));
-				pave(el.next, cut, hill.place, at, p.s, tone(look.road.top, p.s));
+				pave(el.next, cut, hill.place, at, p.s, tint(look.road.top, p.s));
 				pave(el.old, from, cut, at, p.s, look.old.top);
 			});
-			const end = spot(goal, at);
-			put(
-				parts.goal,
-				'transform',
-				`translate(${r1(end.x)} ${r1(end.y + 2)}) scale(${Math.round(u * (0.13 + 0.95 * end.s) * 1000) / 1000})`
-			);
+			if (part === null || part === 0) {
+				const end = spot(goal, at);
+				const seen = !look.water || (end.y > -32 && end.y < h + 32);
+				put(parts.goal, 'display', seen ? 'inline' : 'none');
+				if (seen)
+					put(
+						parts.goal,
+						'transform',
+						`translate(${px(end.x)} ${px(end.y + 2)}) scale(${scale(u * (0.13 + 0.95 * end.s))})`
+					);
+			}
 			weeks.forEach((minutes, i) => {
+				if (part !== null && i % 2 !== part) return;
 				const place = i === current ? now : i + 1;
 				const p = spot(place, at);
 				/** The week under the bike has no stone: you are there. */
 				const seen = clamp((Math.abs(p.d) - 0.3) / 0.3, 0, 1);
 				const el = parts.weeks[i];
-				const shown = seen > 0 && p.d < 16.5 && p.y < h + 80;
+				const shown = seen > 0 && p.d < 16.5 && p.y < h + 80 && (!look.water || p.y > -16);
 				put(el, 'display', shown ? 'inline' : 'none');
 				if (!shown) return;
 				const { x, foot, high } = stone({
@@ -297,12 +311,8 @@ globalThis.ROAD = (() => {
 					u,
 					lane: across
 				});
-				put(el, 'opacity', `${r1(seen)}`);
-				put(
-					el,
-					'transform',
-					`translate(${r1(x)} ${r1(foot)}) scale(${Math.round((high / 36) * 1000) / 1000})`
-				);
+				put(el, 'opacity', `${fade(seen)}`);
+				put(el, 'transform', `translate(${px(x)} ${px(foot)}) scale(${scale(high / 36)})`);
 			});
 		};
 		return { art, move, box: [0, 0, w, h], mid };

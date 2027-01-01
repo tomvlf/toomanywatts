@@ -57,7 +57,11 @@ const member = <T extends string>(values: readonly T[], value: unknown): T | nul
 	values.includes(value as T) ? (value as T) : null;
 
 /** The SWF sports the library format knows, as the app's sport IDs. */
-const SWF_SPORTS: Readonly<Record<string, SportId>> = { cycling: 'ride', running: 'run' };
+const SWF_SPORTS: Readonly<Record<string, SportId>> = {
+	cycling: 'ride',
+	running: 'run',
+	swimming: 'swim'
+};
 
 /**
  * Validate one generated row; identity, sport, category and duration are required. The
@@ -73,7 +77,24 @@ function decodeEntry(row: unknown, registry: SportRegistry): CatalogEntry | null
 	const descriptor = getSport(sport, registry);
 	if (!descriptor.ok || descriptor.value.id !== sport) return null;
 	const libraryCategory = member(LIBRARY_CATEGORIES, category);
-	if (!libraryCategory || !positive(durationMin)) return null;
+	const distance =
+		isObject(row.distance) &&
+		positive(row.distance.timeNumerator) &&
+		positive(row.distance.loadNumerator) &&
+		measured(row.distance.restSeconds) !== null
+			? {
+					timeNumerator: row.distance.timeNumerator,
+					loadNumerator: row.distance.loadNumerator,
+					restSeconds: row.distance.restSeconds as number
+				}
+			: null;
+	if (
+		!libraryCategory ||
+		(durationMin === null ? !distance : !positive(durationMin)) ||
+		(row.distance !== undefined && row.distance !== null && !distance)
+	)
+		return null;
+	if (row.planningMinutes !== undefined && !positive(row.planningMinutes)) return null;
 	const method = descriptor.value.load;
 	if (method === 'none' || loadMethod !== method) return null;
 	// Naming fields: unknown or malformed values become null, never reject the index (5.2).
@@ -94,7 +115,9 @@ function decodeEntry(row: unknown, registry: SportRegistry): CatalogEntry | null
 		outline,
 		copyOf,
 		category: libraryCategory,
-		durationMin,
+		durationMin: durationMin as number | null,
+		distance,
+		...(row.planningMinutes !== undefined && { planningMinutes: row.planningMinutes as number }),
 		tssAtFtp: measured(row.tssAtFtp),
 		if: measured(row.if),
 		difficulty: member(DIFFICULTIES, row.difficulty),

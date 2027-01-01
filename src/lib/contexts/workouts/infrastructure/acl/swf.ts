@@ -6,6 +6,7 @@
 import { flattenSwf, percentOf, type FlatSwfStep, type SwfIntensity } from '$lib/formats/swf';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { SwfWorkout, Workout, WorkoutStep } from '../../domain/model';
+import { isDistanceStep } from '../../domain/services/distance';
 
 /** Ramps become short constant steps so ERG can follow them without interpolation support. */
 export const RAMP_STEP_SECONDS = 60;
@@ -13,7 +14,8 @@ export const RAMP_STEP_SECONDS = 60;
 /** The app's name for each sport of the format, and what its steps are measured in. */
 const SPORT = {
 	cycling: { id: 'ride', quantity: 'power' },
-	running: { id: 'run', quantity: 'speed' }
+	running: { id: 'run', quantity: 'speed' },
+	swimming: { id: 'swim', quantity: 'speed' }
 } as const;
 
 /** Removes the tiny errors that computers make with fractions. */
@@ -39,9 +41,15 @@ function relative(intensity: SwfIntensity, quantity: string): ((at: number) => n
  * One step of the format as one or more steps of the app, or a text that says why it cannot be
  * used.
  */
-function expand(step: FlatSwfStep, quantity: string): WorkoutStep[] | string {
-	if (step.seconds === null)
-		return 'Library steps need a duration; distance steps are not supported yet.';
+function expand(step: FlatSwfStep, quantity: string, sportId: string): WorkoutStep[] | string {
+	if (step.seconds === null) {
+		if (step.metres === null || sportId !== 'swim')
+			return 'Distance steps are only available for swimming.';
+		if (!step.intensity) return 'This workout has a step without a target.';
+		const target = relative(step.intensity, quantity);
+		if (!target) return `Library steps need a ${quantity} target relative to threshold.`;
+		return [{ metres: step.metres, percent: target(0.5) }];
+	}
 	if (!step.intensity) return 'This workout has a step without a target, such as free ride.';
 	const target = relative(step.intensity, quantity);
 	if (!target) return `Library steps need a ${quantity} target relative to threshold.`;
@@ -72,7 +80,14 @@ export function swfToWorkout(workout: SwfWorkout): Result<Omit<Workout, 'id'>> {
 	if (!flat.ok) return flat;
 	const steps: WorkoutStep[] = [];
 	for (const step of flat.value) {
-		const converted = expand(step, sport.quantity);
+		if (sport.id === 'swim' && step.effort === 'rest') {
+			const previous = steps.at(-1);
+			if (!previous || !isDistanceStep(previous) || step.seconds === null)
+				return err('Swim rest must follow a distance step and have a duration.');
+			steps[steps.length - 1] = { ...previous, restSeconds: step.seconds };
+			continue;
+		}
+		const converted = expand(step, sport.quantity, sport.id);
 		if (typeof converted === 'string') return err(converted);
 		steps.push(...converted);
 	}

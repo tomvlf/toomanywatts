@@ -9,7 +9,7 @@
 	// the drawing and nothing else.
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { getSport, sportName, type Sport, type SportId } from '$lib/shared-kernel/sports';
-	import { formatClock } from '$lib/shared-kernel/units';
+	import { formatPace } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HeartLimits } from '../../application/queries/heart-limits';
 	import type { CombinedFormDto } from '../../application/queries/progress';
@@ -19,7 +19,7 @@
 	import type { Body } from './body';
 	import type { LabelField } from './body-layout';
 	import BodyScene from './BodyScene.svelte';
-	import SportIcon from './SportIcon.svelte';
+	import SportIcon from '$lib/ui/SportIcon.svelte';
 	import ZonesBoth from './ZonesBoth.svelte';
 	import { messages } from '../messages';
 
@@ -88,7 +88,12 @@
 	const full = $derived(form === null ? 0 : form.ok ? bottleFill(form.value) : 0);
 
 	/** The main threshold as text. */
-	const showMain = (value: number) => (ride ? `${value} W` : `${formatClock(value)} /km`);
+	const showMain = (value: number) =>
+		ride
+			? `${value} W`
+			: descriptor.ok
+				? formatPace(value, descriptor.value.paceMetres ?? 1000).replace(' min/', ' /')
+				: '--';
 	/** The name of the main threshold. */
 	const mainName = $derived(ride ? m.ftp : m.threshold_pace);
 
@@ -205,7 +210,7 @@
 							onchange={() => onSport(option.id)}
 							aria-label={sportName(option.id, option.label)}
 						/>
-						<span><SportIcon sport={option.id} label={sportName(option.id, option.label)} /></span>
+						<span><SportIcon sport={option.id} label={sportName(option.id, option.label)} decorative /></span>
 					</label>
 				{/each}
 			</fieldset>
@@ -228,6 +233,7 @@
 			<BodyScene
 				{who}
 				{ride}
+				{sport}
 				{kg}
 				{full}
 				{labels}

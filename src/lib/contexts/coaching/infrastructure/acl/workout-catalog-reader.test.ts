@@ -101,6 +101,43 @@ it('projects only explicitly classified workout references for Coaching', async 
 	expect(readCatalog).toHaveBeenCalledOnce();
 });
 
+it('uses the authored CSS-test slot without inventing a duration or load', async () => {
+	const base: WorkoutCatalogItemDto = {
+		id: 'library:swim-css-test-400-200',
+		sport: 'swim',
+		title: '400 m + 200 m',
+		minutes: null,
+		planningMinutes: 60,
+		trainingIntensity: 'hard',
+		estimatedTss: null,
+		loadMethod: null,
+		difficulty: 'hard',
+		emphasis: 'test',
+		source: 'library',
+		surface: null,
+		terrain: null,
+		elevationM: null,
+		scalableMinutes: null
+	};
+	const result = await workoutsCatalogReader(async () =>
+		ok([base, { ...base, id: 'library:swim-distance', planningMinutes: undefined, emphasis: 'endurance' }])
+	).list();
+	expect(result).toEqual({
+		ok: true,
+		value: [
+			{
+				id: 'library:swim-css-test-400-200',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test',
+				planningSlot: 'css-test'
+			}
+		]
+	});
+});
+
 /** Keep a catalog read failure visible instead of adapting with a partial candidate pool. */
 it('returns query failures without manufacturing an empty catalog', async () => {
 	const readCatalog = vi.fn(async () => err('storage is unavailable'));

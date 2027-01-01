@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 /**
@@ -71,6 +71,8 @@ it('commits no sensitive filenames', () => {
 it('commits no literal secret assignments', () => {
 	const violations: string[] = [];
 	for (const path of committed) {
+		// A deleted file stays in the index until the deletion is staged.
+		if (!existsSync(path)) continue;
 		const name = path.split('/').pop() ?? path;
 		if (!TEXT_FILE.test(path) && !TEXT_NAMES.has(name.toLowerCase())) continue;
 		const source = readFileSync(path, 'utf8');

@@ -60,13 +60,65 @@ describe('FIT normalized activity codec', () => {
 		expect(result.ok && result.value.sport).toBeNull();
 	});
 
-	it.each(['ride.fit', 'run.fit'])('round-trips the supported subset of %s', (name) => {
-		const parsed = parseFit(fixture(name));
-		if (!parsed.ok) throw new Error(parsed.error);
-		const encoded = encodeFit(parsed.value);
-		if (!encoded.ok) throw new Error(encoded.error);
-		expect(parseFit(encoded.value)).toEqual(parsed);
+	it('reads pool lengths, active and rest distance, and the session summary', () => {
+		const result = parseFit(fixture('pool-swim.fit'));
+		expect(result).toMatchObject({
+			ok: true,
+			value: {
+				sport: 'swim',
+				kind: 'pool',
+				poolLength: 100,
+				distanceM: 300,
+				durationSeconds: 230,
+				samples: [],
+				lengths: [
+					{ seconds: 50, metres: 100, strokes: 20, rest: false },
+					{ seconds: 50, metres: 100, strokes: 20, rest: false },
+					{ seconds: 30, metres: 0, strokes: 0, rest: true },
+					{ seconds: 100, metres: 100, strokes: 40, rest: false }
+				]
+			}
+		});
 	});
+
+	it('keeps session distance and duration when a pool file has no length messages', () => {
+		expect(parseFit(fixture('session-swim.fit'))).toMatchObject({
+			ok: true,
+			value: {
+				sport: 'swim',
+				kind: 'pool',
+				poolLength: 25,
+				distanceM: 1000,
+				durationSeconds: 600,
+				samples: []
+			}
+		});
+		const result = parseFit(fixture('session-swim.fit'));
+		expect(result.ok && result.value.lengths).toBeUndefined();
+	});
+
+	it('reads open-water records without turning them into pool lengths', () => {
+		const result = parseFit(fixture('open-water-swim.fit'));
+		expect(result).toMatchObject({
+			ok: true,
+			value: { sport: 'swim', kind: 'open-water', distanceM: 6, durationSeconds: 3 }
+		});
+		expect(result.ok && result.value.samples.map((sample) => sample.speed)).toEqual([
+			1.5, 1.5, 1.5, 1.5
+		]);
+		expect(result.ok && result.value.lengths).toBeUndefined();
+	});
+
+	it.each(['ride.fit', 'run.fit', 'pool-swim.fit', 'session-swim.fit', 'open-water-swim.fit'])(
+		'round-trips the supported subset of %s',
+		(name) => {
+			const parsed = parseFit(fixture(name));
+			if (!parsed.ok) throw new Error(parsed.error);
+			const encoded = encodeFit(parsed.value);
+			if (!encoded.ok) throw new Error(encoded.error);
+			expect(parseFit(encoded.value)).toEqual(parsed);
+		}
+	);
 
 	it('honors byte views and bounded stream inputs', async () => {
 		const bytes = fixture('ride.fit');
@@ -148,6 +200,8 @@ it('maps FIT sub-sports onto display kinds and leaves the rest unknown', () => {
 	expect(subSportKind('virtual_activity')).toBe('indoor');
 	expect(subSportKind('treadmill')).toBe('indoor');
 	expect(subSportKind('trail')).toBe('trail');
+	expect(subSportKind('lap_swimming')).toBe('pool');
+	expect(subSportKind('open_water')).toBe('open-water');
 	expect(subSportKind('generic')).toBeNull();
 	expect(subSportKind(58)).toBeNull();
 	expect(subSportKind(undefined)).toBeNull();

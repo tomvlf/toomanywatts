@@ -45,6 +45,13 @@ export const nl: Messages = {
 	remove: 'Verwijderen',
 	estimate: 'Schatting',
 	optional: 'Optioneel',
+	add_typed_swim: 'Zwemtraining invullen',
+	typed_in: 'Ingegeven',
+	typed_swim: 'Ingegeven zwemtraining',
+	distance_metres: 'Afstand (meter)',
+	duration_minutes: 'Duur (minuten)',
+	session_effort: 'Gevoelsmatige inspanning (RPE, optioneel)',
+	typed_swim_load_help: 'Belasting gebruikt afstand, tijd en CSS. Zonder CSS blijft die --; RPE blijft bewaard voor Coach.',
 
 	stat_distance: 'Afstand',
 	stat_time: 'Tijd',
@@ -416,6 +423,7 @@ export const nl: Messages = {
 	form_was: (now, then) => `Vorm ${now}, was ${then}`,
 	fitness: 'Fitheid',
 	hours_a_week: 'Uren per week',
+	kilometres_a_week: 'Km per week',
 	w_per_todays_kg: 'W per kg van vandaag',
 	w_per_kg: 'W per kg',
 	sprint: 'Sprint',
@@ -585,7 +593,8 @@ export const nl: Messages = {
 	enter_ftp: 'Voer de FTP in hele watts in.',
 	change_new: 'Nieuw in de afgelopen 90 dagen',
 	change_same: 'Zelfde als 90 dagen geleden',
-	change_pace: (abs, direction) => `${abs} s/km ${direction} dan 90 dagen geleden`,
+	change_pace: (abs, direction, metres) =>
+		`${abs} s/${metres === 1000 ? 'km' : `${metres} m`} ${direction} dan 90 dagen geleden`,
 	change_value: (signedDelta, unit) => `${signedDelta} ${unit} ten opzichte van 90 dagen geleden`,
 	estimated_suffix: ', geschat',
 	set_days_ago: (n) => `${n} dagen geleden ingesteld`,
@@ -696,6 +705,8 @@ export const nl: Messages = {
 	saved_pace: (label, pace, date) => `${label} ${pace} opgeslagen · ${date}`,
 	save_pace: (pace) => `${pace} opslaan`,
 	test_30min: '30-minutentest',
+	css_title: 'Kritieke zwemsnelheid (CSS)',
+	css_basis: (basis) => `Uit ${basis}`,
 
 	/** Search dialog, activity table and period-head words. */
 	filter_from: (date) => `Van ${date}`,
@@ -762,9 +773,11 @@ export const nl: Messages = {
 	/** Athlete zones table column words. */
 	bike_zones: 'Fietszones',
 	run_zones: 'Loopzones',
+	swim_zones: 'Zwemzones',
 	zone: 'Zone',
 	watts: 'Watt',
 	min_per_km: 'Min/km',
+	min_per_100m: 'Min/100 m',
 	unread_workout: 'De training kon niet worden gelezen',
 	unread_track: 'Het gps-spoor kon niet worden gelezen',
 	unread_samples: 'De metingen konden niet worden gelezen',

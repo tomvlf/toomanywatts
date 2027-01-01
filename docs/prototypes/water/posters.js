@@ -31,6 +31,7 @@ globalThis.WATERPOSTERS = (() => {
 			rise: () => 0
 		}
 	});
+	/** Place poster artwork in the coordinate system chosen for that poster. */
 	const scene = (move, art) => `<g transform="${move}">${art}</g>`;
 	/** A swimmer in the water of a poster, with the surface and the foam over them. */
 	const swims = (v, pose, who, veil, w = WATERS.swell(0, 1.6, 17, 1)) =>
@@ -139,6 +140,7 @@ globalThis.WATERPOSTERS = (() => {
 				? [w * 0.5, h * 0.62]
 				: [w * (small ? 0.56 : 0.58), h * (small ? 0.66 : 0.66)];
 			const long = tall ? 1100 : 420;
+			/** Draw one pool lane rope with alternating colored floats. */
 			const ropes = (y) =>
 				line(`M${-long} ${y}H${long}`, '#fff', 2) +
 				range(
@@ -298,6 +300,7 @@ globalThis.WATERPOSTERS = (() => {
 				fill('M30 -18C34 -28 42 -32 48 -32C48 -26 46 -20 44 -15z', '#2a5d92') +
 				dot([-66, 3], 2, '#0d2c4c') +
 				line('M-90 7C-80 10 -70 9 -62 7', '#0d2c4c', 1);
+			/** Draw a small shoal beneath the open-water poster surface. */
 			const fishes = (x, y, count, color) =>
 				fill(
 					range(count, (i) =>
@@ -368,6 +371,7 @@ globalThis.WATERPOSTERS = (() => {
 				foot: tall ? -110 : -60
 			});
 			const shore = v.foot;
+			/** Draw a receding line of course buoys across the poster. */
 			const buoys = (y, r, step, off) =>
 				range(Math.ceil((v.x1 - v.x0) / step) + 1, (i) =>
 					dot([v.x0 + off + i * step, y], r, i % 4 ? '#ffe9a8' : '#ff5d47')
@@ -427,6 +431,7 @@ globalThis.WATERPOSTERS = (() => {
 			});
 			const shore = v.foot;
 			const wide = v.x1 - v.x0;
+			/** Draw one simple waterfront house at the requested position and height. */
 			const house = (x, hh, wall, roof) =>
 				fill(box(x, shore - hh, 22, hh), wall) +
 				fill(

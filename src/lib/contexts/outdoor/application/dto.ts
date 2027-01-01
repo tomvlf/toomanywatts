@@ -26,6 +26,7 @@ import type {
 	TrackRepository
 } from '../domain/ports';
 import type { Recording } from '../../analysis/application/dto';
+import { isTypedSwimReplacement } from '$lib/shared-kernel/typed-swim';
 
 export type {
 	GeoFix,
@@ -236,21 +237,50 @@ export function memoryImportedActivityStore(
 		/** The start and sport of every stored activity, to spot duplicates. */
 		async identities() {
 			// An undated recording has no import identity; none is invented for it.
-			const stored = saved.flatMap(({ recording: { recordedAt, sport } }) =>
-				typeof recordedAt === 'number' ? [{ startedAt: recordedAt, sport: sport ?? 'ride' }] : []
+			const stored = saved.flatMap(({ recording }) =>
+				!recording.typed && typeof recording.recordedAt === 'number'
+					? [{ startedAt: recording.recordedAt, sport: recording.sport ?? 'ride' }]
+					: []
 			);
 			return ok([...existing, ...stored]);
 		},
 		deleted: async () => ok(gone),
 		/** Stores a group of activities: all of them or none. */
 		async saveAll(bundles) {
+			const replacements = bundles.map((bundle) =>
+				saved.filter(({ recording }) => isTypedSwimReplacement(recording, bundle.recording))
+			);
+			const removed = new Set(replacements.flat().map(({ recording }) => recording.id));
 			const fresh = bundles.flatMap(({ recording, track }) =>
 				track ? [recording.id, track.id] : [recording.id]
 			);
-			if (new Set(fresh).size !== fresh.length || fresh.some((id) => ids.has(id)))
+			if (
+				new Set(fresh).size !== fresh.length ||
+				fresh.some((id) => ids.has(id) && !removed.has(id))
+			)
 				return err('Importing activities failed. An ID is already stored.');
+			for (let index = saved.length - 1; index >= 0; index--)
+				if (removed.has(saved[index].recording.id)) saved.splice(index, 1);
+			for (const id of removed) ids.delete(id);
+			bundles.forEach((bundle, index) => {
+				const linked = replacements[index].find(({ recording }) => recording.plannedSessionId);
+				const recording: Recording = replacements[index].length
+					? {
+							...bundle.recording,
+							...(bundle.recording.planId == null && linked?.recording.planId
+								? { planId: linked.recording.planId }
+								: {}),
+							...(bundle.recording.plannedSessionId == null && linked?.recording.plannedSessionId
+								? { plannedSessionId: linked.recording.plannedSessionId }
+								: {}),
+							...(bundle.recording.sessionRpe == null && linked?.recording.sessionRpe != null
+								? { sessionRpe: linked.recording.sessionRpe }
+								: {})
+						}
+					: bundle.recording;
+				saved.push({ ...bundle, recording });
+			});
 			for (const id of fresh) ids.add(id);
-			saved.push(...bundles);
 			return ok([]);
 		}
 	};

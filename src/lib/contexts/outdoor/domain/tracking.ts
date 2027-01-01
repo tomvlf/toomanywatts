@@ -4,7 +4,7 @@
  * standing still is noticed.
  */
 
-import { getSport, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import { getSport, SPORTS, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { GeoFix, TrackPoint } from './model';
 import { autoPause, type AutoPause } from './services/auto-pause';
@@ -26,8 +26,6 @@ export type TrackRequest = {
 /** One processed batch: enriched points plus the current segment's cumulative rollup. */
 export type TrackBatch = Readonly<{ points: readonly TrackPoint[]; rollup: SegmentRollup }>;
 
-/** Plausible top speed per sport in m/s; unfamiliar sports get a generous physical limit. */
-const GATE_MPS: Record<string, number> = { ride: 22, run: 8 };
 /** The highest believable speed, in m/s, for a sport that is not listed. */
 const UNKNOWN_SPORT_GATE_MPS = 35;
 /**
@@ -51,11 +49,14 @@ export function believableStep(
 	sport: SportId,
 	metres: number,
 	seconds: number,
-	accuracy: readonly [from: number | null, to: number | null] = [null, null]
+	accuracy: readonly [from: number | null, to: number | null] = [null, null],
+	registry: SportRegistry = SPORTS
 ): boolean {
 	const noise =
 		GATE_SIGMAS * Math.hypot(accuracy[0] ?? NOISE_SIGMA_M, accuracy[1] ?? NOISE_SIGMA_M);
-	return metres <= (GATE_MPS[sport] ?? UNKNOWN_SPORT_GATE_MPS) * seconds + noise;
+	const known = getSport(sport, registry);
+	const gate = known.ok ? (known.value.topSpeed ?? UNKNOWN_SPORT_GATE_MPS) : UNKNOWN_SPORT_GATE_MPS;
+	return metres <= gate * seconds + noise;
 }
 
 /**
@@ -106,7 +107,7 @@ export function tracker() {
 				metres = haversineMetres(previous, fix);
 				const seconds = (fix.at - previous.at) / 1000;
 				const accuracy = [previous.accuracy, fix.accuracy] as const;
-				if (!believableStep(found.value.id, metres, seconds, accuracy)) {
+				if (!believableStep(found.value.id, metres, seconds, accuracy, registry)) {
 					violations++;
 					if (violations < REACQUIRE_VIOLATIONS) continue;
 					// The receiver re-acquired elsewhere: keep the measured position, drop the bridge.

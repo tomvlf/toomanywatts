@@ -211,7 +211,21 @@ export const SyncPlanToIntervals = (deps: {
 			if (workout) names.set(id, workout.name);
 			else skipped.push(`Workout "${id}" could not be read; its sessions are skipped.`);
 		}
-		const mapped = planToEvents(plan, names, today);
+		const distances = new Map<string, number>();
+		for (const workout of exported.value) {
+			if (workout.sport !== 'swim' || !workout.steps.length) continue;
+			let metres = 0;
+			let known = true;
+			for (const step of workout.steps) {
+				if (!('metres' in step) || typeof step.metres !== 'number') {
+					known = false;
+					break;
+				}
+				metres += step.metres;
+			}
+			if (known) distances.set(workout.id, metres);
+		}
+		const mapped = planToEvents(plan, names, today, distances);
 		skipped.push(...mapped.skipped);
 		// Deferred sessions would be pushed but their workout cannot be read locally. Their
 		// remote events stay desired (never deleted over a local read failure), the manifest is

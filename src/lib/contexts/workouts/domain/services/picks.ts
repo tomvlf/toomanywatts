@@ -14,7 +14,7 @@ export interface PickableItem {
 	/** The name on screen. */
 	readonly name: string;
 	/** How long it takes, in minutes. */
-	readonly minutes: number;
+	readonly minutes: number | null;
 	/** Whole load points at threshold; null for local workouts. */
 	readonly load: number | null;
 	/** The kind of effort it trains; null when unknown. */
@@ -35,6 +35,7 @@ export interface PickableItem {
 
 /** Sets that leave most of the time empty, or run to many repeats, are rarely what you want. */
 function thin(item: PickableItem): number {
+	if (item.minutes === null) return 0;
 	const effortSeconds = item.effortSeconds ?? 0;
 	const efforts = item.efforts ?? 0;
 	const share = (effortSeconds * efforts) / (item.minutes * 60);
@@ -53,7 +54,7 @@ function plainness(item: PickableItem): number {
 		(item.shape === 'mixed' ? 40 : 0) +
 		(efforts === 1 && item.shape !== 'steady' ? 26 : 0) +
 		(effortSeconds % 60 !== 0 && effortSeconds > 60 ? 24 : 0) +
-		(item.minutes % 5 !== 0 ? 4 : 0) +
+		(item.minutes !== null && item.minutes % 5 !== 0 ? 4 : 0) +
 		thin(item)
 	);
 }
@@ -62,7 +63,12 @@ function plainness(item: PickableItem): number {
 export function rank<T extends PickableItem>(list: readonly T[], near: number | null): T[] {
 	/** The lower the score, the earlier in the list. A minute off the asked length costs 6 points. */
 	const score = (item: T) =>
-		plainness(item) + (near !== null ? Math.abs(item.minutes - near) * 6 : 0);
+		plainness(item) +
+		(near !== null
+			? item.minutes === null
+				? 1_000_000
+				: Math.abs(item.minutes - near) * 6
+			: 0);
 	return [...list].sort((a, b) => score(a) - score(b) || a.order - b.order);
 }
 
@@ -115,13 +121,15 @@ export function pickWorkouts<T extends PickableItem>(
 	minutes: number
 ): T[] {
 	const pool = items.filter(
-		(item) => item.emphasis !== null && EFFORT_KINDS[feel].includes(item.emphasis)
+		(item) =>
+			item.minutes !== null && item.emphasis !== null && EFFORT_KINDS[feel].includes(item.emphasis)
 	);
 	const longest = minutes >= 180 ? 999 : minutes;
 	let picks: T[] = [];
 	for (const room of [5, 10, 20, 45, 999]) {
 		const close = pool.filter(
-			(item) => item.minutes >= minutes - room && item.minutes <= longest + room
+			(item) =>
+				item.minutes !== null && item.minutes >= minutes - room && item.minutes <= longest + room
 		);
 		const turns = takeTurns(rank(close, minutes));
 		picks = firstOfEach(turns, (item) => `${item.name}/${item.emphasis}`, 13);
@@ -132,7 +140,9 @@ export function pickWorkouts<T extends PickableItem>(
 
 /** What a search shows before anything is typed: eight of about an hour, mixed in effort. */
 export function popularWorkouts<T extends PickableItem>(items: readonly T[]): T[] {
-	const hour = items.filter((item) => !item.own && item.minutes >= 40 && item.minutes <= 65);
+	const hour = items.filter(
+		(item) => !item.own && item.minutes !== null && item.minutes >= 40 && item.minutes <= 65
+	);
 	return firstOfEach(takeTurns(rank(hour, null)), (item) => `${item.name}/${item.emphasis}`, 8);
 }
 
@@ -146,10 +156,12 @@ export function lengthCounts<T extends PickableItem>(
 	feel: Feel
 ): readonly number[] {
 	const pool = items.filter(
-		(item) => item.emphasis !== null && EFFORT_KINDS[feel].includes(item.emphasis)
+		(item) =>
+			item.minutes !== null && item.emphasis !== null && EFFORT_KINDS[feel].includes(item.emphasis)
 	);
 	const counts = Array(33).fill(0);
 	for (const item of pool) {
+		if (item.minutes === null) continue;
 		const bin = Math.min(32, Math.max(0, Math.round((item.minutes - 20) / 5)));
 		counts[bin]++;
 	}

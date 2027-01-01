@@ -58,8 +58,9 @@ about it.
 			<ul>
 				<li>Workouts, plans and your workout library.</li>
 				<li>
-					Rides and imported activities: power, heart rate, cadence, speed, time and, for outdoor
-					rides, GPS position.
+					Rides, swims and imported activities: power, heart rate, cadence, speed, time and, for
+					outdoor activities, GPS position. Swims also keep pool lengths, distance efforts and typed
+					entries with their optional RPE. Pool workout progress stays in local storage.
 				</li>
 				<li>Athlete settings such as FTP, heart-rate thresholds, zones and body weight.</li>
 				<li>Coach results, analysis and climb data calculated from the above.</li>
@@ -89,7 +90,8 @@ about it.
 		<div>
 			<p>
 				Bluetooth, USB serial and location are used only after you allow them in your browser's own
-				permission prompt. Location is read only when you start an outdoor ride or check GPS.
+				permission prompt. Location is read only when you start an outdoor activity or check GPS.
+				The app does not record a swim with your phone; you import a watch file or type the swim.
 				Readings are stored on this device and are not transmitted, unless you connect
 				Intervals.icu. You can withdraw a permission at any time in your browser's site settings.
 			</p>
@@ -101,7 +103,9 @@ about it.
 			<p>
 				Strava archives and activity files you import are read inside your browser; nothing is
 				uploaded. A backup is a file you download and keep. It is as private as the place you store
-				it, and it never contains your Intervals.icu access or your Mistral key.
+				it, and it never contains your Intervals.icu access or your Mistral key. Swim backups keep
+				the typed marker, optional RPE, pool length and length intervals. Pool workout progress is
+				local storage and is not included in the backup.
 			</p>
 		</div>
 	</section>
@@ -142,10 +146,10 @@ about it.
 				resting heart rate, HRV and sleep, and it uploads the activities you record here after
 				connecting, with their sensor readings and GPS track. If you use the coach, it also puts
 				your planned sessions, and the plan they belong to, in your Intervals.icu calendar. You can
-				also upload one activity or import older history yourself. Nothing is sent during a ride.
-				What you send is then handled under Intervals.icu's own privacy policy. Disconnect removes
-				the token or key from this browser and keeps what you imported; erasing local data removes
-				both.
+				also upload one activity or import older history yourself. Planned swims can be sent, but a
+				swim you typed here is never uploaded. Nothing is sent during a ride. What you send is then
+				handled under Intervals.icu's own privacy policy. Disconnect removes the token or key from
+				this browser and keeps what you imported; erasing local data removes both.
 			</p>
 
 			<h3>Chat</h3>

@@ -25,7 +25,7 @@ declare const notRead: unique symbol;
 type NotRead = Readonly<{ [notRead]: true }>;
 
 /** Bump when a summary's fields change: stored summaries of another shape are made again. */
-export const SUMMARY_SHAPE = 1;
+export const SUMMARY_SHAPE = 2;
 
 /** One stored activity without its curves: what lists, load and history read of thousands. */
 export type RecordingSummary = Readonly<

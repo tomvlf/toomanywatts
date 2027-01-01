@@ -45,6 +45,7 @@
 	import { NO_SIGNALS, readSignals, type PlanSignals } from './signals';
 	import { plannedWorkoutReader, workoutTitles } from '$lib/planned-workout';
 	import { onNewDay } from '../new-day';
+	import { plannedSessionDestination } from '../pool/navigation';
 	import { messages } from '$lib/contexts/coaching/ui/messages';
 
 	/** The active locale's words; the layout re-mounts this page on a language switch. */
@@ -197,7 +198,11 @@
 	async function openSession(planId: string, plannedSessionId: string) {
 		launchError = '';
 		try {
-			await goto(resolve('/player'), { state: { plannedSession: { planId, plannedSessionId } } });
+			const destination = plannedSessionDestination(overview?.plan, planId, plannedSessionId);
+			const state = { plannedSession: { planId, plannedSessionId } };
+			await (destination.kind === 'pool'
+				? goto(resolve('/pool/[id]', { id: destination.workoutId }), { state })
+				: goto(resolve('/player'), { state }));
 		} catch (error) {
 			launchError = m.error_recorder(String(error));
 		}

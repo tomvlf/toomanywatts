@@ -1,0 +1,39 @@
+{
+	"version": "0.4.0",
+	"title": "8 \u00d7 50 m VO2max",
+	"description": "Eight fast 50 m efforts with full recovery.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "repeat",
+			"count": 8,
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "distance",
+						"value": 50
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 120,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 30
+					}
+				}
+			]
+		}
+	]
+}

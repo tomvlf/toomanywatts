@@ -6,6 +6,8 @@
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { TIME, type TimePlace } from '$lib/ui/art/time.js';
+	import type { WATERTIME } from '$lib/ui/art/water-time.js';
+	import { isWaterGoal, waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Place } from '../../application/queries/time-machine';
 	import Badge from './Badge.svelte';
@@ -72,19 +74,35 @@
 	const artH = $derived(low + h);
 	/** The road the badges ride; only a new place or size draws the landscape again. */
 	const scene = $derived(w > 0 && h > 0 ? placeRoad(place.id, w, h) : null);
+	/** The water drawing, loaded only for a sport on the water. */
+	let waterArt = $state<typeof WATERTIME | null>(null);
+	const water = $derived(waterSport(sport) ? sport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (water)
+			void waterDrawing(water, 'time').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** The landscape, drawn for the whole picture with the road's own box under the words. */
-	const art = $derived(
-		scene
-			? TIME.place(place.id as TimePlace, {
-					w,
-					h: artH,
-					top: low,
-					u: w > 500 ? 1.89 : 1,
-					road: scene.points.map(([x, y]) => ({ x, y, w: scene.wide(y) / 2 })),
-					mount: mountOf(place.id, w, h)
-				})
-			: null
-	);
+	const art = $derived.by(() => {
+		if (!scene) return null;
+		const room = {
+			w,
+			h: artH,
+			top: low,
+			u: w > 500 ? 1.89 : 1,
+			road: scene.points.map(([x, y]) => ({ x, y, w: scene.wide(y) / 2 })),
+			mount: mountOf(place.id, w, h)
+		};
+		if (waterSport(sport) && isWaterGoal(place.id))
+			return waterArt?.place(place.id, room) ?? null;
+		return TIME.place(place.id as TimePlace, room);
+	});
 	/** Where both riders are on the road. */
 	const both = $derived(race(now, then, ease(t)));
 	/** Today is a little larger. */

@@ -40,6 +40,8 @@ export const SEASON = (() => {
 		look,
 		{ w, h, layers, points, done = null, me = null, who = 'man', water = 0.5, run = look.run }
 	) => {
+		// A goal on the water brings its own season, so this file does not need the water drawings.
+		if (look.season) return look.season({ w, h, layers, points, done, me, who });
 		const u = scaleOf(w, h);
 		const y = L.heightOf(points);
 		const roll = dice(12);

@@ -18,7 +18,7 @@ export const SWF_VERSION = '0.4.0';
 export const SWF_LIMITS = Object.freeze({ depth: 4, repeat: 100, expandedSteps: 2000 });
 
 /** The sports an SWF workout can be for. */
-export type SwfSport = 'cycling' | 'running';
+export type SwfSport = 'cycling' | 'running' | 'swimming';
 /** What a percentage target is a percent of: FTP or the sport's threshold. */
 export type SwfReference = 'ftp' | 'threshold';
 /** A target value: absolute, or a percent of FTP or threshold. */
@@ -149,7 +149,7 @@ export const swfWorkout: z.ZodMiniType<SwfWorkout> = z.strictObject({
 	version: z.optional(z.literal(SWF_VERSION)),
 	title: text,
 	description: z.optional(text),
-	sport: z.enum(['cycling', 'running']),
+	sport: z.enum(['cycling', 'running', 'swimming']),
 	content: z.array(item).check(z.minLength(1))
 });
 

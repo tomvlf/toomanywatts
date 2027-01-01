@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOALS } from '$lib/ui/art/goals.js';
 import { ROAD } from '$lib/ui/art/road.js';
+import { WATERGOALS } from '$lib/ui/art/water-goals.js';
 import { goalPlace, measureRoad, roadFrame, spot, type RoadSeason } from './road';
 import { stoneStop } from './stones';
 
@@ -13,7 +14,7 @@ const season: RoadSeason = {
 	now: 7,
 	started: true
 };
-const landFor = (own: RoadSeason) =>
+const landFor = (own: RoadSeason, water = false) =>
 	ROAD.land({
 		size,
 		spot: (place, at) => spot(size, place, at),
@@ -22,7 +23,7 @@ const landFor = (own: RoadSeason) =>
 		current: own.current,
 		now: own.now,
 		started: own.started,
-		look: GOALS.trail
+		look: water ? WATERGOALS.open3 : GOALS.trail
 	});
 /** The drawing on a page, with the bike at each of these places after another. */
 function drawn(own: RoadSeason, ...places: number[]) {
@@ -85,6 +86,13 @@ describe('the button of a week', () => {
 			}
 	});
 
+	it('moves the weeks aside for the wider lane of a swim', () => {
+		const stop = roadFrame(size, season, 7).stops.find((item) => !item.here)!;
+		const road = stoneStop(stop, size, season, 7, false);
+		const water = stoneStop(stop, size, season, 7, false, 2.3);
+		expect(Math.abs(water.x - road.x)).toBeGreaterThan(0);
+	});
+
 	it('puts the words on the other side when your head is there', () => {
 		// Week 13 lies to the left of the bike in week 12, and its words would be behind the rider.
 		const week = stops(12).find((stop) => stop.index === 12)!;
@@ -105,6 +113,20 @@ describe('the land', () => {
 
 	it('draws the same place the same way, however you came there', () => {
 		expect(seen(drawn(season, 7, 18, 1, 9))).toBe(seen(drawn(season, 9)));
+	});
+
+	it('moves both alternating halves of water to the same place as a whole move', () => {
+		const whole = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		const split = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		const land = landFor(season, true);
+		whole.innerHTML = land.art;
+		split.innerHTML = land.art;
+		land.move(whole, 9);
+		land.move(split, 7, 0);
+		land.move(split, 18, 1);
+		land.move(split, 9, 0);
+		land.move(split, 9, 1);
+		expect(seen(split)).toBe(seen(whole));
 	});
 
 	it.each<[string, RoadSeason, number]>([

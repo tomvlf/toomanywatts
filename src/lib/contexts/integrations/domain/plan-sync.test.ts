@@ -36,6 +36,7 @@ const dtoSession = (over: Partial<PlanSyncSessionDraft> = {}): PlanSyncSessionDr
 	workoutId: 'w1',
 	sport: 'ride',
 	minutes: 60,
+	distanceM: null,
 	intensity: 'hard',
 	phase: 'base',
 	estimatedTss: 75,
@@ -50,6 +51,7 @@ const markedSession = (over: Partial<PlanSyncSession> = {}): PlanSyncSession => 
 	workoutName: 'Sweet spot',
 	sport: 'ride',
 	minutes: 60,
+	distanceM: null,
 	intensity: 'hard',
 	phase: 'base',
 	estimatedTss: 75,
@@ -274,6 +276,17 @@ describe('planToEvents', () => {
 		);
 		expect(result.events[0].type).toBe('Run');
 		expect(result.events[0].load).toBe(null);
+	});
+
+	it('maps a swim with its prescribed metres', () => {
+		const result = planToEvents(
+			plan([dtoSession({ sport: 'swim', estimatedTss: null })]),
+			names,
+			'2026-12-17',
+			new Map([['w1', 1000]])
+		);
+		expect(result.events[0]).toMatchObject({ type: 'Swim', distanceM: 1000, load: null });
+		expect(result.sessions[0].distanceM).toBe(1000);
 	});
 
 	it('skips every session that must not be synced, with a reason', () => {

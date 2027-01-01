@@ -1142,7 +1142,7 @@ export const B = (() => {
 		);
 	};
 	/** The rider or the runner from the front, standing with the soles on y = 0. */
-	const front = (who = 'man', { run = false } = {}) => {
+	const front = (who = 'man', { run = false, tight = false } = {}) => {
 		const c = WHO[who];
 		const her = who === 'woman';
 		const h = headFront(c, her, run ? 'cap' : 'helmet');
@@ -1202,10 +1202,11 @@ export const B = (() => {
 		};
 		const hips = 'M-6 -93H6L4 -78.400Q0 -76.600 -4 -78.400z';
 		const w = her ? 1.2 : 0;
-		const shortLeg = run
-			? /* Loose shorts with a slit. */
-				`M0 -92H${n(15 + w)}C${n(17.4 + w)} -84 ${n(19 + w)} -76 ${n(19.6 + w)} -67.500C14 -65.500 7 -65.800 1.800 -68L.400 -79z`
-			: `M0 -92H${n(15 + w)}C${n(17.4 + w)} -84 ${n(18 + w)} -72 ${n(16.6 + w * 0.8)} -59.500C12 -58 7 -58.200 3.600 -59.800L.600 -79z`;
+		const shortLeg =
+			run && !tight
+				? /* Loose shorts with a slit. */
+					`M0 -92H${n(15 + w)}C${n(17.4 + w)} -84 ${n(19 + w)} -76 ${n(19.6 + w)} -67.500C14 -65.500 7 -65.800 1.800 -68L.400 -79z`
+				: `M0 -92H${n(15 + w)}C${n(17.4 + w)} -84 ${n(18 + w)} -72 ${n(16.6 + w * 0.8)} -59.500C12 -58 7 -58.200 3.600 -59.800L.600 -79z`;
 		/** One leg of the shorts. */
 		const shorts = (far) =>
 			fill(shortLeg, c.kitDark) +
@@ -1221,7 +1222,7 @@ export const B = (() => {
 						c.kit,
 						far ? 'opacity=".3"' : 'opacity=".65"'
 					) +
-					(run
+					(run && !tight
 						? line(
 								`M${n(17.4 + w)} -92C${n(18.2 + w)} -84 ${n(17.4 + w)} -76 ${n(16.6 + w)} -66`,
 								c.white,
@@ -1540,6 +1541,9 @@ export const B = (() => {
 		behind,
 		behindShadow,
 		front,
+		legFront,
+		armFront,
+		lit,
 		headFront,
 		packed,
 		fan,

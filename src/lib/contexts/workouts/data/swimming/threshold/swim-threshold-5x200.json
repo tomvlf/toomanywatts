@@ -1,0 +1,39 @@
+{
+	"version": "0.4.0",
+	"title": "5 \u00d7 200 m CSS",
+	"description": "Five 200 m efforts at critical swim speed.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "repeat",
+			"count": 5,
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "distance",
+						"value": 200
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 100,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 60
+					}
+				}
+			]
+		}
+	]
+}

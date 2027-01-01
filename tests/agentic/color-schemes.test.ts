@@ -144,9 +144,11 @@ const pairs: [string, string, number][] = [
 	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
 	['--color-activities-ride', '--color-surface', MARK],
 	['--color-activities-run', '--color-surface', MARK],
+	['--color-activities-swim', '--color-surface', MARK],
 	['--color-activities-other', '--color-surface', MARK],
 	['--color-activities-ink', '--color-activities-ride', TEXT],
 	['--color-activities-ink', '--color-activities-run', TEXT],
+	['--color-activities-ink', '--color-activities-swim', TEXT],
 	['--color-activities-ink', '--color-activities-other', TEXT],
 	['--color-surface', '--color-text-strong', TEXT],
 	// The climbs map: marks and names on land, and best times in the list.
@@ -276,7 +278,7 @@ describe('color schemes', () => {
 
 	it('keeps every goal poster readable', () => {
 		const { tokens } = base;
-		expect(posters).toHaveLength(10);
+		expect(posters).toHaveLength(13);
 		const failures = posters
 			.flatMap((name): [string, string][] => {
 				const [sky, ink, deep] = ['sky', 'ink', 'ground-3'].map(
@@ -317,7 +319,7 @@ describe('color schemes', () => {
 		const built = [
 			/^--color-zone-(\d|none)$/,
 			/^--night-zone-(\d|none)$/,
-			/^--poster-[a-z]+-(sky|sky-1|ink|ground-[123])$/
+			/^--poster-[a-z0-9]+-(sky|sky-1|ink|ground-[123])$/
 		];
 		const unused = Object.keys(base.tokens).filter(
 			(token) =>

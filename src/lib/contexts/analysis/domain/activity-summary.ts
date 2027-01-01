@@ -26,7 +26,7 @@ export type ActivitySummary = Readonly<{
 	/** Mechanical work, kJ. */
 	workKj: number | null;
 	/** Where distance, moving time and ascent came from. */
-	source: 'track' | 'samples';
+	source: 'track' | 'samples' | 'typed';
 }>;
 
 /**

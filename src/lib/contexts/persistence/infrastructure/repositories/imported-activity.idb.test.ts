@@ -231,3 +231,53 @@ it('forgets that an activity was deleted once it is stored again', async () => {
 	await store.saveAll([{ recording: { id: 'again', sport: 'ride', recordedAt: 61_000 } }]);
 	expect(await store.deleted()).toEqual(ok([]));
 });
+
+it('replaces only the matching typed swim and keeps its plan link and RPE', async () => {
+	const store = importedActivityStore(encodeTrack);
+	const start = new Date(2027, 0, 1, 8).getTime();
+	const typed = (id: string, recordedAt: number) => ({
+		id,
+		typed: true as const,
+		sport: 'swim',
+		recordedAt,
+		planId: 'plan-1',
+		plannedSessionId: 'session-1',
+		sessionRpe: 6,
+		swim: { poolLength: 25, lengths: [], distanceM: 2000, durationSeconds: 1200 }
+	});
+	await withTrainingDB(async (db) => {
+		await db.add('analysis.recordings', typed('typed', start));
+		await db.add('analysis.recordings', typed('other-day', start + 86_400_000));
+		await db.add('analysis.samples', { id: 'typed', samples: [] });
+		await db.add('analysis.jobs', {
+			id: 'performance:typed',
+			kind: 'performance',
+			targetId: 'typed',
+			state: 'pending',
+			version: 0,
+			attempts: 0,
+			lastError: null,
+			updatedAt: 1
+		});
+	});
+	expect(await store.identities()).toEqual(ok([]));
+	const watch = {
+		id: 'watch',
+		sport: 'swim',
+		recordedAt: start + 3_600_000,
+		swim: { poolLength: 25, lengths: [], distanceM: 2100, durationSeconds: 1100 },
+		samples: []
+	};
+	expect(await store.saveAll([{ recording: watch }])).toEqual(ok([]));
+	await withTrainingDB(async (db) => {
+		expect(await db.get('analysis.recordings', 'typed')).toBeUndefined();
+		expect(await db.get('analysis.recordings', 'other-day')).toBeDefined();
+		expect(await db.get('analysis.recordings', 'watch')).toMatchObject({
+			planId: 'plan-1',
+			plannedSessionId: 'session-1',
+			sessionRpe: 6
+		});
+		expect(await db.get('analysis.samples', 'typed')).toBeUndefined();
+		expect(await db.get('analysis.jobs', 'performance:typed')).toBeUndefined();
+	});
+});

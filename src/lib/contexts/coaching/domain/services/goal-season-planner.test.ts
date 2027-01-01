@@ -735,3 +735,51 @@ describe('the day that can be the longest', () => {
 		if (!result.ok) expect(result.error).toBe('Only one training day can be the longest.');
 	});
 });
+
+describe('a swimmer without CSS', () => {
+	it('schedules the 400 + 200 test once in week one, then easy timed swims', () => {
+		const capacity = makeCapacity({
+			weeklyMinutes: 150,
+			longestSessionMinutes: 100,
+			intensityMinutes: 0
+		});
+		const workouts: readonly GoalWorkoutReference[] = [
+			{
+				id: 'swim-easy-60',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'easy',
+				estimatedTss: null,
+				emphasis: 'endurance'
+			},
+			{
+				id: 'swim-css-test',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test',
+				planningSlot: 'css-test'
+			}
+		];
+		const result = plan({
+			goal: { sport: 'swim' },
+			days: [{ weekday: 2, sport: 'swim' }],
+			startDay: '2026-12-21',
+			goalDay: '2027-01-04',
+			timeZone: UTC,
+			demonstrated: capacity,
+			required: capacity,
+			workouts
+		});
+		expect(result.sessions.map((session) => session.workoutId)).toEqual([
+			'swim-css-test',
+			'swim-easy-60'
+		]);
+		expect(result.sessions[0]).toMatchObject({ minutes: 60, estimatedTss: null });
+		expect(result.appliedRules.map((rule) => rule.id)).toContain('css-test-first-week');
+		expect(
+			result.appliedRules.find((rule) => rule.id === 'css-test-first-week')?.explanation
+		).toContain('planning choice, not an estimated swim duration');
+	});
+});

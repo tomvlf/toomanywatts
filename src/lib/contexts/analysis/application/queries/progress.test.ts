@@ -106,8 +106,8 @@ it('adds every scored activity of every sport once, whatever its load method', a
 		{ id: 'd', sport: 'run', tss: 500, loadMethod: 'rTSS', recordedAt: T0 + day, simulated: true },
 		// No load method — excluded from scoring but kept for leftOut tracking
 		{ id: 'e', sport: 'run', tss: null, loadMethod: 'none', recordedAt: T0 + day },
-		// Swim is not a registered sport — excluded
-		{ id: 'f', sport: 'swim', tss: 500, loadMethod: 'hrTSS', recordedAt: T0 + day }
+		// Curling is not a registered sport — excluded
+		{ id: 'f', sport: 'curling', tss: 500, loadMethod: 'hrTSS', recordedAt: T0 + day }
 	]);
 	const combined = await readCombinedProgress(repo, clock)();
 	expect(combined.ok).toBe(true);

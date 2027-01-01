@@ -38,9 +38,12 @@ it('maps a label and its suggestion to the edit the sheet would save', () => {
 			'main'
 		)
 	).toEqual({ sport: 'run', effectiveFrom: '2026-11-02', field: 'paceSeconds', value: 270 });
-	expect(
-		acceptSuggestion(overview({ hrSuggestion: suggested(172, 'higher') }), 'hr')
-	).toEqual({ sport: 'ride', effectiveFrom: '2026-11-02', field: 'hr', value: 172 });
+	expect(acceptSuggestion(overview({ hrSuggestion: suggested(172, 'higher') }), 'hr')).toEqual({
+		sport: 'ride',
+		effectiveFrom: '2026-11-02',
+		field: 'hr',
+		value: 172
+	});
 });
 
 it('has nothing to accept for weight, a missing suggestion or a similar value', () => {
@@ -63,6 +66,12 @@ it('words the mark as the use button, with the field named for screen readers', 
 			'main'
 		)
 	).toEqual({ text: 'Use 4:30 /km', suffix: ' as your new threshold pace' });
+	expect(
+		suggestionMark(
+			overview({ sport: 'swim', unit: 'pace', suggestion: suggested(1250, 'stronger') }),
+			'main'
+		)
+	).toEqual({ text: 'Use 2:05 /100 m', suffix: ' as your new threshold pace' });
 	expect(suggestionMark(overview({ hrSuggestion: suggested(172) }), 'hr')).toEqual({
 		text: 'Use 172 bpm',
 		suffix: ' as your new threshold heart rate'
@@ -82,7 +91,7 @@ it('reports what one tap saved, with its date, or why it did not save', () => {
 		text: 'Cannot read your threshold history.'
 	});
 	expect(acceptNotice(overview({}), 'main', ok(null))).toBeNull();
-	expect(
-		acceptNotice(overview({ hrSuggestion: suggested(172) }), 'hr', ok(null))?.text
-	).toBe('Saved threshold heart rate 172 bpm from 2 Nov 2026');
+	expect(acceptNotice(overview({ hrSuggestion: suggested(172) }), 'hr', ok(null))?.text).toBe(
+		'Saved threshold heart rate 172 bpm from 2 Nov 2026'
+	);
 });

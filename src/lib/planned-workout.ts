@@ -47,10 +47,18 @@ export async function workoutTitles(ids: Iterable<string>): Promise<ReadonlyMap<
 
 /** Read one workout's name and drawing from the workout library. */
 async function readPlanned(id: string): Promise<PlannedWorkout> {
-	const [app, profile] = await Promise.all([application(), workoutProfile(id)]);
+	const app = await application();
 	const found = await app.get(id);
+	if (!found.ok) return { title: null, blocks: null };
+	const thresholds = await app.readCurrentThresholds(found.value.sport);
+	const values = thresholds.ok ? thresholds.value.thresholds : {};
+	const profile = await workoutProfile(
+		id,
+		values.ftp ?? null,
+		values.paceSeconds ?? null
+	);
 	return {
-		title: found.ok ? found.value.name : null,
+		title: found.value.name,
 		blocks: profile.ok ? shapeOf(profile.value) : null
 	};
 }

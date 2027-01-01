@@ -87,6 +87,7 @@ export type ActivityListItemDto = CalendarActivity &
 		kind: ActivityKind | null;
 		/** The kind's name ("Gravel ride"), else the sport's label. */
 		kindLabel: string;
+		typed?: boolean;
 		/** How the load was measured; null without load. */
 		loadMethod: string | null;
 		/** Why there is no load; null when there is. */
@@ -175,6 +176,7 @@ export const readActivityCalendar =
 					recordedAt: record.recordedAt ?? null,
 					durationMinutes: trainedMinutes(record),
 					tss: record.tss ?? null,
+					...(record.typed === true ? { typed: true } : {}),
 					loadMethod: record.loadMethod ?? null,
 					loadGap: loadGap(record, known.ok && known.value.metrics.includes('load')),
 					simulated: record.simulated === true,

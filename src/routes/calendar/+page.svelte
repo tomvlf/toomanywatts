@@ -34,6 +34,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import { readPlan, type TodayPlan } from '../today';
 	import { onNewDay } from '../new-day';
+	import { plannedSessionDestination } from '../pool/navigation';
 
 	/** The active locale's words; the layout re-mounts this page on a language switch. */
 	const m = messages();
@@ -386,11 +387,17 @@
 		if (!current) return;
 		launchError = '';
 		try {
-			await goto(resolve('/player'), {
-				state: {
-					plannedSession: { planId: current.planId, plannedSessionId: current.sessionId }
-				}
-			});
+			const destination = plannedSessionDestination(
+				coachDay?.overview.plan,
+				current.planId,
+				current.sessionId
+			);
+			const state = {
+				plannedSession: { planId: current.planId, plannedSessionId: current.sessionId }
+			};
+			await (destination.kind === 'pool'
+				? goto(resolve('/pool/[id]', { id: destination.workoutId }), { state })
+				: goto(resolve('/player'), { state }));
 		} catch (cause) {
 			launchError = m.error_recorder(String(cause));
 		}

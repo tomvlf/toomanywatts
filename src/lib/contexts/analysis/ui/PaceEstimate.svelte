@@ -11,6 +11,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 	import type {
 		EstimatedPaceInput,
 		EstimatedPaceOutcome,
+		CssEstimate,
 		PaceEstimate,
 		PaceEstimates
 	} from '../application/dto';
@@ -65,7 +66,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 	}
 
 	/** Saves the estimate the athlete chose. */
-	async function keep(item: PaceEstimate) {
+	async function keep(item: PaceEstimate | CssEstimate) {
 		if (busy) return;
 		busy = true;
 		errorMessage = successMessage = '';
@@ -83,7 +84,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 		}
 		const date = formatDate(item.effectiveFrom, 'date', 'UTC');
 		successMessage = result.value.saved
-			? m.saved_pace(label, formatPace(item.paceSeconds), date)
+			? m.saved_pace(label, formatPace(item.paceSeconds, sport === 'swim' ? 100 : 1000), date)
 			: m.kept_value(date);
 		estimates = null;
 		await saved();
@@ -97,6 +98,19 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 			{reading ? m.loading : m.estimate}
 		</button>
 	{:else}
+		{#if sport === 'swim' && estimates.css}
+			<h4>{m.css_title}</h4>
+			{#if estimates.css.ok}
+				{const item = $derived(estimates.css.value)}
+				<p>{formatPace(item.paceSeconds, 100)}</p>
+				<p>{m.css_basis(item.basis.map((effort) => `${effort.metres} m · ${formatDate(effort.at)}`).join(' + '))}</p>
+				<button type="button" disabled={busy} onclick={() => keep(item)}>
+					{m.save_pace(formatPace(item.paceSeconds, 100))}
+				</button>
+			{:else}
+				<p role="status">{estimates.css.error}</p>
+			{/if}
+		{:else}
 		<h4>{m.critical_speed}</h4>
 		{#if estimates.criticalSpeed.ok}
 			{const item = $derived(estimates.criticalSpeed.value)}
@@ -125,6 +139,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 			</button>
 		{:else}
 			<p role="status">{m.no_30min_run}</p>
+		{/if}
 		{/if}
 		<div class="row-actions">
 			<button type="button" class="secondary" disabled={busy} onclick={() => (estimates = null)}>

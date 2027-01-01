@@ -36,6 +36,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 
 	/** The library as it was read; null while loading. */
 	let result = $state.raw<Result<LibraryDto> | null>(null);
+	/** Man or woman, as chosen on the Athlete page. */
+	let who = $state<'man' | 'woman'>('man');
 	/** The workouts that were saved for later. */
 	let savedIds = $state.raw<readonly string[]>([]);
 	/** How often the athlete asked for another one. */
@@ -76,6 +78,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		const app = await application();
 		const [saved, read] = await Promise.all([app.readSavedWorkouts(), app.readLibrary()]);
 		if (saved.ok) savedIds = saved.value;
+		const body = app.bodyChoice.read();
+		if (body.ok && body.value) who = body.value;
 		result = read;
 	}
 	onMount(() => void load());
@@ -89,7 +93,9 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 
 	/** Open the ride screen with this workout. */
 	async function start() {
-		if (current) await goto(resolve('/player'), { state: { workoutId: current.id } });
+		if (!current) return;
+		if (current.sport === 'swim') await goto(resolve('/pool/[id]', { id: current.id }));
+		else await goto(resolve('/player'), { state: { workoutId: current.id } });
 	}
 </script>
 
@@ -142,7 +148,14 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 <div class="lib library">
 	{#if readable}
 		<div class="page">
-			<TimeAndEffort bind:feel={choice.feel} bind:minutes={choice.minutes} {counts} top={tools} />
+			<TimeAndEffort
+				bind:feel={choice.feel}
+				bind:minutes={choice.minutes}
+				{counts}
+				top={tools}
+				sport={choice.sport}
+				{who}
+			/>
 			<section class="answer" aria-label={m.workouts} aria-busy={!result}>
 				{#if !result}
 					<div class="waiting"></div>
@@ -166,7 +179,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 					</a>
 					<div class="act">
 						<button type="button" class="go" onclick={start}>
-							<LibraryIcon name="play" size={18} />{m.start}
+							<LibraryIcon name="play" size={18} />{current.sport === 'swim' ? m.at_pool : m.start}
 						</button>
 						{#if picks.length > 1}
 							<button type="button" class="go quiet" onclick={another}>
