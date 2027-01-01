@@ -53,6 +53,7 @@ function setup(recordings: Recording[], entries: ThresholdEntry[] = [], jobs: An
 		jobs: new MemoryAnalysisJobRepository(undefined, jobs)
 	};
 	return {
+		recordings: deps.recordings,
 		thresholds,
 		changed,
 		estimated,
@@ -169,4 +170,23 @@ it('reports unreadable storage instead of estimating from nothing', async () => 
 	});
 	expect((await broken()).ok).toBe(false);
 	expect((await estimate()).ok).toBe(true);
+});
+
+it('comes down again once the faulty ride behind an estimate is deleted', async () => {
+	const { recordings, thresholds, estimate } = setup([
+		ride('normal', '2026-12-01', 260),
+		ride('faulty', '2026-12-05', 600)
+	]);
+	const highest = async () => Math.max(...(await thresholds.list()).map(({ ftp }) => ftp ?? 0));
+	expect((await estimate()).ok).toBe(true);
+	expect(await highest()).toBe(570);
+	await recordings.delete('faulty');
+	expect((await estimate()).ok).toBe(true);
+	expect(await highest()).toBe(247);
+});
+
+it('takes no FTP from a ride dated in a year that is still to come', async () => {
+	const { thresholds, estimate } = setup([ride('odd', '2031-06-01', 400)]);
+	await estimate();
+	expect(await thresholds.list()).toEqual([]);
 });

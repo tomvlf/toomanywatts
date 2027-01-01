@@ -4,7 +4,7 @@
 Lets the athlete have numbers calculated again, for example after a rule in the app changed.
 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { RecalculationChoice, RecalculationOutcome } from '../application/dto';
 	import { messages } from './messages';
 
@@ -41,7 +41,7 @@ Lets the athlete have numbers calculated again, for example after a rule in the 
 		if (busy || !chosen) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await recalculate({ ftp, performance, terrain, heatmap });
+		const result = await settled(() => recalculate({ ftp, performance, terrain, heatmap }));
 		busy = false;
 		if (!result.ok) {
 			errorMessage = m.couldnt_start_recalc(result.error);

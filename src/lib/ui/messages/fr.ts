@@ -11,6 +11,7 @@ const p = pluralForms('fr');
 
 export const fr: Messages = {
 	close: 'Fermer',
+	sheet_failed: (reason: string) => `Cette partie ne peut pas s’afficher : ${reason}`,
 	back: 'Retour',
 
 	flow_comes_in: 'Ce qui entre',

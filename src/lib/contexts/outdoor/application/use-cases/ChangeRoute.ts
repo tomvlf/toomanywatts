@@ -3,7 +3,7 @@
  * @file Gives a stored route another name, or removes it from this device.
  */
 
-import { err, type ID, type Result } from '$lib/shared-kernel/types';
+import { attempt, err, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RouteRepository } from '../../domain/ports';
 
 /** Give a stored route another name. An empty name is refused: the list would show a blank row. */
@@ -12,9 +12,11 @@ export const RenameRoute =
 	async (id: ID, name: string): Promise<Result<void>> => {
 		const wanted = name.trim();
 		if (!wanted) return err('Give the route a name.');
-		const route = await routes.get(id);
-		if (!route) return err('This route is no longer stored.');
-		return routes.save({ ...route, name: wanted });
+		return attempt('Cannot rename the route', async () => {
+			const route = await routes.get(id);
+			if (!route) return err('This route is no longer stored.');
+			return routes.save({ ...route, name: wanted });
+		});
 	};
 
 /**

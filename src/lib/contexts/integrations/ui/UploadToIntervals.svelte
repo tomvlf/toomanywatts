@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { IntervalsConnection, UploadOutcome, UploadRecord } from '../application/dto';
 	import { messages } from './messages';
 
@@ -63,7 +63,7 @@
 	async function send() {
 		busy = true;
 		error = status = '';
-		const result = await upload(activityId);
+		const result = await settled(() => upload(activityId));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;

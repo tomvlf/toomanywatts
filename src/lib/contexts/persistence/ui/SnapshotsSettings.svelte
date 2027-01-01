@@ -4,6 +4,7 @@
 The panel of Settings with the recovery copies.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { onMount, tick } from 'svelte';
 	import { restoreToken } from '../application/dto';
@@ -52,7 +53,7 @@ The panel of Settings with the recovery copies.
 
 	/** Reload history on mount or after a write and dismiss selections lost to deletion or pruning. */
 	async function refresh() {
-		const result = await listSnapshots();
+		const result = await settled(() => listSnapshots());
 		if (result.ok) {
 			snapshots = result.value;
 			if (selected && !snapshots.some(({ id }) => id === selected?.id)) selected = undefined;
@@ -67,7 +68,7 @@ The panel of Settings with the recovery copies.
 		busy = true;
 		status = m.creating_snapshot;
 		error = '';
-		const result = await createSnapshot();
+		const result = await settled(() => createSnapshot());
 		status = result.ok ? m.snapshot_saved : '';
 		if (result.ok) await refresh();
 		else error = result.error;
@@ -90,10 +91,11 @@ The panel of Settings with the recovery copies.
 	async function restore(event: SubmitEvent) {
 		event.preventDefault();
 		if (!selected) return;
+		const { id } = selected;
 		busy = true;
 		error = '';
 		status = m.checking_snapshot;
-		const result = await restoreSnapshot(selected.id, confirmation);
+		const result = await settled(() => restoreSnapshot(id, confirmation));
 		status = result.ok ? m.snapshot_restored(result.value.records) : '';
 		if (result.ok) {
 			selected = undefined;
@@ -121,7 +123,7 @@ The panel of Settings with the recovery copies.
 		busy = true;
 		status = m.deleting_snapshot;
 		error = '';
-		const result = await deleteSnapshot(id);
+		const result = await settled(() => deleteSnapshot(id));
 		status = result.ok ? m.snapshot_deleted : '';
 		if (result.ok) await refresh();
 		else error = result.error;

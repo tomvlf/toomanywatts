@@ -47,3 +47,21 @@ it('releases a device that answers after its deadline when nobody tries it again
 	for (let i = 0; i < 5; i++) await clock.advance(1);
 	expect(device.gatt.connected).toBe(false);
 });
+
+it('stays disconnected when the rider disconnects while the link is still being made', async () => {
+	const clock = manualClock();
+	const device = new FakeDevice('c', 'Click', {
+		[OBC.service]: { [OBC.buttonState]: new FakeCharacteristic() }
+	});
+	const real = device.gatt.connect;
+	let answer = () => {};
+	(device.gatt as { connect: unknown }).connect = () =>
+		new Promise((resolve) => (answer = () => void real().then(resolve)));
+	const gateway = ObcGateway({ clock, bluetooth: () => fakeBluetooth([device]).api });
+	const pending = gateway.connect('c');
+	await clock.advance(1);
+	await gateway.disconnect();
+	answer();
+	expect((await pending).ok).toBe(false);
+	expect(device.gatt.connected).toBe(false);
+});

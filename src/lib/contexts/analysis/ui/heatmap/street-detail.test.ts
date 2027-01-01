@@ -81,3 +81,15 @@ it('hands nothing over after it was closed', async () => {
 	expect(s.give).not.toHaveBeenCalled();
 	expect(s.asked()).toHaveLength(1);
 });
+
+it('reports a read that throws instead of waiting for it for ever', async () => {
+	const fail = vi.fn();
+	const detail = streetDetail({
+		pieces: [key(5)],
+		read: () => Promise.reject(new Error('closed')),
+		give: vi.fn(),
+		fail
+	});
+	detail.want(street(5), size);
+	await vi.waitFor(() => expect(fail).toHaveBeenCalledExactlyOnceWith('closed'));
+});

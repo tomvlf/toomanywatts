@@ -124,7 +124,9 @@ export const STOPPED_AFTER_MS = 3000;
  * a single counter value says nothing about speed. Counters wrap; the delta computation
  * assumes less than one full span elapses between observations. If no new revolution
  * arrives within STOPPED_AFTER_MS of the last usable event, the rate becomes 0 (a real
- * stop), while repeated identical packets leave the previous rate untouched.
+ * stop), while repeated identical packets leave the previous rate untouched. After a silence as
+ * long as one round of the sensor's clock nobody knows how many rounds passed, so the next event
+ * is a new baseline.
  */
 export function revolutionRate({
 	revBits,
@@ -137,6 +139,7 @@ export function revolutionRate({
 }) {
 	const revSpan = 2 ** revBits;
 	const tickSpan = 0x10000;
+	const roundMs = (tickSpan / ticksPerSecond) * 1000;
 	let previous: (Revolutions & { arrivedAt: number }) | null = null;
 	let currentRate: number | null = null;
 
@@ -152,7 +155,9 @@ export function revolutionRate({
 			if (now - previous.arrivedAt >= STOPPED_AFTER_MS) currentRate = 0;
 			return currentRate;
 		}
+		const silentMs = now - previous.arrivedAt;
 		previous = { ...event, arrivedAt: now };
+		if (silentMs >= roundMs) return (currentRate = null);
 		currentRate = revs / (ticks / ticksPerSecond);
 		return currentRate;
 	};

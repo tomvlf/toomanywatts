@@ -13,6 +13,7 @@ const p = pluralForms('en');
 export const en = {
 	/** The sheet and the way back. */
 	close: 'Close',
+	sheet_failed: (reason: string) => `This part cannot be shown: ${reason}`,
 	back: 'Back',
 
 	/** The three columns of the Settings map. */

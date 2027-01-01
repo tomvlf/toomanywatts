@@ -262,6 +262,9 @@ export function mistralToolGateway(
 	};
 }
 
+/** One model as Mistral lists it; other kinds of models say that they cannot chat. */
+type ModelRow = { id?: unknown; capabilities?: { completion_chat?: unknown } } | null;
+
 /** The models a key may use; also proves the key works before anything is stored. */
 export function mistralModelCatalog(deps: MistralDeps = browser): AiModelCatalog {
 	return {
@@ -277,12 +280,11 @@ export function mistralModelCatalog(deps: MistralDeps = browser): AiModelCatalog
 			}
 			const rows = (body as { data?: unknown }).data;
 			if (!Array.isArray(rows)) return err('Mistral sent a reply this app cannot read.');
-			const ids = rows.flatMap((row) =>
-				row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string'
-					? [(row as { id: string }).id]
-					: []
+			const ids = (rows as ModelRow[]).flatMap((row) =>
+				typeof row?.id === 'string' && row.capabilities?.completion_chat !== false ? [row.id] : []
 			);
-			return ok(ids);
+			// One model can come under the same name twice.
+			return ok([...new Set(ids)]);
 		}
 	};
 }

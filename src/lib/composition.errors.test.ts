@@ -67,3 +67,12 @@ it('shares one in-flight load between concurrent callers', async () => {
 	const load = loadOnce(async () => ++calls);
 	expect(await Promise.all([load(), load()])).toEqual([1, 1]);
 });
+
+it('estimates the FTP again after an activity was deleted', async () => {
+	await application();
+	const reported: string[] = [];
+	const stop = bus.on('BackgroundTaskFailed', ({ message }) => reported.push(message));
+	bus.emit('ActivityDeleted', { id: 'faulty', at: 0 });
+	await vi.waitFor(() => expect(reported).toContain('Cannot estimate FTP: estimator crashed'));
+	stop();
+});

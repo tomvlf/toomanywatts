@@ -5,6 +5,7 @@ The Settings page: what comes in, what stays here and what goes out, with every 
 athlete.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -316,10 +317,10 @@ athlete.
 	async function switchDevice(device: DeviceCard, on: boolean) {
 		switching = device.id;
 		delete refused[device.id];
-		const module = await devices();
-		const result = on
-			? await module.reopen(device.protocol, device.id)
-			: await module.disconnect(device.protocol);
+		const result = await settled(async () => {
+			const module = await devices();
+			return on ? module.reopen(device.protocol, device.id) : module.disconnect(device.protocol);
+		});
 		if (!result.ok && !pickerCancelled(result.error)) refused[device.id] = result.error;
 		switching = '';
 		void read.devices();

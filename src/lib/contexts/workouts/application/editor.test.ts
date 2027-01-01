@@ -35,3 +35,8 @@ describe('draftDrawing', () => {
 		expect(draftDrawing('run', [{ kind: 'pace', from: '4:', to: '' }], null).blocks).toEqual([]);
 	});
 });
+
+it('leaves out a step longer than a day, which is a typing mistake', () => {
+	expect(draftDrawing('ride', [power(100_000, '100')], 200).blocks).toEqual([]);
+	expect(draftDrawing('ride', [power(24 * 60, '100')], 200).blocks).toHaveLength(1);
+});

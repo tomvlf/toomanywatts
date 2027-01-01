@@ -5,6 +5,7 @@ The switch for Android's own backup, in the Backups panel of the Android app. A 
 from another phone is offered here first.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { onMount } from 'svelte';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { restoreToken, type PhoneBackupStatus } from '../application/dto';
@@ -50,7 +51,7 @@ from another phone is offered here first.
 	async function run(action: () => Promise<{ ok: true } | { ok: false; error: string }>) {
 		busy = true;
 		error = done = '';
-		const result = await action();
+		const result = await settled(() => action());
 		await read();
 		if (!result.ok) error = result.error;
 		asking = busy = false;

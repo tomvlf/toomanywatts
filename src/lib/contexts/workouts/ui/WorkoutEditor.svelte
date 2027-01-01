@@ -9,7 +9,13 @@ The page on which the athlete makes a workout.
 	import { application } from '$lib/composition';
 	import { defaultSport, sportName } from '$lib/shared-kernel/sports';
 	import BackButton from '$lib/ui/BackButton.svelte';
-	import { draftDrawing, draftStep, editorSports, type DraftStep } from '../application/editor';
+	import {
+		MAX_STEP_MINUTES,
+		draftDrawing,
+		draftStep,
+		editorSports,
+		type DraftStep
+	} from '../application/editor';
 	import { messages } from './messages';
 	import WorkoutPicture from './WorkoutPicture.svelte';
 
@@ -123,6 +129,7 @@ The page on which the athlete makes a workout.
 							<input
 								type="number"
 								min="0"
+								max={MAX_STEP_MINUTES}
 								step="any"
 								inputmode="decimal"
 								required

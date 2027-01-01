@@ -69,7 +69,8 @@ import { heatmapsPrepared } from '../contexts/analysis/application/use-cases/ter
 import { EditThreshold } from '../contexts/analysis/application/use-cases/thresholds/EditThreshold';
 import {
 	EstimateFtpHistory,
-	RaiseFtpFromRecording
+	RaiseFtpFromRecording,
+	waitsForAnalysis
 } from '../contexts/analysis/application/use-cases/thresholds/EstimateFtp';
 import {
 	type EstimatedHrInput,
@@ -124,6 +125,14 @@ export function composeAnalysis(
 	};
 	const estimateFtp = EstimateFtpHistory(ftpEstimation);
 	const raiseFtp = RaiseFtpFromRecording(ftpEstimation);
+	/** Say that an estimate failed, unless it only waits for rides that are being analyzed. */
+	const reportEstimate = (estimated: Awaited<ReturnType<typeof estimateFtp>>) => {
+		if (!estimated.ok && !waitsForAnalysis(estimated.error))
+			backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
+	};
+	/** Estimate the FTP history again in the background. */
+	const estimateAgain = () =>
+		void estimateFtp().then(reportEstimate).catch(reportFailure('Cannot estimate FTP'));
 	// Every stored recording and track is analyzed once in the background, one job at a
 	// time, and pages only read the results. Jobs persist, so a closed tab resumes later.
 	const heartRate = HeartRateScoring({
@@ -274,9 +283,7 @@ export function composeAnalysis(
 				watts: effort.twentyMinuteWatts
 			}))
 		})
-			.then((estimated) => {
-				if (!estimated.ok) backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
-			})
+			.then(reportEstimate)
 			.catch(reportFailure('Cannot estimate FTP'))
 			// Whatever the estimate did, the import is over: never leave the queue held.
 			.finally(() => {
@@ -300,12 +307,10 @@ export function composeAnalysis(
 		// unchanged history announces nothing, so this settles after one rescoring pass.
 		if (!recordings || remaining || error) return;
 		void rescoreHeartRate();
-		void estimateFtp()
-			.then((estimated) => {
-				if (!estimated.ok) backgroundFailure(`Cannot estimate FTP: ${estimated.error}`);
-			})
-			.catch(reportFailure('Cannot estimate FTP'));
+		estimateAgain();
 	});
+	// A faulty ride can have caused an FTP; without it the other rides decide again.
+	bus.on('ActivityDeleted', estimateAgain);
 	// Existing history and anything left from a closed tab start once the app is idle.
 	// Once the queue settles, a missing heatmap cache (first run after an update, or after a
 	// recalculation dropped it) is prepared in the background instead of on the page.

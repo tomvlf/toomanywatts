@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { ThresholdChange, ThresholdImport } from '../application/dto';
 	import { messages } from './messages';
 
@@ -33,7 +33,7 @@
 		busy = true;
 		error = '';
 		outcome = null;
-		const result = await importThresholds();
+		const result = await settled(() => importThresholds());
 		busy = false;
 		if (result.ok) outcome = result.value;
 		else error = result.error;

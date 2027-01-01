@@ -155,7 +155,13 @@
 		</button>
 	</div>
 	<div class="body">
-		{@render children()}
+		<!-- A mistake inside one sheet must not take the whole page with it. -->
+		<svelte:boundary>
+			{@render children()}
+			{#snippet failed(error)}
+				<p role="alert">{m.sheet_failed(String(error))}</p>
+			{/snippet}
+		</svelte:boundary>
 	</div>
 </dialog>
 

@@ -6,7 +6,7 @@ chooses it.
 -->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type {
@@ -66,7 +66,7 @@ chooses it.
 		if (busy) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await record({ sport, effectiveFrom: item.effectiveFrom, hr: item.hr });
+		const result = await settled(() => record({ sport, effectiveFrom: item.effectiveFrom, hr: item.hr }));
 		busy = false;
 		if (!result.ok) {
 			errorMessage = result.error;

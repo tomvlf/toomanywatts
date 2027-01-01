@@ -5,7 +5,7 @@ The settings of the chat: the key and the model.
 -->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { DEFAULT_AI_MODEL, type AiConnection } from '../application/dto';
 	import { aiRequestDisclosure } from './disclosure';
 	import { messages } from './messages';
@@ -102,7 +102,7 @@ The settings of the chat: the key and the model.
 		event.preventDefault();
 		busy = true;
 		error = status = '';
-		const result = await connect(key, model.trim() || DEFAULT_AI_MODEL);
+		const result = await settled(() => connect(key, model.trim() || DEFAULT_AI_MODEL));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
@@ -118,7 +118,7 @@ The settings of the chat: the key and the model.
 	async function saveModel() {
 		busy = true;
 		error = status = '';
-		const result = await chooseModel(model.trim() || DEFAULT_AI_MODEL);
+		const result = await settled(() => chooseModel(model.trim() || DEFAULT_AI_MODEL));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
@@ -132,7 +132,7 @@ The settings of the chat: the key and the model.
 	async function unlink() {
 		busy = true;
 		error = status = '';
-		const result = await disconnect();
+		const result = await settled(() => disconnect());
 		busy = false;
 		if (!result.ok) {
 			error = result.error;

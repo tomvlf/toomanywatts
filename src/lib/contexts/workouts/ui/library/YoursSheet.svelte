@@ -10,6 +10,7 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { messages } from '../messages';
 	import LibraryIcon from './LibraryIcon.svelte';
+	import { uniqueBy } from '$lib/shared-kernel/arrays';
 	import { readRecent, type RecentWorkout } from './recent';
 	import WorkoutRow from './WorkoutRow.svelte';
 
@@ -49,14 +50,17 @@ The panel with the athlete's own workouts: recent, saved and made by themselves.
 		{ title: m.recent, rows: recent.map(({ item, when }) => ({ item, note: when })) },
 		{
 			title: m.saved,
-			rows: savedIds
-				.map((id) => all.find((item) => item.id === id || item.id === `library:${id}`))
-				.filter((item) => item !== undefined && item.sport === sport)
-				.map((item) => ({ item: item!, note: undefined }))
+			rows: rows(uniqueBy(savedIds.flatMap(stored), (item) => item.id))
 		},
 		{ title: m.made_by_you, rows: rows(here.filter((item) => item.source === 'own')) },
 		{ title: m.basics, rows: rows(here.filter((item) => item.source === 'basic')) }
 	]);
+	/** The workout of a saved name; a calendar copy is the workout it came from. */
+	function stored(id: string) {
+		const names = [id, `library:${id}`].flatMap((name) => [name, copies.get(name)]);
+		const item = all.find((candidate) => names.includes(candidate.id));
+		return item?.sport === sport ? [item] : [];
+	}
 	/** The rows of one group, without a remark. */
 	function rows(items: readonly LibraryWorkoutDto[]) {
 		return items.map((item) => ({ item, note: undefined }));

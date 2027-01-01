@@ -67,6 +67,12 @@ const profile = (lengthM: number, gain: number): CourseProfile => ({
 	]
 });
 
+it('does not add up the small bumps of a flat road', () => {
+	const points = Array.from({ length: 401 }, (_, i) => ({ d: i * 100, alt: 10 + (i % 2), grade: 0 }));
+	const flat = { ...profile(40_000, 0), points };
+	expect(courseLine(flat)).toBe('40.0 km at 0.0%');
+});
+
 describe('courseFrom', () => {
 	it('reads route and climb choices, and rides free on anything else', () => {
 		expect(courseFrom('route:r1')).toEqual({ kind: 'route', id: 'r1' });
@@ -270,6 +276,18 @@ describe('loadShelf', () => {
 			line: 'Today, 45 min',
 			plannedSession: planned
 		});
+	});
+
+	it('says a reason once when two records fail on it', async () => {
+		const state = await loadShelf(
+			{ ...input, workoutLink: 'w1' },
+			deps({
+				loadPlan: async () => err('No library.'),
+				getWorkout: async () => err('No library.'),
+				coachOverview: async () => ok({ decision: decision(session('s1', 'w9', 45)) })
+			})
+		);
+		expect(state.notices).toEqual(['No library.']);
 	});
 
 	it('offers the course when the trainer takes a slope, chosen or first', async () => {

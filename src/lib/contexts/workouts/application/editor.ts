@@ -41,6 +41,9 @@ function integer(value: string) {
 	return /^\d+$/.test(value) ? Number(value) : NaN;
 }
 
+/** The longest step, in minutes: a whole day. A longer one is a typing mistake that would only slow the picture. */
+export const MAX_STEP_MINUTES = 24 * 60;
+
 /**
  * Translate one draft to the selected target shape. NaN marks a missing or malformed
  * input for SaveWorkout's indexed validation; it must not become a persisted default.
@@ -52,7 +55,8 @@ export function draftStep({ minutes, kind, from, to }: DraftStep): WorkoutStep {
 			: kind === 'hr'
 				? { kind, min: integer(from), max: integer(to) }
 				: { kind, watts: integer(from) };
-	return { minutes: minutes ?? NaN, target };
+	// Too long is not complete: it is neither drawn nor saved.
+	return { minutes: minutes && minutes <= MAX_STEP_MINUTES ? minutes : NaN, target };
 }
 
 /**

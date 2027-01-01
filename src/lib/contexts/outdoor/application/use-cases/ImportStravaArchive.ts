@@ -4,9 +4,10 @@
  * years of rides fit in a phone's memory.
  */
 
-import type { ID, Result } from '$lib/shared-kernel/types';
+import type { ClockPort, ID, Result } from '$lib/shared-kernel/types';
 import { err, ok } from '$lib/shared-kernel/types';
 import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activity-identity';
+import { isBelievable } from '$lib/shared-kernel/believable-date';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { ImportEntry, ImportedActivity, Track } from '../../domain/model';
 import type { StravaImporter } from '../../domain/ports';
@@ -86,7 +87,7 @@ type ImportedEffort = {
 /** One entry's outcome in manifest order; a stored-ready one is filled in once saved. */
 type Outcome =
 	/** It was stored. */
-	| { kind: 'imported'; track?: ID; effort?: ImportedEffort }
+	| { kind: 'imported'; filename: string | null; track?: ID; effort?: ImportedEffort }
 	/** It was not, with the reason. */
 	| { kind: 'duplicate' | 'skipped' | 'failed'; filename: string | null; reason: string };
 
@@ -100,6 +101,8 @@ type ImportDeps = Readonly<{
 	bus: EventBus;
 	/** Makes a new unique name. */
 	newId: () => ID;
+	/** The current time, to notice a date that cannot be right. */
+	clock: ClockPort;
 }>;
 
 /** Whether the activity is in a list of identities. */
@@ -311,6 +314,7 @@ async function importSource(
 			});
 			outcomes.push({
 				kind: 'imported',
+				filename: activity.filename,
 				track: trackId,
 				effort: {
 					recordingId: recording.id,
@@ -337,6 +341,12 @@ async function importSource(
 		for (const outcome of outcomes) {
 			if (outcome.kind === 'imported') {
 				imported++;
+				const at = outcome.effort?.startedAt;
+				if (at !== undefined && !isBelievable(at, deps.clock.now()))
+					reasons.push({
+						filename: outcome.filename,
+						reason: `Stored, but dated ${new Date(at).toISOString().slice(0, 10)}, which cannot be right. It does not count towards fitness or the coach.`
+					});
 				if (outcome.effort) efforts.push(outcome.effort);
 				// Saved tracks join the same pipeline as a recorded ride's track.
 				if (outcome.track !== undefined) deps.bus.emit('TrackSaved', { id: outcome.track });

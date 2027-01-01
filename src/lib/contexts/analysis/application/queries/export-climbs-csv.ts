@@ -3,7 +3,7 @@
  * @file Writes all climbs to a CSV file: a table that a spreadsheet can open.
  */
 
-import { err, ok, type Result } from '$lib/shared-kernel/types';
+import { attempt, err, ok, type Result } from '$lib/shared-kernel/types';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { namedFor, readClimbs } from './climbs';
 import type { NamedClimbAttemptRepository } from '../../domain/ports';
@@ -73,23 +73,21 @@ function row(climb: StoredClimb, name: string): string {
 /** Export every stored climb as CSV text for a local file download. */
 export const exportClimbsCsv =
 	(climbs: Parameters<typeof readClimbs>[0], namedAttempts?: NamedClimbAttemptRepository) =>
-	async (): Promise<Result<string>> => {
-		const found = await readClimbs(climbs)();
-		if (!found.ok) return err(`Cannot export climbs: ${found.error}`);
-		const attempts = namedAttempts ? await namedAttempts.list() : [];
-		const local = found.value.filter((item) => item.trackId);
-		return ok(
-			[
-				columns.join(','),
-				...found.value.map((climb) => {
-					const named = namedFor(climb, attempts);
-					const position = local
-						.filter((item) => item.trackId === climb.trackId)
-						.sort((a, b) => a.startIdx - b.startIdx)
-						.findIndex((item) => item.id === climb.id);
-					const fallback = `Climb ${position >= 0 ? position + 1 : 1}`;
-					return row(climb, named?.name ?? fallback);
-				})
-			].join('\r\n')
-		);
-	};
+	(): Promise<Result<string>> =>
+		attempt('Cannot export climbs', async () => {
+			const found = await readClimbs(climbs)();
+			if (!found.ok) return err(`Cannot export climbs: ${found.error}`);
+			const attempts = namedAttempts ? await namedAttempts.list() : [];
+			/** The place of every climb on its own ride, counted from the start. */
+			const places = new Map<string, number>();
+			const counts = new Map<string, number>();
+			for (const climb of [...found.value].sort((a, b) => a.startIdx - b.startIdx)) {
+				const place = (counts.get(climb.trackId) ?? 0) + 1;
+				counts.set(climb.trackId, place);
+				places.set(climb.id, climb.trackId ? place : 1);
+			}
+			const rows = found.value.map((climb) =>
+				row(climb, namedFor(climb, attempts)?.name ?? `Climb ${places.get(climb.id)}`)
+			);
+			return ok([columns.join(','), ...rows].join('\r\n'));
+		});

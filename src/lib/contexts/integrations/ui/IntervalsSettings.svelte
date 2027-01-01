@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type {
 		HistoryImport,
 		ImportProgress,
@@ -139,7 +139,7 @@
 		event.preventDefault();
 		busy = true;
 		error = status = '';
-		const result = await connect(key);
+		const result = await settled(() => connect(key));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
@@ -154,7 +154,7 @@
 	async function unlink() {
 		busy = true;
 		error = status = '';
-		const result = await disconnect();
+		const result = await settled(() => disconnect());
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
@@ -169,7 +169,7 @@
 		if (!beginOAuth) return;
 		busy = true;
 		error = status = '';
-		const result = await beginOAuth(window.location.origin);
+		const result = await settled(() => beginOAuth(window.location.origin));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
@@ -182,7 +182,7 @@
 	async function pushPlan() {
 		busy = true;
 		error = status = '';
-		const result = await syncPlan({ force: true });
+		const result = await settled(() => syncPlan({ force: true }));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
@@ -200,7 +200,7 @@
 	async function pullPlan() {
 		busy = true;
 		error = status = '';
-		const result = await importPlan();
+		const result = await settled(() => importPlan());
 		busy = false;
 		if (!result.ok) {
 			error = result.error;

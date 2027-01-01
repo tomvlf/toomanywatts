@@ -33,3 +33,8 @@ it('removes only the chosen route', async () => {
 	expect((await routes.list()).map(({ id }) => id)).toEqual(['r2']);
 	expect((await RemoveRoute(routes)('r1')).ok).toBe(true);
 });
+
+it('answers in words when storage fails', async () => {
+	const broken = { ...memoryRouteRepository([]), get: () => Promise.reject(new Error('closed')) };
+	expect(await RenameRoute(broken)('r1', 'Name')).toEqual({ ok: false, error: 'Cannot rename the route: closed' });
+});

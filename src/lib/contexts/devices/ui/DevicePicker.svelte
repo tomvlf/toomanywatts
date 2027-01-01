@@ -4,6 +4,7 @@
 The Devices part of Settings: connect, test, disconnect and forget devices.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
 	import { reading } from '$lib/shared-kernel/units';
@@ -93,7 +94,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		busy = true;
 		message = '';
 		help = null;
-		const result = await task();
+		const result = await settled(() => task());
 		message = result.ok ? done : (result.error ?? m.failed);
 		if (!result.ok) help = afterRefusal(message);
 		busy = false;

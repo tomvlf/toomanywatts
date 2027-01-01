@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { ClimbNameSource } from '$lib/contexts/analysis/application/dto';
 	import { messages } from '../messages';
 
@@ -47,7 +47,7 @@
 		if (saving) return;
 		saving = true;
 		errorMessage = successMessage = '';
-		const result = await action();
+		const result = await settled(() => action());
 		saving = false;
 		if (!result.ok) {
 			errorMessage = m.couldnt_save_name(result.error);

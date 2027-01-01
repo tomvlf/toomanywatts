@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { messages } from '../messages';
 
 	/** The page's words. */
@@ -59,7 +59,7 @@
 		saving = true;
 		error = '';
 		reach = value;
-		const result = await save(next);
+		const result = await settled(() => save(next));
 		saving = false;
 		if (result.ok) saved = next;
 		else error = m.couldnt_save_rating(result.error);

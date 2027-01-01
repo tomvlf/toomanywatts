@@ -16,10 +16,12 @@ const ALL_TARGETS = '83 40 00 00 0c 20 00 00';
 function trainer({
 	features = ALL_TARGETS,
 	range = '00 00 20 03 01 00',
-	answer = (request: Uint8Array) => fromHex(`80 ${hex(request.slice(0, 1))} 01`)
+	answer = (request: Uint8Array) => fromHex(`80 ${hex(request.slice(0, 1))} 01`),
+	controllable = true
 }: {
 	features?: string;
 	range?: string | null;
+	controllable?: boolean;
 	answer?: (request: Uint8Array) => Uint8Array | undefined;
 } = {}) {
 	const data = new FakeCharacteristic();
@@ -29,7 +31,7 @@ function trainer({
 		[uuid(FTMS.service)]: {
 			[uuid(FTMS.feature)]: new FakeCharacteristic(fromHex(features)),
 			[uuid(FTMS.indoorBikeData)]: data,
-			[uuid(FTMS.controlPoint)]: point,
+			...(controllable && { [uuid(FTMS.controlPoint)]: point }),
 			[uuid(FTMS.machineStatus)]: status,
 			...(range && { [uuid(FTMS.supportedPowerRange)]: new FakeCharacteristic(fromHex(range)) })
 		}
@@ -175,11 +177,30 @@ describe('FtmsGateway', () => {
 			ok: false,
 			error: 'The trainer rejected the value.'
 		});
-		expect(await gateway.setErgTarget(900)).toEqual({
-			ok: false,
-			error: 'This trainer accepts 0 to 800 W.'
-		});
 		expect(writes(point).slice(2)).toEqual(['05 fa 00', '11 00 00 0c fe 28 33', '04 28']);
+	});
+
+	it('rides the nearest power it can give instead of staying at the interval before', async () => {
+		const { gateway, device, point, notices } = trainer({ range: '32 00 20 03 01 00' });
+		await gateway.connect(device.id);
+		for (const watts of [300, 40, 200, 900]) expect((await gateway.setErgTarget(watts)).ok).toBe(true);
+		expect(writes(point).slice(2)).toEqual(['05 2c 01', '05 32 00', '05 c8 00', '05 20 03']);
+		expect(notices).toEqual(['Trainer minimum 50 W.', null, 'Trainer maximum 800 W.']);
+	});
+
+	it('connects a bike without a control point as a sensor only', async () => {
+		const { gateway, device, data } = trainer({ controllable: false });
+		const connected = await gateway.connect(device.id);
+		expect(connected.ok && connected.value.capabilities).toMatchObject({
+			erg: false,
+			resistance: false,
+			slope: false,
+			telemetry: { power: true, cadence: true, speed: true }
+		});
+		const samples: SensorSample[] = [];
+		gateway.onSample((sample) => samples.push(sample));
+		data.push(fromHex('44 00 ca 0c a0 00 2c 01'));
+		expect(samples[0].power).toBe(300);
 	});
 
 	it('stops sending commands after a 30 s silence until the trainer reconnects', async () => {

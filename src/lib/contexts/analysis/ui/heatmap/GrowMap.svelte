@@ -4,6 +4,7 @@
 	// athlete turned that on in Settings, and the roads as finished pictures from a worker.
 	// While the map moves, the last picture moves along and the next one is asked for as soon
 	// as the worker is free, so a slow phone draws fewer pictures instead of lagging behind.
+	import { settled } from '$lib/shared-kernel/types';
 	import { onMount } from 'svelte';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
@@ -169,16 +170,18 @@
 		busy = true;
 		const [at, box] = [view, size];
 		const density = Math.min(2, Math.sqrt(MOST_PIXELS / (box.width * box.height)));
-		const picture = await renderer.draw({
-			left: at.x - box.width / 2 / at.scale,
-			top: at.y - box.height / 2 / at.scale,
-			scale: at.scale * density,
-			width: Math.round(box.width * density),
-			height: Math.round(box.height * density),
-			density,
-			known,
-			shown
-		});
+		const picture = await settled(() =>
+			renderer!.draw({
+				left: at.x - box.width / 2 / at.scale,
+				top: at.y - box.height / 2 / at.scale,
+				scale: at.scale * density,
+				width: Math.round(box.width * density),
+				height: Math.round(box.height * density),
+				density,
+				known,
+				shown
+			})
+		);
 		busy = false;
 		// The page was left meanwhile.
 		if (!linesCanvas) return;

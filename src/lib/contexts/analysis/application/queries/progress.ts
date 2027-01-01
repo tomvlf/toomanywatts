@@ -6,22 +6,14 @@
 
 import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import { getSport, sportId, type SportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import { extent } from '$lib/shared-kernel/arrays';
+import { isBelievable } from '$lib/shared-kernel/believable-date';
 import { CHRONIC_DAYS, NO_LOAD, nextDay } from '../../domain/load-averages';
 import type { RecordingRepository } from '../../domain/ports';
 import type { RecordingSummary } from '../../domain/recording-summary';
 
 /** One day in milliseconds. */
 const DAY_MS = 86_400_000;
-
-/** Details of an activity left out of the PMC for having no load score. */
-export type LeftOutActivity = Readonly<{
-	/** The unique name of the activity. */
-	id: string;
-	/** The day, counted in days since 1970. */
-	day: number;
-	/** The sport. */
-	sport: string;
-}>;
 
 /** One day of a chart series. */
 export type PmcPoint = Readonly<{
@@ -37,8 +29,6 @@ export type PmcPoint = Readonly<{
 	tsb: number | null;
 	/** Activities without a load score in the chronic window, left out. */
 	leftOut?: number;
-	/** Details of left-out activities in the chronic window (id, day, sport). */
-	leftOutDetails?: readonly LeftOutActivity[];
 }>;
 
 /**
@@ -54,38 +44,42 @@ export type PmcPoint = Readonly<{
  *
  * Negative TSS values are rejected as invalid; they indicate a data error upstream.
  */
-function managementChart(records: RecordingSummary[], today: number): PmcPoint[] {
+function managementChart(records: RecordingSummary[], now: number): PmcPoint[] {
 	const loads = new Map<number, number>();
-	const unscored: LeftOutActivity[] = [];
+	const unscored: { day: number }[] = [];
 	for (const record of records) {
-		if (record.recordedAt == null) continue;
+		// One ride dated 2031 would run the whole series on to 2031.
+		if (!isBelievable(record.recordedAt, now)) continue;
 		// Reject negative TSS as a data error; it must not produce negative fitness.
 		if (record.tss != null && record.tss < 0) continue;
 		const day = Math.floor(record.recordedAt / DAY_MS);
 		if (record.tss == null) {
-			unscored.push({ id: record.id, day, sport: record.sport ?? 'unknown' });
+			unscored.push({ day });
 		} else {
 			loads.set(day, (loads.get(day) ?? 0) + record.tss);
 		}
 	}
 	if (!loads.size && !unscored.length) return [];
-	const allDays = [...loads.keys(), ...unscored.map((u) => u.day)];
-	const first = Math.min(...allDays);
-	const last = Math.max(today, ...allDays);
+	const [first, latest] = extent([...loads.keys(), ...unscored.map((u) => u.day)])!;
+	const last = Math.max(Math.floor(now / DAY_MS), latest);
+	unscored.sort((a, b) => a.day - b.day);
+	/** The part of `unscored` inside the window; both ends only move forward. */
+	let from = 0;
+	let to = 0;
 	let averages = NO_LOAD;
 	const chart: PmcPoint[] = [];
 	for (let day = first; day <= last; day++) {
 		const load = loads.get(day) ?? 0;
 		averages = nextDay(averages, load);
 		// Count and detail activities left out in the chronic window.
-		const windowLeftOut = unscored.filter((u) => u.day <= day && u.day > day - CHRONIC_DAYS);
+		while (to < unscored.length && unscored[to]!.day <= day) to++;
+		while (from < to && unscored[from]!.day <= day - CHRONIC_DAYS) from++;
 		chart.push({
 			day,
 			load,
 			...averages,
 			tsb: averages.ctl - averages.atl,
-			leftOut: windowLeftOut.length,
-			leftOutDetails: windowLeftOut.length > 0 ? windowLeftOut : undefined
+			leftOut: to - from
 		});
 	}
 	return chart;
@@ -114,7 +108,7 @@ export const readProgress =
 							method,
 							days: managementChart(
 								history.filter((r) => source(r) === method),
-								Math.floor(clock.now() / DAY_MS)
+								clock.now()
 							)
 						}))
 				: [];
@@ -153,7 +147,7 @@ export const readCombinedProgress =
 				methods.add(method);
 			}
 			// Without a single scored activity there is no estimate, only unknown load.
-			const days = sports.size ? managementChart(records, Math.floor(clock.now() / DAY_MS)) : [];
+			const days = sports.size ? managementChart(records, clock.now()) : [];
 			return ok({
 				sports: [...sports].sort(),
 				methods: [...methods].sort(),

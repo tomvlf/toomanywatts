@@ -41,6 +41,23 @@ it('projects only explicitly classified workout references for Coaching', async 
 				scalableMinutes: null
 			},
 			{
+				id: 'library:sweet-spot-again',
+				sport: 'ride',
+				title: 'Sweet spot again',
+				minutes: 60,
+				trainingIntensity: 'hard',
+				estimatedTss: 64.5,
+				loadMethod: 'powerTSS',
+				difficulty: 'moderate',
+				emphasis: 'sweetspot',
+				source: 'library',
+				surface: null,
+				terrain: null,
+				elevationM: null,
+				scalableMinutes: null,
+				copyOf: 'library:sweet-spot'
+			},
+			{
 				id: 'unknown-ride',
 				sport: 'Ride',
 				title: 'Unknown ride',

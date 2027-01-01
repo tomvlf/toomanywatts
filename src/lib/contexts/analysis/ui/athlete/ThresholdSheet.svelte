@@ -9,7 +9,7 @@
 	import { tick, untrack } from 'svelte';
 	import { getSport, sportName, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
-	import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+	import { settled, err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 	import type {
 		EstimatedHrInput,
 		EstimatedHrOutcome,
@@ -300,7 +300,7 @@
 		if (busy) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await edit(change);
+		const result = await settled(() => edit(change));
 		busy = false;
 		confirming = null;
 		if (result.ok) {

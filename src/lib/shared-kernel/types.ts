@@ -13,6 +13,30 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 export const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 /** Propagate a failure through any result type without supplying a substitute value. */
 export const err = (error: string): Result<never> => ({ ok: false, error });
+/** What an error says, in words. */
+const said = (error: unknown) =>
+	error instanceof Error && error.message ? error.message : String(error);
+/** Run work that may throw, such as a read of storage, and give its failure as a result in words. */
+export async function attempt<T>(doing: string, run: () => Promise<Result<T>>): Promise<Result<T>> {
+	try {
+		return await run();
+	} catch (error) {
+		return err(`${doing}: ${said(error)}`);
+	}
+}
+/**
+ * Ask something for a button on screen. Work that throws answers as a failure too, so the button is
+ * always freed and the reader always hears what went wrong.
+ */
+export async function settled<R extends { ok: boolean }>(
+	ask: () => Promise<R>
+): Promise<R | { ok: false; error: string }> {
+	try {
+		return await ask();
+	} catch (error) {
+		return { ok: false, error: said(error) };
+	}
+}
 /** The current time, injected wherever a result depends on it, so tests can fix it. */
 export interface ClockPort {
 	/** Milliseconds on the caller's time base; use the same clock for related observations. */

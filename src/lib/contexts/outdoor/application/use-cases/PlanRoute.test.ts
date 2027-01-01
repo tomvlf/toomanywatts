@@ -61,3 +61,12 @@ it('refuses unknown tracks and point-less tracks without inventing a path', asyn
 	if (empty.ok) throw Error('An empty track must not plan a route');
 	expect((await run({ id: 'r2', trackId: 'track', name: 'x' })).ok).toBe(false);
 });
+
+it('answers in words when storage fails', async () => {
+	const tracks = { ...memoryTrackRepository([]), get: () => Promise.reject(new Error('closed')) };
+	const plan = PlanRoute({ tracks, routes: memoryRouteRepository(), bus: new EventBus() });
+	expect(await plan({ id: 'route', trackId: 'track', name: 'Loop' })).toEqual({
+		ok: false,
+		error: 'Cannot make a route: closed'
+	});
+});

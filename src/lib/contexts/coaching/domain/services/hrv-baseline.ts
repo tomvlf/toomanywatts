@@ -19,6 +19,8 @@ export const HRV_MIN_RECENT = 3;
 export const HRV_FRESH_DAYS = 3;
 /** The smallest worthwhile change: half a robust (MAD-based) standard deviation of the baseline. */
 export const HRV_SWC = 0.5;
+/** The smallest spread of ln rMSSD used, about 3%: a steadier baseline is mostly rounding. */
+export const HRV_MIN_SPREAD = 0.03;
 
 /** Unavailable with a reason, or the comparison and whether today counts as low. */
 export type HrvBaseline =
@@ -57,7 +59,8 @@ function robustSdOf(values: readonly number[]): number {
 
 /**
  * Compare the 7-day mean of ln rMSSD with the athlete's own 60 days ending today.
- * Low means below the baseline median by more than half its robust spread (MAD-based).
+ * Low means below the baseline median by more than half its robust spread (MAD-based), or half of
+ * `HRV_MIN_SPREAD` for a baseline that is steadier than that.
  * Uses median and MAD instead of mean and SD so a single outlier reading (sensor error,
  * illness, alcohol) cannot inflate the baseline spread and mask a genuine HRV drop.
  * Days are local day strings; a missing HRV value is skipped, never filled in.
@@ -90,9 +93,9 @@ export function hrvBaseline(morning: readonly MorningHrv[], today: string): HrvB
 	const median = medianOf(values);
 	const robustSd = robustSdOf(values);
 	const recent = average(recentValues);
-	// When all readings are identical, MAD is zero; fall back to a tiny epsilon
-	// so any deviation still registers as low rather than dividing by zero.
-	const effectiveSd = robustSd > 0 ? robustSd : 0.001;
+	// Whole milliseconds and a steady heart make the spread almost zero; without a smallest spread
+	// every tiny dip would then count as low.
+	const effectiveSd = Math.max(robustSd, HRV_MIN_SPREAD);
 	return {
 		status: recent < median - HRV_SWC * effectiveSd ? 'low' : 'normal',
 		recent,

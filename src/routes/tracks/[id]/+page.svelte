@@ -31,7 +31,7 @@
 			if (disposed) return;
 			if (result) track = result;
 			else missing = m.track_not_on_device;
-		})();
+		})().catch((reason) => (missing = String(reason)));
 		return () => {
 			disposed = true;
 		};

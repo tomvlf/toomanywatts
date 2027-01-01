@@ -3,7 +3,7 @@
  * @file Reads the finer lines of the roads when the map comes close.
  */
 
-import type { Result } from '$lib/shared-kernel/types';
+import { settled, type Result } from '$lib/shared-kernel/types';
 import { DETAIL_SCALE, piecesIn, type StoredHeatmapDetail } from '../../application/dto';
 import type { MapSize, MapView } from '../map/viewport';
 
@@ -36,7 +36,7 @@ export function streetDetail(deps: {
 		if (piece === undefined) return;
 		busy = true;
 		left.delete(piece);
-		const found = await deps.read(piece);
+		const found = await settled(() => deps.read(piece));
 		busy = false;
 		if (closed) return;
 		if (!found.ok) {

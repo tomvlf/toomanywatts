@@ -25,7 +25,20 @@ it('lists the workouts of this sport, a calendar copy as the workout it came fro
 	expect(await readRecent(items, new Map([['copy-1', 'tempo']]), 'ride')).toEqual([
 		{ item: items[0], when: when(at) }
 	]);
-	expect(readRecentWorkouts).toHaveBeenCalledWith(5);
+	expect(readRecentWorkouts).toHaveBeenCalledWith(25);
+});
+
+it('shows a workout once when two copies of it were ridden, and five at most', async () => {
+	const many = Array.from({ length: 7 }, (_, index) => item(`w${index}`, 'ride'));
+	readRecentWorkouts.mockResolvedValue(
+		ok([
+			{ workoutId: 'copy-1', recordedAt: at + 2 },
+			{ workoutId: 'w0', recordedAt: at + 1 },
+			...many.slice(1).map(({ id }) => ({ workoutId: id, recordedAt: at }))
+		])
+	);
+	const recent = await readRecent(many, new Map([['copy-1', 'w0']]), 'ride');
+	expect(recent.map((row) => row.item.id)).toEqual(['w0', 'w1', 'w2', 'w3', 'w4']);
 });
 
 it('lists nothing when the rides cannot be read', async () => {

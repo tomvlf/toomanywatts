@@ -3,13 +3,14 @@
  * @file Checks whether a stored activity can be used in calculations.
  */
 
+import { isBelievable } from '$lib/shared-kernel/believable-date';
 import type { RecordingSummary } from '../../domain/ports';
 
-/** Simulations and undated activities prove nothing about a dated training history. */
-export const dated = (recording: RecordingSummary): boolean =>
-	!recording.simulated &&
-	typeof recording.recordedAt === 'number' &&
-	Number.isFinite(recording.recordedAt);
+/** Simulations and activities without a date that can be right prove nothing about the history. */
+export const dated =
+	(now: number) =>
+	(recording: RecordingSummary): boolean =>
+		!recording.simulated && isBelievable(recording.recordedAt, now);
 
 /** Allow what a sparse older row lacks, but no invalid magnitude before it affects a plan. */
 export const valid = (...values: readonly (number | null | undefined)[]): boolean =>

@@ -44,6 +44,10 @@ function walk(route: Route): { lengthM: number; measured: MeasuredAltitude[] } {
 	return { lengthM: Math.round(d * 10) / 10, measured };
 }
 
+/** Whether a route has heights to ride on the trainer; cheap enough to ask of every route. */
+export const hasHeights = (route: Route): boolean =>
+	route.segments.flat().filter((point) => point.alt !== null).length >= 2;
+
 /** The length of a route in metres, also when it has no heights. */
 export const routeLength = (route: Route): number => walk(route).lengthM;
 

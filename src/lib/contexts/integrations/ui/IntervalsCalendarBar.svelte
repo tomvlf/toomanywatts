@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { formatDateTime } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { messages } from './messages';
 
 	/**
@@ -39,7 +39,7 @@
 	async function run() {
 		busy = true;
 		error = '';
-		const result = await refresh();
+		const result = await settled(() => refresh());
 		busy = false;
 		if (!result.ok) error = result.error;
 	}

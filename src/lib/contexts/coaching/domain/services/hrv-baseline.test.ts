@@ -66,3 +66,9 @@ describe('hrvBaseline', () => {
 		});
 	});
 });
+
+it('does not call a tiny dip of a very steady heart low', () => {
+	const flat = (last: number) => [...Array.from({ length: 53 }, () => 60), ...Array(7).fill(last)];
+	expect(hrvBaseline(mornings(flat(59.5)), today).status).toBe('normal');
+	expect(hrvBaseline(mornings(flat(57)), today).status).toBe('low');
+});

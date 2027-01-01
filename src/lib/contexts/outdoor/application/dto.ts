@@ -46,7 +46,7 @@ export type { GpxImport } from '../domain/ports';
 export type { ImportSession, ImportSource, ImportSummary } from './use-cases/ImportStravaArchive';
 export type { TrackBatch, TrackRequest } from '../domain/tracking';
 export type { SegmentRollup } from '../domain/services/rollup';
-export type { ProfilePoint, RouteProfile } from '../domain/services/route-profile';
+export { hasHeights, type ProfilePoint, type RouteProfile } from '../domain/services/route-profile';
 export {
 	climbedAlong,
 	climbedBetween,

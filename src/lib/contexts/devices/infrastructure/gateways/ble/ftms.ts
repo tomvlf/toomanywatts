@@ -47,6 +47,9 @@ const read = async (service: BleService, characteristic: number) =>
 const reasonOf = (reason: unknown) =>
 	reason instanceof Error ? reason.message : 'The trainer did not respond.';
 
+/** The answer of a machine that only reports and takes no commands. */
+const NO_CONTROL = 'This trainer cannot be controlled: it has no control point.';
+
 /** A control point that asks for control again whenever the machine has taken it back. */
 type Controller = Readonly<{
 	/** Send one procedure, first re-requesting control if it was lost. */
@@ -78,7 +81,7 @@ async function takeControl(
 	} catch (reason) {
 		return err(
 			reason instanceof DOMException && reason.name === 'NotFoundError'
-				? 'This trainer cannot be controlled: it has no control point.'
+				? NO_CONTROL
 				: `Trainer control could not be set up: ${reasonOf(reason)}`
 		);
 	}
@@ -254,17 +257,26 @@ export const ftmsProfile: BleProfile = {
 			.then(decodePowerRange)
 			.catch(() => err('No supported power range.'));
 		const requested = await takeControl(service, clock, notice);
-		if (!requested.ok) return requested;
-		const channel = requested.value;
-		const stops = [channel.close];
-		startIndoorBike(channel, notice);
+		// A bike that only reports still gives its power, cadence and speed.
+		if (!requested.ok && requested.error !== NO_CONTROL) return requested;
+		const channel = requested.ok ? requested.value : null;
+		const stops: (() => void)[] = [];
+		if (channel) {
+			stops.push(channel.close);
+			startIndoorBike(channel, notice);
+		}
 		stops.push(
 			await notify(data, (bytes) => {
 				const decoded = decodeIndoorBikeData(bytes);
 				if (decoded.ok) emit(decoded.value);
 			})
 		);
-		const { cadence, hr, power, powerTarget, resistanceTarget, simulation } = features.value;
+		const { cadence, hr, power } = features.value;
+		const powerTarget = !!channel && features.value.powerTarget;
+		const resistanceTarget = !!channel && features.value.resistanceTarget;
+		const simulation = !!channel && features.value.simulation;
+		/** Whether the rider now reads that the trainer cannot go as low or as high as asked. */
+		let limited = false;
 		return ok({
 			capabilities: capabilities(
 				{ erg: powerTarget, resistance: resistanceTarget, slope: simulation },
@@ -272,10 +284,19 @@ export const ftmsProfile: BleProfile = {
 			),
 			control: {
 				...(powerTarget && {
-					/** Reject watts outside a usable machine range before writing the power target. */
-					erg: (watts: number) => {
-						const outside = range.ok && outsideRange(range.value, watts);
-						return outside ? Promise.resolve(err(outside)) : channel.send(encodePower(watts));
+					/**
+					 * Ask for the nearest power the machine can give, and say so. Refusing would leave a
+					 * recovery step at the watts of the interval before it.
+					 */
+					erg: async (watts: number) => {
+						const nearest = range.ok ? withinRange(range.value, watts) : watts;
+						const sent = await channel.send(encodePower(nearest));
+						if (!sent.ok) return sent;
+						if (nearest !== watts)
+							notice(`Trainer ${nearest > watts ? 'minimum' : 'maximum'} ${nearest} W.`);
+						else if (limited) notice(null);
+						limited = nearest !== watts;
+						return sent;
 					}
 				}),
 				...(resistanceTarget && {
@@ -291,9 +312,9 @@ export const ftmsProfile: BleProfile = {
 	}
 };
 
-/** Return an ERG error only for meaningful bounds; equal or inverted endpoints are ignored. */
-const outsideRange = ({ min, max }: PowerRange, watts: number) =>
-	max > min && (watts < min || watts > max) ? `This trainer accepts ${min} to ${max} W.` : null;
+/** The nearest watts inside the machine's range; equal or inverted endpoints are ignored. */
+const withinRange = ({ min, max }: PowerRange, watts: number) =>
+	max > min ? Math.min(max, Math.max(min, watts)) : watts;
 
 /** Smart trainers over the Bluetooth Fitness Machine Service. */
 export const FtmsGateway = (deps: BleDeps) => bleGateway(ftmsProfile, deps);

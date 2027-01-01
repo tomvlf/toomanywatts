@@ -4,7 +4,8 @@
  * it shows and what its play button starts. The loading is injected, so the assembly is unit
  * tested without a browser; a failed read costs only its own record and says why in one line.
  */
-import { hours } from '$lib/shared-kernel/format';
+import { formatNumber, hours } from '$lib/shared-kernel/format';
+import { climbedAlong } from '$lib/contexts/outdoor/application/dto';
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { GPS_UNAVAILABLE } from '$lib/contexts/app-shell/ui/permission-help';
 import type { CourseProfile, CourseSource, WorkoutPlan } from '$lib/activity';
@@ -169,15 +170,14 @@ export function unreadRecord(
 	};
 }
 
-/** The average gradient of a course as the shelf says it: "8.4 km at 6.7%". */
+/**
+ * The length and climbing of a course as the shelf says it: "8.4 km at 6.7%". Climbing counts as on
+ * the Routes page, so the small bumps of a flat road add up to nothing.
+ */
 export function courseLine(profile: CourseProfile): string {
-	const km = (profile.lengthM / 1000).toFixed(1);
-	let gain = 0;
-	for (let i = 1; i < profile.points.length; i++) {
-		gain += Math.max(0, profile.points[i].alt - profile.points[i - 1].alt);
-	}
-	const grade = profile.lengthM > 0 ? ((gain / profile.lengthM) * 100).toFixed(1) : '0.0';
-	return messages().course_line(km, grade);
+	const { lengthM, points } = profile;
+	const grade = lengthM > 0 ? ((climbedAlong(points).at(-1) ?? 0) / lengthM) * 100 : 0;
+	return messages().course_line(formatNumber(lengthM / 1000, 1, true), formatNumber(grade, 1, true));
 }
 
 /** The unique name of a road's record; a part of a road is another road than the whole. */
@@ -508,7 +508,8 @@ export async function loadShelf(input: ShelfInput, deps: ShelfDeps): Promise<She
 		decision,
 		prescription,
 		planError,
-		notices,
+		// Two records can fail for one reason, such as a library that cannot be read.
+		notices: [...new Set(notices)],
 		leadSport
 	};
 }

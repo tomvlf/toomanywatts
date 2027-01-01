@@ -636,3 +636,20 @@ it('reads one climb and one ride without every stored climb, faint ones included
 	})('faint');
 	expect(attempts.ok && attempts.value).toHaveLength(2);
 });
+
+it('numbers the climbs of a ride from its start, and reports a failed read', async () => {
+	const later = { ...climb('late', 'track-1'), startIdx: 900 };
+	const repo = memoryClimbRepository([later, climb('early', 'track-1'), climb('b', 'track-2')]);
+	const exported = await exportClimbsCsv(repo)();
+	const names = exported.ok ? exported.value.split('\r\n').slice(1) : [];
+	expect(names.map((row) => row.split(',').slice(0, 2)).sort()).toEqual([
+		['b', 'Climb 1'],
+		['early', 'Climb 1'],
+		['late', 'Climb 2']
+	]);
+	const attempts = { list: () => Promise.reject(new Error('closed')) };
+	expect(await exportClimbsCsv(repo, attempts as never)()).toEqual({
+		ok: false,
+		error: 'Cannot export climbs: closed'
+	});
+});

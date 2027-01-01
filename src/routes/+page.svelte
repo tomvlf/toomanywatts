@@ -406,19 +406,15 @@
 			case 'swap': {
 				// Re-read the current plan: adaptOnOpen may have regenerated session
 				// IDs since the page loaded, so the rendered ID can be stale.
-				void (async () => {
-					const app = await application();
-					const overview = await app.coachOverview();
-					if (!overview.ok || !overview.value) return;
-					const current = overview.value.plan.weeks
+				return void open(async () => {
+					const overview = await (await application()).coachOverview();
+					if (!overview.ok) throw new Error(overview.error);
+					const current = overview.value?.plan.weeks
 						.flatMap((w) => w.sessions)
 						.find((s) => s.date === other?.date && s.status === 'planned');
 					if (!current) return;
-					const planId = plan?.day?.road.planId;
-					if (!planId) return;
 					await change({ kind: 'move', sessionId: current.id, to: now }, m.swapped);
-				})();
-				return;
+				});
 			}
 			case 'activity':
 				return void open(() => goto(resolve('/activity/[id]', { id: button.id })));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { append, extent } from './arrays';
+import { append, extent, uniqueBy } from './arrays';
 
 const long = Array.from({ length: 300_000 }, (_, index) => index - 1000);
 
@@ -18,4 +18,8 @@ it('finds the extent of a list too long to spread into Math.min', () => {
 	expect(extent([])).toBeNull();
 	expect(extent([NaN, 3, NaN, -2])).toEqual([-2, 3]);
 	expect(extent([NaN])).toBeNull();
+});
+
+it('keeps the first item of every key', () => {
+	expect(uniqueBy(['a1', 'b1', 'a2'], (item) => item[0])).toEqual(['a1', 'b1']);
 });

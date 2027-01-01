@@ -26,7 +26,8 @@ export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalW
 			result.value
 				.filter(
 					(item): item is WorkoutCatalogItemDto & { trainingIntensity: 'easy' | 'hard' } =>
-						item.trainingIntensity !== null
+						// A copy would count as another workout, and the same one would return too soon.
+						item.trainingIntensity !== null && !item.copyOf
 				)
 				.map((item) => ({
 					id: item.id,
