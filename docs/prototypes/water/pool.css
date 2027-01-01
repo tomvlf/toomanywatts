@@ -1,0 +1,272 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The card to read at the pool: every set is a lane, and you swim in the one that is next. */
+@font-face {
+	font-family: Figtree;
+	src: url(../home/figtree.woff2) format('woff2');
+	font-weight: 300 900;
+}
+:root {
+	--ink: #06333d;
+	--water: #8ce5e7;
+	--calm: #5cc4d0;
+	--deep: #0d5a6c;
+}
+* {
+	box-sizing: border-box;
+	min-width: 0;
+}
+body {
+	margin: 0;
+	background: var(--deep);
+	color: var(--ink);
+	font:
+		1.0625rem/1.3 Figtree,
+		system-ui,
+		sans-serif;
+	font-variant-numeric: tabular-nums;
+}
+button,
+input {
+	color: inherit;
+	font: inherit;
+}
+button {
+	border: 0;
+	cursor: pointer;
+}
+h1,
+h2,
+p,
+ol {
+	margin: 0;
+	padding: 0;
+}
+:focus-visible {
+	outline: 3px solid var(--ink);
+	outline-offset: -5px;
+	box-shadow: inset 0 0 0 2px #fff;
+}
+main {
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
+}
+header {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+	background: #fff8e6;
+}
+header div {
+	flex: 1;
+}
+h1 {
+	font-size: 1.75rem;
+	font-weight: 800;
+	line-height: 1.05;
+	letter-spacing: -0.03em;
+}
+.round {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	background: #fff;
+}
+.round svg {
+	width: 24px;
+	height: 24px;
+}
+.round[aria-pressed='true'] {
+	background: var(--ink);
+	color: #fff;
+}
+.lanes {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	overflow: auto;
+	list-style: none;
+}
+.lanes li {
+	flex: 1 0 54px;
+	transition: flex-grow 0.35s;
+}
+.lanes li.now {
+	flex: 2.6 0 150px;
+}
+.lane {
+	display: flex;
+	position: relative;
+	align-items: center;
+	gap: 0.9rem;
+	width: 100%;
+	height: 100%;
+	padding: 0 clamp(1rem, 4vw, 2.5rem) 9px;
+	background: var(--calm);
+	text-align: left;
+	overflow: hidden;
+}
+.now .lane {
+	align-items: start;
+	padding-top: 0.75rem;
+	background: var(--water);
+}
+.lane > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+.lane .you {
+	animation: in 0.7s ease-out;
+}
+@keyframes in {
+	from {
+		translate: -60% 0;
+	}
+}
+.lane > :not(svg) {
+	position: relative;
+}
+.lane b {
+	font-size: clamp(1.25rem, 3.4vh, 1.75rem);
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.03em;
+}
+.now .lane b {
+	display: block;
+	font-size: clamp(2.5rem, 7vh, 3.75rem);
+}
+.lane span {
+	font-weight: 600;
+}
+.lane .rest {
+	margin-left: auto;
+}
+.lane .tick {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	background: var(--ink);
+	color: #fff;
+}
+.tick svg {
+	width: 17px;
+	height: 17px;
+}
+footer {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0.5rem;
+	padding: 0.75rem clamp(1rem, 4vw, 2.5rem) max(0.75rem, env(safe-area-inset-bottom));
+	background: #fff8e6;
+}
+.go {
+	min-height: 58px;
+	padding: 0 1.5rem;
+	border-radius: 99px;
+	background: var(--ink);
+	color: #fff;
+	font-size: 1.25rem;
+	font-weight: 750;
+}
+.go.quiet {
+	background: #fff;
+	color: var(--ink);
+}
+dialog {
+	width: min(100%, 34rem);
+	max-width: none;
+	margin: auto auto 0;
+	padding: 1.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+	border: 0;
+	border-radius: 28px 28px 0 0;
+	background: #fff;
+	color: var(--ink);
+}
+dialog::backdrop {
+	background: rgb(6 51 61 / 0.55);
+}
+h2 {
+	font-size: 1.75rem;
+	font-weight: 800;
+	letter-spacing: -0.03em;
+}
+.pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.75rem;
+	margin: 1.1rem 0 1.25rem;
+}
+.pair input {
+	display: block;
+	width: 100%;
+	height: 56px;
+	margin-top: 0.3rem;
+	padding: 0 0.9rem;
+	border: 1.5px solid #4c7a82;
+	border-radius: 16px;
+	background: #fff;
+	font-size: 1.5rem;
+	font-weight: 750;
+}
+fieldset {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 0.4rem;
+	margin: 0 0 1.25rem;
+	padding: 0;
+	border: 0;
+}
+legend {
+	margin-bottom: 0.3rem;
+	padding: 0;
+}
+fieldset label {
+	display: grid;
+	place-items: center;
+	height: 48px;
+	border-radius: 14px;
+	background: #e3f6f6;
+	font-weight: 700;
+	cursor: pointer;
+}
+fieldset input {
+	position: absolute;
+	opacity: 0;
+}
+fieldset label:has(:checked) {
+	background: var(--ink);
+	color: #fff;
+}
+fieldset label:has(:focus-visible) {
+	outline: 3px solid var(--ink);
+	outline-offset: 2px;
+}
+dialog .go {
+	width: 100%;
+}
+@media (min-width: 900px) {
+	dialog {
+		margin: auto;
+		border-radius: 28px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.lanes li {
+		transition: none;
+	}
+	.lane .you {
+		animation: none;
+	}
+}

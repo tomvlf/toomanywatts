@@ -84,9 +84,11 @@
 			? 'rest'
 			: s.sport === 'run'
 				? 'run'
-				: s.effort === 'easy' && s.min >= 120
-					? 'long'
-					: s.effort;
+				: s.sport === 'swim' || s.sport === 'row'
+					? s.sport + ({ easy: '', medium: 'medium' }[s.effort] ?? 'hard')
+					: s.effort === 'easy' && s.min >= 120
+						? 'long'
+						: s.effort;
 	/** How full the bottle is: the same rule as the Athlete page. */
 	const water = () =>
 		H.form ? P.clamp(0.5 + ((H.form.form / H.form.fitness) * 100) / 95, 0.05, 0.96) : 0.5;
@@ -105,12 +107,14 @@
 			return { kind: 'new', title: t.title, line: t.line, act: t.act };
 		if (now && state === 'held' && s?.effort === 'hard')
 			return {
-				kind: 'hard',
+				kind: kindOf(s),
 				steps: s.steps,
 				held: true,
 				title: 'Not today',
 				line: 'Soreness 6 of 7: keep it easy',
-				act: go('data-easy', 'Ride easy') + also('data-go="Coach"', 'Why'),
+				act:
+					go('data-easy', { swim: 'Swim easy', row: 'Row easy' }[s.sport] ?? 'Ride easy') +
+					also('data-go="Coach"', 'Why'),
 				s
 			};
 		if (now && state === 'goal' && !s)
@@ -135,7 +139,8 @@
 				done: true,
 				title: t.title,
 				line: t.line,
-				act: t.act,
+				act:
+					s.sport === 'swim' || s.sport === 'row' ? go('data-last', `See the ${s.sport}`) : t.act,
 				s
 			};
 		if (now && s)
@@ -143,8 +148,12 @@
 				kind: kindOf(s),
 				steps: s.steps,
 				title: s.title,
-				line: `${hm(s.min)}, done at ${clock(hour + s.min / 60)}`,
-				act: t.act,
+				line: `${s.far ?? hm(s.min)}, done at ${clock(hour + s.min / 60)}`,
+				// A phone cannot record in the water: a swim opens as a card to read at the pool.
+				act:
+					s.sport === 'swim'
+						? go('data-pool', 'At the pool') + also('data-change', 'Change')
+						: t.act,
 				s
 			};
 		if (now) return { kind: 'rest', title: t.title, line: t.line, act: t.act };
@@ -157,7 +166,11 @@
 				done: true,
 				title: d.did.title,
 				line: `${when}, ${hm(d.did.min)}, ${d.did.km} km`,
-				act: go('data-last', 'See the ride') + back,
+				act:
+					go(
+						'data-last',
+						`See the ${d.s?.sport === 'swim' || d.s?.sport === 'row' ? d.s.sport : 'ride'}`
+					) + back,
 				s: d.s
 			};
 		if (d.s && d.i < H.T)
@@ -169,7 +182,10 @@
 				line: `${when}, ${d.missed ? 'missed' : 'nothing recorded'}`,
 				act: d.missed
 					? go(`data-swap="${day}"`, 'Do it today') + back
-					: go('data-go="Import"', 'Import the ride') + also('data-go="Coach"', 'I missed it'),
+					: go(
+							'data-go="Import"',
+							`Import the ${d.s.sport === 'swim' || d.s.sport === 'row' ? d.s.sport : 'ride'}`
+						) + also('data-go="Coach"', 'I missed it'),
 				s: d.s
 			};
 		if (d.s)
@@ -177,7 +193,7 @@
 				kind: kindOf(d.s),
 				steps: d.s.steps,
 				title: d.s.title,
-				line: `${when}, ${hm(d.s.min)}`,
+				line: `${when}, ${d.s.far ?? hm(d.s.min)}`,
 				act: go(`data-swap="${day}"`, 'Swap with today') + back,
 				s: d.s
 			};
@@ -265,7 +281,8 @@
 		part('.peaks').innerHTML = art.tops
 			.map(
 				(t, i) =>
-					`<span class="peak" style="left:${n1(t.x)}px;top:${n1(t.y)}px">${t.min} min${small || i ? '' : `<small>${l.s.target}</small>`}</span>`
+					// A pace is wide: it stands above its distance, where nothing is beside it.
+					`<span class="peak" style="left:${n1(t.x)}px;top:${n1(t.y)}px">${t.label && !i && !small ? `<small>${l.s.target}</small>` : ''}${t.label ?? `${t.min} min`}${small || i || t.label ? '' : `<small>${l.s.target}</small>`}</span>`
 			)
 			.join('');
 		if (says) says.hidden = !art.says;
@@ -329,7 +346,8 @@
 
 	document.addEventListener('click', (e) => {
 		const near = (name) => e.target.closest?.(name);
-		if (near('[data-easy]')) return H.use(H.build('ride', 'easy', 45));
+		if (near('[data-easy]')) return H.use(H.easy ?? H.build('ride', 'easy', 45));
+		if (near('[data-pool]')) return (location.href = `19-at-the-pool.html${location.search}`);
 		if (near('[data-see]')) return ride(Number(near('[data-see]').dataset.see));
 		const swap = near('[data-swap]');
 		if (swap) {

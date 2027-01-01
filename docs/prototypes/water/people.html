@@ -1,0 +1,64 @@
+<!doctype html><!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<meta charset="utf-8" /><title>The people, large</title
+	><style>
+		body {
+			margin: 0;
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 6px;
+			background: #fff;
+			font: 14px sans-serif;
+		}
+		svg {
+			width: 100%;
+			background: #cfeaf2;
+		}
+		figure {
+			margin: 0;
+		}
+	</style>
+	<body>
+		<script src="../home/drawings.js"></script>
+		<script src="../home/figures.js"></script>
+		<script src="../home/places.js"></script>
+		<script src="swimmers.js"></script>
+		<script>
+			const show = (t, box, a) =>
+				document.body.insertAdjacentHTML(
+					'beforeend',
+					`<figure>${t}<svg viewBox="${box}">${a}</svg></figure>`
+				);
+			const only = new URLSearchParams(location.search).get('only');
+			if (!only || only === 'swim') {
+				for (const w of ['man', 'woman'])
+					for (const p of ['easy', 'steady', 'fast'])
+						show(
+							w + ' ' + p,
+							'-110 -55 240 110',
+							'<path d="M-110 0H130" stroke="#3aa" />' + W.swimmer(p, w)
+						);
+				for (const w of ['man', 'woman'])
+					show(
+						'done ' + w,
+						'-150 -90 360 240',
+						'<path d="M-150 0H210" stroke="#3aa"/>' + W.swimDone(w)
+					);
+			}
+			if (!only || only === 'row')
+				for (const w of ['man', 'woman'])
+					for (const p of ['catch', 'drive', 'finish', 'easy', 'won'])
+						show(
+							w + ' ' + p,
+							'-110 -115 330 171',
+							'<path d="M-110 21H230" stroke="#3aa"/>' + W.rower(p, w)
+						);
+			if (only === 'machine')
+				for (const w of ['man', 'woman'])
+					for (const p of ['catch', 'drive', 'finish'])
+						show(w + ' ' + p, '-90 -115 290 151', W.machine(p, w));
+			if (only === 'machine')
+				show('empty', '-110 -95 330 151', W.rower('easy', 'man', { empty: true }));
+		</script>
+	</body>
+</html>

@@ -691,22 +691,32 @@ globalThis.LIBRARY = (() => {
 	if (big.w > 420) big.s = 1.46;
 	const handle = A.one('.ask > .rider');
 	const x = Number(handle.style.transform.match(/translate\(([\d.]+)px/)[1]);
-	const { x: at, move } = LIBRARY.stand(kind, big, x);
+	/** On the water the same questions go to WATERLIB. */
+	const art = A.water
+		? Object.fromEntries(
+				['scene', 'stand', 'rider', 'over'].map((name) => [
+					name,
+					(...rest) => WATERLIB[name](A.water, ...rest)
+				])
+			)
+		: { ...LIBRARY, over: () => '' };
+	const who = new URLSearchParams(location.search).get('who') ?? 'man';
+	const { x: at, y: line = big.y(at), move } = art.stand(kind, big, x);
 	A.replace(
 		old,
 		big.w,
 		big.h,
-		`${LIBRARY.scene(kind, big)}<g transform="${move}">${LIBRARY.rider(kind)}</g>`
+		`${art.scene(kind, big)}<g transform="${move}">${art.rider(kind, who)}</g>${art.over(kind, big)}`
 	);
 	// The handle: small, under the wheels.
 	A.css(
 		`.ask > .rider{top:-13px!important;left:-27px!important;width:54px!important;height:26px!important;gap:12px!important;box-shadow:0 0 0 3px var(--scene-foot)!important}.ask > .rider > svg:nth-child(2){display:none}`
 	);
-	handle.style.transform = `translate(${at}px, ${big.y(at) + 24 * big.s}px)`;
+	handle.style.transform = `translate(${at}px, ${line + (A.water ? 30 : 24) * big.s}px)`;
 	const tiles = A.all('.feel button svg');
 	for (const [i, id] of ['easy', 'medium', 'hard', 'all-out'].entries()) {
 		const small = read(tiles[i]);
-		A.replace(tiles[i], small.w, small.h, LIBRARY.scene(id, { ...small, s: 0.42, small: true }), {
+		A.replace(tiles[i], small.w, small.h, art.scene(id, { ...small, s: 0.42, small: true }), {
 			slice: 'xMidYMax slice'
 		});
 	}

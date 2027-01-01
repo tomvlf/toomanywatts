@@ -1277,14 +1277,14 @@ globalThis.POSTERS = (() => {
 (() => {
 	if (A.now || !/^goal/.test(A.page)) return;
 	for (const tile of A.all('.poster')) {
-		const id = tile.getAttribute('style').match(/--poster-(\w+)-sky/)[1];
+		const id = tile.dataset.water ?? tile.getAttribute('style').match(/--poster-(\w+)-sky/)[1];
 		const { w, h } = A.box(tile);
 		if (!w) continue;
 		const svg = A.replace(
 			A.one('svg', tile),
 			Math.round(w),
 			Math.round(h),
-			POSTERS.draw(id, Math.round(w), Math.round(h))
+			(tile.dataset.water ? WATERPOSTERS : POSTERS).draw(id, Math.round(w), Math.round(h))
 		);
 		svg.style.cssText = 'margin:0;height:100%;aspect-ratio:auto';
 	}
@@ -1298,7 +1298,8 @@ globalThis.POSTERS = (() => {
 		dash: p.getAttribute('stroke-dasharray')
 	}));
 	/** ?goal=trail and so on shows the land of another goal. */
-	const look = GOALS[new URLSearchParams(location.search).get('goal')] ?? GOALS.fondo;
+	const asked = new URLSearchParams(location.search).get('goal');
+	const look = (A.water ? WATERGOALS[asked] : GOALS[asked]) ?? GOALS.fondo;
 	const points = A.points(
 		paths.filter((p) => p.dash && /^M[\d.]+ [\d.]+L/.test(p.d)).pop().d
 	).slice(1);
