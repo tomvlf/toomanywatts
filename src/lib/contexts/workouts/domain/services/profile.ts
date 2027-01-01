@@ -284,7 +284,7 @@ function flattenItems(
 				});
 				continue;
 			}
-			if (!item.volume) continue;
+			if (!item.volume) continue; // A step without duration occupies no time on the profile.
 			if (!positive(item.volume.value)) return 'Step durations must be greater than zero.';
 			out.push({
 				phase,

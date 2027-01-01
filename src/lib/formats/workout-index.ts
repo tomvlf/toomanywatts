@@ -43,14 +43,17 @@ export type IndexSource = Readonly<{
 	planningMinutes?: number;
 }>;
 
-/** Load and intensity of one workout followed exactly at threshold = 100. Unknown stays null. */
+/** The sums that give a swim in metres its time and load once the swimmer's threshold is known. */
 export type DistanceCalibration = Readonly<{
+	/** Metres divided by the share of threshold speed; over the speed it gives seconds. */
 	timeNumerator: number;
+	/** Metres times the squared share of threshold speed; over the speed it gives load. */
 	loadNumerator: number;
+	/** All rest together, in seconds. */
 	restSeconds: number;
 }>;
 
-/** The calculated time, load, intensity, zones, and classification of one workout. */
+/** Load and intensity of one workout followed exactly at threshold = 100. Unknown stays null. */
 export type Calibration = Readonly<{
 	/** Timed work in minutes; null for a workout with only distance efforts. */
 	durationMin: number | null;
@@ -229,10 +232,7 @@ function emphasisOf(
 	return ifValue < profile.recoveryIf ? 'recovery' : 'endurance';
 }
 
-/**
- * Simulate a workout at threshold = 100 with 1 s resolution and classify it. Distance
- * volumes cannot be timed without a pace, so they fail rather than being estimated.
- */
+/** What a swim of each category trains; swims have no zones to work it out from. */
 const SWIM_EMPHASIS: Readonly<Record<IndexCategory, Emphasis>> = {
 	recovery: 'recovery',
 	endurance: 'endurance',
@@ -348,7 +348,10 @@ function calibrateSwim(
 	});
 }
 
-/** Calculate a workout's library metadata using the rules for its sport. */
+/**
+ * Simulate a workout at threshold = 100 with 1 s resolution and classify it. Distance volumes
+ * cannot be timed without a pace: a swim keeps the sums to do it later, other sports fail.
+ */
 export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<Calibration> {
 	const profile = PROFILES[workout.sport];
 	const flat = flattenSwf(workout);

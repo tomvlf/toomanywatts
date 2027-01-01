@@ -27,9 +27,11 @@ export type WorkoutStep =
 	| Readonly<{ minutes: number; target: StepTarget; percent?: never; cadence?: number }>
 	/** A step as a percentage of what the athlete can hold for about an hour. */
 	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>
+	/** A swim effort in metres, as a percentage of the threshold speed, with its rest after it. */
 	| Readonly<{
 			metres: number;
 			percent: number;
+			/** The rest after this effort, in seconds. */
 			restSeconds?: number;
 			minutes?: never;
 			target?: never;
@@ -148,19 +150,22 @@ export const LIBRARY_CATEGORIES = [
 /** One library category. */
 export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 
+/** The sums that give a swim in metres its time and load once the swimmer's threshold is known. */
+export type DistanceCalibration = Readonly<{
+	/** Metres divided by the share of threshold speed; over the speed it gives seconds. */
+	timeNumerator: number;
+	/** Metres times the squared share of threshold speed; over the speed it gives load. */
+	loadNumerator: number;
+	/** All rest together, in seconds. */
+	restSeconds: number;
+}>;
+
 /**
  * One generated index row. Load and intensity are simulated at threshold = 100 at 1 s
  * resolution, so tssAtFtp and if hold for any athlete who follows the relative targets.
  * The naming fields (name, shape, effortSeconds, efforts, outline, copyOf) are always
  * present but null when the index predates them or the value is malformed (5.2).
  */
-export type DistanceCalibration = Readonly<{
-	timeNumerator: number;
-	loadNumerator: number;
-	restSeconds: number;
-}>;
-
-/** One calibrated workout row in the generated library catalog. */
 export type CatalogEntry = Readonly<{
 	/** The unique name of the workout. */
 	id: ID;

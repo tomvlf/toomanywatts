@@ -85,6 +85,8 @@ export type GoalPlanInput = Readonly<{
 	season?: PhaseSeason;
 	/** With a season: how far the athlete followed it, so the plan continues its own line. */
 	progress?: GoalProgress;
+	/** Whether a saved plan already had its swim test done; the test is then not planned again. */
+	swimTested?: boolean;
 }>;
 
 /**
@@ -166,7 +168,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];
 	const emptySlots: { date: string; rule: AppliedRule }[] = [];
-	let cssTestUsed = elapsed !== 0;
+	let tested = input.swimTested ?? false;
 
 	for (let weekIndex = 0; weekIndex < weeks.length; weekIndex++) {
 		const weekSlots = weeks[weekIndex]!;
@@ -188,15 +190,17 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 			allRules.push(...prescription.appliedRules);
 
 			const slotSport = sportId(prescription.slot.sport ?? goal.sport);
+			// The catalog offers the swim test only while the swimmer's threshold is unknown. It
+			// takes the first swim with room for it, but never one of the last weeks.
 			const cssTest =
-				!cssTestUsed && weekIndex === 0
-					? workouts.find(
+				tested || touchesTaper(taper, week.weekStart)
+					? undefined
+					: workouts.find(
 							(workout) =>
 								workout.planningSlot === 'css-test' &&
 								sportId(workout.sport) === slotSport &&
 								workout.minutes <= prescription.minutes
-						)
-					: undefined;
+						);
 			const workout =
 				cssTest ??
 				matchWorkout(
@@ -210,13 +214,13 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 				? [
 						...prescription.appliedRules,
 						{
-							id: 'css-test-first-week',
-							explanation: `No CSS is known: the first-week 400 m + 200 m test establishes it; the ${cssTest.minutes}-minute slot is a planning choice, not an estimated swim duration.`
+							id: 'css-test',
+							explanation: `No CSS is known: this 400 m + 200 m test establishes it; the ${cssTest.minutes}-minute slot is a planning choice, not an estimated swim duration.`
 						}
 					]
 				: prescription.appliedRules;
 			if (cssTest) {
-				cssTestUsed = true;
+				tested = true;
 				allRules.push(appliedRules[appliedRules.length - 1]!);
 			}
 			if (workout) {

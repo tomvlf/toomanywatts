@@ -564,7 +564,7 @@ describe('coach plan review fixes', () => {
 		).toContain('planning reference');
 	});
 
-	it('gives a swimmer without CSS easy swims and one honest first-week CSS test', () => {
+	it('gives a swimmer without CSS easy swims and one honest CSS test', () => {
 		const swimmer: GeneratePlanInput = {
 			...input,
 			availability: [{ weekday: 1, minutes: 90, sport: 'swim' }],
@@ -616,8 +616,8 @@ describe('coach plan review fixes', () => {
 				.filter((session) => session.workoutId !== 'swim-css-test')
 				.every((session) => session.workoutId === 'swim-easy-30')
 		).toBe(true);
-		expect(
-			tests[0]?.appliedRules.find((item) => item.id === 'css-test-first-week')?.explanation
-		).toContain('planning choice, not an estimated swim duration');
+		expect(tests[0]?.appliedRules.find((item) => item.id === 'css-test')?.explanation).toContain(
+			'planning choice, not an estimated swim duration'
+		);
 	});
 });

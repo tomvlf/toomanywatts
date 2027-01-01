@@ -22,10 +22,15 @@ export function formatPace(secondsPerKm: number | null, metres = 1000) {
 		metres <= 0
 	)
 		return '--';
+	// Round before splitting so a fractional 59.9 seconds carries into the next minute.
 	const seconds = Math.round((secondsPerKm * metres) / 1000);
 	const unit = metres === 1000 ? unitWords().perKm : `min/${metres} m`;
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} ${unit}`;
 }
+
+/** The pace at a share of the threshold speed: 105% is faster, so it takes fewer seconds. */
+export const paceAtPercent = (thresholdPace: number, percent: number) =>
+	(thresholdPace * 100) / percent;
 
 /** Elapsed time as h:mm:ss, or m:ss under an hour; `--` when nothing was measured. */
 export function formatClock(seconds: number | null | undefined) {

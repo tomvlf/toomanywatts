@@ -13,7 +13,7 @@ The page of one workout.
 	import { formatNumber, hours } from '$lib/shared-kernel/format';
 	import { getSport, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
-	import { formatClock, formatPace } from '$lib/shared-kernel/units';
+	import { formatClock, formatPace, paceAtPercent } from '$lib/shared-kernel/units';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import type { WorkoutCatalogItemDto, WorkoutDto } from '../application/dto';
 	import { drawingOf } from '../application/queries/profile-blocks';
@@ -130,7 +130,7 @@ The page of one workout.
 
 	/** Convert a percentage of CSS to a pace per 100 metres. */
 	function swimPace(value: number): string {
-		return formatPace((value / 100) * paceSeconds!, 100).replace(' min/', ' /');
+		return formatPace(paceAtPercent(paceSeconds!, value), 100).replace(' min/', ' /');
 	}
 
 	/** The easiest and hardest target, only where the workout gives them. */
@@ -141,7 +141,7 @@ The page of one workout.
 			.filter((value) => value !== null);
 		if (!values.length) return '--';
 		if (profile.sport === 'swim' && axis === 'percent' && paceSeconds) {
-			const paces = values.map((value) => (value / 100) * paceSeconds!);
+			const paces = values.map((value) => paceAtPercent(paceSeconds!, value));
 			const ends = [Math.min(...paces), Math.max(...paces)] as const;
 			return `${span(formatPace(ends[0], 100).split(' ')[0], formatPace(ends[1], 100).split(' ')[0])} /100 m`;
 		}

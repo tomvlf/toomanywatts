@@ -113,6 +113,8 @@ const fromLibrary = (entry: CatalogEntry, paceSeconds: number | null): WorkoutCa
 		difficulty: entry.difficulty,
 		emphasis: entry.emphasis,
 		source: 'library',
+		// Library templates are indoor %FTP / %-of-threshold workouts; outdoor specificity is
+		// never inferred from them, so their specificity metadata stays null.
 		surface: null,
 		terrain: null,
 		elevationM: null,

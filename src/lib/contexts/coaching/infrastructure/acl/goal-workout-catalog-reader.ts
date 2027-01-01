@@ -24,7 +24,9 @@ export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalW
 		if (!result.ok) return err(`Workouts could not read the catalog: ${result.error}`);
 		return ok(
 			result.value.flatMap((item) => {
+				// The swim test has a slot, not a duration: nobody knows how long it takes without a CSS.
 				const minutes = item.minutes ?? item.planningMinutes;
+				// A copy would count as another workout, and the same one would return too soon.
 				if (item.trainingIntensity === null || minutes == null || item.copyOf) return [];
 				return [
 					{
@@ -34,6 +36,7 @@ export const goalWorkoutCatalogReader = (readCatalog: ReadWorkoutCatalog): GoalW
 						intensity: item.trainingIntensity,
 						estimatedTss: item.minutes === null ? null : item.estimatedTss,
 						emphasis: item.emphasis,
+						// An absent method keeps the estimate out of load comparisons.
 						...(item.loadMethod ? { loadMethod: item.loadMethod } : {}),
 						...(item.scalableMinutes ? { scalableMinutes: item.scalableMinutes } : {}),
 						...(item.minutes === null &&

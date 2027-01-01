@@ -774,9 +774,57 @@ describe('a swimmer without CSS', () => {
 			'swim-easy-60'
 		]);
 		expect(result.sessions[0]).toMatchObject({ minutes: 60, estimatedTss: null });
-		expect(result.appliedRules.map((rule) => rule.id)).toContain('css-test-first-week');
-		expect(
-			result.appliedRules.find((rule) => rule.id === 'css-test-first-week')?.explanation
-		).toContain('planning choice, not an estimated swim duration');
+		expect(result.appliedRules.map((rule) => rule.id)).toContain('css-test');
+		expect(result.appliedRules.find((rule) => rule.id === 'css-test')?.explanation).toContain(
+			'planning choice, not an estimated swim duration'
+		);
+	});
+
+	/** A plan of six growing weeks, whose first weeks have no swim of an hour. */
+	const growing = (over: Partial<GoalPlanInput> = {}) =>
+		plan({
+			goal: { sport: 'swim' },
+			days: [
+				{ weekday: 2, sport: 'swim' },
+				{ weekday: 5, sport: 'swim' }
+			],
+			startDay: '2026-12-21',
+			goalDay: '2027-03-01',
+			timeZone: UTC,
+			demonstrated: makeCapacity({ weeklyMinutes: 60, longestSessionMinutes: 35 }),
+			required: makeCapacity({ weeklyMinutes: 150, longestSessionMinutes: 75 }),
+			workouts: [
+				...[30, 45, 60].map((minutes) => ({
+					id: `swim-easy-${minutes}`,
+					sport: 'swim',
+					minutes,
+					intensity: 'easy' as const,
+					estimatedTss: null,
+					emphasis: 'endurance' as const
+				})),
+				{
+					id: 'swim-css-test',
+					sport: 'swim',
+					minutes: 60,
+					intensity: 'hard' as const,
+					estimatedTss: null,
+					emphasis: 'test' as const,
+					planningSlot: 'css-test' as const
+				}
+			],
+			...over
+		});
+
+	it('waits for the first swim with room for the test, and plans it once', () => {
+		const { sessions } = growing();
+		const tests = sessions.filter(({ workoutId }) => workoutId === 'swim-css-test');
+		expect(tests).toHaveLength(1);
+		// The first week has only short swims.
+		expect(tests[0]!.date > '2026-12-27').toBe(true);
+	});
+
+	it('does not plan the test again once it was done', () => {
+		const { sessions } = growing({ swimTested: true });
+		expect(sessions.some(({ workoutId }) => workoutId === 'swim-css-test')).toBe(false);
 	});
 });
