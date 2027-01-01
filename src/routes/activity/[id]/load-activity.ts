@@ -44,6 +44,7 @@ import {
 	type SheetSeries
 } from '$lib/contexts/analysis/ui/activity/sheet-series';
 import type { Result } from '$lib/shared-kernel/types';
+import { messages } from '$lib/contexts/analysis/ui/messages';
 import { readTrack, routeOf } from '../route-picture';
 
 /** Rows of a list without its own parts: enough to compare, few enough to scan. */
@@ -110,6 +111,7 @@ function collector() {
  */
 export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityPicture> {
 	const { recording, notes, sport } = detail;
+	const m = messages();
 	const { problems, take } = collector();
 	const [app, riding] = await Promise.all([application(), import('$lib/activity')]);
 	const [foundWorkout, foundTrack, foundClimbs] = await Promise.all([
@@ -119,8 +121,8 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 			? app.getRideClimbs(recording.trackId)
 			: Promise.resolve({ ok: true as const, value: [] })
 	]);
-	const workout = take(foundWorkout, 'Couldn’t read the workout');
-	const track = take(foundTrack, 'Couldn’t read the GPS track');
+	const workout = take(foundWorkout, m.unread_workout);
+	const track = take(foundTrack, m.unread_track);
 	const measuredRoad = !!track?.segments.some(({ points }) =>
 		points.some(({ elevation }) => elevation != null)
 	);
@@ -130,14 +132,14 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 			recording.id,
 			record && { targetWatts: record.targetWatts, ...(record.steps && { steps: record.steps }) }
 		),
-		'Couldn’t read the samples'
+		m.unread_samples
 	);
 	// Read apart from this activity's own samples: its worker requests then reload this one.
 	const readEarlier = async () =>
 		record
 			? take(
 					await riding.readEarlierWorkoutRides(recording.id, record.workoutId),
-					'Couldn’t read the earlier rides'
+					m.unread_earlier_rides
 				)
 			: null;
 	const nothing = {
@@ -162,17 +164,13 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	if (!streams) return { ...nothing, earlier: await readEarlier() };
 
 	const ftp = notes?.ftp.value ?? null;
-	const timeline = take(await streams.timeline(), 'Couldn’t draw the activity');
+	const timeline = take(await streams.timeline(), m.undrawn_activity);
 	if (!timeline?.x.length) return { ...nothing, earlier: await readEarlier() };
-	const measured = take(await streams.measured(ftp), 'Couldn’t summarize the samples');
+	const measured = take(await streams.measured(ftp), m.unsummarized_samples);
 	const { joined, series, frame, plane } = routeOf(timeline, track);
 	const climbs =
-		plane && track
-			? placeClimbs(track, timeline, take(foundClimbs, 'Couldn’t read the climbs') ?? [])
-			: [];
-	const bests = detail.curve
-		? take(await streams.bests(EFFORT_SECONDS), 'Couldn’t find the best efforts')
-		: null;
+		plane && track ? placeClimbs(track, timeline, take(foundClimbs, m.unread_climbs) ?? []) : [];
+	const bests = detail.curve ? take(await streams.bests(EFFORT_SECONDS), m.unfound_bests) : null;
 
 	const main = mainChannel(series);
 	const bands = measured?.zones ?? detail.powerBands;
@@ -182,8 +180,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		zoneOf = (watts) => powerLevel(watts, ftp);
 	} else if (main !== 'power' && sport && notes?.hr.value) {
 		const heart = zonesFor(sport, { hr: notes.hr.value }).heartRate?.zones;
-		const seconds =
-			heart && take(await streams.heartZones(heart), 'Couldn’t compute the time in zones');
+		const seconds = heart && take(await streams.heartZones(heart), m.uncounted_zones);
 		if (heart && seconds) {
 			zones = heartZoneBars(heart, seconds);
 			zoneOf = (beats) =>
@@ -193,20 +190,17 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 
 	/** The averages of these parts; nothing is asked when there are none. */
 	const average = async (spans: readonly TimeSpan[]): Promise<RangeSummary[]> =>
-		spans.length ? (take(await streams.ranges(spans), 'Couldn’t compute the averages') ?? []) : [];
+		spans.length ? (take(await streams.ranges(spans), m.uncounted_averages) ?? []) : [];
 	let lapStats: readonly (LapStats | null)[] | null = null;
 	let earlier: EarlierWorkoutRides | null = null;
 	let rows: SheetRows;
 	if (workout) {
 		if (workout.problem) problems.push(workout.problem);
 		if (record!.steps)
-			lapStats = take(
-				await streams.laps(record!.laps.map((lap) => lap.index)),
-				'Couldn’t compute the laps'
-			);
+			lapStats = take(await streams.laps(record!.laps.map((lap) => lap.index)), m.uncounted_laps);
 		earlier = await readEarlier();
 		const previous = earlier?.previous ?? null;
-		if (previous?.error) problems.push(`Couldn’t read the earlier ride: ${previous.error}`);
+		if (previous?.error) problems.push(`${m.unread_earlier_ride}: ${previous.error}`);
 		rows = intervalRows(
 			{ laps: record!.laps, steps: workout.steps, stats: lapStats, ftp: record!.ftp, previous },
 			timeline.laps

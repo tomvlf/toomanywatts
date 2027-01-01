@@ -11,6 +11,7 @@ export type { PlannedView, PlannedWorkout } from './queries/planned';
 export type { ThresholdImport } from './use-cases/ImportThresholds';
 export type { ThresholdChange } from '../domain/thresholds';
 export type { PlannedCalendar } from '../domain/planned';
+export { PLAN_ELSEWHERE } from '../domain/sync';
 export type { SyncOutcome, SyncStatus } from '../domain/sync';
 export type { PlanSyncOutcome } from './use-cases/SyncPlanToIntervals';
 export type { PlanImportOutcome } from './use-cases/ImportPlanFromIntervals';

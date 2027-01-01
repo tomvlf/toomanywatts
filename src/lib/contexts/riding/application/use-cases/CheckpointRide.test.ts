@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { manualClock } from '../../../devices/domain/ports';
+import { manualClock } from '../../../devices/domain/memory';
 import type { Observation } from '../../../analysis/application/dto';
 import type { TrackPoint } from '../../../outdoor/application/dto';
 import { memoryCheckpointStore, memoryLiveRides } from '../../domain/memory';

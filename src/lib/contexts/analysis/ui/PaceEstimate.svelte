@@ -5,7 +5,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 -->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
 	import type {
@@ -69,11 +69,13 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 		if (busy) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await record({
-			sport,
-			effectiveFrom: item.effectiveFrom,
-			paceSeconds: item.paceSeconds
-		});
+		const result = await settled(() =>
+			record({
+				sport,
+				effectiveFrom: item.effectiveFrom,
+				paceSeconds: item.paceSeconds
+			})
+		);
 		busy = false;
 		if (!result.ok) {
 			errorMessage = result.error;
@@ -97,7 +99,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 	{:else}
 		<h4>{m.critical_speed}</h4>
 		{#if estimates.criticalSpeed.ok}
-			{@const item = estimates.criticalSpeed.value}
+			{const item = $derived(estimates.criticalSpeed.value)}
 			<p>{formatPace(item.paceSeconds)} · D′ {item.dPrimeMetres} m</p>
 			<button type="button" disabled={busy} onclick={() => keep(item)}>
 				{m.save_pace(formatPace(item.paceSeconds))}

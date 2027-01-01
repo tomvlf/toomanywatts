@@ -4,6 +4,7 @@
  */
 
 import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
+import { isBelievable } from '$lib/shared-kernel/believable-date';
 import type { EventBus } from '$lib/shared-kernel/events';
 import {
 	SPORTS,
@@ -35,6 +36,11 @@ export type KnownEffort = TwentyMinuteEffort & Readonly<{ sport: SportId }>;
 /** One sport's estimated history after a run: entries changed, and the FTP in effect now. */
 export type FtpEstimateOutcome = Readonly<{ sport: SportId; changed: number; ftp: number | null }>;
 
+/** Part of the message while rides still wait for their analysis. */
+const NOT_ANALYZED = 'not analyzed yet';
+/** Whether an estimate only waits for the analysis, after which the app estimates again by itself. */
+export const waitsForAnalysis = (error: string) => error.includes(NOT_ANALYZED);
+
 /** What this needs from the outside. */
 type Deps = Readonly<{
 	/** Where the activities are kept. */
@@ -51,9 +57,9 @@ type Deps = Readonly<{
 	registry?: SportRegistry;
 }>;
 
-/** The stored 20-minute best of a summary; simulations and undated rides never count. */
-function storedEffort(row: RecordingSummary): KnownEffort | null {
-	if (row.simulated || typeof row.recordedAt !== 'number') return null;
+/** The stored 20-minute best of a summary; simulations and rides with an impossible date never count. */
+function storedEffort(row: RecordingSummary, now: number): KnownEffort | null {
+	if (row.simulated || !isBelievable(row.recordedAt, now)) return null;
 	return {
 		recordingId: row.id,
 		sport: sportId(row.sport ?? 'ride'),
@@ -112,12 +118,14 @@ export function EstimateFtpHistory(deps: Deps) {
 		} catch (error) {
 			return err(`Cannot read your activities and thresholds: ${String(error)}`);
 		}
+		const now = deps.clock.now();
 		const efforts = new Map<ID, KnownEffort>();
 		for (const row of rows) {
-			const effort = storedEffort(row);
+			const effort = storedEffort(row, now);
 			if (effort) efforts.set(effort.recordingId, effort);
 		}
-		for (const effort of input.efforts ?? []) efforts.set(effort.recordingId, effort);
+		for (const effort of input.efforts ?? [])
+			if (isBelievable(effort.at, now)) efforts.set(effort.recordingId, effort);
 		const registry = deps.registry ?? SPORTS;
 		/** True when a sport is measured in watts; only then can there be an FTP. */
 		const watts = (sport: SportId) => {
@@ -145,10 +153,9 @@ export function EstimateFtpHistory(deps: Deps) {
 		).length;
 		if (unknown)
 			return err(
-				`${unknown} ${unknown === 1 ? 'ride is' : 'rides are'} not analyzed yet. Estimate FTP again once the analysis has finished.`
+				`${unknown} ${unknown === 1 ? 'ride is' : 'rides are'} ${NOT_ANALYZED}. Estimate FTP again once the analysis has finished.`
 			);
 		const outcomes: FtpEstimateOutcome[] = [];
-		const now = deps.clock.now();
 		for (const sport of Object.values(registry)) {
 			if (sport.unit !== 'watts') continue;
 			const own = [...efforts.values()].filter((effort) => effort.sport === sport.id);
@@ -186,7 +193,7 @@ export function RaiseFtpFromRecording(deps: Deps) {
 		} catch (error) {
 			return err(`Cannot read the ride and thresholds: ${String(error)}`);
 		}
-		const effort = row ? storedEffort(summarizeRecording(row)) : null;
+		const effort = row ? storedEffort(summarizeRecording(row), deps.clock.now()) : null;
 		if (!effort) return ok(null);
 		const sport = getSport(effort.sport, deps.registry ?? SPORTS);
 		if (!sport.ok || sport.value.unit !== 'watts') return ok(null);

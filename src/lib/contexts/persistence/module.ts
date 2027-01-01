@@ -12,10 +12,13 @@ import { EraseAllData } from './application/use-cases/EraseAllData';
 import { ExportBackup } from './application/use-cases/ExportBackup';
 import { GetStorageQuota } from './application/use-cases/GetStorageQuota';
 import { ImportBackup } from './application/use-cases/ImportBackup';
+import { KeepPhoneBackup, type PhoneBackup } from './application/use-cases/KeepPhoneBackup';
 import { ListSnapshots } from './application/use-cases/ListSnapshots';
 import { RestoreSnapshot } from './application/use-cases/RestoreSnapshot';
-import { browserBackupStore } from './infrastructure/backup';
+import { browserBackupStore, writeBackup, type FileSave } from './infrastructure/backup';
 import { browserEraseStore } from './infrastructure/erase';
+import { phoneBackupPlugin } from './infrastructure/gateways/phone-backup-plugin';
+import { nativePhoneCopy, readPhoneCopy } from './infrastructure/gateways/phone-copy';
 import { browserStorageQuota } from './infrastructure/quota';
 import { localPersistRequestLog } from './infrastructure/repositories/persist-request.local';
 import { browserSnapshotStore } from './infrastructure/snapshots';
@@ -39,11 +42,38 @@ export const storageQuota = () => {
 		return get(requestPersistence);
 	};
 };
-/** Bind the local file exporter without opening a picker until the user clicks. */
-export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date.now });
+/**
+ * Bind the local file exporter without opening a picker until the user clicks; the Android app gives
+ * its own way to save.
+ */
+export const exportBackup = (save?: FileSave) =>
+	ExportBackup(browserBackupStore({ save }), { now: Date.now });
 /** Bind file restore to the browser clock for dating the pre-restore checkpoint. */
 export const importBackup = (bus: EventBus, replacing: Replacing) =>
 	ImportBackup(browserBackupStore({ replacing }), { now: Date.now }, bus);
+/**
+ * Android's own backup, or undefined where the Android app offers none. The file leaves the
+ * recovery copies out, to stay within what Google keeps.
+ */
+export function phoneBackup(
+	bus: EventBus,
+	replacing: Replacing,
+	riding: () => boolean
+): PhoneBackup | undefined {
+	const plugin = phoneBackupPlugin();
+	if (!plugin) return undefined;
+	const clock = { now: Date.now };
+	return KeepPhoneBackup({
+		copy: nativePhoneCopy(plugin, (at) => writeBackup(at, undefined, undefined, 0)),
+		clock,
+		riding,
+		importCopy: ImportBackup(
+			browserBackupStore({ replacing, choose: () => readPhoneCopy(plugin) }),
+			clock,
+			bus
+		)
+	});
+}
 /** Publish successful manual snapshots on the application's shared bus. */
 export const createSnapshot = (bus: EventBus) =>
 	CreateSnapshot(browserSnapshotStore(), { now: Date.now }, bus);

@@ -475,51 +475,6 @@ export interface WordsBox {
 	wide: boolean;
 }
 
-/** The least rise that still leaves room for a flag beside the words. */
-const FLAG_RISE = 40;
-
-/**
- * The landscape behind a tile's words: hills and road lie between the words and the buttons.
- * `road` off is a day without a session: the same land with nothing to ride on it.
- */
-export function behindWords(
-	id: string,
-	{ w, h, top, right, foot, wide }: WordsBox,
-	road = true
-): Shape[] {
-	const low = h < 260;
-	const ground = foot - (wide ? 30 : low ? 0 : 8);
-	const sky = top + (low ? 6 : wide && w < 520 ? 44 : 14);
-	const rise = Math.max(1, Math.min(ground - 12 - sky, w * 0.42));
-	const fitted: SceneBox = {
-		w,
-		h,
-		// Trees are as tall as their scale: in a low tile they are small ones.
-		u: Math.min(1.7, Math.max(id === 'hard' ? 0.5 : 0.3, rise / 105)),
-		// The forest's trees reach high above its horizon.
-		far: sky + rise * (id === 'medium' ? 0.75 : 0.3),
-		pad: wide ? 42 : 24,
-		low: ground - 12,
-		rise,
-		foot: ground,
-		top: sky,
-		thin: rise < FLAG_RISE,
-		words: { y: top + 2, right }
-	};
-	const at = place(profile(id), fitted);
-	// The flag flies left of the road's end, 58 units up.
-	const bare = right > at.x(1) - 26 * fitted.u - 8 && at.y(1) - 58 * fitted.u < top;
-	const box = { ...fitted, bare };
-	const shapes = [
-		// A cloud would drift behind the words.
-		...back(id, box).filter(({ fill }) => fill !== 'century-cloud'),
-		...stand(id, box, at),
-		...land(id, box, at),
-		...front(id, box, at)
-	];
-	return road ? shapes : shapes.filter(({ stroke }) => !stroke);
-}
-
 /** The ink and ground colors of a scene, for styling the page around it. */
 export function sceneColors(id: string): { sky: Paint; ink: Paint; ground3: Paint } {
 	const scene = SCENES[id];

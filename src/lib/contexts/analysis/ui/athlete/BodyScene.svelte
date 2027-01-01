@@ -142,7 +142,7 @@
 		<Drawing {art} box={[0, 0, w, h]} class="fill" />
 		<section aria-label={m.training_thresholds}>
 			{#each placed as label (label.field)}
-				{@const text = labels[label.field]!}
+				{const text = $derived(labels[label.field]!)}
 				<div
 					class="part"
 					data-field={label.field}

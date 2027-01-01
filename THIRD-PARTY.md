@@ -44,7 +44,7 @@ The 10 running workouts in `workouts/data/running/` are authored in this reposit
 Code ported (rewritten in TypeScript, not imported) into Too Many Watts. Upstream
 licenses apply to the ported logic.
 
-No code from dvmarinoff/Auuki has been copied. No new non-permissive source may be
+No code from dvmarinoff/Auuki has been copied. No non-permissive source may be
 added (enforced by `tests/agentic/license.test.ts`).
 
 | Source                                                                          | License (SPDX) | Commit                                     | Path                                                                                                                                                 | What was taken                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Used in                                                                                                                                          |
@@ -59,14 +59,23 @@ MatthieuJoulot/open_cycling and leematos/ride-gpx (climb UX patterns), PascalFew
 (segment history presentation); stevehollx/climb-analyzer (no license) and GoldenCheetah
 (GPL) were not consulted.
 
-## Device codecs — clean-room from public specifications
+## Device codecs
 
 The Bluetooth device codecs in `src/lib/contexts/devices/infrastructure/acl/` (`ftms.ts`,
-`gatt-sensors.ts`, `fec.ts`) and the reconnect policy (`domain/services/reconnector.ts`)
-are **clean-room implementations written from the public standards**, not ports of any
-prior codebase. The protocol facts they implement — service/characteristic UUIDs, flag bit
-layouts, field scaling factors, control op codes, ANT message framing — come from these
-public specifications:
+`gatt-sensors.ts`) and the reconnect policy (`domain/services/reconnector.ts`) speak public
+standards. This is where the code came from:
+
+| Files | First version | Since then |
+| --- | --- | --- |
+| `ftms.ts`, `gatt-sensors.ts`, `reconnector.ts` and the fixtures `ftms.json`, `gatt-sensors.json` | Field layouts, op codes, scaling, retry delays and byte traces from [tomvlf/too-many-watts](https://github.com/tomvlf/too-many-watts) at `9bf6f11137225389d60159fcc7fff9e82bbe52e3`, the earlier app of the same author, published there under AGPL-3.0-only and here under Apache-2.0 | The code was rewritten on 2026-12-29 with the specifications below beside it; the byte traces are the same |
+
+**Removed on 2027-01-01:** the codec for Tacx trainers that speak FE-C (`fec.ts`). Its addresses and the
+layouts of two messages came from
+[cagnulein/qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) at
+`d4a43ffccdb2069373fa2875ed6dd6339615ee8f`, which is GPL-3.0-only. Older commits and releases still hold it,
+and from 2026-12-29 this document wrongly called it a clean-room implementation.
+
+These public specifications define what the codecs implement:
 
 | Specification | Publisher | What it defines |
 | --- | --- | --- |
@@ -75,21 +84,15 @@ public specifications:
 | Cycling Speed and Cadence Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: CSC Measurement 0x2A5B |
 | Cycling Power Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: Cycling Power Measurement 0x2A63 |
 | Running Speed and Cadence Service 1.0 | Bluetooth SIG | `gatt-sensors.ts`: RSC Measurement 0x2A53 |
-| ANT+ FE-C Device Profile | ANT+ Alliance | `fec.ts`: data pages 16/25/48/49/51, tunnel UUIDs `6e40fec1…` |
-| ANT Message Protocol and Usage | ANT+ Alliance | `fec.ts`: sync byte 0xA4, broadcast/acknowledged framing, XOR checksum |
-
-Test fixtures in `infrastructure/__fixtures__/` are byte traces **constructed from these
-specifications**, not recorded from any other project's test suite.
 
 The following permissively-licensed projects were consulted as **architectural reference
-only** during the clean-room rewrite — no code was copied from them:
+only** during the rewrite of 2026-12-29; no code was copied from them:
 
 | Project | License | What was referenced |
 | --- | --- | --- |
 | [blairj09/lactic](https://github.com/blairj09/lactic) | MIT | Table-driven approach to flag-ordered field parsing |
 | [evanjt/veloq](https://github.com/evanjt/veloq) | Apache-2.0 | Pure-function parser structure for GATT profiles |
 | [konradmichalik/kadenz](https://github.com/konradmichalik/kadenz) | MIT | Field-definition-table pattern for FTMS Indoor Bike Data |
-| [incyclist/devices](https://github.com/incyclist/devices) | MIT | Confirmation of TACx FE-C tunnel UUIDs and ANT page numbers |
 | [zacharyedwardbull/pycycling](https://github.com/zacharyedwardbull/pycycling) | MIT | FTMS control point op code enumeration |
 | [dudanov/python-pyftms](https://github.com/dudanov/python-pyftms) | Apache-2.0 | FTMS model structure reference |
 

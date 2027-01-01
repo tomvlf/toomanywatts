@@ -89,9 +89,9 @@ export function encodeWorkoutFile(
  * The Zwift .zwo dialect written here: a `<workout_file>` root with the escaped name,
  * `<sportType>bike</sportType>` and one `<workout>` holding a `<SteadyState>` per step, with
  * `Duration` in whole seconds and `Power` as a fraction of threshold rounded to four decimals.
- * This is the shape the repo's own `parseZwo` (and `zwoToSwf`) read, so an encoded file
- * round-trips through them; the plan's sketch of a `<workbook><intervals_t><interval>` element
- * shape is rejected by those readers and is not written here. Cadence is deliberately omitted:
+ * This is the shape the repo's own `zwoToSwf` reads, so an encoded file round-trips through
+ * it; the plan's sketch of a `<workbook><intervals_t><interval>` element
+ * shape is rejected by that reader and is not written here. Cadence is deliberately omitted:
  * v1 exports duration and power only, and per-interval cadence support differs between ZWO
  * readers (the .erg encoder drops it as well).
  */
@@ -126,13 +126,11 @@ function encodeZwo(workout: WorkoutExportDto): Result<string> {
 }
 
 /**
- * The .erg text dialect written here, exactly as step 1.2 of the plan specifies it: a
- * `[COURSE HEADER]` section with `NAME <name>`, then a `[COURSE DATA]` section with a
- * `MINUTES WATTS` header row and one row per step — its cumulative start minutes with two
- * decimals and its watts. There is no final row at the total minutes with zero watts; the file
- * ends at the last step's start. Cadence is dropped, like in the .zwo encoder.
- * This dialect is UNVERIFIED against the real Intervals.icu API: plan step 3.3 verifies it, and
- * a rejection means falling back to ZWO-only files.
+ * The .erg text form written here, as TrainerRoad and the other readers of these files document
+ * it: a `[COURSE HEADER]` section with the version, the units, the name and the column heading
+ * `MINUTES WATTS`, then a `[COURSE DATA]` section with two rows per step: its start and its end
+ * in minutes, both with the watts of the step. Both sections are closed. Without the end row the
+ * last step would have no length. Cadence is dropped, like in the .zwo encoder.
  */
 function encodeErg(workout: WorkoutExportDto): Result<string> {
 	const rows: string[] = [];
@@ -147,17 +145,22 @@ function encodeErg(workout: WorkoutExportDto): Result<string> {
 			return err(
 				`Step ${index + 1} cannot be written to an .erg file: its duration or watts is not representable.`
 			);
-		rows.push(`${start.toFixed(2)} ${step.watts}`);
-		start += step.minutes;
+		const end = start + step.minutes;
+		rows.push(`${start.toFixed(2)}\t${step.watts}`, `${end.toFixed(2)}\t${step.watts}`);
+		start = end;
 	}
 	return ok(
 		[
 			'[COURSE HEADER]',
-			`NAME ${workout.name}`,
-			'; Too Many Watts .erg dialect: UNVERIFIED against the real Intervals.icu API; plan step 3.3 verifies it.',
-			'[COURSE DATA]',
+			'VERSION = 2',
+			'UNITS = ENGLISH',
+			`DESCRIPTION = ${workout.name}`,
+			`FILE NAME = ${fileBase(workout.name)}`,
 			'MINUTES WATTS',
-			...rows
+			'[END COURSE HEADER]',
+			'[COURSE DATA]',
+			...rows,
+			'[END COURSE DATA]'
 		].join('\n') + '\n'
 	);
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. Android may copy one folder: the one that holds the backup file the
+     athlete asked for (PhoneBackupPlugin). It is empty until they switch that on (AGENTS.md
+     rule 3). An include leaves out everything else, so the browser storage with its keys never
+     goes along. Google gets the file only when the phone can encrypt it. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="android-backup/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="android-backup/" />
+    </device-transfer>
+</data-extraction-rules>

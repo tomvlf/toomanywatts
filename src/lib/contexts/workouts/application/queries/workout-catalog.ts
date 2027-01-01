@@ -95,7 +95,8 @@ const fromLibrary = (entry: CatalogEntry): WorkoutCatalogItemDto => ({
 	surface: null,
 	terrain: null,
 	elevationM: null,
-	scalableMinutes: null
+	scalableMinutes: null,
+	...(entry.copyOf && { copyOf: entry.copyOf })
 });
 
 /**

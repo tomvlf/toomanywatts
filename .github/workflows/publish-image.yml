@@ -12,7 +12,7 @@ jobs:
     if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with: {persist-credentials: false}
       - uses: docker/setup-buildx-action@3f5ea3913cb64e6277fd69354f5ed14f01d62efd
       - uses: aquasecurity/setup-trivy@a0e5e8d8f5936915ac0292775f38a64d6fabe7a7
@@ -42,7 +42,7 @@ jobs:
           docker cp "$cid:/site" dist
           docker rm "$cid"
           tar czf dist.tar.gz -C dist .
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: release-static, path: dist.tar.gz, if-no-files-found: error}
   release:
     needs: publish
@@ -51,7 +51,7 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: release-static}
       - run: gh release create "$GITHUB_REF_NAME" dist.tar.gz --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
         env:

@@ -10,7 +10,7 @@ import {
 	memoryOAuthExchange,
 	memoryPendingOAuthStore,
 	scriptedIntervalsGateway
-} from '../../domain/ports';
+} from '../../domain/memory';
 import { FULL_HISTORY_FALLBACK_DAY, IMPORT_RULES, type Day } from '../../domain/history';
 import type { RemoteActivity } from '../../domain/history';
 
@@ -123,12 +123,16 @@ describe('BeginOAuthConnect', () => {
 		expect(url.origin + url.pathname).toBe('https://intervals.icu/oauth/authorize');
 		expect(url.searchParams.get('response_type')).toBe('code');
 		expect(url.searchParams.get('client_id')).toBe('42');
-		expect(url.searchParams.get('redirect_uri')).toBe('https://app.example/settings/intervals/callback');
+		expect(url.searchParams.get('redirect_uri')).toBe(
+			'https://app.example/settings/intervals/callback'
+		);
 		expect(url.searchParams.get('state')).toBe('state-1');
 		expect(url.searchParams.get('code_challenge')).toBe('challenge-1');
 		expect(url.searchParams.get('code_challenge_method')).toBe('S256');
 		// Comma-separated per the authoritative doc; WRITE implies READ.
-		expect(url.searchParams.get('scope')).toBe('ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ');
+		expect(url.searchParams.get('scope')).toBe(
+			'ACTIVITY:WRITE,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ'
+		);
 		expect(pending.read()).toEqual(
 			ok({
 				state: 'state-1',
@@ -230,7 +234,11 @@ describe('CompleteOAuthConnect', () => {
 
 	it('seeds the history import at the oldest activity day, so the first sync pulls everything', async () => {
 		const { complete, state, calls } = oauthSetup({
-			activities: ok([remote('b', '2026-01-10'), remote('a', '2024-03-05'), remote('c', '2025-06-01')])
+			activities: ok([
+				remote('b', '2026-01-10'),
+				remote('a', '2024-03-05'),
+				remote('c', '2025-06-01')
+			])
 		});
 		const result = await complete({ code: 'code-1', state: 'state-1' });
 		expect(result.ok).toBe(true);

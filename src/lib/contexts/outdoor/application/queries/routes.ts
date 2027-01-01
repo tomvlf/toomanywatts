@@ -3,7 +3,7 @@
  * @file Answers questions about planned routes.
  */
 
-import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { attempt, err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RouteRepository } from '../../domain/ports';
 import { routeProfile, type RouteProfile } from '../../domain/services/route-profile';
 import { summarizeRoute, type RouteSummary } from '../../domain/services/route-shape';
@@ -41,7 +41,8 @@ export const GetRoute = (routes: RouteRepository) => (id: string) => routes.get(
 /** The distance-indexed elevation profile an indoor ride follows; refused without measured altitude. */
 export const GetRouteProfile =
 	(routes: RouteRepository) =>
-	async (id: ID): Promise<Result<RouteProfile>> => {
-		const route = await routes.get(id);
-		return route ? routeProfile(route) : err('This route is no longer stored.');
-	};
+	(id: ID): Promise<Result<RouteProfile>> =>
+		attempt('Cannot read the route', async () => {
+			const route = await routes.get(id);
+			return route ? routeProfile(route) : err('This route is no longer stored.');
+		});

@@ -32,6 +32,7 @@ import { workoutProfile } from './contexts/workouts/module';
 import { bikeWeight } from './contexts/riding/module';
 import { browserClock } from './contexts/devices/infrastructure/gateways/clock';
 import type { Cockpit } from './ride-capture';
+import { hasHeights } from './contexts/outdoor/application/dto';
 
 /** The plan and course shapes the start screen draws and hands over to a start. */
 export type { WorkoutPlan } from './contexts/riding/application/use-cases/RunWorkout';
@@ -85,7 +86,7 @@ export function runWorkout(
 export type CourseOption = Readonly<{ source: CourseSource; name: string; lengthM: number | null }>;
 
 /**
- * Routes first, then the athlete's own climbs. The climbs of the catalog are not in this list: there
+ * Routes with heights first, then the athlete's own climbs. The climbs of the catalog are not in this list: there
  * are thousands, and each has its own Start on the Climbs page.
  */
 export async function listCourses(): Promise<Result<CourseOption[]>> {
@@ -94,7 +95,7 @@ export async function listCourses(): Promise<Result<CourseOption[]>> {
 		const [routes, climbs] = await Promise.all([outdoorRoutes.listRoutes(), app.getClimbs()]);
 		if (!climbs.ok) return climbs;
 		return ok([
-			...routes.map((route) => ({
+			...routes.filter(hasHeights).map((route) => ({
 				source: { kind: 'route' as const, id: route.id },
 				name: route.name ?? 'Unnamed route',
 				lengthM: null

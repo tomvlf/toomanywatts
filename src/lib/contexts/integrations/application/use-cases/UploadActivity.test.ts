@@ -2,15 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
+import { type ConnectionStore, type UploadLedger } from '../../domain/ports';
 import {
 	fakeFitEncoder,
 	memoryConnectionStore,
 	memoryUploadLedger,
 	memoryUploadSources,
-	scriptedIntervalsGateway,
-	type ConnectionStore,
-	type UploadLedger
-} from '../../domain/ports';
+	scriptedIntervalsGateway
+} from '../../domain/memory';
 import type { UploadSource } from '../../domain/upload';
 import { UploadActivity } from './UploadActivity';
 

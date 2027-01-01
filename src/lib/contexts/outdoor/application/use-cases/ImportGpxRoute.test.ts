@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { EventBus } from '$lib/shared-kernel/events';
-import { memoryRouteRepository, type RouteImporter } from '../../domain/ports';
+import { type RouteImporter } from '../../domain/ports';
+import { memoryRouteRepository } from '../../domain/memory';
 import type { RouteDraft } from '../../domain/model';
 import { ImportGpxRoute } from './ImportGpxRoute';
 

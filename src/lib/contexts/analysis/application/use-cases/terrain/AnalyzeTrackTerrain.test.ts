@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { AnalyzeTrackTerrain, flattenTrack, type TerrainCompute } from './AnalyzeTrackTerrain';
 import { analyzeTrackTerrain } from '../../../domain/terrain/analyze';
-import { memoryClimbRepository, type ClimbRepository } from '../../../domain/ports';
+import { type ClimbRepository } from '../../../domain/ports';
+import { memoryClimbRepository } from '../../../domain/memory';
 import { createClimbIndex } from '../../../domain/terrain/climbGroups';
 import { trackAlongLatitude, rampElevation } from '../../../domain/terrain/__fixtures__/tracks';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';

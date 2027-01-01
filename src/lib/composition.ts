@@ -27,6 +27,7 @@ export {
 	startIntervalsSync
 } from './composition/integrations';
 export { outdoor } from './composition/outdoor';
+export { phoneBackup, phoneCopyWaits, startPhoneBackup } from './composition/phone-backup';
 export { screenWake } from './composition/screen-wake';
 export { bus, importLock, loadOnce, rideInProgress, ridesSettled } from './composition/shared';
 export type {

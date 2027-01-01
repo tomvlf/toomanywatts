@@ -3,6 +3,7 @@ package app.toomanywatts.tmw;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -19,16 +20,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Foreground service that owns GPS while a ride records, screen off included. Fixes go to
- * the listener while the web view is visible and into a bounded buffer that drain() serves
- * after a device timestamp, so a paused web view loses nothing. All methods must be called
- * on the main thread (the plugin posts there): requestLocationUpdates needs a looper.
+ * Foreground service that owns GPS while a ride records, screen off included. Every fix waits
+ * in a buffer until the web view has fetched it with drain(), so a paused web view loses
+ * nothing; the listener only says that there is something new. All methods must be called on the
+ * main thread (the plugin posts there): requestLocationUpdates needs a looper.
  */
 public class RideRecorderService extends Service implements LocationListener {
 
     private static final String CHANNEL_ID = "tmw-ride-recorder";
     private static final int NOTIFICATION_ID = 1;
-    private static final int MAX_BUFFER = 10000;
+    /** More than a day at one fix a second; fetched fixes leave, so only a dead web view fills it. */
+    private static final int MAX_BUFFER = 100_000;
+
+    /** Hears whether recording started: null, or what went wrong. */
+    public interface StartListener {
+        void onStarted(Exception problem);
+    }
+
+    /** The start that waits for the service to be ready. */
+    private static StartListener waiting;
+    private static boolean waitingHighAccuracy;
 
     /** The running instance, for the plugin in the same process. */
     public static RideRecorderService instance;
@@ -38,9 +49,11 @@ public class RideRecorderService extends Service implements LocationListener {
     private final ArrayDeque<RecordedFix> buffer = new ArrayDeque<>();
     private Long recordingSince;
 
-    /** Live delivery while the web view is visible; the plugin sets this. */
+    /** Hears that something happened; the plugin sets this. */
     public interface FixListener {
-        void onFix(RecordedFix fix);
+        void onFix();
+
+        void onLocationOff();
     }
 
     public FixListener listener;
@@ -54,9 +67,43 @@ public class RideRecorderService extends Service implements LocationListener {
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TooManyWatts:RideRecorder");
     }
 
+    /** Start the service and, once it is ready, the recording; the listener hears how it went. */
+    public static void start(Context context, boolean highAccuracy, StartListener listener) {
+        if (instance != null && instance.isRecording()) {
+            listener.onStarted(null);
+            return;
+        }
+        if (waiting != null) {
+            listener.onStarted(new IllegalStateException("The recording is already starting."));
+            return;
+        }
+        waiting = listener;
+        waitingHighAccuracy = highAccuracy;
+        try {
+            context.startForegroundService(new Intent(context, RideRecorderService.class));
+        } catch (RuntimeException problem) {
+            waiting = null;
+            listener.onStarted(problem);
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // The plugin starts the service and then calls the methods below on the main thread.
+        StartListener listener = waiting;
+        waiting = null;
+        Exception problem = null;
+        try {
+            // Android ends an app whose service does not show its notification at once.
+            startForeground(NOTIFICATION_ID, notification());
+            if (listener != null) startRecording(waitingHighAccuracy);
+        } catch (RuntimeException refused) {
+            problem = refused;
+        }
+        if (!isRecording()) {
+            stopForeground(true);
+            stopSelf();
+        }
+        if (listener != null) listener.onStarted(problem);
         return START_NOT_STICKY;
     }
 
@@ -68,17 +115,18 @@ public class RideRecorderService extends Service implements LocationListener {
         return recordingSince;
     }
 
-    public void startRecording(boolean highAccuracy) {
+    /** Ask for positions first: only when Android agrees does anything say "recording". */
+    private void startRecording(boolean highAccuracy) {
         if (isRecording()) return;
-        recordingSince = System.currentTimeMillis();
-        synchronized (buffer) {
-            buffer.clear();
-        }
-        wakeLock.acquire();
+        buffer.clear();
         String provider = highAccuracy ? LocationManager.GPS_PROVIDER : LocationManager.NETWORK_PROVIDER;
+        if (!locationManager.isProviderEnabled(provider)) {
+            throw new IllegalStateException("Location is turned off. Turn it on and try again.");
+        }
         // About 1 Hz; high accuracy only when the rider navigates or records outside.
         locationManager.requestLocationUpdates(provider, 1000L, 0f, this);
-        startForeground(NOTIFICATION_ID, notification());
+        wakeLock.acquire();
+        recordingSince = System.currentTimeMillis();
     }
 
     public void stopRecording() {
@@ -86,20 +134,15 @@ public class RideRecorderService extends Service implements LocationListener {
         locationManager.removeUpdates(this);
         if (wakeLock.isHeld()) wakeLock.release();
         recordingSince = null;
+        listener = null;
         stopForeground(true);
         stopSelf();
     }
 
-    /** Fixes recorded after afterTimestamp, oldest first. */
+    /** Fixes recorded after afterTimestamp, oldest first; the web view has the earlier ones. */
     public List<RecordedFix> drain(long afterTimestamp) {
-        List<RecordedFix> result = new ArrayList<>();
-        synchronized (buffer) {
-            for (RecordedFix fix : buffer) {
-                if (fix.at > afterTimestamp) result.add(fix);
-            }
-            while (buffer.size() > MAX_BUFFER) buffer.removeFirst();
-        }
-        return result;
+        while (!buffer.isEmpty() && buffer.peekFirst().at <= afterTimestamp) buffer.removeFirst();
+        return new ArrayList<>(buffer);
     }
 
     @Override
@@ -112,18 +155,18 @@ public class RideRecorderService extends Service implements LocationListener {
                 location.hasAltitude() ? Double.valueOf(location.getAltitude()) : null,
                 location.hasSpeed() ? Double.valueOf(location.getSpeed()) : null
         );
-        synchronized (buffer) {
-            buffer.addLast(fix);
-            while (buffer.size() > MAX_BUFFER) buffer.removeFirst();
-        }
-        if (listener != null) listener.onFix(fix);
+        buffer.addLast(fix);
+        while (buffer.size() > MAX_BUFFER) buffer.removeFirst();
+        if (listener != null) listener.onFix();
     }
 
     @Override
     public void onProviderEnabled(String provider) {}
 
     @Override
-    public void onProviderDisabled(String provider) {}
+    public void onProviderDisabled(String provider) {
+        if (listener != null) listener.onLocationOff();
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -140,10 +183,13 @@ public class RideRecorderService extends Service implements LocationListener {
     private Notification notification() {
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         manager.createNotificationChannel(
-                new NotificationChannel(CHANNEL_ID, "Ride recording", NotificationManager.IMPORTANCE_LOW));
+                new NotificationChannel(CHANNEL_ID, getString(R.string.recording_channel),
+                        NotificationManager.IMPORTANCE_LOW));
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Too Many Watts")
-                .setContentText("Recording your ride")
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.recording_ride))
+                .setContentIntent(PendingIntent.getActivity(this, 0,
+                        new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)

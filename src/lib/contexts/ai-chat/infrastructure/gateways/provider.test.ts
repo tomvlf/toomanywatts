@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryAiKeyStore, type AiKeyStore } from '../../domain/ports';
+import { type AiKeyStore } from '../../domain/ports';
+import { memoryAiKeyStore } from '../../domain/memory';
 import type { ChatMessage, StoredAiConnection } from '../../domain/model';
 import { providerGateway, type ProviderDeps } from './provider';
 

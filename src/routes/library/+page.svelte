@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import { selectedSport } from '$lib/composition';
 	import { sliderMinutes, type LibraryPreset } from '$lib/contexts/workouts/application/dto';
@@ -16,10 +17,11 @@
 	});
 
 	/** Back restores the last question; nothing about it is stored longer. */
-	export const snapshot = {
+	snapshot({
+		id: 'library',
 		capture: (): LibraryPreset => $state.snapshot(choice),
 		restore: (before: LibraryPreset) => (choice = { ...before })
-	};
+	});
 </script>
 
 <LibraryPage bind:choice />

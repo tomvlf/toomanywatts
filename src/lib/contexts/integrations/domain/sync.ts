@@ -19,6 +19,17 @@ export const RETRY_AFTER_MS = 300_000;
 export const KEY_REFUSED =
 	'Intervals.icu refused the API key. Check it in Settings there, then connect again.';
 
+/** The same for somebody who signed in at Intervals.icu and never saw a key. */
+export const SIGN_IN_REFUSED =
+	'Intervals.icu no longer accepts this connection. Disconnect, then connect again.';
+/** Whether Intervals.icu refused the key or the sign-in. */
+export const isRefused = (message: string): boolean =>
+	message === KEY_REFUSED || message === SIGN_IN_REFUSED;
+
+/** The calendar there holds the plan of another device; the athlete decides which one stays. */
+export const PLAN_ELSEWHERE =
+	'The calendar on Intervals.icu holds another plan, made on another device.';
+
 /** No request goes out while a ride runs. */
 export const RIDE_RUNNING = 'Intervals.icu waits until the ride ends.';
 /** The browser has no connection. */
@@ -40,9 +51,9 @@ export const rateLimited = (seconds: number | null): string =>
  * a refused key, too many requests, or a ride. Any other failure concerns one step alone.
  */
 export const holdsForEveryRequest = (message: string): boolean =>
-	[KEY_REFUSED, SYNC_BUDGET_EXHAUSTED, RIDE_RUNNING, OFFLINE, UNREACHABLE, TIMED_OUT].includes(
-		message
-	) || RATE_LIMITED.some((start) => message.startsWith(start));
+	isRefused(message) ||
+	[SYNC_BUDGET_EXHAUSTED, RIDE_RUNNING, OFFLINE, UNREACHABLE, TIMED_OUT].includes(message) ||
+	RATE_LIMITED.some((start) => message.startsWith(start));
 
 /** The last background sync, beside the link in localStorage. */
 export type SyncStatus = Readonly<{

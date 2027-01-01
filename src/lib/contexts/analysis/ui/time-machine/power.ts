@@ -3,7 +3,6 @@
 // The athlete slides along time; the gap between the lines at that time is the number on the page.
 // Colors stay in the component.
 
-import { n } from '$lib/ui/poster/shapes';
 import {
 	LONGEST_HOLD_SECONDS,
 	SHORTEST_EFFORT_SECONDS,
@@ -117,25 +116,6 @@ export function linePoints(curve: HoldCurve, scale: PowerScale): [number, number
 		const output = outputFor(curve, seconds);
 		return output === null ? [] : [[scale.x(seconds), scale.y(output)] as [number, number]];
 	});
-}
-
-/** One line, drawn only where the curve knows an output; empty when it knows none. */
-export function linePath(curve: HoldCurve, scale: PowerScale): string {
-	const points = linePoints(curve, scale).map(([x, y]) => `${n(x)} ${n(y)}`);
-	return points.length ? `M${points.join('L')}` : '';
-}
-
-/** The space between the two lines, where both are known. */
-export function gapPath(a: HoldCurve, b: HoldCurve, scale: PowerScale): string {
-	const both = times(scale).flatMap((seconds) => {
-		const [one, other] = [outputFor(a, seconds), outputFor(b, seconds)];
-		if (one === null || other === null) return [];
-		const x = n(scale.x(seconds));
-		return [{ one: `${x} ${n(scale.y(one))}`, other: `${x} ${n(scale.y(other))}` }];
-	});
-	if (!both.length) return '';
-	const back = both.map(({ other }) => other).reverse();
-	return `M${[...both.map(({ one }) => one), ...back].join('L')}z`;
 }
 
 /** Where a value label stands. */

@@ -3,7 +3,7 @@
  * @file Shows one known climb with every ride the athlete made on it.
  */
 
-import { ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { attempt, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { TrackRepository, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
 import type {
 	NamedClimbAttemptRepository,
@@ -139,55 +139,56 @@ const best = (rows: readonly StoredNamedClimbAttempt[]) => {
 /** One catalog climb and all of its stored passes, newest first and undated ones last. */
 export const getNamedClimb =
 	(deps: NamedClimbDetailDependencies) =>
-	async (id: ID): Promise<Result<NamedClimbDetailDto | null>> => {
-		const catalog = await deps.catalog.list();
-		if (!catalog.ok) return catalog;
-		const entry = catalog.value.find((item) => item.id === id);
-		if (!entry) return ok(null);
-		const attempts = await deps.attempts.list();
-		const rides = attempts
-			.filter((attempt) => attempt.namedClimbId === id)
-			.sort((a, b) => a.trackId.localeCompare(b.trackId));
-		const dates = await rideDates(
-			deps,
-			rides.map((ride) => ride.trackId)
-		);
-		if (!dates.ok) return dates;
-		const activities = new Map(
-			(await deps.recordings.summaries()).flatMap((row) =>
-				row.trackId ? [[row.trackId, row.id] as const] : []
-			)
-		);
-		const details: NamedClimbAttemptDto[] = rides.map((ride) => ({
-			id: ride.id,
-			trackId: ride.trackId,
-			activityId: activities.get(ride.trackId) ?? null,
-			dateMs: dates.value.get(ride.trackId) ?? null,
-			startIdx: ride.startIdx,
-			endIdx: ride.endIdx,
-			distanceM: ride.distanceM,
-			riseM: ride.riseM,
-			elapsedMs: ride.elapsedMs,
-			coverage: ride.coverage,
-			// Rows stored before late joins existed are full ascents from the foot.
-			joinedM: ride.joinedM ?? 0
-		}));
-		details.sort((a, b) => newestFirst(a.dateMs, b.dateMs));
-		return ok({
-			catalog: {
-				id: entry.id,
-				name: entry.name,
-				aliases: entry.aliases,
-				variant: entry.variant ?? null,
-				country: entry.country,
-				licence: entry.licence,
-				own: entry.source === 'athlete',
-				published: entry.published,
-				lengthM: entry.lengthM,
-				timesRidden: details.length,
-				bestTimeMs: best(rides),
-				lastRiddenMs: latest(details.map((detail) => detail.dateMs))
-			},
-			attempts: details
+	(id: ID): Promise<Result<NamedClimbDetailDto | null>> =>
+		attempt('Cannot read this climb', async () => {
+			const catalog = await deps.catalog.list();
+			if (!catalog.ok) return catalog;
+			const entry = catalog.value.find((item) => item.id === id);
+			if (!entry) return ok(null);
+			const attempts = await deps.attempts.list();
+			const rides = attempts
+				.filter((attempt) => attempt.namedClimbId === id)
+				.sort((a, b) => a.trackId.localeCompare(b.trackId));
+			const dates = await rideDates(
+				deps,
+				rides.map((ride) => ride.trackId)
+			);
+			if (!dates.ok) return dates;
+			const activities = new Map(
+				(await deps.recordings.summaries()).flatMap((row) =>
+					row.trackId ? [[row.trackId, row.id] as const] : []
+				)
+			);
+			const details: NamedClimbAttemptDto[] = rides.map((ride) => ({
+				id: ride.id,
+				trackId: ride.trackId,
+				activityId: activities.get(ride.trackId) ?? null,
+				dateMs: dates.value.get(ride.trackId) ?? null,
+				startIdx: ride.startIdx,
+				endIdx: ride.endIdx,
+				distanceM: ride.distanceM,
+				riseM: ride.riseM,
+				elapsedMs: ride.elapsedMs,
+				coverage: ride.coverage,
+				// Rows stored before late joins existed are full ascents from the foot.
+				joinedM: ride.joinedM ?? 0
+			}));
+			details.sort((a, b) => newestFirst(a.dateMs, b.dateMs));
+			return ok({
+				catalog: {
+					id: entry.id,
+					name: entry.name,
+					aliases: entry.aliases,
+					variant: entry.variant ?? null,
+					country: entry.country,
+					licence: entry.licence,
+					own: entry.source === 'athlete',
+					published: entry.published,
+					lengthM: entry.lengthM,
+					timesRidden: details.length,
+					bestTimeMs: best(rides),
+					lastRiddenMs: latest(details.map((detail) => detail.dateMs))
+				},
+				attempts: details
+			});
 		});
-	};

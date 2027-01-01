@@ -340,7 +340,7 @@
 		replace = false
 	) {
 		restored = true;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
+		// The address stays, only the state changes
 		void goto('', { shallow: true, replace, state: { activitiesSheet, activitiesDay } });
 	}
 	/** A Numbers day replaces that sheet, rather than stacking a day sheet on top of it. */
@@ -392,7 +392,7 @@
 		if (page.state.activitiesSheet) return;
 		timer = setTimeout(() => {
 			if (text !== location.search) {
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved route carries the query
+				// The resolved route carries the query
 				void goto(resolve('/activities') + text, { replace: true, shallow: true });
 			}
 		}, 300);
@@ -466,7 +466,7 @@
 	{/if}
 {/snippet}
 
-<div class="activities-page" class:wall={showWall} bind:contentRect={box}>
+<div class={['activities-page', { wall: showWall }]} bind:contentRect={box}>
 	{#if status !== 'ready' || !items.length}
 		{#if showWall && box}
 			<Drawing
@@ -495,8 +495,7 @@
 		</div>
 	{:else}
 		<div
-			class="frame"
-			class:list={view.unit === 'list'}
+			class={['frame', { list: view.unit === 'list' }]}
 			style:--lead="{view.unit === 'list' ? 0 : full + LABELS}px"
 		>
 			<div class="panel">
@@ -515,8 +514,7 @@
 				{#if view.unit !== 'list'}
 					<div class="stage" bind:clientHeight={left}>
 						<div
-							class="ground"
-							class:scrollable={period.unit === 'month'}
+							class={['ground', { scrollable: period.unit === 'month' }]}
 							style:height="{stage + LABELS}px"
 						>
 							<ActivityBlocks
@@ -587,7 +585,7 @@
 		/>
 	{/await}
 {:else if sheet === 'day' && page.state.activitiesDay}
-	{@const day = page.state.activitiesDay}
+	{const day = $derived(page.state.activitiesDay)}
 	<DayDialog {day} items={realOnDay(day)} {close} />
 {/if}
 

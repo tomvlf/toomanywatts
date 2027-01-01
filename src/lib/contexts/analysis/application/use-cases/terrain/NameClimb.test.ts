@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
+import { type StoredNamedClimbAttempt } from '../../../domain/ports';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
-	memoryNamedClimbAttemptRepository,
-	type StoredNamedClimbAttempt
-} from '../../../domain/ports';
+	memoryNamedClimbAttemptRepository
+} from '../../../domain/memory';
 import type { StoredClimb } from '../../../domain/terrain/rows';
 import { NameClimb, RemoveClimbName } from './NameClimb';
 
@@ -90,7 +90,9 @@ describe('NameClimb', () => {
 	it('reports a failed rerun instead of claiming the name reached every ride', async () => {
 		const { athleteClimbs, requeueNamed, name } = setup();
 		requeueNamed.mockResolvedValueOnce(err('Storage is full.') as never);
-		expect(await name('t1:0-50', 'Hill')).toEqual(err('Storage is full.'));
+		expect(await name('t1:0-50', 'Hill')).toEqual(
+			err('The name is saved, but not yet on every ride: Storage is full.')
+		);
 		// The name itself was committed; the next start reconciles and matches again.
 		expect(athleteClimbs.rows()).toHaveLength(1);
 	});

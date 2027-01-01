@@ -70,9 +70,7 @@ The list next to the climbs map. On a phone it can be dragged to three heights.
 </script>
 
 <section
-	class="panel {size}"
-	class:wide
-	class:dragging={dragged !== null}
+	class={[`panel ${size}`, { wide, dragging: dragged !== null }]}
 	style:height={dragged === null || wide ? null : `${dragged}px`}
 	aria-label={m.climbs_on_the_map}
 	bind:this={panel}

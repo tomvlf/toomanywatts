@@ -3,6 +3,7 @@
  * @file Draws one measurement along the activity.
  */
 
+import { formatNumber } from '$lib/shared-kernel/format';
 import { extent } from '$lib/shared-kernel/arrays';
 import { formatClock } from '$lib/shared-kernel/units';
 import type { TimeSpan } from '../../application/queries/activity-streams';
@@ -58,7 +59,7 @@ export function ruler(series: SheetSeries, width: number, pad: Pad): Ruler {
 		const position = i * step;
 		const digits = step >= 1 ? 0 : step < 0.5 ? 2 : 1;
 		const label = byRoute
-			? `${position.toFixed(digits)}${i === count ? ' km' : ''}`
+			? `${formatNumber(position, digits, true)}${i === count ? ' km' : ''}`
 			: formatClock(position);
 		return { x: at(position), label };
 	});

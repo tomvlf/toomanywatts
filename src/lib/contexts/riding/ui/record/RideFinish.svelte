@@ -4,6 +4,7 @@
 The screen after a ride: how it went, and save or throw away.
 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { formatMetres, formatPace } from '$lib/shared-kernel/units';
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
@@ -65,7 +66,11 @@ The screen after a ride: how it went, and save or throw away.
 		if (!f) return '';
 		const speed = f.distanceM && f.seconds ? f.distanceM / f.seconds : null;
 		const fast =
-			speed === null ? null : pace ? formatPace(1000 / speed) : `${(speed * 3.6).toFixed(1)} km/h`;
+			speed === null
+				? null
+				: pace
+					? formatPace(1000 / speed)
+					: `${formatNumber(speed * 3.6, 1, true)} km/h`;
 		const power = f.averagePower === null || pace ? null : `${Math.round(f.averagePower)} W`;
 		if (power) return fast ? `${m.average(power)}, ${fast}` : m.average(power);
 		return fast ? m.average(fast) : '';
@@ -86,7 +91,10 @@ The screen after a ride: how it went, and save or throw away.
 		if (kind === 'free' && f.normalizedPower === null) {
 			return [
 				time,
-				{ label: m.figure_distance, value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
+				{
+					label: m.figure_distance,
+					value: f.distanceM === null ? '--' : formatMetres(f.distanceM)
+				},
 				{ label: m.figure_load, value: f.load === null ? '--' : String(Math.round(f.load)) }
 			];
 		}
@@ -190,7 +198,7 @@ The screen after a ride: how it went, and save or throw away.
 				{#if line}<p class="f-line">{line}</p>{/if}
 				<dl class="f-big">
 					{#each figures as figure (figure.label)}
-						{@const [value, unit] = split(figure.value)}
+						{const [value, unit] = $derived(split(figure.value))}
 						<div>
 							<dt>{figure.label}</dt>
 							<dd>

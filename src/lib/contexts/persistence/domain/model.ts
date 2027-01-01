@@ -141,6 +141,27 @@ export interface BackupExport {
 	savedToFile: boolean;
 }
 
+/** The file that Android's own backup may copy. */
+export interface PhoneCopy {
+	/** Its size in bytes. */
+	bytes: number;
+	/** When it was made, in milliseconds since 1970. */
+	at: number;
+}
+
+/** Google keeps at most this much of one app; a larger file only goes from phone to phone. */
+export const phoneBackupLimit = 25 * 1024 * 1024;
+
+/** How Android's own backup stands on this phone. */
+export interface PhoneBackupStatus {
+	/** `found` is a copy that came along from another phone and waits for an answer. */
+	state: 'off' | 'on' | 'found';
+	/** The file; null when there is none. */
+	copy: PhoneCopy | null;
+	/** Whether Google refuses it for its size. */
+	tooLarge: boolean;
+}
+
 /** Some rows of one store of a verified backup. */
 export type RestoreBatch = Readonly<
 	/** Rows of training data. */
@@ -158,6 +179,8 @@ export interface RestoreSource {
 	readonly counts: Readonly<Partial<Record<AggregateStore, number>>>;
 	/** The recovery copies in the file, without their bytes. */
 	readonly snapshots: readonly Omit<Snapshot, 'bytes'>[];
+	/** Whether its climbs were found the old way, so they must be worked out again. */
+	readonly oldClimbs: boolean;
 	/** The next rows, or null after the last. */
 	next(): Promise<RestoreBatch | null>;
 	/** Release the file; to be called whether or not every row was read. */

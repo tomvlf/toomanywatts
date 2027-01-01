@@ -24,6 +24,12 @@ import { addStoreRows, captureSnapshot, encodeRows } from './snapshot-data';
 import { replaceTrainingData } from './restore';
 import { withStorageWrite } from './write-lock';
 
+/** A way to save a file: the handle or name of what was saved, or null for a started download. */
+export type FileSave = (
+	content: Response,
+	options: { fileName: string; extensions: string[] }
+) => Promise<unknown>;
+
 /** Snapshot bytes one export may embed; older recovery copies stay on the device only. */
 export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
@@ -54,13 +60,14 @@ export async function addExportSnapshots(
 
 /**
  * Write live rows, recovery copies and migration metadata of one consistent transaction to a
- * backup file. Refuse an unrecognized store rather than silently exporting an incomplete
+ * backup file; `snapshotBytes` 0 leaves the recovery copies out. Refuse an unrecognized store rather than silently exporting an incomplete
  * database.
  */
 export async function writeBackup(
 	exportedAt: string,
 	open = openTrainingDB,
-	openEncoder: OpenBackupEncoder = backupEncoderInWorker
+	openEncoder: OpenBackupEncoder = backupEncoderInWorker,
+	snapshotBytes = EXPORT_SNAPSHOT_BYTES
 ): Promise<EncodedBackup> {
 	return withTrainingDB(async (db) => {
 		const known = new Set<string>([...backupStores, ...localOnlyStores]);
@@ -69,7 +76,7 @@ export async function writeBackup(
 		return encodeRows(openEncoder, exportedAt, async (encoder) => {
 			const tx = db.transaction(backupStores);
 			for (const name of aggregateStores) await addStoreRows(tx.objectStore(name), name, encoder);
-			await addExportSnapshots(tx.objectStore(snapshotsStore), encoder);
+			await addExportSnapshots(tx.objectStore(snapshotsStore), encoder, snapshotBytes);
 			encoder.add(migrationsStore, await tx.objectStore(migrationsStore).getAll());
 			await tx.done;
 		});
@@ -97,10 +104,7 @@ export function browserBackupStore({
 	/** Separate backup serialization from file I/O so a codec failure cannot trigger a download. */
 	openEncoder?: OpenBackupEncoder;
 	/** Hand the encoded response to the browser's save flow, which the user may cancel. */
-	save?: (
-		content: Response,
-		options: Parameters<typeof fileSave>[1]
-	) => ReturnType<typeof fileSave>;
+	save?: FileSave;
 	/** Select the user's local file before reading any restore data. */
 	choose?: () => Promise<File>;
 	/** Validate the whole file before its rows can reach the database replacement step. */

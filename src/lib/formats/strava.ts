@@ -111,6 +111,8 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	ride: 'ride',
 	virtualride: 'ride',
 	mountainbikeride: 'ride',
+	emountainbikeride: 'ride',
+	ebikeride: 'ride',
 	gravelride: 'ride',
 	fietsrit: 'ride',
 	virtuelefietsrit: 'ride',

@@ -120,6 +120,7 @@ export function dayNote(
 				: null
 		},
 		checksFailed: state.checksFailed,
+		daysUnknown: plan.availability.length === 0,
 		checkedInToday: checkIn !== null
 	});
 }

@@ -56,3 +56,4 @@ playwright-report
 /android/app/build/
 /android/.gradle/
 /android/local.properties
+.cache/

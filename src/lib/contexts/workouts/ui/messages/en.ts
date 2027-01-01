@@ -96,7 +96,8 @@ export const en = {
 	yesterday: 'yesterday',
 
 	/** The picture's slider before the cursor reaches the first step. */
-	before_first_step: 'Before the first step'
+	before_first_step: 'Before the first step',
+	try_a_search: 'Try a time, like 45 min, or an effort, like easy.'
 };
 
 /** The shape every locale's catalog must have. */

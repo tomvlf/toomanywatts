@@ -6,7 +6,7 @@ rest.
 -->
 <script lang="ts">
 	import { formatDate } from '$lib/shared-kernel/format';
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { RecordingCoverage } from '../application/dto';
 	import { messages } from './messages';
 
@@ -46,7 +46,7 @@ rest.
 		if (saving) return;
 		saving = true;
 		errorMessage = successMessage = '';
-		const result = await save(value);
+		const result = await settled(() => save(value));
 		saving = false;
 		if (!result.ok) {
 			errorMessage = m.couldnt_update_history(result.error);

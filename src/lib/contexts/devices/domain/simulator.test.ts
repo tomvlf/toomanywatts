@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { SPORTS, registerSports } from '$lib/shared-kernel/sports';
-import { manualClock } from './ports';
+import { manualClock } from './memory';
 import {
 	ROAD_DEFAULTS,
 	SimulatedTrainerGateway,

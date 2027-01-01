@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { resetToken } from '../application/dto';
 	import { messages } from './messages';
 
@@ -21,7 +21,7 @@
 		if (busy) return;
 		busy = true;
 		error = '';
-		const result = await resetPlan(confirmation);
+		const result = await settled(() => resetPlan(confirmation));
 		confirmation = '';
 		busy = false;
 		if (!result.ok) error = result.error;

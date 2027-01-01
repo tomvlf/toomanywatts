@@ -112,8 +112,7 @@
 				<i
 					style:flex-grow={bar.months}
 					style:height="{bar.height * 100}%"
-					class:on={bar.at <= index}
-					class:now={index >= bar.at && index < bar.at + bar.months}
+					class={{ on: bar.at <= index, now: index >= bar.at && index < bar.at + bar.months }}
 				></i>
 			{/each}
 		</div>

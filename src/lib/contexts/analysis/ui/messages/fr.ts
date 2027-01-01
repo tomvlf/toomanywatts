@@ -769,5 +769,23 @@ export const fr: Messages = {
 	run_zones: 'Zones course à pied',
 	zone: 'Zone',
 	watts: 'Watts',
-	min_per_km: 'Min/km'
+	min_per_km: 'Min/km',
+	unread_workout: 'La séance n’a pas pu être lue',
+	unread_track: 'Le tracé GPS n’a pas pu être lu',
+	unread_samples: 'Les mesures n’ont pas pu être lues',
+	unread_earlier_rides: 'Les sorties précédentes n’ont pas pu être lues',
+	undrawn_activity: 'L’activité n’a pas pu être dessinée',
+	unsummarized_samples: 'Les mesures n’ont pas pu être résumées',
+	unread_climbs: 'Les montées n’ont pas pu être lues',
+	unfound_bests: 'Les meilleurs efforts n’ont pas pu être trouvés',
+	uncounted_zones: 'Le temps par zone n’a pas pu être calculé',
+	uncounted_averages: 'Les moyennes n’ont pas pu être calculées',
+	uncounted_laps: 'Les tours n’ont pas pu être calculés',
+	unread_earlier_ride: 'La sortie précédente n’a pas pu être lue',
+	track_gone: 'Il n’est plus enregistré.',
+	without_load: (n) =>
+		p(n, {
+			one: `${n} activité récente sans charge d’entraînement`,
+			other: `${n} activités récentes sans charge d’entraînement`
+		})
 };

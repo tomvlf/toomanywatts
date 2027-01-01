@@ -43,7 +43,7 @@ export type GoalHistoryDto = Readonly<{
 	sport: string;
 	/** How the load was measured. */
 	loadMethod: LoadStrategy;
-	/** Weeks with at least one activity in the window. */
+	/** Weeks with at least one activity of this sport in the window, however it was measured. */
 	activeWeeks: number;
 	/** Minutes a week; null when unknown. */
 	weeklyMinutes: number | null;
@@ -73,7 +73,7 @@ export const readGoalHistory =
 			if (!isValidCalendarDay(asOfDay)) {
 				return err(`Invalid assessment day: ${asOfDay}`);
 			}
-			const records = (await repository.summaries()).filter(dated);
+			const records = (await repository.summaries()).filter(dated(clock.now()));
 			for (const recording of records) {
 				if (!valid(recording.durationMinutes, recording.tss)) {
 					return err(`Recording ${recording.id} contains invalid goal-history measurements.`);
@@ -114,10 +114,9 @@ export const readGoalHistory =
 					else byMethod.set(m, [recording]);
 				}
 
+				// Distinct ISO weeks: one with power and the next with only heart rate are two.
+				const activeWeeks = countActiveWeeks(sportRecords, timeZone);
 				for (const [loadMethod, methodRecords] of byMethod) {
-					// Active weeks: distinct ISO weeks with at least one activity.
-					const activeWeeks = countActiveWeeks(methodRecords, timeZone);
-
 					// Weekly minutes: total duration / (56/7) = total / 8.
 					const durations = methodRecords.flatMap((r) => trainedMinutes(r) ?? []);
 					const weeklyMinutes = durations.length

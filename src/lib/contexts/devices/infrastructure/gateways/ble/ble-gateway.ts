@@ -119,6 +119,8 @@ export function bleGateway(
 	let closing = false;
 	/** Counts connects, so one that finishes late knows whether a newer one took the device. */
 	let attempts = 0;
+	/** Counts connects and disconnects by the rider, so a connect can tell that it is no longer wanted. */
+	let wishes = 0;
 	/** Timestamp once per notification so all listeners receive the same normalized sample. */
 	const emit = (readings: Readings) => {
 		const sample = sensorSample(clock.now(), readings);
@@ -240,8 +242,15 @@ export function bleGateway(
 			session = null;
 			closing = false;
 			device = picked;
+			const wish = ++wishes;
 			watch(picked);
 			const result = await open(picked);
+			if (wish !== wishes) {
+				// Disconnected, or another device chosen, while this link was still being made.
+				if (result.ok) result.value.close();
+				if (device !== picked && picked.gatt?.connected) picked.gatt.disconnect();
+				return err('Disconnected while connecting.');
+			}
 			if (!result.ok) return result;
 			session = result.value;
 			return ok({
@@ -253,6 +262,7 @@ export function bleGateway(
 		/** Suppress loss reporting before releasing subscriptions and closing the browser link. */
 		async disconnect() {
 			closing = true;
+			wishes++;
 			session?.close();
 			session = null;
 			if (device?.gatt?.connected) device.gatt.disconnect();

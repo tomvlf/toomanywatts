@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { memoryTrackRepository } from '../../domain/ports';
+import { memoryTrackRepository } from '../../domain/memory';
 import { ListTracks } from './ListTracks';
 import { GetTrack } from './GetTrack';
 

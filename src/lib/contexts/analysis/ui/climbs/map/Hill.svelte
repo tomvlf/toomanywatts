@@ -30,7 +30,7 @@
 	{width}
 	{height}
 	preserveAspectRatio={shapes ? 'none' : 'xMidYMid meet'}
-	class:ridden={climb.rides > 0}
+	class={{ ridden: climb.rides > 0 }}
 	aria-hidden="true"
 >
 	{#if shapes}

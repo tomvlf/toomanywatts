@@ -2,7 +2,7 @@
 import { it, expect } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { memoryRecords } from '../persistence/domain/memory';
-import { manualClock } from './domain/ports';
+import { manualClock } from './domain/memory';
 import { devices } from './module';
 it('wires the simulator end to end', async () => {
 	const clock = manualClock();
@@ -16,16 +16,7 @@ it('wires the simulator end to end', async () => {
 });
 it('offers the Bluetooth gateways and reports an unsupported browser honestly', async () => {
 	const app = devices({ bus: new EventBus(), store: memoryRecords(), clock: manualClock() });
-	expect(app.protocols).toEqual([
-		'simulator',
-		'ftms',
-		'fec-ble',
-		'hrs',
-		'cscs',
-		'cps',
-		'rscs',
-		'obc'
-	]);
+	expect(app.protocols).toEqual(['simulator', 'ftms', 'hrs', 'cscs', 'cps', 'rscs', 'obc']);
 	const found = await app.scan('ftms');
 	expect(found.ok || found.error).toMatch(/Web Bluetooth is unavailable/);
 });

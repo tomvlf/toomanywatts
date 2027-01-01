@@ -28,7 +28,7 @@ import {
 	memoryWeightImport,
 	memoryWorkoutExportSource,
 	scriptedIntervalsGateway
-} from './domain/ports';
+} from './domain/memory';
 import { integrations } from './module';
 
 /** The composition deps, with the OAuth ports faked. */
@@ -117,8 +117,7 @@ it('counts the requests one background sync run makes (phase 2b instrumentation)
 	const scripted = scriptedIntervalsGateway({ ftp: ok(250) });
 	const app = integrations({ ...deps(), gateway: scripted.gateway });
 	await app.connect('key');
-	const count = () =>
-		Object.values(scripted.calls).reduce((total, rows) => total + rows.length, 0);
+	const count = () => Object.values(scripted.calls).reduce((total, rows) => total + rows.length, 0);
 	const before = count();
 	expect((await app.sync()).ok).toBe(true);
 	// The first run after connecting makes 6 requests through the real use cases over the

@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
 import { IMPORT_RULES } from '../../domain/history';
-import { memoryImportState, memoryRemoteFtp, memoryWeightImport } from '../../domain/ports';
+import { memoryImportState, memoryRemoteFtp, memoryWeightImport } from '../../domain/memory';
 import { ForgetImports } from './ForgetImports';
 
 const deps = () => ({

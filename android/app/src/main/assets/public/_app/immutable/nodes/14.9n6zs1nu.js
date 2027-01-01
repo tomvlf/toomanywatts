@@ -1,1 +1,0 @@
-import{n as e}from"../chunks/BLXQ4ufn.js";import{t}from"../chunks/b76l2t_Q.js";import{n}from"../chunks/BLOpHLga.js";import"../chunks/DGD2yq2L.js";var r=e({load:()=>i});function i(){t(308,n(`/climbs`))}export{r as universal};

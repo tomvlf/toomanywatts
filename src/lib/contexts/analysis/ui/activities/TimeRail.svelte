@@ -110,9 +110,12 @@
 >
 	{#each marks as mark (`${mark.year} ${mark.start}`)}
 		{#if mark.year}
-			<em class:on={on(mark)} style:top="{mark.at * 100}%">{mark.year}</em>
+			<em class={{ on: on(mark) }} style:top="{mark.at * 100}%">{mark.year}</em>
 		{:else}
-			<i class:on={on(mark)} style:top="{mark.at * 100}%" style:width="{6 + mark.length * 26}px"
+			<i
+				class={{ on: on(mark) }}
+				style:top="{mark.at * 100}%"
+				style:width="{6 + mark.length * 26}px"
 			></i>
 		{/if}
 	{/each}

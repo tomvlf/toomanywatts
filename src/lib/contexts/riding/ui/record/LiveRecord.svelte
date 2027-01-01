@@ -506,13 +506,13 @@ the needle shows where the athlete is.
 				/>
 			</div>
 			<!-- Always there, so a message is announced; without one it takes no room. -->
-			<p class="note" class:silent={!note} role={note?.alert ? 'alert' : 'status'}>
+			<p class={['note', { silent: !note }]} role={note?.alert ? 'alert' : 'status'}>
 				{note?.text ?? ''}
 			</p>
 			<div class="track">
 				<div class="what">
 					<h2>{model.title}</h2>
-					<p class:off={model.subStrong}>{model.sub}</p>
+					<p class={{ off: model.subStrong }}>{model.sub}</p>
 				</div>
 				<p class="big">
 					{model.big.value}{#if model.big.unit}<small>{model.big.unit}</small>{/if}
@@ -532,9 +532,11 @@ the needle shows where the athlete is.
 				{#each model.buttons as button (button.action)}
 					<button
 						type="button"
-						class:left={placeOf(button.action) === 'left'}
-						class:right={placeOf(button.action) === 'right'}
-						class:plus={placeOf(button.action) === 'plus'}
+						class={{
+							left: placeOf(button.action) === 'left',
+							right: placeOf(button.action) === 'right',
+							plus: placeOf(button.action) === 'plus'
+						}}
 						aria-label={button.name}
 						aria-keyshortcuts={button.keys || undefined}
 						onclick={() => actButton(button.action)}
@@ -556,7 +558,7 @@ the needle shows where the athlete is.
 				</button>
 			</div>
 			{#if model.slider}
-				{@const shown = held ?? model.slider.value}
+				{const shown = $derived(held ?? model.slider.value)}
 				<div class="vol">
 					<label for="record-slider">{model.slider.label}</label>
 					<input

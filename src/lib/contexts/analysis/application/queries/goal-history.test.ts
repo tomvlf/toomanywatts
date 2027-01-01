@@ -33,9 +33,24 @@ describe('readGoalHistory', () => {
 				{ id: 'wed', sport: 'ride', recordedAt: utc('2026-12-30'), durationMinutes: 60 },
 				{ id: 'sat', sport: 'ride', recordedAt: utc('2027-01-02'), durationMinutes: 60 }
 			]),
-			clock
+			fixedClock(utc('2027-01-03'))
 		);
 		expect(await query(UTC, '2027-01-03')).toMatchObject({ value: [{ activeWeeks: 1 }] });
+	});
+
+	it('counts the weeks of a sport over all ways of measuring it', async () => {
+		const ride = { sport: 'ride', durationMinutes: 60, tss: 40 } as const;
+		const query = readGoalHistory(
+			new MemoryRecordingRepository([
+				{ id: 'a', ...ride, recordedAt: utc('2026-12-01'), loadMethod: 'powerTSS' },
+				{ id: 'b', ...ride, recordedAt: utc('2026-12-08'), loadMethod: 'hrTSS' },
+				{ id: 'c', ...ride, recordedAt: utc('2026-12-09'), loadMethod: 'powerTSS' }
+			]),
+			clock
+		);
+		expect(await query(UTC, assessmentDay)).toMatchObject({
+			value: [{ activeWeeks: 2 }, { activeWeeks: 2 }]
+		});
 	});
 
 	it('rejects an invalid assessment day', async () => {

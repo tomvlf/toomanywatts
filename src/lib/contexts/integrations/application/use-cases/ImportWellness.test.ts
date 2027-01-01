@@ -6,7 +6,7 @@ import {
 	memoryConnectionStore,
 	memoryMorningReadings,
 	scriptedIntervalsGateway
-} from '../../domain/ports';
+} from '../../domain/memory';
 import { ImportWellness } from './ImportWellness';
 
 const clock = fixedClock(new Date(2026, 11, 19, 8).getTime());

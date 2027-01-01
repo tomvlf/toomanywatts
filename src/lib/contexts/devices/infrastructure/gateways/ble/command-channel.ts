@@ -4,7 +4,7 @@
  * answered the first.
  */
 
-import { ok, err, type Result } from '$lib/shared-kernel/types';
+import { err, type Result } from '$lib/shared-kernel/types';
 import type { DeviceClock } from '../../../domain/ports';
 import { write, type BleCharacteristic } from './web-bluetooth';
 
@@ -27,14 +27,14 @@ export const NO_REPLY = 'The trainer did not answer the command.';
 export const STALLED = 'The trainer stopped answering commands. Reconnect it to control it again.';
 
 /**
- * Serializes writes so a trainer sees one command at a time. With a matcher, each write waits for
- * its reply or a timeout; without one it completes when the write is acknowledged. A reply timeout
+ * Serializes writes so a trainer sees one command at a time: each write waits for its reply or a
+ * timeout. A reply timeout
  * stalls the channel: every later command fails until the link is rebuilt.
  */
 export function commandChannel(
 	characteristic: BleCharacteristic,
 	clock: DeviceClock,
-	matcher?: ReplyMatcher,
+	matcher: ReplyMatcher,
 	onStall: () => void = () => {}
 ): CommandChannel {
 	// The promise chain tracks the queue's tail; pending identifies the request awaiting a reply.
@@ -45,10 +45,10 @@ export function commandChannel(
 	// Keep the request beside its completion callback so a reply can be matched to the
 	// in-flight command rather than accidentally acknowledging the next queued write.
 	let pending: { request: Uint8Array; settle: (result: Result<void>) => void } | null = null;
-	/** Start one write when it reaches the head; with a matcher only a reply can confirm success. */
+	/** Start one write when it reaches the head; only a reply can confirm success. */
 	const run = (bytes: Uint8Array) =>
 		new Promise<Result<void>>((resolve) => {
-			/** No deadline to cancel on write-only channels such as FE-C. */
+			/** Ends the wait for a reply; set once the deadline runs. */
 			let cancel = () => {};
 			/** Release the reply slot and timer on completion, transport error, timeout or closure. */
 			const settle = (result: Result<void>) => {
@@ -56,19 +56,15 @@ export function commandChannel(
 				pending = null;
 				resolve(result);
 			};
-			if (matcher) {
-				// An indication can arrive before the browser resolves the write promise.
-				pending = { request: bytes, settle };
-				cancel = clock.after(REPLY_TIMEOUT_MS, () => {
-					stalled = true;
-					onStall();
-					settle(err(NO_REPLY));
-				});
-			}
-			write(characteristic, bytes).then(
-				() => (matcher ? undefined : settle(ok(undefined))),
-				(reason: unknown) =>
-					settle(err(reason instanceof Error ? reason.message : 'The command was not sent.'))
+			// An indication can arrive before the browser resolves the write promise.
+			pending = { request: bytes, settle };
+			cancel = clock.after(REPLY_TIMEOUT_MS, () => {
+				stalled = true;
+				onStall();
+				settle(err(NO_REPLY));
+			});
+			write(characteristic, bytes).catch((reason: unknown) =>
+				settle(err(reason instanceof Error ? reason.message : 'The command was not sent.'))
 			);
 		});
 	return {
@@ -80,7 +76,7 @@ export function commandChannel(
 		},
 		/** Ignore unrelated indications without cancelling the current command's deadline. */
 		receive(reply) {
-			if (!pending || !matcher) return;
+			if (!pending) return;
 			const result = matcher(pending.request, reply);
 			if (result) pending.settle(result);
 		},

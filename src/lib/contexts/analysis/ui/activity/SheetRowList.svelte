@@ -41,7 +41,7 @@
 </script>
 
 {#snippet cells(row: SheetRow)}
-	{@const [value, unit] = show(channel, row.value, pace)}
+	{const [value, unit] = $derived(show(channel, row.value, pace))}
 	<span class="name">
 		<b>{row.name}</b>{#if row.sub}<small>{row.sub}</small>{/if}
 	</span>
@@ -54,8 +54,7 @@
 	</span>
 	{#if list.versus}
 		<span
-			class:good={!same(row) && row.delta?.better}
-			class:bad={!same(row) && !row.delta?.better}
+			class={{ good: !same(row) && row.delta?.better, bad: !same(row) && !row.delta?.better }}
 			title={row.delta?.at ? formatDate(row.delta.at) : undefined}
 		>
 			{row.delta?.text ?? '--'}
@@ -64,7 +63,7 @@
 {/snippet}
 
 <h2>{list.title}</h2>
-<div class="rows" class:versus={list.versus} role="group" aria-label={list.title}>
+<div class={['rows', { versus: list.versus }]} role="group" aria-label={list.title}>
 	<div class="row head" aria-hidden="true">
 		<span></span>
 		<span></span>

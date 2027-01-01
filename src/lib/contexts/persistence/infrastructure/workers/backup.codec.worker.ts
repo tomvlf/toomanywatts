@@ -144,6 +144,10 @@ function openChecksum(before: string): BackupDocument | null {
 	const { exportedAt, device } = header as { exportedAt: string; device: string };
 	return new BackupDocument({ exportedAt, device });
 }
+/** The change after which climbs are found and grouped as they are now. */
+const CLIMBS_REGROUPED = 'analysis-016.ts';
+/** The day it came out; a recovery copy lists no changes, so only its date can tell. */
+const CLIMBS_REGROUPED_ON = Date.UTC(2026, 11, 26);
 /** What the athlete reads about a file of another version. */
 const UNSUPPORTED = 'Unsupported backup version. Only version 3 is supported.';
 
@@ -265,7 +269,11 @@ async function verifyDocument(file: Blob, nested: boolean) {
 	const counts: Partial<Record<AggregateStore, number>> = {};
 	for (const name of aggregateStores) counts[name] = ids.get(name)?.size ?? 0;
 	counts['analysis.samples'] = stored.size + moved.size;
-	return { counts, snapshots, moved };
+	const log = ids.get(migrationsStore);
+	const oldClimbs = log
+		? !log.has(CLIMBS_REGROUPED)
+		: Date.parse(envelope.data.exportedAt) < CLIMBS_REGROUPED_ON;
+	return { counts, snapshots, moved, oldClimbs };
 }
 
 /** Read a verified file again and hand over its rows, in the current layout. */
@@ -311,11 +319,12 @@ async function* restoreRows(
 
 /** Verify a file as a whole, then keep it open for its rows. */
 async function openDocument(file: Blob, nested: boolean): Promise<RestoreSource> {
-	const { counts, snapshots, moved } = await verifyDocument(file, nested);
+	const { counts, snapshots, moved, oldClimbs } = await verifyDocument(file, nested);
 	const rows = restoreRows(file, moved);
 	return {
 		counts,
 		snapshots,
+		oldClimbs,
 		next: async () => (await rows.next()).value ?? null,
 		close: () => void rows.return(null).catch(() => {})
 	};
@@ -360,8 +369,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 						data.operation === 'decode'
 							? await decodeBackup(data.input)
 							: await decodeSnapshot(data.input);
-					const { counts, snapshots } = source;
-					self.postMessage(ok({ counts, snapshots }));
+					const { counts, snapshots, oldClimbs } = source;
+					self.postMessage(ok({ counts, snapshots, oldClimbs }));
 					break;
 				}
 				case 'next': {

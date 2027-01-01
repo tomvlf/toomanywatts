@@ -121,9 +121,9 @@
 		<ul class="pull" style:margin-top="{56 * u}px" bind:this={list}>
 			{#each rows as row (row.name)}
 				<li>
-					<span class="then" class:won={row.won === 'then'}>{row.then}</span>
+					<span class={['then', { won: row.won === 'then' }]}>{row.then}</span>
 					<b style:--x="{near(-row.by)}%">{row.name}</b>
-					<span class="now" class:won={row.won === 'now'}>{row.now}</span>
+					<span class={['now', { won: row.won === 'now' }]}>{row.now}</span>
 				</li>
 			{/each}
 		</ul>
@@ -140,13 +140,13 @@
 		<tbody>
 			{#each rows as row (row.name)}
 				<tr>
-					<td class:won={row.won === 'then'}>
+					<td class={{ won: row.won === 'then' }}>
 						{row.then}{#if row.won === 'then'}<span class="visually-hidden">
 								{m.better_suffix}
 							</span>{/if}
 					</td>
 					<th scope="row">{row.name}</th>
-					<td class:won={row.won === 'now'}>
+					<td class={{ won: row.won === 'now' }}>
 						{row.now}{#if row.won === 'now'}<span class="visually-hidden">
 								{m.better_suffix}
 							</span>{/if}

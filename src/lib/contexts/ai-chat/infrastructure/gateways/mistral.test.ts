@@ -242,7 +242,14 @@ it('keeps the partial answer when the stream breaks mid-reply', async () => {
 
 it('lists the models a key may use, and proves the key works', async () => {
 	const deps = scripted(
-		new Response(JSON.stringify({ data: [{ id: 'mistral-large-latest' }, { id: 'other' }] }), {
+		new Response(JSON.stringify({
+				data: [
+					{ id: 'mistral-large-latest', capabilities: { completion_chat: true } },
+					{ id: 'mistral-large-latest' },
+					{ id: 'mistral-embed', capabilities: { completion_chat: false } },
+					{ id: 'other' }
+				]
+			}), {
 			status: 200
 		})
 	);

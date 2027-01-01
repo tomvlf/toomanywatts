@@ -1,1 +1,0 @@
-import{n as e}from"./B2pHncOl.js";var t=t=>({newestDay:()=>t.newestDay(),async record(n){let r=await t.record(n.map(e=>({id:e.day,source:`intervals.icu`,restingHr:e.restingHr,hrv:e.hrv,sleepSeconds:e.sleepSeconds,sleepScore:e.sleepScore})));return r.ok?e(r.value):r}});export{t as analysisMorningReadings};

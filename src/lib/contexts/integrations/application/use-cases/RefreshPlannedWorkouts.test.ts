@@ -2,16 +2,21 @@
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, ok } from '$lib/shared-kernel/types';
+import { type ConnectionStore, type PlannedStore } from '../../domain/ports';
 import {
 	memoryConnectionStore,
 	memoryPlannedStore,
-	scriptedIntervalsGateway,
-	type ConnectionStore,
-	type PlannedStore
-} from '../../domain/ports';
+	scriptedIntervalsGateway
+} from '../../domain/memory';
 import { RefreshPlannedWorkouts } from './RefreshPlannedWorkouts';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 const now = new Date(2026, 11, 17, 12).getTime();
 const workout = {
 	id: 'e1',
@@ -94,7 +99,10 @@ it('reuses a fresh copy in the background and fetches when forced, stale or anot
 		workouts: [workout]
 	};
 	// Background run with a fresh copy: no request, the copy is returned as it is.
-	const background = setup({ planned: memoryPlannedStore(fresh), answer: { planned: ok([workout2]) } });
+	const background = setup({
+		planned: memoryPlannedStore(fresh),
+		answer: { planned: ok([workout2]) }
+	});
 	expect(await background.refresh()).toEqual(ok(fresh));
 	expect(background.calls.planned).toEqual([]);
 	// The athlete's own Refresh forces a fetch.

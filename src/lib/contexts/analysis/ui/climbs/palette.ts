@@ -3,6 +3,7 @@
  * @file Colors and number formats for climbs.
  */
 
+import { formatNumber } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
 import type { StoredClimb } from '../../application/dto';
 import { messages } from '../messages';
@@ -35,25 +36,26 @@ export function gradeClassLabel(index: number): string {
 export const gradeColor = (grade: number) =>
 	GRADE_CLASSES.find((band) => Math.abs(grade) < band.max)!.color;
 
-/** Badge colours per Strava-style category; unclassified climbs stay neutral. */
+/** Badge colours per Strava-style category, each dark enough for white text; unclassified
+ * climbs stay neutral. */
 export const categoryColor = (category: StoredClimb['category']) =>
 	({
 		HC: '#b5002a',
-		'Cat 1': '#ff2a2a',
-		'Cat 2': '#ff8a12',
-		'Cat 3': '#2fbf3a',
-		'Cat 4': '#2f7fd1',
+		'Cat 1': '#d81e1e',
+		'Cat 2': '#b45309',
+		'Cat 3': '#1a7f28',
+		'Cat 4': '#2470bd',
 		null: '#6b7280'
 	})[category ?? 'null'];
 
 /** One decimal of kilometres: 5270 m reads as "5.3 km". */
-export const km = (metres: number) => `${(metres / 1000).toFixed(1)} km`;
+export const km = (metres: number) => `${formatNumber(metres / 1000, 1, true)} km`;
 
 /** Whole metres with unit; gains and lengths are shown rounded, never invented. */
 export const metres = (value: number) => `${Math.round(value)} m`;
 
 /** One decimal of percent for grades and FIETS-style indices. */
-export const percent = (value: number) => `${value.toFixed(1)}%`;
+export const percent = (value: number) => `${formatNumber(value, 1, true)}%`;
 
 /** Elapsed time as the app's clock: "1:30", "--" when unknown. */
 export const clock = (ms: number | null) => formatClock(ms === null ? null : ms / 1000);

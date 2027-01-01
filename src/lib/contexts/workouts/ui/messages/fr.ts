@@ -87,5 +87,6 @@ export const fr: Messages = {
 	today: 'aujourd’hui',
 	yesterday: 'hier',
 
-	before_first_step: 'Avant la première étape'
+	before_first_step: 'Avant la première étape',
+	try_a_search: 'Essayez une durée, comme 45 min, ou un effort en anglais, comme easy.'
 };

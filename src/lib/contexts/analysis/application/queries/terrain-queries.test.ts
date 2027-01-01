@@ -2,15 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { getClimb, getClimbAttempts, getClimbs, getRideClimbs, readClimbs } from './climbs';
 import { exportClimbsCsv } from './export-climbs-csv';
+import { type AthleteNamedClimb, type StoredNamedClimbAttempt } from '../../domain/ports';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
-	memoryNamedClimbAttemptRepository,
-	type AthleteNamedClimb,
-	type StoredNamedClimbAttempt
-} from '../../domain/ports';
+	memoryNamedClimbAttemptRepository
+} from '../../domain/memory';
 import type { StoredClimb } from '../../domain/terrain/rows';
-import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
+import { type Track } from '$lib/contexts/outdoor/domain/ports';
+import { memoryTrackRepository } from '$lib/contexts/outdoor/domain/memory';
 import { err, ok } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository, memoryRecordingSamples } from '../../domain/memory';
 
@@ -635,4 +635,21 @@ it('reads one climb and one ride without every stored climb, faint ones included
 		samples: memoryRecordingSamples(new MemoryRecordingRepository([]))
 	})('faint');
 	expect(attempts.ok && attempts.value).toHaveLength(2);
+});
+
+it('numbers the climbs of a ride from its start, and reports a failed read', async () => {
+	const later = { ...climb('late', 'track-1'), startIdx: 900 };
+	const repo = memoryClimbRepository([later, climb('early', 'track-1'), climb('b', 'track-2')]);
+	const exported = await exportClimbsCsv(repo)();
+	const names = exported.ok ? exported.value.split('\r\n').slice(1) : [];
+	expect(names.map((row) => row.split(',').slice(0, 2)).sort()).toEqual([
+		['b', 'Climb 1'],
+		['early', 'Climb 1'],
+		['late', 'Climb 2']
+	]);
+	const attempts = { list: () => Promise.reject(new Error('closed')) };
+	expect(await exportClimbsCsv(repo, attempts as never)()).toEqual({
+		ok: false,
+		error: 'Cannot export climbs: closed'
+	});
 });

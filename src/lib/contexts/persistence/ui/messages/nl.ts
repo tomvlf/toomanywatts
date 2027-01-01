@@ -43,6 +43,21 @@ export const nl: Messages = {
 		'coachplannen, instellingen en welzijnsgeschiedenis worden opnieuw aangemaakt. Back-ups ' +
 		'bewaren een kopie — ze zijn geen manier om gegevens tussen de twee te verplaatsen.',
 
+	phone_heading: 'Back-up van Android',
+	phone_disclosure:
+		'Je trainingen, GPS-tracks en chats gaan dan versleuteld naar het Google-account op deze ' +
+		'telefoon, en mee naar een nieuwe telefoon. Je sleutels niet. Google heeft een ' +
+		'schermvergrendeling nodig en bewaart hoogstens 25 MB.',
+	phone_toggle: 'Mijn gegevens in de back-up van Android opnemen',
+	phone_copy: (date, size) => `Kopie van ${date}, ${size}.`,
+	phone_too_large:
+		'Te groot voor Google. Ze gaat alleen mee als je rechtstreeks naar een nieuwe telefoon kopieert.',
+	phone_busy: 'Bezig...',
+	phone_found: 'Er kwam een kopie mee van je andere telefoon.',
+	phone_restore: 'Deze kopie herstellen',
+	phone_delete: 'Deze kopie verwijderen',
+	phone_delete_sure: 'Tik nog eens om ze definitief te verwijderen',
+
 	snapshots_heading: 'Snapshots',
 	create: 'Aanmaken',
 	creating_snapshot: 'Snapshot aanmaken...',

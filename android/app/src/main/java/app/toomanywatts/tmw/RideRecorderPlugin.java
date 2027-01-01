@@ -2,16 +2,15 @@ package app.toomanywatts.tmw;
 
 import android.Manifest;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
 
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
@@ -20,22 +19,34 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONObject;
 
 /**
  * Bridge between the web app's RideRecorder contract (recorder-plugin.ts) and the
  * foreground service. All service calls happen on the main thread: the location listener
- * needs a looper. Live fixes reach JS through notifyListeners("fix", ...), which is how
- * Capacitor delivers plugin.addListener('fix', ...) batches.
+ * needs a looper. A "fix" event only says that there are new positions; the app fetches them
+ * with drain(), in order and without a gap, also after the screen was off.
  */
-@CapacitorPlugin(name = "RideRecorder")
+@CapacitorPlugin(
+        name = "RideRecorder",
+        permissions = {
+                // Android 12 and later ignore a request for the exact position alone.
+                @Permission(alias = "location", strings = {
+                        Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}),
+                @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})
+        })
 public class RideRecorderPlugin extends Plugin {
-
-    private static final int REQUEST_LOCATION = 1;
 
     private boolean hasLocationPermission() {
         return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean hasRoughLocation() {
+        return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -48,34 +59,46 @@ public class RideRecorderPlugin extends Plugin {
         }
     }
 
+    /** Ask for the position, and from Android 13 whether the notification may show. */
+    private void askPermission(PluginCall call, String callback) {
+        requestPermissionForAliases(Build.VERSION.SDK_INT >= 33
+                ? new String[]{"location", "notifications"} : new String[]{"location"}, call, callback);
+    }
+
     @PluginMethod
     public void start(PluginCall call) {
+        if (hasLocationPermission()) startAllowed(call);
+        else askPermission(call, "startAllowed");
+    }
+
+    /** Recording needs the exact position; a hidden notification does not stop it. */
+    @PermissionCallback
+    private void startAllowed(PluginCall call) {
         if (!hasLocationPermission()) {
-            ActivityCompat.requestPermissions(getActivity(),
-                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_LOCATION);
-            call.resolve(failure("refused",
-                    "Location permission requested. Start the ride again after answering."));
+            call.resolve(failure("refused", "Recording needs permission for your exact location."));
             return;
         }
         boolean highAccuracy = call.getBoolean("highAccuracy", false);
-        if (RideRecorderService.instance == null) {
-            getContext().startService(new Intent(getContext(), RideRecorderService.class));
-        }
-        onMain(() -> {
+        onMain(() -> RideRecorderService.start(getContext(), highAccuracy, problem -> {
             RideRecorderService service = RideRecorderService.instance;
-            if (service == null) {
-                call.reject("Ride recorder service unavailable");
+            if (problem != null || service == null) {
+                call.resolve(failure("unavailable",
+                        problem != null ? String.valueOf(problem.getMessage()) : "The recorder did not start."));
                 return;
             }
-            try {
-                if (!service.isRecording()) service.startRecording(highAccuracy);
-            } catch (SecurityException | IllegalArgumentException error) {
-                call.resolve(failure("unavailable", String.valueOf(error.getMessage())));
-                return;
-            }
-            service.listener = fix -> notifyListeners("fix", batchOf(fix));
+            service.listener = new RideRecorderService.FixListener() {
+                @Override
+                public void onFix() {
+                    notifyListeners("fix", new JSObject());
+                }
+
+                @Override
+                public void onLocationOff() {
+                    notifyListeners("locationOff", new JSObject());
+                }
+            };
             call.resolve(success());
-        });
+        }));
     }
 
     @PluginMethod
@@ -89,7 +112,8 @@ public class RideRecorderPlugin extends Plugin {
 
     @PluginMethod
     public void drain(PluginCall call) {
-        long afterTimestamp = call.getLong("afterTimestamp", 0L);
+        // getLong misses numbers that arrive as a small integer.
+        long afterTimestamp = call.getData().optLong("afterTimestamp", 0L);
         onMain(() -> {
             RideRecorderService service = RideRecorderService.instance;
             JSArray fixes = new JSArray();
@@ -116,16 +140,28 @@ public class RideRecorderPlugin extends Plugin {
         });
     }
 
+    /** Ask, and answer only once the rider has answered. */
     @PluginMethod
     public void requestPermissions(PluginCall call) {
-        ActivityCompat.requestPermissions(getActivity(),
-                new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_LOCATION);
+        if (hasLocationPermission()) answerPermission(call);
+        else askPermission(call, "answerPermission");
+    }
+
+    @PermissionCallback
+    private void answerPermission(PluginCall call) {
         call.resolve(new JSObject().put("granted", hasLocationPermission()));
     }
 
     @PluginMethod
     public void locate(PluginCall call) {
-        if (!hasLocationPermission()) {
+        if (hasRoughLocation()) locateAllowed(call);
+        else requestPermissionForAlias("location", call, "locateAllowed");
+    }
+
+    /** A rough position is enough to show where you are. */
+    @PermissionCallback
+    private void locateAllowed(PluginCall call) {
+        if (!hasRoughLocation()) {
             call.resolve(failure("refused", "Location permission required"));
             return;
         }
@@ -211,13 +247,5 @@ public class RideRecorderPlugin extends Plugin {
         obj.put("elevation", fix.elevation != null ? fix.elevation : JSONObject.NULL);
         obj.put("speedMps", fix.speedMps != null ? fix.speedMps : JSONObject.NULL);
         return obj;
-    }
-
-    private JSObject batchOf(RideRecorderService.RecordedFix fix) {
-        JSArray fixes = new JSArray();
-        fixes.put(fixToJS(fix));
-        JSObject batch = new JSObject();
-        batch.put("fixes", fixes);
-        return batch;
     }
 }

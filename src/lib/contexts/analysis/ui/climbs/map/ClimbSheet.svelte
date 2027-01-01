@@ -126,9 +126,9 @@
 </script>
 
 {#snippet row(time: ClimbTime)}
-	{@const { dateMs, ms, late } = time}
+	{const { dateMs, ms, late } = $derived(time)}
 	<span>{formatDate(dateMs)}</span>
-	<i class:gold={isBest(time)}>
+	<i class={{ gold: isBest(time) }}>
 		{#if !late && ms !== null}<s style:width="{(ms / slowest) * 100}%"></s>{/if}
 	</i>
 	<b>{clock(ms)}</b>
@@ -226,7 +226,7 @@
 		{#if times && !times.ok}<p role="alert">{times.error}</p>{/if}
 		<ol class="times">
 			{#each list as time (time.id)}
-				{@const { activityId } = time}
+				{const { activityId } = $derived(time)}
 				<li>
 					{#if activityId}
 						<a class="time" href={resolve('/activity/[id]', { id: activityId })}>

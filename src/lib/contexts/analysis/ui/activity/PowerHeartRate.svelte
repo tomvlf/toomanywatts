@@ -130,7 +130,7 @@
 	<h2 id="power-hr-heading">{m.heart_rate_against_power}</h2>
 	{#if points.length}
 		<p>{driftTakeaway(bins)}</p>
-		<p class="legend" aria-label={m.chart_marks}>
+		<p class="legend" role="group" aria-label={m.chart_marks}>
 			<span><span class="mark early"></span> {m.first_half}</span>
 			<span><span class="mark late"></span> {m.second_half}</span>
 		</p>

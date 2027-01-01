@@ -55,7 +55,7 @@ export const readCoachingPlanningHistory =
 	): ReadCoachingPlanningHistory =>
 	async () => {
 		try {
-			const records = (await repository.summaries()).filter(dated);
+			const records = (await repository.summaries()).filter(dated(clock.now()));
 			const entries: readonly ThresholdEntry[] = thresholdHistory
 				? await thresholdHistory.list()
 				: [];

@@ -74,7 +74,7 @@ async function day(input: {
 		revision: 2,
 		phase: 'base',
 		periodization: 'linear',
-		availability: [],
+		availability: [{ weekday: 6, minutes: 90, sport: 'ride' }],
 		polarizationTargets: null,
 		confidence: 'medium',
 		workoutIds: [],

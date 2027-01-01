@@ -122,7 +122,7 @@
 		<fieldset>
 			<legend>{m.chart_lines}</legend>
 			{#each full.channels as channel (channel)}
-				{@const only = !hidden.has(channel) && shown.channels.length === 1}
+				{const only = $derived(!hidden.has(channel) && shown.channels.length === 1)}
 				<label>
 					<input
 						type="checkbox"

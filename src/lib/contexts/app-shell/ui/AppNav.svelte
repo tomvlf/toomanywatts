@@ -58,8 +58,8 @@
 <nav class="tabs" aria-label={m.nav_main}>
 	<ul>
 		{#each NAV_GROUPS as group (group.pages[0])}
-			{@const id = group.pages[0]}
-			{@const here = holds(group, pathname)}
+			{const id = $derived(group.pages[0])}
+			{const here = $derived(holds(group, pathname))}
 			<li>
 				{#if id === 'train'}
 					<button

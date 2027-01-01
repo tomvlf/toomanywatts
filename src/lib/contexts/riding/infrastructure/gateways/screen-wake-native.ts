@@ -11,7 +11,7 @@ import type { ScreenWakeGateway } from '../../domain/ports';
 /** The part of the ride recorder plugin the wake lock needs (structural, no import). */
 export interface ScreenOnPlugin {
 	/** Keep (or release) the screen on. */
-	setScreenOn(on: boolean): Promise<{ ok: true } | { ok: false; error: { message: string } }>;
+	setScreenOn(options: { on: boolean }): Promise<{ ok: true } | { ok: false; error: { message: string } }>;
 }
 
 /** The part of the page this file watches. */
@@ -35,7 +35,7 @@ export function nativeScreenWake(
 		async hold(report) {
 			const doc = page();
 			try {
-				const held = await plugin.setScreenOn(true);
+				const held = await plugin.setScreenOn({ on: true });
 				if (!held.ok) return err(`Cannot keep the screen on: ${held.error.message}`);
 			} catch (cause) {
 				return err(`Cannot keep the screen on: ${String(cause)}`);
@@ -45,7 +45,7 @@ export function nativeScreenWake(
 			const reacquire = async () => {
 				if (released || doc?.visibilityState !== 'visible') return;
 				try {
-					const next = await plugin.setScreenOn(true);
+					const next = await plugin.setScreenOn({ on: true });
 					if (!next.ok) report(`Cannot keep the screen on: ${next.error.message}`);
 				} catch (cause) {
 					report(`Cannot keep the screen on: ${String(cause)}`);
@@ -58,7 +58,7 @@ export function nativeScreenWake(
 					if (released) return;
 					released = true;
 					doc?.removeEventListener('visibilitychange', reacquire);
-					void plugin.setScreenOn(false).catch(() => {});
+					void plugin.setScreenOn({ on: false }).catch(() => {});
 				}
 			});
 		}

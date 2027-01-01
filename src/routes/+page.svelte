@@ -190,9 +190,7 @@
 		const calendar = await app.planCalendar(shiftDay(now, -1), shiftDay(now, 1));
 		if (!calendar.ok) return calendar;
 		const current = calendar.value.weeks.find((item) => item.days.some((day) => day.today));
-		return current
-			? { ok: true, value: current }
-			: { ok: false, error: m.week_not_in_calendar };
+		return current ? { ok: true, value: current } : { ok: false, error: m.week_not_in_calendar };
 	}
 
 	/** Reads the form of each day. */
@@ -406,19 +404,15 @@
 			case 'swap': {
 				// Re-read the current plan: adaptOnOpen may have regenerated session
 				// IDs since the page loaded, so the rendered ID can be stale.
-				void (async () => {
-					const app = await application();
-					const overview = await app.coachOverview();
-					if (!overview.ok || !overview.value) return;
-					const current = overview.value.plan.weeks
+				return void open(async () => {
+					const overview = await (await application()).coachOverview();
+					if (!overview.ok) throw new Error(overview.error);
+					const current = overview.value?.plan.weeks
 						.flatMap((w) => w.sessions)
 						.find((s) => s.date === other?.date && s.status === 'planned');
 					if (!current) return;
-					const planId = plan?.day?.road.planId;
-					if (!planId) return;
 					await change({ kind: 'move', sessionId: current.id, to: now }, m.swapped);
-				})();
-				return;
+				});
 			}
 			case 'activity':
 				return void open(() => goto(resolve('/activity/[id]', { id: button.id })));
@@ -469,7 +463,7 @@
 
 	{#snippet panel()}
 		{#if !first}
-			<div class="week-scroll" data-overflow="auto" use:overflowWhenNeeded>
+			<div class="week-scroll" data-overflow="auto" {@attach overflowWhenNeeded}>
 				<div class="head">
 					<h2><a href={resolve('/calendar')}>{m.this_week}</a></h2>
 					{#if calendarWeek}<span>{weekTime(calendarWeek)}</span>{/if}
@@ -506,8 +500,7 @@
 				{#each buttons as button, i (button.kind)}
 					<button
 						type="button"
-						class="go"
-						class:quiet={i || button.kind === 'today'}
+						class={['go', { quiet: i || button.kind === 'today' }]}
 						disabled={saving}
 						onclick={() => press(button)}
 					>

@@ -10,7 +10,7 @@ import {
 	trainerGrade,
 	type CourseProfile
 } from './course-ride';
-import { memoryCourseProfiles } from './ports';
+import { memoryCourseProfiles } from './memory';
 
 /** 1 km: flat for 500 m, then 8 %. */
 const course: CourseProfile = {

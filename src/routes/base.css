@@ -31,7 +31,6 @@
 	--color-sidebar: #071827;
 	--color-sidebar-line: #203447;
 	--color-sidebar-link: #afbecb;
-	--color-sidebar-muted: #8fa3b5;
 	--color-sidebar-strong: #eef4fa;
 	--color-sidebar-active-bg: #14283a;
 	--color-sidebar-active-text: #ffffff;
@@ -78,17 +77,13 @@
 	--color-effort-other: #7d8894;
 	--color-effort-on: #14181c;
 	--color-effort-on-long: #ffffff;
-	/* Calendar heat ramp: each fill >= 3:1 on the surface, its ink >= 4.5:1 on the fill. */
+	/* Calendar heat ramp: each fill >= 3:1 on the surface. */
 	--color-heat-0: #ffffff;
 	--color-heat-1: #6890d6;
 	--color-heat-2: #3f72cc;
 	--color-heat-3: #2356b5;
 	--color-heat-4: #0d2c6e;
-	--color-heat-ink-low: #102952;
-	--color-heat-ink-mid: #0a1a33;
-	--color-heat-ink-high: #ffffff;
 	--color-surface-raised: #f8fafc;
-	--color-shadow-soft: rgb(16 41 82 / 0.055);
 	--color-action-soft: #dbe6fb;
 	--color-action-strong: #0f3b8f;
 	--color-warn: #b35c00;
@@ -107,11 +102,6 @@
 	--color-grade-4: #c05400;
 	--color-grade-5: #d11f1f;
 	--color-grade-6: #8a0024;
-	/* Workout profile chart lines, AA over the zone bands. */
-	--color-target-line: #12395e;
-	--color-actual-line: #8a4d00;
-	--color-highlight: #328aff;
-	--color-highlight-soft: rgb(50 138 255 / 0.35);
 	/*
 	 * Map and sheet (/activity/[id], DESIGN.md "Map and sheet"): the map's land and the chart
 	 * lines, the same in every light scheme, with one dark set in schemes.css.
@@ -149,14 +139,12 @@
 	--home-shadow: #0d1b2a;
 	/*
 	 * Goal posters of the plan setup, the Library and Home: flat landscapes with fixed colors in
-	 * every scheme. Per poster, ink is the text on its sky; its accent is ground-3 with paper on
-	 * light surfaces and glow with the shared ink on dark ones.
+	 * every scheme. Per poster, ink is the text on its sky and paper the text on ground-3.
 	 */
 	--poster-paper: #ffffff;
 	--poster-ink: #17212b;
 	--poster-fondo-sky: #ffd08a;
 	--poster-fondo-ink: #3a1f0b;
-	--poster-fondo-glow: #ffd08a;
 	--poster-fondo-sun: #fff1d0;
 	--poster-fondo-hill-1: #f0955c;
 	--poster-fondo-hill-2: #dd7a50;
@@ -167,7 +155,6 @@
 	--poster-fondo-flag: #d8321f;
 	--poster-century-sky: #8fd0ee;
 	--poster-century-ink: #0c2a3a;
-	--poster-century-glow: #8fd0ee;
 	--poster-century-sun: #fff8d6;
 	--poster-century-cloud: #e6f6fd;
 	--poster-century-field-1: #8bb84f;
@@ -176,72 +163,37 @@
 	--poster-century-ground-2: #dba92c;
 	--poster-century-ground-3: #2f6b4a;
 	--poster-century-road: #39414b;
-	--poster-century-flag: #e8483f;
 	--poster-holiday-sky: #ffb3a1;
 	--poster-holiday-ink: #4a1420;
-	--poster-holiday-glow: #ffb3a1;
-	--poster-holiday-sun: #ffe27a;
-	--poster-holiday-island: #176b80;
-	--poster-holiday-sea: #1f8fa8;
 	--poster-holiday-ground-1: #f7dcae;
 	--poster-holiday-ground-2: #e39a7c;
 	--poster-holiday-ground-3: #7a2c3e;
-	--poster-holiday-parasol: #e8483f;
 	--poster-mountain-sky: #2b5fb0;
 	--poster-mountain-ink: #ffffff;
-	--poster-mountain-glow: #7fa3d8;
-	--poster-mountain-far-1: #7fa3d8;
-	--poster-mountain-far-2: #6f97cf;
-	--poster-mountain-mid: #4470b0;
 	--poster-mountain-ground-1: #234a86;
 	--poster-mountain-ground-2: #1b3a6d;
 	--poster-mountain-ground-3: #142e58;
-	--poster-mountain-road: #ffd34d;
-	--poster-mountain-flag: #ff6b4a;
 	--poster-half-sky: #bfe5d6;
 	--poster-half-ink: #0d3a33;
-	--poster-half-glow: #bfe5d6;
-	--poster-half-city-1: #5fb09a;
-	--poster-half-city-2: #7cc3ae;
-	--poster-half-stone: #f4f1e4;
-	--poster-half-water: #3d9481;
-	--poster-half-glint: #2b8478;
 	--poster-half-ground-1: #1b7466;
 	--poster-half-ground-2: #0f5a52;
 	--poster-half-ground-3: #0b443e;
-	--poster-half-road: #ff8f66;
-	--poster-half-flag: #f0633f;
 	--poster-marathon-sky: #e9e4fb;
 	--poster-marathon-ink: #24164f;
-	--poster-marathon-glow: #b8acef;
-	--poster-marathon-sun: #fbb13c;
-	--poster-marathon-city-1: #9a8ae0;
-	--poster-marathon-city-2: #b8acef;
-	--poster-marathon-city-3: #6a56c8;
-	--poster-marathon-window: #fbd48c;
 	--poster-marathon-ground-1: #46319d;
 	--poster-marathon-ground-2: #2c1c63;
 	--poster-marathon-ground-3: #1e1249;
-	--poster-marathon-road: #efeafd;
-	--poster-marathon-flag: #f0533f;
 	--poster-trail-sky: #d7e6a5;
 	--poster-trail-ink: #1d3312;
-	--poster-trail-glow: #d7e6a5;
 	--poster-trail-far-1: #b7d28c;
-	--poster-trail-far-2: #a8c77c;
 	--poster-trail-wood-1: #7fab66;
 	--poster-trail-wood-2: #5c8f55;
-	--poster-trail-tree: #1f4a30;
 	--poster-trail-ground-1: #3c6e43;
 	--poster-trail-ground-2: #2a5636;
 	--poster-trail-ground-3: #1b3d2a;
 	--poster-trail-road: #f3e3b2;
-	--poster-trail-flag: #e8553a;
 	--poster-fitness-sky: #ff6f4e;
 	--poster-fitness-ink: #2d0b05;
-	--poster-fitness-glow: #ff9c84;
-	--poster-fitness-sun: #ffe27a;
-	--poster-fitness-lane: #ff9c84;
 	--poster-fitness-track-1: #f4603f;
 	--poster-fitness-track-2: #e5512f;
 	--poster-fitness-track-3: #d8482a;
@@ -251,17 +203,12 @@
 	/* A route of the rider's own: the Routes page and the goal made from one. */
 	--poster-route-sky: #f7c948;
 	--poster-route-ink: #17212b;
-	--poster-route-glow: #f7c948;
-	--poster-route-far: #e6ac2c;
-	--poster-route-rest: #a88f35;
 	--poster-route-ground-1: #3f6f4a;
 	--poster-route-ground-2: #275a47;
 	--poster-route-ground-3: #17463f;
-	--poster-route-road: #ffffff;
 	--poster-route-flag: #d8321f;
 	/* Library page "All out" wall palette (D14): a wall between snowy peaks. */
 	--poster-wall-sky: #ff8a6b;
-	--poster-wall-glow: #ff8a6b;
 	--poster-wall-ink: #2d0b05;
 	--poster-wall-ground-1: #8f2412;
 	--poster-wall-ground-2: #5b140a;
@@ -273,226 +220,44 @@
 	/*
 	 * The Time machine "Sunny side" (docs/prototypes/time-machine/1-sunny-side.html): sunlit
 	 * dunes for today on the left, their shade for the other day on the right, one road between.
-	 * Then its nine places, one poster each. Fixed in every scheme, like the posters.
+	 * Then the sky and the text color of its nine places. Fixed in every scheme, like the posters.
 	 */
 	--time-sky: #ffd08a;
-	--time-sun: #fff1d0;
-	--time-far: #f7b472;
 	--time-near: #f0955c;
-	--time-dune: #f4a56c;
-	--time-shade: #4c2238;
-	--time-fold: #5d2c43;
 	--time-road: #ffe9c9;
-	--time-edge: #c65f45;
 	--time-ink: #3a1f0b;
 	--poster-ventoux-sky-1: #ffc27d;
-	--poster-ventoux-sky-2: #ffe5b8;
 	--poster-ventoux-ink: #3d1c34;
-	--poster-ventoux-road: #fff8ea;
-	--poster-ventoux-edge: #7b4263;
-	--poster-ventoux-front: #3b2057;
-	--poster-ventoux-flag: #e4342b;
-	--poster-ventoux-sun: #fff3d6;
-	--poster-ventoux-hill-1: #f3a784;
-	--poster-ventoux-hill-2: #dc8580;
-	--poster-ventoux-face: #b56a86;
-	--poster-ventoux-shade: rgb(93 44 88 / 0.38);
-	--poster-ventoux-stone: #f6e6d8;
-	--poster-ventoux-ground: #9a5378;
-	--poster-ventoux-tree: #6b3563;
-	--poster-ventoux-wall: #d9b9b4;
-	--poster-ventoux-near: #5b2f7c;
-	--poster-ventoux-lavender-1: #7341a0;
-	--poster-ventoux-lavender-2: #8a55b1;
 	--poster-alpe-sky-1: #2b62b8;
-	--poster-alpe-sky-2: #6aa3e0;
 	--poster-alpe-ink: #ffffff;
-	--poster-alpe-road: #ffe08a;
-	--poster-alpe-edge: #1f5a4a;
-	--poster-alpe-front: #0f3331;
-	--poster-alpe-flag: #ff7a2f;
-	--poster-alpe-far-1: #7b9fd3;
-	--poster-alpe-far-2: #8fb1de;
-	--poster-alpe-mid: #4a76b5;
-	--poster-alpe-face: #4fa07a;
-	--poster-alpe-shade: rgb(18 63 61 / 0.38);
-	--poster-alpe-ground-1: #3f8d6c;
-	--poster-alpe-ground-2: #2f775d;
-	--poster-alpe-wood: #8a5138;
-	--poster-alpe-near: #184a43;
 	--poster-galibier-sky-1: #57408f;
-	--poster-galibier-sky-2: #ff9f8c;
 	--poster-galibier-ink: #ffffff;
-	--poster-galibier-road: #ffe9c9;
-	--poster-galibier-edge: #2c2a5e;
-	--poster-galibier-front: #1d1b41;
-	--poster-galibier-flag: #ffcf4a;
-	--poster-galibier-far-1: #a5659b;
-	--poster-galibier-far-2: #b8709f;
-	--poster-galibier-glow: #ffd9cf;
-	--poster-galibier-mid: #7d528f;
-	--poster-galibier-face: #5c5796;
-	--poster-galibier-shade: rgb(29 27 65 / 0.38);
-	--poster-galibier-snow: #fff4f0;
-	--poster-galibier-patch: #d9cfe8;
-	--poster-galibier-ground: #4a4583;
 	--poster-huy-sky-1: #ffd98a;
-	--poster-huy-sky-2: #fff0c9;
 	--poster-huy-ink: #45190f;
-	--poster-huy-road: #fff7e6;
-	--poster-huy-edge: #8e4a2a;
-	--poster-huy-front: #4a1d1a;
-	--poster-huy-flag: #e4342b;
-	--poster-huy-hill-1: #f3b765;
-	--poster-huy-hill-2: #e39a4d;
-	--poster-huy-face: #d17d3b;
-	--poster-huy-shade: rgb(122 47 34 / 0.38);
-	--poster-huy-ground-1: #bd6733;
-	--poster-huy-ground-2: #a5522f;
-	--poster-huy-tree-1: #8e3b26;
-	--poster-huy-tree-2: #e8a13a;
-	--poster-huy-brick: #b8472f;
-	--poster-huy-plaster: #f1d9b5;
-	--poster-huy-roof: #5e2320;
-	--poster-huy-light: #ffe7a8;
-	--poster-huy-tower: #e6c79c;
-	--poster-huy-near: #6e2a22;
 	--poster-flat-sky-1: #8fd0ee;
-	--poster-flat-sky-2: #dcf3fb;
 	--poster-flat-ink: #0c2a3a;
-	--poster-flat-road: #46505a;
-	--poster-flat-edge: #ffffff;
-	--poster-flat-front: #23543d;
-	--poster-flat-flag: #e8483f;
-	--poster-flat-sun: #fff8d6;
-	--poster-flat-far: #5f9f6d;
-	--poster-flat-field-1: #f2c744;
-	--poster-flat-field-2: #85bc58;
-	--poster-flat-field-3: #ef6f6c;
-	--poster-flat-field-4: #64a24d;
-	--poster-flat-field-5: #f7a1b5;
-	--poster-flat-ditch: rgb(255 255 255 / 0.5);
-	--poster-flat-near: #2f6b4a;
-	--poster-flat-mill: #8a4b38;
-	--poster-flat-cap: #4b2f27;
-	--poster-flat-sail: #fff8ea;
 	--poster-five-sky-1: #bfe9d2;
-	--poster-five-sky-2: #eefadf;
 	--poster-five-ink: #0d3b2c;
-	--poster-five-road: #fff6df;
-	--poster-five-edge: #3f9360;
-	--poster-five-front: #174a35;
-	--poster-five-flag: #e8483f;
-	--poster-five-sun: #fffbe2;
-	--poster-five-far: #9ed8ae;
-	--poster-five-bush: #7fc596;
-	--poster-five-ground-1: #8fd081;
-	--poster-five-ground-2: #74bf73;
-	--poster-five-ground-3: #58a865;
-	--poster-five-water: #8fd3ee;
-	--poster-five-glint: #c6ecfa;
-	--poster-five-tree-1: #2f7d52;
-	--poster-five-tree-2: #f0a63c;
-	--poster-five-trunk: #6b4a35;
-	--poster-five-near: #236246;
 	--poster-ten-sky-1: #a9dcd6;
-	--poster-ten-sky-2: #ecf7ea;
 	--poster-ten-ink: #0d3a33;
-	--poster-ten-road: #fff6df;
-	--poster-ten-edge: #0f5a52;
-	--poster-ten-front: #0b3f3a;
-	--poster-ten-flag: #ffcf4a;
-	--poster-ten-city-1: #8accb9;
-	--poster-ten-city-2: #6db8a5;
-	--poster-ten-water: #3d9f94;
-	--poster-ten-glint: #7cc9bf;
-	--poster-ten-ground-1: #2b8478;
-	--poster-ten-ground-2: #1f7468;
-	--poster-ten-ground-3: #16625a;
-	--poster-ten-tree: #4fae8f;
-	--poster-ten-cable: #e8674a;
-	--poster-ten-bridge: #c94f38;
-	--poster-ten-near: #0f4f49;
 	--poster-halfway-sky-1: #ffab9c;
-	--poster-halfway-sky-2: #ffe3c4;
 	--poster-halfway-ink: #4a1420;
-	--poster-halfway-road: #fff6df;
-	--poster-halfway-edge: #b9695a;
-	--poster-halfway-front: #4a1a30;
-	--poster-halfway-flag: #e8483f;
-	--poster-halfway-sun: #ffe27a;
-	--poster-halfway-sea: #2a93aa;
-	--poster-halfway-sand: #fff0cf;
-	--poster-halfway-ground-1: #e99b78;
-	--poster-halfway-ground-2: #d57d68;
-	--poster-halfway-ground-3: #b65c5c;
-	--poster-halfway-tree-1: #7a2c3e;
-	--poster-halfway-tree-2: #2f7f7c;
-	--poster-halfway-near: #6b2742;
 	--poster-city-sky-1: #ff9f7a;
-	--poster-city-sky-2: #ffdca8;
 	--poster-city-ink: #3a1230;
-	--poster-city-road: #fff1d2;
-	--poster-city-edge: #8a3f74;
-	--poster-city-front: #2e1440;
-	--poster-city-flag: #e4342b;
-	--poster-city-far-1: #e27480;
-	--poster-city-far-2: #ee8579;
-	--poster-city-block: #a84b7c;
-	--poster-city-window: #ffd98a;
-	--poster-city-ground-1: #733369;
-	--poster-city-ground-2: #5a285a;
-	--poster-city-tree: #c4587a;
-	--poster-city-near: #401f4f;
 
 	/*
-	 * Athlete page "The bottle" (docs/prototypes/athlete/9-the-bottle.html): the hero's own
-	 * world, fixed in every scheme like the goal posters. Ink is the text on the hero and over
-	 * the scene; drink and foam are the bottle's fill; glass and marking are white. The scene
-	 * roles are per sport: a road through the forest for a ride, a track for a run.
+	 * Athlete page: the text over the picture, the same in every scheme, like the goal posters.
 	 */
-	--athlete-hero-ride: #d6ea86;
-	--athlete-hero-run: #dbe8ff;
 	--athlete-ink: #14323f;
-	--athlete-ink-soft: #285566;
-	--athlete-drink: #1477d4;
-	--athlete-drink-foam: #5db1ff;
-	--athlete-glass: #ffffff;
-	--athlete-marking: #ffffff;
-	--athlete-ride-hill: #bfdc7c;
-	--athlete-ride-far: #8fc46f;
-	--athlete-ride-ground: #a6d078;
-	--athlete-ride-near: #74b164;
-	--athlete-ride-road: #8b9ba1;
-	--athlete-ride-trunk: #8a6a45;
-	--athlete-run-sky: #9fd8b4;
-	--athlete-run-ground: #7cc79a;
-	--athlete-run-track: #b7a6f0;
 	/*
 	 * Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): the man and the
-	 * woman each have their own sky, circle, floor, ink and clothes; skin, shoes, heart and watch
-	 * are shared. Fixed in every scheme, like the posters. The picture sets data-body, and the
+	 * woman each have their own colors. Fixed in every scheme, like the posters. The picture sets data-body, and the
 	 * rules below it rename one figure's tokens to the role names the components use.
 	 */
 	--body-man-sky: #d3ebe7;
-	--body-man-far: #b7dcd7;
-	--body-man-floor: #99cbc5;
 	--body-man-ink: #0d3338;
-	--body-man-kit: #1d8388;
-	--body-man-kit-dark: #0f565f;
-	--body-man-hair: #3a2e2a;
 	--body-woman-sky: #dcd5f8;
-	--body-woman-far: #cbc1f4;
-	--body-woman-floor: #b8acef;
 	--body-woman-ink: #24164f;
-	--body-woman-kit: #6a56c8;
-	--body-woman-kit-dark: #46319d;
-	--body-woman-hair: #3b2a4a;
-	--body-skin: #fbdcc0;
-	--body-skin-shade: #f5cfb1;
-	--body-skin-line: #cf9672;
-	--body-accent: #fbb13c;
-	--body-heart: #f0533f;
 	/*
 	 * Heatmap page "Watch it grow" (docs/prototypes/heatmap/3-watch-it-grow.html): a map at night,
 	 * the same in every scheme. Land is four close tones without a meaning; heat runs from ridden
@@ -576,7 +341,6 @@
 	--color-record-track: #14202b;
 	--color-record-me: #1c5ee0;
 	--color-record-shade: rgb(10 16 24 / 0.35);
-	--color-record-veil: rgb(10 16 24 / 0.5);
 	--color-record-road-1: #5fcf94;
 	--color-record-road-2: #f3c04a;
 	--color-record-road-3: #ff9350;
@@ -585,21 +349,11 @@
 /* Your body: the picture's data-body picks one figure's palette under the shared role names. */
 [data-body='man'] {
 	--body-sky: var(--body-man-sky);
-	--body-far: var(--body-man-far);
-	--body-floor: var(--body-man-floor);
 	--body-ink: var(--body-man-ink);
-	--body-kit: var(--body-man-kit);
-	--body-kit-dark: var(--body-man-kit-dark);
-	--body-hair: var(--body-man-hair);
 }
 [data-body='woman'] {
 	--body-sky: var(--body-woman-sky);
-	--body-far: var(--body-woman-far);
-	--body-floor: var(--body-woman-floor);
 	--body-ink: var(--body-woman-ink);
-	--body-kit: var(--body-woman-kit);
-	--body-kit-dark: var(--body-woman-kit-dark);
-	--body-hair: var(--body-woman-hair);
 }
 /* Before the app applies a scheme, the empty page follows the device's light or dark mode. */
 :root:not([data-color-scheme]) {

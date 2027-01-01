@@ -1,1 +1,0 @@
-import{n as e}from"../chunks/BLXQ4ufn.js";import{t}from"../chunks/b76l2t_Q.js";var n=e({load:()=>r}),r=()=>{t(308,`/library`)};export{n as universal};

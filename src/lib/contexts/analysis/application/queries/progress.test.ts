@@ -12,14 +12,17 @@ import {
 } from './progress';
 
 const DAY = 86_400_000;
-/** Today is day 0 unless a test moves it. */
-const clock = fixedClock(0);
+/** The first day of these histories, in days since 1970. */
+const FIRST = 20_000;
+const T0 = FIRST * DAY;
+/** Today is the first day unless a test moves it. */
+const clock = fixedClock(T0);
 
 it('separates sport history and load methods', async () => {
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', tss: 100, recordedAt: 0 },
-		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 },
-		{ id: 'c', sport: 'run', tss: 7, loadMethod: 'hrTSS', recordedAt: 0 }
+		{ id: 'a', tss: 100, recordedAt: T0 },
+		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: T0 },
+		{ id: 'c', sport: 'run', tss: 7, loadMethod: 'hrTSS', recordedAt: T0 }
 	]);
 	const run = await readProgress(repo, clock)('run');
 	expect(run.ok && run.value.pmc).toMatchObject([
@@ -33,15 +36,15 @@ it('separates sport history and load methods', async () => {
 
 it('leaves unscored activities out without breaking the PMC, skips simulations and reports storage errors', async () => {
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', recordedAt: 0, tss: 42 },
-		{ id: 'b', recordedAt: DAY, tss: null },
-		{ id: 'c', recordedAt: 3 * DAY, tss: 42 },
-		{ id: 'd', recordedAt: 3 * DAY, tss: 42, simulated: true }
+		{ id: 'a', recordedAt: T0, tss: 42 },
+		{ id: 'b', recordedAt: T0 + DAY, tss: null },
+		{ id: 'c', recordedAt: T0 + 3 * DAY, tss: 42 },
+		{ id: 'd', recordedAt: T0 + 3 * DAY, tss: 42, simulated: true }
 	]);
 	const read = readActivity(repo);
 	expect(await read('a')).toMatchObject({ value: { tss: 42 } });
 	expect((await read('missing')).ok).toBe(false);
-	const result = await readProgress(repo, clock)('ride');
+	const result = await readProgress(repo, fixedClock(T0 + 3 * DAY))('ride');
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	const days = result.value.pmc[0]!.days;
@@ -65,11 +68,11 @@ it('leaves unscored activities out without breaking the PMC, skips simulations a
 
 it('rejects negative TSS values in the PMC', async () => {
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', recordedAt: 0, tss: 42 },
-		{ id: 'b', recordedAt: DAY, tss: -50 }
+		{ id: 'a', recordedAt: T0, tss: 42 },
+		{ id: 'b', recordedAt: T0 + DAY, tss: -50 }
 	]);
 	// Clock at day 1 so the chart includes both days.
-	const result = await readProgress(repo, fixedClock(DAY))('ride');
+	const result = await readProgress(repo, fixedClock(T0 + DAY))('ride');
 	expect(result.ok).toBe(true);
 	if (!result.ok) return;
 	const days = result.value.pmc[0]!.days;
@@ -95,16 +98,16 @@ it('takes the stats strip from the newest day across methods and skips empty ser
 it('adds every scored activity of every sport once, whatever its load method', async () => {
 	const day = DAY;
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', tss: 42, recordedAt: 0 },
-		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 },
+		{ id: 'a', tss: 42, recordedAt: T0 },
+		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: T0 },
 		// Another run, scored by heart rate because it had no pace
-		{ id: 'c', sport: 'run', tss: 42, loadMethod: 'hrTSS', recordedAt: day },
+		{ id: 'c', sport: 'run', tss: 42, loadMethod: 'hrTSS', recordedAt: T0 + day },
 		// Simulated — excluded
-		{ id: 'd', sport: 'run', tss: 500, loadMethod: 'rTSS', recordedAt: day, simulated: true },
+		{ id: 'd', sport: 'run', tss: 500, loadMethod: 'rTSS', recordedAt: T0 + day, simulated: true },
 		// No load method — excluded from scoring but kept for leftOut tracking
-		{ id: 'e', sport: 'run', tss: null, loadMethod: 'none', recordedAt: day },
+		{ id: 'e', sport: 'run', tss: null, loadMethod: 'none', recordedAt: T0 + day },
 		// Swim is not a registered sport — excluded
-		{ id: 'f', sport: 'swim', tss: 500, loadMethod: 'hrTSS', recordedAt: day }
+		{ id: 'f', sport: 'swim', tss: 500, loadMethod: 'hrTSS', recordedAt: T0 + day }
 	]);
 	const combined = await readCombinedProgress(repo, clock)();
 	expect(combined.ok).toBe(true);
@@ -122,8 +125,8 @@ it('adds every scored activity of every sport once, whatever its load method', a
 
 it('counts unscored activities as left out in the combined chart and reports errors', async () => {
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', tss: 42, recordedAt: 0 },
-		{ id: 'b', sport: 'run', tss: null, loadMethod: 'rTSS', recordedAt: 0 }
+		{ id: 'a', tss: 42, recordedAt: T0 },
+		{ id: 'b', sport: 'run', tss: null, loadMethod: 'rTSS', recordedAt: T0 }
 	]);
 	const result = await readCombinedProgress(repo, clock)();
 	expect(result.ok).toBe(true);
@@ -149,13 +152,13 @@ it('counts unscored activities as left out in the combined chart and reports err
 
 it('reads the newest all-sports form with what it added up, or null without scored load', async () => {
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', tss: 42, recordedAt: 0 },
-		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: 0 }
+		{ id: 'a', tss: 42, recordedAt: T0 },
+		{ id: 'b', sport: 'run', tss: 42, loadMethod: 'rTSS', recordedAt: T0 }
 	]);
 	expect(await readCombinedForm(repo, clock)()).toMatchObject({
 		ok: true,
 		value: {
-			day: '1970-01-01',
+			day: '2024-10-04',
 			ctl: 2,
 			atl: 12,
 			tsb: -10,
@@ -197,15 +200,15 @@ it('counts a sport registered later in the all-sports series when it scores load
 	);
 	if (!registry.ok) throw Error(registry.error);
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', tss: 42, recordedAt: 0 },
-		{ id: 'b', sport: 'row', tss: 42, loadMethod: 'hrTSS', recordedAt: 0 },
+		{ id: 'a', tss: 42, recordedAt: T0 },
+		{ id: 'b', sport: 'row', tss: 42, loadMethod: 'hrTSS', recordedAt: T0 },
 		// A sport without load adds nothing and never makes the day unknown.
-		{ id: 'c', sport: 'walk', tss: null, loadMethod: 'hrTSS', recordedAt: 0 }
+		{ id: 'c', sport: 'walk', tss: null, loadMethod: 'hrTSS', recordedAt: T0 }
 	]);
 	expect(await readCombinedForm(repo, clock, registry.value)()).toMatchObject({
 		ok: true,
 		value: {
-			day: '1970-01-01',
+			day: '2024-10-04',
 			ctl: 2,
 			atl: 12,
 			tsb: -10,
@@ -222,12 +225,12 @@ it('counts a sport registered later in the all-sports series when it scores load
 
 it('counts a day without an activity as rest and runs the series on to today', async () => {
 	const repo = new MemoryRecordingRepository([
-		{ id: 'a', tss: 42, recordedAt: 0 },
-		{ id: 'b', tss: 42, recordedAt: 2 * DAY }
+		{ id: 'a', tss: 42, recordedAt: T0 },
+		{ id: 'b', tss: 42, recordedAt: T0 + 2 * DAY }
 	]);
-	const read = await readCombinedProgress(repo, fixedClock(30 * DAY + 3600_000))();
+	const read = await readCombinedProgress(repo, fixedClock(T0 + 30 * DAY + 3600_000))();
 	const days = read.ok ? read.value.pmc[0]!.days : [];
-	expect(days.map((point) => point.day)).toEqual(Array.from({ length: 31 }, (_, day) => day));
+	expect(days.map((point) => point.day)).toEqual(Array.from({ length: 31 }, (_, day) => FIRST + day));
 	// The rest day between the rides decays the estimate instead of restarting it.
 	const second = 1 + (0 - 1) / 42 + (42 - (1 - 1 / 42)) / 42;
 	expect(days[2]!.ctl).toBeCloseTo(second);
@@ -236,12 +239,12 @@ it('counts a day without an activity as rest and runs the series on to today', a
 	expect(today.atl).toBeCloseTo(days[2]!.atl! * (6 / 7) ** 28);
 	expect(today.ctl).toBeCloseTo(days[2]!.ctl! * (41 / 42) ** 28);
 	expect(today.tsb).toBeGreaterThan(0);
-	expect(await readCombinedForm(repo, fixedClock(30 * DAY))()).toMatchObject({
-		value: { day: '1970-01-31' }
+	expect(await readCombinedForm(repo, fixedClock(T0 + 30 * DAY))()).toMatchObject({
+		value: { day: '2024-11-03' }
 	});
 	// An activity dated after the clock (another device's clock) still ends the series.
-	expect(await readCombinedForm(repo, fixedClock(0))()).toMatchObject({
-		value: { day: '1970-01-03' }
+	expect(await readCombinedForm(repo, fixedClock(T0 + DAY))()).toMatchObject({
+		value: { day: '2024-10-06' }
 	});
 });
 
@@ -252,10 +255,10 @@ it('counts every scored activity once when a sport mixes load methods', async ()
 				id: `r${i}`,
 				tss: 60,
 				loadMethod: mixed && i % 2 ? ('hrTSS' as const) : ('powerTSS' as const),
-				recordedAt: i * DAY
+				recordedAt: T0 + i * DAY
 			}))
 		);
-	const today = fixedClock(59 * DAY);
+	const today = fixedClock(T0 + 59 * DAY);
 	const power = await readCombinedForm(rides(false), today)();
 	const mixed = await readCombinedForm(rides(true), today)();
 	expect(mixed.ok && mixed.value?.ctl).toBe(power.ok && power.value?.ctl);
@@ -267,12 +270,26 @@ it('uses 42 and 7 days for everyone, however long the history', async () => {
 		Array.from({ length: 100 }, (_, week) => ({
 			id: `w${week}`,
 			tss: 50,
-			recordedAt: week * 7 * DAY
+			recordedAt: T0 + week * 7 * DAY
 		}))
 	);
-	const read = await readCombinedProgress(repo, fixedClock(99 * 7 * DAY + DAY))();
+	const read = await readCombinedProgress(repo, fixedClock(T0 + 99 * 7 * DAY + DAY))();
 	const days = read.ok ? read.value.pmc[0]!.days : [];
 	const [ride, rest] = days.slice(-2);
 	expect(rest!.ctl).toBeCloseTo((ride!.ctl! * 41) / 42);
 	expect(rest!.atl).toBeCloseTo((ride!.atl! * 6) / 7);
+});
+
+it('keeps one activity with an impossible date out of the series', async () => {
+	const rides = [0, 1, 2].map((day) => ({ id: `r${day}`, tss: 42, recordedAt: T0 + day * DAY }));
+	const today = fixedClock(T0 + 2 * DAY);
+	const read = (extra: object[]) =>
+		readCombinedProgress(new MemoryRecordingRepository([...rides, ...(extra as typeof rides)]), today)();
+	const good = await read([]);
+	const odd = await read([
+		{ id: 'future', tss: 42, recordedAt: T0 + 2000 * DAY },
+		{ id: 'old', tss: 42, recordedAt: 0 },
+		{ id: 'older', tss: null, recordedAt: -DAY }
+	]);
+	expect(odd.ok && odd.value.pmc).toEqual(good.ok && good.value.pmc);
 });

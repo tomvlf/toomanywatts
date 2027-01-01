@@ -59,6 +59,9 @@ export const en = {
 	nav_start_page: 'Start page',
 	nav_train: 'Train',
 	page_switch_label: (name: string) => `${name} pages`,
+	/** A copy from another phone came along with Android's backup; the link opens Settings. */
+	phone_copy_found: 'Your data from your other phone is here.',
+	phone_copy_open: 'Restore',
 	offline_unavailable: (error: string) => `Offline support unavailable: ${error}`,
 	install_app: 'Install app',
 	apply_update: 'Apply update',
@@ -134,7 +137,7 @@ export const en = {
 	import_phase_saving: 'Saving activities',
 	import_count: (done: number, total: number) =>
 		`${done} of ${total} ${p(total, { one: 'activity', other: 'activities' })}`,
-	import_rate_s: (n: number) => `${n} activities/s`,
+	import_rate_s: (n: string) => `${n} activities/s`,
 	import_rate_min: (n: number) => p(n, { one: `${n} activity/min`, other: `${n} activities/min` }),
 	import_seconds_left: 'A few seconds left',
 	import_about_s_left: (n: number) => `About ${n} s left`,

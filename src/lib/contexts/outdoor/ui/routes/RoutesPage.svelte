@@ -223,7 +223,9 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 				{#if route}
 					<p>
 						<span>{formatKm(toM - fromM)} <small>km</small></span>
-						<span>{climbed === null ? '--' : formatNumber(climbed)} <small>{m.metres_up}</small></span>
+						<span>
+							{climbed === null ? '--' : formatNumber(climbed)} <small>{m.metres_up}</small>
+						</span>
 					</p>
 					{#if cut}
 						<button
@@ -301,7 +303,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 			</ul>
 		{/if}
 		{#if routes}
-			<div class="import" class:line={others.length > 0}>
+			<div class={['import', { line: others.length > 0 }]}>
 				<GpxRouteImport {importRoute} onimported={added} face={route ? add : addFirst} />
 			</div>
 		{/if}
@@ -309,10 +311,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 </div>
 
 {#if route}
-	<Sheet
-		title={asking ? m.remove_route_confirm(nameOf(route)) : nameOf(route)}
-		bind:open={more}
-	>
+	<Sheet title={asking ? m.remove_route_confirm(nameOf(route)) : nameOf(route)} bind:open={more}>
 		{#if asking}
 			<div class="choices">
 				<button type="button" class="go" onclick={remove}>{m.remove}</button>
@@ -323,7 +322,9 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 				<label>{m.name_label} <input bind:value={name} maxlength="120" autocomplete="off" /></label>
 				<button class="go">{m.save_name}</button>
 			</form>
-			<button type="button" class="go quiet wide" onclick={() => (asking = true)}>{m.remove}</button>
+			<button type="button" class="go quiet wide" onclick={() => (asking = true)}>
+				{m.remove}
+			</button>
 		{/if}
 		{#if refused}<p role="alert">{refused}</p>{/if}
 	</Sheet>

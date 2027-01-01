@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { formatDate } from '$lib/shared-kernel/format';
+	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 	// The sheet for one threshold field of the Athlete page (docs/prototypes/athlete/
 	// 9-the-bottle.html): the value in effect and its age, a suggestion that only fills the
 	// form, the value with step buttons, a start date, a preview of what saving would do,
@@ -9,7 +9,7 @@
 	import { tick, untrack } from 'svelte';
 	import { getSport, sportName, type SportId } from '$lib/shared-kernel/sports';
 	import { formatPace } from '$lib/shared-kernel/units';
-	import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+	import { settled, err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 	import type {
 		EstimatedHrInput,
 		EstimatedHrOutcome,
@@ -136,7 +136,11 @@
 	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
 	/** A value as the dial shows it. */
 	const show = (v: number) =>
-		valueField === 'paceSeconds' ? clock(v) : valueField === 'weightKg' ? v.toFixed(1) : String(v);
+		valueField === 'paceSeconds'
+			? clock(v)
+			: valueField === 'weightKg'
+				? formatNumber(v, 1, true)
+				: String(v);
 
 	/** The thresholds in use; null while they are read. */
 	const view = $derived(overview?.ok ? overview.value : null);
@@ -300,7 +304,7 @@
 		if (busy) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await edit(change);
+		const result = await settled(() => edit(change));
 		busy = false;
 		confirming = null;
 		if (result.ok) {
@@ -493,9 +497,9 @@
 						{#if !previewed.ok}
 							<p>{previewed.error}</p>
 						{:else}
-							{@const v = previewed.value}
-							{@const before = zoneThreshold(v.before)}
-							{@const after = zoneThreshold(v.after)}
+							{const v = $derived(previewed.value)}
+							{const before = $derived(zoneThreshold(v.before))}
+							{const after = $derived(zoneThreshold(v.after))}
 							<ul>
 								{#if v.replaces && v.replaces[valueField] != null}
 									<li>{m.replaces(formatDate(v.replaces.effectiveFrom, 'date', 'UTC'))}</li>
@@ -537,7 +541,7 @@
 			<h3>{m.earlier}</h3>
 			<ul class="past">
 				{#each past as entry (entry.id)}
-					{@const date = formatDate(entry.effectiveFrom, 'date', 'UTC')}
+					{const date = $derived(formatDate(entry.effectiveFrom, 'date', 'UTC'))}
 					<li>
 						<span>{date}</span>
 						<b>{pastValue(entry)}{estimated(entry) ? m.estimated_paren : ''}</b>

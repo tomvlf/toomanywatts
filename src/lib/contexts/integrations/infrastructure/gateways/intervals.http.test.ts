@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
-import { memorySyncBudget } from '../../domain/ports';
+import { memorySyncBudget } from '../../domain/memory';
 import {
 	DAILY_OAUTH_REQUEST_BUDGET,
 	SYNC_BUDGET_EXHAUSTED,
@@ -78,7 +78,10 @@ describe('request header handling', () => {
 describe('intervalsGateway', () => {
 	it('asks for the key owner with Basic auth, no cookies and no redirects', async () => {
 		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
-		expect(await gateway.athlete(apiKey('secret'))).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
+		expect(await gateway.athlete(apiKey('secret'))).toEqual({
+			ok: true,
+			value: { id: 'i9', name: 'Ann' }
+		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('https://intervals.icu/api/v1/athlete/0');
 		expect(url).not.toContain('secret');
@@ -93,7 +96,10 @@ describe('intervalsGateway', () => {
 	it('uses Bearer auth for an OAuth access token', async () => {
 		const { gateway, fetch } = setup(reply(200, { id: 'i9', name: 'Ann' }));
 		const credential = { kind: 'oauth', accessToken: 'test-token-never-real' } as const;
-		expect(await gateway.athlete(credential)).toEqual({ ok: true, value: { id: 'i9', name: 'Ann' } });
+		expect(await gateway.athlete(credential)).toEqual({
+			ok: true,
+			value: { id: 'i9', name: 'Ann' }
+		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).not.toContain('test-token-never-real');
 		expect(init).toMatchObject({
@@ -102,7 +108,10 @@ describe('intervalsGateway', () => {
 	});
 
 	it('revokes an OAuth token with DELETE and never for an API key', async () => {
-		const oauth = { ...connection, credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const };
+		const oauth = {
+			...connection,
+			credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const
+		};
 		const { gateway, fetch } = setup(reply(200, {}));
 		expect(await gateway.revoke(oauth)).toEqual({ ok: true, value: undefined });
 		const [url, init] = fetch.mock.calls[0];
@@ -294,7 +303,12 @@ describe('transient failure retries (D8)', () => {
 			throw new TypeError('fetch failed');
 		});
 		const result = await request(
-			{ fetch, online: () => true, sleep: async (ms: number) => void waits.push(ms), budget: { store, now: () => now } },
+			{
+				fetch,
+				online: () => true,
+				sleep: async (ms: number) => void waits.push(ms),
+				budget: { store, now: () => now }
+			},
 			oauth,
 			'/x'
 		);
@@ -504,9 +518,10 @@ describe('calendar and threshold requests', () => {
 
 	it('reads the NOTE category for plan manifests', async () => {
 		const { gateway, fetch } = setup(reply(200, []));
-		expect(
-			await gateway.plannedWorkouts(connection, '2026-12-10', '2027-02-11', 'NOTE')
-		).toEqual({ ok: true, value: [] });
+		expect(await gateway.plannedWorkouts(connection, '2026-12-10', '2027-02-11', 'NOTE')).toEqual({
+			ok: true,
+			value: []
+		});
 		const url = new URL(fetch.mock.calls[0][0]);
 		expect(url.searchParams.get('category')).toBe('NOTE');
 	});
@@ -611,7 +626,10 @@ describe('calendar event writes', () => {
 		expect(body[0]).not.toHaveProperty('moving_time');
 		expect(body[0]).not.toHaveProperty('icu_training_load');
 		const empty = setup(reply(200, []));
-		expect(await empty.gateway.upsertEvents(connection, [])).toEqual({ ok: true, value: undefined });
+		expect(await empty.gateway.upsertEvents(connection, [])).toEqual({
+			ok: true,
+			value: undefined
+		});
 		expect(empty.fetch).not.toHaveBeenCalled();
 	});
 
@@ -627,7 +645,10 @@ describe('calendar event writes', () => {
 			load: null,
 			description: '{"v":1}'
 		};
-		expect(await gateway.upsertEvents(connection, [manifest])).toEqual({ ok: true, value: undefined });
+		expect(await gateway.upsertEvents(connection, [manifest])).toEqual({
+			ok: true,
+			value: undefined
+		});
 		expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toEqual([
 			{
 				category: 'NOTE',
@@ -737,9 +758,9 @@ describe('initial import budget exemption (D7)', () => {
 			asked.push(athleteId);
 			return true;
 		});
-		expect(
-			(await listed.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).ok
-		).toBe(true);
+		expect((await listed.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).ok).toBe(
+			true
+		);
 		expect(listed.fetch).toHaveBeenCalledOnce();
 		// The predicate was asked about this connection's athlete, and nothing was spent.
 		expect(asked).toEqual(['i9']);
@@ -770,9 +791,9 @@ describe('initial import budget exemption (D7)', () => {
 		expect(over.fetch).not.toHaveBeenCalled();
 		// No predicate at all: the list spends from the budget like any other request.
 		const plain = setupExempt(5, reply(200, []));
-		expect(
-			(await plain.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).ok
-		).toBe(true);
+		expect((await plain.gateway.activities(oauthConnection, '2024-01-01', '2024-01-31')).ok).toBe(
+			true
+		);
 		expect(plain.store.read()).toEqual(ok({ day: '2026-12-29', remaining: 4 }));
 	});
 
@@ -796,7 +817,10 @@ describe('bulk FIT download (owner decision 2026-12-31)', () => {
 	function setupBulk(
 		response: Response,
 		unzipResult: ReturnType<typeof entries> | { ok: false; error: string },
-		budget?: { store: ReturnType<typeof memorySyncBudget>; initialImport?: (athleteId: string) => boolean }
+		budget?: {
+			store: ReturnType<typeof memorySyncBudget>;
+			initialImport?: (athleteId: string) => boolean;
+		}
 	) {
 		const fetch = vi.fn(async (_url: string, _init: RequestInit) => response);
 		const unzip = vi.fn(async () => unzipResult);
@@ -849,7 +873,11 @@ describe('bulk FIT download (owner decision 2026-12-31)', () => {
 			ok: false,
 			error: 'Invalid ZIP: end record missing'
 		}).gateway.fitFiles(connection, ['i1']);
-		expect(broken).toEqual({ ok: false, error: 'Invalid ZIP: end record missing', scope: 'server' });
+		expect(broken).toEqual({
+			ok: false,
+			error: 'Invalid ZIP: end record missing',
+			scope: 'server'
+		});
 		const broke = {
 			ok: true,
 			status: 200,

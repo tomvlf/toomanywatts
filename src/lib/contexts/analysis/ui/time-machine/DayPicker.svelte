@@ -74,7 +74,8 @@
 	]);
 	/** Up to twelve month names under the hill, each once; the shown one is underlined. */
 	const months = $derived(
-		monthNames(data.from, span).map((name, m, all) => ({
+		monthNames(data.from, span).map(({ name, short }, m, all) => ({
+			short,
 			name,
 			on: Math.min(all.length - 1, Math.floor(((day - data.from) / span) * all.length)) === m
 		}))
@@ -127,9 +128,9 @@
 		{/if}
 	</div>
 	<p class="months" aria-hidden="true">
-		{#each months as { name, on }, m (m)}
-			<span class:on>
-				<span class="full">{name.slice(0, 3)}</span>
+		{#each months as { name, short, on }, m (m)}
+			<span class={{ on }}>
+				<span class="full">{short}</span>
 				<span class="initial">{name[0]}</span>
 			</span>
 		{/each}

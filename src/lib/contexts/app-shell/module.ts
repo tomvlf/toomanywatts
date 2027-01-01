@@ -14,6 +14,7 @@ import type { TileLayerDto } from './application/dto';
 import { localBasemapStore } from './infrastructure/repositories/basemap.local';
 import { localColorSchemeStore } from './infrastructure/repositories/color-scheme.local';
 import { localLanguageStore } from './infrastructure/repositories/language.local';
+import { fileSaverPlugin, saveFile } from './infrastructure/gateways/save-file';
 import { browserTileCache } from './infrastructure/gateways/tile-cache.browser';
 
 export { register } from './infrastructure/module';
@@ -21,6 +22,11 @@ export { register } from './infrastructure/module';
 export { register as registerServiceWorker } from './infrastructure/pwa/register';
 /** Which platform runs the app: a plain browser or a native shell. */
 export { currentPlatform, isNative } from './infrastructure/gateways/platform';
+/** The way to save a file in the Android app; undefined in a browser, which has its own. */
+export function phoneFileSave() {
+	const plugin = fileSaverPlugin();
+	return plugin && ((content: Blob | Response, options: { fileName: string }) => saveFile(content, options, plugin));
+}
 export type { AppPlatform } from './infrastructure/gateways/platform';
 
 /** Give Settings the current basemap, including a storage failure it must report. */

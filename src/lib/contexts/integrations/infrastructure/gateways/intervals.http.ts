@@ -5,6 +5,7 @@
 
 import {
 	KEY_REFUSED,
+	SIGN_IN_REFUSED,
 	OFFLINE,
 	rateLimited as tooManyRequests,
 	RIDE_RUNNING,
@@ -118,8 +119,12 @@ const authorization = (credential: StoredCredential): string =>
 		: `Bearer ${credential.accessToken}`;
 
 /** Say what went wrong in the athlete's terms; the key never appears in a message. */
-export function failure(response: Pick<Response, 'status' | 'headers'>): string {
-	if (response.status === 401 || response.status === 403) return KEY_REFUSED;
+export function failure(
+	response: Pick<Response, 'status' | 'headers'>,
+	signIn: StoredCredential['kind'] = 'apiKey'
+): string {
+	if (response.status === 401 || response.status === 403)
+		return signIn === 'apiKey' ? KEY_REFUSED : SIGN_IN_REFUSED;
 	if (response.status === 429) {
 		const wait = Number(response.headers.get('Retry-After'));
 		return tooManyRequests(Number.isFinite(wait) && wait > 0 ? Math.ceil(wait) : null);
@@ -229,7 +234,7 @@ export async function request(
 					continue;
 				}
 			}
-			return { ok: false, error: failure(response), ...scopeOf(response.status) };
+			return { ok: false, error: failure(response, credential.kind), ...scopeOf(response.status) };
 		}
 		return { ok: true, value: response };
 	}
@@ -357,7 +362,8 @@ export function intervalsGateway(
 				oldest,
 				newest,
 				category,
-				fields: 'id,start_date_local,name,type,moving_time,icu_training_load,external_id,description'
+				fields:
+					'id,start_date_local,name,type,moving_time,icu_training_load,external_id,description'
 			});
 			return readJson(connection, `/events?${query}`, parsePlannedWorkouts);
 		},

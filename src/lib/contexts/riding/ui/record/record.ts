@@ -119,6 +119,8 @@ function heightAt(piece: Piece, x: number): number {
 export function drawRecord(c: Pen, frame: RecordFrame, paint: RecordPaint): void {
 	const { width, height, total, at, middle } = frame;
 	const { r, inner, deep, hub, ring } = measureRecord(width, height, middle.kind === 'ring');
+	// Too small for a disc, for example while the page is still being laid out.
+	if (Math.min(r, inner, hub) <= 0) return;
 	const turn = at === null ? 0 : (at / total) * TAU;
 	c.translate(width / 2, height / 2 + 6);
 	c.fillStyle = paint.vinyl;

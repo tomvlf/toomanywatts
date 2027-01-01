@@ -2,7 +2,7 @@
 
 Status: **DRAFT prepared 2026-12-28.** Signing keys and store accounts belong to the owner;
 every step here is ready to execute once they exist. Companion documents:
-[privacy policy](privacy-policy.md), [Play Store listing](play-store-listing.md),
+[privacy notice](../src/routes/privacy/+page.svelte), [Play Store listing](play-store-listing.md),
 [F-Droid metadata draft](fdroid/app.toomanywatts.tmw.yml).
 
 ## Channels
@@ -30,8 +30,10 @@ every step here is ready to execute once they exist. Companion documents:
   - `TMW_KEYSTORE_BASE64` — the release keystore, base64-encoded
   - `TMW_KEYSTORE_PASSWORD` — keystore password
   - `TMW_KEY_ALIAS` / `TMW_KEY_PASSWORD` — key alias and key password
-  Bump `versionCode`/`versionName` in `android/app/build.gradle` to match the tag before
-  dispatching. The Gradle build signs only when `TMW_KEYSTORE_FILE` is set; otherwise the
+  Raise `versionCode` and `versionName` in `android/app/build.gradle` before every release: the
+  workflow refuses a tag that does not match `versionName`, or that was released before. It runs in
+  the `android-release` GitHub environment; add yourself there as a required reviewer, and move the
+  four secrets to it, so nothing is signed without your approval. The Gradle build signs only when `TMW_KEYSTORE_FILE` is set; otherwise the
   release APK stays unsigned, which is what the F-Droid build server needs.
 
 ### Play Store AAB automation
@@ -95,12 +97,12 @@ reader already accepts plain JSON as well as gzip. The browser target keeps usin
 ## Play Store (owner account)
 
 1. Create the app in Play Console with the upload key; start on the **internal testing track**.
-2. Listing texts: [play-store-listing.md](play-store-listing.md). Host the
-   [privacy policy](privacy-policy.md) on the project site and paste its URL into the console
-   (placeholders in the draft must be filled first).
+2. Listing texts: [play-store-listing.md](play-store-listing.md). The privacy
+   policy is the app's own page, <https://toomanywatts.eu/privacy>; it covers the Android app too.
 3. **Data safety form**: no data collected; no data shared with third parties except at the
-   user's explicit action (Intervals.icu sync, chosen Strava uploads, chosen LLM API, opt-in
-   OpenStreetMap tiles); all traffic uses HTTPS; the user can delete all data in app
+   user's explicit action (Intervals.icu sync, chosen LLM API, opt-in
+   OpenStreetMap tiles, and a copy through Android's own backup that is off until the user
+   switches it on); all traffic uses HTTPS; the user can delete all data in app
    (Settings › Erase local data) or by uninstalling.
 4. **Background location declaration**: location is used only while the user actively records
    a ride, through a foreground service of type `location` that keeps recording with the

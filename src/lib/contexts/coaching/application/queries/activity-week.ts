@@ -4,15 +4,16 @@
  */
 
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
-import { weekLineName } from './calendar-month';
 import { weekTime, type PlanCalendarDto } from './plan-calendar';
 
 /** Where one activity belongs: its day, its week with the time done, and its planned session. */
 export type ActivityWeek = Readonly<{
 	/** The activity's own day, "YYYY-MM-DD", to open the calendar on. */
 	day: string;
-	/** "This week", "Last week" or "Week of 1 Mar". */
-	name: string;
+	/** The Monday its week starts on. */
+	weekStart: string;
+	/** Today, to tell this week from an older one. */
+	today: string;
 	/** "1 h 51 of 4 h 32", or the time done alone when nothing was planned. */
 	time: string;
 	/** The planned session this activity completed; null when it completed none. */
@@ -36,7 +37,8 @@ export const ReadActivityWeek =
 			.find(({ recordingId }) => recordingId === activityId);
 		return ok({
 			day,
-			name: weekLineName(week.start, read.value.today),
+			weekStart: week.start,
+			today: read.value.today,
 			time: weekTime(week),
 			planned: session ? { workoutId: session.workoutId, minutes: session.minutes } : null
 		});

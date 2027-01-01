@@ -26,14 +26,19 @@ describe('gradeColor', () => {
 	});
 });
 
+/** How bright a color is, as WCAG counts it. */
+const luminance = (hex: string) =>
+	[1, 3, 5]
+		.map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+		.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+		.reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+
 describe('categoryColor', () => {
-	it('maps each Strava category and keeps unclassified climbs neutral', () => {
-		expect(categoryColor('HC')).toBe('#b5002a');
-		expect(categoryColor('Cat 1')).toBe('#ff2a2a');
-		expect(categoryColor('Cat 2')).toBe('#ff8a12');
-		expect(categoryColor('Cat 3')).toBe('#2fbf3a');
-		expect(categoryColor('Cat 4')).toBe('#2f7fd1');
-		expect(categoryColor(null)).toBe('#6b7280');
+	it('carries white text that is easy to read', () => {
+		const categories = ['HC', 'Cat 1', 'Cat 2', 'Cat 3', 'Cat 4', null] as const;
+		for (const category of categories)
+			expect(1.05 / (luminance(categoryColor(category)) + 0.05)).toBeGreaterThan(4.5);
+		expect(new Set(categories.map(categoryColor)).size).toBe(categories.length);
 	});
 });
 

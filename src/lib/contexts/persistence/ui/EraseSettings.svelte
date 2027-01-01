@@ -4,6 +4,7 @@
 The panel of Settings that erases everything.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { eraseToken } from '../application/dto';
 	import type { EraseAllData } from '../application/use-cases/EraseAllData';
 	import { messages } from './messages';
@@ -30,7 +31,7 @@ The panel of Settings that erases everything.
 		busy = true;
 		status = m.erasing;
 		error = '';
-		const result = await eraseAllData(confirmation);
+		const result = await settled(() => eraseAllData(confirmation));
 		status = result.ok ? m.erased_status(result.value.records) : '';
 		if (!result.ok) error = result.error;
 		confirmation = '';

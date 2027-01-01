@@ -75,7 +75,7 @@
 			</thead>
 			<tbody>
 				{#each sorted as row (row.seconds)}
-					{@const percent = ofBest(row)}
+					{const percent = $derived(ofBest(row))}
 					<tr>
 						<th scope="row">{formatSpan(row.seconds)}</th>
 						<td>{Math.round(row.value)} W</td>

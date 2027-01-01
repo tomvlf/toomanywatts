@@ -6,7 +6,7 @@ import {
 	fakeStravaImporter,
 	memoryTrackLines,
 	memoryTrackStarts
-} from './ports';
+} from './memory';
 import type { GeoFix, ImportEntry } from './model';
 
 const fix: GeoFix = { at: 0, lat: 51.1, lng: 3.7, elevation: null, accuracy: 5, speedMps: null };

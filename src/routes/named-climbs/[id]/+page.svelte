@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -22,8 +23,11 @@
 	async function load(activeId: string) {
 		try {
 			const app = await application();
-			detail = await app.getNamedClimb(activeId);
+			const found = await app.getNamedClimb(activeId);
+			// The address may name another climb by now.
+			if (activeId === id) detail = found;
 		} catch (cause) {
+			if (activeId !== id) return;
 			detail = { ok: false, error: m.cannot_open_named_climb(String(cause)) };
 		}
 	}
@@ -75,12 +79,12 @@
 			{#if detail.value.catalog.own}
 				<div>
 					<dt>{m.stat_distance}</dt>
-					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
+					<dd>{formatNumber(detail.value.catalog.lengthM / 1000, 1, true)} km</dd>
 				</div>
 			{:else}
 				<div>
 					<dt>{m.published_distance}</dt>
-					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
+					<dd>{formatNumber(detail.value.catalog.lengthM / 1000, 1, true)} km</dd>
 				</div>
 				<div>
 					<dt>{m.published_gain}</dt>
@@ -110,7 +114,7 @@
 				<p role="status">{m.not_ridden_yet}</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts(detail.value)} />
-				{@const late = detail.value.attempts.filter((attempt) => attempt.joinedM > 0)}
+				{const late = $derived(detail.value.attempts.filter((attempt) => attempt.joinedM > 0))}
 				{#if late.length}
 					<p role="note">
 						{m.partial_ascents(late.length)}

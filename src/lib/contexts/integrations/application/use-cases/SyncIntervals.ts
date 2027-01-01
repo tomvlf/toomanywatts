@@ -10,8 +10,9 @@ import { localDay } from '../../domain/history';
 import {
 	firstSyncDay,
 	holdsForEveryRequest,
-	KEY_REFUSED,
+	isRefused,
 	nextLocalDayStart,
+	PLAN_ELSEWHERE,
 	RIDE_RUNNING,
 	syncDue,
 	type SyncOutcome,
@@ -126,11 +127,13 @@ export function SyncIntervals(
 			// An exhausted OAuth budget defers the whole sync until next local midnight; any
 			// other failure keeps a deferral that is already active.
 			const deferredUntil =
-				message === SYNC_BUDGET_EXHAUSTED ? nextLocalDayStart(deps.clock.now()) : started.deferredUntil;
+				message === SYNC_BUDGET_EXHAUSTED
+					? nextLocalDayStart(deps.clock.now())
+					: started.deferredUntil;
 			deps.status.write({
 				...started,
 				lastError: message,
-				refused: message === KEY_REFUSED,
+				refused: isRefused(message),
 				deferredUntil
 			});
 			return err(message);
@@ -165,7 +168,9 @@ export function SyncIntervals(
 		if (paused()) return ok(null);
 
 		const planSync = await ops.syncPlan();
-		if (!planSync.ok && ends(planSync.error)) return end(planSync.error);
+		// Another device's plan on the calendar waits for the athlete; trying again soon is no use.
+		if (!planSync.ok && planSync.error === PLAN_ELSEWHERE) problem ??= planSync.error;
+		else if (!planSync.ok && ends(planSync.error)) return end(planSync.error);
 		if (paused()) return ok(null);
 
 		const planned = await ops.refreshPlanned();

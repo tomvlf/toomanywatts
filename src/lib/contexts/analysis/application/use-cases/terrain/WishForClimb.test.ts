@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err } from '$lib/shared-kernel/types';
-import { memoryClimbWishRepository } from '../../../domain/ports';
+import { memoryClimbWishRepository } from '../../../domain/memory';
 import { WishForClimb } from './WishForClimb';
 
 const clock = { now: () => 5 };

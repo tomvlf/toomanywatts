@@ -4,13 +4,7 @@
  */
 
 import type { AuditEntry, CoachDecision, Plan } from '../domain/model';
-import {
-	getSport,
-	sportId,
-	sportName,
-	type LoadStrategy,
-	type SportId
-} from '$lib/shared-kernel/sports';
+import { getSport, sportId, sportName, type SportId } from '$lib/shared-kernel/sports';
 export type {
 	AppliedRule,
 	AuditEntry,
@@ -86,9 +80,4 @@ export function sportLabel(sport?: SportId): string {
 	const id = sportId(sport);
 	const result = getSport(id);
 	return result.ok ? sportName(id, result.value.label) : id;
-}
-
-/** Display explicit methods by name without implying a TSS method when the coach chose none. */
-export function loadLabel(load?: LoadStrategy): string {
-	return load === 'none' ? 'Training stress' : (load ?? 'TSS');
 }

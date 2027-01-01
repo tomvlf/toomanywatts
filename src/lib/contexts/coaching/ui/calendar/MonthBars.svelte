@@ -137,10 +137,7 @@
 		{#each week.days as day (day.date)}
 			<button
 				type="button"
-				class="day"
-				class:off={!day.inMonth}
-				class:today={day.today}
-				class:sel={day.date === chosen}
+				class={['day', { off: !day.inMonth, today: day.today, sel: day.date === chosen }]}
 				data-day={day.date}
 				tabindex={day.date === focused ? 0 : -1}
 				aria-pressed={day.date === chosen}

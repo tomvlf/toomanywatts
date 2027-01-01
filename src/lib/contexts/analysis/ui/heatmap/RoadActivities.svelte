@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatDate } from '$lib/shared-kernel/format';
+	import { formatDate, formatKm } from '$lib/shared-kernel/format';
 	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ActivityOnRoad } from '../../application/dto';
@@ -54,7 +54,7 @@
 						{row.name ?? sportName(row.sport, SPORTS[row.sport]?.label ?? row.sport)}
 						<small>{formatDate(row.at)}</small>
 					</span>
-					<b>{row.distanceM === null ? '--' : `${(row.distanceM / 1000).toFixed(1)} km`}</b>
+					<b>{row.distanceM === null ? '--' : `${formatKm(row.distanceM)} km`}</b>
 					<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
 						<path d="m9 5 7 7-7 7" />
 					</svg>

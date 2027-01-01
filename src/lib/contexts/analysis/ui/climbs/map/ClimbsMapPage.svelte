@@ -270,7 +270,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	const opened = $derived(climbs.find(({ id }) => id === page.state.climb));
 	/** Opens a sheet as a step that the Back button can undo. */
 	const step = (state: App.PageState) =>
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address stays, only the state changes
+		// The address stays, only the state changes
 		void goto('', { shallow: true, state });
 	/** Opens a climb. */
 	const openClimb = ({ id }: AtlasClimb) => step({ climbsSheet: sheet, climb: id });
@@ -279,10 +279,9 @@ The Climbs page: a map with every climb, and a list beside or under it.
 </script>
 
 <div
-	class="climbs-page"
+	class={['climbs-page', { short }]}
 	bind:clientWidth={width}
 	bind:clientHeight={height}
-	class:short
 	style:--map-foot={wide ? '0px' : `${panelHeight}px`}
 >
 	<h1 class="visually-hidden">{m.climbs}</h1>
@@ -315,7 +314,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 			}}
 			onmore={areas.length > PLACES ? () => step({ climbsSheet: 'places' }) : null}
 		/>
-		<div class="zoom" class:wide>
+		<div class={['zoom', { wide }]}>
 			{#each [[m.zoom_in, 'M12 5v14M5 12h14'], [m.zoom_out, 'M5 12h14']] as [name, d], i (name)}
 				<button
 					type="button"

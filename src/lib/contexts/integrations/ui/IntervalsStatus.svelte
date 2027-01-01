@@ -18,6 +18,7 @@ while the panel is open.
 	} from '../application/dto';
 	import ImportProgressBar from './ImportProgressBar.svelte';
 	import { messages } from './messages';
+	import { syncProblem } from './sync-problem';
 
 	let {
 		readConnection,
@@ -71,19 +72,18 @@ while the panel is open.
 </script>
 
 {#if connection}
-	<SettingRow
-		label={m.athlete}
-		value="{connection.athleteName ?? '--'} ({connection.athleteId})"
-	/>
+	<SettingRow label={m.athlete} value="{connection.athleteName ?? '--'} ({connection.athleteId})" />
 	<SettingRow
 		label={m.synced}
 		value={sync?.lastOkAt ? formatDateTime(sync.lastOkAt, 'day') : '--'}
 	/>
 	<SettingRow
 		label={m.plan_synced}
-		value={planSync ? m.plan_synced_value(formatDate(planSync.syncedAt), planSync.revision) : '--'}
+		value={planSync && !planSync.unfinished
+			? m.plan_synced_value(formatDate(planSync.syncedAt), planSync.revision)
+			: '--'}
 	/>
-	{#if sync?.lastError}<p role="alert">{sync.lastError}</p>{/if}
+	{#if sync?.lastError}<p role="alert">{syncProblem(sync.lastError)}</p>{/if}
 	{#if status}
 		<SettingRow
 			label={m.import_history}

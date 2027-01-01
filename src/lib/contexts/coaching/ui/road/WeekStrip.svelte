@@ -42,9 +42,7 @@
 	{#each days as day (day.date)}
 		<button
 			type="button"
-			class="day"
-			class:off={!day.mark}
-			class:today={day.today}
+			class={['day', { off: !day.mark, today: day.today }]}
 			data-kind={day.session?.kind}
 			data-status={day.mark}
 			aria-pressed={chosen === undefined ? undefined : chosen === day.d}

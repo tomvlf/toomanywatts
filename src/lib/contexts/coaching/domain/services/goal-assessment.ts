@@ -120,7 +120,10 @@ export function goalBaseline(
 ): GoalBaseline {
 	const required = requiredFromTemplate(template);
 	const demonstrated = demonstratedFromHistory(history, sport);
-	const activeWeeks = history.reduce((most, entry) => Math.max(most, entry.activeWeeks), 0);
+	// Weeks of another sport say little about this goal.
+	const activeWeeks = history
+		.filter((entry) => sportId(entry.sport) === sport)
+		.reduce((most, entry) => Math.max(most, entry.activeWeeks), 0);
 	return {
 		required,
 		demonstrated,

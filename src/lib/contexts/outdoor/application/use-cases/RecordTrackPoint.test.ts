@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { fakeTrackProcessor } from '../../domain/ports';
+import { fakeTrackProcessor } from '../../domain/memory';
 import { RecordTrackPoint, RECORD_BATCH_FIXES } from './RecordTrackPoint';
 
 const fix = (second: number, speedMps: number | null = 5) => ({

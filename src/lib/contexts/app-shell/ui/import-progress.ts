@@ -5,6 +5,7 @@
  * switch speaks the new words.
  */
 
+import { formatNumber } from '$lib/shared-kernel/format';
 import { messages } from './messages';
 
 /**
@@ -43,8 +44,8 @@ export const MIN_ELAPSED_MS = 1000;
 /** Activities per second as people read it: whole numbers when fast, per minute when slow. */
 export function formatRate(perSecond: number): string {
 	const m = messages();
-	if (perSecond >= 10) return m.import_rate_s(Math.round(perSecond));
-	if (perSecond >= 1) return m.import_rate_s(Math.round(perSecond * 10) / 10);
+	if (perSecond >= 10) return m.import_rate_s(formatNumber(perSecond));
+	if (perSecond >= 1) return m.import_rate_s(formatNumber(perSecond, 1));
 	const perMinute = Math.max(1, Math.round(perSecond * 60));
 	return m.import_rate_min(perMinute);
 }

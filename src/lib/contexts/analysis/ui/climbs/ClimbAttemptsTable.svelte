@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatClock } from '$lib/shared-kernel/units';
-	import { formatDate } from '$lib/shared-kernel/format';
+	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 	import type { ClimbAttemptDto } from '../../application/dto';
 	import { messages } from '../messages';
 
@@ -43,7 +43,7 @@
 	}
 	/** A speed in kilometres per hour; "--" when unknown. */
 	function speed(value: number | null) {
-		return value == null ? '--' : `${(value * 3.6).toFixed(1)} km/h`;
+		return value == null ? '--' : `${formatNumber(value * 3.6, 1, true)} km/h`;
 	}
 	/** Metres climbed in one hour (VAM); "--" when unknown. */
 	function vam(value: number | null) {

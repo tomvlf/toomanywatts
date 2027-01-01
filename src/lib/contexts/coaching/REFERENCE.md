@@ -202,7 +202,7 @@ recalculation never race for a revision.
   recent weeks against this plan, the planner's notes and a sortable table of weeks.
 - Posters are drawn shapes in `ui/posters` with their colours in the `--poster-*` tokens.
   A new template works without one: it borrows the gran fondo's landscape under its own
-  name until it gets art in `art.ts`, `worlds.ts` and `poster.ts`.
+  name until it gets art in `land.ts` and `poster.ts`.
 
 ### Implemented use case: GetTodaysSession
 
@@ -301,7 +301,7 @@ recalculation never race for a revision.
   effort, solid done, pale still to come, an edge in the bar's own color); `DayCard.svelte`
   lists the chosen day's items with their actions; `MoveSheet.svelte` and `AddSheet.svelte`
   ask for a move or an added workout; `drag.svelte.ts` gives the bars mouse-pull and
-  touch-hold dragging; `WorkoutShape.svelte` draws a workout's shape. `/calendar` opens
+  touch-hold dragging. `/calendar` opens
   this month with today chosen; `?day=YYYY-MM-DD` and `?month=YYYY-MM` address a day or
   month, and old `?week=` links still open.
 - Compliance is the session status the coach already keeps (completed, missed, withheld);

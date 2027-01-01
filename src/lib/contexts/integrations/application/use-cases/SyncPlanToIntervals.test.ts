@@ -5,14 +5,10 @@ import { err, ok } from '$lib/shared-kernel/types';
 import { addDays, localDay } from '../../domain/history';
 import type { PlannedWorkout } from '../../domain/planned';
 import type { PlanSyncDto } from '../../domain/plan-sync';
+import { PLAN_ELSEWHERE } from '../../domain/sync';
 import { parseManifestPayload } from '../../domain/plan-sync';
 import type { WorkoutExportDto } from '../../domain/workout-file';
 import {
-	memoryConnectionStore,
-	memoryPlanSource,
-	memoryPlanSyncStore,
-	memoryWorkoutExportSource,
-	scriptedIntervalsGateway,
 	type ConnectionStore,
 	type ItemResult,
 	type PlanSource,
@@ -20,6 +16,13 @@ import {
 	type PlanSyncStore,
 	type WorkoutExportSource
 } from '../../domain/ports';
+import {
+	memoryConnectionStore,
+	memoryPlanSource,
+	memoryPlanSyncStore,
+	memoryWorkoutExportSource,
+	scriptedIntervalsGateway
+} from '../../domain/memory';
 import { SyncPlanToIntervals } from './SyncPlanToIntervals';
 
 const connection = {
@@ -133,8 +136,7 @@ function setup(
 	const syncStore = options.planSyncStore ?? memoryPlanSyncStore(options.state ?? null);
 	const sync = SyncPlanToIntervals({
 		gateway: fake.gateway,
-		store:
-			options.store ?? memoryConnectionStore(options.connected === false ? null : connection),
+		store: options.store ?? memoryConnectionStore(options.connected === false ? null : connection),
 		planSource:
 			options.planSource ?? memoryPlanSource(options.plan === undefined ? plan : options.plan),
 		workoutExport:
@@ -143,7 +145,7 @@ function setup(
 		planSync: syncStore,
 		clock: { now: () => now },
 		riding: () =>
-			typeof options.riding === 'function' ? options.riding() : options.riding ?? false,
+			typeof options.riding === 'function' ? options.riding() : (options.riding ?? false),
 		bus
 	});
 	return { sync, calls: fake.calls, syncStore, events };
@@ -231,10 +233,7 @@ it('deletes stale marked events and never touches foreign ones', async () => {
 			remote('r2', 'someone-elses-event'),
 			remote('r3', null)
 		],
-		notes: [
-			remote('r4', 'toomanywatts:plan:p2:manifest'),
-			remote('r5', 'someone-elses-note')
-		]
+		notes: [remote('r4', 'toomanywatts:plan:p2:manifest'), remote('r5', 'someone-elses-note')]
 	});
 	const result = await sync({ today });
 	expect(result.ok).toBe(true);
@@ -254,8 +253,11 @@ it('caps deletes per run and does not forget the rest', async () => {
 	expect(calls.remove).toHaveLength(1);
 	expect(calls.remove[0].eventIds).toHaveLength(20);
 	expect(result.value?.deleted).toBe(20);
-	expect(syncStore.read()).toEqual(ok(null));
+	expect(syncStore.read()).toMatchObject({ value: { unfinished: ['p1'] } });
 	expect(result.value?.skipped.join(' ')).toContain('remain');
+	// The same revision goes out again until the calendar is clean.
+	expect((await sync({ today })).ok).toBe(true);
+	expect(calls.remove).toHaveLength(2);
 });
 
 it('collects a delete failure and retries next time instead of forgetting', async () => {
@@ -268,7 +270,7 @@ it('collects a delete failure and retries next time instead of forgetting', asyn
 	if (!result.ok) return;
 	expect(result.value?.deleted).toBe(0);
 	expect(result.value?.skipped.join(' ')).toContain('Could not delete 1 stale event(s)');
-	expect(syncStore.read()).toEqual(ok(null));
+	expect(syncStore.read()).toMatchObject({ value: { unfinished: ['p1'] } });
 });
 
 it('stops on an upsert failure without deleting or writing the store', async () => {
@@ -300,8 +302,8 @@ it('defers a session whose workout cannot be read and never deletes its remote e
 	expect(calls.upsert[0].events.map((event) => event.externalId)).toEqual([
 		'toomanywatts:plan:p1:session:s-today'
 	]);
-	// The store is not written while anything is deferred: the next run retries the push.
-	expect(syncStore.read()).toEqual(ok(null));
+	// The push is not finished while anything is deferred: the next run retries it.
+	expect(syncStore.read()).toMatchObject({ value: { unfinished: ['p1'] } });
 });
 
 it('cleans every marked event off the calendar after a reset, then clears the marker', async () => {
@@ -407,8 +409,8 @@ it('stops before the bulk delete when a ride starts mid-run and retries next tim
 			remote('r2', 'toomanywatts:plan:p1:session:old-2'),
 			remote('r3', 'toomanywatts:plan:p1:session:old-3')
 		],
-		// The first check opens the run; the second, just before the bulk delete, stops it.
-		riding: () => ++checks >= 2
+		// The first checks open the run; the third, just before the bulk delete, stops it.
+		riding: () => ++checks >= 3
 	});
 	const result = await sync({ today });
 	expect(result.ok).toBe(true);
@@ -416,8 +418,8 @@ it('stops before the bulk delete when a ride starts mid-run and retries next tim
 	expect(result.value?.deleted).toBe(0);
 	expect(calls.remove).toHaveLength(0);
 	expect(result.value?.skipped.join(' ')).toContain('remain');
-	// The marker is not written while stale events remain, so the next run retries them.
-	expect(syncStore.read()).toEqual(ok(null));
+	// The marker says the push did not finish, so the next run retries.
+	expect(syncStore.read()).toMatchObject({ value: { unfinished: ['p1'] } });
 });
 
 it('reports a marker write failure after a clean push', async () => {
@@ -550,4 +552,55 @@ it('records the furthest written day, so far-future sessions stay deletable', as
 	expect(cleaned.value?.deleted).toBe(1);
 	expect(reset.calls.planned[0][1] >= far).toBe(true);
 	expect(reset.calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r9'] }]);
+});
+
+const elsewhere = [
+	remote('r1', 'toomanywatts:plan:p2:session:s1'),
+	remote('r2', 'toomanywatts:plan:p2:session:s2', addDays(today, 3))
+];
+
+it('stops before writing when another device put its plan on the calendar', async () => {
+	const { sync, calls, syncStore } = setup({ remote: elsewhere });
+	expect(await sync({ today, force: true })).toEqual(err(PLAN_ELSEWHERE));
+	expect(calls.upsert).toHaveLength(0);
+	expect(calls.remove).toHaveLength(0);
+	expect(syncStore.read()).toEqual(ok(null));
+});
+
+it('takes the place of the other plan when asked, and remembers it until all of it is gone', async () => {
+	const many = Array.from({ length: 25 }, (_, index) =>
+		remote(`r${index}`, `toomanywatts:plan:p2:session:s${index}`)
+	);
+	const { sync, calls, syncStore } = setup({ remote: many });
+	expect((await sync({ today, replace: true })).ok).toBe(true);
+	expect(syncStore.read()).toMatchObject({ value: { planId: 'p1', unfinished: ['p1', 'p2'] } });
+	// The next background run goes on without asking again.
+	expect((await sync({ today })).ok).toBe(true);
+	expect(calls.remove).toHaveLength(2);
+});
+
+it('replaces the plan this device pushed before, and one that is over, without asking', async () => {
+	const own = setup({
+		remote: elsewhere,
+		state: { athleteId: 'i1', planId: 'p2', revision: 4, syncedAt: 1 }
+	});
+	expect((await own.sync({ today })).ok).toBe(true);
+	expect(own.calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r1', 'r2'] }]);
+	const over = setup({
+		remote: [remote('r1', 'toomanywatts:plan:p2:session:s1', addDays(today, -1))]
+	});
+	expect((await over.sync({ today })).ok).toBe(true);
+	expect(over.calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r1'] }]);
+});
+
+it('leaves the plan of another device on the calendar after a reset here', async () => {
+	const { sync, calls, syncStore } = setup({
+		plan: null,
+		state: { athleteId: 'i1', planId: 'p1', revision: 2, syncedAt: 1 },
+		remote: [...elsewhere, remote('r3', 'toomanywatts:plan:p1:session:s-today')],
+		notes: [remote('r4', 'toomanywatts:plan:p2:manifest')]
+	});
+	expect((await sync({ today })).ok).toBe(true);
+	expect(calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r3'] }]);
+	expect(syncStore.read()).toEqual(ok(null));
 });

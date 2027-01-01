@@ -2,12 +2,12 @@
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock } from '$lib/shared-kernel/types';
+import { type LocationFailureReason } from '../../domain/ports';
 import {
 	fakeLocationGateway,
 	fakeTrackProcessor,
-	memoryTrackRepository,
-	type LocationFailureReason
-} from '../../domain/ports';
+	memoryTrackRepository
+} from '../../domain/memory';
 import { StartOutdoorTracking } from './StartOutdoorTracking';
 
 /** A typed watch failure, as the gateway reports it from the browser's error code. */

@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryConnectionStore, memoryImportState } from '../../domain/ports';
+import { memoryConnectionStore, memoryImportState } from '../../domain/memory';
 import { importMonths, readImportStatus } from './history';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 const state = { athleteId: 'i1', from: '2026-01-01', next: '2026-02-01', seen: [] };
 
 it('reports the connected athlete’s import only', () => {
@@ -45,7 +51,11 @@ it('reads the import progress as months and a bar fraction', () => {
 	});
 	// A span of zero days never divides by zero.
 	expect(importMonths({ from: '2026-12-31', through: null }, '2026-12-31').fraction).toBe(0);
-	expect(importMonths({ from: '2026-12-31', through: '2026-12-31' }, '2026-12-31').fraction).toBe(1);
+	expect(importMonths({ from: '2026-12-31', through: '2026-12-31' }, '2026-12-31').fraction).toBe(
+		1
+	);
 	// A through day before the first day clamps the bar at empty rather than negative.
-	expect(importMonths({ from: '2026-06-01', through: '2026-01-01' }, '2026-12-31').fraction).toBe(0);
+	expect(importMonths({ from: '2026-06-01', through: '2026-01-01' }, '2026-12-31').fraction).toBe(
+		0
+	);
 });

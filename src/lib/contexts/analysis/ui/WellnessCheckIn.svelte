@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { WellnessCheckIn } from '../application/dto';
 	import type { WellnessAnswers } from '../application/use-cases/monitoring/RecordWellnessCheckIn';
 	import { messages } from './messages';
@@ -58,7 +58,7 @@
 		if (saving || !answered) return;
 		saving = true;
 		errorMessage = '';
-		const result = await save({ ...answers });
+		const result = await settled(() => save({ ...answers }));
 		saving = false;
 		if (result.ok) onsaved?.();
 		else errorMessage = m.couldnt_save_checkin(result.error);

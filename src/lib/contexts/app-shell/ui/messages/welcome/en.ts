@@ -144,7 +144,7 @@ export const en = {
 	start_1_h3: 'Open it',
 	start_1_p: 'In Chrome, Edge, Opera, Brave or Samsung Internet, on a computer or Android phone.',
 	start_1_p2_html:
-		'There is also an Android app: <a href="https://github.com/tomvlf/toomanywatts/releases">download it from GitHub</a>. Google Play is coming soon, and F-Droid is in the works.',
+		'There is also a <a href="https://github.com/tomvlf/toomanywatts/releases">test version of an Android app</a>. Sensors, and recording with the screen off, do not work in it yet.',
 	start_2_h3: 'Bring your rides',
 	start_2_p: 'A Strava export, FIT or GPX files, or connect Intervals.icu. Or start from zero.',
 	start_3_h3: 'Pick a goal',
@@ -154,7 +154,7 @@ export const en = {
 
 	ask_h2: 'Good to know',
 	ask_1_summary: 'Which trainers work?',
-	ask_1_p: 'Smart trainers and treadmills that speak Bluetooth FTMS, and Tacx trainers that speak FE-C over Bluetooth. ANT+ does not work.',
+	ask_1_p: 'Smart trainers and treadmills that speak Bluetooth FTMS. Many newer Tacx trainers do, some after a firmware update. ANT+ does not work.',
 	ask_2_summary: 'Does it work on an iPhone?',
 	ask_2_p: 'Not with a trainer or sensors: Safari cannot reach Bluetooth devices. Use a computer or an Android phone for that.',
 	ask_3_summary: 'Where is my data?',

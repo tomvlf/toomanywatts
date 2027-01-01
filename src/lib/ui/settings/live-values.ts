@@ -10,6 +10,7 @@ import type { BasemapDto } from '$lib/contexts/app-shell/application/dto';
 import type { ConnectionDto, DeviceKind, SavedDevice } from '$lib/contexts/devices/application/dto';
 import { retiredProtocolNotice } from '$lib/contexts/devices/application/dto';
 import type { IntervalsConnection, SyncStatus } from '$lib/contexts/integrations/application/dto';
+import { syncProblem } from '$lib/contexts/integrations/ui/sync-problem';
 import type { SnapshotInfo, StorageQuota } from '$lib/contexts/persistence/application/dto';
 import { bytes } from '$lib/contexts/persistence/ui/bytes';
 import type { Result } from '$lib/shared-kernel/types';
@@ -59,7 +60,11 @@ export const storageValue = row((quota: StorageQuota) => {
 /** How many activities still have to be analysed. */
 export const analysisValue = row(({ pending, failed }: AnalysisStatus) => {
 	const m = messages();
-	return pending ? m.analysis_left(pending) : failed.length ? m.analysis_failed(failed.length) : m.analysis_done;
+	return pending
+		? m.analysis_left(pending)
+		: failed.length
+			? m.analysis_failed(failed.length)
+			: m.analysis_done;
 });
 
 /** How many activities are here more than once. */
@@ -130,7 +135,7 @@ export const intervalsCard = (
 	card((link: IntervalsConnection | null) => {
 		if (!link) return off();
 		return sync?.lastError
-			? { on: !sync.refused, text: sync.lastError, problem: true }
+			? { on: !sync.refused, text: syncProblem(sync.lastError), problem: true }
 			: { on: true, text: messages().intervals_both_ways };
 	})(connection);
 

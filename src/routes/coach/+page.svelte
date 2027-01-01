@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -51,57 +51,59 @@
 	const m = messages();
 
 	// Only a successful lookup without a plan is an empty state. A failed read needs its own message.
-	let state: 'loading' | 'empty' | 'ready' | 'error' = 'loading';
+	let status = $state<'loading' | 'empty' | 'ready' | 'error'>('loading');
 	/** The plan with the coach's decision for today; null while it is read. */
-	let overview: CoachOverviewDto | null = null;
+	let overview = $state.raw<CoachOverviewDto | null>(null);
 	/** Goes up when the plan is replaced; older answers are then ignored. */
 	let overviewVersion = 0;
 	/** What was removed, in words. */
-	let resetMessage = '';
+	let resetMessage = $state('');
 	/** Why the plan could not be read, in words. */
-	let errorMessage = '';
+	let errorMessage = $state('');
 	/** Why the recorder could not be opened, in words. */
-	let launchError = '';
+	let launchError = $state('');
 	// Inputs load separately: a failed read hides the forms but never blocks today's decision.
-	let inputs: { wellness: CheckIn | null; coverage: Coverage | null } | null = null;
+	let inputs = $state.raw<{ wellness: CheckIn | null; coverage: Coverage | null } | null>(null);
 	/** Why the check-in could not be read, in words. */
-	let inputsError = '';
+	let inputsError = $state('');
 	// Saved history feeds the setup's preview; generation re-reads it at submit.
-	let history: readonly PlanningEvidence[] | null = null;
+	let history = $state.raw<readonly PlanningEvidence[] | null>(null);
 	/** Why earlier training could not be read, in words. */
-	let historyError = '';
+	let historyError = $state('');
 	// Undefined until read, so the first plan's setup starts from your usual days.
-	let suggestedDays: GeneratePlanInput['availability'] | undefined = undefined;
+	let suggestedDays = $state.raw<GeneratePlanInput['availability']>();
 	/** Why the usual training days could not be found, in words. */
-	let suggestionError = '';
+	let suggestionError = $state('');
 	// Form, heart rate and threshold estimates load beside the overview; a failure says so.
-	let signals: PlanSignals = NO_SIGNALS;
+	let signals = $state.raw<PlanSignals>(NO_SIGNALS);
 	/** The coach's warnings about a goal plan. */
-	let goalWarnings: GoalWarningsDto | null = null;
+	let goalWarnings = $state.raw<GoalWarningsDto | null>(null);
 	/** True while those warnings are being worked out. */
-	let goalWarningsChecking = false;
+	let goalWarningsChecking = $state(false);
 	/** Why the warnings could not be worked out, in words. */
-	let goalWarningsError = '';
+	let goalWarningsError = $state('');
 	/** The number of the newest question; older answers are ignored. */
 	let goalWarningsRequest = 0;
 	/** Owner-approved goal templates; the plan setup shows a poster for each. */
-	let goalTemplates: readonly GoalTemplate[] = [];
+	let goalTemplates = $state.raw<readonly GoalTemplate[]>([]);
 	/** The day on the road with the activities behind it; read again for every overview. */
-	let day: CoachDay | null = null;
+	let day = $state.raw<CoachDay | null>(null);
 	/** Why today could not be read, in words. */
-	let dayError = '';
+	let dayError = $state('');
 	/** The number of the newest reading; older answers are ignored. */
 	let dayRequest = 0;
 	/** Focus the road's heading once it exists after a save (the overview load is async). */
-	let focusRoad = false;
+	let focusRoad = $state(false);
 	/** Which sheet is open on the Coach page. */
-	let coachSheet: 'feel' | 'why' | 'plan' | null = null;
+	let coachSheet = $state<'feel' | 'why' | 'plan' | null>(null);
 	/** Which row of "Your plan" is open below it; sheets stack, closing one shows the one below. */
-	let planSheet: 'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null = null;
+	let planSheet = $state<'weeks' | 'checks' | 'heart' | 'coverage' | 'missed' | 'reset' | null>(
+		null
+	);
 	/** The sheet another page asked for, opened once the plan shows; goal plans have none. */
 	let asked = page.state.coachSheet;
 	/** The route that the Routes page asked to make a goal of; the setup opens with it. */
-	let askedRoute = page.state.goalRoute ?? null;
+	let askedRoute = $state.raw(page.state.goalRoute ?? null);
 	/** Opens the sheet that another page asked for. */
 	function openAsked() {
 		if (asked && !goalDirected) {
@@ -111,21 +113,33 @@
 		asked = undefined;
 	}
 	// The season as a climb; legacy keeps its road report, goal plans get warning-only checks.
-	$: goalDirected = overview?.plan.planningMode === 'goal-directed';
-	$: if (overview && day) openAsked();
-	$: report = overview && !goalDirected ? roadReport(overview.plan, overview.audit) : null;
+	const goalDirected = $derived(overview?.plan.planningMode === 'goal-directed');
+	$effect(() => {
+		if (overview && day) untrack(openAsked);
+	});
+	/** How the plan goes, for a plan without an event. */
+	const report = $derived(
+		overview && !goalDirected ? roadReport(overview.plan, overview.audit) : null
+	);
 	/** Reads form, heart rate and estimates. */
 	async function loadSignals(value: CoachOverviewDto | null) {
 		if (!value) return;
 		const read = await readSignals(await application(), value.plan);
 		if (overview?.plan.id === value.plan.id) signals = read;
 	}
-	$: void loadSignals(overview).catch(() => {
-		// The app did not start; the overview's own read reports that.
+	// Everything that follows the plan is read again when the plan is, and only then.
+	$effect(() => {
+		const value = overview;
+		untrack(() => {
+			void loadSignals(value).catch(() => {
+				// The app did not start; the overview's own read reports that.
+			});
+			// Evaluate once per plan id, revision and day (the use case de-duplicates);
+			// the GoalWarningsEvaluated subscription below re-reads the newest after a check-in.
+			void loadGoalWarnings(value);
+			void loadDay(value);
+		});
 	});
-	// Evaluate once per plan id, revision and day (the use case de-duplicates);
-	// the GoalWarningsEvaluated subscription below re-reads the newest after a check-in.
-	$: void loadGoalWarnings(overview);
 
 	/** Read the road for an overview; a newer overview makes an older read's outcome void. */
 	async function loadDay(value: CoachOverviewDto | null) {
@@ -144,9 +158,10 @@
 			if (request === dayRequest) dayError = String(error);
 		}
 	}
-	$: void loadDay(overview);
 	// After a save, focus the road's heading once the road and its overview exist.
-	$: if (focusRoad && day && road) focusSavedRoad();
+	$effect(() => {
+		if (focusRoad && day && road) untrack(focusSavedRoad);
+	});
 	/** Gives the road the keyboard after a save. */
 	function focusSavedRoad() {
 		focusRoad = false;
@@ -154,21 +169,26 @@
 	}
 
 	// Bleed on when the road shows, off while the setup page is open.
-	$: setBleed(state === 'ready' && !!day && !changing);
+	$effect(() => {
+		const bleed = status === 'ready' && !!day && !changing;
+		untrack(() => setBleed(bleed));
+	});
 
 	// Determine the art for the road from the plan's goal template.
-	$: art = overview ? planArt(goalTemplates, overview.plan) : 'fitness';
+	const art = $derived(overview ? planArt(goalTemplates, overview.plan) : 'fitness');
 
 	// An unread refresh leaves the last road in place and says so on the card.
-	$: note =
+	const note = $derived(
 		day &&
-		dayNote(day, {
-			checkIn: inputs?.wellness ?? null,
-			goalWarnings: goalWarnings?.warnings ?? [],
-			checksFailed: goalDirected && goalWarningsError !== '',
-			launchError: launchError || dayError
-		});
-	$: whyReasons = day ? dayReasons(day) : [];
+			dayNote(day, {
+				checkIn: inputs?.wellness ?? null,
+				goalWarnings: goalWarnings?.warnings ?? [],
+				checksFailed: goalDirected && goalWarningsError !== '',
+				launchError: launchError || dayError
+			})
+	);
+	/** The reasons behind today, in words. */
+	const whyReasons = $derived(day ? dayReasons(day) : []);
 
 	// Opening a planned workout also stores a library copy, so it can be ridden offline later.
 	const readWorkout = plannedWorkoutReader();
@@ -282,18 +302,18 @@
 					if (!active || again || version !== overviewVersion) continue;
 					if (!result.ok) {
 						errorMessage = result.error;
-						state = 'error';
+						status = 'error';
 					} else if (!result.value) {
-						state = 'empty';
+						status = 'empty';
 					} else {
 						overview = result.value;
-						state = 'ready';
+						status = 'ready';
 					}
 				} while (active && again);
 			} catch (error: unknown) {
 				if (!active) return;
 				errorMessage = String(error);
-				state = 'error';
+				status = 'error';
 			} finally {
 				reading = false;
 			}
@@ -314,7 +334,7 @@
 		// A session saved just before opening Coach is still being reviewed in the background:
 		// show the revised plan once that review, its checks or its replan are committed.
 		const planChanged = () => {
-			if (active && state !== 'error') void readOverview();
+			if (active && status !== 'error') void readOverview();
 		};
 		const unsubscribe = [
 			onNewDay(() => {
@@ -417,13 +437,13 @@
 			resetMessage = '';
 			changing = false;
 			askedRoute = null;
-			state = 'ready';
-			// The setup is gone, and the focus with it: the reactive block below brings
+			status = 'ready';
+			// The setup is gone, and the focus with it: the effect above brings
 			// the new road's heading into view once the road has rendered.
 			focusRoad = true;
 		} catch (cause) {
 			errorMessage = m.error_saved_refresh(String(cause));
-			state = 'error';
+			status = 'error';
 		}
 	}
 
@@ -475,12 +495,10 @@
 			launchError = '';
 			errorMessage = '';
 			resetMessage = m.plans_removed(result.value);
-			state = 'empty';
+			status = 'empty';
 			return result;
 		} catch (error) {
-			return err(
-				m.error_reset(error instanceof Error ? error.message : String(error))
-			);
+			return err(m.error_reset(error instanceof Error ? error.message : String(error)));
 		}
 	}
 
@@ -488,11 +506,11 @@
 	 * The change setup is open; it closes once a replacement plan is saved. The earlier plan
 	 * and its history stay saved; the coach always shows the newest plan.
 	 */
-	let changing = askedRoute !== null;
+	let changing = $state(page.state.goalRoute != null);
 	/** The road on the page. */
-	let road: CoachRoad | undefined;
+	let road = $state<CoachRoad>();
 	/** Who is on the road, as chosen on the Athlete page. */
-	let who: 'man' | 'woman' = 'man';
+	let who = $state<'man' | 'woman'>('man');
 
 	/**
 	 * Apply the checks with or without confirmed misses, then reload the saved
@@ -513,9 +531,7 @@
 			overview = refreshed.value;
 			return adapted;
 		} catch (error) {
-			return err(
-				m.error_adaptation(error instanceof Error ? error.message : String(error))
-			);
+			return err(m.error_adaptation(error instanceof Error ? error.message : String(error)));
 		}
 	}
 </script>
@@ -534,11 +550,11 @@
 	<RoutePicker {chosen} disabled={busy} onpick={pick} />
 {/snippet}
 
-{#if state === 'loading'}
+{#if status === 'loading'}
 	<p role="status" aria-live="polite">{m.loading}</p>
-{:else if state === 'error'}
+{:else if status === 'error'}
 	<p role="alert">{errorMessage}</p>
-{:else if state === 'empty'}
+{:else if status === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
 		<h2 id="empty-heading" class="visually-hidden">{m.new_plan}</h2>
 		{#if resetMessage}<p role="status">{resetMessage}</p>{/if}
@@ -598,7 +614,7 @@
 		{/key}
 	</section>
 {:else if overview && day}
-	{@const { card } = day.road}
+	{const { card } = $derived(day.road)}
 	<CoachRoad
 		bind:this={road}
 		overview={day.road}
@@ -616,11 +632,7 @@
 		onWhy={() => (coachSheet = 'why')}
 	/>
 	{#if coachSheet === 'feel'}
-		<Sheet
-			title={m.how_feel}
-			open={coachSheet === 'feel'}
-			onclose={() => (coachSheet = null)}
-		>
+		<Sheet title={m.how_feel} open={coachSheet === 'feel'} onclose={() => (coachSheet = null)}>
 			{#if inputs}
 				<WellnessCheckIn
 					current={inputs.wellness}
@@ -692,8 +704,8 @@
 				open={true}
 				onclose={() => (planSheet = null)}
 			>
-				{@const ids = overview.plan.weeks.flatMap(({ sessions }) =>
-					sessions.map(({ workoutId }) => workoutId)
+				{const ids = $derived(
+					overview.plan.weeks.flatMap(({ sessions }) => sessions.map(({ workoutId }) => workoutId))
 				)}
 				{#await workoutTitles(ids).catch(() => null)}
 					<PlanView plan={overview.plan} audit={overview.audit} />

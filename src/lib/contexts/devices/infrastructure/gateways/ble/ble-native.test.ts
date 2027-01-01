@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { manualClock } from '../../../domain/ports';
+import { manualClock } from '../../../domain/memory';
 import type { SensorSample } from '../../../domain/model';
 import { GATT } from '../../acl/gatt-sensors';
 import { HeartRateGateway } from './gatt-sensors';
@@ -35,11 +35,11 @@ function fakePlugin(
 			value: { id: 'AA:BB:CC:DD:EE:FF', name: 'Strap' }
 		}),
 		listDevices: async () => ({ devices: [] }),
-		connect: async (id) => {
+		connect: async ({ id }) => {
 			calls.connect.push(id);
 			return { ok: true, value: undefined };
 		},
-		disconnect: async (id) => {
+		disconnect: async ({ id }) => {
 			calls.disconnect.push(id);
 		},
 		discover: async () => {
@@ -50,7 +50,7 @@ function fakePlugin(
 			calls.read++;
 			return { ok: true, value: { bytes: [1, 2, 3] } };
 		},
-		write: async (_id, _service, _characteristic, bytes, withResponse) => {
+		write: async ({ bytes, withResponse }) => {
 			calls.write.push({ bytes, withResponse });
 			return { ok: true, value: undefined };
 		},
@@ -58,11 +58,12 @@ function fakePlugin(
 			calls.startNotifications++;
 			return { ok: true, value: undefined };
 		},
-		stopNotifications: async () => {},
+		stopNotifications: async () => ({ ok: true, value: undefined }),
 		addListener: (async (event: 'notification' | 'disconnect', listener: never) => {
 			(event === 'notification' ? notifications : disconnections).add(listener);
 			return {
-				remove: () => void (event === 'notification' ? notifications : disconnections).delete(listener)
+				remove: () =>
+					void (event === 'notification' ? notifications : disconnections).delete(listener)
 			};
 		}) as BleTransportPlugin['addListener'],
 		...overrides
@@ -86,9 +87,7 @@ describe('bleTransportPlugin injection', () => {
 	it('is absent in a plain browser and reads the injected plugin natively', () => {
 		expect(bleTransportPlugin({})).toBeUndefined();
 		const plugin = fakePlugin().plugin;
-		expect(
-			bleTransportPlugin({ Capacitor: { Plugins: { BleTransport: plugin } } })
-		).toBe(plugin);
+		expect(bleTransportPlugin({ Capacitor: { Plugins: { BleTransport: plugin } } })).toBe(plugin);
 	});
 });
 
@@ -136,10 +135,9 @@ describe('native Bluetooth adapter', () => {
 
 	it('connects, discovers services once per link and expands SIG aliases', async () => {
 		const service = uuid(GATT.heartRate.service);
-		const fake = fakePlugin(
-			{},
-			[{ uuid: service, characteristics: [uuid(GATT.heartRate.measurement)] }]
-		);
+		const fake = fakePlugin({}, [
+			{ uuid: service, characteristics: [uuid(GATT.heartRate.measurement)] }
+		]);
 		const device = await pick(fake);
 		const server = await device.gatt!.connect();
 		expect(server.connected).toBe(true);
@@ -270,5 +268,28 @@ describe('existing gateways over the native adapter', () => {
 		expect(samples).toHaveLength(1);
 		expect(samples[0].hr).toBe(120);
 		await gateway.disconnect();
+	});
+});
+
+it('asks one thing at a time, and misses a part the way a browser does', async () => {
+	const service = uuid(GATT.heartRate.service);
+	const measurement = uuid(GATT.heartRate.measurement);
+	let busy = 0;
+	let most = 0;
+	const slow = async () => {
+		most = Math.max(most, ++busy);
+		await new Promise((resolve) => setTimeout(resolve, 1));
+		busy--;
+		return { ok: true as const, value: { bytes: [1] } };
+	};
+	const fake = fakePlugin({ read: slow }, [{ uuid: service, characteristics: [measurement] }]);
+	const device = await pick(fake);
+	const found = await (await device.gatt!.connect()).getPrimaryService(service);
+	const characteristic = await found.getCharacteristic(measurement);
+	await Promise.all([1, 2, 3].map(() => characteristic.readValue()));
+	expect(most).toBe(1);
+	// The trainer code tells a missing part from a broken link by this name.
+	await expect(found.getCharacteristic(uuid(0x2acd))).rejects.toMatchObject({
+		name: 'NotFoundError'
 	});
 });

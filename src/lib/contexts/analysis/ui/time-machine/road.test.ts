@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import {
-	area,
-	ease,
-	pull,
-	race,
-	smooth,
-	spotAt,
-	STEPS,
-	strip,
-	tugOfWar,
-	type Road
-} from './road';
+import { area, ease, pull, race, type Road, smooth, spotAt, STEPS, strip } from './road';
 
 const bends = [
 	[0, 400],
@@ -73,18 +62,10 @@ describe('the tug of war', () => {
 	it('stays in the middle when a value is missing', () => {
 		expect([pull(null, 100), pull(100, null), pull(100, 0)]).toEqual([0, 0, 0]);
 	});
-	it('draws one closed side', () => {
-		const d = tugOfWar([0, 10, -10], 300, 300);
-		expect(d).toBe(
-			'M-2 -2H150V0C150 18 150 0 150 18V82C150 100 180 100 180 118V182C180 200 120 200 120 218V302H-2z'
-		);
-	});
 });
 
 it('draws the year as an area, a missing day a gap and not the floor', () => {
 	expect(area([10, null, 20], 100, 50, 20)).toBe('M0 25L0 50L0 50zM100 0L100 50L100 50z');
-	expect(area([10, 20, null, 20], 150, 50, 20)).toBe(
-		'M0 25L50 0L50 50L0 50zM150 0L150 50L150 50z'
-	);
+	expect(area([10, 20, null, 20], 150, 50, 20)).toBe('M0 25L50 0L50 50L0 50zM150 0L150 50L150 50z');
 	expect(area([10], 100, 50, 20)).not.toContain('NaN');
 });

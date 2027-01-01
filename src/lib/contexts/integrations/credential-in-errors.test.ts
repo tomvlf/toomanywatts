@@ -23,12 +23,9 @@ import {
 	memoryImportState,
 	memoryOAuthConfigSource,
 	memoryPendingOAuthStore
-} from './domain/ports';
+} from './domain/memory';
 import { intervalsGateway, type HttpDeps } from './infrastructure/gateways/intervals.http';
-import {
-	oauthRouteGateway,
-	type OAuthRouteDeps
-} from './infrastructure/gateways/oauth-route.http';
+import { oauthRouteGateway, type OAuthRouteDeps } from './infrastructure/gateways/oauth-route.http';
 import {
 	BeginOAuthConnect,
 	CompleteOAuthConnect,
@@ -88,7 +85,11 @@ const timeout = () => {
 const networkError = () => {
 	throw new TypeError('fetch failed');
 };
-const offline = () => scripted(() => http(200), () => false);
+const offline = () =>
+	scripted(
+		() => http(200),
+		() => false
+	);
 
 /** Routes one scripted fetch by URL: config route, exchange route, then the Intervals.icu API. */
 function dispatch(responses: {
@@ -154,22 +155,28 @@ describe('oauth route failure paths', () => {
 		];
 		for (const [mode, deps] of modes) {
 			const route = oauthRouteGateway(deps);
-			record(`route exchange ${mode}`, await route.exchange({
-				code: 'fake-code',
-				verifier: 'verifier-1',
-				redirectUri: pending.redirectUri,
-				clientId: '42'
-			}));
+			record(
+				`route exchange ${mode}`,
+				await route.exchange({
+					code: 'fake-code',
+					verifier: 'verifier-1',
+					redirectUri: pending.redirectUri,
+					clientId: '42'
+				})
+			);
 		}
 		// A 404 means the deployment has no route: config reads null, exchange says so.
 		const absent = oauthRouteGateway(scripted(() => http(404)).deps);
 		expect(await absent.read()).toEqual({ ok: true, value: null });
-		record('route exchange absent', await absent.exchange({
-			code: 'fake-code',
-			verifier: 'verifier-1',
-			redirectUri: pending.redirectUri,
-			clientId: '42'
-		}));
+		record(
+			'route exchange absent',
+			await absent.exchange({
+				code: 'fake-code',
+				verifier: 'verifier-1',
+				redirectUri: pending.redirectUri,
+				clientId: '42'
+			})
+		);
 	});
 });
 
@@ -205,7 +212,9 @@ describe('connect and disconnect use-case failure paths', () => {
 		record('connect refused token', await refused(TOKEN));
 
 		const quota = ConnectIntervals({
-			gateway: intervalsGateway(scripted(() => jsonResponse(200, { id: 'i77', name: 'Test Rider' })).deps),
+			gateway: intervalsGateway(
+				scripted(() => jsonResponse(200, { id: 'i77', name: 'Test Rider' })).deps
+			),
 			store: { ...memoryConnectionStore(), write: () => err('quota') },
 			bus: new EventBus(),
 			clock: fixedClock(1),
@@ -221,9 +230,11 @@ describe('connect and disconnect use-case failure paths', () => {
 		};
 		record(
 			'begin while riding',
-			await BeginOAuthConnect({ ...beginDeps, config: memoryOAuthConfigSource(), riding: () => true })(
-				'https://app.example'
-			)
+			await BeginOAuthConnect({
+				...beginDeps,
+				config: memoryOAuthConfigSource(),
+				riding: () => true
+			})('https://app.example')
 		);
 		record(
 			'begin unconfigured',
@@ -264,7 +275,10 @@ describe('connect and disconnect use-case failure paths', () => {
 			});
 		record(
 			'complete without attempt',
-			await completeDeps({ pending: memoryPendingOAuthStore() })({ code: 'fake-code', state: 'state-1' })
+			await completeDeps({ pending: memoryPendingOAuthStore() })({
+				code: 'fake-code',
+				state: 'state-1'
+			})
 		);
 		record(
 			'complete state mismatch',
@@ -362,7 +376,8 @@ describe('the sweep', () => {
 	it('finds no sentinel in any error, URL, body or header but Authorization', () => {
 		expect(failures.length).toBeGreaterThanOrEqual(20);
 		for (const { mode, error } of failures)
-			for (const secret of SECRETS) expect(error, `${mode} leaked a credential`).not.toContain(secret);
+			for (const secret of SECRETS)
+				expect(error, `${mode} leaked a credential`).not.toContain(secret);
 		for (const call of calls) {
 			for (const secret of SECRETS) {
 				expect(call.url, 'credential in a URL').not.toContain(secret);
@@ -374,7 +389,9 @@ describe('the sweep', () => {
 				expect(headers, 'credential outside the Authorization header').toContain('Authorization');
 		}
 		// Sanity: the credentials really did travel, in the Authorization header only.
-		expect(calls.some((call) => JSON.stringify(call.init.headers).includes(`Bearer ${TOKEN}`))).toBe(true);
+		expect(
+			calls.some((call) => JSON.stringify(call.init.headers).includes(`Bearer ${TOKEN}`))
+		).toBe(true);
 		expect(calls.some((call) => JSON.stringify(call.init.headers).includes('Basic '))).toBe(true);
 	});
 });

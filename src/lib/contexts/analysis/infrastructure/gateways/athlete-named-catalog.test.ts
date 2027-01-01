@@ -2,12 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { err } from '$lib/shared-kernel/types';
 import {
-	memoryAthleteClimbRepository,
-	memoryNamedClimbCatalog,
 	type AthleteNamedClimb,
 	type NamedClimbCatalogEntry,
 	type NamedClimbCatalogPort
 } from '../../domain/ports';
+import { memoryAthleteClimbRepository, memoryNamedClimbCatalog } from '../../domain/memory';
 import { withAthleteClimbs } from './athlete-named-catalog';
 
 const shipped: NamedClimbCatalogEntry = {

@@ -6,7 +6,12 @@
  */
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import { credentialHint, type StoredConnection, type StoredCredential, type UploadRecord } from '../../domain/model';
+import {
+	credentialHint,
+	type StoredConnection,
+	type StoredCredential,
+	type UploadRecord
+} from '../../domain/model';
 import { isDay, type ImportState } from '../../domain/history';
 import type {
 	ConnectionStore,
@@ -362,7 +367,9 @@ function parsePlanSyncState(raw: unknown): PlanSyncState | null {
 		revision: row.revision,
 		syncedAt: row.syncedAt,
 		...(oldestDay ? { oldestDay } : {}),
-		...(newestDay ? { newestDay } : {})
+		...(newestDay ? { newestDay } : {}),
+		// Whatever is in it, its presence says that the push did not finish.
+		...(Array.isArray(row.unfinished) ? { unfinished: row.unfinished.filter(text) } : {})
 	};
 }
 

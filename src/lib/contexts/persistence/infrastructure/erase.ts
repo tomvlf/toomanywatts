@@ -6,6 +6,7 @@
 
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EraseStore } from '../domain/ports';
+import { phoneBackupPlugin } from './gateways/phone-backup-plugin';
 import { openTrainingDB, withTrainingDB } from './db';
 import { abortTransaction, storageError } from './errors';
 import { withStorageWrite } from './write-lock';
@@ -18,12 +19,16 @@ type Directory = Pick<FileSystemDirectoryHandle, 'keys' | 'removeEntry'>;
 interface BrowserStorage {
 	/** Include settings and credentials that never enter IndexedDB backups. */
 	local: () => Pick<Storage, 'clear' | 'length'> | undefined;
+	/** What a tab remembers until it closes: a sign-in under way, answers being filled in. */
+	session: () => Pick<Storage, 'clear'> | undefined;
 	/** Enumerate origin caches, including any retained offline shell. */
 	caches: () => Pick<CacheStorage, 'keys' | 'delete'> | undefined;
 	/** Supply the registration list used both before and after removal. */
 	workers: () => { getRegistrations(): Promise<readonly Registration[]> } | undefined;
 	/** Resolve the private origin root, not a user-selected directory. */
 	directory: () => Promise<Directory> | undefined;
+	/** The file Android's own backup may copy; undefined outside the Android app. */
+	phoneCopy: () => { remove(): Promise<void> } | undefined;
 	/** Discard in-memory state after successful cleanup. */
 	reload: () => void;
 }
@@ -32,20 +37,23 @@ interface BrowserStorage {
 const browser: BrowserStorage = {
 	/** Access localStorage lazily because reading the browser property itself can throw. */
 	local: () => globalThis.localStorage,
+	/** The same for what this tab remembers. */
+	session: () => globalThis.sessionStorage,
 	/** Open Cache Storage for the current origin rather than targeting one shell version. */
 	caches: () => globalThis.caches,
 	/** Include inactive registrations, not just the worker controlling this page. */
 	workers: () => globalThis.navigator?.serviceWorker,
 	/** Leave an unsupported private file system detectable as an incomplete cleanup step. */
 	directory: () => globalThis.navigator?.storage?.getDirectory?.(),
+	/** Looked up at the erase: the native side is there only in the Android app. */
+	phoneCopy: () => phoneBackupPlugin(),
 	/**
 	 * Re-enter Settings once the storage checks have passed, without the fragment: that is the
 	 * open panel, and the rider comes back to the page, not to the field for the typed word.
 	 */
 	reload: () => {
 		const { pathname, search } = globalThis.location;
-		globalThis.history.replaceState(globalThis.history.state, '', pathname + search);
-		globalThis.location.reload();
+		globalThis.location.replace(pathname + search);
 	}
 };
 
@@ -56,6 +64,7 @@ const browser: BrowserStorage = {
 async function eraseBrowserStorage(storage: BrowserStorage) {
 	// Unregister workers before deleting caches to reduce the risk of repopulating the shell.
 	const steps = [
+		["The copy for Android's backup", async () => storage.phoneCopy()?.remove()],
 		[
 			'Local settings',
 			async () => {
@@ -65,6 +74,7 @@ async function eraseBrowserStorage(storage: BrowserStorage) {
 				if (local.length !== 0) throw new Error('Some settings remain.');
 			}
 		],
+		['What this tab remembers', async () => storage.session()?.clear()],
 		[
 			'Service workers',
 			async () => {

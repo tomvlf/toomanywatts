@@ -22,8 +22,7 @@ Scope and precedence:
   read tokens through `cssColors` and redraw on `onColorSchemeChange`
   ([src/lib/ui/css-color.ts](../src/lib/ui/css-color.ts)). `tests/agentic/color-tokens.test.ts` rejects
   literals and `tests/agentic/color-schemes.test.ts` checks AA contrast in every scheme.
-- The logo belongs to the brand guidelines (`docs/brand-guidelines.md`, planned, not yet in the
-  repository).
+- There are no brand guidelines yet; the logo stays as it is.
 - Each context's `CONTEXT.md` still says what that context must never do. These rules say what its
   screens must look and feel like.
 

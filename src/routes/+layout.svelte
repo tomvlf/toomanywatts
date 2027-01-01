@@ -7,10 +7,22 @@ Back does.
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { bus, selectedSport, startIntervalsSync } from '$lib/composition';
+	import {
+		bus,
+		selectedSport,
+		phoneCopyWaits,
+		startIntervalsSync,
+		startPhoneBackup
+	} from '$lib/composition';
 	import { getSport, sportName } from '$lib/shared-kernel/sports';
-	import { colorScheme, isNative, language, registerServiceWorker } from '$lib/contexts/app-shell/module';
+	import {
+		colorScheme,
+		isNative,
+		language,
+		registerServiceWorker
+	} from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
@@ -57,7 +69,9 @@ Back does.
 		older = $state(false),
 		/** The browser's offer to install the app; empty when there is none. */
 		install = $state<Event & { prompt: () => Promise<void> }>(),
-		failures = $state<string[]>([]);
+		failures = $state<string[]>([]),
+		/** A copy of the data came along from another phone and waits for an answer. */
+		phoneCopy = $state(false);
 	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
 	function offer(event: Event) {
 		if ('prompt' in event && typeof event.prompt === 'function') {
@@ -75,6 +89,7 @@ Back does.
 		// triggers on every page at app start, so an unfinished history import resumes by
 		// itself instead of waiting for a page that composes the whole application.
 		startIntervalsSync();
+		startPhoneBackup();
 		const stop = bus.on('pwa:error', (message) => (error = message));
 		const stopFailures = bus.on('BackgroundTaskFailed', ({ message }) => {
 			failures = addBackgroundFailure(failures, message);
@@ -130,6 +145,7 @@ Back does.
 		returnTo = navigation.type === 'popstate' ? (navigation.to?.scroll?.y ?? null) : null;
 	});
 	afterNavigate(() => {
+		void phoneCopyWaits().then((waits) => (phoneCopy = waits));
 		stopScroll?.();
 		stopScroll = undefined;
 		const main = document.getElementById('main-content');
@@ -140,7 +156,9 @@ Back does.
 	/** A ride without a session, in the sport last looked at. */
 	function freeRide() {
 		const sport = getSport(selectedSport.id);
-		const name = sport.ok ? sportName(sport.value.id, sport.value.label) : sportName('ride', 'Ride');
+		const name = sport.ok
+			? sportName(sport.value.id, sport.value.label)
+			: sportName('ride', 'Ride');
 		return {
 			label: m.free_sport(name),
 			sport: selectedSport.id
@@ -175,11 +193,18 @@ Back does.
 	{#if !page.url.pathname.startsWith('/player')}
 		<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />
 	{/if}
+	{#if phoneCopy && !['/player', '/settings'].some((path) => page.url.pathname.startsWith(path))}
+		<p role="status">
+			{m.phone_copy_found} <a href={resolve('/settings#backups')}>{m.phone_copy_open}</a>
+		</p>
+	{/if}
 	{#if install}<button onclick={promptInstall}>{m.install_app}</button>{/if}
 	{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
 			{m.apply_update}
 		</button>{/if}
-	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{m.update_refusal}</p>{/if}
+	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">
+			{m.update_refusal}
+		</p>{/if}
 	{#if older && !page.url.pathname.startsWith('/player')}
 		<p role="status">
 			{m.updated_other_tab}
@@ -199,7 +224,7 @@ Back does.
      words and every date and number formats itself in the new locale. -->
 {#key locale.active}
 	{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
-	<main id="main-content" class="wrap" class:bleed tabindex="-1">
+	<main id="main-content" class={['wrap', { bleed }]} tabindex="-1">
 		<div class="shell-notices">{@render shellNotices()}</div>
 		{@render children()}
 	</main>

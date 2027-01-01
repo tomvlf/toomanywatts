@@ -6,7 +6,7 @@ import { nativeScreenWake, type ScreenOnPlugin, type WakePage } from './screen-w
 function fakePlugin(options: { refuse?: boolean; throw?: boolean } = {}) {
 	const calls: boolean[] = [];
 	const plugin: ScreenOnPlugin = {
-		setScreenOn: (on) => {
+		setScreenOn: ({ on }) => {
 			calls.push(on);
 			if (options.throw) return Promise.reject(new Error('bridge dead'));
 			if (options.refuse && on)

@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { strToU8, strFromU8, zipSync, Zip, ZipDeflate } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { Formats, FORMAT_LIMITS } from './index';
+import { parseFit } from './fit';
+import { parseGpx } from './gpx';
+import { FORMAT_LIMITS } from './limits';
 import { openZip, readZip, unzipEntries, writeZip, zipEntries } from './zip';
 
 const fixture = (name: string) =>
@@ -14,7 +16,7 @@ describe('bounded ZIP codec', () => {
 		if (!result.ok) throw new Error(result.error);
 		expect([...result.value.keys()]).toEqual(['route.gpx', 'notes.txt']);
 		expect(strFromU8(result.value.get('notes.txt')!)).toContain('Synthetic fixture');
-		expect(Formats.parseGpx(strFromU8(result.value.get('route.gpx')!)).ok).toBe(true);
+		expect(parseGpx(strFromU8(result.value.get('route.gpx')!)).ok).toBe(true);
 		expect(unzipEntries(zipEntries(result.value))).toEqual(result);
 		expect(unzipEntries(zipEntries(new Map()))).toEqual({ ok: true, value: new Map() });
 	});
@@ -23,7 +25,7 @@ describe('bounded ZIP codec', () => {
 		const result = unzipEntries(fixture('strava.zip'));
 		if (!result.ok) throw new Error(result.error);
 		expect([...result.value.keys()]).toEqual(['activities.csv', 'activities/42.fit']);
-		const activity = Formats.parseFit(result.value.get('activities/42.fit')!);
+		const activity = parseFit(result.value.get('activities/42.fit')!);
 		expect(activity).toMatchObject({ ok: true, value: { sport: 'ride' } });
 	});
 

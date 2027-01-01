@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	// The Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): what the
 	// athlete's body can do today and nothing about the past. The picture stands first with the
 	// day's form in words; the three labels on the figure open the threshold sheets, and a
 	// label's mark accepts the app's suggestion in one tap. The panel under the picture on a
 	// phone and to its right on a wide screen holds the zones table. The figure's switch changes
 	// the drawing and nothing else.
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { getSport, sportName, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -78,6 +80,8 @@
 	const status = $derived(
 		form === null ? null : form.ok ? formStatus(form.value) : { word: '--', line: '' }
 	);
+	/** Recent activities without a training load: today's numbers are too low without them. */
+	const leftOut = $derived(form?.ok ? (form.value?.leftOut ?? 0) : 0);
 	/** The weight in kilograms; null when unknown. */
 	const kg = $derived(weight?.ok ? weight.value : null);
 	/** The water in the bottle on the floor: the newest day's form, empty while unknown. */
@@ -96,7 +100,7 @@
 	const labels = $derived.by(() => {
 		const view = overview?.ok ? overview.value : null;
 		const primary = view?.primary ?? null;
-		const perKg = ride && primary && kg !== null ? (primary.value / kg).toFixed(2) : null;
+		const perKg = ride && primary && kg !== null ? formatNumber(primary.value / kg, 2, true) : null;
 		return {
 			...(usesHr
 				? {
@@ -128,7 +132,7 @@
 					weight === null
 						? ''
 						: weight.ok && weight.value !== null
-							? `${weight.value.toFixed(1)} kg`
+							? `${formatNumber(weight.value, 1, true)} kg`
 							: '--',
 				small: m.weight,
 				mark: null
@@ -173,7 +177,18 @@
 				<p class="line">{m.today}</p>
 				{#if status}
 					<h1><span class="visually-hidden">{m.athlete_colon}</span>{status.word}</h1>
-					<p class="more">{status.line}</p>
+					<p class="more">
+						{status.line}
+						{#if leftOut}
+							<a
+								class="left-out"
+								href={resolve('/activities')}
+								aria-label={m.without_load(leftOut)}
+							>
+								+{leftOut} ?
+							</a>
+						{/if}
+					</p>
 				{:else}
 					<p class="more" role="status">{m.loading}</p>
 				{/if}
@@ -308,6 +323,14 @@
 		max-width: 9rem;
 		margin: 0.4rem 0 0;
 		font-size: 1.0625rem;
+	}
+	.left-out {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: inherit;
+		font-weight: 700;
+		pointer-events: auto;
 	}
 	.switch {
 		position: absolute;

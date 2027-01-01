@@ -1,1 +1,0 @@
-import{tt as e}from"./D9n3c10v.js";var t=e({on:!1});function n(e){t.on=e}export{n,t};

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { manualClock, memoryRegistry, SimulatedTrainerGateway } from '../../domain/ports';
+import { SimulatedTrainerGateway } from '../../domain/ports';
+import { manualClock, memoryRegistry } from '../../domain/memory';
 import { connectionBoard } from '../../domain/services/connection-board';
 import { ConnectDevice } from './ConnectDevice';
 import { DisconnectDevice } from './DisconnectDevice';

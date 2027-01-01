@@ -11,6 +11,7 @@ const p = pluralForms('nl');
 
 export const nl: Messages = {
 	close: 'Sluiten',
+	sheet_failed: (reason: string) => `Dit deel kan niet worden getoond: ${reason}`,
 	back: 'Terug',
 
 	flow_comes_in: 'Wat binnenkomt',

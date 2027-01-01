@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { formatClock } from '$lib/shared-kernel/units';
@@ -143,8 +144,8 @@
 			context.lineTo(LEFT + plotWidth, top);
 			context.stroke();
 			context.fillStyle = palette.ink;
-			context.fillText(`${max.toFixed(meta.digits)} ${meta.unit}`, 2, top + 12);
-			context.fillText(`${min.toFixed(meta.digits)}`, 2, top + panelHeight - 2);
+			context.fillText(`${formatNumber(max, meta.digits, true)} ${meta.unit}`, 2, top + 12);
+			context.fillText(formatNumber(min, meta.digits, true), 2, top + panelHeight - 2);
 
 			/** Draws one line; it stops where a value is missing. */
 			const stroke = (data: readonly (number | null)[], color: string, dashed: boolean) => {
@@ -299,12 +300,11 @@
 
 <section aria-labelledby="timeline-heading">
 	<h2 id="timeline-heading">{m.through_the_activity}</h2>
-	<p class="legend" aria-label={m.chart_lines}>
+	<p class="legend" role="group" aria-label={m.chart_lines}>
 		{#each line.channels as channel (channel)}
 			<span>
 				<span
-					class="chip"
-					class:dashed={channel === 'target'}
+					class={['chip', { dashed: channel === 'target' }]}
 					style="--chip: var({CHANNELS[channel].token})"
 				></span>
 				{CHANNELS[channel].label}

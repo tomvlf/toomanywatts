@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { ok } from '$lib/shared-kernel/types';
-import { fakeLocationGateway, type GeoFix } from './ports';
+import { type GeoFix } from './ports';
+import { fakeLocationGateway } from './memory';
 import { tracker } from './tracking';
 import { rollup } from './services/rollup';
 

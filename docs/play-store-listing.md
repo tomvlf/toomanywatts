@@ -1,5 +1,9 @@
 # Play Store listing (DRAFT)
 
+> **Do not submit yet.** In the Android app, Bluetooth sensors and recording with the screen off do not
+> work. Repair them and test them on a real phone first (`plans/pending/android-app.md`, 2.5 and 3.4). Then
+> put back the texts under [After the repair](#after-the-repair).
+
 > Draft for the Play Console. Fill the contact email and asset choices at submission.
 > Store assets can come from `static/icons/` (512.png, maskable-512.png) and screenshots
 > taken on the owner's devices during the manual test protocol.
@@ -49,15 +53,11 @@ What else makes it different
 
 Outside
 
-Press Start, put your phone in your pocket and go. Your run or ride is recorded with the screen off, even without a signal.
+Press Start and go. Your run or ride is recorded while the screen is on, even without a signal.
 
 Inside
 
-Running? Connect your Bluetooth treadmill and see your pace, your heart rate and the time left. You stay in charge: the app never starts the belt for you.
-
-Cycling? Connect your smart trainer and pick one of thousands of workouts. The trainer sets the resistance. You can also ride a route or one of your own climbs and feel the slope.
-
-No equipment? You can still plan, record and follow your progress.
+Pick one of thousands of workouts and follow it step by step. This app cannot connect to treadmills, smart trainers or heart rate straps yet. Too Many Watts in the Chrome browser can.
 
 Already have years of training?
 
@@ -69,13 +69,35 @@ There is no subscription, and nothing is locked. The code is open source, so any
 
 Good to know
 
-• Works with Bluetooth heart rate straps, running footpods, power meters, cadence sensors, and treadmills and smart trainers that use FTMS (or FE-C on Tacx). ANT+ is not supported.
+• This app does not connect to Bluetooth or ANT+ sensors yet.
 • The workout library is mostly for cycling. There are 19 running workouts so far.
-• Your training is only on your phone, so make a backup now and then in Settings. If you remove the app, its data goes too.
-• You need internet only for map backgrounds and for services you choose to use, such as Intervals.icu, Strava uploads or the AI chat.
+• Your training is only on your phone, so make a backup now and then in Settings, or let Android's own backup take your data along. That is off until you switch it on.
+• You need internet only for map backgrounds and for services you choose to use, such as Intervals.icu or the AI chat.
 • To use the AI chat, you add your own Mistral key, and Mistral may charge you for it. Your questions and the training data needed to answer them then go to Mistral.
 • There are no virtual worlds, online races or followers here. Just you and your training.
 • Too Many Watts is not a medical device and does not give medical advice. If you are ill, injured or unsure, ask a doctor before you train.
+```
+
+## After the repair
+
+These go back into the description once both work on a real phone.
+
+```text
+Outside
+
+Press Start, put your phone in your pocket and go. Your run or ride is recorded with the screen off, even without a signal.
+
+Inside
+
+Running? Connect your Bluetooth treadmill and see your pace, your heart rate and the time left. You stay in charge: the app never starts the belt for you.
+
+Cycling? Connect your smart trainer and pick one of thousands of workouts. The trainer sets the resistance. You can also ride a route or one of your own climbs and feel the slope.
+
+No equipment? You can still plan, record and follow your progress.
+
+Good to know
+
+• Works with Bluetooth heart rate straps, running footpods, power meters, cadence sensors, and treadmills and smart trainers that use FTMS. ANT+ is not supported.
 ```
 
 ## Category
@@ -88,4 +110,4 @@ Health & Fitness
 
 ## Privacy policy URL
 
-[PROJECT SITE URL]/privacy (host [docs/privacy-policy.md](privacy-policy.md) there first)
+<https://toomanywatts.eu/privacy>

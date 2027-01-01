@@ -68,12 +68,11 @@ mark says what became of it. Tapping one shows that day.
 
 <div class="week" role="group" aria-label={m.this_week} bind:this={strip} bind:clientWidth={w}>
 	{#each days as day (day.date)}
-		{@const high = highOf(day)}
-		{@const { kind, steps } = land(day)}
+		{const high = $derived(highOf(day))}
+		{const { kind, steps } = $derived(land(day))}
 		<button
 			type="button"
-			class:today={day.today}
-			class:gone={day.mark === 'open' || day.mark === 'missed'}
+			class={{ today: day.today, gone: day.mark === 'open' || day.mark === 'missed' }}
 			aria-pressed={chosen === day.d}
 			aria-label={m.day_aria(
 				formatDate(day.date, 'weekdayDayLong'),

@@ -10,6 +10,7 @@ import type {
 	EraseReceipt,
 	MigrationRecord,
 	PersistRequest,
+	PhoneCopy,
 	RestoreReceipt,
 	Snapshot,
 	SnapshotInfo,
@@ -87,6 +88,21 @@ export interface BackupStore {
 	exportBackup(exportedAt: string): Promise<Result<BackupExport>>;
 	/** After confirmation, select and validate a file before replacing data and history. */
 	importBackup(at: string): Promise<Result<RestoreReceipt>>;
+}
+
+/**
+ * The one backup file in the folder that Android's own backup may copy, for `KeepPhoneBackup`.
+ * Production: `gateways/phone-copy.ts`, through the native plugin of the Android app.
+ */
+export interface PhoneCopyStore {
+	/** Whether the athlete said yes on this phone, and the file; null when there is none. */
+	info(): Promise<Result<{ on: boolean; file: PhoneCopy | null }>>;
+	/** Remember the choice, outside every backup. */
+	choose(on: boolean): Promise<Result<void>>;
+	/** Make the file again at this time; the old one stays when `stop` ends it halfway. */
+	write(at: number, stop: () => boolean): Promise<Result<void>>;
+	/** Forget the choice and delete the file. */
+	remove(): Promise<Result<void>>;
 }
 
 /**

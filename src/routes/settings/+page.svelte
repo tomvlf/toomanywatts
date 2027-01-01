@@ -5,6 +5,7 @@ The Settings page: what comes in, what stays here and what goes out, with every 
 athlete.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -18,6 +19,7 @@ athlete.
 		importActivities as importSource,
 		importLock,
 		integrations,
+		phoneBackup,
 		replacing
 	} from '$lib/composition';
 	import type { AiConnection } from '$lib/contexts/ai-chat/application/dto';
@@ -37,7 +39,9 @@ athlete.
 		chooseLanguage,
 		colorScheme,
 		credits,
-		language
+		isNative,
+		language,
+		phoneFileSave
 	} from '$lib/contexts/app-shell/module';
 	import {
 		createSnapshot,
@@ -70,6 +74,7 @@ athlete.
 	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
 	import IntervalsStatus from '$lib/contexts/integrations/ui/IntervalsStatus.svelte';
 	import BackupSettings from '$lib/contexts/persistence/ui/BackupSettings.svelte';
+	import PhoneBackupSettings from '$lib/contexts/persistence/ui/PhoneBackupSettings.svelte';
 	import EraseSettings from '$lib/contexts/persistence/ui/EraseSettings.svelte';
 	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
@@ -143,6 +148,8 @@ athlete.
 	let tongue = $state.raw(language()());
 	/** Whether map pictures are allowed. */
 	let tiles = $state.raw(basemap()());
+	/** The Android app's way to save a file; undefined in a browser. */
+	const phoneSave = phoneFileSave();
 	/** How the app is installed and whether it works offline. */
 	let app = $state.raw<AppStatusRow[] | null>(null);
 	/** What the browser allows, such as Bluetooth. */
@@ -205,7 +212,7 @@ athlete.
 		},
 		/** How the app is installed. */
 		async app() {
-			app = await readAppStatus(browserAppProbe());
+			app = await readAppStatus(browserAppProbe(isNative()));
 		},
 		/** What the browser allows. */
 		async permissions() {
@@ -314,10 +321,10 @@ athlete.
 	async function switchDevice(device: DeviceCard, on: boolean) {
 		switching = device.id;
 		delete refused[device.id];
-		const module = await devices();
-		const result = on
-			? await module.reopen(device.protocol, device.id)
-			: await module.disconnect(device.protocol);
+		const result = await settled(async () => {
+			const module = await devices();
+			return on ? module.reopen(device.protocol, device.id) : module.disconnect(device.protocol);
+		});
 		if (!result.ok && !pickerCancelled(result.error)) refused[device.id] = result.error;
 		switching = '';
 		void read.devices();
@@ -330,6 +337,13 @@ athlete.
 	// confirmations cannot carry over to the newly restored data.
 	/** Goes up after a backup was put back, so the lists start afresh. */
 	let restoreRevision = $state(0);
+	/** Read everything again after a backup was put back. */
+	function afterRestore() {
+		restoreRevision++;
+		void readAll();
+	}
+	/** Android's own backup; undefined outside the Android app. */
+	const phone = phoneBackup();
 
 	/** What stands under Intervals.icu. */
 	const intervalsState = $derived(intervalsCard(intervals, sync));
@@ -601,17 +615,20 @@ athlete.
 	<BasemapSettings readBasemap={basemap()} chooseBasemap={thenRead(chooseBasemap(), read.tiles)} />
 </SettingsPanel>
 <SettingsPanel id="backups" title={m.settings_backups} {current} onclose={close} keep>
+	{#if phone}<PhoneBackupSettings phoneBackup={phone} onRestored={afterRestore} />{/if}
 	<BackupSettings
-		exportBackup={exportBackup()}
+		exportBackup={exportBackup(phoneSave)}
 		importBackup={importBackup(bus, replacing)}
-		onRestored={() => {
-			restoreRevision++;
-			void readAll();
-		}}
+		onRestored={afterRestore}
 	/>
 </SettingsPanel>
 <SettingsPanel id="climbs" title={m.pages.climbs} {current} onclose={close}>
-	<ClimbsExport exportClimbsCsv={async () => (await application()).exportClimbsCsv()} />
+	<ClimbsExport
+		exportClimbsCsv={async () => (await application()).exportClimbsCsv()}
+		save={phoneSave &&
+			(async (csv) =>
+				void (await phoneSave(new Blob([csv], { type: 'text/csv' }), { fileName: 'climbs.csv' })))}
+	/>
 </SettingsPanel>
 
 <style>

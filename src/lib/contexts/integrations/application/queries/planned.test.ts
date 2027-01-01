@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryConnectionStore, memoryPlannedStore } from '../../domain/ports';
+import { memoryConnectionStore, memoryPlannedStore } from '../../domain/memory';
 import { readPlannedWorkouts } from './planned';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 const workout = {
 	id: 'e',
 	day: '2026-12-18',

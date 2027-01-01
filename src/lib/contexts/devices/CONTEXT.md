@@ -7,7 +7,7 @@ Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). 
 - Events: DeviceConnected, DeviceDisconnected (`user` | `lost`), SensorSample (raw rate; riding throttles), ControlRejected
 - Use cases: ScanDevices, ConnectDevice, DisconnectDevice, SetTrainerMode, ForgetDevice; query GetConnectionStatus (live rows + saved devices)
 - Ports: DeviceGateway, GatewayLookup, DeviceRegistry (idb `devices.saved`, saves batched per tick), DeviceClock, ClockPort
-- Fakes: `SimulatedTrainerGateway`, `manualClock` and `memoryRegistry` are exported from `domain/ports.ts`, so other contexts' tests can use them. The simulator lives in the domain because it is pure and clock-driven.
+- Fakes: `SimulatedTrainerGateway`, `manualClock` and `memoryRegistry` are exported from `domain/memory.ts`, so other contexts' tests can use them. The simulator lives in the domain because it is pure and clock-driven.
 
 ## Gateways
 
@@ -15,7 +15,6 @@ Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). 
 | --------------------------------------------------- | ---------------------------------- | ---------------------------------------- | ------------------------------------------------ |
 | SimulatedTrainerGateway (`domain/simulator.ts`)     | `simulator`                        | descriptor indoor controls               | cadence, speed, HR; bike power                   |
 | FtmsGateway (`infrastructure/gateways/ble/ftms.ts`) | `ftms` (0x1826)                    | as advertised in Fitness Machine Feature | Indoor Bike Data 0x2AD2 or Treadmill Data 0x2ACD |
-| FecBleGateway (`gateways/ble/fec.ts`)               | `fec-ble` (ANT tunnel `6e40fec1…`) | ERG, resistance, slope                   | FE-C pages 16 and 25                             |
 | HeartRateGateway (`gateways/ble/gatt-sensors.ts`)   | `hrs` (0x180D)                     | none                                     | HR                                               |
 | CadenceSpeedGateway                                 | `cscs` (0x1816)                    | none                                     | cadence, speed (wheel 2.105 m)                   |
 | CyclingPowerGateway                                 | `cps` (0x1818)                     | none                                     | power, cadence, speed                            |
@@ -23,7 +22,7 @@ Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). 
 | ObcGateway (`gateways/ble/obc.ts`)                  | `obc` (`d273f680…`)                | none (buttons, haptics)                  | button presses (`ControllerButton`)              |
 | Planned: ANT+ FE-C over Web Serial                  | `ant-fec`                          | —                                        | —                                                |
 
-`ConnectAnyDevice` opens one picker filtered on every Bluetooth gateway's services (`gateways/ble/detector.ts`), connects, probes which supported services the device really exposes, and lets the pure `detectProtocol` choose one protocol (FTMS, FE-C, CPS, CSCS, HRS, RSCS in that order, so a trainer that also exposes power is connected once). The picked device is handed to that gateway with the link open; a device without a supported service is disconnected and reported. `ReconnectSavedDevices` runs when a ride or run starts with real sensors: it reopens the newest remembered device per protocol (one protocol per device, never the simulator) without a picker, because gateways only open devices the browser still permits; links already live are left alone, a failure is reported to the cockpit, and a new device always needs the picker. Web Bluetooth gateways share `ble-gateway.ts` (picker, GATT connect with a 20 s timeout, drop detection, previously permitted devices via `getDevices()`) and `command-channel.ts` (one command at a time; a reply that does not come within 30 s fails the command and blocks every later one until the device reconnects). Byte codecs are pure modules in `infrastructure/acl/`. FTMS asks for control, then sends Start/Resume without waiting for it: a refused or unanswered Start becomes a notice on the connection row (`onNotice`, `ConnectionStatus.notice`) while telemetry continues. Control is lost on Fitness Machine Status Reset (0x01) or Control Permission Lost (0xFF), or on a Control Not Permitted (0x05) reply; the row says so, and the next command first sends Request Control again (one request shared by waiting commands). ERG outside the Supported Power Range is rejected. Resistance is sent as a whole percent byte like most trainers, although the spec says 0.1 resolution. The Wahoo WCPS protocol was retired: a device saved under it is listed with a step to reconnect it as FTMS. CSC/CPS cadence and speed come from counter deltas with wraparound: the first event is only a baseline (null, unlike a zero baseline); no new revolution for 3 s is a measured stop (0). FE-C over BLE writes one ANT broadcast message per command (`a4 09 4e 05 <page> <xor>`) without waiting for a reply, per the ANT Message Protocol; the XOR checksum is used throughout. Pages 16 (speed, HR) and 25 (cadence, power) become samples; invalid markers (0xFF, 0xFFF, 0xFFFF, HR 0) are null and corrupt frames are dropped.
+`ConnectAnyDevice` opens one picker filtered on every Bluetooth gateway's services (`gateways/ble/detector.ts`), connects, probes which supported services the device really exposes, and lets the pure `detectProtocol` choose one protocol (FTMS, CPS, CSCS, HRS, RSCS in that order, so a trainer that also exposes power is connected once). The picked device is handed to that gateway with the link open; a device without a supported service is disconnected and reported. `ReconnectSavedDevices` runs when a ride or run starts with real sensors: it reopens the newest remembered device per protocol (one protocol per device, never the simulator) without a picker, because gateways only open devices the browser still permits; links already live are left alone, a failure is reported to the cockpit, and a new device always needs the picker. Web Bluetooth gateways share `ble-gateway.ts` (picker, GATT connect with a 20 s timeout, drop detection, previously permitted devices via `getDevices()`) and `command-channel.ts` (one command at a time; a reply that does not come within 30 s fails the command and blocks every later one until the device reconnects). Byte codecs are pure modules in `infrastructure/acl/`. FTMS asks for control, then sends Start/Resume without waiting for it: a refused or unanswered Start becomes a notice on the connection row (`onNotice`, `ConnectionStatus.notice`) while telemetry continues. Control is lost on Fitness Machine Status Reset (0x01) or Control Permission Lost (0xFF), or on a Control Not Permitted (0x05) reply; the row says so, and the next command first sends Request Control again (one request shared by waiting commands). ERG outside the Supported Power Range becomes the nearest allowed watts, with a notice; a bike without a control point connects as a sensor only. Resistance is sent as a whole percent byte like most trainers, although the spec says 0.1 resolution. The Wahoo WCPS protocol was retired: a device saved under it is listed with a step to reconnect it as FTMS. CSC/CPS cadence and speed come from counter deltas with wraparound: the first event is only a baseline (null, unlike a zero baseline); no new revolution for 3 s is a measured stop (0).
 
 FTMS Start/Resume is **bike only**. Treadmills never receive automatic start, speed or incline commands, including after reconnect. Explicit `setSpeedTarget(kmh)` and `setIncline(percent)` require the corresponding feature and a readable supported range (0x2AD4/0x2AD5); reject off-step targets. A treadmill without usable controls can still stream speed and optional HR. Neither the footpod nor the treadmill produces cycling power.
 
@@ -37,7 +36,11 @@ over the `RideRecorder` plugin contract (`recorder-plugin.ts`, injected by the s
 `Capacitor.Plugins`, never imported into the web bundle). The Java foreground service in
 `android/` owns GPS while the screen is off and buffers fixes for `drain()`; both gateways
 share the pure ride clock `shared-kernel/fix-clock.ts`, so throttling and clock-shift
-behavior is identical on web and native. Composition selects the gateway per platform
+behavior is identical on web and native. The service asks for both fine and coarse location
+(Android 12 and later ignore a request for fine alone), gets a position before it reports
+"recording", and says so when location is switched off during a ride. The app side fetches
+fixes one `drain()` at a time and counts sessions, so a start that finishes after a stop is
+stopped again. Composition selects the gateway per platform
 (`composition/outdoor.ts`).
 
 The Bluetooth gateways likewise have a native transport for the Android shell:
@@ -47,7 +50,11 @@ interfaces (`web-bluetooth.ts`) over the `BleTransport` plugin contract
 moves raw GATT bytes only — scan/pick, connect, discover, read, write and notifications —
 so every profile above, the detector, the command channel and the ACL codecs run
 unchanged on Android; notifications re-enter as `characteristicvaluechanged` events and
-link loss as `gattserverdisconnected`. Reconnections without a picker use bonded devices
+link loss as `gattserverdisconnected`. Android allows one GATT operation at a time, so the
+transport queues them (`Turns`), and a missing service or characteristic is a `NotFoundError`
+like on the web. Every plugin method takes one object, as Capacitor requires;
+`tests/agentic/android-plugins.test.ts` compares the TypeScript contracts with the Java
+methods. Reconnections without a picker use bonded devices
 plus ones picked this session; anything else gets the honest pick-again error. Composition
 selects the resolver per platform (`composition/ble.ts`), and the web path stays the
 existing `browserBluetooth` default.

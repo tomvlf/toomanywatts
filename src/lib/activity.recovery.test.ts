@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, expect, it, vi } from 'vitest';
 import { deleteDB } from 'idb';
-import { manualClock } from './contexts/devices/domain/ports';
+import { manualClock } from './contexts/devices/domain/memory';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { CheckpointRide } from './contexts/riding/application/use-cases/CheckpointRide';
 import { rideCheckpointStore } from './contexts/persistence/infrastructure/repositories/ride-checkpoints.idb';

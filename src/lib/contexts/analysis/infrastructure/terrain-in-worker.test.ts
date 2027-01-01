@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import type { AnalyzeRequest, TrackAnalysis } from '../domain/terrain/analyze';
-import { memoryClimbRepository } from '../domain/ports';
+import { memoryClimbRepository } from '../domain/memory';
 import type { KnownClimbSync } from '../domain/terrain/climbGroups';
 import type { StoredClimb } from '../domain/terrain/rows';
 import { SYNC_CHUNK, terrainInWorker } from './terrain-in-worker';

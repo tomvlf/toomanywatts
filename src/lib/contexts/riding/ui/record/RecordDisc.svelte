@@ -302,11 +302,12 @@ Draws the record.
 </script>
 
 <div class="disc-wrap" bind:this={wrapper}>
-	<canvas class="disc-canvas" class:flush bind:this={canvas} aria-hidden="true"></canvas>
+	<canvas class={['disc-canvas', { flush }]} bind:this={canvas} aria-hidden="true"></canvas>
 	<div
-		class="disc-label"
-		class:aim={ring || label.sub.startsWith(`${m.of} `)}
-		class:empty={!label.value && !label.sub}
+		class={[
+			'disc-label',
+			{ aim: ring || label.sub.startsWith(`${m.of} `), empty: !label.value && !label.sub }
+		]}
 	>
 		<b class="disc-value">{label.value}</b>
 		<span class="disc-sub">{label.sub}</span>

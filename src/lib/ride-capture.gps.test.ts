@@ -13,7 +13,7 @@ import type { FixResult } from './contexts/outdoor/domain/model';
 
 // The capture reads this clock for the recorder, the simulator and the controllers.
 vi.mock('./contexts/devices/infrastructure/gateways/clock', async () => {
-	const { manualClock } = await import('./contexts/devices/domain/ports');
+	const { manualClock } = await import('./contexts/devices/domain/memory');
 	return { browserClock: manualClock(Date.now()) };
 });
 
@@ -22,7 +22,7 @@ const gps = vi.hoisted(() => ({
 	gateway: null as unknown as { send: (fix: FixResult) => void; running: () => boolean }
 }));
 vi.mock('./contexts/devices/infrastructure/gateways/location', async () => {
-	const { fakeLocationGateway } = await import('./contexts/outdoor/domain/ports');
+	const { fakeLocationGateway } = await import('./contexts/outdoor/domain/memory');
 	const { ok } = await import('./shared-kernel/types');
 	const real = await vi.importActual<
 		typeof import('./contexts/devices/infrastructure/gateways/location')
@@ -33,7 +33,7 @@ vi.mock('./contexts/devices/infrastructure/gateways/location', async () => {
 
 // The track processor runs in process, like the domain's fake, instead of in a worker.
 vi.mock('./contexts/outdoor/infrastructure/gateways/track-processor', async () => {
-	const { fakeTrackProcessor } = await import('./contexts/outdoor/domain/ports');
+	const { fakeTrackProcessor } = await import('./contexts/outdoor/domain/memory');
 	return { trackProcessor: () => fakeTrackProcessor() };
 });
 

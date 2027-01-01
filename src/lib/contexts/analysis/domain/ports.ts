@@ -5,7 +5,6 @@
  */
 
 import type { ID, Reader, Result } from '$lib/shared-kernel/types';
-import { ok } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { LapStats } from './activity-streams/laps';
 import type { RangeSummary, Split, Timeline } from './activity-streams/timeline';
@@ -21,9 +20,8 @@ import type {
 	RecordingCoverage,
 	WellnessCheckIn
 } from './model';
-import { outlineClimbs, type ClimbOutline, type StoredClimb } from './terrain/rows';
+import type { ClimbOutline, StoredClimb } from './terrain/rows';
 import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
-import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';
@@ -95,52 +93,6 @@ export interface HeatmapOverviewRepository {
 	clear(): Promise<Result<void>>;
 }
 
-/** In-memory HeatmapOverviewRepository for tests: one row per sport. */
-export function memoryHeatmapOverviewRepository(): HeatmapOverviewRepository & {
-	/** Everything stored, for tests to look at. */
-	rows(): StoredHeatmapOverview[];
-} {
-	const stored = new Map<string, StoredHeatmapOverview>();
-	const pieces = new Map<string, readonly StoredHeatmapDetail[]>();
-	return {
-		/** True when the stored map was made from exactly these activities. */
-		async has(sport, inputHash) {
-			return ok(stored.get(sport)?.id === heatmapOverviewId(sport, inputHash));
-		},
-		/** The newest stored map of a sport. */
-		async latest(sport) {
-			const row = stored.get(sport);
-			return ok(row?.id.startsWith(heatmapOverviewId(sport, '')) ? row : null);
-		},
-		/** The sports that have a stored map. */
-		async sports() {
-			return ok(
-				[...stored.values()]
-					.filter((row) => row.id.startsWith(heatmapOverviewId(row.sport, '')))
-					.map((row) => row.sport)
-			);
-		},
-		/** One detailed piece of the map, for when it is zoomed in. */
-		async detail(overviewId, piece) {
-			const id = heatmapDetailId(overviewId, piece);
-			return ok([...pieces.values()].flat().find((row) => row.id === id) ?? null);
-		},
-		/** Stores a map with its detailed pieces. */
-		async save(overview, details) {
-			stored.set(overview.sport, overview);
-			pieces.set(overview.sport, details);
-			return ok(undefined);
-		},
-		/** Removes all maps. */
-		async clear() {
-			stored.clear();
-			pieces.clear();
-			return ok(undefined);
-		},
-		rows: () => [...stored.values()]
-	};
-}
-
 /** Persisted climb rows of all analyzed tracks. */
 export interface ClimbRepository extends Reader<StoredClimb> {
 	/** Every measured climb without its path, except one per hill: for the lists. */
@@ -163,31 +115,6 @@ export interface ClimbRepository extends Reader<StoredClimb> {
 export interface NamedClimbAttemptRepository extends Reader<StoredNamedClimbAttempt> {
 	/** Replace all attempts for one track; an empty list clears stale attempts. */
 	replaceForTrack(trackId: ID, attempts: readonly StoredNamedClimbAttempt[]): Promise<Result<void>>;
-}
-
-/** In-memory NamedClimbAttemptRepository for isolated use-case and projection tests. */
-export function memoryNamedClimbAttemptRepository(
-	rows: readonly StoredNamedClimbAttempt[] = []
-): NamedClimbAttemptRepository & { rows(): StoredNamedClimbAttempt[] } {
-	const stored = [...rows];
-	return {
-		/** All attempts on named climbs. */
-		async list() {
-			return [...stored];
-		},
-		/** One attempt. */
-		async get(id) {
-			return stored.find((row) => row.id === id);
-		},
-		/** Replaces all attempts of one track, so working it out twice never counts double. */
-		async replaceForTrack(trackId, attempts) {
-			const kept = stored.filter((row) => row.trackId !== trackId);
-			stored.length = 0;
-			stored.push(...kept, ...attempts.map((attempt) => ({ ...attempt })));
-			return ok(undefined);
-		},
-		rows: () => [...stored]
-	};
 }
 
 /** A catalog climb the athlete wants to ride. */
@@ -220,58 +147,12 @@ export type DeletedActivity = Readonly<{
 	sport: SportId;
 }>;
 
-/** In-memory ClimbWishRepository for isolated tests. */
-export function memoryClimbWishRepository(rows: readonly ClimbWish[] = []): ClimbWishRepository {
-	const stored = new Map(rows.map((row) => [row.id, row]));
-	return {
-		list: async () => [...stored.values()],
-		/** Puts a climb on the list of climbs to ride. */
-		async save(wish) {
-			stored.set(wish.id, wish);
-			return ok(undefined);
-		},
-		/** Takes a climb off that list. */
-		async remove(id) {
-			stored.delete(id);
-			return ok(undefined);
-		}
-	};
-}
-
 /** Climbs the athlete named on this device; backed up with the rest of the training data. */
 export interface AthleteClimbRepository extends Reader<AthleteNamedClimb> {
 	/** Insert or replace one named climb in one write. */
 	save(climb: AthleteNamedClimb): Promise<Result<void>>;
 	/** Forget one name; its matched attempts go at the next named run. */
 	remove(id: ID): Promise<Result<void>>;
-}
-
-/** In-memory AthleteClimbRepository for isolated use-case and projection tests. */
-export function memoryAthleteClimbRepository(
-	rows: readonly AthleteNamedClimb[] = []
-): AthleteClimbRepository & { rows(): AthleteNamedClimb[] } {
-	const stored = new Map(rows.map((row) => [row.id, row]));
-	return {
-		/** The climbs the athlete named. */
-		async list() {
-			return [...stored.values()];
-		},
-		/** One climb the athlete named. */
-		async get(id) {
-			return stored.get(id);
-		},
-		/** Stores a named climb. */
-		async save(climb) {
-			stored.set(climb.id, { ...climb });
-			return ok(undefined);
-		},
-		/** Removes a named climb. */
-		async remove(id) {
-			stored.delete(id);
-			return ok(undefined);
-		},
-		rows: () => [...stored.values()]
-	};
 }
 
 /** Same-origin catalog data, loaded only for a track box or explicitly for the name list. */
@@ -306,88 +187,6 @@ export interface NamedClimbCatalogStatus {
 	count: number;
 	/** How many country packs hold them. */
 	packs: number;
-}
-
-/** In-memory catalog for tests; no fetch and no implicit fallback catalogue. */
-export function memoryNamedClimbCatalog(
-	entries: readonly NamedClimbCatalogEntry[] = [],
-	status: NamedClimbCatalogStatus = { version: 'memory', count: entries.length, packs: 1 }
-): NamedClimbCatalogPort & { entries(): readonly NamedClimbCatalogEntry[] } {
-	return {
-		/** The climbs that may lie on a track; this stand-in gives all of them. */
-		async forTrack() {
-			return ok([...entries]);
-		},
-		/** All climbs in the catalog. */
-		async list() {
-			return ok([...entries]);
-		},
-		/** The status this stand-in was given. */
-		async describe() {
-			return ok({ ...status });
-		},
-		entries: () => [...entries]
-	};
-}
-
-/** In-memory ClimbRepository for tests: replace clears only the named track's rows. */
-export function memoryClimbRepository(rows: readonly StoredClimb[] = []): ClimbRepository & {
-	/** Copied rows for assertions. */
-	rows(): StoredClimb[];
-} {
-	const stored = [...rows];
-	return {
-		/** All climbs found on the athlete's tracks. */
-		async list() {
-			return [...stored];
-		},
-		/** One climb. */
-		async get(id) {
-			return stored.find((row) => row.id === id);
-		},
-		/** The climbs with only the shape needed to compare them. */
-		async outlines() {
-			return outlineClimbs(stored);
-		},
-		/** All rides of the same hill. */
-		async inGroup(groupId) {
-			return stored.filter((row) => (row.groupId ?? row.id) === groupId);
-		},
-		/** The climbs of these tracks. */
-		async ofTracks(trackIds) {
-			return stored.filter((row) => trackIds.includes(row.trackId));
-		},
-		/** The ids of all climbs. */
-		async ids() {
-			return stored.map((row) => row.id);
-		},
-		/** Replaces all climbs of one track and joins hills that turn out to be the same. */
-		async replaceForTrack(trackId, climbs, merges = []) {
-			const kept = stored.filter((row) => row.trackId !== trackId);
-			const redirects = new Map(merges.map(({ from, to }) => [from, to]));
-			/** Follows the joined groups to the one that is left. */
-			const resolve = (group: ID) => {
-				const seen = new Set<ID>();
-				let current = group;
-				while (redirects.has(current) && !seen.has(current)) {
-					seen.add(current);
-					current = redirects.get(current)!;
-				}
-				return current;
-			};
-			stored.length = 0;
-			stored.push(
-				...kept.map((row) => {
-					const previous = row.groupId ?? row.id;
-					const groupId = resolve(previous);
-					return groupId === previous ? row : { ...row, groupId };
-				}),
-				...climbs.map((climb) => ({ ...climb }))
-			);
-			return ok(undefined);
-		},
-		rows: () => [...stored]
-	};
 }
 
 /**

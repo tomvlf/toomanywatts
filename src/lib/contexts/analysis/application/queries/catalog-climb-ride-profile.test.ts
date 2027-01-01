@@ -4,7 +4,8 @@ import { expect, it } from 'vitest';
 import { parseClimbCatalogEntries } from '$lib/formats/climb-catalog';
 import { splitSide } from '$lib/formats/climb-map';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryClimbAtlas, type CatalogClimb } from '../../domain/terrain/atlas';
+import { type CatalogClimb } from '../../domain/terrain/atlas';
+import { memoryClimbAtlas } from '../../domain/terrain/memory';
 import { getCatalogClimbRideProfile } from './climb-ride-profile';
 
 const DATA = 'src/lib/contexts/analysis/data';

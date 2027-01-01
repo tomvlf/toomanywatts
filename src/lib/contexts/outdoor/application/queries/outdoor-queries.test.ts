@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { memoryRouteRepository } from '../../domain/ports';
+import { memoryRouteRepository } from '../../domain/memory';
 import type { Route } from '../../domain/model';
 import { ListRoutes, ListRouteSummaries, GetRoute, GetRouteProfile } from './routes';
 import { readTrackTotals } from './track-totals';
@@ -112,5 +112,13 @@ it('lists routes by name with the unnamed last, and passes a failed read on', as
 	expect(await ListRouteSummaries(broken)()).toEqual({
 		ok: false,
 		error: 'Cannot read your routes: Error: locked'
+	});
+});
+
+it('answers in words when storage fails', async () => {
+	const broken = { ...memoryRouteRepository([]), get: () => Promise.reject(new Error('closed')) };
+	expect(await GetRouteProfile(broken)('r1')).toEqual({
+		ok: false,
+		error: 'Cannot read the route: closed'
 	});
 });

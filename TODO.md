@@ -8,13 +8,6 @@ Plans: [december backlog](plans/pending/december-backlog.md) (DB),
 [goal-based coaching](plans/pending/goal-based-coaching.md) (GB),
 [question-driven coach research](proposals/question-driven-coach/README.md).
 
-## December backlog
-
-| Step  | Task | Blocked by | Status |
-| ----- | ---- | ---------- | ------ |
-| DB 1.4 | FE-C over BLE rewrite | owner: FE-C sources (parked) | parked |
-| DB 1.6 | Close the GPL debt (five non-permissive rows left: FE-C ×2, reconnector, FTMS, gatt-sensors); owner's hardware test | DB 1.4 | open |
-
 ## Named climbs
 
 | Step  | Task | Blocked by | Status |

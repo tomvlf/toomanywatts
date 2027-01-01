@@ -41,7 +41,7 @@ export type JobOutcome = 'analyzed' | 'unchanged' | 'missing' | 'deferred';
 export type JobRunner = (targetId: ID) => Promise<Result<JobOutcome>>;
 
 /** Why the queue is held; it continues once every reason is released. */
-export type PauseReason = 'ride' | 'import' | 'recalculate';
+export type PauseReason = 'ride' | 'import';
 
 /**
  * The background analysis queue that composition kicks after imports and saves; it pauses
@@ -112,7 +112,8 @@ export function RunAnalysisQueue(deps: {
 	/** Let the browser paint and handle input between jobs. */
 	pauseBetween: () => Promise<void>;
 }): AnalysisQueue {
-	const pauses = new Set<PauseReason>();
+	/** Every hold has its own mark, so the end of one change never releases another. */
+	const pauses = new Set<PauseReason | symbol>();
 	let running: Promise<void> | null = null;
 	let dirty = false;
 	/** The job in progress, and whether what it reads changed after it began. */
@@ -321,7 +322,8 @@ export function RunAnalysisQueue(deps: {
 		},
 		/** Works everything out again, after the job in progress has ended. */
 		async requeueAll(kinds) {
-			pauses.add('recalculate');
+			const hold = Symbol('recalculate');
+			pauses.add(hold);
 			try {
 				// Paused, the drain stops after its current job; wait for that one to finish.
 				if (running) await running;
@@ -334,7 +336,7 @@ export function RunAnalysisQueue(deps: {
 				for (const job of changes.upsert) counts[job.kind]++;
 				return ok(counts);
 			} finally {
-				pauses.delete('recalculate');
+				pauses.delete(hold);
 				// Targets without a job yet are found by the reconciliation this kick starts.
 				dirty = true;
 				void queue.kick();
@@ -364,12 +366,13 @@ export function RunAnalysisQueue(deps: {
 		},
 		/** Run a storage change while analysis is held, then start reconciliation. */
 		async afterCurrent<T>(change: () => Promise<T>): Promise<T> {
-			pauses.add('recalculate');
+			const hold = Symbol('recalculate');
+			pauses.add(hold);
 			try {
 				if (running) await running;
 				return await change();
 			} finally {
-				pauses.delete('recalculate');
+				pauses.delete(hold);
 				dirty = true;
 				void queue.kick();
 			}

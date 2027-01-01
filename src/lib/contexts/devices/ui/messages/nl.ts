@@ -14,7 +14,6 @@ export const nl: Messages = {
 	protocols: {
 		simulator: 'Simulator (geen hardware)',
 		ftms: 'Slimme trainer of loopband (FTMS)',
-		'fec-ble': 'Tacx / FE-C via Bluetooth',
 		'ant-fec': 'ANT+ USB-dongle',
 		hrs: 'Hartriem',
 		cscs: 'Snelheid- / cadanssensor',
@@ -57,7 +56,6 @@ export const nl: Messages = {
 
 	picker_kinds: {
 		ftms: 'slimme trainers en loopbanden',
-		'fec-ble': 'Tacx- en FE-C-trainers',
 		hrs: 'hartriemen',
 		cscs: 'snelheid- en cadanssensoren',
 		cps: 'vermogensmeters',

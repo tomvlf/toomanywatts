@@ -33,7 +33,7 @@
 	} = $props();
 </script>
 
-<nav class="places" class:wide class:short aria-label={m.places}>
+<nav class={['places', { wide, short }]} aria-label={m.places}>
 	<button type="button" class="search" aria-label={m.search_climbs} onclick={onsearch}>
 		<svg
 			viewBox="0 0 24 24"

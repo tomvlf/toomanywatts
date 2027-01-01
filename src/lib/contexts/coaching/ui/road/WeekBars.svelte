@@ -29,9 +29,7 @@
 			.flatMap((day) => {
 				const name = formatDate(day.date, 'weekday');
 				return [
-					...day.bars.map((bar) =>
-						m.bar_said(name, bar.kind, hours(bar.minutes), bar.done)
-					),
+					...day.bars.map((bar) => m.bar_said(name, bar.kind, hours(bar.minutes), bar.done)),
 					...(day.left !== null && !day.bars.length ? [m.said_free(name)] : []),
 					...(day.goal ? [m.said_goal(name)] : [])
 				];
@@ -44,13 +42,13 @@
 
 <div class="strip" role="img" aria-label={m.bars_aria(label, said)}>
 	{#each week.days as day (day.date)}
-		<div class="day" class:now={day.today}>
+		<div class={['day', { now: day.today }]}>
 			<span class="col">
 				{#if day.left !== null && !day.bars.length}
 					<i class="ghost" style:--h={height(day.left)}></i>
 				{/if}
 				{#each day.bars as bar (bar.id)}
-					<i class:done={bar.done} data-kind={bar.kind} style:--h={height(bar.minutes)}></i>
+					<i class={{ done: bar.done }} data-kind={bar.kind} style:--h={height(bar.minutes)}></i>
 				{/each}
 			</span>
 			<b>{formatDate(day.date, 'weekdayShort')}</b>

@@ -309,7 +309,7 @@
 					{onmonth}
 				/>
 				{#if connected}
-					<div class="intervals-grid" class:has-elsewhere={monthHasElsewhere}>
+					<div class={['intervals-grid', { 'has-elsewhere': monthHasElsewhere }]}>
 						{@render intervalsLine()}
 					</div>
 				{/if}

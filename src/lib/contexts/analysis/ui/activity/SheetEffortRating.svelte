@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { messages } from '../messages';
 
 	/** The page's words. */
@@ -59,7 +59,7 @@
 		saving = true;
 		error = '';
 		reach = value;
-		const result = await save(next);
+		const result = await settled(() => save(next));
 		saving = false;
 		if (result.ok) saved = next;
 		else error = m.couldnt_save_rating(result.error);
@@ -88,8 +88,7 @@
 				tabindex={value === reach ? 0 : -1}
 				aria-label={`${value}, ${ANCHORS[value]}`}
 				aria-pressed={saved === value}
-				class:in={saved !== null && value <= saved}
-				class:guess={saved === null && value === guess}
+				class={{ in: saved !== null && value <= saved, guess: saved === null && value === guess }}
 				onclick={() => tap(value)}
 			>
 				{value}

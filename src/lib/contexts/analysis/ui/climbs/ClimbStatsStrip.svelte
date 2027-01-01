@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import type { ClimbDetailDto } from '../../application/dto';
 	import { categoryColor, clock, km, metres, percent } from './palette';
 	import { messages } from '../messages';
@@ -30,7 +31,7 @@
 	</div>
 	<div>
 		<dt>FIETS</dt>
-		<dd>{detail.climb.fiets.toFixed(1)}</dd>
+		<dd>{formatNumber(detail.climb.fiets, 1, true)}</dd>
 	</div>
 	<div>
 		<dt>{m.stat_category}</dt>

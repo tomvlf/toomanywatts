@@ -3,6 +3,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
+	import { messages } from '../messages';
 	import type { Land } from '../../application/queries/activity-streams';
 	import type { PlaneFrame, RoutePlane } from '../../application/queries/route-spans';
 	import type { Pad } from './sheet-chart';
@@ -68,6 +69,8 @@
 		/** What the map is, for people who hear the page. */
 		label: string;
 	} = $props();
+	/** The page's words. */
+	const m = messages();
 
 	/** The part of the page that holds the map. */
 	let host = $state<HTMLElement>();
@@ -446,8 +449,7 @@
 
 <!-- The chart is the keyboard's way along the route; the map only adds the pointer's. -->
 <div
-	class="map"
-	class:panning
+	class={['map', { panning }]}
 	role="group"
 	aria-label={label}
 	bind:this={host}
@@ -472,7 +474,7 @@
 	<p class="credit" style:bottom={`${pad.b - 22}px`}>
 		<a href={tiles.attributionUrl} target="_blank" rel="external noopener noreferrer">
 			{tiles.attribution}
-		</a><span role="status">{failed ? ' · Tiles unavailable' : ''}</span>
+		</a><span role="status">{failed ? m.tiles_unavailable : ''}</span>
 	</p>
 {/if}
 

@@ -21,12 +21,15 @@ const where = (pattern: RegExp, allowed: readonly string[] = []) =>
 
 it('writes dates and numbers only through the shared formatters', () => {
 	expect(
-		where(/\.toLocale(?:Date|Time)?String\(|new Intl\.(?:DateTimeFormat|NumberFormat|PluralRules)\b/, [
-			'src/lib/shared-kernel/format.ts',
-			'src/lib/shared-kernel/locale.ts',
-			// Reads the parts of a date in a time zone; it writes nothing a person sees.
-			'src/lib/shared-kernel/calendar-core.ts'
-		])
+		where(
+			/\.toLocale(?:Date|Time)?String\(|new Intl\.(?:DateTimeFormat|NumberFormat|PluralRules)\b/,
+			[
+				'src/lib/shared-kernel/format.ts',
+				'src/lib/shared-kernel/locale.ts',
+				// Reads the parts of a date in a time zone; it writes nothing a person sees.
+				'src/lib/shared-kernel/calendar-core.ts'
+			]
+		)
 	).toEqual([]);
 });
 
@@ -38,4 +41,12 @@ it('names an effort in one place', () => {
 
 it('keeps zone colors in one set, with one lighter set for the night pages', () => {
 	expect(where(/--(?!color-zone-|night-zone-)[\w-]*zone-(?:\d|none|sweet)\s*:/)).toEqual([]);
+});
+
+it('writes decimals on a screen with the chosen language’s own comma or point', () => {
+	expect(
+		files.flatMap(({ path, text }) =>
+			/\/ui\/|\/routes\/|\.svelte$/.test(path) && text.includes('.toFixed(') ? [path] : []
+		)
+	).toEqual([]);
 });

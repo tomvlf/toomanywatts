@@ -2,7 +2,8 @@
 import { afterEach, expect, it } from 'vitest';
 import { deleteDB } from 'idb';
 import { registerSports, SPORTS } from './shared-kernel/sports';
-import { SimulatedTrainerGateway, manualClock } from './contexts/devices/domain/ports';
+import { SimulatedTrainerGateway } from './contexts/devices/domain/ports';
+import { manualClock } from './contexts/devices/domain/memory';
 import { StartSession } from './contexts/riding/application/use-cases/StartSession';
 import { computePerformance } from './contexts/analysis/domain/performance/compute';
 import { readRecordingForCoaching } from './contexts/analysis/application/queries/recording-review';

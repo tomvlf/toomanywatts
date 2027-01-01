@@ -25,3 +25,12 @@ export function extent(values: Iterable<number>): readonly [number, number] | nu
 	}
 	return low <= high ? [low, high] : null;
 }
+
+/** The list without doubles: the first item of every key stays. Lists on screen need one of each. */
+export function uniqueBy<T>(items: readonly T[], key: (item: T) => unknown): T[] {
+	const seen = new Set<unknown>();
+	return items.filter((item) => {
+		const name = key(item);
+		return !seen.has(name) && seen.add(name);
+	});
+}

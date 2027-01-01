@@ -122,11 +122,8 @@ const PROFILES = {
 		sport: 'run',
 		quantity: 'speed',
 		loadMethod: 'rTSS',
-		/** Seconds in the hardest zones (5 and up) that also make a workout hard. */
 		zones: [78, 88, 95, 101, 107, 116],
-		/** An easy workout spends less than this many seconds in zone 4 or above. */
 		bands: [
-			/** Round to a number of decimals. */
 			['anaerobic', 116, 120],
 			['vo2', 104, 240],
 			['threshold', 95, 600],

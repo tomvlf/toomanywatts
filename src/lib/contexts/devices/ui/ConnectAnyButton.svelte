@@ -4,6 +4,7 @@
 The button "Connect a device", with what went wrong and what to do about it below.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { devices } from '$lib/composition';
 	import { afterRefusal, anyPickerReason, pickerCancelled } from './permission-copy';
 	import { messages } from './messages';
@@ -34,7 +35,7 @@ The button "Connect a device", with what went wrong and what to do about it belo
 		message = '';
 		help = null;
 		message = m.waiting_picker;
-		const result = await (await devices()).connectAny();
+		const result = await settled(async () => (await devices()).connectAny());
 		if (result.ok) message = m.connected(result.value.device?.name ?? m.the_device);
 		else if (pickerCancelled(result.error)) message = '';
 		else {

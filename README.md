@@ -139,7 +139,7 @@ Prices from each app's own website on 26 December 2026; Zwift's from US press. T
 
 ### Which trainers work?
 
-Smart trainers and treadmills that speak Bluetooth FTMS, and Tacx trainers that speak FE-C over Bluetooth. ANT+ does not work.
+Smart trainers and treadmills that speak Bluetooth FTMS. Many newer Tacx trainers do, some after a firmware update. ANT+ does not work.
 
 ### Does it work on an iPhone?
 

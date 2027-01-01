@@ -27,6 +27,10 @@ export const fr: Messages = {
 	synced: 'Synchronisé',
 	plan_synced_value: (date, revision) => `${date} · rév. ${revision}`,
 	sync_plan_now: 'Synchroniser le plan maintenant',
+	plan_elsewhere:
+		'Le calendrier d’Intervals.icu contient un autre plan, fait sur un autre appareil.',
+	replace_plan: 'Le remplacer par ce plan',
+	choose_days: 'Choisir vos jours d’entraînement',
 	import_plan: 'Importer le plan',
 	import_needs_empty: 'L’import nécessite un plan vide : réinitialisez-le d’abord dans Coach.',
 	disconnect: 'Se déconnecter',

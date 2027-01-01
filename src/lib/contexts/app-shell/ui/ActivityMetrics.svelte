@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import type { Recording } from '../../analysis/application/dto';
 	import { formatClock, formatMetres, formatPace, formatSpan } from '$lib/shared-kernel/units';
 	import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
@@ -18,10 +19,10 @@
 </script>
 
 {#if found.ok}
-	{@const sport = found.value}
-	{@const data = record.performance}
-	{@const pace = sport.unit === 'pace'}
-	{@const curve = pace ? data?.paceCurve : data?.powerCurve}
+	{const sport = $derived(found.value)}
+	{const data = $derived(record.performance)}
+	{const pace = $derived(sport.unit === 'pace')}
+	{const curve = $derived(pace ? data?.paceCurve : data?.powerCurve)}
 	{#if summary}
 		<h2>
 			{record.simulated
@@ -46,7 +47,7 @@
 			{#if sport.metrics.includes('decoupling')}
 				<div>
 					<dt>{pace ? 'Pa:HR' : 'Pw:HR'}</dt>
-					<dd>{data?.decoupling == null ? '--' : `${data.decoupling.toFixed(1)}%`}</dd>
+					<dd>{data?.decoupling == null ? '--' : `${formatNumber(data.decoupling, 1, true)}%`}</dd>
 				</div>
 			{/if}
 			{#if sport.metrics.includes('eddington')}

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { plannedWorkoutReader } from '$lib/planned-workout';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
@@ -201,9 +201,13 @@
 	/** Reads a planned workout. */
 	const workout = plannedWorkoutReader();
 
+	/** Whether another page was chosen. */
+	let leaving = false;
+	beforeNavigate(({ to }) => (leaving = to?.route.id !== '/calendar'));
 	/** Puts the shown month or day in the address. */
 	function writeAddress() {
-		if (month == null) return;
+		// A late answer must not pull back an athlete who already chose another page.
+		if (month == null || leaving) return;
 		const query = chosen != null && monthOf(chosen) === month ? `day=${chosen}` : `month=${month}`;
 		void goto(resolve(`/calendar?${query}`), { replace: true, shallow: true });
 	}

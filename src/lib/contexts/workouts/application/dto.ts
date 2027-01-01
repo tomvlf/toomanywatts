@@ -104,6 +104,8 @@ export type WorkoutCatalogItemDto = Readonly<{
 	elevationM: number | null;
 	/** Authored scalable duration variants under the same stable ID; null when not scalable. */
 	scalableMinutes: readonly number[] | null;
+	/** The workout this library row repeats step by step; absent when it is the original. */
+	copyOf?: Workout['id'];
 }>;
 
 /** Catalog plus whether the generated library could be read, so a local-only list is labelled. */

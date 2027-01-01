@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { memoryClimbRepository, type StoredClimb } from './ports';
+import { type StoredClimb } from './ports';
+import { memoryClimbRepository } from './memory';
 
 const climb = (id: string, trackId: string): StoredClimb => ({
 	id,

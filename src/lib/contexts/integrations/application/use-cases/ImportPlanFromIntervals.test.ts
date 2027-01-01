@@ -10,15 +10,14 @@ import {
 	type PlanSyncDto,
 	type PlanSyncSession
 } from '../../domain/plan-sync';
+import { type PlanImporter, type PlanSyncStore } from '../../domain/ports';
 import {
 	memoryConnectionStore,
 	memoryPlanImporter,
 	memoryPlanSource,
 	memoryPlanSyncStore,
-	scriptedIntervalsGateway,
-	type PlanImporter,
-	type PlanSyncStore
-} from '../../domain/ports';
+	scriptedIntervalsGateway
+} from '../../domain/memory';
 import { ImportPlanFromIntervals } from './ImportPlanFromIntervals';
 
 const connection = {

@@ -29,7 +29,10 @@ hides the OAuth button and keeps the API-key BYOK flow; static-only hosts, inclu
 self-hosters, stay on BYOK. OAuth sign-in also needs a registered exact redirect URI (D2) on the
 Intervals.icu app; without it or without the route, BYOK remains fully supported. The routes are
 stateless and forward the authorization code
-server-to-server with a browser-like user agent; upstream error bodies are never forwarded.
+server-to-server with a browser-like user agent; upstream error bodies are never forwarded. The exchange answers
+only requests from the site itself, with a return address on the site itself.
+A file under `/_app/` that does not exist answers 404 and is never kept, so a browser that asks for
+a file during an update is not stuck with a wrong answer.
 The client id is a public value (PKCE public client) declared as a secret binding so it stays out
 of the repo; set its value outside the config (dashboard or the settings API) on the deployed
 version — a fresh deploy carries the declaration but not the value, so re-set it after deploying.
@@ -54,10 +57,10 @@ Cloudflare Workers Builds connects the existing `toomanywatts` Worker to `tomvlf
 | Build variable    | `NODE_VERSION=24`                          |
 | Build command     | `npm run build && npm run test:cloudflare && npm run build:cf` |
 | Deploy command    | `npx cf deploy --prebuilt --force`           |
+| Preview builds    | Disabled                                   |
 
 `--force` is required once the worker has been patched through the script API (settings or
 rollback deployments): `cf deploy` then refuses to override the API-made changes without it.
-| Preview builds    | Disabled                                   |
 
 Cloudflare manages the build token; no Cloudflare credentials are needed in GitHub Actions. Keep the **Deploy to Cloudflare** GitHub workflow disabled to avoid duplicate deployments. Do not set `TMW_BASE`: this deployment uses the origin root. Keep Worker logs, traces, Logpush and other optional request logging disabled, and review account-level Cloudflare logging separately. Cloudflare itself receives requests for static assets; app data remains in browser storage.
 
@@ -79,7 +82,7 @@ cosign verify \
 docker compose up -d
 ```
 
-Stop on verification failure. Review Dependabot's weekly action, npm and container digest updates. For manual base refreshes inspect `node:22`, `nginx:alpine` and `caddy:alpine` with buildx, then review the updated index digests in a platform PR.
+Stop on verification failure. Review Dependabot's weekly action, npm and container digest updates. For manual base refreshes inspect `node:24`, `nginx:alpine` and `caddy:alpine` with buildx, then review the updated index digests in a platform PR.
 
 ## Repository administration
 

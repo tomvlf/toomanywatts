@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import type { Route, RoutePoint } from '../model';
-import { routeProfile } from './route-profile';
+import { hasHeights, routeLength, routeProfile } from './route-profile';
 
 /** Metres per degree of latitude on the haversine sphere used by `haversineMetres`. */
 const M_PER_DEG = (12_742_000 / 2) * (Math.PI / 180);
@@ -55,4 +55,11 @@ it('ends on the exact route length when it is not a whole step', () => {
 	if (!result.ok) throw new Error(result.error);
 	expect(result.value.points.at(-1)?.d).toBeCloseTo(1005, 0);
 	expect(result.value.points.at(-2)?.d).toBe(1000);
+});
+
+it('offers a route for the trainer only when it has two heights, and knows its length either way', () => {
+	const flat = route([at(0, null), at(500, 12)]);
+	expect(hasHeights(flat)).toBe(false);
+	expect(routeLength(flat)).toBeCloseTo(500, 0);
+	expect(hasHeights(route([at(0, 3)], [at(500, 12)]))).toBe(true);
 });

@@ -268,15 +268,6 @@ const side = (known: number | null): string => (known == null ? '--' : hours(kno
 /** A day written in full: "Saturday 12 February". */
 const longDate = (date: string) => formatDate(date, 'weekdayDayLong');
 
-/** The name of the week line: "This week", "Next week", "Last week", else "Week of 1 Mar". */
-export function weekLineName(start: string, today: string): string {
-	const monday = mondayOf(today);
-	if (start === monday) return 'This week';
-	if (start === shiftDay(monday, 7)) return 'Next week';
-	if (start === shiftDay(monday, -7)) return 'Last week';
-	return `Week of ${formatDate(start, 'day')}`;
-}
-
 /**
  * The month as weeks, from the Monday of its first day to the Sunday after its last.
  * Weeks the read model does not cover come back empty, so the grid is always whole.

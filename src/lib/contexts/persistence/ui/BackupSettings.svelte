@@ -4,6 +4,7 @@
 The Backups panel of Settings.
 -->
 <script lang="ts">
+	import { settled } from '$lib/shared-kernel/types';
 	import { restoreToken } from '../application/dto';
 	import type { ExportBackup } from '../application/use-cases/ExportBackup';
 	import type { ImportBackup } from '../application/use-cases/ImportBackup';
@@ -39,7 +40,7 @@ The Backups panel of Settings.
 		busy = true;
 		status = m.preparing_backup;
 		error = '';
-		const result = await exportBackup();
+		const result = await settled(() => exportBackup());
 		if (result.ok) {
 			const { records, savedToFile } = result.value;
 			status = savedToFile ? m.backup_saved(records) : m.backup_download_started(records);
@@ -59,7 +60,7 @@ The Backups panel of Settings.
 		busy = true;
 		status = m.reading_backup;
 		error = '';
-		const result = await importBackup(confirmation);
+		const result = await settled(() => importBackup(confirmation));
 		if (result.ok) {
 			const { records, snapshots } = result.value;
 			status = m.backup_restored(records, snapshots);

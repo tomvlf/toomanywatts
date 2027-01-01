@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import type { Conversation } from '../../domain/model';
-import { memoryChatRepository, type ChatRepository } from '../../domain/ports';
+import { type ChatRepository } from '../../domain/ports';
+import { memoryChatRepository } from '../../domain/memory';
 import { chatRepository } from './conversations.idb';
 
 const chat = (id: string, updatedAt?: number): Conversation => ({

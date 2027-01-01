@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { memoryRouteRepository, memoryTrackRepository } from '../../domain/ports';
+import { memoryRouteRepository, memoryTrackRepository } from '../../domain/memory';
 import type { Track } from '../../domain/model';
 import { PlanRoute } from './PlanRoute';
 
@@ -60,4 +60,13 @@ it('refuses unknown tracks and point-less tracks without inventing a path', asyn
 	const empty = await run({ id: 'r', trackId: 'track' });
 	if (empty.ok) throw Error('An empty track must not plan a route');
 	expect((await run({ id: 'r2', trackId: 'track', name: 'x' })).ok).toBe(false);
+});
+
+it('answers in words when storage fails', async () => {
+	const tracks = { ...memoryTrackRepository([]), get: () => Promise.reject(new Error('closed')) };
+	const plan = PlanRoute({ tracks, routes: memoryRouteRepository(), bus: new EventBus() });
+	expect(await plan({ id: 'route', trackId: 'track', name: 'Loop' })).toEqual({
+		ok: false,
+		error: 'Cannot make a route: closed'
+	});
 });

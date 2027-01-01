@@ -4,7 +4,7 @@
  * simple stand-ins.
  */
 
-import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { type ID, type Result } from '$lib/shared-kernel/types';
 import type { CourseProfile, CourseSource } from './course-ride';
 import type { RideSession } from './model';
 
@@ -129,17 +129,4 @@ export interface LiveRides {
 export interface CourseProfiles {
 	/** Load one road. */
 	load(source: CourseSource): Promise<Result<CourseProfile>>;
-}
-
-/** In-memory CourseProfiles for use-case tests: unknown sources are refused, never invented. */
-export function memoryCourseProfiles(profiles: readonly CourseProfile[]): CourseProfiles {
-	return {
-		/** The height profile of a course the test prepared. */
-		async load(source) {
-			const found = profiles.find(
-				(profile) => profile.source.kind === source.kind && profile.source.id === source.id
-			);
-			return found ? ok(found) : err('This course is no longer stored.');
-		}
-	};
 }

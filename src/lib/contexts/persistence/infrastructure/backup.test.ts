@@ -16,6 +16,25 @@ import { browserSnapshotStore } from './snapshots';
 import { restored } from './__fixtures__/restored';
 import { decodeBackup, decodeSnapshot, openBackupEncoder } from './workers/backup.codec.worker';
 
+/** A climb as the analysis stores it. */
+const climb = {
+	id: 'x:10-90',
+	trackId: 'x',
+	startIdx: 10,
+	endIdx: 90,
+	startM: 100,
+	endM: 900,
+	lengthM: 800,
+	gain: 40,
+	loss: 0,
+	avgGrade: 5,
+	steepest100: null,
+	steepest500: null,
+	steepest1000: null,
+	fiets: 0.2,
+	category: null,
+	polyline: []
+};
 const exportedAt = '2026-01-01T00:00:00.000Z';
 afterEach(async () => deleteDB('tmw'));
 const capture: typeof captureSnapshot = (db, at, reason) =>
@@ -728,6 +747,45 @@ it.each([
 	});
 });
 
+it.each([
+	['before climbs were found the present way', ['analysis-015.ts'], 0],
+	['after that', ['analysis-015.ts', 'analysis-016.ts'], 1]
+] as const)('handles the climbs of a file from %s', async (_, log, kept) => {
+	const job = (kind: 'performance' | 'terrain') => ({
+		...pendingJob(kind, 'x', 1),
+		state: 'done' as const
+	});
+	await withTrainingDB(async (db) => {
+		await db.put('analysis.jobs', job('performance'));
+		await db.put('analysis.jobs', job('terrain'));
+		await db.put('analysis.climbs', climb);
+	});
+	const payload = await backupFixture();
+	payload.stores['persistence.migrations'] = log.map((name) => ({ name, appliedAt: null }));
+	const result = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture
+	}).importBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true });
+	await withTrainingDB(async (db) => {
+		expect(await db.count('analysis.climbs')).toBe(kept);
+		// Without its job, the track is worked out again; the performance results stay.
+		expect(await db.getAllKeys('analysis.jobs')).toEqual(
+			kept ? ['performance:x', 'terrain:x'] : ['performance:x']
+		);
+	});
+});
+
+it('tells from its date whether a recovery copy has the old climbs', async () => {
+	const copy = async (at: string) => {
+		const saved = await withTrainingDB((db) => capture(db, at, 'manual'));
+		return (await decodeSnapshot(saved)).oldClimbs;
+	};
+	expect(await copy('2026-12-20T10:00:00.000Z')).toBe(true);
+	expect(await copy('2026-12-27T10:00:00.000Z')).toBe(false);
+});
+
 it('adds up deletions made before and after the backup, so a sync brings nothing back', async () => {
 	const gone = (second: number) => ({
 		id: `${second}:ride`,
@@ -755,4 +813,19 @@ it('adds up deletions made before and after the backup, so a sync brings nothing
 	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
 	expect(turns).toEqual(['begin', 'end']);
 	expect(await withTrainingDB((db) => db.getAll('analysis.deleted'))).toEqual([gone(1), gone(2)]);
+});
+
+it("leaves the recovery copies out of the file for Android's backup", async () => {
+	await withTrainingDB((db) =>
+		db.put('persistence.snapshots', {
+			id: 'snapshot',
+			at: exportedAt,
+			bytes: Uint8Array.of(5, 9),
+			sha256: 'example',
+			reason: 'manual'
+		})
+	);
+	const { bytes } = await writeBackup(exportedAt, undefined, openBackupEncoder, 0);
+	const document = JSON.parse(gunzipSync(bytes).toString()) as BackupV3;
+	expect(document.stores['persistence.snapshots']).toEqual([]);
 });

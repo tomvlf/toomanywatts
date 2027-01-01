@@ -112,6 +112,18 @@ it('holds after the current job while paused and continues when every reason is 
 	await vi.waitFor(() => expect(order).toEqual(['performance:r1', 'performance:r2']));
 });
 
+it('stays held while one of two changes at the same time still runs', async () => {
+	const { order, queue } = setup({ performance: ['r1'], terrain: [] });
+	let finishLong = () => {};
+	const long = queue.afterCurrent(() => new Promise<void>((done) => (finishLong = done)));
+	await queue.afterCurrent(async () => {});
+	await queue.kick();
+	expect(order).toEqual([]);
+	finishLong();
+	await long;
+	await vi.waitFor(() => expect(order).toEqual(['performance:r1']));
+});
+
 it('retries a failing job on later runs and stops after the last attempt, keeping the reason', async () => {
 	const { repo, queue, run, drained } = setup({ performance: ['bad'], terrain: [] });
 	run.performance.mockResolvedValue({ ok: false, error: 'Invalid sample or time order.' });

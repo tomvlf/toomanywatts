@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { err, ok } from '$lib/shared-kernel/types';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { EventBus } from '$lib/shared-kernel/events';
-import { fakeStravaImporter, type StravaImporter } from '../../domain/ports';
+import { type StravaImporter } from '../../domain/ports';
+import { fakeStravaImporter } from '../../domain/memory';
 import type { ImportEntry, ImportedActivity } from '../../domain/model';
 import { memoryImportedActivityStore, type ImportedActivityStore } from '../dto';
 import { ImportStravaArchive, OpenImportSession } from './ImportStravaArchive';
 
 const start = Date.parse('2026-01-01T10:00:00Z');
+const clock = fixedClock(start + 86_400_000);
 
 /** One ready-to-store entry around a decoded activity. */
 const ready = (value: ImportedActivity): ImportEntry => ({ ok: true, activity: value });
@@ -80,7 +82,8 @@ function harness(options: {
 		importer,
 		store: options.store ?? memory.store,
 		bus,
-		newId: () => ids.shift() ?? 'id-run-out'
+		newId: () => ids.shift() ?? 'id-run-out',
+		clock
 	});
 	return { run, bus, events, saved: memory.saved, completed: memory.store.completed };
 }
@@ -212,7 +215,8 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		importer: fakeStravaImporter({ archive: err('Invalid ZIP: truncated.') }),
 		store: memoryStore().store,
 		bus,
-		newId: () => 'id'
+		newId: () => 'id',
+		clock
 	});
 	expect(await decoded({ source: { zip: new Blob() } })).toEqual(err('Invalid ZIP: truncated.'));
 	const unreadable: ImportedActivityStore = {
@@ -229,7 +233,8 @@ it('reports decode and storage failures honestly without emitting progress', asy
 		importer: fakeStravaImporter({ archive: ok([ready(activity())]) }),
 		store: unreadable,
 		bus,
-		newId: () => 'id'
+		newId: () => 'id',
+		clock
 	});
 	expect(await stored({ source: { zip: new Blob() } })).toEqual(
 		err('Reading stored activities failed.')
@@ -376,7 +381,8 @@ it('reports every stored activity with its 20-minute best on ImportFinished', as
 		}),
 		store: memoryImportedActivityStore([]),
 		bus,
-		newId: () => ids.shift()!
+		newId: () => ids.shift()!,
+		clock
 	});
 	expect((await run({ source: { zip: new Blob() } })).ok).toBe(true);
 	expect(finished).toEqual([
@@ -416,7 +422,8 @@ it('announces a run of several files once, with every effort, and closes once', 
 		},
 		store: memoryStore().store,
 		bus,
-		newId: () => ids.shift() ?? 'id-run-out'
+		newId: () => ids.shift() ?? 'id-run-out',
+		clock
 	});
 	const session = await open();
 	if (!session.ok) throw new Error(session.error);
@@ -438,7 +445,8 @@ it('closes a run that stored nothing without announcing it', async () => {
 		importer: fakeStravaImporter({ archive: ok([]), file: err('Unreadable.') }),
 		store: memoryStore().store,
 		bus,
-		newId: () => 'id'
+		newId: () => 'id',
+		clock
 	})();
 	if (!session.ok) throw new Error(session.error);
 	expect(await session.value.import({ file: { name: 'x.fit', bytes: new Uint8Array() } })).toEqual(
@@ -519,7 +527,8 @@ it('leaves deleted activities alone in the background, and imports them when cho
 		importer: fakeStravaImporter({ archive: ok([]), file: ok(ready(activity())) }),
 		store,
 		bus: new EventBus(),
-		newId: () => 'id'
+		newId: () => 'id',
+		clock
 	});
 	const gone = [{ startedAt: start + 999, sport: 'ride' }];
 	const source = { file: { name: 'a.fit', bytes: new Uint8Array() } };
@@ -546,4 +555,15 @@ it('counts what somebody else stored meanwhile as a duplicate', async () => {
 		ok({ imported: 0, duplicates: 1, skipped: 0 })
 	);
 	expect(events).not.toContain('saved:track-a');
+});
+
+it('stores an activity with an impossible date and says so', async () => {
+	const odd = activity({ startedAt: Date.UTC(1989, 11, 31), filename: 'odd.fit' });
+	const { run } = harness({ entries: [ready(odd)] });
+	expect(await run({ source: { zip: new Blob() } })).toMatchObject({
+		value: {
+			imported: 1,
+			reasons: [{ filename: 'odd.fit', reason: expect.stringContaining('dated 1989-12-31') }]
+		}
+	});
 });

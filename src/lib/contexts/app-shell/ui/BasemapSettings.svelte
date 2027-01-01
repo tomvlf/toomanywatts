@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import type { Result } from '$lib/shared-kernel/types';
+	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { BasemapChoice, BasemapDto } from '../application/dto';
 	import { messages } from './messages';
 
@@ -35,7 +35,7 @@
 	async function toggle(event: Event & { currentTarget: HTMLInputElement }) {
 		const input = event.currentTarget;
 		saving = true;
-		const chosen = await chooseBasemap(input.checked ? 'openstreetmap' : 'none');
+		const chosen = await settled(() => chooseBasemap(input.checked ? 'openstreetmap' : 'none'));
 		// Show what is actually stored: a failure may come after the choice was saved.
 		const stored = readBasemap();
 		on = stored.ok ? stored.value.tiles !== null : on;

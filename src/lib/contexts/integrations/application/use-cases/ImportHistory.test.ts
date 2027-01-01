@@ -3,22 +3,30 @@ import { describe, expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import {
-	memoryActivityImporter,
-	memoryConnectionStore,
-	memoryImportState,
-	memoryLocalActivities,
-	scriptedIntervalsGateway,
 	type ActivityImporter,
 	type ConnectionStore,
 	type ImportStateStore,
 	type LocalActivities,
 	type ItemResult
 } from '../../domain/ports';
+import {
+	memoryActivityImporter,
+	memoryConnectionStore,
+	memoryImportState,
+	memoryLocalActivities,
+	scriptedIntervalsGateway
+} from '../../domain/memory';
 import type { BulkFitFile, ImportState, RemoteActivity } from '../../domain/history';
 import { addDays, IMPORT_RULES } from '../../domain/history';
 import { ImportHistory, type ImportProgress } from './ImportHistory';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 /** Noon on 17 Dec 2026, local time: the import's today. */
 const now = new Date(2026, 11, 17, 12).getTime();
 const ride = (id: string, day: string, extra: Partial<RemoteActivity> = {}): RemoteActivity => ({
@@ -137,11 +145,7 @@ describe('ImportHistory', () => {
 
 	it('fetches several pending files in one bulk request', async () => {
 		const { run, calls, names } = setup({
-			activities: ok([
-				ride('a', '2026-12-01'),
-				ride('b', '2026-12-02'),
-				ride('c', '2026-12-03')
-			]),
+			activities: ok([ride('a', '2026-12-01'), ride('b', '2026-12-02'), ride('c', '2026-12-03')]),
 			fitFiles: ok([
 				{ id: 'a', bytes: new Uint8Array([1]) },
 				{ id: 'b', bytes: new Uint8Array([2]) },
@@ -170,11 +174,7 @@ describe('ImportHistory', () => {
 
 	it('fetches one at a time what the bulk archive did not carry', async () => {
 		const { run, calls, names } = setup({
-			activities: ok([
-				ride('a', '2026-12-01'),
-				ride('b', '2026-12-02'),
-				ride('c', '2026-12-03')
-			]),
+			activities: ok([ride('a', '2026-12-01'), ride('b', '2026-12-02'), ride('c', '2026-12-03')]),
 			files: { c: file },
 			// The archive carries a and b only, like Strava-sourced activities being left out.
 			fitFiles: ok([

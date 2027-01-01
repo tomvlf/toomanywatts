@@ -8,6 +8,7 @@ import type { RideSession } from './model';
 import type {
 	BikeWeightStore,
 	CockpitChoiceStore,
+	CourseProfiles,
 	LiveRides,
 	RideCheckpoint,
 	RideCheckpointStore,
@@ -16,6 +17,7 @@ import type {
 	ScreenWakeGateway
 } from './ports';
 import { sportId } from '$lib/shared-kernel/sports';
+import type { CourseProfile } from './course-ride';
 
 /** In-memory fake of the ride session store for tests; write-once like the real one. */
 export class MemoryRideSessionRepository implements RideSessionRepository, RideSessionReader {
@@ -197,4 +199,17 @@ export function memoryBikeWeightStore(initial: number | null = null): BikeWeight
 		}
 	};
 	return store;
+}
+
+/** In-memory CourseProfiles for use-case tests: unknown sources are refused, never invented. */
+export function memoryCourseProfiles(profiles: readonly CourseProfile[]): CourseProfiles {
+	return {
+		/** The height profile of a course the test prepared. */
+		async load(source) {
+			const found = profiles.find(
+				(profile) => profile.source.kind === source.kind && profile.source.id === source.id
+			);
+			return found ? ok(found) : err('This course is no longer stored.');
+		}
+	};
 }

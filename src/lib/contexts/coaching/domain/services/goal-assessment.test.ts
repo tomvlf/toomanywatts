@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityVector, GoalTemplate } from '../goal-model';
 import type { GoalHistoryEntry } from '../goal-ports';
-import { assessGoal, demonstratedFromHistory, requiredFromTemplate } from './goal-assessment';
+import {
+	assessGoal,
+	demonstratedFromHistory,
+	goalBaseline,
+	requiredFromTemplate
+} from './goal-assessment';
 import { computeTrajectory, projectCapacity } from './goal-trajectory';
 import {
 	GRAN_FONDO_WEEKLY_MINUTES,
@@ -351,4 +356,20 @@ describe('computeTrajectory', () => {
 		const b = trajectory('2026-12-21', '2027-01-18');
 		expect(a).toEqual(b);
 	});
+});
+
+it('is no surer of a ride goal because of weeks of running', () => {
+	const entry = (sport: 'ride' | 'run', activeWeeks: number): GoalHistoryEntry => ({
+		sport,
+		loadMethod: 'hrTSS',
+		activeWeeks,
+		weeklyMinutes: 100,
+		weeklyTss: 50,
+		longestSessionMinutes: 60,
+		intensityMinutes: null
+	});
+	const confidence = (...history: GoalHistoryEntry[]) =>
+		goalBaseline(granFondoTemplate, history, 'ride').assessment.confidence;
+	expect(confidence(entry('ride', 2), entry('run', 8))).toBe('low');
+	expect(confidence(entry('ride', 8), entry('run', 2))).toBe('medium');
 });

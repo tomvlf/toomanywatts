@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { scriptedToolGateway, type ToolHandler } from '../../domain/ports';
+import { type ToolHandler } from '../../domain/ports';
+import { scriptedToolGateway } from '../../domain/memory';
 import type { AskOptions, ChatMessage, Proposal, ToolSchema } from '../../domain/model';
 import { AskAdvisor, MAX_TOOL_ROUNDS } from './AskAdvisor';
 

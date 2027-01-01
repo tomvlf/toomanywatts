@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
+import { type ConnectionStore, type RemoteFtpStore, type RideThresholds } from '../../domain/ports';
 import {
 	memoryConnectionStore,
 	memoryRemoteFtp,
 	memoryRideThresholds,
-	scriptedIntervalsGateway,
-	type ConnectionStore,
-	type RemoteFtpStore,
-	type RideThresholds
-} from '../../domain/ports';
+	scriptedIntervalsGateway
+} from '../../domain/memory';
 import { ImportThresholds } from './ImportThresholds';
 
-const connection = { athleteId: 'i1', athleteName: null, connectedAt: 0, keyHint: 'k', credential: { kind: 'apiKey', key: 'k' } as const };
+const connection = {
+	athleteId: 'i1',
+	athleteName: null,
+	connectedAt: 0,
+	keyHint: 'k',
+	credential: { kind: 'apiKey', key: 'k' } as const
+};
 /** Noon local time on 17 Dec 2026; UTC and local agree on the day. */
 const now = new Date(2026, 11, 17, 12).getTime();
 

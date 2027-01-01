@@ -105,10 +105,7 @@
 
 <dialog
 	bind:this={dialog}
-	class="sheet"
-	class:large
-	class:night
-	class:pulled={pulled > 0}
+	class={['sheet', { large, night, pulled: pulled > 0 }]}
 	style:translate={pulled > 0 ? `0 ${pulled}px` : null}
 	data-in-address={inAddress || undefined}
 	aria-label={title}
@@ -155,7 +152,13 @@
 		</button>
 	</div>
 	<div class="body">
-		{@render children()}
+		<!-- A mistake inside one sheet must not take the whole page with it. -->
+		<svelte:boundary>
+			{@render children()}
+			{#snippet failed(error)}
+				<p role="alert">{m.sheet_failed(String(error))}</p>
+			{/snippet}
+		</svelte:boundary>
 	</div>
 </dialog>
 

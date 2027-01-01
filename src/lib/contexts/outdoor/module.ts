@@ -42,13 +42,15 @@ export function outdoor(deps: OutdoorDeps) {
 			importer: deps.strava,
 			store: deps.store,
 			bus: deps.bus,
-			newId: deps.newId
+			newId: deps.newId,
+			clock: deps.clock
 		}),
 		openImportSession: OpenImportSession({
 			importer: deps.strava,
 			store: deps.store,
 			bus: deps.bus,
-			newId: deps.newId
+			newId: deps.newId,
+			clock: deps.clock
 		}),
 		planRoute: PlanRoute({ tracks: deps.tracks, routes: deps.routes, bus: deps.bus }),
 		listTracks: ListTracks(deps.tracks),
