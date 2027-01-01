@@ -24,15 +24,15 @@ export const whole = (value: number | null | undefined) =>
 	known(value) ? formatNumber(value) : '--';
 
 /** A proper minus sign, and never "-0.0". */
-const minus = (text: string) => text.replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−');
+const minus = (text: string) => text.replace(/^-(0([.,]0+)?)$/, '$1').replace('-', '−');
 
 /** One decimal: "28.4", "−3.1". */
 export const tenths = (value: number | null | undefined) =>
-	known(value) ? minus(value.toFixed(1)) : '--';
+	known(value) ? minus(formatNumber(value, 1, true)) : '--';
 
 /** Two decimals, for ratios: "0.84". */
 export const hundredths = (value: number | null | undefined) =>
-	known(value) ? minus(value.toFixed(2)) : '--';
+	known(value) ? minus(formatNumber(value, 2, true)) : '--';
 
 /** With its sign, for a difference: "+12", "−4". */
 export const signed = (value: number) => {

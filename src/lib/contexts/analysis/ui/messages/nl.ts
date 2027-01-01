@@ -764,5 +764,23 @@ export const nl: Messages = {
 	run_zones: 'Loopzones',
 	zone: 'Zone',
 	watts: 'Watt',
-	min_per_km: 'Min/km'
+	min_per_km: 'Min/km',
+	unread_workout: 'De training kon niet worden gelezen',
+	unread_track: 'Het gps-spoor kon niet worden gelezen',
+	unread_samples: 'De metingen konden niet worden gelezen',
+	unread_earlier_rides: 'De eerdere ritten konden niet worden gelezen',
+	undrawn_activity: 'De activiteit kon niet worden getekend',
+	unsummarized_samples: 'De metingen konden niet worden samengevat',
+	unread_climbs: 'De klimmen konden niet worden gelezen',
+	unfound_bests: 'De beste inspanningen konden niet worden gevonden',
+	uncounted_zones: 'De tijd per zone kon niet worden berekend',
+	uncounted_averages: 'De gemiddelden konden niet worden berekend',
+	uncounted_laps: 'De rondes konden niet worden berekend',
+	unread_earlier_ride: 'De eerdere rit kon niet worden gelezen',
+	track_gone: 'Het is niet meer opgeslagen.',
+	without_load: (n) =>
+		p(n, {
+			one: '1 recente activiteit zonder trainingsbelasting',
+			other: `${n} recente activiteiten zonder trainingsbelasting`
+		})
 };

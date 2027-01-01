@@ -18,6 +18,7 @@ import {
 } from '$lib/contexts/analysis/application/queries/track-timeline';
 import { sheetSeries, type SheetSeries } from '$lib/contexts/analysis/ui/activity/sheet-series';
 import type { Track } from '$lib/contexts/outdoor/application/dto';
+import { messages } from '$lib/contexts/analysis/ui/messages';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 
 /**
@@ -30,7 +31,7 @@ export async function readTrack(trackId: string | undefined): Promise<Result<Tra
 	if (!trackId) return ok(null);
 	try {
 		const track = await (await outdoor()).getTrack(trackId);
-		return track ? ok(track) : err('It is no longer stored.');
+		return track ? ok(track) : err(messages().track_gone);
 	} catch (error) {
 		return err(String(error));
 	}

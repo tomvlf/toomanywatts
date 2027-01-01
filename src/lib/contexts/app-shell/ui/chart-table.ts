@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { formatNumber } from '$lib/shared-kernel/format';
+
 /**
  * A canvas chart's accessible twin (DESIGN.md rules 1 and 6): one row per x value with every
  * series as a column, sortable by any column. Missing values stay null and display `--`.
@@ -52,4 +54,5 @@ export function formatX(x: number, time: boolean): string {
 }
 
 /** One table cell: one decimal, or `--` when not measured. */
-export const formatCell = (value: number | null) => (value === null ? '--' : value.toFixed(1));
+export const formatCell = (value: number | null) =>
+	value === null ? '--' : formatNumber(value, 1, true);

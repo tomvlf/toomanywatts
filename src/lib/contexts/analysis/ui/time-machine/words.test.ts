@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { setLocale } from '$lib/shared-kernel/locale';
 import type { Figure } from '../../application/queries/time-machine';
 import {
 	dateText,
@@ -8,6 +9,7 @@ import {
 	outputText,
 	placeText,
 	rows,
+	thanText,
 	thenText,
 	timeText
 } from './words';
@@ -16,7 +18,11 @@ const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
 it('names each month of the hill once', () => {
 	expect(monthNames(day('2025-12-31'), 365)).toHaveLength(12);
-	expect(monthNames(day('2026-08-01'), 85)).toEqual(['August', 'September', 'October']);
+	expect(monthNames(day('2026-08-01'), 85).map(({ name }) => name)).toEqual([
+		'August',
+		'September',
+		'October'
+	]);
 });
 
 it('names the other day', () => {
@@ -94,4 +100,14 @@ it('writes watts and paces', () => {
 	expect(outputText(261.6, 'watts')).toBe('262 W');
 	expect(outputText(1000 / 290, 'pace')).toBe('4:50 /km');
 	expect(outputText(null, 'watts')).toBe('--');
+});
+
+it('tells June and July apart in French', () => {
+	setLocale('fr');
+	try {
+		expect(monthNames(day('2026-06-01'), 60).map(({ short }) => short)).toEqual(['juin', 'juil.']);
+		expect(thanText(day('2026-07-14'), day('2026-12-31'))).toBe('14 juil.');
+	} finally {
+		setLocale('en');
+	}
 });

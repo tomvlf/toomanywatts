@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
 	import type { IndoorControl } from '$lib/shared-kernel/sports';
@@ -176,7 +177,7 @@
 							<option value={`${course.source.kind}:${course.source.id}`}>
 								{course.name}{course.lengthM === null
 									? ''
-									: ` · ${(course.lengthM / 1000).toFixed(1)} km`}
+									: ` · ${formatNumber(course.lengthM / 1000, 1, true)} km`}
 							</option>
 						{/each}
 					</select>

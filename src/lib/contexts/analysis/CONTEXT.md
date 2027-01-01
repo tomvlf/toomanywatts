@@ -27,7 +27,7 @@ counted, and the 42/7-day estimate (the same constants for everyone) carries on.
 all-sports PMC (readCombinedProgress) adds every scored activity once, whatever its sport and
 method, and names the sports and methods it added; it is a rougher estimate. The Athlete page
 (Your body) reads its newest point (readCombinedForm) for the day's words, Coach reads the same,
-and Home its days (`ui/athlete/FormTile.svelte`), because fatigue carries across sports.
+and Home its days (`formStatus` in `ui/athlete/bottle.ts`), because fatigue carries across sports.
 
 ## Feature reference
 

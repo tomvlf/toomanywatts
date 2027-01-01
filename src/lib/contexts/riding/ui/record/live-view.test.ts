@@ -435,7 +435,7 @@ describe('paceSlack', () => {
 describe('gradeText', () => {
 	it('says a grade to one decimal', () => {
 		expect(gradeText(8.84)).toBe('8.8%');
-		expect(gradeText(-3.25)).toBe('-3.2%');
+		expect(gradeText(-3.25)).toBe('-3.3%');
 	});
 });
 

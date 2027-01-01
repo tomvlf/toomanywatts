@@ -1,5 +1,8 @@
 # Too Many Watts v2 scaffold
 
+How the app was first set up, kept as history. The names and numbers below were right when each
+part was built; what holds now is in each context's `CONTEXT.md`.
+
 ## Working
 
 - Shared formats now provide strict FIT activity parsing/encoding, segmented GPX parsing/building

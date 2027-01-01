@@ -87,5 +87,6 @@ export const nl: Messages = {
 	today: 'vandaag',
 	yesterday: 'gisteren',
 
-	before_first_step: 'Vóór de eerste stap'
+	before_first_step: 'Vóór de eerste stap',
+	try_a_search: 'Probeer een tijd, zoals 45 min, of een inspanning in het Engels, zoals easy.'
 };

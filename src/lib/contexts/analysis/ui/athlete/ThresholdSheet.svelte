@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { formatDate } from '$lib/shared-kernel/format';
+	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 	// The sheet for one threshold field of the Athlete page (docs/prototypes/athlete/
 	// 9-the-bottle.html): the value in effect and its age, a suggestion that only fills the
 	// form, the value with step buttons, a start date, a preview of what saving would do,
@@ -136,7 +136,11 @@
 	const clock = (seconds: number) => formatPace(seconds).replace(' min/km', '');
 	/** A value as the dial shows it. */
 	const show = (v: number) =>
-		valueField === 'paceSeconds' ? clock(v) : valueField === 'weightKg' ? v.toFixed(1) : String(v);
+		valueField === 'paceSeconds'
+			? clock(v)
+			: valueField === 'weightKg'
+				? formatNumber(v, 1, true)
+				: String(v);
 
 	/** The thresholds in use; null while they are read. */
 	const view = $derived(overview?.ok ? overview.value : null);

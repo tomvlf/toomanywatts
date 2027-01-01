@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { extent } from '$lib/shared-kernel/arrays';
@@ -35,7 +36,8 @@
 		return index < 0 ? GRADE_CLASSES.length - 1 : index;
 	};
 	/** A steepness in percent; "--" when unknown. */
-	const gradeText = (grade: number | null) => (grade == null ? '--' : `${grade.toFixed(1)}%`);
+	const gradeText = (grade: number | null) =>
+		grade == null ? '--' : `${formatNumber(grade, 1, true)}%`;
 	/** From where to where a stretch goes, in words. */
 	const stretch = (band: GradeBand) => m.between(km(band.startM), km(band.endM));
 

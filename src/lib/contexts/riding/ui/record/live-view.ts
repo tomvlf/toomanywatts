@@ -9,6 +9,7 @@
  * once per recorded second, never per animation frame.
  */
 
+import { formatNumber } from '$lib/shared-kernel/format';
 import { unitWords } from '$lib/shared-kernel/locale';
 import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
 import type { IndoorControl } from '$lib/shared-kernel/sports';
@@ -159,7 +160,7 @@ function measured(label: string, value: number | null, unit: string): Figure {
 /** A speed's number and unit, or null when not measured. */
 function speedParts(speedMps: number | null): { value: string; unit: string } | null {
 	if (speedMps === null) return null;
-	return { value: (Math.round(speedMps * 36) / 10).toFixed(1), unit: 'km/h' };
+	return { value: formatNumber(speedMps * 3.6, 1, true), unit: 'km/h' };
 }
 
 /** A speed as a figure: the number on screen, the unit in its name for screen readers. */
@@ -382,7 +383,7 @@ export function workoutView(s: WorkoutState): LiveView {
 
 /** A grade as the cockpit says it: "8.8%". */
 export function gradeText(grade: number): string {
-	return `${Math.round(grade * 10) / 10}%`;
+	return `${formatNumber(grade, 1)}%`;
 }
 
 /** A distance as the large figure: the number on screen, the unit small beside it. */

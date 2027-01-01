@@ -811,7 +811,25 @@ export const en = {
 	run_zones: 'Run zones',
 	zone: 'Zone',
 	watts: 'Watts',
-	min_per_km: 'Min/km'
+	min_per_km: 'Min/km',
+	unread_workout: 'Couldn’t read the workout',
+	unread_track: 'Couldn’t read the GPS track',
+	unread_samples: 'Couldn’t read the samples',
+	unread_earlier_rides: 'Couldn’t read the earlier rides',
+	undrawn_activity: 'Couldn’t draw the activity',
+	unsummarized_samples: 'Couldn’t summarize the samples',
+	unread_climbs: 'Couldn’t read the climbs',
+	unfound_bests: 'Couldn’t find the best efforts',
+	uncounted_zones: 'Couldn’t compute the time in zones',
+	uncounted_averages: 'Couldn’t compute the averages',
+	uncounted_laps: 'Couldn’t compute the laps',
+	unread_earlier_ride: 'Couldn’t read the earlier ride',
+	track_gone: 'It is no longer stored.',
+	without_load: (n: number) =>
+		p(n, {
+			one: '1 recent activity has no training load',
+			other: `${n} recent activities have no training load`
+		})
 };
 
 /** The shape every locale's catalog must have. */

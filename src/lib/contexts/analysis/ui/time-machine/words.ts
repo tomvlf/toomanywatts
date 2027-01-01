@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The words and figures of the Time machine.
 import { formatClock } from '$lib/shared-kernel/units';
-import { formatDayNumber } from '$lib/shared-kernel/format';
+import { formatDayNumber, formatNumber } from '$lib/shared-kernel/format';
 import type { Figure, Place, SportPast } from '../../application/queries/time-machine';
 import { pull } from './road';
 import { messages } from '../messages';
@@ -15,19 +15,18 @@ const NONE = '--';
 export const dateText = (day: number, year = false) =>
 	formatDayNumber(day, year ? 'dateLong' : 'dayLong');
 /** The months under the hill, spread over it; a short history names each of its months once. */
-export const monthNames = (from: number, span: number): string[] =>
+export const monthNames = (from: number, span: number): { name: string; short: string }[] =>
 	Array.from({ length: 12 }, (_, m) => {
 		const day = Math.round(from + ((m + 0.5) / 12) * span);
-		return dateText(day).split(' ')[1] ?? '';
-	}).filter((name, m, all) => name !== all[m - 1]);
+		return { name: formatDayNumber(day, 'month'), short: formatDayNumber(day, 'monthShort') };
+	}).filter(({ name }, m, all) => name !== all[m - 1]?.name);
 /** Who the other one is. */
 export const thenText = (day: number, today: number) =>
 	day === today - 365 ? messages().a_year_ago : dateText(day);
 /** The other day in a sentence: "a year ago" or "4 Feb". */
 export const thanText = (day: number, today: number) => {
 	if (day === today - 365) return messages().a_year_ago_lower;
-	const [d, month] = dateText(day).split(' ');
-	return `${d} ${month === 'September' ? 'Sept' : month?.slice(0, 3)}`;
+	return formatDayNumber(day, 'day');
 };
 
 /** A time as text. */
@@ -55,8 +54,8 @@ function figureName(figure: Figure, unit: Unit): string {
 /** The value of a number as text. */
 function figureText({ kind, value }: Figure, unit: Unit): string {
 	if (value === null) return NONE;
-	if (kind === 'hours') return value.toFixed(1);
-	if (kind === 'perKg') return value.toFixed(2);
+	if (kind === 'hours') return formatNumber(value, 1, true);
+	if (kind === 'perKg') return formatNumber(value, 2, true);
 	return kind === 'fitness' || unit === 'watts' ? String(Math.round(value)) : pace(value);
 }
 /** One number on both days. */
@@ -97,7 +96,7 @@ export function rows(now: readonly Figure[], then: readonly Figure[], unit: Unit
 export function placeText({ metres, up }: Place): string {
 	const m = messages();
 	if (up === null) return m.estimate;
-	const km = (metres / 1000).toFixed(metres < 10_000 ? 1 : 0);
+	const km = formatNumber(metres / 1000, metres < 10_000 ? 1 : 0, true);
 	return m.place_estimate(km, String(up));
 }
 /** The difference in time, such as "+1:20"; empty without one. */

@@ -10,7 +10,7 @@ import { localDay } from '../../domain/history';
 import {
 	firstSyncDay,
 	holdsForEveryRequest,
-	KEY_REFUSED,
+	isRefused,
 	nextLocalDayStart,
 	RIDE_RUNNING,
 	syncDue,
@@ -126,11 +126,13 @@ export function SyncIntervals(
 			// An exhausted OAuth budget defers the whole sync until next local midnight; any
 			// other failure keeps a deferral that is already active.
 			const deferredUntil =
-				message === SYNC_BUDGET_EXHAUSTED ? nextLocalDayStart(deps.clock.now()) : started.deferredUntil;
+				message === SYNC_BUDGET_EXHAUSTED
+					? nextLocalDayStart(deps.clock.now())
+					: started.deferredUntil;
 			deps.status.write({
 				...started,
 				lastError: message,
-				refused: message === KEY_REFUSED,
+				refused: isRefused(message),
 				deferredUntil
 			});
 			return err(message);

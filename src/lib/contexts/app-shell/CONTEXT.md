@@ -31,14 +31,12 @@ measured activities per second and a rounded time left, redrawn at most every 25
 honest per-entry reasons and a link to the imported
 activity history; nothing leaves the device.
 
-Home: five tiles that are each another page's own picture with that page's data: today (the
-Library's landscape for the effort), the week (Coach's strip), form (the Time machine's Bottles
-tab), the goal (its
-poster) and the last activity (the activity page's route). `application/queries/home.ts` decides,
-purely, what they say; `ui/home/HomeTiles.svelte` is the grid only, and the route composes. Today
-follows the coach's card, so Home never offers a session the coach holds back. Home saves only
-the coach's check of the day for a goal plan, makes no request and draws no map tiles. Every tile fails alone: `--` in the tile, the cause above the
-grid, and an unreadable plan is never shown as a free day. Buttons pass what they carry to
+Home: today as one picture, with this week under it. The one thing you move is the day; the rider
+goes there. `application/queries/home.ts` decides, purely, what each day is; `ui/home/` has the
+frame, the picture and the words, and the route composes. Today follows the coach's card, so Home
+never offers a session the coach holds back. Home makes no request and draws no map tiles; it saves
+only the coach's check of the day and a swap the athlete asks for. Every part is read and fails
+alone: `--` in its place, and an unreadable plan is never shown as a free day. Buttons pass what they carry to
 `/player`, `/library` and `/coach` in page state, never in the URL.
 
 Welcome page: `/welcome` (`static/welcome.html`, files in `static/welcome-assets`) tells a new

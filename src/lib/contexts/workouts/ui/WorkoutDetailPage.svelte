@@ -9,7 +9,7 @@ The page of one workout.
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import { effortName, effortOf, emphasisName } from '$lib/shared-kernel/effort';
-	import { hours } from '$lib/shared-kernel/format';
+	import { formatNumber, hours } from '$lib/shared-kernel/format';
 	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock } from '$lib/shared-kernel/units';
@@ -178,7 +178,9 @@ The page of one workout.
 					drawing={drawingOf(sampled, ftp)}
 					profile={sampled}
 					label={m.picture_label(title)}
-					threshold={opened.sport === 'ride' && ftp ? m.threshold_ftp(Math.round(ftp)) : m.threshold}
+					threshold={opened.sport === 'ride' && ftp
+						? m.threshold_ftp(Math.round(ftp))
+						: m.threshold}
 					bind:time
 				/>
 			{:else if profile && !profile.ok}
@@ -248,7 +250,7 @@ The page of one workout.
 				{#if entry}
 					<div>
 						<dt>{m.intensity_factor}</dt>
-						<dd>{entry.if == null ? '--' : entry.if.toFixed(2)}</dd>
+						<dd>{entry.if == null ? '--' : formatNumber(entry.if, 2, true)}</dd>
 					</div>
 				{/if}
 				{#if sampled && cadenceRange(sampled)}

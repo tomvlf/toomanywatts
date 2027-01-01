@@ -153,9 +153,7 @@ The search panel of the library.
 	</div>
 	{#if asked && !result.hits.length}
 		<p class="none">
-			{result.terms.length > 1
-				? m.no_match_all
-				: 'Try a time, like 45 min, or an effort, like easy.'}
+			{result.terms.length > 1 ? m.no_match_all : m.try_a_search}
 		</p>
 	{:else if asked}
 		<ul class="rows">

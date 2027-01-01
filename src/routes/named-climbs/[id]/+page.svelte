@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { formatNumber } from '$lib/shared-kernel/format';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -75,12 +76,12 @@
 			{#if detail.value.catalog.own}
 				<div>
 					<dt>{m.stat_distance}</dt>
-					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
+					<dd>{formatNumber(detail.value.catalog.lengthM / 1000, 1, true)} km</dd>
 				</div>
 			{:else}
 				<div>
 					<dt>{m.published_distance}</dt>
-					<dd>{(detail.value.catalog.lengthM / 1000).toFixed(1)} km</dd>
+					<dd>{formatNumber(detail.value.catalog.lengthM / 1000, 1, true)} km</dd>
 				</div>
 				<div>
 					<dt>{m.published_gain}</dt>

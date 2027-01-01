@@ -3,6 +3,7 @@
  * @file Names, units and colors of the lines in the chart through an activity.
  */
 
+import { formatNumber } from '$lib/shared-kernel/format';
 import { formatClock } from '$lib/shared-kernel/units';
 import type { Timeline, TimelineChannel } from '../../application/queries/activity-streams';
 import { messages, type Messages } from '../messages';
@@ -131,7 +132,9 @@ export function extent(
 
 /** A channel value with its unit, or `--` when nothing was measured. */
 export const formatValue = (channel: TimelineChannel, value: number | null) =>
-	value === null ? '--' : `${value.toFixed(CHANNELS[channel].digits)} ${CHANNELS[channel].unit}`;
+	value === null
+		? '--'
+		: `${formatNumber(value, CHANNELS[channel].digits, true)} ${CHANNELS[channel].unit}`;
 
 /** What the crosshair reads at one bucket, every drawn channel included, gaps as `--`. */
 export function readout(line: Timeline, index: number): string {
