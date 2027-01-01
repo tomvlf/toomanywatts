@@ -44,9 +44,9 @@ export interface SportDescriptor {
 	readonly load: LoadStrategy;
 	/** Metres per second. */
 	readonly autoPauseSpeed: number;
-	/** Metres represented by a stored seconds-per-kilometre pace. */
+	/** The distance a pace is shown over, in metres: 1000 for min/km, 100 for a swim. Stored paces stay per km. */
 	readonly paceMetres?: number;
-	/** Largest believable speed in metres per second. */
+	/** Largest believable speed in metres per second; absent when nobody knows it for this sport. */
 	readonly topSpeed?: number;
 	/** Whether this sport can be recorded from the app. */
 	readonly records?: boolean;
@@ -76,7 +76,6 @@ function descriptor(value: SportDescriptor): SportDescriptor {
 	return Object.freeze({
 		...value,
 		paceMetres: value.paceMetres ?? 1000,
-		topSpeed: value.topSpeed ?? value.autoPauseSpeed,
 		records: value.records ?? true,
 		coached: value.coached ?? true,
 		indoorControl: Object.freeze([...value.indoorControl]),

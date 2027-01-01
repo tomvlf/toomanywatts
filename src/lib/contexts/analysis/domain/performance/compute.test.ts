@@ -290,7 +290,8 @@ it('scores pool lengths with cubic sTSS, leaves rest out and reads efforts from 
 				{ metres: 100, seconds: 50 },
 				{ metres: 200, seconds: 100 }
 			],
-			summary: { distanceM: 300, elevationGainM: null }
+			// 300 m in the 200 seconds that were swum, without the rest.
+			summary: { distanceM: 300, movingSeconds: 200, avgSpeedKmh: 5.4, elevationGainM: null }
 		}
 	});
 	expect(result.ok && result.value.tss).toBeCloseTo(25);
@@ -306,4 +307,28 @@ it('falls back from missing CSS to heart rate and otherwise leaves swim load unk
 	expect(hr).toMatchObject({ ok: true, value: { loadMethod: 'hrTSS', tss: 100 } });
 	const unknown = computePerformance({ sport: 'swim', samples: [], thresholds: {} });
 	expect(unknown).toMatchObject({ ok: true, value: { loadMethod: 'none', tss: null } });
+});
+
+it('counts a slow open-water swimmer as moving', () => {
+	const slow = samples.map((sample) => ({ ...sample, speedMps: 0.4, hr: null, power: null }));
+	const swum = computePerformance({ sport: 'swim', samples: slow, thresholds: {} });
+	expect(swum).toMatchObject({
+		ok: true,
+		value: { summary: { movingSeconds: slow.length, avgSpeedKmh: 1.44 } }
+	});
+	const walked = computePerformance({ sport: 'run', samples: slow, thresholds: {} });
+	expect(walked).toMatchObject({ ok: true, value: { summary: { movingSeconds: 0 } } });
+});
+
+it('gives no load to a swim of only rest or with an unmeasured length', () => {
+	const length = { startedAt: null, endedAt: null, seconds: 30, metres: 0, strokes: null };
+	for (const lengths of [[{ ...length, rest: true }], [{ ...length, metres: null, rest: false }]])
+		expect(
+			computePerformance({
+				sport: 'swim',
+				samples: [],
+				thresholds: { paceSeconds: 1000 },
+				swim: { poolLength: 25, lengths, distanceM: null, durationSeconds: 30 }
+			})
+		).toMatchObject({ ok: true, value: { tss: null, loadMethod: 'none' } });
 });

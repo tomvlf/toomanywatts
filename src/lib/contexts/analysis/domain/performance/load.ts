@@ -11,6 +11,7 @@ import {
 	reserveFits
 } from '$lib/shared-kernel/load-math';
 import type { LoadStrategy, SportDescriptor } from '$lib/shared-kernel/sports';
+import { lengthSeconds } from '$lib/shared-kernel/swim';
 import type { Observation, Performance, PerformanceInput } from '../model';
 
 /** A measured score of zero is valid. Only null asks the dispatcher to try another method. */
@@ -50,26 +51,19 @@ export function swimDistanceStress(
 	return ((distanceM / seconds / thresholdSpeed) ** 3 * seconds) / 36;
 }
 
-// Keep calibration conversions here so no adapter needs to know a sport ID.
+/** Score a swim length by length; a swim with unmeasured lengths, or only rest, has no score. */
 const swimStress = (input: PerformanceInput, thresholdSpeed: number): number | null => {
-	const lengths = input.swim?.lengths ?? [];
-	if (lengths.length) {
+	const swum = (input.swim?.lengths ?? []).filter((length) => !length.rest);
+	if (input.swim?.lengths.length) {
 		let total = 0;
-		let active = 0;
-		for (const length of lengths) {
-			if (length.rest) continue;
-			const seconds =
-				length.seconds ??
-				(length.startedAt !== null && length.endedAt !== null
-					? (length.endedAt - length.startedAt) / 1000
-					: null);
+		for (const length of swum) {
+			const seconds = lengthSeconds(length);
 			if (seconds === null || length.metres === null) return null;
 			const score = swimDistanceStress(length.metres, seconds, thresholdSpeed);
 			if (score === null) return null;
 			total += score;
-			active++;
 		}
-		return active ? total : 0;
+		return swum.length ? total : null;
 	}
 	const measured = input.samples.filter((sample) => sample.speedMps !== null);
 	if (!measured.length || measured.length < input.samples.length * 0.8) return null;
@@ -79,6 +73,7 @@ const swimStress = (input: PerformanceInput, thresholdSpeed: number): number | n
 	}, 0);
 };
 
+// Keep calibration conversions here so no adapter needs to know a sport ID.
 const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 	/** Apply the normalized effort ratio to the duration of the sampled activity. */
 	powerTSS: ({ samples, thresholds }) =>

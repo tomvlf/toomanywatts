@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { swimDistanceEfforts, type SwimLength } from './swim';
+import { swimDistanceEfforts, swumTotals, type SwimLength } from './swim';
 
 const length = (metres: number, seconds: number, rest = false): SwimLength => ({
 	startedAt: null,
@@ -37,4 +37,13 @@ describe('swimDistanceEfforts', () => {
 			)
 		).toEqual([]);
 	});
+});
+
+it('adds up what was swum without the rests, and nothing when a length is unmeasured', () => {
+	expect(swumTotals([length(25, 30), length(0, 20, true), length(25, 35)])).toEqual({
+		metres: 50,
+		seconds: 65
+	});
+	expect(swumTotals([length(25, 30), { ...length(25, 30), seconds: null }])).toBeNull();
+	expect(swumTotals([length(0, 20, true)])).toBeNull();
 });

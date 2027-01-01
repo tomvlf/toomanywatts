@@ -232,27 +232,35 @@ it('forgets that an activity was deleted once it is stored again', async () => {
 	expect(await store.deleted()).toEqual(ok([]));
 });
 
+/** A typed swim as the app stores it. */
+const typedSwim = (id: string, recordedAt: number, distanceM = 2000) => ({
+	id: `typed-swim-${id}`,
+	typed: true as const,
+	sport: 'swim',
+	recordedAt,
+	sessionRpe: 6,
+	swim: { poolLength: null, lengths: [], distanceM, durationSeconds: 1200 }
+});
+/** A swim from a watch. */
+const watchSwim = (id: string, recordedAt: number, distanceM = 2100) => ({
+	id,
+	sport: 'swim',
+	recordedAt,
+	swim: { poolLength: 25, lengths: [], distanceM, durationSeconds: 1100 },
+	samples: []
+});
+
 it('replaces only the matching typed swim and keeps its plan link and RPE', async () => {
 	const store = importedActivityStore(encodeTrack);
 	const start = new Date(2027, 0, 1, 8).getTime();
-	const typed = (id: string, recordedAt: number) => ({
-		id,
-		typed: true as const,
-		sport: 'swim',
-		recordedAt,
-		planId: 'plan-1',
-		plannedSessionId: 'session-1',
-		sessionRpe: 6,
-		swim: { poolLength: 25, lengths: [], distanceM: 2000, durationSeconds: 1200 }
-	});
+	const planned = { planId: 'plan-1', plannedSessionId: 'session-1' };
 	await withTrainingDB(async (db) => {
-		await db.add('analysis.recordings', typed('typed', start));
-		await db.add('analysis.recordings', typed('other-day', start + 86_400_000));
-		await db.add('analysis.samples', { id: 'typed', samples: [] });
+		await db.add('analysis.recordings', { ...typedSwim('a', start), ...planned });
+		await db.add('analysis.recordings', typedSwim('other-day', start + 86_400_000));
 		await db.add('analysis.jobs', {
-			id: 'performance:typed',
+			id: 'performance:typed-swim-a',
 			kind: 'performance',
-			targetId: 'typed',
+			targetId: 'typed-swim-a',
 			state: 'pending',
 			version: 0,
 			attempts: 0,
@@ -261,23 +269,42 @@ it('replaces only the matching typed swim and keeps its plan link and RPE', asyn
 		});
 	});
 	expect(await store.identities()).toEqual(ok([]));
-	const watch = {
-		id: 'watch',
-		sport: 'swim',
-		recordedAt: start + 3_600_000,
-		swim: { poolLength: 25, lengths: [], distanceM: 2100, durationSeconds: 1100 },
-		samples: []
-	};
-	expect(await store.saveAll([{ recording: watch }])).toEqual(ok([]));
+	expect(await store.saveAll([{ recording: watchSwim('watch', start + 3_600_000) }])).toEqual(
+		ok([])
+	);
 	await withTrainingDB(async (db) => {
-		expect(await db.get('analysis.recordings', 'typed')).toBeUndefined();
-		expect(await db.get('analysis.recordings', 'other-day')).toBeDefined();
+		expect(await db.getAllKeys('analysis.recordings')).toEqual(['typed-swim-other-day', 'watch']);
 		expect(await db.get('analysis.recordings', 'watch')).toMatchObject({
-			planId: 'plan-1',
-			plannedSessionId: 'session-1',
+			...planned,
 			sessionRpe: 6
 		});
-		expect(await db.get('analysis.samples', 'typed')).toBeUndefined();
-		expect(await db.get('analysis.jobs', 'performance:typed')).toBeUndefined();
+		expect(await db.get('analysis.jobs', 'performance:typed-swim-a')).toBeUndefined();
 	});
+});
+
+it('lets one watch swim replace one typed swim, so the second swim of a day stays', async () => {
+	const store = importedActivityStore(encodeTrack);
+	const start = new Date(2027, 0, 1, 8).getTime();
+	await withTrainingDB(async (db) => {
+		await db.add('analysis.recordings', typedSwim('morning', start, 2000));
+		await db.add('analysis.recordings', typedSwim('evening', start + 36_000_000, 2300));
+	});
+	await store.saveAll([
+		{ recording: watchSwim('one', start, 2050) },
+		{ recording: watchSwim('two', start + 60_000, 1990) }
+	]);
+	await withTrainingDB(async (db) =>
+		expect((await db.getAllKeys('analysis.recordings')).sort()).toEqual(['one', 'two'])
+	);
+	await withTrainingDB((db) => db.add('analysis.recordings', typedSwim('late', start, 2000)));
+	await withTrainingDB((db) => db.add('analysis.recordings', typedSwim('later', start, 2100)));
+	await store.saveAll([{ recording: watchSwim('three', start + 120_000, 2000) }]);
+	await withTrainingDB(async (db) =>
+		expect(await db.getAllKeys('analysis.recordings')).toEqual([
+			'one',
+			'three',
+			'two',
+			'typed-swim-later'
+		])
+	);
 });

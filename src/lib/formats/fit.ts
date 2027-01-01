@@ -56,9 +56,13 @@ export interface ParsedActivity {
 	samples: ActivitySample[];
 	/** The laps the rider or the device marked. */
 	laps: ActivityLap[];
+	/** Swims only: one length of the pool, in metres. */
 	poolLength?: number | null;
+	/** Swims only: every length and rest the watch counted, in order. */
 	lengths?: SwimLength[];
+	/** Swims only: the whole distance in metres. */
 	distanceM?: number | null;
+	/** Swims only: the whole time in seconds, rest included. */
 	durationSeconds?: number | null;
 }
 
@@ -104,6 +108,19 @@ const reading = (value: number | undefined): number | null => {
 const timestamp = (value: Date | undefined): number | null =>
 	value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null;
 
+/** The parts only a swim has; what the file did not measure is left out. */
+const swimParts = (
+	poolLength: number | null,
+	lengths: SwimLength[],
+	distanceM: number | null,
+	durationSeconds: number | null
+) => ({
+	...(poolLength !== null && { poolLength }),
+	...(lengths.length && { lengths }),
+	...(distanceM !== null && { distanceM }),
+	...(durationSeconds !== null && { durationSeconds })
+});
+
 /**
  * Turn the decoder's output into a ParsedActivity, or refuse the whole file. A file with
  * several sessions, no records or time running backwards is an error, not a partial import.
@@ -116,26 +133,27 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 	const session = data.sessions?.[0];
 	const records = data.records ?? [];
 	const poolLength = finite(session?.pool_length);
+	const swim = session?.sport === 'swimming';
 	const lengths: SwimLength[] = (data.lengths ?? []).map((length) => {
 		const rest = length.length_type !== 'active';
 		const seconds = finite(length.total_elapsed_time ?? length.total_timer_time);
 		const speed = finite(length.avg_speed);
+		// The speed in the file is rounded, so the pool's own length is the exact distance.
+		const swum = poolLength ?? (speed !== null && seconds !== null ? speed * seconds : null);
 		return {
 			startedAt: timestamp(length.start_time),
 			endedAt: timestamp(length.timestamp),
 			seconds,
-			metres: rest ? 0 : speed !== null && seconds !== null ? speed * seconds : poolLength,
+			metres: rest ? 0 : swum,
 			strokes: finite(length.total_strokes),
 			rest
 		};
 	});
 	const sessionDistance = finite(session?.total_distance);
-	if (
-		(!records.length && !lengths.length && sessionDistance === null) ||
-		records.length > FORMAT_LIMITS.points ||
-		lengths.length > FORMAT_LIMITS.points
-	)
-		return err('FIT needs records or swim lengths, within the 5,000,000 point limit.');
+	// Only a swim may come without records: a pool watch can keep just lengths or a total.
+	const measured = records.length || (swim && (lengths.length || sessionDistance !== null));
+	if (!measured || Math.max(records.length, lengths.length) > FORMAT_LIMITS.points)
+		return err('FIT needs 1 to 5,000,000 timestamped records or swim lengths.');
 	const samples: ActivitySample[] = [];
 	for (const record of records) {
 		const at = timestamp(record.timestamp);
@@ -144,6 +162,7 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 			return err('FIT has unordered timestamps.');
 		const lat = finite(record.position_lat);
 		const lng = finite(record.position_long);
+		/** False when the place cannot exist on Earth; then neither number can be trusted. */
 		const onEarth = Math.abs(lat ?? 0) <= 90 && Math.abs(lng ?? 0) <= 180;
 		samples.push({
 			at,
@@ -172,7 +191,7 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 				? 'ride'
 				: session?.sport === 'running'
 					? 'run'
-					: session?.sport === 'swimming'
+					: swim
 						? 'swim'
 						: null,
 		kind: subSportKind(session?.sub_sport),
@@ -182,12 +201,7 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 			startedAt: timestamp(lap.start_time),
 			endedAt: timestamp(lap.timestamp)
 		})),
-		...(poolLength !== null && { poolLength }),
-		...(lengths.length && { lengths }),
-		...(lengthDistance !== null || sessionDistance !== null
-			? { distanceM: lengthDistance ?? sessionDistance }
-			: {}),
-		...(durationSeconds !== null && { durationSeconds })
+		...(swim && swimParts(poolLength, lengths, lengthDistance ?? sessionDistance, durationSeconds))
 	});
 }
 

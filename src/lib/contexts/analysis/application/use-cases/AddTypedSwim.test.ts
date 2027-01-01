@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { ok } from '$lib/shared-kernel/types';
-import { MemoryThresholdHistoryRepository } from '../../domain/memory';
+import { fixedClock, ok } from '$lib/shared-kernel/types';
+import { MemoryRecordingRepository, MemoryThresholdHistoryRepository } from '../../domain/memory';
 import type { Recording } from '../../domain/model';
 import type { ThresholdEntry } from '../../domain/thresholds';
 import { AddTypedSwim, type TypedSwimInput } from './AddTypedSwim';
@@ -26,7 +26,7 @@ const threshold = (paceSeconds: number | null, effectiveFrom = 0): ThresholdEntr
 	enteredAt: 0
 });
 
-function setup(entries: readonly ThresholdEntry[] = []) {
+function setup(entries: readonly ThresholdEntry[] = [], here: Recording[] = []) {
 	const saved: Recording[] = [];
 	const bus = new EventBus();
 	const add = AddTypedSwim({
@@ -36,8 +36,10 @@ function setup(entries: readonly ThresholdEntry[] = []) {
 				return ok(undefined);
 			}
 		},
+		recordings: new MemoryRecordingRepository(here),
 		thresholds: new MemoryThresholdHistoryRepository(entries),
-		newId: () => 'typed-1',
+		newId: () => '1',
+		clock: fixedClock(start + 3_600_000),
 		bus
 	});
 	return { add, saved, bus };
@@ -52,7 +54,7 @@ describe('AddTypedSwim', () => {
 		expect(result).toMatchObject({
 			ok: true,
 			value: {
-				id: 'typed-1',
+				id: 'typed-swim-1',
 				typed: true,
 				sport: 'swim',
 				recordedAt: start,
@@ -66,7 +68,7 @@ describe('AddTypedSwim', () => {
 			}
 		});
 		expect(saved).toHaveLength(1);
-		expect(announced).toBe('typed-1');
+		expect(announced).toBe('typed-swim-1');
 	});
 
 	it('keeps RPE but leaves load unknown without CSS, and never uses a later CSS', async () => {
@@ -85,5 +87,34 @@ describe('AddTypedSwim', () => {
 		expect((await add({ ...input, sessionRpe: 11 })).ok).toBe(false);
 		expect((await add({ ...input, planId: 'plan-1' })).ok).toBe(false);
 		expect(saved).toEqual([]);
+	});
+
+	it('refuses a swim of a later day, but not one of later today', async () => {
+		const { add } = setup();
+		expect((await add({ ...input, recordedAt: start + 3 * 86_400_000 })).ok).toBe(false);
+		expect((await add({ ...input, recordedAt: start + 3_660_000 })).ok).toBe(true);
+	});
+
+	it('refuses a swim that already came in from a watch', async () => {
+		const watch = (distanceM: number): Recording => ({
+			id: 'watch',
+			sport: 'swim',
+			recordedAt: start - 1_800_000,
+			summary: {
+				distanceM,
+				movingSeconds: 3000,
+				elevationGainM: null,
+				avgSpeedKmh: 3.6,
+				avgHr: null,
+				avgPower: null,
+				workKj: null,
+				source: 'samples'
+			}
+		});
+		const same = setup([], [watch(2900)]);
+		expect((await same.add(input)).ok).toBe(false);
+		expect(same.saved).toEqual([]);
+		// Another swim on the same day is a swim of its own.
+		expect((await setup([], [watch(1000)]).add(input)).ok).toBe(true);
 	});
 });

@@ -15,7 +15,7 @@ import type {
 	ZoneMinutes
 } from '../model';
 import { adjustedSpeed, load } from './load';
-import { sampleSummary } from '../activity-summary';
+import { sampleSummary, swimSummary } from '../activity-summary';
 import { PEAK_HR_SECONDS } from '../heart-range';
 import { hrReadings, steadyHrPower, steadyHrSpeed } from '../hr-estimate';
 
@@ -266,13 +266,9 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 			if (hrSpeed.length) performance.hrSpeed = hrSpeed;
 		}
 	}
-	const summary = sampleSummary(samples);
-	performance.summary = input.swim
-		? {
-				...summary,
-				distanceM: input.swim.distanceM ?? summary.distanceM,
-				elevationGainM: null
-			}
-		: summary;
+	performance.summary =
+		sport.id === 'swim'
+			? swimSummary(samples, input.swim, sport.autoPauseSpeed)
+			: sampleSummary(samples);
 	return ok(performance);
 }

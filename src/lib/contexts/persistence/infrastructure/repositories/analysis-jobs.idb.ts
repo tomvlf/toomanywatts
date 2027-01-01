@@ -54,8 +54,8 @@ export function analysisJobRepository(): AnalysisJobRepository {
 				return await withTrainingDB(async (db) => {
 					const tx = db.transaction(['analysis.recordings', 'outdoor.tracks']);
 					const tracks = tx.objectStore('outdoor.tracks');
-					const [recordings, started, all] = await Promise.all([
-						tx.objectStore('analysis.recordings').getAll(),
+					const [performance, started, all] = await Promise.all([
+						tx.objectStore('analysis.recordings').getAllKeys(),
 						// Primary keys in (startedAt, sport) order: track start order for the ledger.
 						tracks.index('identity').getAllKeys(),
 						tracks.getAllKeys()
@@ -63,7 +63,7 @@ export function analysisJobRepository(): AnalysisJobRepository {
 					// Rows without a start time are not indexed; they follow in key order.
 					const dated = new Set(started);
 					return ok({
-						performance: recordings.flatMap((row) => (row.typed ? [] : [row.id])),
+						performance,
 						terrain: [...started, ...all.filter((id) => !dated.has(id))],
 						named: [...started, ...all.filter((id) => !dated.has(id))]
 					});
@@ -108,7 +108,7 @@ export function recordingAnalysisWriter(): RecordingAnalysisWriter {
 						/** Writes only when the activity still exists; its job is removed otherwise. */
 						const update = async () => {
 							const recording = await tx.objectStore('analysis.recordings').get(recordingId);
-							if (!recording || recording.typed) {
+							if (!recording) {
 								await tx.objectStore('analysis.jobs').delete(job.id);
 								return ok(false);
 							}

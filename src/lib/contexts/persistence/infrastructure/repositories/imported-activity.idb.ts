@@ -7,14 +7,21 @@ import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activit
 import { ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import { jobId, type Recording } from '../../../analysis/application/dto';
-import { isTypedSwimReplacement } from '$lib/shared-kernel/typed-swim';
-import type { ImportedActivityStore, ImportedBundle } from '../../../outdoor/application/dto';
+import {
+	TYPED_SWIM_PREFIX,
+	typedSwimReplacements,
+	withTypedAnswers
+} from '$lib/shared-kernel/typed-swim';
+import type { ImportedActivityStore } from '../../../outdoor/application/dto';
 import type { Track, TrackRow } from '../../../outdoor/domain/ports';
 import { abortTransaction, storageError } from '../errors';
 import { withTrainingDB } from '../db';
 import { withStorageWrite } from '../write-lock';
 import { dropSummaries, keepSummaries } from '../digests';
 import { splitRecording } from '../../domain/samples';
+
+/** The IDs of the typed swims: everything that starts with their prefix. */
+const typedSwims = IDBKeyRange.bound(TYPED_SWIM_PREFIX, `${TYPED_SWIM_PREFIX}\uffff`);
 
 /** The stored start of a recording: its own stamp, else its first sample. */
 function recordingStart(row: Recording): number | null {
@@ -149,18 +156,15 @@ export function importedActivityStore(
 							const recordings = tx.objectStore('analysis.recordings');
 							const deleted = tx.objectStore('analysis.deleted');
 							// Another tab or a saved ride came in between: look again, in this transaction.
-							const storedRows =
-								(await recordings.count()) === counted &&
-								!bundles.some(({ recording }) => sportId(recording.sport) === 'swim')
-									? []
-									: await recordings.getAll();
-							const stored = new Set(
-								storedRows.flatMap((row) => {
-									if (row.typed) return [];
-									const at = recordingStart(row);
-									return at === null ? [] : [activityIdentity(at, row.sport ?? 'ride')];
-								})
-							);
+							const stored =
+								(await recordings.count()) === counted
+									? new Set<string>()
+									: new Set(
+											(await recordings.getAll()).flatMap((row) => {
+												const at = row.typed ? null : recordingStart(row);
+												return at === null ? [] : [activityIdentity(at, row.sport ?? 'ride')];
+											})
+										);
 							/** The identities of one activity; none when its start is unknown. */
 							const identities = (row: Recording) => {
 								const at = recordingStart(row);
@@ -170,33 +174,21 @@ export function importedActivityStore(
 								identities(recording).some((identity) => stored.has(identity))
 							);
 							const fresh = bundles.filter((bundle) => !here.includes(bundle));
-							const prepared: ImportedBundle[] = [];
-							let replaced = false;
+							const arrived = fresh.map(({ recording }) => recording);
+							const typed = arrived.some(({ sport }) => sportId(sport) === 'swim')
+								? await recordings.getAll(typedSwims)
+								: [];
+							const replaced = typedSwimReplacements(typed, arrived);
+							for (const { id } of replaced.values()) {
+								await recordings.delete(id);
+								await tx.objectStore('analysis.jobs').delete(jobId('performance', id));
+							}
+							const added: Recording[] = [];
 							for (const bundle of fresh) {
-								const replacements = storedRows.filter((row) =>
-									isTypedSwimReplacement(row, bundle.recording)
-								);
-								const linked = replacements.find((row) => row.plannedSessionId);
-								const recording: Recording = replacements.length
-									? {
-											...bundle.recording,
-											...(bundle.recording.planId == null && linked?.planId
-												? { planId: linked.planId }
-												: {}),
-											...(bundle.recording.plannedSessionId == null && linked?.plannedSessionId
-												? { plannedSessionId: linked.plannedSessionId }
-												: {}),
-											...(bundle.recording.sessionRpe == null && linked?.sessionRpe != null
-												? { sessionRpe: linked.sessionRpe }
-												: {})
-										}
+								const before = replaced.get(bundle.recording);
+								const recording = before
+									? withTypedAnswers(bundle.recording, before)
 									: bundle.recording;
-								for (const row of replacements) {
-									await recordings.delete(row.id);
-									await tx.objectStore('analysis.samples').delete(row.id);
-									await tx.objectStore('analysis.jobs').delete(jobId('performance', row.id));
-									replaced = true;
-								}
 								// The summary row stays small; samples go to their own store.
 								const split = splitRecording(recording);
 								await recordings.add(split.recording);
@@ -207,13 +199,11 @@ export function importedActivityStore(
 								if (bundle.track)
 									await tx.objectStore('outdoor.tracks').add(encodeTrack(bundle.track));
 								for (const identity of identities(recording)) await deleted.delete(identity);
-								prepared.push({ ...bundle, recording });
+								added.push(recording);
 							}
-							if (replaced) await dropSummaries(tx);
-							await keepSummaries(
-								tx,
-								prepared.map(({ recording }) => recording)
-							);
+							// A typed swim is gone from a month that may get no new summary.
+							if (replaced.size) await dropSummaries(tx);
+							await keepSummaries(tx, added);
 							const total = await recordings.count();
 							return { total, skipped: here.map(({ recording }) => recording.id) };
 						};

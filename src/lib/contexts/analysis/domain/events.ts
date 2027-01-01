@@ -16,6 +16,7 @@ declare module '$lib/shared-kernel/events' {
 		RecordingCoverageDeclared: { since: number | null; at: number };
 		/** The athlete told how hard an activity felt. */
 		SessionEffortRated: { id: ID; sessionRpe: number | null };
+		/** The athlete typed in a swim. */
 		TypedSwimRecorded: {
 			id: ID;
 			at: number;

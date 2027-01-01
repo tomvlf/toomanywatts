@@ -5,8 +5,8 @@
 
 import { err, ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
+import { TYPED_SWIM_PREFIX } from '$lib/shared-kernel/typed-swim';
 import type { TypedSwimWriter } from '../../../analysis/domain/ports';
-import { jobId } from '../../../analysis/application/dto';
 import { withTrainingDB } from '../db';
 import { keepSummaries } from '../digests';
 import { abortTransaction, storageError } from '../errors';
@@ -15,21 +15,21 @@ import { withStorageWrite } from '../write-lock';
 /** Create the IndexedDB writer for hand-entered swims. */
 export function typedSwimWriter(): TypedSwimWriter {
 	return {
-		/** Save a typed swim, clear its stale load job, and update summaries atomically. */
+		/** Save a typed swim and its summary together, or neither. The load follows with the other analysis. */
 		async save(recording) {
-			if (recording.typed !== true || sportId(recording.sport) !== 'swim')
+			if (
+				recording.typed !== true ||
+				sportId(recording.sport) !== 'swim' ||
+				!recording.id.startsWith(TYPED_SWIM_PREFIX)
+			)
 				return err('Only a typed swim can be saved here.');
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
-						const tx = db.transaction(
-							['analysis.recordings', 'analysis.digests', 'analysis.jobs'],
-							'readwrite'
-						);
-						/** Write the recording, job removal, and digest changes in this transaction. */
+						const tx = db.transaction(['analysis.recordings', 'analysis.digests'], 'readwrite');
+						/** Write the swim and its summary in this transaction. */
 						const write = async () => {
 							await tx.objectStore('analysis.recordings').add(recording);
-							await tx.objectStore('analysis.jobs').delete(jobId('performance', recording.id));
 							await keepSummaries(tx, [recording]);
 							return ok(undefined);
 						};

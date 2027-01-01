@@ -26,7 +26,7 @@ import type {
 	TrackRepository
 } from '../domain/ports';
 import type { Recording } from '../../analysis/application/dto';
-import { isTypedSwimReplacement } from '$lib/shared-kernel/typed-swim';
+import { typedSwimReplacements, withTypedAnswers } from '$lib/shared-kernel/typed-swim';
 
 export type {
 	GeoFix,
@@ -247,10 +247,11 @@ export function memoryImportedActivityStore(
 		deleted: async () => ok(gone),
 		/** Stores a group of activities: all of them or none. */
 		async saveAll(bundles) {
-			const replacements = bundles.map((bundle) =>
-				saved.filter(({ recording }) => isTypedSwimReplacement(recording, bundle.recording))
+			const replaced = typedSwimReplacements(
+				saved.map(({ recording }) => recording),
+				bundles.map(({ recording }) => recording)
 			);
-			const removed = new Set(replacements.flat().map(({ recording }) => recording.id));
+			const removed = new Set([...replaced.values()].map(({ id }) => id));
 			const fresh = bundles.flatMap(({ recording, track }) =>
 				track ? [recording.id, track.id] : [recording.id]
 			);
@@ -262,24 +263,12 @@ export function memoryImportedActivityStore(
 			for (let index = saved.length - 1; index >= 0; index--)
 				if (removed.has(saved[index].recording.id)) saved.splice(index, 1);
 			for (const id of removed) ids.delete(id);
-			bundles.forEach((bundle, index) => {
-				const linked = replacements[index].find(({ recording }) => recording.plannedSessionId);
-				const recording: Recording = replacements[index].length
-					? {
-							...bundle.recording,
-							...(bundle.recording.planId == null && linked?.recording.planId
-								? { planId: linked.recording.planId }
-								: {}),
-							...(bundle.recording.plannedSessionId == null && linked?.recording.plannedSessionId
-								? { plannedSessionId: linked.recording.plannedSessionId }
-								: {}),
-							...(bundle.recording.sessionRpe == null && linked?.recording.sessionRpe != null
-								? { sessionRpe: linked.recording.sessionRpe }
-								: {})
-						}
-					: bundle.recording;
-				saved.push({ ...bundle, recording });
-			});
+			for (const bundle of bundles) {
+				const before = replaced.get(bundle.recording);
+				saved.push(
+					before ? { ...bundle, recording: withTypedAnswers(bundle.recording, before) } : bundle
+				);
+			}
 			for (const id of fresh) ids.add(id);
 			return ok([]);
 		}

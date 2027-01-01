@@ -10,7 +10,7 @@ import { typedSwimWriter } from './typed-swim.idb';
 afterEach(async () => deleteDB('tmw'));
 
 const recording: Recording = {
-	id: 'typed-1',
+	id: 'typed-swim-1',
 	typed: true,
 	sport: 'swim',
 	recordedAt: Date.parse('2027-01-01T10:00:00Z'),
@@ -32,12 +32,14 @@ const recording: Recording = {
 
 it('stores a typed swim with the imported recordings and its list summary', async () => {
 	expect(await typedSwimWriter().save(recording)).toEqual(ok(undefined));
-	expect(await withTrainingDB((db) => db.get('analysis.recordings', 'typed-1'))).toEqual(recording);
+	expect(await withTrainingDB((db) => db.get('analysis.recordings', 'typed-swim-1'))).toEqual(
+		recording
+	);
 	const summaries = await withTrainingDB((db) => db.getAll('analysis.digests'));
 	expect(summaries).toMatchObject([
 		{
 			id: 'recordings:2027-01',
-			rows: [{ id: 'typed-1', typed: true, tss: null, sessionRpe: 6 }]
+			rows: [{ id: 'typed-swim-1', typed: true, tss: null, sessionRpe: 6 }]
 		}
 	]);
 	expect((await typedSwimWriter().save(recording)).ok).toBe(false);
@@ -49,5 +51,6 @@ it('refuses to write another kind of recording through the typed-swim port', asy
 	).toMatchObject({
 		ok: false
 	});
+	expect((await typedSwimWriter().save({ ...recording, id: 'another' })).ok).toBe(false);
 	expect(await withTrainingDB((db) => db.count('analysis.recordings'))).toBe(0);
 });

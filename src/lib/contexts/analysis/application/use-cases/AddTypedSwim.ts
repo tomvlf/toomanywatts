@@ -4,28 +4,54 @@
  */
 
 import type { EventBus } from '$lib/shared-kernel/events';
-import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
+import {
+	isTypedSwimReplacement,
+	sameLocalDay,
+	TYPED_SWIM_PREFIX
+} from '$lib/shared-kernel/typed-swim';
+import { err, ok, type ClockPort, type ID, type Result } from '$lib/shared-kernel/types';
 import type { Recording } from '../../domain/model';
-import type { ThresholdHistoryRepository, TypedSwimWriter } from '../../domain/ports';
-import { swimDistanceStress } from '../../domain/performance/load';
+import type {
+	RecordingRepository,
+	ThresholdHistoryRepository,
+	TypedSwimWriter
+} from '../../domain/ports';
 import { resolveThresholds } from '../../domain/thresholds';
+import { typedLoad } from './performance/AnalyzeRecording';
 import '../../domain/events';
 
 /** The swimmer's entered date, distance, duration, effort, and optional plan link. */
 export type TypedSwimInput = Readonly<{
+	/** When it was, in Unix milliseconds. */
 	recordedAt: number;
+	/** How far, in metres. */
 	distanceM: number;
+	/** How long, in seconds. */
 	durationSeconds: number;
+	/** How hard it felt, from 0 to 10; null when not told. */
 	sessionRpe: number | null;
+	/** The plan it belongs to, together with the planned session. */
 	planId?: ID;
+	/** The planned session it belongs to. */
 	plannedSessionId?: ID;
 }>;
 
-/** Build the use case that validates a hand-entered swim and records it locally. */
+/**
+ * Build the use case that validates a hand-entered swim and records it locally. A swim that
+ * already arrived from a watch is refused, so one swim never counts twice.
+ */
 export function AddTypedSwim(deps: {
+	/** Saves the swim. */
 	writer: TypedSwimWriter;
+	/** The activities that are already here. */
+	recordings: Pick<RecordingRepository, 'summaries'>;
+	/** Where the thresholds are kept. */
 	thresholds: ThresholdHistoryRepository;
+	/** Makes a unique name. */
 	newId: () => ID;
+	/** The current time. */
+	clock: ClockPort;
+	/** Tells the rest of the app. */
 	bus: EventBus;
 }) {
 	return async (input: TypedSwimInput): Promise<Result<Recording>> => {
@@ -34,6 +60,9 @@ export function AddTypedSwim(deps: {
 			!Number.isFinite(new Date(input.recordedAt).getTime())
 		)
 			return err('Swim date and time must be valid.');
+		const now = deps.clock.now();
+		if (input.recordedAt > now && !sameLocalDay(input.recordedAt, now))
+			return err('A swim cannot be in the future.');
 		if (!Number.isFinite(input.distanceM) || input.distanceM <= 0)
 			return err('Swim distance must be greater than zero metres.');
 		if (!Number.isFinite(input.durationSeconds) || input.durationSeconds <= 0)
@@ -49,28 +78,13 @@ export function AddTypedSwim(deps: {
 			return err('Plan ID must not be empty.');
 		if (input.plannedSessionId !== undefined && !input.plannedSessionId.trim())
 			return err('Planned session ID must not be empty.');
-		const id = deps.newId();
-		if (!id.trim()) return err('Recording ID must not be empty.');
-		let paceSeconds: number | null;
-		try {
-			paceSeconds =
-				resolveThresholds(await deps.thresholds.list(), 'swim', input.recordedAt).thresholds
-					.paceSeconds ?? null;
-		} catch (error) {
-			return err(`Cannot read the swim threshold history: ${String(error)}`);
-		}
-		const tss = paceSeconds
-			? swimDistanceStress(input.distanceM, input.durationSeconds, 1000 / paceSeconds)
-			: null;
-		const recording: Recording = {
-			id,
+		const swim: Recording = {
+			id: `${TYPED_SWIM_PREFIX}${deps.newId()}`,
 			typed: true,
 			sport: 'swim',
 			recordedAt: input.recordedAt,
 			durationMinutes: input.durationSeconds / 60,
 			sessionRpe: input.sessionRpe,
-			tss,
-			loadMethod: tss === null ? 'none' : 'sTSS',
 			swim: {
 				poolLength: null,
 				lengths: [],
@@ -91,10 +105,24 @@ export function AddTypedSwim(deps: {
 				? { planId: input.planId, plannedSessionId: input.plannedSessionId }
 				: {})
 		};
+		let recording: Recording;
+		try {
+			const here = await deps.recordings.summaries();
+			if (here.some((row) => isTypedSwimReplacement(swim, row)))
+				return err('This swim already came in from your watch.');
+			const { thresholds } = resolveThresholds(
+				await deps.thresholds.list(),
+				'swim',
+				input.recordedAt
+			);
+			recording = { ...swim, ...typedLoad(swim, thresholds) };
+		} catch (error) {
+			return err(`Cannot read your activities: ${String(error)}`);
+		}
 		const saved = await deps.writer.save(recording);
 		if (!saved.ok) return saved;
 		deps.bus.emit('TypedSwimRecorded', {
-			id,
+			id: recording.id,
 			at: input.recordedAt,
 			...(recording.planId ? { planId: recording.planId } : {}),
 			...(recording.plannedSessionId ? { plannedSessionId: recording.plannedSessionId } : {})

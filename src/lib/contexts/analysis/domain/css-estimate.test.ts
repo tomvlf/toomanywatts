@@ -64,6 +64,33 @@ describe('estimateCss', () => {
 		});
 	});
 
+	it('is not made slower by an easy long swim', () => {
+		const hard = swim('hard', now - 20 * day, [
+			[200, 240],
+			[400, 520]
+		]);
+		const easy = swim('easy', now - 10 * day, [
+			[800, 1400],
+			[1500, 2700]
+		]);
+		expect(estimateCss([hard, easy], now)).toEqual(estimateCss([hard], now));
+	});
+
+	it('gives no CSS from swims at one even pace, or with an easy 400 m', () => {
+		for (const middle of [480, 640])
+			expect(
+				estimateCss(
+					[
+						swim('training', now, [
+							[200, 240],
+							[400, middle]
+						])
+					],
+					now
+				)
+			).toMatchObject({ ok: false });
+	});
+
 	it('refuses missing, future or implausible efforts', () => {
 		expect(estimateCss([swim('one', now, [[200, 200]])], now).ok).toBe(false);
 		expect(

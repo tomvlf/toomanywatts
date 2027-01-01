@@ -123,6 +123,7 @@ export type ImportedActivity = Readonly<{
 	 * without such a span. Lets thresholds be estimated before the analysis runs.
 	 */
 	twentyMinuteWatts: number | null;
+	/** Swims only: the pool, its lengths and the totals of the file. */
 	swim?: SwimDetails;
 }>;
 /** One decoded archive entry: a ready activity, or why it is skipped or failed. */

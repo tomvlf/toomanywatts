@@ -40,6 +40,7 @@ export type PerformanceInput = {
 	thresholds: Thresholds;
 	/** Resting and maximum heart rate, when both are known. */
 	heartRange?: HeartRange;
+	/** Swims only: the pool and its lengths. */
 	swim?: SwimDetails;
 };
 /** Best mean output for a duration, expressed as watts or seconds/km for display. */
@@ -127,6 +128,7 @@ export type Recording = Readonly<{
 	typed?: true;
 	/** The sport. */
 	sport?: SportId;
+	/** Swims only: the pool, its lengths and the totals the watch or the athlete gave. */
 	swim?: SwimDetails;
 	/** How the load was measured. */
 	loadMethod?: LoadStrategy;

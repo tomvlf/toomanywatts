@@ -18,6 +18,26 @@ export type SwimDetails = Readonly<{
 	durationSeconds: number | null;
 }>;
 
+/** How long one length or rest took, in seconds; null when the watch did not say. */
+export const lengthSeconds = ({ seconds, startedAt, endedAt }: SwimLength): number | null =>
+	seconds ?? (startedAt !== null && endedAt !== null ? (endedAt - startedAt) / 1000 : null);
+
+/** The distance and time really swum: the lengths without the rests. */
+export function swumTotals(
+	lengths: readonly SwimLength[]
+): Readonly<{ metres: number; seconds: number }> | null {
+	let metres = 0;
+	let total = 0;
+	for (const length of lengths) {
+		if (length.rest) continue;
+		const seconds = lengthSeconds(length);
+		if (seconds === null || seconds <= 0 || length.metres === null) return null;
+		metres += length.metres;
+		total += seconds;
+	}
+	return total > 0 && metres > 0 ? { metres, seconds: total } : null;
+}
+
 /** A best time over one fixed distance. */
 export type SwimEffort = Readonly<{ metres: number; seconds: number }>;
 
@@ -26,11 +46,7 @@ function blockEffort(lengths: readonly SwimLength[], metres: number): number | n
 	const distances = [0];
 	const times = [0];
 	for (const length of lengths) {
-		const seconds =
-			length.seconds ??
-			(length.startedAt !== null && length.endedAt !== null
-				? (length.endedAt - length.startedAt) / 1000
-				: null);
+		const seconds = lengthSeconds(length);
 		if (
 			length.metres === null ||
 			length.metres <= 0 ||
@@ -56,8 +72,7 @@ function blockEffort(lengths: readonly SwimLength[], metres: number): number | n
 		}
 		const index = Math.min(low, lengths.length - 1);
 		const length = lengths[index];
-		const seconds = length.seconds ?? (length.endedAt! - length.startedAt!) / 1000;
-		return times[index] + ((target - distances[index]) * seconds) / length.metres!;
+		return times[index] + ((target - distances[index]) * lengthSeconds(length)!) / length.metres!;
 	};
 	let best = Infinity;
 	for (let boundary = 0; boundary <= lengths.length; boundary++) {

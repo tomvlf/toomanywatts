@@ -172,7 +172,7 @@
 	});
 	/** The land under the lines; null until the scale and the words are known. */
 	const art = $derived.by(() => {
-		if (!scale || !now.curve || !then.curve) return null;
+		if (!scale || !now.curve) return null;
 		const room = {
 			w,
 			h: artH,

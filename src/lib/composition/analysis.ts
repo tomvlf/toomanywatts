@@ -120,8 +120,10 @@ export function composeAnalysis(
 	const { wellness, coverage, effort, typedSwims, thresholds, morning } = bindings.athleteInputs;
 	const addTypedSwim = AddTypedSwim({
 		writer: typedSwims,
+		recordings: bindings.recordingRepository,
 		thresholds,
 		newId: () => crypto.randomUUID(),
+		clock,
 		bus
 	});
 	const recordWellness = RecordWellnessCheckIn(wellness, clock, bus);

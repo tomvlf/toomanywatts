@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-/** @file Estimates critical swim speed from recent fixed-distance efforts. */
+/**
+ * @file Estimates a swimmer's threshold pace (CSS, critical swim speed) from saved swims. It is only a
+ * suggestion; the athlete decides.
+ */
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import { utcMidnight } from './thresholds';
 
+// Sources and labels of these numbers: docs/coach-evidence.md.
+
+/** How far back swims count. */
 export const CSS_ESTIMATE_SPAN_DAYS = 90;
+/** Plausible CSS in seconds per kilometre: 0:50 to 4:00 per 100 m. */
 export const CSS_RANGE = { min: 500, max: 2400 } as const;
+/** The two distances of the CSS test, in metres. */
 export const CSS_DISTANCES = [200, 400] as const;
+/** Longer distances that may show a slower CSS, in metres. */
 export const CSS_LONGER_DISTANCES = [800, 1500] as const;
+/**
+ * The metres a swimmer can go beyond what CSS alone gives (D′). Less means the shorter effort was
+ * not hard, more means the longer one was easy; such a pair says nothing about the threshold.
+ */
+export const SWIM_D_PRIME_RANGE = { min: 5, max: 60 } as const;
 
 /** One measured effort over a fixed distance. */
 export type SwimEffort = Readonly<{ metres: number; seconds: number }>;
@@ -37,7 +51,18 @@ const dayMs = 86_400_000;
 const valid = (effort: SwimEffort | undefined): effort is SwimEffort =>
 	!!effort && Number.isFinite(effort.seconds) && effort.seconds > 0;
 
-/** Uses the slowest usable recent estimate and rounds it up to the next second per 100 m. */
+/** The CSS two efforts give, in seconds per 100 m; null when they were not both hard. */
+function paceBetween(shorter: CssBasis, longer: CssBasis): number | null {
+	const speed = (longer.metres - shorter.metres) / (longer.seconds - shorter.seconds);
+	const dPrime = shorter.metres - speed * shorter.seconds;
+	const hard = speed > 0 && dPrime >= SWIM_D_PRIME_RANGE.min && dPrime <= SWIM_D_PRIME_RANGE.max;
+	return hard ? 100 / speed : null;
+}
+
+/**
+ * Uses the slowest usable recent estimate and rounds it up to the next second per 100 m. An easy
+ * long swim is not usable, so it never makes the estimate slower.
+ */
 export function estimateCss(swims: readonly SwimEffortCurve[], now: number): Result<CssEstimate> {
 	const from = now - CSS_ESTIMATE_SPAN_DAYS * dayMs;
 	const recent = swims.filter(
@@ -61,19 +86,19 @@ export function estimateCss(swims: readonly SwimEffortCurve[], now: number): Res
 	const short = best.get(200);
 	const middle = best.get(400);
 	if (!short || !middle) return err('CSS needs your best 200 m and 400 m in the last 90 days.');
-	const pairs: { basis: CssBasis[]; pace: number }[] = [
-		{ basis: [short, middle], pace: (middle.seconds - short.seconds) / 2 }
-	];
+	const pairs: [CssBasis, CssBasis][] = [[short, middle]];
 	for (const metres of CSS_LONGER_DISTANCES) {
 		const longer = best.get(metres);
-		if (!longer || longer.seconds <= middle.seconds) continue;
-		pairs.push({
-			basis: [middle, longer],
-			pace: (100 * (longer.seconds - middle.seconds)) / (metres - 400)
-		});
+		if (longer) pairs.push([middle, longer]);
 	}
-	const usable = pairs.filter((pair) => Number.isFinite(pair.pace) && pair.pace > 0);
-	if (!usable.length) return err('The swim efforts do not give a usable CSS.');
+	const usable = pairs.flatMap((basis) => {
+		const pace = paceBetween(...basis);
+		return pace === null ? [] : [{ basis, pace }];
+	});
+	if (!usable.length)
+		return err(
+			'Your best swims do not show two hard efforts. Swim 400 m and 200 m as fast as you can, with rest in between.'
+		);
 	const slowest = Math.max(...usable.map((pair) => pair.pace));
 	const cssSecondsPer100m = Math.ceil(slowest);
 	const paceSeconds = cssSecondsPer100m * 10;
