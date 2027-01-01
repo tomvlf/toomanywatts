@@ -313,6 +313,9 @@ section for the feature you are changing.
   track and its terrain rows stay while another recording references that track. The analysis
   queue finishes its current job before the delete and reconciles afterward; `ActivityDeleted`
   asks Coaching to reopen affected completions, refresh evidence and recalculate future weeks.
+- `readDoubles` (Settings, Double activities) groups activities of one sport that are here twice: the
+  same start within a second, or at least 80 % of the shorter one inside the other. Nothing is
+  removed by itself; the athlete deletes a copy with a second tap.
 - `earlierRides` keeps, of the rides riding found for the same workout, the five newest
   recorded before this one, real with real and simulated with simulated, from stored
   summaries. The page adds a "Last time" column to the laps table: the same step's average

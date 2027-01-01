@@ -210,6 +210,7 @@ export const fr: Messages = {
 	settings_storage: 'Stockage',
 	settings_analysis: 'Analyse',
 	settings_snapshots: 'Instantanés',
+	settings_doubles: 'Activités en double',
 	settings_bike_weight: 'Poids du vélo',
 	settings_bike: 'Vélo',
 	cant_read: 'Lecture impossible',

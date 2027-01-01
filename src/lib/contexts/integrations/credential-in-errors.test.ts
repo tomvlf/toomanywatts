@@ -259,7 +259,8 @@ describe('connect and disconnect use-case failure paths', () => {
 				store: memoryConnectionStore(),
 				state: memoryImportState(),
 				bus: new EventBus(),
-				clock: fixedClock(1)
+				clock: fixedClock(1),
+				riding: () => false
 			});
 		record(
 			'complete without attempt',
@@ -347,7 +348,8 @@ describe('connect and disconnect use-case failure paths', () => {
 			store: memoryConnectionStore(),
 			state: memoryImportState(),
 			bus: new EventBus(),
-			clock: fixedClock(1)
+			clock: fixedClock(1),
+			riding: () => false
 		});
 		const finished = await complete({ code: 'fake-code', state: 'state-1' });
 		if (!finished.ok) throw new Error('complete should succeed');

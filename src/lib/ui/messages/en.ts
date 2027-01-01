@@ -63,6 +63,7 @@ export const en = {
 	analysis_failed: (n: number) => p(n, { one: '1 failed', other: `${n} failed` }),
 	analysis_done: 'Done',
 	snapshots_none: 'None',
+	doubles_none: 'None',
 	app_update_ready: 'Update ready',
 	app_not_offline: 'Not offline yet',
 	permissions_asks_first: 'Asks first',

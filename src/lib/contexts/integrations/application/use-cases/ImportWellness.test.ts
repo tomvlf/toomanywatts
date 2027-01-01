@@ -26,7 +26,7 @@ const night = {
 	sleepScore: 81
 };
 
-it('asks for 60 days on the first run, then from the newest stored day', async () => {
+it('asks for 60 days on the first run, then the last week again', async () => {
 	const { gateway, calls } = scriptedIntervalsGateway({ wellness: ok([night]) });
 	const { readings, recorded } = memoryMorningReadings();
 	const run = ImportWellness({
@@ -41,7 +41,7 @@ it('asks for 60 days on the first run, then from the newest stored day', async (
 	await run();
 	expect(calls.wellness).toEqual([
 		['2026-10-21', '2026-12-19'],
-		['2026-12-19', '2026-12-19']
+		['2026-12-13', '2026-12-19']
 	]);
 });
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { fixedClock, ok } from '$lib/shared-kernel/types';
+import { IMPORT_BUSY, memoryImportLock } from '$lib/shared-kernel/import-lock';
+import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	fakeFitEncoder,
 	fixedOAuthPkce,
@@ -13,6 +14,7 @@ import {
 	memoryUploadSources,
 	memoryActivityImporter,
 	memoryImportState,
+	memoryLocalActivities,
 	memoryMorningReadings,
 	memoryPastWeights,
 	memoryPlannedStore,
@@ -39,6 +41,8 @@ function deps() {
 		encoder: fakeFitEncoder,
 		state: memoryImportState(),
 		importer: memoryActivityImporter().importer,
+		local: memoryLocalActivities(),
+		lock: memoryImportLock(),
 		planned: memoryPlannedStore(),
 		thresholds: memoryRideThresholds().thresholds,
 		bus: new EventBus(),
@@ -126,4 +130,17 @@ it('counts the requests one background sync run makes (phase 2b instrumentation)
 	// activity recheck, the weight and the incremental wellness read remain.
 	expect((await app.sync({ force: true })).ok).toBe(true);
 	expect(count() - before).toBe(6 + 3);
+});
+
+it('says so when an import by hand cannot get its turn, and stops with the athlete', async () => {
+	const lock = memoryImportLock(false);
+	const app = integrations({ ...deps(), lock });
+	await app.connect('key');
+	const stop = new AbortController();
+	stop.abort();
+	expect(await app.importHistory({ from: '1970-01-01', signal: stop.signal })).toMatchObject(
+		ok({ stopped: { why: 'stop' } })
+	);
+	void lock.attempt(() => new Promise(() => {}));
+	expect(await app.importHistory({ from: '1970-01-01' })).toEqual(err(IMPORT_BUSY));
 });

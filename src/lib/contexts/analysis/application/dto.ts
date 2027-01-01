@@ -44,6 +44,7 @@ export type { AerobicSignals, HrOffset } from './queries/aerobic-signals';
 export type { MorningReadingInput } from './use-cases/monitoring/RecordMorningReadings';
 export type { MorningReading } from '../domain/morning';
 export type { TrainingZone } from '../domain/zones';
+export type { DoubleActivity } from './queries/doubles';
 export type { ActivityListItemDto } from './queries/activity-calendar';
 export type { ClimbBandProfile, GradeBand, ProfileRun } from './queries/track-profile';
 export type {

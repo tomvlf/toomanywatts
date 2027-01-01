@@ -19,7 +19,7 @@ import type {
 	UploadRecord
 } from './model';
 import type { FitActivity, UploadSource } from './upload';
-import type { BulkFitFile, Day, ImportState, RemoteActivity } from './history';
+import type { BulkFitFile, Day, ImportState, LocalActivity, RemoteActivity } from './history';
 import type { PlannedCalendar, PlannedWorkout } from './planned';
 import type { ImportedPlanDraft, PlanEventCategory, PlanSyncDto, PlannedEventDraft } from './plan-sync';
 import type { WorkoutExportDto } from './workout-file';
@@ -186,8 +186,8 @@ export interface PastWeights {
 export interface WeightImportStore {
 	/** The last import of weights; null when there was none. */
 	read(): Result<WeightImport | null>;
-	/** Remember an import. */
-	write(done: WeightImport): Result<void>;
+	/** Remember an import; null forgets it. */
+	write(done: WeightImport | null): Result<void>;
 }
 
 /** The cycling FTP last seen on Intervals.icu, beside the link in localStorage. */
@@ -201,8 +201,8 @@ export type RemoteFtp = Readonly<{
 export interface RemoteFtpStore {
 	/** The last one seen. */
 	read(): Result<RemoteFtp | null>;
-	/** Remember a new one. */
-	write(seen: RemoteFtp): Result<void>;
+	/** Remember a new one; null forgets it. */
+	write(seen: RemoteFtp | null): Result<void>;
 }
 
 /** In-memory last seen FTP for tests. */
@@ -269,6 +269,17 @@ export interface ImportStateStore {
 	/** Remember how far it got. */
 	write(state: ImportState): Result<void>;
 }
+
+/** The activities on this device, so an import fetches only what is missing. */
+export interface LocalActivities {
+	/** Every stored activity, without its measurements. */
+	list(): Promise<Result<readonly LocalActivity[]>>;
+}
+
+/** Fixed local activities for tests. */
+export const memoryLocalActivities = (rows: readonly LocalActivity[] = []): LocalActivities => ({
+	list: async () => ok(rows)
+});
 
 /** What storing one downloaded file did, in the local importer's own counts. */
 export type FileImport = Readonly<{
@@ -624,7 +635,7 @@ export function memoryActivityImporter() {
 			return ok({
 				imported: duplicate ? 0 : 1,
 				duplicates: duplicate ? 1 : 0,
-				skipped: duplicate ? 1 : 0,
+				skipped: 0,
 				failed: 0,
 				reasons: duplicate ? ['Already stored.'] : []
 			});

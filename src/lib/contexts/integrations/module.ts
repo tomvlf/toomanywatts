@@ -4,11 +4,13 @@
  */
 
 import type { EventBus } from '$lib/shared-kernel/events';
-import { ok } from '$lib/shared-kernel/types';
+import { err, ok } from '$lib/shared-kernel/types';
+import { IMPORT_BUSY, type ImportLock } from '$lib/shared-kernel/import-lock';
 import type {
 	ActivityImporter,
 	Clock,
 	ImportStateStore,
+	LocalActivities,
 	PlannedStore,
 	RemoteFtpStore,
 	RideThresholds,
@@ -69,6 +71,10 @@ export type IntegrationsDeps = Readonly<{
 	state: ImportStateStore;
 	/** Stores a downloaded activity. */
 	importer: ActivityImporter;
+	/** The activities that are on this device already. */
+	local: LocalActivities;
+	/** One import at a time over all open tabs. */
+	lock: ImportLock;
 	/** Keeps the planned workouts. */
 	planned: PlannedStore;
 	/** Reads and stores thresholds. */
@@ -135,7 +141,8 @@ export function integrations(deps: IntegrationsDeps) {
 		store: deps.store,
 		state: deps.state,
 		bus: deps.bus,
-		clock: deps.clock
+		clock: deps.clock,
+		riding: deps.riding
 	});
 	return {
 		connect: ConnectIntervals(deps),
@@ -164,7 +171,18 @@ export function integrations(deps: IntegrationsDeps) {
 		},
 		uploadStatus: readUploadStatus(deps.store, deps.ledger),
 		upload,
-		importHistory,
+		/** The import the athlete starts by hand: a background run makes room for it. */
+		importHistory: async (
+			input: Parameters<typeof importHistory>[0]
+		): ReturnType<typeof importHistory> => {
+			const done = await deps.lock.takeOver((signal) =>
+				importHistory({
+					...input,
+					signal: input.signal ? AbortSignal.any([input.signal, signal]) : signal
+				})
+			);
+			return done ?? err(IMPORT_BUSY);
+		},
 		importStatus: readImportStatus(deps.store, deps.state),
 		refreshPlanned,
 		/** Push the coach's plan to the calendar; force skips the unchanged-revision check. */

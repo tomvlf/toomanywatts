@@ -83,7 +83,8 @@
 		],
 		"src/lib/contexts/integrations/": [
 			"integrations",
-			"import"
+			"import",
+			"rides-once"
 		],
 		"src/lib/contexts/outdoor/": [
 			"outdoor",
@@ -95,7 +96,8 @@
 		"src/lib/contexts/persistence/": [
 			"persistence",
 			"import",
-			"history-reads"
+			"history-reads",
+			"rides-once"
 		],
 		"src/lib/contexts/riding/": [
 			"riding",

@@ -727,3 +727,32 @@ it.each([
 		expect(await db.getAll(store)).toEqual([{ id, savedAt: 5 }]);
 	});
 });
+
+it('adds up deletions made before and after the backup, so a sync brings nothing back', async () => {
+	const gone = (second: number) => ({
+		id: `${second}:ride`,
+		startedAt: second * 1000,
+		sport: 'ride'
+	});
+	await withTrainingDB((db) => db.put('analysis.deleted', gone(1)));
+	const payload = await backupFixture();
+	await withTrainingDB(async (db) => {
+		await db.clear('analysis.deleted');
+		await db.put('analysis.deleted', gone(2));
+	});
+	const turns: string[] = [];
+	const result = await browserBackupStore({
+		choose: async () => signedFile(payload),
+		decode: decodeBackup,
+		capture,
+		replacing: async (replace) => {
+			turns.push('begin');
+			const done = await replace();
+			turns.push('end');
+			return done;
+		}
+	}).importBackup(exportedAt);
+	expect(result).toMatchObject({ ok: true, value: { records: 1 } });
+	expect(turns).toEqual(['begin', 'end']);
+	expect(await withTrainingDB((db) => db.getAll('analysis.deleted'))).toEqual([gone(1), gone(2)]);
+});

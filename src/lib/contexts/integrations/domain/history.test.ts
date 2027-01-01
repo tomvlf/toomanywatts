@@ -4,11 +4,16 @@ import {
 	addDays,
 	daysBetween,
 	decide,
+	handledAs,
+	IMPORT_RULES,
 	isDay,
+	isStoredHere,
 	localDay,
 	monthsBetween,
 	resumeFrom,
+	storedActivities,
 	windowFrom,
+	type ImportState,
 	type RemoteActivity
 } from './history';
 
@@ -62,18 +67,59 @@ describe('days', () => {
 });
 
 describe('resumeFrom', () => {
-	const state = { athleteId: 'i', from: '2026-01-01', next: '2026-03-01', seen: [] };
+	const today = '2026-12-17';
+	const state = {
+		athleteId: 'i',
+		from: '2026-01-01',
+		next: '2026-03-01',
+		seen: [],
+		rules: IMPORT_RULES
+	};
+	const finished = { ...state, initial: false, next: '2026-12-18' };
+	/** The same day to start and to stand at. */
+	const both = (day: string) => ({ start: day, next: day });
 	it('starts fresh, resumes, or reaches further back when asked', () => {
-		expect(resumeFrom(null, '2026-06-01', '2026-12-17')).toBe('2026-06-01');
-		expect(resumeFrom(state, '2026-01-01', '2026-12-17')).toBe('2026-03-01');
-		expect(resumeFrom(state, '2025-06-01', '2026-12-17')).toBe('2025-06-01');
+		expect(resumeFrom(null, '2026-06-01', today)).toEqual(both('2026-06-01'));
+		expect(resumeFrom(state, '2026-01-01', today)).toEqual(both('2026-03-01'));
+		expect(resumeFrom(state, '2025-06-01', today)).toEqual(both('2025-06-01'));
 	});
-	it('looks back a week after a finished import, never before its first day', () => {
-		const done = { ...state, next: '2026-12-18' };
-		expect(resumeFrom(done, '2026-01-01', '2026-12-17')).toBe('2026-12-11');
-		expect(resumeFrom({ ...done, from: '2026-12-15' }, '2026-12-15', '2026-12-17')).toBe(
+	it('starts a week before the last day it did, never before its first day', () => {
+		expect(resumeFrom(finished, '2026-01-01', today)).toEqual({
+			start: '2026-12-11',
+			next: '2026-12-18'
+		});
+		expect(resumeFrom({ ...finished, from: '2026-12-15' }, '2026-12-15', today).start).toBe(
 			'2026-12-15'
 		);
+		// Three weeks away: the last day done was not over when it was listed.
+		expect(resumeFrom({ ...finished, next: '2026-11-27' }, '2026-01-01', today)).toEqual({
+			start: '2026-11-20',
+			next: '2026-11-27'
+		});
+		// A clock that stood in the future leaves no gap.
+		expect(resumeFrom({ ...finished, next: '2027-05-01' }, '2026-01-01', today)).toEqual({
+			start: '2026-12-11',
+			next: '2026-12-18'
+		});
+	});
+	it('lists everything once more after the rules changed', () => {
+		const old = { ...finished, rules: undefined };
+		expect(resumeFrom(old, '2026-01-01', today)).toEqual(both('2026-01-01'));
+	});
+	it.each([
+		['every morning', Array.from({ length: 15 }, (_, day) => day)],
+		['mornings with three weeks away', [0, 1, 2, 23, 24, 45, 46]],
+		['once a week', [0, 7, 14, 21, 28]]
+	])('misses no evening ride when the app opens %s', (_, opens) => {
+		const day = (n: number) => addDays('2026-12-01', n);
+		const got = new Set<string>();
+		let progress: ImportState = { ...state, initial: false, from: day(0), next: day(1) };
+		for (const open of opens) {
+			const { start } = resumeFrom(progress, day(0), day(open));
+			for (let n = 0; n < open; n++) if (day(n) >= start) got.add(day(n));
+			progress = { ...progress, next: day(open + 1) };
+		}
+		expect(got.size).toBe(opens.at(-1));
 	});
 });
 
@@ -87,9 +133,31 @@ describe('decide', () => {
 		source: 'UPLOAD',
 		fileType: 'fit'
 	};
+	const nothing = storedActivities([]);
+	const here = storedActivities([
+		{ id: 'x', startedAt: new Date(2026, 11, 1, 8).getTime(), sport: 'ride', named: true },
+		{ id: 'y', startedAt: new Date(2026, 11, 2, 8).getTime(), sport: 'ride', named: false },
+		{ id: 'z', startedAt: null, sport: 'ride', named: true }
+	]);
+	it('imports what this app sent from another device', () => {
+		const own = { ...row, externalId: 'toomanywatts:elsewhere' };
+		expect(decide(own, here)).toEqual({ kind: 'download' });
+		// Older versions noted those as handled under the plain ID.
+		expect(handledAs(own)).toBe('own:a1');
+		expect(handledAs(row)).toBe('a1');
+	});
+	it('knows by start and sport what is here, and still fetches what lacks a title', () => {
+		expect(isStoredHere(row, here)).toBe(true);
+		expect(isStoredHere({ ...row, startLocal: '2026-12-01T08:00:01' }, here)).toBe(true);
+		expect(isStoredHere({ ...row, startLocal: '2026-12-01T08:00:02' }, here)).toBe(false);
+		expect(isStoredHere({ ...row, type: 'Run' }, here)).toBe(false);
+		expect(isStoredHere({ ...row, type: 'Swim' }, here)).toBe(false);
+		expect(isStoredHere({ ...row, startLocal: '2026-12-02T08:00:00' }, here)).toBe(false);
+		expect(isStoredHere({ ...row, startLocal: '' }, here)).toBe(false);
+	});
 	it('imports recorded rides and runs', () => {
-		expect(decide(row)).toEqual({ kind: 'download' });
-		expect(decide({ ...row, type: 'TrailRun' })).toEqual({ kind: 'download' });
+		expect(decide(row, nothing)).toEqual({ kind: 'download' });
+		expect(decide({ ...row, type: 'TrailRun' }, nothing)).toEqual({ kind: 'download' });
 	});
 	it('skips our own uploads, Strava stubs, other sports and manual entries', () => {
 		const reasons = [
@@ -98,7 +166,7 @@ describe('decide', () => {
 			{ ...row, type: 'Swim' },
 			{ ...row, type: null },
 			{ ...row, fileType: null }
-		].map((activity) => decide(activity));
+		].map((activity) => decide(activity, here));
 		expect(reasons.every((decision) => decision.kind === 'skip')).toBe(true);
 		expect(reasons.map((decision) => decision.kind === 'skip' && decision.reason)).toEqual([
 			'Recorded in this app and uploaded from it.',

@@ -10,9 +10,18 @@ athlete.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application, ai, bus, devices, integrations, outdoor } from '$lib/composition';
+	import {
+		application,
+		ai,
+		bus,
+		devices,
+		importActivities as importSource,
+		importLock,
+		integrations,
+		replacing
+	} from '$lib/composition';
 	import type { AiConnection } from '$lib/contexts/ai-chat/application/dto';
-	import type { AnalysisStatus } from '$lib/contexts/analysis/application/dto';
+	import type { AnalysisStatus, DoubleActivity } from '$lib/contexts/analysis/application/dto';
 	import type { ConnectionDto, SavedDevice } from '$lib/contexts/devices/application/dto';
 	import type { IntervalsConnection, SyncStatus } from '$lib/contexts/integrations/application/dto';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
@@ -46,6 +55,7 @@ athlete.
 	import NamedClimbStatus from '$lib/contexts/analysis/ui/NamedClimbStatus.svelte';
 	import { ftpNotice } from '$lib/contexts/analysis/ui/ftp-notice';
 	import ClimbsExport from '$lib/contexts/analysis/ui/ClimbsExport.svelte';
+	import DoubleActivities from '$lib/contexts/analysis/ui/DoubleActivities.svelte';
 	import RecalculateAnalysis from '$lib/contexts/analysis/ui/RecalculateAnalysis.svelte';
 	import BasemapSettings from '$lib/contexts/app-shell/ui/BasemapSettings.svelte';
 	import ColorSchemeSettings from '$lib/contexts/app-shell/ui/ColorSchemeSettings.svelte';
@@ -75,6 +85,7 @@ athlete.
 		appValue,
 		bikeValue,
 		deviceCards,
+		doublesValue,
 		importCard,
 		intervalsCard,
 		permissionsCard,
@@ -120,6 +131,8 @@ athlete.
 	let quota = $state.raw<Result<Quota> | null>(null);
 	/** How far the calculations are. */
 	let analysis = $state.raw<Result<AnalysisStatus> | null>(null);
+	/** The activities that are here more than once. */
+	let doubles = $state.raw<Result<readonly (readonly DoubleActivity[])[]> | null>(null);
 	/** The safety copies. */
 	let snapshots = $state.raw<Result<SnapshotInfo[]> | null>(null);
 	/** The weight of the bike. */
@@ -165,6 +178,10 @@ athlete.
 		/** How far the calculations are. */
 		async analysis() {
 			analysis = await (await application()).analysisStatus();
+		},
+		/** The activities that are here more than once. */
+		async doubles() {
+			doubles = await (await application()).doubles();
 		},
 		/** The safety copies. */
 		async snapshots() {
@@ -263,21 +280,18 @@ athlete.
 		};
 	});
 
-	/**
-	 * Import one Strava archive or activity file. Composition is awaited first so the
-	 * background analysis already listens for the import events and holds during it.
-	 */
+	/** Import one Strava archive or activity file, and show how far it is. */
 	async function importActivities(source: ImportSource): Promise<Result<ImportSummary>> {
 		running = { reading: null, saving: null };
 		imported = null;
 		try {
-			await application();
-			const result = await (await outdoor()).importStravaArchive({ source });
+			const result = await importSource(source);
 			if (result.ok) imported = result.value.imported;
 			return result;
 		} finally {
 			running = null;
 			void read.activities();
+			void read.doubles();
 			void read.storage();
 			void read.analysis();
 		}
@@ -327,6 +341,7 @@ athlete.
 	const kept = $derived<[string, SettingIconName, string, string][]>([
 		['storage', 'storage', m.settings_storage, storageValue(quota)],
 		['analysis', 'analysis', m.settings_analysis, analysisValue(analysis)],
+		['doubles', 'doubles', m.settings_doubles, doublesValue(doubles)],
 		['snapshots', 'snapshots', m.settings_snapshots, snapshotsValue(snapshots)],
 		['bike', 'bike', m.settings_bike_weight, bikeValue(bike)],
 		[
@@ -496,13 +511,25 @@ athlete.
 		)}
 	/>
 </SettingsPanel>
+<SettingsPanel id="doubles" title={m.settings_doubles} {current} onclose={close}>
+	<DoubleActivities
+		groups={doubles}
+		href={(id) => resolve('/activity/[id]', { id })}
+		remove={thenRead(
+			async (id) => (await application()).deleteActivity(id),
+			read.doubles,
+			read.activities,
+			read.analysis
+		)}
+	/>
+</SettingsPanel>
 <SettingsPanel id="snapshots" title={m.settings_snapshots} {current} onclose={close}>
 	{#key restoreRevision}
 		<SnapshotsSettings
 			createSnapshot={thenRead(createSnapshot(bus), read.snapshots)}
 			deleteSnapshot={thenRead(deleteSnapshot(), read.snapshots)}
 			listSnapshots={listSnapshots()}
-			restoreSnapshot={thenRead(restoreSnapshot(bus), readAll)}
+			restoreSnapshot={thenRead(restoreSnapshot(bus, replacing), readAll)}
 		/>
 	{/key}
 </SettingsPanel>
@@ -535,7 +562,7 @@ athlete.
 	<CreditsSettings credits={credits()} />
 </SettingsPanel>
 <SettingsPanel id="erase" title={m.erase_local_data} {current} onclose={close} keep>
-	<EraseSettings eraseAllData={eraseAllData()} />
+	<EraseSettings eraseAllData={eraseAllData(importLock)} />
 </SettingsPanel>
 
 <SettingsPanel id="intervals" title="Intervals.icu" {current} onclose={close} keep>
@@ -547,6 +574,7 @@ athlete.
 		importHistory={thenRead(
 			async (input) => (await integrations()).importHistory(input),
 			read.activities,
+			read.doubles,
 			read.storage
 		)}
 		importThresholds={async () => (await integrations()).importThresholds({ force: true })}
@@ -575,7 +603,7 @@ athlete.
 <SettingsPanel id="backups" title={m.settings_backups} {current} onclose={close} keep>
 	<BackupSettings
 		exportBackup={exportBackup()}
-		importBackup={importBackup(bus)}
+		importBackup={importBackup(bus, replacing)}
 		onRestored={() => {
 			restoreRevision++;
 			void readAll();

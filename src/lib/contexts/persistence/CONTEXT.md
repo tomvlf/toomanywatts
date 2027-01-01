@@ -33,17 +33,18 @@ ride but no page showed them. A backup that still holds them restores without th
 there from localStorage at its next start, so backups hold it. `analysis-019` (v37) adds
 `analysis.wishes`, the catalog climbs the athlete wants to ride. `analysis-020` (v38) indexes
 recordings by `trackId`, so deleting one activity can tell whether another still shares its GPS
-track without reading the whole history.
+track without reading the whole history. `analysis-021` (v39) adds `analysis.deleted`: the start and
+sport of every activity deleted here, in backups too, so an import does not bring it back.
 
 **Checksum**: lowercase SHA-256 hex of the UTF-8 JSON serialization of `{ version, exportedAt, device, stores }`, in that order, excluding the `checksum` member. Backup encoding, digest, and fflate gzip compression run in a dedicated worker. The document is written and read row by row (`BackupDocument` and `readBackup` in `$lib/formats/backup`), never as one string: a large history exceeds the longest string a browser allows (about 512 MB). Rows are read in batches sized by how long the last one took, all in one transaction.
 
-**Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. It reads the file twice, row by row: once to check everything, once to hand the rows over in batches, so a long history never sits in memory as a whole. The file is capped at 1 GiB and the decoded JSON at 4 GiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log.
+**Backup restore**: requires `RESTORE`. The worker decompresses and checks gzip, version, fields, store names, record IDs, and checksums before the app opens a writer. It reads the file twice, row by row: once to check everything, once to hand the rows over in batches, so a long history never sits in memory as a whole. The file is capped at 1 GiB and the decoded JSON at 4 GiB. The write replaces aggregate data and restores as much snapshot history as retention permits, reserving one slot for a checkpoint of the previous local data. Migration records in a backup are informational and never change the local migration log. Deletions remembered here are kept and joined with those in the backup. Both restores take the import lock first (a background import is asked to stop; if it does not, the restore is refused), and afterwards the Intervals.icu import forgets its progress and looks at the whole history again.
 
 **Snapshot**: an on-device recovery copy of the aggregate stores. It reuses the backup worker's fflate gzip format, leaves snapshot history and migration metadata empty to avoid nesting, and stores a second SHA-256 checksum over the compressed bytes. Only the newest 50 copies are kept. Upgrades of an existing database capture a pre-migration checkpoint and record it in the schema transaction; fresh databases have no prior data to capture.
 
 **Snapshot restore**: requires `RESTORE`. The worker verifies both the compressed digest and inner v3 checksum. The write preserves snapshot history subject to retention, and adds a checkpoint of the previous local data in the same transaction as the replacement.
 
-**Erase**: requires `ERASE` and deletes all origin-local app data. It makes no recovery copy: one could not survive the erase, and failing to build one must never block it. The browser then clears localStorage including credentials, unregisters service workers, deletes caches and clears origin private files. Partial cleanup is reported without a reload. After a successful reload the app may reinstall a clean offline shell, but the data is gone.
+**Erase**: requires `ERASE` and deletes all origin-local app data. It asks a running import to stop, waits at most 5 s and then goes ahead. It makes no recovery copy: one could not survive the erase, and failing to build one must never block it. The browser then clears localStorage including credentials, unregisters service workers, deletes caches and clears origin private files. Partial cleanup is reported without a reload. After a successful reload the app may reinstall a clean offline shell, but the data is gone.
 
 Storage quota: the browser's estimated usage and capacity for this origin, not a guarantee of free space. At each launch while storage is not persistent, `EnsurePersistentStorage` calls `navigator.storage.persist()` once (Chromium grants or refuses silently, without a prompt) and keeps the outcome and date under the `tmw.storage.persist` localStorage key, outside backups and cleared by erase. Settings shows that outcome and offers **Request persistent storage** only while storage is not persistent. A denial is reported without changing the estimate into a success.
 
@@ -58,7 +59,9 @@ Persistence provides typed readers for recordings, tracks, routes, and conversat
 Activity deletion takes the storage write lock and uses one transaction for the recording, samples,
 ride session, jobs, summaries and owned terrain rows. It deletes a GPS track, its jobs, climbs,
 named attempts and heatmap cache only when no other recording references the track; a missing
-activity returns false and writes nothing.
+activity returns false and writes nothing. The same transaction remembers the deletion in
+`analysis.deleted`, unless another copy stays, the activity was simulated or it has no date. Storing
+the same activity again forgets it.
 
 ## Do not
 

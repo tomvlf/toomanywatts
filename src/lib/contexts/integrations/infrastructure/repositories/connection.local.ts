@@ -195,7 +195,8 @@ function parseImportState(raw: unknown): ImportState | null {
 		next: row.next,
 		seen: row.seen.filter(text),
 		...(text(row.stuck) && { stuck: row.stuck }),
-		...(typeof row.initial === 'boolean' && { initial: row.initial })
+		...(typeof row.initial === 'boolean' && { initial: row.initial }),
+		...(typeof row.rules === 'number' && { rules: row.rules })
 	};
 }
 

@@ -27,13 +27,17 @@ export type RemoteWellness = Readonly<{
 	sleepScore: number | null;
 }>;
 
+/** How many days are read again each time: a watch may sync its nights days later. */
+const RECHECK_DAYS = 7;
+
 /**
- * The first day to ask for: the newest stored day again (a watch may sync a night late),
- * or the last 60 days on the first run. Never after today.
+ * The first day to ask for: the last seven days again, or from the newest stored day on when that
+ * is longer ago. At most the last 60 days, which the first run reads.
  */
 export function wellnessFrom(today: Day, newestStored: Day | null): Day {
 	const first = addDays(today, -(WELLNESS_DAYS - 1));
 	if (!newestStored) return first;
-	if (newestStored > today) return today;
-	return newestStored < first ? first : newestStored;
+	const recent = addDays(today, -(RECHECK_DAYS - 1));
+	const from = newestStored < recent ? newestStored : recent;
+	return from < first ? first : from;
 }

@@ -4,6 +4,7 @@
  */
 
 import type { EventBus } from '$lib/shared-kernel/events';
+import type { ImportLock } from '$lib/shared-kernel/import-lock';
 import { CreateSnapshot } from './application/use-cases/CreateSnapshot';
 import { DeleteSnapshot } from './application/use-cases/DeleteSnapshot';
 import { EnsurePersistentStorage } from './application/use-cases/EnsurePersistentStorage';
@@ -18,6 +19,7 @@ import { browserEraseStore } from './infrastructure/erase';
 import { browserStorageQuota } from './infrastructure/quota';
 import { localPersistRequestLog } from './infrastructure/repositories/persist-request.local';
 import { browserSnapshotStore } from './infrastructure/snapshots';
+import type { Replacing } from './domain/ports';
 
 export { register } from './infrastructure/module';
 export { planRepository, recordingRepository } from './infrastructure/repositories/training';
@@ -40,8 +42,8 @@ export const storageQuota = () => {
 /** Bind the local file exporter without opening a picker until the user clicks. */
 export const exportBackup = () => ExportBackup(browserBackupStore(), { now: Date.now });
 /** Bind file restore to the browser clock for dating the pre-restore checkpoint. */
-export const importBackup = (bus: EventBus) =>
-	ImportBackup(browserBackupStore(), { now: Date.now }, bus);
+export const importBackup = (bus: EventBus, replacing: Replacing) =>
+	ImportBackup(browserBackupStore({ replacing }), { now: Date.now }, bus);
 /** Publish successful manual snapshots on the application's shared bus. */
 export const createSnapshot = (bus: EventBus) =>
 	CreateSnapshot(browserSnapshotStore(), { now: Date.now }, bus);
@@ -50,7 +52,19 @@ export const listSnapshots = () => ListSnapshots(browserSnapshotStore());
 /** Bind deletion of an individual local copy, independent of the live training records. */
 export const deleteSnapshot = () => DeleteSnapshot(browserSnapshotStore());
 /** Wire confirmed, on-device recovery without invoking the file picker. */
-export const restoreSnapshot = (bus: EventBus) =>
-	RestoreSnapshot(browserSnapshotStore(), { now: Date.now }, bus);
-/** Connect the confirmation gate to origin-wide cleanup and the final browser reload. */
-export const eraseAllData = () => EraseAllData(browserEraseStore());
+export const restoreSnapshot = (bus: EventBus, replacing: Replacing) =>
+	RestoreSnapshot(
+		browserSnapshotStore(undefined, undefined, undefined, replacing),
+		{ now: Date.now },
+		bus
+	);
+/**
+ * Connect the confirmation gate to origin-wide cleanup and the final browser reload. A running
+ * import is asked to stop first, but never keeps the athlete from erasing.
+ */
+export const eraseAllData = (lock: ImportLock) => {
+	const store = browserEraseStore();
+	return EraseAllData({
+		eraseAll: async () => (await lock.takeOver(store.eraseAll, 5_000)) ?? store.eraseAll()
+	});
+};

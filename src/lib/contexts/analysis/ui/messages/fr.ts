@@ -465,6 +465,7 @@ export const fr: Messages = {
 	how_calculated: 'Comment ceci est calculé',
 	deleting: 'Suppression…',
 	keep_activity: "Conserver l'activité",
+	no_doubles: 'Aucune activité n’est ici en double.',
 	planned_colon: (title) => `Prévu : ${title}`,
 	simulated_suffix: ' (simulée)',
 	indoor_on: (name) => `en intérieur sur ${name}`,

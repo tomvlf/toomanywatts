@@ -7,7 +7,8 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import { FULL_HISTORY_FALLBACK_DAY } from '../../domain/history';
+import { FULL_HISTORY_FALLBACK_DAY, IMPORT_RULES } from '../../domain/history';
+import { RIDE_RUNNING } from '../../domain/sync';
 import {
 	INTERVALS_AUTHORIZE_URL,
 	OAUTH_CALLBACK_PATH,
@@ -57,7 +58,7 @@ export const ConnectIntervals =
 		riding: RideInProgress;
 	}) =>
 	async (raw: string): Promise<Result<IntervalsConnection>> => {
-		if (deps.riding()) return { ok: false, error: 'Intervals.icu waits until the ride ends.' };
+		if (deps.riding()) return err(RIDE_RUNNING);
 		const key = parseApiKey(raw);
 		if (!key.ok) return key;
 		const credential = { kind: 'apiKey', key: key.value } as const;
@@ -96,7 +97,7 @@ export const BeginOAuthConnect =
 	}) =>
 	/** `origin` is the app's own origin, e.g. https://app.example. */
 	async (origin: string): Promise<Result<string>> => {
-		if (deps.riding()) return err('Intervals.icu waits until the ride ends.');
+		if (deps.riding()) return err(RIDE_RUNNING);
 		const config = await deps.config.read();
 		if (!config.ok) return config;
 		if (!config.value || !/^\d+$/.test(config.value.clientId))
@@ -129,23 +130,31 @@ export const BeginOAuthConnect =
  * which athlete it belongs to, and only then stores the connection. Every failure stores
  * nothing and clears the attempt: codes are single-use, so a retry starts from Settings.
  * A successful connect also seeds the history import at the athlete's first day, so the
- * sync the connect announces pulls all activities instead of only the last week.
+ * sync the connect announces pulls all activities instead of only the last week. The same
+ * athlete who signs in again keeps the list of handled activities, so what was deleted here
+ * stays away.
  */
-export const CompleteOAuthConnect =
-	(deps: {
-		/** Reads the public client configuration from the optional same-origin route. */
-		config: OAuthConfigSource;
-		pending: PendingOAuthStore;
-		/** Exchanges the code for a token via the same-origin route. */
-		exchange: OAuthExchange;
-		gateway: IntervalsGateway;
-		store: ConnectionStore;
-		/** Remembers how far the history import got; seeded here for a full first import. */
-		state: ImportStateStore;
-		bus: EventBus;
-		clock: Clock;
-	}) =>
-	async (input: { code: string; state: string }): Promise<Result<IntervalsConnection>> => {
+export const CompleteOAuthConnect = (deps: {
+	/** Reads the public client configuration from the optional same-origin route. */
+	config: OAuthConfigSource;
+	pending: PendingOAuthStore;
+	/** Exchanges the code for a token via the same-origin route. */
+	exchange: OAuthExchange;
+	gateway: IntervalsGateway;
+	store: ConnectionStore;
+	/** Remembers how far the history import got; seeded here for a full first import. */
+	state: ImportStateStore;
+	bus: EventBus;
+	clock: Clock;
+	/** Tells whether a ride is going on; nothing is sent then. */
+	riding: RideInProgress;
+}) => {
+	/** Everything but forgetting the attempt, which happens however this ends. */
+	const complete = async (input: {
+		code: string;
+		state: string;
+	}): Promise<Result<IntervalsConnection>> => {
+		if (deps.riding()) return err(`${RIDE_RUNNING} Start again from Settings.`);
 		const read = deps.pending.read();
 		if (!read.ok) return read;
 		const pending = read.value;
@@ -163,16 +172,10 @@ export const CompleteOAuthConnect =
 			redirectUri: pending.redirectUri,
 			clientId: config.value.clientId
 		});
-		if (!exchanged.ok) {
-			deps.pending.clear();
-			return err(`${exchanged.error} Start again from Settings.`);
-		}
+		if (!exchanged.ok) return err(`${exchanged.error} Start again from Settings.`);
 		const credential = { kind: 'oauth', accessToken: exchanged.value.accessToken } as const;
 		const athlete = await deps.gateway.athlete(credential);
-		if (!athlete.ok) {
-			deps.pending.clear();
-			return athlete;
-		}
+		if (!athlete.ok) return athlete;
 		const connection: StoredConnection = {
 			athleteId: athlete.value.id,
 			athleteName: athlete.value.name,
@@ -191,21 +194,32 @@ export const CompleteOAuthConnect =
 		const oldest = await deps.gateway.oldestActivityDay(connection);
 		const from = oldest.ok ? oldest.value : FULL_HISTORY_FALLBACK_DAY;
 		if (from) {
+			const earlier = deps.state.read();
+			if (!earlier.ok) return earlier;
+			const same = earlier.value?.athleteId === connection.athleteId;
 			const seeded = deps.state.write({
 				athleteId: connection.athleteId,
 				from,
 				next: from,
-				seen: [],
-				initial: true
+				seen: same ? earlier.value!.seen : [],
+				initial: true,
+				rules: IMPORT_RULES
 			});
 			if (!seeded.ok) return seeded;
 		}
 		const saved = deps.store.write(connection);
 		if (!saved.ok) return saved;
-		deps.pending.clear();
 		deps.bus.emit('IntervalsConnected', { athleteId: connection.athleteId });
 		return ok(withoutKey(connection));
 	};
+	return async (input: { code: string; state: string }): Promise<Result<IntervalsConnection>> => {
+		try {
+			return await complete(input);
+		} finally {
+			deps.pending.clear();
+		}
+	};
+};
 
 /**
  * Forget the credential and link in this browser; uploaded and imported activities stay.

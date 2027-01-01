@@ -8,6 +8,7 @@ export const PANELS = {
 	permissions: 'Permissions',
 	storage: 'Storage',
 	analysis: 'Analysis',
+	doubles: 'Double activities',
 	snapshots: 'Snapshots',
 	bike: 'Bike',
 	colors: 'Color scheme',

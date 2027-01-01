@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Day } from './history';
 import { addDays } from './history';
+import { SYNC_BUDGET_EXHAUSTED } from './sync-budget';
 
 /**
  * Background sync with Intervals.icu. A saved key is the athlete's consent to sync both ways
@@ -17,6 +18,31 @@ export const RETRY_AFTER_MS = 300_000;
 /** The gateway's message for a refused key (HTTP 401/403); a refused key stops the sync. */
 export const KEY_REFUSED =
 	'Intervals.icu refused the API key. Check it in Settings there, then connect again.';
+
+/** No request goes out while a ride runs. */
+export const RIDE_RUNNING = 'Intervals.icu waits until the ride ends.';
+/** The browser has no connection. */
+export const OFFLINE = 'Intervals.icu is unavailable offline.';
+/** Nobody answered, also after the retries. */
+export const UNREACHABLE = 'Cannot reach Intervals.icu. Check the connection and try again.';
+/** The answer took too long. */
+export const TIMED_OUT = 'Intervals.icu did not answer in time. Try again later.';
+/** How the two messages about too many requests begin. */
+const RATE_LIMITED = ['Intervals.icu is limiting requests.', 'Intervals.icu asks to wait'] as const;
+/** The message for too many requests, with the wait the server asked for when it named one. */
+export const rateLimited = (seconds: number | null): string =>
+	seconds === null
+		? `${RATE_LIMITED[0]} Try again in a few minutes.`
+		: `${RATE_LIMITED[1]} ${seconds} s before the next request.`;
+
+/**
+ * Whether a failure holds for every next request too, so a sync ends there: offline, no answer,
+ * a refused key, too many requests, or a ride. Any other failure concerns one step alone.
+ */
+export const holdsForEveryRequest = (message: string): boolean =>
+	[KEY_REFUSED, SYNC_BUDGET_EXHAUSTED, RIDE_RUNNING, OFFLINE, UNREACHABLE, TIMED_OUT].includes(
+		message
+	) || RATE_LIMITED.some((start) => message.startsWith(start));
 
 /** The last background sync, beside the link in localStorage. */
 export type SyncStatus = Readonly<{
