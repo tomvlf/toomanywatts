@@ -12,15 +12,6 @@ const point = (iso: string, ctl: number | null, tsb: number | null): PmcPoint =>
 	atl: ctl === null || tsb === null ? null : ctl - tsb,
 	tsb
 });
-/** Consecutive days from `from` to `to`, both inclusive, with constant values. */
-function series(from: string, to: string, ctl = 50, tsb = 10): PmcPoint[] {
-	const days: PmcPoint[] = [];
-	for (let d = day(from); d <= day(to); d++) {
-		days.push({ day: d, load: 0, ctl, atl: ctl - tsb, tsb });
-	}
-	return days;
-}
-const iso = (d: PmcPoint) => new Date(d.day * DAY).toISOString().slice(0, 10);
 
 describe('formShare and formStatus', () => {
 	it('reads form as a share of fitness', () => {

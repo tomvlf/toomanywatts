@@ -124,12 +124,13 @@
 			void readPlanSync().then((read) => {
 				if (read.ok) planSync = read.value;
 			});
+			// The plan can be made or removed in another tab while this panel is open.
+			void readHasPlan().then((read) => {
+				if (read.ok) hasPlan = read.value;
+			});
 		};
 		readSync();
 		const syncTimer = setInterval(readSync, 5_000);
-		readHasPlan().then((read) => {
-			if (read.ok) hasPlan = read.value;
-		});
 		readOAuthConfig?.().then((read) => {
 			if (read.ok) oauthConfig = read.value;
 		});

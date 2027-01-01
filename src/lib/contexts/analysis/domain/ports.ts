@@ -20,9 +20,8 @@ import type {
 	RecordingCoverage,
 	WellnessCheckIn
 } from './model';
-import { outlineClimbs, type ClimbOutline, type StoredClimb } from './terrain/rows';
+import type { ClimbOutline, StoredClimb } from './terrain/rows';
 import type { StoredHeatmapDetail, StoredHeatmapOverview } from './terrain/heatmap-overview';
-import { heatmapDetailId, heatmapOverviewId } from './terrain/heatmap-overview';
 import type { ClimbGroupMerge } from './terrain/climbGroups';
 import type { ThresholdEntry } from './thresholds';
 import type { AnalysisJob, AnalysisSources, JobChanges } from './jobs';

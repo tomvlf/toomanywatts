@@ -7,7 +7,6 @@
 import { type ID, type Reader, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import type { FixResult, ImportEntry, Route, RouteDraft, Track } from './model';
-import { segmentRollup } from './services/rollup';
 import type { TrackBatch, TrackRequest } from './tracking';
 
 export type {
