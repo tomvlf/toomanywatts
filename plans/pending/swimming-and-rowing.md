@@ -446,6 +446,9 @@ processor slowed six times, one press on an arrow key that moves the whole road.
 outliers, up to 94 ms, came with other work running on the same computer, and a gran fondo had them too. So
 measure with nothing else running, and never raise the limit to get a pass.
 
+With the three rowing goals added: 24 of 24 runs passed on a quiet computer. One run straight after a build
+measured 71 ms for the 1,500 m swim.
+
 ### Phase 10: finish
 
 - AI chat knows the sport: its reading tools, its words, and the starters in `src/routes/chat/starters.ts`.
