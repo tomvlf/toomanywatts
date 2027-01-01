@@ -60,7 +60,8 @@ const member = <T extends string>(values: readonly T[], value: unknown): T | nul
 const SWF_SPORTS: Readonly<Record<string, SportId>> = {
 	cycling: 'ride',
 	running: 'run',
-	swimming: 'swim'
+	swimming: 'swim',
+	rowing: 'row'
 };
 
 /**

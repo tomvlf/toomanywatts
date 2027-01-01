@@ -12,7 +12,7 @@
 	import ActivityTimeline from '$lib/contexts/analysis/ui/activity/ActivityTimeline.svelte';
 	import RangeStats from '$lib/contexts/analysis/ui/activity/RangeStats.svelte';
 	import {
-		CHANNELS,
+		channelOf,
 		withChannel,
 		withoutChannels
 	} from '$lib/contexts/analysis/ui/activity/timeline-chart';
@@ -31,7 +31,8 @@
 		line,
 		streams,
 		joined,
-		watts
+		watts,
+		strokes
 	}: {
 		/** The measurements over time. */
 		line: Timeline;
@@ -41,6 +42,8 @@
 		joined: TrackOnTimeline | null;
 		/** Whether this sport is measured in watts. */
 		watts: boolean;
+		/** Whether the cadence counts strokes, as in rowing. */
+		strokes: boolean;
 	} = $props();
 
 	/** The averages of the chosen part. */
@@ -104,7 +107,7 @@
 		{#each [...hidden] as channel (channel)}
 			<li>
 				<button type="button" onclick={() => (hidden = toggle(hidden, channel, false))}>
-					{m.hidden_channel(CHANNELS[channel].label)}
+					{m.hidden_channel(channelOf(channel, strokes).label)}
 				</button>
 			</li>
 		{/each}
@@ -130,7 +133,7 @@
 						disabled={only}
 						onchange={(event) => (hidden = toggle(hidden, channel, !event.currentTarget.checked))}
 					/>
-					{CHANNELS[channel].label}
+					{channelOf(channel, strokes).label}
 				</label>
 			{/each}
 		</fieldset>
@@ -165,9 +168,9 @@
 		</div>
 	</form>
 </Sheet>
-<ActivityTimeline line={shown} onselect={select} />
+<ActivityTimeline line={shown} onselect={select} {strokes} />
 {#if range?.ok}
-	<RangeStats range={range.value} {watts} />
+	<RangeStats range={range.value} {watts} {strokes} />
 {:else if range}
 	<p role="alert">{m.couldnt_summarize(range.error)}</p>
 {/if}

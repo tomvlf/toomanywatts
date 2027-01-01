@@ -67,6 +67,79 @@ function treadmill(features = running.features) {
 	return { gateway, device, data, point, characteristics };
 }
 
+/** A rowing machine with a control point, which the app must leave alone. */
+function rower({ bike = false } = {}) {
+	const data = new FakeCharacteristic();
+	const point = new FakeCharacteristic(undefined, ([op]) => Uint8Array.of(0x80, op, 1));
+	const device = new FakeDevice('rower', 'Rower', {
+		[uuid(0x1826)]: {
+			[uuid(0x2acc)]: new FakeCharacteristic(fromHex('02 44 00 00 04 00 00 00')),
+			[uuid(0x2ad1)]: data,
+			...(bike && { [uuid(0x2ad2)]: new FakeCharacteristic() }),
+			[uuid(0x2ad9)]: point
+		}
+	});
+	const bluetooth = fakeBluetooth([device]);
+	const gateway = FtmsGateway({ clock: manualClock(1000), bluetooth: () => bluetooth.api });
+	const samples: SensorSample[] = [];
+	gateway.onSample((sample) => samples.push(sample));
+	return { gateway, device, data, point, samples };
+}
+
+describe('FTMS rowing machine', () => {
+	it('only listens: it reads the rower and never writes a command', async () => {
+		const { gateway, device, data, point, samples } = rower();
+		const connected = await gateway.connect(device.id);
+		expect(connected.ok && connected.value.capabilities).toEqual({
+			erg: false,
+			resistance: false,
+			slope: false,
+			speed: false,
+			incline: false,
+			telemetry: { power: true, cadence: true, speed: true, hr: true }
+		});
+		data.push(fromHex('28 02 30 0a 00 78 00 b4 00 8c'));
+		expect(samples).toEqual([{ at: 1000, power: 180, cadence: 24, speed: 15, hr: 140 }]);
+		expect((await gateway.setErgTarget(200)).ok).toBe(false);
+		expect((await gateway.setResistance(40)).ok).toBe(false);
+		expect(writes(point)).toEqual([]);
+		await gateway.disconnect();
+		data.push(fromHex('28 02 30 0a 00 78 00 b4 00 8c'));
+		expect(samples).toHaveLength(1);
+	});
+
+	it('puts a moment that comes in parts together, and drops one with a broken part', async () => {
+		const { gateway, device, data, samples } = rower();
+		await gateway.connect(device.id);
+		data.push(fromHex('29 00 78 00 b4 00'));
+		expect(samples).toEqual([]);
+		data.push(fromHex('00 00 30 0a 00'));
+		expect(samples).toEqual([{ at: 1000, power: 180, cadence: 24, speed: 15, hr: null }]);
+		// The second part is cut off, so the watts of the first part are not shown later as new.
+		data.push(fromHex('29 00 78 00 c8 00'));
+		data.push(fromHex('00 00 30'));
+		data.push(fromHex('00 00 34 0b 00'));
+		expect(samples.slice(1)).toEqual([
+			{ at: 1000, power: null, cadence: 26, speed: null, hr: null }
+		]);
+	});
+
+	it('starts a new moment when a reading comes again, for a machine that never ends one', async () => {
+		const { gateway, device, data, samples } = rower();
+		await gateway.connect(device.id);
+		data.push(fromHex('29 00 78 00 b4 00'));
+		data.push(fromHex('29 00 7d 00 be 00'));
+		expect(samples).toEqual([{ at: 1000, power: 180, cadence: null, speed: 15, hr: null }]);
+	});
+
+	it('keeps a machine that also reports as a bike a bike', async () => {
+		const { gateway, device, data } = rower({ bike: true });
+		expect((await gateway.connect(device.id)).ok).toBe(true);
+		expect(data.notifying).toBe(false);
+		expect(gateway.getCapabilities()).toMatchObject({ resistance: true });
+	});
+});
+
 describe('FTMS treadmill', () => {
 	it('never starts the belt and only writes explicit, in-range, on-step targets', async () => {
 		const { gateway, device, data, point } = treadmill();

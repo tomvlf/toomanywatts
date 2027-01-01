@@ -41,11 +41,14 @@ const bestName = (seconds: number) => {
 	const m = messages();
 	return seconds < 60 ? m.sprint : m.min_n(seconds / 60);
 };
+/** A distance in metres, and from 5 km on in kilometres. */
+const distanceName = (metres: number) =>
+	metres < 5000 ? `${formatNumber(metres)} m` : `${formatNumber(metres / 1000)} km`;
 /** The name of a number. */
 function figureName(figure: Figure, unit: Unit): string {
 	const m = messages();
 	if (figure.kind === 'best') return bestName(figure.seconds);
-	if (figure.kind === 'distance') return `${formatNumber(figure.metres)} m`;
+	if (figure.kind === 'distance') return distanceName(figure.metres);
 	const names = {
 		fitness: m.fitness,
 		hours: m.hours_a_week,
@@ -56,8 +59,11 @@ function figureName(figure: Figure, unit: Unit): string {
 	return names[figure.kind];
 }
 /** The value of a number as text. */
-function figureText({ kind, value }: Figure, unit: Unit, paceMetres: number): string {
+function figureText(figure: Figure, unit: Unit, paceMetres: number): string {
+	const { kind, value } = figure;
 	if (value === null) return NONE;
+	// A rower knows the time over a distance, a swimmer the pace per 100 m.
+	if (kind === 'distance' && unit === 'watts') return formatClock(figure.metres / value);
 	if (kind === 'hours' || kind === 'kilometres') return formatNumber(value, 1, true);
 	if (kind === 'perKg') return formatNumber(value, 2, true);
 	return kind === 'fitness' || unit === 'watts'

@@ -6,7 +6,13 @@
 import { application, bus, devices, outdoor as outdoorApp } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
 import { append } from './shared-kernel/arrays';
-import { SPORTS, sportId, type SportRegistry, type IndoorControl } from './shared-kernel/sports';
+import {
+	getSport,
+	SPORTS,
+	sportId,
+	type SportRegistry,
+	type IndoorControl
+} from './shared-kernel/sports';
 import type { LatLng } from './shared-kernel/value-objects';
 import { PERFORMANCE_VERSION, summaryWithTrack } from './contexts/analysis/application/dto';
 import { readTrackTotals } from './contexts/outdoor/application/queries/track-totals';
@@ -81,6 +87,10 @@ async function workoutTitle(workoutId: string): Promise<string | null> {
 const withoutBlanks = (thresholds: Thresholds): Thresholds =>
 	Object.fromEntries(Object.entries(thresholds).filter(([, value]) => value != null));
 
+/** The totals of a sport on level water, where a climb can only be noise. */
+const withoutClimb = (totals: ReturnType<typeof summaryWithTrack>) =>
+	totals && { ...totals, elevationGainM: null };
+
 /**
  * Turn stopped capture buffers into an activity the detail page can open by recording ID.
  * Compute first: if analysis fails, no session is committed and the caller can retry.
@@ -116,6 +126,8 @@ export async function saveRecorded(
 				? course.name.trim() || null
 				: null;
 		const { tss, loadMethod, zoneMinutes } = performance;
+		const found = getSport(session.sport, registry);
+		const level = found.ok && found.value.level;
 		const track = session.trackId
 			? {
 					id: session.trackId,
@@ -126,13 +138,16 @@ export async function saveRecorded(
 					segments: splitSegments(points)
 				}
 			: undefined;
+		const totals = summaryWithTrack(summary ?? null, track ? readTrackTotals(track) : null);
 		// Store the calibration and actual load method together so later settings do not
 		// silently change the meaning of this result. Paused or missed ticks add no time.
 		const recording: Recording = {
 			id: session.recordingId,
 			...(title && { name: title }),
-			// A trainer session is an indoor ride or run; outdoor ones name no kind.
-			...(session.mode === 'indoor' && { kind: 'indoor' as const }),
+			// A trainer session is an indoor ride or run; outdoor ones name no kind, except in a boat.
+			...(session.mode === 'indoor'
+				? { kind: 'indoor' as const }
+				: session.sport === 'row' && { kind: 'on-water' as const }),
 			sport: session.sport,
 			recordedAt: started,
 			simulated,
@@ -149,7 +164,7 @@ export async function saveRecorded(
 			z4plusMinutes: zoneMinutes?.z4plus ?? null,
 			z5plusMinutes: zoneMinutes?.z5plus ?? null,
 			performance,
-			summary: summaryWithTrack(summary ?? null, track ? readTrackTotals(track) : null),
+			summary: level ? withoutClimb(totals) : totals,
 			// Analyzed here with the session's own thresholds; the queue adopts it as done.
 			analysis: {
 				version: PERFORMANCE_VERSION,

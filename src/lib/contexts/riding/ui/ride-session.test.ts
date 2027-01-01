@@ -113,6 +113,7 @@ const request = (overrides: Partial<RideRequest> = {}): RideRequest => ({
 	course: null,
 	mass: null,
 	keepAwake: false,
+	driven: true,
 	resistance: true,
 	...overrides
 });

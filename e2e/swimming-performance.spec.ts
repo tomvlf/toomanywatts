@@ -6,7 +6,10 @@ test.skip(!process.env.TMW_PERFORMANCE, 'Run with npm run test:e2e:performance')
 const GOALS = [
 	['1,500 m', /^1,500 m swim/],
 	['3 km', /^3 km swim/],
-	['5 km', /^5 km swim/]
+	['5 km', /^5 km swim/],
+	['2,000 m row', /^2,000 m row/],
+	['head race', /^Head race/],
+	['row half marathon', /^Row half marathon/]
 ] as const;
 
 /** Creates a plan and measures its smooth road movement after one arrow key. */

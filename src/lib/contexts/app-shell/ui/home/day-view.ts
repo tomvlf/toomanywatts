@@ -45,19 +45,19 @@ export type DayButton = Readonly<
 		)
 >;
 
-/** The landscape of a session: every run has the run's own, a ride has the one of its effort. */
+/** The landscape of a session: every run has the run's own, the others have the one of their effort. */
 export const landOf = ({
 	kind,
 	sport
 }: Pick<RoadDaySession, 'kind' | 'sport'>): Exclude<HomeKind, 'new'> =>
 	sport === 'run'
 		? 'run'
-		: sport === 'swim'
+		: sport === 'swim' || sport === 'row'
 			? kind === 'hard'
-				? 'swimhard'
+				? `${sport}hard`
 				: kind === 'easy' || kind === 'long'
-					? 'swim'
-					: 'swimmedium'
+					? sport
+					: `${sport}medium`
 			: kind;
 
 /** An hour of easy riding, for a day without a known workout. */

@@ -553,9 +553,17 @@ function descriptionLine(plan: PlanSyncDto, session: PlanSyncSessionDraft): stri
 	return `Too Many Watts coach plan "${plan.goal.name}" — ${session.phase} phase, ${session.intensity} session. Synced from TMW; edits here are overwritten on the next sync.`;
 }
 
+/** The Intervals.icu activity type each planned sport becomes; another sport is not sent. */
+const EVENT_TYPES: Readonly<Record<string, string>> = {
+	ride: 'Ride',
+	run: 'Run',
+	swim: 'Swim',
+	row: 'Rowing'
+};
+
 /**
  * Maps a plan to the calendar events to push. Only sessions that are still planned, dated today
- * or later, and in a sport with an event mapping (ride and run) are kept; every other session is
+ * or later, and in a sport with an event mapping are kept; every other session is
  * skipped with a reason, and a session whose workout has no known title is skipped too, because
  * a name is never fabricated. Each kept event carries the human-readable line in its description
  * (Intervals.icu replaces it with a workout-generated one when a file is attached — the manifest
@@ -592,9 +600,10 @@ export function planToEvents(
 			);
 			continue;
 		}
-		if (session.sport !== 'ride' && session.sport !== 'run' && session.sport !== 'swim') {
+		const type = EVENT_TYPES[session.sport];
+		if (!type) {
 			skipped.push(
-				`Session ${session.id} on ${session.date}: sport "${session.sport}" is not synced; only ride, run and swim are.`
+				`Session ${session.id} on ${session.date}: sport "${session.sport}" is not synced; only ride, run, swim and row are.`
 			);
 			continue;
 		}
@@ -624,7 +633,7 @@ export function planToEvents(
 			externalId: planExternalId(plan.id, session.id),
 			day: session.date,
 			name,
-			type: session.sport === 'ride' ? 'Ride' : session.sport === 'run' ? 'Run' : 'Swim',
+			type,
 			movingSeconds: session.minutes * 60,
 			distanceM: distanceM ?? null,
 			load: session.estimatedTss,

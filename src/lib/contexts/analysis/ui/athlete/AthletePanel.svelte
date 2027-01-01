@@ -105,7 +105,9 @@
 	const labels = $derived.by(() => {
 		const view = overview?.ok ? overview.value : null;
 		const primary = view?.primary ?? null;
-		const perKg = ride && primary && kg !== null ? formatNumber(primary.value / kg, 2, true) : null;
+		// Watts per kilo say how somebody climbs; a rower's boat or machine carries the weight.
+		const perKg =
+			sport === 'ride' && primary && kg !== null ? formatNumber(primary.value / kg, 2, true) : null;
 		return {
 			...(usesHr
 				? {

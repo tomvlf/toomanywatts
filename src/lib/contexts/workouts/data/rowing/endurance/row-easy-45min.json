@@ -1,0 +1,82 @@
+{
+	"version": "0.4.0",
+	"title": "Easy row 45 min",
+	"description": "Relaxed rowing at a power you can keep talking at.",
+	"sport": "rowing",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "power",
+						"start": {
+							"percent": 50,
+							"of": "ftp"
+						},
+						"end": {
+							"percent": 62,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 2100
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "power",
+						"value": {
+							"percent": 66,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "power",
+						"start": {
+							"percent": 60,
+							"of": "ftp"
+						},
+						"end": {
+							"percent": 45,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		}
+	]
+}

@@ -4,12 +4,14 @@
 | -------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------- |
 | Sport: stable, open ID; missing legacy field means ride                                                                          | shared-kernel | SportId                   |
 | Descriptor: sport label, units, capabilities and load strategy                                                                   | shared-kernel | SportDescriptor           |
-| Pace: positive seconds per kilometre stored, displayed per km or per 100 m for swimming                                         | shared-kernel | Pace                      |
+| Pace: positive seconds per kilometre stored, displayed per km, or per 100 m for swimming                                        | shared-kernel | Pace                      |
 | Split: elapsed time for a measured distance                                                                                      | analysis      | Distance effort           |
 | Footpod: running speed and step cadence sensor                                                                                   | devices       | RSC sensor                |
 | rTSS: estimated running stress relative to threshold pace using measured grade                                                   | analysis      | LoadStrategy              |
 | CSS: critical swim speed, estimated from dated distance efforts and stored as threshold seconds/km                              | analysis      | Threshold pace            |
 | sTSS: cubic swimming speed relative to CSS, integrated over active lengths and excluding rest                                    | analysis      | LoadStrategy              |
+| Rowing split: time per 500 metres, measured by the machine or the GPS and never worked out from watts                            | shared-kernel | Pace                      |
+| Stroke rate: strokes of the oar per minute, kept as the cadence of a row                                                         | devices       | SensorSample              |
 | Typed swim: athlete-entered date, time, distance, duration and optional RPE; never uploaded                                      | analysis      | Recording                 |
 | Decoupling: change in speed/HR (Pa:HR) or power/HR (Pw:HR) between halves                                                        | analysis      | Performance               |
 | Structured exercise prescription                                                                                                 | workouts      | Workout                   |

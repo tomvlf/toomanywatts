@@ -126,6 +126,7 @@ export async function prepareRide(input: PrepareInput): Promise<RideRequest | nu
 		course: profile?.ok ? profile.value : null,
 		mass,
 		keepAwake: choices.keepAwake,
-		resistance: descriptor.indoorControl.includes('resistance')
+		resistance: descriptor.indoorControl.includes('resistance'),
+		driven: descriptor.indoorControl.length > 0
 	};
 }

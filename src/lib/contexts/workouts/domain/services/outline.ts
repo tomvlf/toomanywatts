@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Parse an outline string ("540@50~75 3(720@90 180@55) 360@55~45") into drawable blocks.
 import type { SportId } from '$lib/shared-kernel/sports';
+import { swimSport } from './distance';
 import { zoneFloors, zoneOfPercent, type Zone } from './profile';
 
 /** One drawable block of an outline. */
@@ -110,7 +111,8 @@ export function outlineBlocks(outline: string, sport: SportId): readonly Outline
 	const steps = flattenNodes(nodes);
 	if (!steps.length) return [];
 
-	const swim = sport === 'swim' || sport === 'Swim' || sport === 'Swimming';
+	/** Nobody set zones for the strokes of a swim or the watts of a rower. */
+	const plain = swimSport(sport) || sport === 'row';
 	const floors = zoneFloors(sport === 'ride' ? 'watts' : 'pace');
 	const total = steps.reduce((sum, s) => sum + s.seconds, 0);
 	if (total <= 0) return [];
@@ -119,8 +121,8 @@ export function outlineBlocks(outline: string, sport: SportId): readonly Outline
 	let start = 0;
 	for (const step of steps) {
 		const harder = Math.max(step.from, step.to);
-		const zone = swim ? null : zoneOfPercent(harder, floors);
-		if (swim || zone !== null) {
+		const zone = plain ? null : zoneOfPercent(harder, floors);
+		if (plain || zone !== null) {
 			blocks.push({
 				start,
 				seconds: step.seconds,

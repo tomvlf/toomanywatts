@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLocale } from './locale';
-import { getSport, offeredSports, registerSports, sportId, sportName, SPORTS } from './sports';
+import {
+	getSport,
+	hasNoun,
+	measuredInWatts,
+	offeredSports,
+	paceShownOver,
+	registerSports,
+	sportId,
+	sportName,
+	sportNoun,
+	SPORTS
+} from './sports';
 import { formatPace } from './units';
 import { pace } from './value-objects';
 
@@ -28,11 +39,31 @@ it('composes isolated descriptors that survive worker transfer', () => {
 	expect(registerSports({ ...hike, autoPauseSpeed: NaN }).ok).toBe(false);
 });
 
-it('offers a sport the app cannot record only to somebody who does it', () => {
+it('offers swimming and rowing only to somebody who does them', () => {
 	const ids = (used: string[]) => offeredSports(used).map(({ id }) => id);
 	expect(ids([])).toEqual(['ride', 'run']);
 	expect(ids(['Swimming'])).toEqual(['ride', 'run', 'swim']);
+	expect(ids(['Rowing'])).toEqual(['ride', 'run', 'row']);
 	expect(ids(['yoga'])).toEqual(['ride', 'run']);
+});
+
+it('measures rowing in watts and writes its speed as a split per 500 m', () => {
+	expect(Object.values(SPORTS).map(paceShownOver)).toEqual([null, 1000, 100, 500]);
+	expect(['ride', 'run', 'swim', 'row', 'future'].map((id) => measuredInWatts(id))).toEqual([
+		true,
+		false,
+		false,
+		true,
+		false
+	]);
+	// Nothing on a rowing machine is steered, and both the machine and the boat can be recorded.
+	expect(SPORTS.row).toMatchObject({ indoorControl: [], level: true, records: true });
+});
+
+it('has a word for one and for more of every built-in sport', () => {
+	expect(Object.keys(SPORTS).every(hasNoun)).toBe(true);
+	expect(hasNoun('future')).toBe(false);
+	expect([1, 2].map((count) => sportNoun('row', 'Row', count, 'en'))).toEqual(['row', 'rows']);
 });
 
 it('formats positive pace with minute carry, not zero-filled gaps', () => {

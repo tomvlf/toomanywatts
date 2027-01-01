@@ -354,6 +354,7 @@
 			{session}
 			{ridden}
 			pace={riding.ok && riding.value.unit === 'pace'}
+			rowing={riding.ok && riding.value.id === 'row'}
 			ondiscard={() => {
 				session.discard();
 				ridden = null;
@@ -364,6 +365,7 @@
 		<LiveRecord
 			{session}
 			pace={riding.ok && riding.value.unit === 'pace'}
+			rowing={riding.ok && riding.value.id === 'row'}
 			onfinish={(record) => {
 				ridden = record;
 				void session.finish();

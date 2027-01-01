@@ -4,7 +4,7 @@
  * which the trainer holds a fixed power by itself.
  */
 
-import { ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
+import { err, ok, type ClockPort, type Result } from '$lib/shared-kernel/types';
 import type { WorkoutProfileDto } from '../../../workouts/application/queries/workout-profile';
 import {
 	advance,
@@ -87,12 +87,15 @@ export function planFromProfile(profile: WorkoutProfileDto, ftp: number | null):
  * real time since the last tick, updates the cadence bailout and sends the trainer a new target
  * when it changed enough. One command is in flight at a time, except the hand-off to the rider,
  * which queues behind it. A refused one is reported and retried later, never shown as accepted.
+ * A machine that is not `driven`, such as a rowing machine, gets no command at all: the workout only
+ * tells what to do, and its slow strokes are never mistaken for a rider who stops pedalling.
  */
 export function RunWorkout(
 	plan: WorkoutPlan,
 	clock: ClockPort,
 	send: SendCommand,
-	notify: (snapshot: WorkoutSnapshot) => void
+	notify: (snapshot: WorkoutSnapshot) => void,
+	driven = true
 ): Result<WorkoutController> {
 	const started = startRun(plan);
 	if (!started.ok) return started;
@@ -121,7 +124,7 @@ export function RunWorkout(
 	 * A rider action sends any change at once: the ramp throttle is for the clock, not for taps.
 	 */
 	function control(rider = false) {
-		if (trainer.busy() || stopped) return;
+		if (!driven || trainer.busy() || stopped) return;
 		const current = view(run);
 		const last = trainer.accepted();
 		// A refused hand-off must not be forgotten: while ERG is off and no resistance command
@@ -162,7 +165,8 @@ export function RunWorkout(
 			const seconds = Math.max(0, (now - lastTick) / 1000);
 			lastTick = now;
 			run = advance(run, seconds);
-			if (run.erg && !run.paused && !run.done) bailout = trackCadence(bailout, cadence, seconds);
+			if (driven && run.erg && !run.paused && !run.done)
+				bailout = trackCadence(bailout, cadence, seconds);
 			control();
 			publish();
 		},
@@ -173,6 +177,7 @@ export function RunWorkout(
 		pause: (paused) => apply(ok(setPaused(run, paused))),
 		/** Switches ERG on or off; with ERG the trainer holds the power itself. */
 		erg(on) {
+			if (!driven) return err('This machine cannot be set by the app.');
 			const result = setErg(run, on);
 			if (!result.ok) return result;
 			run = result.value;

@@ -7,15 +7,13 @@
  */
 
 import { pluralForms } from '$lib/shared-kernel/locale';
-import { sportNoun } from '$lib/shared-kernel/sports';
+import { hasNoun, sportNoun } from '$lib/shared-kernel/sports';
 
 const p = pluralForms('en');
 
 /** The noun a sport goes by inside a sentence; a sport without its own word is a "session". */
 const nounOf = (sport: string): string =>
-	sport === 'ride' || sport === 'run' || sport === 'swim'
-		? sportNoun(sport, sport, 1, 'en')
-		: 'session';
+	hasNoun(sport) ? sportNoun(sport, sport, 1, 'en') : 'session';
 /** The word a session's kind goes by, capitalized. */
 const kindOf = (kind: string): string =>
 	kind === 'long' ? 'Long' : kind === 'hard' ? 'Hard' : 'Easy';
@@ -122,12 +120,18 @@ export const en = {
 	poster_trail_size: '5 days',
 	poster_fitness_name: 'Get fitter',
 	poster_fitness_size: 'No event',
-	goal_swim_1500_name: '1,500 m swim',
+	goal_swim_1500_name: '1,500\u00a0m swim',
 	goal_swim_1500_size: 'In the pool',
 	goal_open_water_3_name: '3 km swim',
 	goal_open_water_3_size: 'Open water',
 	goal_open_water_5_name: '5 km swim',
 	goal_open_water_5_size: 'Open water',
+	goal_row_2000_name: '2,000\u00a0m row',
+	goal_row_2000_size: 'Race',
+	goal_head_race_name: 'Head race',
+	goal_head_race_size: '6 km river',
+	goal_row_half_name: 'Row half marathon',
+	goal_row_half_size: '21 km',
 
 	/** The week strip and the lands of Home and Coach. */
 	day_aria: (date: string, isToday: boolean, said: string) =>
@@ -473,9 +477,7 @@ export const en = {
 
 	/** The plural noun of a sport, for sentences such as "Recent rides". */
 	sport_noun: (sport: string, label: string) =>
-		sport === 'ride' || sport === 'run' || sport === 'swim'
-			? sportNoun(sport, label, 2, 'en')
-			: `${label.toLowerCase()}s`
+		hasNoun(sport) ? sportNoun(sport, label, 2, 'en') : `${label.toLowerCase()}s`
 };
 
 /** The shape every locale's catalog must have. */

@@ -242,5 +242,7 @@ describe('fullTitle', () => {
 			'Cruise intervals 3 × 8 min'
 		);
 		expect(fullTitle('Ramp test', 'ride', 'test')).toBe('Ramp test');
+		expect(fullTitle('3 × 12 min', 'row', 'threshold')).toBe('Threshold 3 × 12 min');
+		expect(fullTitle('10 × 100 m', 'swim', 'threshold')).toBe('10 × 100 m');
 	});
 });

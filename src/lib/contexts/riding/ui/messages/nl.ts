@@ -52,6 +52,7 @@ export const nl: Messages = {
 	keep_riding_or_finish: 'Blijf rijden of rond af',
 	free_ride: 'Rit zonder plan',
 	free_run: 'Loop zonder plan',
+	free_row: 'Roeien zonder plan',
 	outside: 'Buiten',
 
 	back: 'Terug',
@@ -71,6 +72,8 @@ export const nl: Messages = {
 	slope_felt: 'Gevoelde helling',
 
 	figure_cadence: 'Cadans',
+	figure_split: '/500 m',
+	figure_strokes: 'Slagen',
 	figure_heart: 'Hart',
 	figure_time: 'Tijd',
 	figure_to_go: 'Te gaan',

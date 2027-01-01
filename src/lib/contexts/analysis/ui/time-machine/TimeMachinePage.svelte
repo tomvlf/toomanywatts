@@ -32,6 +32,7 @@
 		outputAt,
 		placesFor,
 		placeSeconds,
+		weightCounts,
 		quickDays,
 		sideOn,
 		type Side,
@@ -130,7 +131,9 @@
 	/** The tabs that this sport has. */
 	const tabs = $derived.by((): { id: Tab; name: string }[] => [
 		{ id: 'numbers', name: m.tab_numbers },
-		...(places.length ? [{ id: 'road' as const, name: watts ? m.climbs : m.races }] : []),
+		...(places.length
+			? [{ id: 'road' as const, name: places.some(({ up }) => up !== null) ? m.climbs : m.races }]
+			: []),
 		{ id: 'power', name: watts ? m.stat_power : m.stat_pace },
 		{ id: 'bottles', name: m.bottles }
 	]);
@@ -234,7 +237,9 @@
 		if (!now || tab === 'numbers' || tab === 'bottles') return null;
 		const threshold = watts ? m.add_ftp : m.add_threshold_pace;
 		if (now.curve === null) return threshold;
-		return tab === 'road' && watts && now.weightKg === null ? m.add_weight : null;
+		return tab === 'road' && past && weightCounts(past) && now.weightKg === null
+			? m.add_weight
+			: null;
 	});
 
 	/* ---- the places, for the panel ---- */
@@ -677,7 +682,7 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
-	.spots .thumb,
+	.spots :global(.thumb),
 	.spots b {
 		display: none;
 	}
@@ -798,7 +803,7 @@
 			background: none;
 			text-align: left;
 		}
-		.spots .thumb {
+		.spots :global(.thumb) {
 			display: block;
 			width: 60px;
 			height: 44px;
@@ -856,7 +861,7 @@
 			background: var(--color-surface);
 			text-align: center;
 		}
-		.spots .thumb,
+		.spots :global(.thumb),
 		.spots b {
 			display: none;
 		}

@@ -1,7 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
+	import { onMount } from 'svelte';
+	import { showUsedSports, shownSports } from '$lib/composition';
+	import { sportName } from '$lib/shared-kernel/sports';
+	import { waterDrawing, type WaterDrawings } from '$lib/ui/art/water-load';
 	import type { TrainWorld } from '$lib/ui/art/train.js';
 	import { messages } from '$lib/contexts/riding/ui/messages';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
@@ -62,8 +65,18 @@
 	/** How far the play buttons are scaled down to the drawn ones. */
 	const scale = $derived(rootW >= 900 ? 0.66 : 0.8);
 	/** What the label of a record shows, from what its play button starts. */
-	const worldOf = (kind: ShelfRecord['kind']): TrainWorld =>
-		kind === 'workout' || kind === 'course' ? 'hills' : kind === 'free' ? 'room' : 'outside';
+	const worldOf = (kind: ShelfRecord['kind']): TrainWorld | null => {
+		// A row has its own worlds; they are fetched for a rower only.
+		if (sport === 'row')
+			return water?.[kind === 'free' ? 'machine' : kind === 'outside' ? 'river' : 'lake'] ?? null;
+		return kind === 'workout' || kind === 'course' ? 'hills' : kind === 'free' ? 'room' : 'outside';
+	};
+	/** The drawings of the rowing worlds; null until they are read. */
+	let water = $state.raw<WaterDrawings['train'] | null>(null);
+	$effect(() => {
+		if (sport === 'row') void waterDrawing(sport, 'train').then((read) => (water = read));
+	});
+	onMount(() => void showUsedSports());
 	/** A new first record is what is up next: show it, wherever the shelf was scrolled. */
 	const first = $derived(records[0]?.id);
 	$effect(() => {
@@ -71,7 +84,7 @@
 	});
 
 	/** The sports this phone or trainer can record. */
-	const recorded = Object.values(SPORTS).filter(({ records }) => records);
+	const recorded = $derived(shownSports.list.filter(({ records }) => records));
 	/** The empty record: vinyl only. */
 	const EMPTY: RideDisc = { pieces: [], total: 3600, at: null };
 

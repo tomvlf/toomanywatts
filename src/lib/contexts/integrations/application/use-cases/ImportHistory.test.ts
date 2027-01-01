@@ -665,23 +665,29 @@ describe('ImportHistory', () => {
 		]);
 	});
 
-	it('retakes swims skipped under older rules without fetching handled rides again', async () => {
+	it.each([
+		['swims and rows, by rules from before both', 2, ['old-swim', 'old-row']],
+		['only rows, by rules that knew swims', 3, ['old-row']]
+	])('retakes %s, without fetching handled rides again', async (_name, rules, fetched) => {
 		const state = memoryImportState({
 			...finished,
-			rules: IMPORT_RULES - 1,
-			seen: ['old-swim', 'old-ride']
+			rules,
+			seen: ['old-swim', 'old-row', 'old-ride']
 		});
 		const { run, calls, names } = setup({
 			state,
 			activities: ok([
 				ride('old-swim', '2026-11-20', { type: 'Swim' }),
+				ride('old-row', '2026-11-20', { type: 'Rowing' }),
 				ride('old-ride', '2026-11-20')
 			]),
-			files: { 'old-swim': file, 'old-ride': file }
+			files: { 'old-swim': file, 'old-row': file, 'old-ride': file }
 		});
-		expect(await run({ from: '2026-11-01' })).toMatchObject(ok({ imported: 1, complete: true }));
-		expect(names).toEqual(['intervals-old-swim.fit']);
-		expect(calls.fitFile).toEqual(['old-swim']);
+		expect(await run({ from: '2026-11-01' })).toMatchObject(
+			ok({ imported: fetched.length, complete: true })
+		);
+		expect(names).toEqual(fetched.map((id) => `intervals-${id}.fit`));
+		expect(calls.fitFile).toEqual(fetched);
 		const saved = state.read();
 		expect(saved.ok).toBe(true);
 		if (saved.ok) {

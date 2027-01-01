@@ -252,6 +252,35 @@ it('sets best efforts beside the weeks before, without inventing a comparison', 
 	]);
 });
 
+it('reads a row in metres and per 500 m with its watts and strokes, without climbing', () => {
+	const row = detail(
+		{
+			summary: {
+				...summary,
+				distanceM: 2000,
+				movingSeconds: 500,
+				elevationGainM: null,
+				avgSpeedKmh: 14.4,
+				avgPower: 180
+			}
+		},
+		{ sport: { id: 'row', unit: 'watts', paceMetres: 500, level: true } as never }
+	);
+	const totals = sheetTotals(row, null);
+	expect(headline(row, totals, null)).toEqual([
+		['Distance', '2,000 m'],
+		['Time', '8:20'],
+		['Pace', '2:05 /500\u00a0m'],
+		['Power', '180 W']
+	]);
+	const groups = numberGroups(row, totals, { ...measured, avgCadence: 24 });
+	const all = values(groups);
+	expect(groups.map(({ name }) => name)).toContain('Heart and strokes');
+	expect(all['Average stroke rate']).toBe('24 spm');
+	expect(Object.keys(all)).not.toContain('Climbing');
+	expect(Object.keys(all)).not.toContain('Average cadence');
+});
+
 it('reads a swim in metres and per 100 m, without climbing or cadence', () => {
 	const swim = detail(
 		{
@@ -267,7 +296,7 @@ it('reads a swim in metres and per 100 m, without climbing or cadence', () => {
 			tss: 41.6
 		},
 		{
-			sport: { id: 'swim', unit: 'pace', paceMetres: 100 } as never,
+			sport: { id: 'swim', unit: 'pace', paceMetres: 100, level: true } as never,
 			notes: { ftp: { value: null }, paceSeconds: { value: 1050 }, hr: { value: null } } as never
 		}
 	);

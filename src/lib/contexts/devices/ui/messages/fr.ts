@@ -13,7 +13,7 @@ export const fr: Messages = {
 	connect_type: 'Connecter ce type',
 	protocols: {
 		simulator: 'Simulateur (sans matériel)',
-		ftms: 'Home trainer ou tapis (FTMS)',
+		ftms: 'Home trainer, tapis ou rameur (FTMS)',
 		'ant-fec': 'Dongle USB ANT+',
 		hrs: 'Ceinture cardiaque',
 		cscs: 'Capteur vitesse / cadence',
@@ -55,7 +55,7 @@ export const fr: Messages = {
 	disconnected_state: 'Déconnecté',
 
 	picker_kinds: {
-		ftms: 'home trainers et tapis',
+		ftms: 'home trainers, tapis et rameurs',
 		hrs: 'ceintures cardiaques',
 		cscs: 'capteurs de vitesse et de cadence',
 		cps: 'capteurs de puissance',

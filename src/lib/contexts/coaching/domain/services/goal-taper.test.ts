@@ -16,16 +16,17 @@ const NO_HISTORY: CapacityVector = {
 };
 
 /** Every duration in both intensities, so each prescription finds a workout of its own length. */
-const everyLength: readonly GoalWorkoutReference[] = ['ride', 'run', 'swim'].flatMap((sport) =>
-	(['easy', 'hard'] as const).flatMap((intensity) =>
-		Array.from({ length: 78 }, (_, i) => ({
-			id: `${sport}-${intensity}-${15 + i * 5}`,
-			sport,
-			minutes: 15 + i * 5,
-			intensity,
-			estimatedTss: null
-		}))
-	)
+const everyLength: readonly GoalWorkoutReference[] = ['ride', 'run', 'swim', 'row'].flatMap(
+	(sport) =>
+		(['easy', 'hard'] as const).flatMap((intensity) =>
+			Array.from({ length: 78 }, (_, i) => ({
+				id: `${sport}-${intensity}-${15 + i * 5}`,
+				sport,
+				minutes: 15 + i * 5,
+				intensity,
+				estimatedTss: null
+			}))
+		)
 );
 
 function plan(

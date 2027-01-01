@@ -18,6 +18,7 @@ import {
 	outputAt,
 	placesFor,
 	placeSeconds,
+	weightCounts,
 	quickDays,
 	readTimeMachine,
 	sideOn,
@@ -290,6 +291,34 @@ describe('the numbers', () => {
 		]);
 		expect(rows.slice(2).map(({ value }) => value)).toEqual([0.8, 100 / 130, 0.8, null]);
 	});
+	it('gives a row its FTP and its best 500 m, 2,000 m and 6 km', async () => {
+		const data = await read(
+			[
+				ride(TODAY - 3, {
+					sport: 'row',
+					performance: {
+						distanceEfforts: [
+							{ metres: 500, seconds: 110 },
+							{ metres: 2000, seconds: 480 }
+						],
+						tss: 60,
+						loadMethod: 'powerTSS'
+					}
+				})
+			],
+			[entry(TODAY - 9, { ftp: 215 }, 'row')]
+		);
+		const rows = figuresOn(data, 'row', sideOn(data, 'row', TODAY));
+		expect(rows.map(({ kind }) => kind)).toEqual([
+			'fitness',
+			'hours',
+			'threshold',
+			'distance',
+			'distance',
+			'distance'
+		]);
+		expect(rows.slice(2).map(({ value }) => value)).toEqual([215, 500 / 110, 2000 / 480, null]);
+	});
 });
 
 describe('the quick days', () => {
@@ -340,6 +369,11 @@ describe('climbs and races', () => {
 		);
 		expect(minutes(data, 'ride')).toEqual([94, 64, 70, 6, 63]);
 	});
+	it('asks for a weight on the bike only', () => {
+		expect(weightCounts({ unit: 'watts', sport: 'ride' })).toBe(true);
+		expect(weightCounts({ unit: 'watts', sport: 'row' })).toBe(false);
+		expect(weightCounts({ unit: 'pace', sport: 'run' })).toBe(false);
+	});
 	it('needs a weight for a ride and none for a run', async () => {
 		const data = await read(
 			[ride(TODAY - 50)],
@@ -365,6 +399,20 @@ describe('climbs and races', () => {
 		);
 		expect(placesFor('swim').map(({ id }) => id)).toEqual(['swim1500', 'open3', 'open5']);
 		expect(minutes(data, 'swim').every((value) => value !== null)).toBe(true);
+	});
+	it('estimates the three rowing races from the watts, without a weight', async () => {
+		const data = await read(
+			[ride(TODAY - 5, { ...power({ 300: 280, 1200: 230 }), sport: 'row' })],
+			[entry(TODAY - 5, { ftp: 215 }, 'row')]
+		);
+		expect(placesFor('row').map(({ id }) => id)).toEqual(['row2000', 'head', 'rowhalf']);
+		// 280 W on the machine is a split of 1:47.7, so 2,000 m takes a little over seven minutes.
+		const [short, head, half] = minutes(data, 'row');
+		expect(short).toBe(7);
+		expect(head).toBeGreaterThan(20);
+		expect(head).toBeLessThan(26);
+		expect(half).toBeGreaterThan(80);
+		expect(half).toBeLessThan(95);
 	});
 	it('has none for a sport nobody chose roads for', () => {
 		expect(placesFor('ski')).toEqual([]);

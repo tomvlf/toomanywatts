@@ -220,6 +220,51 @@ export const OPEN_WATER_5_TEMPLATE: GoalTemplate = {
 	}
 };
 
+/** A 2,000 m rowing race, on the machine or on the water. Our own starting numbers, not from a source. */
+export const ROW_2000_TEMPLATE: GoalTemplate = {
+	id: 'row-2000',
+	version: 1,
+	name: '2,000 m row',
+	sport: 'row',
+	stages: 1,
+	required: {
+		weeklyMinutes: 240,
+		longestSessionMinutes: 70,
+		intensityMinutes: 48,
+		loadByMethod: []
+	}
+};
+
+/** A head race of about 6 km on a river. Our own starting numbers, not from a source. */
+export const HEAD_RACE_TEMPLATE: GoalTemplate = {
+	id: 'head-race',
+	version: 1,
+	name: 'Head race (about 6 km)',
+	sport: 'row',
+	stages: 1,
+	required: {
+		weeklyMinutes: 240,
+		longestSessionMinutes: 75,
+		intensityMinutes: 48,
+		loadByMethod: []
+	}
+};
+
+/** A half marathon on the rowing machine. Our own starting numbers, not from a source. */
+export const ROW_HALF_TEMPLATE: GoalTemplate = {
+	id: 'row-half',
+	version: 1,
+	name: 'Row half marathon (21 km)',
+	sport: 'row',
+	stages: 1,
+	required: {
+		weeklyMinutes: 270,
+		longestSessionMinutes: 100,
+		intensityMinutes: 54,
+		loadByMethod: []
+	}
+};
+
 /**
  * Mountain stage race — road, five consecutive hard stages with big climbing.
  * Weekly volume follows ProCyclingCoaching's 12–16 h/week for mountain events
@@ -290,6 +335,9 @@ export const GOAL_TEMPLATES: readonly GoalTemplate[] = [
 	SWIM_1500_TEMPLATE,
 	OPEN_WATER_3_TEMPLATE,
 	OPEN_WATER_5_TEMPLATE,
+	ROW_2000_TEMPLATE,
+	HEAD_RACE_TEMPLATE,
+	ROW_HALF_TEMPLATE,
 	MOUNTAIN_STAGE_5_TEMPLATE,
 	TRAIL_STAGE_5_TEMPLATE
 ];

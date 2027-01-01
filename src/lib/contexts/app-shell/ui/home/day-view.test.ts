@@ -90,6 +90,12 @@ describe('today', () => {
 		expect(landOf({ kind: 'hard', sport: 'swim' })).toBe('swimhard');
 		expect(view('ride', session({ sport: 'swim' })).look.kind).toBe('swimhard');
 	});
+	it('gives a row the river, a mountain lake for hard days and the still water between them', () => {
+		expect(landOf({ kind: 'easy', sport: 'row' })).toBe('row');
+		expect(landOf({ kind: 'long', sport: 'row' })).toBe('row');
+		expect(landOf({ kind: 'hard', sport: 'row' })).toBe('rowhard');
+		expect(view('ride', session({ sport: 'row' })).look.kind).toBe('rowhard');
+	});
 	it('shows what the coach says on every other day', () => {
 		expect(view('done').look).toMatchObject({ kind: 'hard', done: true });
 		expect(view('held').look).toMatchObject({ kind: 'hard', held: true });

@@ -12,6 +12,8 @@
 	import LapsTable from '$lib/contexts/analysis/ui/activity/LapsTable.svelte';
 	import PowerBandsTable from '$lib/contexts/analysis/ui/activity/PowerBandsTable.svelte';
 	import SplitsTable from '$lib/contexts/analysis/ui/activity/SplitsTable.svelte';
+	import { countsStrokes, paceOver } from '$lib/contexts/analysis/ui/activity/sheet-format';
+	import { zoneTables } from '$lib/contexts/analysis/application/queries/zones';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import SavedEffortFtpPreview from '$lib/contexts/coaching/ui/SavedEffortFtpPreview.svelte';
 	import ActivityExplorer from './ActivityExplorer.svelte';
@@ -29,6 +31,10 @@
 	const record = $derived(detail.recording);
 	/** Whether this sport is measured in watts. */
 	const watts = $derived(detail.sport?.unit === 'watts');
+	/** Whether power zones exist for this sport. */
+	const leveled = $derived(!!detail.sport && zoneTables(detail.sport.id).power);
+	/** Whether the cadence counts strokes, as in rowing. */
+	const strokes = $derived(countsStrokes(paceOver(detail.sport)));
 	/** The FTP that was used, in watts; null when unknown. */
 	const ftp = $derived(detail.notes?.ftp.value ?? null);
 	/** The best power for each length of time. */
@@ -47,6 +53,7 @@
 		streams={picture.streams}
 		joined={picture.joined}
 		{watts}
+		{strokes}
 	/>
 {/if}
 {#if picture.workout}
@@ -58,6 +65,7 @@
 		stats={picture.lapStats}
 		problem={picture.workout.problem}
 		previous={previous && { ...previous, when: formatDate(previous.recordedAt) }}
+		{strokes}
 	/>
 	{#if picture.earlier}
 		<EarlierRides
@@ -69,12 +77,12 @@
 {/if}
 {#await splits then result}
 	{#if result?.ok && result.value.rows.length}
-		<SplitsTable length={result.value.length} rows={result.value.rows} power={watts} />
+		<SplitsTable length={result.value.length} rows={result.value.rows} power={watts} {strokes} />
 	{:else if result && !result.ok}
 		<p role="alert">{m.couldnt_compute_splits(result.error)}</p>
 	{/if}
 {/await}
-{#if watts}
+{#if leveled}
 	<!-- Seven zones from the samples when they exist; the four stored bands otherwise. -->
 	<PowerBandsTable
 		bands={picture.measured?.zones ?? detail.powerBands}

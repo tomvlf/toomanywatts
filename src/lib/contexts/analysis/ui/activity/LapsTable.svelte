@@ -22,7 +22,8 @@
 		stats,
 		ftp,
 		problem,
-		previous = null
+		previous = null,
+		strokes = false
 	}: {
 		/** The name of the workout; null when unknown. */
 		name: string | null;
@@ -41,6 +42,8 @@
 		 * its step averages could not be computed.
 		 */
 		previous?: (PreviousLaps & { id: string; when: string; error: string | null }) | null;
+		/** Whether the cadence counts strokes, as in rowing. */
+		strokes?: boolean;
 	} = $props();
 
 	/** The columns that can be sorted. */
@@ -54,7 +57,7 @@
 		...(previous ? [{ key: 'before' as const, label: m.last_time }] : []),
 		{ key: 'ofTarget', label: m.pct_of_target },
 		{ key: 'hr', label: m.stat_heart_rate },
-		{ key: 'cadence', label: m.stat_cadence }
+		{ key: 'cadence', label: strokes ? m.stat_stroke_rate : m.stat_cadence }
 	]);
 	/** The column the table is sorted by. */
 	let column = $state<Column>('order');
@@ -132,7 +135,7 @@
 						{#if previous}<td>{unit(row.before, ' W')}</td>{/if}
 						<td>{unit(row.ofTarget, '%')}</td>
 						<td>{unit(row.hr, ' bpm')}</td>
-						<td>{unit(row.cadence, ' rpm')}</td>
+						<td>{unit(row.cadence, strokes ? ' spm' : ' rpm')}</td>
 						<td class="muted">{row.prescribed}</td>
 						<td>{statusLabel[row.status]}</td>
 					</tr>

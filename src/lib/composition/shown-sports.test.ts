@@ -5,12 +5,14 @@ import { refreshShownSports, shownSports } from './shown-sports.svelte';
 
 const ids = () => shownSports.list.map(({ id }) => id);
 
-it('offers swimming only to somebody who swims', async () => {
+it('offers swimming and rowing only to somebody who does them', async () => {
 	expect(ids()).toEqual(['ride', 'run']);
 	await refreshShownSports('ride', async () => ok(['ride']));
 	expect(ids()).toEqual(['ride', 'run']);
 	await refreshShownSports('ride', async () => ok(['swim']));
 	expect(ids()).toEqual(['ride', 'run', 'swim']);
+	await refreshShownSports('ride', async () => ok(['row']));
+	expect(ids()).toEqual(['ride', 'run', 'row']);
 	await refreshShownSports('ride', async () => ok([]));
 	expect(ids()).toEqual(['ride', 'run']);
 });

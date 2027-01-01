@@ -58,7 +58,7 @@ about it.
 			<ul>
 				<li>Workouts, plans and your workout library.</li>
 				<li>
-					Rides, swims and imported activities: power, heart rate, cadence, speed, time and, for
+					Rides, rows, swims and imported activities: power, heart rate, cadence, speed, time and, for
 					outdoor activities, GPS position. Swims also keep pool lengths, distance efforts and typed
 					entries with their optional RPE. Pool workout progress stays in local storage.
 				</li>

@@ -169,6 +169,28 @@ function speedFigure(label: string, speedMps: number | null): Figure {
 	return parts ? { label, ...parts } : { label, value: '--' };
 }
 
+/** The pace a rower reads: minutes and seconds per 500 metres. */
+function split(speedMps: number | null): string {
+	return speedMps ? formatClock(500 / speedMps) : '--';
+}
+
+/** What a rower reads beside the watts: the split, the strokes per minute and the heart rate. */
+function rowingFigures(s: {
+	/** Metres per second, as the machine or the GPS measured it. */
+	speedMps: number | null;
+	/** Strokes per minute. */
+	cadence: number | null;
+	/** Heartbeats per minute. */
+	hr: number | null;
+}): Figure[] {
+	const m = messages();
+	return [
+		{ label: m.figure_split, value: split(s.speedMps) },
+		measured(m.figure_strokes, s.cadence, 'spm'),
+		measured(m.figure_heart, s.hr, 'bpm')
+	];
+}
+
 /** The whole riding screen for one state of a ride. */
 export type LiveView = Readonly<{
 	/** What the middle of the record shows: the text label, or the ridden track outside. */
@@ -197,6 +219,8 @@ export type LiveView = Readonly<{
 export type WorkoutState = Readonly<{
 	/** Running: pace and spm instead of watts and rpm. */
 	pace: boolean;
+	/** Rowing: a split and strokes beside the watts, and no speed. */
+	rowing?: boolean;
 	/** The state of the workout. */
 	view: RunView;
 	/** The workout's steps, for ramp wording and step roles; null when none were kept. */
@@ -282,10 +306,10 @@ export function workoutView(s: WorkoutState): LiveView {
 	const pace = s.pace;
 	const cadenceUnit = pace ? 'spm' : 'rpm';
 	/** The small numbers under the disc. */
-	const figures = (): Figure[] => [
-		measured(m.figure_cadence, s.cadence, cadenceUnit),
-		measured(m.figure_heart, s.hr, 'bpm')
-	];
+	const figures = (): Figure[] =>
+		s.rowing
+			? rowingFigures(s)
+			: [measured(m.figure_cadence, s.cadence, cadenceUnit), measured(m.figure_heart, s.hr, 'bpm')];
 
 	if (view.done) {
 		return {
@@ -477,6 +501,8 @@ export function courseView(s: CourseState): LiveView {
 export type FreeState = Readonly<{
 	/** Whether to show pace instead of watts. */
 	pace: boolean;
+	/** Rowing: a split and strokes beside the watts, and no speed. */
+	rowing?: boolean;
 	/** Virtual shifting; null without it. */
 	shifting: ShiftingSnapshot | null;
 	/** The rider's own trainer control and the target the trainer accepted. */
@@ -542,17 +568,19 @@ export function freeView(s: FreeState): LiveView {
 	return {
 		middle: 'label',
 		label,
-		title: s.pace ? m.free_run : m.free_ride,
+		title: s.rowing ? m.free_row : s.pace ? m.free_run : m.free_ride,
 		sub,
 		subStrong,
 		big: { value: elapsed(s.seconds), unit: '' },
-		figures: [
-			measured(m.figure_cadence, s.cadence, s.pace ? 'spm' : 'rpm'),
-			measured(m.figure_heart, s.hr, 'bpm'),
-			s.shifting
-				? { label: m.figure_gear, value: s.shifting.label }
-				: speedFigure(m.figure_speed, s.speedMps)
-		],
+		figures: s.rowing
+			? rowingFigures(s)
+			: [
+					measured(m.figure_cadence, s.cadence, s.pace ? 'spm' : 'rpm'),
+					measured(m.figure_heart, s.hr, 'bpm'),
+					s.shifting
+						? { label: m.figure_gear, value: s.shifting.label }
+						: speedFigure(m.figure_speed, s.speedMps)
+				],
 		buttons,
 		large: { action: 'pause', label: m.pause, name: m.pause, keys: 'Space' },
 		slider: null
@@ -563,6 +591,8 @@ export function freeView(s: FreeState): LiveView {
 export type OutsideState = Readonly<{
 	/** Whether to show pace instead of watts. */
 	pace: boolean;
+	/** Rowing: a split and strokes beside the watts, and no speed. */
+	rowing?: boolean;
 	/** Watts. */
 	power: number | null;
 	/** Metres per second. */
@@ -589,22 +619,27 @@ export function outsideView(s: OutsideState): LiveView {
 	const grade = s.grade === null ? '--' : gradeText(s.grade);
 	const distance = s.distanceM === null ? '--' : formatMetres(s.distanceM);
 	// The large figure: the speed, or the pace when running, its unit small beside it.
-	const big = s.pace
-		? s.speedMps
-			? { value: paceValue(1000 / s.speedMps), unit: m.per_km }
-			: { value: '--', unit: '' }
-		: (speedParts(s.speedMps) ?? { value: '--', unit: '' });
+	const big = s.rowing
+		? { value: split(s.speedMps), unit: s.speedMps ? m.figure_split : '' }
+		: s.pace
+			? s.speedMps
+				? { value: paceValue(1000 / s.speedMps), unit: m.per_km }
+				: { value: '--', unit: '' }
+			: (speedParts(s.speedMps) ?? { value: '--', unit: '' });
 	return {
 		middle: 'map',
 		label: { value: '', sub: '', ring: false },
 		title: m.outside,
-		sub: `${grade}, ${distance}`,
+		// Water is flat.
+		sub: s.rowing ? distance : `${grade}, ${distance}`,
 		subStrong: false,
 		big,
 		figures: [
-			s.pace
-				? measured(m.figure_cadence, s.cadence, 'spm')
-				: measured(m.figure_power, s.power, 'W'),
+			s.rowing
+				? measured(m.figure_strokes, s.cadence, 'spm')
+				: s.pace
+					? measured(m.figure_cadence, s.cadence, 'spm')
+					: measured(m.figure_power, s.power, 'W'),
 			measured(m.figure_heart, s.hr, 'bpm'),
 			{ label: m.figure_time, value: elapsed(s.seconds) }
 		],

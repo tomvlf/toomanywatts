@@ -31,7 +31,8 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - SWF (SweatStack 0.4.0) is the interchange schema. Its zod schema lives in `lib/formats/swf.ts`
   (the converter and index build need it, and the domain may not import zod-backed formats);
   `domain/model.ts` mirrors the types. `npm run workouts:zwo-to-swf` converts one `.zwo`.
-- Library: every usable domestique `.zwo` ride, native running SWF files and 20 authored swimming SWF files under `data/`.
+- Library: every usable domestique `.zwo` ride, native running SWF files 20 authored swimming and 22 authored rowing SWF files under `data/`. Rowing workouts are in minutes and
+  percent of rowing's own FTP.
   `npm run workouts:curate <checkout>` copies them; FreeRide files (no target) and files the ZWO
   conversion rejects are skipped and listed with their reason under `skipped` in `SOURCE.json`.
   Originals are immutable. `npm run workouts:index` (run by `predev`/`prebuild`) simulates each at
@@ -61,8 +62,8 @@ publishes `WorkoutAdded` only after verifying the stored row.
   absent from the result, and the caller skips those sessions with a reason.
 - `GetWorkoutProfile(workoutId, ftp, paceSeconds)` samples the stored steps (SWF-shaped in
   `domain/services/profile.ts`) to a 1 s target series per sport with per-step segments for tiles.
-  Zones use the calibrated floors (%FTP for rides, % of threshold speed for runs); swimming has
-  no authored zone table and keeps its outline zones null. Missing athlete FTP keeps rides on
+  Zones use the calibrated floors (%FTP for rides, % of threshold speed for runs); swimming and
+  rowing have no zone table and keep their outline zones null. Missing athlete FTP keeps rides on
   the % threshold axis; runs with pace targets invert the axis (faster up) and never invent
   watts or paces. Distance swims need CSS for time and pace, otherwise those values stay null. Invalid or uninterpretable
   steps fail the profile instead of being smoothed. The calendar uses

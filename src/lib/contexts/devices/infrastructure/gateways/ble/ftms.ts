@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file Connects trainers and treadmills that speak FTMS. A treadmill is never started by the app: only
- * the runner does that.
+ * @file Connects trainers, treadmills and rowing machines that speak FTMS. A treadmill is never started by
+ * the app: only the runner does that. A rowing machine only reports and never gets a command.
  */
 
 import { ok, err, type Result } from '$lib/shared-kernel/types';
@@ -15,6 +15,7 @@ import {
 	decodeIndoorBikeData,
 	decodePowerRange,
 	decodeResponse,
+	decodeRowerData,
 	decodeSpeedRange,
 	decodeTreadmillData,
 	encodeIncline,
@@ -228,8 +229,51 @@ async function openTreadmill(
 }
 
 /**
- * Smart trainers and treadmills that speak FTMS, the standard Fitness Machine Service. On each
- * link it reads the machine features, then opens a treadmill or an indoor-bike session.
+ * Listen to a rowing machine. The app never asks it for control and never writes to it: the rower sets
+ * the resistance on the machine. One moment may come in several notifications, so the readings are kept
+ * together until the last of them.
+ */
+async function openRower(
+	data: BleCharacteristic,
+	features: FtmsFeatures,
+	emit: (readings: Readings) => void
+): Promise<Result<Session>> {
+	let moment: Readings = {};
+	const stop = await notify(data, (bytes) => {
+		const decoded = decodeRowerData(bytes);
+		if (!decoded.ok) {
+			// Half a moment would show an old reading as a new one.
+			moment = {};
+			return;
+		}
+		const { more, readings } = decoded.value;
+		// A reading that comes twice starts a new moment, for a machine that never says which part is the last.
+		if (Object.keys(readings).some((key) => key in moment)) {
+			emit(moment);
+			moment = {};
+		}
+		moment = { ...moment, ...readings };
+		if (more) return;
+		emit(moment);
+		moment = {};
+	});
+	return ok({
+		capabilities: capabilities({}, { power: true, cadence: true, speed: true, hr: features.hr }),
+		control: {},
+		close: stop
+	});
+}
+
+/** The characteristic, or null when the machine does not have it. Other failures go on. */
+const optional = (service: BleService, id: number) =>
+	service.getCharacteristic(uuid(id)).catch((reason) => {
+		if (reason instanceof DOMException && reason.name === 'NotFoundError') return null;
+		throw reason;
+	});
+
+/**
+ * Smart trainers, treadmills and rowing machines that speak FTMS, the standard Fitness Machine Service. On each
+ * link it reads the machine features, then opens a treadmill, a rower or an indoor-bike session.
  */
 export const ftmsProfile: BleProfile = {
 	protocol: 'ftms',
@@ -239,19 +283,20 @@ export const ftmsProfile: BleProfile = {
 		{ erg: true, resistance: true, slope: true, speed: true, incline: true },
 		{ power: true, cadence: true, speed: true, hr: true }
 	),
-	/** Negotiate features on each link and select the treadmill or indoor-bike session by data UUID. */
+	/** Negotiate features on each link and select the kind of session by data UUID. */
 	async open(server, emit, clock, notice) {
 		const service = await server.getPrimaryService(uuid(FTMS.service));
 		const features = decodeFeatures(await read(service, FTMS.feature));
 		if (!features.ok) return features;
 		// Identify the machine before issuing any command. Telemetry-only treadmills
 		// need not advertise either target, and must never receive Start/Resume.
-		const treadmill = await service.getCharacteristic(uuid(FTMS.treadmillData)).catch((reason) => {
-			if (reason instanceof DOMException && reason.name === 'NotFoundError') return null;
-			throw reason;
-		});
+		const treadmill = await optional(service, FTMS.treadmillData);
 		if (treadmill) return openTreadmill(service, treadmill, features.value, clock, emit, notice);
-		const data = await service.getCharacteristic(uuid(FTMS.indoorBikeData));
+		// A machine that also reports as a bike stays the bike it always was.
+		const bike = await optional(service, FTMS.indoorBikeData);
+		const rower = bike ? null : await optional(service, FTMS.rowerData);
+		if (rower) return openRower(rower, features.value, emit);
+		const data = bike ?? (await service.getCharacteristic(uuid(FTMS.indoorBikeData)));
 		// Unlike treadmill limits, a missing bike power range does not disable advertised ERG.
 		const range = await read(service, FTMS.supportedPowerRange)
 			.then(decodePowerRange)

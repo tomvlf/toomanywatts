@@ -5,16 +5,14 @@
  */
 
 import { pluralForms } from '$lib/shared-kernel/locale';
-import { sportNoun } from '$lib/shared-kernel/sports';
+import { hasNoun, sportNoun } from '$lib/shared-kernel/sports';
 import type { Messages } from './en';
 
 const p = pluralForms('fr');
 
 /** The noun a sport goes by inside a sentence; all of them are feminine here. */
 const nounOf = (sport: string): string =>
-	sport === 'ride' || sport === 'run' || sport === 'swim'
-		? sportNoun(sport, sport, 1, 'fr')
-		: 'séance';
+	hasNoun(sport) ? sportNoun(sport, sport, 1, 'fr') : 'séance';
 /** The word a session's kind goes by, agreeing with those feminine nouns. */
 const kindOf = (kind: string): string =>
 	kind === 'long' ? 'longue' : kind === 'hard' ? 'difficile' : 'facile';
@@ -118,12 +116,18 @@ export const fr: Messages = {
 	poster_trail_size: '5 jours',
 	poster_fitness_name: 'Se mettre en forme',
 	poster_fitness_size: 'Sans événement',
-	goal_swim_1500_name: '1 500 m à la nage',
+	goal_swim_1500_name: '1\u00a0500\u00a0m à la nage',
 	goal_swim_1500_size: 'En piscine',
 	goal_open_water_3_name: '3 km à la nage',
 	goal_open_water_3_size: 'Eau libre',
 	goal_open_water_5_name: '5 km à la nage',
 	goal_open_water_5_size: 'Eau libre',
+	goal_row_2000_name: '2\u00a0000\u00a0m à l’aviron',
+	goal_row_2000_size: 'Course',
+	goal_head_race_name: 'Tête de rivière',
+	goal_head_race_size: '6 km en rivière',
+	goal_row_half_name: 'Semi-marathon à l’aviron',
+	goal_row_half_size: '21 km',
 
 	day_aria: (date, isToday, said) => `${date}${isToday ? ", aujourd'hui" : ''} : ${said}`,
 	said_goal_day: "jour d'objectif",
@@ -438,8 +442,5 @@ export const fr: Messages = {
 	/** The coach rules a change goes past, in a few words. */
 	rule_words: (rule) => RULE_WORDS[rule] ?? "Plus que votre coach ne l'avait prévu",
 
-	sport_noun: (sport, label) =>
-		sport === 'ride' || sport === 'run' || sport === 'swim'
-			? sportNoun(sport, label, 2, 'fr')
-			: label
+	sport_noun: (sport, label) => (hasNoun(sport) ? sportNoun(sport, label, 2, 'fr') : label)
 };

@@ -10,7 +10,7 @@ import type { Messages } from './en';
 export const nl: Messages = {
 	meta_title: 'Too Many Watts: weet wat je vandaag rijdt',
 	meta_description:
-		'Een gratis trainingsapp voor fietsen, hardlopen en zwemmen. Hij plant je seizoen, stuurt je smart trainer aan en laat zien hoe fit je bent. Geen account, en je gegevens blijven op je apparaat.',
+		'Een gratis trainingsapp voor fietsen, hardlopen, zwemmen en roeien. Hij plant je seizoen, stuurt je smart trainer aan en laat zien hoe fit je bent. Geen account, en je gegevens blijven op je apparaat.',
 	meta_og_title: 'Weet wat je vandaag rijdt',
 	meta_og_description:
 		'Too Many Watts plant je seizoen, stuurt je smart trainer aan en laat zien hoe fit je bent. Gratis, zonder account.',
@@ -32,7 +32,7 @@ export const nl: Messages = {
 
 	what_h2: 'Een weg naar je doel',
 	what_p:
-		'Kies een gran fondo, 100 km, een etappekoers, een halve marathon, een marathon, 1.500 m zwemmen of 3/5 km open water, en de dagen waarop je kunt trainen. Je krijgt elke week tot die dag, en de weg verandert als je training verandert.',
+		'Kies een gran fondo, 100 km, een etappekoers, een halve marathon, een marathon, 1.500 m zwemmen, 3/5 km open water of een roeiwedstrijd van 2.000 m tot een halve marathon, en de dagen waarop je kunt trainen. Je krijgt elke week tot die dag, en de weg verandert als je training verandert.',
 	what_note: 'Nog geen doel? Kies “Get fitter” (word fitter).',
 	what_alt:
 		'De coachpagina: een seizoen getekend als een weg omhoog naar een gran fondo over 73 dagen, met de zware rit van vandaag.',
@@ -52,7 +52,7 @@ export const nl: Messages = {
 
 	lib_h2: 'Vind je volgende training',
 	lib_p:
-		'Filter de bibliotheek op tijd en inspanning. Elke training is getekend in zijn vorm: de warming-up, de intervallen en de cooling-down, elke stap in de kleur van zijn zone. Zwemtrainingen gebruiken meters en rust, met een pagina met grote stappen die offline werkt.',
+		'Filter de bibliotheek op tijd en inspanning. Elke training is getekend in zijn vorm: de warming-up, de intervallen en de cooling-down, elke stap in de kleur van zijn zone. Zwemtrainingen gebruiken meters en rust, met een pagina met grote stappen die offline werkt. Roeitrainingen staan in minuten en watts.',
 	lib_alt:
 		'De bibliotheekpagina: trainingen van een uur tempo zoals 20 × 1 min en 3 × 12 min, elk getekend in intervallen, met een Start-knop ernaast.',
 
@@ -137,7 +137,7 @@ export const nl: Messages = {
 	cmp_zwift_tmw: 'Geen spel: je doel, je vermogen en de resterende tijd',
 	cmp_tr_price: '$21,99 per maand of $209,99 per jaar',
 	cmp_tr_for: 'Adaptieve fietsplannen in zijn eigen apps',
-	cmp_tr_tmw: 'Gratis plannen, en ook voor lopers en zwemmers',
+	cmp_tr_tmw: 'Gratis plannen, en ook voor lopers, zwemmers en roeiers',
 	cmp_strava_price: 'Gratis, of €10,99 per maand of €69,99 per jaar',
 	cmp_strava_for: 'Vrienden, clubs en segmenten',
 	cmp_strava_tmw: 'Fitheid, een heatmap en een trainingsplan zonder abonnement',

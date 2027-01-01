@@ -190,7 +190,9 @@ export function AnalyzeRecording(deps: {
 			const totals = await deps.trackTotals(recording.trackId);
 			if (!totals.ok) return totals;
 			const summary = withTrack(fields.summary ?? null, totals.value);
-			if (summary) fields = { ...fields, summary };
+			const level = descriptor.ok && descriptor.value.level;
+			if (summary)
+				fields = { ...fields, summary: level ? { ...summary, elevationGainM: null } : summary };
 		}
 		const now = deps.clock.now();
 		const job = finishedPerformanceJob(id, { sport, recordedAt, thresholdSource: source }, now);

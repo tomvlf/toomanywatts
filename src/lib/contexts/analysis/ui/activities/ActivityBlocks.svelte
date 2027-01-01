@@ -87,6 +87,7 @@
 			ride: '--color-activities-ride',
 			run: '--color-activities-run',
 			swim: '--color-activities-swim',
+			row: '--color-activities-row',
 			other: '--color-activities-other'
 		});
 

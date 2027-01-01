@@ -28,6 +28,8 @@ const ride = (id: string, date: string, twenty: number | null, over: Partial<Rec
 		analysis: { version: 1, analyzedAt: 0, thresholdSource: 'none', thresholdEntryIds: [] },
 		...over
 	}) satisfies Recording;
+/** Rowing has watts too, and nothing to estimate from here. */
+const noRows = { sport: 'row', changed: 0, ftp: null };
 const typed = (date: string, ftp: number): ThresholdEntry => ({
 	id: `ride:${date}`,
 	sport: 'ride',
@@ -75,7 +77,7 @@ it('estimates from stored and freshly imported rides before the analysis, newest
 		{ recordingId: 'run', sport: 'run', at: at('2025-06-11'), watts: 400 }
 	];
 	const result = await estimate({ efforts });
-	expect(result).toEqual(ok([{ sport: 'ride', changed: 2, ftp: 285 }]));
+	expect(result).toEqual(ok([{ sport: 'ride', changed: 2, ftp: 285 }, noRows]));
 	expect((await thresholds.list()).map(({ id, ftp, ftpOrigin }) => [id, ftp, ftpOrigin])).toEqual([
 		['ride:2025-01-01', 247, 'estimate'],
 		['ride:2025-06-01', 285, 'estimate']
@@ -85,7 +87,9 @@ it('estimates from stored and freshly imported rides before the analysis, newest
 
 	// Running again on the same rides changes nothing and announces nothing.
 	changed.mockClear();
-	expect(await estimate({ efforts })).toEqual(ok([{ sport: 'ride', changed: 0, ftp: 285 }]));
+	expect(await estimate({ efforts })).toEqual(
+		ok([{ sport: 'ride', changed: 0, ftp: 285 }, noRows])
+	);
 	expect(changed).not.toHaveBeenCalled();
 	// Without its decoded effort, the unanalyzed ride is unknown: nothing is replaced.
 	expect(await estimate({})).toEqual({
@@ -110,7 +114,7 @@ it('counts a ride whose analysis failed as one without a 20-minute effort', asyn
 	const blocked = setup([ride('old', '2025-01-10', 260), broken]);
 	expect((await blocked.estimate()).ok).toBe(false);
 	const { thresholds, estimate } = setup([ride('old', '2025-01-10', 260), broken], [], [failedJob]);
-	expect(await estimate()).toEqual(ok([{ sport: 'ride', changed: 1, ftp: 247 }]));
+	expect(await estimate()).toEqual(ok([{ sport: 'ride', changed: 1, ftp: 247 }, noRows]));
 	expect((await thresholds.list()).map(({ ftp }) => ftp)).toEqual([247]);
 });
 
@@ -123,7 +127,7 @@ it('keeps a typed FTP and only raises after it', async () => {
 		],
 		[typed('2025-03-01', 260)]
 	);
-	expect(await estimate()).toEqual(ok([{ sport: 'ride', changed: 2, ftp: 285 }]));
+	expect(await estimate()).toEqual(ok([{ sport: 'ride', changed: 2, ftp: 285 }, noRows]));
 	expect((await thresholds.list()).map(({ id, ftp }) => [id, ftp])).toEqual([
 		['ride:2025-03-01', 260],
 		['ride:2025-01-01', 228],

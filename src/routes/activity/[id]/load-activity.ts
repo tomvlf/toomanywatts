@@ -23,7 +23,7 @@ import {
 	type RoutePlane
 } from '$lib/contexts/analysis/application/queries/route-spans';
 import type { TrackOnTimeline } from '$lib/contexts/analysis/application/queries/track-timeline';
-import { powerLevel, zonesFor } from '$lib/contexts/analysis/application/queries/zones';
+import { powerLevel, zonesFor, zoneTables } from '$lib/contexts/analysis/application/queries/zones';
 import {
 	EFFORT_SECONDS,
 	heartZoneBars,
@@ -44,6 +44,7 @@ import {
 	mainChannel,
 	type SheetSeries
 } from '$lib/contexts/analysis/ui/activity/sheet-series';
+import { paceShownOver } from '$lib/shared-kernel/sports';
 import { swimRepeats } from '$lib/shared-kernel/swim';
 import type { Result } from '$lib/shared-kernel/types';
 import { messages } from '$lib/contexts/analysis/ui/messages';
@@ -135,7 +136,7 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	]);
 	const workout = take(foundWorkout, m.unread_workout);
 	const found = take(foundTrack, m.unread_track);
-	const track = found && sport?.id === 'swim' ? withoutHeights(found) : found;
+	const track = found && sport?.level ? withoutHeights(found) : found;
 	const measuredRoad = !!track?.segments.some(({ points }) =>
 		points.some(({ elevation }) => elevation != null)
 	);
@@ -186,10 +187,12 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	const bests = detail.curve ? take(await streams.bests(EFFORT_SECONDS), m.unfound_bests) : null;
 
 	const main = mainChannel(series);
-	const bands = measured?.zones ?? detail.powerBands;
+	// Only cycling has power levels; another watts sport, such as rowing, shows no zones.
+	const leveled = !!sport && zoneTables(sport.id).power;
+	const bands = leveled || !sport ? (measured?.zones ?? detail.powerBands) : null;
 	let zones: ZoneBar[] = bands ? powerZoneBars(bands, ftp) : [];
 	let zoneOf: ActivityPicture['zoneOf'] = null;
-	if (ftp && measured?.zones) {
+	if (ftp && bands && measured?.zones) {
 		zoneOf = (watts) => powerLevel(watts, ftp);
 	} else if (main !== 'power' && sport && notes?.hr.value) {
 		const heart = zonesFor(sport, { hr: notes.hr.value }).heartRate?.zones;
@@ -225,12 +228,12 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 		);
 	} else if (repeats.length > 1) {
 		rows = repeatRows(repeats, main === 'speed' ? [] : await average(repeats), main);
-	} else if (climbs.length && sport?.unit !== 'pace') {
+	} else if (climbs.length && sport?.unit !== 'pace' && !sport?.level) {
 		rows = climbRows(climbs, await average(climbs.map(({ span }) => span)), main);
 	} else if (series.route) {
 		const spans = distanceSpans(series.route.progress, {
 			rows: SPLIT_ROWS,
-			...(sport?.unit === 'pace' && { every: 1 })
+			...(sport && paceShownOver(sport) !== null && { every: 1 })
 		});
 		rows = distanceRows(
 			spans,

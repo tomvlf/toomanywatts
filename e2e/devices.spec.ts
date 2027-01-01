@@ -146,7 +146,7 @@ test('a saved Wahoo WCPS device says how to reconnect it as FTMS and can be forg
 	await page.reload();
 	const known = panel.getByRole('listitem').filter({ hasText: 'KICKR CORE' });
 	await expect(known).toContainText('no longer supported');
-	await expect(known).toContainText('Smart trainer or treadmill (FTMS)');
+	await expect(known).toContainText('Smart trainer, treadmill or rower (FTMS)');
 	await expect(page.getByLabel('Device type').locator('option')).not.toContainText(['Wahoo KICKR']);
 	await known.getByRole('button', { name: 'Forget' }).click();
 	await expect(panel.getByRole('listitem').filter({ hasText: 'KICKR CORE' })).toHaveCount(0);

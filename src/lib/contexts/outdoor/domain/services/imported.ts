@@ -4,7 +4,7 @@
  * stays unknown.
  */
 
-import { getSport, type SportId } from '$lib/shared-kernel/sports';
+import { getSport, paceShownOver, type SportId } from '$lib/shared-kernel/sports';
 import {
 	lengthSeconds,
 	placeLengths,
@@ -79,6 +79,10 @@ const heartRate = (value: number | null | undefined) => value || null;
 const twentyMinutes = (samples: readonly ImportedSample[]) =>
 	bestMeanPower(everySecond(samples.map(({ at, power }) => ({ at, value: power }))), 1200);
 
+/** A row that went somewhere was on the water: a machine stays where it is. What the source itself says wins. */
+const waterKind = (sport: SportId, segments: readonly TrackSegment[]) =>
+	sport === 'row' && segments.length ? { kind: 'on-water' as const } : {};
+
 /** A sample without a position ends the open GPS segment; the path keeps its gap. */
 function importedFromSamples(
 	filename: string,
@@ -129,6 +133,7 @@ function importedFromSamples(
 			samples: imported,
 			segments,
 			twentyMinuteWatts: twentyMinutes(imported),
+			...waterKind(sport, segments),
 			...(swim && { swim })
 		}
 	};
@@ -249,9 +254,8 @@ export function importedFromFit(
  * (heart rate, cadence, power) become samples when the file measured any of them; a
  * point missing one keeps it null. Analysis needs strictly increasing sample times, so a
  * point repeating or preceding the last sampled time adds no sample. These files hold no
- * speed. In sports trained by pace, such as running, it is worked out from the path, because
- * the training load needs it; other sports keep null speed. The track itself keeps what the
- * file said, and the grade is worked out later from the track.
+ * speed. In sports read as a pace, such as running and rowing, it is worked out from the path;
+ * other sports keep null speed. The track itself keeps what the file said, and the grade is worked out later from the track.
  */
 export function importedFromGpx(
 	filename: string,
@@ -260,9 +264,9 @@ export function importedFromGpx(
 ): ImportEntry {
 	const segments: TrackSegment[] = [];
 	const samples: ImportedSample[] = [];
-	/** Whether effort in this sport is judged by pace; the app then needs a speed. */
+	/** Whether this sport is read as a pace; the app then needs a speed. */
 	const known = getSport(sport);
-	const byPace = known.ok && known.value.unit === 'pace';
+	const byPace = known.ok && paceShownOver(known.value) !== null;
 	let measured = false;
 	let lastSampleAt = -Infinity;
 	let startedAt: number | null = null;
@@ -321,7 +325,8 @@ export function importedFromGpx(
 			endedAt,
 			samples: measured ? samples : [],
 			segments,
-			twentyMinuteWatts: measured ? twentyMinutes(samples) : null
+			twentyMinuteWatts: measured ? twentyMinutes(samples) : null,
+			...waterKind(sport, segments)
 		}
 	};
 }

@@ -14,6 +14,7 @@ The small line drawings on the buttons of the library.
 			d: 'M16.3 4.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM8 9.5 12 8l3 2.5 3 .5M12 8l-1.5 5.5 3.5 2.5-1 5M10.5 13.5 9 17l-4 .5'
 		},
 		swim: { d: sportIconPath('swim') },
+		row: { d: sportIconPath('row') },
 		mark: { d: 'M6 4h12v16.5l-6-4.5-6 4.5z' },
 		plus: { d: 'M12 5v14M5 12h14', width: 2.4 },
 		close: { d: 'M6 6l12 12M18 6 6 18', width: 2.4 },
@@ -27,7 +28,7 @@ The small line drawings on the buttons of the library.
 	export type LibraryIconName = keyof typeof ICONS;
 	/** The icon of a sport; a new sport without its own drawing shows none. */
 	export const sportIcon = (id: string): LibraryIconName | null =>
-		id === 'ride' || id === 'run' || id === 'swim' ? id : null;
+		id === 'ride' || id === 'run' || id === 'swim' || id === 'row' ? id : null;
 </script>
 
 <script lang="ts">

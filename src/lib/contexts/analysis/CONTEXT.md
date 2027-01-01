@@ -30,7 +30,10 @@ cubic speed relative to CSS per active pool length, excluding rest. CSS comes fr
 200/400 m efforts in 90 days, with slower 800/1,500 m evidence when present. A typed swim uses
 distance and time with the CSS in effect on its date; without CSS its RPE is preserved but load
 stays null. A swim is typed in the sheet `ui/TypedSwimSheet.svelte`, opened from Home, Activities and the
-pool page. Speeds above the sport's `topSpeed` are refused. The activity page lists the stretches between the
+pool page. Speeds above the sport's `topSpeed` are refused. A row is scored by watts against rowing's own FTP
+(powerTSS), never the one of the bike; its speed is written as a split per 500 m (`paceShownOver`) and its
+cadence as strokes. Swimming and rowing are `level`: climbing stays null. Neither has zone tables
+(`zoneTables`), because no source gives them. The activity page lists the stretches between the
 rests of a pool swim (`swimRepeats`), in metres and per 100 m. Typed recordings are excluded from background analysis and every upload path. The Athlete page
 (Your body) reads its newest point (readCombinedForm) for the day's words, Coach reads the same,
 and Home its days (`formStatus` in `ui/athlete/bottle.ts`), because fatigue carries across sports.

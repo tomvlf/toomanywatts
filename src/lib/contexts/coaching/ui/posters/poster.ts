@@ -27,6 +27,9 @@ export type PosterId =
 	| 'swim-1500'
 	| 'open-water-3'
 	| 'open-water-5'
+	| 'row-2000'
+	| 'head-race'
+	| 'row-half'
 	| 'fitness';
 
 /** What is known about one poster's drawing. */
@@ -48,6 +51,9 @@ export const POSTERS: Readonly<Record<PosterId, Poster>> = {
 	'swim-1500': { palette: 'swim1500' },
 	'open-water-3': { palette: 'open3' },
 	'open-water-5': { palette: 'open5' },
+	'row-2000': { palette: 'row2000' },
+	'head-race': { palette: 'head' },
+	'row-half': { palette: 'rowhalf' },
 	fitness: { palette: 'fitness' }
 };
 
@@ -64,6 +70,9 @@ const POSTER_KEY = {
 	'swim-1500': 'goal_swim_1500',
 	'open-water-3': 'goal_open_water_3',
 	'open-water-5': 'goal_open_water_5',
+	'row-2000': 'goal_row_2000',
+	'head-race': 'goal_head_race',
+	'row-half': 'goal_row_half',
 	fitness: 'poster_fitness'
 } as const;
 

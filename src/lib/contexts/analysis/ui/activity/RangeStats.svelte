@@ -5,7 +5,18 @@
 	import { messages } from '../messages';
 
 	/** The span selected on the timeline, summarized from its samples in the worker. */
-	let { range, watts }: { range: RangeSummary; watts: boolean } = $props();
+	let {
+		range,
+		watts,
+		strokes = false
+	}: {
+		/** The numbers of the span. */
+		range: RangeSummary;
+		/** Whether this sport is measured in watts. */
+		watts: boolean;
+		/** Whether the cadence counts strokes, as in rowing. */
+		strokes?: boolean;
+	} = $props();
 	const m = messages();
 
 	/** A whole number with its unit; "--" when unknown. */
@@ -23,7 +34,10 @@
 				value: whole(range.stats.avgTarget, 'W')
 			},
 			{ label: m.stat_heart_rate, value: whole(range.stats.avgHr, 'bpm') },
-			{ label: m.stat_cadence, value: whole(range.stats.avgCadence, 'rpm') }
+			{
+				label: strokes ? m.stat_stroke_rate : m.stat_cadence,
+				value: whole(range.stats.avgCadence, strokes ? 'spm' : 'rpm')
+			}
 		].filter((item): item is { label: string; value: string } => !!item)
 	);
 </script>

@@ -23,6 +23,7 @@
 	"code": {
 		"src/lib/contexts/ai-chat/": [
 			"ai-chat",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/contexts/analysis/": [
@@ -30,6 +31,7 @@
 			"activities",
 			"activity-detail",
 			"time-machine",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/contexts/analysis/data/": [
@@ -69,6 +71,7 @@
 			"settings",
 			"navigation",
 			"language",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/contexts/coaching/": [
@@ -78,18 +81,21 @@
 			"goal-plan",
 			"goal-warnings",
 			"home",
+			"rowing",
 			"swimming",
 			"swimming-performance"
 		],
 		"src/lib/contexts/devices/": [
 			"devices",
 			"riding",
-			"virtual-shifting"
+			"virtual-shifting",
+			"rowing"
 		],
 		"src/lib/contexts/integrations/": [
 			"integrations",
 			"import",
 			"rides-once",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/contexts/outdoor/": [
@@ -98,6 +104,7 @@
 			"import",
 			"routes",
 			"goal-plan",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/contexts/persistence/": [
@@ -106,6 +113,7 @@
 			"import",
 			"history-reads",
 			"rides-once",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/contexts/riding/": [
@@ -113,12 +121,14 @@
 			"ride-record",
 			"course-ride",
 			"virtual-shifting",
-			"routes"
+			"routes",
+			"rowing"
 		],
 		"src/lib/contexts/workouts/": [
 			"workouts",
 			"start-shelf",
 			"riding",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/composition/advisor": [
@@ -131,6 +141,7 @@
 			"analysis",
 			"activities",
 			"history-reads",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/composition/coaching": [
@@ -139,6 +150,7 @@
 			"home",
 			"history-reads",
 			"goal-plan",
+			"rowing",
 			"swimming",
 			"swimming-performance"
 		],
@@ -148,12 +160,14 @@
 		],
 		"src/lib/composition/integrations": [
 			"integrations",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/composition/outdoor": [
 			"outdoor",
 			"course-ride",
 			"routes",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/composition/saved-workouts": [
@@ -167,11 +181,13 @@
 		],
 		"src/lib/composition/workouts": [
 			"workouts",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/formats/": [
 			"import",
 			"workouts",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/shared-kernel/locale": [
@@ -179,6 +195,7 @@
 			"navigation",
 			"app-shell",
 			"home",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/shared-kernel/format": [
@@ -186,6 +203,7 @@
 			"navigation",
 			"app-shell",
 			"home",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/shared-kernel/units": [
@@ -193,6 +211,7 @@
 			"navigation",
 			"app-shell",
 			"home",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/shared-kernel/sports": [
@@ -200,6 +219,7 @@
 			"navigation",
 			"app-shell",
 			"home",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/shared-kernel/effort": [
@@ -207,6 +227,7 @@
 			"navigation",
 			"app-shell",
 			"home",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/shared-kernel/activity-kind": [
@@ -214,6 +235,7 @@
 			"navigation",
 			"app-shell",
 			"home",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/formats/gpx": [
@@ -235,12 +257,14 @@
 		"src/lib/planned-workout": [
 			"home",
 			"calendar",
+			"rowing",
 			"swimming"
 		],
 		"src/lib/ride-": [
 			"riding",
 			"ride-record",
-			"outdoor"
+			"outdoor",
+			"rowing"
 		],
 		"src/lib/ui/art/": [
 			"home",
@@ -253,6 +277,7 @@
 			"activities",
 			"heatmap",
 			"app-shell",
+			"rowing",
 			"swimming",
 			"swimming-performance"
 		]

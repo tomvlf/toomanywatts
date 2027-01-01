@@ -33,9 +33,10 @@ const PAGES: readonly (readonly [path: string, reads: HistoryReads])[] = [
 	['/climbs', { 'climb outlines': 1 }],
 	['/climbs/track-year-0:16-73', once],
 	['/heatmap', {}],
-	['/library', {}],
+	// Which sports to offer: a swim or a row shows only for somebody who has one.
+	['/library', once],
 	['/routes', {}],
-	['/player', { 'climb outlines': 1 }],
+	['/player', { summaries: 1, 'climb outlines': 1 }],
 	['/settings', once]
 ];
 

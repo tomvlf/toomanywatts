@@ -45,6 +45,7 @@ the needle shows where the athlete is.
 	let {
 		session,
 		pace,
+		rowing = false,
 		onfinish,
 		onoptions,
 		onmap,
@@ -54,6 +55,8 @@ the needle shows where the athlete is.
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
 		pace: boolean;
+		/** Rowing: a split and strokes beside the watts. */
+		rowing?: boolean;
 		/** The rider asked to finish; gets the ridden record for the finish screen. */
 		onfinish: (ridden: RiddenRecord) => void;
 		/** Open the sensors and options sheet. */
@@ -196,6 +199,7 @@ the needle shows where the athlete is.
 		if (view) {
 			return workoutView({
 				pace,
+				rowing,
 				view,
 				steps,
 				roles,
@@ -207,6 +211,7 @@ the needle shows where the athlete is.
 		if (kind === 'outside') {
 			return outsideView({
 				pace,
+				rowing,
 				...common,
 				grade: sample?.grade ?? null,
 				distanceM: session.totals.distanceM
@@ -214,6 +219,7 @@ the needle shows where the athlete is.
 		}
 		return freeView({
 			pace,
+			rowing,
 			shifting,
 			command: session.command ?? null,
 			target: session.target,

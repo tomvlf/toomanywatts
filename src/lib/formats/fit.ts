@@ -44,7 +44,7 @@ export type { SwimLength } from '$lib/shared-kernel/swim';
 /**
  * One recorded activity in a device-neutral shape instead of raw FIT messages. The Strava
  * import hands it to the outdoor context, which stores it; encodeFit writes it back out.
- * Sport is null unless the file says cycling or running.
+ * Sport is null unless the file says cycling, running, swimming or rowing.
  */
 export interface ParsedActivity {
 	sport: SportId | null;
@@ -193,7 +193,9 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 					? 'run'
 					: swim
 						? 'swim'
-						: null,
+						: session?.sport === 'rowing'
+							? 'row'
+							: null,
 		kind: subSportKind(session?.sub_sport),
 		startedAt,
 		samples,
@@ -373,7 +375,14 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 			timeField(253, previous),
 			field(5, FitBaseType.Enum, FIT_SPORT_CODES[activity.sport!], 1)
 		];
-		const subSport = activity.kind === 'pool' ? 17 : activity.kind === 'open-water' ? 18 : null;
+		const subSport =
+			activity.sport === 'row' && activity.kind === 'indoor'
+				? 14
+				: activity.kind === 'pool'
+					? 17
+					: activity.kind === 'open-water'
+						? 18
+						: null;
 		if (subSport !== null) session.push(field(6, FitBaseType.Enum, subSport, 1));
 		measurement(
 			session,

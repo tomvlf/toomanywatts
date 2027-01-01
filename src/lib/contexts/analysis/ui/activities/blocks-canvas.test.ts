@@ -53,7 +53,7 @@ describe('paint', () => {
 			still(...blocks),
 			'week',
 			{ width: 100, height: 200, floor: 250 },
-			{ ride: 'r', run: 'u', swim: 's', other: 'o' }
+			{ ride: 'r', run: 'u', swim: 's', row: 'w', other: 'o' }
 		);
 		return pen;
 	};

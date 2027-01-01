@@ -178,8 +178,8 @@ it('reads the newest all-sports form with what it added up, or null without scor
 it('counts a sport registered later in the all-sports series when it scores load', async () => {
 	const registry = registerSports(
 		{
-			id: 'row',
-			label: 'Row',
+			id: 'paddle',
+			label: 'Paddle',
 			indoorControl: [],
 			outdoorSensors: ['hr'],
 			metrics: ['load'],
@@ -201,7 +201,7 @@ it('counts a sport registered later in the all-sports series when it scores load
 	if (!registry.ok) throw Error(registry.error);
 	const repo = new MemoryRecordingRepository([
 		{ id: 'a', tss: 42, recordedAt: T0 },
-		{ id: 'b', sport: 'row', tss: 42, loadMethod: 'hrTSS', recordedAt: T0 },
+		{ id: 'b', sport: 'paddle', tss: 42, loadMethod: 'hrTSS', recordedAt: T0 },
 		// A sport without load adds nothing and never makes the day unknown.
 		{ id: 'c', sport: 'walk', tss: null, loadMethod: 'hrTSS', recordedAt: T0 }
 	]);
@@ -213,11 +213,11 @@ it('counts a sport registered later in the all-sports series when it scores load
 			atl: 12,
 			tsb: -10,
 			leftOut: 0,
-			sports: ['ride', 'row'],
+			sports: ['paddle', 'ride'],
 			methods: ['hrTSS', 'powerTSS']
 		}
 	});
-	// Without the registration the row is not scored under another sport's rules.
+	// Without the registration it is not scored under another sport's rules.
 	expect(await readCombinedForm(repo, clock)()).toMatchObject({
 		value: { sports: ['ride'], ctl: 1 }
 	});

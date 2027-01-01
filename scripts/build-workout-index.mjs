@@ -59,7 +59,7 @@ for (const category of await categories(join(DATA, 'library'))) {
 			});
 	}
 }
-for (const sport of ['running', 'swimming']) {
+for (const sport of ['running', 'swimming', 'rowing']) {
 	for (const category of await categories(join(DATA, sport))) {
 		const directory = join(DATA, sport, category);
 		for (const name of (await readdir(directory)).filter((file) => file.endsWith('.json')).sort()) {

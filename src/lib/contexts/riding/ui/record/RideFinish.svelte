@@ -5,7 +5,7 @@ The screen after a ride: how it went, and save or throw away.
 -->
 <script lang="ts">
 	import { formatNumber } from '$lib/shared-kernel/format';
-	import { formatMetres, formatPace } from '$lib/shared-kernel/units';
+	import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
 	import type { RideSession } from '../ride-session.svelte';
 	import { elapsed, zoneOfPercent } from '../cockpit';
@@ -25,6 +25,7 @@ The screen after a ride: how it went, and save or throw away.
 		session,
 		ridden,
 		pace,
+		rowing = false,
 		ondiscard
 	}: {
 		/** The finished ride. */
@@ -33,6 +34,8 @@ The screen after a ride: how it went, and save or throw away.
 		ridden: RiddenRecord | null;
 		/** Running: pace figures instead of watts. */
 		pace: boolean;
+		/** Rowing: a split beside the watts, and no climbing. */
+		rowing?: boolean;
 		/** Discard the unsaved ride, after the rider confirmed. */
 		ondiscard: () => void;
 	} = $props();
@@ -68,9 +71,11 @@ The screen after a ride: how it went, and save or throw away.
 		const fast =
 			speed === null
 				? null
-				: pace
-					? formatPace(1000 / speed)
-					: `${formatNumber(speed * 3.6, 1, true)} km/h`;
+				: rowing
+					? `${formatClock(500 / speed)} ${m.figure_split}`
+					: pace
+						? formatPace(1000 / speed)
+						: `${formatNumber(speed * 3.6, 1, true)} km/h`;
 		const power = f.averagePower === null || pace ? null : `${Math.round(f.averagePower)} W`;
 		if (power) return fast ? `${m.average(power)}, ${fast}` : m.average(power);
 		return fast ? m.average(fast) : '';
@@ -111,7 +116,9 @@ The screen after a ride: how it went, and save or throw away.
 		return [
 			{ label: m.figure_distance, value: f.distanceM === null ? '--' : formatMetres(f.distanceM) },
 			time,
-			{ label: m.figure_climbed, value: f.climbedM === null ? '--' : formatMetres(f.climbedM) }
+			rowing
+				? { label: m.figure_load, value: f.load === null ? '--' : String(Math.round(f.load)) }
+				: { label: m.figure_climbed, value: f.climbedM === null ? '--' : formatMetres(f.climbedM) }
 		];
 	});
 
@@ -194,7 +201,16 @@ The screen after a ride: how it went, and save or throw away.
 			<!-- A scrolling region needs to be reachable by keyboard. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div class="f-body" role="region" aria-label={m.your_ride} tabindex="0">
-				<h1>{review.name || (kind === 'outside' ? m.outside : pace ? m.free_run : m.free_ride)}</h1>
+				<h1>
+					{review.name ||
+						(kind === 'outside'
+							? m.outside
+							: rowing
+								? m.free_row
+								: pace
+									? m.free_run
+									: m.free_ride)}
+				</h1>
 				{#if line}<p class="f-line">{line}</p>{/if}
 				<dl class="f-big">
 					{#each figures as figure (figure.label)}

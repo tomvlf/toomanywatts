@@ -66,9 +66,16 @@ describe('SWF schema', () => {
 		expect(steps.ok && steps.value[2].metres).toBeNull();
 	});
 
+	it('reads a rowing workout', () => {
+		expect(parseSwf({ ...valid, sport: 'rowing' })).toMatchObject({
+			ok: true,
+			value: { sport: 'rowing' }
+		});
+	});
+
 	it.each([
 		['unknown fields', { ...valid, extra: true }],
-		['an unknown sport', { ...valid, sport: 'rowing' }],
+		['an unknown sport', { ...valid, sport: 'skating' }],
 		['an empty workout', { ...valid, content: [] }],
 		[
 			'a non-positive duration',

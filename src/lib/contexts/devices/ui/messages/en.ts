@@ -17,7 +17,7 @@ export const en = {
 	/** The name of each kind of device in the list. */
 	protocols: {
 		simulator: 'Simulator (no hardware)',
-		ftms: 'Smart trainer or treadmill (FTMS)',
+		ftms: 'Smart trainer, treadmill or rower (FTMS)',
 		'ant-fec': 'ANT+ USB dongle',
 		hrs: 'Heart rate strap',
 		cscs: 'Speed / cadence sensor',
@@ -63,7 +63,7 @@ export const en = {
 
 	/** The words around the browser's permission question. */
 	picker_kinds: {
-		ftms: 'smart trainers and treadmills',
+		ftms: 'smart trainers, treadmills and rowing machines',
 		hrs: 'heart rate straps',
 		cscs: 'speed and cadence sensors',
 		cps: 'power meters',

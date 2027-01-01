@@ -265,7 +265,7 @@ const evidence = (sport: string, loadMethod: 'powerTSS' | 'rTSS' | 'sTSS'): Plan
 	loadMethod,
 	asOf: '2027-01-04',
 	sufficiency: 'limited',
-	ftpWatts: sport === 'ride' ? 250 : null,
+	ftpWatts: sport === 'ride' ? 250 : sport === 'row' ? 200 : null,
 	thresholdPaceSeconds: sport === 'run' ? 280 : null,
 	recentWeeklyMinutes: 60,
 	recentWeeklyTss: sport === 'swim' ? null : 40,
@@ -282,7 +282,7 @@ const mixedWorkouts = (sports: readonly string[]): readonly WorkoutReference[] =
 				intensity,
 				estimatedTss: sport === 'swim' ? null : minutes,
 				loadMethod:
-					sport === 'ride'
+					sport === 'ride' || sport === 'row'
 						? ('powerTSS' as const)
 						: sport === 'run'
 							? ('rTSS' as const)
@@ -320,6 +320,37 @@ describe('swimming and mixed-sport season simulations', () => {
 		expect(
 			sessions.some((session) => session.intensity === 'easy' && session.sport === 'swim')
 		).toBe(true);
+	});
+
+	it('plans a rower by watts of their own, and keeps four sports in one week', async () => {
+		const rower = await generateMixed(
+			[
+				{ weekday: 1, minutes: 60, sport: 'row' },
+				{ weekday: 4, minutes: 90, sport: 'row' }
+			],
+			{ ...evidence('row', 'powerTSS'), sufficiency: 'supported' },
+			[],
+			mixedWorkouts(['row'])
+		);
+		const rows = rower.weeks.flatMap((week) => week.sessions);
+		expect(rows.length).toBeGreaterThan(0);
+		expect(rows.every(({ sport }) => sport === 'row')).toBe(true);
+		expect(rows.every(({ estimatedTss }) => estimatedTss !== null)).toBe(true);
+
+		const sports = ['ride', 'run', 'swim', 'row'] as const;
+		const known = { sufficiency: 'supported', calibrated: true } as const;
+		const mixed = await generateMixed(
+			sports.map((sport, index) => ({ weekday: index + 1, minutes: 90, sport })),
+			{ ...evidence('ride', 'powerTSS'), ...known },
+			[
+				{ ...evidence('run', 'rTSS'), ...known },
+				{ ...evidence('swim', 'sTSS'), ...known, thresholdPaceSeconds: 1000 },
+				{ ...evidence('row', 'powerTSS'), ...known }
+			],
+			mixedWorkouts(sports)
+		);
+		const first = mixed.weeks[0]?.sessions ?? [];
+		expect(new Set(first.map(({ sport }) => sport))).toEqual(new Set(sports));
 	});
 
 	it('keeps ride, run and swim sessions in one mixed week', async () => {

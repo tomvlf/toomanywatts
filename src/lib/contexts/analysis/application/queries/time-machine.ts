@@ -5,6 +5,7 @@
  */
 
 import { speedFromPower } from '$lib/shared-kernel/road-model';
+import { rowingSpeed } from '$lib/shared-kernel/rowing';
 import {
 	sportId,
 	SPORTS,
@@ -289,7 +290,8 @@ export function knownOn(past: SportPast, day: number): boolean {
 
 /** The fixed distances compared for a sport; time-based sports keep their duration bests. */
 const DISTANCE_BESTS: Partial<Record<SportId, readonly number[]>> = {
-	swim: [100, 400, 1500]
+	swim: [100, 400, 1500],
+	row: [500, 2000, 6000]
 };
 
 /** The best speed over one distance in the 90 days ending with `day`, that day included. */
@@ -384,13 +386,15 @@ export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure
 	const { unit } = data.sports[sport]!;
 	const { threshold, weightKg, todaysWeight, day, distanceBests } = side;
 	const swim = sport === 'swim';
+	/** Water sports are compared over their own distances, the others over lengths of time. */
+	const overDistance = distanceBests.length > 0;
 	return [
 		{ kind: 'fitness', value: fitnessOn(data, day) },
 		swim
 			? { kind: 'kilometres', value: kilometresOn(data, sport, day) }
 			: { kind: 'hours', value: hoursOn(data, day) },
 		{ kind: 'threshold', value: threshold },
-		...(unit === 'watts'
+		...(unit === 'watts' && !overDistance
 			? [
 					{
 						kind: 'perKg',
@@ -399,7 +403,7 @@ export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure
 					} as const
 				]
 			: []),
-		...(swim
+		...(overDistance
 			? distanceBests.map(({ metres, output }) => ({
 					kind: 'distance' as const,
 					metres,
@@ -510,6 +514,11 @@ const PLACES: Readonly<Record<SportId, readonly Place[]>> = {
 		{ id: 'swim1500', name: '1,500 m', metres: 1500, up: null },
 		{ id: 'open3', name: '3 km', metres: 3000, up: null },
 		{ id: 'open5', name: '5 km', metres: 5000, up: null }
+	],
+	row: [
+		{ id: 'row2000', name: '2,000 m', metres: 2000, up: null },
+		{ id: 'head', name: '6 km', metres: 6000, up: null },
+		{ id: 'rowhalf', name: 'Half marathon', metres: 21097.5, up: null }
 	]
 };
 
@@ -517,11 +526,19 @@ const PLACES: Readonly<Record<SportId, readonly Place[]>> = {
 export const placesFor = (sport: SportId): readonly Place[] =>
 	Object.hasOwn(PLACES, sport) ? PLACES[sport]! : [];
 
+/**
+ * Whether the athlete's weight changes the times of a sport: only on the bike. A run goes by its
+ * pace, and on a rowing machine the watts alone give the speed.
+ */
+export const weightCounts = ({ unit, sport }: Pick<SportPast, 'unit' | 'sport'>): boolean =>
+	unit === 'watts' && sport !== 'row';
+
 /** Estimated seconds for a place at the hardest even effort; null when a value is missing. */
 export function placeSeconds(past: SportPast, side: Side, place: Place): number | null {
 	const { curve, weightKg } = side;
 	if (!curve) return null;
 	if (past.unit === 'pace') return eventSeconds(curve, place.metres, (speed) => speed);
+	if (!weightCounts(past)) return eventSeconds(curve, place.metres, rowingSpeed);
 	if (weightKg === null) return null;
 	const { metres, up } = place;
 	const grade = up === null ? 0 : (100 * up) / Math.sqrt(metres * metres - up * up);

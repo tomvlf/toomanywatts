@@ -22,12 +22,13 @@ it('finds a sport by its threshold, its planned session or its activity', async 
 	expect(await readUsedSports(stores({ threshold: 'swim' }))()).toEqual(ok(['swim']));
 	expect(await readUsedSports(stores({ planned: 'swim' }))()).toEqual(ok(['swim']));
 	expect(await readUsedSports(stores({ activity: 'Swimming' }))()).toEqual(ok(['swim']));
+	expect(await readUsedSports(stores({ activity: 'Rowing' }))()).toEqual(ok(['row']));
 });
 
 it('leaves the activities alone once every sport is found', async () => {
 	const all = stores();
 	all.thresholds.list = async () =>
-		['ride', 'run', 'swim'].map((sport) => ({ sport })) as Awaited<
+		['ride', 'run', 'swim', 'row'].map((sport) => ({ sport })) as Awaited<
 			ReturnType<typeof all.thresholds.list>
 		>;
 	expect((await readUsedSports(all)()).ok).toBe(true);

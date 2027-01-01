@@ -86,6 +86,8 @@
 	let who = $state<HomePerson>('man');
 	/** The watts the athlete holds for an hour; null when not known. */
 	let ftp = $state<number | null>(null);
+	/** The FTP for rowing, in watts; null when not known. */
+	let rowFtp = $state<number | null>(null);
 	/** The critical swim speed, stored as seconds per kilometre; null when not known. */
 	let css = $state<number | null>(null);
 	/** The date of the day in the picture; null is today. */
@@ -147,7 +149,7 @@
 	);
 	/** The first hard target in the sport's own unit; empty without its threshold. */
 	const target = $derived(
-		targetOf(view?.look.kind, own?.steps.find(([, part]) => part >= 0.75)?.[1], ftp, css)
+		targetOf(view?.look.kind, own?.steps.find(([, part]) => part >= 0.75)?.[1], ftp, css, rowFtp)
 	);
 	/** The form of the newest day. */
 	const today = $derived(load?.at(-1) ?? null);
@@ -226,6 +228,8 @@
 		if (thresholds.ok) ftp = thresholds.value.thresholds.ftp ?? null;
 		const swim = await app.readCurrentThresholds('swim');
 		if (swim.ok) css = swim.value.thresholds.paceSeconds ?? null;
+		const row = await app.readCurrentThresholds('row');
+		if (row.ok) rowFtp = row.value.thresholds.ftp ?? null;
 	}
 
 	/** Reads everything again; the page sets it when it opens. */

@@ -74,6 +74,8 @@ export type RideRequest = Readonly<{
 	keepAwake: boolean;
 	/** The sport's trainer takes a resistance, for the hand-off when ERG is off. */
 	resistance: boolean;
+	/** Whether the app may set the machine; a rowing machine only reports. */
+	driven: boolean;
 }>;
 
 /** The readings before a ride has started. */
@@ -269,7 +271,12 @@ export class RideSession {
 			else this.shifting = run.value;
 		}
 		if (plan?.ok) {
-			const run = capture.runWorkout(cockpit, plan.value, (next) => this.#workoutSnapshot(next));
+			const run = capture.runWorkout(
+				cockpit,
+				plan.value,
+				(next) => this.#workoutSnapshot(next),
+				request.driven
+			);
 			if (!run.ok) this.workoutNotice = messages().recording_without_workout(run.error);
 			else {
 				this.steps = plan.value.steps;

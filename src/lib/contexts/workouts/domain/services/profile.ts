@@ -4,7 +4,7 @@
  * 1, very easy, to 7, a sprint.
  */
 
-import type { SportDescriptor } from '$lib/shared-kernel/sports';
+import type { SportDescriptor, SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
 	StepTarget,
@@ -116,6 +116,19 @@ export function zoneOfPercent(percent: number | null, floors: readonly number[])
 const MAX_DEPTH = 4;
 /** A group may repeat at most this often. */
 const MAX_REPEAT = 100;
+
+/** The sports of the format, and whether their steps are measured in watts. */
+const WATTS_SPORTS: Readonly<Record<SwfWorkout['sport'], boolean>> = {
+	cycling: true,
+	running: false,
+	swimming: false,
+	rowing: true
+};
+/** The format's name for the sports that need more than their unit to be told apart. */
+const FORMAT_SPORT: Readonly<Partial<Record<SportId, SwfWorkout['sport']>>> = {
+	swim: 'swimming',
+	row: 'rowing'
+};
 
 /** A second that asks nothing. */
 const emptyTarget: ProfileTarget = {
@@ -424,7 +437,7 @@ export function sampleSwfProfile(
 	workout: SwfWorkout,
 	thresholds: ProfileThresholds = { ftp: null }
 ): Result<WorkoutProfile> {
-	if (workout.sport !== 'cycling' && workout.sport !== 'running' && workout.sport !== 'swimming')
+	if (!Object.hasOwn(WATTS_SPORTS, workout.sport))
 		return err(`Unsupported sport: ${workout.sport}`);
 	const flat: FlatStep[] = [];
 	const error = flattenItems(workout.content, 'main', 1, flat, {
@@ -436,9 +449,9 @@ export function sampleSwfProfile(
 	return ok(
 		sampleSteps(
 			flat,
-			workout.sport === 'cycling' ? 'watts' : 'pace',
+			WATTS_SPORTS[workout.sport] ? 'watts' : 'pace',
 			thresholds,
-			workout.sport !== 'swimming'
+			workout.sport !== 'swimming' && workout.sport !== 'rowing'
 		)
 	);
 }
@@ -536,7 +549,7 @@ export function sampleWorkoutProfile(
 	return sampleSwfProfile(
 		{
 			title: workout.name,
-			sport: unit === 'watts' ? 'cycling' : sport.id === 'swim' ? 'swimming' : 'running',
+			sport: FORMAT_SPORT[sport.id] ?? (unit === 'watts' ? 'cycling' : 'running'),
 			content: items
 		},
 		thresholds

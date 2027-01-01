@@ -14,6 +14,7 @@ export const FTMS = {
 	service: 0x1826,
 	feature: 0x2acc,
 	treadmillData: 0x2acd,
+	rowerData: 0x2ad1,
 	indoorBikeData: 0x2ad2,
 	supportedSpeedRange: 0x2ad4,
 	supportedInclinationRange: 0x2ad5,
@@ -168,6 +169,70 @@ export function decodeTreadmillData(data: Uint8Array): Result<TreadmillData> {
 		return ok(result as TreadmillData);
 	} catch {
 		return err('Truncated treadmill data.');
+	}
+}
+
+/* --------------------------------------------------------------------------
+ * Rower Data (0x2AD1, GATT Specification Supplement §3.213)
+ * ------------------------------------------------------------------------ */
+
+/** What one Rower Data notification holds. Only the fields that were sent are there. */
+export type RowerData = Readonly<{
+	/** True when the same moment goes on in the next notification. */
+	more: boolean;
+	/** The readings in this notification; null for a field sent without a value. */
+	readings: Readonly<Partial<Record<'cadence' | 'speed' | 'power' | 'hr', number | null>>>;
+}>;
+
+/** One optional field in the Rower Data flag layout. */
+type RowerField = {
+	/** The flag bit of the field. */
+	bit: number;
+	/** Takes the field from the message. */
+	read: (r: Reader) => number;
+	/** The reading it gives; without one the app does not use the field. */
+	key?: keyof RowerData['readings'];
+	/** Turns the raw number into the app's unit. */
+	map?: (raw: number) => number | null;
+};
+
+const ROWER_FIELDS: readonly RowerField[] = [
+	// Stroke rate in half strokes a minute, and then the strokes so far. Like a bike's speed they are
+	// there when bit 0 is CLEAR.
+	{ bit: 0, read: (r) => r.u8(), key: 'cadence', map: (v) => v / 2 },
+	{ bit: 1, read: (r) => r.u8() }, // average stroke rate
+	{ bit: 2, read: (r) => r.u24() }, // total distance
+	// Seconds per 500 m. Nobody rows 500 m in no time: 0 means that there is no pace.
+	{ bit: 3, read: (r) => r.u16(), key: 'speed', map: (v) => (v === 0 ? null : 1800 / v) },
+	{ bit: 4, read: (r) => r.u16() }, // average pace
+	{ bit: 5, read: (r) => r.s16(), key: 'power' },
+	{ bit: 6, read: (r) => r.s16() }, // average power
+	{ bit: 7, read: (r) => r.u8() }, // resistance level
+	{ bit: 8, read: (r) => (r.skip(5), 0) }, // energy block
+	{ bit: 9, read: (r) => r.u8(), key: 'hr', map: (v) => (v === 0 ? null : v) },
+	{ bit: 10, read: (r) => r.u8() }, // metabolic equivalent
+	{ bit: 11, read: (r) => r.u16() }, // elapsed time
+	{ bit: 12, read: (r) => r.u16() } // remaining time
+];
+
+/** Decode a Rower Data notification; the same flag-ordered consumption as bike data. */
+export function decodeRowerData(data: Uint8Array): Result<RowerData> {
+	try {
+		const read = reader(data);
+		const flags = read.u16();
+		const more = (flags & 1) !== 0;
+		const readings: Record<string, number | null> = {};
+		for (const field of ROWER_FIELDS) {
+			const present = field.bit === 0 ? !more : (flags & (1 << field.bit)) !== 0;
+			if (!present) continue;
+			const raw = field.read(read);
+			if (field.key) readings[field.key] = field.map ? field.map(raw) : raw;
+			// Bit 0 announces two fields; the count of strokes follows the stroke rate.
+			if (field.bit === 0) read.skip(2);
+		}
+		return ok({ more, readings });
+	} catch {
+		return err('Truncated rower data.');
 	}
 }
 

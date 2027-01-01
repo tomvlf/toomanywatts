@@ -113,6 +113,11 @@ const say = (long: number) => {
 /** The average intensity of a step, in % of threshold. */
 const pct = (seg: FlatStep) => (seg[1] + seg[2]) / 2;
 
+/** The app's name for each sport of the format. */
+const NAMED_SPORT = { cycling: 'ride', running: 'run', swimming: 'swim', rowing: 'row' } as const;
+/** A sport whose workouts get a name. */
+type NamedSport = (typeof NAMED_SPORT)[SwfWorkout['sport']];
+
 /**
  * What the rider does in the main part, read from the steps alone.
  * Returns [name, shape, seconds of one effort, how many efforts].
@@ -120,7 +125,7 @@ const pct = (seg: FlatStep) => (seg[1] + seg[2]) / 2;
  */
 export function describeWorkout(
 	all: readonly FlatStep[],
-	item: { sport: 'ride' | 'run' | 'swim'; emphasis: Emphasis | null }
+	item: { sport: NamedSport; emphasis: Emphasis | null }
 ): [name: string, shape: WorkoutShape, seconds: number, count: number] {
 	const main = all.filter((s) => s[3] !== 'warmup' && s[3] !== 'cooldown');
 	const steps = main.length ? main : all;
@@ -312,18 +317,14 @@ export function shortName(
 		return { name: workout.title, shape: 'steady', effortSeconds: 0, efforts: 0 };
 	}
 	const [name, shape, effortSeconds, efforts] = describeWorkout(all, {
-		sport: workout.sport === 'cycling' ? 'ride' : workout.sport === 'swimming' ? 'swim' : 'run',
+		sport: NAMED_SPORT[workout.sport],
 		emphasis
 	});
 	return { name, shape, effortSeconds, efforts };
 }
 
 /** The complete title, built from the short name (D2). */
-export function fullTitle(
-	name: string,
-	sport: 'ride' | 'run' | 'swim',
-	emphasis: Emphasis | null
-): string {
+export function fullTitle(name: string, sport: NamedSport, emphasis: Emphasis | null): string {
 	// Runs, swims and tests: the short name itself.
 	if (sport === 'run' || sport === 'swim' || emphasis === 'test') return name;
 	// All others: the emphasis label, then the short name with its first letter lowercased.

@@ -15,7 +15,8 @@ const target = (percent: number) => ({ watts: null, percent, pace: null, hr: nul
 
 function rig(
 	plan: WorkoutPlan,
-	reply: (command: TrainerCommand) => Result<void> | Promise<Result<void>> = () => ok(undefined)
+	reply: (command: TrainerCommand) => Result<void> | Promise<Result<void>> = () => ok(undefined),
+	driven = true
 ) {
 	let now = 0;
 	const sent: TrainerCommand[] = [];
@@ -27,7 +28,8 @@ function rig(
 			sent.push(command);
 			return reply(command);
 		},
-		(snapshot) => snapshots.push(snapshot)
+		(snapshot) => snapshots.push(snapshot),
+		driven
 	);
 	if (!started.ok) throw new Error(started.error);
 	const controller = started.value;
@@ -166,6 +168,20 @@ describe('RunWorkout', () => {
 		await ride(2, 80);
 		expect(last().bailout.active).toBe(false);
 		expect(sent.at(-1)).toEqual({ mode: 'erg', value: 100 });
+	});
+
+	it('sends nothing to a machine the app cannot set, and never takes slow strokes for stopping', async () => {
+		const { controller, sent, ride, last } = rig(twoSteps, undefined, false);
+		await ride(5, 24);
+		expect(controller.bias(10).ok).toBe(true);
+		await ride(10, null);
+		expect(sent).toEqual([]);
+		expect(last().bailout.active).toBe(false);
+		// The workout itself goes on to the next step, with the new intensity.
+		expect(last().view).toMatchObject({ index: 1, bias: 110, erg: true });
+		const off = await controller.erg(false);
+		expect(off.ok).toBe(false);
+		expect(sent).toEqual([]);
 	});
 
 	it('hands the trainer to the rider at 20% resistance when ERG goes off', async () => {

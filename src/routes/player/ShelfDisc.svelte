@@ -29,8 +29,8 @@ the button's width times the scale.
 		disc: RideDisc | null;
 		/** A course disc's tones are the road's steepness, not the power zones. */
 		road?: boolean;
-		/** What the label shows: hills for a workout or a course, a room, or outside. */
-		world: TrainWorld;
+		/** What the label shows: hills for a workout or a course, a room, or outside; null while it is read. */
+		world: TrainWorld | null;
 		/** The name on the record; the play button's accessible name is `Start ${name}`. */
 		name: string;
 		/** How far the button is scaled down to the drawn one: .8 on a phone, .66 on a wide screen. */
@@ -59,7 +59,9 @@ the button's width times the scale.
 	/** The turntable under the record. */
 	const deck = $derived(w > 0 && h > 0 ? TRAIN.deck(w, h) : null);
 	/** The light, the label with its world and the arm over the record. */
-	const arm = $derived(w > 0 && h > 0 && button > 0 ? TRAIN.arm({ w, h, world, button }) : null);
+	const arm = $derived(
+		world && w > 0 && h > 0 && button > 0 ? TRAIN.arm({ w, h, world, button }) : null
+	);
 	/**
 	 * The deck reaches 22 px above and 20 px below the record's middle, so a picture shorter than
 	 * its width plus 44 px would cut it off: the whole assembly shrinks uniformly to fit, deck,

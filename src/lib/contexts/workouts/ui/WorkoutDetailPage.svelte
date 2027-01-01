@@ -11,7 +11,7 @@ The page of one workout.
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import { effortName, effortOf, emphasisName } from '$lib/shared-kernel/effort';
 	import { formatNumber, hours } from '$lib/shared-kernel/format';
-	import { getSport, sportName } from '$lib/shared-kernel/sports';
+	import { getSport, measuredInWatts, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock, formatPace, paceAtPercent } from '$lib/shared-kernel/units';
 	import BackButton from '$lib/ui/BackButton.svelte';
@@ -221,7 +221,7 @@ The page of one workout.
 					drawing={drawingOf(sampled, ftp)}
 					profile={sampled}
 					label={m.picture_label(title)}
-					threshold={opened.sport === 'ride' && ftp
+					threshold={measuredInWatts(opened.sport) && ftp
 						? m.threshold_ftp(Math.round(ftp))
 						: m.threshold}
 					bind:time

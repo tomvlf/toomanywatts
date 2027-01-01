@@ -39,6 +39,8 @@ legacy sport omissions to ride and keeps event payloads unchanged.
   never with a workout), adds it to `SessionSaved`, and names the recording after the course.
   `readSessionCourse` gives the activity page "Indoor on <name>". The recorded streams are the
   sensors' own; nothing of the course is stored as a reading. A recovered ride saves without it.
+- A rowing machine is not `driven`: `RunWorkout` then tells what to do but sends no command, has no ERG and no
+  cadence bailout. The live screen shows the split per 500 m, strokes and heart rate beside the watts.
 - `RunWorkout` runs a structured workout beside the recorder (indoor only). `planFromProfile`
   turns the workouts `GetWorkoutProfile` segments into steps; percentages become watts only with
   the FTP confirmed in the sheet, otherwise targets stay in % and ERG is unavailable. The pure

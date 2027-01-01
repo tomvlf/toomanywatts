@@ -214,6 +214,19 @@ describe('activities.csv manifest', () => {
 		});
 	});
 
+	it('normalizes localized rowing names, and knows the machine from the boat', () => {
+		const types = ['Rowing', 'Virtual Row', 'Roeien', 'Aviron', 'Rudern', 'Canottaggio', 'Remo'];
+		const result = parseActivitiesCsv(
+			['Activity Type,Filename', ...types.map((type, i) => `${type},activities/${i}.fit.gz`)].join(
+				'\n'
+			)
+		);
+		expect(result).toMatchObject({
+			ok: true,
+			value: types.map((_, i) => ({ ok: true, sport: 'row', kind: i === 1 ? 'indoor' : null }))
+		});
+	});
+
 	it('maps an unregistered type once its sport is in the registry', () => {
 		const registry = registerSports({
 			id: 'curling',

@@ -4,6 +4,7 @@
  */
 
 import { formatNumber } from '$lib/shared-kernel/format';
+import { paceShownOver, type SportDescriptor } from '$lib/shared-kernel/sports';
 import { formatClock } from '$lib/shared-kernel/units';
 import { messages } from '../messages';
 
@@ -13,13 +14,15 @@ export type SheetChannel = 'power' | 'hr' | 'speed' | 'cadence' | 'elevation';
 /** A value and its unit apart, so the unit can be set lighter. Missing is `--` without a unit. */
 export type Shown = readonly [value: string, unit: string];
 
-/** The metres a pace is written over, 1000 or 100; false for a sport that shows its speed. */
+/** The metres a pace is written over, such as 1000, 500 or 100; false for a sport that shows its speed. */
 export type PaceOver = number | false;
 
 /** How this sport writes its speed: the metres of its pace, or false. */
-export const paceOver = (
-	sport: Readonly<{ unit: string; paceMetres?: number }> | null
-): PaceOver => (sport?.unit === 'pace' ? (sport.paceMetres ?? 1000) : false);
+export const paceOver = (sport: Pick<SportDescriptor, 'unit' | 'paceMetres'> | null): PaceOver =>
+	sport ? (paceShownOver(sport) ?? false) : false;
+
+/** Whether a cadence counts strokes: only a rower's pace is written over 500 metres. */
+export const countsStrokes = (pace: PaceOver) => pace === 500;
 
 /** What is shown for a missing value. */
 const none: Shown = ['--', ''];
@@ -84,7 +87,7 @@ export function show(
 		case 'speed':
 			return pace ? withUnit(paceOf(value, pace), paceUnit(pace)) : withUnit(tenths(value), 'km/h');
 		case 'cadence':
-			return withUnit(whole(value), 'rpm');
+			return withUnit(whole(value), countsStrokes(pace) ? 'spm' : 'rpm');
 		case 'elevation':
 			return withUnit(whole(value), 'm');
 	}
@@ -100,7 +103,7 @@ export const channelName = (channel: SheetChannel, pace: PaceOver) => {
 		power: m.stat_power,
 		hr: m.stat_heart_rate,
 		speed: pace ? m.stat_pace : m.stat_speed,
-		cadence: m.stat_cadence,
+		cadence: countsStrokes(pace) ? m.stat_stroke_rate : m.stat_cadence,
 		elevation: m.stat_elevation
 	}[channel];
 };

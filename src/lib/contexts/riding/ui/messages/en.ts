@@ -62,6 +62,7 @@ export const en = {
 	keep_riding_or_finish: 'Keep riding or finish',
 	free_ride: 'Free ride',
 	free_run: 'Free run',
+	free_row: 'Free row',
 	outside: 'Outside',
 
 	/** The buttons of the ride screen. */
@@ -84,6 +85,8 @@ export const en = {
 
 	/** The figures row. */
 	figure_cadence: 'Cadence',
+	figure_split: '/500 m',
+	figure_strokes: 'Strokes',
 	figure_heart: 'Heart',
 	figure_time: 'Time',
 	figure_to_go: 'To go',
