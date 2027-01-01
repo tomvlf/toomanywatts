@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * @file The language of Tacx and similar trainers (FE-C). Implemented from the public
- * ANT+ FE-C Device Profile specification and the ANT Message Protocol and Usage
- * document; the fixed numbers come from those standards: they mark the start, the kind
- * and the channel of a message.
+ * @file The language of Tacx and similar trainers (FE-C). The fixed numbers mark the start, the
+ * kind and the channel of a message; the ANT+ FE-C Device Profile and the ANT Message Protocol
+ * define them. The addresses and the layouts of pages 49 and 51 were taken from another project;
+ * THIRD-PARTY.md, Device codecs, names it.
  */
 
 import { ok, err, type Result } from '$lib/shared-kernel/types';

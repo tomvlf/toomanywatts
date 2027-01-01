@@ -7,13 +7,14 @@ about it.
 <div class="privacy">
 	<header>
 		<h1>Privacy</h1>
-		<p class="updated">Last updated 25 December 2026</p>
+		<p class="updated">Last updated 1 January 2027</p>
 
 		<p>
-			This app runs in your browser. There is no account, no server-side database, no analytics, no
-			advertising and no tracking. Your training data stays on this device unless you choose to send
-			it somewhere. This notice explains what that means in detail, for readers in the European
-			Union, the EEA, the United Kingdom, the United States and elsewhere.
+			This app runs in your browser; there is also a test version of an Android app, and this notice
+			covers both. There is no account, no server-side database, no analytics, no advertising and no
+			tracking. Your training data stays on this device unless you choose to send it somewhere. This
+			notice explains what that means in detail, for readers in the European Union, the EEA, the
+			United Kingdom, the United States and elsewhere.
 		</p>
 	</header>
 	<section class="short">
@@ -21,8 +22,8 @@ about it.
 		<div>
 			<ul>
 				<li>
-					Workouts, rides, GPS tracks, sensor readings and athlete settings are stored only in this
-					browser, unless you connect Intervals.icu.
+					Workouts, rides, GPS tracks, sensor readings and athlete settings are stored only on this
+					device, unless you connect Intervals.icu.
 				</li>
 				<li>The people who run this site cannot see, read or recover any of it.</li>
 				<li>No cookies, analytics, ads, fingerprinting or third-party scripts.</li>
@@ -40,9 +41,9 @@ about it.
 			<p>
 				This notice covers the site you are using, run by its operator ("we"). The app is
 				open-source software that anyone can host; if you reached it through someone else's address,
-				that host is responsible for its own server. Because your data never reaches our server, you
-				control it yourself and you, not we, decide how it is used. For questions about this notice,
-				see
+				that host is responsible for its own server. Because your training data never reaches our
+				server, you control it yourself and you, not we, decide how it is used. For questions about
+				this notice, see
 				<a href="#contact">Contact</a>.
 			</p>
 		</div>
@@ -64,7 +65,12 @@ about it.
 				<li>Coach results, analysis and climb data calculated from the above.</li>
 				<li>Preferences such as color scheme, map choice and cockpit layout.</li>
 				<li>Your chats, if you use Chat. They are part of a backup.</li>
-				<li>If you connect Intervals.icu, your API key and athlete ID.</li>
+				<li>
+					The start time and sport of activities you deleted, so that an import does not bring them
+					back. They are part of a backup too.
+				</li>
+				<li>If you connect Intervals.icu, your access token or API key, and your athlete ID.</li>
+				<li>If you use Chat, your Mistral API key.</li>
 				<li>Map tiles you viewed, if you turned tiles on.</li>
 			</ul>
 			<p>
@@ -95,7 +101,7 @@ about it.
 			<p>
 				Strava archives and activity files you import are read inside your browser; nothing is
 				uploaded. A backup is a file you download and keep. It is as private as the place you store
-				it, and it never contains your Intervals.icu key.
+				it, and it never contains your Intervals.icu access or your Mistral key.
 			</p>
 		</div>
 	</section>
@@ -105,9 +111,9 @@ about it.
 			<h3>Loading this site</h3>
 			<p>
 				Like any website, the server that delivers the app's files sees your IP address, browser
-				type and the files requested. Our server does not keep access logs, does not store this
-				information and does not receive any of your training data. Once installed, the app works
-				offline.
+				type and the files requested. toomanywatts.eu is hosted by Cloudflare, which handles that
+				information for us and under its own privacy policy. We keep no access logs, and no training
+				data reaches the server. Once installed, the app works offline.
 			</p>
 
 			<h3>OpenStreetMap tiles (optional)</h3>
@@ -122,15 +128,24 @@ about it.
 
 			<h3>Intervals.icu (optional)</h3>
 			<p>
-				Nothing reaches Intervals.icu until you connect it in Settings with your own API key. The
-				key stays in this browser, is sent only to intervals.icu and never enters a backup. While a
-				key is saved, the app syncs with intervals.icu by itself, about once an hour while it is
-				open: it fetches your new activities, planned workouts, FTP, weight, resting heart rate, HRV
-				and sleep, and it uploads the activities you record here after connecting, with their sensor
-				readings and GPS track. You can also upload one activity or import older history yourself.
-				Nothing is sent during a ride. What you send is then handled under Intervals.icu's own
-				privacy policy. Disconnect removes the key from this browser and keeps what you imported;
-				erasing local data removes both.
+				Nothing reaches Intervals.icu until you connect it in Settings. You sign in on intervals.icu
+				itself and allow access there; we never see your password. To finish the sign-in, a one-time
+				code goes through our server part at Cloudflare to intervals.icu, and your access token
+				comes back the same way. That server part keeps neither of them and writes no log. Where
+				this sign-in is not offered, you connect with your own API key, which goes straight to
+				intervals.icu.
+			</p>
+			<p>
+				The token or key then stays in this browser, is sent only to intervals.icu and never enters
+				a backup. While you are connected, the app syncs with intervals.icu by itself, about once an
+				hour while it is open: it fetches your new activities, planned workouts, FTP, weight,
+				resting heart rate, HRV and sleep, and it uploads the activities you record here after
+				connecting, with their sensor readings and GPS track. If you use the coach, it also puts
+				your planned sessions, and the plan they belong to, in your Intervals.icu calendar. You can
+				also upload one activity or import older history yourself. Nothing is sent during a ride.
+				What you send is then handled under Intervals.icu's own privacy policy. Disconnect removes
+				the token or key from this browser and keeps what you imported; erasing local data removes
+				both.
 			</p>
 
 			<h3>Chat</h3>
@@ -143,6 +158,29 @@ about it.
 				the request. The page says what a request can contain before you send one, and each answer
 				lists what was sent. The advisor can only suggest a change to your plan; nothing is saved
 				until you press the button. No AI request is made during a ride.
+			</p>
+		</div>
+	</section>
+	<section>
+		<h2>The Android app</h2>
+		<div>
+			<p>
+				The Android app is a test version of the same app, and everything above holds for it too:
+				read "this phone" for "this browser". It asks for these permissions when a feature needs
+				them:
+			</p>
+			<ul>
+				<li>
+					Location, to record an outdoor ride or run. It is not read when nothing is recording.
+				</li>
+				<li>Bluetooth, to connect sensors you choose. It is not used to find out where you are.</li>
+				<li>Notifications, to show that a recording is running.</li>
+			</ul>
+			<p>
+				Android can copy an app's data to your Google account by itself. Versions up to 01.2.0 did
+				not switch that off, so such a copy may exist; you can turn the backup off and delete it in
+				Android's settings. Later versions take no part in it. Removing the app removes its data
+				from the phone.
 			</p>
 		</div>
 	</section>
@@ -194,17 +232,17 @@ about it.
 				<li>Correction: edit workouts, activities and athlete settings in the app.</li>
 				<li>Deletion: erase local data in Settings or clear site data in your browser.</li>
 				<li>
-					Withdrawing consent: turn off OpenStreetMap tiles, disconnect Intervals.icu or revoke a
-					browser permission.
+					Withdrawing consent: turn off OpenStreetMap tiles, disconnect Intervals.icu, remove your
+					Mistral key or revoke a browser permission.
 				</li>
 			</ul>
 			<p>
-				Legal basis: optional connections (map tiles, Intervals.icu) rely on your consent, given
-				when you switch them on (Article 6(1)(a) GDPR, and Article 9(2)(a) for any health data you
-				choose to upload). Delivering the site's files relies on our legitimate interest in running
-				a secure website (Article 6(1)(f)). The OpenStreetMap Foundation is based in the United
-				Kingdom, which has an EU adequacy decision. Intervals.icu may process data outside the EEA;
-				its privacy policy explains the safeguards it uses.
+				Legal basis: optional connections (map tiles, Intervals.icu, Chat) rely on your consent,
+				given when you switch them on (Article 6(1)(a) GDPR, and Article 9(2)(a) for any health data
+				you choose to upload). Delivering the site's files relies on our legitimate interest in
+				running a secure website (Article 6(1)(f)). The OpenStreetMap Foundation is based in the
+				United Kingdom, which has an EU adequacy decision. Intervals.icu may process data outside
+				the EEA; its privacy policy explains the safeguards it uses.
 			</p>
 			<p>
 				You may lodge a complaint with your local data protection authority. In the EU you can find
@@ -238,7 +276,8 @@ about it.
 					above, or contact us.
 				</li>
 				<li>
-					When you connect OpenStreetMap tiles or Intervals.icu, you send data to them directly.
+					When you use OpenStreetMap tiles, Intervals.icu or Chat, you send data to them directly;
+					only the sign-in at Intervals.icu passes through our server part, which keeps nothing.
 					That is not a sale or sharing by us; their own policies apply.
 				</li>
 			</ul>
@@ -260,8 +299,8 @@ about it.
 			<p>
 				The app is served over HTTPS with a strict content security policy that allows connections
 				only to this site, OpenStreetMap tiles, Intervals.icu and the Mistral API (api.mistral.ai).
-				It loads no third-party code. Your Intervals.icu key is sent only to intervals.icu, and your
-				Mistral key only to api.mistral.ai.
+				It loads no third-party code. Your Intervals.icu token or key is used only at intervals.icu,
+				and your Mistral key is sent only to api.mistral.ai.
 			</p>
 		</div>
 	</section>

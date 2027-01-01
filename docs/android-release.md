@@ -2,7 +2,7 @@
 
 Status: **DRAFT prepared 2026-12-28.** Signing keys and store accounts belong to the owner;
 every step here is ready to execute once they exist. Companion documents:
-[privacy policy](privacy-policy.md), [Play Store listing](play-store-listing.md),
+[privacy notice](../src/routes/privacy/+page.svelte), [Play Store listing](play-store-listing.md),
 [F-Droid metadata draft](fdroid/app.toomanywatts.tmw.yml).
 
 ## Channels
@@ -95,11 +95,10 @@ reader already accepts plain JSON as well as gzip. The browser target keeps usin
 ## Play Store (owner account)
 
 1. Create the app in Play Console with the upload key; start on the **internal testing track**.
-2. Listing texts: [play-store-listing.md](play-store-listing.md). Host the
-   [privacy policy](privacy-policy.md) on the project site and paste its URL into the console
-   (placeholders in the draft must be filled first).
+2. Listing texts: [play-store-listing.md](play-store-listing.md). The privacy
+   policy is the app's own page, <https://toomanywatts.eu/privacy>; it covers the Android app too.
 3. **Data safety form**: no data collected; no data shared with third parties except at the
-   user's explicit action (Intervals.icu sync, chosen Strava uploads, chosen LLM API, opt-in
+   user's explicit action (Intervals.icu sync, chosen LLM API, opt-in
    OpenStreetMap tiles); all traffic uses HTTPS; the user can delete all data in app
    (Settings › Erase local data) or by uninstalling.
 4. **Background location declaration**: location is used only while the user actively records

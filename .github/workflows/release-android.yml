@@ -74,6 +74,9 @@ jobs:
         with:
           tag_name: ${{ inputs.tag }}
           name: Too Many Watts ${{ inputs.tag }}
+          # A test version until sensors and recording with the screen off work on a real phone
+          # (plans/pending/android-app.md, 2.5 and 3.4).
+          prerelease: true
           files: android/app/build/outputs/apk/release/app-release.apk
           token: ${{ secrets.GITHUB_TOKEN }}
           generate_release_notes: true

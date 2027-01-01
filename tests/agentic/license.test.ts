@@ -18,8 +18,27 @@ const PERMISSIVE = new Set([
 	'0BSD',
 	'Unlicense'
 ]);
+/** Every license id, permissive or not. */
 const SPDX_IDS =
-	/\b(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|MPL-2\.0|0BSD|Unlicense)\b/g;
+	/\b(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|MPL-2\.0|0BSD|Unlicense|(?:A|L)?GPL-[23](?:\.[01])?(?:-only|-or-later)?)\b/g;
+/**
+ * Sources that do not meet the policy and are not solved yet. Each stays named in THIRD-PARTY.md
+ * with its exact version until its code is replaced or its makers agree. Add none.
+ */
+const OPEN = [
+	{
+		source: 'cagnulein/qdomyos-zwift',
+		commit: 'd4a43ffccdb2069373fa2875ed6dd6339615ee8f',
+		license: 'GPL-3.0-only',
+		file: 'src/lib/contexts/devices/infrastructure/acl/fec.ts'
+	}
+];
+/** The author's own earlier app, which the author may publish under any license. */
+const OWN = {
+	source: 'tomvlf/too-many-watts',
+	commit: '9bf6f11137225389d60159fcc7fff9e82bbe52e3',
+	license: 'AGPL-3.0-only'
+};
 
 function* walk(dir: string): Generator<string> {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -54,13 +73,26 @@ it('every source file carries an Apache-2.0 SPDX header', () => {
 	expect(missing, missing.join('\n')).toEqual([]);
 });
 
-it('THIRD-PARTY.md exists and records only permissive SPDX ids', () => {
+it('THIRD-PARTY.md names every source that is not permissive, and no new one', () => {
 	const thirdParty = readFileSync('THIRD-PARTY.md', 'utf8');
-	expect(thirdParty).toContain('Apache-2.0');
-	const ids = Array.from(new Set(thirdParty.match(SPDX_IDS) ?? []));
-	const unknown = ids.filter((id) => !PERMISSIVE.has(id));
-	expect(unknown, 'external sources must use a permissive SPDX id').toEqual([]);
-	expect(ids.length).toBeGreaterThan(0);
+	const ids = new Set(thirdParty.match(SPDX_IDS) ?? []);
+	expect(ids).toContain('Apache-2.0');
+	expect([...ids].filter((id) => !PERMISSIVE.has(id)).sort()).toEqual(
+		[OWN, ...OPEN].map(({ license }) => license).sort()
+	);
+	for (const { source, commit } of [OWN, ...OPEN]) {
+		expect(thirdParty, source).toContain(`https://github.com/${source}`);
+		expect(thirdParty, source).toContain(commit);
+	}
+});
+
+it('code with an open license question says where it came from', () => {
+	for (const { file } of OPEN) {
+		const text = readFileSync(file, 'utf8');
+		expect(text, file).toContain('THIRD-PARTY.md');
+		expect(text, file).not.toMatch(/clean[- ]room/i);
+	}
+	expect(readFileSync('THIRD-PARTY.md', 'utf8')).toMatch(/fec\.ts` is not a clean-room/);
 });
 
 it('every named-climb source pack declares an approved data licence', () => {
@@ -118,30 +150,9 @@ it('Android bundled licenses.txt matches the web build', () => {
 	).toBe(true);
 });
 
-it('no shipped file references a copyleft licence', () => {
-	// Match SPDX copyleft identifiers and specific copyleft repo/commit references,
-	// not the word "copyleft" used in prose descriptions.
-	const COPYLEFT =
-		/\b(AGPL-3\.0|LGPL-[23]\.0|GPL-[23]\.0|GNU AFFERO GENERAL PUBLIC|GNU LESSER GENERAL PUBLIC|GNU GENERAL PUBLIC|qdomyos-zwift|cagnulein\/qdomyos|9bf6f11137225389d60159fcc7fff9e82bbe52e3|d4a43ffccdb2069373fa2875ed6dd6339615ee8f)\b/i;
-	const SHIPPED = ['static/licenses.txt', 'THIRD-PARTY.md', 'LICENSE', 'README.md'];
-	const violations: string[] = [];
-	for (const file of SHIPPED) {
-		let text: string;
-		try {
-			text = readFileSync(file, 'utf8');
-		} catch {
-			continue;
-		}
-		const match = text.match(COPYLEFT);
-		if (match) violations.push(`${file}: found "${match[0]}"`);
-	}
-	// Also scan the Android bundled copy when present.
-	try {
-		const android = readFileSync('android/app/src/main/assets/public/licenses.txt', 'utf8');
-		const match = android.match(COPYLEFT);
-		if (match) violations.push(`android licenses.txt: found "${match[0]}"`);
-	} catch {
-		// Not synced yet; the match test above covers it.
-	}
-	expect(violations, violations.join('\n')).toEqual([]);
+it('the license texts in the app hold no license that is not permissive', () => {
+	for (const file of ['static/licenses.txt', 'LICENSE'])
+		expect(readFileSync(file, 'utf8'), file).not.toMatch(
+			/\b(?:A|L)?GPL-[23]|GNU (?:AFFERO |LESSER )?GENERAL PUBLIC/i
+		);
 });

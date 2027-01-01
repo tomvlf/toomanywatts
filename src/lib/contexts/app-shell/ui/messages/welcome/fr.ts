@@ -145,7 +145,7 @@ export const fr: Messages = {
 	start_1_h3: 'Ouvrez-la',
 	start_1_p: 'Dans Chrome, Edge, Opera, Brave ou Samsung Internet, sur ordinateur ou téléphone Android.',
 	start_1_p2_html:
-		'Il y a aussi une app Android : <a href="https://github.com/tomvlf/toomanywatts/releases">téléchargez-la depuis GitHub</a>. Google Play arrive bientôt, et F-Droid est en préparation.',
+		'Il y a aussi une <a href="https://github.com/tomvlf/toomanywatts/releases">version de test d’une app Android</a>. Les capteurs, et l’enregistrement avec l’écran éteint, n’y fonctionnent pas encore.',
 	start_2_h3: 'Apportez vos sorties',
 	start_2_p: 'Un export Strava, des fichiers FIT ou GPX, ou connectez Intervals.icu. Ou partez de zéro.',
 	start_3_h3: 'Choisissez un objectif',

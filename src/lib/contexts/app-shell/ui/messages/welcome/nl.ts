@@ -145,7 +145,7 @@ export const nl: Messages = {
 	start_1_h3: 'Open hem',
 	start_1_p: 'In Chrome, Edge, Opera, Brave of Samsung Internet, op een computer of Android-telefoon.',
 	start_1_p2_html:
-		'Er is ook een Android-app: <a href="https://github.com/tomvlf/toomanywatts/releases">download hem van GitHub</a>. Google Play komt binnenkort, en F-Droid is in de maak.',
+		'Er is ook een <a href="https://github.com/tomvlf/toomanywatts/releases">testversie van een Android-app</a>. Sensoren, en opnemen met het scherm uit, werken daarin nog niet.',
 	start_2_h3: 'Neem je ritten mee',
 	start_2_p: 'Een Strava-export, FIT- of GPX-bestanden, of koppel Intervals.icu. Of begin bij nul.',
 	start_3_h3: 'Kies een doel',

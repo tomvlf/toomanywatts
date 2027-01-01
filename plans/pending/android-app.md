@@ -459,7 +459,7 @@ events: 'notification' { id, service, characteristic, bytes }, 'disconnect' { id
 - Signing keys per channel, storage documented; updates never mid-ride.
 
 Drafts prepared in `docs/android-release.md` (runbook + dependency audit),
-`docs/privacy-policy.md`, `docs/play-store-listing.md` and
+`docs/play-store-listing.md` (the privacy policy is the page `/privacy`) and
 `docs/fdroid/app.toomanywatts.tmw.yml`. The audit removed the unused Google services
 Gradle plugin; Capacitor is MIT (not Apache-2.0 as once assumed). Still blocked on the
 owner: signing keys, store accounts, policy hosting/contact email, and the manual device

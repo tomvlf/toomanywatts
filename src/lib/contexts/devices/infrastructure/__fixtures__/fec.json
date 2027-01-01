@@ -1,5 +1,5 @@
 {
-	"source": "ANT+ FE-C Device Profile data pages 16/25/48/49/51 and ANT Message Protocol framing; byte traces derived from the public specification",
+	"source": "ANT+ FE-C Device Profile data pages 16/25/48/49/51 and ANT Message Protocol framing; for where the byte traces came from see THIRD-PARTY.md, Device codecs",
 	"commands": [
 		{
 			"name": "ERG 200 W (page 49 target power)",

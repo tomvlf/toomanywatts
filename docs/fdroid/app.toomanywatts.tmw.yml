@@ -1,4 +1,6 @@
-# F-Droid metadata for Too Many Watts — final, ready for the fdroiddata merge request.
+# F-Droid metadata for Too Many Watts.
+# Do not submit yet: Bluetooth sensors and recording with the screen off do not work in the
+# Android app. Repair and test both first, and then name them in the description again.
 # Copy this file to fdroiddata/metadata/app.toomanywatts.tmw.yml.
 # Also add the app icon as fdroiddata/icons/app.toomanywatts.tmw.png
 # (from static/icons/512.png in this repository; F-Droid references icons by convention,
@@ -20,17 +22,15 @@ Description: |-
   Too Many Watts is a local-first cycling and running trainer. Rides, workouts, plans and
   the deterministic coach all live on your phone and work offline.
 
-  - GPS ride recording, also with the screen off on Android, plus routes and climbs
+  - GPS ride recording while the screen is on, plus routes and climbs
   - Training plans and a deterministic coach that adapts your week to what you ride
-  - Bluetooth smart trainers and sensors: FTMS/FE-C trainers, power meters, cadence and
-    speed sensors, heart-rate straps, with ERG and resistance control
   - Ride analysis: terrain, efforts and progress over time
-  - Optional Intervals.icu sync, chosen Strava uploads and an optional AI chat with your
+  - Optional Intervals.icu sync and an optional AI chat with your
     own API key
 
   No accounts, no analytics, no telemetry: your data stays on your device except when you
-  explicitly choose to sync or upload. Location is used only while you record a ride;
-  Bluetooth only to connect sensors you pick.
+  explicitly choose to sync or upload. Location is used only while you record a ride.
+  Bluetooth sensors do not work in this version yet.
 
 RepoType: git
 Repo: https://github.com/tomvlf/toomanywatts.git

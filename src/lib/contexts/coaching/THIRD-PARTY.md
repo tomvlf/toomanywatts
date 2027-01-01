@@ -1,13 +1,12 @@
 # Coaching source provenance
 
-## Too Many Watts v1 (re-licensed)
+## Too Many Watts v1
 
 Certain coaching algorithms and design patterns in this context (season planning, taper
 placement, recovery-week scheduling, target progression ceilings, hard-session spacing,
 evidence-sufficiency gating) originate from the author's own Too Many Watts v1 project,
-previously AGPL-3.0-only. The sole copyright holder has issued a
-[re-licensing declaration](../../../../RELICENSING.md) making those portions available
-under Apache-2.0 as well. No third-party copyleft code is included.
+published there under AGPL-3.0-only. The same author publishes those portions here under
+Apache-2.0. No third-party copyleft code is included in this context.
 
 ## Cycling-coach / enduragent
 
