@@ -17,3 +17,10 @@
 /tests/coverage.json @tomvlf
 /scripts/finalize.mjs @tomvlf
 /scripts/container.sh @tomvlf
+/worker/ @tomvlf
+/android/ @tomvlf
+/capacitor.config.ts @tomvlf
+/cloudflare.config.ts @tomvlf
+/vite.cf.config.ts @tomvlf
+/scripts/build-cf.mjs @tomvlf
+/src/lib/contexts/persistence/migrations/ @tomvlf

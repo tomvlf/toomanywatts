@@ -30,8 +30,10 @@ every step here is ready to execute once they exist. Companion documents:
   - `TMW_KEYSTORE_BASE64` — the release keystore, base64-encoded
   - `TMW_KEYSTORE_PASSWORD` — keystore password
   - `TMW_KEY_ALIAS` / `TMW_KEY_PASSWORD` — key alias and key password
-  Bump `versionCode`/`versionName` in `android/app/build.gradle` to match the tag before
-  dispatching. The Gradle build signs only when `TMW_KEYSTORE_FILE` is set; otherwise the
+  Raise `versionCode` and `versionName` in `android/app/build.gradle` before every release: the
+  workflow refuses a tag that does not match `versionName`, or that was released before. It runs in
+  the `android-release` GitHub environment; add yourself there as a required reviewer, and move the
+  four secrets to it, so nothing is signed without your approval. The Gradle build signs only when `TMW_KEYSTORE_FILE` is set; otherwise the
   release APK stays unsigned, which is what the F-Droid build server needs.
 
 ### Play Store AAB automation

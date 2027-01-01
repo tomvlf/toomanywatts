@@ -29,6 +29,7 @@ test('Cloudflare gets security and immutable-cache headers without exposing ngin
 	assert.match(headers, /^\/\*\n/m);
 	assert.match(headers, /^ {2}X-Content-Type-Options: nosniff$/m);
 	assert.match(headers, /^ {2}Referrer-Policy: no-referrer$/m);
+	assert.match(headers, /^ {2}Strict-Transport-Security: max-age=31536000$/m);
 	assert.match(
 		headers,
 		/^ {2}Permissions-Policy: bluetooth=\(self\), serial=\(self\), geolocation=\(self\)$/m
@@ -58,7 +59,17 @@ const call = (request, envOver = {}) =>
 	});
 
 /** @param {string} path @param {RequestInit} [init] */
-const appUrl = (path, init) => new Request(`https://app.example${path}`, init);
+const appUrl = (path, init) =>
+	new Request(`https://app.example${path}`, {
+		...init,
+		headers: { origin: 'https://app.example', ...init?.headers }
+	});
+/** A whole sign-in request from the app itself. */
+const SIGN_IN = JSON.stringify({
+	code: 'x',
+	code_verifier: 'y',
+	redirect_uri: 'https://app.example/cb'
+});
 
 /** Stubs the upstream fetch for one test; returns the recorded calls. */
 /** @param {Response | Error} answer */
@@ -178,7 +189,7 @@ test('exchange sanitizes upstream errors and never forwards their bodies', async
 		const response = await call(
 			appUrl('/api/intervals-oauth/exchange', {
 				method: 'POST',
-				body: JSON.stringify({ code: 'x', code_verifier: 'y', redirect_uri: 'z' })
+				body: SIGN_IN
 			})
 		);
 		assert.equal(response.status, 400);
@@ -191,7 +202,7 @@ test('exchange sanitizes upstream errors and never forwards their bodies', async
 	const limited = stubUpstream(new Response('upstream secret body', { status: 429 }));
 	try {
 		const response = await call(
-			appUrl('/api/intervals-oauth/exchange', { method: 'POST', body: '{}' })
+			appUrl('/api/intervals-oauth/exchange', { method: 'POST', body: SIGN_IN })
 		);
 		assert.equal(response.status, 429);
 		const text = await response.text();
@@ -214,11 +225,62 @@ test('exchange caps the request body and reports an unreachable upstream', async
 		assert.equal(big.status, 413);
 		assert.equal(stub.calls.length, 0);
 		const down = await call(
-			appUrl('/api/intervals-oauth/exchange', { method: 'POST', body: '{}' })
+			appUrl('/api/intervals-oauth/exchange', { method: 'POST', body: SIGN_IN })
 		);
 		assert.equal(down.status, 502);
 		assert.ok((await down.text()).includes('could not be reached'));
 	} finally {
 		stub.restore();
 	}
+});
+
+test('exchange answers only the app itself, and only a request it can read', async () => {
+	const stub = stubUpstream(new Error('must not be called'));
+	/** @param {string} body @param {Record<string, string>} [headers] */
+	const ask = async (body, headers = {}) =>
+		(await call(appUrl('/api/intervals-oauth/exchange', { method: 'POST', body, headers }))).status;
+	try {
+		for (const body of ['null', '[]', '7', 'x', '', '{}']) assert.equal(await ask(body), 400, body);
+		assert.equal(await ask(SIGN_IN.replace('app.example', 'elsewhere.example')), 400);
+		assert.equal(await ask(SIGN_IN, { origin: 'https://elsewhere.example' }), 403);
+		assert.equal(stub.calls.length, 0);
+	} finally {
+		stub.restore();
+	}
+});
+
+test('exchange stops reading a body that is too large', async () => {
+	let sent = 0;
+	const endless = new ReadableStream({
+		pull(controller) {
+			sent += 1024;
+			controller.enqueue(new Uint8Array(1024).fill(120));
+		}
+	});
+	const request = new Request('https://app.example/api/intervals-oauth/exchange', {
+		method: 'POST',
+		headers: { origin: 'https://app.example' },
+		body: endless,
+		duplex: 'half'
+	});
+	assert.equal((await call(request)).status, 413);
+	assert.ok(sent < 20_000);
+});
+
+test('a missing app file is gone, not the start page for a year', async () => {
+	/** @param {string} path @param {string} type */
+	const ask = (path, type) =>
+		handler.fetch(appUrl(path), {
+			ASSETS: {
+				fetch: async () =>
+					new Response('x', {
+						headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' }
+					})
+			}
+		});
+	const gone = await ask('/_app/immutable/chunks/old.js', 'text/html; charset=utf-8');
+	assert.equal(gone.status, 404);
+	assert.equal(gone.headers.get('cache-control'), 'no-store');
+	assert.equal((await ask('/_app/immutable/chunks/new.js', 'text/javascript')).status, 200);
+	assert.equal((await ask('/library', 'text/html')).status, 200);
 });
