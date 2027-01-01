@@ -159,6 +159,10 @@ describe('localImportState', () => {
 				memoryStorage({ [IMPORT_KEY]: JSON.stringify({ ...state, initial: 'yes' }) })
 			).read()
 		).toEqual(ok(state));
+		// Without these two a restart would forget which swims must still be fetched.
+		const swims = { ...state, rules: 3, retake: ['swim'], retaken: ['a'] };
+		store.write(swims);
+		expect(store.read()).toEqual(ok(swims));
 		const mixed = JSON.stringify({ ...state, seen: ['a', 3, ''] });
 		expect(localImportState(() => memoryStorage({ [IMPORT_KEY]: mixed })).read()).toEqual(
 			ok({ ...state, seen: ['a'] })
@@ -350,9 +354,7 @@ describe('localSyncBudget', () => {
 			{ day: '2026-12-29', remaining: 1.5 }
 		]) {
 			expect(
-				localSyncBudget(() =>
-					memoryStorage({ [SYNC_BUDGET_KEY]: JSON.stringify(damaged) })
-				).read()
+				localSyncBudget(() => memoryStorage({ [SYNC_BUDGET_KEY]: JSON.stringify(damaged) })).read()
 			).toEqual(ok(null));
 		}
 	});
@@ -375,7 +377,13 @@ describe('localSyncStatus deferral', () => {
 		// A status saved before deferrals existed reads without the field.
 		storage.items.set(
 			SYNC_KEY,
-			JSON.stringify({ athleteId: 'i1', lastRunAt: 1, lastOkAt: 1, lastError: null, refused: false })
+			JSON.stringify({
+				athleteId: 'i1',
+				lastRunAt: 1,
+				lastOkAt: 1,
+				lastError: null,
+				refused: false
+			})
 		);
 		expect(store.read()).toEqual(
 			ok({ athleteId: 'i1', lastRunAt: 1, lastOkAt: 1, lastError: null, refused: false })

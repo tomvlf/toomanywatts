@@ -244,9 +244,23 @@ export type ImportState = Readonly<{
 /**
  * Raise this when a change in the rules makes earlier imports incomplete: the whole history is
  * then listed once more, and only what is missing is fetched. Version 2 (2027-01-01) brings in
- * rides of the last day of each run and rides recorded with this app on another device.
+ * rides of the last day of each run and rides recorded with this app on another device. Version 3
+ * brings in swims, which earlier rules marked as handled without fetching them.
  */
 export const IMPORT_RULES = 3;
+
+/**
+ * What the next run must fetch although it was handled before: the swims that older rules skipped.
+ * Under today's rules, whatever an unfinished run still had to do.
+ */
+export function retakeOf(previous: ImportState | null): Pick<ImportState, 'retake' | 'retaken'> {
+	if (!previous) return {};
+	if (previous.rules !== IMPORT_RULES) return { retake: ['swim'] };
+	return {
+		...(previous.retake?.length && { retake: previous.retake }),
+		...(previous.retaken?.length && { retaken: previous.retaken })
+	};
+}
 
 /**
  * Where a new run starts, and the day its progress stands at meanwhile. A fresh or earlier start

@@ -270,6 +270,9 @@ describe('CompleteOAuthConnect', () => {
 			});
 			expect((await complete({ code: 'code-1', state: 'state-1' })).ok).toBe(true);
 			expect(state.read()).toMatchObject(ok({ athleteId: 'i1', next: '2024-03-05', seen }));
+			// Older rules skipped swims: the same athlete still gets them, another one starts empty.
+			const stored = state.read();
+			expect(stored.ok && stored.value?.retake).toEqual(seen.length ? ['swim'] : undefined);
 		}
 	});
 

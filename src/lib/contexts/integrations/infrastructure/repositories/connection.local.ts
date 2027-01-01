@@ -201,7 +201,9 @@ function parseImportState(raw: unknown): ImportState | null {
 		seen: row.seen.filter(text),
 		...(text(row.stuck) && { stuck: row.stuck }),
 		...(typeof row.initial === 'boolean' && { initial: row.initial }),
-		...(typeof row.rules === 'number' && { rules: row.rules })
+		...(typeof row.rules === 'number' && { rules: row.rules }),
+		...(Array.isArray(row.retake) && { retake: row.retake.filter(text) }),
+		...(Array.isArray(row.retaken) && { retaken: row.retaken.filter(text) })
 	};
 }
 

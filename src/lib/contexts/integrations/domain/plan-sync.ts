@@ -345,7 +345,8 @@ export function encodeManifestPayload(
 			workoutName: session.workoutName,
 			sport: session.sport,
 			minutes: session.minutes,
-			distanceM: session.distanceM ?? null,
+			// Only when known: another payload would push every ride and run once more.
+			...(session.distanceM != null && { distanceM: session.distanceM }),
 			intensity: session.intensity,
 			phase: session.phase,
 			estimatedTss: session.estimatedTss
@@ -605,6 +606,7 @@ export function planToEvents(
 			deferred.push(planExternalId(plan.id, session.id));
 			continue;
 		}
+		const distanceM = distances.get(session.workoutId);
 		const marked: PlanSyncSession = {
 			id: session.id,
 			date: session.date,
@@ -612,7 +614,7 @@ export function planToEvents(
 			workoutName: name,
 			sport: session.sport,
 			minutes: session.minutes,
-			distanceM: distances.get(session.workoutId) ?? null,
+			...(distanceM != null && { distanceM }),
 			intensity: session.intensity,
 			phase: session.phase,
 			estimatedTss: session.estimatedTss
@@ -624,7 +626,7 @@ export function planToEvents(
 			name,
 			type: session.sport === 'ride' ? 'Ride' : session.sport === 'run' ? 'Run' : 'Swim',
 			movingSeconds: session.minutes * 60,
-			distanceM: distances.get(session.workoutId) ?? null,
+			distanceM: distanceM ?? null,
 			load: session.estimatedTss,
 			description: descriptionLine(plan, session)
 		});

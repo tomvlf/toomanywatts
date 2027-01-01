@@ -19,6 +19,7 @@ import {
 	remoteKind,
 	remoteSport,
 	resumeFrom,
+	retakeOf,
 	storedActivities,
 	TRUNCATION_ROWS,
 	windowFrom,
@@ -131,25 +132,19 @@ export const ImportHistory = (deps: {
 		running = true;
 		const previous = read.value?.athleteId === connection.athleteId ? read.value : null;
 		const { start, next } = resumeFrom(previous, input.from, today);
-		const retake = previous
-			? previous.rules === IMPORT_RULES
-				? (previous.retake ?? [])
-				: (['swim'] as const)
-			: [];
 		let state: ImportState = {
 			athleteId: connection.athleteId,
 			from: previous && previous.from < input.from ? previous.from : input.from,
 			next,
 			seen: previous?.seen ?? [],
 			rules: IMPORT_RULES,
-			...(retake.length ? { retake } : {}),
-			...(previous?.retaken?.length ? { retaken: previous.retaken } : {}),
+			...retakeOf(previous),
 			// Catching up until a run has reached today; a finished import stays finished,
 			// and a legacy state without the field counts as catching up (owner decision D7).
 			initial: previous?.initial !== false
 		};
 		const seen = new Set(state.seen);
-		const retaken = new Set<string>(previous?.retaken ?? []);
+		const retaken = new Set<string>(state.retaken ?? []);
 		/** Whether changed import rules require this already-seen activity to be fetched again. */
 		const mustRetake = (row: RemoteActivity) => {
 			const sport = remoteSport(row.type);
