@@ -3,7 +3,7 @@
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { SheetFocus } from './sheet-focus.svelte';
-	import { show, type SheetChannel } from './sheet-format';
+	import { show, type PaceOver, type SheetChannel } from './sheet-format';
 	import type { SheetRow, SheetRows } from './sheet-rows';
 	import { messages } from '../messages';
 
@@ -22,8 +22,8 @@
 		channel: SheetChannel;
 		/** The name of that measurement. */
 		channelLabel: string;
-		/** Whether speed is shown as pace. */
-		pace: boolean;
+		/** The metres a pace is written over; false when the speed is shown. */
+		pace: PaceOver;
 		/** What the reader looks at: a moment or a part. */
 		focus: SheetFocus;
 		/** The page of a climb row; the chosen climb offers it. */
@@ -63,7 +63,11 @@
 {/snippet}
 
 <h2>{list.title}</h2>
-<div class={['rows', { versus: list.versus }]} role="group" aria-label={list.title}>
+<div
+	class={['rows', { versus: list.versus, long: pace !== false && pace < 1000 }]}
+	role="group"
+	aria-label={list.title}
+>
 	<div class="row head" aria-hidden="true">
 		<span></span>
 		<span></span>
@@ -110,6 +114,10 @@
 	}
 	.versus .row {
 		grid-template-columns: minmax(0, 1fr) 3rem 3.4rem 4.2rem 4rem;
+	}
+	/* "1:43 /100 m" is longer than any other value. */
+	.long .row {
+		grid-template-columns: minmax(0, 1fr) 2.5rem 3.4rem 5.6rem;
 	}
 	.head {
 		min-height: 32px;

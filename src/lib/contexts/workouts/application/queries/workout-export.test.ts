@@ -136,3 +136,26 @@ it('fails the call when the storage itself throws', async () => {
 		error: expect.stringContaining('Cannot read workout export')
 	});
 });
+
+it('exports a swim in metres with the rest as authored', async () => {
+	const swim: Workout = {
+		id: 'swim',
+		name: 'Swim',
+		sport: 'swim',
+		steps: [
+			{ metres: 400, percent: 90, restSeconds: 45 },
+			{ metres: 100, percent: 70 }
+		]
+	};
+	expect(await readWorkoutExport(memoryWorkouts([swim]))(['swim'])).toMatchObject({
+		ok: true,
+		value: [
+			{
+				steps: [
+					{ metres: 400, kind: 'percent', percent: 90, restSeconds: 45 },
+					{ metres: 100, kind: 'percent', percent: 70 }
+				]
+			}
+		]
+	});
+});

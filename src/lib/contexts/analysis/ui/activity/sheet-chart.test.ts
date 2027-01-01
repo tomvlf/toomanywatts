@@ -49,6 +49,15 @@ describe('scale', () => {
 		expect(y(300)).toBeGreaterThan(pad.t);
 	});
 
+	it('gives the lowest value of a raised lane a bar of its own', () => {
+		const lane = { channel: 'speed', kind: 'zones' } as const;
+		const swum = { ...series, speed: [3, null, 4] };
+		const flat = scale(swum, lane, 124, pad);
+		const raised = scale(swum, { ...lane, raised: true }, 124, pad);
+		expect(flat.y(3)).toBe(flat.foot);
+		expect(raised.y(3)).toBeLessThan(raised.foot);
+	});
+
 	it('keeps a flat line inside the drawing', () => {
 		const { y, foot } = scale(series, { channel: 'hr', kind: 'line' }, 124, pad);
 		expect(y(150)).toBeGreaterThan(pad.t);

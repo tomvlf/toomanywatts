@@ -245,6 +245,7 @@ export const nl: Messages = {
 	step_easy: 'Makkelijk',
 	step_n: (n) => `Stap ${n}`,
 	interval_n: (n) => `Interval ${n}`,
+	rest_of: (time: string) => `${time} rust`,
 	target_x: (target) => `Doel ${target}`,
 	skipped: 'Overgeslagen',
 	unfinished: 'Niet afgemaakt',

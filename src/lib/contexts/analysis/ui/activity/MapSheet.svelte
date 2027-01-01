@@ -17,7 +17,7 @@
 	import SheetZones from './SheetZones.svelte';
 	import type { Lane, Pad } from './sheet-chart';
 	import { SheetFocus, type Pickable } from './sheet-focus.svelte';
-	import { channelName, show, text, type SheetChannel } from './sheet-format';
+	import { channelName, show, text, type PaceOver, type SheetChannel } from './sheet-format';
 	import { colorKey, type MapName, type RouteColor } from './sheet-map';
 	import type { EffortRow, NamedNumber, NumberGroup, ZoneBar } from './sheet-numbers';
 	import { averageOf, type SheetRows } from './sheet-rows';
@@ -74,8 +74,8 @@
 		headline: readonly NamedNumber[];
 		/** "ride", "run": what "Whole ..." means. */
 		activity: string;
-		/** Speed reads as pace in this sport. */
-		pace: boolean;
+		/** The metres this sport writes its pace over; false when it shows its speed. */
+		pace: PaceOver;
 		/** Null while the samples load and for an activity without any. */
 		series: SheetSeries | null;
 		/** The route as a flat drawing; null without a route. */
@@ -380,7 +380,12 @@
 		{:else if series}
 			<SheetChart
 				{series}
-				lane={{ channel: skyline, kind: 'zones', target: skyline === 'power' }}
+				lane={{
+					channel: skyline,
+					kind: 'zones',
+					target: skyline === 'power',
+					raised: pace !== false && pace < 1000
+				}}
 				{picks}
 				{focus}
 				{zoneOf}

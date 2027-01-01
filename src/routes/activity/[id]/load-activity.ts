@@ -34,6 +34,7 @@ import {
 	climbRows,
 	distanceRows,
 	intervalRows,
+	repeatRows,
 	timeRows,
 	timeSpans,
 	type SheetRows
@@ -43,8 +44,10 @@ import {
 	mainChannel,
 	type SheetSeries
 } from '$lib/contexts/analysis/ui/activity/sheet-series';
+import { swimRepeats } from '$lib/shared-kernel/swim';
 import type { Result } from '$lib/shared-kernel/types';
 import { messages } from '$lib/contexts/analysis/ui/messages';
+import type { Track } from '$lib/contexts/outdoor/application/dto';
 import { readTrack, routeOf } from '../route-picture';
 
 /** Rows of a list without its own parts: enough to compare, few enough to scan. */
@@ -104,6 +107,15 @@ function collector() {
 	};
 }
 
+/** Water is flat: the heights a watch writes down between the waves are noise. */
+const withoutHeights = (track: Track): Track => ({
+	...track,
+	segments: track.segments.map((segment) => ({
+		...segment,
+		points: segment.points.map((point) => ({ ...point, elevation: null }))
+	}))
+});
+
 /**
  * Read one activity's samples, track, workout and climbs once and turn them into what the page
  * shows. Each part fails on its own: an unreadable track costs the map, not the numbers. The
@@ -122,7 +134,8 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 			: Promise.resolve({ ok: true as const, value: [] })
 	]);
 	const workout = take(foundWorkout, m.unread_workout);
-	const track = take(foundTrack, m.unread_track);
+	const found = take(foundTrack, m.unread_track);
+	const track = found && sport?.id === 'swim' ? withoutHeights(found) : found;
 	const measuredRoad = !!track?.segments.some(({ points }) =>
 		points.some(({ elevation }) => elevation != null)
 	);
@@ -194,6 +207,11 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 	let lapStats: readonly (LapStats | null)[] | null = null;
 	let earlier: EarlierWorkoutRides | null = null;
 	let rows: SheetRows;
+	// A swim without a rest has nothing to list; it gets equal pieces, like any other activity.
+	const repeats =
+		recording.recordedAt == null
+			? []
+			: swimRepeats(recording.swim?.lengths ?? [], recording.recordedAt);
 	if (workout) {
 		if (workout.problem) problems.push(workout.problem);
 		if (record!.steps)
@@ -205,6 +223,8 @@ export async function loadActivity(detail: ActivityDetailDto): Promise<ActivityP
 			{ laps: record!.laps, steps: workout.steps, stats: lapStats, ftp: record!.ftp, previous },
 			timeline.laps
 		);
+	} else if (repeats.length > 1) {
+		rows = repeatRows(repeats, main === 'speed' ? [] : await average(repeats), main);
 	} else if (climbs.length && sport?.unit !== 'pace') {
 		rows = climbRows(climbs, await average(climbs.map(({ span }) => span)), main);
 	} else if (series.route) {

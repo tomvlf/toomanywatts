@@ -412,3 +412,16 @@ describe('swim import', () => {
 		).toMatchObject({ ok: false, kind: 'failed' });
 	});
 });
+
+it('refuses a swim whose lengths never say when it began', () => {
+	expect(
+		importedFromFit('timeless.fit', 'swim', {
+			startedAt: null,
+			samples: [],
+			poolLength: 25,
+			lengths: [
+				{ startedAt: null, endedAt: null, seconds: 30, metres: 25, strokes: null, rest: false }
+			]
+		})
+	).toMatchObject({ ok: false, reason: 'The swim has no start time.' });
+});

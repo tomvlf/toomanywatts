@@ -20,6 +20,7 @@
 		numberGroups,
 		sheetTotals
 	} from '$lib/contexts/analysis/ui/activity/sheet-numbers';
+	import { paceOver } from '$lib/contexts/analysis/ui/activity/sheet-format';
 	import { weekLineName } from '$lib/contexts/coaching/ui/calendar/format';
 	import { formatDateTime, hours } from '$lib/shared-kernel/format';
 	import { formatClock } from '$lib/shared-kernel/units';
@@ -43,8 +44,8 @@
 
 	/** The activity as it is stored. */
 	const record = $derived(detail.recording);
-	/** Whether this sport is measured by pace. */
-	const pace = $derived(detail.sport?.unit === 'pace');
+	/** The metres this sport writes its pace over; false when it shows its speed. */
+	const pace = $derived(paceOver(detail.sport));
 	/** The name of the sport. */
 	const sportLabel = $derived(
 		detail.sport

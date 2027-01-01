@@ -146,3 +146,21 @@ it('reports failures and lost append races without claiming success', async () =
 	expect((await racing(run)).ok).toBe(false);
 	expect(events).toEqual([]);
 });
+
+it('describes a swim in metres with its rest', async () => {
+	const save = SaveWorkout(memoryWorkouts([]), new EventBus());
+	expect(
+		await save({
+			id: 'swim',
+			name: 'Swim',
+			sport: 'swim',
+			steps: [
+				{ metres: 400, percent: 90, restSeconds: 45 },
+				{ metres: 100, percent: 70 }
+			]
+		})
+	).toMatchObject({
+		ok: true,
+		value: { minutes: null, targets: ['400 m at 90% CSS + 45s rest', '100 m at 70% CSS'] }
+	});
+});

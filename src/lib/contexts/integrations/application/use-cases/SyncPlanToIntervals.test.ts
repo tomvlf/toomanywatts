@@ -604,3 +604,37 @@ it('leaves the plan of another device on the calendar after a reset here', async
 	expect(calls.remove).toEqual([{ athleteId: 'i1', eventIds: ['r3'] }]);
 	expect(syncStore.read()).toEqual(ok(null));
 });
+
+it('sends how far a planned swim goes, and no distance for one in minutes', async () => {
+	const swim = (id: string, steps: WorkoutExportDto['steps']): WorkoutExportDto => ({
+		id,
+		name: id,
+		sport: 'swim',
+		steps
+	});
+	const session = { ...plan.sessions[1], sport: 'swim' };
+	const { sync, calls } = setup({
+		plan: {
+			...plan,
+			sessions: [
+				{ ...session, id: 's-metres', workoutId: 'metres' },
+				{ ...session, id: 's-minutes', workoutId: 'minutes', date: '2026-12-18' }
+			]
+		},
+		workouts: [
+			swim('metres', [
+				{ metres: 400, percent: 90, kind: 'percent', restSeconds: 45 },
+				{ metres: 200, percent: 70, kind: 'percent' }
+			]),
+			swim('minutes', [{ minutes: 30, percent: 75, kind: 'percent' }])
+		]
+	});
+	expect((await sync({ today })).ok).toBe(true);
+	const manifest = calls.upsert[0].events.at(-1)!;
+	const parsed = parseManifestPayload(manifest.description ?? null);
+	if (!parsed.ok || !parsed.value) throw Error('no manifest');
+	expect(parsed.value.sessions.map(({ id, distanceM }) => [id, distanceM ?? null])).toEqual([
+		['s-metres', 600],
+		['s-minutes', null]
+	]);
+});

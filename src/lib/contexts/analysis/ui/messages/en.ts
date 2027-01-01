@@ -260,6 +260,7 @@ export const en = {
 	step_easy: 'Easy',
 	step_n: (n: number) => `Step ${n}`,
 	interval_n: (n: number) => `Interval ${n}`,
+	rest_of: (time: string) => `${time} rest`,
 	target_x: (target: string) => `Target ${target}`,
 	skipped: 'Skipped',
 	unfinished: 'Unfinished',

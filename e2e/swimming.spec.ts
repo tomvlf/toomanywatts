@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import type { Recording } from '../src/lib/contexts/analysis/domain/model';
 import type { ThresholdEntry } from '../src/lib/contexts/analysis/domain/thresholds';
 import { seedAthlete, TODAY } from './fixtures/athlete-year';
+import { openSettings } from './settings-panel';
 
 const DAY = 86_400_000;
 const today = Date.parse(`${TODAY}T00:00:00Z`);
@@ -60,27 +62,21 @@ function swimYear(): { recordings: Recording[]; thresholds: ThresholdEntry[] } {
 	return { recordings, thresholds };
 }
 
-async function openSwimYear(page: Page) {
-	await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00Z`));
+/** Makes the athlete a swimmer: a threshold pace or one swim is enough to show swimming. */
+async function seedSwimmer(page: Page, evidence: 'threshold' | 'swim' = 'threshold') {
+	const { recordings, thresholds } = swimYear();
 	await page.goto('/time-machine');
+	// These words come after the first reading, so the app has made its database.
 	await expect(page.getByText('Ride for a month, then meet yourself here')).toBeVisible();
-	await seedAthlete(page, swimYear());
-	await page.reload();
-	await page.getByRole('radio', { name: 'Swim', exact: true }).check({ force: true });
-	await expect(page.getByRole('tab', { name: 'Numbers' })).toBeVisible();
+	await seedAthlete(
+		page,
+		evidence === 'swim' ? { recordings: [recordings[69]] } : { thresholds: [thresholds[1]] }
+	);
 }
 
-test('types a swim, keeps RPE and leaves load unknown without CSS', async ({ page }) => {
-	await page.goto('/activities/swim');
-	await expect(page.getByRole('heading', { name: 'Typed swim' })).toBeVisible();
-	await expect(page.getByLabel('Date')).not.toHaveValue('');
-	await page.getByLabel('Distance (metres)').fill('1200');
-	await page.getByLabel('Duration (minutes)').fill('36');
-	await page.getByLabel('Perceived effort (RPE, optional)').selectOption('7');
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page).toHaveURL(/\/activity\/[^/]+$/);
-	await expect(page.locator('#main-content')).toContainText('Typed in');
-	const saved = await page.evaluate(async () => {
+/** The typed swim that was saved on this device. */
+const typedSwim = (page: Page) =>
+	page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const open = indexedDB.open('tmw');
 			open.onsuccess = () => resolve(open.result);
@@ -97,47 +93,134 @@ test('types a swim, keeps RPE and leaves load unknown without CSS', async ({ pag
 		db.close();
 		return rows.find((row) => row.typed);
 	});
-	expect(saved).toMatchObject({
-		sport: 'swim',
-		typed: true,
-		sessionRpe: 7,
-		tss: null,
-		loadMethod: 'none',
-		swim: { distanceM: 1200, durationSeconds: 2160 }
-	});
+
+async function openSwimYear(page: Page) {
+	await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00Z`));
+	await page.goto('/time-machine');
+	await expect(page.getByText('Ride for a month, then meet yourself here')).toBeVisible();
+	await seedAthlete(page, swimYear());
+	await page.reload();
+	await page.getByRole('radio', { name: 'Swim', exact: true }).check({ force: true });
+	await expect(page.getByRole('tab', { name: 'Numbers' })).toBeVisible();
+}
+
+test('somebody who never swims sees no swimming, a swimmer does', async ({ page }) => {
+	await page.goto('/library');
+	const sports = page.getByRole('group', { name: 'Sport' }).getByRole('button');
+	await expect(sports).toHaveCount(2);
+	await page.goto('/activities');
+	await expect(page.getByText('Your first activity goes here')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Type a swim in' })).toHaveCount(0);
+
+	await seedSwimmer(page);
+	await page.goto('/library');
+	await expect(sports).toHaveCount(3);
+	await page.goto('/activities');
+	await expect(page.getByRole('button', { name: 'Type a swim in' })).toBeVisible();
+	await page.goto('/player');
+	// A phone cannot record in the water, so Train never offers a swim.
+	await expect(page.getByRole('radio', { name: 'Run', exact: true })).toBeAttached();
+	await expect(page.getByRole('radio', { name: 'Swim', exact: true })).toHaveCount(0);
 });
 
-test('swims from the Library, keeps pool progress offline and opens typed entry', async ({
+test('types a swim, keeps how hard it was and leaves an unknown load empty', async ({ page }) => {
+	// A swimmer without a threshold pace, so no load can be worked out.
+	await seedSwimmer(page, 'swim');
+	await page.goto('/activities');
+	await page.getByRole('button', { name: 'Type a swim in' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Your swim' });
+	await expect(sheet.getByLabel('When')).not.toHaveValue('');
+	// Nothing is filled in for the swimmer, and nothing is saved without it.
+	await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0);
+	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(sheet.getByRole('alert')).toContainText('Enter the distance');
+	await sheet.getByLabel('Distance (m)').fill('1200');
+	await sheet.getByLabel('Time (h:mm)').fill('0:36');
+	await sheet.getByText('7', { exact: true }).click();
+	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect
+		.poll(() => typedSwim(page))
+		.toMatchObject({
+			sport: 'swim',
+			typed: true,
+			sessionRpe: 7,
+			tss: null,
+			loadMethod: 'none',
+			swim: { distanceM: 1200, durationSeconds: 2160 }
+		});
+	// Saving opens the swim itself.
+	await expect(page).toHaveURL(/\/activity\/[^/]+$/);
+	const main = page.locator('#main-content');
+	await expect(main).toContainText('Typed in');
+	await expect(main).toContainText('1,200 m');
+	await expect(main).toContainText('3:00 /100\u00a0m');
+});
+
+test('lists the intervals of a pool swim with their pace and rest', async ({ page }) => {
+	await openSettings(page, 'import');
+	await page.getByLabel('Strava ZIP, FIT or GPX').setInputFiles({
+		name: 'pool.fit',
+		mimeType: 'application/octet-stream',
+		buffer: await readFile('src/lib/formats/__fixtures__/pool-swim.fit')
+	});
+	await expect(page.getByText('1 imported').first()).toBeVisible();
+	await page.goto('/activities');
+	await page.getByRole('region', { name: 'Activities' }).getByRole('link').first().click();
+	const list = page.getByRole('group', { name: 'Intervals' });
+	// Two lengths of 100 m in 50 s each, half a minute of rest, then 100 m in 1:40.
+	await expect(list.getByRole('button')).toHaveText([
+		/200 m\s*0:30 rest\s*1:40\s*0:50\s*\/100\u00a0m/,
+		/100 m\s*1:40\s*1:40\s*\/100\u00a0m/
+	]);
+	await list.getByRole('button').first().click();
+	await expect(page.getByRole('group', { name: 'Readings' })).toContainText('200 m');
+	await expect(page.locator('#main-content')).not.toContainText('/km');
+});
+
+test('swims from the Library, keeps your place in the pool offline and types it in', async ({
 	page
 }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.setViewportSize({ width: 390, height: 844 });
+	await seedSwimmer(page);
 	await page.goto('/library');
 	await page.getByRole('button', { name: 'Swim', exact: true }).click();
 	await page.getByRole('button', { name: 'Easy', exact: true }).click();
 	const pool = page.getByRole('button', { name: 'At the pool', exact: true });
 	await expect(pool).toBeVisible();
-	await expect(page.locator('.ask svg').first()).toBeVisible();
 	await pool.click();
 	await expect(page).toHaveURL(/\/pool\/[^/]+$/);
-	const progress = page.locator('#main-content header p');
-	await expect(progress).toHaveText(/^0 of \d+ steps done$/);
-	const total = Number(/of (\d+)/.exec(await progress.innerText())![1]);
-	for (let done = 1; done <= total; done++) {
-		await page.locator('.current button.step').click();
-		await expect(progress).toHaveText(`${done} of ${total} steps done`);
+	const lanes = page.getByRole('listitem').getByRole('button');
+	const next = page.getByRole('button', { name: 'Next', exact: true });
+	await expect(lanes.first()).toHaveAttribute('aria-current', 'step');
+	const total = await lanes.count();
+	for (let at = 1; at < total; at++) {
+		await next.click();
+		await expect(lanes.nth(at)).toHaveAttribute('aria-current', 'step');
 	}
-	await expect(page.getByRole('heading', { name: 'Done', exact: true })).toBeVisible();
+	await next.click();
+	await expect(next).toHaveCount(0);
 
-	// The workout and its progress come from the device, not from another catalog request.
+	// The workout and your place come from the device, not from another catalog request.
 	await page.route('**/workouts/*.json.gz', (route) => route.abort());
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Done', exact: true })).toBeVisible();
-	await expect(progress).toHaveText(`${total} of ${total} steps done`);
-	await page.getByRole('button', { name: 'Log this swim' }).click();
-	await expect(page).toHaveURL(/\/activities\/swim$/);
-	await expect(page.getByRole('heading', { name: 'Typed swim' })).toBeVisible();
+	await expect(lanes).toHaveCount(total);
+	await expect(next).toHaveCount(0);
+	await expect(lanes.last()).toHaveAccessibleName(/, done$/i);
+	// A tap goes back to a lane.
+	await lanes.first().click();
+	await expect(lanes.first()).toHaveAttribute('aria-current', 'step');
+
+	await page.getByRole('button', { name: 'Type it in', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Your swim' });
+	await expect(sheet.getByLabel('Time (h:mm)')).not.toHaveValue('');
+	await expect(sheet.getByLabel('When')).toHaveCount(0);
+	await sheet.getByLabel('Distance (m)').fill('1,000');
+	await sheet.getByText('4', { exact: true }).click();
+	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page).toHaveURL(/\/activity\/[^/]+$/);
+	await expect(page.locator('#main-content')).toContainText('Typed in');
 	expect(errors).toEqual([]);
 });
 
@@ -175,7 +258,10 @@ for (const [name, width, height] of [
 		await page.screenshot({ path: testInfo.outputPath(`swim-home-${name}.png`) });
 		await homePool.click();
 		await expect(page).toHaveURL(/\/pool\/[^/]+$/);
-		await expect(page.locator('#main-content')).toContainText('Step 1 of');
+		await expect(page.getByRole('listitem').getByRole('button').first()).toHaveAttribute(
+			'aria-current',
+			'step'
+		);
 		expect(errors).toEqual([]);
 	});
 

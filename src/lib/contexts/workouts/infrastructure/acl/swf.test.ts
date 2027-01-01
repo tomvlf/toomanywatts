@@ -111,3 +111,15 @@ it('refuses a step without a target instead of guessing one', () => {
 		error: 'This workout has a step without a target, such as free ride.'
 	});
 });
+
+it('refuses a swim that starts with a rest', () => {
+	const rest = {
+		type: 'step',
+		effort: 'rest',
+		volume: { type: 'constant', quantity: 'duration', value: 20 }
+	} as const;
+	expect(swfToWorkout({ title: 'Rest', sport: 'swimming', content: [rest] })).toEqual({
+		ok: false,
+		error: 'Swim rest must follow a distance step and have a duration.'
+	});
+});

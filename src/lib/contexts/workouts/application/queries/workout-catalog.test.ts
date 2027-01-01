@@ -253,3 +253,17 @@ it('rejects malformed specificity metadata instead of projecting it', async () =
 		error: 'Workout easy-ride has an invalid scalableMinutes variant.'
 	});
 });
+
+it('refuses a stored swim with an impossible distance or duration', async () => {
+	const read = (steps: Workout['steps'], sport = 'swim') =>
+		readWorkoutCatalog(memoryReader([{ id: 'w', name: 'W', sport, steps }]))();
+	expect(await read([{ metres: 0, percent: 90 }])).toEqual({
+		ok: false,
+		error: 'Workout w step 1 has an invalid distance.'
+	});
+	expect(await read([{ metres: 100, percent: 90 }], 'ride')).toMatchObject({ ok: false });
+	expect(await read([{ minutes: 0, percent: 90 }])).toEqual({
+		ok: false,
+		error: 'Workout w step 1 has an invalid duration in minutes.'
+	});
+});

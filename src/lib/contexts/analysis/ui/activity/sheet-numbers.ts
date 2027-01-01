@@ -16,7 +16,18 @@ import type {
 } from '../../application/queries/activity-streams';
 import { firstWatt } from '../../application/queries/zones';
 import type { TrainingZone } from '../../application/dto';
-import { hundredths, show, signed, tenths, text, whole } from './sheet-format';
+import {
+	distanceText,
+	hundredths,
+	paceOf,
+	paceOver,
+	paceUnit,
+	show,
+	signed,
+	tenths,
+	text,
+	whole
+} from './sheet-format';
 import { messages } from '../messages';
 import type { Messages } from '../messages';
 
@@ -58,11 +69,22 @@ export function headline(
 	measured: MeasuredSummary | null
 ): NamedNumber[] {
 	const m = messages();
-	const pace = detail.sport?.unit === 'pace';
+	const pace = paceOver(detail.sport);
 	const summary = detail.recording.summary;
 	const power = measured?.avgPower ?? summary?.avgPower ?? null;
 	const hr = measured?.avgHr ?? summary?.avgHr ?? null;
 	const time: NamedNumber = [m.stat_time, formatClock(totals.seconds)];
+
+	// A swim: distance, time and pace, in a pool too, then heart rate or the load. Water is flat.
+	if (detail.sport?.id === 'swim')
+		return [
+			[m.stat_distance, distanceText(metresOf(totals), pace)],
+			time,
+			[m.stat_pace, text(show('speed', totals.speed, pace))],
+			hr === null
+				? [m.stat_load, whole(loadOf(detail.recording))]
+				: [m.stat_heart_rate, text(show('hr', hr, false))]
+		];
 
 	// Outdoor: distance, time, speed, climbing, then power or heart rate.
 	if (totals.distanceKm !== null && detail.recording.trackId) {
@@ -93,6 +115,9 @@ export function headline(
 	return stats;
 }
 
+/** The distance in metres; null when unknown. */
+const metresOf = ({ distanceKm }: SheetTotals) => (distanceKm === null ? null : distanceKm * 1000);
+
 /** The training load; null when unknown. */
 const loadOf = (recording: ActivityDetailDto['recording']) =>
 	recording.tss ?? recording.performance?.tss ?? null;
@@ -115,7 +140,9 @@ export function numberGroups(
 ): NumberGroup[] {
 	const m = messages();
 	const { recording, notes } = detail;
-	const pace = detail.sport?.unit === 'pace';
+	const pace = paceOver(detail.sport);
+	/** Water is flat, and a swim has strokes instead of a cadence in turns. */
+	const swim = detail.sport?.id === 'swim';
 	const summary = recording.summary;
 	/** Writes a speed, or a pace for a run. */
 	const speed = (value: number | null | undefined) => text(show('speed', value, pace));
@@ -125,8 +152,12 @@ export function numberGroups(
 			name: m.time_and_distance,
 			rows: [
 				[m.stat_time, formatClock(totals.seconds)],
-				[m.stat_distance, totals.distanceKm === null ? '--' : `${tenths(totals.distanceKm)} km`],
-				[m.stat_climbing, text(show('elevation', totals.climbedM, false))],
+				[m.stat_distance, distanceText(metresOf(totals), pace)],
+				...(swim
+					? []
+					: ([
+							[m.stat_climbing, text(show('elevation', totals.climbedM, false))]
+						] as NamedNumber[])),
 				[pace ? m.stat_average_pace : m.stat_average_speed, speed(totals.speed)],
 				[pace ? m.stat_fastest_pace : m.stat_top_speed, speed(measured?.maxSpeed)]
 			]
@@ -144,18 +175,25 @@ export function numberGroups(
 			]
 		});
 	groups.push({
-		name: m.heart_and_cadence,
+		name: swim ? m.stat_heart_rate : m.heart_and_cadence,
 		rows: [
 			[m.stat_average_hr, text(show('hr', measured?.avgHr ?? summary?.avgHr, false))],
 			[m.stat_highest_hr, text(show('hr', measured?.maxHr, false))],
 			[m.heart_rate_drift, percent(tenths(recording.performance?.decoupling))],
-			[m.stat_average_cadence, text(show('cadence', measured?.avgCadence, false))]
+			...(swim
+				? []
+				: ([
+						[m.stat_average_cadence, text(show('cadence', measured?.avgCadence, false))]
+					] as NamedNumber[]))
 		]
 	});
 	const used: NamedNumber[] = [];
 	if (notes?.ftp.value != null) used.push([m.ftp_used, `${whole(notes.ftp.value)} W`]);
 	if (notes?.paceSeconds.value != null)
-		used.push([m.threshold_pace_used, `${formatClock(notes.paceSeconds.value)} /km`]);
+		used.push([
+			m.threshold_pace_used,
+			`${paceOf(3600 / notes.paceSeconds.value, pace || 1000)} ${paceUnit(pace || 1000)}`
+		]);
 	if (notes?.hr.value != null) used.push([m.threshold_hr_used, `${whole(notes.hr.value)} bpm`]);
 	const eddington = recording.performance?.eddington;
 	groups.push({

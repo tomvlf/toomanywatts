@@ -70,3 +70,52 @@ describe('distance workout metrics', () => {
 		}
 	});
 });
+
+describe('workouts with missing or mixed parts', () => {
+	it('knows no time for an impossible distance or duration', () => {
+		expect(distanceStepSeconds({ metres: 0, percent: 90 }, 1000)).toBeNull();
+		expect(distanceStepSeconds({ metres: 100, percent: 0 }, 1000)).toBeNull();
+		expect(workoutMetrics(swim([{ minutes: 0, percent: 75 }]))).toEqual({
+			minutes: null,
+			tss: null
+		});
+	});
+
+	it('scores a swim step in a pace range with CSS, and no step by heart rate', () => {
+		const pace = { minutes: 60, target: { kind: 'pace', min: 900, max: 1100 } } as const;
+		expect(workoutMetrics(swim([pace]), 1000)).toEqual({ minutes: 60, tss: 100 });
+		expect(workoutMetrics(swim([pace]))).toEqual({ minutes: 60, tss: null });
+		const heart = { minutes: 30, target: { kind: 'hr', min: 120, max: 140 } } as const;
+		expect(workoutMetrics(swim([heart]), 1000)).toEqual({ minutes: 30, tss: null });
+	});
+
+	it('knows the time of a ride but leaves its load to the catalog', () => {
+		const ride = { sport: 'ride', steps: [{ minutes: 30, percent: 75 }] };
+		expect(workoutMetrics(ride)).toEqual({ minutes: 30, tss: null });
+	});
+
+	it('names one distance, and nothing when the distances differ', () => {
+		expect(distanceWorkoutName([{ metres: 400, percent: 90 }])).toBe('400 m');
+		expect(distanceWorkoutName([{ minutes: 20, percent: 70 }])).toBeNull();
+		expect(
+			distanceWorkoutName([
+				{ metres: 400, percent: 90 },
+				{ metres: 200, percent: 90 }
+			])
+		).toBeNull();
+	});
+});
+
+it('refuses a swim step with an impossible distance, effort or rest', () => {
+	const sport = getSport('swim');
+	if (!sport.ok) throw Error(sport.error);
+	const check = (step: Workout['steps'][number]) => {
+		const result = validateStep(step, sport.value);
+		return result.ok ? 'fine' : result.error;
+	};
+	expect(check({ metres: 100, percent: 90 })).toBe('fine');
+	expect(check({ metres: 100, percent: 90, restSeconds: 20 })).toBe('fine');
+	expect(check({ metres: 99.5, percent: 90 })).toContain('whole distance');
+	expect(check({ metres: 100, percent: 0 })).toContain('percentage of CSS');
+	expect(check({ metres: 100, percent: 90, restSeconds: -1 })).toContain('Rest must be');
+});

@@ -410,3 +410,24 @@ it('rejects invalid stored steps and rounds fractional minutes to whole seconds'
 	);
 	expect(tiny).toMatchObject({ ok: true, value: { seconds: 1 } });
 });
+
+it('draws a swim step in metres only with a steady speed', () => {
+	const swim = (intensity?: unknown) =>
+		sampleSwfProfile({
+			title: 'x',
+			sport: 'swimming',
+			content: [
+				{
+					type: 'step',
+					volume: { type: 'constant', quantity: 'distance', value: 100 },
+					...(intensity ? { intensity } : {})
+				} as SwfItem
+			]
+		});
+	const wanted = 'Swim distance steps need a constant or range speed target.';
+	expect(swim()).toMatchObject({ ok: false, error: wanted });
+	expect(swim({ type: 'ramp', quantity: 'speed', start: 1, end: 2 })).toMatchObject({
+		ok: false,
+		error: wanted
+	});
+});

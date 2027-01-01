@@ -170,6 +170,7 @@ describe('encodeManifestPayload and parseManifestPayload', () => {
 			['workoutName', ''],
 			['sport', ''],
 			['minutes', 0],
+			['distanceM', -1],
 			['intensity', 'moderate'],
 			['phase', 'unknown'],
 			['estimatedTss', -5]

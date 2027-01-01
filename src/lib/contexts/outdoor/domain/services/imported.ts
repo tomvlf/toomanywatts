@@ -5,7 +5,13 @@
  */
 
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
-import { swimDetails, type SwimDetails, type SwimLength } from '$lib/shared-kernel/swim';
+import {
+	lengthSeconds,
+	placeLengths,
+	swimDetails,
+	type SwimDetails,
+	type SwimLength
+} from '$lib/shared-kernel/swim';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { bestMeanPower, everySecond } from '$lib/shared-kernel/load-math';
 import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
@@ -135,31 +141,17 @@ const MAX_SWIM_SECONDS = 86_400;
 type SwumLength = Readonly<{ from: number; to: number; speed: number }>;
 
 /**
- * Puts the swum lengths on whole seconds since the start. Watches round their times, so a length
- * may begin a moment before the one before it ended: it then starts where that one stopped. Its
- * speed comes from its own measured time. A rest, or a length without a time or a distance, has
- * no speed.
+ * The swum lengths with their speed, and when the last length or rest ended. The speed comes from
+ * a length's own measured time. A rest, or a length without a distance, has no speed.
  */
 function swumLengths(lengths: readonly SwimLength[], startedAt: number) {
-	const swum: SwumLength[] = [];
-	let cursor = 0;
-	for (const length of lengths) {
-		const from =
-			length.startedAt === null
-				? cursor
-				: Math.max(cursor, Math.round((length.startedAt - startedAt) / 1000));
-		const seconds =
-			length.seconds ??
-			(length.startedAt !== null && length.endedAt !== null
-				? (length.endedAt - length.startedAt) / 1000
-				: null);
-		if (seconds === null || seconds <= 0) continue;
-		const to = Math.max(from, Math.round(from + seconds));
-		if (!length.rest && length.metres !== null && length.metres > 0)
-			swum.push({ from, to, speed: length.metres / seconds });
-		cursor = to;
-	}
-	return { swum, seconds: cursor };
+	const placed = placeLengths(lengths, startedAt);
+	const swum = placed.flatMap(({ length, from, to }): SwumLength[] =>
+		!length.rest && length.metres !== null && length.metres > 0
+			? [{ from, to, speed: length.metres / lengthSeconds(length)! }]
+			: []
+	);
+	return { swum, seconds: placed.at(-1)?.to ?? 0 };
 }
 
 /** Build one-second speed samples when a swim FIT file contains lengths but no record samples. */

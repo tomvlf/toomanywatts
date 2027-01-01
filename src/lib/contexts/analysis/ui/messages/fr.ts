@@ -246,6 +246,7 @@ export const fr: Messages = {
 	step_easy: 'Facile',
 	step_n: (n) => `Étape ${n}`,
 	interval_n: (n) => `Intervalle ${n}`,
+	rest_of: (time: string) => `${time} de repos`,
 	target_x: (target) => `Cible ${target}`,
 	skipped: 'Sautée',
 	unfinished: 'Inachevée',

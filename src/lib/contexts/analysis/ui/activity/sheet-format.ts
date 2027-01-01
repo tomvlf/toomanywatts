@@ -13,6 +13,14 @@ export type SheetChannel = 'power' | 'hr' | 'speed' | 'cadence' | 'elevation';
 /** A value and its unit apart, so the unit can be set lighter. Missing is `--` without a unit. */
 export type Shown = readonly [value: string, unit: string];
 
+/** The metres a pace is written over, 1000 or 100; false for a sport that shows its speed. */
+export type PaceOver = number | false;
+
+/** How this sport writes its speed: the metres of its pace, or false. */
+export const paceOver = (
+	sport: Readonly<{ unit: string; paceMetres?: number }> | null
+): PaceOver => (sport?.unit === 'pace' ? (sport.paceMetres ?? 1000) : false);
+
 /** What is shown for a missing value. */
 const none: Shown = ['--', ''];
 /** Whether a value is a real number. */
@@ -40,13 +48,24 @@ export const signed = (value: number) => {
 	return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)}`;
 };
 
-/** Minutes and seconds per kilometre from km/h: "4:32". Standing still has no pace. */
-export function paceOf(kmh: number | null | undefined): string {
+/** Minutes and seconds per kilometre, or per `metres`, from km/h: "4:32". Standing still has no pace. */
+export function paceOf(kmh: number | null | undefined, metres = 1000): string {
 	if (!known(kmh) || kmh <= 0) return '--';
-	const seconds = Math.round(3600 / kmh);
+	const seconds = 3600 / kmh;
 	// Slower than an hour per kilometre is standing about, not a pace.
-	return seconds < 3600 ? formatClock(seconds) : '--';
+	return Math.round(seconds) < 3600 ? formatClock((seconds * metres) / 1000) : '--';
 }
+
+/** What a pace is written over: "/km" or "/100 m". */
+export const paceUnit = (metres: number) => (metres === 1000 ? '/km' : `/${metres}\u00a0m`);
+
+/** A distance in kilometres, or in metres where the pace is over less than a kilometre, as in a pool. */
+export const distanceText = (metres: number | null, pace: PaceOver) =>
+	metres === null
+		? '--'
+		: pace !== false && pace < 1000
+			? `${whole(metres)} m`
+			: `${tenths(metres / 1000)} km`;
 
 /** A value with a unit, or `--` alone. */
 const withUnit = (text: string, unit: string): Shown => (text === '--' ? none : [text, unit]);
@@ -55,7 +74,7 @@ const withUnit = (text: string, unit: string): Shown => (text === '--' ? none : 
 export function show(
 	channel: SheetChannel,
 	value: number | null | undefined,
-	pace: boolean
+	pace: PaceOver
 ): Shown {
 	switch (channel) {
 		case 'power':
@@ -63,7 +82,7 @@ export function show(
 		case 'hr':
 			return withUnit(whole(value), 'bpm');
 		case 'speed':
-			return pace ? withUnit(paceOf(value), '/km') : withUnit(tenths(value), 'km/h');
+			return pace ? withUnit(paceOf(value, pace), paceUnit(pace)) : withUnit(tenths(value), 'km/h');
 		case 'cadence':
 			return withUnit(whole(value), 'rpm');
 		case 'elevation':
@@ -75,7 +94,7 @@ export function show(
 export const text = ([value, unit]: Shown) => (unit ? `${value} ${unit}` : value);
 
 /** A channel's name as the page says it. */
-export const channelName = (channel: SheetChannel, pace: boolean) => {
+export const channelName = (channel: SheetChannel, pace: PaceOver) => {
 	const m = messages();
 	return {
 		power: m.stat_power,

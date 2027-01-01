@@ -19,19 +19,19 @@ test('imports a Strava bulk export, lists the activities and skips re-imports', 
 	await page
 		.getByLabel('Strava ZIP, FIT or GPX')
 		.setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: zip });
-	// The ride FIT and the run GPX import; the Swim type and the file-less Hike row are skips.
-	await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
-	await expect(reasons(page)).toContainText('Unsupported activity type: Swim');
+	// The ride and the swim FIT and the run GPX import; the file-less Hike row is a skip.
+	await expect(page.getByText('3 imported, 1 skipped')).toBeVisible();
+	await expect(reasons(page)).toContainText('No activity file in the export.');
 	await page.getByRole('link', { name: 'View', exact: true }).click();
-	// Activities lists both imported sports together.
-	await expect(rows(page)).toHaveCount(2);
+	// Activities lists the three imported sports together.
+	await expect(rows(page)).toHaveCount(3);
 
-	// Re-importing the same archive detects both stored activities as duplicates.
+	// Re-importing the same archive detects the stored activities as duplicates.
 	await openSettings(page, 'import');
 	await page
 		.getByLabel('Strava ZIP, FIT or GPX')
 		.setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: zip });
-	await expect(page.getByText('0 imported, 2 duplicates skipped, 2 skipped')).toBeVisible();
+	await expect(page.getByText('0 imported, 3 duplicates skipped, 1 skipped')).toBeVisible();
 	await expect(page.getByText('View imported activities')).toHaveCount(0);
 });
 

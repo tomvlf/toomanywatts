@@ -38,6 +38,65 @@ export function swumTotals(
 	return total > 0 && metres > 0 ? { metres, seconds: total } : null;
 }
 
+/** One length on the clock of the swim: the whole seconds since the start that it covers. */
+export type PlacedLength = Readonly<{ length: SwimLength; from: number; to: number }>;
+
+/**
+ * Puts the lengths and rests on whole seconds since the start. Watches round their times, so a
+ * length may begin a moment before the one before it ended: it then starts where that one
+ * stopped. A length whose time is unknown is left out.
+ */
+export function placeLengths(lengths: readonly SwimLength[], startedAt: number): PlacedLength[] {
+	let cursor = 0;
+	return lengths.flatMap((length) => {
+		const from =
+			length.startedAt === null
+				? cursor
+				: Math.max(cursor, Math.round((length.startedAt - startedAt) / 1000));
+		const seconds = lengthSeconds(length);
+		if (seconds === null || seconds <= 0) return [];
+		cursor = Math.max(from, Math.round(from + seconds));
+		return [{ length, from, to: cursor }];
+	});
+}
+
+/** A stretch swum without a rest, and the rest after it. */
+export type SwimRepeat = Readonly<{
+	/** From where to where it ran, in seconds since the start. */
+	from: number;
+	to: number;
+	/** The time in the water, in seconds. */
+	seconds: number;
+	/** Null when the watch did not know the distance of one of its lengths. */
+	metres: number | null;
+	/** The rest before the next stretch, in seconds; null after the last one. */
+	rest: number | null;
+}>;
+
+/** The stretches between the rests, as the swimmer swam them. */
+export function swimRepeats(lengths: readonly SwimLength[], startedAt: number): SwimRepeat[] {
+	const repeats: SwimRepeat[] = [];
+	let rest: number | null = null;
+	for (const { length, from, to } of placeLengths(lengths, startedAt)) {
+		const seconds = lengthSeconds(length)!;
+		if (length.rest) {
+			rest = (rest ?? 0) + seconds;
+			continue;
+		}
+		const last = repeats.at(-1);
+		if (last && rest === null) {
+			const metres =
+				last.metres === null || length.metres === null ? null : last.metres + length.metres;
+			repeats[repeats.length - 1] = { ...last, to, seconds: last.seconds + seconds, metres };
+			continue;
+		}
+		if (last) repeats[repeats.length - 1] = { ...last, rest };
+		repeats.push({ from, to, seconds, metres: length.metres, rest: null });
+		rest = null;
+	}
+	return repeats;
+}
+
 /** A best time over one fixed distance. */
 export type SwimEffort = Readonly<{ metres: number; seconds: number }>;
 
