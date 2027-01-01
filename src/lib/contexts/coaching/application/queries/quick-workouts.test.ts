@@ -115,6 +115,20 @@ describe('the Add sheet rows', () => {
 		]);
 	});
 
+	it('offers an easy and a hard row', async () => {
+		const catalog = memoryWorkoutCatalog([
+			workout({ id: 'row-easy', sport: 'row', minutes: 40 }),
+			workout({ id: 'row-hard', sport: 'row', minutes: 50, intensity: 'hard' })
+		]);
+		const result = await QuickWorkouts(catalog)();
+		expect(
+			result.ok && result.value.map((row) => [row.sport, row.intensity, row.workout.id])
+		).toEqual([
+			['row', 'easy', 'row-easy'],
+			['row', 'hard', 'row-hard']
+		]);
+	});
+
 	it('passes a catalog failure on', async () => {
 		const result = await QuickWorkouts({ list: async () => err('locked') })();
 		expect(result).toEqual({ ok: false, error: 'Cannot load the workouts: locked' });

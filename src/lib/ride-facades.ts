@@ -58,18 +58,20 @@ export async function loadWorkoutPlan(
 /**
  * Run a workout's steps on a started cockpit. Trainer targets go through the cockpit's own
  * control path, so the same device checks and simulator routing apply as for manual targets.
- * The caller forwards each recorder tick and stops the controller before save or discard.
+ * A machine that takes no targets is not `driven`. The caller forwards each recorder tick and stops the controller before save or discard.
  */
 export function runWorkout(
 	cockpit: Cockpit,
 	plan: WorkoutPlan,
-	notify: (snapshot: WorkoutSnapshot) => void
+	notify: (snapshot: WorkoutSnapshot) => void,
+	driven = true
 ): Result<WorkoutController> {
 	const run = RunWorkout(
 		plan,
 		browserClock,
 		(command) => cockpit.control(command.mode, command.value),
-		notify
+		notify,
+		driven
 	);
 	if (run.ok) {
 		const followed = cockpit.follow(run.value);

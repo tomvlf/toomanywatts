@@ -1,0 +1,30 @@
+{
+	"version": "0.4.0",
+	"title": "Recovery row 30 min",
+	"description": "Thirty minutes of very light rowing with long, calm strokes.",
+	"sport": "rowing",
+	"content": [
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 1800
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "power",
+						"value": {
+							"percent": 52,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		}
+	]
+}

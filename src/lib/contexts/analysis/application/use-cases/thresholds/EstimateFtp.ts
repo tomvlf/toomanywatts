@@ -9,6 +9,7 @@ import type { EventBus } from '$lib/shared-kernel/events';
 import {
 	SPORTS,
 	getSport,
+	measuredInWatts,
 	sportId,
 	type SportId,
 	type SportRegistry
@@ -128,10 +129,7 @@ export function EstimateFtpHistory(deps: Deps) {
 			if (isBelievable(effort.at, now)) efforts.set(effort.recordingId, effort);
 		const registry = deps.registry ?? SPORTS;
 		/** True when a sport is measured in watts; only then can there be an FTP. */
-		const watts = (sport: SportId) => {
-			const found = getSport(sport, registry);
-			return found.ok && found.value.unit === 'watts';
-		};
+		const watts = (sport: SportId) => measuredInWatts(sport, registry);
 		const jobs = await deps.jobs.list();
 		if (!jobs.ok) return jobs;
 		// A ride whose analysis failed has no known 20-minute best and never will, so it

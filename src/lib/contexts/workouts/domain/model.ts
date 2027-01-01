@@ -128,7 +128,7 @@ export type SwfWorkout = Readonly<{
 	/** What it is about. */
 	description?: string;
 	/** The sport. */
-	sport: 'cycling' | 'running' | 'swimming';
+	sport: 'cycling' | 'running' | 'swimming' | 'rowing';
 	/** The parts, in order. */
 	content: readonly SwfItem[];
 }>;

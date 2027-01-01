@@ -148,13 +148,16 @@ export function targetOf(
 	kind: string | undefined,
 	share: number | undefined,
 	ftp: number | null,
-	css: number | null
+	css: number | null,
+	rowFtp: number | null = null
 ): string {
 	if (!share || share <= 0) return '';
 	if (kind?.startsWith('swim'))
 		return css ? formatPace(css / share, 100).replace(' min/', ' /') : '';
 	if (kind === 'run') return '';
-	return ftp ? `${Math.round((ftp * share) / 5) * 5} W` : '';
+	// Rowing has an FTP of its own; the one of the bike says nothing about it.
+	const watts = kind?.startsWith('row') ? rowFtp : ftp;
+	return watts ? `${Math.round((watts * share) / 5) * 5} W` : '';
 }
 
 /** An activity in one number: its distance, else its time, else `--`. */

@@ -13,7 +13,7 @@ export const nl: Messages = {
 	connect_type: 'Verbind type',
 	protocols: {
 		simulator: 'Simulator (geen hardware)',
-		ftms: 'Slimme trainer of loopband (FTMS)',
+		ftms: 'Slimme trainer, loopband of roeitrainer (FTMS)',
 		'ant-fec': 'ANT+ USB-dongle',
 		hrs: 'Hartriem',
 		cscs: 'Snelheid- / cadanssensor',
@@ -55,7 +55,7 @@ export const nl: Messages = {
 	disconnected_state: 'Verbroken',
 
 	picker_kinds: {
-		ftms: 'slimme trainers en loopbanden',
+		ftms: 'slimme trainers, loopbanden en roeitrainers',
 		hrs: 'hartriemen',
 		cscs: 'snelheid- en cadanssensoren',
 		cps: 'vermogensmeters',

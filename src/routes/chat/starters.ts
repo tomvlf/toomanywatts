@@ -48,6 +48,9 @@ function activityName(item: ActivityListItemDto, today: string): string {
 	return /\d/.test(when) ? m.activity_name_date(sport, when) : m.activity_name_day(when, sport);
 }
 
+/** The picture of an activity: water has its own, every other sport shows the line of a ride. */
+const iconOf = (sport: string) => (sport === 'swim' || sport === 'row' ? sport : 'ride');
+
 /** What a question can be about: the last activities, the next workout and the plan. */
 export function chatThings(
 	calendar: PlanCalendarDto | null,
@@ -60,7 +63,7 @@ export function chatThings(
 		.slice(0, RECENT)
 		.map((item): Thing => ({
 			ref: { kind: 'activity', id: item.id },
-			icon: item.sport === 'swim' ? 'swim' : 'ride',
+			icon: iconOf(item.sport),
 			name: activityName(item, today),
 			line: `${formatDate(localDay(item.recordedAt!), 'day')}, ${activitySize(item)}`,
 			asks: [m.ask_how_did_it_go, m.ask_too_hard, m.ask_differently]
@@ -123,7 +126,7 @@ export function chatStarters(
 		next && { icon: 'legs', text: m.legs_tired },
 		ride
 			? {
-					icon: ride.icon === 'swim' ? 'swim' : 'ride',
+					icon: iconOf(ride.icon),
 					text: m.how_was(m.ride_words(ride.name)),
 					thing: ride
 				}

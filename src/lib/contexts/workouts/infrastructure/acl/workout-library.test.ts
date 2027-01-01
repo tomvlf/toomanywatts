@@ -66,8 +66,8 @@ it('refuses a chunk document whose sport disagrees with the index', () => {
 
 it('accepts a sport registered later with its own load method, and only that method', () => {
 	const registry = registerSports({
-		id: 'row',
-		label: 'Row',
+		id: 'paddle',
+		label: 'Paddle',
 		indoorControl: [],
 		outdoorSensors: ['hr'],
 		metrics: ['load'],
@@ -76,14 +76,14 @@ it('accepts a sport registered later with its own load method, and only that met
 		unit: 'pace'
 	});
 	if (!registry.ok) throw Error(registry.error);
-	const rowing = { ...row, id: 'library:row-30', sport: 'row', loadMethod: 'hrTSS' };
-	expect(decodeIndex([row, rowing], registry.value)).toMatchObject({
+	const paddling = { ...row, id: 'library:paddle-30', sport: 'paddle', loadMethod: 'hrTSS' };
+	expect(decodeIndex([row, paddling], registry.value)).toMatchObject({
 		ok: true,
-		value: [{ sport: 'ride' }, { sport: 'row', loadMethod: 'hrTSS' }]
+		value: [{ sport: 'ride' }, { sport: 'paddle', loadMethod: 'hrTSS' }]
 	});
-	expect(decodeIndex([{ ...rowing, loadMethod: 'powerTSS' }], registry.value).ok).toBe(false);
+	expect(decodeIndex([{ ...paddling, loadMethod: 'powerTSS' }], registry.value).ok).toBe(false);
 	// Without the registration the row is not read under another sport's rules.
-	expect(decodeIndex([rowing]).ok).toBe(false);
+	expect(decodeIndex([paddling]).ok).toBe(false);
 });
 
 it('refuses a chunk document in a sport the library format does not map', () => {
@@ -91,8 +91,8 @@ it('refuses a chunk document in a sport the library format does not map', () => 
 	expect(
 		decodeLibraryWorkout(entry, {
 			version: '0.4.0',
-			sport: 'rowing' as 'swimming',
-			title: 'Row',
+			sport: 'skating' as 'swimming',
+			title: 'Skate',
 			content: []
 		}).ok
 	).toBe(false);

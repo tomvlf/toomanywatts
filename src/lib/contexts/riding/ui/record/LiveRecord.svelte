@@ -45,6 +45,7 @@ the needle shows where the athlete is.
 	let {
 		session,
 		pace,
+		rowing = false,
 		onfinish,
 		onoptions,
 		onmap,
@@ -54,6 +55,8 @@ the needle shows where the athlete is.
 		session: RideSession;
 		/** Running: pace and spm instead of watts and rpm. */
 		pace: boolean;
+		/** Rowing: a split and strokes beside the watts. */
+		rowing?: boolean;
 		/** The rider asked to finish; gets the ridden record for the finish screen. */
 		onfinish: (ridden: RiddenRecord) => void;
 		/** Open the sensors and options sheet. */
@@ -196,6 +199,7 @@ the needle shows where the athlete is.
 		if (view) {
 			return workoutView({
 				pace,
+				rowing,
 				view,
 				steps,
 				roles,
@@ -207,6 +211,7 @@ the needle shows where the athlete is.
 		if (kind === 'outside') {
 			return outsideView({
 				pace,
+				rowing,
 				...common,
 				grade: sample?.grade ?? null,
 				distanceM: session.totals.distanceM
@@ -214,6 +219,7 @@ the needle shows where the athlete is.
 		}
 		return freeView({
 			pace,
+			rowing,
 			shifting,
 			command: session.command ?? null,
 			target: session.target,
@@ -277,7 +283,7 @@ the needle shows where the athlete is.
 			autoPaused: live.paused && !session.paused,
 			workoutNotice: session.workoutNotice,
 			controllerNotice: session.controllerNotice,
-			ergOff: !!view && !view.erg && !pace,
+			ergOff: !!view && !view.erg && !pace && !rowing,
 			gearsEnd: gearsEndOf(shifting),
 			status: session.status
 		})
@@ -313,7 +319,8 @@ the needle shows where the athlete is.
 			return;
 		}
 		const workout = session.workout;
-		if (!workout || !view) return;
+		// The app never sets a rowing machine, so there is no ERG to switch.
+		if (!workout || !view || (rowing && action === 'erg')) return;
 		// erg() publishes the new snapshot synchronously, so the intended next state is
 		// captured here: re-reading view.erg after the call would already show the new value.
 		const ergNext = !view.erg;
@@ -518,7 +525,7 @@ the needle shows where the athlete is.
 					{model.big.value}{#if model.big.unit}<small>{model.big.unit}</small>{/if}
 				</p>
 			</div>
-			<dl class="duo">
+			<dl class={['duo', { four: model.figures.length > 3 }]}>
 				{#each model.figures as figure (figure.label)}
 					<div>
 						<dt>{figure.label}</dt>
@@ -676,6 +683,16 @@ the needle shows where the athlete is.
 		justify-content: space-between;
 		font-size: 1.125rem;
 		color: var(--color-record-muted);
+	}
+	/* Four figures do not fit beside each other: two rows of two. */
+	.duo.four {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 1rem;
+		white-space: nowrap;
+	}
+	.duo.four div:nth-child(even) {
+		justify-content: flex-end;
 	}
 	.duo div {
 		display: flex;
@@ -842,6 +859,14 @@ the needle shows where the athlete is.
 			justify-content: flex-start;
 			gap: clamp(1.125rem, 2.7cqw, 2.5rem);
 			white-space: nowrap;
+		}
+		.duo.four {
+			grid-template-columns: auto auto;
+			justify-content: start;
+			gap: 0.25rem clamp(1.125rem, 2.7cqw, 2.5rem);
+		}
+		.duo.four div:nth-child(even) {
+			justify-content: flex-start;
 		}
 		.duo dd {
 			font-size: clamp(1.75rem, 2.8cqw, 2.5rem);

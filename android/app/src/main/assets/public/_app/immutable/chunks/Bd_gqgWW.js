@@ -1,0 +1,1 @@
+import{ha as e}from"./ofiaTgkE.js";import"./4u15YQrt.js";var t=t=>()=>{let n=t.state.read();if(!n.ok)return n;if(n.value){let{athleteId:e,from:r}=n.value,i=t.state.write({athleteId:e,from:r,next:r,seen:[],initial:!0,rules:4});if(!i.ok)return i}let r=t.weightImport.write(null);if(!r.ok)return r;let i=t.remoteFtp.write(null);return i.ok?e(void 0):i};export{t as ForgetImports};

@@ -1,0 +1,1 @@
+function e(e,t=document){if(e.type!==`popstate`||(e.delta??-1)>0)return!1;let n=function(e){let t=e.querySelectorAll(`dialog[open]:not([data-in-address])`);return t.item(t.length-1)}(t);return n?(e.cancel(),n.dispatchEvent(new Event(`cancel`,{cancelable:!0}))&&n.close(),!0):!1}export{e as t};

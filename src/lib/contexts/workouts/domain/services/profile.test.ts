@@ -291,12 +291,12 @@ it('reports structural problems instead of sampling a broken workout', () => {
 		ok: false,
 		error: 'Step durations must be greater than zero.'
 	});
-	expect(sampleSwfProfile({ title: 'x', sport: 'rowing' as 'cycling', content: [] })).toMatchObject(
-		{
-			ok: false,
-			error: 'Unsupported sport: rowing'
-		}
-	);
+	expect(
+		sampleSwfProfile({ title: 'x', sport: 'skating' as 'cycling', content: [] })
+	).toMatchObject({
+		ok: false,
+		error: 'Unsupported sport: skating'
+	});
 	for (const count of [0, 101]) {
 		expect(sampleSwfProfile(of([{ type: 'repeat', count, content: [timed] }]))).toMatchObject({
 			ok: false,
@@ -409,6 +409,24 @@ it('rejects invalid stored steps and rounds fractional minutes to whole seconds'
 		sport
 	);
 	expect(tiny).toMatchObject({ ok: true, value: { seconds: 1 } });
+});
+
+it('draws a rowing workout in watts of its own FTP, without the zones of a bike', () => {
+	const rowing = sampleSwfProfile({ ...ride, sport: 'rowing' }, { ftp: 200 });
+	const riding = sampleSwfProfile(ride, { ftp: 200 });
+	if (!rowing.ok || !riding.ok) throw new Error('no profile');
+	expect(rowing.value.seconds).toBe(riding.value.seconds);
+	expect(rowing.value.segments.map(({ from }) => from)).toEqual(
+		riding.value.segments.map(({ from }) => from)
+	);
+	expect(rowing.value.segments.every(({ zone }) => zone === null)).toBe(true);
+	expect(riding.value.segments.some(({ zone }) => zone !== null)).toBe(true);
+	const own = sampleWorkoutProfile(
+		{ id: 'r', name: 'r', sport: 'row', steps: [{ minutes: 10, percent: 80 }] },
+		SPORTS.row,
+		{ ftp: 200 }
+	);
+	expect(own).toMatchObject({ ok: true, value: { seconds: 600, segments: [{ zone: null }] } });
 });
 
 it('draws a swim step in metres only with a steady speed', () => {

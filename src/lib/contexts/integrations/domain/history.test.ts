@@ -173,8 +173,8 @@ describe('decide', () => {
 		expect(reasons.map((decision) => decision.kind === 'skip' && decision.reason)).toEqual([
 			'Recorded in this app and uploaded from it.',
 			'Strava activities cannot be downloaded through Intervals.icu.',
-			'Only rides, runs and swims are imported (this is Hike).',
-			'Only rides, runs and swims are imported (this is untyped).',
+			'Only rides, runs, swims and rows are imported (this is Hike).',
+			'Only rides, runs, swims and rows are imported (this is untyped).',
 			'A manual entry without a recorded file.'
 		]);
 	});

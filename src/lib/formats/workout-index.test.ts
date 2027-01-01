@@ -136,6 +136,37 @@ describe('buildWorkoutIndex', () => {
 	});
 });
 
+it('calibrates a row against its own FTP like a ride, without the zones of a bike', () => {
+	const row = (sport: SwfWorkout['sport']): SwfWorkout => ({
+		title: 'Steady',
+		sport,
+		content: [
+			{
+				type: 'step',
+				volume: { type: 'constant', quantity: 'duration', value: 2400 },
+				intensity: { type: 'constant', quantity: 'power', value: { percent: 65, of: 'ftp' } }
+			}
+		]
+	});
+	const rowed = calibrate(row('rowing'), 'endurance');
+	const ridden = calibrate(row('cycling'), 'endurance');
+	if (!rowed.ok || !ridden.ok) throw new Error('not calibrated');
+	expect(rowed.value).toEqual({ ...ridden.value, zones: [] });
+	expect(ridden.value.zones).not.toEqual([]);
+	expect(
+		buildWorkoutIndex([
+			{ id: 'library:row-steady', category: 'endurance', workout: row('rowing') },
+			{ id: 'library:ride-steady', category: 'endurance', workout: row('cycling') }
+		])
+	).toMatchObject({
+		ok: true,
+		// The same minutes in another sport are not a copy.
+		value: {
+			entries: [{ sport: 'ride' }, { sport: 'row', loadMethod: 'powerTSS', durationMin: 40 }]
+		}
+	});
+});
+
 describe('swimming calibration', () => {
 	const distance = (metres: number, percent = 100): SwfItem => ({
 		type: 'step',

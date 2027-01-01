@@ -8,7 +8,7 @@ The page on which the athlete makes a workout.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application, showUsedSports, shownSports } from '$lib/composition';
-	import { defaultSport, sportName } from '$lib/shared-kernel/sports';
+	import { defaultSport, measuredInWatts, sportName } from '$lib/shared-kernel/sports';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import {
 		MAX_STEP_MINUTES,
@@ -106,7 +106,7 @@ The page on which the athlete makes a workout.
 		<WorkoutPicture
 			{drawing}
 			label={m.picture_draft_label}
-			threshold={sport.id === 'ride' && ftp ? m.threshold_ftp(Math.round(ftp)) : m.threshold}
+			threshold={measuredInWatts(sport.id) && ftp ? m.threshold_ftp(Math.round(ftp)) : m.threshold}
 		/>
 	</div>
 	<form onsubmit={save}>

@@ -36,6 +36,7 @@
 	const methods: Record<string, string> = {
 		powerTSS: m.method_power_tss,
 		rTSS: m.method_r_tss,
+		sTSS: m.method_s_tss,
 		hrTSS: m.method_hr_tss,
 		none: m.method_none
 	};

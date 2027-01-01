@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { sportIconPath } from './sport-icon';
 
 describe('sportIconPath', () => {
-	it('draws swimming and keeps an unknown sport on the fallback pulse', () => {
+	it('draws swimming and rowing and keeps an unknown sport on the fallback pulse', () => {
 		expect(sportIconPath('swim')).toContain('M2 15');
 		expect(sportIconPath('swim')).not.toBe(sportIconPath('ride'));
+		expect(sportIconPath('row')).not.toBe(sportIconPath('swim'));
+		expect(sportIconPath('row')).not.toBe(sportIconPath('unknown'));
 		expect(sportIconPath('curling')).toBe(sportIconPath('unknown'));
 	});
 

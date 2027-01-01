@@ -158,7 +158,20 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	freiwasserschwimmen: 'swim',
 	nuoto: 'swim',
 	natacion: 'swim',
-	natacao: 'swim'
+	natacao: 'swim',
+	row: 'row',
+	rowing: 'row',
+	virtualrow: 'row',
+	virtualrowing: 'row',
+	indoorrowing: 'row',
+	roeien: 'row',
+	virtueelroeien: 'row',
+	aviron: 'row',
+	avironvirtuel: 'row',
+	rudern: 'row',
+	virtuellesrudern: 'row',
+	canottaggio: 'row',
+	remo: 'row'
 };
 
 /** Localized type labels (normalized) that name a kind of ride or run. */
@@ -188,7 +201,13 @@ const TYPE_KINDS: Readonly<Record<string, ActivityKind>> = {
 	openwater: 'open-water',
 	openwaterzwemmen: 'open-water',
 	nageeneaulibre: 'open-water',
-	freiwasserschwimmen: 'open-water'
+	freiwasserschwimmen: 'open-water',
+	virtualrow: 'indoor',
+	virtualrowing: 'indoor',
+	indoorrowing: 'indoor',
+	virtueelroeien: 'indoor',
+	avironvirtuel: 'indoor',
+	virtuellesrudern: 'indoor'
 };
 
 /** Map one localized activity type onto a registered sport; unknown labels stay null. */

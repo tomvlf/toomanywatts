@@ -298,6 +298,29 @@ it('scores pool lengths with cubic sTSS, leaves rest out and reads efforts from 
 	expect(result.ok && result.value.measuredHighZone).toBeUndefined();
 });
 
+it('scores a row by watts against its own FTP, with its own distances and no zones of a bike', () => {
+	const rowed = Array.from({ length: 3600 }, (_, second) => ({
+		at: second * 1000,
+		power: 200,
+		hr: 150,
+		cadence: 24,
+		speedMps: 4,
+		grade: 0.02
+	}));
+	const result = computePerformance({ sport: 'row', samples: rowed, thresholds: { ftp: 200 } });
+	if (!result.ok) throw new Error(result.error);
+	expect(result.value.loadMethod).toBe('powerTSS');
+	expect(result.value.tss).toBeCloseTo(100, 0);
+	expect(result.value.summary).toMatchObject({ elevationGainM: null, avgPower: 200 });
+	expect(result.value.zoneMinutes ?? null).toBeNull();
+	expect(result.value.distanceEfforts?.map(({ metres }) => metres)).toEqual([
+		500, 1000, 2000, 5000, 6000
+	]);
+	expect(result.value.distanceEfforts?.[2]?.seconds).toBeCloseTo(500, 0);
+	const without = computePerformance({ sport: 'row', samples: rowed, thresholds: {} });
+	expect(without).toMatchObject({ ok: true, value: { tss: null } });
+});
+
 it('falls back from missing CSS to heart rate and otherwise leaves swim load unknown', () => {
 	const hr = computePerformance({
 		sport: 'swim',

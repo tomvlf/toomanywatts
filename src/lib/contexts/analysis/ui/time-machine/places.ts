@@ -171,7 +171,10 @@ const WORLDS: Readonly<Record<string, World>> = {
 const WATER_ROADS: Readonly<Record<string, string>> = {
 	swim1500: 'flat',
 	open3: 'five',
-	open5: 'ten'
+	open5: 'ten',
+	row2000: 'five',
+	head: 'halfway',
+	rowhalf: 'city'
 };
 
 /** The ordinary or water world of a place. */

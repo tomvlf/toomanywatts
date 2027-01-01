@@ -409,6 +409,23 @@ describe('workoutView', () => {
 		expect(v.figures[1]).toEqual({ label: 'Heart', value: '--' });
 	});
 
+	it('rows against the watts of the step, with the split and the strokes beside them', () => {
+		const v = workoutView(state({ rowing: true, speedMps: 4, cadence: 24 }));
+		expect(v.label).toMatchObject({ value: '249', ring: true });
+		expect(v.figures.slice(0, 3)).toEqual([
+			{ label: '/500 m', value: '2:05' },
+			{ label: 'Strokes', value: '24', unit: 'spm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' }
+		]);
+	});
+
+	it('offers a rower the intensity, and never a resistance the app cannot set', () => {
+		expect(workoutView(state({ rowing: true })).slider).toMatchObject({ action: 'intensity' });
+		const noWatts = view({ erg: false });
+		expect(workoutView(state({ rowing: true, view: noWatts })).slider).toBeNull();
+		expect(workoutView(state({ view: noWatts })).slider).toMatchObject({ action: 'resistance' });
+	});
+
 	it('once the workout is over: ride time large, Finish, no step buttons or slider', () => {
 		const v = workoutView(state({ view: view({ done: true }), seconds: 3600 }));
 		expect(v.label).toEqual({ value: '249', sub: 'watts', ring: false });
@@ -589,6 +606,19 @@ describe('freeView', () => {
 		expect(v.figures[2]).toEqual({ label: 'Gear', value: '12/24' });
 	});
 
+	it('rows: "Free row", the watts in the label, the split, strokes and heart', () => {
+		const v = freeView(state({ rowing: true, power: 180, speedMps: 4, cadence: 24 }));
+		expect(v.title).toBe('Free row');
+		expect(v.label).toEqual({ value: '180', sub: 'watts', ring: false });
+		expect(v.figures).toEqual([
+			{ label: '/500 m', value: '2:05' },
+			{ label: 'Strokes', value: '24', unit: 'spm' },
+			{ label: 'Heart', value: '152', unit: 'bpm' }
+		]);
+		const still = freeView(state({ rowing: true, speedMps: null, cadence: null, hr: null }));
+		expect(still.figures.map(({ value }) => value)).toEqual(['--', '--', '--']);
+	});
+
 	it('runs as pace: "Free run", the pace in the label and spm', () => {
 		const v = freeView(state({ pace: true, speedMps: 1000 / 302, command: null }));
 		expect(v.title).toBe('Free run');
@@ -620,6 +650,25 @@ describe('outsideView', () => {
 		]);
 		expect(v.buttons).toEqual([{ action: 'map', label: '', name: 'Map', keys: '' }]);
 		expect(v.slider).toBeNull();
+	});
+
+	it('rows as a split, with strokes and without a slope', () => {
+		const water = {
+			pace: false,
+			rowing: true,
+			power: null,
+			speedMps: 4,
+			cadence: 24,
+			hr: 152,
+			grade: null,
+			seconds: 600,
+			distanceM: 2400
+		};
+		const v = outsideView(water);
+		expect(v.big).toEqual({ value: '2:05', unit: '/500 m' });
+		expect(v.sub).toBe('2.4 km');
+		expect(v.figures[0]).toEqual({ label: 'Strokes', value: '24', unit: 'spm' });
+		expect(outsideView({ ...water, speedMps: null }).big).toEqual({ value: '--', unit: '' });
 	});
 
 	it('runs as pace with cadence instead of power', () => {

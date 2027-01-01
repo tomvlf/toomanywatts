@@ -87,6 +87,15 @@ describe('chatThings', () => {
 		});
 	});
 
+	it('uses the oar for a row', () => {
+		const row = { ...ride('o', '2026-12-23'), sport: 'row', sportLabel: 'Row' };
+		const things = chatThings(null, [row], TODAY);
+		expect(things[0]).toMatchObject({ icon: 'row', name: 'Yesterday’s row' });
+		expect(chatStarters(null, things).find((starter) => starter.thing)).toMatchObject({
+			icon: 'row'
+		});
+	});
+
 	it('offers the last three real activities, the next workout and the plan', () => {
 		const things = chatThings(
 			calendar([planned('2026-12-26')]),

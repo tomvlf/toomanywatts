@@ -76,7 +76,7 @@ export type IndexEntry = Readonly<
 	{
 		/** The unique name of the workout. */
 		id: string;
-		sport: 'ride' | 'run' | 'swim';
+		sport: 'ride' | 'run' | 'swim' | 'row';
 		/** The complete title (D2), for every other screen. */
 		title: string;
 		/** The short name (D2), for the library where the effort stands beside it. Originals only. */
@@ -116,24 +116,29 @@ export type WorkoutIndex = Readonly<{
  * `zones` are the lower bounds of Z2..Z7. `bands` are emphasis floors with the seconds needed
  * at or above them, checked from the most intense down; `recoveryIf` separates recovery.
  */
+const POWER_PROFILE = {
+	quantity: 'power',
+	loadMethod: 'powerTSS',
+	zones: [55, 76, 91, 106, 121, 151],
+	bands: [
+		['anaerobic', 121, 120],
+		['vo2', 106, 240],
+		['threshold', 95, 600],
+		['sweetspot', 88, 600],
+		['tempo', 76, 900]
+	],
+	recoveryIf: 0.56,
+	easyIf: 0.75,
+	hardIf: 0.85,
+	hardFloor: 88
+} as const;
+/**
+ * The calibration of each sport. Rowing groups its workouts by the same shares, of its own FTP.
+ * Those only sort the library: nobody set power zones for rowing, so its rows carry none.
+ */
 const PROFILES = {
-	cycling: {
-		sport: 'ride',
-		quantity: 'power',
-		loadMethod: 'powerTSS',
-		zones: [55, 76, 91, 106, 121, 151],
-		bands: [
-			['anaerobic', 121, 120],
-			['vo2', 106, 240],
-			['threshold', 95, 600],
-			['sweetspot', 88, 600],
-			['tempo', 76, 900]
-		],
-		recoveryIf: 0.56,
-		easyIf: 0.75,
-		hardIf: 0.85,
-		hardFloor: 88
-	},
+	cycling: { sport: 'ride', ...POWER_PROFILE },
+	rowing: { sport: 'row', ...POWER_PROFILE },
 	running: {
 		sport: 'run',
 		quantity: 'speed',
@@ -401,7 +406,7 @@ export function calibrate(workout: SwfWorkout, category: IndexCategory): Result<
 		distance: null,
 		tssAtFtp: stress === null ? null : round(stress, 1),
 		if: intensity === null ? null : round(intensity, 3),
-		zones,
+		zones: workout.sport === 'rowing' ? [] : zones,
 		difficulty,
 		emphasis: emphasisOf(values, intensity, category, workout.title, profile)
 	});

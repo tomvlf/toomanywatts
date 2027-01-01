@@ -94,6 +94,12 @@ export const CHANNELS: Readonly<Record<TimelineChannel, ChannelMeta>> = {
 	}
 };
 
+/** How a channel is shown; `strokes` when the cadence counts a rower's strokes. */
+export const channelOf = (channel: TimelineChannel, strokes = false): ChannelMeta =>
+	strokes && channel === 'cadence'
+		? { ...CHANNELS.cadence, label: w('stat_stroke_rate'), unit: 'spm' }
+		: CHANNELS[channel];
+
 /** One stacked panel per measured channel; the prescription draws over the power panel. */
 export type Panel = Readonly<{ channel: TimelineChannel; overlay: TimelineChannel | null }>;
 
@@ -131,13 +137,13 @@ export function extent(
 }
 
 /** A channel value with its unit, or `--` when nothing was measured. */
-export const formatValue = (channel: TimelineChannel, value: number | null) =>
-	value === null
-		? '--'
-		: `${formatNumber(value, CHANNELS[channel].digits, true)} ${CHANNELS[channel].unit}`;
+export const formatValue = (channel: TimelineChannel, value: number | null, strokes = false) => {
+	const { digits, unit } = channelOf(channel, strokes);
+	return value === null ? '--' : `${formatNumber(value, digits, true)} ${unit}`;
+};
 
 /** What the crosshair reads at one bucket, every drawn channel included, gaps as `--`. */
-export function readout(line: Timeline, index: number): string {
+export function readout(line: Timeline, index: number, strokes = false): string {
 	const m = messages();
 	const at = line.x[index];
 	if (at === undefined) return '';
@@ -146,7 +152,8 @@ export function readout(line: Timeline, index: number): string {
 			? `${formatClock(at)}–${formatClock(at + line.bucketSeconds)}`
 			: formatClock(at);
 	const values = line.channels.map(
-		(channel) => `${CHANNELS[channel].label} ${formatValue(channel, line.series[channel][index])}`
+		(channel) =>
+			`${channelOf(channel, strokes).label} ${formatValue(channel, line.series[channel][index], strokes)}`
 	);
 	const lap = line.laps.findIndex((lap) => at >= lap.from && at < lap.to);
 	return [span, ...(lap >= 0 ? [m.lap_n(lap + 1)] : []), ...values].join(' · ');

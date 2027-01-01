@@ -3,7 +3,7 @@
  * @file Works out the numbers of one activity: load, best efforts, zones and how the heart kept up.
  */
 
-import { defaultSport, getSport } from '$lib/shared-kernel/sports';
+import { defaultSport, getSport, type SportId } from '$lib/shared-kernel/sports';
 import { swimDistanceEfforts } from '$lib/shared-kernel/swim';
 import { everySecond, normalizedPower, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
@@ -41,6 +41,12 @@ function windows(samples: readonly Observation[], values: (number | null)[], siz
 	}
 	return averages;
 }
+
+/** The distances, in metres, whose best times count in a sport; other sports have a list of their own. */
+const BEST_DISTANCES: Readonly<Partial<Record<SportId, readonly number[]>>> = {
+	swim: [100, 200, 400, 800, 1500],
+	row: [500, 1000, 2000, 5000, 6000, 21097]
+};
 
 /**
  * Find the shortest uninterrupted, whole-second split covering a target distance.
@@ -182,13 +188,14 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	const performance: Performance = has('load')
 		? load(sport, { ...input, samples })
 		: { tss: null, loadMethod: 'none' };
-	if (sport.id === defaultSport && thresholds.ftp !== undefined) {
+	const pace = sport.unit === 'pace';
+	if (!pace && thresholds.ftp !== undefined) {
 		const highZone = measuredHighZone(samples, (s) => s.power, thresholds.ftp);
 		if (highZone) performance.measuredHighZone = highZone;
-		const zones = zoneMinutes(samples, thresholds.ftp);
+		// The seven power levels were set for cycling; another watts sport has no such table.
+		const zones = sport.id === defaultSport ? zoneMinutes(samples, thresholds.ftp) : null;
 		if (zones) performance.zoneMinutes = zones;
 	}
-	const pace = sport.unit === 'pace';
 	const speed = sport.id === 'swim' ? (sample: Observation) => sample.speedMps : adjustedSpeed;
 	// Runs: seconds faster than 105% of threshold speed, hill-adjusted like rTSS. Without
 	// grade a second is unmeasured, never assumed level.
@@ -223,8 +230,7 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	if (has('bestEfforts')) {
 		performance.bestEfforts = curve;
 		if (sport.outdoorSensors.includes('gps')) {
-			const distances =
-				sport.id === 'swim' ? [100, 200, 400, 800, 1500] : [100, 400, 1000, 5000, 10000];
+			const distances = BEST_DISTANCES[sport.id] ?? [100, 400, 1000, 5000, 10000];
 			performance.distanceEfforts = input.swim?.lengths.length
 				? swimDistanceEfforts(input.swim, distances)
 				: distances.flatMap((m) => fastest(samples, m));
@@ -269,6 +275,8 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	performance.summary =
 		sport.id === 'swim'
 			? swimSummary(samples, input.swim, sport.autoPauseSpeed)
-			: sampleSummary(samples);
+			: sport.level
+				? { ...sampleSummary(samples), elevationGainM: null }
+				: sampleSummary(samples);
 	return ok(performance);
 }

@@ -29,18 +29,22 @@
 	/** What the app knows about this sport. */
 	const descriptor = $derived(getSport(sport));
 	/** Whether this sport is measured in watts. */
-	const ride = $derived(descriptor.ok && descriptor.value.unit === 'watts');
+	const watts = $derived(descriptor.ok && descriptor.value.unit === 'watts');
 	/** Whether pace is shown per 100 metres rather than per kilometre. */
 	const swim = $derived(sport === 'swim');
+	/** The name of the table. */
+	const title = $derived(
+		sport === 'row' ? m.row_zones : watts ? m.bike_zones : swim ? m.swim_zones : m.run_zones
+	);
 	/** The zones for power or pace; null when unknown. */
-	const main = $derived(zones?.ok ? (ride ? zones.value.power : zones.value.pace) : null);
+	const main = $derived(zones?.ok ? (watts ? zones.value.power : zones.value.pace) : null);
 	/** The zones for heart rate; null when unknown. */
 	const heart = $derived(zones?.ok && usesHr ? zones.value.heartRate : null);
 	/** The seven rows of the table. */
 	const rows = $derived(
 		Array.from({ length: 7 }, (_, index) => ({
 			name: zoneName(index),
-			main: main ? zoneRangeShort(ride ? 'power' : 'pace', main.zones[index]!) : '--',
+			main: main ? zoneRangeShort(watts ? 'power' : 'pace', main.zones[index]!) : '--',
 			bpm: heart ? zoneRangeShort('heartRate', heart.zones[index]!) : '--'
 		}))
 	);
@@ -52,12 +56,12 @@
 	{:else}
 		<table>
 			<caption class="visually-hidden">
-				{ride ? m.bike_zones : swim ? m.swim_zones : m.run_zones}
+				{title}
 			</caption>
 			<thead>
 				<tr>
 					<th><span class="visually-hidden">{m.zone}</span></th>
-					<th>{ride ? m.watts : swim ? m.min_per_100m : m.min_per_km}</th>
+					<th>{watts ? m.watts : swim ? m.min_per_100m : m.min_per_km}</th>
 					{#if usesHr}<th>{m.heart}</th>{/if}
 				</tr>
 			</thead>

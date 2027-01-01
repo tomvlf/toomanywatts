@@ -24,6 +24,7 @@ import {
 } from './model';
 import type { DeviceClock, DeviceGateway } from './ports';
 import { speedFromPower } from '$lib/shared-kernel/road-model';
+import { rowingSpeed } from '$lib/shared-kernel/rowing';
 
 // The road model moved to the shared kernel so riding can use the same physics (decision D10).
 export {
@@ -117,6 +118,11 @@ export const simulatedTrainer: DeviceInfo = {
 
 /** Cycling default when no script is given: 100 to 200 W over ten minutes. */
 const defaultRide: RideScript = ramp();
+/** A machine that only reports: the rower's own watts, and the speed they give on a rowing machine. */
+const steadyRow: RideScript = (elapsedMs) => {
+	const { power } = ramp({ from: 120, to: 180 })(elapsedMs);
+	return { power, cadence: 24, hr: simulatedHeartRate(power ?? 0) };
+};
 /** Running default: a steady 12 km/h at 170 steps/min and 110 bpm. */
 const steadyRun: RunScript = () => ({ speed: 12, cadence: 170, hr: 110 });
 
@@ -143,7 +149,7 @@ export function SimulatedTrainerGateway({
 }: {
 	/** The time, and a way to send the next reading. */
 	clock: DeviceClock;
-	/** A bike or a treadmill. */
+	/** A bike, a treadmill or a rowing machine. */
 	sport?: SportId;
 	/** The known sports. */
 	registry?: SportRegistry;
@@ -169,10 +175,11 @@ export function SimulatedTrainerGateway({
 } {
 	const descriptor = getSport(sport, registry);
 	const running = descriptor.ok && descriptor.value.unit === 'pace';
+	const rowing = descriptor.ok && descriptor.value.id === 'row';
 	// The simulated machine can do every control; the sport narrows it.
 	const features = capabilities(
 		{ erg: true, resistance: true, slope: true, speed: true, incline: true },
-		{ power: true, cadence: true, hr: true, speed: running || massKg !== null }
+		{ power: true, cadence: true, hr: true, speed: running || rowing || massKg !== null }
 	);
 	const sampleListeners = new Set<(sample: SensorSample) => void>();
 	const dropListeners = new Set<(reason: string) => void>();
@@ -222,13 +229,20 @@ export function SimulatedTrainerGateway({
 		return sensorSample(at, { speed, cadence: runner.cadence, hr: runner.hr, power: null });
 	}
 
+	/** Build one rowing sample: nobody sets a rowing machine's power but the rower. */
+	function rowSample(at: number, elapsed: number): SensorSample {
+		const rower = ((script as RideScript | undefined) ?? steadyRow)(elapsed);
+		const metres = rower.power === null ? null : rowingSpeed(rower.power);
+		return sensorSample(at, { ...rower, speed: metres === null ? null : metres * 3.6 });
+	}
+
 	/** Plans the next made-up measurement. */
 	function schedule() {
 		cancelTimer = clock.after(intervalMs, () => {
 			if (!connected) return;
 			const at = clock.now();
 			const elapsed = at - (startedAt ?? at);
-			const sample = running ? runSample(at, elapsed) : rideSample(at, elapsed);
+			const sample = (running ? runSample : rowing ? rowSample : rideSample)(at, elapsed);
 			for (const listener of [...sampleListeners]) listener(sample);
 			schedule();
 		});

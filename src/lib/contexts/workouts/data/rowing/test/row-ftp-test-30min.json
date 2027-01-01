@@ -1,0 +1,105 @@
+{
+	"version": "0.4.0",
+	"title": "Rowing test 30 min",
+	"description": "Row as far as you can in thirty minutes, as evenly as you can. Your best twenty minutes give your rowing FTP.",
+	"sport": "rowing",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "power",
+						"start": {
+							"percent": 50,
+							"of": "ftp"
+						},
+						"end": {
+							"percent": 75,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 180
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "power",
+						"value": {
+							"percent": 50,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "step",
+					"note": "As hard as you can hold for thirty minutes.",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 1800
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "power",
+						"value": {
+							"percent": 95,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "power",
+						"start": {
+							"percent": 60,
+							"of": "ftp"
+						},
+						"end": {
+							"percent": 45,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		}
+	]
+}

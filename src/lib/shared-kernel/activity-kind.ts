@@ -105,6 +105,12 @@ const SWIM_WORDS: Record<Locale, Partial<Record<ActivityKind, string>>> = {
 	}
 };
 
+const ROW_WORDS: Record<Locale, Partial<Record<ActivityKind, string>>> = {
+	en: { indoor: 'Indoor row', 'on-water': 'Row on the water' },
+	fr: { indoor: 'Rameur', 'on-water': 'Aviron sur l’eau' },
+	nl: { indoor: 'Indoorroeien', 'on-water': 'Roeien op het water' }
+};
+
 /**
  * The kind's name for its sport in a locale; the sport's own label when there is no kind.
  * Pass the sport label already localized (sportName) so the fallback speaks too.
@@ -119,5 +125,6 @@ export function kindLabel(
 	if (sport === 'ride') return RIDE_WORDS[locale][kind] ?? sportLabel;
 	if (sport === 'run') return RUN_WORDS[locale][kind] ?? sportLabel;
 	if (sport === 'swim') return SWIM_WORDS[locale][kind] ?? sportLabel;
+	if (sport === 'row') return ROW_WORDS[locale][kind] ?? sportLabel;
 	return sportLabel;
 }

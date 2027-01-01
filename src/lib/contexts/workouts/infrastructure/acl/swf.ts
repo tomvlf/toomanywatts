@@ -15,7 +15,8 @@ export const RAMP_STEP_SECONDS = 60;
 const SPORT = {
 	cycling: { id: 'ride', quantity: 'power' },
 	running: { id: 'run', quantity: 'speed' },
-	swimming: { id: 'swim', quantity: 'speed' }
+	swimming: { id: 'swim', quantity: 'speed' },
+	rowing: { id: 'row', quantity: 'power' }
 } as const;
 
 /** Removes the tiny errors that computers make with fractions. */

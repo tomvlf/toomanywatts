@@ -19,7 +19,7 @@ export type QuickWorkout = Readonly<{
 }>;
 
 /**
- * The Add sheet's rows: an easy ride, a hard ride, an easy run and two swims, about these minutes. The
+ * The Add sheet's rows: an easy ride, a hard ride, an easy run, two swims and two rows, about these minutes. The
  * calendar leaves out the sports that somebody does not do.
  */
 const TARGETS: readonly { sport: SportId; intensity: 'easy' | 'hard'; minutes: number }[] = [
@@ -27,7 +27,9 @@ const TARGETS: readonly { sport: SportId; intensity: 'easy' | 'hard'; minutes: n
 	{ sport: 'ride', intensity: 'hard', minutes: 60 },
 	{ sport: 'run', intensity: 'easy', minutes: 40 },
 	{ sport: 'swim', intensity: 'easy', minutes: 40 },
-	{ sport: 'swim', intensity: 'hard', minutes: 30 }
+	{ sport: 'swim', intensity: 'hard', minutes: 30 },
+	{ sport: 'row', intensity: 'easy', minutes: 45 },
+	{ sport: 'row', intensity: 'hard', minutes: 45 }
 ];
 
 /** At most this many minutes off a row's target. */

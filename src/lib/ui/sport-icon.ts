@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/** @file The shared line icons for rides, runs, swims and other activities. */
+/** @file The shared line icons for rides, runs, swims, rows and other activities. */
 
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 
@@ -12,6 +12,9 @@ const runner =
 const swim =
 	'M14.5 4.5a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0z' +
 	'M3 11l4-3 4 2 4-1M7 8l2-3M2 15c3-3 5 3 8 0s5 3 8 0 4 0 4 0M2 19c3-3 5 3 8 0s5 3 8 0 4 0 4 0';
+const rower =
+	'M11.7 4.5a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0z' +
+	'M14 8.5L15.5 14.5L9.5 12L6 14.5M14 9L7.5 10.5M7.5 10.5L17.5 21M2.5 17.5H21.5';
 const pulse = 'M3 12h4l3-7 4 14 3-7h4';
 const rideMarks: Partial<Record<ActivityKind, string>> = {
 	mtb: 'M1.5 8.5l2.5-4 1.5 2 1.2-1.5 1.8 3.5',
@@ -33,5 +36,7 @@ export function sportIconPath(sport: string, kind: ActivityKind | null = null): 
 			? runner + ((kind && runMarks[kind]) ?? '')
 			: sport === 'swim'
 				? swim
-				: pulse;
+				: sport === 'row'
+					? rower
+					: pulse;
 }

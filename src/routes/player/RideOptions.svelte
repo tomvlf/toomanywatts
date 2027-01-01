@@ -252,7 +252,7 @@
 			<p class="row message" role="alert">{refusal.message}</p>
 		{/if}
 	{:else}
-		{#if view && session.workout}
+		{#if view && session.workout && controls.length}
 			<label class="row">
 				<span>{m.trainer_holds}</span>
 				<input type="checkbox" checked={view.erg} onchange={toggleErg} />

@@ -10,7 +10,7 @@ import type { Messages } from './en';
 export const fr: Messages = {
 	meta_title: 'Too Many Watts : sachez quoi rouler aujourd’hui',
 	meta_description:
-		'Une application d’entraînement gratuite pour le vélo, la course à pied et la natation. Elle planifie votre saison, pilote votre home trainer et montre votre forme. Sans compte, et vos données restent sur votre appareil.',
+		'Une application d’entraînement gratuite pour le vélo, la course à pied, la natation et l’aviron. Elle planifie votre saison, pilote votre home trainer et montre votre forme. Sans compte, et vos données restent sur votre appareil.',
 	meta_og_title: 'Sachez quoi rouler aujourd’hui',
 	meta_og_description:
 		'Too Many Watts planifie votre saison, pilote votre home trainer et montre votre forme. Gratuit, sans compte.',
@@ -33,7 +33,7 @@ export const fr: Messages = {
 
 	what_h2: 'Une route vers votre objectif',
 	what_p:
-		'Choisissez une gran fondo, 100 km, une course par étapes, un semi-marathon, un marathon, 1 500 m de nage ou 3/5 km en eau libre, et les jours où vous pouvez vous entraîner. Vous obtenez chaque semaine jusqu’à ce jour, et la route change quand votre entraînement change.',
+		'Choisissez une gran fondo, 100 km, une course par étapes, un semi-marathon, un marathon, 1 500 m de nage, 3/5 km en eau libre ou une course d’aviron du 2 000 m au semi-marathon, et les jours où vous pouvez vous entraîner. Vous obtenez chaque semaine jusqu’à ce jour, et la route change quand votre entraînement change.',
 	what_note: 'Pas encore d’objectif ? Choisissez « Get fitter » (devenez plus fort).',
 	what_alt:
 		'La page du coach : une saison dessinée en route qui monte vers une gran fondo dans 73 jours, avec la sortie difficile du jour.',
@@ -53,7 +53,7 @@ export const fr: Messages = {
 
 	lib_h2: 'Trouvez votre prochain entraînement',
 	lib_p:
-		'Filtrez la bibliothèque par durée et par effort. Chaque entraînement est dessiné en sa forme : l’échauffement, les intervalles et le retour au calme, chaque étape dans la couleur de sa zone. Les entraînements de natation utilisent mètres et repos, avec une page piscine en grands caractères qui fonctionne hors ligne.',
+		'Filtrez la bibliothèque par durée et par effort. Chaque entraînement est dessiné en sa forme : l’échauffement, les intervalles et le retour au calme, chaque étape dans la couleur de sa zone. Les entraînements de natation utilisent mètres et repos, avec une page piscine en grands caractères qui fonctionne hors ligne. Les entraînements d’aviron sont en minutes et en watts.',
 	lib_alt:
 		'La page bibliothèque : des entraînements tempo d’une heure comme 20 × 1 min et 3 × 12 min, chacun dessiné en intervalles, avec un bouton Start à côté.',
 
@@ -140,7 +140,7 @@ export const fr: Messages = {
 	cmp_zwift_tmw: 'Pas de jeu : votre cible, votre puissance et le temps restant',
 	cmp_tr_price: '21,99 $ par mois ou 209,99 $ par an',
 	cmp_tr_for: 'Plans vélo adaptatifs dans ses propres apps',
-	cmp_tr_tmw: 'Des plans gratuits, pour les coureurs et nageurs aussi',
+	cmp_tr_tmw: 'Des plans gratuits, pour les coureurs, nageurs et rameurs aussi',
 	cmp_strava_price: 'Gratuit, ou 10,99 € par mois ou 69,99 € par an',
 	cmp_strava_for: 'Amis, clubs et segments',
 	cmp_strava_tmw: 'Forme, heatmap et plan d’entraînement sans abonnement',

@@ -238,6 +238,34 @@ describe('FIT normalized activity codec', () => {
 	});
 });
 
+it.each([
+	['indoor', 'indoor'],
+	['on-water', null]
+] as const)('writes and reads a row, %s', (kind, read) => {
+	const encoded = encodeFit({
+		sport: 'row',
+		kind,
+		startedAt: start,
+		samples: Array.from({ length: 3 }, (_, second) => ({
+			at: start + second * 1000,
+			power: 180,
+			hr: 140,
+			cadence: 24,
+			speed: 4,
+			lat: null,
+			lng: null,
+			alt: null
+		})),
+		laps: []
+	});
+	if (!encoded.ok) throw new Error(encoded.error);
+	// FIT has no sub-sport for a boat, so the kind of a row outside comes from its positions.
+	expect(parseFit(encoded.value)).toMatchObject({
+		ok: true,
+		value: { sport: 'row', kind: read, samples: [{ power: 180, cadence: 24 }, {}, {}] }
+	});
+});
+
 it('maps FIT sub-sports onto display kinds and leaves the rest unknown', () => {
 	expect(subSportKind('mountain')).toBe('mtb');
 	expect(subSportKind('gravel_cycling')).toBe('gravel');
@@ -247,6 +275,7 @@ it('maps FIT sub-sports onto display kinds and leaves the rest unknown', () => {
 	expect(subSportKind('trail')).toBe('trail');
 	expect(subSportKind('lap_swimming')).toBe('pool');
 	expect(subSportKind('open_water')).toBe('open-water');
+	expect(subSportKind('indoor_rowing')).toBe('indoor');
 	expect(subSportKind('generic')).toBeNull();
 	expect(subSportKind(58)).toBeNull();
 	expect(subSportKind(undefined)).toBeNull();

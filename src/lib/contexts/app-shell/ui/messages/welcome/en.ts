@@ -9,7 +9,7 @@
 export const en = {
 	meta_title: 'Too Many Watts: know what to ride today',
 	meta_description:
-		'A free training app for cycling, running and swimming. It plans your season, runs your smart trainer and shows how fit you are. No account, and your data stays on your device.',
+		'A free training app for cycling, running, swimming and rowing. It plans your season, runs your smart trainer and shows how fit you are. No account, and your data stays on your device.',
 	meta_og_title: 'Know what to ride today',
 	meta_og_description:
 		'Too Many Watts plans your season, runs your smart trainer and shows how fit you are. Free, without an account.',
@@ -31,7 +31,7 @@ export const en = {
 
 	what_h2: 'A road to your goal',
 	what_p:
-		'Pick a gran fondo, 100 km, a stage race, a half marathon, a marathon, a 1,500 m swim or a 3/5 km open-water swim, and the days you can train. You get every week up to that day, and the road changes when your training does.',
+		'Pick a gran fondo, 100 km, a stage race, a half marathon, a marathon, a 1,500 m swim, a 3/5 km open-water swim or a rowing race from 2,000 m to a half marathon, and the days you can train. You get every week up to that day, and the road changes when your training does.',
 	what_note: 'No goal yet? Choose “Get fitter”.',
 	what_alt:
 		"The coach page: a season drawn as a road uphill to a gran fondo in 73 days, with today's hard ride.",
@@ -51,7 +51,7 @@ export const en = {
 
 	lib_h2: 'Find your next workout',
 	lib_p:
-		"Filter the library by time and effort. Every workout is drawn as its shape: the warm-up, the intervals and the cool-down, each step in its zone's color. Swimming workouts use metres and rest, with a large-step pool page that works offline.",
+		"Filter the library by time and effort. Every workout is drawn as its shape: the warm-up, the intervals and the cool-down, each step in its zone's color. Swimming workouts use metres and rest, with a large-step pool page that works offline. Rowing workouts are in minutes and watts.",
 	lib_alt:
 		'The library page: one-hour tempo workouts such as 20 × 1 min and 3 × 12 min, each drawn as its intervals, with a Start button beside.',
 
@@ -134,7 +134,7 @@ export const en = {
 	cmp_zwift_tmw: 'No game: your target, your power and the time left',
 	cmp_tr_price: '$21.99 a month or $209.99 a year',
 	cmp_tr_for: 'Adaptive cycling plans in its own apps',
-	cmp_tr_tmw: 'Plans for free, and for runners and swimmers too',
+	cmp_tr_tmw: 'Plans for free, and for runners, swimmers and rowers too',
 	cmp_strava_price: 'Free, or €10.99 a month or €69.99 a year',
 	cmp_strava_for: 'Friends, clubs and segments',
 	cmp_strava_tmw: 'Fitness, a heatmap and a training plan without a subscription',

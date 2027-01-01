@@ -117,6 +117,7 @@ describe('prepareRide', () => {
 			course: null,
 			mass: null,
 			keepAwake: false,
+			driven: true,
 			resistance: true
 		});
 		expect(activity.loadWorkoutPlan).not.toHaveBeenCalled();
@@ -187,10 +188,7 @@ describe('prepareRide', () => {
 		const input = makeInput(course, fakeSession(), fakeChoices());
 		const result = await prepareRide(input);
 		expect(result).toBeNull();
-		expect(input.onSheetError).toHaveBeenCalledWith(
-			'course',
-			expect.stringContaining('bad file')
-		);
+		expect(input.onSheetError).toHaveBeenCalledWith('course', expect.stringContaining('bad file'));
 		expect(input.onPlanError).not.toHaveBeenCalled();
 	});
 
@@ -234,9 +232,7 @@ describe('prepareRide', () => {
 
 		it('refuses when the prescribed workout changed', async () => {
 			const input = makeInput(planned, fakeSession(), fakeChoices(), {
-				checkPlannedSession: vi
-					.fn()
-					.mockResolvedValue(ok({ ...prescription, workoutId: 'w2' }))
+				checkPlannedSession: vi.fn().mockResolvedValue(ok({ ...prescription, workoutId: 'w2' }))
 			});
 			const result = await prepareRide(input);
 			expect(result).toBeNull();

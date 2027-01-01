@@ -1,0 +1,105 @@
+{
+	"version": "0.4.0",
+	"title": "Threshold row 2 × 15 min",
+	"description": "Two long blocks at about the power you can hold for an hour.",
+	"sport": "rowing",
+	"content": [
+		{
+			"type": "section",
+			"phase": "warmup",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 600
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "power",
+						"start": {
+							"percent": 50,
+							"of": "ftp"
+						},
+						"end": {
+							"percent": 75,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "main",
+			"content": [
+				{
+					"type": "repeat",
+					"count": 2,
+					"content": [
+						{
+							"type": "step",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 900
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "power",
+								"value": {
+									"percent": 96,
+									"of": "ftp"
+								}
+							}
+						},
+						{
+							"type": "step",
+							"effort": "rest",
+							"volume": {
+								"type": "constant",
+								"quantity": "duration",
+								"value": 240
+							},
+							"intensity": {
+								"type": "constant",
+								"quantity": "power",
+								"value": {
+									"percent": 50,
+									"of": "ftp"
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"type": "section",
+			"phase": "cooldown",
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 300
+					},
+					"intensity": {
+						"type": "ramp",
+						"quantity": "power",
+						"start": {
+							"percent": 60,
+							"of": "ftp"
+						},
+						"end": {
+							"percent": 45,
+							"of": "ftp"
+						}
+					}
+				}
+			]
+		}
+	]
+}

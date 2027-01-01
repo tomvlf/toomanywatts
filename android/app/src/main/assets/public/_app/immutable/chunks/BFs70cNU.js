@@ -1,0 +1,1 @@
+import{$ as e}from"./N202eoiX.js";var t=e({on:!1});function n(e){t.on=e,typeof document<`u`&&(e?document.documentElement.dataset.rideFocus=``:delete document.documentElement.dataset.rideFocus)}export{n,t};

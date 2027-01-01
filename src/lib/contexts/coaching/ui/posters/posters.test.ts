@@ -17,12 +17,22 @@ describe('posterGoals', () => {
 		expect(goals.at(-1)).toMatchObject({ name: 'Get fitter', template: null });
 		for (const template of GOAL_TEMPLATES) expect(posterFor(goals, template.id)).toBeDefined();
 		expect(posterFor(goals, 'swim-1500')).toMatchObject({
-			name: '1,500 m swim',
+			name: '1,500\u00a0m swim',
 			size: 'In the pool',
 			art: 'swim-1500'
 		});
 		expect(posterFor(goals, 'open-water-3')).toMatchObject({ name: '3 km swim' });
 		expect(posterFor(goals, 'open-water-5')).toMatchObject({ name: '5 km swim' });
+		expect(
+			['row-2000', 'head-race', 'row-half'].map((id) => {
+				const { name, size } = posterFor(goals, id)!;
+				return [name, size];
+			})
+		).toEqual([
+			['2,000\u00a0m row', 'Race'],
+			['Head race', '6 km river'],
+			['Row half marathon', '21 km']
+		]);
 	});
 
 	it('offers a faster aim on its event instead of a second poster', () => {
@@ -65,6 +75,10 @@ it('loads water posters and land only for the goals that have them', async () =>
 	expect(look).toMatchObject({ sport: 'swim', water: { wide: 2.3, floats: true } });
 	expect(look.season).toBeTypeOf('function');
 	expect(await drawPoster('swim-1500', 174, 140)).toContain('<');
+	for (const id of ['row-2000', 'head-race', 'row-half'] as const) {
+		expect(await loadLand(id)).toMatchObject({ sport: 'row' });
+		expect(await drawPoster(id, 174, 140)).toContain('<');
+	}
 	expect(await drawPoster('gran-fondo', 174, 140)).toContain('<');
 });
 

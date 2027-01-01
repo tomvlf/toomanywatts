@@ -117,7 +117,9 @@ it('labels every row and cites only listed references', () => {
 		Array.from(section('References').matchAll(/^- \*\*\[([^\]]+)\]\*\*/gm), (m) => m[1]!)
 	);
 	const body = doc.slice(0, doc.indexOf('\n## References\n'));
-	const cited = new Set(Array.from(body.matchAll(/\[([A-Z][a-z]+ \d{4}[a-z]?)\]/g), (m) => m[1]!));
+	const cited = new Set(
+		Array.from(body.matchAll(/\[([A-Z][a-z]+\d? \d{4}[a-z]?)\]/g), (m) => m[1]!)
+	);
 	expect([...cited].filter((key) => !listed.has(key)).sort()).toEqual([]);
 	expect([...listed].filter((key) => !cited.has(key)).sort()).toEqual([]);
 	for (const entry of section('References').split('\n- ').slice(1))

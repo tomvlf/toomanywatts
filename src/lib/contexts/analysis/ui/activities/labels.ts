@@ -2,7 +2,7 @@
 import { formatDate, formatNumber, hours, shortHours } from '$lib/shared-kernel/format';
 import { formatPace } from '$lib/shared-kernel/units';
 import { unitWords } from '$lib/shared-kernel/locale';
-import { getSport } from '$lib/shared-kernel/sports';
+import { getSport, paceShownOver } from '$lib/shared-kernel/sports';
 import { messages } from '../messages';
 import {
 	addDays,
@@ -134,12 +134,12 @@ export function blockButtonName(
 export const formatUp = (metres: number | null) =>
 	metres === null ? '--' : `${formatNumber(metres)} m`;
 
-/** A run's speed is its pace ("5:39 /km"), any other sport's is km/h; `--` when unknown. */
+/** A speed as the sport says it: "5:39 /km", "2:05 /500 m" or "28.4 km/h"; `--` when unknown. */
 export function formatSpeed(sport: string, kmh: number | null): string {
 	if (kmh === null || !(kmh > 0)) return '--';
 	const known = getSport(sport);
-	if (known.ok && known.value.unit === 'pace')
-		return formatPace(3600 / kmh, known.value.paceMetres ?? 1000).replace(' min/', ' /');
+	const metres = known.ok ? paceShownOver(known.value) : null;
+	if (metres !== null) return formatPace(3600 / kmh, metres).replace(' min/', ' /');
 	return `${formatNumber(kmh, 1, true)} km/h`;
 }
 

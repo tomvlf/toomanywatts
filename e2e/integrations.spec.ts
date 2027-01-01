@@ -363,7 +363,7 @@ test('imports history in windows, lists skips and continues without refetching',
 	);
 	await history.locator('summary', { hasText: '1 skipped' }).click();
 	await expect(history).toContainText('Forest walk');
-	await expect(history).toContainText('Only rides, runs and swims are imported (this is Hike).');
+	await expect(history).toContainText('Only rides, runs, swims and rows are imported (this is Hike).');
 	const lists = sent
 		.slice(before)
 		.filter((request) => request.method() === 'GET' && request.url().includes('/activities?'));

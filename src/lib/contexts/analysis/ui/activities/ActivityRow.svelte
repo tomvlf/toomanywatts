@@ -144,6 +144,9 @@
 	.tile[data-sport='swim'] {
 		background: var(--color-activities-swim);
 	}
+	.tile[data-sport='row'] {
+		background: var(--color-activities-row);
+	}
 	.title {
 		display: grid;
 		min-width: 0;

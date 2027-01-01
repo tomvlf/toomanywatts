@@ -148,10 +148,12 @@ const pairs: [string, string, number][] = [
 	['--color-activities-ride', '--color-surface', MARK],
 	['--color-activities-run', '--color-surface', MARK],
 	['--color-activities-swim', '--color-surface', MARK],
+	['--color-activities-row', '--color-surface', MARK],
 	['--color-activities-other', '--color-surface', MARK],
 	['--color-activities-ink', '--color-activities-ride', TEXT],
 	['--color-activities-ink', '--color-activities-run', TEXT],
 	['--color-activities-ink', '--color-activities-swim', TEXT],
+	['--color-activities-ink', '--color-activities-row', TEXT],
 	['--color-activities-ink', '--color-activities-other', TEXT],
 	['--color-surface', '--color-text-strong', TEXT],
 	// The climbs map: marks and names on land, and best times in the list.
@@ -281,7 +283,7 @@ describe('color schemes', () => {
 
 	it('keeps every goal poster readable', () => {
 		const { tokens } = base;
-		expect(posters).toHaveLength(13);
+		expect(posters).toHaveLength(16);
 		const failures = posters
 			.flatMap((name): [string, string][] => {
 				const [sky, ink, deep] = ['sky', 'ink', 'ground-3'].map(

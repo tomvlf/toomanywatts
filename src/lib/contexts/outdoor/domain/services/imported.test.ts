@@ -195,6 +195,38 @@ describe('imported activity normalization', () => {
 		expect(ride.ok && ride.activity.samples).toEqual([]);
 	});
 
+	it('knows a row with positions was on the water, and one without them stays unnamed', () => {
+		const onWater = importedFromFit('row.fit', 'row', {
+			startedAt: start,
+			samples: [sample(start), sample(start + 1000, { lat: 51.00003 })]
+		});
+		expect(onWater).toMatchObject({ ok: true, activity: { sport: 'row', kind: 'on-water' } });
+		const machine = importedFromFit('machine.fit', 'row', {
+			startedAt: start,
+			samples: [sample(start, { lat: null, lng: null })]
+		});
+		expect(machine.ok && machine.activity).not.toHaveProperty('kind');
+		const ride = importedFromFit('ride.fit', 'ride', {
+			startedAt: start,
+			samples: [sample(start)]
+		});
+		expect(ride.ok && ride.activity).not.toHaveProperty('kind');
+	});
+
+	it('gives a GPX row its speed from the path, because a rower reads a split', () => {
+		const points = Array.from({ length: 20 }, (_, second) => ({
+			lat: 51 + second * 0.000036,
+			lng: 4,
+			alt: null,
+			time: start + second * 1000
+		}));
+		const row = importedFromGpx('row.gpx', 'row', { segments: [points] });
+		if (!row.ok) throw new Error(row.reason);
+		expect(row.activity.kind).toBe('on-water');
+		// 0.000036 degrees of latitude is about 4 metres.
+		expect(row.activity.samples[10]!.speedMps).toBeCloseTo(4, 1);
+	});
+
 	it('turns GPX extension readings into samples, never inventing speed or a repeated second', () => {
 		const entry = importedFromGpx('activities/3.gpx', 'ride', {
 			segments: [

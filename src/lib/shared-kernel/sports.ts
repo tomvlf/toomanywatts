@@ -7,7 +7,7 @@
 import { err, ok, type Result } from './types';
 import { getLocale, plural, type Locale } from './locale';
 
-/** Open identifiers. Built-ins: ride, run. */
+/** Open identifiers. Built-ins: ride, run, swim, row. */
 export type SportId = string;
 /** How an indoor machine can be steered for a sport. */
 export type IndoorControl = 'erg' | 'resistance' | 'slope' | 'speed' | 'incline';
@@ -46,10 +46,14 @@ export interface SportDescriptor {
 	readonly autoPauseSpeed: number;
 	/** The distance a pace is shown over, in metres: 1000 for min/km, 100 for a swim. Stored paces stay per km. */
 	readonly paceMetres?: number;
+	/** Whether this sport is done on level water, where a height in a file is only noise. */
+	readonly level?: boolean;
 	/** Largest believable speed in metres per second; absent when nobody knows it for this sport. */
 	readonly topSpeed?: number;
 	/** Whether this sport can be recorded from the app. */
 	readonly records?: boolean;
+	/** Whether pages other than Coach show this sport only once somebody does it. */
+	readonly onceUsed?: boolean;
 	/** Whether Coach may prescribe this sport. */
 	readonly coached?: boolean;
 	/** Primary intensity; raw speed and interval targets retain their own measurement units. */
@@ -68,6 +72,7 @@ export const defaultSport = 'ride';
 export function sportId(id?: SportId): SportId {
 	if (id === undefined || id === 'Ride') return defaultSport;
 	if (id === 'Run') return 'run';
+	if (id === 'Row' || id === 'Rowing') return 'row';
 	return id === 'Swim' || id === 'Swimming' ? 'swim' : id;
 }
 
@@ -77,6 +82,8 @@ function descriptor(value: SportDescriptor): SportDescriptor {
 		...value,
 		paceMetres: value.paceMetres ?? 1000,
 		records: value.records ?? true,
+		onceUsed: value.onceUsed ?? false,
+		level: value.level ?? false,
 		coached: value.coached ?? true,
 		indoorControl: Object.freeze([...value.indoorControl]),
 		outdoorSensors: Object.freeze([...value.outdoorSensors]),
@@ -124,10 +131,30 @@ export const SPORTS: SportRegistry = Object.freeze({
 		load: 'sTSS',
 		autoPauseSpeed: 0.2,
 		paceMetres: 100,
+		level: true,
 		topSpeed: 3,
 		records: false,
+		onceUsed: true,
 		coached: true,
 		unit: 'pace'
+	}),
+	// The rowing machine and the boat. Watts carry the training; the split per 500 m is shown beside
+	// them. Nothing on a rowing machine is steered: the rower sets the pace.
+	row: descriptor({
+		id: 'row',
+		label: 'Row',
+		indoorControl: [],
+		outdoorSensors: ['gps', 'hr', 'cadence', 'power'],
+		metrics: ['powerCurve', 'bestEfforts', 'decoupling', 'load', 'eddington'],
+		load: 'powerTSS',
+		autoPauseSpeed: 0.5,
+		paceMetres: 500,
+		level: true,
+		topSpeed: 8,
+		records: true,
+		onceUsed: true,
+		coached: true,
+		unit: 'watts'
 	})
 });
 
@@ -165,22 +192,39 @@ export function getSport(id: SportId, registry: SportRegistry = SPORTS): Result<
 }
 
 /**
- * The sports a page offers: those the app can record, and another one only once it is used. So
- * somebody who never swims sees no swimming.
+ * The sports a page offers: riding and running always, and a sport such as swimming or rowing only once
+ * it is used. So somebody who never swims sees no swimming.
  */
 export function offeredSports(
 	used: Iterable<SportId>,
 	registry: SportRegistry = SPORTS
 ): SportDescriptor[] {
 	const known = new Set([...used].map(sportId));
-	return Object.values(registry).filter(({ id, records }) => records !== false || known.has(id));
+	return Object.values(registry).filter(({ id, onceUsed }) => !onceUsed || known.has(id));
+}
+
+/**
+ * The metres this sport writes its speed over as a pace, such as the split per 500 m of a row; null
+ * for a sport that shows kilometres an hour.
+ */
+export const paceShownOver = (
+	sport: Pick<SportDescriptor, 'unit' | 'paceMetres'>
+): number | null => {
+	const metres = sport.paceMetres ?? 1000;
+	return sport.unit === 'pace' || metres !== 1000 ? metres : null;
+};
+
+/** Whether effort in this sport is measured in watts, so that it has an FTP. */
+export function measuredInWatts(id: SportId, registry: SportRegistry = SPORTS): boolean {
+	const found = getSport(id, registry);
+	return found.ok && found.value.unit === 'watts';
 }
 
 /** The on-screen names of the built-in sports, per locale. */
 const SPORT_NAMES: Record<Locale, Record<string, string>> = {
-	en: { ride: 'Ride', run: 'Run', swim: 'Swim' },
-	fr: { ride: 'Vélo', run: 'Course à pied', swim: 'Natation' },
-	nl: { ride: 'Fietsrit', run: 'Loop', swim: 'Zwemmen' }
+	en: { ride: 'Ride', run: 'Run', swim: 'Swim', row: 'Row' },
+	fr: { ride: 'Vélo', run: 'Course à pied', swim: 'Natation', row: 'Aviron' },
+	nl: { ride: 'Fietsrit', run: 'Loop', swim: 'Zwemmen', row: 'Roeien' }
 };
 
 /**
@@ -195,19 +239,25 @@ const SPORT_NOUNS: Record<Locale, Record<string, { one: string; other: string }>
 	en: {
 		ride: { one: 'ride', other: 'rides' },
 		run: { one: 'run', other: 'runs' },
-		swim: { one: 'swim', other: 'swims' }
+		swim: { one: 'swim', other: 'swims' },
+		row: { one: 'row', other: 'rows' }
 	},
 	fr: {
 		ride: { one: 'sortie', other: 'sorties' },
 		run: { one: 'course à pied', other: 'courses à pied' },
-		swim: { one: 'séance de natation', other: 'séances de natation' }
+		swim: { one: 'séance de natation', other: 'séances de natation' },
+		row: { one: 'séance d’aviron', other: 'séances d’aviron' }
 	},
 	nl: {
 		ride: { one: 'rit', other: 'ritten' },
 		run: { one: 'loop', other: 'looptrainingen' },
-		swim: { one: 'zwemtraining', other: 'zwemtrainingen' }
+		swim: { one: 'zwemtraining', other: 'zwemtrainingen' },
+		row: { one: 'roeitraining', other: 'roeitrainingen' }
 	}
 };
+
+/** Whether a sport has a noun of its own in every language. */
+export const hasNoun = (id: SportId): boolean => Object.hasOwn(SPORT_NOUNS.en, id);
 
 /** Return the localized singular or plural noun for a number of activities in this sport. */
 export function sportNoun(

@@ -113,7 +113,9 @@ const SPORTS: Readonly<Record<string, SportId>> = {
 	TrailRun: 'run',
 	Swim: 'swim',
 	OpenWaterSwim: 'swim',
-	PoolSwim: 'swim'
+	PoolSwim: 'swim',
+	Rowing: 'row',
+	VirtualRow: 'row'
 };
 
 /** Intervals.icu types that name a kind of ride or run; plain Ride and Run name none. */
@@ -126,7 +128,8 @@ const KINDS: Readonly<Record<string, ActivityKind>> = {
 	EMountainBikeRide: 'ebike',
 	TrailRun: 'trail',
 	OpenWaterSwim: 'open-water',
-	PoolSwim: 'pool'
+	PoolSwim: 'pool',
+	VirtualRow: 'indoor'
 };
 
 /** The kind an Intervals.icu activity type names, if any. */
@@ -207,7 +210,7 @@ export function decide(activity: RemoteActivity, stored: Stored): ImportDecision
 	if (!activity.type || !(activity.type in SPORTS))
 		return {
 			kind: 'skip',
-			reason: `Only rides, runs and swims are imported (this is ${activity.type ?? 'untyped'}).`
+			reason: `Only rides, runs, swims and rows are imported (this is ${activity.type ?? 'untyped'}).`
 		};
 	if (!activity.fileType)
 		return { kind: 'skip', reason: 'A manual entry without a recorded file.' };
@@ -245,19 +248,23 @@ export type ImportState = Readonly<{
  * Raise this when a change in the rules makes earlier imports incomplete: the whole history is
  * then listed once more, and only what is missing is fetched. Version 2 (2027-01-01) brings in
  * rides of the last day of each run and rides recorded with this app on another device. Version 3
- * brings in swims, which earlier rules marked as handled without fetching them.
+ * brings in swims, which earlier rules marked as handled without fetching them. Version 4 does the same
+ * for rows.
  */
-export const IMPORT_RULES = 3;
+export const IMPORT_RULES = 4;
 
 /**
- * What the next run must fetch although it was handled before: the swims that older rules skipped.
+ * What the next run must fetch although it was handled before: the swims and rows that older rules skipped.
  * Under today's rules, whatever an unfinished run still had to do.
  */
 export function retakeOf(previous: ImportState | null): Pick<ImportState, 'retake' | 'retaken'> {
 	if (!previous) return {};
-	if (previous.rules !== IMPORT_RULES) return { retake: ['swim'] };
+	const rules = previous.rules ?? 1;
+	const retake = new Set(previous.retake ?? []);
+	if (rules < 3) retake.add('swim');
+	if (rules < 4) retake.add('row');
 	return {
-		...(previous.retake?.length && { retake: previous.retake }),
+		...(retake.size && { retake: [...retake] }),
 		...(previous.retaken?.length && { retaken: previous.retaken })
 	};
 }

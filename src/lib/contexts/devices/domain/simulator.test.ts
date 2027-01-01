@@ -29,6 +29,41 @@ async function ride(
 	await clock.advance(minutes * 60_000);
 	return seen;
 }
+it('rows with the watts of the rower and the speed they give, and takes no command', async () => {
+	const clock = manualClock();
+	const sim = SimulatedTrainerGateway({ clock, sport: 'row' });
+	const seen: SensorSample[] = [];
+	sim.onSample((sample) => seen.push(sample));
+	const connected = await sim.connect('simulator');
+	expect(connected.ok && connected.value.capabilities).toMatchObject({
+		erg: false,
+		resistance: false,
+		speed: false,
+		telemetry: { power: true, cadence: true, speed: true, hr: true }
+	});
+	expect((await sim.setErgTarget(300)).ok).toBe(false);
+	await clock.advance(60_000);
+	expect(seen).toHaveLength(60);
+	const last = seen.at(-1)!;
+	expect(last.cadence).toBe(24);
+	expect(last.power).toBeGreaterThan(120);
+	expect(last.power).toBeLessThan(200);
+	// Concept2's rule: watts = 2.80 / pace³, with the pace in seconds per metre.
+	expect(2.8 * (last.speed! / 3.6) ** 3).toBeCloseTo(last.power!, 6);
+});
+it('rows without a speed while there are no watts', async () => {
+	const clock = manualClock();
+	const sim = SimulatedTrainerGateway({
+		clock,
+		sport: 'row',
+		script: () => ({ power: null, cadence: null, hr: null })
+	});
+	const seen: SensorSample[] = [];
+	sim.onSample((sample) => seen.push(sample));
+	await sim.connect('simulator');
+	await clock.advance(1000);
+	expect(seen).toEqual([{ at: 1000, power: null, cadence: null, hr: null, speed: null }]);
+});
 it('streams a scripted 100 to 300 W ramp at 1 Hz', async () => {
 	const seen = await ride(2);
 	expect(seen).toHaveLength(120);

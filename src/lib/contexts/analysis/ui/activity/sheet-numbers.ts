@@ -17,6 +17,7 @@ import type {
 import { firstWatt } from '../../application/queries/zones';
 import type { TrainingZone } from '../../application/dto';
 import {
+	countsStrokes,
 	distanceText,
 	hundredths,
 	paceOf,
@@ -75,15 +76,18 @@ export function headline(
 	const hr = measured?.avgHr ?? summary?.avgHr ?? null;
 	const time: NamedNumber = [m.stat_time, formatClock(totals.seconds)];
 
-	// A swim: distance, time and pace, in a pool too, then heart rate or the load. Water is flat.
-	if (detail.sport?.id === 'swim')
+	// Water is flat: distance, time and pace, in a pool or on a machine too, then the first
+	// that is known of power, heart rate and the load.
+	if (detail.sport?.level)
 		return [
 			[m.stat_distance, distanceText(metresOf(totals), pace)],
 			time,
 			[m.stat_pace, text(show('speed', totals.speed, pace))],
-			hr === null
-				? [m.stat_load, whole(loadOf(detail.recording))]
-				: [m.stat_heart_rate, text(show('hr', hr, false))]
+			power !== null
+				? [m.stat_power, text(show('power', power, false))]
+				: hr !== null
+					? [m.stat_heart_rate, text(show('hr', hr, false))]
+					: [m.stat_load, whole(loadOf(detail.recording))]
 		];
 
 	// Outdoor: distance, time, speed, climbing, then power or heart rate.
@@ -141,8 +145,12 @@ export function numberGroups(
 	const m = messages();
 	const { recording, notes } = detail;
 	const pace = paceOver(detail.sport);
-	/** Water is flat, and a swim has strokes instead of a cadence in turns. */
+	/** Water is flat. */
+	const level = !!detail.sport?.level;
+	/** A swim is measured without a cadence. */
 	const swim = detail.sport?.id === 'swim';
+	/** A rower's cadence counts strokes. */
+	const strokes = countsStrokes(pace);
 	const summary = recording.summary;
 	/** Writes a speed, or a pace for a run. */
 	const speed = (value: number | null | undefined) => text(show('speed', value, pace));
@@ -153,7 +161,7 @@ export function numberGroups(
 			rows: [
 				[m.stat_time, formatClock(totals.seconds)],
 				[m.stat_distance, distanceText(metresOf(totals), pace)],
-				...(swim
+				...(level
 					? []
 					: ([
 							[m.stat_climbing, text(show('elevation', totals.climbedM, false))]
@@ -175,7 +183,7 @@ export function numberGroups(
 			]
 		});
 	groups.push({
-		name: swim ? m.stat_heart_rate : m.heart_and_cadence,
+		name: swim ? m.stat_heart_rate : strokes ? m.heart_and_strokes : m.heart_and_cadence,
 		rows: [
 			[m.stat_average_hr, text(show('hr', measured?.avgHr ?? summary?.avgHr, false))],
 			[m.stat_highest_hr, text(show('hr', measured?.maxHr, false))],
@@ -183,7 +191,10 @@ export function numberGroups(
 			...(swim
 				? []
 				: ([
-						[m.stat_average_cadence, text(show('cadence', measured?.avgCadence, false))]
+						[
+							strokes ? m.stat_average_stroke_rate : m.stat_average_cadence,
+							text(show('cadence', measured?.avgCadence, pace))
+						]
 					] as NamedNumber[]))
 		]
 	});

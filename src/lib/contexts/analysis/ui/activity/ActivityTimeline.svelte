@@ -5,7 +5,7 @@
 	import { cssColors, onColorSchemeChange } from '$lib/ui/css-color';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { Timeline } from '../../application/queries/activity-streams';
-	import { CHANNELS, extent, panels, readout } from './timeline-chart';
+	import { channelOf, CHANNELS, extent, panels, readout } from './timeline-chart';
 	import { messages } from '../messages';
 
 	/** The page's words. */
@@ -19,10 +19,13 @@
 	 */
 	let {
 		line,
-		onselect
+		onselect,
+		strokes = false
 	}: {
 		/** The measurements over time. */
 		line: Timeline;
+		/** Whether the cadence counts strokes, as in rowing. */
+		strokes?: boolean;
 		/** A selected span in session-clock seconds; null when cleared. */
 		onselect?: (range: { from: number; to: number } | null) => void;
 	} = $props();
@@ -55,7 +58,7 @@
 	/** The number of the last point. */
 	const last = $derived(Math.max(0, line.x.length - 1));
 	/** The values at the point being read, in words. */
-	const text = $derived(index === null ? '' : readout(line, index));
+	const text = $derived(index === null ? '' : readout(line, index, strokes));
 
 	/** The names of the colors in the app's style. */
 	const tokens = {
@@ -119,7 +122,7 @@
 		let top = 0;
 		for (const [panelIndex, panel] of drawn.entries()) {
 			const panelHeight = heightOf(panelIndex === 0);
-			const meta = CHANNELS[panel.channel];
+			const meta = channelOf(panel.channel, strokes);
 			const values = line.series[panel.channel];
 			const both = panel.overlay ? [...values, ...line.series[panel.overlay]] : values;
 			const { min, max } = extent(both, meta.fromZero);
@@ -307,7 +310,7 @@
 					class={['chip', { dashed: channel === 'target' }]}
 					style="--chip: var({CHANNELS[channel].token})"
 				></span>
-				{CHANNELS[channel].label}
+				{channelOf(channel, strokes).label}
 			</span>
 		{/each}
 		{#if line.laps.length}<span><span class="chip lap"></span> {m.workout_steps}</span>{/if}

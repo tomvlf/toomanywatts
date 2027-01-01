@@ -13,21 +13,33 @@
 	let {
 		length,
 		rows,
-		power = true
-	}: { length: number; rows: readonly Split[]; power?: boolean } = $props();
+		power = true,
+		strokes = false
+	}: {
+		/** The seconds in one split. */
+		length: number;
+		/** The splits, first to last. */
+		rows: readonly Split[];
+		/** Whether this sport measures power. */
+		power?: boolean;
+		/** Whether the cadence counts strokes, as in rowing. */
+		strokes?: boolean;
+	} = $props();
 	const m = messages();
 
 	/** The columns that can be sorted. */
 	type Column = 'from' | 'seconds' | 'avgPower' | 'maxPower' | 'avgHr' | 'avgCadence';
 	/** All columns with their names and units. */
-	const all: readonly { key: Column; label: string; unit: string }[] = [
+	const all: readonly { key: Column; label: string; unit: string }[] = $derived([
 		{ key: 'from', label: m.split, unit: '' },
 		{ key: 'seconds', label: m.recorded, unit: '' },
 		{ key: 'avgPower', label: m.stat_power, unit: ' W' },
 		{ key: 'maxPower', label: m.max_power, unit: ' W' },
 		{ key: 'avgHr', label: m.stat_heart_rate, unit: ' bpm' },
-		{ key: 'avgCadence', label: m.stat_cadence, unit: ' rpm' }
-	];
+		strokes
+			? { key: 'avgCadence', label: m.stat_stroke_rate, unit: ' spm' }
+			: { key: 'avgCadence', label: m.stat_cadence, unit: ' rpm' }
+	]);
 	/** The columns that fit this sport. */
 	const columns = $derived(
 		power ? all : all.filter(({ key }) => key !== 'avgPower' && key !== 'maxPower')

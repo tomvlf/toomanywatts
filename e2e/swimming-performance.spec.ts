@@ -6,7 +6,10 @@ test.skip(!process.env.TMW_PERFORMANCE, 'Run with npm run test:e2e:performance')
 const GOALS = [
 	['1,500 m', /^1,500 m swim/],
 	['3 km', /^3 km swim/],
-	['5 km', /^5 km swim/]
+	['5 km', /^5 km swim/],
+	['2,000 m row', /^2,000 m row/],
+	['head race', /^Head race/],
+	['row half marathon', /^Row half marathon/]
 ] as const;
 
 /** Creates a plan and measures its smooth road movement after one arrow key. */
@@ -72,7 +75,7 @@ async function createAndMeasure(page: Page, goal: RegExp) {
 }
 
 for (const [name, goal] of GOALS)
-	test(`${name} swim road has no task over 50 ms at six times slowdown`, async ({
+	test(`${name}: the moving road has no task over 50 ms at six times slowdown`, async ({
 		page
 	}, testInfo) => {
 		test.setTimeout(120_000);

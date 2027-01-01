@@ -57,6 +57,29 @@ it('expands a ramp into one-minute steps at each part midpoint', () => {
 	});
 });
 
+it('reads a rowing workout in minutes and percent of the FTP', () => {
+	const row = (quantity: 'power' | 'speed') =>
+		swfToWorkout({
+			...workout([
+				{
+					type: 'step',
+					volume: { type: 'constant', quantity: 'duration', value: 600 },
+					intensity: {
+						type: 'constant',
+						quantity,
+						value: { percent: 80, of: quantity === 'power' ? 'ftp' : 'threshold' }
+					}
+				} as SwfWorkout['content'][number]
+			]),
+			sport: 'rowing'
+		});
+	expect(row('power')).toMatchObject({
+		ok: true,
+		value: { sport: 'row', steps: [{ minutes: 10, percent: 80 }] }
+	});
+	expect(row('speed').ok).toBe(false);
+});
+
 it('converts swimming distance and attaches the following rest', () => {
 	const result = swfToWorkout({
 		title: '10 × 100 m',

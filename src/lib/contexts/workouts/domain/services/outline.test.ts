@@ -20,6 +20,14 @@ describe('outlineBlocks', () => {
 		expect(down!.zone).toBe(steady!.zone);
 	});
 
+	it('gives a row and a swim no zone, because nobody set zones for them', () => {
+		for (const sport of ['row', 'swim'])
+			expect(outlineBlocks('60@50~95 600@100', sport).map(({ zone }) => zone)).toEqual([
+				null,
+				null
+			]);
+	});
+
 	it('unfolds sets inside sets', () => {
 		const blocks = outlineBlocks('2(2(10@120 20@50) 60@55)', 'run');
 		expect(blocks).toHaveLength(10);

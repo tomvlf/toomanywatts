@@ -252,6 +252,9 @@ describe('the words of an activity and a goal', () => {
 		expect(targetOf('swimhard', 0.8, 200, null)).toBe('');
 		expect(targetOf('run', 0.8, 200, 1000)).toBe('');
 		expect(targetOf('swimhard', undefined, 200, 1000)).toBe('');
+		// A rower has watts of their own; the FTP on the bike says nothing about them.
+		expect(targetOf('rowhard', 1.1, 200, 1000, 150)).toBe('165 W');
+		expect(targetOf('rowhard', 1.1, 200, 1000)).toBe('');
 	});
 
 	it('counts down to the goal', () => {

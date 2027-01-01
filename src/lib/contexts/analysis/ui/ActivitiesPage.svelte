@@ -734,6 +734,9 @@
 	.key [data-sport='swim'] i {
 		background: var(--color-activities-swim);
 	}
+	.key [data-sport='row'] i {
+		background: var(--color-activities-row);
+	}
 	.key [aria-pressed='false'] {
 		color: var(--color-muted);
 		text-decoration: line-through;

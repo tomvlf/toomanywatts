@@ -129,7 +129,7 @@ const timeSeconds = (item: ActivityListItemDto): number | null => {
 /**
  * Whether distance and climbing are expected of an activity. An indoor ride or run has
  * none to miss; every other ride or run is outdoor and should have them. Other sports are
- * not expected to have distance or climbing either.
+ * not expected to have distance or climbing either, and water is level.
  */
 const expectsDistance = (item: ActivityListItemDto): boolean =>
 	(item.sport === 'ride' || item.sport === 'run') && item.kind !== 'indoor';

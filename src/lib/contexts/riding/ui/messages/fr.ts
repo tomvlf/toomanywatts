@@ -17,7 +17,6 @@ export const fr: Messages = {
 		speed: 'Vitesse (km/h)',
 		incline: 'Inclinaison (%)'
 	},
-
 	note_low_cadence: 'Cadence faible : résistance légère jusqu’à ce que vous pédaliez au-dessus de 60 rpm.',
 	note_pedal_resume: 'Pédalez ≥ 60 rpm pour reprendre ERG',
 	note_waiting_gps: 'En attente du GPS',
@@ -52,6 +51,7 @@ export const fr: Messages = {
 	keep_riding_or_finish: 'Continuer à rouler ou terminer',
 	free_ride: 'Sortie libre',
 	free_run: 'Course à pied libre',
+	free_row: 'Aviron libre',
 	outside: 'Dehors',
 
 	back: 'Retour',
@@ -71,6 +71,8 @@ export const fr: Messages = {
 	slope_felt: 'Pente ressentie',
 
 	figure_cadence: 'Cadence',
+	figure_split: '/500 m',
+	figure_strokes: 'Coups',
 	figure_heart: 'Cœur',
 	figure_time: 'Temps',
 	figure_to_go: 'Restant',
@@ -104,7 +106,6 @@ export const fr: Messages = {
 	retry_save: 'Réessayer l’enregistrement',
 	save_ride: 'Enregistrer la sortie',
 	keep: 'Garder',
-
 	unsaved_rides: (n) => p(n, { one: 'Une sortie non enregistrée', other: 'Sorties non enregistrées' }),
 	ride_detail: (when, elapsed, simulated) =>
 		`, commencée ${when} : ${elapsed} enregistrées${simulated ? ', simulée' : ''}`,
