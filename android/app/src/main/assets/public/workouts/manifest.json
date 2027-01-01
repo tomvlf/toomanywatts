@@ -1,7 +1,7 @@
 {
 	"format": 1,
-	"version": "93f9075f8ea30e94",
-	"count": 4082,
+	"version": "aeafaf1ae2a84e85",
+	"count": 4124,
 	"source": {
 		"repository": "https://github.com/conmi-8/domestique",
 		"commit": "554dd52734e5ba1b66634d9c4e65b9a3b42cc033",
@@ -10,39 +10,39 @@
 	"files": {
 		"index": {
 			"file": "index.json.gz",
-			"bytes": 196910
+			"bytes": 200003
 		},
 		"recovery": {
 			"file": "recovery.json.gz",
-			"bytes": 6409
+			"bytes": 6732
 		},
 		"endurance": {
 			"file": "endurance.json.gz",
-			"bytes": 57924
+			"bytes": 58655
 		},
 		"tempo": {
 			"file": "tempo.json.gz",
-			"bytes": 24863
+			"bytes": 25144
 		},
 		"sweetspot": {
 			"file": "sweetspot.json.gz",
-			"bytes": 42071
+			"bytes": 42216
 		},
 		"threshold": {
 			"file": "threshold.json.gz",
-			"bytes": 45149
+			"bytes": 45555
 		},
 		"vo2max": {
 			"file": "vo2max.json.gz",
-			"bytes": 69243
+			"bytes": 69590
 		},
 		"anaerobic": {
 			"file": "anaerobic.json.gz",
-			"bytes": 60634
+			"bytes": 60842
 		},
 		"test": {
 			"file": "test.json.gz",
-			"bytes": 5079
+			"bytes": 5427
 		}
 	}
 }
