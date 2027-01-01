@@ -14,7 +14,7 @@ export function isFirstVisit(root) {
 		const known =
 			Object.keys(localStorage).some((key) => key.startsWith('tmw')) ||
 			!!navigator.serviceWorker?.controller ||
-			!!globalThis.Capacitor?.isNativePlatform?.() ||
+			!!(/** @type {any} */ (globalThis).Capacitor?.isNativePlatform?.()) ||
 			matchMedia('(display-mode: standalone)').matches;
 		localStorage.setItem('tmw.welcome', 'seen');
 		return !known && location.pathname === root;
