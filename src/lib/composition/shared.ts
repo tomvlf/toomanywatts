@@ -6,6 +6,7 @@
 
 import { trackRepository } from '../contexts/outdoor/infrastructure/repositories/tracks.idb';
 import { ridesElsewhere } from '../contexts/riding/infrastructure/gateways/live-rides';
+import { browserImportLock } from '../contexts/persistence/infrastructure/import-lock';
 import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { EventBus } from '../shared-kernel/events';
 import type { ClockPort } from '../shared-kernel/types';
@@ -14,6 +15,8 @@ import type { ClockPort } from '../shared-kernel/types';
 export const bus = new EventBus();
 /** A background step after a committed change failed; the shell shows it apart from offline support. */
 export const backgroundFailure = (message: string) => bus.emit('BackgroundTaskFailed', { message });
+/** One import, sync, restore or erase at a time, over all open tabs. */
+export const importLock = browserImportLock();
 /** The wall clock every context is given here; it reads `Date.now` on each call, not at import. */
 export const clock: ClockPort = { now: () => Date.now() };
 /** Saved tracks, for Analysis, Integrations and Outdoor; it opens the database only when read. */

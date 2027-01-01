@@ -17,6 +17,7 @@ test('shows what comes in, stays and goes out on a 360 px phone, each one tap fr
 	await expect(names('Stays on this device')).toHaveText([
 		/^\s*Storage/,
 		/^\s*Analysis/,
+		/^\s*Double activities/,
 		/^\s*Snapshots/,
 		/^\s*Bike weight/,
 		/^\s*Color scheme/,

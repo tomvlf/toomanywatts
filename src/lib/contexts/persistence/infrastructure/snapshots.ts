@@ -10,7 +10,7 @@ import {
 	type Snapshot,
 	type SnapshotInfo
 } from '../domain/model';
-import type { SnapshotStore } from '../domain/ports';
+import type { Replacing, SnapshotStore } from '../domain/ports';
 import { openTrainingDB, withTrainingDB } from './db';
 import { storageError } from './errors';
 import { addBoundedSnapshot, captureSnapshot, newestFirst } from './snapshot-data';
@@ -30,7 +30,9 @@ export function browserSnapshotStore(
 	capture = captureSnapshot,
 	/** Verify the stored byte digest and the enclosed v3 document before replacing live data. */
 	decode: (snapshot: Snapshot) => Promise<RestoreSource> = (input) =>
-		restoreInWorker({ operation: 'verifySnapshot', input })
+		restoreInWorker({ operation: 'verifySnapshot', input }),
+	/** Runs the replacement while no import is busy; takes its turn before the storage lock. */
+	replacing: Replacing = (replace) => replace()
 ): SnapshotStore {
 	return {
 		/** Keep cooperating writers out from capture through the retention transaction's commit. */
@@ -89,18 +91,20 @@ export function browserSnapshotStore(
 		 */
 		async restore(id, at) {
 			try {
-				return await withStorageWrite(() =>
-					withTrainingDB(async (db) => {
-						const selected = await db.get(snapshotsStore, id);
-						if (!selected) return err('Recovery snapshot not found.');
-						const source = await decode(selected);
-						try {
-							const checkpoint = await capture(db, at, 'restore');
-							return ok(await replaceTrainingData(db, source, checkpoint));
-						} finally {
-							source.close();
-						}
-					}, open)
+				return await replacing(() =>
+					withStorageWrite(() =>
+						withTrainingDB(async (db) => {
+							const selected = await db.get(snapshotsStore, id);
+							if (!selected) return err('Recovery snapshot not found.');
+							const source = await decode(selected);
+							try {
+								const checkpoint = await capture(db, at, 'restore');
+								return ok(await replaceTrainingData(db, source, checkpoint));
+							} finally {
+								source.close();
+							}
+						}, open)
+					)
 				);
 			} catch (error) {
 				return storageError('Restoring a recovery snapshot', error);

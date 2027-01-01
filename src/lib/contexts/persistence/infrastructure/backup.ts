@@ -16,7 +16,7 @@ import {
 	snapshotsStore,
 	type RestoreSource
 } from '../domain/model';
-import type { BackupStore } from '../domain/ports';
+import type { BackupStore, Replacing } from '../domain/ports';
 import { openTrainingDB, withTrainingDB, type Schema } from './db';
 import { storageError } from './errors';
 import { backupEncoderInWorker, restoreInWorker } from './codec';
@@ -89,7 +89,8 @@ export function browserBackupStore({
 	choose = () => fileOpen({ extensions: ['.gz'], mimeTypes: ['application/gzip'] }),
 	/** Resolve only after validation of the file and its embedded recovery copies. */
 	decode = (input) => restoreInWorker({ operation: 'decode', input }),
-	capture = captureSnapshot
+	capture = captureSnapshot,
+	replacing = (replace) => replace()
 }: {
 	/** Opens the database. */
 	open?: typeof openTrainingDB;
@@ -106,6 +107,8 @@ export function browserBackupStore({
 	decode?: (file: Blob) => Promise<RestoreSource>;
 	/** Makes the recovery copy of the data that is about to be replaced. */
 	capture?: typeof captureSnapshot;
+	/** Runs the replacement while no import is busy; takes its turn before the storage lock. */
+	replacing?: Replacing;
 } = {}): BackupStore {
 	return {
 		/** Start saving from the click handler and distinguish file handles from download fallback. */
@@ -160,11 +163,13 @@ export function browserBackupStore({
 				if (file.size > backupFileLimit) return err('Backup file exceeds the 1 GiB size limit.');
 				const source = await decode(file);
 				try {
-					return await withStorageWrite(() =>
-						withTrainingDB(async (db) => {
-							const checkpoint = await capture(db, at, 'restore');
-							return ok(await replaceTrainingData(db, source, checkpoint, true));
-						}, open)
+					return await replacing(() =>
+						withStorageWrite(() =>
+							withTrainingDB(async (db) => {
+								const checkpoint = await capture(db, at, 'restore');
+								return ok(await replaceTrainingData(db, source, checkpoint, true));
+							}, open)
+						)
 					);
 				} finally {
 					source.close();

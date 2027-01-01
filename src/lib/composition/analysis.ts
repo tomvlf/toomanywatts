@@ -14,6 +14,7 @@ import {
 } from '../contexts/analysis/application/queries/activity-detail';
 import { openActivityStreams } from '../contexts/analysis/application/queries/activity-streams';
 import { readAerobicSignals } from '../contexts/analysis/application/queries/aerobic-signals';
+import { readDoubles } from '../contexts/analysis/application/queries/doubles';
 import { readHeartLimits } from '../contexts/analysis/application/queries/heart-limits';
 import {
 	readMorningReadings,
@@ -344,6 +345,8 @@ export function composeAnalysis(
 			if (deleted.ok) heatmapRefresh.request();
 			return deleted;
 		},
+		/** Activities that are stored more than once. */
+		doubles: readDoubles(bindings.recordingRepository),
 		/** Earlier rides of the same workout, among the candidates riding found. */
 		earlierRides: readEarlierRides(bindings.recordingRepository),
 		/** One activity's samples for its page; laps and later charts compute in a kept worker. */

@@ -57,6 +57,7 @@ export const nl: Messages = {
 	analysis_failed: (n) => p(n, { one: '1 mislukt', other: `${n} mislukt` }),
 	analysis_done: 'Afgerond',
 	snapshots_none: 'Geen',
+	doubles_none: 'Geen',
 	app_update_ready: 'Update klaar',
 	app_not_offline: 'Nog niet offline',
 	permissions_asks_first: 'Vraagt eerst',

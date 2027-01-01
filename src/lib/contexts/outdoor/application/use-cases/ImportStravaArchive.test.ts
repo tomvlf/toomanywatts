@@ -170,15 +170,14 @@ it('counts a failed save as a failed entry and keeps importing the rest', async 
 	const calls: number[] = [];
 	const flaky: ImportedActivityStore = {
 		completeEarlier: async () => ok(0),
+		deleted: async () => ok([]),
 		async identities() {
 			return ok([]);
 		},
 		async saveAll(bundles) {
 			calls.push(bundles.length);
 			// The batch fails as a whole, then alone only its first activity does.
-			return calls.length <= 2
-				? err('Importing an activity failed. Quota exceeded.')
-				: ok(undefined);
+			return calls.length <= 2 ? err('Importing an activity failed. Quota exceeded.') : ok([]);
 		}
 	};
 	const { run, events } = harness({
@@ -218,11 +217,12 @@ it('reports decode and storage failures honestly without emitting progress', asy
 	expect(await decoded({ source: { zip: new Blob() } })).toEqual(err('Invalid ZIP: truncated.'));
 	const unreadable: ImportedActivityStore = {
 		completeEarlier: async () => ok(0),
+		deleted: async () => ok([]),
 		async identities() {
 			return err('Reading stored activities failed.');
 		},
 		async saveAll() {
-			return ok(undefined);
+			return ok([]);
 		}
 	};
 	const stored = ImportStravaArchive({
@@ -345,6 +345,7 @@ it('retries a refused activity from a failed batch later in the archive', async 
 	const once: ImportedActivityStore = {
 		completeEarlier: (titles) => store.completeEarlier(titles),
 		identities: () => store.identities(),
+		deleted: () => store.deleted(),
 		saveAll: async (bundles) =>
 			refusals++ === 0 ? err('Importing an activity failed. Busy.') : store.saveAll(bundles)
 	};
@@ -511,4 +512,38 @@ it('knows a ride recorded here when another service returns it in whole seconds'
 	expect(await run({ source: { zip: new Blob() } })).toMatchObject(
 		ok({ duplicates: 1, imported: 1 })
 	);
+});
+
+it('leaves deleted activities alone in the background, and imports them when chosen by hand', async () => {
+	const deps = (store: ImportedActivityStore) => ({
+		importer: fakeStravaImporter({ archive: ok([]), file: ok(ready(activity())) }),
+		store,
+		bus: new EventBus(),
+		newId: () => 'id'
+	});
+	const gone = [{ startedAt: start + 999, sport: 'ride' }];
+	const source = { file: { name: 'a.fit', bytes: new Uint8Array() } };
+	const background = await OpenImportSession(deps(memoryImportedActivityStore([], gone)))({
+		leaveDeleted: true
+	});
+	if (!background.ok) throw new Error(background.error);
+	expect(await background.value.import(source)).toMatchObject(
+		ok({ imported: 0, skipped: 1, reasons: [{ reason: 'Deleted on this device.' }] })
+	);
+	const byHand = { ...memoryImportedActivityStore([], gone), deleted: async () => err('unused') };
+	expect(
+		await ImportStravaArchive(deps({ ...byHand, saveAll: async () => ok([]) }))({ source })
+	).toMatchObject(ok({ imported: 1 }));
+	expect(await OpenImportSession(deps(byHand))({ leaveDeleted: true })).toEqual(err('unused'));
+});
+
+it('counts what somebody else stored meanwhile as a duplicate', async () => {
+	const { run, events } = harness({
+		entries: [ready(activity())],
+		store: { ...memoryImportedActivityStore(), saveAll: async ([one]) => ok([one.recording.id]) }
+	});
+	expect(await run({ source: { zip: new Blob() } })).toMatchObject(
+		ok({ imported: 0, duplicates: 1, skipped: 0 })
+	);
+	expect(events).not.toContain('saved:track-a');
 });

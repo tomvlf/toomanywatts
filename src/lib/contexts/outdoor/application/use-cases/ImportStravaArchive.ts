@@ -6,11 +6,11 @@
 
 import type { ID, Result } from '$lib/shared-kernel/types';
 import { err, ok } from '$lib/shared-kernel/types';
-import { sportId } from '$lib/shared-kernel/sports';
+import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activity-identity';
 import type { EventBus } from '$lib/shared-kernel/events';
 import type { ImportEntry, ImportedActivity, Track } from '../../domain/model';
 import type { StravaImporter } from '../../domain/ports';
-import type { ImportedActivityStore, ImportedBundle, EarlierDetails } from '../dto';
+import type { ActivityStart, EarlierDetails, ImportedActivityStore, ImportedBundle } from '../dto';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
 import type { Recording } from '../../../analysis/application/dto';
 import '../../domain/events';
@@ -31,9 +31,9 @@ export type ImportSource =
 export type ImportSummary = {
 	/** How many were stored. */
 	imported: number;
-	/** Stored before, detected by (startedAt, sport); a subset of the skipped count. */
+	/** Stored before, detected by (startedAt, sport). */
 	duplicates: number;
-	/** How many were left out, duplicates included. */
+	/** How many were left out for another reason. */
 	skipped: number;
 	/** How many could not be read or stored. */
 	failed: number;
@@ -102,16 +102,17 @@ type ImportDeps = Readonly<{
 	newId: () => ID;
 }>;
 
-/** What makes an activity the same one: its sport and the second it started. */
-const identityOf = (startedAt: number, sport: ImportedActivity['sport']) =>
-	`${Math.floor(startedAt / 1000)}:${sportId(sport)}`;
+/** Whether the activity is in a list of identities. */
+const isIn = (known: ReadonlySet<string>, { startedAt, sport }: ImportedActivity) =>
+	activityIdentities(startedAt, sport).some((identity) => known.has(identity));
 
-/**
- * Whether the activity is known already. A file from another service keeps whole seconds where
- * this app keeps milliseconds, so a start one second away is the same activity.
- */
-const isStored = (seen: ReadonlySet<string>, { startedAt, sport }: ImportedActivity) =>
-	[-1000, 0, 1000].some((off) => seen.has(identityOf(startedAt + off, sport)));
+/** The activities an import leaves alone, by their identity. */
+type Known = Readonly<{
+	/** Stored already; this run adds its own. */
+	seen: Set<string>;
+	/** Deleted by the athlete. */
+	deleted: ReadonlySet<string>;
+}>;
 
 /**
  * One import run over one or more sources, announced once: ImportStarted when the first
@@ -136,46 +137,56 @@ export type ImportSession = Readonly<{
  * single bad entry fails alone with its reason. Refused entries are counted and reported,
  * never hidden; progress events for both phases (decoding the first rows, then storing
  * each entry) let the UI update without polling.
+ *
+ * `leaveDeleted` passes over what the athlete deleted here: an import in the background must not
+ * bring that back. A file the athlete chooses by hand is always imported.
  */
-export const OpenImportSession = (deps: ImportDeps) => async (): Promise<Result<ImportSession>> => {
-	// Identities first: duplicates must be known before the first batch arrives, and
-	// across every source of the run.
-	const identities = await deps.store.identities();
-	if (!identities.ok) return identities;
-	const seen = new Set(identities.value.map((row) => identityOf(row.startedAt, row.sport)));
-	const run = { imported: 0, duplicates: 0, skipped: 0, failed: 0, done: 0, total: 0 };
-	const efforts: ImportedEffort[] = [];
-	let started = false;
-	let closed = false;
-	return ok({
-		import: (source) =>
-			importSource(deps, source, seen, efforts, {
-				progress: (count) => {
-					run.done += count.done;
-					deps.bus.emit('ImportProgress', { done: run.done, total: run.total });
-				},
-				begin: (total) => {
-					run.total += total;
-					if (started) return;
-					started = true;
-					deps.bus.emit('ImportStarted', { total: run.total });
-				},
-				counted: (summary) => {
-					run.imported += summary.imported;
-					run.duplicates += summary.duplicates;
-					run.skipped += summary.skipped;
-					run.failed += summary.failed;
-				}
-			}),
-		/** Ends the import and tells the rest of the app the totals. */
-		close() {
-			if (closed || !started) return;
-			closed = true;
-			const { imported, duplicates, skipped, failed } = run;
-			deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed, efforts });
-		}
-	});
-};
+export const OpenImportSession =
+	(deps: ImportDeps) =>
+	async (options: Readonly<{ leaveDeleted?: boolean }> = {}): Promise<Result<ImportSession>> => {
+		// Identities first: duplicates must be known before the first batch arrives, and
+		// across every source of the run.
+		const identities = await deps.store.identities();
+		if (!identities.ok) return identities;
+		const deleted = options.leaveDeleted ? await deps.store.deleted() : ok([]);
+		if (!deleted.ok) return deleted;
+		/** The identities of a list of activities. */
+		const named = (rows: readonly ActivityStart[]) =>
+			new Set(rows.map((row) => activityIdentity(row.startedAt, row.sport)));
+		const known: Known = { seen: named(identities.value), deleted: named(deleted.value) };
+		const run = { imported: 0, duplicates: 0, skipped: 0, failed: 0, done: 0, total: 0 };
+		const efforts: ImportedEffort[] = [];
+		let started = false;
+		let closed = false;
+		return ok({
+			import: (source) =>
+				importSource(deps, source, known, efforts, {
+					progress: (count) => {
+						run.done += count.done;
+						deps.bus.emit('ImportProgress', { done: run.done, total: run.total });
+					},
+					begin: (total) => {
+						run.total += total;
+						if (started) return;
+						started = true;
+						deps.bus.emit('ImportStarted', { total: run.total });
+					},
+					counted: (summary) => {
+						run.imported += summary.imported;
+						run.duplicates += summary.duplicates;
+						run.skipped += summary.skipped;
+						run.failed += summary.failed;
+					}
+				}),
+			/** Ends the import and tells the rest of the app the totals. */
+			close() {
+				if (closed || !started) return;
+				closed = true;
+				const { imported, duplicates, skipped, failed } = run;
+				deps.bus.emit('ImportFinished', { imported, duplicates, skipped, failed, efforts });
+			}
+		});
+	};
 
 /**
  * Import one Strava bulk export archive or a single activity file as a run of its own.
@@ -210,7 +221,7 @@ type SessionHooks = Readonly<{
 async function importSource(
 	deps: ImportDeps,
 	source: ImportSource,
-	seen: Set<string>,
+	{ seen, deleted }: Known,
 	efforts: ImportedEffort[],
 	hooks: SessionHooks
 ): Promise<Result<ImportSummary>> {
@@ -232,11 +243,11 @@ async function importSource(
 	};
 
 	/** Commit the batch at once, or each bundle alone to find the ones that fail. */
-	const commit = async (bundles: readonly ImportedBundle[]): Promise<Result<void>[]> => {
+	const commit = async (bundles: readonly ImportedBundle[]): Promise<Result<readonly ID[]>[]> => {
 		if (!bundles.length) return [];
 		const together = await deps.store.saveAll(bundles);
 		if (together.ok || bundles.length === 1) return bundles.map(() => together);
-		const alone: Result<void>[] = [];
+		const alone: Result<readonly ID[]>[] = [];
 		for (const bundle of bundles) alone.push(await deps.store.saveAll([bundle]));
 		return alone;
 	};
@@ -254,8 +265,8 @@ async function importSource(
 				continue;
 			}
 			const { activity } = entry;
-			const identity = identityOf(activity.startedAt, activity.sport);
-			if (isStored(seen, activity)) {
+			const identity = activityIdentity(activity.startedAt, activity.sport);
+			if (isIn(seen, activity)) {
 				if (activity.name || activity.kind)
 					earlier.push({
 						startedAt: activity.startedAt,
@@ -267,6 +278,14 @@ async function importSource(
 					kind: 'duplicate',
 					filename: activity.filename,
 					reason: 'Already imported.'
+				});
+				continue;
+			}
+			if (isIn(deleted, activity)) {
+				outcomes.push({
+					kind: 'skipped',
+					filename: activity.filename,
+					reason: 'Deleted on this device.'
 				});
 				continue;
 			}
@@ -302,9 +321,14 @@ async function importSource(
 			});
 		}
 		const saved = await commit(pending.map(({ bundle }) => bundle));
-		for (const [index, { at, identity, filename }] of pending.entries()) {
+		for (const [index, { at, identity, filename, bundle }] of pending.entries()) {
 			const result = saved[index];
-			if (result.ok) continue;
+			if (result.ok) {
+				// Somebody else stored it since this run began, such as another tab.
+				if (result.value.includes(bundle.recording.id))
+					outcomes[at] = { kind: 'duplicate', filename, reason: 'Already imported.' };
+				continue;
+			}
 			// Not stored: a later copy of the same activity may still be imported.
 			seen.delete(identity);
 			unsaved++;

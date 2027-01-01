@@ -84,9 +84,7 @@ it('commits a recording and its track in one transaction or neither', async () =
 		durationMinutes: 10,
 		samples: [{ at: 1000, power: 200, speedMps: null, grade: null, hr: null, cadence: null }]
 	};
-	expect(await store.saveAll([{ recording, track: track('track-1', 1000) }])).toEqual(
-		ok(undefined)
-	);
+	expect(await store.saveAll([{ recording, track: track('track-1', 1000) }])).toEqual(ok([]));
 	await withTrainingDB(async (db) => {
 		// The summary and the samples commit together, in separate stores.
 		const { samples, ...summary } = recording;
@@ -110,7 +108,7 @@ it('stores a recording without a track when the file had no GPS', async () => {
 		await store.saveAll([
 			{ recording: { id: 'recording-2', sport: 'run', recordedAt: 5000, samples: [] } }
 		])
-	).toEqual(ok(undefined));
+	).toEqual(ok([]));
 	const identities = await store.identities();
 	expect(identities).toEqual(ok([{ startedAt: 5000, sport: 'run' }]));
 });
@@ -124,13 +122,13 @@ it('commits a batch of activities in one transaction, or none when one conflicts
 		...(trackId && { trackId }),
 		samples: [{ at: recordedAt, power: 150, speedMps: null, grade: null, hr: null, cadence: null }]
 	});
-	expect(await store.saveAll([])).toEqual(ok(undefined));
+	expect(await store.saveAll([])).toEqual(ok([]));
 	expect(
 		await store.saveAll([
 			{ recording: recording('r-1', 1000, 't-1'), track: track('t-1', 1000) },
 			{ recording: recording('r-2', 2000) }
 		])
-	).toEqual(ok(undefined));
+	).toEqual(ok([]));
 	expect(await store.identities()).toEqual(
 		ok([
 			{ startedAt: 1000, sport: 'ride' },
@@ -200,4 +198,36 @@ it('adds a missing kind without replacing a kind already stored', async () => {
 		plain: 'gravel',
 		kinded: 'mtb'
 	});
+});
+
+it('looks again when an activity came in since the run began, and stores only the others', async () => {
+	const store = importedActivityStore(encodeTrack);
+	expect(await store.identities()).toEqual(ok([]));
+	// Another tab stores the same ride, a second off and of another name.
+	await withTrainingDB((db) =>
+		db.add('analysis.recordings', { id: 'other-tab', sport: 'ride', recordedAt: 61_000 })
+	);
+	const ride = (id: string, recordedAt: number) => ({
+		recording: { id, sport: 'ride', recordedAt }
+	});
+	expect(await store.saveAll([ride('mine', 60_500), ride('next', 90_000)])).toEqual(ok(['mine']));
+	await withTrainingDB(async (db) => {
+		expect(await db.getAllKeys('analysis.recordings')).toEqual(['next', 'other-tab']);
+	});
+	// Nothing new since: no second look at the whole history.
+	const reads = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+	expect(await store.saveAll([ride('last', 120_000)])).toEqual(ok([]));
+	expect(reads.mock.contexts.map((one) => (one as IDBObjectStore).name)).not.toContain(
+		'analysis.recordings'
+	);
+	reads.mockRestore();
+});
+
+it('forgets that an activity was deleted once it is stored again', async () => {
+	const store = importedActivityStore(encodeTrack);
+	const row = { id: '60:ride', startedAt: 60_500, sport: 'ride' };
+	await withTrainingDB((db) => db.add('analysis.deleted', row));
+	expect(await store.deleted()).toEqual(ok([row]));
+	await store.saveAll([{ recording: { id: 'again', sport: 'ride', recordedAt: 61_000 } }]);
+	expect(await store.deleted()).toEqual(ok([]));
 });

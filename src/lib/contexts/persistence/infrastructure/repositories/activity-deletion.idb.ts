@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/** @file Atomically deletes an activity and only the local data it owns. */
+/** @file Atomically deletes an activity and only the local data it owns, and remembers that it is gone. */
+import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activity-identity';
 import { ok } from '$lib/shared-kernel/types';
 import { jobId, type RecordingRepository } from '../../../analysis/domain/ports';
 import { withTrainingDB } from '../db';
@@ -18,6 +19,7 @@ export function activityDeletionStore(): Pick<RecordingRepository, 'delete'> {
 						const tx = db.transaction(
 							[
 								'analysis.recordings',
+								'analysis.deleted',
 								'analysis.samples',
 								'analysis.digests',
 								'analysis.jobs',
@@ -56,6 +58,27 @@ export function activityDeletionStore(): Pick<RecordingRepository, 'delete'> {
 									? [jobId('terrain', ownedTrackId), jobId('named', ownedTrackId)]
 									: [])
 							];
+							// A copy that stays is the same activity: a sync must still be able to bring it
+							// back after a loss. Simulated rides never come from anywhere else.
+							const sport = recording.sport ?? 'ride';
+							const startedAt =
+								recording.recordedAt ??
+								(await tx.objectStore('analysis.samples').get(id))?.samples[0]?.at ??
+								null;
+							const same = new Set(startedAt === null ? [] : activityIdentities(startedAt, sport));
+							const remembered =
+								startedAt !== null &&
+								!recording.simulated &&
+								!(await recordings.getAll()).some(
+									(row) =>
+										row.id !== id &&
+										typeof row.recordedAt === 'number' &&
+										same.has(activityIdentity(row.recordedAt, row.sport ?? 'ride'))
+								);
+							if (remembered)
+								await tx
+									.objectStore('analysis.deleted')
+									.put({ id: activityIdentity(startedAt, sport), startedAt, sport });
 							await Promise.all([
 								recordings.delete(id),
 								tx.objectStore('analysis.samples').delete(id),

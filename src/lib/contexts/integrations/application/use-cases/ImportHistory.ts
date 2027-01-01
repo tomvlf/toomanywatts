@@ -9,17 +9,23 @@ import {
 	addDays,
 	decide,
 	FIT_FILE_BATCH,
+	handledAs,
+	IMPORT_RULES,
 	isDay,
+	isSettled,
+	isStoredHere,
 	localDay,
 	MIN_WINDOW_DAYS,
 	remoteKind,
 	resumeFrom,
+	storedActivities,
 	TRUNCATION_ROWS,
 	windowFrom,
 	WINDOW_DAYS,
 	type Day,
 	type ImportState,
-	type RemoteActivity
+	type RemoteActivity,
+	type Stored
 } from '../../domain/history';
 import type {
 	ActivityImporter,
@@ -28,6 +34,7 @@ import type {
 	ImportStateStore,
 	IntervalsGateway,
 	ItemResult,
+	LocalActivities,
 	RideInProgress
 } from '../../domain/ports';
 import '../../domain/events';
@@ -82,6 +89,7 @@ const failure = (message: string): Stop => ({ why: 'failure', message });
  * limit, full storage), when a ride starts or when the athlete stops it. An activity whose file
  * Intervals.icu cannot deliver is listed and passed over; after a server error only when the
  * next run fails on it again.
+ * An activity that is on this device already, by its start and sport, is never fetched.
  * All files of a run are one local import, finished however the run ends.
  */
 export const ImportHistory = (deps: {
@@ -93,6 +101,8 @@ export const ImportHistory = (deps: {
 	state: ImportStateStore;
 	/** Stores an activity on this device. */
 	importer: ActivityImporter;
+	/** The activities that are here already. */
+	local: LocalActivities;
 	/** Announces the progress. */
 	bus: EventBus;
 	/** The current time. */
@@ -119,12 +129,13 @@ export const ImportHistory = (deps: {
 		if (!read.ok) return read;
 		running = true;
 		const previous = read.value?.athleteId === connection.athleteId ? read.value : null;
-		const start = resumeFrom(previous, input.from, today);
+		const { start, next } = resumeFrom(previous, input.from, today);
 		let state: ImportState = {
 			athleteId: connection.athleteId,
 			from: previous && previous.from < input.from ? previous.from : input.from,
-			next: start,
+			next,
 			seen: previous?.seen ?? [],
+			rules: IMPORT_RULES,
 			// Catching up until a run has reached today; a finished import stays finished,
 			// and a legacy state without the field counts as catching up (owner decision D7).
 			initial: previous?.initial !== false
@@ -163,6 +174,19 @@ export const ImportHistory = (deps: {
 						}
 					: null;
 
+		/** An answer of Intervals.icu, or null as soon as the import is asked to stop. */
+		const unlessStopped = <T>(answer: Promise<T>): Promise<T | null> => {
+			const { signal } = input;
+			if (!signal) return answer;
+			return new Promise((resolve, reject) => {
+				/** Goes on without the answer. */
+				const stop = () => resolve(null);
+				if (signal.aborted) stop();
+				signal.addEventListener('abort', stop, { once: true });
+				answer.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+			});
+		};
+
 		/** Goes through the history one period at a time. */
 		const importWindows = async (): Promise<Result<HistoryImport>> => {
 			// Windows start at WINDOW_DAYS and halve when a list reply looks truncated by a
@@ -170,23 +194,36 @@ export const ImportHistory = (deps: {
 			// missed; the smaller size holds for the rest of the run (owner decision
 			// 2026-12-31, sync efficiency).
 			let windowDays = WINDOW_DAYS;
+			let at = start;
+			let stored: Stored | null = null;
+			/** The activities this run stored, or found stored after reading their file. */
+			const arrived = new Set<string>();
 			for (
-				let window = windowFrom(start, today, windowDays);
+				let window = windowFrom(at, today, windowDays);
 				window;
-				window = windowFrom(state.next, today, windowDays)
+				window = windowFrom(at, today, windowDays)
 			) {
 				const pause = interrupted();
 				if (pause) return finish(pause);
-				const listed = await deps.gateway.activities(connection, window.oldest, window.newest);
+				const listed = await unlessStopped(
+					deps.gateway.activities(connection, window.oldest, window.newest)
+				);
+				if (!listed) return finish(interrupted());
 				if (!listed.ok) return finish(failure(listed.error));
 				if (listed.value.length >= TRUNCATION_ROWS && windowDays > MIN_WINDOW_DAYS) {
 					// Possibly cut off by a server row cap: retry this stretch in smaller
-					// windows. state.next has not moved, so the loop re-derives it smaller.
+					// windows. The day has not moved, so the loop re-derives it smaller.
 					windowDays = Math.max(MIN_WINDOW_DAYS, Math.floor(windowDays / 2));
 					continue;
 				}
 				// Oldest first, so a stopped run has imported a contiguous stretch of history.
 				const rows = [...listed.value].sort((a, b) => a.startLocal.localeCompare(b.startLocal));
+				if (!stored) {
+					const here = await deps.local.list();
+					if (!here.ok) return finish(failure(here.error));
+					stored = storedActivities(here.value);
+				}
+				const known = stored;
 				let done = 0;
 				/** Tells the screen how far it is. */
 				const report = () =>
@@ -215,8 +252,9 @@ export const ImportHistory = (deps: {
 					const ids: string[] = [];
 					for (const candidate of rows) {
 						if (ids.length >= FIT_FILE_BATCH) break;
-						if (seen.has(candidate.id) || bulkTried.has(candidate.id)) continue;
-						if (decide(candidate).kind === 'skip') continue;
+						if (seen.has(handledAs(candidate)) || bulkTried.has(candidate.id)) continue;
+						if (decide(candidate, known).kind === 'skip' || isStoredHere(candidate, known))
+							continue;
 						ids.push(candidate.id);
 					}
 					if (ids.length < 2) return deps.gateway.fitFile(connection, row.id);
@@ -234,19 +272,24 @@ export const ImportHistory = (deps: {
 					return deps.gateway.fitFile(connection, row.id);
 				};
 				for (const row of rows) {
-					if (seen.has(row.id)) {
+					if (seen.has(handledAs(row))) {
 						done++;
 						continue;
 					}
 					const pause = interrupted();
 					if (pause) return finish(pause);
 					const label = `${row.name ?? 'Activity'} (${row.startLocal.slice(0, 10)})`;
-					const decision = decide(row);
+					const decision = decide(row, known);
 					if (decision.kind === 'skip') {
 						totals.skipped++;
 						reasons.push(`${label}: ${decision.reason}`);
+					} else if (isStoredHere(row, known)) {
+						totals.duplicates++;
+						reasons.push(`${label}: Already imported.`);
 					} else {
-						const file = await fileOf(row);
+						const file = await unlessStopped(fileOf(row));
+						// Somebody else has the turn now: store nothing more, not even the progress.
+						if (!file) return finish(interrupted());
 						if (!file.ok) {
 							const passed =
 								file.scope === 'activity' || (file.scope === 'server' && row.id === stuck);
@@ -257,32 +300,45 @@ export const ImportHistory = (deps: {
 							totals.failed++;
 							reasons.push(`${label}: ${file.error}`);
 						} else {
-							const stored = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
+							const saved = await deps.importer.importFile(`intervals-${row.id}.fit`, file.value, {
 								title: row.name ?? undefined,
 								kind: remoteKind(row.type)
 							});
-							if (!stored.ok) return finish(failure(stored.error));
-							if (stored.value.unsaved)
-								return finish(failure(stored.value.reasons[0] ?? 'The activity was not stored.'));
-							totals.imported += stored.value.imported;
-							totals.duplicates += stored.value.duplicates;
-							totals.skipped += stored.value.skipped - stored.value.duplicates;
-							totals.failed += stored.value.failed;
-							for (const reason of stored.value.reasons) reasons.push(`${label}: ${reason}`);
+							if (!saved.ok) return finish(failure(saved.error));
+							if (saved.value.unsaved)
+								return finish(failure(saved.value.reasons[0] ?? 'The activity was not stored.'));
+							if (saved.value.imported || saved.value.duplicates) arrived.add(row.id);
+							totals.imported += saved.value.imported;
+							totals.duplicates += saved.value.duplicates;
+							totals.skipped += saved.value.skipped;
+							totals.failed += saved.value.failed;
+							for (const reason of saved.value.reasons) reasons.push(`${label}: ${reason}`);
 						}
 					}
-					seen.add(row.id);
+					seen.add(handledAs(row));
 					done++;
 					const kept = save();
 					if (!kept.ok) return finish(failure(`Progress could not be saved: ${kept.error}`));
 					report();
 				}
+				// The list keeps only what the next runs need: an old day is not listed again, and
+				// what is here or never imported is recognized without it. What is not here stays
+				// on it, such as an activity the athlete deleted.
+				for (const row of rows) {
+					const settled = isSettled(row.startLocal.slice(0, 10), today);
+					const plain =
+						arrived.has(row.id) || decide(row, known).kind === 'skip' || isStoredHere(row, known);
+					if (!settled || !plain) continue;
+					seen.delete(row.id);
+					seen.delete(handledAs(row));
+				}
+				at = addDays(window.newest, 1);
 				// Reaching today ends the catch-up: from the next run on, every request spends
 				// from the daily budget again (owner decision D7). Legacy states without the
 				// field are cleared here too.
 				state = {
 					...state,
-					next: addDays(window.newest, 1),
+					next: at > state.next ? at : state.next,
 					...(window.newest === today && state.initial !== false ? { initial: false } : {})
 				};
 				const kept = save();

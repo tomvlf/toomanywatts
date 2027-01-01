@@ -70,6 +70,14 @@ export interface PersistRequestLog {
 }
 
 /**
+ * Runs a replacement of all data. Composition supplies it: it stops a running import, and makes
+ * the rest of the app forget what it noted outside the database about the replaced data.
+ */
+export type Replacing = (
+	replace: () => Promise<Result<RestoreReceipt>>
+) => Promise<Result<RestoreReceipt>>;
+
+/**
  * Whole-database backup files for `ExportBackup` and `ImportBackup`. Production:
  * `infrastructure/backup.ts`, which compresses, checks and decodes in the backup worker, off the
  * main thread. Credentials and local-only stores are left out.

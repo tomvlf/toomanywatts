@@ -208,6 +208,18 @@ export interface ClimbWishRepository {
 	remove(id: ID): Promise<Result<void>>;
 }
 
+/**
+ * An activity the athlete deleted, so an import in the background does not bring it back. Its
+ * ID is its start and sport (`activityIdentity`), as the same ride has another ID elsewhere.
+ */
+export type DeletedActivity = Readonly<{
+	/** The start and sport in one. */
+	id: string;
+	/** When the activity began, in Unix milliseconds. */
+	startedAt: number;
+	sport: SportId;
+}>;
+
 /** In-memory ClimbWishRepository for isolated tests. */
 export function memoryClimbWishRepository(rows: readonly ClimbWish[] = []): ClimbWishRepository {
 	const stored = new Map(rows.map((row) => [row.id, row]));

@@ -16,7 +16,7 @@ import type {
 
 /**
  * Bring resting heart rate, HRV and sleep from Intervals.icu into Analysis's morning
- * readings: the last 60 days on the first run, then from the newest stored day on. One
+ * readings: the last 60 days on the first run, then at least the last seven days again. One
  * request per run; a failure (offline, refused key, rate limit) is returned as it is, for
  * the sync to report, never retried here. Returns the days Analysis stored or changed.
  */

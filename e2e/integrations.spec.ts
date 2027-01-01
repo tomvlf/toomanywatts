@@ -767,27 +767,36 @@ test('imports a plan from the calendar onto a fresh instance, then refuses a sec
 	expect(bulkDeletes(sent)).toHaveLength(0);
 });
 
-/**
- * Waits until the import state lists these Intervals.icu activities as seen. The state is
- * saved only after each file's store transaction committed, so once they are all seen the
- * activities page cannot race the import and miss one.
- */
-async function waitStored(page: Page, ids: string[]) {
+/** Waits until this many activities are stored, so a page opened next cannot race the import. */
+async function waitStored(page: Page, count: number) {
 	await expect
 		.poll(
-			async () => {
-				const raw = await page.evaluate(() => localStorage.getItem('tmw.intervals.import'));
-				if (!raw) return [] as string[];
-				try {
-					const seen = (JSON.parse(raw) as { seen?: string[] }).seen ?? [];
-					return ids.filter((id) => seen.includes(id));
-				} catch {
-					return [] as string[];
-				}
-			},
+			() =>
+				page.evaluate(async () => {
+					// Opening a database that is not there yet would make an empty one.
+					if (!(await indexedDB.databases()).some(({ name }) => name === 'tmw')) return 0;
+					const db = await new Promise<IDBDatabase>((resolve, reject) => {
+						const open = indexedDB.open('tmw');
+						open.onsuccess = () => resolve(open.result);
+						open.onerror = () => reject(open.error);
+					});
+					try {
+						if (!db.objectStoreNames.contains('analysis.recordings')) return 0;
+						return await new Promise<number>((resolve, reject) => {
+							const count = db
+								.transaction('analysis.recordings')
+								.objectStore('analysis.recordings')
+								.count();
+							count.onsuccess = () => resolve(count.result);
+							count.onerror = () => reject(count.error);
+						});
+					} finally {
+						db.close();
+					}
+				}),
 			{ timeout: 15000 }
 		)
-		.toEqual(ids);
+		.toBe(count);
 }
 
 /** A stand-in for the optional same-origin OAuth routes and the intervals.icu side of the flow. */
@@ -951,7 +960,7 @@ test('connect with OAuth starts a full history import from the oldest activity',
 		)
 		.toBe(2);
 	// Both files are stored before the page reads them, so the list cannot race the import.
-	await waitStored(page, ['h1', 'h2']);
+	await waitStored(page, 2);
 	// The imported activities reach the app under their Intervals.icu names.
 	await page.goto('/activities');
 	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
@@ -999,18 +1008,22 @@ test('bulk FIT download imports a window in one request and fetches the rest alo
 	const card = await openSettings(page, 'intervals');
 	await card.getByRole('button', { name: 'Connect with Intervals.icu' }).click();
 	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
-	await waitStored(page, ['b1', 'b2', 'b3']);
+	// b3 is the same ride as b1, so two of the three are stored.
+	await waitStored(page, 2);
 	// One bulk request carried the window; only the activity it lacked came one at a time.
 	const bulks = sent.filter((request) =>
 		new URL(request.url()).pathname.endsWith('/download-fit-files')
 	);
 	expect(bulks).toHaveLength(1);
 	expect(new URL(bulks[0].url()).searchParams.get('ids')).toBe('b1,b2,b3');
-	expect(
-		sent
-			.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file'))
-			.map((request) => new URL(request.url()).pathname)
-	).toEqual(['/api/v1/activity/b3/fit-file']);
+	// The two rides of the archive are stored before the third one is asked for.
+	await expect
+		.poll(() =>
+			sent
+				.map((request) => new URL(request.url()).pathname)
+				.filter((path) => path.endsWith('/fit-file'))
+		)
+		.toEqual(['/api/v1/activity/b3/fit-file']);
 	// b1 and b2 came from the archive; b3 holds the same fixture bytes as b1, so it is
 	// already here. The imported activities reach the app under their Intervals.icu names.
 	await page.goto('/activities');
@@ -1048,7 +1061,7 @@ test('a failed bulk download falls back to one file at a time', async ({ page })
 	const card = await openSettings(page, 'intervals');
 	await card.getByRole('button', { name: 'Connect with Intervals.icu' }).click();
 	await expect(page.getByText('Connected to Intervals.icu as Test Rider.')).toBeVisible();
-	await waitStored(page, ['b1', 'b2']);
+	await waitStored(page, 2);
 	// The bulk request failed once; both files then came one at a time and still imported.
 	expect(
 		sent.filter((request) => new URL(request.url()).pathname.endsWith('/download-fit-files'))
@@ -1118,7 +1131,7 @@ test('the initial import surpasses an exhausted daily OAuth budget (D7)', async 
 	);
 	expect(budget).toEqual({ day: localToday(), remaining: 0 });
 	// Both files are stored before the page reads them, so the list cannot race the import.
-	await waitStored(page, ['h1', 'h2']);
+	await waitStored(page, 2);
 	// Both activities were stored.
 	await page.goto('/activities');
 	await expect(page.getByRole('link', { name: 'Old ride' }).first()).toBeVisible();
@@ -1192,7 +1205,7 @@ test('a legacy import state resumes at full speed without reconnecting (D7)', as
 			{ timeout: 45000 }
 		)
 		.toBe(2);
-	await waitStored(page, ['h1', 'h2']);
+	await waitStored(page, 2);
 	// …without spending from the budget.
 	const budget = await page.evaluate(() =>
 		JSON.parse(localStorage.getItem('tmw.intervals.syncBudget') ?? '{}')
@@ -1272,7 +1285,7 @@ test('the import resumes by itself when the app opens during a catch-up (D8)', a
 			{ timeout: 45000 }
 		)
 		.toBe(1);
-	await waitStored(page, ['h1']);
+	await waitStored(page, 1);
 });
 
 test('a brief connection drop does not stop the import (D8)', async ({ page }) => {
@@ -1329,7 +1342,7 @@ test('a brief connection drop does not stop the import (D8)', async ({ page }) =
 	);
 	await page.goto('/');
 	// The dropped request is retried after the first backoff wait and the activity lands.
-	await waitStored(page, ['h1']);
+	await waitStored(page, 1);
 	expect(dropped).toBe(true);
 });
 

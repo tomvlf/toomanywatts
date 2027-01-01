@@ -48,7 +48,11 @@ titled one is never renamed. The kind (road, mtb, gravel, ebike, indoor, trail) 
 same way from the manifest type, else the FIT sub-sport, else the source's type, and only fills a
 missing kind. The import use case detects duplicates by (startedAt, sport),
 read from recording summaries and from the tracks' `identity` index keys (`outdoor-002`), never
-from track points; a track without a start time or sport has no import identity. Imports
+from track points; a track without a start time or sport has no import identity. Starts one
+second apart count as the same (`activityIdentities`). The store looks again inside its own
+transaction when rows were added since, and `saveAll` returns the IDs it left out. A session opened
+with `leaveDeleted` (the Intervals.icu import) also skips what was deleted on this device; files the
+athlete picks always import. Imports
 stream with backpressure so memory stays flat on low-power phones: the archive is transferred
 (not copied) to the worker, only files the manifest names are inflated, one at a time, and
 entries cross in batches (20 entries or 100k samples plus points, whichever comes first).

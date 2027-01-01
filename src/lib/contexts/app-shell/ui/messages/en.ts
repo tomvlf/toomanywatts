@@ -230,6 +230,7 @@ export const en = {
 	settings_storage: 'Storage',
 	settings_analysis: 'Analysis',
 	settings_snapshots: 'Snapshots',
+	settings_doubles: 'Double activities',
 	settings_bike_weight: 'Bike weight',
 	settings_bike: 'Bike',
 	cant_read: 'Can’t read',

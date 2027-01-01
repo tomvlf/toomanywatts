@@ -39,6 +39,24 @@ function setup(response: Response | Error, online = true) {
 	return { gateway: intervalsGateway({ fetch, online: () => online, sleep: noWait }), fetch };
 }
 
+it('sends nothing during a ride, also when the ride starts while a request waits', async () => {
+	const fetch = vi.fn(async () => Promise.reject(new TypeError('fetch')));
+	let riding = true;
+	const deps = {
+		fetch,
+		online: () => true,
+		sleep: async () => void (riding = true),
+		riding: () => riding
+	};
+	const refused = { ok: false, error: 'Intervals.icu waits until the ride ends.' };
+	expect(await request(deps, apiKey('k'), '/athlete/0')).toEqual(refused);
+	expect(fetch).not.toHaveBeenCalled();
+	riding = false;
+	expect(await request(deps, apiKey('k'), '/athlete/0')).toEqual(refused);
+	expect(fetch).toHaveBeenCalledTimes(1);
+	expect(await intervalsGateway(deps, undefined, () => true).athlete(apiKey('k'))).toEqual(refused);
+});
+
 describe('request header handling', () => {
 	it('accepts Headers instances and header arrays, keeping the credential authoritative', async () => {
 		const { fetch } = setup(reply(200, {}));
