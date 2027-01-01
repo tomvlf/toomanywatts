@@ -155,7 +155,7 @@ export const fr: Messages = {
 
 	ask_h2: 'Bon à savoir',
 	ask_1_summary: 'Quels home trainers fonctionnent ?',
-	ask_1_p: 'Les home trainers et tapis de course qui parlent Bluetooth FTMS, et les home trainers Tacx qui parlent FE-C en Bluetooth. ANT+ ne fonctionne pas.',
+	ask_1_p: 'Les home trainers et tapis de course qui parlent Bluetooth FTMS. C’est le cas de nombreux Tacx récents, parfois après une mise à jour du firmware. ANT+ ne fonctionne pas.',
 	ask_2_summary: 'Fonctionne-t-elle sur iPhone ?',
 	ask_2_p: 'Pas avec un home trainer ni des capteurs : Safari ne peut pas atteindre les appareils Bluetooth. Utilisez un ordinateur ou un téléphone Android pour cela.',
 	ask_3_summary: 'Où sont mes données ?',

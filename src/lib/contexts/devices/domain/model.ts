@@ -19,12 +19,13 @@ export type Speed = number & { readonly unit: 'km/h' };
 /** Heart rate in beats per minute, branded like Speed. */
 export type HeartRate = number & { readonly unit: 'bpm' };
 /** Gateway and board key; a protocol in the model need not be available in this browser. */
-export type Protocol =
-	'simulator' | 'ftms' | 'fec-ble' | 'ant-fec' | 'hrs' | 'cscs' | 'cps' | 'rscs' | 'obc';
+export type Protocol = 'simulator' | 'ftms' | 'ant-fec' | 'hrs' | 'cscs' | 'cps' | 'rscs' | 'obc';
 
 /** Protocols the app no longer offers, with the next step for a device saved under one. */
 const RETIRED_PROTOCOLS: Readonly<Record<string, string>> = {
-	wcps: 'Wahoo KICKR (WCPS) is no longer supported. Connect it again as "Smart trainer or treadmill (FTMS)": KICKR trainers from 2018 on speak FTMS after a firmware update.'
+	wcps: 'Wahoo KICKR (WCPS) is no longer supported. Connect it again as "Smart trainer or treadmill (FTMS)": KICKR trainers from 2018 on speak FTMS after a firmware update.',
+	'fec-ble':
+		'Tacx over FE-C is no longer supported. Connect it again as "Smart trainer or treadmill (FTMS)": many newer Tacx trainers speak FTMS, some after a firmware update.'
 };
 
 /** The plain next step for a saved device whose protocol was retired; null for a current one. */

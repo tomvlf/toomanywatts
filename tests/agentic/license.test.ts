@@ -21,18 +21,12 @@ const PERMISSIVE = new Set([
 /** Every license id, permissive or not. */
 const SPDX_IDS =
 	/\b(Apache-2\.0|MIT|ISC|BSD-[23]-Clause|MPL-2\.0|0BSD|Unlicense|(?:A|L)?GPL-[23](?:\.[01])?(?:-only|-or-later)?)\b/g;
-/**
- * Sources that do not meet the policy and are not solved yet. Each stays named in THIRD-PARTY.md
- * with its exact version until its code is replaced or its makers agree. Add none.
- */
-const OPEN = [
-	{
-		source: 'cagnulein/qdomyos-zwift',
-		commit: 'd4a43ffccdb2069373fa2875ed6dd6339615ee8f',
-		license: 'GPL-3.0-only',
-		file: 'src/lib/contexts/devices/infrastructure/acl/fec.ts'
-	}
-];
+/** A source whose code was taken out again. The history still holds it, so its name stays. */
+const REMOVED = {
+	source: 'cagnulein/qdomyos-zwift',
+	commit: 'd4a43ffccdb2069373fa2875ed6dd6339615ee8f',
+	license: 'GPL-3.0-only'
+};
 /** The author's own earlier app, which the author may publish under any license. */
 const OWN = {
 	source: 'tomvlf/too-many-watts',
@@ -78,21 +72,18 @@ it('THIRD-PARTY.md names every source that is not permissive, and no new one', (
 	const ids = new Set(thirdParty.match(SPDX_IDS) ?? []);
 	expect(ids).toContain('Apache-2.0');
 	expect([...ids].filter((id) => !PERMISSIVE.has(id)).sort()).toEqual(
-		[OWN, ...OPEN].map(({ license }) => license).sort()
+		[OWN, REMOVED].map(({ license }) => license).sort()
 	);
-	for (const { source, commit } of [OWN, ...OPEN]) {
+	for (const { source, commit } of [OWN, REMOVED]) {
 		expect(thirdParty, source).toContain(`https://github.com/${source}`);
 		expect(thirdParty, source).toContain(commit);
 	}
 });
 
-it('code with an open license question says where it came from', () => {
-	for (const { file } of OPEN) {
-		const text = readFileSync(file, 'utf8');
-		expect(text, file).toContain('THIRD-PARTY.md');
-		expect(text, file).not.toMatch(/clean[- ]room/i);
-	}
-	expect(readFileSync('THIRD-PARTY.md', 'utf8')).toMatch(/fec\.ts` is not a clean-room/);
+it('the removed FE-C code stays out of the app', () => {
+	for (const file of walk('src/lib/contexts/devices'))
+		if (/\.(ts|svelte|json)$/.test(file))
+			expect(readFileSync(file, 'utf8'), file).not.toMatch(/6e40fec[123]/i);
 });
 
 it('every named-climb source pack declares an approved data licence', () => {

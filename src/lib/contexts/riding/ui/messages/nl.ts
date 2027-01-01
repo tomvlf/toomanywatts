@@ -154,7 +154,6 @@ export const nl: Messages = {
 	sensor_names: {
 		simulator: 'Simulator',
 		ftms: 'Slimme trainer (FTMS)',
-		'fec-ble': 'Tacx / FE-C (Bluetooth)',
 		'ant-fec': 'ANT+-dongle',
 		hrs: 'Hartriem',
 		cscs: 'Snelheid- / cadanssensor',

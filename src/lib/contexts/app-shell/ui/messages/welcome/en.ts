@@ -154,7 +154,7 @@ export const en = {
 
 	ask_h2: 'Good to know',
 	ask_1_summary: 'Which trainers work?',
-	ask_1_p: 'Smart trainers and treadmills that speak Bluetooth FTMS, and Tacx trainers that speak FE-C over Bluetooth. ANT+ does not work.',
+	ask_1_p: 'Smart trainers and treadmills that speak Bluetooth FTMS. Many newer Tacx trainers do, some after a firmware update. ANT+ does not work.',
 	ask_2_summary: 'Does it work on an iPhone?',
 	ask_2_p: 'Not with a trainer or sensors: Safari cannot reach Bluetooth devices. Use a computer or an Android phone for that.',
 	ask_3_summary: 'Where is my data?',

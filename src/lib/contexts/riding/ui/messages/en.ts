@@ -174,7 +174,6 @@ export const en = {
 	sensor_names: {
 		simulator: 'Simulator',
 		ftms: 'Smart trainer (FTMS)',
-		'fec-ble': 'Tacx / FE-C (Bluetooth)',
 		'ant-fec': 'ANT+ dongle',
 		hrs: 'Heart rate strap',
 		cscs: 'Speed / cadence sensor',

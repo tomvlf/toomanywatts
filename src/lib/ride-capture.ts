@@ -56,7 +56,7 @@ type Compute = (input: PerformanceInput) => Promise<Result<Performance>>;
 /** Run end-of-session analysis off the UI thread. Tests can inject the same pure computation. */
 const analyze: Compute = performanceInWorker;
 /** Machines that also report power, cadence or heart rate a sensor may measure at the same time. */
-const TRAINERS = ['ftms', 'fec-ble', 'ant-fec'];
+const TRAINERS = ['ftms', 'ant-fec'];
 /** Each recording tab claims its ride, so no other tab offers it for recovery. */
 const liveRides = browserLiveRides();
 /** Report a recovery-copy cleanup failure where it stays visible after leaving the cockpit. */

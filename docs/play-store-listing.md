@@ -97,7 +97,7 @@ No equipment? You can still plan, record and follow your progress.
 
 Good to know
 
-• Works with Bluetooth heart rate straps, running footpods, power meters, cadence sensors, and treadmills and smart trainers that use FTMS (or FE-C on Tacx). ANT+ is not supported.
+• Works with Bluetooth heart rate straps, running footpods, power meters, cadence sensors, and treadmills and smart trainers that use FTMS. ANT+ is not supported.
 ```
 
 ## Category

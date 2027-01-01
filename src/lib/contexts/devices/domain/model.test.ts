@@ -29,6 +29,7 @@ it('rejects nonfinite or unrepresentable treadmill targets without rounding', ()
 
 it('names the next step for a device saved under a retired protocol, and nothing for current ones', () => {
 	expect(retiredProtocolNotice('wcps')).toMatch(/no longer supported.*FTMS/);
+	expect(retiredProtocolNotice('fec-ble')).toMatch(/Tacx.*no longer supported.*FTMS/);
 	expect(retiredProtocolNotice('ftms')).toBeNull();
 	expect(retiredProtocolNotice('toString')).toBeNull();
 });

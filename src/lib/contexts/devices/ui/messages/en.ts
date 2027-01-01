@@ -18,7 +18,6 @@ export const en = {
 	protocols: {
 		simulator: 'Simulator (no hardware)',
 		ftms: 'Smart trainer or treadmill (FTMS)',
-		'fec-ble': 'Tacx / FE-C over Bluetooth',
 		'ant-fec': 'ANT+ USB dongle',
 		hrs: 'Heart rate strap',
 		cscs: 'Speed / cadence sensor',
@@ -65,7 +64,6 @@ export const en = {
 	/** The words around the browser's permission question. */
 	picker_kinds: {
 		ftms: 'smart trainers and treadmills',
-		'fec-ble': 'Tacx and FE-C trainers',
 		hrs: 'heart rate straps',
 		cscs: 'speed and cadence sensors',
 		cps: 'power meters',

@@ -551,6 +551,7 @@ Solution behaviour **[derived; numerical choices are implementation choices, not
 These answer the open items in section 5. Implementers follow them.
 
 1. **FE-C over BLE.** Parked: no clean-room work on FE-C for now. Section 3 stays blocked.
+   On 2027-01-01 the owner had the existing FE-C code removed; Tacx trainers connect over FTMS.
 2. **Martin (1998) original.** The restatements in Forte et al. (2020) and Dahmen et al. are accepted
    as the source for section 4.
 3. **Resistance level.** The one-octet field from the FTMS control point, resolution 0.1.

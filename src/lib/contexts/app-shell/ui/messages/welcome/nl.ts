@@ -155,7 +155,7 @@ export const nl: Messages = {
 
 	ask_h2: 'Goed om te weten',
 	ask_1_summary: 'Welke trainers werken?',
-	ask_1_p: 'Smart trainers en loopbanden die Bluetooth FTMS spreken, en Tacx-trainers die FE-C over Bluetooth spreken. ANT+ werkt niet.',
+	ask_1_p: 'Smart trainers en loopbanden die Bluetooth FTMS spreken. Veel nieuwere Tacx-trainers doen dat, sommige na een firmware-update. ANT+ werkt niet.',
 	ask_2_summary: 'Werkt hij op een iPhone?',
 	ask_2_p: 'Niet met een trainer of sensoren: Safari kan geen Bluetooth-apparaten bereiken. Gebruik een computer of Android-telefoon daarvoor.',
 	ask_3_summary: 'Waar zijn mijn gegevens?',

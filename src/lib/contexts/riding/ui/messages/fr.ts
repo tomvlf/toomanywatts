@@ -154,7 +154,6 @@ export const fr: Messages = {
 	sensor_names: {
 		simulator: 'Simulateur',
 		ftms: 'Home trainer (FTMS)',
-		'fec-ble': 'Tacx / FE-C (Bluetooth)',
 		'ant-fec': 'Dongle ANT+',
 		hrs: 'Ceinture cardiaque',
 		cscs: 'Capteur vitesse / cadence',

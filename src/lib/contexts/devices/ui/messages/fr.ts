@@ -14,7 +14,6 @@ export const fr: Messages = {
 	protocols: {
 		simulator: 'Simulateur (sans matériel)',
 		ftms: 'Home trainer ou tapis (FTMS)',
-		'fec-ble': 'Tacx / FE-C en Bluetooth',
 		'ant-fec': 'Dongle USB ANT+',
 		hrs: 'Ceinture cardiaque',
 		cscs: 'Capteur vitesse / cadence',
@@ -57,7 +56,6 @@ export const fr: Messages = {
 
 	picker_kinds: {
 		ftms: 'home trainers et tapis',
-		'fec-ble': 'home trainers Tacx et FE-C',
 		hrs: 'ceintures cardiaques',
 		cscs: 'capteurs de vitesse et de cadence',
 		cps: 'capteurs de puissance',
