@@ -10,7 +10,7 @@ import type { DeviceClock } from './contexts/devices/domain/ports';
 
 // The capture reads this clock for the recorder, the simulator and the controllers.
 vi.mock('./contexts/devices/infrastructure/gateways/clock', async () => {
-	const { manualClock } = await import('./contexts/devices/domain/ports');
+	const { manualClock } = await import('./contexts/devices/domain/memory');
 	return { browserClock: manualClock(Date.now()) };
 });
 

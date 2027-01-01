@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { Track, TrackStartReader } from '$lib/contexts/outdoor/domain/ports';
-import { memoryTrackRepository } from '$lib/contexts/outdoor/domain/ports';
+import { memoryTrackRepository } from '$lib/contexts/outdoor/domain/memory';
 import { err, ok } from '$lib/shared-kernel/types';
+import { type StoredNamedClimbAttempt } from '../../domain/ports';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
 	memoryClimbWishRepository,
-	memoryNamedClimbAttemptRepository,
-	type StoredNamedClimbAttempt
-} from '../../domain/ports';
-import { memoryClimbAtlas, shapeClimb } from '../../domain/terrain/atlas';
+	memoryNamedClimbAttemptRepository
+} from '../../domain/memory';
+import { shapeClimb } from '../../domain/terrain/atlas';
+import { memoryClimbAtlas } from '../../domain/terrain/memory';
 import type { StoredClimb } from '../../domain/terrain/rows';
 import { getClimbAtlas, getClimbGround, getClimbHeights, getClimbTimes } from './climb-atlas';
 

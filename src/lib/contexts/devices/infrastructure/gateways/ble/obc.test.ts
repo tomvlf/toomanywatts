@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { manualClock } from '../../../domain/ports';
+import { manualClock } from '../../../domain/memory';
 import type { ControllerPress } from '../../../domain/model';
 import { FakeCharacteristic, FakeDevice, fakeBluetooth } from '../../__fixtures__/fake-bluetooth';
 import { fromHex } from '../../acl/bytes';

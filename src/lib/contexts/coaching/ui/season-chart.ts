@@ -12,9 +12,7 @@ import { messages } from './messages';
 export type Phase = PlanPreviewWeek['phase'];
 
 /** Phase letters and colors; the letter and the name carry the meaning, not the color. */
-export const PHASES: Readonly<
-	Record<Phase, Readonly<{ letter: string; color: string }>>
-> = {
+export const PHASES: Readonly<Record<Phase, Readonly<{ letter: string; color: string }>>> = {
 	base: { letter: 'B', color: 'var(--color-series-1)' },
 	build: { letter: 'U', color: 'var(--color-series-3)' },
 	peak: { letter: 'P', color: 'var(--color-series-5)' },
@@ -40,23 +38,6 @@ export function phaseName(phase: Phase): string {
 export function phaseTitle(phase: Phase): string {
 	const name = phaseName(phase);
 	return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
-/** What the phase is for, in the active locale. */
-export function phaseWhy(phase: Phase): string {
-	const m = messages();
-	switch (phase) {
-		case 'base':
-			return m.phase_base_why;
-		case 'build':
-			return m.phase_build_why;
-		case 'peak':
-			return m.phase_peak_why;
-		case 'recovery':
-			return m.phase_recovery_why;
-		case 'taper':
-			return m.phase_taper_why;
-	}
 }
 
 /** Whole minutes for display; the planner may schedule a library workout's half minute. */

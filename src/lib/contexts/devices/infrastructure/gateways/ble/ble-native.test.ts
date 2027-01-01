@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { manualClock } from '../../../domain/ports';
+import { manualClock } from '../../../domain/memory';
 import type { SensorSample } from '../../../domain/model';
 import { GATT } from '../../acl/gatt-sensors';
 import { HeartRateGateway } from './gatt-sensors';
@@ -62,7 +62,8 @@ function fakePlugin(
 		addListener: (async (event: 'notification' | 'disconnect', listener: never) => {
 			(event === 'notification' ? notifications : disconnections).add(listener);
 			return {
-				remove: () => void (event === 'notification' ? notifications : disconnections).delete(listener)
+				remove: () =>
+					void (event === 'notification' ? notifications : disconnections).delete(listener)
 			};
 		}) as BleTransportPlugin['addListener'],
 		...overrides
@@ -86,9 +87,7 @@ describe('bleTransportPlugin injection', () => {
 	it('is absent in a plain browser and reads the injected plugin natively', () => {
 		expect(bleTransportPlugin({})).toBeUndefined();
 		const plugin = fakePlugin().plugin;
-		expect(
-			bleTransportPlugin({ Capacitor: { Plugins: { BleTransport: plugin } } })
-		).toBe(plugin);
+		expect(bleTransportPlugin({ Capacitor: { Plugins: { BleTransport: plugin } } })).toBe(plugin);
 	});
 });
 
@@ -136,10 +135,9 @@ describe('native Bluetooth adapter', () => {
 
 	it('connects, discovers services once per link and expands SIG aliases', async () => {
 		const service = uuid(GATT.heartRate.service);
-		const fake = fakePlugin(
-			{},
-			[{ uuid: service, characteristics: [uuid(GATT.heartRate.measurement)] }]
-		);
+		const fake = fakePlugin({}, [
+			{ uuid: service, characteristics: [uuid(GATT.heartRate.measurement)] }
+		]);
 		const device = await pick(fake);
 		const server = await device.gatt!.connect();
 		expect(server.connected).toBe(true);

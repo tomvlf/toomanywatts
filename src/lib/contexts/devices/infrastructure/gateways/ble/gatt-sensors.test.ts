@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { ID } from '$lib/shared-kernel/types';
-import { manualClock } from '../../../domain/ports';
+import { manualClock } from '../../../domain/memory';
 import type { SensorSample } from '../../../domain/model';
 import fixtures from '../../__fixtures__/gatt-sensors.json';
 import running from '../../__fixtures__/running.json';

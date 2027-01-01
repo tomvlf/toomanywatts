@@ -179,6 +179,8 @@ export interface RestoreSource {
 	readonly counts: Readonly<Partial<Record<AggregateStore, number>>>;
 	/** The recovery copies in the file, without their bytes. */
 	readonly snapshots: readonly Omit<Snapshot, 'bytes'>[];
+	/** Whether its climbs were found the old way, so they must be worked out again. */
+	readonly oldClimbs: boolean;
 	/** The next rows, or null after the last. */
 	next(): Promise<RestoreBatch | null>;
 	/** Release the file; to be called whether or not every row was read. */

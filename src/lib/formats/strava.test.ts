@@ -94,6 +94,8 @@ describe('activities.csv manifest', () => {
 
 	it.each([
 		// Names on Strava's own help page about sport types, in English, French and Italian.
+		['E-Bike Ride', 'ride', 'ebike'],
+		['E-Mountain Bike Ride', 'ride', 'ebike'],
 		['Trail Run', 'run', 'trail'],
 		['Course à pied', 'run', null],
 		['Trail', 'run', 'trail'],

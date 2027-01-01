@@ -579,22 +579,26 @@ test('pushes the coach plan with its workout file and manifest, and deletes only
 	page
 }) => {
 	await page.clock.install({ time: new Date('2026-12-19T08:00:00') });
-	const sent = await fakeIntervals(page, [], [
-		{
-			id: 599,
-			start_date_local: '2026-12-20T00:00:00',
-			name: 'Old session',
-			external_id: 'toomanywatts:plan:plan-e2e:session:old',
-			description: null
-		},
-		{
-			id: 598,
-			start_date_local: '2026-12-20T00:00:00',
-			name: 'Someone else',
-			external_id: null,
-			description: null
-		}
-	]);
+	const sent = await fakeIntervals(
+		page,
+		[],
+		[
+			{
+				id: 599,
+				start_date_local: '2026-12-20T00:00:00',
+				name: 'Old session',
+				external_id: 'toomanywatts:plan:plan-e2e:session:old',
+				description: null
+			},
+			{
+				id: 598,
+				start_date_local: '2026-12-20T00:00:00',
+				name: 'Someone else',
+				external_id: null,
+				description: null
+			}
+		]
+	);
 	const card = await openSettings(page, 'intervals');
 	await seedPlan(page);
 	await card.getByLabel('API key').fill('test-key-9876');
@@ -634,6 +638,38 @@ test('pushes the coach plan with its workout file and manifest, and deletes only
 	await expect.poll(() => bulkDeletes(sent)).toEqual([[{ id: 599 }]]);
 });
 
+test('asks before a plan from another device makes way for this one', async ({ page }) => {
+	await page.clock.install({ time: new Date('2026-12-19T08:00:00') });
+	const sent = await fakeIntervals(
+		page,
+		[],
+		[
+			{
+				id: 597,
+				start_date_local: '2026-12-22T00:00:00',
+				name: 'From the phone',
+				external_id: 'toomanywatts:plan:plan-phone:session:a',
+				description: null
+			}
+		]
+	);
+	const card = await openSettings(page, 'intervals');
+	await seedPlan(page);
+	await card.getByLabel('API key').fill('test-key-9876');
+	await card.getByRole('button', { name: 'Connect' }).click();
+	await expect(card.getByText(/Connected to Intervals.icu/)).toBeVisible();
+	await card.getByRole('button', { name: 'Sync plan now' }).click();
+	await expect(card.getByText(/holds another plan/).first()).toBeVisible();
+	const pushes = () =>
+		sent.filter((request) => new URL(request.url()).pathname.endsWith('/events/bulk'));
+	expect(pushes()).toHaveLength(0);
+	await card.getByRole('button', { name: 'Replace it with this plan' }).click();
+	await expect(card.getByText(/Plan synced: 2 event\(s\), 1 removed/)).toBeVisible();
+	expect(pushes()).toHaveLength(1);
+	await expect.poll(() => bulkDeletes(sent)).toEqual([[{ id: 597 }]]);
+	await expect(card.getByText(/holds another plan/)).toHaveCount(0);
+});
+
 test('resetting the coach deletes the plan events on Intervals.icu right away', async ({
 	page
 }) => {
@@ -652,30 +688,34 @@ test('resetting the coach deletes the plan events on Intervals.icu right away', 
 			})
 		);
 	});
-	const sent = await fakeIntervals(page, [], [
-		{
-			id: 601,
-			start_date_local: '2026-10-20T00:00:00',
-			name: 'Old session',
-			external_id: 'toomanywatts:plan:plan-e2e:session:session-e2e',
-			description: null
-		},
-		{
-			id: 602,
-			start_date_local: '2026-10-20T00:00:00',
-			name: 'TMW plan data',
-			category: 'NOTE',
-			external_id: 'toomanywatts:plan:plan-e2e:manifest',
-			description: '{}'
-		},
-		{
-			id: 603,
-			start_date_local: '2026-10-20T00:00:00',
-			name: 'Someone else',
-			external_id: null,
-			description: null
-		}
-	]);
+	const sent = await fakeIntervals(
+		page,
+		[],
+		[
+			{
+				id: 601,
+				start_date_local: '2026-10-20T00:00:00',
+				name: 'Old session',
+				external_id: 'toomanywatts:plan:plan-e2e:session:session-e2e',
+				description: null
+			},
+			{
+				id: 602,
+				start_date_local: '2026-10-20T00:00:00',
+				name: 'TMW plan data',
+				category: 'NOTE',
+				external_id: 'toomanywatts:plan:plan-e2e:manifest',
+				description: '{}'
+			},
+			{
+				id: 603,
+				start_date_local: '2026-10-20T00:00:00',
+				name: 'Someone else',
+				external_id: null,
+				description: null
+			}
+		]
+	);
 	const card = await openSettings(page, 'intervals');
 	await seedPlan(page);
 	const since = await page.evaluate(() => Date.now());
@@ -712,31 +752,40 @@ test('imports a plan from the calendar onto a fresh instance, then refuses a sec
 	page
 }) => {
 	await page.clock.install({ time: new Date('2026-12-19T08:00:00') });
-	const sent = await fakeIntervals(page, [], [
-		{
-			id: 701,
-			category: 'NOTE',
-			start_date_local: '2026-12-19T00:00:00',
-			name: 'TMW plan data',
-			external_id: 'toomanywatts:plan:plan-remote:manifest',
-			description: manifestDescription(3)
-		},
-		{
-			id: 702,
-			start_date_local: '2026-12-20T00:00:00',
-			name: 'Z2 steady',
-			type: 'Ride',
-			moving_time: 2700,
-			external_id: 'toomanywatts:plan:plan-remote:session:s1',
-			description: 'Synced from TMW; edits here are overwritten on the next sync.'
-		}
-	]);
+	const sent = await fakeIntervals(
+		page,
+		[],
+		[
+			{
+				id: 701,
+				category: 'NOTE',
+				start_date_local: '2026-12-19T00:00:00',
+				name: 'TMW plan data',
+				external_id: 'toomanywatts:plan:plan-remote:manifest',
+				description: manifestDescription(3)
+			},
+			{
+				id: 702,
+				start_date_local: '2026-12-20T00:00:00',
+				name: 'Z2 steady',
+				type: 'Ride',
+				moving_time: 2700,
+				external_id: 'toomanywatts:plan:plan-remote:session:s1',
+				description: 'Synced from TMW; edits here are overwritten on the next sync.'
+			}
+		]
+	);
 	const card = await openSettings(page, 'intervals');
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
 	await expect(card.getByText(/Connected to Intervals.icu/)).toBeVisible();
 	await card.getByRole('button', { name: 'Import plan' }).click();
 	await expect(card.getByText('Plan imported: 2 session(s).')).toBeVisible();
+	// The calendar does not keep the training days, so the athlete is led to them.
+	await expect(card.getByRole('link', { name: 'Choose your training days' })).toHaveAttribute(
+		'href',
+		'/coach'
+	);
 	// The import marker stops the background sync from re-pushing (and wiping) the imported plan.
 	expect(
 		sent.filter((request) => new URL(request.url()).pathname.endsWith('/events/bulk'))
@@ -860,7 +909,11 @@ async function fakeOAuth(
 				? route.fulfill({ headers: cors, body: bytes, contentType: 'application/octet-stream' })
 				: route.fulfill({ status: 404, headers: cors, json: {} });
 		}
-		if (bulk && url.pathname === '/api/v1/athlete/i77/download-fit-files' && request.method() === 'POST') {
+		if (
+			bulk &&
+			url.pathname === '/api/v1/athlete/i77/download-fit-files' &&
+			request.method() === 'POST'
+		) {
 			return bulk === 'fail'
 				? route.fulfill({ status: 500, headers: cors, json: {} })
 				: route.fulfill({ headers: cors, body: bulk, contentType: 'application/zip' });
@@ -955,8 +1008,7 @@ test('connect with OAuth starts a full history import from the oldest activity',
 	// Both activities were fetched and stored.
 	await expect
 		.poll(
-			() =>
-				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
+			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
 		)
 		.toBe(2);
 	// Both files are stored before the page reads them, so the list cannot race the import.
@@ -1121,8 +1173,7 @@ test('the initial import surpasses an exhausted daily OAuth budget (D7)', async 
 	await expect.poll(lists).toContain(daysAgo(60));
 	await expect
 		.poll(
-			() =>
-				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
+			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length
 		)
 		.toBe(2);
 	// …and only the athlete proof spent from the budget.
@@ -1138,9 +1189,7 @@ test('the initial import surpasses an exhausted daily OAuth budget (D7)', async 
 	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
 });
 
-test('a legacy import state resumes at full speed without reconnecting (D7)', async ({
-	page
-}) => {
+test('a legacy import state resumes at full speed without reconnecting (D7)', async ({ page }) => {
 	test.setTimeout(90000);
 	// The athlete connected before D7: the saved import state has no initial field and the
 	// daily budget is spent, yet the catch-up must resume at full speed.
@@ -1200,8 +1249,7 @@ test('a legacy import state resumes at full speed without reconnecting (D7)', as
 	// The background sync starts on idle and imports despite the spent budget…
 	await expect
 		.poll(
-			() =>
-				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length,
+			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length,
 			{ timeout: 45000 }
 		)
 		.toBe(2);
@@ -1217,9 +1265,7 @@ test('a legacy import state resumes at full speed without reconnecting (D7)', as
 	await expect(page.getByRole('link', { name: 'Old run' }).first()).toBeVisible();
 });
 
-test('the import resumes by itself when the app opens during a catch-up (D8)', async ({
-	page
-}) => {
+test('the import resumes by itself when the app opens during a catch-up (D8)', async ({ page }) => {
 	test.setTimeout(90000);
 	// A previous session was closed mid-import: the saved state is still catching up and the
 	// last run started a minute ago but never finished. Opening any page must resume the
@@ -1280,8 +1326,7 @@ test('the import resumes by itself when the app opens during a catch-up (D8)', a
 	// catch-up resumes at once and fetches the activity file.
 	await expect
 		.poll(
-			() =>
-				sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length,
+			() => sent.filter((request) => new URL(request.url()).pathname.endsWith('/fit-file')).length,
 			{ timeout: 45000 }
 		)
 		.toBe(1);

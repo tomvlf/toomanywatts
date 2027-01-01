@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { DayTotals } from '../../application/queries/activity-calendar';
-import {
-	HEAT_COLORS,
-	METRICS,
-	describeTotals,
-	formatLoad,
-	formatMinutes,
-	heatInk,
-	legend
-} from './heat';
+import { describeTotals, formatLoad, formatMinutes, HEAT_COLORS, legend, METRICS } from './heat';
 
 const totals = (extra: Partial<Omit<DayTotals, 'day'>> = {}): Omit<DayTotals, 'day'> => ({
 	activities: 2,
@@ -46,16 +38,6 @@ describe('formatLoad', () => {
 	it('rounds to whole points', () => {
 		expect(formatLoad(82.4)).toBe('82');
 		expect(formatLoad(82.5)).toBe('83');
-	});
-});
-
-describe('heatInk', () => {
-	it('picks the readable ink per level', () => {
-		expect(heatInk(0)).toBe('var(--color-heat-ink-low)');
-		expect(heatInk('unknown')).toBe('var(--color-heat-ink-low)');
-		expect(heatInk(1)).toBe('var(--color-heat-ink-mid)');
-		expect(heatInk(2)).toBe('var(--color-heat-ink-high)');
-		expect(heatInk(4)).toBe('var(--color-heat-ink-high)');
 	});
 });
 

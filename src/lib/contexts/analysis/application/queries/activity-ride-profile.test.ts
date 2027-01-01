@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import type { TrackPoint } from '$lib/contexts/outdoor/domain/model';
-import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
+import { type Track } from '$lib/contexts/outdoor/domain/ports';
+import { memoryTrackRepository } from '$lib/contexts/outdoor/domain/memory';
 import type { Recording } from '../../domain/model';
 import { getActivityRideProfile } from './activity-ride-profile';
 

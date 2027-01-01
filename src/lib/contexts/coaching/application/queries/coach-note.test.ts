@@ -142,6 +142,12 @@ describe('coachNote', () => {
 		expect(note({ state: 'done', hardUnconfirmed: true })).toBeNull();
 	});
 
+	it('asks for the training days an imported plan does not have, below every warning', () => {
+		expect(note({ state: 'ride', daysUnknown: true })?.text).toContain('Choose them under');
+		expect(note({ state: 'ride', daysUnknown: true, checksFailed: true })?.tone).toBe('warn');
+		expect(note({ state: 'over', daysUnknown: true })).toBeNull();
+	});
+
 	it('gives the all-clear only after a check-in, before the ride', () => {
 		const checkin = { soreness: 2, wellness: 20 };
 		expect(note({ state: 'ride', checkin, checkedInToday: true })).toEqual({

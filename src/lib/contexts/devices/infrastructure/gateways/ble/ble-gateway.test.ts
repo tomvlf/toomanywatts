@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { manualClock } from '../../../domain/ports';
+import { manualClock } from '../../../domain/memory';
 import { fakeBluetooth, FakeCharacteristic, FakeDevice } from '../../__fixtures__/fake-bluetooth';
 import { ObcGateway } from './obc';
 import { OBC } from '../../acl/obc';

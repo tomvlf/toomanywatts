@@ -133,12 +133,16 @@ stale manifests alike, listed in both categories — in one bulk request (`PUT
 per run; events without the prefix are
 never touched. Sessions whose workout cannot be read locally are **deferred**: their remote events
 stay desired (a local read failure never deletes remote data), the manifest is not rewritten
-without them, and the store stays unwritten so the next run retries. With no local plan but a
-marker for the account, a reset cleans every marked event off the calendar (desired set empty,
-capped per run) and clears the marker once clean; the reset dialog warns about this. PlanSyncState
-(localStorage `tmw.intervals.planSync`: athlete, plan ID, revision, time) skips an unchanged
-revision and is written only when no stale marked event remains and nothing is deferred, so a
-capped or failed delete is retried.
+without them, and the marker stays `unfinished` so the next run retries. The calendar holds one
+plan: when sessions from today on belong to a plan this device did not put there (PLAN_ELSEWHERE,
+a plan made on another device), the push stops before it writes anything, the sync status says so,
+and Settings offers "Replace it with this plan" (`replace`). To use the other plan instead, reset
+the coach here and import. With no local plan but a marker for the account, a reset cleans the
+marked events off the calendar (capped per run), except a plan from another device, and clears the
+marker once clean; the reset dialog warns about this. PlanSyncState (localStorage
+`tmw.intervals.planSync`: athlete, plan ID, revision, time, event days) skips an unchanged
+revision; while stale events remain or sessions are deferred its `unfinished` lists the plans of
+this device that may still have events there, so a capped or failed delete is retried.
 
 ImportPlanFromIntervals: on a fresh instance, scans today-370 to today+370 for NOTE-category
 manifest events (`toomanywatts:plan:<planId>:manifest`) — the wide back-window matters because the

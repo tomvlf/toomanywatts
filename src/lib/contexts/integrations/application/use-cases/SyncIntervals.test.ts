@@ -9,8 +9,14 @@ import {
 	memorySyncStatus,
 	memoryUploadCandidates,
 	memoryUploadLedger
-} from '../../domain/ports';
-import { KEY_REFUSED, nextLocalDayStart, OFFLINE, RIDE_RUNNING } from '../../domain/sync';
+} from '../../domain/memory';
+import {
+	KEY_REFUSED,
+	nextLocalDayStart,
+	OFFLINE,
+	PLAN_ELSEWHERE,
+	RIDE_RUNNING
+} from '../../domain/sync';
 import { SYNC_BUDGET_EXHAUSTED } from '../../domain/sync-budget';
 import type { StoredConnection } from '../../domain/model';
 import { SyncIntervals } from './SyncIntervals';
@@ -94,7 +100,14 @@ it('imports the last week, pushes the plan, refreshes, then uploads only new act
 		ops.refreshPlanned.mock.invocationCallOrder[0]
 	);
 	expect(status.read()).toEqual(
-		ok({ athleteId: 'i1', lastRunAt: now, lastOkAt: now, lastError: null, refused: false, deferredUntil: null })
+		ok({
+			athleteId: 'i1',
+			lastRunAt: now,
+			lastOkAt: now,
+			lastError: null,
+			refused: false,
+			deferredUntil: null
+		})
 	);
 	expect(synced).toHaveBeenCalledWith({
 		imported: 2,
@@ -165,6 +178,16 @@ it('goes on after a step that fails alone, and reports the first problem at the 
 	});
 	// Not finished well, so the next background run tries again soon.
 	expect(status.read()).toMatchObject(ok({ lastError: refused, lastOkAt: null }));
+});
+
+it('keeps the question about a plan from another device, without trying again soon', async () => {
+	const { sync, ops, status } = setup();
+	ops.syncPlan.mockResolvedValueOnce(err(PLAN_ELSEWHERE) as never);
+	expect((await sync()).ok).toBe(true);
+	expect(ops.refreshPlanned).toHaveBeenCalled();
+	const kept = status.read();
+	expect(kept.ok && kept.value).toMatchObject({ lastError: PLAN_ELSEWHERE, refused: false });
+	expect(kept.ok && kept.value?.lastOkAt).not.toBeNull();
 });
 
 it('still uploads when the history import fails on something of its own', async () => {

@@ -748,16 +748,17 @@ export const getClimbAttempts =
 			const members = [...stored];
 			if (!members.some((row) => row.id === climb.id)) members.push(climb);
 			const attempts: ClimbAttemptDto[] = [];
-			const tracks = new Map<ID, Track | undefined>();
+			/** The ride read last: laps of one hill follow each other, and all rides at once fill a phone. */
+			let open: { id: ID | null; track: Track | undefined } = { id: null, track: undefined };
 			const byTrack = new Map(recordings.map((row) => [row.trackId, row]));
 			/** When the athlete climbed it; unknown sorts last. */
 			const climbedAt = ({ trackId }: { trackId: ID }) =>
 				byTrack.get(trackId)?.recordedAt ?? -Infinity;
 			members.sort((a, b) => climbedAt(b) - climbedAt(a) || 0);
 			for (const candidate of members.slice(0, MAX_ATTEMPTS)) {
-				if (!tracks.has(candidate.trackId))
-					tracks.set(candidate.trackId, await deps.tracks.get(candidate.trackId));
-				const track = tracks.get(candidate.trackId);
+				if (open.id !== candidate.trackId)
+					open = { id: candidate.trackId, track: await deps.tracks.get(candidate.trackId) };
+				const { track } = open;
 				const recording = byTrack.get(candidate.trackId);
 				const samplesResult = recording
 					? await deps.samples.get(recording.id)

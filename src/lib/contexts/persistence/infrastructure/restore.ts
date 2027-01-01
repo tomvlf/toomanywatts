@@ -96,6 +96,15 @@ export async function replaceTrainingData(
 		);
 		// After the check above, which compares with the file alone.
 		await Promise.all(deletedHere.map((row) => deletions.put(row)));
+		// Climbs from before analysis-016 would be listed beside the better ones found since.
+		// Without their rows and jobs, every track is worked out again in the background.
+		if (source.oldClimbs)
+			await Promise.all([
+				tx.objectStore('analysis.climbs').clear(),
+				tx
+					.objectStore('analysis.jobs')
+					.delete(IDBKeyRange.bound('terrain:', 'terrain;', false, true))
+			]);
 		const imported = withHistory ? (await snapshots.count()) - 1 : 0;
 		if (imported !== keep.size) throw new Error('Wrong recovery snapshot count.');
 

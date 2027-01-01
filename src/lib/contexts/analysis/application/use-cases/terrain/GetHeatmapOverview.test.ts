@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { err, fixedClock, ok, type Result } from '$lib/shared-kernel/types';
 import type { TrackLines } from '$lib/contexts/outdoor/domain/ports';
-import { memoryHeatmapOverviewRepository } from '../../../domain/ports';
+import { memoryHeatmapOverviewRepository } from '../../../domain/memory';
 import {
 	createHeatmapOverviewBuilder,
 	type HeatmapMaps

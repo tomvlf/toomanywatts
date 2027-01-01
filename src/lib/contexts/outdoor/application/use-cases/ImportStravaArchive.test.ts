@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import { EventBus } from '$lib/shared-kernel/events';
-import { fakeStravaImporter, type StravaImporter } from '../../domain/ports';
+import { type StravaImporter } from '../../domain/ports';
+import { fakeStravaImporter } from '../../domain/memory';
 import type { ImportEntry, ImportedActivity } from '../../domain/model';
 import { memoryImportedActivityStore, type ImportedActivityStore } from '../dto';
 import { ImportStravaArchive, OpenImportSession } from './ImportStravaArchive';

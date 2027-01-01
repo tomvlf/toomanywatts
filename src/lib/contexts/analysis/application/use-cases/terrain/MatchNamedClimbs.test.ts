@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Track } from '$lib/contexts/outdoor/domain/ports';
 import type { ClimbCatalogEntry } from '$lib/formats/climb-catalog';
-import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../../domain/ports';
+import { memoryNamedClimbAttemptRepository, memoryNamedClimbCatalog } from '../../../domain/memory';
 import { MatchNamedClimbs } from './MatchNamedClimbs';
 
 const entry: ClimbCatalogEntry = {

@@ -236,9 +236,7 @@
 			(day) => !Number.isInteger(day.minutes) || day.minutes < 1 || day.minutes > 1440
 		);
 		if (off)
-			return m.minutes_range(
-				weekDays().find((day) => day.weekday === off.weekday)?.label ?? ''
-			);
+			return m.minutes_range(weekDays().find((day) => day.weekday === off.weekday)?.label ?? '');
 		const capacity = EstimateCapacity({
 			effort: null,
 			ramp: null,
@@ -263,7 +261,10 @@
 		startDate: start,
 		goalDate: date,
 		timeZone: zone,
-		days: chosenDays.map(({ weekday }) => ({ weekday, ...(weekday === longest && { longest: true }) })),
+		days: chosenDays.map(({ weekday }) => ({
+			weekday,
+			...(weekday === longest && { longest: true })
+		})),
 		...(saved && { replaces: saved.id })
 	});
 
@@ -454,11 +455,7 @@
 	let waiting = '';
 	/** The question about them, as the title of the sheet. */
 	const lacksTitle = $derived(
-		lacks.length > 1
-			? m.ask_weight_ftp
-			: lacks[0] === 'ftp'
-				? m.ask_ftp
-				: m.ask_weight
+		lacks.length > 1 ? m.ask_weight_ftp : lacks[0] === 'ftp' ? m.ask_ftp : m.ask_weight
 	);
 	/** Save the answers, then estimate the same route again. */
 	async function know(event: SubmitEvent) {
@@ -519,6 +516,8 @@
 			// Fitter or heavier than when the plan was made: the same road now takes another time. When it
 			// cannot be estimated, for example because the route is gone, the saved numbers stay.
 			void estimate(saved.goalRoute.routeId).then((again) => {
+				// Another road is being chosen by now: what went wrong is about that one.
+				if (choosing || estimating) return;
 				if (again && ownRoad) road = again;
 				routeError = '';
 				lacks = [];

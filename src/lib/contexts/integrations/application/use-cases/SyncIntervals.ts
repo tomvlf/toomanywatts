@@ -12,6 +12,7 @@ import {
 	holdsForEveryRequest,
 	isRefused,
 	nextLocalDayStart,
+	PLAN_ELSEWHERE,
 	RIDE_RUNNING,
 	syncDue,
 	type SyncOutcome,
@@ -167,7 +168,9 @@ export function SyncIntervals(
 		if (paused()) return ok(null);
 
 		const planSync = await ops.syncPlan();
-		if (!planSync.ok && ends(planSync.error)) return end(planSync.error);
+		// Another device's plan on the calendar waits for the athlete; trying again soon is no use.
+		if (!planSync.ok && planSync.error === PLAN_ELSEWHERE) problem ??= planSync.error;
+		else if (!planSync.ok && ends(planSync.error)) return end(planSync.error);
 		if (paused()) return ok(null);
 
 		const planned = await ops.refreshPlanned();

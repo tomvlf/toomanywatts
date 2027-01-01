@@ -13,8 +13,8 @@ The settings of the chat: the key and the model.
 	/**
 	 * Connect the AI advisor with the athlete's own Mistral key. The disclosure sits above
 	 * the key field, so the athlete knows what may leave the device before anything is sent.
-	 * Nothing is sent while typing: only "Connect" and "List models" contact api.mistral.ai.
-	 * The model choices come from Mistral's own list for the key; a free-text field remains
+	 * Nothing is sent while typing. Leaving the filled-in key field, "Connect" and "List models"
+	 * contact api.mistral.ai. The model choices come from Mistral's own list for the key; a free-text field remains
 	 * as fallback when the list cannot be fetched (offline, key not yet verified).
 	 */
 	let {

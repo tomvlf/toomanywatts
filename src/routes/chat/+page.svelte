@@ -66,14 +66,18 @@
 					: null;
 	}
 
+	/** Counts the reads, so a slow one cannot replace a newer one. */
+	let reads = 0;
 	/** Reads the plan and the activities on this device. */
 	async function read() {
+		const ticket = ++reads;
 		day = localDay(Date.now());
 		const app = await application();
 		const [plan, done] = await Promise.all([
 			app.planCalendar(shiftDay(day, -1), shiftDay(day, 7)),
 			app.activities()
 		]);
+		if (ticket !== reads) return;
 		failure = [plan, done].flatMap((item) => (item.ok ? [] : item.error)).join(' ');
 		calendar = plan.ok ? plan.value : null;
 		activities = done.ok ? done.value : [];

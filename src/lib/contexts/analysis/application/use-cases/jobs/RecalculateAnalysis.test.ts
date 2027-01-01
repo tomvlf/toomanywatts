@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { fixedClock, ok } from '$lib/shared-kernel/types';
 import { MemoryAnalysisJobRepository, MemoryRecordingRepository } from '../../../domain/memory';
-import { memoryHeatmapOverviewRepository } from '../../../domain/ports';
+import { memoryHeatmapOverviewRepository } from '../../../domain/memory';
 import { jobVersion, pendingJob } from '../../../domain/jobs';
 import { RecalculateAnalysis } from './RecalculateAnalysis';
 import { RunAnalysisQueue } from './RunAnalysisQueue';

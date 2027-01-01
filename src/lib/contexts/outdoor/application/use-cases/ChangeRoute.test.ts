@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import type { Route } from '../../domain/model';
-import { memoryRouteRepository } from '../../domain/ports';
+import { memoryRouteRepository } from '../../domain/memory';
 import { RemoveRoute, RenameRoute } from './ChangeRoute';
 
 const route: Route = {
@@ -36,5 +36,8 @@ it('removes only the chosen route', async () => {
 
 it('answers in words when storage fails', async () => {
 	const broken = { ...memoryRouteRepository([]), get: () => Promise.reject(new Error('closed')) };
-	expect(await RenameRoute(broken)('r1', 'Name')).toEqual({ ok: false, error: 'Cannot rename the route: closed' });
+	expect(await RenameRoute(broken)('r1', 'Name')).toEqual({
+		ok: false,
+		error: 'Cannot rename the route: closed'
+	});
 });

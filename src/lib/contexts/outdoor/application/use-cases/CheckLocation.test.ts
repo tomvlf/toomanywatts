@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
-import { fakeLocationGateway } from '../../domain/ports';
+import { fakeLocationGateway } from '../../domain/memory';
 import { err } from '$lib/shared-kernel/types';
 import { CheckLocation } from './CheckLocation';
 it('does not invent a position after permission denial', async () => {

@@ -346,6 +346,13 @@ describe('the record beyond the golden frames', () => {
 		expect(pen.ops).toContainEqual(['=strokeStyle', '#fff']);
 	});
 
+	it('draws nothing in a box too small for a disc', () => {
+		const pen = notes();
+		const frame = { total: 60, pieces: [], at: null };
+		drawRecord(pen, { ...frame, width: 30, height: 30, middle: { kind: 'plain' } }, paint(false));
+		expect(pen.ops).toEqual([]);
+	});
+
 	it('rests the dial when another frame would not move it, and jumps with Infinity', () => {
 		const labels = paint(false).labels;
 		const reading = { value: 250, target: 250 };

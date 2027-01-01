@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryDetector } from '../../domain/ports';
+import { memoryDetector } from '../../domain/memory';
 import { simulatedTrainer } from '../../domain/simulator';
 import { ConnectAnyDevice, NO_DETECTION } from './ConnectAnyDevice';
 import { fixture } from './ConnectDevice.test';

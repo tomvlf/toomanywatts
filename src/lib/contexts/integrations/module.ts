@@ -34,6 +34,7 @@ import type {
 	WorkoutExportSource,
 	WeightImportStore
 } from './domain/ports';
+import { PLAN_ELSEWHERE } from './domain/sync';
 import { SyncIntervals } from './application/use-cases/SyncIntervals';
 import {
 	BeginOAuthConnect,
@@ -185,8 +186,19 @@ export function integrations(deps: IntegrationsDeps) {
 		},
 		importStatus: readImportStatus(deps.store, deps.state),
 		refreshPlanned,
-		/** Push the coach's plan to the calendar; force skips the unchanged-revision check. */
-		syncPlan: (input?: { force?: boolean }) => syncPlan(input),
+		/**
+		 * Push the coach's plan to the calendar; force skips the unchanged-revision check, and
+		 * replace takes the place of a plan made on another device.
+		 */
+		syncPlan: async (input?: { force?: boolean; replace?: boolean }) => {
+			const done = await syncPlan(input);
+			if (!done.ok) return done;
+			// The choice is made, so the last sync's question about it goes too.
+			const last = deps.status.read();
+			if (last.ok && last.value?.lastError === PLAN_ELSEWHERE)
+				deps.status.write({ ...last.value, lastError: null });
+			return done;
+		},
 		/** Import a coach plan from the calendar onto a fresh instance. */
 		importPlan: () => importPlan(),
 		planned: readPlannedWorkouts(deps.store, deps.planned),

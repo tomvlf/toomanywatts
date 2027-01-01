@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { type ID, type Result } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { ALL_SPORTS } from './heatmap';
 import { OVERVIEW_UNITS, type WorldBox } from './heatmap-overview';
@@ -126,28 +126,5 @@ export function createRoadIndex() {
 						track.lines.some((line) => passes(line, spot))
 				)
 				.map(({ id, sport }) => ({ id, sport }))
-	};
-}
-
-/** In-memory search: `lines` gives the already decoded lines of a track. */
-export function memoryRoadSearch(
-	lines: (track: RoadTrack) => readonly ArrayLike<number>[]
-): RoadSearchPort {
-	let index: ReturnType<typeof createRoadIndex> | null = null;
-	return {
-		/** Makes the search ready; true means it is new and still needs all tracks. */
-		start() {
-			const isNew = index === null;
-			index ??= createRoadIndex();
-			return ok(isNew);
-		},
-		/** Adds a group of activities. */
-		add(tracks) {
-			for (const track of tracks)
-				index?.add({ id: track.id, sport: track.sport, lines: lines(track) });
-			return ok(undefined);
-		},
-		near: async (sport, spot) => ok(index?.near(sport, spot) ?? []),
-		close: () => (index = null)
 	};
 }

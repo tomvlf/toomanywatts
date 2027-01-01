@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { AdvisorPart, AskOptions, Proposal } from '../domain/model';
-import { memoryChatRepository } from '../domain/ports';
+import { memoryChatRepository } from '../domain/memory';
 import { ChatSession, type ChatDeps, type Thing } from './chat-session.svelte';
 
 const text = (value: string): Result<AdvisorPart> => ok({ kind: 'text', text: value });
@@ -246,6 +246,42 @@ describe('a suggestion', () => {
 });
 
 describe('earlier chats', () => {
+	it('keeps the question when a new chat starts before the answer is there', async () => {
+		let release = () => {};
+		const { session } = setup([], {
+			ask: async function* () {
+				yield text('Half an');
+				await new Promise<void>((done) => (release = done));
+				yield text(' answer');
+			}
+		});
+		const asked = session.send('Tired');
+		await vi.waitFor(() => expect(session.turns[0]?.text).toBe('Half an'));
+		session.clear();
+		expect([session.turns.length, session.busy]).toEqual([0, true]);
+		release();
+		await asked;
+		expect((await session.earlier())?.map((chat) => chat.messages.map(({ text }) => text))).toEqual(
+			[['Tired', 'Half an']]
+		);
+	});
+
+	it('does not bring back a chat that is deleted while it answers', async () => {
+		let release = () => {};
+		const { session } = setup([], {
+			ask: async function* () {
+				yield text('Half an');
+				await new Promise<void>((done) => (release = done));
+			}
+		});
+		const asked = session.send('Tired');
+		await vi.waitFor(() => expect(session.turns[0]?.text).toBe('Half an'));
+		expect(await session.remove(session.id!)).toBe(true);
+		release();
+		await asked;
+		expect(await session.earlier()).toEqual([]);
+	});
+
 	it('starts anew, brings a chat back without its buttons and goes on in it', async () => {
 		const { session, saved, asked } = setup([suggestion, [text('Yes.')], [text('Good.')]]);
 		await session.send('Tired');

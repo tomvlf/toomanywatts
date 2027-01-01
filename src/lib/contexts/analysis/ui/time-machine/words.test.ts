@@ -4,7 +4,6 @@ import { setLocale } from '$lib/shared-kernel/locale';
 import type { Figure } from '../../application/queries/time-machine';
 import {
 	dateText,
-	gapText,
 	monthNames,
 	outputText,
 	placeText,
@@ -88,11 +87,6 @@ describe('climbs and races', () => {
 		expect(placeText({ ...place, metres: 21000, up: 1569 })).toBe('21 km, 1569 m up, estimate');
 		expect(placeText({ ...place, metres: 1391, up: 128 })).toBe('1.4 km, 128 m up, estimate');
 		expect(placeText({ ...place, metres: 5000, up: null })).toBe('Estimate');
-	});
-	it('says who is faster and by how much', () => {
-		expect(gapText(100, 165.4)).toBe('+1:05');
-		expect(gapText(100, 100.3)).toBe('');
-		expect(gapText(null, 100)).toBe('');
 	});
 });
 

@@ -26,6 +26,10 @@ export const SIGN_IN_REFUSED =
 export const isRefused = (message: string): boolean =>
 	message === KEY_REFUSED || message === SIGN_IN_REFUSED;
 
+/** The calendar there holds the plan of another device; the athlete decides which one stays. */
+export const PLAN_ELSEWHERE =
+	'The calendar on Intervals.icu holds another plan, made on another device.';
+
 /** No request goes out while a ride runs. */
 export const RIDE_RUNNING = 'Intervals.icu waits until the ride ends.';
 /** The browser has no connection. */

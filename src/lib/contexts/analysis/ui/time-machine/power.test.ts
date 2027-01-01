@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { outputFor, type HoldCurve } from '../../domain/compare';
-import {
-	gapPath,
-	labelAt,
-	linePath,
-	openingStop,
-	powerScale,
-	stopNear,
-	stopsFor,
-	type PowerScale
-} from './power';
+import { type HoldCurve, outputFor } from '../../domain/compare';
+import { labelAt, openingStop, powerScale, type PowerScale, stopNear, stopsFor } from './power';
 
 /** Today: a strong sprint and 255 W for an hour. */
 const now: HoldCurve = [
@@ -70,14 +61,6 @@ describe('the picture', () => {
 	it('gives one single output a place', () => {
 		const flat = powerScale([[{ seconds: 300, output: 300 }]], 'watts', 390, 520, 150, 1)!;
 		expect(Number.isFinite(flat.y(300))).toBe(true);
-	});
-	it('draws a line only where the curve knows an output', () => {
-		const scale = powerScale([now, hour], 'watts', 390, 520, 150, 1)!;
-		const start = (path: string) => Number(/^M([\d.]+)/.exec(path)![1]);
-		expect(start(linePath(now, scale))).toBeCloseTo(scale.x(5), 0);
-		expect(start(linePath(hour, scale))).toBeGreaterThanOrEqual(scale.x(3500));
-		expect(start(gapPath(now, hour, scale))).toBeGreaterThanOrEqual(scale.x(3500));
-		expect(linePath([{ seconds: 61, output: 300 }], scale)).toBe('');
 	});
 });
 

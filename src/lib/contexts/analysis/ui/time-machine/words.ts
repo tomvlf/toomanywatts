@@ -99,11 +99,6 @@ export function placeText({ metres, up }: Place): string {
 	const km = formatNumber(metres / 1000, metres < 10_000 ? 1 : 0, true);
 	return m.place_estimate(km, String(up));
 }
-/** The difference in time, such as "+1:20"; empty without one. */
-export const gapText = (now: number | null, then: number | null) => {
-	const gap = now === null || then === null ? 0 : Math.abs(Math.round(now) - Math.round(then));
-	return gap ? `+${formatClock(gap)}` : '';
-};
 
 /* ---- power and pace ---- */
 /** An output as text: "262 W" or "4:50 /km". */

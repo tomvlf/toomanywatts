@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryAiKeyStore, memoryAiModelCatalog } from '../../domain/ports';
+import { memoryAiKeyStore, memoryAiModelCatalog } from '../../domain/memory';
 import { ListAiModels } from './ListAiModels';
 
 function deps(overrides: Partial<Parameters<typeof ListAiModels>[0]> = {}) {

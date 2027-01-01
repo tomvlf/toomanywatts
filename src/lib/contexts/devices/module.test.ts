@@ -2,7 +2,7 @@
 import { it, expect } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { memoryRecords } from '../persistence/domain/memory';
-import { manualClock } from './domain/ports';
+import { manualClock } from './domain/memory';
 import { devices } from './module';
 it('wires the simulator end to end', async () => {
 	const clock = manualClock();

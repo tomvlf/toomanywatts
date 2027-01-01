@@ -37,11 +37,37 @@ export function planManifestExternalId(planId: ID): string {
 	return `${PLAN_EXTERNAL_PREFIX}${planId}${PLAN_MANIFEST_SUFFIX}`;
 }
 
+/** What stands between the plan and the session in a session event's external ID. */
+const SESSION_MARK = ':session:';
+
+/**
+ * The plans with sessions on the calendar from today on that this device did not put there: a
+ * plan made on another device of the athlete. A plan whose sessions are all over does not count.
+ */
+export function plansFromElsewhere(
+	events: readonly { externalId: string | null; day: Day }[],
+	ours: ReadonlySet<ID>,
+	today: Day
+): ReadonlySet<ID> {
+	const plans = events.flatMap(({ externalId, day }) => {
+		const id = day >= today && externalId ? planOfExternalId(externalId) : null;
+		return id && !isManifestExternalId(externalId!) && !ours.has(id) ? [id] : [];
+	});
+	return new Set(plans);
+}
+
+/** The plan an external ID of ours names; null for any other event. */
+export function planOfExternalId(externalId: string): ID | null {
+	if (!externalId.startsWith(PLAN_EXTERNAL_PREFIX)) return null;
+	const rest = externalId.slice(PLAN_EXTERNAL_PREFIX.length);
+	const session = rest.indexOf(SESSION_MARK);
+	if (session > 0) return rest.slice(0, session);
+	return rest.endsWith(PLAN_MANIFEST_SUFFIX) ? rest.slice(0, -PLAN_MANIFEST_SUFFIX.length) : null;
+}
+
 /** Whether an external ID names a plan manifest event. */
 export function isManifestExternalId(externalId: string): boolean {
-	return (
-		externalId.startsWith(PLAN_EXTERNAL_PREFIX) && externalId.endsWith(PLAN_MANIFEST_SUFFIX)
-	);
+	return externalId.startsWith(PLAN_EXTERNAL_PREFIX) && externalId.endsWith(PLAN_MANIFEST_SUFFIX);
 }
 
 /** How far back a plan sync reads remote events, in days. */
@@ -284,7 +310,10 @@ export type ImportedPlanDraft = Readonly<{
  * The manifest JSON document: one line, keys in a fixed insertion order, so the same input is
  * byte-identical every time. A null `estimatedTss` is written as `null`, never 0.
  */
-export function encodeManifestPayload(plan: PlanSyncDto, sessions: readonly PlanSyncSession[]): string {
+export function encodeManifestPayload(
+	plan: PlanSyncDto,
+	sessions: readonly PlanSyncSession[]
+): string {
 	const payload: PlanManifestPayload = {
 		v: 1,
 		plan: {
@@ -389,7 +418,9 @@ function parseSession(value: unknown): Result<PlanSyncSession> {
  * the reason, so an import can count and report it instead of dropping it silently. Every field
  * is validated, and unknown extra keys are ignored.
  */
-export function parseManifestPayload(description: string | null): Result<PlanManifestPayload | null> {
+export function parseManifestPayload(
+	description: string | null
+): Result<PlanManifestPayload | null> {
 	if (description === null) return ok(null);
 	let payload: unknown;
 	try {
@@ -513,7 +544,12 @@ export function planToEvents(
 	plan: PlanSyncDto,
 	workoutNames: ReadonlyMap<ID, string>,
 	today: Day
-): { events: PlannedEventDraft[]; skipped: string[]; sessions: PlanSyncSession[]; deferred: string[] } {
+): {
+	events: PlannedEventDraft[];
+	skipped: string[];
+	sessions: PlanSyncSession[];
+	deferred: string[];
+} {
 	const events: PlannedEventDraft[] = [];
 	const skipped: string[] = [];
 	const sessions: PlanSyncSession[] = [];

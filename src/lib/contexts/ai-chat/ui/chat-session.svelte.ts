@@ -288,6 +288,17 @@ export class ChatSession<P> {
 
 	/** Start an empty chat; the one on screen stays under Earlier chats. */
 	clear() {
+		const last = this.turns.at(-1);
+		if (this.busy && last) {
+			// Its question and what arrived of the answer are not stored yet.
+			last.phase = 'stopped';
+			void this.#save();
+		}
+		this.#reset();
+	}
+
+	/** Empty the screen; what is stored stays as it is. */
+	#reset() {
 		this.stop();
 		this.turns = [];
 		this.thing = null;
@@ -341,7 +352,7 @@ export class ChatSession<P> {
 			const done = await chats.remove(id);
 			return done.ok ? { ok: true, value: true } : done;
 		});
-		if (removed && id === this.#id) this.clear();
+		if (removed && id === this.#id) this.#reset();
 		return removed === true;
 	}
 

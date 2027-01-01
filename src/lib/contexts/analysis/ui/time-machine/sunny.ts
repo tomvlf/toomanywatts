@@ -64,40 +64,6 @@ export function roadWide(y: number, from: number, h: number, u: number): number 
 	return (3 + (11 * (y - from + 24 * u)) / (h - from + 24 * u)) * u;
 }
 
-/** The road as a filled band around its center, `more` wider on both sides. */
-export function roadBand(
-	center: readonly Point[],
-	wide: (y: number) => number,
-	more: number
-): string {
-	const left = center.map(([x, y]) => `${n(x - wide(y) / 2 - more)} ${n(y)}`).join('L');
-	const right = [...center]
-		.reverse()
-		.map(([x, y]) => `${n(x + wide(y) / 2 + more)} ${n(y)}`)
-		.join('L');
-	return `M${left}L${right}z`;
-}
-
-/**
- * The shade's outline: from the top middle over to the right edge, down to the bottom, back to
- * the road's last point, and up along the road's center. Used to clip the shaded side.
- */
-export function shadeOutline(
-	w: number,
-	h: number,
-	center: readonly Point[],
-	from: number,
-	u: number
-): string {
-	const top = from - 24 * u;
-	const last = center.at(-1)!;
-	const back = [...center]
-		.reverse()
-		.map(([x, y]) => `${n(x)} ${n(y)}`)
-		.join('L');
-	return `M${n(w * 0.5)} ${n(top)}C${n(w * 0.68)} ${n(top - 26 * u)} ${n(w * 0.82)} ${n(top - 4 * u)} ${n(w)} ${n(top - 20 * u)}V${n(h)}H${n(last[0])}L${back}z`;
-}
-
 /** All parts of the picture. */
 export type SunScene = Readonly<{
 	/** The sun's circle, above the rows. */
@@ -113,41 +79,3 @@ export type SunScene = Readonly<{
 	/** The road itself. */
 	road: string;
 }>;
-
-/**
- * The whole sunny side for one set of row pulls. `low` is the height under the words and `u` the
- * wide-screen unit (1.7 on a wide screen, 1 on a phone).
- */
-export function sunScene(
-	w: number,
-	h: number,
-	low: number,
-	pulls: readonly number[],
-	u: number
-): SunScene {
-	const from = low + 56 * u;
-	const row = (h - from) / pulls.length;
-	const center = roadCenter(w, from, h, pulls, u);
-	/** How wide the road is at a height; it gets narrower further away. */
-	const wide = (y: number) => roadWide(y, from, h, u);
-	return {
-		sun: { cx: w * 0.8, cy: low - 6 * u, r: 38 * u },
-		lit: [
-			{ d: dune(w, h, from - 14 * u, 34 * u, 2.2), tone: 'far' },
-			{ d: dune(w, h, from - 18 * u, 14 * u, 4.4), tone: 'near' },
-			{ d: dune(w, h, from + row * 2.6, row * 0.9, 0.4), tone: 'dune' },
-			{ d: dune(w, h, from + row * 3.3, row * 0.9, 1), tone: 'near' },
-			{ d: dune(w, h, from + row * 5.6, row * 0.9, 3), tone: 'dune' },
-			{ d: dune(w, h, from + row * 6.2, row * 0.8, 3.4), tone: 'near' }
-		],
-		shaded: [
-			{ d: dune(w, h, from + row * 1.9, row, 5), tone: 'fold' },
-			{ d: dune(w, h, from + row * 2.6, row, 5.5), tone: 'shade' },
-			{ d: dune(w, h, from + row * 5, row, 2), tone: 'fold' },
-			{ d: dune(w, h, from + row * 5.7, row, 2.6), tone: 'shade' }
-		],
-		shade: shadeOutline(w, h, center, from, u),
-		edge: roadBand(center, wide, 1.6 * u),
-		road: roadBand(center, wide, 0)
-	};
-}

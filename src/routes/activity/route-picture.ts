@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { application, outdoor } from '$lib/composition';
+import { outdoor } from '$lib/composition';
 import type {
 	ActivityStreams,
 	Land,
@@ -87,21 +87,3 @@ export type RidePicture = Readonly<{
 	/** The route as a flat drawing. */
 	plane: RoutePlane;
 }>;
-
-/** One activity's route alone, by ID; null when it has none. */
-export async function loadRoute(activityId: string): Promise<Result<RidePicture | null>> {
-	const app = await application();
-	const record = await app.activity(activityId);
-	if (!record.ok) return record;
-	const track = await readTrack(record.value.trackId);
-	if (!track.ok) return track;
-	if (!track.value) return ok(null);
-	const streams = await app.openActivityStreams(activityId);
-	if (!streams.ok) return streams;
-	if (!streams.value) return ok(null);
-	const timeline = await streams.value.timeline();
-	if (!timeline.ok) return timeline;
-	if (!timeline.value.x.length) return ok(null);
-	const { series, plane } = routeOf(timeline.value, track.value);
-	return ok(plane && { streams: streams.value, series, plane });
-}

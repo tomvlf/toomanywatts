@@ -2,15 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { getClimb, getClimbAttempts, getClimbs, getRideClimbs, readClimbs } from './climbs';
 import { exportClimbsCsv } from './export-climbs-csv';
+import { type AthleteNamedClimb, type StoredNamedClimbAttempt } from '../../domain/ports';
 import {
 	memoryAthleteClimbRepository,
 	memoryClimbRepository,
-	memoryNamedClimbAttemptRepository,
-	type AthleteNamedClimb,
-	type StoredNamedClimbAttempt
-} from '../../domain/ports';
+	memoryNamedClimbAttemptRepository
+} from '../../domain/memory';
 import type { StoredClimb } from '../../domain/terrain/rows';
-import { memoryTrackRepository, type Track } from '$lib/contexts/outdoor/domain/ports';
+import { type Track } from '$lib/contexts/outdoor/domain/ports';
+import { memoryTrackRepository } from '$lib/contexts/outdoor/domain/memory';
 import { err, ok } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository, memoryRecordingSamples } from '../../domain/memory';
 

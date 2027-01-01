@@ -13,7 +13,7 @@ import {
 	memoryImportState,
 	memoryUploadSources,
 	scriptedIntervalsGateway
-} from './ports';
+} from './memory';
 import type { PlanSyncDto } from './plan-sync';
 import { err, ok } from '$lib/shared-kernel/types';
 
@@ -69,7 +69,10 @@ it('finds sources, encodes and answers without a network', async () => {
 	expect((await fakeFitEncoder.encode(empty)).ok).toBe(false);
 	const { gateway, calls } = scriptedIntervalsGateway();
 	const credential = { kind: 'apiKey', key: 'k' } as const;
-	expect(await gateway.athlete(credential)).toEqual({ ok: true, value: { id: 'i1', name: 'Athlete' } });
+	expect(await gateway.athlete(credential)).toEqual({
+		ok: true,
+		value: { id: 'i1', name: 'Athlete' }
+	});
 	const file = { filename: 'a.fit', bytes: new Uint8Array(1), name: 'n', externalId: 'e' };
 	expect((await gateway.upload(connection, file)).ok).toBe(true);
 	expect(calls).toMatchObject({ athlete: ['k'], upload: [{ athleteId: 'i1', file }] });
@@ -79,7 +82,10 @@ it('revokes OAuth tokens but never sends a request for API keys', async () => {
 	const { gateway, calls } = scriptedIntervalsGateway();
 	expect(await gateway.revoke(connection)).toEqual(ok(undefined));
 	expect(calls.revoke).toEqual([]);
-	const oauth = { ...connection, credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const };
+	const oauth = {
+		...connection,
+		credential: { kind: 'oauth', accessToken: 'test-token-never-real' } as const
+	};
 	expect(await gateway.revoke(oauth)).toEqual(ok(undefined));
 	expect(calls.revoke).toEqual(['i1']);
 	const refused = scriptedIntervalsGateway({ revoke: err('down') }).gateway;
@@ -95,7 +101,12 @@ it('fakes the OAuth exchange, pending attempt and PKCE pair', async () => {
 	expect(await failing.exchange(input)).toEqual(err('refused'));
 	const pending = memoryPendingOAuthStore();
 	expect(pending.read()).toEqual(ok(null));
-	const attempt = { state: 's', verifier: 'v', redirectUri: 'https://app.example/cb', createdAt: 1 };
+	const attempt = {
+		state: 's',
+		verifier: 'v',
+		redirectUri: 'https://app.example/cb',
+		createdAt: 1
+	};
 	pending.write(attempt);
 	expect(pending.read()).toEqual(ok(attempt));
 	pending.clear();
@@ -142,7 +153,7 @@ it('keeps import progress and counts repeated files as duplicates', async () => 
 });
 
 it('fakes the calendar, thresholds and their requests', async () => {
-	const { memoryPlannedStore, memoryRideThresholds } = await import('./ports');
+	const { memoryPlannedStore, memoryRideThresholds } = await import('./memory');
 	const planned = memoryPlannedStore();
 	const calendar = { athleteId: 'i1', fetchedAt: 0, oldest: 'a', newest: 'b', workouts: [] };
 	planned.write(calendar);

@@ -64,7 +64,7 @@ export async function restoreInWorker(
 	const worker = codecWorker();
 	try {
 		const transfer = request.operation === 'decode' ? [] : [request.input.bytes.buffer];
-		const found = await worker.ask<Pick<RestoreSource, 'counts' | 'snapshots'>>(request, transfer);
+		const found = await worker.ask<Omit<RestoreSource, 'next' | 'close'>>(request, transfer);
 		return {
 			...found,
 			next: () => worker.ask<RestoreBatch | null>({ operation: 'next', input: null }),

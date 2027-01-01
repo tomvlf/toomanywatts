@@ -3,7 +3,8 @@ import { it, expect } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, ok, type ID } from '$lib/shared-kernel/types';
 import type { Protocol, SavedDevice } from '../../domain/model';
-import { manualClock, memoryRegistry, type DeviceGateway } from '../../domain/ports';
+import { type DeviceGateway } from '../../domain/ports';
+import { manualClock, memoryRegistry } from '../../domain/memory';
 import { connectionBoard } from '../../domain/services/connection-board';
 import { devicesToReconnect, ReconnectSavedDevices } from './ReconnectSavedDevices';
 

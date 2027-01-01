@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
-import { memoryAiKeyStore, memoryAiModelCatalog, type AiModelCatalog } from '../../domain/ports';
+import { type AiModelCatalog } from '../../domain/ports';
+import { memoryAiKeyStore, memoryAiModelCatalog } from '../../domain/memory';
 import '../../domain/events';
 import { ChooseAiModel, ConnectAiProvider, DisconnectAiProvider } from './ConnectAiProvider';
 

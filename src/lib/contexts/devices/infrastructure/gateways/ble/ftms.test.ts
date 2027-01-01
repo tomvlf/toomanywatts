@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import type { ID } from '$lib/shared-kernel/types';
-import { manualClock } from '../../../domain/ports';
+import { manualClock } from '../../../domain/memory';
 import type { SensorSample } from '../../../domain/model';
 import { FakeCharacteristic, FakeDevice, fakeBluetooth } from '../../__fixtures__/fake-bluetooth';
 import running from '../../__fixtures__/running.json';
@@ -183,7 +183,8 @@ describe('FtmsGateway', () => {
 	it('rides the nearest power it can give instead of staying at the interval before', async () => {
 		const { gateway, device, point, notices } = trainer({ range: '32 00 20 03 01 00' });
 		await gateway.connect(device.id);
-		for (const watts of [300, 40, 200, 900]) expect((await gateway.setErgTarget(watts)).ok).toBe(true);
+		for (const watts of [300, 40, 200, 900])
+			expect((await gateway.setErgTarget(watts)).ok).toBe(true);
 		expect(writes(point).slice(2)).toEqual(['05 2c 01', '05 32 00', '05 c8 00', '05 20 03']);
 		expect(notices).toEqual(['Trainer minimum 50 W.', null, 'Trainer maximum 800 W.']);
 	});

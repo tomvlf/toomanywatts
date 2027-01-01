@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
-import { manualClock } from '../ports';
+import { manualClock } from '../memory';
 import { SimulatedTrainerGateway } from '../simulator';
 import { reconnector, Reconnector, RETRY_BACKOFF_MS, type ReconnectEvent } from './reconnector';
 

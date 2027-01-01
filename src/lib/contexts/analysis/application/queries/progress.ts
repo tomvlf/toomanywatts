@@ -173,18 +173,15 @@ export type PmcConfidence = 'low' | 'medium' | 'high';
 
 /**
  * Assess confidence in a PMC estimate from the underlying data.
- * High: 8+ weeks of history, few gaps, consistent recording.
- * Medium: 4-8 weeks, or some gaps.
- * Low: < 4 weeks, many gaps, or many unscored activities.
+ * High: 8+ weeks of history and hardly any activity without a load.
+ * Medium: 4-8 weeks, or some activities without a load.
+ * Low: less than 4 weeks, or many activities without a load. A day without an activity is rest.
  */
-export function assessConfidence(days: readonly PmcPoint[], totalDays: number): PmcConfidence {
-	if (days.length === 0) return 'low';
-	const scoredDays = days.filter((d) => d.ctl !== null).length;
-	const coverage = scoredDays / Math.max(1, totalDays);
+export function assessConfidence(days: readonly PmcPoint[]): PmcConfidence {
 	const avgLeftOut = days.reduce((s, d) => s + (d.leftOut ?? 0), 0) / Math.max(1, days.length);
 
-	if (totalDays >= 56 && coverage >= 0.8 && avgLeftOut < 0.5) return 'high';
-	if (totalDays >= 28 && coverage >= 0.5 && avgLeftOut < 2) return 'medium';
+	if (days.length >= 56 && avgLeftOut < 0.5) return 'high';
+	if (days.length >= 28 && avgLeftOut < 2) return 'medium';
 	return 'low';
 }
 
@@ -227,7 +224,6 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 		if (!last) continue;
 		const day = new Date(last.day * DAY_MS).toISOString().slice(0, 10);
 		if (!latest || day > latest.day) {
-			const totalDays = series.days.length;
 			latest = {
 				sport,
 				method: series.method,
@@ -236,7 +232,7 @@ export function latestForm(sport: SportId, pmc: readonly PmcSeries[]): FormDto |
 				atl: last.atl,
 				tsb: last.tsb,
 				leftOut: last.leftOut ?? 0,
-				confidence: assessConfidence(series.days, totalDays)
+				confidence: assessConfidence(series.days)
 			};
 		}
 	}

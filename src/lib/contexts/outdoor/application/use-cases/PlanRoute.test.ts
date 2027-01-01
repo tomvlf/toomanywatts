@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
-import { memoryRouteRepository, memoryTrackRepository } from '../../domain/ports';
+import { memoryRouteRepository, memoryTrackRepository } from '../../domain/memory';
 import type { Track } from '../../domain/model';
 import { PlanRoute } from './PlanRoute';
 

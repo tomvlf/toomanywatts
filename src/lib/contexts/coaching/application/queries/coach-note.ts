@@ -98,6 +98,8 @@ export function coachNote(input: {
 	checkin?: CheckIn | null;
 	/** Whether the checks could not run. */
 	checksFailed?: boolean;
+	/** Whether the plan does not know the athlete's training days, as after an import. */
+	daysUnknown?: boolean;
 	/** Whether a check-in was done today and both checks ran. */
 	checkedInToday?: boolean;
 }): CoachNote | null {
@@ -144,7 +146,14 @@ export function coachNote(input: {
 	if (state === 'ride' && input.hardUnconfirmed)
 		return warn(`Little recent training recorded: take this ${sport} with care.`);
 
-	// 6. Checked in today, nothing fired.
+	// 6. An imported plan stays as it is until the athlete chooses days again.
+	if (input.daysUnknown && state !== 'over' && state !== 'goal-day')
+		return {
+			tone: 'muted',
+			text: 'This plan came without your training days. Choose them under Change goal or days, so it can follow your training.'
+		};
+
+	// 7. Checked in today, nothing fired.
 	if (input.checkedInToday && checkin && (state === 'ride' || state === 'rest'))
 		return { tone: 'ok', text: 'Nothing stands in the way today.' };
 

@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
+	import { PLAN_ELSEWHERE } from '../application/dto';
 	import type {
 		HistoryImport,
 		ImportProgress,
@@ -17,6 +19,7 @@
 	import IntervalsHistoryImport from './IntervalsHistoryImport.svelte';
 	import IntervalsThresholds from './IntervalsThresholds.svelte';
 	import { messages } from './messages';
+	import { syncProblem } from './sync-problem';
 
 	/**
 	 * Connect Intervals.icu with the athlete's own API key. The disclosure sits above the key
@@ -59,8 +62,13 @@
 		importThresholds: () => Promise<Result<ThresholdImport>>;
 		/** The last background sync; absent hides the row. */
 		readSyncStatus?: () => Promise<Result<SyncStatus | null>>;
-		/** Pushes the coach's plan to the calendar; force skips the unchanged check. */
-		syncPlan: (input?: { force?: boolean }) => Promise<Result<PlanSyncOutcome | null>>;
+		/** Pushes the coach's plan; replace takes the place of another device's plan. */
+		syncPlan: (input?: {
+			/** Skips the unchanged check. */
+			force?: boolean;
+			/** Takes the place of a plan made on another device. */
+			replace?: boolean;
+		}) => Promise<Result<PlanSyncOutcome | null>>;
 		/** Imports a coach plan from the calendar onto this instance. */
 		importPlan: () => Promise<Result<PlanImportOutcome>>;
 		/** The last pushed plan revision beside the link. */
@@ -82,6 +90,8 @@
 	/** The last pushed plan revision, and whether a local plan exists. */
 	let planSync = $state<PlanSyncState | null>(null);
 	let hasPlan = $state(false);
+	/** Whether a plan was just imported; the calendar does not keep the training days. */
+	let daysWanted = $state(false);
 
 	/** The connected account; null when there is none. */
 	let connection = $state<IntervalsConnection | null>(null);
@@ -178,22 +188,24 @@
 		window.location.assign(result.value);
 	}
 
+	/** Whether the calendar holds a plan made on another device. */
+	const elsewhere = $derived(error === PLAN_ELSEWHERE || sync?.lastError === PLAN_ELSEWHERE);
+
 	/** Push the coach's plan now, skipping the unchanged-revision check. */
-	async function pushPlan() {
+	async function pushPlan(replace = false) {
 		busy = true;
 		error = status = '';
-		const result = await settled(() => syncPlan({ force: true }));
+		const result = await settled(() => syncPlan({ force: true, replace }));
 		busy = false;
 		if (!result.ok) {
 			error = result.error;
 			return;
 		}
 		const outcome = result.value;
-		status = outcome
-			? m.plan_sync_status(outcome.pushed, outcome.deleted)
-			: m.plan_already_synced;
-		const read = await readPlanSync();
+		status = outcome ? m.plan_sync_status(outcome.pushed, outcome.deleted) : m.plan_already_synced;
+		const [read, last] = await Promise.all([readPlanSync(), readSyncStatus?.()]);
 		if (read.ok) planSync = read.value;
+		if (last?.ok) sync = last.value;
 	}
 
 	/** Import the plan from the calendar onto this instance. */
@@ -207,7 +219,7 @@
 			return;
 		}
 		status = m.plan_imported(result.value.sessions);
-		hasPlan = true;
+		hasPlan = daysWanted = true;
 	}
 
 	/** A moment in words. */
@@ -227,20 +239,31 @@
 			<dt>{m.connected}</dt>
 			<dd>{formatDate(connection.connectedAt)}</dd>
 			<dt>{m.plan_synced}</dt>
-			<dd>{planSync ? m.plan_synced_value(formatDate(planSync.syncedAt), planSync.revision) : '--'}</dd>
+			<dd>
+				{planSync && !planSync.unfinished
+					? m.plan_synced_value(formatDate(planSync.syncedAt), planSync.revision)
+					: '--'}
+			</dd>
 			{#if readSyncStatus}
 				<dt>{m.synced}</dt>
 				<dd>{sync?.lastOkAt ? formatTime(sync.lastOkAt) : '--'}</dd>
 			{/if}
 		</dl>
-		{#if sync?.lastError}<p role="alert">{sync.lastError}</p>{/if}
+		{#if sync?.lastError && sync.lastError !== error}<p role="alert">
+				{syncProblem(sync.lastError)}
+			</p>{/if}
 		<div class="plan-actions">
-			<button type="button" onclick={pushPlan} disabled={busy || !online}>
+			<button type="button" onclick={() => pushPlan()} disabled={busy || !online}>
 				{m.sync_plan_now}
 			</button>
 			<button type="button" onclick={pullPlan} disabled={busy || !online || hasPlan}>
 				{m.import_plan}
 			</button>
+			{#if elsewhere && hasPlan}
+				<button type="button" onclick={() => pushPlan(true)} disabled={busy || !online}>
+					{m.replace_plan}
+				</button>
+			{/if}
 		</div>
 		{#if hasPlan}<p>{m.import_needs_empty}</p>{/if}
 		<button type="button" onclick={unlink} disabled={busy}>{m.disconnect}</button>
@@ -273,7 +296,8 @@
 		{/if}
 	{/if}
 	<p role="status">{status}</p>
-	<p role="alert">{error}</p>
+	{#if daysWanted}<p><a href={resolve('/coach')}>{m.choose_days}</a></p>{/if}
+	<p role="alert">{syncProblem(error)}</p>
 </div>
 
 <style>
@@ -295,6 +319,7 @@
 	}
 	.plan-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-block: 0.5rem;
 	}

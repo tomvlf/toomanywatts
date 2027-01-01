@@ -62,17 +62,24 @@ it('gives the week done of planned and the session the activity completed', asyn
 	expect(await read('ride-1', at('2026-12-15'))).toEqual(
 		ok({
 			day: '2026-12-15',
-			name: 'This week',
+			weekStart: '2026-12-14',
+			today: '2026-12-16',
 			time: '50 min of 2 h',
 			planned: { workoutId: 'w-a', minutes: 60 }
 		})
 	);
 });
 
-it('names an older week and leaves out what was never planned', async () => {
+it('gives an older week and leaves out what was never planned', async () => {
 	const read = reader(null, [ride('ride-0', '2026-02-04')]);
 	expect(await read('ride-0', at('2026-02-04'))).toEqual(
-		ok({ day: '2026-02-04', name: 'Week of 2 Feb', time: '50 min', planned: null })
+		ok({
+			day: '2026-02-04',
+			weekStart: '2026-02-02',
+			today: '2026-12-16',
+			time: '50 min',
+			planned: null
+		})
 	);
 });
 

@@ -72,7 +72,8 @@
 	async function saveName(name: string) {
 		const app = await application();
 		const saved = await app.nameClimb(id, name);
-		if (saved.ok) await refreshName();
+		// Also after a failure: the name may be saved while the matching could not start.
+		await refreshName();
 		return saved;
 	}
 
@@ -80,7 +81,7 @@
 	async function removeName() {
 		const app = await application();
 		const removed = await app.removeClimbName(id);
-		if (removed.ok) await refreshName();
+		await refreshName();
 		return removed;
 	}
 

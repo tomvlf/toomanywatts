@@ -170,6 +170,10 @@ describe('buildGoalPlanRecord', () => {
 			expect(week.scheduledMinutes).toBe(0);
 		}
 		expect(record.plan.weeks.some((week) => week.targetMinutes > 0)).toBe(true);
+		// Growth is stored as a share, as in every other plan: 0.1 is a tenth more.
+		const [first, second] = record.plan.weeks;
+		const share = (second!.targetMinutes - first!.targetMinutes) / first!.targetMinutes;
+		expect(second!.rampRate).toBeCloseTo(share, 3);
 	});
 
 	it('sums scheduled minutes per week and lists stable workout IDs', () => {

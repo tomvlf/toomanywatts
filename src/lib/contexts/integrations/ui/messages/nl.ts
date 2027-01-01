@@ -27,6 +27,10 @@ export const nl: Messages = {
 	synced: 'Gesynchroniseerd',
 	plan_synced_value: (date, revision) => `${date} · rev. ${revision}`,
 	sync_plan_now: 'Plan nu synchroniseren',
+	plan_elsewhere:
+		'Op de kalender van Intervals.icu staat een ander plan, gemaakt op een ander toestel.',
+	replace_plan: 'Vervangen door dit plan',
+	choose_days: 'Kies je trainingsdagen',
 	import_plan: 'Plan importeren',
 	import_needs_empty: 'Importeren vereist een leeg plan: zet het eerst terug in Coach.',
 	disconnect: 'Verbinding verbreken',
@@ -35,7 +39,8 @@ export const nl: Messages = {
 	checking: 'Controleren…',
 	connect: 'Verbinden',
 	connected_as: (name) => `Verbonden met Intervals.icu als ${name}.`,
-	disconnected: 'Verbinding verbroken. Deze browser is de verbinding vergeten; je activiteiten blijven.',
+	disconnected:
+		'Verbinding verbroken. Deze browser is de verbinding vergeten; je activiteiten blijven.',
 	plan_sync_status: (pushed, deleted) =>
 		`Plan gesynchroniseerd: ${p(pushed, { one: '1 evenement', other: `${pushed} evenementen` })}, ` +
 		`${p(deleted, { one: '1 verwijderd', other: `${deleted} verwijderd` })}.`,
@@ -72,8 +77,7 @@ export const nl: Messages = {
 	label_weight: 'Gewicht',
 	threshold_saved: (label, value, unit, day) =>
 		`${label} ${value} ${unit} opgeslagen vanaf ${day}.`,
-	threshold_unchanged: (label, value, unit) =>
-		`${label} ${value} ${unit} staat al in je drempels.`,
+	threshold_unchanged: (label, value, unit) => `${label} ${value} ${unit} staat al in je drempels.`,
 	threshold_missing: (label) => `Intervals.icu heeft geen ${label.toLowerCase()}.`,
 
 	upload_disclosure: 'Stuurt samples en GPS-track naar intervals.icu',

@@ -23,8 +23,11 @@
 	async function load(activeId: string) {
 		try {
 			const app = await application();
-			detail = await app.getNamedClimb(activeId);
+			const found = await app.getNamedClimb(activeId);
+			// The address may name another climb by now.
+			if (activeId === id) detail = found;
 		} catch (cause) {
+			if (activeId !== id) return;
 			detail = { ok: false, error: m.cannot_open_named_climb(String(cause)) };
 		}
 	}

@@ -5,7 +5,6 @@
  */
 
 import type { ClockPort, Result, ID } from '$lib/shared-kernel/types';
-import { ok } from '$lib/shared-kernel/types';
 import type { Effort } from '$lib/shared-kernel/effort';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type {
@@ -42,14 +41,6 @@ export interface ToolGateway {
 	): AsyncIterable<Result<GatewayEvent>>;
 }
 
-/** Replay ordered events and failures without contacting a provider. */
-export const scriptedToolGateway = (events: Result<GatewayEvent>[]): ToolGateway => ({
-	/** Give the prepared pieces. */
-	async *stream() {
-		yield* events;
-	}
-});
-
 /** True while a ride session runs; the gateway refuses every request then, before any I/O. */
 export type RideInProgress = () => boolean;
 
@@ -63,44 +54,11 @@ export interface AiKeyStore {
 	clear(): Result<void>;
 }
 
-/** In-memory fake: isolates stored data and needs no browser storage. */
-export function memoryAiKeyStore(initial: StoredAiConnection | null = null): AiKeyStore {
-	let stored = initial;
-	return {
-		read: () => ok(stored),
-		/** Remembers the key and the chosen model. */
-		write(connection) {
-			stored = connection;
-			return ok(undefined);
-		},
-		/** Forgets the key. */
-		clear() {
-			stored = null;
-			return ok(undefined);
-		}
-	};
-}
-
 /** Proves a key works and lists the models it may use; implemented by the provider gateway. */
 export interface AiModelCatalog {
 	/** The names of the models for this key. */
 	list(key: string): Promise<Result<readonly string[]>>;
 }
-
-/** In-memory model catalog, co-located with the port like the other contexts' fakes. */
-export const memoryAiModelCatalog = (
-	models: readonly string[] = []
-): AiModelCatalog & { calls: string[] } => {
-	const calls: string[] = [];
-	return {
-		calls,
-		/** The models this stand-in was given; also notes the key it was asked with. */
-		async list(key) {
-			calls.push(key);
-			return ok(models);
-		}
-	};
-};
 
 /** What a tool gives back. */
 export type ToolAnswer = Readonly<{
@@ -190,21 +148,3 @@ export interface ChatRepository {
 /** Newest chat first; chats saved before the time existed come last. */
 export const newestFirst = (chats: readonly Conversation[]): readonly Conversation[] =>
 	[...chats].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
-
-/** In-memory chats, detached from the caller's objects. */
-export function memoryChatRepository(initial: readonly Conversation[] = []): ChatRepository {
-	const chats = new Map(initial.map((chat) => [chat.id, structuredClone(chat)]));
-	return {
-		list: async () => ok(newestFirst(structuredClone([...chats.values()]))),
-		/** Keeps a copy, so later changes to the chat do not change what was saved. */
-		async save(chat) {
-			chats.set(chat.id, structuredClone(chat));
-			return ok(undefined);
-		},
-		/** Removes one chat. */
-		async remove(id) {
-			chats.delete(id);
-			return ok(undefined);
-		}
-	};
-}

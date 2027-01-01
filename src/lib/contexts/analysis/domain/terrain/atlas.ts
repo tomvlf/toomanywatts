@@ -3,7 +3,7 @@
  * @file Puts the known climbs and the athlete's own climbs together in one list.
  */
 
-import { ok, type ID, type Result } from '$lib/shared-kernel/types';
+import { type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { areaOf, type Area } from './areas';
 import type { WorldBox } from './heatmap-overview';
@@ -82,12 +82,6 @@ export interface ClimbAtlasPort {
 	/** The land, rivers and towns. */
 	ground(): Promise<Result<AtlasGround>>;
 }
-
-/** In-memory atlas for tests; an empty one has no climbs and only sea. */
-export const memoryClimbAtlas = (
-	climbs: Result<readonly CatalogClimb[]> = ok([]),
-	ground: Result<AtlasGround> = ok({ land: [], rivers: [], towns: [] })
-): ClimbAtlasPort => ({ climbs: async () => climbs, ground: async () => ground });
 
 /** Text to search in: lower case, without accents and apostrophes. */
 export const plainWords = (text: string) =>

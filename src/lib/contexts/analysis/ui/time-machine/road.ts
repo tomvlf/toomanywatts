@@ -89,21 +89,6 @@ export const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 export const pull = (now: number | null, then: number | null) =>
 	now === null || then === null || !(then > 0) ? 0 : clamp((now / then - 1) * 100, -25, 25) * 0.8;
 
-/** Today's side of the tug of war: one bend per row, pulled `by` % of the width. */
-export function tugOfWar(by: readonly number[], w: number, h: number): string {
-	const row = h / by.length;
-	const bend = Math.min(18, row * 0.3);
-	/** The place from left to right of one bend. */
-	const x = (index: number) => n(w * (0.5 + by[index]! / 100));
-	let d = `M-2 -2H${n(w / 2)}V0C${n(w / 2)} ${n(bend)} ${x(0)} 0 ${x(0)} ${n(bend)}`;
-	for (let i = 0; i < by.length - 1; i++) {
-		const y = row * (i + 1);
-		d += `V${n(y - bend)}C${x(i)} ${n(y)} ${x(i + 1)} ${n(y)} ${x(i + 1)} ${n(y + bend)}`;
-	}
-	// A little past the edges, so no hairline shows between it and the score above.
-	return `${d}V${n(h + 2)}H-2z`;
-}
-
 /**
  * A year of values as one filled area per run of known days, down to the floor. A day without a
  * value is a gap in the hill, not a zero.

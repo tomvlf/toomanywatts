@@ -9,7 +9,7 @@ import type {
 	PlanCalendarSession,
 	PlanCalendarWeek
 } from './plan-calendar';
-import { calendarMonth, weekLineName, type ElsewhereItem } from './calendar-month';
+import { calendarMonth, type ElsewhereItem } from './calendar-month';
 
 const TOT = { count: 0, minutes: null, minutesMissing: 0, tss: null, tssMissing: 0 };
 
@@ -502,14 +502,5 @@ describe('the spoken day', () => {
 		const noPlan = month(dtoWith([], { planId: null }), '2026-12');
 		expect(dayOf(noPlan, '2026-12-16').spoken).toBe('Wednesday 16 December: nothing planned');
 		expect(dayOf(noPlan, '2026-12-10').spoken).toBe('Thursday 10 December: nothing recorded');
-	});
-});
-
-describe('the week line name', () => {
-	it('names this, next and last week, else the week of a day', () => {
-		expect(weekLineName('2026-12-14', '2026-12-16')).toBe('This week');
-		expect(weekLineName('2026-12-21', '2026-12-16')).toBe('Next week');
-		expect(weekLineName('2026-12-07', '2026-12-16')).toBe('Last week');
-		expect(weekLineName('2026-03-02', '2026-12-16')).toBe('Week of 2 Mar');
 	});
 });

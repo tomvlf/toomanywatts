@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { err, ok } from '$lib/shared-kernel/types';
-import { memoryConnectionStore, memoryUploadLedger } from '../../domain/ports';
+import { memoryConnectionStore, memoryUploadLedger } from '../../domain/memory';
 import { readIntervalsConnection, readUploadStatus } from './connection';
 
-const stored = { athleteId: 'i1', athleteName: 'A', connectedAt: 1, keyHint: 'abcd', credential: { kind: 'apiKey', key: 'zabcd' } as const };
+const stored = {
+	athleteId: 'i1',
+	athleteName: 'A',
+	connectedAt: 1,
+	keyHint: 'abcd',
+	credential: { kind: 'apiKey', key: 'zabcd' } as const
+};
 const row = { activityId: 'a', athleteId: 'i1', remoteId: 'r', uploadedAt: 2 };
 
 it('shows the link without its key', () => {

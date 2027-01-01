@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
-import { memoryTrackStarts, type TrackLines } from '$lib/contexts/outdoor/domain/ports';
+import { type TrackLines } from '$lib/contexts/outdoor/domain/ports';
+import { memoryTrackStarts } from '$lib/contexts/outdoor/domain/memory';
 import { err } from '$lib/shared-kernel/types';
 import { MemoryRecordingRepository } from '../../../domain/memory';
 import { ALL_SPORTS } from '../../../domain/terrain/heatmap';
 import { mercator } from '../../../domain/terrain/mercator';
-import { memoryRoadSearch, spotAt } from '../../../domain/terrain/roads-nearby';
+import { spotAt } from '../../../domain/terrain/roads-nearby';
+import { memoryRoadSearch } from '../../../domain/terrain/memory';
 import { FindActivitiesOnRoad } from './FindActivitiesOnRoad';
 
 /** A stored line as "lat,lng lat,lng": enough of an encoding for a test. */

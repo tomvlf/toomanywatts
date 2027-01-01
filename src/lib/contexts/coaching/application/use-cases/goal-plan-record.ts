@@ -198,7 +198,7 @@ export function goalPlanWeek(input: {
 			: null,
 		rampRate:
 			previousTarget !== null && previousTarget > 0
-				? Math.round(((targetMinutes - previousTarget) / previousTarget) * 1000) / 10
+				? Math.round(((targetMinutes - previousTarget) / previousTarget) * 1000) / 1000
 				: 0,
 		sessions,
 		appliedRules: target?.appliedRules ?? []

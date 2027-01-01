@@ -20,6 +20,7 @@
 		numberGroups,
 		sheetTotals
 	} from '$lib/contexts/analysis/ui/activity/sheet-numbers';
+	import { weekLineName } from '$lib/contexts/coaching/ui/calendar/format';
 	import { formatDateTime, hours } from '$lib/shared-kernel/format';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import { workoutTitles } from '$lib/planned-workout';
@@ -64,9 +65,7 @@
 	/** The road an indoor ride followed; null for none, undefined while it is read. */
 	let followed = $state.raw<CourseSource | null>();
 	/** Where an indoor ride took place on screen: "indoor on Mur du Loup". */
-	const course = $derived(
-		followed ? m.indoor_on(record.name ?? COURSE_KINDS[followed.kind]) : ''
-	);
+	const course = $derived(followed ? m.indoor_on(record.name ?? COURSE_KINDS[followed.kind]) : '');
 	/** What Start repeats, once the workout, the road and the track are known; null for nothing. */
 	const again = $derived(
 		picture && followed !== undefined
@@ -97,7 +96,7 @@
 		if (record.simulated || record.recordedAt == null) return [];
 		const week = await (await application()).activityWeek(record.id, record.recordedAt);
 		if (!week.ok) throw Error(week.error);
-		const { day, name, time, planned } = week.value;
+		const { day, weekStart, today, time, planned } = week.value;
 		const title = planned && (await workoutTitles([planned.workoutId])).get(planned.workoutId);
 		return [
 			...(planned && title
@@ -109,7 +108,11 @@
 						}
 					]
 				: []),
-			{ name, value: time, href: `${resolve('/calendar')}?day=${day}` }
+			{
+				name: weekLineName(weekStart, today),
+				value: time,
+				href: `${resolve('/calendar')}?day=${day}`
+			}
 		];
 	}
 
@@ -304,7 +307,9 @@
 			</SheetDialog>
 		{/if}
 		{#if climbsApart.length}
-			<SheetDialog label={m.climbs}><SheetLinks label={m.climbs} links={climbsApart} /></SheetDialog>
+			<SheetDialog label={m.climbs}>
+				<SheetLinks label={m.climbs} links={climbsApart} />
+			</SheetDialog>
 		{/if}
 		{#if record.trackId}
 			<a class="pill" href={resolve('/tracks/[id]', { id: record.trackId })}>{m.open_gps_track}</a>

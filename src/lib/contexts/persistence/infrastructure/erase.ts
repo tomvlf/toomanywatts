@@ -19,6 +19,8 @@ type Directory = Pick<FileSystemDirectoryHandle, 'keys' | 'removeEntry'>;
 interface BrowserStorage {
 	/** Include settings and credentials that never enter IndexedDB backups. */
 	local: () => Pick<Storage, 'clear' | 'length'> | undefined;
+	/** What a tab remembers until it closes: a sign-in under way, answers being filled in. */
+	session: () => Pick<Storage, 'clear'> | undefined;
 	/** Enumerate origin caches, including any retained offline shell. */
 	caches: () => Pick<CacheStorage, 'keys' | 'delete'> | undefined;
 	/** Supply the registration list used both before and after removal. */
@@ -35,6 +37,8 @@ interface BrowserStorage {
 const browser: BrowserStorage = {
 	/** Access localStorage lazily because reading the browser property itself can throw. */
 	local: () => globalThis.localStorage,
+	/** The same for what this tab remembers. */
+	session: () => globalThis.sessionStorage,
 	/** Open Cache Storage for the current origin rather than targeting one shell version. */
 	caches: () => globalThis.caches,
 	/** Include inactive registrations, not just the worker controlling this page. */
@@ -71,6 +75,7 @@ async function eraseBrowserStorage(storage: BrowserStorage) {
 				if (local.length !== 0) throw new Error('Some settings remain.');
 			}
 		],
+		['What this tab remembers', async () => storage.session()?.clear()],
 		[
 			'Service workers',
 			async () => {

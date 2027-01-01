@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { it, expect } from 'vitest';
-import { manualClock, SimulatedTrainerGateway, type DeviceGateway } from '../../domain/ports';
+import { SimulatedTrainerGateway, type DeviceGateway } from '../../domain/ports';
+import { manualClock } from '../../domain/memory';
 import { ScanDevices } from './ScanDevices';
 it('returns the picked device, a cancelled prompt or a missing gateway', async () => {
 	const sim = SimulatedTrainerGateway({ clock: manualClock() });

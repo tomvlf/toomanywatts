@@ -79,7 +79,9 @@ export function NameClimb(deps: Dependencies) {
 		const saved = await deps.athleteClimbs.save(named.value);
 		if (!saved.ok) return saved;
 		const requeued = await deps.requeueNamed();
-		return requeued.ok ? ok(named.value) : requeued;
+		return requeued.ok
+			? ok(named.value)
+			: err(`The name is saved, but not yet on every ride: ${requeued.error}`);
 	};
 }
 
@@ -100,6 +102,8 @@ export function RemoveClimbName(deps: Omit<Dependencies, 'clock'>) {
 		);
 		if (!removed.ok) return removed;
 		const requeued = await deps.requeueNamed();
-		return requeued.ok ? ok(undefined) : requeued;
+		return requeued.ok
+			? ok(undefined)
+			: err(`The name is gone, but not yet from every ride: ${requeued.error}`);
 	};
 }

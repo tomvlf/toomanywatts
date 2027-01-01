@@ -9,7 +9,7 @@
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Place } from '../../application/queries/time-machine';
 	import Badge from './Badge.svelte';
-	import { mountOf, poster } from './places';
+	import { mountOf, placeRoad } from './places';
 	import { ease, race, spotAt } from './road';
 
 	let {
@@ -71,7 +71,7 @@
 	/** The height of the whole picture, in pixels. */
 	const artH = $derived(low + h);
 	/** The road the badges ride; only a new place or size draws the landscape again. */
-	const scene = $derived(w > 0 && h > 0 ? poster(place.id, w, h) : null);
+	const scene = $derived(w > 0 && h > 0 ? placeRoad(place.id, w, h) : null);
 	/** The landscape, drawn for the whole picture with the road's own box under the words. */
 	const art = $derived(
 		scene

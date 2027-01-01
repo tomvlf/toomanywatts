@@ -47,7 +47,10 @@
 			apply(choice);
 			error = '';
 		} else {
-			event.currentTarget.checked = false;
+			// The browser already moved the mark; put it back on the choice that still holds.
+			const field = event.currentTarget.closest('fieldset');
+			for (const radio of field?.querySelectorAll('input') ?? [])
+				radio.checked = radio.value === choice;
 			error = chosen.error;
 		}
 	}
