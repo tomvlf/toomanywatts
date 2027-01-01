@@ -7,7 +7,7 @@ Sensors and smart trainers behind one `DeviceGateway` port (`domain/ports.ts`). 
 - Events: DeviceConnected, DeviceDisconnected (`user` | `lost`), SensorSample (raw rate; riding throttles), ControlRejected
 - Use cases: ScanDevices, ConnectDevice, DisconnectDevice, SetTrainerMode, ForgetDevice; query GetConnectionStatus (live rows + saved devices)
 - Ports: DeviceGateway, GatewayLookup, DeviceRegistry (idb `devices.saved`, saves batched per tick), DeviceClock, ClockPort
-- Fakes: `SimulatedTrainerGateway`, `manualClock` and `memoryRegistry` are exported from `domain/ports.ts`, so other contexts' tests can use them. The simulator lives in the domain because it is pure and clock-driven.
+- Fakes: `SimulatedTrainerGateway`, `manualClock` and `memoryRegistry` are exported from `domain/memory.ts`, so other contexts' tests can use them. The simulator lives in the domain because it is pure and clock-driven.
 
 ## Gateways
 

@@ -29,6 +29,7 @@ referrer. The flow itself runs in CompleteOAuthConnect; this page only shows its
 		const code = params.get('code') ?? '';
 		const state = params.get('state') ?? '';
 		const denied = params.get('error');
+		// Not SvelteKit's goto: that waits before it changes the address.
 		window.history.replaceState(null, '', window.location.pathname);
 
 		if (denied) {

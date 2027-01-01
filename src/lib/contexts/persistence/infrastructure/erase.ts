@@ -53,8 +53,7 @@ const browser: BrowserStorage = {
 	 */
 	reload: () => {
 		const { pathname, search } = globalThis.location;
-		globalThis.history.replaceState(globalThis.history.state, '', pathname + search);
-		globalThis.location.reload();
+		globalThis.location.replace(pathname + search);
 	}
 };
 

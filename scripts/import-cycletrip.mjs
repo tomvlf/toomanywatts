@@ -166,20 +166,32 @@ for (const [country, entries] of imported) {
 	} catch {
 		// A first import starts with no manual source file.
 	}
-	const byId = new Map([...manual, ...entries].map((entry) => [entry.id, entry]));
+	const byId = new Map(manual.map((entry) => [entry.id, entry]));
+	// The list itself has no other names, so the ones already here were added by hand: keep them.
+	for (const entry of entries)
+		byId.set(entry.id, { ...entry, aliases: byId.get(entry.id)?.aliases ?? entry.aliases });
 	await writeFile(
 		file,
 		`${JSON.stringify(
-			[...byId.values()].sort((a, b) => a.id.localeCompare(b.id)),
+			// A new climb comes after the ones already here, so a repeated import changes nothing.
+			[...byId.values()],
 			null,
 			'\t'
 		)}\n`
 	);
 }
+/** What is written down about the other sources, which this import must not wipe. */
+let sources = {};
+try {
+	sources = JSON.parse(await readFile(join(DATA, 'SOURCE.json'), 'utf8'));
+} catch {
+	// A first import starts without it.
+}
 await writeFile(
 	join(DATA, 'SOURCE.json'),
 	`${JSON.stringify(
 		{
+			...sources,
 			repository: 'https://github.com/cycletrip/european-climbs-dataset',
 			commit: COMMIT,
 			release: 'v1.0.0',

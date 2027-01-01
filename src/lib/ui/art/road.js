@@ -51,7 +51,7 @@ export const ROAD = (() => {
 		/** How large things are drawn: the land is wider on a computer. */
 		const u = wide ? 1.3 : 1;
 		/** The hills from the goal to the start. */
-		const hills = [{ place: goal, seed: 0.4 }];
+		const hills = [{ place: goal, seed: 0.4, j: 0 }];
 		for (let j = Math.floor((goal - 0.9) / HILL); j >= 0; j--)
 			hills.push({ place: j * HILL + 0.35, seed: j, j });
 		const peakWeek = Math.max(1, ...weeks);

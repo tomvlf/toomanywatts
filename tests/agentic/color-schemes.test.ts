@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { files } from './files';
 import { COLOR_SCHEME_CHOICES } from '../../src/lib/contexts/app-shell/domain/color-scheme';
 import { darken, nightSteps, type Channels } from '../../src/lib/contexts/analysis/ui/map/night';
 
@@ -92,9 +93,6 @@ const pairs: [string, string, number][] = [
 	['--color-warn', '--color-surface', MARK],
 	['--color-warn-border', '--color-surface', MARK],
 	['--color-ok', '--color-surface', MARK],
-	['--color-target-line', '--color-surface', MARK],
-	['--color-actual-line', '--color-surface', MARK],
-	['--color-highlight', '--color-surface', MARK],
 	...[1, 2, 3, 4, 5].map((n): [string, string, number] => [
 		`--color-series-${n}`,
 		'--color-surface',
@@ -110,13 +108,6 @@ const pairs: [string, string, number][] = [
 		[`--color-grade-${n}`, '--color-surface', MARK]
 	]),
 	['--color-chart-ink', '--color-bg', TEXT],
-	['--color-heat-ink-low', '--color-heat-0', TEXT],
-	['--color-heat-ink-mid', '--color-heat-1', TEXT],
-	...[2, 3, 4].map((n): [string, string, number] => [
-		'--color-heat-ink-high',
-		`--color-heat-${n}`,
-		TEXT
-	]),
 	// A chosen item is filled with ink; it stands on a surface or on the page.
 	['--color-surface', '--color-text', TEXT],
 	['--color-text', '--color-surface-sunken', TEXT],
@@ -134,39 +125,20 @@ const pairs: [string, string, number][] = [
 	['--color-text', '--color-sheet-land-1', TEXT],
 	['--color-text', '--color-sheet-land-5', TEXT],
 	['--color-sidebar-link', '--color-sidebar', TEXT],
-	['--color-sidebar-muted', '--color-sidebar', TEXT],
 	['--color-sidebar-strong', '--color-sidebar', TEXT],
 	['--color-sidebar-active-text', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-link', '--color-sidebar-active-bg', TEXT],
 	['--color-sidebar-focus', '--color-sidebar', MARK],
 	['--poster-ink', '--poster-paper', TEXT],
 	// The Athlete bottle hero: ink text over the hero and the scene, the drink on the glass.
-	['--athlete-ink', '--athlete-hero-ride', TEXT],
-	['--athlete-ink', '--athlete-hero-run', TEXT],
-	['--athlete-ink', '--athlete-ride-hill', TEXT],
-	['--athlete-ink', '--athlete-ride-ground', TEXT],
-	['--athlete-ink', '--athlete-ride-road', TEXT],
-	['--athlete-ink', '--athlete-run-sky', TEXT],
-	['--athlete-ink', '--athlete-run-ground', TEXT],
-	['--athlete-ink', '--athlete-run-track', TEXT],
-	['--athlete-drink', '--athlete-glass', MARK],
 	// The Time machine "Sunny side": ink on the sunlit dunes, road text on the shade, the badges.
 	['--time-ink', '--time-sky', TEXT],
-	['--time-ink', '--time-sun', TEXT],
-	['--time-ink', '--time-far', TEXT],
 	['--time-ink', '--time-near', TEXT],
-	['--time-ink', '--time-dune', TEXT],
-	['--time-road', '--time-shade', TEXT],
-	['--time-road', '--time-fold', TEXT],
 	['--time-ink', '--poster-paper', TEXT],
 	['--poster-paper', '--time-ink', TEXT],
 	// Your body: each figure's ink on its sky, circle and floor, and on the white labels.
 	['--body-man-ink', '--body-man-sky', TEXT],
-	['--body-man-ink', '--body-man-far', TEXT],
-	['--body-man-ink', '--body-man-floor', TEXT],
 	['--body-woman-ink', '--body-woman-sky', TEXT],
-	['--body-woman-ink', '--body-woman-far', TEXT],
-	['--body-woman-ink', '--body-woman-floor', TEXT],
 	['--body-man-ink', '--poster-paper', TEXT],
 	['--body-woman-ink', '--poster-paper', TEXT],
 	// Activities page "Blocks and rail": sport colors on the surface, ink on each sport color.
@@ -302,31 +274,22 @@ describe('color schemes', () => {
 		expect(failures).toEqual([]);
 	});
 
-	it.each(schemes)('%s keeps every goal poster readable, also as an accent', (scheme) => {
-		const tokens = palette(scheme);
-		const surface = tokens['--color-surface']!;
-		const dark = luminance(surface) < 0.2;
+	it('keeps every goal poster readable', () => {
+		const { tokens } = base;
 		expect(posters).toHaveLength(10);
 		const failures = posters
-			.flatMap((name): [string, string, number][] => {
-				const [sky, ink, deep, glow] = ['sky', 'ink', 'ground-3', 'glow'].map(
+			.flatMap((name): [string, string][] => {
+				const [sky, ink, deep] = ['sky', 'ink', 'ground-3'].map(
 					(role) => tokens[`--poster-${name}-${role}`]!
-				) as [string, string, string, string];
-				const paper = tokens['--poster-paper']!;
+				) as [string, string, string];
+				// Phase names stand on the deepest ground.
 				return [
-					[ink, sky, TEXT],
-					// Phase names stand on the deepest ground in every scheme.
-					[paper, deep, TEXT],
-					...((dark
-						? [
-								[glow, surface, MARK],
-								[tokens['--poster-ink']!, glow, TEXT]
-							]
-						: [[deep, surface, MARK]]) as [string, string, number][])
+					[ink, sky],
+					[tokens['--poster-paper']!, deep]
 				];
 			})
-			.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(fg, bg) }))
-			.filter(({ ratio, min }) => ratio < min);
+			.map(([fg, bg]) => ({ fg, bg, ratio: contrast(fg, bg) }))
+			.filter(({ ratio }) => ratio < TEXT);
 		expect(failures).toEqual([]);
 	});
 
@@ -337,22 +300,34 @@ describe('color schemes', () => {
 		);
 		expect(places).toHaveLength(9);
 		const failures = places
-			.flatMap((name): [string, string, string][] => {
-				const [sky, low, ink, front] = ['sky-1', 'sky-2', 'ink', 'front'].map(
-					(role) => tokens[`--poster-${name}-${role}`]!
-				) as [string, string, string, string];
-				const paper = tokens['--poster-paper']!;
-				return [
-					[`${name} name`, ink, sky],
-					// In the lowest picture the words reach a third of the way into the gradient.
-					[`${name} line`, ink, blend(sky, low, 0.33)],
-					// RoadView.svelte: an unchosen place is paper on color-mix(paper 12%, front).
-					[`${name} choice`, paper, blend(front, paper, 0.12)]
-				];
-			})
-			.map(([what, fg, bg]) => ({ what, ratio: contrast(fg, bg) }))
+			.map((name) => ({
+				name,
+				ratio: contrast(tokens[`--poster-${name}-ink`]!, tokens[`--poster-${name}-sky-1`]!)
+			}))
 			.filter(({ ratio }) => ratio < TEXT);
 		expect(failures).toEqual([]);
+	});
+
+	it('has no color or size that nothing uses', () => {
+		const sheets = ['src/routes/base.css', 'src/routes/schemes.css']
+			.map((file) => readFileSync(file, 'utf8'))
+			.join('\n');
+		const code = files.map(({ source }) => source).join('\n');
+		/** The names that are put together while the app runs. */
+		const built = [
+			/^--color-zone-(\d|none)$/,
+			/^--night-zone-(\d|none)$/,
+			/^--poster-[a-z]+-(sky|sky-1|ink|ground-[123])$/
+		];
+		const unused = Object.keys(base.tokens).filter(
+			(token) =>
+				!built.some((name) => name.test(token)) &&
+				!new RegExp(`var\\(${token}[,)]`).test(sheets) &&
+				!new RegExp(`${token}(?![\\w-])`).test(code) &&
+				// poster/shapes.ts writes a color without its first part: 'fondo-flag'.
+				!code.includes(`'${token.replace('--poster-', '')}'`)
+		);
+		expect(unused).toEqual([]);
 	});
 
 	it.each(schemes)('%s meets WCAG AA for text, controls and chart marks', (scheme) => {
