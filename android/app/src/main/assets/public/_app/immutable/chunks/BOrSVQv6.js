@@ -1,0 +1,1 @@
+import{n as e,t}from"./B2pHncOl.js";var n=n=>({async list(){try{return e((await n.summaries()).filter(e=>!e.simulated).map(e=>({id:e.id,startedAt:e.recordedAt??null,sport:e.sport??`ride`,named:!!e.name})))}catch(e){return t(`Cannot read the activities on this device: ${String(e)}`)}}});export{n as localActivities};
