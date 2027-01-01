@@ -3,7 +3,7 @@
 	"title": "CSS test: 400 m + 200 m",
 	"description": "Swim 400 m and 200 m as fast as possible, with two minutes rest. Allow a generous time slot; the app does not estimate your duration without CSS.",
 	"sport": "swimming",
-	"planningMinutes": 60,
+	"planningMinutes": 30,
 	"content": [
 		{
 			"type": "step",

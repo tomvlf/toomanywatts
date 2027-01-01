@@ -83,10 +83,10 @@ publishes `WorkoutAdded` only after verifying the stored row.
   `library.css` holds the shared type, controls and sheets, all under `.lib`. Small drawings use the
   page's own bands (`viz/outline.ts`), where sweet spot has a color of its own.
   `/workouts` and `/workouts/[id]` redirect to `/library` and `/workout/[id]`.
-- `/pool/[id]` opens a swimming workout offline in large steps. A tap stores the number of
-  completed steps under `tmw:pool-progress:` in localStorage, outside backups and cleared by
-  a full local erase. It records no activity. The screen wake lock is requested only by the
-  explicit keep-screen-on button through `composition/screen-wake.ts`; leaving the page releases it.
+- `/pool/[id]` (`ui/pool/`) shows a swim offline as lanes, one for each step. The place is kept for
+  one day under `tmw:pool-progress:` in localStorage, outside backups and cleared by a full local
+  erase. It records no activity; "Type it in" opens the sheet of Analysis. The screen wake lock is
+  requested only by the button for it, through `composition/screen-wake.ts`; leaving the page releases it.
 - Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not

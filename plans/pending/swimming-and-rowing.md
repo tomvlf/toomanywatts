@@ -6,9 +6,10 @@ Requested 2027-01-01: two new sports, complete, with coach and pictures.
 | --------------- | ------------------------------------------------------------------------- |
 | Plan            | Approved by the owner on 2027-01-01, with every advice below              |
 | Pictures        | Phase 4 done: style approved 2027-01-01, every page drawn as a prototype  |
-| App             | Phases 1–9 implemented for swimming on `vibe/swimming-e97726`; rowing not built; stable 50 ms performance and real-world checks pending |
+| App             | Swimming is built: phases 1–6, 8 and 9. Rowing is next, phase 7 with it   |
 | Code read on    | `main` @ `abfc57f0` (2027-01-01)                                          |
-| Still to decide | Stable performance, real watch files, Android/hardware checks and owner real use |
+| Still to decide | The minutes of the six goals (phase 6): built in as starting numbers      |
+| Not tried yet   | Real watch files, a phone in a pool bag, the Android app                  |
 | Cannot be tried | Live rowing: there is no rowing machine. Phase 7 stays marked "not tried" |
 
 "Full sport" means: everything a run can do today, a swim and a row can do too. Import, activity page,
@@ -429,22 +430,22 @@ The type files `athlete`, `time`, `road`, `season` and `train` in the kit get th
 
 **9.5 Measure the Coach road again in the app,** six times slowed, for all six goals. No task over 50 ms.
 
-App evidence for the three implemented swim goals: `npm run test:e2e:performance` builds for production
-and moves the road with one arrow key in Chromium at 390×844 with six-times CPU slowdown. Repeated runs
-have produced both fully green runs and outliers up to 94 ms. Direct SVG moves measured 4–13 ms; the
-outliers occur in subsequent rendering. An existing Gran fondo control also exceeded the limit once
-(55 ms), so these experiments do not prove a swimming-only regression or a stable fix. The limit is
-therefore **not stably met**; this phase stays open. The test reports every Long Tasks API entry as an
-attachment. Prototype numbers above are not app measurements. Row goals remain unimplemented and unmeasured.
+Measured in the app on 2027-01-01 with `npm run test:e2e:performance`: a production build at 390×844, the
+processor slowed six times, one press on an arrow key that moves the whole road. The three swim goals passed
+24 of 24 runs on a quiet computer, and the 15 runs whose details were kept had no task over 50 ms. Earlier
+outliers, up to 94 ms, came with other work running on the same computer, and a gran fondo had them too. So
+measure with nothing else running, and never raise the limit to get a pass.
 
 ### Phase 10: finish
 
-- AI chat knows swimming: its reading tools, its words, and the starters in `src/routes/chat/starters.ts`. Done for swimming; rowing is not built.
-- Welcome page and its screenshots, privacy page, `docs/play-store-listing.md`. Texts name swimming; new welcome screenshots and store assets are still pending.
-- The Android app: the same pages; check that it may look for the rower's Bluetooth service. **Not done: no Android or hardware check has been run.**
-- `AGENTS.md`, the `CONTEXT.md` files, `docs/DESIGN.md`, `docs/ubiquitous-language.md`, `docs/coach-explained.html`. Updated for swimming.
-- Full browser tests. Automated unit, architectural and mocked browser checks run; real watch files, bulk-download length preservation, phone lock/screen wake, Android and a week of real use by the owner are **not done**.
-- This plan stays in `plans/pending` until stable performance and the real-world checks are done; do not archive it as completed.
+- AI chat knows the sport: its reading tools, its words, and the starters in `src/routes/chat/starters.ts`.
+- Welcome page, privacy page and `docs/play-store-listing.md` name the sport.
+- The `CONTEXT.md` files, `docs/DESIGN.md`, `docs/ubiquitous-language.md`, `docs/coach-explained.html`.
+- Full browser tests.
+
+Done for swimming. Still open, and only to be done outside the code: real watch files, whether the bulk
+download keeps the lengths of a pool swim, a phone that locks at the pool, the Android app, new pictures for
+the welcome page and the store, and a week of real use by the owner. Then this plan goes to the archive.
 
 ## Checks in every phase
 

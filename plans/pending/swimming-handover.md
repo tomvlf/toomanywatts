@@ -1,5 +1,9 @@
 # Handover: swimming implementation
 
+**Dealt with on 2027-01-01.** The open points below are solved and the state is in
+[swimming-and-rowing.md](swimming-and-rowing.md). The pool page is now `/pool/[id]` and typing a swim in is a
+sheet on Activities; the page `/activities/swim` is gone. The rest is kept as it was written.
+
 ## Git state
 
 - Repository: `tomvlf/toomanywatts`.

@@ -29,7 +29,9 @@ method, and names the sports and methods it added; it is a rougher estimate. Swi
 cubic speed relative to CSS per active pool length, excluding rest. CSS comes from the best
 200/400 m efforts in 90 days, with slower 800/1,500 m evidence when present. A typed swim uses
 distance and time with the CSS in effect on its date; without CSS its RPE is preserved but load
-stays null. Typed recordings are excluded from background analysis and every upload path. The Athlete page
+stays null. A swim is typed in the sheet `ui/TypedSwimSheet.svelte`, opened from Home, Activities and the
+pool page. Speeds above the sport's `topSpeed` are refused. The activity page lists the stretches between the
+rests of a pool swim (`swimRepeats`), in metres and per 100 m. Typed recordings are excluded from background analysis and every upload path. The Athlete page
 (Your body) reads its newest point (readCombinedForm) for the day's words, Coach reads the same,
 and Home its days (`formStatus` in `ui/athlete/bottle.ts`), because fatigue carries across sports.
 

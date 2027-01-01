@@ -37,7 +37,7 @@ design a new page.
 | Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done    | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
 | Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                           | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
 | Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`          |
-| Home         | What is there for me today? | Today as one landscape: the workout as hills, the week as small lands       | Choose a day             | `docs/prototypes/home/16-your-rider-2.html`; built in `app-shell/ui/home/`                |
+| Home         | What is there for me today? | Today as one landscape: the workout as hills, the week as small lands         | Choose a day             | `docs/prototypes/home/16-your-rider-2.html`; built in `app-shell/ui/home/`                 |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
@@ -652,6 +652,18 @@ every tab.
   and says so ("with today's weight", "W per today's kg"). What today lacks is one link away, on
   Athlete.
 
+## At the pool: the card beside the water
+
+`/pool/[id]` follows `docs/prototypes/home/19-at-the-pool.html`: the whole swim in large letters, one
+lane for each step. You swim in the lane that is next; "Next" or a tap moves on, and the page keeps your
+place for that day. It records nothing. The menu is hidden, the screen stays on only after a tap on the
+sun, and "Type it in" opens the same sheet as the activities page, with the distance already in it.
+
+**A sport shows once it is yours.** Coach offers every sport to everybody. Athlete, Time machine,
+Library, Activities, the editor and the calendar show a sport that the phone cannot record only when
+there is an activity, a threshold or a plan in it (`offeredSports`, `shownSports`). Train offers only what
+can be recorded.
+
 ## Blocks and rail: the activities page
 
 `/activities` follows prototype 11 of `docs/prototypes/activities/` ("Blocks and rail"), chosen by
@@ -659,9 +671,11 @@ the owner, with the owner's later list-first revision described below. The full 
 `proposals/activities-blocks-and-rail/README.md`. Where it and the rest of this document disagree,
 this section wins, for this page only.
 
-`/activities/swim` types a swim with date, distance, duration and optional RPE. Without CSS its load
-stays `--`; a matching watch import on the same local day and within 20% of its distance replaces the
-typed row while preserving its plan link and RPE.
+**Typing a swim in.** A phone cannot record in the water, so somebody who swims gets a round "+" beside
+the switch. It opens the sheet "Your swim" (`TypedSwimSheet.svelte`, also on Home and at the pool) with
+when, distance, time and how hard. Nothing is filled in that the app does not know. Without a threshold
+pace the load stays `--`. A matching watch import on the same local day and within 20% of its distance
+replaces the typed swim and keeps its plan link and its effort.
 
 **Layout.** The page opens on **List**: everything you ever did as a scrollable list with month
 headings, without a diagram or a week total. An explicit **List / Month / Year** switch chooses the
@@ -844,7 +858,7 @@ Move sheet; a changed bar glides to its new day in 0.32 s.
 
 | Context                | Surfaces                                                                                                                                                                      | Rules that matter most                                                                                                                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workouts               | `/workouts`, `/workouts/[id]`, `/workout/[id]`, `/pool/[id]`, `/library`, `/editor`                                                                                                                          | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
+| workouts               | `/workouts`, `/workouts/[id]`, `/workout/[id]`, `/pool/[id]`, `/library`, `/editor`                                                                                           | the look, 1 (the workout's shape is the picture), 2 (search and saved workouts in sheets), 6 (zone colors with names)                                                                         |
 | riding (via app-shell) | `/player` (The record)                                                                                                                                                        | See "The record: the ride cockpit" above; 4 (one screen, 48 px, only the reading moves), 3 (`--` for dropped sensors, no update mid-ride), 5 (trainer connect)                                |
 | devices                | trainer, sensor and Serial pairing in `/settings` and the cockpit                                                                                                             | 5 (gesture-driven picker with rationale, refusal paths), 3 (disconnects shown, never zero-filled), 7 (simulated sources marked)                                                               |
 | outdoor                | `/routes`, `/tracks/[id]`, GPS tracking, Strava import in `/settings`                                                                                                         | 5 (GPS on explicit start), 3 (import progress with per-entry reasons), 7 ("stored on this device only")                                                                                       |
