@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<meta charset="utf-8" />
+<title>Check: the Library</title>
+<body style="margin:0;display:flex;flex-wrap:wrap;gap:6px;background:#888">
+<script>globalThis.A = { now: true, page: '' };</script>
+<script src="../home/drawings.js"></script><script src="../home/figures.js"></script><script src="../home/places.js"></script><script src="../home/people.js"></script><script src="../home/lands.js"></script>
+<script src="swimmers.js"></script><script src="waters.js"></script><script src="library.js"></script>
+<script>
+// The roads of the app, by hand: flat, rolling, one long climb, and a wall at the end.
+const ROAD = {
+	easy: () => 250,
+	medium: (x) => 222 + 15 * Math.sin(x / 34 - 1.4) * (0.6 + x / 600),
+	hard: (x) => 272 - 122 / (1 + Math.exp(-(x - 190) / 52)),
+	'all-out': (x) => 262 - 132 / (1 + Math.exp(-(x - 262) / 30))
+};
+const q = new URLSearchParams(location.search);
+for (const sport of ['swim', 'row']) for (const kind of Object.keys(ROAD)) {
+	const big = q.get('wide');
+	const [w, h, s] = big ? [480, 850, 1.46] : [390, 469, 1];
+	const y = big ? (x) => ROAD[kind]((x / 480) * 390) * 1.55 + 60 : ROAD[kind];
+	const f = { w, h, y, s, foot: big ? 520 : 287 };
+	const at = WATERLIB.stand(sport, kind, f, w * Number(q.get('at') ?? 0.34));
+	const small = { w: 96, h: 92, s: 0.42, small: true, foot: 58, y: (x) => ROAD[kind]((x / 96) * 390) * 0.2 + 1 };
+	document.body.insertAdjacentHTML('beforeend', `<div style="position:relative;width:${w}px;height:${h}px"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${WATERLIB.scene(sport, kind, f)}<g transform="${at.move}">${WATERLIB.rider(sport, kind, q.get('who') ?? 'man')}</g>${WATERLIB.over(sport, kind, f)}</svg><svg viewBox="0 0 96 92" width="96" height="92" style="position:absolute;bottom:20px;left:20px;border-radius:14px">${WATERLIB.scene(sport, kind, small)}</svg></div>`);
+}
+</script>

@@ -450,8 +450,9 @@ globalThis.TIME = (() => {
 	/**
 	 * `pair` is the bottle of a year ago and the one of today, as the app places them: the corner x and
 	 * y, the size `k` (1 is 120 by 240 pixels) and the height `level` of the water in those units.
+	 * `behind` draws another view behind the wall, for a sport with its own.
 	 */
-	const bottles = ({ w, h, pair, run = false }) => {
+	const bottles = ({ w, h, pair, run = false, behind = null }) => {
 		const u = w > 500 ? 1.7 : 1;
 		/** One drinking bottle in the 120 by 240 units of the app. */
 		const flask = ({ x, y, k, level }, seed) => {
@@ -624,7 +625,8 @@ globalThis.TIME = (() => {
 			) +
 			F.dot([x + 0.6 * s, y - 12.5 * s], 1.9 * s, '#ffc83d');
 		const rider = road[Math.round(79 * (w > 500 ? 0.33 : 0.46))];
-		return (
+		/** The sky, the mountains and the meadows; `free` keeps the tufts off the road or the river. */
+		const country = (free) =>
 			L.sky(w, ground, '#cfe77a', '#def09c', '#f4f9d3') +
 			L.sun(w * 0.9, ground - 96 * u, 19 * u, '#fffde8', '#fffbd0') +
 			cloud(w * 0.68, ground - 150 * u, 0.8 * u, '#f4fbd2', '#d9eda0') +
@@ -693,7 +695,10 @@ globalThis.TIME = (() => {
 				'#a3d67d',
 				0.9 * u,
 				(x, y) => free(x, y, 6 * u)
-			) +
+			);
+		/** The road with its rider, a chalet and cows. */
+		const pass = () =>
+			country(free) +
 			fill(
 				L.ribbon(
 					road.map((p) => ({ ...p, y: p.y + 2 * u })),
@@ -726,7 +731,9 @@ globalThis.TIME = (() => {
 				rider.y + 1 * u - 34 * 0.27 * u,
 				0.27 * u,
 				me(run, 'easy', 'man', { water: 0.6 })
-			) +
+			);
+		return (
+			(behind ? behind({ w, h, u, ground, wall, land: country }) : pass()) +
 			// The wall you put them on.
 			`<rect x="-2" y="${n(wall - 3 * u)}" width="${w + 4}" height="${n(h - wall + 6 * u)}" fill="#8f8b74"/>` +
 			stones +
@@ -757,7 +764,7 @@ globalThis.TIME = (() => {
 			flask(pair[1], 12)
 		);
 	};
-	return { place, numbers, power, bottles };
+	return { place, numbers, power, bottles, strip };
 })();
 
 /* ==== Only for the copied pages: reads the old drawing and puts the new one in its place. ==== */
@@ -808,6 +815,8 @@ globalThis.TIME = (() => {
 				half: (list[list.length - 1][0] - list[0][0]) / 2
 			};
 		}
+		const place = A.water ? WATERTIME.place : TIME.place;
+		const name = A.water ? WATERTIME.RACES[A.water][Number(A.page.slice(-1)) - 1][0] : id;
 		const top = Number(g.getAttribute('transform').match(/translate\(0[ ,]([\d.]+)/)[1]);
 		const badges = A.all('.badge', g)
 			.map((b) => b.outerHTML)
@@ -816,11 +825,18 @@ globalThis.TIME = (() => {
 			picture,
 			w,
 			h,
-			`${TIME.place(id, { w, h, top, u: w > 500 ? 1.89 : 1, road, mount })}<g transform="translate(0 ${top})">${badges}</g>`
+			`${place(name, { w, h, top, u: w > 500 ? 1.89 : 1, road, mount })}<g transform="translate(0 ${top})">${badges}</g>`
 		);
 	}
 	/* The little pictures in the list on a wide screen: a piece of the same landscapes. */
-	for (const old of A.all('.spots svg.thumb')) {
+	for (const [i, old] of A.all('.spots svg.thumb').entries()) {
+		if (A.water) {
+			const [w, h] = size(old);
+			A.replace(old, w, h, WATERTIME.thumb(WATERTIME.RACES[A.water][i][0], w, h), {
+				slice: 'xMidYMid slice'
+			});
+			continue;
+		}
 		const id = old.innerHTML.match(/--poster-(\w+?)-/)?.[1];
 		if (!WORLDS[id]) continue;
 		const img = Object.assign(new Image(), {
@@ -844,7 +860,8 @@ globalThis.TIME = (() => {
 			const [pill, now, then] = ['b', '.now', '.then'].map((s) => A.box(A.one(s, li), numbers));
 			return { y: pill.y + pill.h / 2, left: pill.x + pill.w, right: now.x, then: then.x + then.w };
 		});
-		A.replace(numbers, w, h, TIME.numbers({ w, h, road: middle(crest), rows, run }));
+		const f = { w, h, road: middle(crest), rows, run };
+		A.replace(numbers, w, h, A.water ? WATERTIME.numbers(A.water, f) : TIME.numbers(f));
 	}
 
 	const power = A.one('.power svg.scene');
@@ -859,11 +876,12 @@ globalThis.TIME = (() => {
 			A.all(selector, power)
 				.map((el) => el.outerHTML)
 				.join('');
+		const f = { w, h, now, then, foot, words, run };
 		A.replace(
 			power,
 			w,
 			h,
-			TIME.power({ w, h, now, then, foot, words, run }) +
+			(A.water ? WATERTIME.power(A.water, f) : TIME.power(f)) +
 				old('path[stroke="var(--time-ink)"]:not(.line):not(g path)') +
 				old('circle') +
 				old('text')
@@ -885,6 +903,11 @@ globalThis.TIME = (() => {
 					.match(/^M10 ([\d.]+)/)[1];
 				return { x, y, k, level: Number(level) };
 			});
-		A.replace(bottles, w, h, TIME.bottles({ w, h, pair, run }));
+		A.replace(
+			bottles,
+			w,
+			h,
+			TIME.bottles({ w, h, pair, run, behind: A.water && WATERTIME.land[A.water] })
+		);
 	}
 })();

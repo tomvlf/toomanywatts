@@ -7,6 +7,8 @@ globalThis.A = (() => {
 	const query = new URLSearchParams(location.search);
 	/** The app as it is today, without the new drawings. */
 	const now = query.has('now');
+	/** ?sport=swim or ?sport=row shows a page for a sport on the water, with its own drawings. */
+	const water = ['swim', 'row'].includes(query.get('sport')) ? query.get('sport') : '';
 	/** The first element, or all of them, in the page. */
 	const one = (selector, from = document) => from.querySelector(selector);
 	const all = (selector, from = document) => [...from.querySelectorAll(selector)];
@@ -55,6 +57,7 @@ globalThis.A = (() => {
 		size,
 		phone: size === 'phone',
 		now,
+		water,
 		one,
 		all,
 		box,
@@ -64,9 +67,29 @@ globalThis.A = (() => {
 	};
 })();
 
+/* The drawings and the words of the water, before the drawings of this page look for them. */
+if (A.water)
+	document.write(
+		[
+			'swimmers',
+			'waters',
+			'fronts',
+			'behind',
+			'library',
+			'goals',
+			'posters',
+			'time',
+			'train',
+			'pages'
+		]
+			.map((name) => `<script src="../../water/${name}.js"></scr` + 'ipt>')
+			.join('')
+	);
+
 /* Walking from page to page: a link or a button opens the copy of the page that the app would open. */
 (() => {
 	const { page, size, one, all } = A;
+	const query = new URLSearchParams(location.search);
 	// The page around the prototype shows which page you are on.
 	if (window.parent !== window) window.parent.postMessage({ page }, '*');
 	if (page === 'welcome') return;
@@ -101,10 +124,23 @@ globalThis.A = (() => {
 		Object.keys(SPORT).find((name) => SPORT[name] === page) ??
 		(running ? CLIMBS[0] : RACES[0]);
 	/** Today, Home has the drawings of the app too. */
-	const home = () => (A.now ? `${size}-home.html` : '../16-your-rider-2.html');
+	if (A.water)
+		Object.assign(LINKS, { '/time-machine': 'time-run-numbers', '/athlete': 'athlete-run' });
+	// A phone does not record a swim, so a swim is not on Train.
+	if (A.water === 'swim') delete LINKS['/player'];
+	const home = () =>
+		A.water
+			? `../18-on-the-water.html?as=${A.water}&`
+			: A.now
+				? `${size}-home.html`
+				: '../16-your-rider-2.html';
 	const go = (name) => {
 		if (name !== page)
-			location.href = `${name ? `${size}-${name}.html` : home()}${location.search}`;
+			location.href = name
+				? `${size}-${name}.html${location.search}`
+				: A.water
+					? home()
+					: `${home()}${location.search}`;
 	};
 
 	let gone;
@@ -141,6 +177,11 @@ globalThis.A = (() => {
 			if (!el || el.matches('.stop, .pill') || el.getAttribute('href')?.startsWith('#')) return;
 			e.preventDefault();
 			e.stopPropagation();
+			if (el.dataset.water) {
+				query.set('goal', el.dataset.water);
+				location.href = `${size}-goal-fondo.html?${query}`;
+				return;
+			}
 			const sheet = el.closest('dialog');
 			const label = el.getAttribute('aria-label');
 			if (label === 'Train' && !sheet) return one('dialog[aria-label="Train"]').showModal();

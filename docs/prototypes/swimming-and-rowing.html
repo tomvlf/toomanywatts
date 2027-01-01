@@ -1,0 +1,470 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Swimming and rowing: the pictures</title>
+		<meta
+			name="claude:search"
+			content="A clickable proposal for the illustrations of two new sports, swimming and rowing, in a training app: working copies of the pages with a swim or a row as the workout of today, six goal posters, the athlete page in swimwear and with an oar, the figures in every pose at large size, a rowing machine, the workout library, the moving road of the coach, the time machine, the start screen and a card to read at the pool."
+		/>
+		<style>
+			@font-face {
+				font-family: Figtree;
+				src: url(home/figtree.woff2) format('woff2');
+				font-weight: 300 900;
+			}
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#ffffff, #10191c);
+				--ink: light-dark(#0b2b31, #eef7f6);
+				--soft: light-dark(#4b666b, #a9bfc1);
+				--line: light-dark(#d5e2e2, #2b3b3f);
+				--plate: light-dark(#e3f3f2, #1a2a2e);
+				--stage: #8fdfe0;
+			}
+			:root[data-theme='light'] {
+				color-scheme: light;
+			}
+			:root[data-theme='dark'] {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					1.0625rem/1.5 Figtree,
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			h1,
+			h2,
+			h3,
+			p,
+			ul {
+				margin: 0;
+				padding: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.08;
+				letter-spacing: -0.03em;
+				text-wrap: balance;
+			}
+			h1 {
+				font-size: clamp(2.125rem, 4.2vw, 3.25rem);
+				font-weight: 800;
+			}
+			h2 {
+				margin-bottom: 1.25rem;
+				font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+				font-weight: 800;
+			}
+			h3 {
+				font-size: 1.25rem;
+				font-weight: 750;
+			}
+			p {
+				max-width: 62ch;
+			}
+			ul {
+				list-style: none;
+			}
+			button {
+				min-height: 44px;
+				border: 0;
+				background: none;
+				color: inherit;
+				font: inherit;
+				cursor: pointer;
+			}
+			:focus-visible {
+				outline: 3px solid currentColor;
+				outline-offset: 3px;
+			}
+			svg {
+				display: block;
+				width: 100%;
+				height: auto;
+			}
+			.wrap {
+				width: min(100% - 2 * clamp(1rem, 4vw, 3.5rem), 84rem);
+				margin-inline: auto;
+				padding-bottom: 4rem;
+			}
+			.top {
+				padding-block: 1.5rem clamp(1.5rem, 2.6vw, 2.25rem);
+			}
+			.top p {
+				margin-top: 0.6rem;
+				font-size: 1.1875rem;
+			}
+			main section {
+				padding-top: clamp(3rem, 6vw, 5rem);
+			}
+			.two {
+				display: grid;
+				grid-template-columns: minmax(20rem, 27rem) 1fr;
+				align-items: start;
+				gap: clamp(1.75rem, 3.4vw, 3.25rem);
+				padding-top: 1rem;
+			}
+			.two.desk {
+				grid-template-columns: 1fr;
+			}
+			.try {
+				display: grid;
+				gap: 0.75rem;
+				padding: 1rem;
+				border-radius: 28px;
+				background: var(--stage);
+				transition: background-color 0.3s;
+			}
+			.two:not(.desk) .try {
+				position: sticky;
+				top: 1rem;
+			}
+			.tools {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5rem;
+			}
+			.switch {
+				display: flex;
+				border-radius: 99px;
+				background: #fff;
+				color: #0b2b31;
+			}
+			.switch button {
+				padding: 0 1rem;
+				border-radius: 99px;
+				font-weight: 650;
+			}
+			.switch [aria-pressed='true'] {
+				background: #0b2b31;
+				color: #fff;
+			}
+			.fit {
+				position: relative;
+				width: 100%;
+			}
+			.frame {
+				position: absolute;
+				top: 0;
+				left: 50%;
+				transform-origin: 0 0;
+				border: 0;
+				background: #0b2b31;
+				box-shadow: 0 0 0 10px #0b2b31;
+			}
+			.days {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(46%, 10.5rem), 1fr));
+				gap: 1.25rem 0.9rem;
+			}
+			.day {
+				display: block;
+				width: 100%;
+				padding: 0;
+				text-align: left;
+			}
+			.day span {
+				display: block;
+				position: relative;
+				border-radius: 16px;
+				overflow: hidden;
+			}
+			.day svg + svg {
+				position: absolute;
+				inset: 0;
+			}
+			.day b {
+				display: block;
+				margin-top: 0.5rem;
+				font-weight: 700;
+				line-height: 1.2;
+			}
+			.lists h2:not(:first-child) {
+				margin-top: 2.75rem;
+			}
+			.day[aria-current='true'] span {
+				box-shadow:
+					0 0 0 3px var(--bg),
+					0 0 0 6px currentColor;
+			}
+			.goals {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(46%, 11rem), 1fr));
+				gap: 0.75rem;
+			}
+			.goal {
+				position: relative;
+				border-radius: 22px;
+				overflow: hidden;
+			}
+			.goal div {
+				position: absolute;
+				inset: 0.8rem 0.9rem auto;
+				line-height: 1.12;
+				letter-spacing: -0.02em;
+			}
+			.goal b {
+				display: block;
+				font-size: 1.1875rem;
+				font-weight: 800;
+			}
+			.strips {
+				display: grid;
+				grid-template-columns: repeat(6, 1fr);
+				gap: 0.75rem;
+				margin-top: 0.75rem;
+			}
+			.strips .goal div {
+				inset: 1.1rem 0.9rem auto;
+			}
+			.rooms {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+				gap: 1rem;
+			}
+			.room {
+				position: relative;
+				border-radius: 24px;
+				overflow: hidden;
+				container-type: inline-size;
+			}
+			.room div {
+				position: absolute;
+				padding: 2.2cqw 3.6cqw;
+				border-radius: 4.2cqw;
+				background: #fff;
+				color: #0b2b31;
+				font-size: max(0.75rem, 3.3cqw);
+				font-weight: 650;
+				line-height: 1.2;
+				white-space: nowrap;
+			}
+			.room div b {
+				display: block;
+				font-size: 5.8cqw;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+			}
+			.people {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+				gap: 1rem;
+			}
+			.people svg {
+				border-radius: 20px;
+				background: var(--plate);
+			}
+			.people li > b {
+				display: block;
+				margin-top: 0.5rem;
+			}
+			.small {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+				gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
+			}
+			.small h3 {
+				margin-bottom: 1rem;
+			}
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: end;
+				gap: 0.9rem;
+			}
+			.row li {
+				display: grid;
+				gap: 0.45rem;
+				font-size: 0.9375rem;
+			}
+			.row .tile {
+				width: 4.5rem;
+				border-radius: 12px;
+				overflow: hidden;
+			}
+			.row .sign svg {
+				width: 3.25rem;
+				padding: 0.6rem;
+				border-radius: 50%;
+				background: var(--ink);
+				color: var(--bg);
+			}
+			.row li {
+				justify-items: center;
+			}
+			.notes {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+				gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
+			}
+			.notes p {
+				margin-top: 0.5rem;
+			}
+			@media (min-width: 900px) {
+				.days {
+					grid-template-columns: repeat(4, 1fr);
+				}
+				.days.five {
+					grid-template-columns: repeat(5, 1fr);
+				}
+				.goals {
+					grid-template-columns: repeat(6, 1fr);
+				}
+			}
+			@media (max-width: 899px) {
+				.two {
+					grid-template-columns: 1fr;
+				}
+				.two:not(.desk) .try {
+					position: static;
+				}
+				.strips {
+					grid-template-columns: repeat(3, 1fr);
+				}
+				/* A desktop page is too small to read here. */
+				[aria-label='Screen size'] {
+					display: none;
+				}
+			}
+			/* The tall posters are for a computer; the words do not fit on the smallest phones. */
+			@media (max-width: 379px) {
+				.strips {
+					display: none;
+				}
+				.goal div {
+					inset: 0.6rem 0.7rem auto;
+					font-size: 0.875rem;
+				}
+				.goal b {
+					font-size: 1rem;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.try {
+					transition: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main class="wrap">
+			<header class="top">
+				<h1>Swimming and rowing</h1>
+				<p>The pictures for two new sports. Tap a day or a page to open it; the pages work.</p>
+			</header>
+			<div class="two" id="two">
+				<div class="try" id="try">
+					<div class="tools">
+						<div class="switch" role="group" aria-label="Screen size">
+							<button type="button" data-size="phone" aria-pressed="true">Phone</button
+							><button type="button" data-size="desk" aria-pressed="false">Desktop</button>
+						</div>
+						<div class="switch" role="group" aria-label="Who">
+							<button type="button" data-who="man" aria-pressed="true">Man</button
+							><button type="button" data-who="woman" aria-pressed="false">Woman</button>
+						</div>
+					</div>
+					<div class="fit" id="fit">
+						<iframe class="frame" id="frame" title="Home"></iframe>
+					</div>
+				</div>
+				<div class="lists">
+					<h2>Home, day by day</h2>
+					<ul class="days" id="days"></ul>
+					<h2>The other pages</h2>
+					<ul class="days five" id="pages"></ul>
+				</div>
+			</div>
+			<section>
+				<h2>The six goals</h2>
+				<ul class="goals" id="goals"></ul>
+				<ul class="strips" id="strips"></ul>
+			</section>
+			<section>
+				<h2>You, on the Athlete page</h2>
+				<ul class="rooms" id="rooms"></ul>
+			</section>
+			<section>
+				<h2>Every pose, large</h2>
+				<ul class="people" id="people"></ul>
+			</section>
+			<section>
+				<h2>Small signs</h2>
+				<div class="small">
+					<div>
+						<h3>Days in the week</h3>
+						<ul class="row" id="tiles"></ul>
+					</div>
+					<div>
+						<h3>Sports</h3>
+						<ul class="row" id="icons"></ul>
+					</div>
+				</div>
+			</section>
+			<section>
+				<h2>Good to know</h2>
+				<div class="notes">
+					<div>
+						<h3>The hills are still the workout</h3>
+						<p>
+							On Home, four times 400 m is four towers in the sea. A swim writes its distance on
+							them, a row its minutes.
+						</p>
+					</div>
+					<div>
+						<h3>Where a ride has a road, there is water</h3>
+						<p>
+							In the Library it is flat for easy, a wave to climb for all out. In Coach the road is
+							a lane and every week is a buoy: pull it, and you swim or row.
+						</p>
+					</div>
+					<div>
+						<h3>A swim has no Start button</h3>
+						<p>
+							A phone cannot record in the water. The button opens a card to read at the pool, where
+							you can also type the swim in. All numbers here are examples.
+						</p>
+					</div>
+				</div>
+			</section>
+		</main>
+		<script>
+			/* The Athlete drawings of the copied pages wait for this; here they only draw. */
+			globalThis.A = { now: true, page: '' };
+		</script>
+		<script src="home/drawings.js"></script>
+		<script src="home/figures.js"></script>
+		<script src="home/places.js"></script>
+		<script src="home/people.js"></script>
+		<script src="home/lands.js"></script>
+		<script src="home/picture.js"></script>
+		<script src="home/app/athlete.js"></script>
+		<script src="home/app/train.js"></script>
+		<script src="home/app/time.js"></script>
+		<script src="water/swimmers.js"></script>
+		<script src="water/waters.js"></script>
+		<script src="water/behind.js"></script>
+		<script src="water/library.js"></script>
+		<script src="water/goals.js"></script>
+		<script src="water/time.js"></script>
+		<script src="water/train.js"></script>
+		<script src="water/picture.js"></script>
+		<script src="water/fronts.js"></script>
+		<script src="water/posters.js"></script>
+		<script src="water/gallery.js"></script>
+	</body>
+</html>

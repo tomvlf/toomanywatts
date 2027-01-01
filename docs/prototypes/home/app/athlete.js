@@ -65,9 +65,23 @@ globalThis.ATHLETE = (() => {
 	 * `pane` the round window as { x, y, r }. `who` is man or woman, `run` changes the clothes, `kg`
 	 * moves the needle of the scale (null leaves it in the middle) and `full` is the water in the
 	 * bottle, from 0 to 1. `labels` are the boxes { x, y, w, h } of heart rate (hr), power or pace
-	 * (main) and weight (kg); a dotted line runs to each.
+	 * (main) and weight (kg); a dotted line runs to each. `you`, `behind` and `outside` put another
+	 * person in the room, something behind them and another view behind the window.
 	 */
-	const room = ({ w, h, floor, pane, who = 'man', run = false, kg = null, full, labels }) => {
+	const room = ({
+		w,
+		h,
+		floor,
+		pane,
+		who = 'man',
+		run = false,
+		kg = null,
+		full,
+		labels,
+		you,
+		behind,
+		outside
+	}) => {
 		const C = ROOM[who];
 		const { x: cx, y: cy, r: cr } = pane;
 		const wide = w > 500;
@@ -280,12 +294,13 @@ globalThis.ATHLETE = (() => {
 		const [catX, bottleX] = wide ? [96, 168] : [52, 104];
 		return (
 			inside() +
-			view() +
+			(outside ? outside({ cx, cy, r, C }) : view()) +
 			frame() +
 			// The rug, the scale and you.
 			`<ellipse cx="${n(x)}" cy="${n(floor + 11 * k)}" rx="${n((wide ? 62 : 58) * k)}" ry="${n(8.4 * k)}" fill="${C.rug[0]}"/>` +
 			`<ellipse cx="${n(x)}" cy="${n(floor + 11 * k)}" rx="${n((wide ? 58 : 54) * k)}" ry="${n(7.2 * k)}" fill="none" stroke="${C.rug[1]}" stroke-width="${n(0.9 * k)}"/>` +
 			`<ellipse cx="${n(x + 3 * k)}" cy="${n(floor + 13.5 * k)}" rx="${n(38 * k)}" ry="${n(3.2 * k)}" fill="${C.ink}" opacity=".28"/>` +
+			(behind ? group(x, floor + 0.6 * k, k, behind) : '') +
 			group(
 				x,
 				floor,
@@ -298,7 +313,7 @@ globalThis.ATHLETE = (() => {
 				})
 			) +
 			`<ellipse cx="${n(x - 9.5 * k)}" cy="${n(floor)}" rx="${n(8 * k)}" ry="${n(1.6 * k)}" fill="#000" opacity=".3"/><ellipse cx="${n(x + 11 * k)}" cy="${n(floor)}" rx="${n(8 * k)}" ry="${n(1.6 * k)}" fill="#000" opacity=".3"/>` +
-			group(x, floor + 0.6 * k, k, B.front(who, { run })) +
+			group(x, floor + 0.6 * k, k, you ?? B.front(who, { run })) +
 			group(x + 8.4 * k, floor - 127 * k, k * 1.02, B.heart()) +
 			// The cat, and the bottle with your form.
 			`<ellipse cx="${n(catX - 2 * s)}" cy="${n(floor + 12 * k)}" rx="${n(16 * s)}" ry="${n(2.2 * s)}" fill="${C.ink}" opacity=".2"/>` +
@@ -337,11 +352,12 @@ globalThis.ATHLETE = (() => {
 			: /tired/i.test(words)
 				? 0.34
 				: 0.62;
+	const room = A.water ? (size) => FRONTS.room(A.water, size) : ATHLETE.room;
 	A.replace(
 		old,
 		w,
 		h,
-		ATHLETE.room({
+		room({
 			w,
 			h,
 			floor,

@@ -1,0 +1,79 @@
+<!doctype html><!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<meta charset="utf-8" /><title>Posters and the Athlete page, large</title
+	><style>
+		body {
+			margin: 0;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 10px;
+			background: #fff;
+			font: 14px sans-serif;
+			align-items: flex-start;
+		}
+		svg {
+			display: block;
+			border-radius: 14px;
+		}
+	</style>
+	<body>
+		<script src="../home/drawings.js"></script>
+		<script src="../home/figures.js"></script>
+		<script src="../home/places.js"></script>
+		<script src="../home/people.js"></script>
+		<script src="../home/lands.js"></script>
+		<script>
+			globalThis.A = { now: true, page: '' };
+		</script>
+		<script src="../home/app/athlete.js"></script>
+		<script src="swimmers.js"></script>
+		<script src="waters.js"></script>
+		<script src="fronts.js"></script>
+		<script src="posters.js"></script>
+		<script>
+			const q = new URLSearchParams(location.search).get('show');
+			const add = (w, h, a) =>
+				document.body.insertAdjacentHTML(
+					'beforeend',
+					`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${a}</svg>`
+				);
+			if (q === 'posters' || q === 'tall')
+				for (const [w, h] of q === 'tall'
+					? [[110, 480]]
+					: [
+							[174, 140],
+							[104, 124]
+						])
+					for (const id of Object.keys(WATERPOSTERS.INK)) add(w, h, WATERPOSTERS.draw(id, w, h));
+			if (q === 'front')
+				for (const s of ['swimmer', 'rower'])
+					for (const w of ['man', 'woman'])
+						add(
+							300,
+							700,
+							`<rect width="300" height="700" fill="#d3ebe7"/><g transform="translate(140 680) scale(3.1)">${s === 'rower' ? FRONTS.held(w) : ''}${FRONTS[s](w)}</g>`
+						);
+			if (q === 'room')
+				for (const s of ['swim', 'row'])
+					for (const who of ['man', 'woman'])
+						add(
+							390,
+							544,
+							FRONTS.room(s, {
+								w: 390,
+								h: 544,
+								floor: 510,
+								pane: { x: 195, y: 288, r: 188 },
+								who,
+								kg: 72.6,
+								full: 0.5,
+								labels: {
+									hr: { x: 243, y: 256, w: 140, h: 59 },
+									main: { x: 118, y: 324, w: 124, h: 59 },
+									kg: { x: 243, y: 436, w: 106, h: 59 }
+								}
+							})
+						);
+		</script>
+	</body>
+</html>

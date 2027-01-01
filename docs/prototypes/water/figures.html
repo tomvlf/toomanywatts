@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<meta charset="utf-8" />
+<title>Check: from behind</title>
+<body style="margin:0;display:flex;flex-wrap:wrap;background:#3aa6bd">
+<script>globalThis.A = { now: true, page: '' };</script>
+<script src="../home/drawings.js"></script><script src="../home/figures.js"></script><script src="../home/places.js"></script><script src="../home/people.js"></script><script src="../home/lands.js"></script>
+<script src="swimmers.js"></script><script src="waters.js"></script><script src="behind.js"></script>
+<script>
+const show = (view, w, h, art) => document.body.insertAdjacentHTML('beforeend', `<svg viewBox="${view}" width="${w}" height="${h}">${art}</svg>`);
+for (const who of ['man', 'woman']) show('-60 -124 120 164', 420, 574, AFT.swimmer(who));
+for (const who of ['man', 'woman']) for (const pose of ['catch', 'finish']) show('-250 -140 500 230', 840, 386, AFT.rower(who, pose));
+</script>

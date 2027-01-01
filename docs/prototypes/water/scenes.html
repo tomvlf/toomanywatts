@@ -1,0 +1,70 @@
+<!doctype html><!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<meta charset="utf-8" /><title>The places, large</title
+	><style>
+		body {
+			margin: 0;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			background: #fff;
+			font: 14px sans-serif;
+		}
+		.pic {
+			position: relative;
+			overflow: hidden;
+		}
+		svg {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+		}
+	</style>
+	<body>
+		<script src="../home/drawings.js"></script>
+		<script src="../home/figures.js"></script>
+		<script src="../home/places.js"></script>
+		<script src="../home/picture.js"></script>
+		<script src="swimmers.js"></script>
+		<script src="waters.js"></script>
+		<script src="picture.js"></script>
+		<script>
+			const q = new URLSearchParams(location.search);
+			const [w, h] = (q.get('size') ?? '390x560').split('x').map(Number);
+			const wide = q.has('wide');
+			const hard = [
+					[12, 0.55],
+					[12, 0.9],
+					[5, 0.5],
+					[12, 0.9],
+					[5, 0.5],
+					[12, 0.9],
+					[17, 0.48]
+				],
+				easy = [
+					[5, 0.52],
+					[35, 0.65],
+					[5, 0.48]
+				];
+			for (const kind of (q.get('kind') ?? 'swim,swimhard,row,rowhard').split(',')) {
+				const a = WATER.picture(
+					{
+						kind,
+						steps: kind.endsWith('hard') ? hard : easy,
+						written: kind.endsWith('hard'),
+						done: q.has('done'),
+						dark: q.has('dark'),
+						who: q.get('who') ?? 'man',
+						water: 0.5
+					},
+					{ w, h, wide, card: h - 30, words: wide ? 150 : 100, sign: true, balloon: 130 }
+				);
+				document.body.insertAdjacentHTML(
+					'beforeend',
+					`<div class="pic" style="width:${w}px;height:${h}px"><svg viewBox="0 0 ${w} ${h}">${a.land}</svg><svg viewBox="0 0 ${w} ${h}">${a.rider}</svg><svg viewBox="0 0 ${w} ${h}">${a.front}<rect x="${a.sign.x - a.sign.size / 2}" y="${a.sign.y - a.sign.size}" width="${a.sign.size}" height="${a.sign.size}" rx="10" fill="#0f5f4c" stroke="#fff" stroke-width="3"/><rect x="${a.says.where === 'after' ? a.says.x : a.says.x - 130}" y="${a.says.y - 22}" width="130" height="44" rx="16" fill="#fff"/></svg></div>`
+				);
+			}
+		</script>
+	</body>
+</html>
