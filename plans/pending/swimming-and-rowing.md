@@ -6,7 +6,7 @@ Requested 2027-01-01: two new sports, complete, with coach and pictures.
 | --------------- | ------------------------------------------------------------------------- |
 | Plan            | Approved by the owner on 2027-01-01, with every advice below              |
 | Pictures        | Phase 4 done: style approved 2027-01-01, every page drawn as a prototype  |
-| App             | Swimming is built: phases 1–6, 8 and 9. Rowing is next, phase 7 with it   |
+| App             | Built, all phases. Live rowing is not tried on a real machine             |
 | Code read on    | `main` @ `abfc57f0` (2027-01-01)                                          |
 | Still to decide | The minutes of the six goals (phase 6): built in as starting numbers      |
 | Not tried yet   | Real watch files, a phone in a pool bag, the Android app                  |
@@ -347,6 +347,16 @@ A test asks for a poster for every goal, so the six goal tiles of step 9.4 come 
   not uploaded.
 - 7.6 The release notes and this plan say "not tried on a real machine" until somebody has rowed with it.
 
+Built on 2027-01-01 with the standard message only (`docs/clean-room/rower-data.md`), and tried with the
+simulator: **not tried on a real machine.** A few choices made while building:
+
+- The split on screen is the speed the machine or the GPS measured. Only race estimates turn watts into speed.
+- A machine that also reports as a bike stays a bike, as before. The app sends a rower no command.
+- A row with GPS gets the kind "on the water", unless the file says something else.
+- Rowing workouts are in minutes; workouts in metres stay a swimming thing for now.
+- The goal tiles read "2,000 m row", "Head race" and "Row half marathon", so that no plan is mixed up with
+  the half marathon on foot.
+
 ### Phase 8: swimming at the pool
 
 Drawn in `19-at-the-pool.html`; `docs/prototypes/water/pool.js` shows the behavior.
@@ -443,8 +453,8 @@ measure with nothing else running, and never raise the limit to get a pass.
 - The `CONTEXT.md` files, `docs/DESIGN.md`, `docs/ubiquitous-language.md`, `docs/coach-explained.html`.
 - Full browser tests.
 
-Done for swimming. Still open, and only to be done outside the code: real watch files, whether the bulk
-download keeps the lengths of a pool swim, a phone that locks at the pool, the Android app, new pictures for
+Done for both sports. Still open, and only to be done outside the code: real watch files, whether the bulk
+download keeps the lengths of a pool swim, a phone that locks at the pool, a real rowing machine, the Android app, new pictures for
 the welcome page and the store, and a week of real use by the owner. Then this plan goes to the archive.
 
 ## Checks in every phase
@@ -472,8 +482,8 @@ the welcome page and the store, and a week of real use by the owner. Then this p
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
 | Swim load        | [TrainingPeaks, swimming TSS](https://www.trainingpeaks.com/learn/articles/calculating-swimming-tss-score/)        | Read by a helper agent, partly in summary; formula quoted |
 | CSS              | [Wakayoshi, 1992](https://www.jstage.jst.go.jp/article/ahs1983/11/3/11_3_301/_article), 8 swimmers                 | Search result only                                        |
-| Watts and split  | [Concept2 calculator](https://www.concept2.com/node/104)                                                           | Search result only                                        |
-| Rowing intensity | [Treff et al., 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5539230)                                             | Search result only                                        |
+| Watts and split  | [Concept2 calculator](https://www.concept2.com/training/watts-calculator)                                          | Read by a helper agent: watts = 2.80 / pace³              |
+| Rowing intensity | [Treff et al., 2017](https://www.frontiersin.org/articles/10.3389/fphys.2017.00515/full)                           | Read by a helper agent, partly in summary                 |
 | Rowing zones     | [British Rowing matrix](https://plus.britishrowing.org/wp-content/uploads/2023/01/GBRowingTeam_TrainingMatrix.pdf) | Column meaning unclear: not usable yet                    |
 | Workout format   | [Structured Workout Format](https://structuredworkoutformat.pages.dev)                                             | Home page read by a helper agent, not the specification   |
 | PM5 Bluetooth    | [Concept2 release notes](https://www.concept2.com/support/monitors/pm5/firmware-timeline)                          | Not mentioned; page partly read in summary                |

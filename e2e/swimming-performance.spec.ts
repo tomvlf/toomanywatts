@@ -75,7 +75,7 @@ async function createAndMeasure(page: Page, goal: RegExp) {
 }
 
 for (const [name, goal] of GOALS)
-	test(`${name} swim road has no task over 50 ms at six times slowdown`, async ({
+	test(`${name}: the moving road has no task over 50 ms at six times slowdown`, async ({
 		page
 	}, testInfo) => {
 		test.setTimeout(120_000);

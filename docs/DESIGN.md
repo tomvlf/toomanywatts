@@ -582,7 +582,8 @@ this document disagree, this section wins, for this page only.
 
 **Layout.** The page answers one question: what can the athlete's body do today, and nothing about
 the past. The picture fills the art: a figure on the scales, dressed for the sport (a helmet and
-kit for a ride, hair and shoes for a run, a cap and goggles for a swim), with the day's form in words at the top left ("Today",
+kit for a ride, hair and shoes for a run, a cap and goggles for a swim, a rowing suit and an oar for a
+row), with the day's form in words at the top left ("Today",
 the status word and its line). The sport switch and the figure switch (woman or man, kept on the
 device) stand in the picture's top right. Three labels on the figure are the buttons: threshold
 heart rate with the measured resting and highest heart rate under it, FTP or threshold pace (with
@@ -591,7 +592,8 @@ a suggestion shows as a mark on the label, and tapping the mark saves it in one 
 sheet's Use and Save would. Below the picture on a phone and beside it on a wide screen,
 one zones table shows seven rows with watts or the sport's pace unit (min/km, or min/100 m for
 swimming) and heart rate together, and "Not medical advice" under it. Swimming has no authored pace
-zone table, so those cells stay `--` rather than borrowing the running zones.
+zone table, so those cells stay `--` rather than borrowing the running zones. The same goes for rowing:
+no usable source for its zones was found, so both columns show `--`.
 
 **What differs from the rules above**
 
@@ -660,9 +662,9 @@ place for that day. It records nothing. The menu is hidden, the screen stays on 
 sun, and "Type it in" opens the same sheet as the activities page, with the distance already in it.
 
 **A sport shows once it is yours.** Coach offers every sport to everybody. Athlete, Time machine,
-Library, Activities, the editor and the calendar show a sport that the phone cannot record only when
-there is an activity, a threshold or a plan in it (`offeredSports`, `shownSports`). Train offers only what
-can be recorded.
+Library, Activities, the editor and the calendar show swimming and rowing (`onceUsed` in `sports.ts`)
+only when there is an activity, a threshold or a plan in them (`offeredSports`, `shownSports`). Train
+offers only what can be recorded: never a swim, and a row once somebody rows.
 
 ## Blocks and rail: the activities page
 
@@ -780,6 +782,11 @@ ring in the middle, the title and its line, the large figure, the figures row (c
 go, gear or speed), the step buttons beside Pause and the slider. Pause opens the panel over the
 lower half with Resume, Finish and a two-tap Discard; Finish opens the finish screen with the
 ridden record, Save ride and Discard. Saving opens the activity page.
+
+**Rowing on the record.** The large number is watts. Beside it stand the split (`/500 m`, from the speed the
+machine or the GPS measured, never worked out from watts), the strokes per minute and the heart rate; a
+workout adds the time to go, and four figures stand in two rows of two. The app never sets a rowing
+machine: there is no ERG note, switch or resistance slider, only the intensity of the workout.
 
 **What differs from the rules above**
 

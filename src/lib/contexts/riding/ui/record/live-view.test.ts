@@ -419,6 +419,13 @@ describe('workoutView', () => {
 		]);
 	});
 
+	it('offers a rower the intensity, and never a resistance the app cannot set', () => {
+		expect(workoutView(state({ rowing: true })).slider).toMatchObject({ action: 'intensity' });
+		const noWatts = view({ erg: false });
+		expect(workoutView(state({ rowing: true, view: noWatts })).slider).toBeNull();
+		expect(workoutView(state({ view: noWatts })).slider).toMatchObject({ action: 'resistance' });
+	});
+
 	it('once the workout is over: ride time large, Finish, no step buttons or slider', () => {
 		const v = workoutView(state({ view: view({ done: true }), seconds: 3600 }));
 		expect(v.label).toEqual({ value: '249', sub: 'watts', ring: false });

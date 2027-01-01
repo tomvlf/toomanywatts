@@ -132,6 +132,30 @@ for (const [name, width, height] of [
 		expect(errors).toEqual([]);
 	});
 
+test('rows a workout with four figures on screen and no resistance to set', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedRower(page);
+	await page.goto('/workout/library%3Arow-threshold-2x15min');
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await useSimulator(page);
+	await page.getByRole('button', { name: /^Start Threshold/ }).click();
+	const live = page.getByRole('region', { name: 'Live ride' });
+	await expect(live).toContainText(/\/500\s?m\s*2:\d\d/);
+	// The watts of the step come from the rowing FTP of 215 W.
+	await expect(live).toContainText(/of \d+ W/);
+	// The app never sets a rowing machine: only the intensity of the workout can change.
+	await expect(live.getByRole('slider', { name: 'Intensity' })).toBeVisible();
+	await page.keyboard.press('e');
+	await expect(live).not.toContainText('ERG');
+	const figures = live.locator('dl > div');
+	await expect(figures).toHaveCount(4);
+	for (const figure of await figures.all()) {
+		const box = (await figure.boundingBox())!;
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(390);
+	}
+});
+
 test('imports a row from a file as a row on the water, with its split', async ({ page }) => {
 	// Forty points, ten seconds and about 35 metres apart: 3.5 m/s, or 2:23 per 500 m.
 	const points = Array.from({ length: 40 }, (_, i) => {

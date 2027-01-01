@@ -392,16 +392,33 @@ export function workoutView(s: WorkoutState): LiveView {
 			{ action: 'extend', label: m.plus_one_min, name: m.one_minute_more, keys: '+' }
 		],
 		large: { action: 'pause', label: m.pause, name: m.pause, keys: 'Space' },
-		slider: view.erg
-			? { action: 'intensity', label: m.intensity, min: 75, max: 125, step: 1, value: view.bias }
-			: {
-					action: 'resistance',
-					label: m.resistance,
-					min: 0,
-					max: 100,
-					step: 5,
-					value: s.resistance
-				}
+		slider: workoutSlider(s)
+	};
+}
+
+/**
+ * The slider of a workout: its intensity while the watts are known, else the resistance the rider
+ * sets. A rowing machine takes no resistance from the app, so without watts it has no slider.
+ */
+function workoutSlider({ view, rowing, resistance }: WorkoutState): Slider | null {
+	const m = messages();
+	if (view.erg)
+		return {
+			action: 'intensity',
+			label: m.intensity,
+			min: 75,
+			max: 125,
+			step: 1,
+			value: view.bias
+		};
+	if (rowing) return null;
+	return {
+		action: 'resistance',
+		label: m.resistance,
+		min: 0,
+		max: 100,
+		step: 5,
+		value: resistance
 	};
 }
 
