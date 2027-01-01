@@ -140,3 +140,28 @@ it('deletes owned activity data atomically and keeps a track shared by another a
 	});
 	expect(await recordings.delete('missing')).toEqual(ok(false));
 });
+
+it('remembers what was deleted, but not a copy, a simulated ride or one without a start', async () => {
+	const at = 1_700_000_000_500;
+	const samples = [{ at, power: 1, speedMps: null, grade: null, hr: null, cadence: null }];
+	await withTrainingDB(async (db) => {
+		for (const row of [
+			{ id: 'one', recordedAt: at },
+			{ id: 'copy', recordedAt: at + 900 },
+			{ id: 'simulated', recordedAt: at + 1e6, simulated: true },
+			{ id: 'undated' },
+			{ id: 'by-samples', sport: 'run' }
+		])
+			await db.put('analysis.recordings', { sport: 'ride', ...row });
+		await db.put('analysis.samples', { id: 'by-samples', samples });
+	});
+	const deleted = () => withTrainingDB((db) => db.getAll('analysis.deleted'));
+	const recordings = recordingRepository();
+	for (const id of ['simulated', 'undated', 'copy']) await recordings.delete(id);
+	expect(await deleted()).toEqual([]);
+	for (const id of ['one', 'by-samples']) await recordings.delete(id);
+	expect(await deleted()).toEqual([
+		{ id: '1700000000:ride', startedAt: at, sport: 'ride' },
+		{ id: '1700000000:run', startedAt: at, sport: 'run' }
+	]);
+});

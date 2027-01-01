@@ -10,7 +10,9 @@ Authorization header, with cookies omitted. Erase clears it; Disconnect removes 
 imported history, and for OAuth also revokes the token server-side best effort.
 
 ExternalId: `toomanywatts:<local activity id>`. Uploads carry it, so a repeat upload updates the
-remote activity instead of duplicating it, and an import skips activities that started here.
+remote activity instead of duplicating it, and an import skips an activity
+that started here only while it is still stored here or was deleted here: after a restore or on a
+second device, the athlete's own rides come back from Intervals.icu too.
 
 Saving a key is the athlete's consent to sync with Intervals.icu both ways in the background
 (owner decision 2026-12-19; the Connect form says so before the key is saved). Besides the
@@ -89,7 +91,11 @@ skipped with a reason. ImportState (`athleteId`, `from`, `next`, `seen` IDs, plu
 marking a catch-up that has not reached today — absent counts as catching up, false as finished)
 is saved after every
 activity in localStorage, so a stop, ride, closed tab or failure resumes without refetching; a
-finished import rechecks the last 7 days next time. The first failed request stops the run, unless
+finished import starts 7 days before its last day next time. The notes only say what was looked at:
+`LocalActivities` (ACL over Persistence and Outdoor) says what is stored or was deleted here, and an
+activity with the same start second and sport (`activityIdentity`, ±1 s) is not downloaded again. A
+state written under older `IMPORT_RULES` lists the whole history once more. A restore or erase
+forgets the progress (`ForgetImports`). The first failed request stops this import, unless
 a transient network failure is still inside the gateway's retry backoff (D8). The Settings panel
 follows the saved range and the sync status live (5 s polling), marks a finished import up to date
 and explains that the import runs while the app is open (en/fr/nl words). The import also shows as
@@ -168,18 +174,27 @@ kept, and the newest, each on its own day, in one batch through Analysis's Recor
 a weight keeps it, and no activity is analyzed again. Nothing is saved before every year is in. It
 runs only within SyncIntervals; ImportThresholds keeps the current weight up to date.
 
+One import at a time over all tabs: the shared-kernel `ImportLock` (a Web Lock). Background sync only
+tries (`attempt`) and leaves its turn when it is taken. What the athlete starts by hand (file import,
+history import, restore) asks a running background import to stop and waits (`takeOver`); a restore
+is refused when it does not stop in time. Take the import lock before the storage lock, never after.
+
 SyncIntervals (background, with a saved key): runs when the app is idle after start, when the
 device is back online, every 15 minutes while open (a run is due once an hour, 5 minutes after a
 failure) and right after connecting. The shell starts these triggers on every page at app start,
 and the idle-after-start and back-online triggers sync at once while the saved import is still
 catching up (owner decision D8), so an import interrupted by a closed tab resumes by itself on the
-next open; catch-up requests are budget-exempt (D7), so those extra runs spend no budget. It skips during a ride, a local import or offline. In order:
+next open; catch-up requests are budget-exempt (D7), so those extra runs spend no budget. It skips during a ride, offline, or while any tab
+holds the import lock. In order:
 ImportHistory from the saved import's first day (the last 7 days if none), SyncPlanToIntervals
 (pushes the coach's plan, see above), RefreshPlannedWorkouts,
 ImportThresholds, ImportWellness, ImportPastWeights, then UploadActivity for every activity recorded here (it has a Riding session;
 imports have none) since the key was saved that the UploadLedger lacks for this athlete. A ride
-that starts ends the run before its next request. The first failure ends the run and is kept in
-SyncStatus (localStorage `tmw.intervals.sync`) for Settings; a refused key stops syncing until
+that starts ends the run before its next request; the gateway itself also refuses every request
+during a ride. A failing step does not stop the steps after it, except a failure that holds for
+every request (offline, unreachable, timed out, rate limit, refused key, ride). The first failure is kept in
+SyncStatus (localStorage `tmw.intervals.sync`) for Settings, and a run with a failure does not count
+as the last good sync; a refused key stops syncing until
 the athlete connects again.
 
 - Events: IntervalsConnected IntervalsDisconnected IntervalsActivityUploaded
@@ -188,8 +203,9 @@ the athlete connects again.
 - Use cases (including planned): ConnectIntervals DisconnectIntervals BeginOAuthConnect
   CompleteOAuthConnect UploadActivity ImportHistory RefreshPlannedWorkouts ImportThresholds
   ImportWellness ImportPastWeights SyncIntervals SyncPlanToIntervals ImportPlanFromIntervals
+  ForgetImports
 - Ports: IntervalsGateway ConnectionStore UploadLedger UploadSourceReader FitEncoder MorningReadings
-  ImportStateStore ActivityImporter PlannedStore RideThresholds RideInProgress Clock
+  ImportStateStore LocalActivities ActivityImporter PlannedStore RideThresholds RideInProgress Clock
   SyncStatusStore SyncBudgetStore UploadCandidates PastWeights WeightImportStore PlanSource
   WorkoutExportSource PlanImporter PlanSyncStore OAuthConfigSource OAuthExchange OAuthPkce
   PendingOAuthStore

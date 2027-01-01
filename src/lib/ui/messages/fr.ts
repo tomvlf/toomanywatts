@@ -58,6 +58,7 @@ export const fr: Messages = {
 	analysis_failed: (n) => p(n, { one: '1 échouée', other: `${n} échouées` }),
 	analysis_done: 'Terminé',
 	snapshots_none: 'Aucune',
+	doubles_none: 'Aucune',
 	app_update_ready: 'Mise à jour prête',
 	app_not_offline: 'Pas encore hors ligne',
 	permissions_asks_first: 'Demande d’abord',

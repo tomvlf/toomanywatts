@@ -42,6 +42,8 @@ async function whileOpen<T>(
  * the existing ones. The local schema log is outside the transaction in both cases.
  * What was made from the replaced data goes with it: a missing heatmap or digest is rebuilt
  * in the background, also when the app is closed right after the restore.
+ * Which activities the athlete deleted is the one thing that is added up: a deletion made after
+ * the backup still holds, or the next sync would bring the activity back.
  */
 export async function replaceTrainingData(
 	db: IDBPDatabase<Schema>,
@@ -62,6 +64,8 @@ export async function replaceTrainingData(
 						.map(({ id }) => id)
 				: []
 		);
+		const deletions = tx.objectStore('analysis.deleted');
+		const deletedHere = await deletions.getAll();
 		// Restore replaces rather than merges, so an absent collection also clears old rows.
 		await Promise.all([...aggregateStores, ...derived].map((name) => tx.objectStore(name).clear()));
 		if (withHistory) {
@@ -90,6 +94,8 @@ export async function replaceTrainingData(
 				return written;
 			})
 		);
+		// After the check above, which compares with the file alone.
+		await Promise.all(deletedHere.map((row) => deletions.put(row)));
 		const imported = withHistory ? (await snapshots.count()) - 1 : 0;
 		if (imported !== keep.size) throw new Error('Wrong recovery snapshot count.');
 

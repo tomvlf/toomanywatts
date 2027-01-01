@@ -462,6 +462,7 @@ export const nl: Messages = {
 	how_calculated: 'Hoe dit wordt berekend',
 	deleting: 'Verwijderen…',
 	keep_activity: 'Activiteit behouden',
+	no_doubles: 'Geen activiteit staat er dubbel in.',
 	planned_colon: (title) => `Gepland: ${title}`,
 	simulated_suffix: ' (gesimuleerd)',
 	indoor_on: (name) => `indoor op ${name}`,

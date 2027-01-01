@@ -26,6 +26,7 @@ import type {
 import type {
 	AthleteNamedClimb,
 	ClimbWish,
+	DeletedActivity,
 	StoredClimb,
 	StoredNamedClimbAttempt
 } from '../../analysis/domain/ports';
@@ -118,6 +119,8 @@ export interface Schema extends DBSchema {
 	'analysis.athleteClimbs': Row<AthleteNamedClimb>;
 	/** Climbs on the athlete's list, by catalog climb ID. */
 	'analysis.wishes': Row<ClimbWish>;
+	/** The activities the athlete deleted. */
+	'analysis.deleted': Row<DeletedActivity>;
 	/** The threshold power, pace and heart rate over time. */
 	'analysis.thresholds': RepositoryRow<ThresholdHistoryRepository>;
 	/** What still has to be analysed. */

@@ -62,6 +62,11 @@ export const analysisValue = row(({ pending, failed }: AnalysisStatus) => {
 	return pending ? m.analysis_left(pending) : failed.length ? m.analysis_failed(failed.length) : m.analysis_done;
 });
 
+/** How many activities are here more than once. */
+export const doublesValue = row((groups: readonly unknown[]) =>
+	groups.length ? String(groups.length) : messages().doubles_none
+);
+
 /** How many recovery copies there are. */
 export const snapshotsValue = row((list: readonly SnapshotInfo[]) =>
 	list.length ? String(list.length) : messages().snapshots_none

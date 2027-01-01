@@ -496,6 +496,7 @@ export const en = {
 	how_calculated: 'How this is calculated',
 	deleting: 'Deleting…',
 	keep_activity: 'Keep activity',
+	no_doubles: 'No activity is here twice.',
 	planned_colon: (title: string) => `Planned: ${title}`,
 	simulated_suffix: ' (simulated)',
 	indoor_on: (name: string) => `indoor on ${name}`,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { EventBus } from '$lib/shared-kernel/events';
+import { memoryImportLock } from '$lib/shared-kernel/import-lock';
 import { err, fixedClock, ok } from '$lib/shared-kernel/types';
 import {
 	memoryConnectionStore,
@@ -9,7 +10,7 @@ import {
 	memoryUploadCandidates,
 	memoryUploadLedger
 } from '../../domain/ports';
-import { KEY_REFUSED, nextLocalDayStart } from '../../domain/sync';
+import { KEY_REFUSED, nextLocalDayStart, OFFLINE, RIDE_RUNNING } from '../../domain/sync';
 import { SYNC_BUDGET_EXHAUSTED } from '../../domain/sync-budget';
 import type { StoredConnection } from '../../domain/model';
 import { SyncIntervals } from './SyncIntervals';
@@ -47,10 +48,13 @@ function setup(over: { riding?: () => boolean; connected?: boolean } = {}) {
 		syncPlan: vi.fn(async () => ok({ pushed: 2, deleted: 1, skipped: [] })),
 		refreshPlanned: vi.fn(async () => ok({ workouts: [1, 2, 3] })),
 		importThresholds: vi.fn(async () => ok({})),
+		more: [],
 		upload: vi.fn(async () => ok({}))
 	};
+	const lock = memoryImportLock();
 	const sync = SyncIntervals(
 		{
+			lock,
 			store,
 			state: memoryImportState(),
 			status,
@@ -66,7 +70,7 @@ function setup(over: { riding?: () => boolean; connected?: boolean } = {}) {
 		},
 		ops
 	);
-	return { sync, ops, status, synced };
+	return { sync, ops, status, synced, lock };
 }
 
 it('imports the last week, pushes the plan, refreshes, then uploads only new activities recorded since connecting', async () => {
@@ -74,7 +78,10 @@ it('imports the last week, pushes the plan, refreshes, then uploads only new act
 	expect(await sync()).toEqual(
 		ok({ imported: 2, uploaded: 1, plannedWorkouts: 3, planPushed: 2, planDeleted: 1 })
 	);
-	expect(ops.importHistory).toHaveBeenCalledWith({ from: '2026-12-13' });
+	expect(ops.importHistory).toHaveBeenCalledWith({
+		from: '2026-12-13',
+		signal: expect.any(AbortSignal)
+	});
 	expect(ops.syncPlan).toHaveBeenCalled();
 	expect(ops.refreshPlanned).toHaveBeenCalled();
 	expect(ops.importThresholds).toHaveBeenCalled();
@@ -103,6 +110,20 @@ it('imports the last week, pushes the plan, refreshes, then uploads only new act
 	expect(ops.importHistory).toHaveBeenCalledTimes(2);
 });
 
+it('says how many activities could not be imported, and still counts as a good sync', async () => {
+	for (const [failed, words] of [
+		[1, '1 activity'],
+		[2, '2 activities']
+	] as const) {
+		const { sync, ops, status } = setup();
+		ops.importHistory.mockResolvedValueOnce(ok({ ...finished, failed }));
+		expect(await sync()).toMatchObject(ok({ uploaded: 1 }));
+		expect(status.read()).toMatchObject(
+			ok({ lastOkAt: now, lastError: `Could not import ${words} from Intervals.icu.` })
+		);
+	}
+});
+
 it('sends nothing without a key or during a ride', async () => {
 	for (const over of [{ connected: false }, { riding: () => true }]) {
 		const { sync, ops } = setup(over);
@@ -113,10 +134,10 @@ it('sends nothing without a key or during a ride', async () => {
 
 it('keeps the first failure, and a refused key stops syncing until reconnecting', async () => {
 	const { sync, ops, status } = setup();
-	ops.refreshPlanned.mockResolvedValueOnce(err('Offline') as never);
-	expect(await sync()).toEqual(err('Offline'));
+	ops.refreshPlanned.mockResolvedValueOnce(err(OFFLINE) as never);
+	expect(await sync()).toEqual(err(OFFLINE));
 	expect(ops.upload).not.toHaveBeenCalled();
-	expect(status.read()).toMatchObject(ok({ lastError: 'Offline', refused: false, lastOkAt: null }));
+	expect(status.read()).toMatchObject(ok({ lastError: OFFLINE, refused: false, lastOkAt: null }));
 
 	ops.importHistory.mockResolvedValueOnce(
 		ok({ ...finished, complete: false, stopped: { why: 'failure', message: KEY_REFUSED } }) as never
@@ -127,13 +148,56 @@ it('keeps the first failure, and a refused key stops syncing until reconnecting'
 	expect(ops.importHistory).toHaveBeenCalledTimes(2);
 });
 
-it('stops when the plan push fails, before the refresh', async () => {
+it('goes on after a step that fails alone, and reports the first problem at the end', async () => {
+	const { sync, ops, status, synced } = setup();
+	const refused = 'Intervals.icu answered with an error (HTTP 422).';
+	ops.syncPlan.mockResolvedValueOnce(err(refused) as never);
+	ops.refreshPlanned.mockResolvedValueOnce(err('Unreadable') as never);
+	expect(await sync()).toEqual(err(refused));
+	expect(ops.importThresholds).toHaveBeenCalled();
+	expect(ops.upload.mock.calls).toEqual([['new']]);
+	expect(synced).toHaveBeenCalledWith({
+		imported: 2,
+		uploaded: 1,
+		plannedWorkouts: 0,
+		planPushed: 0,
+		planDeleted: 0
+	});
+	// Not finished well, so the next background run tries again soon.
+	expect(status.read()).toMatchObject(ok({ lastError: refused, lastOkAt: null }));
+});
+
+it('still uploads when the history import fails on something of its own', async () => {
+	const { sync, ops } = setup();
+	ops.importHistory.mockResolvedValueOnce(err('Cannot read the activities') as never);
+	expect(await sync()).toEqual(err('Cannot read the activities'));
+	expect(ops.upload).toHaveBeenCalledWith('new');
+});
+
+it('ends quietly when a request is refused because a ride runs', async () => {
 	const { sync, ops, status } = setup();
-	ops.syncPlan.mockResolvedValueOnce(err('Calendar refused') as never);
-	expect(await sync()).toEqual(err('Calendar refused'));
-	expect(ops.refreshPlanned).not.toHaveBeenCalled();
+	ops.importThresholds.mockResolvedValueOnce(err(RIDE_RUNNING) as never);
+	expect(await sync()).toEqual(ok(null));
 	expect(ops.upload).not.toHaveBeenCalled();
-	expect(status.read()).toMatchObject(ok({ lastError: 'Calendar refused', lastOkAt: null }));
+	expect(status.read()).toMatchObject(ok({ lastError: null }));
+});
+
+it('skips its turn while another import is busy, and makes room when asked', async () => {
+	const { sync, ops, lock } = setup();
+	let done = () => {};
+	const other = lock.attempt(() => new Promise<void>((resolve) => (done = resolve)));
+	expect(await sync({ force: true })).toEqual(ok(null));
+	expect(ops.importHistory).not.toHaveBeenCalled();
+	done();
+	await other;
+	ops.importHistory.mockImplementationOnce((async (input: { signal: AbortSignal }) => {
+		await new Promise((resolve) => input.signal.addEventListener('abort', resolve));
+		return ok({ ...finished, stopped: { why: 'stop', message: '' } });
+	}) as never);
+	const running = sync();
+	expect(await lock.takeOver(async () => 'by hand')).toBe('by hand');
+	expect(await running).toEqual(ok(null));
+	expect(ops.syncPlan).not.toHaveBeenCalled();
 });
 
 it('stops before the next request when a ride starts, and runs one sync at a time', async () => {
@@ -156,6 +220,7 @@ it('runs extra steps after thresholds, and reports a step that throws', async ()
 	const failing = vi.fn(async () => err('Wellness unavailable'));
 	const sync = SyncIntervals(
 		{
+			lock: memoryImportLock(),
 			store: memoryConnectionStore(connection),
 			state: memoryImportState(),
 			status: memorySyncStatus(),
@@ -186,9 +251,9 @@ it('passes over one activity that cannot be uploaded and says so', async () => {
 
 it('stops uploading when Intervals.icu itself fails', async () => {
 	const { sync, ops, status } = setup();
-	ops.upload.mockResolvedValueOnce(err('Offline') as never);
-	expect(await sync()).toEqual(err('Offline'));
-	expect(status.read()).toMatchObject(ok({ lastOkAt: null, lastError: 'Offline' }));
+	ops.upload.mockResolvedValueOnce(err(OFFLINE) as never);
+	expect(await sync()).toEqual(err(OFFLINE));
+	expect(status.read()).toMatchObject(ok({ lastOkAt: null, lastError: OFFLINE }));
 });
 
 it('defers until next local midnight when the OAuth budget is exhausted', async () => {

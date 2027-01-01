@@ -3,7 +3,14 @@
  * @file The only place in the app that talks to the website of Intervals.icu.
  */
 
-import { KEY_REFUSED } from '../../domain/sync';
+import {
+	KEY_REFUSED,
+	OFFLINE,
+	rateLimited as tooManyRequests,
+	RIDE_RUNNING,
+	TIMED_OUT,
+	UNREACHABLE
+} from '../../domain/sync';
 import {
 	applyServerRemaining,
 	budgetAllows,
@@ -15,7 +22,12 @@ import {
 import { localDay, type BulkFitFile } from '../../domain/history';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { INTERVALS_API, type StoredConnection, type StoredCredential } from '../../domain/model';
-import type { IntervalsGateway, ItemResult, SyncBudgetStore } from '../../domain/ports';
+import type {
+	IntervalsGateway,
+	ItemResult,
+	RideInProgress,
+	SyncBudgetStore
+} from '../../domain/ports';
 import {
 	parseActivities,
 	parseAthlete,
@@ -76,6 +88,8 @@ export type HttpDeps = Readonly<{
 	unzip?: FitUnzip;
 	/** The OAuth daily budget; present only when the gateway enforces it. */
 	budget?: SyncBudgetContext;
+	/** Tells whether a ride is going on; no request is sent then. */
+	riding?: RideInProgress;
 }>;
 
 /** Where the OAuth daily request budget lives and how to read the current moment. */
@@ -108,9 +122,7 @@ export function failure(response: Pick<Response, 'status' | 'headers'>): string 
 	if (response.status === 401 || response.status === 403) return KEY_REFUSED;
 	if (response.status === 429) {
 		const wait = Number(response.headers.get('Retry-After'));
-		return Number.isFinite(wait) && wait > 0
-			? `Intervals.icu asks to wait ${Math.ceil(wait)} s before the next request.`
-			: 'Intervals.icu is limiting requests. Try again in a few minutes.';
+		return tooManyRequests(Number.isFinite(wait) && wait > 0 ? Math.ceil(wait) : null);
 	}
 	if (response.status === 404) return 'Intervals.icu does not know this athlete or activity.';
 	return `Intervals.icu answered with an error (HTTP ${response.status}).`;
@@ -159,9 +171,11 @@ export async function request(
 	let attempt = 0;
 	let rateLimited = 0;
 	for (;;) {
+		// Here and nowhere else, so no caller can forget it: also a retry after a wait looks again.
+		if (deps.riding?.()) return err(RIDE_RUNNING);
 		if (!deps.online()) {
 			const wait = RETRY_WAITS_MS[attempt];
-			if (wait === undefined) return err('Intervals.icu is unavailable offline.');
+			if (wait === undefined) return err(OFFLINE);
 			attempt++;
 			await deps.sleep(wait);
 			continue;
@@ -191,11 +205,9 @@ export async function request(
 			});
 		} catch (cause) {
 			// A timeout already waited a full minute; it is not retried (owner decision D8).
-			if (cause instanceof DOMException && cause.name === 'TimeoutError')
-				return err('Intervals.icu did not answer in time. Try again later.');
+			if (cause instanceof DOMException && cause.name === 'TimeoutError') return err(TIMED_OUT);
 			const wait = RETRY_WAITS_MS[attempt];
-			if (wait === undefined)
-				return err('Cannot reach Intervals.icu. Check the connection and try again.');
+			if (wait === undefined) return err(UNREACHABLE);
 			attempt++;
 			await deps.sleep(wait);
 			continue;
@@ -234,13 +246,14 @@ export async function json(response: Response): Promise<Result<unknown>> {
 
 /**
  * The Intervals.icu HTTP gateway. Every request goes to `https://intervals.icu` with the
- * athlete key, and none is made while offline.
+ * athlete key, and none is made while offline or during a ride.
  */
 export function intervalsGateway(
 	deps: HttpDeps = browser,
-	budget?: SyncBudgetContext
+	budget?: SyncBudgetContext,
+	riding?: RideInProgress
 ): IntervalsGateway {
-	const http: HttpDeps = budget ? { ...deps, budget } : deps;
+	const http: HttpDeps = { ...deps, ...(budget && { budget }), ...(riding && { riding }) };
 	/** Unpacks bulk archives off the main thread; tests replace it with a fake. */
 	const unzip: FitUnzip = http.unzip ?? workerFitUnzip();
 	/** True when this connection's initial history import may surpass the daily budget (D7). */

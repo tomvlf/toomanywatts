@@ -210,6 +210,7 @@ export const nl: Messages = {
 	settings_storage: 'Opslag',
 	settings_analysis: 'Analyse',
 	settings_snapshots: 'Momentopnames',
+	settings_doubles: 'Dubbele activiteiten',
 	settings_bike_weight: 'Fietsgewicht',
 	settings_bike: 'Fiets',
 	cant_read: 'Niet te lezen',

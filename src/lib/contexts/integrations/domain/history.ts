@@ -6,6 +6,7 @@
 import { addDaysToCalendarDay as addDays } from '$lib/shared-kernel/calendar-core';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
+import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activity-identity';
 import { localActivityId } from './model';
 
 export { addDays };
@@ -132,12 +133,66 @@ export type ImportDecision =
 	/** Import it, or leave it out with the reason. */
 	Readonly<{ kind: 'download' }> | Readonly<{ kind: 'skip'; reason: string }>;
 
+/** The local sport an Intervals.icu activity type becomes; undefined when it is not imported. */
+export const remoteSport = (type: string | null): SportId | undefined =>
+	type ? SPORTS[type] : undefined;
+
+/** One activity stored on this device, as far as an import needs to recognize it. */
+export type LocalActivity = Readonly<{
+	/** Its unique name here, which an upload carries along. */
+	id: string;
+	/** When it began, in Unix milliseconds; null when unknown. */
+	startedAt: number | null;
+	/** Its sport. */
+	sport: SportId;
+	/** Whether it has a title; an import still completes one without. */
+	named: boolean;
+}>;
+
+/** What is on this device already, ready to look up. */
+export type Stored = Readonly<{
+	/** The unique names. */
+	ids: ReadonlySet<string>;
+	/** The starts with their sport, of the activities that need nothing more. */
+	starts: ReadonlySet<string>;
+}>;
+/** Prepares the activities on this device for looking up. */
+export const storedActivities = (rows: readonly LocalActivity[]): Stored => ({
+	ids: new Set(rows.map((row) => row.id)),
+	starts: new Set(
+		rows.flatMap((row) =>
+			row.named && row.startedAt !== null ? [activityIdentity(row.startedAt, row.sport)] : []
+		)
+	)
+});
+
 /**
- * Whether to download one listed activity. Activities that started in this app are already
- * here; Strava-sourced ones carry no data through Intervals.icu; manual entries have no file.
+ * Whether a listed activity is stored here already, by its start and sport, so its file need not
+ * be fetched. The listed start is local time without a zone: after travel it can miss, and then
+ * the file itself settles it.
  */
-export function decide(activity: RemoteActivity): ImportDecision {
-	if (localActivityId(activity.externalId))
+export function isStoredHere(activity: RemoteActivity, stored: Stored): boolean {
+	const sport = remoteSport(activity.type);
+	const startedAt = new Date(activity.startLocal).getTime();
+	if (!sport || !Number.isFinite(startedAt)) return false;
+	return activityIdentities(startedAt, sport).some((identity) => stored.starts.has(identity));
+}
+
+/**
+ * The name under which a handled activity is remembered. Activities from this app have their own
+ * form: older versions remembered those as handled without ever importing them.
+ */
+export const handledAs = (activity: RemoteActivity): string =>
+	localActivityId(activity.externalId) ? `own:${activity.id}` : activity.id;
+
+/**
+ * Whether to download one listed activity. One that this app sent is skipped only when it is on
+ * this device: it may come from another phone. Strava-sourced ones carry no data through
+ * Intervals.icu; manual entries have no file.
+ */
+export function decide(activity: RemoteActivity, stored: Stored): ImportDecision {
+	const own = localActivityId(activity.externalId);
+	if (own && stored.ids.has(own))
 		return { kind: 'skip', reason: 'Recorded in this app and uploaded from it.' };
 	if (activity.source === 'STRAVA')
 		return {
@@ -173,18 +228,41 @@ export type ImportState = Readonly<{
 	 * that reaches today writes false. Seeded true at an OAuth connect.
 	 */
 	initial?: boolean;
+	/** The version of the import rules that listed this history; see IMPORT_RULES. */
+	rules?: number;
 }>;
 
 /**
- * Where a new run starts. A fresh or earlier start date begins there; an unfinished import
- * resumes at its next day; a finished one looks back a week for activities that synced late.
+ * Raise this when a change in the rules makes earlier imports incomplete: the whole history is
+ * then listed once more, and only what is missing is fetched. Version 2 (2027-01-01) brings in
+ * rides of the last day of each run and rides recorded with this app on another device.
  */
-export function resumeFrom(state: ImportState | null, from: Day, today: Day): Day {
-	if (!state || from < state.from) return from;
-	if (state.next <= today) return state.next;
-	const recheck = addDays(today, -(RECHECK_DAYS - 1));
-	return recheck > state.from ? recheck : state.from;
+export const IMPORT_RULES = 2;
+
+/**
+ * Where a new run starts, and the day its progress stands at meanwhile. A fresh or earlier start
+ * date, or a history listed under older rules, begins at the start; an unfinished import resumes
+ * at its next day. A finished one starts a week before the last day it did, however long ago that
+ * was: that day was not over yet, and activities may have synced late. Its progress stays where
+ * it was, so runs that are cut short do not walk back a week each time.
+ */
+export function resumeFrom(
+	state: ImportState | null,
+	from: Day,
+	today: Day
+): Readonly<{ start: Day; next: Day }> {
+	if (!state || from < state.from) return { start: from, next: from };
+	if (state.rules !== IMPORT_RULES) return { start: state.from, next: state.from };
+	const tomorrow = addDays(today, 1);
+	if (state.initial !== false && state.next <= today)
+		return { start: state.next, next: state.next };
+	const next = state.next < tomorrow ? state.next : tomorrow;
+	const recheck = addDays(next, -RECHECK_DAYS);
+	return { start: recheck > state.from ? recheck : state.from, next };
 }
+
+/** Whether no later run lists this day again, unless the whole history is listed. */
+export const isSettled = (day: Day, today: Day): boolean => day <= addDays(today, -RECHECK_DAYS);
 
 /**
  * Whole calendar months from one day to a later one, never negative. A month counts once

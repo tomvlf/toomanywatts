@@ -146,6 +146,9 @@ export type OutdoorDeps = {
 /** One imported activity as stored: its Analysis recording and optional Outdoor track. */
 export type ImportedBundle = Readonly<{ recording: Recording; track?: Track }>;
 
+/** A start and sport, which together name one activity. */
+export type ActivityStart = Readonly<{ startedAt: number; sport: SportId }>;
+
 /**
  * Storage behind the import flow: Analysis recordings with their optional Outdoor track.
  * The (startedAt, sport) identity detects duplicates; a save commits every given record in
@@ -153,12 +156,16 @@ export type ImportedBundle = Readonly<{ recording: Recording; track?: Track }>;
  */
 export interface ImportedActivityStore {
 	/** Identity of every stored activity, for duplicate detection before any write. */
-	identities(): Promise<Result<readonly { startedAt: number; sport: SportId }[]>>;
+	identities(): Promise<Result<readonly ActivityStart[]>>;
+	/** Activities the athlete deleted, which a background import leaves alone. */
+	deleted(): Promise<Result<readonly ActivityStart[]>>;
 	/**
 	 * Insert a batch of imported recordings with their tracks in a single transaction:
-	 * all of them or, on any failure, none. One bundle is a batch of one.
+	 * all of them or, on any failure, none. One bundle is a batch of one. When activities were
+	 * stored since `identities()` by somebody else, it looks again and leaves out what is here by
+	 * now; the answer names those recordings. A stored activity no longer counts as deleted.
 	 */
-	saveAll(bundles: readonly ImportedBundle[]): Promise<Result<void>>;
+	saveAll(bundles: readonly ImportedBundle[]): Promise<Result<readonly ID[]>>;
 	/**
 	 * Give stored activities the title and kind an import found for the same (startedAt,
 	 * sport) identity, where they have none; stored values are kept. Resolves to how many
@@ -181,7 +188,9 @@ export type EarlierDetails = Readonly<{
 /** In-memory ImportedActivityStore for tests and offline flows; batches stay all-or-none. */
 export function memoryImportedActivityStore(
 	/** The activities that are already there. */
-	existing: readonly { startedAt: number; sport: SportId }[] = []
+	existing: readonly ActivityStart[] = [],
+	/** The activities the athlete deleted. */
+	gone: readonly ActivityStart[] = []
 ): ImportedActivityStore & {
 	/** Everything stored so far, for a test to check. */
 	readonly saved: readonly ImportedBundle[];
@@ -232,6 +241,7 @@ export function memoryImportedActivityStore(
 			);
 			return ok([...existing, ...stored]);
 		},
+		deleted: async () => ok(gone),
 		/** Stores a group of activities: all of them or none. */
 		async saveAll(bundles) {
 			const fresh = bundles.flatMap(({ recording, track }) =>
@@ -241,7 +251,7 @@ export function memoryImportedActivityStore(
 				return err('Importing activities failed. An ID is already stored.');
 			for (const id of fresh) ids.add(id);
 			saved.push(...bundles);
-			return ok(undefined);
+			return ok([]);
 		}
 	};
 }

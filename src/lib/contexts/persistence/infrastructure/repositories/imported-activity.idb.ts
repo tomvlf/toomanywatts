@@ -3,6 +3,7 @@
  * @file Stores imported activities and refuses those that are already here.
  */
 
+import { activityIdentities, activityIdentity } from '$lib/shared-kernel/activity-identity';
 import { ok } from '$lib/shared-kernel/types';
 import { sportId } from '$lib/shared-kernel/sports';
 import type { Recording } from '../../../analysis/application/dto';
@@ -28,6 +29,8 @@ function recordingStart(row: Recording): number | null {
 export function importedActivityStore(
 	encodeTrack: (track: Track) => TrackRow
 ): ImportedActivityStore {
+	/** How many activities there were when this store last looked; another count means new ones. */
+	let counted = -1;
 	return {
 		/** The start and sport of every stored activity, to spot duplicates. */
 		async identities() {
@@ -36,6 +39,7 @@ export function importedActivityStore(
 					// Recording rows are summaries; tracks are read through their identity index
 					// keys only, never their encoded points.
 					const recordings = await db.getAll('analysis.recordings');
+					counted = recordings.length;
 					const trackIdentities: { startedAt: number; sport: string }[] = [];
 					let cursor = await db
 						.transaction('outdoor.tracks')
@@ -69,6 +73,14 @@ export function importedActivityStore(
 				});
 			} catch (error) {
 				return storageError('Reading stored activities', error);
+			}
+		},
+		/** The activities the athlete deleted here. */
+		async deleted() {
+			try {
+				return ok(await withTrainingDB((db) => db.getAll('analysis.deleted')));
+			} catch (error) {
+				return storageError('Reading deleted activities', error);
 			}
 		},
 		/** Fills in details that were missing when an activity was imported earlier. */
@@ -111,12 +123,18 @@ export function importedActivityStore(
 		},
 		/** Stores a group of activities: all or none. */
 		async saveAll(bundles) {
-			if (!bundles.length) return ok(undefined);
+			if (!bundles.length) return ok([]);
 			try {
 				return await withStorageWrite(() =>
 					withTrainingDB(async (db) => {
 						const tx = db.transaction(
-							['analysis.recordings', 'analysis.samples', 'analysis.digests', 'outdoor.tracks'],
+							[
+								'analysis.recordings',
+								'analysis.samples',
+								'analysis.digests',
+								'analysis.deleted',
+								'outdoor.tracks'
+							],
 							'readwrite'
 						);
 						/**
@@ -125,21 +143,43 @@ export function importedActivityStore(
 						 * own short task instead of one long one for the batch.
 						 */
 						const write = async () => {
-							for (const { recording, track } of bundles) {
+							const recordings = tx.objectStore('analysis.recordings');
+							const deleted = tx.objectStore('analysis.deleted');
+							// Another tab or a saved ride came in between: look again, in this transaction.
+							const stored = new Set(
+								(await recordings.count()) === counted
+									? []
+									: (await recordings.getAll()).flatMap((row) => {
+											const at = recordingStart(row);
+											return at === null ? [] : [activityIdentity(at, row.sport ?? 'ride')];
+										})
+							);
+							/** The identities of one activity; none when its start is unknown. */
+							const identities = (row: Recording) => {
+								const at = recordingStart(row);
+								return at === null ? [] : activityIdentities(at, row.sport ?? 'ride');
+							};
+							const here = bundles.filter(({ recording }) =>
+								identities(recording).some((identity) => stored.has(identity))
+							);
+							const fresh = bundles.filter((bundle) => !here.includes(bundle));
+							for (const { recording, track } of fresh) {
 								// The summary row stays small; samples go to their own store.
 								const split = splitRecording(recording);
-								await tx.objectStore('analysis.recordings').add(split.recording);
+								await recordings.add(split.recording);
 								if (split.samples)
 									await tx
 										.objectStore('analysis.samples')
 										.add({ id: recording.id, samples: recording.samples ?? [] });
 								if (track) await tx.objectStore('outdoor.tracks').add(encodeTrack(track));
+								for (const identity of identities(recording)) await deleted.delete(identity);
 							}
 							await keepSummaries(
 								tx,
-								bundles.map(({ recording }) => recording)
+								fresh.map(({ recording }) => recording)
 							);
-							return ok(undefined);
+							const total = await recordings.count();
+							return { total, skipped: here.map(({ recording }) => recording.id) };
 						};
 						const [result] = await Promise.all([
 							write().catch((error: unknown) => {
@@ -148,7 +188,8 @@ export function importedActivityStore(
 							}),
 							tx.done
 						]);
-						return result;
+						counted = result.total;
+						return ok(result.skipped);
 					})
 				);
 			} catch (error) {

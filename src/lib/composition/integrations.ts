@@ -4,6 +4,10 @@
  */
 
 import type { IntegrationsApp } from '../contexts/integrations/module';
+import type { ImportSource, ImportSummary } from '../contexts/outdoor/application/dto';
+import type { Replacing } from '../contexts/persistence/domain/ports';
+import { IMPORT_BUSY } from '../shared-kernel/import-lock';
+import { err, type Result } from '../shared-kernel/types';
 import { initialImportMaySurpass } from '../contexts/integrations/domain/sync-budget';
 import {
 	bus,
@@ -11,6 +15,7 @@ import {
 	tracks,
 	backgroundFailure,
 	whenIdle,
+	importLock,
 	loadOnce,
 	rideInProgress
 } from './shared';
@@ -37,7 +42,8 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		import('../contexts/persistence/infrastructure/repositories/ride-session.idb'),
 		import('../contexts/integrations/infrastructure/gateways/oauth-route.http'),
 		import('../contexts/integrations/infrastructure/repositories/oauth-pending.local'),
-		import('../contexts/integrations/infrastructure/pkce')
+		import('../contexts/integrations/infrastructure/pkce'),
+		import('../contexts/integrations/infrastructure/acl/local-activities')
 	]).then(
 		([
 			mod,
@@ -57,21 +63,26 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 			rides,
 			oauthRoute,
 			pendingLocal,
-			pkce
+			pkce,
+			localActivities
 		]) => {
 			const encoder = fit.workerFitEncoder();
 			const oauth = oauthRoute.oauthRouteGateway();
 			return mod.integrations({
-				gateway: http.intervalsGateway(undefined, {
-					store: local.localSyncBudget(),
-					now: () => clock.now(),
-					// The initial full history import may surpass the daily budget (owner
-					// decision D7): exempt while the seeded catch-up has not reached today.
-					initialImport: (athleteId) => {
-						const read = local.localImportState().read();
-						return read.ok && initialImportMaySurpass(read.value, athleteId);
-					}
-				}),
+				gateway: http.intervalsGateway(
+					undefined,
+					{
+						store: local.localSyncBudget(),
+						now: () => clock.now(),
+						// The initial full history import may surpass the daily budget (owner
+						// decision D7): exempt while the seeded catch-up has not reached today.
+						initialImport: (athleteId) => {
+							const read = local.localImportState().read();
+							return read.ok && initialImportMaySurpass(read.value, athleteId);
+						}
+					},
+					rideInProgress
+				),
 				store: local.localConnectionStore(),
 				ledger: local.localUploadLedger(),
 				sources: source.uploadSourceReader({
@@ -97,8 +108,10 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				// import and then picks the new activities up once, as it does for a Strava archive.
 				importer: importer.outdoorActivityImporter(async () => {
 					await application();
-					return (await outdoor()).openImportSession();
+					return (await outdoor()).openImportSession({ leaveDeleted: true });
 				}),
+				local: localActivities.localActivities(training.recordingRepository()),
+				lock: importLock,
 				planned: local.localPlannedStore(),
 				// Through Analysis's own query and command, so its checks and events apply.
 				thresholds: thresholds.analysisRideThresholds({
@@ -133,17 +146,29 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 		}
 	)
 );
-/** True while a local import (a Strava archive or an Intervals.icu history run) stores files. */
-let importRunning = false;
-bus.on('ImportStarted', () => (importRunning = true));
-bus.on('ImportFinished', () => (importRunning = false));
+/**
+ * Make the link with Intervals.icu forget what was brought in, after a backup replaced all data.
+ * Loads only the small notes it clears.
+ */
+export async function forgetImports(): Promise<Result<void>> {
+	const [{ ForgetImports }, local] = await Promise.all([
+		import('../contexts/integrations/application/use-cases/ForgetImports'),
+		import('../contexts/integrations/infrastructure/repositories/connection.local')
+	]);
+	return ForgetImports({
+		state: local.localImportState(),
+		weightImport: local.localWeightImport(),
+		remoteFtp: local.localRemoteFtp()
+	})();
+}
 /**
  * Background Intervals.icu sync, which a saved key consents to (AGENTS.md rule 3). Loads the
- * integration only when a key is saved; never during a ride or another import, never offline.
+ * integration only when a key is saved; never during a ride, never offline. While another import
+ * runs, in any tab, the use case skips its turn.
  * The use case decides whether a run is due and keeps its outcome for the Settings panel.
  */
 async function syncIntervals(force = false) {
-	if (rideInProgress() || importRunning || globalThis.navigator?.onLine === false) return;
+	if (rideInProgress() || globalThis.navigator?.onLine === false) return;
 	const local =
 		await import('../contexts/integrations/infrastructure/repositories/connection.local');
 	const linked = local.localConnectionStore().read();
@@ -164,6 +189,33 @@ async function catchingUp(): Promise<boolean> {
 	const read = local.localImportState().read();
 	return read.ok && initialImportMaySurpass(read.value, linked.value.athleteId);
 }
+/** Goes on with a history import that made room for a file; set once the triggers run. */
+let continueCatchUp = () => {};
+/**
+ * Import one archive or activity file the athlete chose. Composition is awaited first, so the
+ * background analysis already listens for the import events and holds during it. A history import
+ * in the background makes room and goes on afterwards.
+ */
+export async function importActivities(source: ImportSource): Promise<Result<ImportSummary>> {
+	await application();
+	const local = await outdoor();
+	const done = await importLock.takeOver(() => local.importStravaArchive({ source }));
+	continueCatchUp();
+	return done ?? err(IMPORT_BUSY);
+}
+/** Replaces all data with a backup while no import runs, and forgets what was brought in before. */
+export const replacing: Replacing = async (replace) => {
+	const done = await importLock.takeOver(async () => {
+		const restored = await replace();
+		if (!restored.ok) return restored;
+		// The data is replaced by now, so a failure here is no failed restore; it is still said.
+		const forgotten = await forgetImports().catch((cause: unknown) => err(String(cause)));
+		if (!forgotten.ok)
+			backgroundFailure(`Cannot bring newer activities back by itself: ${forgotten.error}`);
+		return restored;
+	});
+	return done ?? err(IMPORT_BUSY);
+};
 /** Whether the triggers below are already running, so that they never start twice. */
 let intervalsSyncStarted = false;
 /**
@@ -193,6 +245,9 @@ export function startIntervalsSync() {
 	globalThis.addEventListener('online', resumeCatchUp);
 	setInterval(() => quietly(), 15 * 60_000);
 	bus.on('IntervalsConnected', () => quietly(true));
+	// What the backup did not hold comes back at once.
+	bus.on('TrainingDataRestored', () => quietly(true));
+	continueCatchUp = resumeCatchUp;
 	// A coach reset deletes the local plan; the remote cleanup runs right away instead of
 	// waiting for the next scheduled run. First join any run already in flight, then force a
 	// fresh one: the cleanup must see the reset, not share a run that started before it, and
