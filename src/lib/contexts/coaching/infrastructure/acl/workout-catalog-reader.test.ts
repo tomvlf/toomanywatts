@@ -120,7 +120,10 @@ it('uses the authored CSS-test slot without inventing a duration or load', async
 		scalableMinutes: null
 	};
 	const result = await workoutsCatalogReader(async () =>
-		ok([base, { ...base, id: 'library:swim-distance', planningMinutes: undefined, emphasis: 'endurance' }])
+		ok([
+			base,
+			{ ...base, id: 'library:swim-distance', planningMinutes: undefined, emphasis: 'endurance' }
+		])
 	).list();
 	expect(result).toEqual({
 		ok: true,

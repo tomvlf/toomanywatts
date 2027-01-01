@@ -120,11 +120,13 @@ export const readPaceEstimates =
 					sportId(row.sport ?? 'ride') === key &&
 					typeof row.recordedAt === 'number' &&
 					row.performance?.distanceEfforts?.length
-						? [{
-							recordingId: row.id,
-							at: row.recordedAt,
-							distanceEfforts: row.performance.distanceEfforts
-						}]
+						? [
+								{
+									recordingId: row.id,
+									at: row.recordedAt,
+									distanceEfforts: row.performance.distanceEfforts
+								}
+							]
 						: []
 				);
 				return ok({

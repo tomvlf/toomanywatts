@@ -291,7 +291,12 @@ describe('swim import', () => {
 	});
 
 	it('synthesizes average speed per pool length and keeps rest unmeasured', () => {
-		const lengths = [length(0, 50, 100), length(50, 50, 100), length(100, 30, 0, true), length(130, 100, 100)];
+		const lengths = [
+			length(0, 50, 100),
+			length(50, 50, 100),
+			length(100, 30, 0, true),
+			length(130, 100, 100)
+		];
 		const entry = importedFromFit('pool.fit', 'swim', {
 			startedAt: start,
 			samples: [],

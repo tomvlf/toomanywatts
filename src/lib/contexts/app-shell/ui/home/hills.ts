@@ -87,8 +87,7 @@ function mainParts(list: readonly Piece[]): Piece[] {
 	const longest = Math.max(0, ...seconds);
 	/** Whether a part is short, and there are too few like it to be a set. */
 	const minor = (length: number) =>
-		length < longest / 4 &&
-		sum(seconds.filter((part) => part < longest / 4)) < 0.15 * sum(seconds);
+		length < longest / 4 && sum(seconds.filter((part) => part < longest / 4)) < 0.15 * sum(seconds);
 	return join(
 		list.map((piece) =>
 			piece.parts.some((part) => minor(part.seconds))
@@ -159,9 +158,7 @@ const alike = (parts: readonly Part[]) => {
 function wordsOf(parts: readonly Part[]): string {
 	const { values, metres } = lengths(parts);
 	if (!alike(parts))
-		return metres
-			? `${formatNumber(sum(values))} m`
-			: `${Math.round(sum(values) / 60)} min`;
+		return metres ? `${formatNumber(sum(values))} m` : `${Math.round(sum(values) / 60)} min`;
 	const length = sum(values) / values.length;
 	return `${parts.length > 1 ? `${parts.length} × ` : ''}${
 		metres ? `${formatNumber(length)} m` : lengthOf(length)

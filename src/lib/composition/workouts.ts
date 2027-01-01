@@ -25,7 +25,10 @@ export function composeWorkouts(bindings: Bindings) {
 	const saved = savedWorkouts(recordStore('workouts.saved'), () => localStorage, clock);
 	/** Read the swimmer's current CSS as seconds per 100 metres for workout calibration. */
 	const readPace: PaceSecondsReader = async () => {
-		const result = await readThresholdsInEffect(bindings.athleteInputs.thresholds)('swim', clock.now());
+		const result = await readThresholdsInEffect(bindings.athleteInputs.thresholds)(
+			'swim',
+			clock.now()
+		);
 		return result.ok ? ok(result.value.thresholds.paceSeconds ?? null) : result;
 	};
 	// Move a list from before the database now, so that a backup made next holds it.

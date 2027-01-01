@@ -151,9 +151,7 @@ The page of one workout.
 			const metres = sport.ok ? (sport.value.paceMetres ?? 1000) : 1000;
 			/** Format one pace using the sport's distance unit. */
 			const pace = (value: number) =>
-				metres === 1000
-					? formatClock(value)
-					: formatPace(value, metres).split(' ')[0];
+				metres === 1000 ? formatClock(value) : formatPace(value, metres).split(' ')[0];
 			return `${span(pace(ends[0]), pace(ends[1]))} ${metres === 1000 ? '/km' : `/${metres} m`}`;
 		}
 		const range = span(String(Math.round(ends[0])), String(Math.round(ends[1])));

@@ -58,7 +58,8 @@ const swimStress = (input: PerformanceInput, thresholdSpeed: number): number | n
 		let active = 0;
 		for (const length of lengths) {
 			if (length.rest) continue;
-			const seconds = length.seconds ??
+			const seconds =
+				length.seconds ??
 				(length.startedAt !== null && length.endedAt !== null
 					? (length.endedAt - length.startedAt) / 1000
 					: null);
@@ -91,9 +92,7 @@ const adapters: Partial<Record<LoadStrategy, LoadAdapter>> = {
 	rTSS: ({ samples, thresholds }) =>
 		thresholds.paceSeconds ? stress(samples, adjustedSpeed, 1000 / thresholds.paceSeconds) : null,
 	sTSS: (input) =>
-		input.thresholds.paceSeconds
-			? swimStress(input, 1000 / input.thresholds.paceSeconds)
-			: null,
+		input.thresholds.paceSeconds ? swimStress(input, 1000 / input.thresholds.paceSeconds) : null,
 	/**
 	 * Heart rate reserve when resting and maximum heart rate are known, because heart rate
 	 * starts well above zero and squaring it overrates easy work; otherwise the squared ratio.

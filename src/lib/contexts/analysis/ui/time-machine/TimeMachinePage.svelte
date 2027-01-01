@@ -409,7 +409,11 @@
 								aria-label={sportName(option.id, option.label)}
 							/>
 							<span>
-								<SportIcon sport={option.id} label={sportName(option.id, option.label)} decorative />
+								<SportIcon
+									sport={option.id}
+									label={sportName(option.id, option.label)}
+									decorative
+								/>
 							</span>
 						</label>
 					{/each}

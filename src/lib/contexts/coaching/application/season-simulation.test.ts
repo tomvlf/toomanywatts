@@ -281,7 +281,12 @@ const mixedWorkouts = (sports: readonly string[]): readonly WorkoutReference[] =
 				minutes,
 				intensity,
 				estimatedTss: sport === 'swim' ? null : minutes,
-				loadMethod: sport === 'ride' ? ('powerTSS' as const) : sport === 'run' ? ('rTSS' as const) : ('sTSS' as const),
+				loadMethod:
+					sport === 'ride'
+						? ('powerTSS' as const)
+						: sport === 'run'
+							? ('rTSS' as const)
+							: ('sTSS' as const),
 				emphasis: 'endurance' as const
 			}))
 		)
@@ -309,8 +314,12 @@ describe('swimming and mixed-sport season simulations', () => {
 		);
 		const sessions = plan.weeks.flatMap((week) => week.sessions);
 		expect(sessions.filter((session) => session.workoutId === 'swim-css-test')).toHaveLength(1);
-		expect(plan.weeks[0]?.sessions.some((session) => session.workoutId === 'swim-css-test')).toBe(true);
-		expect(sessions.some((session) => session.intensity === 'easy' && session.sport === 'swim')).toBe(true);
+		expect(plan.weeks[0]?.sessions.some((session) => session.workoutId === 'swim-css-test')).toBe(
+			true
+		);
+		expect(
+			sessions.some((session) => session.intensity === 'easy' && session.sport === 'swim')
+		).toBe(true);
 	});
 
 	it('keeps ride, run and swim sessions in one mixed week', async () => {

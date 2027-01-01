@@ -138,14 +138,23 @@ function synthesizedSwim(
 	/** Append one synthesized sample, refusing unbounded input before memory runs out. */
 	const append = (at: number, speed: number | null) => {
 		if (samples.length >= 5_000_000) throw new RangeError('The swim has too many seconds.');
-		samples.push({ at, power: null, hr: null, cadence: null, speed, lat: null, lng: null, alt: null });
+		samples.push({
+			at,
+			power: null,
+			hr: null,
+			cadence: null,
+			speed,
+			lat: null,
+			lng: null,
+			alt: null
+		});
 	};
 	try {
 		if (details.lengths.length) {
 			for (const length of details.lengths) {
 				const start = length.startedAt ?? cursor;
-				const seconds = length.seconds ??
-					(length.endedAt !== null ? (length.endedAt - start) / 1000 : null);
+				const seconds =
+					length.seconds ?? (length.endedAt !== null ? (length.endedAt - start) / 1000 : null);
 				if (start < cursor || seconds === null || seconds <= 0)
 					return err('The swim lengths have invalid or unordered times.');
 				const end = length.endedAt ?? start + seconds * 1000;
@@ -186,8 +195,7 @@ export function importedFromFit(
 	const details = swimDetails(activity);
 	if (sport === 'swim' && details && !activity.samples.length) {
 		const synthesized = synthesizedSwim(activity, details);
-		if (!synthesized.ok)
-			return { ok: false, kind: 'failed', filename, reason: synthesized.error };
+		if (!synthesized.ok) return { ok: false, kind: 'failed', filename, reason: synthesized.error };
 		return importedFromSamples(
 			filename,
 			sport,

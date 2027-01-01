@@ -159,17 +159,12 @@ export function summaryParts(
 	totals: Readonly<{ activities: number; distanceM: Total; elevationGainM: Total }>
 ): SummaryPart[] {
 	const m = messages();
-	if (!totals.activities)
-		return [{ text: m.no_activities, label: m.no_activities }];
+	if (!totals.activities) return [{ text: m.no_activities, label: m.no_activities }];
 	/** One total; a plus sign shows that some activities have no value. */
 	const part = (total: Total, text: string): SummaryPart[] =>
 		total.sum === null
 			? []
-			: [
-					total.missing
-						? { text: `${text}+`, label: m.at_least(text) }
-						: { text, label: text }
-				];
+			: [total.missing ? { text: `${text}+`, label: m.at_least(text) } : { text, label: text }];
 	const count = formatCount(totals.activities);
 	return [
 		...part(totals.distanceM, formatDistance((totals.distanceM.sum ?? 0) / 1000)),

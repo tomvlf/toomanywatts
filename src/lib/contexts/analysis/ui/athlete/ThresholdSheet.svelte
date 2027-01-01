@@ -102,7 +102,15 @@
 	const paceMetres = $derived(descriptor.ok ? (descriptor.value.paceMetres ?? 1000) : 1000);
 	/** The unit of the value. */
 	const unit = $derived(
-		field === 'main' ? (pace ? (paceMetres === 1000 ? '/km' : `/${paceMetres} m`) : 'W') : field === 'hr' ? 'bpm' : 'kg'
+		field === 'main'
+			? pace
+				? paceMetres === 1000
+					? '/km'
+					: `/${paceMetres} m`
+				: 'W'
+			: field === 'hr'
+				? 'bpm'
+				: 'kg'
 	);
 
 	/** The entry value this sheet edits. */
@@ -364,7 +372,9 @@
 	const past = $derived((entries ?? []).filter((e) => e[valueField] != null));
 	/** An earlier value as text. */
 	const pastValue = (e: ThresholdEntry) =>
-		valueField === 'paceSeconds' ? formatPace(e.paceSeconds, paceMetres) : `${show(e[valueField]!)} ${unit}`;
+		valueField === 'paceSeconds'
+			? formatPace(e.paceSeconds, paceMetres)
+			: `${show(e[valueField]!)} ${unit}`;
 	/** Whether an earlier value was estimated. */
 	const estimated = (e: ThresholdEntry) =>
 		(field === 'main'

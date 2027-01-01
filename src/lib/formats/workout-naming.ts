@@ -49,7 +49,7 @@ export function flatten(workout: SwfWorkout): FlatStep[] {
 		}
 		const referenceSeconds =
 			step.seconds ??
-			(workout.sport === 'swimming' && step.metres !== null && (from + to) > 0
+			(workout.sport === 'swimming' && step.metres !== null && from + to > 0
 				? (step.metres * 200) / (from + to)
 				: null);
 		if (referenceSeconds === null) continue;
@@ -319,7 +319,11 @@ export function shortName(
 }
 
 /** The complete title, built from the short name (D2). */
-export function fullTitle(name: string, sport: 'ride' | 'run' | 'swim', emphasis: Emphasis | null): string {
+export function fullTitle(
+	name: string,
+	sport: 'ride' | 'run' | 'swim',
+	emphasis: Emphasis | null
+): string {
 	// Runs, swims and tests: the short name itself.
 	if (sport === 'run' || sport === 'swim' || emphasis === 'test') return name;
 	// All others: the emphasis label, then the short name with its first letter lowercased.

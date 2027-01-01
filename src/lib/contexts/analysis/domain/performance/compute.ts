@@ -223,7 +223,8 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	if (has('bestEfforts')) {
 		performance.bestEfforts = curve;
 		if (sport.outdoorSensors.includes('gps')) {
-			const distances = sport.id === 'swim' ? [100, 200, 400, 800, 1500] : [100, 400, 1000, 5000, 10000];
+			const distances =
+				sport.id === 'swim' ? [100, 200, 400, 800, 1500] : [100, 400, 1000, 5000, 10000];
 			performance.distanceEfforts = input.swim?.lengths.length
 				? swimDistanceEfforts(input.swim, distances)
 				: distances.flatMap((m) => fastest(samples, m));

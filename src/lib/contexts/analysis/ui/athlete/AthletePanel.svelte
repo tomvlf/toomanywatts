@@ -210,7 +210,9 @@
 							onchange={() => onSport(option.id)}
 							aria-label={sportName(option.id, option.label)}
 						/>
-						<span><SportIcon sport={option.id} label={sportName(option.id, option.label)} decorative /></span>
+						<span>
+							<SportIcon sport={option.id} label={sportName(option.id, option.label)} decorative />
+						</span>
 					</label>
 				{/each}
 			</fieldset>

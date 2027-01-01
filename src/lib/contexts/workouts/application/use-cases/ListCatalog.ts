@@ -52,8 +52,8 @@ export const ListCatalog =
 				(filter.difficulty === undefined || item.difficulty === filter.difficulty) &&
 				(filter.emphasis === undefined || item.emphasis === filter.emphasis) &&
 				(item.minutes !== null || (minDuration === undefined && maxDuration === undefined)) &&
-				(minDuration === undefined || item.minutes !== null && item.minutes >= minDuration) &&
-				(maxDuration === undefined || item.minutes !== null && item.minutes <= maxDuration)
+				(minDuration === undefined || (item.minutes !== null && item.minutes >= minDuration)) &&
+				(maxDuration === undefined || (item.minutes !== null && item.minutes <= maxDuration))
 		);
 		if (targetTss !== undefined) {
 			/** How far the training load is from the wished load; unknown loads come last. */

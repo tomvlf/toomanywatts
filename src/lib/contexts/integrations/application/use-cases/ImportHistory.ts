@@ -156,8 +156,7 @@ export const ImportHistory = (deps: {
 			return !!sport && !!state.retake?.includes(sport) && !retaken.has(handledAs(row));
 		};
 		/** Whether this activity was already handled and does not need the new swim rules. */
-		const alreadyHandled = (row: RemoteActivity) =>
-			seen.has(handledAs(row)) && !mustRetake(row);
+		const alreadyHandled = (row: RemoteActivity) => seen.has(handledAs(row)) && !mustRetake(row);
 		/** Clear one-time retake bookkeeping after the import catches up to today. */
 		const withoutRetake = (current: ImportState): ImportState => {
 			const copy = { ...current };

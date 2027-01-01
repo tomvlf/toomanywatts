@@ -8,8 +8,6 @@ export const WATERTIME: Readonly<{
 	power: (sport: WaterSport, room: Parameters<(typeof TIME)['power']>[0]) => string;
 	place: (name: WaterGoal, room: Parameters<(typeof TIME)['place']>[1]) => string;
 	thumb: (name: WaterGoal, w: number, h: number) => string;
-	RACES: Readonly<
-		Record<WaterSport, readonly (readonly [WaterGoal, string, string, string])[]>
-	>;
+	RACES: Readonly<Record<WaterSport, readonly (readonly [WaterGoal, string, string, string])[]>>;
 	land: Readonly<Record<WaterSport, TimeBehind>>;
 }>;

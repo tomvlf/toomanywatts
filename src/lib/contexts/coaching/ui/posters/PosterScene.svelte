@@ -145,7 +145,11 @@
 	const short = $derived(!!season?.peak && wanted !== null && season.peak.minutes < wanted);
 	/** The hours of the biggest week, in words. */
 	const peak = $derived(
-		season?.peak ? (w < 340 ? hours(season.peak.minutes) : m.a_week(hours(season.peak.minutes))) : null
+		season?.peak
+			? w < 340
+				? hours(season.peak.minutes)
+				: m.a_week(hours(season.peak.minutes))
+			: null
 	);
 	/** Centered over the peak, but beside the goal's marker rather than over it. */
 	const inside = (x: number, width: number) =>
@@ -153,11 +157,7 @@
 	/** What the picture shows, for people who hear the page. */
 	const label = $derived(
 		season?.peak
-			? m.season_climb_label(
-					season.weeks.length,
-					hours(season.peak.minutes),
-					season.peak.week
-				)
+			? m.season_climb_label(season.weeks.length, hours(season.peak.minutes), season.peak.week)
 			: m.season_climb_empty
 	);
 </script>
@@ -199,7 +199,8 @@
 				style:top={`${place.high - 15}px`}
 			>
 				{m.goal_hours(hours(wanted!))}
-			</span>		{/if}
+			</span>
+		{/if}
 		{#if peak}
 			<span
 				class="pill"

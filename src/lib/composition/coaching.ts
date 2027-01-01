@@ -39,7 +39,10 @@ import {
 import { CoachingAutomation } from '../contexts/coaching/application/use-cases/CoachingAutomation';
 import { EstimateRoute } from '../contexts/coaching/application/use-cases/EstimateRoute';
 import { InferMissedSessions } from '../contexts/coaching/application/use-cases/InferMissedSessions';
-import { ImportPlan, type ImportPlanInput } from '../contexts/coaching/application/use-cases/ImportPlan';
+import {
+	ImportPlan,
+	type ImportPlanInput
+} from '../contexts/coaching/application/use-cases/ImportPlan';
 import { MatchActivitiesToPlan } from '../contexts/coaching/application/use-cases/MatchActivitiesToPlan';
 import { RemoveDeletedActivity } from '../contexts/coaching/application/use-cases/RemoveDeletedActivity';
 import {
@@ -86,7 +89,10 @@ export function composeCoaching(bindings: Bindings) {
 	);
 	/** Read the swimmer's current CSS as seconds per 100 metres for workout calibration. */
 	const readPace: PaceSecondsReader = async () => {
-		const result = await readThresholdsInEffect(bindings.athleteInputs.thresholds)('swim', clock.now());
+		const result = await readThresholdsInEffect(bindings.athleteInputs.thresholds)(
+			'swim',
+			clock.now()
+		);
 		return result.ok ? ok(result.value.thresholds.paceSeconds ?? null) : result;
 	};
 	const workoutCatalog = workoutsCatalogReader(

@@ -44,7 +44,9 @@ it('stores a typed swim with the imported recordings and its list summary', asyn
 });
 
 it('refuses to write another kind of recording through the typed-swim port', async () => {
-	expect(await typedSwimWriter().save({ ...recording, typed: undefined, sport: 'ride' })).toMatchObject({
+	expect(
+		await typedSwimWriter().save({ ...recording, typed: undefined, sport: 'ride' })
+	).toMatchObject({
 		ok: false
 	});
 	expect(await withTrainingDB((db) => db.count('analysis.recordings'))).toBe(0);

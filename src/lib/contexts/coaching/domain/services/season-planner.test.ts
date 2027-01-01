@@ -612,7 +612,9 @@ describe('coach plan review fixes', () => {
 		).toBe(true);
 		expect(sessions.some((session) => session.workoutId === 'swim-easy-30')).toBe(true);
 		expect(
-			sessions.filter((session) => session.workoutId !== 'swim-css-test').every((session) => session.workoutId === 'swim-easy-30')
+			sessions
+				.filter((session) => session.workoutId !== 'swim-css-test')
+				.every((session) => session.workoutId === 'swim-easy-30')
 		).toBe(true);
 		expect(
 			tests[0]?.appliedRules.find((item) => item.id === 'css-test-first-week')?.explanation

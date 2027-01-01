@@ -73,9 +73,7 @@ describe('water drawings execute with app-shaped inputs', () => {
 			right: 280,
 			then: 100
 		}));
-		expect(
-			WATERTIME.numbers('swim', { w: 390, h: 650, road, rows, run: true })
-		).toContain('<');
+		expect(WATERTIME.numbers('swim', { w: 390, h: 650, road, rows, run: true })).toContain('<');
 		const now = [
 			[30, 200],
 			[360, 420]

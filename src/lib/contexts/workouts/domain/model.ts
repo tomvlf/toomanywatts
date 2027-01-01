@@ -34,7 +34,7 @@ export type WorkoutStep =
 			minutes?: never;
 			target?: never;
 			cadence?: never;
-		}>;
+	  }>;
 
 /** Authored surface specificity of a workout template. Never inferred from names, tags or steps. */
 export type WorkoutSurface = 'road' | 'gravel' | 'mtb';

@@ -266,9 +266,7 @@ function flattenItems(
 				if (!item.intensity || item.intensity.type === 'ramp')
 					return 'Swim distance steps need a constant or range speed target.';
 				const intensity = item.intensity;
-				const from = percentOf(
-					intensity.type === 'constant' ? intensity.value : intensity.min
-				);
+				const from = percentOf(intensity.type === 'constant' ? intensity.value : intensity.min);
 				const to = percentOf(intensity.type === 'constant' ? intensity.value : intensity.max);
 				const percent = from === null || to === null ? null : (from + to) / 2;
 				const seconds = distanceStepSeconds(
@@ -503,7 +501,8 @@ export function sampleWorkoutProfile(
 		if (isDistanceStep(step)) {
 			if (sport.id !== 'swim') return err('Distance steps are only available for swimming.');
 			const seconds = distanceStepSeconds(step, thresholds.paceSeconds);
-			if (seconds === null) return err(`Workout ${workout.id} step ${index + 1} needs a CSS threshold.`);
+			if (seconds === null)
+				return err(`Workout ${workout.id} step ${index + 1} needs a CSS threshold.`);
 			const intensity = nativeIntensity({ minutes: seconds / 60, percent: step.percent }, unit);
 			if (!intensity.ok) return err(`Workout ${workout.id} step ${index + 1}: ${intensity.error}`);
 			items.push({

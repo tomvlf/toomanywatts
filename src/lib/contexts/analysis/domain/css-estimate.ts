@@ -38,12 +38,11 @@ const valid = (effort: SwimEffort | undefined): effort is SwimEffort =>
 	!!effort && Number.isFinite(effort.seconds) && effort.seconds > 0;
 
 /** Uses the slowest usable recent estimate and rounds it up to the next second per 100 m. */
-export function estimateCss(
-	swims: readonly SwimEffortCurve[],
-	now: number
-): Result<CssEstimate> {
+export function estimateCss(swims: readonly SwimEffortCurve[], now: number): Result<CssEstimate> {
 	const from = now - CSS_ESTIMATE_SPAN_DAYS * dayMs;
-	const recent = swims.filter((swim) => Number.isFinite(swim.at) && swim.at >= from && swim.at <= now);
+	const recent = swims.filter(
+		(swim) => Number.isFinite(swim.at) && swim.at >= from && swim.at <= now
+	);
 	const best = new Map<number, CssBasis>();
 	for (const metres of [...CSS_DISTANCES, ...CSS_LONGER_DISTANCES]) {
 		for (const swim of recent) {
@@ -51,7 +50,12 @@ export function estimateCss(
 			if (!valid(effort)) continue;
 			const previous = best.get(metres);
 			if (!previous || effort.seconds < previous.seconds)
-				best.set(metres, { recordingId: swim.recordingId, at: swim.at, metres, seconds: effort.seconds });
+				best.set(metres, {
+					recordingId: swim.recordingId,
+					at: swim.at,
+					metres,
+					seconds: effort.seconds
+				});
 		}
 	}
 	const short = best.get(200);

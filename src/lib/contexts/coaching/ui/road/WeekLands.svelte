@@ -60,7 +60,12 @@ mark says what became of it. Tapping one shows that day.
 		};
 	});
 	/** One day's tile; a water day waits for its own drawing, other days stay on HOME. */
-	const tile = (kind: Exclude<HomeKind, 'new'>, steps: HomeSteps | null, width: number, height: number) =>
+	const tile = (
+		kind: Exclude<HomeKind, 'new'>,
+		steps: HomeSteps | null,
+		width: number,
+		height: number
+	) =>
 		waterKind(kind)
 			? (waterArt?.tile(kind, steps, width, height) ?? '')
 			: HOME.tile(kind, steps, width, height);

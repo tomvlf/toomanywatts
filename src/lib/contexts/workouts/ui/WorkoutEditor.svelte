@@ -139,15 +139,35 @@ The page on which the athlete makes a workout.
 						{#if step.distance}
 							<label>
 								{m.metres}
-								<input type="number" min="1" step="1" inputmode="numeric" required bind:value={step.metres} />
+								<input
+									type="number"
+									min="1"
+									step="1"
+									inputmode="numeric"
+									required
+									bind:value={step.metres}
+								/>
 							</label>
 							<label>
 								{m.percent_css}
-								<input type="number" min="1" step="any" inputmode="decimal" required bind:value={step.percent} />
+								<input
+									type="number"
+									min="1"
+									step="any"
+									inputmode="decimal"
+									required
+									bind:value={step.percent}
+								/>
 							</label>
 							<label>
 								{m.rest_seconds}
-								<input type="number" min="0" step="1" inputmode="numeric" bind:value={step.restSeconds} />
+								<input
+									type="number"
+									min="0"
+									step="1"
+									inputmode="numeric"
+									bind:value={step.restSeconds}
+								/>
 							</label>
 						{:else}
 							<label>
@@ -175,8 +195,12 @@ The page on which the athlete makes a workout.
 								</select>
 							</label>
 							{#if step.kind === 'pace'}
-								<label>{m.fastest_pace(sport.paceMetres)} <input required bind:value={step.from} /></label>
-								<label>{m.slowest_pace(sport.paceMetres)} <input required bind:value={step.to} /></label>
+								<label>
+									{m.fastest_pace(sport.paceMetres)} <input required bind:value={step.from} />
+								</label>
+								<label>
+									{m.slowest_pace(sport.paceMetres)} <input required bind:value={step.to} />
+								</label>
 							{:else if step.kind === 'hr'}
 								<label>
 									{m.minimum_bpm} <input required inputmode="numeric" bind:value={step.from} />
@@ -185,7 +209,9 @@ The page on which the athlete makes a workout.
 									{m.maximum_bpm} <input required inputmode="numeric" bind:value={step.to} />
 								</label>
 							{:else}
-								<label>{m.power_watts} <input required inputmode="numeric" bind:value={step.from} /></label>
+								<label>
+									{m.power_watts} <input required inputmode="numeric" bind:value={step.from} />
+								</label>
 							{/if}
 						{/if}
 					</div>

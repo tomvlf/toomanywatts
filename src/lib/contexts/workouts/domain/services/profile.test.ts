@@ -291,12 +291,12 @@ it('reports structural problems instead of sampling a broken workout', () => {
 		ok: false,
 		error: 'Step durations must be greater than zero.'
 	});
-	expect(
-		sampleSwfProfile({ title: 'x', sport: 'rowing' as 'cycling', content: [] })
-	).toMatchObject({
-		ok: false,
-		error: 'Unsupported sport: rowing'
-	});
+	expect(sampleSwfProfile({ title: 'x', sport: 'rowing' as 'cycling', content: [] })).toMatchObject(
+		{
+			ok: false,
+			error: 'Unsupported sport: rowing'
+		}
+	);
 	for (const count of [0, 101]) {
 		expect(sampleSwfProfile(of([{ type: 'repeat', count, content: [timed] }]))).toMatchObject({
 			ok: false,

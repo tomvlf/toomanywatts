@@ -57,7 +57,8 @@ export const en = {
 	distance_metres: 'Distance (metres)',
 	duration_minutes: 'Duration (minutes)',
 	session_effort: 'Perceived effort (RPE, optional)',
-	typed_swim_load_help: 'Load uses distance, time and CSS. Without CSS it stays --; RPE is kept for Coach.',
+	typed_swim_load_help:
+		'Load uses distance, time and CSS. Without CSS it stays --; RPE is kept for Coach.',
 
 	/** Stat and channel names. */
 	stat_distance: 'Distance',

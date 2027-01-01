@@ -124,15 +124,17 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 			startedAt: timestamp(length.start_time),
 			endedAt: timestamp(length.timestamp),
 			seconds,
-			metres: rest
-				? 0
-				: (speed !== null && seconds !== null ? speed * seconds : poolLength),
+			metres: rest ? 0 : speed !== null && seconds !== null ? speed * seconds : poolLength,
 			strokes: finite(length.total_strokes),
 			rest
 		};
 	});
 	const sessionDistance = finite(session?.total_distance);
-	if ((!records.length && !lengths.length && sessionDistance === null) || records.length > FORMAT_LIMITS.points || lengths.length > FORMAT_LIMITS.points)
+	if (
+		(!records.length && !lengths.length && sessionDistance === null) ||
+		records.length > FORMAT_LIMITS.points ||
+		lengths.length > FORMAT_LIMITS.points
+	)
 		return err('FIT needs records or swim lengths, within the 5,000,000 point limit.');
 	const samples: ActivitySample[] = [];
 	for (const record of records) {
@@ -154,15 +156,25 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 			alt: finite(record.enhanced_altitude ?? record.altitude)
 		});
 	}
-	const lengthDistance = lengths.length && lengths.every((length) => length.metres !== null)
-		? lengths.reduce((sum, length) => sum + (length.metres ?? 0), 0)
-		: null;
+	const lengthDistance =
+		lengths.length && lengths.every((length) => length.metres !== null)
+			? lengths.reduce((sum, length) => sum + (length.metres ?? 0), 0)
+			: null;
 	const startedAt = timestamp(session?.start_time) ?? lengths[0]?.startedAt ?? null;
-	const endedAt = timestamp(session?.timestamp) ?? lengths.at(-1)?.endedAt ?? samples.at(-1)?.at ?? null;
-	const durationSeconds = finite(session?.total_elapsed_time ?? session?.total_timer_time) ??
+	const endedAt =
+		timestamp(session?.timestamp) ?? lengths.at(-1)?.endedAt ?? samples.at(-1)?.at ?? null;
+	const durationSeconds =
+		finite(session?.total_elapsed_time ?? session?.total_timer_time) ??
 		(startedAt !== null && endedAt !== null ? (endedAt - startedAt) / 1000 : null);
 	return ok({
-		sport: session?.sport === 'cycling' ? 'ride' : session?.sport === 'running' ? 'run' : session?.sport === 'swimming' ? 'swim' : null,
+		sport:
+			session?.sport === 'cycling'
+				? 'ride'
+				: session?.sport === 'running'
+					? 'run'
+					: session?.sport === 'swimming'
+						? 'swim'
+						: null,
 		kind: subSportKind(session?.sub_sport),
 		startedAt,
 		samples,
@@ -172,7 +184,9 @@ function normalize(data: ParsedFit): Result<ParsedActivity> {
 		})),
 		...(poolLength !== null && { poolLength }),
 		...(lengths.length && { lengths }),
-		...(lengthDistance !== null || sessionDistance !== null ? { distanceM: lengthDistance ?? sessionDistance } : {}),
+		...(lengthDistance !== null || sessionDistance !== null
+			? { distanceM: lengthDistance ?? sessionDistance }
+			: {}),
 		...(durationSeconds !== null && { durationSeconds })
 	});
 }
@@ -357,9 +371,10 @@ export function encodeFit(activity: ParsedActivity): Result<Uint8Array> {
 			4294967.294,
 			1000
 		);
-		const lengthDistance = lengths.length && lengths.every((length) => length.metres !== null)
-			? lengths.reduce((sum, length) => sum + (length.metres ?? 0), 0)
-			: null;
+		const lengthDistance =
+			lengths.length && lengths.every((length) => length.metres !== null)
+				? lengths.reduce((sum, length) => sum + (length.metres ?? 0), 0)
+				: null;
 		measurement(
 			session,
 			9,

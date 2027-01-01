@@ -7,13 +7,7 @@
 
 import { intensityStress, powerStress, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
-import {
-	flattenSwf,
-	percentOf,
-	type FlatSwfStep,
-	type SwfIntensity,
-	type SwfWorkout
-} from './swf';
+import { flattenSwf, percentOf, type FlatSwfStep, type SwfIntensity, type SwfWorkout } from './swf';
 import { outlineOf, shortName, fullTitle, type WorkoutShape } from './workout-naming';
 
 /** The categories the workout library is grouped and loaded by, in display order. */
@@ -312,18 +306,20 @@ function calibrateSwim(
 	}
 	if (!timedSeconds && !hasDistance) return err('Workout has no timed or distance steps.');
 	const coverage = workSeconds > 0 ? knownSeconds / workSeconds : 0;
-	const intensity = coverage >= 0.8 && knownSeconds > 0 ? Math.cbrt(cubicSeconds / knownSeconds) : null;
+	const intensity =
+		coverage >= 0.8 && knownSeconds > 0 ? Math.cbrt(cubicSeconds / knownSeconds) : null;
 	const loadKnown = coverage >= 0.8 && knownSeconds > 0;
 	const durationMin = hasDistance
 		? timedWorkSeconds > 0
 			? round(timedWorkSeconds / 60, 1)
 			: null
 		: round(timedSeconds / 60, 1);
-	const tssAtFtp = !loadKnown || (hasDistance && timedWorkSeconds === 0)
-		? null
-		: timedLoadKnown
-			? round(timedLoad, 1)
-			: null;
+	const tssAtFtp =
+		!loadKnown || (hasDistance && timedWorkSeconds === 0)
+			? null
+			: timedLoadKnown
+				? round(timedLoad, 1)
+				: null;
 	const difficulty: Difficulty | null =
 		intensity === null
 			? null
@@ -345,9 +341,10 @@ function calibrateSwim(
 		if: intensity === null ? null : round(intensity, 3),
 		zones: [],
 		difficulty,
-		emphasis: category === 'test' || /\b(critical swim|test)\b/i.test(workout.title)
-			? 'test'
-			: SWIM_EMPHASIS[category]
+		emphasis:
+			category === 'test' || /\b(critical swim|test)\b/i.test(workout.title)
+				? 'test'
+				: SWIM_EMPHASIS[category]
 	});
 }
 

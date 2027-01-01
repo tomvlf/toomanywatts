@@ -52,11 +52,7 @@ async function readPlanned(id: string): Promise<PlannedWorkout> {
 	if (!found.ok) return { title: null, blocks: null };
 	const thresholds = await app.readCurrentThresholds(found.value.sport);
 	const values = thresholds.ok ? thresholds.value.thresholds : {};
-	const profile = await workoutProfile(
-		id,
-		values.ftp ?? null,
-		values.paceSeconds ?? null
-	);
+	const profile = await workoutProfile(id, values.ftp ?? null, values.paceSeconds ?? null);
 	return {
 		title: found.value.name,
 		blocks: profile.ok ? shapeOf(profile.value) : null

@@ -24,9 +24,9 @@ describe('swimDistanceEfforts', () => {
 	});
 
 	it('finds an effort ending inside a slower length', () => {
-		expect(
-			swimDistanceEfforts({ lengths: [length(100, 10), length(100, 100)] }, [150])
-		).toEqual([{ metres: 150, seconds: 60 }]);
+		expect(swimDistanceEfforts({ lengths: [length(100, 10), length(100, 100)] }, [150])).toEqual([
+			{ metres: 150, seconds: 60 }
+		]);
 	});
 
 	it('does not invent an effort when a length is missing a measurement', () => {

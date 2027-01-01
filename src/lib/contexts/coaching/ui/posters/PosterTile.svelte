@@ -41,7 +41,9 @@
 	let drawn = $state('');
 
 	/** The colors of this poster. */
-	const look = $derived(`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))}`);
+	const look = $derived(
+		`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))}`
+	);
 
 	// Posters at once are heavy, so each tile draws in its own task, after it is measured.
 	$effect(() => {

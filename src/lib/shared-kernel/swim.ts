@@ -26,7 +26,8 @@ function blockEffort(lengths: readonly SwimLength[], metres: number): number | n
 	const distances = [0];
 	const times = [0];
 	for (const length of lengths) {
-		const seconds = length.seconds ??
+		const seconds =
+			length.seconds ??
 			(length.startedAt !== null && length.endedAt !== null
 				? (length.endedAt - length.startedAt) / 1000
 				: null);
@@ -55,8 +56,7 @@ function blockEffort(lengths: readonly SwimLength[], metres: number): number | n
 		}
 		const index = Math.min(low, lengths.length - 1);
 		const length = lengths[index];
-		const seconds = length.seconds ??
-			((length.endedAt! - length.startedAt!) / 1000);
+		const seconds = length.seconds ?? (length.endedAt! - length.startedAt!) / 1000;
 		return times[index] + ((target - distances[index]) * seconds) / length.metres!;
 	};
 	let best = Infinity;
@@ -98,7 +98,12 @@ export function swimDetails(input: {
 	distanceM?: number | null;
 	durationSeconds?: number | null;
 }): SwimDetails | undefined {
-	if (input.poolLength == null && !input.lengths?.length && input.distanceM == null && input.durationSeconds == null)
+	if (
+		input.poolLength == null &&
+		!input.lengths?.length &&
+		input.distanceM == null &&
+		input.durationSeconds == null
+	)
 		return undefined;
 	return {
 		poolLength: input.poolLength ?? null,

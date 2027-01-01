@@ -102,10 +102,7 @@ describe('expandGoalSlots', () => {
 
 	it('carries the longest-day mark onto the marked weekday’s slots only', () => {
 		const expanded = slots(
-			[
-				{ weekday: 2, longest: true },
-				{ weekday: 4 }
-			],
+			[{ weekday: 2, longest: true }, { weekday: 4 }],
 			'2026-12-21',
 			'2027-01-04',
 			UTC

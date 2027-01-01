@@ -51,7 +51,8 @@ export const nl: Messages = {
 	distance_metres: 'Afstand (meter)',
 	duration_minutes: 'Duur (minuten)',
 	session_effort: 'Gevoelsmatige inspanning (RPE, optioneel)',
-	typed_swim_load_help: 'Belasting gebruikt afstand, tijd en CSS. Zonder CSS blijft die --; RPE blijft bewaard voor Coach.',
+	typed_swim_load_help:
+		'Belasting gebruikt afstand, tijd en CSS. Zonder CSS blijft die --; RPE blijft bewaard voor Coach.',
 
 	stat_distance: 'Afstand',
 	stat_time: 'Tijd',

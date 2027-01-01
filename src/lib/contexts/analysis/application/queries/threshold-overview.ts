@@ -101,11 +101,13 @@ function paceEstimate(
 	if (sport === 'swim') {
 		const swims: SwimEffortCurve[] = rows.flatMap((row) =>
 			inSport(row, sport) && row.performance?.distanceEfforts?.length
-				? [{
-					recordingId: row.id,
-					at: row.recordedAt!,
-					distanceEfforts: row.performance.distanceEfforts
-				}]
+				? [
+						{
+							recordingId: row.id,
+							at: row.recordedAt!,
+							distanceEfforts: row.performance.distanceEfforts
+						}
+					]
 				: []
 		);
 		const estimate = estimateCss(swims, now);

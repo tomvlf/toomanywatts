@@ -64,11 +64,7 @@ export function rank<T extends PickableItem>(list: readonly T[], near: number | 
 	/** The lower the score, the earlier in the list. A minute off the asked length costs 6 points. */
 	const score = (item: T) =>
 		plainness(item) +
-		(near !== null
-			? item.minutes === null
-				? 1_000_000
-				: Math.abs(item.minutes - near) * 6
-			: 0);
+		(near !== null ? (item.minutes === null ? 1_000_000 : Math.abs(item.minutes - near) * 6) : 0);
 	return [...list].sort((a, b) => score(a) - score(b) || a.order - b.order);
 }
 

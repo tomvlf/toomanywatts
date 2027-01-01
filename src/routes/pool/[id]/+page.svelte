@@ -141,8 +141,7 @@ Large-step pool workout guidance with local progress and an optional screen wake
 	/** Open typed entry with this workout and any planned-session link preserved. */
 	async function logSwim() {
 		const planned = page.state.plannedSession as
-			| { planId: string; plannedSessionId: string }
-			| undefined;
+			{ planId: string; plannedSessionId: string } | undefined;
 		await goto(resolve('/activities/swim'), {
 			state: { ...(planned ? { plannedSession: planned } : {}), workoutId: id }
 		});
@@ -162,7 +161,12 @@ Large-step pool workout guidance with local progress and an optional screen wake
 		</header>
 		<p class="hint">{m.pool_offline_hint}</p>
 		<div class="wake">
-			<button type="button" aria-pressed={wakeHold !== null} disabled={wakeBusy} onclick={toggleWake}>
+			<button
+				type="button"
+				aria-pressed={wakeHold !== null}
+				disabled={wakeBusy}
+				onclick={toggleWake}
+			>
 				{wakeHold ? m.release_screen : m.keep_screen_on}
 			</button>
 			{#if wakeMessage}<p role="status">{wakeMessage}</p>{/if}
@@ -179,7 +183,12 @@ Large-step pool workout guidance with local progress and an optional screen wake
 				{#each workout.steps as step, index (index)}
 					<li class={{ done: index < done, current: index === done }}>
 						{#if index === done}
-							<button class="step" type="button" disabled={saving} onclick={() => void store(done + 1)}>
+							<button
+								class="step"
+								type="button"
+								disabled={saving}
+								onclick={() => void store(done + 1)}
+							>
 								<span>{m.pool_step(done + 1, total)}</span>
 								<strong>{primary(step)}</strong>
 								<span>{target(step, index)}</span>
@@ -200,7 +209,9 @@ Large-step pool workout guidance with local progress and an optional screen wake
 		{/if}
 		<div class="actions">
 			<button type="button" onclick={logSwim}>{m.log_swim}</button>
-			{#if done > 0}<button type="button" class="quiet" onclick={() => void reset()}>{m.reset_progress}</button>{/if}
+			{#if done > 0}<button type="button" class="quiet" onclick={() => void reset()}>
+					{m.reset_progress}
+				</button>{/if}
 		</div>
 	{/if}
 </main>

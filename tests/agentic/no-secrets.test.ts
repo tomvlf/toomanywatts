@@ -59,9 +59,11 @@ const QUOTED_ASSIGNMENT = new RegExp(
 	'g'
 );
 /** NAME=value in env-file style, unquoted. */
-const ENV_ASSIGNMENT = /(INTERVALS_CLIENT_SECRET|INTERVALS_ACCESS_TOKEN|CLIENT_SECRET)\s*=\s*([^\s#'"]{6,})/g;
+const ENV_ASSIGNMENT =
+	/(INTERVALS_CLIENT_SECRET|INTERVALS_ACCESS_TOKEN|CLIENT_SECRET)\s*=\s*([^\s#'"]{6,})/g;
 /** Test sentinels and placeholders are allowed; real credentials never look like these. */
-const OBVIOUS_FAKE = /never-real|not-real|fake|dummy|placeholder|example|sample|test|your-|xxx|changeme|redacted/i;
+const OBVIOUS_FAKE =
+	/never-real|not-real|fake|dummy|placeholder|example|sample|test|your-|xxx|changeme|redacted/i;
 
 it('commits no sensitive filenames', () => {
 	const violations = committed.filter((path) => SENSITIVE_NAME.test(path.split('/').pop() ?? path));

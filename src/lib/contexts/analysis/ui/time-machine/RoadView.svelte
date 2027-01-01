@@ -99,8 +99,7 @@
 			road: scene.points.map(([x, y]) => ({ x, y, w: scene.wide(y) / 2 })),
 			mount: mountOf(place.id, w, h)
 		};
-		if (waterSport(sport) && isWaterGoal(place.id))
-			return waterArt?.place(place.id, room) ?? null;
+		if (waterSport(sport) && isWaterGoal(place.id)) return waterArt?.place(place.id, room) ?? null;
 		return TIME.place(place.id as TimePlace, room);
 	});
 	/** Where both riders are on the road. */

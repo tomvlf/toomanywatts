@@ -12,8 +12,7 @@ export type WorkoutMetrics = Readonly<{ minutes: number | null; tss: number | nu
 export type PaceSecondsReader = () => Promise<Result<number | null>>;
 
 /** Whether a step is prescribed in metres. */
-export const isDistanceStep = (step: WorkoutStep): step is DistanceWorkoutStep =>
-	'metres' in step;
+export const isDistanceStep = (step: WorkoutStep): step is DistanceWorkoutStep => 'metres' in step;
 
 /** Converts a distance and intensity to seconds using the current CSS. */
 export function distanceStepSeconds(

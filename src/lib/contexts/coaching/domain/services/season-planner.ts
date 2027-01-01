@@ -436,8 +436,7 @@ function fillSlots(
 		from === null && progress.weeks.length === 0
 			? season.workouts.find((workout) => workout.planningSlot === 'css-test')
 			: undefined;
-	let cssTestUsed =
-		!cssTest || kept.some((session) => session.workoutId === cssTest.id);
+	let cssTestUsed = !cssTest || kept.some((session) => session.workoutId === cssTest.id);
 	// Freeze exposure at week start so a long selection cannot justify a second increase later
 	// in the same week. When replanning, only completed past sessions are exposure; an
 	// unconfirmed past prescription proves nothing.

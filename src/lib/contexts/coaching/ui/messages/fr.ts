@@ -142,8 +142,7 @@ export const fr: Messages = {
 	week_under_bike: 'La semaine sous le vélo',
 	week_with_hours: (n, hours) => `Semaine ${n}, ${hours}`,
 
-	road_aria:
-		'Votre saison sous forme de route. Flèche haut pour avancer, flèche bas pour reculer.',
+	road_aria: 'Votre saison sous forme de route. Flèche haut pour avancer, flèche bas pour reculer.',
 	stop_aria: (n, isCurrent, phase, done, planned) =>
 		`Semaine ${n}${isCurrent ? ', cette semaine' : ''}, ${phase}, ${done} sur ${planned}`,
 	back_to_today: "Retour à aujourd'hui",
@@ -263,7 +262,7 @@ export const fr: Messages = {
 
 	reset_coaching_plan: 'Réinitialiser le plan de coaching',
 	reset_warning:
-		"Supprime tous les plans de coaching enregistrés et leur historique de cet appareil. Les activités, seuils et réglages sont conservés. Si ce plan était synchronisé avec Intervals.icu, ses événements de calendrier y sont supprimés immédiatement — hors ligne ou en pleine sortie, à la prochaine synchronisation.",
+		'Supprime tous les plans de coaching enregistrés et leur historique de cet appareil. Les activités, seuils et réglages sont conservés. Si ce plan était synchronisé avec Intervals.icu, ses événements de calendrier y sont supprimés immédiatement — hors ligne ou en pleine sortie, à la prochaine synchronisation.',
 	type_to_confirm: (token) => `Tapez ${token} pour confirmer`,
 	resetting: 'Réinitialisation…',
 	reset_plan: 'Réinitialiser le plan',
@@ -416,7 +415,7 @@ export const fr: Messages = {
 	error_review_reload: (error) =>
 		`La vérification a été enregistrée, mais Coach n'a pas pu recharger. Rechargez pour voir le résultat. ${error}`,
 	error_review_gone:
-		"La vérification a été enregistrée, mais le plan est introuvable. Rechargez la page.",
+		'La vérification a été enregistrée, mais le plan est introuvable. Rechargez la page.',
 	error_adaptation: (error) =>
 		`Impossible de terminer l'adaptation. Rechargez la page et réessayez. ${error}`,
 	error_coach_offer: (error) =>

@@ -94,11 +94,9 @@
 	/** Reads the planned workout and the week. */
 	async function readBelongsTo(): Promise<readonly SheetLink[]> {
 		if (record.simulated || record.recordedAt == null) return [];
-		const week = await (await application()).activityWeek(
-			record.id,
-			record.recordedAt,
-			record.plannedSessionId
-		);
+		const week = await (
+			await application()
+		).activityWeek(record.id, record.recordedAt, record.plannedSessionId);
 		if (!week.ok) throw Error(week.error);
 		const { day, weekStart, today, time, planned } = week.value;
 		const title = planned && (await workoutTitles([planned.workoutId])).get(planned.workoutId);

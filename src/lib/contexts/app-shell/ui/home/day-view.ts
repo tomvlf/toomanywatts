@@ -217,9 +217,7 @@ export function dayButtons({
 	const BACK: DayButton = { kind: 'today', label: m.day_today };
 	const { session } = day;
 	/** The sport in words, or the generic activity word without a session. */
-	const sport = session
-		? sportName(session.sport, sportLabel(session.sport))
-		: m.activity_word;
+	const sport = session ? sportName(session.sport, sportLabel(session.sport)) : m.activity_word;
 	switch (day.mark) {
 		case 'done':
 			return target.kind === 'activity'

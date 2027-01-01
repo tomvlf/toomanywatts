@@ -45,9 +45,7 @@ function activityName(item: ActivityListItemDto, today: string): string {
 	const day = localDay(item.recordedAt!);
 	const when = whenWord(day, today);
 	const sport = sportName(item.sport, item.sportLabel);
-	return /\d/.test(when)
-		? m.activity_name_date(sport, when)
-		: m.activity_name_day(when, sport);
+	return /\d/.test(when) ? m.activity_name_date(sport, when) : m.activity_name_day(when, sport);
 }
 
 /** What a question can be about: the last activities, the next workout and the plan. */

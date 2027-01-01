@@ -136,7 +136,7 @@ export type ExportStep =
 			cadence?: never;
 			kind: 'percent';
 			percent: number;
-		}>;
+	  }>;
 
 /**
  * A workout with its steps, for export to another context (the Intervals.icu plan sync).

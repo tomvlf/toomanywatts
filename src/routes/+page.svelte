@@ -146,12 +146,7 @@
 	);
 	/** The first hard target in the sport's own unit; empty without its threshold. */
 	const target = $derived(
-		targetOf(
-			view?.look.kind,
-			own?.steps.find(([, part]) => part >= 0.75)?.[1],
-			ftp,
-			css
-		)
+		targetOf(view?.look.kind, own?.steps.find(([, part]) => part >= 0.75)?.[1], ftp, css)
 	);
 	/** The form of the newest day. */
 	const today = $derived(load?.at(-1) ?? null);

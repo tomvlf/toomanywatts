@@ -17,9 +17,10 @@ export function plannedSessionDestination(
 	planId: ID,
 	plannedSessionId: ID
 ): Readonly<{ kind: 'pool'; workoutId: ID } | { kind: 'player' }> {
-	const session = plan?.id === planId
-		? plan.weeks.flatMap((week) => week.sessions).find(({ id }) => id === plannedSessionId)
-		: undefined;
+	const session =
+		plan?.id === planId
+			? plan.weeks.flatMap((week) => week.sessions).find(({ id }) => id === plannedSessionId)
+			: undefined;
 	return session?.sport === 'swim'
 		? { kind: 'pool', workoutId: session.workoutId }
 		: { kind: 'player' };

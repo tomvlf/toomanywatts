@@ -81,8 +81,7 @@ export const en = {
 
 	/** A session's kind with its sport: "Hard ride", "Long run"; and the sport's noun alone. */
 	noun: (sport: string) => nounOf(sport),
-	kind_sport: (kind: 'easy' | 'long' | 'hard', sport: string) =>
-		`${kindOf(kind)} ${nounOf(sport)}`,
+	kind_sport: (kind: 'easy' | 'long' | 'hard', sport: string) => `${kindOf(kind)} ${nounOf(sport)}`,
 	kind_sport_low: (kind: 'easy' | 'long' | 'hard', sport: string) =>
 		`${kindOf(kind).toLowerCase()} ${nounOf(sport)}`,
 	kind_long: 'Long',
@@ -247,8 +246,7 @@ export const en = {
 	check_failed: (error: string) =>
 		`Couldn't check the guardrails. Your plan is unchanged. ${error}`,
 	no_warnings: 'No warnings',
-	show_warnings: (n: number) =>
-		p(n, { one: 'Show 1 warning', other: `Show ${n} warnings` }),
+	show_warnings: (n: number) => p(n, { one: 'Show 1 warning', other: `Show ${n} warnings` }),
 	hide_warnings: 'Hide warnings',
 	warning: 'Warning',
 	data_unavailable: 'Data unavailable',

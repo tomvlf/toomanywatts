@@ -32,9 +32,10 @@ A form for recording a swim by hand, optionally linked to a planned session.
 		busy = true;
 		try {
 			const planned = page.state.plannedSession as
-				| { planId?: string; plannedSessionId?: string }
-				| undefined;
-			const result = await (await application()).addTypedSwim({
+				{ planId?: string; plannedSessionId?: string } | undefined;
+			const result = await (
+				await application()
+			).addTypedSwim({
 				recordedAt: new Date(`${date}T${time}:00`).getTime(),
 				distanceM: distance,
 				durationSeconds: Math.round(duration * 60),
@@ -59,7 +60,12 @@ A form for recording a swim by hand, optionally linked to a planned session.
 <main>
 	<a href={resolve('/activities')}>← {m.activities}</a>
 	<h1>{m.typed_swim}</h1>
-	<form onsubmit={(event) => { event.preventDefault(); void save(); }}>
+	<form
+		onsubmit={(event) => {
+			event.preventDefault();
+			void save();
+		}}
+	>
 		<label>
 			<span>{m.stat_date}</span>
 			<input type="date" bind:value={date} required />

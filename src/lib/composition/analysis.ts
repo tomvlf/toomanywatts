@@ -105,7 +105,14 @@ import type { Terrain } from './terrain';
 /** Load, fitness and thresholds, the athlete's own inputs, and the queue that analyzes rides. */
 export function composeAnalysis(
 	bindings: Bindings,
-	{ readTrack, analyzeTerrain, matchNamed, heatmapRefresh, clearHeatmaps, namedClimbCatalog }: Terrain,
+	{
+		readTrack,
+		analyzeTerrain,
+		matchNamed,
+		heatmapRefresh,
+		clearHeatmaps,
+		namedClimbCatalog
+	}: Terrain,
 	/** Let the coach look again after the athlete added evidence. */
 	recheck: (evidenceId: ID, explanation: string) => Promise<void>
 ) {

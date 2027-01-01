@@ -60,7 +60,8 @@ export const nl: Messages = {
 	log_swim: 'Noteer deze zwemtraining',
 	reset_progress: 'Voortgang wissen',
 	pool_swim_only: 'Deze pagina is alleen voor zwemtrainingen.',
-	pool_offline_hint: 'Deze training en je voortgang blijven op dit apparaat, ook als je telefoon vergrendelt.',
+	pool_offline_hint:
+		'Deze training en je voortgang blijven op dit apparaat, ook als je telefoon vergrendelt.',
 
 	basic: 'Basis',
 	your_workout: 'Jouw training',

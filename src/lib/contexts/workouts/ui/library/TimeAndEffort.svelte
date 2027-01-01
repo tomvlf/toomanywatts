@@ -183,7 +183,8 @@ hard.
 				thin: true
 			};
 			const at = place(profile(id), small);
-			const floor = waterSport(sport) && waterArt ? waterArt.FLOOR[sport][id] : paint(sceneColors(id).ground3);
+			const floor =
+				waterSport(sport) && waterArt ? waterArt.FLOOR[sport][id] : paint(sceneColors(id).ground3);
 			const land: LibraryLand = {
 				w,
 				h,
@@ -193,9 +194,7 @@ hard.
 				s: 0.42,
 				small: true
 			};
-			found = waterSport(sport)
-				? waterArt?.scene(sport, id, land)
-				: LIBRARY.scene(id, land);
+			found = waterSport(sport) ? waterArt?.scene(sport, id, land) : LIBRARY.scene(id, land);
 			if (!found) return '';
 			buttonScenes[key] = found;
 		}
@@ -288,8 +287,8 @@ hard.
 	<div class="top">{@render top()}</div>
 	<label class="big" for="time" bind:this={number}>
 		{#each bigLength(minutes) as part, i (i)}{#if part.unit}<small>{part.text}</small>{:else}<span>
-				{part.text}
-			</span>{/if}{/each}
+					{part.text}
+				</span>{/if}{/each}
 	</label>
 	<div class="climb"></div>
 	<div class="bars" bind:this={tape}>

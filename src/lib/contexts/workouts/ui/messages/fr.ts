@@ -36,7 +36,8 @@ export const fr: Messages = {
 
 	threshold_ftp: (ftp) => `FTP ${ftp} W`,
 	threshold: 'Seuil',
-	css_required: 'Ajoutez votre CSS dans Athlète pour calculer la durée et l’allure de cette séance.',
+	css_required:
+		'Ajoutez votre CSS dans Athlète pour calculer la durée et l’allure de cette séance.',
 	open_failed: (error) => `Impossible d’ouvrir la séance. ${error}`,
 	opening: 'Ouverture de la séance…',
 	save: 'Enregistrer',
@@ -60,7 +61,8 @@ export const fr: Messages = {
 	log_swim: 'Noter cette nage',
 	reset_progress: 'Réinitialiser la progression',
 	pool_swim_only: 'Cette page est réservée aux séances de natation.',
-	pool_offline_hint: 'Cette séance et votre progression restent sur cet appareil, même lorsque le téléphone se verrouille.',
+	pool_offline_hint:
+		'Cette séance et votre progression restent sur cet appareil, même lorsque le téléphone se verrouille.',
 
 	basic: 'Base',
 	your_workout: 'Votre séance',

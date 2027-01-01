@@ -204,7 +204,8 @@ export function importedActivityStore(
 									await tx
 										.objectStore('analysis.samples')
 										.add({ id: recording.id, samples: recording.samples ?? [] });
-								if (bundle.track) await tx.objectStore('outdoor.tracks').add(encodeTrack(bundle.track));
+								if (bundle.track)
+									await tx.objectStore('outdoor.tracks').add(encodeTrack(bundle.track));
 								for (const identity of identities(recording)) await deleted.delete(identity);
 								prepared.push({ ...bundle, recording });
 							}

@@ -103,7 +103,11 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 			{#if estimates.css.ok}
 				{const item = $derived(estimates.css.value)}
 				<p>{formatPace(item.paceSeconds, 100)}</p>
-				<p>{m.css_basis(item.basis.map((effort) => `${effort.metres} m · ${formatDate(effort.at)}`).join(' + '))}</p>
+				<p>
+					{m.css_basis(
+						item.basis.map((effort) => `${effort.metres} m · ${formatDate(effort.at)}`).join(' + ')
+					)}
+				</p>
 				<button type="button" disabled={busy} onclick={() => keep(item)}>
 					{m.save_pace(formatPace(item.paceSeconds, 100))}
 				</button>
@@ -111,35 +115,35 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 				<p role="status">{estimates.css.error}</p>
 			{/if}
 		{:else}
-		<h4>{m.critical_speed}</h4>
-		{#if estimates.criticalSpeed.ok}
-			{const item = $derived(estimates.criticalSpeed.value)}
-			<p>{formatPace(item.paceSeconds)} · D′ {item.dPrimeMetres} m</p>
-			<button type="button" disabled={busy} onclick={() => keep(item)}>
-				{m.save_pace(formatPace(item.paceSeconds))}
-			</button>
-		{:else}
-			<p role="status">{estimates.criticalSpeed.error}</p>
-		{/if}
+			<h4>{m.critical_speed}</h4>
+			{#if estimates.criticalSpeed.ok}
+				{const item = $derived(estimates.criticalSpeed.value)}
+				<p>{formatPace(item.paceSeconds)} · D′ {item.dPrimeMetres} m</p>
+				<button type="button" disabled={busy} onclick={() => keep(item)}>
+					{m.save_pace(formatPace(item.paceSeconds))}
+				</button>
+			{:else}
+				<p role="status">{estimates.criticalSpeed.error}</p>
+			{/if}
 
-		<h4>{m.test_30min}</h4>
-		{#if estimates.tests.length}
-			<label class="field">
-				<span>{m.test_run}</span>
-				<select bind:value={chosenTest} disabled={busy}>
-					{#each estimates.tests as test, index (test.basis[0].recordingId)}
-						<option value={index}>
-							{formatDate(test.basis[0].at)} · {formatPace(test.paceSeconds)}
-						</option>
-					{/each}
-				</select>
-			</label>
-			<button type="button" disabled={busy} onclick={() => keep(estimates!.tests[chosenTest])}>
-				{m.save}
-			</button>
-		{:else}
-			<p role="status">{m.no_30min_run}</p>
-		{/if}
+			<h4>{m.test_30min}</h4>
+			{#if estimates.tests.length}
+				<label class="field">
+					<span>{m.test_run}</span>
+					<select bind:value={chosenTest} disabled={busy}>
+						{#each estimates.tests as test, index (test.basis[0].recordingId)}
+							<option value={index}>
+								{formatDate(test.basis[0].at)} · {formatPace(test.paceSeconds)}
+							</option>
+						{/each}
+					</select>
+				</label>
+				<button type="button" disabled={busy} onclick={() => keep(estimates!.tests[chosenTest])}>
+					{m.save}
+				</button>
+			{:else}
+				<p role="status">{m.no_30min_run}</p>
+			{/if}
 		{/if}
 		<div class="row-actions">
 			<button type="button" class="secondary" disabled={busy} onclick={() => (estimates = null)}>

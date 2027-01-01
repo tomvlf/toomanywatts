@@ -51,7 +51,8 @@ export const fr: Messages = {
 	distance_metres: 'Distance (mètres)',
 	duration_minutes: 'Durée (minutes)',
 	session_effort: 'Effort ressenti (RPE, facultatif)',
-	typed_swim_load_help: 'La charge utilise distance, temps et CSS. Sans CSS elle reste -- ; le RPE est conservé pour Coach.',
+	typed_swim_load_help:
+		'La charge utilise distance, temps et CSS. Sans CSS elle reste -- ; le RPE est conservé pour Coach.',
 
 	stat_distance: 'Distance',
 	stat_time: 'Temps',

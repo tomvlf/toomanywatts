@@ -176,7 +176,10 @@ describe('swimming calibration', () => {
 			{ id: 'library:swim-100', category: 'endurance', workout: workout(100) },
 			{ id: 'library:swim-200', category: 'endurance', workout: workout(200) }
 		]);
-		expect(result.ok && result.value.entries.map((entry) => entry.copyOf ?? null)).toEqual([null, null]);
+		expect(result.ok && result.value.entries.map((entry) => entry.copyOf ?? null)).toEqual([
+			null,
+			null
+		]);
 		expect(result.ok && result.value.entries.map((entry) => entry.title)).toEqual([
 			'10 × 100 m',
 			'10 × 200 m'

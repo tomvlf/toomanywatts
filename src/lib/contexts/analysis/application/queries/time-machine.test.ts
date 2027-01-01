@@ -225,7 +225,10 @@ describe('hours a week', () => {
 describe('kilometres a week', () => {
 	it('counts only the chosen sport and keeps a missing distance unknown', async () => {
 		const swims = Array.from({ length: 60 }, (_, index) => swim(TODAY - index, 2000));
-		const data = await read([...swims, ride(TODAY, { summary: { distanceM: 90_000 } as NonNullable<Recording['summary']> })]);
+		const data = await read([
+			...swims,
+			ride(TODAY, { summary: { distanceM: 90_000 } as NonNullable<Recording['summary']> })
+		]);
 		expect(kilometresOn(data, 'swim', TODAY)).toBe(14);
 		expect(kilometresOn(data, 'ride', TODAY)).toBe(22.5);
 		const missing = await read(

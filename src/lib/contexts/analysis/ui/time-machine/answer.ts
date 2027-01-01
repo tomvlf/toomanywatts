@@ -70,8 +70,7 @@ export function powerWords(
 		return { line, big: gap ? `${gap > 0 ? '+' : '−'}${Math.abs(gap)} W` : m.as_strong, more };
 	}
 	// A pace is better when it takes less time.
-	const gap =
-		Math.round(paceMetres / then.output) - Math.round(paceMetres / now.output);
+	const gap = Math.round(paceMetres / then.output) - Math.round(paceMetres / now.output);
 	const size = Math.abs(gap) < 60 ? `${Math.abs(gap)} s` : formatClock(Math.abs(gap));
 	return {
 		line,

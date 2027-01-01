@@ -396,7 +396,18 @@ function parseSession(value: unknown): Result<PlanSyncSession> {
 	if (typeof value !== 'object' || value === null)
 		return err('The manifest has a session that is not an object.');
 	const s = value as Record<string, unknown>;
-	const { id, date, workoutId, workoutName, sport, minutes, distanceM, intensity, phase, estimatedTss } = s;
+	const {
+		id,
+		date,
+		workoutId,
+		workoutName,
+		sport,
+		minutes,
+		distanceM,
+		intensity,
+		phase,
+		estimatedTss
+	} = s;
 	if (!isText(id)) return err('The manifest has a session with an invalid id.');
 	if (!isDay(date)) return err(`The manifest session ${id} has an invalid date.`);
 	if (!isText(workoutId)) return err(`The manifest session ${id} has an invalid workout id.`);

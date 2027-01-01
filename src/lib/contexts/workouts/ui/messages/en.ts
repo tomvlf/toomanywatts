@@ -63,7 +63,8 @@ export const en = {
 	log_swim: 'Log this swim',
 	reset_progress: 'Reset progress',
 	pool_swim_only: 'This page is only for swimming workouts.',
-	pool_offline_hint: 'This workout and your progress stay on this device, including when the phone locks.',
+	pool_offline_hint:
+		'This workout and your progress stay on this device, including when the phone locks.',
 
 	/** The origin of a local workout without a calibrated effort. */
 	basic: 'Basic',

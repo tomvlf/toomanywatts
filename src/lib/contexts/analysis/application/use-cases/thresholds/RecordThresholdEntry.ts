@@ -71,9 +71,10 @@ export function checkThresholdEntry(
 		const value = input[field];
 		if (value === null) continue;
 		if (!usable[field]) return err(`${sport.value.label} does not use this threshold.`);
-		const range = field === 'paceSeconds' && sport.value.id === 'swim'
-			? { ...CSS_RANGE, message: 'CSS must be from 0:50 to 4:00 per 100 m.' }
-			: ranges[field];
+		const range =
+			field === 'paceSeconds' && sport.value.id === 'swim'
+				? { ...CSS_RANGE, message: 'CSS must be from 0:50 to 4:00 per 100 m.' }
+				: ranges[field];
 		if (!Number.isFinite(value) || value < range.min || value > range.max)
 			return err(range.message);
 	}

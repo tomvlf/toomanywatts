@@ -98,10 +98,7 @@ function toCatalogItem(
 }
 
 /** One library row in the form the coach reads. */
-const fromLibrary = (
-	entry: CatalogEntry,
-	paceSeconds: number | null
-): WorkoutCatalogItemDto => {
+const fromLibrary = (entry: CatalogEntry, paceSeconds: number | null): WorkoutCatalogItemDto => {
 	const metrics = catalogMetrics(entry, paceSeconds);
 	return {
 		id: entry.id,

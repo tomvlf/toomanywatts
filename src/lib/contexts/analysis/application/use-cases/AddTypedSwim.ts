@@ -29,7 +29,10 @@ export function AddTypedSwim(deps: {
 	bus: EventBus;
 }) {
 	return async (input: TypedSwimInput): Promise<Result<Recording>> => {
-		if (!Number.isFinite(input.recordedAt) || !Number.isFinite(new Date(input.recordedAt).getTime()))
+		if (
+			!Number.isFinite(input.recordedAt) ||
+			!Number.isFinite(new Date(input.recordedAt).getTime())
+		)
 			return err('Swim date and time must be valid.');
 		if (!Number.isFinite(input.distanceM) || input.distanceM <= 0)
 			return err('Swim distance must be greater than zero metres.');
