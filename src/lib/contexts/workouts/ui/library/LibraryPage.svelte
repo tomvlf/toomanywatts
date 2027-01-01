@@ -261,7 +261,9 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	}
 	.rounds {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
+		justify-content: flex-end;
 	}
 	.sport {
 		display: flex;
