@@ -497,9 +497,9 @@
 						{#if !previewed.ok}
 							<p>{previewed.error}</p>
 						{:else}
-							{@const v = previewed.value}
-							{@const before = zoneThreshold(v.before)}
-							{@const after = zoneThreshold(v.after)}
+							{const v = $derived(previewed.value)}
+							{const before = $derived(zoneThreshold(v.before))}
+							{const after = $derived(zoneThreshold(v.after))}
 							<ul>
 								{#if v.replaces && v.replaces[valueField] != null}
 									<li>{m.replaces(formatDate(v.replaces.effectiveFrom, 'date', 'UTC'))}</li>
@@ -541,7 +541,7 @@
 			<h3>{m.earlier}</h3>
 			<ul class="past">
 				{#each past as entry (entry.id)}
-					{@const date = formatDate(entry.effectiveFrom, 'date', 'UTC')}
+					{const date = $derived(formatDate(entry.effectiveFrom, 'date', 'UTC'))}
 					<li>
 						<span>{date}</span>
 						<b>{pastValue(entry)}{estimated(entry) ? m.estimated_paren : ''}</b>

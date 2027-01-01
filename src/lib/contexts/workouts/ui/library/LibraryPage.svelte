@@ -98,7 +98,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	<div class="tools">
 		<div class="sport" role="group" aria-label={m.sport}>
 			{#each Object.values(SPORTS) as sport (sport.id)}
-				{@const icon = sportIcon(sport.id)}
+				{const icon = $derived(sportIcon(sport.id))}
 				<button
 					type="button"
 					aria-pressed={choice.sport === sport.id}
@@ -108,7 +108,10 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 						choice = { ...choice, sport: sport.id };
 					}}
 				>
-					{#if icon}<LibraryIcon name={icon} />{:else}{sportName(sport.id, sport.label).slice(0, 2)}{/if}
+					{#if icon}<LibraryIcon name={icon} />{:else}{sportName(sport.id, sport.label).slice(
+							0,
+							2
+						)}{/if}
 				</button>
 			{/each}
 		</div>
@@ -139,12 +142,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 <div class="lib library">
 	{#if readable}
 		<div class="page">
-			<TimeAndEffort
-				bind:feel={choice.feel}
-				bind:minutes={choice.minutes}
-				{counts}
-				top={tools}
-			/>
+			<TimeAndEffort bind:feel={choice.feel} bind:minutes={choice.minutes} {counts} top={tools} />
 			<section class="answer" aria-label={m.workouts} aria-busy={!result}>
 				{#if !result}
 					<div class="waiting"></div>

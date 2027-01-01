@@ -57,7 +57,7 @@
 	<span class="cell {column}"><span class="visually-hidden">{name}</span> {value}</span>
 {/snippet}
 
-<a class="row" class:log={as === 'log'} href={resolve('/activity/[id]', { id: item.id })}>
+<a class={['row', { log: as === 'log' }]} href={resolve('/activity/[id]', { id: item.id })}>
 	{#if as === 'log'}
 		<span class="day">
 			{#if day}<b>{Number(day.slice(8))}</b><small>{weekdayShort(day)}</small>{/if}
@@ -79,7 +79,11 @@
 		{@render cell(m.stat_time, time, 'time')}
 		{@render cell(m.stat_climbing, formatUp(item.elevationGainM), 'climbing')}
 		{@render cell(m.stat_speed, formatSpeed(item.sport, item.avgSpeedKmh), 'speed')}
-		{@render cell(m.stat_heart_rate, item.avgHr === null ? '--' : String(Math.round(item.avgHr)), 'hr')}
+		{@render cell(
+			m.stat_heart_rate,
+			item.avgHr === null ? '--' : String(Math.round(item.avgHr)),
+			'hr'
+		)}
 		{@render cell(
 			m.stat_power,
 			item.avgPower === null ? '--' : `${Math.round(item.avgPower)} W`,

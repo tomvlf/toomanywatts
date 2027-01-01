@@ -111,7 +111,7 @@
 				</div>
 			{/if}
 		</div>
-		<div class="shelf" class:many={records.length > 3} role="list" bind:this={shelf}>
+		<div class={['shelf', { many: records.length > 3 }]} role="list" bind:this={shelf}>
 			{#each records as record (record.id)}
 				<div class="album" role="listitem">
 					<ShelfDisc

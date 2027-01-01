@@ -104,7 +104,7 @@
 		<h1>{detail.value.name}</h1>
 		{#if detail.value.namedVariant}<p>{detail.value.namedVariant}</p>{/if}
 		{#if detail.value.profile}
-			{@const course = { kind: 'climb' as const, id: detail.value.climb.id }}
+			{const course = $derived({ kind: 'climb' as const, id: detail.value.climb.id })}
 			<button class="go start" onclick={() => startRoad(course)}>{m.start}</button>
 		{/if}
 		<ClimbDetailMap detail={detail.value} {tiles} />

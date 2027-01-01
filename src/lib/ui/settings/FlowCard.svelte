@@ -32,12 +32,12 @@
 	} = $props();
 </script>
 
-<li class="card" class:on={state.on} data-wire={state.on ? 'on' : 'off'}>
+<li class={['card', { on: state.on }]} data-wire={state.on ? 'on' : 'off'}>
 	<a href="#{panel}" aria-haspopup="dialog">
 		<SettingIcon name={icon} />
 		<span class="what">
 			<span class="title">{title}</span>
-			<span class="text" class:problem={state.problem}>{state.text}</span>
+			<span class={['text', { problem: state.problem }]}>{state.text}</span>
 		</span>
 		{#if action}<span class="action">{action}</span>{/if}
 	</a>

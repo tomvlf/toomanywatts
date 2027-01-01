@@ -614,7 +614,7 @@
 		{/key}
 	</section>
 {:else if overview && day}
-	{@const { card } = day.road}
+	{const { card } = $derived(day.road)}
 	<CoachRoad
 		bind:this={road}
 		overview={day.road}
@@ -704,8 +704,8 @@
 				open={true}
 				onclose={() => (planSheet = null)}
 			>
-				{@const ids = overview.plan.weeks.flatMap(({ sessions }) =>
-					sessions.map(({ workoutId }) => workoutId)
+				{const ids = $derived(
+					overview.plan.weeks.flatMap(({ sessions }) => sessions.map(({ workoutId }) => workoutId))
 				)}
 				{#await workoutTitles(ids).catch(() => null)}
 					<PlanView plan={overview.plan} audit={overview.audit} />

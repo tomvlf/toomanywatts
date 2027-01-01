@@ -9,8 +9,8 @@
  * One pixel is therefore tolerated; larger overflow keeps the scrollport. Without ResizeObserver the
  * stylesheet's `auto` fallback remains in force rather than risking clipped content.
  */
-export function overflowWhenNeeded(element: HTMLElement): { destroy: () => void } {
-	if (typeof ResizeObserver === 'undefined') return { destroy: () => {} };
+export function overflowWhenNeeded(element: HTMLElement): () => void {
+	if (typeof ResizeObserver === 'undefined') return () => {};
 	/** Measure the browser's integer scroll range, tolerating only its opposite rounding directions. */
 	const measure = () => {
 		element.dataset.overflow = element.scrollHeight - element.clientHeight > 1 ? 'auto' : 'clip';
@@ -28,10 +28,8 @@ export function overflowWhenNeeded(element: HTMLElement): { destroy: () => void 
 					measure();
 				});
 	mutations?.observe(element, { childList: true, subtree: true, characterData: true });
-	return {
-		destroy: () => {
-			observer.disconnect();
-			mutations?.disconnect();
-		}
+	return () => {
+		observer.disconnect();
+		mutations?.disconnect();
 	};
 }

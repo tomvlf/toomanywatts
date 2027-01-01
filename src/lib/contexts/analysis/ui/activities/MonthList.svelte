@@ -106,10 +106,10 @@
 			</thead>
 			<tbody>
 				{#each summary.months as month (month.first)}
-					{@const name = formatDate(month.first, 'month')}
-					{@const expanded = open.includes(month.first)}
-					{@const id = `kinds-${month.first}`}
-					<tr class="month" class:expanded>
+					{const name = $derived(formatDate(month.first, 'month'))}
+					{const expanded = $derived(open.includes(month.first))}
+					{const id = $derived(`kinds-${month.first}`)}
+					<tr class={['month', { expanded }]}>
 						<th scope="row">
 							<button type="button" class="link" onclick={() => showMonth(month.first)}>
 								{name}
@@ -139,7 +139,7 @@
 						<td>
 							<span class="days">
 								<span class="strip" aria-hidden="true">
-									{#each month.activeDays as active, index (index)}<i class:active></i>{/each}
+									{#each month.activeDays as active, index (index)}<i class={{ active }}></i>{/each}
 								</span>
 								<span>
 									{month.activeCount}/{month.activeDays.length}<span class="visually-hidden">

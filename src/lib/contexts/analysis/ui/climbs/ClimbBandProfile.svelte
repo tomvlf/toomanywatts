@@ -231,7 +231,7 @@
 	</thead>
 	<tbody>
 		{#each profile.bands as band (band.startM)}
-			{@const index = classOf(band.grade)}
+			{const index = $derived(classOf(band.grade))}
 			<tr>
 				<td>{km(band.startM)}</td>
 				<td>{km(band.endM)}</td>

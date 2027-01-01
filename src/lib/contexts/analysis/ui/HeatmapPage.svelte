@@ -316,7 +316,7 @@ the activities that used it.
 	</svg>
 {/snippet}
 
-<div class="heatmap" class:night={isEmpty} bind:clientWidth={width} bind:clientHeight={height}>
+<div class={['heatmap', { night: isEmpty }]} bind:clientWidth={width} bind:clientHeight={height}>
 	{#if isEmpty && width > 0 && height > 0}
 		<Drawing
 			art={EMPTY.glow(width, height, width > 700)}
@@ -404,7 +404,7 @@ the activities that used it.
 							</button>
 						</h2>
 						<p>{words.roads}</p>
-						<p class:new={words.isNew}>{words.news}</p>
+						<p class={{ new: words.isNew }}>{words.news}</p>
 					{:else}
 						<h2>{m.your_roads}</h2>
 						<p>{m.km_of_roads(kilometres(shown.undated.km))}</p>
@@ -453,7 +453,7 @@ the activities that used it.
 
 <Sheet title={m.on_this_road} bind:open={roadOpen} onclose={() => (spot = null)}>
 	{#if spot}
-		{@const place = spot}
+		{const place = $derived(spot)}
 		<RoadActivities found={byThen} onleave={() => (left = { sport, chosen, view, spot: place })} />
 	{/if}
 </Sheet>

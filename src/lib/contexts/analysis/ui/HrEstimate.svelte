@@ -66,7 +66,9 @@ chooses it.
 		if (busy) return;
 		busy = true;
 		errorMessage = successMessage = '';
-		const result = await settled(() => record({ sport, effectiveFrom: item.effectiveFrom, hr: item.hr }));
+		const result = await settled(() =>
+			record({ sport, effectiveFrom: item.effectiveFrom, hr: item.hr })
+		);
 		busy = false;
 		if (!result.ok) {
 			errorMessage = result.error;
@@ -89,7 +91,7 @@ chooses it.
 		{#if estimates.atFtp}
 			<h4>{m.heart_rate_at_ftp}</h4>
 			{#if estimates.atFtp.ok}
-				{@const item = estimates.atFtp.value}
+				{const item = $derived(estimates.atFtp.value)}
 				<p>{item.hr} bpm · {item.ftp} W · {m.stretches_count(item.points)} · r² {item.r2}</p>
 				<button type="button" disabled={busy} onclick={() => keep(item)}>
 					{m.save_hr(item.hr)}
@@ -102,7 +104,7 @@ chooses it.
 		{#if estimates.atPace}
 			<h4>{m.heart_rate_at_threshold_pace}</h4>
 			{#if estimates.atPace.ok}
-				{@const item = estimates.atPace.value}
+				{const item = $derived(estimates.atPace.value)}
 				<p>
 					{item.hr} bpm · {formatPace(item.paceSeconds)} · {m.stretches_count(item.points)} · r² {item.r2}
 				</p>
@@ -116,7 +118,7 @@ chooses it.
 
 		<h4>{m.best_20_minutes}</h4>
 		{#if estimates.bestTwenty.ok}
-			{@const item = estimates.bestTwenty.value}
+			{const item = $derived(estimates.bestTwenty.value)}
 			<p>
 				{item.hr} bpm · {m.pct_of_best_hr(item.bestHr)} · {formatDate(
 					item.effectiveFrom,

@@ -131,12 +131,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 
 <!-- The swipe is a shortcut: the days of the week are buttons in the card. -->
 <section
-	class="pic"
-	class:wide
-	class:absent={view.look.absent}
-	class:fresh
-	class:ride={old}
-	class:leaving
+	class={['pic', { wide, absent: view.look.absent, fresh, ride: old, leaving }]}
 	aria-label={m.day_today}
 	bind:clientWidth={w}
 	bind:clientHeight={h}
@@ -207,8 +202,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	{#if form && (!picture || picture.says)}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the route resolves it -->
 		<a
-			class="says {picture?.says?.where ?? ''}"
-			class:hidden={!picture}
+			class={[`says ${picture?.says?.where ?? ''}`, { hidden: !picture }]}
 			href={form.href}
 			aria-label={m.form_label(form.word)}
 			bind:offsetWidth={balloon}

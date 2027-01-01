@@ -1,1 +1,0 @@
-import{i as e}from"./BzmmMfxA.js";var t=(t,n)=>`${Math.floor(t/1e3)}:${e(n)}`,n=(e,n)=>[0,-1e3,1e3].map(r=>t(e+r,n));export{t as n,n as t};

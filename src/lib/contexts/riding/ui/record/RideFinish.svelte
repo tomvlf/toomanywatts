@@ -198,7 +198,7 @@ The screen after a ride: how it went, and save or throw away.
 				{#if line}<p class="f-line">{line}</p>{/if}
 				<dl class="f-big">
 					{#each figures as figure (figure.label)}
-						{@const [value, unit] = split(figure.value)}
+						{const [value, unit] = $derived(split(figure.value))}
 						<div>
 							<dt>{figure.label}</dt>
 							<dd>

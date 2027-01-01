@@ -179,7 +179,7 @@
 		{#each day.items as item (item.key)}
 			{#if item.session}
 				{#await workout(item.session.workoutId) then found}
-					{@const line = sessionLine(item, found.title)}
+					{const line = $derived(sessionLine(item, found.title))}
 					<div class="item">
 						<div class="line">
 							<h2>
@@ -208,7 +208,7 @@
 							</h2>
 							<b>{hours(item.minutes)}</b>
 						</div>
-						{#if line}<p class:note={lineIsWarn(item)}>{line}</p>{/if}
+						{#if line}<p class={{ note: lineIsWarn(item) }}>{line}</p>{/if}
 						{#if item.session.movedFrom}
 							<p class="moved">{m.moved_from(shortDay(item.session.movedFrom))}</p>
 						{/if}

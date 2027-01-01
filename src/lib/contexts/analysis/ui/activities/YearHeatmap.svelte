@@ -116,13 +116,11 @@
 			{#each weeks as week, w (w)}
 				{#each week as day, d (d)}
 					{#if day}
-						{@const totals = days.get(day)}
-						{@const level = heatLevel(totals, metric)}
+						{const totals = $derived(days.get(day))}
+						{const level = $derived(heatLevel(totals, metric))}
 						<button
 							type="button"
-							class="cell"
-							class:unknown={level === 'unknown'}
-							class:today={day === today}
+							class={['cell', { unknown: level === 'unknown', today: day === today }]}
 							data-day={day}
 							data-level={level}
 							style:grid-column={w + 2}

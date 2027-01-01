@@ -449,8 +449,7 @@
 
 <!-- The chart is the keyboard's way along the route; the map only adds the pointer's. -->
 <div
-	class="map"
-	class:panning
+	class={['map', { panning }]}
 	role="group"
 	aria-label={label}
 	bind:this={host}

@@ -9,9 +9,20 @@ Back does.
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { bus, selectedSport, phoneCopyWaits, startIntervalsSync, startPhoneBackup } from '$lib/composition';
+	import {
+		bus,
+		selectedSport,
+		phoneCopyWaits,
+		startIntervalsSync,
+		startPhoneBackup
+	} from '$lib/composition';
 	import { getSport, sportName } from '$lib/shared-kernel/sports';
-	import { colorScheme, isNative, language, registerServiceWorker } from '$lib/contexts/app-shell/module';
+	import {
+		colorScheme,
+		isNative,
+		language,
+		registerServiceWorker
+	} from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
 	import AppNav from '$lib/contexts/app-shell/ui/AppNav.svelte';
 	import { rideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
@@ -145,7 +156,9 @@ Back does.
 	/** A ride without a session, in the sport last looked at. */
 	function freeRide() {
 		const sport = getSport(selectedSport.id);
-		const name = sport.ok ? sportName(sport.value.id, sport.value.label) : sportName('ride', 'Ride');
+		const name = sport.ok
+			? sportName(sport.value.id, sport.value.label)
+			: sportName('ride', 'Ride');
 		return {
 			label: m.free_sport(name),
 			sport: selectedSport.id
@@ -189,7 +202,9 @@ Back does.
 	{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>
 			{m.apply_update}
 		</button>{/if}
-	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">{m.update_refusal}</p>{/if}
+	{#if refusal && !page.url.pathname.startsWith('/player')}<p role="status">
+			{m.update_refusal}
+		</p>{/if}
 	{#if older && !page.url.pathname.startsWith('/player')}
 		<p role="status">
 			{m.updated_other_tab}
@@ -209,7 +224,7 @@ Back does.
      words and every date and number formats itself in the new locale. -->
 {#key locale.active}
 	{#if !rideFocus.on}<AppNav pathname={page.url.pathname} {freeRide} {readToday} />{/if}
-	<main id="main-content" class="wrap" class:bleed tabindex="-1">
+	<main id="main-content" class={['wrap', { bleed }]} tabindex="-1">
 		<div class="shell-notices">{@render shellNotices()}</div>
 		{@render children()}
 	</main>

@@ -202,7 +202,8 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 				</select>
 			</label>
 			<label>
-				{m.target} <input
+				{m.target}
+				<input
 					type="number"
 					bind:value
 					step={mode === 'speed' ? 0.01 : mode === 'incline' ? 0.1 : mode === 'erg' ? 5 : 0.5}
@@ -220,7 +221,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 		<h3>{m.known}</h3>
 		<ul class="known">
 			{#each saved as device (device.id)}
-				{@const retired = retiredProtocolNotice(device.protocol)}
+				{const retired = $derived(retiredProtocolNotice(device.protocol))}
 				<li>
 					<span>{device.name} <small>{m.protocols[device.protocol] ?? '--'}</small></span>
 					{#if retired}<p class="help">{retired}</p>{/if}

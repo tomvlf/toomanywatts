@@ -180,7 +180,7 @@
 	<canvas bind:this={canvas} aria-hidden="true"></canvas>
 	{#key `${period.unit} ${period.from}`}
 		{#each labelled as block (block.id)}
-			{@const item = itemOf(block.id)}
+			{const item = $derived(itemOf(block.id))}
 			{#if item}
 				<span
 					class="label"
@@ -206,11 +206,11 @@
 			style:width="{here.width * 100}%"
 		></div>
 	{/if}
-	<div class="columns" class:days={period.unit === 'month'}>
+	<div class={['columns', { days: period.unit === 'month' }]}>
 		{#each columns as column, index (column.start)}
 			<button
 				type="button"
-				class:now={column.now}
+				class={{ now: column.now }}
 				style:flex-grow={column.count}
 				disabled={column.empty}
 				aria-label={column.name}

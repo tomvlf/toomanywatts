@@ -129,7 +129,7 @@
 	</div>
 	<p class="months" aria-hidden="true">
 		{#each months as { name, short, on }, m (m)}
-			<span class:on>
+			<span class={{ on }}>
 				<span class="full">{short}</span>
 				<span class="initial">{name[0]}</span>
 			</span>

@@ -1,1 +1,0 @@
-import{n as e,r as t}from"./BAdIKY6E.js";var n=`https://api.mistral.ai/v1`,r=`mistral-small-latest`;function i(n){let r=n.trim();return r?r.length>200||!/^[\x21-\x7e]+$/.test(r)?e(`That does not look like a Mistral API key: copy it from console.mistral.ai.`):t(r):e(`Enter your Mistral API key.`)}var a=e=>e.slice(-4);export{i,n,a as r,r as t};

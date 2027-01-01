@@ -300,12 +300,11 @@
 
 <section aria-labelledby="timeline-heading">
 	<h2 id="timeline-heading">{m.through_the_activity}</h2>
-	<p class="legend" aria-label={m.chart_lines}>
+	<p class="legend" role="group" aria-label={m.chart_lines}>
 		{#each line.channels as channel (channel)}
 			<span>
 				<span
-					class="chip"
-					class:dashed={channel === 'target'}
+					class={['chip', { dashed: channel === 'target' }]}
 					style="--chip: var({CHANNELS[channel].token})"
 				></span>
 				{CHANNELS[channel].label}

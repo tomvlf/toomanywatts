@@ -1,1 +1,0 @@
-import{r as e}from"./BAdIKY6E.js";import"./CRtTRNMw.js";var t=t=>()=>{let n=t.state.read();if(!n.ok)return n;if(n.value){let{athleteId:e,from:r}=n.value,i=t.state.write({athleteId:e,from:r,next:r,seen:[],initial:!0,rules:2});if(!i.ok)return i}let r=t.weightImport.write(null);if(!r.ok)return r;let i=t.remoteFtp.write(null);return i.ok?e(void 0):i};export{t as ForgetImports};

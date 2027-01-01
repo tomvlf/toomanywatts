@@ -115,7 +115,7 @@
 				{#each legend(metric) as entry (entry.level)}
 					<li>
 						<i
-							class:unknown={entry.level === 'unknown'}
+							class={{ unknown: entry.level === 'unknown' }}
 							style:background={entry.level === 'unknown' ? undefined : HEAT_COLORS[entry.level]}
 							aria-hidden="true"
 						></i>{entry.label}
@@ -148,8 +148,8 @@
 			</thead>
 			<tbody>
 				{#each summary.kinds as { label, totals } (label)}
-					{@const seconds = totals.movingSeconds.sum}
-					{@const metres = totals.distanceM.sum}
+					{const seconds = $derived(totals.movingSeconds.sum)}
+					{const metres = $derived(totals.distanceM.sum)}
 					<tr>
 						<th scope="row">{label}</th>
 						<td>{totals.activities}</td>

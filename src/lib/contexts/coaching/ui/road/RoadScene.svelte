@@ -380,13 +380,13 @@
 			<div id="stops">
 				{#if frame}
 					{#each frame.stops as stop (stop.index)}
-						{@const place = size ? stoneStop(stop, size, season, at, wide) : stop}
-						{@const week = weeks[stop.index]}
+						{const place = $derived(size ? stoneStop(stop, size, season, at, wide) : stop)}
+						{const week = $derived(weeks[stop.index])}
 						<button
-							class="stop"
-							class:left={place.left}
-							class:done={stop.index < (currentWeek ?? 0)}
-							class:here={stop.here}
+							class={[
+								'stop',
+								{ left: place.left, done: stop.index < (currentWeek ?? 0), here: stop.here }
+							]}
 							style:transform="translate({place.x}px, {place.y}px)"
 							style:--size="{place.size}px"
 							style:--s={stop.scale}
@@ -435,8 +435,7 @@
 			{/if}
 			{#if frame}
 				<span
-					class="rider"
-					class:wide
+					class={['rider', { wide }]}
 					id="rider"
 					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm
 						? 0

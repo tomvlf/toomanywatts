@@ -100,7 +100,7 @@
 					{#each visible as column (column.key)}
 						<th
 							scope="col"
-							class:num={column.numeric}
+							class={{ num: column.numeric }}
 							aria-sort={sortKey === column.key
 								? descending
 									? 'descending'
@@ -148,7 +148,7 @@
 									</div>
 								</td>
 							{:else}
-								{@const cell = numeric(column, item)}
+								{const cell = $derived(numeric(column, item))}
 								<td class="num">
 									{cell.value}{#if cell.unit}<small> {cell.unit}</small>{/if}
 									{#if column.key === 'load' && item.tss != null && item.loadMethod && item.loadMethod !== 'none'}
@@ -167,8 +167,8 @@
 							{#if index === 0}
 								<th scope="row">{m.total}</th>
 							{:else if column.total}
-								{@const total = totals[column.key]}
-								{@const cell = formatCell(column.key, total?.sum ?? null, true)}
+								{const total = $derived(totals[column.key])}
+								{const cell = $derived(formatCell(column.key, total?.sum ?? null, true))}
 								<td class="num">
 									{cell.value}{#if cell.unit}<small> {cell.unit}</small>{/if}
 									{#if total && total.counted > 0 && total.counted < items.length}

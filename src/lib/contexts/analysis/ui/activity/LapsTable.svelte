@@ -120,7 +120,7 @@
 			</thead>
 			<tbody>
 				{#each sorted as row (row.key)}
-					<tr class:work={row.work}>
+					<tr class={{ work: row.work }}>
 						<th scope="row">{row.step}</th>
 						<td>
 							{formatClock(row.ridden)}{#if row.extendedBy}<span class="muted">

@@ -19,10 +19,10 @@
 </script>
 
 {#if found.ok}
-	{@const sport = found.value}
-	{@const data = record.performance}
-	{@const pace = sport.unit === 'pace'}
-	{@const curve = pace ? data?.paceCurve : data?.powerCurve}
+	{const sport = $derived(found.value)}
+	{const data = $derived(record.performance)}
+	{const pace = $derived(sport.unit === 'pace')}
+	{const curve = $derived(pace ? data?.paceCurve : data?.powerCurve)}
 	{#if summary}
 		<h2>
 			{record.simulated

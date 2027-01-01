@@ -23,7 +23,7 @@
 				<span>{effort.label}</span>
 				<i>
 					{#if effort.share !== null}
-						<b class:best={effort.best} style:width={`${effort.share * 100}%`}></b>
+						<b class={{ best: effort.best }} style:width={`${effort.share * 100}%`}></b>
 					{/if}
 				</i>
 				<strong>{effort.watts}</strong>

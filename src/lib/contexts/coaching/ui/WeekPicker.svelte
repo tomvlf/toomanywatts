@@ -45,8 +45,8 @@
 
 <div class="week" role="group" aria-label={m.training_days}>
 	{#each days as { label, short, weekday } (weekday)}
-		{@const on = chosen.includes(weekday)}
-		{@const day = on ? planned.find((item) => item.weekday === weekday) : undefined}
+		{const on = $derived(chosen.includes(weekday))}
+		{const day = $derived(on ? planned.find((item) => item.weekday === weekday) : undefined)}
 		<button
 			type="button"
 			aria-pressed={on}

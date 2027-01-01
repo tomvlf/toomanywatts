@@ -336,8 +336,8 @@
 {/snippet}
 
 {#snippet neighbour(link: { href: string; label: string } | null, rel: 'prev' | 'next')}
-	{@const word = rel === 'prev' ? m.older : m.newer}
-	{@const icon = rel === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
+	{const word = $derived(rel === 'prev' ? m.older : m.newer)}
+	{const icon = $derived(rel === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7')}
 	{#if link}
 		<!-- eslint-disable svelte/no-navigation-without-resolve (resolved by the page) -->
 		<a
@@ -361,8 +361,8 @@
 	{/if}
 {/snippet}
 
-<div class="page" class:wide bind:clientWidth={width} bind:clientHeight={height}>
-	<div class="stage" class:flat={!plane && (series || nothing)}>
+<div class={['page', { wide }]} bind:clientWidth={width} bind:clientHeight={height}>
+	<div class={['stage', { flat: !plane && (series || nothing) }]}>
 		{#if series && plane && frame}
 			<RouteMap
 				{series}
@@ -410,8 +410,7 @@
 		</div>
 	{/if}
 	<div
-		class="sheet"
-		class:dragging={pulled !== null}
+		class={['sheet', { dragging: pulled !== null }]}
 		bind:this={sheet}
 		style:--height={`${shownHeight}px`}
 	>

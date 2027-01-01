@@ -1,0 +1,1 @@
+import{n}from"../chunks/BLXQ4ufn.js";import{t}from"../chunks/BlJ2FytV.js";var e=n({load:()=>r}),r=({params:n})=>{t(308,`/workout/${n.id}`)};export{e as universal};

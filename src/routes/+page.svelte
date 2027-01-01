@@ -190,9 +190,7 @@
 		const calendar = await app.planCalendar(shiftDay(now, -1), shiftDay(now, 1));
 		if (!calendar.ok) return calendar;
 		const current = calendar.value.weeks.find((item) => item.days.some((day) => day.today));
-		return current
-			? { ok: true, value: current }
-			: { ok: false, error: m.week_not_in_calendar };
+		return current ? { ok: true, value: current } : { ok: false, error: m.week_not_in_calendar };
 	}
 
 	/** Reads the form of each day. */
@@ -465,7 +463,7 @@
 
 	{#snippet panel()}
 		{#if !first}
-			<div class="week-scroll" data-overflow="auto" use:overflowWhenNeeded>
+			<div class="week-scroll" data-overflow="auto" {@attach overflowWhenNeeded}>
 				<div class="head">
 					<h2><a href={resolve('/calendar')}>{m.this_week}</a></h2>
 					{#if calendarWeek}<span>{weekTime(calendarWeek)}</span>{/if}
@@ -502,8 +500,7 @@
 				{#each buttons as button, i (button.kind)}
 					<button
 						type="button"
-						class="go"
-						class:quiet={i || button.kind === 'today'}
+						class={['go', { quiet: i || button.kind === 'today' }]}
 						disabled={saving}
 						onclick={() => press(button)}
 					>

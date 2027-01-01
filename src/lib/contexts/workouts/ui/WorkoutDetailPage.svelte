@@ -158,8 +158,8 @@ The page of one workout.
 			{/if}
 		</div>
 	{:else}
-		{@const opened = workout.value}
-		{@const title = entry?.title ?? opened.name}
+		{const opened = $derived(workout.value)}
+		{const title = $derived(entry?.title ?? opened.name)}
 		<div class="picture">
 			<div class="tools">
 				<BackButton href={resolve('/library')} />
@@ -213,7 +213,7 @@ The page of one workout.
 				<ol>
 					{#if sampled && entry}
 						{#each rows as row (row.start)}
-							<li class:at={isAt(row.start, row.end)}>
+							<li class={{ at: isAt(row.start, row.end) }}>
 								{#if row.repeat > 1}<strong class="repeat">{row.repeat} ×</strong>{/if}
 								<span class="parts">
 									{#each row.parts as step (step.start)}
@@ -230,8 +230,8 @@ The page of one workout.
 					{:else}
 						<!-- Your own workout shows its targets as you wrote them. -->
 						{#each opened.steps as step, index (index)}
-							{@const drawn = sampled?.segments[index]}
-							<li class:at={drawn && isAt(drawn.start, drawn.end)}>
+							{const drawn = $derived(sampled?.segments[index])}
+							<li class={{ at: drawn && isAt(drawn.start, drawn.end) }}>
 								<span class="parts">
 									{@render part(
 										segmentFill({ zone: drawn?.zone ?? null }),

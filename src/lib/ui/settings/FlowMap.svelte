@@ -75,8 +75,8 @@
 	<div class="map" bind:this={map}>
 		<svg class="wires" aria-hidden="true" focusable="false">
 			{#each wires as wire, index (index)}
-				<path d={wire.d} class:on={wire.on} />
-				<circle cx={wire.x} cy={wire.y} r="5" class:on={wire.on} />
+				<path d={wire.d} class={{ on: wire.on }} />
+				<circle cx={wire.x} cy={wire.y} r="5" class={{ on: wire.on }} />
 			{/each}
 		</svg>
 		<section class="side" aria-labelledby="flow-in">

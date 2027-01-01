@@ -169,7 +169,7 @@ The chat page.
 {/snippet}
 
 {#snippet answer(turn: Turn<P>)}
-	{@const { headline, paragraphs } = splitAnswer(turn.text)}
+	{const { headline, paragraphs } = $derived(splitAnswer(turn.text))}
 	{#if headline}<h2>{headline}</h2>{/if}
 	{#if turn.shown}
 		<figure>
@@ -318,7 +318,9 @@ The chat page.
 									: m.ai_off_riding}
 						</b>
 						{#if blocked === 'connect'}
-							<button type="button" class="go" onclick={() => (sheet = 'connect')}>{m.connect}</button>
+							<button type="button" class="go" onclick={() => (sheet = 'connect')}>
+								{m.connect}
+							</button>
 						{:else if blocked === 'offline'}
 							<button type="button" class="go" onclick={onretry}>{m.try_again}</button>
 						{/if}

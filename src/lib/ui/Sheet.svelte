@@ -105,10 +105,7 @@
 
 <dialog
 	bind:this={dialog}
-	class="sheet"
-	class:large
-	class:night
-	class:pulled={pulled > 0}
+	class={['sheet', { large, night, pulled: pulled > 0 }]}
 	style:translate={pulled > 0 ? `0 ${pulled}px` : null}
 	data-in-address={inAddress || undefined}
 	aria-label={title}

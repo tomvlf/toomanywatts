@@ -69,18 +69,20 @@ The field with which the athlete adds a route from a file.
 </script>
 
 <div class="gpx-import">
-	<label class:face={!!face}>
+	<label class={{ face: !!face }}>
 		{#if face}{@render face()}{:else}{m.import_gpx_route}{/if}
 		<input
 			type="file"
-			class:visually-hidden={!!face}
+			class={{ 'visually-hidden': !!face }}
 			accept=".gpx,application/gpx+xml"
 			disabled={busy}
 			onchange={pick}
 		/>
 	</label>
 	{#if busy}<p role="status">{m.reading_route}</p>{/if}
-	{#if stored}<p role="status" class:visually-hidden={!!face}>{m.saved_route(stored.name)}</p>{/if}
+	{#if stored}<p role="status" class={{ 'visually-hidden': !!face }}>
+			{m.saved_route(stored.name)}
+		</p>{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 </div>
 

@@ -45,8 +45,7 @@
 		{/if}
 		{#each group.side as id, index (id)}
 			<a
-				class="round"
-				class:first={index === 0}
+				class={['round', { first: index === 0 }]}
 				href={resolve(PAGES[id].href)}
 				aria-label={m.pages[id]}
 			>

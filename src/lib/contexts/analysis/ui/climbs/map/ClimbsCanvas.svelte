@@ -412,8 +412,7 @@
 <!-- Pointer, wheel and keys move it; the buttons and the list do the same without either. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
-	class="map"
-	class:bare={!ground}
+	class={['map', { bare: !ground }]}
 	bind:this={frame}
 	role="application"
 	aria-label={m.map_of_climbs}

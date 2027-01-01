@@ -294,11 +294,13 @@
 <svelte:window onkeydown={(event) => session.key(event)} />
 
 {#if selected.ok}
-	{@const descriptor = selected.value}
+	{const descriptor = $derived(selected.value)}
 	<!-- The heading names the cockpit for screen readers in every state; the screen shows the record. -->
 	<h1 class="visually-hidden">
 		{m.cockpit_title(
-			riding.ok ? sportName(riding.value.id, riding.value.label) : sportName(descriptor.id, descriptor.label)
+			riding.ok
+				? sportName(riding.value.id, riding.value.label)
+				: sportName(descriptor.id, descriptor.label)
 		)}
 	</h1>
 	{#if !session.active}
@@ -334,7 +336,9 @@
 				{#if session.error}<p class="error" role="alert">{session.error}</p>
 					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
 				{#if planError}
-					<p class="error" role="alert">{planError} <a href={resolve('/coach')}>{shellMessages().pages.coach}</a></p>
+					<p class="error" role="alert">
+						{planError} <a href={resolve('/coach')}>{shellMessages().pages.coach}</a>
+					</p>
 				{/if}
 				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
 			{/snippet}

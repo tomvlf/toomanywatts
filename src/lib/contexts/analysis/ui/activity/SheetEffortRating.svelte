@@ -88,8 +88,7 @@
 				tabindex={value === reach ? 0 : -1}
 				aria-label={`${value}, ${ANCHORS[value]}`}
 				aria-pressed={saved === value}
-				class:in={saved !== null && value <= saved}
-				class:guess={saved === null && value === guess}
+				class={{ in: saved !== null && value <= saved, guess: saved === null && value === guess }}
 				onclick={() => tap(value)}
 			>
 				{value}

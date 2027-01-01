@@ -26,8 +26,7 @@ One row in a list of workouts.
 
 <li>
 	<a
-		class="row"
-		class:large
+		class={['row', { large }]}
 		href={resolve('/workout/[id]', { id: item.id })}
 		aria-label="{item.name}, {effort}, {time}"
 	>

@@ -78,7 +78,7 @@
 				</span>
 			</li>
 		{:else if today.ok && today.value}
-			{@const { line, planId, plannedSessionId } = today.value}
+			{const { line, planId, plannedSessionId } = $derived(today.value)}
 			<li>
 				<a
 					href={resolve('/player')}

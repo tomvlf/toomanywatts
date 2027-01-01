@@ -38,7 +38,7 @@ describe('overflowWhenNeeded', () => {
 			}
 		);
 		const fake = element(158, 159);
-		const action = overflowWhenNeeded(fake as unknown as HTMLElement);
+		const stop = overflowWhenNeeded(fake as unknown as HTMLElement);
 		expect(fake.dataset.overflow).toBe('clip');
 		fake.scrollHeight = 160;
 		resize?.();
@@ -46,7 +46,7 @@ describe('overflowWhenNeeded', () => {
 		fake.scrollHeight = 159;
 		mutate?.();
 		expect(fake.dataset.overflow).toBe('clip');
-		action.destroy();
+		stop();
 		expect(disconnectResize).toHaveBeenCalledOnce();
 		expect(disconnectMutations).toHaveBeenCalledOnce();
 	});
@@ -54,8 +54,8 @@ describe('overflowWhenNeeded', () => {
 	it('leaves the stylesheet fallback alone when ResizeObserver is unavailable', () => {
 		vi.stubGlobal('ResizeObserver', undefined);
 		const fake = element(100, 100);
-		const action = overflowWhenNeeded(fake as unknown as HTMLElement);
+		const stop = overflowWhenNeeded(fake as unknown as HTMLElement);
 		expect(fake.dataset.overflow).toBeUndefined();
-		expect(action.destroy).not.toThrow();
+		expect(stop).not.toThrow();
 	});
 });

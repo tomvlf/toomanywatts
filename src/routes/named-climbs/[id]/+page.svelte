@@ -114,7 +114,7 @@
 				<p role="status">{m.not_ridden_yet}</p>
 			{:else}
 				<ClimbAttemptsTable attempts={attempts(detail.value)} />
-				{@const late = detail.value.attempts.filter((attempt) => attempt.joinedM > 0)}
+				{const late = $derived(detail.value.attempts.filter((attempt) => attempt.joinedM > 0))}
 				{#if late.length}
 					<p role="note">
 						{m.partial_ascents(late.length)}
