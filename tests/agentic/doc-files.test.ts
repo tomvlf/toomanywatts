@@ -1,36 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // The documents that explain the app as it is now may only name files that exist. Plans, proposals
 // and SCAFFOLD.md tell about another moment and are left out.
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
-const list = (folder: string) =>
-	readdirSync(folder, { recursive: true, encoding: 'utf8' }).map(
-		(name) => `/${join(folder, name).replaceAll('\\', '/')}`
-	);
+/** The files of the repository: one that only the build makes is missing for everybody else. */
+const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+	encoding: 'utf8',
+	maxBuffer: 64 * 1024 * 1024
+})
+	.split('\n')
+	.filter((name) => name && !name.startsWith('android/app/src/main/assets/'))
+	.map((name) => `/${name}`);
 
 it('names only files that exist', () => {
-	const src = list('src');
-	const files = [
-		...src,
-		...[
-			'tests',
-			'e2e',
-			'e2e-pwa',
-			'scripts',
-			'docs',
-			'static',
-			'worker',
-			'.github',
-			'plans',
-			'proposals'
-		].flatMap(list),
-		...readdirSync('.').map((name) => `/${name}`),
-		...list('android/app/src/main/java')
-	];
 	const documents = [
-		...src.filter((path) => /\/(CONTEXT|REFERENCE)\.md$/.test(path)).map((path) => path.slice(1)),
+		...files
+			.filter((path) => /^\/src\/.*\/(CONTEXT|REFERENCE)\.md$/.test(path))
+			.map((path) => path.slice(1)),
 		'AGENTS.md',
 		'docs/DESIGN.md',
 		'docs/i18n.md',

@@ -133,7 +133,7 @@ section for the feature you are changing.
   `WishForClimb` keeps "Want to ride": one row per catalog climb in the backed-up store `analysis.wishes`
   (`analysis-019`, v37). A wish stays when the climb is ridden or leaves the catalog, and then no longer shows.
 - The atlas files are static and same-origin: `scripts/build-climb-catalog.mjs` (`npm run climbs:index`) writes
-  `static/climbs/map-*.json.gz` and `ground-*.json.gz`, named by `manifest.json`; the format is
+  `static/climbs/map-*.json.gz` and `ground-*.json.gz`, named by a manifest that the build makes; the format is
   `src/lib/formats/climb-map.ts`, unpacked in `climb-atlas.codec.worker.ts`. `data/climb-heights.json` holds hill
   shapes from Copernicus EU-DEM, sampled by `scripts/sample-climb-heights.mjs` along catalog roads only, never along
   a ridden track. A shape too far from the published gain is refused, and its climb shows its road from above.
