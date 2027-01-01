@@ -5,10 +5,20 @@
 
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
 import { hours } from '$lib/shared-kernel/format';
+import { sportId } from '$lib/shared-kernel/sports';
 import type { ID } from '$lib/shared-kernel/types';
 
 /** Today's session as the Train sheet offers it. */
-export type TrainToday = Readonly<{ line: string; planId: ID; plannedSessionId: ID }>;
+export type TrainToday = Readonly<{
+	/** The workout and its length. */
+	line: string;
+	/** The plan it belongs to. */
+	planId: ID;
+	/** The planned session. */
+	plannedSessionId: ID;
+	/** The swim to read at the pool; null for a sport the app records. */
+	swimId: ID | null;
+}>;
 
 /**
  * What the Train sheet says about today, from the coach's decision; null on a day without a
@@ -26,6 +36,7 @@ export function trainToday(
 	return {
 		line: [workoutName, length].filter(Boolean).join(', '),
 		planId: decision!.planId,
-		plannedSessionId: session.id
+		plannedSessionId: session.id,
+		swimId: sportId(session.sport) === 'swim' ? session.workoutId : null
 	};
 }

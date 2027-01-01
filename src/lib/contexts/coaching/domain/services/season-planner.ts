@@ -432,6 +432,16 @@ function fillSlots(
 	// so it takes the minutes they leave (the last share is everything still open, within its own
 	// availability and the session spike cap) and no other day is shortened to fund it.
 	const ordered = [...slots].sort((a, b) => Number(!!a.longest) - Number(!!b.longest));
+	// The catalog offers the swim test only while the swimmer's threshold is unknown. It takes the
+	// first swim with room for it: short first weeks may have none. A missed test comes again.
+	const cssTest = frame.taper
+		? undefined
+		: season.workouts.find((workout) => workout.planningSlot === 'css-test');
+	let cssTestUsed =
+		!cssTest ||
+		[...progress.weeks.flatMap((item) => item.sessions), ...kept].some(
+			(session) => counts(session) && session.workoutId === cssTest.id
+		);
 	// Freeze exposure at week start so a long selection cannot justify a second increase later
 	// in the same week. When replanning, only completed past sessions are exposure; an
 	// unconfirmed past prescription proves nothing.
@@ -454,20 +464,31 @@ function fillSlots(
 		);
 		// A known load budget requires a comparable estimate even for easy work. With no
 		// budget, hard work still needs a compatible method.
-		const candidates = season.workouts.filter(
-			(workout) =>
-				sportId(workout.sport) === slot.sport &&
-				workout.minutes <= minutesCap &&
-				(workout.intensity === 'easy' ||
-					(mayBeHard &&
-						hard.minutes + workout.minutes <= hardMinuteCap &&
-						comparable(budget, workout))) &&
-				(remainingTss === null ||
-					(comparable(budget, workout) &&
-						workout.estimatedTss !== null &&
-						workout.estimatedTss <= remainingTss))
-		);
-		const selected = progress.choice.best(candidates, phase, !!slot.longest);
+		const testNow =
+			cssTest &&
+			!cssTestUsed &&
+			sportId(cssTest.sport) === slot.sport &&
+			cssTest.minutes <= minutesCap &&
+			(progress.lastHard === null || daysBetween(progress.lastHard, slot.date) >= 2)
+				? cssTest
+				: undefined;
+		const candidates = testNow
+			? [testNow]
+			: season.workouts.filter(
+					(workout) =>
+						!workout.planningSlot &&
+						sportId(workout.sport) === slot.sport &&
+						workout.minutes <= minutesCap &&
+						(workout.intensity === 'easy' ||
+							(mayBeHard &&
+								hard.minutes + workout.minutes <= hardMinuteCap &&
+								comparable(budget, workout))) &&
+						(remainingTss === null ||
+							(comparable(budget, workout) &&
+								workout.estimatedTss !== null &&
+								workout.estimatedTss <= remainingTss))
+				);
+		const selected = testNow ?? progress.choice.best(candidates, phase, !!slot.longest);
 		if (!selected) {
 			rules.push(
 				rule(
@@ -488,6 +509,12 @@ function fillSlots(
 				`${phase}: ${selected.intensity} session.${!supported ? ' Conservative choice because evidence is incomplete.' : ''}`
 			)
 		];
+		if (selected.planningSlot === 'css-test') {
+			cssTestUsed = true;
+			const explanation = `No CSS is known: this 400 m + 200 m test establishes it; the ${selected.minutes}-minute slot is a planning choice, not an estimated swim duration.`;
+			appliedRules.push(rule('css-test', explanation));
+			rules.push(rule('css-test', explanation));
+		}
 		if (slot.longest)
 			appliedRules.push(
 				rule(
@@ -768,12 +795,13 @@ export function buildSeasonPlan(
 		return err(
 			'Replanning needs fresh measured weekly minutes (at most seven days old) for every scheduled sport.'
 		);
-	// Fitness tests are chosen deliberately by the athlete, never slotted automatically.
+	// Fitness tests are chosen deliberately by the athlete, never slotted automatically, except the
+	// swim test that gives a swimmer without a threshold their first one.
 	const workouts = catalog
 		.filter(
 			(workout) =>
 				profiles.some(({ sport }) => sport === sportId(workout.sport)) &&
-				workout.emphasis !== 'test'
+				(workout.emphasis !== 'test' || workout.planningSlot === 'css-test')
 		)
 		.sort(compareId);
 	if (workouts.every((workout) => workout.intensity === 'hard'))

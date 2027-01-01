@@ -5,7 +5,8 @@
  */
 
 import { formatDate } from '$lib/shared-kernel/format';
-import { formatClock } from '$lib/shared-kernel/units';
+import { getSport } from '$lib/shared-kernel/sports';
+import { formatPace } from '$lib/shared-kernel/units';
 import type { Result } from '$lib/shared-kernel/types';
 import type { ThresholdEditInput, ThresholdOverview } from '../../application/dto';
 import type { LabelField } from './body-layout';
@@ -21,13 +22,13 @@ const fieldName = (overview: ThresholdOverview, field: LabelField): string => {
 			: m.ftp;
 };
 
-/** A value as its label shows it: watts, minutes per kilometre or bpm. */
-const showValue = (overview: ThresholdOverview, field: LabelField, value: number): string =>
-	field === 'hr'
-		? `${value} bpm`
-		: overview.unit === 'pace'
-			? `${formatClock(value)} /km`
-			: `${value} W`;
+/** A value as its label shows it: watts, the sport's own pace distance or bpm. */
+const showValue = (overview: ThresholdOverview, field: LabelField, value: number): string => {
+	if (field === 'hr') return `${value} bpm`;
+	if (overview.unit === 'watts') return `${value} W`;
+	const sport = getSport(overview.sport);
+	return sport.ok ? formatPace(value, sport.value.paceMetres ?? 1000).replace(' min/', ' /') : '--';
+};
 
 /** UTC midnight as a date input holds it, such as 2026-12-26. */
 const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);

@@ -45,9 +45,7 @@ function activityName(item: ActivityListItemDto, today: string): string {
 	const day = localDay(item.recordedAt!);
 	const when = whenWord(day, today);
 	const sport = sportName(item.sport, item.sportLabel);
-	return /\d/.test(when)
-		? m.activity_name_date(sport, when)
-		: m.activity_name_day(when, sport);
+	return /\d/.test(when) ? m.activity_name_date(sport, when) : m.activity_name_day(when, sport);
 }
 
 /** What a question can be about: the last activities, the next workout and the plan. */
@@ -62,7 +60,7 @@ export function chatThings(
 		.slice(0, RECENT)
 		.map((item): Thing => ({
 			ref: { kind: 'activity', id: item.id },
-			icon: 'ride',
+			icon: item.sport === 'swim' ? 'swim' : 'ride',
 			name: activityName(item, today),
 			line: `${formatDate(localDay(item.recordedAt!), 'day')}, ${activitySize(item)}`,
 			asks: [m.ask_how_did_it_go, m.ask_too_hard, m.ask_differently]
@@ -123,7 +121,13 @@ export function chatStarters(
 	const list: (Starter | null)[] = [
 		next && { icon: 'calendar', text: m.cant_train(dayWord(next.date, calendar!.today)) },
 		next && { icon: 'legs', text: m.legs_tired },
-		ride ? { icon: 'ride', text: m.how_was(m.ride_words(ride.name)), thing: ride } : null,
+		ride
+			? {
+					icon: ride.icon === 'swim' ? 'swim' : 'ride',
+					text: m.how_was(m.ride_words(ride.name)),
+					thing: ride
+				}
+			: null,
 		ahead ? { icon: 'flag', text: m.ready_for(goal.name) } : null,
 		ride ? { icon: 'up', text: m.getting_fitter } : null,
 		{ icon: 'food', text: m.eat_long_ride },

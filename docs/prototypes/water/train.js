@@ -8,6 +8,7 @@ globalThis.WATERTRAIN = (() => {
 	const { dot, ring } = F;
 	/** TRAIN's helpers, asked while drawing, so the order of the files does not matter. */
 	const stand = (...where) => TRAIN.parts.stand(...where);
+	/** Reuse the training world's hill helper for layered water and banks. */
 	const hills = (...shape) => TRAIN.parts.hills(...shape);
 	/** You in the boat, `deg` degrees from the top of the world. */
 	const boat = (deg, r, s, pose) =>
@@ -38,6 +39,7 @@ globalThis.WATERTRAIN = (() => {
 		fill('M-14 1L-4 -20L0 -25L4 -19L14 1z', '#8b7fce') +
 		fill('M0 -25L4 -19L14 1H2L-2 -10z', '#5f56a8') +
 		fill('M-4 -20L0 -25L4 -19L2 -15L0 -18L-3 -14z', '#ffece4');
+	/** Draw a tiny course buoy with a highlight for a round training world. */
 	const buoy = (color) =>
 		dot([0, -0.6], 2.1, color) + dot([-0.7, -1.3], 0.6, '#fff', 'opacity=".8"');
 	return {

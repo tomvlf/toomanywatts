@@ -15,7 +15,7 @@ test('imports a Strava archive fully offline from the precached shell', async ({
 			buffer: zip
 		});
 		// No network request leaves the origin: the codec worker and parsers are precached.
-		await expect(page.getByText('2 imported, 2 skipped')).toBeVisible();
+		await expect(page.getByText('3 imported, 1 skipped')).toBeVisible();
 	} finally {
 		await page.context().setOffline(false);
 	}

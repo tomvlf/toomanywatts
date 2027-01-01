@@ -85,6 +85,8 @@ export type GoalPlanInput = Readonly<{
 	season?: PhaseSeason;
 	/** With a season: how far the athlete followed it, so the plan continues its own line. */
 	progress?: GoalProgress;
+	/** Whether a saved plan already had its swim test done; the test is then not planned again. */
+	swimTested?: boolean;
 }>;
 
 /**
@@ -166,6 +168,7 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 	// Step 3+4: prescribe and match per week.
 	const sessions: GoalPlannedSession[] = [];
 	const emptySlots: { date: string; rule: AppliedRule }[] = [];
+	let tested = input.swimTested ?? false;
 
 	for (let weekIndex = 0; weekIndex < weeks.length; weekIndex++) {
 		const weekSlots = weeks[weekIndex]!;
@@ -186,25 +189,52 @@ export function generateGoalPlan(input: GoalPlanInput): Result<GoalPlanResult> {
 			if (prescription.slot.date < firstDay) continue;
 			allRules.push(...prescription.appliedRules);
 
-			const workout = matchWorkout(
-				prescription,
-				goal,
-				workouts,
-				phaseOnDate(season, prescription.slot.date),
-				elapsed + weekIndex + index
-			);
+			const slotSport = sportId(prescription.slot.sport ?? goal.sport);
+			// The catalog offers the swim test only while the swimmer's threshold is unknown. It
+			// takes the first swim with room for it, but never one of the last weeks.
+			const cssTest =
+				tested || touchesTaper(taper, week.weekStart)
+					? undefined
+					: workouts.find(
+							(workout) =>
+								workout.planningSlot === 'css-test' &&
+								sportId(workout.sport) === slotSport &&
+								workout.minutes <= prescription.minutes
+						);
+			const workout =
+				cssTest ??
+				matchWorkout(
+					prescription,
+					goal,
+					workouts,
+					phaseOnDate(season, prescription.slot.date),
+					elapsed + weekIndex + index
+				);
+			const appliedRules = cssTest
+				? [
+						...prescription.appliedRules,
+						{
+							id: 'css-test',
+							explanation: `No CSS is known: this 400 m + 200 m test establishes it; the ${cssTest.minutes}-minute slot is a planning choice, not an estimated swim duration.`
+						}
+					]
+				: prescription.appliedRules;
+			if (cssTest) {
+				tested = true;
+				allRules.push(appliedRules[appliedRules.length - 1]!);
+			}
 			if (workout) {
 				sessions.push({
 					id: `${season.startDate}-${prescription.slot.date}-${prescription.role}`,
 					date: prescription.slot.date,
-					sport: sportId(prescription.slot.sport ?? goal.sport),
+					sport: slotSport,
 					role: prescription.role,
 					workoutId: workout.id,
 					minutes: workout.minutes,
 					intensity: workout.intensity,
-					estimatedTss: workout.estimatedTss,
-					...(workout.loadMethod ? { loadMethod: workout.loadMethod } : {}),
-					appliedRules: prescription.appliedRules
+					estimatedTss: cssTest ? null : workout.estimatedTss,
+					...(workout.loadMethod && !cssTest ? { loadMethod: workout.loadMethod } : {}),
+					appliedRules
 				});
 			} else {
 				emptySlots.push({
@@ -265,7 +295,10 @@ function matchWorkout(
 	// Filter by sport and intensity.
 	const candidates = workouts.filter(
 		(w) =>
-			sportId(w.sport) === sport && w.intensity === prescription.intensity && w.emphasis !== 'test'
+			!w.planningSlot &&
+			sportId(w.sport) === sport &&
+			w.intensity === prescription.intensity &&
+			w.emphasis !== 'test'
 	);
 
 	if (candidates.length === 0) return null;

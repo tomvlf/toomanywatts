@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { draftDrawing, type DraftStep } from './editor';
+import { draftDrawing, draftStep, type DraftStep } from './editor';
 
 const power = (minutes: number | undefined, from: string): DraftStep => ({
 	minutes,
@@ -33,6 +33,34 @@ describe('draftDrawing', () => {
 
 	it('draws nothing for an empty draft', () => {
 		expect(draftDrawing('run', [{ kind: 'pace', from: '4:', to: '' }], null).blocks).toEqual([]);
+	});
+});
+
+it('converts a swim pace from seconds per 100 m to the stored seconds per km', () => {
+	expect(draftStep({ minutes: 10, kind: 'pace', from: '1:30', to: '2:00' }, 100)).toEqual({
+		minutes: 10,
+		target: { kind: 'pace', min: 900, max: 1200 }
+	});
+});
+
+it('builds and draws a distance step with rest only when CSS is known', () => {
+	const draft: DraftStep = {
+		distance: true,
+		metres: 100,
+		percent: 100,
+		restSeconds: 20,
+		kind: 'pace',
+		from: '',
+		to: ''
+	};
+	expect(draftStep(draft)).toEqual({ metres: 100, percent: 100, restSeconds: 20 });
+	expect(draftDrawing('swim', [draft], null).blocks).toEqual([]);
+	expect(draftDrawing('swim', [draft], null, 600)).toEqual({
+		blocks: [
+			{ seconds: 60, from: 100, to: 100, zone: null, metres: 100 },
+			{ seconds: 20, from: 0, to: 0, zone: null, rest: true }
+		],
+		ofThreshold: true
 	});
 });
 

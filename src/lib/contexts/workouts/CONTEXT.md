@@ -17,9 +17,11 @@ publishes `WorkoutAdded` only after verifying the stored row.
   projected only as authored on the row and validated (known values, positive finite minutes);
   malformed metadata fails the query. Library rows keep them null: outdoor climbing specificity
   is never inferred from indoor %FTP templates, names, tags or steps.
-- Each step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
+- A timed step has positive `minutes` and one `target`: `{ kind: 'power', watts }`,
   `{ kind: 'pace', min, max }` in seconds/km (fastest first), or `{ kind: 'hr', min, max }`
-  in bpm. The sport's unit enables power or pace; its HR sensor enables heart rate.
+  in bpm. A swimming step may instead be `{ metres, percent, restSeconds? }`, with intensity
+  as % CSS and rest afterwards in seconds. Distance steps are refused for other sports.
+  The sport's unit enables power or pace; its HR sensor enables heart rate.
 - Keep original `Ride`/`Run` labels and `{ minutes, percent }` rows unchanged.
   Resolve descriptors for display only. Never infer watts, speed or pace from percentages.
 - The build-time ZWO conversion accepts explicit `bike` files only. `SteadyState` and `IntervalsT`
@@ -29,7 +31,7 @@ publishes `WorkoutAdded` only after verifying the stored row.
 - SWF (SweatStack 0.4.0) is the interchange schema. Its zod schema lives in `lib/formats/swf.ts`
   (the converter and index build need it, and the domain may not import zod-backed formats);
   `domain/model.ts` mirrors the types. `npm run workouts:zwo-to-swf` converts one `.zwo`.
-- Library: every usable domestique `.zwo` ride (4,063) plus 10 native running SWF files under `data/`.
+- Library: every usable domestique `.zwo` ride, native running SWF files and 20 authored swimming SWF files under `data/`.
   `npm run workouts:curate <checkout>` copies them; FreeRide files (no target) and files the ZWO
   conversion rejects are skipped and listed with their reason under `skipped` in `SOURCE.json`.
   Originals are immutable. `npm run workouts:index` (run by `predev`/`prebuild`) simulates each at
@@ -57,11 +59,12 @@ publishes `WorkoutAdded` only after verifying the stored row.
   them for the workout files attached to calendar events pushed to Intervals.icu. Library workouts
   load read-only through the library like `GetWorkoutProfile`; IDs that cannot be resolved are
   absent from the result, and the caller skips those sessions with a reason.
-- `GetWorkoutProfile(workoutId)` samples the stored steps (SWF-shaped in
-  `domain/services/profile.ts`) to a 1 s target series per sport with a zone per sample and
-  per-step segments for tiles. Zones use the calibrated floors (%FTP for rides, % of threshold
-  speed for runs). Missing athlete FTP keeps rides on the % threshold axis; runs with pace
-  targets invert the axis (faster up) and never invent watts or paces. Invalid or uninterpretable
+- `GetWorkoutProfile(workoutId, ftp, paceSeconds)` samples the stored steps (SWF-shaped in
+  `domain/services/profile.ts`) to a 1 s target series per sport with per-step segments for tiles.
+  Zones use the calibrated floors (%FTP for rides, % of threshold speed for runs); swimming has
+  no authored zone table and keeps its outline zones null. Missing athlete FTP keeps rides on
+  the % threshold axis; runs with pace targets invert the axis (faster up) and never invent
+  watts or paces. Distance swims need CSS for time and pace, otherwise those values stay null. Invalid or uninterpretable
   steps fail the profile instead of being smoothed. The calendar uses
   compact block tiles (`WorkoutTile`).
 - The workout page (`ui/WorkoutDetailPage.svelte`) draws the profile large with `WorkoutPicture`, the same
@@ -80,6 +83,10 @@ publishes `WorkoutAdded` only after verifying the stored row.
   `library.css` holds the shared type, controls and sheets, all under `.lib`. Small drawings use the
   page's own bands (`viz/outline.ts`), where sweet spot has a color of its own.
   `/workouts` and `/workouts/[id]` redirect to `/library` and `/workout/[id]`.
+- `/pool/[id]` (`ui/pool/`) shows a swim offline as lanes, one for each step. The place is kept for
+  one day under `tmw:pool-progress:` in localStorage, outside backups and cleared by a full local
+  erase. It records no activity; "Type it in" opens the sheet of Analysis. The screen wake lock is
+  requested only by the button for it, through `composition/screen-wake.ts`; leaving the page releases it.
 - Ports: WorkoutReader WorkoutRepository WorkoutLibrary
 
 ## Do not

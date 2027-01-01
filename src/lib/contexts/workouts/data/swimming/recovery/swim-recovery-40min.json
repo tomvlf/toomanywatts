@@ -1,0 +1,56 @@
+{
+	"version": "0.4.0",
+	"title": "Recovery swim 40 min",
+	"description": "Forty relaxed minutes; duration does not depend on CSS.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "step",
+			"volume": {
+				"type": "constant",
+				"quantity": "duration",
+				"value": 600
+			},
+			"intensity": {
+				"type": "constant",
+				"quantity": "speed",
+				"value": {
+					"percent": 60,
+					"of": "threshold"
+				}
+			}
+		},
+		{
+			"type": "step",
+			"volume": {
+				"type": "constant",
+				"quantity": "duration",
+				"value": 1200
+			},
+			"intensity": {
+				"type": "constant",
+				"quantity": "speed",
+				"value": {
+					"percent": 65,
+					"of": "threshold"
+				}
+			}
+		},
+		{
+			"type": "step",
+			"volume": {
+				"type": "constant",
+				"quantity": "duration",
+				"value": 600
+			},
+			"intensity": {
+				"type": "constant",
+				"quantity": "speed",
+				"value": {
+					"percent": 60,
+					"of": "threshold"
+				}
+			}
+		}
+	]
+}

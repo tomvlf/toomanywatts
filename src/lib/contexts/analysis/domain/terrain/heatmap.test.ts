@@ -34,10 +34,14 @@ it('gives every GPS sport a heatmap, and one more for all of them together', () 
 	expect(['ride', 'run', 'swim', 'curling'].map((sport) => isHeatmapSport(sport))).toEqual([
 		true,
 		true,
-		false,
+		true,
 		false
 	]);
 	const tracks = ['ride', 'run', 'swim', 'curling'].map((sport) => ({ sport }));
 	expect(tracksOfSport(tracks, 'run')).toEqual([{ sport: 'run' }]);
-	expect(tracksOfSport(tracks, ALL_SPORTS)).toEqual([{ sport: 'ride' }, { sport: 'run' }]);
+	expect(tracksOfSport(tracks, ALL_SPORTS)).toEqual([
+		{ sport: 'ride' },
+		{ sport: 'run' },
+		{ sport: 'swim' }
+	]);
 });

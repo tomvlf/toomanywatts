@@ -77,6 +77,8 @@ export type GoalWorkoutReference = Readonly<{
 	loadMethod?: LoadStrategy;
 	/** Scalable duration variants with stable IDs; null when not scalable. */
 	scalableMinutes?: readonly number[];
+	/** This row fills an authored planning slot while its real duration is unknown. */
+	planningSlot?: 'css-test';
 }>;
 
 /** A saved route as the coach needs it: how long, how high and how steep, without a place on the map. */

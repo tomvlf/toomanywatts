@@ -21,6 +21,12 @@ import {
 	type RunPaceCurve
 } from '../../domain/pace-estimate';
 import {
+	CSS_ESTIMATE_SPAN_DAYS,
+	estimateCss,
+	type CssEstimate,
+	type SwimEffortCurve
+} from '../../domain/css-estimate';
+import {
 	estimateFromBestHr,
 	estimateHrAtFtp,
 	estimateHrAtPace,
@@ -91,6 +97,7 @@ export type PaceEstimates = Readonly<{
 	criticalSpeed: Result<PaceEstimate>;
 	/** Runs of the last 90 days with 30 continuous minutes of pace, newest first. */
 	tests: readonly PaceEstimate[];
+	css?: Result<CssEstimate>;
 }>;
 
 /**
@@ -105,6 +112,29 @@ export const readPaceEstimates =
 		const now = clock.now();
 		if (!Number.isFinite(now)) return err('The clock returned an invalid time.');
 		try {
+			if (key === 'swim') {
+				const swims: SwimEffortCurve[] = (
+					await fullBetween(recordings, key, now - CSS_ESTIMATE_SPAN_DAYS * 86_400_000, now)
+				).flatMap((row) =>
+					!row.simulated &&
+					sportId(row.sport ?? 'ride') === key &&
+					typeof row.recordedAt === 'number' &&
+					row.performance?.distanceEfforts?.length
+						? [
+								{
+									recordingId: row.id,
+									at: row.recordedAt,
+									distanceEfforts: row.performance.distanceEfforts
+								}
+							]
+						: []
+				);
+				return ok({
+					criticalSpeed: err('Swimming uses CSS from distance efforts.'),
+					tests: [],
+					css: estimateCss(swims, now)
+				});
+			}
 			const runs: RunPaceCurve[] = (
 				await fullBetween(recordings, key, now - PACE_ESTIMATE_SPAN_DAYS * 86_400_000, now)
 			).flatMap((row) =>

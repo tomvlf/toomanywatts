@@ -261,3 +261,74 @@ it('reads decoupling from normalized power, and from hill-adjusted speed for a r
 	// Without grade the plain speed is compared.
 	expect(decoupling('run', () => ({ grade: null }))).toBeCloseTo(0);
 });
+
+it('scores pool lengths with cubic sTSS, leaves rest out and reads efforts from lengths', () => {
+	const length = (metres: number, seconds: number, rest = false) => ({
+		startedAt: null,
+		endedAt: null,
+		seconds,
+		metres: rest ? 0 : metres,
+		strokes: null,
+		rest
+	});
+	const result = computePerformance({
+		sport: 'swim',
+		samples: [],
+		thresholds: { paceSeconds: 1000 },
+		swim: {
+			poolLength: 100,
+			lengths: [length(100, 50), length(100, 50), length(0, 30, true), length(100, 100)],
+			distanceM: 300,
+			durationSeconds: 230
+		}
+	});
+	expect(result).toMatchObject({
+		ok: true,
+		value: {
+			loadMethod: 'sTSS',
+			distanceEfforts: [
+				{ metres: 100, seconds: 50 },
+				{ metres: 200, seconds: 100 }
+			],
+			// 300 m in the 200 seconds that were swum, without the rest.
+			summary: { distanceM: 300, movingSeconds: 200, avgSpeedKmh: 5.4, elevationGainM: null }
+		}
+	});
+	expect(result.ok && result.value.tss).toBeCloseTo(25);
+	expect(result.ok && result.value.measuredHighZone).toBeUndefined();
+});
+
+it('falls back from missing CSS to heart rate and otherwise leaves swim load unknown', () => {
+	const hr = computePerformance({
+		sport: 'swim',
+		samples: samples.map((sample) => ({ ...sample, speedMps: null, hr: 150 })),
+		thresholds: { hr: 150 }
+	});
+	expect(hr).toMatchObject({ ok: true, value: { loadMethod: 'hrTSS', tss: 100 } });
+	const unknown = computePerformance({ sport: 'swim', samples: [], thresholds: {} });
+	expect(unknown).toMatchObject({ ok: true, value: { loadMethod: 'none', tss: null } });
+});
+
+it('counts a slow open-water swimmer as moving', () => {
+	const slow = samples.map((sample) => ({ ...sample, speedMps: 0.4, hr: null, power: null }));
+	const swum = computePerformance({ sport: 'swim', samples: slow, thresholds: {} });
+	expect(swum).toMatchObject({
+		ok: true,
+		value: { summary: { movingSeconds: slow.length, avgSpeedKmh: 1.44 } }
+	});
+	const walked = computePerformance({ sport: 'run', samples: slow, thresholds: {} });
+	expect(walked).toMatchObject({ ok: true, value: { summary: { movingSeconds: 0 } } });
+});
+
+it('gives no load to a swim of only rest or with an unmeasured length', () => {
+	const length = { startedAt: null, endedAt: null, seconds: 30, metres: 0, strokes: null };
+	for (const lengths of [[{ ...length, rest: true }], [{ ...length, metres: null, rest: false }]])
+		expect(
+			computePerformance({
+				sport: 'swim',
+				samples: [],
+				thresholds: { paceSeconds: 1000 },
+				swim: { poolLength: 25, lengths, distanceM: null, durationSeconds: 30 }
+			})
+		).toMatchObject({ ok: true, value: { tss: null, loadMethod: 'none' } });
+});

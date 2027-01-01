@@ -26,7 +26,17 @@ export type WorkoutStep =
 	/** A step with its own target. Cadence is turns of the pedals, or steps, per minute. */
 	| Readonly<{ minutes: number; target: StepTarget; percent?: never; cadence?: number }>
 	/** A step as a percentage of what the athlete can hold for about an hour. */
-	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>;
+	| Readonly<{ minutes: number; percent: number; target?: never; cadence?: number }>
+	/** A swim effort in metres, as a percentage of the threshold speed, with its rest after it. */
+	| Readonly<{
+			metres: number;
+			percent: number;
+			/** The rest after this effort, in seconds. */
+			restSeconds?: number;
+			minutes?: never;
+			target?: never;
+			cadence?: never;
+	  }>;
 
 /** Authored surface specificity of a workout template. Never inferred from names, tags or steps. */
 export type WorkoutSurface = 'road' | 'gravel' | 'mtb';
@@ -118,7 +128,7 @@ export type SwfWorkout = Readonly<{
 	/** What it is about. */
 	description?: string;
 	/** The sport. */
-	sport: 'cycling' | 'running';
+	sport: 'cycling' | 'running' | 'swimming';
 	/** The parts, in order. */
 	content: readonly SwfItem[];
 }>;
@@ -139,6 +149,16 @@ export const LIBRARY_CATEGORIES = [
 ] as const;
 /** One library category. */
 export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
+
+/** The sums that give a swim in metres its time and load once the swimmer's threshold is known. */
+export type DistanceCalibration = Readonly<{
+	/** Metres divided by the share of threshold speed; over the speed it gives seconds. */
+	timeNumerator: number;
+	/** Metres times the squared share of threshold speed; over the speed it gives load. */
+	loadNumerator: number;
+	/** All rest together, in seconds. */
+	restSeconds: number;
+}>;
 
 /**
  * One generated index row. Load and intensity are simulated at threshold = 100 at 1 s
@@ -167,8 +187,12 @@ export type CatalogEntry = Readonly<{
 	copyOf: string | null;
 	/** The group it belongs to. */
 	category: LibraryCategory;
-	/** How long it takes, in minutes. */
-	durationMin: number;
+	/** Timed work in minutes; null when the workout has only distance efforts. */
+	durationMin: number | null;
+	/** Distance sums that resolve duration and load with the athlete's CSS. */
+	distance?: DistanceCalibration | null;
+	/** An authored Coach time slot, never an estimated workout duration. */
+	planningMinutes?: number;
 	/** The training load for an athlete who follows it; null when unknown. */
 	tssAtFtp: number | null;
 	/** The average intensity, where 1 is what can be held for an hour; null when unknown. */

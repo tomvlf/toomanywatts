@@ -1,0 +1,39 @@
+{
+	"version": "0.4.0",
+	"title": "3 \u00d7 400 m tempo",
+	"description": "Three tempo efforts of 400 m.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "repeat",
+			"count": 3,
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "distance",
+						"value": 400
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 85,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 60
+					}
+				}
+			]
+		}
+	]
+}

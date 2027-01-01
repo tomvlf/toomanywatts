@@ -6,9 +6,10 @@ Requested 2027-01-01: two new sports, complete, with coach and pictures.
 | --------------- | ------------------------------------------------------------------------- |
 | Plan            | Approved by the owner on 2027-01-01, with every advice below              |
 | Pictures        | Phase 4 done: style approved 2027-01-01, every page drawn as a prototype  |
-| App             | **Nothing built yet. Start with phase 1**                                 |
+| App             | Swimming is built: phases 1–6, 8 and 9. Rowing is next, phase 7 with it   |
 | Code read on    | `main` @ `abfc57f0` (2027-01-01)                                          |
-| Still to decide | The training minutes of the six goals (phase 6), by the owner             |
+| Still to decide | The minutes of the six goals (phase 6): built in as starting numbers      |
+| Not tried yet   | Real watch files, a phone in a pool bag, the Android app                  |
 | Cannot be tried | Live rowing: there is no rowing machine. Phase 7 stays marked "not tried" |
 
 "Full sport" means: everything a run can do today, a swim and a row can do too. Import, activity page,
@@ -41,6 +42,7 @@ Rowing is close to what exists. Swimming is most of the work.
 5. Old swims and rows may change fitness, fatigue and form: these count every sport.
 6. No rowing machine to test with. Phase 7 is built against a simulated rower and public documents.
 7. Pictures first as a prototype. Done, and the style is approved.
+8. A typed swim without CSS keeps its RPE for Coach but its load stays `--`: inspection found no existing RPE-to-TSS formula, so none is invented.
 
 The prototype has "At the pool" as the button for a swim, where a ride has "Start".
 
@@ -356,6 +358,7 @@ Drawn in `19-at-the-pool.html`; `docs/prototypes/water/pool.js` shows the behavi
 - 8.2 _Integrations._ "Type it in": date, time, distance, how long, how hard. One use case, stored where
   imports are stored, marked as typed. Load from distance and time when a CSS is known; else from how hard
   it felt, where the app does that for other sports; else `--`. The activity page shows "Typed in".
+  Owner decision after inspection: there is no existing RPE-to-TSS rule, so RPE is preserved and load stays `--` without CSS.
 - 8.3 _Analysis._ A watch file that arrives later replaces the typed swim, never both: same sport, same day,
   and distance within 20% (our choice). `doubles.ts` only knows recordings that overlap in time. The plan's
   session stays done throughout.
@@ -374,8 +377,8 @@ added:
 
 | File                | Repair in the app                                              | In the prototype |
 | ------------------- | -------------------------------------------------------------- | ---------------- |
-| `ui/art/athlete.js` | Wide from 700 pixels, not 500: the head was cut off in between | Still to do      |
-| `ui/art/library.js` | A smaller rider: 0.55 and 0.35, not 0.82 and 0.52              | Still to do      |
+| `ui/art/athlete.js` | Wide from 700 pixels, not 500: the head was cut off in between | Done             |
+| `ui/art/library.js` | A smaller rider: 0.55 and 0.35, not 0.82 and 0.52              | Done             |
 | `ui/art/road.js`    | `j: 0` on the hill of the goal                                 | Done             |
 
 **9.2 Copy the water.** Add to `FILES` in `port.mjs`, with paths such as `../water/swimmers.js`:
@@ -427,14 +430,22 @@ The type files `athlete`, `time`, `road`, `season` and `train` in the kit get th
 
 **9.5 Measure the Coach road again in the app,** six times slowed, for all six goals. No task over 50 ms.
 
+Measured in the app on 2027-01-01 with `npm run test:e2e:performance`: a production build at 390×844, the
+processor slowed six times, one press on an arrow key that moves the whole road. The three swim goals passed
+24 of 24 runs on a quiet computer, and the 15 runs whose details were kept had no task over 50 ms. Earlier
+outliers, up to 94 ms, came with other work running on the same computer, and a gran fondo had them too. So
+measure with nothing else running, and never raise the limit to get a pass.
+
 ### Phase 10: finish
 
-- AI chat knows both sports: its reading tools, its words, and the starters in `src/routes/chat/starters.ts`.
-- Welcome page and its screenshots, privacy page, `docs/play-store-listing.md`.
-- The Android app: the same pages; check that it may look for the rower's Bluetooth service.
-- `AGENTS.md`, the `CONTEXT.md` files, `docs/DESIGN.md`, `docs/ubiquitous-language.md`, `docs/coach-explained.html`.
-- Full browser tests. A week of real use by the owner.
-- This plan to `plans/archive`.
+- AI chat knows the sport: its reading tools, its words, and the starters in `src/routes/chat/starters.ts`.
+- Welcome page, privacy page and `docs/play-store-listing.md` name the sport.
+- The `CONTEXT.md` files, `docs/DESIGN.md`, `docs/ubiquitous-language.md`, `docs/coach-explained.html`.
+- Full browser tests.
+
+Done for swimming. Still open, and only to be done outside the code: real watch files, whether the bulk
+download keeps the lengths of a pool swim, a phone that locks at the pool, the Android app, new pictures for
+the welcome page and the store, and a week of real use by the owner. Then this plan goes to the archive.
 
 ## Checks in every phase
 

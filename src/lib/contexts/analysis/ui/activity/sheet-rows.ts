@@ -14,6 +14,7 @@ import type {
 	Timeline
 } from '../../application/queries/activity-streams';
 import type { DistanceSpan, PlacedClimb } from '../../application/queries/route-spans';
+import type { SwimRepeat } from '$lib/shared-kernel/swim';
 import { previousPower, targetLabel, type PreviousLaps } from './laps';
 import { signed, tenths, whole, type SheetChannel } from './sheet-format';
 import { messages } from '../messages';
@@ -139,6 +140,36 @@ export function distanceRows(
 		};
 	});
 	return { title: m.kilometres, versus: null, rows };
+}
+
+/** The stretches of a swim between the rests: how far, how long and how fast. */
+export function repeatRows(
+	repeats: readonly SwimRepeat[],
+	summaries: readonly RangeSummary[],
+	channel: SheetChannel
+): SheetRows {
+	const m = messages();
+	return {
+		title: m.intervals,
+		versus: null,
+		rows: repeats.map(({ from, to, seconds, metres, rest }, i): SheetRow => {
+			return {
+				id: `swim-${i}`,
+				name: metres === null ? m.interval_n(i + 1) : `${whole(metres)} m`,
+				sub: rest === null ? null : m.rest_of(formatClock(rest)),
+				kind: 'work',
+				span: { from, to },
+				seconds,
+				value:
+					channel !== 'speed'
+						? averageOf(channel, summaries[i], metres)
+						: metres === null
+							? null
+							: (metres / seconds) * 3.6,
+				delta: null
+			};
+		})
+	};
 }
 
 /** Equal times for an activity without a route, climbs or a workout. */

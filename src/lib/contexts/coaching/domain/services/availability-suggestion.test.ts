@@ -56,7 +56,7 @@ it('suggests nothing with fewer than four weeks of history or no plannable sport
 	expect(suggestAvailability(three, today, ['ride'])).toEqual([]);
 	expect(suggestAvailability([...three, done(3, 1, 60)], today, [])).toEqual([]);
 	// A day whose activities are all of an unplannable sport takes the first plannable one.
-	const swims = [0, 1, 2, 3].map((week) => done(week, 2, 30, { sport: 'swim' as never }));
+	const swims = [0, 1, 2, 3].map((week) => done(week, 2, 30, { sport: 'curling' as never }));
 	expect(suggestAvailability(swims, today, ['ride', 'run'])).toEqual([
 		{ weekday: 3, minutes: 30, sport: 'ride' }
 	]);

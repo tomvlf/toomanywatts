@@ -59,7 +59,7 @@ it('counts the maps as prepared only once a whole refresh finished', async () =>
 
 describe('RefreshHeatmaps', () => {
 	it('reads the tracks once and builds one map per GPS sport plus all sports, then nothing unchanged', async () => {
-		const s = setup([track('a', 20), track('b', 10, 'run'), track('c', 10, 'swim')]);
+		const s = setup([track('a', 20), track('b', 10, 'run'), track('c', 10, 'curling')]);
 		expect(await s.refresh()).toEqual(ok({ sports: 2, built: 3 }));
 		expect(s.reads()).toBe(1);
 		expect(await s.refresh()).toEqual(ok({ sports: 2, built: 0 }));
@@ -68,13 +68,13 @@ describe('RefreshHeatmaps', () => {
 	});
 
 	it('draws every known GPS sport in the all-sports map, but no unknown sport', async () => {
-		const s = setup([track('a', 20), track('b', 10, 'run'), track('c', 10, 'swim')]);
+		const s = setup([track('a', 20), track('b', 10, 'run'), track('c', 10, 'curling')]);
 		await s.refresh();
 		expect(s.given[2].tracks.map(({ id }) => id)).toEqual(['a', 'b']);
 	});
 
 	it('builds nothing without GPS tracks', async () => {
-		const s = setup([track('c', 10, 'swim')]);
+		const s = setup([track('c', 10, 'curling')]);
 		expect(await s.refresh()).toEqual(ok({ sports: 0, built: 0 }));
 	});
 

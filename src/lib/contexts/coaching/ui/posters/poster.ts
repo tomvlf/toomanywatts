@@ -7,6 +7,7 @@
 
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
 import type { PosterName } from '$lib/ui/art/posters.js';
+import type { WaterGoal } from '$lib/ui/art/water.js';
 import type { Paint } from '$lib/ui/poster/shapes';
 import { messages } from '../messages';
 
@@ -23,12 +24,15 @@ export type PosterId =
 	| 'half-marathon'
 	| 'marathon'
 	| 'trail-stage-5'
+	| 'swim-1500'
+	| 'open-water-3'
+	| 'open-water-5'
 	| 'fitness';
 
 /** What is known about one poster's drawing. */
 type Poster = Readonly<{
 	/** The start of this poster's `--poster-*` tokens, and the name its drawing knows. */
-	palette: PosterName;
+	palette: PosterName | WaterGoal;
 }>;
 
 /** Adding a goal takes its art, a landscape and its colors; a test asks for all of them. */
@@ -41,6 +45,9 @@ export const POSTERS: Readonly<Record<PosterId, Poster>> = {
 	'half-marathon': { palette: 'half' },
 	marathon: { palette: 'marathon' },
 	'trail-stage-5': { palette: 'trail' },
+	'swim-1500': { palette: 'swim1500' },
+	'open-water-3': { palette: 'open3' },
+	'open-water-5': { palette: 'open5' },
 	fitness: { palette: 'fitness' }
 };
 
@@ -54,6 +61,9 @@ const POSTER_KEY = {
 	'half-marathon': 'poster_half',
 	marathon: 'poster_marathon',
 	'trail-stage-5': 'poster_trail',
+	'swim-1500': 'goal_swim_1500',
+	'open-water-3': 'goal_open_water_3',
+	'open-water-5': 'goal_open_water_5',
 	fitness: 'poster_fitness'
 } as const;
 

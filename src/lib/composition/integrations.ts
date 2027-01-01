@@ -125,14 +125,14 @@ export const integrations = loadOnce<IntegrationsApp>(() =>
 				weightImport: local.localWeightImport(),
 				remoteFtp: local.localRemoteFtp(),
 				// Through Coaching's and Workouts' own queries and command, so their checks apply.
-				planSource: planSourceAcl.coachingPlanSource(
-					async () => (await application()).readPlanForSync()
+				planSource: planSourceAcl.coachingPlanSource(async () =>
+					(await application()).readPlanForSync()
 				),
-				workoutExport: workoutExportAcl.workoutExportSource(
-					async (ids) => (await application()).readWorkoutExport(ids)
+				workoutExport: workoutExportAcl.workoutExportSource(async (ids) =>
+					(await application()).readWorkoutExport(ids)
 				),
-				planImporter: planImporterAcl.coachingPlanImporter(
-					async (input) => (await application()).importPlan(input)
+				planImporter: planImporterAcl.coachingPlanImporter(async (input) =>
+					(await application()).importPlan(input)
 				),
 				planSync: local.localPlanSyncStore(),
 				oauthConfig: oauth,

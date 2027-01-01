@@ -18,10 +18,7 @@ export function curveTakeaway(rows: readonly CurveRow[], days: number): string {
 	if (!compared.length) return m.no_earlier_ride(days);
 	const beaten = compared.filter((row) => row.value > row.best!);
 	if (beaten.length)
-		return m.higher_than_before(
-			days,
-			beaten.map((row) => formatSpan(row.seconds)).join(', ')
-		);
+		return m.higher_than_before(days, beaten.map((row) => formatSpan(row.seconds)).join(', '));
 	const closest = [...compared].sort((a, b) => ofBest(b)! - ofBest(a)!)[0];
 	return m.closest_to_best(days, formatSpan(closest.seconds), String(ofBest(closest)));
 }

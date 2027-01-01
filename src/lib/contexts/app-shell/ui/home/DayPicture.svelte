@@ -9,6 +9,8 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	import { onDestroy, onMount } from 'svelte';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { HOME, type HomePerson, type HomePicture } from '$lib/ui/art/home.js';
+	import type { WATER } from '$lib/ui/art/water.js';
+	import { waterDrawing, waterKind } from '$lib/ui/art/water-load';
 	import { messages } from '../messages';
 	import type { DayView } from './day-view';
 	import { labelsOn, type HillName } from './hills';
@@ -78,14 +80,33 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	let balloon = $state(0);
 	/** Whether the page has just opened: the rider then rides in. */
 	let fresh = $state(true);
+	/** The water drawing, loaded only for a day on the water. */
+	let waterArt = $state<typeof WATER | null>(null);
+	const sport = $derived(waterKind(view.look.kind));
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (sport)
+			void waterDrawing(sport, 'home').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 
 	/** The drawing; null until the sizes are known. */
 	const picture = $derived(
 		w && h && words
-			? HOME.picture(
-					{ ...view.look, who, water },
-					{ w, h, wide, card: foot, words, sign: !!goal, balloon: form ? balloon : 0 }
-				)
+			? sport
+				? (waterArt?.picture(
+						{ ...view.look, who, water },
+						{ w, h, wide, card: foot, words, sign: !!goal, balloon: form ? balloon : 0 }
+					) ?? null)
+				: HOME.picture(
+						{ ...view.look, who, water },
+						{ w, h, wide, card: foot, words, sign: !!goal, balloon: form ? balloon : 0 }
+					)
 			: null
 	);
 	/** The words above the hills. */

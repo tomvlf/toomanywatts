@@ -14,10 +14,11 @@ const extra = (id: string, label: string, load: SportDescriptor['load']): SportD
 	unit: 'pace'
 });
 
-it('offers ride and run with their load methods today', () => {
+it('offers ride, run and swim with their load methods today', () => {
 	expect(planSportOptions()).toEqual([
 		{ value: 'ride', label: 'Ride', noun: 'rides', method: 'powerTSS' },
-		{ value: 'run', label: 'Run', noun: 'runs', method: 'rTSS' }
+		{ value: 'run', label: 'Run', noun: 'runs', method: 'rTSS' },
+		{ value: 'swim', label: 'Swim', noun: 'swims', method: 'sTSS' }
 	]);
 });
 
@@ -27,9 +28,10 @@ it('offers a sport registered later when it scores load, and never one without l
 	expect(planSportOptions(registry.value).map((option) => option.value)).toEqual([
 		'ride',
 		'run',
+		'swim',
 		'row'
 	]);
-	expect(planSportOptions(registry.value)[2]).toEqual({
+	expect(planSportOptions(registry.value)[3]).toEqual({
 		value: 'row',
 		label: 'Row',
 		noun: 'rows',

@@ -66,6 +66,12 @@ export type DayTotals = Readonly<{
 }>;
 /** A value with the day it began to count. */
 type Dated = Readonly<{ day: number; value: number }>;
+/** A best over a fixed distance, as speed so that more is better. */
+type DistanceBest = Readonly<{ metres: number; output: number }>;
+/** The fixed-distance efforts of one activity on its UTC day. */
+type DatedDistances = Readonly<{ day: number; points: readonly DistanceBest[] }>;
+/** One day's measured distance; null when an activity that day did not measure it. */
+type DailyMetres = Readonly<{ day: number; metres: number | null }>;
 
 /**
  * One sport's measured bests and entered thresholds. Output is watts for a watts sport and
@@ -76,8 +82,14 @@ export type SportPast = Readonly<{
 	sport: SportId;
 	/** Whether the sport is measured in watts or in pace. */
 	unit: SportDescriptor['unit'];
+	/** The distance a displayed pace describes, in metres. */
+	paceMetres: number;
 	/** The best efforts, with their days. */
 	efforts: readonly DatedEfforts[];
+	/** The best efforts over fixed distances, with their days. */
+	distances: readonly DatedDistances[];
+	/** Measured metres per active day; days without an activity are absent. */
+	dailyMetres: readonly DailyMetres[];
 	/** Newest first. */
 	thresholds: readonly Dated[];
 }>;
@@ -107,6 +119,28 @@ function effortsOf(record: Recording | undefined, unit: SportDescriptor['unit'])
 	return (curve ?? [])
 		.filter(({ seconds, value }) => seconds >= SHORTEST_EFFORT_SECONDS[unit] && value > 0)
 		.map(({ seconds, value }) => ({ seconds, output: unit === 'watts' ? value : 1000 / value }));
+}
+
+/** The fixed-distance efforts of one activity, as speed in metres per second. */
+function distancesOf(record: Recording | undefined): DistanceBest[] {
+	return (record?.performance?.distanceEfforts ?? [])
+		.filter(({ metres, seconds }) => metres > 0 && seconds > 0)
+		.map(({ metres, seconds }) => ({ metres, output: metres / seconds }));
+}
+
+/** The measured distance of one sport on each active day, without turning missing into zero. */
+function dailyMetresOf(
+	rows: readonly { row: RecordingSummary; day: number }[],
+	sport: SportId
+): DailyMetres[] {
+	const days = new Map<number, number | null>();
+	for (const { row, day } of rows) {
+		if (sportId(row.sport) !== sport) continue;
+		const before = days.get(day) ?? (days.has(day) ? null : 0);
+		const own = row.summary?.distanceM ?? null;
+		days.set(day, before === null || own === null ? null : before + own);
+	}
+	return [...days].map(([day, metres]) => ({ day, metres }));
 }
 
 /** The thresholds of one sport, newest first. */
@@ -173,11 +207,17 @@ export const readTimeMachine =
 				sports[id] = {
 					sport: id,
 					unit,
+					paceMetres: descriptor.paceMetres ?? 1000,
 					thresholds: thresholdsOf(entries, descriptor),
 					efforts: real
 						.filter(({ row, day }) => sportId(row.sport) === id && day > yearAgo - BEST_WINDOW_DAYS)
 						.map(({ row, day }) => ({ day, points: effortsOf(curves.get(row.id), unit) }))
-						.filter(({ points }) => points.length > 0)
+						.filter(({ points }) => points.length > 0),
+					distances: real
+						.filter(({ row, day }) => sportId(row.sport) === id && day > yearAgo - BEST_WINDOW_DAYS)
+						.map(({ row, day }) => ({ day, points: distancesOf(curves.get(row.id)) }))
+						.filter(({ points }) => points.length > 0),
+					dailyMetres: dailyMetresOf(real, id)
 				};
 			}
 
@@ -231,6 +271,8 @@ export type Side = Readonly<{
 	todaysWeight: boolean;
 	/** Best measured output per duration over the 90 days up to this day. */
 	bests: readonly HoldPoint[];
+	/** Best measured speed over each fixed distance of this sport; null when unknown. */
+	distanceBests: readonly (Readonly<{ metres: number }> & { output: number | null })[];
 	/** Null when the sport is not known on this day. */
 	curve: HoldCurve | null;
 }>;
@@ -243,6 +285,22 @@ export function knownOn(past: SportPast, day: number): boolean {
 			(effort) => effort.day <= day && effort.day > day - BEST_WINDOW_DAYS && proves(effort)
 		)
 	);
+}
+
+/** The fixed distances compared for a sport; time-based sports keep their duration bests. */
+const DISTANCE_BESTS: Partial<Record<SportId, readonly number[]>> = {
+	swim: [100, 400, 1500]
+};
+
+/** The best speed over one distance in the 90 days ending with `day`, that day included. */
+function distanceBestOn(past: SportPast, day: number, metres: number): number | null {
+	let best: number | null = null;
+	for (const effort of past.distances) {
+		if (effort.day > day || effort.day <= day - BEST_WINDOW_DAYS) continue;
+		for (const point of effort.points)
+			if (point.metres === metres && point.output > (best ?? 0)) best = point.output;
+	}
+	return best;
 }
 
 /** Describes the athlete on one day. */
@@ -258,6 +316,10 @@ export function sideOn(data: TimeMachine, sport: SportId, day: number): Side {
 		weightKg,
 		todaysWeight: own === null && weightKg !== null,
 		bests,
+		distanceBests: (DISTANCE_BESTS[sport] ?? []).map((metres) => ({
+			metres,
+			output: distanceBestOn(past, day, metres)
+		})),
 		curve: knownOn(past, day) ? holdCurve(bests, threshold) : null
 	};
 }
@@ -288,10 +350,27 @@ export function hoursOn(data: TimeMachine, day: number): number | null {
 	return sum / 60 / (HOURS_DAYS / 7);
 }
 
+/** Mean kilometres a week in one sport over 28 days; null while any measurement is missing. */
+export function kilometresOn(data: TimeMachine, sport: SportId, day: number): number | null {
+	const past = data.sports[sport]!;
+	let sum = 0;
+	for (let back = 0; back < HOURS_DAYS; back++) {
+		const ownDay = day - back;
+		if (!totals(data, ownDay)) return null;
+		const entry = past.dailyMetres.find((entry) => entry.day === ownDay);
+		const metres = entry ? entry.metres : 0;
+		if (metres === null) return null;
+		sum += metres;
+	}
+	return sum / 1000 / (HOURS_DAYS / 7);
+}
+
 /** What the Numbers compare, top to bottom. More is better for each of them. */
 export type Figure = Readonly<
-	/** Fitness, hours a week or the threshold. */
-	| { kind: 'fitness' | 'hours' | 'threshold'; value: number | null }
+	/** Fitness, weekly time or distance, or the threshold. */
+	| { kind: 'fitness' | 'hours' | 'kilometres' | 'threshold'; value: number | null }
+	/** A best over a fixed distance, as speed so that more is better. */
+	| { kind: 'distance'; metres: number; value: number | null }
 	/** The threshold per kg of body weight. */
 	| { kind: 'perKg'; value: number | null; todaysWeight: boolean }
 	/** The best effort of a number of seconds. */
@@ -303,10 +382,13 @@ const BEST_SECONDS = { watts: [5, 60, 300], pace: [60, 300, 1200] } as const;
 /** Lists the numbers of one day. */
 export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure[] {
 	const { unit } = data.sports[sport]!;
-	const { threshold, weightKg, todaysWeight, day } = side;
+	const { threshold, weightKg, todaysWeight, day, distanceBests } = side;
+	const swim = sport === 'swim';
 	return [
 		{ kind: 'fitness', value: fitnessOn(data, day) },
-		{ kind: 'hours', value: hoursOn(data, day) },
+		swim
+			? { kind: 'kilometres', value: kilometresOn(data, sport, day) }
+			: { kind: 'hours', value: hoursOn(data, day) },
 		{ kind: 'threshold', value: threshold },
 		...(unit === 'watts'
 			? [
@@ -317,11 +399,17 @@ export function figuresOn(data: TimeMachine, sport: SportId, side: Side): Figure
 					} as const
 				]
 			: []),
-		...BEST_SECONDS[unit].map((seconds) => ({
-			kind: 'best' as const,
-			seconds,
-			value: side.bests.find((best) => best.seconds === seconds)?.output ?? null
-		}))
+		...(swim
+			? distanceBests.map(({ metres, output }) => ({
+					kind: 'distance' as const,
+					metres,
+					value: output
+				}))
+			: BEST_SECONDS[unit].map((seconds) => ({
+					kind: 'best' as const,
+					seconds,
+					value: side.bests.find((best) => best.seconds === seconds)?.output ?? null
+				})))
 	];
 }
 
@@ -417,6 +505,11 @@ const PLACES: Readonly<Record<SportId, readonly Place[]>> = {
 		{ id: 'ten', name: '10 km', metres: 10000, up: null },
 		{ id: 'halfway', name: 'Half marathon', metres: 21097.5, up: null },
 		{ id: 'city', name: 'Marathon', metres: 42195, up: null }
+	],
+	swim: [
+		{ id: 'swim1500', name: '1,500 m', metres: 1500, up: null },
+		{ id: 'open3', name: '3 km', metres: 3000, up: null },
+		{ id: 'open5', name: '5 km', metres: 5000, up: null }
 	]
 };
 

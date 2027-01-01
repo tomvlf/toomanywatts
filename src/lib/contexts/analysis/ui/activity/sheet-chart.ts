@@ -21,6 +21,8 @@ export type Lane = Readonly<{
 	kind: 'area' | 'line' | 'zones';
 	/** Whether to draw what the workout asked for too. */
 	target?: boolean;
+	/** Leaves room under the lowest value, so the slowest stretch of a swim still has a bar. */
+	raised?: boolean;
 }>;
 
 /** Positions along the chart: kilometres on a route, seconds without one. */
@@ -76,14 +78,14 @@ export function ruler(series: SheetSeries, width: number, pad: Pad): Ruler {
 /** Heights on the chart; `y` keeps a value inside the drawing. */
 export type Scale = Readonly<{ y: (value: number) => number; foot: number }>;
 
-/** Power stands on zero; the others fill the height, with elevation lifted off the ground. */
+/** Power stands on zero; the others fill the height, with elevation and a raised lane lifted off the ground. */
 export function scale(series: SheetSeries, lane: Lane, height: number, pad: Pad): Scale {
 	const values = series[lane.channel].filter((value) => value !== null);
 	const found = extent(values);
 	let [low, high] = found ?? [0, 1];
 	if (lane.kind !== 'line' && lane.channel === 'power') low = Math.min(0, low);
 	if (high - low < 1e-6) [low, high] = [low - 1, high + 1];
-	if (lane.channel === 'elevation') low -= (high - low) * 0.25;
+	if (lane.channel === 'elevation' || lane.raised) low -= (high - low) * 0.25;
 	high += (high - low) * 0.06;
 	const foot = height - pad.b;
 	const inner = Math.max(1, foot - pad.t);

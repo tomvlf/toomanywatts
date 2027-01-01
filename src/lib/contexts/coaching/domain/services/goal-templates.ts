@@ -178,6 +178,48 @@ export const MARATHON_TEMPLATE: GoalTemplate = {
 	}
 };
 
+export const SWIM_1500_TEMPLATE: GoalTemplate = {
+	id: 'swim-1500',
+	version: 1,
+	name: '1,500 m swim',
+	sport: 'swim',
+	stages: 1,
+	required: {
+		weeklyMinutes: 150,
+		longestSessionMinutes: 60,
+		intensityMinutes: 30,
+		loadByMethod: []
+	}
+};
+
+export const OPEN_WATER_3_TEMPLATE: GoalTemplate = {
+	id: 'open-water-3',
+	version: 1,
+	name: '3 km swim',
+	sport: 'swim',
+	stages: 1,
+	required: {
+		weeklyMinutes: 180,
+		longestSessionMinutes: 75,
+		intensityMinutes: 36,
+		loadByMethod: []
+	}
+};
+
+export const OPEN_WATER_5_TEMPLATE: GoalTemplate = {
+	id: 'open-water-5',
+	version: 1,
+	name: '5 km swim',
+	sport: 'swim',
+	stages: 1,
+	required: {
+		weeklyMinutes: 240,
+		longestSessionMinutes: 105,
+		intensityMinutes: 48,
+		loadByMethod: []
+	}
+};
+
 /**
  * Mountain stage race — road, five consecutive hard stages with big climbing.
  * Weekly volume follows ProCyclingCoaching's 12–16 h/week for mountain events
@@ -245,6 +287,9 @@ export const GOAL_TEMPLATES: readonly GoalTemplate[] = [
 	HOLIDAY_RIDES_TEMPLATE,
 	HALF_MARATHON_TEMPLATE,
 	MARATHON_TEMPLATE,
+	SWIM_1500_TEMPLATE,
+	OPEN_WATER_3_TEMPLATE,
+	OPEN_WATER_5_TEMPLATE,
 	MOUNTAIN_STAGE_5_TEMPLATE,
 	TRAIL_STAGE_5_TEMPLATE
 ];

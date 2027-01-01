@@ -7,6 +7,8 @@
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { TIME } from '$lib/ui/art/time.js';
+	import type { WATERTIME } from '$lib/ui/art/water-time.js';
+	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { bottleFill, levelOf } from '../athlete/bottle';
 	import type { DayLoad } from './answer';
@@ -83,10 +85,35 @@
 			level: levelOf(fillOf(load), true)
 		}))
 	);
+	/** The water drawing, loaded only for a sport on the water. */
+	let waterArt = $state<typeof WATERTIME | null>(null);
+	const water = $derived(waterSport(sport) ? sport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (water)
+			void waterDrawing(water, 'time').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** The land and both bottles; null until the size is known. */
-	const art = $derived(
-		w > 0 && h > 0 ? TIME.bottles({ w, h: artH, pair, run: sport === 'run' }) : null
-	);
+	const art = $derived.by(() => {
+		if (!(w > 0 && h > 0)) return null;
+		if (waterSport(sport))
+			return waterArt
+				? TIME.bottles({
+						w,
+						h: artH,
+						pair,
+						run: false,
+						behind: waterArt.land[sport]
+					})
+				: null;
+		return TIME.bottles({ w, h: artH, pair, run: sport === 'run' });
+	});
 </script>
 
 <div class="bottles" bind:this={root} bind:clientWidth={w}>

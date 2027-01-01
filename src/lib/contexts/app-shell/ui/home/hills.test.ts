@@ -31,6 +31,11 @@ it('says a set of short intervals once', () => {
 	]);
 });
 
+it('keeps the metres of swim efforts in their set labels', () => {
+	const swim = { ...step(3, 110), metres: 100 };
+	expect(words(step(15, 55), ...times(5, swim, step(3, 50)), step(15, 50))).toEqual(['5 × 100 m']);
+});
+
 it('keeps sets with a long rest between them apart', () => {
 	const set = times(10, step(0.5, 120), step(0.5, 50));
 	expect(

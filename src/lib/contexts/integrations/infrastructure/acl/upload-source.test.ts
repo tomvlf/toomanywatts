@@ -44,6 +44,7 @@ it('joins the recording, its samples and its track', async () => {
 			sport: 'ride',
 			startedAt: 1_000,
 			simulated: false,
+			typed: false,
 			samples: [{ at: 1_000, power: 210, hr: 150, cadence: 88, speedMps: 7 }],
 			positions: [
 				{ at: 1_000, lat: 51, lng: 4, elevation: 10 },
@@ -67,6 +68,9 @@ it('uploads without positions when the track is gone, and marks simulated rides'
 
 it('reports missing activities, start times and storage failures', async () => {
 	expect(await reader([]).get('a')).toEqual(ok(null));
+	expect(await reader([{ id: 'a', recordedAt: 1, typed: true }]).get('a')).toEqual(
+		err('Typed activities are not uploaded.')
+	);
 	expect((await reader([{ id: 'a', recordedAt: null }]).get('a')).ok).toBe(false);
 	expect(await reader([{ id: 'a', recordedAt: 1 }], err('io')).get('a')).toEqual(err('io'));
 	const broken = uploadSourceReader({

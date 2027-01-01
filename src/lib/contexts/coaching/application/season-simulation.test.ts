@@ -8,7 +8,13 @@ import {
 	memoryPlanningHistoryReader,
 	memoryWorkoutCatalog
 } from '../domain/memory';
-import type { Availability, GeneratePlanInput, Plan } from '../domain/model';
+import type {
+	Availability,
+	GeneratePlanInput,
+	Plan,
+	PlanningEvidence,
+	WorkoutReference
+} from '../domain/model';
 import { GeneratePlan } from './use-cases/GeneratePlan';
 import { ReplanFutureWeeks } from './use-cases/ReplanFutureWeeks';
 
@@ -226,6 +232,113 @@ describe('season plans of random athletes', () => {
 		for (const sport of SPORTS) {
 			expect(peak(planned, sport), sport).toBeGreaterThan(0);
 			expect(peak(lived, sport), sport).toBeGreaterThanOrEqual(peak(planned, sport) * 0.9);
+		}
+	});
+});
+
+async function generateMixed(
+	availability: readonly Availability[],
+	evidence: PlanningEvidence,
+	sportEvidence: readonly PlanningEvidence[],
+	workouts: readonly WorkoutReference[]
+): Promise<Plan> {
+	const result = await GeneratePlan(
+		new MemoryPlanRepository(),
+		memoryWorkoutCatalog(workouts),
+		fixedClock(Date.parse('2027-01-04T18:00:00Z')),
+		new EventBus()
+	)({
+		id: 'mixed-plan',
+		goal: { id: 'mixed-goal', name: 'Mixed goal', date: '2027-02-01', priority: 'B' },
+		startDate: '2027-01-04',
+		availability,
+		periodization: 'linear',
+		evidence,
+		sportEvidence
+	});
+	if (!result.ok) throw Error(result.error);
+	return result.value;
+}
+
+const evidence = (sport: string, loadMethod: 'powerTSS' | 'rTSS' | 'sTSS'): PlanningEvidence => ({
+	sport,
+	loadMethod,
+	asOf: '2027-01-04',
+	sufficiency: 'limited',
+	ftpWatts: sport === 'ride' ? 250 : null,
+	thresholdPaceSeconds: sport === 'run' ? 280 : null,
+	recentWeeklyMinutes: 60,
+	recentWeeklyTss: sport === 'swim' ? null : 40,
+	longestSessionMinutes: 60
+});
+
+const mixedWorkouts = (sports: readonly string[]): readonly WorkoutReference[] =>
+	sports.flatMap((sport) =>
+		([30, 60, 90] as const).flatMap((minutes) =>
+			(['easy', 'hard'] as const).map((intensity) => ({
+				id: `${sport}-${intensity}-${minutes}`,
+				sport,
+				minutes,
+				intensity,
+				estimatedTss: sport === 'swim' ? null : minutes,
+				loadMethod:
+					sport === 'ride'
+						? ('powerTSS' as const)
+						: sport === 'run'
+							? ('rTSS' as const)
+							: ('sTSS' as const),
+				emphasis: 'endurance' as const
+			}))
+		)
+	);
+
+describe('swimming and mixed-sport season simulations', () => {
+	it('plans a swimmer without CSS with one first-week test and timed easy swims', async () => {
+		const workouts = [
+			...mixedWorkouts(['swim']),
+			{
+				id: 'swim-css-test',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard' as const,
+				estimatedTss: null,
+				emphasis: 'test' as const,
+				planningSlot: 'css-test' as const
+			}
+		];
+		const plan = await generateMixed(
+			[{ weekday: 1, minutes: 90, sport: 'swim' }],
+			evidence('swim', 'sTSS'),
+			[],
+			workouts
+		);
+		const sessions = plan.weeks.flatMap((week) => week.sessions);
+		expect(sessions.filter((session) => session.workoutId === 'swim-css-test')).toHaveLength(1);
+		expect(plan.weeks[0]?.sessions.some((session) => session.workoutId === 'swim-css-test')).toBe(
+			true
+		);
+		expect(
+			sessions.some((session) => session.intensity === 'easy' && session.sport === 'swim')
+		).toBe(true);
+	});
+
+	it('keeps ride, run and swim sessions in one mixed week', async () => {
+		const sports = ['ride', 'run', 'swim'] as const;
+		const plan = await generateMixed(
+			[
+				{ weekday: 1, minutes: 90, sport: 'ride' },
+				{ weekday: 3, minutes: 90, sport: 'run' },
+				{ weekday: 5, minutes: 90, sport: 'swim' }
+			],
+			evidence('ride', 'powerTSS'),
+			[evidence('run', 'rTSS'), evidence('swim', 'sTSS')],
+			mixedWorkouts(sports)
+		);
+		const firstWeek = plan.weeks[0]?.sessions ?? [];
+		expect(new Set(firstWeek.map((session) => session.sport))).toEqual(new Set(sports));
+		for (const session of firstWeek) {
+			expect(session.minutes).toBeLessThanOrEqual(90);
+			if (session.sport === 'swim') expect(session.estimatedTss).toBeNull();
 		}
 	});
 });

@@ -25,7 +25,7 @@ it('rejects distance steps instead of inventing a duration', () => {
 	);
 	expect(result).toEqual({
 		ok: false,
-		error: 'Library steps need a duration; distance steps are not supported yet.'
+		error: 'Distance steps are only available for swimming.'
 	});
 });
 
@@ -57,6 +57,46 @@ it('expands a ramp into one-minute steps at each part midpoint', () => {
 	});
 });
 
+it('converts swimming distance and attaches the following rest', () => {
+	const result = swfToWorkout({
+		title: '10 × 100 m',
+		sport: 'swimming',
+		content: [
+			{
+				type: 'repeat',
+				count: 2,
+				content: [
+					{
+						type: 'step',
+						volume: { type: 'constant', quantity: 'distance', value: 100 },
+						intensity: {
+							type: 'constant',
+							quantity: 'speed',
+							value: { percent: 90, of: 'threshold' }
+						}
+					},
+					{
+						type: 'step',
+						effort: 'rest',
+						volume: { type: 'constant', quantity: 'duration', value: 20 }
+					}
+				]
+			}
+		]
+	});
+	expect(result).toEqual({
+		ok: true,
+		value: {
+			name: '10 × 100 m',
+			sport: 'swim',
+			steps: [
+				{ metres: 100, percent: 90, restSeconds: 20 },
+				{ metres: 100, percent: 90, restSeconds: 20 }
+			]
+		}
+	});
+});
+
 it('refuses a step without a target instead of guessing one', () => {
 	const result = swfToWorkout(
 		workout([
@@ -69,5 +109,17 @@ it('refuses a step without a target instead of guessing one', () => {
 	expect(result).toEqual({
 		ok: false,
 		error: 'This workout has a step without a target, such as free ride.'
+	});
+});
+
+it('refuses a swim that starts with a rest', () => {
+	const rest = {
+		type: 'step',
+		effort: 'rest',
+		volume: { type: 'constant', quantity: 'duration', value: 20 }
+	} as const;
+	expect(swfToWorkout({ title: 'Rest', sport: 'swimming', content: [rest] })).toEqual({
+		ok: false,
+		error: 'Swim rest must follow a distance step and have a duration.'
 	});
 });

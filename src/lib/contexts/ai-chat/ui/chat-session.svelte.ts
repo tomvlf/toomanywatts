@@ -24,7 +24,7 @@ export type Thing = Readonly<{
 	/** The item that is sent. */
 	ref: AttachmentRef;
 	/** The drawing beside it. */
-	icon: 'ride' | 'workout' | 'calendar' | 'flag';
+	icon: 'ride' | 'swim' | 'workout' | 'calendar' | 'flag';
 	/** "Saturday's ride" */
 	name: string;
 	/** "19 Dec, 2 h 15" */

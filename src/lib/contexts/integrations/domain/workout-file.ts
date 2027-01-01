@@ -20,16 +20,24 @@ export type ExportStep =
 	| Readonly<{
 			minutes: number;
 			cadence?: number;
-			kind: 'pace'; // seconds per kilometre
+			kind: 'pace';
 			min: number;
 			max: number;
 	  }>
 	| Readonly<{
 			minutes: number;
 			cadence?: number;
-			kind: 'hr'; // beats per minute
+			kind: 'hr';
 			min: number;
 			max: number;
+	  }>
+	| Readonly<{
+			metres: number;
+			restSeconds?: number;
+			minutes?: never;
+			cadence?: never;
+			kind: 'percent';
+			percent: number;
 	  }>;
 
 /** A workout projected for export: everything the encoders need, nothing from workouts internals. */
@@ -45,7 +53,7 @@ export type WorkoutExportDto = Readonly<{
 }>;
 
 /** A percent step, the input of the .zwo encoder. */
-type PercentStep = Extract<ExportStep, { kind: 'percent' }>;
+type PercentStep = Extract<ExportStep, { minutes: number; kind: 'percent' }>;
 /** An absolute-watt step, the input of the .erg encoder. */
 type PowerStep = Extract<ExportStep, { kind: 'power' }>;
 
@@ -167,7 +175,7 @@ function encodeErg(workout: WorkoutExportDto): Result<string> {
 
 /** Narrows a step to the percent kind, so the .zwo encoder can read `percent` directly. */
 function isPercentStep(step: ExportStep): step is PercentStep {
-	return step.kind === 'percent';
+	return step.kind === 'percent' && 'minutes' in step;
 }
 
 /** Narrows a step to the absolute-watt kind, so the .erg encoder can read `watts` directly. */

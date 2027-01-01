@@ -100,15 +100,15 @@ it('reports missing IDs and storage failures honestly', async () => {
 });
 
 it('fails on unsupported sports and invalid steps instead of drawing a guess', async () => {
-	const swim: Workout = {
-		id: 'swim',
-		name: 'Swim',
-		sport: 'Swim',
+	const curling: Workout = {
+		id: 'curling',
+		name: 'Curling',
+		sport: 'Curling',
 		steps: [{ minutes: 10, percent: 60 }]
 	};
-	expect(await GetWorkoutProfile(memoryWorkouts([swim]))('swim')).toMatchObject({
+	expect(await GetWorkoutProfile(memoryWorkouts([curling]))('curling')).toMatchObject({
 		ok: false,
-		error: 'Unsupported sport: Swim'
+		error: 'Unsupported sport: Curling'
 	});
 	const broken: Workout = {
 		id: 'broken',

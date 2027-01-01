@@ -7,6 +7,7 @@ import type { WorkoutLibrary, WorkoutRepository } from '../../domain/ports';
 import { SPORTS, type SportRegistry } from '$lib/shared-kernel/sports';
 import { ok, err, type ID } from '$lib/shared-kernel/types';
 import type { Workout } from '../../domain/model';
+import type { PaceSecondsReader } from '../../domain/services/distance';
 import { describeWorkout } from '../dto';
 /**
  * Reopen a stable ID, distinguishing an absent workout from a read failure. A library workout
@@ -15,13 +16,22 @@ import { describeWorkout } from '../dto';
  * when the library cannot be read.
  */
 export const GetWorkout =
-	(repo: WorkoutRepository, registry: SportRegistry = SPORTS, library?: WorkoutLibrary) =>
+	(
+		repo: WorkoutRepository,
+		registry: SportRegistry = SPORTS,
+		library?: WorkoutLibrary,
+		readPace?: PaceSecondsReader
+	) =>
 	async (id: ID) => {
 		/** Gives a workout from the library the title that the library page shows. */
 		const titled = async (workout: Workout) => {
 			const index = library && id.startsWith('library:') ? await library.index() : null;
 			const title = index?.ok ? index.value.find((entry) => entry.id === id)?.title : null;
-			return ok(describeWorkout(title ? { ...workout, name: title } : workout, registry));
+			const pace = readPace ? await readPace() : ok(null);
+			if (!pace.ok) return pace;
+			return ok(
+				describeWorkout(title ? { ...workout, name: title } : workout, registry, pace.value)
+			);
 		};
 		try {
 			const local = await repo.get(id);

@@ -50,7 +50,15 @@ export const landOf = ({
 	kind,
 	sport
 }: Pick<RoadDaySession, 'kind' | 'sport'>): Exclude<HomeKind, 'new'> =>
-	sport === 'run' ? 'run' : kind;
+	sport === 'run'
+		? 'run'
+		: sport === 'swim'
+			? kind === 'hard'
+				? 'swimhard'
+				: kind === 'easy' || kind === 'long'
+					? 'swim'
+					: 'swimmedium'
+			: kind;
 
 /** An hour of easy riding, for a day without a known workout. */
 const EASY_HOUR = [[60, 0.56]] as const;
@@ -209,9 +217,7 @@ export function dayButtons({
 	const BACK: DayButton = { kind: 'today', label: m.day_today };
 	const { session } = day;
 	/** The sport in words, or the generic activity word without a session. */
-	const sport = session
-		? sportName(session.sport, sportLabel(session.sport))
-		: m.activity_word;
+	const sport = session ? sportName(session.sport, sportLabel(session.sport)) : m.activity_word;
 	switch (day.mark) {
 		case 'done':
 			return target.kind === 'activity'

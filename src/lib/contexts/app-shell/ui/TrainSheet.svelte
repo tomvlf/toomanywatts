@@ -50,10 +50,10 @@
 	});
 
 	/** The start screen is told what to show in page state, never in the address. */
-	function start(event: MouseEvent, state: App.PageState) {
+	function start(event: MouseEvent, state: App.PageState, swimId: string | null = null) {
 		event.preventDefault();
 		open = false;
-		void goto(resolve('/player'), { state });
+		void goto(swimId ? resolve('/pool/[id]', { id: swimId }) : resolve('/player'), { state });
 	}
 </script>
 
@@ -78,11 +78,12 @@
 				</span>
 			</li>
 		{:else if today.ok && today.value}
-			{const { line, planId, plannedSessionId } = $derived(today.value)}
+			{const { line, planId, plannedSessionId, swimId } = $derived(today.value)}
 			<li>
 				<a
-					href={resolve('/player')}
-					onclick={(event) => start(event, { plannedSession: { planId, plannedSessionId } })}
+					href={swimId ? resolve('/pool/[id]', { id: swimId }) : resolve('/player')}
+					onclick={(event) =>
+						start(event, { plannedSession: { planId, plannedSessionId } }, swimId)}
 				>
 					{@render row('calendar', m.day_today, line)}
 				</a>

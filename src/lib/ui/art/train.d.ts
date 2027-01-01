@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/** What the label shows: hills for a workout or a course, a room, or outside. */
-export type TrainWorld = 'hills' | 'room' | 'outside';
+/** What the label shows: hills for a workout or a course, a room, outside, or another sport's world. */
+export type TrainWorld =
+	'hills' | 'room' | 'outside' | ((r: number, edge: number, s: number) => string);
 
 /** The turntable around the record of the Train page. */
 export const TRAIN: Readonly<{

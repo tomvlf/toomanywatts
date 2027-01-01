@@ -62,7 +62,10 @@ async function fakeIntervals(
 	const sent: Request[] = [];
 	// The calendar is stateful: a bulk upsert writes by external_id, a bulk delete removes rows.
 	const events = [...initialEvents];
-	const ride = await readFile('src/lib/formats/__fixtures__/ride.fit');
+	const files: Record<string, Buffer> = {
+		r1: await readFile('src/lib/formats/__fixtures__/ride.fit'),
+		s1: await readFile('src/lib/formats/__fixtures__/pool-swim.fit')
+	};
 	await page.route('https://intervals.icu/**', async (route) => {
 		const request = route.request();
 		if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -124,8 +127,13 @@ async function fakeIntervals(
 			].filter((row) => row.id >= oldest && row.id <= newest);
 			return route.fulfill({ headers: cors, json: rows });
 		}
-		if (url.pathname === '/api/v1/activity/r1/fit-file')
-			return route.fulfill({ headers: cors, body: ride, contentType: 'application/octet-stream' });
+		const wanted = /^\/api\/v1\/activity\/(\w+)\/fit-file$/.exec(url.pathname)?.[1];
+		if (wanted && files[wanted])
+			return route.fulfill({
+				headers: cors,
+				body: files[wanted],
+				contentType: 'application/octet-stream'
+			});
 		if (url.pathname === '/api/v1/athlete/i77/activities' && request.method() === 'POST')
 			return route.fulfill({ status: 201, headers: cors, json: { activities: [{ id: 'a1' }] } });
 		return route.fulfill({ status: 404, headers: cors, json: {} });
@@ -331,23 +339,31 @@ test('imports history in windows, lists skips and continues without refetching',
 			name: 'Pool',
 			source: 'UPLOAD',
 			file_type: 'fit'
+		},
+		{
+			id: 'h1',
+			start_date_local: `${day(9)}T08:00:00`,
+			type: 'Hike',
+			name: 'Forest walk',
+			source: 'UPLOAD',
+			file_type: 'fit'
 		}
 	]);
 	const card = await openSettings(page, 'intervals');
 	await card.getByLabel('API key').fill('test-key-9876');
 	await card.getByRole('button', { name: 'Connect' }).click();
-	// Connecting syncs the last week first; the Pool swim is older than that.
+	// Connecting syncs the last week first; the swim and the walk are older than that.
 	await synced(sent);
 	const before = sent.length;
 	const history = card.getByRole('region', { name: 'Import history' });
 	await history.getByLabel('From').fill(day(45));
 	await history.getByRole('button', { name: 'Import', exact: true }).click();
 	await expect(history.getByRole('status')).toContainText(
-		'1 imported, 0 already here, 1 skipped, 0 failed · Up to date'
+		'2 imported, 0 already here, 1 skipped, 0 failed · Up to date'
 	);
 	await history.locator('summary', { hasText: '1 skipped' }).click();
-	await expect(history).toContainText('Pool');
-	await expect(history).toContainText('Only rides and runs are imported (this is Swim).');
+	await expect(history).toContainText('Forest walk');
+	await expect(history).toContainText('Only rides, runs and swims are imported (this is Hike).');
 	const lists = sent
 		.slice(before)
 		.filter((request) => request.method() === 'GET' && request.url().includes('/activities?'));
@@ -357,10 +373,11 @@ test('imports history in windows, lists skips and continues without refetching',
 	// A second run looks back a week only and fetches no file it has seen.
 	await history.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect(history.getByRole('status')).toContainText('0 imported');
-	expect(sent.filter((request) => request.url().includes('fit-file'))).toHaveLength(1);
+	expect(sent.filter((request) => request.url().endsWith('/fit-file'))).toHaveLength(2);
 	await page.goto('/activities');
 	// The Intervals.icu activity name becomes the stored activity's title.
 	await expect(page.getByRole('link', { name: 'Long ride' }).first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Pool' }).first()).toBeVisible();
 });
 
 async function connect(page: Page) {

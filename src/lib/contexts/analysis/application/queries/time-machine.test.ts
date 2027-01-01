@@ -13,6 +13,7 @@ import {
 	fitnessOn,
 	hoursOn,
 	knownOn,
+	kilometresOn,
 	loadOn,
 	outputAt,
 	placesFor,
@@ -47,6 +48,18 @@ const pace = (values: Record<number, number>): Partial<Recording> => ({
 	loadMethod: 'rTSS',
 	performance: { paceCurve: curve(values), tss: 60, loadMethod: 'rTSS' }
 });
+const swim = (
+	day: number,
+	metres: number | null,
+	distances: readonly { metres: number; seconds: number }[] = []
+): Recording =>
+	ride(day, {
+		sport: 'swim',
+		tss: null,
+		loadMethod: 'sTSS',
+		summary: { distanceM: metres } as NonNullable<Recording['summary']>,
+		performance: { distanceEfforts: [...distances], tss: null, loadMethod: 'sTSS' }
+	});
 const entry = (day: number, values: Partial<ThresholdEntry>, sport = 'ride'): ThresholdEntry => ({
 	id: `${sport}:${day}`,
 	sport,
@@ -209,6 +222,24 @@ describe('hours a week', () => {
 	});
 });
 
+describe('kilometres a week', () => {
+	it('counts only the chosen sport and keeps a missing distance unknown', async () => {
+		const swims = Array.from({ length: 60 }, (_, index) => swim(TODAY - index, 2000));
+		const data = await read([
+			...swims,
+			ride(TODAY, { summary: { distanceM: 90_000 } as NonNullable<Recording['summary']> })
+		]);
+		expect(kilometresOn(data, 'swim', TODAY)).toBe(14);
+		expect(kilometresOn(data, 'ride', TODAY)).toBe(22.5);
+		const missing = await read(
+			[...swims, swim(TODAY - 10, null)],
+			[entry(TODAY - 59, { paceSeconds: 1250 }, 'swim')]
+		);
+		expect(kilometresOn(missing, 'swim', TODAY)).toBeNull();
+		expect(kilometresOn(missing, 'swim', TODAY - 11)).toBe(14);
+	});
+});
+
 describe('the numbers', () => {
 	it('gives a ride seven rows, on today’s weight before the first one', async () => {
 		const data = await read(
@@ -235,6 +266,29 @@ describe('the numbers', () => {
 			'best'
 		]);
 		expect(rows.slice(2).map(({ value }) => value)).toEqual([3.125, 5, 4, null]);
+	});
+	it('gives a swim its three fixed-distance bests as speed', async () => {
+		const data = await read(
+			[
+				swim(TODAY - 9, 2000, [
+					{ metres: 100, seconds: 130 },
+					{ metres: 200, seconds: 250 },
+					{ metres: 400, seconds: 500 }
+				]),
+				swim(TODAY - 2, 1500, [{ metres: 200, seconds: 240 }])
+			],
+			[entry(TODAY - 9, { paceSeconds: 1250 }, 'swim')]
+		);
+		const rows = figuresOn(data, 'swim', sideOn(data, 'swim', TODAY));
+		expect(rows.map(({ kind }) => kind)).toEqual([
+			'fitness',
+			'kilometres',
+			'threshold',
+			'distance',
+			'distance',
+			'distance'
+		]);
+		expect(rows.slice(2).map(({ value }) => value)).toEqual([0.8, 100 / 130, 0.8, null]);
 	});
 });
 
@@ -303,6 +357,14 @@ describe('climbs and races', () => {
 		expect(minutes(data, 'ride')).toEqual([94, 64, 70, null, 63]);
 		expect(minutes(data, 'run', TODAY - 11)).toEqual([null, null, 109, 228]);
 		expect(minutes(data, 'run', TODAY - 51)).toEqual([null, null, null, null]);
+	});
+	it('estimates the three swim races from pace bests, without a weight', async () => {
+		const data = await read(
+			[ride(TODAY - 5, { ...pace({ 60: 1300, 1200: 1250 }), sport: 'swim' })],
+			[entry(TODAY - 5, { paceSeconds: 1250 }, 'swim')]
+		);
+		expect(placesFor('swim').map(({ id }) => id)).toEqual(['swim1500', 'open3', 'open5']);
+		expect(minutes(data, 'swim').every((value) => value !== null)).toBe(true);
 	});
 	it('has none for a sport nobody chose roads for', () => {
 		expect(placesFor('ski')).toEqual([]);

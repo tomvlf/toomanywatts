@@ -12,9 +12,10 @@ it('lists recorded-here, non-simulated activities since a time, oldest first', a
 		{ id: 'early', sport: 'run', recordedAt: 200 },
 		{ id: 'old', sport: 'ride', recordedAt: 50 },
 		{ id: 'sim', sport: 'ride', recordedAt: 260, simulated: true },
+		{ id: 'typed', sport: 'ride', recordedAt: 265, typed: true },
 		{ id: 'swim', sport: 'swim', recordedAt: 270 }
 	];
-	const recordedHere = new Set(['late', 'early', 'old', 'sim', 'swim']);
+	const recordedHere = new Set(['late', 'early', 'old', 'sim', 'typed', 'swim']);
 	const candidates = uploadCandidates({
 		recordings: new MemoryRecordingRepository(rows),
 		sessions: {

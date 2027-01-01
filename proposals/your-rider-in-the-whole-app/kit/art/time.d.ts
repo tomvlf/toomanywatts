@@ -6,6 +6,17 @@ export type TimePlace =
 export type TimeBox = Readonly<{ x: number; y: number; w: number; h: number }>;
 /** The middle of a road and half its width there. */
 export type TimeRoad = readonly Readonly<{ x: number; y: number; w: number }>[];
+/** Another landscape behind the bottles of a sport on the water. */
+export type TimeBehind = (
+	view: Readonly<{
+		w: number;
+		h: number;
+		u: number;
+		ground: number;
+		wall: number;
+		land: (free: (x: number, y: number, r: number) => boolean) => string;
+	}>
+) => string;
 
 /** The Time machine's drawings. */
 export const TIME: Readonly<{
@@ -63,6 +74,8 @@ export const TIME: Readonly<{
 			/** Corner, size (1 is 120 by 240) and the height of the water in those units. */
 			pair: readonly Readonly<{ x: number; y: number; k: number; level: number }>[];
 			run: boolean;
+			/** Another view behind the wall; null keeps the usual countryside. */
+			behind?: TimeBehind | null;
 		}>
 	) => string;
 }>;

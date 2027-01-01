@@ -34,7 +34,9 @@ export function shapeOf(
 			seconds: segment.end - segment.start,
 			from: from ?? to ?? FLOOR,
 			to: to ?? from ?? FLOOR,
-			zone: segment.zone
+			zone: segment.zone,
+			...(segment.metres != null && { metres: segment.metres }),
+			...(segment.rest && { rest: true })
 		};
 	});
 }

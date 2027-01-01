@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import type { RoadCard } from '../../application/queries/coach-road';
+	import type { SportId } from '$lib/shared-kernel/sports';
 	import CoachIcon from './CoachIcon.svelte';
 	import { messages } from '../messages';
 
@@ -10,6 +11,7 @@
 	 */
 	let {
 		card,
+		sport,
 		note = null,
 		week = null,
 		onWeek,
@@ -20,6 +22,8 @@
 	}: {
 		/** What the card says. */
 		card: RoadCard;
+		/** The sport of today's planned session. */
+		sport: SportId;
 		/** A line from the coach, and how serious it is. */
 		note?: { tone: 'warn' | 'muted' | 'ok'; text: string } | null;
 		/** The week under the bike in words; only a narrow page shows it, the panel has it on wide. */
@@ -41,7 +45,9 @@
 	/** The words on the main button; null without a button. */
 	const buttonLabel = $derived(
 		card.button === 'start'
-			? m.start
+			? sport === 'swim'
+				? m.at_pool
+				: m.start
 			: card.button === 'ride'
 				? m.see_ride
 				: card.button === 'open'

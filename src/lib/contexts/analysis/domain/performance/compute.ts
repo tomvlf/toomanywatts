@@ -4,6 +4,7 @@
  */
 
 import { defaultSport, getSport } from '$lib/shared-kernel/sports';
+import { swimDistanceEfforts } from '$lib/shared-kernel/swim';
 import { everySecond, normalizedPower, type TimedValue } from '$lib/shared-kernel/load-math';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type {
@@ -14,7 +15,7 @@ import type {
 	ZoneMinutes
 } from '../model';
 import { adjustedSpeed, load } from './load';
-import { sampleSummary } from '../activity-summary';
+import { sampleSummary, swimSummary } from '../activity-summary';
 import { PEAK_HR_SECONDS } from '../heart-range';
 import { hrReadings, steadyHrPower, steadyHrSpeed } from '../hr-estimate';
 
@@ -188,10 +189,11 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 		if (zones) performance.zoneMinutes = zones;
 	}
 	const pace = sport.unit === 'pace';
+	const speed = sport.id === 'swim' ? (sample: Observation) => sample.speedMps : adjustedSpeed;
 	// Runs: seconds faster than 105% of threshold speed, hill-adjusted like rTSS. Without
 	// grade a second is unmeasured, never assumed level.
-	if (pace && thresholds.paceSeconds !== undefined) {
-		const highZone = measuredHighZone(samples, adjustedSpeed, 1000 / thresholds.paceSeconds);
+	if (pace && sport.id !== 'swim' && thresholds.paceSeconds !== undefined) {
+		const highZone = measuredHighZone(samples, speed, 1000 / thresholds.paceSeconds);
 		if (highZone) performance.measuredHighZone = highZone;
 	}
 	// Average speed before converting to seconds/km. Averaging reciprocal paces would
@@ -220,15 +222,17 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 	if (has('paceCurve')) performance.paceCurve = curve;
 	if (has('bestEfforts')) {
 		performance.bestEfforts = curve;
-		if (sport.outdoorSensors.includes('gps'))
-			performance.distanceEfforts = [100, 400, 1000, 5000, 10000].flatMap((m) =>
-				fastest(samples, m)
-			);
+		if (sport.outdoorSensors.includes('gps')) {
+			const distances =
+				sport.id === 'swim' ? [100, 200, 400, 800, 1500] : [100, 400, 1000, 5000, 10000];
+			performance.distanceEfforts = input.swim?.lengths.length
+				? swimDistanceEfforts(input.swim, distances)
+				: distances.flatMap((m) => fastest(samples, m));
+		}
 	}
 	if (has('decoupling'))
 		performance.decoupling = pace
-			? // Without enough grade the plain speed is all there is.
-				(drift(samples, samples.map(adjustedSpeed), mean) ?? drift(samples, values, mean))
+			? (drift(samples, samples.map(speed), mean) ?? drift(samples, values, mean))
 			: drift(samples, values, normalizedPower);
 	if (has('eddington')) {
 		// Eddington uses disjoint, complete minutes, not the overlapping curve windows.
@@ -258,10 +262,13 @@ export function computePerformance(input: PerformanceInput): Result<Performance>
 			if (hrPower.length) performance.hrPower = hrPower;
 		}
 		if (pace) {
-			const hrSpeed = steadyHrSpeed(samples, adjustedSpeed);
+			const hrSpeed = steadyHrSpeed(samples, speed);
 			if (hrSpeed.length) performance.hrSpeed = hrSpeed;
 		}
 	}
-	performance.summary = sampleSummary(samples);
+	performance.summary =
+		sport.id === 'swim'
+			? swimSummary(samples, input.swim, sport.autoPauseSpeed)
+			: sampleSummary(samples);
 	return ok(performance);
 }

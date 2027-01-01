@@ -20,6 +20,7 @@
 		numberGroups,
 		sheetTotals
 	} from '$lib/contexts/analysis/ui/activity/sheet-numbers';
+	import { paceOver } from '$lib/contexts/analysis/ui/activity/sheet-format';
 	import { weekLineName } from '$lib/contexts/coaching/ui/calendar/format';
 	import { formatDateTime, hours } from '$lib/shared-kernel/format';
 	import { formatClock } from '$lib/shared-kernel/units';
@@ -43,8 +44,8 @@
 
 	/** The activity as it is stored. */
 	const record = $derived(detail.recording);
-	/** Whether this sport is measured by pace. */
-	const pace = $derived(detail.sport?.unit === 'pace');
+	/** The metres this sport writes its pace over; false when it shows its speed. */
+	const pace = $derived(paceOver(detail.sport));
 	/** The name of the sport. */
 	const sportLabel = $derived(
 		detail.sport
@@ -94,7 +95,9 @@
 	/** Reads the planned workout and the week. */
 	async function readBelongsTo(): Promise<readonly SheetLink[]> {
 		if (record.simulated || record.recordedAt == null) return [];
-		const week = await (await application()).activityWeek(record.id, record.recordedAt);
+		const week = await (
+			await application()
+		).activityWeek(record.id, record.recordedAt, record.plannedSessionId);
 		if (!week.ok) throw Error(week.error);
 		const { day, weekStart, today, time, planned } = week.value;
 		const title = planned && (await workoutTitles([planned.workoutId])).get(planned.workoutId);
@@ -166,6 +169,7 @@
 	const when = $derived(
 		[
 			record.recordedAt == null ? null : formatDateTime(record.recordedAt, 'weekdayDate'),
+			record.typed ? m.typed_in : null,
 			course || null
 		]
 			.filter(Boolean)
@@ -208,7 +212,7 @@
 				}))
 	);
 	/** What to show when nothing was measured. */
-	const nothing = $derived(picture && !picture.series ? m.no_samples : null);
+	const nothing = $derived(picture && !picture.series && !record.typed ? m.no_samples : null);
 
 	/** Delete after confirmation, show a failure, or return to the activity list. */
 	async function removeActivity() {
@@ -296,7 +300,7 @@
 		{/if}
 	{/snippet}
 	{#snippet links()}
-		{#if connected && !record.simulated}
+		{#if connected && !record.simulated && !record.typed}
 			<SheetDialog label={m.send_to_intervals}>
 				<UploadToIntervals
 					activityId={record.id}

@@ -66,6 +66,7 @@ export const StartOutdoorTracking =
 	async (input: StartInput): Promise<Result<TrackingSession>> => {
 		const sport = getSport(sportId(input.sport), input.registry);
 		if (!sport.ok) return sport;
+		if (sport.value.records === false) return err('This sport cannot be recorded with the phone.');
 		if (!sport.value.outdoorSensors.includes('gps')) return err('This sport does not support GPS.');
 		const recorder = RecordTrackPoint({
 			processor: deps.processor,

@@ -85,7 +85,9 @@ it('derives supported targets from descriptors and does not guess unknown sport 
 	const registry = { hike };
 	const repo = memoryWorkouts();
 	const save = SaveWorkout(repo, new EventBus(), registry);
-	expect(editorSports(registry)).toEqual([{ id: 'hike', label: 'Hike', kinds: ['pace'] }]);
+	expect(editorSports(registry)).toEqual([
+		{ id: 'hike', label: 'Hike', kinds: ['pace'], paceMetres: 1000, distance: false }
+	]);
 	expect((await save({ ...run, sport: 'hike' })).ok).toBe(false);
 	expect((await save({ ...run, sport: 'hike', steps: run.steps.slice(0, 1) })).ok).toBe(true);
 	expect(await GetWorkout(repo)(run.id)).toMatchObject({
@@ -143,4 +145,22 @@ it('reports failures and lost append races without claiming success', async () =
 	);
 	expect((await racing(run)).ok).toBe(false);
 	expect(events).toEqual([]);
+});
+
+it('describes a swim in metres with its rest', async () => {
+	const save = SaveWorkout(memoryWorkouts([]), new EventBus());
+	expect(
+		await save({
+			id: 'swim',
+			name: 'Swim',
+			sport: 'swim',
+			steps: [
+				{ metres: 400, percent: 90, restSeconds: 45 },
+				{ metres: 100, percent: 70 }
+			]
+		})
+	).toMatchObject({
+		ok: true,
+		value: { minutes: null, targets: ['400 m at 90% CSS + 45s rest', '100 m at 70% CSS'] }
+	});
 });

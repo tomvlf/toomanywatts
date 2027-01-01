@@ -16,7 +16,7 @@
 		mainValue,
 		weekdayShort
 	} from './labels';
-	import SportIcon from './SportIcon.svelte';
+	import SportIcon from '$lib/ui/SportIcon.svelte';
 	import { messages } from '../messages';
 
 	/**
@@ -140,6 +140,9 @@
 	}
 	.tile[data-sport='run'] {
 		background: var(--color-activities-run);
+	}
+	.tile[data-sport='swim'] {
+		background: var(--color-activities-swim);
 	}
 	.title {
 		display: grid;

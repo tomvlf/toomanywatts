@@ -102,10 +102,7 @@ describe('expandGoalSlots', () => {
 
 	it('carries the longest-day mark onto the marked weekday’s slots only', () => {
 		const expanded = slots(
-			[
-				{ weekday: 2, longest: true },
-				{ weekday: 4 }
-			],
+			[{ weekday: 2, longest: true }, { weekday: 4 }],
 			'2026-12-21',
 			'2027-01-04',
 			UTC
@@ -733,5 +730,101 @@ describe('the day that can be the longest', () => {
 		});
 		expect(result.ok).toBe(false);
 		if (!result.ok) expect(result.error).toBe('Only one training day can be the longest.');
+	});
+});
+
+describe('a swimmer without CSS', () => {
+	it('schedules the 400 + 200 test once in week one, then easy timed swims', () => {
+		const capacity = makeCapacity({
+			weeklyMinutes: 150,
+			longestSessionMinutes: 100,
+			intensityMinutes: 0
+		});
+		const workouts: readonly GoalWorkoutReference[] = [
+			{
+				id: 'swim-easy-60',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'easy',
+				estimatedTss: null,
+				emphasis: 'endurance'
+			},
+			{
+				id: 'swim-css-test',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test',
+				planningSlot: 'css-test'
+			}
+		];
+		const result = plan({
+			goal: { sport: 'swim' },
+			days: [{ weekday: 2, sport: 'swim' }],
+			startDay: '2026-12-21',
+			goalDay: '2027-01-04',
+			timeZone: UTC,
+			demonstrated: capacity,
+			required: capacity,
+			workouts
+		});
+		expect(result.sessions.map((session) => session.workoutId)).toEqual([
+			'swim-css-test',
+			'swim-easy-60'
+		]);
+		expect(result.sessions[0]).toMatchObject({ minutes: 60, estimatedTss: null });
+		expect(result.appliedRules.map((rule) => rule.id)).toContain('css-test');
+		expect(result.appliedRules.find((rule) => rule.id === 'css-test')?.explanation).toContain(
+			'planning choice, not an estimated swim duration'
+		);
+	});
+
+	/** A plan of six growing weeks, whose first weeks have no swim of an hour. */
+	const growing = (over: Partial<GoalPlanInput> = {}) =>
+		plan({
+			goal: { sport: 'swim' },
+			days: [
+				{ weekday: 2, sport: 'swim' },
+				{ weekday: 5, sport: 'swim' }
+			],
+			startDay: '2026-12-21',
+			goalDay: '2027-03-01',
+			timeZone: UTC,
+			demonstrated: makeCapacity({ weeklyMinutes: 60, longestSessionMinutes: 35 }),
+			required: makeCapacity({ weeklyMinutes: 150, longestSessionMinutes: 75 }),
+			workouts: [
+				...[30, 45, 60].map((minutes) => ({
+					id: `swim-easy-${minutes}`,
+					sport: 'swim',
+					minutes,
+					intensity: 'easy' as const,
+					estimatedTss: null,
+					emphasis: 'endurance' as const
+				})),
+				{
+					id: 'swim-css-test',
+					sport: 'swim',
+					minutes: 60,
+					intensity: 'hard' as const,
+					estimatedTss: null,
+					emphasis: 'test' as const,
+					planningSlot: 'css-test' as const
+				}
+			],
+			...over
+		});
+
+	it('waits for the first swim with room for the test, and plans it once', () => {
+		const { sessions } = growing();
+		const tests = sessions.filter(({ workoutId }) => workoutId === 'swim-css-test');
+		expect(tests).toHaveLength(1);
+		// The first week has only short swims.
+		expect(tests[0]!.date > '2026-12-27').toBe(true);
+	});
+
+	it('does not plan the test again once it was done', () => {
+		const { sessions } = growing({ swimTested: true });
+		expect(sessions.some(({ workoutId }) => workoutId === 'swim-css-test')).toBe(false);
 	});
 });

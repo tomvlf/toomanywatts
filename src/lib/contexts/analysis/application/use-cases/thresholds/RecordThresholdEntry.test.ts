@@ -69,7 +69,7 @@ it('accepts today and a pace threshold for running', async () => {
 });
 
 it.each([
-	[{ ...ride, sport: 'swim' }, /Unsupported sport/],
+	[{ ...ride, sport: 'curling' }, /Unsupported sport/],
 	[{ ...ride, effectiveFrom: '2026-02-30' }, /valid start date/],
 	[{ ...ride, effectiveFrom: '2026-12-14' }, /today or an earlier date/],
 	[{ ...ride, ftp: null, hr: null }, /at least one threshold/],

@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 /** What kind of day it is; it decides the place, the colors and how the rider sits. */
-export type HomeKind = 'hard' | 'medium' | 'easy' | 'long' | 'run' | 'rest' | 'goal' | 'new';
+export type HomeKind =
+	| 'hard'
+	| 'medium'
+	| 'easy'
+	| 'long'
+	| 'run'
+	| 'swim'
+	| 'swimmedium'
+	| 'swimhard'
+	| 'row'
+	| 'rowmedium'
+	| 'rowhard'
+	| 'rest'
+	| 'goal'
+	| 'new';
 /** A workout as pairs: how many minutes, and how hard as a share of the threshold (1 is FTP). */
 export type HomeSteps = readonly (readonly [minutes: number, share: number])[];
 /** Who is in the picture. */

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { POSTERS as DRAW } from '$lib/ui/art/posters.js';
 	import { paint } from '$lib/ui/poster/shapes';
-	import { POSTERS, tone, type PosterId } from './poster';
+	import { drawPoster } from './land';
+	import { tone, type PosterId } from './poster';
 
 	/** A goal as its poster: a button in the plan setup, a link to the coach on Home. */
 	let {
@@ -41,16 +41,29 @@
 	let drawn = $state('');
 
 	/** The colors of this poster. */
-	const look = $derived(`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))}`);
+	const look = $derived(
+		`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))}`
+	);
 
-	// Nine posters at once are heavy, so each tile draws in its own task, after it is measured.
+	// Posters at once are heavy, so each tile draws in its own task, after it is measured.
 	$effect(() => {
 		if (!w || !h) return;
-		const palette = POSTERS[art].palette;
+		let active = true;
+		drawn = '';
 		const timer = setTimeout(() => {
-			drawn = DRAW.draw(palette, Math.round(w), Math.round(h));
+			void drawPoster(art, w, h).then(
+				(text) => {
+					if (active) drawn = text;
+				},
+				() => {
+					if (active) drawn = '';
+				}
+			);
 		}, 0);
-		return () => clearTimeout(timer);
+		return () => {
+			active = false;
+			clearTimeout(timer);
+		};
 	});
 </script>
 

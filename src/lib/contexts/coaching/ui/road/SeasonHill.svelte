@@ -3,7 +3,7 @@
 	import { POINTS, outline, ridge, phaseSpans } from '../posters/ridge';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { SEASON } from '$lib/ui/art/season.js';
-	import { landOf } from '../posters/land';
+	import { goalLand } from '../posters/goal-land.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 	import { messages } from '../messages';
@@ -45,6 +45,10 @@
 	let w = $state(0);
 	/** Its height, in pixels. */
 	let h = $state(0);
+	/** The land of this goal; null while its water drawing is on its way. */
+	const goalsLand = goalLand(() => art);
+	/** The same land, as the drawings take it. */
+	const look = $derived(goalsLand.look);
 
 	/** The planned minutes of each week. */
 	const minutes = $derived(weeks.map((wk) => wk.minutes));
@@ -65,11 +69,10 @@
 	);
 	/** The land, the hill and you on it. */
 	const drawing = $derived.by(() => {
-		if (!ready) return '';
-		const look = landOf(art);
+		if (!ready || !look) return '';
 		const points = place.ys.map((y, i) => [place.x(i), y] as const);
 		return (
-			SEASON.back(look, { w, h, high: place.high }) +
+			(look.season ? '' : SEASON.back(look, { w, h, high: place.high })) +
 			SEASON.land(look, {
 				w,
 				h,

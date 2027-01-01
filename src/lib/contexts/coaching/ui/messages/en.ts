@@ -7,12 +7,15 @@
  */
 
 import { pluralForms } from '$lib/shared-kernel/locale';
+import { sportNoun } from '$lib/shared-kernel/sports';
 
 const p = pluralForms('en');
 
 /** The noun a sport goes by inside a sentence; a sport without its own word is a "session". */
 const nounOf = (sport: string): string =>
-	sport === 'ride' ? 'ride' : sport === 'run' ? 'run' : 'session';
+	sport === 'ride' || sport === 'run' || sport === 'swim'
+		? sportNoun(sport, sport, 1, 'en')
+		: 'session';
 /** The word a session's kind goes by, capitalized. */
 const kindOf = (kind: string): string =>
 	kind === 'long' ? 'Long' : kind === 'hard' ? 'Hard' : 'Easy';
@@ -46,6 +49,7 @@ export const en = {
 	workout_low: 'workout',
 	back: 'Back',
 	start: 'Start',
+	at_pool: 'At the pool',
 	add: 'Add',
 	done: 'Done',
 	next: 'Next',
@@ -77,8 +81,7 @@ export const en = {
 
 	/** A session's kind with its sport: "Hard ride", "Long run"; and the sport's noun alone. */
 	noun: (sport: string) => nounOf(sport),
-	kind_sport: (kind: 'easy' | 'long' | 'hard', sport: string) =>
-		`${kindOf(kind)} ${nounOf(sport)}`,
+	kind_sport: (kind: 'easy' | 'long' | 'hard', sport: string) => `${kindOf(kind)} ${nounOf(sport)}`,
 	kind_sport_low: (kind: 'easy' | 'long' | 'hard', sport: string) =>
 		`${kindOf(kind).toLowerCase()} ${nounOf(sport)}`,
 	kind_long: 'Long',
@@ -119,6 +122,12 @@ export const en = {
 	poster_trail_size: '5 days',
 	poster_fitness_name: 'Get fitter',
 	poster_fitness_size: 'No event',
+	goal_swim_1500_name: '1,500 m swim',
+	goal_swim_1500_size: 'In the pool',
+	goal_open_water_3_name: '3 km swim',
+	goal_open_water_3_size: 'Open water',
+	goal_open_water_5_name: '5 km swim',
+	goal_open_water_5_size: 'Open water',
 
 	/** The week strip and the lands of Home and Coach. */
 	day_aria: (date: string, isToday: boolean, said: string) =>
@@ -237,8 +246,7 @@ export const en = {
 	check_failed: (error: string) =>
 		`Couldn't check the guardrails. Your plan is unchanged. ${error}`,
 	no_warnings: 'No warnings',
-	show_warnings: (n: number) =>
-		p(n, { one: 'Show 1 warning', other: `Show ${n} warnings` }),
+	show_warnings: (n: number) => p(n, { one: 'Show 1 warning', other: `Show ${n} warnings` }),
 	hide_warnings: 'Hide warnings',
 	warning: 'Warning',
 	data_unavailable: 'Data unavailable',
@@ -465,7 +473,9 @@ export const en = {
 
 	/** The plural noun of a sport, for sentences such as "Recent rides". */
 	sport_noun: (sport: string, label: string) =>
-		sport === 'ride' ? 'rides' : sport === 'run' ? 'runs' : `${label.toLowerCase()}s`
+		sport === 'ride' || sport === 'run' || sport === 'swim'
+			? sportNoun(sport, label, 2, 'en')
+			: `${label.toLowerCase()}s`
 };
 
 /** The shape every locale's catalog must have. */

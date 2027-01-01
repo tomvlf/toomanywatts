@@ -81,12 +81,16 @@ describe('toFitActivity', () => {
 			ok: false,
 			error: 'Simulated rides are not uploaded.'
 		});
-		expect(toFitActivity(source({ sport: 'swim' }), FIT)).toEqual({
+		expect(toFitActivity(source({ sport: 'curling' }), FIT)).toEqual({
 			ok: false,
 			error:
 				"Activities in this sport can't be uploaded yet: the FIT file has no sport code for them."
 		});
 		expect(toFitActivity(source({ samples: [] }), FIT).ok).toBe(false);
+		expect(toFitActivity(source({ typed: true }), FIT)).toEqual({
+			ok: false,
+			error: 'Typed activities are not uploaded.'
+		});
 	});
 
 	it('uploads whatever sport the encoder can carry, and names a refused sport', () => {

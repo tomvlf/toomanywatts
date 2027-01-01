@@ -262,6 +262,7 @@ globalThis.AFT = (() => {
 			)
 		);
 	};
+	/** Draw the rower facing us, with the seat and arms in the requested stroke pose. */
 	const rower = (who = 'man', pose = 'catch') => {
 		const c = WHO[who];
 		const s = SEAT[pose];

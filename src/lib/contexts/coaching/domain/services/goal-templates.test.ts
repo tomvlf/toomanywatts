@@ -12,12 +12,15 @@ import {
 	HOLIDAY_RIDES_TEMPLATE,
 	MARATHON_TEMPLATE,
 	MOUNTAIN_STAGE_5_TEMPLATE,
+	OPEN_WATER_3_TEMPLATE,
+	OPEN_WATER_5_TEMPLATE,
+	SWIM_1500_TEMPLATE,
 	TRAIL_STAGE_5_TEMPLATE,
 	getGoalTemplate
 } from './goal-templates';
 
 describe('goal template registry', () => {
-	it('holds the eight owner-approved templates with unique ids', () => {
+	it('holds the eleven owner-approved templates with unique ids', () => {
 		expect(GOAL_TEMPLATES.map((t) => t.id)).toEqual([
 			'gran-fondo',
 			'gran-fondo-perform',
@@ -25,6 +28,9 @@ describe('goal template registry', () => {
 			'holiday-rides',
 			'half-marathon',
 			'marathon',
+			'swim-1500',
+			'open-water-3',
+			'open-water-5',
 			'mountain-stage-5',
 			'trail-stage-5'
 		]);
@@ -72,6 +78,21 @@ describe('goal template registry', () => {
 			longestSessionMinutes: 180,
 			intensityMinutes: 72
 		});
+		expect(required(SWIM_1500_TEMPLATE)).toMatchObject({
+			weeklyMinutes: 150,
+			longestSessionMinutes: 60,
+			intensityMinutes: 30
+		});
+		expect(required(OPEN_WATER_3_TEMPLATE)).toMatchObject({
+			weeklyMinutes: 180,
+			longestSessionMinutes: 75,
+			intensityMinutes: 36
+		});
+		expect(required(OPEN_WATER_5_TEMPLATE)).toMatchObject({
+			weeklyMinutes: 240,
+			longestSessionMinutes: 105,
+			intensityMinutes: 48
+		});
 		expect(required(MOUNTAIN_STAGE_5_TEMPLATE)).toMatchObject({
 			weeklyMinutes: 720,
 			longestSessionMinutes: 300,
@@ -95,6 +116,9 @@ describe('goal template registry', () => {
 		expect(GRAN_FONDO_TEMPLATE.sport).toBe('ride');
 		expect(HALF_MARATHON_TEMPLATE.sport).toBe('run');
 		expect(MARATHON_TEMPLATE.sport).toBe('run');
+		expect(SWIM_1500_TEMPLATE.sport).toBe('swim');
+		expect(OPEN_WATER_3_TEMPLATE.sport).toBe('swim');
+		expect(OPEN_WATER_5_TEMPLATE.sport).toBe('swim');
 	});
 });
 

@@ -8,6 +8,7 @@ import {
 	distanceRows,
 	intervalRows,
 	lapSpans,
+	repeatRows,
 	timeRows,
 	timeSpans
 } from './sheet-rows';
@@ -212,4 +213,19 @@ it('finds when each lap ran, also for a step that ran twice', () => {
 		{ from: 20, to: 30 },
 		null
 	]);
+});
+
+it('lists the stretches of a swim with their pace and the rest after them', () => {
+	const repeats = [
+		{ from: 0, to: 100, seconds: 100, metres: 100, rest: 20 },
+		{ from: 120, to: 180, seconds: 60, metres: null, rest: null }
+	];
+	const list = repeatRows(repeats, [], 'speed');
+	expect(list.title).toBe('Intervals');
+	expect(list.rows.map(({ name, sub, seconds, value }) => [name, sub, seconds, value])).toEqual([
+		['100 m', '0:20 rest', 100, 3.6],
+		['Interval 2', null, 60, null]
+	]);
+	expect(list.rows[0].span).toEqual({ from: 0, to: 100 });
+	expect(repeatRows(repeats, [summary(100, null)], 'hr').rows[0].value).toBe(150);
 });

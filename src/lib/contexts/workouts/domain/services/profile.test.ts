@@ -282,7 +282,7 @@ it('reports structural problems instead of sampling a broken workout', () => {
 		sampleSwfProfile(
 			of([{ type: 'step', volume: { type: 'constant', quantity: 'distance', value: 1000 } }])
 		)
-	).toMatchObject({ ok: false, error: 'Distance steps cannot be sampled without a pace.' });
+	).toMatchObject({ ok: false, error: 'Distance steps are only available for swimming.' });
 	expect(sampleSwfProfile(of([{ type: 'step' }]))).toMatchObject({
 		ok: false,
 		error: 'Workout has no timed steps.'
@@ -291,12 +291,12 @@ it('reports structural problems instead of sampling a broken workout', () => {
 		ok: false,
 		error: 'Step durations must be greater than zero.'
 	});
-	expect(
-		sampleSwfProfile({ title: 'x', sport: 'swimming' as 'cycling', content: [] })
-	).toMatchObject({
-		ok: false,
-		error: 'Unsupported sport: swimming'
-	});
+	expect(sampleSwfProfile({ title: 'x', sport: 'rowing' as 'cycling', content: [] })).toMatchObject(
+		{
+			ok: false,
+			error: 'Unsupported sport: rowing'
+		}
+	);
 	for (const count of [0, 101]) {
 		expect(sampleSwfProfile(of([{ type: 'repeat', count, content: [timed] }]))).toMatchObject({
 			ok: false,
@@ -313,6 +313,33 @@ it('reports structural problems instead of sampling a broken workout', () => {
 	expect(sampleSwfProfile(deep)).toMatchObject({
 		ok: false,
 		error: 'Workout structure is nested too deeply.'
+	});
+});
+
+it('keeps the distance and rest of stored swim steps in the profile segments', () => {
+	const profile = sampleWorkoutProfile(
+		{
+			id: 'swim',
+			name: 'Swim',
+			sport: 'swim',
+			steps: [
+				{ metres: 400, percent: 80, restSeconds: 60 },
+				{ metres: 200, percent: 100 }
+			]
+		},
+		SPORTS.swim,
+		{ ftp: null, paceSeconds: 1000 }
+	);
+	expect(profile).toMatchObject({
+		ok: true,
+		value: {
+			seconds: 760,
+			segments: [
+				{ start: 0, end: 500, metres: 400, rest: false },
+				{ start: 500, end: 560, metres: null, rest: true },
+				{ start: 560, end: 760, metres: 200, rest: false }
+			]
+		}
 	});
 });
 
@@ -382,4 +409,25 @@ it('rejects invalid stored steps and rounds fractional minutes to whole seconds'
 		sport
 	);
 	expect(tiny).toMatchObject({ ok: true, value: { seconds: 1 } });
+});
+
+it('draws a swim step in metres only with a steady speed', () => {
+	const swim = (intensity?: unknown) =>
+		sampleSwfProfile({
+			title: 'x',
+			sport: 'swimming',
+			content: [
+				{
+					type: 'step',
+					volume: { type: 'constant', quantity: 'distance', value: 100 },
+					...(intensity ? { intensity } : {})
+				} as SwfItem
+			]
+		});
+	const wanted = 'Swim distance steps need a constant or range speed target.';
+	expect(swim()).toMatchObject({ ok: false, error: wanted });
+	expect(swim({ type: 'ramp', quantity: 'speed', start: 1, end: 2 })).toMatchObject({
+		ok: false,
+		error: wanted
+	});
 });

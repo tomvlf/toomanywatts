@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLocale } from './locale';
-import { formatClock, formatMetres, formatPace, formatSpan, reading } from './units';
+import { formatClock, formatMetres, formatPace, formatSpan, paceAtPercent, reading } from './units';
 
 it('formats elapsed time as m:ss or h:mm:ss and keeps missing time as --', () => {
 	expect(formatClock(0)).toBe('0:00');
@@ -57,4 +57,10 @@ describe('other locales', () => {
 		expect(formatSpan(3600 + 15 * 60)).toBe('1 h 15 min');
 		expect(formatMetres(1609)).toBe('1.6 km');
 	});
+});
+
+it('makes a harder share of the threshold a faster pace', () => {
+	// 2:00 per 100 m at threshold is 1:40 at 120% and 2:30 at 80%.
+	expect(formatPace(paceAtPercent(1200, 120), 100)).toContain('1:40');
+	expect(formatPace(paceAtPercent(1200, 80), 100)).toContain('2:30');
 });

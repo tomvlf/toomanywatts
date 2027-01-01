@@ -78,6 +78,15 @@ describe('chatStarters', () => {
 });
 
 describe('chatThings', () => {
+	it('uses the swim icon and sport name for a swim', () => {
+		const swim = { ...ride('s', '2026-12-23'), sport: 'swim', sportLabel: 'Swim' };
+		const things = chatThings(null, [swim], TODAY);
+		expect(things[0]).toMatchObject({ icon: 'swim', name: 'Yesterday’s swim' });
+		expect(chatStarters(null, things).find((starter) => starter.thing)).toMatchObject({
+			icon: 'swim'
+		});
+	});
+
 	it('offers the last three real activities, the next workout and the plan', () => {
 		const things = chatThings(
 			calendar([planned('2026-12-26')]),

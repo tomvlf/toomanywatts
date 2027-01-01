@@ -51,6 +51,7 @@ function toRecording(activity: ImportedActivity, id: ID, trackId: ID | undefined
 		...(activity.name && { name: activity.name }),
 		...(activity.kind && { kind: activity.kind }),
 		sport: activity.sport,
+		...(activity.swim && { swim: activity.swim }),
 		recordedAt: activity.startedAt,
 		...(trackId !== undefined && { trackId }),
 		durationMinutes: (activity.endedAt - activity.startedAt) / 60_000,

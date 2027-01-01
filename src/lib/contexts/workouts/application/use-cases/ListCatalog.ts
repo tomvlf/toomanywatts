@@ -7,6 +7,7 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { Difficulty, Emphasis } from '../../domain/model';
 import type { WorkoutLibrary, WorkoutReader } from '../../domain/ports';
+import type { PaceSecondsReader } from '../../domain/services/distance';
 import type { WorkoutCatalogDto } from '../dto';
 import { readWorkoutCatalogStatus } from '../queries/workout-catalog';
 
@@ -35,14 +36,14 @@ const valid = (value: number | undefined) =>
  * matches an unclassified workout. Order is deterministic: target-load distance, then ID.
  */
 export const ListCatalog =
-	(reader: WorkoutReader, library?: WorkoutLibrary) =>
+	(reader: WorkoutReader, library?: WorkoutLibrary, readPace?: PaceSecondsReader) =>
 	async (filter: CatalogFilter): Promise<Result<WorkoutCatalogDto>> => {
 		const { minDuration, maxDuration, targetTss } = filter;
 		if (!valid(minDuration) || !valid(maxDuration) || !valid(targetTss))
 			return err('Catalog filters must be finite, non-negative numbers.');
 		if (minDuration !== undefined && maxDuration !== undefined && minDuration > maxDuration)
 			return err('Minimum duration cannot exceed maximum duration.');
-		const catalog = await readWorkoutCatalogStatus(reader, library)();
+		const catalog = await readWorkoutCatalogStatus(reader, library, readPace)();
 		if (!catalog.ok) return catalog;
 		const sport = sportId(filter.sport);
 		const items = catalog.value.items.filter(
@@ -50,8 +51,9 @@ export const ListCatalog =
 				sportId(item.sport) === sport &&
 				(filter.difficulty === undefined || item.difficulty === filter.difficulty) &&
 				(filter.emphasis === undefined || item.emphasis === filter.emphasis) &&
-				(minDuration === undefined || item.minutes >= minDuration) &&
-				(maxDuration === undefined || item.minutes <= maxDuration)
+				(item.minutes !== null || (minDuration === undefined && maxDuration === undefined)) &&
+				(minDuration === undefined || (item.minutes !== null && item.minutes >= minDuration)) &&
+				(maxDuration === undefined || (item.minutes !== null && item.minutes <= maxDuration))
 		);
 		if (targetTss !== undefined) {
 			/** How far the training load is from the wished load; unknown loads come last. */

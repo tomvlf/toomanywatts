@@ -15,7 +15,7 @@ Too Many Watts
 ## Short description (max 80 characters)
 
 ```text
-A plan that adapts to you, for running and cycling. See how far you've come.
+Adaptive plans for running, cycling and swimming. See how far you've come.
 ```
 
 ## Full description (max 4,000 characters)
@@ -25,13 +25,13 @@ Plain text, because the Play Console does not render Markdown. Paste it as it is
 ```text
 What should I do today? And am I getting any better?
 
-Too Many Watts answers both, for runners and cyclists. Tell it your goal and the days you can train, and the coach plans the road to your big day. Then it keeps adjusting that road to the training you really do, and shows you in pictures and plain words how far you've come.
+Too Many Watts answers both, for runners, cyclists and swimmers. Tell it your goal and the days you can train, and the coach plans the road to your big day. Then it keeps adjusting that road to the training you really do, and shows you in pictures and plain words how far you've come.
 
-Pick a half marathon, a marathon, a trail stage race, a gran fondo or 100 km on the bike. No big goal? Just get fitter.
+Pick a half marathon, a marathon, a trail stage race, a gran fondo, 100 km on the bike, a 1,500 m swim or a 3 km or 5 km open-water swim. No big goal? Just get fitter.
 
 A coach that keeps up with you
 
-Life doesn't follow a schedule, so your plan isn't set in stone. After every run or ride, the coach looks at what you did and works out the days ahead again.
+Life doesn't follow a schedule, so your plan isn't set in stone. After every run, ride or swim, the coach looks at what you did and works out the days ahead again.
 
 • Missed a workout? No guilt and no catching up. The coach carries on from where you are now.
 • Went much harder than planned? If tomorrow was going to be hard too, the coach makes it an easy day or a rest day.
@@ -46,22 +46,22 @@ Everything above works without AI, and AI is off from the start. Like to talk yo
 
 What else makes it different
 
-• Race your past self. The Time machine puts today next to any day in your past. How much faster would you run a 10 km than last year? How much sooner would you reach the top of Mont Ventoux? See your estimated gain.
-• Watch your map grow. Every run and ride lights up its roads. Press play and see your world get bigger, month by month.
+• Race your past self. The Time machine puts today next to any day in your past. How much faster would you run a 10 km or swim 400 m than last year? How much sooner would you reach the top of Mont Ventoux? See your estimated gain.
+• Watch your map grow. Every run, ride and open-water swim lights up its roads. Press play and see your world get bigger, month by month.
 • It finds your climbs for you. Cyclists just ride: the app spots the hills, times you on each one and keeps your best. It already knows more than 2,400 climbs by name.
 • Your training stays yours. No account, no ads, no tracking. Everything is stored on your phone, and we can't see it.
 
 Outside
 
-Press Start and go. Your run or ride is recorded while the screen is on, even without a signal.
+Press Start and go. Your run or ride is recorded while the screen is on, even without a signal. A phone does not go in the water: import a swim from your watch or type its distance and time.
 
 Inside
 
-Pick one of thousands of workouts and follow it step by step. This app cannot connect to treadmills, smart trainers or heart rate straps yet. Too Many Watts in the Chrome browser can.
+Pick one of thousands of workouts and follow it step by step. The library also has 20 swimming workouts in metres and rest, with a large-step pool page that works offline. This app cannot connect to treadmills, smart trainers or heart rate straps yet. Too Many Watts in the Chrome browser can.
 
 Already have years of training?
 
-Bring it with you. Import your Strava export, or FIT and GPX files, or connect Intervals.icu. Your history counts from day one.
+Bring it with you. Import your Strava export, or FIT and GPX files, or connect Intervals.icu. Pool and open-water swims count too. Your history counts from day one.
 
 Free, and no catch
 
@@ -70,7 +70,7 @@ There is no subscription, and nothing is locked. The code is open source, so any
 Good to know
 
 • This app does not connect to Bluetooth or ANT+ sensors yet.
-• The workout library is mostly for cycling. There are 19 running workouts so far.
+• The workout library is mostly for cycling. There are 19 running and 20 swimming workouts so far.
 • Your training is only on your phone, so make a backup now and then in Settings, or let Android's own backup take your data along. That is off until you switch it on.
 • You need internet only for map backgrounds and for services you choose to use, such as Intervals.icu or the AI chat.
 • To use the AI chat, you add your own Mistral key, and Mistral may charge you for it. Your questions and the training data needed to answer them then go to Mistral.

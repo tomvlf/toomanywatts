@@ -31,8 +31,10 @@ export const thanText = (day: number, today: number) => {
 
 /** A time as text. */
 export const timeText = formatClock;
-/** A speed as the time for one kilometre. */
-const pace = (speed: number) => formatClock(1000 / speed);
+/** A speed as the time over the sport's own pace distance. */
+const pace = (speed: number, metres: number) => formatClock(metres / speed);
+/** The unit after a pace, without the leading slash. */
+export const paceUnit = (metres: number) => (metres === 1000 ? 'km' : `${metres} m`);
 
 /* ---- numbers ---- */
 const bestName = (seconds: number) => {
@@ -43,20 +45,24 @@ const bestName = (seconds: number) => {
 function figureName(figure: Figure, unit: Unit): string {
 	const m = messages();
 	if (figure.kind === 'best') return bestName(figure.seconds);
+	if (figure.kind === 'distance') return `${formatNumber(figure.metres)} m`;
 	const names = {
 		fitness: m.fitness,
 		hours: m.hours_a_week,
+		kilometres: m.kilometres_a_week,
 		threshold: unit === 'watts' ? m.ftp : m.stat_pace,
 		perKg: figure.kind === 'perKg' && figure.todaysWeight ? m.w_per_todays_kg : m.w_per_kg
 	};
 	return names[figure.kind];
 }
 /** The value of a number as text. */
-function figureText({ kind, value }: Figure, unit: Unit): string {
+function figureText({ kind, value }: Figure, unit: Unit, paceMetres: number): string {
 	if (value === null) return NONE;
-	if (kind === 'hours') return formatNumber(value, 1, true);
+	if (kind === 'hours' || kind === 'kilometres') return formatNumber(value, 1, true);
 	if (kind === 'perKg') return formatNumber(value, 2, true);
-	return kind === 'fitness' || unit === 'watts' ? String(Math.round(value)) : pace(value);
+	return kind === 'fitness' || unit === 'watts'
+		? String(Math.round(value))
+		: pace(value, paceMetres);
 }
 /** One number on both days. */
 export type Row = Readonly<{
@@ -74,11 +80,19 @@ export type Row = Readonly<{
 	by: number;
 }>;
 /** Both days side by side. A row is won only when both values are there and read differently. */
-export function rows(now: readonly Figure[], then: readonly Figure[], unit: Unit): Row[] {
+export function rows(
+	now: readonly Figure[],
+	then: readonly Figure[],
+	unit: Unit,
+	paceMetres = 1000
+): Row[] {
 	return now.map((figure, index) => {
 		const other = then[index]!;
 		const [a, b] = [figure.value, other.value];
-		const texts = { now: figureText(figure, unit), then: figureText(other, unit) };
+		const texts = {
+			now: figureText(figure, unit, paceMetres),
+			then: figureText(other, unit, paceMetres)
+		};
 		const level = a === null || b === null || texts.now === texts.then;
 		return {
 			// The other day tells whether it had a weight of its own.
@@ -101,8 +115,10 @@ export function placeText({ metres, up }: Place): string {
 }
 
 /* ---- power and pace ---- */
-/** An output as text: "262 W" or "4:50 /km". */
-export function outputText(output: number | null, unit: Unit): string {
+/** An output as text: "262 W", "4:50 /km" or "2:05 /100 m". */
+export function outputText(output: number | null, unit: Unit, paceMetres = 1000): string {
 	if (output === null) return NONE;
-	return unit === 'watts' ? `${Math.round(output)} W` : `${pace(output)} /km`;
+	return unit === 'watts'
+		? `${Math.round(output)} W`
+		: `${pace(output, paceMetres)} /${paceUnit(paceMetres)}`;
 }

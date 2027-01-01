@@ -22,19 +22,7 @@ export function workoutExportSource(
 		get: async (ids) => {
 			const found = await get(ids);
 			if (!found.ok) return found;
-			return ok(
-				found.value.map((workout) => ({
-					...workout,
-					steps: workout.steps.map((step) => {
-						const { minutes, cadence, ...target } = step;
-						return {
-							minutes,
-							...(cadence === undefined ? {} : { cadence }),
-							...target
-						};
-					})
-				}))
-			);
+			return ok(found.value);
 		}
 	};
 }

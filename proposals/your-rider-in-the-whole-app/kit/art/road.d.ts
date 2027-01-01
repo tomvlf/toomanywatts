@@ -12,8 +12,8 @@ export interface RoadDrawing {
 	readonly art: string;
 	/** The box it is made for. */
 	readonly box: readonly [x: number, y: number, w: number, h: number];
-	/** Places everything for a bike at `at`. */
-	move(svg: SVGSVGElement, at: number): void;
+	/** Places everything for a bike at `at`, or one alternating half of a water drawing. */
+	move(svg: SVGSVGElement, at: number, part?: 0 | 1 | null): void;
 }
 /** The road to the goal, seen from the bike, for a page where you pull it towards you. */
 export const ROAD: {
@@ -55,6 +55,8 @@ export const ROAD: {
 			spot: SpotAt;
 			/** How large things are drawn: 1.3 on a wide page, else 1. */
 			u?: number;
+			/** How much wider than a road the lane on water is. */
+			lane?: number;
 		}>
 	): Readonly<{ side: 1 | -1; x: number; foot: number; high: number }>;
 	/** You from behind, with the wheels or the foot on [0, 0]; about 174 high and 76 wide. */

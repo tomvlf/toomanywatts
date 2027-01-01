@@ -93,6 +93,8 @@ export type WorkoutReference = LoadSource &
 		intensity: 'easy' | 'hard';
 		/** The training load; null when unknown. */
 		estimatedTss: number | null;
+		/** This row fills an authored planning slot while its real duration is unknown. */
+		planningSlot?: 'css-test';
 		/** Null or absent for workouts without calibration; selection then ignores emphasis. */
 		emphasis?: TrainingEmphasis | null;
 	}>;

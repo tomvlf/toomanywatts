@@ -5,13 +5,16 @@
  */
 
 import { pluralForms } from '$lib/shared-kernel/locale';
+import { sportNoun } from '$lib/shared-kernel/sports';
 import type { Messages } from './en';
 
 const p = pluralForms('fr');
 
 /** The noun a sport goes by inside a sentence; all of them are feminine here. */
 const nounOf = (sport: string): string =>
-	sport === 'ride' ? 'sortie' : sport === 'run' ? 'course à pied' : 'séance';
+	sport === 'ride' || sport === 'run' || sport === 'swim'
+		? sportNoun(sport, sport, 1, 'fr')
+		: 'séance';
 /** The word a session's kind goes by, agreeing with those feminine nouns. */
 const kindOf = (kind: string): string =>
 	kind === 'long' ? 'longue' : kind === 'hard' ? 'difficile' : 'facile';
@@ -47,6 +50,7 @@ export const fr: Messages = {
 	workout_low: 'séance',
 	back: 'Retour',
 	start: 'Démarrer',
+	at_pool: 'À la piscine',
 	add: 'Ajouter',
 	done: 'Terminé',
 	next: 'Suivant',
@@ -114,6 +118,12 @@ export const fr: Messages = {
 	poster_trail_size: '5 jours',
 	poster_fitness_name: 'Se mettre en forme',
 	poster_fitness_size: 'Sans événement',
+	goal_swim_1500_name: '1 500 m à la nage',
+	goal_swim_1500_size: 'En piscine',
+	goal_open_water_3_name: '3 km à la nage',
+	goal_open_water_3_size: 'Eau libre',
+	goal_open_water_5_name: '5 km à la nage',
+	goal_open_water_5_size: 'Eau libre',
 
 	day_aria: (date, isToday, said) => `${date}${isToday ? ", aujourd'hui" : ''} : ${said}`,
 	said_goal_day: "jour d'objectif",
@@ -132,8 +142,7 @@ export const fr: Messages = {
 	week_under_bike: 'La semaine sous le vélo',
 	week_with_hours: (n, hours) => `Semaine ${n}, ${hours}`,
 
-	road_aria:
-		'Votre saison sous forme de route. Flèche haut pour avancer, flèche bas pour reculer.',
+	road_aria: 'Votre saison sous forme de route. Flèche haut pour avancer, flèche bas pour reculer.',
 	stop_aria: (n, isCurrent, phase, done, planned) =>
 		`Semaine ${n}${isCurrent ? ', cette semaine' : ''}, ${phase}, ${done} sur ${planned}`,
 	back_to_today: "Retour à aujourd'hui",
@@ -253,7 +262,7 @@ export const fr: Messages = {
 
 	reset_coaching_plan: 'Réinitialiser le plan de coaching',
 	reset_warning:
-		"Supprime tous les plans de coaching enregistrés et leur historique de cet appareil. Les activités, seuils et réglages sont conservés. Si ce plan était synchronisé avec Intervals.icu, ses événements de calendrier y sont supprimés immédiatement — hors ligne ou en pleine sortie, à la prochaine synchronisation.",
+		'Supprime tous les plans de coaching enregistrés et leur historique de cet appareil. Les activités, seuils et réglages sont conservés. Si ce plan était synchronisé avec Intervals.icu, ses événements de calendrier y sont supprimés immédiatement — hors ligne ou en pleine sortie, à la prochaine synchronisation.',
 	type_to_confirm: (token) => `Tapez ${token} pour confirmer`,
 	resetting: 'Réinitialisation…',
 	reset_plan: 'Réinitialiser le plan',
@@ -406,7 +415,7 @@ export const fr: Messages = {
 	error_review_reload: (error) =>
 		`La vérification a été enregistrée, mais Coach n'a pas pu recharger. Rechargez pour voir le résultat. ${error}`,
 	error_review_gone:
-		"La vérification a été enregistrée, mais le plan est introuvable. Rechargez la page.",
+		'La vérification a été enregistrée, mais le plan est introuvable. Rechargez la page.',
 	error_adaptation: (error) =>
 		`Impossible de terminer l'adaptation. Rechargez la page et réessayez. ${error}`,
 	error_coach_offer: (error) =>
@@ -430,5 +439,7 @@ export const fr: Messages = {
 	rule_words: (rule) => RULE_WORDS[rule] ?? "Plus que votre coach ne l'avait prévu",
 
 	sport_noun: (sport, label) =>
-		sport === 'ride' ? 'sorties' : sport === 'run' ? 'courses à pied' : label
+		sport === 'ride' || sport === 'run' || sport === 'swim'
+			? sportNoun(sport, label, 2, 'fr')
+			: label
 };

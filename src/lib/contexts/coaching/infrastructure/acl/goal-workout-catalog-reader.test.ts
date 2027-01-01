@@ -62,6 +62,36 @@ it('projects classified goal workout references with scalable variants', async (
 	expect(readCatalog).toHaveBeenCalledOnce();
 });
 
+it('keeps the CSS test as an explicit slot with unknown load', async () => {
+	const result = await goalWorkoutCatalogReader(async () =>
+		ok([
+			item({
+				id: 'library:swim-css-test-400-200',
+				sport: 'swim',
+				minutes: null,
+				planningMinutes: 60,
+				trainingIntensity: 'hard',
+				emphasis: 'test',
+				difficulty: 'hard'
+			})
+		])
+	).list();
+	expect(result).toEqual({
+		ok: true,
+		value: [
+			{
+				id: 'library:swim-css-test-400-200',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test',
+				planningSlot: 'css-test'
+			}
+		]
+	});
+});
+
 /** Keep a catalog read failure visible instead of planning against a partial candidate pool. */
 it('returns query failures without manufacturing an empty catalog', async () => {
 	const readCatalog = vi.fn(async () => err('storage is unavailable'));

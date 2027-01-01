@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { ok } from '$lib/shared-kernel/types';
 import { memoryImportedActivityStore, type ImportedBundle } from './dto';
 
 const start = Date.parse('2026-01-01T10:00:00Z');
@@ -67,5 +68,33 @@ describe('memoryImportedActivityStore', () => {
 		expect(store.saved[1].recording).toMatchObject({ name: 'Kept', kind: 'road' });
 		expect(store.completed).toEqual([details[2]]);
 		expect(await store.completeEarlier(details)).toEqual({ ok: true, value: 0 });
+	});
+
+	it('replaces a matching typed swim instead of keeping both rows', async () => {
+		const store = memoryImportedActivityStore();
+		await store.saveAll([
+			bundle('typed', {
+				typed: true,
+				sport: 'swim',
+				planId: 'plan-1',
+				plannedSessionId: 'session-1',
+				sessionRpe: 6,
+				swim: { poolLength: 25, lengths: [], distanceM: 2000, durationSeconds: 1200 }
+			})
+		]);
+		expect(await store.identities()).toEqual(ok([]));
+		await store.saveAll([
+			bundle('watch', {
+				sport: 'swim',
+				recordedAt: start + 3_600_000,
+				swim: { poolLength: 25, lengths: [], distanceM: 2100, durationSeconds: 1100 }
+			})
+		]);
+		expect(store.saved.map(({ recording }) => recording.id)).toEqual(['watch']);
+		expect(store.saved[0].recording).toMatchObject({
+			planId: 'plan-1',
+			plannedSessionId: 'session-1',
+			sessionRpe: 6
+		});
 	});
 });

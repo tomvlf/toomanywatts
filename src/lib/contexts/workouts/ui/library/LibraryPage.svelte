@@ -9,8 +9,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { application, selectedSport } from '$lib/composition';
-	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
+	import { application, selectedSport, showUsedSports, shownSports } from '$lib/composition';
+	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
 		lengthCounts,
@@ -36,6 +36,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 
 	/** The library as it was read; null while loading. */
 	let result = $state.raw<Result<LibraryDto> | null>(null);
+	/** Man or woman, as chosen on the Athlete page. */
+	let who = $state<'man' | 'woman'>('man');
 	/** The workouts that were saved for later. */
 	let savedIds = $state.raw<readonly string[]>([]);
 	/** How often the athlete asked for another one. */
@@ -76,9 +78,14 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		const app = await application();
 		const [saved, read] = await Promise.all([app.readSavedWorkouts(), app.readLibrary()]);
 		if (saved.ok) savedIds = saved.value;
+		const body = app.bodyChoice.read();
+		if (body.ok && body.value) who = body.value;
 		result = read;
 	}
-	onMount(() => void load());
+	onMount(() => {
+		void load();
+		void showUsedSports();
+	});
 
 	/** Show the next fitting workout and say its name. */
 	function another() {
@@ -89,7 +96,9 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 
 	/** Open the ride screen with this workout. */
 	async function start() {
-		if (current) await goto(resolve('/player'), { state: { workoutId: current.id } });
+		if (!current) return;
+		if (current.sport === 'swim') await goto(resolve('/pool/[id]', { id: current.id }));
+		else await goto(resolve('/player'), { state: { workoutId: current.id } });
 	}
 </script>
 
@@ -97,7 +106,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	<h1>{m.library_title}</h1>
 	<div class="tools">
 		<div class="sport" role="group" aria-label={m.sport}>
-			{#each Object.values(SPORTS) as sport (sport.id)}
+			{#each shownSports.list as sport (sport.id)}
 				{const icon = $derived(sportIcon(sport.id))}
 				<button
 					type="button"
@@ -115,34 +124,43 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 				</button>
 			{/each}
 		</div>
-		<button
-			type="button"
-			class="round"
-			aria-label={m.search}
-			disabled={!library}
-			onclick={() => void searchSheet?.open()}
-		>
-			<LibraryIcon name="search" />
-		</button>
-		<button
-			type="button"
-			class="round"
-			aria-label={m.yours}
-			disabled={!library}
-			onclick={() => void yoursSheet?.open()}
-		>
-			<LibraryIcon name="mark" />
-		</button>
-		<a class="round create" href={resolve('/editor')} aria-label={m.create_workout}>
-			<LibraryIcon name="plus" />
-		</a>
+		<div class="rounds">
+			<button
+				type="button"
+				class="round"
+				aria-label={m.search}
+				disabled={!library}
+				onclick={() => void searchSheet?.open()}
+			>
+				<LibraryIcon name="search" />
+			</button>
+			<button
+				type="button"
+				class="round"
+				aria-label={m.yours}
+				disabled={!library}
+				onclick={() => void yoursSheet?.open()}
+			>
+				<LibraryIcon name="mark" />
+			</button>
+			<a class="round create" href={resolve('/editor')} aria-label={m.create_workout}>
+				<LibraryIcon name="plus" />
+			</a>
+		</div>
 	</div>
 {/snippet}
 
 <div class="lib library">
 	{#if readable}
 		<div class="page">
-			<TimeAndEffort bind:feel={choice.feel} bind:minutes={choice.minutes} {counts} top={tools} />
+			<TimeAndEffort
+				bind:feel={choice.feel}
+				bind:minutes={choice.minutes}
+				{counts}
+				top={tools}
+				sport={choice.sport}
+				{who}
+			/>
 			<section class="answer" aria-label={m.workouts} aria-busy={!result}>
 				{#if !result}
 					<div class="waiting"></div>
@@ -166,7 +184,9 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 					</a>
 					<div class="act">
 						<button type="button" class="go" onclick={start}>
-							<LibraryIcon name="play" size={18} />{m.start}
+							{#if current.sport === 'swim'}{m.at_pool}{:else}
+								<LibraryIcon name="play" size={18} />{m.start}
+							{/if}
 						</button>
 						{#if picks.length > 1}
 							<button type="button" class="go quiet" onclick={another}>
@@ -227,14 +247,23 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		background: var(--surface);
 	}
 	h1 {
+		flex: none;
 		font-size: 1.75rem;
 		font-weight: 700;
 	}
+	/* Beside a long title, or with a third sport, the sports go to a line of their own. */
 	.tools {
 		display: flex;
-		flex: none;
+		flex: 1;
+		flex-wrap: wrap-reverse;
 		gap: 0.4rem;
-		margin-left: auto;
+		justify-content: flex-end;
+	}
+	.rounds {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		justify-content: flex-end;
 	}
 	.sport {
 		display: flex;

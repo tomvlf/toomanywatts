@@ -19,6 +19,7 @@ import type {
 	RecordingSamplesReader,
 	SessionEffortWriter,
 	ThresholdHistoryRepository,
+	TypedSwimWriter,
 	WellnessRepository
 } from '../contexts/analysis/domain/ports';
 import type { AnalysisRecordingQueries, AnalysisTerrainQueries } from '../contexts/analysis/module';
@@ -100,6 +101,7 @@ export type AthleteInputRepositories = Readonly<{
 	coverage: RecordingCoverageRepository;
 	/** How heavy the athlete says an activity felt. */
 	effort: SessionEffortWriter;
+	typedSwims: TypedSwimWriter;
 	/** Dated threshold calibrations entered on Athlete. */
 	thresholds: ThresholdHistoryRepository;
 	/** Overnight readings per local day from a connected service. */

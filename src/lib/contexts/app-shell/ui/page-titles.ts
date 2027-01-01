@@ -25,6 +25,7 @@ export const PAGE_TITLES: Readonly<Record<string, keyof Messages>> = {
 	'/library': 'title_library',
 	'/named-climbs/[id]': 'title_named_climb',
 	'/player': 'title_train',
+	'/pool/[id]': 'title_pool',
 	'/privacy': 'title_privacy',
 	'/routes': 'title_routes',
 	'/settings': 'title_settings',

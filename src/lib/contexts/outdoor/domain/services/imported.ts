@@ -5,6 +5,14 @@
  */
 
 import { getSport, type SportId } from '$lib/shared-kernel/sports';
+import {
+	lengthSeconds,
+	placeLengths,
+	swimDetails,
+	type SwimDetails,
+	type SwimLength
+} from '$lib/shared-kernel/swim';
+import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { bestMeanPower, everySecond } from '$lib/shared-kernel/load-math';
 import type { ImportEntry, ImportedSample, TrackPoint, TrackSegment } from '../model';
 import { segmentSpeeds } from './track-speed';
@@ -34,6 +42,14 @@ export interface FitImportInput {
 	startedAt: number | null;
 	/** The readings, oldest first. */
 	samples: readonly FitImportSample[];
+	/** Swims only: one length of the pool, in metres. */
+	poolLength?: number | null;
+	/** Swims only: every length and rest, in order. */
+	lengths?: readonly SwimLength[];
+	/** Swims only: the whole distance in metres. */
+	distanceM?: number | null;
+	/** Swims only: the whole time in seconds, rest included. */
+	durationSeconds?: number | null;
 }
 /** One decoded GPX track point. */
 export interface GpxImportPoint {
@@ -68,12 +84,14 @@ function importedFromSamples(
 	filename: string,
 	sport: SportId,
 	startedAt: number,
-	samples: FitImportInput['samples']
+	samples: FitImportInput['samples'],
+	swim?: SwimDetails,
+	endedAtOverride?: number
 ): ImportEntry {
 	const imported: ImportedSample[] = [];
 	const segments: TrackSegment[] = [];
 	let points: TrackPoint[] = [];
-	let endedAt = startedAt;
+	let endedAt = endedAtOverride ?? startedAt;
 	for (const sample of samples) {
 		endedAt = Math.max(endedAt, sample.at);
 		imported.push({
@@ -110,9 +128,85 @@ function importedFromSamples(
 			endedAt,
 			samples: imported,
 			segments,
-			twentyMinuteWatts: twentyMinutes(imported)
+			twentyMinuteWatts: twentyMinutes(imported),
+			...(swim && { swim })
 		}
 	};
+}
+
+/** The most seconds one swim may last here; a damaged file must not fill the memory. */
+const MAX_SWIM_SECONDS = 86_400;
+
+/** One length on the clock of the swim: the seconds it covers and how fast it went. */
+type SwumLength = Readonly<{ from: number; to: number; speed: number }>;
+
+/**
+ * The swum lengths with their speed, and when the last length or rest ended. The speed comes from
+ * a length's own measured time. A rest, or a length without a distance, has no speed.
+ */
+function swumLengths(lengths: readonly SwimLength[], startedAt: number) {
+	const placed = placeLengths(lengths, startedAt);
+	const swum = placed.flatMap(({ length, from, to }): SwumLength[] =>
+		!length.rest && length.metres !== null && length.metres > 0
+			? [{ from, to, speed: length.metres / lengthSeconds(length)! }]
+			: []
+	);
+	return { swum, seconds: placed.at(-1)?.to ?? 0 };
+}
+
+/** Build one-second speed samples when a swim FIT file contains lengths but no record samples. */
+function synthesizedSwim(
+	activity: FitImportInput,
+	details: SwimDetails
+): Result<{ startedAt: number; endedAt: number; samples: FitImportSample[] }> {
+	const startedAt =
+		activity.startedAt ??
+		details.lengths.find((length) => length.startedAt !== null)?.startedAt ??
+		null;
+	if (startedAt === null) return err('The swim has no start time.');
+	const { distanceM, durationSeconds } = details;
+	const whole =
+		distanceM !== null && distanceM > 0 && durationSeconds !== null && durationSeconds > 0
+			? Math.round(durationSeconds)
+			: 0;
+	const { swum, seconds } = details.lengths.length
+		? swumLengths(details.lengths, startedAt)
+		: { swum: [{ from: 0, to: whole, speed: distanceM! / durationSeconds! }], seconds: whole };
+	if (!seconds || !swum.length) return err('The swim has no measurable lengths or duration.');
+	if (seconds > MAX_SWIM_SECONDS) return err('The swim lasts longer than a day.');
+	const samples: FitImportSample[] = Array.from({ length: seconds }, (_, second) => ({
+		at: startedAt + second * 1000,
+		power: null,
+		hr: null,
+		cadence: null,
+		speed: null,
+		lat: null,
+		lng: null,
+		alt: null
+	}));
+	for (const { from, to, speed } of swum)
+		for (let second = from; second < to; second++) samples[second].speed = speed;
+	return ok({ startedAt, endedAt: startedAt + seconds * 1000, samples });
+}
+
+/**
+ * A pool watch may record heart rate every second while it counts lengths: those records then
+ * have no speed of their own, and get the speed of the length they fall in.
+ */
+function withLengthSpeeds(
+	samples: FitImportInput['samples'],
+	lengths: readonly SwimLength[],
+	startedAt: number
+): FitImportInput['samples'] {
+	if (!lengths.length || samples.some((sample) => sample.speed !== null)) return samples;
+	const { swum } = swumLengths(lengths, startedAt);
+	let index = 0;
+	return samples.map((sample) => {
+		const second = (sample.at - startedAt) / 1000;
+		while (index < swum.length && swum[index].to <= second) index++;
+		const length = swum[index];
+		return length && length.from <= second ? { ...sample, speed: length.speed } : sample;
+	});
 }
 
 /**
@@ -124,13 +218,28 @@ export function importedFromFit(
 	sport: SportId,
 	activity: FitImportInput
 ): ImportEntry {
+	const details = sport === 'swim' ? swimDetails(activity) : undefined;
+	if (details && !activity.samples.length) {
+		const synthesized = synthesizedSwim(activity, details);
+		if (!synthesized.ok) return { ok: false, kind: 'failed', filename, reason: synthesized.error };
+		return importedFromSamples(
+			filename,
+			sport,
+			synthesized.value.startedAt,
+			synthesized.value.samples,
+			details,
+			synthesized.value.endedAt
+		);
+	}
 	if (!activity.samples.length)
 		return { ok: false, kind: 'failed', filename, reason: 'The FIT file has no samples.' };
+	const startedAt = activity.startedAt ?? activity.samples[0].at;
 	return importedFromSamples(
 		filename,
 		sport,
-		activity.startedAt ?? activity.samples[0].at,
-		activity.samples
+		startedAt,
+		details ? withLengthSpeeds(activity.samples, details.lengths, startedAt) : activity.samples,
+		details
 	);
 }
 

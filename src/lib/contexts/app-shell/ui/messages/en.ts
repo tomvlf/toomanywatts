@@ -33,6 +33,7 @@ export const en = {
 	/** Browser tab titles; page-titles.ts maps each route to one of these keys. */
 	title_home: 'Home',
 	title_activities: 'Activities',
+	title_pool: 'At the pool',
 	title_activity: 'Activity',
 	title_athlete: 'Athlete',
 	title_calendar: 'Calendar',
@@ -191,6 +192,8 @@ export const en = {
 
 	/** Home: the card of today and its buttons (ui/home/home-words.ts). */
 	action_start: 'Start',
+	action_pool: 'At the pool',
+	type_it_in: 'Type it in',
 	pick_one: 'Pick one',
 	first_sport: (sport: string) => `Your first ${sport.toLowerCase()}`,
 	no_plan_needed: 'No plan needed',

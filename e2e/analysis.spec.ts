@@ -990,7 +990,12 @@ for (const [name, size] of [
 			}
 			if (!best) return null;
 			const cx = (best.left + best.right) / 2;
-			return { left: cx - 13 * k, right: cx + 13 * k, top: best.top - 2, bottom: best.top + 36 * k };
+			return {
+				left: cx - 13 * k,
+				right: cx + 13 * k,
+				top: best.top - 2,
+				bottom: best.top + 36 * k
+			};
 		});
 		expect(head).not.toBeNull();
 		const lines = await page.evaluate(() => {

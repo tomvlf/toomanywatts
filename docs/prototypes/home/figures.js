@@ -91,48 +91,46 @@ globalThis.F = (() => {
 	};
 
 	/* Others on the road, each in a kit and on a frame of their own. */
-	Object.assign(WHO, {
-		gold: {
-			...WHO.man,
-			kit: '#f2b02e',
-			kitLight: '#ffd06b',
-			kitDark: '#3a3140',
-			kitDeep: '#261f2b',
-			ink: '#261f2b',
-			red: '#2f7fd0',
-			redLight: '#74b3ee',
-			redDark: '#1f5c9c',
-			yellow: '#ffffff',
-			yellowDark: '#d8dfe6'
-		},
-		rose: {
-			...WHO.woman,
-			kit: '#e8568a',
-			kitLight: '#ff8fb4',
-			kitDark: '#8d2456',
-			kitDeep: '#651640',
-			ink: '#3d0d28',
-			red: '#f7f3ea',
-			redLight: '#ffffff',
-			redDark: '#cfc6b4'
-		},
-		sky: {
-			...WHO.man,
-			skin: '#b98058',
-			skinLight: '#d09a72',
-			skinShade: '#a06a45',
-			skinDeep: '#7d4c2e',
-			kit: '#3f8fd6',
-			kitLight: '#7dbcf2',
-			kitDark: '#1c4f86',
-			kitDeep: '#123a66',
-			ink: '#0c2540',
-			red: '#3bb58a',
-			redLight: '#7ddcb9',
-			redDark: '#22805f',
-			hair: '#1f1713'
-		}
-	});
+	WHO.gold = {
+		...WHO.man,
+		kit: '#f2b02e',
+		kitLight: '#ffd06b',
+		kitDark: '#3a3140',
+		kitDeep: '#261f2b',
+		ink: '#261f2b',
+		red: '#2f7fd0',
+		redLight: '#74b3ee',
+		redDark: '#1f5c9c',
+		yellow: '#ffffff',
+		yellowDark: '#d8dfe6'
+	};
+	WHO.rose = {
+		...WHO.woman,
+		kit: '#e8568a',
+		kitLight: '#ff8fb4',
+		kitDark: '#8d2456',
+		kitDeep: '#651640',
+		ink: '#3d0d28',
+		red: '#f7f3ea',
+		redLight: '#ffffff',
+		redDark: '#cfc6b4'
+	};
+	WHO.sky = {
+		...WHO.man,
+		skin: '#b98058',
+		skinLight: '#d09a72',
+		skinShade: '#a06a45',
+		skinDeep: '#7d4c2e',
+		kit: '#3f8fd6',
+		kitLight: '#7dbcf2',
+		kitDark: '#1c4f86',
+		kitDeep: '#123a66',
+		ink: '#0c2540',
+		red: '#3bb58a',
+		redLight: '#7ddcb9',
+		redDark: '#22805f',
+		hair: '#1f1713'
+	};
 
 	/* ---- the bike ---- */
 	const REAR = [0, 0];

@@ -14,7 +14,7 @@ export type OutlineBlock = Readonly<{
 	/** % of threshold at the end. */
 	to: number;
 	/** Zone of the harder end. */
-	zone: Zone;
+	zone: Zone | null;
 }>;
 
 /** One step, read from the text. */
@@ -110,6 +110,7 @@ export function outlineBlocks(outline: string, sport: SportId): readonly Outline
 	const steps = flattenNodes(nodes);
 	if (!steps.length) return [];
 
+	const swim = sport === 'swim' || sport === 'Swim' || sport === 'Swimming';
 	const floors = zoneFloors(sport === 'ride' ? 'watts' : 'pace');
 	const total = steps.reduce((sum, s) => sum + s.seconds, 0);
 	if (total <= 0) return [];
@@ -118,8 +119,8 @@ export function outlineBlocks(outline: string, sport: SportId): readonly Outline
 	let start = 0;
 	for (const step of steps) {
 		const harder = Math.max(step.from, step.to);
-		const zone = zoneOfPercent(harder, floors);
-		if (zone !== null) {
+		const zone = swim ? null : zoneOfPercent(harder, floors);
+		if (swim || zone !== null) {
 			blocks.push({
 				start,
 				seconds: step.seconds,

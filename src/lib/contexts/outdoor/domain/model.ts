@@ -7,6 +7,7 @@
 import type { ID } from '$lib/shared-kernel/types';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
+import type { SwimDetails } from '$lib/shared-kernel/swim';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
 /** A location at time `at` (ms); altitude, accuracy and speed can be unavailable independently. */
@@ -122,6 +123,8 @@ export type ImportedActivity = Readonly<{
 	 * without such a span. Lets thresholds be estimated before the analysis runs.
 	 */
 	twentyMinuteWatts: number | null;
+	/** Swims only: the pool, its lengths and the totals of the file. */
+	swim?: SwimDetails;
 }>;
 /** One decoded archive entry: a ready activity, or why it is skipped or failed. */
 export type ImportEntry =

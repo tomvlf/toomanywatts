@@ -21,6 +21,7 @@ import type {
 	ThresholdHistoryRepository
 } from '../../../domain/ports';
 import { PERFORMANCE_VERSION, finishedPerformanceJob } from '../../../domain/jobs';
+import { swimDistanceStress } from '../../../domain/performance/load';
 import { resolveThresholds } from '../../../domain/thresholds';
 import { withTrack, type TrackTotalsInput } from '../../../domain/activity-summary';
 
@@ -69,11 +70,25 @@ export function recordingFields(result: Performance): Omit<RecordingAnalysis, 'a
 	};
 }
 
+/** The load of a typed swim from its distance and time; null without a threshold pace. */
+export function typedLoad(
+	recording: Recording,
+	{ paceSeconds }: Thresholds
+): Pick<RecordingAnalysis, 'tss' | 'loadMethod'> {
+	const { distanceM = null, durationSeconds = null } = recording.swim ?? {};
+	const tss =
+		paceSeconds && distanceM !== null && durationSeconds !== null
+			? swimDistanceStress(distanceM, durationSeconds, 1000 / paceSeconds)
+			: null;
+	return { tss, loadMethod: tss === null ? 'none' : 'sTSS' };
+}
+
 /**
  * Analyze one stored recording and store the result with its finished job. Session
  * thresholds typed in the cockpit are kept; otherwise each threshold comes from the
  * Settings history in effect on the recording's date, and none when there is none.
- * A recording without samples keeps its stored summary: nothing is recomputed to null.
+ * A recording without samples keeps its stored summary: nothing is recomputed to null. A typed
+ * swim keeps what the athlete typed; only its load follows the threshold.
  * Distance, moving time and ascent come from the linked GPS track when it covered any.
  */
 export function AnalyzeRecording(deps: {
@@ -138,6 +153,7 @@ export function AnalyzeRecording(deps: {
 			deps.trackGrades &&
 			descriptor.ok &&
 			descriptor.value.unit === 'pace' &&
+			sport === 'run' &&
 			samples.some((sample) => sample.speedMps !== null) &&
 			samples.every((sample) => sample.grade === null)
 		) {
@@ -161,6 +177,7 @@ export function AnalyzeRecording(deps: {
 					registry: deps.registry ?? SPORTS,
 					samples,
 					thresholds,
+					...(recording.swim && { swim: recording.swim }),
 					...known
 				});
 			} catch (error) {
@@ -168,8 +185,8 @@ export function AnalyzeRecording(deps: {
 			}
 			if (!result.ok) return result;
 			fields = recordingFields(result.value);
-		}
-		if (recording.trackId && deps.trackTotals) {
+		} else if (recording.typed) fields = typedLoad(recording, thresholds);
+		if (recording.trackId && deps.trackTotals && sport !== 'swim') {
 			const totals = await deps.trackTotals(recording.trackId);
 			if (!totals.ok) return totals;
 			const summary = withTrack(fields.summary ?? null, totals.value);
@@ -187,6 +204,6 @@ export function AnalyzeRecording(deps: {
 		const saved = await deps.writer.save(id, { ...fields, analysis }, job);
 		if (!saved.ok) return saved;
 		if (!saved.value) return ok('missing');
-		return ok(samples.length ? 'analyzed' : 'unchanged');
+		return ok(samples.length || recording.typed ? 'analyzed' : 'unchanged');
 	};
 }

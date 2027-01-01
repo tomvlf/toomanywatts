@@ -7,7 +7,7 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { EventBus } from '$lib/shared-kernel/events';
-import { FULL_HISTORY_FALLBACK_DAY, IMPORT_RULES } from '../../domain/history';
+import { FULL_HISTORY_FALLBACK_DAY, IMPORT_RULES, retakeOf } from '../../domain/history';
 import { RIDE_RUNNING } from '../../domain/sync';
 import {
 	INTERVALS_AUTHORIZE_URL,
@@ -196,14 +196,15 @@ export const CompleteOAuthConnect = (deps: {
 		if (from) {
 			const earlier = deps.state.read();
 			if (!earlier.ok) return earlier;
-			const same = earlier.value?.athleteId === connection.athleteId;
+			const same = earlier.value?.athleteId === connection.athleteId ? earlier.value : null;
 			const seeded = deps.state.write({
 				athleteId: connection.athleteId,
 				from,
 				next: from,
-				seen: same ? earlier.value!.seen : [],
+				seen: same?.seen ?? [],
 				initial: true,
-				rules: IMPORT_RULES
+				rules: IMPORT_RULES,
+				...retakeOf(same)
 			});
 			if (!seeded.ok) return seeded;
 		}

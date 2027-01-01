@@ -66,7 +66,7 @@ it('reports a refused overview once at the end, then starts clean', async () => 
 	send({ kind: 'overview-add', tracks: [one(24_292)] });
 	send({ kind: 'overview-end' });
 	send({ kind: 'overview-end' });
-	send({ kind: 'overview-begin', sport: 'swim' });
+	send({ kind: 'overview-begin', sport: 'curling' });
 	send({ kind: 'overview-end' });
 	send({ kind: 'overview-begin', sport: 'ride' });
 	send({ kind: 'overview-end' });

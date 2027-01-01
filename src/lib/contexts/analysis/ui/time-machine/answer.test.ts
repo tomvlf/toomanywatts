@@ -91,6 +91,15 @@ it('pace: seconds per kilometre, where less is faster', () => {
 	expect(powerWords(300, at(290.2), at(289.9), 'pace').big).toBe('As fast');
 });
 
+it('swim pace: seconds per 100 metres, where less is faster', () => {
+	const at = (pace: number): Output => ({ output: 100 / pace, measured: true });
+	expect(powerWords(1200, at(125), at(132), 'pace', 100)).toEqual({
+		line: 'Pace for 20 min',
+		big: '7 s/100 m faster',
+		more: ['2:05 /100 m, was 2:12 /100 m']
+	});
+});
+
 it('power: `--` for a day that is not known', () => {
 	const best: Output = { output: 262, measured: true };
 	expect(powerWords(1200, best, null, 'watts')).toMatchObject({

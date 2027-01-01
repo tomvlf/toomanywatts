@@ -323,6 +323,7 @@ globalThis.WATERS = (() => {
 		const wide = v.x1 - v.x0;
 		const house = swims ? v.x0 + wide * 0.8 : v.x0 + wide * 0.2;
 		const w = swell(0, 1.7, 18, 0.9);
+		/** Scatter firs along a shore, keeping only positions accepted by the opening predicate. */
 		const firs = (gap, seed, low, high, y, dark, light, open = () => true) =>
 			P.pines(
 				spread(v, gap, seed, (x, r) => [x, y(x) + r() * 3, low + r() * (high - low)]).filter(

@@ -5,7 +5,7 @@
 	import { hours } from '$lib/shared-kernel/format';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { SEASON } from '$lib/ui/art/season.js';
-	import { landOf } from './land';
+	import { goalLand } from './goal-land.svelte';
 	import { tone, type PosterId } from './poster';
 	import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';
 	import { paint } from '$lib/ui/poster/shapes';
@@ -49,8 +49,10 @@
 	/** The widths of the two labels, in pixels. */
 	let pills = $state<Record<'peak' | 'goal', number>>({ peak: 0, goal: 0 });
 
-	/** The land of this goal. */
-	const look = $derived(landOf(art));
+	/** The land of this goal; null while its water drawing is on its way. */
+	const goalsLand = goalLand(() => art);
+	/** The same land, as the drawings take it. */
+	const look = $derived(goalsLand.look);
 	/** The outline the hill moves to. */
 	const target = $derived(
 		season
@@ -91,10 +93,12 @@
 	/** Where the hill stands in the picture. */
 	const place = $derived(ridge(shape, w, h, title, overlap, pad));
 	/** The sky and the far land: drawn once for each size, the hill moves in front of it. */
-	const backdrop = $derived(ready ? SEASON.back(look, { w, h, high: place.high, title }) : '');
+	const backdrop = $derived(
+		ready && look && !look.season ? SEASON.back(look, { w, h, high: place.high, title }) : ''
+	);
 	/** The hill with its road, the finish and you at the start. */
 	const hill = $derived(
-		ready
+		ready && look
 			? SEASON.land(look, {
 					w,
 					h,
@@ -128,7 +132,11 @@
 	const short = $derived(!!season?.peak && wanted !== null && season.peak.minutes < wanted);
 	/** The hours of the biggest week, in words. */
 	const peak = $derived(
-		season?.peak ? (w < 340 ? hours(season.peak.minutes) : m.a_week(hours(season.peak.minutes))) : null
+		season?.peak
+			? w < 340
+				? hours(season.peak.minutes)
+				: m.a_week(hours(season.peak.minutes))
+			: null
 	);
 	/** Centered over the peak, but beside the goal's marker rather than over it. */
 	const inside = (x: number, width: number) =>
@@ -136,11 +144,7 @@
 	/** What the picture shows, for people who hear the page. */
 	const label = $derived(
 		season?.peak
-			? m.season_climb_label(
-					season.weeks.length,
-					hours(season.peak.minutes),
-					season.peak.week
-				)
+			? m.season_climb_label(season.weeks.length, hours(season.peak.minutes), season.peak.week)
 			: m.season_climb_empty
 	);
 </script>
@@ -182,7 +186,8 @@
 				style:top={`${place.high - 15}px`}
 			>
 				{m.goal_hours(hours(wanted!))}
-			</span>		{/if}
+			</span>
+		{/if}
 		{#if peak}
 			<span
 				class="pill"

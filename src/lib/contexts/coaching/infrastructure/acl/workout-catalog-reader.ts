@@ -21,22 +21,28 @@ export const workoutsCatalogReader = (readCatalog: ReadWorkoutCatalog): WorkoutC
 		const result = await readCatalog();
 		if (!result.ok) return err(`Workouts could not read the catalog: ${result.error}`);
 		return ok(
-			result.value
-				.filter(
-					(item): item is WorkoutCatalogItemDto & { trainingIntensity: 'easy' | 'hard' } =>
-						// A copy would count as another workout, and the same one would return too soon.
-						item.trainingIntensity !== null && !item.copyOf
-				)
-				.map((item) => ({
-					id: item.id,
-					sport: item.sport,
-					minutes: item.minutes,
-					intensity: item.trainingIntensity,
-					// Library load is calibrated per sport; an absent method keeps the estimate non-comparable.
-					...(item.loadMethod && { loadMethod: item.loadMethod }),
-					estimatedTss: item.estimatedTss,
-					emphasis: item.emphasis
-				}))
+			result.value.flatMap((item) => {
+				// The swim test has a slot, not a duration: nobody knows how long it takes without a CSS.
+				const minutes = item.minutes ?? item.planningMinutes;
+				// A copy would count as another workout, and the same one would return too soon.
+				if (item.trainingIntensity === null || minutes == null || item.copyOf) return [];
+				return [
+					{
+						id: item.id,
+						sport: item.sport,
+						minutes,
+						intensity: item.trainingIntensity,
+						// Library load is calibrated per sport; an absent method keeps the estimate non-comparable.
+						...(item.loadMethod && { loadMethod: item.loadMethod }),
+						estimatedTss: item.minutes === null ? null : item.estimatedTss,
+						emphasis: item.emphasis,
+						...(item.minutes === null &&
+							item.planningMinutes !== undefined &&
+							item.sport === 'swim' &&
+							item.emphasis === 'test' && { planningSlot: 'css-test' as const })
+					}
+				];
+			})
 		);
 	}
 });

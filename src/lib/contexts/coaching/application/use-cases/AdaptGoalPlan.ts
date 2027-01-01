@@ -15,6 +15,7 @@ import { goalTemplateFor } from '../../domain/services/route-goal';
 import { chosenByHand, vacatedDays } from '../../domain/services/athlete-change';
 import { goalBaseline } from '../../domain/services/goal-assessment';
 import type { PhaseSeason } from '../../domain/services/phase-policy';
+import { counts } from '../../domain/services/season-progress';
 import { adaptPlan, goalLoadAdapted } from '../../domain/services/adaptive';
 import { guardrailEvidenceFrom } from '../../domain/services/guardrails';
 import { planCalendar } from '../../domain/services/plan-day';
@@ -149,6 +150,8 @@ export function AdaptGoalPlan(deps: {
 		// Before the first day the plan still starts from what the athlete shows now.
 		const started = today >= plan.startDate;
 		const runPlan = deps.runPlan ?? synchronousGoalPlan;
+		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
+		const swimTest = catalogResult.value.find((workout) => workout.planningSlot === 'css-test');
 		const planned = await runPlan({
 			goal: plan.goalRequirements,
 			days: plan.goalDays,
@@ -160,12 +163,14 @@ export function AdaptGoalPlan(deps: {
 			workouts: catalogResult.value,
 			stages: template.value.stages,
 			season,
-			...(started && { progress: goalProgress(plan, demonstrated, today) })
+			...(started && { progress: goalProgress(plan, demonstrated, today) }),
+			swimTested: savedSessions.some(
+				(session) => session.date <= today && session.workoutId === swimTest?.id && counts(session)
+			)
 		});
 		if (!planned.ok) return err(`Cannot adapt goal plan: ${planned.error}`);
 		const result = planned.value;
 
-		const savedSessions = plan.weeks.flatMap((week) => week.sessions);
 		// Only sessions after today are regenerated. Every saved session dated today or
 		// earlier, including one completed earlier today, is kept exactly as saved. So is a
 		// later one that is no longer open, that the athlete or the advisor chose, or that

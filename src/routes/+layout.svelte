@@ -16,7 +16,7 @@ Back does.
 		startIntervalsSync,
 		startPhoneBackup
 	} from '$lib/composition';
-	import { getSport, sportName } from '$lib/shared-kernel/sports';
+	import { getSport, sportName, SPORTS } from '$lib/shared-kernel/sports';
 	import {
 		colorScheme,
 		isNative,
@@ -156,13 +156,9 @@ Back does.
 	/** A ride without a session, in the sport last looked at. */
 	function freeRide() {
 		const sport = getSport(selectedSport.id);
-		const name = sport.ok
-			? sportName(sport.value.id, sport.value.label)
-			: sportName('ride', 'Ride');
-		return {
-			label: m.free_sport(name),
-			sport: selectedSport.id
-		};
+		// A phone cannot record in the water.
+		const { id, label } = sport.ok && sport.value.records ? sport.value : SPORTS.ride!;
+		return { label: m.free_sport(sportName(id, label)), sport: id };
 	}
 	/** Pages that draw to every edge of the space beside the navigation (base.css, main.bleed). */
 	const bleed = $derived(
@@ -172,6 +168,7 @@ Back does.
 			page.route.id === '/climbs' ||
 			page.route.id === '/player' ||
 			page.route.id === '/library' ||
+			page.route.id === '/pool/[id]' ||
 			coachBleed.on
 	);
 	/** Consume the deferred prompt before awaiting it to prevent duplicate install attempts. */

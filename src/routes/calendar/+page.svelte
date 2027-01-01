@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
-	import { application, bus, integrations } from '$lib/composition';
+	import { application, bus, integrations, showUsedSports, shownSports } from '$lib/composition';
 	import IntervalsCalendarBar from '$lib/contexts/integrations/ui/IntervalsCalendarBar.svelte';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import {
@@ -34,6 +34,7 @@
 	import type { Result } from '$lib/shared-kernel/types';
 	import { readPlan, type TodayPlan } from '../today';
 	import { onNewDay } from '../new-day';
+	import { plannedSessionDestination } from '../pool/navigation';
 
 	/** The active locale's words; the layout re-mounts this page on a language switch. */
 	const m = messages();
@@ -386,11 +387,17 @@
 		if (!current) return;
 		launchError = '';
 		try {
-			await goto(resolve('/player'), {
-				state: {
-					plannedSession: { planId: current.planId, plannedSessionId: current.sessionId }
-				}
-			});
+			const destination = plannedSessionDestination(
+				coachDay?.overview.plan,
+				current.planId,
+				current.sessionId
+			);
+			const state = {
+				plannedSession: { planId: current.planId, plannedSessionId: current.sessionId }
+			};
+			await (destination.kind === 'pool'
+				? goto(resolve('/pool/[id]', { id: destination.workoutId }), { state })
+				: goto(resolve('/player'), { state }));
 		} catch (cause) {
 			launchError = m.error_recorder(String(cause));
 		}
@@ -567,14 +574,14 @@
 		addOpen = true;
 		try {
 			const app = await application();
-			const rows = await app.quickWorkouts();
+			const [rows] = await Promise.all([app.quickWorkouts(), showUsedSports()]);
 			if (!addOpen) return;
 			if (!rows.ok) {
 				changeError = rows.error;
 				addOpen = false;
 				return;
 			}
-			addRows = rows.value;
+			addRows = rows.value.filter((row) => shownSports.list.some(({ id }) => id === row.sport));
 		} catch (cause) {
 			changeError = m.error_read_workouts(String(cause));
 			addOpen = false;

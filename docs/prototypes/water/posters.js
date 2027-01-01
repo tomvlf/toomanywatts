@@ -31,6 +31,7 @@ globalThis.WATERPOSTERS = (() => {
 			rise: () => 0
 		}
 	});
+	/** Place poster artwork in the coordinate system chosen for that poster. */
 	const scene = (move, art) => `<g transform="${move}">${art}</g>`;
 	/** A swimmer in the water of a poster, with the surface and the foam over them. */
 	const swims = (v, pose, who, veil, w = WATERS.swell(0, 1.6, 17, 1)) =>
@@ -139,6 +140,7 @@ globalThis.WATERPOSTERS = (() => {
 				? [w * 0.5, h * 0.62]
 				: [w * (small ? 0.56 : 0.58), h * (small ? 0.66 : 0.66)];
 			const long = tall ? 1100 : 420;
+			/** Draw one pool lane rope with alternating colored floats. */
 			const ropes = (y) =>
 				line(`M${-long} ${y}H${long}`, '#fff', 2) +
 				range(
@@ -298,6 +300,7 @@ globalThis.WATERPOSTERS = (() => {
 				fill('M30 -18C34 -28 42 -32 48 -32C48 -26 46 -20 44 -15z', '#2a5d92') +
 				dot([-66, 3], 2, '#0d2c4c') +
 				line('M-90 7C-80 10 -70 9 -62 7', '#0d2c4c', 1);
+			/** Draw a small shoal beneath the open-water poster surface. */
 			const fishes = (x, y, count, color) =>
 				fill(
 					range(count, (i) =>
@@ -368,6 +371,7 @@ globalThis.WATERPOSTERS = (() => {
 				foot: tall ? -110 : -60
 			});
 			const shore = v.foot;
+			/** Draw a receding line of course buoys across the poster. */
 			const buoys = (y, r, step, off) =>
 				range(Math.ceil((v.x1 - v.x0) / step) + 1, (i) =>
 					dot([v.x0 + off + i * step, y], r, i % 4 ? '#ffe9a8' : '#ff5d47')
@@ -427,6 +431,7 @@ globalThis.WATERPOSTERS = (() => {
 			});
 			const shore = v.foot;
 			const wide = v.x1 - v.x0;
+			/** Draw one simple waterfront house at the requested position and height. */
 			const house = (x, hh, wall, roof) =>
 				fill(box(x, shore - hh, 22, hh), wall) +
 				fill(
@@ -603,5 +608,42 @@ globalThis.WATERPOSTERS = (() => {
 	};
 	/** One poster for a box of w by h pixels. */
 	const draw = (name, w, h) => ART[name](form(w, h));
-	return { draw, INK, above };
+
+	/** The water of one lane from above: light that dances, the black line and the rope under it. */
+	const waterOf = (w, h, seed, near) => {
+		const roll = D.dice(seed + 3);
+		const y = h * (near ? 0.68 : 0.5);
+		const floats = range(Math.ceil(w / 15) + 1, (i) => {
+			const red = Math.floor(i / 4) % 2;
+			return `<rect x="${i * 15 - 6}" y="${n(h - 8)}" width="12.500" height="8" rx="3.200" fill="${red ? '#f0533f' : '#fffaf0'}"/><rect x="${i * 15 - 6}" y="${n(h - 3.4)}" width="12.500" height="3.400" rx="1.700" fill="${red ? '#b0281f' : '#d8cdb8'}"/>`;
+		}).join('');
+		return (
+			fill(
+				box(-10, y - (near ? 8 : 4), w + 20, near ? 16 : 8),
+				'#0d5a6c',
+				`opacity="${near ? 0.3 : 0.2}"`
+			) +
+			line(
+				range(Math.ceil((w * h) / 2600), () => {
+					const [x, yy, s] = [roll() * w, roll() * (h - 14), 0.7 + roll() * 0.7];
+					return `M${n(x)} ${n(yy)}q${n(7 * s)} ${n(-5 * s)} ${n(14 * s)} 0t${n(14 * s)} 0`;
+				}).join(''),
+				'#fff',
+				1.4,
+				`opacity="${near ? 0.6 : 0.3}"`
+			) +
+			`<rect x="-4" y="${n(h - 5.4)}" width="${w + 8}" height="2" fill="#0d5a6c"/>` +
+			floats
+		);
+	};
+	/**
+	 * One lane of the card to read at the pool, w by h pixels; `i` counts the lanes. The lane you are in
+	 * also gets you, the man or the woman of `who`; the group around you has the class `you`.
+	 */
+	const lane = (w, h, i, who = null) =>
+		waterOf(w, h, i, !!who) +
+		(who
+			? `<g class="you"><g transform="translate(${n(w * 0.68)} ${n(h * 0.68)}) scale(${n(Math.min(1.5, (0.3 * w) / 90, (h - 76) / 92))})">${above(WHO[who], i % 2 ? -1 : 1)}</g></g>`
+			: '');
+	return { draw, INK, above, lane };
 })();

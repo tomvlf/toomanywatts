@@ -146,7 +146,7 @@ describe('heatmap overview', () => {
 	});
 
 	it('refuses a sport without GPS', () => {
-		expect(createHeatmapOverviewBuilder({ sport: 'swim' }).ok).toBe(false);
+		expect(createHeatmapOverviewBuilder({ sport: 'curling' }).ok).toBe(false);
 		expect(createHeatmapOverviewBuilder({ sport: 'all' }).ok).toBe(true);
 	});
 

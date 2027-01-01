@@ -84,7 +84,11 @@ globalThis.ATHLETE = (() => {
 	}) => {
 		const C = ROOM[who];
 		const { x: cx, y: cy, r: cr } = pane;
-		const wide = w > 500;
+		// The same breakpoint as figureBox in body-layout.ts: the drawn figure and the label
+		// mapping must agree on when the picture is wide. Between 500 and 700 the room used the
+		// wide scale while the labels still mapped the picture as narrow, which drew the figure
+		// too tall for its floor and cut off its head.
+		const wide = w > 700;
 		/** Pixels per centimetre, and where you stand. */
 		const k = wide ? 3.2 : 1.93;
 		const x = wide ? cx : cx + 14;

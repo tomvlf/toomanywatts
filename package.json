@@ -32,6 +32,7 @@
 		"test:cloudflare": "node --test tests/deployment/cloudflare.test.mjs",
 		"test:e2e": "node scripts/one-at-a-time.mjs playwright test",
 		"test:e2e:pwa": "node scripts/one-at-a-time.mjs playwright test -c playwright.pwa.config.ts",
+		"test:e2e:performance": "npm run build && TMW_PERFORMANCE=1 node scripts/one-at-a-time.mjs playwright test -c playwright.performance.config.ts",
 		"test:impacted": "node scripts/one-at-a-time.mjs node scripts/test-impacted.mjs",
 		"land": "node scripts/one-at-a-time.mjs --lock=land node scripts/land.mjs",
 		"route": "node scripts/agent-route.mjs",

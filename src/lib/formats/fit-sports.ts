@@ -12,5 +12,6 @@ import type { SportId } from '$lib/shared-kernel/sports';
  */
 export const FIT_SPORT_CODES: Readonly<Record<SportId, number>> = Object.freeze({
 	ride: 2,
-	run: 1
+	run: 1,
+	swim: 5
 });

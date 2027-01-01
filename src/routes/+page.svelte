@@ -3,6 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import TypedSwimSheet from '$lib/contexts/analysis/ui/TypedSwimSheet.svelte';
 	import { application, bus } from '$lib/composition';
 	import type { HomePerson } from '$lib/ui/art/home.js';
 	import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
@@ -18,6 +19,7 @@
 		activitySize,
 		goalWhen,
 		homeToday,
+		targetOf,
 		whenWord
 	} from '$lib/contexts/app-shell/ui/home/home-words';
 	import { messages } from '$lib/contexts/app-shell/ui/messages';
@@ -48,6 +50,7 @@
 	import { plannedWorkoutReader } from '$lib/planned-workout';
 	import { readPlan, type App, type TodayPlan } from './today';
 	import { onNewDay } from './new-day';
+	import { plannedSessionDestination } from './pool/navigation';
 
 	/**
 	 * Home: what is there for me today, as one picture, and this week under it. The one thing you move is
@@ -83,6 +86,8 @@
 	let who = $state<HomePerson>('man');
 	/** The watts the athlete holds for an hour; null when not known. */
 	let ftp = $state<number | null>(null);
+	/** The critical swim speed, stored as seconds per kilometre; null when not known. */
+	let css = $state<number | null>(null);
 	/** The date of the day in the picture; null is today. */
 	let chosen = $state<string | null>(null);
 	/** The session that can trade places with today's; null while it is asked, and when none can. */
@@ -140,13 +145,10 @@
 				})
 			: card && todayView({ card, day: plan?.day ?? null, first, hills: own, now: clock })
 	);
-	/** The watts of the first hard part, to the nearest 5; empty for a run and without a threshold. */
-	const target = $derived.by(() => {
-		const share = own?.steps.find(([, part]) => part >= 0.75)?.[1];
-		return ftp && share && view?.look.kind !== 'run'
-			? `${Math.round((ftp * share) / 5) * 5} W`
-			: '';
-	});
+	/** The first hard target in the sport's own unit; empty without its threshold. */
+	const target = $derived(
+		targetOf(view?.look.kind, own?.steps.find(([, part]) => part >= 0.75)?.[1], ftp, css)
+	);
 	/** The form of the newest day. */
 	const today = $derived(load?.at(-1) ?? null);
 	/** The goal while it is still to come. */
@@ -222,6 +224,8 @@
 		if (choice.ok && choice.value) who = choice.value;
 		const thresholds = await app.readCurrentThresholds('ride');
 		if (thresholds.ok) ftp = thresholds.value.thresholds.ftp ?? null;
+		const swim = await app.readCurrentThresholds('swim');
+		if (swim.ok) css = swim.value.thresholds.paceSeconds ?? null;
 	}
 
 	/** Reads everything again; the page sets it when it opens. */
@@ -271,6 +275,7 @@
 			}),
 			bus.on('SessionSaved', reread),
 			bus.on('SessionReviewed', reread),
+			bus.on('TypedSwimRecorded', reread),
 			bus.on('AnalysisQueueDrained', reread),
 			bus.on('PlanAdapted', reread),
 			bus.on('PlanEvidenceRefreshed', reread),
@@ -353,20 +358,31 @@
 			problem = m.open_page_fail(String(cause));
 		}
 	}
+	/** Whether the panel to type a swim in is open. */
+	let typing = $state(false);
 	/** What a button of today does. */
 	const go = (action: HomeAction) =>
 		open(async () => {
 			switch (action.kind) {
 				case 'start': {
 					const { planId, plannedSessionId } = action;
+					const destination = plannedSessionDestination(
+						plan?.day?.overview.plan,
+						planId,
+						plannedSessionId
+					);
+					const state = { plannedSession: { planId, plannedSessionId } };
 					await setOff();
-					return goto(resolve('/player'), {
-						state: { plannedSession: { planId, plannedSessionId } }
-					});
+					return destination.kind === 'pool'
+						? goto(resolve('/pool/[id]', { id: destination.workoutId }), { state })
+						: goto(resolve('/player'), { state });
 				}
 				case 'ride':
 					await setOff();
 					return goto(resolve('/player'), { state: { sport: action.sport } });
+				case 'type':
+					typing = true;
+					return;
 				case 'activity':
 					return goto(resolve('/activity/[id]', { id: action.id }));
 				case 'library':
@@ -567,6 +583,7 @@
 		{/if}
 	{/snippet}
 </HomeFrame>
+<TypedSwimSheet bind:open={typing} asksWhen onsaved={() => void refresh()} />
 
 <style>
 	.alert {

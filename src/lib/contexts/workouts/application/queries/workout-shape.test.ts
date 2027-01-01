@@ -44,3 +44,15 @@ it('lays a step without a target at the floor, never at a guess', () => {
 		{ seconds: 60, from: 27, to: 27, zone: null }
 	]);
 });
+
+it('keeps swim distances and rest on the blocks that Home draws', () => {
+	expect(
+		shapeOf({
+			axis: 'percent',
+			segments: [step(0, 500, { metres: 400 }), step(500, 560, { rest: true })]
+		})
+	).toEqual([
+		{ seconds: 500, from: 27, to: 27, zone: null, metres: 400 },
+		{ seconds: 60, from: 27, to: 27, zone: null, rest: true }
+	]);
+});

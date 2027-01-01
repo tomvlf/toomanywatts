@@ -80,6 +80,41 @@ describe('the Add sheet rows', () => {
 		]);
 	});
 
+	it('offers easy and hard swims but never automatically adds a test', async () => {
+		const catalog = memoryWorkoutCatalog([
+			workout({ id: 'swim-easy', sport: 'swim', minutes: 40, estimatedTss: null }),
+			workout({
+				id: 'swim-hard',
+				sport: 'swim',
+				minutes: 30,
+				intensity: 'hard',
+				estimatedTss: null
+			}),
+			workout({
+				id: 'swim-test',
+				sport: 'swim',
+				minutes: 30,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test'
+			}),
+			workout({
+				id: 'swim-css-test',
+				sport: 'swim',
+				minutes: 60,
+				intensity: 'hard',
+				estimatedTss: null,
+				emphasis: 'test',
+				planningSlot: 'css-test'
+			})
+		]);
+		const result = await QuickWorkouts(catalog)();
+		expect(result.ok && result.value.map((row) => row.workout.id)).toEqual([
+			'swim-easy',
+			'swim-hard'
+		]);
+	});
+
 	it('passes a catalog failure on', async () => {
 		const result = await QuickWorkouts({ list: async () => err('locked') })();
 		expect(result).toEqual({ ok: false, error: 'Cannot load the workouts: locked' });

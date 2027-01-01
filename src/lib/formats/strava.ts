@@ -143,7 +143,22 @@ const TYPE_SPORTS: Readonly<Record<string, SportId>> = {
 	correr: 'run',
 	trail: 'run',
 	trailrun: 'run',
-	trailrunning: 'run'
+	trailrunning: 'run',
+	swim: 'swim',
+	swimming: 'swim',
+	poolswim: 'swim',
+	lapswimming: 'swim',
+	openwaterswim: 'swim',
+	openwater: 'swim',
+	zwemmen: 'swim',
+	openwaterzwemmen: 'swim',
+	natation: 'swim',
+	nageeneaulibre: 'swim',
+	schwimmen: 'swim',
+	freiwasserschwimmen: 'swim',
+	nuoto: 'swim',
+	natacion: 'swim',
+	natacao: 'swim'
 };
 
 /** Localized type labels (normalized) that name a kind of ride or run. */
@@ -166,7 +181,14 @@ const TYPE_KINDS: Readonly<Record<string, ActivityKind>> = {
 	gravel: 'gravel',
 	trail: 'trail',
 	trailrun: 'trail',
-	trailrunning: 'trail'
+	trailrunning: 'trail',
+	poolswim: 'pool',
+	lapswimming: 'pool',
+	openwaterswim: 'open-water',
+	openwater: 'open-water',
+	openwaterzwemmen: 'open-water',
+	nageeneaulibre: 'open-water',
+	freiwasserschwimmen: 'open-water'
 };
 
 /** Map one localized activity type onto a registered sport; unknown labels stay null. */

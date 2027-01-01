@@ -107,7 +107,7 @@ it('decodes a bulk export archive into stored-ready activities and honest skips'
 			speedMps: null,
 			elevation: 12.2
 		});
-		expect(swim).toMatchObject({ ok: false, kind: 'skipped' });
+		expect(swim).toMatchObject({ ok: true, activity: { sport: 'swim' } });
 		expect(hike).toMatchObject({ ok: false, kind: 'skipped' });
 	} finally {
 		vi.unstubAllGlobals();
@@ -301,7 +301,7 @@ it('streams an archive in batches and decodes further only after each ack', asyn
 		ack();
 		expect(posted().filter((reply) => !('progress' in reply))).toEqual([
 			{
-				batch: [expect.objectContaining({ ok: false }), expect.objectContaining({ ok: false })],
+				batch: [expect.objectContaining({ ok: true }), expect.objectContaining({ ok: false })],
 				total: 4
 			}
 		]);

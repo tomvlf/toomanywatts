@@ -5,7 +5,7 @@
 	import { closeSheetOnBack } from '$lib/ui/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
+	import { defaultSport, getSport, sportId, sportName } from '$lib/shared-kernel/sports';
 	import { err, ok } from '$lib/shared-kernel/types';
 	import type { ConnectionDto } from '$lib/contexts/devices/application/dto';
 	import { GPS_UNAVAILABLE, gpsHelp } from '$lib/contexts/app-shell/ui/permission-help';
@@ -70,8 +70,13 @@
 	let link = $derived(page.state.plannedSession);
 	/** The workout the rider came for. */
 	let workoutLink = $derived(page.state.workoutId);
+	/** A sport that can be recorded here; a swimmer starts on the first sport that can. */
+	function recorded(id: string) {
+		const found = getSport(id);
+		return found.ok && !found.value.records ? defaultSport : sportId(id);
+	}
 	/** The chosen sport. */
-	let sport = $state(sportId(page.state.sport ?? selectedSport.id));
+	let sport = $state(recorded(page.state.sport ?? selectedSport.id));
 	/**
 	 * The radios start on the sport of what the rider came for, once; then they are the rider's.
 	 * A page that sends a sport has let the rider choose it already.
@@ -79,7 +84,7 @@
 	let sportChosen = page.state.sport !== undefined;
 	/** The Train sheet also opens this page while it is on screen: the same choice, made again. */
 	$effect(() => {
-		if (page.state.sport) sport = sportId(page.state.sport);
+		if (page.state.sport) sport = recorded(page.state.sport);
 		if (page.state.sport || page.state.plannedSession) sportChosen = !!page.state.sport;
 	});
 	/** What the app knows about the chosen sport. */
@@ -182,7 +187,7 @@
 			.then((state) => {
 				if (gen !== loadGen || session.disposed) return;
 				const lead = state.leadSport;
-				if (!sportChosen && lead && lead !== sport && getSport(lead).ok) {
+				if (!sportChosen && lead && lead !== sport && recorded(lead) === lead) {
 					// Loads again for that sport, with its own thresholds.
 					sportChosen = true;
 					sport = lead;

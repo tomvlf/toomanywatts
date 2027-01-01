@@ -158,6 +158,30 @@ it('restores a file from before the samples split with the samples in their own 
 	expect(result.data['analysis.samples']).toEqual([{ id: 'ride', samples }]);
 });
 
+it('preserves typed swims and every pool-length field through backup and restore', async () => {
+	const payload = await backupFixture();
+	const swim = {
+		id: 'typed-swim',
+		typed: true,
+		sport: 'swim',
+		recordedAt: 1,
+		sessionRpe: 7,
+		tss: null,
+		swim: {
+			poolLength: 25,
+			distanceM: 100,
+			durationSeconds: 90,
+			lengths: [
+				{ startedAt: 1, endedAt: 61_000, seconds: 60, metres: 100, strokes: 40, rest: false },
+				{ startedAt: 61_000, endedAt: 91_000, seconds: 30, metres: 0, strokes: 0, rest: true }
+			]
+		}
+	};
+	payload.stores['analysis.recordings'] = [swim];
+	const result = await restored(await decodeBackup(signedFile(payload)));
+	expect(result.data['analysis.recordings']).toEqual([swim]);
+});
+
 it('restores an older file without the later athlete-input stores as empty, but validates them when present', async () => {
 	const payload = await backupFixture();
 	const decode = async () => restored(await decodeBackup(signedFile(payload)));

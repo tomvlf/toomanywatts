@@ -43,7 +43,12 @@ export function nearestWorkouts(
 	return items
 		.flatMap((item): NearestWorkout[] => {
 			const effort = item.emphasis && effortOf(item.emphasis);
-			if (item.trainingIntensity === null || (wish.effort && effort !== wish.effort)) return [];
+			if (
+				item.trainingIntensity === null ||
+				item.minutes === null ||
+				(wish.effort && effort !== wish.effort)
+			)
+				return [];
 			return [
 				{
 					workoutId: item.id,

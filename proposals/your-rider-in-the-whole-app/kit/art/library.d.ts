@@ -30,5 +30,5 @@ export const LIBRARY: Readonly<{
 		effort: Effort,
 		land: Pick<LibraryLand, 'w' | 'y' | 's'>,
 		x: number
-	) => Readonly<{ x: number; move: string }>;
+	) => Readonly<{ x: number; y?: number; move: string }>;
 }>;

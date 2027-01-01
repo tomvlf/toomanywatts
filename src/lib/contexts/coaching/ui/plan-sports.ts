@@ -32,7 +32,7 @@ export type PlanSportOption = Readonly<{
 export function planSportOptions(registry: SportRegistry = SPORTS): PlanSportOption[] {
 	const m = messages();
 	return Object.values(registry).flatMap((sport) =>
-		sport.load === 'none'
+		sport.load === 'none' || sport.coached === false
 			? []
 			: [
 					{

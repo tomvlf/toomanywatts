@@ -555,6 +555,7 @@ globalThis.WATERTIME = (() => {
 			[0.5, 1.05]
 		].map(([a, b]) => [w * a, ground - 6 * u + b * (wall - ground + 10 * u)]);
 		const course = L.way(bends, 80).map((p, i) => ({ ...p, w: (4 + 74 * (i / 79) ** 1.5) * u }));
+		/** Return whether a circular decoration fits in the free room beside a number. */
 		const free = (x, y, r) =>
 			course.every(
 				(p) => Math.abs(p.x - x) > r + p.w * 1.02 || Math.abs(p.y - y) > r * 0.5 + 6 * u
@@ -639,6 +640,7 @@ globalThis.WATERTIME = (() => {
 		const [water, defs] = L.shadeDown(look.ground.map((color, i) => [[0, 0.45, 1][i], color]));
 		const h = full - down;
 		const sparse = road.filter((_, i) => i % 5 === 0);
+		/** Return whether a circular decoration fits in the free room beside a number. */
 		const free = (x, y, r) =>
 			sparse.every((p) => (p.x - x) ** 2 + ((p.y - y) * 1.6) ** 2 > (r + p.w) ** 2);
 		/** How near a height is: 0 at the horizon, 1 at the foot. */

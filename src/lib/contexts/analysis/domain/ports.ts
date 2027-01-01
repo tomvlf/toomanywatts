@@ -226,6 +226,12 @@ export interface SessionEffortWriter {
 	rate(recordingId: ID, sessionRpe: number | null): Promise<Result<boolean>>;
 }
 
+/** The storage boundary for hand-entered swims; these recordings never leave the device. */
+export interface TypedSwimWriter {
+	/** Save one validated typed swim and its derived local summaries. */
+	save(recording: Recording): Promise<Result<void>>;
+}
+
 /** The figure the Athlete page draws: a woman or a man. */
 export type BodyChoice = 'woman' | 'man';
 

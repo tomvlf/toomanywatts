@@ -81,7 +81,9 @@
 	<table aria-label={label} bind:this={grid}>
 		<thead>
 			<tr>
-				{#each WEEKDAYS as day (day.weekday)}<th scope="col" abbr={day.label}>{day.short.slice(0, 2)}</th>{/each}
+				{#each WEEKDAYS as day (day.weekday)}<th scope="col" abbr={day.label}>
+						{day.short.slice(0, 2)}
+					</th>{/each}
 			</tr>
 		</thead>
 		<tbody>

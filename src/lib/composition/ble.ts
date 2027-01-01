@@ -9,7 +9,10 @@
 import { isNative } from '../contexts/app-shell/module';
 import { nativeBluetooth } from '../contexts/devices/infrastructure/gateways/ble/ble-native';
 import { bleTransportPlugin } from '../contexts/devices/infrastructure/gateways/ble/ble-transport';
-import { browserBluetooth, type BleApi } from '../contexts/devices/infrastructure/gateways/ble/web-bluetooth';
+import {
+	browserBluetooth,
+	type BleApi
+} from '../contexts/devices/infrastructure/gateways/ble/web-bluetooth';
 
 const plugin = isNative() ? bleTransportPlugin() : undefined;
 const native = plugin ? nativeBluetooth(plugin) : undefined;

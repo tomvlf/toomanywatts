@@ -222,3 +222,45 @@ it('scores an imported run by hill-adjusted pace with the grade of its own track
 	await ride.analyze('imported');
 	expect(grades).not.toHaveBeenCalled();
 });
+
+it('scores a typed swim against the CSS of its day and keeps what the athlete typed', async () => {
+	const typed: Recording = {
+		id: 'typed-swim-1',
+		typed: true,
+		sport: 'swim',
+		recordedAt: day('2026-06-10'),
+		sessionRpe: 7,
+		tss: null,
+		loadMethod: 'none',
+		swim: { poolLength: null, lengths: [], distanceM: 3000, durationSeconds: 3600 },
+		summary: {
+			distanceM: 3000,
+			movingSeconds: 3600,
+			elevationGainM: null,
+			avgSpeedKmh: 3,
+			avgHr: null,
+			avgPower: null,
+			workKj: null,
+			source: 'typed'
+		}
+	};
+	const css: ThresholdEntry = {
+		...entry,
+		id: 'swim:2026-06-01',
+		sport: 'swim',
+		ftp: null,
+		paceSeconds: 1200
+	};
+	const later = setup([typed], [css]);
+	expect(await later.analyze(typed.id)).toEqual({ ok: true, value: 'analyzed' });
+	expect(await later.repo.get(typed.id)).toMatchObject({
+		tss: 100,
+		loadMethod: 'sTSS',
+		sessionRpe: 7,
+		summary: typed.summary
+	});
+	expect(later.compute).not.toHaveBeenCalled();
+	const without = setup([typed], []);
+	await without.analyze(typed.id);
+	expect(await without.repo.get(typed.id)).toMatchObject({ tss: null, loadMethod: 'none' });
+});

@@ -5,6 +5,7 @@
  * and three labels: hard parts close together become one hill, and a set gets one label.
  */
 import type { EffortBlock } from '$lib/shared-kernel/effort';
+import { formatNumber } from '$lib/shared-kernel/format';
 import type { HomePicture, HomeSteps } from '$lib/ui/art/home.js';
 
 /** Words above some hills: those from `from` to `to`, counting the hard parts from the left. */
@@ -14,14 +15,17 @@ export type Hills = Readonly<{ steps: HomeSteps; names: readonly HillName[] }>;
 /** Words with their place on the picture, in pixels: the middle of their lower edge. */
 export type HillLabel = Readonly<{ text: string; x: number; y: number }>;
 
+/** One hard part, with its distance when the workout prescribes one. */
+type Part = Readonly<{ seconds: number; metres: number | null }>;
+
 /** A stretch of the workout. */
 type Piece = Readonly<{
 	/** How long it lasts. */
 	seconds: number;
 	/** How hard it is, as a share of the threshold. */
 	share: number;
-	/** The lengths of the hard parts in it, in seconds; none for an easy stretch. */
-	parts: readonly number[];
+	/** The hard parts in it; none for an easy stretch. */
+	parts: readonly Part[];
 	/** The longest rest between those parts, in seconds. */
 	rest: number;
 }>;
@@ -35,8 +39,8 @@ type Group = Readonly<{
 	left: number;
 	/** Where they end. */
 	right: number;
-	/** The lengths of the hard parts, in seconds. */
-	parts: readonly number[];
+	/** The hard parts and their optional distances. */
+	parts: readonly Part[];
 	/** The longest rest between them, in seconds. */
 	rest: number;
 }>;
@@ -66,7 +70,11 @@ function join(list: readonly Piece[]): Piece[] {
 			continue;
 		}
 		const seconds = last.seconds + piece.seconds;
-		const parts = piece.parts.length ? [seconds] : [];
+		const previous = [...last.parts, ...piece.parts];
+		const metres = previous.every((part) => part.metres !== null)
+			? sum(previous.map((part) => part.metres!))
+			: null;
+		const parts = piece.parts.length ? [{ seconds, metres }] : [];
 		joined[joined.length - 1] = { seconds, share: average([last, piece]), parts, rest: 0 };
 	}
 	return joined;
@@ -75,13 +83,14 @@ function join(list: readonly Piece[]): Piece[] {
 /** Leaves out the short hard minutes of a warm-up: they are not what the workout is about. */
 function mainParts(list: readonly Piece[]): Piece[] {
 	const parts = list.flatMap((piece) => piece.parts);
-	const longest = Math.max(0, ...parts);
+	const seconds = parts.map((part) => part.seconds);
+	const longest = Math.max(0, ...seconds);
 	/** Whether a part is short, and there are too few like it to be a set. */
 	const minor = (length: number) =>
-		length < longest / 4 && sum(parts.filter((part) => part < longest / 4)) < 0.15 * sum(parts);
+		length < longest / 4 && sum(seconds.filter((part) => part < longest / 4)) < 0.15 * sum(seconds);
 	return join(
 		list.map((piece) =>
-			piece.parts.some(minor)
+			piece.parts.some((part) => minor(part.seconds))
 				? { ...piece, share: Math.min(piece.share, HARD - 0.05), parts: [] }
 				: piece
 		)
@@ -131,12 +140,29 @@ const lengthOf = (seconds: number) =>
 	seconds < 120 && Math.round(seconds) % 60
 		? `${Math.round(seconds / 5) * 5} s`
 		: `${Math.round(seconds / 30) / 2} min`;
+/** The lengths to compare and print: metres only when every part has one, else seconds. */
+function lengths(parts: readonly Part[]): { values: number[]; metres: boolean } {
+	const metres = parts.length > 0 && parts.every((part) => part.metres !== null);
+	return {
+		values: parts.map((part) => (metres ? part.metres! : part.seconds)),
+		metres
+	};
+}
+
 /** Whether hard parts are about as long as each other. */
-const alike = (parts: readonly number[]) => Math.min(...parts) >= Math.max(...parts) * 0.8;
-/** What a set is: "5 × 3 min" when its parts are alike, else all its hard minutes together. */
-function wordsOf(parts: readonly number[]): string {
-	if (!alike(parts)) return `${Math.round(sum(parts) / 60)} min`;
-	return `${parts.length > 1 ? `${parts.length} × ` : ''}${lengthOf(sum(parts) / parts.length)}`;
+const alike = (parts: readonly Part[]) => {
+	const { values } = lengths(parts);
+	return Math.min(...values) >= Math.max(...values) * 0.8;
+};
+/** What a set is: "5 × 3 min" or "5 × 400 m" when its parts are alike. */
+function wordsOf(parts: readonly Part[]): string {
+	const { values, metres } = lengths(parts);
+	if (!alike(parts))
+		return metres ? `${formatNumber(sum(values))} m` : `${Math.round(sum(values) / 60)} min`;
+	const length = sum(values) / values.length;
+	return `${parts.length > 1 ? `${parts.length} × ` : ''}${
+		metres ? `${formatNumber(length)} m` : lengthOf(length)
+	}`;
 }
 
 /** Puts two neighbors under the same words. */
@@ -188,9 +214,14 @@ function namesOf(list: readonly Piece[], total: number): HillName[] {
 export function hillsOf(blocks: readonly EffortBlock[] | null, minutes: number): Hills {
 	const pieces = (blocks ?? [])
 		.filter(({ seconds }) => seconds > 0)
-		.map(({ seconds, from, to }): Piece => {
+		.map(({ seconds, from, to, metres }): Piece => {
 			const share = (from + to) / 200;
-			return { seconds, share, parts: share >= HARD ? [seconds] : [], rest: 0 };
+			return {
+				seconds,
+				share,
+				parts: share >= HARD ? [{ seconds, metres: metres ?? null }] : [],
+				rest: 0
+			};
 		});
 	if (!pieces.length) return { steps: [[Math.max(1, minutes), 0.6]], names: [] };
 	const total = sum(pieces.map(({ seconds }) => seconds));

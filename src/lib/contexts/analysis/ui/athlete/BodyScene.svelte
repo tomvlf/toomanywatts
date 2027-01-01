@@ -7,7 +7,9 @@
 	// ATHLETE.room of src/lib/ui/art, which draws the lines to their boxes. The picture is
 	// decoration; everything it says is in the labels.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { ATHLETE, type AthleteLabel } from '$lib/ui/art/athlete.js';
+	import { ATHLETE, type AthleteLabel, type AthleteRoom } from '$lib/ui/art/athlete.js';
+	import type { FRONTS } from '$lib/ui/art/fronts.js';
+	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import type { Body as Figure } from './body';
 	import { figureBox, placeLabels, type LabelField, type LabelSize } from './body-layout';
 	import { messages } from '../messages';
@@ -18,6 +20,7 @@
 	let {
 		who,
 		ride,
+		sport,
 		kg,
 		full,
 		labels,
@@ -30,6 +33,8 @@
 		who: Figure;
 		/** Whether the figure is dressed for a ride. */
 		ride: boolean;
+		/** The sport whose room and figure this is. */
+		sport: string;
 		/** The weight in kg; null leaves the scales' needle in the middle. */
 		kg: number | null;
 		/** The water in the bottle on the floor, from 0 to 1: the newest day's form. */
@@ -66,6 +71,20 @@
 	let h = $state(0);
 	/** The part of the page that holds the picture. */
 	let host = $state<HTMLElement>();
+	/** The water room, loaded only for a sport on the water. */
+	let waterArt = $state<typeof FRONTS | null>(null);
+	const water = $derived(waterSport(sport) ? sport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (water)
+			void waterDrawing(water, 'athlete').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** Measured label sizes; the places follow them, so long values never touch. */
 	let sizes = $state<Record<LabelField, LabelSize>>({
 		hr: { width: 140, height: 60 },
@@ -120,21 +139,22 @@
 		return record;
 	});
 	/** The room, drawn again only when its size, figure or numbers change. */
-	const art = $derived(
-		box
-			? ATHLETE.room({
-					w,
-					h,
-					floor: box.y(404),
-					pane: { x: box.cx, y: box.y(190), r: box.high * 0.46 },
-					who,
-					run: !ride,
-					kg,
-					full,
-					labels: boxes
-				})
-			: null
-	);
+	const art = $derived.by(() => {
+		if (!box) return null;
+		const room: AthleteRoom = {
+			w,
+			h,
+			floor: box.y(404),
+			pane: { x: box.cx, y: box.y(190), r: box.high * 0.46 },
+			who,
+			run: !ride,
+			kg,
+			full,
+			labels: boxes
+		};
+		if (waterSport(sport)) return waterArt?.room(sport, room) ?? null;
+		return ATHLETE.room(room);
+	});
 </script>
 
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h} bind:this={host}>

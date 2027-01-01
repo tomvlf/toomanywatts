@@ -660,10 +660,11 @@ globalThis.LIBRARY = (() => {
 	/** The rider for one effort, in centimetres; place it with `stand`. */
 	const rider = (kind, who = 'man') =>
 		`<g color="${DARK[kind]}">${F.shadow(POSE[kind])}${F.rider(POSE[kind], who, { water: 0.6 })}</g>`;
-	/** Where the rider stands when the handle is at x: its middle, and the transform of its drawing. */
+	/** Where the rider stands when the handle is at x: its middle, and the transform of its drawing.
+	 * The rider is drawn small, so it stays one part of the landscape instead of standing over it. */
 	const stand = (kind, { w, y, s }, x) => {
 		const at = clamp(x + ASIDE[kind] * s, 0, w);
-		return { x: at, move: L.ride((p) => y(p) + 1.5 * s, at, w > 420 ? 0.82 : 0.52) };
+		return { x: at, move: L.ride((p) => y(p) + 1.5 * s, at, w > 420 ? 0.55 : 0.35) };
 	};
 	return { scene, rider, stand };
 })();

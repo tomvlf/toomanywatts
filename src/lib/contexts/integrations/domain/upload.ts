@@ -40,6 +40,7 @@ export type UploadSource = Readonly<{
 	startedAt: number;
 	/** Whether it came from the simulator; those are never sent. */
 	simulated: boolean;
+	typed?: boolean;
 	/** The readings. */
 	samples: readonly UploadSample[];
 	/** The GPS positions. */
@@ -88,6 +89,7 @@ export function toFitActivity(
 	uploadable: readonly SportId[]
 ): Result<FitActivity> {
 	if (source.simulated) return err('Simulated rides are not uploaded.');
+	if (source.typed) return err('Typed activities are not uploaded.');
 	if (!uploadable.includes(source.sport))
 		return err(
 			`${sportName(source.sport, 'Activities in this sport')} can't be uploaded yet: the FIT file has no sport code for them.`

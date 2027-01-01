@@ -5,7 +5,7 @@ import { dayNote, type CoachDay } from '$lib/contexts/coaching/application/queri
 import { buildRoadOverview } from '$lib/contexts/coaching/application/queries/coach-road';
 import { recordedByDay } from '$lib/contexts/coaching/application/queries/read-coach-road';
 import { sportLabel, type CoachOverviewDto } from '$lib/contexts/coaching/application/dto';
-import { activitySize, goalWhen, homeToday, whenWord } from './home-words';
+import { activitySize, goalWhen, homeToday, targetOf, whenWord } from './home-words';
 
 /** A Thursday; its week runs from Monday 1 to Sunday 7 February. */
 const TODAY = '2027-02-04';
@@ -139,6 +139,13 @@ describe('Today', () => {
 		}
 	);
 
+	it('offers a planned swim at the pool', () => {
+		const offered = session({ sport: 'swim' });
+		expect(todayOf({ sessions: [offered], offered })).toMatchObject({
+			main: { kind: 'start', label: 'At the pool', planId: 'plan', plannedSessionId: 'today' }
+		});
+	});
+
 	it('speaks of runs in a running plan, and leaves an unknown title out', () => {
 		const offered = session({ sport: 'run', intensity: 'easy', minutes: 40, workoutId: 'gone' });
 		expect(todayOf({ sessions: [offered], offered })).toMatchObject({
@@ -201,6 +208,14 @@ describe('Today', () => {
 		});
 	});
 
+	it('has nothing to start for a swim: a workout to read, and the swim to type in', () => {
+		expect(homeToday({ day: null, note: null, last: listed({ sport: 'swim' }) })).toMatchObject({
+			title: 'Free day',
+			main: { kind: 'library', label: 'Pick one', preset: { sport: 'swim' } },
+			quiet: { kind: 'type', label: 'Type it in' }
+		});
+	});
+
 	it('names the goal on its day and asks for a new one after it', () => {
 		const goal = { id: 'goal', name: 'Gran fondo', date: TODAY, priority: 'A' } as const;
 		expect(todayOf({ plan: { goal } })).toMatchObject({
@@ -229,6 +244,14 @@ describe('the words of an activity and a goal', () => {
 		expect(activitySize(listed({ distanceM: 42_345 }))).toBe('42.3 km');
 		expect(activitySize(listed())).toBe('1 h 02');
 		expect(activitySize(listed({ durationMinutes: null }))).toBe('--');
+	});
+
+	it('uses the sport of the day for the first hard target', () => {
+		expect(targetOf('hard', 0.85, 200, 1000)).toBe('170 W');
+		expect(targetOf('swimhard', 0.8, 200, 1000)).toBe('2:05 /100 m');
+		expect(targetOf('swimhard', 0.8, 200, null)).toBe('');
+		expect(targetOf('run', 0.8, 200, 1000)).toBe('');
+		expect(targetOf('swimhard', undefined, 200, 1000)).toBe('');
 	});
 
 	it('counts down to the goal', () => {

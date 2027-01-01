@@ -4,7 +4,8 @@
  */
 
 import { unitWords } from '$lib/shared-kernel/locale';
-import { formatClock } from '$lib/shared-kernel/units';
+import { getSport } from '$lib/shared-kernel/sports';
+import { formatClock, formatPace } from '$lib/shared-kernel/units';
 import type { ProfileSample, WorkoutProfileDto } from '../../application/queries/workout-profile';
 
 /** One target value with its unit, or the honest placeholder when unprescribed. */
@@ -15,8 +16,13 @@ export function formatValue(profile: WorkoutProfileDto, value: number | null): s
 			return `${Math.round(value)} W`;
 		case 'percent':
 			return `${Math.round(value)}%`;
-		case 'pace':
-			return `${formatClock(value)} ${unitWords().perKm}`;
+		case 'pace': {
+			const sport = getSport(profile.sport);
+			const metres = sport.ok ? (sport.value.paceMetres ?? 1000) : 1000;
+			return metres === 1000
+				? `${formatClock(value)} ${unitWords().perKm}`
+				: formatPace(value, metres).replace(` min/`, ' /');
+		}
 		case 'hr':
 			return `${Math.round(value)} bpm`;
 	}

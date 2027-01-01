@@ -45,10 +45,10 @@ export function blend(from: readonly Drawn[], to: readonly Block[], t: number): 
 }
 
 /** Any sport without a color of its own shares one. */
-export type SportColor = 'ride' | 'run' | 'other';
+export type SportColor = 'ride' | 'run' | 'swim' | 'other';
 /** The color a sport is drawn in. */
 export const sportColor = (sport: string): SportColor =>
-	sport === 'ride' || sport === 'run' ? sport : 'other';
+	sport === 'ride' || sport === 'run' || sport === 'swim' ? sport : 'other';
 
 /** How round the corners are, in pixels. */
 const RADIUS: Readonly<Record<Unit, number>> = { week: 10, month: 3, year: 2 };

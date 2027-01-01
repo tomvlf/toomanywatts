@@ -286,6 +286,7 @@ globalThis.W = (() => {
 			look: 66
 		}
 	};
+	/** Draw a swimmer in the requested pose, with water and clothing around the body. */
 	const swimmer = (pose = 'easy', who = 'man') => {
 		const c = WHO[who];
 		const j = STROKES[pose];
@@ -423,6 +424,7 @@ globalThis.W = (() => {
 	/** The boat: a slim hull with a white line, the rail of the seat, the foot board and the wing. */
 	const shell = (c, long) => {
 		const [back, front] = [-long * 0.5 + 40, long * 0.5 + 40];
+		/** Return the water surface height above the swimmer at this horizontal position. */
 		const top = (x) => {
 			const u = (x - 40) / (long / 2);
 			return 12 + 5.5 * u * u;
@@ -528,6 +530,7 @@ globalThis.W = (() => {
 	const turned = (art) => `<g transform="matrix(-1 0 0 1 100 0)">${art}</g>`;
 	/** From the drawing that looks right to the picture that looks left. */
 	const across = ([x, y]) => [100 - x, y];
+	/** Draw a rower and boat in a stroke pose, optionally without oars or person. */
 	const rower = (pose = 'drive', who = 'man', { long = 620, oars = true, empty = false } = {}) => {
 		const c = WHO[who];
 		if (empty) {

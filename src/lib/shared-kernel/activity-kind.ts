@@ -11,7 +11,17 @@ import type { SportId } from './sports';
  * What kind of ride or run an activity was, as its source recorded it: a refinement of
  * the sport for display, never a different sport. Absent when the source did not say.
  */
-export const ACTIVITY_KINDS = ['road', 'mtb', 'gravel', 'ebike', 'indoor', 'trail'] as const;
+export const ACTIVITY_KINDS = [
+	'road',
+	'mtb',
+	'gravel',
+	'ebike',
+	'indoor',
+	'trail',
+	'pool',
+	'open-water',
+	'on-water'
+] as const;
 /** What kind of ride or run an activity was, for display. */
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
@@ -20,7 +30,7 @@ export const isActivityKind = (value: unknown): value is ActivityKind =>
 	typeof value === 'string' && (ACTIVITY_KINDS as readonly string[]).includes(value);
 
 /** The words on screen for each kind of ride, in English. */
-const RIDE_LABELS: Readonly<Record<ActivityKind, string>> = {
+const RIDE_LABELS: Readonly<Partial<Record<ActivityKind, string>>> = {
 	road: 'Road ride',
 	mtb: 'Mountain bike ride',
 	gravel: 'Gravel ride',
@@ -32,7 +42,7 @@ const RIDE_LABELS: Readonly<Record<ActivityKind, string>> = {
  * The words on screen for each kind of run, in English. Kinds that make no sense for running
  * just say "Run".
  */
-const RUN_LABELS: Readonly<Record<ActivityKind, string>> = {
+const RUN_LABELS: Readonly<Partial<Record<ActivityKind, string>>> = {
 	road: 'Road run',
 	mtb: 'Run',
 	gravel: 'Gravel run',
@@ -42,7 +52,7 @@ const RUN_LABELS: Readonly<Record<ActivityKind, string>> = {
 };
 
 /** The ride-kind words on screen, per locale. */
-const RIDE_WORDS: Record<Locale, Record<ActivityKind, string>> = {
+const RIDE_WORDS: Record<Locale, Partial<Record<ActivityKind, string>>> = {
 	en: RIDE_LABELS,
 	fr: {
 		road: 'Sortie sur route',
@@ -63,7 +73,7 @@ const RIDE_WORDS: Record<Locale, Record<ActivityKind, string>> = {
 };
 
 /** The run-kind words on screen, per locale. */
-const RUN_WORDS: Record<Locale, Record<ActivityKind, string>> = {
+const RUN_WORDS: Record<Locale, Partial<Record<ActivityKind, string>>> = {
 	en: RUN_LABELS,
 	fr: {
 		road: 'Course sur route',
@@ -83,6 +93,18 @@ const RUN_WORDS: Record<Locale, Record<ActivityKind, string>> = {
 	}
 };
 
+const SWIM_WORDS: Record<Locale, Partial<Record<ActivityKind, string>>> = {
+	en: { pool: 'Pool swim', 'open-water': 'Open-water swim' },
+	fr: {
+		pool: 'Nage en bassin',
+		'open-water': 'Nage en eau libre'
+	},
+	nl: {
+		pool: 'Zwemmen in bad',
+		'open-water': 'Openwaterzwemmen'
+	}
+};
+
 /**
  * The kind's name for its sport in a locale; the sport's own label when there is no kind.
  * Pass the sport label already localized (sportName) so the fallback speaks too.
@@ -94,7 +116,8 @@ export function kindLabel(
 	locale: Locale = getLocale()
 ): string {
 	if (!kind) return sportLabel;
-	if (sport === 'ride') return RIDE_WORDS[locale][kind];
-	if (sport === 'run') return RUN_WORDS[locale][kind];
+	if (sport === 'ride') return RIDE_WORDS[locale][kind] ?? sportLabel;
+	if (sport === 'run') return RUN_WORDS[locale][kind] ?? sportLabel;
+	if (sport === 'swim') return SWIM_WORDS[locale][kind] ?? sportLabel;
 	return sportLabel;
 }

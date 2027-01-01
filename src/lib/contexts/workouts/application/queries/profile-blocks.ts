@@ -34,11 +34,13 @@ export function drawingOf(
 			: (value / Math.max(...values)) * 100;
 	};
 	return {
-		blocks: segments.map(({ start, end, fromValue, toValue, zone }) => ({
+		blocks: segments.map(({ start, end, fromValue, toValue, zone, metres, rest }) => ({
 			seconds: end - start,
 			from: share(fromValue),
 			to: share(toValue),
-			zone
+			zone,
+			...(metres != null && { metres }),
+			...(rest && { rest: true })
 		})),
 		ofThreshold: threshold !== null
 	};

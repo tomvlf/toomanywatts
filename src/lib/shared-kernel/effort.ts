@@ -95,4 +95,8 @@ export type EffortBlock = Readonly<{
 	to: number;
 	/** Zone of the harder end; null for a step without a target or a known zone. */
 	zone: number | null;
+	/** Distance of a swim step; absent for a step measured in time. */
+	metres?: number;
+	/** Whether this is a rest between swim efforts. */
+	rest?: boolean;
 }>;

@@ -42,9 +42,7 @@ async function run(status: () => Promise<Result<NamedClimbCatalogStatus>>) {
 }
 
 it('names the catalog this install holds, so two installs can be compared', async () => {
-	const shown = await run(async () =>
-		ok({ version: '9f2a1b3c4d5e6f70', count: 2407, packs: 9 })
-	);
+	const shown = await run(async () => ok({ version: '9f2a1b3c4d5e6f70', count: 2407, packs: 9 }));
 	expect(shown.term).toBe('Named climbs');
 	expect(shown.values).toEqual(['2,407 climbs', 'Catalog 9f2a1b3c4d5e6f70 · 9 packs']);
 });

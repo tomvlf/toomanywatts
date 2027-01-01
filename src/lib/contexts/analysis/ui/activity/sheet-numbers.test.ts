@@ -251,3 +251,39 @@ it('sets best efforts beside the weeks before, without inventing a comparison', 
 		[null, false]
 	]);
 });
+
+it('reads a swim in metres and per 100 m, without climbing or cadence', () => {
+	const swim = detail(
+		{
+			summary: {
+				...summary,
+				distanceM: 1500,
+				movingSeconds: 1800,
+				elevationGainM: null,
+				avgSpeedKmh: 3,
+				avgPower: null,
+				avgHr: null
+			},
+			tss: 41.6
+		},
+		{
+			sport: { id: 'swim', unit: 'pace', paceMetres: 100 } as never,
+			notes: { ftp: { value: null }, paceSeconds: { value: 1050 }, hr: { value: null } } as never
+		}
+	);
+	const totals = sheetTotals(swim, null);
+	expect(headline(swim, totals, null)).toEqual([
+		['Distance', '1,500 m'],
+		['Time', '30:00'],
+		['Pace', '2:00 /100\u00a0m'],
+		['Load', '42']
+	]);
+	expect(headline(swim, totals, { ...measured, avgPower: null }).at(-1)).toEqual([
+		'Heart rate',
+		'145 bpm'
+	]);
+	const all = values(numberGroups(swim, totals, null));
+	expect(all['Threshold pace used']).toBe('1:45 /100\u00a0m');
+	expect(Object.keys(all)).not.toContain('Climbing');
+	expect(Object.keys(all)).not.toContain('Average cadence');
+});

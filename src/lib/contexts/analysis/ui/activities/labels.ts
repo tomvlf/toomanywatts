@@ -2,6 +2,7 @@
 import { formatDate, formatNumber, hours, shortHours } from '$lib/shared-kernel/format';
 import { formatPace } from '$lib/shared-kernel/units';
 import { unitWords } from '$lib/shared-kernel/locale';
+import { getSport } from '$lib/shared-kernel/sports';
 import { messages } from '../messages';
 import {
 	addDays,
@@ -136,7 +137,9 @@ export const formatUp = (metres: number | null) =>
 /** A run's speed is its pace ("5:39 /km"), any other sport's is km/h; `--` when unknown. */
 export function formatSpeed(sport: string, kmh: number | null): string {
 	if (kmh === null || !(kmh > 0)) return '--';
-	if (sport === 'run') return formatPace(3600 / kmh).replace(' min/km', ' /km');
+	const known = getSport(sport);
+	if (known.ok && known.value.unit === 'pace')
+		return formatPace(3600 / kmh, known.value.paceMetres ?? 1000).replace(' min/', ' /');
 	return `${formatNumber(kmh, 1, true)} km/h`;
 }
 
@@ -156,17 +159,12 @@ export function summaryParts(
 	totals: Readonly<{ activities: number; distanceM: Total; elevationGainM: Total }>
 ): SummaryPart[] {
 	const m = messages();
-	if (!totals.activities)
-		return [{ text: m.no_activities, label: m.no_activities }];
+	if (!totals.activities) return [{ text: m.no_activities, label: m.no_activities }];
 	/** One total; a plus sign shows that some activities have no value. */
 	const part = (total: Total, text: string): SummaryPart[] =>
 		total.sum === null
 			? []
-			: [
-					total.missing
-						? { text: `${text}+`, label: m.at_least(text) }
-						: { text, label: text }
-				];
+			: [total.missing ? { text: `${text}+`, label: m.at_least(text) } : { text, label: text }];
 	const count = formatCount(totals.activities);
 	return [
 		...part(totals.distanceM, formatDistance((totals.distanceM.sum ?? 0) / 1000)),

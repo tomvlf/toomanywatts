@@ -207,6 +207,7 @@
 		<div bind:clientHeight={cardHeight}>
 			<TodayCard
 				card={overview.card}
+				sport={overview.sport}
 				{note}
 				week={weekButton}
 				onWeek={() => openSheet(shownWeek ?? 0)}

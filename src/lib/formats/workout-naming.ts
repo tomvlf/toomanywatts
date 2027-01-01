@@ -26,8 +26,6 @@ export function flatten(workout: SwfWorkout): FlatStep[] {
 	if (!flat.ok) return [];
 	const out: [number, number, number, string | null][] = [];
 	for (const step of flat.value) {
-		if (step.seconds === null) continue;
-		const seconds = Math.round(step.seconds);
 		let from: number;
 		let to: number;
 		const intensity = step.intensity;
@@ -49,6 +47,13 @@ export function flatten(workout: SwfWorkout): FlatStep[] {
 			from = a ?? 0;
 			to = a ?? 0;
 		}
+		const referenceSeconds =
+			step.seconds ??
+			(workout.sport === 'swimming' && step.metres !== null && from + to > 0
+				? (step.metres * 200) / (from + to)
+				: null);
+		if (referenceSeconds === null) continue;
+		const seconds = Math.round(referenceSeconds);
 		const phase = step.phase;
 		const last = out.at(-1);
 		if (last && last[1] === last[2] && from === to && last[2] === from && last[3] === phase)
@@ -115,7 +120,7 @@ const pct = (seg: FlatStep) => (seg[1] + seg[2]) / 2;
  */
 export function describeWorkout(
 	all: readonly FlatStep[],
-	item: { sport: 'ride' | 'run'; emphasis: Emphasis | null }
+	item: { sport: 'ride' | 'run' | 'swim'; emphasis: Emphasis | null }
 ): [name: string, shape: WorkoutShape, seconds: number, count: number] {
 	const main = all.filter((s) => s[3] !== 'warmup' && s[3] !== 'cooldown');
 	const steps = main.length ? main : all;
@@ -268,26 +273,59 @@ export function outlineOf(workout: SwfWorkout): string | null {
 	return code(folded2);
 }
 
+/** Name a swimming workout from its distance efforts, such as "10 × 100 m". */
+function distanceName(
+	workout: SwfWorkout,
+	emphasis: Emphasis | null
+): { name: string; shape: WorkoutShape; effortSeconds: number; efforts: number } | null {
+	if (workout.sport !== 'swimming') return null;
+	const flat = flattenSwf(workout);
+	if (!flat.ok || !flat.value.length) return null;
+	const efforts = flat.value.filter((step) => step.effort !== 'rest' && step.metres !== null);
+	const timedMainWork = flat.value.some(
+		(step) => step.effort !== 'rest' && step.seconds !== null && step.phase === 'main'
+	);
+	if (!efforts.length || timedMainWork || efforts.some((step) => step.metres === null)) return null;
+	const first = efforts[0];
+	const equal = efforts.every((step) => step.metres === first.metres);
+	return {
+		name: equal
+			? efforts.length === 1
+				? `${first.metres} m`
+				: `${efforts.length} × ${first.metres} m`
+			: efforts.map((step) => `${step.metres} m`).join(' + '),
+		shape: emphasis === 'test' ? 'test' : equal ? 'mid' : 'mixed',
+		effortSeconds: 0,
+		efforts: efforts.length
+	};
+}
+
 /** The short name for a workout, from its steps and emphasis. */
 export function shortName(
 	workout: SwfWorkout,
 	emphasis: Emphasis | null
 ): { name: string; shape: WorkoutShape; effortSeconds: number; efforts: number } {
+	const distance = distanceName(workout, emphasis);
+	if (distance) return distance;
 	const all = flatten(workout);
 	if (!all.length) {
 		return { name: workout.title, shape: 'steady', effortSeconds: 0, efforts: 0 };
 	}
 	const [name, shape, effortSeconds, efforts] = describeWorkout(all, {
-		sport: workout.sport === 'cycling' ? 'ride' : 'run',
+		sport: workout.sport === 'cycling' ? 'ride' : workout.sport === 'swimming' ? 'swim' : 'run',
 		emphasis
 	});
 	return { name, shape, effortSeconds, efforts };
 }
 
 /** The complete title, built from the short name (D2). */
-export function fullTitle(name: string, sport: 'ride' | 'run', emphasis: Emphasis | null): string {
-	// Runs and tests: the short name itself.
-	if (sport === 'run' || emphasis === 'test') return name;
+export function fullTitle(
+	name: string,
+	sport: 'ride' | 'run' | 'swim',
+	emphasis: Emphasis | null
+): string {
+	// Runs, swims and tests: the short name itself.
+	if (sport === 'run' || sport === 'swim' || emphasis === 'test') return name;
 	// All others: the emphasis label, then the short name with its first letter lowercased.
 	const label = emphasis ? EMPHASIS_NAMES[emphasis] : '';
 	const lowered = name.charAt(0).toLowerCase() + name.slice(1);

@@ -3,6 +3,7 @@
  * @file Adds up what an activity measured: distance, time, metres climbed and averages.
  */
 
+import { swumTotals, type SwimDetails } from '$lib/shared-kernel/swim';
 import type { Observation } from './model';
 
 /**
@@ -26,7 +27,7 @@ export type ActivitySummary = Readonly<{
 	/** Mechanical work, kJ. */
 	workKj: number | null;
 	/** Where distance, moving time and ascent came from. */
-	source: 'track' | 'samples';
+	source: 'track' | 'samples' | 'typed';
 }>;
 
 /**
@@ -60,7 +61,7 @@ export type TrackTotalsInput = Readonly<{
 
 /** A gap longer than this between readings is a pause or dropout, never bridged. */
 export const MAX_SAMPLE_GAP_MS = 5000;
-/** Below this speed (m/s, 1.8 km/h) a second is standing still. */
+/** Below this speed (m/s, 1.8 km/h) a second is standing still, except in a sport that is slower. */
 export const MOVING_SPEED_MPS = 0.5;
 
 /** Rounds a number to a number of decimals. */
@@ -72,9 +73,13 @@ const round = (value: number, digits: number) => {
 /**
  * Summarize samples. Each reading covers the time since the previous one, capped at one
  * second for the first reading and dropped across gaps over `MAX_SAMPLE_GAP_MS`, so a
- * sparse recording is not under-counted and a dropout adds nothing.
+ * sparse recording is not under-counted and a dropout adds nothing. `movingFrom` is the speed
+ * in metres per second from which the athlete counts as moving.
  */
-export function sampleSummary(samples: readonly Observation[]): ActivitySummary {
+export function sampleSummary(
+	samples: readonly Observation[],
+	movingFrom = MOVING_SPEED_MPS
+): ActivitySummary {
 	let distance = 0;
 	let speedSeconds = 0;
 	let moving = 0;
@@ -94,7 +99,7 @@ export function sampleSummary(samples: readonly Observation[]): ActivitySummary 
 			speedSeconds += seconds;
 			const metres = sample.speedMps * seconds;
 			distance += metres;
-			if (sample.speedMps >= MOVING_SPEED_MPS) moving += seconds;
+			if (sample.speedMps >= movingFrom) moving += seconds;
 			if (sample.grade !== null) {
 				gradeSeconds += seconds;
 				if (sample.grade > 0) climb += sample.grade * metres;
@@ -119,6 +124,26 @@ export function sampleSummary(samples: readonly Observation[]): ActivitySummary 
 		avgPower: powerSeconds > 0 ? Math.round(joules / powerSeconds) : null,
 		workKj: powerSeconds > 0 ? Math.round(joules / 1000) : null,
 		source: 'samples'
+	};
+}
+
+/**
+ * The summary of a swim. The lengths the watch counted give the distance, the time without rests
+ * and the speed; without lengths they come from the samples. A swim climbs nothing.
+ */
+export function swimSummary(
+	samples: readonly Observation[],
+	swim: SwimDetails | undefined,
+	movingFrom: number
+): ActivitySummary {
+	const measured = sampleSummary(samples, movingFrom);
+	const swum = swim ? swumTotals(swim.lengths) : null;
+	return {
+		...measured,
+		distanceM: swim?.distanceM ?? measured.distanceM,
+		movingSeconds: swum ? Math.round(swum.seconds) : measured.movingSeconds,
+		avgSpeedKmh: swum ? round((swum.metres / swum.seconds) * 3.6, 2) : measured.avgSpeedKmh,
+		elevationGainM: null
 	};
 }
 

@@ -9,6 +9,7 @@
 import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 import { formatDate, formatKm, hours } from '$lib/shared-kernel/format';
 import { getSport, sportId, sportName, type SportId } from '$lib/shared-kernel/sports';
+import { formatPace } from '$lib/shared-kernel/units';
 import type { ActivityListItemDto } from '$lib/contexts/analysis/application/queries/activity-calendar';
 import { todaysSport, type CoachDay } from '$lib/contexts/coaching/application/queries/coach-day';
 import type { CoachNote } from '$lib/contexts/coaching/application/queries/coach-note';
@@ -24,12 +25,13 @@ const labelOf = (sport: SportId) => {
 	const known = getSport(sport);
 	return sportName(sport, known.ok ? known.value.label : sport);
 };
-/** A button that starts right away. */
-const rideNow = (sport: SportId): HomeAction => ({
-	kind: 'ride',
-	label: messages().action_start,
-	sport
-});
+/** A button that starts right away, or that asks for the swim afterwards. */
+const rideNow = (sport: SportId): HomeAction => {
+	const m = messages();
+	return sportId(sport) === 'swim'
+		? { kind: 'type', label: m.type_it_in }
+		: { kind: 'ride', label: m.action_start, sport };
+};
 /** A button that opens the library with workouts of this sport, effort and length. */
 const library = (
 	label: string,
@@ -55,7 +57,10 @@ export function homeToday({
 	const base = { line: '', warning: null, main: null, quiet: null } as const;
 	if (!day) {
 		const sport = last?.sport ?? sportId();
-		const free = { main: rideNow(sport), quiet: library(m.pick_one, sport, 'medium') };
+		const pick = library(m.pick_one, sport, 'medium');
+		const now = rideNow(sport);
+		// Before a swim there is only a workout to read; typing it in comes after it.
+		const free = now.kind === 'type' ? { main: pick, quiet: now } : { main: now, quiet: pick };
 		return last
 			? { ...base, ...free, title: m.free_day }
 			: {
@@ -80,7 +85,7 @@ export function homeToday({
 				warning: note?.tone === 'warn' ? note.text : null,
 				main: {
 					kind: 'start',
-					label: m.action_start,
+					label: sport === 'swim' ? m.action_pool : m.action_start,
 					planId: day.road.planId,
 					plannedSessionId: session.id
 				},
@@ -136,6 +141,20 @@ export function whenWord(day: string, today: string): string {
 	if (ago === 0) return m.day_today;
 	if (ago === 1) return m.day_yesterday;
 	return formatDate(day, ago > 1 && ago <= 6 ? 'weekday' : 'day');
+}
+
+/** The target of the first hard part, in the unit of the sport of the day. */
+export function targetOf(
+	kind: string | undefined,
+	share: number | undefined,
+	ftp: number | null,
+	css: number | null
+): string {
+	if (!share || share <= 0) return '';
+	if (kind?.startsWith('swim'))
+		return css ? formatPace(css / share, 100).replace(' min/', ' /') : '';
+	if (kind === 'run') return '';
+	return ftp ? `${Math.round((ftp * share) / 5) * 5} W` : '';
 }
 
 /** An activity in one number: its distance, else its time, else `--`. */

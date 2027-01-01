@@ -456,8 +456,9 @@ export const TIME = (() => {
 	/**
 	 * `pair` is the bottle of a year ago and the one of today, as the app places them: the corner x and
 	 * y, the size `k` (1 is 120 by 240 pixels) and the height `level` of the water in those units.
+	 * `behind` draws another view behind the wall, for a sport with its own.
 	 */
-	const bottles = ({ w, h, pair, run = false }) => {
+	const bottles = ({ w, h, pair, run = false, behind = null }) => {
 		const u = w > 500 ? 1.7 : 1;
 		/** One drinking bottle in the 120 by 240 units of the app. */
 		const flask = ({ x, y, k, level }, seed) => {
@@ -630,7 +631,8 @@ export const TIME = (() => {
 			) +
 			F.dot([x + 0.6 * s, y - 12.5 * s], 1.9 * s, '#ffc83d');
 		const rider = road[Math.round(79 * (w > 500 ? 0.33 : 0.46))];
-		return (
+		/** The sky, the mountains and the meadows; `free` keeps the tufts off the road or the river. */
+		const country = (free) =>
 			L.sky(w, ground, '#cfe77a', '#def09c', '#f4f9d3') +
 			L.sun(w * 0.9, ground - 96 * u, 19 * u, '#fffde8', '#fffbd0') +
 			cloud(w * 0.68, ground - 150 * u, 0.8 * u, '#f4fbd2', '#d9eda0') +
@@ -699,7 +701,10 @@ export const TIME = (() => {
 				'#a3d67d',
 				0.9 * u,
 				(x, y) => free(x, y, 6 * u)
-			) +
+			);
+		/** The road with its rider, a chalet and cows. */
+		const pass = () =>
+			country(free) +
 			fill(
 				L.ribbon(
 					road.map((p) => ({ ...p, y: p.y + 2 * u })),
@@ -732,7 +737,9 @@ export const TIME = (() => {
 				rider.y + 1 * u - 34 * 0.27 * u,
 				0.27 * u,
 				me(run, 'easy', 'man', { water: 0.6 })
-			) +
+			);
+		return (
+			(behind ? behind({ w, h, u, ground, wall, land: country }) : pass()) +
 			// The wall you put them on.
 			`<rect x="-2" y="${n(wall - 3 * u)}" width="${w + 4}" height="${n(h - wall + 6 * u)}" fill="#8f8b74"/>` +
 			stones +
@@ -763,5 +770,5 @@ export const TIME = (() => {
 			flask(pair[1], 12)
 		);
 	};
-	return { place, numbers, power, bottles };
+	return { place, numbers, power, bottles, strip };
 })();

@@ -11,6 +11,8 @@
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { EMPTY } from '$lib/ui/art/empty.js';
+	import type { WATERTIME } from '$lib/ui/art/water-time.js';
+	import { isWaterGoal, waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import { getSport, sportName, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import alpe from './thumbs/alpe.webp';
@@ -35,7 +37,7 @@
 		type Side,
 		type TimeMachine
 	} from '../../application/queries/time-machine';
-	import SportIcon from '../athlete/SportIcon.svelte';
+	import SportIcon from '$lib/ui/SportIcon.svelte';
 	import BottlesView from './BottlesView.svelte';
 	import DayPicker from './DayPicker.svelte';
 	import NumbersView from './NumbersView.svelte';
@@ -174,7 +176,12 @@
 	/* ---- what the open tab shows ---- */
 	const table = $derived(
 		tab === 'numbers' && data && now && then
-			? rows(figuresOn(data, sport, now), figuresOn(data, sport, then), data.sports[sport]!.unit)
+			? rows(
+					figuresOn(data, sport, now),
+					figuresOn(data, sport, then),
+					data.sports[sport]!.unit,
+					data.sports[sport]!.paceMetres
+				)
 			: []
 	);
 	/** The time someone needs for the chosen climb or race. */
@@ -190,7 +197,8 @@
 			? rows(
 					figuresOn(data, sport, now),
 					figuresOn(data, sport, thenWords),
-					data.sports[sport]!.unit
+					data.sports[sport]!.unit,
+					data.sports[sport]!.paceMetres
 				)
 			: []
 	);
@@ -215,7 +223,8 @@
 				wordsSeconds,
 				outputAt(now, wordsSeconds),
 				thenWords && outputAt(thenWords, wordsSeconds),
-				past.unit
+				past.unit,
+				past.paceMetres
 			);
 		return bottleWords(loadOn(data, data.today), loadOn(data, wordsDay), thanWords);
 	});
@@ -310,6 +319,20 @@
 	}
 	/** The sport whose icon is shown. */
 	const iconSport = $derived(getSport(sport).ok ? sport : 'ride');
+	/** The Time machine's water drawings and their list thumbnails, loaded only on the water. */
+	let waterArt = $state<typeof WATERTIME | null>(null);
+	const water = $derived(waterSport(iconSport) ? iconSport : null);
+	$effect(() => {
+		let active = true;
+		waterArt = null;
+		if (water)
+			void waterDrawing(water, 'time').then((art) => {
+				if (active) waterArt = art;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	/** The words take the poster's ink on Climbs and the athlete's on Bottles. */
 	const artInk = $derived(
 		tab === 'road' && place
@@ -320,7 +343,9 @@
 	);
 	/** The color behind the picture. */
 	const artSky = $derived(
-		tab === 'road' && place ? `var(--poster-${place.id}-sky-1)` : 'var(--time-sky)'
+		tab === 'road' && place
+			? `var(--poster-${place.id}-${isWaterGoal(place.id) ? 'sky' : 'sky-1'})`
+			: 'var(--time-sky)'
 	);
 	/** A place's picture as a small thumbnail for the wide place rows, photographed from the prototype. */
 	const thumbs: Readonly<Record<string, string>> = {
@@ -384,7 +409,11 @@
 								aria-label={sportName(option.id, option.label)}
 							/>
 							<span>
-								<SportIcon sport={option.id} label={sportName(option.id, option.label)} />
+								<SportIcon
+									sport={option.id}
+									label={sportName(option.id, option.label)}
+									decorative
+								/>
 							</span>
 						</label>
 					{/each}
@@ -396,7 +425,9 @@
 				{:else if tab === 'power' && now && then}
 					<PowerView
 						{low}
+						sport={iconSport}
 						unit={past.unit}
+						paceMetres={past.paceMetres}
 						{now}
 						{then}
 						{stops}
@@ -442,7 +473,14 @@
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-								{#if thumbs[row.id]}
+								{#if waterArt && isWaterGoal(row.id)}
+									<Drawing
+										art={waterArt.thumb(row.id, 60, 44)}
+										box={[0, 0, 60, 44]}
+										fit="xMidYMid slice"
+										class="thumb"
+									/>
+								{:else if thumbs[row.id]}
 									<img class="thumb" src={thumbs[row.id]} alt="" width="60" height="44" />
 								{/if}
 								<span>{row.name}</span>

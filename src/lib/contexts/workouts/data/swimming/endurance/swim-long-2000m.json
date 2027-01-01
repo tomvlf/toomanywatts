@@ -1,0 +1,39 @@
+{
+	"version": "0.4.0",
+	"title": "20 \u00d7 100 m long",
+	"description": "Two thousand easy metres with short rest.",
+	"sport": "swimming",
+	"content": [
+		{
+			"type": "repeat",
+			"count": 20,
+			"content": [
+				{
+					"type": "step",
+					"volume": {
+						"type": "constant",
+						"quantity": "distance",
+						"value": 100
+					},
+					"intensity": {
+						"type": "constant",
+						"quantity": "speed",
+						"value": {
+							"percent": 75,
+							"of": "threshold"
+						}
+					}
+				},
+				{
+					"type": "step",
+					"effort": "rest",
+					"volume": {
+						"type": "constant",
+						"quantity": "duration",
+						"value": 15
+					}
+				}
+			]
+		}
+	]
+}

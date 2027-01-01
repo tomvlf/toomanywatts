@@ -5,13 +5,16 @@
  */
 
 import { pluralForms } from '$lib/shared-kernel/locale';
+import { sportNoun } from '$lib/shared-kernel/sports';
 import type { Messages } from './en';
 
 const p = pluralForms('nl');
 
 /** The noun a sport goes by inside a sentence; all of them take "de" here. */
 const nounOf = (sport: string): string =>
-	sport === 'ride' ? 'rit' : sport === 'run' ? 'loop' : 'training';
+	sport === 'ride' || sport === 'run' || sport === 'swim'
+		? sportNoun(sport, sport, 1, 'nl')
+		: 'training';
 /** The word a session's kind goes by, inflected before those nouns. */
 const kindOf = (kind: string): string =>
 	kind === 'long' ? 'lange' : kind === 'hard' ? 'zware' : 'makkelijke';
@@ -47,6 +50,7 @@ export const nl: Messages = {
 	workout_low: 'training',
 	back: 'Terug',
 	start: 'Starten',
+	at_pool: 'In het zwembad',
 	add: 'Toevoegen',
 	done: 'Klaar',
 	next: 'Volgende',
@@ -114,6 +118,12 @@ export const nl: Messages = {
 	poster_trail_size: '5 dagen',
 	poster_fitness_name: 'Fit worden',
 	poster_fitness_size: 'Geen evenement',
+	goal_swim_1500_name: '1.500 m zwemmen',
+	goal_swim_1500_size: 'In het zwembad',
+	goal_open_water_3_name: '3 km zwemmen',
+	goal_open_water_3_size: 'Open water',
+	goal_open_water_5_name: '5 km zwemmen',
+	goal_open_water_5_size: 'Open water',
 
 	day_aria: (date, isToday, said) => `${date}${isToday ? ', vandaag' : ''}: ${said}`,
 	said_goal_day: 'doeldag',
@@ -428,5 +438,7 @@ export const nl: Messages = {
 	rule_words: (rule) => RULE_WORDS[rule] ?? 'Meer dan je coach had gepland',
 
 	sport_noun: (sport, label) =>
-		sport === 'ride' ? 'ritten' : sport === 'run' ? 'looptrainingen' : label
+		sport === 'ride' || sport === 'run' || sport === 'swim'
+			? sportNoun(sport, label, 2, 'nl')
+			: label
 };

@@ -135,3 +135,85 @@ describe('buildWorkoutIndex', () => {
 		expect(buildWorkoutIndex([{ ...source, id: 'Endurance 60' }]).ok).toBe(false);
 	});
 });
+
+describe('swimming calibration', () => {
+	const distance = (metres: number, percent = 100): SwfItem => ({
+		type: 'step',
+		volume: { type: 'constant', quantity: 'distance', value: metres },
+		intensity: {
+			type: 'constant',
+			quantity: 'speed',
+			value: { percent, of: 'threshold' }
+		}
+	});
+	const rest = (seconds: number): SwfItem => ({
+		type: 'step',
+		effort: 'rest',
+		volume: { type: 'constant', quantity: 'duration', value: seconds }
+	});
+	const workout = (metres: number): SwfWorkout => ({
+		title: `10 × ${metres} m`,
+		sport: 'swimming',
+		content: [{ type: 'repeat', count: 10, content: [distance(metres), rest(20)] }]
+	});
+
+	it('stores the three distance sums and leaves rest out of load', () => {
+		const result = calibrate(workout(100), 'endurance');
+		expect(result).toMatchObject({
+			ok: true,
+			value: {
+				durationMin: null,
+				distance: { timeNumerator: 1000, loadNumerator: 1000, restSeconds: 200 },
+				tssAtFtp: null,
+				if: 1,
+				zones: []
+			}
+		});
+	});
+
+	it('keeps different distances and rest out of the copy identity', () => {
+		const result = buildWorkoutIndex([
+			{ id: 'library:swim-100', category: 'endurance', workout: workout(100) },
+			{ id: 'library:swim-200', category: 'endurance', workout: workout(200) }
+		]);
+		expect(result.ok && result.value.entries.map((entry) => entry.copyOf ?? null)).toEqual([
+			null,
+			null
+		]);
+		expect(result.ok && result.value.entries.map((entry) => entry.title)).toEqual([
+			'10 × 100 m',
+			'10 × 200 m'
+		]);
+	});
+
+	it('keeps an authored planning slot separate from the unknown duration', () => {
+		const source = {
+			id: 'library:swim-css-test',
+			category: 'test',
+			workout: workout(100),
+			planningMinutes: 60
+		};
+		const result = buildWorkoutIndex([source]);
+		expect(result).toMatchObject({
+			ok: true,
+			value: {
+				entries: [{ planningMinutes: 60, durationMin: null, emphasis: 'test' }]
+			}
+		});
+		expect(buildWorkoutIndex([{ ...source, planningMinutes: 0 }]).ok).toBe(false);
+	});
+
+	it('does not mistake a CSS pace workout for a test by its title alone', () => {
+		const result = buildWorkoutIndex([
+			{
+				id: 'library:swim-css-pace',
+				category: 'threshold',
+				workout: { ...workout(100), title: 'CSS pace 8 × 100 m' }
+			}
+		]);
+		expect(result).toMatchObject({
+			ok: true,
+			value: { entries: [{ emphasis: 'threshold', difficulty: 'hard' }] }
+		});
+	});
+});

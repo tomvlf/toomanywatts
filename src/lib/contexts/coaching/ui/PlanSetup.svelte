@@ -655,7 +655,7 @@
 		<div class="sheet">
 			<section data-section="goal" aria-labelledby="setup-goal">
 				<h3 id="setup-goal" tabindex="-1">{m.where_headed}</h3>
-				<div class="wall">
+				<div class="wall" style:--columns={Math.ceil(goals.length / 2)}>
 					{#each goals as item (item.id)}
 						<PosterTile
 							art={item.art}
@@ -985,18 +985,15 @@
 			font-size: 2.25rem;
 		}
 		[data-step='goal'] .wall {
-			display: flex;
+			display: grid;
+			grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+			grid-auto-rows: 20rem;
 		}
 		[data-step='goal'] .wall :global(.poster) {
-			flex: 1 1 0;
-			height: 30rem;
+			min-width: 0;
+			height: 20rem;
 			padding: 1.1rem 0.8rem;
 			border-radius: 1.6rem;
-			transition: flex-grow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-		}
-		[data-step='goal'] .wall :global(.poster:hover),
-		[data-step='goal'] .wall :global(.poster:focus-visible) {
-			flex-grow: 2.2;
 		}
 		[data-step='goal'] .wall :global(.poster b) {
 			font-size: clamp(1.05rem, 1.75cqi, 1.9rem);

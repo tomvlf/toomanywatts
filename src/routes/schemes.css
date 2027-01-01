@@ -85,6 +85,7 @@
 	/* Activities page sport colors, tuned for dark surfaces. */
 	--color-activities-ride: #cc7f00;
 	--color-activities-run: #ee4f7f;
+	--color-activities-swim: #7fb0ff;
 	--color-activities-other: #1097a9;
 	--color-activities-ink: #14181c;
 	/* Climbs page: the same map in the dark. */

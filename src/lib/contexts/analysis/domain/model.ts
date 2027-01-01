@@ -8,6 +8,7 @@ import type { ID } from '$lib/shared-kernel/types';
 import type { HeartRange } from '$lib/shared-kernel/load-math';
 import type { LoadStrategy, SportId, SportRegistry } from '$lib/shared-kernel/sports';
 import type { ActivityKind } from '$lib/shared-kernel/activity-kind';
+import type { SwimDetails } from '$lib/shared-kernel/swim';
 import type { ActivitySummary } from './activity-summary';
 
 /** One measured second. Pauses and missing seconds break contiguous windows. */
@@ -39,6 +40,8 @@ export type PerformanceInput = {
 	thresholds: Thresholds;
 	/** Resting and maximum heart rate, when both are known. */
 	heartRange?: HeartRange;
+	/** Swims only: the pool and its lengths. */
+	swim?: SwimDetails;
 };
 /** Best mean output for a duration, expressed as watts or seconds/km for display. */
 export type Effort = { seconds: number; value: number };
@@ -121,8 +124,12 @@ export type Recording = Readonly<{
 	kind?: ActivityKind;
 	/** Whether it came from the simulator. */
 	simulated?: boolean;
+	/** Whether the athlete typed this summary by hand; typed activities are never uploaded. */
+	typed?: true;
 	/** The sport. */
 	sport?: SportId;
+	/** Swims only: the pool, its lengths and the totals the watch or the athlete gave. */
+	swim?: SwimDetails;
 	/** How the load was measured. */
 	loadMethod?: LoadStrategy;
 	/** Everything that was worked out from the measurements. */
@@ -140,6 +147,7 @@ export type Recording = Readonly<{
 	recordedAt?: number | null;
 	/** The planned session it belongs to; null without one. */
 	plannedSessionId?: ID | null;
+	planId?: ID | null;
 	/** How long, in minutes; null when unknown. */
 	durationMinutes?: number | null;
 	/** The training load; null when unknown. */

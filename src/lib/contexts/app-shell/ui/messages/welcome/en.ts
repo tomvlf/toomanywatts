@@ -9,7 +9,7 @@
 export const en = {
 	meta_title: 'Too Many Watts: know what to ride today',
 	meta_description:
-		'A free training app for cycling and running. It plans your season, runs your smart trainer and shows how fit you are. No account, and your data stays on your device.',
+		'A free training app for cycling, running and swimming. It plans your season, runs your smart trainer and shows how fit you are. No account, and your data stays on your device.',
 	meta_og_title: 'Know what to ride today',
 	meta_og_description:
 		'Too Many Watts plans your season, runs your smart trainer and shows how fit you are. Free, without an account.',
@@ -23,40 +23,48 @@ export const en = {
 	chrome_lang_aria: 'Language',
 
 	hero_h1: 'Know what to ride today',
-	hero_p: 'Too Many Watts plans your season, runs your smart trainer and shows how fit you are. Free, no account, and your data stays on your device.',
+	hero_p:
+		'Too Many Watts plans your season, guides your workouts and shows how fit you are. Free, no account, and your data stays on your device.',
 	hero_alt_ride: 'A ride in the app: 177 of 177 watts, interval 2 of 6, 35 seconds left.',
 	hero_alt_home:
 		"The app's home page: today a hard ride of 1 hour 15 drawn as a rider among hills, the week, form and the goal.",
 
 	what_h2: 'A road to your goal',
-	what_p: 'Pick a gran fondo, 100 km, a stage race, a half marathon or a marathon, and the days you can train. You get every week up to that day, and the road changes when your training does.',
+	what_p:
+		'Pick a gran fondo, 100 km, a stage race, a half marathon, a marathon, a 1,500 m swim or a 3/5 km open-water swim, and the days you can train. You get every week up to that day, and the road changes when your training does.',
 	what_note: 'No goal yet? Choose “Get fitter”.',
 	what_alt:
 		"The coach page: a season drawn as a road uphill to a gran fondo in 73 days, with today's hard ride.",
 
 	cal_h2: 'See the whole month',
-	cal_p: 'Every day is a bar: taller is longer, the color is the effort, solid is done and pale is still to come. A tap on a day opens its rides.',
+	cal_p:
+		'Every day is a bar: taller is longer, the color is the effort, solid is done and pale is still to come. A tap on a day opens its rides.',
 	cal_alt:
 		"The calendar page: February as a grid of days, each a bar whose height is the ride's length and whose color is its effort, and the chosen day's ride with its workout shape.",
 
 	ride_h2: 'It runs your trainer',
-	ride_p: 'Choose from over 3,400 workouts and your smart trainer follows each interval. Or ride a GPX route or one of your own climbs, and feel the slope.',
+	ride_p:
+		'Choose from over 3,400 workouts and your smart trainer follows each interval. Or ride a GPX route or one of your own climbs, and feel the slope.',
 	ride_note: 'Heart rate straps, power meters and cadence sensors work too.',
 	ride_alt:
 		'The ride screen: the workout wound round a dial, the target and your power in the middle, and the time left in large figures.',
 
 	lib_h2: 'Find your next workout',
-	lib_p: "Filter the library by time and effort. Every workout is drawn as its shape: the warm-up, the intervals and the cool-down, each step in its zone's color.",
+	lib_p:
+		"Filter the library by time and effort. Every workout is drawn as its shape: the warm-up, the intervals and the cool-down, each step in its zone's color. Swimming workouts use metres and rest, with a large-step pool page that works offline.",
 	lib_alt:
 		'The library page: one-hour tempo workouts such as 20 × 1 min and 3 × 12 min, each drawn as its intervals, with a Start button beside.',
 
 	fit_h2: 'Know how fit you are',
-	fit_p: 'Your fitness, your freshness and your power, in one picture and in plain words. Every activity counts, also the ones you did before you came here.',
+	fit_p:
+		'Your fitness, your freshness and your power, in one picture and in plain words. Every activity counts, also the ones you did before you came here.',
 	fit_alt: 'The athlete page: training well, tired and getting fitter, with an FTP of 255 watts.',
 
 	time_h2: 'The Time machine',
-	time_p: 'Are you better than you were? Put today next to any day in your past: a year ago, last month or the best day you ever had. It shows you the difference in four ways.',
-	time_alt_numbers: 'Stronger now: seven of seven numbers are better than a year ago, such as FTP 255 against 232.',
+	time_p:
+		'Are you better than you were? Put today next to any day in your past: a year ago, last month or the best day you ever had. It shows you the difference in four ways.',
+	time_alt_numbers:
+		'Stronger now: seven of seven numbers are better than a year ago, such as FTP 255 against 232.',
 	time_h3_numbers: 'Numbers',
 	time_p_numbers: 'Fitness, hours, FTP and best efforts, side by side.',
 	time_alt_climbs: "Mont Ventoux, 12:49 faster: two riders on the road to the top, today's ahead.",
@@ -72,7 +80,8 @@ export const en = {
 		'Climb times are estimates from your own numbers. So is power for a time without a best effort.',
 
 	climbs_h2: 'It finds your climbs',
-	climbs_p: "You don't have to mark anything. The app searches every ride with GPS and height for climbs, also the rides you import, and times you on each one.",
+	climbs_p:
+		"You don't have to mark anything. The app searches every ride with GPS and height for climbs, also the rides you import, and times you on each one.",
 	climbs_dt_found: 'Found',
 	climbs_dd_found: 'Any hill of 30 m up or more, at least 300 m long and 3% steep.',
 	climbs_dt_named: 'Named',
@@ -87,22 +96,25 @@ export const en = {
 	climbs_alt_detail:
 		'Oude Kwaremont, 1.6 km at 4.1%: a best time of 4:55, and every earlier time with its date.',
 
-	act_h2: 'Every ride, in detail',
-	act_p: 'The route on the map and the key numbers at a glance, with every climb, kilometre and best effort below. Tap any part to see it on the map and in the charts.',
+	act_h2: 'Every activity, in detail',
+	act_p:
+		'The route on the map or the pool lengths and the key numbers at a glance, with every climb, kilometre and best effort below. Tap any part to see it on the map and in the charts.',
 	act_alt:
 		'The activity page: a ride through the Flemish Ardennes drawn on the map, with distance, time, speed, climbing and power at a glance and the elevation chart below.',
 
 	heat_h2: 'Watch your map grow',
-	heat_p: 'Every ride and run lights up its roads on the heatmap, brighter the more often you go there. Press play and the months go by, with each month’s new roads in their own color.',
+	heat_p:
+		'Every ride and run lights up its roads on the heatmap, brighter the more often you go there. Press play and the months go by, with each month’s new roads in their own color.',
 	heat_note: 'Tap a road to see every time you were on it.',
-	heat_alt: 'The heatmap in December 2026: 286 km of roads, 26 km of them new, with a bar for every month.',
+	heat_alt:
+		'The heatmap in December 2026: 286 km of roads, 26 km of them new, with a bar for every month.',
 
 	why_h2: 'Why ride with it',
 	why_dt_free: 'Free',
 	why_dd_free_html:
 		'No subscription, no ads. The code is <a href="https://github.com/tomvlf/toomanywatts">open source</a>.',
 	why_dt_yours: 'Yours',
-	why_dd_yours: "Your rides are stored on your device. We can't see them.",
+	why_dd_yours: "Your activities are stored on your device. We can't see them.",
 	why_dt_offline: 'Offline',
 	why_dd_offline: 'After the first visit it works without internet, down in the basement too.',
 	why_dt_explained: 'Explained',
@@ -122,7 +134,7 @@ export const en = {
 	cmp_zwift_tmw: 'No game: your target, your power and the time left',
 	cmp_tr_price: '$21.99 a month or $209.99 a year',
 	cmp_tr_for: 'Adaptive cycling plans in its own apps',
-	cmp_tr_tmw: 'Plans for free, and for runners too',
+	cmp_tr_tmw: 'Plans for free, and for runners and swimmers too',
 	cmp_strava_price: 'Free, or €10.99 a month or €69.99 a year',
 	cmp_strava_for: 'Friends, clubs and segments',
 	cmp_strava_tmw: 'Fitness, a heatmap and a training plan without a subscription',
@@ -145,8 +157,9 @@ export const en = {
 	start_1_p: 'In Chrome, Edge, Opera, Brave or Samsung Internet, on a computer or Android phone.',
 	start_1_p2_html:
 		'There is also a <a href="https://github.com/tomvlf/toomanywatts/releases">test version of an Android app</a>. Sensors, and recording with the screen off, do not work in it yet.',
-	start_2_h3: 'Bring your rides',
-	start_2_p: 'A Strava export, FIT or GPX files, or connect Intervals.icu. Or start from zero.',
+	start_2_h3: 'Bring your activities',
+	start_2_p:
+		'A Strava export, FIT or GPX files, or connect Intervals.icu. Type a swim, or start from zero.',
 	start_3_h3: 'Pick a goal',
 	start_3_p: 'And the days you can train. Your plan is ready at once.',
 	start_4_h3: 'Press Start',
@@ -154,14 +167,17 @@ export const en = {
 
 	ask_h2: 'Good to know',
 	ask_1_summary: 'Which trainers work?',
-	ask_1_p: 'Smart trainers and treadmills that speak Bluetooth FTMS. Many newer Tacx trainers do, some after a firmware update. ANT+ does not work.',
+	ask_1_p:
+		'Smart trainers and treadmills that speak Bluetooth FTMS. Many newer Tacx trainers do, some after a firmware update. ANT+ does not work.',
 	ask_2_summary: 'Does it work on an iPhone?',
-	ask_2_p: 'Not with a trainer or sensors: Safari cannot reach Bluetooth devices. Use a computer or an Android phone for that.',
+	ask_2_p:
+		'Not with a trainer or sensors: Safari cannot reach Bluetooth devices. Use a computer or an Android phone for that.',
 	ask_3_summary: 'Where is my data?',
 	ask_3_p_html:
-		"In your browser, on your device. If you clear the browser's data, your rides are gone, so make a backup now and then: one file, in Settings. A new device starts empty until you restore that file. More in the <a href=\"/privacy\">privacy notice</a>.",
+		'In your browser, on your device. If you clear the browser\'s data, your rides are gone, so make a backup now and then: one file, in Settings. A new device starts empty until you restore that file. More in the <a href="/privacy">privacy notice</a>.',
 	ask_4_summary: 'Is there AI in it?',
-	ask_4_p: 'The coach is not AI: it follows fixed rules. There is a chat you can turn on with your own Mistral key. Your question and the training data it needs then go to Mistral, and it says what it used.',
+	ask_4_p:
+		'The coach is not AI: it follows fixed rules. There is a chat you can turn on with your own Mistral key. Your question and the training data it needs then go to Mistral, and it says what it used.',
 	ask_5_summary: 'Is it medical advice?',
 	ask_5_p: 'No. If you are ill, injured or unsure, ask a doctor before you train.',
 

@@ -19,7 +19,7 @@ export type {
 	RecalculationChoice,
 	RecalculationOutcome
 } from './use-cases/jobs/RecalculateAnalysis';
-export { ANALYSIS_VERSION, PERFORMANCE_VERSION } from '../domain/jobs';
+export { ANALYSIS_VERSION, PERFORMANCE_VERSION, jobId } from '../domain/jobs';
 export { withTrack as summaryWithTrack } from '../domain/activity-summary';
 export type { ActivitySummary, TrackTotalsInput } from '../domain/activity-summary';
 export type { ThresholdEditInput } from './use-cases/thresholds/EditThreshold';
@@ -31,6 +31,7 @@ export type {
 	EstimatedPaceOutcome
 } from './use-cases/thresholds/RecordEstimatedPace';
 export type { PaceEstimate } from '../domain/pace-estimate';
+export type { CssEstimate, SwimEffortCurve } from '../domain/css-estimate';
 export type { PaceEstimates, HrEstimates } from './queries/thresholds';
 export type {
 	EstimatedHrInput,
@@ -41,6 +42,7 @@ export type { SportZones, ZoneSet } from './queries/zones';
 export type { ThresholdOverview, ThresholdPreview } from './queries/threshold-overview';
 export type { ThresholdFact, ThresholdSuggestion } from '../domain/threshold-review';
 export type { AerobicSignals, HrOffset } from './queries/aerobic-signals';
+export type { TypedSwimInput } from './use-cases/AddTypedSwim';
 export type { MorningReadingInput } from './use-cases/monitoring/RecordMorningReadings';
 export type { MorningReading } from '../domain/morning';
 export type { TrainingZone } from '../domain/zones';

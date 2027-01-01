@@ -22,6 +22,7 @@
 	{const sport = $derived(found.value)}
 	{const data = $derived(record.performance)}
 	{const pace = $derived(sport.unit === 'pace')}
+	{const metres = $derived(sport.paceMetres ?? 1000)}
 	{const curve = $derived(pace ? data?.paceCurve : data?.powerCurve)}
 	{#if summary}
 		<h2>
@@ -65,8 +66,11 @@
 			{#if curve.length > 1}
 				{#key record.id}
 					<PerformanceChart
-						labels={[pace ? 'Seconds/km' : 'W']}
-						data={[curve.map((p) => p.seconds), curve.map((p) => p.value)]}
+						labels={[pace ? `Seconds/${metres === 1000 ? 'km' : `${metres} m`}` : 'W']}
+						data={[
+							curve.map((p) => p.seconds),
+							curve.map((p) => (pace ? (p.value * metres) / 1000 : p.value))
+						]}
 					/>
 				{/key}
 			{/if}
@@ -74,7 +78,7 @@
 				{#each curve as effort (effort.seconds)}
 					<div>
 						<dt>{formatSpan(effort.seconds)}</dt>
-						<dd>{pace ? formatPace(effort.value) : `${Math.round(effort.value)} W`}</dd>
+						<dd>{pace ? formatPace(effort.value, metres) : `${Math.round(effort.value)} W`}</dd>
 					</div>
 				{/each}
 			</dl>

@@ -17,7 +17,9 @@ import {
 	localDay,
 	MIN_WINDOW_DAYS,
 	remoteKind,
+	remoteSport,
 	resumeFrom,
+	retakeOf,
 	storedActivities,
 	TRUNCATION_ROWS,
 	windowFrom,
@@ -136,11 +138,27 @@ export const ImportHistory = (deps: {
 			next,
 			seen: previous?.seen ?? [],
 			rules: IMPORT_RULES,
+			...retakeOf(previous),
 			// Catching up until a run has reached today; a finished import stays finished,
 			// and a legacy state without the field counts as catching up (owner decision D7).
 			initial: previous?.initial !== false
 		};
 		const seen = new Set(state.seen);
+		const retaken = new Set<string>(state.retaken ?? []);
+		/** Whether changed import rules require this already-seen activity to be fetched again. */
+		const mustRetake = (row: RemoteActivity) => {
+			const sport = remoteSport(row.type);
+			return !!sport && !!state.retake?.includes(sport) && !retaken.has(handledAs(row));
+		};
+		/** Whether this activity was already handled and does not need the new swim rules. */
+		const alreadyHandled = (row: RemoteActivity) => seen.has(handledAs(row)) && !mustRetake(row);
+		/** Clear one-time retake bookkeeping after the import catches up to today. */
+		const withoutRetake = (current: ImportState): ImportState => {
+			const copy = { ...current };
+			delete copy.retake;
+			delete copy.retaken;
+			return copy;
+		};
 		// Bulk download state for the whole run: bytes a bulk archive carried, the ids a
 		// bulk call already covered, and whether bulk has failed. A failed or partial
 		// archive never breaks the import — those files come one at a time, as before.
@@ -154,7 +172,12 @@ export const ImportHistory = (deps: {
 		const stuck = previous?.stuck;
 		/** Remembers how far the import has come, so it can go on later. */
 		const save = (at?: string): Result<void> => {
-			state = { ...state, seen: [...seen], stuck: at };
+			const copy = { ...state, seen: [...seen] };
+			if (at) copy.stuck = at;
+			else delete copy.stuck;
+			if (retaken.size) copy.retaken = [...retaken];
+			else delete copy.retaken;
+			state = copy;
 			return deps.state.write(state);
 		};
 		/** Ends the import and says whether everything is in. */
@@ -252,7 +275,7 @@ export const ImportHistory = (deps: {
 					const ids: string[] = [];
 					for (const candidate of rows) {
 						if (ids.length >= FIT_FILE_BATCH) break;
-						if (seen.has(handledAs(candidate)) || bulkTried.has(candidate.id)) continue;
+						if (alreadyHandled(candidate) || bulkTried.has(candidate.id)) continue;
 						if (decide(candidate, known).kind === 'skip' || isStoredHere(candidate, known))
 							continue;
 						ids.push(candidate.id);
@@ -272,7 +295,7 @@ export const ImportHistory = (deps: {
 					return deps.gateway.fitFile(connection, row.id);
 				};
 				for (const row of rows) {
-					if (seen.has(handledAs(row))) {
+					if (alreadyHandled(row)) {
 						done++;
 						continue;
 					}
@@ -315,6 +338,7 @@ export const ImportHistory = (deps: {
 							for (const reason of saved.value.reasons) reasons.push(`${label}: ${reason}`);
 						}
 					}
+					if (mustRetake(row)) retaken.add(handledAs(row));
 					seen.add(handledAs(row));
 					done++;
 					const kept = save();
@@ -336,8 +360,9 @@ export const ImportHistory = (deps: {
 				// Reaching today ends the catch-up: from the next run on, every request spends
 				// from the daily budget again (owner decision D7). Legacy states without the
 				// field are cleared here too.
+				if (window.newest === today) retaken.clear();
 				state = {
-					...state,
+					...(window.newest === today ? withoutRetake(state) : state),
 					next: at > state.next ? at : state.next,
 					...(window.newest === today && state.initial !== false ? { initial: false } : {})
 				};

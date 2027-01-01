@@ -11,6 +11,8 @@ import { locationGateway } from './contexts/devices/infrastructure/gateways/loca
 import type { DevicesApp } from './contexts/devices/module';
 import { openHeatmapGrowInWorker } from './contexts/analysis/infrastructure/heatmap-grow-in-worker';
 import { defaultSport } from './shared-kernel/sports';
+import { application } from './composition/application';
+import { refreshShownSports } from './composition/shown-sports.svelte';
 import { backgroundFailure, bus, loadOnce } from './composition/shared';
 import { bluetooth } from './composition/ble';
 
@@ -28,6 +30,7 @@ export {
 } from './composition/integrations';
 export { outdoor } from './composition/outdoor';
 export { phoneBackup, phoneCopyWaits, startPhoneBackup } from './composition/phone-backup';
+export { shownSports } from './composition/shown-sports.svelte';
 export { screenWake } from './composition/screen-wake';
 export { bus, importLock, loadOnce, rideInProgress, ridesSettled } from './composition/shared';
 export type {
@@ -39,6 +42,9 @@ export type {
 
 /** The sport the rider chose last, on any page: the next page starts on it. Not a saved preference. */
 export const selectedSport = { id: defaultSport };
+/** Look again which sports `shownSports` offers; every page with a choice of sports calls it once. */
+export const showUsedSports = () =>
+	refreshShownSports(selectedSport.id, async () => (await application()).usedSports());
 /** One-shot route check; binding the gateway does not request location permission. */
 export const locate = CheckLocation(locationGateway);
 /** Start the heatmap page's drawing worker; needs no data, so the page opens it first of all. */

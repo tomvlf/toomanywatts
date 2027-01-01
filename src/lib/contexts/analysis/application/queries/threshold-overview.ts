@@ -16,6 +16,7 @@ import type { Recording } from '../../domain/model';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { ESTIMATE_SPAN_DAYS, FTP_RANGE, TWENTY_MINUTE_FACTOR } from '../../domain/ftp-estimate';
 import { estimateCriticalSpeed, type RunPaceCurve } from '../../domain/pace-estimate';
+import { estimateCss, type SwimEffortCurve } from '../../domain/css-estimate';
 import {
 	suggestThreshold,
 	thresholdFact,
@@ -97,6 +98,23 @@ function paceEstimate(
 	sport: SportId,
 	now: number
 ): ThresholdEstimate | null {
+	if (sport === 'swim') {
+		const swims: SwimEffortCurve[] = rows.flatMap((row) =>
+			inSport(row, sport) && row.performance?.distanceEfforts?.length
+				? [
+						{
+							recordingId: row.id,
+							at: row.recordedAt!,
+							distanceEfforts: row.performance.distanceEfforts
+						}
+					]
+				: []
+		);
+		const estimate = estimateCss(swims, now);
+		return estimate.ok
+			? { value: estimate.value.paceSeconds, basisFrom: estimate.value.effectiveFrom }
+			: null;
+	}
 	const runs: RunPaceCurve[] = rows.flatMap((row) =>
 		inSport(row, sport) && row.performance?.paceCurve?.length
 			? [{ recordingId: row.id, at: row.recordedAt!, paceCurve: row.performance.paceCurve }]

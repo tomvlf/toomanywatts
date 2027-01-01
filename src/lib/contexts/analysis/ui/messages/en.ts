@@ -51,6 +51,16 @@ export const en = {
 	remove: 'Remove',
 	estimate: 'Estimate',
 	optional: 'Optional',
+	add_typed_swim: 'Type a swim in',
+	typed_in: 'Typed in',
+	your_swim: 'Your swim',
+	swim_when: 'When',
+	swim_distance: 'Distance (m)',
+	swim_time: 'Time (h:mm)',
+	how_hard: 'How hard, 1 to 10',
+	enter_swim_when: 'Choose the day and the time.',
+	enter_swim_distance: 'Enter the distance in whole metres, for example 1500.',
+	enter_swim_time: 'Enter the time as h:mm, for example 0:45.',
 
 	/** Stat and channel names. */
 	stat_distance: 'Distance',
@@ -250,6 +260,7 @@ export const en = {
 	step_easy: 'Easy',
 	step_n: (n: number) => `Step ${n}`,
 	interval_n: (n: number) => `Interval ${n}`,
+	rest_of: (time: string) => `${time} rest`,
 	target_x: (target: string) => `Target ${target}`,
 	skipped: 'Skipped',
 	unfinished: 'Unfinished',
@@ -447,6 +458,7 @@ export const en = {
 	form_was: (now: string, then: string) => `Form ${now}, was ${then}`,
 	fitness: 'Fitness',
 	hours_a_week: 'Hours a week',
+	kilometres_a_week: 'Km a week',
 	w_per_todays_kg: 'W per today’s kg',
 	w_per_kg: 'W per kg',
 	sprint: 'Sprint',
@@ -624,7 +636,8 @@ export const en = {
 	enter_ftp: 'Enter FTP in whole watts.',
 	change_new: 'New in the last 90 days',
 	change_same: 'Same as 90 days ago',
-	change_pace: (abs: number, direction: string) => `${abs} s/km ${direction} than 90 days ago`,
+	change_pace: (abs: number, direction: string, metres: number) =>
+		`${abs} s/${metres === 1000 ? 'km' : `${metres} m`} ${direction} than 90 days ago`,
 	change_value: (signedDelta: string, unit: string) => `${signedDelta} ${unit} on 90 days ago`,
 	estimated_suffix: ', estimated',
 	set_days_ago: (n: number) => `Set ${n} days ago`,
@@ -736,6 +749,8 @@ export const en = {
 	saved_pace: (label: string, pace: string, date: string) => `Saved ${label} ${pace} · ${date}`,
 	save_pace: (pace: string) => `Save ${pace}`,
 	test_30min: '30-minute test',
+	css_title: 'Critical Swim Speed (CSS)',
+	css_basis: (basis: string) => `From ${basis}`,
 
 	/** Search dialog, activity table and period-head words. */
 	filter_from: (date: string) => `From ${date}`,
@@ -809,9 +824,11 @@ export const en = {
 	/** Athlete zones table column words. */
 	bike_zones: 'Bike zones',
 	run_zones: 'Run zones',
+	swim_zones: 'Swim zones',
 	zone: 'Zone',
 	watts: 'Watts',
 	min_per_km: 'Min/km',
+	min_per_100m: 'Min/100 m',
 	unread_workout: 'Couldn’t read the workout',
 	unread_track: 'Couldn’t read the GPS track',
 	unread_samples: 'Couldn’t read the samples',

@@ -110,7 +110,10 @@ const SPORTS: Readonly<Record<string, SportId>> = {
 	Handcycle: 'ride',
 	Run: 'run',
 	VirtualRun: 'run',
-	TrailRun: 'run'
+	TrailRun: 'run',
+	Swim: 'swim',
+	OpenWaterSwim: 'swim',
+	PoolSwim: 'swim'
 };
 
 /** Intervals.icu types that name a kind of ride or run; plain Ride and Run name none. */
@@ -121,7 +124,9 @@ const KINDS: Readonly<Record<string, ActivityKind>> = {
 	MountainBikeRide: 'mtb',
 	EBikeRide: 'ebike',
 	EMountainBikeRide: 'ebike',
-	TrailRun: 'trail'
+	TrailRun: 'trail',
+	OpenWaterSwim: 'open-water',
+	PoolSwim: 'pool'
 };
 
 /** The kind an Intervals.icu activity type names, if any. */
@@ -202,7 +207,7 @@ export function decide(activity: RemoteActivity, stored: Stored): ImportDecision
 	if (!activity.type || !(activity.type in SPORTS))
 		return {
 			kind: 'skip',
-			reason: `Only rides and runs are imported (this is ${activity.type ?? 'untyped'}).`
+			reason: `Only rides, runs and swims are imported (this is ${activity.type ?? 'untyped'}).`
 		};
 	if (!activity.fileType)
 		return { kind: 'skip', reason: 'A manual entry without a recorded file.' };
@@ -230,14 +235,32 @@ export type ImportState = Readonly<{
 	initial?: boolean;
 	/** The version of the import rules that listed this history; see IMPORT_RULES. */
 	rules?: number;
+	/** Sports whose old seen entries must be read again until today is reached. */
+	retake?: readonly SportId[];
+	/** Old activities already read again during that catch-up. */
+	retaken?: readonly string[];
 }>;
 
 /**
  * Raise this when a change in the rules makes earlier imports incomplete: the whole history is
  * then listed once more, and only what is missing is fetched. Version 2 (2027-01-01) brings in
- * rides of the last day of each run and rides recorded with this app on another device.
+ * rides of the last day of each run and rides recorded with this app on another device. Version 3
+ * brings in swims, which earlier rules marked as handled without fetching them.
  */
-export const IMPORT_RULES = 2;
+export const IMPORT_RULES = 3;
+
+/**
+ * What the next run must fetch although it was handled before: the swims that older rules skipped.
+ * Under today's rules, whatever an unfinished run still had to do.
+ */
+export function retakeOf(previous: ImportState | null): Pick<ImportState, 'retake' | 'retaken'> {
+	if (!previous) return {};
+	if (previous.rules !== IMPORT_RULES) return { retake: ['swim'] };
+	return {
+		...(previous.retake?.length && { retake: previous.retake }),
+		...(previous.retaken?.length && { retaken: previous.retaken })
+	};
+}
 
 /**
  * Where a new run starts, and the day its progress stands at meanwhile. A fresh or earlier start

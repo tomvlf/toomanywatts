@@ -8,7 +8,7 @@ A message keeps what was sent for it (`used`) and what became of its suggestion 
 
 The coach's background checks can save a new plan revision at any moment. So the card is drawn on the plan as it is now and drawn again when the athlete says yes; a different card asks again instead of saving.
 
-The card on screen shows the app's own words for a change and the coach's own checks, never the model's.
+The card on screen shows the app's own words for a change and the coach's own checks, never the model's. The prompt names each sport's own display unit, including min/100 m for swimming, and activity starters use the shared swim icon.
 
 - Events: AiConnected AiDisconnected
 - Use cases: AskAdvisor AcceptProposal ConnectAiProvider DisconnectAiProvider ChooseAiModel

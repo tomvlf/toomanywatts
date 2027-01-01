@@ -155,15 +155,17 @@ describe('decide', () => {
 		expect(isStoredHere({ ...row, startLocal: '2026-12-02T08:00:00' }, here)).toBe(false);
 		expect(isStoredHere({ ...row, startLocal: '' }, here)).toBe(false);
 	});
-	it('imports recorded rides and runs', () => {
+	it('imports recorded rides, runs and swims', () => {
 		expect(decide(row, nothing)).toEqual({ kind: 'download' });
 		expect(decide({ ...row, type: 'TrailRun' }, nothing)).toEqual({ kind: 'download' });
+		expect(decide({ ...row, type: 'Swim' }, nothing)).toEqual({ kind: 'download' });
+		expect(decide({ ...row, type: 'OpenWaterSwim' }, nothing)).toEqual({ kind: 'download' });
 	});
 	it('skips our own uploads, Strava stubs, other sports and manual entries', () => {
 		const reasons = [
 			{ ...row, externalId: 'toomanywatts:x' },
 			{ ...row, source: 'STRAVA' },
-			{ ...row, type: 'Swim' },
+			{ ...row, type: 'Hike' },
 			{ ...row, type: null },
 			{ ...row, fileType: null }
 		].map((activity) => decide(activity, here));
@@ -171,8 +173,8 @@ describe('decide', () => {
 		expect(reasons.map((decision) => decision.kind === 'skip' && decision.reason)).toEqual([
 			'Recorded in this app and uploaded from it.',
 			'Strava activities cannot be downloaded through Intervals.icu.',
-			'Only rides and runs are imported (this is Swim).',
-			'Only rides and runs are imported (this is untyped).',
+			'Only rides, runs and swims are imported (this is Hike).',
+			'Only rides, runs and swims are imported (this is untyped).',
 			'A manual entry without a recorded file.'
 		]);
 	});

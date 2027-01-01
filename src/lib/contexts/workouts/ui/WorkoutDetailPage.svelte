@@ -6,13 +6,14 @@ The page of one workout.
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
 	import { effortName, effortOf, emphasisName } from '$lib/shared-kernel/effort';
 	import { formatNumber, hours } from '$lib/shared-kernel/format';
-	import { sportName } from '$lib/shared-kernel/sports';
+	import { getSport, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
-	import { formatClock } from '$lib/shared-kernel/units';
+	import { formatClock, formatPace, paceAtPercent } from '$lib/shared-kernel/units';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import type { WorkoutCatalogItemDto, WorkoutDto } from '../application/dto';
 	import { drawingOf } from '../application/queries/profile-blocks';
@@ -38,6 +39,8 @@ The page of one workout.
 	let entry = $state.raw<WorkoutCatalogItemDto | null>(null);
 	/** The power the athlete can hold for about an hour; null when unknown. */
 	let ftp = $state<number | null>(null);
+	/** The athlete's threshold pace, stored as seconds per kilometre; null when unknown. */
+	let paceSeconds = $state<number | null>(null);
 	/** Whether it is saved for later. */
 	let isSaved = $state(false);
 	/** Why saving failed, in words. */
@@ -72,7 +75,8 @@ The page of one workout.
 			const thresholds = await app.readCurrentThresholds(opened.value.sport);
 			if (!active) return;
 			ftp = thresholds.ok ? (thresholds.value.thresholds.ftp ?? null) : null;
-			const read = await workoutProfile(id, ftp);
+			paceSeconds = thresholds.ok ? (thresholds.value.thresholds.paceSeconds ?? null) : null;
+			const read = await workoutProfile(id, ftp, paceSeconds);
 			if (active) profile = read;
 		})();
 		return () => {
@@ -85,12 +89,28 @@ The page of one workout.
 		await goto(resolve('/player'), { state: { workoutId } });
 	}
 
+	/** Open the large-step pool guide for a swimming workout. */
+	async function openPool(workoutId: string) {
+		await goto(resolve('/pool/[id]', { id: workoutId }), {
+			state: { ...page.state, workoutId }
+		});
+	}
+
 	/** Save the workout for later, or remove it from that list. */
 	async function toggleSave() {
 		const app = await application();
 		const changed = await (isSaved ? app.unsaveWorkout(id) : app.saveWorkoutForLater(id));
 		saveError = changed.ok ? '' : changed.error;
 		if (changed.ok) isSaved = !isSaved;
+	}
+
+	/** Whether a distance swim needs a CSS value before its targets can be shown. */
+	function needsCss(opened: WorkoutDto): boolean {
+		return (
+			opened.sport === 'swim' &&
+			paceSeconds === null &&
+			opened.steps.some((step) => 'metres' in step)
+		);
 	}
 
 	/** "Hard ride, sweet spot". A workout without a known effort says only its sport. */
@@ -108,14 +128,32 @@ The page of one workout.
 	/** Two ends of a range, or one value when they are the same. */
 	const span = (low: string, high: string) => (low === high ? low : `${low}–${high}`);
 
+	/** Convert a percentage of CSS to a pace per 100 metres. */
+	function swimPace(value: number): string {
+		return formatPace(paceAtPercent(paceSeconds!, value), 100).replace(' min/', ' /');
+	}
+
 	/** The easiest and hardest target, only where the workout gives them. */
-	function targetRange({ axis, segments }: WorkoutProfileDto): string {
+	function targetRange(profile: WorkoutProfileDto): string {
+		const { axis, segments } = profile;
 		const values = segments
 			.flatMap(({ fromValue, toValue }) => [fromValue, toValue])
 			.filter((value) => value !== null);
 		if (!values.length) return '--';
+		if (profile.sport === 'swim' && axis === 'percent' && paceSeconds) {
+			const paces = values.map((value) => paceAtPercent(paceSeconds!, value));
+			const ends = [Math.min(...paces), Math.max(...paces)] as const;
+			return `${span(formatPace(ends[0], 100).split(' ')[0], formatPace(ends[1], 100).split(' ')[0])} /100 m`;
+		}
 		const ends = [Math.min(...values), Math.max(...values)] as const;
-		if (axis === 'pace') return `${span(formatClock(ends[0]), formatClock(ends[1]))} /km`;
+		if (axis === 'pace') {
+			const sport = getSport(profile.sport);
+			const metres = sport.ok ? (sport.value.paceMetres ?? 1000) : 1000;
+			/** Format one pace using the sport's distance unit. */
+			const pace = (value: number) =>
+				metres === 1000 ? formatClock(value) : formatPace(value, metres).split(' ')[0];
+			return `${span(pace(ends[0]), pace(ends[1]))} ${metres === 1000 ? '/km' : `/${metres} m`}`;
+		}
 		const range = span(String(Math.round(ends[0])), String(Math.round(ends[1])));
 		return axis === 'percent' ? `${range}%` : `${range} ${axis === 'watts' ? 'W' : 'bpm'}`;
 	}
@@ -129,7 +167,12 @@ The page of one workout.
 
 	/** What one step asks, in words. */
 	function targetOf(from: WorkoutProfileDto, step: ProfileSegment): string {
-		const ends = [formatValue(from, step.fromValue), formatValue(from, step.toValue)];
+		/** Format one target, converting swimming percentages to pace when CSS is known. */
+		const format = (value: number | null) =>
+			from.sport === 'swim' && from.axis === 'percent' && paceSeconds && value !== null
+				? swimPace(value)
+				: formatValue(from, value);
+		const ends = [format(step.fromValue), format(step.toValue)];
 		const target = ends[0] === ends[1] ? ends[0] : ends.join(' → ');
 		return step.cadence ? `${target}, ${step.cadence} rpm` : target!;
 	}
@@ -184,7 +227,9 @@ The page of one workout.
 					bind:time
 				/>
 			{:else if profile && !profile.ok}
-				<p class="failure" role="alert">{profile.error}</p>
+				<p class="failure" role="status">
+					{needsCss(opened) ? m.css_required : profile.error}
+				</p>
 			{/if}
 		</div>
 
@@ -205,7 +250,13 @@ The page of one workout.
 					<dd>{sampled ? targetRange(sampled) : '--'}</dd>
 				</div>
 			</dl>
-			<button type="button" class="go" onclick={() => openRide(opened.id)}>{m.start}</button>
+			<button
+				type="button"
+				class="go"
+				onclick={() => (opened.sport === 'swim' ? openPool(opened.id) : openRide(opened.id))}
+			>
+				{opened.sport === 'swim' ? m.at_pool : m.start}
+			</button>
 			{#if saveError}<p role="alert">{saveError}</p>{/if}
 
 			<section class="structure" aria-labelledby="steps-heading">
@@ -235,7 +286,9 @@ The page of one workout.
 								<span class="parts">
 									{@render part(
 										segmentFill({ zone: drawn?.zone ?? null }),
-										`${step.minutes} min`,
+										'metres' in step
+											? `${step.metres} m${step.restSeconds ? ` + ${step.restSeconds}s rest` : ''}`
+											: `${step.minutes} min`,
 										opened.targets[index]!,
 										zoneName(drawn?.zone ?? null)
 									)}

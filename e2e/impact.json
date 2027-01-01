@@ -22,13 +22,15 @@
 	],
 	"code": {
 		"src/lib/contexts/ai-chat/": [
-			"ai-chat"
+			"ai-chat",
+			"swimming"
 		],
 		"src/lib/contexts/analysis/": [
 			"analysis",
 			"activities",
 			"activity-detail",
-			"time-machine"
+			"time-machine",
+			"swimming"
 		],
 		"src/lib/contexts/analysis/data/": [
 			"climbs",
@@ -66,7 +68,8 @@
 			"app-shell",
 			"settings",
 			"navigation",
-			"language"
+			"language",
+			"swimming"
 		],
 		"src/lib/contexts/coaching/": [
 			"coaching",
@@ -74,7 +77,9 @@
 			"calendar",
 			"goal-plan",
 			"goal-warnings",
-			"home"
+			"home",
+			"swimming",
+			"swimming-performance"
 		],
 		"src/lib/contexts/devices/": [
 			"devices",
@@ -84,21 +89,24 @@
 		"src/lib/contexts/integrations/": [
 			"integrations",
 			"import",
-			"rides-once"
+			"rides-once",
+			"swimming"
 		],
 		"src/lib/contexts/outdoor/": [
 			"outdoor",
 			"course-ride",
 			"import",
 			"routes",
-			"goal-plan"
+			"goal-plan",
+			"swimming"
 		],
 		"src/lib/contexts/persistence/": [
 			"persistence",
 			"phone-backup",
 			"import",
 			"history-reads",
-			"rides-once"
+			"rides-once",
+			"swimming"
 		],
 		"src/lib/contexts/riding/": [
 			"riding",
@@ -110,7 +118,8 @@
 		"src/lib/contexts/workouts/": [
 			"workouts",
 			"start-shelf",
-			"riding"
+			"riding",
+			"swimming"
 		],
 		"src/lib/composition/advisor": [
 			"ai-chat"
@@ -121,26 +130,31 @@
 		"src/lib/composition/analysis": [
 			"analysis",
 			"activities",
-			"history-reads"
+			"history-reads",
+			"swimming"
 		],
 		"src/lib/composition/coaching": [
 			"coaching",
 			"calendar",
 			"home",
 			"history-reads",
-			"goal-plan"
+			"goal-plan",
+			"swimming",
+			"swimming-performance"
 		],
 		"src/lib/composition/goal-coaching": [
 			"goal-plan",
 			"goal-warnings"
 		],
 		"src/lib/composition/integrations": [
-			"integrations"
+			"integrations",
+			"swimming"
 		],
 		"src/lib/composition/outdoor": [
 			"outdoor",
 			"course-ride",
-			"routes"
+			"routes",
+			"swimming"
 		],
 		"src/lib/composition/saved-workouts": [
 			"workouts"
@@ -152,47 +166,55 @@
 			"history-reads"
 		],
 		"src/lib/composition/workouts": [
-			"workouts"
+			"workouts",
+			"swimming"
 		],
 		"src/lib/formats/": [
 			"import",
-			"workouts"
+			"workouts",
+			"swimming"
 		],
 		"src/lib/shared-kernel/locale": [
 			"language",
 			"navigation",
 			"app-shell",
-			"home"
+			"home",
+			"swimming"
 		],
 		"src/lib/shared-kernel/format": [
 			"language",
 			"navigation",
 			"app-shell",
-			"home"
+			"home",
+			"swimming"
 		],
 		"src/lib/shared-kernel/units": [
 			"language",
 			"navigation",
 			"app-shell",
-			"home"
+			"home",
+			"swimming"
 		],
 		"src/lib/shared-kernel/sports": [
 			"language",
 			"navigation",
 			"app-shell",
-			"home"
+			"home",
+			"swimming"
 		],
 		"src/lib/shared-kernel/effort": [
 			"language",
 			"navigation",
 			"app-shell",
-			"home"
+			"home",
+			"swimming"
 		],
 		"src/lib/shared-kernel/activity-kind": [
 			"language",
 			"navigation",
 			"app-shell",
-			"home"
+			"home",
+			"swimming"
 		],
 		"src/lib/formats/gpx": [
 			"import",
@@ -212,7 +234,8 @@
 		],
 		"src/lib/planned-workout": [
 			"home",
-			"calendar"
+			"calendar",
+			"swimming"
 		],
 		"src/lib/ride-": [
 			"riding",
@@ -229,7 +252,9 @@
 			"start-shelf",
 			"activities",
 			"heatmap",
-			"app-shell"
+			"app-shell",
+			"swimming",
+			"swimming-performance"
 		]
 	}
 }

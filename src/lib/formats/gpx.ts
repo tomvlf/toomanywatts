@@ -174,7 +174,9 @@ export function parseGpx(xml: string): Result<RouteDraft> {
 					? 'ride'
 					: type && /^(running|run)$/.test(type)
 						? 'run'
-						: null,
+						: type && /^(swimming|swim|openwater|open-water|open_water)$/.test(type)
+							? 'swim'
+							: null,
 			segments
 		});
 	} catch (error) {

@@ -66,7 +66,11 @@
 				{:else}
 					<div>
 						<dt>{m.threshold_pace}</dt>
-						<dd>{formatPace(notes.paceSeconds.value)}{source(notes.paceSeconds)}</dd>
+						<dd>
+							{formatPace(notes.paceSeconds.value, detail.sport?.paceMetres)}{source(
+								notes.paceSeconds
+							)}
+						</dd>
 					</div>
 				{/if}
 				<div>
