@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="pick_device">Kies een Bluetooth-apparaat</string>
+    <string name="cancel">Annuleren</string>
+    <string name="unnamed_device">Naamloos apparaat</string>
+    <string name="recording_channel">Ritopname</string>
+    <string name="recording_ride">Je rit wordt opgenomen</string>
+</resources>

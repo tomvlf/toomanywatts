@@ -1,0 +1,1 @@
+function e(e){let t=``;for(let n=0;n<e.length;n+=8192)t+=String.fromCharCode(...e.subarray(n,n+8192));return btoa(t)}export{e as t};

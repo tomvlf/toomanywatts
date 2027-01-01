@@ -4,4 +4,9 @@
     <string name="title_activity_main">Too Many Watts</string>
     <string name="package_name">app.toomanywatts.tmw</string>
     <string name="custom_url_scheme">app.toomanywatts.tmw</string>
+    <string name="pick_device">Pick a Bluetooth device</string>
+    <string name="cancel">Cancel</string>
+    <string name="unnamed_device">Unnamed device</string>
+    <string name="recording_channel">Ride recording</string>
+    <string name="recording_ride">Recording your ride</string>
 </resources>

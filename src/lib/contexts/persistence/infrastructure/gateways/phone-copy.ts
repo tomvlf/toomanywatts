@@ -3,6 +3,7 @@
  * @file Writes the backup file that Android's own backup may copy, and reads it back.
  */
 
+import { toBase64 } from '$lib/shared-kernel/base64';
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EncodedBackup } from '../../domain/backup-codec';
 import type { PhoneCopyStore } from '../../domain/ports';
@@ -11,14 +12,6 @@ import type { PhoneBackupPlugin } from './phone-backup-plugin';
 
 /** Bytes per call to the native side: small enough to never hold up the screen. */
 const PART = 256 * 1024;
-
-/** Bytes as base64 text; the text is built in small slices, as a call takes few arguments. */
-function toBase64(bytes: Uint8Array): string {
-	let text = '';
-	for (let at = 0; at < bytes.length; at += 8192)
-		text += String.fromCharCode(...bytes.subarray(at, at + 8192));
-	return btoa(text);
-}
 
 /** The file that the native side keeps, as the restore reads it. */
 export async function readPhoneCopy(plugin: PhoneBackupPlugin): Promise<File> {

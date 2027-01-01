@@ -45,17 +45,41 @@ const unwrap = <T>(result: BleTransportResult<T>): T => {
 	return result.value;
 };
 
+/** What the browser throws for a service or characteristic that a device does not have. */
+const notFound = (what: string) =>
+	new DOMException(`${what} not found on this device.`, 'NotFoundError');
+
+/**
+ * Run the calls to one device one after the other. Android refuses a second one while the first
+ * still waits for its answer, where a browser lets it wait.
+ */
+class Turns {
+	private last: Promise<unknown> = Promise.resolve();
+	/** Wait for the earlier calls, whatever became of them, and then run this one. */
+	take<T>(run: () => Promise<T>): Promise<T> {
+		const mine = this.last.then(run, run);
+		this.last = mine;
+		return mine;
+	}
+}
+
 /** One GATT characteristic; notifications arrive through the plugin's event stream. */
 class NativeCharacteristic extends EventTarget implements BleCharacteristic {
 	value?: DataView;
 
 	constructor(
 		private readonly plugin: BleTransportPlugin,
+		private readonly turns: Turns,
 		private readonly deviceId: string,
 		readonly service: string,
 		readonly characteristic: string
 	) {
 		super();
+	}
+
+	/** Where this characteristic is, as the plugin wants to hear it. */
+	private get place() {
+		return { id: this.deviceId, service: this.service, characteristic: this.characteristic };
 	}
 
 	/** @internal Deliver raw bytes as the web interface expects: value first, then the event. */
@@ -66,7 +90,7 @@ class NativeCharacteristic extends EventTarget implements BleCharacteristic {
 
 	/** Fetch the characteristic's current value; absent data rejects like the web API. */
 	async readValue(): Promise<DataView> {
-		const result = await this.plugin.read(this.deviceId, this.service, this.characteristic);
+		const result = await this.turns.take(() => this.plugin.read(this.place));
 		this.value = toDataView(unwrap(result).bytes);
 		return this.value;
 	}
@@ -84,12 +108,8 @@ class NativeCharacteristic extends EventTarget implements BleCharacteristic {
 	/** Forward raw bytes to the plugin in the requested confirmation mode. */
 	private async write(value: BufferSource, withResponse: boolean): Promise<void> {
 		unwrap(
-			await this.plugin.write(
-				this.deviceId,
-				this.service,
-				this.characteristic,
-				toBytes(value),
-				withResponse
+			await this.turns.take(() =>
+				this.plugin.write({ ...this.place, bytes: toBytes(value), withResponse })
 			)
 		);
 	}
@@ -97,7 +117,7 @@ class NativeCharacteristic extends EventTarget implements BleCharacteristic {
 	/** Enable plugin notifications; subsequent packets arrive as change events. */
 	async startNotifications(): Promise<BleCharacteristic> {
 		unwrap(
-			await this.plugin.startNotifications(this.deviceId, this.service, this.characteristic)
+			await this.turns.take(() => this.plugin.startNotifications(this.place))
 		);
 		return this;
 	}
@@ -111,7 +131,7 @@ class NativeService implements BleService {
 	async getCharacteristic(uuidAlias: string): Promise<BleCharacteristic> {
 		const wanted = uuid(uuidAlias);
 		const characteristic = this.characteristics.get(wanted);
-		if (!characteristic) throw new Error(`Characteristic ${wanted} not found on this device.`);
+		if (!characteristic) throw notFound(`Characteristic ${wanted}`);
 		return characteristic;
 	}
 }
@@ -120,6 +140,7 @@ class NativeService implements BleService {
 class NativeServer implements BleServer {
 	connected = false;
 	private table: Map<string, NativeService> | null = null;
+	private turns = new Turns();
 
 	constructor(
 		private readonly plugin: BleTransportPlugin,
@@ -130,7 +151,8 @@ class NativeServer implements BleServer {
 	/** Open the GATT link and reset the discovered table for the new connection. */
 	async connect(): Promise<BleServer> {
 		this.table = null;
-		unwrap(await this.plugin.connect(this.device.id));
+		this.turns = new Turns();
+		unwrap(await this.plugin.connect({ id: this.device.id }));
 		this.connected = true;
 		return this;
 	}
@@ -139,7 +161,7 @@ class NativeServer implements BleServer {
 	disconnect(): void {
 		this.connected = false;
 		this.table = null;
-		void this.plugin.disconnect(this.device.id).catch(() => undefined);
+		void this.plugin.disconnect({ id: this.device.id }).catch(() => undefined);
 		this.device.notifyDisconnected();
 	}
 
@@ -147,20 +169,23 @@ class NativeServer implements BleServer {
 	async getPrimaryService(uuidAlias: string): Promise<BleService> {
 		const wanted = uuid(uuidAlias);
 		const service = (await this.services()).get(wanted);
-		if (!service) throw new Error(`Service ${wanted} not found on this device.`);
+		if (!service) throw notFound(`Service ${wanted}`);
 		return service;
 	}
 
 	/** Discover the GATT table once per connection and cache it for pure lookups. */
 	private async services(): Promise<Map<string, NativeService>> {
 		if (!this.table) {
-			const { services } = unwrap(await this.plugin.discover(this.device.id));
+			const { services } = unwrap(
+				await this.turns.take(() => this.plugin.discover({ id: this.device.id }))
+			);
 			this.table = new Map(
 				services.map((entry) => {
 					const characteristics = new Map(
 						entry.characteristics.map((characteristic) => {
 							const handle = new NativeCharacteristic(
 								this.plugin,
+								this.turns,
 								this.device.id,
 								entry.uuid,
 								characteristic

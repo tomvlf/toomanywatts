@@ -36,7 +36,11 @@ over the `RideRecorder` plugin contract (`recorder-plugin.ts`, injected by the s
 `Capacitor.Plugins`, never imported into the web bundle). The Java foreground service in
 `android/` owns GPS while the screen is off and buffers fixes for `drain()`; both gateways
 share the pure ride clock `shared-kernel/fix-clock.ts`, so throttling and clock-shift
-behavior is identical on web and native. Composition selects the gateway per platform
+behavior is identical on web and native. The service asks for both fine and coarse location
+(Android 12 and later ignore a request for fine alone), gets a position before it reports
+"recording", and says so when location is switched off during a ride. The app side fetches
+fixes one `drain()` at a time and counts sessions, so a start that finishes after a stop is
+stopped again. Composition selects the gateway per platform
 (`composition/outdoor.ts`).
 
 The Bluetooth gateways likewise have a native transport for the Android shell:
@@ -46,7 +50,11 @@ interfaces (`web-bluetooth.ts`) over the `BleTransport` plugin contract
 moves raw GATT bytes only — scan/pick, connect, discover, read, write and notifications —
 so every profile above, the detector, the command channel and the ACL codecs run
 unchanged on Android; notifications re-enter as `characteristicvaluechanged` events and
-link loss as `gattserverdisconnected`. Reconnections without a picker use bonded devices
+link loss as `gattserverdisconnected`. Android allows one GATT operation at a time, so the
+transport queues them (`Turns`), and a missing service or characteristic is a `NotFoundError`
+like on the web. Every plugin method takes one object, as Capacitor requires;
+`tests/agentic/android-plugins.test.ts` compares the TypeScript contracts with the Java
+methods. Reconnections without a picker use bonded devices
 plus ones picked this session; anything else gets the honest pick-again error. Composition
 selects the resolver per platform (`composition/ble.ts`), and the web path stays the
 existing `browserBluetooth` default.

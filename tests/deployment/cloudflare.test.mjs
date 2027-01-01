@@ -257,12 +257,9 @@ test('exchange stops reading a body that is too large', async () => {
 			controller.enqueue(new Uint8Array(1024).fill(120));
 		}
 	});
-	const request = new Request('https://app.example/api/intervals-oauth/exchange', {
-		method: 'POST',
-		headers: { origin: 'https://app.example' },
-		body: endless,
-		duplex: 'half'
-	});
+	/** Node asks for `duplex` with a stream; the DOM types do not know it yet. */
+	const init = { method: 'POST', body: endless, duplex: 'half' };
+	const request = appUrl('/api/intervals-oauth/exchange', init);
 	assert.equal((await call(request)).status, 413);
 	assert.ok(sent < 20_000);
 });

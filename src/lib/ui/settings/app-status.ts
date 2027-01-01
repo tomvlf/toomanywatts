@@ -61,9 +61,11 @@ export interface AppProbe {
 }
 
 /** Read the installed window state from the display-mode media query. */
-export const browserAppProbe = (): AppProbe => ({
-	installed: matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)')
-		.matches,
+export const browserAppProbe = (native = false): AppProbe => ({
+	// The Android app is no browser window, but certainly installed.
+	installed:
+		native ||
+		matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches,
 	serviceWorker: 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
 });
 

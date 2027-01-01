@@ -1,0 +1,1 @@
+import{r as e}from"./Civ-X8rY.js";import{n as t}from"./BLOpHLga.js";import"./DGD2yq2L.js";import{n}from"./BzmmMfxA.js";var r=r=>e(t(`/player`),{state:{course:r,sport:n}}),i=n=>`course`in n?r(n.course):e(t(`/player`),{state:{workoutId:n.workoutId}});export{r as n,i as t};

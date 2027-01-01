@@ -1,0 +1,1 @@
+import{r as e}from"./BAdIKY6E.js";function t(t){return{get:async n=>{let r=await t(n);return r.ok?e(r.value.map(e=>({...e,steps:e.steps.map(e=>{let{minutes:t,cadence:n,...r}=e;return{minutes:t,...n===void 0?{}:{cadence:n},...r}})}))):r}}}export{t as workoutExportSource};

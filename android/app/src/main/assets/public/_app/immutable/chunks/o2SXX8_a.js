@@ -1,0 +1,1 @@
+import{r as e}from"./BAdIKY6E.js";function t(t){return{latest:async()=>{let n=await t();if(!n.ok)return n;let r=n.value;return e(r?{...r,sessions:r.sessions.map(e=>({...e}))}:null)}}}export{t as coachingPlanSource};

@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./BAdIKY6E.js";var n=n=>({async list(){try{return t((await n.summaries()).filter(e=>!e.simulated).map(e=>({id:e.id,startedAt:e.recordedAt??null,sport:e.sport??`ride`,named:!!e.name})))}catch(t){return e(`Cannot read the activities on this device: ${String(t)}`)}}});export{n as localActivities};

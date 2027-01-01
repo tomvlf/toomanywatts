@@ -24,6 +24,12 @@ import { addStoreRows, captureSnapshot, encodeRows } from './snapshot-data';
 import { replaceTrainingData } from './restore';
 import { withStorageWrite } from './write-lock';
 
+/** A way to save a file: the handle or name of what was saved, or null for a started download. */
+export type FileSave = (
+	content: Response,
+	options: { fileName: string; extensions: string[] }
+) => Promise<unknown>;
+
 /** Snapshot bytes one export may embed; older recovery copies stay on the device only. */
 export const EXPORT_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
@@ -98,10 +104,7 @@ export function browserBackupStore({
 	/** Separate backup serialization from file I/O so a codec failure cannot trigger a download. */
 	openEncoder?: OpenBackupEncoder;
 	/** Hand the encoded response to the browser's save flow, which the user may cancel. */
-	save?: (
-		content: Response,
-		options: Parameters<typeof fileSave>[1]
-	) => ReturnType<typeof fileSave>;
+	save?: FileSave;
 	/** Select the user's local file before reading any restore data. */
 	choose?: () => Promise<File>;
 	/** Validate the whole file before its rows can reach the database replacement step. */

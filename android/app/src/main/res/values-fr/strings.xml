@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="pick_device">Choisissez un appareil Bluetooth</string>
+    <string name="cancel">Annuler</string>
+    <string name="unnamed_device">Appareil sans nom</string>
+    <string name="recording_channel">Enregistrement de la sortie</string>
+    <string name="recording_ride">Votre sortie est en cours d’enregistrement</string>
+</resources>

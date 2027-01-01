@@ -39,7 +39,9 @@ athlete.
 		chooseLanguage,
 		colorScheme,
 		credits,
-		language
+		isNative,
+		language,
+		phoneFileSave
 	} from '$lib/contexts/app-shell/module';
 	import {
 		createSnapshot,
@@ -146,6 +148,8 @@ athlete.
 	let tongue = $state.raw(language()());
 	/** Whether map pictures are allowed. */
 	let tiles = $state.raw(basemap()());
+	/** The Android app's way to save a file; undefined in a browser. */
+	const phoneSave = phoneFileSave();
 	/** How the app is installed and whether it works offline. */
 	let app = $state.raw<AppStatusRow[] | null>(null);
 	/** What the browser allows, such as Bluetooth. */
@@ -208,7 +212,7 @@ athlete.
 		},
 		/** How the app is installed. */
 		async app() {
-			app = await readAppStatus(browserAppProbe());
+			app = await readAppStatus(browserAppProbe(isNative()));
 		},
 		/** What the browser allows. */
 		async permissions() {
@@ -613,13 +617,18 @@ athlete.
 <SettingsPanel id="backups" title={m.settings_backups} {current} onclose={close} keep>
 	{#if phone}<PhoneBackupSettings phoneBackup={phone} onRestored={afterRestore} />{/if}
 	<BackupSettings
-		exportBackup={exportBackup()}
+		exportBackup={exportBackup(phoneSave)}
 		importBackup={importBackup(bus, replacing)}
 		onRestored={afterRestore}
 	/>
 </SettingsPanel>
 <SettingsPanel id="climbs" title={m.pages.climbs} {current} onclose={close}>
-	<ClimbsExport exportClimbsCsv={async () => (await application()).exportClimbsCsv()} />
+	<ClimbsExport
+		exportClimbsCsv={async () => (await application()).exportClimbsCsv()}
+		save={phoneSave &&
+			(async (csv) =>
+				void (await phoneSave(new Blob([csv], { type: 'text/csv' }), { fileName: 'climbs.csv' })))}
+	/>
 </SettingsPanel>
 
 <style>

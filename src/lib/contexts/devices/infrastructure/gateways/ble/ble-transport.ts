@@ -37,7 +37,14 @@ export type BleTransportNotification = {
 	bytes: BleTransportBytes;
 };
 
-/** The native Bluetooth transport, as injected by the Android shell into `Capacitor.Plugins`. */
+/** One characteristic of one device. */
+export type BleTransportPlace = { id: string; service: string; characteristic: string };
+
+/**
+ * The native Bluetooth transport. Every method takes one object: that is all the bridge hands over.
+ * tests/agentic/android-plugins.test.ts compares this with the Java side.
+ * The Android shell puts it in `Capacitor.Plugins`.
+ */
 export interface BleTransportPlugin {
 	/** Whether the phone has a Bluetooth adapter at all. */
 	isSupported(): Promise<{ supported: boolean }>;
@@ -48,33 +55,21 @@ export interface BleTransportPlugin {
 	/** Known devices without a picker: bonded devices plus ones picked this session. */
 	listDevices(): Promise<{ devices: BleTransportDevice[] }>;
 	/** Open the GATT link to a device. */
-	connect(id: string): Promise<BleTransportResult<undefined>>;
+	connect(options: { id: string }): Promise<BleTransportResult<undefined>>;
 	/** Release the GATT link; a later `disconnect` event reports the loss. */
-	disconnect(id: string): Promise<undefined>;
+	disconnect(options: { id: string }): Promise<void>;
 	/** The full GATT table of a connected device; the adapter caches it per connection. */
-	discover(id: string): Promise<BleTransportResult<{ services: BleTransportService[] }>>;
+	discover(options: { id: string }): Promise<BleTransportResult<{ services: BleTransportService[] }>>;
 	/** Read one characteristic's current value. */
-	read(
-		id: string,
-		service: string,
-		characteristic: string
-	): Promise<BleTransportResult<{ bytes: BleTransportBytes }>>;
+	read(options: BleTransportPlace): Promise<BleTransportResult<{ bytes: BleTransportBytes }>>;
 	/** Write one characteristic; `withResponse` asks for GATT write confirmation. */
 	write(
-		id: string,
-		service: string,
-		characteristic: string,
-		bytes: BleTransportBytes,
-		withResponse: boolean
+		options: BleTransportPlace & { bytes: BleTransportBytes; withResponse: boolean }
 	): Promise<BleTransportResult<undefined>>;
 	/** Enable notifications for one characteristic. */
-	startNotifications(
-		id: string,
-		service: string,
-		characteristic: string
-	): Promise<BleTransportResult<undefined>>;
+	startNotifications(options: BleTransportPlace): Promise<BleTransportResult<undefined>>;
 	/** Disable notifications for one characteristic. */
-	stopNotifications(id: string, service: string, characteristic: string): Promise<undefined>;
+	stopNotifications(options: BleTransportPlace): Promise<BleTransportResult<undefined>>;
 	/** Raw bytes arriving from a characteristic; resolves to a handle that removes the listener. */
 	addListener(
 		event: 'notification',

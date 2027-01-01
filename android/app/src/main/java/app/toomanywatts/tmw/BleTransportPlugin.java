@@ -9,27 +9,29 @@ import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelUuid;
-import android.view.View;
 import android.widget.ArrayAdapter;
 
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AlertDialog;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -47,12 +49,25 @@ import java.util.UUID;
  * TypeScript exactly as on the web. Framework APIs only (no play-services), which keeps
  * the same binary eligible for F-Droid. Both the pre-33 and the API-33 GATT callbacks are
  * overridden because the framework invokes one or the other depending on the version.
+ *
+ * Everything below runs on the main thread: plugin calls arrive on Capacitor's own thread and
+ * GATT callbacks on a binder thread, so both hop over first and no state needs a lock.
  */
-@CapacitorPlugin(name = "BleTransport")
+@CapacitorPlugin(
+        name = "BleTransport",
+        permissions = {
+                @Permission(alias = "bluetooth", strings = {
+                        Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}),
+                // Before Android 12 a BLE scan needs the fine-location permission instead.
+                @Permission(alias = "location", strings = {Manifest.permission.ACCESS_FINE_LOCATION})
+        })
 @SuppressWarnings("deprecation")
 public class BleTransportPlugin extends Plugin {
 
-    private static final int REQUEST_BLUETOOTH = 2;
+    /** Enough for the longest sensor message; the default of 23 bytes cuts some off. */
+    private static final int WANTED_MTU = 517;
+    /** Continue without the longer messages when a sensor never answers that question. */
+    private static final long MTU_WAIT_MS = 2000;
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     /** One live GATT link and the calls waiting on its asynchronous operations. */
@@ -80,6 +95,7 @@ public class BleTransportPlugin extends Plugin {
     private android.bluetooth.le.BluetoothLeScanner scanner;
     private ScanCallback scanCallback;
     private ArrayAdapter<String> pickAdapter;
+    private AlertDialog pickDialog;
     private final List<BluetoothDevice> pickDevices = new ArrayList<>();
     private List<DeviceFilter> pendingFilters = new ArrayList<>();
 
@@ -89,29 +105,18 @@ public class BleTransportPlugin extends Plugin {
         return manager != null ? manager.getAdapter() : null;
     }
 
-    /** The runtime permissions Bluetooth needs on this API level. */
-    private String[] requiredPermissions() {
-        if (Build.VERSION.SDK_INT >= 31) {
-            return new String[]{
-                    Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT};
-        }
-        // Before Android 12 a BLE scan additionally needs the fine-location permission.
-        return new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+    /** The permission Bluetooth needs on this API level, by its alias above. */
+    private String permission() {
+        return Build.VERSION.SDK_INT >= 31 ? "bluetooth" : "location";
     }
 
     private boolean hasPermissions() {
-        for (String permission : requiredPermissions()) {
-            if (ContextCompat.checkSelfPermission(getContext(), permission)
-                    != PackageManager.PERMISSION_GRANTED) {
-                return false;
-            }
-        }
-        return true;
+        return getPermissionState(permission()) == PermissionState.GRANTED;
     }
 
-    /** Run UI and scanner calls on the main thread. */
+    /** Run on the main thread, in the order of arrival. */
     private void onMain(Runnable runnable) {
-        getActivity().runOnUiThread(runnable);
+        getBridge().executeOnMainThread(runnable);
     }
 
     private GattConnection find(BluetoothGatt gatt) {
@@ -155,7 +160,7 @@ public class BleTransportPlugin extends Plugin {
     private JSObject deviceOf(BluetoothDevice device) {
         JSObject result = new JSObject();
         result.put("id", device.getAddress());
-        String name = device.getName();
+        String name = nameOf(device);
         result.put("name", name != null ? name : JSONObject.NULL);
         return result;
     }
@@ -188,21 +193,31 @@ public class BleTransportPlugin extends Plugin {
         call.resolve(new JSObject().put("supported", adapter() != null));
     }
 
+    /** Ask, and answer only once the rider has answered. */
     @PluginMethod
     public void requestPermissions(PluginCall call) {
-        ActivityCompat.requestPermissions(getActivity(), requiredPermissions(), REQUEST_BLUETOOTH);
+        if (hasPermissions()) answerPermission(call);
+        else requestPermissionForAlias(permission(), call, "answerPermission");
+    }
+
+    @PermissionCallback
+    private void answerPermission(PluginCall call) {
         call.resolve(new JSObject().put("granted", hasPermissions()));
     }
 
     @PluginMethod
     public void listDevices(PluginCall call) {
+        onMain(() -> listDevicesNow(call));
+    }
+
+    private void listDevicesNow(PluginCall call) {
         JSArray devices = new JSArray();
         BluetoothAdapter bluetooth = adapter();
         if (bluetooth != null && hasPermissions()) {
             try {
                 for (BluetoothDevice device : bluetooth.getBondedDevices()) {
                     devices.put(deviceOf(device));
-                    picked.put(device.getAddress(), device.getName());
+                    picked.put(device.getAddress(), nameOf(device));
                 }
             } catch (SecurityException ignored) {
                 // No connect permission yet: an empty list simply asks for a new pick.
@@ -226,14 +241,16 @@ public class BleTransportPlugin extends Plugin {
 
     @PluginMethod
     public void pickDevice(PluginCall call) {
+        onMain(() -> pickDeviceNow(call));
+    }
+
+    private void pickDeviceNow(PluginCall call) {
         if (pickCall != null) {
             call.resolve(failure("unavailable", "A device picker is already open."));
             return;
         }
         if (!hasPermissions()) {
-            ActivityCompat.requestPermissions(getActivity(), requiredPermissions(), REQUEST_BLUETOOTH);
-            call.resolve(failure("refused",
-                    "Bluetooth permission requested. Pick the device again after answering."));
+            call.resolve(failure("refused", "Bluetooth permission is required to scan."));
             return;
         }
         BluetoothAdapter bluetooth = adapter();
@@ -242,11 +259,14 @@ public class BleTransportPlugin extends Plugin {
             return;
         }
         pendingFilters = parseFilters(call);
+        // A filter on the name alone matches any service, so then the radio may not filter.
+        boolean anyService = pendingFilters.isEmpty();
         // One radio filter per service UUID; name prefixes and the AND/OR semantics are
         // matched exactly in matchesFilters, because ScanFilter has no prefix matcher.
         List<ScanFilter> radio = new ArrayList<>();
         List<String> seen = new ArrayList<>();
         for (DeviceFilter filter : pendingFilters) {
+            if (filter.services.isEmpty()) anyService = true;
             for (String service : filter.services) {
                 if (!seen.contains(service)) {
                     seen.add(service);
@@ -258,7 +278,7 @@ public class BleTransportPlugin extends Plugin {
         }
         pickCall = call;
         pickDevices.clear();
-        onMain(() -> showPicker(radio));
+        showPicker(anyService ? new ArrayList<>() : radio);
     }
 
     /** Read the web picker filters through org.json; empty services or prefix means any. */
@@ -293,6 +313,7 @@ public class BleTransportPlugin extends Plugin {
         } catch (SecurityException error) {
             return false;
         }
+        if (pendingFilters.isEmpty()) return true;
         for (DeviceFilter filter : pendingFilters) {
             boolean serviceMatch = filter.services.isEmpty();
             if (!serviceMatch && advertised != null) {
@@ -312,16 +333,19 @@ public class BleTransportPlugin extends Plugin {
 
     /** Scan with the radio filters and list exact matches in a native picker dialog. */
     private void showPicker(List<ScanFilter> radio) {
-        pickAdapter = new ArrayAdapter<>(getContext(), android.R.layout.simple_list_item_1);
-        AlertDialog dialog = new AlertDialog.Builder(getActivity())
-                .setTitle("Pick a Bluetooth device")
-                .setAdapter(pickAdapter, (ignored, which) -> selectPicked(which))
-                .setNegativeButton("Cancel", (ignored, which) -> cancelPick())
-                .create();
-        dialog.setOnCancelListener(ignored -> cancelPick());
-        pickAdapter.notifyDataSetChanged();
-        dialog.show();
         scanner = adapter().getBluetoothLeScanner();
+        if (scanner == null) {
+            endPick(failure("unavailable", "Bluetooth is turned off. Turn it on and try again."));
+            return;
+        }
+        pickAdapter = new ArrayAdapter<>(getContext(), android.R.layout.simple_list_item_1);
+        pickDialog = new AlertDialog.Builder(getActivity())
+                .setTitle(R.string.pick_device)
+                .setAdapter(pickAdapter, (ignored, which) -> selectPicked(which))
+                .setNegativeButton(R.string.cancel, (ignored, which) -> cancelPick())
+                .create();
+        pickDialog.setOnCancelListener(ignored -> cancelPick());
+        pickDialog.show();
         scanCallback = new ScanCallback() {
             @Override
             public void onScanResult(int callbackType, ScanResult result) {
@@ -337,11 +361,8 @@ public class BleTransportPlugin extends Plugin {
 
             @Override
             public void onScanFailed(int errorCode) {
-                cancelPick();
-                if (pickCall != null) {
-                    pickCall.resolve(failure("unavailable", "Bluetooth scan failed."));
-                    pickCall = null;
-                }
+                onMain(() -> endPick(failure("unavailable",
+                        "The search for Bluetooth devices failed (" + errorCode + ").")));
             }
         };
         ScanSettings settings = new ScanSettings.Builder()
@@ -350,51 +371,62 @@ public class BleTransportPlugin extends Plugin {
         try {
             scanner.startScan(radio.isEmpty() ? null : radio, settings, scanCallback);
         } catch (SecurityException error) {
-            cancelPick();
-            pickCall.resolve(failure("refused", "Bluetooth permission is required to scan."));
-            pickCall = null;
+            endPick(failure("refused", "Bluetooth permission is required to scan."));
+        } catch (IllegalStateException error) {
+            endPick(failure("unavailable", "Bluetooth is turned off. Turn it on and try again."));
         }
     }
 
     /** Add a scanned device to the open picker, on the main thread. */
     private void addPicked(BluetoothDevice device) {
         onMain(() -> {
+            if (pickCall == null) return;
             for (BluetoothDevice known : pickDevices) {
                 if (known.getAddress().equals(device.getAddress())) return;
             }
+            String name = nameOf(device);
             pickDevices.add(device);
-            String name = device.getName();
-            pickAdapter.add((name != null ? name : "Unnamed device") + "  (" + device.getAddress() + ")");
-            pickAdapter.notifyDataSetChanged();
+            pickAdapter.add((name != null ? name : getContext().getString(R.string.unnamed_device))
+                    + "  (" + device.getAddress() + ")");
         });
     }
 
-    /** Stop scanning and answer the picker call with the chosen device. */
-    private void selectPicked(int which) {
+    /** Close the picker and answer its call; a second answer for the same picker does nothing. */
+    private void endPick(JSObject answer) {
         stopScan();
-        BluetoothDevice device = pickDevices.get(which);
-        picked.put(device.getAddress(), device.getName());
-        if (pickCall != null) {
-            pickCall.resolve(success(deviceOf(device)));
-            pickCall = null;
+        if (pickDialog != null) pickDialog.dismiss();
+        pickDialog = null;
+        if (pickCall != null) pickCall.resolve(answer);
+        pickCall = null;
+    }
+
+    /** The device's own name; null when it has none or the permission was taken back. */
+    private String nameOf(BluetoothDevice device) {
+        try {
+            return device.getName();
+        } catch (SecurityException error) {
+            return null;
         }
     }
 
-    /** Stop scanning and report the cancellation like the browser chooser does. */
+    /** Answer the picker call with the chosen device. */
+    private void selectPicked(int which) {
+        BluetoothDevice device = pickDevices.get(which);
+        picked.put(device.getAddress(), nameOf(device));
+        endPick(success(deviceOf(device)));
+    }
+
+    /** Report the cancellation like the browser chooser does. */
     private void cancelPick() {
-        stopScan();
-        if (pickCall != null) {
-            pickCall.resolve(failure("cancelled", "Device selection cancelled."));
-            pickCall = null;
-        }
+        endPick(failure("cancelled", "Device selection cancelled."));
     }
 
     private void stopScan() {
         if (scanner != null && scanCallback != null) {
             try {
                 scanner.stopScan(scanCallback);
-            } catch (SecurityException ignored) {
-                // Permission already gone; there is nothing left to stop.
+            } catch (SecurityException | IllegalStateException ignored) {
+                // Permission or Bluetooth already gone; there is nothing left to stop.
             }
         }
         scanner = null;
@@ -403,6 +435,10 @@ public class BleTransportPlugin extends Plugin {
 
     @PluginMethod
     public void connect(PluginCall call) {
+        onMain(() -> connectNow(call));
+    }
+
+    private void connectNow(PluginCall call) {
         String id = call.getString("id");
         if (!hasPermissions()) {
             call.resolve(failure("refused", "Bluetooth permission is required to connect."));
@@ -418,6 +454,8 @@ public class BleTransportPlugin extends Plugin {
             call.resolve(success());
             return;
         }
+        // A connect that is still under way makes place for this one, and hears so.
+        if (existing != null) release(existing, "Connecting started again.");
         try {
             GattConnection connection = new GattConnection();
             connection.id = id;
@@ -432,18 +470,45 @@ public class BleTransportPlugin extends Plugin {
 
     @PluginMethod
     public void disconnect(PluginCall call) {
+        onMain(() -> disconnectNow(call));
+    }
+
+    private void disconnectNow(PluginCall call) {
         String id = call.getString("id");
-        GattConnection connection = connections.remove(id);
-        if (connection != null && connection.gatt != null) {
-            // Removed first, so the resulting callback stays silent: this was requested.
+        GattConnection connection = connections.get(id);
+        if (connection != null) release(connection, "The device was disconnected.");
+        call.resolve();
+    }
+
+    /** Close a link on request: answer every waiting call; the late callback stays silent. */
+    private void release(GattConnection connection, String message) {
+        connections.remove(connection.id);
+        failPending(connection, message);
+        if (connection.gatt == null) return;
+        try {
             connection.gatt.disconnect();
             connection.gatt.close();
+        } catch (SecurityException ignored) {
+            // The permission was taken back, and Android closed the link with it.
         }
-        call.resolve();
+    }
+
+    /** The app closes: no link, scan or dialog may stay behind. */
+    @Override
+    protected void handleOnDestroy() {
+        endPick(failure("cancelled", "The app was closed."));
+        for (GattConnection connection : new ArrayList<>(connections.values())) {
+            release(connection, "The app was closed.");
+        }
+        super.handleOnDestroy();
     }
 
     @PluginMethod
     public void discover(PluginCall call) {
+        onMain(() -> discoverNow(call));
+    }
+
+    private void discoverNow(PluginCall call) {
         GattConnection connection = connections.get(call.getString("id"));
         if (connection == null || !connection.connected) {
             call.resolve(failure("unavailable", "The device is not connected."));
@@ -484,6 +549,10 @@ public class BleTransportPlugin extends Plugin {
 
     @PluginMethod
     public void read(PluginCall call) {
+        onMain(() -> readNow(call));
+    }
+
+    private void readNow(PluginCall call) {
         GattConnection connection = connections.get(call.getString("id"));
         if (connection == null || !connection.connected) {
             call.resolve(failure("unavailable", "The device is not connected."));
@@ -508,6 +577,10 @@ public class BleTransportPlugin extends Plugin {
 
     @PluginMethod
     public void write(PluginCall call) {
+        onMain(() -> writeNow(call));
+    }
+
+    private void writeNow(PluginCall call) {
         GattConnection connection = connections.get(call.getString("id"));
         if (connection == null || !connection.connected) {
             call.resolve(failure("unavailable", "The device is not connected."));
@@ -527,11 +600,6 @@ public class BleTransportPlugin extends Plugin {
         characteristic.setWriteType(withResponse
                 ? BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                 : BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
-        if (!withResponse) {
-            boolean started = connection.gatt.writeCharacteristic(characteristic);
-            call.resolve(started ? success() : failure("unavailable", "The write could not start."));
-            return;
-        }
         if (connection.writeCall != null) {
             call.resolve(failure("unavailable", "The device is busy."));
             return;
@@ -545,16 +613,16 @@ public class BleTransportPlugin extends Plugin {
 
     @PluginMethod
     public void startNotifications(PluginCall call) {
-        startNotifications(call, true);
+        onMain(() -> subscribe(call, true));
     }
 
     @PluginMethod
     public void stopNotifications(PluginCall call) {
-        startNotifications(call, false);
+        onMain(() -> subscribe(call, false));
     }
 
     /** Subscribe or unsubscribe; enabling also writes the CCCD so the device sends packets. */
-    private void startNotifications(PluginCall call, boolean enable) {
+    private void subscribe(PluginCall call, boolean enable) {
         GattConnection connection = connections.get(call.getString("id"));
         if (connection == null || !connection.connected) {
             call.resolve(failure("unavailable", "The device is not connected."));
@@ -596,38 +664,55 @@ public class BleTransportPlugin extends Plugin {
         return new BluetoothGattCallback() {
             @Override
             public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
-                GattConnection connection = find(gatt);
-                if (connection == null) return;
-                if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
-                    connection.connected = true;
-                    if (connection.connectCall != null) {
-                        connection.connectCall.resolve(success());
-                        connection.connectCall = null;
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection == null) return;
+                    if (newState == BluetoothProfile.STATE_CONNECTED) {
+                        connection.connected = true;
+                        // Ask for longer messages first; the answer, or no answer, opens the link.
+                        if (!gatt.requestMtu(WANTED_MTU)) opened(connection);
+                        else new Handler(Looper.getMainLooper())
+                                .postDelayed(() -> opened(connection), MTU_WAIT_MS);
+                    } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                        boolean wasOpen = connection.connected && connection.connectCall == null;
+                        connection.connected = false;
+                        connections.remove(connection.id);
+                        failPending(connection, "The Bluetooth link was lost.");
+                        gatt.close();
+                        if (wasOpen) {
+                            JSObject event = new JSObject();
+                            event.put("id", connection.id);
+                            notifyListeners("disconnect", event);
+                        }
                     }
-                } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
-                    boolean wasConnected = connection.connected;
-                    connection.connected = false;
-                    failPending(connection, "The Bluetooth link was lost.");
-                    connections.remove(connection.id);
-                    gatt.close();
-                    if (wasConnected) {
-                        JSObject event = new JSObject();
-                        event.put("id", connection.id);
-                        notifyListeners("disconnect", event);
-                    }
-                }
+                });
+            }
+
+            @Override
+            public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection != null) opened(connection);
+                });
+            }
+
+            /** Answer the connect once; a later call finds nothing waiting. */
+            private void opened(GattConnection connection) {
+                if (connection.connectCall == null) return;
+                connection.connectCall.resolve(success());
+                connection.connectCall = null;
             }
 
             @Override
             public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-                GattConnection connection = find(gatt);
-                if (connection == null || connection.discoverCall == null) return;
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    connection.discoverCall.resolve(success(tableOf(gatt)));
-                } else {
-                    connection.discoverCall.resolve(failure("unavailable", "Service discovery failed."));
-                }
-                connection.discoverCall = null;
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection == null || connection.discoverCall == null) return;
+                    connection.discoverCall.resolve(status == BluetoothGatt.GATT_SUCCESS
+                            ? success(tableOf(gatt))
+                            : failure("unavailable", "Service discovery failed."));
+                    connection.discoverCall = null;
+                });
             }
 
             // Callback signatures changed across Android releases (value moved between the
@@ -657,16 +742,16 @@ public class BleTransportPlugin extends Plugin {
             }
 
             private void onRead(BluetoothGatt gatt, int status, byte[] value) {
-                GattConnection connection = find(gatt);
-                if (connection == null || connection.readCall == null) return;
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    JSObject result = new JSObject();
-                    result.put("bytes", bytesOf(value));
-                    connection.readCall.resolve(success(result));
-                } else {
-                    connection.readCall.resolve(failure("unavailable", "The read failed."));
-                }
-                connection.readCall = null;
+                JSObject result = new JSObject();
+                result.put("bytes", bytesOf(value));
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection == null || connection.readCall == null) return;
+                    connection.readCall.resolve(status == BluetoothGatt.GATT_SUCCESS
+                            ? success(result)
+                            : failure("unavailable", "The read failed."));
+                    connection.readCall = null;
+                });
             }
 
             @Override
@@ -681,12 +766,14 @@ public class BleTransportPlugin extends Plugin {
             }
 
             private void onWritten(BluetoothGatt gatt, int status) {
-                GattConnection connection = find(gatt);
-                if (connection == null || connection.writeCall == null) return;
-                connection.writeCall.resolve(status == BluetoothGatt.GATT_SUCCESS
-                        ? success()
-                        : failure("unavailable", "The write failed."));
-                connection.writeCall = null;
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection == null || connection.writeCall == null) return;
+                    connection.writeCall.resolve(status == BluetoothGatt.GATT_SUCCESS
+                            ? success()
+                            : failure("unavailable", "The write failed."));
+                    connection.writeCall = null;
+                });
             }
 
             @Override
@@ -705,25 +792,43 @@ public class BleTransportPlugin extends Plugin {
             }
 
             private void onDescriptorWritten(BluetoothGatt gatt, int status) {
-                GattConnection connection = find(gatt);
-                if (connection == null || connection.notifyCall == null) return;
-                connection.notifyCall.resolve(status == BluetoothGatt.GATT_SUCCESS
-                        ? success()
-                        : failure("unavailable", "The notification subscription failed."));
-                connection.notifyCall = null;
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection == null || connection.notifyCall == null) return;
+                    connection.notifyCall.resolve(status == BluetoothGatt.GATT_SUCCESS
+                            ? success()
+                            : failure("unavailable", "The notification subscription failed."));
+                    connection.notifyCall = null;
+                });
+            }
+
+            /** The form Android 13 and later calls; the bytes come along. */
+            @Override
+            public void onCharacteristicChanged(BluetoothGatt gatt,
+                                                BluetoothGattCharacteristic characteristic, byte[] value) {
+                onChanged(gatt, characteristic, value);
+            }
+
+            /** The form older versions call; the next message overwrites the bytes, so read them now. */
+            @Override
+            public void onCharacteristicChanged(BluetoothGatt gatt,
+                                                BluetoothGattCharacteristic characteristic) {
+                if (Build.VERSION.SDK_INT < 33) onChanged(gatt, characteristic, characteristic.getValue());
             }
 
             /** Raw bytes only: the TS codecs decode them, exactly as on the web. */
             private void onChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic,
                                    byte[] value) {
-                GattConnection connection = find(gatt);
-                if (connection == null) return;
                 JSObject event = new JSObject();
-                event.put("id", connection.id);
                 event.put("service", characteristic.getService().getUuid().toString());
                 event.put("characteristic", characteristic.getUuid().toString());
                 event.put("bytes", bytesOf(value));
-                notifyListeners("notification", event);
+                onMain(() -> {
+                    GattConnection connection = find(gatt);
+                    if (connection == null) return;
+                    event.put("id", connection.id);
+                    notifyListeners("notification", event);
+                });
             }
         };
     }

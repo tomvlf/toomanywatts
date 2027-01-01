@@ -1,0 +1,1 @@
+var e=e=>({ok:!0,value:e}),t=e=>({ok:!1,error:e}),n=e=>e instanceof Error&&e.message?e.message:String(e);async function r(e,r){try{return await r()}catch(r){return t(`${e}: ${n(r)}`)}}async function i(e){try{return await e()}catch(e){return{ok:!1,error:n(e)}}}export{i,t as n,e as r,r as t};

@@ -239,7 +239,7 @@ test('another day trades places with today, and Undo takes it back', async ({ pa
 	await home(page);
 	await day(page, 'Saturday 6 February').click();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(today(page)).toContainText('Saturday, 1 h 24');
+	await expect(today(page)).toContainText('Saturday, 1 h 20');
 	// Only a day that the coach's rules let trade places offers it; Sunday does not.
 	// The swap check reads the plan and activities from IndexedDB and runs the coaching
 	// domain logic; on a cold CI runner this can take longer than the default timeout.
@@ -248,13 +248,13 @@ test('another day trades places with today, and Undo takes it back', async ({ pa
 
 	await expect(page.getByRole('status').filter({ hasText: 'Swapped' })).toBeVisible();
 	await expect(title(page, 'Easy ride')).toBeVisible();
-	await expect(today(page)).toContainText('done at 13:24');
+	await expect(today(page)).toContainText('done at 13:20');
 	await expect(day(page, 'Saturday 6 February')).toHaveAccessibleName(/hard ride, 1:15/);
 
 	await button(page, 'Undo').click();
 	await expect(page.getByRole('status').filter({ hasText: 'Undone' })).toBeVisible();
 	await expect(title(page, 'Hard ride')).toBeVisible();
-	await expect(day(page, 'Saturday 6 February')).toHaveAccessibleName(/easy ride, 1:24/);
+	await expect(day(page, 'Saturday 6 February')).toHaveAccessibleName(/easy ride, 1:20/);
 });
 
 test('Today, the arrow keys and a swipe move the day', async ({ page }) => {

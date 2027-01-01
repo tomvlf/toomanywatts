@@ -23,7 +23,9 @@ function fakePlugin(options: {
 	locateResult?: Awaited<ReturnType<RideRecorderPlugin['locate']>>;
 	buffered?: RecorderFix[];
 } = {}) {
-	const listeners: ((batch: { fixes: RecorderFix[] }) => void)[] = [];
+	const listeners: { event: string; heard: () => void }[] = [];
+	/** What the service keeps until the app has fetched it. */
+	let waiting = options.buffered ?? [];
 	const calls = { start: 0, stop: 0, drain: [] as number[], locate: 0 };
 	const plugin: RideRecorderPlugin = {
 		start: async () => {
@@ -40,11 +42,13 @@ function fakePlugin(options: {
 		},
 		status: async () => ({ recording: calls.start > calls.stop, since: null }),
 		requestPermissions: async () => ({ granted: true }),
-		drain: async (afterTimestamp) => {
+		drain: async ({ afterTimestamp }) => {
 			calls.drain.push(afterTimestamp);
-			return { fixes: options.buffered ?? [] };
+			waiting = waiting.filter((fix) => fix.at > afterTimestamp);
+			return { fixes: [...waiting] };
 		},
-		addListener: async (_event, listener) => {
+		addListener: async (event, heard) => {
+			const listener = { event, heard };
 			listeners.push(listener);
 			return {
 				remove: () => {
@@ -58,7 +62,15 @@ function fakePlugin(options: {
 	return {
 		plugin,
 		calls,
-		emit: (fixes: RecorderFix[]) => listeners.forEach((listener) => listener({ fixes }))
+		/** The phone kept these fixes while the web view slept: nobody was told. */
+		keep: (fixes: RecorderFix[]) => void (waiting = [...waiting, ...fixes]),
+		/** New fixes, and the signal that they are there. */
+		async emit(fixes: RecorderFix[]) {
+			waiting = [...waiting, ...fixes];
+			for (const { event, heard } of [...listeners]) if (event === 'fix') heard();
+			await flush();
+		},
+		turnOff: () => listeners.forEach(({ event, heard }) => event === 'locationOff' && heard())
 	};
 }
 
@@ -69,10 +81,55 @@ describe('nativeLocationGateway', () => {
 		const fixes: GeoFix[] = [];
 		expect(gateway.start((fix) => fix.ok && fixes.push(fix.value))).toEqual(ok(undefined));
 		await flush();
-		emit([fix(0), fix(100), fix(1000)]);
-		expect(fixes.map((fix) => fix.at)).toEqual([0, 1000]);
+		await emit([fix(100), fix(200), fix(1100)]);
+		expect(fixes.map((fix) => fix.at)).toEqual([100, 1100]);
 		expect(fixes[1]).toMatchObject({ lat: 51, elevation: 12, accuracy: 5, speedMps: 3 });
 		gateway.stop();
+	});
+
+	it('brings what the phone recorded while the screen was off, before the newest fix', async () => {
+		const { plugin, emit, keep } = fakePlugin();
+		const gateway = nativeLocationGateway(plugin, () => 0);
+		const fixes: GeoFix[] = [];
+		gateway.start((fix) => fix.ok && fixes.push(fix.value));
+		await flush();
+		await emit([fix(1000)]);
+		keep([fix(2000), fix(3000)]);
+		await emit([fix(4000)]);
+		await emit([]);
+		expect(fixes.map((fix) => fix.at)).toEqual([0, 1000, 2000, 3000].map((at) => at + fixes[0]!.at));
+		gateway.stop();
+	});
+
+	it('says that location was turned off and records on once it is back', async () => {
+		const { plugin, emit, turnOff } = fakePlugin();
+		const gateway = nativeLocationGateway(plugin, () => 0);
+		const received: FixResult[] = [];
+		gateway.start((fix) => received.push(fix));
+		await flush();
+		turnOff();
+		expect(received).toEqual([
+			{ ok: false, error: 'Location was turned off.', reason: 'unavailable' }
+		]);
+		await emit([fix(1000)]);
+		expect(received).toHaveLength(2);
+		gateway.stop();
+	});
+
+	it('stops a recording that only started after the ride was stopped', async () => {
+		const { plugin, calls } = fakePlugin();
+		let allow = () => {};
+		const start = plugin.start;
+		plugin.start = (options) =>
+			new Promise((resolve) => (allow = () => void start(options).then(resolve)));
+		const gateway = nativeLocationGateway(plugin, () => 0);
+		gateway.start(() => {});
+		await flush();
+		gateway.stop();
+		const before = calls.stop;
+		allow();
+		await flush();
+		expect(calls.stop).toBe(before + 1);
 	});
 
 	it('reports a refused start through the callback and allows a retry', async () => {
@@ -122,7 +179,7 @@ describe('nativeLocationGateway', () => {
 		gateway.stop();
 		await flush();
 		expect(calls.stop).toBe(1);
-		emit([fix(1000)]);
+		await emit([fix(1000)]);
 		expect(fixes).toHaveLength(0);
 		// A stop without a watch is a no-op.
 		gateway.stop();

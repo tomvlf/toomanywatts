@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * @file The contract of the native RideRecorder plugin and how the shell exposes it.
- * The Kotlin side lives in android/; the shapes mirror the outdoor domain so the
+ * The Java side lives in android/; the shapes mirror the outdoor domain so the
  * gateways can share them. No Capacitor import: the native shell injects the plugin
- * into the global, which keeps the web bundle free of the native runtime.
+ * into the global, which keeps the web bundle free of the native runtime. Every method takes one
+ * object: that is all the bridge hands over.
  */
 
 /** One recorded position on the device clock. */
@@ -34,15 +35,15 @@ export interface RideRecorderPlugin {
 	status(): Promise<{ recording: boolean; since: number | null }>;
 	/** Ask for the location permission explicitly. */
 	requestPermissions(): Promise<{ granted: boolean }>;
-	/** Fixes buffered while the web view was paused, after a device timestamp. */
-	drain(afterTimestamp: number): Promise<{ fixes: RecorderFix[] }>;
-	/** Live fixes while the web view is visible; resolves to a handle that removes the listener. */
+	/** Every fix after a device timestamp, oldest first; the service forgets the earlier ones. */
+	drain(options: { afterTimestamp: number }): Promise<{ fixes: RecorderFix[] }>;
+	/** Says that there are new fixes to drain, or that location was turned off during the recording. */
 	addListener(
-		event: 'fix',
-		listener: (batch: { fixes: RecorderFix[] }) => void
+		event: 'fix' | 'locationOff',
+		listener: () => void
 	): Promise<{ remove(): void }>;
 	/** Keep (or release) the screen on; a refusal is reported, never fatal. */
-	setScreenOn(on: boolean): Promise<RecorderResult<undefined>>;
+	setScreenOn(options: { on: boolean }): Promise<RecorderResult<undefined>>;
 }
 
 /** The plugin injected by a native shell, or undefined in a plain browser. */
