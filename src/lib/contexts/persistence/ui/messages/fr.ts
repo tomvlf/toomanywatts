@@ -43,6 +43,21 @@ export const fr: Messages = {
 		'les réglages et l’historique de bien-être sont recréés. Les sauvegardes gardent une ' +
 		'copie — elles ne servent pas à transférer des données entre les deux.',
 
+	phone_heading: 'Sauvegarde d’Android',
+	phone_disclosure:
+		'Vos entraînements, traces GPS et discussions vont alors, chiffrés, vers le compte Google de ce ' +
+		'téléphone, et suivent vers un nouveau téléphone. Vos clés, non. Google demande un verrouillage ' +
+		'de l’écran et garde au plus 25 Mo.',
+	phone_toggle: 'Inclure mes données dans la sauvegarde d’Android',
+	phone_copy: (date, size) => `Copie du ${date}, ${size}.`,
+	phone_too_large:
+		'Trop grande pour Google. Elle ne suit que si vous copiez directement vers un nouveau téléphone.',
+	phone_busy: 'En cours...',
+	phone_found: 'Une copie est venue de votre autre téléphone.',
+	phone_restore: 'Restaurer cette copie',
+	phone_delete: 'Supprimer cette copie',
+	phone_delete_sure: 'Touchez encore pour la supprimer définitivement',
+
 	snapshots_heading: 'Instantanés',
 	create: 'Créer',
 	creating_snapshot: 'Création de l’instantané...',

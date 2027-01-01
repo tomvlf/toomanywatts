@@ -6,6 +6,7 @@
 
 import { err, ok } from '$lib/shared-kernel/types';
 import type { EraseStore } from '../domain/ports';
+import { phoneBackupPlugin } from './gateways/phone-backup-plugin';
 import { openTrainingDB, withTrainingDB } from './db';
 import { abortTransaction, storageError } from './errors';
 import { withStorageWrite } from './write-lock';
@@ -24,6 +25,8 @@ interface BrowserStorage {
 	workers: () => { getRegistrations(): Promise<readonly Registration[]> } | undefined;
 	/** Resolve the private origin root, not a user-selected directory. */
 	directory: () => Promise<Directory> | undefined;
+	/** The file Android's own backup may copy; undefined outside the Android app. */
+	phoneCopy: () => { remove(): Promise<void> } | undefined;
 	/** Discard in-memory state after successful cleanup. */
 	reload: () => void;
 }
@@ -38,6 +41,8 @@ const browser: BrowserStorage = {
 	workers: () => globalThis.navigator?.serviceWorker,
 	/** Leave an unsupported private file system detectable as an incomplete cleanup step. */
 	directory: () => globalThis.navigator?.storage?.getDirectory?.(),
+	/** Looked up at the erase: the native side is there only in the Android app. */
+	phoneCopy: () => phoneBackupPlugin(),
 	/**
 	 * Re-enter Settings once the storage checks have passed, without the fragment: that is the
 	 * open panel, and the rider comes back to the page, not to the field for the typed word.
@@ -56,6 +61,7 @@ const browser: BrowserStorage = {
 async function eraseBrowserStorage(storage: BrowserStorage) {
 	// Unregister workers before deleting caches to reduce the risk of repopulating the shell.
 	const steps = [
+		["The copy for Android's backup", async () => storage.phoneCopy()?.remove()],
 		[
 			'Local settings',
 			async () => {

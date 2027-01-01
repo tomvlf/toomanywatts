@@ -756,3 +756,18 @@ it('adds up deletions made before and after the backup, so a sync brings nothing
 	expect(turns).toEqual(['begin', 'end']);
 	expect(await withTrainingDB((db) => db.getAll('analysis.deleted'))).toEqual([gone(1), gone(2)]);
 });
+
+it("leaves the recovery copies out of the file for Android's backup", async () => {
+	await withTrainingDB((db) =>
+		db.put('persistence.snapshots', {
+			id: 'snapshot',
+			at: exportedAt,
+			bytes: Uint8Array.of(5, 9),
+			sha256: 'example',
+			reason: 'manual'
+		})
+	);
+	const { bytes } = await writeBackup(exportedAt, undefined, openBackupEncoder, 0);
+	const document = JSON.parse(gunzipSync(bytes).toString()) as BackupV3;
+	expect(document.stores['persistence.snapshots']).toEqual([]);
+});

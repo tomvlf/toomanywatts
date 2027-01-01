@@ -47,6 +47,20 @@ export const en = {
 		'FIT file or an Intervals.icu sync; coach plans, settings and wellness history are recreated. ' +
 		'Backups keep a copy — they are not a way to move data between the two.',
 
+	/** Android's own backup, in the Android app only. */
+	phone_heading: "Android's backup",
+	phone_disclosure:
+		'Your training, GPS tracks and chats then go encrypted to the Google account on this phone, and ' +
+		'along to a new phone. Your keys do not. Google needs a screen lock and keeps at most 25 MB.',
+	phone_toggle: "Include my data in Android's backup",
+	phone_copy: (date: string, size: string) => `Copy of ${date}, ${size}.`,
+	phone_too_large: 'Too large for Google. It only goes along when you copy straight to a new phone.',
+	phone_busy: 'Busy...',
+	phone_found: 'A copy came along from your other phone.',
+	phone_restore: 'Restore this copy',
+	phone_delete: 'Delete this copy',
+	phone_delete_sure: 'Tap again to delete it for good',
+
 	/** The snapshots panel. */
 	snapshots_heading: 'Snapshots',
 	create: 'Create',

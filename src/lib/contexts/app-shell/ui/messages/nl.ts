@@ -54,6 +54,8 @@ export const nl: Messages = {
 	nav_start_page: 'Startpagina',
 	nav_train: 'Training',
 	page_switch_label: (name) => `${name}-pagina's`,
+	phone_copy_found: 'Je gegevens van je andere telefoon zijn hier.',
+	phone_copy_open: 'Herstellen',
 	offline_unavailable: (error) => `Offline ondersteuning niet beschikbaar: ${error}`,
 	install_app: 'App installeren',
 	apply_update: 'Update toepassen',

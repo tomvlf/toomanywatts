@@ -36,20 +36,22 @@ function storageFixture() {
 			entries.delete(name);
 		})
 	};
+	const phoneCopy = { remove: vi.fn(async () => undefined) };
 	const reload = vi.fn();
 	const storage = {
 		local: () => local,
 		caches: () => cache,
 		workers: () => workers,
 		directory: async () => directory,
+		phoneCopy: () => phoneCopy,
 		reload
 	};
-	return { storage, local, cache, unregister, directory, reload };
+	return { storage, local, cache, unregister, directory, phoneCopy, reload };
 }
 
 it('clears every store without building a recovery copy, and reloads only after all origin storage is gone', async () => {
 	// Node has no Worker, so building a compressed snapshot here would fail the erase.
-	const { storage, local, cache, unregister, directory, reload } = storageFixture();
+	const { storage, local, cache, unregister, directory, phoneCopy, reload } = storageFixture();
 	await withTrainingDB(async (db) => {
 		await db.put('ai-chat.conversations', { id: 'chat', messages: [] });
 		await db.put('outdoor.tracks', { id: 'track', points: [] });
@@ -67,6 +69,7 @@ it('clears every store without building a recovery copy, and reloads only after 
 		['nested', { recursive: true }],
 		['file', { recursive: true }]
 	]);
+	expect(phoneCopy.remove).toHaveBeenCalledOnce();
 	expect(reload).toHaveBeenCalledOnce();
 	expect(directory.removeEntry).toHaveBeenCalledBefore(reload);
 	await withTrainingDB(async (db) => {

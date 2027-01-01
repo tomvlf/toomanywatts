@@ -99,7 +99,8 @@ reader already accepts plain JSON as well as gzip. The browser target keeps usin
    policy is the app's own page, <https://toomanywatts.eu/privacy>; it covers the Android app too.
 3. **Data safety form**: no data collected; no data shared with third parties except at the
    user's explicit action (Intervals.icu sync, chosen LLM API, opt-in
-   OpenStreetMap tiles); all traffic uses HTTPS; the user can delete all data in app
+   OpenStreetMap tiles, and a copy through Android's own backup that is off until the user
+   switches it on); all traffic uses HTTPS; the user can delete all data in app
    (Settings › Erase local data) or by uninstalling.
 4. **Background location declaration**: location is used only while the user actively records
    a ride, through a foreground service of type `location` that keeps recording with the

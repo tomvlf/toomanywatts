@@ -141,6 +141,27 @@ export interface BackupExport {
 	savedToFile: boolean;
 }
 
+/** The file that Android's own backup may copy. */
+export interface PhoneCopy {
+	/** Its size in bytes. */
+	bytes: number;
+	/** When it was made, in milliseconds since 1970. */
+	at: number;
+}
+
+/** Google keeps at most this much of one app; a larger file only goes from phone to phone. */
+export const phoneBackupLimit = 25 * 1024 * 1024;
+
+/** How Android's own backup stands on this phone. */
+export interface PhoneBackupStatus {
+	/** `found` is a copy that came along from another phone and waits for an answer. */
+	state: 'off' | 'on' | 'found';
+	/** The file; null when there is none. */
+	copy: PhoneCopy | null;
+	/** Whether Google refuses it for its size. */
+	tooLarge: boolean;
+}
+
 /** Some rows of one store of a verified backup. */
 export type RestoreBatch = Readonly<
 	/** Rows of training data. */

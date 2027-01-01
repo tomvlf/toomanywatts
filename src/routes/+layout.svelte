@@ -7,8 +7,9 @@ Back does.
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { bus, selectedSport, startIntervalsSync } from '$lib/composition';
+	import { bus, selectedSport, phoneCopyWaits, startIntervalsSync, startPhoneBackup } from '$lib/composition';
 	import { getSport, sportName } from '$lib/shared-kernel/sports';
 	import { colorScheme, isNative, language, registerServiceWorker } from '$lib/contexts/app-shell/module';
 	import { ensurePersistentStorage } from '$lib/contexts/persistence/module';
@@ -57,7 +58,9 @@ Back does.
 		older = $state(false),
 		/** The browser's offer to install the app; empty when there is none. */
 		install = $state<Event & { prompt: () => Promise<void> }>(),
-		failures = $state<string[]>([]);
+		failures = $state<string[]>([]),
+		/** A copy of the data came along from another phone and waits for an answer. */
+		phoneCopy = $state(false);
 	/** Hold the browser's one-use install prompt until the user explicitly requests installation. */
 	function offer(event: Event) {
 		if ('prompt' in event && typeof event.prompt === 'function') {
@@ -75,6 +78,7 @@ Back does.
 		// triggers on every page at app start, so an unfinished history import resumes by
 		// itself instead of waiting for a page that composes the whole application.
 		startIntervalsSync();
+		startPhoneBackup();
 		const stop = bus.on('pwa:error', (message) => (error = message));
 		const stopFailures = bus.on('BackgroundTaskFailed', ({ message }) => {
 			failures = addBackgroundFailure(failures, message);
@@ -130,6 +134,7 @@ Back does.
 		returnTo = navigation.type === 'popstate' ? (navigation.to?.scroll?.y ?? null) : null;
 	});
 	afterNavigate(() => {
+		void phoneCopyWaits().then((waits) => (phoneCopy = waits));
 		stopScroll?.();
 		stopScroll = undefined;
 		const main = document.getElementById('main-content');
@@ -174,6 +179,11 @@ Back does.
 	<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
 	{#if !page.url.pathname.startsWith('/player')}
 		<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />
+	{/if}
+	{#if phoneCopy && !['/player', '/settings'].some((path) => page.url.pathname.startsWith(path))}
+		<p role="status">
+			{m.phone_copy_found} <a href={resolve('/settings#backups')}>{m.phone_copy_open}</a>
+		</p>
 	{/if}
 	{#if install}<button onclick={promptInstall}>{m.install_app}</button>{/if}
 	{#if update && !page.url.pathname.startsWith('/player')}<button onclick={applyUpdate}>

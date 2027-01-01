@@ -18,6 +18,7 @@ athlete.
 		importActivities as importSource,
 		importLock,
 		integrations,
+		phoneBackup,
 		replacing
 	} from '$lib/composition';
 	import type { AiConnection } from '$lib/contexts/ai-chat/application/dto';
@@ -70,6 +71,7 @@ athlete.
 	import IntervalsSettings from '$lib/contexts/integrations/ui/IntervalsSettings.svelte';
 	import IntervalsStatus from '$lib/contexts/integrations/ui/IntervalsStatus.svelte';
 	import BackupSettings from '$lib/contexts/persistence/ui/BackupSettings.svelte';
+	import PhoneBackupSettings from '$lib/contexts/persistence/ui/PhoneBackupSettings.svelte';
 	import EraseSettings from '$lib/contexts/persistence/ui/EraseSettings.svelte';
 	import SnapshotsSettings from '$lib/contexts/persistence/ui/SnapshotsSettings.svelte';
 	import StorageQuota from '$lib/contexts/persistence/ui/StorageQuota.svelte';
@@ -330,6 +332,13 @@ athlete.
 	// confirmations cannot carry over to the newly restored data.
 	/** Goes up after a backup was put back, so the lists start afresh. */
 	let restoreRevision = $state(0);
+	/** Read everything again after a backup was put back. */
+	function afterRestore() {
+		restoreRevision++;
+		void readAll();
+	}
+	/** Android's own backup; undefined outside the Android app. */
+	const phone = phoneBackup();
 
 	/** What stands under Intervals.icu. */
 	const intervalsState = $derived(intervalsCard(intervals, sync));
@@ -601,13 +610,11 @@ athlete.
 	<BasemapSettings readBasemap={basemap()} chooseBasemap={thenRead(chooseBasemap(), read.tiles)} />
 </SettingsPanel>
 <SettingsPanel id="backups" title={m.settings_backups} {current} onclose={close} keep>
+	{#if phone}<PhoneBackupSettings phoneBackup={phone} onRestored={afterRestore} />{/if}
 	<BackupSettings
 		exportBackup={exportBackup()}
 		importBackup={importBackup(bus, replacing)}
-		onRestored={() => {
-			restoreRevision++;
-			void readAll();
-		}}
+		onRestored={afterRestore}
 	/>
 </SettingsPanel>
 <SettingsPanel id="climbs" title={m.pages.climbs} {current} onclose={close}>

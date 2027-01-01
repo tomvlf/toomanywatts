@@ -71,7 +71,7 @@ Good to know
 
 • This app does not connect to Bluetooth or ANT+ sensors yet.
 • The workout library is mostly for cycling. There are 19 running workouts so far.
-• Your training is only on your phone, so make a backup now and then in Settings. If you remove the app, its data goes too.
+• Your training is only on your phone, so make a backup now and then in Settings, or let Android's own backup take your data along. That is off until you switch it on.
 • You need internet only for map backgrounds and for services you choose to use, such as Intervals.icu or the AI chat.
 • To use the AI chat, you add your own Mistral key, and Mistral may charge you for it. Your questions and the training data needed to answer them then go to Mistral.
 • There are no virtual worlds, online races or followers here. Just you and your training.

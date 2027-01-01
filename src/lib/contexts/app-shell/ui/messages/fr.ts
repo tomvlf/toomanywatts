@@ -54,6 +54,8 @@ export const fr: Messages = {
 	nav_start_page: "Page d'accueil",
 	nav_train: 'Séance',
 	page_switch_label: (name) => `Pages ${name}`,
+	phone_copy_found: 'Les données de votre autre téléphone sont ici.',
+	phone_copy_open: 'Restaurer',
 	offline_unavailable: (error) => `Support hors ligne indisponible : ${error}`,
 	install_app: "Installer l'application",
 	apply_update: 'Appliquer la mise à jour',

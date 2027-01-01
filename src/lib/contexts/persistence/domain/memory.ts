@@ -9,6 +9,7 @@ import type {
 	EraseStore,
 	MigrationLog,
 	PersistRequestLog,
+	PhoneCopyStore,
 	RecordStorePort,
 	SnapshotStore,
 	StorageQuotaPort
@@ -17,6 +18,7 @@ import type {
 	BackupExport,
 	MigrationRecord,
 	PersistRequest,
+	PhoneCopy,
 	RestoreReceipt,
 	SnapshotInfo,
 	StorageEstimate
@@ -106,6 +108,31 @@ export const memoryBackupStore = (
 	/** An omitted receipt represents a picker that returned no file. */
 	importBackup: async () => (restored ? ok(restored) : err('No backup was selected.'))
 });
+
+/** Keep the choice and the copy for Android's backup in memory. */
+export function memoryPhoneCopy(on = false, file: PhoneCopy | null = null): PhoneCopyStore {
+	return {
+		/** Both as they are now. */
+		info: async () => ok({ on, file }),
+		/** Remember it until the test ends. */
+		async choose(next) {
+			on = next;
+			return ok(undefined);
+		},
+		/** Ask once whether to stop, like the real store does before its last step. */
+		async write(at, stop) {
+			if (stop()) return err('Stopped.');
+			file = { bytes: 100, at };
+			return ok(undefined);
+		},
+		/** An absent file is no error. */
+		async remove() {
+			on = false;
+			file = null;
+			return ok(undefined);
+		}
+	};
+}
 
 /** Supply upgrade history without running schema changes. */
 export const memoryMigrationLog = (records: MigrationRecord[] = []): MigrationLog => ({

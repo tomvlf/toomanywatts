@@ -95,6 +95,7 @@
 		],
 		"src/lib/contexts/persistence/": [
 			"persistence",
+			"phone-backup",
 			"import",
 			"history-reads",
 			"rides-once"

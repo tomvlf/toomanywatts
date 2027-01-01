@@ -179,8 +179,12 @@ about it.
 			<p>
 				Android can copy an app's data to your Google account by itself. Versions up to 01.2.0 did
 				not switch that off, so such a copy may exist; you can turn the backup off and delete it in
-				Android's settings. Later versions take no part in it. Removing the app removes its data
-				from the phone.
+				Android's settings. Later versions take part only if you switch that on in Settings,
+				Backups. Android then copies one file with your training, GPS tracks and chats, never your
+				keys: encrypted to your Google account, or straight to a new phone. Switching it off or
+				erasing your data deletes the file on the phone; Google's copy goes with Android's next
+				backup, or at once when you delete it in Android's settings. Removing the app removes its
+				data from the phone.
 			</p>
 		</div>
 	</section>
