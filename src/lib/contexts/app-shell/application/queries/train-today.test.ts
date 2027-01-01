@@ -21,9 +21,14 @@ describe('today on the Train sheet', () => {
 		expect(trainToday(decide({}), 'Sweet spot 2 × 20 min')).toEqual({
 			line: 'Sweet spot 2 × 20 min, 1\u00a0h\u00a015',
 			planId: 'plan',
-			plannedSessionId: 'session'
+			plannedSessionId: 'session',
+			swimId: null
 		});
 		expect(trainToday(decide({}), null)?.line).toBe('1\u00a0h\u00a015');
+	});
+
+	it('opens a swim at the pool, because the app cannot record it', () => {
+		expect(trainToday(decide({ sport: 'swim' }), '8 × 100 m')?.swimId).toBe('workout');
 	});
 
 	it('offers nothing without a plan, on a rest day, or when the coach holds the session', () => {

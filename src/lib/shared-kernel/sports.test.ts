@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLocale } from './locale';
-import { getSport, registerSports, sportId, sportName, SPORTS } from './sports';
+import { getSport, offeredSports, registerSports, sportId, sportName, SPORTS } from './sports';
 import { formatPace } from './units';
 import { pace } from './value-objects';
 
@@ -26,6 +26,13 @@ it('composes isolated descriptors that survive worker transfer', () => {
 	expect(registerSports(hike, hike).ok).toBe(false);
 	expect(registerSports({ ...hike, id: 'Run' }).ok).toBe(false);
 	expect(registerSports({ ...hike, autoPauseSpeed: NaN }).ok).toBe(false);
+});
+
+it('offers a sport the app cannot record only to somebody who does it', () => {
+	const ids = (used: string[]) => offeredSports(used).map(({ id }) => id);
+	expect(ids([])).toEqual(['ride', 'run']);
+	expect(ids(['Swimming'])).toEqual(['ride', 'run', 'swim']);
+	expect(ids(['yoga'])).toEqual(['ride', 'run']);
 });
 
 it('formats positive pace with minute carry, not zero-filled gaps', () => {

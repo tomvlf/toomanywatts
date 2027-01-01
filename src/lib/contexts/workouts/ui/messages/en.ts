@@ -39,7 +39,7 @@ export const en = {
 	/** The threshold line of the picture, and the words around the workout page. */
 	threshold_ftp: (ftp: number) => `FTP ${ftp} W`,
 	threshold: 'Threshold',
-	css_required: 'Add your CSS on Athlete to calculate the time and pace of this workout.',
+	css_required: 'Add your threshold pace on Athlete to see the time and pace.',
 	open_failed: (error: string) => `Couldn’t open the workout. ${error}`,
 	opening: 'Opening workout…',
 	save: 'Save',
@@ -53,18 +53,13 @@ export const en = {
 	cadence: 'Cadence',
 	connect_devices: 'Connect devices',
 	at_pool: 'At the pool',
-	pool_step: (current: number, total: number) => `Step ${current} of ${total}`,
-	pool_progress: (done: number, total: number) => `${done} of ${total} steps done`,
-	pool_rest: (seconds: number) => `Rest afterwards: ${seconds} s`,
-	keep_screen_on: 'Keep the screen on',
-	screen_on: 'Screen wake lock is on.',
-	release_screen: 'Let the screen sleep',
-	pool_complete: 'Workout complete. Log what you actually swam.',
-	log_swim: 'Log this swim',
-	reset_progress: 'Reset progress',
+	pool_rest: (span: string) => `${span} rest`,
 	pool_swim_only: 'This page is only for swimming workouts.',
-	pool_offline_hint:
-		'This workout and your progress stay on this device, including when the phone locks.',
+	keep_screen_on: 'Keep the screen on',
+	warm_up: 'Warm-up',
+	next: 'Next',
+	type_it_in: 'Type it in',
+	close: 'Close',
 
 	/** The origin of a local workout without a calibrated effort. */
 	basic: 'Basic',

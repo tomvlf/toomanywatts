@@ -25,12 +25,13 @@ const labelOf = (sport: SportId) => {
 	const known = getSport(sport);
 	return sportName(sport, known.ok ? known.value.label : sport);
 };
-/** A button that starts right away. */
-const rideNow = (sport: SportId): HomeAction => ({
-	kind: 'ride',
-	label: messages().action_start,
-	sport
-});
+/** A button that starts right away, or that asks for the swim afterwards. */
+const rideNow = (sport: SportId): HomeAction => {
+	const m = messages();
+	return sportId(sport) === 'swim'
+		? { kind: 'type', label: m.type_it_in }
+		: { kind: 'ride', label: m.action_start, sport };
+};
 /** A button that opens the library with workouts of this sport, effort and length. */
 const library = (
 	label: string,
@@ -56,7 +57,10 @@ export function homeToday({
 	const base = { line: '', warning: null, main: null, quiet: null } as const;
 	if (!day) {
 		const sport = last?.sport ?? sportId();
-		const free = { main: rideNow(sport), quiet: library(m.pick_one, sport, 'medium') };
+		const pick = library(m.pick_one, sport, 'medium');
+		const now = rideNow(sport);
+		// Before a swim there is only a workout to read; typing it in comes after it.
+		const free = now.kind === 'type' ? { main: pick, quiet: now } : { main: now, quiet: pick };
 		return last
 			? { ...base, ...free, title: m.free_day }
 			: {

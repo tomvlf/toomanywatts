@@ -156,8 +156,7 @@ export function numberGroups(
 	if (notes?.ftp.value != null) used.push([m.ftp_used, `${whole(notes.ftp.value)} W`]);
 	if (notes?.paceSeconds.value != null)
 		used.push([m.threshold_pace_used, `${formatClock(notes.paceSeconds.value)} /km`]);
-	if (notes?.hr.value != null)
-		used.push([m.threshold_hr_used, `${whole(notes.hr.value)} bpm`]);
+	if (notes?.hr.value != null) used.push([m.threshold_hr_used, `${whole(notes.hr.value)} bpm`]);
 	const eddington = recording.performance?.eddington;
 	groups.push({
 		name: m.training_load,
@@ -197,19 +196,18 @@ export type ZoneBar = Readonly<{
 }>;
 
 /** Short names that fit beside a bar, as keys into the catalog's zone words; the hue stays here. */
-const POWER_NAMES: Readonly<
-	Record<string, readonly [zone: keyof Messages['zones'], hue: number]>
-> = {
-	z1z2: ['endurance', 2],
-	z1: ['recovery', 1],
-	z2: ['endurance', 2],
-	z3: ['tempo', 3],
-	z4: ['threshold', 4],
-	z5plus: ['vo2max', 5],
-	z5: ['vo2max', 5],
-	z6: ['anaerobic', 6],
-	z7: ['sprint', 7]
-};
+const POWER_NAMES: Readonly<Record<string, readonly [zone: keyof Messages['zones'], hue: number]>> =
+	{
+		z1z2: ['endurance', 2],
+		z1: ['recovery', 1],
+		z2: ['endurance', 2],
+		z3: ['tempo', 3],
+		z4: ['threshold', 4],
+		z5plus: ['vo2max', 5],
+		z5: ['vo2max', 5],
+		z6: ['anaerobic', 6],
+		z7: ['sprint', 7]
+	};
 /** The names of the heart rate zones, as keys into the catalog's zone words. */
 const HEART_NAMES: readonly (keyof Messages['zones'])[] = [
 	'recovery',
@@ -230,9 +228,7 @@ const shares = (seconds: readonly number[]) => {
 /** "200 to 238", "0 to 145" for the lowest zone, "397 and up" for the highest. */
 const between = (low: number | null, high: number | null) => {
 	const m = messages();
-	return high === null
-		? m.and_up(String(low ?? 0))
-		: m.between(String(low ?? 0), String(high));
+	return high === null ? m.and_up(String(low ?? 0)) : m.between(String(low ?? 0), String(high));
 };
 
 /** Time in power zones, in watts of the FTP the analysis used or in % without one. */

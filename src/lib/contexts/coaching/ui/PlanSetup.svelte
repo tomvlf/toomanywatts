@@ -655,7 +655,7 @@
 		<div class="sheet">
 			<section data-section="goal" aria-labelledby="setup-goal">
 				<h3 id="setup-goal" tabindex="-1">{m.where_headed}</h3>
-				<div class="wall">
+				<div class="wall" style:--columns={Math.ceil(goals.length / 2)}>
 					{#each goals as item (item.id)}
 						<PosterTile
 							art={item.art}
@@ -986,7 +986,7 @@
 		}
 		[data-step='goal'] .wall {
 			display: grid;
-			grid-template-columns: repeat(8, minmax(0, 1fr));
+			grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 			grid-auto-rows: 20rem;
 		}
 		[data-step='goal'] .wall :global(.poster) {

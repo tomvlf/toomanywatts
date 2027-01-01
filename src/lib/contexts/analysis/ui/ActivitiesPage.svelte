@@ -6,7 +6,7 @@
 	import { beforeNavigate, goto, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application, bus } from '$lib/composition';
+	import { application, bus, showUsedSports, shownSports } from '$lib/composition';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { EMPTY } from '$lib/ui/art/empty.js';
 	import {
@@ -53,6 +53,7 @@
 	import SearchDialog from './activities/SearchDialog.svelte';
 	import TimeRail from './activities/TimeRail.svelte';
 	import { messages } from './messages';
+	import TypedSwimSheet from './TypedSwimSheet.svelte';
 
 	/** The page's words. */
 	const m = messages();
@@ -429,7 +430,14 @@
 		if (view.day === today && !view.hold) view = { ...view, day: now };
 		today = now;
 	}
+	/** Whether this athlete swims, so a swim can be typed in. */
+	const swims = $derived(shownSports.list.some(({ id }) => id === 'swim'));
+	/** Whether the panel to type a swim in is open. */
+	let typing = $state(false);
+	/** Opens the swim that was typed in. */
+	const openTyped = ({ id }: { id: string }) => goto(resolve('/activity/[id]', { id }));
 	onMount(() => {
+		void showUsedSports();
 		void load();
 		const analyzed = bus.on('AnalysisQueueDrained', ({ analyzed }) => {
 			if (analyzed) void load();
@@ -493,7 +501,13 @@
 				<p>{m.first_activity_goes_here}</p>
 				<ul>
 					<li><a href={resolve('/player')}>{m.record_one}</a></li>
-					<li><a href={resolve('/activities/swim')}>{m.add_typed_swim}</a></li>
+					{#if swims}
+						<li>
+							<button type="button" class="link" onclick={() => (typing = true)}>
+								{m.add_typed_swim}
+							</button>
+						</li>
+					{/if}
 					<li><a href={resolve('/settings#import')}>{m.import_files}</a></li>
 					<li><a href={resolve('/settings#intervals')}>{m.connect_intervals}</a></li>
 				</ul>
@@ -505,7 +519,6 @@
 			style:--lead="{view.unit === 'list' ? 0 : full + LABELS}px"
 		>
 			<div class="panel">
-				<a class="add-swim" href={resolve('/activities/swim')}>{m.add_typed_swim}</a>
 				<PeriodHead
 					unit={view.unit}
 					{totals}
@@ -516,6 +529,7 @@
 					{show}
 					{step}
 					search={() => open('search')}
+					typeSwim={swims ? () => (typing = true) : null}
 					numbers={() => open('numbers')}
 				/>
 				{#if view.unit !== 'list'}
@@ -595,6 +609,9 @@
 	{const day = $derived(page.state.activitiesDay)}
 	<DayDialog {day} items={realOnDay(day)} {close} />
 {/if}
+{#if swims}
+	<TypedSwimSheet bind:open={typing} asksWhen onsaved={openTyped} />
+{/if}
 
 <style>
 	.activities-page {
@@ -620,8 +637,17 @@
 	.wall .message {
 		color: var(--empty-ink);
 	}
-	.wall .message a {
+	.wall .message :is(a, .link) {
 		color: var(--empty-ink);
+	}
+	.link {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--action);
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
 	}
 	.wall .message :focus-visible {
 		outline-color: var(--empty-ink);
@@ -652,13 +678,6 @@
 		display: flex;
 		flex: none;
 		flex-direction: column;
-	}
-	.add-swim {
-		align-self: flex-end;
-		margin: 0.5rem var(--pad);
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
 	}
 	/* Takes no room of its own: it lies on top of the list, which scrolls away under it. */
 	.stage {

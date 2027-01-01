@@ -141,7 +141,16 @@ export function leg(who: Body, ride: boolean): Part[] {
 				clip: 'leg'
 			}
 		),
-		{ tag: 'ellipse', cx: 79, cy: 312, rx: 5.5, ry: 7, role: 'skinShade', opacity: 0.3, clip: 'leg' },
+		{
+			tag: 'ellipse',
+			cx: 79,
+			cy: 312,
+			rx: 5.5,
+			ry: 7,
+			role: 'skinShade',
+			opacity: 0.3,
+			clip: 'leg'
+		},
 		line('M73 309Q79 315 86 309', 'skinLine', 1.6, 1, { clip: 'leg' }),
 		{ tag: 'path', d: `M50 ${sock}H110V400H50z`, role: 'white', clip: 'leg' },
 		{ tag: 'path', d: `M50 ${sock}H110V${sock + 5}H50z`, role: 'kit', clip: 'leg' },

@@ -38,6 +38,8 @@ export type HomeAction = Readonly<
 			| { kind: 'activity'; id: ID }
 			/** Open the library with a suitable filter. */
 			| { kind: 'library'; preset: LibraryPreset }
+			/** Type a swim in, which the app cannot record. */
+			| { kind: 'type' }
 			/** Open the coach. */
 			| { kind: 'coach' }
 		)
@@ -119,4 +121,3 @@ export function dayTarget(day: RoadDay, calendar: PlanCalendarDay): HomeDayTarge
 /** The newest real activity with a date; the list comes newest first. */
 export const lastActivity = (items: readonly ActivityListItemDto[]): ActivityListItemDto | null =>
 	items.find((item) => !item.simulated && item.recordedAt !== null) ?? null;
-

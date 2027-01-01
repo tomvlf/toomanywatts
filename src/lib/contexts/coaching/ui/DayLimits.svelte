@@ -62,7 +62,8 @@
 						max={LIMIT}
 						aria-label={m.most_minutes(label)}
 						bind:value={minutes[weekday]}
-					/> {unitWords().minute}
+					/>
+					{unitWords().minute}
 				</label>
 				<button
 					type="button"

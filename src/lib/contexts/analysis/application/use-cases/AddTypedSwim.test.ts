@@ -84,6 +84,7 @@ describe('AddTypedSwim', () => {
 		const { add, saved } = setup([threshold(1200)]);
 		expect((await add({ ...input, distanceM: 0 })).ok).toBe(false);
 		expect((await add({ ...input, durationSeconds: 0 })).ok).toBe(false);
+		expect((await add({ ...input, distanceM: 1500, durationSeconds: 300 })).ok).toBe(false);
 		expect((await add({ ...input, sessionRpe: 11 })).ok).toBe(false);
 		expect((await add({ ...input, planId: 'plan-1' })).ok).toBe(false);
 		expect(saved).toEqual([]);

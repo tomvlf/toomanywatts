@@ -3,6 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import TypedSwimSheet from '$lib/contexts/analysis/ui/TypedSwimSheet.svelte';
 	import { application, bus } from '$lib/composition';
 	import type { HomePerson } from '$lib/ui/art/home.js';
 	import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
@@ -274,6 +275,7 @@
 			}),
 			bus.on('SessionSaved', reread),
 			bus.on('SessionReviewed', reread),
+			bus.on('TypedSwimRecorded', reread),
 			bus.on('AnalysisQueueDrained', reread),
 			bus.on('PlanAdapted', reread),
 			bus.on('PlanEvidenceRefreshed', reread),
@@ -356,6 +358,8 @@
 			problem = m.open_page_fail(String(cause));
 		}
 	}
+	/** Whether the panel to type a swim in is open. */
+	let typing = $state(false);
 	/** What a button of today does. */
 	const go = (action: HomeAction) =>
 		open(async () => {
@@ -374,9 +378,11 @@
 						: goto(resolve('/player'), { state });
 				}
 				case 'ride':
-					if (action.sport === 'swim') return goto(resolve('/activities/swim'));
 					await setOff();
 					return goto(resolve('/player'), { state: { sport: action.sport } });
+				case 'type':
+					typing = true;
+					return;
 				case 'activity':
 					return goto(resolve('/activity/[id]', { id: action.id }));
 				case 'library':
@@ -577,6 +583,7 @@
 		{/if}
 	{/snippet}
 </HomeFrame>
+<TypedSwimSheet bind:open={typing} asksWhen onsaved={() => void refresh()} />
 
 <style>
 	.alert {

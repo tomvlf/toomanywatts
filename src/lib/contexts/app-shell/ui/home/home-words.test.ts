@@ -208,6 +208,14 @@ describe('Today', () => {
 		});
 	});
 
+	it('has nothing to start for a swim: a workout to read, and the swim to type in', () => {
+		expect(homeToday({ day: null, note: null, last: listed({ sport: 'swim' }) })).toMatchObject({
+			title: 'Free day',
+			main: { kind: 'library', label: 'Pick one', preset: { sport: 'swim' } },
+			quiet: { kind: 'type', label: 'Type it in' }
+		});
+	});
+
 	it('names the goal on its day and asks for a new one after it', () => {
 		const goal = { id: 'goal', name: 'Gran fondo', date: TODAY, priority: 'A' } as const;
 		expect(todayOf({ plan: { goal } })).toMatchObject({

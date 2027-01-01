@@ -85,8 +85,7 @@ function byDateThenId(left: PlanSyncSession, right: PlanSyncSession): number {
  * flattened into one date-ordered list with every status kept and no load invented.
  */
 export const readPlanForSync =
-	(plans: PlanRepository) =>
-	async (): Promise<Result<PlanSyncDto | null>> => {
+	(plans: PlanRepository) => async (): Promise<Result<PlanSyncDto | null>> => {
 		const latest = await plans.getLatest();
 		if (!latest.ok) return err(`Cannot load the latest coaching plan: ${latest.error}`);
 		const plan = latest.value;

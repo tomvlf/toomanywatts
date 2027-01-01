@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { application, bus, selectedSport } from '$lib/composition';
+	import { application, bus, selectedSport, showUsedSports, shownSports } from '$lib/composition';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import type { TimeMachine } from '$lib/contexts/analysis/application/queries/time-machine';
 	import TimeMachinePage from '$lib/contexts/analysis/ui/time-machine/TimeMachinePage.svelte';
-	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
+	import { defaultSport, getSport, type SportId } from '$lib/shared-kernel/sports';
 	import { err, type Result } from '$lib/shared-kernel/types';
 	import { onNewDay } from '../new-day';
 
@@ -30,6 +30,7 @@
 	onMount(() => {
 		setBleed(true);
 		void load();
+		void showUsedSports();
 		const stop = [
 			onNewDay(() => void load()),
 			bus.on('ThresholdsChanged', () => void load()),
@@ -48,7 +49,7 @@
 
 <TimeMachinePage
 	{result}
-	sports={Object.values(SPORTS)}
+	sports={shownSports.list}
 	{sport}
 	onSport={(id) => (sport = selectedSport.id = id)}
 />

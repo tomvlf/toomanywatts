@@ -51,14 +51,16 @@ export const en = {
 	remove: 'Remove',
 	estimate: 'Estimate',
 	optional: 'Optional',
-	add_typed_swim: 'Add a typed swim',
+	add_typed_swim: 'Type a swim in',
 	typed_in: 'Typed in',
-	typed_swim: 'Typed swim',
-	distance_metres: 'Distance (metres)',
-	duration_minutes: 'Duration (minutes)',
-	session_effort: 'Perceived effort (RPE, optional)',
-	typed_swim_load_help:
-		'Load uses distance, time and CSS. Without CSS it stays --; RPE is kept for Coach.',
+	your_swim: 'Your swim',
+	swim_when: 'When',
+	swim_distance: 'Distance (m)',
+	swim_time: 'Time (h:mm)',
+	how_hard: 'How hard, 1 to 10',
+	enter_swim_when: 'Choose the day and the time.',
+	enter_swim_distance: 'Enter the distance in whole metres, for example 1500.',
+	enter_swim_time: 'Enter the time as h:mm, for example 0:45.',
 
 	/** Stat and channel names. */
 	stat_distance: 'Distance',

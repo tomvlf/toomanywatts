@@ -60,7 +60,9 @@ test('a double click on Close closes the panel and stays on Settings', async ({ 
 	await page.goto('/athlete');
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await card(page, 'status').click();
-	await settingsPanel(page, 'status').getByRole('button', { name: 'Close', exact: true }).dblclick();
+	await settingsPanel(page, 'status')
+		.getByRole('button', { name: 'Close', exact: true })
+		.dblclick();
 	await expect(settingsPanel(page, 'status')).toBeHidden();
 	await card(page, 'bike').click();
 	await expect(settingsPanel(page, 'bike')).toBeVisible();

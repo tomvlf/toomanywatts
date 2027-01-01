@@ -4,6 +4,7 @@
  */
 
 import type { EventBus } from '$lib/shared-kernel/events';
+import { SPORTS } from '$lib/shared-kernel/sports';
 import {
 	isTypedSwimReplacement,
 	sameLocalDay,
@@ -67,6 +68,8 @@ export function AddTypedSwim(deps: {
 			return err('Swim distance must be greater than zero metres.');
 		if (!Number.isFinite(input.durationSeconds) || input.durationSeconds <= 0)
 			return err('Swim duration must be greater than zero seconds.');
+		if (input.distanceM / input.durationSeconds > SPORTS.swim!.topSpeed!)
+			return err('Nobody swims that fast. Check the distance and the time.');
 		if (
 			input.sessionRpe !== null &&
 			(!Number.isInteger(input.sessionRpe) || input.sessionRpe < 0 || input.sessionRpe > 10)

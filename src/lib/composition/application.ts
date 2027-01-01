@@ -9,6 +9,7 @@ import { registerContexts } from './container';
 import { startIntervalsSync } from './integrations';
 import { bus, loadOnce } from './shared';
 import { composeTerrain } from './terrain';
+import { readUsedSports } from './used-sports';
 import { composeWorkouts } from './workouts';
 
 /**
@@ -27,6 +28,12 @@ async function compose() {
 		...analysis,
 		...terrain.operations,
 		...coaching.operations,
+		/** The sports with a threshold, a planned session or an activity. */
+		usedSports: readUsedSports({
+			thresholds: bindings.athleteInputs.thresholds,
+			plans: bindings.planRepository,
+			recordings: bindings.recordingRepository
+		}),
 		saveSession: bindings.saveSession(bindings.rideSessionRepository, bus)
 	};
 }

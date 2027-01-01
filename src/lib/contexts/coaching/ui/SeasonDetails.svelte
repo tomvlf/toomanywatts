@@ -95,16 +95,14 @@
 		sortKey = key;
 	}
 	/** The columns of the table. */
-	const columns = $derived(
-		[
-			{ key: 'number', label: m.week },
-			{ key: 'phase', label: m.phase },
-			{ key: 'targetMinutes', label: m.target_min },
-			{ key: 'scheduledMinutes', label: m.scheduled_min },
-			{ key: 'hardMinutes', label: m.hard_min },
-			{ key: 'sessions', label: m.sessions }
-		] as readonly { key: SortKey; label: string }[]
-	);
+	const columns = $derived([
+		{ key: 'number', label: m.week },
+		{ key: 'phase', label: m.phase },
+		{ key: 'targetMinutes', label: m.target_min },
+		{ key: 'scheduledMinutes', label: m.scheduled_min },
+		{ key: 'hardMinutes', label: m.hard_min },
+		{ key: 'sessions', label: m.sessions }
+	] as readonly { key: SortKey; label: string }[]);
 </script>
 
 <details>

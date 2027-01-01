@@ -84,20 +84,6 @@ export function posterSize(art: PosterId): string {
 /** Templates that are another aim for the same event, offered as an option of its poster. */
 const FASTER: Readonly<Record<string, string>> = { 'gran-fondo': 'gran-fondo-perform' };
 
-const TEMPLATE_WORDS = {
-	'swim-1500': 'goal_swim_1500',
-	'open-water-3': 'goal_open_water_3',
-	'open-water-5': 'goal_open_water_5'
-} as const;
-
-/** Read a swimming goal's localized name and size, or keep its authored template name. */
-function templateWords(template: GoalTemplate): { name: string; size: string } {
-	const key = TEMPLATE_WORDS[template.id as keyof typeof TEMPLATE_WORDS];
-	if (!key) return { name: template.name, size: '' };
-	const m = messages();
-	return { name: m[`${key}_name`], size: m[`${key}_size`] };
-}
-
 /** One poster to choose, with the templates it stands for. */
 export type PosterGoal = Readonly<{
 	/** The unique name of the goal. */
@@ -134,14 +120,11 @@ export function posterGoals(templates: readonly GoalTemplate[]): PosterGoal[] {
 		.sort((a, b) => place(a.id) - place(b.id))
 		.map((template): PosterGoal => {
 			const art = isPoster(template.id) ? template.id : 'gran-fondo';
-			const words = isPoster(template.id)
-				? { name: posterName(template.id), size: posterSize(template.id) }
-				: templateWords(template);
 			return {
 				id: template.id,
 				art,
-				name: words.name,
-				size: words.size,
+				name: isPoster(template.id) ? posterName(template.id) : template.name,
+				size: isPoster(template.id) ? posterSize(template.id) : '',
 				template,
 				faster: byId.get(FASTER[template.id] ?? '') ?? null
 			};

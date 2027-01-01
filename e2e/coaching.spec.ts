@@ -620,7 +620,9 @@ test('creates a plan capped by its days with the selected periodization and goal
 				value.onsuccess = () => resolve(value.result);
 				value.onerror = () => reject(value.error);
 			});
-		const plans = await read(db.transaction('coaching.plan', 'readonly').objectStore('coaching.plan').getAll());
+		const plans = await read(
+			db.transaction('coaching.plan', 'readonly').objectStore('coaching.plan').getAll()
+		);
 		db.close();
 		return plans;
 	});

@@ -21,7 +21,7 @@ import { dropSummaries, keepSummaries } from '../digests';
 import { splitRecording } from '../../domain/samples';
 
 /** The IDs of the typed swims: everything that starts with their prefix. */
-const typedSwims = IDBKeyRange.bound(TYPED_SWIM_PREFIX, `${TYPED_SWIM_PREFIX}\uffff`);
+const typedSwimKeys = () => IDBKeyRange.bound(TYPED_SWIM_PREFIX, `${TYPED_SWIM_PREFIX}\uffff`);
 
 /** The stored start of a recording: its own stamp, else its first sample. */
 function recordingStart(row: Recording): number | null {
@@ -176,7 +176,7 @@ export function importedActivityStore(
 							const fresh = bundles.filter((bundle) => !here.includes(bundle));
 							const arrived = fresh.map(({ recording }) => recording);
 							const typed = arrived.some(({ sport }) => sportId(sport) === 'swim')
-								? await recordings.getAll(typedSwims)
+								? await recordings.getAll(typedSwimKeys())
 								: [];
 							const replaced = typedSwimReplacements(typed, arrived);
 							for (const { id } of replaced.values()) {

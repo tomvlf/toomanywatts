@@ -13,7 +13,6 @@ import type { Messages } from './messages';
 export const PAGE_TITLES: Readonly<Record<string, keyof Messages>> = {
 	'/': 'title_home',
 	'/activities': 'title_activities',
-	'/activities/swim': 'title_swim',
 	'/activity/[id]': 'title_activity',
 	'/athlete': 'title_athlete',
 	'/calendar': 'title_calendar',

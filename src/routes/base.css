@@ -260,6 +260,12 @@
 	--poster-city-sky-1: #ff9f7a;
 	--poster-city-ink: #3a1230;
 
+	/* Pool page (docs/prototypes/home/19-at-the-pool.html): the lanes, the one you swim in and its words. */
+	--pool-calm: #5cc4d0;
+	--pool-water: #8ce5e7;
+	--pool-deep: #0d5a6c;
+	--pool-ink: #06333d;
+
 	/*
 	 * Athlete page: the text over the picture, the same in every scheme, like the goal posters.
 	 */

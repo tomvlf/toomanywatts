@@ -155,7 +155,7 @@ for (const [name, width, height] of [
 			Date.now = () => Date.UTC(2026, 11, 22, 12);
 		});
 		await page.goto('/coach');
-		const goal = page.getByRole('button', { name: /^3 km open-water swim/ });
+		const goal = page.getByRole('button', { name: /^3 km swim/ });
 		await expect(goal).toBeVisible();
 		await expect(goal.locator('svg')).toBeVisible();
 		await page.screenshot({ path: testInfo.outputPath(`swim-goals-${name}.png`) });

@@ -29,7 +29,6 @@ export const nl: Messages = {
 
 	title_home: 'Home',
 	title_activities: 'Activiteiten',
-	title_swim: 'Zwemmen invoeren',
 	title_pool: 'In het zwembad',
 	title_activity: 'Activiteit',
 	title_athlete: 'Atleet',
@@ -176,6 +175,7 @@ export const nl: Messages = {
 
 	action_start: 'Starten',
 	action_pool: 'In het zwembad',
+	type_it_in: 'Typ het in',
 	pick_one: 'Kies een training',
 	first_sport: (sport) => `${sport} : eerste keer`,
 	no_plan_needed: 'Geen plan nodig',

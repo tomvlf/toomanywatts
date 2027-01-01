@@ -98,7 +98,8 @@
 
 	{#if replanned && isReplan(replanned)}
 		<p class="replanned" role="status">
-			{m.replanned} <time datetime={new Date(replanned.at).toISOString()}>
+			{m.replanned}
+			<time datetime={new Date(replanned.at).toISOString()}>
 				{formatDate(replanned.at)}
 			</time>
 			· <a href="#audit-heading">{changeSummary(replanned.changes?.length ?? 0)}</a>

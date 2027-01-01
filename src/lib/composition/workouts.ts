@@ -7,6 +7,7 @@ import { savedWorkouts } from './saved-workouts';
 import { recordStore } from '../contexts/persistence/infrastructure/database';
 import { rideSessionReader } from '../contexts/persistence/infrastructure/repositories/ride-session.idb';
 import { readWorkoutSessions } from '../contexts/riding/application/queries/session-workout';
+import { localDay } from '../contexts/analysis/application/queries/activity-calendar';
 import { readThresholdsInEffect } from '../contexts/analysis/application/queries/thresholds';
 import { readLibrary } from '../contexts/workouts/application/queries/library';
 import type { PaceSecondsReader } from '../contexts/workouts/domain/services/distance';
@@ -45,7 +46,8 @@ export function composeWorkouts(bindings: Bindings) {
 		readSavedWorkouts: saved.read,
 		saveWorkoutForLater: saved.save,
 		unsaveWorkout: saved.remove,
-		poolProgress: localPoolProgress(),
+		/** How far the swimmer is at the pool today. */
+		poolProgress: localPoolProgress(() => localDay(clock.now())),
 		/**
 		 * Recent workouts: which workouts were ridden lately, newest first, each once.
 		 * Joins ride sessions (which workout) with recordings (when). Imports are ignored.

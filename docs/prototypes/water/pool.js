@@ -47,47 +47,13 @@
 	let awake = false;
 	const icon = (d) =>
 		`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-	const { fill, line, n, dice } = D;
-	/** The water of one lane from above: light that dances, the black line and the rope under it. */
-	const water = (w, h, seed, near) => {
-		const roll = dice(seed + 3);
-		const y = h * (near ? 0.68 : 0.5);
-		const floats = P.range(Math.ceil(w / 15) + 1, (i) => {
-			const red = Math.floor(i / 4) % 2;
-			return `<rect x="${i * 15 - 6}" y="${n(h - 8)}" width="12.500" height="8" rx="3.200" fill="${red ? '#f0533f' : '#fffaf0'}"/><rect x="${i * 15 - 6}" y="${n(h - 3.4)}" width="12.500" height="3.400" rx="1.700" fill="${red ? '#b0281f' : '#d8cdb8'}"/>`;
-		}).join('');
-		return (
-			fill(
-				P.box(-10, y - (near ? 8 : 4), w + 20, near ? 16 : 8),
-				'#0d5a6c',
-				`opacity="${near ? 0.3 : 0.2}"`
-			) +
-			line(
-				P.range(Math.ceil((w * h) / 2600), () => {
-					const [x, yy, s] = [roll() * w, roll() * (h - 14), 0.7 + roll() * 0.7];
-					return `M${n(x)} ${n(yy)}q${n(7 * s)} ${n(-5 * s)} ${n(14 * s)} 0t${n(14 * s)} 0`;
-				}).join(''),
-				'#fff',
-				1.4,
-				`opacity="${near ? 0.6 : 0.3}"`
-			) +
-			`<rect x="-4" y="${n(h - 5.4)}" width="${w + 8}" height="2" fill="#0d5a6c"/>` +
-			floats
-		);
-	};
 	/** Draws the water in every lane, once each lane has its height. */
 	const paint = () => {
 		document.querySelectorAll('.lane').forEach((lane, i) => {
 			const [w, h] = [lane.clientWidth, lane.clientHeight];
 			const svg = lane.querySelector(':scope > svg');
 			svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-			const near = i === now;
-			const k = Math.min(1.5, (0.3 * w) / 90, (h - 76) / 92);
-			svg.innerHTML =
-				water(w, h, i, near) +
-				(near
-					? `<g class="you"><g transform="translate(${n(w * 0.68)} ${n(h * 0.68)}) scale(${n(k)})">${WATERPOSTERS.above(F.WHO[who], i % 2 ? -1 : 1)}</g></g>`
-					: '');
+			svg.innerHTML = WATERPOSTERS.lane(w, h, i, i === now ? who : null);
 		});
 	};
 	const show = () => {

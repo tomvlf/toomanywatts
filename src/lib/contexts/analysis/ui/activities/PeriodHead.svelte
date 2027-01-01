@@ -18,6 +18,7 @@
 		show,
 		step,
 		search,
+		typeSwim = null,
 		numbers
 	}: {
 		/** Which screen is shown. */
@@ -38,6 +39,8 @@
 		step: (by: -1 | 1) => void;
 		/** Opens the search. */
 		search: () => void;
+		/** Opens the panel to type a swim in; null for somebody who never swims. */
+		typeSwim?: (() => void) | null;
 		/** Opens all numbers. */
 		numbers: () => void;
 	} = $props();
@@ -81,6 +84,17 @@
 			</button>
 		{/each}
 	</div>
+	{#if typeSwim}
+		<button
+			type="button"
+			class="search"
+			aria-label={m.add_typed_swim}
+			aria-haspopup="dialog"
+			onclick={typeSwim}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+		</button>
+	{/if}
 	<button
 		type="button"
 		class="search"

@@ -29,7 +29,6 @@ export const fr: Messages = {
 
 	title_home: 'Accueil',
 	title_activities: 'Activités',
-	title_swim: 'Saisir une nage',
 	title_pool: 'À la piscine',
 	title_activity: 'Activité',
 	title_athlete: 'Athlète',
@@ -176,6 +175,7 @@ export const fr: Messages = {
 
 	action_start: 'Démarrer',
 	action_pool: 'À la piscine',
+	type_it_in: 'Saisir',
 	pick_one: 'Choisir une séance',
 	first_sport: (sport) => `${sport} : première fois`,
 	no_plan_needed: 'Aucun plan nécessaire',

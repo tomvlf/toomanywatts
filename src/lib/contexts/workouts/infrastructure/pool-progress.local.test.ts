@@ -12,14 +12,15 @@ function storage() {
 		removeItem: (key: string) => void rows.delete(key)
 	};
 }
+const today = () => '2027-01-01';
 
 describe('localPoolProgress', () => {
 	it('keeps completed steps on this device and clamps them to the workout', () => {
 		const local = storage();
-		const progress = localPoolProgress(() => local);
+		const progress = localPoolProgress(today, () => local);
 		expect(progress.read('library:swim', 8)).toMatchObject({ ok: true, value: 0 });
 		expect(progress.write('library:swim', 3, 8)).toMatchObject({ ok: true, value: 3 });
-		expect(localPoolProgress(() => local).read('library:swim', 8)).toMatchObject({
+		expect(localPoolProgress(today, () => local).read('library:swim', 8)).toMatchObject({
 			ok: true,
 			value: 3
 		});
@@ -29,21 +30,41 @@ describe('localPoolProgress', () => {
 		expect(progress.read('library:swim', 8)).toMatchObject({ ok: true, value: 0 });
 	});
 
-	it('treats malformed values as no progress and reports blocked storage', () => {
+	it('starts the same swim at its first step again on another day', () => {
 		const local = storage();
-		local.setItem('tmw:pool-progress:library%3Aswim', 'not-a-number');
-		const progress = localPoolProgress(() => local);
-		expect(progress.read('library:swim', 8)).toMatchObject({ ok: true, value: 0 });
+		localPoolProgress(today, () => local).write('library:swim', 8, 8);
+		const nextWeek = localPoolProgress(
+			() => '2027-01-08',
+			() => local
+		);
+		expect(nextWeek.read('library:swim', 8)).toMatchObject({ ok: true, value: 0 });
+		nextWeek.write('library:swim', 2, 8);
+		expect(nextWeek.read('library:swim', 8)).toMatchObject({ ok: true, value: 2 });
+		expect(local.rows.size).toBe(1);
+	});
+
+	it('treats malformed values as no progress', () => {
+		const local = storage();
+		const progress = localPoolProgress(today, () => local);
+		for (const value of ['not-a-number', '3', '2027-01-01', '2027-01-01 much']) {
+			local.setItem('tmw:pool-progress:library%3Aswim', value);
+			expect(progress.read('library:swim', 8)).toMatchObject({ ok: true, value: 0 });
+		}
 		expect(progress.write('library:swim', Number.NaN, 8)).toMatchObject({ ok: true, value: 0 });
-		expect(localPoolProgress(() => undefined).read('x', 1).ok).toBe(false);
-		expect(
-			localPoolProgress(() => ({
-				getItem: () => {
-					throw new Error('blocked');
-				},
-				setItem: () => {},
-				removeItem: () => {}
-			})).read('x', 1).ok
-		).toBe(false);
+	});
+
+	it('reports missing and blocked storage for every action', () => {
+		const blocked = () => {
+			throw new Error('blocked');
+		};
+		for (const local of [
+			() => undefined,
+			() => ({ getItem: blocked, setItem: blocked, removeItem: blocked })
+		]) {
+			const progress = localPoolProgress(today, local);
+			expect(progress.read('x', 1).ok).toBe(false);
+			expect(progress.write('x', 1, 1).ok).toBe(false);
+			expect(progress.clear('x').ok).toBe(false);
+		}
 	});
 });

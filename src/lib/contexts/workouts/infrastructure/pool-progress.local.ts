@@ -18,21 +18,27 @@ const clamp = (done: number, total: number) =>
 		? Math.min(Math.max(0, Math.floor(done)), Math.max(0, Math.floor(total)))
 		: 0;
 
-/** Create a pool-progress repository backed by local browser storage. */
-export function localPoolProgress(storage: () => Storage | undefined = browserStorage) {
+/**
+ * Create a pool-progress repository backed by local browser storage. What is kept belongs to one
+ * day: the same swim next week starts at its first step again.
+ */
+export function localPoolProgress(
+	/** The day it is now, such as "2027-01-01". */
+	today: () => string,
+	storage: () => Storage | undefined = browserStorage
+) {
 	/** Explain why progress cannot be read or saved on this device. */
 	const unavailable = (cause: unknown) =>
 		err(`Pool progress is unavailable on this device: ${String(cause)}`);
 	return {
-		/** Read how many steps of this workout were completed. */
+		/** Read how many steps of this workout were completed today. */
 		read(workoutId: string, total: number): Result<number> {
 			try {
 				const local = storage();
 				if (!local) return unavailable('no local storage');
 				const raw = local.getItem(key(workoutId));
-				if (raw === null) return ok(0);
-				const done = Number(raw);
-				return ok(Number.isFinite(done) ? clamp(done, total) : 0);
+				const [day, done] = raw?.split(' ') ?? [];
+				return ok(day === today() ? clamp(Number(done), total) : 0);
 			} catch (cause) {
 				return unavailable(cause);
 			}
@@ -43,7 +49,7 @@ export function localPoolProgress(storage: () => Storage | undefined = browserSt
 				const local = storage();
 				if (!local) return unavailable('no local storage');
 				const saved = clamp(done, total);
-				local.setItem(key(workoutId), String(saved));
+				local.setItem(key(workoutId), `${today()} ${saved}`);
 				return ok(saved);
 			} catch (cause) {
 				return unavailable(cause);

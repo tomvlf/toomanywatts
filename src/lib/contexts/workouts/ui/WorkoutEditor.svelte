@@ -4,9 +4,10 @@
 The page on which the athlete makes a workout.
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { application } from '$lib/composition';
+	import { application, showUsedSports, shownSports } from '$lib/composition';
 	import { defaultSport, sportName } from '$lib/shared-kernel/sports';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import {
@@ -22,11 +23,16 @@ The page on which the athlete makes a workout.
 	/** The active language's words; the layout re-mounts this page on a switch. */
 	const m = messages();
 	/** The sports, each with what its steps can ask. */
-	const sports = editorSports();
+	const all = editorSports();
+	/** The sports to choose from. */
+	const sports = $derived(
+		all.filter(({ id }) => shownSports.list.some((shown) => shown.id === id))
+	);
+	onMount(() => void showUsedSports());
 	/** The words for each kind of target. */
 	const labels = { pace: m.target_pace, hr: m.target_hr, power: m.target_power };
 	/** The sport the page starts with. */
-	const initial = sports.find((entry) => entry.id === defaultSport) ?? sports[0];
+	const initial = all.find((entry) => entry.id === defaultSport) ?? all[0];
 	/** The chosen sport. */
 	let sport = $state.raw(initial);
 	/** The typed name. */

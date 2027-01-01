@@ -8,8 +8,7 @@
 	import { hours } from '$lib/shared-kernel/format';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { ROAD } from '$lib/ui/art/road.js';
-	import type { GoalLook } from '$lib/ui/art/goals.js';
-	import { landOf, loadLand } from '../posters/land';
+	import { goalLand } from '../posters/goal-land.svelte';
 	import RoadLand from './RoadLand.svelte';
 	import CoachIcon from './CoachIcon.svelte';
 	import type { PosterId } from '../posters/poster';
@@ -141,7 +140,7 @@
 		at = place();
 		frame = roadFrame(size, season, at);
 		landScene?.move(at);
-		if (riderElement) goalLook.stroke?.(riderElement, at);
+		if (riderElement) goalLook?.stroke?.(riderElement, at);
 		// Report the week under the bike, but not during the opening ride.
 		if (run <= 0) {
 			const under = weekUnder(season, at);
@@ -343,26 +342,14 @@
 		});
 	});
 
-	/** The land of this goal, with its water drawing when it has one. */
-	let goalLook = $state<GoalLook>(untrack(() => landOf(art)));
-	$effect(() => {
-		let active = true;
-		goalLook = landOf(art);
-		void loadLand(art)
-			.then((value) => {
-				if (active) goalLook = value;
-			})
-			.catch(() => {
-				if (active) goalLook = landOf(art);
-			});
-		return () => {
-			active = false;
-		};
-	});
+	/** The land of this goal; null while its water drawing is on its way. */
+	const goalsLand = goalLand(() => art);
+	/** The same land, as the drawings take it. */
+	const goalLook = $derived(goalsLand.look);
 
 	/** The land of this season: drawn once for each size, after that only moved. */
 	const land = $derived.by(() => {
-		if (!size) return null;
+		if (!size || !goalLook) return null;
 		const sized = size;
 		return ROAD.land({
 			size: sized,
@@ -377,7 +364,7 @@
 		});
 	});
 	/** You, seen from behind, with the stroke of a sport on the water. */
-	const rider = $derived(goalLook.you?.(who) ?? ROAD.rider(who, sport === 'run'));
+	const rider = $derived(goalLook?.you?.(who) ?? ROAD.rider(who, sport === 'run'));
 	let riderElement = $state<HTMLElement>();
 </script>
 
@@ -398,10 +385,10 @@
 	<div id="track">
 		<div class="stage" bind:this={stage}>
 			{#key land}
-				{#if land}<RoadLand bind:this={landScene} {land} {at} split={!!goalLook.water} />{/if}
+				{#if land}<RoadLand bind:this={landScene} {land} {at} split={!!goalLook?.water} />{/if}
 			{/key}
 			<div id="stops">
-				{#if frame}
+				{#if frame && goalLook}
 					{#each frame.stops as stop (stop.index)}
 						{const place = $derived(
 							size ? stoneStop(stop, size, season, at, wide, goalLook.water?.wide ?? 1) : stop
@@ -464,7 +451,7 @@
 					<span><b>{goalName}</b>{goalLabel}</span>
 				</p>
 			{/if}
-			{#if frame}
+			{#if frame && goalLook}
 				<span
 					class={['rider', { wide, water: !!goalLook.water }]}
 					id="rider"

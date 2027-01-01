@@ -133,6 +133,9 @@ const pairs: [string, string, number][] = [
 	// The Athlete bottle hero: ink text over the hero and the scene, the drink on the glass.
 	// The Time machine "Sunny side": ink on the sunlit dunes, road text on the shade, the badges.
 	['--time-ink', '--time-sky', TEXT],
+	['--pool-ink', '--pool-calm', TEXT],
+	['--pool-ink', '--pool-water', TEXT],
+	['--poster-paper', '--pool-ink', TEXT],
 	['--time-ink', '--time-near', TEXT],
 	['--time-ink', '--poster-paper', TEXT],
 	['--poster-paper', '--time-ink', TEXT],

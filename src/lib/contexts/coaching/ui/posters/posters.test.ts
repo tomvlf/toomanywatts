@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOAL_TEMPLATES } from '../../domain/services/goal-templates';
 import { GOALS } from '$lib/ui/art/goals.js';
-import { drawPoster, loadLand } from './land';
+import { drawPoster, landOf, loadLand } from './land';
 import { POSTERS, planArt, posterFor, posterGoals, tone, type PosterId } from './poster';
 
 const css = readFileSync('src/routes/base.css', 'utf8');
@@ -18,11 +18,11 @@ describe('posterGoals', () => {
 		for (const template of GOAL_TEMPLATES) expect(posterFor(goals, template.id)).toBeDefined();
 		expect(posterFor(goals, 'swim-1500')).toMatchObject({
 			name: '1,500 m swim',
-			size: '1,500 m',
+			size: 'In the pool',
 			art: 'swim-1500'
 		});
-		expect(posterFor(goals, 'open-water-3')).toMatchObject({ name: '3 km open-water swim' });
-		expect(posterFor(goals, 'open-water-5')).toMatchObject({ name: '5 km open-water swim' });
+		expect(posterFor(goals, 'open-water-3')).toMatchObject({ name: '3 km swim' });
+		expect(posterFor(goals, 'open-water-5')).toMatchObject({ name: '5 km swim' });
 	});
 
 	it('offers a faster aim on its event instead of a second poster', () => {
@@ -57,7 +57,11 @@ it('gives a saved plan the art of its goal, and one without a known goal the art
 
 it('loads water posters and land only for the goals that have them', async () => {
 	expect(await loadLand('gran-fondo')).toBe(GOALS.fondo);
+	expect(landOf('gran-fondo')).toBe(GOALS.fondo);
+	// Not the mountains of another goal while the lake is on its way.
+	expect(landOf('open-water-3')).toBeNull();
 	const look = await loadLand('open-water-3');
+	expect(landOf('open-water-3')).toBe(look);
 	expect(look).toMatchObject({ sport: 'swim', water: { wide: 2.3, floats: true } });
 	expect(look.season).toBeTypeOf('function');
 	expect(await drawPoster('swim-1500', 174, 140)).toContain('<');

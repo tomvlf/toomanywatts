@@ -98,8 +98,7 @@ export class WorkoutChoice {
 			? (a: WorkoutReference, b: WorkoutReference) =>
 					b.minutes - a.minutes || Number(a.intensity === 'hard') - Number(b.intensity === 'hard')
 			: (a: WorkoutReference, b: WorkoutReference) =>
-					Number(b.intensity === 'hard') - Number(a.intensity === 'hard') ||
-					bucket(b) - bucket(a);
+					Number(b.intensity === 'hard') - Number(a.intensity === 'hard') || bucket(b) - bucket(a);
 		return [...candidates].sort(
 			(a, b) =>
 				preference(a, b) ||

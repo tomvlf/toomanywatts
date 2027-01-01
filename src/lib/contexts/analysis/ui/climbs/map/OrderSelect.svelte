@@ -13,7 +13,9 @@
 	value={sort}
 	onchange={(event) => onsort(event.currentTarget.value as SortKey)}
 >
-	{#each Object.entries(SORTS) as [key, entry] (key)}<option value={key}>{entry.name}</option>{/each}
+	{#each Object.entries(SORTS) as [key, entry] (key)}<option value={key}>
+			{entry.name}
+		</option>{/each}
 </select>
 
 <style>

@@ -123,11 +123,11 @@ export const en = {
 	poster_fitness_name: 'Get fitter',
 	poster_fitness_size: 'No event',
 	goal_swim_1500_name: '1,500 m swim',
-	goal_swim_1500_size: '1,500 m',
-	goal_open_water_3_name: '3 km open-water swim',
-	goal_open_water_3_size: '3 km',
-	goal_open_water_5_name: '5 km open-water swim',
-	goal_open_water_5_size: '5 km',
+	goal_swim_1500_size: 'In the pool',
+	goal_open_water_3_name: '3 km swim',
+	goal_open_water_3_size: 'Open water',
+	goal_open_water_5_name: '5 km swim',
+	goal_open_water_5_size: 'Open water',
 
 	/** The week strip and the lands of Home and Coach. */
 	day_aria: (date: string, isToday: boolean, said: string) =>

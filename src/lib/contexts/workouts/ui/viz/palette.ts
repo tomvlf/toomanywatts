@@ -11,5 +11,4 @@ import { messages } from '../messages';
 export const segmentFill = (segment: Readonly<{ zone: Zone | null }>) => zoneFill(segment.zone);
 
 /** A zone's name, so colour is never the only cue; null when the step has no zone. */
-export const zoneName = (zone: Zone | null) =>
-	zone === null ? null : messages().zones[zone];
+export const zoneName = (zone: Zone | null) => (zone === null ? null : messages().zones[zone]);

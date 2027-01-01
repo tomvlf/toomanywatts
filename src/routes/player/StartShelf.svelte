@@ -70,6 +70,8 @@
 		if (first && shelf) shelf.scrollLeft = 0;
 	});
 
+	/** The sports this phone or trainer can record. */
+	const recorded = Object.values(SPORTS).filter(({ records }) => records);
 	/** The empty record: vinyl only. */
 	const EMPTY: RideDisc = { pieces: [], total: 3600, at: null };
 
@@ -96,7 +98,7 @@
 			<h2>{m.up_next}</h2>
 			{#if showSport}
 				<div class="sports" role="radiogroup" aria-label={m.sport}>
-					{#each Object.values(SPORTS) as option (option.id)}
+					{#each recorded as option (option.id)}
 						<label class="sport">
 							<input
 								type="radio"

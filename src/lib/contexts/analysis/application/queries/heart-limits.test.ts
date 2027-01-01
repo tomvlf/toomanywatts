@@ -24,10 +24,7 @@ const mornings = (count: number, restingHr: number | null): MorningReading[] =>
 	}));
 
 const read = (rows: RecordingSummary[], nights: MorningReading[]) =>
-	readHeartLimits(
-		{ summaries: async () => rows },
-		new MemoryMorningReadingRepository(nights)
-	)();
+	readHeartLimits({ summaries: async () => rows }, new MemoryMorningReadingRepository(nights))();
 
 it('gives both limits when the readings and the peaks allow them', async () => {
 	const result = await read([ride('a', 181), ride('b', 190)], mornings(10, 48));

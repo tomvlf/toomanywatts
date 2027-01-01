@@ -195,7 +195,7 @@ export const SWIM_1500_TEMPLATE: GoalTemplate = {
 export const OPEN_WATER_3_TEMPLATE: GoalTemplate = {
 	id: 'open-water-3',
 	version: 1,
-	name: '3 km open-water swim',
+	name: '3 km swim',
 	sport: 'swim',
 	stages: 1,
 	required: {
@@ -209,7 +209,7 @@ export const OPEN_WATER_3_TEMPLATE: GoalTemplate = {
 export const OPEN_WATER_5_TEMPLATE: GoalTemplate = {
 	id: 'open-water-5',
 	version: 1,
-	name: '5 km open-water swim',
+	name: '5 km swim',
 	sport: 'swim',
 	stages: 1,
 	required: {

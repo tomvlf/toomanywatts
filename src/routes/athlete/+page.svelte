@@ -5,7 +5,7 @@
 	// heart limits follow the sport switch and the figure switch. Every write goes through the
 	// threshold sheet; the figure choice is kept on this device only.
 	import { onMount, tick } from 'svelte';
-	import { application, bus, selectedSport } from '$lib/composition';
+	import { application, bus, selectedSport, showUsedSports, shownSports } from '$lib/composition';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import type { HeartLimits } from '$lib/contexts/analysis/application/queries/heart-limits';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
@@ -23,12 +23,10 @@
 	} from '$lib/contexts/analysis/ui/athlete/accept-suggestion';
 	import AthletePanel from '$lib/contexts/analysis/ui/athlete/AthletePanel.svelte';
 	import ThresholdSheet from '$lib/contexts/analysis/ui/athlete/ThresholdSheet.svelte';
-	import { defaultSport, getSport, SPORTS, type SportId } from '$lib/shared-kernel/sports';
+	import { defaultSport, getSport, type SportId } from '$lib/shared-kernel/sports';
 	import { err, type Result } from '$lib/shared-kernel/types';
 	import { onNewDay } from '../new-day';
 
-	/** The sports to choose from. */
-	const sports = Object.values(SPORTS);
 	/**
 	 * The sport drives the scene, the thresholds and the zones; the form always counts every
 	 * sport's load. It starts on the sport chosen last, if this app knows it.
@@ -103,6 +101,7 @@
 		// The page fills the space beside the navigation, like the Coach road.
 		setBleed(true);
 		void readToday();
+		void showUsedSports();
 		void readView();
 		// The figure choice is local; an unreadable store leaves the man chosen for now.
 		void ask((app) => Promise.resolve(app.bodyChoice.read())).then((result) => {
@@ -192,7 +191,7 @@
 </script>
 
 <AthletePanel
-	{sports}
+	sports={shownSports.list}
 	{sport}
 	onSport={chooseSport}
 	{who}

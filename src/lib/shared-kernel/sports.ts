@@ -164,6 +164,18 @@ export function getSport(id: SportId, registry: SportRegistry = SPORTS): Result<
 		: err(`Unsupported sport: ${id}`);
 }
 
+/**
+ * The sports a page offers: those the app can record, and another one only once it is used. So
+ * somebody who never swims sees no swimming.
+ */
+export function offeredSports(
+	used: Iterable<SportId>,
+	registry: SportRegistry = SPORTS
+): SportDescriptor[] {
+	const known = new Set([...used].map(sportId));
+	return Object.values(registry).filter(({ id, records }) => records !== false || known.has(id));
+}
+
 /** The on-screen names of the built-in sports, per locale. */
 const SPORT_NAMES: Record<Locale, Record<string, string>> = {
 	en: { ride: 'Ride', run: 'Run', swim: 'Swim' },
