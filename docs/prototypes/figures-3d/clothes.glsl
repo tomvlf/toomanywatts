@@ -13,6 +13,14 @@ float helmet(vec3 p) {
 		vent = min(vent, cap(m, a, b, 1.05, 0.75));
 		vent = min(vent, cap(m, vec3(x, 6.6 - 0.1 * x * x, 6.6), vec3(x * 0.95, 1.5, 11.6 - 0.11 * x * x), 0.55, 1.0));
 	}
+#ifdef SIDE
+	vent = min(vent, cap(m, vec3(8.6, 0.7, 6.6), vec3(9.5, 2.7, -1.0), 0.85, 1.5));
+	vent = min(vent, cap(m, vec3(9.4, 2.7, -4.6), vec3(7.6, 2.4, -9.6), 1.5, 0.9));
+	vent = min(vent, cap(m, vec3(6.9, 4.5, 7.0), vec3(8.0, 5.6, -0.6), 0.7, 1.15));
+	vent = min(vent, cap(m, vec3(7.8, 5.5, -4.0), vec3(6.0, 4.6, -9.4), 1.2, 0.8));
+	vent = min(vent, cap(m, vec3(5.0, 6.9, 4.4), vec3(5.4, 7.5, -0.8), 0.5, 0.85));
+	vent = min(vent, cap(m, vec3(5.2, 7.3, -3.6), vec3(4.2, 6.6, -8.0), 0.8, 0.5));
+#endif
 	return smax(d, -vent, 0.5) * 1.0;
 }
 Tones helmetInk(vec3 p) {
@@ -20,6 +28,9 @@ Tones helmetInk(vec3 p) {
 	if (ell(q, vec3(9.3, 8.6, 12.0)) < -0.35) return coal();
 	if (q.y < -1.5 - 0.16 * q.z) return shorts();
 	if (abs(abs(q.x) - 1.75) < 0.42) return coral();
+#ifdef SIDE
+	if (abs(q.y - 3.9 + 0.02 * q.z * q.z) < 0.36) return coral();
+#endif
 	return white();
 }
 float brimOf(vec3 p) {
@@ -51,7 +62,12 @@ float leg0(vec3 p, int i, float two) {
 	return d;
 }
 // Where a sleeveless shirt is open: at the arms and at the neck. `c` is a place in the chest.
+#ifdef SIDE
+// From the side hers is small and high, so that the shirt covers all of the chest.
+float armHole(vec3 c) { return length((vec2(abs(c.x), c.y) - vec2(19.6 * mix(1.0, WIDTH, her), mix(-8.5, -4.2, her))) / vec2(1.0, 1.55)) - mix(8.2, 5.2, her) + her * 9.0 * smoothstep(2.0, 6.0, c.z); }
+#else
 float armHole(vec3 c) { return length((vec2(abs(c.x), c.y) - vec2(19.6 * mix(1.0, WIDTH, her), -8.5)) / vec2(1.0, 1.55)) - 8.2; }
+#endif
 float neckHole(vec3 c, float r) { return length((vec2(abs(c.x), c.y) - vec2(0, 4.5)) / vec2(1.0, 0.95)) - r; }
 int footOf(vec3 p) { return length(p - an[0]) < length(p - an[1]) ? 0 : 1; }
 /** A running shoe (11) and its white foam with rubber under it (12). */

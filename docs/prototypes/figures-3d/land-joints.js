@@ -4,8 +4,8 @@
 import { mix, unit, reachFor } from './swimmer-joints.js';
 
 const TAU = 2 * Math.PI;
-const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
-const cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
+export const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
+export const cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
 /** The right, up and front of a part that is turned to the side, leans forward and tips over. */
 export const axes = (turn, lean, tip = 0) => {
 	const [cy, sy, cx, sx, cz, sz] = [turn, lean, tip].flatMap((a) => [Math.cos(a), Math.sin(a)]);
@@ -39,7 +39,7 @@ const curve = (points, t) => {
 		(s3 - s2) * out
 	);
 };
-const round = (t) => ((t % 1) + 1) % 1;
+export const round = (t) => ((t % 1) + 1) % 1;
 /** What the drawing takes from a pose. */
 export const points = (p) => ({
 	hips: p.hips,
@@ -52,13 +52,13 @@ export const points = (p) => ({
 		['sh', 'el', 'wr', 'hand', 'hp', 'kn', 'an', 'toe', 'sole'].map((k) => [k, p[k].flat()])
 	)
 });
-const SIDES = [1, -1];
+export const SIDES = [1, -1];
 
 /* ---- the cyclist ---- */
 /** The bottom bracket, how long a crank is, and how far a pedal is from the middle. */
-const BB = [0, 27, 41];
-const CRANK = 17.2;
-const PEDAL = 12;
+export const BB = [0, 27, 41];
+export const CRANK = 17.2;
+export const PEDAL = 12;
 const ride = (phase, her) => {
 	const t = round(phase);
 	const k = her ? 0.96 : 1;

@@ -1,5 +1,9 @@
 // A runner, seen from behind and a little from above, in a singlet, loose shorts and a cap.
+#ifdef SIDE
+const vec3 SUN = normalize(vec3(0.62, 0.7, 0.24));
+#else
 const vec3 SUN = normalize(vec3(0.6, 0.74, -0.3));
+#endif
 // A hand that is half closed, with the thumb on top.
 float fist(vec3 p, int i) {
 	vec3 c = wr[i] + hand[i] * 5.0, q = p - c;
@@ -31,6 +35,9 @@ vec2 map(vec3 p) {
 	nearer(r, smax(shirt, -b.y - 1.5, 0.5), 1.0);
 	nearer(r, smin(smax(t - 1.1, max(b.y - 5.0, -b.y - 17.0), 0.6), cloth, 2.5), 5.0);
 	nearer(r, capOf(p), 6.0);
+#ifdef SIDE
+	nearer(r, glasses(inHead(p)), 4.0); nearer(r, straps(p), 7.0);
+#endif
 	if (her > 0.5) {
 		vec3 q = inHead(p); float sway = 5.0 * sin(turn * 6.2832 - 0.7), lift = 2.0 * cos(turn * 12.566);
 		vec3 m = vec3(sway * 0.45, -2.5 + lift * 0.5, -14.5);
@@ -40,6 +47,10 @@ vec2 map(vec3 p) {
 	return r;
 }
 Tones paints(vec3 p, float id) {
+#ifdef SIDE
+	if (id == 4.0) return glassInk(inHead(p));
+	if (id == 7.0) return coal();
+#endif
 	if (id == 14.0) return gold();
 	if (id == 13.0) return hair();
 	if (id == 12.0 || id == 11.0) return trainerInk(p, id);
@@ -52,6 +63,9 @@ Tones paints(vec3 p, float id) {
 	if (id == 3.0) {
 		vec3 q = inHead(p);
 		if (q.z < 1.0 && q.y > -4.8 && length(vec2(q.y + 1.4, q.z + 1.0)) > 2.6) return hair();
+#ifdef SIDE
+		return mouth(q);
+#endif
 		return skin();
 	}
 	if (id == 5.0) {
@@ -68,10 +82,19 @@ Tones paints(vec3 p, float id) {
 		if (c.y < -26.5 && c.y > -28.0) return gold();
 		return kit();
 	}
-	// The watch on the left.
-	float s = along(p, el[1], wr[1]);
-	if (length(p - mix(el[1], wr[1], s)) < 5.0 && s > 0.84 && s < 0.98) return coal();
+	// The watch on the left; from the side it is on the arm that you see.
+#ifdef SIDE
+	#define WATCH 0
+#else
+	#define WATCH 1
+#endif
+	float s = along(p, el[WATCH], wr[WATCH]);
+	if (length(p - mix(el[WATCH], wr[WATCH], s)) < 5.0 && s > 0.84 && s < 0.98) return coal();
 	return skin();
 }
-float shines(float id) { return id == 2.0 || id == 3.0 ? 0.4 : id == 13.0 ? 0.5 : id == 11.0 ? 0.3 : 0.0; }
+float shines(float id) { return id == 2.0 || id == 3.0 ? 0.4 : id == 13.0 || id == 4.0 ? 0.5 : id == 11.0 ? 0.3 : 0.0; }
+#ifdef SIDE
+vec4 look(vec2 s) { return seen(s, 0.07, 1100.0, SUN, 0.34, 0.0); }
+#else
 vec4 look(vec2 s) { return seen(s, 0.3, 1100.0, SUN, 0.3, 0.0); }
+#endif
