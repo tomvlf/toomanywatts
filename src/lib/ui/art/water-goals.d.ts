@@ -6,7 +6,6 @@ import type { WaterGoal, WaterSport } from './water-load';
 export type WaterGoalLook = GoalLook &
 	Readonly<{
 		sport: WaterSport;
-		water: Readonly<{ wide: number; floats: boolean }>;
 		season: (input: GoalSeason) => string;
 	}>;
 

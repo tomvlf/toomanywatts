@@ -9,7 +9,7 @@ import { F } from './figures.js';
 import { P } from './places.js';
 export const L = (() => {
 	const { fill, line, n, dice, mix, id } = D;
-	const { leaf, inside, dot, ring, flow } = F;
+	const { leaf, dot } = F;
 	const { circle, box, poly, range, clamp } = P;
 	/** A color that changes from top to bottom; stops are [share, color, opacity]. */
 	const shadeDown = (stops, { flat = false } = {}) => {
@@ -278,20 +278,6 @@ export const L = (() => {
 			wool
 		) +
 		fill('M-6.500 -9.500C-10 -10 -11.500 -6.500 -10 -4.500C-8 -4 -6 -6 -6 -8z', face);
-	/** A kilometre stone as beside French mountain roads. */
-	const milestone = (cap = '#f0533f', body = '#fffaf0', shade = '#e9d8c4', dark = '#c93a2c') => {
-		const stone = 'M-13 0V-20C-13 -30 -7 -34 0 -34C7 -34 13 -30 13 -20V0z';
-		return (
-			`<ellipse cx="3" cy=".500" rx="17" ry="3" fill="#2a0f24" opacity=".22"/>` +
-			fill(stone, body) +
-			inside(
-				stone,
-				fill(box(6.5, -36, 10, 38), shade) +
-					fill(box(-16, -36, 32, 12.5), cap) +
-					fill(box(6.5, -36, 10, 12.5), dark)
-			)
-		);
-	};
 	/** A blown-up arch over the road, with flags and people beside it. */
 	const arch = (color = '#e23a2a', dark = '#b3271c', text = '') =>
 		fill(
@@ -378,7 +364,6 @@ export const L = (() => {
 		waves,
 		under,
 		along,
-		down,
 		peak,
 		ribbon,
 		way,
@@ -388,11 +373,8 @@ export const L = (() => {
 		church,
 		house,
 		sheep,
-		milestone,
 		arch,
 		flag,
-		people,
-		flow,
-		ring
+		people
 	};
 })();

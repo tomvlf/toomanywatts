@@ -175,15 +175,6 @@ export const F = (() => {
 			strip(0.72, 0.34, c.frameLight ?? c.redLight)
 		);
 	};
-	/** A bottle standing on [x, y], leaning over by some degrees; `full` runs from 0 to 1. */
-	const BOTTLE =
-		'M-3.500 0C-4 0 -4.200 -.4 -4.200 -1V-9.200C-4.200 -10.300 -3.400 -10.500 -3.400 -11.400C-3.400 -12.300 -4.200 -12.500 -4.200 -13.600V-15.200C-4.200 -16.900 -3 -17.200 -2.600 -18H2.600C3 -17.200 4.200 -16.900 4.200 -15.200V-13.600C4.200 -12.500 3.400 -12.300 3.400 -11.400C3.400 -10.500 4.200 -10.300 4.200 -9.200V-1C4.200 -.4 4 0 3.500 0z';
-	/** The bottle on its foot, leaning over by some degrees; `full` runs from 0 to 1. */
-	const bottle = ([x, y], lean, full, c, k = 1) =>
-		`<g transform="translate(${n(x)} ${n(y)}) rotate(${lean}) scale(${k})">${fill('M-2.900 -18.200V-20.300C-2.900 -21 -2.400 -21.300 -1.900 -21.300H1.900C2.400 -21.300 2.900 -21 2.900 -20.300V-18.200z', c.ink)}${fill('M-1.200 -21.300V-23C-1.200 -23.700 1.200 -23.700 1.200 -23V-21.300z', c.yellow)}${fill(BOTTLE, '#f4fbff')}${inside(
-			BOTTLE,
-			`<g transform="translate(0 ${n(-1 - 15.5 * full)}) rotate(${-lean})">${`<rect x="-24" y="0" width="48" height="48" fill="${c.drink}"/><rect x="-24" y="0" width="48" height="1.100" fill="${c.foam}"/>`}</g><rect x="1.600" y="-19" width="4" height="20" fill="#0d3338" opacity=".13"/><rect x="-3.200" y="-17" width="1.200" height="15" rx=".6" fill="#fff" opacity=".75"/>`
-		)}</g>`;
 
 	/** The bike in layers: what lies behind the rider, the bike itself and the near crank. */
 	const bike = (c, { crank = 38, lamp = false } = {}) => {
@@ -1195,87 +1186,12 @@ export const F = (() => {
 		line('M-12.400 .600Q-11.400 1.700 -10.400 .600M-8 .600Q-7 1.700 -6 .600', '#6b3a10', 0.7) +
 		line('M10 4.400C4 7.600 -2 7 -5 4.800', dark, 3) +
 		line('M10 3.800C4 7 -2 6.400 -5 4.200', fur, 2.4);
-	/** Rest: lying in a hammock hung between [-34, -66] and [148, -64], a cat on the belly. */
-	const lounger = (who = 'man') => {
-		const c = WHO[who];
-		const [hip, neck] = [
-			[71, -25],
-			[27, -41]
-		];
-		const shoulder = [31, -40];
-		const skull = [10.5, -52];
-		const farKnee = [108, -64];
-		/** The ropes from one end of the hammock. */
-		const rope = (x, y, ends) =>
-			line(ends.map(([a, b]) => `M${x} ${y}L${a} ${b}`).join(''), '#fff3df', 0.9);
-		const back =
-			'M-6 -51C16 -40 36 -34 57 -34C78 -34 98 -39 120 -50C112 -30 88 -12 57 -12C26 -12 2 -30 -6 -51z';
-		const front =
-			'M-6 -51C14 -34 34 -26.500 57 -26.500C80 -26.500 100 -33.500 120 -50C115 -20 90 1 57 1C24 1 -1 -20 -6 -51z';
-		/** A stripe on the cloth of the hammock. */
-		const stripes = (y, color, w) =>
-			line(
-				`M-12 ${-52 + y}C12 ${-34 + y} 34 ${-26 + y} 57 ${-26 + y}C80 ${-26 + y} 102 ${-34 + y} 126 ${-52 + y}`,
-				color,
-				w,
-				flat
-			);
-		const knee = [99, -39];
-		return `<g>${rope(-34, -66, [
-			[-6, -51],
-			[-2, -46],
-			[2, -42]
-		])}${rope(148, -64, [
-			[120, -50],
-			[116, -44],
-			[112, -39]
-		])}${fill(back, '#c9812a')}${fill(
-			blob([
-				[-3, -48],
-				[8, -58],
-				[20, -52],
-				[24, -40],
-				[12, -36],
-				[2, -40]
-			]),
-			'#fff3df'
-		)}${arm([28, -43], [6, -45], c, true, { way: 1, one: 27, two: 25 })}${lower(farKnee, [115, -23], 8, c, true, 'bare')}${upper(hip, farKnee, c, true, true)}${neckOf(neck, skull, c)}${head(skull, -52, c, 'hair')}${seat(hip, c, true)}${upper(hip, knee, c, false, true)}${torso(hip, neck, c, { round: 0, run: true })}${collar(neck, skull, c)}<g transform="translate(55.500 -45.500) rotate(16)">${cat()}</g>${fill(front, '#fbb13c')}${inside(
-			front,
-			stripes(6, '#f0533f', 3.4) +
-				stripes(11.6, '#fff3df', 2) +
-				stripes(17, '#f0533f', 3.4) +
-				fill(
-					'M-10 -40C10 -10 34 -4 57 -4C84 -4 108 -12 124 -44L124 10L-10 10z',
-					'#0d3338',
-					'opacity=".12"'
-				) +
-				fold([20, -34], [30, -18], [36, -2], 1.4, '#cf7a1f', 'opacity=".7"') +
-				fold([72, -26], [70, -14], [62, -1], 1.3, '#cf7a1f', 'opacity=".7"') +
-				fold([88, -30], [84, -16], [74, -3], 1.1, '#cf7a1f', 'opacity=".6"')
-		)}${line(
-			wave([
-				[-6, -51],
-				[14, -36.6],
-				[34, -28.6],
-				[57, -26.5],
-				[80, -28.6],
-				[100, -36.6],
-				[120, -50]
-			]),
-			'#fff3df',
-			1.4
-		)}${lower(knee, [103, 5], 34, c, false, 'bare')}${arm(shoulder, [41, 10], c, false, { way: -1, one: 28.5, two: 26, watch: true })}${hand([41, 10], 82, c, false)}</g>`;
-	};
 
 	return {
 		WHO,
 		cat,
-		lounger,
 		leaf,
 		fold,
-		wheel,
-		bottle,
-		bike,
 		rider,
 		shadow,
 		runShadow,
@@ -1286,21 +1202,16 @@ export const F = (() => {
 		head,
 		torso,
 		leg,
-		lower,
-		upper,
 		neckOf,
 		seat,
 		arm,
 		hand,
-		joints,
 		inside,
 		beside,
 		wave,
 		flow,
-		cuffed,
 		dot,
 		ring,
-		flat,
-		POSES
+		flat
 	};
 })();

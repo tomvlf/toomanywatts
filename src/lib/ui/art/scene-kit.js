@@ -925,7 +925,6 @@ export const KIT = {
 	ridged,
 	waves,
 	under,
-	along,
 	fade,
 	glow,
 	dot,

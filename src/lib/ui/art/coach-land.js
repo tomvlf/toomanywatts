@@ -257,7 +257,7 @@ const scene = (
 					[330, 470, 0.9],
 					[560, 800, 0.9]
 				]) {
-					if (roll() > few * (look.full ?? 1)) continue;
+					if (roll() > few) continue;
 					const x = way * (near + roll() * (far - near)) * spread;
 					// A house or a flock keeps its own meadow.
 					if (Math.abs(x - aside) < (e.wide + 20) * u) continue;

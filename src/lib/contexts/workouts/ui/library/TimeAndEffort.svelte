@@ -11,6 +11,7 @@ hard.
 	import type { Person } from '$lib/ui/art/figure-files';
 	import { LIBRARY, type LibraryStage } from '$lib/ui/art/library.js';
 	import Mini from '$lib/ui/art/Mini.svelte';
+	import { keptLands } from '$lib/ui/art/kept-lands';
 	import { paintSlide } from '$lib/ui/art/scenes';
 	import { sidePictures } from '$lib/ui/art/side-pictures';
 	import { FEELS, type Feel } from '../../application/dto';
@@ -107,36 +108,13 @@ hard.
 	/** The pictures of you. */
 	const you = sidePictures();
 	/** The lands that were painted before, for the way back to an effort. */
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a store the picture does not follow
-	const lands = new Map<string, Promise<ImageBitmap[]>>();
-	/** Forgets painted lands until `most` are left, and gives their memory back. */
-	function forget(most: number) {
-		for (const [name, land] of lands) {
-			if (lands.size <= most) return;
-			lands.delete(name);
-			land.then(
-				(layers) => layers.forEach((layer) => layer.close()),
-				() => undefined
-			);
-		}
-	}
+	const lands = keptLands(5);
 	onDestroy(() => {
 		open = false;
 		cancelAnimationFrame(step);
-		forget(0);
+		lands.clear();
 	});
 
-	/** The land in layers, from the worker or from before. */
-	function landOf({ scene }: LibraryStage, name: string) {
-		const known = lands.get(name);
-		// The last one used is the last one to go.
-		lands.delete(name);
-		const made = known ?? paintSlide(scene);
-		lands.set(name, made);
-		made.catch(() => lands.delete(name));
-		forget(5);
-		return made;
-	}
 	/** Paints you at your place; `old` is the land that disappears below the new one. */
 	function draw(day: Ready, phase: number | null, old: Ready | null = null, fade = 1) {
 		const { w, h, q } = day.now.view;
@@ -187,7 +165,7 @@ hard.
 	async function prepare(now: LibraryStage, name: string) {
 		try {
 			const [layers, picture, moves] = await Promise.all([
-				landOf(now, name),
+				lands.get(name, () => paintSlide(now.scene)),
 				you.still(now.figure, who),
 				you.moves(now.figure, who)
 			]);
@@ -195,6 +173,7 @@ hard.
 			const old = shown;
 			const ready = { now, name, layers, picture, moves };
 			shown = ready;
+			lands.show(name);
 			const { w, h } = now.view;
 			// The same page with another effort: the land changes around you.
 			const same =

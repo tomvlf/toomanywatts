@@ -76,7 +76,6 @@ const LOOKS = {
 		boats: (x) => [
 			x[0],
 			x[1],
-			x[3],
 			() => sailboat('#f0533f', '#b8372a', '#ffffff', '#d9e8f4', '#fbb13c', '#123b6b')
 		],
 		fish: ['#3f79b8', '#e8f4fb', '#285a92']
@@ -88,7 +87,6 @@ const LOOKS = {
 			x[0],
 			x[2],
 			x[3],
-			x[4],
 			() => sailboat('#7d2f3c', '#571d2a', '#fff3d8', '#ecd0a2', '#e08a4c', '#1d8388')
 		],
 		fish: ['#4f8a88', '#fff0d2', '#2f6264']
@@ -101,7 +99,6 @@ const LOOKS = {
 		boats: (x) => [
 			x[0],
 			x[2],
-			x[3],
 			() => sailboat('#ff8fa9', '#b8567a', '#e9dcff', '#b6a3e0', '#ffe08a', '#8fe3c8')
 		],
 		fish: ['#8f8ad8', '#f0e6ff', '#5f5ab0']

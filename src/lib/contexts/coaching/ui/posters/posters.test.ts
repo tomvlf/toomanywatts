@@ -72,7 +72,7 @@ it('loads water posters and land only for the goals that have them', async () =>
 	expect(landOf('open-water-3')).toBeNull();
 	const look = await loadLand('open-water-3');
 	expect(landOf('open-water-3')).toBe(look);
-	expect(look).toMatchObject({ sport: 'swim', water: { wide: 2.3, floats: true } });
+	expect(look).toMatchObject({ sport: 'swim' });
 	expect(look.season).toBeTypeOf('function');
 	expect(await drawPoster('swim-1500', 174, 140)).toContain('<');
 	for (const id of ['row-2000', 'head-race', 'row-half'] as const) {

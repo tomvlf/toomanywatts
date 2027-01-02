@@ -3,7 +3,7 @@
 // sky, the far shore, the colors of the water and what floats on it. They answer the same questions as
 // GOALS, so the Coach road and season.js draw them too. Where a ride has hills, the water has low swells; the
 // road is a lane, a milestone is a buoy, and what stands beside it stands on an island or a quay.
-// Load after waters.js and behind.js.
+// Load after waters.js.
 // Copied from docs/prototypes/home/../water/goals.js by proposals/your-rider-in-the-whole-app/port.mjs.
 import { D } from './draw.js';
 import { F } from './figures.js';
@@ -11,7 +11,6 @@ import { P } from './places.js';
 import { L } from './lands.js';
 import { W } from './swimmers.js';
 import { WATERS } from './waters.js';
-import { AFT } from './behind.js';
 export const WATERGOALS = (() => {
 	const { fill, line, dice, n } = D;
 	const { range, group, cloud, birds, pines, trees, circle, box, clamp } = P;
@@ -128,28 +127,6 @@ export const WATERGOALS = (() => {
 			'opacity=".55"'
 		) +
 		art;
-	/** White heads on the waves. */
-	const caps = (list, color = '#fff') =>
-		fill(
-			list
-				.map(([x, y, h]) => {
-					const s = h / 76;
-					return (
-						leaf([x - 20 * s, y], [x - 2 * s, y - 15 * s], [x + 22 * s, y + 1 * s], 5 * s) +
-						leaf([x - 7 * s, y + 5 * s], [x + 6 * s, y - 2 * s], [x + 20 * s, y + 6 * s], 2.4 * s)
-					);
-				})
-				.join(''),
-			color,
-			'opacity=".85"'
-		);
-	/** The size of a group of trees, for the island under it. */
-	const wide = (list) => Math.max(...list.map(([x]) => Math.abs(x))) + 22;
-	/** Trees that stand on an island of their own. */
-	const woods =
-		(grass, edge, grow) =>
-		(list, j = 0) =>
-			isle(wide(list), grass, edge, grow(list, j));
 	/** A buoy for a week: 36 high, with room for its number. */
 	const buoy =
 		(color, dark, light = '#fffaf0') =>
@@ -200,91 +177,19 @@ export const WATERGOALS = (() => {
 			group(0, 0, 1, L.arch(arch, dark, text)) +
 			group(-66, 0, 1.6, L.flag(left)) +
 			group(88, 0, 1.6, L.flag(right));
-	/** A thing beside the lane: how far, how deep on the swell, its size and the room it needs. */
-	const stands = (aside, deep, size, room, art) => ({
-		aside,
-		deep,
-		size,
-		wide: room,
-		outside: true,
-		art
-	});
-	/** What lies around the finish: the shore, with trees and houses. */
-	const shore = (wood, houses) => [
-		{ aside: -360, deep: -0.02, size: 1.3, art: () => wood(ROW) },
-		{ aside: 330, deep: -0.02, size: 1.3, art: () => wood(ROW) },
-		{ aside: -190, deep: 0.02, size: 1.05, art: houses },
-		{ aside: 190, deep: 0.02, size: 1.1, art: () => wood(ROW.slice(0, 4)) },
-		{ aside: -150, deep: 0.6, art: () => wood(ROW.slice(1, 4)) }
-	];
-	/** A row of trees of different heights, each [x, y, height]. */
-	const ROW = [
-		[-62, 0, 66],
-		[-34, 2, 88],
-		[-6, 0, 72],
-		[24, 3, 94],
-		[52, 1, 64]
-	];
-	/** Trees with a round crown, and firs, in the color of their swell with light on one side. */
-	const ROUND = (light, trunk) => (list) =>
-		trees(
-			list.map(([x, y, h]) => [x, y * 0.3, h * 0.82]),
-			'currentColor',
-			light,
-			trunk
-		);
-	/** Draw a row of firs in one light color for a distant water shore. */
-	const FIR = (light) => (list) =>
-		pines(
-			list.map(([x, y, h]) => [x, y * 0.3, h]),
-			'currentColor',
-			light
-		);
-	/** A palm tree of this height. */
-	const palm = (h, dark, light, trunk) =>
-		line(
-			`M0 0C${n(h * 0.06)} ${n(-h * 0.4)} ${n(h * 0.02)} ${n(-h * 0.7)} ${n(h * 0.12)} ${n(-h)}`,
-			trunk,
-			h * 0.065
-		) +
-		fill(
-			[
-				[-0.5, -0.9, -0.28, -1.2],
-				[-0.38, -1.22, -0.16, -1.28],
-				[0.1, -1.44, 0.04, -1.22],
-				[0.6, -1.26, 0.36, -1.3],
-				[0.74, -0.92, 0.5, -1.2]
-			]
-				.map(([x, y, bx, by]) => leaf([h * 0.12, -h], [h * bx, h * by], [h * x, h * y], h * 0.1))
-				.join(''),
-			dark
-		) +
-		fill(
-			[
-				[-0.3, -0.76, -0.2, -1.02],
-				[0.5, -0.74, 0.38, -1.02],
-				[0.32, -1.42, 0.2, -1.22]
-			]
-				.map(([x, y, bx, by]) => leaf([h * 0.12, -h], [h * bx, h * by], [h * x, h * y], h * 0.08))
-				.join(''),
-			light
-		);
+	/** A thing on the water: its size and its drawing. */
+	const stands = (size, art) => ({ size, art });
 	/** What is the same for every goal of a sport: how the lane looks. */
 	const SPORT = {
-		swim: { sport: 'swim', water: { wide: 2.3, floats: true } },
-		row: { sport: 'row', water: { wide: 2.9, floats: false } }
+		swim: { sport: 'swim' },
+		row: { sport: 'row' }
 	};
 
 	/* ---- swimming ---- */
 	/** 1,500 m: an open-air pool that goes on to the horizon. */
 	const swim1500 = {
 		...SPORT.swim,
-		full: 0.5,
-		name: '1,500 m',
-		place: 'In the pool',
-		ink: '#07353d',
 		ground: ['#86e3e6', '#3cc0cd', '#16798c'],
-		wood: ['#4fb39a', '#2f8f74', '#1d6f5a'],
 		rim: '#ffffff',
 		dark: '#0d5a6c',
 		road: { top: ['#b4f2f0', '#8ceaec', '#62d8e0'], edge: '#d6fbfa', line: '#f0533f' },
@@ -325,27 +230,6 @@ export const WATERGOALS = (() => {
 			fill(box(-20, 21, f.w / f.u + 40, 400), '#86e3e6') +
 			'</g>',
 		stone: buoy('#f0533f', '#c93a2c'),
-		// Decks along the pool, with parasols and palms.
-		trees: (list, j) => {
-			const half = wide(list);
-			const colors = [
-				['#f0533f', '#fffaf0'],
-				['#fbb13c', '#fffaf0'],
-				['#fffaf0', '#1d8388']
-			];
-			return quay(
-				half,
-				'#fff3dc',
-				'#8fdfe3',
-				list
-					.map(([x, , h], i) =>
-						i % 2 === j % 2
-							? group(x, 0, 1, palm(h * 0.95, '#2f8f74', '#5dbb92', '#a9744f'))
-							: group(x, 0, 1.25, WATERS.parasol(...colors[(i + j) % 3]))
-					)
-					.join('')
-			);
-		},
 		finish: () =>
 			quay(118, '#fff3dc', '#1d7f92', '') +
 			crowd(-84, -44, 4, ['#f0533f', '#1d8388', '#fbb13c', '#6a56c8'], 1.9, () => -3) +
@@ -368,14 +252,8 @@ export const WATERGOALS = (() => {
 			) +
 			group(-70, 0, 1.6, L.flag('#fbb13c')) +
 			group(100, 0, 1.6, L.flag('#1d8388')),
-		get end() {
-			return shore(
-				(list) => this.trees(list, 0),
-				() => this.trees(ROW, 1)
-			);
-		},
 		extras: [
-			stands(150, 0.4, 1.3, 80, () =>
+			stands(1.3, () =>
 				quay(
 					44,
 					'#fff3dc',
@@ -386,10 +264,7 @@ export const WATERGOALS = (() => {
 			),
 			// A flamingo that somebody left behind.
 			stands(
-				130,
-				0.5,
 				1,
-				70,
 				() =>
 					`<ellipse cx="0" cy="3" rx="36" ry="8" fill="#0d5a6c" opacity=".2"/><ellipse cx="0" cy="-3" rx="32" ry="10" fill="#ff8fa9"/><ellipse cx="2" cy="-5" rx="18" ry="4.600" fill="#3cc0cd"/>` +
 					line('M-24 -6C-38 -22 -14 -32 -22 -48C-25 -54 -33 -52 -34 -46', '#ff8fa9', 7) +
@@ -397,7 +272,7 @@ export const WATERGOALS = (() => {
 					fill('M20 -8C30 -20 38 -18 40 -14C36 -8 28 -3 20 -2z', '#ffb0c3') +
 					dot([-28, -49.5], 1.2, '#2a3a44')
 			),
-			stands(140, 0.35, 1.25, 70, () =>
+			stands(1.25, () =>
 				range(3, (i) =>
 					group(
 						i * 26 - 26,
@@ -409,10 +284,7 @@ export const WATERGOALS = (() => {
 				).join('')
 			),
 			stands(
-				165,
-				0.4,
 				1,
-				70,
 				() =>
 					`<ellipse cx="0" cy="4" rx="40" ry="6" fill="#0d5a6c" opacity=".2"/>` +
 					fill('M-36 -3C-36 -9 34 -11 38 -5C40 0 36 4 30 4H-30C-35 4 -36 1 -36 -3z', '#fbb13c') +
@@ -424,12 +296,7 @@ export const WATERGOALS = (() => {
 	/** 3 km: a lake under blue mountains. */
 	const open3 = {
 		...SPORT.swim,
-		full: 0.66,
-		name: '3 km swim',
-		place: 'Lake',
-		ink: '#12344f',
 		ground: ['#86cbdf', '#3f9fc0', '#1d6c91'],
-		wood: ['#4f8fa0', '#2c6a73', '#174a52'],
 		rim: '#ecfbff',
 		dark: '#0f4a68',
 		road: { top: ['#b9e6f0', '#8ad0e2', '#5cb6d0'], edge: '#d8f3f9', line: '#ff7a33' },
@@ -462,27 +329,16 @@ export const WATERGOALS = (() => {
 			strip(f, 125, '#86cbdf', 2, 0.6) +
 			shine(f, 130, '#f0fcff', 5),
 		stone: buoy('#ff7a33', '#dc5a1c'),
-		trees: woods('#5f9f86', '#d9c9a0', FIR('#d9f2ff2e')),
 		finish: finish('#f3dfae', '#d9bd83', '#ff7a33', '#dc5a1c', '#1d8388', '#fbb13c', [
 			'#f0533f',
 			'#1d8388',
 			'#fbb13c',
 			'#6a56c8'
 		]),
-		get end() {
-			return shore(this.trees, () =>
-				isle(
-					74,
-					'#5f9f86',
-					'#d9c9a0',
-					group(-10, 0, 1.8, P.village('#fdf2df', '#7d8fa0', '#c9604a'))
-				)
-			);
-		},
 		extras: [
-			stands(130, 0.45, 1.25, 70, () => corner()),
-			stands(150, 0.4, 1.3, 70, () => kayak()),
-			stands(165, 0.35, 1.2, 90, () =>
+			stands(1.25, () => corner()),
+			stands(1.3, () => kayak()),
+			stands(1.2, () =>
 				isle(
 					50,
 					'#5f9f86',
@@ -491,27 +347,19 @@ export const WATERGOALS = (() => {
 				)
 			),
 			stands(
-				135,
-				0.5,
 				1.5,
-				70,
 				() =>
 					P.duck() +
 					group(20, 9, 0.9, P.duck('#8a6a4c', '#c6a27c')) +
 					group(33, 5, 0.6, P.duck('#8a6a4c', '#c6a27c'))
 			),
-			stands(150, 0.4, 1.35, 70, () => WATERS.sail('#123b45', '#ffffff', '#ffb184'))
+			stands(1.35, () => WATERS.sail('#123b45', '#ffffff', '#ffb184'))
 		]
 	};
 	/** 5 km: a whole sea at the end of the day. */
 	const open5 = {
 		...SPORT.swim,
-		full: 0.8,
-		name: '5 km swim',
-		place: 'Sea',
-		ink: '#5a1f2c',
 		ground: ['#e6a07c', '#7d6c94', '#23507f'],
-		wood: ['#a8687a', '#6a4470', '#2b2c58'],
 		rim: '#fff0d4',
 		dark: '#1b2b58',
 		road: { top: ['#ffd7a8', '#c3a6b6', '#5f8fb4'], edge: '#ffe9c8', line: '#ffb13c' },
@@ -556,53 +404,15 @@ export const WATERGOALS = (() => {
 				'opacity=".8"'
 			),
 		stone: buoy('#ff7a33', '#d9501c'),
-		trees: (list, j) =>
-			j % 3 === 2
-				? isle(
-						wide(list) * 0.7,
-						'#b98a5c',
-						'#8d5f5a',
-						list
-							.map(([x, , h], i) =>
-								i % 2
-									? ''
-									: group(x * 0.6, 0, 1, palm(h * 0.9, 'currentColor', '#ffc58a55', '#7d4a4a'))
-							)
-							.join(''),
-						'#1b2b58'
-					)
-				: caps(list, '#fff3df'),
 		finish: finish('#f6cf95', '#cf946a', '#e5402f', '#b0281f', '#fbb13c', '#1d8388', [
 			'#7d2f3c',
 			'#e2694a',
 			'#5b2140',
 			'#fbd08a'
 		]),
-		get end() {
-			return [
-				...shore(
-					(list) =>
-						isle(
-							84,
-							'#c98f5e',
-							'#8d5f5a',
-							list
-								.map(([x, , h]) => group(x, 0, 1, palm(h, 'currentColor', '#ffc58a55', '#7d4a4a')))
-								.join('')
-						),
-					() =>
-						isle(
-							74,
-							'#c98f5e',
-							'#8d5f5a',
-							group(-4, 0, 1.8, P.village('#ffe9cf', '#8d4a5a', '#b8503f'))
-						)
-				)
-			];
-		},
 		extras: [
 			// The tail of a whale that goes under.
-			stands(150, 0.45, 1.25, 80, () => {
+			stands(1.25, () => {
 				const d =
 					'M-5 3C-5 -18 -8 -28 -13 -34C-28 -36 -38 -44 -42 -55C-28 -56 -10 -50 0 -39C10 -50 28 -56 42 -55C38 -44 28 -36 13 -34C8 -28 5 -18 5 3z';
 				return (
@@ -612,11 +422,11 @@ export const WATERGOALS = (() => {
 					fill(range(6, (i) => circle(-22 + i * 9, 4 + ((i * 3) % 4), 3.4)).join(''), '#fff')
 				);
 			}),
-			stands(140, 0.4, 1.4, 70, () => WATERS.sail('#5b2140', '#fff3dc', '#ff9f7a')),
-			stands(160, 0.4, 1.2, 80, () =>
+			stands(1.4, () => WATERS.sail('#5b2140', '#fff3dc', '#ff9f7a')),
+			stands(1.2, () =>
 				isle(40, '#a8705f', '#7d4a55', group(0, -2, 1.25, WATERS.lighthouse('#7d3a55')))
 			),
-			stands(135, 0.45, 1, 80, () =>
+			stands(1, () =>
 				[0, 1]
 					.map((i) =>
 						group(
@@ -635,28 +445,13 @@ export const WATERGOALS = (() => {
 					)
 					.join('')
 			),
-			stands(130, 0.4, 1.25, 70, () => corner('#ffb13c', '#e28a1c'))
+			stands(1.25, () => corner('#ffb13c', '#e28a1c'))
 		]
 	};
-
-	/* ---- rowing ---- */
-	/** A grass bank with people who look on. */
-	const bank = (grass, edge, tones) => (list, j) =>
-		isle(
-			wide(list) + 8,
-			grass,
-			edge,
-			ROUND('#e6ffc238', '#4b5a3c')(list) + crowd(-40, 30, 5 + j, tones, 1.5, () => 4)
-		);
 	/** 2,000 m: the regatta lake on a clear day. */
 	const row2000 = {
 		...SPORT.row,
-		full: 0.72,
-		name: '2,000 m race',
-		place: 'Regatta',
-		ink: '#0d3257',
 		ground: ['#8cc8f0', '#3f8fd6', '#1c59a5'],
-		wood: ['#5fa584', '#2f7a5c', '#175640'],
 		rim: '#f0f9ff',
 		dark: '#12407c',
 		road: { top: ['#bfe2fa', '#86bdee', '#4f97dc'], edge: '#d6edfc', line: '#ffffff' },
@@ -690,7 +485,6 @@ export const WATERGOALS = (() => {
 			strip(f, 125, '#8cc8f0', 2, 0.6) +
 			shine(f, 130, '#ffffff', 5),
 		stone: buoy('#f0533f', '#c93a2c'),
-		trees: bank('#7fc678', '#d9e8b0', ['#f0533f', '#fbb13c', '#1d8388', '#6a56c8']),
 		// The finish: a tower, flags and a horn.
 		finish: () =>
 			isle(112, '#7fc678', '#d9e8b0', '') +
@@ -706,19 +500,10 @@ export const WATERGOALS = (() => {
 			group(0, 0, 1, L.arch('#2f7fd0', '#1f5c9c')) +
 			group(-66, 0, 1.6, L.flag('#fbb13c')) +
 			group(81, -92, 1.1, L.flag('#1d8388')),
-		get end() {
-			return shore(
-				(list) => this.trees(list, 1),
-				() => this.trees(ROW, 3)
-			);
-		},
 		extras: [
 			// The umpire, standing in a motor boat.
 			stands(
-				160,
-				0.4,
 				1.3,
-				80,
 				() =>
 					fill('M-38 -12H36C36 0 28 5 20 5H-26C-34 5 -38 -2 -38 -12z', '#fffaf0') +
 					fill('M-38 -12H36C36 -9 35.500 -7 35 -5H-37.500C-38 -7 -38 -9 -38 -12z', '#f0533f') +
@@ -730,17 +515,15 @@ export const WATERGOALS = (() => {
 					fill('M5 -36L15 -48L19 -40z', '#fbb13c') +
 					line('M-46 6H-30M-40 9H30', '#fff', 1.6, 'opacity=".8"')
 			),
-			stands(150, 0.45, 1.5, 70, () => WATERS.swan() + group(25, 8, 0.8, WATERS.swan())),
-			stands(175, 0.35, 1.15, 100, () =>
+			stands(1.5, () => WATERS.swan() + group(25, 8, 0.8, WATERS.swan())),
+			stands(1.15, () =>
 				isle(
 					58,
 					'#7fc678',
 					'#d9e8b0',
 					group(0, 0, 1.3, WATERS.boathouse('#f4ead6', '#123b6b', '#2f7fd0'))
 				)
-			),
-			// Another crew in the next lane.
-			stands(190, 0.4, 0.62, 90, () => group(0, 0, 1, AFT.rower('gold', 'finish')))
+			)
 		]
 	};
 	/** A row of old houses on a quay; what has the same color is one shape. */
@@ -776,12 +559,7 @@ export const WATERGOALS = (() => {
 	/** The head race: a long river through a town in autumn. */
 	const head = {
 		...SPORT.row,
-		full: 0.85,
-		name: 'Head race',
-		place: '6 km river',
-		ink: '#5a2415',
 		ground: ['#e9b985', '#6fa39c', '#1f5f6c'],
-		wood: ['#e08a4c', '#d9652c', '#a83f1f'],
 		rim: '#fff3d8',
 		dark: '#174450',
 		road: { top: ['#f8dcb0', '#a9c9bb', '#5a9a9f'], edge: '#fdebcb', line: '#fff3d8' },
@@ -814,25 +592,6 @@ export const WATERGOALS = (() => {
 			strip(f, 124, '#e9b985', 2, 0.6) +
 			shine(f, 130, '#fff6df', 5),
 		stone: buoy('#d9652c', '#b04a1c'),
-		trees: (list, j) =>
-			j % 3 === 1
-				? quay(
-						62,
-						'#f1ddb9',
-						'#b98a6a',
-						group(
-							0,
-							-2,
-							1,
-							houses(
-								['#f6dfba', '#e7a27a', '#f3c98f', '#d98468'],
-								'#b5614a',
-								['#a8472f', '#8a3a3a', '#b8582f'],
-								'#6b3340'
-							)
-						)
-					)
-				: quay(wide(list), '#d9c98a', '#b98a6a', ROUND('#ffd98a4a', '#6b3a2a')(list)),
 		// The last bridge, with everybody on it.
 		finish: () =>
 			group(0, 8, 2.5, WATERS.bridge('#f4dcc0', '#c79a78')) +
@@ -848,22 +607,13 @@ export const WATERGOALS = (() => {
 			fill(range(10, (i) => box(-40 + i * 8, -26 + (i % 2) * 7, 8, 7)).join(''), '#3a2130') +
 			group(-96, -20, 1.5, L.flag('#fbb13c')) +
 			group(112, -20, 1.5, L.flag('#1d8388')),
-		get end() {
-			return shore(
-				(list) => this.trees(list, 0),
-				() => this.trees(ROW, 1)
-			);
-		},
 		extras: [
 			stands(
-				160,
-				0.4,
 				1.15,
-				100,
 				() =>
 					P.barge() + group(-6, -12, 0.9, P.trees([[0, 0, 20]], '#d9652c', '#f2963c', '#6b3a2a'))
 			),
-			stands(165, 0.35, 1.2, 100, () =>
+			stands(1.2, () =>
 				quay(
 					50,
 					'#d9c98a',
@@ -871,9 +621,8 @@ export const WATERGOALS = (() => {
 					group(0, 0, 1.25, WATERS.boathouse('#a8472f', '#3b2320', '#5b2a2a'))
 				)
 			),
-			stands(140, 0.5, 1.5, 70, () => WATERS.swan()),
-			stands(190, 0.4, 0.6, 90, () => AFT.rower('gold', 'catch')),
-			stands(140, 0.5, 1.5, 70, () => P.duck() + group(18, 8, 0.9, P.duck('#8a6a4c', '#c6a27c')))
+			stands(1.5, () => WATERS.swan()),
+			stands(1.5, () => P.duck() + group(18, 8, 0.9, P.duck('#8a6a4c', '#c6a27c')))
 		]
 	};
 	/** A street lamp that is on. */
@@ -886,12 +635,7 @@ export const WATERGOALS = (() => {
 	/** The half marathon on the machine: the lit town that you see through the window. */
 	const rowhalf = {
 		...SPORT.row,
-		full: 0.85,
-		name: 'Half marathon',
-		place: 'On the machine',
-		ink: '#ffffff',
 		ground: ['#7d63b4', '#45408c', '#1d2058'],
-		wood: ['#4a3f88', '#2c2b68', '#151744'],
 		rim: '#d9c9ff',
 		dark: '#0f1138',
 		road: { top: ['#b79fe0', '#7f76c8', '#4f56a8'], edge: '#cfc0f2', line: '#ffe08a' },
@@ -938,30 +682,6 @@ export const WATERGOALS = (() => {
 			);
 		},
 		stone: buoy('#fbb13c', '#d98a1c'),
-		trees: (list, j) =>
-			j % 2
-				? quay(
-						66,
-						'#6a5aa8',
-						'#33306e',
-						group(
-							0,
-							-2,
-							1,
-							houses(
-								['#5a4f9a', '#4a4188', '#6a5aa8', '#52478f'],
-								'#2c2b68',
-								['#25245c', '#1d1d4e'],
-								'#ffd98a'
-							)
-						) + group(-64, 0, 1, lamp())
-					)
-				: quay(
-						wide(list),
-						'#5f6aa8',
-						'#33306e',
-						ROUND('#a9a0ff2e', '#151744')(list) + group(0, 4, 1, lamp())
-					),
 		finish: () =>
 			quay(110, '#6a5aa8', '#33306e', '') +
 			crowd(-76, -28, 4, ['#8fe3c8', '#ff8fa9', '#fbb13c', '#b6a8ff'], 1.9, () => -3) +
@@ -985,24 +705,15 @@ export const WATERGOALS = (() => {
 					)
 				)
 				.join(''),
-		get end() {
-			return shore(
-				(list) => this.trees(list, 0),
-				() => this.trees(ROW, 1)
-			);
-		},
 		extras: [
 			stands(
-				165,
-				0.4,
 				1.15,
-				100,
 				() =>
 					P.barge() +
 					dot([-20, -16], 9, '#ffe08a', 'opacity=".3"') +
 					dot([-20, -16], 2.6, '#fff0b4')
 			),
-			stands(150, 0.4, 1.2, 80, () =>
+			stands(1.2, () =>
 				quay(
 					40,
 					'#5f6aa8',
@@ -1010,8 +721,7 @@ export const WATERGOALS = (() => {
 					group(-22, 0, 1, lamp()) + group(22, 0, 1, lamp()) + group(0, 0, 1.1, F.cat?.() ?? '')
 				)
 			),
-			stands(140, 0.5, 1.5, 70, () => WATERS.swan()),
-			stands(190, 0.4, 0.6, 90, () => AFT.rower('gold', 'finish'))
+			stands(1.5, () => WATERS.swan())
 		]
 	};
 	const ALL = { swim1500, open3, open5, row2000, head, rowhalf };
