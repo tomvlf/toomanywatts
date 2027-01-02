@@ -53,10 +53,10 @@ const ROOM = {
 
 /** The picture of a standing figure, in cm around the feet, and where its heart and its leg are. */
 const FIGURE = {
-	ride: { box: [-42, -190, 84, 208], leg: -54 },
-	run: { box: [-42, -190, 84, 208], leg: -58 },
-	swim: { box: [-42, -190, 84, 208], leg: -54 },
-	row: { box: [-42, -222, 98, 240], leg: -54 }
+	ride: { box: [-46, -190, 92, 208], leg: -53 },
+	run: { box: [-46, -190, 92, 208], leg: -60 },
+	swim: { box: [-46, -190, 92, 208], leg: -53 },
+	row: { box: [-46, -222, 102, 240], leg: -53 }
 };
 const CAT = [-25, -38, 46, 42];
 const TAIL = { box: [-25, -20, 31, 23], frames: 24, columns: 8 };
@@ -93,7 +93,8 @@ const room = ({ w, h, place, sport, who, labels, picture, full, kg }) => {
 	const k = z * 2.02;
 	const r = place.high * 0.46 - (wide ? 6 : 4);
 	const cy = place.y(190);
-	const x = wide ? cx : cx + 14;
+	// On a phone you stand a little to the right, so that the scale is clear of the bottle.
+	const x = wide ? cx : cx + clamp(114 + 33 * k - cx, 4, 14);
 	const u = wide ? 1 : 0.6;
 	const blur = id('soft');
 	defs.push(
@@ -277,7 +278,7 @@ const room = ({ w, h, place, sport, who, labels, picture, full, kg }) => {
 	/* ---- you ---- */
 	const { box: frame, leg } = FIGURE[sport];
 	const her = who === 'woman';
-	const beat = [8.6, her ? -125 : -131];
+	const beat = [her ? 7 : 7.6, her ? -126 : -135.5];
 	const turn = clamp((kg - 72) * 1.2 + 5, -70, 70);
 	const you =
 		`<ellipse cx="${n(x + 3 * k)}" cy="${n(floor + 16.5 * k)}" rx="${n(38 * k)}" ry="${n(3.4 * k)}" fill="${C.ink}" opacity=".42" filter="url(#${blur})"/>` +
@@ -292,8 +293,9 @@ const room = ({ w, h, place, sport, who, labels, picture, full, kg }) => {
 		);
 
 	/* ---- beside you ---- */
-	const [catX, bottleX] = wide ? [Math.max(70, cx - r - 30 * k), cx - r + 12 * k] : [47, 103];
 	const s = k * (wide ? 1.12 : 1.02);
+	const catX = wide ? Math.max(70, cx - r - 30 * k) : 47;
+	const bottleX = wide ? Math.max(cx - r + 12 * k, catX + 29 * s) : 103;
 	const beside =
 		`<ellipse cx="${n(catX + 1 * s)}" cy="${n(floor + 11.6 * k)}" rx="${n(17 * s)}" ry="${n(2.6 * s)}" fill="${C.ink}" opacity=".34"/>` +
 		`<ellipse cx="${n(bottleX + 2.4 * s)}" cy="${n(floor + 15.2 * k)}" rx="${n(7.4 * s)}" ry="${n(1.5 * s)}" fill="${C.ink}" opacity=".34"/>` +

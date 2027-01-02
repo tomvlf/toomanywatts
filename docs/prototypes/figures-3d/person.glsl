@@ -124,6 +124,7 @@ void nearer(inout vec2 r, float d, float id) { if (d < r.x) r = vec2(d, id); }
 // The colors of a place and how much it shines; the figure gives this.
 Tones paints(vec3 p, float id);
 float shines(float id);
+#ifndef FRONT
 vec3 colorAt(vec3 p, float id, vec3 eye, vec3 n, float open, vec3 sun) {
 	float near = clamp(map(p + n * 4.0).x / 4.0, 0.0, 1.0);
 	float d = dot(n, sun) * 0.95 + 0.1;
@@ -132,11 +133,6 @@ vec3 colorAt(vec3 p, float id, vec3 eye, vec3 n, float open, vec3 sun) {
 	vec3 k = paint(d, c.deep, c.shade, c.mid, c.light);
 	float shine = pow(max(dot(reflect(eye, n), sun), 0.0), 34.0) * open;
 	k = mix(k, mix(c.light, vec3(1), 0.75), smoothstep(0.45, 0.62, shine) * shines(id));
-#ifdef RIM
-	// Light from the window behind runs along one edge.
-	float edge = pow(1.0 - max(dot(n, -eye), 0.0), 3.0) * smoothstep(0.1, 0.6, n.x);
-	k = mix(k, c.light, smoothstep(0.3, 0.42, edge) * 0.8);
-#endif
 #ifdef SIDE
 	// The sky lights the edges that look up.
 	float edge = pow(1.0 - max(dot(n, -eye), 0.0), 2.6) * smoothstep(0.1, 0.7, n.y) * open;
@@ -185,3 +181,4 @@ vec4 seen(vec2 s, float pitch, float far, vec3 sun, float ground, float aim) {
 #endif
 	return vec4(vec3(0.03, 0.05, 0.1) * ground, ground) * (1.0 - open);
 }
+#endif

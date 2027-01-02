@@ -4,15 +4,14 @@
 <script type="module">
 import { swimmer } from './swimmer-joints.js';
 import { rower } from './rower-joints.js';
-import { athlete, cat, cyclist, runner, tail } from './land-joints.js';
+import { cat, cyclist, runner, tail } from './land-joints.js';
+import { athlete } from './stand-joints.js';
 import { SIDE } from './side-joints.js';
 const FIGURES = { cat, tail, swimmer, rower, cyclist, runner, ride: athlete(0), run: athlete(1), swim: athlete(2), row: athlete(3), ...SIDE };
 const SPORTS = ['ride', 'run', 'swim', 'row'];
 /** The pieces of code that make a figure, in order. */
 const code = (figure) => {
-	const sport = SPORTS.indexOf(figure);
 	if (FIGURES[figure].parts) return ['common', ...FIGURES[figure].parts];
-	if (sport >= 0) return ['common', 'person', 'clothes', 'face', 'athlete'];
 	if (figure === 'cyclist' || figure === 'runner') return ['common', 'person', 'clothes', figure];
 	return ['common', figure === 'tail' ? 'cat' : figure];
 };
@@ -20,7 +19,7 @@ const text = {};
 for (const figure in FIGURES)
 	text[figure] = (await Promise.all(code(figure).map(async (part) => (await fetch(`${part}.glsl`)).text())))
 		.join('\n')
-		.replace('precision highp float;', `precision highp float;\n#define OUTFIT ${FIGURES[figure].outfit ?? SPORTS.indexOf(figure)}\n${FIGURES[figure].parts ? Object.entries({ SIDE: '', YAW: '1.75', ...FIGURES[figure].defs }).map(([name, value]) => `#define ${name} ${value}`).join('\n') : ''}`);
+		.replace('precision highp float;', `precision highp float;\n#define OUTFIT ${FIGURES[figure].outfit ?? SPORTS.indexOf(figure)}\n${FIGURES[figure].parts ? Object.entries(FIGURES[figure].front ? { FRONT: '' } : { SIDE: '', YAW: '1.75', ...FIGURES[figure].defs }).map(([name, value]) => `#define ${name} ${value}`).join('\n') : ''}`);
 /** Draws `count` frames of one stroke under each other in `columns` columns, `k` pixels per cm. */
 window.bake = (figure, who, count, columns, k, first = 0, step = 1 / count, fine = 3) => {
 	const { box: BOX, period, at: moment } = FIGURES[figure];

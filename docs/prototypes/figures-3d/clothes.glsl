@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Clothes that more than one figure wears, and their colors.
-float helmet(vec3 p) {
-	vec3 q = inHead(p) - vec3(0, 4.2, -1.2);
+/** The helmet around its own middle. */
+float helmetIn(vec3 q) {
 	float d = ell(q, vec3(9.3, 8.6, 12.0));
 	d = smax(d, -(q.y + 2.6 + 0.16 * q.z), 1.2);
 	// Long vents from the front to the back.
@@ -23,8 +23,8 @@ float helmet(vec3 p) {
 #endif
 	return smax(d, -vent, 0.5) * 1.0;
 }
-Tones helmetInk(vec3 p) {
-	vec3 q = inHead(p) - vec3(0, 4.2, -1.2);
+float helmet(vec3 p) { return helmetIn(inHead(p) - vec3(0, 4.2, -1.2)); }
+Tones helmetPaint(vec3 q) {
 	if (ell(q, vec3(9.3, 8.6, 12.0)) < -0.35) return coal();
 	if (q.y < -1.5 - 0.16 * q.z) return shorts();
 	if (abs(abs(q.x) - 1.75) < 0.42) return coral();
@@ -33,24 +33,25 @@ Tones helmetInk(vec3 p) {
 #endif
 	return white();
 }
-float brimOf(vec3 p) {
-	vec3 q = inHead(p); q.y += 0.026 * q.x * q.x + 0.05 * (q.z - 9.0);
+Tones helmetInk(vec3 p) { return helmetPaint(inHead(p) - vec3(0, 4.2, -1.2)); }
+float brimOn(vec3 q) {
+	q.y += 0.026 * q.x * q.x + 0.05 * (q.z - 9.0);
 	return max(ell(q - vec3(0, 3.0, 9.5), vec3(7.4, 0.9, 9.0)), 6.4 - q.z);
 }
-float capOf(vec3 p) {
-	vec3 q = inHead(p);
+float capOn(vec3 q) {
 	float d = ell(q - vec3(0, 2.8, -0.8), vec3(8.5, 9.4, 10.1));
 	d = smax(d, -(q.y - 1.6 + 0.1 * q.z), 0.5);
 	// The half-round opening at the back, above the strap.
 	d = smax(d, -max(length(vec2(q.x, q.y - 3.0)) - 2.7, q.z + 6.0), 0.4);
-	return min(d, brimOf(p)) * 0.95;
+	return min(d, brimOn(q)) * 0.95;
 }
-Tones capInk(vec3 p) {
-	vec3 q = inHead(p);
-	if (brimOf(p) < 0.1 || (q.y < 3.0 && q.z < 0.0)) return coral();
+float capOf(vec3 p) { return capOn(inHead(p)); }
+Tones capPaint(vec3 q) {
+	if (brimOn(q) < 0.1 || (q.y < 3.0 && q.z < 0.0)) return coral();
 	if (abs(q.x) < 0.25 || abs(abs(q.x) - 4.6 + 0.02 * q.z * q.z) < 0.2) return Tones(vec3(0.5, 0.58, 0.65), vec3(0.66, 0.73, 0.79), vec3(0.8, 0.85, 0.89), vec3(0.86, 0.9, 0.93));
 	return white();
 }
+Tones capInk(vec3 p) { return capPaint(inHead(p)); }
 // The loose leg of the shorts: a cone that the thigh pushes along.
 float leg0(vec3 p, int i, float two) {
 	float s = along(p, hp[i], kn[i]);

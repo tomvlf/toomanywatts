@@ -1,26 +1,12 @@
-// You from the front, standing on a scale, in the clothes of a sport. OUTFIT comes from the page:
-// 0 ride, 1 run, 2 swim, 3 row.
-#ifndef SIDE
-#define RIM
-#endif
+// You from the side while you swim, row or lie in a hammock. OUTFIT comes from the page: 1 run, 2 swim,
+// 3 row.
 uniform vec3 thumb[2], palm[2];   // the way a thumb stands off the hand, and where the palm looks
 uniform float held;               // 1 when the hand on the right holds an oar
-#ifdef SIDE
-// Seen from the side you swim, row or lie in a hammock; a ball around you saves work.
+// A ball around you saves work.
 uniform vec3 middle;
 uniform float radius;
 uniform vec3 loose[2];            // where the tail of her hair hangs, next to the head
 const vec3 SUN = normalize(vec3(0.55, 0.78, 0.16));
-#else
-const vec3 SUN = normalize(vec3(-0.5, 0.66, -0.62));
-#endif
-const vec2 OAR = vec2(39.0, -17.0);
-// How much wider the arm holes of her swimsuit are than those of a shirt.
-#ifdef SIDE
-#define SEAM 0.0
-#else
-#define SEAM 1.2
-#endif
 // An open hand with four fingers and a thumb; around an oar they bend.
 float handOf(vec3 p, int i) {
 	float k = mix(1.0, 0.9, her), grips = i == 0 ? held : 0.0;
@@ -59,17 +45,7 @@ float foot(vec3 p, int i) {
 	return smax(smin(d, f, 0.5), -q.y - 7.5, 0.5);
 }
 float goggles(vec3 q) { q.x = abs(q.x); return ell(q - vec3(3.7, 0.1, 8.0), vec3(3.3, 2.3, 1.7)); }
-float scaleOf(vec3 p) { return box3(p - vec3(0, -6.6, -6.0), vec3(33.0, 6.4, 21.0), 3.4); }
-float oar(vec3 p) { return cap(p, vec3(OAR.x, -11, OAR.y), vec3(OAR.x, 172, OAR.y), 1.75, 1.75); }
-float blade(vec3 p) {
-	vec3 q = p - vec3(OAR.x, 192, OAR.y);
-	q.z += 0.004 * q.y * q.y;
-	float half0 = mix(2.0, 11.0, smoothstep(-25.0, -6.0, q.y));
-	vec3 b = vec3(abs(q.x + 1.5) - half0, abs(q.y) - 24.0, abs(q.z) - 0.5) + 0.8;
-	return (length(max(b, 0.0)) + min(max(b.x, max(b.y, b.z)), 0.0) - 0.8) * 0.8;
-}
 vec2 map(vec3 p) {
-#ifdef SIDE
 	vec2 r = vec2(1e5, 0);
 	#ifdef BOAT
 	boatParts(r, p);
@@ -77,18 +53,7 @@ vec2 map(vec3 p) {
 	#ifdef REST
 	nearer(r, hammock(p), 26.0); nearer(r, ropes(p), 27.0); nearer(r, sleeper(p), 30.0);
 	#endif
-#else
-	vec2 r = vec2(scaleOf(p), 18.0);
-	nearer(r, box3(p - vec3(0, -0.4, -6.0), vec3(28.0, 0.5, 17.0), 0.5), 19.0);
-#endif
-#if OUTFIT == 3 && !defined(SIDE)
-	nearer(r, oar(p), 20.0); nearer(r, blade(p), 21.0);
-#endif
-#ifdef SIDE
 	float around = length(p - middle) - radius;
-#else
-	float around = length((p - vec3(0, 92, 0)) / vec3(0.44, 1.12, 0.44)) * 0.44 - 44.0;
-#endif
 	if (around > 8.0) { r.x = min(r.x, around); return r; }
 	float t = torso(p), a = 1e5, l = 1e5, legs = 1e5, sleeve = 1e5, both = 1e5;
 	vec3 c = into(p, top, chestAxes), b = into(p, hips, pelvisAxes);
@@ -160,7 +125,7 @@ vec2 map(vec3 p) {
 	nearer(r, capOf(p), 6.0);
 #elif OUTFIT == 2
 	if (her > 0.5) {
-		float suit = smax(smax(t - 0.45, -armHole(c) - SEAM, 0.4), -neckHole(c, 12.0), 0.4);
+		float suit = smax(smax(t - 0.45, -armHole(c), 0.4), -neckHole(c, 12.0), 0.4);
 		vec3 h0 = vec3(abs(b.x), b.yz);
 		nearer(r, smax(suit, dot(h0.xy - vec2(4.6, -11.0), normalize(vec2(0.72, -0.69))), 0.4), 1.0);
 	} else nearer(r, smax(smin(t - 0.35, legs, 3.0), waist + 2.5, 0.5), 5.0);
@@ -179,18 +144,10 @@ vec2 map(vec3 p) {
 	if (her > 0.5) {
 		// The hair hangs over one shoulder.
 		vec3 q = inHead(p);
-	#ifdef SIDE
 		// From the side it is a tail that hangs down from the back of the cap.
 		float d = smin(cap(q, vec3(0, 3.0, -9.0), loose[0], 1.8, 3.0), cap(q, loose[0], loose[1], 3.0, 0.7), 2.0);
 		nearer(r, d + 0.08 * sin(q.x * 2.6 + q.y * 0.3), 13.0);
 		nearer(r, length(q - vec3(0, 3.0, -9.6)) - 2.1, 14.0);
-	#else
-		float d = cap(q, vec3(-4.0, -2.0, -8.0), vec3(-9.0, -11.0, -4.0), 2.0, 2.6);
-		d = smin(d, cap(q, vec3(-9.0, -11.0, -4.0), vec3(-10.6, -20.0, 5.0), 2.6, 2.8), 3.0);
-		d = smin(d, cap(q, vec3(-10.6, -20.0, 5.0), vec3(-9.6, -37.0, 7.5), 2.8, 0.5), 3.0);
-		nearer(r, d + 0.08 * sin(q.x * 2.6 + q.y * 0.3), 13.0);
-		nearer(r, cap(q, vec3(-7.7, -8.8, -4.9), vec3(-8.5, -10.0, -4.4), 3.0, 3.1), 14.0);
-	#endif
 	}
 #endif
 	nearer(r, straps(p), 7.0);
@@ -212,20 +169,6 @@ Tones paints(vec3 p, float id) {
 	if (id == 27.0) return white();
 	if (id == 30.0) return fur(p);
 #endif
-	if (id == 20.0) return pick(p.y < 52.0 && p.y > 36.0, white(), coal());
-	if (id == 21.0) return pick(abs(p.y - 190.0) < 5.5, white(), coral());
-	if (id == 18.0) {
-		if (p.z < -24.0) {
-			vec2 e = p.xy - vec2(0, -11.6); float far = length(e), way = atan(e.x, e.y);
-			if (far < 8.6 && e.y > 0.0) {
-				if (far > 6.2 && far < 7.9 && abs(fract(way * 3.1831 + 0.5) - 0.5) < 0.1) return coal();
-				return white();
-			}
-			if (far < 9.4 && e.y > -0.8) return shorts();
-		}
-		return coal();
-	}
-	if (id == 19.0) return pick(abs(fract(p.x * 0.25) - 0.5) < 0.12, coal(), shorts());
 	if (id == 15.0 || id == 7.0) return coal();
 	if (id == 16.0) {
 		vec3 w = mix(el[0], wr[0], 0.9), y = normalize(wr[0] - el[0]);
@@ -276,7 +219,7 @@ Tones paints(vec3 p, float id) {
 	if (id == 1.0) {
 		if (c.y < -21.5 && c.y > -26.0) return white();
 		if (c.y < -26.0 && c.y > -27.3) return gold();
-		if (neckHole(c, 12.0) < 0.8 || armHole(c) < 0.7 - SEAM) return shorts();
+		if (neckHole(c, 12.0) < 0.8 || armHole(c) < 0.7) return shorts();
 		return kit();
 	}
 #else
@@ -325,7 +268,6 @@ float shines(float id) {
 	if (id == 2.0 || id == 3.0) return 0.3;
 	return id == 13.0 ? 0.5 : id == 11.0 ? 0.3 : 0.0;
 }
-#ifdef SIDE
 vec4 look(vec2 s) {
 	vec4 c = seen(s, PITCH, 1100.0, SUN, GROUND, 0.0);
 	#ifdef BOAT
@@ -334,6 +276,3 @@ vec4 look(vec2 s) {
 	#endif
 	return c;
 }
-#else
-vec4 look(vec2 s) { return seen(s, 0.085, 900.0, SUN, 0.0, 88.0); }
-#endif
