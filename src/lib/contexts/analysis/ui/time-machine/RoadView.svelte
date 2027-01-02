@@ -1,18 +1,22 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// Climbs and races: the place's landscape fills the picture under the words, and two badges ride
-	// up its road, the faster one at the flag. The gap is said in the page's words, not on the
-	// picture. The landscape is TIME.place of src/lib/ui/art; the badges stay the page's own.
-	import Drawing from '$lib/ui/art/Drawing.svelte';
+	// Climbs and races: the land of the place, with both of you in it. You start together and the faster
+	// one gets to the top or to the flag; the other one is where you were then. The names with the times
+	// go along.
+	import type { Person } from '$lib/ui/art/figure-files';
 	import { observeHeight } from '$lib/ui/height';
-	import { TIME, type TimePlace } from '$lib/ui/art/time.js';
-	import type { WATERTIME } from '$lib/ui/art/water-time.js';
-	import { isWaterGoal, waterDrawing, waterSport } from '$lib/ui/art/water-load';
+	import { TIME, type RaceName, type TimeWho } from '$lib/ui/art/time.js';
+	import type { ClimbName } from '$lib/ui/art/scene-view.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { Place } from '../../application/queries/time-machine';
-	import Badge from './Badge.svelte';
-	import { mountOf, placeRoad } from './places';
-	import { ease, race, spotAt } from './road';
+	import { ease, race } from './road';
+	import { sharpness, type Draw, type Shelf } from './shelf';
+	import TimeCanvas from './TimeCanvas.svelte';
+	import { timeText } from './words';
+	import { messages } from '../messages';
+
+	/** The page's words. */
+	const m = messages();
 
 	let {
 		low,
@@ -20,7 +24,10 @@
 		place,
 		now,
 		then,
-		start
+		other,
+		start,
+		who,
+		shelf
 	}: {
 		/** The height under the words on the picture. */
 		low: number;
@@ -28,35 +35,48 @@
 		sport: SportId;
 		/** The chosen climb or race. */
 		place: Place;
-		/** Estimated seconds; null leaves that rider out. */
+		/** Estimated seconds; null leaves that one out. */
 		now: number | null;
 		/** The same for the other day. */
 		then: number | null;
+		/** Who the other one is: "A year ago". */
+		other: string;
 		/** A new object starts a new race, or puts both where they end without one. */
 		start: Readonly<{ race: boolean }>;
+		/** Man or woman, as chosen on the Athlete page. */
+		who: Person;
+		/** The landscapes and pictures of the page. */
+		shelf: Shelf;
 	} = $props();
 
-	/** How long the race on screen lasts, in milliseconds. */
-	const RACE_MS = 1400;
+	/** How long the race on screen lasts, in milliseconds, and how many turns of the legs fit in it. */
+	const [RACE_MS, TURNS] = [1400, 4];
 	/** The picture's box. */
 	let root = $state<HTMLElement>();
 	/** The width, in pixels. */
 	let w = $state(0);
 	/** The height, in pixels. */
 	let h = $state(0);
-	/** How far the race is; 1 is at the flag. */
-	let t = $state(1);
-
 	$effect(() => {
 		if (!root) return;
 		return observeHeight(root, (height) => (h = height));
 	});
+	/** Whether the land is there. */
+	let ready = $state(false);
+	/** How far the race is; 1 is the end. */
+	let t = $state(1);
+	/** Whether the athlete asked for less movement. */
+	const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+	/** The last race that was started: another size of the page does not start it again. */
+	let raced: object | null = null;
 
 	$effect(() => {
-		if (!start.race || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		if (!ready) return;
+		if (!start.race || start === raced || quiet.matches) {
 			t = 1;
 			return;
 		}
+		raced = start;
 		t = 0;
 		let frame = 0;
 		let from: number | null = null;
@@ -70,65 +90,87 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
-	/** The height of the whole picture, in pixels. */
-	const artH = $derived(low + h);
-	/** The road the badges ride; only a new place or size draws the landscape again. */
-	const scene = $derived(w > 0 && h > 0 ? placeRoad(place.id, w, h) : null);
-	/** The water drawing, loaded only for a sport on the water. */
-	let waterArt = $state<typeof WATERTIME | null>(null);
-	const water = $derived(waterSport(sport) ? sport : null);
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (water)
-			void waterDrawing(water, 'time').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
-	});
-	/** The landscape, drawn for the whole picture with the road's own box under the words. */
-	const art = $derived.by(() => {
-		if (!scene) return null;
-		const room = {
-			w,
-			h: artH,
-			top: low,
-			u: w > 500 ? 1.89 : 1,
-			road: scene.points.map(([x, y]) => ({ x, y, w: scene.wide(y) / 2 })),
-			mount: mountOf(place.id, w, h)
-		};
-		if (waterSport(sport) && isWaterGoal(place.id)) return waterArt?.place(place.id, room) ?? null;
-		return TIME.place(place.id as TimePlace, room);
-	});
-	/** Where both riders are on the road. */
-	const both = $derived(race(now, then, ease(t)));
-	/** Today is a little larger. */
-	const size = $derived(scene ? Math.min(24, Math.max(14, 17 * scene.u)) : 0);
-	/** The two badges on the road. */
-	const riders = $derived(
-		scene
-			? [
-					{ who: 'then' as const, share: both.then, r: size * 0.9 },
-					{ who: 'now' as const, share: both.now, r: size }
-				].flatMap(({ who, share, r }) =>
-					share === null ? [] : [{ who, r, at: spotAt(scene, share) }]
-				)
-			: []
+	/** The measured land; only a new place or size paints it again. */
+	const stage = $derived(
+		w && h && low
+			? TIME.course({
+					name: place.id as ClimbName | RaceName,
+					sport,
+					w,
+					h: Math.round(low + h),
+					q: sharpness(),
+					low: Math.round(low)
+				})
+			: null
 	);
+	/** The size of both names, measured on the page. */
+	let sizes = $state({ now: { wide: 0, high: 0 }, then: { wide: 0, high: 0 } });
+	/** Who is in the race, the faster one first. */
+	const runners = $derived.by(() => {
+		const shares = race(now, then);
+		return (['now', 'then'] as const)
+			.flatMap((name: TimeWho) => {
+				const share = shares[name];
+				return share === null ? [] : [{ name, share, text: timeText(name === 'now' ? now : then) }];
+			})
+			.sort((a, b) => b.share - a.share);
+	});
+	/** Everyone in the race with their place and the place of their name. */
+	const people = $derived.by(() => {
+		const land = stage;
+		if (!land) return [];
+		const places = runners.map((one) => ({ ...one, at: land.place(one.name, one.share, ease(t)) }));
+		const names = TIME.labels(
+			land,
+			places.map(({ name, at }) => ({ at, size: [sizes[name].wide, sizes[name].high] })),
+			w
+		);
+		return places.map((one, i) => ({ ...one, label: names[i]! }));
+	});
+	/** Paints the land with both of you; today is in front. */
+	const draw = $derived.by((): Draw => {
+		const [land, all] = [stage, [...people].sort((a, b) => (a.name < b.name ? 1 : -1))];
+		const phase = t < 1 ? ease(t) * TURNS : null;
+		return (ctx, { layers, still, moves }) => {
+			if (!land) return;
+			const inMotion = phase !== null && all.every(({ at }) => moves(at.figure));
+			TIME.paintCourse(ctx, land, {
+				layers,
+				phase: inMotion ? phase : null,
+				people: all.map(({ name, at }) => ({
+					at,
+					picture: inMotion ? moves(at.figure) : still(at.figure),
+					other: name === 'then'
+				}))
+			});
+		};
+	});
 </script>
 
 <div class="road" bind:this={root} bind:clientWidth={w}>
-	{#if art && scene}
-		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
-		<svg viewBox="0 0 {w} {artH}" aria-hidden="true" class="badges">
-			<g transform="translate(0 {low})">
-				{#each riders as { who, r, at } (who)}
-					<Badge {who} {sport} x={at[0]} y={at[1]} {r} />
-				{/each}
-			</g>
-		</svg>
+	{#if stage}
+		<TimeCanvas
+			scene={stage.scene}
+			poses={[stage.figures.then, stage.figures.now]}
+			moving={!quiet.matches}
+			{who}
+			{shelf}
+			height={low + h}
+			{draw}
+			bind:ready
+		/>
+		{#each people as { name, text, label } (name)}
+			<span
+				class={['pin', name, { there: ready, two: stage.flag === null && name === 'then' }]}
+				aria-hidden="true"
+				bind:offsetWidth={sizes[name].wide}
+				bind:offsetHeight={sizes[name].high}
+				style:translate="{label.left}px {label.top}px"
+			>
+				{name === 'now' ? m.today : other}
+				<b>{text}</b>
+			</span>
+		{/each}
 	{/if}
 </div>
 
@@ -138,13 +180,21 @@
 		flex: 1;
 		min-height: 200px;
 	}
-	.road > :global(.fill),
-	.road > .badges {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: auto;
-		bottom: auto;
+	.pin {
+		top: 0;
+		left: 0;
+		visibility: hidden;
+	}
+	.pin.there {
+		visibility: visible;
+	}
+	/* On a mountain there is more room above each other than beside. */
+	.road .pin.two {
+		padding-block: 0.25em;
+		line-height: 1.35;
+	}
+	.two b {
+		display: block;
 	}
 	@container time (max-height: 44rem) and (max-width: 999px) {
 		.road {

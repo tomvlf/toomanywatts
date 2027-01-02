@@ -1,103 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-// The moving parts of the Time machine as pure drawing: the road and who is where on it, and the
-// edge of the tug of war. Ported from docs/prototypes/athlete/11-compare.html and places.js.
+// Who is where in a race of the Time machine, and the year as a hill.
 import { n } from '$lib/ui/poster/shapes';
 
-/** A place: from the left and from the top. */
-export type Point = readonly [number, number];
-/** The road from start to flag in this many equal steps. */
-export const STEPS = 600;
-
-/** Keeps a value between two limits. */
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-
-/** A point of the curve through b and c (Catmull-Rom), `t` of the way from b to c. */
-const between = (a: number, b: number, c: number, d: number, t: number) =>
-	0.5 *
-	(2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
-
-/**
- * STEPS + 1 points along the bends, evenly spaced, so a share of the way is a share of the list.
- * Without `curved` the points are followed exactly, as hairpins need.
- */
-export function smooth(bends: readonly Point[], curved: boolean): Point[] {
-	const fine: Point[] = [];
-	for (let i = 0; curved && i < bends.length - 1; i++) {
-		const [a, b, c, d] = [
-			bends[Math.max(0, i - 1)]!,
-			bends[i]!,
-			bends[i + 1]!,
-			bends[Math.min(bends.length - 1, i + 2)]!
-		];
-		for (let k = 0; k < 24; k++)
-			fine.push([between(a[0], b[0], c[0], d[0], k / 24), between(a[1], b[1], c[1], d[1], k / 24)]);
-	}
-	if (curved) fine.push(bends.at(-1)!);
-	else fine.push(...bends);
-	const far = [0];
-	for (let i = 1; i < fine.length; i++)
-		far.push(
-			far[i - 1]! + Math.hypot(fine[i]![0] - fine[i - 1]![0], fine[i]![1] - fine[i - 1]![1])
-		);
-	const total = far.at(-1)!;
-	let j = 0;
-	return Array.from({ length: STEPS + 1 }, (_, i) => {
-		const want = (i / STEPS) * total;
-		while (j < fine.length - 2 && far[j + 1]! < want) j++;
-		const [from, to] = [fine[j]!, fine[j + 1]!];
-		const share = (want - far[j]!) / (far[j + 1]! - far[j]! || 1);
-		return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
-	});
-}
-
-/** A road: its points and how wide it is at a height of the picture. */
-export type Road = Readonly<{ points: readonly Point[]; wide: (y: number) => number }>;
-
-/** The place on the road after a share of the way. */
-export const spotAt = ({ points }: Road, share: number): Point =>
-	points[Math.round(clamp(share, 0, 1) * STEPS)]!;
-
-/** The road as a filled band up to a step, `extra` wider on both sides. */
-export function strip({ points, wide }: Road, to: number, extra: number): string {
-	const [left, right]: [string[], string[]] = [[], []];
-	for (let i = 0; i <= to; i++) {
-		const [x, y] = points[i]!;
-		const [p, q] = [points[Math.max(0, i - 1)]!, points[Math.min(STEPS, i + 1)]!];
-		const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-		const half = wide(y) / 2 + extra;
-		const [dx, dy] = [((q[1] - p[1]) / long) * half, ((p[0] - q[0]) / long) * half];
-		left.push(`${n(x + dx)} ${n(y + dy)}`);
-		right.push(`${n(x - dx)} ${n(y - dy)}`);
-	}
-	return `M${left.join('L')}L${right.reverse().join('L')}z`;
-}
-
-/** Where today and then are, as shares of the road, when the faster one is `t` of the way. */
-export type Race = Readonly<{ now: number | null; then: number | null; last: number }>;
-/** Both start together. A missing time leaves that rider out; without any the road is empty. */
-export function race(now: number | null, then: number | null, t: number): Race {
-	const times = [now, then].filter((time) => time !== null);
-	const [first, last] = [Math.min(...times), Math.max(...times)];
-	/** How far someone with this time has come when the fastest is at `t`. */
-	const share = (time: number | null) => (time === null ? null : (first / time) * t);
-	return { now: share(now), then: share(then), last: times.length ? (first / last) * t : 1 };
+/** How fast each of both is, as a share of the faster one; null for who has no time. */
+export type Race = Readonly<{ now: number | null; then: number | null }>;
+/** Both start together. A missing time leaves that one out; without any the road is empty. */
+export function race(now: number | null, then: number | null): Race {
+	const first = Math.min(now ?? Infinity, then ?? Infinity);
+	/** How far someone with this time is when the fastest arrives. */
+	const share = (time: number | null) => (time === null ? null : first / time);
+	return { now: share(now), then: share(then) };
 }
 /** Slow away, slow to a stop. */
 export const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 
-/** How far a row pulls the edge, in % of the width: today's value against then's. */
-export const pull = (now: number | null, then: number | null) =>
-	now === null || then === null || !(then > 0) ? 0 : clamp((now / then - 1) * 100, -25, 25) * 0.8;
-
 /**
  * A year of values as one filled area per run of known days, down to the floor. A day without a
- * value is a gap in the hill, not a zero.
+ * value is a gap in the hill, not a zero. With `line` it is only the top of the hill.
  */
 export function area(
 	values: readonly (number | null)[],
 	w: number,
 	h: number,
-	top: number
+	top: number,
+	line = false
 ): string {
 	const step = w / Math.max(1, values.length - 1);
 	const parts: string[] = [];
@@ -107,13 +33,9 @@ export function area(
 		if (!run.length) return;
 		const first = run[0]!;
 		const last = run.at(-1)!;
-		const line = run
-			.slice(1)
-			.map((point) => `${n(point.x)} ${n(point.y)}`)
-			.join('L');
-		parts.push(
-			`M${n(first.x)} ${n(first.y)}${line ? `L${line}` : ''}L${n(last.x)} ${n(h)}L${n(first.x)} ${n(h)}z`
-		);
+		const ridge = run.map((point) => `${n(point.x)} ${n(point.y)}`).join('L');
+		const down = line ? '' : `L${n(last.x)} ${n(h)}L${n(first.x)} ${n(h)}z`;
+		parts.push(`M${ridge}${down}`);
 		run = [];
 	};
 	values.forEach((value, i) => {

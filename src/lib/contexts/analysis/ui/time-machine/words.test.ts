@@ -60,8 +60,6 @@ describe('the numbers', () => {
 			['Sprint', '845', '802', 'now'],
 			['1 min', '--', '450', null]
 		]);
-		expect(list.at(-1)!.by).toBe(0);
-		expect(list[1]!.by).toBe(20);
 	});
 	it('says when the other day borrows today’s weight', () => {
 		const now = ride([50, 7, 255, 3.51, 845, 450]);

@@ -16,6 +16,8 @@ export type PlaceName =
 	| 'row'
 	| 'rowmedium'
 	| 'rowhard';
+/** The climbs of the Time machine. */
+export type ClimbName = 'ventoux' | 'alpe' | 'galibier' | 'huy';
 /** A workout as pairs: how many minutes, and how hard as a share of the threshold (1 is FTP). */
 export type WorkoutSteps = readonly (readonly [minutes: number, share: number])[];
 /** One mountain: its middle and half its width as shares of the page, and its height from 0 to 1. */
@@ -42,7 +44,9 @@ export type SceneView = Readonly<{
 }>;
 /** What a landscape looks like and how it is measured. */
 export const VIEW: Readonly<{
-	LOOKS: Readonly<Record<PlaceName, Readonly<{ ink: string; sky: string; floor: string }>>>;
+	LOOKS: Readonly<
+		Record<PlaceName | ClimbName, Readonly<{ ink: string; sky: string; floor: string }>>
+	>;
 	peaksOf: (steps: WorkoutSteps, between?: readonly [from: number, to: number]) => Peak[];
 	tops: (
 		v: SceneView

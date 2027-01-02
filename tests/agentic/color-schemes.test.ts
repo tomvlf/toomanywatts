@@ -131,14 +131,13 @@ const pairs: [string, string, number][] = [
 	['--color-sidebar-focus', '--color-sidebar', MARK],
 	['--poster-ink', '--poster-paper', TEXT],
 	// The Athlete bottle hero: ink text over the hero and the scene, the drink on the glass.
-	// The Time machine "Sunny side": ink on the sunlit dunes, road text on the shade, the badges.
-	['--time-ink', '--time-sky', TEXT],
 	['--pool-ink', '--pool-calm', TEXT],
 	['--pool-ink', '--pool-water', TEXT],
 	['--poster-paper', '--pool-ink', TEXT],
-	['--time-ink', '--time-near', TEXT],
+	// The Time machine: the light and the dark labels, and the switch with the sports.
 	['--time-ink', '--poster-paper', TEXT],
 	['--poster-paper', '--time-ink', TEXT],
+	['--poster-paper', '--time-dusk', TEXT],
 	// Your body: each figure's ink on its sky, circle and floor, and on the white labels.
 	['--body-man-ink', '--body-man-sky', TEXT],
 	['--body-woman-ink', '--body-woman-sky', TEXT],
@@ -296,21 +295,6 @@ describe('color schemes', () => {
 				];
 			})
 			.map(([fg, bg]) => ({ fg, bg, ratio: contrast(fg, bg) }))
-			.filter(({ ratio }) => ratio < TEXT);
-		expect(failures).toEqual([]);
-	});
-
-	it('keeps the words on every place of the Time machine readable', () => {
-		const { tokens } = base;
-		const places = Object.keys(tokens).flatMap((token) =>
-			[...token.matchAll(/^--poster-(\w+)-sky-1$/g)].map((match) => match[1]!)
-		);
-		expect(places).toHaveLength(9);
-		const failures = places
-			.map((name) => ({
-				name,
-				ratio: contrast(tokens[`--poster-${name}-ink`]!, tokens[`--poster-${name}-sky-1`]!)
-			}))
 			.filter(({ ratio }) => ratio < TEXT);
 		expect(failures).toEqual([]);
 	});

@@ -5,7 +5,7 @@ A small picture of a landscape, painted by the worker: a day of the week, or an 
 Until it is there you see the color of its sky.
 -->
 <script lang="ts">
-	import { VIEW, type PlaceName, type WorkoutSteps } from './scene-view.js';
+	import { VIEW, type ClimbName, type PlaceName, type WorkoutSteps } from './scene-view.js';
 	import { paintMini } from './scenes';
 
 	let {
@@ -17,7 +17,7 @@ Until it is there you see the color of its sky.
 		class: own = ''
 	}: {
 		/** The landscape. */
-		place: PlaceName;
+		place: PlaceName | ClimbName;
 		/** The workout, for its mountains; null without one. */
 		steps?: WorkoutSteps | null;
 		/** The size in pixels. */

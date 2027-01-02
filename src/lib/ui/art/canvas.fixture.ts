@@ -52,6 +52,7 @@ export function fakeCanvas() {
 				: (...args: unknown[]) => {
 						args.flat().forEach((value) => check(name, value));
 						calls.push({ name, args });
+						if (name === 'getTransform') return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
 						return name.startsWith('create') ? gradient : undefined;
 					},
 		set: (_, name: string, value: unknown) => {

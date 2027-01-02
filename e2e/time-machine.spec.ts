@@ -20,21 +20,25 @@ async function open(page: Page, rows?: Parameters<typeof seedAthlete>[1]) {
 }
 const year = () => ({ recordings: recordings(), thresholds: thresholds() });
 
-/** The SVG and its viewBox must use the same scale, or `meet` leaves side bands. */
+/** The painted land, and the lines over it, are as large as the picture. */
 async function expectFullWidthDrawings(page: Page) {
 	const art = await page.locator('#time-stage').boundingBox();
 	expect(art).not.toBeNull();
-	const drawings = page.locator('#time-stage > div > svg[viewBox]');
-	expect(await drawings.count()).toBeGreaterThan(0);
+	const canvas = page.locator('#time-stage canvas');
+	await expect(canvas).toHaveCount(1);
+	const drawings = page.locator('#time-stage > div > :is(canvas, svg[viewBox])');
 	for (const drawing of await drawings.all()) {
 		const box = await drawing.boundingBox();
-		const viewBox = (await drawing.getAttribute('viewBox'))!.split(' ').map(Number);
 		expect(box).not.toBeNull();
-		expect(viewBox).toHaveLength(4);
 		expect(Math.abs(box!.width - art!.width)).toBeLessThan(1);
-		expect(Math.abs(box!.width - viewBox[2]!)).toBeLessThan(1);
-		expect(Math.abs(box!.height - viewBox[3]!)).toBeLessThan(1);
+		// With large letters the picture may be higher than its frame, never lower.
+		expect(box!.height).toBeGreaterThan(art!.height - 1);
 	}
+	// The worker paints it again after the page got another size.
+	await expect(canvas).toHaveClass(/there/);
+	await expect
+		.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width / devicePixelRatio))
+		.toBeCloseTo(art!.width, -1);
 }
 
 test('an empty app says how to start, without tabs', async ({ page }) => {
@@ -277,7 +281,7 @@ test('a run starts on its first known day, with races instead of climbs', async 
 	// Before that day there is no other runner, and nothing is made up.
 	await day(page).press('Home');
 	await expect(big(page)).toHaveText(/--/);
-	await expect(page.locator('#time-stage').locator('g.badge.then')).toHaveCount(0);
+	await expect(page.locator('#time-stage .pin.then')).toHaveCount(0);
 });
 
 test('a ride without a weight asks for it, and one without FTP for that', async ({ page }) => {
@@ -331,24 +335,27 @@ test('without FTP or long efforts the numbers stay, and the rest asks for the FT
 test('the race runs once, and not at all with reduced motion', async ({ page }) => {
 	await open(page, year());
 	await tab(page, 'Climbs').click();
-	const badge = page.locator('#time-stage').locator('g.badge.now');
-	const first = await badge.getAttribute('transform');
+	const name = page.locator('#time-stage .pin.now');
+	/** Where the name of today is: it goes along with the rider. */
+	const spot = () => name.evaluate((el) => (el as HTMLElement).style.translate);
+	await expect(name).toBeVisible();
+	const first = await spot();
 	await page.waitForTimeout(300);
 	// Without reduced motion the riders are still moving towards the flag.
-	expect(await badge.getAttribute('transform')).not.toBe(first);
+	expect(await spot()).not.toBe(first);
 	await page.waitForTimeout(1500);
-	const settled = await badge.getAttribute('transform');
+	const settled = await spot();
 	await page.waitForTimeout(300);
-	expect(await badge.getAttribute('transform')).toBe(settled);
+	expect(await spot()).toBe(settled);
 
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page
 		.locator('.spots')
 		.getByRole('button', { name: /40 km flat/ })
 		.click();
-	const still = await badge.getAttribute('transform');
+	const still = await spot();
 	await page.waitForTimeout(300);
-	expect(await badge.getAttribute('transform')).toBe(still);
+	expect(await spot()).toBe(still);
 });
 
 test('#bottles in the address opens the Bottles tab, and a made-up name is ignored', async ({

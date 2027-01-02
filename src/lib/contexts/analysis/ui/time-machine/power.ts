@@ -50,8 +50,6 @@ export type PowerScale = Readonly<{
 	from: number;
 	/** The longest time drawn, in seconds. */
 	to: number;
-	/** The height of the time axis, in pixels from the top. */
-	foot: number;
 	/** Time to horizontal position. */
 	x(seconds: number): number;
 	/** Horizontal position to time: the inverse of `x`. */
@@ -59,41 +57,30 @@ export type PowerScale = Readonly<{
 	/** Output to vertical position. */
 	y(output: number): number;
 }>;
-
-/** The space a value label needs above or below the lines, in pixels on a phone. */
-const LABEL_ROOM = 48;
+/** The room for the line, in pixels: beside it, above it and below it. */
+type Room = Readonly<{ side: number; top: number; bottom: number }>;
 
 /**
- * The scales that fit every given curve in a picture of `w` by `h`, under words of `low` pixels.
- * `u` is how much larger everything is on a wide screen. Null without a curve.
+ * The scales that fit today's line in a picture `w` pixels wide. The other day does not count, so the
+ * land stays where it is while the athlete slides through the year. Null without an output.
  */
 export function powerScale(
-	curves: readonly (HoldCurve | null)[],
+	curve: HoldCurve,
 	unit: Unit,
 	w: number,
-	h: number,
-	low: number,
-	u: number
+	{ side, top, bottom }: Room
 ): PowerScale | null {
 	const from = SHORTEST_EFFORT_SECONDS[unit];
 	const to = LONGEST_HOLD_SECONDS;
-	const outputs = curves.flatMap((curve) =>
-		curve
-			? [Math.max(from, curve[0]!.seconds), to, curve.at(-1)!.seconds]
-					.map((seconds) => outputFor(curve, seconds))
-					.filter((output) => output !== null)
-			: []
-	);
+	const outputs = [Math.max(from, curve[0]?.seconds ?? from), to, curve.at(-1)?.seconds ?? to]
+		.map((seconds) => outputFor(curve, seconds))
+		.filter((output) => output !== null);
 	if (!outputs.length) return null;
-	const foot = h - 38 * u;
-	const side = 24 * u;
-	const [top, bottom] = [low + LABEL_ROOM * u, foot - LABEL_ROOM * u];
 	const [most, least] = [Math.log(Math.max(...outputs)), Math.log(Math.min(...outputs))];
 	const times = Math.log(to / from);
 	return {
 		from,
 		to,
-		foot,
 		x: (seconds) => side + ((w - 2 * side) * Math.log(seconds / from)) / times,
 		secondsAt: (position) => from * Math.exp(((position - side) / (w - 2 * side)) * times),
 		// One single output has no height of its own: it lies in the middle.
@@ -104,48 +91,74 @@ export function powerScale(
 	};
 }
 
-/** Points along the time axis. */
-const SAMPLES = 120;
-/** The times at which a line is drawn, evenly spread over the picture. */
-const times = ({ from, to }: PowerScale) =>
-	Array.from({ length: SAMPLES + 1 }, (_, i) => from * (to / from) ** (i / SAMPLES));
-
-/** The points of one line, only where the curve knows an output. */
-export function linePoints(curve: HoldCurve, scale: PowerScale): [number, number][] {
-	return times(scale).flatMap((seconds) => {
-		const output = outputFor(curve, seconds);
-		return output === null ? [] : [[scale.x(seconds), scale.y(output)] as [number, number]];
+/** How many places beside each other make one height, so that the line is a hill without corners. */
+const SOFT = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+/**
+ * The heights of a line, one for every `step` pixels from the left edge to past the right one. A time
+ * that the curve does not know gets the height of the nearest one that it knows; the hill goes on a
+ * little before the first time and stays level after the last.
+ */
+export function lineHeights(
+	curve: HoldCurve,
+	scale: PowerScale,
+	w: number,
+	step: number
+): number[] {
+	const [first, last] = [scale.x(scale.from), scale.x(scale.to)];
+	const known = Array.from({ length: Math.ceil(w / step) + 2 }, (_, i) => {
+		const seconds = scale.secondsAt(Math.min(last, Math.max(first, i * step)));
+		return outputFor(curve, Math.min(scale.to, Math.max(scale.from, seconds)));
+	});
+	/** The output at a place, or the nearest one that is known. */
+	const near = (at: number): number => {
+		for (let away = 0; away < known.length; away++)
+			for (const output of [known[at + away], known[at - away]]) if (output != null) return output;
+		return 1;
+	};
+	const heights = known.map((output, i) => scale.y(output ?? near(i)));
+	return heights.map((_, i) => {
+		const around = SOFT.map((by) => heights[Math.min(heights.length - 1, Math.max(0, i + by))]!);
+		const mean = around.reduce((sum, height) => sum + height, 0) / around.length;
+		return mean - Math.max(0, first - i * step) * 0.3;
 	});
 }
 
 /** Where a value label stands. */
 export type Label = Readonly<{ left: number; top: number }>;
+/** The size of a label, in pixels. */
+type LabelSize = Readonly<{ width: number; height: number }>;
 /**
- * The place of a value label: over the lines to the right of `x`, or under them to the left,
- * because the lines go down to the right. It stays inside the picture and never lies on a line.
+ * The places of both value labels. Today's stands above you, or beside you when there is no room under
+ * the words; the other one stands under both dots. `you` is where you stand and how high you are,
+ * `below` the lowest dot, `low` where the words end and `foot` where the times begin.
  */
-export function labelAt(
-	where: 'over' | 'under',
-	x: number,
-	size: Readonly<{ width: number; height: number }>,
-	picture: Readonly<{ width: number; dot: number }>,
-	curves: readonly (HoldCurve | null)[],
-	scale: PowerScale
-): Label {
-	const { width, height } = size;
-	const { dot } = picture;
-	const wanted = where === 'over' ? x - 2 * dot : x + 2 * dot - width;
-	const left = Math.max(8, Math.min(picture.width - 8 - width, wanted));
-	const heights = Array.from({ length: 13 }, (_, i) => left + (width * i) / 12)
-		.concat(x)
-		.flatMap((at) => {
-			const seconds = Math.min(scale.to, Math.max(scale.from, scale.secondsAt(at)));
-			return curves.flatMap((curve) => {
-				const output = curve && outputFor(curve, seconds);
-				return output === null ? [] : [scale.y(output)];
-			});
-		});
-	const top =
-		where === 'over' ? Math.min(...heights) - dot - 6 - height : Math.max(...heights) + dot + 6;
-	return { left, top };
+export function labelsAt(
+	you: Readonly<{ x: number; y: number; high: number }>,
+	below: number,
+	picture: Readonly<{ width: number; low: number; foot: number }>,
+	now: LabelSize,
+	then: LabelSize
+): Readonly<Record<'now' | 'then', Label>> {
+	/** Keeps a label inside the picture. */
+	const inside = (left: number, { width }: LabelSize) =>
+		Math.max(8, Math.min(picture.width - 8 - width, left));
+	const over = you.y - you.high - 4 - now.height;
+	const aside = you.high * 0.38;
+	const right = you.x + aside;
+	return {
+		now:
+			over >= picture.low
+				? { left: inside(you.x - now.width / 2, now), top: over }
+				: {
+						left:
+							right + now.width <= picture.width - 8
+								? right
+								: inside(you.x - aside - now.width, now),
+						top: Math.max(picture.low, you.y - you.high * 0.72)
+					},
+		then: {
+			left: inside(you.x - then.width / 2, then),
+			top: Math.min(below + 14, picture.foot - then.height)
+		}
+	};
 }

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Paints whole landscapes, away from the page: the day on Home in three layers, so the near ones can
-// pass faster than the far ones, and small pictures of a place. Only a worker uses this file.
+// pass faster than the far ones, the road of the Library, the four pictures of the Time machine, and
+// small pictures of a place. Only a worker uses this file.
+import { CLIMB } from './scene-climb.js';
 import { KIT } from './scene-kit.js';
 import { PLACES } from './scene-places.js';
 import { SHEETS } from './scene-sheets.js';
+import { TIMELAND } from './scene-time.js';
+import { WALL } from './scene-wall.js';
 import { SIDES } from './sides.js';
 import { VIEW } from './scene-view.js';
+import { TIME } from './time.js';
 import { P } from './places.js';
 
 const { bush, clamp, cloud, glass, lerp, range, shadow } = KIT;
@@ -106,6 +111,8 @@ const trim = ({ canvas, ctx }) => {
 	rest.getContext('2d').drawImage(canvas, 0, -top);
 	return rest;
 };
+/** The same for a canvas on its own. */
+const trimmed = (canvas) => trim({ canvas, ctx: canvas.getContext('2d') });
 /**
  * The land of one day: `far` passes slowly, `near` as fast as the road, and `front` stands before you.
  * `high` is how far down the page shows it. `bike` is the picture of the bike that leans on a tree on a
@@ -223,6 +230,71 @@ const slide = ({ place, view, stones, water, red, floor }) => {
 	front.ctx.fillRect(0, h - 64, w, 65);
 	return [back.canvas, trim(front)];
 };
+/** The finish of a race: a post with a chequered flag that moves in the wind. */
+const post = (ctx, { x, y, high, s }) => {
+	ctx.fillStyle = '#eef2f3';
+	ctx.fillRect(x - 2 * s, y - high, 4 * s, high);
+	ctx.fillStyle = '#b6c0c5';
+	ctx.fillRect(x - 2 * s, y - high, 1.6 * s, high);
+	const cell = 7.4 * s;
+	range(24, (i) => {
+		const [column, row] = [i % 6, Math.floor(i / 6)];
+		ctx.fillStyle = (column + row) % 2 ? '#ffffff' : '#1c2733';
+		ctx.fillRect(
+			x - 2 * s - (column + 1) * cell,
+			y - high + row * cell + Math.sin(column * 0.8) * 2 * s,
+			cell + 0.5,
+			cell + 0.5
+		);
+	});
+};
+/** The stones, the leaves and the flowers of the wall under the bottles, for each sport. */
+const WALLS = {
+	ride: { leaf: ['#6db84f', '#2f7a42', '#a5d85f'], petals: ['#ffffff', '#ffe768'] },
+	run: {
+		stones: ['#e0bfa8', '#cda590', '#efd6c0', '#b98d80'],
+		leaf: ['#bf6284', '#7f3668', '#eaa088'],
+		petals: ['#ffffff', '#ffd0e0']
+	},
+	swim: {
+		stones: ['#bcc7c0', '#a5b3ad', '#d2dbd2', '#8fa09a'],
+		leaf: ['#4d9450', '#256a4c', '#8fce6c'],
+		petals: ['#ffffff', '#ffe768']
+	},
+	row: {
+		stones: ['#b9b2d8', '#a39bc9', '#d2cbe8', '#8b82b8'],
+		leaf: ['#5d58ae', '#343080', '#9a90dc'],
+		petals: ['#ffffff', '#ffd6ec']
+	}
+};
+/** The land of one picture of the Time machine, in the layers that time.js copies. */
+const time = (scene) => {
+	const { kind } = scene;
+	if (kind === 'numbers') return TIMELAND.numbers(scene);
+	if (kind === 'climb') return [CLIMB.climb(scene)];
+	if (kind === 'power') return TIMELAND.power(scene).map(trimmed);
+	const { place, view } = scene;
+	const v = { ...view, y: VIEW.roadOf(view) };
+	const { list, road } = PLACES[place](v);
+	const { w, h, q } = v;
+	/** Some sheets on top of each other in one picture. */
+	const join = (sheets) => {
+		const made = empty(w, h, q);
+		for (const { canvas } of sheets) made.ctx.drawImage(canvas, 0, 0, w, h);
+		return made;
+	};
+	if (kind === 'race') {
+		const back = join(list.slice(0, road));
+		post(back.ctx, scene.flag);
+		return [back.canvas, trim(join(list.slice(road)))];
+	}
+	const water = place.startsWith('swim') || place.startsWith('row');
+	const made = join(water ? list.slice(0, road) : list);
+	const g = { ctx: made.ctx, sun: 1, q, w, h, x0: -2, x1: w + 2 };
+	WALL.wall(g, v, scene.top, WALLS[scene.sport]);
+	WALL.corners(g, v, scene.top, WALLS[scene.sport]);
+	return [made.canvas];
+};
 /** The bushes that hide the place where two days meet, on ground of this color. */
 const hedge = ({ k, q, floor }) => {
 	const size = clamp(k / 1.7, 0.8, 1.3);
@@ -243,11 +315,22 @@ const finish = (ctx, x, foot, high) => {
 		ctx.fillRect(x + 3 + column * size, foot - high + row * size, size + 0.3, size + 0.3);
 	});
 };
+/** A small picture of a climb: the top of the mountain with its road. */
+const climbMini = (name, w, h, q) => {
+	const [W, H] = [300, 330];
+	const sharp = Math.max(0.7, (w * q) / W);
+	const canvas = CLIMB.climb({ name, w: W, h: H, q: sharp, sky: 40 });
+	const made = empty(w, h, q);
+	const high = (W * h) / w;
+	made.ctx.drawImage(canvas, 0, (H - high) * 0.6 * sharp, W * sharp, high * sharp, 0, 0, w, h);
+	return made.canvas;
+};
 /**
  * A small picture of a place, `w` by `h` pixels of the page with `q` canvas pixels for each. It shows
  * the middle of a larger picture, so that trees and mountains keep their size.
  */
 const mini = ({ place, peaks, w, h, q, red }) => {
+	if (place in TIME.CLIMBS) return climbMini(place, w, h, q);
 	const [W, H] = [Math.max(260, (300 * w) / h), 300];
 	const swims = place.startsWith('swim');
 	const k = place === 'rest' ? 0.62 : 0.9;
@@ -286,4 +369,4 @@ const mini = ({ place, peaks, w, h, q, red }) => {
 };
 
 /** The painting of whole landscapes. */
-export const SCENE = { day, hedge, mini, slide };
+export const SCENE = { day, hedge, mini, slide, time };

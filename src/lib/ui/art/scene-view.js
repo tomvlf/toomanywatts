@@ -21,7 +21,11 @@ const LOOKS = {
 	swimhard: { ink: '#4a1620', sky: '#ffa983', floor: '#0b3257' },
 	row: { ink: '#0d3b3a', sky: '#bfe8cf', floor: '#0f5058' },
 	rowmedium: { ink: '#17391c', sky: '#cdea9c', floor: '#0e4a48' },
-	rowhard: { ink: '#171c58', sky: '#a3aaf0', floor: '#1c2c72' }
+	rowhard: { ink: '#171c58', sky: '#a3aaf0', floor: '#1c2c72' },
+	ventoux: { ink: '#241b52', sky: '#b0c2f2', floor: '#35246a' },
+	alpe: { ink: '#06264d', sky: '#7dbcf2', floor: '#0f4438' },
+	galibier: { ink: '#1c164c', sky: '#a79be8', floor: '#241a55' },
+	huy: { ink: '#43180f', sky: '#ffb56e', floor: '#54262a' }
 };
 /** From what share of the threshold a part of the workout is a mountain, and from where it is hard. */
 const [HILL, HARD] = [0.58, 0.75];

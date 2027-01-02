@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Peak, PlaceName, SceneView } from './scene-view.js';
+import type { ClimbName, Peak, PlaceName, SceneView } from './scene-view.js';
+import type { TimeScene } from './time.js';
 
 /** The land of one day on Home. */
 export type DayScene = Readonly<{
@@ -28,7 +29,7 @@ export type SlideScene = Readonly<{
 }>;
 /** A small picture of a place. */
 export type MiniScene = Readonly<{
-	place: PlaceName;
+	place: PlaceName | ClimbName;
 	peaks: readonly Peak[];
 	w: number;
 	h: number;
@@ -45,6 +46,8 @@ export const SCENE: Readonly<{
 	day: (scene: DayScene, bike: ImageBitmap | null) => OffscreenCanvas[];
 	/** Two layers: behind you, and in front of you. */
 	slide: (scene: SlideScene) => OffscreenCanvas[];
+	/** The land of one picture of the Time machine, in the layers that its page copies. */
+	time: (scene: TimeScene) => OffscreenCanvas[];
 	hedge: (scene: HedgeScene) => OffscreenCanvas;
 	mini: (scene: MiniScene) => OffscreenCanvas;
 }>;

@@ -13,6 +13,8 @@
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
 	/** The last year; null while it is read. */
 	let result = $state.raw<Result<TimeMachine> | null>(null);
+	/** Man or woman, as chosen on the Athlete page. */
+	let who = $state<'man' | 'woman'>('man');
 	/** The number of the newest reading; older answers are ignored. */
 	let ticket = 0;
 	/** Read a year of summaries; what shows now stays until the new year is in. */
@@ -20,7 +22,10 @@
 		const mine = ++ticket;
 		let next: Result<TimeMachine>;
 		try {
-			next = await (await application()).timeMachine();
+			const app = await application();
+			const body = app.bodyChoice.read();
+			if (body.ok && body.value) who = body.value;
+			next = await app.timeMachine();
 		} catch (error) {
 			next = err(String(error));
 		}
@@ -51,5 +56,6 @@
 	{result}
 	sports={shownSports.list}
 	{sport}
+	{who}
 	onSport={(id) => (sport = selectedSport.id = id)}
 />

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { ATHLETE } from './athlete.js';
-import { TIME } from './time.js';
-import { WATERTIME } from './water-time.js';
 
 describe('water drawings execute with app-shaped inputs', () => {
 	it('draws the Athlete room of every sport around the labels that are there', () => {
@@ -25,63 +23,5 @@ describe('water drawings execute with app-shaped inputs', () => {
 				expect(front.match(/stroke-dasharray/g)).toHaveLength(1);
 				expect(you.every(Number.isFinite)).toBe(true);
 			}
-	});
-
-	it('draws every Time machine view and thumbnail', () => {
-		const road = Array.from({ length: 12 }, (_, i) => ({
-			x: 80 + i * 15,
-			y: 100 + i * 35,
-			w: 8 + i
-		}));
-		const rows = Array.from({ length: 6 }, (_, i) => ({
-			y: 150 + i * 65,
-			left: 150,
-			right: 280,
-			then: 100
-		}));
-		expect(WATERTIME.numbers('swim', { w: 390, h: 650, road, rows, run: true })).toContain('<');
-		const now = [
-			[30, 200],
-			[360, 420]
-		] as const;
-		const then = [
-			[30, 240],
-			[360, 460]
-		] as const;
-		expect(
-			WATERTIME.power('swim', {
-				w: 390,
-				h: 650,
-				now,
-				then,
-				foot: 570,
-				words: [{ x: 0, y: 0, w: 390, h: 100 }],
-				run: true
-			})
-		).toContain('<');
-		const lane = road.map(({ x, y, w }) => ({ x, y, w }));
-		expect(
-			WATERTIME.place('open3', {
-				w: 390,
-				h: 650,
-				top: 100,
-				u: 1,
-				road: lane,
-				mount: null
-			})
-		).toContain('<');
-		expect(WATERTIME.thumb('open3', 60, 44)).toContain('<');
-		expect(
-			TIME.bottles({
-				w: 390,
-				h: 650,
-				pair: [
-					{ x: 60, y: 300, k: 0.8, level: 100 },
-					{ x: 240, y: 260, k: 0.9, level: 80 }
-				],
-				run: false,
-				behind: WATERTIME.land.swim
-			})
-		).toContain('<');
 	});
 });

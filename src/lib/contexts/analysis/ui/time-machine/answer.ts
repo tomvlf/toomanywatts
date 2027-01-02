@@ -74,7 +74,10 @@ export function powerWords(
 	const size = Math.abs(gap) < 60 ? `${Math.abs(gap)} s` : formatClock(Math.abs(gap));
 	return {
 		line,
-		big: gap ? `${size}/${paceUnit(paceMetres)} ${gap > 0 ? m.faster : m.slower}` : m.as_fast,
+		// The unit stays together at the end of a line.
+		big: gap
+			? `${size}/${paceUnit(paceMetres).replace(' ', '\u00a0')} ${gap > 0 ? m.faster : m.slower}`
+			: m.as_fast,
 		more
 	};
 }

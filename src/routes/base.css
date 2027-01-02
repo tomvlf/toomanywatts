@@ -220,32 +220,14 @@
 	--poster-route-ground-3: #17463f;
 	--poster-route-flag: #d8321f;
 	/*
-	 * The Time machine "Sunny side" (docs/prototypes/time-machine/1-sunny-side.html): sunlit
-	 * dunes for today on the left, their shade for the other day on the right, one road between.
-	 * Then the sky and the text color of its nine places. Fixed in every scheme, like the posters.
+	 * The Time machine: the words on the light and the dark labels, and the hill of your fitness with
+	 * its line. The land brings its own colors. Fixed in every scheme, like the posters.
 	 */
-	--time-sky: #ffd08a;
-	--time-near: #f0955c;
-	--time-road: #ffe9c9;
-	--time-ink: #3a1f0b;
-	--poster-ventoux-sky-1: #ffc27d;
-	--poster-ventoux-ink: #3d1c34;
-	--poster-alpe-sky-1: #2b62b8;
-	--poster-alpe-ink: #ffffff;
-	--poster-galibier-sky-1: #57408f;
-	--poster-galibier-ink: #ffffff;
-	--poster-huy-sky-1: #ffd98a;
-	--poster-huy-ink: #45190f;
-	--poster-flat-sky-1: #8fd0ee;
-	--poster-flat-ink: #0c2a3a;
-	--poster-five-sky-1: #bfe9d2;
-	--poster-five-ink: #0d3b2c;
-	--poster-ten-sky-1: #a9dcd6;
-	--poster-ten-ink: #0d3a33;
-	--poster-halfway-sky-1: #ffab9c;
-	--poster-halfway-ink: #4a1420;
-	--poster-city-sky-1: #ff9f7a;
-	--poster-city-ink: #3a1230;
+	--time-ink: #33131f;
+	--time-dusk: #2a1230;
+	--time-high: #ff8f45;
+	--time-foot: #ffcf96;
+	--time-line: #e2642b;
 
 	/* Pool page (docs/prototypes/home/19-at-the-pool.html): the lanes, the one you swim in and its words. */
 	--pool-calm: #5cc4d0;
@@ -253,10 +235,6 @@
 	--pool-deep: #0d5a6c;
 	--pool-ink: #06333d;
 
-	/*
-	 * Athlete page: the text over the picture, the same in every scheme, like the goal posters.
-	 */
-	--athlete-ink: #14323f;
 	/*
 	 * Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): the man and the
 	 * woman each have their own colors. Fixed in every scheme, like the posters. The picture sets data-body, and the

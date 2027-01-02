@@ -2,6 +2,7 @@
 /** @file The page's side of the landscapes: asks the worker for them and waits. */
 import type { DayScene, HedgeScene, MiniScene, SlideScene } from './scene.js';
 import type { SceneAnswers, SceneAsks } from './scene.worker';
+import type { TimeScene } from './time.js';
 import { workerLine } from './worker-line';
 
 /** Sends one question to the worker. */
@@ -15,6 +16,9 @@ export const paintDay = async (scene: DayScene, bike: string | null): Promise<Im
 /** The land of the Library in two layers: behind you, and in front of you. */
 export const paintSlide = async (scene: SlideScene): Promise<ImageBitmap[]> =>
 	(await ask({ kind: 'slide', scene })).pictures!;
+/** The land of one picture of the Time machine, in the layers that TIME copies. */
+export const paintTime = async (scene: TimeScene): Promise<ImageBitmap[]> =>
+	(await ask({ kind: 'time', scene })).pictures!;
 /** The bushes that hide the place where two days meet. */
 export const paintHedge = async (scene: HedgeScene): Promise<ImageBitmap> =>
 	(await ask({ kind: 'hedge', scene })).pictures![0]!;

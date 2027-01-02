@@ -3,7 +3,6 @@
 import { formatClock } from '$lib/shared-kernel/units';
 import { formatDayNumber, formatNumber } from '$lib/shared-kernel/format';
 import type { Figure, Place, SportPast } from '../../application/queries/time-machine';
-import { pull } from './road';
 import { messages } from '../messages';
 
 /** Whether the sport is measured by power or by pace. */
@@ -82,8 +81,6 @@ export type Row = Readonly<{
 	won: 'now' | 'then' | null;
 	/** Both days have a value, so the row can be compared at all. */
 	both: boolean;
-	/** How far the edge is pulled to the right, in % of the width. */
-	by: number;
 }>;
 /** Both days side by side. A row is won only when both values are there and read differently. */
 export function rows(
@@ -105,8 +102,7 @@ export function rows(
 			name: figureName(other, unit),
 			...texts,
 			won: level ? null : a > b ? 'now' : 'then',
-			both: a !== null && b !== null,
-			by: pull(a, b)
+			both: a !== null && b !== null
 		};
 	});
 }

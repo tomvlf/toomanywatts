@@ -2,7 +2,6 @@
 /** @file Lazily loads only the water drawings a page asks for. */
 import type { WATERGOALS } from './water-goals.js';
 import type { WATERPOSTERS } from './water-posters.js';
-import type { WATERTIME } from './water-time.js';
 import type { WATERTRAIN } from './water-train.js';
 
 /** The sports with their own water drawings. */
@@ -14,14 +13,12 @@ export type WaterGoal = 'swim1500' | 'open3' | 'open5' | 'row2000' | 'head' | 'r
 export interface WaterDrawings {
 	posters: typeof WATERPOSTERS;
 	goals: typeof WATERGOALS;
-	time: typeof WATERTIME;
 	train: typeof WATERTRAIN;
 }
 
 const loaders: { [K in keyof WaterDrawings]: () => Promise<WaterDrawings[K]> } = {
 	posters: () => import('./water-posters.js').then(({ WATERPOSTERS }) => WATERPOSTERS),
 	goals: () => import('./water-goals.js').then(({ WATERGOALS }) => WATERGOALS),
-	time: () => import('./water-time.js').then(({ WATERTIME }) => WATERTIME),
 	train: () => import('./water-train.js').then(({ WATERTRAIN }) => WATERTRAIN)
 };
 
