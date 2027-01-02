@@ -72,6 +72,7 @@ export const en = {
 	stat_elevation_gain: 'Elevation gain',
 	stat_power: 'Power',
 	stat_heart_rate: 'Heart rate',
+	stat_heart_rate_short: 'Heart rate',
 	stat_cadence: 'Cadence',
 	stat_stroke_rate: 'Stroke rate',
 	stat_load: 'Load',

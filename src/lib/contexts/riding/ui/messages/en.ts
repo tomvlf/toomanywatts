@@ -208,7 +208,7 @@ export const en = {
 	today_line: (length: string) => `Today, ${length}`,
 	planned_sport: (sport: string) => `Planned ${sport}`,
 	course_line: (km: string, grade: string) => `${km} km at ${grade}%`,
-	free_sport: (sport: string) => `Free ${sport}`,
+	free_sport: (sport: string) => `Free ${sport.toLowerCase()}`,
 	indoor: 'Indoor',
 	gps_on: 'GPS on',
 	cannot_read_planned: 'Cannot read your planned session.',

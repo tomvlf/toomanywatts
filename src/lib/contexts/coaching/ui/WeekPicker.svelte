@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import { effortName } from '$lib/shared-kernel/effort';
 	import type { SetupDay } from '../application/dto';
 	import { hours, shortHours } from '$lib/shared-kernel/format';
 	import { weekDays } from './weekdays';
@@ -27,13 +26,13 @@
 	const m = messages();
 	/** The days of the week with their names on screen. */
 	const days = weekDays();
-	/** The words for each kind of session. */
+	/** The words for each kind of session, short enough for a narrow day button. */
 	const KIND = {
-		easy: effortName('easy'),
-		hard: effortName('hard'),
-		long: m.kind_long
+		easy: m.picker_easy,
+		hard: m.picker_hard,
+		long: m.picker_long
 	} as const;
-	/** The same words in lower case, for the button's aria-label. */
+	/** The full words in lower case, for the button's aria-label. */
 	const KIND_LOW = {
 		easy: m.kind_easy_low,
 		hard: m.kind_hard_low,
@@ -63,7 +62,7 @@
 				<span>{day ? KIND[day.kind] : planned.length ? '--' : '\u00a0'}</span>
 				<small aria-hidden="true">{day ? shortHours(day.minutes) : '\u00a0'}</small>
 			{:else}
-				<span class="off" aria-hidden="true">{m.off}</span>
+				<span class="off" aria-hidden="true">{m.picker_off}</span>
 				<small>&nbsp;</small>
 			{/if}
 		</button>
@@ -79,6 +78,7 @@
 	}
 	button {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto 3.25rem auto auto;
 		justify-items: center;
 		gap: 0.15rem;
@@ -116,7 +116,11 @@
 	}
 	@container (max-width: 17rem) {
 		button {
+			margin-inline: -1px;
+		}
+		button {
 			font-size: 0.75rem;
+			letter-spacing: -0.04em;
 		}
 		b {
 			font-size: 0.8125rem;

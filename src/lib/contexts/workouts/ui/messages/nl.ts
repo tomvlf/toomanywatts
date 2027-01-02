@@ -17,7 +17,7 @@ export const nl: Messages = {
 	minutes: 'Minuten',
 	target: 'Doel',
 	target_pace: 'Tempo',
-	target_hr: 'Hartfrequentie',
+	target_hr: 'Hartslag',
 	target_power: 'Vermogen',
 	fastest_pace: (metres) => `Snelst (m:ss/${metres === 1000 ? 'km' : `${metres} m`})`,
 	slowest_pace: (metres) => `Langzaamst (m:ss/${metres === 1000 ? 'km' : `${metres} m`})`,

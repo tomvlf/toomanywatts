@@ -177,7 +177,10 @@ export function unreadRecord(
 export function courseLine(profile: CourseProfile): string {
 	const { lengthM, points } = profile;
 	const grade = lengthM > 0 ? ((climbedAlong(points).at(-1) ?? 0) / lengthM) * 100 : 0;
-	return messages().course_line(formatNumber(lengthM / 1000, 1, true), formatNumber(grade, 1, true));
+	return messages().course_line(
+		formatNumber(lengthM / 1000, 1, true),
+		formatNumber(grade, 1, true)
+	);
 }
 
 /** The unique name of a road's record; a part of a road is another road than the whole. */
@@ -212,7 +215,7 @@ export function freeRecord(sport: string, descriptor: SportDescriptor): ShelfRec
 	return {
 		id: `free-${sport}`,
 		kind: 'free',
-		name: m.free_sport(sportName(descriptor.id, descriptor.label).toLowerCase()),
+		name: m.free_sport(sportName(descriptor.id, descriptor.label)),
 		line: m.indoor,
 		sport,
 		mode: 'indoor',

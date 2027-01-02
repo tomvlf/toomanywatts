@@ -279,7 +279,8 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	}
 	.wide h1 {
 		max-width: none;
-		font-size: 4.5rem;
+		/* The picture is the page without its 25rem panel: a phone on its side gets smaller words. */
+		font-size: clamp(2.25rem, calc((100cqw - 25rem) * 0.1), 4.5rem);
 	}
 	p {
 		margin: 0.4rem 0 0;
@@ -336,6 +337,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		position: absolute;
 		box-sizing: border-box;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
 		width: var(--size);
 		height: var(--size);
@@ -357,6 +359,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	.sign b {
 		display: block;
 		width: min-content;
+		max-width: 100%;
 		font-size: max(0.875rem, calc(var(--size) * 0.21));
 		font-weight: 650;
 		line-height: 0.98;

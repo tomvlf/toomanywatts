@@ -177,7 +177,7 @@ export const nl: Messages = {
 	action_pool: 'In het zwembad',
 	type_it_in: 'Typ het in',
 	pick_one: 'Kies een training',
-	first_sport: (sport) => `${sport} : eerste keer`,
+	first_sport: (sport) => `${sport}: eerste keer`,
 	no_plan_needed: 'Geen plan nodig',
 	action_change: 'Wijzigen',
 	new_goal: 'Nieuw doel',

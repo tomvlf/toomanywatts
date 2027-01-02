@@ -470,11 +470,13 @@
 	{#if wide}
 		<div class="names" aria-hidden="true" style:height="{names}px">
 			<span></span><span></span><span></span>
-			<span>{m.stat_distance}</span><span>{m.stat_time}</span><span class="from-620">
+			<span>{m.stat_distance}</span><span>{m.stat_time}</span><span class="from-647">
 				{m.stat_climbing}
 			</span>
-			<span class="from-951">{m.stat_speed}</span><span class="from-951">{m.stat_heart_rate}</span>
-			<span class="from-786">{m.stat_power}</span><span class="from-702">{m.stat_load}</span>
+			<span class="from-999">{m.stat_speed}</span><span class="from-999">
+				{m.stat_heart_rate_short}
+			</span>
+			<span class="from-813">{m.stat_power}</span><span class="from-729">{m.stat_load}</span>
 		</div>
 	{/if}
 {/snippet}
@@ -786,7 +788,7 @@
 			z-index: 1;
 			top: 0;
 			display: grid;
-			grid-template-columns: 2.4rem 36px minmax(0, 1fr) repeat(var(--columns, 2), 4.6rem);
+			grid-template-columns: 2.4rem 36px minmax(0, 1fr) var(--columns, 4.6rem 4.6rem);
 			gap: 0.6rem;
 			box-sizing: border-box;
 			margin-right: var(--rail);
@@ -802,35 +804,35 @@
 		}
 	}
 	/* As many columns as leave a title its room; ActivityRow has the same widths. */
-	@container list (min-width: 620px) {
+	@container list (min-width: 647px) {
 		.body > :global(*) {
-			--columns: 3;
+			--columns: 4.6rem 4.6rem 6.3rem;
 		}
-		.from-620 {
+		.from-647 {
 			display: block;
 		}
 	}
-	@container list (min-width: 702px) {
+	@container list (min-width: 729px) {
 		.body > :global(*) {
-			--columns: 4;
+			--columns: 4.6rem 4.6rem 6.3rem 4.6rem;
 		}
-		.from-702 {
+		.from-729 {
 			display: block;
 		}
 	}
-	@container list (min-width: 786px) {
+	@container list (min-width: 813px) {
 		.body > :global(*) {
-			--columns: 5;
+			--columns: 4.6rem 4.6rem 6.3rem 4.6rem 4.6rem;
 		}
-		.from-786 {
+		.from-813 {
 			display: block;
 		}
 	}
-	@container list (min-width: 951px) {
+	@container list (min-width: 999px) {
 		.body > :global(*) {
-			--columns: 7;
+			--columns: 4.6rem 4.6rem 6.3rem 5.9rem 4.6rem 4.6rem 4.6rem;
 		}
-		.from-951 {
+		.from-999 {
 			display: block;
 		}
 	}

@@ -84,7 +84,7 @@
 
 <style>
 	section {
-		padding: 0 1.25rem;
+		padding: 0 clamp(0rem, 6vw - 3.4rem, 1.25rem);
 		overflow-x: auto;
 	}
 	table {

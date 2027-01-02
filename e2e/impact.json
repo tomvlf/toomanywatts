@@ -1,12 +1,6 @@
 {
-	"smoke": [
-		"navigation",
-		"app-shell",
-		"home"
-	],
-	"notByPage": [
-		"history-reads"
-	],
+	"smoke": ["navigation", "app-shell", "home"],
+	"notByPage": ["history-reads"],
 	"everyPage": [
 		"src/app.html",
 		"src/routes/+",
@@ -21,11 +15,7 @@
 		"playwright.config.ts"
 	],
 	"code": {
-		"src/lib/contexts/ai-chat/": [
-			"ai-chat",
-			"rowing",
-			"swimming"
-		],
+		"src/lib/contexts/ai-chat/": ["ai-chat", "rowing", "swimming"],
 		"src/lib/contexts/analysis/": [
 			"analysis",
 			"activities",
@@ -34,43 +24,23 @@
 			"rowing",
 			"swimming"
 		],
-		"src/lib/contexts/analysis/data/": [
-			"climbs",
-			"named-climbs",
-			"heatmap"
-		],
-		"src/lib/contexts/analysis/domain/terrain/": [
-			"climbs",
-			"named-climbs",
-			"heatmap"
-		],
+		"src/lib/contexts/analysis/data/": ["climbs", "named-climbs", "heatmap"],
+		"src/lib/contexts/analysis/domain/terrain/": ["climbs", "named-climbs", "heatmap"],
 		"src/lib/contexts/analysis/application/use-cases/terrain/": [
 			"climbs",
 			"named-climbs",
 			"heatmap"
 		],
-		"src/lib/contexts/analysis/application/queries/climb": [
-			"climbs",
-			"named-climbs",
-			"analysis"
-		],
-		"src/lib/contexts/analysis/application/queries/terrain": [
-			"climbs",
-			"named-climbs",
-			"heatmap"
-		],
-		"src/lib/contexts/analysis/infrastructure/workers/climb": [
-			"climbs",
-			"named-climbs"
-		],
-		"src/lib/contexts/analysis/infrastructure/heatmap": [
-			"heatmap"
-		],
+		"src/lib/contexts/analysis/application/queries/climb": ["climbs", "named-climbs", "analysis"],
+		"src/lib/contexts/analysis/application/queries/terrain": ["climbs", "named-climbs", "heatmap"],
+		"src/lib/contexts/analysis/infrastructure/workers/climb": ["climbs", "named-climbs"],
+		"src/lib/contexts/analysis/infrastructure/heatmap": ["heatmap"],
 		"src/lib/contexts/app-shell/": [
 			"app-shell",
 			"settings",
 			"navigation",
 			"language",
+			"text-fits",
 			"rowing",
 			"swimming"
 		],
@@ -85,12 +55,7 @@
 			"swimming",
 			"swimming-performance"
 		],
-		"src/lib/contexts/devices/": [
-			"devices",
-			"riding",
-			"virtual-shifting",
-			"rowing"
-		],
+		"src/lib/contexts/devices/": ["devices", "riding", "virtual-shifting", "rowing"],
 		"src/lib/contexts/integrations/": [
 			"integrations",
 			"import",
@@ -124,19 +89,9 @@
 			"routes",
 			"rowing"
 		],
-		"src/lib/contexts/workouts/": [
-			"workouts",
-			"start-shelf",
-			"riding",
-			"rowing",
-			"swimming"
-		],
-		"src/lib/composition/advisor": [
-			"ai-chat"
-		],
-		"src/lib/composition/ai-plan": [
-			"ai-chat"
-		],
+		"src/lib/contexts/workouts/": ["workouts", "start-shelf", "riding", "rowing", "swimming"],
+		"src/lib/composition/advisor": ["ai-chat"],
+		"src/lib/composition/ai-plan": ["ai-chat"],
 		"src/lib/composition/analysis": [
 			"analysis",
 			"activities",
@@ -154,44 +109,16 @@
 			"swimming",
 			"swimming-performance"
 		],
-		"src/lib/composition/goal-coaching": [
-			"goal-plan",
-			"goal-warnings"
-		],
-		"src/lib/composition/integrations": [
-			"integrations",
-			"rowing",
-			"swimming"
-		],
-		"src/lib/composition/outdoor": [
-			"outdoor",
-			"course-ride",
-			"routes",
-			"rowing",
-			"swimming"
-		],
-		"src/lib/composition/saved-workouts": [
-			"workouts"
-		],
-		"src/lib/composition/terrain": [
-			"climbs",
-			"named-climbs",
-			"heatmap",
-			"history-reads"
-		],
-		"src/lib/composition/workouts": [
-			"workouts",
-			"rowing",
-			"swimming"
-		],
-		"src/lib/formats/": [
-			"import",
-			"workouts",
-			"rowing",
-			"swimming"
-		],
+		"src/lib/composition/goal-coaching": ["goal-plan", "goal-warnings"],
+		"src/lib/composition/integrations": ["integrations", "rowing", "swimming"],
+		"src/lib/composition/outdoor": ["outdoor", "course-ride", "routes", "rowing", "swimming"],
+		"src/lib/composition/saved-workouts": ["workouts"],
+		"src/lib/composition/terrain": ["climbs", "named-climbs", "heatmap", "history-reads"],
+		"src/lib/composition/workouts": ["workouts", "rowing", "swimming"],
+		"src/lib/formats/": ["import", "workouts", "rowing", "swimming"],
 		"src/lib/shared-kernel/locale": [
 			"language",
+			"text-fits",
 			"navigation",
 			"app-shell",
 			"home",
@@ -200,6 +127,7 @@
 		],
 		"src/lib/shared-kernel/format": [
 			"language",
+			"text-fits",
 			"navigation",
 			"app-shell",
 			"home",
@@ -208,6 +136,7 @@
 		],
 		"src/lib/shared-kernel/units": [
 			"language",
+			"text-fits",
 			"navigation",
 			"app-shell",
 			"home",
@@ -216,6 +145,7 @@
 		],
 		"src/lib/shared-kernel/sports": [
 			"language",
+			"text-fits",
 			"navigation",
 			"app-shell",
 			"home",
@@ -224,6 +154,7 @@
 		],
 		"src/lib/shared-kernel/effort": [
 			"language",
+			"text-fits",
 			"navigation",
 			"app-shell",
 			"home",
@@ -232,40 +163,19 @@
 		],
 		"src/lib/shared-kernel/activity-kind": [
 			"language",
+			"text-fits",
 			"navigation",
 			"app-shell",
 			"home",
 			"rowing",
 			"swimming"
 		],
-		"src/lib/formats/gpx": [
-			"import",
-			"course-ride"
-		],
-		"src/lib/formats/climb": [
-			"climbs",
-			"named-climbs"
-		],
-		"src/lib/formats/backup": [
-			"persistence"
-		],
-		"src/lib/activity": [
-			"riding",
-			"ride-record",
-			"outdoor"
-		],
-		"src/lib/planned-workout": [
-			"home",
-			"calendar",
-			"rowing",
-			"swimming"
-		],
-		"src/lib/ride-": [
-			"riding",
-			"ride-record",
-			"outdoor",
-			"rowing"
-		],
+		"src/lib/formats/gpx": ["import", "course-ride"],
+		"src/lib/formats/climb": ["climbs", "named-climbs"],
+		"src/lib/formats/backup": ["persistence"],
+		"src/lib/activity": ["riding", "ride-record", "outdoor"],
+		"src/lib/planned-workout": ["home", "calendar", "rowing", "swimming"],
+		"src/lib/ride-": ["riding", "ride-record", "outdoor", "rowing"],
 		"src/lib/ui/art/": [
 			"home",
 			"workouts",
