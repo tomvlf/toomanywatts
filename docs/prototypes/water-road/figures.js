@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// The swimmer: 32 frames of one front crawl, drawn from a body in 3D by body/bake.mjs.
+// The one in the water: the frames of one front crawl or one rowing stroke, drawn from a body in 3D
+// by body/bake.mjs.
 
-/** How the frames lie in the picture, and the box of each in cm with [0, 0] between the shoulders. */
-const [FRAMES, COLUMNS] = [32, 8];
-const BOX = [-76, -58, 152, 156];
-/** How many strokes fit in one week of the road; the foam in the frames moves as far as the water. */
-export const STROKES = 1.5;
+/**
+ * For each figure: how many frames there are and how they lie in the picture, the box of a frame in cm
+ * with [0, 0] where you are, and how many strokes go in one week of the road. The foam in the frames
+ * moves as far as the water does in that time.
+ */
+export const FIGURES = {
+	swimmer: { frames: 32, columns: 8, box: [-76, -58, 152, 156], strokes: 1.5 },
+	rower: { frames: 28, columns: 4, box: [-268, -142, 536, 286], strokes: 1.25 }
+};
 
-/** Reads the frames, also at half size for swimmers further away. */
-export const loadSwimmer = async (url) => {
+/** Reads the frames of a figure, also at half size for the ones further away. */
+export const loadFrames = async (figure, url) => {
+	const { frames: FRAMES, columns: COLUMNS, box: BOX } = FIGURES[figure];
 	const picture = new Image();
 	picture.src = url;
 	await picture.decode();

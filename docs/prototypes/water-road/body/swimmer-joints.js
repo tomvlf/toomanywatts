@@ -2,9 +2,9 @@
 // Where every joint of a front crawl is at a moment of the stroke, in centimetres: x to the right,
 // y up out of the water, z ahead. One turn of `phase` is one stroke of both arms, with six kicks.
 const TAU = 2 * Math.PI;
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const size = (a) => Math.hypot(...a);
-const unit = (a) => a.map((v) => v / (size(a) || 1));
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const size = (a) => Math.hypot(...a);
+export const unit = (a) => a.map((v) => v / (size(a) || 1));
 /** The way of the right wrist through one stroke: the moment, and where it is. */
 const WAY = [
 	[0, [19, 0, 64]],
@@ -44,12 +44,12 @@ const wristAt = (t) => {
 	});
 };
 /** 1 at `mid`, 0 from `half` away on, around the circle of one stroke. */
-const near = (t, mid, half) => {
+export const near = (t, mid, half) => {
 	const far = Math.abs(((((t - mid) % 1) + 1.5) % 1) - 0.5);
 	return far < half ? 0.5 + 0.5 * Math.cos((far / half) * Math.PI) : 0;
 };
 /** Elbow and wrist for a shoulder, with the elbow on the side of `pole`. */
-const reachFor = (from, to, one, two, pole) => {
+export const reachFor = (from, to, one, two, pole) => {
 	let way = to.map((v, i) => v - from[i]);
 	const gap = Math.min(size(way), (one + two) * 0.985);
 	const u = unit(way);
@@ -154,4 +154,28 @@ export const drops = (j) => {
 		}
 	}
 	return list.slice(0, 20);
+};
+/** What the drawing of the swimmer needs: its box in cm, and its numbers at a moment of the stroke. */
+export const swimmer = {
+	box: [-76, -58, 152, 156],
+	period: 110,
+	at: (phase, her) => {
+		const j = joints(phase, her);
+		const all = (list, key) => list.flatMap((part) => part[key]);
+		return {
+			turn: j.turn,
+			drops: drops(j),
+			numbers: { roll: j.roll, headTurn: j.head },
+			points: {
+				sh: all(j.arms, 'shoulder'),
+				el: all(j.arms, 'elbow'),
+				wr: all(j.arms, 'wrist'),
+				hd: all(j.arms, 'hand'),
+				hip: all(j.legs, 'hip'),
+				kn: all(j.legs, 'knee'),
+				an: all(j.legs, 'ankle'),
+				toe: all(j.legs, 'toe')
+			}
+		};
+	}
 };

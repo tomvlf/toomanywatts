@@ -9,7 +9,7 @@ import {
 } from '../../../src/lib/contexts/coaching/ui/road/road.ts';
 import { stoneStop } from '../../../src/lib/contexts/coaching/ui/road/stones.ts';
 import { waterRoad } from './scene.js';
-import { loadSwimmer } from './swimmer.js';
+import { FIGURES, loadFrames } from './figures.js';
 
 /** The six goals, with how many weeks the made-up plan has and which week is now. */
 const GOALS = [
@@ -58,9 +58,10 @@ function stage(pull) {
 					? { x: me.x - 26, y: me.y + 8, size: 76, left: false }
 					: scene.label(i, at);
 			el.className = `stop${p.left ? ' left' : ''}${here ? ' here' : ''}`;
-			// The sign stays clear of the hands and the oars.
-			const oars = here ? (p.left ? -1 : 1) * (scene.swims ? 20 : 58) : 0;
-			el.style.transform = `translate(${p.x + oars}px, ${p.y}px)`;
+			// The sign stays clear of the hands; in a boat it is beside the stern, below the oars.
+			const clear = here ? (p.left ? -1 : 1) * (scene.swims ? 20 : 6) : 0;
+			const below = here && !scene.swims ? (wide ? 84 : 64) : 0;
+			el.style.transform = `translate(${p.x + clear}px, ${p.y + below}px)`;
 			el.style.setProperty('--size', `${here ? 76 : p.size}px`);
 			el.style.setProperty('--s', stop.scale);
 			el.firstChild.textContent = here ? '' : i < season.current ? '✓' : i + 1;
@@ -137,7 +138,7 @@ function stage(pull) {
 			current,
 			now: season.now,
 			wide,
-			swimmers,
+			people,
 			who: state.who
 		});
 		stops.replaceChildren();
@@ -185,7 +186,7 @@ function stage(pull) {
 	back.onclick = () => goTo(season.now);
 	let was = '';
 	const watch = new ResizeObserver(() => {
-		if (!swimmers.woman || !swimmers.man) return;
+		if (!ready) return;
 		const is = `${pull.clientWidth} ${pull.clientHeight}`;
 		if (is !== was) {
 			was = is;
@@ -196,8 +197,9 @@ function stage(pull) {
 	return open;
 }
 
-/** The frames of both swimmers; build.mjs puts them in the page. */
-const swimmers = {};
+/** The frames of the swimmers and rowers; build.mjs puts them in the page. */
+const people = { swimmer: {}, rower: {} };
+let ready = false;
 const stages = [...document.querySelectorAll('.pull')].map(stage);
 const tabs = document.querySelector('#goals');
 const show = () => {
@@ -223,7 +225,13 @@ for (const el of document.querySelectorAll('#who button'))
 	};
 Promise.all([
 	document.fonts.ready,
-	...['man', 'woman'].map(async (who) => {
-		swimmers[who] = await loadSwimmer(document.querySelector(`#${who}`).textContent);
-	})
-]).then(show);
+	...Object.keys(FIGURES).flatMap((figure) =>
+		['man', 'woman'].map(async (who) => {
+			const frames = document.querySelector(`#${figure}-${who}`).textContent;
+			people[figure][who] = await loadFrames(figure, frames);
+		})
+	)
+]).then(() => {
+	ready = true;
+	show();
+});

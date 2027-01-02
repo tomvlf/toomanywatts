@@ -4,13 +4,12 @@
 // closer. Everything lies where the app's own road (road.ts) puts it and is painted on one canvas in
 // one go, without rounding, so nothing can lag behind or jump.
 import { sprite, paintArt } from './paint.js';
-import { STROKES } from './swimmer.js';
+import { FIGURES } from './figures.js';
 import { outdoorPool } from './pool.js';
 import { sailboat, rescue, fish, marker } from './boats.js';
 import { D } from '../../../src/lib/ui/art/draw.js';
 import { P } from '../../../src/lib/ui/art/places.js';
 import { L } from '../../../src/lib/ui/art/lands.js';
-import { AFT } from '../../../src/lib/ui/art/behind.js';
 import { WATERGOALS } from '../../../src/lib/ui/art/water-goals.js';
 import { WATERS } from '../../../src/lib/ui/art/waters.js';
 import { ROAD } from '../../../src/lib/ui/art/road.js';
@@ -173,34 +172,13 @@ const SHORE = {
 			.join('');
 	}
 };
-/** The two ends of a rowing stroke, as in behind.js; the frames between them are worked out. */
-const ENDS = [
-	{ hip: -33, shoulder: -73, chin: -79, knee: [13, -51], hand: [17, -14], blade: [206, -88] },
-	{ hip: -50, shoulder: -95, chin: -102, knee: [8.5, -35], hand: [6, -66], blade: [238, -6] }
-];
-/** How many drawings one rowing stroke has. */
-const FRAMES = 20;
-/** The joints of the rower at a moment of the stroke: first the pull, then back with dry blades. */
-const poseAt = (t) => {
-	const pulls = t < 0.45;
-	const way = pulls ? ease(0, 0.45, t) : 1 - ease(0.5, 1, t);
-	const mix = (a, b) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : a + (b - a) * way);
-	const pose = Object.fromEntries(
-		Object.keys(ENDS[0]).map((k) => [k, mix(ENDS[0][k], ENDS[1][k])])
-	);
-	const lift = pulls ? 0 : Math.sin(ease(0.45, 1, t) * Math.PI);
-	pose.blade[1] -= 13 * lift;
-	pose.hand[1] += 5 * lift;
-	return { ...pose, wet: pulls, way };
-};
-
 /**
  * Makes the scene. `size`, `spot`, `goal`, `weeks`, `current` and `now` are what ROAD.land takes.
  * `draw(at)` paints everything for a swimmer at that place.
  */
 export function waterRoad(
 	canvas,
-	{ goalId, size, spot: bends, goal, weeks, current, now, wide, who, swimmers }
+	{ goalId, size, spot: bends, goal, weeks, current, now, wide, who, people }
 ) {
 	const look = WATERGOALS[goalId];
 	const own = LOOKS[goalId];
@@ -214,10 +192,18 @@ export function waterRoad(
 	/** How large things are drawn: the water is wider on a computer. */
 	const u = wide ? 1.3 : 1;
 	/** Pixels per centimetre of the one in the water. */
-	const body = (swims ? 1.14 : 0.4) * u;
+	const body = (swims ? 1.14 : 0.46) * u;
+	const figure = swims ? 'swimmer' : 'rower';
+	const { strokes } = FIGURES[figure];
+	/** Which moment of the stroke you are in at the start of the course. */
+	const begin = swims ? 0.22 : 0.1;
+	/** The one in the next lane or boat. */
+	const rival = who === 'man' ? 'woman' : 'man';
 	/** How much room the course has, in road widths; stoneStop takes the same number. */
 	const lane = swims ? 3.3 : 4.6;
 	const aside = 10.5 * u * 1.3 * lane;
+	/** How far the small buoys stand from the middle: the oars pass between them. */
+	const gate = swims ? aside * 1.18 : 274 * body;
 	const night = goalId === 'rowhalf';
 
 	/* ---- made once ---- */
@@ -241,18 +227,13 @@ export function waterRoad(
 			1.3
 		);
 	const shirts = ['#f0533f', '#1d8388', '#fbb13c', '#6a56c8', '#ffffff'];
-	const people =
+	const crowd =
 		own.land &&
 		make(
 			L.people(-60, 60, 5, shirts, 1.7, () => 0),
 			[-70, -40, 140, 46],
 			1.3
 		);
-	const rower = swims
-		? null
-		: Array.from({ length: FRAMES }, (_, i) =>
-				sprite(AFT.rower(who, poseAt(i / FRAMES)), [-262, -150, 524, 245], body * dpr)
-			);
 	/** The sky and the far land, a little wider than the page so that they can shift. */
 	const OUT = 24;
 	const sky = document.createElement('canvas');
@@ -300,7 +281,7 @@ export function waterRoad(
 		for (const side of [-1, 1]) {
 			const week = Math.abs(place - Math.round(place)) < 0.1;
 			if (week && side === inner(place)) continue;
-			things.push({ place, kind: 'small', x: side * aside * 1.18 });
+			things.push({ place, kind: 'small', x: side * gate });
 		}
 	// Here and there a boat, by turns left and right, and never on top of a numbered buoy.
 	if (pool) {
@@ -325,6 +306,10 @@ export function waterRoad(
 			way: n % 2 ? -1 : 1
 		});
 	}
+	// Another crew rows in its own lane, with its oars clear of your buoys.
+	for (const thing of swims ? [] : things)
+		if (thing.kind === 'boat' && thing.i === 2)
+			thing.x = Math.sign(thing.x) * Math.max(Math.abs(thing.x), gate + 300 * body);
 	// A fish that jumps while you come closer; halfway a week it is at its highest.
 	if (jumper)
 		for (let n = 0, place = 2.25; place < goal - 0.2; n++, place += 2) {
@@ -486,7 +471,7 @@ export function waterRoad(
 		for (const side of [-1, 1]) {
 			const q = spot(goal + 0.22, at);
 			stand(q.x + side * 205 * q.s * u, q.y, q.s * u);
-			people(ctx, q.s * u * dpr);
+			crowd(ctx, q.s * u * dpr);
 		}
 	};
 	/** The wake: it follows the way you came and fades. */
@@ -518,7 +503,26 @@ export function waterRoad(
 				ctx.fillStyle = fade;
 				ctx.fill(path);
 			}
-		if (!swims) return;
+		if (!swims) {
+			// Where the blades came out, two rings widen and fade.
+			ctx.strokeStyle = '#fff';
+			const behind = (62 * body) / size.step;
+			for (let n = Math.floor(at * strokes + begin - 0.42), i = 0; i < 3; n--, i++) {
+				const place = (n + 0.42 - begin) / strokes;
+				const age = (at - place) / 2.4;
+				const q = spot(place - behind, at);
+				ctx.lineWidth = 1.8 * u * q.s;
+				for (const side of [-1, 1])
+					for (const ring of [1, 0.55]) {
+						const r = 27 * body * q.s * ring * (1 + age * 1.3);
+						ctx.globalAlpha = clamp(0.75 * (1 - age) ** 1.6 * ring, 0, 1);
+						ctx.beginPath();
+						ctx.ellipse(q.x + side * 226 * body * q.s, q.y, r, r * 0.45, 0, 0, TAU);
+						ctx.stroke();
+					}
+			}
+			return;
+		}
 		// The white water of the kick stays behind and dissolves.
 		ctx.fillStyle = '#fff';
 		for (let n = Math.floor((at - 0.72) / 0.018); n * 0.018 > at - 1.5; n--) {
@@ -543,17 +547,15 @@ export function waterRoad(
 	/** You, with the shoulders where the bike has its wheels. */
 	const you = (at) => {
 		const p = spot(at, at);
-		const phase = at * (swims ? STROKES : 2);
 		ctx.globalAlpha = 1;
 		stand(p.x, me, body);
 		// You lean into the bend of the course.
-		if (swims) {
-			// The body lies along the way it came, so the feet are where the white water is.
-			const from = spot(at - 0.85, at);
-			ctx.rotate(clamp(Math.atan2(p.x - from.x, from.y - me), -0.3, 0.3));
-		} else ctx.rotate((Math.cos(at * 0.75) * 5 * Math.PI) / 180);
-		if (swims) swimmers[who](ctx, phase + 0.22, body * dpr);
-		else rower[Math.floor(((((phase + 0.2) % 1) + 1) % 1) * FRAMES)](ctx, body * dpr);
+		// The body lies along the way it came, so the feet are where the white water is. A boat
+		// turns less: its oars have to stay level.
+		const from = spot(at - 0.85, at);
+		const turn = Math.atan2(p.x - from.x, from.y - me);
+		ctx.rotate(swims ? clamp(turn, -0.3, 0.3) : clamp(turn * 0.6, -0.2, 0.2));
+		people[figure][who](ctx, at * strokes + begin, body * dpr);
 		page();
 	};
 	/** A fish on its arc out of the water and back. */
@@ -654,9 +656,9 @@ export function waterRoad(
 			// The lanes run to one point, and so does the body in it.
 			ctx.rotate(-0.5 * Math.atan(thing.x / size.rise));
 			ctx.globalAlpha = alpha;
-			swimmers[thing.i % 3 ? (who === 'man' ? 'woman' : 'man') : who](
+			people.swimmer[thing.i % 3 ? rival : who](
 				ctx,
-				at * STROKES + thing.i * 0.37,
+				at * strokes + thing.i * 0.37,
 				body * p.s * dpr
 			);
 			return;
@@ -668,8 +670,16 @@ export function waterRoad(
 			if (x > -20 && x < w + 20) afloat(small, x, p.y, k, 1, alpha, 0.2);
 			return;
 		}
-		const crew = !swims && thing.i === 2;
-		const k = p.s * u * (crew ? 0.42 : swims ? 0.92 : 0.86);
+		if (!swims && thing.i === 2) {
+			// Another crew, in its own stroke.
+			const k = p.s * body;
+			if (x < -270 * k || x > w + 270 * k || p.y > h + 150 * k) return;
+			stand(x, p.y, k);
+			ctx.globalAlpha = alpha;
+			people.rower[rival](ctx, at * strokes + 0.55, k * dpr);
+			return;
+		}
+		const k = p.s * u * (swims ? 0.92 : 0.86);
 		if (x < -150 * k || x > w + 150 * k) return;
 		afloat(boats[thing.i], x, p.y, k, thing.way, alpha, 0.17);
 	};
