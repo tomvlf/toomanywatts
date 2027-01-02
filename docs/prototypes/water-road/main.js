@@ -9,12 +9,13 @@ import {
 } from '../../../src/lib/contexts/coaching/ui/road/road.ts';
 import { stoneStop } from '../../../src/lib/contexts/coaching/ui/road/stones.ts';
 import { waterRoad } from './scene.js';
+import { loadSwimmer } from './swimmer.js';
 
 /** The six goals, with how many weeks the made-up plan has and which week is now. */
 const GOALS = [
 	['open3', '3 km swim', 'Lake', 12, 6],
 	['open5', '5 km swim', 'Sea', 16, 7],
-	['swim1500', '1,500 m swim', 'Pool', 10, 3],
+	['swim1500', '1,500 m swim', 'Outdoor pool', 10, 3],
 	['row2000', '2,000 m race', 'Regatta', 10, 4],
 	['head', 'Head race', 'River', 14, 6],
 	['rowhalf', 'Half marathon row', 'Night', 12, 5]
@@ -49,8 +50,13 @@ function stage(pull) {
 			const stop = shown.get(i);
 			el.hidden = !stop;
 			if (!stop) return;
-			const p = stoneStop(stop, size, season, at, wide, scene.lane);
 			const here = stop.here;
+			const me = scene.spot(at, at);
+			const p = !scene.label
+				? stoneStop(stop, size, season, at, wide, scene.lane)
+				: here
+					? { x: me.x - 26, y: me.y + 8, size: 76, left: false }
+					: scene.label(i, at);
 			el.className = `stop${p.left ? ' left' : ''}${here ? ' here' : ''}`;
 			// The sign stays clear of the hands and the oars.
 			const oars = here ? (p.left ? -1 : 1) * (scene.swims ? 20 : 58) : 0;
@@ -71,7 +77,7 @@ function stage(pull) {
 		// The name of the goal comes under you, where there is always room for it.
 		if (frame.end) {
 			const half = endSign.offsetWidth / 2;
-			const x = Math.min(size.w - half - 4, Math.max(half + 4, frame.rider.x));
+			const x = Math.min(size.w - half - 4, Math.max(half + 4, scene.spot(at, at).x));
 			endSign.style.transform = `translate(${x + half - size.w}px, ${size.me + 44}px)`;
 		}
 		back.hidden = Math.abs(at - season.now) < 0.5;
@@ -131,6 +137,7 @@ function stage(pull) {
 			current,
 			now: season.now,
 			wide,
+			swimmers,
 			who: state.who
 		});
 		stops.replaceChildren();
@@ -178,6 +185,7 @@ function stage(pull) {
 	back.onclick = () => goTo(season.now);
 	let was = '';
 	const watch = new ResizeObserver(() => {
+		if (!swimmers.woman || !swimmers.man) return;
 		const is = `${pull.clientWidth} ${pull.clientHeight}`;
 		if (is !== was) {
 			was = is;
@@ -188,6 +196,8 @@ function stage(pull) {
 	return open;
 }
 
+/** The frames of both swimmers; build.mjs puts them in the page. */
+const swimmers = {};
 const stages = [...document.querySelectorAll('.pull')].map(stage);
 const tabs = document.querySelector('#goals');
 const show = () => {
@@ -211,4 +221,9 @@ for (const el of document.querySelectorAll('#who button'))
 		state.who = el.dataset.who;
 		show();
 	};
-document.fonts.ready.then(show);
+Promise.all([
+	document.fonts.ready,
+	...['man', 'woman'].map(async (who) => {
+		swimmers[who] = await loadSwimmer(document.querySelector(`#${who}`).textContent);
+	})
+]).then(show);

@@ -4,7 +4,8 @@
 // closer. Everything lies where the app's own road (road.ts) puts it and is painted on one canvas in
 // one go, without rounding, so nothing can lag behind or jump.
 import { sprite, paintArt } from './paint.js';
-import { drawSwimmer } from './swimmer.js';
+import { STROKES } from './swimmer.js';
+import { outdoorPool } from './pool.js';
 import { sailboat, rescue, fish, marker } from './boats.js';
 import { D } from '../../../src/lib/ui/art/draw.js';
 import { P } from '../../../src/lib/ui/art/places.js';
@@ -197,7 +198,10 @@ const poseAt = (t) => {
  * Makes the scene. `size`, `spot`, `goal`, `weeks`, `current` and `now` are what ROAD.land takes.
  * `draw(at)` paints everything for a swimmer at that place.
  */
-export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, now, wide, who }) {
+export function waterRoad(
+	canvas,
+	{ goalId, size, spot: bends, goal, weeks, current, now, wide, who, swimmers }
+) {
 	const look = WATERGOALS[goalId];
 	const own = LOOKS[goalId];
 	const crossing = goalId === 'head';
@@ -210,7 +214,7 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 	/** How large things are drawn: the water is wider on a computer. */
 	const u = wide ? 1.3 : 1;
 	/** Pixels per centimetre of the one in the water. */
-	const body = (swims ? 1.06 : 0.4) * u;
+	const body = (swims ? 1.14 : 0.4) * u;
 	/** How much room the course has, in road widths; stoneStop takes the same number. */
 	const lane = swims ? 3.3 : 4.6;
 	const aside = 10.5 * u * 1.3 * lane;
@@ -273,20 +277,14 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 		x: w * (goalId === 'open5' ? 0.6 : night ? 0.8 : 0.76),
 		color: night ? '#ffe9b4' : '#fffdf0'
 	};
-	const skin = {
-		skin: '#f6cfae',
-		skinLight: '#ffe6d0',
-		skinShade: '#e0a884',
-		skinDeep: '#bd7f5c',
-		deepSkin: blend('#e0a884', near, 0.35),
-		suit: '#46319d',
-		cap: '#ffc23d',
-		capDark: '#ee9a1f',
-		strap: '#22343c',
-		dark: look.dark,
-		near: blend(half, near, 0.55)
-	};
-	if (who === 'woman') Object.assign(skin, { cap: '#ff6f61', capDark: '#dc4a45' });
+	/** The whole page again. */
+	const page = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	const pool =
+		goalId === 'swim1500'
+			? outdoorPool({ ctx, page, size, goal, wide, u, hash, make, horizon, ease })
+			: null;
+	/** Where a place is on the page; the lanes of a pool have no bends. */
+	const spot = pool?.spot ?? bends;
 
 	/* ---- what lies along the course, far to near ---- */
 	const things = [];
@@ -298,14 +296,23 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 		things.push({ place, kind: 'week', i });
 	});
 	// Small buoys on both sides of the course; the numbered one takes the place of one of them.
-	for (let place = 0; place < goal - 0.3; place += 0.5)
+	for (let place = 0; !pool && place < goal - 0.3; place += 0.5)
 		for (const side of [-1, 1]) {
 			const week = Math.abs(place - Math.round(place)) < 0.1;
 			if (week && side === inner(place)) continue;
 			things.push({ place, kind: 'small', x: side * aside * 1.18 });
 		}
 	// Here and there a boat, by turns left and right, and never on top of a numbered buoy.
-	for (let n = 0, place = 1.35; place < goal - 0.7; n++, place += 2) {
+	if (pool) {
+		things.push(...pool.things);
+		// Others in the lanes beside yours, and now and then something that floated away.
+		for (let n = 0, place = 0.55; place < goal - 0.5; n++, place += 1.15) {
+			const x = (n % 2 ? -2 : 2) * pool.half;
+			if (n % 4 === 2) things.push({ place, kind: 'boat', x, i: (n >> 2) % 2 ? 2 : 0, way: 1 });
+			else things.push({ place, kind: 'other', x, i: n });
+		}
+	}
+	for (let n = 0, place = 1.35; !pool && place < goal - 0.7; n++, place += 2) {
 		const side = -inner(place);
 		const away = (150 + hash(n, 5) * 40) * (1 + (room - 1) * 0.5);
 		things.push({ place, kind: 'boat', x: side * away, i: n % boats.length, way: n % 2 ? 1 : -1 });
@@ -321,13 +328,13 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 	// A fish that jumps while you come closer; halfway a week it is at its highest.
 	if (jumper)
 		for (let n = 0, place = 2.25; place < goal - 0.2; n++, place += 2) {
-			const x = -inner(place) * (152 + hash(n, 2) * 20) * (1 + (room - 1) * 0.3);
+			const x = -inner(place) * (166 + hash(n, 2) * 14) * (1 + (room - 1) * 0.3);
 			things.push({ place, kind: 'fish', x, way: n % 2 ? -1 : 1 });
 		}
 	things.sort((a, b) => b.place - a.place);
 	/** What stands on the land behind the finish. */
 	const ashore = [];
-	if (own.land)
+	if (own.land && !pool)
 		for (let row = 8; row >= 0; row--)
 			for (let i = -6 - row * 2; i <= 6 + row * 2; i++) {
 				if ((row < 2 && Math.abs(i) < 2) || hash(i + 50, row + 60) > own.grows) continue;
@@ -342,8 +349,6 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 	/** Puts [0, 0] at a place on the page, with a size. */
 	const stand = (x, y, k, flip = 1) =>
 		ctx.setTransform(dpr * k * flip, 0, 0, dpr * k, dpr * x, dpr * y);
-	/** The whole page again. */
-	const page = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 	/** A drawing on the water with its mirror image under it. */
 	const afloat = (draw, x, y, k, flip, alpha, mirror = 0.2) => {
 		if (mirror && k > 0.18) {
@@ -388,7 +393,7 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 			const [lit, dark] = [new Path2D(), new Path2D()];
 			for (let i = -reach; i <= reach; i++) {
 				const pick = hash(n, i);
-				if (pick > 0.42) continue;
+				if (pick > (pool ? 0.16 : 0.42)) continue;
 				const x = p.x + (i + hash(i, n) - 0.5) * gap * p.s;
 				if (x < -50 || x > w + 50) continue;
 				const long = (9 + pick * 52) * p.s;
@@ -425,7 +430,7 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 	};
 	/** The land of the goal, from its waterline to the horizon. */
 	const shore = (at) => {
-		if (!own.land) return;
+		if (!own.land || pool) return;
 		page();
 		const p = spot(goal + 0.1, at);
 		if (p.y > h + 60) return;
@@ -487,8 +492,8 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 	/** The wake: it follows the way you came and fades. */
 	const wake = (at) => {
 		page();
-		const start = swims ? 15 : 24;
-		const long = 0.72;
+		const start = swims ? 24 : 24;
+		const long = swims ? 1.15 : 0.72;
 		/** A place on the wake: how far back (0 to 1), which side, and how far out. */
 		const on = (t, side, out) => {
 			const p = spot(at - t * long, at);
@@ -496,8 +501,8 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 		};
 		for (const side of [-1, 1])
 			for (const [shift, thick, strong] of [
-				[0, 4.6, 0.62],
-				[-13, 2.6, 0.36]
+				[0, 4.2, swims ? 0.4 : 0.62],
+				[-13, 2.4, swims ? 0.16 : 0.36]
 			]) {
 				// One soft wedge: thick beside you, gone at its end.
 				const path = new Path2D();
@@ -506,24 +511,24 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 				for (let i = 14; i >= 0; i--)
 					path.lineTo(...on(i / 14, side, shift + Math.sin(i * 1.1) * 1.3 + thick * (1 - i / 14)));
 				const fade = ctx.createLinearGradient(0, me, 0, me + size.step * long);
-				fade.addColorStop(0, `rgba(255,255,255,${strong})`);
+				fade.addColorStop(0, 'rgba(255,255,255,0)');
+				fade.addColorStop(0.22, `rgba(255,255,255,${strong})`);
 				fade.addColorStop(1, 'rgba(255,255,255,0)');
 				ctx.globalAlpha = 1;
 				ctx.fillStyle = fade;
 				ctx.fill(path);
 			}
 		if (!swims) return;
-		// The white water of the kick, behind the shoulders.
+		// The white water of the kick stays behind and dissolves.
 		ctx.fillStyle = '#fff';
-		for (let n = Math.floor(at / 0.018); n * 0.018 > at - 0.62; n--) {
+		for (let n = Math.floor((at - 0.72) / 0.018); n * 0.018 > at - 1.5; n--) {
 			const back = at - n * 0.018;
 			const p = spot(n * 0.018, at);
-			const feet = Math.exp(-(((back - 0.25) / 0.13) ** 2));
-			ctx.globalAlpha = (0.14 + 0.62 * feet) * (1 - back / 0.62);
+			ctx.globalAlpha = 0.62 * (1 - (back - 0.72) / 0.78) ** 1.5 * ease(0.72, 0.9, back);
 			for (let i = 0; i < 2; i++) {
 				ctx.beginPath();
 				ctx.ellipse(
-					p.x + (hash(n, i) - 0.5) * (14 + back * 62) * u,
+					p.x + (hash(n, i) - 0.5) * (34 + (back - 0.72) * 50) * u,
 					p.y + 6 * u,
 					(2.4 + hash(i, n) * 6.5) * u,
 					(1 + hash(n, i + 5) * 1.9) * u,
@@ -538,12 +543,16 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 	/** You, with the shoulders where the bike has its wheels. */
 	const you = (at) => {
 		const p = spot(at, at);
-		const phase = at * (swims ? 2.5 : 2);
+		const phase = at * (swims ? STROKES : 2);
 		ctx.globalAlpha = 1;
 		stand(p.x, me, body);
 		// You lean into the bend of the course.
-		ctx.rotate((Math.cos(at * 0.75) * 5 * Math.PI) / 180);
-		if (swims) drawSwimmer(ctx, phase + 0.3, skin, who);
+		if (swims) {
+			// The body lies along the way it came, so the feet are where the white water is.
+			const from = spot(at - 0.85, at);
+			ctx.rotate(clamp(Math.atan2(p.x - from.x, from.y - me), -0.3, 0.3));
+		} else ctx.rotate((Math.cos(at * 0.75) * 5 * Math.PI) / 180);
+		if (swims) swimmers[who](ctx, phase + 0.22, body * dpr);
 		else rower[Math.floor(((((phase + 0.2) % 1) + 1) % 1) * FRAMES)](ctx, body * dpr);
 		page();
 	};
@@ -600,6 +609,8 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 		jumper(ctx, k * dpr);
 		ctx.restore();
 	};
+	/** The side of your lane where the buoy of a week hangs on the rope. */
+	const roped = (i) => (i % 2 ? -1 : 1);
 	/** One thing on the water. */
 	const float = (thing, at) => {
 		const p = spot(thing.place, at);
@@ -619,10 +630,37 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 				lane
 			});
 			const done = current === null ? false : thing.i < current;
-			afloat(buoys[done ? 1 : 0], x, foot, high / 36, 1, seen, 0.24);
+			// In the pool the buoy of a week is part of the rope beside you.
+			const px = pool ? p.x + roped(thing.i) * pool.half * p.s : x;
+			afloat(buoys[done ? 1 : 0], px, foot, high / 36, 1, seen, 0.24);
 			return;
 		}
 		if (thing.kind === 'fish') return leap(thing, p, alpha);
+		if (thing.kind === 'flags') return pool.flags(p);
+		if (thing.kind === 'stand') {
+			const k = p.s * u * thing.k;
+			const px = p.x + thing.x * p.s;
+			if (px < -180 * k || px > w + 180 * k || p.y > h + 60) return;
+			// A thing behind the end stands on the deck, a little above the water.
+			stand(px, p.y - (thing.name === 'ladder' ? 0 : 12 * p.s * u), k);
+			ctx.globalAlpha = alpha;
+			thing.draw(ctx, k * dpr);
+			return;
+		}
+		if (thing.kind === 'other') {
+			const px = p.x + thing.x * p.s;
+			if (px < -100 * p.s || px > w + 100 * p.s || p.y > h + 80 * p.s) return;
+			stand(px, p.y, body * p.s);
+			// The lanes run to one point, and so does the body in it.
+			ctx.rotate(-0.5 * Math.atan(thing.x / size.rise));
+			ctx.globalAlpha = alpha;
+			swimmers[thing.i % 3 ? (who === 'man' ? 'woman' : 'man') : who](
+				ctx,
+				at * STROKES + thing.i * 0.37,
+				body * p.s * dpr
+			);
+			return;
+		}
 		const sway = thing.kind === 'boat' ? Math.sin(at * 0.9 + thing.i) * 14 * thing.way : 0;
 		const x = p.x + (thing.x + sway) * p.s;
 		if (thing.kind === 'small') {
@@ -653,15 +691,22 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 			w + OUT * 2,
 			horizon
 		);
-		swell(at);
+		if (pool) {
+			pool.bottom(at);
+			pool.light(at);
+		} else swell(at);
 		glitter(at);
 		ripples(at);
+		if (pool) {
+			pool.ropes(at);
+			pool.deck(at);
+		}
 		shore(at);
 		let mine = false;
 		/** The finish and you have their own turn between the other things. */
 		const end = spot(goal, at);
 		const k = u * (0.06 + 0.98 * end.s);
-		if (end.y < h + 90) {
+		if (!pool && end.y < h + 90) {
 			stand(end.x, end.y + 2, k);
 			ctx.globalAlpha = 1;
 			finish(ctx, k * dpr);
@@ -688,5 +733,29 @@ export function waterRoad(canvas, { goalId, size, spot, goal, weeks, current, no
 		page();
 		ctx.globalAlpha = 1;
 	};
-	return { draw, lane, swims };
+	/** Where the words of a week stand in the pool: outside the rope, or in the lane when that is off the page. */
+	const label = pool
+		? (i, at) => {
+				const p = spot(i === current ? now : i + 1, at);
+				const { foot, high } = ROAD.stone({
+					minutes: weeks[i],
+					most: Math.max(1, ...weeks),
+					place: i + 1,
+					at,
+					spot,
+					u,
+					lane
+				});
+				const x = p.x + roped(i) * pool.half * p.s;
+				const across = Math.max(24, high);
+				const left = roped(i) < 0 ? x > 110 : x > w - 110;
+				return {
+					x: left ? x + across / 2 - w : x - across / 2,
+					y: foot - high * 0.42 - 24,
+					size: across,
+					left
+				};
+			}
+		: null;
+	return { draw, lane, swims, label, spot };
 }

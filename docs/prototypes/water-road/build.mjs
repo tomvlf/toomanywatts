@@ -33,8 +33,13 @@ const bundle = await rolldown({
 });
 const { output } = await bundle.generate({ format: 'es' });
 const font = readFileSync(here('../home/figtree.woff2')).toString('base64');
+/** The frames of a swimmer, drawn by body/bake.mjs. */
+const frames = (who) =>
+	`data:image/webp;base64,${readFileSync(here(`swimmer-${who}.webp`)).toString('base64')}`;
 const page = readFileSync(here('page.html'), 'utf8')
 	.replace('FONT', () => `data:font/woff2;base64,${font}`)
+	.replace('WOMANFRAMES', () => frames('woman'))
+	.replace('MANFRAMES', () => frames('man'))
 	.replace('SCRIPT', () => output[0].code.replaceAll('</script', '<\\/script'));
 writeFileSync(here('index.html'), page);
 console.log(`index.html ${Math.round(page.length / 1024)} KB`);
