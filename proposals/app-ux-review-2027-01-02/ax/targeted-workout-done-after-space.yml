@@ -1,0 +1,18 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- main:
+  - heading "Ride cockpit" [level=1]
+  - region "Live ride":
+    - text: 119 watts
+    - status
+    - heading "Workout done" [level=2]
+    - paragraph: Keep riding or finish
+    - paragraph: 0:08
+    - term: Cadence
+    - definition: 90 rpm
+    - term: Heart
+    - definition: 106 bpm
+    - term: Time
+    - definition: 0:08
+    - button "Finish"
+- text: Train

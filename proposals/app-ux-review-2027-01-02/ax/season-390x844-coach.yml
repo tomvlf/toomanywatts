@@ -1,0 +1,44 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Coach pages":
+  - list:
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - link "Calendar":
+        - /url: /calendar
+  - link "Chat":
+    - /url: /chat
+- main:
+  - heading "Coach" [level=1]
+  - group "Your season as a road. Arrow up looks ahead, arrow down looks back.":
+    - button "Week 7, this week, base, 1 h of 4 h 20": Week 7 1 h of 4 h 20
+    - button "Week 8, recovery, 0 min of 5 h 40": 8 5 h 40
+    - button "Week 9, build, 0 min of 5 h 48": 9 5 h 48
+    - heading "Gran fondo" [level=1]
+    - paragraph: 73 days to go
+    - button "Your plan"
+  - region "Today":
+    - heading "Hard ride" [level=2]
+    - text: 1 h 15
+    - paragraph: Sweet spot 2 × 20 min
+    - paragraph: This plan came without your training days. Choose them under Change goal or days, so it can follow your training.
+    - button "Start"
+    - button "Your week"

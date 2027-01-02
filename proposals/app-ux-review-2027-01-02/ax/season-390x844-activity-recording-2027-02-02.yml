@@ -1,0 +1,87 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- main:
+  - paragraph: No samples
+  - link "Back":
+    - /url: /activities
+  - button "Resize the sheet"
+  - heading "Ride" [level=1]
+  - paragraph: Tue 2 Feb 2027, 12:00
+  - navigation "Other activities":
+    - 'link "Older: Ride, Sun 31 Jan 2027, 12:00"':
+      - /url: /activity/recording-2027-01-31
+    - button "No newer activity" [disabled]
+  - term: Time
+  - definition: 1:00:00
+  - term: Power
+  - definition: "--"
+  - term: Load
+  - definition: "43"
+  - button "Delete activity": Delete
+  - list "Belongs to":
+    - listitem:
+      - 'link "Planned: Endurance steady 1 h"':
+        - /url: /workout/library:endurance_steady_62pct_60min
+    - listitem:
+      - link "This week 1 h of 4 h 20":
+        - /url: /calendar?day=2027-02-02
+  - region "How did it feel?":
+    - text: How did it feel?
+    - status: Not rated
+    - group "How did it feel?":
+      - button "1, Very easy": "1"
+      - button "2, Easy": "2"
+      - button "3, Moderate": "3"
+      - button "4, Somewhat hard": "4"
+      - button "5, Hard": "5"
+      - button "6, Hard": "6"
+      - button "7, Very hard": "7"
+      - button "8, Very hard": "8"
+      - button "9, Nearly maximal": "9"
+      - button "10, Maximal": "10"
+  - heading "All numbers" [level=2]
+  - heading "Time and distance" [level=3]
+  - term: Time
+  - definition: 1:00:00
+  - term: Distance
+  - definition: "--"
+  - term: Climbing
+  - definition: "--"
+  - term: Average speed
+  - definition: "--"
+  - term: Top speed
+  - definition: "--"
+  - heading "Heart and cadence" [level=3]
+  - term: Average heart rate
+  - definition: "--"
+  - term: Highest heart rate
+  - definition: "--"
+  - term: Heart rate drift
+  - definition: "--"
+  - term: Average cadence
+  - definition: "--"
+  - heading "Training load" [level=3]
+  - term: Load
+  - definition: "43"
+  - term: Threshold used
+  - definition: "--"
+  - link "Fitness and form":
+    - /url: /time-machine#bottles
+  - button "Charts and tables"
+  - button "How this is calculated"

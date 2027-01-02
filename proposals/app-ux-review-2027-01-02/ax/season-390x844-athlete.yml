@@ -1,0 +1,82 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Athlete pages":
+  - list:
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+    - listitem:
+      - link "Time machine":
+        - /url: /time-machine
+  - link "Settings":
+    - /url: /settings
+- main:
+  - paragraph: Today
+  - 'heading "Athlete: Very tired" [level=1]'
+  - paragraph: Rest first
+  - group "Sport":
+    - text: Sport
+    - radio "Ride" [checked]
+    - radio "Run"
+  - group "Body":
+    - text: Body
+    - radio "Woman"
+    - radio "Man" [checked]
+  - region "Training thresholds":
+    - button "Threshold heart rate -- -- rest, -- highest"
+    - button "FTP -- FTP"
+    - button "Weight -- Weight"
+  - region "Training zones":
+    - table "Bike zones":
+      - caption: Bike zones
+      - rowgroup:
+        - row "Zone Watts Heart":
+          - columnheader "Zone"
+          - columnheader "Watts"
+          - columnheader "Heart"
+      - rowgroup:
+        - row "Very easy -- --":
+          - rowheader "Very easy"
+          - cell "--"
+          - cell "--"
+        - row "Easy -- --":
+          - rowheader "Easy"
+          - cell "--"
+          - cell "--"
+        - row "Medium -- --":
+          - rowheader "Medium"
+          - cell "--"
+          - cell "--"
+        - row "Hard -- --":
+          - rowheader "Hard"
+          - cell "--"
+          - cell "--"
+        - row "Very hard -- --":
+          - rowheader "Very hard"
+          - cell "--"
+          - cell "--"
+        - row "All out -- --":
+          - rowheader "All out"
+          - cell "--"
+          - cell "--"
+        - row "Sprint -- --":
+          - rowheader "Sprint"
+          - cell "--"
+          - cell "--"
+    - paragraph: Not medical advice
